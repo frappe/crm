@@ -73,6 +73,7 @@ sed -i 's/schedule:/# schedule:/g' Procfile
 sed -i 's/socketio:/# socketio:/g' Procfile
 sed -i 's/redis_socketio:/# redis_socketio:/g' Procfile
 
+YARN_IGNORE_SCRIPTS=true bench get-app --skip-assets whatsapp
 # Server tests never load the built frontend, so skip its yarn install and builds.
 YARN_IGNORE_SCRIPTS=true bench get-app --skip-assets crm "${GITHUB_WORKSPACE}"
 
