@@ -1,13 +1,15 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and Contributors
 # See license.txt
 
-from unittest.mock import patch
-
 import frappe
 from frappe.exceptions import FrappeTypeError
 
+<<<<<<< HEAD
 from crm.api.onboarding import get_first_deal, get_first_lead, should_auto_complete_setup
 from crm.tests import CRMTestCase as FrappeTestCase
+=======
+from crm.api.onboarding import get_first_deal, get_first_lead
+>>>>>>> 3ce8eda (feat(setup): build the first-run setup on the framework's setup flow)
 
 SALES_USER = "onboarding-rep@example.com"
 
@@ -124,6 +126,7 @@ class TestOnboardingAPI(FrappeTestCase):
 
 		frappe.set_user(SALES_USER)
 		self.assertIsNone(get_first_lead())
+<<<<<<< HEAD
 
 
 class TestAutoCompleteSetup(FrappeTestCase):
@@ -161,3 +164,5 @@ class TestAutoCompleteSetup(FrappeTestCase):
 	def test_skips_self_hosted_sites(self):
 		with patch.dict(frappe.conf, {"pilot_endpoint": None, "pilot_auth_token": None}):
 			self.assertFalse(should_auto_complete_setup())
+=======
+>>>>>>> 3ce8eda (feat(setup): build the first-run setup on the framework's setup flow)
