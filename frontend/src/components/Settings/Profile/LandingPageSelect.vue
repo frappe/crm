@@ -41,7 +41,7 @@ const options = computed(() => [
     label: __(view.label),
     value: view.name,
     icon: view.icon || pages.find((p) => p.route === view.route_name)?.icon,
-    description: __(view.route_name),
+    description: __(view.route_name || view.dt),
   })),
 ])
 

@@ -3,6 +3,12 @@ import { usersStore } from '@/stores/users'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { getLandingPage, landingRoute, viewRoute } from '@/utils/landingPage'
+import {
+  BUILT_IN_PAGES,
+  STANDARD_VIEW_TYPES,
+  getDoctypeFromSlug,
+  getDoctypeRoute,
+} from '@/utils/doctypeRoutes'
 
 let setupChecked = false
 
@@ -126,6 +132,19 @@ const routes = [
     meta: { viewKey: 'data-import' },
   },
   {
+    alias: '/app/:slug',
+    path: '/app/:slug/view/:viewType?',
+    name: 'Generic List',
+    component: () => import('@/pages/GenericPageShell.vue'),
+    props: (route) => ({ slug: route.params.slug }),
+  },
+  {
+    path: '/app/:slug/:name',
+    name: 'Generic Record',
+    component: () => import('@/pages/GenericPageShell.vue'),
+    props: (route) => ({ slug: route.params.slug, name: route.params.name }),
+  },
+  {
     path: '/welcome',
     name: 'Welcome',
     component: () => import('@/pages/Welcome.vue'),
@@ -168,6 +187,64 @@ async function landingPageRoute() {
   const { views } = viewsStore()
   await views.promise
   return landingRoute(page, views.data, (name) => router.hasRoute(name))
+}
+
+const BUILT_IN_LIST_DOCTYPES = Object.fromEntries(
+  Object.entries(BUILT_IN_PAGES).map(([doctype, page]) => [page.list, doctype]),
+)
+
+// a doctype with a built-in page opens there; a page with no doctype shows Invalid Page itself
+async function getGenericRouteRedirect(to) {
+  const doctype = getDoctypeFromSlug(to.params.slug)
+  if (doctype && Object.hasOwn(BUILT_IN_PAGES, doctype)) {
+    const route = getDoctypeRoute(doctype, to.params.name ?? null, {
+      viewType: to.params.viewType,
+      view: to.query.view,
+    })
+    return { ...route, replace: true }
+  }
+  if (doctype && to.name === 'Generic List' && !to.query.view) {
+    return getListViewRedirect(to, doctype)
+  }
+}
+
+// Sends a list URL with no view type to the user's default view, and a view
+// name or label in the view type's place to that view.
+async function getListViewRedirect(to, doctype) {
+  const { views, standardViews, getDefaultView, getDoctypeDefaultView } =
+    viewsStore()
+  await views.promise
+
+  const viewType = to.params?.viewType ?? ''
+  const listRoute = (type, query = to.query) => ({
+    name: to.name,
+    params: { ...to.params, viewType: type },
+    query,
+  })
+
+  if (!viewType) {
+    const defaultView = Object.hasOwn(BUILT_IN_PAGES, doctype)
+      ? getDefaultView(to.name)
+      : getDoctypeDefaultView(doctype)
+    if (defaultView?.name && !defaultView.is_standard) {
+      return listRoute(defaultView.type || 'list', {
+        ...to.query,
+        view: defaultView.name,
+      })
+    }
+    const standardDefault = STANDARD_VIEW_TYPES.find(
+      (type) => standardViews.value?.[doctype + ' ' + type]?.is_default,
+    )
+    return listRoute(standardDefault || defaultView?.type || 'list')
+  }
+
+  if (!STANDARD_VIEW_TYPES.includes(viewType)) {
+    const view = views.data?.find(
+      (v) => v.dt === doctype && (v.name == viewType || v.label === viewType),
+    )
+    if (!view) return listRoute('list')
+    return listRoute(view.type || 'list', { ...to.query, view: view.name })
+  }
 }
 
 let router = createRouter({
@@ -216,89 +293,13 @@ router.beforeEach(async (to, from, next) => {
     const activeTab = localStorage.getItem(storageKey) || 'activity'
     const hash = '#' + activeTab
     next({ ...to, hash })
+  } else if (['Generic List', 'Generic Record'].includes(to.name)) {
+    next(await getGenericRouteRedirect(to))
   } else if (
-    [
-      'Leads',
-      'Deals',
-      'Contacts',
-      'Organizations',
-      'Notes',
-      'Tasks',
-      'Call Logs',
-      'Data Imports',
-    ].includes(to.name) &&
+    Object.hasOwn(BUILT_IN_LIST_DOCTYPES, to.name) &&
     !to.query?.view
   ) {
-    const { views, standardViews, getDefaultView } = viewsStore()
-    await views.promise
-
-    const viewType = to.params?.viewType ?? ''
-    const standardViewTypes = ['list', 'kanban', 'group_by']
-
-    if (!viewType) {
-      const doctypeMap = {
-        Leads: 'CRM Lead',
-        Deals: 'CRM Deal',
-        Contacts: 'Contact',
-        Organizations: 'CRM Organization',
-        Notes: 'FCRM Note',
-        Tasks: 'CRM Task',
-        'Call Logs': 'CRM Call Log',
-        'Data Imports': 'Data Import',
-      }
-
-      const doctype = doctypeMap[to.name]
-      let defaultViewType = 'list'
-
-      let globalDefault = getDefaultView(to.name)
-      if (globalDefault) {
-        defaultViewType = globalDefault.type || 'list'
-        if (globalDefault.name && !globalDefault.is_standard) {
-          next({
-            name: to.name,
-            params: { viewType: defaultViewType },
-            query: { ...to.query, view: globalDefault.name },
-          })
-          return
-        }
-      }
-
-      for (const viewType of standardViewTypes) {
-        const standardView = standardViews.value?.[doctype + ' ' + viewType]
-        if (standardView?.is_default) {
-          defaultViewType = viewType
-          break
-        }
-      }
-
-      next({
-        name: to.name,
-        params: { viewType: defaultViewType },
-        query: to.query,
-      })
-    } else if (!standardViewTypes.includes(viewType)) {
-      const viewNameOrLabel = viewType
-
-      let view = views.data?.find(
-        (v) => v.name == viewNameOrLabel || v.label === viewNameOrLabel,
-      )
-
-      if (view) {
-        next({
-          name: to.name,
-          params: { viewType: view.type || 'list' },
-          query: { ...to.query, view: view.name },
-        })
-      } else {
-        next({
-          name: to.name,
-          params: { viewType: 'list' },
-          query: to.query,
-        })
-      }
-    } else {
-      next()
-    }
+    next(await getListViewRedirect(to, BUILT_IN_LIST_DOCTYPES[to.name]))
   } else {
     next()
   }

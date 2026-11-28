@@ -1,0 +1,95 @@
+import router from '@/router'
+import { landingRoute, viewRoute } from '@/utils/landingPage'
+import {
+  getDoctypeFromSlug,
+  getDoctypeRoute,
+  getDoctypeSlug,
+} from '@/utils/doctypeRoutes'
+
+// the boot's slug map: the server keeps the first-created doctype for a shared slug
+const slugs = {
+  'site-visit': 'Site Visit',
+  'crm-lead': 'CRM Lead',
+  'fcrm-note': 'FCRM Note',
+}
+
+beforeEach(() => {
+  window.doctype_slugs = slugs
+})
+
+describe('getDoctypeRoute', () => {
+  it('opens a generic doctype on the generic pages', () => {
+    // the router then picks the user's default view type
+    expect(router.resolve(getDoctypeRoute('Site Visit')).href).toBe(
+      '/crm/app/site-visit/view',
+    )
+    expect(
+      router.resolve(
+        getDoctypeRoute('Site Visit', null, { viewType: 'kanban', view: 'v1' }),
+      ).href,
+    ).toBe('/crm/app/site-visit/view/kanban?view=v1')
+    expect(router.resolve(getDoctypeRoute('Site Visit', 'SV-1')).href).toBe(
+      '/crm/app/site-visit/SV-1',
+    )
+  })
+
+  it('opens a doctype with a built-in page on that page', () => {
+    expect(router.resolve(getDoctypeRoute('CRM Lead')).href).toBe(
+      '/crm/leads/view',
+    )
+    expect(router.resolve(getDoctypeRoute('CRM Lead', 'CRM-LEAD-1')).href).toBe(
+      '/crm/leads/CRM-LEAD-1',
+    )
+    // notes have no record page; a note opens from its list
+    expect(router.resolve(getDoctypeRoute('FCRM Note', 'n1')).href).toBe(
+      '/crm/notes/view',
+    )
+  })
+
+  it('gives no route to a doctype that does not open in CRM', () => {
+    // a single, or the later of two doctypes with one slug
+    expect(getDoctypeRoute('FCRM Settings')).toBeNull()
+    expect(getDoctypeRoute('Site-Visit')).toBeNull()
+  })
+
+  it.each([
+    'SV/2026/0007',
+    'Visit #12',
+    'What? Why',
+    '100% done',
+    'Name with  spaces',
+    'a/b#c?d%e f',
+  ])('keeps the record name %j through the URL', (name) => {
+    const { href } = router.resolve(getDoctypeRoute('Site Visit', name))
+    expect(href).not.toMatch(/[#?]/)
+    expect(href.split('/')).toHaveLength(5)
+
+    const resolved = router.resolve(href.replace('/crm', ''))
+    expect(resolved.name).toBe('Generic Record')
+    expect(resolved.params).toEqual({ slug: 'site-visit', name })
+  })
+})
+
+describe('slug lookups', () => {
+  it('reads only the slug map, never object keys', () => {
+    expect(getDoctypeFromSlug('site-visit')).toBe('Site Visit')
+    expect(getDoctypeFromSlug('constructor')).toBeNull()
+    expect(getDoctypeSlug('Site Visit')).toBe('site-visit')
+    expect(getDoctypeSlug('No Such Doctype')).toBeNull()
+  })
+})
+
+describe('generic views and landing pages', () => {
+  it('opens a generic doctype view, which has no route_name, by its dt', () => {
+    const view = { name: 'v1', dt: 'Site Visit', type: 'group_by' }
+    expect(router.resolve(viewRoute(view)).href).toBe(
+      '/crm/app/site-visit/view/group_by?view=v1',
+    )
+  })
+
+  it('opens a landing page stored as app/<slug>', () => {
+    expect(landingRoute('app/site-visit', [], () => false)).toEqual({
+      path: '/app/site-visit',
+    })
+  })
+})
