@@ -177,7 +177,7 @@ async function mobileHomeRoute() {
   await views.promise
 
   const defaultView = getDefaultView()
-  return defaultView ? viewRoute(defaultView) : { name: 'Leads' }
+  return (defaultView && viewRoute(defaultView)) || { name: 'Leads' }
 }
 
 async function landingPageRoute() {
@@ -194,14 +194,14 @@ const BUILT_IN_LIST_DOCTYPES = Object.fromEntries(
 )
 
 // a doctype with a built-in page opens there; a page with no doctype shows Invalid Page itself
-async function getGenericRouteRedirect(to) {
+export async function getGenericRouteRedirect(to) {
   const doctype = getDoctypeFromSlug(to.params.slug)
   if (doctype && Object.hasOwn(BUILT_IN_PAGES, doctype)) {
     const route = getDoctypeRoute(doctype, to.params.name ?? null, {
       viewType: to.params.viewType,
       view: to.query.view,
     })
-    return { ...route, replace: true }
+    return { ...route, query: { ...to.query, ...route.query }, replace: true }
   }
   if (doctype && to.name === 'Generic List' && !to.query.view) {
     return getListViewRedirect(to, doctype)
@@ -210,7 +210,7 @@ async function getGenericRouteRedirect(to) {
 
 // Sends a list URL with no view type to the user's default view, and a view
 // name or label in the view type's place to that view.
-async function getListViewRedirect(to, doctype) {
+export async function getListViewRedirect(to, doctype) {
   const { views, standardViews, getDefaultView, getDoctypeDefaultView } =
     viewsStore()
   await views.promise

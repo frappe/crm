@@ -3,7 +3,11 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api import list_view, record
 from crm.api.generic_pages import check_doctype_opens, get_doctype_slugs, get_openable_doctypes
-from crm.fcrm.doctype.crm_view_settings.crm_view_settings import create
+from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
+	create,
+	create_or_update_standard_view,
+	update,
+)
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import SALES_USER
 
@@ -45,6 +49,7 @@ class TestGenericPages(IntegrationTestCase):
 	def test_first_created_doctype_keeps_a_shared_slug(self):
 		older = next(name for name in get_openable_doctypes() if " " in name)
 		newer = make_doctype(older.replace(" ", "-"))
+		self.addCleanup(frappe.db.delete, "DocType", newer)
 
 		self.assertIn(newer, get_openable_doctypes())
 		self.assertEqual(get_doctype_slugs()[older.lower().replace(" ", "-")], older)
@@ -85,6 +90,14 @@ class TestGenericPages(IntegrationTestCase):
 
 		self.assertEqual(generic.route_name, "")
 		self.assertEqual(built_in.route_name, "Leads")
+
+		generic.reload()
+		update({**saved_view(READABLE, route_name="Generic List"), "name": generic.name})
+		self.assertEqual(frappe.db.get_value("CRM View Settings", generic.name, "route_name"), "")
+
+	def test_generic_doctype_standard_views_have_no_route_name(self):
+		standard = create_or_update_standard_view(saved_view(READABLE, route_name="Generic List"))
+		self.assertEqual(standard.route_name, "")
 
 
 def saved_view(doctype, **kwargs):

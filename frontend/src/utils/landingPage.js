@@ -20,11 +20,10 @@ export function landingRoute(page, views, hasRoute) {
 }
 
 export function viewRoute({ route_name, dt, type, name, is_standard }) {
-  // a generic doctype's views have no route_name
+  // a generic doctype's views have no route_name; null when the doctype has no URL
   if (!route_name && dt) {
     const view = name && !is_standard ? name : undefined
-    const route = getDoctypeRoute(dt, null, { viewType: type, view })
-    if (route) return route
+    return getDoctypeRoute(dt, null, { viewType: type, view })
   }
   route_name = route_name || 'Leads'
   if (name && !is_standard) {

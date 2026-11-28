@@ -256,14 +256,16 @@ const allViews = computed(() => {
 })
 
 function parseView(views) {
-  return views.map((view) => {
-    return {
-      label: view.label,
-      icon: getIcon(view.route_name, view.icon),
-      key: view.name,
-      to: viewRoute(view),
-    }
-  })
+  return views
+    .filter((view) => viewRoute(view))
+    .map((view) => {
+      return {
+        label: view.label,
+        icon: getIcon(view.route_name, view.icon),
+        key: view.name,
+        to: viewRoute(view),
+      }
+    })
 }
 
 function getIcon(routeName, icon) {

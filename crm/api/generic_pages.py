@@ -16,17 +16,25 @@ BUILT_IN_PAGE_DOCTYPES = (
 
 
 def get_openable_doctypes() -> list[str]:
-	"""The doctypes that open in CRM, oldest first: every doctype but singles, child tables and virtual ones.
+	"""The doctypes that open in CRM, oldest first.
 
 	A doctype in BUILT_IN_PAGE_DOCTYPES opens its built-in page, any other a generic page.
 	Read permission is checked when a page opens, not here.
 	"""
-	return frappe.get_all(
+	doctypes = frappe.get_all(
 		"DocType",
-		filters={"issingle": 0, "istable": 0, "is_virtual": 0},
+		fields=["name", "issingle", "istable", "is_virtual"],
 		order_by="creation asc, name asc",
-		pluck="name",
 	)
+	return [doctype.name for doctype in doctypes if opens_in_crm(doctype)]
+
+
+def opens_in_crm(doctype) -> bool:
+	"""Every doctype opens in CRM but singles, child tables and virtual doctypes.
+
+	doctype: its Meta, or a DocType row with issingle, istable and is_virtual.
+	"""
+	return not (doctype.issingle or doctype.istable or doctype.is_virtual)
 
 
 def get_doctype_slugs() -> dict[str, str]:
@@ -47,7 +55,8 @@ def check_doctype_opens(doctype: str) -> None:
 	Raises frappe.DoesNotExistError when the doctype does not open in CRM (Invalid Page),
 	and frappe.PermissionError when the user cannot read it (Not Permitted).
 	"""
-	if doctype not in get_openable_doctypes():
+	# get_meta is cached, and raises DoesNotExistError for an unknown doctype
+	if not opens_in_crm(frappe.get_meta(doctype)):
 		raise frappe.DoesNotExistError(_("{0} does not open in CRM").format(doctype))
 	if not frappe.has_permission(doctype, "read"):
 		raise frappe.PermissionError(_("You do not have permission to read {0}").format(_(doctype)))
