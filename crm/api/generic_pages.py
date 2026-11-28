@@ -1,6 +1,8 @@
 import frappe
 from frappe import _
 
+DOCTYPE_SLUGS_CACHE_KEY = "crm:doctype_slugs"
+
 # doctypes with a hand-built page in frontend/src/router.js; they open there, not on a generic
 # page. BUILT_IN_PAGES in frontend/src/utils/doctypeRoutes.js lists the same doctypes.
 BUILT_IN_PAGE_DOCTYPES = (
@@ -41,12 +43,22 @@ def get_doctype_slugs() -> dict[str, str]:
 	"""Map each URL slug to its doctype, as in `/crm/app/<slug>`.
 
 	The slug is desk's: lowercase, spaces become hyphens. When doctypes share a slug,
-	the one created first keeps it and the others have no URL.
+	the one created first keeps it and the others have no URL. Cached until a DocType
+	changes or the site migrates.
 	"""
+	return frappe.cache.get_value(DOCTYPE_SLUGS_CACHE_KEY, generator=build_doctype_slugs)
+
+
+def build_doctype_slugs() -> dict[str, str]:
 	slugs = {}
 	for doctype in get_openable_doctypes():
 		slugs.setdefault(doctype.lower().replace(" ", "-"), doctype)
 	return slugs
+
+
+def clear_doctype_slugs(*args, **kwargs) -> None:
+	"""Drop the cached slug map; a doc event and an after_migrate hook."""
+	frappe.cache.delete_value(DOCTYPE_SLUGS_CACHE_KEY)
 
 
 def check_doctype_opens(doctype: str) -> None:

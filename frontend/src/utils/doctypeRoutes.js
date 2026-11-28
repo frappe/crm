@@ -33,7 +33,8 @@ export function getDoctypeRoute(doctype, name = null, { viewType, view } = {}) {
     if (name != null && page.form) {
       return { name: page.form, params: { [page.param]: name } }
     }
-    return listRoute(page.list, {}, viewType, query)
+    const params = viewType ? { viewType } : {}
+    return { name: page.list, params, query }
   }
 
   const slug = getDoctypeSlug(doctype)
@@ -41,7 +42,9 @@ export function getDoctypeRoute(doctype, name = null, { viewType, view } = {}) {
   if (name != null) {
     return { name: 'Generic Record', params: { slug, name: String(name) } }
   }
-  return listRoute('Generic List', { slug }, viewType, query)
+  // the named route needs a view type; with none, the router picks the default
+  if (!viewType) return { path: `/app/${slug}`, query }
+  return { name: 'Generic List', params: { slug, viewType }, query }
 }
 
 export function getDoctypeFromSlug(slug) {
@@ -52,9 +55,4 @@ export function getDoctypeFromSlug(slug) {
 export function getDoctypeSlug(doctype) {
   const slugs = window.doctype_slugs || {}
   return Object.keys(slugs).find((slug) => slugs[slug] === doctype) || null
-}
-
-function listRoute(routeName, params, viewType, query) {
-  if (!viewType) return { name: routeName, params, query }
-  return { name: routeName, params: { ...params, viewType }, query }
 }

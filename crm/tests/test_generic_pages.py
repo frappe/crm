@@ -2,7 +2,12 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api import list_view, record
-from crm.api.generic_pages import check_doctype_opens, get_doctype_slugs, get_openable_doctypes
+from crm.api.generic_pages import (
+	check_doctype_opens,
+	clear_doctype_slugs,
+	get_doctype_slugs,
+	get_openable_doctypes,
+)
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
 	create_or_update_standard_view,
@@ -49,11 +54,29 @@ class TestGenericPages(IntegrationTestCase):
 	def test_first_created_doctype_keeps_a_shared_slug(self):
 		older = next(name for name in get_openable_doctypes() if " " in name)
 		newer = make_doctype(older.replace(" ", "-"))
+		self.addCleanup(clear_doctype_slugs)
 		self.addCleanup(frappe.db.delete, "DocType", newer)
 
 		self.assertIn(newer, get_openable_doctypes())
 		self.assertEqual(get_doctype_slugs()[older.lower().replace(" ", "-")], older)
 		self.assertNotIn(newer, get_doctype_slugs().values())
+
+	def test_slug_map_is_cached_until_a_doctype_changes(self):
+		get_doctype_slugs()
+		name = make_doctype("Slug Cache Test", clear_cache=False)
+		self.addCleanup(clear_doctype_slugs)
+		self.addCleanup(frappe.db.delete, "DocType", name)
+
+		self.assertNotIn("slug-cache-test", get_doctype_slugs())
+		clear_doctype_slugs()
+		self.assertEqual(get_doctype_slugs()["slug-cache-test"], name)
+
+	def test_slug_map_cache_is_cleared_when_a_doctype_changes_or_the_site_migrates(self):
+		hook = "crm.api.generic_pages.clear_doctype_slugs"
+		doctype_events = frappe.get_hooks("doc_events", app_name="crm")["DocType"]
+		for event in ("on_update", "after_rename", "on_trash"):
+			self.assertIn(hook, doctype_events[event])
+		self.assertIn(hook, frappe.get_hooks("after_migrate", app_name="crm"))
 
 	def test_generic_and_built_in_doctypes_open(self):
 		frappe.set_user(SALES_USER)
@@ -104,13 +127,15 @@ def saved_view(doctype, **kwargs):
 	return {"label": f"Reach test {doctype}", "doctype": doctype, "type": "list", **kwargs}
 
 
-def make_doctype(name):
+def make_doctype(name, clear_cache=True):
 	"""A DocType row only: enough for the slug map, with no table behind it."""
 	now = frappe.utils.now()
 	DocType = frappe.qb.DocType("DocType")
 	frappe.qb.into(DocType).columns("name", "module", "creation", "modified").insert(
 		name, "FCRM", now, now
 	).run()
+	if clear_cache:
+		clear_doctype_slugs()
 	return name
 
 

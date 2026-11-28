@@ -21,8 +21,9 @@ describe('getDoctypeRoute', () => {
   it('opens a generic doctype on the generic pages', () => {
     // the router then picks the user's default view type
     expect(router.resolve(getDoctypeRoute('Site Visit')).href).toBe(
-      '/crm/app/site-visit/view',
+      '/crm/app/site-visit',
     )
+    expect(router.resolve('/app/site-visit').name).toBe('Generic List')
     expect(
       router.resolve(
         getDoctypeRoute('Site Visit', null, { viewType: 'kanban', view: 'v1' }),
@@ -52,7 +53,21 @@ describe('getDoctypeRoute', () => {
     expect(getDoctypeRoute('Site-Visit')).toBeNull()
   })
 
+  it('opens a record named "view" as a record, not the list', () => {
+    const { href } = router.resolve(getDoctypeRoute('Site Visit', 'view'))
+    expect(href).toBe('/crm/app/site-visit/view')
+    expect(router.resolve('/app/site-visit/view')).toMatchObject({
+      name: 'Generic Record',
+      params: { slug: 'site-visit', name: 'view' },
+    })
+    expect(router.resolve('/app/site-visit/view/kanban')).toMatchObject({
+      name: 'Generic List',
+      params: { slug: 'site-visit', viewType: 'kanban' },
+    })
+  })
+
   it.each([
+    'view',
     'SV/2026/0007',
     'Visit #12',
     'What? Why',

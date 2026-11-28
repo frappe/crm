@@ -132,8 +132,9 @@ const routes = [
     meta: { viewKey: 'data-import' },
   },
   {
+    // the view type is required, so /app/<slug>/view is a record named "view"
     alias: '/app/:slug',
-    path: '/app/:slug/view/:viewType?',
+    path: '/app/:slug/view/:viewType',
     name: 'Generic List',
     component: () => import('@/pages/GenericPageShell.vue'),
     props: (route) => ({ slug: route.params.slug }),
