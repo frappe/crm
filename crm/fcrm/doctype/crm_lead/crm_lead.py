@@ -129,16 +129,7 @@ class CRMLead(Document):
 
 	def set_full_name(self):
 		if self.first_name:
-			self.lead_name = " ".join(
-				name
-				for name in [
-					self.salutation,
-					self.first_name,
-					self.middle_name,
-					self.last_name,
-				]
-				if name
-			)
+			self.lead_name = get_full_name(self.salutation, self.first_name, self.middle_name, self.last_name)
 
 	def set_lead_name(self):
 		if not self.lead_name:
@@ -323,17 +314,19 @@ class CRMLead(Document):
 
 	def update_lead_contact(self, contact):
 		contact = frappe.get_cached_doc("Contact", contact)
-		frappe.db.set_value(
-			"CRM Lead",
-			self.name,
-			{
-				"salutation": contact.salutation,
-				"first_name": contact.first_name,
-				"last_name": contact.last_name,
-				"email": contact.email_id,
-				"mobile_no": contact.mobile_no,
-			},
-		)
+		values = {
+			"salutation": contact.salutation,
+			"first_name": contact.first_name,
+			"last_name": contact.last_name,
+			"email": contact.email_id,
+			"mobile_no": contact.mobile_no,
+		}
+		# set_value skips validate, so derive Full Name from the new name parts here
+		if contact.first_name:
+			values["lead_name"] = get_full_name(
+				contact.salutation, contact.first_name, self.middle_name, contact.last_name
+			)
+		frappe.db.set_value("CRM Lead", self.name, values)
 
 	def contact_exists(self, throw=True):
 		# Match only on email which uniquely identifies a person
@@ -598,6 +591,10 @@ def settle_converted(lead, deal: str, if_converted: str) -> str:
 	if if_converted == "Fail":
 		frappe.throw(_("Lead {0} is already converted to Deal {1}").format(lead.name, deal))
 	return deal
+
+
+def get_full_name(*parts: str | None) -> str:
+	return " ".join(part for part in parts if part)
 
 
 def mark_converted(lead):
