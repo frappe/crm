@@ -1,6 +1,6 @@
 <template>
-  <div class="flex flex-col gap-8 px-4 pb-10 pt-4 sm:px-10 sm:pt-8">
-    <div class="text-2xl-semibold text-ink-gray-8 max-sm:hidden">
+  <div class="flex flex-col gap-8 px-3 pb-10 pt-8 sm:px-10">
+    <div class="text-2xl-semibold text-ink-gray-8">
       {{ __('Connections') }}
     </div>
     <section
