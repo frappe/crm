@@ -1,4 +1,4 @@
-<!-- A phone record's linkedList tab: the records that link here as Connections rows, with "+ New" filling the link. -->
+<!-- A phone record's linkedList tab: the records that link here as Connections rows, with "+ New" creating one as the linked doctype's list script says, with the link filled. -->
 <template>
   <div
     v-if="!linkedList.resource.data && linkedList.resource.loading"
@@ -11,10 +11,18 @@
     :groups="[group]"
     @created="linkedList.resource.reload()"
   />
+  <component
+    :is="createDialog.component"
+    v-if="createDialog.show && createDialog.component"
+    v-model="createDialog.show"
+    v-bind="createDialog.props"
+    :defaults="createDialog.defaults"
+  />
 </template>
 
 <script setup>
 import ConnectionsPhone from '@/components/GenericRecord/phone/ConnectionsPhone.vue'
+import { useLinkedListCreate } from '@/data/linkedList'
 import { getMeta } from '@/stores/meta'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getLinkedListGroup } from '@/utils/recordPagePhone'
@@ -31,6 +39,11 @@ const props = defineProps({
 })
 
 const { doctypeMeta } = getMeta(props.doctype)
+// the linked doctype's list script `create`, else Quick Entry
+const { create, dialog: createDialog } = useLinkedListCreate(
+  props,
+  props.linkedList,
+)
 
 const group = computed(() => ({
   ...getLinkedListGroup(
@@ -40,5 +53,6 @@ const group = computed(() => ({
     getDoctypeRoute,
   ),
   loadMore: props.linkedList.loadMore,
+  create,
 }))
 </script>

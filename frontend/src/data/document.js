@@ -1,9 +1,6 @@
 import { getScript } from '@/data/script'
-import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { useAttachments } from '@/composables/useAttachments'
-import { openSettings } from '@/composables/settings'
-import { isPhone } from '@/composables/phone'
 import { runSequentially, parseAssignees, sanitizeText } from '@/utils'
 import { findMissingMandatory } from '@/utils/fieldTransforms'
 import { getWritableChanges } from '@/utils/recordPage'
@@ -19,7 +16,7 @@ import {
   getSourceFieldnames,
 } from '@/utils/fetchFrom'
 import { call, createDocumentResource, createResource, toast } from 'frappe-ui'
-import { ref, reactive, readonly, getCurrentInstance } from 'vue'
+import { ref, reactive, getCurrentInstance } from 'vue'
 
 const documentsCache = {}
 const controllersCache = {}
@@ -328,22 +325,17 @@ export function useDocument(
 
     controllersCache[doctype][docname || ''] = {}
 
-    const { makeCall } = globalStore()
-
-    let helpers = {}
-
-    helpers.crm = {
-      makePhoneCall: makeCall,
-      // takes a page key or, as before, a page label
-      openSettings,
+    const context = documentsCache[doctype][docname || '']
+    try {
+      await runFormScripts(context)
+    } finally {
+      // the record page opens its tabs only now, so a script's tabOrder never makes them jump
+      context.scriptsLoaded = true
     }
-    // one script at every width; `this.isPhone.value` is true below 640px
-    helpers.isPhone = readonly(isPhone)
+  }
 
-    const controllersArray = await setupScript(
-      documentsCache[doctype][docname || ''],
-      helpers,
-    )
+  async function runFormScripts(context) {
+    const controllersArray = await setupScript(context)
 
     if (!controllersArray || controllersArray.length === 0) return
 
@@ -357,8 +349,14 @@ export function useDocument(
     }
     controllersCache[doctype][docname || ''] = organizedControllers
 
-    triggerOnLoad()
-    triggerOnRender()
+    // onRender starts without waiting for onLoad, as it always has
+    const results = await Promise.allSettled([
+      triggerOnLoad(),
+      triggerOnRender(),
+    ])
+    for (const { reason } of results.filter((r) => r.status === 'rejected')) {
+      console.error(`CRM Script: ${doctype} form script failed`, reason)
+    }
   }
 
   function getControllers(row = null) {

@@ -34,12 +34,19 @@
     >
       {{ __('No {0} linked to this record', [__(doctype)]) }}
     </div>
+    <component
+      :is="createDialog.component"
+      v-if="createDialog.show && createDialog.component"
+      v-model="createDialog.show"
+      v-bind="createDialog.props"
+      :defaults="createDialog.defaults"
+    />
   </div>
 </template>
 
 <script setup>
 import GenericListView from '@/components/ListViews/GenericListView.vue'
-import { createDocument } from '@/composables/document'
+import { useLinkedListCreate } from '@/data/linkedList'
 import { getMeta } from '@/stores/meta'
 import { computed, reactive } from 'vue'
 
@@ -74,9 +81,6 @@ const cellOptions = computed(() => ({
   },
 }))
 
-function create() {
-  createDocument(props.doctype, { [props.fieldname]: props.value }, null, () =>
-    linkedList.resource.reload(),
-  )
-}
+// the linked doctype's list script `create`, else Quick Entry
+const { create, dialog: createDialog } = useLinkedListCreate(props, linkedList)
 </script>
