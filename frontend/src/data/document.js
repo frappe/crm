@@ -5,6 +5,7 @@ import { useAttachments } from '@/composables/useAttachments'
 import { showSettings, activeSettingsPage } from '@/composables/settings'
 import { runSequentially, parseAssignees, sanitizeText } from '@/utils'
 import { findMissingMandatory } from '@/utils/fieldTransforms'
+import { getWritableChanges } from '@/utils/recordPage'
 import {
   CONFIRM_RECIPIENT_CHANGE,
   confirmRecipientChange,
@@ -50,7 +51,17 @@ export function unmarkDocumentAsDeleted(doctype, docname) {
   intentionallyDeletedDocs.delete(`${doctype}:${docname}`)
 }
 
-export function useDocument(doctype, docname, resourceOverrides = {}) {
+/**
+ * `checkModified`: save through crm.api.record.update_record, which refuses a
+ * save when the record changed after it was loaded. The refusal is kept on the
+ * document as `conflict`, and the document does not reload itself on realtime
+ * updates, so unsaved edits are never replaced behind the user's back.
+ */
+export function useDocument(
+  doctype,
+  docname,
+  { checkModified = false, ...resourceOverrides } = {},
+) {
   if (typeof docname === 'number') docname = String(docname)
   const { setupScript, scripts } = getScript(doctype)
   const meta = getMeta(doctype)
@@ -68,7 +79,7 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
     if (docname) {
       documentsCache[doctype][docname] = createDocumentResource(
         {
-          realtime: Boolean(vm?.$socket),
+          realtime: Boolean(vm?.$socket) && !checkModified,
           doctype: doctype,
           name: docname,
           onSuccess: async () => await setupFormScript(),
@@ -140,7 +151,9 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
       // Override the submit function to trigger validation before submitting
       // TODO: fix validate function to return error message instead of throwing error in frappe-ui and remove try-catch block here
       const _save = documentsCache[doctype][docname].save
-      const _originalSubmit = _save.submit
+      const _originalSubmit = checkModified
+        ? (_params, options) => saveWithModified(options)
+        : _save.submit
       _save.submit = async function (...args) {
         try {
           await triggerOnValidate()
@@ -168,6 +181,44 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
     triggerOnSave()
     toast.success(__('Document updated successfully'))
     processPendingDeletions()
+  }
+
+  async function saveWithModified({ onSuccess, onError } = {}) {
+    const resource = documentsCache[doctype][docname]
+    const values = getWritableChanges(
+      meta.doctypeMeta.value,
+      resource.doc,
+      resource.originalDoc,
+    )
+    if (!Object.keys(values).length) return resource.doc
+
+    resource.save.loading = true
+    try {
+      await call('crm.api.record.update_record', {
+        doctype,
+        name: docname,
+        values,
+        modified: resource.originalDoc.modified,
+      })
+      resource.conflict = null
+      await resource.reload()
+      onSaved()
+      onSuccess?.(resource.doc)
+      return resource.doc
+    } catch (err) {
+      if (err.exc_type === 'TimestampMismatchError') {
+        resource.conflict = { values }
+      } else {
+        triggerOnError(err)
+        toast.error(
+          err.messages?.[0] ||
+            __('An error occurred while updating the document'),
+        )
+      }
+      onError?.(err)
+    } finally {
+      resource.save.loading = false
+    }
   }
 
   // Goes straight to set_value because a frappe-ui resource cannot add a param.

@@ -1,0 +1,285 @@
+<template>
+  <LayoutHeader>
+    <template #left-header>
+      <Breadcrumbs :items="breadcrumbs" />
+    </template>
+    <template v-if="state === 'loaded'" #right-header>
+      <CustomActions
+        v-if="document._actions?.length"
+        :actions="document._actions"
+      />
+      <RecordStatus
+        :meta="meta"
+        :doc="document.doc"
+        :permissions="permissions.data?.permissions || {}"
+        :isDirty="document.isDirty"
+        :isLocked="Boolean(lockReason)"
+        @setStatus="(status) => saveField('status', status)"
+        @changed="document.reload()"
+      />
+    </template>
+  </LayoutHeader>
+  <ErrorPage
+    v-if="state === 'not-permitted'"
+    :errorTitle="__('Not permitted')"
+    :errorMessage="__('You do not have permission to read {0}', [name])"
+  />
+  <ErrorPage
+    v-else-if="state === 'not-found'"
+    :errorTitle="__('Document not found')"
+    :errorMessage="__('{0} {1} does not exist', [__(doctype), name])"
+  />
+  <ErrorPage
+    v-else-if="state === 'error'"
+    :errorTitle="__('Error occurred')"
+    :errorMessage="document.get.error?.messages?.[0] || __('An error occurred')"
+  />
+  <div v-else-if="state === 'loaded'" class="flex h-full min-h-0 flex-col">
+    <ConflictBanner
+      v-if="document.conflict"
+      :meta="meta"
+      :document="document"
+    />
+    <div ref="parentRef" class="flex min-h-0 flex-1">
+      <Resizer
+        :parent="$refs.parentRef"
+        class="flex h-full flex-col overflow-hidden border-r"
+      >
+        <div class="border-b">
+          <RecordSummary
+            :meta="meta"
+            :doc="document.doc"
+            :title="title"
+            :name="name"
+            :isReadOnly="Boolean(lockReason)"
+            :canDelete="Boolean(permissions.data?.permissions?.delete)"
+            @setImage="(url) => saveField(meta.image_field, url)"
+            @delete="showDeleteModal = true"
+          />
+        </div>
+        <div
+          v-if="sections.data"
+          class="flex flex-1 flex-col justify-between overflow-hidden"
+        >
+          <SidePanelLayout
+            :sections="sections.data"
+            :doctype="doctype"
+            :docname="name"
+            @reload="sections.reload"
+          />
+        </div>
+      </Resizer>
+      <Tabs
+        v-model="activeTab"
+        as="div"
+        :tabs="tabs"
+        class="flex flex-1 flex-col overflow-hidden [&_[role='tablist']]:gap-7.5 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
+      >
+        <template #tab-label="{ tab }">{{ __(tab.label) }}</template>
+        <template #tab-suffix="{ tab, active }">
+          <Badge
+            v-if="tab.count"
+            :class="[active ? 'bg-surface-gray-10' : 'bg-gray-600']"
+            variant="solid"
+            theme="gray"
+            size="sm"
+          >
+            {{ tab.count }}
+          </Badge>
+        </template>
+        <template #tab-panel="{ tab }">
+          <div
+            v-if="tab.name === 'details'"
+            class="flex h-full min-h-0 flex-col px-3 sm:px-10"
+          >
+            <DataFields :doctype="doctype" :docname="name" />
+          </div>
+          <AttachmentsTab
+            v-else-if="tab.name === 'attachments'"
+            :doctype="doctype"
+            :docname="name"
+            :canUpload="!lockReason"
+          />
+          <ConnectionsTab
+            v-else-if="tab.name === 'connections'"
+            :groups="connections"
+          />
+          <RecordTimeline
+            v-else
+            v-model:doc="document.doc"
+            :doctype="doctype"
+            :activities="getTabActivities(tab)"
+            :loading="timeline.loading"
+            :paginate="tab.name === 'activity' ? paginate : null"
+            :composer="['activity', 'emails', 'comments'].includes(tab.name)"
+            :canEmail="hasEmail(meta)"
+            :emptyLabel="tab.label"
+            @reload="timeline.reload()"
+          />
+        </template>
+      </Tabs>
+    </div>
+  </div>
+  <DeleteLinkedDocModal
+    v-if="showDeleteModal"
+    v-model="showDeleteModal"
+    :doctype="doctype"
+    :docname="name"
+    :title="title !== name ? title : null"
+    :route="getDoctypeRoute(doctype)"
+  />
+</template>
+
+<script setup>
+import CustomActions from '@/components/CustomActions.vue'
+import DataFields from '@/components/Activities/DataFields.vue'
+import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
+import ErrorPage from '@/components/ErrorPage.vue'
+import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
+import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
+import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
+import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
+import RecordSummary from '@/components/GenericRecord/RecordSummary.vue'
+import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
+import LayoutHeader from '@/components/LayoutHeader.vue'
+import Resizer from '@/components/Resizer.vue'
+import SidePanelLayout from '@/components/SidePanelLayout.vue'
+import { useDocument } from '@/data/document'
+import { useRecordActivities } from '@/data/recordActivities'
+import { useRecordLocks } from '@/data/recordLocks'
+import { getSettings } from '@/stores/settings'
+import { globalStore } from '@/stores/global'
+import { getMeta } from '@/stores/meta'
+import { setupCustomizations } from '@/utils'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import {
+  getRecordTabs,
+  getRecordTitle,
+  groupConnections,
+  hasEmail,
+} from '@/utils/recordPage'
+import {
+  Badge,
+  Breadcrumbs,
+  Tabs,
+  call,
+  createResource,
+  usePageMeta,
+} from 'frappe-ui'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+
+const props = defineProps({
+  doctype: { type: String, required: true },
+  name: { type: String, required: true },
+})
+
+// the router remounts the page for another record, so these stay fixed
+const { doctype, name } = props
+
+const { doctypeMeta: meta } = getMeta(doctype)
+const { document, permissions, scripts } = useDocument(doctype, name, {
+  checkModified: true,
+})
+const { lockReason } = useRecordLocks(document, meta, permissions)
+
+const state = computed(() => {
+  const errorType = document.get.error?.exc_type
+  if (errorType === 'PermissionError') return 'not-permitted'
+  if (errorType === 'DoesNotExistError') return 'not-found'
+  if (document.get.error) return 'error'
+  return document.doc && meta.value ? 'loaded' : 'loading'
+})
+
+const title = computed(() => getRecordTitle(meta.value, document.doc, name))
+const breadcrumbs = computed(() => [
+  { label: __(doctype), route: getDoctypeRoute(doctype) },
+  { label: title.value, route: getDoctypeRoute(doctype, name) },
+])
+
+const { brand } = getSettings()
+usePageMeta(() => ({ title: title.value, icon: brand.favicon }))
+
+const sections = createResource({
+  url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
+  cache: ['sidePanelSections', doctype],
+  params: { doctype },
+  auto: true,
+})
+
+const { $dialog, $socket } = globalStore()
+const { timeline, paginate } = useRecordActivities(doctype, name, $socket)
+
+const linkedRecords = createResource({
+  url: 'crm.api.record.get_linked_records',
+  method: 'GET',
+  params: { doctype, name },
+  cache: ['LinkedRecords', doctype, name],
+  auto: true,
+})
+
+const connections = computed(() =>
+  groupConnections(linkedRecords.data || [], getDoctypeRoute),
+)
+
+const activeTab = ref('activity')
+const sortedActivities = computed(() =>
+  [...(timeline.data || [])].sort((a, b) =>
+    (a.timestamp || '').localeCompare(b.timestamp || ''),
+  ),
+)
+const tabs = computed(() =>
+  getRecordTabs({
+    meta: meta.value,
+    activities: sortedActivities.value,
+    connections: connections.value,
+  }).map((tab) => ({
+    ...tab,
+    count: tab.type && getTabActivities(tab).length,
+  })),
+)
+
+function getTabActivities(tab) {
+  if (!tab.type) return sortedActivities.value
+  return sortedActivities.value.filter((row) => row.type === tab.type)
+}
+
+// The document does not reload itself (see useDocument's checkModified):
+// another user's save shows here only while there is nothing unsaved.
+function reloadWhenClean(data) {
+  if (data?.doctype !== doctype || String(data.name) !== name) return
+  if (document.isDirty || data.modified === document.doc?.modified) return
+  document.reload()
+}
+onMounted(() => $socket?.on('doc_update', reloadWhenClean))
+onBeforeUnmount(() => $socket?.off('doc_update', reloadWhenClean))
+
+const showDeleteModal = ref(false)
+
+function saveField(fieldname, value) {
+  document.doc[fieldname] = value
+  document.save.submit()
+}
+
+const router = useRouter()
+
+watch(
+  () => document.doc && scripts?.data,
+  async () => {
+    if (!scripts?.data?.length || document._actions) return
+    const customizations = await setupCustomizations(scripts.data, {
+      doc: document.doc,
+      $dialog,
+      $socket,
+      router,
+      updateField: (values) => {
+        Object.assign(document.doc, values)
+        return document.save.submit()
+      },
+      deleteDoc: () => (showDeleteModal.value = true),
+      call,
+    })
+    document._actions = customizations.actions || []
+  },
+)
+</script>

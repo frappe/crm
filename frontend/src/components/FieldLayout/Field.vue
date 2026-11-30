@@ -30,6 +30,7 @@
       v-if="
         (field.read_only || field.fieldtype === 'Read Only') &&
         ![
+          'Table',
           'Int',
           'Float',
           'Currency',
@@ -58,6 +59,7 @@
       :doctype="field.options"
       :parentDoctype="doctype"
       :parentFieldname="field.fieldname"
+      :readOnly="Boolean(field.read_only)"
     />
     <Select
       v-else-if="field.fieldtype === 'Select' && hasOptionIcons"

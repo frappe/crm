@@ -450,7 +450,7 @@
       </div>
     </div>
 
-    <div v-if="fields?.length" class="mt-2 flex flex-row gap-2">
+    <div v-if="fields?.length && !readOnly" class="mt-2 flex flex-row gap-2">
       <Button
         v-if="showDeleteBtn"
         :label="__('Delete')"
@@ -528,6 +528,7 @@ const props = defineProps({
   parentDoctype: { type: String, required: true },
   parentFieldname: { type: String, required: true },
   overrides: { type: Object, default: () => ({}) },
+  readOnly: { type: Boolean, default: false },
 })
 
 const restrictedFieldTypes = [

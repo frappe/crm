@@ -1,0 +1,264 @@
+import {
+  getAmendedCopy,
+  getConflictRows,
+  getLockReason,
+  getLockedFieldKeys,
+  getRecordTabs,
+  getRecordTitle,
+  getStatusKind,
+  getWritableChanges,
+  groupConnections,
+} from '@/utils/recordPage'
+
+// a doctype with no CRM code: a title, a status, a child table and a long note
+const vendor = {
+  name: 'Vendor',
+  title_field: 'vendor_name',
+  fields: [
+    { fieldname: 'vendor_name', fieldtype: 'Data', label: 'Vendor Name' },
+    { fieldname: 'status', fieldtype: 'Select', options: 'Active\nBlocked' },
+    { fieldname: 'details', fieldtype: 'Section Break' },
+    { fieldname: 'rating', fieldtype: 'Int', read_only: 1 },
+    { fieldname: 'notes', fieldtype: 'Text Editor', allow_on_submit: 1 },
+    { fieldname: 'items', fieldtype: 'Table', options: 'Vendor Item' },
+    { fieldname: 'reference', fieldtype: 'Data', no_copy: 1 },
+  ],
+}
+const vendorItem = {
+  name: 'Vendor Item',
+  fields: [
+    { fieldname: 'item', fieldtype: 'Data' },
+    { fieldname: 'qty', fieldtype: 'Int' },
+  ],
+}
+const getChildMeta = (doctype) =>
+  doctype === 'Vendor Item' ? vendorItem : null
+
+const workflowMeta = {
+  ...vendor,
+  is_submittable: 1,
+  __workflow_docs: [
+    {
+      doctype: 'Workflow',
+      workflow_state_field: 'workflow_state',
+      states: [
+        { state: 'Draft', doc_status: 0, allow_edit: 'Purchase User' },
+        { state: 'Approval', doc_status: 0, allow_edit: 'Purchase Manager' },
+      ],
+    },
+  ],
+}
+
+describe('getStatusKind', () => {
+  it('prefers a workflow, then docstatus, then a status Select', () => {
+    expect(getStatusKind(workflowMeta)).toBe('workflow')
+    expect(getStatusKind({ ...vendor, is_submittable: 1 })).toBe('docstatus')
+    expect(getStatusKind(vendor)).toBe('status')
+    expect(getStatusKind({ fields: [] })).toBe(null)
+  })
+})
+
+describe('getRecordTitle', () => {
+  it('uses the title field, else the name', () => {
+    expect(getRecordTitle(vendor, { name: 'V-1', vendor_name: 'Acme' })).toBe(
+      'Acme',
+    )
+    expect(getRecordTitle(vendor, { name: 'V-1' })).toBe('V-1')
+    expect(getRecordTitle(null, null, 'V-1')).toBe('V-1')
+  })
+})
+
+describe('getRecordTabs', () => {
+  const names = (tabs) => tabs.map((tab) => tab.name)
+
+  it('always has Activity, Comments, Details and Attachments', () => {
+    expect(names(getRecordTabs({ meta: vendor }))).toEqual([
+      'activity',
+      'comments',
+      'details',
+      'attachments',
+    ])
+  })
+
+  it('adds Emails for a doctype that takes email', () => {
+    const meta = {
+      fields: [{ fieldname: 'email', fieldtype: 'Data', options: 'Email' }],
+    }
+    expect(names(getRecordTabs({ meta }))).toContain('emails')
+    expect(names(getRecordTabs({ meta: { email_append_to: 1 } }))).toContain(
+      'emails',
+    )
+  })
+
+  it('adds Tasks and Notes only when the timeline has those rows', () => {
+    const activities = [{ type: 'note' }, { type: 'comment' }]
+    const tabs = names(getRecordTabs({ meta: vendor, activities }))
+    expect(tabs).toContain('notes')
+    expect(tabs).not.toContain('tasks')
+  })
+
+  it('adds Connections only when records link here', () => {
+    const connections = [{ doctype: 'Contract', records: [] }]
+    expect(names(getRecordTabs({ meta: vendor, connections }))).toContain(
+      'connections',
+    )
+  })
+})
+
+describe('getLockReason', () => {
+  const doc = { docstatus: 0, workflow_state: 'Approval' }
+
+  it('locks without write permission, and when submitted or cancelled', () => {
+    expect(getLockReason({ meta: vendor, doc, canWrite: false })).toBe(
+      'read-only',
+    )
+    expect(
+      getLockReason({ meta: vendor, doc: { docstatus: 1 }, canWrite: true }),
+    ).toBe('submitted')
+    expect(
+      getLockReason({ meta: vendor, doc: { docstatus: 2 }, canWrite: true }),
+    ).toBe('cancelled')
+    expect(getLockReason({ meta: vendor, doc, canWrite: true })).toBe(null)
+  })
+
+  it("follows the workflow state's Only Allow Edit For", () => {
+    const args = { meta: workflowMeta, doc, canWrite: true }
+    expect(getLockReason({ ...args, roles: ['Purchase User'] })).toBe(
+      'workflow',
+    )
+    expect(getLockReason({ ...args, roles: ['Purchase Manager'] })).toBe(null)
+    // roles not loaded yet
+    expect(getLockReason(args)).toBe(null)
+  })
+})
+
+describe('getLockedFieldKeys', () => {
+  it('locks every field and child column of a read-only record', () => {
+    const keys = getLockedFieldKeys({
+      meta: vendor,
+      reason: 'read-only',
+      getChildMeta,
+    })
+    expect(keys).toEqual([
+      'vendor_name',
+      'status',
+      'rating',
+      'notes',
+      'items',
+      'items.item',
+      'items.qty',
+      'reference',
+    ])
+  })
+
+  it('keeps fields allowed on submit open on a submitted record', () => {
+    const keys = getLockedFieldKeys({
+      meta: vendor,
+      reason: 'submitted',
+      getChildMeta,
+    })
+    expect(keys).not.toContain('notes')
+    expect(keys).toContain('vendor_name')
+  })
+
+  it('always locks the workflow state field, and nothing else when editable', () => {
+    expect(
+      getLockedFieldKeys({ meta: workflowMeta, reason: null, getChildMeta }),
+    ).toEqual(['workflow_state'])
+    expect(getLockedFieldKeys({ meta: vendor, reason: null })).toEqual([])
+  })
+})
+
+describe('getWritableChanges', () => {
+  it('sends changed fields the user may edit, never read-only or unknown ones', () => {
+    const original = { name: 'V-1', vendor_name: 'Acme', rating: 3, items: [] }
+    const doc = {
+      ...original,
+      vendor_name: 'Acme Ltd',
+      // a fetch_from or a script set it on the page; the server owns it
+      rating: 4,
+      __onload: { x: 1 },
+      items: [{ item: 'Bolt', qty: 2 }],
+    }
+    expect(getWritableChanges(vendor, doc, original)).toEqual({
+      vendor_name: 'Acme Ltd',
+      items: [{ item: 'Bolt', qty: 2 }],
+    })
+  })
+
+  it('treats empty values as the same', () => {
+    expect(
+      getWritableChanges(vendor, { status: '' }, { status: null }),
+    ).toEqual({})
+  })
+})
+
+describe('getConflictRows', () => {
+  it('lists fields either side changed and marks clashes', () => {
+    const original = { vendor_name: 'Acme', status: 'Active', notes: 'a' }
+    const mine = { ...original, vendor_name: 'Acme Ltd', status: 'Blocked' }
+    const theirs = { ...original, status: 'Active', notes: 'b' }
+    theirs.status = 'Blocked'
+    theirs.vendor_name = 'Acme Inc'
+
+    const rows = getConflictRows(vendor, { original, mine, theirs })
+
+    expect(rows.map((row) => [row.fieldname, row.clash])).toEqual([
+      ['vendor_name', true],
+      // both set the same value: nothing to pick
+      ['status', false],
+      ['notes', false],
+    ])
+    expect(rows[2]).toMatchObject({ isMine: false, isTheirs: true })
+  })
+})
+
+describe('getAmendedCopy', () => {
+  it('copies a cancelled record as a draft that points back to it', () => {
+    const doc = {
+      doctype: 'Vendor',
+      name: 'V-1',
+      docstatus: 2,
+      owner: 'a@example.com',
+      vendor_name: 'Acme',
+      reference: 'R-9',
+      items: [
+        { name: 'row1', doctype: 'Vendor Item', idx: 1, item: 'Bolt', qty: 2 },
+      ],
+    }
+    const copy = getAmendedCopy(vendor, doc, getChildMeta)
+
+    expect(copy).toMatchObject({
+      doctype: 'Vendor',
+      amended_from: 'V-1',
+      docstatus: 0,
+      vendor_name: 'Acme',
+      items: [{ doctype: 'Vendor Item', item: 'Bolt', qty: 2 }],
+    })
+    expect(copy).not.toHaveProperty('name')
+    expect(copy).not.toHaveProperty('owner')
+    expect(copy).not.toHaveProperty('reference')
+    expect(copy.items[0]).not.toHaveProperty('name')
+  })
+})
+
+describe('groupConnections', () => {
+  it('groups linked records by doctype and drops ones that do not open in CRM', () => {
+    const records = [
+      { reference_doctype: 'Contract', reference_docname: 'C-1', title: 'One' },
+      { reference_doctype: 'Contract', reference_docname: 'C-2', title: 'Two' },
+      { reference_doctype: 'Single Thing', reference_docname: 'S', title: 'S' },
+    ]
+    const getRoute = (doctype, name) =>
+      doctype === 'Contract' ? { path: `/contract/${name}` } : null
+
+    const groups = groupConnections(records, getRoute)
+
+    expect(groups).toHaveLength(1)
+    expect(groups[0].doctype).toBe('Contract')
+    expect(groups[0].records.map((r) => r.route.path)).toEqual([
+      '/contract/C-1',
+      '/contract/C-2',
+    ])
+  })
+})
