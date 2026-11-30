@@ -249,8 +249,8 @@ describe('settings pages', () => {
       'utf8',
     )
     const keys = [...source.matchAll(/^ {12}key: '(.*)',$/gm)].map((m) => m[1])
-    expect(keys).toHaveLength(23)
-    expect(new Set(keys).size).toBe(23)
+    expect(keys).toHaveLength(24)
+    expect(new Set(keys).size).toBe(24)
     keys.forEach((key) => expect(key).toMatch(/^[a-z]+(-[a-z]+)*$/))
   })
 
