@@ -40,12 +40,19 @@ import AssignmentRulePage from '@/components/Settings/AssignmentRules/Assignment
 import ShieldCheck from '~icons/lucide/shield-check'
 import LucideZap from '~icons/lucide/zap'
 import SlaConfig from '@/components/Settings/Sla/SlaConfig.vue'
+import BusinessHolidays from '@/components/Settings/BusinessHolidays/BusinessHolidays.vue'
+import LucideBriefcase from '~icons/lucide/briefcase'
+import {
+  findSettingsPage,
+  getVisibleSettingsPage,
+} from '@/components/Settings/settingsPages'
 
 import { Avatar } from 'frappe-ui'
 import { computed, h, markRaw } from 'vue'
 
 /**
  * The groups and pages of CRM Settings. `tabs` holds what this user may see.
+ * Each page has a stable `key` for its address, `#settings/<key>`.
  * `phone: false` marks pages that are desktop-only for now.
  */
 export function useSettingsTabs() {
@@ -58,6 +65,7 @@ export function useSettingsTabs() {
         label: __('User Configuration'),
         items: [
           {
+            key: 'profile',
             label: __('Profile'),
             icon: () =>
               h(Avatar, {
@@ -68,6 +76,7 @@ export function useSettingsTabs() {
             component: markRaw(ProfilePage),
           },
           {
+            key: 'preferences',
             label: __('Preferences'),
             icon: SlidersIcon,
             component: markRaw(PreferencesSettings),
@@ -78,27 +87,32 @@ export function useSettingsTabs() {
         label: __('System Configuration'),
         items: [
           {
+            key: 'general',
             label: __('General'),
             component: markRaw(GeneralSettings),
             icon: SettingsIcon,
           },
           {
+            key: 'dashboard',
             label: __('Dashboard'),
             phone: false,
             component: markRaw(DashboardSettings),
             icon: LucideLayoutDashboard,
           },
           {
+            key: 'defaults',
             label: __('Defaults'),
             component: markRaw(DefaultsSettings),
             icon: MonitorCogIcon,
           },
           {
+            key: 'brand',
             label: __('Brand'),
             icon: SparkleIcon,
             component: markRaw(BrandSettings),
           },
           {
+            key: 'calendar',
             label: __('Calendar'),
             icon: CalendarIcon,
             component: markRaw(CalendarSettings),
@@ -110,18 +124,21 @@ export function useSettingsTabs() {
         label: __('User Management'),
         items: [
           {
+            key: 'users',
             label: __('Users'),
             icon: 'user',
             component: markRaw(Users),
             condition: () => isManager(),
           },
           {
+            key: 'invite-user',
             label: __('Invite User'),
             icon: 'user-plus',
             component: markRaw(InviteUserPage),
             condition: () => isManager(),
           },
           {
+            key: 'sales-hierarchy',
             label: __('Sales Hierarchy'),
             phone: false,
             icon: LucideNetwork,
@@ -135,12 +152,14 @@ export function useSettingsTabs() {
         label: __('Email'),
         items: [
           {
+            key: 'email-accounts',
             label: __('Accounts'),
             icon: Email2Icon,
             component: markRaw(EmailConfig),
             condition: () => isManager(),
           },
           {
+            key: 'email-templates',
             label: __('Templates'),
             icon: EmailTemplateIcon,
             component: markRaw(EmailTemplatePage),
@@ -152,6 +171,7 @@ export function useSettingsTabs() {
         // managers see every item; sales users only their booking pages
         items: [
           {
+            key: 'workflow-automations',
             label: __('Workflow Automations'),
             phone: false,
             icon: LucideWorkflow,
@@ -159,6 +179,7 @@ export function useSettingsTabs() {
             condition: () => isManager(),
           },
           {
+            key: 'assignment-rules',
             label: __('Assignment Rules'),
             phone: false,
             icon: markRaw(h(SettingsIcon2, { class: 'rotate-90' })),
@@ -166,6 +187,7 @@ export function useSettingsTabs() {
             condition: () => isManager(),
           },
           {
+            key: 'sla-policies',
             label: __('SLA Policies'),
             phone: false,
             icon: markRaw(h(ShieldCheck)),
@@ -173,6 +195,15 @@ export function useSettingsTabs() {
             condition: () => isManager(),
           },
           {
+            key: 'business-holidays',
+            label: __('Business Holidays'),
+            phone: false,
+            icon: markRaw(LucideBriefcase),
+            component: markRaw(BusinessHolidays),
+            condition: () => isManager(),
+          },
+          {
+            key: 'forms',
             label: __('Forms'),
             phone: false,
             component: markRaw(FormsSettings),
@@ -180,11 +211,13 @@ export function useSettingsTabs() {
             condition: () => isManager(),
           },
           {
+            key: 'booking-pages',
             label: __('Booking Pages'),
             icon: CalendarIcon,
             component: markRaw(BookingPagesSettings),
           },
           {
+            key: 'enrichment',
             label: __('Enrichment'),
             component: markRaw(EnrichmentSettings),
             icon: markRaw(LucideZap),
@@ -196,6 +229,7 @@ export function useSettingsTabs() {
         label: __('Customization'),
         items: [
           {
+            key: 'app-menu',
             label: __('App menu'),
             phone: false,
             component: markRaw(AppMenuSettings),
@@ -208,23 +242,27 @@ export function useSettingsTabs() {
         label: __('Integrations', null, 'FCRM'),
         items: [
           {
+            key: 'telephony',
             label: __('Telephony'),
             icon: PhoneIcon,
             component: markRaw(TelephonyPage),
           },
           {
+            key: 'whatsapp',
             label: __('WhatsApp'),
             icon: WhatsAppIcon,
             component: markRaw(WhatsAppSettings),
             condition: () => isWhatsAppInstalled.value && isManager(),
           },
           {
+            key: 'erpnext',
             label: __('ERPNext'),
             icon: ERPNextIcon,
             component: markRaw(ERPNextSettings),
             condition: () => isManager(),
           },
           {
+            key: 'lead-syncing',
             label: __('Lead Syncing'),
             icon: 'refresh-cw',
             component: markRaw(LeadSyncSourcePage),
@@ -245,5 +283,11 @@ export function useSettingsTabs() {
       .map((tab) => ({ ...tab, items: tab.items.filter(isVisible) })),
   )
 
-  return { allTabs, tabs, user }
+  const allPages = computed(() => allTabs.value.flatMap((tab) => tab.items))
+  const pages = computed(() => tabs.value.flatMap((tab) => tab.items))
+  const findPage = (page) => findSettingsPage(allPages.value, page)
+  const getVisiblePage = (key) =>
+    getVisibleSettingsPage(allPages.value, pages.value, key)
+
+  return { allTabs, tabs, pages, user, findPage, getVisiblePage }
 }

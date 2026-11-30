@@ -22,6 +22,7 @@ def get_translations():
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_user_signature():
 	user = frappe.session.user
 	user_email_signature = (

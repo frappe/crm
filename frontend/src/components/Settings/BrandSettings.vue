@@ -130,7 +130,7 @@ import ImageIcon from '~icons/lucide/image'
 import ImageUploader from '@/components/Controls/ImageUploader.vue'
 import { FormControl } from 'frappe-ui'
 import { getSettings } from '@/stores/settings'
-import { showSettings } from '@/composables/settings'
+import { closeSettings } from '@/composables/settings'
 import { useSettingsSaveBar } from '@/components/Settings/settingsPhone'
 
 const { _settings: settings, setupBrand } = getSettings()
@@ -146,7 +146,7 @@ useSettingsSaveBar({
 function updateSettings() {
   settings.save.submit(null, {
     onSuccess: () => {
-      showSettings.value = false
+      closeSettings()
       setupBrand()
     },
   })

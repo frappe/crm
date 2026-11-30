@@ -1,5 +1,6 @@
 import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
+import { defineSettings, getSettingStores } from '@/data/scriptSettings'
 import { getClassNames, createDocProxy } from '@/utils/scriptHelpers'
 import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
 import { scriptToast } from '@/utils/scriptToast'
@@ -8,18 +9,16 @@ import { h, reactive } from 'vue'
 import router from '@/router'
 
 const doctypeScripts = reactive({})
-const fileScriptModules = import.meta.glob('../doctypes/*/*.js')
+const fileScriptModules = import.meta.glob('../doctypes/*/*.{js,ts}')
 const fileScriptCache = {}
+// the bundled file each CRM Form Script view runs, as desk v2 names them
+const FILE_NAMES = { Form: 'record', List: 'list' }
 
 async function loadFileScript(doctype, view) {
   const key = `${doctype}:${view}`
   if (key in fileScriptCache) return fileScriptCache[key]
 
-  const slug = doctype.toLowerCase().replaceAll(' ', '_')
-  const viewSlug = view.toLowerCase()
-  const path = `../doctypes/${slug}/${viewSlug}.js`
-
-  const loader = fileScriptModules[path]
+  const loader = getFileScriptLoader(fileScriptModules, doctype, view)
   if (!loader) {
     fileScriptCache[key] = null
     return null
@@ -27,14 +26,24 @@ async function loadFileScript(doctype, view) {
 
   try {
     fileScriptCache[key] = await loader()
-  } catch {
+  } catch (error) {
+    console.error(`CRM Script: could not load ${doctype} ${view}`, error)
     fileScriptCache[key] = null
   }
 
   return fileScriptCache[key]
 }
 
+/** The bundled `<dt_slug>/record` or `list` file of a doctype, `.js` or `.ts`. */
+export function getFileScriptLoader(modules, doctype, view) {
+  const slug = doctype.toLowerCase().replaceAll(' ', '_')
+  const base = `../doctypes/${slug}/${FILE_NAMES[view]}`
+  return modules[`${base}.js`] || modules[`${base}.ts`] || null
+}
+
 export function getScript(doctype, view = 'Form') {
+  // Form and List rows of one doctype are separate scripts
+  const scriptsKey = `${doctype}:${view}`
   const scripts = createListResource({
     doctype: 'CRM Form Script',
     cache: ['Form Scripts', doctype, view],
@@ -42,10 +51,10 @@ export function getScript(doctype, view = 'Form') {
     filters: { view, dt: doctype, enabled: 1 },
     onSuccess: (_scripts) => {
       for (let script of _scripts) {
-        if (!doctypeScripts[doctype]) {
-          doctypeScripts[doctype] = {}
+        if (!doctypeScripts[scriptsKey]) {
+          doctypeScripts[scriptsKey] = {}
         }
-        doctypeScripts[doctype][script.name] = script || {}
+        doctypeScripts[scriptsKey][script.name] = script || {}
       }
     },
     onError: (err) => {
@@ -56,7 +65,7 @@ export function getScript(doctype, view = 'Form') {
     },
   })
 
-  if (!doctypeScripts[doctype] && !scripts.loading) {
+  if (!doctypeScripts[scriptsKey] && !scripts.loading) {
     scripts.fetch()
   }
 
@@ -81,7 +90,7 @@ export function getScript(doctype, view = 'Form') {
       throw new Error(message || __('An error occurred'))
     }
 
-    let scriptDefs = doctypeScripts[doctype]
+    let scriptDefs = doctypeScripts[scriptsKey]
     const hasFileScript = fileModule != null
     const hasDbScripts = scriptDefs && Object.keys(scriptDefs).length > 0
 
@@ -182,13 +191,14 @@ export function getScript(doctype, view = 'Form') {
     parentInstance = null,
     isChildDoctype = false,
   ) {
-    document.actions = document.actions || []
-    document.statuses = document.statuses || []
-    document.tabs = document.tabs || []
+    const stores = getSettingStores(view)
+    for (const [store, initial] of Object.entries(stores)) {
+      document[store] = document[store] ?? initial()
+    }
 
     let instance = new FormClass()
 
-    // Store the original document context to be used by properties like 'actions'
+    // the page context the settings (header, tabs, ...) read and write
     instance._originalDocumentContext = document
     instance._isChildDoctype = isChildDoctype
 
@@ -197,7 +207,7 @@ export function getScript(doctype, view = 'Form') {
     }
 
     for (const key in document) {
-      if (Object.hasOwn(document, key)) {
+      if (Object.hasOwn(document, key) && !(key in stores)) {
         instance[key] = document[key]
       }
     }
@@ -278,109 +288,7 @@ export function getScript(doctype, view = 'Form') {
       }
     }
 
-    if (!Object.prototype.hasOwnProperty.call(FormClass.prototype, 'actions')) {
-      Object.defineProperty(FormClass.prototype, 'actions', {
-        configurable: true,
-        enumerable: true,
-        get() {
-          if (!this._originalDocumentContext) {
-            console.warn(
-              'CRM Script: _originalDocumentContext not found on instance for actions getter.',
-            )
-            return []
-          }
-
-          return this._originalDocumentContext.actions
-        },
-        set(newValue) {
-          if (!this._originalDocumentContext) {
-            console.warn(
-              'CRM Script: _originalDocumentContext not found on instance for actions setter.',
-            )
-            return
-          }
-          if (!Array.isArray(newValue)) {
-            console.warn(
-              'CRM Script: "actions" property must be an array. Value was not set.',
-              newValue,
-            )
-            this._originalDocumentContext.actions = []
-            return
-          }
-          this._originalDocumentContext.actions = newValue
-        },
-      })
-    }
-
-    if (
-      !Object.prototype.hasOwnProperty.call(FormClass.prototype, 'statuses')
-    ) {
-      Object.defineProperty(FormClass.prototype, 'statuses', {
-        configurable: true,
-        enumerable: true,
-        get() {
-          if (!this._originalDocumentContext) {
-            console.warn(
-              'CRM Script: _originalDocumentContext not found on instance for statuses getter.',
-            )
-            return []
-          }
-
-          return this._originalDocumentContext.statuses
-        },
-        set(newValue) {
-          if (!this._originalDocumentContext) {
-            console.warn(
-              'CRM Script: _originalDocumentContext not found on instance for statuses setter.',
-            )
-            return
-          }
-          if (!Array.isArray(newValue)) {
-            console.warn(
-              'CRM Script: "statuses" property must be an array. Value was not set.',
-              newValue,
-            )
-            this._originalDocumentContext.statuses = []
-            return
-          }
-          this._originalDocumentContext.statuses = newValue
-        },
-      })
-    }
-
-    if (!Object.prototype.hasOwnProperty.call(FormClass.prototype, 'tabs')) {
-      Object.defineProperty(FormClass.prototype, 'tabs', {
-        configurable: true,
-        enumerable: true,
-        get() {
-          if (!this._originalDocumentContext) {
-            console.warn(
-              'CRM Script: _originalDocumentContext not found on instance for tabs getter.',
-            )
-            return []
-          }
-
-          return this._originalDocumentContext.tabs
-        },
-        set(newValue) {
-          if (!this._originalDocumentContext) {
-            console.warn(
-              'CRM Script: _originalDocumentContext not found on instance for tabs setter.',
-            )
-            return
-          }
-          if (!Array.isArray(newValue)) {
-            console.warn(
-              'CRM Script: "tabs" property must be an array. Value was not set.',
-              newValue,
-            )
-            this._originalDocumentContext.tabs = []
-            return
-          }
-          this._originalDocumentContext.tabs = newValue
-        },
-      })
-    }
+    defineSettings(FormClass, view)
 
     if (typeof FormClass.prototype.setFieldHtml !== 'function') {
       FormClass.prototype.setFieldHtml = function (fieldname, html) {

@@ -450,7 +450,7 @@
       </div>
     </div>
 
-    <div v-if="fields?.length" class="mt-2 flex flex-row gap-2">
+    <div v-if="fields?.length && !readOnly" class="mt-2 flex flex-row gap-2">
       <Button
         v-if="showDeleteBtn"
         :label="__('Delete')"
@@ -528,6 +528,7 @@ const props = defineProps({
   parentDoctype: { type: String, required: true },
   parentFieldname: { type: String, required: true },
   overrides: { type: Object, default: () => ({}) },
+  readOnly: { type: Boolean, default: false },
 })
 
 const restrictedFieldTypes = [
@@ -565,6 +566,11 @@ const parentDoc = defineModel('parent', { type: Object, default: () => ({}) })
 provide('parentDoc', parentDoc)
 provide('fieldPropertyOverrides', parentFieldPropertyOverrides)
 provide('parentFieldname', props.parentFieldname)
+// the row dialog's fields follow a read-only table
+provide(
+  'gridReadOnly',
+  computed(() => props.readOnly),
+)
 
 /**
  * Resolve field overrides for a specific row.
@@ -581,7 +587,9 @@ function getRowFieldObj(field, row) {
   if (colOverrides) Object.assign(merged, colOverrides)
   if (rowOverrides) Object.assign(merged, rowOverrides)
 
-  merged.disabled = Boolean(merged.read_only || isFetchedFromLink(merged, row))
+  merged.disabled = Boolean(
+    props.readOnly || merged.read_only || isFetchedFromLink(merged, row),
+  )
   merged.filters ??= getRowLinkFilters(merged, row)
   return merged
 }

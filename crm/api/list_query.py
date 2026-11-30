@@ -3,8 +3,12 @@ from frappe import _
 from frappe.model.document import get_controller
 from frappe.utils import make_filter_tuple
 
+from crm.api import list_hooks
+from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
 from crm.api.list_defaults import MODIFIED_COLUMN, NAME_COLUMN, MetaListDefaults
 from crm.utils import is_frappe_version
+
+LINK_COLUMN_LIMIT = 50
 
 COUNT_NAME = (
 	{"COUNT": "name", "as": "total_count"}
@@ -37,19 +41,25 @@ class ListQuery:
 		self.columns = self.get_visible_columns(columns, rows)
 		self.rows = rows
 		self.add_extra_rows(extra_fields or [])
-		records = frappe.get_list(
+		records = list_hooks.get_list(
 			self.doctype,
 			fields=self.rows,
 			filters=self.filters,
 			order_by=self.order_by,
-			page_length=self.page_length,
+			limit=self.page_length,
 		)
-		self.records = parse_list_data(records or [], self.doctype)
+		records = parse_list_data(records or [], self.doctype)
+		self.records = list_hooks.add_additional_list_data(self.doctype, records)
 		return self
 
 	@property
 	def total(self):
 		return get_count(self.doctype, self.filters)
+
+	@property
+	def link_values(self):
+		"""The records whose Link values get titles."""
+		return self.records
 
 	def get_columns_and_rows(self, columns, rows):
 		if columns or rows:
@@ -61,7 +71,7 @@ class ListQuery:
 			return frappe.parse_json(settings.columns), frappe.parse_json(settings.rows)
 
 		if default_list_data := self.default_list_data:
-			return default_list_data.get("columns"), default_list_data.get("rows")
+			return default_list_data.get("columns"), list(default_list_data.get("rows") or [])
 
 		defaults = MetaListDefaults(self.meta)
 		return defaults.columns, defaults.rows
@@ -102,6 +112,7 @@ class ListQuery:
 		if self.meta.track_seen and "_seen" not in self.rows:
 			self.rows.append("_seen")
 		add_task_all_day(self.doctype, self.rows)
+		list_hooks.add_name_field(self.doctype, self.rows)
 
 
 class KanbanQuery:
@@ -122,7 +133,7 @@ class KanbanQuery:
 	def run(self, kanban_columns=None, title_field=None, kanban_fields=None, rows=None):
 		"""Fetch each column's records; sets kanban_columns, title_field, kanban_fields, rows and columns."""
 		# get_list adds name only when no fields are given
-		self.rows = rows or self.default_rows or ["name"]
+		self.rows = list(rows or self.default_rows or ["name"])
 		self.kanban_columns = kanban_columns or self.get_column_names()
 		self.title_field = title_field or self.kanban_settings.get("title_field") or self.defaults.title_field
 		self.kanban_fields = kanban_fields or self.default_kanban_fields
@@ -130,12 +141,25 @@ class KanbanQuery:
 			if field not in self.rows:
 				self.rows.append(field)
 		add_task_all_day(self.doctype, self.rows)
+		list_hooks.add_name_field(self.doctype, self.rows)
 		self.columns = [self.get_column(kanban_column) for kanban_column in self.kanban_columns]
+		list_hooks.add_additional_list_data(self.doctype, self.records)
 		return self
 
 	@property
 	def total(self):
 		return get_count(self.doctype, self.filters)
+
+	@property
+	def records(self):
+		"""The records of every column, in one list."""
+		return [record for column in self.columns for record in column["data"]]
+
+	@property
+	def link_values(self):
+		"""The records plus each column's own value, so a Link column has a title with no cards."""
+		columns = [{self.column_field: column["column"].get("name")} for column in self.columns]
+		return [*self.records, *columns]
 
 	@property
 	def kanban_settings(self):
@@ -169,7 +193,7 @@ class KanbanQuery:
 		if not field or field.fieldtype not in ("Link", "Select"):
 			frappe.throw(_("Kanban columns need a Select or Link field, not {0}").format(self.column_field))
 		if field.fieldtype == "Link":
-			return frappe.get_all(field.options, fields=["name"], order_by="modified asc")
+			return get_link_column_names(self.doctype, field.options, field.fieldname)
 		return [{"name": option} for option in (field.options or "").split("\n") if option]
 
 	def get_column(self, kanban_column):
@@ -183,7 +207,9 @@ class KanbanQuery:
 		if not kanban_column.get("delete"):
 			kanban_column["all_count"] = get_count(self.doctype, filters)
 			kanban_column["count"] = len(records)
-			set_activity_counts(records, self.doctype)
+			# only built-in pages draw email, comment, task and note counts on cards
+			if self.doctype in BUILT_IN_PAGE_DOCTYPES:
+				set_activity_counts(records, self.doctype)
 
 		if order:
 			records = sorted(
@@ -196,13 +222,37 @@ class KanbanQuery:
 		page_length = kanban_column.get("page_length", 20)
 		if order := kanban_column.get("order"):
 			return get_records_based_on_order(self.doctype, self.rows, filters, page_length, order)
-		return frappe.get_list(
+		return list_hooks.get_list(
 			self.doctype,
 			fields=self.rows,
 			filters=filters,
 			order_by=self.order_by,
-			page_length=page_length,
+			limit=page_length,
 		)
+
+
+def get_link_column_names(doctype, linked_doctype, fieldname):
+	"""One kanban column per record of `linked_doctype`, oldest first.
+
+	Built-in pages list every record, as they always have. A generic doctype lists at most
+	LINK_COLUMN_LIMIT records the user can read, or, with no access to `linked_doctype`,
+	the values its own records hold.
+	"""
+	if doctype in BUILT_IN_PAGE_DOCTYPES:
+		return frappe.get_all(linked_doctype, fields=["name"], order_by="modified asc")
+	if frappe.has_permission(linked_doctype, "select"):
+		return frappe.get_list(
+			linked_doctype, fields=["name"], order_by="modified asc", limit_page_length=LINK_COLUMN_LIMIT
+		)
+	values = list_hooks.get_list(
+		doctype,
+		fields=[fieldname],
+		filters={fieldname: ["is", "set"]},
+		group_by=fieldname,
+		order_by=f"{fieldname} asc",
+		limit=LINK_COLUMN_LIMIT,
+	)
+	return [{"name": value[fieldname]} for value in values]
 
 
 def prepare_filters(doctype, filters, default_filters=None):
@@ -262,7 +312,7 @@ def apply_comments_filter(doctype, filters):
 
 
 def get_count(doctype, filters):
-	return frappe.get_list(doctype, filters=filters, fields=[COUNT_NAME])[0].total_count
+	return list_hooks.get_list(doctype, filters=filters, fields=[COUNT_NAME])[0].total_count
 
 
 def add_task_all_day(doctype, rows):
@@ -286,23 +336,23 @@ def convert_filter_to_tuple(doctype, filters):
 def get_records_based_on_order(doctype, rows, filters, page_length, order):
 	filters = convert_filter_to_tuple(doctype, filters)
 	in_filters = [*filters, [doctype, "name", "in", order[:page_length]]]
-	records = frappe.get_list(
+	records = list_hooks.get_list(
 		doctype,
 		fields=rows,
 		filters=in_filters,
 		order_by="creation desc",
-		page_length=page_length,
+		limit=page_length,
 	)
 
 	if len(records) < page_length:
 		not_in_filters = [*filters, [doctype, "name", "not in", order]]
 		records.extend(
-			frappe.get_list(
+			list_hooks.get_list(
 				doctype,
 				fields=rows,
 				filters=not_in_filters,
 				order_by="creation desc",
-				page_length=page_length - len(records),
+				limit=page_length - len(records),
 			)
 		)
 	return records

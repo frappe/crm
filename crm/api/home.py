@@ -85,6 +85,7 @@ def reset_default_layout(role: str) -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 @sales_user_only
 def get_counts() -> dict:
 	mine = Mine(frappe.session.user)
@@ -96,6 +97,7 @@ def get_counts() -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 @sales_user_only
 def get_brief(tab: str | None = None) -> dict:
 	return brief.get_brief(frappe.session.user, tab)
@@ -114,18 +116,21 @@ def set_brief_doctype(doctype: str):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 @sales_user_only
 def get_brief_count(tab: str) -> int:
 	return brief.get_brief_count(frappe.session.user, tab)
 
 
 @frappe.whitelist()
+@frappe.read_only()
 @sales_user_only
 def get_brief_records(tab: str, kind: str, doctype: str | None = None, member: str | None = None) -> list:
 	return brief.get_brief_records(frappe.session.user, tab, kind, doctype, member)
 
 
 @frappe.whitelist()
+@frappe.read_only()
 @sales_user_only
 def get_ask_flow() -> dict:
 	mine = Mine(frappe.session.user)
@@ -142,12 +147,14 @@ def ask_flow(message: str) -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 @sales_user_only
 def get_tab(widget: str, tab: str, doctype: str | None = None) -> dict:
 	return get_tab_data(widget, tab, doctype)
 
 
 @frappe.whitelist()
+@frappe.read_only()
 @sales_user_only
 def get_widget(
 	widget: str, doctype: str | None = None, period: str | None = None, filters: dict | str | None = None
