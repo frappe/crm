@@ -10,10 +10,12 @@ from frappe.search.sqlite_search import SQLiteSearch
 
 from crm.fcrm.sidebar import SIDEBAR, get_site_doctypes
 
-# Indexed whether or not the sidebar names them: their built-in pages show activity.
+# Indexed even when the sidebar does not say so, such as before migrate adds the Sidebar record.
 BUILT_IN_PARENTS = ["CRM Lead", "CRM Deal"]
 PARENT_DOCTYPES_CACHE_KEY = "crm_search_parent_doctypes"
 SYNC_BATCH_SIZE = 1000
+# as long as a full build may run (frappe.search.sqlite_search._enqueue_index_job)
+SYNC_TIMEOUT = 2 * 60 * 60 + 10 * 60
 QUOTE_SELECTORS = "blockquote, .gmail_quote, .yahoo_quoted"
 
 # Past this many readable records the IN (...) pre-filter gets too large, so hits are
@@ -107,6 +109,11 @@ class CRMSearch(SQLiteSearch):
 		"""The parent DocTypes the user can read."""
 		return [doctype for doctype in self.parent_doctypes if frappe.has_permission(doctype, "read")]
 
+	def build_index(self, *args, **kwargs):
+		super().build_index(*args, **kwargs)
+		# A sidebar change made while a fresh build ran found no index to sync.
+		refresh_parent_doctypes()
+
 	def sync_parent_doctypes(self):
 		"""Index the activity of parent DocTypes the index lacks, and drop the rows of DocTypes that
 		are no longer parents. A parent DocType with no activity is looked up again each time."""
@@ -190,6 +197,12 @@ def on_sidebar_layer_change(doc, method=None):
 		refresh_parent_doctypes()
 
 
+def on_doctype_change(doc, method=None, old_name=None, *args):
+	"""`DocType` hook: a deleted or renamed parent DocType leaves the parent DocTypes."""
+	if {doc.name, old_name} & set(get_parent_doctypes()):
+		refresh_parent_doctypes()
+
+
 def refresh_parent_doctypes():
 	"""Forget the cached parent DocTypes once the change commits, then sync the index in the
 	background. Also runs after migrate, which may change the shipped sidebar."""
@@ -200,6 +213,7 @@ def refresh_parent_doctypes():
 		job_id="crm_search_sync_parent_doctypes",
 		deduplicate=True,
 		enqueue_after_commit=True,
+		timeout=SYNC_TIMEOUT,
 	)
 
 
@@ -208,7 +222,20 @@ def clear_parent_doctypes_cache():
 
 
 def sync_parent_doctypes():
-	CRMSearch().sync_parent_doctypes()
+	"""Background job: sync the index to the parent DocTypes, read fresh. A change that commits
+	while it runs is deduplicated into this job, so it reads again until the set holds still."""
+	synced = None
+	while (doctypes := read_parent_doctypes()) != synced:
+		CRMSearch().sync_parent_doctypes()
+		synced = doctypes
+
+
+def read_parent_doctypes() -> list[str]:
+	# a new transaction sees the sidebar changes committed since the last read
+	frappe.db.rollback()
+	doctypes = find_parent_doctypes()
+	frappe.cache.set_value(PARENT_DOCTYPES_CACHE_KEY, doctypes)
+	return doctypes
 
 
 def parent_key(doctype: str, name: str) -> str:

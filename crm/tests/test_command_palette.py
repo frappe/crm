@@ -199,6 +199,7 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 			add_comment("CRM Lead", make_lead(SALES_USER), "capmarker")
 		cls.todo = make_todo(SALES_USER)
 		cls.todo_comment = add_comment("ToDo", cls.todo, "todomarker")
+		add_comment("ToDo", make_todo("Administrator"), "admintodomarker")
 		error_log = frappe.get_doc({"doctype": "Error Log", "error": "Search"}).insert(
 			ignore_permissions=True
 		)
@@ -287,6 +288,11 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		self.assertEqual(self.activity("errorlogmarker"), [])
 		with patch("crm.search_sqlite.PREFILTER_LIMIT", 0):
 			self.assertEqual(self.activity("errorlogmarker"), [])
+
+	def test_comment_on_a_sidebar_record_the_user_cannot_read_is_hidden(self):
+		self.assertEqual(self.activity("admintodomarker"), [])
+		with patch("crm.search_sqlite.PREFILTER_LIMIT", 0):
+			self.assertEqual(self.activity("admintodomarker"), [])
 
 	def test_comment_on_another_users_lead_is_hidden(self):
 		self.assertEqual(self.activity("otherleadmarker"), [])

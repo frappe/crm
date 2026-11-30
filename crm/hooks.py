@@ -264,7 +264,8 @@ if int(frappe.__version__.split(".")[0]) < 16:
 doc_events = {
 	"DocType": {
 		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],
-		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs"],
+		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs", "crm.search_sqlite.on_doctype_change"],
+		"on_trash": ["crm.search_sqlite.on_doctype_change"],
 	},
 	"Event": {
 		"before_validate": ["crm.api.event.hold_google_sync", "crm.api.event.link_participants"],

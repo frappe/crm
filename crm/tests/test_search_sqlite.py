@@ -5,7 +5,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.fcrm import sidebar
-from crm.search_sqlite import CRMSearch, clear_parent_doctypes_cache
+from crm.search_sqlite import CRMSearch, clear_parent_doctypes_cache, find_parent_doctypes
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_sidebar import new_doctype_row, new_section
 
@@ -131,6 +131,27 @@ class TestCRMSearch(IntegrationTestCase):
 		set_site_sidebar_doctypes("ToDo")
 		CRMSearchForTest().sync_parent_doctypes()
 		self.assertEqual(self.hit_ids("owntodomarker"), [f"Comment:{self.todo_comment}"])
+
+	def test_parents_are_lead_deal_and_every_doctype_the_site_sidebar_opens(self):
+		parents = find_parent_doctypes()
+
+		for doctype in ("CRM Lead", "CRM Deal", "Contact", "CRM Organization", "ToDo"):
+			self.assertIn(doctype, parents)
+		self.assertNotIn("User", parents)
+
+	def test_a_site_layer_change_syncs_the_index_and_a_user_layer_change_does_not(self):
+		frappe.set_user("Administrator")
+		with patch("crm.search_sqlite.frappe.enqueue") as enqueue:
+			set_site_sidebar_doctypes("ToDo", "Note")
+			enqueue.assert_called_once()
+			self.assertEqual(enqueue.call_args.args, ("crm.search_sqlite.sync_parent_doctypes",))
+
+			enqueue.reset_mock()
+			state = sidebar.get_layer("user")
+			sidebar.save(
+				"user", [*state["items"], new_section("Mine")], state["modified"], state["site_modified"]
+			)
+			enqueue.assert_not_called()
 
 	def test_rows_on_other_doctypes_are_not_indexed(self):
 		frappe.set_user("Administrator")
