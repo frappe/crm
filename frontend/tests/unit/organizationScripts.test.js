@@ -4,7 +4,9 @@ import { CRMOrganization as OrganizationRecord } from '@/doctypes/crm_organizati
 
 vi.mock('@/utils/dialogs', () => ({}))
 const organization = { isDirty: false }
-vi.mock('@/data/document', () => ({ useDocument: () => ({ document: organization }) }))
+vi.mock('@/data/document', () => ({
+  useDocument: () => ({ document: organization }),
+}))
 vi.mock('@/components/EnrichFromWebsite.vue', () => ({ default: {} }))
 vi.mock('@/doctypes/crm_organization/AddContactButton.vue', () => ({
   default: {},
