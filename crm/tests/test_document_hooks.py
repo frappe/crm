@@ -104,33 +104,20 @@ class TestHooksForGenericDoctypes(IntegrationTestCase):
 		frappe.delete_doc("Note", self.note.name)
 		self.assertFalse(frappe.db.exists("Note", self.note.name))
 
-	def test_direct_todo_needs_write_permission_on_the_record(self):
+	def test_direct_todo_follows_desk_rules(self):
+		"""CRM's write check stays on Lead and Deal; other doctypes keep Desk's ToDo rules."""
 		frappe.set_user("Administrator")
 		# public: every Desk User reads it, only its owner writes it
 		public_note = frappe.get_doc({"doctype": "Note", "title": "Public", "public": 1}).insert()
 		frappe.set_user(OTHER_USER)
-		self.assertTrue(frappe.has_permission("Note", "read", public_note.name))
-		todo = {
-			"doctype": "ToDo",
-			"description": "Take it",
-			"allocated_to": OTHER_USER,
-			"reference_type": "Note",
-			"reference_name": public_note.name,
-		}
-		with self.assertRaises(frappe.PermissionError):
-			frappe.get_doc(todo).insert()
-
-		own_note = frappe.get_doc({"doctype": "Note", "title": "Mine"}).insert()
-		frappe.get_doc(todo | {"reference_name": own_note.name}).insert()
-
-	def test_todo_without_a_crm_doctype_skips_the_check(self):
-		frappe.set_user(OTHER_USER)
+		self.assertFalse(frappe.has_permission("Note", "write", public_note.name))
 		frappe.get_doc(
 			{
 				"doctype": "ToDo",
-				"description": "Settings",
-				"reference_type": "System Settings",
-				"reference_name": "System Settings",
+				"description": "Take it",
+				"allocated_to": OTHER_USER,
+				"reference_type": "Note",
+				"reference_name": public_note.name,
 			}
 		).insert()
 

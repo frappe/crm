@@ -11,12 +11,12 @@ from crm.fcrm.doctype.crm_notification.crm_notification import (
 
 
 def validate(doc, method):
-	"""Require write access when a ToDo starts to assign a record that opens in CRM."""
+	"""Require write access when a ToDo starts to assign a CRM lead or deal."""
 	# assign_to and assignment rules save with ignore_permissions after their own permission check.
 	if (
-		doc.reference_name
+		doc.reference_type in ["CRM Lead", "CRM Deal"]
+		and doc.reference_name
 		and not doc.flags.ignore_permissions
-		and doctype_opens_in_crm(doc.reference_type)
 		and (doc.is_new() or assignment_changed(doc))
 	):
 		frappe.get_doc(doc.reference_type, doc.reference_name).check_permission("write")
