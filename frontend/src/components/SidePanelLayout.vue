@@ -304,6 +304,14 @@
                   :disabled="Boolean(field.read_only)"
                   @change="(v) => fieldChange(v, field)"
                 />
+                <TableMultiselectInput
+                  v-else-if="field.fieldtype === 'Table MultiSelect'"
+                  variant="ghost"
+                  :modelValue="doc[field.fieldname] || []"
+                  :doctype="field.options"
+                  :placeholder="field.placeholder"
+                  @change="(v) => fieldChange(v, field)"
+                />
                 <TextInput
                   v-else
                   class="form-control"
@@ -359,6 +367,7 @@ import ButtonControl, {
 } from '@/components/Controls/ButtonControl.vue'
 import PrimaryDropdown from '@/components/PrimaryDropdown.vue'
 import PanelTextarea from '@/components/Controls/PanelTextarea.vue'
+import TableMultiselectInput from '@/components/Controls/TableMultiselectInput.vue'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import Link from '@/components/Controls/Link.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
