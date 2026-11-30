@@ -75,7 +75,7 @@ export function useGenericListView({
     url: 'crm.api.list_view.get_list_scripts',
     params: { doctype },
     cache: ['crm-list-scripts', doctype],
-    auto: true,
+    auto: !!doctype,
   })
   const resource = createResource({
     url: isKanban
