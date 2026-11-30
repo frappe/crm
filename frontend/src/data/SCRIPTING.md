@@ -19,7 +19,7 @@ The settings below are arrays (except `create`). Set them in `onLoad` or `onRend
 
 | Setting | Item | What it does |
 | --- | --- | --- |
-| `header` | `{ label, icon, onClick, group, buttonLabel, items }` | Buttons and menus in the page header. |
+| `header` | `{ label, icon, onClick, group, buttonLabel, items }`, or `{ name, component, props }` | Buttons and menus in the page header. An item with a `component` draws it in the header instead, on desktop only. |
 | `statuses` | A status name | The options of the `status` Select in the header, in this order. Only names the field has. |
 | `tabs` | `{ name, label, icon, component, props, condition, value, linkedList }` | Adds a tab, or patches a built-in tab of the same `name` (any case). A `condition` that is false hides it. |
 | `tabOrder` | A tab name or value | Moves these tabs to the front, in this order. The other tabs keep their order. Unknown names are skipped. |
@@ -29,7 +29,7 @@ The page shows its tabs once the record controllers' `onLoad` and `onRender` fin
 
 Field overrides (`setFieldProperty`), field change hooks, `onValidate`, `onSave` and the other record hooks work as on the built-in pages. The record header uploads, changes and removes the doctype's `image_field` with no script.
 
-A tab or panel section `component` gets the props `doctype`, `docname`, `doc` and `tab` (or `section`), then its own `props`.
+A tab, panel section or header `component` gets the props `doctype`, `docname`, `doc` and `tab` (or `section`, or `action`), then its own `props`. A header component that changes the record, or what links to it, emits `reload`: the page then reloads the record, its activity, connections and linked lists.
 
 A tab with `linkedList: { doctype, fieldname }` lists the records of `doctype` whose Link field `fieldname` points to this record. It needs no component. The tab shows the count, and a Create button creates a record with the link filled in: through the `create` of `doctype`'s list controller (see [List page](#list-page)) when it sets one, else through Quick Entry. The list controller loads when the tab opens. The list reads through `crm.api.list_view.get_list_view`, so the user's permissions apply.
 
@@ -101,7 +101,7 @@ A later move to desk v2 (`frappe/frontend/SCRIPTING.md` on `desk-v2`) maps one t
 | CRM | desk v2 |
 | --- | --- |
 | `class <Doctype> { onRender() { … } }` | `export default { onRefresh(page) { … } }` |
-| `this.header = [item]` | `page.header.add(item)` |
+| `this.header = [item]` | `page.header.add(item)`; a `component` item is the same in both |
 | `this.tabs.push(tab)` | `page.tabs.add(tab)`; a patch is `page.tabs.update(name, …)`; `condition: false` is `page.tabs.hide(name)` |
 | `this.tabOrder = names` | `page.tabs.order(names)` |
 | `this.panelSections = [section]` | `page.panelSections.add(section)`; a replacement is `page.panelSections.update(name, { component })` |

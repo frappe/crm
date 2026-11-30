@@ -10,7 +10,14 @@
       />
     </template>
     <template v-if="state === 'loaded'" #right-header>
-      <CustomActions v-if="headerActions.length" :actions="headerActions" />
+      <component
+        :is="item.component"
+        v-for="item in headerComponents"
+        :key="item.name || item.label"
+        v-bind="getScriptProps(item, 'action')"
+        @reload="reloadRecord"
+      />
+      <CustomActions v-if="headerButtons.length" :actions="headerButtons" />
       <Dropdown :options="moreActions" align="end">
         <Button icon="lucide-ellipsis" :label="__('More actions')" />
       </Dropdown>
@@ -76,7 +83,7 @@
     :canEmail="hasEmail(meta)"
     :canDuplicate="Boolean(permissions.data?.permissions?.create)"
     :canDelete="canDelete"
-    :headerActions="headerActions"
+    :headerActions="headerButtons"
     :getScriptProps="getScriptProps"
     :timeline="timeline"
     :paginate="paginate"
@@ -271,11 +278,12 @@ import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
 import { setupCustomizations } from '@/utils'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
   mergePanelSections,
   orderTabs,
+  splitHeaderItems,
   toLinkedListTab,
 } from '@/utils/pageExtensions'
 import {
@@ -342,7 +350,7 @@ useHidePhoneBar(() => ['loading', 'loaded'].includes(state.value))
 
 const title = computed(() => getRecordTitle(meta.value, document.doc, name))
 const breadcrumbs = computed(() => [
-  { label: __(doctype), route: getDoctypeRoute(doctype) },
+  { label: getDoctypeLabel(doctype), route: getDoctypeRoute(doctype) },
   { label: title.value, route: getDoctypeRoute(doctype, name) },
 ])
 
@@ -434,7 +442,7 @@ function withIconLeft(tab) {
 }
 
 // a linkedList tab's records load once per visit, for its count and its body
-const { getLinkedList } = useLinkedLists()
+const { getLinkedList, reloadLinkedLists } = useLinkedLists()
 
 function getTabCount(tab) {
   if (tab.linkedList) {
@@ -457,10 +465,12 @@ function getScriptProps(item, key) {
   }
 }
 
-const headerActions = computed(() => [
-  ...(document._actions || []),
-  ...(document.actions || []),
-])
+// header items that draw a component (desktop only), and buttons and menus
+const header = computed(() =>
+  splitHeaderItems([...(document._actions || []), ...(document.actions || [])]),
+)
+const headerComponents = computed(() => header.value.components)
+const headerButtons = computed(() => header.value.buttons)
 // a class script's statuses win over an old setupForm script's
 const statuses = computed(() =>
   document.statuses?.length ? document.statuses : document._statuses || [],
@@ -673,7 +683,16 @@ async function deleteRecord() {
 }
 
 function refreshRelated() {
-  return Promise.allSettled([timeline.reload(), linkedRecords.reload()])
+  return Promise.allSettled([
+    timeline.reload(),
+    linkedRecords.reload(),
+    ...reloadLinkedLists(),
+  ])
+}
+
+// a header component emits `reload` when it changed the record or what links to it
+function reloadRecord() {
+  return Promise.allSettled([document.reload(), refreshRelated()])
 }
 
 const isMac = navigator.userAgent.includes('Mac')

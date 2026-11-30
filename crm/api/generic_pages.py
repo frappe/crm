@@ -16,6 +16,15 @@ BUILT_IN_PAGE_DOCTYPES = (
 	"Data Import",
 )
 
+# built-in pages that render the generic pages under their old route names; they take the
+# generic pages' list defaults. The frontend's BUILT_IN_PAGES comment names the same doctypes.
+MOVED_PAGE_DOCTYPES = ("CRM Organization",)
+
+
+def has_hand_built_page(doctype: str) -> bool:
+	"""Whether `doctype` opens a hand-built page, not a generic one under a built-in route."""
+	return doctype in BUILT_IN_PAGE_DOCTYPES and doctype not in MOVED_PAGE_DOCTYPES
+
 
 def get_openable_doctypes() -> list[str]:
 	"""The doctypes that open in CRM, oldest first.

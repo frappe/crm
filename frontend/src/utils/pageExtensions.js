@@ -65,6 +65,21 @@ export function mergePanelSections(sections = [], panelSections = []) {
   return merged
 }
 
+/**
+ * A script's header items as `components`, the items with a `component` the
+ * header draws, and `buttons`, the buttons and menus CustomActions takes.
+ */
+export function splitHeaderItems(items = []) {
+  const components = []
+  const buttons = []
+  // a script may leave `false` or `null` in its lists, as `cond && action`
+  for (const item of items.filter(Boolean)) {
+    if (!item.component) buttons.push(item)
+    else components.push({ ...item, component: rawComponent(item.component) })
+  }
+  return { components, buttons }
+}
+
 /** The shared List's columns, with the row actions column last when there are any. */
 export function addRowActionsColumn(columns, rowActions = []) {
   if (!rowActions.length) return columns

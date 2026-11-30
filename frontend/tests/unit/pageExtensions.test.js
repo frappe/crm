@@ -1,3 +1,4 @@
+import { isReactive } from 'vue'
 import {
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
@@ -7,6 +8,7 @@ import {
   getRowActionOptions,
   mergePanelSections,
   orderTabs,
+  splitHeaderItems,
   toLinkedListTab,
 } from '@/utils/pageExtensions'
 
@@ -232,5 +234,26 @@ describe('getHeaderActionGroups (list header)', () => {
 
   it('has no groups for no actions', () => {
     expect(getHeaderActionGroups([])).toEqual([])
+  })
+})
+
+describe('splitHeaderItems', () => {
+  it('draws items with a component and keeps the rest as buttons', () => {
+    const Enrich = { name: 'Enrich' }
+    const button = { label: 'Call', onClick: () => {} }
+    const { components, buttons } = splitHeaderItems([
+      { name: 'enrich', component: Enrich, props: { size: 'sm' } },
+      button,
+      null,
+      false,
+    ])
+
+    expect(components).toHaveLength(1)
+    expect(components[0]).toMatchObject({
+      name: 'enrich',
+      props: { size: 'sm' },
+    })
+    expect(isReactive(components[0].component)).toBe(false)
+    expect(buttons).toEqual([button])
   })
 })
