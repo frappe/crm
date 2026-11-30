@@ -1,5 +1,5 @@
 <template>
-  <ScrollArea orientation="both" class="min-h-0 flex-1">
+  <ScrollArea ref="scroller" orientation="both" class="min-h-0 flex-1">
     <FrappeList
       divider="inset"
       :columns="columnTracks(columns)"
@@ -74,7 +74,7 @@ import {
   ListHeaderCell,
   ListRow,
 } from 'frappe-ui/list'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 // The Group by view: @framework/ui's List draws flat rows only, so this lays
 // out the same frappe-ui list molecule with a ListGroup per group value.
@@ -86,6 +86,14 @@ const props = defineProps({
 })
 
 const selection = defineModel('selection', { type: Array, default: () => [] })
+
+const scroller = ref(null)
+
+defineExpose({
+  get viewportElement() {
+    return scroller.value?.viewportElement ?? null
+  },
+})
 
 // the row's own inset, as @framework/ui's List sets it
 const ROW_PADDING_X = '0.5rem'

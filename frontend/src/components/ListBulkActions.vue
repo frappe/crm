@@ -220,11 +220,13 @@ function showSubmitOrCancelResult(action, failed, count) {
 const customBulkActions = ref([])
 const customListActions = ref([])
 
+// each action's `key` names it apart from its translated label; a script's is 'script'
 function bulkActions(selections, unselectAll) {
   let actions = []
 
   if (!props.options.hideEdit) {
     actions.push({
+      key: 'edit',
       label: __('Edit'),
       onClick: () => editValues(selections, unselectAll),
     })
@@ -232,6 +234,7 @@ function bulkActions(selections, unselectAll) {
 
   if (!props.options.hideDelete) {
     actions.push({
+      key: 'delete',
       label: __('Delete'),
       onClick: () => deleteValues(selections, unselectAll),
     })
@@ -239,10 +242,12 @@ function bulkActions(selections, unselectAll) {
 
   if (!props.options.hideAssign) {
     actions.push({
+      key: 'assign',
       label: __('Assign To'),
       onClick: () => assignValues(selections, unselectAll),
     })
     actions.push({
+      key: 'clear_assignment',
       label: __('Clear Assignment'),
       onClick: () => clearAssignments(selections, unselectAll),
     })
@@ -250,6 +255,7 @@ function bulkActions(selections, unselectAll) {
 
   if (props.options.showExport) {
     actions.push({
+      key: 'export',
       label: __('Export'),
       onClick: () => emit('export', selections),
     })
@@ -257,6 +263,7 @@ function bulkActions(selections, unselectAll) {
 
   if (props.options.showSubmit) {
     actions.push({
+      key: 'submit',
       label: __('Submit'),
       onClick: () => submitOrCancel('submit', selections, unselectAll),
     })
@@ -264,6 +271,7 @@ function bulkActions(selections, unselectAll) {
 
   if (props.options.showCancel) {
     actions.push({
+      key: 'cancel',
       label: __('Cancel'),
       onClick: () => submitOrCancel('cancel', selections, unselectAll),
     })
@@ -271,6 +279,7 @@ function bulkActions(selections, unselectAll) {
 
   if (props.doctype === 'CRM Lead') {
     actions.push({
+      key: 'convert_to_deal',
       label: __('Convert to Deal'),
       onClick: () => convertToDeal(selections, unselectAll),
     })
@@ -278,6 +287,7 @@ function bulkActions(selections, unselectAll) {
 
   for (const action of [...customBulkActions.value, ...props.scriptActions]) {
     actions.push({
+      key: 'script',
       label: __(action.label),
       onClick: () =>
         action.onClick({
