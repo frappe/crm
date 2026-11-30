@@ -3,7 +3,7 @@ import json
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import doc, list_view
+from crm.api import list_view
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.list_permissions import LIST_PERMISSION_TYPES
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
@@ -30,29 +30,6 @@ KANBAN_VIEW_VIEW = {
 	"column_field": (str, type(None)),
 	"title_field": str,
 	"card_fields": list,
-}
-GET_DATA = {
-	"data": list,
-	"columns": list,
-	"rows": list,
-	"fields": list,
-	"column_field": (str, type(None)),
-	"title_field": (str, type(None)),
-	"kanban_columns": list,
-	"kanban_fields": list,
-	"group_by_field": (str, dict, type(None)),
-	"order_by": str,
-	"link_titles": dict,
-	"permissions": dict,
-	"page_length": int,
-	"page_length_count": int,
-	"is_default": (bool, int),
-	"views": list,
-	"total_count": int,
-	"row_count": int,
-	"form_script": (str, list, type(None)),
-	"list_script": (str, list, type(None)),
-	"view_type": (str, type(None)),
 }
 VIEW_SETTINGS = {
 	"label": str,
@@ -120,13 +97,6 @@ class TestListApiContracts(IntegrationTestCase):
 			self.assertShape(column, KANBAN_COLUMN, "column")
 		self.assertTitlesAndPermissions(result)
 
-	def test_get_data(self):
-		for doctype, order_by in ((DOCTYPE, ""), ("CRM Deal", "modified desc")):
-			for view_type in ("list", "group_by", "kanban"):
-				result = doc.get_data(doctype, {}, order_by, view={"view_type": view_type})
-				self.assertShape(result, GET_DATA, f"get_data {doctype} {view_type}")
-				self.assertTitlesAndPermissions(result)
-
 	def test_get_fields_layout(self):
 		for doctype in (DOCTYPE, "CRM Deal"):
 			tabs = get_fields_layout(doctype, "Quick Entry")
@@ -176,9 +146,7 @@ class TestGenericStandardViews(IntegrationTestCase):
 		view = crm_view_settings.create_or_update_standard_view({"doctype": "Note", "type": "list"})
 		self.assertEqual(view.order_by, MetaListDefaults(frappe.get_meta("Note")).order_by)
 
-		result = doc.get_data("Note", {}, "", view={"view_type": "list"})
-		self.assertTrue(result["columns"])
-		self.assertEqual(result["order_by"], view.order_by)
+		self.assertTrue(list_view.get_list_view("Note", order_by=view.order_by)["columns"])
 
 	def test_saved_group_by_keeps_the_select_field(self):
 		view = crm_view_settings.create_or_update_standard_view({"doctype": DOCTYPE, "type": "group_by"})

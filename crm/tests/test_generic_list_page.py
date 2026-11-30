@@ -2,7 +2,6 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api import list_view
-from crm.api.doc import get_data
 from crm.api.list_permissions import LIST_PERMISSION_TYPES, get_list_permissions
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
 from crm.tests import load_crm_user_test_records
@@ -79,20 +78,20 @@ class TestGenericListPage(IntegrationTestCase):
 		frappe.clear_cache(doctype=DOCTYPE)
 		self.addCleanup(frappe.clear_cache, doctype=DOCTYPE)
 
-		self.assertEqual(generic_view("list")["order_by"], "title asc")
+		self.assertEqual(generic_view("list")["view"]["order_by"], "title asc")
 
 	def test_group_by_without_a_field_uses_the_first_select(self):
 		result = generic_view("group_by")
-		self.assertEqual(result["group_by_field"]["fieldname"], "kind")
+		self.assertEqual(result["view"]["group_by_field"], "kind")
 
 	def test_kanban_without_a_field_uses_the_first_select(self):
 		result = generic_view("kanban")
-		self.assertEqual(result["column_field"], "kind")
-		self.assertEqual([column["column"]["name"] for column in result["data"]], ["Small", "Large"])
+		self.assertEqual(result["view"]["column_field"], "kind")
+		self.assertEqual([column["name"] for column in result["columns"]], ["Small", "Large"])
 
 	def test_kanban_keeps_a_picked_link_field(self):
 		result = generic_view("kanban", column_field="parent_voucher")
-		self.assertEqual(result["column_field"], "parent_voucher")
+		self.assertEqual(result["view"]["column_field"], "parent_voucher")
 
 	def test_link_cells_get_the_linked_title(self):
 		parent = make_voucher("Parent voucher")
@@ -136,14 +135,10 @@ class TestGenericListPage(IntegrationTestCase):
 
 
 def generic_view(view_type, **kwargs):
-	"""get_data as the generic page calls it: no sort, group by or kanban field."""
-	return get_data(
-		doctype=DOCTYPE,
-		filters={},
-		order_by="",
-		view={"view_type": view_type, "group_by_field": None},
-		**kwargs,
-	)
+	"""The list or kanban view as the generic page loads it with nothing saved: no sort or split field."""
+	if view_type == "kanban":
+		return list_view.get_kanban_view(DOCTYPE, filters={}, **kwargs)
+	return list_view.get_list_view(DOCTYPE, filters={}, view_type=view_type, **kwargs)
 
 
 def quick_entry_fieldnames(doctype=DOCTYPE):
