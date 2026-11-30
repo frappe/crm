@@ -3,6 +3,8 @@ import router, { getGenericRouteRedirect, getListViewRedirect } from '@/router'
 
 // the views the user can see, as crm.api.views.get_views returns them
 let views = []
+// views the server has that the cached list does not
+let viewsAfterReload = []
 vi.mock('@/stores/views', () => ({
   viewsStore: () => {
     const standardViews = ref({})
@@ -14,6 +16,9 @@ vi.mock('@/stores/views', () => ({
     }
     return {
       views: { promise: Promise.resolve(), data: views },
+      reload: async () => {
+        views.push(...viewsAfterReload)
+      },
       standardViews,
       getDefaultView: (routeName) =>
         (views.length && defaults[routeName]) || null,
@@ -27,6 +32,7 @@ const href = (location) => router.resolve(location).href
 
 beforeEach(() => {
   views = []
+  viewsAfterReload = []
   window.doctype_slugs = {
     'site-visit': 'Site Visit',
     'crm-lead': 'CRM Lead',
@@ -126,6 +132,13 @@ describe('getGenericRouteRedirect', () => {
     expect(href(await open('/site-visit/view/foo?view=v7'))).toBe(
       '/crm/site-visit/view/kanban?view=v7',
     )
+  })
+
+  it('finds a saved view newer than the cached list', async () => {
+    viewsAfterReload = [{ name: 'v9', dt: 'Site Visit', type: 'list' }]
+    expect(
+      await getGenericRouteRedirect(resolve('/site-visit/view/list?view=v9')),
+    ).toBeUndefined()
   })
 
   it('drops an unknown saved view to the list', async () => {

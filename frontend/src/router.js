@@ -231,11 +231,18 @@ export async function getGenericRouteRedirect(to) {
 
 // Opens a saved view under its own view type; an unknown view drops to the list.
 export async function getSavedViewRedirect(to, doctype) {
-  const { views } = viewsStore()
+  const { views, reload } = viewsStore()
   await views.promise
-  const view = views.data?.find(
-    (v) => v.name === to.query.view && v.dt === doctype && !v.is_standard,
-  )
+  const findView = () =>
+    views.data?.find(
+      (v) => v.name === to.query.view && v.dt === doctype && !v.is_standard,
+    )
+  // the views list may come from the cache, older than a view just shared
+  let view = findView()
+  if (!view) {
+    await reload()
+    view = findView()
+  }
   const viewType = view?.type || 'list'
   if (view && to.params.viewType === viewType) return
   const query = { ...to.query }
