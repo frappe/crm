@@ -3,7 +3,7 @@ import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry'
 import router from '@/router'
-import { activeSettingsPage, showSettings } from '@/composables/settings'
+import { openSettings } from '@/composables/settings'
 import { useBroadcast } from '@/composables/useBroadcast'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { isWhatsAppInstalled } from '@/composables/whatsapp'
@@ -88,6 +88,7 @@ const SETTINGS_SECTIONS = [
     manager: true,
     pages: [
       ['SLA Policies', 'timer'],
+      ['Business Holidays', 'briefcase'],
       ['Accounts', 'at-sign'],
       ['ERPNext', 'blocks'],
       ['Lead Syncing', 'refresh-cw'],
@@ -385,11 +386,6 @@ function settingsChild(page, icon, group, keywords = '') {
     keywords: `configure settings ${page} ${keywords}`.trim(),
     perform: () => openSettings(page),
   }
-}
-
-function openSettings(page) {
-  activeSettingsPage.value = page
-  showSettings.value = true
 }
 
 function recordCommand(record, group, tracked) {

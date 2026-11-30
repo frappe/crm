@@ -370,3 +370,39 @@ def make_task(due_date, **kwargs):
 
 def positions(layout: list) -> dict:
 	return {item["name"]: tuple(item["layout"][key] for key in ("x", "y", "w", "h")) for item in layout}
+
+
+class TestReadOnlyApis(IntegrationTestCase):
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_flow_runs_the_home_and_chart_reads_without_approval(self):
+		from crm.api import dashboard, home
+
+		for method in (
+			home.get_counts,
+			home.get_brief,
+			home.get_brief_count,
+			home.get_brief_records,
+			home.get_widget,
+			home.get_tab,
+			home.get_ask_flow,
+			dashboard.get_chart,
+			dashboard.get_chart_options,
+		):
+			with self.subTest(method=method.__name__):
+				self.assertIn(method, frappe.whitelisted)
+				self.assertTrue(getattr(method, "read_only", False))
+
+	def test_read_only_widgets_still_refuse_non_sales_users(self):
+		from crm.api.home import get_widget
+
+		frappe.set_user(make_user("home.outsider@example.com"))
+		with self.assertRaises(frappe.PermissionError):
+			get_widget("won_this_month")
+
+	def test_agent_gets_a_widget_through_the_api(self):
+		from crm.api.home import get_widget
+
+		frappe.set_user(make_user(AGENT, "Sales User"))
+		self.assertIsInstance(get_widget("won_this_month"), dict)

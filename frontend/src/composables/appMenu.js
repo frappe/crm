@@ -1,10 +1,11 @@
 import FrappeCloudIcon from '@/components/Icons/FrappeCloudIcon.vue'
 import AppsIcon from '@/components/Icons/AppsIcon.vue'
 import {
-  showSettings,
-  activeSettingsPage,
+  openSettings,
   isMobileView,
+  closeMobileSidebar,
 } from '@/composables/settings'
+import { isPhone } from '@/composables/phone'
 import { showAboutModal } from '@/composables/modals'
 import { confirmLoginToFrappeCloud } from '@/composables/frappecloud'
 import { useCloudSettings } from '@/composables/cloudSettings'
@@ -85,7 +86,6 @@ export function useAppMenu(getItems) {
           icon,
           label,
           onClick: openGeneralSettings,
-          condition: () => !isMobileView.value,
         }
       case 'login_to_fc':
         if (canManageBilling) {
@@ -159,9 +159,11 @@ export function safeRoute(route) {
   }
 }
 
+// On a phone Settings opens on its list of pages, once the drawer has let go of focus.
 function openGeneralSettings() {
-  activeSettingsPage.value = __('General')
-  showSettings.value = true
+  closeMobileSidebar(() => {
+    openSettings(isPhone.value ? '' : 'general')
+  })
 }
 
 function deskApp() {
