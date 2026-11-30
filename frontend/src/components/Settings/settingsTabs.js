@@ -40,6 +40,8 @@ import AssignmentRulePage from '@/components/Settings/AssignmentRules/Assignment
 import ShieldCheck from '~icons/lucide/shield-check'
 import LucideZap from '~icons/lucide/zap'
 import SlaConfig from '@/components/Settings/Sla/SlaConfig.vue'
+import BusinessHolidays from '@/components/Settings/BusinessHolidays/BusinessHolidays.vue'
+import LucideBriefcase from '~icons/lucide/briefcase'
 import {
   findSettingsPage,
   getVisibleSettingsPage,
@@ -190,6 +192,14 @@ export function useSettingsTabs() {
             phone: false,
             icon: markRaw(h(ShieldCheck)),
             component: markRaw(SlaConfig),
+            condition: () => isManager(),
+          },
+          {
+            key: 'business-holidays',
+            label: __('Business Holidays'),
+            phone: false,
+            icon: markRaw(LucideBriefcase),
+            component: markRaw(BusinessHolidays),
             condition: () => isManager(),
           },
           {
