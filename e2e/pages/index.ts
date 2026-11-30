@@ -1,3 +1,5 @@
 export * from './leads.page'
 export * from './lead.page'
 export * from './deals.page'
+export * from './genericList.page'
+export * from './genericRecord.page'
