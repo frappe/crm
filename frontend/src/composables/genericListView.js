@@ -249,9 +249,10 @@ export function useGenericListView({
   }
 
   async function saveView() {
-    const { name, label, icon } = savedView.value
+    // group_by_settings belongs to ViewControls; send it back untouched
+    const { name, label, icon, group_by_settings } = savedView.value
     await call('crm.fcrm.doctype.crm_view_settings.crm_view_settings.update', {
-      view: { ...getViewPayload(), name, label, icon },
+      view: { ...getViewPayload(), name, label, icon, group_by_settings },
     })
     await reloadViews()
     baseline.value = getViewKey()
