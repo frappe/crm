@@ -2,11 +2,15 @@ import {
   getAllowedViews,
   getBulkActionOptions,
   getCell,
+  getCommentCount,
   getGroupedRows,
+  getJsonList,
+  getLinkKind,
   getListColumns,
   getOrderBy,
   getSort,
   getSplitFields,
+  getTags,
 } from '@/utils/genericList'
 
 // a submittable doctype with no CRM code: title and image fields, no status field
@@ -89,6 +93,112 @@ describe('generic list cells', () => {
       label: 'Paid',
       theme: 'blue',
     })
+  })
+
+  it("colours a plain doctype's Select status and workflow state from meta", () => {
+    const options = {
+      meta: {
+        name: 'Site Visit',
+        fields: [
+          { fieldname: 'status', fieldtype: 'Select' },
+          { fieldname: 'approval', fieldtype: 'Link' },
+        ],
+        __workflow_docs: [
+          { doctype: 'Workflow', workflow_state_field: 'approval' },
+          { doctype: 'Workflow State', name: 'Approved', style: 'Success' },
+        ],
+      },
+    }
+    const status = { key: 'status', type: 'Select' }
+    const approval = { key: 'approval', type: 'Link' }
+    expect(cell(status, { status: 'Completed' }, options)).toMatchObject({
+      kind: 'status',
+      label: 'Completed',
+      theme: 'green',
+    })
+    expect(cell(approval, { approval: 'Approved' }, options)).toMatchObject({
+      kind: 'status',
+      label: 'Approved',
+      theme: 'green',
+    })
+    expect(cell(status, { status: '' }, options).kind).toBe('text')
+  })
+
+  it('keeps a Link status as text', () => {
+    const options = {
+      meta: { fields: [{ fieldname: 'status', fieldtype: 'Link' }] },
+    }
+    const column = { key: 'status', type: 'Link', options: 'Visit Status' }
+    expect(cell(column, { status: 'Open' }, options).kind).toBe('text')
+  })
+
+  it('draws assignees, tags and the comment count', () => {
+    const assign = cell(
+      { key: '_assign', type: 'Text' },
+      {
+        _assign: '["a@x.com", "b@x.com"]',
+      },
+    )
+    expect(assign).toMatchObject({
+      kind: 'avatars',
+      users: ['a@x.com', 'b@x.com'],
+      value: '["a@x.com", "b@x.com"]',
+    })
+    const tags = cell(
+      { key: '_user_tags', type: 'Data' },
+      {
+        _user_tags: ',vip, hot',
+      },
+    )
+    expect(tags).toMatchObject({ kind: 'tags', tags: ['vip', 'hot'] })
+    const comments = (value) =>
+      cell({ key: '_comments', type: 'Text' }, { _comments: value }).label
+    expect(comments('[{"name": "c1"}, {"name": "c2"}]')).toBe('2')
+    expect(comments(JSON.stringify(Array(100).fill({})))).toBe('99+')
+    expect(comments(null)).toBe('')
+    const counted = cell(
+      { key: '_comments', type: 'Text' },
+      { _comment_count: 3 },
+    )
+    expect(counted).toMatchObject({ kind: 'comments', label: '3' })
+  })
+
+  it('reads broken JSON lists as empty', () => {
+    expect(getJsonList('not json')).toEqual([])
+    expect(getJsonList('{"a": 1}')).toEqual([])
+    expect(getJsonList('["a@x.com", 3, ""]')).toEqual(['a@x.com'])
+    expect(getCommentCount('[')).toBe('')
+    expect(getTags(null)).toEqual([])
+  })
+
+  it('links Email and Phone fields', () => {
+    const options = {
+      meta: {
+        fields: [
+          { fieldname: 'email', fieldtype: 'Data', options: 'Email' },
+          { fieldname: 'mobile', fieldtype: 'Data', options: 'Phone' },
+          { fieldname: 'phone', fieldtype: 'Phone' },
+        ],
+      },
+    }
+    const linkOf = (key, value) =>
+      cell({ key, type: 'Data' }, { [key]: value }, options)
+    expect(linkOf('email', 'a@x.com')).toMatchObject({
+      kind: 'email',
+      label: 'a@x.com',
+      href: 'mailto:a@x.com',
+    })
+    expect(linkOf('mobile', '+91 98765 43210').href).toBe('tel:+919876543210')
+    expect(linkOf('phone', '123').kind).toBe('phone')
+    expect(linkOf('email', '').kind).toBe('text')
+  })
+
+  it('reads the link kind from the column when meta has no field', () => {
+    expect(getLinkKind({ key: 'e', type: 'Data', options: 'Email' })).toBe(
+      'email',
+    )
+    expect(getLinkKind({ key: 'p', type: 'Phone' })).toBe('phone')
+    expect(getLinkKind({ key: 'n', type: 'Data' })).toBeNull()
   })
 
   it('has Check, Rating, like and timestamp cells', () => {

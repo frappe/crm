@@ -3,6 +3,8 @@
 
 const RESERVED_QUERY_KEYS = ['view']
 const LIKE_OPERATORS = ['LIKE', 'NOT LIKE']
+export const PAGE_SIZES = [20, 50, 100, 500]
+const PAGE_SIZE_KEY = 'crm-list-page-size'
 const STANDARD_COLUMN_TYPES = {
   name: { type: 'Data' },
   creation: { type: 'Datetime' },
@@ -194,6 +196,83 @@ export function resolveCurrentUser(filters = {}, user) {
       Array.isArray(value) ? value.map(resolve) : resolve(value),
     ]),
   )
+}
+
+/** The page size this browser last chose for a doctype; null when none or storage is blocked. */
+export function getStoredPageSize(doctype) {
+  try {
+    const size = Number(localStorage.getItem(`${PAGE_SIZE_KEY}:${doctype}`))
+    return PAGE_SIZES.includes(size) ? size : null
+  } catch {
+    return null
+  }
+}
+
+export function storePageSize(doctype, size) {
+  try {
+    localStorage.setItem(`${PAGE_SIZE_KEY}:${doctype}`, String(size))
+  } catch {
+    // blocked storage only costs the remembered size
+  }
+}
+
+/**
+ * Wraps a resource fetcher so a request a newer one replaced ends as an abort,
+ * whether it succeeded or failed: createResource then drops it without touching
+ * data, error or onError.
+ */
+export function getLatestOnlyFetcher(fetcher) {
+  let latest = 0
+  return (options) => {
+    const request = ++latest
+    const replaced = () =>
+      new DOMException('A newer request replaced this one', 'AbortError')
+    return fetcher(options).then(
+      (data) => {
+        if (request !== latest) throw replaced()
+        return data
+      },
+      (error) => {
+        throw request === latest ? error : replaced()
+      },
+    )
+  }
+}
+
+/** The last answer of each list view this session, at most `limit`, oldest dropped first. */
+export function createListMemory(limit = 20) {
+  const entries = new Map()
+  return {
+    get: (key) => entries.get(key) || null,
+    set(key, entry) {
+      entries.delete(key)
+      entries.set(key, entry)
+      if (entries.size > limit) entries.delete(entries.keys().next().value)
+    },
+  }
+}
+
+/** A saved quick filter set as QuickFilter's fields; undefined leaves QuickFilter's own default. */
+export function getQuickFilterFields(json, fields = [], doctype) {
+  const fieldnames = parseJson(json)
+  if (!Array.isArray(fieldnames)) return undefined
+  const byName = new Map(fields.map((field) => [field.fieldname, field]))
+  byName.set('name', {
+    label: 'Name',
+    fieldname: 'name',
+    fieldtype: 'Link',
+    options: doctype,
+  })
+  return fieldnames
+    .map((fieldname) => byName.get(fieldname))
+    .filter(Boolean)
+    .map(({ label, fieldname, fieldtype, options }) => ({
+      label: label || fieldname,
+      value: fieldname,
+      fieldname,
+      fieldtype,
+      options,
+    }))
 }
 
 function getWireOperator(operator = '') {

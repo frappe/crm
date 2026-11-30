@@ -1,5 +1,11 @@
 <template>
   <div class="relative h-0 shrink-0">
+    <!-- a fade over the last rows, so the bar reads over them -->
+    <div
+      v-if="open"
+      class="pointer-events-none absolute inset-x-0 z-10 h-24 bg-[linear-gradient(to_top,var(--surface-base)_30%,transparent)]"
+      :style="{ bottom }"
+    />
     <Transition
       enter-active-class="transition duration-150 ease-out"
       enter-from-class="translate-y-2 opacity-0"
@@ -8,10 +14,11 @@
     >
       <div
         v-if="open"
-        class="absolute inset-x-0 bottom-4 z-20 mx-auto w-max max-w-[calc(100%-2rem)]"
+        class="absolute inset-x-0 z-20 mx-auto w-max max-w-[calc(100%-2rem)]"
+        :style="{ bottom: `calc(${bottom} + 1rem)` }"
       >
         <div
-          class="flex h-11 items-center rounded-lg bg-surface-modal py-2 pe-2 ps-3 text-base shadow-xl ring-1 ring-outline-gray-2"
+          class="flex h-11 w-max max-w-full items-center rounded-6 bg-surface-base py-2 pe-2 ps-3 text-base shadow-[0_1px_2px_rgb(0_0_0/.06),0_8px_24px_rgb(0_0_0/.12),0_24px_48px_rgb(0_0_0/.1)] ring-1 ring-outline-gray-3"
           role="group"
           :aria-label="__('Unsaved view changes')"
         >
@@ -19,7 +26,7 @@
             class="me-2 size-1.5 shrink-0 rounded-full bg-surface-gray-7"
             aria-hidden="true"
           />
-          <span class="truncate text-ink-gray-7">
+          <span class="truncate text-ink-gray-7" :title="label">
             {{ sentence[0]
             }}<span class="font-medium text-ink-gray-9">{{ label }}</span
             >{{ sentence[1] }}
@@ -63,6 +70,8 @@ const props = defineProps({
   label: { type: String, default: '' },
   canSave: { type: Boolean, default: false },
   onSave: { type: Function, required: true },
+  // how far above the page's bottom the rows end, such as over a list footer
+  bottom: { type: String, default: '0px' },
 })
 
 const emit = defineEmits(['discard', 'saveAsNew'])

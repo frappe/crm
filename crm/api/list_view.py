@@ -30,10 +30,13 @@ def get_list_view(
 	group_by_field: str | None = None,
 	columns: list[dict] | None = None,
 	fields: list[str] | None = None,
+	count_limit: int = 0,
 ) -> dict:
 	"""Return a page of records with their columns, total count and the view used.
 
-	Returns {records, columns, total, link_titles, permissions, view}: link_titles maps
+	Returns {records, columns, total, total_capped, link_titles, permissions, view}: total is
+	the number of matching records, at most count_limit when it is set, and total_capped is
+	True when the count stopped at count_limit and more records may match. link_titles maps
 	"<linked doctype>::<name>" to the title of each Link value shown, and permissions maps
 	create, write, delete, submit, cancel, export and import to whether the user may.
 
@@ -48,6 +51,7 @@ def get_list_view(
 	group_by_field: the field to group by; defaults to a Select field.
 	columns: the columns to show, each a dict with key, label, type and width.
 	fields: extra fields to fetch for each record.
+	count_limit: stop counting the total at this number; 0 counts every record.
 	"""
 	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
@@ -69,10 +73,12 @@ def get_list_view(
 		view_type,
 		group_by_field,
 	).run(copy.deepcopy(columns) or view.columns, view.rows, fields)
+	total, total_capped = query.get_total(count_limit)
 	return {
 		"records": query.records,
 		"columns": [{key: column.get(key) for key in LEAN_COLUMN_KEYS} for column in query.columns],
-		"total": query.total,
+		"total": total,
+		"total_capped": total_capped,
 		"link_titles": get_link_titles(doctype, query.records),
 		"permissions": get_list_permissions(doctype),
 		"view": {

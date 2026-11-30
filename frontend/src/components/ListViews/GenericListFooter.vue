@@ -1,0 +1,58 @@
+<!-- The generic list's footer: page sizes, Load More, and "N of M". A capped
+     total reads "1000+" and asks for the exact count when clicked. -->
+<template>
+  <div
+    class="flex shrink-0 items-center justify-between gap-2 border-t border-outline-gray-1 py-2"
+  >
+    <div class="flex items-center gap-2">
+      <TabButtons
+        :modelValue="pageSize"
+        :options="pageSizeTabs"
+        @update:modelValue="(size) => emit('pageSize', Number(size))"
+      />
+      <Button
+        v-if="hasCounts && (totalCapped || rowCount < totalCount)"
+        variant="subtle"
+        :label="__('Load More')"
+        @click="emit('loadMore')"
+      />
+    </div>
+    <span v-if="hasCounts" class="text-sm text-ink-gray-5">
+      {{ rowCount }} {{ __('of') }}
+      <Tooltip v-if="totalCapped" :text="__('Count all')">
+        <button
+          type="button"
+          class="rounded-1 text-ink-gray-9 underline decoration-dotted underline-offset-[3px]"
+          @click="emit('count')"
+        >
+          {{ totalCount.toLocaleString() }}+
+        </button>
+      </Tooltip>
+      <template v-else>{{ totalCount.toLocaleString() }}</template>
+    </span>
+    <Skeleton v-else class="h-3 w-16 rounded-1" />
+  </div>
+</template>
+
+<script setup>
+import { Button, Skeleton, TabButtons, Tooltip } from 'frappe-ui'
+
+const PAGE_SIZES = [20, 50, 100, 500]
+
+defineProps({
+  pageSize: { type: Number, default: 20 },
+  rowCount: { type: Number, default: 0 },
+  totalCount: { type: Number, default: 0 },
+  // the total is a floor: more records match than were counted
+  totalCapped: { type: Boolean, default: false },
+  // false until the first answer lands, so "0 of 0" never shows
+  hasCounts: { type: Boolean, default: false },
+})
+
+const emit = defineEmits(['loadMore', 'pageSize', 'count'])
+
+const pageSizeTabs = PAGE_SIZES.map((size) => ({
+  label: String(size),
+  value: size,
+}))
+</script>
