@@ -4,7 +4,7 @@
     ref="scroller"
     class="relative overflow-y-auto overscroll-y-contain"
     @touchstart.passive="onTouchStart"
-    @touchmove="onTouchMove"
+    @scroll.passive="trackTop"
     @touchend="end"
     @touchcancel="end"
   >
@@ -42,7 +42,7 @@
 <script setup>
 import { isPhone } from '@/composables/phone'
 import { LoadingIndicator } from 'frappe-ui'
-import { computed, provide, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 
 const props = defineProps({
   /** Reloads the page's data; the indicator stays until its promise settles. */
@@ -56,6 +56,7 @@ const pulling = ref(false)
 const refreshing = ref(false)
 let startX = 0
 let startY = null
+let isTrackingMoves = false
 
 const isReady = computed(() => pull.value >= LINE)
 const hint = computed(() => {
@@ -70,6 +71,27 @@ function cancelPull() {
   if (!refreshing.value) pull.value = 0
 }
 provide('cancelPull', cancelPull)
+
+// A non-passive touchmove makes every scroll wait for the page's script, so
+// the scroller has one only while it rests at the top, where a pull starts.
+// It is there before the touch: Chrome decides at touchstart whether the
+// moves can be cancelled.
+function trackTop() {
+  const isAtTop = isPhone.value && scroller.value?.scrollTop <= 0
+  if (isAtTop === isTrackingMoves) return
+  isTrackingMoves = isAtTop
+  if (isAtTop) {
+    scroller.value.addEventListener('touchmove', onTouchMove, {
+      passive: false,
+    })
+  } else {
+    scroller.value?.removeEventListener('touchmove', onTouchMove)
+  }
+}
+onMounted(trackTop)
+onBeforeUnmount(() =>
+  scroller.value?.removeEventListener('touchmove', onTouchMove),
+)
 
 function onTouchStart(event) {
   if (!isPhone.value || refreshing.value || scroller.value?.scrollTop > 0)
