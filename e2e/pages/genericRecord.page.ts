@@ -14,6 +14,8 @@ export class GenericRecordPage {
 	async goto(name: string) {
 		await this.page.goto(`/crm/${this.doctype.slug}/${encodeURIComponent(name)}`)
 		await expect(this.page.getByRole('tab', { name: 'Details' })).toBeVisible()
+		// the page reloads a cached record on open; typing before that lands is lost
+		await this.page.waitForLoadState('networkidle')
 	}
 
 	/** A side panel field; its placeholder is "Add <label>...". */
@@ -25,6 +27,7 @@ export class GenericRecordPage {
 	async setSidePanelField(label: string, value: string) {
 		const field = this.sidePanelField(label)
 		await field.fill(value)
+		await expect(field).toHaveValue(value)
 		await field.blur()
 	}
 
@@ -38,6 +41,13 @@ export class GenericRecordPage {
 
 	detailsField(label: string): Locator {
 		return this.detailsTab.getByRole('textbox', { name: label, exact: true })
+	}
+
+	/** Details fields mark the record unsaved on change, which fires as the field loses focus. */
+	async setDetailsField(label: string, value: string) {
+		const field = this.detailsField(label)
+		await field.fill(value)
+		await field.blur()
 	}
 
 	async saveDetails() {

@@ -74,7 +74,7 @@ export class GenericListPage {
 	}
 
 	async openViewMenu() {
-		// the view crumb is the banner's only button with a menu
+		// the view crumb is the banner's first button with a menu; More Options comes after it
 		await this.header.locator('button[aria-haspopup="menu"]').first().click()
 	}
 }

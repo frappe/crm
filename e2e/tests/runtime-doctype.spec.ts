@@ -23,6 +23,7 @@ import {
  */
 test.describe.serial('Doctype added at runtime', () => {
 	let doctype: RuntimeDoctype
+	let userEmail: string | undefined
 	const records: Record<string, string> = {}
 
 	async function seed(request: APIRequestContext, title: string, status: string) {
@@ -38,7 +39,11 @@ test.describe.serial('Doctype added at runtime', () => {
 	})
 
 	test.afterAll(async ({ request }) => {
-		if (doctype) await deleteRuntimeDoctype(request, doctype.name)
+		try {
+			if (userEmail) await deleteDoc(request, 'User', userEmail)
+		} finally {
+			if (doctype) await deleteRuntimeDoctype(request, doctype.name)
+		}
 	})
 
 	test('list page shows default columns and creates through Quick Entry', async ({ page, request }) => {
@@ -82,8 +87,10 @@ test.describe.serial('Doctype added at runtime', () => {
 		await list.goto('kanban')
 		await expect(page.getByRole('button', { name: 'Columns by: Status' })).toBeVisible()
 		for (const status of STATUSES) {
-			const column = list.kanbanColumn(status)
-			await expect(column.getByRole('link', { name: `${status} gadget` })).toBeVisible()
+			const cards = list.kanbanColumn(status).getByRole('link')
+			await expect(cards).toHaveCount(1)
+			// a card's link is an overlay named by its title
+			await expect(cards).toHaveAccessibleName(`${status} gadget`)
 		}
 	})
 
@@ -120,7 +127,7 @@ test.describe.serial('Doctype added at runtime', () => {
 			.toBe('Mumbai')
 
 		await record.openTab('Details')
-		await record.detailsField('Remarks').fill('Saved from Details')
+		await record.setDetailsField('Remarks', 'Saved from Details')
 		await record.saveDetails()
 		await expect
 			.poll(async () => (await getDoc<{ remarks: string }>(request, doctype.name, name)).remarks)
@@ -157,7 +164,7 @@ test.describe.serial('Doctype added at runtime', () => {
 		const mine = new GenericRecordPage(page, doctype)
 		await mine.goto(name)
 		await mine.openTab('Details')
-		await mine.detailsField('City').fill('Mine')
+		await mine.setDetailsField('City', 'Mine')
 
 		// a second tab saves first
 		const otherTab = await context.newPage()
@@ -180,6 +187,7 @@ test.describe.serial('Doctype added at runtime', () => {
 
 	test('a user without read permission sees Not permitted', async ({ browser, request }) => {
 		const user = await createCrmUser(request)
+		userEmail = user.email
 		// a fresh context, so the test's Administrator session is not reused
 		const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
 		try {
@@ -196,7 +204,6 @@ test.describe.serial('Doctype added at runtime', () => {
 			await expect(page.getByText('Not permitted', { exact: true })).toBeVisible()
 		} finally {
 			await context.close()
-			await deleteDoc(request, 'User', user.email)
 		}
 	})
 })

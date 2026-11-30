@@ -22,7 +22,11 @@ vi.mock('frappe-ui', () => ({
 vi.mock('@framework/ui/components/Filter', () => ({
   getFilterableFields: () => [],
   parseFilters: (_, wire) =>
-    wire.map(([fieldname, operator, value]) => ({ fieldname, operator, value })),
+    wire.map(([fieldname, operator, value]) => ({
+      fieldname,
+      operator,
+      value,
+    })),
   serializeFilters: (conditions) =>
     conditions.map(({ fieldname, operator, value }) => [
       fieldname,

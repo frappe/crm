@@ -21,7 +21,7 @@ export async function createRuntimeDoctype(
 	const name = `E2E Gadget ${uniqueSuffix().replace('-', ' ')}`
 	await createDoc(request, 'DocType', {
 		name,
-		module: 'FCRM',
+		module: 'Custom',
 		custom: 1,
 		autoname: 'hash',
 		title_field: 'title',
@@ -55,20 +55,20 @@ export async function createRuntimeDoctype(
 	return { name, slug: name.toLowerCase().replace(/ /g, '-') }
 }
 
-/** Delete the doctype with its saved views; its records and comments go with its table. */
+/**
+ * Delete the records (Frappe then drops their comments), the saved views and
+ * the doctype. Frappe keeps the doctype's empty table.
+ */
 export async function deleteRuntimeDoctype(
 	request: APIRequestContext,
 	doctype: string,
 ): Promise<void> {
-	const views = await getList<{ name: string }>(request, 'CRM View Settings', {
-		fields: ['name'],
-		filters: { dt: doctype },
-		limit: 100,
-	})
-	for (const view of views) {
-		await deleteDoc(request, 'CRM View Settings', view.name)
+	try {
+		await deleteAll(request, doctype)
+		await deleteAll(request, 'CRM View Settings', { dt: doctype })
+	} finally {
+		await deleteDoc(request, 'DocType', doctype)
 	}
-	await deleteDoc(request, 'DocType', doctype)
 }
 
 /** A CRM user (Sales User) whose roles have no permission on any runtime doctype. */
@@ -85,4 +85,17 @@ export async function createCrmUser(
 		roles: [{ role: 'Sales User' }],
 	})
 	return { email, password }
+}
+
+async function deleteAll(
+	request: APIRequestContext,
+	doctype: string,
+	filters: Record<string, unknown> = {},
+): Promise<void> {
+	const rows = await getList<{ name: string }>(request, doctype, {
+		fields: ['name'],
+		filters,
+		limit: 500,
+	})
+	for (const row of rows) await deleteDoc(request, doctype, row.name)
 }
