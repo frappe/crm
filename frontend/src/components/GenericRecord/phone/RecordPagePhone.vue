@@ -16,7 +16,9 @@
         :isReadOnly="Boolean(lockReason)"
         @setImage="(url) => emit('setImage', url)"
       />
+      <div v-if="!areTabsReady" class="h-11 border-y border-outline-gray-1" />
       <RecordTabsPhone
+        v-else
         v-model:activeTab="activeTab"
         :doctype="doctype"
         :name="name"
@@ -96,6 +98,8 @@ const props = defineProps({
   meta: { type: Object, required: true },
   title: { type: String, required: true },
   tabs: { type: Array, required: true },
+  /** False until the record's scripts ran: the tab row waits for their tabs. */
+  areTabsReady: { type: Boolean, default: true },
   panelSections: { type: Array, default: () => [] },
   lockReason: { type: String, default: null },
   canEmail: { type: Boolean, default: false },

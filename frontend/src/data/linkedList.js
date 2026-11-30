@@ -1,5 +1,6 @@
+import { useListCreate, useListScript } from '@/data/listScript'
 import { createResource } from 'frappe-ui'
-import { reactive } from 'vue'
+import { computed, reactive, watch } from 'vue'
 
 /**
  * The linked lists of one record page visit, by tab: each lists the records of
@@ -17,6 +18,33 @@ export function useLinkedLists() {
   }
 
   return { getLinkedList }
+}
+
+/**
+ * A linkedList tab's Create: the linked doctype's list scripts run the first
+ * time the tab opens in this visit, and their `create` gets the link to this
+ * record as its default; else Quick Entry. The list reloads after a create.
+ */
+export function useLinkedListCreate({ doctype, fieldname, value }, linkedList) {
+  const reload = () => linkedList.resource.reload()
+  linkedList.script ??= useListScript(
+    doctype,
+    reactive({ data: computed(() => linkedList.resource.data), reload }),
+  )
+  const script = linkedList.script
+  const { create, dialog } = useListCreate(doctype, script, reload)
+  // a script's dialog may have created a record when it closes
+  watch(
+    () => dialog.show,
+    (show) => show || reload(),
+  )
+
+  async function createLinked() {
+    await create({ [fieldname]: value })
+    if (typeof script.create === 'function') reload()
+  }
+
+  return { create: createLinked, dialog }
 }
 
 function createLinkedList(doctype, fieldname, value) {

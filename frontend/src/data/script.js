@@ -1,3 +1,5 @@
+import { isPhone } from '@/composables/phone'
+import { openSettings } from '@/composables/settings'
 import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { defineSettings, getSettingStores } from '@/data/scriptSettings'
@@ -5,7 +7,7 @@ import { getClassNames, createDocProxy } from '@/utils/scriptHelpers'
 import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
 import { scriptToast } from '@/utils/scriptToast'
 import { call, createListResource, toast } from 'frappe-ui'
-import { reactive } from 'vue'
+import { h, reactive, readonly } from 'vue'
 import router from '@/router'
 
 const doctypeScripts = reactive({})
@@ -75,14 +77,19 @@ export function getScript(doctype, view = 'Form') {
       scripts.list.promise,
     ])
 
-    const { $dialog, $socket } = globalStore()
+    const { $dialog, $socket, makeCall } = globalStore()
 
+    // takes a page key or, as before, a page label
+    helpers.crm = { makePhoneCall: makeCall, openSettings }
+    // one script at every width; `this.isPhone.value` is true below 640px
+    helpers.isPhone = readonly(isPhone)
     helpers.createDialog = $dialog
     helpers.toast = scriptToast
     helpers.socket = $socket
     helpers.router = router
     helpers.call = call
     helpers.formDialog = renderFieldLayoutDialog
+    helpers.h = h
 
     helpers.throwError = (message) => {
       toast.error(message || __('An error occurred'))

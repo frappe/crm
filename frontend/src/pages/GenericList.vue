@@ -141,11 +141,11 @@
       @saveAsNew="createView"
     />
     <component
-      :is="createComponent"
-      v-if="createModal.show && createComponent"
-      v-model="createModal.show"
-      v-bind="script.create.props"
-      :defaults="createModal.defaults"
+      :is="createDialog.component"
+      v-if="createDialog.show && createDialog.component"
+      v-model="createDialog.show"
+      v-bind="createDialog.props"
+      :defaults="createDialog.defaults"
     />
     <ViewModal
       v-model="viewModal.show"
@@ -181,9 +181,8 @@ import PhoneGenericList from '@/components/ListViews/phone/PhoneGenericList.vue'
 import PhoneListHeader from '@/components/ListViews/phone/PhoneListHeader.vue'
 import ViewModal from '@/components/Modals/ViewModal.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
-import { createDocument } from '@/composables/document'
 import { useGenericListView } from '@/composables/genericListView'
-import { useListScript } from '@/data/listScript'
+import { useListCreate, useListScript } from '@/data/listScript'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
 import { isPhone } from '@/composables/phone'
 import InvalidPage from '@/pages/InvalidPage.vue'
@@ -192,7 +191,6 @@ import { usersStore } from '@/stores/users'
 import { getDoctypeFromSlug, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getAllowedViews, getGroupedRows } from '@/utils/genericList'
 import { getGroupByField } from '@/utils/genericListView'
-import { rawComponent } from '@/utils/pageExtensions'
 import { call, Dropdown, usePageMeta } from 'frappe-ui'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -322,20 +320,13 @@ function openExport(selection = []) {
 }
 
 // a list script's `create` replaces Quick Entry: a function, or a dialog component
-const createModal = reactive({ show: false, defaults: {} })
-const createComponent = computed(() => rawComponent(script.create?.component))
-
-function create(values = {}) {
-  if (typeof script.create === 'function') return script.create(values)
-  if (createComponent.value) {
-    createModal.defaults = values
-    createModal.show = true
-    return
-  }
-  createDocument(doctype, values, null, (doc) => {
+const { create, dialog: createDialog } = useListCreate(
+  doctype,
+  script,
+  (doc) => {
     if (doc?.name) router.push(getDoctypeRoute(doctype, doc.name))
-  })
-}
+  },
+)
 
 const headerOptions = computed(() =>
   isAdmin()
