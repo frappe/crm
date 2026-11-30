@@ -1,4 +1,4 @@
-<!-- A phone record's Connections: each linking doctype's records as phone rows, then a quiet "+ New …" row. -->
+<!-- A phone record's Connections, or a linkedList tab's one group: each linking doctype's records as phone rows, then a quiet "+ New …" row. -->
 <template>
   <div class="flex flex-col pb-10">
     <section v-for="group in groups" :key="group.doctype" class="flex flex-col">
@@ -6,10 +6,19 @@
         <h3 class="truncate text-sm text-ink-gray-5">
           {{ __(group.doctype) }}
         </h3>
-        <span class="text-sm tabular-nums text-ink-gray-4">
-          {{ group.records.length }}
+        <span
+          v-if="group.records.length"
+          class="text-sm tabular-nums text-ink-gray-4"
+        >
+          {{ group.total ?? group.records.length }}
         </span>
       </div>
+      <p
+        v-if="!group.records.length"
+        class="px-4 pb-4 text-base text-ink-gray-5"
+      >
+        {{ __('No {0} linked to this record', [__(group.doctype)]) }}
+      </p>
       <div
         class="flex flex-col divide-y divide-outline-gray-1 border-b border-outline-gray-1"
       >
@@ -37,10 +46,18 @@
         </RouterLink>
       </div>
       <button
-        v-if="getNewValues(group.doctype)"
+        v-if="group.loadMore && group.records.length < group.total"
+        type="button"
+        class="flex h-12 items-center justify-center border-b border-outline-gray-1 text-base text-ink-gray-6 hover:bg-surface-gray-1"
+        @click="group.loadMore()"
+      >
+        {{ __('Load more') }}
+      </button>
+      <button
+        v-if="getNewValues(group)"
         type="button"
         class="flex h-12 items-center gap-2 px-4 text-start text-base text-ink-gray-6 hover:bg-surface-gray-1"
-        @click="create(group.doctype)"
+        @click="create(group)"
       >
         <span class="lucide-plus size-4" aria-hidden="true" />
         {{ __('New {0}', [__(group.doctype)]) }}
@@ -57,10 +74,14 @@ import { canCreateRecord, getNewLinkedValues } from '@/utils/recordPagePhone'
 import { watch } from 'vue'
 
 const props = defineProps({
-  /** groupConnections' `[{ doctype, records }]`. */
+  /**
+   * groupConnections' `[{ doctype, records }]`. A group may also carry its
+   * `total`, a `loadMore()` and the `newValues` that link a new record here.
+   */
   groups: { type: Array, required: true },
-  doctype: { type: String, required: true },
-  name: { type: String, required: true },
+  /** This record, for the link "+ New" fills when a group has no `newValues`. */
+  doctype: { type: String, default: null },
+  name: { type: String, default: null },
 })
 
 const emit = defineEmits(['created'])
@@ -77,16 +98,19 @@ watch(
 )
 
 // "+ New" shows where the user may create the linking doctype's records
-function getNewValues(doctype) {
+function getNewValues({ doctype, newValues }) {
   const meta = metas[doctype]?.value
-  const values = getNewLinkedValues(meta?.fields, props.doctype, props.name)
+  const values =
+    newValues || getNewLinkedValues(meta?.fields, props.doctype, props.name)
   if (!values || !canCreateRecord(hasCreatePermission(doctype), meta)) {
     return null
   }
   return values
 }
 
-function create(doctype) {
-  createDocument(doctype, getNewValues(doctype), null, () => emit('created'))
+function create(group) {
+  createDocument(group.doctype, getNewValues(group), null, () =>
+    emit('created'),
+  )
 }
 </script>

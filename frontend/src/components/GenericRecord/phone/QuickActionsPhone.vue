@@ -53,7 +53,7 @@ import {
   SHOWN_QUICK_ACTIONS,
   getAttachError,
   getAttachOptions,
-  getScriptActionGroups,
+  getHeaderActionGroups,
 } from '@/utils/recordPagePhone'
 import { FileUploader, toast, useCall } from 'frappe-ui'
 import { computed } from 'vue'
@@ -67,8 +67,8 @@ const props = defineProps({
   actions: { type: Array, required: true },
   canDuplicate: { type: Boolean, default: false },
   canDelete: { type: Boolean, default: false },
-  /** `[{ source, actions }]`: each form script's header actions. */
-  scriptActionSources: { type: Array, default: () => [] },
+  /** The page's header actions, as the desktop header shows them. */
+  headerActions: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['run', 'attached', 'duplicate', 'openDesk', 'delete'])
@@ -126,13 +126,7 @@ function getMoreOptions(openFileSelector) {
         },
       ].filter(Boolean),
     },
-    ...getScriptActionGroups(props.scriptActionSources).map((group) => ({
-      ...group,
-      options: group.options.map((action) => ({
-        ...action,
-        onClick: () => action.onClick?.(() => {}),
-      })),
-    })),
+    ...getHeaderActionGroups(props.headerActions),
     props.canDelete && {
       group: 'Delete',
       hideLabel: true,

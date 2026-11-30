@@ -24,8 +24,9 @@ export function getQuickActions({ canEmail, canNote, canTask, canAttach }) {
 /**
  * The Details sheet's sections: the side panel's first, then the Data Fields
  * layout's without the fields the panel already shows. A tab's label heads its
- * first section when that has none. Nothing collapses, and a heading that says
- * "Details" or repeats the section's only field is left out.
+ * first section when that has none. A script's section with a `component`
+ * stays. Nothing collapses, and a heading that says "Details" or repeats the
+ * section's only field is left out.
  */
 export function getDetailsSections(panelSections = [], tabs = []) {
   const panelFields = new Set(panelSections.flatMap(getFieldnames))
@@ -42,7 +43,7 @@ export function getDetailsSections(panelSections = [], tabs = []) {
     })),
   )
   return [...panelSections, ...layoutSections]
-    .filter((section) => getFieldnames(section).length)
+    .filter((section) => section.component || getFieldnames(section).length)
     .map((section) => ({
       ...section,
       opened: true,
@@ -109,20 +110,81 @@ export function getFieldAction(field, value, { canEmail = false } = {}) {
 }
 
 /**
- * Form script actions as More sheet groups, one per script. A grouped action
- * (`group` with `items` or `options`) adds its items to its script's group.
+ * The page's header actions as More sheet groups, as the desktop header groups
+ * them: plain actions first, unheaded; then each entry with a `buttonLabel` or
+ * `group`, or a menu (`items`) with neither, under that heading (or its own
+ * label). Entries with one heading share a group; a menu adds its items.
  */
-export function getScriptActionGroups(sources = []) {
-  return sources
-    .map(({ source, actions }) => ({
-      group: source,
-      options: (actions || [])
-        .flatMap((action) =>
-          action.group ? action.items || action.options || [] : [action],
-        )
-        .map((action) => ({ ...action, icon: spriteIcon(action.icon) })),
+export function getHeaderActionGroups(actions = []) {
+  const plain = { group: 'Actions', hideLabel: true, options: [] }
+  const headed = new Map()
+  for (const action of actions) {
+    const items = action.items || action.options
+    const heading =
+      action.buttonLabel || action.group || (items && action.label)
+    if (!heading) {
+      plain.options.push(toActionOption(action))
+      continue
+    }
+    if (!headed.has(heading)) {
+      headed.set(heading, {
+        group: heading,
+        hideLabel: Boolean(action.hideLabel),
+        options: [],
+      })
+    }
+    headed.get(heading).options.push(...(items || [action]).map(toActionOption))
+  }
+  return [plain, ...headed.values()].filter((group) => group.options.length)
+}
+
+// a header action's onClick gets a close callback, as the desktop's does
+function toActionOption({ label, icon, theme, disabled, onClick }) {
+  return {
+    label,
+    icon: spriteIcon(icon),
+    theme,
+    disabled,
+    onClick: () => onClick?.(() => {}),
+  }
+}
+
+/**
+ * A linkedList tab's records as one Connections group: each row titled by the
+ * doctype's title field, else its name. "+ New" fills the tab's link field.
+ */
+export function getLinkedListGroup(linkedList, response, titleField, getRoute) {
+  const { doctype, fieldname, value } = linkedList
+  // as in Connections, a record with no page to open is left out
+  const records = (response?.records || [])
+    .map((row) => ({
+      reference_docname: row.name,
+      title: String((titleField && row[titleField]) || row.name),
+      route: getRoute(doctype, row.name),
     }))
-    .filter((group) => group.options.length)
+    .filter((row) => row.route)
+  return {
+    doctype,
+    records,
+    total: response?.total ?? records.length,
+    newValues: { [fieldname]: value },
+  }
+}
+
+/**
+ * The Details sheet's sections in runs: consecutive field sections share one
+ * `{ sections }` block, and a script's section with a `component` is its own
+ * `{ section }` block.
+ */
+export function getDetailsBlocks(sections = []) {
+  const blocks = []
+  for (const section of sections) {
+    const last = blocks.at(-1)
+    if (section.component) blocks.push({ key: section.name, section })
+    else if (last?.sections) last.sections.push(section)
+    else blocks.push({ key: section.name, sections: [section] })
+  }
+  return blocks
 }
 
 /**

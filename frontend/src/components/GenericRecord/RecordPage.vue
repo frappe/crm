@@ -45,12 +45,13 @@
     :meta="meta"
     :title="title"
     :tabs="tabs"
-    :panelSections="sections.data || []"
+    :panelSections="panelSections"
     :lockReason="lockReason"
     :canEmail="hasEmail(meta)"
     :canDuplicate="Boolean(permissions.data?.permissions?.create)"
     :canDelete="canDelete"
-    :scriptActionSources="document._actionSources || []"
+    :headerActions="headerActions"
+    :getScriptProps="getScriptProps"
     :timeline="timeline"
     :paginate="paginate"
     :getTabActivities="getTabActivities"
@@ -70,6 +71,7 @@
         :permissions="permissions.data?.permissions || {}"
         :isDirty="document.isDirty"
         :isLocked="Boolean(lockReason)"
+        :statuses="statuses"
         @setStatus="(status) => saveField('status', status)"
         @changed="document.reload()"
       />
@@ -512,7 +514,7 @@ watch(
   () => document.doc && scripts?.data,
   async () => {
     if (!scripts?.data?.length || document._actions) return
-    const context = {
+    const customizations = await setupCustomizations(scripts.data, {
       doc: document.doc,
       $dialog,
       $socket,
@@ -524,21 +526,9 @@ watch(
       deleteDoc: () => (showDeleteModal.value = true),
       call,
       isPhone: readonly(isPhone),
-    }
-    // each script's actions are kept apart too, as a phone's More groups them by script
-    const sources = []
-    let statuses = []
-    for (const script of scripts.data) {
-      const customizations = await setupCustomizations([script], context)
-      sources.push({
-        source: script.name,
-        actions: customizations.actions || [],
-      })
-      statuses = statuses.concat(customizations.statuses || [])
-    }
-    document._actionSources = sources
-    document._actions = sources.flatMap((source) => source.actions)
-    document._statuses = statuses
+    })
+    document._actions = customizations.actions || []
+    document._statuses = customizations.statuses || []
   },
 )
 </script>

@@ -24,9 +24,15 @@
           @click="activeTab = tab.value"
         >
           <span
+            v-if="typeof tab.iconLeft === 'string'"
             :class="tab.iconLeft"
             class="size-4 shrink-0"
             aria-hidden="true"
+          />
+          <component
+            :is="tab.iconLeft"
+            v-else-if="tab.iconLeft"
+            class="size-4 shrink-0"
           />
           {{ __(tab.label) }}
           <span
@@ -60,8 +66,17 @@
         :leave-to-class="`${slide.leave} opacity-0`"
       >
         <div :key="current.value" class="flex flex-1 flex-col">
+          <LinkedListPhone
+            v-if="current.linkedList"
+            v-bind="getScriptProps(current, 'tab')"
+          />
+          <component
+            :is="current.component"
+            v-else-if="current.component"
+            v-bind="getScriptProps(current, 'tab')"
+          />
           <AttachmentsTab
-            v-if="current.value === 'attachments'"
+            v-else-if="current.value === 'attachments'"
             :key="attachmentsVersion"
             :doctype="doctype"
             :docname="name"
@@ -92,6 +107,7 @@
 <script setup>
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConnectionsPhone from '@/components/GenericRecord/phone/ConnectionsPhone.vue'
+import LinkedListPhone from '@/components/GenericRecord/phone/LinkedListPhone.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
 import { getSwipeStep } from '@/utils/recordPagePhone'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -106,6 +122,8 @@ const props = defineProps({
   getTabActivities: { type: Function, required: true },
   connections: { type: Array, default: () => [] },
   attachmentsVersion: { type: Number, default: 0 },
+  /** The props a script tab's component gets, as on the desktop. */
+  getScriptProps: { type: Function, required: true },
 })
 
 // `record`, not `document`: the script also reads the global `document`

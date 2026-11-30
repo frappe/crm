@@ -26,6 +26,7 @@
         :getTabActivities="getTabActivities"
         :connections="connections"
         :attachmentsVersion="attachmentsVersion"
+        :getScriptProps="getScriptProps"
         @created="onRefresh()"
       />
     </PullToRefresh>
@@ -44,7 +45,7 @@
       :actions="quickActions"
       :canDuplicate="canDuplicate"
       :canDelete="canDelete"
-      :scriptActionSources="scriptActionSources"
+      :headerActions="headerActions"
       @run="runQuickAction"
       @attached="emit('attached')"
       @duplicate="emit('duplicate')"
@@ -57,6 +58,7 @@
     :doctype="doctype"
     :name="name"
     :panelSections="panelSections"
+    :getScriptProps="getScriptProps"
     :isUnsaved="isUnsaved"
     :unsavedCount="unsavedCount"
     :saving="document.save.loading"
@@ -99,8 +101,10 @@ const props = defineProps({
   canEmail: { type: Boolean, default: false },
   canDuplicate: { type: Boolean, default: false },
   canDelete: { type: Boolean, default: false },
-  /** `[{ source, actions }]`: each form script's header actions. */
-  scriptActionSources: { type: Array, default: () => [] },
+  /** The page's header actions, as the desktop header shows them. */
+  headerActions: { type: Array, default: () => [] },
+  /** The props a script's tab or panel section component gets. */
+  getScriptProps: { type: Function, required: true },
   timeline: { type: Object, required: true },
   paginate: { type: Object, default: null },
   getTabActivities: { type: Function, required: true },
