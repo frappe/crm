@@ -19,7 +19,14 @@ vi.mock('@/stores/global', () => ({
   globalStore: () => ({ $dialog: vi.fn(), $socket: {} }),
 }))
 vi.mock('@/stores/meta', () => ({ getMeta: () => ({ doctypesMeta: {} }) }))
-vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
+vi.mock('@/router', () => ({
+  default: {
+    push: vi.fn(),
+    beforeEach: vi.fn(),
+    afterEach: vi.fn(),
+    onError: vi.fn(),
+  },
+}))
 vi.mock('@/utils/renderFieldLayoutDialog', () => ({
   renderFieldLayoutDialog: vi.fn(),
 }))
@@ -115,7 +122,7 @@ describe('list controller on a generic doctype', () => {
           this.columns = [{ fieldname: 'website', format: (v) => v.toUpperCase() }]
           this.rowActions = [{ label: 'Copy', onClick: (row) => row.name }]
           this.bulkActions = [{ label: 'Archive', onClick: () => this.list.reload() }]
-          this.header = [{ label: 'Sync' }]
+          this.header = [{ label: 'Sync', width: typeof this.isPhone.value }]
           this.create = (values) => values
         }
       }`,
@@ -124,6 +131,8 @@ describe('list controller on a generic doctype', () => {
     expect(context.columns[0].format('a')).toBe('A')
     expect(context.rowActions[0].label).toBe('Copy')
     expect(context.actions[0].label).toBe('Sync')
+    // this.isPhone is the read-only phone ref
+    expect(context.actions[0].width).toBe('boolean')
     expect(context.create({ a: 1 })).toEqual({ a: 1 })
     context.bulkActions[0].onClick()
     expect(list.reload).toHaveBeenCalled()

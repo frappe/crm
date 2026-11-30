@@ -38,7 +38,8 @@ import { globalStore } from '@/stores/global'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { call, toast } from 'frappe-ui'
 import { createToast, scriptToast } from '@/utils/scriptToast'
-import { ref, onMounted } from 'vue'
+import { isPhone } from '@/composables/phone'
+import { ref, onMounted, readonly } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -314,6 +315,8 @@ onMounted(async () => {
     $dialog,
     $socket,
     router,
+    // list.js reads the phone layout; it cannot change it
+    isPhone: readonly(isPhone),
   })
   customBulkActions.value =
     customization?.bulkActions || list.value?.data?.bulkActions || []

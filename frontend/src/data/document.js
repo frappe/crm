@@ -3,6 +3,7 @@ import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { useAttachments } from '@/composables/useAttachments'
 import { openSettings } from '@/composables/settings'
+import { isPhone } from '@/composables/phone'
 import { runSequentially, parseAssignees, sanitizeText } from '@/utils'
 import { findMissingMandatory } from '@/utils/fieldTransforms'
 import { getWritableChanges } from '@/utils/recordPage'
@@ -18,7 +19,7 @@ import {
   getSourceFieldnames,
 } from '@/utils/fetchFrom'
 import { call, createDocumentResource, createResource, toast } from 'frappe-ui'
-import { ref, reactive, getCurrentInstance } from 'vue'
+import { ref, reactive, readonly, getCurrentInstance } from 'vue'
 
 const documentsCache = {}
 const controllersCache = {}
@@ -49,6 +50,21 @@ export function expireDeletionMarker(doctype, docname) {
 // DoesNotExistError for this doc isn't silently swallowed.
 export function unmarkDocumentAsDeleted(doctype, docname) {
   intentionallyDeletedDocs.delete(`${doctype}:${docname}`)
+}
+
+/**
+ * Deletes a record. It is marked first: Frappe's doc_update for the delete can
+ * reach the still-open record before the call returns.
+ */
+export async function deleteDocument(doctype, docname) {
+  markDocumentAsDeleted(doctype, docname)
+  try {
+    await call('frappe.client.delete', { doctype, name: docname })
+  } catch (error) {
+    unmarkDocumentAsDeleted(doctype, docname)
+    throw error
+  }
+  expireDeletionMarker(doctype, docname)
 }
 
 /**
@@ -321,6 +337,8 @@ export function useDocument(
       // takes a page key or, as before, a page label
       openSettings,
     }
+    // one script at every width; `this.isPhone.value` is true below 640px
+    helpers.isPhone = readonly(isPhone)
 
     const controllersArray = await setupScript(
       documentsCache[doctype][docname || ''],

@@ -1,3 +1,4 @@
+import router from '@/router'
 import { useMediaQuery } from '@vueuse/core'
 import { computed, inject, onBeforeUnmount, provide, watch } from 'vue'
 
@@ -27,6 +28,23 @@ const loadId = Date.now().toString(36)
 let nextLayerId = 0
 let ownBacks = 0
 let unwindScheduled = false
+
+let isNavigating = false
+let unwindAfterNavigation = false
+
+// A router navigation pushes its entry only once its guards and lazy page have resolved;
+// the unwind waits for it, so a layer closed by the tap that navigated pops nothing new.
+router.beforeEach(() => void (isNavigating = true))
+router.afterEach(endNavigation)
+router.onError(endNavigation)
+
+function endNavigation() {
+  isNavigating = false
+  if (unwindAfterNavigation) {
+    unwindAfterNavigation = false
+    scheduleUnwind()
+  }
+}
 
 const openIds = () => history.state?.backClose || []
 const isLive = (id) => layers.some((layer) => layer.id === id)
@@ -82,7 +100,7 @@ export function useBackClose(isOpen, close) {
         '',
       )
     } else {
-      history.pushState({ ...history.state, backClose: [...ids, layer.id] }, '')
+      history.pushState(layerState([...ids, layer.id]), '')
     }
     layers.push(layer)
   }
@@ -96,10 +114,7 @@ export function useBackClose(isOpen, close) {
 
 function restoreEntry(layer) {
   layer.closedByBack = false
-  history.pushState(
-    { ...history.state, backClose: [...openIds(), layer.id] },
-    '',
-  )
+  history.pushState(layerState([...openIds(), layer.id]), '')
 }
 
 // Runs after the click that closed the layers, so a navigation it started stays on top.
@@ -111,10 +126,21 @@ function scheduleUnwind() {
 
 function unwind() {
   unwindScheduled = false
+  if (isNavigating) return void (unwindAfterNavigation = true)
   const ids = openIds()
   let count = 0
   while (count < ids.length && !isLive(ids[ids.length - 1 - count])) count++
   if (!count) return
+  // The router's replace keeps the ids on an entry that now holds another page: drop only the ids.
+  if (history.state.backCloseHref !== location.href) {
+    const backClose = ids.slice(0, ids.length - count)
+    return history.replaceState({ ...history.state, backClose }, '')
+  }
   ownBacks++
   history.go(-count)
+}
+
+// The entry remembers its page, so the unwind can tell a navigation's replace from its own entry.
+function layerState(backClose) {
+  return { ...history.state, backClose, backCloseHref: location.href }
 }

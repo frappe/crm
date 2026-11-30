@@ -51,7 +51,11 @@
       :placeholder="getPlaceholder(field)"
       :disabled="true"
       :description="field.description"
-    />
+    >
+      <template v-if="isPhone" #suffix>
+        <FieldActionPhone :field="field" :value="data[field.fieldname]" />
+      </template>
+    </FormControl>
     <Grid
       v-else-if="field.fieldtype === 'Table'"
       v-model="data[field.fieldname]"
@@ -60,6 +64,17 @@
       :parentDoctype="doctype"
       :parentFieldname="field.fieldname"
       :readOnly="Boolean(field.read_only)"
+    />
+    <SheetPicker
+      v-else-if="field.fieldtype === 'Select' && usesSheet"
+      :modelValue="data[field.fieldname]"
+      :options="field.options"
+      :placeholder="getPlaceholder(field)"
+      :sheetTitle="__(field.label)"
+      :required="Boolean(field.reqd)"
+      :disabled="Boolean(field.disabled)"
+      :description="field.description"
+      @update:modelValue="(v) => fieldChange(v, field)"
     />
     <Select
       v-else-if="field.fieldtype === 'Select' && hasOptionIcons"
@@ -127,6 +142,7 @@
         :filters="field.filters"
         :grouping="field.grouping"
         :placeholder="getPlaceholder(field)"
+        :sheetTitle="__(field.label)"
         :disabled="Boolean(field.disabled)"
         :onCreate="field.create"
         @change="(v) => fieldChange(v, field)"
@@ -144,6 +160,7 @@
       v-else-if="field.fieldtype === 'Table MultiSelect'"
       v-model="data[field.fieldname]"
       :doctype="field.options"
+      v-bind="usesSheet ? { sheetTitle: __(field.label) } : {}"
       @change="(v) => fieldChange(v, field)"
     />
 
@@ -154,6 +171,7 @@
       :doctype="field.options"
       :filters="field.filters"
       :placeholder="getPlaceholder(field)"
+      :sheetTitle="__(field.label)"
       :hideMe="true"
       @change="(v) => fieldChange(v, field)"
     >
@@ -200,6 +218,15 @@
       :placeholder="getPlaceholder(field)"
       :disabled="Boolean(field.disabled)"
       class="border-none"
+      @change="(v) => fieldChange(v, field)"
+    />
+    <DatePickerSheet
+      v-else-if="field.fieldtype === 'Date' && usesSheet"
+      :modelValue="data[field.fieldname] || ''"
+      :placeholder="getPlaceholder(field)"
+      :sheetTitle="__(field.label)"
+      :required="Boolean(field.reqd)"
+      :disabled="Boolean(field.disabled)"
       @change="(v) => fieldChange(v, field)"
     />
     <DatePicker
@@ -330,7 +357,11 @@
           : undefined
       "
       @change="fieldChange($event.target.value, field)"
-    />
+    >
+      <template v-if="isPhone" #suffix>
+        <FieldActionPhone :field="field" :value="data[field.fieldname]" />
+      </template>
+    </FormControl>
     <div v-else class="flex items-center gap-1">
       <FormControl
         class="flex-1"
@@ -340,9 +371,13 @@
         :disabled="Boolean(field.disabled)"
         :description="field.description"
         @change="fieldChange($event.target.value, field)"
-      />
+      >
+        <template v-if="isPhone" #suffix>
+          <FieldActionPhone :field="field" :value="data[field.fieldname]" />
+        </template>
+      </FormControl>
       <ArrowUpRightIcon
-        v-if="isExternalUrl(data[field.fieldname])"
+        v-if="!isPhone && isExternalUrl(data[field.fieldname])"
         class="h-4 w-4 shrink-0 cursor-pointer text-ink-gray-5 hover:text-ink-gray-8"
         @click.stop="openExternalUrl(data[field.fieldname])"
       />
@@ -370,6 +405,10 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import TableMultiselectInput from '@/components/Controls/TableMultiselectInput.vue'
 import Link from '@/components/Controls/Link.vue'
 import Grid from '@/components/Controls/Grid.vue'
+import SheetPicker from '@/components/Controls/SheetPicker.vue'
+import DatePickerSheet from '@/components/Controls/DatePickerSheet.vue'
+import FieldActionPhone from '@/components/FieldLayout/FieldActionPhone.vue'
+import { isPhone, usePhonePickers } from '@/composables/phone'
 import { createDocument } from '@/composables/document'
 import {
   getFormat,
@@ -410,6 +449,8 @@ const isNote = computed(() => unref(doctype) === 'FCRM Note')
 const docname = inject('docname', null)
 const preview = inject('preview')
 const isGridRow = inject('isGridRow')
+// Select, Date and Table MultiSelect pick from a sheet in a phone's Details (Link does so itself)
+const usesSheet = usePhonePickers()
 const gridReadOnly = inject('gridReadOnly', null)
 // Provided by the Data tab, and empty for any other record, so the icon
 // never shows in a modal's fields (Quick Entry, layout preview).
