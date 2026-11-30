@@ -268,7 +268,7 @@ doc_events = {
 		"on_trash": ["crm.api.generic_pages.clear_doctype_slugs"],
 	},
 	"Event": {
-		"before_validate": ["crm.api.event.hold_google_sync"],
+		"before_validate": ["crm.api.event.hold_google_sync", "crm.api.event.link_participants"],
 		"after_insert": ["crm.api.event.push_to_google"],
 		"on_update": ["crm.api.booking.sync_booking_from_event"],
 		"on_trash": ["crm.api.booking.sync_booking_from_event"],
