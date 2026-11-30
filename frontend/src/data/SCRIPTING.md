@@ -11,7 +11,7 @@ A doctype changes its generic list page (`/crm/<slug>`) and generic record page 
 
 `<dt_slug>` is the doctype name in lower case with `_` for spaces, such as `crm_task`. A file exports one class per doctype, named after the doctype with no spaces (`class CRMTask`). A row holds the same class as text. Another app ships its scripts as standard `CRM Form Script` rows; it builds components with the `h` the controller gets.
 
-A controller gets these helpers on `this`: `call`, `toast`, `createDialog`, `formDialog`, `router`, `socket`, `h`, `throwError`, `getMeta`, and `crm.makePhoneCall` and `crm.openSettings`. A record controller also gets `this.doc`. A list controller also gets `this.list` (the list's last response as `data`, and `reload()`).
+A controller gets these helpers on `this`: `call`, `toast`, `createDialog`, `formDialog`, `router`, `socket`, `h`, `throwError`, `getMeta`, and `crm.makePhoneCall` and `crm.openSettings`. A record controller also gets `this.doc`. A list controller also gets `this.list` (the list's last response as `data`, and `reload()`). Record and list controllers also get `this.isPhone`, a read-only ref that is true below 640px, so one script can lay out for both widths.
 
 The settings below are arrays (except `create`). Set them in `onLoad` or `onRender`, or push onto them. A value of the wrong type logs a warning and resets the setting. The setting names are reserved on every controller of that view: a script that keeps its own data in `this.header`, `this.tabOrder` or another setting name gets the setting instead, so rename that member.
 
