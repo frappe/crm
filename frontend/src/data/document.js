@@ -3,6 +3,7 @@ import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { useAttachments } from '@/composables/useAttachments'
 import { openSettings } from '@/composables/settings'
+import { isPhone } from '@/composables/phone'
 import { runSequentially, parseAssignees, sanitizeText } from '@/utils'
 import { findMissingMandatory } from '@/utils/fieldTransforms'
 import { getWritableChanges } from '@/utils/recordPage'
@@ -18,7 +19,7 @@ import {
   getSourceFieldnames,
 } from '@/utils/fetchFrom'
 import { call, createDocumentResource, createResource, toast } from 'frappe-ui'
-import { ref, reactive, getCurrentInstance } from 'vue'
+import { ref, reactive, readonly, getCurrentInstance } from 'vue'
 
 const documentsCache = {}
 const controllersCache = {}
@@ -321,6 +322,8 @@ export function useDocument(
       // takes a page key or, as before, a page label
       openSettings,
     }
+    // one script at every width; `this.isPhone.value` is true below 640px
+    helpers.isPhone = readonly(isPhone)
 
     const controllersArray = await setupScript(
       documentsCache[doctype][docname || ''],

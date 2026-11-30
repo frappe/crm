@@ -1,5 +1,5 @@
 <template>
-  <LayoutHeader>
+  <LayoutHeader v-if="!isPhone">
     <template #left-header>
       <Breadcrumbs :items="breadcrumbs" />
     </template>
@@ -35,6 +35,53 @@
     :errorTitle="__('Error occurred')"
     :errorMessage="document.get.error?.messages?.[0] || __('An error occurred')"
   />
+  <RecordPagePhone
+    v-else-if="state === 'loaded' && isPhone"
+    v-model:activeTab="activeTab"
+    :doctype="doctype"
+    :name="name"
+    :meta="meta"
+    :document="document"
+    :title="title"
+    :tabs="tabs"
+    :panelSections="sections.data || []"
+    :lockReason="lockReason"
+    :canEmail="hasEmail(meta)"
+    :canDuplicate="Boolean(permissions.data?.permissions?.create)"
+    :canDelete="canDelete"
+    :scriptActionSources="document._actionSources || []"
+    :timeline="timeline"
+    :paginate="paginate"
+    :getTabActivities="getTabActivities"
+    :connections="connections"
+    :attachmentsVersion="attachmentsVersion"
+    :onRefresh="refreshRelated"
+    @setImage="(url) => saveField(meta.image_field, url)"
+    @attach="showFilesUploader = true"
+    @duplicate="duplicate"
+    @openDesk="openInDesk"
+    @delete="confirmDelete"
+  >
+    <template #status>
+      <RecordStatus
+        :meta="meta"
+        :doc="document.doc"
+        :permissions="permissions.data?.permissions || {}"
+        :isDirty="document.isDirty"
+        :isLocked="Boolean(lockReason)"
+        @setStatus="(status) => saveField('status', status)"
+        @changed="document.reload()"
+      />
+    </template>
+    <template #banner>
+      <ConflictBanner
+        v-if="document.conflict"
+        :meta="meta"
+        :doctype="doctype"
+        :name="name"
+      />
+    </template>
+  </RecordPagePhone>
   <div v-else-if="state === 'loaded'" class="flex h-full min-h-0 flex-col">
     <ConflictBanner
       v-if="document.conflict"
@@ -142,6 +189,16 @@
     :docname="name"
     @after="showAttachments"
   />
+  <ConfirmSheet
+    v-if="isPhone"
+    v-model:open="showDeleteSheet"
+    :title="__('Delete {0}?', [title])"
+    :message="__('This cannot be undone.')"
+    :confirmLabel="__('Delete')"
+    theme="red"
+    :loading="deleting"
+    @confirm="deleteRecord"
+  />
   <DeleteLinkedDocModal
     v-if="showDeleteModal"
     v-model="showDeleteModal"
@@ -162,13 +219,23 @@ import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
 import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
 import LinkedListTab from '@/components/GenericRecord/LinkedListTab.vue'
+import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
+import RecordPagePhone from '@/components/GenericRecord/phone/RecordPagePhone.vue'
 import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
 import RecordSummary from '@/components/GenericRecord/RecordSummary.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import Resizer from '@/components/Resizer.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
-import { useDocument } from '@/data/document'
+import { createDocument } from '@/composables/document'
+import { isPhone } from '@/composables/phone'
+import { useHidePhoneBar } from '@/composables/phoneShell'
+import {
+  expireDeletionMarker,
+  markDocumentAsDeleted,
+  unmarkDocumentAsDeleted,
+  useDocument,
+} from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
 import { useRecordActivities } from '@/data/recordActivities'
@@ -190,6 +257,7 @@ import {
   groupConnections,
   hasEmail,
 } from '@/utils/recordPage'
+import { getDuplicateValues } from '@/utils/recordPagePhone'
 import {
   Badge,
   Breadcrumbs,
@@ -197,9 +265,10 @@ import {
   Tabs,
   call,
   createResource,
+  toast,
   usePageMeta,
 } from 'frappe-ui'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, readonly, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -225,6 +294,9 @@ const state = computed(() => {
   if (document.get.error) return 'error'
   return document.doc && meta.value ? 'loaded' : 'loading'
 })
+
+// a phone record page has its own actions at the foot, where the bottom bar was
+useHidePhoneBar(() => ['loading', 'loaded'].includes(state.value))
 
 const title = computed(() => getRecordTitle(meta.value, document.doc, name))
 const breadcrumbs = computed(() => [
@@ -368,12 +440,7 @@ const moreActions = computed(() =>
     {
       label: __('Open in Desk'),
       icon: 'lucide-external-link',
-      onClick: () =>
-        window.open(
-          // Desk's own slug rule
-          `/app/${doctype.toLowerCase().replace(/ /g, '-')}/${encodeURIComponent(name)}`,
-          '_blank',
-        ),
+      onClick: openInDesk,
     },
     canDelete.value && {
       label: __('Delete'),
@@ -383,6 +450,58 @@ const moreActions = computed(() =>
     },
   ].filter(Boolean),
 )
+
+function openInDesk() {
+  window.open(
+    // Desk's own slug rule
+    `/app/${doctype.toLowerCase().replace(/ /g, '-')}/${encodeURIComponent(name)}`,
+    '_blank',
+  )
+}
+
+// Quick Entry starts from this record's values; the copy opens once created
+function duplicate() {
+  const values = getDuplicateValues(
+    meta.value,
+    document.doc,
+    (childDoctype) => getMeta(childDoctype).doctypeMeta.value,
+  )
+  createDocument(doctype, values, null, (created) => {
+    if (created?.name) router.push(getDoctypeRoute(doctype, created.name))
+  })
+}
+
+// A phone confirms in a sheet; records that others link to still need the
+// unlink choices of the delete dialog.
+const showDeleteSheet = ref(false)
+const deleting = ref(false)
+
+function confirmDelete() {
+  if (linkedRecords.data?.length) showDeleteModal.value = true
+  else showDeleteSheet.value = true
+}
+
+async function deleteRecord() {
+  deleting.value = true
+  markDocumentAsDeleted(doctype, name)
+  try {
+    await call('frappe.client.delete', { doctype, name })
+  } catch (error) {
+    unmarkDocumentAsDeleted(doctype, name)
+    toast.error(error.messages?.[0] || __('Could not delete this record'))
+    return
+  } finally {
+    deleting.value = false
+  }
+  expireDeletionMarker(doctype, name)
+  showDeleteSheet.value = false
+  toast.success(__('{0} deleted successfully', [title.value]))
+  router.push(getDoctypeRoute(doctype))
+}
+
+function refreshRelated() {
+  return Promise.allSettled([timeline.reload(), linkedRecords.reload()])
+}
 
 function saveField(fieldname, value) {
   document.doc[fieldname] = value
@@ -395,7 +514,7 @@ watch(
   () => document.doc && scripts?.data,
   async () => {
     if (!scripts?.data?.length || document._actions) return
-    const customizations = await setupCustomizations(scripts.data, {
+    const context = {
       doc: document.doc,
       $dialog,
       $socket,
@@ -406,9 +525,22 @@ watch(
       },
       deleteDoc: () => (showDeleteModal.value = true),
       call,
-    })
-    document._actions = customizations.actions || []
-    document._statuses = customizations.statuses || []
+      isPhone: readonly(isPhone),
+    }
+    // each script's actions are kept apart too, as a phone's More groups them by script
+    const sources = []
+    let statuses = []
+    for (const script of scripts.data) {
+      const customizations = await setupCustomizations([script], context)
+      sources.push({
+        source: script.name,
+        actions: customizations.actions || [],
+      })
+      statuses = statuses.concat(customizations.statuses || [])
+    }
+    document._actionSources = sources
+    document._actions = sources.flatMap((source) => source.actions)
+    document._statuses = statuses
   },
 )
 </script>

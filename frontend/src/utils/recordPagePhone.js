@@ -1,0 +1,124 @@
+// Rules the generic record page follows at phone width.
+
+import { getAmendedCopy } from '@/utils/recordPage'
+
+/** The quick-actions bar shows this many actions, then More. */
+export const SHOWN_QUICK_ACTIONS = 4
+
+/** The record's quick actions in bar order. Email only where the doctype takes email. */
+export function getQuickActions({ canEmail, canAttach }) {
+  return [
+    { key: 'details', label: 'Details', icon: 'lucide-file-text' },
+    canEmail && { key: 'email', label: 'Email', icon: 'lucide-mail' },
+    { key: 'comment', label: 'Comment', icon: 'lucide-message-square' },
+    canAttach && { key: 'attach', label: 'Attach', icon: 'lucide-paperclip' },
+  ].filter(Boolean)
+}
+
+/**
+ * The Details sheet's sections: the side panel's first, then the Data Fields
+ * layout's without the fields the panel already shows. A tab's label heads its
+ * first section when that has none. Nothing collapses, and a heading that says
+ * "Details" or repeats the section's only field is left out.
+ */
+export function getDetailsSections(panelSections = [], tabs = []) {
+  const panelFields = new Set(panelSections.flatMap(getFieldnames))
+  const layoutSections = tabs.flatMap((tab) =>
+    (tab.sections || []).map((section, index) => ({
+      ...section,
+      label: section.label || (index === 0 ? tab.label : '') || '',
+      columns: (section.columns || []).map((column) => ({
+        ...column,
+        fields: (column.fields || []).filter(
+          (field) => !panelFields.has(field?.fieldname),
+        ),
+      })),
+    })),
+  )
+  return [...panelSections, ...layoutSections]
+    .filter((section) => getFieldnames(section).length)
+    .map((section) => ({
+      ...section,
+      opened: true,
+      collapsible: false,
+      hideLabel: section.hideLabel || !isUsefulHeading(section),
+    }))
+}
+
+function getFieldnames(section) {
+  return (section.columns || []).flatMap((column) =>
+    (column.fields || []).map((field) => field?.fieldname).filter(Boolean),
+  )
+}
+
+function isUsefulHeading(section) {
+  const label = (section.label || '').trim()
+  if (!label || label === 'Details') return false
+  const fields = (section.columns || []).flatMap(
+    (column) => column.fields || [],
+  )
+  return !(fields.length === 1 && fields[0]?.label === label)
+}
+
+/**
+ * Which way a finger's sideways move steps through tabs: 1 to the next, -1 to
+ * the previous, 0 for a move too short or too vertical to be a swipe.
+ */
+export function getSwipeStep(dx, dy) {
+  if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return 0
+  return dx < 0 ? 1 : -1
+}
+
+/** The values a duplicate starts from: an amended copy without its link to the original. */
+export function getDuplicateValues(meta, doc, getChildMeta) {
+  const { amended_from, docstatus, ...values } = getAmendedCopy(
+    meta,
+    doc,
+    getChildMeta,
+  )
+  return values
+}
+
+/**
+ * What tapping a field's action does: open a website, call a number or write
+ * an email. `null` when the field has no action or no value. An Email field
+ * opens the record's own composer (`composer: true`) when the doctype takes
+ * email, else the mail app.
+ */
+export function getFieldAction(field, value, { canEmail = false } = {}) {
+  const text = typeof value === 'string' ? value.trim() : ''
+  if (!text) return null
+  if (field.fieldtype === 'Phone' || field.options === 'Phone') {
+    const href = `tel:${text.replace(/[^\d+]/g, '')}`
+    return { icon: 'lucide-phone', label: 'Call', href }
+  }
+  if (field.options === 'Email') {
+    if (canEmail)
+      return { icon: 'lucide-mail', label: 'Write an email', composer: true }
+    return {
+      icon: 'lucide-mail',
+      label: 'Write an email',
+      href: `mailto:${text}`,
+    }
+  }
+  if (field.options === 'URL' || /^https?:\/\//i.test(text)) {
+    const href = /^https?:\/\//i.test(text) ? text : `https://${text}`
+    return { icon: 'lucide-arrow-up-right', label: 'Open website', href }
+  }
+  return null
+}
+
+/**
+ * Form script actions as More sheet groups, one per script. A grouped action
+ * (`group` with `items` or `options`) adds its items to its script's group.
+ */
+export function getScriptActionGroups(sources = []) {
+  return sources
+    .map(({ source, actions }) => ({
+      group: source,
+      options: (actions || []).flatMap((action) =>
+        action.group ? action.items || action.options || [] : [action],
+      ),
+    }))
+    .filter((group) => group.options.length)
+}
