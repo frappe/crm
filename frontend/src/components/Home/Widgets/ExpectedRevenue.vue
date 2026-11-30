@@ -52,7 +52,7 @@
 import HomeEmptyState from '@/components/Home/HomeEmptyState.vue'
 import PeriodPicker from '@/components/Home/PeriodPicker.vue'
 import { useHomeWidget } from '@/composables/homeWidget'
-import { activeSettingsPage, showSettings } from '@/composables/settings'
+import { openSettings } from '@/composables/settings'
 import { usersStore } from '@/stores/users'
 import { formatPercentChange } from '@/utils/home'
 import { formatCompactNumber } from '@/utils/numberFormat'
@@ -88,7 +88,6 @@ const [beforeCta, afterCta] = __('{0} to see expected revenue.', []).split(
 )
 
 function openForecastingSettings() {
-  activeSettingsPage.value = 'Dashboard'
-  showSettings.value = true
+  openSettings('dashboard')
 }
 </script>

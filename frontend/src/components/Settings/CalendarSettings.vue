@@ -261,7 +261,7 @@
 </template>
 <script setup>
 import { getSettings } from '@/stores/settings'
-import { showSettings } from '@/composables/settings'
+import { closeSettings } from '@/composables/settings'
 import { min, max, handleIntervalChange } from '@/components/Calendar/utils'
 import Select from '@/components/Controls/Select.vue'
 import { useSettingsSaveBar } from '@/components/Settings/settingsPhone'
@@ -291,7 +291,7 @@ useSettingsSaveBar({
 function updateSettings() {
   settings.save.submit(null, {
     onSuccess: () => {
-      showSettings.value = false
+      closeSettings()
     },
   })
 }
