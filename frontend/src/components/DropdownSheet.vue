@@ -6,6 +6,7 @@
     </span>
     <BottomSheet v-model:open="open" :title="submenu?.label || title">
       <div class="flex flex-col px-2 pb-8">
+        <slot v-if="!submenu" name="header" />
         <button
           v-if="submenu"
           type="button"
