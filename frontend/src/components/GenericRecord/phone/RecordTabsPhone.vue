@@ -45,37 +45,47 @@
       </div>
     </div>
     <div
-      class="flex flex-1 flex-col [touch-action:pan-y]"
+      class="flex flex-1 flex-col overflow-x-clip [touch-action:pan-y]"
       role="tabpanel"
       @touchstart.passive="onSwipeStart"
       @touchend="onSwipeEnd"
       @touchcancel="swipeFrom = null"
     >
-      <AttachmentsTab
-        v-if="current.value === 'attachments'"
-        :key="attachmentsVersion"
-        :doctype="doctype"
-        :docname="name"
-      />
-      <ConnectionsPhone
-        v-else-if="current.value === 'connections'"
-        :groups="connections"
-        :doctype="doctype"
-        :name="name"
-        :canCreate="canCreate"
-        @created="emit('created')"
-      />
-      <RecordTimeline
-        v-else
-        :key="current.value"
-        v-model:doc="document.doc"
-        :doctype="doctype"
-        :activities="getTabActivities(current)"
-        :loading="timeline.loading"
-        :paginate="current.value === 'activity' ? paginate : null"
-        :emptyLabel="current.label"
-        @reload="timeline.reload()"
-      />
+      <!-- the content slides the way the tabs moved -->
+      <Transition
+        mode="out-in"
+        enter-active-class="transition duration-150 ease-out"
+        leave-active-class="transition duration-100 ease-in"
+        :enter-from-class="`${slide.enter} opacity-0`"
+        :leave-to-class="`${slide.leave} opacity-0`"
+      >
+        <div :key="current.value" class="flex flex-1 flex-col">
+          <AttachmentsTab
+            v-if="current.value === 'attachments'"
+            :key="attachmentsVersion"
+            :doctype="doctype"
+            :docname="name"
+          />
+          <ConnectionsPhone
+            v-else-if="current.value === 'connections'"
+            :groups="connections"
+            :doctype="doctype"
+            :name="name"
+            :canCreate="canCreate"
+            @created="emit('created')"
+          />
+          <RecordTimeline
+            v-else
+            v-model:doc="document.doc"
+            :doctype="doctype"
+            :activities="getTabActivities(current)"
+            :loading="timeline.loading"
+            :paginate="current.value === 'activity' ? paginate : null"
+            :emptyLabel="current.label"
+            @reload="timeline.reload()"
+          />
+        </div>
+      </Transition>
     </div>
   </div>
 </template>
@@ -129,6 +139,17 @@ watch(activeTab, () =>
     }),
   ),
 )
+
+const SLIDES = {
+  next: { enter: 'translate-x-8', leave: '-translate-x-8' },
+  previous: { enter: '-translate-x-8', leave: 'translate-x-8' },
+}
+const slide = ref(SLIDES.next)
+watch(activeTab, (value, oldValue) => {
+  const order = shownTabs.value.map((tab) => tab.value)
+  const isNext = order.indexOf(value) > order.indexOf(oldValue)
+  slide.value = isNext ? SLIDES.next : SLIDES.previous
+})
 
 const swipeFrom = ref(null)
 
