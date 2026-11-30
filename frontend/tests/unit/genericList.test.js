@@ -199,16 +199,6 @@ describe('shared List adapters', () => {
     ])
   })
 
-  it('lets default columns share the width', () => {
-    const columns = getListColumns(
-      [{ key: 'title', label: 'Title', width: '12rem' }],
-      {
-        autoWidth: true,
-      },
-    )
-    expect(columns[0].width).toBeUndefined()
-  })
-
   it('turns an order_by into a sort and back', () => {
     expect(getSort('modified desc')).toEqual([
       { fieldname: 'modified', direction: 'desc' },

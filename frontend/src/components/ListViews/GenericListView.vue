@@ -116,11 +116,7 @@ const bulkActionOptions = computed(() =>
 )
 
 const crmColumns = computed(() => list.value.data?.columns || [])
-const listColumns = computed(() =>
-  getListColumns(crmColumns.value, {
-    autoWidth: !!list.value.data?.is_default,
-  }),
-)
+const listColumns = computed(() => getListColumns(crmColumns.value))
 
 const sort = computed({
   get: () => getSort(list.value.params?.order_by || list.value.data?.order_by),
