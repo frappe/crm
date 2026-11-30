@@ -12,6 +12,7 @@ from crm.api.command_palette import (
 	_upcoming_task,
 	search,
 )
+from crm.api.generic_pages import clear_doctype_slugs, get_doctype_slugs
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import (
 	OTHER_SALES_USER,
@@ -24,6 +25,12 @@ from crm.tests.test_search_sqlite import (
 
 
 class TestCommandPalette(TestCase):
+	def setUp(self):
+		# The patched frappe.get_list is Frappe's own, which frappe.get_all calls: build the
+		# cached slug map now, or a test builds it from the mock and later tests read that.
+		clear_doctype_slugs()
+		get_doctype_slugs()
+
 	@patch("crm.api.command_palette.frappe.get_list")
 	@patch("crm.api.command_palette.frappe.has_permission", return_value=True)
 	def test_search_returns_matched_fields_as_keywords(self, _has_permission, get_list):
