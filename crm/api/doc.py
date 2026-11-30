@@ -2,9 +2,6 @@ import frappe
 
 from crm.api import list_view
 from crm.api import record as record_api
-from crm.api.link_titles import get_link_titles
-from crm.api.list_defaults import MetaListDefaults
-from crm.api.list_permissions import get_list_permissions
 from crm.api.list_query import KanbanQuery, ListQuery, get_count, prepare_filters
 from crm.api.views import get_views
 
@@ -46,15 +43,9 @@ def get_data(
 	kanban_columns = frappe.parse_json(kanban_columns or "[]")
 	kanban_fields = frappe.parse_json(kanban_fields or "[]")
 	is_default = True
-	# a generic page sends no sort, group by or kanban field and gets the meta defaults
-	defaults = MetaListDefaults(frappe.get_meta(doctype))
-	order_by = order_by or defaults.order_by
-	if view_type == "group_by":
-		group_by_field = group_by_field or defaults.select_field
 
 	if view_type == "kanban":
-		query = KanbanQuery(doctype, filters, order_by)
-		query.column_field = column_field = column_field or query.default_column_field
+		query = KanbanQuery(doctype, filters, order_by, column_field)
 		query.run(kanban_columns, title_field, kanban_fields, rows)
 		data, rows = query.columns, query.rows
 		kanban_columns, title_field, kanban_fields = (
@@ -91,9 +82,6 @@ def get_data(
 		"kanban_columns": kanban_columns,
 		"kanban_fields": kanban_fields,
 		"group_by_field": group_by_field,
-		"order_by": order_by,
-		"link_titles": get_link_titles(doctype, query.link_values),
-		"permissions": get_list_permissions(doctype),
 		"page_length": page_length,
 		"page_length_count": page_length_count,
 		"is_default": is_default,
