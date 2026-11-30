@@ -190,7 +190,8 @@ def _keywords(row, search_fields: list[str]):
 
 
 def _search_activity(query: str):
-	"""Comments, notes and emails matching the query, one per readable Lead or Deal."""
+	"""Comments, notes and emails matching the query, one per readable record of a DocType in the
+	sidebar (and Lead and Deal)."""
 	search = CRMSearch()
 	try:
 		hits = search.search(query)["results"]
@@ -198,13 +199,14 @@ def _search_activity(query: str):
 		return []
 
 	if search.is_post_filter_required:
-		hits = _readable_hits(hits)
+		hits = _readable_hits(hits, search.get_readable_doctypes())
 	targets = _activity_targets(hits)[:ACTIVITY_LIMIT]
 	records = _activity_records([key for key, _hit in targets])
 	return [_activity_row(hit, records[key]) for key, hit in targets if key in records]
 
 
-def _readable_hits(hits: list[dict]):
+def _readable_hits(hits: list[dict], doctypes: list[str]):
+	hits = [hit for hit in hits if _parent_of(hit)[0] in doctypes]
 	readable = _activity_records([_parent_of(hit) for hit in hits])
 	return [hit for hit in hits if _parent_of(hit) in readable]
 

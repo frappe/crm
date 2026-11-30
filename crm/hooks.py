@@ -352,6 +352,8 @@ doc_events = {
 	},
 	"Custom Sidebar": {
 		"validate": ["crm.fcrm.sidebar.validate_layer"],
+		"on_update": ["crm.search_sqlite.on_sidebar_layer_change"],
+		"on_trash": ["crm.search_sqlite.on_sidebar_layer_change"],
 	},
 	"User": {
 		"before_validate": ["crm.api.live_demo.validate_user"],
@@ -485,6 +487,7 @@ after_migrate = [
 	"crm.install.add_default_scripts",
 	"crm.install.add_web_form_custom_fields",
 	"crm.install.add_assignment_index",
+	"crm.search_sqlite.refresh_parent_doctypes",
 ]
 
 sqlite_search = ["crm.search_sqlite.CRMSearch"]

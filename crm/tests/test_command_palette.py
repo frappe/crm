@@ -13,6 +13,7 @@ from crm.api.command_palette import (
 	search,
 )
 from crm.api.generic_pages import clear_doctype_slugs, get_doctype_slugs
+from crm.search_sqlite import clear_parent_doctypes_cache
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import (
 	OTHER_SALES_USER,
@@ -21,6 +22,8 @@ from crm.tests.test_search_sqlite import (
 	add_comment,
 	make_deal,
 	make_lead,
+	make_todo,
+	set_site_sidebar_doctypes,
 )
 
 
@@ -175,6 +178,7 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		load_crm_user_test_records()
+		set_site_sidebar_doctypes("ToDo", "Error Log")
 		cls.own_lead = make_lead(SALES_USER)
 		cls.other_lead = make_lead(OTHER_SALES_USER)
 		cls.converted_lead = make_lead(SALES_USER)
@@ -193,6 +197,12 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		add_comment("CRM Deal", cls.deal, "mergemarker")
 		for _index in range(ACTIVITY_LIMIT + 1):
 			add_comment("CRM Lead", make_lead(SALES_USER), "capmarker")
+		cls.todo = make_todo(SALES_USER)
+		cls.todo_comment = add_comment("ToDo", cls.todo, "todomarker")
+		error_log = frappe.get_doc({"doctype": "Error Log", "error": "Search"}).insert(
+			ignore_permissions=True
+		)
+		add_comment("Error Log", error_log.name, "errorlogmarker")
 
 		cls.index = CRMSearchForTest()
 		cls.index.drop_index()
@@ -202,6 +212,7 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 	def tearDownClass(cls):
 		cls.index.drop_index()
 		super().tearDownClass()
+		clear_parent_doctypes_cache()
 
 	def setUp(self):
 		patcher = patch("crm.api.command_palette.CRMSearch", CRMSearchForTest)
@@ -261,6 +272,21 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		self.assertEqual(
 			results, [{"doctype": "ToDo", "name": todo.name, "title": "Plan visit", "route": None}]
 		)
+
+	def test_comment_on_a_sidebar_doctype_opens_its_record(self):
+		[row] = self.activity("todomarker")
+
+		self.assertEqual(
+			(row["parent_doctype"], row["parent_name"], row["source_name"], row["route"]),
+			("ToDo", self.todo, self.todo_comment, None),
+		)
+		with patch("crm.search_sqlite.PREFILTER_LIMIT", 0):
+			self.assertEqual(self.parents("todomarker"), [("ToDo", self.todo)])
+
+	def test_comment_on_a_sidebar_doctype_the_user_cannot_read_is_hidden(self):
+		self.assertEqual(self.activity("errorlogmarker"), [])
+		with patch("crm.search_sqlite.PREFILTER_LIMIT", 0):
+			self.assertEqual(self.activity("errorlogmarker"), [])
 
 	def test_comment_on_another_users_lead_is_hidden(self):
 		self.assertEqual(self.activity("otherleadmarker"), [])

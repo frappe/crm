@@ -59,6 +59,15 @@ def get_items_for_boot() -> list[dict] | None:
 	return get_items()
 
 
+def get_site_doctypes() -> list[str]:
+	"""The DocTypes the sidebar names before any user's own layer: shipped rows and the site's layer,
+	hidden rows included (a user may show them again)."""
+	if not frappe.db.exists("Sidebar", SIDEBAR):
+		return []
+	items = arrangement_of(SidebarAddress.of(SIDEBAR), None)
+	return [item["link_to"] for item in items if item.get("link_type") == "DocType"]
+
+
 def get_layer(layer: str) -> dict:
 	"""Frappe's editor state for one layer, with `no_access` on rows the user cannot read or open.
 
