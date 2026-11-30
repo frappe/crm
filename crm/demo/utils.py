@@ -2,6 +2,7 @@ import json
 
 import frappe
 from frappe.query_builder import DocType
+from frappe.utils import get_user_display_id
 
 
 def resolve_owners(demo_users):
@@ -56,7 +57,7 @@ def fix_auto_records(doctype, docname, owner, ts):
 		frappe.qb.update(Comment)
 		.set(Comment.owner, owner)
 		.set(Comment.modified_by, owner)
-		.set(Comment.comment_email, comment_email(owner))
+		.set(Comment.comment_email, get_user_display_id(owner))
 		.set(Comment.creation, ts)
 		.set(Comment.modified, ts)
 		.where(
@@ -68,11 +69,6 @@ def fix_auto_records(doctype, docname, owner, ts):
 	)
 
 
-def comment_email(user):
-	"""Like frappe's Comment: Administrator and Guest by name, others by email."""
-	return user if user in frappe.STANDARD_USERS else frappe.utils.get_email_address(user)
-
-
 def insert_comment(reference_doctype, reference_name, owner, content, full_names, ts):
 	"""Insert a Comment, backdate it, and return its name."""
 	comment = frappe.get_doc(
@@ -82,7 +78,7 @@ def insert_comment(reference_doctype, reference_name, owner, content, full_names
 			"reference_doctype": reference_doctype,
 			"reference_name": reference_name,
 			"content": content,
-			"comment_email": comment_email(owner),
+			"comment_email": get_user_display_id(owner),
 			"comment_by": full_names.get(owner, owner),
 		}
 	).insert(ignore_permissions=True)
@@ -104,9 +100,9 @@ def insert_communication(reference_doctype, reference_name, data, full_names, ts
 			"subject": data["subject"],
 			"content": data["content"],
 			# demo users are passed by ID, leads by email
-			"sender": comment_email(data["sender"]) or data["sender"],
+			"sender": get_user_display_id(data["sender"]),
 			"sender_full_name": full_names.get(data["sender"], data["sender"]),
-			"recipients": comment_email(data["recipients"]) or data["recipients"],
+			"recipients": get_user_display_id(data["recipients"]),
 			"communication_date": ts,
 		}
 	).insert(ignore_permissions=True)
