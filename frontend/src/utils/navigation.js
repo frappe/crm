@@ -103,9 +103,7 @@ export function getSidebarLayout(
       continue
     }
     const link =
-      item.type === 'View'
-        ? viewLink(item, getView)
-        : sidebarLink(item, mobile)
+      item.type === 'View' ? viewLink(item, getView) : sidebarLink(item, mobile)
     if (!link) continue
     const list = item.child && sections.length ? sections.at(-1).links : main
     list.push(link)
