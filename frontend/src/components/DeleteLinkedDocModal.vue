@@ -160,7 +160,9 @@ import {
 const show = defineModel({ type: Boolean })
 const router = useRouter()
 const props = defineProps({
-  name: { type: String, required: true },
+  // the list route name to open after the delete; `route` for any other route
+  name: { type: String, default: null },
+  route: { type: Object, default: null },
   doctype: { type: String, required: true },
   docname: { type: String, required: true },
   title: { type: String, default: null },
@@ -296,7 +298,7 @@ const deleteDoc = async () => {
     : props.docname
   toast.success(__('{0} deleted successfully', [label]))
   show.value = false
-  router.push({ name: props.name })
+  router.push(props.route || { name: props.name })
   props?.reload?.()
 }
 </script>

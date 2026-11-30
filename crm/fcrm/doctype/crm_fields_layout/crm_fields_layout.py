@@ -8,6 +8,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import random_string
 
+from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel, get_side_panel_layout
+
 
 class CRMFieldsLayout(Document):
 	# begin: auto-generated types
@@ -37,7 +39,9 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 	if layout and layout.layout:
 		tabs = json.loads(layout.layout)
 
-	if not tabs and type != "Required Fields":
+	if not tabs and type == "Side Panel":
+		tabs = get_default_side_panel(doctype)
+	elif not tabs and type != "Required Fields":
 		tabs = get_default_layout(doctype)
 
 	has_tabs = False
@@ -58,7 +62,7 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 				allowed_fields.extend(column.get("fields"))
 
 	fields = frappe.get_meta(doctype).fields
-	fields = [field for field in fields if field.fieldname in allowed_fields]
+	fields = {field.fieldname: field for field in fields if field.fieldname in allowed_fields}
 
 	required_fields = []
 
@@ -72,23 +76,26 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 			if section.get("columns"):
 				section["columns"] = [column for column in section.get("columns") if column]
 			for column in section.get("columns") if section.get("columns") else []:
-				column["fields"] = [field for field in column.get("fields") if field]
-				for field in column.get("fields") if column.get("fields") else []:
-					field = next((f for f in fields if f.fieldname == field), None)
-					if field:
-						field = field.as_dict()
-						handle_perm_level_restrictions(field, doctype, parent_doctype)
-						column["fields"][column.get("fields").index(field["fieldname"])] = field
+				resolved_fields = []
+				for fieldname in column.get("fields") or []:
+					field = fields.get(fieldname)
+					if not field:
+						continue
 
-						# remove field from required_fields if it is already present
-						if (
-							type == "Required Fields"
-							and field.reqd
-							and any(f.get("fieldname") == field.get("fieldname") for f in required_fields)
-						):
-							required_fields = [
-								f for f in required_fields if f.get("fieldname") != field.get("fieldname")
-							]
+					field = field.as_dict()
+					handle_perm_level_restrictions(field, doctype, parent_doctype)
+					resolved_fields.append(field)
+
+					# remove field from required_fields if it is already present
+					if (
+						type == "Required Fields"
+						and field.reqd
+						and any(f.get("fieldname") == field.get("fieldname") for f in required_fields)
+					):
+						required_fields = [
+							f for f in required_fields if f.get("fieldname") != field.get("fieldname")
+						]
+				column["fields"] = resolved_fields
 
 	if type == "Required Fields" and required_fields and tabs:
 		tabs[-1].get("sections").append(
@@ -111,14 +118,7 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 
 @frappe.whitelist()
 def get_sidepanel_sections(doctype: str):
-	if not frappe.db.exists("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}):
-		return []
-	layout = frappe.get_doc("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}).layout
-
-	if not layout:
-		return []
-
-	layout = json.loads(layout)
+	layout = get_side_panel_layout(doctype)
 
 	not_allowed_fieldtypes = [
 		"Tab Break",
@@ -127,21 +127,21 @@ def get_sidepanel_sections(doctype: str):
 	]
 
 	fields = frappe.get_meta(doctype).fields
-	fields = [field for field in fields if field.fieldtype not in not_allowed_fieldtypes]
+	fields = {field.fieldname: field for field in fields if field.fieldtype not in not_allowed_fieldtypes}
 
 	for section in layout:
 		section["name"] = section.get("name") or section.get("label")
 		for column in section.get("columns") if section.get("columns") else []:
-			for field in column.get("fields") if column.get("fields") else []:
-				field_obj = next((f for f in fields if f.fieldname == field), None)
-				if field_obj:
-					field_obj = field_obj.as_dict()
-					handle_perm_level_restrictions(field_obj, doctype)
-					column["fields"][column.get("fields").index(field)] = get_field_obj(field_obj)
+			resolved_fields = []
+			for fieldname in column.get("fields") or []:
+				field_obj = fields.get(fieldname)
+				if not field_obj:
+					continue
 
-	fields_meta = {}
-	for field in fields:
-		fields_meta[field.fieldname] = field
+				field_obj = field_obj.as_dict()
+				handle_perm_level_restrictions(field_obj, doctype)
+				resolved_fields.append(get_field_obj(field_obj))
+			column["fields"] = resolved_fields
 
 	return layout
 

@@ -15,6 +15,7 @@
     </div>
     <div class="flex gap-1.5">
       <Button
+        v-if="canEmail"
         variant="ghost"
         :class="[
           showEmailBox ? '!bg-surface-gray-4 hover:!bg-surface-gray-3' : '',
@@ -124,6 +125,7 @@ import { ref, watch, computed } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, default: 'CRM Lead' },
+  canEmail: { type: Boolean, default: true },
 })
 
 const doc = defineModel({ type: Object, default: () => ({}) })

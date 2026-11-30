@@ -1,0 +1,73 @@
+import {
+  applyFirstPage,
+  createHistoryPagination,
+  createPagedSources,
+  isPagedRow,
+} from '@framework/ui/components/ActivityTimeline/pagination'
+import { subscribeToDoc } from '@framework/ui/socket'
+import { createResource } from 'frappe-ui'
+import { useDebounceFn } from '@vueuse/core'
+import { onBeforeUnmount, onMounted } from 'vue'
+
+// one save sends several doc_updates: wait a moment, then fetch once
+const REFRESH_DEBOUNCE_MS = 300
+
+/**
+ * A record's timeline from crm.api.record.get_activities, in the row shape
+ * @framework/ui's ActivityTimeline takes. Older emails and milestones page in
+ * through Frappe's get_more_* methods; the feed refetches when the record or
+ * its comments, emails and attachments change.
+ */
+export function useRecordActivities(doctype, name, socket) {
+  const pagedSources = createPagedSources()
+  const timeline = createResource({
+    url: 'crm.api.record.get_activities',
+    method: 'GET',
+    params: { doctype, name },
+    cache: ['RecordActivities', doctype, name],
+    auto: true,
+    // a reload keeps the older pages already loaded
+    transform: (response) => {
+      const keys = new Set(response.activities.map((row) => row.key))
+      const olderRows = (timeline.data || []).filter(
+        (row) => isPagedRow(row) && !keys.has(row.key),
+      )
+      return [...response.activities, ...olderRows]
+    },
+    onSuccess: (response) => applyFirstPage(pagedSources, response),
+  })
+
+  const refresh = useDebounceFn(() => timeline.reload(), REFRESH_DEBOUNCE_MS)
+  const onDocUpdate = (data) => {
+    if (data?.doctype === doctype && String(data.name) === String(name)) {
+      refresh()
+    }
+  }
+  const onDocinfoUpdate = (data) => {
+    const doc = data?.doc
+    if (
+      doc?.reference_doctype === doctype &&
+      String(doc.reference_name) === String(name)
+    ) {
+      refresh()
+    }
+  }
+
+  let leaveRoom = () => {}
+  onMounted(() => {
+    if (!socket) return
+    leaveRoom = subscribeToDoc(socket, doctype, name)
+    socket.on('doc_update', onDocUpdate)
+    socket.on('docinfo_update', onDocinfoUpdate)
+  })
+  onBeforeUnmount(() => {
+    leaveRoom()
+    socket?.off('doc_update', onDocUpdate)
+    socket?.off('docinfo_update', onDocinfoUpdate)
+  })
+
+  return {
+    timeline,
+    paginate: createHistoryPagination(doctype, name, timeline, pagedSources),
+  }
+}
