@@ -10,7 +10,9 @@ from frappe.model.document import get_controller
 
 from crm.api import views
 from crm.api.generic_pages import check_doctype_opens
+from crm.api.link_titles import get_link_titles
 from crm.api.list_defaults import MetaListDefaults
+from crm.api.list_permissions import get_list_permissions
 from crm.api.list_query import KanbanQuery, ListQuery, prepare_filters
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 
@@ -30,6 +32,10 @@ def get_list_view(
 	fields: list[str] | None = None,
 ) -> dict:
 	"""Return a page of records with their columns, total count and the view used.
+
+	Returns {records, columns, total, link_titles, permissions, view}: link_titles maps
+	"<linked doctype>::<name>" to the title of each Link value shown, and permissions maps
+	create, write, delete, submit, cancel, export and import to whether the user may.
 
 	Arguments left out come from the saved view, then the user's standard view,
 	then the doctype's defaults. Send filters, columns or fields with POST.
@@ -67,6 +73,8 @@ def get_list_view(
 		"records": query.records,
 		"columns": [{key: column.get(key) for key in LEAN_COLUMN_KEYS} for column in query.columns],
 		"total": query.total,
+		"link_titles": get_link_titles(doctype, query.records),
+		"permissions": get_list_permissions(doctype),
 		"view": {
 			"name": view_name,
 			"type": view_type,
@@ -89,6 +97,9 @@ def get_kanban_view(
 	kanban_columns: list[dict] | None = None,
 ) -> dict:
 	"""Return the kanban columns of a doctype, each with a page of records.
+
+	Returns {columns, total, link_titles, permissions, view}, with link_titles and
+	permissions as get_list_view returns them.
 
 	Arguments left out come from the saved view, then the doctype's defaults.
 	With no Select field to use, columns is empty and column_field is None.
@@ -122,6 +133,8 @@ def get_kanban_view(
 			get_lean_kanban_column(column) for column in query.columns if not column["column"].get("delete")
 		],
 		"total": query.total,
+		"link_titles": get_link_titles(doctype, query.link_values),
+		"permissions": get_list_permissions(doctype),
 		"view": {
 			"name": view_name,
 			"type": "kanban",

@@ -5,19 +5,11 @@ MIN_LIST_FIELDS = 3
 TOP_UP_FIELDS = 4
 MAX_CARD_FIELDS = 3
 TOP_UP_SKIPPED_FIELDTYPES = ("Text Editor", "Small Text", "Long Text", "Text", "Attach Image", "Code")
-WIDTHS = {
-	"Check": "6rem",
-	"Currency": "9rem",
-	"Date": "8rem",
-	"Datetime": "8rem",
-	"Select": "8rem",
-	"Link": "10rem",
-	"Data": "10rem",
-}
 
-NAME_COLUMN = {"label": "Name", "type": "Data", "key": "name", "width": "16rem"}
-MODIFIED_COLUMN = {"label": "Last Modified", "type": "Datetime", "key": "modified", "width": "8rem"}
-DOCSTATUS_COLUMN = {"label": "Status", "type": "Int", "key": "docstatus", "width": "8rem"}
+# meta columns have no fixed width: they share the list's width until a user sets one
+NAME_COLUMN = {"label": "Name", "type": "Data", "key": "name", "width": None}
+MODIFIED_COLUMN = {"label": "Last Modified", "type": "Datetime", "key": "modified", "width": None}
+DOCSTATUS_COLUMN = {"label": "Status", "type": "Int", "key": "docstatus", "width": None}
 
 
 class MetaListDefaults:
@@ -29,7 +21,7 @@ class MetaListDefaults:
 	@property
 	def columns(self):
 		"""Title field, list fields, Status when submittable, then Last Modified; at most 7."""
-		head = [self.get_column(self.title_field_meta, "12rem")] if self.title_field_meta else [NAME_COLUMN]
+		head = [self.get_column(self.title_field_meta)] if self.title_field_meta else [NAME_COLUMN]
 		tail = [*self.status_columns, MODIFIED_COLUMN]
 		middle = [self.get_column(field) for field in self.list_fields]
 		return [dict(column) for column in [*head, *middle[: MAX_COLUMNS - len(head) - len(tail)], *tail]]
@@ -101,12 +93,12 @@ class MetaListDefaults:
 		status = self.meta.get_field("status")
 		return [self.get_column(status)] if status and not status.hidden else [DOCSTATUS_COLUMN]
 
-	def get_column(self, field, width=None):
+	def get_column(self, field):
 		column = {
 			"label": field.label,
 			"type": field.fieldtype,
 			"key": field.fieldname,
-			"width": width or WIDTHS.get(field.fieldtype, "11rem"),
+			"width": None,
 		}
 		if field.fieldtype in ("Link", "Dynamic Link"):
 			column["options"] = field.options

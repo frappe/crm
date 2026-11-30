@@ -8,6 +8,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import random_string
 
+from crm.fcrm.doctype.crm_fields_layout.quick_entry_layout import get_quick_entry_layout
 from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel, get_side_panel_layout
 
 
@@ -38,6 +39,9 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 
 	if layout and layout.layout:
 		tabs = json.loads(layout.layout)
+
+	if not tabs and type == "Quick Entry":
+		tabs = get_quick_entry_layout(doctype)
 
 	if not tabs and type == "Side Panel":
 		tabs = get_default_side_panel(doctype)
