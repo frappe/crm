@@ -89,16 +89,20 @@ class CRMHolidayList(Document):
 		return date_list
 
 
+# The fields the Business Holidays page edits; anything else in the request is ignored.
+EDITABLE_FIELDS = ("description", "from_date", "to_date", "holidays", "recurring_holidays")
+
+
 # Saves and renames in one go, so a failed rename leaves the list as it was.
 @frappe.whitelist()
 def save_holiday_list(name: str, values: dict):
 	values = frappe.parse_json(values)
-	new_name = values.pop("holiday_list_name", name)
+	new_name = values.get("holiday_list_name", name)
 
 	frappe.db.savepoint("save_holiday_list")
 	try:
 		doc = frappe.get_doc("CRM Holiday List", name)
-		doc.update(values)
+		doc.update({field: values[field] for field in EDITABLE_FIELDS if field in values})
 		doc.save()
 		if new_name != name:
 			name = frappe.rename_doc("CRM Holiday List", name, new_name)

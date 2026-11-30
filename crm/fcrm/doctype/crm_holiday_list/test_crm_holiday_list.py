@@ -70,3 +70,14 @@ class TestCRMHolidayList(IntegrationTestCase):
 			{"holiday_list_name": "_Test Other List", "description": "Office closures"},
 		)
 		self.assertFalse(frappe.db.get_value("CRM Holiday List", doc.name, "description"))
+
+	def test_save_holiday_list_ignores_other_fields(self):
+		doc = make_holiday_list().insert()
+		save_holiday_list(doc.name, {"description": "Office closures", "owner": "Guest", "docstatus": 1})
+
+		saved = frappe.db.get_value(
+			"CRM Holiday List", doc.name, ["description", "owner", "docstatus"], as_dict=True
+		)
+		self.assertEqual(saved.description, "Office closures")
+		self.assertEqual(saved.owner, doc.owner)
+		self.assertEqual(saved.docstatus, 0)

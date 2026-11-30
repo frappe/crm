@@ -214,6 +214,7 @@ import {
   type FrappeResourceError,
 } from 'frappe-ui'
 import { computed, inject, onUnmounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   disableSettingModalOutsideClick,
   openSettings,
@@ -346,7 +347,11 @@ function goBack() {
   leave()
 }
 
+// Set once leaving is confirmed, so the route guard below does not ask again.
+let leaving = false
+
 function leave() {
+  leaving = true
   const returnToSla = holidayScreen.value.returnToSla
   // Workaround fix for settings modal not closing after going back
   setTimeout(() => {
@@ -425,7 +430,26 @@ watch(isDirty, (dirty) => {
 
 useUnsavedChangesWarning(() => isDirty.value)
 
+// Another settings page, closing Settings or Back would unmount the editor, so ask first.
+const removeLeaveGuard = useRouter().beforeEach((to, from) => {
+  if (leaving || !isDirty.value || to.fullPath === from.fullPath) return true
+  return new Promise<boolean>((resolve) => {
+    dialog.confirm({
+      title: __('Unsaved Changes'),
+      message: __(
+        'Are you sure you want to leave? Unsaved changes will be lost.',
+      ),
+      onConfirm: () => {
+        leaving = true
+        resolve(true)
+      },
+      onCancel: () => resolve(false),
+    })
+  })
+})
+
 onUnmounted(() => {
+  removeLeaveGuard()
   resetHolidayDataErrors()
   disableSettingModalOutsideClick.value = false
 })
