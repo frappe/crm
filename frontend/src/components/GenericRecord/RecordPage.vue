@@ -89,19 +89,19 @@
         </template>
         <template #tab-panel="{ tab }">
           <div
-            v-if="tab.name === 'details'"
+            v-if="tab.value === 'details'"
             class="flex h-full min-h-0 flex-col px-3 sm:px-10"
           >
             <DataFields :doctype="doctype" :docname="name" />
           </div>
           <AttachmentsTab
-            v-else-if="tab.name === 'attachments'"
+            v-else-if="tab.value === 'attachments'"
             :doctype="doctype"
             :docname="name"
             :canUpload="!lockReason"
           />
           <ConnectionsTab
-            v-else-if="tab.name === 'connections'"
+            v-else-if="tab.value === 'connections'"
             :groups="connections"
           />
           <RecordTimeline
@@ -110,8 +110,8 @@
             :doctype="doctype"
             :activities="getTabActivities(tab)"
             :loading="timeline.loading"
-            :paginate="tab.name === 'activity' ? paginate : null"
-            :composer="['activity', 'emails', 'comments'].includes(tab.name)"
+            :paginate="tab.value === 'activity' ? paginate : null"
+            :composer="['activity', 'emails', 'comments'].includes(tab.value)"
             :canEmail="hasEmail(meta)"
             :emptyLabel="tab.label"
             @reload="timeline.reload()"

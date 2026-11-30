@@ -66,37 +66,41 @@ export function hasEmail(meta) {
 export function getRecordTabs({ meta, activities = [], connections = [] }) {
   const has = (type) => activities.some((row) => row.type === type)
   return [
-    { name: 'activity', label: 'Activity', icon: 'lucide-activity' },
+    { value: 'activity', label: 'Activity', iconLeft: 'lucide-activity' },
     hasEmail(meta) && {
-      name: 'emails',
+      value: 'emails',
       label: 'Emails',
-      icon: 'lucide-mail',
+      iconLeft: 'lucide-mail',
       type: 'email',
     },
     {
-      name: 'comments',
+      value: 'comments',
       label: 'Comments',
-      icon: 'lucide-message-square',
+      iconLeft: 'lucide-message-square',
       type: 'comment',
     },
-    { name: 'details', label: 'Details', icon: 'lucide-file-text' },
+    { value: 'details', label: 'Details', iconLeft: 'lucide-file-text' },
     has('task') && {
-      name: 'tasks',
+      value: 'tasks',
       label: 'Tasks',
-      icon: 'lucide-square-check',
+      iconLeft: 'lucide-square-check',
       type: 'task',
     },
     has('note') && {
-      name: 'notes',
+      value: 'notes',
       label: 'Notes',
-      icon: 'lucide-notebook-pen',
+      iconLeft: 'lucide-notebook-pen',
       type: 'note',
     },
-    { name: 'attachments', label: 'Attachments', icon: 'lucide-paperclip' },
+    {
+      value: 'attachments',
+      label: 'Attachments',
+      iconLeft: 'lucide-paperclip',
+    },
     connections.length && {
-      name: 'connections',
+      value: 'connections',
       label: 'Connections',
-      icon: 'lucide-link',
+      iconLeft: 'lucide-link',
     },
   ].filter(Boolean)
 }

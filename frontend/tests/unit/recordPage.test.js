@@ -69,7 +69,7 @@ describe('getRecordTitle', () => {
 })
 
 describe('getRecordTabs', () => {
-  const names = (tabs) => tabs.map((tab) => tab.name)
+  const names = (tabs) => tabs.map((tab) => tab.value)
 
   it('always has Activity, Comments, Details and Attachments', () => {
     expect(names(getRecordTabs({ meta: vendor }))).toEqual([
