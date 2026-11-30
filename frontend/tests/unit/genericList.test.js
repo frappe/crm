@@ -3,6 +3,9 @@ import {
   getBulkActionOptions,
   getCell,
   getGroupedRows,
+  getListColumns,
+  getOrderBy,
+  getSort,
   getSplitFields,
 } from '@/utils/genericList'
 
@@ -171,5 +174,42 @@ describe('generic views and actions', () => {
       showSubmit: true,
       showCancel: true,
     })
+  })
+})
+
+describe('shared List adapters', () => {
+  it("maps CRM columns to the List's, right-aligning the last", () => {
+    const columns = getListColumns([
+      { key: 'contract_title', label: 'Title', width: '12rem' },
+      { key: 'modified', label: 'Last Modified' },
+    ])
+    expect(columns).toEqual([
+      {
+        fieldname: 'contract_title',
+        label: 'Title',
+        width: '12rem',
+        align: 'left',
+      },
+      {
+        fieldname: 'modified',
+        label: 'Last Modified',
+        width: undefined,
+        align: 'right',
+      },
+    ])
+  })
+
+  it('turns an order_by into a sort and back', () => {
+    expect(getSort('modified desc')).toEqual([
+      { fieldname: 'modified', direction: 'desc' },
+    ])
+    expect(getSort('title ASC, creation desc')).toEqual([
+      { fieldname: 'title', direction: 'asc' },
+      { fieldname: 'creation', direction: 'desc' },
+    ])
+    expect(getSort('')).toEqual([])
+    expect(getOrderBy([{ fieldname: 'title', direction: 'asc' }])).toBe(
+      'title asc',
+    )
   })
 })

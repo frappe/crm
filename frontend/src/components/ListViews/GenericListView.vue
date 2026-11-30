@@ -1,73 +1,58 @@
 <template>
-  <ListView
-    :columns="columns"
-    :rows="rows"
-    :options="{
-      getRowRoute: (row) => getDoctypeRoute(doctype, row.name),
-      selectable: true,
-      showTooltip: false,
-      resizeColumn: true,
-    }"
-    row-key="name"
-    @update:selections="(selections) => emit('selectionsChanged', selections)"
-  >
-    <ListHeader
-      class="mx-3 sm:mx-5"
-      @columnWidthUpdated="emit('columnWidthUpdated')"
+  <div class="relative flex min-h-0 flex-1 flex-col">
+    <GenericGroupedList
+      v-if="groups"
+      v-model:selection="selection"
+      :groups="groups"
+      :columns="listColumns"
+      :rowLink="rowLink"
+      gutter="1.25rem"
     >
-      <ListHeaderItem
-        v-for="column in columns"
-        :key="column.key"
-        :item="column"
-        @columnWidthUpdated="(e) => onColumnWidthUpdated(e, column)"
-      >
-        <Button
-          v-if="column.key == '_liked_by'"
-          variant="ghost"
-          class="!h-4"
-          :aria-label="__('Show liked')"
-          @click="() => emit('applyLikeFilter')"
-        >
-          <HeartIcon
-            class="h-4 w-4"
-            :class="isLikeFilterApplied ? 'fill-red-500 text-red-500' : ''"
-          />
-        </Button>
-      </ListHeaderItem>
-    </ListHeader>
-    <ListRows
-      v-slot="{ idx, column, row }"
-      class="mx-3 sm:mx-5"
-      :rows="rows"
-      :doctype="doctype"
-    >
-      <ListRowItem
-        :item="row[column.key]"
-        :align="column.align"
-        class="overflow-hidden"
-      >
+      <template #cell="{ row, column }">
         <GenericCell
-          :column="column"
+          :column="crmColumnOf(column)"
           :record="row"
           :options="cellOptions"
-          @filter="({ event, value }) => applyFilter(event, idx, column, value)"
+          @filter="(event) => applyFilter(event, column)"
           @like="(data) => emit('likeDoc', data)"
         />
-      </ListRowItem>
-    </ListRows>
-    <ListSelectBanner>
-      <template #actions="{ selections, unselectAll }">
-        <Dropdown :options="bulkActions.bulkActions(selections, unselectAll)">
-          <Button icon="lucide-more-horizontal" variant="ghost" />
-        </Dropdown>
       </template>
-    </ListSelectBanner>
-  </ListView>
+    </GenericGroupedList>
+    <List
+      v-else
+      v-model:selection="selection"
+      v-model:sort="sort"
+      :columns="listColumns"
+      :rows="rows"
+      :loading="loading"
+      :rowLink="rowLink"
+      gutter="1.25rem"
+      @column-resize="
+        ({ fieldname, width }) => setColumnWidth(fieldname, width)
+      "
+      @column-reset="({ fieldname }) => setColumnWidth(fieldname, undefined)"
+    >
+      <template #cell="{ row, column }">
+        <GenericCell
+          :column="crmColumnOf(column)"
+          :record="row"
+          :options="cellOptions"
+          @filter="(event) => applyFilter(event, column)"
+          @like="(data) => emit('likeDoc', data)"
+        />
+      </template>
+    </List>
+    <ListBulkBar v-model:selection="selection" :actions="selectionActions" />
+  </div>
   <ListFooter
-    v-model="pageLengthCount"
-    class="border-t px-3 py-2 sm:px-5"
-    :options="{ rowCount: options.rowCount, totalCount: options.totalCount }"
-    @loadMore="emit('loadMore')"
+    v-model:pageSize="pageLengthCount"
+    class="px-5"
+    :rowCount="options.rowCount"
+    :totalCount="options.totalCount"
+    :hasCounts="!!list.data"
+    :pageSizeOptions="[20, 50, 100]"
+    @load-more="emit('loadMore')"
+    @page-size="(size) => emit('updatePageCount', size)"
   />
   <ListBulkActions
     ref="bulkActions"
@@ -79,28 +64,28 @@
 </template>
 
 <script setup>
-import HeartIcon from '@/components/Icons/HeartIcon.vue'
 import GenericCell from '@/components/ListViews/GenericCell.vue'
+import GenericGroupedList from '@/components/ListViews/GenericGroupedList.vue'
 import ListBulkActions from '@/components/ListBulkActions.vue'
-import ListRows from '@/components/ListViews/ListRows.vue'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { getBulkActionOptions } from '@/utils/genericList'
-import { Dropdown } from 'frappe-ui'
 import {
-  ListView,
-  ListHeader,
-  ListHeaderItem,
-  ListSelectBanner,
-  ListRowItem,
-  ListFooter,
-} from 'frappe-ui/experimental'
+  getBulkActionOptions,
+  getListColumns,
+  getOrderBy,
+  getSort,
+} from '@/utils/genericList'
+import { List, ListBulkBar, ListFooter } from '@framework/ui/experimental/List'
 import { computed, ref, watch } from 'vue'
 
+// The table is @framework/ui's List, as desk v2 draws its lists; CRM keeps the
+// view settings, cells and bulk actions. A Group by view draws its groups.
 const props = defineProps({
   doctype: { type: String, required: true },
-  rows: { type: Array, required: true },
-  columns: { type: Array, required: true },
+  rows: { type: Array, default: () => [] },
+  // [{label, group, rows}] for a Group by view
+  groups: { type: Array, default: null },
   cellOptions: { type: Object, default: () => ({}) },
+  loading: { type: Boolean, default: false },
   options: {
     type: Object,
     default: () => ({ totalCount: 0, rowCount: 0 }),
@@ -112,9 +97,9 @@ const emit = defineEmits([
   'updatePageCount',
   'columnWidthUpdated',
   'applyFilter',
-  'applyLikeFilter',
   'likeDoc',
   'selectionsChanged',
+  'sort',
   'export',
 ])
 
@@ -122,31 +107,56 @@ const pageLengthCount = defineModel({ type: Number })
 const list = defineModel('list', { type: Object })
 
 const bulkActions = ref(null)
+const selection = ref([])
 
-const isLikeFilterApplied = computed(
-  () => !!list.value.params?.filters?._liked_by,
-)
+const crmColumns = computed(() => list.value.data?.columns || [])
+const listColumns = computed(() => getListColumns(crmColumns.value))
+
+const sort = computed({
+  get: () => getSort(list.value.params?.order_by || list.value.data?.order_by),
+  set: (value) => emit('sort', getOrderBy(value)),
+})
+
+const selectionActions = computed(() => {
+  const actions = bulkActions.value?.bulkActions(
+    new Set(selection.value),
+    () => (selection.value = []),
+  )
+  return (actions || []).map((action) => ({
+    label: action.label,
+    theme: action.label === __('Delete') ? 'red' : 'gray',
+    onClick: () => action.onClick(),
+  }))
+})
+
+watch(selection, (value) => emit('selectionsChanged', new Set(value)))
+
+function rowLink(row) {
+  return getDoctypeRoute(props.doctype, row.name)
+}
+
+function crmColumnOf(column) {
+  return crmColumns.value.find((c) => c.key === column.fieldname) || {}
+}
 
 // ViewControls reads the clicked value from `item`, and skips the first column
-function applyFilter(event, idx, column, value) {
+function applyFilter({ event, value }, column) {
   emit('applyFilter', {
     event,
-    idx,
-    column,
+    idx: listColumns.value.indexOf(column),
+    column: crmColumnOf(column),
     item: value ?? '',
-    firstColumn: props.columns[0],
+    firstColumn: crmColumns.value[0],
   })
 }
 
-function onColumnWidthUpdated({ width, save }, column) {
+// a resize, or a reset back to auto width, is saved with the view's columns
+function setColumnWidth(fieldname, width) {
+  const column = crmColumns.value.find((c) => c.key === fieldname)
+  if (!column) return
   column.width = width
-  if (save) emit('columnWidthUpdated', column)
+  emit('columnWidthUpdated', column)
 }
-
-watch(pageLengthCount, (value, oldValue) => {
-  if (value === oldValue) return
-  emit('updatePageCount', value)
-})
 
 defineExpose({
   customListActions: computed(() => bulkActions.value?.customListActions),

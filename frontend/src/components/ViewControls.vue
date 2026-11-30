@@ -1903,6 +1903,7 @@ defineExpose({
   currentView,
   updateSelections,
   updateGroupBy,
+  updateSort,
   openExportDialog,
 })
 

@@ -128,3 +128,31 @@ export function getBulkActionOptions(permissions = {}) {
     showCancel: !!permissions.cancel,
   }
 }
+
+/** CRM's columns ({key, label, width}) as the shared List's columns ({fieldname, label, width}). */
+export function getListColumns(columns = []) {
+  return columns.map((column, index) => ({
+    fieldname: column.key,
+    label: __(column.label),
+    width: column.width || undefined,
+    align: index === columns.length - 1 ? 'right' : 'left',
+  }))
+}
+
+/** An order_by such as "modified desc" as the shared List's sort, [{fieldname, direction}]. */
+export function getSort(orderBy = '') {
+  return orderBy
+    .split(',')
+    .map((part) => part.trim().split(/\s+/))
+    .filter(([fieldname]) => fieldname)
+    .map(([fieldname, direction]) => ({
+      fieldname,
+      direction: direction?.toLowerCase() === 'asc' ? 'asc' : 'desc',
+    }))
+}
+
+export function getOrderBy(sort = []) {
+  return sort
+    .map(({ fieldname, direction }) => `${fieldname} ${direction}`)
+    .join(', ')
+}

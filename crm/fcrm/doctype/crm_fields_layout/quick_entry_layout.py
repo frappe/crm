@@ -29,4 +29,3 @@ def get_quick_entry_layout(doctype: str) -> list[dict]:
 			],
 		}
 	]
-

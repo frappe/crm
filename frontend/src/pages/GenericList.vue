@@ -92,8 +92,9 @@
         v-model="list.data.page_length_count"
         v-model:list="list"
         :doctype="doctype"
-        :rows="rows"
-        :columns="columns"
+        :rows="list.data.view_type === 'group_by' ? [] : rows"
+        :groups="list.data.view_type === 'group_by' ? rows : null"
+        :loading="list.loading"
         :cellOptions="cellOptions"
         :options="{
           rowCount: list.data.row_count,
@@ -103,7 +104,7 @@
         @columnWidthUpdated="() => triggerResize++"
         @updatePageCount="(count) => (updatedPageCount = count)"
         @applyFilter="(data) => viewControls.applyFilter(data)"
-        @applyLikeFilter="() => viewControls.applyLikeFilter()"
+        @sort="(orderBy) => viewControls.updateSort(orderBy)"
         @likeDoc="(data) => viewControls.likeDoc(data)"
         @selectionsChanged="
           (selections) => viewControls.updateSelections(selections)
@@ -189,13 +190,7 @@ const cellOptions = computed(() => ({
   },
 }))
 
-const columns = computed(() => {
-  const _columns = list.value.data?.columns || []
-  return _columns.map((column, index) =>
-    index === _columns.length - 1 ? { ...column, align: 'right' } : column,
-  )
-})
-
+// records, or for a Group by view the groups of records
 const rows = computed(() => {
   const data = list.value.data
   if (!data?.data || !['list', 'group_by'].includes(data.view_type)) return []
