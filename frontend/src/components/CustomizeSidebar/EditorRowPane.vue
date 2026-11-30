@@ -13,7 +13,17 @@
 
       <div class="flex flex-col gap-3">
         <Alert
-          v-if="row.no_access"
+          v-if="row.no_access && isView(row)"
+          theme="amber"
+          :title="__('You cannot open this view')"
+          :description="
+            __(
+              'It was deleted or made private, or you cannot read its list. It does not show in your sidebar.',
+            )
+          "
+        />
+        <Alert
+          v-else-if="row.no_access"
           theme="amber"
           :title="__('You cannot read {0}', [row.link_to])"
           :description="
@@ -33,16 +43,16 @@
           v-else-if="!isSection"
           :model-value="opens"
           :label="__('Opens')"
-          :description="
-            __('To open something else, hide this row and add another.')
-          "
+          :description="opensNote"
           disabled
         />
         <FormControl
           type="text"
           :model-value="row.label"
           :label="__('Label')"
-          :placeholder="belowRow?.label || row.link_to"
+          :placeholder="
+            isView(row) ? titleOf(row) : belowRow?.label || row.link_to
+          "
           :description="defaultNote"
           @update:model-value="(label) => update({ label })"
         />
@@ -138,7 +148,15 @@ import {
   toggleHidden,
   update,
 } from './editor'
-import { find, isCustomSection, isOwn, isSection as isSectionRow } from './rows'
+import {
+  find,
+  isCustomSection,
+  isOwn,
+  isSection as isSectionRow,
+  isView,
+} from './rows'
+import { viewsStore } from '@/stores/views'
+import { BUILT_IN_DOCTYPES } from '@/utils/navigation'
 import { Alert, Checkbox, FormControl, Select } from 'frappe-ui'
 import { IconPicker } from 'frappe-ui/experimental'
 import { computed } from 'vue'
@@ -160,10 +178,25 @@ const inheritedNote = computed(() => {
   return __('You can rename it, change its icon, hide it or move it.')
 })
 
-const opens = computed(() =>
-  row.value.link_type === 'DocType'
-    ? __('DocType · {0}', [row.value.link_to])
-    : __('Page · {0}', [__(row.value.link_to)]),
+const { getView } = viewsStore()
+
+const opens = computed(() => {
+  if (row.value.link_type === 'DocType') {
+    return __('DocType · {0}', [row.value.link_to])
+  }
+  if (isView(row.value)) {
+    const view = getView(row.value.link_to)
+    if (!view) return __('Saved view · {0}', [titleOf(row.value)])
+    const list = __(BUILT_IN_DOCTYPES[view.dt] || view.dt)
+    return __('Saved view · {0} in {1}', [__(view.label), list])
+  }
+  return __('Page · {0}', [__(row.value.link_to)])
+})
+
+const opensNote = computed(() =>
+  own.value
+    ? __('To open another view, delete this row and add one.')
+    : __('To open something else, hide this row and add another.'),
 )
 
 const defaultNote = computed(() => {

@@ -5,6 +5,8 @@ import { call, dialog, frappeRequest, toast } from 'frappe-ui'
 import { computed, reactive } from 'vue'
 import * as Rows from './rows'
 
+const VIEW_SETTINGS = 'CRM View Settings'
+
 const SCOPED_FIELDS = {
   selected: null,
   adding: null,
@@ -168,6 +170,22 @@ export function addDoctype(doctype) {
     label: doctype,
     link_type: 'DocType',
     link_to: doctype,
+    added: 1,
+  }
+  if (apply(Rows.add(editor.rows, row, section))) finishAdding(row.key)
+}
+
+/** A row for a saved view; it stores the view's name and label, never its filters or columns. */
+export function addView(view) {
+  const refusal = Rows.viewRefusal(editor.rows, view)
+  if (refusal) return (editor.refusal = refusal)
+  const section = Rows.isCustomSection(current.value) ? current.value.key : null
+  const row = {
+    key: Rows.newKey(),
+    type: 'View',
+    label: view.label,
+    link_type: VIEW_SETTINGS,
+    link_to: String(view.name),
     added: 1,
   }
   if (apply(Rows.add(editor.rows, row, section))) finishAdding(row.key)

@@ -1,17 +1,23 @@
-import { builtInPage, DOCTYPE_ICON } from '@/utils/navigation'
+import { viewsStore } from '@/stores/views'
+import { builtInPage, DOCTYPE_ICON, viewIcon } from '@/utils/navigation'
 import { editor } from './editor'
-import { find, isOwn, isSection } from './rows'
+import { find, isOwn, isSection, isView } from './rows'
 
-/** A blank label shows the one below it. */
+/** A blank label shows the one below it, then the saved view's own. */
 export function titleOf(row) {
-  const label = row.label?.trim() || find(editor.below, row.key)?.label
+  const label =
+    row.label?.trim() ||
+    find(editor.below, row.key)?.label ||
+    (isView(row) && viewsStore().getView(row.link_to)?.label)
   return label ? __(label) : row.link_to || ''
 }
 
 /** A lucide name, or a built-in page's own icon component. Sections have none. */
 export function iconOf(row) {
   if (isSection(row)) return null
-  return row.icon || builtInPage(row)?.icon || DOCTYPE_ICON
+  if (row.icon) return row.icon
+  if (isView(row)) return viewIcon(viewsStore().getView(row.link_to))
+  return builtInPage(row)?.icon || DOCTYPE_ICON
 }
 
 export function originOf(row) {

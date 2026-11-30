@@ -203,6 +203,7 @@ const itemCount = computed(
 const addOptions = computed(() =>
   [
     { type: 'DocType', label: __('DocType'), icon: 'lucide-table' },
+    { type: 'View', label: __('Saved view'), icon: 'lucide-list-filter' },
     { type: 'Section', label: __('Section'), icon: 'lucide-folder-open' },
   ]
     .filter((option) => editor.itemTypes.includes(option.type))

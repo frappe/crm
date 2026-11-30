@@ -1,4 +1,4 @@
-<!-- Adds a DocType or a section to the layer being edited. -->
+<!-- Adds a DocType, a saved view or a section to the layer being edited. -->
 <template>
   <form
     class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5"
@@ -7,7 +7,7 @@
   >
     <EditorPaneHeading
       icon="plus"
-      :title="type === 'DocType' ? __('Add a DocType') : __('Add a section')"
+      :title="TITLES[type]"
       :origin="
         editor.layer === 'site'
           ? __('A new row for everyone')
@@ -27,6 +27,25 @@
             __(
               "The row takes the DocType's name as its label. Change it after you add it.",
             )
+          }}
+        </p>
+      </template>
+      <template v-else-if="type === 'View'">
+        <ViewPicker
+          v-model="view"
+          :label="__('Saved view')"
+          :error="gap"
+          @update:model-value="clearErrors"
+        />
+        <p class="text-p-sm text-ink-gray-5">
+          {{
+            editor.layer === 'site'
+              ? __(
+                  'Everyone can add public views. The row opens the view with its own filters, columns and sort.',
+                )
+              : __(
+                  'Add your own views or public ones. The row opens the view with its own filters, columns and sort.',
+                )
           }}
         </p>
       </template>
@@ -61,7 +80,9 @@
 <script setup>
 import DoctypePicker from './DoctypePicker.vue'
 import EditorPaneHeading from './EditorPaneHeading.vue'
-import { addDoctype, addSection, editor } from './editor'
+import ViewPicker from './ViewPicker.vue'
+import { addDoctype, addSection, addView, editor } from './editor'
+import { viewsStore } from '@/stores/views'
 import { Checkbox, FormControl } from 'frappe-ui'
 import { ref } from 'vue'
 
@@ -69,7 +90,16 @@ const props = defineProps({
   type: { type: String, required: true },
 })
 
+const TITLES = {
+  DocType: __('Add a DocType'),
+  View: __('Add a saved view'),
+  Section: __('Add a section'),
+}
+
+const { getView } = viewsStore()
+
 const doctype = ref(null)
+const view = ref(null)
 const label = ref('')
 const collapsible = ref(true)
 const keepClosed = ref(false)
@@ -85,6 +115,10 @@ function submit() {
   if (props.type === 'DocType') {
     if (!doctype.value) return (gap.value = __('Pick a DocType.'))
     return addDoctype(doctype.value)
+  }
+  if (props.type === 'View') {
+    if (!view.value) return (gap.value = __('Pick a saved view.'))
+    return addView(getView(view.value))
   }
   if (!label.value.trim()) {
     return (gap.value = __('Give the section a label.'))

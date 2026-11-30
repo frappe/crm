@@ -227,6 +227,35 @@ export function doctypeRefusal(rows, doctype, builtInDoctypes, exceptKey) {
   return null
 }
 
+/** The saved views a layer can add: Everyone takes public views, Just me also the user's own. */
+export function addableViews(views, layer, user) {
+  return (views || []).filter(
+    (view) =>
+      !view.is_standard &&
+      (view.public || (layer === 'user' && view.user === user)),
+  )
+}
+
+/** A row opening a saved view: Frappe's View item type over CRM View Settings. */
+export function isView(row) {
+  return row?.type === 'View'
+}
+
+/** Why a saved view cannot be added: a row already opens it. */
+export function viewRefusal(rows, view) {
+  const present = rows.find(
+    (row) => isView(row) && row.link_to === String(view.name),
+  )
+  if (!present) return null
+  if (!present.label || present.label === view.label) {
+    return __('{0} is already in the sidebar.', [view.label])
+  }
+  return __('{0} is already in the sidebar, as {1}.', [
+    view.label,
+    present.label,
+  ])
+}
+
 /** Whether rows differ from the opened copy; markers and key order do not count. */
 export function isChanged(opened, rows) {
   return canonical(opened) !== canonical(rows)
