@@ -1,0 +1,99 @@
+// The settings a class controller sets, per CRM Form Script view. Each name maps
+// to the key on the page's context where the page reads it. New names follow
+// desk v2; an old name keeps working, stores where its new name does, and warns
+// once per script. Documented in SCRIPTING.md.
+
+const emptyList = () => []
+const isList = (value) => Array.isArray(value)
+
+const header = { store: 'actions', initial: emptyList, check: isList }
+const deprecatedActions = { ...header, renamedTo: 'header' }
+
+const SETTINGS = {
+  Form: {
+    header,
+    actions: deprecatedActions,
+    statuses: { store: 'statuses', initial: emptyList, check: isList },
+    tabs: { store: 'tabs', initial: emptyList, check: isList },
+    tabOrder: { store: 'tabOrder', initial: emptyList, check: isList },
+    panelSections: {
+      store: 'panelSections',
+      initial: emptyList,
+      check: isList,
+    },
+  },
+  List: {
+    header,
+    actions: deprecatedActions,
+    columns: { store: 'columns', initial: emptyList, check: isList },
+    rowActions: { store: 'rowActions', initial: emptyList, check: isList },
+    bulkActions: { store: 'bulkActions', initial: emptyList, check: isList },
+    create: { store: 'create', initial: () => null, check: isCreateFlow },
+  },
+}
+
+// scripts already warned about an old name, per controller class
+const warned = new WeakMap()
+
+/** A function, or a `{ component, props }` dialog the page mounts. */
+export function isCreateFlow(value) {
+  return (
+    value == null || typeof value === 'function' || Boolean(value?.component)
+  )
+}
+
+/** The context keys a view's settings store into, each with its initial value. */
+export function getSettingStores(view) {
+  const stores = {}
+  for (const { store, initial } of Object.values(SETTINGS[view] || {})) {
+    stores[store] = initial
+  }
+  return stores
+}
+
+/** Bind each setting of `view` on the class, unless the class defines it itself. */
+export function defineSettings(FormClass, view) {
+  for (const [name, setting] of Object.entries(SETTINGS[view] || {})) {
+    if (Object.hasOwn(FormClass.prototype, name)) continue
+    Object.defineProperty(FormClass.prototype, name, {
+      configurable: true,
+      enumerable: true,
+      get() {
+        return (
+          this._originalDocumentContext?.[setting.store] ?? setting.initial()
+        )
+      },
+      set(value) {
+        setSetting(this, name, setting, value)
+      },
+    })
+  }
+}
+
+function setSetting(instance, name, setting, value) {
+  const context = instance._originalDocumentContext
+  if (!context) {
+    console.warn(`CRM Script: "${name}" set before the page context exists.`)
+    return
+  }
+  if (setting.renamedTo) warnRenamed(instance.constructor, name, setting)
+  if (!setting.check(value)) {
+    console.warn(
+      `CRM Script: "${name}" has the wrong type; it was reset.`,
+      value,
+    )
+    context[setting.store] = setting.initial()
+    return
+  }
+  context[setting.store] = value
+}
+
+function warnRenamed(FormClass, name, setting) {
+  const names = warned.get(FormClass) || new Set()
+  if (names.has(name)) return
+  names.add(name)
+  warned.set(FormClass, names)
+  console.warn(
+    `CRM Script: "${name}" is deprecated in ${FormClass.name}, use "${setting.renamedTo}".`,
+  )
+}

@@ -386,6 +386,8 @@ export async function setupCustomizations(scripts, obj) {
 }
 
 async function getListScript(script, obj) {
+  // a class controller script runs through data/listScript.js
+  if (!/\bsetupList\b/.test(script)) return {}
   let scriptFn = new Function(script + '\nreturn setupList')()
   let listScript = await scriptFn(withScriptToast(obj))
   return listScript || {}
@@ -401,17 +403,22 @@ export async function setupListCustomizations(data, obj = {}) {
     for (let script of data.list_script) {
       let _script = await getListScript(script, obj)
       actions = actions.concat(_script?.actions || [])
-      bulkActions = bulkActions.concat(_script?.bulk_actions || [])
+      bulkActions = bulkActions.concat(getBulkActions(_script))
     }
   } else {
     let _script = await getListScript(data.list_script, obj)
     actions = _script?.actions || []
-    bulkActions = _script?.bulk_actions || []
+    bulkActions = getBulkActions(_script)
   }
 
   data.listActions = actions
   data.bulkActions = bulkActions
   return { actions, bulkActions }
+}
+
+// desk v2's name, or the old one
+function getBulkActions(listScript) {
+  return listScript?.bulkActions || listScript?.bulk_actions || []
 }
 
 export function copyToClipboard(text) {
