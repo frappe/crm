@@ -261,7 +261,7 @@ import { isPhone } from '@/composables/phone'
 import { useHidePhoneBar } from '@/composables/phoneShell'
 import { useRecordSave } from '@/composables/recordSave'
 import { useRecordView } from '@/composables/recordView'
-import { deleteDocument, useDocument } from '@/data/document'
+import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
 import { useRecordActivities } from '@/data/recordActivities'
@@ -392,8 +392,12 @@ const { pickedTab, pickTab, onScroll, restoreScroll } = useRecordView(
   tabsElement,
 )
 if (isPhone.value) pickedTab.value = null
+// a remembered tab may be gone: a phone's Comments, or a script's tab
 const activeTab = computed({
-  get: () => pickedTab.value || tabs.value[0]?.value,
+  get: () => {
+    const isShown = tabs.value.some((tab) => tab.value === pickedTab.value)
+    return isShown ? pickedTab.value : tabs.value[0]?.value
+  },
   set: pickTab,
 })
 watch(
@@ -676,7 +680,11 @@ const isMac = navigator.userAgent.includes('Mac')
 
 // a phone saves from its own Discard / Save bar
 const { save } = useRecordSave(document, {
-  isActive: () => !isPhone.value && state.value === 'loaded',
+  // a deleted record has nothing left to save
+  isActive: () =>
+    !isPhone.value &&
+    state.value === 'loaded' &&
+    !isDocumentDeleted(doctype, name),
   getTitle: () => title.value,
 })
 

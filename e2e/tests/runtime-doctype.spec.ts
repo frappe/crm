@@ -136,6 +136,25 @@ test.describe.serial('Doctype added at runtime', () => {
 			.toBe('Saved from Details')
 	})
 
+	test('opening another record with unsaved edits asks first', async ({ page }) => {
+		const record = new GenericRecordPage(page, doctype)
+		await record.goto(records.Open)
+		await record.setDetailsField('Remarks', 'Not saved yet')
+
+		// the same route with another name, as a Connections row or a Link field opens it
+		const other = `/crm/${doctype.slug}/${encodeURIComponent(records.Won)}`
+		await page.evaluate((path) => {
+			const app = (document.querySelector('#app') as any).__vue_app__
+			app.config.globalProperties.$router.push(path)
+		}, other)
+		const prompt = page.getByRole('dialog').filter({ hasText: 'Discard unsaved changes?' })
+		await expect(prompt).toBeVisible()
+		await expect(page).toHaveURL(new RegExp(`${encodeURIComponent(records.Open)}$`))
+
+		await prompt.getByRole('button', { name: 'Discard' }).click()
+		await expect(page).toHaveURL(new RegExp(`${encodeURIComponent(records.Won)}$`))
+	})
+
 	test('record page adds a comment', async ({ page, request }) => {
 		const record = new GenericRecordPage(page, doctype)
 		const name = records.Won

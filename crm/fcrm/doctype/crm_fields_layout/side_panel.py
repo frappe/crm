@@ -49,9 +49,9 @@ def get_default_side_panel(doctype: str) -> list[dict]:
 def get_side_panel_layout(doctype: str) -> list[dict]:
 	"""The doctype's saved Side Panel sections, or get_default_side_panel's when none are saved.
 
-	An empty saved layout falls back too, as in get_fields_layout, so the layout editor shows
-	what the record page shows. Fallback sections carry `is_default`: the generic desktop record
-	page shows only a saved layout.
+	An empty saved layout falls back too, as in get_fields_layout: the layout editor starts from
+	the default sections. Fallback sections carry `is_default`, so the generic desktop record page
+	hides them until a layout is saved; built-in pages and the phone page still show them.
 	"""
 	layouts = frappe.get_list(
 		"CRM Fields Layout", filters={"dt": doctype, "type": "Side Panel"}, pluck="layout", limit=1

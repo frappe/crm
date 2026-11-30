@@ -34,6 +34,11 @@ export function markDocumentAsDeleted(doctype, docname) {
   intentionallyDeletedDocs.add(`${doctype}:${docname}`)
 }
 
+/** Whether this record is being, or was just, deleted from this tab. */
+export function isDocumentDeleted(doctype, docname) {
+  return intentionallyDeletedDocs.has(`${doctype}:${docname}`)
+}
+
 // Called once the delete request has completed, so a reused docname
 // doesn't have a later, unrelated error silently swallowed. Kept separate
 // from markDocumentAsDeleted so the marker survives the full (possibly

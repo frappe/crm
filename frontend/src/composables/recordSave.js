@@ -1,12 +1,12 @@
-import { createDialog } from '@/utils/dialogs'
+import { createDialog, isDialogOpen } from '@/utils/dialogs'
 import { useEventListener } from '@vueuse/core'
 import { nextTick } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 
 /**
  * A desktop record page's Save: Mod+S saves, and leaving or reloading the page
  * with unsaved edits asks first. `isActive()` is false where the page saves
- * otherwise (a phone's Discard / Save bar) or has no record yet.
+ * otherwise (a phone's Discard / Save bar), has no record yet, or deleted it.
  */
 export function useRecordSave(document, { isActive, getTitle }) {
   async function save() {
@@ -22,18 +22,28 @@ export function useRecordSave(document, { isActive, getTitle }) {
   useEventListener(window, 'keydown', (event) => {
     const isModS =
       (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's'
-    if (!isModS || !isActive()) return
+    // a dialog's own keys come first, as for every other page shortcut
+    if (!isModS || event.defaultPrevented || isDialogOpen() || !isActive()) {
+      return
+    }
     event.preventDefault()
     save()
   })
 
-  const hasUnsavedEdits = () => isActive() && Boolean(document.isDirty)
+  // a save on its way is not a reason to stop the reader
+  const hasUnsavedEdits = () =>
+    isActive() && Boolean(document.isDirty) && !document.save.loading
 
   useEventListener(window, 'beforeunload', (event) => {
     if (hasUnsavedEdits()) event.preventDefault()
   })
 
   onBeforeRouteLeave(() => !hasUnsavedEdits() || confirmDiscard())
+  // another record of the same doctype reuses this route
+  onBeforeRouteUpdate(
+    (to, from) =>
+      to.path === from.path || !hasUnsavedEdits() || confirmDiscard(),
+  )
 
   function confirmDiscard() {
     return new Promise((resolve) => {

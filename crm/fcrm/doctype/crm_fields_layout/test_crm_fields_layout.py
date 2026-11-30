@@ -132,12 +132,15 @@ class TestCRMFieldsLayout(IntegrationTestCase):
 				frappe._dict(fieldname="title", fieldtype="Data"),
 				frappe._dict(fieldname="billing_tab", fieldtype="Tab Break", label="Billing"),
 				frappe._dict(fieldname="amount", fieldtype="Currency"),
+				frappe._dict(fieldname="more_info", fieldtype="Tab Break"),
+				frappe._dict(fieldname="notes", fieldtype="Data"),
 			]
 		)
 		with patch("frappe.get_meta", return_value=meta):
 			tabs = get_default_layout("Any")
 
-		self.assertEqual([tab.get("label") for tab in tabs], ["Details", "Billing"])
+		# untranslated: the page translates labels; an unlabelled Tab Break is named from its fieldname
+		self.assertEqual([tab.get("label") for tab in tabs], ["Details", "Billing", "More Info"])
 
 	def test_default_layout_leaves_a_lone_tab_unnamed(self):
 		meta = frappe._dict(

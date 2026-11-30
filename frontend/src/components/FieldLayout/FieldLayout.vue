@@ -16,6 +16,9 @@
         `[&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tab']]:shrink-0 [&_[role='tabpanel']]:overflow-visible !overflow-visible`,
       ]"
     >
+      <template #tab-label="{ tab }">
+        {{ tab.label ? __(tab.label) : '' }}
+      </template>
       <template #tab-panel="{ tab }">
         <div
           class="sections"
