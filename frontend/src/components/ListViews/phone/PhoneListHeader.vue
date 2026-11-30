@@ -31,7 +31,7 @@
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
-import { getActionGroups } from '@/utils/genericListPhone'
+import { getHeaderActionGroups } from '@/utils/pageExtensions'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -83,7 +83,7 @@ const options = computed(() => {
     })
   }
   const groups = [{ group: '', hideLabel: true, options: list }]
-  groups.push(...getActionGroups(props.customActions))
+  groups.push(...getHeaderActionGroups(props.customActions))
   groups.push({ group: '', hideLabel: true, options: props.pageOptions })
   return groups.filter((group) => group.options.length)
 })

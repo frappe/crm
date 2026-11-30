@@ -1,5 +1,6 @@
 // How the generic pages apply what a doctype's scripts set: tab order, panel
 // sections, cell overrides and row actions. Pure, so tests need no page.
+import { spriteIcon } from '@/utils/spriteIcon'
 import { markRaw, toRaw } from 'vue'
 
 export const ROW_ACTIONS_FIELD = '_row_actions'
@@ -112,4 +113,50 @@ function isShown(action, row) {
 
 function lower(value) {
   return typeof value === 'string' ? value.toLowerCase() : value
+}
+
+/**
+ * Header actions (as CustomActions takes them) as option groups for a phone
+ * sheet, grouped as the desktop header groups them: plain actions first,
+ * unheaded; then each entry with a `buttonLabel` or `group`, or a menu
+ * (`items`) with neither, under that heading (or its own label). Entries with
+ * one heading share a group; a menu adds its items.
+ */
+export function getHeaderActionGroups(actions = []) {
+  const plain = { group: 'Actions', hideLabel: true, options: [] }
+  const headed = new Map()
+  for (const action of actions) {
+    const items = action.items || action.options
+    const heading = getActionHeading(action, items)
+    if (!heading) {
+      plain.options.push(toActionOption(action))
+      continue
+    }
+    if (!headed.has(heading)) {
+      headed.set(heading, {
+        group: heading,
+        hideLabel: Boolean(action.hideLabel),
+        options: [],
+      })
+    }
+    headed.get(heading).options.push(...(items || [action]).map(toActionOption))
+  }
+  return [plain, ...headed.values()].filter((group) => group.options.length)
+}
+
+function getActionHeading(action, items) {
+  if (action.buttonLabel) return action.buttonLabel
+  if (typeof action.group === 'string' && action.group) return action.group
+  return (action.group || items) && action.label
+}
+
+// a header action's onClick gets a close callback, as the desktop's does
+function toActionOption({ label, icon, theme, disabled, onClick }) {
+  return {
+    label,
+    icon: spriteIcon(icon),
+    theme,
+    disabled,
+    onClick: () => onClick?.(() => {}),
+  }
 }

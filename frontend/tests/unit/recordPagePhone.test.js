@@ -5,7 +5,6 @@ import {
   getDetailsSections,
   getDuplicateValues,
   getFieldAction,
-  getHeaderActionGroups,
   getLinkedListGroup,
   getNewLinkedValues,
   getQuickActions,
@@ -160,50 +159,6 @@ describe('getFieldAction', () => {
   it('has no action for an empty value or a plain field', () => {
     expect(getFieldAction({ options: 'Phone' }, '  ')).toBeNull()
     expect(getFieldAction({ fieldtype: 'Data' }, 'hello')).toBeNull()
-  })
-})
-
-describe('getHeaderActionGroups', () => {
-  const labels = (groups) =>
-    groups.map((group) => [
-      group.group,
-      group.hideLabel,
-      group.options.map((option) => option.label),
-    ])
-
-  it('puts plain actions first, then each heading with its items', () => {
-    const groups = getHeaderActionGroups([
-      { label: 'Send quote' },
-      { group: 'Billing', hideLabel: true, items: [{ label: 'Mark paid' }] },
-      { label: 'Share', items: [{ label: 'By email' }] },
-      { group: 'PDF', buttonLabel: 'Export', items: [{ label: 'Invoice' }] },
-      { group: 'CSV', buttonLabel: 'Export', items: [{ label: 'Lines' }] },
-      { label: 'Recalculate' },
-    ])
-    expect(labels(groups)).toEqual([
-      ['Actions', true, ['Send quote', 'Recalculate']],
-      ['Billing', true, ['Mark paid']],
-      ['Share', false, ['By email']],
-      ['Export', false, ['Invoice', 'Lines']],
-    ])
-  })
-
-  it('puts a grouped action without items under its group', () => {
-    const groups = getHeaderActionGroups([{ label: 'Archive', group: 'Admin' }])
-    expect(labels(groups)).toEqual([['Admin', false, ['Archive']]])
-  })
-
-  it('runs an action with a close callback', () => {
-    let closed = null
-    const [group] = getHeaderActionGroups([
-      { label: 'Run', onClick: (close) => (closed = typeof close) },
-    ])
-    group.options[0].onClick()
-    expect(closed).toBe('function')
-  })
-
-  it('has no groups without actions', () => {
-    expect(getHeaderActionGroups([])).toEqual([])
   })
 })
 

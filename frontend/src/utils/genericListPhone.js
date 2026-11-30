@@ -106,45 +106,6 @@ export function getStatusTheme(label = '') {
   return theme || 'gray'
 }
 
-/**
- * Header actions (as CustomActions takes them) as option groups for a
- * DropdownSheet: plain actions first, unheaded; then each menu under its
- * button label, group or label. Menus with one heading share a group.
- */
-export function getActionGroups(actions = []) {
-  const plain = actions.filter((action) => !isMenu(action))
-  const groups = plain.length
-    ? [{ group: __('Actions'), hideLabel: true, options: plain.map(toOption) }]
-    : []
-  for (const action of actions.filter(isMenu)) {
-    const heading = getMenuHeading(action)
-    const options = (action.options || action.items || []).map(toOption)
-    const group = groups.find((g) => !g.hideLabel && g.group === heading)
-    if (group) group.options.push(...options)
-    else groups.push({ group: heading, options })
-  }
-  return groups
-}
-
-function isMenu(action) {
-  return Boolean(action.group || action.items)
-}
-
-// desktop shows a menu as a button with its buttonLabel, or in the ⋯ menu under its group
-function getMenuHeading(action) {
-  if (action.buttonLabel) return action.buttonLabel
-  return typeof action.group === 'string' ? action.group : action.label
-}
-
-// a script's icon is known only at runtime: it renders from the sprite
-function toOption(action) {
-  return {
-    label: action.label,
-    icon: spriteIcon(action.icon),
-    onClick: () => action.onClick?.(() => {}),
-  }
-}
-
 /** The kanban stage a card moves to, with the stages' records moved too. */
 export function moveKanbanCard(stages, name, to) {
   const from = stages.find((stage) =>

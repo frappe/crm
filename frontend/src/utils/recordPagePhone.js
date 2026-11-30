@@ -1,7 +1,6 @@
 // Rules the generic record page follows at phone width.
 
 import { getAmendedCopy } from '@/utils/recordPage'
-import { spriteIcon } from '@/utils/spriteIcon'
 
 /** The quick-actions bar shows this many actions, then More. */
 export const SHOWN_QUICK_ACTIONS = 4
@@ -107,46 +106,6 @@ export function getFieldAction(field, value, { canEmail = false } = {}) {
     return { icon: 'lucide-arrow-up-right', label: __('Open website'), href }
   }
   return null
-}
-
-/**
- * The page's header actions as More sheet groups, as the desktop header groups
- * them: plain actions first, unheaded; then each entry with a `buttonLabel` or
- * `group`, or a menu (`items`) with neither, under that heading (or its own
- * label). Entries with one heading share a group; a menu adds its items.
- */
-export function getHeaderActionGroups(actions = []) {
-  const plain = { group: 'Actions', hideLabel: true, options: [] }
-  const headed = new Map()
-  for (const action of actions) {
-    const items = action.items || action.options
-    const heading =
-      action.buttonLabel || action.group || (items && action.label)
-    if (!heading) {
-      plain.options.push(toActionOption(action))
-      continue
-    }
-    if (!headed.has(heading)) {
-      headed.set(heading, {
-        group: heading,
-        hideLabel: Boolean(action.hideLabel),
-        options: [],
-      })
-    }
-    headed.get(heading).options.push(...(items || [action]).map(toActionOption))
-  }
-  return [plain, ...headed.values()].filter((group) => group.options.length)
-}
-
-// a header action's onClick gets a close callback, as the desktop's does
-function toActionOption({ label, icon, theme, disabled, onClick }) {
-  return {
-    label,
-    icon: spriteIcon(icon),
-    theme,
-    disabled,
-    onClick: () => onClick?.(() => {}),
-  }
 }
 
 /**

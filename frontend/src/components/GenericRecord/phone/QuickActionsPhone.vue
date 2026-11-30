@@ -48,12 +48,12 @@
 </template>
 
 <script setup>
+import { getHeaderActionGroups } from '@/utils/pageExtensions'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import {
   SHOWN_QUICK_ACTIONS,
   getAttachError,
   getAttachOptions,
-  getHeaderActionGroups,
 } from '@/utils/recordPagePhone'
 import { FileUploader, toast, useCall } from 'frappe-ui'
 import { computed } from 'vue'

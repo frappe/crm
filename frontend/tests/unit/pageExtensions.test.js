@@ -3,6 +3,7 @@ import {
   addRowActionsColumn,
   formatCell,
   getColumnOverride,
+  getHeaderActionGroups,
   getRowActionOptions,
   mergePanelSections,
   orderTabs,
@@ -144,5 +145,83 @@ describe('list cells and row actions', () => {
     }
     expect(formatCell(broken, row)).toBe(row.website)
     error.mockRestore()
+  })
+})
+
+describe('getHeaderActionGroups', () => {
+  const labels = (groups) =>
+    groups.map((group) => [
+      group.group,
+      group.hideLabel,
+      group.options.map((option) => option.label),
+    ])
+
+  it('puts plain actions first, then each heading with its items', () => {
+    const groups = getHeaderActionGroups([
+      { label: 'Send quote' },
+      { group: 'Billing', hideLabel: true, items: [{ label: 'Mark paid' }] },
+      { label: 'Share', items: [{ label: 'By email' }] },
+      { group: 'PDF', buttonLabel: 'Export', items: [{ label: 'Invoice' }] },
+      { group: 'CSV', buttonLabel: 'Export', items: [{ label: 'Lines' }] },
+      { label: 'Recalculate' },
+    ])
+    expect(labels(groups)).toEqual([
+      ['Actions', true, ['Send quote', 'Recalculate']],
+      ['Billing', true, ['Mark paid']],
+      ['Share', false, ['By email']],
+      ['Export', false, ['Invoice', 'Lines']],
+    ])
+  })
+
+  it('puts a grouped action without items under its group', () => {
+    const groups = getHeaderActionGroups([{ label: 'Archive', group: 'Admin' }])
+    expect(labels(groups)).toEqual([['Admin', false, ['Archive']]])
+  })
+
+  it('runs an action with a close callback', () => {
+    let closed = null
+    const [group] = getHeaderActionGroups([
+      { label: 'Run', onClick: (close) => (closed = typeof close) },
+    ])
+    group.options[0].onClick()
+    expect(closed).toBe('function')
+  })
+
+  it('has no groups without actions', () => {
+    expect(getHeaderActionGroups([])).toEqual([])
+  })
+})
+
+describe('getHeaderActionGroups (list header)', () => {
+  it('puts plain actions first, then one group per action group', () => {
+    const run = vi.fn()
+    const groups = getHeaderActionGroups([
+      { label: 'Sync', onClick: run },
+      { group: 'Export', items: [{ label: 'CSV', onClick: run }] },
+      {
+        group: true,
+        buttonLabel: 'Tools',
+        options: [{ label: 'Dedupe', onClick: run }],
+      },
+    ])
+    expect(groups.map((g) => g.group)).toEqual(['Actions', 'Export', 'Tools'])
+    expect(groups[1].options[0].label).toBe('CSV')
+    groups[2].options[0].onClick()
+    expect(run).toHaveBeenCalledWith(expect.any(Function))
+  })
+
+  it('heads a menu by its label when it has no group, and merges one heading', () => {
+    const run = vi.fn()
+    const groups = getHeaderActionGroups([
+      { label: 'Reports', items: [{ label: 'Weekly', onClick: run }] },
+      { group: 'Reports', items: [{ label: 'Monthly', onClick: run }] },
+    ])
+    expect(groups).toHaveLength(1)
+    expect(groups[0].group).toBe('Reports')
+    expect(groups[0].options.map((o) => o.label)).toEqual(['Weekly', 'Monthly'])
+  })
+
+  it('has no groups for no actions', () => {
+    expect(getHeaderActionGroups([])).toEqual([])
   })
 })

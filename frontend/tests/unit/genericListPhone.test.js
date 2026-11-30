@@ -1,5 +1,4 @@
 import {
-  getActionGroups,
   getFormattedText,
   getPhoneLine,
   getPhoneRowActions,
@@ -162,40 +161,6 @@ describe('phone row actions', () => {
   it('draws a runtime icon from the sprite', () => {
     const [action] = getPhoneRowActions([{ label: 'Close', icon: 'check' }], {})
     expect(typeof action.icon).toBe('function')
-  })
-})
-
-describe('header action groups', () => {
-  it('puts plain actions first, then one group per action group', () => {
-    const run = vi.fn()
-    const groups = getActionGroups([
-      { label: 'Sync', onClick: run },
-      { group: 'Export', items: [{ label: 'CSV', onClick: run }] },
-      {
-        group: true,
-        buttonLabel: 'Tools',
-        options: [{ label: 'Dedupe', onClick: run }],
-      },
-    ])
-    expect(groups.map((g) => g.group)).toEqual(['Actions', 'Export', 'Tools'])
-    expect(groups[1].options[0].label).toBe('CSV')
-    groups[2].options[0].onClick()
-    expect(run).toHaveBeenCalledWith(expect.any(Function))
-  })
-
-  it('heads a menu by its label when it has no group, and merges one heading', () => {
-    const run = vi.fn()
-    const groups = getActionGroups([
-      { label: 'Reports', items: [{ label: 'Weekly', onClick: run }] },
-      { group: 'Reports', items: [{ label: 'Monthly', onClick: run }] },
-    ])
-    expect(groups).toHaveLength(1)
-    expect(groups[0].group).toBe('Reports')
-    expect(groups[0].options.map((o) => o.label)).toEqual(['Weekly', 'Monthly'])
-  })
-
-  it('has no groups for no actions', () => {
-    expect(getActionGroups([])).toEqual([])
   })
 })
 
