@@ -943,11 +943,202 @@ def log_booking_activity(booking_id, activity_type, subject, details="", by_user
 		frappe.log_error("Failed to log booking activity", "Booking Hub")
 
 
+NOTIFICATION_RECIPIENTS = ["smrikaam@gmail.com", "sam.walker@smrikaam.com"]
+NOTIFICATION_RECIPIENT = NOTIFICATION_RECIPIENTS[0]
+NOTIFICATION_SUBJECT = "New Book a Call Request – Smrikaam Technologies"
+
+
+def send_booking_email_notification(booking_doc, source_doc=None):
+	"""
+	Sends an email notification to smrikaam@gmail.com and sam.walker@smrikaam.com for a new Book a Call submission.
+	Ensures strict idempotency to prevent duplicate notifications.
+	Catches and logs all errors so email failures never interrupt booking creation.
+	"""
+	try:
+		if not booking_doc or not getattr(booking_doc, "name", None):
+			return
+
+		recipients = NOTIFICATION_RECIPIENTS
+		subject = NOTIFICATION_SUBJECT
+
+		# 1. Idempotency Check: Prevent duplicate email notifications for this booking
+		cache = frappe.cache()
+		cache_key = f"booking_email_notif_{booking_doc.name}"
+		if cache.get_value(cache_key):
+			return
+
+		# Check if an Email Queue record already exists for this booking
+		has_existing = frappe.db.sql(
+			"""
+			SELECT eq.name FROM `tabEmail Queue` eq
+			WHERE eq.reference_doctype = 'Website Booking'
+			  AND eq.reference_name = %s
+			LIMIT 1
+			""",
+			(booking_doc.name,),
+		)
+		if has_existing:
+			return
+
+		# Set temporary cache flag to prevent concurrent duplicate sends
+		cache.set_value(cache_key, 1, expires_in_sec=120)
+
+		# 2. Extract and format booking details
+		customer_name = (getattr(booking_doc, "customer_name", None) or "").strip() or "N/A"
+		email = (getattr(booking_doc, "email", None) or "").strip() or "N/A"
+		phone = (getattr(booking_doc, "phone", None) or "").strip() or "Not provided"
+		company_name = (getattr(booking_doc, "company_name", None) or "").strip() or "Not provided"
+		booking_ref = (
+			getattr(booking_doc, "booking_reference", None)
+			or getattr(booking_doc, "name", None)
+			or "N/A"
+		)
+
+		appointment_date = getattr(booking_doc, "appointment_date", None)
+		if appointment_date:
+			try:
+				formatted_date = frappe.utils.format_date(appointment_date, "medium")
+			except Exception:
+				formatted_date = str(appointment_date)
+		else:
+			formatted_date = "Not specified"
+
+		appointment_time = (getattr(booking_doc, "appointment_time", None) or "").strip() or "Not specified"
+		timezone_str = (getattr(booking_doc, "timezone", None) or "UTC").strip()
+		preferred_datetime = f"{formatted_date} at {appointment_time} ({timezone_str})"
+
+		interested_service = (getattr(booking_doc, "interested_service", None) or "").strip() or "General Inquiry"
+		message = (getattr(booking_doc, "message", None) or "").strip() or "No message provided."
+
+		source_name = getattr(booking_doc, "source_name", None)
+		if not source_name and source_doc:
+			source_name = getattr(source_doc, "source_name", None)
+		if not source_name and getattr(booking_doc, "source", None):
+			source_name = frappe.db.get_value("Website Booking Source", booking_doc.source, "source_name")
+		source_name = source_name or "Website"
+
+		page_url = (getattr(booking_doc, "page_url", None) or "").strip()
+
+		# Build direct CRM link
+		site_url = frappe.utils.get_url()
+		booking_hub_url = f"{site_url}/crm/booking-hub/{booking_doc.name}"
+
+		# 3. Construct Responsive HTML Email Content
+		html_message = f"""
+		<!DOCTYPE html>
+		<html>
+		<head>
+			<meta charset="utf-8">
+			<style>
+				body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #1f2937; margin: 0; padding: 0; }}
+				.container {{ max-width: 600px; margin: 20px auto; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #ffffff; }}
+				.header {{ background-color: #111827; color: #ffffff; padding: 24px; text-align: left; }}
+				.header h2 {{ margin: 0; font-size: 20px; font-weight: 600; color: #ffffff; }}
+				.header p {{ margin: 6px 0 0 0; font-size: 14px; color: #9ca3af; }}
+				.content {{ padding: 24px; }}
+				.booking-ref-box {{ background: #f3f4f6; border-left: 4px solid #3b82f6; padding: 12px 16px; margin-bottom: 20px; border-radius: 0 4px 4px 0; }}
+				.booking-ref-box strong {{ font-size: 15px; color: #1e3a8a; }}
+				.details-table {{ width: 100%; border-collapse: collapse; margin-bottom: 20px; }}
+				.details-table td {{ padding: 10px 0; border-bottom: 1px solid #f3f4f6; vertical-align: top; font-size: 14px; }}
+				.details-table td.label {{ width: 35%; color: #6b7280; font-weight: 500; }}
+				.details-table td.value {{ width: 65%; color: #111827; font-weight: 600; }}
+				.message-box {{ background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 16px; margin: 16px 0; }}
+				.message-title {{ font-size: 13px; font-weight: 600; text-transform: uppercase; color: #6b7280; margin-bottom: 8px; }}
+				.message-text {{ font-size: 14px; color: #374151; white-space: pre-wrap; margin: 0; }}
+				.button-wrap {{ text-align: center; margin: 28px 0 12px 0; }}
+				.view-button {{ display: inline-block; background-color: #2563eb; color: #ffffff !important; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 14px; }}
+				.footer {{ background: #f9fafb; border-top: 1px solid #e5e7eb; padding: 16px 24px; font-size: 12px; color: #9ca3af; text-align: center; }}
+			</style>
+		</head>
+		<body>
+			<div class="container">
+				<div class="header">
+					<h2>New Book a Call Request</h2>
+					<p>Smrikaam Technologies – Website Lead Notification</p>
+				</div>
+				<div class="content">
+					<div class="booking-ref-box">
+						<div>Booking Reference ID:</div>
+						<strong>{booking_ref}</strong>
+					</div>
+
+					<table class="details-table">
+						<tr>
+							<td class="label">Customer Name:</td>
+							<td class="value">{customer_name}</td>
+						</tr>
+						<tr>
+							<td class="label">Email Address:</td>
+							<td class="value"><a href="mailto:{email}" style="color: #2563eb; text-decoration: none;">{email}</a></td>
+						</tr>
+						<tr>
+							<td class="label">Phone Number:</td>
+							<td class="value"><a href="tel:{phone}" style="color: #2563eb; text-decoration: none;">{phone}</a></td>
+						</tr>
+						<tr>
+							<td class="label">Company Name:</td>
+							<td class="value">{company_name}</td>
+						</tr>
+						<tr>
+							<td class="label">Preferred Date & Time:</td>
+							<td class="value">{preferred_datetime}</td>
+						</tr>
+						<tr>
+							<td class="label">Interested Service:</td>
+							<td class="value">{interested_service}</td>
+						</tr>
+						<tr>
+							<td class="label">Source:</td>
+							<td class="value">{source_name}</td>
+						</tr>
+						{f'<tr><td class="label">Page URL:</td><td class="value"><a href="{page_url}" style="color: #2563eb; text-decoration: none;">{page_url}</a></td></tr>' if page_url else ''}
+					</table>
+
+					<div class="message-box">
+						<div class="message-title">Meeting Purpose / Message</div>
+						<p class="message-text">{message}</p>
+					</div>
+
+					<div class="button-wrap">
+						<a href="{booking_hub_url}" class="view-button" target="_blank">View in CRM Booking Hub</a>
+					</div>
+				</div>
+				<div class="footer">
+					This is an automated notification from Smrikaam CRM Booking Hub.
+				</div>
+			</div>
+		</body>
+		</html>
+		"""
+
+		# 4. Dispatch Email via Frappe Email Queue
+		frappe.sendmail(
+			recipients=recipients,
+			subject=subject,
+			message=html_message,
+			reference_doctype="Website Booking",
+			reference_name=booking_doc.name,
+			is_notification=True,
+			add_unsubscribe_link=0,
+			now=False,
+		)
+
+	except Exception:
+		# Email failure must NEVER interrupt or roll back booking creation
+		frappe.log_error(
+			title=f"Booking notification email failed for {getattr(booking_doc, 'name', 'unknown')}",
+			message=frappe.get_traceback(),
+		)
+
+
 def send_booking_notification(booking_doc, source_doc):
 	"""
 	Generates CRM notifications for authorized users when a new booking arrives.
 	Avoids duplicate notifications.
 	"""
+	# Send email notification to smrikaam@gmail.com and sam.walker@smrikaam.com
+	send_booking_email_notification(booking_doc, source_doc)
+
 	# Target recipients: Sales Managers & System Managers
 	recipients = frappe.get_all(
 		"Has Role",
