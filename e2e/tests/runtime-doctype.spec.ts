@@ -9,6 +9,7 @@ import {
 	getDoc,
 	getList,
 	RuntimeDoctype,
+	saveSidePanelLayout,
 	STATUSES,
 } from '../helpers'
 
@@ -33,6 +34,7 @@ test.describe.serial('Doctype added at runtime', () => {
 
 	test.beforeAll(async ({ request }) => {
 		doctype = await createRuntimeDoctype(request)
+		await saveSidePanelLayout(request, doctype.name, ['status', 'city'])
 		for (const status of STATUSES) {
 			records[status] = await seed(request, `${status} gadget`, status)
 		}
@@ -116,7 +118,7 @@ test.describe.serial('Doctype added at runtime', () => {
 		await expect(list.row('Open gadget')).toBeHidden()
 	})
 
-	test('record page saves the side panel on blur and Details on Save', async ({ page, request }) => {
+	test('record page saves the side panel on blur and Details from the header Save', async ({ page, request }) => {
 		const record = new GenericRecordPage(page, doctype)
 		const name = records.Open
 		await record.goto(name)
@@ -155,8 +157,9 @@ test.describe.serial('Doctype added at runtime', () => {
 				return rows.length
 			})
 			.toBe(1)
-		await record.openTab('Comments')
-		await expect(page.getByRole('tabpanel', { name: 'Comments' }).getByText(text)).toBeVisible()
+		// comments show in Activity: the desktop page has no Comments tab
+		await record.openTab('Activity')
+		await expect(page.getByRole('tabpanel', { name: 'Activity' }).getByText(text)).toBeVisible()
 	})
 
 	test('a save over a newer save shows the stale-save banner', async ({ page, context, request }) => {

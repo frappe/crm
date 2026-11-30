@@ -238,6 +238,7 @@ def get_default_layout(doctype: str):
 			tabs.append(
 				{
 					"name": "tab_" + str(random_string(4)),
+					"label": field.label,
 					"sections": [
 						{
 							"name": "section_" + str(random_string(4)),
@@ -260,4 +261,16 @@ def get_default_layout(doctype: str):
 		else:
 			tabs[-1]["sections"][-1]["columns"][-1]["fields"].append(field.fieldname)
 
+	return label_default_tabs(tabs)
+
+
+def label_default_tabs(tabs: list[dict]) -> list[dict]:
+	"""Name each tab after its Tab Break, and the leading tab without one "Details", as Desk does.
+
+	A lone tab stays unnamed, so a record page draws no tab row for it.
+	"""
+	if len(tabs) == 1:
+		tabs[0].pop("label", None)
+	elif tabs and not tabs[0].get("label"):
+		tabs[0]["label"] = _("Details")
 	return tabs

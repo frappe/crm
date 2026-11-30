@@ -1,8 +1,12 @@
-<!-- Who this record is, at the top of the side panel: image tile, title, what it is,
-     and the quick actions. Laid out as desk v2's identity block. -->
+<!-- Who this record is, at the top of the side panel: image tile (for a doctype with an
+     image field), title, what it is, and the quick actions. Laid out as desk v2's identity block. -->
 <template>
   <div class="flex items-start gap-3 p-4">
-    <FileUploader :validateFile="validateIsImageFile" @success="setImage">
+    <FileUploader
+      v-if="meta.image_field"
+      :validateFile="validateIsImageFile"
+      @success="setImage"
+    >
       <template #default="{ openFileSelector }">
         <div class="group relative size-20 shrink-0">
           <div
@@ -44,7 +48,10 @@
         </div>
       </template>
     </FileUploader>
-    <div class="flex h-20 min-w-0 flex-1 flex-col justify-between">
+    <div
+      class="flex min-w-0 flex-1 flex-col justify-between"
+      :class="meta.image_field ? 'h-20' : 'gap-3'"
+    >
       <div class="min-w-0">
         <Tooltip :text="title">
           <p class="truncate text-lg font-semibold text-ink-gray-9">
@@ -61,28 +68,15 @@
           />
         </div>
       </div>
-      <div class="flex items-center gap-1">
-        <Button
-          v-if="!isReadOnly"
-          variant="subtle"
-          icon="lucide-paperclip"
-          :tooltip="__('Attach a file')"
-          @click="emit('attach')"
-        />
-        <Button
-          variant="subtle"
-          icon="lucide-link"
-          :tooltip="__('Copy link')"
-          @click="copyLink"
-        />
-      </div>
+      <RecordQuickActions :actions="actions" @run="(key) => emit('run', key)" />
     </div>
   </div>
 </template>
 
 <script setup>
+import RecordQuickActions from '@/components/GenericRecord/RecordQuickActions.vue'
 import { validateIsImageFile } from '@/utils'
-import { Badge, FileUploader, Tooltip, toast } from 'frappe-ui'
+import { Badge, FileUploader, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -91,16 +85,16 @@ const props = defineProps({
   title: { type: String, required: true },
   name: { type: String, required: true },
   isReadOnly: { type: Boolean, default: false },
+  /** The quick actions, getPanelQuickActions's. */
+  actions: { type: Array, required: true },
 })
 
-const emit = defineEmits(['setImage', 'attach'])
+const emit = defineEmits(['setImage', 'run'])
 
 const image = computed(() =>
   props.meta.image_field ? props.doc[props.meta.image_field] : null,
 )
-const canChangeImage = computed(
-  () => Boolean(props.meta.image_field) && !props.isReadOnly,
-)
+const canChangeImage = computed(() => !props.isReadOnly)
 const initials = computed(() =>
   props.title
     .split(/\s+/)
@@ -117,10 +111,5 @@ const subtitle = computed(() =>
 
 function setImage(file) {
   emit('setImage', file?.file_url || null)
-}
-
-async function copyLink() {
-  await navigator.clipboard.writeText(window.location.href.split('#')[0])
-  toast.success(__('Link copied'))
 }
 </script>

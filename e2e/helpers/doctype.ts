@@ -68,9 +68,24 @@ export async function deleteRuntimeDoctype(
 	try {
 		await deleteAll(request, doctype)
 		await deleteAll(request, 'CRM View Settings', { dt: doctype })
+		await deleteAll(request, 'CRM Fields Layout', { dt: doctype })
 	} finally {
 		await deleteDoc(request, 'DocType', doctype)
 	}
+}
+
+/** A saved Side Panel layout: the desktop record page shows panel fields only from one. */
+export async function saveSidePanelLayout(
+	request: APIRequestContext,
+	doctype: string,
+	fieldnames: string[],
+): Promise<void> {
+	const section = { label: 'Details', name: 'details_section', opened: true }
+	await createDoc(request, 'CRM Fields Layout', {
+		dt: doctype,
+		type: 'Side Panel',
+		layout: JSON.stringify([{ ...section, columns: [{ name: 'details_column', fields: fieldnames }] }]),
+	})
 }
 
 /** A CRM user (Sales User) whose roles have no permission on any runtime doctype. */
