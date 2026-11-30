@@ -227,6 +227,11 @@ export function useGenericListView({
     }
   }
 
+  /** What Create View saves: the open view as shown, a standard view's URL filters too. */
+  function getNewViewPayload() {
+    return { ...getViewPayload(), filters: filters.value }
+  }
+
   // a standard view saves each change of its settings at once, one save after
   // another, so two quick changes never create two standard views
   let standardSave = Promise.resolve()
@@ -309,6 +314,7 @@ export function useGenericListView({
     seed,
     saveView,
     getViewPayload,
+    getNewViewPayload,
     filterBy,
     loadMore,
     setPageSize,
