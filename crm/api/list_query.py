@@ -138,6 +138,11 @@ class KanbanQuery:
 		return get_count(self.doctype, self.filters)
 
 	@property
+	def records(self):
+		"""The records of every column, in one list."""
+		return [record for column in self.columns for record in column["data"]]
+
+	@property
 	def kanban_settings(self):
 		if hasattr(self.controller, "default_kanban_settings"):
 			return self.controller.default_kanban_settings()

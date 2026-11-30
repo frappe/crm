@@ -139,7 +139,7 @@ const routes = [
     alias: ['/:slug', '/app/:slug', '/app/:slug/view/:viewType'],
     path: '/:slug/view/:viewType',
     name: 'Generic List',
-    component: () => import('@/pages/GenericPageShell.vue'),
+    component: () => import('@/pages/GenericList.vue'),
     props: (route) => ({ slug: route.params.slug }),
   },
   {

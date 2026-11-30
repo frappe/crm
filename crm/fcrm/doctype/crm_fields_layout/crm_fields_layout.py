@@ -37,6 +37,9 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 	if layout and layout.layout:
 		tabs = json.loads(layout.layout)
 
+	if not tabs and type == "Quick Entry":
+		tabs = get_quick_entry_layout(doctype)
+
 	if not tabs and type != "Required Fields":
 		tabs = get_default_layout(doctype)
 
@@ -214,6 +217,38 @@ def save_fields_layout(doctype: str, type: str, layout: str):
 	doc.save()
 
 	return doc.layout
+
+
+def get_quick_entry_layout(doctype: str) -> list[dict]:
+	"""Desk's Quick Entry fields in one column: required and allow_in_quick_entry fields.
+
+	Read only and hidden fields are left out. Empty when the doctype has no such field,
+	so the caller falls back to every field.
+	"""
+	fields = [
+		field.fieldname
+		for field in frappe.get_meta(doctype).fields
+		if (field.reqd or field.allow_in_quick_entry)
+		and not field.read_only
+		and not field.hidden
+		and field.fieldtype not in LAYOUT_BREAKS
+	]
+	if not fields:
+		return []
+	return [
+		{
+			"name": "quick_entry_tab",
+			"sections": [
+				{
+					"name": "quick_entry_section",
+					"columns": [{"name": "quick_entry_column", "fields": fields}],
+				}
+			],
+		}
+	]
+
+
+LAYOUT_BREAKS = ("Tab Break", "Section Break", "Column Break")
 
 
 def get_default_layout(doctype: str):

@@ -253,7 +253,8 @@
                   condition: () =>
                     !options.hideColumnsButton &&
                     doctype !== 'Data Import' &&
-                    route.params.viewType !== 'kanban',
+                    route.params.viewType !== 'kanban' &&
+                    isPermitted('import'),
                 },
                 {
                   label: __('Export'),
@@ -261,7 +262,8 @@
                   onClick: () => (showExportDialog = true),
                   condition: () =>
                     !options.hideColumnsButton &&
-                    route.params.viewType !== 'kanban',
+                    route.params.viewType !== 'kanban' &&
+                    isPermitted('export'),
                 },
                 {
                   label: __('Customize Quick Filters'),
@@ -428,6 +430,9 @@ const props = defineProps({
       hideColumnsButton: false,
       defaultViewName: '',
       allowedViews: ['list'],
+      // a generic page: the server picks the sort, group by and kanban
+      // field from meta, and Import and Export follow the user's permissions
+      generic: false,
     }),
   },
 })
@@ -436,7 +441,24 @@ const emit = defineEmits(['clearFilters'])
 
 const { brand } = getSettings()
 const { $dialog, $socket } = globalStore()
-const { reload: reloadView, getDefaultView, getView } = viewsStore()
+const {
+  reload: reloadView,
+  getDefaultView: getRouteDefaultView,
+  getDoctypeDefaultView,
+  getView,
+} = viewsStore()
+
+// a generic doctype's default view is keyed by its doctype, not its route
+function getDefaultView(routeName) {
+  if (props.options?.generic) return getDoctypeDefaultView(props.doctype)
+  return getRouteDefaultView(routeName)
+}
+
+// built-in pages send these when a view has none; a generic page sends none
+// and gets the meta defaults, which the response names
+function viewDefault(value) {
+  return props.options?.generic ? null : value
+}
 const { isManager, getUser } = usersStore()
 const { organizations } = organizationsStore()
 const { getLeadStatus, getDealStatus } = statusesStore()
@@ -512,7 +534,7 @@ const currentView = computed(() => {
 usePageMeta(() => {
   let label = currentView.value.label
   if (currentView.value.is_standard) {
-    let routeName = route.name
+    let routeName = props.options?.generic ? __(props.doctype) : route.name
     label = `${routeName} - ${label}`
   }
   return {
@@ -584,11 +606,11 @@ function getParams() {
   const view_name = _view?.name || ''
   const view_type = viewTypeOf(_view)
   const filters = (_view?.filters && JSON.parse(_view.filters)) || {}
-  const order_by = _view?.order_by || 'modified desc'
-  const group_by_field = _view?.group_by_field || 'owner'
+  const order_by = _view?.order_by || viewDefault('modified desc') || ''
+  const group_by_field = _view?.group_by_field || viewDefault('owner')
   const columns = _view?.columns || ''
   const rows = _view?.rows || ''
-  const column_field = _view?.column_field || 'status'
+  const column_field = _view?.column_field || viewDefault('status')
   const title_field = _view?.title_field || ''
   const kanban_columns = _view?.kanban_columns || ''
   const kanban_fields = _view?.kanban_fields || ''
@@ -665,7 +687,7 @@ listResource = createResource({
       view: {
         custom_view_name: cv?.name || '',
         view_type: viewTypeOf(cv),
-        group_by_field: params?.view?.group_by_field || 'owner',
+        group_by_field: params?.view?.group_by_field || viewDefault('owner'),
         group_by_settings: params?.view?.group_by_settings || null,
       },
       column_field: data.column_field,
@@ -676,6 +698,10 @@ listResource = createResource({
       rows: data.rows,
       page_length: params.page_length,
       page_length_count: params.page_length_count,
+    }
+    // a kanban move writes the column field, so keep the one the server picked
+    if (props.options?.generic && !view.value.column_field) {
+      view.value.column_field = data.column_field
     }
   },
 })
@@ -1306,6 +1332,16 @@ function updateGroupSummary(settings) {
   }
 }
 
+// built-in pages show every action; a generic page asks the server's permissions
+function isPermitted(permissionType) {
+  if (!props.options?.generic) return true
+  return !!list.value?.data?.permissions?.[permissionType]
+}
+
+function openExportDialog() {
+  showExportDialog.value = true
+}
+
 function updateGroupBy(group_by_field) {
   viewUpdated.value = true
   if (!defaultParams.value) {
@@ -1865,6 +1901,8 @@ defineExpose({
   viewsDropdownOptions,
   currentView,
   updateSelections,
+  updateGroupBy,
+  openExportDialog,
 })
 
 // Watchers

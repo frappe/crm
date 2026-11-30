@@ -1,0 +1,175 @@
+import {
+  getAllowedViews,
+  getBulkActionOptions,
+  getCell,
+  getGroupedRows,
+  getSplitFields,
+} from '@/utils/genericList'
+
+// a submittable doctype with no CRM code: title and image fields, no status field
+const meta = {
+  name: 'Vendor Contract',
+  title_field: 'contract_title',
+  image_field: 'logo',
+  is_submittable: 1,
+}
+const linkTitles = { 'Supplier::SUP-0001': 'Acme Supplies' }
+
+function cell(column, record, options = { meta, linkTitles }) {
+  return getCell(column, record, options)
+}
+
+describe('generic list cells', () => {
+  it('shows the title field with the image as avatar', () => {
+    const record = { contract_title: 'Paper', logo: '/files/paper.png' }
+    expect(cell({ key: 'contract_title', type: 'Data' }, record)).toMatchObject(
+      {
+        kind: 'title',
+        label: 'Paper',
+        image: '/files/paper.png',
+        showAvatar: true,
+      },
+    )
+  })
+
+  it('shows Name as the title when there is no title field', () => {
+    const options = { meta: { name: 'Site Visit' } }
+    const result = cell(
+      { key: 'name', type: 'Data' },
+      { name: 'SV-1' },
+      options,
+    )
+    expect(result).toMatchObject({
+      kind: 'title',
+      label: 'SV-1',
+      showAvatar: false,
+    })
+  })
+
+  it('shows a Link as its title, and keeps its name for click-to-filter', () => {
+    const column = { key: 'supplier', type: 'Link', options: 'Supplier' }
+    expect(cell(column, { supplier: 'SUP-0001' })).toMatchObject({
+      label: 'Acme Supplies',
+      value: 'SUP-0001',
+    })
+    expect(cell(column, { supplier: 'SUP-0002' }).label).toBe('SUP-0002')
+  })
+
+  it('shows a Select as plain text', () => {
+    const column = { key: 'kind', type: 'Select' }
+    expect(cell(column, { kind: 'Large' })).toMatchObject({
+      kind: 'text',
+      label: 'Large',
+    })
+  })
+
+  it('shows a Date as an absolute date', () => {
+    window.sysdefaults = { date_format: 'dd-mm-yyyy', time_format: 'HH:mm' }
+    const column = { key: 'starts_on', type: 'Date' }
+    expect(cell(column, { starts_on: '2026-11-26' }).label).toBe('26-11-2026')
+  })
+
+  it('shows the docstatus as a Draft, Submitted or Cancelled badge', () => {
+    const column = { key: 'docstatus', type: 'Int' }
+    const labels = [0, 1, 2].map((docstatus) => cell(column, { docstatus }))
+    expect(labels.map((c) => [c.kind, c.label, c.theme])).toEqual([
+      ['status', 'Draft', 'gray'],
+      ['status', 'Submitted', 'blue'],
+      ['status', 'Cancelled', 'red'],
+    ])
+  })
+
+  it("colours a submittable doctype's own status by its docstatus", () => {
+    const column = { key: 'status', type: 'Select' }
+    expect(cell(column, { status: 'Paid', docstatus: 1 })).toMatchObject({
+      kind: 'status',
+      label: 'Paid',
+      theme: 'blue',
+    })
+  })
+
+  it('has Check, Rating, like and timestamp cells', () => {
+    const kinds = [
+      [{ key: 'active', type: 'Check' }, { active: 1 }],
+      [{ key: 'score', type: 'Rating' }, { score: 0.6 }],
+      [{ key: '_liked_by', type: 'Data' }, { _liked_by: '[]' }],
+      [
+        { key: 'modified', type: 'Datetime' },
+        { modified: '2026-11-26 10:00:00' },
+      ],
+      [
+        { key: 'creation', type: 'Datetime' },
+        { creation: '2026-11-26 10:00:00' },
+      ],
+    ].map(([column, record]) => cell(column, record).kind)
+    expect(kinds).toEqual(['check', 'rating', 'like', 'timestamp', 'timestamp'])
+  })
+
+  it('formats numbers with the meta formatters', () => {
+    const formatters = { Currency: (key, record) => `₹ ${record[key]}.00` }
+    const column = { key: 'amount', type: 'Currency' }
+    const result = cell(column, { amount: 5 }, { meta, formatters })
+    expect(result.label).toBe('₹ 5.00')
+  })
+})
+
+describe('generic group by', () => {
+  it('groups records by Link title, with empty values last', () => {
+    const records = [
+      { name: 'A', supplier: 'SUP-0001' },
+      { name: 'B', supplier: '' },
+      { name: 'C', supplier: 'SUP-0001' },
+    ]
+    const groups = getGroupedRows(
+      records,
+      { label: 'Supplier', fieldname: 'supplier', options: ['SUP-0001', ''] },
+      {
+        fields: [
+          { fieldname: 'supplier', fieldtype: 'Link', options: 'Supplier' },
+        ],
+        linkTitles,
+      },
+    )
+    expect(groups.map((g) => [g.group, g.rows.map((r) => r.name)])).toEqual([
+      ['Acme Supplies', ['A', 'C']],
+      [' ', ['B']],
+    ])
+  })
+})
+
+describe('generic views and actions', () => {
+  const select = { fieldname: 'kind', fieldtype: 'Select' }
+  const link = { fieldname: 'supplier', fieldtype: 'Link' }
+  const data = { fieldname: 'notes', fieldtype: 'Data' }
+
+  it('offers Kanban only with a Select or Link field', () => {
+    expect(getAllowedViews([select])).toContain('kanban')
+    expect(getAllowedViews([link])).toContain('kanban')
+    expect(getAllowedViews([data])).toEqual(['list', 'group_by'])
+  })
+
+  it('picks split fields from Select and Link fields that show', () => {
+    const hidden = { ...link, fieldname: 'old_supplier', hidden: 1 }
+    expect(getSplitFields([select, link, data, hidden])).toEqual([select, link])
+  })
+
+  it('gates bulk actions by permission', () => {
+    expect(getBulkActionOptions({ export: true })).toEqual({
+      hideEdit: true,
+      hideAssign: true,
+      hideDelete: true,
+      showExport: true,
+      showSubmit: false,
+      showCancel: false,
+    })
+    const all = { write: 1, delete: 1, export: 1, submit: 1, cancel: 1 }
+    expect(getBulkActionOptions(all)).toEqual({
+      hideEdit: false,
+      hideAssign: false,
+      hideDelete: false,
+      showExport: true,
+      showSubmit: true,
+      showCancel: true,
+    })
+  })
+})

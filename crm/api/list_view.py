@@ -10,6 +10,7 @@ from frappe.model.document import get_controller
 
 from crm.api import views
 from crm.api.generic_pages import check_doctype_opens
+from crm.api.link_titles import get_link_titles
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.list_query import KanbanQuery, ListQuery, prepare_filters
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
@@ -67,6 +68,8 @@ def get_list_view(
 		"records": query.records,
 		"columns": [{key: column.get(key) for key in LEAN_COLUMN_KEYS} for column in query.columns],
 		"total": query.total,
+		"link_titles": get_link_titles(doctype, query.records),
+		"permissions": get_list_permissions(doctype),
 		"view": {
 			"name": view_name,
 			"type": view_type,
@@ -122,6 +125,8 @@ def get_kanban_view(
 			get_lean_kanban_column(column) for column in query.columns if not column["column"].get("delete")
 		],
 		"total": query.total,
+		"link_titles": get_link_titles(doctype, query.records),
+		"permissions": get_list_permissions(doctype),
 		"view": {
 			"name": view_name,
 			"type": "kanban",
@@ -301,6 +306,24 @@ def get_list_scripts(doctype: str) -> dict:
 	return {"form_script": get_form_script(doctype), "list_script": get_form_script(doctype, "List")}
 
 
+def get_list_permissions(doctype: str) -> dict[str, bool]:
+	"""What the user may do on a doctype's list: each of LIST_PERMISSION_TYPES mapped to a bool.
+
+	submit and cancel are False unless the doctype is submittable, import unless it allows import.
+	A permission limited to the user's own records counts; the server still checks each record.
+	"""
+	meta = frappe.get_meta(doctype)
+	skipped = set()
+	if not meta.is_submittable:
+		skipped.update(("submit", "cancel"))
+	if not meta.allow_import:
+		skipped.add("import")
+	return {
+		ptype: ptype not in skipped and bool(frappe.has_permission(doctype, ptype))
+		for ptype in LIST_PERMISSION_TYPES
+	}
+
+
 def get_saved_view(doctype, name):
 	"""The parsed settings of a saved view the user can see; empty when no name is given."""
 	if not name:
@@ -389,6 +412,7 @@ def set_in_standard_filter(doctype, fieldname, value):
 	)
 
 
+LIST_PERMISSION_TYPES = ("create", "write", "delete", "submit", "cancel", "export", "import")
 NAME_QUICK_FILTER = {"label": "Name", "fieldname": "name", "fieldtype": "Data"}
 FILTER_FIELDTYPES = (
 	"Check",
