@@ -45,21 +45,21 @@
     <ListBulkBar v-model:selection="selection" :actions="selectionActions" />
   </div>
   <ListFooter
-    v-model:pageSize="pageLengthCount"
+    :pageSize="pageSize"
     class="px-5"
-    :rowCount="options.rowCount"
-    :totalCount="options.totalCount"
+    :rowCount="rowCount"
+    :totalCount="totalCount"
     :hasCounts="!!list.data"
     :pageSizeOptions="[20, 50, 100]"
     @load-more="emit('loadMore')"
-    @page-size="(size) => emit('updatePageCount', size)"
+    @page-size="(size) => emit('pageSize', size)"
   />
   <ListBulkActions
     ref="bulkActions"
-    v-model="list"
+    :modelValue="list"
     :doctype="doctype"
     :options="bulkActionOptions"
-    @export="emit('export')"
+    @export="emit('export', selection)"
   />
 </template>
 
@@ -68,43 +68,41 @@ import GenericCell from '@/components/ListViews/GenericCell.vue'
 import GenericGroupedList from '@/components/ListViews/GenericGroupedList.vue'
 import ListBulkActions from '@/components/ListBulkActions.vue'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import {
-  getBulkActionOptions,
-  getListColumns,
-  getOrderBy,
-  getSort,
-} from '@/utils/genericList'
+import { getBulkActionOptions, getListColumns } from '@/utils/genericList'
 import { List, ListBulkBar, ListFooter } from '@framework/ui/experimental/List'
 import { computed, ref, watch } from 'vue'
 
+const NOT_FILTERED_TYPES = ['Datetime', 'Time']
+
 // The table is @framework/ui's List, as desk v2 draws its lists; CRM keeps the
-// view settings, cells and bulk actions. A Group by view draws its groups.
+// cells and bulk actions. A Group by view draws its groups.
 const props = defineProps({
   doctype: { type: String, required: true },
   rows: { type: Array, default: () => [] },
   // [{label, group, rows}] for a Group by view
   groups: { type: Array, default: null },
+  // CRM's columns: {key, label, type, options, width}
+  columns: { type: Array, default: () => [] },
   cellOptions: { type: Object, default: () => ({}) },
   loading: { type: Boolean, default: false },
-  options: {
-    type: Object,
-    default: () => ({ totalCount: 0, rowCount: 0 }),
-  },
+  pageSize: { type: Number, default: 20 },
+  rowCount: { type: Number, default: 0 },
+  totalCount: { type: Number, default: 0 },
+  // the list's data and reload, as ListBulkActions reads them
+  list: { type: Object, required: true },
 })
 
 const emit = defineEmits([
   'loadMore',
-  'updatePageCount',
-  'columnWidthUpdated',
+  'pageSize',
+  'columnResize',
   'applyFilter',
   'likeDoc',
   'selectionsChanged',
-  'sort',
   'export',
 ])
 
-const pageLengthCount = defineModel({ type: Number })
-const list = defineModel('list', { type: Object })
+const sort = defineModel('sort', { type: Array, default: () => [] })
 
 const bulkActions = ref(null)
 const selection = ref([])
@@ -112,16 +110,10 @@ const selection = ref([])
 // one object per permissions answer: the bulk actions read it, so a new
 // object on every render would re-render this list forever
 const bulkActionOptions = computed(() =>
-  getBulkActionOptions(list.value.data?.permissions),
+  getBulkActionOptions(props.list.data?.permissions),
 )
 
-const crmColumns = computed(() => list.value.data?.columns || [])
-const listColumns = computed(() => getListColumns(crmColumns.value))
-
-const sort = computed({
-  get: () => getSort(list.value.params?.order_by || list.value.data?.order_by),
-  set: (value) => emit('sort', getOrderBy(value)),
-})
+const listColumns = computed(() => getListColumns(props.columns))
 
 const selectionActions = computed(() => {
   const actions = bulkActions.value?.bulkActions(
@@ -142,26 +134,22 @@ function rowLink(row) {
 }
 
 function crmColumnOf(column) {
-  return crmColumns.value.find((c) => c.key === column.fieldname) || {}
+  return props.columns.find((c) => c.key === column.fieldname) || {}
 }
 
-// ViewControls reads the clicked value from `item`, and skips the first column
+// the first column opens the record; a click elsewhere filters by its value
 function applyFilter({ event, value }, column) {
-  emit('applyFilter', {
-    event,
-    idx: listColumns.value.indexOf(column),
-    column: crmColumnOf(column),
-    item: value ?? '',
-    firstColumn: crmColumns.value[0],
-  })
+  const crmColumn = crmColumnOf(column)
+  if (listColumns.value.indexOf(column) === 0) return
+  if (NOT_FILTERED_TYPES.includes(crmColumn.type)) return
+  event.stopPropagation()
+  event.preventDefault()
+  emit('applyFilter', { fieldname: crmColumn.key, value })
 }
 
 // a resize, or a reset back to auto width, is saved with the view's columns
 function setColumnWidth(fieldname, width) {
-  const column = crmColumns.value.find((c) => c.key === fieldname)
-  if (!column) return
-  column.width = width
-  emit('columnWidthUpdated', column)
+  emit('columnResize', { fieldname, width })
 }
 
 defineExpose({

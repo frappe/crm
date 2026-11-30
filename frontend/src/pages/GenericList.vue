@@ -4,7 +4,7 @@
     <LayoutHeader>
       <template #left-header>
         <ViewBreadcrumbs
-          v-model="viewControls"
+          :modelValue="menu"
           :label="__(doctype)"
           :route="getDoctypeRoute(doctype)"
         />
@@ -37,83 +37,48 @@
         __('You do not have permission to read {0}', [__(doctype)])
       "
     />
-    <!-- the view switcher reads allowedViews once, so wait for the meta -->
-    <div v-if="doctypeMeta" v-show="!isNotPermitted" class="contents">
-      <ViewControls
-        ref="viewControls"
-        v-model="list"
-        v-model:loadMore="loadMore"
-        v-model:resizeColumn="triggerResize"
-        v-model:updatedPageCount="updatedPageCount"
-        :doctype="doctype"
-        :options="{ allowedViews: getAllowedViews(fields), generic: true }"
+    <template v-else-if="isLoaded">
+      <GenericListControls
+        :view="view"
+        :viewType="viewType"
+        :fields="fields"
+        :permissions="permissions"
+        @export="openExport([])"
       />
-    </div>
-    <template v-if="list.data && !isNotPermitted">
       <SplitFieldPicker
         v-if="needsSplitField"
         :doctype="doctype"
         :fields="fields"
         :viewLabel="viewType === 'kanban' ? __('Kanban') : __('Group By')"
-        @pick="pickSplitField"
+        @pick="view.setSplitField"
       />
-      <KanbanView
+      <GenericKanbanView
         v-else-if="viewType === 'kanban'"
-        v-model="list"
-        :options="{
-          getRoute: (record) => getDoctypeRoute(doctype, record.name),
-          onNewClick: (column) =>
-            create({ [list.data.column_field]: column.column.name }),
-          getColumnLabel: (name) => getColumnLabel(name),
-        }"
-        @update="(data) => viewControls.updateKanbanSettings(data)"
-        @loadMore="(column) => viewControls.loadMoreKanban(column)"
-      >
-        <template #title="{ fields: record, titleField }">
-          <div class="truncate text-base text-ink-gray-9">
-            {{ record[titleField] || record.name }}
-          </div>
-        </template>
-        <template #fields="{ fields: record, fieldName }">
-          <GenericCell
-            v-if="cardColumn(fieldName)"
-            :column="cardColumn(fieldName)"
-            :record="record"
-            :options="cellOptions"
-          />
-        </template>
-        <template #actions="{ itemName }">
-          <div
-            class="flex items-center justify-between gap-2 text-sm text-ink-gray-5"
-          >
-            <span class="truncate">{{ itemName }}</span>
-          </div>
-        </template>
-      </KanbanView>
-      <GenericListView
-        v-else-if="rows.length"
-        ref="listView"
-        v-model="list.data.page_length_count"
-        v-model:list="list"
-        :doctype="doctype"
-        :rows="list.data.view_type === 'group_by' ? [] : rows"
-        :groups="list.data.view_type === 'group_by' ? rows : null"
-        :loading="list.loading"
+        :view="view"
+        :fields="fields"
         :cellOptions="cellOptions"
-        :options="{
-          rowCount: list.data.row_count,
-          totalCount: list.data.total_count,
-        }"
-        @loadMore="() => loadMore++"
-        @columnWidthUpdated="() => triggerResize++"
-        @updatePageCount="(count) => (updatedPageCount = count)"
-        @applyFilter="(data) => viewControls.applyFilter(data)"
-        @sort="(orderBy) => viewControls.updateSort(orderBy)"
-        @likeDoc="(data) => viewControls.likeDoc(data)"
-        @selectionsChanged="
-          (selections) => viewControls.updateSelections(selections)
-        "
-        @export="() => viewControls.openExportDialog()"
+        @create="create"
+      />
+      <GenericListView
+        v-else-if="records.length"
+        ref="listView"
+        v-model:sort="view.sort.value"
+        :doctype="doctype"
+        :list="view.listModel"
+        :columns="view.settings.columns || []"
+        :rows="viewType === 'group_by' ? [] : records"
+        :groups="groups"
+        :loading="view.resource.loading"
+        :cellOptions="cellOptions"
+        :pageSize="view.pageSize.value"
+        :rowCount="records.length"
+        :totalCount="response.total || 0"
+        @loadMore="view.loadMore"
+        @pageSize="view.setPageSize"
+        @columnResize="resizeColumn"
+        @applyFilter="({ fieldname, value }) => view.filterBy(fieldname, value)"
+        @likeDoc="likeDoc"
+        @export="openExport"
       />
       <EmptyState
         v-else
@@ -124,33 +89,58 @@
         :importDoctype="permissions.import ? doctype : ''"
         :onCreate="permissions.create ? () => create() : null"
       />
+      <GenericViewSaveBar
+        :open="view.isModified.value"
+        :label="menu.currentView.label"
+        :canSave="canSaveView"
+        :onSave="view.saveView"
+        @discard="view.seed"
+        @saveAsNew="createView"
+      />
     </template>
+    <ViewModal
+      v-model="viewModal.show"
+      v-model:view="viewModal.view"
+      :doctype="doctype"
+      :options="modalOptions"
+    />
+    <GenericExportModal
+      v-model="exportModal.show"
+      :doctype="doctype"
+      :filters="view.filters.value"
+      :columns="view.settings.columns || []"
+      :orderBy="view.orderBy.value || ''"
+      :pageLength="records.length"
+      :total="response.total || 0"
+      :selection="exportModal.selection"
+    />
   </template>
 </template>
 
 <script setup>
 import CustomActions from '@/components/CustomActions.vue'
-import KanbanView from '@/components/Kanban/KanbanView.vue'
+import ErrorPage from '@/components/ErrorPage.vue'
+import GenericKanbanView from '@/components/Kanban/GenericKanbanView.vue'
 import SplitFieldPicker from '@/components/Kanban/SplitFieldPicker.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
-import ErrorPage from '@/components/ErrorPage.vue'
-import GenericCell from '@/components/ListViews/GenericCell.vue'
+import GenericExportModal from '@/components/ListViews/GenericExportModal.vue'
+import GenericListControls from '@/components/ListViews/GenericListControls.vue'
 import GenericListView from '@/components/ListViews/GenericListView.vue'
+import GenericViewSaveBar from '@/components/ListViews/GenericViewSaveBar.vue'
+import ViewModal from '@/components/Modals/ViewModal.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
-import ViewControls from '@/components/ViewControls.vue'
-import InvalidPage from '@/pages/InvalidPage.vue'
 import { createDocument } from '@/composables/document'
+import { useGenericListView } from '@/composables/genericListView'
+import { useGenericViewMenu } from '@/composables/genericViewMenu'
+import InvalidPage from '@/pages/InvalidPage.vue'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
 import { getDoctypeFromSlug, getDoctypeRoute } from '@/utils/doctypeRoutes'
-import {
-  getAllowedViews,
-  getGroupedRows,
-  getLinkTitle,
-} from '@/utils/genericList'
-import { Dropdown } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { getAllowedViews, getGroupedRows } from '@/utils/genericList'
+import { getGroupByField } from '@/utils/genericListView'
+import { call, Dropdown, usePageMeta } from 'frappe-ui'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -159,33 +149,64 @@ const props = defineProps({
 
 const route = useRoute()
 const router = useRouter()
-const { isAdmin } = usersStore()
+const { isAdmin, isManager } = usersStore()
 
-// the router-view is keyed by URL, so the doctype is fixed for this page
+// the router-view is keyed by the path and the open view, so these are fixed
 const doctype = getDoctypeFromSlug(props.slug)
+const viewType = route.params.viewType || 'list'
+const viewName = route.query.view || null
 const meta = doctype ? getMeta(doctype) : null
 const doctypeMeta = computed(() => meta?.doctypeMeta.value)
 const fields = computed(() => doctypeMeta.value?.fields || [])
 
-// list data is loaded in the ViewControls component
-const list = ref({})
-const loadMore = ref(1)
-const triggerResize = ref(1)
-const updatedPageCount = ref(20)
-const viewControls = ref(null)
-const listView = ref(null)
+const view = useGenericListView({
+  doctype,
+  viewType,
+  viewName,
+  meta: doctypeMeta,
+  route,
+  router,
+})
+const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
+  doctype,
+  viewType,
+  viewName,
+  view,
+  allowedViews: computed(() => getAllowedViews(fields.value)),
+})
 
-const viewType = computed(() => route.params.viewType || 'list')
-const permissions = computed(() => list.value.data?.permissions || {})
-const isNotPermitted = computed(
-  () => list.value.error?.exc_type === 'PermissionError',
+const listView = ref(null)
+const exportModal = reactive({ show: false, selection: [] })
+
+// the filters and columns read the meta's fields, so seed the view after it loads
+let started = false
+watch(
+  doctypeMeta,
+  (value) => {
+    if (!value || started) return
+    started = true
+    view.init()
+  },
+  { immediate: true },
 )
-const isFiltered = computed(
-  () => !!Object.keys(list.value.params?.filters || {}).length,
+
+usePageMeta(() => ({ title: `${__(doctype)} - ${menu.currentView.label}` }))
+
+// the last response, of either view type: records or columns, totals, titles, permissions
+const response = computed(() => view.resource.data || {})
+const records = computed(() => response.value.records || [])
+const permissions = computed(() => response.value.permissions || {})
+const isLoaded = computed(() => !!view.resource.data)
+const isNotPermitted = computed(
+  () => view.resource.error?.exc_type === 'PermissionError',
+)
+const isFiltered = computed(() => !!Object.keys(view.filters.value).length)
+const canSaveView = computed(
+  () => !!view.savedView.value && (!view.savedView.value.public || isManager()),
 )
 
 const cellOptions = computed(() => ({
-  linkTitles: list.value.data?.link_titles || {},
+  linkTitles: response.value.link_titles || {},
   meta: doctypeMeta.value,
   formatters: {
     Currency: meta.getFormattedCurrency,
@@ -194,45 +215,42 @@ const cellOptions = computed(() => ({
   },
 }))
 
-// records, or for a Group by view the groups of records
-const rows = computed(() => {
-  const data = list.value.data
-  if (!data?.data || !['list', 'group_by'].includes(data.view_type)) return []
-  if (data.view_type !== 'group_by') return data.data
-  if (!data.group_by_field?.fieldname) return []
-  return getGroupedRows(data.data, data.group_by_field, {
+// a Group by view splits this page's records by the field's values
+const groups = computed(() => {
+  if (viewType !== 'group_by') return null
+  const fieldname = view.settings.groupByField
+  const field = fields.value.find((f) => f.fieldname === fieldname)
+  const groupByField = getGroupByField(records.value, field)
+  if (!groupByField) return []
+  return getGroupedRows(records.value, groupByField, {
     fields: fields.value,
-    linkTitles: data.link_titles,
+    linkTitles: response.value.link_titles,
   })
 })
 
 // with no Select field the server picks none, and the user picks a Select or Link
 const needsSplitField = computed(() => {
-  const data = list.value.data
-  if (viewType.value === 'kanban') return !data.column_field
-  return viewType.value === 'group_by' && !data.group_by_field
+  if (viewType === 'kanban') return !view.settings.columnField
+  return viewType === 'group_by' && !view.settings.groupByField
 })
 
-function pickSplitField(fieldname) {
-  if (viewType.value === 'kanban') {
-    viewControls.value.updateKanbanSettings({ column_field: fieldname })
-  } else {
-    viewControls.value.updateGroupBy(fieldname)
-  }
-}
-
-function cardColumn(fieldname) {
-  const field = fields.value.find((f) => f.fieldname === fieldname)
-  if (!field) return fieldname === 'name' ? null : { key: fieldname }
-  return { key: fieldname, type: field.fieldtype, options: field.options }
-}
-
-function getColumnLabel(name) {
-  const field = fields.value.find(
-    (f) => f.fieldname === list.value.data?.column_field,
+function resizeColumn({ fieldname, width }) {
+  view.settings.columns = view.settings.columns.map((column) =>
+    column.key === fieldname ? { ...column, width } : column,
   )
-  if (field?.fieldtype !== 'Link') return name
-  return getLinkTitle(field.options, name, list.value.data?.link_titles)
+}
+
+function likeDoc({ name, liked }) {
+  call('frappe.desk.like.toggle_like', {
+    doctype,
+    name,
+    add: liked ? 'No' : 'Yes',
+  }).then(view.load)
+}
+
+function openExport(selection = []) {
+  exportModal.selection = [...selection]
+  exportModal.show = true
 }
 
 function create(values = {}) {

@@ -32,6 +32,18 @@
           <template #prefix>
             <Icon :icon="viewControls.currentView?.icon" class="h-4" />
           </template>
+          <!-- a saved view with unsaved changes -->
+          <template v-if="viewControls.modified" #suffix>
+            <span
+              class="size-1.5 rounded-full bg-surface-gray-7"
+              :aria-label="__('Unsaved changes')"
+            />
+            <span
+              :class="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+              class="size-4"
+              aria-hidden="true"
+            />
+          </template>
         </Button>
       </template>
       <template #item-suffix="{ item, close, selected }">

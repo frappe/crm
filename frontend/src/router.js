@@ -142,6 +142,10 @@ const routes = [
     name: 'Generic List',
     component: () => import('@/pages/GenericList.vue'),
     props: (route) => ({ slug: route.params.slug }),
+    // a standard view's filters live in the query; only the open view remounts it
+    meta: {
+      viewKey: (route) => `${route.path}?view=${route.query.view ?? ''}`,
+    },
   },
   {
     alias: '/app/:slug/:name',
