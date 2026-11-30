@@ -265,7 +265,6 @@ doc_events = {
 	"DocType": {
 		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],
 		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs"],
-		"on_trash": ["crm.api.generic_pages.clear_doctype_slugs"],
 	},
 	"Event": {
 		"before_validate": ["crm.api.event.hold_google_sync", "crm.api.event.link_participants"],
