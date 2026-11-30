@@ -9,7 +9,7 @@
     @input="grow"
     @change="$emit('change', $event.target.value)"
     @blur="editing = false"
-    @keydown.escape="editing = false"
+    @keydown.escape="$event.target.blur()"
   />
   <div
     v-else

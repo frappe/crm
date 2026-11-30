@@ -90,6 +90,25 @@ class TestGetLinkTitles(IntegrationTestCase):
 		deal = create_test_deal(organization="Link Titles Plain Org")
 		self.assertEqual(record.get_link_titles("CRM Deal", deal.name), {})
 
+	def test_leaves_out_fields_the_user_cannot_read(self):
+		from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Hidden", "last_name": "Lead"}).insert()
+		deal = create_test_deal(organization="Link Titles Permlevel Org", lead=lead.name)
+		make_property_setter("CRM Deal", "lead", "permlevel", 1, "Int", validate_fields_for_doctype=False)
+		frappe.clear_cache(doctype="CRM Deal")
+		self.addCleanup(frappe.clear_cache, doctype="CRM Deal")
+		user = make_sales_user("link.titles@example.com")
+		frappe.share.add_docshare(
+			"CRM Deal", deal.name, user, read=1, flags={"ignore_share_permission": True}
+		)
+
+		with self.set_user(user):
+			self.assertEqual(record.get_link_titles("CRM Deal", deal.name), {})
+		self.assertEqual(
+			record.get_link_titles("CRM Deal", deal.name), {f"CRM Lead::{lead.name}": "Hidden Lead"}
+		)
+
 	def test_needs_read_permission_on_the_record(self):
 		deal = create_test_deal(organization="Link Titles Private Org")
 		with self.set_user("Guest"), self.assertRaises(frappe.PermissionError):
@@ -170,3 +189,11 @@ def is_json_text(annotation):
 		return False
 	members = typing.get_args(annotation)
 	return str in members and any((typing.get_origin(m) or m) in (list, dict) for m in members)
+
+
+def make_sales_user(email):
+	if not frappe.db.exists("User", email):
+		frappe.get_doc({"doctype": "User", "email": email, "first_name": "Link Titles"}).insert()
+	user = frappe.get_doc("User", email)
+	user.add_roles("Sales User")
+	return email

@@ -50,12 +50,16 @@
               v-else-if="field.visible"
               class="field"
               :label="__(field.label)"
-              :required="Boolean(field.reqd || field.mandatory_via_depends_on)"
+              :required="
+                Boolean(
+                  field.reqd ||
+                    (field.mandatory_depends_on &&
+                      field.mandatory_via_depends_on),
+                )
+              "
               :read-only="Boolean(field.read_only)"
-              :href="field.openTarget?.href"
-              :external="field.openTarget?.external"
-              :href-label="__('Open {0}', [field.openTarget?.title])"
-              @open="field.openTarget?.open()"
+              v-bind="getOpenProps(field)"
+              @open="field.link(doc[field.fieldname])"
             >
               <div class="grid min-h-7 items-center overflow-hidden text-base">
                 <div
@@ -380,7 +384,7 @@ import {
 } from 'frappe-ui'
 import { SidePanelField, SidePanelSection } from '@framework/ui'
 import { useDocument } from '@/data/document'
-import { ref, reactive, computed, getCurrentInstance } from 'vue'
+import { ref, reactive, computed, watch, getCurrentInstance } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -433,9 +437,30 @@ if (props.docname) {
 
 const doc = computed(() => document.doc || {})
 
+const linkFieldnames = computed(() =>
+  (props.sections || []).flatMap((section) =>
+    (section.columns?.[0]?.fields || [])
+      .filter((field) => ['Link', 'Dynamic Link'].includes(field.fieldtype))
+      .map((field) => field.fieldname),
+  ),
+)
+
 const linkTitles = props.docname
   ? useLinkTitles(props.doctype, props.docname)
   : { data: {}, reload: () => {} }
+
+// A Link value changed by a save, a script or a realtime update needs its title.
+watch(
+  () => [
+    doc.value.name,
+    linkFieldnames.value.map((fieldname) => doc.value[fieldname]).join('\n'),
+  ],
+  ([name, values], [nameBefore, valuesBefore]) => {
+    // the first load is the resource's own fetch
+    if (name && name === nameBefore && values !== valuesBefore)
+      linkTitles.reload()
+  },
+)
 
 /** The text a field shows: a Link's record title, else the stored value. */
 function displayValue(field) {
@@ -531,7 +556,6 @@ function parsedField(field) {
   }
 
   _field.visible = isFieldVisible(_field, overrides?.hidden)
-  _field.openTarget = getOpenTarget(_field)
   return _field
 }
 
@@ -542,23 +566,24 @@ function isExternalUrl(value) {
   return typeof value === 'string' && /^https?:\/\//i.test(value.trim())
 }
 
-/** Where a field's open arrow goes: a linked record that opens in CRM, or a web address. */
-function getOpenTarget(field) {
+/** The open arrow's props: a linked record that opens in CRM, or a web address. */
+function getOpenProps(field) {
   const value = doc.value[field.fieldname]
-  if (!value) return null
+  if (!value) return {}
   if (field.fieldtype === 'Link' && field.link) {
     const route = getDoctypeRoute(field.options, value)
-    if (!route) return null
+    if (!route) return {}
+    const title = getLinkTitle(linkTitles.data, field, doc.value)
     return {
       href: router.resolve(route).href,
-      title: getLinkTitle(linkTitles.data, field, doc.value),
-      open: () => field.link(value),
+      hrefLabel: __('Open {0}', [title]),
     }
   }
   if (isExternalUrl(value)) {
-    return { href: value.trim(), title: value.trim(), external: true }
+    const href = value.trim()
+    return { href, external: true, hrefLabel: __('Open {0}', [href]) }
   }
-  return null
+  return {}
 }
 
 async function fieldChange(value, df) {
@@ -572,10 +597,7 @@ async function fieldChange(value, df) {
     emit('beforeFieldChange', { [df.fieldname]: value })
   } else {
     document.save.submit(null, {
-      onSuccess: () => {
-        if (['Link', 'Dynamic Link'].includes(df.fieldtype)) linkTitles.reload()
-        emit('afterFieldChange', { [df.fieldname]: value })
-      },
+      onSuccess: () => emit('afterFieldChange', { [df.fieldname]: value }),
     })
   }
 }

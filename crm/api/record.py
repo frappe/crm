@@ -120,6 +120,8 @@ def get_link_titles(doctype: str, name: str | int) -> dict[str, str]:
 	"""
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
+	# as Frappe's form load does: a field the user cannot read sends no title
+	doc.apply_fieldlevel_read_permissions()
 	return get_record_link_titles(doc)
 
 

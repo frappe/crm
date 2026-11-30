@@ -91,6 +91,18 @@ describe('PanelTextarea', () => {
     expect(host.querySelector('textarea')).toBeNull()
   })
 
+  it('keeps the text on Esc: it leaves the field, which saves it', async () => {
+    mount({ modelValue: 'Old' })
+    host.firstElementChild.click()
+    await nextTick()
+    await nextTick()
+    const area = host.querySelector('textarea')
+    let blurred = false
+    area.blur = () => (blurred = true)
+    area.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(blurred).toBe(true)
+  })
+
   it('stays shut when disabled', async () => {
     mount({ modelValue: 'Locked', disabled: true })
     host.firstElementChild.click()
