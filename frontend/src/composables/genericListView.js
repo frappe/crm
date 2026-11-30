@@ -1,3 +1,4 @@
+import { syncFiltersWithRoute } from '@/composables/genericListRoute'
 import { viewsStore } from '@/stores/views'
 import { getOrderBy, getSort } from '@/utils/genericList'
 import {
@@ -5,7 +6,6 @@ import {
   getCrmColumns,
   getExtraFields,
   getFilterDict,
-  getFilterQuery,
   getKanbanData,
   getKanbanSettingsColumns,
   getQueryFilters,
@@ -238,25 +238,7 @@ export function useGenericListView({
     baseline.value = getViewKey()
   }
 
-  if (!viewName) syncFiltersWithRoute()
-
-  function syncFiltersWithRoute() {
-    // the watchers run once more as the route leaves for another page
-    const path = route.path
-    const isOwnRoute = () => route.path === path && !route.query.view
-    const isSame = (query) =>
-      JSON.stringify(getFilterQuery(filters.value)) ===
-      JSON.stringify(getFilterQuery(getQueryFilters(query)))
-    watch(filters, () => {
-      if (!isOwnRoute() || isSame(route.query)) return
-      router.replace({ query: getFilterQuery(filters.value), hash: route.hash })
-    })
-    watch(
-      () => route.query,
-      (query) =>
-        isOwnRoute() && !isSame(query) && setFilters(getQueryFilters(query)),
-    )
-  }
+  if (!viewName) syncFiltersWithRoute({ filters, setFilters, route, router })
 
   /** A clicked cell narrows the list to its value; a clicked value again clears it. */
   function filterBy(fieldname, value) {
