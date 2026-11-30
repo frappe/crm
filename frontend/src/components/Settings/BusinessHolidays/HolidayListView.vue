@@ -215,8 +215,8 @@ import {
 } from 'frappe-ui'
 import { computed, inject, onUnmounted, ref, watch } from 'vue'
 import {
-  activeSettingsPage,
   disableSettingModalOutsideClick,
+  openSettings,
 } from '@/composables/settings'
 import { useUnsavedChangesWarning } from '@/composables/useUnsavedChangesWarning'
 import { getFormat, htmlToText } from '@/utils'
@@ -352,7 +352,7 @@ function leave() {
   setTimeout(() => {
     if (returnToSla) {
       slaToReopen.value = returnToSla
-      activeSettingsPage.value = __('SLA Policies')
+      openSettings('sla-policies')
       return
     }
     holidayScreen.value = { screen: 'list', name: null }

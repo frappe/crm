@@ -7,6 +7,8 @@ from frappe import _
 from frappe.model.document import Document, get_controller
 from frappe.utils import parse_json
 
+from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
+
 
 class CRMViewSettings(Document):
 	# begin: auto-generated types
@@ -70,7 +72,7 @@ def create(view: dict):
 	doc.icon = view.icon
 	doc.dt = view.doctype
 	doc.user = frappe.session.user
-	doc.route_name = view.route_name or get_route_name(view.doctype)
+	doc.route_name = get_view_route_name(view)
 	doc.load_default_columns = view.load_default_columns or False
 	doc.filters = json.dumps(view.filters)
 	doc.order_by = view.order_by
@@ -106,7 +108,7 @@ def update(view: dict):
 	doc.label = view.label
 	doc.type = view.type or "list"
 	doc.icon = view.icon
-	doc.route_name = view.route_name or get_route_name(view.doctype)
+	doc.route_name = get_view_route_name(view)
 	doc.load_default_columns = view.load_default_columns or False
 	doc.filters = json.dumps(filters)
 	doc.order_by = view.order_by
@@ -251,7 +253,7 @@ def create_or_update_standard_view(view: dict):
 		doc = frappe.get_doc("CRM View Settings", doc)
 		doc.label = view.label
 		doc.type = view.type or "list"
-		doc.route_name = view.route_name or get_route_name(view.doctype)
+		doc.route_name = get_view_route_name(view)
 		doc.load_default_columns = view.load_default_columns or False
 		doc.filters = json.dumps(filters)
 		doc.order_by = view.order_by or "modified desc"
@@ -281,7 +283,7 @@ def create_or_update_standard_view(view: dict):
 		doc.type = view.type or "list"
 		doc.dt = view.doctype
 		doc.user = frappe.session.user
-		doc.route_name = view.route_name or get_route_name(view.doctype)
+		doc.route_name = get_view_route_name(view)
 		doc.load_default_columns = view.load_default_columns or False
 		doc.filters = json.dumps(filters)
 		doc.order_by = view.order_by or "modified desc"
@@ -328,6 +330,13 @@ def clear_old_versions(days=14):
 			"creation": ("<", add_days(now_datetime(), -days)),
 		},
 	)
+
+
+def get_view_route_name(view):
+	"""A generic doctype's views have no route name; they are found by their dt."""
+	if view.doctype not in BUILT_IN_PAGE_DOCTYPES:
+		return ""
+	return view.route_name or get_route_name(view.doctype)
 
 
 def get_route_name(doctype):

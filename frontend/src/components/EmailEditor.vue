@@ -177,6 +177,7 @@
             </IconPicker>
           </div>
           <div class="mt-2 flex items-center justify-end space-x-2 sm:mt-0">
+            <slot name="actions" />
             <Button v-bind="discardButtonProps || {}" :label="__('Discard')" />
             <div class="flex">
               <Button
@@ -283,6 +284,8 @@ const fromEmail = ref('')
 const toEmails = ref(modelValue.value.email ? [modelValue.value.email] : [])
 const ccEmails = ref([])
 const bccEmails = ref([])
+// Communication this email replies to; Frappe threads the email on its message_id
+const inReplyTo = ref('')
 const ccInput = ref(null)
 const bccInput = ref(null)
 
@@ -430,6 +433,7 @@ defineExpose({
   toEmails,
   ccEmails,
   bccEmails,
+  inReplyTo,
   sendBlocked,
 })
 </script>

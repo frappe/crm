@@ -2,7 +2,7 @@ import { getScript } from '@/data/script'
 import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { useAttachments } from '@/composables/useAttachments'
-import { showSettings, activeSettingsPage } from '@/composables/settings'
+import { openSettings } from '@/composables/settings'
 import { runSequentially, parseAssignees, sanitizeText } from '@/utils'
 import { findMissingMandatory } from '@/utils/fieldTransforms'
 import {
@@ -213,7 +213,8 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
 
   if (!assigneesCache[doctype][docname || '']) {
     assigneesCache[doctype][docname || ''] = createResource({
-      url: 'crm.api.doc.get_assigned_users',
+      url: 'crm.api.record.get_assignees',
+      method: 'GET',
       cache: `assignees:${doctype}:${docname}`,
       auto: docname ? true : false,
       params: {
@@ -259,10 +260,8 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
 
     helpers.crm = {
       makePhoneCall: makeCall,
-      openSettings: (page) => {
-        showSettings.value = true
-        activeSettingsPage.value = page
-      },
+      // takes a page key or, as before, a page label
+      openSettings,
     }
 
     const controllersArray = await setupScript(

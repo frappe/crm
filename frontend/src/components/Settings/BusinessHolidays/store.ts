@@ -1,6 +1,6 @@
 import { dayjs } from 'frappe-ui'
 import { ref } from 'vue'
-import { activeSettingsPage } from '@/composables/settings'
+import { openSettings } from '@/composables/settings'
 import { getFormat } from '@/utils'
 import { buildHolidays } from './utils'
 import type { Holiday, HolidayErrors, HolidayListForm } from './types'
@@ -141,5 +141,5 @@ export function openHolidayList(
 ) {
   if (!name) resetHolidayData()
   holidayScreen.value = { screen: 'view', name, returnToSla }
-  activeSettingsPage.value = __('Business Holidays')
+  openSettings('business-holidays')
 }

@@ -4,6 +4,7 @@ import vueJsx from '@vitejs/plugin-vue-jsx'
 import path from 'path'
 import { VitePWA } from 'vite-plugin-pwa'
 import frappeui from 'frappe-ui/vite'
+import { whatsappUISource } from './whatsapp-ui.js'
 
 // https://vitejs.dev/config/
 export default defineConfig(() => {
@@ -58,12 +59,14 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, 'src'),
+        // ahead of '@framework/ui': the island lives outside ui/src
+        '@framework/ui/island': path.resolve(
+          import.meta.dirname,
+          '../../frappe/ui/island',
+        ),
         // point at the package src dir (not index.ts) so subpath imports like
         // `@whatsapp/ui/components/Messages` resolve to a real file
-        '@whatsapp/ui': path.resolve(
-          import.meta.dirname,
-          '../../whatsapp/ui/src',
-        ),
+        '@whatsapp/ui': whatsappUISource(),
         // same shape for @framework/ui: its account form pieces (Grid, Link) are
         // what @whatsapp/ui's AccountForm is built on
         '@framework/ui': path.resolve(
@@ -106,7 +109,12 @@ export default defineConfig(() => {
         'prosemirror-state',
         'prosemirror-view',
         'prosemirror-transform',
+        '@codemirror/state',
         '@codemirror/view',
+        '@codemirror/autocomplete',
+        '@codemirror/commands',
+        '@codemirror/language',
+        '@codemirror/search',
         'marked',
       ],
     },
@@ -121,6 +129,14 @@ export default defineConfig(() => {
         'prosemirror-view',
         'lowlight',
         'interactjs',
+        // frappe-ui's code editor imports these as source; bundled together they
+        // share one @codemirror/state, which CodeMirror checks with instanceof
+        '@codemirror/state',
+        '@codemirror/view',
+        '@codemirror/autocomplete',
+        '@codemirror/commands',
+        '@codemirror/language',
+        '@codemirror/search',
       ],
       // frappe-ui ships source: pre-bundling it bundles the editor's scripts but
       // leaves its .vue files outside, so the editor code loads twice
@@ -137,7 +153,11 @@ export default defineConfig(() => {
 
   config.plugins.unshift(
     frappeui({
-      frappeProxy: true,
+      // the public web form and booking pages are server-rendered by Frappe,
+      // so dev must hand them to the web server instead of the SPA fallback
+      frappeProxy: {
+        source: '^/(desk|app|login|api|assets|files|private|crm-form|crm-book)',
+      },
       lucideIcons: true,
       jinjaBootData: true,
       // its esbuild helper breaks Vite 8's dependency scan

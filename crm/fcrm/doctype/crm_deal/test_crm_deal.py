@@ -7,11 +7,11 @@ from frappe.desk.form.assign_to import remove as assign_remove
 from frappe.permissions import add_permission, update_permission_property
 from frappe.tests import IntegrationTestCase
 
-from crm.api.doc import (
-	delete_bulk_docs,
-	get_assigned_users,
-	get_linked_docs_of_document,
-	remove_assignments,
+from crm.api.record import (
+	delete_records,
+	get_assignees,
+	get_linked_records,
+	remove_assignees,
 )
 from crm.fcrm.doctype.crm_deal.api import get_deal_contacts
 from crm.fcrm.doctype.crm_deal.crm_deal import (
@@ -392,6 +392,38 @@ class TestCRMDeal(IntegrationTestCase):
 		self.assertEqual(contacts[0]["is_primary"], 1)
 		self.assertEqual([c["name"] for c in contacts[1:]], [contact1.name, contact2.name])
 
+	def test_get_deal_contacts_includes_all_emails_and_phones(self):
+		"""Test that get_deal_contacts returns every email and phone of a
+		contact, with row names the side panel needs to edit them"""
+		contact = create_test_contact(
+			first_name="Multi", email="multi@example.com", mobile_no="+91-9000000001"
+		)
+		contact.append("phone_nos", {"phone": "+91-8000000002"})
+		contact.save(ignore_permissions=True)
+
+		deal = create_test_deal(organization="Contact Details Org")
+		deal.append("contacts", {"contact": contact.name, "is_primary": 1})
+		deal.save()
+
+		result = get_deal_contacts(deal.name)[0]
+
+		self.assertEqual([e["email_id"] for e in result["email_ids"]], ["multi@example.com"])
+		self.assertEqual([p["phone"] for p in result["phone_nos"]], ["+91-9000000001", "+91-8000000002"])
+		self.assertEqual({p["name"] for p in result["phone_nos"]}, {p.name for p in contact.phone_nos})
+
+	def test_get_deal_contacts_reports_contact_write_permission(self):
+		"""A deal reader without Contact write access gets can_write off, so the panel stays read-only"""
+		reader = create_test_user_with_role("deal-reader@example.com", "CRM Deal")
+		contact = create_test_contact(first_name="ReadOnly", email="readonly@example.com")
+		deal = create_test_deal(organization="Contact Write Org", deal_owner=reader)
+		deal.append("contacts", {"contact": contact.name, "is_primary": 1})
+		deal.save()
+
+		self.assertTrue(get_deal_contacts(deal.name)[0]["can_write"])
+
+		frappe.set_user(reader)
+		self.assertFalse(get_deal_contacts(deal.name)[0]["can_write"])
+
 	def test_create_deal_api(self):
 		"""Test create_deal API function"""
 		deal_name = create_deal(
@@ -525,6 +557,24 @@ class TestCRMDeal(IntegrationTestCase):
 		deal.reload()
 		self.assertTrue(deal.closed_date)
 
+	def test_status_change_log_records_deal_status_types(self):
+		"""Status change log rows store the CRM Deal Status type of each status"""
+		deal = create_test_deal(organization="Status Log Org", status="Qualification")
+		deal.status = "Negotiation"
+		deal.save()
+		deal.reload()
+
+		qualification_type = frappe.db.get_value("CRM Deal Status", "Qualification", "type")
+		negotiation_type = frappe.db.get_value("CRM Deal Status", "Negotiation", "type")
+		log = deal.status_change_log
+		self.assertEqual(len(log), 2)
+		self.assertEqual(log[0].get("from"), "Qualification")
+		self.assertEqual(log[0].from_type, qualification_type)
+		self.assertEqual(log[0].to, "Negotiation")
+		self.assertEqual(log[0].to_type, negotiation_type)
+		self.assertEqual(log[1].get("from"), "Negotiation")
+		self.assertEqual(log[1].from_type, negotiation_type)
+
 	def test_forecasting_fields_validation(self):
 		"""Test forecasting fields validation when enabled"""
 		# Enable forecasting
@@ -606,32 +656,29 @@ class TestGetDealContacts(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists("Contact Email", {"email_id": "noperm-deal@example.com"}))
 		self.assertFalse(frappe.db.exists("CRM Organization", {"organization_name": "No Perm Org"}))
 
-	def test_get_assigned_users_requires_read_permission(self):
+	def test_get_assignees_requires_read_permission(self):
 		deal = create_test_deal(organization="Assignees Read Org")
 		assign_add({"assign_to": ["crm.user1@example.com"], "doctype": "CRM Deal", "name": deal.name})
 
-		self.assertIn("crm.user1@example.com", get_assigned_users("CRM Deal", deal.name))
+		self.assertIn("crm.user1@example.com", get_assignees("CRM Deal", deal.name))
 
 		frappe.set_user(create_test_user_without_deal_access())
 		with self.assertRaises(frappe.PermissionError):
-			get_assigned_users("CRM Deal", deal.name)
+			get_assignees("CRM Deal", deal.name)
 
-	def test_get_linked_docs_of_document_requires_read_permission(self):
+	def test_get_linked_records_requires_read_permission(self):
 		deal = create_test_deal(organization="Linked Docs Read Org")
 
 		self.assertIn(
 			deal.name,
-			[
-				d["reference_docname"]
-				for d in get_linked_docs_of_document("CRM Organization", deal.organization)
-			],
+			[d["reference_docname"] for d in get_linked_records("CRM Organization", deal.organization)],
 		)
 
 		frappe.set_user(create_test_user_without_deal_access())
 		with self.assertRaises(frappe.PermissionError):
-			get_linked_docs_of_document("CRM Organization", deal.organization)
+			get_linked_records("CRM Organization", deal.organization)
 
-	def test_delete_bulk_docs_leaves_linked_docs_when_parent_delete_is_denied(self):
+	def test_delete_records_leaves_linked_docs_when_parent_delete_is_denied(self):
 		deal = create_test_deal(organization="Bulk Delete Org")
 		task = frappe.get_doc(
 			doctype="CRM Task", title="Linked task", reference_doctype="CRM Deal", reference_docname=deal.name
@@ -639,16 +686,16 @@ class TestGetDealContacts(IntegrationTestCase):
 
 		frappe.set_user(make_user("bulk.delete@example.com", ["Sales User"]).name)
 		with self.assertRaises(frappe.PermissionError):
-			delete_bulk_docs("CRM Deal", [deal.name], delete_linked=True)
+			delete_records("CRM Deal", [deal.name], delete_linked=True)
 
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value("CRM Task", task.name, "reference_docname"), deal.name)
 
-	def test_get_linked_docs_of_document_omits_unreadable_links(self):
+	def test_get_linked_records_omits_unreadable_links(self):
 		deal = create_test_deal(organization="Linked Docs Filter Org")
 
 		frappe.set_user(create_test_user_with_role("org-reader@example.com", "CRM Organization"))
-		linked = get_linked_docs_of_document("CRM Organization", deal.organization)
+		linked = get_linked_records("CRM Organization", deal.organization)
 
 		self.assertNotIn(deal.name, [d["reference_docname"] for d in linked])
 
@@ -663,19 +710,19 @@ class TestGetDealContacts(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			create_deal({"organization_name": "Brand New Org"})
 
-	def test_remove_assignments_requires_read_permission(self):
+	def test_remove_assignees_requires_read_permission(self):
 		deal = create_test_deal(organization="Remove Assignment Org")
 		assign_add({"assign_to": ["crm.user1@example.com"], "doctype": "CRM Deal", "name": deal.name})
 
 		frappe.set_user(create_test_user_without_deal_access())
 		with self.assertRaises(frappe.PermissionError):
-			remove_assignments("CRM Deal", deal.name, ["crm.user1@example.com"])
+			remove_assignees("CRM Deal", deal.name, ["crm.user1@example.com"])
 
 		frappe.set_user("Administrator")
-		self.assertIn("crm.user1@example.com", get_assigned_users("CRM Deal", deal.name))
+		self.assertIn("crm.user1@example.com", get_assignees("CRM Deal", deal.name))
 
-		remove_assignments("CRM Deal", deal.name, ["crm.user1@example.com"])
-		self.assertNotIn("crm.user1@example.com", get_assigned_users("CRM Deal", deal.name))
+		remove_assignees("CRM Deal", deal.name, ["crm.user1@example.com"])
+		self.assertNotIn("crm.user1@example.com", get_assignees("CRM Deal", deal.name))
 
 
 def create_test_user_with_role(email, doctype, create=0):
