@@ -110,23 +110,23 @@ export function getFieldAction(field, value, { canEmail = false } = {}) {
 
 /**
  * A linkedList tab's records as one Connections group: each row titled by the
- * doctype's title field, else its name. "+ New" fills the tab's link field.
+ * doctype's title field, else its name; a row with no page to open has no
+ * route. "+ New" fills the tab's link field, where the list response allows
+ * create.
  */
 export function getLinkedListGroup(linkedList, response, titleField, getRoute) {
   const { doctype, fieldname, value } = linkedList
-  // as in Connections, a record with no page to open is left out
-  const records = (response?.records || [])
-    .map((row) => ({
-      reference_docname: row.name,
-      title: String((titleField && row[titleField]) || row.name),
-      route: getRoute(doctype, row.name),
-    }))
-    .filter((row) => row.route)
+  const records = (response?.records || []).map((row) => ({
+    reference_docname: row.name,
+    title: String((titleField && row[titleField]) || row.name),
+    route: getRoute(doctype, row.name),
+  }))
   return {
     doctype,
     records,
     total: response?.total ?? records.length,
     newValues: { [fieldname]: value },
+    canCreate: Boolean(response?.permissions?.create),
   }
 }
 

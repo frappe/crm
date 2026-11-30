@@ -1,5 +1,6 @@
 // How the generic pages apply what a doctype's scripts set: tab order, panel
-// sections, cell overrides and row actions. Pure, so tests need no page.
+// sections, cell overrides, row actions and header action groups. No page
+// state, so tests need no page.
 import { spriteIcon } from '@/utils/spriteIcon'
 import { markRaw, toRaw } from 'vue'
 
@@ -125,8 +126,9 @@ function lower(value) {
 export function getHeaderActionGroups(actions = []) {
   const plain = { group: 'Actions', hideLabel: true, options: [] }
   const headed = new Map()
-  for (const action of actions) {
-    const items = action.items || action.options
+  // a script may leave `false` or `null` in its lists, as `cond && action`
+  for (const action of actions.filter(Boolean)) {
+    const items = (action.items || action.options)?.filter(Boolean)
     const heading = getActionHeading(action, items)
     if (!heading) {
       plain.options.push(toActionOption(action))

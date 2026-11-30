@@ -22,10 +22,11 @@
       <div
         class="flex flex-col divide-y divide-outline-gray-1 border-b border-outline-gray-1"
       >
-        <RouterLink
+        <component
+          :is="record.route ? RouterLink : 'div'"
           v-for="record in group.records"
           :key="record.reference_docname"
-          :to="record.route"
+          v-bind="record.route ? { to: record.route } : {}"
           class="flex min-h-15 items-center gap-3 px-4 py-2.5 hover:bg-surface-gray-1"
         >
           <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -40,10 +41,11 @@
             </span>
           </div>
           <span
+            v-if="record.route"
             class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4"
             aria-hidden="true"
           />
-        </RouterLink>
+        </component>
       </div>
       <button
         v-if="group.loadMore && group.records.length < group.total"
@@ -72,11 +74,13 @@ import { hasCreatePermission } from '@/data/createPermission'
 import { getMeta } from '@/stores/meta'
 import { canCreateRecord, getNewLinkedValues } from '@/utils/recordPagePhone'
 import { watch } from 'vue'
+import { RouterLink } from 'vue-router'
 
 const props = defineProps({
   /**
    * groupConnections' `[{ doctype, records }]`. A group may also carry its
-   * `total`, a `loadMore()` and the `newValues` that link a new record here.
+   * `total`, a `loadMore()`, the `newValues` that link a new record here and
+   * `canCreate` from its list response (else create permission is asked).
    */
   groups: { type: Array, required: true },
   /** This record, for the link "+ New" fills when a group has no `newValues`. */
@@ -98,11 +102,12 @@ watch(
 )
 
 // "+ New" shows where the user may create the linking doctype's records
-function getNewValues({ doctype, newValues }) {
+function getNewValues({ doctype, newValues, canCreate }) {
   const meta = metas[doctype]?.value
   const values =
     newValues || getNewLinkedValues(meta?.fields, props.doctype, props.name)
-  if (!values || !canCreateRecord(hasCreatePermission(doctype), meta)) {
+  const allowed = canCreate ?? hasCreatePermission(doctype)
+  if (!values || !canCreateRecord(allowed, meta)) {
     return null
   }
   return values

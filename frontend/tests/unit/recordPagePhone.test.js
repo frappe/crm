@@ -171,6 +171,7 @@ describe('getLinkedListGroup', () => {
       {
         records: [{ name: 'C-1', title: 'First' }, { name: 'C-2' }],
         total: 7,
+        permissions: { create: 1 },
       },
       'title',
       route,
@@ -183,7 +184,21 @@ describe('getLinkedListGroup', () => {
       ],
       total: 7,
       newValues: { order: 'O-1' },
+      canCreate: true,
     })
+  })
+
+  it('keeps a row with no page to open, without a route', () => {
+    const group = getLinkedListGroup(
+      { doctype: 'Contract', fieldname: 'order', value: 'O-1' },
+      { records: [{ name: 'C-1' }], total: 1 },
+      null,
+      () => null,
+    )
+    expect(group.records).toEqual([
+      { reference_docname: 'C-1', title: 'C-1', route: null },
+    ])
+    expect(group.canCreate).toBe(false)
   })
 
   it('is an empty group before the list loads', () => {

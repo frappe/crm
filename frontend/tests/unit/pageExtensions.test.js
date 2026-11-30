@@ -187,6 +187,15 @@ describe('getHeaderActionGroups', () => {
     expect(closed).toBe('function')
   })
 
+  it('skips the false and null a script leaves in its lists', () => {
+    const groups = getHeaderActionGroups([
+      null,
+      false,
+      { label: 'Share', items: [false, { label: 'By email' }, null] },
+    ])
+    expect(labels(groups)).toEqual([['Share', false, ['By email']]])
+  })
+
   it('has no groups without actions', () => {
     expect(getHeaderActionGroups([])).toEqual([])
   })
