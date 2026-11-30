@@ -37,7 +37,7 @@
                 >
                   <div
                     v-if="field.visible"
-                    class="field flex gap-2 px-3 leading-5 first:mt-3"
+                    class="field group/field flex gap-2 px-3 leading-5 first:mt-3"
                     :class="
                       isTextareaField(field) ? 'items-start' : 'items-center'
                     "
@@ -378,9 +378,19 @@
                         />
                       </div>
                       <div class="ml-1">
+                        <RouterLink
+                          v-if="field.linkRoute"
+                          :to="field.linkRoute"
+                          :aria-label="__('Open')"
+                          :title="__('Open')"
+                          :class="openArrowClass"
+                          @click.stop
+                        >
+                          <ArrowUpRightIcon class="h-4 w-4" />
+                        </RouterLink>
                         <ArrowUpRightIcon
-                          v-if="field.link && doc[field.fieldname]"
-                          class="relative -left-[13px] h-4 w-4 shrink-0 cursor-pointer text-ink-gray-5 hover:text-ink-gray-8"
+                          v-else-if="field.link && doc[field.fieldname]"
+                          :class="[openArrowClass, 'h-4 w-4 cursor-pointer']"
                           @click.stop="field.link(doc[field.fieldname])"
                         />
                         <ArrowUpRightIcon
@@ -465,7 +475,6 @@ import {
 } from 'frappe-ui'
 import { useDocument } from '@/data/document'
 import { ref, computed, getCurrentInstance } from 'vue'
-import { useRouter } from 'vue-router'
 
 const props = defineProps({
   sections: { type: Object, default: () => ({}) },
@@ -482,7 +491,9 @@ const { getFormattedPercent, getFormattedFloat, getFormattedCurrency } =
 
 const { users, isManager, getUser } = usersStore()
 
-const router = useRouter()
+// desk v2's open arrow: shown on row hover or keyboard focus, always on touch screens
+const openArrowClass =
+  'relative -left-[13px] block shrink-0 text-ink-gray-5 hover:text-ink-gray-8 focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/field:opacity-100'
 
 const showSidePanelModal = ref(false)
 
@@ -556,10 +567,7 @@ function parsedField(field) {
     }
   }
 
-  if (!field.link) {
-    const route = getLinkedRecordRoute(field, doc.value)
-    if (route) field.link = () => router.push(route)
-  }
+  if (!field.link) field.linkRoute = getLinkedRecordRoute(field, doc.value)
 
   field = applyContactOrganizationGrouping(field, doc.value, props.doctype)
 
