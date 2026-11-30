@@ -191,6 +191,7 @@ import {
   call,
   createResource,
   toast,
+  usePageMeta,
 } from 'frappe-ui'
 import {
   Calendar,
@@ -216,9 +217,11 @@ function openBookingPages() {
   openSettings('booking-pages')
 }
 const { $dialog } = globalStore()
-const { settings } = getSettings()
+const { settings, brand } = getSettings()
 const { getUser } = usersStore()
 const route = useRoute()
+
+usePageMeta(() => ({ title: __('Calendar'), icon: brand.favicon }))
 
 const modeMap = {
   Daily: 'Day',
