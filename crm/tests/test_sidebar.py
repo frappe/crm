@@ -433,3 +433,20 @@ class TestCustomizeSidebarPatch(IntegrationTestCase):
 		add_customize_sidebar_menu_item.execute()
 		names = [row.name1 for row in frappe.get_single("FCRM Settings").dropdown_items]
 		self.assertEqual(names.count("customize_sidebar"), 1)
+
+	def test_the_patch_migrates_a_menu_from_before_help(self):
+		# A released site: About sits at the top level, and after_migrate has not moved it into Help yet.
+		# It also keeps a built-in row that the hook dropped since.
+		settings = frappe.get_single("FCRM Settings")
+		settings.append("dropdown_items", {"name1": "logout", "label": "Log out", "is_standard": 1})
+		settings.save()
+		table = {"parenttype": "FCRM Settings", "parentfield": "dropdown_items"}
+		frappe.db.delete("CRM Dropdown Item", {**table, "name1": "customize_sidebar"})
+		frappe.db.set_value("CRM Dropdown Item", {**table, "parent_submenu": "help"}, "parent_submenu", "")
+
+		add_customize_sidebar_menu_item.execute()
+		rows = {row.name1: row for row in frappe.get_single("FCRM Settings").dropdown_items}
+		self.assertIn("customize_sidebar", rows)
+		self.assertEqual(rows["about"].parent_submenu, "help")
+		self.assertEqual(rows["documentation"].parent_submenu, "help")
+		self.assertFalse(rows["logout"].parent_submenu)
