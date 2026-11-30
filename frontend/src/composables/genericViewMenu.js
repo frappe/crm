@@ -137,7 +137,7 @@ export function useGenericViewMenu({
         () => {
           close()
           openModal(
-            { ...saved, label: saved.label + __(' (New)') },
+            { ...saved, label: __('{0} (New)', [saved.label]) },
             'duplicate',
           )
         },
