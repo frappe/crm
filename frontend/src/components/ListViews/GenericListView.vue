@@ -9,7 +9,15 @@
       gutter="1.25rem"
     >
       <template #cell="{ row, column }">
+        <ScriptCell
+          v-if="isScripted(column)"
+          :column="column"
+          :row="row"
+          :override="overrideOf(column)"
+          :rowActions="rowActions"
+        />
         <GenericCell
+          v-else
           :column="crmColumnOf(column)"
           :record="row"
           :options="cellOptions"
@@ -21,7 +29,7 @@
     <List
       v-else
       v-model:selection="selection"
-      v-model:sort="sort"
+      v-model:sort="listSort"
       :columns="listColumns"
       :rows="rows"
       :loading="loading"
@@ -33,7 +41,15 @@
       @column-reset="({ fieldname }) => setColumnWidth(fieldname, undefined)"
     >
       <template #cell="{ row, column }">
+        <ScriptCell
+          v-if="isScripted(column)"
+          :column="column"
+          :row="row"
+          :override="overrideOf(column)"
+          :rowActions="rowActions"
+        />
         <GenericCell
+          v-else
           :column="crmColumnOf(column)"
           :record="row"
           :options="cellOptions"
@@ -59,6 +75,7 @@
     :modelValue="list"
     :doctype="doctype"
     :options="bulkActionOptions"
+    :scriptActions="scriptBulkActions"
     @export="emit('export', selection)"
   />
 </template>
@@ -66,9 +83,15 @@
 <script setup>
 import GenericCell from '@/components/ListViews/GenericCell.vue'
 import GenericGroupedList from '@/components/ListViews/GenericGroupedList.vue'
+import ScriptCell from '@/components/ListViews/ScriptCell.vue'
 import ListBulkActions from '@/components/ListBulkActions.vue'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getBulkActionOptions, getListColumns } from '@/utils/genericList'
+import {
+  ROW_ACTIONS_FIELD,
+  addRowActionsColumn,
+  getColumnOverride,
+} from '@/utils/pageExtensions'
 import { List, ListBulkBar, ListFooter } from '@framework/ui/experimental/List'
 import { computed, ref, watch } from 'vue'
 
@@ -90,6 +113,10 @@ const props = defineProps({
   totalCount: { type: Number, default: 0 },
   // the list's data and reload, as ListBulkActions reads them
   list: { type: Object, required: true },
+  // a list script's columns ({fieldname, format, component}), rowActions and bulkActions
+  scriptColumns: { type: Array, default: () => [] },
+  rowActions: { type: Array, default: () => [] },
+  scriptBulkActions: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits([
@@ -103,6 +130,12 @@ const emit = defineEmits([
 ])
 
 const sort = defineModel('sort', { type: Array, default: () => [] })
+// the row actions column has a header like any other, but no field to sort by
+const listSort = computed({
+  get: () => sort.value,
+  set: (value) =>
+    (sort.value = value.filter((s) => s.fieldname !== ROW_ACTIONS_FIELD)),
+})
 
 const bulkActions = ref(null)
 const selection = ref([])
@@ -113,7 +146,17 @@ const bulkActionOptions = computed(() =>
   getBulkActionOptions(props.list.data?.permissions),
 )
 
-const listColumns = computed(() => getListColumns(props.columns))
+const listColumns = computed(() =>
+  addRowActionsColumn(getListColumns(props.columns), props.rowActions),
+)
+
+function overrideOf(column) {
+  return getColumnOverride(props.scriptColumns, column.fieldname)
+}
+
+function isScripted(column) {
+  return column.fieldname === ROW_ACTIONS_FIELD || Boolean(overrideOf(column))
+}
 
 const selectionActions = computed(() => {
   const actions = bulkActions.value?.bulkActions(

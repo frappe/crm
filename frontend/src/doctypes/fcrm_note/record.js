@@ -3,7 +3,7 @@ export class FCRMNote {
     if (this.doc.reference_doctype && this.doc.reference_docname) {
       let label = this.doc.reference_doctype.replace('CRM ', '')
 
-      this.actions = [
+      this.header = [
         {
           name: 'Redirect Action',
           label: __('Open {0}', [label]),

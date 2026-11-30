@@ -55,6 +55,8 @@ const props = defineProps({
       showCancel: false,
     }),
   },
+  // a class list script's bulkActions, after the old setupList ones
+  scriptActions: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['export'])
@@ -273,7 +275,7 @@ function bulkActions(selections, unselectAll) {
     })
   }
 
-  customBulkActions.value.forEach((action) => {
+  for (const action of [...customBulkActions.value, ...props.scriptActions]) {
     actions.push({
       label: __(action.label),
       onClick: () =>
@@ -288,7 +290,7 @@ function bulkActions(selections, unselectAll) {
           router,
         }),
     })
-  })
+  }
   return actions
 }
 

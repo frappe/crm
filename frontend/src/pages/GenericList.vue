@@ -10,10 +10,7 @@
         />
       </template>
       <template #right-header>
-        <CustomActions
-          v-if="listView?.customListActions"
-          :actions="listView.customListActions"
-        />
+        <CustomActions v-if="headerActions.length" :actions="headerActions" />
         <Dropdown v-if="headerOptions.length" :options="headerOptions">
           <Button
             :tooltip="__('More Options')"
@@ -75,6 +72,9 @@
         :groups="groups"
         :loading="view.resource.loading"
         :cellOptions="cellOptions"
+        :scriptColumns="script.columns"
+        :rowActions="script.rowActions"
+        :scriptBulkActions="script.bulkActions"
         :pageSize="view.pageSize.value"
         :rowCount="records.length"
         :totalCount="response.total || 0"
@@ -103,6 +103,13 @@
         @saveAsNew="createView"
       />
     </template>
+    <component
+      :is="createComponent"
+      v-if="createModal.show && createComponent"
+      v-model="createModal.show"
+      v-bind="script.create.props"
+      :defaults="createModal.defaults"
+    />
     <ViewModal
       v-model="viewModal.show"
       v-model:view="viewModal.view"
@@ -137,6 +144,7 @@ import ViewModal from '@/components/Modals/ViewModal.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { createDocument } from '@/composables/document'
 import { useGenericListView } from '@/composables/genericListView'
+import { useListScript } from '@/data/listScript'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
 import InvalidPage from '@/pages/InvalidPage.vue'
 import { getMeta } from '@/stores/meta'
@@ -144,6 +152,7 @@ import { usersStore } from '@/stores/users'
 import { getDoctypeFromSlug, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getAllowedViews, getGroupedRows } from '@/utils/genericList'
 import { getGroupByField } from '@/utils/genericListView'
+import { rawComponent } from '@/utils/pageExtensions'
 import { call, Dropdown, usePageMeta } from 'frappe-ui'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -181,6 +190,12 @@ const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
 })
 
 const listView = ref(null)
+// the doctype's list controllers: header, columns, rowActions, bulkActions, create
+const script = doctype ? useListScript(doctype, view.listModel) : {}
+const headerActions = computed(() => [
+  ...(listView.value?.customListActions || []),
+  ...(script.actions || []),
+])
 const exportModal = reactive({ show: false, selection: [] })
 
 // the filters and columns read the meta's fields, so seed the view after it loads
@@ -262,7 +277,17 @@ function openExport(selection = []) {
   exportModal.show = true
 }
 
+// a list script's `create` replaces Quick Entry: a function, or a dialog component
+const createModal = reactive({ show: false, defaults: {} })
+const createComponent = computed(() => rawComponent(script.create?.component))
+
 function create(values = {}) {
+  if (typeof script.create === 'function') return script.create(values)
+  if (createComponent.value) {
+    createModal.defaults = values
+    createModal.show = true
+    return
+  }
   createDocument(doctype, values, null, (doc) => {
     if (doc?.name) router.push(getDoctypeRoute(doctype, doc.name))
   })

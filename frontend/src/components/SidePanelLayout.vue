@@ -653,6 +653,8 @@ function parsedSection(section, editButtonAdded) {
   } else {
     section.visible =
       isContactSection ||
+      // a script's panel section draws its own component
+      Boolean(section.component) ||
       section.columns?.[0].fields.filter((f) => f.visible).length
   }
 
