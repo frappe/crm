@@ -123,21 +123,21 @@ describe('getGenericRouteRedirect', () => {
   })
 
   it('opens a saved view under its own view type', async () => {
-    views = [{ name: 'v7', dt: 'Site Visit', type: 'kanban' }]
+    views = [{ name: 7, dt: 'Site Visit', type: 'kanban' }]
     const open = (path) => getGenericRouteRedirect(resolve(path))
-    expect(await open('/site-visit/view/kanban?view=v7')).toBeUndefined()
-    expect(href(await open('/site-visit/view/list?view=v7&x=1'))).toBe(
-      '/crm/site-visit/view/kanban?view=v7&x=1',
+    expect(await open('/site-visit/view/kanban?view=7')).toBeUndefined()
+    expect(href(await open('/site-visit/view/list?view=7&x=1'))).toBe(
+      '/crm/site-visit/view/kanban?view=7&x=1',
     )
-    expect(href(await open('/site-visit/view/foo?view=v7'))).toBe(
-      '/crm/site-visit/view/kanban?view=v7',
+    expect(href(await open('/site-visit/view/foo?view=7'))).toBe(
+      '/crm/site-visit/view/kanban?view=7',
     )
   })
 
   it('finds a saved view newer than the cached list', async () => {
-    viewsAfterReload = [{ name: 'v9', dt: 'Site Visit', type: 'list' }]
+    viewsAfterReload = [{ name: 9, dt: 'Site Visit', type: 'list' }]
     expect(
-      await getGenericRouteRedirect(resolve('/site-visit/view/list?view=v9')),
+      await getGenericRouteRedirect(resolve('/site-visit/view/list?view=9')),
     ).toBeUndefined()
   })
 

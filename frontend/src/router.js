@@ -235,7 +235,9 @@ export async function getSavedViewRedirect(to, doctype) {
   await views.promise
   const findView = () =>
     views.data?.find(
-      (v) => v.name === to.query.view && v.dt === doctype && !v.is_standard,
+      (v) =>
+        // names are autoincrement numbers; the query holds a string
+        String(v.name) === to.query.view && v.dt === doctype && !v.is_standard,
     )
   // the views list may come from the cache, older than a view just shared
   let view = findView()
