@@ -116,6 +116,29 @@ describe('getGenericRouteRedirect', () => {
     )
   })
 
+  it('opens a saved view under its own view type', async () => {
+    views = [{ name: 'v7', dt: 'Site Visit', type: 'kanban' }]
+    const open = (path) => getGenericRouteRedirect(resolve(path))
+    expect(await open('/site-visit/view/kanban?view=v7')).toBeUndefined()
+    expect(href(await open('/site-visit/view/list?view=v7&x=1'))).toBe(
+      '/crm/site-visit/view/kanban?view=v7&x=1',
+    )
+    expect(href(await open('/site-visit/view/foo?view=v7'))).toBe(
+      '/crm/site-visit/view/kanban?view=v7',
+    )
+  })
+
+  it('drops an unknown saved view to the list', async () => {
+    views = [{ name: 'v8', dt: 'CRM Lead', type: 'list' }]
+    expect(
+      href(
+        await getGenericRouteRedirect(
+          resolve('/site-visit/view/foo?view=v8&x=1'),
+        ),
+      ),
+    ).toBe('/crm/site-visit/view/list?x=1')
+  })
+
   it('sends the generic URL of a built-in doctype to its own page', async () => {
     expect(
       href(await getGenericRouteRedirect(resolve('/app/crm-lead?view=v1&x=1'))),

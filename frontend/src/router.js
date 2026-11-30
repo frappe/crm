@@ -222,8 +222,28 @@ export async function getGenericRouteRedirect(to) {
     })
     return { ...route, query: { ...to.query, ...route.query }, replace: true }
   }
-  if (to.name === 'Generic List' && !to.query.view) {
-    return getListViewRedirect(to, doctype)
+  if (to.name === 'Generic List') {
+    return to.query.view
+      ? getSavedViewRedirect(to, doctype)
+      : getListViewRedirect(to, doctype)
+  }
+}
+
+// Opens a saved view under its own view type; an unknown view drops to the list.
+export async function getSavedViewRedirect(to, doctype) {
+  const { views } = viewsStore()
+  await views.promise
+  const view = views.data?.find(
+    (v) => v.name === to.query.view && v.dt === doctype && !v.is_standard,
+  )
+  const viewType = view?.type || 'list'
+  if (view && to.params.viewType === viewType) return
+  const query = { ...to.query }
+  if (!view) delete query.view
+  return {
+    ...getDoctypeRoute(doctype, null, { viewType }),
+    query,
+    replace: true,
   }
 }
 

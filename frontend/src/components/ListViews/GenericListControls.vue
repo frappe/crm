@@ -15,7 +15,12 @@
         :doctype="doctype"
         @update="setKanbanSettings"
       />
-      <ColumnSettings v-else v-model="columns" :doctype="doctype" />
+      <ColumnSettings
+        v-else
+        v-model="columns"
+        :doctype="doctype"
+        :synthetic="syntheticColumns"
+      />
       <Dropdown v-if="moreOptions.length" :options="moreOptions">
         <Button icon="lucide-ellipsis" :label="__('More')" />
       </Dropdown>
@@ -52,6 +57,9 @@ const { doctype, conditions, sort, settings } = props.view
 const isKanban = props.viewType === 'kanban'
 const { setSettings: setKanbanSettings } = useGenericKanbanActions(props.view)
 
+// columns CRM draws itself, offered beside the meta fields
+const syntheticColumns = [{ key: '_liked_by', label: __('Like') }]
+
 const columns = computed({
   get: () => getSettingsColumns(settings.columns || []),
   set: (value) => (settings.columns = getCrmColumns(value, props.fields)),
@@ -87,7 +95,8 @@ const splitOptions = computed(() =>
 
 const moreOptions = computed(() => {
   const options = []
-  if (props.permissions.export) {
+  // a kanban export would have no columns and no page to limit it
+  if (props.permissions.export && !isKanban) {
     options.push({
       label: __('Export'),
       icon: 'lucide-download',

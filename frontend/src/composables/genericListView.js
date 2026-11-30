@@ -90,10 +90,16 @@ export function useGenericListView({
       toast.error(error.messages?.[0] || __('Could not load the list')),
   })
 
-  // every change of the request loads again, once the view is seeded
+  // every change of the request loads again, once the view is seeded; a
+  // column's width changes no record, so it loads nothing
   let seeded = false
   let loadedKey = null
-  const requestKey = computed(() => JSON.stringify(getParams()))
+  let hasLoaded = false
+  const requestKey = computed(() => {
+    const params = getParams()
+    const columns = params.columns?.map((c) => ({ ...c, width: undefined }))
+    return JSON.stringify({ ...params, columns })
+  })
   watch(requestKey, (key) => seeded && key !== loadedKey && load())
 
   async function init() {
@@ -105,7 +111,10 @@ export function useGenericListView({
 
   function load() {
     loadedKey = requestKey.value
-    if (resource.loading) resource.abort()
+    // resource.loading turns false when an aborted load ends, while a newer
+    // one may still run: abort whatever is in flight
+    if (hasLoaded) resource.abort()
+    hasLoaded = true
     // onError and resource.error already handle a failed load
     resource.reload().catch(() => {})
   }
@@ -218,16 +227,26 @@ export function useGenericListView({
     }
   }
 
-  // a standard view saves each change of its settings at once
+  // a standard view saves each change of its settings at once, one save after
+  // another, so two quick changes never create two standard views
+  let standardSave = Promise.resolve()
   watch(getSettingsKey, () => {
     if (viewName || !baseline.value || baseline.value === getViewKey()) return
     baseline.value = getViewKey()
-    const label = savedView.value?.label
-    call(
-      'crm.fcrm.doctype.crm_view_settings.crm_view_settings.create_or_update_standard_view',
-      { view: { ...getViewPayload(), label } },
-    ).then(reloadViews)
+    standardSave = standardSave.then(saveStandardView)
   })
+
+  async function saveStandardView() {
+    try {
+      await call(
+        'crm.fcrm.doctype.crm_view_settings.crm_view_settings.create_or_update_standard_view',
+        { view: { ...getViewPayload(), label: savedView.value?.label } },
+      )
+      await reloadViews()
+    } catch (error) {
+      toast.error(error.messages?.[0] || __('Could not save the view'))
+    }
+  }
 
   async function saveView() {
     const { name, label, icon } = savedView.value

@@ -23,7 +23,7 @@ FIELDS = [
 		"in_list_view": 1,
 	},
 	# a Link to a doctype a Sales User cannot read
-	{"fieldname": "approver_role", "label": "Approver Role", "fieldtype": "Link", "options": "Role Profile"},
+	{"fieldname": "mailing_list", "label": "Mailing List", "fieldtype": "Link", "options": "Email Group"},
 	{"fieldname": "computed", "label": "Computed", "fieldtype": "Data", "reqd": 1, "read_only": 1},
 	{"fieldname": "details", "label": "Details", "fieldtype": "Small Text"},
 ]
@@ -118,15 +118,13 @@ class TestGenericListPage(IntegrationTestCase):
 		self.assertEqual(result["link_titles"].get(f"{DOCTYPE}::{parent}"), "Parent voucher")
 
 	def test_kanban_on_an_unreadable_link_lists_the_values_held(self):
-		profile = frappe.get_doc(
-			{"doctype": "Role Profile", "role_profile": "Test Voucher Approvers"}
-		).insert()
-		make_voucher("Approved voucher", approver_role=profile.name)
-		make_voucher("Unapproved voucher")
+		group = frappe.get_doc({"doctype": "Email Group", "title": "Test Voucher Mailing"}).insert()
+		make_voucher("Mailed voucher", mailing_list=group.name)
+		make_voucher("Unmailed voucher")
 
 		frappe.set_user(SALES_USER)
-		result = generic_view("kanban", column_field="approver_role")
-		self.assertEqual([column["name"] for column in result["columns"]], [profile.name])
+		result = generic_view("kanban", column_field="mailing_list")
+		self.assertEqual([column["name"] for column in result["columns"]], [group.name])
 
 	def test_kanban_link_columns_stop_at_the_limit(self):
 		for title in ("One", "Two", "Three"):

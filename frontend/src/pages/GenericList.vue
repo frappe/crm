@@ -37,6 +37,11 @@
         __('You do not have permission to read {0}', [__(doctype)])
       "
     />
+    <ErrorPage
+      v-else-if="metaError"
+      :errorTitle="__('Could not load {0}', [__(doctype)])"
+      :errorMessage="metaError.messages?.[0] || metaError.message || ''"
+    />
     <template v-else-if="isLoaded">
       <GenericListControls
         :view="view"
@@ -197,8 +202,12 @@ const response = computed(() => view.resource.data || {})
 const records = computed(() => response.value.records || [])
 const permissions = computed(() => response.value.permissions || {})
 const isLoaded = computed(() => !!view.resource.data)
-const isNotPermitted = computed(
-  () => view.resource.error?.exc_type === 'PermissionError',
+// the view loads only after the meta, so a failed meta load shows here
+const metaError = computed(() => meta?.meta.error)
+const isNotPermitted = computed(() =>
+  [view.resource.error, metaError.value].some(
+    (error) => error?.exc_type === 'PermissionError',
+  ),
 )
 const isFiltered = computed(() => !!Object.keys(view.filters.value).length)
 const canSaveView = computed(

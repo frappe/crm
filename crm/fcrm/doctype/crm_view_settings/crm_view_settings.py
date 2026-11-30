@@ -185,7 +185,7 @@ def sync_default_columns(view):
 	if not field:
 		return []
 	if field.fieldtype == "Link":
-		return get_link_column_names(doctype, field.options)
+		return get_link_column_names(doctype, field.options, field.fieldname)
 	if field.fieldtype == "Select":
 		return [{"name": option} for option in field.options.split("\n")]
 	return []
