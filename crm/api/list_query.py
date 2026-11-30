@@ -7,6 +7,8 @@ from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
 from crm.api.list_defaults import MODIFIED_COLUMN, NAME_COLUMN, MetaListDefaults
 from crm.utils import is_frappe_version
 
+LINK_COLUMN_LIMIT = 50
+
 COUNT_NAME = (
 	{"COUNT": "name", "as": "total_count"}
 	if is_frappe_version("16", above=True)
@@ -186,7 +188,7 @@ class KanbanQuery:
 		if not field or field.fieldtype not in ("Link", "Select"):
 			frappe.throw(_("Kanban columns need a Select or Link field, not {0}").format(self.column_field))
 		if field.fieldtype == "Link":
-			return get_link_column_names(self.doctype, field.options)
+			return get_link_column_names(self.doctype, field.options, field.fieldname)
 		return [{"name": option} for option in (field.options or "").split("\n") if option]
 
 	def get_column(self, kanban_column):
@@ -200,7 +202,9 @@ class KanbanQuery:
 		if not kanban_column.get("delete"):
 			kanban_column["all_count"] = get_count(self.doctype, filters)
 			kanban_column["count"] = len(records)
-			set_activity_counts(records, self.doctype)
+			# only built-in pages draw email, comment, task and note counts on cards
+			if self.doctype in BUILT_IN_PAGE_DOCTYPES:
+				set_activity_counts(records, self.doctype)
 
 		if order:
 			records = sorted(
@@ -222,14 +226,28 @@ class KanbanQuery:
 		)
 
 
-def get_link_column_names(doctype, linked_doctype):
+def get_link_column_names(doctype, linked_doctype, fieldname):
 	"""One kanban column per record of `linked_doctype`, oldest first.
 
-	A generic doctype's columns are only the records the user can read; built-in pages
-	keep listing every record, as they always have.
+	Built-in pages list every record, as they always have. A generic doctype lists at most
+	LINK_COLUMN_LIMIT records the user can read, or, with no access to `linked_doctype`,
+	the values its own records hold.
 	"""
-	read = frappe.get_all if doctype in BUILT_IN_PAGE_DOCTYPES else frappe.get_list
-	return read(linked_doctype, fields=["name"], order_by="modified asc", limit_page_length=0)
+	if doctype in BUILT_IN_PAGE_DOCTYPES:
+		return frappe.get_all(linked_doctype, fields=["name"], order_by="modified asc")
+	if frappe.has_permission(linked_doctype, "select"):
+		return frappe.get_list(
+			linked_doctype, fields=["name"], order_by="modified asc", limit_page_length=LINK_COLUMN_LIMIT
+		)
+	values = frappe.get_list(
+		doctype,
+		fields=[fieldname],
+		filters={fieldname: ["is", "set"]},
+		group_by=fieldname,
+		order_by=f"{fieldname} asc",
+		limit_page_length=LINK_COLUMN_LIMIT,
+	)
+	return [{"name": value[fieldname]} for value in values]
 
 
 def prepare_filters(doctype, filters, default_filters=None):

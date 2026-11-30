@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -20,6 +22,8 @@ FIELDS = [
 		"options": DOCTYPE,
 		"in_list_view": 1,
 	},
+	# a Link to a doctype a Sales User cannot read
+	{"fieldname": "approver_role", "label": "Approver Role", "fieldtype": "Link", "options": "Role Profile"},
 	{"fieldname": "computed", "label": "Computed", "fieldtype": "Data", "reqd": 1, "read_only": 1},
 	{"fieldname": "details", "label": "Details", "fieldtype": "Small Text"},
 ]
@@ -112,6 +116,31 @@ class TestGenericListPage(IntegrationTestCase):
 
 		result = generic_view("kanban", column_field="parent_voucher")
 		self.assertEqual(result["link_titles"].get(f"{DOCTYPE}::{parent}"), "Parent voucher")
+
+	def test_kanban_on_an_unreadable_link_lists_the_values_held(self):
+		profile = frappe.get_doc(
+			{"doctype": "Role Profile", "role_profile": "Test Voucher Approvers"}
+		).insert()
+		make_voucher("Approved voucher", approver_role=profile.name)
+		make_voucher("Unapproved voucher")
+
+		frappe.set_user(SALES_USER)
+		result = generic_view("kanban", column_field="approver_role")
+		self.assertEqual([column["name"] for column in result["columns"]], [profile.name])
+
+	def test_kanban_link_columns_stop_at_the_limit(self):
+		for title in ("One", "Two", "Three"):
+			make_voucher(title)
+
+		with patch("crm.api.list_query.LINK_COLUMN_LIMIT", 2):
+			result = generic_view("kanban", column_field="parent_voucher")
+		self.assertEqual(len(result["columns"]), 2)
+
+	def test_generic_kanban_cards_carry_no_activity_counts(self):
+		make_voucher("Small voucher", kind="Small")
+
+		card = generic_view("kanban")["columns"][0]["records"][0]
+		self.assertNotIn("_email_count", card)
 
 	def test_submittable_doctype_offers_submit_and_cancel(self):
 		permissions = get_list_permissions(DOCTYPE)
