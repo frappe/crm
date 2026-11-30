@@ -1,415 +1,328 @@
 <template>
   <div class="sections flex flex-col overflow-y-auto">
-    <template v-for="(section, i) in _sections" :key="section.name">
-      <div v-if="section.visible" class="section flex flex-col">
-        <div
-          v-if="i !== firstVisibleIndex()"
-          class="w-full section-border h-px border-t"
-        />
-        <div class="p-1 sm:p-3">
-          <CollapsibleSection
-            labelClass="px-2 font-semibold"
-            headerClass="h-8"
-            :label="section.label"
-            :hideLabel="!section.label"
-            :opened="section.opened"
+    <template v-for="section in _sections" :key="section.name">
+      <SidePanelSection
+        v-if="section.visible"
+        class="section"
+        :label="section.label ? __(section.label) : ''"
+        :open="openSections[section.name] ?? section.opened ?? true"
+        @update:open="(open) => (openSections[section.name] = open)"
+      >
+        <template v-if="!preview" #actions>
+          <slot name="actions" v-bind="{ section }">
+            <Button
+              v-if="section.showEditButton"
+              :tooltip="__('Edit Fields Layout')"
+              variant="ghost"
+              :icon="EditIcon"
+              @click="showSidePanelModal = true"
+            />
+          </slot>
+        </template>
+        <slot v-bind="{ section }">
+          <template
+            v-for="field in section.columns?.[0].fields || []"
+            :key="field.fieldname"
           >
-            <template v-if="!preview" #actions>
-              <slot name="actions" v-bind="{ section }">
-                <Button
-                  v-if="section.showEditButton"
-                  :tooltip="__('Edit Fields Layout')"
-                  variant="ghost"
-                  class="w-7 mr-2"
-                  :icon="EditIcon"
-                  @click="showSidePanelModal = true"
-                />
-              </slot>
-            </template>
-            <slot v-bind="{ section }">
-              <FadedScrollableDiv
-                v-if="section.columns?.[0].fields.length"
-                class="column flex flex-col gap-1.5 overflow-y-auto"
-              >
-                <template
-                  v-for="field in section.columns[0].fields || []"
-                  :key="field.fieldname"
+            <div
+              v-if="field.visible && FULL_WIDTH.includes(field.fieldtype)"
+              class="field"
+            >
+              <ButtonControl
+                v-if="field.fieldtype === 'Button'"
+                :label="field.label"
+                :icon="field.icon"
+                :theme="getButtonTheme(field.button_color)"
+                :variant="getButtonVariant(field.button_color)"
+                :disabled="Boolean(field.read_only)"
+                @click="handleButtonClick(field)"
+              />
+              <HtmlControl
+                v-else
+                :html="
+                  document.fieldHtmlMap?.[field.fieldname] !== undefined
+                    ? document.fieldHtmlMap[field.fieldname]
+                    : interpolateTemplate(field.options || '', doc)
+                "
+              />
+            </div>
+            <SidePanelField
+              v-else-if="field.visible"
+              class="field"
+              :label="__(field.label)"
+              :required="Boolean(field.reqd || field.mandatory_via_depends_on)"
+              :read-only="Boolean(field.read_only)"
+              :href="field.openTarget?.href"
+              :external="field.openTarget?.external"
+              :href-label="__('Open {0}', [field.openTarget?.title])"
+              @open="field.openTarget?.open()"
+            >
+              <div class="grid min-h-7 items-center overflow-hidden text-base">
+                <div
+                  v-if="
+                    field.read_only &&
+                    !CONTROL_WHEN_READ_ONLY.includes(field.fieldtype)
+                  "
+                  class="truncate px-2 leading-7 text-ink-gray-8"
                 >
-                  <div
-                    v-if="field.visible"
-                    class="field flex gap-2 px-3 leading-5 first:mt-3"
-                    :class="
-                      isTextareaField(field) ? 'items-start' : 'items-center'
-                    "
-                  >
-                    <Tooltip
-                      v-if="!['Button', 'HTML'].includes(field.fieldtype)"
-                      :text="__(field.label)"
-                      :hoverDelay="1000"
-                    >
-                      <div
-                        class="w-[35%] min-w-20 shrink-0 flex items-center gap-0.5"
-                        :class="{ 'pt-[9px]': isTextareaField(field) }"
-                      >
-                        <div class="truncate text-sm text-ink-gray-5">
-                          {{ __(field.label) }}
-                        </div>
-                        <div
-                          v-if="
-                            field.reqd ||
-                            (field.mandatory_depends_on &&
-                              field.mandatory_via_depends_on)
-                          "
-                          class="text-ink-red-4"
-                        >
-                          *
-                        </div>
+                  <Tooltip :text="__(field.tooltip)">
+                    <span>{{ displayValue(field) }}</span>
+                  </Tooltip>
+                </div>
+                <PrimaryDropdown
+                  v-else-if="field.fieldtype === 'Dropdown'"
+                  :value="doc[field.fieldname]"
+                  :placeholder="field.placeholder"
+                  :itemPlaceholder="field.itemPlaceholder"
+                  :options="field.options"
+                  :validate="field.validate"
+                  :onCreate="field.onCreate"
+                  :label="field.label"
+                />
+                <Checkbox
+                  v-else-if="field.fieldtype == 'Check'"
+                  class="checkbox-control"
+                  :modelValue="Boolean(doc[field.fieldname])"
+                  :disabled="Boolean(field.read_only)"
+                  @update:modelValue="(v) => checkChange(v, field)"
+                />
+                <PanelTextarea
+                  v-else-if="isTextareaField(field)"
+                  :modelValue="doc[field.fieldname]"
+                  :placeholder="field.placeholder"
+                  @change="(v) => fieldChange(v, field)"
+                />
+                <Select
+                  v-else-if="field.fieldtype === 'Select'"
+                  class="form-control select-control cursor-pointer truncate"
+                  variant="ghost"
+                  :modelValue="doc[field.fieldname]"
+                  :options="field.options"
+                  :placeholder="field.placeholder"
+                  @update:modelValue="(v) => fieldChange(v, field)"
+                />
+                <Link
+                  v-else-if="field.fieldtype === 'User'"
+                  class="form-control"
+                  :value="
+                    doc[field.fieldname] &&
+                    getUser(doc[field.fieldname]).full_name
+                  "
+                  doctype="User"
+                  :filters="field.filters"
+                  :placeholder="field.placeholder"
+                  :hideMe="true"
+                  @change="(v) => fieldChange(v, field)"
+                >
+                  <template v-if="doc[field.fieldname]" #prefix>
+                    <UserAvatar
+                      class="mr-1.5"
+                      :user="doc[field.fieldname]"
+                      size="sm"
+                    />
+                  </template>
+                  <template #item-prefix="{ option }">
+                    <UserAvatar class="mr-1.5" :user="option.value" size="sm" />
+                  </template>
+                  <template #item-label="{ option }">
+                    <Tooltip :text="option.value">
+                      <div class="cursor-pointer text-ink-gray-9">
+                        {{ getUser(option.value).full_name }}
                       </div>
                     </Tooltip>
-                    <div
-                      :class="[
-                        'flex items-center justify-between',
-                        ['Button', 'HTML'].includes(field.fieldtype)
-                          ? 'w-full'
-                          : 'w-[65%]',
-                      ]"
-                    >
-                      <div
-                        class="grid min-h-[28px] flex-1 items-center overflow-hidden text-base"
-                      >
-                        <div
-                          v-if="
-                            field.read_only &&
-                            ![
-                              'Int',
-                              'Float',
-                              'Currency',
-                              'Percent',
-                              'Check',
-                              'Dropdown',
-                              'Duration',
-                              'Rating',
-                              'Button',
-                              'Attach',
-                              'Attach Image',
-                              'HTML',
-                              'Geolocation',
-                              'Text Editor',
-                            ].includes(field.fieldtype)
-                          "
-                          class="flex h-7 cursor-pointer items-center px-2 py-1 text-ink-gray-5"
-                        >
-                          <Tooltip :text="__(field.tooltip)">
-                            <div>{{ doc[field.fieldname] }}</div>
-                          </Tooltip>
-                        </div>
-                        <PrimaryDropdown
-                          v-else-if="field.fieldtype === 'Dropdown'"
-                          :value="doc[field.fieldname]"
-                          :placeholder="field.placeholder"
-                          :itemPlaceholder="field.itemPlaceholder"
-                          :options="field.options"
-                          :validate="field.validate"
-                          :onCreate="field.onCreate"
-                          :label="field.label"
-                        />
-                        <Checkbox
-                          v-else-if="field.fieldtype == 'Check'"
-                          class="checkbox-control"
-                          :modelValue="Boolean(doc[field.fieldname])"
-                          :disabled="Boolean(field.read_only)"
-                          @update:modelValue="(v) => checkChange(v, field)"
-                        />
-                        <Textarea
-                          v-else-if="
-                            [
-                              'Small Text',
-                              'Text',
-                              'Long Text',
-                              'Code',
-                            ].includes(field.fieldtype)
-                          "
-                          class="form-control"
-                          variant="ghost"
-                          :modelValue="doc[field.fieldname]"
-                          :placeholder="field.placeholder"
-                          @change.stop="fieldChange($event.target.value, field)"
-                        />
-                        <Select
-                          v-else-if="field.fieldtype === 'Select'"
-                          class="form-control select-control cursor-pointer truncate"
-                          variant="ghost"
-                          :modelValue="doc[field.fieldname]"
-                          :options="field.options"
-                          :placeholder="field.placeholder"
-                          @update:modelValue="(v) => fieldChange(v, field)"
-                        />
-                        <Link
-                          v-else-if="field.fieldtype === 'User'"
-                          class="form-control"
-                          :value="
-                            doc[field.fieldname] &&
-                            getUser(doc[field.fieldname]).full_name
-                          "
-                          doctype="User"
-                          :filters="field.filters"
-                          :placeholder="
-                            __('Select') + ' ' + field.label + '...'
-                          "
-                          :hideMe="true"
-                          @change="(v) => fieldChange(v, field)"
-                        >
-                          <template v-if="doc[field.fieldname]" #prefix>
-                            <UserAvatar
-                              class="mr-1.5"
-                              :user="doc[field.fieldname]"
-                              size="sm"
-                            />
-                          </template>
-                          <template #item-prefix="{ option }">
-                            <UserAvatar
-                              class="mr-1.5"
-                              :user="option.value"
-                              size="sm"
-                            />
-                          </template>
-                          <template #item-label="{ option }">
-                            <Tooltip :text="option.value">
-                              <div class="cursor-pointer text-ink-gray-9">
-                                {{ getUser(option.value).full_name }}
-                              </div>
-                            </Tooltip>
-                          </template>
-                        </Link>
-                        <Link
-                          v-else-if="
-                            ['Link', 'Dynamic Link'].includes(field.fieldtype)
-                          "
-                          class="form-control select-text"
-                          :value="doc[field.fieldname]"
-                          :doctype="
-                            field.fieldtype == 'Link'
-                              ? field.options
-                              : doc[field.options]
-                          "
-                          :filters="field.filters"
-                          :grouping="field.grouping"
-                          :placeholder="field.placeholder"
-                          :onCreate="field.create"
-                          @change="(v) => fieldChange(v, field)"
-                        />
-                        <div
-                          v-else-if="field.fieldtype === 'Time'"
-                          class="form-control"
-                        >
-                          <TimePicker
-                            :model-value="doc[field.fieldname]"
-                            :format="getFormat('', '', false, true, false)"
-                            :placeholder="field.placeholder"
-                            @change="(v) => fieldChange(v, field)"
-                          />
-                        </div>
-                        <div
-                          v-else-if="field.fieldtype === 'Datetime'"
-                          class="form-control"
-                        >
-                          <DateTimePicker
-                            :model-value="doc[field.fieldname]"
-                            :format="getFormat('', '', true, true, false)"
-                            :placeholder="field.placeholder"
-                            side="left"
-                            align="start"
-                            @change="(v) => fieldChange(v, field)"
-                          />
-                        </div>
-                        <div
-                          v-else-if="field.fieldtype === 'Date'"
-                          class="form-control"
-                        >
-                          <DatePicker
-                            :model-value="doc[field.fieldname]"
-                            :format="getFormat('', '', true, false, false)"
-                            :placeholder="field.placeholder"
-                            side="left"
-                            align="start"
-                            @change="(v) => fieldChange(v, field)"
-                          />
-                        </div>
-                        <FormattedInput
-                          v-else-if="field.fieldtype === 'Percent'"
-                          class="form-control"
-                          type="text"
-                          variant="ghost"
-                          :value="getFormattedPercent(field.fieldname, doc)"
-                          :placeholder="field.placeholder"
-                          :debounce="500"
-                          :disabled="Boolean(field.read_only)"
-                          @change.stop="
-                            fieldChange(flt($event.target.value), field)
-                          "
-                        />
-                        <Password
-                          v-else-if="field.fieldtype === 'Password'"
-                          class="form-control"
-                          variant="ghost"
-                          :modelValue="doc[field.fieldname]"
-                          :placeholder="field.placeholder"
-                          :disabled="Boolean(field.read_only)"
-                          @change.stop="fieldChange($event.target.value, field)"
-                        />
-                        <FormattedInput
-                          v-else-if="field.fieldtype === 'Int'"
-                          class="form-control"
-                          type="text"
-                          variant="ghost"
-                          :value="doc[field.fieldname] || '0'"
-                          :placeholder="field.placeholder"
-                          :debounce="500"
-                          :disabled="Boolean(field.read_only)"
-                          @change.stop="fieldChange($event.target.value, field)"
-                        />
-                        <FormattedInput
-                          v-else-if="field.fieldtype === 'Float'"
-                          class="form-control"
-                          type="text"
-                          variant="ghost"
-                          :value="getFormattedFloat(field.fieldname, doc)"
-                          :placeholder="field.placeholder"
-                          :debounce="500"
-                          :disabled="Boolean(field.read_only)"
-                          @change.stop="
-                            fieldChange(flt($event.target.value), field)
-                          "
-                        />
-                        <FormattedInput
-                          v-else-if="field.fieldtype === 'Currency'"
-                          class="form-control"
-                          type="text"
-                          variant="ghost"
-                          :value="getFormattedCurrency(field.fieldname, doc)"
-                          :placeholder="field.placeholder"
-                          :debounce="500"
-                          :disabled="Boolean(field.read_only)"
-                          @change.stop="
-                            fieldChange(flt($event.target.value), field)
-                          "
-                        />
-                        <Duration
-                          v-else-if="field.fieldtype === 'Duration'"
-                          class="form-control"
-                          variant="ghost"
-                          :modelValue="doc[field.fieldname]"
-                          :placeholder="field.placeholder"
-                          :disabled="Boolean(field.read_only)"
-                          @update:modelValue="(v) => fieldChange(v, field)"
-                        />
-                        <!-- Frappe stores Rating as a 0-1 fraction; Rating works in star units -->
-                        <Rating
-                          v-else-if="field.fieldtype === 'Rating'"
-                          class="pl-[10px]"
-                          size="md"
-                          :step="0.5"
-                          :modelValue="
-                            (doc[field.fieldname] || 0) * ratingMax(field)
-                          "
-                          :max="ratingMax(field)"
-                          :disabled="Boolean(field.read_only)"
-                          @update:modelValue="
-                            (v) => fieldChange(v / ratingMax(field), field)
-                          "
-                        />
-                        <ButtonControl
-                          v-else-if="field.fieldtype === 'Button'"
-                          :label="field.label"
-                          :icon="field.icon"
-                          :theme="getButtonTheme(field.button_color)"
-                          :variant="getButtonVariant(field.button_color)"
-                          :disabled="Boolean(field.read_only)"
-                          @click="handleButtonClick(field)"
-                        />
-                        <AttachControl
-                          v-else-if="
-                            ['Attach', 'Attach Image'].includes(field.fieldtype)
-                          "
-                          class="attach-control"
-                          :value="doc[field.fieldname]"
-                          :doctype="doctype"
-                          :docname="doc.name"
-                          :fieldname="field.fieldname"
-                          :imageOnly="field.fieldtype === 'Attach Image'"
-                          :disabled="Boolean(field.read_only)"
-                          @change="(v) => fieldChange(v, field)"
-                        />
-                        <HtmlControl
-                          v-else-if="field.fieldtype === 'HTML'"
-                          :html="
-                            document.fieldHtmlMap?.[field.fieldname] !==
-                            undefined
-                              ? document.fieldHtmlMap[field.fieldname]
-                              : interpolateTemplate(field.options || '', doc)
-                          "
-                        />
-                        <GeolocationControl
-                          v-else-if="field.fieldtype === 'Geolocation'"
-                          class="geolocation-control"
-                          :value="doc[field.fieldname]"
-                          :disabled="Boolean(field.read_only)"
-                          @change="(v) => fieldChange(v, field)"
-                        />
-                        <TextEditorControl
-                          v-else-if="field.fieldtype === 'Text Editor'"
-                          variant="ghost"
-                          :fixed-menu="false"
-                          :bubble-menu="true"
-                          editorClass="w-full !min-h-[38px] !h-[38px] ml-1"
-                          :value="doc[field.fieldname]"
-                          :placeholder="field.placeholder"
-                          :disabled="Boolean(field.read_only)"
-                          @change="(v) => fieldChange(v, field)"
-                        />
-                        <TextInput
-                          v-else
-                          class="form-control"
-                          type="text"
-                          variant="ghost"
-                          :modelValue="doc[field.fieldname]"
-                          :placeholder="field.placeholder"
-                          @change.stop="fieldChange($event.target.value, field)"
-                        />
-                      </div>
-                      <div class="ml-1">
-                        <ArrowUpRightIcon
-                          v-if="
-                            field.fieldtype === 'Link' &&
-                            field.link &&
-                            doc[field.fieldname]
-                          "
-                          class="relative -left-[13px] h-4 w-4 shrink-0 cursor-pointer text-ink-gray-5 hover:text-ink-gray-8"
-                          @click.stop="field.link(doc[field.fieldname])"
-                        />
-                        <ArrowUpRightIcon
-                          v-else-if="isExternalUrl(doc[field.fieldname])"
-                          class="relative -left-[13px] h-4 w-4 shrink-0 cursor-pointer text-ink-gray-5 hover:text-ink-gray-8"
-                          @click.stop="openExternalUrl(doc[field.fieldname])"
-                        />
-                        <EditIcon
-                          v-if="
-                            field.fieldtype === 'Link' &&
-                            field.edit &&
-                            doc[field.fieldname]
-                          "
-                          class="size-3.5 shrink-0 cursor-pointer text-ink-gray-5 hover:text-ink-gray-8"
-                          @click.stop="field.edit(doc[field.fieldname])"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </template>
-              </FadedScrollableDiv>
-            </slot>
-          </CollapsibleSection>
-        </div>
-      </div>
+                  </template>
+                </Link>
+                <Link
+                  v-else-if="['Link', 'Dynamic Link'].includes(field.fieldtype)"
+                  class="form-control select-text"
+                  :value="displayValue(field)"
+                  :doctype="
+                    field.fieldtype == 'Link'
+                      ? field.options
+                      : doc[field.options]
+                  "
+                  :filters="field.filters"
+                  :grouping="field.grouping"
+                  :placeholder="field.placeholder"
+                  :onCreate="field.create"
+                  @change="(v) => fieldChange(v, field)"
+                />
+                <div
+                  v-else-if="field.fieldtype === 'Time'"
+                  class="form-control"
+                >
+                  <TimePicker
+                    :model-value="doc[field.fieldname]"
+                    :format="getFormat('', '', false, true, false)"
+                    :placeholder="field.placeholder"
+                    @change="(v) => fieldChange(v, field)"
+                  />
+                </div>
+                <div
+                  v-else-if="field.fieldtype === 'Datetime'"
+                  class="form-control"
+                >
+                  <DateTimePicker
+                    :model-value="doc[field.fieldname]"
+                    :format="getFormat('', '', true, true, false)"
+                    :placeholder="field.placeholder"
+                    side="left"
+                    align="start"
+                    @change="(v) => fieldChange(v, field)"
+                  />
+                </div>
+                <div
+                  v-else-if="field.fieldtype === 'Date'"
+                  class="form-control"
+                >
+                  <DatePicker
+                    :model-value="doc[field.fieldname]"
+                    :format="getFormat('', '', true, false, false)"
+                    :placeholder="field.placeholder"
+                    side="left"
+                    align="start"
+                    @change="(v) => fieldChange(v, field)"
+                  />
+                </div>
+                <FormattedInput
+                  v-else-if="field.fieldtype === 'Percent'"
+                  class="form-control"
+                  type="text"
+                  variant="ghost"
+                  :value="getFormattedPercent(field.fieldname, doc)"
+                  :placeholder="field.placeholder"
+                  :debounce="500"
+                  :disabled="Boolean(field.read_only)"
+                  @change.stop="fieldChange(flt($event.target.value), field)"
+                />
+                <Password
+                  v-else-if="field.fieldtype === 'Password'"
+                  class="form-control"
+                  variant="ghost"
+                  :modelValue="doc[field.fieldname]"
+                  :placeholder="field.placeholder"
+                  :disabled="Boolean(field.read_only)"
+                  @change.stop="fieldChange($event.target.value, field)"
+                />
+                <FormattedInput
+                  v-else-if="field.fieldtype === 'Int'"
+                  class="form-control"
+                  type="text"
+                  variant="ghost"
+                  :value="doc[field.fieldname] || '0'"
+                  :placeholder="field.placeholder"
+                  :debounce="500"
+                  :disabled="Boolean(field.read_only)"
+                  @change.stop="fieldChange($event.target.value, field)"
+                />
+                <FormattedInput
+                  v-else-if="field.fieldtype === 'Float'"
+                  class="form-control"
+                  type="text"
+                  variant="ghost"
+                  :value="getFormattedFloat(field.fieldname, doc)"
+                  :placeholder="field.placeholder"
+                  :debounce="500"
+                  :disabled="Boolean(field.read_only)"
+                  @change.stop="fieldChange(flt($event.target.value), field)"
+                />
+                <FormattedInput
+                  v-else-if="field.fieldtype === 'Currency'"
+                  class="form-control"
+                  type="text"
+                  variant="ghost"
+                  :value="getFormattedCurrency(field.fieldname, doc)"
+                  :placeholder="field.placeholder"
+                  :debounce="500"
+                  :disabled="Boolean(field.read_only)"
+                  @change.stop="fieldChange(flt($event.target.value), field)"
+                />
+                <Duration
+                  v-else-if="field.fieldtype === 'Duration'"
+                  class="form-control"
+                  variant="ghost"
+                  :modelValue="doc[field.fieldname]"
+                  :placeholder="field.placeholder"
+                  :disabled="Boolean(field.read_only)"
+                  @update:modelValue="(v) => fieldChange(v, field)"
+                />
+                <!-- Frappe stores Rating as a 0-1 fraction; Rating works in star units -->
+                <Rating
+                  v-else-if="field.fieldtype === 'Rating'"
+                  class="px-2"
+                  size="md"
+                  :step="0.5"
+                  :modelValue="(doc[field.fieldname] || 0) * ratingMax(field)"
+                  :max="ratingMax(field)"
+                  :disabled="Boolean(field.read_only)"
+                  @update:modelValue="
+                    (v) => fieldChange(v / ratingMax(field), field)
+                  "
+                />
+                <AttachControl
+                  v-else-if="
+                    ['Attach', 'Attach Image'].includes(field.fieldtype)
+                  "
+                  class="attach-control"
+                  :value="doc[field.fieldname]"
+                  :doctype="doctype"
+                  :docname="doc.name"
+                  :fieldname="field.fieldname"
+                  :imageOnly="field.fieldtype === 'Attach Image'"
+                  :disabled="Boolean(field.read_only)"
+                  @change="(v) => fieldChange(v, field)"
+                />
+                <GeolocationControl
+                  v-else-if="field.fieldtype === 'Geolocation'"
+                  class="geolocation-control"
+                  :value="doc[field.fieldname]"
+                  :disabled="Boolean(field.read_only)"
+                  @change="(v) => fieldChange(v, field)"
+                />
+                <TextEditorControl
+                  v-else-if="field.fieldtype === 'Text Editor'"
+                  variant="ghost"
+                  :fixed-menu="false"
+                  :bubble-menu="true"
+                  editorClass="w-full !min-h-[38px] !h-[38px] ml-1"
+                  :value="doc[field.fieldname]"
+                  :placeholder="field.placeholder"
+                  :disabled="Boolean(field.read_only)"
+                  @change="(v) => fieldChange(v, field)"
+                />
+                <TextInput
+                  v-else
+                  class="form-control"
+                  type="text"
+                  variant="ghost"
+                  :modelValue="doc[field.fieldname]"
+                  :placeholder="field.placeholder"
+                  @change.stop="fieldChange($event.target.value, field)"
+                />
+              </div>
+              <template
+                v-if="
+                  field.fieldtype === 'Link' &&
+                  field.edit &&
+                  doc[field.fieldname]
+                "
+                #actions
+              >
+                <button
+                  type="button"
+                  class="opacity-0 focus-visible:opacity-100 group-focus-within/field:opacity-100 group-hover/field:opacity-100 [@media(hover:none)]:opacity-100"
+                  :aria-label="__('Edit {0}', [__(field.label)])"
+                  @click.stop="field.edit(doc[field.fieldname])"
+                >
+                  <EditIcon
+                    class="size-3.5 text-ink-gray-5 hover:text-ink-gray-8"
+                  />
+                </button>
+              </template>
+            </SidePanelField>
+          </template>
+        </slot>
+      </SidePanelSection>
     </template>
   </div>
   <SidePanelModal
@@ -430,15 +343,15 @@ import ButtonControl, {
   getButtonTheme,
   getButtonVariant,
 } from '@/components/Controls/ButtonControl.vue'
-import CollapsibleSection from '@/components/CollapsibleSection.vue'
 import PrimaryDropdown from '@/components/PrimaryDropdown.vue'
-import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
-import ArrowUpRightIcon from '@/components/Icons/ArrowUpRightIcon.vue'
+import PanelTextarea from '@/components/Controls/PanelTextarea.vue'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import Link from '@/components/Controls/Link.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import { getMeta } from '@/stores/meta'
+import { getLinkTitle, useLinkTitles } from '@/data/linkTitles'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import {
   parseLinkFilters,
   applyContactOrganizationGrouping,
@@ -461,13 +374,14 @@ import {
   Password,
   Rating,
   Select,
-  Textarea,
   TextInput,
   TimePicker,
   Tooltip,
 } from 'frappe-ui'
+import { SidePanelField, SidePanelSection } from '@framework/ui'
 import { useDocument } from '@/data/document'
-import { ref, computed, getCurrentInstance } from 'vue'
+import { ref, reactive, computed, getCurrentInstance } from 'vue'
+import { useRouter } from 'vue-router'
 
 const props = defineProps({
   sections: { type: Object, default: () => ({}) },
@@ -484,7 +398,27 @@ const { getFormattedPercent, getFormattedFloat, getFormattedCurrency } =
 
 const { users, isManager, getUser } = usersStore()
 
+const router = useRouter()
+
 const showSidePanelModal = ref(false)
+const openSections = reactive({})
+
+const FULL_WIDTH = ['Button', 'HTML']
+// These keep their control when read-only; any other read-only field shows its value as text.
+const CONTROL_WHEN_READ_ONLY = [
+  'Int',
+  'Float',
+  'Currency',
+  'Percent',
+  'Check',
+  'Dropdown',
+  'Duration',
+  'Rating',
+  'Attach',
+  'Attach Image',
+  'Geolocation',
+  'Text Editor',
+]
 
 let document = { doc: {} }
 let triggerOnChange
@@ -498,6 +432,17 @@ if (props.docname) {
 }
 
 const doc = computed(() => document.doc || {})
+
+const linkTitles = props.docname
+  ? useLinkTitles(props.doctype, props.docname)
+  : { data: {}, reload: () => {} }
+
+/** The text a field shows: a Link's record title, else the stored value. */
+function displayValue(field) {
+  if (!['Link', 'Dynamic Link'].includes(field.fieldtype))
+    return doc.value[field.fieldname]
+  return getLinkTitle(linkTitles.data, field, doc.value)
+}
 
 const _sections = computed(() => {
   if (!props.sections?.length) return []
@@ -576,7 +521,7 @@ function parsedField(field) {
   let _field = {
     ...field,
     filters: parseLinkFilters(field.link_filters, { doc: doc.value }),
-    placeholder: field.placeholder || field.label,
+    placeholder: field.placeholder || __('Add {0}...', [__(field.label)]),
     display_via_depends_on: evaluateDependsOnValue(field.depends_on, doc.value),
     mandatory_via_depends_on: evaluateDependsOnValue(
       field.mandatory_depends_on,
@@ -586,6 +531,7 @@ function parsedField(field) {
   }
 
   _field.visible = isFieldVisible(_field, overrides?.hidden)
+  _field.openTarget = getOpenTarget(_field)
   return _field
 }
 
@@ -596,8 +542,23 @@ function isExternalUrl(value) {
   return typeof value === 'string' && /^https?:\/\//i.test(value.trim())
 }
 
-function openExternalUrl(value) {
-  window.open(value.trim(), '_blank', 'noopener,noreferrer')
+/** Where a field's open arrow goes: a linked record that opens in CRM, or a web address. */
+function getOpenTarget(field) {
+  const value = doc.value[field.fieldname]
+  if (!value) return null
+  if (field.fieldtype === 'Link' && field.link) {
+    const route = getDoctypeRoute(field.options, value)
+    if (!route) return null
+    return {
+      href: router.resolve(route).href,
+      title: getLinkTitle(linkTitles.data, field, doc.value),
+      open: () => field.link(value),
+    }
+  }
+  if (isExternalUrl(value)) {
+    return { href: value.trim(), title: value.trim(), external: true }
+  }
+  return null
 }
 
 async function fieldChange(value, df) {
@@ -611,7 +572,10 @@ async function fieldChange(value, df) {
     emit('beforeFieldChange', { [df.fieldname]: value })
   } else {
     document.save.submit(null, {
-      onSuccess: () => emit('afterFieldChange', { [df.fieldname]: value }),
+      onSuccess: () => {
+        if (['Link', 'Dynamic Link'].includes(df.fieldtype)) linkTitles.reload()
+        emit('afterFieldChange', { [df.fieldname]: value })
+      },
     })
   }
 }
@@ -678,10 +642,6 @@ async function handleButtonClick(field) {
   }
 }
 
-function firstVisibleIndex() {
-  return _sections.value.findIndex((section) => section.visible)
-}
-
 const textareaFieldtypes = ['Small Text', 'Text', 'Long Text', 'Code']
 function isTextareaField(field) {
   return textareaFieldtypes.includes(field.fieldtype)
@@ -699,41 +659,19 @@ function checkChange(value, df) {
 </script>
 
 <style scoped>
-.form-control {
-  margin: 2px;
-}
-
-/* Textarea renders no wrapper, so `form-control` lands on the element itself;
-   the inputs sit inside one. Both shapes need the transparent treatment —
-   without it the textarea keeps the forms-plugin's white base background. */
+/* The row's box owns the hover fill and the focus ring, so CRM's ghost controls draw neither. */
 :deep(.form-control input),
-:deep(textarea.form-control),
 :deep(.form-control button),
 :deep(.attach-control),
 :deep(.geolocation-control),
-.dropdown-button {
+:deep(.dropdown-button) {
   border-color: transparent;
   background: transparent;
-}
-
-:deep(.form-control input),
-:deep(textarea.form-control) {
-  border-width: 1px;
-  border-color: transparent;
+  box-shadow: none;
 }
 
 :deep(.form-control button) {
   gap: 0;
-}
-
-:deep(button.select-control:hover),
-:deep(button.select-control:focus) {
-  background-color: var(--surface-gray-1);
-}
-
-:deep(.checkbox-control [data-slot='control']) {
-  margin-left: 9px;
-  cursor: pointer;
 }
 
 :deep(.form-control button > div) {
@@ -742,34 +680,20 @@ function checkChange(value, df) {
   white-space: nowrap;
 }
 
-:deep(.form-control button svg) {
-  color: white;
-  width: 0;
+/* A chevron shows only while its row is open. */
+.field:not(:focus-within):not(:has([data-state='open'], [aria-expanded='true']))
+  :deep(.lucide-chevron-down) {
+  visibility: hidden;
 }
 
-/* PrimaryDropdown (Dropdown fields like Email/Mobile) is a borderless button
-   with px-2.5 (10px); trim to 9px so its text aligns with the inputs and
-   Link fields, which start at 9px (1px transparent border + 8px padding). */
+:deep(.checkbox-control [data-slot='control']) {
+  margin-left: 8px;
+  cursor: pointer;
+}
+
+/* PrimaryDropdown is a borderless button with px-2.5; its text lines up with the inputs at 8px. */
 :deep(.dropdown-button) {
-  padding-left: 9px !important;
-  padding-right: 9px !important;
-}
-
-/* Link fields sit 4px right of the inputs; pull them back without moving the chevron. */
-:deep(.select-text button) {
-  margin-left: -4px;
-  width: calc(100% + 4px);
-}
-
-/* Link chevrons line up with the Select chevrons. */
-:deep(.form-control .lucide-chevron-down.absolute) {
-  right: 3px;
-}
-
-.sections .section .column {
-  max-height: 300px;
-}
-.sections .section:last-of-type .column {
-  max-height: none;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
 }
 </style>

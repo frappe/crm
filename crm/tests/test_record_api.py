@@ -63,8 +63,8 @@ class AgentApiRules:
 
 class TestRecordApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = record
-	methods = frozenset({*REPLACED.values(), "get_activities", "update_record"})
-	reads = frozenset({"get_assignees", "get_linked_records", "get_activities"})
+	methods = frozenset({*REPLACED.values(), "get_activities", "update_record", "get_link_titles"})
+	reads = frozenset({"get_assignees", "get_linked_records", "get_activities", "get_link_titles"})
 
 	def test_reads_do_not_write(self):
 		deal = create_test_deal(organization="Record API Read Org")
@@ -75,6 +75,25 @@ class TestRecordApiRules(AgentApiRules, IntegrationTestCase):
 		linked = record.get_linked_records("CRM Organization", deal.organization)
 		self.assertIn(deal.name, [d["reference_docname"] for d in linked])
 		self.assertEqual(frappe.db.transaction_writes, writes)
+
+
+class TestGetLinkTitles(IntegrationTestCase):
+	def test_returns_titles_of_doctypes_that_show_them_in_links(self):
+		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Barry", "last_name": "Miles"}).insert()
+		deal = create_test_deal(organization="Link Titles Org", lead=lead.name)
+
+		titles = record.get_link_titles("CRM Deal", deal.name)
+
+		self.assertEqual(titles, {f"CRM Lead::{lead.name}": "Barry Miles"})
+
+	def test_returns_nothing_for_a_record_without_titled_links(self):
+		deal = create_test_deal(organization="Link Titles Plain Org")
+		self.assertEqual(record.get_link_titles("CRM Deal", deal.name), {})
+
+	def test_needs_read_permission_on_the_record(self):
+		deal = create_test_deal(organization="Link Titles Private Org")
+		with self.set_user("Guest"), self.assertRaises(frappe.PermissionError):
+			record.get_link_titles("CRM Deal", deal.name)
 
 
 class TestDeprecatedDocMethods(IntegrationTestCase):
