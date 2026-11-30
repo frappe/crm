@@ -8,6 +8,8 @@ import {
   STANDARD_VIEW_TYPES,
   getDoctypeFromSlug,
   getDoctypeRoute,
+  isPageWord,
+  setPageRoutes,
 } from '@/utils/doctypeRoutes'
 
 let setupChecked = false
@@ -132,15 +134,17 @@ const routes = [
     meta: { viewKey: 'data-import' },
   },
   {
-    // the view type is required, so /app/<slug>/view is a record named "view"
-    alias: '/app/:slug',
-    path: '/app/:slug/view/:viewType',
+    // Pages win their words; a doctype whose slug is one also opens under
+    // /app/. The view type is required, so /<slug>/view is a record named "view".
+    alias: ['/:slug', '/app/:slug', '/app/:slug/view/:viewType'],
+    path: '/:slug/view/:viewType',
     name: 'Generic List',
     component: () => import('@/pages/GenericPageShell.vue'),
     props: (route) => ({ slug: route.params.slug }),
   },
   {
-    path: '/app/:slug/:name',
+    alias: '/app/:slug/:name',
+    path: '/:slug/:name',
     name: 'Generic Record',
     component: () => import('@/pages/GenericPageShell.vue'),
     props: (route) => ({ slug: route.params.slug, name: route.params.name }),
@@ -156,7 +160,7 @@ const routes = [
     component: () => import('@/pages/Setup.vue'),
   },
   {
-    path: '/:invalidpath',
+    path: '/:invalidpath(.*)*',
     name: 'Invalid Page',
     component: () => import('@/pages/InvalidPage.vue'),
   },
@@ -166,6 +170,8 @@ const routes = [
     component: () => import('@/pages/NotPermitted.vue'),
   },
 ]
+
+setPageRoutes(routes)
 
 const isMobileView = () => window.innerWidth < 768
 
@@ -194,17 +200,24 @@ const BUILT_IN_LIST_DOCTYPES = Object.fromEntries(
   Object.entries(BUILT_IN_PAGES).map(([doctype, page]) => [page.list, doctype]),
 )
 
-// a doctype with a built-in page opens there; a page with no doctype shows Invalid Page itself
+// Sends a built-in doctype to its own page and a generic one to its one
+// address (/<slug>, or /app/<slug> when a page has the word); a slug with no
+// doctype renders Invalid Page itself.
 export async function getGenericRouteRedirect(to) {
   const doctype = getDoctypeFromSlug(to.params.slug)
-  if (doctype && Object.hasOwn(BUILT_IN_PAGES, doctype)) {
+  if (!doctype) return
+  const isPrefixed = to.path.startsWith('/app/')
+  if (
+    Object.hasOwn(BUILT_IN_PAGES, doctype) ||
+    isPrefixed !== isPageWord(to.params.slug)
+  ) {
     const route = getDoctypeRoute(doctype, to.params.name ?? null, {
       viewType: to.params.viewType,
       view: to.query.view,
     })
     return { ...route, query: { ...to.query, ...route.query }, replace: true }
   }
-  if (doctype && to.name === 'Generic List' && !to.query.view) {
+  if (to.name === 'Generic List' && !to.query.view) {
     return getListViewRedirect(to, doctype)
   }
 }
@@ -217,11 +230,10 @@ export async function getListViewRedirect(to, doctype) {
   await views.promise
 
   const viewType = to.params?.viewType ?? ''
-  const listRoute = (type, query = to.query) => ({
-    name: to.name,
-    params: { ...to.params, viewType: type },
-    query,
-  })
+  const listRoute = (type, query = to.query) =>
+    to.name === 'Generic List'
+      ? { ...getDoctypeRoute(doctype, null, { viewType: type }), query }
+      : { name: to.name, params: { ...to.params, viewType: type }, query }
 
   if (!viewType) {
     const defaultView = Object.hasOwn(BUILT_IN_PAGES, doctype)

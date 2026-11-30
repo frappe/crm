@@ -11,6 +11,8 @@ const slugs = {
   'site-visit': 'Site Visit',
   'crm-lead': 'CRM Lead',
   'fcrm-note': 'FCRM Note',
+  // Frappe's Dashboard doctype: its slug is the word of CRM's Dashboard page
+  dashboard: 'Dashboard',
 }
 
 beforeEach(() => {
@@ -21,17 +23,41 @@ describe('getDoctypeRoute', () => {
   it('opens a generic doctype on the generic pages', () => {
     // the router then picks the user's default view type
     expect(router.resolve(getDoctypeRoute('Site Visit')).href).toBe(
-      '/crm/app/site-visit',
+      '/crm/site-visit',
     )
-    expect(router.resolve('/app/site-visit').name).toBe('Generic List')
+    expect(router.resolve('/site-visit').name).toBe('Generic List')
     expect(
       router.resolve(
         getDoctypeRoute('Site Visit', null, { viewType: 'kanban', view: 'v1' }),
       ).href,
-    ).toBe('/crm/app/site-visit/view/kanban?view=v1')
+    ).toBe('/crm/site-visit/view/kanban?view=v1')
     expect(router.resolve(getDoctypeRoute('Site Visit', 'SV-1')).href).toBe(
-      '/crm/app/site-visit/SV-1',
+      '/crm/site-visit/SV-1',
     )
+  })
+
+  it('keeps a page on its word and opens a clashing doctype under /app/', () => {
+    expect(router.resolve('/dashboard').name).toBe('Dashboard')
+    expect(router.resolve(getDoctypeRoute('Dashboard')).href).toBe(
+      '/crm/app/dashboard',
+    )
+    expect(router.resolve('/app/dashboard')).toMatchObject({
+      name: 'Generic List',
+      params: { slug: 'dashboard' },
+    })
+    expect(
+      router.resolve(getDoctypeRoute('Dashboard', null, { viewType: 'list' })),
+    ).toMatchObject({ name: 'Generic List', path: '/app/dashboard/view/list' })
+    expect(router.resolve(getDoctypeRoute('Dashboard', 'Sales'))).toMatchObject(
+      {
+        name: 'Generic Record',
+        params: { slug: 'dashboard', name: 'Sales' },
+      },
+    )
+  })
+
+  it('shows Invalid Page for any path no route takes', () => {
+    expect(router.resolve('/a/b/c/d/e').name).toBe('Invalid Page')
   })
 
   it('opens a doctype with a built-in page on that page', () => {
@@ -55,12 +81,12 @@ describe('getDoctypeRoute', () => {
 
   it('opens a record named "view" as a record, not the list', () => {
     const { href } = router.resolve(getDoctypeRoute('Site Visit', 'view'))
-    expect(href).toBe('/crm/app/site-visit/view')
-    expect(router.resolve('/app/site-visit/view')).toMatchObject({
+    expect(href).toBe('/crm/site-visit/view')
+    expect(router.resolve('/site-visit/view')).toMatchObject({
       name: 'Generic Record',
       params: { slug: 'site-visit', name: 'view' },
     })
-    expect(router.resolve('/app/site-visit/view/kanban')).toMatchObject({
+    expect(router.resolve('/site-visit/view/kanban')).toMatchObject({
       name: 'Generic List',
       params: { slug: 'site-visit', viewType: 'kanban' },
     })
@@ -77,7 +103,7 @@ describe('getDoctypeRoute', () => {
   ])('keeps the record name %j through the URL', (name) => {
     const { href } = router.resolve(getDoctypeRoute('Site Visit', name))
     expect(href).not.toMatch(/[#?]/)
-    expect(href.split('/')).toHaveLength(5)
+    expect(href.split('/')).toHaveLength(4)
 
     const resolved = router.resolve(href.replace('/crm', ''))
     expect(resolved.name).toBe('Generic Record')
@@ -98,7 +124,7 @@ describe('generic views and landing pages', () => {
   it('opens a generic doctype view, which has no route_name, by its dt', () => {
     const view = { name: 'v1', dt: 'Site Visit', type: 'group_by' }
     expect(router.resolve(viewRoute(view)).href).toBe(
-      '/crm/app/site-visit/view/group_by?view=v1',
+      '/crm/site-visit/view/group_by?view=v1',
     )
   })
 

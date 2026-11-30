@@ -21,6 +21,25 @@ export const BUILT_IN_PAGES = {
 
 export const STANDARD_VIEW_TYPES = ['list', 'kanban', 'group_by']
 
+// First path words of CRM's own routes, such as "dashboard". Pages keep these
+// words, so a doctype whose slug is one of them opens under /app/<slug>.
+let pageWords = new Set()
+
+export function setPageRoutes(routes) {
+  const paths = routes.flatMap((route) =>
+    [route.path, route.alias ?? []].flat(),
+  )
+  pageWords = new Set(
+    paths
+      .map((path) => path.split('/')[1])
+      .filter((word) => word && !word.startsWith(':')),
+  )
+}
+
+export function isPageWord(slug) {
+  return pageWords.has(slug)
+}
+
 /**
  * The route to a doctype's list, or to one record when `name` is given.
  * A doctype with a built-in page gets that page; any other its generic page.
@@ -39,12 +58,10 @@ export function getDoctypeRoute(doctype, name = null, { viewType, view } = {}) {
 
   const slug = getDoctypeSlug(doctype)
   if (!slug) return null
-  if (name != null) {
-    return { name: 'Generic Record', params: { slug, name: String(name) } }
-  }
-  // the named route needs a view type; with none, the router picks the default
-  if (!viewType) return { path: `/app/${slug}`, query }
-  return { name: 'Generic List', params: { slug, viewType }, query }
+  const base = isPageWord(slug) ? `/app/${slug}` : `/${slug}`
+  if (name != null) return { path: `${base}/${encodeURIComponent(name)}` }
+  // with no view type, the router picks the user's default
+  return { path: viewType ? `${base}/view/${viewType}` : base, query }
 }
 
 export function getDoctypeFromSlug(slug) {

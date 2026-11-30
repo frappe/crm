@@ -27,7 +27,11 @@ const href = (location) => router.resolve(location).href
 
 beforeEach(() => {
   views = []
-  window.doctype_slugs = { 'site-visit': 'Site Visit', 'crm-lead': 'CRM Lead' }
+  window.doctype_slugs = {
+    'site-visit': 'Site Visit',
+    'crm-lead': 'CRM Lead',
+    dashboard: 'Dashboard',
+  }
 })
 
 describe('getListViewRedirect', () => {
@@ -97,15 +101,19 @@ describe('getGenericRouteRedirect', () => {
         route_name: '',
       },
     ]
-    expect(
-      href(await getGenericRouteRedirect(resolve('/app/site-visit'))),
-    ).toBe('/crm/app/site-visit/view/group_by?view=By+status')
+    expect(href(await getGenericRouteRedirect(resolve('/site-visit')))).toBe(
+      '/crm/site-visit/view/group_by?view=By+status',
+    )
   })
 
   it('opens a generic list as a list when there is no default', async () => {
-    expect(
-      href(await getGenericRouteRedirect(resolve('/app/site-visit'))),
-    ).toBe('/crm/app/site-visit/view/list')
+    expect(href(await getGenericRouteRedirect(resolve('/site-visit')))).toBe(
+      '/crm/site-visit/view/list',
+    )
+    // a doctype whose slug is a page's word stays under /app/
+    expect(href(await getGenericRouteRedirect(resolve('/app/dashboard')))).toBe(
+      '/crm/app/dashboard/view/list',
+    )
   })
 
   it('sends the generic URL of a built-in doctype to its own page', async () => {
@@ -117,9 +125,20 @@ describe('getGenericRouteRedirect', () => {
     ).toBe('/crm/leads/CRM-LEAD-7')
   })
 
+  it('sends a /app/ address to the short one when no page has the word', async () => {
+    expect(
+      href(await getGenericRouteRedirect(resolve('/app/site-visit/SV%2F1'))),
+    ).toBe('/crm/site-visit/SV%2F1')
+    expect(
+      href(
+        await getGenericRouteRedirect(resolve('/app/site-visit/view/kanban')),
+      ),
+    ).toBe('/crm/site-visit/view/kanban')
+  })
+
   it('lets a record, and a slug with no doctype, render as they are', async () => {
     expect(
-      await getGenericRouteRedirect(resolve('/app/site-visit/SV-1')),
+      await getGenericRouteRedirect(resolve('/site-visit/SV-1')),
     ).toBeUndefined()
     expect(
       await getGenericRouteRedirect(resolve('/app/no-such-doctype')),
