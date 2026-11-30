@@ -85,8 +85,9 @@ const settings = await import('@/composables/settings')
 const { useSettingsTabs } = await import('@/components/Settings/settingsTabs')
 const { readFileSync } = await import('node:fs')
 const { default: Settings } = await import('@/components/Settings/Settings.vue')
-const { parseSettingsHash, withSettingsHash } =
-  await import('@/utils/settingsHash')
+const { parseSettingsHash, withSettingsHash } = await import(
+  '@/utils/settingsHash'
+)
 
 // each test starts on its own list URL, so no entry from an earlier test matches
 let list = ''
