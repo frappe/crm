@@ -27,11 +27,7 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import { availabilityStore } from '@/stores/availability'
 import { sessionStore } from '@/stores/session'
 import { usersStore } from '@/stores/users'
-import {
-  showSettings,
-  activeSettingsPage,
-  closeMobileSidebar,
-} from '@/composables/settings'
+import { openSettings, closeMobileSidebar } from '@/composables/settings'
 import { Avatar, Dropdown, useColorScheme } from 'frappe-ui'
 import { computed, h } from 'vue'
 
@@ -71,8 +67,7 @@ const menu = computed(() =>
 
 function openProfileSettings() {
   closeMobileSidebar(() => {
-    activeSettingsPage.value = __('Profile')
-    showSettings.value = true
+    openSettings('profile')
   })
 }
 

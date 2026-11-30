@@ -16,7 +16,7 @@
             variant="ghost"
             icon="lucide-x"
             :aria-label="__('Close settings')"
-            @click="showSettings = false"
+            @click="closeSettings()"
           />
           <h1 class="flex-1 truncate text-lg-medium text-ink-gray-9">
             {{ __('Settings') }}
@@ -60,7 +60,7 @@
             </h2>
             <button
               v-for="item in group.items"
-              :key="item.label"
+              :key="item.key"
               type="button"
               class="flex h-12 items-center gap-3 px-4 text-left hover:bg-surface-gray-1"
               @click="openPage(item)"
@@ -110,7 +110,7 @@
           <div id="settings-phone-actions" class="flex shrink-0 gap-2" />
         </header>
         <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <component :is="page.component" :key="page.label" />
+          <component :is="page.component" :key="page.key" />
         </div>
         <DiscardSaveBar
           v-if="saveBar?.isDirty()"
@@ -130,9 +130,15 @@ import Icon from '@/components/Icon.vue'
 import { useSettingsTabs } from '@/components/Settings/settingsTabs'
 import { provideSettingsPhone } from '@/components/Settings/settingsPhone'
 import { providePhonePickers, useBackClose } from '@/composables/phone'
-import { showSettings, activeSettingsPage } from '@/composables/settings'
+import {
+  showSettings,
+  activeSettingsPage,
+  openSettings,
+  closeSettings,
+  showSettingsList,
+} from '@/composables/settings'
 import { Avatar, Button } from 'frappe-ui'
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 
 const ROLE_LABELS = {
   'System Manager': __('Admin'),
@@ -140,11 +146,10 @@ const ROLE_LABELS = {
   'Sales User': __('Sales User'),
 }
 
-const { tabs, user } = useSettingsTabs()
+const { tabs, pages, user } = useSettingsTabs()
 const { subpage, saveBar } = provideSettingsPhone()
 providePhonePickers()
 
-const pages = computed(() => tabs.value.flatMap((tab) => tab.items))
 const profilePage = computed(() => pages.value[0])
 const phoneGroups = computed(() =>
   tabs.value
@@ -159,35 +164,28 @@ const phoneGroups = computed(() =>
 const desktopOnlyPages = computed(() =>
   pages.value.filter((item) => item.phone === false).map((item) => item.label),
 )
-// A desktop-only page asked for by name (onboarding, a link) shows the list.
+// "#settings" is the list; a desktop-only or hidden page asked for by key
+// (onboarding, a link) shows the list too.
 const page = computed(() =>
   pages.value.find(
-    (item) => item.label === activeSettingsPage.value && item.phone !== false,
+    (item) => item.key === activeSettingsPage.value && item.phone !== false,
   ),
 )
 const roleLabel = computed(() => ROLE_LABELS[user.value.role] || '')
 
-useBackClose(
-  () => showSettings.value,
-  () => (showSettings.value = false),
-)
-useBackClose(
-  () => showSettings.value && Boolean(page.value),
-  () => (activeSettingsPage.value = ''),
-)
+// Settings and its pages are in the URL hash, so Back closes them through the
+// router; a page's own subpage keeps a same-URL history entry.
 useBackClose(
   () => Boolean(subpage.value),
   () => subpage.value?.back(),
 )
 
-watch(showSettings, (open) => !open && (activeSettingsPage.value = ''))
-
 function openPage(item) {
-  activeSettingsPage.value = item.label
+  openSettings(item.key)
 }
 
 function back() {
   if (subpage.value) return subpage.value.back()
-  activeSettingsPage.value = ''
+  showSettingsList()
 }
 </script>

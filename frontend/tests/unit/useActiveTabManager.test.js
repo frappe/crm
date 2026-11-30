@@ -49,3 +49,25 @@ describe('useActiveTabManager with a note link', () => {
     expect(push).not.toHaveBeenCalled()
   })
 })
+
+describe('useActiveTabManager under a settings address', () => {
+  const tabs = computed(() => [{ value: 'activity' }, { value: 'emails' }])
+
+  it('keeps the open tab while Settings holds the hash', async () => {
+    route.hash = '#emails'
+    const { activeTab } = useActiveTabManager(tabs, 'lastDealTab')
+    route.hash = '#settings/brand'
+    await nextTick()
+    expect(activeTab.value).toBe('emails')
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('opens on the last tab and leaves the address alone', async () => {
+    localStorage.setItem('lastDealTab', 'emails')
+    route.hash = '#settings/brand'
+    const { activeTab } = useActiveTabManager(tabs, 'lastDealTab')
+    activeTab.value = 'activity'
+    await nextTick()
+    expect(push).not.toHaveBeenCalled()
+  })
+})

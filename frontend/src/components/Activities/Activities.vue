@@ -972,7 +972,7 @@ onMounted(() => {
 // activity on the page already open (like a mention notification) scroll here.
 watch(
   () => route.hash,
-  (hash) => hash && scrollToHash(hash),
+  (hash) => parseActivityHash(hash).anchor && scrollToHash(hash),
 )
 
 function linkedRow(hash) {

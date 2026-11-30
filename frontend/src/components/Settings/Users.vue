@@ -27,7 +27,7 @@
               },
               {
                 label: __('Invite New User'),
-                onClick: () => (activeSettingsPage = 'Invite User'),
+                onClick: () => openSettings('invite-user'),
               },
             ]"
             :button="{
@@ -232,7 +232,7 @@ import Select from '@/components/Controls/Select.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { isPhone } from '@/composables/phone'
-import { activeSettingsPage } from '@/composables/settings'
+import { openSettings } from '@/composables/settings'
 import { usersStore } from '@/stores/users'
 import { Avatar, Badge, TextInput, toast, call, Tooltip } from 'frappe-ui'
 import { ref, computed, onMounted } from 'vue'
