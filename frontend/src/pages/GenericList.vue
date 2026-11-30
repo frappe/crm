@@ -9,7 +9,7 @@
       :viewType="viewType"
       :canCreate="!!permissions.create"
       :pageOptions="headerOptions"
-      :customActions="phoneList?.customListActions || []"
+      :customActions="headerActions"
       :permissions="permissions"
       @create="create()"
       @select="selecting = true"
@@ -69,6 +69,9 @@
       :isLoaded="isLoaded"
       :isFiltered="isFiltered"
       :needsSplitField="needsSplitField"
+      :scriptColumns="script.columns"
+      :rowActions="script.rowActions"
+      :scriptBulkActions="script.bulkActions"
       @create="create"
       @export="openExport"
     />
@@ -229,11 +232,12 @@ const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
 const listView = ref(null)
 // the doctype's list controllers: header, columns, rowActions, bulkActions, create
 const script = doctype ? useListScript(doctype, view.listModel) : {}
+const phoneList = ref(null)
+// old setupList actions come from whichever list view is mounted
 const headerActions = computed(() => [
-  ...(listView.value?.customListActions || []),
+  ...((listView.value || phoneList.value)?.customListActions || []),
   ...(script.actions || []),
 ])
-const phoneList = ref(null)
 // the phone list's Select mode, which the header's ⋯ turns on
 const selecting = ref(false)
 const exportModal = reactive({ show: false, selection: [] })

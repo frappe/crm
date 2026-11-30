@@ -51,6 +51,8 @@
         :cellOptions="cellOptions"
         :groupByField="groups ? view.settings.groupByField : ''"
         :selecting="selecting"
+        :scriptColumns="scriptColumns"
+        :rowActions="rowActions"
       />
       <div class="flex items-center justify-between gap-2 px-4 py-4">
         <span class="text-sm tabular-nums text-ink-gray-5">
@@ -130,6 +132,7 @@
     :modelValue="view.listModel"
     :doctype="view.doctype"
     :options="bulkActionOptions"
+    :scriptActions="scriptBulkActions"
     @export="(selected) => emit('export', [...selected])"
   />
 </template>
@@ -172,6 +175,10 @@ const props = defineProps({
   isLoaded: { type: Boolean, default: false },
   isFiltered: { type: Boolean, default: false },
   needsSplitField: { type: Boolean, default: false },
+  // a list script's columns ({fieldname, format, component}), rowActions and bulkActions
+  scriptColumns: { type: Array, default: () => [] },
+  rowActions: { type: Array, default: () => [] },
+  scriptBulkActions: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['create', 'export'])

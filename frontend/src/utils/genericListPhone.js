@@ -1,4 +1,9 @@
 import { getCell } from '@/utils/genericList'
+import {
+  formatCell,
+  getColumnOverride,
+  getRowActionOptions,
+} from '@/utils/pageExtensions'
 import { spriteIcon } from '@/utils/spriteIcon'
 
 const TIMESTAMP_KEYS = ['modified', 'creation']
@@ -33,28 +38,63 @@ export function getPhoneRowParts(columns = [], meta = null) {
   return { titleKey, status, time, line }
 }
 
+/**
+ * A list script's `format` of a record's cell, or undefined when no script
+ * formats that column. A column `component` falls back to the plain value: a
+ * phone row is one line of text.
+ */
+export function getFormattedText(scriptColumns = [], fieldname, record) {
+  const column = getColumnOverride(scriptColumns, fieldname)
+  return column?.format ? formatCell(column, record) : undefined
+}
+
 /** The row's title: its title field, else its name. */
-export function getPhoneTitle(record, parts) {
-  return record[parts.titleKey] || record.name
+export function getPhoneTitle(record, parts, scriptColumns = []) {
+  const text = getFormattedText(scriptColumns, parts.titleKey, record)
+  return text ?? (record[parts.titleKey] || record.name)
 }
 
 /** The line under the title: the two columns' shown values, joined. */
-export function getPhoneLine(record, columns, options = {}) {
+export function getPhoneLine(
+  record,
+  columns,
+  options = {},
+  scriptColumns = [],
+) {
   return columns
-    .map((column) => getCell(column, record, options).label)
+    .map(
+      (column) =>
+        getFormattedText(scriptColumns, column.key, record) ??
+        getCell(column, record, options).label,
+    )
     .filter((label) => label !== '' && label != null)
     .join(' · ')
 }
 
 /** The status badge's label and theme, or null for a record with no status. */
-export function getPhoneStatus(record, column, options = {}) {
+export function getPhoneStatus(
+  record,
+  column,
+  options = {},
+  scriptColumns = [],
+) {
   if (!column) return null
   const cell = getCell(column, record, options)
-  if (!cell.label) return null
+  const label =
+    getFormattedText(scriptColumns, column.key, record) ?? cell.label
+  if (!label) return null
   return {
-    label: String(cell.label),
+    label: String(label),
     theme: cell.theme || getStatusTheme(cell.label),
   }
+}
+
+/** A row's script actions as sheet options; an action whose condition throws is hidden. */
+export function getPhoneRowActions(rowActions = [], row) {
+  return getRowActionOptions(rowActions, row).map((option) => ({
+    ...option,
+    icon: spriteIcon(option.icon),
+  }))
 }
 
 /** A Select status's badge color from common words; others stay gray. */
@@ -67,21 +107,33 @@ export function getStatusTheme(label = '') {
 }
 
 /**
- * Custom list actions (as CustomActions takes them) as option groups for a
- * DropdownSheet: plain actions first, then one group per action group.
+ * Header actions (as CustomActions takes them) as option groups for a
+ * DropdownSheet: plain actions first, unheaded; then each menu under its
+ * button label, group or label. Menus with one heading share a group.
  */
 export function getActionGroups(actions = []) {
-  const plain = actions.filter((action) => !action.group)
+  const plain = actions.filter((action) => !isMenu(action))
   const groups = plain.length
     ? [{ group: __('Actions'), hideLabel: true, options: plain.map(toOption) }]
     : []
-  for (const action of actions.filter((a) => a.group)) {
-    groups.push({
-      group: action.buttonLabel || action.group,
-      options: (action.options || action.items || []).map(toOption),
-    })
+  for (const action of actions.filter(isMenu)) {
+    const heading = getMenuHeading(action)
+    const options = (action.options || action.items || []).map(toOption)
+    const group = groups.find((g) => !g.hideLabel && g.group === heading)
+    if (group) group.options.push(...options)
+    else groups.push({ group: heading, options })
   }
   return groups
+}
+
+function isMenu(action) {
+  return Boolean(action.group || action.items)
+}
+
+// desktop shows a menu as a button with its buttonLabel, or in the ⋯ menu under its group
+function getMenuHeading(action) {
+  if (action.buttonLabel) return action.buttonLabel
+  return typeof action.group === 'string' ? action.group : action.label
 }
 
 // a script's icon is known only at runtime: it renders from the sprite
@@ -89,7 +141,7 @@ function toOption(action) {
   return {
     label: action.label,
     icon: spriteIcon(action.icon),
-    onClick: () => action.onClick(() => {}),
+    onClick: () => action.onClick?.(() => {}),
   }
 }
 

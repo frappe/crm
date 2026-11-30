@@ -1,6 +1,8 @@
 import {
   getActionGroups,
+  getFormattedText,
   getPhoneLine,
+  getPhoneRowActions,
   getPhoneRowParts,
   getPhoneStatus,
   getPhoneTitle,
@@ -92,6 +94,77 @@ describe('phone row values', () => {
   })
 })
 
+function fail() {
+  throw new Error('script bug')
+}
+
+describe('list script columns on a phone row', () => {
+  const record = {
+    name: 'O-1',
+    title: 'acme',
+    email: 'a@acme.in',
+    status: 'Open',
+  }
+  const columns = [{ key: 'email', type: 'Data' }]
+  const parts = { titleKey: 'title' }
+  const scriptColumns = [
+    { fieldname: 'title', format: (value) => value.toUpperCase() },
+    { fieldname: 'email', format: (value, row) => `${row.name}: ${value}` },
+    { fieldname: 'status', format: (value) => `● ${value}` },
+    { fieldname: 'website', component: {} },
+  ]
+
+  it('formats the title, the line and the status label', () => {
+    expect(getPhoneTitle(record, parts, scriptColumns)).toBe('ACME')
+    expect(getPhoneLine(record, columns, {}, scriptColumns)).toBe(
+      'O-1: a@acme.in',
+    )
+    expect(
+      getPhoneStatus(
+        record,
+        { key: 'status', type: 'Select' },
+        {},
+        scriptColumns,
+      ),
+    ).toEqual({ label: '● Open', theme: 'blue' })
+  })
+
+  it('shows the plain value for a component column or a failing format', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(getFormattedText(scriptColumns, 'website', record)).toBeUndefined()
+    const failing = [{ fieldname: 'email', format: fail }]
+    expect(getPhoneLine(record, columns, {}, failing)).toBe('a@acme.in')
+  })
+})
+
+describe('phone row actions', () => {
+  it('keeps the actions whose condition passes, and hides one that throws', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const onClick = vi.fn()
+    const actions = getPhoneRowActions(
+      [
+        {
+          label: 'Close',
+          icon: 'check',
+          onClick,
+          condition: (row) => row.open,
+        },
+        { label: 'Always', onClick },
+        { label: 'Broken', condition: fail },
+      ],
+      { name: 'O-1', open: false },
+    )
+    expect(actions.map((a) => a.label)).toEqual(['Always'])
+    actions[0].onClick()
+    expect(onClick).toHaveBeenCalledWith({ name: 'O-1', open: false })
+  })
+
+  it('draws a runtime icon from the sprite', () => {
+    const [action] = getPhoneRowActions([{ label: 'Close', icon: 'check' }], {})
+    expect(typeof action.icon).toBe('function')
+  })
+})
+
 describe('header action groups', () => {
   it('puts plain actions first, then one group per action group', () => {
     const run = vi.fn()
@@ -108,6 +181,17 @@ describe('header action groups', () => {
     expect(groups[1].options[0].label).toBe('CSV')
     groups[2].options[0].onClick()
     expect(run).toHaveBeenCalledWith(expect.any(Function))
+  })
+
+  it('heads a menu by its label when it has no group, and merges one heading', () => {
+    const run = vi.fn()
+    const groups = getActionGroups([
+      { label: 'Reports', items: [{ label: 'Weekly', onClick: run }] },
+      { group: 'Reports', items: [{ label: 'Monthly', onClick: run }] },
+    ])
+    expect(groups).toHaveLength(1)
+    expect(groups[0].group).toBe('Reports')
+    expect(groups[0].options.map((o) => o.label)).toEqual(['Weekly', 'Monthly'])
   })
 
   it('has no groups for no actions', () => {
