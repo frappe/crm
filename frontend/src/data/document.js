@@ -2,9 +2,10 @@ import { getScript } from '@/data/script'
 import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { useAttachments } from '@/composables/useAttachments'
-import { showSettings, activeSettingsPage } from '@/composables/settings'
+import { openSettings } from '@/composables/settings'
 import { runSequentially, parseAssignees, sanitizeText } from '@/utils'
 import { findMissingMandatory } from '@/utils/fieldTransforms'
+import { getWritableChanges } from '@/utils/recordPage'
 import {
   CONFIRM_RECIPIENT_CHANGE,
   confirmRecipientChange,
@@ -50,7 +51,18 @@ export function unmarkDocumentAsDeleted(doctype, docname) {
   intentionallyDeletedDocs.delete(`${doctype}:${docname}`)
 }
 
-export function useDocument(doctype, docname, resourceOverrides = {}) {
+/**
+ * `checkModified`: save through crm.api.record.update_record, which refuses a
+ * save when the record changed after it was loaded. The refusal is kept on the
+ * document as `conflict`. A document this call creates does not reload itself
+ * on realtime updates, so unsaved edits are never replaced behind the user's
+ * back; the caller reloads it when nothing is unsaved.
+ */
+export function useDocument(
+  doctype,
+  docname,
+  { checkModified = false, ...resourceOverrides } = {},
+) {
   if (typeof docname === 'number') docname = String(docname)
   const { setupScript, scripts } = getScript(doctype)
   const meta = getMeta(doctype)
@@ -68,7 +80,7 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
     if (docname) {
       documentsCache[doctype][docname] = createDocumentResource(
         {
-          realtime: Boolean(vm?.$socket),
+          realtime: Boolean(vm?.$socket) && !checkModified,
           doctype: doctype,
           name: docname,
           onSuccess: async () => await setupFormScript(),
@@ -153,6 +165,9 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
         // kept so a save resent after the WhatsApp recipient prompt still
         // runs the caller's onSuccess
         _save.submitOptions = args[1]
+        if (documentsCache[doctype][docname].checkModified) {
+          return saveWithModified(args[1])
+        }
         return _originalSubmit.apply(_save, args)
       }
     } else {
@@ -164,10 +179,53 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
     }
   }
 
+  // decided per save: the record may have been cached by another caller first
+  if (checkModified && docname) {
+    documentsCache[doctype][docname].checkModified = true
+  }
+
   function onSaved() {
     triggerOnSave()
     toast.success(__('Document updated successfully'))
     processPendingDeletions()
+  }
+
+  async function saveWithModified({ onSuccess, onError } = {}) {
+    const resource = documentsCache[doctype][docname]
+    const values = getWritableChanges(
+      meta.doctypeMeta.value,
+      resource.doc,
+      resource.originalDoc,
+    )
+    if (!Object.keys(values).length) return resource.doc
+
+    resource.save.loading = true
+    try {
+      await call('crm.api.record.update_record', {
+        doctype,
+        name: docname,
+        values,
+        modified: resource.originalDoc.modified,
+      })
+      resource.conflict = null
+      await resource.reload()
+      onSaved()
+      onSuccess?.(resource.doc)
+      return resource.doc
+    } catch (err) {
+      if (err.exc_type === 'TimestampMismatchError') {
+        resource.conflict = { values }
+      } else {
+        triggerOnError(err)
+        toast.error(
+          err.messages?.[0] ||
+            __('An error occurred while updating the document'),
+        )
+      }
+      onError?.(err)
+    } finally {
+      resource.save.loading = false
+    }
   }
 
   // Goes straight to set_value because a frappe-ui resource cannot add a param.
@@ -213,7 +271,8 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
 
   if (!assigneesCache[doctype][docname || '']) {
     assigneesCache[doctype][docname || ''] = createResource({
-      url: 'crm.api.doc.get_assigned_users',
+      url: 'crm.api.record.get_assignees',
+      method: 'GET',
       cache: `assignees:${doctype}:${docname}`,
       auto: docname ? true : false,
       params: {
@@ -259,10 +318,8 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
 
     helpers.crm = {
       makePhoneCall: makeCall,
-      openSettings: (page) => {
-        showSettings.value = true
-        activeSettingsPage.value = page
-      },
+      // takes a page key or, as before, a page label
+      openSettings,
     }
 
     const controllersArray = await setupScript(

@@ -27,11 +27,7 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import { availabilityStore } from '@/stores/availability'
 import { sessionStore } from '@/stores/session'
 import { usersStore } from '@/stores/users'
-import {
-  showSettings,
-  activeSettingsPage,
-  isMobileView,
-} from '@/composables/settings'
+import { openSettings, closeMobileSidebar } from '@/composables/settings'
 import { Avatar, Dropdown, useColorScheme } from 'frappe-ui'
 import { computed, h } from 'vue'
 
@@ -54,7 +50,6 @@ const menu = computed(() =>
         label: __('My settings'),
         icon: 'lucide-circle-user',
         onClick: openProfileSettings,
-        condition: () => !isMobileView.value,
       },
       themeRow(),
       availabilityRow(),
@@ -71,8 +66,9 @@ const menu = computed(() =>
 )
 
 function openProfileSettings() {
-  activeSettingsPage.value = __('Profile')
-  showSettings.value = true
+  closeMobileSidebar(() => {
+    openSettings('profile')
+  })
 }
 
 // The dot sits in a 16px box so the row's label lines up with the icon rows.

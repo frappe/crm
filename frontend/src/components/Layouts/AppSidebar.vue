@@ -171,6 +171,7 @@ import Icon from '@/components/Icon.vue'
 import PinIcon from '@/components/Icons/PinIcon.vue'
 import UserDropdown from '@/components/UserDropdown.vue'
 import { getNavigationItems } from '@/utils/navigation'
+import { viewRoute } from '@/utils/landingPage'
 import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
 import DealsIcon from '@/components/Icons/DealsIcon.vue'
 import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
@@ -255,18 +256,16 @@ const allViews = computed(() => {
 })
 
 function parseView(views) {
-  return views.map((view) => {
-    return {
-      label: view.label,
-      icon: getIcon(view.route_name, view.icon),
-      key: view.name,
-      to: {
-        name: view.route_name,
-        params: { viewType: view.type || 'list' },
-        query: { view: view.name },
-      },
-    }
-  })
+  return views
+    .filter((view) => viewRoute(view))
+    .map((view) => {
+      return {
+        label: view.label,
+        icon: getIcon(view.route_name, view.icon),
+        key: view.name,
+        to: viewRoute(view),
+      }
+    })
 }
 
 function getIcon(routeName, icon) {
