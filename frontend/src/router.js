@@ -140,8 +140,12 @@ const routes = [
     alias: ['/:slug', '/app/:slug', '/app/:slug/view/:viewType'],
     path: '/:slug/view/:viewType',
     name: 'Generic List',
-    component: () => import('@/pages/GenericPageShell.vue'),
+    component: () => import('@/pages/GenericList.vue'),
     props: (route) => ({ slug: route.params.slug }),
+    // a standard view's filters live in the query; only the open view remounts it
+    meta: {
+      viewKey: (route) => `${route.path}?view=${route.query.view ?? ''}`,
+    },
   },
   {
     alias: '/app/:slug/:name',
@@ -218,8 +222,37 @@ export async function getGenericRouteRedirect(to) {
     })
     return { ...route, query: { ...to.query, ...route.query }, replace: true }
   }
-  if (to.name === 'Generic List' && !to.query.view) {
-    return getListViewRedirect(to, doctype)
+  if (to.name === 'Generic List') {
+    return to.query.view
+      ? getSavedViewRedirect(to, doctype)
+      : getListViewRedirect(to, doctype)
+  }
+}
+
+// Opens a saved view under its own view type; an unknown view drops to the list.
+export async function getSavedViewRedirect(to, doctype) {
+  const { views, reload } = viewsStore()
+  await views.promise
+  const findView = () =>
+    views.data?.find(
+      (v) =>
+        // names are autoincrement numbers; the query holds a string
+        String(v.name) === to.query.view && v.dt === doctype && !v.is_standard,
+    )
+  // the views list may come from the cache, older than a view just shared
+  let view = findView()
+  if (!view) {
+    await reload()
+    view = findView()
+  }
+  const viewType = view?.type || 'list'
+  if (view && to.params.viewType === viewType) return
+  const query = { ...to.query }
+  if (!view) delete query.view
+  return {
+    ...getDoctypeRoute(doctype, null, { viewType }),
+    query,
+    replace: true,
   }
 }
 

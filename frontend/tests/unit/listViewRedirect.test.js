@@ -3,6 +3,8 @@ import router, { getGenericRouteRedirect, getListViewRedirect } from '@/router'
 
 // the views the user can see, as crm.api.views.get_views returns them
 let views = []
+// views the server has that the cached list does not
+let viewsAfterReload = []
 vi.mock('@/stores/views', () => ({
   viewsStore: () => {
     const standardViews = ref({})
@@ -14,6 +16,9 @@ vi.mock('@/stores/views', () => ({
     }
     return {
       views: { promise: Promise.resolve(), data: views },
+      reload: async () => {
+        views.push(...viewsAfterReload)
+      },
       standardViews,
       getDefaultView: (routeName) =>
         (views.length && defaults[routeName]) || null,
@@ -27,6 +32,7 @@ const href = (location) => router.resolve(location).href
 
 beforeEach(() => {
   views = []
+  viewsAfterReload = []
   window.doctype_slugs = {
     'site-visit': 'Site Visit',
     'crm-lead': 'CRM Lead',
@@ -114,6 +120,36 @@ describe('getGenericRouteRedirect', () => {
     expect(href(await getGenericRouteRedirect(resolve('/app/dashboard')))).toBe(
       '/crm/app/dashboard/view/list',
     )
+  })
+
+  it('opens a saved view under its own view type', async () => {
+    views = [{ name: 7, dt: 'Site Visit', type: 'kanban' }]
+    const open = (path) => getGenericRouteRedirect(resolve(path))
+    expect(await open('/site-visit/view/kanban?view=7')).toBeUndefined()
+    expect(href(await open('/site-visit/view/list?view=7&x=1'))).toBe(
+      '/crm/site-visit/view/kanban?view=7&x=1',
+    )
+    expect(href(await open('/site-visit/view/foo?view=7'))).toBe(
+      '/crm/site-visit/view/kanban?view=7',
+    )
+  })
+
+  it('finds a saved view newer than the cached list', async () => {
+    viewsAfterReload = [{ name: 9, dt: 'Site Visit', type: 'list' }]
+    expect(
+      await getGenericRouteRedirect(resolve('/site-visit/view/list?view=9')),
+    ).toBeUndefined()
+  })
+
+  it('drops an unknown saved view to the list', async () => {
+    views = [{ name: 'v8', dt: 'CRM Lead', type: 'list' }]
+    expect(
+      href(
+        await getGenericRouteRedirect(
+          resolve('/site-visit/view/foo?view=v8&x=1'),
+        ),
+      ),
+    ).toBe('/crm/site-visit/view/list?x=1')
   })
 
   it('sends the generic URL of a built-in doctype to its own page', async () => {
