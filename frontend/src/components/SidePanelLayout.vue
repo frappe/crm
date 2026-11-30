@@ -67,10 +67,15 @@
                     field.read_only &&
                     !CONTROL_WHEN_READ_ONLY.includes(field.fieldtype)
                   "
-                  class="truncate px-2 leading-7 text-ink-gray-8"
+                  class="px-2 text-ink-gray-8"
+                  :class="
+                    isTextareaField(field)
+                      ? 'line-clamp-6 whitespace-pre-wrap break-words py-1 leading-5'
+                      : 'truncate leading-7'
+                  "
                 >
                   <Tooltip :text="__(field.tooltip)">
-                    <span>{{ displayValue(field) }}</span>
+                    <span>{{ readOnlyText(field) }}</span>
                   </Tooltip>
                 </div>
                 <PrimaryDropdown
@@ -254,7 +259,7 @@
                 <Rating
                   v-else-if="field.fieldtype === 'Rating'"
                   class="px-2"
-                  size="md"
+                  size="sm"
                   :step="0.5"
                   :modelValue="(doc[field.fieldname] || 0) * ratingMax(field)"
                   :max="ratingMax(field)"
@@ -288,7 +293,12 @@
                   variant="ghost"
                   :fixed-menu="false"
                   :bubble-menu="true"
-                  editorClass="w-full !min-h-[38px] !h-[38px] ml-1"
+                  :editorClass="
+                    [
+                      'w-full !min-h-7 !h-auto !px-2 !py-1',
+                      field.read_only ? '!opacity-100' : '',
+                    ].join(' ')
+                  "
                   :value="doc[field.fieldname]"
                   :placeholder="field.placeholder"
                   :disabled="Boolean(field.read_only)"
@@ -410,10 +420,6 @@ const openSections = reactive({})
 const FULL_WIDTH = ['Button', 'HTML']
 // These keep their control when read-only; any other read-only field shows its value as text.
 const CONTROL_WHEN_READ_ONLY = [
-  'Int',
-  'Float',
-  'Currency',
-  'Percent',
   'Check',
   'Dropdown',
   'Duration',
@@ -467,6 +473,21 @@ function displayValue(field) {
   if (!['Link', 'Dynamic Link'].includes(field.fieldtype))
     return doc.value[field.fieldname]
   return getLinkTitle(linkTitles.data, field, doc.value)
+}
+
+// How a read-only value reads: as its editable control shows it.
+const READ_ONLY_FORMATS = {
+  Currency: (field) => getFormattedCurrency(field.fieldname, doc.value),
+  Float: (field) => getFormattedFloat(field.fieldname, doc.value),
+  Percent: (field) => getFormattedPercent(field.fieldname, doc.value),
+  Date: (field) => getFormat(doc.value[field.fieldname], '', true),
+  Datetime: (field) => getFormat(doc.value[field.fieldname], '', true, true),
+}
+
+function readOnlyText(field) {
+  const value = doc.value[field.fieldname]
+  if (value == null || value === '') return ''
+  return READ_ONLY_FORMATS[field.fieldtype]?.(field) ?? displayValue(field)
 }
 
 const _sections = computed(() => {

@@ -13,9 +13,11 @@
   />
   <div
     v-else
-    class="line-clamp-6 min-h-7 whitespace-pre-wrap break-words px-2 py-1 text-base leading-5"
+    class="min-h-7 px-2 py-1 text-base leading-5"
     :class="[
-      modelValue ? 'text-ink-gray-8' : 'text-ink-gray-4',
+      modelValue
+        ? 'line-clamp-6 whitespace-pre-wrap break-words text-ink-gray-8'
+        : 'truncate text-ink-gray-4',
       disabled ? '' : 'cursor-pointer',
     ]"
     :tabindex="disabled ? undefined : 0"
