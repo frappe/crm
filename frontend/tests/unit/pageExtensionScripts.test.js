@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { nextTick, reactive } from 'vue'
 
 // one list resource per getScript call, keyed by view, as CRM Form Script rows load
 const listResources = {}
@@ -12,12 +12,19 @@ vi.mock('frappe-ui', () => ({
       fetch: vi.fn(),
     }
   },
+  createResource: vi.fn(),
   call: vi.fn(),
   toast: { error: vi.fn() },
 }))
+const makeCall = vi.fn()
 vi.mock('@/stores/global', () => ({
-  globalStore: () => ({ $dialog: vi.fn(), $socket: {} }),
+  globalStore: () => ({ $dialog: vi.fn(), $socket: {}, makeCall }),
 }))
+const openSettings = vi.fn()
+vi.mock('@/composables/settings', () => ({ openSettings }))
+// Quick Entry
+const createDocument = vi.fn()
+vi.mock('@/composables/document', () => ({ createDocument }))
 vi.mock('@/stores/meta', () => ({ getMeta: () => ({ doctypesMeta: {} }) }))
 vi.mock('@/router', () => ({
   default: {
@@ -32,7 +39,8 @@ vi.mock('@/utils/renderFieldLayoutDialog', () => ({
 }))
 
 const { getScript, getFileScriptLoader } = await import('@/data/script')
-const { useListScript } = await import('@/data/listScript')
+const { useListCreate, useListScript } = await import('@/data/listScript')
+const { useLinkedListCreate } = await import('@/data/linkedList')
 const { setupCustomizations, setupListCustomizations } = await import('@/utils')
 
 // a doctype CRM has no code for
@@ -136,6 +144,125 @@ describe('list controller on a generic doctype', () => {
     expect(context.create({ a: 1 })).toEqual({ a: 1 })
     context.bulkActions[0].onClick()
     expect(list.reload).toHaveBeenCalled()
+  })
+})
+
+describe('helpers on a list controller', () => {
+  it('get crm.makePhoneCall and crm.openSettings, as a record controller does', async () => {
+    const context = useListScript(DOCTYPE, reactive({}))
+    loadRows('List', [
+      `class ProjectBrief {
+        onRender() {
+          this.header = [
+            { label: 'Call', onClick: () => this.crm.makePhoneCall('+911234') },
+            { label: 'Settings', onClick: () => this.crm.openSettings('email-templates') },
+          ]
+        }
+      }`,
+    ])
+    await context.ready
+    context.actions.forEach((action) => action.onClick())
+    expect(makeCall).toHaveBeenCalledWith('+911234')
+    expect(openSettings).toHaveBeenCalledWith('email-templates')
+  })
+})
+
+describe('a list create', () => {
+  beforeEach(() => createDocument.mockClear())
+
+  it('waits for the scripts, then calls their create with the defaults', async () => {
+    const script = useListScript(DOCTYPE, reactive({}))
+    const { create } = useListCreate(DOCTYPE, script, vi.fn())
+    // clicked before the rows load
+    const created = create({ status: 'Open' })
+    loadRows('List', [
+      `class ProjectBrief { onLoad() { this.create = (values) => ({ made: values }) } }`,
+    ])
+    expect(await created).toEqual({ made: { status: 'Open' } })
+    expect(createDocument).not.toHaveBeenCalled()
+  })
+
+  it("opens the scripts' dialog with the defaults", async () => {
+    const component = { name: 'NewBrief' }
+    const script = reactive({
+      ready: null,
+      create: { component, props: { a: 1 } },
+    })
+    const { create, dialog } = useListCreate(DOCTYPE, script, vi.fn())
+    await create({ status: 'Won' })
+    expect(dialog).toMatchObject({
+      show: true,
+      defaults: { status: 'Won' },
+      props: { a: 1 },
+    })
+    expect(dialog.component.name).toBe('NewBrief')
+    expect(createDocument).not.toHaveBeenCalled()
+  })
+
+  it('opens Quick Entry when the scripts set no create', async () => {
+    const onCreated = vi.fn()
+    const { create } = useListCreate(
+      DOCTYPE,
+      reactive({ create: null }),
+      onCreated,
+    )
+    await create({ status: 'Lost' })
+    expect(createDocument).toHaveBeenCalledWith(
+      DOCTYPE,
+      { status: 'Lost' },
+      null,
+      onCreated,
+    )
+  })
+})
+
+describe("a linkedList tab's create", () => {
+  const LINK = { doctype: DOCTYPE, fieldname: 'organization', value: 'Acme' }
+  const linkedList = () => ({ resource: { data: null, reload: vi.fn() } })
+
+  beforeEach(() => createDocument.mockClear())
+
+  it("calls the linked doctype's list create with the link, then reloads", async () => {
+    const list = linkedList()
+    const { create } = useLinkedListCreate(LINK, list)
+    loadRows('List', [
+      `class ProjectBrief { onLoad() { this.create = (values) => { window.linkedValues = values } } }`,
+    ])
+    await create()
+    expect(window.linkedValues).toEqual({ organization: 'Acme' })
+    expect(list.resource.reload).toHaveBeenCalledOnce()
+    expect(createDocument).not.toHaveBeenCalled()
+  })
+
+  it('opens Quick Entry with the link when the linked doctype sets no create', async () => {
+    const list = linkedList()
+    // rows stay loaded per doctype, so one with none of its own
+    const { create } = useLinkedListCreate(
+      { ...LINK, doctype: 'Plain Brief' },
+      list,
+    )
+    listResources.List.onSuccess([])
+    await create()
+    const [doctype, values, , onCreated] = createDocument.mock.calls[0]
+    expect([doctype, values]).toEqual(['Plain Brief', { organization: 'Acme' }])
+    onCreated({ name: 'PB-2' })
+    expect(list.resource.reload).toHaveBeenCalledOnce()
+  })
+
+  it("reloads when the linked doctype's create dialog closes", async () => {
+    const list = linkedList()
+    const { create, dialog } = useLinkedListCreate(LINK, list)
+    loadRows('List', [
+      `class ProjectBrief { onLoad() { this.create = { component: { name: 'NewBrief' } } } }`,
+    ])
+    await create()
+    expect(dialog).toMatchObject({
+      show: true,
+      defaults: { organization: 'Acme' },
+    })
+    dialog.show = false
+    await nextTick()
+    expect(list.resource.reload).toHaveBeenCalledOnce()
   })
 })
 

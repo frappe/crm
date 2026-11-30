@@ -80,7 +80,8 @@ const props = defineProps({
   /**
    * groupConnections' `[{ doctype, records }]`. A group may also carry its
    * `total`, a `loadMore()`, the `newValues` that link a new record here and
-   * `canCreate` from its list response (else create permission is asked).
+   * `canCreate` from its list response (else create permission is asked),
+   * and a `create()` that replaces Quick Entry.
    */
   groups: { type: Array, required: true },
   /** This record, for the link "+ New" fills when a group has no `newValues`. */
@@ -114,6 +115,7 @@ function getNewValues({ doctype, newValues, canCreate }) {
 }
 
 function create(group) {
+  if (group.create) return group.create()
   createDocument(group.doctype, getNewValues(group), null, () =>
     emit('created'),
   )

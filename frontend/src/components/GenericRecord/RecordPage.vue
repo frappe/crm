@@ -45,6 +45,7 @@
     :meta="meta"
     :title="title"
     :tabs="tabs"
+    :areTabsReady="areTabsReady"
     :panelSections="panelSections"
     :lockReason="lockReason"
     :canEmail="hasEmail(meta)"
@@ -93,7 +94,12 @@
       :name="name"
     />
     <div class="flex min-h-0 flex-1">
+      <!-- held until the scripts ran, so their tabs and tabOrder never make the tabs jump -->
+      <div v-if="!areTabsReady" class="flex-1">
+        <div class="h-[45px] border-b" />
+      </div>
       <Tabs
+        v-else
         v-model="activeTab"
         as="div"
         :tabs="tabs"
@@ -328,6 +334,7 @@ const connections = computed(() =>
   groupConnections(linkedRecords.data || [], getDoctypeRoute),
 )
 
+const areTabsReady = computed(() => Boolean(document.scriptsLoaded))
 // the first tab, Activity unless a script's tabOrder moved another ahead, until the user picks one
 const pickedTab = ref(null)
 const activeTab = computed({
