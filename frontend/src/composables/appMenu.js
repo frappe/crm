@@ -1,8 +1,7 @@
 import FrappeCloudIcon from '@/components/Icons/FrappeCloudIcon.vue'
 import AppsIcon from '@/components/Icons/AppsIcon.vue'
 import {
-  showSettings,
-  activeSettingsPage,
+  openSettings,
   isMobileView,
   closeMobileSidebar,
 } from '@/composables/settings'
@@ -163,8 +162,7 @@ export function safeRoute(route) {
 // On a phone Settings opens on its list of pages, once the drawer has let go of focus.
 function openGeneralSettings() {
   closeMobileSidebar(() => {
-    activeSettingsPage.value = isPhone.value ? '' : __('General')
-    showSettings.value = true
+    openSettings(isPhone.value ? '' : 'general')
   })
 }
 

@@ -2,6 +2,7 @@ import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDebounceFn, useStorage } from '@vueuse/core'
 import { parseActivityHash } from '@/utils/activityHash'
+import { isSettingsHash } from '@/utils/settingsHash'
 
 export function useActiveTabManager(tabs, storageKey) {
   const lastVisitedTab = useStorage(storageKey, 'activity')
@@ -18,7 +19,8 @@ export function useActiveTabManager(tabs, storageKey) {
   }, 300)
 
   function setActiveTabInUrl(tabName) {
-    if (getActiveTabFromUrl() === tabName) return
+    // Settings holds the hash while it is open; Back restores the tab's
+    if (getActiveTabFromUrl() === tabName || isSettingsHash(route.hash)) return
     router.push({ ...route, hash: '#' + tabName })
   }
 
@@ -60,9 +62,9 @@ export function useActiveTabManager(tabs, storageKey) {
   watch(
     () => route.hash,
     (tabValue) => {
-      if (!tabValue) return
-
       let tabName = parseActivityHash(tabValue).tab
+      if (!tabName) return
+
       if (!hasTab(tabName)) tabName = firstTab()
 
       if (tabName) preserveLastVisitedTab(tabName)

@@ -8,6 +8,9 @@ from crm.api.generic_pages import check_doctype_opens
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_permlevel_access
 
 TIMELINE_METHOD = "frappe.desk.form.activity.get_activity_timeline"
+# frappe/frappe#48519: Frappe's timeline calls the controller's get_additional_activities itself;
+# drop CRM's call once every supported Frappe version has it
+FRAPPE_ADDS_CONTROLLER_ACTIVITIES = hasattr(frappe.desk.form.activity, "get_controller_activities")
 
 
 @frappe.whitelist(methods=["GET"])
@@ -45,9 +48,7 @@ def get_activities(
 		name=name,
 		visible_types=visible_types,
 	)
-	if rows := get_controller_activities(
-		frappe.get_doc(doctype, name), timeline["activities"], visible_types
-	):
+	if rows := get_controller_activities(doctype, name, timeline["activities"], visible_types):
 		timeline["activities"] = sorted(
 			timeline["activities"] + rows, key=lambda row: (row.get("timestamp") or "", row["key"])
 		)
@@ -185,11 +186,14 @@ def delete_records(doctype: str, names: list[str | int], delete_linked: bool = F
 		delete_bulk(doctype, names)
 
 
-def get_controller_activities(doc, activities: list[dict], visible_types) -> list[dict]:
+def get_controller_activities(doctype, name, activities: list[dict], visible_types) -> list[dict]:
 	"""The controller's extra timeline rows that Frappe did not return and the caller asked for."""
+	if FRAPPE_ADDS_CONTROLLER_ACTIVITIES:
+		return []
+	doc = frappe.get_doc(doctype, name)
 	if not hasattr(doc, "get_additional_activities"):
 		return []
-	# once Frappe's timeline calls the controller itself, its rows come back already
+	# an app's override of Frappe's timeline may return some of the rows already
 	known_keys = {row["key"] for row in activities}
 	visible, _ = parse_visible_types(visible_types)
 	return [
