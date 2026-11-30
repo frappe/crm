@@ -228,7 +228,7 @@ export function useGenericViewMenu({
 
   function createView() {
     openModal(
-      { ...view.getViewPayload(), name: '', label: '', icon: '' },
+      { ...view.getNewViewPayload(), name: '', label: '', icon: '' },
       'create',
     )
   }
