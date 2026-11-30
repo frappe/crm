@@ -5,6 +5,13 @@ from frappe.desk.form.assign_to import set_status
 from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
 
 from crm.api.generic_pages import check_doctype_opens
+
+try:
+	from frappe.desk.link_title import get_doc_link_titles
+except ImportError:  # Frappe 15 and 16
+	from frappe.desk.form.load import get_title_values_for_link_and_dynamic_link_fields
+
+	get_doc_link_titles = None
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_permlevel_access
 
 TIMELINE_METHOD = "frappe.desk.form.activity.get_activity_timeline"
@@ -99,6 +106,23 @@ def mark_as_seen(doctype: str, name: str | int) -> None:
 	doc.check_permission("read")
 	doc.add_seen()
 	doc.add_viewed()
+
+
+@frappe.whitelist(methods=["GET"])
+def get_link_titles(doctype: str, name: str | int) -> dict[str, str]:
+	"""Return the titles of the records that a record's Link fields point to.
+
+	Dynamic Link fields count too. Keys are "<doctype>::<name>", as in Frappe's _link_titles.
+	Only linked doctypes with "Show Title in Link Fields" on are included, and only when
+	the title is set.
+	doctype: the record's DocType.
+	name: the record's name.
+	"""
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	# as Frappe's form load does: a field the user cannot read sends no title
+	doc.apply_fieldlevel_read_permissions()
+	return get_record_link_titles(doc)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -230,6 +254,15 @@ def unlink_records_linked_to(doctype, name, delete_linked):
 			)
 	except Exception as e:
 		frappe.log_error(f"Error processing linked docs for {doctype} {name}: {e!s}", "Bulk Delete Error")
+
+
+def get_record_link_titles(doc) -> dict[str, str]:
+	"""Titles of the records `doc`'s own Link and Dynamic Link fields point to, child rows left out."""
+	if get_doc_link_titles:
+		titles = get_doc_link_titles(doc, with_children=False)
+	else:
+		titles = get_title_values_for_link_and_dynamic_link_fields(doc)
+	return {key: title for key, title in titles.items() if title}
 
 
 def get_open_assignees(doctype, name, default_assigned_to=None):
