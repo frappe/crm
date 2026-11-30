@@ -1,0 +1,112 @@
+import { getCell } from '@/utils/genericList'
+
+const TIMESTAMP_KEYS = ['modified', 'creation']
+const STATUS_KEYS = ['status', 'workflow_state', 'docstatus']
+// values a one-line summary cannot show
+const NOT_IN_LINE_TYPES = ['Check', 'Rating', 'Text Editor', 'HTML Editor']
+const STATUS_THEMES = {
+  green: ['completed', 'closed', 'converted', 'won', 'active', 'paid'],
+  red: ['cancelled', 'lost', 'rejected', 'overdue', 'blocked', 'expired'],
+  orange: ['pending', 'pending review', 'on hold', 'hold', 'replied'],
+  blue: ['open', 'working', 'in progress', 'interested', 'opportunity'],
+}
+
+/**
+ * How a phone row reads a view's columns: the title, two columns on one line,
+ * then status and time on the right. The title is the meta's title field (or
+ * the name), so a Name column never repeats it.
+ */
+export function getPhoneRowParts(columns = [], meta = null) {
+  const titleKey = meta?.title_field || 'name'
+  const status =
+    STATUS_KEYS.map((key) => columns.find((c) => c.key === key)).find(
+      Boolean,
+    ) || (meta?.is_submittable ? { key: 'docstatus', type: 'Docstatus' } : null)
+  const time = columns.find((c) => TIMESTAMP_KEYS.includes(c.key)) || null
+  const shown = [titleKey, 'name', status?.key, time?.key, '_liked_by']
+  const line = columns
+    .filter(
+      (c) => !shown.includes(c.key) && !NOT_IN_LINE_TYPES.includes(c.type),
+    )
+    .slice(0, 2)
+  return { titleKey, status, time, line }
+}
+
+/** The row's title: its title field, else its name. */
+export function getPhoneTitle(record, parts) {
+  return record[parts.titleKey] || record.name
+}
+
+/** The line under the title: the two columns' shown values, joined. */
+export function getPhoneLine(record, columns, options = {}) {
+  return columns
+    .map((column) => getCell(column, record, options).label)
+    .filter((label) => label !== '' && label != null)
+    .join(' · ')
+}
+
+/** The status badge's label and theme, or null for a record with no status. */
+export function getPhoneStatus(record, column, options = {}) {
+  if (!column) return null
+  const cell = getCell(column, record, options)
+  if (!cell.label) return null
+  return {
+    label: String(cell.label),
+    theme: cell.theme || getStatusTheme(cell.label),
+  }
+}
+
+/** A Select status's badge color from common words; others stay gray. */
+export function getStatusTheme(label = '') {
+  const word = String(label).toLowerCase()
+  const theme = Object.keys(STATUS_THEMES).find((key) =>
+    STATUS_THEMES[key].includes(word),
+  )
+  return theme || 'gray'
+}
+
+/**
+ * Custom list actions (as CustomActions takes them) as option groups for a
+ * DropdownSheet: plain actions first, then one group per action group.
+ */
+export function getActionGroups(actions = []) {
+  const plain = actions.filter((action) => !action.group)
+  const groups = plain.length
+    ? [{ group: __('Actions'), hideLabel: true, options: plain.map(toOption) }]
+    : []
+  for (const action of actions.filter((a) => a.group)) {
+    groups.push({
+      group: action.buttonLabel || action.group,
+      options: (action.options || action.items || []).map(toOption),
+    })
+  }
+  return groups
+}
+
+function toOption(action) {
+  return {
+    label: action.label,
+    icon: action.icon,
+    onClick: () => action.onClick(() => {}),
+  }
+}
+
+/** The kanban stage a card moves to, with the stages' records moved too. */
+export function moveKanbanCard(stages, name, to) {
+  const from = stages.find((stage) =>
+    stage.data.some((record) => record.name === name),
+  )
+  const target = stages.find((stage) => stage.column.name === to)
+  if (!from || !target || from === target) return false
+  const record = from.data.find((r) => r.name === name)
+  from.data = from.data.filter((r) => r.name !== name)
+  target.data = [record, ...target.data]
+  shiftCount(from.column, -1)
+  shiftCount(target.column, 1)
+  return true
+}
+
+function shiftCount(column, by) {
+  column.count = (column.count || 0) + by
+  column.all_count = (column.all_count || 0) + by
+}
