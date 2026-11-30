@@ -643,20 +643,25 @@ def hold_google_sync(doc, method=None):
 
 
 def link_participants(doc, method=None):
-	"""Event before_validate: link typed-in attendees to their contact, else the event's record, else the event."""
+	"""Event before_validate: link each typed-in attendee to the Contact with that email, made if missing."""
 	for participant in doc.get("event_participants") or []:
 		if participant.reference_docname or not participant.email:
 			continue
-		contact = frappe.db.get_value(
+		participant.reference_doctype = "Contact"
+		participant.reference_docname = frappe.db.get_value(
 			"Contact Email", {"email_id": participant.email, "parenttype": "Contact"}, "parent"
-		)
-		if contact:
-			participant.reference_doctype, participant.reference_docname = "Contact", contact
-		elif doc.reference_doctype and doc.reference_docname:
-			participant.reference_doctype = doc.reference_doctype
-			participant.reference_docname = doc.reference_docname
-		else:
-			participant.reference_doctype, participant.reference_docname = "Event", doc.name
+		) or attendee_contact(participant.email)
+
+
+def attendee_contact(email: str) -> str:
+	contact = frappe.get_doc(
+		{
+			"doctype": "Contact",
+			"first_name": email.split("@")[0] or email,
+			"email_ids": [{"email_id": email, "is_primary": 1}],
+		}
+	).insert()
+	return contact.name
 
 
 def push_to_google(doc, method=None):
