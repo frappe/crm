@@ -1,6 +1,8 @@
 // The generic list page's view state as CRM stores and sends it.
 // Filters travel as CRM's dict: {fieldname: value} or {fieldname: [operator, value]}.
 
+import { getTitleKey } from '@/utils/genericList'
+
 const RESERVED_QUERY_KEYS = ['view']
 const LIKE_OPERATORS = ['LIKE', 'NOT LIKE']
 export const PAGE_SIZES = [20, 50, 100, 500]
@@ -61,7 +63,7 @@ export function getQueryFilters(query = {}) {
   const filters = {}
   for (const [key, raw] of Object.entries(query)) {
     if (RESERVED_QUERY_KEYS.includes(key) || typeof raw !== 'string') continue
-    filters[key] = raw.startsWith('[') ? parseJson(raw) ?? raw : raw
+    filters[key] = raw.startsWith('[') ? (parseJson(raw) ?? raw) : raw
   }
   return filters
 }
@@ -181,7 +183,8 @@ export function getGroupByField(records = [], field) {
 /** The fields cells need beyond the columns: title, image and docstatus. */
 export function getExtraFields(meta) {
   if (!meta) return []
-  const fields = [meta.title_field, meta.image_field]
+  const titleKey = getTitleKey(meta)
+  const fields = [titleKey !== 'name' && titleKey, meta.image_field]
   if (meta.is_submittable) fields.push('docstatus')
   return fields.filter(Boolean)
 }
