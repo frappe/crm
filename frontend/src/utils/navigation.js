@@ -10,6 +10,7 @@ import LucideHouse from '~icons/lucide/house'
 import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
 import router from '@/router'
 import { BUILT_IN_PAGES, getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { viewRoute } from '@/utils/landingPage'
 
 export const navigationItems = [
   {
@@ -54,6 +55,7 @@ export function getNavigationItems({ mobile = false } = {}) {
 }
 
 export const DOCTYPE_ICON = 'table'
+export const VIEW_ICON = 'list-filter'
 
 /** DocTypes a built-in page already opens, with that page's label. A sidebar row cannot open them. */
 export const BUILT_IN_DOCTYPES = Object.fromEntries(
@@ -75,14 +77,24 @@ export function doctypeLinkKey(doctype) {
   return `doctype:${doctype}`
 }
 
+/** The icon a View row draws with no icon of its own: the view's, else its page's. */
+export function viewIcon(view) {
+  const page = navigationItems.find((entry) => entry.route === view?.route_name)
+  return view?.icon || page?.icon || VIEW_ICON
+}
+
 /**
  * The merged sidebar as the main list and its sections. `items` come from
  * `crm.api.sidebar.get_sidebar`, already filtered for the user: a flat list where
  * a section's rows follow it with `child: 1`. Main list rows draw above every
  * section. A built-in page also needs its route and, on mobile, must not be
- * desktop only.
+ * desktop only. `getView` finds a saved view by name for a View row; a view it
+ * does not know, or one with no route, draws nothing.
  */
-export function getSidebarLayout(items, { mobile = false } = {}) {
+export function getSidebarLayout(
+  items,
+  { mobile = false, getView = () => null } = {},
+) {
   const main = []
   const sections = []
   for (const item of items) {
@@ -90,7 +102,8 @@ export function getSidebarLayout(items, { mobile = false } = {}) {
       sections.push(sidebarSection(item))
       continue
     }
-    const link = sidebarLink(item, mobile)
+    const link =
+      item.type === 'View' ? viewLink(item, getView) : sidebarLink(item, mobile)
     if (!link) continue
     const list = item.child && sections.length ? sections.at(-1).links : main
     list.push(link)
@@ -121,6 +134,20 @@ function sidebarLink(item, mobile) {
     key: doctypeLinkKey(item.link_to),
     label: item.label || item.link_to,
     icon: item.icon || DOCTYPE_ICON,
+    to,
+  }
+}
+
+/** A saved view's row; its key is the view's name, what `?view=` holds on its page. */
+function viewLink(item, getView) {
+  const view =
+    item.link_type === 'CRM View Settings' ? getView(item.link_to) : null
+  const to = view && viewRoute(view)
+  if (!to) return null
+  return {
+    key: String(view.name),
+    label: item.label || view.label,
+    icon: item.icon || viewIcon(view),
     to,
   }
 }

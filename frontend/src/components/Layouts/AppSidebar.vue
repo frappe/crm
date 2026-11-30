@@ -217,7 +217,7 @@ const props = defineProps({
 
 const route = useRoute()
 
-const { getPinnedViews, getPublicViews } = viewsStore()
+const { getPinnedViews, getPublicViews, getView } = viewsStore()
 const { toggle: toggleNotificationPanel } = notificationsStore()
 
 const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
@@ -233,6 +233,7 @@ const showFlow = hasFlowLauncher()
 const allViews = computed(() => {
   const { main, sections } = getSidebarLayout(sidebarItems.value, {
     mobile: props.mobile,
+    getView,
   })
   const filledFrom = {
     public_views: () => parseView(getPublicViews()),

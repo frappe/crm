@@ -6,6 +6,7 @@ vi.mock('@/router', () => ({
 
 import {
   add,
+  addableViews,
   doctypeRefusal,
   drop,
   fromLayer,
@@ -19,6 +20,7 @@ import {
   toggleHidden,
   toPayload,
   update,
+  viewRefusal,
 } from '@/components/CustomizeSidebar/rows'
 import {
   BUILT_IN_DOCTYPES,
@@ -338,5 +340,71 @@ describe('Sidebar layout', () => {
       },
     ])
     delete window.doctype_slugs
+  })
+})
+
+describe('Saved view rows', () => {
+  const views = [
+    { name: 1, label: 'Hot leads', dt: 'CRM Lead', public: 1, user: '' },
+    {
+      name: 2,
+      label: 'My deals',
+      dt: 'CRM Deal',
+      public: 0,
+      user: 'ana@x.com',
+    },
+    { name: 3, label: 'Bo deals', dt: 'CRM Deal', public: 0, user: 'bo@x.com' },
+    { name: 4, label: 'Leads', dt: 'CRM Lead', public: 1, is_standard: 1 },
+  ]
+  const names = (list) => list.map((view) => view.name)
+
+  it("offers public views to Everyone, and the user's own too under Just me", () => {
+    expect(names(addableViews(views, 'site', 'ana@x.com'))).toEqual([1])
+    expect(names(addableViews(views, 'user', 'ana@x.com'))).toEqual([1, 2])
+    expect(addableViews(undefined, 'user', 'ana@x.com')).toEqual([])
+  })
+
+  it('refuses a view a row already opens', () => {
+    const row = {
+      key: 'View|CRM View Settings|1||',
+      type: 'View',
+      link_type: 'CRM View Settings',
+      link_to: '1',
+      label: 'Hot',
+    }
+    expect(viewRefusal([...ROWS, row], views[0])).toBe(
+      'Hot leads is already in the sidebar, as Hot.',
+    )
+    expect(
+      viewRefusal([...ROWS, { ...row, label: 'Hot leads' }], views[0]),
+    ).toBe('Hot leads is already in the sidebar.')
+    expect(viewRefusal(ROWS, views[0])).toBeNull()
+  })
+
+  it('draws a View row as a link to its view, and drops one whose view is unknown', () => {
+    const row = (name, extra = {}) => ({
+      key: `View|CRM View Settings|${name}||`,
+      type: 'View',
+      link_type: 'CRM View Settings',
+      link_to: String(name),
+      label: '',
+      ...extra,
+    })
+    const byName = { 1: { ...views[0], route_name: 'Leads', type: 'list' } }
+    const { main } = getSidebarLayout([row(1), row(9)], {
+      getView: (name) => byName[name],
+    })
+    expect(main).toEqual([
+      {
+        key: '1',
+        label: 'Hot leads',
+        icon: navigationItems.find((item) => item.route === 'Leads').icon,
+        to: { name: 'Leads', params: { viewType: 'list' }, query: { view: 1 } },
+      },
+    ])
+    const renamed = getSidebarLayout([row(1, { label: 'Hot', icon: 'star' })], {
+      getView: (name) => byName[name],
+    }).main[0]
+    expect([renamed.label, renamed.icon]).toEqual(['Hot', 'star'])
   })
 })

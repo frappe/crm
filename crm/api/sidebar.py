@@ -12,10 +12,12 @@ def get_sidebar() -> list[dict]:
 	"""Return the CRM sidebar rows the current user sees, in the order they draw.
 
 	The rows are the shipped "Frappe CRM" sidebar, then the site's layer, then the user's own.
-	Hidden rows, the rows of a hidden section and DocTypes the user cannot read are left out.
-	Each row has key, type ("CRM Page", "View Section", "Section Break" or "Link"), label,
+	Hidden rows, the rows of a hidden section, DocTypes the user cannot read and saved views the
+	user cannot open are left out.
+	Each row has key, type ("CRM Page", "View Section", "Section Break", "Link" or "View"), label,
 	icon, link_type, link_to, child (1 for a row in the section above it), collapsible and
 	keep_closed. A section is a "Section Break" row followed by its rows with child 1.
+	A "View" row opens a saved view: link_type is "CRM View Settings" and link_to the view's name.
 	"""
 	check_crm_user()
 	return sidebar.get_items()
@@ -31,7 +33,7 @@ def get_sidebar_layer(layer: Literal["user", "site"] = "user") -> dict:
 	included with hidden 1, and added 1 on rows this layer added), `below` (the same sidebar
 	without this layer), `modified` (the layer's stamp, "" when it has none), `item_types` (the
 	types a row can be added as) and, for "user", `site_modified`. Rows of `items` and `below`
-	for a DocType the user cannot read carry no_access 1.
+	for a DocType the user cannot read, or a saved view the user cannot open, carry no_access 1.
 	"""
 	check_crm_user()
 	return sidebar.get_layer(layer)
