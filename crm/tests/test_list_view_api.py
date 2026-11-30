@@ -154,7 +154,10 @@ class TestListViewCommentCount(IntegrationTestCase):
 		result = list_view.get_list_view(
 			"ToDo",
 			filters={"name": todo.name},
-			columns=[{"key": "description", "label": "Description"}, {"key": "_comments", "label": "Comments"}],
+			columns=[
+				{"key": "description", "label": "Description"},
+				{"key": "_comments", "label": "Comments"},
+			],
 		)
 		self.assertEqual(result["records"][0]["_comment_count"], 2)
 
