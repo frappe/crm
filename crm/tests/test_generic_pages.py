@@ -1,0 +1,143 @@
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from crm.api import list_view, record
+from crm.api.generic_pages import (
+	check_doctype_opens,
+	clear_doctype_slugs,
+	get_doctype_slugs,
+	get_openable_doctypes,
+)
+from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
+	create,
+	create_or_update_standard_view,
+	update,
+)
+from crm.tests import load_crm_user_test_records
+from crm.tests.test_search_sqlite import SALES_USER
+
+# a Sales User reads ToDo but not Role
+READABLE, UNREADABLE = "ToDo", "Role"
+SINGLE, CHILD_TABLE = "FCRM Settings", "CRM Products"
+
+
+class TestGenericPages(IntegrationTestCase):
+	"""One reach rule decides which doctypes open, for the routes and the generic APIs alike."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		load_crm_user_test_records()
+
+	def setUp(self):
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_openable_doctypes_leave_out_singles_child_tables_and_virtual_doctypes(self):
+		doctypes = get_openable_doctypes()
+
+		for doctype in (READABLE, "CRM Lead", "CRM Organization"):
+			self.assertIn(doctype, doctypes)
+		for doctype in (SINGLE, CHILD_TABLE, *virtual_doctypes()):
+			self.assertNotIn(doctype, doctypes)
+
+	def test_openable_doctypes_are_oldest_first(self):
+		created = [frappe.db.get_value("DocType", name, "creation") for name in get_openable_doctypes()]
+		self.assertEqual(created, sorted(created))
+
+	def test_slug_is_lowercase_with_hyphens(self):
+		slugs = get_doctype_slugs()
+
+		self.assertEqual(slugs["todo"], "ToDo")
+		self.assertEqual(slugs["crm-lead"], "CRM Lead")
+		self.assertNotIn("fcrm-settings", slugs)
+
+	def test_first_created_doctype_keeps_a_shared_slug(self):
+		older = next(name for name in get_openable_doctypes() if " " in name)
+		newer = make_doctype(older.replace(" ", "-"))
+		self.addCleanup(clear_doctype_slugs)
+		self.addCleanup(frappe.db.delete, "DocType", newer)
+
+		self.assertIn(newer, get_openable_doctypes())
+		self.assertEqual(get_doctype_slugs()[older.lower().replace(" ", "-")], older)
+		self.assertNotIn(newer, get_doctype_slugs().values())
+
+	def test_slug_map_is_cached_until_a_doctype_changes(self):
+		get_doctype_slugs()
+		name = make_doctype("Slug Cache Test", clear_cache=False)
+		self.addCleanup(clear_doctype_slugs)
+		self.addCleanup(frappe.db.delete, "DocType", name)
+
+		self.assertNotIn("slug-cache-test", get_doctype_slugs())
+		clear_doctype_slugs()
+		self.assertEqual(get_doctype_slugs()["slug-cache-test"], name)
+
+	def test_slug_map_cache_is_cleared_when_a_doctype_changes_or_the_site_migrates(self):
+		hook = "crm.api.generic_pages.clear_doctype_slugs"
+		doctype_events = frappe.get_hooks("doc_events", app_name="crm")["DocType"]
+		for event in ("on_update", "after_rename", "on_trash"):
+			self.assertIn(hook, doctype_events[event])
+		self.assertIn(hook, frappe.get_hooks("after_migrate", app_name="crm"))
+
+	def test_generic_and_built_in_doctypes_open(self):
+		frappe.set_user(SALES_USER)
+		for doctype in (READABLE, "CRM Lead"):
+			check_doctype_opens(doctype)
+
+	def test_doctypes_that_do_not_open_raise_does_not_exist(self):
+		for doctype in (SINGLE, CHILD_TABLE, "No Such Doctype", *virtual_doctypes()):
+			with self.subTest(doctype=doctype), self.assertRaises(frappe.DoesNotExistError):
+				check_doctype_opens(doctype)
+
+	def test_unreadable_doctype_raises_permission_error(self):
+		frappe.set_user(SALES_USER)
+		with self.assertRaises(frappe.PermissionError):
+			check_doctype_opens(UNREADABLE)
+
+	def test_generic_apis_give_the_same_answer(self):
+		frappe.set_user(SALES_USER)
+		calls = (
+			lambda doctype: list_view.get_list_view(doctype, page_length=1),
+			lambda doctype: list_view.get_kanban_view(doctype),
+			lambda doctype: record.get_activities(doctype, doctype),
+			lambda doctype: record.update_record(doctype, doctype, {}, "2026-01-01"),
+		)
+		for call in calls:
+			with self.assertRaises(frappe.DoesNotExistError):
+				call(SINGLE)
+			with self.assertRaises(frappe.PermissionError):
+				call(UNREADABLE)
+
+	def test_generic_doctype_views_have_no_route_name(self):
+		generic = create(saved_view(READABLE, route_name="Generic List"))
+		built_in = create(saved_view("CRM Lead"))
+
+		self.assertEqual(generic.route_name, "")
+		self.assertEqual(built_in.route_name, "Leads")
+
+		generic.reload()
+		update({**saved_view(READABLE, route_name="Generic List"), "name": generic.name})
+		self.assertEqual(frappe.db.get_value("CRM View Settings", generic.name, "route_name"), "")
+
+	def test_generic_doctype_standard_views_have_no_route_name(self):
+		standard = create_or_update_standard_view(saved_view(READABLE, route_name="Generic List"))
+		self.assertEqual(standard.route_name, "")
+
+
+def saved_view(doctype, **kwargs):
+	return {"label": f"Reach test {doctype}", "doctype": doctype, "type": "list", **kwargs}
+
+
+def make_doctype(name, clear_cache=True):
+	"""A DocType row only: enough for the slug map, with no table behind it."""
+	now = frappe.utils.now()
+	DocType = frappe.qb.DocType("DocType")
+	frappe.qb.into(DocType).columns("name", "module", "creation", "modified").insert(
+		name, "FCRM", now, now
+	).run()
+	if clear_cache:
+		clear_doctype_slugs()
+	return name
+
+
+def virtual_doctypes():
+	return frappe.get_all("DocType", {"is_virtual": 1}, pluck="name", limit=3)
