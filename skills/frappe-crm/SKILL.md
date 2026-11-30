@@ -28,6 +28,7 @@ Each tool result stays in the chat and goes to the model again at every later st
 - **Counts.** Call `read_records` with `limit: 1` and use `total`.
 - **Sums, averages and rankings.** Do not read rows to add them up. Run `execute` with `read_only: true` and return only the totals, for example `frappe.get_list("CRM Deal", fields=["deal_owner", {"SUM": "deal_value", "as": "value"}, {"COUNT": "*", "as": "deals"}], filters=..., group_by="deal_owner")`. Write SQL functions as dicts. `get_list` rejects them as strings. Do not use `get_all`, because it skips permissions.
 - **Currencies.** `deal_value` is in the deal's `currency`. For the base currency, multiply each row by `exchange_rate` inside `execute`, and return only the totals.
+- **Latest messages.** For the latest on a record, or for context to write a message, read the last two emails: `read_records("Communication", {"reference_doctype": <doctype>, "reference_name": <name>, "communication_medium": "Email"}, ["name", "subject", "sender", "content", "communication_date"], limit: 2, order_by: "communication_date desc")`. On sites with the WhatsApp app, also read the last two `WA Message` rows. Call `get_activities` only when the user asks for the full history.
 
 ## 3. Operations
 
@@ -35,7 +36,7 @@ Each tool result stays in the chat and goes to the model again at every later st
 - Read a timeline: call `crm.api.activities.get_activities` with `name` (a lead or deal). It returns field changes, emails, comments, calls, notes, tasks and attachments.
 - Change deal contacts: call `add_contact`, `remove_contact` or `set_primary_contact` in `crm.fcrm.doctype.crm_deal.crm_deal`, each with `deal` and `contact`.
 - Add a comment: call `crm.api.comment.add_comment` with `reference_doctype`, `reference_name` and `content` (HTML).
-- Send an email: call `frappe.core.doctype.communication.email.make` through `run_action`, with `doctype`, `name`, `recipients`, `subject`, `content` and `send_email: 1` in `args`. See section 5 first.
+- Draft or send an email: load the `crm/crm-email` skill first. It finds the right template and keeps drafts short.
 - Assign an owner: set `lead_owner` or `deal_owner`. CRM then shares the document with that user and assigns it to them.
 - Create a lead from a call: call `crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log` with `call_log` and `lead_details`.
 
@@ -51,7 +52,6 @@ Each tool result stays in the chat and goes to the model again at every later st
 
 - **Who is waiting on a reply.** `awaiting_reply_since` is set on `CRM Lead` and `CRM Deal`. Leave out leads with `converted = 1` and records whose status type is not `Open` or `Ongoing`. One record is one count, so two records for one person count twice.
 - **Reading a conversation.** `get_activities` does not list WhatsApp. On sites with the WhatsApp app, also read `WA Message` by `reference_doctype` and `reference_docname`.
-- **Sending email.** `send_email: 1` sends at once. Show the draft in your reply first. When the user agrees, send it through `run_action`, so the approval shows the recipients, subject and content. Do not send from `execute`, because its approval shows only your description.
 - **Facts with no field.** "Renewal", "at risk" and contract dates have no field. They can come only from a message or a note, so say which one you read. Do not infer them.
 - **Follow-ups.** `CRM Task` keeps no completion date and no old due dates, so "missed" cannot be worked out. Say "due and still open". All-day tasks are overdue after their day ends.
 - **Team questions.** Count a record for its owner, or its first assignee if it has no owner, and never for both. A manager in the Sales Hierarchy sees only their subtree, and does not see leads with no owner or assignee.
@@ -76,3 +76,11 @@ Each time an answer names a lead, deal, contact or organization, link it to its 
 - Organization: `/crm/organizations/<name>`
 
 Do not link to `/app/...`. Sales users often cannot open desk pages.
+
+## 8. Writing messages
+
+These rules apply to emails, WhatsApp messages, comments and notes. For an email, also load `crm/crm-email`.
+
+- **Short and plain.** Write only what the reader needs. Use the language of the last message on the record.
+- **Facts only.** Use only facts from the record and its messages. Do not invent prices, dates or promises.
+- **Show before it reaches a customer.** Show the draft of an email or WhatsApp message first. Send it only after the user agrees, through a tool whose approval shows the recipients and the content. Do not send from `execute`, because its approval shows only your description.
