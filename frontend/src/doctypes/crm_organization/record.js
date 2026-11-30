@@ -6,7 +6,7 @@ import { useDocument } from '@/data/document'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { toast } from 'frappe-ui'
-import { h, markRaw } from 'vue'
+import { h, markRaw, nextTick } from 'vue'
 import AddContactButton from './AddContactButton.vue'
 
 // the header's Enrich button; a finished run reloads the record
@@ -59,8 +59,16 @@ export class CRMOrganization {
   async organization_name() {
     const name = this.doc.name
     const newName = this.value?.trim()
-    if (this.doc.__newDocument || !name || !newName || newName === name) return
+    if (this.doc.__newDocument || !name || !newName) return
     this.doc.organization_name = this.oldValue
+    if (newName === name) return
+    // the rename opens the record afresh, which would drop other unsaved
+    // edits; isDirty follows the reverted field after a tick
+    await nextTick()
+    if (useDocument('CRM Organization', name).document.isDirty) {
+      toast.error(__('Save your other changes, then rename {0}', [name]))
+      return
+    }
     try {
       await this.call('frappe.client.rename_doc', {
         doctype: 'CRM Organization',

@@ -3,13 +3,15 @@ import { CRMOrganization as OrganizationList } from '@/doctypes/crm_organization
 import { CRMOrganization as OrganizationRecord } from '@/doctypes/crm_organization/record.js'
 
 vi.mock('@/utils/dialogs', () => ({}))
-vi.mock('@/data/document', () => ({ useDocument: vi.fn() }))
+const organization = { isDirty: false }
+vi.mock('@/data/document', () => ({ useDocument: () => ({ document: organization }) }))
 vi.mock('@/components/EnrichFromWebsite.vue', () => ({ default: {} }))
 vi.mock('@/doctypes/crm_organization/AddContactButton.vue', () => ({
   default: {},
 }))
 
 function record({ name = 'Acme', value = 'Acme Inc', call } = {}) {
+  organization.isDirty = false
   const controller = new OrganizationRecord()
   controller.doc = { name, organization_name: value }
   controller.value = value
@@ -46,6 +48,17 @@ describe('CRM Organization record script', () => {
 
     expect(created.call).not.toHaveBeenCalled()
     expect(same.call).not.toHaveBeenCalled()
+    // only spaces added: the field goes back, so nothing saves
+    expect(same.doc.organization_name).toBe('Acme')
+  })
+
+  it('keeps other unsaved edits: no rename until they are saved', async () => {
+    const controller = record()
+    organization.isDirty = true
+    await controller.organization_name()
+
+    expect(controller.call).not.toHaveBeenCalled()
+    expect(controller.doc.organization_name).toBe('Acme')
   })
 
   it('stays on the record when the rename fails', async () => {

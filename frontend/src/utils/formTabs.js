@@ -40,7 +40,7 @@ export function mergeFormTabs(baseTabs, scriptTabs = []) {
     }
 
     // hiding a tab this record does not show, such as an empty Connections, does nothing
-    if (!patch.component && patch.condition != null) continue
+    if (!patch.component && patch.condition === false) continue
 
     const value = patch.value ?? slugifyTabName(tab.name)
     if (!patch.component || !value || values.has(value)) {

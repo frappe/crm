@@ -690,9 +690,12 @@ function refreshRelated() {
   ])
 }
 
-// a header component emits `reload` when it changed the record or what links to it
+// a header component emits `reload` when it changed the record or what links
+// to it; the record reloads only while nothing is unsaved, as on doc_update
 function reloadRecord() {
-  return Promise.allSettled([document.reload(), refreshRelated()])
+  const reloads = [refreshRelated()]
+  if (!document.isDirty) reloads.push(document.reload())
+  return Promise.allSettled(reloads)
 }
 
 const isMac = navigator.userAgent.includes('Mac')
