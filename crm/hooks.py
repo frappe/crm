@@ -430,7 +430,8 @@ before_tests = "crm.tests.before_tests"
 # Ignore links to specified DocTypes when deleting documents
 # -----------------------------------------------------------
 
-ignore_links_on_delete = ["Failed Lead Sync Log"]
+# A CRM Notification can point at any record, so it must not block deleting one.
+ignore_links_on_delete = ["Failed Lead Sync Log", "CRM Notification"]
 
 # Request Events
 # ----------------
