@@ -1,6 +1,6 @@
 <template>
-  <div class="flex flex-col px-3 pb-5 sm:px-10">
-    <div class="flex h-8 items-center justify-between pb-4 pt-8">
+  <div class="flex flex-col px-4 pb-5 sm:px-10">
+    <div class="flex h-8 items-center justify-between pb-4 pt-8 max-sm:hidden">
       <div class="text-2xl-semibold text-ink-gray-8">
         {{ __('Attachments') }}
       </div>

@@ -1,5 +1,69 @@
 <template>
-  <Dialog v-model:open="show" :size="'xl'" bare>
+  <BottomSheet v-if="isPhone" v-model:open="show" :title="phoneText.title">
+    <div class="flex flex-col gap-5 px-4 pb-8">
+      <p class="text-center text-p-base text-ink-gray-6">
+        {{ phoneText.message }}
+      </p>
+      <LinkedDocsListView
+        v-if="linkedDocs?.length > 0 && !confirmDeleteInfo.show"
+        class="!w-full"
+        :rows="linkedDocs"
+        :columns="phoneColumns"
+        :linkedDocsResource="linkedDocsResource"
+        :unlinkLinkedDoc="unlinkLinkedDoc"
+        @selectionsChanged="
+          (selections) => viewControls.updateSelections(selections)
+        "
+      />
+      <div class="flex flex-col gap-2">
+        <template v-if="confirmDeleteInfo.show">
+          <Button
+            size="lg"
+            variant="solid"
+            theme="red"
+            :label="confirmDeleteInfo.title"
+            @click="removeDocLinks()"
+          />
+          <Button size="lg" :label="__('Cancel')" @click="cancel()" />
+        </template>
+        <template v-else-if="linkedDocs?.length > 0">
+          <Button
+            size="lg"
+            variant="solid"
+            theme="red"
+            icon-left="lucide-trash-2"
+            :label="
+              viewControls?.selections?.length == 0
+                ? __('Delete All')
+                : __('Delete {0} Item(s)', [viewControls?.selections?.length])
+            "
+            @click="confirmDelete()"
+          />
+          <Button
+            size="lg"
+            icon-left="lucide-unlock"
+            :label="
+              viewControls?.selections?.length == 0
+                ? __('Unlink All')
+                : __('Unlink {0} Item(s)', [viewControls?.selections?.length])
+            "
+            @click="confirmUnlink()"
+          />
+        </template>
+        <template v-else>
+          <Button
+            size="lg"
+            variant="solid"
+            theme="red"
+            :label="__('Delete')"
+            @click="deleteDoc()"
+          />
+          <Button size="lg" :label="__('Cancel')" @click="show = false" />
+        </template>
+      </div>
+    </div>
+  </BottomSheet>
+  <Dialog v-else v-model:open="show" :size="'xl'" bare>
     <template #default>
       <div
         v-if="!confirmDeleteInfo.show"
@@ -147,18 +211,21 @@
 </template>
 
 <script setup>
-import { Dialog, createResource, call, toast } from 'frappe-ui'
+import { isPhone, useBackClose } from '@/composables/phone'
+import { BottomSheet, Dialog, createResource, call, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import { computed, ref } from 'vue'
 import { withRecipientConfirmation } from '@/utils/whatsappRecipient'
-import {
-  markDocumentAsDeleted,
-  unmarkDocumentAsDeleted,
-  expireDeletionMarker,
-} from '@/data/document'
+import { deleteDocument } from '@/data/document'
 
 const show = defineModel({ type: Boolean })
 const router = useRouter()
+
+useBackClose(
+  () => isPhone.value && show.value,
+  () => (show.value = false),
+)
+
 const props = defineProps({
   // the list route name to open after the delete; `route` for any other route
   name: { type: String, default: null },
@@ -202,6 +269,31 @@ const linkedDocs = computed(() => {
       ...doc,
     })) || []
   )
+})
+
+// shares of the sheet's width, so the list fits a phone without scrolling sideways
+const phoneColumns = [
+  { label: __('Document'), key: 'title', width: 'minmax(0, 2fr)' },
+  { label: __('Master'), key: 'reference_doctype', width: 'minmax(0, 1fr)' },
+]
+
+// a phone's sheet shows one step at a time, titled like the desktop step
+const phoneText = computed(() => {
+  if (confirmDeleteInfo.value.show) return confirmDeleteInfo.value
+  if (linkedDocs.value.length)
+    return {
+      title: __('Delete or unlink linked documents'),
+      message: __(
+        'Delete or unlink these linked documents before deleting this document',
+      ),
+    }
+  return {
+    title: __('Delete'),
+    message: __('Are you sure you want to delete {0} - {1}?', [
+      props.doctype,
+      props.docname,
+    ]),
+  }
 })
 
 const cancel = () => {
@@ -279,20 +371,7 @@ const removeDocLinks = () => {
 }
 
 const deleteDoc = async () => {
-  // Mark before the request starts: the backend's delete_doc fires a
-  // realtime doc_update event that can reach the still-mounted document
-  // resource before this awaited call resolves on the frontend.
-  markDocumentAsDeleted(props.doctype, props.docname)
-  try {
-    await call('frappe.client.delete', {
-      doctype: props.doctype,
-      name: props.docname,
-    })
-  } catch (err) {
-    unmarkDocumentAsDeleted(props.doctype, props.docname)
-    throw err
-  }
-  expireDeletionMarker(props.doctype, props.docname)
+  await deleteDocument(props.doctype, props.docname)
   const label = props.title
     ? `${props.docname} (${props.title})`
     : props.docname

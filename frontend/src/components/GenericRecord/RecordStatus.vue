@@ -1,5 +1,14 @@
 <template>
-  <template v-if="kind === 'status'">
+  <RecordStatusPhone
+    v-if="isPhone && kind"
+    v-model:confirming="confirming"
+    :label="phoneStatus.label"
+    :theme="phoneStatus.theme"
+    :options="phoneOptions"
+    :disabled="kind === 'status' && !canSetStatus"
+    :loading="running"
+  />
+  <template v-else-if="kind === 'status'">
     <Dropdown v-if="canSetStatus" :options="statusOptions" align="end">
       <Button
         :label="doc.status ? __(doc.status) : __('Set status')"
@@ -67,6 +76,8 @@
 </template>
 
 <script setup>
+import RecordStatusPhone from '@/components/GenericRecord/phone/RecordStatusPhone.vue'
+import { isPhone } from '@/composables/phone'
 import { getMeta } from '@/stores/meta'
 import { createDialog } from '@/utils/dialogs'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
@@ -167,6 +178,63 @@ const transitionOptions = computed(() => {
   return options
 })
 
+// on a phone the status opens one sheet: the status options, or what can be done next
+const phoneStatus = computed(() => {
+  if (kind.value === 'docstatus') return DOCSTATUS[props.doc.docstatus]
+  if (kind.value === 'workflow') {
+    const state = props.doc[workflow.value.workflow_state_field]
+    return { label: state || __('No state'), theme: stateTheme.value }
+  }
+  return { label: props.doc.status || __('Set status'), theme: 'gray' }
+})
+
+const phoneOptions = computed(() => {
+  if (kind.value === 'status') {
+    return statusOptions.value.map((option) => ({
+      ...option,
+      selected: option.label === __(props.doc.status),
+    }))
+  }
+  if (kind.value === 'workflow') return transitionOptions.value
+  return docstatusOptions.value
+})
+
+const docstatusOptions = computed(() => {
+  const { docstatus } = props.doc
+  const {
+    submit: canSubmit,
+    cancel: canCancel,
+    amend: canAmend,
+  } = props.permissions
+  const options = [
+    docstatus === 0 &&
+      canSubmit && {
+        label: props.isDirty ? __('Save your changes first') : __('Submit'),
+        icon: 'lucide-arrow-right',
+        disabled: props.isDirty,
+        onClick: submit,
+      },
+    docstatus === 1 &&
+      canCancel && {
+        label: __('Cancel'),
+        icon: 'lucide-x',
+        theme: 'red',
+        onClick: cancel,
+      },
+    docstatus === 2 &&
+      canAmend && {
+        label: __('Amend'),
+        icon: 'lucide-copy-plus',
+        onClick: amend,
+      },
+  ].filter(Boolean)
+  return options.length
+    ? options
+    : [{ label: __('No actions for you'), icon: 'lucide-lock', disabled: true }]
+})
+
+const confirming = ref(null)
+
 function submit() {
   confirm(__('Submit {0}?', [props.doc.name]), __('Submit'), () =>
     runDocMethod('submit', __('Submitted')),
@@ -229,6 +297,8 @@ async function run(method, params, successMessage) {
 }
 
 function confirm(title, label, onConfirm) {
+  if (isPhone.value)
+    return void (confirming.value = { title, label, onConfirm })
   createDialog({
     title,
     message: __('This cannot be undone.'),

@@ -1,5 +1,11 @@
 <template>
-  <div>
+  <TableMultiSelectSheet
+    v-if="usesSheet && linkField"
+    v-model="values"
+    :linkField="linkField"
+    @change="(rows) => emit('change', rows)"
+  />
+  <div v-else>
     <div
       class="group flex flex-wrap gap-1 text-base text-ink-gray-8 w-full"
       :class="
@@ -55,6 +61,8 @@
 
 <script setup>
 import Link from '@/components/Controls/Link.vue'
+import TableMultiSelectSheet from '@/components/Controls/TableMultiSelectSheet.vue'
+import { usePhonePickers } from '@/composables/phone'
 import { createDocument } from '@/composables/document'
 import { getMeta } from '@/stores/meta'
 import { ref, computed, nextTick } from 'vue'
@@ -71,6 +79,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['change'])
+
+const usesSheet = usePhonePickers()
 
 const { getFields } = getMeta(props.doctype)
 

@@ -11,9 +11,13 @@
       </template>
     </Button>
   </template>
-  <Dropdown v-if="groupedActions.length" :options="groupedActions">
+  <DropdownSheet
+    v-if="groupedActions.length"
+    :options="groupedActions"
+    :title="__('Actions')"
+  >
     <Button icon="lucide-more-horizontal" label="" />
-  </Dropdown>
+  </DropdownSheet>
   <template v-if="groupedWithLabelActions.length && !isMobileView">
     <div v-for="g in groupedWithLabelActions" :key="g.label">
       <Dropdown v-slot="{ open }" :options="g.action">
@@ -29,6 +33,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Dropdown } from 'frappe-ui'
+import DropdownSheet from '@/components/DropdownSheet.vue'
 import Icon from '@/components/Icon.vue'
 import { isMobileView } from '@/composables/settings'
 import { spriteIcon } from '@/utils/spriteIcon'
