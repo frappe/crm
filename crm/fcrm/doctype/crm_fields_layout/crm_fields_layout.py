@@ -8,6 +8,9 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import random_string
 
+from crm.fcrm.doctype.crm_fields_layout.quick_entry_layout import get_quick_entry_layout
+from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel, get_side_panel_layout
+
 
 class CRMFieldsLayout(Document):
 	# begin: auto-generated types
@@ -37,7 +40,12 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 	if layout and layout.layout:
 		tabs = json.loads(layout.layout)
 
-	if not tabs and type != "Required Fields":
+	if not tabs and type == "Quick Entry":
+		tabs = get_quick_entry_layout(doctype)
+
+	if not tabs and type == "Side Panel":
+		tabs = get_default_side_panel(doctype)
+	elif not tabs and type != "Required Fields":
 		tabs = get_default_layout(doctype)
 
 	has_tabs = False
@@ -114,14 +122,7 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 
 @frappe.whitelist()
 def get_sidepanel_sections(doctype: str):
-	if not frappe.db.exists("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}):
-		return []
-	layout = frappe.get_doc("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}).layout
-
-	if not layout:
-		return []
-
-	layout = json.loads(layout)
+	layout = get_side_panel_layout(doctype)
 
 	not_allowed_fieldtypes = [
 		"Tab Break",

@@ -43,7 +43,7 @@
             <span v-if="lostReason == 'Other'" class="text-ink-red-4">*</span>
           </div>
           <FormControl
-            class="form-control flex-1 truncate"
+            class="form-control flex-1"
             type="textarea"
             :value="lostNotes"
             @change="(e) => (lostNotes = e.target.value)"

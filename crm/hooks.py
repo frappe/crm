@@ -262,8 +262,13 @@ if int(frappe.__version__.split(".")[0]) < 16:
 # Hook on document methods and events
 
 doc_events = {
+	"DocType": {
+		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],
+		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs"],
+		"on_trash": ["crm.api.generic_pages.clear_doctype_slugs"],
+	},
 	"Event": {
-		"before_validate": ["crm.api.event.hold_google_sync"],
+		"before_validate": ["crm.api.event.hold_google_sync", "crm.api.event.link_participants"],
 		"after_insert": ["crm.api.event.push_to_google"],
 		"on_update": ["crm.api.booking.sync_booking_from_event"],
 		"on_trash": ["crm.api.booking.sync_booking_from_event"],
@@ -469,6 +474,7 @@ ignore_links_on_delete = ["Failed Lead Sync Log"]
 setup_wizard_auto_complete = True
 
 after_migrate = [
+	"crm.api.generic_pages.clear_doctype_slugs",
 	"crm.fcrm.doctype.fcrm_settings.fcrm_settings.after_migrate",
 	"crm.api.connector.ensure_gateway_client",
 	"crm.api.whatsapp.add_roles",

@@ -563,13 +563,15 @@ function parsedField(field) {
     doc.value,
   )
 
-  // Script overrides for read_only take priority over depends_on
+  // Script overrides for read_only take priority over depends_on; a record
+  // the page locked (see useRecordLocks) wins over both
   const scriptReadOnly = overrides?.read_only
   const effectiveReadOnly =
-    scriptReadOnly !== undefined
+    Boolean(document.lockedFields?.has(field.fieldname)) ||
+    (scriptReadOnly !== undefined
       ? scriptReadOnly
       : field.read_only ||
-        (field.read_only_depends_on && read_only_via_depends_on)
+        (field.read_only_depends_on && read_only_via_depends_on))
 
   let _field = {
     ...field,
