@@ -189,11 +189,12 @@ function submitOrCancel(action, selections, unselectAll) {
               docnames: Array.from(selections),
               action,
             },
-          ).then((failed) => {
-            showSubmitOrCancelResult(action, failed, count)
-            reload(unselectAll)
-            close()
-          })
+          )
+            .then((failed) => {
+              showSubmitOrCancelResult(action, failed, count)
+              reload(unselectAll)
+            })
+            .finally(close)
         },
       },
     ],

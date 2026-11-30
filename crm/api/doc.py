@@ -4,6 +4,7 @@ from crm.api import list_view
 from crm.api import record as record_api
 from crm.api.link_titles import get_link_titles
 from crm.api.list_defaults import MetaListDefaults
+from crm.api.list_permissions import get_list_permissions
 from crm.api.list_query import KanbanQuery, ListQuery, get_count, prepare_filters
 from crm.api.views import get_views
 
@@ -92,7 +93,7 @@ def get_data(
 		"group_by_field": group_by_field,
 		"order_by": order_by,
 		"link_titles": get_link_titles(doctype, query.records),
-		"permissions": list_view.get_list_permissions(doctype),
+		"permissions": get_list_permissions(doctype),
 		"page_length": page_length,
 		"page_length_count": page_length_count,
 		"is_default": is_default,

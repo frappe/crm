@@ -20,7 +20,14 @@ export function getCell(column, record, options = {}) {
 
   if (column.key === (meta?.title_field || 'name')) {
     const image = meta?.image_field ? record[meta.image_field] : null
-    return { ...cell, kind: 'title', image, showAvatar: !!meta?.image_field }
+    const label = value || record.name
+    return {
+      ...cell,
+      kind: 'title',
+      label,
+      image,
+      showAvatar: !!meta?.image_field,
+    }
   }
   if (TIMESTAMP_KEYS.includes(column.key)) return { ...cell, kind: 'timestamp' }
   if (column.key === '_liked_by') return { ...cell, kind: 'like' }
@@ -64,7 +71,7 @@ function getTypedCell(column, value, linkTitles) {
 
 export function getDocstatus(docstatus) {
   const status = DOCSTATUS[docstatus || 0] || DOCSTATUS[0]
-  return { label: __(status.label), theme: status.theme }
+  return { label: status.label, theme: status.theme }
 }
 
 export function getLinkTitle(doctype, name, linkTitles = {}) {

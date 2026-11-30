@@ -3,6 +3,7 @@ from frappe import _
 from frappe.model.document import get_controller
 from frappe.utils import make_filter_tuple
 
+from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
 from crm.api.list_defaults import MODIFIED_COLUMN, NAME_COLUMN, MetaListDefaults
 from crm.utils import is_frappe_version
 
@@ -174,7 +175,7 @@ class KanbanQuery:
 		if not field or field.fieldtype not in ("Link", "Select"):
 			frappe.throw(_("Kanban columns need a Select or Link field, not {0}").format(self.column_field))
 		if field.fieldtype == "Link":
-			return frappe.get_all(field.options, fields=["name"], order_by="modified asc")
+			return get_link_column_names(self.doctype, field.options)
 		return [{"name": option} for option in (field.options or "").split("\n") if option]
 
 	def get_column(self, kanban_column):
@@ -208,6 +209,16 @@ class KanbanQuery:
 			order_by=self.order_by,
 			page_length=page_length,
 		)
+
+
+def get_link_column_names(doctype, linked_doctype):
+	"""One kanban column per record of `linked_doctype`, oldest first.
+
+	A generic doctype's columns are only the records the user can read; built-in pages
+	keep listing every record, as they always have.
+	"""
+	read = frappe.get_all if doctype in BUILT_IN_PAGE_DOCTYPES else frappe.get_list
+	return read(linked_doctype, fields=["name"], order_by="modified asc", limit_page_length=0)
 
 
 def prepare_filters(doctype, filters, default_filters=None):

@@ -848,7 +848,8 @@ function groupedExportUrl(filters) {
 function listExportUrl(filters) {
   let fields = JSON.stringify(list.value.data.columns.map((f) => f.key))
 
-  let order_by = list.value.params.order_by
+  // a generic page sends no sort and gets the meta sort back
+  let order_by = list.value.params.order_by || list.value.data.order_by || ''
   let page_length = list.value.params.page_length
   if (export_all.value) {
     page_length = list.value.data.total_count

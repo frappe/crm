@@ -3,7 +3,7 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api import list_view
 from crm.api.doc import get_data
-from crm.api.list_view import get_list_permissions
+from crm.api.list_permissions import LIST_PERMISSION_TYPES, get_list_permissions
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import SALES_USER
@@ -37,10 +37,7 @@ class TestGenericListPage(IntegrationTestCase):
 
 	@classmethod
 	def tearDownClass(cls):
-		frappe.db.rollback()
-		frappe.set_user("Administrator")
-		frappe.delete_doc("DocType", DOCTYPE, force=True)
-		frappe.db.commit()  # nosemgrep: DocType changes are DDL and commit anyway
+		drop_test_doctype()
 		super().tearDownClass()
 
 	def setUp(self):
@@ -128,7 +125,7 @@ class TestGenericListPage(IntegrationTestCase):
 		permissions = get_list_permissions(DOCTYPE)
 		self.assertEqual(
 			permissions,
-			{ptype: False for ptype in list_view.LIST_PERMISSION_TYPES} | {"export": True},
+			{ptype: False for ptype in LIST_PERMISSION_TYPES} | {"export": True},
 		)
 
 
@@ -158,6 +155,13 @@ def make_voucher(title, **values):
 	return frappe.get_doc({"doctype": DOCTYPE, "title": title, "computed": "x", **values}).insert().name
 
 
+def drop_test_doctype():
+	frappe.db.rollback()
+	frappe.set_user("Administrator")
+	frappe.delete_doc("DocType", DOCTYPE, force=True)
+	frappe.db.commit()  # DocType changes are DDL and commit anyway  # nosemgrep
+
+
 def make_test_doctype():
 	if frappe.db.exists("DocType", DOCTYPE):
 		frappe.db.delete(DOCTYPE)
@@ -181,4 +185,4 @@ def make_test_doctype():
 			],
 		}
 	).insert()
-	frappe.db.commit()  # nosemgrep: DocType changes are DDL and commit anyway
+	frappe.db.commit()  # DocType changes are DDL and commit anyway  # nosemgrep

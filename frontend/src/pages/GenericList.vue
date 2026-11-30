@@ -33,7 +33,8 @@
         __('You do not have permission to read {0}', [__(doctype)])
       "
     />
-    <div v-show="!isNotPermitted" class="contents">
+    <!-- the view switcher reads allowedViews once, so wait for the meta -->
+    <div v-if="doctypeMeta" v-show="!isNotPermitted" class="contents">
       <ViewControls
         ref="viewControls"
         v-model="list"

@@ -12,6 +12,7 @@ from crm.api import views
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.link_titles import get_link_titles
 from crm.api.list_defaults import MetaListDefaults
+from crm.api.list_permissions import get_list_permissions
 from crm.api.list_query import KanbanQuery, ListQuery, prepare_filters
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 
@@ -31,6 +32,10 @@ def get_list_view(
 	fields: list[str] | None = None,
 ) -> dict:
 	"""Return a page of records with their columns, total count and the view used.
+
+	Returns {records, columns, total, link_titles, permissions, view}: link_titles maps
+	"<linked doctype>::<name>" to the title of each Link value shown, and permissions maps
+	create, write, delete, submit, cancel, export and import to whether the user may.
 
 	Arguments left out come from the saved view, then the user's standard view,
 	then the doctype's defaults. Send filters, columns or fields with POST.
@@ -92,6 +97,9 @@ def get_kanban_view(
 	kanban_columns: list[dict] | None = None,
 ) -> dict:
 	"""Return the kanban columns of a doctype, each with a page of records.
+
+	Returns {columns, total, link_titles, permissions, view}, with link_titles and
+	permissions as get_list_view returns them.
 
 	Arguments left out come from the saved view, then the doctype's defaults.
 	With no Select field to use, columns is empty and column_field is None.
@@ -306,24 +314,6 @@ def get_list_scripts(doctype: str) -> dict:
 	return {"form_script": get_form_script(doctype), "list_script": get_form_script(doctype, "List")}
 
 
-def get_list_permissions(doctype: str) -> dict[str, bool]:
-	"""What the user may do on a doctype's list: each of LIST_PERMISSION_TYPES mapped to a bool.
-
-	submit and cancel are False unless the doctype is submittable, import unless it allows import.
-	A permission limited to the user's own records counts; the server still checks each record.
-	"""
-	meta = frappe.get_meta(doctype)
-	skipped = set()
-	if not meta.is_submittable:
-		skipped.update(("submit", "cancel"))
-	if not meta.allow_import:
-		skipped.add("import")
-	return {
-		ptype: ptype not in skipped and bool(frappe.has_permission(doctype, ptype))
-		for ptype in LIST_PERMISSION_TYPES
-	}
-
-
 def get_saved_view(doctype, name):
 	"""The parsed settings of a saved view the user can see; empty when no name is given."""
 	if not name:
@@ -412,7 +402,6 @@ def set_in_standard_filter(doctype, fieldname, value):
 	)
 
 
-LIST_PERMISSION_TYPES = ("create", "write", "delete", "submit", "cancel", "export", "import")
 NAME_QUICK_FILTER = {"label": "Name", "fieldname": "name", "fieldtype": "Data"}
 FILTER_FIELDTYPES = (
 	"Check",

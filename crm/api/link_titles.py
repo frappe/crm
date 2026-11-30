@@ -16,7 +16,7 @@ def get_link_titles(doctype: str, records: list[dict]) -> dict[str, str]:
 			linked_doctype,
 			filters={"name": ("in", list(names))},
 			fields=["name", title_field],
-			limit=len(names),
+			limit_page_length=len(names),
 		)
 		for row in rows:
 			if row.get(title_field):
