@@ -46,9 +46,11 @@ export const activeSettingsPage = computed(() => settingsPageInUrl.value || '')
  */
 export async function openSettings(page = '') {
   if (!showSettings.value) {
+    // each settings entry remembers the entry that opened Settings, so closing returns there
+    const opener = window.history.state?.position ?? null
     // on a phone a page opens over the list, so Back returns to it
-    if (isPhone.value && page) await goToHash(getSettingsHash(), false)
-    return goToHash(getSettingsHash(page), false)
+    if (isPhone.value && page) await goToHash(getSettingsHash(), false, opener)
+    return goToHash(getSettingsHash(page), false, opener)
   }
   // a computer moves between pages in place, so Back closes Settings;
   // a phone stacks them, so Back returns to the page before
@@ -61,31 +63,41 @@ export function replaceSettingsPage(page) {
 
 /** Closes Settings; the route under it stays as it is. */
 export function closeSettings() {
-  return leaveSettingsTo('')
+  const { position, settingsOpener, backClose } = window.history.state || {}
+  // going back, not forward, so a later Back does not reopen Settings
+  if (
+    !backClose?.length &&
+    settingsOpener != null &&
+    position > settingsOpener
+  ) {
+    return router.go(settingsOpener - position)
+  }
+  return goToHash('', true, null)
 }
 
 /** From a settings page back to the list of pages (phone). */
 export function showSettingsList() {
-  return leaveSettingsTo(getSettingsHash())
-}
-
-// Goes back when the entry below is the one to return to, so a later Back
-// does not reopen what was left; otherwise replaces this entry.
-function leaveSettingsTo(hash) {
   const route = router.currentRoute.value
   const { back, backClose } = window.history.state || {}
   const [backPath, backHash] = splitHash(back)
-  const isEntryBelow =
+  const isListBelow =
     !backClose?.length &&
     backPath === splitHash(route.fullPath)[0] &&
-    parseSettingsHash(backHash) === parseSettingsHash(hash)
-  if (isEntryBelow) return router.back()
-  return goToHash(hash, true)
+    backHash === getSettingsHash()
+  if (isListBelow) return router.back()
+  return goToHash(getSettingsHash(), true)
 }
 
-function goToHash(hash, replace) {
+// A replaced entry drops the ids of phone layers on it, so their unwind
+// does not step back into Settings once it has closed.
+function goToHash(hash, replace, settingsOpener = currentOpener()) {
   const { path, query } = router.currentRoute.value
-  return router[replace ? 'replace' : 'push']({ path, query, hash })
+  const state = { settingsOpener, ...(replace && { backClose: null }) }
+  return router[replace ? 'replace' : 'push']({ path, query, hash, state })
+}
+
+function currentOpener() {
+  return window.history.state?.settingsOpener ?? null
 }
 
 function splitHash(fullPath) {

@@ -213,6 +213,25 @@ describe('Settings pages on a phone', () => {
     expect(history.state.forward).toContain('#settings/brand')
   })
 
+  it('closes from a page over the list onto the page under Settings', async () => {
+    await settings.openSettings()
+    await settings.openSettings('brand')
+    await settings.closeSettings()
+    await settle()
+    expect(path()).toBe('LIST')
+    // the entry below is not the Settings list, so Back does not reopen it
+    expect(history.state.back ?? '').not.toContain(list)
+    expect(settings.showSettings.value).toBe(false)
+  })
+
+  it('drops phone layer ids when it closes in place', async () => {
+    await router.replace(list + '#settings/brand')
+    history.replaceState({ ...history.state, backClose: ['sheet'] }, '')
+    await settings.closeSettings()
+    expect(path()).toBe('LIST')
+    expect(history.state.backClose).toBe(null)
+  })
+
   it('header Back on a loaded page address shows the list in place', async () => {
     await router.replace(list + '#settings/brand')
     await settings.showSettingsList()
