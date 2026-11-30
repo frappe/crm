@@ -1,9 +1,15 @@
 <template>
   <div class="flex items-start justify-between gap-2 px-5 pb-2 pt-3">
     <div class="flex min-w-0 flex-1 flex-col">
-      <QuickFilter v-model:filters="conditions" :doctype="doctype" />
+      <QuickFilter
+        v-model:filters="conditions"
+        v-model:fields="quickFilterFields"
+        v-model:customizing="customizing"
+        :doctype="doctype"
+        @done="saveQuickFilters"
+      />
     </div>
-    <div class="flex shrink-0 items-center gap-2">
+    <div v-if="!customizing" class="flex shrink-0 items-center gap-2">
       <Dropdown v-if="viewType !== 'list'" :options="splitOptions">
         <Button :label="splitLabel" iconRight="lucide-chevron-down" />
       </Dropdown>
@@ -32,13 +38,18 @@
 import KanbanSettings from '@/components/Kanban/KanbanSettings.vue'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
 import { getSplitFields } from '@/utils/genericList'
-import { getCrmColumns, getSettingsColumns } from '@/utils/genericListView'
+import { usersStore } from '@/stores/users'
+import {
+  getCrmColumns,
+  getQuickFilterFields,
+  getSettingsColumns,
+} from '@/utils/genericListView'
 import { ColumnSettings } from '@framework/ui/components/ColumnSettings'
 import { Filter } from '@framework/ui/components/Filter'
 import { QuickFilter } from '@framework/ui/components/QuickFilter'
 import { SortBy } from '@framework/ui/components/SortBy'
-import { Dropdown } from 'frappe-ui'
-import { computed, reactive } from 'vue'
+import { call, createResource, Dropdown, toast } from 'frappe-ui'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 // One row under the header, as desk v2 draws it: the quick filter, then the
@@ -53,12 +64,18 @@ const props = defineProps({
 const emit = defineEmits(['export'])
 
 const router = useRouter()
+const { isManager } = usersStore()
 const { doctype, conditions, sort, settings } = props.view
 const isKanban = props.viewType === 'kanban'
 const { setSettings: setKanbanSettings } = useGenericKanbanActions(props.view)
 
 // columns CRM draws itself, offered beside the meta fields
-const syntheticColumns = [{ key: '_liked_by', label: __('Like') }]
+const syntheticColumns = [
+  { key: '_liked_by', label: __('Like') },
+  { key: '_assign', label: __('Assigned To') },
+  { key: '_user_tags', label: __('Tags') },
+  { key: '_comments', label: __('Comments') },
+]
 
 const columns = computed({
   get: () => getSettingsColumns(settings.columns || []),
@@ -93,7 +110,64 @@ const splitOptions = computed(() =>
   })),
 )
 
+// the quick filters a manager saved for every user; none saved leaves QuickFilter's default
+const savedQuickFilters = createResource({
+  url: 'frappe.client.get_value',
+  method: 'GET',
+  params: {
+    doctype: 'CRM Global Settings',
+    fieldname: 'json',
+    filters: JSON.stringify({ dt: doctype, type: 'Quick Filters' }),
+  },
+  cache: ['crm-generic-quick-filters', doctype],
+  auto: true,
+  // without it the default set shows, which is all a failure would leave
+  onError: () => {},
+})
+const customizing = ref(false)
+// the set being customized, until Done saves it
+const editedQuickFilters = ref(null)
+const quickFilterFields = computed({
+  get: () =>
+    editedQuickFilters.value ??
+    getQuickFilterFields(savedQuickFilters.data?.json, props.fields, doctype),
+  set: (value) => (editedQuickFilters.value = value),
+})
+
+async function saveQuickFilters(fields) {
+  const fieldnames = fields.map((field) => field.fieldname)
+  try {
+    await call('crm.api.list_view.set_quick_filters', { doctype, fieldnames })
+    savedQuickFilters.setData({ json: JSON.stringify(fieldnames) })
+    // keeps the saved set for the next visit, offline cache included
+    savedQuickFilters.reload()
+  } catch (error) {
+    toast.error(error.messages?.[0] || __('Could not save the quick filters'))
+  }
+  editedQuickFilters.value = null
+}
+
 const moreOptions = computed(() => {
+  const groups = [
+    { group: 'customize', hideLabel: true, options: customizeOptions.value },
+    { group: 'data', hideLabel: true, options: dataOptions.value },
+  ]
+  return groups.filter((group) => group.options.length)
+})
+
+const customizeOptions = computed(() =>
+  isManager()
+    ? [
+        {
+          label: __('Customize Quick Filter'),
+          icon: 'lucide-sliders-horizontal',
+          onClick: () => (customizing.value = true),
+        },
+      ]
+    : [],
+)
+
+const dataOptions = computed(() => {
   const options = []
   // a kanban export would have no columns and no page to limit it
   if (props.permissions.export && !isKanban) {
