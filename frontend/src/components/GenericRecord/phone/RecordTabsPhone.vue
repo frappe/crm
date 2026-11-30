@@ -57,9 +57,13 @@
         :doctype="doctype"
         :docname="name"
       />
-      <ConnectionsTab
+      <ConnectionsPhone
         v-else-if="current.value === 'connections'"
         :groups="connections"
+        :doctype="doctype"
+        :name="name"
+        :canCreate="canCreate"
+        @created="emit('created')"
       />
       <RecordTimeline
         v-else
@@ -78,7 +82,7 @@
 
 <script setup>
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
-import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
+import ConnectionsPhone from '@/components/GenericRecord/phone/ConnectionsPhone.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
 import { getSwipeStep } from '@/utils/recordPagePhone'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -93,7 +97,11 @@ const props = defineProps({
   getTabActivities: { type: Function, required: true },
   connections: { type: Array, default: () => [] },
   attachmentsVersion: { type: Number, default: 0 },
+  /** Offers "+ New …" under each Connections group. */
+  canCreate: { type: Boolean, default: false },
 })
+
+const emit = defineEmits(['created'])
 
 // tabs stay out of history: Back leaves the record, it does not step through tabs
 const activeTab = defineModel('activeTab', {

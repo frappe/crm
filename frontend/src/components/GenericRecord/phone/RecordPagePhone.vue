@@ -37,6 +37,8 @@
         :getTabActivities="getTabActivities"
         :connections="connections"
         :attachmentsVersion="attachmentsVersion"
+        :canCreate="lockReason !== 'read-only'"
+        @created="onRefresh()"
       />
     </PullToRefresh>
     <DiscardSaveBar
@@ -48,12 +50,15 @@
     />
     <QuickActionsPhone
       v-else
+      :doctype="doctype"
+      :name="name"
       :title="title"
       :actions="quickActions"
       :canDuplicate="canDuplicate"
       :canDelete="canDelete"
       :scriptActionSources="scriptActionSources"
       @run="runQuickAction"
+      @attached="emit('attached')"
       @duplicate="emit('duplicate')"
       @openDesk="emit('openDesk')"
       @delete="emit('delete')"
@@ -88,6 +93,7 @@ import DetailsSheetPhone from '@/components/GenericRecord/phone/DetailsSheetPhon
 import QuickActionsPhone from '@/components/GenericRecord/phone/QuickActionsPhone.vue'
 import RecordCardPhone from '@/components/GenericRecord/phone/RecordCardPhone.vue'
 import RecordTabsPhone from '@/components/GenericRecord/phone/RecordTabsPhone.vue'
+import { useDoctypeModal } from '@/composables/doctypeModal'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getWritableChanges } from '@/utils/recordPage'
 import { getQuickActions } from '@/utils/recordPagePhone'
@@ -119,7 +125,7 @@ const props = defineProps({
 
 const emit = defineEmits([
   'setImage',
-  'attach',
+  'attached',
   'duplicate',
   'openDesk',
   'delete',
@@ -132,10 +138,18 @@ const activeTab = defineModel('activeTab', {
 
 const listRoute = computed(() => getDoctypeRoute(props.doctype))
 const detailsOpen = ref(false)
+const { showModal } = useDoctypeModal()
 const composer = ref(null)
 
+// Notes and Tasks are on where the doctype's timeline shows them
+const hasTab = (value) => props.tabs.some((tab) => tab.value === value)
 const quickActions = computed(() =>
-  getQuickActions({ canEmail: props.canEmail, canAttach: !props.lockReason }),
+  getQuickActions({
+    canEmail: props.canEmail,
+    canNote: hasTab('notes'),
+    canTask: hasTab('tasks'),
+    canAttach: !props.lockReason,
+  }),
 )
 
 const isUnsaved = computed(
@@ -160,8 +174,22 @@ provide(
 
 function runQuickAction(key) {
   if (key === 'details') detailsOpen.value = true
-  else if (key === 'attach') emit('attach')
+  else if (key === 'note') openActivityForm('FCRM Note', 'Note')
+  else if (key === 'task') openActivityForm('CRM Task', 'Task')
   else composer.value.open(key)
+}
+
+// CRM's own Note and Task forms, linked to this record
+function openActivityForm(doctype, title) {
+  showModal({
+    doctype,
+    title,
+    defaults: {
+      reference_doctype: props.doctype,
+      reference_docname: props.name,
+    },
+    callbacks: { afterInsert: () => props.timeline.reload() },
+  })
 }
 
 function save() {

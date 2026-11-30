@@ -5,12 +5,17 @@ import { getAmendedCopy } from '@/utils/recordPage'
 /** The quick-actions bar shows this many actions, then More. */
 export const SHOWN_QUICK_ACTIONS = 4
 
-/** The record's quick actions in bar order. Email only where the doctype takes email. */
-export function getQuickActions({ canEmail, canAttach }) {
+/**
+ * The record's quick actions in bar order. Email only where the doctype takes
+ * email; Note and Task only where its timeline shows them.
+ */
+export function getQuickActions({ canEmail, canNote, canTask, canAttach }) {
   return [
     { key: 'details', label: 'Details', icon: 'lucide-file-text' },
     canEmail && { key: 'email', label: 'Email', icon: 'lucide-mail' },
     { key: 'comment', label: 'Comment', icon: 'lucide-message-square' },
+    canNote && { key: 'note', label: 'Note', icon: 'lucide-notebook-pen' },
+    canTask && { key: 'task', label: 'Task', icon: 'lucide-square-check' },
     canAttach && { key: 'attach', label: 'Attach', icon: 'lucide-paperclip' },
   ].filter(Boolean)
 }
@@ -121,4 +126,23 @@ export function getScriptActionGroups(sources = []) {
       ),
     }))
     .filter((group) => group.options.length)
+}
+
+/**
+ * The values a new linked record starts from so that it links to this one: its
+ * Link field to the doctype, else a Dynamic Link pair. `null` when nothing in
+ * `fields` can point here.
+ */
+export function getNewLinkedValues(fields = [], doctype, name) {
+  const link = fields.find(
+    (field) => field.fieldtype === 'Link' && field.options === doctype,
+  )
+  if (link) return { [link.fieldname]: name }
+  const dynamic = fields.find(
+    (field) =>
+      field.fieldtype === 'Dynamic Link' &&
+      fields.some((other) => other.fieldname === field.options),
+  )
+  if (dynamic) return { [dynamic.options]: doctype, [dynamic.fieldname]: name }
+  return null
 }

@@ -57,7 +57,7 @@
     :attachmentsVersion="attachmentsVersion"
     :onRefresh="refreshRelated"
     @setImage="(url) => saveField(meta.image_field, url)"
-    @attach="showFilesUploader = true"
+    @attached="showAttachments"
     @duplicate="duplicate"
     @openDesk="openInDesk"
     @delete="confirmDelete"
