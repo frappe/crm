@@ -642,6 +642,23 @@ def hold_google_sync(doc, method=None):
 		doc.flags.push_to_google = True
 
 
+def link_participants(doc, method=None):
+	"""Event before_validate: link typed-in attendees to their contact, else the event's record, else the event."""
+	for participant in doc.get("event_participants") or []:
+		if participant.reference_docname or not participant.email:
+			continue
+		contact = frappe.db.get_value(
+			"Contact Email", {"email_id": participant.email, "parenttype": "Contact"}, "parent"
+		)
+		if contact:
+			participant.reference_doctype, participant.reference_docname = "Contact", contact
+		elif doc.reference_doctype and doc.reference_docname:
+			participant.reference_doctype = doc.reference_doctype
+			participant.reference_docname = doc.reference_docname
+		else:
+			participant.reference_doctype, participant.reference_docname = "Event", doc.name
+
+
 def push_to_google(doc, method=None):
 	"""Event after_insert: put the event on its creator's Google Calendar, if connected."""
 	if not doc.flags.push_to_google:
