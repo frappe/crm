@@ -18,7 +18,7 @@ import {
   parseFilters,
   serializeFilters,
 } from '@framework/ui/components/Filter'
-import { call, createResource } from 'frappe-ui'
+import { call, createResource, toast } from 'frappe-ui'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 
 const SETTING_KEYS = [
@@ -73,6 +73,7 @@ export function useGenericListView({
 
   const scripts = createResource({
     url: 'crm.api.list_view.get_list_scripts',
+    method: 'GET',
     params: { doctype },
     cache: ['crm-list-scripts', doctype],
     auto: !!doctype,
@@ -83,6 +84,10 @@ export function useGenericListView({
       : 'crm.api.list_view.get_list_view',
     makeParams: () => getParams(),
     onSuccess: onResponse,
+    // the page shows Not permitted itself
+    onError: (error) =>
+      error.exc_type !== 'PermissionError' &&
+      toast.error(error.messages?.[0] || __('Could not load the list')),
   })
 
   // every change of the request loads again, once the view is seeded
@@ -101,7 +106,8 @@ export function useGenericListView({
   function load() {
     loadedKey = requestKey.value
     if (resource.loading) resource.abort()
-    resource.reload()
+    // onError and resource.error already handle a failed load
+    resource.reload().catch(() => {})
   }
 
   function getParams() {

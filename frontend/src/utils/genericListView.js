@@ -177,7 +177,8 @@ export function getGroupByField(records = [], field) {
 }
 
 /** The fields cells need beyond the columns: title, image and docstatus. */
-export function getExtraFields(meta = {}) {
+export function getExtraFields(meta) {
+  if (!meta) return []
   const fields = [meta.title_field, meta.image_field]
   if (meta.is_submittable) fields.push('docstatus')
   return fields.filter(Boolean)
