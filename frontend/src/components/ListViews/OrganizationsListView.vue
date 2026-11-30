@@ -114,6 +114,18 @@
             "
           />
           <div
+            v-else-if="column.key === 'prospects'"
+            class="truncate text-base"
+          >
+            {{ item ?? 0 }}
+          </div>
+          <div
+            v-else-if="column.key === 'country'"
+            class="truncate text-base"
+          >
+            {{ item && item !== 'Not Available' ? item : '—' }}
+          </div>
+          <div
             v-else-if="label"
             class="truncate text-base"
             @click="

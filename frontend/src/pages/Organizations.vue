@@ -49,6 +49,7 @@
   </div>
 
   <ViewControls
+    :key="activeTab"
     ref="viewControls"
     v-model="organizations"
     v-model:loadMore="loadMore"
@@ -59,6 +60,7 @@
   />
   <OrganizationsListView
     v-if="organizations.data && rows.length"
+    :key="activeTab"
     ref="organizationsListView"
     v-model="organizations.data.page_length_count"
     v-model:list="organizations"
@@ -110,6 +112,10 @@ import ViewControls from '@/components/ViewControls.vue'
 import { getMeta } from '@/stores/meta'
 import { formatDate, website } from '@/utils'
 import { timestampCell } from '@/composables/useTimelinePreferences'
+import {
+  getOrganizationTabFilters,
+  normalizeOrganizationStatus,
+} from '@/utils/organizationTabs'
 import { Badge, createResource } from 'frappe-ui'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -138,26 +144,28 @@ const activeTab = ref(
     : 'all',
 )
 
-// 2. Dynamic Counts for the tabs
-const tabCounts = ref({
-  all: 0,
-  active: 0,
-  inactive: 0,
-})
+watch(
+  () => route.query.tab,
+  (tab) => {
+    const validTab = ['all', 'active', 'inactive'].includes(tab) ? tab : 'all'
+    if (activeTab.value !== validTab) {
+      activeTab.value = validTab
+      fetchTabCounts()
+    }
+  },
+)
 
+// 2. Dynamic Counts for the tabs
 const tabCountsResource = createResource({
   url: 'crm.api.organization.get_organization_tab_counts',
   auto: true,
-  onSuccess: (data) => {
-    if (data) {
-      tabCounts.value = {
-        all: data.all ?? 0,
-        active: data.active ?? 0,
-        inactive: data.inactive ?? 0,
-      }
-    }
-  },
 })
+
+const tabCounts = computed(() => ({
+  all: tabCountsResource.data?.all ?? 0,
+  active: tabCountsResource.data?.active ?? 0,
+  inactive: tabCountsResource.data?.inactive ?? 0,
+}))
 
 function fetchTabCounts() {
   tabCountsResource.reload()
@@ -219,18 +227,7 @@ function setTab(tab) {
 }
 
 // 3. Mutually exclusive active tab filters
-const activeTabFilters = computed(() => {
-  if (activeTab.value === 'active') {
-    return {
-      status: 'Active',
-    }
-  } else if (activeTab.value === 'inactive') {
-    return {
-      status: 'Inactive',
-    }
-  }
-  return {}
-})
+const activeTabFilters = computed(() => getOrganizationTabFilters(activeTab.value))
 
 const rows = computed(() => {
   if (
@@ -280,7 +277,11 @@ const rows = computed(() => {
       } else if (row === 'website') {
         _rows[row] = website(organization.website)
       } else if (row === 'status') {
-        _rows[row] = organization.status || 'Active'
+        _rows[row] = normalizeOrganizationStatus(organization.status)
+      } else if (row === 'prospects') {
+        _rows[row] = organization.prospects ?? 0
+      } else if (row === 'country') {
+        _rows[row] = organization.country || ''
       } else if (['modified', 'creation'].includes(row)) {
         _rows[row] = timestampCell(organization[row])
       }

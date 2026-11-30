@@ -165,6 +165,19 @@ async function changeProspectStatus(selections, newStatus, unselectAll) {
   }
 }
 
+async function changeOrganizationStatus(selections, newStatus, unselectAll) {
+  try {
+    const res = await call('crm.api.organization.bulk_update_organization_status', {
+      names: Array.from(selections),
+      status: newStatus,
+    })
+    toast.success(__('Updated status to {0} for {1} organization(s)', [newStatus, res.updated]))
+    reload(unselectAll)
+  } catch (error) {
+    toast.error(error.message || __('Failed to update status'))
+  }
+}
+
 function deleteValues(selections, unselectAll) {
   unselectAllAction.value = unselectAll
 
@@ -334,10 +347,28 @@ function bulkActions(selections, unselectAll) {
     onClick: () => openBulkEmail(selections, unselectAll),
   })
 
-  actions.push({
-    label: __('Change Status'),
-    submenu: getChangeStatusOptions(selections, unselectAll),
-  })
+  if (props.doctype === 'CRM Lead') {
+    actions.push({
+      label: __('Change Status'),
+      submenu: getChangeStatusOptions(selections, unselectAll),
+    })
+  }
+
+  if (props.doctype === 'CRM Organization') {
+    actions.push({
+      label: __('Change Status'),
+      submenu: [
+        {
+          label: __('Active'),
+          onClick: () => changeOrganizationStatus(selections, 'Active', unselectAll),
+        },
+        {
+          label: __('Inactive'),
+          onClick: () => changeOrganizationStatus(selections, 'Inactive', unselectAll),
+        },
+      ],
+    })
+  }
 
   if (props.doctype === 'Contact' && isSuperOrManager) {
     if (props.currentTab === 'dropped') {

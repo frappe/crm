@@ -18,30 +18,65 @@
         </div>
         <div class="flex gap-1">
           <Button
-            v-if="notifications.data?.length"
             :tooltip="__('Mark all as read')"
             :icon="MarkAsDoneIcon"
             variant="ghost"
-            @click="markAllAsRead"
+            :loading="isMarkingAllAsRead"
+            :disabled="!hasUnread || isMarkingAllAsRead"
+            @click="onMarkAllAsRead"
           />
           <Button
             :tooltip="__('Close')"
             icon="lucide-x"
             variant="ghost"
-            @click="() => toggle()"
+            @click="close"
           />
         </div>
       </div>
       <div
-        v-if="notifications.data?.length"
+        class="flex items-center justify-between border-b px-4 py-2 bg-surface-gray-1"
+      >
+        <div class="flex gap-1 rounded-lg bg-surface-gray-3 p-0.5 text-xs">
+          <button
+            class="rounded-md px-2.5 py-1 font-medium transition-colors"
+            :class="
+              activeTab === 'unread'
+                ? 'bg-surface-white text-ink-gray-9 shadow-sm'
+                : 'text-ink-gray-6 hover:text-ink-gray-9'
+            "
+            @click="activeTab = 'unread'"
+          >
+            {{ __('Unread') }}
+            <span
+              v-if="unreadCountNumber"
+              class="ml-1 text-xs text-ink-gray-5"
+            >
+              ({{ unreadCountNumber }})
+            </span>
+          </button>
+          <button
+            class="rounded-md px-2.5 py-1 font-medium transition-colors"
+            :class="
+              activeTab === 'all'
+                ? 'bg-surface-white text-ink-gray-9 shadow-sm'
+                : 'text-ink-gray-6 hover:text-ink-gray-9'
+            "
+            @click="activeTab = 'all'"
+          >
+            {{ __('All') }}
+          </button>
+        </div>
+      </div>
+      <div
+        v-if="displayedNotifications.length"
         class="divide-y divide-outline-elevation-2 overflow-auto text-base"
       >
         <RouterLink
-          v-for="n in notifications.data"
-          :key="n.comment"
+          v-for="n in displayedNotifications"
+          :key="n.name || n.comment"
           :to="getRoute(n)"
           class="flex cursor-pointer items-start gap-2.5 px-4 py-2.5 hover:bg-surface-gray-2"
-          @click="markAsRead(n.comment || n.notification_type_doc)"
+          @click="onNotificationClick(n)"
         >
           <div class="mt-1 flex items-center gap-2.5">
             <div
@@ -74,9 +109,16 @@
         </RouterLink>
       </div>
       <EmptyState
+        v-else-if="activeTab === 'unread'"
+        title="No new notifications"
+        description="You're all caught up!"
+        :icon="NotificationsIcon"
+        width="lg"
+      />
+      <EmptyState
         v-else
-        title="No New Notifications"
-        description="You have no new notifications"
+        title="No notifications"
+        description="You have no notifications yet"
         :icon="NotificationsIcon"
         width="lg"
       />
@@ -92,37 +134,52 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import {
   visible,
   notifications,
+  unreadNotifications,
+  isMarkingAllAsRead,
   notificationsStore,
 } from '@/stores/notifications'
 import { globalStore } from '@/stores/global'
 import { timeAgo, sanitizeHTML } from '@/utils'
 import { onClickOutside } from '@vueuse/core'
 import { useTelemetry } from '@framework/ui/telemetry'
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 
 const { $socket } = globalStore()
-const { mark_as_read, toggle, mark_doc_as_read } = notificationsStore()
+const { markAllAsRead, markNotificationAsRead, close } = notificationsStore()
 const { capture } = useTelemetry()
 
+const activeTab = ref('unread')
 const target = ref(null)
+
+const unreadCountNumber = computed(() => unreadNotifications.value.length)
+const hasUnread = computed(() => unreadCountNumber.value > 0)
+
+const displayedNotifications = computed(() => {
+  if (activeTab.value === 'unread') {
+    return unreadNotifications.value
+  }
+  return notifications.data || []
+})
+
 onClickOutside(
   target,
   () => {
-    if (visible.value) toggle()
+    if (visible.value) close()
   },
   {
     ignore: ['#notifications-btn'],
   },
 )
 
-function markAsRead(doc) {
+function onNotificationClick(n) {
   capture('notification_mark_as_read')
-  mark_doc_as_read(doc)
+  markNotificationAsRead(n)
+  close()
 }
 
-function markAllAsRead() {
+function onMarkAllAsRead() {
   capture('notification_mark_all_as_read')
-  mark_as_read.reload()
+  markAllAsRead()
 }
 
 onBeforeUnmount(() => {

@@ -8,6 +8,7 @@
  "engine": "InnoDB",
  "field_order": [
   "organization_name",
+  "status",
   "no_of_employees",
   "currency",
   "exchange_rate",
@@ -30,6 +31,15 @@
    "in_standard_filter": 1,
    "label": "Organization Name",
    "unique": 1
+  },
+  {
+   "default": "Active",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Status",
+   "no_copy": 1,
+   "options": "Active\nInactive"
   },
   {
    "fieldname": "website",
