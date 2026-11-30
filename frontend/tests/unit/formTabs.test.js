@@ -45,6 +45,16 @@ describe('mergeFormTabs', () => {
     warn.mockRestore()
   })
 
+  it('hides a tab the page does not show without a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const result = mergeFormTabs(base, [
+      { name: 'Connections', condition: false },
+    ])
+    expect(result).toEqual(base)
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('requires both the built-in and the script condition', () => {
     const tabs = [
       ...base,
