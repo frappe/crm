@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import get_controller
+from frappe.query_builder.functions import Count
 from frappe.utils import make_filter_tuple
 
 from crm.api import list_hooks
@@ -47,6 +48,8 @@ class ListQuery:
 			filters=self.filters,
 			order_by=self.order_by,
 			limit=self.page_length,
+			# get_list leaves `_comments` out; this gives `_comment_count` instead
+			with_comment_count="_comments" in self.rows,
 		)
 		records = parse_list_data(records or [], self.doctype)
 		self.records = list_hooks.add_additional_list_data(self.doctype, records)
@@ -55,6 +58,13 @@ class ListQuery:
 	@property
 	def total(self):
 		return get_count(self.doctype, self.filters)
+
+	def get_total(self, count_limit=0):
+		"""The record count and whether it stopped at count_limit; 0 counts every record."""
+		if count_limit < 1:
+			return self.total, False
+		count = get_capped_count(self.doctype, self.filters, count_limit)
+		return min(count, count_limit), count > count_limit
 
 	@property
 	def link_values(self):
@@ -313,6 +323,18 @@ def apply_comments_filter(doctype, filters):
 
 def get_count(doctype, filters):
 	return list_hooks.get_list(doctype, filters=filters, fields=[COUNT_NAME])[0].total_count
+
+
+def get_capped_count(doctype, filters, limit):
+	"""Count the records the user can read, up to limit + 1, so a count over limit means more match.
+
+	Like Frappe's reportview get_count with a limit: count over a subquery that stops at the limit.
+	"""
+	names = frappe.get_list(
+		doctype, filters=filters, fields=["name"], order_by=None, limit=limit + 1, run=False
+	)
+	names = list_hooks.apply_controller_get_list(doctype, names)
+	return frappe.qb.from_(names).select(Count("*")).run()[0][0]
 
 
 def add_task_all_day(doctype, rows):
