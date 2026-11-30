@@ -43,10 +43,19 @@ def get_doctype_slugs() -> dict[str, str]:
 	"""Map each URL slug to its doctype, as in `/crm/app/<slug>`.
 
 	The slug is desk's: lowercase, spaces become hyphens. When doctypes share a slug,
-	the one created first keeps it and the others have no URL. Cached until a DocType
-	changes or the site migrates.
+	the one created first keeps it and the others have no URL. Cached with the
+	`metadata_version` it was built at: Frappe resets that whenever it clears a doctype's
+	cache, as on a DocType delete, which runs no doc events.
 	"""
-	return frappe.cache.get_value(DOCTYPE_SLUGS_CACHE_KEY, generator=build_doctype_slugs)
+	# generated as Frappe's boot does when Redis lost it, so no map is cached under None
+	metadata_version = frappe.cache.get_value("metadata_version") or frappe.reset_metadata_version()
+	cached = frappe.cache.get_value(DOCTYPE_SLUGS_CACHE_KEY)
+	if cached and cached.get("metadata_version") == metadata_version:
+		return cached["slugs"]
+
+	slugs = build_doctype_slugs()
+	frappe.cache.set_value(DOCTYPE_SLUGS_CACHE_KEY, {"metadata_version": metadata_version, "slugs": slugs})
+	return slugs
 
 
 def build_doctype_slugs() -> dict[str, str]:
@@ -57,7 +66,7 @@ def build_doctype_slugs() -> dict[str, str]:
 
 
 def clear_doctype_slugs(*args, **kwargs) -> None:
-	"""Drop the cached slug map; a doc event and an after_migrate hook."""
+	"""Drop the cached slug map; a DocType doc event and an after_migrate hook."""
 	frappe.cache.delete_value(DOCTYPE_SLUGS_CACHE_KEY)
 
 

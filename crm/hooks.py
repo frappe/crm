@@ -271,7 +271,6 @@ doc_events = {
 	"DocType": {
 		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],
 		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs"],
-		"on_trash": ["crm.api.generic_pages.clear_doctype_slugs"],
 	},
 	"Notification Log": {
 		"before_insert": ["crm.extends.notification_log.before_insert"],
