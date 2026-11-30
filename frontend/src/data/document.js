@@ -53,6 +53,21 @@ export function unmarkDocumentAsDeleted(doctype, docname) {
 }
 
 /**
+ * Deletes a record. It is marked first: Frappe's doc_update for the delete can
+ * reach the still-open record before the call returns.
+ */
+export async function deleteDocument(doctype, docname) {
+  markDocumentAsDeleted(doctype, docname)
+  try {
+    await call('frappe.client.delete', { doctype, name: docname })
+  } catch (error) {
+    unmarkDocumentAsDeleted(doctype, docname)
+    throw error
+  }
+  expireDeletionMarker(doctype, docname)
+}
+
+/**
  * `checkModified`: save through crm.api.record.update_record, which refuses a
  * save when the record changed after it was loaded. The refusal is kept on the
  * document as `conflict`. A document this call creates does not reload itself

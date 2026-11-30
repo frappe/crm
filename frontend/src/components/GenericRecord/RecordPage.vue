@@ -20,6 +20,8 @@
       </Dropdown>
     </template>
   </LayoutHeader>
+  <!-- while a phone record loads, its header already leads back to the list -->
+  <RecordHeaderPhone v-if="isPhone && state === 'loading'" :doctype="doctype" />
   <ErrorPage
     v-if="state === 'not-permitted'"
     :errorTitle="__('Not permitted')"
@@ -220,6 +222,7 @@ import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
 import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
 import LinkedListTab from '@/components/GenericRecord/LinkedListTab.vue'
 import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
+import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
 import RecordPagePhone from '@/components/GenericRecord/phone/RecordPagePhone.vue'
 import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
 import RecordSummary from '@/components/GenericRecord/RecordSummary.vue'
@@ -230,12 +233,7 @@ import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import { createDocument } from '@/composables/document'
 import { isPhone } from '@/composables/phone'
 import { useHidePhoneBar } from '@/composables/phoneShell'
-import {
-  expireDeletionMarker,
-  markDocumentAsDeleted,
-  unmarkDocumentAsDeleted,
-  useDocument,
-} from '@/data/document'
+import { deleteDocument, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
 import { useRecordActivities } from '@/data/recordActivities'
@@ -476,24 +474,25 @@ function duplicate() {
 const showDeleteSheet = ref(false)
 const deleting = ref(false)
 
-function confirmDelete() {
+// links from a cache or a load still running may be out of date
+async function confirmDelete() {
+  if (linkedRecords.loading || !linkedRecords.fetched) {
+    await linkedRecords.reload()
+  }
   if (linkedRecords.data?.length) showDeleteModal.value = true
   else showDeleteSheet.value = true
 }
 
 async function deleteRecord() {
   deleting.value = true
-  markDocumentAsDeleted(doctype, name)
   try {
-    await call('frappe.client.delete', { doctype, name })
+    await deleteDocument(doctype, name)
   } catch (error) {
-    unmarkDocumentAsDeleted(doctype, name)
     toast.error(error.messages?.[0] || __('Could not delete this record'))
     return
   } finally {
     deleting.value = false
   }
-  expireDeletionMarker(doctype, name)
   showDeleteSheet.value = false
   toast.success(__('{0} deleted successfully', [title.value]))
   router.push(getDoctypeRoute(doctype))

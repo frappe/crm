@@ -1,6 +1,7 @@
 // Rules the generic record page follows at phone width.
 
 import { getAmendedCopy } from '@/utils/recordPage'
+import { spriteIcon } from '@/utils/spriteIcon'
 
 /** The quick-actions bar shows this many actions, then More. */
 export const SHOWN_QUICK_ACTIONS = 4
@@ -85,8 +86,8 @@ export function getDuplicateValues(meta, doc, getChildMeta) {
 }
 
 /**
- * What tapping a field's action does: open a website, call a number or write
- * an email. `null` when the field has no action or no value. An Email field
+ * What tapping a field's action does, with a translated label: open a
+ * website, call a number or write an email. `null` when the field has no action or no value. An Email field
  * opens the record's own composer (`composer: true`) when the doctype takes
  * email, else the mail app.
  */
@@ -95,20 +96,16 @@ export function getFieldAction(field, value, { canEmail = false } = {}) {
   if (!text) return null
   if (field.fieldtype === 'Phone' || field.options === 'Phone') {
     const href = `tel:${text.replace(/[^\d+]/g, '')}`
-    return { icon: 'lucide-phone', label: 'Call', href }
+    return { icon: 'lucide-phone', label: __('Call'), href }
   }
   if (field.options === 'Email') {
-    if (canEmail)
-      return { icon: 'lucide-mail', label: 'Write an email', composer: true }
-    return {
-      icon: 'lucide-mail',
-      label: 'Write an email',
-      href: `mailto:${text}`,
-    }
+    const label = __('Write an email')
+    if (canEmail) return { icon: 'lucide-mail', label, composer: true }
+    return { icon: 'lucide-mail', label, href: `mailto:${text}` }
   }
   if (field.options === 'URL' || /^https?:\/\//i.test(text)) {
     const href = /^https?:\/\//i.test(text) ? text : `https://${text}`
-    return { icon: 'lucide-arrow-up-right', label: 'Open website', href }
+    return { icon: 'lucide-arrow-up-right', label: __('Open website'), href }
   }
   return null
 }
@@ -121,11 +118,55 @@ export function getScriptActionGroups(sources = []) {
   return sources
     .map(({ source, actions }) => ({
       group: source,
-      options: (actions || []).flatMap((action) =>
-        action.group ? action.items || action.options || [] : [action],
-      ),
+      options: (actions || [])
+        .flatMap((action) =>
+          action.group ? action.items || action.options || [] : [action],
+        )
+        .map((action) => ({ ...action, icon: spriteIcon(action.icon) })),
     }))
     .filter((group) => group.options.length)
+}
+
+/**
+ * How Attach uploads, from crm.api.get_file_uploader_defaults as the desktop
+ * uploader reads them: private unless the doctype makes attachments public,
+ * and only the allowed file types up to the size limit.
+ */
+export function getAttachOptions(defaults) {
+  const types = defaults?.allowed_file_types
+  return {
+    isPrivate: !defaults?.make_attachments_public,
+    fileTypes: types ? types.split('\n').map((type) => `.${type}`) : [],
+    maxFileSize: defaults?.max_file_size || 0,
+  }
+}
+
+/** Why a picked file cannot be attached, in the desktop uploader's words; `null` when it can. */
+export function getAttachError(file, { fileTypes = [], maxFileSize = 0 }) {
+  const name = file.name.toLowerCase()
+  if (
+    fileTypes.length &&
+    !fileTypes.some((type) => name.endsWith(type.toLowerCase()))
+  ) {
+    return __('File "{0}" was skipped because of invalid file type', [
+      file.name,
+    ])
+  }
+  if (maxFileSize && file.size >= maxFileSize) {
+    return __('File "{0}" was skipped because size exceeds {1} MB', [
+      file.name,
+      maxFileSize / (1024 * 1024),
+    ])
+  }
+  return null
+}
+
+/**
+ * Whether the page offers to start a record of a doctype: the user has create
+ * permission on it, and its meta (when given) is not "User Cannot Create".
+ */
+export function canCreateRecord(hasPermission, meta = null) {
+  return Boolean(hasPermission) && !meta?.in_create
 }
 
 /**

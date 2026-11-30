@@ -1,20 +1,10 @@
 <!-- The generic record page at phone width: back and status in the header, the record's tabs, and its quick actions at the foot. -->
 <template>
-  <LayoutHeader>
-    <template #left-header>
-      <RouterLink
-        v-if="listRoute"
-        :to="listRoute"
-        class="flex min-w-0 items-center gap-0.5 rounded-4 py-1 pl-0.5 pr-1.5 text-base text-ink-gray-6 hover:bg-surface-gray-2"
-      >
-        <span class="lucide-chevron-left size-4 shrink-0" aria-hidden="true" />
-        <span class="truncate">{{ __(doctype) }}</span>
-      </RouterLink>
-    </template>
-    <template #right-header>
+  <RecordHeaderPhone :doctype="doctype">
+    <template #status>
       <slot name="status" />
     </template>
-  </LayoutHeader>
+  </RecordHeaderPhone>
   <div class="flex min-h-0 flex-1 flex-col">
     <slot name="banner" />
     <PullToRefresh :onRefresh="refresh" class="min-h-0 flex-1">
@@ -37,7 +27,6 @@
         :getTabActivities="getTabActivities"
         :connections="connections"
         :attachmentsVersion="attachmentsVersion"
-        :canCreate="lockReason !== 'read-only'"
         @created="onRefresh()"
       />
     </PullToRefresh>
@@ -86,17 +75,17 @@
 
 <script setup>
 import DiscardSaveBar from '@/components/DiscardSaveBar.vue'
-import LayoutHeader from '@/components/LayoutHeader.vue'
 import PullToRefresh from '@/components/PullToRefresh.vue'
 import ComposerSheetPhone from '@/components/GenericRecord/phone/ComposerSheetPhone.vue'
 import DetailsSheetPhone from '@/components/GenericRecord/phone/DetailsSheetPhone.vue'
 import QuickActionsPhone from '@/components/GenericRecord/phone/QuickActionsPhone.vue'
 import RecordCardPhone from '@/components/GenericRecord/phone/RecordCardPhone.vue'
+import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
 import RecordTabsPhone from '@/components/GenericRecord/phone/RecordTabsPhone.vue'
 import { useDoctypeModal } from '@/composables/doctypeModal'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { hasCreatePermission } from '@/data/createPermission'
 import { getWritableChanges } from '@/utils/recordPage'
-import { getQuickActions } from '@/utils/recordPagePhone'
+import { canCreateRecord, getQuickActions } from '@/utils/recordPagePhone'
 import { computed, provide, ref } from 'vue'
 
 const props = defineProps({
@@ -136,18 +125,21 @@ const activeTab = defineModel('activeTab', {
   default: 'activity',
 })
 
-const listRoute = computed(() => getDoctypeRoute(props.doctype))
 const detailsOpen = ref(false)
 const { showModal } = useDoctypeModal()
 const composer = ref(null)
 
-// Notes and Tasks are on where the doctype's timeline shows them
-const hasTab = (value) => props.tabs.some((tab) => tab.value === value)
+// Notes and Tasks are on where the doctype's timeline shows them, for a user
+// who may edit the record and create the note or task
+const canAddActivity = (tab, doctype) =>
+  props.tabs.some((row) => row.value === tab) &&
+  props.lockReason !== 'read-only' &&
+  canCreateRecord(hasCreatePermission(doctype))
 const quickActions = computed(() =>
   getQuickActions({
     canEmail: props.canEmail,
-    canNote: hasTab('notes'),
-    canTask: hasTab('tasks'),
+    canNote: canAddActivity('notes', 'FCRM Note'),
+    canTask: canAddActivity('tasks', 'CRM Task'),
     canAttach: !props.lockReason,
   }),
 )

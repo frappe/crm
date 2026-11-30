@@ -33,7 +33,7 @@ import { providePhonePickers, useBackClose } from '@/composables/phone'
 import { useDocument } from '@/data/document'
 import { getDetailsSections } from '@/utils/recordPagePhone'
 import { BottomSheet, LoadingIndicator, createResource } from 'frappe-ui'
-import { computed, provide } from 'vue'
+import { computed, provide, shallowRef, watch } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -59,15 +59,22 @@ useBackClose(
 
 const { document } = useDocument(props.doctype, props.name)
 
-// the same layout, and cache, as the desktop Details tab
-const layout = createResource({
-  url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
-  cache: ['DataFields', props.doctype],
-  params: { doctype: props.doctype, type: 'Data Fields' },
-  auto: true,
+// the same layout, and cache, as the desktop Details tab; made when the sheet
+// first opens, as a record page may never open it
+const layout = shallowRef(null)
+watch(open, (isOpen) => {
+  if (!isOpen || layout.value) return
+  layout.value = createResource({
+    url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+    cache: ['DataFields', props.doctype],
+    params: { doctype: props.doctype, type: 'Data Fields' },
+    auto: true,
+  })
 })
 
 const sections = computed(() =>
-  layout.data ? getDetailsSections(props.panelSections, layout.data) : [],
+  layout.value?.data
+    ? getDetailsSections(props.panelSections, layout.value.data)
+    : [],
 )
 </script>

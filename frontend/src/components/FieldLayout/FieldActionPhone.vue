@@ -4,7 +4,7 @@
     v-if="action?.composer"
     type="button"
     class="-mr-1 flex size-6 items-center justify-center rounded-4 text-ink-gray-6 hover:bg-surface-gray-3"
-    :aria-label="__(action.label)"
+    :aria-label="action.label"
     @click.stop="writeEmail(value.trim())"
   >
     <span :class="action.icon" class="size-4" aria-hidden="true" />
@@ -15,7 +15,7 @@
     target="_blank"
     rel="noopener noreferrer"
     class="-mr-1 flex size-6 items-center justify-center rounded-4 text-ink-gray-6 hover:bg-surface-gray-3"
-    :aria-label="__(action.label)"
+    :aria-label="action.label"
     @click.stop
   >
     <span :class="action.icon" class="size-4" aria-hidden="true" />

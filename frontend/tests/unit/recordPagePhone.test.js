@@ -1,5 +1,6 @@
 import {
   SHOWN_QUICK_ACTIONS,
+  canCreateRecord,
   getDetailsSections,
   getDuplicateValues,
   getFieldAction,
@@ -171,6 +172,19 @@ describe('getScriptActionGroups', () => {
         options: [{ label: 'Send quote' }, { label: 'Mark paid' }],
       },
     ])
+  })
+})
+
+describe('canCreateRecord', () => {
+  it('needs create permission on the doctype', () => {
+    expect(canCreateRecord(true)).toBe(true)
+    expect(canCreateRecord(false)).toBe(false)
+    expect(canCreateRecord(undefined, { in_create: 0 })).toBe(false)
+  })
+
+  it('is off for a doctype marked "User Cannot Create"', () => {
+    expect(canCreateRecord(true, { in_create: 1 })).toBe(false)
+    expect(canCreateRecord(true, { in_create: 0 })).toBe(true)
   })
 })
 

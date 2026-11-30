@@ -4,8 +4,12 @@
   <FileUploader
     :doctype="doctype"
     :docname="name"
+    folder="Home/Attachments"
+    :private="attachOptions.isPrivate"
+    :fileTypes="attachOptions.fileTypes"
+    :validateFile="(file) => getAttachError(file, attachOptions)"
     @success="(file) => emit('attached', file)"
-    @failure="() => toast.error(__('Could not upload the file'))"
+    @failure="onUploadFailure"
   >
     <template #default="{ openFileSelector, uploading, progress }">
       <nav
@@ -47,9 +51,11 @@
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import {
   SHOWN_QUICK_ACTIONS,
+  getAttachError,
+  getAttachOptions,
   getScriptActionGroups,
 } from '@/utils/recordPagePhone'
-import { FileUploader, toast } from 'frappe-ui'
+import { FileUploader, toast, useCall } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -71,6 +77,20 @@ const BUTTON_CLASS =
   'flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-ink-gray-7 active:bg-surface-gray-2'
 
 const shown = computed(() => props.actions.slice(0, SHOWN_QUICK_ACTIONS))
+
+// the desktop uploader's defaults, and cache
+const uploaderDefaults = useCall({
+  url: '/api/v2/method/crm.api.get_file_uploader_defaults',
+  params: { doctype: props.doctype },
+  cacheKey: ['file_uploader_defaults', props.doctype],
+})
+const attachOptions = computed(() => getAttachOptions(uploaderDefaults.data))
+
+// a file the checks turned down says why
+function onUploadFailure(error) {
+  if (typeof error === 'string') toast.warning(error)
+  else toast.error(__('Could not upload the file'))
+}
 
 function run(key, openFileSelector) {
   if (key === 'attach') openFileSelector()

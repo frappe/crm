@@ -51,8 +51,9 @@
 
 <script setup>
 import { createDocument } from '@/composables/document'
+import { hasCreatePermission } from '@/data/createPermission'
 import { getMeta } from '@/stores/meta'
-import { getNewLinkedValues } from '@/utils/recordPagePhone'
+import { canCreateRecord, getNewLinkedValues } from '@/utils/recordPagePhone'
 import { watch } from 'vue'
 
 const props = defineProps({
@@ -60,7 +61,6 @@ const props = defineProps({
   groups: { type: Array, required: true },
   doctype: { type: String, required: true },
   name: { type: String, required: true },
-  canCreate: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['created'])
@@ -76,10 +76,14 @@ watch(
   { immediate: true },
 )
 
+// "+ New" shows where the user may create the linking doctype's records
 function getNewValues(doctype) {
-  if (!props.canCreate) return null
-  const fields = metas[doctype]?.value?.fields
-  return getNewLinkedValues(fields, props.doctype, props.name)
+  const meta = metas[doctype]?.value
+  const values = getNewLinkedValues(meta?.fields, props.doctype, props.name)
+  if (!values || !canCreateRecord(hasCreatePermission(doctype), meta)) {
+    return null
+  }
+  return values
 }
 
 function create(doctype) {

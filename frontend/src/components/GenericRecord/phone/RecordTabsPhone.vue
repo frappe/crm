@@ -71,7 +71,6 @@
             :groups="connections"
             :doctype="doctype"
             :name="name"
-            :canCreate="canCreate"
             @created="emit('created')"
           />
           <RecordTimeline
@@ -107,8 +106,6 @@ const props = defineProps({
   getTabActivities: { type: Function, required: true },
   connections: { type: Array, default: () => [] },
   attachmentsVersion: { type: Number, default: 0 },
-  /** Offers "+ New …" under each Connections group. */
-  canCreate: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['created'])
