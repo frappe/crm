@@ -47,7 +47,8 @@ def get_doctype_slugs() -> dict[str, str]:
 	`metadata_version` it was built at: Frappe resets that whenever it clears a doctype's
 	cache, as on a DocType delete, which runs no doc events.
 	"""
-	metadata_version = frappe.cache.get_value("metadata_version")
+	# generated as Frappe's boot does when Redis lost it, so no map is cached under None
+	metadata_version = frappe.cache.get_value("metadata_version") or frappe.reset_metadata_version()
 	cached = frappe.cache.get_value(DOCTYPE_SLUGS_CACHE_KEY)
 	if cached and cached.get("metadata_version") == metadata_version:
 		return cached["slugs"]

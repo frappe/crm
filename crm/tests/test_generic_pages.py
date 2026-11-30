@@ -81,6 +81,29 @@ class TestGenericPages(IntegrationTestCase):
 		frappe.delete_doc("DocType", name)
 		self.assertNotIn("slug-delete-test", get_doctype_slugs())
 
+	def test_deleting_two_doctypes_in_a_row_drops_both_slugs(self):
+		names = [make_doctype("Slug Delete One"), make_doctype("Slug Delete Two")]
+		self.addCleanup(clear_doctype_slugs)
+		for name in names:
+			self.addCleanup(frappe.db.delete, "DocType", name)
+
+		for name, slug in zip(names, ("slug-delete-one", "slug-delete-two"), strict=True):
+			self.assertEqual(get_doctype_slugs()[slug], name)
+			frappe.delete_doc("DocType", name)
+			self.assertNotIn(slug, get_doctype_slugs())
+
+	def test_slug_map_rebuilds_when_redis_loses_the_metadata_version(self):
+		name = make_doctype("Slug Version Test")
+		self.addCleanup(clear_doctype_slugs)
+		self.addCleanup(frappe.db.delete, "DocType", name)
+		frappe.cache.delete_value("metadata_version")
+		self.assertEqual(get_doctype_slugs()["slug-version-test"], name)
+
+		# a row gone with no cache clear, then the version lost again (eviction, Redis restart)
+		frappe.db.delete("DocType", name)
+		frappe.cache.delete_value("metadata_version")
+		self.assertNotIn("slug-version-test", get_doctype_slugs())
+
 	def test_slug_map_cache_is_cleared_when_a_doctype_changes_or_the_site_migrates(self):
 		hook = "crm.api.generic_pages.clear_doctype_slugs"
 		doctype_events = frappe.get_hooks("doc_events", app_name="crm")["DocType"]
