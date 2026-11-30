@@ -35,14 +35,16 @@ let unwindAfterNavigation = false
 // A router navigation pushes its entry only once its guards and lazy page have resolved;
 // the unwind waits for it, so a layer closed by the tap that navigated pops nothing new.
 router.beforeEach(() => void (isNavigating = true))
-router.afterEach(() => {
+router.afterEach(endNavigation)
+router.onError(endNavigation)
+
+function endNavigation() {
   isNavigating = false
   if (unwindAfterNavigation) {
     unwindAfterNavigation = false
     scheduleUnwind()
   }
-})
-router.onError(() => (isNavigating = false))
+}
 
 const openIds = () => history.state?.backClose || []
 const isLive = (id) => layers.some((layer) => layer.id === id)
