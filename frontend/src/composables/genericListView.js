@@ -1,24 +1,30 @@
 import { syncFiltersWithRoute } from '@/composables/genericListRoute'
+import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { getOrderBy, getSort } from '@/utils/genericList'
 import {
+  createListMemory,
   getBareLikeCondition,
   getCrmColumns,
   getExtraFields,
   getFilterDict,
   getKanbanData,
   getKanbanSettingsColumns,
+  getLatestOnlyFetcher,
   getQueryFilters,
   getResponseState,
   getSavedViewState,
+  getStoredPageSize,
   getWireFilters,
+  resolveCurrentUser,
+  storePageSize,
 } from '@/utils/genericListView'
 import {
   getFilterableFields,
   parseFilters,
   serializeFilters,
 } from '@framework/ui/components/Filter'
-import { call, createResource, toast } from 'frappe-ui'
+import { call, createResource, frappeRequest, toast } from 'frappe-ui'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 
 const SETTING_KEYS = [
@@ -29,6 +35,10 @@ const SETTING_KEYS = [
   'cardFields',
   'kanbanColumns',
 ]
+// the list counts up to this many records; the user can ask for the exact number
+const COUNT_LIMIT = 1000
+// survives the page's remount, so coming back draws the last rows at once
+const listMemory = createListMemory()
 
 /**
  * The generic list page's view: filters, sort and settings seeded from the open
@@ -51,8 +61,14 @@ export function useGenericListView({
   const settings = reactive(
     Object.fromEntries(SETTING_KEYS.map((k) => [k, null])),
   )
-  const pageSize = ref(20)
-  const pageLength = ref(20)
+  const pageSize = ref(getStoredPageSize(doctype) || 20)
+  const pageLength = ref(pageSize.value)
+  // true from a load until the latest load ends; resource.loading turns false
+  // as soon as any replaced load ends
+  const loading = ref(false)
+  const exactTotal = ref(null)
+  const memoryKey = JSON.stringify([doctype, viewType, viewName])
+  let scrollTopToRestore = null
   // the settings as the first response left them: what "modified" compares to
   const baseline = ref(null)
   const kanban = shallowRef(null)
@@ -83,6 +99,8 @@ export function useGenericListView({
       ? 'crm.api.list_view.get_kanban_view'
       : 'crm.api.list_view.get_list_view',
     makeParams: () => getParams(),
+    // only the latest request's answer counts, success or error
+    resourceFetcher: getLatestOnlyFetcher(frappeRequest),
     onSuccess: onResponse,
     // the page shows Not permitted itself
     onError: (error) =>
@@ -95,6 +113,7 @@ export function useGenericListView({
   let seeded = false
   let loadedKey = null
   let hasLoaded = false
+  let latestRequest = null
   const requestKey = computed(() => {
     const params = getParams()
     const columns = params.columns?.map((c) => ({ ...c, width: undefined }))
@@ -105,19 +124,70 @@ export function useGenericListView({
   async function init() {
     await Promise.allSettled([views.promise, scripts.promise])
     seed()
+    showRemembered()
     seeded = true
     load()
   }
 
   function load() {
     loadedKey = requestKey.value
-    // resource.loading turns false when an aborted load ends, while a newer
-    // one may still run: abort whatever is in flight
+    // the server stops on its own; abort only saves the wait for its answer
     if (hasLoaded) resource.abort()
     hasLoaded = true
+    loading.value = true
     // onError and resource.error already handle a failed load
-    resource.reload().catch(() => {})
+    const request = resource.reload().catch(() => {})
+    latestRequest = request
+    request.then(() => request === latestRequest && (loading.value = false))
   }
+
+  /** The last answer for these filters, drawn until the load refreshes it. */
+  function showRemembered() {
+    const entry = listMemory.get(memoryKey)
+    if (!entry || entry.filters !== JSON.stringify(filters.value)) return
+    if (entry.pageLength) pageLength.value = entry.pageLength
+    scrollTopToRestore = entry.scrollTop
+    resource.setData(entry.data)
+    onResponse(entry.data)
+  }
+
+  function remember(data) {
+    const params = resource.params || {}
+    listMemory.set(memoryKey, {
+      filters: JSON.stringify(params.filters || {}),
+      pageLength: params.page_length,
+      data,
+      scrollTop: null,
+    })
+  }
+
+  /** Where the rows were scrolled to, kept with the last answer for the next visit. */
+  function saveScrollTop(scrollTop) {
+    const entry = listMemory.get(memoryKey)
+    if (entry) entry.scrollTop = scrollTop
+  }
+
+  /** The scroll position to put back once the remembered rows render, given once. */
+  function takeScrollTop() {
+    const scrollTop = scrollTopToRestore
+    scrollTopToRestore = null
+    return scrollTop
+  }
+
+  async function getExactTotal() {
+    const key = JSON.stringify(filters.value)
+    const total = await call('frappe.client.get_count', {
+      doctype,
+      filters: resolveCurrentUser(filters.value, sessionStore().user),
+    })
+    if (key === JSON.stringify(filters.value)) exactTotal.value = total
+  }
+
+  // the exact total stands until the filters change
+  watch(
+    () => JSON.stringify(filters.value),
+    () => (exactTotal.value = null),
+  )
 
   function getParams() {
     const common = {
@@ -138,6 +208,7 @@ export function useGenericListView({
     return {
       ...common,
       page_length: pageLength.value,
+      count_limit: COUNT_LIMIT,
       view_type: viewType,
       group_by_field: viewType === 'group_by' ? settings.groupByField : null,
       columns: settings.columns,
@@ -154,6 +225,7 @@ export function useGenericListView({
   }
 
   function onResponse(data) {
+    if (data !== listMemory.get(memoryKey)?.data) remember(data)
     // the defaults the server filled in are what it just answered
     if (fillFromResponse(getResponseState(data))) loadedKey = requestKey.value
     if (!baseline.value) baseline.value = getViewKey()
@@ -283,6 +355,11 @@ export function useGenericListView({
   function setPageSize(size) {
     pageSize.value = size
     pageLength.value = size
+    storePageSize(doctype, size)
+  }
+
+  function clearFilters() {
+    setFilters({})
   }
 
   /** The Group by field, or the Kanban column field with its columns left to the server. */
@@ -307,6 +384,8 @@ export function useGenericListView({
     filters,
     orderBy,
     pageSize,
+    loading,
+    exactTotal,
     savedView,
     isModified,
     init,
@@ -316,6 +395,10 @@ export function useGenericListView({
     getViewPayload,
     getNewViewPayload,
     filterBy,
+    clearFilters,
+    getExactTotal,
+    saveScrollTop,
+    takeScrollTop,
     loadMore,
     setPageSize,
     setSplitField,
