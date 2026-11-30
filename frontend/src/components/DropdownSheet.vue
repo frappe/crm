@@ -34,7 +34,7 @@
             type="button"
             class="flex items-center gap-3 rounded-4 px-3 py-2.5 text-start text-p-base hover:bg-surface-gray-2 disabled:opacity-50"
             :class="
-              option.theme === 'red' ? 'text-ink-red-4' : 'text-ink-gray-8'
+              option.theme === 'red' ? 'text-ink-red-7' : 'text-ink-gray-8'
             "
             :disabled="option.disabled"
             @click="pick(option, $event)"
