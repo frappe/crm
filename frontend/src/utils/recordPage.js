@@ -55,7 +55,7 @@ export function getRecordTitle(meta, doc, name) {
 export function hasEmail(meta) {
   return Boolean(
     meta?.email_append_to ||
-    meta?.fields?.some((field) => field.options === 'Email'),
+      meta?.fields?.some((field) => field.options === 'Email'),
   )
 }
 

@@ -5,9 +5,10 @@ import json
 
 import frappe
 from frappe import _
-from frappe.model import no_value_fields, table_fields
 from frappe.model.document import Document
 from frappe.utils import random_string
+
+from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel, get_side_panel_layout
 
 
 class CRMFieldsLayout(Document):
@@ -117,9 +118,7 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 
 @frappe.whitelist()
 def get_sidepanel_sections(doctype: str):
-	layout = frappe.db.get_value("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}, "layout")
-	# an empty layout falls back as in get_fields_layout, so the editor shows what the page shows
-	layout = (json.loads(layout) if layout else None) or get_default_side_panel(doctype)
+	layout = get_side_panel_layout(doctype)
 
 	not_allowed_fieldtypes = [
 		"Tab Break",
@@ -212,48 +211,6 @@ def save_fields_layout(doctype: str, type: str, layout: str):
 	doc.save()
 
 	return doc.layout
-
-
-# too tall or too wide for a side panel row
-NOT_IN_SIDE_PANEL = (
-	*table_fields,
-	*no_value_fields,
-	"Small Text",
-	"Text",
-	"Long Text",
-	"Text Editor",
-	"HTML Editor",
-	"Markdown Editor",
-	"Code",
-	"JSON",
-	"Attach Image",
-)
-
-
-def get_default_side_panel(doctype: str) -> list[dict]:
-	"""Side Panel sections for a doctype with no Side Panel layout: the fields of its first section that has any.
-
-	Leaves out hidden fields, the title and image fields, tables and long text.
-	"""
-	meta = frappe.get_meta(doctype)
-	fieldnames = []
-	for field in meta.fields:
-		if field.fieldtype in ("Section Break", "Tab Break") and fieldnames:
-			break
-		if field.hidden or field.fieldtype in NOT_IN_SIDE_PANEL:
-			continue
-		if field.fieldname not in (meta.title_field, meta.image_field):
-			fieldnames.append(field.fieldname)
-	if not fieldnames:
-		return []
-	return [
-		{
-			"label": _("Details"),
-			"name": "details_section",
-			"opened": True,
-			"columns": [{"name": "details_column", "fields": fieldnames}],
-		}
-	]
 
 
 def get_default_layout(doctype: str):

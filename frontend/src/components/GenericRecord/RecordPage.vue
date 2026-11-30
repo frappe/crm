@@ -38,7 +38,8 @@
     <ConflictBanner
       v-if="document.conflict"
       :meta="meta"
-      :document="document"
+      :doctype="doctype"
+      :name="name"
     />
     <div ref="parentRef" class="flex min-h-0 flex-1">
       <Resizer

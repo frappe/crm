@@ -73,14 +73,18 @@
 </template>
 
 <script setup>
+import { useDocument } from '@/data/document'
 import { getConflictRows } from '@/utils/recordPage'
 import { Alert, Dialog, TabButtons, call, toast } from 'frappe-ui'
 import { ref } from 'vue'
 
 const props = defineProps({
   meta: { type: Object, required: true },
-  document: { type: Object, required: true },
+  doctype: { type: String, required: true },
+  name: { type: String, required: true },
 })
+
+const { document } = useDocument(props.doctype, props.name)
 
 const showMerge = ref(false)
 const theirs = ref(null)
@@ -88,12 +92,12 @@ const rows = ref([])
 const choices = ref({})
 
 async function reload() {
-  props.document.conflict = null
-  await props.document.reload()
+  document.conflict = null
+  await document.reload()
 }
 
 async function openMerge() {
-  const { doctype, name } = props.document.doc
+  const { doctype, name } = document.doc
   try {
     theirs.value = await call('frappe.client.get', { doctype, name })
   } catch (error) {
@@ -101,8 +105,8 @@ async function openMerge() {
     return
   }
   rows.value = getConflictRows(props.meta, {
-    original: props.document.originalDoc,
-    mine: props.document.doc,
+    original: document.originalDoc,
+    mine: document.doc,
     theirs: theirs.value,
   })
   choices.value = Object.fromEntries(
@@ -120,9 +124,9 @@ function saveMerged() {
       : row.isMine
     if (keepMine) merged[row.fieldname] = row.mine
   }
-  props.document.originalDoc = JSON.parse(JSON.stringify(theirs.value))
-  props.document.doc = merged
-  props.document.save.submit(null, {
+  document.originalDoc = JSON.parse(JSON.stringify(theirs.value))
+  document.doc = merged
+  document.save.submit(null, {
     onSuccess: () => (showMerge.value = false),
   })
 }

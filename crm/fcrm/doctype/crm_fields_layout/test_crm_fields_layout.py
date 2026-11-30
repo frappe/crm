@@ -8,10 +8,10 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import (
-	get_default_side_panel,
 	get_fields_layout,
 	get_sidepanel_sections,
 )
+from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel
 
 
 class TestCRMFieldsLayout(IntegrationTestCase):
@@ -67,7 +67,9 @@ class TestCRMFieldsLayout(IntegrationTestCase):
 		tabs = get_fields_layout("ToDo", "Side Panel")
 
 		fields = tabs[0]["sections"][0]["columns"][0]["fields"]
-		self.assertEqual([field["fieldname"] for field in fields], ["status", "priority", "color", "date", "allocated_to"])
+		self.assertEqual(
+			[field["fieldname"] for field in fields], ["status", "priority", "color", "date", "allocated_to"]
+		)
 
 	def test_default_sidepanel_leaves_out_title_image_hidden_tables_and_long_text(self):
 		meta = frappe._dict(
