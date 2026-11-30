@@ -268,6 +268,11 @@ doc_events = {
 	"Contact": {
 		"validate": ["crm.api.contact.validate"],
 	},
+	"DocType": {
+		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],
+		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs"],
+		"on_trash": ["crm.api.generic_pages.clear_doctype_slugs"],
+	},
 	"Notification Log": {
 		"before_insert": ["crm.extends.notification_log.before_insert"],
 	},
@@ -468,6 +473,7 @@ ignore_links_on_delete = ["Failed Lead Sync Log"]
 setup_wizard_auto_complete = True
 
 after_migrate = [
+	"crm.api.generic_pages.clear_doctype_slugs",
 	"crm.fcrm.doctype.fcrm_settings.fcrm_settings.after_migrate",
 	"crm.api.connector.ensure_gateway_client",
 	"crm.api.whatsapp.add_roles",

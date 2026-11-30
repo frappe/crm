@@ -9,6 +9,7 @@ from frappe.model import no_value_fields
 from frappe.model.document import get_controller
 
 from crm.api import views
+from crm.api.generic_pages import check_doctype_opens
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.list_query import KanbanQuery, ListQuery, prepare_filters
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
@@ -42,6 +43,7 @@ def get_list_view(
 	columns: the columns to show, each a dict with key, label, type and width.
 	fields: extra fields to fetch for each record.
 	"""
+	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
 	view_type = view_type or view.type or "list"
 	if view_type not in ("list", "group_by"):
@@ -100,6 +102,7 @@ def get_kanban_view(
 	card_fields: the fields shown on each card.
 	kanban_columns: the columns, each a dict with name and optional page_length.
 	"""
+	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
 	if view_name and view.type != "kanban":
 		frappe.throw(_("Use get_list_view for a list or group by view"))

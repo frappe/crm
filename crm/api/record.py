@@ -4,6 +4,7 @@ from frappe.desk.form.activity import parse_visible_types
 from frappe.desk.form.assign_to import set_status
 from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
 
+from crm.api.generic_pages import check_doctype_opens
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_permlevel_access
 
 TIMELINE_METHOD = "frappe.desk.form.activity.get_activity_timeline"
@@ -36,6 +37,7 @@ def get_activities(
 	name: the record's name.
 	visible_types: activity types to load, such as ["email", {"version": ["status"]}]; default all.
 	"""
+	check_doctype_opens(doctype)
 	# an app's override of Frappe's timeline applies here too
 	timeline = frappe.call(  # nosemgrep
 		frappe.override_whitelisted_method(TIMELINE_METHOD),
@@ -63,6 +65,7 @@ def update_record(doctype: str, name: str | int, values: dict, modified: str) ->
 	values: the fields to change, by fieldname; standard, read-only and unknown fields are refused.
 	modified: the record's `modified` timestamp when the caller read it.
 	"""
+	check_doctype_opens(doctype)
 	check_fields_are_writable(doctype, values)
 	doc = frappe.get_doc(doctype, name)
 	doc.update(values)

@@ -1,0 +1,74 @@
+import frappe
+from frappe import _
+
+DOCTYPE_SLUGS_CACHE_KEY = "crm:doctype_slugs"
+
+# doctypes with a hand-built page in frontend/src/router.js; they open there, not on a generic
+# page. BUILT_IN_PAGES in frontend/src/utils/doctypeRoutes.js lists the same doctypes.
+BUILT_IN_PAGE_DOCTYPES = (
+	"CRM Lead",
+	"CRM Deal",
+	"Contact",
+	"CRM Organization",
+	"FCRM Note",
+	"CRM Task",
+	"CRM Call Log",
+	"Data Import",
+)
+
+
+def get_openable_doctypes() -> list[str]:
+	"""The doctypes that open in CRM, oldest first.
+
+	A doctype in BUILT_IN_PAGE_DOCTYPES opens its built-in page, any other a generic page.
+	Read permission is checked when a page opens, not here.
+	"""
+	doctypes = frappe.get_all(
+		"DocType",
+		fields=["name", "issingle", "istable", "is_virtual"],
+		order_by="creation asc, name asc",
+	)
+	return [doctype.name for doctype in doctypes if opens_in_crm(doctype)]
+
+
+def opens_in_crm(doctype) -> bool:
+	"""Every doctype opens in CRM but singles, child tables and virtual doctypes.
+
+	doctype: its Meta, or a DocType row with issingle, istable and is_virtual.
+	"""
+	return not (doctype.issingle or doctype.istable or doctype.is_virtual)
+
+
+def get_doctype_slugs() -> dict[str, str]:
+	"""Map each URL slug to its doctype, as in `/crm/app/<slug>`.
+
+	The slug is desk's: lowercase, spaces become hyphens. When doctypes share a slug,
+	the one created first keeps it and the others have no URL. Cached until a DocType
+	changes or the site migrates.
+	"""
+	return frappe.cache.get_value(DOCTYPE_SLUGS_CACHE_KEY, generator=build_doctype_slugs)
+
+
+def build_doctype_slugs() -> dict[str, str]:
+	slugs = {}
+	for doctype in get_openable_doctypes():
+		slugs.setdefault(doctype.lower().replace(" ", "-"), doctype)
+	return slugs
+
+
+def clear_doctype_slugs(*args, **kwargs) -> None:
+	"""Drop the cached slug map; a doc event and an after_migrate hook."""
+	frappe.cache.delete_value(DOCTYPE_SLUGS_CACHE_KEY)
+
+
+def check_doctype_opens(doctype: str) -> None:
+	"""Raise unless the user can open `doctype` in CRM, on its built-in page or a generic one.
+
+	Raises frappe.DoesNotExistError when the doctype does not open in CRM (Invalid Page),
+	and frappe.PermissionError when the user cannot read it (Not Permitted).
+	"""
+	# get_meta is cached, and raises DoesNotExistError for an unknown doctype
+	if not opens_in_crm(frappe.get_meta(doctype)):
+		raise frappe.DoesNotExistError(_("{0} does not open in CRM").format(doctype))
+	if not frappe.has_permission(doctype, "read"):
+		raise frappe.PermissionError(_("You do not have permission to read {0}").format(_(doctype)))
