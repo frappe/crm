@@ -96,6 +96,8 @@ const props = defineProps({
   permissions: { type: Object, required: true },
   isDirty: { type: Boolean, default: false },
   isLocked: { type: Boolean, default: false },
+  // the status options a script offers, in its order; all of them when empty
+  statuses: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['setStatus', 'changed'])
@@ -113,9 +115,11 @@ const canSetStatus = computed(
   () => !props.isLocked && !statusField.value?.read_only,
 )
 const statusOptions = computed(() => {
-  return (statusField.value?.options || '')
-    .split('\n')
-    .filter(Boolean)
+  const options = (statusField.value?.options || '').split('\n')
+  // a script's status is a name, or { name } as the docs show it
+  const names = props.statuses.map((status) => status?.name ?? status)
+  return (names.length ? names : options)
+    .filter((status) => status && options.includes(status))
     .map((status) => ({
       label: __(status),
       onClick: () => emit('setStatus', status),

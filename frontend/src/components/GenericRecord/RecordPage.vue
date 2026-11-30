@@ -4,16 +4,14 @@
       <Breadcrumbs :items="breadcrumbs" />
     </template>
     <template v-if="state === 'loaded'" #right-header>
-      <CustomActions
-        v-if="document._actions?.length"
-        :actions="document._actions"
-      />
+      <CustomActions v-if="headerActions.length" :actions="headerActions" />
       <RecordStatus
         :meta="meta"
         :doc="document.doc"
         :permissions="permissions.data?.permissions || {}"
         :isDirty="document.isDirty"
         :isLocked="Boolean(lockReason)"
+        :statuses="statuses"
         @setStatus="(status) => saveField('status', status)"
         @changed="document.reload()"
       />
@@ -64,8 +62,13 @@
           </Badge>
         </template>
         <template #tab-panel="{ tab }">
+          <component
+            :is="tab.component"
+            v-if="tab.component"
+            v-bind="getScriptProps(tab, 'tab')"
+          />
           <div
-            v-if="tab.value === 'details'"
+            v-else-if="tab.value === 'details'"
             class="flex h-full min-h-0 flex-col px-3 sm:px-10"
           >
             <DataFields :doctype="doctype" :docname="name" />
@@ -116,11 +119,19 @@
           class="flex flex-1 flex-col justify-between overflow-hidden"
         >
           <SidePanelLayout
-            :sections="sections.data"
+            :sections="panelSections"
             :doctype="doctype"
             :docname="name"
             @reload="sections.reload"
-          />
+          >
+            <template #default="{ section }">
+              <component
+                :is="section.component"
+                v-if="section.component"
+                v-bind="getScriptProps(section, 'section')"
+              />
+            </template>
+          </SidePanelLayout>
         </div>
       </Resizer>
     </div>
@@ -150,6 +161,7 @@ import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
 import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
+import LinkedListTab from '@/components/GenericRecord/LinkedListTab.vue'
 import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
 import RecordSummary from '@/components/GenericRecord/RecordSummary.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
@@ -157,6 +169,7 @@ import LayoutHeader from '@/components/LayoutHeader.vue'
 import Resizer from '@/components/Resizer.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import { useDocument } from '@/data/document'
+import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
 import { useRecordActivities } from '@/data/recordActivities'
 import { useRecordLocks } from '@/data/recordLocks'
@@ -165,6 +178,12 @@ import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { setupCustomizations } from '@/utils'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { mergeFormTabs } from '@/utils/formTabs'
+import {
+  mergePanelSections,
+  orderTabs,
+  toLinkedListTab,
+} from '@/utils/pageExtensions'
 import {
   getRecordTabs,
   getRecordTitle,
@@ -238,21 +257,73 @@ const connections = computed(() =>
   groupConnections(linkedRecords.data || [], getDoctypeRoute),
 )
 
-const activeTab = ref('activity')
+// the first tab, Activity unless a script's tabOrder moved another ahead, until the user picks one
+const pickedTab = ref(null)
+const activeTab = computed({
+  get: () => pickedTab.value || tabs.value[0]?.value,
+  set: (value) => (pickedTab.value = value),
+})
 const sortedActivities = computed(() =>
   [...(timeline.data || [])].sort((a, b) =>
     (a.timestamp || '').localeCompare(b.timestamp || ''),
   ),
 )
-const tabs = computed(() =>
-  getRecordTabs({
+// the page's tabs with the scripts' tabs and tab order applied
+const tabs = computed(() => {
+  const builtIn = getRecordTabs({
     meta: meta.value,
     activities: sortedActivities.value,
     connections: connections.value,
-  }).map((tab) => ({
+  }).map((tab) => ({ ...tab, name: tab.label }))
+  const scriptTabs = (document.tabs || []).map((tab) =>
+    withIconLeft(toLinkedListTab(tab, LinkedListTab, name)),
+  )
+  const merged = mergeFormTabs(builtIn, scriptTabs)
+  return orderTabs(merged, document.tabOrder).map((tab) => ({
     ...tab,
-    count: tab.type && getTabActivities(tab).length,
-  })),
+    count: getTabCount(tab),
+  }))
+})
+
+// script tabs name their icon `icon`, as on the built-in pages
+function withIconLeft(tab) {
+  return tab?.icon && !tab.iconLeft ? { ...tab, iconLeft: tab.icon } : tab
+}
+
+// a linkedList tab's records load once per visit, for its count and its body
+const { getLinkedList } = useLinkedLists()
+
+function getTabCount(tab) {
+  if (tab.linkedList) {
+    return getLinkedList(tab.linkedList, name).resource.data?.total
+  }
+  return tab.type && getTabActivities(tab).length
+}
+
+// a script's component gets what Lead and Deal give a script tab, then its own props
+function getScriptProps(item, key) {
+  if (item.linkedList) {
+    return { ...item.props, linkedList: getLinkedList(item.linkedList, name) }
+  }
+  return {
+    doctype,
+    docname: name,
+    doc: document.doc,
+    [key]: item,
+    ...item.props,
+  }
+}
+
+const headerActions = computed(() => [
+  ...(document._actions || []),
+  ...(document.actions || []),
+])
+// a class script's statuses win over an old setupForm script's
+const statuses = computed(() =>
+  document.statuses?.length ? document.statuses : document._statuses || [],
+)
+const panelSections = computed(() =>
+  mergePanelSections(sections.data || [], document.panelSections),
 )
 
 function getTabActivities(tab) {
@@ -337,6 +408,7 @@ watch(
       call,
     })
     document._actions = customizations.actions || []
+    document._statuses = customizations.statuses || []
   },
 )
 </script>
