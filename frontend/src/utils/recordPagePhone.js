@@ -77,11 +77,9 @@ export function getSwipeStep(dx, dy) {
 
 /** The values a duplicate starts from: an amended copy without its link to the original. */
 export function getDuplicateValues(meta, doc, getChildMeta) {
-  const { amended_from, docstatus, ...values } = getAmendedCopy(
-    meta,
-    doc,
-    getChildMeta,
-  )
+  const values = getAmendedCopy(meta, doc, getChildMeta)
+  delete values.amended_from
+  delete values.docstatus
   return values
 }
 

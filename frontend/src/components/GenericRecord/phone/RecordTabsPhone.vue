@@ -75,7 +75,7 @@
           />
           <RecordTimeline
             v-else
-            v-model:doc="document.doc"
+            v-model:doc="record.doc"
             :doctype="doctype"
             :activities="getTabActivities(current)"
             :loading="timeline.loading"
@@ -95,18 +95,21 @@ import ConnectionsPhone from '@/components/GenericRecord/phone/ConnectionsPhone.
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
 import { getSwipeStep } from '@/utils/recordPagePhone'
 import { computed, nextTick, ref, watch } from 'vue'
+import { useDocument } from '@/data/document'
 
 const props = defineProps({
   doctype: { type: String, required: true },
   name: { type: String, required: true },
   tabs: { type: Array, required: true },
-  document: { type: Object, required: true },
   timeline: { type: Object, required: true },
   paginate: { type: Object, default: null },
   getTabActivities: { type: Function, required: true },
   connections: { type: Array, default: () => [] },
   attachmentsVersion: { type: Number, default: 0 },
 })
+
+// `record`, not `document`: the script also reads the global `document`
+const { document: record } = useDocument(props.doctype, props.name)
 
 const emit = defineEmits(['created'])
 

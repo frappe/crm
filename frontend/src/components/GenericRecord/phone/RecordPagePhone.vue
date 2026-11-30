@@ -21,7 +21,6 @@
         :doctype="doctype"
         :name="name"
         :tabs="tabs"
-        :document="document"
         :timeline="timeline"
         :paginate="paginate"
         :getTabActivities="getTabActivities"
@@ -87,13 +86,12 @@ import { hasCreatePermission } from '@/data/createPermission'
 import { getWritableChanges } from '@/utils/recordPage'
 import { canCreateRecord, getQuickActions } from '@/utils/recordPagePhone'
 import { computed, provide, ref } from 'vue'
+import { useDocument } from '@/data/document'
 
 const props = defineProps({
   doctype: { type: String, required: true },
   name: { type: String, required: true },
   meta: { type: Object, required: true },
-  /** The record's useDocument resource. */
-  document: { type: Object, required: true },
   title: { type: String, required: true },
   tabs: { type: Array, required: true },
   panelSections: { type: Array, default: () => [] },
@@ -111,6 +109,8 @@ const props = defineProps({
   /** Reloads what the page shows besides the record itself. */
   onRefresh: { type: Function, required: true },
 })
+
+const { document } = useDocument(props.doctype, props.name)
 
 const emit = defineEmits([
   'setImage',
@@ -144,17 +144,11 @@ const quickActions = computed(() =>
   }),
 )
 
-const isUnsaved = computed(
-  () => Boolean(props.document.isDirty) && !props.lockReason,
-)
+const isUnsaved = computed(() => Boolean(document.isDirty) && !props.lockReason)
 const unsavedCount = computed(
   () =>
     Object.keys(
-      getWritableChanges(
-        props.meta,
-        props.document.doc,
-        props.document.originalDoc,
-      ),
+      getWritableChanges(props.meta, document.doc, document.originalDoc),
     ).length,
 )
 
@@ -185,17 +179,17 @@ function openActivityForm(doctype, title) {
 }
 
 function save() {
-  props.document.save.submit()
+  document.save.submit()
 }
 
 function discard() {
-  props.document.doc = JSON.parse(JSON.stringify(props.document.originalDoc))
+  document.doc = JSON.parse(JSON.stringify(document.originalDoc))
 }
 
 // unsaved edits are never replaced by a refresh
 function refresh() {
   const reloads = [props.onRefresh()]
-  if (!props.document.isDirty) reloads.push(props.document.reload())
+  if (!document.isDirty) reloads.push(document.reload())
   return Promise.allSettled(reloads)
 }
 </script>

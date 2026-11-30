@@ -43,7 +43,6 @@
     :doctype="doctype"
     :name="name"
     :meta="meta"
-    :document="document"
     :title="title"
     :tabs="tabs"
     :panelSections="sections.data || []"

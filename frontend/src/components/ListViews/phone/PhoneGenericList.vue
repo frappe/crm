@@ -93,7 +93,7 @@
           v-if="isFiltered"
           iconLeft="lucide-x"
           :label="__('Clear filters')"
-          @click="view.conditions.value = []"
+          @click="conditions = []"
         />
         <template v-else>
           <Button
@@ -175,6 +175,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'export'])
+
+const { conditions } = props.view
 
 // on while the header's Select is on; rows then pick instead of opening
 const selecting = defineModel('selecting', { type: Boolean, default: false })
