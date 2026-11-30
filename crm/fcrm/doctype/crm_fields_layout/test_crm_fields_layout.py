@@ -57,6 +57,12 @@ class TestCRMFieldsLayout(IntegrationTestCase):
 		fieldnames = [field["fieldname"] for field in sections[0]["columns"][0]["fields"]]
 		self.assertEqual(fieldnames, ["status", "priority", "color", "date", "allocated_to"])
 
+	def test_sidepanel_with_an_empty_layout_also_comes_from_meta(self):
+		self._save_layout("ToDo", "Side Panel", [])
+
+		fields = get_sidepanel_sections("ToDo")[0]["columns"][0]["fields"]
+		self.assertEqual(fields[0]["fieldname"], "status")
+
 	def test_sidepanel_editor_opens_with_the_same_fields(self):
 		tabs = get_fields_layout("ToDo", "Side Panel")
 

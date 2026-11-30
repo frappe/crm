@@ -11,6 +11,7 @@ const NO_VALUE_TYPES = [
   'Heading',
 ]
 const TABLE_TYPES = ['Table', 'Table MultiSelect']
+const ROW_STAMPS = ['creation', 'modified', 'modified_by', 'owner']
 // Desk's copy_doc leaves these out of an amended copy too
 const NOT_COPIED = [
   'name',
@@ -141,25 +142,20 @@ export function getLockReason({ meta, doc, canWrite, roles = null }) {
 }
 
 /**
- * Field property override keys to make read-only: every field for a locked
- * record (`table.childfield` for a child table's columns), but fields allowed
- * on submit stay open on a submitted record. The workflow state field is always
- * locked: transitions change it.
+ * The fields to make read-only: every field of a locked record, but fields
+ * allowed on submit stay open on a submitted one. A locked Table field locks
+ * its whole grid. The workflow state field is always locked: transitions
+ * change it.
  */
-export function getLockedFieldKeys({ meta, reason, getChildMeta }) {
+export function getLockedFields(meta, reason) {
   const workflow = getWorkflow(meta)
-  const keys = workflow ? [workflow.workflow_state_field] : []
-  if (!reason) return keys
-
+  const fieldnames = workflow ? [workflow.workflow_state_field] : []
+  if (!reason) return fieldnames
   for (const field of getValueFields(meta)) {
     if (reason === 'submitted' && field.allow_on_submit) continue
-    keys.push(field.fieldname)
-    if (!TABLE_TYPES.includes(field.fieldtype)) continue
-    for (const childField of getValueFields(getChildMeta(field.options))) {
-      keys.push(`${field.fieldname}.${childField.fieldname}`)
-    }
+    fieldnames.push(field.fieldname)
   }
-  return keys
+  return fieldnames
 }
 
 /** The fields changed since load that the user may send to update_record. */
@@ -181,7 +177,9 @@ export function getWritableChanges(meta, doc, originalDoc) {
  * both changed to different values.
  */
 export function getConflictRows(meta, { original, mine, theirs }) {
+  // only fields the user can send back are worth a choice
   return getValueFields(meta)
+    .filter((field) => !field.read_only)
     .map((field) => {
       const { fieldname } = field
       const isMine = !isSameValue(mine[fieldname], original[fieldname])
@@ -233,5 +231,20 @@ function getValueFields(meta) {
 function isSameValue(a, b) {
   const empty = (value) => value === undefined || value === null || value === ''
   if (empty(a) && empty(b)) return true
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return JSON.stringify(getRowValues(a)) === JSON.stringify(getRowValues(b))
+  }
   return JSON.stringify(a) === JSON.stringify(b)
+}
+
+// Frappe stamps every child row on each save of its parent, and the page adds
+// its own `__` keys: neither is a change the user made.
+function getRowValues(rows) {
+  return (rows || []).map((row) =>
+    Object.fromEntries(
+      Object.entries(row).filter(
+        ([key]) => !ROW_STAMPS.includes(key) && !key.startsWith('__'),
+      ),
+    ),
+  )
 }

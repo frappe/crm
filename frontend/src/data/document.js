@@ -54,8 +54,9 @@ export function unmarkDocumentAsDeleted(doctype, docname) {
 /**
  * `checkModified`: save through crm.api.record.update_record, which refuses a
  * save when the record changed after it was loaded. The refusal is kept on the
- * document as `conflict`, and the document does not reload itself on realtime
- * updates, so unsaved edits are never replaced behind the user's back.
+ * document as `conflict`. A document this call creates does not reload itself
+ * on realtime updates, so unsaved edits are never replaced behind the user's
+ * back; the caller reloads it when nothing is unsaved.
  */
 export function useDocument(
   doctype,
@@ -151,9 +152,7 @@ export function useDocument(
       // Override the submit function to trigger validation before submitting
       // TODO: fix validate function to return error message instead of throwing error in frappe-ui and remove try-catch block here
       const _save = documentsCache[doctype][docname].save
-      const _originalSubmit = checkModified
-        ? (_params, options) => saveWithModified(options)
-        : _save.submit
+      const _originalSubmit = _save.submit
       _save.submit = async function (...args) {
         try {
           await triggerOnValidate()
@@ -166,6 +165,9 @@ export function useDocument(
         // kept so a save resent after the WhatsApp recipient prompt still
         // runs the caller's onSuccess
         _save.submitOptions = args[1]
+        if (documentsCache[doctype][docname].checkModified) {
+          return saveWithModified(args[1])
+        }
         return _originalSubmit.apply(_save, args)
       }
     } else {
@@ -175,6 +177,11 @@ export function useDocument(
       })
       setupFormScript()
     }
+  }
+
+  // decided per save: the record may have been cached by another caller first
+  if (checkModified && docname) {
+    documentsCache[doctype][docname].checkModified = true
   }
 
   function onSaved() {

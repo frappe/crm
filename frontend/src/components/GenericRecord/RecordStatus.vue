@@ -1,11 +1,19 @@
 <template>
-  <Dropdown v-if="kind === 'status'" :options="statusOptions" align="end">
-    <Button
-      :label="doc.status || __('Set status')"
-      iconRight="lucide-chevron-down"
-      :disabled="isLocked"
+  <template v-if="kind === 'status'">
+    <Dropdown v-if="canSetStatus" :options="statusOptions" align="end">
+      <Button
+        :label="doc.status ? __(doc.status) : __('Set status')"
+        iconRight="lucide-chevron-down"
+      />
+    </Dropdown>
+    <Badge
+      v-else-if="doc.status"
+      :label="__(doc.status)"
+      theme="gray"
+      variant="subtle"
+      size="lg"
     />
-  </Dropdown>
+  </template>
 
   <template v-else-if="kind === 'docstatus'">
     <Badge
@@ -98,9 +106,14 @@ const kind = computed(() => getStatusKind(props.meta))
 const workflow = computed(() => getWorkflow(props.meta))
 const running = ref(false)
 
+const statusField = computed(() =>
+  props.meta.fields.find((field) => field.fieldname === 'status'),
+)
+const canSetStatus = computed(
+  () => !props.isLocked && !statusField.value?.read_only,
+)
 const statusOptions = computed(() => {
-  const field = props.meta.fields.find((f) => f.fieldname === 'status')
-  return (field?.options || '')
+  return (statusField.value?.options || '')
     .split('\n')
     .filter(Boolean)
     .map((status) => ({
@@ -152,17 +165,13 @@ const transitionOptions = computed(() => {
 
 function submit() {
   confirm(__('Submit {0}?', [props.doc.name]), __('Submit'), () =>
-    run('frappe.client.submit', { doc: props.doc }, __('Submitted')),
+    runDocMethod('submit', __('Submitted')),
   )
 }
 
 function cancel() {
   confirm(__('Cancel {0}?', [props.doc.name]), __('Cancel'), () =>
-    run(
-      'frappe.client.cancel',
-      { doctype: props.doc.doctype, name: props.doc.name },
-      __('Cancelled'),
-    ),
+    runDocMethod('cancel', __('Cancelled')),
   )
 }
 
@@ -189,6 +198,16 @@ async function amend() {
   } finally {
     running.value = false
   }
+}
+
+// the server loads the record itself, so only what is saved is submitted
+function runDocMethod(method, successMessage) {
+  const { doctype, name } = props.doc
+  return run(
+    'run_doc_method',
+    { dt: doctype, dn: name, method },
+    successMessage,
+  )
 }
 
 async function run(method, params, successMessage) {

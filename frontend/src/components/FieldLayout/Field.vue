@@ -410,6 +410,7 @@ const isNote = computed(() => unref(doctype) === 'FCRM Note')
 const docname = inject('docname', null)
 const preview = inject('preview')
 const isGridRow = inject('isGridRow')
+const gridReadOnly = inject('gridReadOnly', null)
 // Provided by the Data tab, and empty for any other record, so the icon
 // never shows in a modal's fields (Quick Entry, layout preview).
 const enrichedFieldnames = injectEnrichedFieldnames(doctype, docname)
@@ -591,13 +592,15 @@ const field = computed(() => {
     data.value,
   )
 
-  // Script overrides for read_only take priority over depends_on
+  // Script overrides for read_only take priority over depends_on; a record
+  // the page locked (see useRecordLocks) wins over both
   const scriptReadOnly = overrides?.read_only
   const effectiveReadOnly =
-    scriptReadOnly !== undefined
+    isLockedByPage(field.fieldname) ||
+    (scriptReadOnly !== undefined
       ? scriptReadOnly
       : field.read_only ||
-        (field.read_only_depends_on && read_only_via_depends_on)
+        (field.read_only_depends_on && read_only_via_depends_on))
 
   // Script overrides for depends_on visibility
   const scriptHidden = overrides?.hidden
@@ -629,6 +632,11 @@ const field = computed(() => {
 const hasOptionIcons = computed(() =>
   field.value.options?.some?.((option) => option.icon),
 )
+
+function isLockedByPage(fieldname) {
+  if (isGridRow) return Boolean(gridReadOnly?.value)
+  return Boolean(formDocument.value?.lockedFields?.has(fieldname))
+}
 
 function isFieldVisible(field, scriptHidden) {
   if (preview.value) return true

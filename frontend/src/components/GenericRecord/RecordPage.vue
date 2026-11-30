@@ -145,6 +145,7 @@ import LayoutHeader from '@/components/LayoutHeader.vue'
 import Resizer from '@/components/Resizer.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import { useDocument } from '@/data/document'
+import { subscribeToDoc } from '@framework/ui/socket'
 import { useRecordActivities } from '@/data/recordActivities'
 import { useRecordLocks } from '@/data/recordLocks'
 import { getSettings } from '@/stores/settings'
@@ -181,6 +182,8 @@ const { doctypeMeta: meta } = getMeta(doctype)
 const { document, permissions, scripts } = useDocument(doctype, name, {
   checkModified: true,
 })
+// a record cached from an earlier visit missed saves made since
+if (document.doc && !document.isDirty) document.reload()
 const { lockReason } = useRecordLocks(document, meta, permissions)
 
 const state = computed(() => {
@@ -251,8 +254,15 @@ function reloadWhenClean(data) {
   if (document.isDirty || data.modified === document.doc?.modified) return
   document.reload()
 }
-onMounted(() => $socket?.on('doc_update', reloadWhenClean))
-onBeforeUnmount(() => $socket?.off('doc_update', reloadWhenClean))
+let leaveRoom = () => {}
+onMounted(() => {
+  leaveRoom = subscribeToDoc($socket, doctype, name)
+  $socket?.on('doc_update', reloadWhenClean)
+})
+onBeforeUnmount(() => {
+  leaveRoom()
+  $socket?.off('doc_update', reloadWhenClean)
+})
 
 const showDeleteModal = ref(false)
 

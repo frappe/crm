@@ -118,7 +118,8 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 @frappe.whitelist()
 def get_sidepanel_sections(doctype: str):
 	layout = frappe.db.get_value("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}, "layout")
-	layout = json.loads(layout) if layout else get_default_side_panel(doctype)
+	# an empty layout falls back as in get_fields_layout, so the editor shows what the page shows
+	layout = (json.loads(layout) if layout else None) or get_default_side_panel(doctype)
 
 	not_allowed_fieldtypes = [
 		"Tab Break",

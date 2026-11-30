@@ -2,7 +2,7 @@ import {
   getAmendedCopy,
   getConflictRows,
   getLockReason,
-  getLockedFieldKeys,
+  getLockedFields,
   getRecordTabs,
   getRecordTitle,
   getStatusKind,
@@ -132,40 +132,27 @@ describe('getLockReason', () => {
   })
 })
 
-describe('getLockedFieldKeys', () => {
-  it('locks every field and child column of a read-only record', () => {
-    const keys = getLockedFieldKeys({
-      meta: vendor,
-      reason: 'read-only',
-      getChildMeta,
-    })
-    expect(keys).toEqual([
+describe('getLockedFields', () => {
+  it('locks every field of a read-only record, tables included', () => {
+    expect(getLockedFields(vendor, 'read-only')).toEqual([
       'vendor_name',
       'status',
       'rating',
       'notes',
       'items',
-      'items.item',
-      'items.qty',
       'reference',
     ])
   })
 
   it('keeps fields allowed on submit open on a submitted record', () => {
-    const keys = getLockedFieldKeys({
-      meta: vendor,
-      reason: 'submitted',
-      getChildMeta,
-    })
-    expect(keys).not.toContain('notes')
-    expect(keys).toContain('vendor_name')
+    const fieldnames = getLockedFields(vendor, 'submitted')
+    expect(fieldnames).not.toContain('notes')
+    expect(fieldnames).toContain('vendor_name')
   })
 
   it('always locks the workflow state field, and nothing else when editable', () => {
-    expect(
-      getLockedFieldKeys({ meta: workflowMeta, reason: null, getChildMeta }),
-    ).toEqual(['workflow_state'])
-    expect(getLockedFieldKeys({ meta: vendor, reason: null })).toEqual([])
+    expect(getLockedFields(workflowMeta, null)).toEqual(['workflow_state'])
+    expect(getLockedFields(vendor, null)).toEqual([])
   })
 })
 
@@ -194,12 +181,22 @@ describe('getWritableChanges', () => {
 })
 
 describe('getConflictRows', () => {
+  const original = {
+    vendor_name: 'Acme',
+    status: 'Active',
+    notes: 'a',
+    rating: 3,
+    items: [{ name: 'r1', item: 'Bolt', qty: 1, modified: '2026-11-30 10:00' }],
+  }
+
   it('lists fields either side changed and marks clashes', () => {
-    const original = { vendor_name: 'Acme', status: 'Active', notes: 'a' }
     const mine = { ...original, vendor_name: 'Acme Ltd', status: 'Blocked' }
-    const theirs = { ...original, status: 'Active', notes: 'b' }
-    theirs.status = 'Blocked'
-    theirs.vendor_name = 'Acme Inc'
+    const theirs = {
+      ...original,
+      vendor_name: 'Acme Inc',
+      status: 'Blocked',
+      notes: 'b',
+    }
 
     const rows = getConflictRows(vendor, { original, mine, theirs })
 
@@ -210,6 +207,18 @@ describe('getConflictRows', () => {
       ['notes', false],
     ])
     expect(rows[2]).toMatchObject({ isMine: false, isTheirs: true })
+  })
+
+  it('ignores child row stamps and read-only fields', () => {
+    const theirs = {
+      ...original,
+      // their save restamped every row and recomputed a read-only field
+      items: [{ ...original.items[0], modified: '2026-11-30 11:00' }],
+      rating: 5,
+    }
+    expect(
+      getConflictRows(vendor, { original, mine: original, theirs }),
+    ).toEqual([])
   })
 })
 

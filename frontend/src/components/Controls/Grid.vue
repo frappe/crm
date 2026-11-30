@@ -566,6 +566,11 @@ const parentDoc = defineModel('parent', { type: Object, default: () => ({}) })
 provide('parentDoc', parentDoc)
 provide('fieldPropertyOverrides', parentFieldPropertyOverrides)
 provide('parentFieldname', props.parentFieldname)
+// the row dialog's fields follow a read-only table
+provide(
+  'gridReadOnly',
+  computed(() => props.readOnly),
+)
 
 /**
  * Resolve field overrides for a specific row.
@@ -582,7 +587,9 @@ function getRowFieldObj(field, row) {
   if (colOverrides) Object.assign(merged, colOverrides)
   if (rowOverrides) Object.assign(merged, rowOverrides)
 
-  merged.disabled = Boolean(merged.read_only || isFetchedFromLink(merged, row))
+  merged.disabled = Boolean(
+    props.readOnly || merged.read_only || isFetchedFromLink(merged, row),
+  )
   merged.filters ??= getRowLinkFilters(merged, row)
   return merged
 }
