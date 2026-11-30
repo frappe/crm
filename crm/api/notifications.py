@@ -13,6 +13,11 @@ NOTIFICATIONS_PAGE_LENGTH = 50
 
 @frappe.whitelist()
 def get_notifications():
+	"""The user's latest CRM notifications, newest first.
+
+	Each row opens `document_type` / `document_name` in CRM; `reference_doctype`
+	("deal" or "lead") and `route_name` are deprecated.
+	"""
 	Notification = frappe.qb.DocType("CRM Notification")
 	notifications = (
 		frappe.qb.from_(Notification)
@@ -63,13 +68,16 @@ def get_notifications():
 				"notification_text": notification.notification_text,
 				"notification_type_doctype": notification.notification_type_doctype,
 				"notification_type_doc": notification.notification_type_doc,
-				"reference_doctype": notification.reference_doctype,
+				"reference_doctype": ("deal" if notification.reference_doctype == "CRM Deal" else "lead"),
 				"reference_name": notification.reference_name,
 				"title": titles.get(record),
 				"sender": senders.get(notification.notification_type_doc)
 				or (notification.type == "Mention" and full_names.get(notification.from_user))
 				or None,
 				"preview": get_preview(notification),
+				"route_name": ("Deal" if notification.reference_doctype == "CRM Deal" else "Lead"),
+				"document_type": notification.reference_doctype,
+				"document_name": notification.reference_name,
 			}
 		)
 

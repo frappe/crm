@@ -9,7 +9,7 @@ from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import SALES_USER
 
 # System Manager only, no Sales role
-ADMIN = "Administrator"
+ADMIN = "crm.desk.admin@example.com"
 
 
 class TestNotificationLogLink(IntegrationTestCase):
@@ -17,6 +17,15 @@ class TestNotificationLogLink(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		load_crm_user_test_records()
+		if not frappe.db.exists("User", ADMIN):
+			frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": ADMIN,
+					"first_name": "Desk Admin",
+					"roles": [{"role": "System Manager"}],
+				}
+			).insert(ignore_permissions=True)
 
 	def test_crm_link_of_a_built_in_page(self):
 		self.assertEqual(get_crm_link("CRM Lead", "CRM-LEAD-0001"), get_url("/crm/leads/CRM-LEAD-0001"))

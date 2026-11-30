@@ -50,10 +50,9 @@ const n = computed(() => props.group.latest)
 
 // a record that no longer opens in CRM leaves the user where they are
 const route = computed(() => {
-  const record = getDoctypeRoute(
-    n.value.reference_doctype,
-    n.value.reference_name,
-  )
+  const record =
+    n.value.document_type &&
+    getDoctypeRoute(n.value.document_type, n.value.document_name)
   return record ? { ...record, hash: n.value.hash } : {}
 })
 </script>
