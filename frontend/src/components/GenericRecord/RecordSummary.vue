@@ -1,107 +1,88 @@
+<!-- Who this record is, at the top of the side panel: image tile, title, what it is,
+     and the quick actions. Laid out as desk v2's identity block. -->
 <template>
-  <FileUploader :validateFile="validateIsImageFile" @success="setImage">
-    <template #default="{ openFileSelector, error }">
-      <div class="flex flex-col items-start justify-start gap-4 p-5">
-        <div class="flex items-center gap-4">
-          <div class="group relative h-15.5 w-15.5 shrink-0">
-            <Avatar
-              size="3xl"
-              class="h-15.5 w-15.5"
-              :label="title"
-              :image="image"
+  <div class="flex items-start gap-3 p-4">
+    <FileUploader :validateFile="validateIsImageFile" @success="setImage">
+      <template #default="{ openFileSelector }">
+        <div class="group relative size-20 shrink-0">
+          <div
+            class="size-20 overflow-hidden rounded-[10px] bg-surface-gray-1 ring-1 ring-outline-gray-2"
+          >
+            <img
+              v-if="image"
+              :src="image"
+              :alt="title"
+              class="size-full object-cover"
             />
-            <component
-              :is="image ? Dropdown : 'div'"
-              v-if="canChangeImage"
-              v-bind="
-                image
-                  ? {
-                      options: [
-                        {
-                          icon: 'lucide-upload',
-                          label: __('Change Image'),
-                          onClick: openFileSelector,
-                        },
-                        {
-                          icon: 'lucide-trash-2',
-                          label: __('Remove Image'),
-                          onClick: () => setImage(null),
-                        },
-                      ],
-                    }
-                  : { onClick: openFileSelector }
-              "
-              class="!absolute bottom-0 left-0 right-0"
-            >
-              <div
-                class="z-1 absolute bottom-0 left-0 right-0 flex h-14 cursor-pointer items-center justify-center rounded-b-full bg-black bg-opacity-40 pt-5 opacity-0 duration-300 ease-in-out group-hover:opacity-100"
-                style="
-                  -webkit-clip-path: inset(22px 0 0 0);
-                  clip-path: inset(22px 0 0 0);
-                "
-              >
-                <CameraIcon class="h-6 w-6 cursor-pointer text-white" />
-              </div>
-            </component>
-          </div>
-          <div class="flex flex-col gap-2 truncate">
-            <Tooltip :text="title">
-              <div class="truncate text-3xl-medium text-ink-gray-9">
-                {{ title }}
-              </div>
-            </Tooltip>
             <div
-              v-if="title !== name || isReadOnly"
-              class="flex items-center gap-2"
+              v-else
+              class="grid size-full select-none place-items-center text-3xl-medium uppercase text-ink-gray-4"
             >
-              <span
-                v-if="title !== name"
-                class="truncate text-base text-ink-gray-5"
-              >
-                {{ name }}
-              </span>
-              <Badge
-                v-if="isReadOnly"
-                :label="__('Read only')"
-                theme="gray"
-                variant="outline"
-              />
+              {{ initials }}
             </div>
-            <ErrorMessage :message="__(error)" />
+          </div>
+          <div
+            v-if="canChangeImage"
+            class="absolute inset-0 flex items-center justify-center gap-1 rounded-[10px] bg-black/40 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
+          >
+            <Button
+              variant="ghost"
+              class="text-ink-white hover:bg-white/20"
+              icon="lucide-upload"
+              :tooltip="image ? __('Change image') : __('Upload image')"
+              @click="openFileSelector"
+            />
+            <Button
+              v-if="image"
+              variant="ghost"
+              class="text-ink-white hover:bg-white/20"
+              icon="lucide-trash-2"
+              :tooltip="__('Remove image')"
+              @click="setImage(null)"
+            />
           </div>
         </div>
-        <div class="flex gap-1.5">
-          <Button
-            v-if="canDelete"
-            :label="__('Delete')"
-            theme="red"
-            size="sm"
-            iconLeft="lucide-trash-2"
-            @click="emit('delete')"
-          />
-          <Button
-            :tooltip="__('Copy link')"
-            icon="lucide-link"
-            @click="copyLink"
+      </template>
+    </FileUploader>
+    <div class="flex h-20 min-w-0 flex-1 flex-col justify-between">
+      <div class="min-w-0">
+        <Tooltip :text="title">
+          <p class="truncate text-lg font-semibold text-ink-gray-9">
+            {{ title }}
+          </p>
+        </Tooltip>
+        <div class="mt-0.5 flex min-w-0 items-center gap-1.5">
+          <p class="truncate text-sm text-ink-gray-5">{{ subtitle }}</p>
+          <Badge
+            v-if="isReadOnly"
+            :label="__('Read only')"
+            theme="gray"
+            variant="outline"
           />
         </div>
       </div>
-    </template>
-  </FileUploader>
+      <div class="flex items-center gap-1">
+        <Button
+          v-if="!isReadOnly"
+          variant="subtle"
+          icon="lucide-paperclip"
+          :tooltip="__('Attach a file')"
+          @click="emit('attach')"
+        />
+        <Button
+          variant="subtle"
+          icon="lucide-link"
+          :tooltip="__('Copy link')"
+          @click="copyLink"
+        />
+      </div>
+    </div>
+  </div>
 </template>
 
 <script setup>
-import CameraIcon from '@/components/Icons/CameraIcon.vue'
 import { validateIsImageFile } from '@/utils'
-import {
-  Avatar,
-  Badge,
-  Dropdown,
-  ErrorMessage,
-  FileUploader,
-  Tooltip,
-  toast,
-} from 'frappe-ui'
+import { Badge, FileUploader, Tooltip, toast } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -110,16 +91,28 @@ const props = defineProps({
   title: { type: String, required: true },
   name: { type: String, required: true },
   isReadOnly: { type: Boolean, default: false },
-  canDelete: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['setImage', 'delete'])
+const emit = defineEmits(['setImage', 'attach'])
 
 const image = computed(() =>
   props.meta.image_field ? props.doc[props.meta.image_field] : null,
 )
 const canChangeImage = computed(
   () => Boolean(props.meta.image_field) && !props.isReadOnly,
+)
+const initials = computed(() =>
+  props.title
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join(''),
+)
+// what the record is, and its name when the title is another field
+const subtitle = computed(() =>
+  props.title === props.name
+    ? __(props.meta.name)
+    : `${__(props.meta.name)} · ${props.name}`,
 )
 
 function setImage(file) {

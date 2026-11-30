@@ -17,6 +17,9 @@
         @setStatus="(status) => saveField('status', status)"
         @changed="document.reload()"
       />
+      <Dropdown :options="moreActions" align="end">
+        <Button icon="lucide-ellipsis" :label="__('More actions')" />
+      </Dropdown>
     </template>
   </LayoutHeader>
   <ErrorPage
@@ -41,38 +44,7 @@
       :doctype="doctype"
       :name="name"
     />
-    <div ref="parentRef" class="flex min-h-0 flex-1">
-      <Resizer
-        :parent="$refs.parentRef"
-        class="flex h-full flex-col overflow-hidden border-r"
-      >
-        <div class="border-b">
-          <RecordSummary
-            :meta="meta"
-            :doc="document.doc"
-            :title="title"
-            :name="name"
-            :isReadOnly="Boolean(lockReason)"
-            :canDelete="
-              Boolean(permissions.data?.permissions?.delete) &&
-              document.doc.docstatus !== 1
-            "
-            @setImage="(url) => saveField(meta.image_field, url)"
-            @delete="showDeleteModal = true"
-          />
-        </div>
-        <div
-          v-if="sections.data"
-          class="flex flex-1 flex-col justify-between overflow-hidden"
-        >
-          <SidePanelLayout
-            :sections="sections.data"
-            :doctype="doctype"
-            :docname="name"
-            @reload="sections.reload"
-          />
-        </div>
-      </Resizer>
+    <div class="flex min-h-0 flex-1">
       <Tabs
         v-model="activeTab"
         as="div"
@@ -100,6 +72,7 @@
           </div>
           <AttachmentsTab
             v-else-if="tab.value === 'attachments'"
+            :key="attachmentsVersion"
             :doctype="doctype"
             :docname="name"
             :canUpload="!lockReason"
@@ -122,8 +95,42 @@
           />
         </template>
       </Tabs>
+      <Resizer
+        side="right"
+        :defaultWidth="380"
+        class="flex h-full flex-col overflow-hidden border-l"
+      >
+        <div class="border-b">
+          <RecordSummary
+            :meta="meta"
+            :doc="document.doc"
+            :title="title"
+            :name="name"
+            :isReadOnly="Boolean(lockReason)"
+            @setImage="(url) => saveField(meta.image_field, url)"
+            @attach="showFilesUploader = true"
+          />
+        </div>
+        <div
+          v-if="sections.data"
+          class="flex flex-1 flex-col justify-between overflow-hidden"
+        >
+          <SidePanelLayout
+            :sections="sections.data"
+            :doctype="doctype"
+            :docname="name"
+            @reload="sections.reload"
+          />
+        </div>
+      </Resizer>
     </div>
   </div>
+  <FilesUploader
+    v-model="showFilesUploader"
+    :doctype="doctype"
+    :docname="name"
+    @after="showAttachments"
+  />
   <DeleteLinkedDocModal
     v-if="showDeleteModal"
     v-model="showDeleteModal"
@@ -139,6 +146,7 @@ import CustomActions from '@/components/CustomActions.vue'
 import DataFields from '@/components/Activities/DataFields.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
+import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
 import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
@@ -166,6 +174,7 @@ import {
 import {
   Badge,
   Breadcrumbs,
+  Dropdown,
   Tabs,
   call,
   createResource,
@@ -269,6 +278,40 @@ onBeforeUnmount(() => {
 })
 
 const showDeleteModal = ref(false)
+const showFilesUploader = ref(false)
+const attachmentsVersion = ref(0)
+
+function showAttachments() {
+  attachmentsVersion.value++
+  activeTab.value = 'attachments'
+}
+
+// Frappe deletes only drafts and cancelled records
+const canDelete = computed(
+  () =>
+    Boolean(permissions.data?.permissions?.delete) &&
+    document.doc?.docstatus !== 1,
+)
+const moreActions = computed(() =>
+  [
+    {
+      label: __('Open in Desk'),
+      icon: 'lucide-external-link',
+      onClick: () =>
+        window.open(
+          // Desk's own slug rule
+          `/app/${doctype.toLowerCase().replace(/ /g, '-')}/${encodeURIComponent(name)}`,
+          '_blank',
+        ),
+    },
+    canDelete.value && {
+      label: __('Delete'),
+      icon: 'lucide-trash-2',
+      theme: 'red',
+      onClick: () => (showDeleteModal.value = true),
+    },
+  ].filter(Boolean),
+)
 
 function saveField(fieldname, value) {
   document.doc[fieldname] = value
