@@ -375,6 +375,9 @@ describe('Saved view rows', () => {
     expect(viewRefusal([...ROWS, row], views[0])).toBe(
       'Hot leads is already in the sidebar, as Hot.',
     )
+    expect(
+      viewRefusal([...ROWS, { ...row, label: 'Hot leads' }], views[0]),
+    ).toBe('Hot leads is already in the sidebar.')
     expect(viewRefusal(ROWS, views[0])).toBeNull()
   })
 

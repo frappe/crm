@@ -247,9 +247,12 @@ export function viewRefusal(rows, view) {
     (row) => isView(row) && row.link_to === String(view.name),
   )
   if (!present) return null
+  if (!present.label || present.label === view.label) {
+    return __('{0} is already in the sidebar.', [view.label])
+  }
   return __('{0} is already in the sidebar, as {1}.', [
     view.label,
-    present.label || view.label,
+    present.label,
   ])
 }
 
