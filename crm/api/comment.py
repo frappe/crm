@@ -4,7 +4,7 @@ import frappe
 from bs4 import BeautifulSoup
 from frappe import _
 from frappe.desk.form.utils import add_comment as frappe_add_comment
-from frappe.utils import get_fullname, get_user_display_id
+from frappe.utils import get_fullname
 
 from crm.fcrm.doctype.crm_notification.crm_notification import notify_user
 
@@ -81,7 +81,7 @@ def add_comment(reference_doctype: str, reference_name: str, content: str, attac
 		reference_doctype,
 		reference_name,
 		content,
-		comment_email=get_user_display_id(frappe.session.user),
+		comment_email=frappe.session.user,
 		comment_by=get_fullname(frappe.session.user),
 	)
 
