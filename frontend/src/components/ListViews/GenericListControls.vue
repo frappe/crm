@@ -130,7 +130,11 @@ const savedQuickFilters = createResource({
   // without it the default set shows, which is all a failure would leave
   onError: () => {},
 })
-const customizing = ref(false)
+// the page hides its header actions while the quick filter is customized
+const customizing = defineModel('customizing', {
+  type: Boolean,
+  default: false,
+})
 // the set being customized, until Done saves it
 const editedQuickFilters = ref(null)
 const quickFilterFields = computed({

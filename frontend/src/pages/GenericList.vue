@@ -23,7 +23,8 @@
           :route="getDoctypeRoute(doctype)"
         />
       </template>
-      <template #right-header>
+      <!-- while the quick filter is customized, its Done is the one primary action -->
+      <template v-if="!customizingQuickFilter" #right-header>
         <CustomActions v-if="headerActions.length" :actions="headerActions" />
         <Button
           v-if="isAdmin()"
@@ -77,6 +78,7 @@
     <!-- the controls and skeleton rows draw as soon as the meta loads -->
     <template v-else-if="doctypeMeta">
       <GenericListControls
+        v-model:customizing="customizingQuickFilter"
         :view="view"
         :viewType="viewType"
         :fields="fields"
@@ -269,6 +271,7 @@ const headerActions = computed(() => [
 ])
 // the phone list's Select mode, which the header's ⋯ turns on
 const selecting = ref(false)
+const customizingQuickFilter = ref(false)
 const exportModal = reactive({ show: false, selection: [] })
 
 // the filters and columns read the meta's fields, so seed the view after it loads
