@@ -14,14 +14,11 @@ import {
   getCommandPaletteContext,
   setCommandPaletteProvider,
 } from '@/composables/useCommandPalette'
-import { getNavigationItems } from '@/utils/navigation'
+import { getDoctypeIcon, getNavigationItems } from '@/utils/navigation'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { activityHashFor } from '@/utils/activityHash'
 import { activityCommand } from './activityCommands'
 import { askFlowCommands } from './askFlowCommands'
-import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
-import DealsIcon from '@/components/Icons/DealsIcon.vue'
-import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
-import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import { prettyDate } from '@/utils'
 import {
@@ -42,13 +39,6 @@ const GROUP_ORDER = {
   Create: 250,
   Navigate: 200,
   Account: 150,
-}
-
-const RECORD_ICONS = {
-  'CRM Lead': LeadsIcon,
-  'CRM Deal': DealsIcon,
-  Contact: ContactsIcon,
-  'CRM Organization': OrganizationsIcon,
 }
 
 const SETTINGS_SECTIONS = [
@@ -249,7 +239,10 @@ function upcomingCommands(items, tracked) {
         subtitle: __(item.label),
         badge: dueBadge(item),
         badgeClass: isOverdue(item) ? 'text-ink-red-7' : 'text-ink-gray-5',
-        perform: () => router.push(upcomingRoute(item)),
+        perform: () =>
+          router.push(
+            getDoctypeRoute(item.reference_doctype, item.reference_name),
+          ),
       },
       'upcoming',
     ),
@@ -268,13 +261,8 @@ function dueBadge(item) {
 }
 
 function openActivity(hit) {
-  router.push({ ...upcomingRoute(hit), hash: activityHashFor(hit) })
-}
-
-function upcomingRoute(item) {
-  if (!item.route_name) return { name: item.route }
-  const param = `${item.route.toLowerCase()}Id`
-  return { name: item.route, params: { [param]: item.route_name } }
+  const route = getDoctypeRoute(hit.parent_doctype, hit.parent_name)
+  router.push({ ...route, hash: activityHashFor(hit) })
 }
 
 // Context outranks the generic list, but weight never excludes a real match.
@@ -405,14 +393,9 @@ function recordCommand(record, group, tracked) {
       icon:
         group === 'Recent'
           ? 'clock'
-          : RECORD_ICONS[record.doctype] || 'file-text',
-      perform: () => router.push(recordRoute(record)),
+          : getDoctypeIcon(record.doctype) || 'file-text',
+      perform: () => router.push(getDoctypeRoute(record.doctype, record.name)),
     },
     'record',
   )
-}
-
-function recordRoute(record) {
-  const param = `${record.route.toLowerCase()}Id`
-  return { name: record.route, params: { [param]: record.name } }
 }

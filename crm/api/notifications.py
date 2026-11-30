@@ -63,14 +63,13 @@ def get_notifications():
 				"notification_text": notification.notification_text,
 				"notification_type_doctype": notification.notification_type_doctype,
 				"notification_type_doc": notification.notification_type_doc,
-				"reference_doctype": ("deal" if notification.reference_doctype == "CRM Deal" else "lead"),
+				"reference_doctype": notification.reference_doctype,
 				"reference_name": notification.reference_name,
 				"title": titles.get(record),
 				"sender": senders.get(notification.notification_type_doc)
 				or (notification.type == "Mention" and full_names.get(notification.from_user))
 				or None,
 				"preview": get_preview(notification),
-				"route_name": ("Deal" if notification.reference_doctype == "CRM Deal" else "Lead"),
 			}
 		)
 

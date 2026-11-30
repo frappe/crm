@@ -4,8 +4,8 @@ export interface CRMNotification {
   type: string
   notification_type_doctype: string | null
   notification_type_doc: string | null
+  reference_doctype: string
   reference_name: string | null
-  route_name: 'Deal' | 'Lead'
   hash: string
   title: string | null
   sender: string | null

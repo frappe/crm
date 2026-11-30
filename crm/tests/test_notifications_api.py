@@ -135,6 +135,17 @@ class TestNotificationsAPI(IntegrationTestCase):
 		self.assertEqual(row["sender"], "Asha Rao")
 		self.assertEqual(row["preview"], "Re: Pricing & seats")
 
+	def test_row_names_its_record_for_any_doctype(self):
+		todo = frappe.get_doc({"doctype": "ToDo", "description": "Call Ada"}).insert()
+		make_notification(USER1, reference_doctype="ToDo", reference_name=todo.name)
+
+		frappe.set_user(USER1)
+		row = get_notifications()[0]
+
+		# the client opens it with its URL helper, on the record's CRM page
+		self.assertEqual((row["reference_doctype"], row["reference_name"]), ("ToDo", todo.name))
+		self.assertEqual(row["title"], "Call Ada")
+
 	def test_preview_falls_back_to_notification_text(self):
 		make_notification(
 			USER1,

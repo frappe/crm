@@ -9,6 +9,7 @@ import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import LucideHouse from '~icons/lucide/house'
 import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
 import router from '@/router'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 
 export const navigationItems = [
   { label: 'Home', icon: LucideHouse, route: 'Home', desktopOnly: true },
@@ -37,4 +38,10 @@ export function getNavigationItems({ mobile = false } = {}) {
   return navigationItems.filter(
     (item) => router.hasRoute(item.route) && (!mobile || !item.desktopOnly),
   )
+}
+
+// The icon of the sidebar item that opens the doctype's list, if any.
+export function getDoctypeIcon(doctype) {
+  const route = getDoctypeRoute(doctype)
+  return navigationItems.find((item) => item.route === route?.name)?.icon
 }

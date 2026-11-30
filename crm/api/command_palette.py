@@ -3,7 +3,9 @@ from collections import defaultdict
 import frappe
 from frappe.search.sqlite_search import SQLiteSearchIndexMissingError
 from frappe.utils import add_days, add_to_date, now_datetime
+from frappe.utils.global_search import search as global_search
 
+from crm.api.generic_pages import get_doctype_slug
 from crm.fcrm.doctype.crm_task.rules import is_follow_up
 from crm.search_sqlite import CRMSearch
 
@@ -16,21 +18,29 @@ OVERDUE_GRACE_DAYS = 3
 SLA_DUE_STATUSES = ["First Response Due", "Rolling Response Due"]
 OPEN_TASK_STATUSES = ["Done", "Canceled"]
 
+# one query on Frappe's global search index finds records of every other doctype
+GLOBAL_SEARCH_LIMIT = 10
+GLOBAL_SEARCH_MIN_LENGTH = 3
+
+# Searched directly: (title field, search fields) of the doctypes in CRM's sidebar.
 SEARCH_TYPES = {
-	"CRM Lead": ("Lead", "lead_name", ["lead_name", "organization", "email", "mobile_no"]),
-	"CRM Deal": ("Deal", "organization", ["organization", "email", "mobile_no"]),
-	"Contact": ("Contact", "full_name", ["full_name", "email_id", "mobile_no"]),
-	"CRM Organization": ("Organization", "organization_name", ["organization_name", "website"]),
+	"CRM Lead": ("lead_name", ["lead_name", "organization", "email", "mobile_no"]),
+	"CRM Deal": ("organization", ["organization", "email", "mobile_no"]),
+	"Contact": ("full_name", ["full_name", "email_id", "mobile_no"]),
+	"CRM Organization": ("organization_name", ["organization_name", "website"]),
 }
 
 
 @frappe.whitelist()
 def search(query: str = "", recent_names: str | None = None):
-	"""Return permission-filtered CRM records for the command palette."""
+	"""Return permission-filtered records for the command palette.
+
+	Each record has its `doctype` and `name`, so the client opens it on its CRM page.
+	"""
 	query = (query or "").strip()
 	recent = _parse_recent(recent_names)
 	return {
-		"matches": _search_all(query) if len(query) >= 2 else [],
+		"matches": _search_all(query) + _search_other_doctypes(query) if len(query) >= 2 else [],
 		"activity": _search_activity(query) if len(query) >= 2 else [],
 		"recent": _get_recent(recent) if not query else [],
 		"upcoming": _get_upcoming() if not query else [],
@@ -62,7 +72,7 @@ def _upcoming_tasks():
 
 
 def _upcoming_task(row):
-	reference = SEARCH_TYPES.get(row.reference_doctype)
+	has_parent = bool(row.reference_docname and get_doctype_slug(row.reference_doctype or ""))
 	return {
 		"kind": "task",
 		"name": row.name,
@@ -70,8 +80,9 @@ def _upcoming_task(row):
 		"label": "Follow-up" if is_follow_up(row) else "Task",
 		"due": str(row.due_date),
 		"all_day": row.all_day,
-		"route": reference[0] if reference and row.reference_docname else "Tasks",
-		"route_name": row.reference_docname if reference else None,
+		# a task opens its parent record, else the Tasks list
+		"reference_doctype": row.reference_doctype if has_parent else "CRM Task",
+		"reference_name": row.reference_docname if has_parent else None,
 	}
 
 
@@ -82,14 +93,13 @@ def _window(hours):
 
 def _upcoming_slas():
 	items = []
-	for doctype, (route, title_field, _fields) in SEARCH_TYPES.items():
-		if doctype not in ("CRM Lead", "CRM Deal") or not frappe.has_permission(doctype, "read"):
-			continue
-		items.extend(_upcoming_sla(doctype, route, title_field))
+	for doctype in ("CRM Lead", "CRM Deal"):
+		if frappe.has_permission(doctype, "read"):
+			items.extend(_upcoming_sla(doctype, SEARCH_TYPES[doctype][0]))
 	return items
 
 
-def _upcoming_sla(doctype, route, title_field):
+def _upcoming_sla(doctype, title_field):
 	rows = frappe.get_list(
 		doctype,
 		fields=["name", title_field, "response_by"],
@@ -108,8 +118,8 @@ def _upcoming_sla(doctype, route, title_field):
 			"title": row.get(title_field) or row.name,
 			"label": "Response due",
 			"due": str(row.response_by),
-			"route": route,
-			"route_name": row.name,
+			"reference_doctype": doctype,
+			"reference_name": row.name,
 		}
 		for row in rows
 	]
@@ -132,7 +142,7 @@ def _search_all(query: str):
 
 
 def _search_doctype(doctype: str, config: tuple, query: str):
-	route, title_field, search_fields = config
+	title_field, search_fields = config
 	fields = ["name", title_field, *search_fields]
 	rows = frappe.get_list(
 		doctype,
@@ -141,9 +151,25 @@ def _search_doctype(doctype: str, config: tuple, query: str):
 		order_by="modified desc",
 		limit_page_length=5,
 	)
+	return [{**_record(row, doctype, title_field), "keywords": _keywords(row, search_fields)} for row in rows]
+
+
+def _search_other_doctypes(query: str):
+	"""Records of the other doctypes that open in CRM, from Frappe's global search index.
+
+	The index holds only the doctypes and fields turned on in Global Search Settings.
+	"""
+	if len(query) < GLOBAL_SEARCH_MIN_LENGTH:
+		return []
 	return [
-		{**_record(row, doctype, route, title_field), "keywords": _keywords(row, search_fields)}
-		for row in rows
+		{
+			"doctype": hit.doctype,
+			"name": hit.name,
+			"title": hit.get("title") or hit.name,
+			"keywords": hit.content.replace("|||", " "),
+		}
+		for hit in global_search(query, limit=GLOBAL_SEARCH_LIMIT)
+		if hit.doctype not in SEARCH_TYPES and get_doctype_slug(hit.doctype)
 	]
 
 
@@ -220,8 +246,6 @@ def _activity_row(hit: dict, record: dict):
 		"parent_title": record["title"],
 		"title": hit["title"],
 		"snippet": hit["content"],
-		"route": record["route"],
-		"route_name": record["name"],
 		"hash": hit["name"],
 	}
 
@@ -229,7 +253,7 @@ def _activity_row(hit: dict, record: dict):
 def _get_recent(recent: dict):
 	results = []
 	for doctype, names in recent.items():
-		if doctype in SEARCH_TYPES and isinstance(names, list) and frappe.has_permission(doctype, "read"):
+		if isinstance(names, list) and _opens_for_user(doctype):
 			results.extend(_recent_doctype(doctype, names[:5]))
 	return results
 
@@ -237,16 +261,26 @@ def _get_recent(recent: dict):
 def _recent_doctype(doctype: str, names: list[str]):
 	if not names:
 		return []
-	route, title_field, _search_fields = SEARCH_TYPES[doctype]
-	rows = frappe.get_list(doctype, fields=["name", title_field], filters={"name": ["in", names]})
+	title_field = _title_field(doctype)
+	fields = list(dict.fromkeys(["name", title_field]))
+	rows = frappe.get_list(doctype, fields=fields, filters={"name": ["in", names]})
 	by_name = {row.name: row for row in rows}
-	return [_record(by_name[name], doctype, route, title_field) for name in names if name in by_name]
+	return [_record(by_name[name], doctype, title_field) for name in names if name in by_name]
 
 
-def _record(row, doctype: str, route: str, title_field: str):
+def _opens_for_user(doctype: str) -> bool:
+	return bool(get_doctype_slug(doctype)) and frappe.has_permission(doctype, "read")
+
+
+def _title_field(doctype: str) -> str:
+	if doctype in SEARCH_TYPES:
+		return SEARCH_TYPES[doctype][0]
+	return frappe.get_meta(doctype).title_field or "name"
+
+
+def _record(row, doctype: str, title_field: str):
 	return {
 		"doctype": doctype,
 		"name": row.name,
 		"title": row.get(title_field) or row.name,
-		"route": route,
 	}

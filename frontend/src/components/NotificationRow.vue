@@ -41,18 +41,19 @@ import NotificationIcon from '@/components/NotificationIcon.vue'
 import { formatDate, prettyDate } from '@/utils'
 import { Tooltip } from 'frappe-ui'
 import type { NotificationGroup } from '@/utils/notifications'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { computed } from 'vue'
 
 const props = defineProps<{ group: NotificationGroup }>()
 
 const n = computed(() => props.group.latest)
 
-const route = computed(() => ({
-  name: n.value.route_name,
-  params:
-    n.value.route_name === 'Deal'
-      ? { dealId: n.value.reference_name }
-      : { leadId: n.value.reference_name },
-  hash: n.value.hash,
-}))
+// a record that no longer opens in CRM leaves the user where they are
+const route = computed(() => {
+  const record = getDoctypeRoute(
+    n.value.reference_doctype,
+    n.value.reference_name,
+  )
+  return record ? { ...record, hash: n.value.hash } : {}
+})
 </script>

@@ -19,7 +19,7 @@ export function activityCommand(hit, open) {
     title: title ? `${hit.parent_title} — ${title}` : hit.parent_title,
     translate: false,
     snippet: hit.snippet,
-    subtitle: `${__(hit.route)} · ${__(source.label)}`,
+    subtitle: `${__(hit.parent_doctype.replace('CRM ', ''))} · ${__(source.label)}`,
     group: 'In activity',
     icon: source.icon,
     rank: 0,

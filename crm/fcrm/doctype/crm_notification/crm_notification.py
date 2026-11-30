@@ -93,7 +93,8 @@ def get_record_title(doctype: str, name: str) -> str:
 		deal = frappe.db.get_value(doctype, name, ["organization", "lead_name"], as_dict=True)
 		title = deal and (deal.organization or deal.lead_name)
 	else:
-		title = None
+		title_field = frappe.get_meta(doctype).title_field
+		title = title_field and frappe.db.get_value(doctype, name, title_field)
 	return title or name
 
 

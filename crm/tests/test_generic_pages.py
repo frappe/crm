@@ -1,5 +1,6 @@
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import get_url
 
 from crm.api import list_view, record
 from crm.api.generic_pages import (
@@ -7,6 +8,7 @@ from crm.api.generic_pages import (
 	clear_doctype_slugs,
 	get_doctype_slugs,
 	get_openable_doctypes,
+	get_url_to_page,
 )
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
@@ -121,6 +123,52 @@ class TestGenericPages(IntegrationTestCase):
 	def test_generic_doctype_standard_views_have_no_route_name(self):
 		standard = create_or_update_standard_view(saved_view(READABLE, route_name="Generic List"))
 		self.assertEqual(standard.route_name, "")
+
+
+class TestUrlToPage(IntegrationTestCase):
+	"""get_url_to_page gives each doctype the CRM URL the router opens."""
+
+	def test_built_in_page(self):
+		self.assertEqual(get_url_to_page("CRM Lead"), get_url("/crm/leads"))
+		self.assertEqual(get_url_to_page("CRM Deal", "CRM-DEAL-1"), get_url("/crm/deals/CRM-DEAL-1"))
+
+	def test_moved_built_in_page_keeps_its_old_url(self):
+		self.assertEqual(get_url_to_page("CRM Organization", "Acme"), get_url("/crm/organizations/Acme"))
+
+	def test_empty_name_opens_the_list(self):
+		self.assertEqual(get_url_to_page("CRM Lead", ""), get_url("/crm/leads"))
+		self.assertEqual(get_url_to_page(READABLE, ""), get_url("/crm/todo"))
+
+	def test_built_in_page_without_a_record_page_opens_its_list(self):
+		self.assertEqual(get_url_to_page("CRM Task", "TASK-1"), get_url("/crm/tasks"))
+		self.assertEqual(get_url_to_page("FCRM Note", "NOTE-1"), get_url("/crm/notes"))
+
+	def test_generic_page(self):
+		self.assertEqual(get_url_to_page(READABLE), get_url("/crm/todo"))
+		self.assertEqual(get_url_to_page(READABLE, "td1"), get_url("/crm/todo/td1"))
+
+	def test_generic_page_of_a_slug_that_clashes_with_a_page_word(self):
+		self.assertEqual(get_url_to_page("Dashboard"), get_url("/crm/app/dashboard"))
+		self.assertEqual(get_url_to_page("Dashboard", "Sales"), get_url("/crm/app/dashboard/Sales"))
+
+	def test_record_name_is_encoded(self):
+		name = "a/b #c?d%e f"
+		encoded = "a%2Fb%20%23c%3Fd%25e%20f"
+		self.assertEqual(get_url_to_page(READABLE, name), get_url(f"/crm/todo/{encoded}"))
+		self.assertEqual(get_url_to_page("CRM Lead", name), get_url(f"/crm/leads/{encoded}"))
+
+	def test_no_url_for_a_doctype_that_does_not_open(self):
+		for doctype in (SINGLE, CHILD_TABLE, "No Such Doctype", *virtual_doctypes()):
+			self.assertIsNone(get_url_to_page(doctype, "x"))
+
+	def test_no_url_for_a_doctype_that_lost_its_slug_to_an_older_one(self):
+		older = next(name for name in get_openable_doctypes() if " " in name)
+		newer = make_doctype(older.replace(" ", "-"))
+		self.addCleanup(clear_doctype_slugs)
+		self.addCleanup(frappe.db.delete, "DocType", newer)
+
+		self.assertIsNone(get_url_to_page(newer))
+		self.assertIsNotNone(get_url_to_page(older))
 
 
 def saved_view(doctype, **kwargs):

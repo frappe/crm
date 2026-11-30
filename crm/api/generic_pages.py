@@ -1,20 +1,42 @@
+import json
+from pathlib import Path
+from urllib.parse import quote
+
 import frappe
 from frappe import _
+from frappe.desk.utils import slug
+from frappe.utils import get_url
 
 DOCTYPE_SLUGS_CACHE_KEY = "crm:doctype_slugs"
 
-# doctypes with a hand-built page in frontend/src/router.js; they open there, not on a generic
-# page. BUILT_IN_PAGES in frontend/src/utils/doctypeRoutes.js lists the same doctypes.
-BUILT_IN_PAGE_DOCTYPES = (
-	"CRM Lead",
-	"CRM Deal",
-	"Contact",
-	"CRM Organization",
-	"FCRM Note",
-	"CRM Task",
-	"CRM Call Log",
-	"Data Import",
-)
+# What the server needs of frontend/src/router.js: the first path words of CRM's own pages,
+# and the path of each doctype with a hand-built page. frontend/tests/unit/pageRoutes.test.js
+# pins this file to the router.
+PAGE_ROUTES = json.loads(Path(__file__).with_name("page_routes.json").read_text())
+PAGE_WORDS = frozenset(PAGE_ROUTES["page_words"])
+BUILT_IN_PAGES: dict[str, dict[str, str]] = PAGE_ROUTES["built_in_pages"]
+BUILT_IN_PAGE_DOCTYPES = tuple(BUILT_IN_PAGES)
+
+
+def get_url_to_page(doctype: str, name: str | None = None) -> str | None:
+	"""The full URL of `doctype`'s list in CRM, or of its record `name`.
+
+	A doctype with a built-in page gets that page (its list when the page has no record
+	form), any other its generic page: /crm/<slug>, or /crm/app/<slug> when a CRM page has
+	the slug's word. The name is URL-encoded. Returns None when the doctype does not open in
+	CRM. Read permission is checked when the page opens, not here.
+	"""
+	page = BUILT_IN_PAGES.get(doctype)
+	if page:
+		list_path, form_path = page["list"], page.get("form")
+	else:
+		doctype_slug = get_doctype_slug(doctype)
+		if not doctype_slug:
+			return None
+		list_path = form_path = f"app/{doctype_slug}" if doctype_slug in PAGE_WORDS else doctype_slug
+
+	path = f"{form_path}/{quote(str(name), safe='')}" if name and form_path else list_path
+	return get_url(f"/crm/{path}")
 
 
 def get_openable_doctypes() -> list[str]:
@@ -40,7 +62,7 @@ def opens_in_crm(doctype) -> bool:
 
 
 def get_doctype_slugs() -> dict[str, str]:
-	"""Map each URL slug to its doctype, as in `/crm/app/<slug>`.
+	"""Map each URL slug to its doctype, as in `/crm/<slug>`.
 
 	The slug is desk's: lowercase, spaces become hyphens. When doctypes share a slug,
 	the one created first keeps it and the others have no URL. Cached until a DocType
@@ -52,8 +74,14 @@ def get_doctype_slugs() -> dict[str, str]:
 def build_doctype_slugs() -> dict[str, str]:
 	slugs = {}
 	for doctype in get_openable_doctypes():
-		slugs.setdefault(doctype.lower().replace(" ", "-"), doctype)
+		slugs.setdefault(slug(doctype), doctype)
 	return slugs
+
+
+def get_doctype_slug(doctype: str) -> str | None:
+	"""`doctype`'s URL slug, or None when it has none (it does not open, or an older doctype has the slug)."""
+	doctype_slug = slug(doctype)
+	return doctype_slug if get_doctype_slugs().get(doctype_slug) == doctype else None
 
 
 def clear_doctype_slugs(*args, **kwargs) -> None:

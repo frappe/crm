@@ -379,11 +379,7 @@
                       </div>
                       <div class="ml-1">
                         <ArrowUpRightIcon
-                          v-if="
-                            field.fieldtype === 'Link' &&
-                            field.link &&
-                            doc[field.fieldname]
-                          "
+                          v-if="field.link && doc[field.fieldname]"
                           class="relative -left-[13px] h-4 w-4 shrink-0 cursor-pointer text-ink-gray-5 hover:text-ink-gray-8"
                           @click.stop="field.link(doc[field.fieldname])"
                         />
@@ -439,6 +435,7 @@ import Link from '@/components/Controls/Link.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import { getMeta } from '@/stores/meta'
+import { getLinkedRecordRoute } from '@/utils/doctypeRoutes'
 import {
   parseLinkFilters,
   applyContactOrganizationGrouping,
@@ -468,6 +465,7 @@ import {
 } from 'frappe-ui'
 import { useDocument } from '@/data/document'
 import { ref, computed, getCurrentInstance } from 'vue'
+import { useRouter } from 'vue-router'
 
 const props = defineProps({
   sections: { type: Object, default: () => ({}) },
@@ -483,6 +481,8 @@ const { getFormattedPercent, getFormattedFloat, getFormattedCurrency } =
   getMeta(props.doctype)
 
 const { users, isManager, getUser } = usersStore()
+
+const router = useRouter()
 
 const showSidePanelModal = ref(false)
 
@@ -554,6 +554,11 @@ function parsedField(field) {
         createDocument(field.options, value, close, callback)
       }
     }
+  }
+
+  if (!field.link) {
+    const route = getLinkedRecordRoute(field, doc.value)
+    if (route) field.link = () => router.push(route)
   }
 
   field = applyContactOrganizationGrouping(field, doc.value, props.doctype)

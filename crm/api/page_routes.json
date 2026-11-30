@@ -1,0 +1,29 @@
+{
+  "page_words": [
+    "app",
+    "calendar",
+    "call-logs",
+    "contacts",
+    "dashboard",
+    "data-import",
+    "deals",
+    "leads",
+    "not-permitted",
+    "notes",
+    "notifications",
+    "organizations",
+    "setup",
+    "tasks",
+    "welcome"
+  ],
+  "built_in_pages": {
+    "CRM Lead": { "list": "leads", "form": "leads" },
+    "CRM Deal": { "list": "deals", "form": "deals" },
+    "Contact": { "list": "contacts", "form": "contacts" },
+    "CRM Organization": { "list": "organizations", "form": "organizations" },
+    "FCRM Note": { "list": "notes" },
+    "CRM Task": { "list": "tasks" },
+    "CRM Call Log": { "list": "call-logs" },
+    "Data Import": { "list": "data-import", "form": "data-import" }
+  }
+}

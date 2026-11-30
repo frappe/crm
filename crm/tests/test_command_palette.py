@@ -4,7 +4,14 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api.command_palette import ACTIVITY_LIMIT, _get_recent, _search_all, search
+from crm.api.command_palette import (
+	ACTIVITY_LIMIT,
+	_get_recent,
+	_search_all,
+	_search_other_doctypes,
+	_upcoming_task,
+	search,
+)
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import (
 	OTHER_SALES_USER,
@@ -63,6 +70,63 @@ class TestCommandPalette(TestCase):
 
 		self.assertEqual(result["recent"], [])
 		get_recent.assert_called_once_with({})
+
+
+class TestCommandPaletteOtherDoctypes(TestCase):
+	"""Doctypes outside the sidebar come from Frappe's global search, and open in CRM."""
+
+	@patch("crm.api.command_palette.global_search")
+	def test_global_search_finds_records_of_doctypes_that_open_in_crm(self, global_search):
+		global_search.return_value = [
+			frappe._dict(doctype="ToDo", name="td1", title="Call Ada", content="Description : call ada"),
+			frappe._dict(doctype="Note", name="n1", content="Title : ada ||| Content : notes"),
+			# searched directly, so not twice
+			frappe._dict(doctype="CRM Lead", name="LEAD-1", content="Lead : ada"),
+			# a single does not open in CRM
+			frappe._dict(doctype="FCRM Settings", name="FCRM Settings", content="ada"),
+		]
+
+		results = _search_other_doctypes("ada")
+
+		self.assertEqual(
+			results,
+			[
+				{"doctype": "ToDo", "name": "td1", "title": "Call Ada", "keywords": "Description : call ada"},
+				{"doctype": "Note", "name": "n1", "title": "n1", "keywords": "Title : ada   Content : notes"},
+			],
+		)
+
+	@patch("crm.api.command_palette.frappe.get_list")
+	@patch("crm.api.command_palette.frappe.has_permission", return_value=True)
+	def test_recents_of_any_doctype_that_opens_use_its_title_field(self, _has_permission, get_list):
+		get_list.return_value = [frappe._dict(name="n1", title="Plan")]
+
+		results = _get_recent({"Note": ["n1"], "FCRM Settings": ["FCRM Settings"], "Nope": ["x"]})
+
+		self.assertEqual(results, [{"doctype": "Note", "name": "n1", "title": "Plan"}])
+		get_list.assert_called_once_with("Note", fields=["name", "title"], filters={"name": ["in", ["n1"]]})
+
+	def test_upcoming_task_opens_its_parent_record_else_the_tasks_list(self):
+		task = frappe._dict(
+			name="T-1",
+			title="Call",
+			status="Todo",
+			due_date="2026-12-01 10:00:00",
+			all_day=0,
+			reference_doctype="ToDo",
+			reference_docname="td1",
+		)
+		row = _upcoming_task(task)
+		self.assertEqual((row["reference_doctype"], row["reference_name"]), ("ToDo", "td1"))
+
+		for parent in ({"reference_docname": None}, {"reference_doctype": "FCRM Settings"}):
+			row = _upcoming_task(frappe._dict(task, **parent))
+			self.assertEqual((row["reference_doctype"], row["reference_name"]), ("CRM Task", None))
+
+	@patch("crm.api.command_palette.global_search")
+	def test_global_search_waits_for_three_characters(self, global_search):
+		self.assertEqual(_search_other_doctypes("ad"), [])
+		global_search.assert_not_called()
 
 
 class TestCommandPaletteActivity(IntegrationTestCase):
@@ -124,8 +188,6 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 				"parent_title": "Search",
 				"title": "",
 				"snippet": row["snippet"],
-				"route": "Lead",
-				"route_name": self.own_lead,
 				"hash": self.own_comment,
 			},
 		)
@@ -152,7 +214,7 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		[row] = self.activity("convertedmarker")
 
 		self.assertEqual((row["parent_doctype"], row["parent_name"]), ("CRM Deal", self.deal))
-		self.assertEqual((row["route"], row["parent_title"]), ("Deal", "Search Org"))
+		self.assertEqual(row["parent_title"], "Search Org")
 		self.assertEqual(row["source_name"], self.converted_comment)
 
 	def test_converted_lead_comment_falls_back_to_the_lead_when_its_deal_is_hidden(self):
