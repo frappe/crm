@@ -53,7 +53,10 @@
             :title="title"
             :name="name"
             :isReadOnly="Boolean(lockReason)"
-            :canDelete="Boolean(permissions.data?.permissions?.delete)"
+            :canDelete="
+              Boolean(permissions.data?.permissions?.delete) &&
+              document.doc.docstatus !== 1
+            "
             @setImage="(url) => saveField(meta.image_field, url)"
             @delete="showDeleteModal = true"
           />

@@ -170,7 +170,8 @@ function submit() {
 }
 
 function cancel() {
-  confirm(__('Cancel {0}?', [props.doc.name]), __('Cancel'), () =>
+  // the dialog's own close reads as "cancel", so the action says what it does
+  confirm(__('Cancel {0}?', [props.doc.name]), __('Cancel document'), () =>
     runDocMethod('cancel', __('Cancelled')),
   )
 }
