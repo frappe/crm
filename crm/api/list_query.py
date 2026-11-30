@@ -1,7 +1,6 @@
 import frappe
 from frappe import _
 from frappe.model.document import get_controller
-from frappe.query_builder.functions import Count
 from frappe.utils import make_filter_tuple
 
 from crm.api import list_hooks
@@ -328,13 +327,10 @@ def get_count(doctype, filters):
 def get_capped_count(doctype, filters, limit):
 	"""Count the records the user can read, up to limit + 1, so a count over limit means more match.
 
-	Like Frappe's reportview get_count with a limit: count over a subquery that stops at the limit.
+	Reads at most limit + 1 names; a COUNT over a get_list(run=False) subquery fails on Frappe 15,
+	where run=False gives SQL text.
 	"""
-	names = frappe.get_list(
-		doctype, filters=filters, fields=["name"], order_by=None, limit=limit + 1, run=False
-	)
-	names = list_hooks.apply_controller_get_list(doctype, names)
-	return frappe.qb.from_(names).select(Count("*")).run()[0][0]
+	return len(list_hooks.get_list(doctype, filters=filters, fields=["name"], order_by=None, limit=limit + 1))
 
 
 def add_task_all_day(doctype, rows):

@@ -10,8 +10,13 @@
     @focusin="cursor.focus(rowNameAt($event.target))"
     @focusout="cursor.focus(rowNameAt($event.relatedTarget))"
   >
+    <GenericListSkeleton
+      v-if="loading && !rows.length && !groups?.length"
+      :columns="listColumns"
+      gutter="1.25rem"
+    />
     <GenericGroupedList
-      v-if="groups"
+      v-else-if="groups"
       ref="table"
       v-model:selection="selection"
       :groups="groups"
@@ -127,6 +132,7 @@
 import GenericBulkBar from '@/components/ListViews/GenericBulkBar.vue'
 import GenericCell from '@/components/ListViews/GenericCell.vue'
 import GenericGroupedList from '@/components/ListViews/GenericGroupedList.vue'
+import GenericListSkeleton from '@/components/ListViews/GenericListSkeleton.vue'
 import GenericListFooter from '@/components/ListViews/GenericListFooter.vue'
 import GenericRowContextMenu from '@/components/ListViews/GenericRowContextMenu.vue'
 import ScriptCell from '@/components/ListViews/ScriptCell.vue'
@@ -162,6 +168,8 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 const NOT_FILTERED_TYPES = ['Datetime', 'Time']
+// JSON lists: their raw value as a filter would match only that exact list
+const NOT_FILTERED_KEYS = ['_assign', '_user_tags', '_comments', '_liked_by']
 const UNSEEN_CLASS = '[&_.text-base]:font-medium'
 
 // The table is @framework/ui's List, as desk v2 draws its lists; CRM keeps the
@@ -386,6 +394,7 @@ function applyFilter({ event, value }, column) {
   const crmColumn = crmColumnOf(column)
   if (listColumns.value.indexOf(column) === 0) return
   if (NOT_FILTERED_TYPES.includes(crmColumn.type)) return
+  if (NOT_FILTERED_KEYS.includes(crmColumn.key)) return
   event.stopPropagation()
   event.preventDefault()
   emit('applyFilter', { fieldname: crmColumn.key, value })

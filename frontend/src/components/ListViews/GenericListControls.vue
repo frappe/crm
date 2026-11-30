@@ -14,7 +14,9 @@
         <Button :label="splitLabel" iconRight="lucide-chevron-down" />
       </Dropdown>
       <Filter v-model="conditions" :doctype="doctype" />
-      <SortBy v-model="sort" :doctype="doctype" />
+      <SortBy v-if="isSortKnown" v-model="sort" :doctype="doctype" />
+      <!-- sized to the default sort: a direction button joined to its field's label -->
+      <Skeleton v-else class="h-7 w-36 shrink-0 rounded-4" />
       <KanbanSettings
         v-if="viewType === 'kanban'"
         :modelValue="kanbanSettings"
@@ -48,7 +50,7 @@ import { ColumnSettings } from '@framework/ui/components/ColumnSettings'
 import { Filter } from '@framework/ui/components/Filter'
 import { QuickFilter } from '@framework/ui/components/QuickFilter'
 import { SortBy } from '@framework/ui/components/SortBy'
-import { call, createResource, Dropdown, toast } from 'frappe-ui'
+import { Dropdown, Skeleton, call, createResource, toast } from 'frappe-ui'
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -67,6 +69,10 @@ const router = useRouter()
 const { isManager } = usersStore()
 const { doctype, conditions, sort, settings } = props.view
 const isKanban = props.viewType === 'kanban'
+// the server picks the sort when the view has none, so it is known once rows load
+const isSortKnown = computed(
+  () => !!sort.value.length || !!props.view.resource.data,
+)
 const { setSettings: setKanbanSettings } = useGenericKanbanActions(props.view)
 
 // columns CRM draws itself, offered beside the meta fields

@@ -1,4 +1,5 @@
 import { syncFiltersWithRoute } from '@/composables/genericListRoute'
+import { isPhone } from '@/composables/phone'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { getOrderBy, getSort } from '@/utils/genericList'
@@ -135,6 +136,8 @@ export function useGenericListView({
     if (hasLoaded) resource.abort()
     hasLoaded = true
     loading.value = true
+    // a reload may follow a change to the records; ask for the exact total again
+    exactTotal.value = null
     // onError and resource.error already handle a failed load
     const request = resource.reload().catch(() => {})
     latestRequest = request
@@ -208,7 +211,8 @@ export function useGenericListView({
     return {
       ...common,
       page_length: pageLength.value,
-      count_limit: COUNT_LIMIT,
+      // the phone list shows no capped total; a loaded page past the cap keeps its count
+      count_limit: isPhone.value ? 0 : Math.max(COUNT_LIMIT, pageLength.value),
       view_type: viewType,
       group_by_field: viewType === 'group_by' ? settings.groupByField : null,
       columns: settings.columns,

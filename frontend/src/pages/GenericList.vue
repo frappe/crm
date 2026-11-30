@@ -188,6 +188,7 @@
       :orderBy="view.orderBy.value || ''"
       :pageLength="records.length"
       :total="totalCount"
+      :totalCapped="isTotalCapped"
       :selection="exportModal.selection"
     />
   </template>

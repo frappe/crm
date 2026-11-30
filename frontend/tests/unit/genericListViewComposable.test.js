@@ -190,6 +190,18 @@ describe('useGenericListView', () => {
     expect(view.exactTotal.value).toBe(null)
   })
 
+  it('counts past the cap when more rows than the cap are loaded', async () => {
+    const view = await openStandardList({ query: { status: 'Won' } })
+    view.setPageSize(500)
+    view.loadMore()
+    view.loadMore()
+    await flush()
+    expect(requests.at(-1).params).toMatchObject({
+      page_length: 1500,
+      count_limit: 1500,
+    })
+  })
+
   it('draws the last answer at once when the page comes back, then refreshes', async () => {
     const doctype = 'Site Visit memory'
     const first = await openStandardList({ doctype })
