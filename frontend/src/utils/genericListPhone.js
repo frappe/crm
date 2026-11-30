@@ -1,4 +1,5 @@
 import { getCell } from '@/utils/genericList'
+import { spriteIcon } from '@/utils/spriteIcon'
 
 const TIMESTAMP_KEYS = ['modified', 'creation']
 const STATUS_KEYS = ['status', 'workflow_state', 'docstatus']
@@ -83,10 +84,11 @@ export function getActionGroups(actions = []) {
   return groups
 }
 
+// a script's icon is known only at runtime: it renders from the sprite
 function toOption(action) {
   return {
     label: action.label,
-    icon: action.icon,
+    icon: spriteIcon(action.icon),
     onClick: () => action.onClick(() => {}),
   }
 }

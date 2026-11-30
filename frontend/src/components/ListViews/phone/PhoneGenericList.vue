@@ -184,6 +184,12 @@ const selection = ref([])
 const imageField = computed(() => props.cellOptions.meta?.image_field)
 
 watch(selecting, (on) => !on && (selection.value = []))
+// another filter or sort can hide picked rows, so the pick starts again; the
+// page is remade for another view
+watch(
+  () => JSON.stringify([props.view.filters.value, props.view.orderBy.value]),
+  () => (selection.value = []),
+)
 
 const bulkActionOptions = computed(() =>
   getBulkActionOptions(props.permissions),
