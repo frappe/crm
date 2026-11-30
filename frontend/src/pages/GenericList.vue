@@ -15,7 +15,11 @@
           :actions="listView.customListActions"
         />
         <Dropdown v-if="headerOptions.length" :options="headerOptions">
-          <Button :tooltip="__('More Options')" icon="lucide-more-horizontal" />
+          <Button
+            :tooltip="__('More Options')"
+            :aria-label="__('More Options')"
+            icon="lucide-more-horizontal"
+          />
         </Dropdown>
         <Button
           v-if="permissions.create"

@@ -58,7 +58,7 @@
     ref="bulkActions"
     v-model="list"
     :doctype="doctype"
-    :options="getBulkActionOptions(list.data?.permissions)"
+    :options="bulkActionOptions"
     @export="emit('export')"
   />
 </template>
@@ -109,8 +109,18 @@ const list = defineModel('list', { type: Object })
 const bulkActions = ref(null)
 const selection = ref([])
 
+// one object per permissions answer: the bulk actions read it, so a new
+// object on every render would re-render this list forever
+const bulkActionOptions = computed(() =>
+  getBulkActionOptions(list.value.data?.permissions),
+)
+
 const crmColumns = computed(() => list.value.data?.columns || [])
-const listColumns = computed(() => getListColumns(crmColumns.value))
+const listColumns = computed(() =>
+  getListColumns(crmColumns.value, {
+    autoWidth: !!list.value.data?.is_default,
+  }),
+)
 
 const sort = computed({
   get: () => getSort(list.value.params?.order_by || list.value.data?.order_by),

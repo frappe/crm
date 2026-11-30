@@ -133,7 +133,7 @@ def get_kanban_view(
 			get_lean_kanban_column(column) for column in query.columns if not column["column"].get("delete")
 		],
 		"total": query.total,
-		"link_titles": get_link_titles(doctype, query.records),
+		"link_titles": get_link_titles(doctype, query.link_values),
 		"permissions": get_list_permissions(doctype),
 		"view": {
 			"name": view_name,

@@ -108,6 +108,12 @@ class TestGenericListPage(IntegrationTestCase):
 		result = list_view.get_kanban_view(DOCTYPE, card_fields=["parent_voucher"])
 		self.assertEqual(result["link_titles"], {f"{DOCTYPE}::{parent}": "Parent voucher"})
 
+	def test_kanban_link_columns_get_titles_without_cards(self):
+		parent = make_voucher("Parent voucher")
+
+		result = generic_view("kanban", column_field="parent_voucher")
+		self.assertEqual(result["link_titles"].get(f"{DOCTYPE}::{parent}"), "Parent voucher")
+
 	def test_submittable_doctype_offers_submit_and_cancel(self):
 		permissions = get_list_permissions(DOCTYPE)
 		self.assertTrue(permissions["submit"])

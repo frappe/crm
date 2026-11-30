@@ -129,12 +129,15 @@ export function getBulkActionOptions(permissions = {}) {
   }
 }
 
-/** CRM's columns ({key, label, width}) as the shared List's columns ({fieldname, label, width}). */
-export function getListColumns(columns = []) {
+/**
+ * CRM's columns ({key, label, width}) as the shared List's columns ({fieldname, label, width}).
+ * Default columns share the width, as desk v2's do; a saved view keeps its widths.
+ */
+export function getListColumns(columns = [], { autoWidth = false } = {}) {
   return columns.map((column, index) => ({
     fieldname: column.key,
     label: __(column.label),
-    width: column.width || undefined,
+    width: (!autoWidth && column.width) || undefined,
     align: index === columns.length - 1 ? 'right' : 'left',
   }))
 }

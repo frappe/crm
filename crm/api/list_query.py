@@ -52,6 +52,11 @@ class ListQuery:
 	def total(self):
 		return get_count(self.doctype, self.filters)
 
+	@property
+	def link_values(self):
+		"""The records whose Link values get titles."""
+		return self.records
+
 	def get_columns_and_rows(self, columns, rows):
 		if columns or rows:
 			self.is_default = False
@@ -142,6 +147,12 @@ class KanbanQuery:
 	def records(self):
 		"""The records of every column, in one list."""
 		return [record for column in self.columns for record in column["data"]]
+
+	@property
+	def link_values(self):
+		"""The records plus each column's own value, so a Link column has a title with no cards."""
+		columns = [{self.column_field: column["column"].get("name")} for column in self.columns]
+		return [*self.records, *columns]
 
 	@property
 	def kanban_settings(self):

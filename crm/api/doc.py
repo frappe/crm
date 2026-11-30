@@ -92,7 +92,7 @@ def get_data(
 		"kanban_fields": kanban_fields,
 		"group_by_field": group_by_field,
 		"order_by": order_by,
-		"link_titles": get_link_titles(doctype, query.records),
+		"link_titles": get_link_titles(doctype, query.link_values),
 		"permissions": get_list_permissions(doctype),
 		"page_length": page_length,
 		"page_length_count": page_length_count,
