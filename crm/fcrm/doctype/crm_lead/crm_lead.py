@@ -323,17 +323,26 @@ class CRMLead(Document):
 
 	def update_lead_contact(self, contact):
 		contact = frappe.get_cached_doc("Contact", contact)
-		frappe.db.set_value(
-			"CRM Lead",
-			self.name,
-			{
-				"salutation": contact.salutation,
-				"first_name": contact.first_name,
-				"last_name": contact.last_name,
-				"email": contact.email_id,
-				"mobile_no": contact.mobile_no,
-			},
+		values = {
+			"salutation": contact.salutation,
+			"first_name": contact.first_name,
+			"last_name": contact.last_name,
+			"email": contact.email_id,
+			"mobile_no": contact.mobile_no,
+		}
+		# The title field is stored separately from the name components. Copying
+		# only the components leaves the lead showing the pre-conversion name.
+		values["lead_name"] = " ".join(
+			name
+			for name in [
+				contact.salutation,
+				contact.first_name,
+				contact.get("middle_name"),
+				contact.last_name,
+			]
+			if name
 		)
+		frappe.db.set_value("CRM Lead", self.name, values)
 
 	def contact_exists(self, throw=True):
 		# Match only on email which uniquely identifies a person

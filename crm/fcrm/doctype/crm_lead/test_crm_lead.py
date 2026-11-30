@@ -61,6 +61,28 @@ class TestCRMLead(IntegrationTestCase):
 		self.assertEqual(lead.middle_name, "Robert")
 		self.assertEqual(lead.last_name, "Smith")
 
+	def test_update_lead_contact_updates_full_name(self):
+		"""Converting with an existing Contact must not leave the old lead_name behind."""
+		lead = create_lead(first_name="Nora", last_name="Ellis", email="nora.ellis@example.com")
+		contact = frappe._dict(
+			{
+				"salutation": None,
+				"first_name": "Owen",
+				"middle_name": None,
+				"last_name": "Bennett",
+				"email_id": "owen.bennett@example.com",
+				"mobile_no": "",
+			}
+		)
+		with (
+			patch("crm.fcrm.doctype.crm_lead.crm_lead.frappe.get_cached_doc", return_value=contact),
+			patch("crm.fcrm.doctype.crm_lead.crm_lead.frappe.db.set_value") as set_value,
+		):
+			lead.update_lead_contact("Owen Bennett")
+		values = set_value.call_args.args[2]
+		self.assertEqual(values["first_name"], "Owen")
+		self.assertEqual(values["lead_name"], "Owen Bennett")
+
 	def test_invalid_email_validation(self):
 		"""Test that invalid email raises validation error"""
 		with self.assertRaises(frappe.exceptions.ValidationError):
