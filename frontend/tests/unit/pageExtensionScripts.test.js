@@ -230,6 +230,7 @@ describe("a linkedList tab's create", () => {
     ])
     await create()
     expect(window.linkedValues).toEqual({ organization: 'Acme' })
+    delete window.linkedValues
     expect(list.resource.reload).toHaveBeenCalledOnce()
     expect(createDocument).not.toHaveBeenCalled()
   })
@@ -247,6 +248,15 @@ describe("a linkedList tab's create", () => {
     expect([doctype, values]).toEqual(['Plain Brief', { organization: 'Acme' }])
     onCreated({ name: 'PB-2' })
     expect(list.resource.reload).toHaveBeenCalledOnce()
+  })
+
+  it('runs the list scripts once per visit, however often the tab opens', () => {
+    const list = linkedList()
+    useLinkedListCreate(LINK, list)
+    const script = list.script
+    // the tab closes and opens again: its component mounts again
+    useLinkedListCreate(LINK, list)
+    expect(list.script).toBe(script)
   })
 
   it("reloads when the linked doctype's create dialog closes", async () => {

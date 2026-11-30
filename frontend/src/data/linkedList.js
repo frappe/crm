@@ -21,17 +21,17 @@ export function useLinkedLists() {
 }
 
 /**
- * A linkedList tab's Create, for the tab while it is open: the linked
- * doctype's list scripts load, and their `create` gets the link to this record
- * as its default; else Quick Entry. The list reloads after a create.
+ * A linkedList tab's Create: the linked doctype's list scripts run the first
+ * time the tab opens in this visit, and their `create` gets the link to this
+ * record as its default; else Quick Entry. The list reloads after a create.
  */
 export function useLinkedListCreate({ doctype, fieldname, value }, linkedList) {
   const reload = () => linkedList.resource.reload()
-  const list = reactive({
-    data: computed(() => linkedList.resource.data),
-    reload,
-  })
-  const script = useListScript(doctype, list)
+  linkedList.script ??= useListScript(
+    doctype,
+    reactive({ data: computed(() => linkedList.resource.data), reload }),
+  )
+  const script = linkedList.script
   const { create, dialog } = useListCreate(doctype, script, reload)
   // a script's dialog may have created a record when it closes
   watch(

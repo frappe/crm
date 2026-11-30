@@ -334,7 +334,17 @@ const connections = computed(() =>
   groupConnections(linkedRecords.data || [], getDoctypeRoute),
 )
 
-const areTabsReady = computed(() => Boolean(document.scriptsLoaded))
+// a script that never finishes gets the old jump, not a page without tabs
+const SCRIPTS_WAIT_MS = 3000
+const hasWaitedForScripts = ref(false)
+const scriptsWait = setTimeout(
+  () => (hasWaitedForScripts.value = true),
+  SCRIPTS_WAIT_MS,
+)
+onBeforeUnmount(() => clearTimeout(scriptsWait))
+const areTabsReady = computed(
+  () => Boolean(document.scriptsLoaded) || hasWaitedForScripts.value,
+)
 // the first tab, Activity unless a script's tabOrder moved another ahead, until the user picks one
 const pickedTab = ref(null)
 const activeTab = computed({

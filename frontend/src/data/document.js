@@ -350,7 +350,13 @@ export function useDocument(
     controllersCache[doctype][docname || ''] = organizedControllers
 
     // onRender starts without waiting for onLoad, as it always has
-    await Promise.all([triggerOnLoad(), triggerOnRender()])
+    const results = await Promise.allSettled([
+      triggerOnLoad(),
+      triggerOnRender(),
+    ])
+    for (const { reason } of results.filter((r) => r.status === 'rejected')) {
+      console.error(`CRM Script: ${doctype} form script failed`, reason)
+    }
   }
 
   function getControllers(row = null) {
