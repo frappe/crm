@@ -104,7 +104,7 @@ export function getSidebarLayout(
     }
     const link =
       item.type === 'View'
-        ? viewLink(item, getView(item.link_to))
+        ? viewLink(item, getView)
         : sidebarLink(item, mobile)
     if (!link) continue
     const list = item.child && sections.length ? sections.at(-1).links : main
@@ -141,7 +141,9 @@ function sidebarLink(item, mobile) {
 }
 
 /** A saved view's row; its key is the view's name, what `?view=` holds on its page. */
-function viewLink(item, view) {
+function viewLink(item, getView) {
+  const view =
+    item.link_type === 'CRM View Settings' ? getView(item.link_to) : null
   const to = view && viewRoute(view)
   if (!to) return null
   return {

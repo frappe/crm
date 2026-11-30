@@ -44,7 +44,7 @@ def get_items() -> list[dict]:
 			section_hidden = bool(item["hidden"])
 		if item["hidden"] or (item.get("child") and section_hidden):
 			continue
-		if is_view(item) and item["link_to"] not in openable:
+		if is_view(item) and not is_openable(item, openable):
 			continue
 		shown.append(item)
 	return shown
@@ -70,7 +70,7 @@ def get_layer(layer: str) -> dict:
 	for item in rows:
 		if item.get("link_type") == "DocType" and item.get("link_to") not in readable:
 			item["no_access"] = 1
-		elif is_view(item) and item.get("link_to") not in openable:
+		elif is_view(item) and not is_openable(item, openable):
 			item["no_access"] = 1
 	return state
 
@@ -80,10 +80,14 @@ def is_view(item: dict) -> bool:
 	return item.get("type") == VIEW
 
 
+def is_openable(item: dict, openable: set[str]) -> bool:
+	return item.get("link_type") == VIEW_SETTINGS and item.get("link_to") in openable
+
+
 def get_openable_views(items: list[dict]) -> set[str]:
 	"""The names of the saved views among `items` the session user may open: the view exists, is
 	not a list's standard settings, is public or the user's own, and its DocType is readable."""
-	names = [item["link_to"] for item in items if is_view(item) and item.get("link_to")]
+	names = view_names(item.get("link_to") for item in items if is_view(item))
 	if not names:
 		return set()
 	readable = set(get_doctypes_with_read())
@@ -132,7 +136,7 @@ def check_sent_rows(items: list[dict]) -> None:
 def row_name(item: dict) -> str:
 	"""What a refusal calls a row. A view's name is a number, so a view is called by its label."""
 	if is_view(item):
-		return item.get("label") or ""
+		return item.get("label") or item.get("link_to") or ""
 	return item.get("link_to") or item.get("label") or ""
 
 
@@ -170,10 +174,9 @@ def validate_layer(doc, method=None):
 def check_added_doctypes(doc) -> None:
 	"""Refuse a DocType added twice, and a newly added row for a DocType a built-in page opens.
 	Rows the layer added before are left alone, as Frappe does for item types."""
-	rows, stored = get_added_rows(doc, "DocType")
 	added = set()
-	for row in rows:
-		if row.link_to not in stored and (page := BUILT_IN_DOCTYPES.get(row.link_to)):
+	for row, is_new in get_added_rows(doc, "DocType"):
+		if is_new and (page := BUILT_IN_DOCTYPES.get(row.link_to)):
 			frappe.throw(
 				_("{0} already opens {1}.").format(_(page), _(row.link_to)),
 				title=_("Built-in Page"),
@@ -185,16 +188,33 @@ def check_added_views(doc) -> None:
 	"""Refuse a saved view added twice, and a newly added view the layer's readers may not open:
 	the site layer takes public views, a user's layer public views or the user's own. Rows the
 	layer added before are left alone; a view that turns private later only hides its row."""
-	rows, stored = get_added_rows(doc, VIEW)
+	rows = get_added_rows(doc, VIEW)
+	views = get_views_by_name([row.link_to for row, is_new in rows if row.link_doctype == VIEW_SETTINGS])
 	added = set()
-	for row in rows:
-		view = row.link_doctype == VIEW_SETTINGS and frappe.db.get_value(
-			VIEW_SETTINGS, row.link_to, ["label", "public", "user", "is_standard"], as_dict=True
-		)
+	for row, is_new in rows:
+		view = views.get(row.link_to) if row.link_doctype == VIEW_SETTINGS else None
 		label = view.label if view else row.label or row.link_to
 		check_once(row.link_to, added, label)
-		if row.link_to not in stored:
+		if is_new:
 			check_view_fits_layer(view, label, doc.user)
+
+
+def get_views_by_name(names: list[str]) -> dict[str, frappe._dict]:
+	"""Saved views by name, read as the layer's owner would need them, not as the session user."""
+	names = view_names(names)
+	if not names:
+		return {}
+	views = frappe.get_all(
+		VIEW_SETTINGS,
+		filters={"name": ["in", names]},
+		fields=["name", "label", "public", "user", "is_standard"],
+	)
+	return {str(view.name): view for view in views}
+
+
+def view_names(names) -> list[str]:
+	"""The names that can be a saved view's: CRM View Settings names are autoincrement numbers."""
+	return [str(name) for name in names if name and str(name).isdigit()]
 
 
 def check_view_fits_layer(view: dict | None, label: str, user: str | None) -> None:
@@ -211,11 +231,16 @@ def check_view_fits_layer(view: dict | None, label: str, user: str | None) -> No
 		frappe.throw(_("{0} is another user's private view.").format(label), title=_("Private View"))
 
 
-def get_added_rows(doc, item_type: str) -> tuple[list, set[str]]:
-	"""The layer's added rows of `item_type`, and the `link_to` of those it had stored before."""
+def get_added_rows(doc, item_type: str) -> list[tuple]:
+	"""The layer's added rows of `item_type`, each with whether this save adds it. A row is matched
+	to the rows stored before by `item_key`, as Frappe's `validate_added_item_types` does."""
 	before = doc.get_doc_before_save()
-	stored = {row.link_to for row in before.sidebar_items if row.added} if before else set()
-	return [row for row in doc.sidebar_items if row.added and row.item_type == item_type], stored
+	stored = {item_key(row) for row in before.sidebar_items if row.added} if before else set()
+	return [
+		(row, item_key(row) not in stored)
+		for row in doc.sidebar_items
+		if row.added and row.item_type == item_type
+	]
 
 
 def check_once(link_to: str, added: set[str], label: str) -> None:

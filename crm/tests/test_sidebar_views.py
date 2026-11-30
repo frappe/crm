@@ -171,3 +171,23 @@ class TestSidebarViewItems(IntegrationTestCase):
 
 		frappe.set_user(MANAGER)
 		self.assertIn("Later", [item["label"] for item in get_sidebar_layer("site")["items"]])
+
+	def test_a_view_row_is_checked_even_when_a_stored_row_shares_its_link_to(self):
+		layer = insert_site_layer([{"item_type": "DocType", "link_to": "ToDo", "label": "ToDo", "added": 1}])
+		layer.append(
+			"sidebar_items",
+			{"item_type": "View", "link_doctype": "Role", "link_to": "ToDo", "label": "Roles", "added": 1},
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "no longer exists"):
+			layer.save(ignore_permissions=True)
+
+	def test_a_users_layer_marks_a_deleted_view(self):
+		self.edit("user", AGENT, lambda items: items.append(new_view_row(self.agent_view)))
+		frappe.set_user("Administrator")
+		frappe.delete_doc("CRM View Settings", self.agent_view.name, ignore_permissions=True)
+
+		frappe.set_user(AGENT)
+		self.assertEqual(
+			by_key(get_sidebar_layer("user")["items"], view_key(self.agent_view))["no_access"], 1
+		)
+		self.assertEqual(keys(get_sidebar()), TODAY)
