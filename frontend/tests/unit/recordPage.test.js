@@ -252,22 +252,28 @@ describe('getAmendedCopy', () => {
 })
 
 describe('groupConnections', () => {
-  it('groups linked records by doctype and drops ones that do not open in CRM', () => {
+  it('groups linked records by doctype, without bookkeeping or doctypes that do not open in CRM', () => {
     const records = [
       { reference_doctype: 'Contract', reference_docname: 'C-1', title: 'One' },
       { reference_doctype: 'Contract', reference_docname: 'C-2', title: 'Two' },
       { reference_doctype: 'Single Thing', reference_docname: 'S', title: 'S' },
+      // Frappe's own record of a pending workflow action
+      {
+        reference_doctype: 'Workflow Action',
+        reference_docname: 'w1',
+        title: 'w1',
+      },
     ]
     const getRoute = (doctype, name) =>
-      doctype === 'Contract' ? { path: `/contract/${name}` } : null
+      doctype === 'Single Thing' ? null : { path: `/x/${name}` }
 
     const groups = groupConnections(records, getRoute)
 
     expect(groups).toHaveLength(1)
     expect(groups[0].doctype).toBe('Contract')
     expect(groups[0].records.map((r) => r.route.path)).toEqual([
-      '/contract/C-1',
-      '/contract/C-2',
+      '/x/C-1',
+      '/x/C-2',
     ])
   })
 })

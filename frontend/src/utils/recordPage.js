@@ -106,13 +106,36 @@ export function getRecordTabs({ meta, activities = [], connections = [] }) {
   ].filter(Boolean)
 }
 
+// Records that point here by a dynamic link only for Frappe's or CRM's own
+// bookkeeping, or that another tab already shows: never a Connection.
+const NOT_CONNECTIONS = [
+  'Access Log',
+  'Activity Log',
+  'Comment',
+  'Communication',
+  'CRM Call Log',
+  'CRM Notification',
+  'CRM Task',
+  'Document Follow',
+  'Email Queue',
+  'FCRM Note',
+  'File',
+  'Notification Log',
+  'ToDo',
+  'Version',
+  'View Log',
+  'Workflow Action',
+]
+
 /**
  * crm.api.record.get_linked_records rows grouped by doctype, each with its
- * route; records of a doctype that does not open in CRM are left out.
+ * route; bookkeeping records and records of a doctype that does not open in
+ * CRM are left out.
  */
 export function groupConnections(records, getRoute) {
   const groups = new Map()
   for (const record of records) {
+    if (NOT_CONNECTIONS.includes(record.reference_doctype)) continue
     const route = getRoute(record.reference_doctype, record.reference_docname)
     if (!route) continue
     const doctype = record.reference_doctype
