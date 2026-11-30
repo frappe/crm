@@ -65,8 +65,10 @@ import {
   replaceSettingsPage,
 } from '@/composables/settings'
 import { isPhone } from '@/composables/phone'
+import { isSettingsHash } from '@/utils/settingsHash'
 import { Dialog, SidebarItem } from 'frappe-ui'
-import { computed, ref, watch, nextTick } from 'vue'
+import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
+import { useRouter } from 'vue-router'
 
 const { tabs, pages, findPage, getVisiblePage } = useSettingsTabs()
 
@@ -91,6 +93,17 @@ watch(
   },
   { immediate: true },
 )
+
+// A builder with unsaved work blocks closing, so Back must not close Settings either.
+const stopGuard = useRouter().beforeEach(
+  (to, from) =>
+    !(
+      disableSettingModalOutsideClick.value &&
+      isSettingsHash(from.hash) &&
+      !isSettingsHash(to.hash)
+    ),
+)
+onBeforeUnmount(stopGuard)
 
 // Scroll the settings sidebar so the active page is in view (e.g. when opened
 // deep-linked from onboarding, so the user sees where they landed).

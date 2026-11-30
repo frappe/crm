@@ -257,6 +257,7 @@ describe('Settings dialog', () => {
   const mountSettings = async () => {
     app = createApp(defineComponent({ render: () => h(Settings) }))
     app.config.globalProperties.__ = globalThis.__
+    app.use(router)
     app.mount(document.createElement('div'))
     await settle()
   }
@@ -282,6 +283,19 @@ describe('Settings dialog', () => {
     await settings.openSettings('users')
     await settle()
     expect(path()).toBe('LIST#settings/users')
+  })
+
+  it('stays open on Back while a builder has unsaved work', async () => {
+    await mountSettings()
+    await settings.openSettings('brand')
+    settings.disableSettingModalOutsideClick.value = true
+    router.back()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await settle()
+    expect(path()).toBe('LIST#settings/brand')
+    settings.disableSettingModalOutsideClick.value = false
+    await goBack()
+    expect(path()).toBe('LIST')
   })
 
   it('keeps a bare address on a phone, where it is the list', async () => {
