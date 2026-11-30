@@ -1,0 +1,59 @@
+import inspect
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+SIDE_PANEL = "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections"
+FIELDS_LAYOUT = "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout"
+
+
+class TestFieldsLayoutContract(IntegrationTestCase):
+	"""The frozen contract of the two layout reads the record pages call: path, arguments, response shape."""
+
+	def test_paths_are_whitelisted_with_their_arguments(self):
+		for path, arguments in (
+			(SIDE_PANEL, ["doctype"]),
+			(FIELDS_LAYOUT, ["doctype", "type", "parent_doctype"]),
+		):
+			method = frappe.get_attr(path)
+			self.assertIn(method, frappe.whitelisted, path)
+			self.assertEqual(list(inspect.signature(method).parameters), arguments, path)
+
+	def test_side_panel_sections_shape(self):
+		# CRM Lead has a saved Side Panel layout; ToDo has none and gets one from meta
+		for doctype in ("CRM Lead", "ToDo"):
+			sections = frappe.call(SIDE_PANEL, doctype=doctype)
+			self.assertIsInstance(sections, list, doctype)
+			self.assertTrue(sections, doctype)
+			for section in sections:
+				self.assert_section(section, doctype)
+
+	def test_fields_layout_shape(self):
+		for doctype, layout_type in (
+			("ToDo", "Side Panel"),
+			("ToDo", "Data Fields"),
+			("CRM Lead", "Side Panel"),
+		):
+			tabs = frappe.call(FIELDS_LAYOUT, doctype=doctype, type=layout_type)
+			label = f"{doctype} {layout_type}"
+			self.assertIsInstance(tabs, list, label)
+			self.assertTrue(tabs, label)
+			for tab in tabs:
+				self.assertIsInstance(tab["name"], str, label)
+				self.assertIsInstance(tab["sections"], list, label)
+				for section in tab["sections"]:
+					self.assert_columns(section, label)
+
+	def assert_section(self, section, label):
+		self.assertIsInstance(section["name"], str, label)
+		self.assertIsInstance(section.get("label") or "", str, label)
+		self.assert_columns(section, label)
+
+	def assert_columns(self, section, label):
+		self.assertIsInstance(section.get("columns", []), list, label)
+		for column in section.get("columns", []):
+			self.assertIsInstance(column["name"], str, label)
+			for field in column["fields"]:
+				self.assertIsInstance(field, dict, label)
+				self.assertIsInstance(field["fieldname"], str, label)
+				self.assertIsInstance(field["fieldtype"], str, label)

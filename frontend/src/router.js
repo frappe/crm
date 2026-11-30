@@ -147,7 +147,7 @@ const routes = [
     alias: '/app/:slug/:name',
     path: '/:slug/:name',
     name: 'Generic Record',
-    component: () => import('@/pages/GenericPageShell.vue'),
+    component: () => import('@/pages/GenericRecord.vue'),
     props: (route) => ({ slug: route.params.slug, name: route.params.name }),
   },
   {
