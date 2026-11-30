@@ -5,11 +5,6 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
 import frappe
-<<<<<<< HEAD
-
-from crm.fcrm.doctype.erpnext_crm_settings import erpnext_crm_settings
-from crm.tests import CRMTestCase as FrappeTestCase
-=======
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from crm.fcrm.doctype.erpnext_crm_settings import erpnext_crm_settings
@@ -40,10 +35,9 @@ class TestERPNextQuotationPermissions(IntegrationTestCase):
 
 	def test_prefill_allowed_with_deal_read(self):
 		self.assertEqual(prefill_quotation_items(self.deal), [])
->>>>>>> b596748 (test: quotation helpers)
 
 
-class TestERPNextCRMSettings(FrappeTestCase):
+class TestERPNextCRMSettings(UnitTestCase):
 	def test_quotation_url_encodes_values(self):
 		settings = frappe._dict(is_erpnext_in_different_site=0, erpnext_company="Acme & Co")
 		with patch.multiple(
