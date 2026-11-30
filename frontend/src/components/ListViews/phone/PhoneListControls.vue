@@ -1,9 +1,9 @@
 <!-- The control row at phone width: the view switcher, then Filter, Sort and Columns (or "By <field>"), each with its own sheet. -->
 <template>
   <div
-    class="flex h-11 shrink-0 items-center gap-0.5 border-b border-outline-gray-1 pe-2 ps-2"
+    class="flex h-11 shrink-0 items-center gap-0.5 border-b border-outline-gray-1 pe-1 ps-2"
   >
-    <div class="me-1 min-w-0 flex-1">
+    <div class="min-w-0 flex-1">
       <DropdownSheet :options="menu.viewsDropdownOptions" :title="__('Views')">
         <Button
           size="sm"
@@ -48,7 +48,6 @@
         size="sm"
         variant="ghost"
         class="max-w-[8.5rem]"
-        :iconLeft="isKanban ? 'lucide-columns-3' : 'lucide-rows-3'"
         :label="splitLabel"
       />
     </DropdownSheet>

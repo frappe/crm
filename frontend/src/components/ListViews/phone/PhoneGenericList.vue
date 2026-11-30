@@ -194,7 +194,7 @@ const selectionActions = computed(() => {
     new Set(selection.value),
     stopSelecting,
   )
-  return (actions || []).map((action) => {
+  const options = (actions || []).map((action) => {
     const key = Object.keys(BULK_ICONS).find((k) => __(k) === action.label)
     return {
       label: action.label,
@@ -203,6 +203,8 @@ const selectionActions = computed(() => {
       onClick: () => action.onClick(),
     }
   })
+  // Delete goes last, away from the thumb's first tap
+  return options.sort((a, b) => (a.theme === 'red') - (b.theme === 'red'))
 })
 
 function stopSelecting() {

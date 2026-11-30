@@ -46,12 +46,19 @@ const directions = [
   { label: __('Ascending'), value: 'asc' },
 ]
 
+// the usual sorts, Last Modified and Created On, lead the long field list
+const FIRST = ['modified', 'creation']
+
 const options = computed(() =>
-  getSortOptions(props.fields).map((option) => ({
-    ...option,
-    label: __(option.label),
-  })),
+  getSortOptions(props.fields)
+    .map((option) => ({ ...option, label: __(option.label) }))
+    .sort((a, b) => rank(a) - rank(b)),
 )
+
+function rank(option) {
+  const index = FIRST.indexOf(option.value)
+  return index < 0 ? FIRST.length : index
+}
 const fieldname = computed(() => sort.value[0]?.fieldname || '')
 const direction = computed(() => sort.value[0]?.direction || 'desc')
 
