@@ -100,7 +100,7 @@
             <button
               type="button"
               class="underline underline-offset-2 hover:text-ink-amber-8"
-              @click="activeSettingsPage = 'Accounts'"
+              @click="openSettings('email-accounts')"
             >
               {{ __('Set one up') }}
             </button>
@@ -174,7 +174,7 @@
 
 <script setup>
 import Select from '@/components/Controls/Select.vue'
-import { activeSettingsPage } from '@/composables/settings'
+import { openSettings } from '@/composables/settings'
 import { getSettings } from '@/stores/settings'
 import { Switch, createResource, toast } from 'frappe-ui'
 

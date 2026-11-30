@@ -198,7 +198,7 @@ import {
 } from 'frappe-ui/experimental'
 import { onMounted, ref, computed, provide, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import { activeSettingsPage, showSettings } from '@/composables/settings'
+import { openSettings } from '@/composables/settings'
 import {
   EVENT_LIST_URL,
   endDateFor,
@@ -213,8 +213,7 @@ import {
 const { user } = sessionStore()
 
 function openBookingPages() {
-  activeSettingsPage.value = __('Booking Pages')
-  showSettings.value = true
+  openSettings('booking-pages')
 }
 const { $dialog } = globalStore()
 const { settings } = getSettings()

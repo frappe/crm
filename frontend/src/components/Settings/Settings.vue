@@ -2,11 +2,11 @@
   <SettingsPhone v-if="isPhone" />
   <Dialog
     v-else
-    v-model:open="showSettings"
+    :open="showSettings"
     :size="'5xl'"
     :dismissible="!disableSettingModalOutsideClick"
     bare
-    @close="activeSettingsPage = ''"
+    @update:open="(open) => !open && closeSettings()"
   >
     <template #default>
       <Dialog.Title class="sr-only">{{ __('Settings') }}</Dialog.Title>
@@ -26,15 +26,15 @@
             <nav class="space-y-[3px] px-1">
               <SidebarItem
                 v-for="item in tab.items"
-                :key="item.label"
+                :key="item.key"
                 :label="__(item.label)"
-                :data-page="item.label"
-                :active="activeTab?.label == item.label"
+                :data-page="item.key"
+                :active="activeTab?.key == item.key"
                 class="w-full"
                 :class="
-                  activeTab?.label != item.label && 'hover:!bg-surface-gray-3'
+                  activeTab?.key != item.key && 'hover:!bg-surface-gray-3'
                 "
-                @click="activeSettingsPage = item.label"
+                @click="openSettings(item.key)"
               >
                 <template #prefix>
                   <Icon :icon="item.icon" class="size-4 text-ink-gray-7" />
@@ -60,50 +60,48 @@ import {
   showSettings,
   activeSettingsPage,
   disableSettingModalOutsideClick,
+  openSettings,
+  closeSettings,
+  replaceSettingsPage,
 } from '@/composables/settings'
 import { isPhone } from '@/composables/phone'
 import { Dialog, SidebarItem } from 'frappe-ui'
-import { ref, watch, nextTick } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 
-const { allTabs, tabs } = useSettingsTabs()
+const { tabs, pages, findPage, getVisiblePage } = useSettingsTabs()
 
-const activeTab = ref(tabs.value[0].items[0])
 const sidebarContainer = ref(null)
 
-function setActiveTab(tabName) {
-  const pages = tabs.value.flatMap((tab) => tab.items)
-  activeTab.value =
-    pages.find((page) => page.label === tabName) ||
-    nextVisiblePage(tabName, pages) ||
-    pages[0]
-}
+// An unknown key opens the first page.
+const activeTab = computed(
+  () => getVisiblePage(activeSettingsPage.value) || pages.value[0],
+)
 
-// A page the user cannot see opens the first one they can see after it.
-function nextVisiblePage(tabName, pages) {
-  const order = allTabs.value.flatMap((tab) =>
-    tab.items.map((item) => item.label),
-  )
-  const start = order.indexOf(tabName)
-  if (!tabName || start === -1) return null
-  return order
-    .slice(start + 1)
-    .map((label) => pages.find((page) => page.label === label))
-    .find(Boolean)
-}
+// The address names its page by key: a label from an older caller becomes
+// its key, and on a computer a bare "#settings" names the page it opens.
+// A key the user cannot see stays, so it opens once they can (WhatsApp loads late).
+watch(
+  [showSettings, activeSettingsPage, isPhone],
+  () => {
+    if (!showSettings.value) return
+    const key = activeSettingsPage.value
+      ? findPage(activeSettingsPage.value)?.key
+      : !isPhone.value && activeTab.value.key
+    if (key && key !== activeSettingsPage.value) replaceSettingsPage(key)
+  },
+  { immediate: true },
+)
 
 // Scroll the settings sidebar so the active page is in view (e.g. when opened
 // deep-linked from onboarding, so the user sees where they landed).
 function scrollActiveIntoView() {
   nextTick(() => {
     const el = sidebarContainer.value?.querySelector(
-      `[data-page="${activeTab.value?.label}"]`,
+      `[data-page="${activeTab.value?.key}"]`,
     )
     el?.scrollIntoView({ block: 'nearest' })
   })
 }
 
-watch(activeSettingsPage, (activePage) => {
-  setActiveTab(activePage)
-  scrollActiveIntoView()
-})
+watch([showSettings, activeTab], ([open]) => open && scrollActiveIntoView())
 </script>
