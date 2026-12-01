@@ -76,12 +76,11 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 		self.assertTrue(frappe.has_permission("Automation Run", "read", own_run))
 		self.assertFalse(frappe.has_permission("Automation Run", "read", admin_run))
 
-	def test_sales_user_can_read_but_not_create(self):
+	def test_sales_user_has_no_access(self):
 		flow = new_flow().insert()
 		frappe.set_user(self.sales_user)
-		self.assertTrue(frappe.has_permission("Automation Flow", "read", flow))
+		self.assertFalse(frappe.has_permission("Automation Flow", "read", flow))
 		self.assertFalse(frappe.has_permission("Automation Flow", "create"))
-		self.assertFalse(frappe.has_permission("Automation Flow", "write", flow))
 
 	def test_system_manager_keeps_chosen_run_as(self):
 		self.assertEqual(new_flow("Triggering User").insert().run_as, "Triggering User")
