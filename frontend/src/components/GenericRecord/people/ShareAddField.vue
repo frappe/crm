@@ -2,7 +2,7 @@
 <template>
   <button
     type="button"
-    class="flex min-h-8 w-full flex-wrap items-center gap-1 rounded bg-surface-gray-2 px-2 py-1 text-start text-base hover:bg-surface-gray-3 focus-visible:focus-ring"
+    class="flex min-h-8 w-full flex-wrap items-center gap-1 rounded-4 bg-surface-gray-2 px-2 py-1 text-start text-base hover:bg-surface-gray-3 focus-visible:focus-ring"
   >
     <span v-if="!picked.length" class="flex items-center gap-2 text-ink-gray-4">
       <span class="lucide-search size-4" aria-hidden="true" />

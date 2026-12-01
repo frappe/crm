@@ -16,7 +16,7 @@
     <template #trigger="{ open }">
       <button
         type="button"
-        class="flex w-fit min-w-0 max-w-full items-center gap-1 rounded px-1.5 py-1 transition hover:bg-surface-gray-2 focus-visible:focus-ring"
+        class="flex w-fit min-w-0 max-w-full items-center gap-1 rounded-4 px-1.5 py-1 transition hover:bg-surface-gray-2 focus-visible:focus-ring"
         :aria-label="summary"
       >
         <PeopleAvatars :people="people" :placeholder="__('Add people…')" />

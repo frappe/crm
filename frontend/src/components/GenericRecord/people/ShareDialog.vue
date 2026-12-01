@@ -87,7 +87,7 @@
         </h3>
         <div class="flex min-h-11 items-center gap-2.5">
           <span
-            class="grid size-7 shrink-0 place-items-center rounded bg-surface-gray-2 text-ink-gray-7"
+            class="grid size-7 shrink-0 place-items-center rounded-4 bg-surface-gray-2 text-ink-gray-7"
           >
             <span
               class="size-4"
