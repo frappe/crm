@@ -49,11 +49,11 @@
     </template>
   </Button>
   <ConfirmSheet
-    :open="Boolean(confirmation)"
-    :title="confirmation?.title"
-    :message="confirmation?.message"
-    :confirmLabel="confirmation?.confirmLabel || ''"
-    @update:open="(open) => open || (confirmation = null)"
+    v-if="confirmation"
+    v-model:open="isConfirmOpen"
+    :title="confirmation.title"
+    :message="confirmation.message"
+    :confirmLabel="confirmation.confirmLabel"
     @confirm="confirmOnPhone"
   />
 </template>
@@ -80,8 +80,10 @@ const props = defineProps({
 
 const emit = defineEmits(['done'])
 
-// the confirm a phone shows as a sheet: { title, message, confirmLabel, run }
+// the confirm a phone shows as a sheet: { title, message, confirmLabel, run };
+// it stays set while the sheet slides out
 const confirmation = ref(null)
+const isConfirmOpen = ref(false)
 
 const { $socket } = globalStore()
 const { organizations } = organizationsStore()
@@ -382,6 +384,7 @@ function askToConfirm({ title, message, confirmLabel, onConfirm }) {
   const run = () => unmounted || onConfirm()
   if (isPhone.value) {
     confirmation.value = { title, message, confirmLabel, run }
+    isConfirmOpen.value = true
     return
   }
   createDialog({
@@ -403,9 +406,8 @@ function askToConfirm({ title, message, confirmLabel, onConfirm }) {
 }
 
 function confirmOnPhone() {
-  const { run } = confirmation.value
-  confirmation.value = null
-  run()
+  isConfirmOpen.value = false
+  confirmation.value.run()
 }
 
 function fieldLabel(fieldname) {

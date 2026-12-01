@@ -53,38 +53,43 @@ export function useLinkedListCreate({ doctype, fieldname, value }, linkedList) {
 }
 
 /**
- * Add existing: point a record of `doctype` that exists at this one, by
- * setting its `fieldname` to `value`. `linkedElsewhere` names the record the
- * picked one links to now, when that is another one, so the dialog can say it
- * moves. `link()` resolves true once linked.
+ * Add existing: point a record of `target.doctype` that exists at this one, by
+ * setting its `target.fieldname` to `target.value`. `linkedElsewhere` names
+ * the record the picked one links to now, when that is another one, so the
+ * dialog can say it moves; `checking` is true until that is known.
+ * `link()` resolves true once linked.
  */
-export function useLinkExisting({ doctype, fieldname, value }) {
+export function useLinkExisting(target) {
   const picked = ref('')
   const linkedElsewhere = ref('')
+  const checking = ref(false)
   const linking = ref(false)
 
   watch(picked, async (name) => {
     linkedElsewhere.value = ''
+    checking.value = Boolean(name)
     if (!name) return
     const current = await call('frappe.client.get_value', {
-      doctype,
+      doctype: target.doctype,
       filters: name,
-      fieldname,
+      fieldname: target.fieldname,
     }).catch(() => null)
     // a later pick may have replaced this one while the call ran
     if (picked.value !== name) return
-    const linkedTo = current?.[fieldname]
-    linkedElsewhere.value = linkedTo && linkedTo !== value ? linkedTo : ''
+    checking.value = false
+    const linkedTo = current?.[target.fieldname]
+    linkedElsewhere.value =
+      linkedTo && linkedTo !== target.value ? linkedTo : ''
   })
 
   async function link() {
     linking.value = true
     try {
       await call('frappe.client.set_value', {
-        doctype,
+        doctype: target.doctype,
         name: picked.value,
-        fieldname,
-        value,
+        fieldname: target.fieldname,
+        value: target.value,
       })
     } catch (error) {
       toast.error(
@@ -98,7 +103,7 @@ export function useLinkExisting({ doctype, fieldname, value }) {
     return true
   }
 
-  return { picked, linkedElsewhere, linking, link }
+  return { picked, linkedElsewhere, checking, linking, link }
 }
 
 function createLinkedList(doctype, fieldname, value) {

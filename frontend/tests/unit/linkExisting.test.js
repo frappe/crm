@@ -40,6 +40,23 @@ describe('useLinkExisting', () => {
     expect(linkedElsewhere.value).toBe('Globex')
   })
 
+  it('is checking until it knows where a pick links, so Add waits', async () => {
+    let answer
+    call.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const { picked, checking, linkedElsewhere } = useLinkExisting(target)
+    picked.value = 'Asha Menon'
+    await flushPromises()
+    expect(checking.value).toBe(true)
+    answer({ company_name: 'Globex' })
+    await flushPromises()
+    expect(checking.value).toBe(false)
+    expect(linkedElsewhere.value).toBe('Globex')
+
+    picked.value = ''
+    await flushPromises()
+    expect(checking.value).toBe(false)
+  })
+
   it('says nothing for a record linked to no one, or to this one', async () => {
     const { picked, linkedElsewhere } = useLinkExisting(target)
     call.mockResolvedValue({ company_name: 'Acme' })

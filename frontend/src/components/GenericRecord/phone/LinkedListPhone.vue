@@ -22,7 +22,7 @@
         v-bind="rowLink(row)"
         class="flex min-h-15 items-center gap-3 px-4 py-2.5 hover:bg-surface-gray-1"
       >
-        <!-- the link column always names this record, so it is left out -->
+        <!-- the link column always names this record, so the line leaves it out -->
         <PhoneListRow
           :row="row"
           :parts="parts"
@@ -118,9 +118,15 @@ const meta = getMeta(props.doctype)
 const label = computed(() => __(props.label || props.doctype))
 const response = computed(() => props.linkedList.resource.data || {})
 const records = computed(() => response.value.records || [])
-const parts = computed(() =>
-  getPhoneRowParts(response.value.columns || [], meta.doctypeMeta.value),
-)
+// the link field names this record, so a row titled by it is titled by its name
+const parts = computed(() => {
+  const rowParts = getPhoneRowParts(
+    response.value.columns || [],
+    meta.doctypeMeta.value,
+  )
+  if (rowParts.titleKey !== props.fieldname) return rowParts
+  return { ...rowParts, titleKey: 'name' }
+})
 const cellOptions = computed(() => ({
   linkTitles: response.value.link_titles || {},
   meta: meta.doctypeMeta.value,

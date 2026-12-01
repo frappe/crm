@@ -23,7 +23,7 @@
         variant="solid"
         :size="isPhone ? 'lg' : 'sm'"
         :label="linkedElsewhere ? __('Move here') : __('Add')"
-        :disabled="!picked"
+        :disabled="!picked || checking"
         :loading="linking"
         @click="add"
       />
@@ -53,7 +53,9 @@ const emit = defineEmits(['linked'])
 const open = defineModel('open', { type: Boolean, default: false })
 
 providePhonePickers()
-const { picked, linkedElsewhere, linking, link } = useLinkExisting(props)
+// a record linked elsewhere moves only after the dialog says so, so Add waits for the check
+const { picked, linkedElsewhere, checking, linking, link } =
+  useLinkExisting(props)
 
 watch(open, (isOpen) => isOpen || (picked.value = ''))
 

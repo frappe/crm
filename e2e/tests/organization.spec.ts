@@ -188,7 +188,8 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		await expect(page.getByRole('tab', { name: /^Deals/ })).toHaveAttribute('aria-selected', 'true')
 		// header components draw under the record's title on a phone
 		await expect(page.getByRole('button', { name: 'Enrich' })).toBeVisible()
-		await expect(page.getByRole('tabpanel').getByRole('link').filter({ hasText: organization })).toHaveCount(1)
+		// a deal is titled by the organization, so its phone row is titled by its name
+		await expect(page.getByRole('tabpanel').getByRole('link', { name: new RegExp(deal) })).toHaveCount(1)
 		await expect(page.getByRole('button', { name: 'New Deal' })).toBeVisible()
 
 		await page.getByRole('tab', { name: /^Contacts/ }).click()
