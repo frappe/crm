@@ -159,7 +159,7 @@ msgstr "@John, puoi controllare questo?"
 
 #: crm/fcrm/doctype/crm_lead/crm_lead.py:143
 msgid "A Lead requires either a person's name or an organization's name"
-msgstr "Un Lead richiede il nome di una persona o il nome di un'organizzazione"
+msgstr "Un Lead richiede il nome di una persona o il nome di un'azienda"
 
 #: frontend/src/pages/Deals.vue:231
 msgid "A deal is a sale you are working on. Create one, or convert a lead into a deal once it looks promising."
@@ -871,7 +871,7 @@ msgstr "Vuoi davvero rimuovere questa scheda e tutto il suo contenuto?"
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.js:9
 msgid "Are you sure you want to reset 'Create Quotation from CRM Deal' Form Script?"
-msgstr "Vuoi davvero reimpostare lo script del modulo \"Crea Preventivo da Offerta CRM\"?"
+msgstr "Vuoi davvero reimpostare lo script del modulo \"Crea preventivo da trattativa CRM\"?"
 
 #: frontend/src/components/Settings/DashboardSettings.vue:234
 #, python-brace-format
@@ -1140,23 +1140,23 @@ msgstr "Disponibile per i passaggi successivi"
 
 #: crm/api/dashboard.py:371
 msgid "Average deal value of non won/lost deals"
-msgstr "Valore medio delle offerte non vinte/perse"
+msgstr "Valore medio delle trattative non vinte/perse"
 
 #: crm/api/dashboard.py:538
 msgid "Average deal value of ongoing & won deals"
-msgstr "Valore medio delle offerte in corso e vinte"
+msgstr "Valore medio delle trattative in corso e vinte"
 
 #: crm/api/dashboard.py:484
 msgid "Average deal value of won deals"
-msgstr "Valore medio delle offerte vinte"
+msgstr "Valore medio delle trattative vinte"
 
 #: crm/api/dashboard.py:664
 msgid "Average time taken from deal creation to deal closure"
-msgstr "Tempo medio impiegato dalla creazione dell'offerta alla sua chiusura"
+msgstr "Tempo medio impiegato dalla creazione della trattativa alla sua chiusura"
 
 #: crm/api/dashboard.py:601
 msgid "Average time taken from lead creation to deal closure"
-msgstr "Tempo medio tra creazione Lead e chiusura deal"
+msgstr "Tempo medio tra la creazione del lead e la chiusura della trattativa"
 
 #: crm/api/dashboard.py:90
 msgid "Avg Deal Value"
@@ -1340,12 +1340,12 @@ msgstr "Dashboard CRM"
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:526
 msgid "CRM Deal"
-msgstr "Offerta CRM"
+msgstr "Trattativa CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_deal_status/crm_deal_status.json:64
 msgid "CRM Deal Status"
-msgstr "Stati Offerta CRM"
+msgstr "Stati trattativa CRM"
 
 #: crm/automation/actions.py:166
 #, python-brace-format
@@ -1445,7 +1445,7 @@ msgstr "Invito CRM"
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:489
 msgid "CRM Lead"
-msgstr "Offerta CRM"
+msgstr "Lead CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_lead_source/crm_lead_source.json:36
@@ -1811,7 +1811,7 @@ msgstr "Scegli Contatto Esistente"
 
 #: frontend/src/components/Modals/DealModal.vue:41
 msgid "Choose Existing Organization"
-msgstr "Scegli Organizzazione Esistente"
+msgstr "Scegli un'azienda esistente"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:43
 msgid "Choose a field to set"
@@ -2471,7 +2471,7 @@ msgstr "Suggerimenti sull'ordine di scansione (non sull'estrazione). I link il c
 #: frontend/src/pages/Leads.vue:13 frontend/src/pages/Notes.vue:9
 #: frontend/src/pages/Organizations.vue:13 frontend/src/pages/Tasks.vue:13
 msgid "Create"
-msgstr "Creare"
+msgstr "Crea"
 
 #: frontend/src/components/Modals/DealModal.vue:9
 msgid "Create Deal"
@@ -2757,13 +2757,13 @@ msgstr "ID trattativa"
 #: frontend/src/pages/MobileOrganization.vue:533
 #: frontend/src/pages/Organization.vue:591
 msgid "Deal Owner"
-msgstr "Proprietario della trattativa"
+msgstr "Responsabile della trattativa"
 
 #. Label of the deal_status (Link) field in DocType 'ERPNext CRM Settings'
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:113
 #: frontend/src/components/Settings/ERPNextSettings.vue:300
 msgid "Deal Status"
-msgstr "Stati Offerta"
+msgstr "Stato della trattativa"
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:94
@@ -2797,7 +2797,7 @@ msgstr "Valore della trattativa"
 #: frontend/src/pages/MobileDeal.vue:406
 #: frontend/src/pages/MobileOrganization.vue:375
 msgid "Deals"
-msgstr "Offerte"
+msgstr "Trattative"
 
 #: crm/api/dashboard.py:98
 msgid "Deals by Ongoing & Won Stage"
@@ -3253,7 +3253,7 @@ msgstr "Grafico a ciambella"
 #: frontend/src/components/Activities/AudioPlayer.vue:161
 #: frontend/src/components/ViewControls.vue:312
 msgid "Download"
-msgstr "Scaricamento"
+msgstr "Scarica"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:84
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationDetail.vue:19
@@ -5532,11 +5532,11 @@ msgstr "Nome lead"
 #. Label of the lead_owner (Link) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:176
 msgid "Lead Owner"
-msgstr "Proprietario del lead"
+msgstr "Responsabile del lead"
 
 #: crm/fcrm/doctype/crm_lead/crm_lead.py:160
 msgid "Lead Owner cannot be same as the Lead Email Address"
-msgstr "Il proprietario del lead non può essere uguale all'indirizzo email del lead"
+msgstr "Il responsabile del lead non può essere uguale all'indirizzo e-mail del lead"
 
 #. Label of the lead_score (Int) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:234
@@ -5622,7 +5622,7 @@ msgstr "Il lead {0} è già stato convertito nella trattativa {1}"
 #: frontend/src/pages/InvalidPage.vue:9 frontend/src/pages/Lead.vue:391
 #: frontend/src/pages/MobileLead.vue:253
 msgid "Leads"
-msgstr "Potenziali Clienti"
+msgstr "Lead"
 
 #: crm/api/dashboard.py:105
 msgid "Leads by Source"
@@ -7088,7 +7088,7 @@ msgstr "Ordine di attività, e-mail, commenti e chiamate nella cronologia per tu
 #: frontend/src/pages/Organization.vue:565
 #: frontend/src/pages/Organization.vue:619
 msgid "Organization"
-msgstr "Organizzazione"
+msgstr "Azienda"
 
 #. Label of the organization_details_section (Section Break) field in DocType
 #. 'CRM Deal'
@@ -7113,7 +7113,7 @@ msgstr "Logo dell'azienda"
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:307
 #: crm/fcrm/doctype/crm_organization/crm_organization.json:31
 msgid "Organization Name"
-msgstr "Nome dell'organizzazione"
+msgstr "Nome dell'azienda"
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:664
 msgid "Organization or a primary Contact is required to create a customer"
@@ -7178,7 +7178,7 @@ msgstr "Sovrascrivi predefiniti"
 #. Label of the log_owner (Link) field in DocType 'CRM Status Change Log'
 #: crm/fcrm/doctype/crm_status_change_log/crm_status_change_log.json:64
 msgid "Owner"
-msgstr "Proprietario"
+msgstr "Responsabile"
 
 #. Label of the page (Link) field in DocType 'Facebook Lead Form'
 #: crm/lead_syncing/doctype/facebook_lead_form/facebook_lead_form.json:21
@@ -11073,12 +11073,12 @@ msgstr "ciano"
 #: crm/api/whatsapp.py:221 crm/fcrm/doctype/fcrm_note/fcrm_note.py:84
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:161
 msgid "deal"
-msgstr "affare"
+msgstr "trattativa"
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeRules.vue:133
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:362
 msgid "deals"
-msgstr "offerte"
+msgstr "trattative"
 
 #. Option for the 'Source Key' (Select) field in DocType 'CRM Enrichment Field
 #. Mapping'
