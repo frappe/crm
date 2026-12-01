@@ -466,7 +466,7 @@ def lock_hosts(hosts: list[str]):
 		# waited. Committing starts a fresh one without locking rows of tabEvent.
 		# Tests keep one transaction to roll back, so they skip it.
 		if not frappe.flags.in_test:
-			frappe.db.commit()
+			frappe.db.commit()  # nosemgrep
 		frappe.db.after_commit.add(lambda: release_locks(locks))
 		frappe.db.after_rollback.add(lambda: release_locks(locks))
 
