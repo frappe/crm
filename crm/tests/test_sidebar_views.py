@@ -9,6 +9,7 @@ from crm.tests.test_sidebar import (
 	OTHER_AGENT,
 	TODAY,
 	by_key,
+	duplicate_refusal_pattern,
 	insert_site_layer,
 	keys,
 	make_user,
@@ -116,7 +117,7 @@ class TestSidebarViewItems(IntegrationTestCase):
 			"label": "Hot leads",
 			"added": 1,
 		}
-		with self.assertRaisesRegex(frappe.ValidationError, "Hot leads is already in the sidebar"):
+		with self.assertRaisesRegex(frappe.ValidationError, duplicate_refusal_pattern("Hot leads")):
 			insert_site_layer([row, {**row, "label": "Again"}])
 
 	def test_a_view_of_another_view_doctype_is_refused(self):
