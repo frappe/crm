@@ -1,8 +1,8 @@
-<!-- The side panel's Connections: one row per doctype that links to this record, or that the
-     user can create linked to it. Hidden when there is no row. -->
+<!-- The side panel's Connections: one row per doctype with records linked to this record, and a
+     + that creates one of any doctype that can link here. Hidden when there is neither. -->
 <template>
   <section
-    v-if="!isLoaded || rows.length"
+    v-if="!isLoaded || rows.length || createOptions.length"
     class="border-b"
     :class="{ 'pb-2.5': isOpen }"
   >
@@ -17,7 +17,7 @@
         @click.stop="isOpen = !isOpen"
       >
         <span class="truncate">{{ __('Connections') }}</span>
-        <span v-if="isLoaded" class="text-sm font-normal text-ink-gray-5">
+        <span v-if="total" class="text-sm font-normal text-ink-gray-5">
           {{ total }}
         </span>
         <span
@@ -26,6 +26,9 @@
           aria-hidden="true"
         />
       </button>
+      <div v-if="isLoaded && createOptions.length" class="ml-auto" @click.stop>
+        <ConnectionsAddMenu :createOptions="createOptions" @pick="create" />
+      </div>
     </div>
     <div v-show="isOpen" class="flex flex-col px-2">
       <template v-if="isLoaded">
@@ -36,9 +39,11 @@
           :recordTitle="title"
           :open="openDoctype === row.doctype"
           @update:open="(open) => setOpen(row.doctype, open)"
-          @create="create(row)"
           @viewAll="viewAll(row)"
         />
+        <p v-if="!rows.length" class="px-2 py-1 text-base text-ink-gray-5">
+          {{ __('No connections yet') }}
+        </p>
       </template>
       <div
         v-for="width in SKELETON_WIDTHS"
@@ -65,9 +70,11 @@
 
 <script setup>
 import ConnectionRow from '@/components/GenericRecord/connections/ConnectionRow.vue'
+import ConnectionsAddMenu from '@/components/GenericRecord/connections/ConnectionsAddMenu.vue'
 import { useConnectionCreate } from '@/data/connections'
 import {
   getConnectionRows,
+  getCreateOptions,
   getNewRecordValues,
   getViewAllQuery,
 } from '@/utils/connections'
@@ -82,6 +89,8 @@ const props = defineProps({
   title: { type: String, required: true },
   /** The linked records, groupConnections's; null while they load. */
   groups: { type: Array, default: null },
+  /** Doctypes the page already lists in a linkedList tab or section, left out of the +. */
+  hiddenDoctypes: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['changed'])
@@ -102,8 +111,11 @@ const links = computed(
 
 const isLoaded = computed(() => Boolean(props.groups && links.value))
 const rows = computed(() =>
+  isLoaded.value ? getConnectionRows(props.groups, links.value) : [],
+)
+const createOptions = computed(() =>
   isLoaded.value
-    ? getConnectionRows(props.groups, links.value, getDoctypeRoute)
+    ? getCreateOptions(links.value, getDoctypeRoute, props.hiddenDoctypes)
     : [],
 )
 const total = computed(() =>
@@ -122,9 +134,9 @@ const { create: createRecord, dialogs } = useConnectionCreate(() =>
   emit('changed'),
 )
 
-function create(row) {
-  const values = getNewRecordValues(row.link, props.doctype, props.name)
-  createRecord(row.doctype, values)
+function create(doctype) {
+  const { link } = createOptions.value.find((o) => o.doctype === doctype)
+  createRecord(doctype, getNewRecordValues(link, props.doctype, props.name))
 }
 
 const router = useRouter()

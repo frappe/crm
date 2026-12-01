@@ -110,6 +110,14 @@ export function mergePanelSections(
   return merged
 }
 
+/** The doctypes a script lists in a `linkedList` tab or panel section. */
+export function getLinkedListDoctypes(tabs = [], panelSections = []) {
+  const items = [...(tabs || []), ...(panelSections || [])]
+  return [...new Set(items.map((item) => item?.linkedList?.doctype))].filter(
+    Boolean,
+  )
+}
+
 /**
  * A phone has no side panel, so a script's `linkedList` panel sections become
  * linked tabs, named by their label; one whose list a script tab already

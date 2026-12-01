@@ -1,5 +1,6 @@
-// The side panel's Connections section: one row per doctype that links to the
-// record, and the newest records of a row in its peek.
+// The side panel's Connections section: one row per doctype with records
+// linked to the record, the newest of them in its peek, and a + that creates
+// a record of any doctype that can link here.
 
 import {
   getFilterQuery,
@@ -11,30 +12,39 @@ import { NOT_CONNECTIONS } from '@/utils/recordPage'
 export const PEEK_SIZE = 5
 
 /**
- * One row per doctype with linked records (`groups`, groupConnections's),
- * its records newest first, then a muted row for each doctype in `links`
- * (crm.api.record.get_linking_doctypes's) with none. A row's `link` is the
- * field a new record fills; null when the user cannot create one or the link
- * sits in a child table row. Doctypes that do not open in CRM are left out.
+ * One row per doctype with linked records (`groups`, groupConnections's), its
+ * records newest first. A row's `link` (crm.api.record.get_linking_doctypes's,
+ * from `links`) is the field its View all filters by; null when the link
+ * sits in a child table row or the user cannot create one.
  */
-export function getConnectionRows(groups, links, getRoute) {
-  const rows = groups.map((group) => ({
+export function getConnectionRows(groups, links) {
+  return groups.map((group) => ({
     doctype: group.doctype,
     records: sortNewestFirst(group.records),
-    link: null,
+    link: links.find((link) => isCreateLink(link, group.doctype)) || null,
   }))
+}
+
+/**
+ * The doctypes the section's + creates, each with the `link` a new record
+ * fills: the doctypes in `links` that open in CRM and link here outside a
+ * child table, but for bookkeeping doctypes and `hidden` ones.
+ */
+export function getCreateOptions(links, getRoute, hidden = []) {
+  const options = []
   for (const link of links) {
-    if (NOT_CONNECTIONS.includes(link.doctype) || !getRoute(link.doctype)) {
-      continue
+    const { doctype } = link
+    if (NOT_CONNECTIONS.includes(doctype) || hidden.includes(doctype)) continue
+    if (options.some((option) => option.doctype === doctype)) continue
+    if (isCreateLink(link, doctype) && getRoute(doctype)) {
+      options.push({ doctype, link })
     }
-    let row = rows.find((r) => r.doctype === link.doctype)
-    if (!row) {
-      row = { doctype: link.doctype, records: [], link: null }
-      rows.push(row)
-    }
-    if (!row.link && !link.table_fieldname) row.link = link
   }
-  return rows
+  return options
+}
+
+function isCreateLink(link, doctype) {
+  return link.doctype === doctype && !link.table_fieldname
 }
 
 /**

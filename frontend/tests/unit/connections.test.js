@@ -1,5 +1,6 @@
 import {
   getConnectionRows,
+  getCreateOptions,
   getNewRecordValues,
   getPeekRecords,
   getViewAllQuery,
@@ -18,7 +19,7 @@ const record = (name, modified, extra = {}) => ({
 })
 
 describe('getConnectionRows', () => {
-  it('sorts each group newest first and adds muted rows after', () => {
+  it('draws only doctypes with linked records, newest first', () => {
     const groups = [
       {
         doctype: 'CRM Deal',
@@ -26,39 +27,53 @@ describe('getConnectionRows', () => {
       },
     ]
     const links = [
-      { doctype: 'CRM Deal', fieldname: 'organization' },
       { doctype: 'Contract', fieldname: 'party' },
+      { doctype: 'CRM Deal', fieldname: 'organization' },
     ]
-    const rows = getConnectionRows(groups, links, getRoute)
-    expect(rows.map((row) => row.doctype)).toEqual(['CRM Deal', 'Contract'])
+    const rows = getConnectionRows(groups, links)
+    expect(rows.map((row) => row.doctype)).toEqual(['CRM Deal'])
     expect(rows[0].records.map((r) => r.reference_docname)).toEqual([
       'D-2',
       'D-1',
     ])
     expect(rows[0].link.fieldname).toBe('organization')
-    expect(rows[1].records).toEqual([])
   })
 
-  it('has no link for a doctype the user cannot create', () => {
+  it('has no link for a doctype the user cannot create, or through a child table', () => {
     const groups = [{ doctype: 'CRM Deal', records: [record('D-1', '')] }]
-    expect(getConnectionRows(groups, [], getRoute)[0].link).toBe(null)
+    expect(getConnectionRows(groups, [])[0].link).toBe(null)
+    const table = [
+      {
+        doctype: 'CRM Deal',
+        fieldname: 'contact',
+        table_fieldname: 'contacts',
+      },
+    ]
+    expect(getConnectionRows(groups, table)[0].link).toBe(null)
+  })
+})
+
+describe('getCreateOptions', () => {
+  it('offers each doctype that can link here once, with its link', () => {
+    const links = [
+      { doctype: 'Contract', fieldname: 'party' },
+      { doctype: 'Contract', fieldname: 'second_party' },
+      { doctype: 'CRM Deal', fieldname: 'organization' },
+    ]
+    expect(getCreateOptions(links, getRoute)).toEqual([
+      { doctype: 'Contract', link: links[0] },
+      { doctype: 'CRM Deal', link: links[2] },
+    ])
   })
 
-  it('skips bookkeeping doctypes and doctypes that do not open in CRM', () => {
+  it('skips bookkeeping, hidden and closed doctypes and child table links', () => {
     const links = [
       { doctype: 'ToDo', fieldname: 'reference_name' },
       { doctype: 'Hidden', fieldname: 'party' },
-    ]
-    expect(getConnectionRows([], links, getRoute)).toEqual([])
-  })
-
-  it('creates only through a link outside a child table', () => {
-    const links = [
+      { doctype: 'CRM Deal', fieldname: 'organization' },
       { doctype: 'Address', fieldname: 'link_name', table_fieldname: 'links' },
     ]
-    const rows = getConnectionRows([], links, getRoute)
-    expect(rows).toHaveLength(1)
-    expect(rows[0].link).toBe(null)
+    expect(getCreateOptions(links, getRoute, ['CRM Deal'])).toEqual([])
   })
 })
 

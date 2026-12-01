@@ -235,6 +235,7 @@
             :name="name"
             :title="title"
             :groups="linkedRecords.data ? connections : null"
+            :hiddenDoctypes="linkedListDoctypes"
             @changed="refreshRelated"
           />
         </template>
@@ -325,6 +326,7 @@ import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
   canAddExisting,
+  getLinkedListDoctypes,
   getPanelLinkedListTabs,
   isPanelSectionOn,
   mergePanelSections,
@@ -426,8 +428,14 @@ const linkedRecords = createResource({
   auto: true,
 })
 
+// a doctype a linkedList already lists, such as a contact's deals, shows once
+const linkedListDoctypes = computed(() =>
+  getLinkedListDoctypes(document.tabs, document.panelSections),
+)
 const connections = computed(() =>
-  groupConnections(linkedRecords.data || [], getDoctypeRoute),
+  groupConnections(linkedRecords.data || [], getDoctypeRoute).filter(
+    (group) => !linkedListDoctypes.value.includes(group.doctype),
+  ),
 )
 // a desktop shows connections in the side panel, unless a script turned it off
 const hasConnectionsSection = computed(

@@ -5,6 +5,7 @@ import {
   canAddExisting,
   formatCell,
   getLinkedListAction,
+  getLinkedListDoctypes,
   getColumnOverride,
   getPanelLinkedListTabs,
   getHeaderActionGroups,
@@ -415,5 +416,24 @@ describe('getPanelLinkedListTabs', () => {
     ]
     expect(getPanelLinkedListTabs(sections, [])).toEqual([])
     expect(getPanelLinkedListTabs([contacts], tabs)).toEqual([])
+  })
+})
+
+describe('getLinkedListDoctypes', () => {
+  it('names each doctype a linkedList tab or panel section lists, once', () => {
+    const tabs = [
+      { name: 'Deals', linkedList: { doctype: 'CRM Deal' } },
+      { name: 'Connections', condition: false },
+    ]
+    const sections = [
+      { name: 'contacts', linkedList: { doctype: 'Contact' } },
+      { name: 'more', linkedList: { doctype: 'CRM Deal' } },
+      null,
+    ]
+    expect(getLinkedListDoctypes(tabs, sections)).toEqual([
+      'CRM Deal',
+      'Contact',
+    ])
+    expect(getLinkedListDoctypes(null, undefined)).toEqual([])
   })
 })
