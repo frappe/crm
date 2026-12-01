@@ -1,10 +1,9 @@
 import EnrichFromWebsite from '@/components/EnrichFromWebsite.vue'
 import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
 import DealsIcon from '@/components/Icons/DealsIcon.vue'
-import { useDoctypeModal } from '@/composables/doctypeModal'
+import { getAddressFieldProperties } from '@/composables/addressField'
 import { useDocument } from '@/data/document'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { useTelemetry } from '@framework/ui/telemetry'
 import { toast } from 'frappe-ui'
 import { h, markRaw, nextTick } from 'vue'
 
@@ -55,13 +54,10 @@ export class CRMOrganization {
         },
       },
     ]
-    this.setFieldProperties('address', {
-      create: (value, close) => {
-        this.openAddress()
-        close?.()
-      },
-      edit: (address) => this.openAddress(address),
-    })
+    this.setFieldProperties(
+      'address',
+      getAddressFieldProperties('CRM Organization', () => this.doc.name),
+    )
   }
 
   // The name is the organization name, so an edit renames the record. The
@@ -90,21 +86,5 @@ export class CRMOrganization {
       return
     }
     this.router.push(getDoctypeRoute('CRM Organization', newName))
-  }
-
-  openAddress(address = null) {
-    const name = this.doc.name
-    useDoctypeModal().showModal({
-      name: address,
-      doctype: 'Address',
-      callbacks: {
-        afterInsert: (created) => {
-          useTelemetry().capture('address_created')
-          const { document } = useDocument('CRM Organization', name)
-          document.doc.address = created.name
-          document.save.submit()
-        },
-      },
-    })
   }
 }
