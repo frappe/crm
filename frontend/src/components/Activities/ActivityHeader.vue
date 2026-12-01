@@ -10,26 +10,22 @@
     <template v-if="customPane" />
     <Button
       v-else-if="title == 'Emails'"
-      variant="solid"
       :label="__('New Email')"
       iconLeft="lucide-plus"
       @click="emailBox.openEmailBox()"
     />
     <Button
       v-else-if="title == 'Comments'"
-      variant="solid"
       :label="__('New Comment')"
       iconLeft="lucide-plus"
       @click="emailBox.openCommentBox()"
     />
     <MultiActionButton
       v-else-if="title == 'Calls'"
-      variant="solid"
       :options="callActions"
     />
     <Button
       v-else-if="title == 'Events'"
-      variant="solid"
       @click="modalRef.showEvent()"
     >
       <template #prefix>
@@ -39,21 +35,18 @@
     </Button>
     <Button
       v-else-if="title == 'Notes'"
-      variant="solid"
       :label="__('New Note')"
       iconLeft="lucide-plus"
       @click="modalRef.showNote()"
     />
     <Button
       v-else-if="title == 'Tasks'"
-      variant="solid"
       :label="__('New Task')"
       iconLeft="lucide-plus"
       @click="modalRef.showTask()"
     />
     <Button
       v-else-if="title == 'Attachments'"
-      variant="solid"
       :label="__('Upload Attachment')"
       iconLeft="lucide-plus"
       @click="showFilesUploader = true"

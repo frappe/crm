@@ -68,12 +68,11 @@
   </div>
   <EmptyState
     v-else
-    :title="__('No Events Scheduled')"
-    :description="
-      __('No events coming up. Create a new one to keep things on track.')
-    "
+    inline
+    :name="__('Events')"
+    :title="__('No events yet')"
+    :description="__('Meetings and calls you schedule show up here.')"
     :icon="CalendarIcon"
-    top="30%"
   />
 </template>
 <script setup>
