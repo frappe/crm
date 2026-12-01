@@ -1,3 +1,4 @@
+import { removeCachedRows, updateCachedRows } from '@/data/listCache'
 import { getScript } from '@/data/script'
 import { getMeta } from '@/stores/meta'
 import { useAttachments } from '@/composables/useAttachments'
@@ -67,6 +68,7 @@ export async function deleteDocument(doctype, docname) {
     throw error
   }
   expireDeletionMarker(doctype, docname)
+  removeCachedRows(doctype, docname)
 }
 
 /**
@@ -207,6 +209,7 @@ export function useDocument(
   }
 
   function onSaved() {
+    updateCachedRows(doctype, documentsCache[doctype][docname].doc)
     triggerOnSave()
     toast.success(__('Document updated successfully'))
     processPendingDeletions()

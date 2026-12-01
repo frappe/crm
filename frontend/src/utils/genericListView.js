@@ -63,7 +63,7 @@ export function getQueryFilters(query = {}) {
   const filters = {}
   for (const [key, raw] of Object.entries(query)) {
     if (RESERVED_QUERY_KEYS.includes(key) || typeof raw !== 'string') continue
-    filters[key] = raw.startsWith('[') ? parseJson(raw) ?? raw : raw
+    filters[key] = raw.startsWith('[') ? (parseJson(raw) ?? raw) : raw
   }
   return filters
 }
@@ -239,19 +239,6 @@ export function getLatestOnlyFetcher(fetcher) {
         throw request === latest ? error : replaced()
       },
     )
-  }
-}
-
-/** The last answer of each list view this session, at most `limit`, oldest dropped first. */
-export function createListMemory(limit = 20) {
-  const entries = new Map()
-  return {
-    get: (key) => entries.get(key) || null,
-    set(key, entry) {
-      entries.delete(key)
-      entries.set(key, entry)
-      if (entries.size > limit) entries.delete(entries.keys().next().value)
-    },
   }
 }
 
