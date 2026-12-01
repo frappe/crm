@@ -114,6 +114,16 @@ describe('getRecordTabs', () => {
       'connections',
     )
   })
+
+  it('leaves Connections to the side panel when it has the section', () => {
+    const connections = [{ doctype: 'Contract', records: [] }]
+    const tabs = getRecordTabs({
+      meta: vendor,
+      connections,
+      hasConnectionsSection: true,
+    })
+    expect(names(tabs)).not.toContain('connections')
+  })
 })
 
 describe('getLockReason', () => {

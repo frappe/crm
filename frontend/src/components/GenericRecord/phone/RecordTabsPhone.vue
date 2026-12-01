@@ -69,7 +69,6 @@
           <LinkedListPhone
             v-if="current.linkedList"
             v-bind="getScriptProps(current, 'tab')"
-            :addExisting="Boolean(current.linkedList.addExisting)"
             @linked="emit('created')"
           />
           <component
@@ -95,7 +94,10 @@
             :activities="getTabActivities(current)"
             :loading="timeline.loading"
             :paginate="current.value === 'activity' ? paginate : null"
-            :emptyLabel="current.label"
+            :tab="current.value"
+            :label="current.label"
+            :icon="current.iconLeft"
+            @action="(key) => emit('action', key)"
           />
         </div>
       </Transition>
@@ -124,7 +126,7 @@ const props = defineProps({
   getScriptProps: { type: Function, required: true },
 })
 
-const emit = defineEmits(['created'])
+const emit = defineEmits(['created', 'action'])
 
 // tabs stay out of history: Back leaves the record, it does not step through tabs
 const activeTab = defineModel('activeTab', {

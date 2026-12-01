@@ -13,19 +13,15 @@
       :key="user"
       class="flex h-6 items-center gap-1 rounded-full bg-surface-base pl-0.5 pr-2 text-sm text-ink-gray-8 ring-1 ring-outline-gray-2"
     >
-      <Avatar
-        :label="getUser(user).full_name"
-        :image="getUser(user).user_image"
-        size="xs"
-      />
+      <UserAvatar :user="user" size="xs" />
       {{ getUser(user).full_name }}
     </span>
   </button>
 </template>
 
 <script setup>
+import UserAvatar from '@/components/UserAvatar.vue'
 import { usersStore } from '@/stores/users'
-import { Avatar } from 'frappe-ui'
 
 defineProps({
   picked: { type: Array, required: true },

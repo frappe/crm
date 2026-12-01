@@ -1,11 +1,11 @@
 import { syncFiltersWithRoute } from '@/composables/genericListRoute'
 import { isPhone } from '@/composables/phone'
+import { trackCachedList } from '@/data/listCache'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { getBuiltInPage } from '@/utils/doctypeRoutes'
 import { getOrderBy, getSort } from '@/utils/genericList'
 import {
-  createListMemory,
   getBareLikeCondition,
   getCrmColumns,
   getExtraFields,
@@ -27,7 +27,7 @@ import {
   serializeFilters,
 } from '@framework/ui/components/Filter'
 import { call, createResource, frappeRequest, toast } from 'frappe-ui'
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 
 const SETTING_KEYS = [
   'columns',
@@ -39,8 +39,8 @@ const SETTING_KEYS = [
 ]
 // the list counts up to this many records; the user can ask for the exact number
 const COUNT_LIMIT = 1000
-// survives the page's remount, so coming back draws the last rows at once
-const listMemory = createListMemory()
+// where each list was scrolled when a record opened from it, for this tab only
+const scrollTops = new Map()
 
 /**
  * The generic list page's view: filters, sort and settings seeded from the open
@@ -69,7 +69,10 @@ export function useGenericListView({
   // as soon as any replaced load ends
   const loading = ref(false)
   const exactTotal = ref(null)
-  const memoryKey = JSON.stringify([doctype, viewType, viewName])
+  // this page's answer; the shared resource may hold rows for other filters
+  const data = shallowRef(null)
+  const error = shallowRef(null)
+  const listKey = ['crm-generic-list', doctype, viewType, viewName || null]
   let scrollTopToRestore = null
   // the settings as the first response left them: what "modified" compares to
   const baseline = ref(null)
@@ -96,19 +99,18 @@ export function useGenericListView({
     cache: ['crm-list-scripts', doctype],
     auto: !!doctype,
   })
+  // one resource per view, kept in IndexedDB: a reload or a new tab draws the
+  // last rows at once. frappe-ui returns the first mount's resource for a key,
+  // so this mount's callbacks go with each fetch, not in these options.
   const resource = createResource({
     url: isKanban
       ? 'crm.api.list_view.get_kanban_view'
       : 'crm.api.list_view.get_list_view',
-    makeParams: () => getParams(),
+    cache: listKey,
     // only the latest request's answer counts, success or error
     resourceFetcher: getLatestOnlyFetcher(frappeRequest),
-    onSuccess: onResponse,
-    // the page shows Not permitted itself
-    onError: (error) =>
-      error.exc_type !== 'PermissionError' &&
-      toast.error(error.messages?.[0] || __('Could not load the list')),
   })
+  trackCachedList(doctype, listKey)
 
   // every change of the request loads again, once the view is seeded; a
   // column's width changes no record, so it loads nothing
@@ -116,6 +118,11 @@ export function useGenericListView({
   let loadedKey = null
   let hasLoaded = false
   let latestRequest = null
+  // set by this page's first answer; until then the cached rows may be drawn
+  let answered = false
+  let stopCached = null
+  // init() may run from a watcher, outside this page's scope
+  onScopeDispose(() => stopCached?.(), true)
   const requestKey = computed(() => {
     const params = getParams()
     const columns = params.columns?.map((c) => ({ ...c, width: undefined }))
@@ -124,9 +131,14 @@ export function useGenericListView({
   watch(requestKey, (key) => seeded && key !== loadedKey && load())
 
   async function init() {
+    // after a reload the cached rows come from IndexedDB a moment later
+    stopCached = watch([() => resource.data, savedView], showCached, {
+      immediate: true,
+    })
     await Promise.allSettled([views.promise, scripts.promise])
     seed()
-    showRemembered()
+    // the drawn rows keep their columns until the refresh answers
+    if (data.value) onResponse(data.value)
     seeded = true
     load()
   }
@@ -137,38 +149,49 @@ export function useGenericListView({
     if (hasLoaded) resource.abort()
     hasLoaded = true
     loading.value = true
+    error.value = null
     // a reload may follow a change to the records; ask for the exact total again
     exactTotal.value = null
-    // onError and resource.error already handle a failed load
-    const request = resource.reload().catch(() => {})
+    const request = resource
+      .fetch(getParams(), { onSuccess: onLoad, onError: onLoadError })
+      // onLoadError already handles a failed load
+      .catch(() => {})
     latestRequest = request
     request.then(() => request === latestRequest && (loading.value = false))
   }
 
-  /** The last answer for these filters, drawn until the load refreshes it. */
-  function showRemembered() {
-    const entry = listMemory.get(memoryKey)
-    if (!entry || entry.filters !== JSON.stringify(filters.value)) return
-    if (entry.pageLength) pageLength.value = entry.pageLength
-    scrollTopToRestore = entry.scrollTop
-    resource.setData(entry.data)
-    onResponse(entry.data)
+  function onLoad(response) {
+    answered = true
+    stopCached?.()
+    onResponse(response)
   }
 
-  function remember(data) {
-    const params = resource.params || {}
-    listMemory.set(memoryKey, {
-      filters: JSON.stringify(params.filters || {}),
-      pageLength: params.page_length,
-      data,
-      scrollTop: null,
-    })
+  function onLoadError(loadError) {
+    error.value = loadError
+    // the page shows Not permitted itself
+    if (loadError.exc_type === 'PermissionError') return
+    toast.error(loadError.messages?.[0] || __('Could not load the list'))
   }
 
-  /** Where the rows were scrolled to, kept with the last answer for the next visit. */
+  /** The cached answer for these filters, drawn until this page's own answer. */
+  function showCached() {
+    const cached = resource.data
+    if (answered || !cached || (viewName && !savedView.value)) return
+    if (!seeded) setFilters(getSeedFilters())
+    const cachedFilters = JSON.stringify(cached.view?.filters || {})
+    if (cachedFilters !== JSON.stringify(filters.value)) return
+    // the refresh asks for as many rows as are drawn
+    const drawn = cached.records?.length || 0
+    if (!isKanban && drawn > pageLength.value) {
+      pageLength.value = drawn
+    }
+    scrollTopToRestore = scrollTops.get(JSON.stringify(listKey)) ?? null
+    onResponse(cached)
+  }
+
+  /** Where the rows were scrolled to, for the next visit in this tab. */
   function saveScrollTop(scrollTop) {
-    const entry = listMemory.get(memoryKey)
-    if (entry) entry.scrollTop = scrollTop
+    scrollTops.set(JSON.stringify(listKey), scrollTop)
   }
 
   /** The scroll position to put back once the remembered rows render, given once. */
@@ -223,22 +246,31 @@ export function useGenericListView({
 
   function seed() {
     const state = getSavedViewState(savedView.value)
-    setFilters(viewName ? state.filters : getQueryFilters(route.query))
+    setFilters(getSeedFilters())
     sort.value = state.orderBy ? getSort(state.orderBy) : []
     for (const key of SETTING_KEYS) settings[key] = state[key] ?? null
     baseline.value = null
   }
 
-  function onResponse(data) {
-    if (data !== listMemory.get(memoryKey)?.data) remember(data)
+  /** A saved view's own filters; a standard view's are in the URL. */
+  function getSeedFilters() {
+    if (!viewName) return getQueryFilters(route.query)
+    return getSavedViewState(savedView.value).filters || {}
+  }
+
+  function onResponse(response) {
+    data.value = response
     // the defaults the server filled in are what it just answered
-    if (fillFromResponse(getResponseState(data))) loadedKey = requestKey.value
+    if (fillFromResponse(getResponseState(response))) {
+      loadedKey = requestKey.value
+    }
     if (!baseline.value) baseline.value = getViewKey()
     if (isKanban) {
-      kanban.value = { data: getKanbanData(data, settings.kanbanColumns || []) }
+      const columns = settings.kanbanColumns || []
+      kanban.value = { data: getKanbanData(response, columns) }
       return
     }
-    listModel.data = { ...data, list_script: scripts.data?.list_script }
+    listModel.data = { ...response, list_script: scripts.data?.list_script }
   }
 
   // where the client sent nothing the server picked a default; keep it
@@ -382,6 +414,8 @@ export function useGenericListView({
   return {
     doctype,
     resource,
+    data,
+    error,
     listModel,
     kanban,
     conditions,

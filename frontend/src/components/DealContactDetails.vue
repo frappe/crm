@@ -38,7 +38,7 @@
       v-if="!visibleFields.length"
       class="flex items-center justify-center py-4 text-sm text-ink-gray-4"
     >
-      {{ __('No Details Added') }}
+      {{ __('No details yet') }}
     </div>
   </div>
 </template>

@@ -1,6 +1,7 @@
 // How the generic pages apply what a doctype's scripts set: tab order, panel
 // sections, cell overrides, row actions and header action groups. No page
 // state, so tests need no page.
+import { isMet } from '@/utils/formTabs'
 import { spriteIcon } from '@/utils/spriteIcon'
 import { markRaw, toRaw } from 'vue'
 
@@ -44,38 +45,106 @@ export function getLinkedListAction(permissions = {}, addExisting = false) {
  */
 export function toLinkedListTab(tab, component, docname) {
   if (!tab?.linkedList) return tab
-  const { doctype, fieldname, label } = tab.linkedList
+  const { doctype, fieldname, label, addExisting } = tab.linkedList
+  const icon = tab.icon || 'lucide-list'
   return {
     label: tab.name,
-    icon: 'lucide-list',
     ...tab,
+    icon,
     component: rawComponent(component),
-    props: { doctype, fieldname, label, value: docname, ...tab.props },
+    props: {
+      doctype,
+      fieldname,
+      label,
+      value: docname,
+      addExisting: Boolean(addExisting),
+      icon,
+      tabLabel: tab.label || tab.name,
+      ...tab.props,
+    },
   }
 }
 
 /**
  * The Side Panel layout's sections with a script's `panelSections` applied: a
  * section named like a layout section replaces it in place, any other is added
- * after them. An item needs a `name` and a `component`.
+ * after them. An item needs a `name` and a `component`, or a `linkedList`
+ * (as a tab's), drawn by `linkedListComponent` for record `docname`. An item
+ * whose `condition` is not met drops the section of its name.
  */
-export function mergePanelSections(sections = [], panelSections = []) {
-  const merged = [...sections]
+export function mergePanelSections(
+  sections = [],
+  panelSections = [],
+  { linkedListComponent = null, docname = '' } = {},
+) {
+  let merged = [...sections]
   for (const item of panelSections) {
-    if (!item?.name || !item.component) {
-      console.warn('CRM Script: a panel section needs a name and a component')
+    if (!item?.name) {
+      console.warn('CRM Script: a panel section needs a name')
       continue
     }
-    const section = {
-      opened: true,
-      ...item,
-      component: rawComponent(item.component),
+    if (!isPanelSectionOn([item], item.name)) {
+      merged = merged.filter((s) => s.name !== item.name)
+      continue
+    }
+    const section = toPanelSection(item, linkedListComponent, docname)
+    if (!section) {
+      console.warn(
+        'CRM Script: a panel section needs a component or a linkedList',
+      )
+      continue
     }
     const index = merged.findIndex((s) => s.name === item.name)
     if (index === -1) merged.push(section)
     else merged[index] = section
   }
   return merged
+}
+
+/**
+ * A phone has no side panel, so a script's `linkedList` panel sections become
+ * linked tabs, named by their label; one whose list a script tab already
+ * shows is left out.
+ */
+export function getPanelLinkedListTabs(panelSections = [], tabs = []) {
+  const shown = new Set((tabs || []).map((tab) => getListKey(tab?.linkedList)))
+  return (panelSections || [])
+    .filter((item) => item?.linkedList && !item.component)
+    .filter((item) => isPanelSectionOn([item], item.name))
+    .filter((item) => !shown.has(getListKey(item.linkedList)))
+    .map(({ name, label, icon, linkedList }) => ({
+      name: label || name,
+      icon,
+      linkedList,
+    }))
+}
+
+function getListKey(linkedList) {
+  return linkedList ? `${linkedList.doctype}:${linkedList.fieldname}` : null
+}
+
+/** False when a script's `panelSections` item of this name has a `condition` that is not met. */
+export function isPanelSectionOn(panelSections = [], name) {
+  const item = panelSections.find((s) => s?.name === name)
+  if (item?.condition == null) return true
+  try {
+    return isMet(item.condition)
+  } catch (error) {
+    console.error(`CRM Script: panel section "${name}" condition failed`, error)
+    return false
+  }
+}
+
+function toPanelSection(item, linkedListComponent, docname) {
+  const component = item.component || (item.linkedList && linkedListComponent)
+  if (!component) return null
+  const section = { opened: true, ...item, component: rawComponent(component) }
+  if (!item.component && item.linkedList) {
+    const { doctype, fieldname, label, addExisting } = item.linkedList
+    const props = { doctype, fieldname, label, addExisting, value: docname }
+    section.props = { ...props, ...item.props }
+  }
+  return section
 }
 
 /**

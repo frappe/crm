@@ -5,8 +5,10 @@ import {
   formatCell,
   getLinkedListAction,
   getColumnOverride,
+  getPanelLinkedListTabs,
   getHeaderActionGroups,
   getRowActionOptions,
+  isPanelSectionOn,
   mergePanelSections,
   orderTabs,
   splitHeaderItems,
@@ -59,7 +61,29 @@ describe('toLinkedListTab', () => {
       fieldname: 'organization',
       label: 'Deal',
       value: 'Acme',
+      addExisting: false,
+      icon: 'lucide-list',
+      tabLabel: 'Deals',
     })
+  })
+
+  it('passes the tab icon and addExisting to the list', () => {
+    const tab = toLinkedListTab(
+      {
+        name: 'Invoices',
+        icon: 'lucide-receipt',
+        linkedList: {
+          doctype: 'Sales Invoice',
+          fieldname: 'customer',
+          addExisting: 1,
+        },
+      },
+      Panel,
+      'Acme',
+    )
+    expect(tab.icon).toBe('lucide-receipt')
+    expect(tab.props.icon).toBe('lucide-receipt')
+    expect(tab.props.addExisting).toBe(true)
   })
 
   it('leaves any other tab as it is', () => {
@@ -73,6 +97,35 @@ describe('mergePanelSections', () => {
     { name: 'details', label: 'Details' },
     { name: 'contact', label: 'Contact' },
   ]
+
+  it('drops the section of an item whose condition is not met', () => {
+    const merged = mergePanelSections(sections, [
+      { name: 'contact', condition: false },
+      { name: 'score', component: Panel, condition: () => false },
+    ])
+    expect(merged.map((s) => s.name)).toEqual(['details'])
+  })
+
+  it('draws a linkedList item with the linked list component', () => {
+    const linkedList = {
+      doctype: 'Contact',
+      fieldname: 'company_name',
+      label: 'Contact',
+      addExisting: true,
+    }
+    const [, , section] = mergePanelSections(
+      sections,
+      [{ name: 'contacts', label: 'Contacts', linkedList }],
+      { linkedListComponent: Panel, docname: 'Acme' },
+    )
+    expect(section.component).toBe(Panel)
+    expect(section.props).toEqual({ ...linkedList, value: 'Acme' })
+  })
+
+  it('skips an item with neither a component nor a linkedList', () => {
+    const merged = mergePanelSections(sections, [{ name: 'score' }])
+    expect(merged.map((s) => s.name)).toEqual(['details', 'contact'])
+  })
 
   it('replaces a layout section in place', () => {
     const merged = mergePanelSections(sections, [
@@ -274,5 +327,59 @@ describe('getLinkedListAction', () => {
     expect(getLinkedListAction({}, true)).toBeNull()
     // before the list's first response
     expect(getLinkedListAction(undefined, true)).toBeNull()
+  })
+})
+
+describe('isPanelSectionOn', () => {
+  it('is on unless a script turns the section off', () => {
+    expect(isPanelSectionOn([], 'connections')).toBe(true)
+    expect(isPanelSectionOn([{ name: 'connections' }], 'connections')).toBe(
+      true,
+    )
+    expect(
+      isPanelSectionOn(
+        [{ name: 'connections', condition: false }],
+        'connections',
+      ),
+    ).toBe(false)
+    expect(
+      isPanelSectionOn(
+        [{ name: 'connections', condition: () => true }],
+        'connections',
+      ),
+    ).toBe(true)
+  })
+
+  it('is off when the condition throws', () => {
+    const condition = () => {
+      throw new Error('boom')
+    }
+    expect(
+      isPanelSectionOn([{ name: 'connections', condition }], 'connections'),
+    ).toBe(false)
+  })
+})
+
+describe('getPanelLinkedListTabs', () => {
+  const contacts = {
+    name: 'contacts',
+    label: 'Contacts',
+    linkedList: { doctype: 'Contact', fieldname: 'company_name' },
+  }
+
+  it('makes a linkedList panel section a tab named by its label', () => {
+    expect(getPanelLinkedListTabs([contacts], [])).toEqual([
+      { name: 'Contacts', icon: undefined, linkedList: contacts.linkedList },
+    ])
+  })
+
+  it('leaves out component sections, unmet conditions and lists a tab shows', () => {
+    const tabs = [{ name: 'People', linkedList: contacts.linkedList }]
+    const sections = [
+      { name: 'map', component: Panel },
+      { ...contacts, condition: false },
+    ]
+    expect(getPanelLinkedListTabs(sections, [])).toEqual([])
+    expect(getPanelLinkedListTabs([contacts], tabs)).toEqual([])
   })
 })

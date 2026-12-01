@@ -1,16 +1,28 @@
 <template>
-  <div class="relative flex h-full w-full justify-center">
+  <!-- `inline` sits in the page flow (a tab, a card); otherwise it floats over a full-height page -->
+  <div
+    :class="
+      inline
+        ? 'flex w-full flex-1 flex-col items-center px-4'
+        : 'relative flex h-full w-full justify-center'
+    "
+  >
+    <!-- a third of the way down the space the parent gives, at least 3rem -->
+    <div v-if="inline" class="min-h-12 grow" />
     <div
-      class="absolute left-1/2 flex -translate-x-1/2 flex-col items-center gap-3"
-      :class="widthClass"
-      :style="{ top: top }"
+      class="flex w-full flex-col items-center gap-3 px-4"
+      :class="[
+        widthClass,
+        inline ? 'shrink-0' : 'absolute left-1/2 -translate-x-1/2',
+      ]"
+      :style="inline ? null : { top }"
     >
       <Icon :icon="icon" class="size-7.5 text-ink-gray-5" />
-      <div class="flex flex-col items-center gap-1">
+      <div class="flex flex-col items-center gap-1 text-balance text-center">
         <span class="text-lg-medium text-ink-gray-8">
           {{ computedTitle }}
         </span>
-        <span class="text-center text-p-base text-ink-gray-6">
+        <span v-if="computedDescription" class="text-p-base text-ink-gray-6">
           {{ computedDescription }}
         </span>
       </div>
@@ -19,9 +31,9 @@
         class="mt-2 flex flex-wrap items-center justify-center gap-2"
       >
         <slot name="actions" />
+        <!-- the page header holds the one solid Create -->
         <Button
           v-if="onCreate"
-          variant="solid"
           :label="__('Create')"
           iconLeft="lucide-plus"
           @click="onCreate"
@@ -41,6 +53,7 @@
         />
       </div>
     </div>
+    <div v-if="inline" class="min-h-12 grow-[2]" />
   </div>
 </template>
 <script setup>
@@ -56,6 +69,7 @@ const props = defineProps({
     default: 'file-text',
   },
   top: { type: String, default: '35%' },
+  inline: { type: Boolean, default: false },
   width: { type: String, default: 'md' },
   // true when the list is empty only because of the applied filters
   filtered: { type: Boolean, default: false },
@@ -73,21 +87,17 @@ const computedTitle = computed(() => {
 const computedDescription = computed(() => {
   if (props.filtered) return __('Clear the filters to see all records.')
   return props.description
-    ? props.description
-    : __(
-        'It appears that there are currently no {0} available. You can create more {0} by using the Create button.',
-        [__(props.name)],
-      )
 })
 
+// a cap, not a share of the screen, so a phone gets its full width
 const widthClass = computed(() => {
   switch (props.width) {
     case 'sm':
-      return 'w-2/12'
+      return 'max-w-64'
     case 'lg':
-      return 'w-8/12'
+      return 'max-w-3xl'
     default:
-      return 'w-4/12'
+      return 'max-w-md'
   }
 })
 </script>

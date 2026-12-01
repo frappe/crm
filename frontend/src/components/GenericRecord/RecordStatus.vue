@@ -119,17 +119,17 @@ const statusOptions = computed(() => {
     }))
 })
 
+// cached, so a record seen before draws its actions at once
+const { doctype, name } = props.doc
 const transitions = createResource({
   url: 'frappe.model.workflow.get_transitions',
-  makeParams: () => ({
-    doc: { doctype: props.doc.doctype, name: props.doc.name },
-  }),
+  cache: ['WorkflowTransitions', doctype, name],
 })
 
 watch(
   () =>
     kind.value === 'workflow' && props.part !== 'primary' && props.doc.modified,
-  (modified) => modified && transitions.reload(),
+  (modified) => modified && transitions.fetch({ doc: { doctype, name } }),
   { immediate: true },
 )
 

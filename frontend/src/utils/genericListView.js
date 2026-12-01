@@ -4,6 +4,10 @@
 import { getTitleKey } from '@/utils/genericList'
 
 const RESERVED_QUERY_KEYS = ['view']
+// a built-in list page's extra filters, as JSON, in one query key
+export const LIST_FILTERS_QUERY = 'filters'
+// the record those filters link to, as the list's filter chip names it
+export const LIST_FILTERS_LABEL_QUERY = 'linked_to'
 const LIKE_OPERATORS = ['LIKE', 'NOT LIKE']
 export const PAGE_SIZES = [20, 50, 100, 500]
 const PAGE_SIZE_KEY = 'crm-list-page-size'
@@ -57,6 +61,12 @@ export function getFilterQuery(filters = {}) {
     query[fieldname] = isBare ? value : JSON.stringify(value)
   }
   return query
+}
+
+/** The filters a built-in list page reads from its URL. */
+export function getListQueryFilters(query = {}) {
+  const filters = parseJson(query[LIST_FILTERS_QUERY])
+  return filters && typeof filters === 'object' ? filters : {}
 }
 
 export function getQueryFilters(query = {}) {
@@ -239,19 +249,6 @@ export function getLatestOnlyFetcher(fetcher) {
         throw request === latest ? error : replaced()
       },
     )
-  }
-}
-
-/** The last answer of each list view this session, at most `limit`, oldest dropped first. */
-export function createListMemory(limit = 20) {
-  const entries = new Map()
-  return {
-    get: (key) => entries.get(key) || null,
-    set(key, entry) {
-      entries.delete(key)
-      entries.set(key, entry)
-      if (entries.size > limit) entries.delete(entries.keys().next().value)
-    },
   }
 }
 

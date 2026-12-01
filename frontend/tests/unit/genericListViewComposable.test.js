@@ -69,8 +69,9 @@ const STATUS_FIELD = {
 const flush = () => new Promise((resolve) => setTimeout(resolve))
 let opened = 0
 
-function getResponse(records = []) {
-  return { records, columns: COLUMNS, view: { order_by: 'modified desc' } }
+function getResponse(records = [], filters = {}) {
+  const view = { order_by: 'modified desc', filters }
+  return { records, columns: COLUMNS, view }
 }
 
 function createView({ doctype, fields = [STATUS_FIELD], query = {} } = {}) {
@@ -87,7 +88,7 @@ function createView({ doctype, fields = [STATUS_FIELD], query = {} } = {}) {
 async function openStandardList(options) {
   const view = createView(options)
   await view.init()
-  requests.at(-1).resolve(getResponse())
+  requests.at(-1).resolve(getResponse([], requests.at(-1).params.filters))
   await flush()
   return view
 }
@@ -124,8 +125,8 @@ describe('useGenericListView', () => {
     await flush()
 
     expect(toast.error).not.toHaveBeenCalled()
-    expect(view.resource.error).toBe(null)
-    expect(view.resource.data.records).toEqual([{ name: 'won' }])
+    expect(view.error.value).toBe(null)
+    expect(view.data.value.records).toEqual([{ name: 'won' }])
     expect(view.loading.value).toBe(false)
   })
 
@@ -139,7 +140,7 @@ describe('useGenericListView', () => {
     replaced.resolve(getResponse([{ name: 'open' }]))
     await flush()
 
-    expect(view.resource.data.records).toEqual([{ name: 'won' }])
+    expect(view.data.value.records).toEqual([{ name: 'won' }])
   })
 
   it('stays loading until the latest request answers', async () => {
@@ -206,28 +207,57 @@ describe('useGenericListView', () => {
 
   it('draws the last answer at once when the page comes back, then refreshes', async () => {
     const doctype = 'Site Visit memory'
+    const rows = Array.from({ length: 40 }, (_, i) => ({ name: `r${i}` }))
     const first = await openStandardList({ doctype })
     first.loadMore()
     await nextTick()
-    requests.at(-1).resolve(getResponse([{ name: 'a' }, { name: 'b' }]))
+    requests.at(-1).resolve(getResponse(rows))
     await flush()
     first.saveScrollTop(320)
 
     const again = createView({ doctype })
     await again.init()
-    expect(again.resource.data.records).toEqual([{ name: 'a' }, { name: 'b' }])
+    expect(again.data.value.records).toEqual(rows)
     expect(again.takeScrollTop()).toBe(320)
     expect(again.takeScrollTop()).toBe(null)
-    // the refresh asks for as many rows as were shown
+    // the refresh asks for as many rows as are drawn
     expect(requests.at(-1).params.page_length).toBe(40)
+    expect(again.loading.value).toBe(true)
+
+    requests.at(-1).resolve(getResponse([{ name: 'fresh' }]))
+    await flush()
+    expect(again.data.value.records).toEqual([{ name: 'fresh' }])
   })
 
-  it('draws no remembered answer for other filters', async () => {
+  it('draws a cached answer that arrives after the page opened', async () => {
+    const doctype = 'Site Visit late cache'
+    const view = createView({ doctype })
+    const init = view.init()
+    // IndexedDB answers a moment after the reload
+    view.resource.setData(getResponse([{ name: 'cached' }]))
+    await init
+    await nextTick()
+    expect(view.data.value.records).toEqual([{ name: 'cached' }])
+    expect(view.settings.columns).toHaveLength(1)
+  })
+
+  it('draws no cached answer for other filters', async () => {
     const doctype = 'Site Visit other filters'
     await openStandardList({ doctype })
     const again = createView({ doctype, query: { status: 'Won' } })
     await again.init()
-    expect(again.resource.data).toBe(null)
+    expect(again.data.value).toBe(null)
+  })
+
+  it("keeps the shared cache out of another page's answer", async () => {
+    const doctype = 'Site Visit two pages'
+    const first = await openStandardList({ doctype, query: { status: 'Won' } })
+    const second = createView({ doctype })
+    await second.init()
+    requests.at(-1).resolve(getResponse([{ name: 'all' }]))
+    await flush()
+    expect(second.data.value.records).toEqual([{ name: 'all' }])
+    expect(first.data.value.records).toEqual([])
   })
 
   it('remembers the page size per doctype', async () => {

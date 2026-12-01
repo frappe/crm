@@ -7,7 +7,7 @@ import { getClassNames, createDocProxy } from '@/utils/scriptHelpers'
 import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
 import { scriptToast } from '@/utils/scriptToast'
 import { call, createListResource, toast } from 'frappe-ui'
-import { h, reactive, readonly } from 'vue'
+import { computed, h, reactive, readonly } from 'vue'
 import router from '@/router'
 
 const doctypeScripts = reactive({})
@@ -70,6 +70,14 @@ export function getScript(doctype, view = 'Form') {
   if (!doctypeScripts[scriptsKey] && !scripts.loading) {
     scripts.fetch()
   }
+
+  // known as soon as the list is read from IndexedDB, before it refreshes
+  const hasNoScripts = computed(
+    () =>
+      !getFileScriptLoader(fileScriptModules, doctype, view) &&
+      Array.isArray(scripts.data) &&
+      !scripts.data.length,
+  )
 
   async function setupScript(document, helpers = {}) {
     const [fileModule] = await Promise.all([
@@ -399,6 +407,7 @@ export function getScript(doctype, view = 'Form') {
 
   return {
     scripts,
+    hasNoScripts,
     setupScript,
     setupFormController,
   }

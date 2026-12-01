@@ -171,19 +171,11 @@
 <script setup>
 import CollapsibleSection from '@/components/CollapsibleSection.vue'
 import Icon from '@/components/Icon.vue'
-import PinIcon from '@/components/Icons/PinIcon.vue'
 import UserDropdown from '@/components/UserDropdown.vue'
-import { viewRoute } from '@/utils/landingPage'
-import { doctypeLinkKey, getSidebarLayout } from '@/utils/navigation'
+import { doctypeLinkKey, getSidebarSections } from '@/utils/navigation'
 import { getDoctypeFromSlug } from '@/utils/doctypeRoutes'
 import { sidebarItems } from '@/stores/sidebar'
 import CustomizeSidebarDialog from '@/components/CustomizeSidebar/CustomizeSidebarDialog.vue'
-import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
-import DealsIcon from '@/components/Icons/DealsIcon.vue'
-import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
-import NoteIcon from '@/components/Icons/NoteIcon.vue'
-import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
-import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
 import Notifications from '@/components/Notifications.vue'
 import LucideSearch from '~icons/lucide/search'
@@ -217,7 +209,7 @@ const props = defineProps({
 
 const route = useRoute()
 
-const { getPinnedViews, getPublicViews, getView } = viewsStore()
+const views = viewsStore()
 const { toggle: toggleNotificationPanel } = notificationsStore()
 
 const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
@@ -228,71 +220,9 @@ const isCollapsed = computed(() => isSidebarCollapsed.value && !props.mobile)
 
 const showFlow = hasFlowLauncher()
 
-// The main list, then each section that has something in it. Public Views and
-// Pinned Views fill themselves from saved views.
-const allViews = computed(() => {
-  const { main, sections } = getSidebarLayout(sidebarItems.value, {
-    mobile: props.mobile,
-    getView,
-  })
-  const filledFrom = {
-    public_views: () => parseView(getPublicViews()),
-    pinned_views: () => parseView(getPinnedViews()),
-  }
-  return [
-    {
-      key: 'main',
-      name: 'All Views',
-      hideLabel: true,
-      opened: true,
-      collapsible: true,
-      views: main,
-    },
-    ...sections.map((section) => ({
-      key: section.key,
-      name: section.label,
-      opened: section.opened,
-      collapsible: section.collapsible,
-      views: section.fillsFrom
-        ? filledFrom[section.fillsFrom]()
-        : section.links,
-    })),
-  ].filter((section) => section.views.length)
-})
-
-function parseView(views) {
-  return views
-    .filter((view) => viewRoute(view))
-    .map((view) => {
-      return {
-        label: view.label,
-        icon: getIcon(view.route_name, view.icon),
-        key: view.name,
-        to: viewRoute(view),
-      }
-    })
-}
-
-function getIcon(routeName, icon) {
-  if (icon) return icon
-
-  switch (routeName) {
-    case 'Leads':
-      return LeadsIcon
-    case 'Deals':
-      return DealsIcon
-    case 'Contacts':
-      return ContactsIcon
-    case 'Organizations':
-      return OrganizationsIcon
-    case 'Notes':
-      return NoteIcon
-    case 'Call Logs':
-      return PhoneIcon
-    default:
-      return PinIcon
-  }
-}
+const allViews = computed(() =>
+  getSidebarSections(sidebarItems.value, views, { mobile: props.mobile }),
+)
 
 // A saved view's key is its name; a built-in page's its route name, and a
 // DocType row's the key `getSidebarLayout` gives it.

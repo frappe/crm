@@ -164,6 +164,7 @@ import { mergeFormTabs } from '@/utils/formTabs'
 import { isMobileView } from '@/composables/settings'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
+import { useStorage } from '@vueuse/core'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import {
   createResource,
@@ -366,7 +367,7 @@ const tabs = computed(() => {
   return mergeFormTabs(tabOptions, document.tabs)
 })
 
-const { activeTab } = useActiveTabManager(tabs, 'lastLeadTab')
+const { activeTab } = useActiveTabManager(tabs, useStorage('lastLeadTab', ''))
 
 const sections = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',

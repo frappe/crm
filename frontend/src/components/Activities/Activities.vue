@@ -29,7 +29,7 @@
       <LoadingIndicator class="h-6 w-6" />
       <span>{{ __('Loading...') }}</span>
     </div>
-    <div v-else-if="title == 'Events'" class="h-full activity">
+    <div v-else-if="title == 'Events'" class="activity flex h-full flex-col">
       <EventArea :doctype="doctype" :docname="docname" />
     </div>
     <div
@@ -517,10 +517,11 @@
     </div>
     <EmptyState
       v-else
-      :title="emptyText"
-      :description="emptyTextDescription"
-      :icon="emptyTextIcon"
-      :top="top"
+      inline
+      :name="__(title)"
+      :title="emptyState.title"
+      :description="emptyState.description"
+      :icon="emptyState.icon"
     />
   </FadedScrollableDiv>
   <div>
@@ -609,7 +610,6 @@ import DataFields from '@/components/Activities/DataFields.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import ActivityIcon from '@/components/Icons/ActivityIcon.vue'
 import EmailIcon from '@/components/Icons/EmailIcon.vue'
-import DetailsIcon from '@/components/Icons/DetailsIcon.vue'
 import CalendarIcon from '@/components/Icons/CalendarIcon.vue'
 import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import NoteIcon from '@/components/Icons/NoteIcon.vue'
@@ -650,7 +650,6 @@ import { useElementVisibility } from '@vueuse/core'
 import {
   ref,
   computed,
-  h,
   markRaw,
   watch,
   nextTick,
@@ -927,93 +926,62 @@ function update_activities_details(activity) {
   }
 }
 
-const top = computed(() => {
-  if (['Activity', 'Emails', 'Comments'].includes(title.value)) {
-    return '32.3%'
+// what an empty tab says; its action sits in the tab's header
+const emptyState = computed(() => {
+  const states = {
+    Emails: {
+      title: __('No emails yet'),
+      description: __('Emails sent to or from this record show up here.'),
+      icon: EmailIcon,
+    },
+    Comments: {
+      title: __('No comments yet'),
+      description: __('Comment to discuss this record with your team.'),
+      icon: CommentIcon,
+    },
+    Calls: {
+      title: __('No calls yet'),
+      description: __('Calls you make or log for this record show up here.'),
+      icon: PhoneIcon,
+    },
+    Notes: {
+      title: __('No notes yet'),
+      description: __('Add a note to keep track of what you learn.'),
+      icon: NoteIcon,
+    },
+    Tasks: {
+      title: __('No tasks yet'),
+      description: __('Add a task to plan the next step.'),
+      icon: TaskIcon,
+    },
+    Attachments: {
+      title: __('No attachments yet'),
+      description: __('Files attached to this record show up here.'),
+      icon: AttachmentIcon,
+    },
+    WhatsApp: hasMobileNumber.value
+      ? {
+          title: __('No WhatsApp messages yet'),
+          description: __('Messages with this contact show up here.'),
+          icon: WhatsAppIcon,
+        }
+      : {
+          title: __('No mobile number'),
+          description: __(
+            'Add a mobile number to start a WhatsApp conversation.',
+          ),
+          icon: WhatsAppIcon,
+        },
   }
-  return '30%'
-})
-
-const emptyText = computed(() => {
-  let text = __('No Activities Found')
-  if (title.value == 'Emails') {
-    text = __('No Emails Found')
-  } else if (title.value == 'Comments') {
-    text = __('No Comments Found')
-  } else if (title.value == 'Data') {
-    text = __('No Data Fields Added Yet')
-  } else if (title.value == 'Calls') {
-    text = __('No Call History')
-  } else if (title.value == 'Notes') {
-    text = __('No Notes Found')
-  } else if (title.value == 'Tasks') {
-    text = __('No Tasks Found')
-  } else if (title.value == 'Attachments') {
-    text = __('No Attachments Found')
-  } else if (title.value == 'WhatsApp') {
-    text = hasMobileNumber.value
-      ? __('No WhatsApp Messages Found')
-      : __('No Mobile Number')
-  }
-  return text
-})
-
-const emptyTextDescription = computed(() => {
-  let description = __(
-    'There are no activities to display here. Go ahead and make some changes.',
+  return (
+    states[title.value] || {
+      title: __('No activity yet'),
+      description: __(
+        'Changes, emails, comments and calls on this record show up here.',
+      ),
+      icon: ActivityIcon,
+    }
   )
-  if (title.value == 'Emails') {
-    description = __(
-      'No emails found in your inbox. New messages will appear here soon.',
-    )
-  } else if (title.value == 'Comments') {
-    description = __('Be the first to add one.')
-  } else if (title.value == 'Data') {
-    description = __('No data fields have been added yet.')
-  } else if (title.value == 'Calls') {
-    description = __(
-      'No recent calls to display. Log a call or call someone now!',
-    )
-  } else if (title.value == 'Notes') {
-    description = __(
-      'Nothing here for now. Add a note to keep track of things.',
-    )
-  } else if (title.value == 'Tasks') {
-    description = __(
-      'Nothing to do at the moment. Start organizing by adding one here.',
-    )
-  } else if (title.value == 'Attachments') {
-    description = __(
-      'No files have been attached yet. Upload files to see them here.',
-    )
-  } else if (title.value == 'WhatsApp') {
-    description = hasMobileNumber.value
-      ? __('Start a conversation now!')
-      : __('Add a mobile number to start a WhatsApp conversation.')
-  }
-  return description
-})
-
-const emptyTextIcon = computed(() => {
-  let icon = ActivityIcon
-  if (title.value == 'Emails') {
-    icon = EmailIcon
-  } else if (title.value == 'Comments') {
-    icon = CommentIcon
-  } else if (title.value == 'Data') {
-    icon = DetailsIcon
-  } else if (title.value == 'Calls') {
-    icon = PhoneIcon
-  } else if (title.value == 'Notes') {
-    icon = NoteIcon
-  } else if (title.value == 'Tasks') {
-    icon = TaskIcon
-  } else if (title.value == 'Attachments') {
-    icon = AttachmentIcon
-  } else if (title.value == 'WhatsApp') {
-    icon = WhatsAppIcon
-  }
-  return h(icon, { class: 'text-ink-gray-4' })
 })
 
 function timelineIcon(activity_type, is_lead) {
