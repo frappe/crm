@@ -22,6 +22,7 @@ FRAPPE_ADDS_CONTROLLER_ACTIVITIES = hasattr(frappe.desk.form.activity, "get_cont
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_assignees(doctype: str, name: str | int) -> list[str]:
 	"""Return the users assigned to a record.
 
@@ -33,6 +34,7 @@ def get_assignees(doctype: str, name: str | int) -> list[str]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_activities(
 	doctype: str,
 	name: str | int,
@@ -110,6 +112,7 @@ def mark_as_seen(doctype: str, name: str | int) -> None:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_link_titles(doctype: str, name: str | int) -> dict[str, str]:
 	"""Return the titles of the records that a record's Link fields point to.
 
@@ -127,6 +130,7 @@ def get_link_titles(doctype: str, name: str | int) -> dict[str, str]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_linked_records(doctype: str, name: str | int) -> list[dict]:
 	"""Return the records that link to a record and that the user can read.
 
@@ -147,6 +151,7 @@ def get_linked_records(doctype: str, name: str | int) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_linking_doctypes(doctype: str, name: str | int) -> list[dict]:
 	"""Return the doctypes whose new records the user can link to a record.
 

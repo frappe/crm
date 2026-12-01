@@ -21,6 +21,7 @@ LEAN_COLUMN_KEYS = ("key", "label", "type", "width")
 
 
 @frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 def get_list_view(
 	doctype: str,
 	filters: dict | None = None,
@@ -93,6 +94,7 @@ def get_list_view(
 
 
 @frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 def get_kanban_view(
 	doctype: str,
 	filters: dict | None = None,
@@ -155,6 +157,7 @@ def get_kanban_view(
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_sort_fields(doctype: str) -> list[dict]:
 	"""Return the fields a doctype's list can be sorted by.
 
@@ -180,6 +183,7 @@ def get_sort_fields(doctype: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_filter_fields(doctype: str) -> list[dict]:
 	"""Return the fields a doctype's list can be filtered by.
 
@@ -207,6 +211,7 @@ def get_filter_fields(doctype: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_group_by_fields(doctype: str) -> list[dict]:
 	"""Return the fields a doctype's list can be grouped by.
 
@@ -235,6 +240,7 @@ def get_group_by_fields(doctype: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_quick_filters(doctype: str, cached: bool = True) -> list[dict]:
 	"""Return the quick filters shown above a doctype's list.
 
@@ -282,6 +288,7 @@ def set_quick_filters(doctype: str, fieldnames: list[str]) -> None:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_column_fields(doctype: str) -> list[dict]:
 	"""Return the fields a doctype's list can show as columns.
 
@@ -304,6 +311,7 @@ def get_column_fields(doctype: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_views(doctype: str) -> list[dict]:
 	"""Return the saved list views of a doctype that the user can see.
 
@@ -313,6 +321,7 @@ def get_views(doctype: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_list_scripts(doctype: str) -> dict:
 	"""Return a doctype's enabled CRM Form Scripts for its form and its list.
 
