@@ -5265,7 +5265,7 @@ msgstr "È standard"
 #: frontend/src/components/ListViews/EmptyState.vue:76
 #, python-brace-format
 msgid "It appears that there are currently no {0} available. You can create more {0} by using the Create button."
-msgstr ""
+msgstr "Al momento non ci sono {0} disponibili. Puoi creare altri {0} con il pulsante Crea."
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:290
 msgid "It will be removed when you click Update."
@@ -6052,24 +6052,24 @@ msgstr "Secondo nome"
 
 #: frontend/src/components/Telephony/ExotelCallUI.vue:126
 msgid "Minimize"
-msgstr ""
+msgstr "Riduci a icona"
 
 #: crm/automation/actions.py:81
 msgid "Minimum score is above the maximum"
-msgstr ""
+msgstr "Il punteggio minimo è superiore al massimo"
 
 #: frontend/src/utils/callLog.js:79
 msgid "Missed Call"
-msgstr ""
+msgstr "Chiamata persa"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:609
 #, python-brace-format
 msgid "Missing mandatory fields: {0}"
-msgstr ""
+msgstr "Campi obbligatori mancanti: {0}"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:774
 msgid "Mobile App Installation"
-msgstr ""
+msgstr "Installazione dell'app mobile"
 
 #. Label of the mobile_no (Data) field in DocType 'CRM Contacts'
 #. Label of the mobile_no (Data) field in DocType 'CRM Lead'
@@ -6078,7 +6078,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:144
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:42
 msgid "Mobile No."
-msgstr ""
+msgstr "N. cellulare"
 
 #: frontend/src/components/Telephony/CallUI.vue:20
 #: frontend/src/pages/Contact.vue:377 frontend/src/pages/Contact.vue:435
@@ -6090,13 +6090,13 @@ msgstr "Numero di Cellulare"
 
 #: crm/integrations/exotel/handler.py:102
 msgid "Mobile Number Missing"
-msgstr ""
+msgstr "Numero di cellulare mancante"
 
 #: frontend/src/components/Modals/ContactModal.vue:121
 #: frontend/src/components/Modals/DealModal.vue:206
 #: frontend/src/components/Modals/LeadModal.vue:149
 msgid "Mobile number should be a number"
-msgstr ""
+msgstr "Il numero di cellulare deve essere un numero"
 
 #. Option for the 'Weekly Off' (Select) field in DocType 'CRM Holiday List'
 #. Option for the 'Workday' (Select) field in DocType 'CRM Service Day'
@@ -6120,52 +6120,52 @@ msgstr "Mensile"
 
 #: frontend/src/components/ViewControls.vue:278
 msgid "More Options"
-msgstr ""
+msgstr "Altre opzioni"
 
 #: frontend/src/pages/PersonaForm.vue:120
 msgid "More than 20"
-msgstr ""
+msgstr "Più di 20"
 
 #: frontend/src/components/FieldLayoutEditor.vue:616
 msgid "Move Last Column to Next Section"
-msgstr ""
+msgstr "Sposta l'ultima colonna nella sezione successiva"
 
 #: frontend/src/components/FieldLayoutEditor.vue:656
 msgid "Move Last Column to Next Tab"
-msgstr ""
+msgstr "Sposta l'ultima colonna nella scheda successiva"
 
 #: frontend/src/components/FieldLayoutEditor.vue:626
 msgid "Move Last Column to Previous Section"
-msgstr ""
+msgstr "Sposta l'ultima colonna nella sezione precedente"
 
 #: frontend/src/components/FieldLayoutEditor.vue:636
 msgid "Move Last Column to Previous Tab"
-msgstr ""
+msgstr "Sposta l'ultima colonna nella scheda precedente"
 
 #: frontend/src/components/ViewControls.vue:1423
 msgid "Move cancelled: a lost reason is required for this status."
-msgstr ""
+msgstr "Spostamento annullato: per questo stato è richiesto un motivo di perdita."
 
 #: frontend/src/components/FieldLayoutEditor.vue:545
 msgid "Move to Next Tab"
-msgstr ""
+msgstr "Sposta nella scheda successiva"
 
 #: frontend/src/components/FieldLayoutEditor.vue:531
 msgid "Move to Previous Tab"
-msgstr ""
+msgstr "Sposta nella scheda precedente"
 
 #: frontend/src/components/Settings/Hierarchy/HierarchyRow.vue:156
 msgid "Move to top level"
-msgstr ""
+msgstr "Sposta al livello principale"
 
 #: frontend/src/components/Settings/Hierarchy/useDragDrop.js:100
 #, python-brace-format
 msgid "Move under {0}"
-msgstr ""
+msgstr "Sposta sotto {0}"
 
 #: frontend/src/components/Modals/ViewModal.vue:22
 msgid "My Open Deals"
-msgstr ""
+msgstr "Le mie trattative aperte"
 
 #. Label of the title (Data) field in DocType 'CRM Dashboard'
 #. Label of the name1 (Data) field in DocType 'CRM Dropdown Item'
@@ -6194,26 +6194,26 @@ msgstr "Nome"
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:142
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:155
 msgid "Name is required"
-msgstr ""
+msgstr "Il nome è obbligatorio"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:160
 msgid "Name the result"
-msgstr ""
+msgstr "Dai un nome al risultato"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:153
 msgid "Names this step in run logs and in its result path."
-msgstr ""
+msgstr "Dà un nome a questo passaggio nei registri di esecuzione e nel percorso del suo risultato."
 
 #. Label of the naming_series (Select) field in DocType 'CRM Deal'
 #. Label of the naming_series (Select) field in DocType 'CRM Product'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:134
 #: crm/fcrm/doctype/crm_product/crm_product.json:24
 msgid "Naming Series"
-msgstr ""
+msgstr "Serie di numerazione"
 
 #: frontend/src/components/ConditionsFilter/CFCondition.vue:107
 msgid "Nested Conditions"
-msgstr ""
+msgstr "Condizioni annidate"
 
 #. Label of the net_amount (Currency) field in DocType 'CRM Products'
 #: crm/fcrm/doctype/crm_products/crm_products.json:89
@@ -6240,19 +6240,19 @@ msgstr "Nuovo"
 
 #: frontend/src/components/Settings/WhatsAppAccountPage.vue:8
 msgid "New Account"
-msgstr ""
+msgstr "Nuovo account"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:12
 msgid "New Assignment Rule"
-msgstr ""
+msgstr "Nuova regola di assegnazione"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleListItem.vue:53
 msgid "New Assignment Rule Name"
-msgstr ""
+msgstr "Nome della nuova regola di assegnazione"
 
 #: frontend/src/components/Activities/ActivityHeader.vue:19
 msgid "New Comment"
-msgstr ""
+msgstr "Nuovo commento"
 
 #: frontend/src/components/Modals/ContactModal.vue:9
 msgid "New Contact"
@@ -6260,7 +6260,7 @@ msgstr "Nuovo contatto"
 
 #: frontend/src/pages/Contact.vue:16 frontend/src/pages/Organization.vue:23
 msgid "New Deal"
-msgstr ""
+msgstr "Nuova trattativa"
 
 #: frontend/src/components/Activities/ActivityHeader.vue:12
 msgid "New Email"
@@ -6268,7 +6268,7 @@ msgstr "Nuova E-mail"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:9
 msgid "New Lead Sync Source"
-msgstr ""
+msgstr "Nuova sorgente di sincronizzazione lead"
 
 #: frontend/src/components/Activities/ActivityHeader.vue:31
 #: frontend/src/pages/Deals.vue:527 frontend/src/pages/Leads.vue:555
@@ -6277,7 +6277,7 @@ msgstr "Nuova nota"
 
 #: frontend/src/components/Modals/OrganizationModal.vue:9
 msgid "New Organization"
-msgstr ""
+msgstr "Nuova azienda"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:19
 msgid "New Password"
@@ -6285,20 +6285,20 @@ msgstr "Nuova Password"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:8
 msgid "New SLA Policy"
-msgstr ""
+msgstr "Nuova policy SLA"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyList.vue:136
 msgid "New SLA Policy Name"
-msgstr ""
+msgstr "Nome della nuova policy SLA"
 
 #: frontend/src/components/SidePanelLayoutEditor.vue:131
 msgid "New Section"
-msgstr ""
+msgstr "Nuova sezione"
 
 #: frontend/src/components/FieldLayoutEditor.vue:356
 #: frontend/src/components/FieldLayoutEditor.vue:369
 msgid "New Tab"
-msgstr ""
+msgstr "Nuova scheda"
 
 #: frontend/src/components/Activities/ActivityHeader.vue:38
 #: frontend/src/pages/Deals.vue:532 frontend/src/pages/Leads.vue:560
@@ -6309,7 +6309,7 @@ msgstr "Nuovo task"
 #: frontend/src/components/Settings/WhatsAppSettings.vue:36
 #: frontend/src/components/Settings/WhatsAppTemplatePage.vue:77
 msgid "New Template"
-msgstr ""
+msgstr "Nuovo modello"
 
 #. Label of the new_value (Small Text) field in DocType 'CRM Enrichment Run
 #. Change'
@@ -6319,32 +6319,32 @@ msgstr "Nuovo Valore"
 
 #: frontend/src/components/Modals/ConvertToDealModal.vue:62
 msgid "New contact will be created based on the person's details"
-msgstr ""
+msgstr "Verrà creato un nuovo contatto in base ai dati della persona"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:102
 msgid "New form"
-msgstr ""
+msgstr "Nuovo modulo"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:154
 msgid "New industry, created on save"
-msgstr ""
+msgstr "Nuovo settore, creato al salvataggio"
 
 #: crm/api/whatsapp.py:223
 #, python-brace-format
 msgid "New messages will go to {0}."
-msgstr ""
+msgstr "I nuovi messaggi andranno a {0}."
 
 #: frontend/src/components/Modals/ConvertToDealModal.vue:37
 msgid "New organization will be created based on the data in details section"
-msgstr ""
+msgstr "Verrà creata una nuova azienda in base ai dati nella sezione dei dettagli"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:123
 msgid "New password cannot be the same as current password"
-msgstr ""
+msgstr "La nuova password non può essere uguale a quella attuale"
 
 #: crm/api/user.py:25
 msgid "New password cannot be the same as current password. Please choose a different password."
-msgstr ""
+msgstr "La nuova password non può essere uguale a quella attuale. Scegli una password diversa."
 
 #: frontend/src/components/Modals/CreateDocumentModal.vue:84
 #, python-brace-format
@@ -6356,42 +6356,42 @@ msgstr "Nuovo {0}"
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:213
 #: frontend/src/components/Settings/GeneralSettings.vue:144
 msgid "Newest First"
-msgstr ""
+msgstr "Prima i più recenti"
 
 #. Description of the 'Default Values' (Small Text) field in DocType 'CRM
 #. Enrichment Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:82
 msgid "Newline-separated values treated as \"unset\" defaults that may be overwritten, in addition to a truly empty field."
-msgstr ""
+msgstr "Valori separati da a capo trattati come predefiniti \"non impostati\" che possono essere sovrascritti, oltre a un campo realmente vuoto."
 
 #: frontend/src/components/Filter.vue:779
 msgid "Next 6 Months"
-msgstr ""
+msgstr "Prossimi 6 mesi"
 
 #: frontend/src/components/Filter.vue:771
 msgid "Next Month"
-msgstr ""
+msgstr "Mese prossimo"
 
 #: frontend/src/components/Filter.vue:775
 msgid "Next Quarter"
-msgstr ""
+msgstr "Trimestre prossimo"
 
 #. Label of the next_step (Data) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:116
 msgid "Next Step"
-msgstr ""
+msgstr "Prossimo passo"
 
 #: frontend/src/components/Filter.vue:767
 msgid "Next Week"
-msgstr ""
+msgstr "Settimana prossima"
 
 #: frontend/src/components/Filter.vue:783
 msgid "Next Year"
-msgstr ""
+msgstr "Anno prossimo"
 
 #: frontend/src/components/Questionnaire.vue:103
 msgid "Next question"
-msgstr ""
+msgstr "Domanda successiva"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:295
 msgid "No"
@@ -6399,7 +6399,7 @@ msgstr "No"
 
 #: frontend/src/components/Activities/Activities.vue:882
 msgid "No Activities Found"
-msgstr ""
+msgstr "Nessuna attività trovata"
 
 #. Option for the 'Status' (Select) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:54
@@ -6409,24 +6409,24 @@ msgstr "Nessuna risposta"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRulesList.vue:10
 msgid "No Assignment Rules Found"
-msgstr ""
+msgstr "Nessuna regola di assegnazione trovata"
 
 #: frontend/src/components/Activities/Activities.vue:896
 msgid "No Attachments Found"
-msgstr ""
+msgstr "Nessun allegato trovato"
 
 #: frontend/src/components/Activities/Activities.vue:890
 msgid "No Call History"
-msgstr ""
+msgstr "Nessuna cronologia chiamate"
 
 #: frontend/src/components/Activities/Activities.vue:886
 msgid "No Comments Found"
-msgstr ""
+msgstr "Nessun commento trovato"
 
 #: frontend/src/components/Modals/SidePanelModal.vue:51
 #: frontend/src/pages/Deal.vue:293 frontend/src/pages/MobileDeal.vue:218
 msgid "No Contacts Added"
-msgstr ""
+msgstr "Nessun contatto aggiunto"
 
 #: frontend/src/components/Controls/Grid.vue:449
 msgid "No Data"
@@ -6434,19 +6434,19 @@ msgstr "Nessun dato"
 
 #: frontend/src/components/Activities/Activities.vue:888
 msgid "No Data Fields Added Yet"
-msgstr ""
+msgstr "Nessun campo dati ancora aggiunto"
 
 #: frontend/src/pages/Deal.vue:279
 msgid "No Details Added"
-msgstr ""
+msgstr "Nessun dettaglio aggiunto"
 
 #: frontend/src/components/Activities/Activities.vue:884
 msgid "No Emails Found"
-msgstr ""
+msgstr "Nessuna e-mail trovata"
 
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:68
 msgid "No Failure Logs Found"
-msgstr ""
+msgstr "Nessun registro di errori trovato"
 
 #: frontend/src/components/FieldLayoutEditor.vue:123
 msgid "No Label"
@@ -6454,89 +6454,89 @@ msgstr "Nessuna etichetta"
 
 #: frontend/src/components/Activities/Activities.vue:900
 msgid "No Mobile Number"
-msgstr ""
+msgstr "Nessun numero di cellulare"
 
 #: frontend/src/pages/Deal.vue:963
 msgid "No Mobile Number Set"
-msgstr ""
+msgstr "Nessun numero di cellulare impostato"
 
 #: frontend/src/components/Notifications.vue:73
 #: frontend/src/pages/MobileNotification.vue:65
 msgid "No New Notifications"
-msgstr ""
+msgstr "Nessuna nuova notifica"
 
 #: frontend/src/components/Activities/Activities.vue:892
 msgid "No Notes Found"
-msgstr ""
+msgstr "Nessuna nota trovata"
 
 #: frontend/src/pages/Deal.vue:956
 msgid "No Primary Contact Set"
-msgstr ""
+msgstr "Nessun contatto principale impostato"
 
 #: frontend/src/components/Settings/Sla/SlaPriorityList.vue:86
 msgid "No Priorities in the list"
-msgstr ""
+msgstr "Nessuna priorità nell'elenco"
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeSearch.vue:71
 msgid "No Results Found"
-msgstr ""
+msgstr "Nessun risultato trovato"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyList.vue:69
 msgid "No SLA Policies Found"
-msgstr ""
+msgstr "Nessuna policy SLA trovata"
 
 #: frontend/src/components/Activities/Activities.vue:894
 msgid "No Tasks Found"
-msgstr ""
+msgstr "Nessuna attività trovata"
 
 #: frontend/src/components/Modals/EmailTemplateSelectorModal.vue:57
 #: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:65
 msgid "No Templates Found"
-msgstr ""
+msgstr "Nessun modello trovato"
 
 #: frontend/src/components/Kanban/KanbanView.vue:92
 #: frontend/src/components/Kanban/KanbanView.vue:107
 #: frontend/src/pages/Deals.vue:103 frontend/src/pages/Leads.vue:119
 #: frontend/src/pages/Tasks.vue:71
 msgid "No Title"
-msgstr ""
+msgstr "Nessun titolo"
 
 #: frontend/src/components/Modals/AddExistingUserModal.vue:41
 msgid "No Users Found"
-msgstr ""
+msgstr "Nessun utente trovato"
 
 #: crm/public/js/domain_enrichment.js:16
 msgid "No Website"
-msgstr ""
+msgstr "Nessun sito web"
 
 #: frontend/src/pages/MobileOrganization.vue:324
 #: frontend/src/pages/Organization.vue:392
 msgid "No Website Found"
-msgstr ""
+msgstr "Nessun sito web trovato"
 
 #: frontend/src/components/Activities/Activities.vue:899
 msgid "No WhatsApp Messages Found"
-msgstr ""
+msgstr "Nessun messaggio WhatsApp trovato"
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:12
 msgid "No WhatsApp accounts yet"
-msgstr ""
+msgstr "Ancora nessun account WhatsApp"
 
 #: frontend/src/components/Settings/WhatsAppTemplateList.vue:38
 msgid "No WhatsApp templates yet"
-msgstr ""
+msgstr "Ancora nessun modello WhatsApp"
 
 #: frontend/src/components/Settings/Sla/SlaHolidays.vue:156
 msgid "No Workdays in the List"
-msgstr ""
+msgstr "Nessun giorno lavorativo nell'elenco"
 
 #: frontend/src/components/Settings/WhatsAppTemplateList.vue:154
 msgid "No active WhatsApp account to sync from"
-msgstr ""
+msgstr "Nessun account WhatsApp attivo da cui sincronizzare"
 
 #: frontend/src/pages/CallLogs.vue:55
 msgid "No call logs yet"
-msgstr ""
+msgstr "Ancora nessun registro chiamate"
 
 #: frontend/src/components/Settings/EmailEdit.vue:153
 #: frontend/src/components/Settings/Hierarchy/useDragDrop.js:63
@@ -6545,93 +6545,93 @@ msgstr "Nessuna modifica apportata"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:490
 msgid "No companies found in the given site"
-msgstr ""
+msgstr "Nessuna società trovata nel sito indicato"
 
 #: frontend/src/pages/Contacts.vue:54
 msgid "No contacts yet"
-msgstr ""
+msgstr "Ancora nessun contatto"
 
 #: frontend/src/components/Activities/Activities.vue:916
 msgid "No data fields have been added yet."
-msgstr ""
+msgstr "Non è stato ancora aggiunto nessun campo dati."
 
 #: frontend/src/pages/Deals.vue:229
 msgid "No deals yet"
-msgstr ""
+msgstr "Ancora nessuna trattativa"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:506
 msgid "No domains added. The embed will only work on this site until you add one."
-msgstr ""
+msgstr "Nessun dominio aggiunto. L'embed funzionerà solo su questo sito finché non ne aggiungi uno."
 
 #: frontend/src/components/Activities/Activities.vue:910
 msgid "No emails found in your inbox. New messages will appear here soon."
-msgstr ""
+msgstr "Nessuna e-mail trovata nella tua casella. I nuovi messaggi compariranno qui a breve."
 
 #: frontend/src/components/Activities/Activities.vue:930
 msgid "No files have been attached yet. Upload files to see them here."
-msgstr ""
+msgstr "Non è stato ancora allegato nessun file. Carica dei file per vederli qui."
 
 #: frontend/src/components/Settings/Sla/SlaHolidays.vue:57
 msgid "No holiday list found"
-msgstr ""
+msgstr "Nessun elenco festività trovato"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:118
 msgid "No industry rules yet"
-msgstr ""
+msgstr "Ancora nessuna regola per settore"
 
 #: frontend/src/pages/Leads.vue:255
 msgid "No leads yet"
-msgstr ""
+msgstr "Ancora nessun lead"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:107
 msgid "No matching users"
-msgstr ""
+msgstr "Nessun utente corrispondente"
 
 #: frontend/src/pages/Notes.vue:116
 msgid "No notes yet"
-msgstr ""
+msgstr "Ancora nessuna nota"
 
 #: frontend/src/pages/Organizations.vue:54
 msgid "No organizations yet"
-msgstr ""
+msgstr "Ancora nessuna azienda"
 
 #: frontend/src/components/FieldLayout/Field.vue:557
 msgid "No priority"
-msgstr ""
+msgstr "Nessuna priorità"
 
 #: frontend/src/components/Activities/QuotationsList.vue:13
 msgid "No quotations yet"
-msgstr ""
+msgstr "Ancora nessun preventivo"
 
 #: frontend/src/components/Activities/Activities.vue:918
 msgid "No recent calls to display. Log a call or call someone now!"
-msgstr ""
+msgstr "Nessuna chiamata recente da mostrare. Registra una chiamata o chiama qualcuno ora!"
 
 #: crm/automation/actions.py:307
 msgid "No recipients to notify"
-msgstr ""
+msgstr "Nessun destinatario da notificare"
 
 #: frontend/src/components/CommandPalette/CommandPalette.vue:173
 #, python-brace-format
 msgid "No results for \"{0}\""
-msgstr ""
+msgstr "Nessun risultato per \"{0}\""
 
 #: frontend/src/components/Controls/EmailMultiSelect.vue:134
 #: frontend/src/components/frappe-ui/Autocomplete.vue:126
 msgid "No results found"
-msgstr ""
+msgstr "Nessun risultato trovato"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationRuns.vue:10
 msgid "No runs yet"
-msgstr ""
+msgstr "Ancora nessuna esecuzione"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:19
 msgid "No social rules yet"
-msgstr ""
+msgstr "Ancora nessuna regola social"
 
 #: frontend/src/pages/Tasks.vue:187
 msgid "No tasks yet"
-msgstr ""
+msgstr "Ancora nessuna attività"
 
 #: frontend/src/components/Settings/Hierarchy/UserMultiSelect.vue:64
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowUserPicker.vue:9
@@ -6640,19 +6640,19 @@ msgstr "Nessun utente trovato"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:108
 msgid "No users in hierarchy"
-msgstr ""
+msgstr "Nessun utente nella gerarchia"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:112
 msgid "No users match the current filter."
-msgstr ""
+msgstr "Nessun utente corrisponde al filtro attuale."
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:47
 msgid "No web forms yet"
-msgstr ""
+msgstr "Ancora nessun modulo web"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:59
 msgid "No workflow automations yet"
-msgstr ""
+msgstr "Ancora nessuna automazione di workflow"
 
 #: frontend/src/components/ListViews/EmptyState.vue:68
 #: frontend/src/components/ListViews/EmptyState.vue:69
