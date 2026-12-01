@@ -110,12 +110,12 @@ export function mergePanelSections(
   return merged
 }
 
-/** The doctypes a script lists in a `linkedList` tab or panel section. */
+/** The doctypes a script lists in a `linkedList` tab or panel section it shows. */
 export function getLinkedListDoctypes(tabs = [], panelSections = []) {
-  const items = [...(tabs || []), ...(panelSections || [])]
-  return [...new Set(items.map((item) => item?.linkedList?.doctype))].filter(
-    Boolean,
+  const items = [...(tabs || []), ...(panelSections || [])].filter(
+    (item) => item?.linkedList && isConditionMet(item),
   )
+  return [...new Set(items.map((item) => item.linkedList.doctype))]
 }
 
 /**
@@ -180,7 +180,7 @@ function toPanelSection(item, linkedListComponent, docname) {
  */
 export function addScriptQuickActions(actions, scriptActions = []) {
   const shown = (scriptActions || []).filter(
-    (action) => action?.key && isQuickActionOn(action),
+    (action) => action?.key && isConditionMet(action),
   )
   const comment = actions.findIndex((action) => action.key === 'comment')
   const at = comment === -1 ? actions.length : comment
@@ -195,12 +195,16 @@ export function runScriptQuickAction(scriptActions = [], key) {
   return true
 }
 
-function isQuickActionOn(action) {
-  if (action.condition == null) return true
+// a script item's `condition`: none, a value or a function; one that throws is off
+function isConditionMet(item) {
+  if (item.condition == null) return true
   try {
-    return isMet(action.condition)
+    return isMet(item.condition)
   } catch (error) {
-    console.error(`CRM Script: quick action "${action.key}" failed`, error)
+    console.error(
+      `CRM Script: condition of "${item.key || item.name}" failed`,
+      error,
+    )
     return false
   }
 }

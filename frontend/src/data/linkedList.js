@@ -46,17 +46,17 @@ export function getLinkFilters({ fieldname, childDoctype }, value) {
 }
 
 /**
- * The values a New record starts from: the tab's `defaults`, an object or a
- * function (it may be async) that returns one; else the link to `value`. A
- * child table link has none of its own.
+ * The values a New record starts from: the link to `value` (a child table
+ * link has none of its own), with the tab's `defaults` over it, an object or
+ * a function (it may be async) that returns one.
  */
 export async function getNewValues(
   { fieldname, childDoctype, defaults },
   value,
 ) {
-  if (typeof defaults === 'function') return (await defaults()) || {}
-  if (defaults) return defaults
-  return childDoctype ? {} : { [fieldname]: value }
+  const link = childDoctype ? {} : { [fieldname]: value }
+  const extra = typeof defaults === 'function' ? await defaults() : defaults
+  return { ...link, ...extra }
 }
 
 /**

@@ -310,15 +310,15 @@ describe('a linkedList', () => {
     })
   })
 
-  it('starts a New record from its defaults, else the link', async () => {
+  it('starts a New record from the link, with its defaults over it', async () => {
     const link = { fieldname: 'organization' }
     expect(await getNewValues(link, 'Acme')).toEqual({ organization: 'Acme' })
-    expect(await getNewValues({ ...link, defaults: { stage: 'New' } })).toEqual(
-      { stage: 'New' },
-    )
     expect(
-      await getNewValues({ ...link, defaults: () => null }, 'Acme'),
-    ).toEqual({})
+      await getNewValues({ ...link, defaults: { stage: 'New' } }, 'Acme'),
+    ).toEqual({ organization: 'Acme', stage: 'New' })
+    expect(
+      await getNewValues({ ...link, defaults: async () => null }, 'Acme'),
+    ).toEqual({ organization: 'Acme' })
     // a field of a child table is no field of the new record
     expect(
       await getNewValues({

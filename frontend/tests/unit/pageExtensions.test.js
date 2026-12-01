@@ -437,6 +437,15 @@ describe('getLinkedListDoctypes', () => {
       'Contact',
     ])
     expect(getLinkedListDoctypes(null, undefined)).toEqual([])
+    // a list the script turned off shows nowhere else, so Connections keeps it
+    const off = [
+      {
+        name: 'Deals',
+        linkedList: { doctype: 'CRM Deal' },
+        condition: () => false,
+      },
+    ]
+    expect(getLinkedListDoctypes(off, [])).toEqual([])
   })
 })
 
