@@ -1,0 +1,50 @@
+<!-- A stack of up to three avatars and a +N, or the placeholder when there is nobody. One person also shows their name. -->
+<template>
+  <span v-if="!people.length" class="truncate text-base text-ink-gray-4">
+    {{ placeholder }}
+  </span>
+  <span v-else class="flex min-w-0 items-center gap-1.5">
+    <span class="isolate flex shrink-0 -space-x-1.5">
+      <Tooltip v-for="person in visible" :key="person.id" :text="person.name">
+        <span
+          v-if="person.icon"
+          class="grid size-5 place-items-center rounded-full bg-surface-gray-3 text-ink-gray-7 ring-2 ring-outline-base"
+        >
+          <span class="size-3" :class="person.icon" aria-hidden="true" />
+        </span>
+        <Avatar
+          v-else
+          class="ring-2 ring-outline-base"
+          :label="person.name"
+          :image="person.image"
+          size="sm"
+        />
+      </Tooltip>
+      <span
+        v-if="overflow"
+        class="z-10 grid size-5 place-items-center rounded-full bg-surface-gray-3 text-xs font-medium text-ink-gray-7 ring-2 ring-outline-base"
+      >
+        +{{ overflow }}
+      </span>
+    </span>
+    <span v-if="people.length === 1" class="truncate text-base text-ink-gray-8">
+      {{ people[0].name }}
+    </span>
+  </span>
+</template>
+
+<script setup>
+import { Avatar, Tooltip } from 'frappe-ui'
+import { computed } from 'vue'
+
+const MAX_AVATARS = 3
+
+const props = defineProps({
+  /** `{ id, name, image, icon }`; an `icon` (lucide class) draws in place of an avatar. */
+  people: { type: Array, required: true },
+  placeholder: { type: String, required: true },
+})
+
+const visible = computed(() => props.people.slice(0, MAX_AVATARS))
+const overflow = computed(() => Math.max(0, props.people.length - MAX_AVATARS))
+</script>

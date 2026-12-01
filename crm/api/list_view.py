@@ -15,6 +15,7 @@ from crm.api.list_defaults import MetaListDefaults
 from crm.api.list_permissions import get_list_permissions
 from crm.api.list_query import KanbanQuery, ListQuery, prepare_filters
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
+from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
 
 LEAN_COLUMN_KEYS = ("key", "label", "type", "width")
 
@@ -325,9 +326,15 @@ def get_saved_view(doctype, name):
 	if not name:
 		return frappe._dict()
 
-	view = frappe.get_doc("CRM View Settings", name)
-	if view.dt != doctype or view.user not in ("", None, frappe.session.user):
+	if not frappe.get_all(
+		"CRM View Settings",
+		filters={"name": name, "dt": doctype},
+		or_filters=get_visibility_filters(frappe.session.user),
+		limit=1,
+	):
 		raise frappe.PermissionError(_("View {0} is not a view of {1}").format(name, doctype))
+
+	view = frappe.get_doc("CRM View Settings", name)
 
 	columns, rows = (None, None) if view.load_default_columns else (view.columns, view.rows)
 	return frappe._dict(
