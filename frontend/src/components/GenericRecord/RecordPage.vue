@@ -294,6 +294,7 @@ import { isPhone } from '@/composables/phone'
 import { useHidePhoneBar } from '@/composables/phoneShell'
 import { useRecordSave } from '@/composables/recordSave'
 import { useRecordView } from '@/composables/recordView'
+import { useActiveTabManager } from '@/composables/useActiveTabManager'
 import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
@@ -342,6 +343,7 @@ import {
   ref,
   useTemplateRef,
   watch,
+  watchEffect,
 } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -355,10 +357,14 @@ const { doctype, name } = props
 
 const { doctypeMeta: meta } = getMeta(doctype)
 // the error page says what went wrong; a toast would repeat it
-const { document, permissions, scripts } = useDocument(doctype, name, {
-  checkModified: true,
-  toastLoadErrors: false,
-})
+const { document, permissions, scripts, hasNoScripts } = useDocument(
+  doctype,
+  name,
+  {
+    checkModified: true,
+    toastLoadErrors: false,
+  },
+)
 // a record cached from an earlier visit missed saves made since
 if (document.doc && !document.isDirty) document.reload()
 const { lockReason } = useRecordLocks(document, meta, permissions)
@@ -413,9 +419,16 @@ const scriptsWait = setTimeout(
   SCRIPTS_WAIT_MS,
 )
 onBeforeUnmount(() => clearTimeout(scriptsWait))
-const areTabsReady = computed(
-  () => Boolean(document.scriptsLoaded) || hasWaitedForScripts.value,
-)
+// with no script to add or move a tab, a cached record opens its tabs at once;
+// once shown they stay, even if a script turns up in the refreshed list
+const areTabsReady = ref(false)
+watchEffect(() => {
+  const isReady =
+    Boolean(document.scriptsLoaded) ||
+    hasNoScripts.value ||
+    hasWaitedForScripts.value
+  if (isReady) areTabsReady.value = true
+})
 // the first tab, Details on a desktop unless a script's tabOrder moved another
 // ahead, until the user picks one; a desktop comes back to the tab it left
 const tabsRef = useTemplateRef('tabsRef')
@@ -426,19 +439,6 @@ const { pickedTab, pickTab, onScroll, restoreScroll } = useRecordView(
   tabsElement,
 )
 if (isPhone.value) pickedTab.value = null
-// a remembered tab may be gone: a phone's Comments, or a script's tab
-const activeTab = computed({
-  get: () => {
-    const isShown = tabs.value.some((tab) => tab.value === pickedTab.value)
-    return isShown ? pickedTab.value : tabs.value[0]?.value
-  },
-  set: pickTab,
-})
-watch(
-  () => tabsElement.value && activeTab.value,
-  (tab) => tab && restoreScroll(tab),
-  { flush: 'post' },
-)
 const sortedActivities = computed(() =>
   [...(timeline.data || [])].sort((a, b) =>
     (a.timestamp || '').localeCompare(b.timestamp || ''),
@@ -475,6 +475,19 @@ const openLinkedTab = computed(() => {
 
 // a linkedList tab's records load once per visit, for its count and its body
 const { getLinkedList, reloadLinkedLists } = useLinkedLists()
+
+// the tab in the URL hash, else the remembered one if still shown (a phone's
+// Comments or a script's tab may be gone), else the first. Set up after
+// `tabs` and the linked lists it counts: its hash watcher reads them at once.
+const { activeTab } = useActiveTabManager(
+  tabs,
+  computed({ get: () => pickedTab.value, set: pickTab }),
+)
+watch(
+  () => tabsElement.value && activeTab.value,
+  (tab) => tab && restoreScroll(tab),
+  { flush: 'post' },
+)
 
 function getTabCount(tab) {
   if (tab.linkedList) {

@@ -1,6 +1,5 @@
 // Where the reader left each record this session: its tab and how far each
-// tab was scrolled. In memory only: a reload starts fresh, and the URL hash
-// belongs to #settings.
+// tab was scrolled. In memory only; the URL hash keeps the tab over a reload.
 
 const MAX_RECORDS = 50
 const views = new Map()

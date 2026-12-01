@@ -61,7 +61,7 @@
         <Button
           v-if="records.length < totalCount"
           :label="__('Load more')"
-          :loading="view.resource.loading"
+          :loading="view.loading.value"
           @click="view.loadMore"
         />
       </div>
