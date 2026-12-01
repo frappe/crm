@@ -34,7 +34,7 @@ export class CRMOrganization {
         linkedList: {
           doctype: 'CRM Deal',
           fieldname: 'organization',
-          label: __('Deal'),
+          label: 'Deal',
         },
       },
       {
@@ -44,7 +44,7 @@ export class CRMOrganization {
         linkedList: {
           doctype: 'Contact',
           fieldname: 'company_name',
-          label: __('Contact'),
+          label: 'Contact',
           addExisting: true,
         },
       },

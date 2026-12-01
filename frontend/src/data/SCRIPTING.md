@@ -31,7 +31,7 @@ Field overrides (`setFieldProperty`), field change hooks, `onValidate`, `onSave`
 
 A tab, panel section or header `component` gets the props `doctype`, `docname`, `doc` and `tab` (or `section`, or `action`), then its own `props`. A header component that changes the record, or what links to it, emits `reload`: the page then reloads the record, its activity, connections and linked lists.
 
-A tab with `linkedList: { doctype, fieldname, label, addExisting }` lists the records of `doctype` whose Link field `fieldname` points to this record. It needs no component. The tab shows the count. While it is open, the page header shows New `label` (the doctype when `label` is not set), which creates a record with the link filled in: through the `create` of `doctype`'s list controller (see [List page](#list-page)) when it sets one, else through Quick Entry. With `addExisting: true` the button is an Add `label` menu with New and Add existing; Add existing picks a record of `doctype` and sets its `fieldname` to this record, for users who can write `doctype`. On a phone, the tab ends in a "+ New `label`" row instead. The list controller loads when the tab opens. The list reads through `crm.api.list_view.get_list_view`, so the user's permissions apply.
+A tab with `linkedList: { doctype, fieldname, label, addExisting }` lists the records of `doctype` whose Link field `fieldname` points to this record. It needs no component. The tab shows the count. While it is open, the page header shows New `label` (`label` is one record's name in English, translated by the page; the doctype when not set), which creates a record with the link filled in: through the `create` of `doctype`'s list controller (see [List page](#list-page)) when it sets one, else through Quick Entry. With `addExisting: true` the button is an Add `label` menu with New and Add existing; Add existing picks a record of `doctype` and sets its `fieldname` to this record, for users who can write `doctype`; a record linked to another one is moved only after the dialog says so. On a phone, the tab ends in a "+ New `label`" row instead. The list controller loads when the tab opens. The list reads through `crm.api.list_view.get_list_view`, so the user's permissions apply.
 
 ```js
 class CRMOrganization {
@@ -41,7 +41,7 @@ class CRMOrganization {
     ]
     this.tabs = [
       { name: 'Deals', icon: 'lucide-handshake', linkedList: { doctype: 'CRM Deal', fieldname: 'organization' } },
-      { name: 'Contacts', linkedList: { doctype: 'Contact', fieldname: 'company_name', label: __('Contact'), addExisting: true } },
+      { name: 'Contacts', linkedList: { doctype: 'Contact', fieldname: 'company_name', label: 'Contact', addExisting: true } },
       { name: 'Connections', condition: false },
     ]
     this.tabOrder = ['deals', 'contacts']

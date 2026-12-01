@@ -17,7 +17,9 @@
         v-if="!group.records.length"
         class="px-4 pb-4 text-base text-ink-gray-5"
       >
-        {{ __('No {0} linked to this record', [__(group.doctype)]) }}
+        {{
+          __('No {0} linked to this record', [__(group.label || group.doctype)])
+        }}
       </p>
       <div
         class="flex flex-col divide-y divide-outline-gray-1 border-b border-outline-gray-1"

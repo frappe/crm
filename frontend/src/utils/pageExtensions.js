@@ -26,6 +26,19 @@ export function orderTabs(tabs, order = []) {
 }
 
 /**
+ * What the page header offers while a linkedList tab is open, from the linked
+ * doctype's list permissions: 'menu' (New and Add existing), 'new', 'link'
+ * (Add existing only), or null. Add existing needs the tab's `addExisting`.
+ */
+export function getLinkedListAction(permissions = {}, addExisting = false) {
+  const canCreate = Boolean(permissions?.create)
+  const canLink = Boolean(addExisting && permissions?.write)
+  if (canCreate && canLink) return 'menu'
+  if (canCreate) return 'new'
+  return canLink ? 'link' : null
+}
+
+/**
  * A script tab with `linkedList: { doctype, fieldname }` as a tab that lists
  * the records of `doctype` whose `fieldname` links to this record.
  */

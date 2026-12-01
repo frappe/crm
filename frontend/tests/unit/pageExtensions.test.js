@@ -3,6 +3,7 @@ import {
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
   formatCell,
+  getLinkedListAction,
   getColumnOverride,
   getHeaderActionGroups,
   getRowActionOptions,
@@ -260,5 +261,18 @@ describe('splitHeaderItems', () => {
     })
     expect(isReactive(components[0].component)).toBe(false)
     expect(buttons).toEqual([button])
+  })
+})
+
+describe('getLinkedListAction', () => {
+  it('offers New, Add existing, both, or nothing by permission', () => {
+    const all = { create: true, write: true }
+    expect(getLinkedListAction(all, true)).toBe('menu')
+    expect(getLinkedListAction(all, false)).toBe('new')
+    expect(getLinkedListAction({ write: true }, true)).toBe('link')
+    expect(getLinkedListAction({ create: true }, true)).toBe('new')
+    expect(getLinkedListAction({}, true)).toBeNull()
+    // before the list's first response
+    expect(getLinkedListAction(undefined, true)).toBeNull()
   })
 })

@@ -19,8 +19,11 @@
       />
       <LinkedListActions
         v-if="openLinkedTab"
-        :key="openLinkedTab.value"
-        v-bind="openLinkedTab.linkedList"
+        :key="`${openLinkedTab.value}:${openLinkedTab.linkedList.doctype}:${openLinkedTab.linkedList.fieldname}`"
+        :doctype="openLinkedTab.linkedList.doctype"
+        :fieldname="openLinkedTab.linkedList.fieldname"
+        :label="openLinkedTab.linkedList.label"
+        :addExisting="Boolean(openLinkedTab.linkedList.addExisting)"
         :value="name"
         :linkedList="getLinkedList(openLinkedTab.linkedList, name)"
         @linked="refreshRelated"
