@@ -15,7 +15,14 @@ def limit_to_author(doc, method=None):
 		return
 	doc.run_as = "Automation User"
 	doc.automation_user = frappe.session.user
+	check_readable_targets(doc)
 	check_step_permissions(doc)
+
+
+def check_readable_targets(doc):
+	for doctype in {doc.document_type, *doc.get_action_targets().values()} - {None}:
+		if not has_role_permission(doctype, "read"):
+			frappe.throw(_("You cannot read {0}").format(_(doctype)), frappe.PermissionError)
 
 
 def check_step_permissions(doc):
@@ -25,6 +32,10 @@ def check_step_permissions(doc):
 			continue
 		action = get_action(row.action_type)
 		params = frappe.parse_json(row.params) if row.params else {}
+		if row.action_type == "RunScript" or action.output_doctype(params) == "Automation Flow":
+			frappe.throw(
+				_("Row {0}: only a System Manager can add this step").format(row.idx), frappe.PermissionError
+			)
 		if params.get("sender") and params["sender"] != frappe.session.user:
 			frappe.throw(
 				_("Row {0}: you can only send email as yourself").format(row.idx), frappe.PermissionError
@@ -37,13 +48,17 @@ def check_step_permissions(doc):
 
 
 def check(doctype, ptype, row):
-	# role permissions only: a record shared with the user must not count
-	perms = get_role_permissions(frappe.get_meta(doctype))
-	if not (perms.get(ptype) or perms.get("if_owner", {}).get(ptype)):
+	if not has_role_permission(doctype, ptype):
 		frappe.throw(
 			_("Row {0}: you do not have {1} permission on {2}").format(row.idx, _(ptype), _(doctype)),
 			frappe.PermissionError,
 		)
+
+
+def has_role_permission(doctype, ptype) -> bool:
+	# role permissions only: a record shared with the user must not count
+	perms = get_role_permissions(frappe.get_meta(doctype))
+	return bool(perms.get(ptype) or perms.get("if_owner", {}).get(ptype))
 
 
 def get_run_permission_query_conditions(user: str | None = None) -> str:

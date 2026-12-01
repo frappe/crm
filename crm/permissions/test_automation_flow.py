@@ -6,6 +6,7 @@ from frappe.tests import IntegrationTestCase
 
 from crm.automation.actions import SendEmailToRecord
 from crm.install import add_automation_flow_permissions
+from crm.permissions.automation_flow import check_step_permissions
 
 
 def make_user(email, role):
@@ -91,6 +92,25 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 		self.assertEqual(
 			SendEmailToRecord()._sender({"sender": "Administrator"}, {"rule": flow}), "Administrator"
 		)
+
+	def test_sales_manager_cannot_build_a_flow_on_a_doctype_they_cannot_read(self):
+		frappe.set_user(self.manager)
+		flow = new_flow()
+		flow.document_type = "Server Script"
+		with self.assertRaises(frappe.PermissionError):
+			flow.insert()
+
+	def test_sales_manager_cannot_add_a_script_step(self):
+		frappe.set_user(self.manager)
+		flow = new_flow(actions=[step("RunScript", {"server_script": "anything"})])
+		with self.assertRaises(frappe.PermissionError):
+			check_step_permissions(flow)
+
+	def test_sales_manager_cannot_add_a_step_that_creates_a_flow(self):
+		frappe.set_user(self.manager)
+		create_flow = step("CreateDocument", {"doctype": "Automation Flow", "values": {"title": "x"}})
+		with self.assertRaises(frappe.PermissionError):
+			new_flow(actions=[create_flow]).insert()
 
 	def test_sales_manager_can_add_step_within_own_permissions(self):
 		frappe.set_user(self.manager)
