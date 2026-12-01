@@ -3762,110 +3762,110 @@ msgstr "Arricchito dal sito web"
 #: frontend/src/components/EnrichFromWebsite.vue:119
 #: frontend/src/components/EnrichFromWebsite.vue:121
 msgid "Enriching…"
-msgstr ""
+msgstr "Arricchimento in corso…"
 
 #: frontend/src/components/Settings/Settings.vue:218
 msgid "Enrichment"
-msgstr ""
+msgstr "Arricchimento"
 
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.js:47
 #: crm/public/js/domain_enrichment.js:60
 msgid "Enrichment Failed"
-msgstr ""
+msgstr "Arricchimento non riuscito"
 
 #: frontend/src/components/Settings/Enrichment/EnrichmentSettings.vue:6
 msgid "Enrichment Settings"
-msgstr ""
+msgstr "Impostazioni di arricchimento"
 
 #: crm/public/js/domain_enrichment.js:52
 msgid "Enrichment complete"
-msgstr ""
+msgstr "Arricchimento completato"
 
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.js:40
 msgid "Enrichment complete — a new run was created"
-msgstr ""
+msgstr "Arricchimento completato: è stata creata una nuova esecuzione"
 
 #: frontend/src/components/EnrichFromWebsite.vue:240
 #: frontend/src/components/EnrichFromWebsite.vue:263
 msgid "Enrichment failed."
-msgstr ""
+msgstr "Arricchimento non riuscito."
 
 #: crm/domain_enrichment/tasks.py:284
 msgid "Enrichment failed. Check the error log."
-msgstr ""
+msgstr "Arricchimento non riuscito. Controlla il log errori."
 
 #: crm/domain_enrichment/api.py:46
 #, python-brace-format
 msgid "Enrichment is not enabled for {0}."
-msgstr ""
+msgstr "L'arricchimento non è abilitato per {0}."
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:7
 msgid "Enrichment is off. These rules apply once it is turned on."
-msgstr ""
+msgstr "L'arricchimento è disattivato. Queste regole si applicheranno quando verrà attivato."
 
 #: crm/domain_enrichment/api.py:158
 msgid "Enrichment is still running for this record. Try again once it finishes."
-msgstr ""
+msgstr "L'arricchimento è ancora in corso per questo record. Riprova quando sarà terminato."
 
 #: frontend/src/components/EnrichFromWebsite.vue:193
 msgid "Enrichment successful"
-msgstr ""
+msgstr "Arricchimento riuscito"
 
 #: frontend/src/components/EnrichFromWebsite.vue:411
 msgid "Enrichment undone"
-msgstr ""
+msgstr "Arricchimento annullato"
 
 #: frontend/src/components/Settings/DashboardSettings.vue:158
 msgid "Enter Access Key"
-msgstr ""
+msgstr "Inserisci la chiave di accesso"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:96
 msgid "Enter Access Token"
-msgstr ""
+msgstr "Inserisci il token di accesso"
 
 #: frontend/src/components/Settings/BrandSettings.vue:41
 msgid "Enter Brand Name"
-msgstr ""
+msgstr "Inserisci il nome del brand"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:115
 msgid "Enter Exotel Number"
-msgstr ""
+msgstr "Inserisci il numero Exotel"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:146
 msgid "Enter Personal Mobile Number"
-msgstr ""
+msgstr "Inserisci il numero di cellulare personale"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:79
 msgid "Enter Source Name"
-msgstr ""
+msgstr "Inserisci il nome della sorgente"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:84
 msgid "Enter Twilio Number"
-msgstr ""
+msgstr "Inserisci il numero Twilio"
 
 #: frontend/src/components/Filter.vue:675
 msgid "Enter Value"
-msgstr ""
+msgstr "Inserisci un valore"
 
 #: frontend/src/components/FieldLayout/Field.vue:327
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:88
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:119
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:150
 msgid "Enter a valid phone number"
-msgstr ""
+msgstr "Inserisci un numero di telefono valido"
 
 #: frontend/src/components/Settings/LeadSyncing/leadSyncSourceConfig.js:31
 msgid "Enter your Facebook Access Token"
-msgstr ""
+msgstr "Inserisci il tuo token di accesso Facebook"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:136
 msgid "Enter your personal mobile number used by Exotel to make calls"
-msgstr ""
+msgstr "Inserisci il tuo numero di cellulare personale usato da Exotel per fare le chiamate"
 
 #: frontend/src/components/FieldLayout/Field.vue:665
 #, python-brace-format
 msgid "Enter {0}"
-msgstr ""
+msgstr "Inserisci {0}"
 
 #: frontend/src/components/Filter.vue:67 frontend/src/components/Filter.vue:101
 #: frontend/src/components/Filter.vue:308
@@ -3890,25 +3890,25 @@ msgstr "Si è verificato un errore"
 #: frontend/src/components/FilesUploader/FilesUploader.vue:192
 #: frontend/src/components/FilesUploader/FilesUploader.vue:215
 msgid "Error Uploading File"
-msgstr ""
+msgstr "Errore nel caricamento del file"
 
 #: frontend/src/components/Modals/ConvertToDealModal.vue:171
 #, python-brace-format
 msgid "Error converting to deal: {0}"
-msgstr ""
+msgstr "Errore nella conversione in trattativa: {0}"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:301
 msgid "Error creating lead sync source"
-msgstr ""
+msgstr "Errore nella creazione della sorgente di sincronizzazione lead"
 
 #: frontend/src/components/Modals/CallLogDetailModal.vue:392
 #, python-brace-format
 msgid "Error creating lead: {0}"
-msgstr ""
+msgstr "Errore nella creazione del lead: {0}"
 
 #: frontend/src/pages/Lead.vue:361 frontend/src/pages/MobileDeal.vue:372
 msgid "Error occurred"
-msgstr ""
+msgstr "Si è verificato un errore"
 
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:139
 msgid "Error syncing lead"
@@ -3916,11 +3916,11 @@ msgstr "Errore durante la sincronizzazione del lead"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:393
 msgid "Error syncing leads"
-msgstr ""
+msgstr "Errore nella sincronizzazione dei lead"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:282
 msgid "Error updating lead sync source"
-msgstr ""
+msgstr "Errore nell'aggiornamento della sorgente di sincronizzazione lead"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationInspector.vue:39
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationInspector.vue:156
@@ -3934,37 +3934,37 @@ msgstr "Notifiche evento"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowSteps.js:29
 msgid "Event happened"
-msgstr ""
+msgstr "Evento avvenuto"
 
 #. Option for the 'Background Sync Frequency' (Select) field in DocType 'Lead
 #. Sync Source'
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:81
 msgid "Every 10 Minutes"
-msgstr ""
+msgstr "Ogni 10 minuti"
 
 #. Option for the 'Background Sync Frequency' (Select) field in DocType 'Lead
 #. Sync Source'
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:81
 msgid "Every 15 Minutes"
-msgstr ""
+msgstr "Ogni 15 minuti"
 
 #. Option for the 'Background Sync Frequency' (Select) field in DocType 'Lead
 #. Sync Source'
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:81
 msgid "Every 5 Minutes"
-msgstr ""
+msgstr "Ogni 5 minuti"
 
 #. Option for the 'Timeline Timestamp Format' (Select) field in DocType 'FCRM
 #. Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:205
 #: frontend/src/components/Settings/GeneralSettings.vue:140
 msgid "Exact"
-msgstr ""
+msgstr "Esatta"
 
 #: frontend/src/components/ViewControls.vue:326
 #: frontend/src/components/ViewControls.vue:334
 msgid "Excel"
-msgstr ""
+msgstr "Excel"
 
 #. Label of the exchange_rate (Float) field in DocType 'CRM Deal'
 #. Label of the exchange_rate (Float) field in DocType 'CRM Organization'
@@ -3978,7 +3978,7 @@ msgstr "Tasso di cambio"
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:111
 #: frontend/src/components/Settings/DashboardSettings.vue:97
 msgid "Exchange Rate Provider"
-msgstr ""
+msgstr "Provider del tasso di cambio"
 
 #. Option for the 'Telephony Medium' (Select) field in DocType 'CRM Call Log'
 #. Option for the 'Default Medium' (Select) field in DocType 'CRM Telephony
@@ -3989,34 +3989,34 @@ msgstr ""
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:52
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:198
 msgid "Exotel"
-msgstr ""
+msgstr "Exotel"
 
 #: crm/integrations/exotel/handler.py:124
 msgid "Exotel Exception"
-msgstr ""
+msgstr "Eccezione Exotel"
 
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:108
 msgid "Exotel Integration Disabled"
-msgstr ""
+msgstr "Integrazione Exotel disabilitata"
 
 #. Label of the exotel_number (Data) field in DocType 'CRM Telephony Agent'
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:57
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:105
 msgid "Exotel Number"
-msgstr ""
+msgstr "Numero Exotel"
 
 #: crm/integrations/exotel/handler.py:94
 msgid "Exotel Number Missing"
-msgstr ""
+msgstr "Numero Exotel mancante"
 
 #: crm/integrations/exotel/handler.py:98
 #, python-brace-format
 msgid "Exotel Number {0} is not valid"
-msgstr ""
+msgstr "Il numero Exotel {0} non è valido"
 
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:8
 msgid "Exotel Settings"
-msgstr ""
+msgstr "Impostazioni Exotel"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:141
 msgid "Expand"
@@ -4025,20 +4025,20 @@ msgstr "Espandi"
 #. Label of the expected_closure_date (Date) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:442
 msgid "Expected Closure Date"
-msgstr ""
+msgstr "Data di chiusura prevista"
 
 #. Label of the expected_deal_value (Currency) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:435
 msgid "Expected Deal Value"
-msgstr ""
+msgstr "Valore atteso della trattativa"
 
 #: crm/fcrm/doctype/crm_deal/crm_deal.py:280
 msgid "Expected closure date is required."
-msgstr ""
+msgstr "La data di chiusura prevista è obbligatoria."
 
 #: crm/fcrm/doctype/crm_deal/crm_deal.py:278
 msgid "Expected deal value is required."
-msgstr ""
+msgstr "Il valore atteso della trattativa è obbligatorio."
 
 #. Option for the 'Status' (Select) field in DocType 'CRM Invitation'
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:54
@@ -4057,7 +4057,7 @@ msgstr "Tipo di esportazione"
 #: frontend/src/components/ViewControls.vue:340
 #, python-brace-format
 msgid "Export all {0} record(s)"
-msgstr ""
+msgstr "Esporta tutti i {0} record"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowConditionEditor.vue:68
 msgid "Expression"
@@ -4065,21 +4065,21 @@ msgstr "Espressione"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationInspector.vue:86
 msgid "Extra check that must also pass; use Expression for Python logic."
-msgstr ""
+msgstr "Controllo aggiuntivo che deve essere superato; usa Espressione per la logica Python."
 
 #. Name of a DocType
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:80
 msgid "FCRM Note"
-msgstr ""
+msgstr "Nota FCRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:230
 msgid "FCRM Settings"
-msgstr ""
+msgstr "Impostazioni FCRM"
 
 #: frontend/src/components/EmailEditor.vue:16
 msgid "FROM"
-msgstr ""
+msgstr "DA"
 
 #. Label of the facebook (Data) field in DocType 'CRM Deal'
 #. Label of the facebook (Data) field in DocType 'CRM Lead'
@@ -4094,40 +4094,40 @@ msgstr ""
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:27
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:70
 msgid "Facebook"
-msgstr ""
+msgstr "Facebook"
 
 #. Label of the facebook_form_id (Data) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:388
 msgid "Facebook Form ID"
-msgstr ""
+msgstr "ID modulo Facebook"
 
 #. Name of a DocType
 #. Label of the facebook_lead_form (Link) field in DocType 'Lead Sync Source'
 #: crm/lead_syncing/doctype/facebook_lead_form/facebook_lead_form.json:58
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:56
 msgid "Facebook Lead Form"
-msgstr ""
+msgstr "Modulo Facebook Lead"
 
 #. Name of a DocType
 #: crm/lead_syncing/doctype/facebook_lead_form_question/facebook_lead_form_question.json:59
 msgid "Facebook Lead Form Question"
-msgstr ""
+msgstr "Domanda del modulo Facebook Lead"
 
 #. Label of the facebook_lead_id (Data) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:378
 msgid "Facebook Lead ID"
-msgstr ""
+msgstr "ID lead Facebook"
 
 #. Name of a DocType
 #. Label of the facebook_page (Link) field in DocType 'Lead Sync Source'
 #: crm/lead_syncing/doctype/facebook_page/facebook_page.json:59
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:50
 msgid "Facebook Page"
-msgstr ""
+msgstr "Pagina Facebook"
 
 #: frontend/src/pages/PersonaForm.vue:81
 msgid "Facebook/Instagram Ads"
-msgstr ""
+msgstr "Annunci Facebook/Instagram"
 
 #. Option for the 'Status' (Select) field in DocType 'CRM Enrichment Run'
 #. Option for the 'Status' (Select) field in DocType 'CRM Call Log'
@@ -4147,45 +4147,45 @@ msgstr "Fallito"
 #. Name of a DocType
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.json:69
 msgid "Failed Lead Sync Log"
-msgstr ""
+msgstr "Registro sincronizzazioni lead non riuscite"
 
 #: frontend/src/components/Modals/AddExistingUserModal.vue:113
 msgid "Failed to Add Users"
-msgstr ""
+msgstr "Impossibile aggiungere gli utenti"
 
 #: crm/integrations/twilio/api.py:180
 msgid "Failed to capture Twilio recording"
-msgstr ""
+msgstr "Impossibile acquisire la registrazione Twilio"
 
 #: frontend/src/components/Settings/EmailAdd.vue:149
 msgid "Failed to create email account: invalid credentials"
-msgstr ""
+msgstr "Impossibile creare l'account e-mail: credenziali non valide"
 
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:181
 msgid "Failed to create template"
-msgstr ""
+msgstr "Impossibile creare il modello"
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:190
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:219
 msgid "Failed to delete account"
-msgstr ""
+msgstr "Impossibile eliminare l'account"
 
 #: frontend/src/components/Activities/CommentArea.vue:144
 msgid "Failed to delete comment"
-msgstr ""
+msgstr "Impossibile eliminare il commento"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:178
 msgid "Failed to delete lead sync source"
-msgstr ""
+msgstr "Impossibile eliminare la sorgente di sincronizzazione lead"
 
 #: frontend/src/components/Activities/NoteArea.vue:117
 msgid "Failed to delete note"
-msgstr ""
+msgstr "Impossibile eliminare la nota"
 
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:217
 #: frontend/src/components/Settings/WhatsAppTemplateList.vue:181
 msgid "Failed to delete template"
-msgstr ""
+msgstr "Impossibile eliminare il modello"
 
 #: crm/api/exchange_rate.py:156
 #, python-brace-format
@@ -4194,43 +4194,43 @@ msgstr "Impossibile recuperare il tasso di cambio da {0} a {1} in data {2}. Cont
 
 #: frontend/src/components/Activities/Activities.vue:688
 msgid "Failed to load activities"
-msgstr ""
+msgstr "Impossibile caricare le attività"
 
 #: frontend/src/components/Modals/FieldLayoutDialog.vue:173
 msgid "Failed to load fields layout"
-msgstr ""
+msgstr "Impossibile caricare il layout dei campi"
 
 #: frontend/src/data/script.js:151
 #, python-brace-format
 msgid "Failed to load file-based form controller: {0}"
-msgstr ""
+msgstr "Impossibile caricare il controller del modulo basato su file: {0}"
 
 #: frontend/src/data/script.js:169
 #, python-brace-format
 msgid "Failed to load form controller: {0}"
-msgstr ""
+msgstr "Impossibile caricare il controller del modulo: {0}"
 
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:233
 msgid "Failed to rename template"
-msgstr ""
+msgstr "Impossibile rinominare il modello"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:169
 #: frontend/src/components/Settings/ERPNextSettings.vue:510
 msgid "Failed to save settings"
-msgstr ""
+msgstr "Impossibile salvare le impostazioni"
 
 #: frontend/src/components/Settings/WhatsAppTemplatePage.vue:88
 msgid "Failed to save template"
-msgstr ""
+msgstr "Impossibile salvare il modello"
 
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:265
 #, python-brace-format
 msgid "Failed to save workday: {0}"
-msgstr ""
+msgstr "Impossibile salvare il giorno lavorativo: {0}"
 
 #: frontend/src/components/CommunicationArea.vue:366
 msgid "Failed to send comment!"
-msgstr ""
+msgstr "Impossibile inviare il commento!"
 
 #: frontend/src/components/CommunicationArea.vue:344
 msgid "Failed to send email!"
@@ -4238,31 +4238,31 @@ msgstr "Invio dell'email non riuscito!"
 
 #: frontend/src/components/Activities/Activities.vue:37
 msgid "Failed to send message"
-msgstr ""
+msgstr "Impossibile inviare il messaggio"
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:179
 msgid "Failed to set default account"
-msgstr ""
+msgstr "Impossibile impostare l'account predefinito"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:501
 msgid "Failed to start sync"
-msgstr ""
+msgstr "Impossibile avviare la sincronizzazione"
 
 #: crm/integrations/twilio/api.py:207
 msgid "Failed to update Twilio call status"
-msgstr ""
+msgstr "Impossibile aggiornare lo stato della chiamata Twilio"
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:239
 msgid "Failed to update account"
-msgstr ""
+msgstr "Impossibile aggiornare l'account"
 
 #: frontend/src/components/Activities/CommentArea.vue:130
 msgid "Failed to update comment"
-msgstr ""
+msgstr "Impossibile aggiornare il commento"
 
 #: frontend/src/components/Settings/EmailEdit.vue:218
 msgid "Failed to update email account: invalid credentials"
-msgstr ""
+msgstr "Impossibile aggiornare l'account e-mail: credenziali non valide"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:106
 msgid "Failed to update password"
@@ -4270,16 +4270,16 @@ msgstr "Impossibile aggiornare la password"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:294
 msgid "Failed to update setting"
-msgstr ""
+msgstr "Impossibile aggiornare l'impostazione"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:163
 msgid "Failed to update source"
-msgstr ""
+msgstr "Impossibile aggiornare la sorgente"
 
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:199
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:202
 msgid "Failed to update template"
-msgstr ""
+msgstr "Impossibile aggiornare il modello"
 
 #. Option for the 'Type' (Select) field in DocType 'Failed Lead Sync Log'
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.json:24
@@ -4288,17 +4288,17 @@ msgstr "Errore"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:211
 msgid "Failure Logs"
-msgstr ""
+msgstr "Registri degli errori"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowSteps.js:30
 msgid "False"
-msgstr ""
+msgstr "Falso"
 
 #. Label of the favicon (Attach) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:80
 #: frontend/src/components/Settings/BrandSettings.vue:97
 msgid "Favicon"
-msgstr ""
+msgstr "Favicon"
 
 #: frontend/src/components/ConditionsFilter/CFCondition.vue:43
 #: frontend/src/components/Modals/EditValueModal.vue:5
@@ -4307,16 +4307,16 @@ msgstr "Campo"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:72
 msgid "Field Values"
-msgstr ""
+msgstr "Valori dei campi"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:40
 msgid "Field value changes"
-msgstr ""
+msgstr "Modifiche dei valori dei campi"
 
 #. Description of the 'Changes' (Table) field in DocType 'CRM Enrichment Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:162
 msgid "Field values this run wrote to the reference record, kept so the run can be undone."
-msgstr ""
+msgstr "Valori dei campi scritti da questa esecuzione nel record di riferimento, conservati per poter annullare l'esecuzione."
 
 #. Label of the fieldname (Data) field in DocType 'CRM Enrichment Run Change'
 #: crm/domain_enrichment/doctype/crm_enrichment_run_change/crm_enrichment_run_change.json:18
@@ -4326,13 +4326,13 @@ msgstr "Nome campo"
 #: frontend/src/components/Controls/GridFieldsEditorModal.vue:19
 #: frontend/src/components/Kanban/KanbanSettings.vue:47
 msgid "Fields Order"
-msgstr ""
+msgstr "Ordine dei campi"
 
 #. Description of the 'Group By Settings' (Code) field in DocType 'CRM View
 #. Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:56
 msgid "Fields to group the list by, with the counts and totals shown for each group"
-msgstr ""
+msgstr "Campi per raggruppare l'elenco, con i conteggi e i totali mostrati per ogni gruppo"
 
 #: frontend/src/components/FilesUploader/FilesUploaderArea.vue:325
 #, python-brace-format
@@ -4342,33 +4342,33 @@ msgstr "Il file \"{0}\" è stato ignorato a causa di un tipo di file non valido"
 #: frontend/src/components/FilesUploader/FilesUploaderArea.vue:346
 #, python-brace-format
 msgid "File \"{0}\" was skipped because only {1} uploads are allowed"
-msgstr ""
+msgstr "Il file \"{0}\" è stato saltato perché sono consentiti solo {1} caricamenti"
 
 #: frontend/src/components/FilesUploader/FilesUploaderArea.vue:351
 #, python-brace-format
 msgid "File \"{0}\" was skipped because only {1} uploads are allowed for DocType \"{2}\""
-msgstr ""
+msgstr "Il file \"{0}\" è stato saltato perché sono consentiti solo {1} caricamenti per il DocType \"{2}\""
 
 #. Option for the 'Write Policy' (Select) field in DocType 'CRM Enrichment
 #. Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:70
 msgid "Fill if empty"
-msgstr ""
+msgstr "Compila se vuoto"
 
 #. Description of the 'Write Policy' (Select) field in DocType 'CRM Enrichment
 #. Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:66
 msgid "Fill if empty: only write when the field is blank. Always refresh: overwrite on every run (for fully enrichment-derived fields). Override defaults: write even when the current value is a known default (see Default Values)."
-msgstr ""
+msgstr "Compila se vuoto: scrive solo quando il campo è vuoto. Aggiorna sempre: sovrascrive a ogni esecuzione (per i campi interamente derivati dall'arricchimento). Sovrascrivi predefiniti: scrive anche quando il valore attuale è un valore predefinito noto (vedi Valori predefiniti)."
 
 #: frontend/src/components/Settings/Enrichment/GeneralTab.vue:10
 msgid "Fill in company details on Leads, Deals and Organizations from their website."
-msgstr ""
+msgstr "Compila i dettagli dell'azienda su Lead, Trattative e Aziende a partire dal loro sito web."
 
 #: frontend/src/components/EnrichFromWebsite.vue:196
 #, python-brace-format
 msgid "Filled: {0}"
-msgstr ""
+msgstr "Compilati: {0}"
 
 #: frontend/src/components/Filter.vue:6
 msgid "Filter"
@@ -4389,7 +4389,7 @@ msgstr "Termina"
 #. Label of the finished_on (Datetime) field in DocType 'CRM Enrichment Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:88
 msgid "Finished On"
-msgstr ""
+msgstr "Terminato il"
 
 #. Label of the first_name (Data) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:99
@@ -4403,7 +4403,7 @@ msgstr "Nome"
 
 #: frontend/src/components/Modals/LeadModal.vue:134
 msgid "First Name is mandatory"
-msgstr ""
+msgstr "Il nome è obbligatorio"
 
 #. Label of the first_responded_on (Datetime) field in DocType 'CRM Deal'
 #. Label of the first_responded_on (Datetime) field in DocType 'CRM Lead'
@@ -4423,7 +4423,7 @@ msgstr "Prima risposta in scadenza"
 #. Level Priority'
 #: crm/fcrm/doctype/crm_service_level_priority/crm_service_level_priority.json:36
 msgid "First Response TIme"
-msgstr ""
+msgstr "Tempo di prima risposta"
 
 #. Label of the first_response_time (Duration) field in DocType 'CRM Deal'
 #. Label of the first_response_time (Duration) field in DocType 'CRM Lead'
@@ -4437,11 +4437,11 @@ msgstr "Tempo di prima risposta"
 #. Label of the first_name (Data) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:333
 msgid "First name"
-msgstr ""
+msgstr "Nome"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:67
 msgid "Fit entire flow"
-msgstr ""
+msgstr "Adatta l'intero flusso"
 
 #: frontend/src/components/Settings/Enrichment/EnrichmentSettings.vue:218
 msgid "Fix the highlighted fields before saving"
