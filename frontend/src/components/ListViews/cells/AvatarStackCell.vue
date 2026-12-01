@@ -2,8 +2,9 @@
   <span v-if="people.length" class="flex min-w-0 items-center gap-1">
     <span class="isolate flex shrink-0 -space-x-1.5">
       <Tooltip v-for="person in visible" :key="person.id" :text="person.name">
-        <Avatar
+        <UserAvatar
           class="ring-2 ring-outline-base transition hover:z-10 hover:scale-110"
+          :user="person.id"
           :label="person.name"
           :image="person.image"
           size="sm"
@@ -24,8 +25,9 @@
 </template>
 
 <script setup>
+import UserAvatar from '@/components/UserAvatar.vue'
 import { usersStore } from '@/stores/users'
-import { Avatar, Tooltip } from 'frappe-ui'
+import { Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
 const MAX_AVATARS = 3

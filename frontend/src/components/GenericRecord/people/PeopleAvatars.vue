@@ -12,9 +12,10 @@
         >
           <span class="size-3" :class="person.icon" aria-hidden="true" />
         </span>
-        <Avatar
+        <UserAvatar
           v-else
           class="ring-2 ring-outline-base"
+          :user="person.id"
           :label="person.name"
           :image="person.image"
           size="sm"
@@ -34,7 +35,8 @@
 </template>
 
 <script setup>
-import { Avatar, Tooltip } from 'frappe-ui'
+import UserAvatar from '@/components/UserAvatar.vue'
+import { Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
 const MAX_AVATARS = 3
