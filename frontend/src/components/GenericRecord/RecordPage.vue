@@ -342,6 +342,7 @@ import {
   ref,
   useTemplateRef,
   watch,
+  watchEffect,
 } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -355,10 +356,14 @@ const { doctype, name } = props
 
 const { doctypeMeta: meta } = getMeta(doctype)
 // the error page says what went wrong; a toast would repeat it
-const { document, permissions, scripts } = useDocument(doctype, name, {
-  checkModified: true,
-  toastLoadErrors: false,
-})
+const { document, permissions, scripts, hasNoScripts } = useDocument(
+  doctype,
+  name,
+  {
+    checkModified: true,
+    toastLoadErrors: false,
+  },
+)
 // a record cached from an earlier visit missed saves made since
 if (document.doc && !document.isDirty) document.reload()
 const { lockReason } = useRecordLocks(document, meta, permissions)
@@ -413,9 +418,16 @@ const scriptsWait = setTimeout(
   SCRIPTS_WAIT_MS,
 )
 onBeforeUnmount(() => clearTimeout(scriptsWait))
-const areTabsReady = computed(
-  () => Boolean(document.scriptsLoaded) || hasWaitedForScripts.value,
-)
+// with no script to add or move a tab, a cached record opens its tabs at once;
+// once shown they stay, even if a script turns up in the refreshed list
+const areTabsReady = ref(false)
+watchEffect(() => {
+  const isReady =
+    Boolean(document.scriptsLoaded) ||
+    hasNoScripts.value ||
+    hasWaitedForScripts.value
+  if (isReady) areTabsReady.value = true
+})
 // the first tab, Details on a desktop unless a script's tabOrder moved another
 // ahead, until the user picks one; a desktop comes back to the tab it left
 const tabsRef = useTemplateRef('tabsRef')
