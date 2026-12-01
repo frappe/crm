@@ -22,6 +22,11 @@ const SETTINGS = {
       check: isList,
     },
     quickActions: { store: 'quickActions', initial: emptyList, check: isList },
+    panelSectionOrder: {
+      store: 'panelSectionOrder',
+      initial: emptyList,
+      check: isList,
+    },
   },
   List: {
     header,

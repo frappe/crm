@@ -3,7 +3,7 @@
 <template>
   <section
     v-if="!isLoaded || rows.length"
-    class="border-b"
+    class="-mx-4 -my-3 border-b"
     :class="{ 'pb-2.5': isOpen }"
   >
     <div
@@ -87,6 +87,9 @@ import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { Skeleton, createResource } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+
+// a panel section gets the record's doc and section too; it reads only these
+defineOptions({ inheritAttrs: false })
 
 const props = defineProps({
   doctype: { type: String, required: true },

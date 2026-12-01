@@ -224,22 +224,11 @@
         :actions="quickActions"
         :sections="sections.data ? savedPanelSections : null"
         :getScriptProps="getScriptProps"
-        :connectionsPosition="getConnectionsPosition(document.panelSections)"
         @run="runQuickAction"
         @setImage="(url) => saveField(meta.image_field, url)"
         @reloadSections="sections.reload()"
         @peopleChanged="timeline.reload()"
       >
-        <template v-if="hasConnectionsSection" #connections>
-          <ConnectionsSection
-            :doctype="doctype"
-            :name="name"
-            :title="title"
-            :groups="linkedRecords.data ? connections : null"
-            :hiddenDoctypes="linkedListDoctypes"
-            @changed="refreshRelated"
-          />
-        </template>
       </RecordPanel>
     </div>
   </div>
@@ -331,9 +320,8 @@ import {
   getLinkedListDoctypes,
   getPanelLinkedListTabs,
   isPanelSectionOn,
-  getConnectionsPosition,
   mergePanelSections,
-  orderTabs,
+  orderByName,
   runScriptQuickAction,
   splitHeaderItems,
   toLinkedListTab,
@@ -362,6 +350,7 @@ import {
 } from 'frappe-ui'
 import {
   computed,
+  markRaw,
   onBeforeUnmount,
   onMounted,
   readonly,
@@ -497,7 +486,7 @@ const tabs = computed(() => {
     withIconLeft(toLinkedListTab(tab, LinkedListTab, name)),
   )
   const merged = mergeFormTabs(builtIn, scriptTabs)
-  return orderTabs(merged, document.tabOrder).map((tab) => ({
+  return orderByName(merged, document.tabOrder).map((tab) => ({
     ...tab,
     count: getTabCount(tab),
   }))
@@ -569,14 +558,35 @@ const panelSections = computed(() =>
   ),
 )
 // a desktop shows fields only from a saved Side Panel layout; a phone's
-// Details sheet still leads with the default ones
+// Details sheet still leads with the default ones. Connections comes first
+// unless a script's panelSectionOrder moves it.
 const savedPanelSections = computed(() =>
-  mergePanelSections(
-    (sections.data || []).filter((section) => !section.is_default),
-    document.panelSections,
-    { linkedListComponent: LinkedListPanel, docname: name },
-  ).map(toLinkedListPanel),
+  orderByName(
+    mergePanelSections(
+      [
+        ...(hasConnectionsSection.value ? [connectionsSection.value] : []),
+        ...(sections.data || []).filter((section) => !section.is_default),
+      ],
+      document.panelSections,
+      { linkedListComponent: LinkedListPanel, docname: name },
+    ).map(toLinkedListPanel),
+    document.panelSectionOrder,
+  ),
 )
+
+// ConnectionsSection draws its own header, as a linkedList section does
+const connectionsSection = computed(() => ({
+  name: 'connections',
+  label: '',
+  component: markRaw(ConnectionsSection),
+  props: {
+    name,
+    title: title.value,
+    groups: linkedRecords.data ? connections.value : null,
+    hiddenDoctypes: linkedListDoctypes.value,
+    onChanged: refreshRelated,
+  },
+}))
 
 // a linkedList section draws its own header, with its count and +; contact
 // rows need fields a Contact list view may not show

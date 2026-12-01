@@ -11,10 +11,9 @@ import {
   getPanelLinkedListTabs,
   getHeaderActionGroups,
   getRowActionOptions,
-  getConnectionsPosition,
   isPanelSectionOn,
   mergePanelSections,
-  orderTabs,
+  orderByName,
   runScriptQuickAction,
   splitHeaderItems,
   toLinkedListTab,
@@ -22,7 +21,7 @@ import {
 
 const Panel = { name: 'Panel' }
 
-describe('orderTabs', () => {
+describe('orderByName', () => {
   const tabs = [
     { value: 'activity', name: 'Activity' },
     { value: 'emails', name: 'Emails' },
@@ -31,17 +30,17 @@ describe('orderTabs', () => {
   ]
 
   it('moves the named tabs to the front, in order', () => {
-    const order = orderTabs(tabs, ['Deals', 'details']).map((t) => t.value)
+    const order = orderByName(tabs, ['Deals', 'details']).map((t) => t.value)
     expect(order).toEqual(['deals', 'details', 'activity', 'emails'])
   })
 
   it('skips unknown names and keeps the rest', () => {
-    const order = orderTabs(tabs, ['nope', 'emails']).map((t) => t.value)
+    const order = orderByName(tabs, ['nope', 'emails']).map((t) => t.value)
     expect(order).toEqual(['emails', 'activity', 'details', 'deals'])
   })
 
   it('keeps the order with none given', () => {
-    expect(orderTabs(tabs)).toEqual(tabs)
+    expect(orderByName(tabs)).toEqual(tabs)
   })
 })
 
@@ -108,6 +107,22 @@ describe('toLinkedListTab', () => {
     expect(canAddExisting(linkedList)).toBe(false)
     expect(canAddExisting({ ...linkedList, childDoctype: '' })).toBe(true)
     expect(canAddExisting(null)).toBe(false)
+  })
+})
+
+describe('orderByName for panel sections', () => {
+  it('moves the named sections to the front by name', () => {
+    const sections = [
+      { name: 'connections' },
+      { name: 'details_section' },
+      { name: 'contacts' },
+    ]
+    const order = orderByName(sections, ['contacts', 'details_section'])
+    expect(order.map((s) => s.name)).toEqual([
+      'contacts',
+      'details_section',
+      'connections',
+    ])
   })
 })
 
@@ -182,46 +197,11 @@ describe('mergePanelSections', () => {
     expect(merged[2].opened).toBe(true)
   })
 
-  it('adds a section with position start before the layout ones', () => {
-    const merged = mergePanelSections(sections, [
-      { name: 'score', component: Panel },
-      { name: 'contacts', component: Panel, position: 'start' },
-      { name: 'deals', component: Panel, position: 'start' },
-    ])
-    expect(merged.map((s) => s.name)).toEqual([
-      'contacts',
-      'deals',
-      'details',
-      'contact',
-      'score',
-    ])
-  })
-
-  it('leaves connections to the page, with no warning', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const merged = mergePanelSections(sections, [
-      { name: 'connections', position: 'end' },
-    ])
-    expect(merged).toEqual(sections)
-    expect(warn).not.toHaveBeenCalled()
-    warn.mockRestore()
-  })
-
   it('skips an item without a name or component', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(mergePanelSections(sections, [{ name: 'x' }])).toEqual(sections)
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
-  })
-})
-
-describe('getConnectionsPosition', () => {
-  it('puts Connections first unless a script moves it to the end', () => {
-    expect(getConnectionsPosition()).toBe('start')
-    expect(getConnectionsPosition([{ name: 'contacts' }])).toBe('start')
-    expect(
-      getConnectionsPosition([{ name: 'connections', position: 'end' }]),
-    ).toBe('end')
   })
 })
 

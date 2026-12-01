@@ -40,7 +40,8 @@ export class Contact {
       { name: 'Connections', condition: false },
     ]
     this.tabOrder = ['deals']
-    this.panelSections = [{ name: 'connections', position: 'end' }]
+    // details_section is the Details section of Contact's Side Panel layout
+    this.panelSectionOrder = ['details_section', 'connections']
     this.setContactFields()
     this.setFieldProperties('mobile_no', {
       label: 'Mobile Number',

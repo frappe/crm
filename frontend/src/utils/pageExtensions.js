@@ -13,17 +13,18 @@ export function rawComponent(component) {
 }
 
 /**
- * Move the tabs named in `order` (a tab's value or name, any case) to the
- * front, in that order; the rest keep theirs. Unknown names are skipped.
+ * Move the tabs or panel sections named in `order` (an item's value or name,
+ * any case) to the front, in that order; the rest keep theirs. Unknown names
+ * are skipped. As desk v2's `order(names)`.
  */
-export function orderTabs(tabs, order = []) {
-  const keyOf = (tab) => [tab.value, tab.name].map(lower)
+export function orderByName(items, order = []) {
+  const keyOf = (item) => [item.value, item.name].map(lower)
   const first = []
   for (const name of order) {
-    const tab = tabs.find((t) => keyOf(t).includes(lower(name)))
-    if (tab && !first.includes(tab)) first.push(tab)
+    const item = items.find((i) => keyOf(i).includes(lower(name)))
+    if (item && !first.includes(item)) first.push(item)
   }
-  return [...first, ...tabs.filter((tab) => !first.includes(tab))]
+  return [...first, ...items.filter((item) => !first.includes(item))]
 }
 
 /**
@@ -77,10 +78,9 @@ export function toLinkedListTab(tab, component, docname) {
 /**
  * The Side Panel layout's sections with a script's `panelSections` applied: a
  * section named like a layout section replaces it in place, any other is added
- * after them, or before them with `position: 'start'`. An item needs a `name`
- * and a `component`, or a `linkedList` (as a tab's), drawn by
- * `linkedListComponent` for record `docname`. An item whose `condition` is not
- * met drops the section of its name. The page draws `connections` itself.
+ * after them. An item needs a `name` and a `component`, or a `linkedList`
+ * (as a tab's), drawn by `linkedListComponent` for record `docname`. An item
+ * whose `condition` is not met drops the section of its name.
  */
 export function mergePanelSections(
   sections = [],
@@ -88,7 +88,6 @@ export function mergePanelSections(
   { linkedListComponent = null, docname = '' } = {},
 ) {
   let merged = [...sections]
-  const atStart = []
   for (const item of panelSections) {
     if (!item?.name) {
       console.warn('CRM Script: a panel section needs a name')
@@ -98,7 +97,6 @@ export function mergePanelSections(
       merged = merged.filter((s) => s.name !== item.name)
       continue
     }
-    if (item.name === CONNECTIONS_SECTION) continue
     const section = toPanelSection(item, linkedListComponent, docname)
     if (!section) {
       console.warn(
@@ -107,21 +105,10 @@ export function mergePanelSections(
       continue
     }
     const index = merged.findIndex((s) => s.name === item.name)
-    if (index !== -1) merged[index] = section
-    else if (item.position === 'start') atStart.push(section)
-    else merged.push(section)
+    if (index === -1) merged.push(section)
+    else merged[index] = section
   }
-  return [...atStart, ...merged]
-}
-
-const CONNECTIONS_SECTION = 'connections'
-
-/** Where a script puts the Connections section: `start` (the default) or `end`. */
-export function getConnectionsPosition(panelSections = []) {
-  const item = (panelSections || []).find(
-    (s) => s?.name === CONNECTIONS_SECTION,
-  )
-  return item?.position === 'end' ? 'end' : 'start'
+  return merged
 }
 
 /** The doctypes a script lists in a `linkedList` tab or panel section it shows. */

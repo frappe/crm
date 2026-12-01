@@ -53,8 +53,8 @@
               :required="
                 Boolean(
                   field.reqd ||
-                    (field.mandatory_depends_on &&
-                      field.mandatory_via_depends_on),
+                  (field.mandatory_depends_on &&
+                    field.mandatory_via_depends_on),
                 )
               "
               :read-only="Boolean(field.read_only)"
@@ -645,10 +645,12 @@ function parsedSection(section, editButtonAdded) {
   }
 
   let isContactSection = section.name == 'contacts_section'
+  // a section with a component draws its own header, so it has no place for the pencil
   section.showEditButton = !(
     isMobileView.value ||
     !isManager() ||
     isContactSection ||
+    Boolean(section.component) ||
     editButtonAdded
   )
 

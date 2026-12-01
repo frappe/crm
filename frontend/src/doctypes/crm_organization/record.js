@@ -44,7 +44,6 @@ export class CRMOrganization {
       {
         name: 'contacts',
         label: __('Contacts'),
-        position: 'start',
         icon: markRaw(ContactsIcon),
         // Contact.company_name is the only tie, so a contact that exists can join
         linkedList: {
@@ -55,6 +54,8 @@ export class CRMOrganization {
         },
       },
     ]
+    // as the Deal page, which shows its contacts first
+    this.panelSectionOrder = ['contacts']
     this.setFieldProperties(
       'address',
       getAddressFieldProperties('CRM Organization', () => this.doc.name),

@@ -78,8 +78,9 @@ describe('Contact record script', () => {
     })
     expect(controller.tabs[1].condition).toBe(false)
     expect(controller.tabOrder).toEqual(['deals'])
-    expect(controller.panelSections).toEqual([
-      { name: 'connections', position: 'end' },
+    expect(controller.panelSectionOrder).toEqual([
+      'details_section',
+      'connections',
     ])
   })
 
