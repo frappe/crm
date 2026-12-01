@@ -24,7 +24,7 @@ msgstr " (Nuovo)"
 
 #: frontend/src/components/Filter.vue:657
 msgid "%John%"
-msgstr ""
+msgstr "%John%"
 
 #: frontend/src/components/Controls/Link.vue:12
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:38
@@ -34,16 +34,16 @@ msgstr "(obbligatorio)"
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:175
 #, python-brace-format
 msgid "+{0} more keyword(s) on this rule"
-msgstr ""
+msgstr "+{0} altre parole chiave in questa regola"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:66
 #, python-brace-format
 msgid "+{0} more pattern(s) on this rule"
-msgstr ""
+msgstr "+{0} altri pattern in questa regola"
 
 #: frontend/src/components/Filter.vue:644
 msgid "01/01/2022 to 01/31/2022"
-msgstr ""
+msgstr "01/01/2022 - 31/01/2022"
 
 #: frontend/src/components/Telephony/TaskPanel.vue:68
 msgid "01/04/2024 11:30 PM"
@@ -132,7 +132,7 @@ msgstr "51-200"
 #. Paragraph text in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:3
 msgid "<b>META</b>"
-msgstr ""
+msgstr "<b>META</b>"
 
 #. Paragraph text in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:3
@@ -142,7 +142,7 @@ msgstr "<b>SCORCIATOIE</b>"
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:96
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:97
 msgid "<p>Dear {{ lead_name }},</p>\\n\\n<p>This is a reminder for the payment of {{ grand_total }}.</p>\\n\\n<p>Thanks,</p>\\n<p>Frappé</p>"
-msgstr ""
+msgstr "<p>Gentile {{ lead_name }},</p>\\n\\n<p>Questo è un promemoria per il pagamento di {{ grand_total }}.</p>\\n\\n<p>Grazie,</p>\\n<p>Frappé</p>"
 
 #. Header text in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:3
@@ -155,7 +155,7 @@ msgstr "<step key>"
 
 #: frontend/src/components/CommunicationArea.vue:101
 msgid "@John, can you please check this?"
-msgstr ""
+msgstr "@John, puoi controllare questo?"
 
 #: crm/fcrm/doctype/crm_lead/crm_lead.py:143
 msgid "A Lead requires either a person's name or an organization's name"
@@ -163,15 +163,15 @@ msgstr "Un Lead richiede il nome di una persona o il nome di un'organizzazione"
 
 #: frontend/src/pages/Deals.vue:231
 msgid "A deal is a sale you are working on. Create one, or convert a lead into a deal once it looks promising."
-msgstr ""
+msgstr "Una trattativa è una vendita su cui stai lavorando. Creane una oppure converti un lead in trattativa quando sembra promettente."
 
 #: frontend/src/pages/Leads.vue:257
 msgid "A lead is someone who might buy from you. Add one yourself, import a list, or capture them from a web form."
-msgstr ""
+msgstr "Un lead è una persona che potrebbe acquistare da te. Aggiungine uno a mano, importa un elenco o acquisiscilo da un modulo web."
 
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.py:49
 msgid "A lead sync source is already enabled for this Facebook Lead Form!"
-msgstr ""
+msgstr "Una sorgente di sincronizzazione lead è già attiva per questo modulo Facebook Lead!"
 
 #: crm/templates/emails/helpdesk_invitation.html:5
 #, python-brace-format
@@ -182,31 +182,31 @@ msgstr "È stato creato un nuovo conto per Lei presso {0}."
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1234
 #, python-brace-format
 msgid "A section can have up to {0} columns"
-msgstr ""
+msgstr "Una sezione può avere fino a {0} colonne"
 
 #. Description of the 'Pattern' (Data) field in DocType 'CRM Enrichment Rule
 #. Pattern'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule_pattern/crm_enrichment_rule_pattern.json:14
 msgid "A substring (default) or a regular expression matched against the rule's match scope."
-msgstr ""
+msgstr "Una sottostringa (predefinito) o un'espressione regolare confrontata con l'ambito di corrispondenza della regola."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFilters.vue:39
 msgid "A trigger runs only when these filters match."
-msgstr ""
+msgstr "Un trigger si attiva solo quando questi filtri corrispondono."
 
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.py:305
 msgid "A valid call log is required."
-msgstr ""
+msgstr "È richiesto un registro chiamata valido."
 
 #: frontend/src/components/Settings/Hierarchy/useDragDrop.js:69
 #, python-brace-format
 msgid "A {0} cannot report to a {1}"
-msgstr ""
+msgstr "{0} non può dipendere da {1}"
 
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.py:78
 #, python-brace-format
 msgid "A {0} rule for {1} already exists"
-msgstr ""
+msgstr "Esiste già una regola {0} per {1}"
 
 #. Label of the api_key (Data) field in DocType 'CRM Exotel Settings'
 #. Label of the api_key (Data) field in DocType 'CRM Twilio Settings'
@@ -233,24 +233,24 @@ msgstr "Segreto API"
 #: crm/fcrm/doctype/crm_exotel_settings/crm_exotel_settings.json:67
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:53
 msgid "API Token"
-msgstr ""
+msgstr "Token API"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:774
 #: frontend/src/components/Settings/emailConfig.js:192
 msgid "API key is required"
-msgstr ""
+msgstr "La chiave API è obbligatoria"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:777
 msgid "API secret is required"
-msgstr ""
+msgstr "Il segreto API è obbligatorio"
 
 #: frontend/src/components/Telephony/TwilioCallUI.vue:88
 msgid "Accept"
-msgstr ""
+msgstr "Accetta"
 
 #: frontend/src/components/Telephony/TwilioCallUI.vue:155
 msgid "Accept Call"
-msgstr ""
+msgstr "Accetta chiamata"
 
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.js:7
 msgid "Accept Invitation"
@@ -259,16 +259,16 @@ msgstr "Accetta l'Invito"
 #. Option for the 'Status' (Select) field in DocType 'CRM Invitation'
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:54
 msgid "Accepted"
-msgstr ""
+msgstr "Accettato"
 
 #. Label of the accepted_at (Datetime) field in DocType 'CRM Invitation'
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:64
 msgid "Accepted At"
-msgstr ""
+msgstr "Accettato il"
 
 #: frontend/src/pages/NotPermitted.vue:7
 msgid "Access Denied"
-msgstr ""
+msgstr "Accesso negato"
 
 #. Label of the access_key (Data) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:124
@@ -292,16 +292,16 @@ msgstr "Token di Accesso"
 
 #: crm/lead_syncing/doctype/lead_sync_source/facebook.py:165
 msgid "Access token is required"
-msgstr ""
+msgstr "Il token di accesso è obbligatorio"
 
 #. Label of the account_id (Data) field in DocType 'Facebook Page'
 #: crm/lead_syncing/doctype/facebook_page/facebook_page.json:30
 msgid "Account ID"
-msgstr ""
+msgstr "ID account"
 
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:91
 msgid "Account Info & Security"
-msgstr ""
+msgstr "Informazioni account e sicurezza"
 
 #: frontend/src/components/Settings/emailConfig.js:13
 msgid "Account Name"
@@ -318,11 +318,11 @@ msgstr "SID dell'Account"
 
 #: frontend/src/components/Settings/WhatsAppAccountPage.vue:60
 msgid "Account created"
-msgstr ""
+msgstr "Account creato"
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:214
 msgid "Account deleted"
-msgstr ""
+msgstr "Account eliminato"
 
 #: frontend/src/components/Settings/emailConfig.js:178
 msgid "Account name is required"
@@ -330,7 +330,7 @@ msgstr "Il nome dell'Account è obbligatorio"
 
 #: frontend/src/components/Settings/WhatsAppAccountPage.vue:63
 msgid "Account updated"
-msgstr ""
+msgstr "Account aggiornato"
 
 #: frontend/src/components/Settings/Settings.vue:182
 #: frontend/src/components/Settings/WhatsAppSettings.vue:100
@@ -339,7 +339,7 @@ msgstr "Contabilità"
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:64
 msgid "Accounts with history can't be deleted. Set it to Inactive instead to stop using it."
-msgstr ""
+msgstr "Gli account con cronologia non possono essere eliminati. Impostalo come Inattivo per smettere di usarlo."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:103
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:217
@@ -351,7 +351,7 @@ msgstr "Azione"
 #: frontend/src/components/Settings/WorkflowAutomations/workflowGraph.js:97
 #, python-brace-format
 msgid "Action on {0}"
-msgstr ""
+msgstr "Azione su {0}"
 
 #: frontend/src/components/CustomActions.vue:79
 #: frontend/src/components/ViewControls.vue:938
@@ -369,7 +369,7 @@ msgstr "Attività"
 #. 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:197
 msgid "Activity Timeline"
-msgstr ""
+msgstr "Cronologia attività"
 
 #: frontend/src/components/Dashboard/AddChartModal.vue:25
 #: frontend/src/components/Modals/AddExistingUserModal.vue:57
@@ -380,24 +380,24 @@ msgstr "Aggiungi"
 #: frontend/src/components/Settings/Hierarchy/HierarchyRow.vue:89
 #, python-brace-format
 msgid "Add ({0})"
-msgstr ""
+msgstr "Aggiungi ({0})"
 
 #: frontend/src/components/Settings/EmailAccountList.vue:19
 #: frontend/src/components/Settings/WhatsAppSettings.vue:43
 msgid "Add Account"
-msgstr ""
+msgstr "Aggiungi account"
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeSearch.vue:8
 msgid "Add Assignee"
-msgstr ""
+msgstr "Aggiungi assegnatario"
 
 #: crm/fcrm/doctype/crm_product/crm_product_list.js:3
 msgid "Add CRM Product"
-msgstr ""
+msgstr "Aggiungi prodotto CRM"
 
 #: frontend/src/components/Dashboard/AddChartModal.vue:2
 msgid "Add Chart"
-msgstr ""
+msgstr "Aggiungi grafico"
 
 #: frontend/src/components/ColumnSettings.vue:68
 #: frontend/src/components/FieldLayoutEditor.vue:564
@@ -416,14 +416,14 @@ msgstr "Aggiungi Colonna"
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFilters.vue:30
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFilters.vue:83
 msgid "Add Condition"
-msgstr ""
+msgstr "Aggiungi condizione"
 
 #: frontend/src/components/ConditionsFilter/CFConditions.vue:83
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRulesSection.vue:71
 #: frontend/src/components/Settings/Sla/SlaAssignmentConditions.vue:69
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFilters.vue:84
 msgid "Add Condition Group"
-msgstr ""
+msgstr "Aggiungi gruppo di condizioni"
 
 #: frontend/src/pages/MobileOrganization.vue:32
 #: frontend/src/pages/Organization.vue:46
@@ -432,7 +432,7 @@ msgstr "Aggiungi contatto"
 
 #: frontend/src/components/Settings/Profile/UserEmailSettings.vue:103
 msgid "Add Email"
-msgstr ""
+msgstr "Aggiungi e-mail"
 
 #: frontend/src/components/Modals/AddExistingUserModal.vue:4
 #: frontend/src/components/Settings/Users.vue:21
@@ -454,15 +454,15 @@ msgstr "Aggiungi Filtro"
 
 #: frontend/src/pages/Contact.vue:382
 msgid "Add Mobile Number..."
-msgstr ""
+msgstr "Aggiungi numero di cellulare..."
 
 #: frontend/src/components/Modals/CallLogDetailModal.vue:22
 msgid "Add Note"
-msgstr ""
+msgstr "Aggiungi nota"
 
 #: frontend/src/pages/Contact.vue:383
 msgid "Add Organization..."
-msgstr ""
+msgstr "Aggiungi azienda..."
 
 #: frontend/src/components/Controls/Grid.vue:461
 #: frontend/src/components/Settings/Sla/SlaHolidays.vue:163
@@ -472,7 +472,7 @@ msgstr "Aggiungi Riga"
 
 #: frontend/src/pages/Welcome.vue:24
 msgid "Add Sample Data"
-msgstr ""
+msgstr "Aggiungi dati di esempio"
 
 #: frontend/src/components/FieldLayoutEditor.vue:259
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:218
@@ -482,7 +482,7 @@ msgstr "Aggiungi Sezione"
 
 #: frontend/src/components/SortBy.vue:136
 msgid "Add Sort"
-msgstr ""
+msgstr "Aggiungi ordinamento"
 
 #: frontend/src/components/FieldLayoutEditor.vue:67
 msgid "Add Tab"
@@ -490,15 +490,15 @@ msgstr "Aggiungi Scheda"
 
 #: frontend/src/components/Modals/CallLogDetailModal.vue:27
 msgid "Add Task"
-msgstr ""
+msgstr "Aggiungi attività"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:36
 msgid "Add User"
-msgstr ""
+msgstr "Aggiungi utente"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:159
 msgid "Add Users"
-msgstr ""
+msgstr "Aggiungi utenti"
 
 #. Label of the add_weekly_holidays_section (Section Break) field in DocType
 #. 'CRM Holiday List'
@@ -508,11 +508,11 @@ msgstr "Aggiungi Festività Settimanali"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRulesSection.vue:20
 msgid "Add a Condition"
-msgstr ""
+msgstr "Aggiungi una condizione"
 
 #: frontend/src/components/Settings/Sla/SlaAssignmentConditions.vue:15
 msgid "Add a Custom Condition"
-msgstr ""
+msgstr "Aggiungi una condizione personalizzata"
 
 #: frontend/src/components/Telephony/ExotelCallUI.vue:180
 #: frontend/src/components/Telephony/TwilioCallUI.vue:57
@@ -521,51 +521,51 @@ msgstr "Aggiungi una nota"
 
 #: frontend/src/components/Telephony/ExotelCallUI.vue:188
 msgid "Add a Task"
-msgstr ""
+msgstr "Aggiungi un'attività"
 
 #: frontend/src/components/Activities/Activities.vue:522
 msgid "Add a caption..."
-msgstr ""
+msgstr "Aggiungi una didascalia..."
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:69
 msgid "Add a description to help people fill out this form"
-msgstr ""
+msgstr "Aggiungi una descrizione per aiutare le persone a compilare questo modulo"
 
 #: frontend/src/components/Activities/Activities.vue:510
 msgid "Add a mobile number to send WhatsApp messages."
-msgstr ""
+msgstr "Aggiungi un numero di cellulare per inviare messaggi WhatsApp."
 
 #: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:125
 msgid "Add a mobile number to send a template."
-msgstr ""
+msgstr "Aggiungi un numero di cellulare per inviare un modello."
 
 #: frontend/src/components/Activities/Activities.vue:936
 msgid "Add a mobile number to start a WhatsApp conversation."
-msgstr ""
+msgstr "Aggiungi un numero di cellulare per avviare una conversazione WhatsApp."
 
 #: frontend/src/components/Settings/LeadSyncing/leadSyncSourceConfig.js:25
 msgid "Add a name for your source"
-msgstr ""
+msgstr "Aggiungi un nome per la tua sorgente"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:45
 msgid "Add and manage your lead sources here."
-msgstr ""
+msgstr "Aggiungi e gestisci qui le tue sorgenti lead."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:215
 msgid "Add block"
-msgstr ""
+msgstr "Aggiungi blocco"
 
 #: frontend/src/components/Telephony/TaskPanel.vue:13
 msgid "Add description..."
-msgstr ""
+msgstr "Aggiungi una descrizione..."
 
 #: frontend/src/components/Settings/Hierarchy/HierarchyRow.vue:73
 msgid "Add direct reports"
-msgstr ""
+msgstr "Aggiungi subordinati diretti"
 
 #: frontend/src/components/Modals/AddExistingUserModal.vue:12
 msgid "Add existing system users to this CRM. Assign them a role to grant access with their current credentials."
-msgstr ""
+msgstr "Aggiungi al CRM utenti di sistema esistenti. Assegna loro un ruolo per concedere l'accesso con le credenziali attuali."
 
 #: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:42
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:62
@@ -574,11 +574,11 @@ msgstr "Aggiungi campo"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:637
 msgid "Add fields to see them here."
-msgstr ""
+msgstr "Aggiungi campi per vederli qui."
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:110
 msgid "Add industry rule"
-msgstr ""
+msgstr "Aggiungi regola per settore"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRulesList.vue:11
 #: frontend/src/components/Settings/EmailAccountList.vue:51
@@ -588,27 +588,27 @@ msgstr ""
 #: frontend/src/components/Settings/Users.vue:53
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:60
 msgid "Add one to get started."
-msgstr ""
+msgstr "Aggiungine una per iniziare."
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:13
 msgid "Add one to start messaging."
-msgstr ""
+msgstr "Aggiungine uno per iniziare a inviare messaggi."
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:120
 msgid "Add one to tell enrichment which keywords point at which industry."
-msgstr ""
+msgstr "Aggiungine una per indicare all'arricchimento quali parole chiave corrispondono a quale settore."
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:21
 msgid "Add one to tell enrichment which profile links to look for."
-msgstr ""
+msgstr "Aggiungine una per indicare all'arricchimento quali link ai profili cercare."
 
 #: frontend/src/components/Settings/Users.vue:11
 msgid "Add or invite users and choose their role to control what they can see and do."
-msgstr ""
+msgstr "Aggiungi o invita utenti e scegli il loro ruolo per controllare cosa possono vedere e fare."
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:11
 msgid "Add social rule"
-msgstr ""
+msgstr "Aggiungi regola social"
 
 #. Description of the 'Icon' (Code) field in DocType 'CRM Dropdown Item'
 #: crm/fcrm/doctype/crm_dropdown_item/crm_dropdown_item.json:61
@@ -617,7 +617,7 @@ msgstr "Aggiungi codice svg o usa icone leggere ad esempio 'impostazioni'"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:220
 msgid "Add time targets around support milestones like first response"
-msgstr ""
+msgstr "Aggiungi obiettivi di tempo per le tappe del supporto, come la prima risposta"
 
 #. Label of the add_to_holidays (Button) field in DocType 'CRM Holiday List'
 #: crm/fcrm/doctype/crm_holiday_list/crm_holiday_list.json:67
@@ -626,7 +626,7 @@ msgstr "Aggiungi alle Festività"
 
 #: frontend/src/components/EnrichFromWebsite.vue:12
 msgid "Add website to auto enrich"
-msgstr ""
+msgstr "Aggiungi un sito web da arricchire automaticamente"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:594
 msgid "Add your first comment"
@@ -653,7 +653,7 @@ msgstr "Indirizzo"
 #: frontend/src/components/Settings/Users.vue:192
 #: frontend/src/components/Settings/Users.vue:228
 msgid "Admin"
-msgstr ""
+msgstr "Amministratore"
 
 #: frontend/src/components/Settings/WhatsAppSettings.vue:101
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:144
@@ -662,11 +662,11 @@ msgstr "Avanzato"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:282
 msgid "After branches"
-msgstr ""
+msgstr "Dopo i rami"
 
 #: crm/integrations/twilio/twilio_handler.py:144
 msgid "Agent is unavailable to take the call, please call after some time."
-msgstr ""
+msgstr "L'agente non è disponibile a rispondere alla chiamata, richiama più tardi."
 
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:75
 #: frontend/src/components/Settings/Users.vue:84
@@ -677,15 +677,15 @@ msgstr "Tutti"
 #. Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:158
 msgid "All Day Event Notifications"
-msgstr ""
+msgstr "Notifiche per eventi di tutto il giorno"
 
 #: frontend/src/components/Settings/Sla/SlaPriorityList.vue:205
 msgid "All available priorities have already been added"
-msgstr ""
+msgstr "Tutte le priorità disponibili sono già state aggiunte"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowConditionEditor.vue:31
 msgid "All filters must match."
-msgstr ""
+msgstr "Tutti i filtri devono corrispondere."
 
 #. Label of the allowed_domains_section (Section Break) field in DocType 'CRM
 #. Enrichment Settings'
@@ -693,23 +693,23 @@ msgstr ""
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:144
 msgid "Allowed Domains"
-msgstr ""
+msgstr "Domini consentiti"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:473
 msgid "Allowed domains"
-msgstr ""
+msgstr "Domini consentiti"
 
 #. Description of the 'Allowed Domains' (Table) field in DocType 'CRM
 #. Enrichment Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json
 msgid "Allowlist (subdomain-aware). If you add any domains here, the crawler may ONLY visit those domains and their subdomains — everything else is rejected by the SSRF guard. Leave empty (the normal case) to allow any public site; this is for locked-down deployments that should reach only specific domains."
-msgstr ""
+msgstr "Elenco consentiti (compresi i sottodomini). Se aggiungi dei domini, il crawler potrà visitare SOLO quei domini e i loro sottodomini: tutto il resto viene rifiutato dalla protezione SSRF. Lascia vuoto (caso normale) per consentire qualsiasi sito pubblico; serve per ambienti ristretti che devono raggiungere solo domini specifici."
 
 #. Option for the 'Write Policy' (Select) field in DocType 'CRM Enrichment
 #. Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:70
 msgid "Always refresh"
-msgstr ""
+msgstr "Aggiorna sempre"
 
 #. Label of the amount (Currency) field in DocType 'CRM Products'
 #: crm/fcrm/doctype/crm_products/crm_products.json:79
@@ -722,26 +722,26 @@ msgstr "Importo"
 #. Description of the 'Net Amount' (Currency) field in DocType 'CRM Products'
 #: crm/fcrm/doctype/crm_products/crm_products.json:86
 msgid "Amount after discount"
-msgstr ""
+msgstr "Importo dopo lo sconto"
 
 #: crm/automation/actions.py:78
 msgid "Amount is required"
-msgstr ""
+msgstr "L'importo è obbligatorio"
 
 #: frontend/src/pages/Deal.vue:473
 msgid "An Error Occurred"
-msgstr ""
+msgstr "Si è verificato un errore"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyList.vue:274
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:370
 msgid "An SLA set as default cannot be disabled"
-msgstr ""
+msgstr "Un SLA impostato come predefinito non può essere disabilitato"
 
 #: frontend/src/components/Modals/FieldLayoutDialog.vue:278
 #: frontend/src/data/script.js:79 frontend/src/data/script.js:80
 #: frontend/src/pages/Lead.vue:363
 msgid "An error occurred"
-msgstr ""
+msgstr "Si è verificato un errore"
 
 #: frontend/src/data/document.js:123 frontend/src/data/document.js:199
 msgid "An error occurred while updating the document"
@@ -755,11 +755,11 @@ msgstr "Un file icona con estensione .ico. Deve essere 16 x 16 px. Generato util
 #. Description of the 'Logo' (Attach) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:61
 msgid "An image with 1:1 & 2:1 ratio is preferred"
-msgstr ""
+msgstr "Si consiglia un'immagine con rapporto 1:1 e 2:1"
 
 #: frontend/src/components/Filter.vue:42 frontend/src/components/Filter.vue:83
 msgid "And"
-msgstr ""
+msgstr "E"
 
 #. Label of the annual_revenue (Currency) field in DocType 'CRM Deal'
 #. Label of the annual_revenue (Currency) field in DocType 'CRM Lead'
@@ -777,15 +777,15 @@ msgstr "Il Fatturato Annuo dovrebbe essere un numero"
 
 #: frontend/src/pages/PersonaForm.vue:71
 msgid "Another CRM"
-msgstr ""
+msgstr "Un altro CRM"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:90
 msgid "Any document"
-msgstr ""
+msgstr "Qualsiasi documento"
 
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:69
 msgid "Any failed lead syncs will show up here"
-msgstr ""
+msgstr "Le sincronizzazioni lead non riuscite verranno mostrate qui"
 
 #. Label of the app_name (Data) field in DocType 'CRM Twilio Settings'
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:109
@@ -794,15 +794,15 @@ msgstr "Nome dell'App"
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:16
 msgid "Appearance"
-msgstr ""
+msgstr "Aspetto"
 
 #: frontend/src/components/Settings/BrandSettings.vue:65
 msgid "Appears in the left sidebar. Recommended size is 32x32 px in PNG or SVG"
-msgstr ""
+msgstr "Appare nella barra laterale sinistra. Dimensione consigliata 32x32 px in PNG o SVG"
 
 #: frontend/src/components/Settings/BrandSettings.vue:100
 msgid "Appears next to the title in your browser tab. Recommended size is 32x32 px in PNG or ICO"
-msgstr ""
+msgstr "Appare accanto al titolo nella scheda del browser. Dimensione consigliata 32x32 px in PNG o ICO"
 
 #: frontend/src/components/Kanban/KanbanSettings.vue:102
 #: frontend/src/components/Kanban/KanbanView.vue:45
@@ -824,19 +824,19 @@ msgstr "Applica A"
 
 #: frontend/src/composables/demoData.js:21
 msgid "Are you sure you want to clear demo data? This action cannot be undone."
-msgstr ""
+msgstr "Vuoi davvero cancellare i dati demo? Questa azione non può essere annullata."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:475
 msgid "Are you sure you want to delete the trigger and all workflow steps?"
-msgstr ""
+msgstr "Vuoi davvero eliminare il trigger e tutti i passaggi del workflow?"
 
 #: frontend/src/components/Activities/AttachmentArea.vue:131
 msgid "Are you sure you want to delete this attachment?"
-msgstr ""
+msgstr "Vuoi davvero eliminare questo allegato?"
 
 #: frontend/src/pages/MobileContact.vue:273
 msgid "Are you sure you want to delete this contact?"
-msgstr ""
+msgstr "Vuoi davvero eliminare questo contatto?"
 
 #: frontend/src/pages/MobileOrganization.vue:303
 msgid "Are you sure you want to delete this organization?"
