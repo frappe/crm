@@ -72,6 +72,8 @@ const props = defineProps({
     type: Object,
     default: () => ({ redirect: true, afterInsert: () => {} }),
   },
+  // the values a list script's create starts from, such as a linked tab's link
+  defaults: { type: Object, default: () => ({}) },
 })
 
 const { isManager } = usersStore()
@@ -217,7 +219,11 @@ const tabs = createResource({
 
 onMounted(() => {
   _contact.doc = {}
-  Object.assign(_contact.doc, props.contact.data || props.contact)
+  Object.assign(
+    _contact.doc,
+    props.contact.data || props.contact,
+    props.defaults,
+  )
 })
 
 function openQuickEntryModal() {

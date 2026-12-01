@@ -380,6 +380,8 @@ describe('bundled files', () => {
   it('ship as record.js and list.js files', async () => {
     const files = import.meta.glob('../../src/doctypes/*/*.{js,ts}')
     expect(Object.keys(files).sort()).toEqual([
+      '../../src/doctypes/contact/list.js',
+      '../../src/doctypes/contact/record.js',
       '../../src/doctypes/crm_deal/list.js',
       '../../src/doctypes/crm_organization/list.js',
       '../../src/doctypes/crm_organization/record.js',
