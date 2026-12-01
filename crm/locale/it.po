@@ -840,34 +840,34 @@ msgstr "Vuoi davvero eliminare questo contatto?"
 
 #: frontend/src/pages/MobileOrganization.vue:303
 msgid "Are you sure you want to delete this organization?"
-msgstr ""
+msgstr "Vuoi davvero eliminare questa azienda?"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:476
 msgid "Are you sure you want to delete this step?"
-msgstr ""
+msgstr "Vuoi davvero eliminare questo passaggio?"
 
 #: frontend/src/components/Activities/TaskArea.vue:60
 msgid "Are you sure you want to delete this task?"
-msgstr ""
+msgstr "Vuoi davvero eliminare questa attività?"
 
 #: frontend/src/components/DeleteLinkedDocModal.vue:251
 #, python-brace-format
 msgid "Are you sure you want to delete {0} linked item(s)?"
-msgstr ""
+msgstr "Vuoi davvero eliminare {0} elementi collegati?"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:558
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1025
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:347
 msgid "Are you sure you want to go back? Unsaved changes will be lost."
-msgstr ""
+msgstr "Vuoi davvero tornare indietro? Le modifiche non salvate andranno perse."
 
 #: frontend/src/composables/frappecloud.js:24
 msgid "Are you sure you want to login to your Frappe Cloud dashboard?"
-msgstr ""
+msgstr "Vuoi davvero accedere alla tua dashboard di Frappe Cloud?"
 
 #: frontend/src/components/FieldLayoutEditor.vue:428
 msgid "Are you sure you want to remove this tab and all its content?"
-msgstr ""
+msgstr "Vuoi davvero rimuovere questa scheda e tutto il suo contenuto?"
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.js:9
 msgid "Are you sure you want to reset 'Create Quotation from CRM Deal' Form Script?"
@@ -876,12 +876,12 @@ msgstr "Vuoi davvero reimpostare lo script del modulo \"Crea Preventivo da Offer
 #: frontend/src/components/Settings/DashboardSettings.vue:234
 #, python-brace-format
 msgid "Are you sure you want to set the currency as {0}? This cannot be changed later."
-msgstr ""
+msgstr "Vuoi davvero impostare {0} come valuta? Non potrà essere modificata in seguito."
 
 #: frontend/src/components/DeleteLinkedDocModal.vue:264
 #, python-brace-format
 msgid "Are you sure you want to unlink {0} linked item(s)?"
-msgstr ""
+msgstr "Vuoi davvero scollegare {0} elementi collegati?"
 
 #: crm/api/exchange_rate.py:145
 #, python-brace-format
@@ -897,15 +897,15 @@ msgstr "Assegna A"
 
 #: frontend/src/components/AssignToBody.vue:67
 msgid "Assign To Me"
-msgstr ""
+msgstr "Assegna a me"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:417
 msgid "Assign condition is required"
-msgstr ""
+msgstr "La condizione di assegnazione è obbligatoria"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:420
 msgid "Assign conditions are invalid"
-msgstr ""
+msgstr "Le condizioni di assegnazione non sono valide"
 
 #. Label of the assigned_to (Link) field in DocType 'CRM Task'
 #: crm/fcrm/doctype/crm_task/crm_task.json:52
@@ -914,26 +914,26 @@ msgstr "Assegnato A"
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeRules.vue:5
 msgid "Assignee Rules"
-msgstr ""
+msgstr "Regole degli assegnatari"
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeRules.vue:80
 msgid "Assignees"
-msgstr ""
+msgstr "Assegnatari"
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:37
 msgid "Assignment"
-msgstr ""
+msgstr "Assegnazione"
 
 #: frontend/src/components/ListBulkActions.vue:153
 msgid "Assignment Cleared Successfully"
-msgstr ""
+msgstr "Assegnazione rimossa con successo"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:144
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:586
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:587
 msgid "Assignment Condition"
-msgstr ""
+msgstr "Condizione di assegnazione"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:590
 msgid "Assignment Days"
@@ -941,7 +941,7 @@ msgstr "Giorni di assegnazione"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:453
 msgid "Assignment Days are required"
-msgstr ""
+msgstr "I giorni di assegnazione sono obbligatori"
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:78
@@ -957,15 +957,15 @@ msgstr "Regole di assegnazione"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:301
 msgid "Assignment Schedule"
-msgstr ""
+msgstr "Pianificazione assegnazione"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:105
 msgid "Assignment conditions"
-msgstr ""
+msgstr "Condizioni di assegnazione"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:294
 msgid "Assignment conditions are invalid or corrupt, recreate the conditions."
-msgstr ""
+msgstr "Le condizioni di assegnazione non sono valide o sono danneggiate, ricreale."
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:678
 msgid "Assignment rule created"
@@ -990,19 +990,19 @@ msgstr "Regole di assegnazione {0} aggiornate"
 
 #: frontend/src/components/Controls/GridFieldsEditorModal.vue:189
 msgid "At least one field is required"
-msgstr ""
+msgstr "È richiesto almeno un campo"
 
 #: frontend/src/components/Settings/Sla/utils.js:116
 msgid "At least one priority is required"
-msgstr ""
+msgstr "È richiesta almeno una priorità"
 
 #: crm/automation/actions.py:299
 msgid "At least one recipient is required"
-msgstr ""
+msgstr "È richiesto almeno un destinatario"
 
 #: frontend/src/components/Settings/Sla/utils.js:204
 msgid "At least one valid workday with a day, start time, and end time is required"
-msgstr ""
+msgstr "È richiesto almeno un giorno lavorativo valido con giorno, ora di inizio e ora di fine"
 
 #: frontend/src/components/FilesUploader/FilesUploader.vue:2
 #: frontend/src/components/FilesUploader/FilesUploader.vue:67
@@ -1013,11 +1013,11 @@ msgstr "Allega"
 #: frontend/src/components/EmailEditor.vue:160 frontend/src/pages/Deal.vue:117
 #: frontend/src/pages/Lead.vue:171
 msgid "Attach a File"
-msgstr ""
+msgstr "Allega un file"
 
 #: frontend/src/components/Controls/AttachControl.vue:14
 msgid "Attach file…"
-msgstr ""
+msgstr "Allega file…"
 
 #: frontend/src/pages/Deal.vue:803 frontend/src/pages/Lead.vue:608
 #: frontend/src/pages/MobileDeal.vue:501 frontend/src/pages/MobileLead.vue:347
@@ -1032,70 +1032,70 @@ msgstr "Token di Autorizzazione"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:270
 msgid "Auto Create Customer"
-msgstr ""
+msgstr "Crea cliente automaticamente"
 
 #: frontend/src/components/Settings/DashboardSettings.vue:47
 msgid "Auto Update Expected Deal Value"
-msgstr ""
+msgstr "Aggiorna automaticamente il valore atteso della trattativa"
 
 #. Label of the auto_update_expected_deal_value (Check) field in DocType 'FCRM
 #. Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:136
 msgid "Auto update Expected Deal Value"
-msgstr ""
+msgstr "Aggiorna automaticamente il valore atteso della trattativa"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRules.vue:21
 msgid "Auto-assign leads/deals to the right sales user based on predefined conditions."
-msgstr ""
+msgstr "Assegna automaticamente lead/trattative all'utente commerciale giusto in base a condizioni predefinite."
 
 #. Label of the auto_enrich (Check) field in DocType 'CRM Enrichment Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:54
 #: frontend/src/components/Settings/Enrichment/GeneralTab.vue:62
 msgid "Auto-enrich new records"
-msgstr ""
+msgstr "Arricchisci automaticamente i nuovi record"
 
 #. Description of the 'Condition' (Code) field in DocType 'CRM Service Level
 #. Agreement'
 #: crm/fcrm/doctype/crm_service_level_agreement/crm_service_level_agreement.json:128
 msgid "Auto-generated from the portal view — do not edit directly unless you know what you're doing! "
-msgstr ""
+msgstr "Generato automaticamente dalla vista portale: non modificare direttamente se non sai cosa stai facendo! "
 
 #. Description of the 'Auto-enrich new records' (Check) field in DocType 'CRM
 #. Enrichment Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:51
 msgid "Automatically enrich a new CRM Lead, Deal or Organization in the background as soon as it is created (requires a website on the record). Only applies to the doctypes enabled above. When off, enrichment is triggered manually with the Enrich button."
-msgstr ""
+msgstr "Arricchisce automaticamente in background un nuovo Lead, Trattativa o Azienda CRM non appena viene creato (richiede un sito web nel record). Si applica solo ai doctype abilitati sopra. Se disattivato, l'arricchimento si avvia manualmente con il pulsante Arricchisci."
 
 #: frontend/src/components/Settings/Enrichment/GeneralTab.vue:66
 msgid "Automatically enrich new Leads, Deals and Organizations in the background when they have a website. When off, use the Enrich button on the record."
-msgstr ""
+msgstr "Arricchisce automaticamente in background i nuovi Lead, Trattative e Aziende quando hanno un sito web. Se disattivato, usa il pulsante Arricchisci nel record."
 
 #. Description of the 'Reopen lead/deal on new communication' (Check) field in
 #. DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:184
 msgid "Automatically sets Communication Status to “Open” for the lead or deal when a new communication is created. Applies only when SLA is enabled"
-msgstr ""
+msgstr "Imposta automaticamente lo stato della comunicazione su “Aperto” per il lead o la trattativa quando viene creata una nuova comunicazione. Si applica solo se l'SLA è abilitato"
 
 #. Description of the 'Mark lead/deal as replied on response' (Check) field in
 #. DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:177
 msgid "Automatically sets Communication Status to “Replied” for the lead or deal when a response is received. Applies only when SLA is enabled"
-msgstr ""
+msgstr "Imposta automaticamente lo stato della comunicazione su “Risposto” per il lead o la trattativa quando viene ricevuta una risposta. Si applica solo se l'SLA è abilitato"
 
 #: frontend/src/components/Settings/GeneralSettings.vue:64
 msgid "Automatically sets communication status to “Open” for the lead or deal when a new communication is created. Applies only when SLA is enabled"
-msgstr ""
+msgstr "Imposta automaticamente lo stato della comunicazione su “Aperto” per il lead o la trattativa quando viene creata una nuova comunicazione. Si applica solo se l'SLA è abilitato"
 
 #: frontend/src/components/Settings/GeneralSettings.vue:42
 msgid "Automatically sets communication status to “Replied” for the lead or deal when a response is received. Applies only when SLA is enabled"
-msgstr ""
+msgstr "Imposta automaticamente lo stato della comunicazione su “Risposto” per il lead o la trattativa quando viene ricevuta una risposta. Si applica solo se l'SLA è abilitato"
 
 #. Description of the 'Auto update Expected Deal Value' (Check) field in
 #. DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:133
 #: frontend/src/components/Settings/DashboardSettings.vue:51
 msgid "Automatically update \"Expected Deal Value\" based on the total value of associated products in a deal"
-msgstr ""
+msgstr "Aggiorna automaticamente il \"Valore atteso della trattativa\" in base al valore totale dei prodotti associati a una trattativa"
 
 #. Label of the automation_section (Section Break) field in DocType 'CRM
 #. Enrichment Settings'
@@ -1108,35 +1108,35 @@ msgstr "Automazione"
 
 #: frontend/src/components/Settings/Settings.vue:195
 msgid "Automation & Rules"
-msgstr ""
+msgstr "Automazioni e regole"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationInspector.vue:105
 msgid "Automation User"
-msgstr ""
+msgstr "Utente di automazione"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:413
 msgid "Automation deleted"
-msgstr ""
+msgstr "Automazione eliminata"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:364
 msgid "Automation duplicated"
-msgstr ""
+msgstr "Automazione duplicata"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:526
 msgid "Automation saved"
-msgstr ""
+msgstr "Automazione salvata"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:29
 msgid "Automation title"
-msgstr ""
+msgstr "Titolo dell'automazione"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:322
 msgid "Automation updated"
-msgstr ""
+msgstr "Automazione aggiornata"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:169
 msgid "Available to later steps"
-msgstr ""
+msgstr "Disponibile per i passaggi successivi"
 
 #: crm/api/dashboard.py:371
 msgid "Average deal value of non won/lost deals"
@@ -1160,47 +1160,47 @@ msgstr "Tempo medio tra creazione Lead e chiusura deal"
 
 #: crm/api/dashboard.py:90
 msgid "Avg Deal Value"
-msgstr ""
+msgstr "Valore medio trattativa"
 
 #: crm/api/dashboard.py:87
 msgid "Avg Ongoing Deal Value"
-msgstr ""
+msgstr "Valore medio trattative in corso"
 
 #: crm/api/dashboard.py:92
 msgid "Avg Time to Close a Deal"
-msgstr ""
+msgstr "Tempo medio di chiusura di una trattativa"
 
 #: crm/api/dashboard.py:91
 msgid "Avg Time to Close a Lead"
-msgstr ""
+msgstr "Tempo medio di chiusura di un lead"
 
 #: crm/api/dashboard.py:89
 msgid "Avg Won Deal Value"
-msgstr ""
+msgstr "Valore medio trattative vinte"
 
 #: crm/api/dashboard.py:537
 msgid "Avg. deal value"
-msgstr ""
+msgstr "Valore medio trattativa"
 
 #: crm/api/dashboard.py:370
 msgid "Avg. ongoing deal value"
-msgstr ""
+msgstr "Valore medio trattative in corso"
 
 #: crm/api/dashboard.py:663
 msgid "Avg. time to close a deal"
-msgstr ""
+msgstr "Tempo medio di chiusura di una trattativa"
 
 #: crm/api/dashboard.py:600
 msgid "Avg. time to close a lead"
-msgstr ""
+msgstr "Tempo medio di chiusura di un lead"
 
 #: crm/api/dashboard.py:483
 msgid "Avg. won deal value"
-msgstr ""
+msgstr "Valore medio trattative vinte"
 
 #: crm/api/dashboard.py:81
 msgid "Axis Chart"
-msgstr ""
+msgstr "Grafico ad assi"
 
 #: frontend/src/components/EmailEditor.vue:53
 #: frontend/src/components/EmailEditor.vue:79
@@ -1216,48 +1216,48 @@ msgstr "Indietro"
 
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:9
 msgid "Back to All Logs"
-msgstr ""
+msgstr "Torna a tutti i registri"
 
 #: frontend/src/components/FilesUploader/FilesUploader.vue:25
 msgid "Back to File Upload"
-msgstr ""
+msgstr "Torna al caricamento file"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationDetail.vue:9
 msgid "Back to automations"
-msgstr ""
+msgstr "Torna alle automazioni"
 
 #: frontend/src/components/Questionnaire.vue:102
 msgid "Back to previous question"
-msgstr ""
+msgstr "Torna alla domanda precedente"
 
 #. Label of the background_sync_frequency (Select) field in DocType 'Lead Sync
 #. Source'
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:80
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:88
 msgid "Background Sync Frequency"
-msgstr ""
+msgstr "Frequenza di sincronizzazione in background"
 
 #. Option for the 'Status' (Select) field in DocType 'CRM Task'
 #: crm/fcrm/doctype/crm_task/crm_task.json:61
 msgid "Backlog"
-msgstr ""
+msgstr "Backlog"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:305
 msgid "Basic settings for this form."
-msgstr ""
+msgstr "Impostazioni di base per questo modulo."
 
 #: frontend/src/components/Activities/Activities.vue:914
 msgid "Be the first to add one."
-msgstr ""
+msgstr "Aggiungine uno per primo."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTrialRun.vue:235
 msgid "Before the first step"
-msgstr ""
+msgstr "Prima del primo passaggio"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:65
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:73
 msgid "Belonging to"
-msgstr ""
+msgstr "Appartenente a"
 
 #: frontend/src/components/Filter.vue:391
 msgid "Between"
@@ -1267,7 +1267,7 @@ msgstr "Tra"
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:92
 #: frontend/src/components/Settings/ERPNextSettings.vue:216
 msgid "Bidirectional Product Sync"
-msgstr ""
+msgstr "Sincronizzazione bidirezionale dei prodotti"
 
 #. Label of the blocked_domains_section (Section Break) field in DocType 'CRM
 #. Enrichment Settings'
@@ -1275,11 +1275,11 @@ msgstr ""
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:156
 msgid "Blocked Domains"
-msgstr ""
+msgstr "Domini bloccati"
 
 #: frontend/src/components/Settings/Settings.vue:147
 msgid "Brand"
-msgstr ""
+msgstr "Brand"
 
 #: frontend/src/components/Settings/BrandSettings.vue:62
 msgid "Brand Logo"
@@ -1291,12 +1291,12 @@ msgstr "Nome Marchio"
 
 #: frontend/src/components/Settings/BrandSettings.vue:7
 msgid "Brand Settings"
-msgstr ""
+msgstr "Impostazioni del brand"
 
 #. Label of the branding_tab (Tab Break) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:58
 msgid "Branding"
-msgstr ""
+msgstr "Branding"
 
 #: frontend/src/components/Modals/EditValueModal.vue:2
 msgid "Bulk Edit"
@@ -1304,7 +1304,7 @@ msgstr "Modifica in Blocco"
 
 #: frontend/src/components/Modals/EditValueModal.vue:218
 msgid "Bulk operation is enqueued in background. Failures, if any, are recorded in Error Log."
-msgstr ""
+msgstr "L'operazione in blocco è stata messa in coda in background. Gli eventuali errori vengono registrati nel Log errori."
 
 #. Option for the 'Status' (Select) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:54
@@ -1319,23 +1319,23 @@ msgstr "CC"
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:167
 msgid "CRM Call Log"
-msgstr ""
+msgstr "Registro chiamate CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_communication_status/crm_communication_status.json:26
 msgid "CRM Communication Status"
-msgstr ""
+msgstr "Stato comunicazione CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_contacts/crm_contacts.json:85
 msgid "CRM Contacts"
-msgstr ""
+msgstr "Contatti CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_dashboard/crm_dashboard.json:59
 #: frontend/src/pages/Dashboard.vue:312
 msgid "CRM Dashboard"
-msgstr ""
+msgstr "Dashboard CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:526
@@ -1350,97 +1350,97 @@ msgstr "Stati Offerta CRM"
 #: crm/automation/actions.py:166
 #, python-brace-format
 msgid "CRM Deal has no field {0}"
-msgstr ""
+msgstr "La trattativa CRM non ha il campo {0}"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_dropdown_item/crm_dropdown_item.json:88
 msgid "CRM Dropdown Item"
-msgstr ""
+msgstr "Voce di menu a tendina CRM"
 
 #. Name of a DocType
 #: crm/domain_enrichment/doctype/crm_enrichment_domain/crm_enrichment_domain.json:26
 msgid "CRM Enrichment Domain"
-msgstr ""
+msgstr "Dominio di arricchimento CRM"
 
 #. Name of a DocType
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:93
 msgid "CRM Enrichment Field Mapping"
-msgstr ""
+msgstr "Mappatura campi di arricchimento CRM"
 
 #. Name of a DocType
 #: crm/domain_enrichment/doctype/crm_enrichment_link_priority/crm_enrichment_link_priority.json:35
 msgid "CRM Enrichment Link Priority"
-msgstr ""
+msgstr "Priorità link di arricchimento CRM"
 
 #. Name of a DocType
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.json:97
 msgid "CRM Enrichment Rule"
-msgstr ""
+msgstr "Regola di arricchimento CRM"
 
 #. Name of a DocType
 #: crm/domain_enrichment/doctype/crm_enrichment_rule_pattern/crm_enrichment_rule_pattern.json:36
 msgid "CRM Enrichment Rule Pattern"
-msgstr ""
+msgstr "Pattern della regola di arricchimento CRM"
 
 #. Name of a DocType
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:193
 msgid "CRM Enrichment Run"
-msgstr ""
+msgstr "Esecuzione di arricchimento CRM"
 
 #. Name of a DocType
 #: crm/domain_enrichment/doctype/crm_enrichment_run_change/crm_enrichment_run_change.json:42
 msgid "CRM Enrichment Run Change"
-msgstr ""
+msgstr "Modifica dell'esecuzione di arricchimento CRM"
 
 #. Name of a DocType
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:172
 msgid "CRM Enrichment Settings"
-msgstr ""
+msgstr "Impostazioni di arricchimento CRM"
 
 #. Name of a DocType
 #: crm/domain_enrichment/doctype/crm_enrichment_skip_pattern/crm_enrichment_skip_pattern.json:27
 msgid "CRM Enrichment Skip Pattern"
-msgstr ""
+msgstr "Pattern da saltare nell'arricchimento CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_exotel_settings/crm_exotel_settings.json:102
 msgid "CRM Exotel Settings"
-msgstr ""
+msgstr "Impostazioni Exotel CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.json:52
 msgid "CRM Fields Layout"
-msgstr ""
+msgstr "Layout campi CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.json:71
 msgid "CRM Form Script"
-msgstr ""
+msgstr "Script modulo CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_global_settings/crm_global_settings.json:52
 msgid "CRM Global Settings"
-msgstr ""
+msgstr "Impostazioni globali CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_holiday/crm_holiday.json:51
 msgid "CRM Holiday"
-msgstr ""
+msgstr "Festività CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_holiday_list/crm_holiday_list.json:93
 msgid "CRM Holiday List"
-msgstr ""
+msgstr "Elenco festività CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_industry/crm_industry.json:27
 msgid "CRM Industry"
-msgstr ""
+msgstr "Settore CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:72
 msgid "CRM Invitation"
-msgstr ""
+msgstr "Invito CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:489
@@ -1450,7 +1450,7 @@ msgstr "Offerta CRM"
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_lead_source/crm_lead_source.json:36
 msgid "CRM Lead Source"
-msgstr ""
+msgstr "Sorgente lead CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_lead_status/crm_lead_status.json:57
@@ -1460,7 +1460,7 @@ msgstr "Stato lead CRM"
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_lost_reason/crm_lost_reason.json:33
 msgid "CRM Lost Reason"
-msgstr ""
+msgstr "Motivo di perdita CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:122
