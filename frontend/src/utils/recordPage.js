@@ -117,13 +117,15 @@ export function hasEmail(meta) {
  * holds the comments; a phone opens Details as a sheet and keeps its Comments
  * tab. Emails only for a doctype that takes email; Tasks and Notes only when
  * the doctype's controller adds those rows to its timeline; Connections only
- * when records that open in CRM link here.
+ * when records that open in CRM link here and the side panel has no
+ * Connections section.
  */
 export function getRecordTabs({
   meta,
   activities = [],
   connections = [],
   isPhone = false,
+  hasConnectionsSection = false,
 }) {
   const has = (type) => activities.some((row) => row.type === type)
   const details = {
@@ -164,11 +166,12 @@ export function getRecordTabs({
       label: 'Attachments',
       iconLeft: 'lucide-paperclip',
     },
-    connections.length && {
-      value: 'connections',
-      label: 'Connections',
-      iconLeft: 'lucide-link',
-    },
+    connections.length &&
+      !hasConnectionsSection && {
+        value: 'connections',
+        label: 'Connections',
+        iconLeft: 'lucide-link',
+      },
   ].filter(Boolean)
 }
 
@@ -211,7 +214,7 @@ export function getPrintViewUrl(doctype, name) {
 
 // Records that point here by a dynamic link only for Frappe's or CRM's own
 // bookkeeping, or that another tab already shows: never a Connection.
-const NOT_CONNECTIONS = [
+export const NOT_CONNECTIONS = [
   'Access Log',
   'Activity Log',
   'Comment',

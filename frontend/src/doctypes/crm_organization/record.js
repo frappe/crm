@@ -37,8 +37,14 @@ export class CRMOrganization {
           label: 'Deal',
         },
       },
+      { name: 'Connections', condition: false },
+    ]
+    // a phone has no side panel, so it shows this as a tab after Deals
+    this.tabOrder = ['deals', 'contacts']
+    this.panelSections = [
       {
-        name: 'Contacts',
+        name: 'contacts',
+        label: __('Contacts'),
         icon: markRaw(ContactsIcon),
         // Contact.company_name is the only tie, so a contact that exists can join
         linkedList: {
@@ -48,9 +54,7 @@ export class CRMOrganization {
           addExisting: true,
         },
       },
-      { name: 'Connections', condition: false },
     ]
-    this.tabOrder = ['deals', 'contacts']
     this.setFieldProperties('address', {
       create: (value, close) => {
         this.openAddress()

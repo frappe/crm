@@ -448,9 +448,11 @@ function openCommentBox() {
   showCommentBox.value = true
 }
 
-function openEmailBox() {
+// `to`, when given, replaces the recipients, as when a contact's email opens it
+function openEmailBox(to) {
   if (showCommentBox.value) showCommentBox.value = false
   showEmailBox.value = true
+  if (typeof to === 'string' && to) newEmailEditor.value.toEmails = [to]
 }
 
 // A composer holding only the signature counts as empty

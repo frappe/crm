@@ -1,0 +1,84 @@
+// The side panel's Connections section: one row per doctype that links to the
+// record, and the newest records of a row in its peek.
+
+import {
+  getFilterQuery,
+  LIST_FILTERS_LABEL_QUERY,
+  LIST_FILTERS_QUERY,
+} from '@/utils/genericListView'
+import { NOT_CONNECTIONS } from '@/utils/recordPage'
+
+export const PEEK_SIZE = 5
+
+/**
+ * One row per doctype with linked records (`groups`, groupConnections's),
+ * its records newest first, then a muted row for each doctype in `links`
+ * (crm.api.record.get_linking_doctypes's) with none. A row's `link` is the
+ * field a new record fills; null when the user cannot create one or the link
+ * sits in a child table row. Doctypes that do not open in CRM are left out.
+ */
+export function getConnectionRows(groups, links, getRoute) {
+  const rows = groups.map((group) => ({
+    doctype: group.doctype,
+    records: sortNewestFirst(group.records),
+    link: null,
+  }))
+  for (const link of links) {
+    if (NOT_CONNECTIONS.includes(link.doctype) || !getRoute(link.doctype)) {
+      continue
+    }
+    let row = rows.find((r) => r.doctype === link.doctype)
+    if (!row) {
+      row = { doctype: link.doctype, records: [], link: null }
+      rows.push(row)
+    }
+    if (!row.link && !link.table_fieldname) row.link = link
+  }
+  return rows
+}
+
+/**
+ * A peek's records: the newest PEEK_SIZE, each with the `label` it shows. A
+ * record titled like this record (a Deal is titled by its organization) shows
+ * its name instead.
+ */
+export function getPeekRecords(records, recordTitle) {
+  return records.slice(0, PEEK_SIZE).map((record) => {
+    const isOwnTitle = !record.title || record.title === recordTitle
+    return {
+      ...record,
+      label: isOwnTitle ? record.reference_docname : record.title,
+    }
+  })
+}
+
+/** A new `link.doctype` record's defaults that link it to this record. */
+export function getNewRecordValues(link, doctype, name) {
+  const values = { [link.fieldname]: name }
+  if (link.doctype_fieldname) values[link.doctype_fieldname] = doctype
+  return values
+}
+
+/**
+ * The URL query of a row's list filtered to `record` (doctype, name, title):
+ * by its link field, else by the names of its linked records. A built-in list
+ * page reads them from one `filters` key, and names the record from
+ * `linked_to`; the generic list reads one key per field.
+ */
+export function getViewAllQuery(row, record, isBuiltInList = false) {
+  const { doctype, name, title } = record
+  const filters = row.link
+    ? getNewRecordValues(row.link, doctype, name)
+    : { name: ['in', row.records.map((linked) => linked.reference_docname)] }
+  if (!isBuiltInList) return getFilterQuery(filters)
+  return {
+    [LIST_FILTERS_QUERY]: JSON.stringify(filters),
+    [LIST_FILTERS_LABEL_QUERY]: title || name,
+  }
+}
+
+function sortNewestFirst(records) {
+  return [...records].sort((a, b) =>
+    (b.modified || '').localeCompare(a.modified || ''),
+  )
+}

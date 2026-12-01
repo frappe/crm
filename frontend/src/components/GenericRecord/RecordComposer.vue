@@ -154,9 +154,9 @@ watch(sent, (value) => {
   emit('sent')
 })
 
-/** Opens the email or comment writer, docked or floating as the user left it. */
-function open(kind) {
-  if (kind === 'email') area.value.openEmailBox()
+/** Opens the email or comment writer, docked or floating as the user left it; `to` sets an email's recipient. */
+function open(kind, to) {
+  if (kind === 'email') area.value.openEmailBox(to)
   else area.value.openCommentBox()
 }
 

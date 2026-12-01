@@ -5,15 +5,16 @@ import { computed, reactive, ref, watch } from 'vue'
 /**
  * The linked lists of one record page visit, by tab: each lists the records of
  * `doctype` whose `fieldname` holds `value` through crm.api.list_view.get_list_view,
- * and its total is the tab's count badge. A new visit loads them again.
+ * and its total is the tab's count badge. `fields` adds fields the view's
+ * columns may lack. A new visit loads them again.
  */
 export function useLinkedLists() {
   const lists = new Map()
 
-  function getLinkedList({ doctype, fieldname }, value) {
-    const key = JSON.stringify([doctype, fieldname, value])
+  function getLinkedList({ doctype, fieldname, fields }, value) {
+    const key = JSON.stringify([doctype, fieldname, value, fields])
     if (!lists.has(key))
-      lists.set(key, createLinkedList(doctype, fieldname, value))
+      lists.set(key, createLinkedList(doctype, fieldname, value, fields))
     return lists.get(key)
   }
 
@@ -106,7 +107,7 @@ export function useLinkExisting(target) {
   return { picked, linkedElsewhere, checking, linking, link }
 }
 
-function createLinkedList(doctype, fieldname, value) {
+function createLinkedList(doctype, fieldname, value, fields) {
   const list = reactive({ pageLength: 20 })
   list.resource = createResource({
     url: 'crm.api.list_view.get_list_view',
@@ -114,6 +115,7 @@ function createLinkedList(doctype, fieldname, value) {
       doctype,
       filters: { [fieldname]: value },
       page_length: list.pageLength,
+      ...(fields?.length && { fields }),
     }),
     auto: true,
   })
