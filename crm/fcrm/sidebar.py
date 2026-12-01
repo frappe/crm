@@ -3,9 +3,9 @@ from frappe import _
 from frappe.desk.doctype.custom_sidebar.address import SidebarAddress
 from frappe.desk.doctype.custom_sidebar.custom_sidebar import (
 	arrangement_of,
+	get_resolved_sidebar_items,
 	get_sidebar_layer,
-	layer_user,
-	save_layer,
+	save_sidebar_layer,
 )
 from frappe.desk.doctype.sidebar.sidebar import item_key
 from frappe.permissions import get_doctypes_with_read
@@ -36,21 +36,11 @@ BUILT_IN_DOCTYPES = {
 
 
 def get_items() -> list[dict]:
-	"""The rows the session user sees, in order: hidden rows, the rows of a hidden section and saved
-	views the user cannot open are left out. Frappe has already dropped the rows the user cannot read."""
-	items = arrangement_of(SidebarAddress.of(SIDEBAR), frappe.session.user)
+	"""The rows the session user sees, in order. Frappe leaves out hidden rows, the rows of a hidden
+	section and rows the user cannot read; CRM leaves out saved views the user cannot open."""
+	items = get_resolved_sidebar_items(SIDEBAR)
 	openable = get_openable_views(items)
-	shown = []
-	section_hidden = False
-	for item in items:
-		if item["type"] == SECTION:
-			section_hidden = bool(item["hidden"])
-		if item["hidden"] or (item.get("child") and section_hidden):
-			continue
-		if is_view(item) and not is_openable(item, openable):
-			continue
-		shown.append(item)
-	return shown
+	return [item for item in items if not is_view(item) or is_openable(item, openable)]
 
 
 def get_items_for_boot() -> list[dict] | None:
@@ -76,11 +66,15 @@ def get_site_doctypes() -> list[str]:
 
 
 def get_layer(layer: str) -> dict:
-	"""Frappe's editor state for one layer, with `no_access` on rows the user cannot read or open.
+	"""Frappe's editor state for one layer, as `with_no_access` returns it."""
+	return with_no_access(get_sidebar_layer(layer, sidebar=SIDEBAR))
+
+
+def with_no_access(frappe_state: dict) -> dict:
+	"""CRM's keys of Frappe's editor state, with `no_access` on rows the user cannot read or open.
 
 	The site layer is not filtered by permission, so its editor sees every row it stores.
 	"""
-	frappe_state = get_sidebar_layer(layer, sidebar=SIDEBAR)
 	state = {key: frappe_state[key] for key in LAYER_KEYS if key in frappe_state}
 	rows = state["items"] + state["below"]
 	readable = set(get_doctypes_with_read())
@@ -121,17 +115,15 @@ def get_openable_views(items: list[dict]) -> set[str]:
 def save(layer: str, items: list[dict], modified: str | None, site_modified: str | None) -> dict:
 	"""Store `items` as the layer's changes, then return the layer as `get_layer` reads it."""
 	check_sent_rows(items)
-	address = SidebarAddress.of(SIDEBAR)
-	save_layer(address, layer_user(address, layer), items, modified=modified, site_modified=site_modified)
-	return get_layer(layer)
+	return with_no_access(
+		save_sidebar_layer(SIDEBAR, layer, items, modified=modified, site_modified=site_modified)
+	)
 
 
 def check_sent_rows(items: list[dict]) -> None:
-	"""Refuse what Frappe's reduce would hide: a row placed in a View Section (Frappe files it under
-	the section above) and two rows with one identity, such as a DocType sent twice or two
-	sections with one label (Frappe keeps one of them)."""
+	"""Refuse a row placed in a View Section, which Frappe's reduce would file under the section
+	above. Frappe's save refuses two rows with one identity itself."""
 	header = None
-	rows_by_key = {}
 	for item in items:
 		if item.get("type") in (SECTION, "View Section"):
 			header = item
@@ -142,20 +134,6 @@ def check_sent_rows(items: list[dict]) -> None:
 				),
 				title=_("View Section"),
 			)
-		key = item.get("key") or item_key(item)
-		if present := rows_by_key.get(key):
-			frappe.throw(
-				_("{0} is already in the sidebar.").format(_(row_name(present))),
-				title=_("Duplicate Row"),
-			)
-		rows_by_key[key] = item
-
-
-def row_name(item: dict) -> str:
-	"""What a refusal calls a row. A view's name is a number, so a view is called by its label."""
-	if is_view(item):
-		return item.get("label") or item.get("link_to") or ""
-	return item.get("link_to") or item.get("label") or ""
 
 
 def search_doctypes(txt: str, limit: int = 20) -> list[str]:
