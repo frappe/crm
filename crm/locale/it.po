@@ -8369,34 +8369,34 @@ msgstr "Policy SLA eliminata"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyList.vue:238
 msgid "SLA policy duplicated"
-msgstr ""
+msgstr "Policy SLA duplicata"
 
 #: frontend/src/components/Settings/Sla/utils.js:106
 msgid "SLA policy name is required"
-msgstr ""
+msgstr "Il nome della policy SLA è obbligatorio"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyList.vue:284
 msgid "SLA policy status updated"
-msgstr ""
+msgstr "Stato della policy SLA aggiornato"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:492
 msgid "SLA policy updated"
-msgstr ""
+msgstr "Policy SLA aggiornata"
 
 #. Label of the ssrf_guard_tab (Tab Break) field in DocType 'CRM Enrichment
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:139
 msgid "SSRF Guard"
-msgstr ""
+msgstr "Protezione SSRF"
 
 #: frontend/src/components/EmailEditor.vue:93
 msgid "SUBJECT"
-msgstr ""
+msgstr "OGGETTO"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:7
 #: frontend/src/components/Settings/Settings.vue:170
 msgid "Sales Hierarchy"
-msgstr ""
+msgstr "Gerarchia vendite"
 
 #. Name of a role
 #. Option for the 'Role' (Select) field in DocType 'CRM Invitation'
@@ -8444,7 +8444,7 @@ msgstr "Responsabile Vendite"
 
 #: crm/api/dashboard.py:95
 msgid "Sales Trend"
-msgstr ""
+msgstr "Andamento delle vendite"
 
 #. Name of a role
 #. Option for the 'Role' (Select) field in DocType 'CRM Invitation'
@@ -8489,23 +8489,23 @@ msgstr "Utente Vendite"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:327
 msgid "Sales hierarchy disabled"
-msgstr ""
+msgstr "Gerarchia vendite disabilitata"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:340
 msgid "Sales hierarchy enabled"
-msgstr ""
+msgstr "Gerarchia vendite abilitata"
 
 #: crm/api/dashboard.py:756
 msgid "Sales trend"
-msgstr ""
+msgstr "Andamento delle vendite"
 
 #: frontend/src/pages/PersonaForm.vue:67
 msgid "Salesforce"
-msgstr ""
+msgstr "Salesforce"
 
 #: crm/api/dashboard.py:1251
 msgid "Salesperson"
-msgstr ""
+msgstr "Commerciale"
 
 #. Label of the salutation (Link) field in DocType 'CRM Deal'
 #. Label of the salutation (Link) field in DocType 'CRM Lead'
@@ -8516,7 +8516,7 @@ msgstr "Titolo"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:438
 msgid "Sandboxed in a frame. Simplest, but a fixed height and its own styling."
-msgstr ""
+msgstr "Isolato in un frame. Più semplice, ma con altezza fissa e stile proprio."
 
 #. Option for the 'Weekly Off' (Select) field in DocType 'CRM Holiday List'
 #. Option for the 'Workday' (Select) field in DocType 'CRM Service Day'
@@ -8558,36 +8558,36 @@ msgstr "Salva"
 #: frontend/src/components/ViewControls.vue:86
 #: frontend/src/components/ViewControls.vue:183
 msgid "Save Changes"
-msgstr ""
+msgstr "Salva modifiche"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:89
 msgid "Save the flow before testing it."
-msgstr ""
+msgstr "Salva il flusso prima di testarlo."
 
 #: frontend/src/components/EnrichFromWebsite.vue:273
 msgid "Save your changes before enriching"
-msgstr ""
+msgstr "Salva le modifiche prima di arricchire"
 
 #: frontend/src/components/EnrichFromWebsite.vue:364
 msgid "Save your changes before undoing"
-msgstr ""
+msgstr "Salva le modifiche prima di annullare"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:732
 msgid "Saved View"
-msgstr ""
+msgstr "Vista salvata"
 
 #: frontend/src/components/ViewControls.vue:919
 msgid "Saved Views"
-msgstr ""
+msgstr "Viste salvate"
 
 #: frontend/src/components/Telephony/TaskPanel.vue:8
 msgid "Schedule a task..."
-msgstr ""
+msgstr "Pianifica un'attività..."
 
 #. Description of the 'Weight' (Float) field in DocType 'CRM Enrichment Rule'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.json:67
 msgid "Score contributed per matched pattern (Industry classification scoring)."
-msgstr ""
+msgstr "Punteggio assegnato per ogni pattern corrispondente (punteggio di classificazione del settore)."
 
 #. Label of the script (Code) field in DocType 'CRM Form Script'
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.json:46
@@ -8604,21 +8604,21 @@ msgstr "Ricerca"
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:60
 #: frontend/src/components/Settings/WhatsAppTemplateList.vue:15
 msgid "Search Template"
-msgstr ""
+msgstr "Cerca modello"
 
 #: frontend/src/components/Settings/Users.vue:69
 msgid "Search User"
-msgstr ""
+msgstr "Cerca utente"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:202
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:247
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:271
 msgid "Search blocks"
-msgstr ""
+msgstr "Cerca blocchi"
 
 #: frontend/src/components/IconPicker.vue:38
 msgid "Search by keyword"
-msgstr ""
+msgstr "Cerca per parola chiave"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFieldToken.vue:6
 msgid "Search fields"
@@ -8626,24 +8626,24 @@ msgstr "Campi di ricerca"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:194
 msgid "Search fields…"
-msgstr ""
+msgstr "Cerca campi…"
 
 #: frontend/src/components/CommandPalette/CommandPalette.vue:28
 msgid "Search records or type a command..."
-msgstr ""
+msgstr "Cerca record o digita un comando..."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:97
 msgid "Search triggers"
-msgstr ""
+msgstr "Cerca trigger"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:83
 #: frontend/src/components/Settings/Hierarchy/UserMultiSelect.vue:6
 msgid "Search users"
-msgstr ""
+msgstr "Cerca utenti"
 
 #: frontend/src/components/CommandPalette/CommandPalette.vue:171
 msgid "Searching..."
-msgstr ""
+msgstr "Ricerca in corso..."
 
 #: frontend/src/components/FieldLayoutEditor.vue:454
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1130
@@ -8653,18 +8653,18 @@ msgstr "Sezione"
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:112
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:126
 msgid "Section title"
-msgstr ""
+msgstr "Titolo della sezione"
 
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.js:48
 #: crm/public/js/domain_enrichment.js:61
 msgid "See Error Log."
-msgstr ""
+msgstr "Vedi il Log errori."
 
 #. Description of the 'Use Sitemap' (Check) field in DocType 'CRM Enrichment
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:84
 msgid "Seed the crawl queue from the site's sitemap (declared in robots.txt, or the conventional /sitemap.xml) so pages not reachable within Max Depth still get a chance to be crawled. This is an addition on top of ordinary link-following, not a replacement -- a site with no sitemap falls straight through to link-following with no error."
-msgstr ""
+msgstr "Precarica la coda di scansione dalla sitemap del sito (dichiarata in robots.txt o il tradizionale /sitemap.xml), così le pagine non raggiungibili entro la Profondità massima hanno comunque la possibilità di essere analizzate. È un'aggiunta al normale seguire i link, non una sostituzione: un sito senza sitemap passa direttamente al seguire i link, senza errori."
 
 #: frontend/src/components/SidePanelLayout.vue:157
 msgid "Select"
@@ -8676,7 +8676,7 @@ msgstr "Seleziona azienda"
 
 #: frontend/src/utils/fieldTransforms.js:113
 msgid "Select Country to see state options"
-msgstr ""
+msgstr "Seleziona il paese per vedere le opzioni della provincia"
 
 #: frontend/src/components/Settings/DashboardSettings.vue:87
 msgid "Select Currency"
@@ -8684,87 +8684,87 @@ msgstr "Seleziona valuta"
 
 #: frontend/src/components/Settings/Sla/SlaHolidays.vue:20
 msgid "Select Holiday List"
-msgstr ""
+msgstr "Seleziona elenco festività"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:54
 msgid "Select Medium"
-msgstr ""
+msgstr "Seleziona mezzo"
 
 #: frontend/src/components/Settings/Sla/EditResponseResolutionModal.vue:10
 msgid "Select Priority"
-msgstr ""
+msgstr "Seleziona priorità"
 
 #: frontend/src/components/Settings/DashboardSettings.vue:117
 msgid "Select Provider"
-msgstr ""
+msgstr "Seleziona provider"
 
 #: frontend/src/pages/Dashboard.vue:50
 msgid "Select Range"
-msgstr ""
+msgstr "Seleziona intervallo"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:62
 msgid "Select Source Type"
-msgstr ""
+msgstr "Seleziona tipo di sorgente"
 
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:15
 msgid "Select Workday"
-msgstr ""
+msgstr "Seleziona giorno lavorativo"
 
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:71
 msgid "Select a Twilio app for your CRM"
-msgstr ""
+msgstr "Seleziona un'app Twilio per il tuo CRM"
 
 #: frontend/src/components/Filter.vue:669
 msgid "Select a Value"
-msgstr ""
+msgstr "Seleziona un valore"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTrialRun.vue:11
 msgid "Select a record"
-msgstr ""
+msgstr "Seleziona un record"
 
 #: frontend/src/components/Questionnaire.vue:101
 msgid "Select all that apply"
-msgstr ""
+msgstr "Seleziona tutte le risposte pertinenti"
 
 #: frontend/src/components/Filter.vue:671
 msgid "Select an Option"
-msgstr ""
+msgstr "Seleziona un'opzione"
 
 #: frontend/src/components/Modals/ViewModal.vue:46
 msgid "Select an icon..."
-msgstr ""
+msgstr "Seleziona un'icona..."
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:592
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:600
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1152
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1162
 msgid "Select an option"
-msgstr ""
+msgstr "Seleziona un'opzione"
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeRules.vue:83
 #, python-brace-format
 msgid "Select the assignees for {0}."
-msgstr ""
+msgstr "Seleziona gli assegnatari per {0}."
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:304
 msgid "Select the deal status to trigger the auto customer creation in ERPNext"
-msgstr ""
+msgstr "Seleziona lo stato della trattativa che attiva la creazione automatica del cliente in ERPNext"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowUserPicker.vue:8
 msgid "Select users"
-msgstr ""
+msgstr "Seleziona utenti"
 
 #: frontend/src/components/Filter.vue:647
 msgid "Select values"
-msgstr ""
+msgstr "Seleziona valori"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:131
 msgid "Select whether to display time with or without seconds"
-msgstr ""
+msgstr "Scegli se mostrare l'ora con o senza secondi"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:155
 msgid "Select your ERPNext company to connect with"
-msgstr ""
+msgstr "Seleziona la società ERPNext a cui collegarti"
 
 #: frontend/src/components/FieldLayout/Field.vue:663
 #, python-brace-format
@@ -8779,39 +8779,39 @@ msgstr "Invia"
 
 #: frontend/src/components/Settings/InviteUserPage.vue:18
 msgid "Send Invites"
-msgstr ""
+msgstr "Invia inviti"
 
 #: frontend/src/components/Settings/InviteUserPage.vue:6
 msgid "Send Invites To"
-msgstr ""
+msgstr "Invia inviti a"
 
 #: frontend/src/components/Activities/Activities.vue:531
 msgid "Send Template"
-msgstr ""
+msgstr "Invia modello"
 
 #: frontend/src/pages/Deal.vue:95 frontend/src/pages/Lead.vue:150
 msgid "Send an Email"
-msgstr ""
+msgstr "Invia un'e-mail"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:616
 msgid "Send email"
-msgstr ""
+msgstr "Invia e-mail"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:384
 msgid "Send people straight to the hosted form."
-msgstr ""
+msgstr "Porta le persone direttamente al modulo ospitato."
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:357
 msgid "Send visitors here after they submit. Leave blank to show the success message."
-msgstr ""
+msgstr "Porta qui i visitatori dopo l'invio. Lascia vuoto per mostrare il messaggio di conferma."
 
 #: frontend/src/components/CommunicationArea.vue:364
 msgid "Sending comment..."
-msgstr ""
+msgstr "Invio del commento..."
 
 #: frontend/src/components/CommunicationArea.vue:342
 msgid "Sending email..."
-msgstr ""
+msgstr "Invio dell'e-mail..."
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Dropdown Item'
 #: crm/fcrm/doctype/crm_dropdown_item/crm_dropdown_item.json:31
@@ -8821,7 +8821,7 @@ msgstr "Separatore"
 #. Label of the naming_series (Select) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:87
 msgid "Series"
-msgstr ""
+msgstr "Serie"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:744
 msgid "Service Level Agreement"
@@ -8839,69 +8839,69 @@ msgstr "Impostato"
 
 #: frontend/src/components/ViewControls.vue:1597
 msgid "Set As Default"
-msgstr ""
+msgstr "Imposta come predefinita"
 
 #: frontend/src/components/Settings/DashboardSettings.vue:233
 msgid "Set Currency"
-msgstr ""
+msgstr "Imposta valuta"
 
 #: frontend/src/components/Settings/Sla/EditResponseResolutionModal.vue:29
 msgid "Set Default Priority"
-msgstr ""
+msgstr "Imposta priorità predefinita"
 
 #: frontend/src/pages/Lead.vue:129
 msgid "Set First Name"
-msgstr ""
+msgstr "Imposta il nome"
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:155
 msgid "Set Inactive"
-msgstr ""
+msgstr "Imposta come inattivo"
 
 #: frontend/src/components/Controls/GeolocationControl.vue:50
 msgid "Set Location"
-msgstr ""
+msgstr "Imposta posizione"
 
 #: crm/public/js/domain_enrichment.js:17
 msgid "Set a Website on this record before enriching."
-msgstr ""
+msgstr "Imposta un sito web in questo record prima di arricchire."
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowGraph.js:106
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:25
 msgid "Set a condition"
-msgstr ""
+msgstr "Imposta una condizione"
 
 #: crm/api/form.py:394
 #, python-brace-format
 msgid "Set a default value before publishing for: {0}"
-msgstr ""
+msgstr "Imposta un valore predefinito prima di pubblicare per: {0}"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:284
 msgid "Set a default value for each field to publish this form."
-msgstr ""
+msgstr "Imposta un valore predefinito per ogni campo per pubblicare questo modulo."
 
 #: crm/domain_enrichment/api.py:105
 msgid "Set a website on this record before enriching."
-msgstr ""
+msgstr "Imposta un sito web in questo record prima di arricchire."
 
 #: frontend/src/components/FilesUploader/FilesUploader.vue:60
 msgid "Set all as private"
-msgstr ""
+msgstr "Imposta tutti come privati"
 
 #: frontend/src/components/FilesUploader/FilesUploader.vue:53
 msgid "Set all as public"
-msgstr ""
+msgstr "Imposta tutti come pubblici"
 
 #: frontend/src/pages/Deal.vue:81
 msgid "Set an Organization"
-msgstr ""
+msgstr "Imposta un'azienda"
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:295
 msgid "Set another account as the default before deleting it."
-msgstr ""
+msgstr "Imposta un altro account come predefinito prima di eliminarlo."
 
 #: frontend/src/pages/Deal.vue:884 frontend/src/pages/MobileDeal.vue:566
 msgid "Set as Primary Contact"
-msgstr ""
+msgstr "Imposta come contatto principale"
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:284
 msgid "Set as default"
@@ -8909,102 +8909,102 @@ msgstr "Imposta come predefinito"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:114
 msgid "Set as default SLA"
-msgstr ""
+msgstr "Imposta come SLA predefinito"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:27
 msgid "Set how long to wait"
-msgstr ""
+msgstr "Imposta quanto attendere"
 
 #: frontend/src/components/Controls/GeolocationControl.vue:14
 msgid "Set location…"
-msgstr ""
+msgstr "Imposta posizione…"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:232
 msgid "Set more fields at once as JSON. These are applied together with the Field and Value above, in the same save."
-msgstr ""
+msgstr "Imposta più campi alla volta come JSON. Vengono applicati insieme al Campo e al Valore sopra, nello stesso salvataggio."
 
 #. Description of the 'Persona Captured' (Check) field in DocType 'FCRM
 #. Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:217
 msgid "Set once the first admin completes the onboarding persona questionnaire"
-msgstr ""
+msgstr "Impostato quando il primo amministratore completa il questionario di onboarding"
 
 #: frontend/src/pages/Deal.vue:685 frontend/src/pages/Lead.vue:493
 #, python-brace-format
 msgid "Set status: {0}"
-msgstr ""
+msgstr "Imposta stato: {0}"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:108
 msgid "Set the Exotel number to be used for outgoing calls."
-msgstr ""
+msgstr "Imposta il numero Exotel da usare per le chiamate in uscita."
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:77
 msgid "Set the Twilio number to be used for outgoing calls."
-msgstr ""
+msgstr "Imposta il numero Twilio da usare per le chiamate in uscita."
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:10
 msgid "Set the currency, number, date and time formats used across your CRM."
-msgstr ""
+msgstr "Imposta i formati di valuta, numeri, data e ora usati in tutto il CRM."
 
 #: frontend/src/components/Settings/BrandSettings.vue:33
 msgid "Set the name of your brand. Appears in the left sidebar."
-msgstr ""
+msgstr "Imposta il nome del tuo brand. Appare nella barra laterale sinistra."
 
 #: frontend/src/components/Settings/Enrichment/EnrichmentSettings.vue:16
 msgid "Set up enrichment availability and match website data to CRM fields."
-msgstr ""
+msgstr "Configura la disponibilità dell'arricchimento e associa i dati del sito web ai campi del CRM."
 
 #: frontend/src/pages/PersonaForm.vue:130
 msgid "Set up my sales pipeline"
-msgstr ""
+msgstr "Configurare la mia pipeline di vendita"
 
 #: frontend/src/components/Settings/Sla/SlaHolidays.vue:9
 msgid "Set working days, hours, and holidays by selecting a predefined schedule or creating a new one"
-msgstr ""
+msgstr "Imposta giorni lavorativi, orari e festività selezionando una pianificazione predefinita o creandone una nuova"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:696
 msgid "Setting Up"
-msgstr ""
+msgstr "Configurazione"
 
 #: frontend/src/components/Settings/GeneralSettings.vue:153
 msgid "Setting disabled successfully"
-msgstr ""
+msgstr "Impostazione disabilitata con successo"
 
 #: frontend/src/components/Settings/GeneralSettings.vue:152
 msgid "Setting enabled successfully"
-msgstr ""
+msgstr "Impostazione abilitata con successo"
 
 #: frontend/src/components/Settings/emailConfig.js:158
 msgid "Setting up Frappe Mail requires you to have an API key and API secret for your email account. Read more"
-msgstr ""
+msgstr "Per configurare Frappe Mail servono una chiave API e un segreto API per il tuo account e-mail. Per saperne di più"
 
 #: frontend/src/components/Settings/emailConfig.js:104
 msgid "Setting up GMail requires you to enable two factor authentication and app specific passwords. Read more"
-msgstr ""
+msgstr "Per configurare GMail devi abilitare l'autenticazione a due fattori e le password specifiche per app. Per saperne di più"
 
 #: frontend/src/components/Settings/emailConfig.js:113
 msgid "Setting up Outlook requires you to enable two factor authentication and app specific passwords. Read more"
-msgstr ""
+msgstr "Per configurare Outlook devi abilitare l'autenticazione a due fattori e le password specifiche per app. Per saperne di più"
 
 #: frontend/src/components/Settings/emailConfig.js:122
 msgid "Setting up Sendgrid requires you to enable two factor authentication and app specific passwords. Read more"
-msgstr ""
+msgstr "Per configurare Sendgrid devi abilitare l'autenticazione a due fattori e le password specifiche per app. Per saperne di più"
 
 #: frontend/src/components/Settings/emailConfig.js:131
 msgid "Setting up Sparkpost requires you to enable two factor authentication and app specific passwords. Read more"
-msgstr ""
+msgstr "Per configurare Sparkpost devi abilitare l'autenticazione a due fattori e le password specifiche per app. Per saperne di più"
 
 #: frontend/src/components/Settings/emailConfig.js:140
 msgid "Setting up Yahoo requires you to enable two factor authentication and app specific passwords. Read more"
-msgstr ""
+msgstr "Per configurare Yahoo devi abilitare l'autenticazione a due fattori e le password specifiche per app. Per saperne di più"
 
 #: frontend/src/components/Settings/emailConfig.js:149
 msgid "Setting up Yandex requires you to enable two factor authentication and app specific passwords. Read more"
-msgstr ""
+msgstr "Per configurare Yandex devi abilitare l'autenticazione a due fattori e le password specifiche per app. Per saperne di più"
 
 #: frontend/src/components/Settings/GeneralSettings.vue:161
 msgid "Setting updated successfully"
-msgstr ""
+msgstr "Impostazione aggiornata con successo"
 
 #. Label of the defaults_tab (Tab Break) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:53
@@ -9016,25 +9016,25 @@ msgstr "Impostazioni"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:507
 msgid "Settings saved"
-msgstr ""
+msgstr "Impostazioni salvate"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:166
 #: frontend/src/components/Settings/Enrichment/EnrichmentSettings.vue:242
 msgid "Settings updated successfully"
-msgstr ""
+msgstr "Impostazioni aggiornate con successo"
 
 #: frontend/src/components/Settings/EmailAdd.vue:6
 msgid "Setup Email"
-msgstr ""
+msgstr "Configura e-mail"
 
 #: crm/api/exchange_rate.py:150
 #, python-brace-format
 msgid "Setup the Exchange Rate Provider other than 'Frankfurter' in settings, as default provider does not support currency conversion for {0} to {1}."
-msgstr ""
+msgstr "Configura nelle impostazioni un Provider del tasso di cambio diverso da 'Frankfurter', poiché il provider predefinito non supporta la conversione di valuta da {0} a {1}."
 
 #: frontend/src/components/Layouts/AppSidebar.vue:475
 msgid "Setup your password"
-msgstr ""
+msgstr "Imposta la tua password"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:719
 msgid "Share"
@@ -9047,15 +9047,15 @@ msgstr "Mostra"
 
 #: frontend/src/components/FieldLayoutEditor.vue:474
 msgid "Show Border"
-msgstr ""
+msgstr "Mostra bordo"
 
 #: frontend/src/components/FieldLayoutEditor.vue:469
 msgid "Show Label"
-msgstr ""
+msgstr "Mostra etichetta"
 
 #: frontend/src/components/Controls/Password.vue:16
 msgid "Show Password"
-msgstr ""
+msgstr "Mostra password"
 
 #: frontend/src/components/Controls/GridRowFieldsModal.vue:20
 #: frontend/src/components/Modals/DataFieldsModal.vue:20
@@ -9067,29 +9067,29 @@ msgstr "Mostra anteprima"
 #: frontend/src/components/ViewControls.vue:29
 #: frontend/src/components/ViewControls.vue:190
 msgid "Show all records"
-msgstr ""
+msgstr "Mostra tutti i record"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTrialRun.vue:59
 msgid "Show details"
-msgstr ""
+msgstr "Mostra dettagli"
 
 #: frontend/src/components/Settings/GeneralSettings.vue:86
 msgid "Show timestamps in the activity timeline as relative time (5 mins ago) or an exact date & time"
-msgstr ""
+msgstr "Mostra gli orari nella cronologia delle attività come tempo relativo (5 min fa) o come data e ora esatte"
 
 #: frontend/src/components/Settings/Enrichment/EnrichmentRuleSection.vue:47
 #, python-brace-format
 msgid "Showing the first {0} rules"
-msgstr ""
+msgstr "Mostrate le prime {0} regole"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:344
 msgid "Shown after a successful submission"
-msgstr ""
+msgstr "Mostrato dopo un invio riuscito"
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Fields Layout'
 #: crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.json:30
 msgid "Side Panel"
-msgstr ""
+msgstr "Pannello laterale"
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Global Settings'
 #: crm/fcrm/doctype/crm_global_settings/crm_global_settings.json:33
@@ -9104,7 +9104,7 @@ msgstr "Firma"
 #. Agreement'
 #: crm/fcrm/doctype/crm_service_level_agreement/crm_service_level_agreement.json:55
 msgid "Simple Python Expression, Example: doc.status == 'Open' and doc.lead_source == 'Ads'"
-msgstr ""
+msgstr "Semplice espressione Python, ad esempio: doc.status == 'Open' and doc.lead_source == 'Ads'"
 
 #: frontend/src/components/AssignTo.vue:82
 #, python-brace-format
