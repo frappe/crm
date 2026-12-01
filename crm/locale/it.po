@@ -2980,7 +2980,7 @@ msgstr "Elimina"
 
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.js:34
 msgid "Delete & Restore"
-msgstr ""
+msgstr "Elimina e ripristina"
 
 #: frontend/src/components/DeleteLinkedDocModal.vue:77
 msgid "Delete All"
@@ -2989,80 +2989,80 @@ msgstr "Elimina tutto"
 #: frontend/src/components/Activities/AttachmentArea.vue:57
 #: frontend/src/components/Activities/AttachmentArea.vue:130
 msgid "Delete Attachment"
-msgstr ""
+msgstr "Elimina allegato"
 
 #: frontend/src/pages/MobileContact.vue:272
 msgid "Delete Contact"
-msgstr ""
+msgstr "Elimina contatto"
 
 #: frontend/src/components/Settings/InviteUserPage.vue:79
 msgid "Delete Invitation"
-msgstr ""
+msgstr "Elimina invito"
 
 #: frontend/src/components/DeleteLinkedDocModal.vue:250
 msgid "Delete Linked Item"
-msgstr ""
+msgstr "Elimina elemento collegato"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:226
 msgid "Delete Only User"
-msgstr ""
+msgstr "Elimina solo l'utente"
 
 #: frontend/src/pages/MobileOrganization.vue:302
 msgid "Delete Organization"
-msgstr ""
+msgstr "Elimina azienda"
 
 #: frontend/src/components/Activities/TaskArea.vue:59
 msgid "Delete Task"
-msgstr ""
+msgstr "Elimina attività"
 
 #: frontend/src/components/ViewControls.vue:1631
 #: frontend/src/components/ViewControls.vue:1639
 msgid "Delete View"
-msgstr ""
+msgstr "Elimina vista"
 
 #: frontend/src/components/DeleteLinkedDocModal.vue:15
 msgid "Delete or unlink linked documents"
-msgstr ""
+msgstr "Elimina o scollega i documenti collegati"
 
 #: frontend/src/components/DeleteLinkedDocModal.vue:34
 msgid "Delete or unlink these linked documents before deleting this document"
-msgstr ""
+msgstr "Elimina o scollega questi documenti collegati prima di eliminare questo documento"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:466
 msgid "Delete step"
-msgstr ""
+msgstr "Elimina passaggio"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:289
 msgid "Delete this rule?"
-msgstr ""
+msgstr "Eliminare questa regola?"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:466
 msgid "Delete trigger"
-msgstr ""
+msgstr "Elimina trigger"
 
 #: frontend/src/components/DeleteLinkedDocModal.vue:78
 #, python-brace-format
 msgid "Delete {0} Item(s)"
-msgstr ""
+msgstr "Elimina {0} elementi"
 
 #: frontend/src/components/BulkDeleteLinkedDocModal.vue:36
 #, python-brace-format
 msgid "Delete {0} items"
-msgstr ""
+msgstr "Elimina {0} elementi"
 
 #: frontend/src/components/Activities/NoteArea.vue:115
 msgid "Deleting note..."
-msgstr ""
+msgstr "Eliminazione nota..."
 
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.js:58
 msgid "Demo data restored successfully."
-msgstr ""
+msgstr "Dati demo ripristinati con successo."
 
 #. Description of the 'Blocked Domains' (Table) field in DocType 'CRM
 #. Enrichment Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json
 msgid "Denylist (subdomain-aware). A host that equals or is a subdomain of any entry is always rejected by the SSRF guard — e.g. blocking \"acme.com\" also blocks \"shop.acme.com\". Use it to permanently exclude internal domains, known-bad hosts, or link shorteners. Always wins over the allowlist."
-msgstr ""
+msgstr "Elenco bloccati (compresi i sottodomini). Un host uguale a una voce o sottodominio di essa viene sempre rifiutato dalla protezione SSRF: ad esempio, bloccare \"acme.com\" blocca anche \"shop.acme.com\". Usalo per escludere in modo permanente domini interni, host noti come dannosi o abbreviatori di link. Ha sempre la precedenza sull'elenco consentiti."
 
 #. Label of the description (Text Editor) field in DocType 'CRM Holiday'
 #. Label of the description (Text Editor) field in DocType 'CRM Lost Reason'
@@ -3081,16 +3081,16 @@ msgstr "Descrizione"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:408
 msgid "Description is required"
-msgstr ""
+msgstr "La descrizione è obbligatoria"
 
 #: frontend/src/components/UserDropdown.vue:181
 msgid "Desk"
-msgstr ""
+msgstr "Desk"
 
 #. Label of the detail (Small Text) field in DocType 'CRM Product Sync Issue'
 #: crm/fcrm/doctype/crm_product_sync_issue/crm_product_sync_issue.json:35
 msgid "Detail"
-msgstr ""
+msgstr "Dettaglio"
 
 #. Label of the details (Tab Break) field in DocType 'CRM Lead'
 #. Label of the details (Text Editor) field in DocType 'CRM Lead Source'
@@ -3107,14 +3107,14 @@ msgstr "Dettagli"
 #. Issue'
 #: crm/fcrm/doctype/crm_product_sync_issue/crm_product_sync_issue.json:42
 msgid "Detected On"
-msgstr ""
+msgstr "Rilevato il"
 
 #. Label of the call_receiving_device (Select) field in DocType 'CRM Telephony
 #. Agent'
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:94
 #: frontend/src/components/FilesUploader/FilesUploaderArea.vue:39
 msgid "Device"
-msgstr ""
+msgstr "Dispositivo"
 
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.js:30
 #: frontend/src/components/Settings/ERPNextSettings.vue:32
@@ -3124,15 +3124,15 @@ msgstr ""
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:29
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:29
 msgid "Disable"
-msgstr ""
+msgstr "Disabilita"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:660
 msgid "Disable ERPNext Integration"
-msgstr ""
+msgstr "Disabilita integrazione ERPNext"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:314
 msgid "Disable Sales Hierarchy"
-msgstr ""
+msgstr "Disabilita gerarchia vendite"
 
 #. Label of the disabled (Check) field in DocType 'CRM Product'
 #: crm/fcrm/doctype/crm_product/crm_product.json:48
@@ -3148,11 +3148,11 @@ msgstr "Annulla"
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:25
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:25
 msgid "Discard Changes"
-msgstr ""
+msgstr "Annulla modifiche"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:284
 msgid "Discard and exit"
-msgstr ""
+msgstr "Scarta ed esci"
 
 #. Label of the discount_percentage (Percent) field in DocType 'CRM Products'
 #: crm/fcrm/doctype/crm_products/crm_products.json:49
@@ -3166,16 +3166,16 @@ msgstr "Importo sconto"
 
 #: frontend/src/components/Activities/Activities.vue:525
 msgid "Dismiss reply"
-msgstr ""
+msgstr "Ignora risposta"
 
 #. Label of the dismissed (Check) field in DocType 'CRM Product Sync Issue'
 #: crm/fcrm/doctype/crm_product_sync_issue/crm_product_sync_issue.json:49
 msgid "Dismissed"
-msgstr ""
+msgstr "Ignorato"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:114
 msgid "Display format for dates across the system"
-msgstr ""
+msgstr "Formato di visualizzazione delle date in tutto il sistema"
 
 #. Label of the dt (Link) field in DocType 'CRM Form Script'
 #. Label of the dt (Link) field in DocType 'CRM Global Settings'
@@ -3188,19 +3188,19 @@ msgstr "Tipo Documento"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTargetPicker.vue:43
 msgid "DocType resolved at runtime"
-msgstr ""
+msgstr "DocType risolto in fase di esecuzione"
 
 #: crm/api/doc.py:833
 msgid "Doctype is required"
-msgstr ""
+msgstr "Il doctype è obbligatorio"
 
 #: frontend/src/components/Filter.vue:245
 msgid "Document ID, not the full name"
-msgstr ""
+msgstr "ID del documento, non il nome completo"
 
 #: frontend/src/pages/Deal.vue:470 frontend/src/pages/MobileLead.vue:220
 msgid "Document Not Found"
-msgstr ""
+msgstr "Documento non trovato"
 
 #. Label of the dt (Link) field in DocType 'CRM Fields Layout'
 #: crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.json:21
@@ -3210,7 +3210,7 @@ msgstr "Tipo Documento"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:261
 msgid "Document created successfully"
-msgstr ""
+msgstr "Documento creato con successo"
 
 #: frontend/src/data/document.js:86
 msgid "Document does not exist"
@@ -3219,16 +3219,16 @@ msgstr "Il Documento non esiste"
 #: crm/api/activities.py:21 frontend/src/pages/Lead.vue:360
 #: frontend/src/pages/MobileDeal.vue:371
 msgid "Document not found"
-msgstr ""
+msgstr "Documento non trovato"
 
 #: frontend/src/data/document.js:169
 msgid "Document updated successfully"
-msgstr ""
+msgstr "Documento aggiornato con successo"
 
 #: frontend/src/components/ListViews/EmptyState.vue:37
 #: frontend/src/components/Modals/AboutModal.vue:63
 msgid "Documentation"
-msgstr ""
+msgstr "Documentazione"
 
 #. Label of the domain (Data) field in DocType 'CRM Enrichment Domain'
 #: crm/domain_enrichment/doctype/crm_enrichment_domain/crm_enrichment_domain.json:16
@@ -3239,7 +3239,7 @@ msgstr "Dominio"
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.js:34
 #: crm/public/js/domain_enrichment.js:29 crm/public/js/domain_enrichment.js:42
 msgid "Domain Enrichment"
-msgstr ""
+msgstr "Arricchimento dominio"
 
 #. Option for the 'Status' (Select) field in DocType 'CRM Task'
 #: crm/fcrm/doctype/crm_task/crm_task.json:61
@@ -3248,7 +3248,7 @@ msgstr "Fatto"
 
 #: crm/api/dashboard.py:82
 msgid "Donut Chart"
-msgstr ""
+msgstr "Grafico a ciambella"
 
 #: frontend/src/components/Activities/AudioPlayer.vue:161
 #: frontend/src/components/ViewControls.vue:312
@@ -3263,15 +3263,15 @@ msgstr "Bozza"
 
 #: crm/www/crm_form.html:176
 msgid "Draft preview — only you can see this. Publish the form to make it public."
-msgstr ""
+msgstr "Anteprima bozza: solo tu puoi vederla. Pubblica il modulo per renderlo pubblico."
 
 #: frontend/src/components/FilesUploader/FilesUploaderArea.vue:24
 msgid "Drag & Drop files here or upload from"
-msgstr ""
+msgstr "Trascina i file qui o carica da"
 
 #: frontend/src/components/FieldLayoutEditor.vue:251
 msgid "Drag a section or a field here to get started"
-msgstr ""
+msgstr "Trascina qui una sezione o un campo per iniziare"
 
 #: frontend/src/components/FilesUploader/FilesUploaderArea.vue:60
 msgid "Drop files here"
@@ -3279,12 +3279,12 @@ msgstr "Rilascia i file qui"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:426
 msgid "Drop the form into your own website."
-msgstr ""
+msgstr "Inserisci il modulo nel tuo sito web."
 
 #. Label of the dropdown_items_tab (Tab Break) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:69
 msgid "Dropdown items"
-msgstr ""
+msgstr "Voci del menu a tendina"
 
 #. Label of the due_date (Datetime) field in DocType 'CRM Task'
 #: crm/fcrm/doctype/crm_task/crm_task.json:67
@@ -3308,24 +3308,24 @@ msgstr "Duplica"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleListItem.vue:47
 msgid "Duplicate Assignment Rule"
-msgstr ""
+msgstr "Duplica regola di assegnazione"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyList.vue:130
 msgid "Duplicate SLA Policy"
-msgstr ""
+msgstr "Duplica policy SLA"
 
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:10
 msgid "Duplicate Template"
-msgstr ""
+msgstr "Duplica modello"
 
 #: frontend/src/components/Modals/ViewModal.vue:8
 msgid "Duplicate View"
-msgstr ""
+msgstr "Duplica vista"
 
 #: frontend/src/components/Settings/Sla/utils.js:223
 #, python-brace-format
 msgid "Duplicate Workday found: {0}. Each Workday should be unique."
-msgstr ""
+msgstr "Trovato giorno lavorativo duplicato: {0}. Ogni giorno lavorativo deve essere unico."
 
 #. Label of the duration (Duration) field in DocType 'CRM Call Log'
 #. Label of the duration (Duration) field in DocType 'CRM Status Change Log'
@@ -3342,11 +3342,11 @@ msgstr "ERPNext"
 #. Name of a DocType
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:124
 msgid "ERPNext CRM Settings"
-msgstr ""
+msgstr "Impostazioni ERPNext CRM"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:220
 msgid "ERPNext Items always sync into CRM Products. Turn this on to also sync CRM Product changes back to ERPNext Items."
-msgstr ""
+msgstr "Gli articoli ERPNext vengono sempre sincronizzati nei Prodotti CRM. Attiva questa opzione per sincronizzare anche le modifiche dei Prodotti CRM negli articoli ERPNext."
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:3
 #: frontend/src/components/Settings/ERPNextSettings.vue:9
@@ -3357,38 +3357,38 @@ msgstr "Impostazioni di ERPNext"
 #. CRM Settings'
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:43
 msgid "ERPNext Site API's"
-msgstr ""
+msgstr "API del sito ERPNext"
 
 #. Label of the erpnext_site_url (Data) field in DocType 'ERPNext CRM Settings'
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:53
 msgid "ERPNext Site URL"
-msgstr ""
+msgstr "URL del sito ERPNext"
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:162
 msgid "ERPNext custom fields not created"
-msgstr ""
+msgstr "Campi personalizzati ERPNext non creati"
 
 #: crm/fcrm/doctype/crm_product/crm_product.py:43
 msgid "ERPNext integration is active. Create an Item in ERPNext and it will appear in CRM Product automatically."
-msgstr ""
+msgstr "L'integrazione ERPNext è attiva. Crea un articolo in ERPNext e comparirà automaticamente in Prodotto CRM."
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:221
 msgid "ERPNext integration must be enabled on the same site"
-msgstr ""
+msgstr "L'integrazione ERPNext deve essere abilitata sullo stesso sito"
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:71
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:88
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:684
 msgid "ERPNext is not installed in the current site"
-msgstr ""
+msgstr "ERPNext non è installato nel sito corrente"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:71
 msgid "ERPNext is not installed on this site either install it or enter the URL of your ERPNext site to connect"
-msgstr ""
+msgstr "ERPNext non è installato su questo sito: installalo oppure inserisci l'URL del tuo sito ERPNext per collegarti"
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:27
 msgid "ERPNext is not integrated with the CRM"
-msgstr ""
+msgstr "ERPNext non è integrato con il CRM"
 
 #: frontend/src/components/Activities/CommentArea.vue:94
 #: frontend/src/components/Activities/NoteArea.vue:17
@@ -3414,19 +3414,19 @@ msgstr "Modifica"
 
 #: frontend/src/components/Modals/CallLogDetailModal.vue:46
 msgid "Edit Call Log"
-msgstr ""
+msgstr "Modifica registro chiamata"
 
 #: frontend/src/components/Modals/DataFieldsModal.vue:7
 msgid "Edit Data Fields Layout"
-msgstr ""
+msgstr "Modifica layout dei campi dati"
 
 #: frontend/src/components/Settings/EmailEdit.vue:6
 msgid "Edit Email"
-msgstr ""
+msgstr "Modifica e-mail"
 
 #: frontend/src/components/Modals/SidePanelModal.vue:7
 msgid "Edit Field Layout"
-msgstr ""
+msgstr "Modifica layout dei campi"
 
 #: frontend/src/components/Activities/DataFields.vue:18
 #: frontend/src/components/Controls/GridRowModal.vue:16
@@ -3438,19 +3438,19 @@ msgstr ""
 #: frontend/src/components/Modals/OrganizationModal.vue:18
 #: frontend/src/components/SidePanelLayout.vue:21
 msgid "Edit Fields Layout"
-msgstr ""
+msgstr "Modifica layout dei campi"
 
 #: frontend/src/components/Controls/Grid.vue:57
 msgid "Edit Grid Fields"
-msgstr ""
+msgstr "Modifica campi della griglia"
 
 #: frontend/src/components/Controls/GridFieldsEditorModal.vue:7
 msgid "Edit Grid Fields Layout"
-msgstr ""
+msgstr "Modifica layout dei campi della griglia"
 
 #: frontend/src/components/Controls/GridRowFieldsModal.vue:7
 msgid "Edit Grid Row Fields Layout"
-msgstr ""
+msgstr "Modifica layout dei campi della riga della griglia"
 
 #: frontend/src/components/Modals/CallLogDetailModal.vue:22
 msgid "Edit Note"
@@ -3458,31 +3458,31 @@ msgstr "Modifica nota"
 
 #: frontend/src/components/Modals/QuickEntryModal.vue:7
 msgid "Edit Quick Entry Layout"
-msgstr ""
+msgstr "Modifica layout di inserimento rapido"
 
 #: frontend/src/components/Settings/Sla/EditResponseResolutionModal.vue:2
 msgid "Edit Response & Resolution"
-msgstr ""
+msgstr "Modifica risposta e risoluzione"
 
 #: frontend/src/components/Controls/Grid.vue:423
 msgid "Edit Row"
-msgstr ""
+msgstr "Modifica riga"
 
 #: frontend/src/components/Modals/CallLogDetailModal.vue:27
 msgid "Edit Task"
-msgstr ""
+msgstr "Modifica attività"
 
 #: frontend/src/components/Modals/ViewModal.vue:6
 msgid "Edit View"
-msgstr ""
+msgstr "Modifica vista"
 
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:4
 msgid "Edit Workday"
-msgstr ""
+msgstr "Modifica giorno lavorativo"
 
 #: frontend/src/components/Settings/Forms/FieldCard.vue:63
 msgid "Edit field"
-msgstr ""
+msgstr "Modifica campo"
 
 #: frontend/src/components/Modals/DoctypeModal.vue:20
 #, python-brace-format
@@ -3492,12 +3492,12 @@ msgstr "Modifica {0}"
 #: frontend/src/components/Controls/GridRowModal.vue:9
 #, python-brace-format
 msgid "Editing Row {0}"
-msgstr ""
+msgstr "Modifica riga {0}"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:717
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:210
 msgid "Editor"
-msgstr ""
+msgstr "Editor"
 
 #. Label of the email (Data) field in DocType 'CRM Contacts'
 #. Label of the email (Data) field in DocType 'CRM Invitation'
@@ -3524,15 +3524,15 @@ msgstr "Account email"
 
 #: frontend/src/components/Settings/EmailAccountList.vue:7
 msgid "Email Accounts"
-msgstr ""
+msgstr "Account e-mail"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:741
 msgid "Email Communication"
-msgstr ""
+msgstr "Comunicazione e-mail"
 
 #: frontend/src/components/EmailEditor.vue:229
 msgid "Email From Lead"
-msgstr ""
+msgstr "E-mail dal lead"
 
 #: frontend/src/components/Settings/emailConfig.js:19
 msgid "Email ID"
@@ -3540,7 +3540,7 @@ msgstr "ID e-mail"
 
 #: frontend/src/components/Settings/emailConfig.js:181
 msgid "Email ID is required"
-msgstr ""
+msgstr "L'ID e-mail è obbligatorio"
 
 #. Label of the email_sent_at (Datetime) field in DocType 'CRM Invitation'
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:59
@@ -3558,7 +3558,7 @@ msgstr "Modello e-mail"
 #: frontend/src/components/Modals/EmailTemplateSelectorModal.vue:2
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:7
 msgid "Email Templates"
-msgstr ""
+msgstr "Modelli e-mail"
 
 #: frontend/src/components/Settings/EmailAdd.vue:145
 msgid "Email account created successfully"
@@ -3566,24 +3566,24 @@ msgstr "Account email creato con successo"
 
 #: frontend/src/components/Settings/EmailEdit.vue:213
 msgid "Email account updated successfully"
-msgstr ""
+msgstr "Account e-mail aggiornato con successo"
 
 #: frontend/src/components/Controls/EmailMultiSelect.vue:256
 msgid "Email already exists"
-msgstr ""
+msgstr "L'e-mail esiste già"
 
 #: frontend/src/components/CommunicationArea.vue:343
 msgid "Email sent"
-msgstr ""
+msgstr "E-mail inviata"
 
 #: frontend/src/components/Settings/Profile/UserEmailSettings.vue:187
 msgid "Email settings updated successfully"
-msgstr ""
+msgstr "Impostazioni e-mail aggiornate con successo"
 
 #: crm/automation/actions.py:250
 #, python-brace-format
 msgid "Emailed {0}: {1}"
-msgstr ""
+msgstr "E-mail inviata a {0}: {1}"
 
 #: frontend/src/components/Kanban/KanbanActivityCounts.vue:45
 #: frontend/src/components/Settings/Profile/UserEmailSettings.vue:54
@@ -3594,28 +3594,28 @@ msgstr "E-mail"
 
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:96
 msgid "Emails & Signature"
-msgstr ""
+msgstr "E-mail e firma"
 
 #. Label of the emails_found (Int) field in DocType 'CRM Enrichment Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:140
 msgid "Emails Found"
-msgstr ""
+msgstr "E-mail trovate"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:423
 msgid "Embed"
-msgstr ""
+msgstr "Incorpora"
 
 #: frontend/src/components/ListViews/ListRows.vue:16
 msgid "Empty"
-msgstr ""
+msgstr "Vuoto"
 
 #: frontend/src/components/Filter.vue:127
 msgid "Empty - Choose a field to filter by"
-msgstr ""
+msgstr "Vuoto - Scegli un campo per cui filtrare"
 
 #: frontend/src/components/SortBy.vue:124
 msgid "Empty - Choose a field to sort by"
-msgstr ""
+msgstr "Vuoto - Scegli un campo per cui ordinare"
 
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.js:30
 #: frontend/src/components/Settings/ERPNextSettings.vue:449
@@ -3627,13 +3627,13 @@ msgstr "Abilita"
 
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:112
 msgid "Enable Exotel integration to make and receive calls directly from your CRM"
-msgstr ""
+msgstr "Abilita l'integrazione Exotel per fare e ricevere chiamate direttamente dal CRM"
 
 #. Label of the enable_forecasting (Check) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:87
 #: frontend/src/components/Settings/DashboardSettings.vue:29
 msgid "Enable Forecasting"
-msgstr ""
+msgstr "Abilita previsioni"
 
 #: frontend/src/components/Settings/emailConfig.js:28
 msgid "Enable Incoming"
@@ -3645,29 +3645,29 @@ msgstr "Abilita in uscita"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:62
 msgid "Enable Sales Hierarchy"
-msgstr ""
+msgstr "Abilita gerarchia vendite"
 
 #. Label of the enable_sales_hierarchy (Check) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:94
 msgid "Enable Sales Hierarchy Permissions"
-msgstr ""
+msgstr "Abilita permessi della gerarchia vendite"
 
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:119
 msgid "Enable Twilio integration to make and receive calls directly from your CRM"
-msgstr ""
+msgstr "Abilita l'integrazione Twilio per fare e ricevere chiamate direttamente dal CRM"
 
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:90
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:97
 msgid "Enable call recording for incoming and outgoing calls"
-msgstr ""
+msgstr "Abilita la registrazione delle chiamate in entrata e in uscita"
 
 #: frontend/src/components/Settings/Enrichment/GeneralTab.vue:6
 msgid "Enable enrichment"
-msgstr ""
+msgstr "Abilita arricchimento"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:440
 msgid "Enable the integration to create quotations and more in ERPNext."
-msgstr ""
+msgstr "Abilita l'integrazione per creare preventivi e altro in ERPNext."
 
 #. Label of the enabled (Check) field in DocType 'CRM Enrichment Field Mapping'
 #. Label of the enabled (Check) field in DocType 'CRM Enrichment Rule'
@@ -3729,35 +3729,35 @@ msgstr "La data di fine non può essere precedente alla data di inizio"
 
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:189
 msgid "End time is required"
-msgstr ""
+msgstr "L'ora di fine è obbligatoria"
 
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:204
 msgid "End time must be after start time"
-msgstr ""
+msgstr "L'ora di fine deve essere successiva all'ora di inizio"
 
 #: frontend/src/components/Settings/Sla/utils.js:262
 #, python-brace-format
 msgid "End time must be after start time for: {0}"
-msgstr ""
+msgstr "L'ora di fine deve essere successiva all'ora di inizio per: {0}"
 
 #: frontend/src/components/EnrichFromWebsite.vue:14
 #: frontend/src/components/EnrichFromWebsite.vue:119
 #: frontend/src/components/EnrichFromWebsite.vue:310
 msgid "Enrich"
-msgstr ""
+msgstr "Arricchisci"
 
 #: crm/public/js/domain_enrichment.js:12
 msgid "Enrich from Website"
-msgstr ""
+msgstr "Arricchisci dal sito web"
 
 #: frontend/src/components/EnrichFromWebsite.vue:121
 msgid "Enrich from website"
-msgstr ""
+msgstr "Arricchisci dal sito web"
 
 #: frontend/src/components/FieldLayout/Field.vue:22
 #: frontend/src/components/FieldLayout/Field.vue:25
 msgid "Enriched from website"
-msgstr ""
+msgstr "Arricchito dal sito web"
 
 #: frontend/src/components/EnrichFromWebsite.vue:119
 #: frontend/src/components/EnrichFromWebsite.vue:121
