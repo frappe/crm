@@ -277,6 +277,12 @@ class TestCRMSidebar(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, duplicate_refusal_pattern("ToDo")):
 			insert_site_layer([row, {**row, "label": "Again"}])
 
+	def test_one_doctype_twice_with_other_filters_is_refused(self):
+		"""Frappe counts these as two items; CRM's hook still allows one row per added DocType."""
+		row = {"item_type": "DocType", "link_to": "ToDo", "label": "ToDo", "added": 1}
+		with self.assertRaisesRegex(frappe.ValidationError, "ToDo is already in the sidebar"):
+			insert_site_layer([row, {**row, "label": "Open", "filters": '{"status": "Open"}'}])
+
 	def test_a_row_in_a_view_section_is_refused(self):
 		row = {
 			"item_type": "DocType",
