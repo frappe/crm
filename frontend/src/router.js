@@ -34,23 +34,6 @@ function getListViewKey(route) {
   return `${route.path}?view=${route.query.view ?? ''}`
 }
 
-// phones keep the built-in page until it moves to the generic page's phone layout
-function getOrganizationPage() {
-  if (isMobileView()) {
-    return {
-      component: () => import('@/pages/MobileOrganization.vue'),
-      props: true,
-    }
-  }
-  return {
-    component: () => import('@/pages/GenericRecord.vue'),
-    props: (route) => ({
-      doctype: 'CRM Organization',
-      name: route.params.organizationId,
-    }),
-  }
-}
-
 const routes = [
   {
     path: '/',
@@ -128,7 +111,11 @@ const routes = [
   {
     path: '/organizations/:organizationId',
     name: 'Organization',
-    ...getOrganizationPage(),
+    component: () => import('@/pages/GenericRecord.vue'),
+    props: (route) => ({
+      doctype: 'CRM Organization',
+      name: route.params.organizationId,
+    }),
   },
   {
     alias: '/call-logs',

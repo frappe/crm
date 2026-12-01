@@ -58,7 +58,6 @@ import {
 import { useBackClose } from '@/composables/phone'
 import { isPhoneBarHidden, useHidePhoneBar } from '@/composables/phoneShell'
 import { showSettings } from '@/composables/settings'
-import { useEventNotificationAlert } from '@/data/notifications'
 import { globalStore } from '@/stores/global'
 import { notifications, unreadNotificationsCount } from '@/stores/notifications'
 import PhoneMenuSheet from './PhoneMenuSheet.vue'
@@ -77,16 +76,13 @@ useHidePhoneBar(() => showSettings.value)
 
 // The desktop panel listens for new notifications; the phone has no panel, so the bar does.
 const { $socket } = globalStore()
-const { handleEventNotification } = useEventNotificationAlert()
 const reloadNotifications = () => notifications.reload()
 
 onMounted(() => {
   $socket.on('crm_notification', reloadNotifications)
-  $socket.on('event_notification', handleEventNotification)
 })
 
 onBeforeUnmount(() => {
   $socket.off('crm_notification', reloadNotifications)
-  $socket.off('event_notification', handleEventNotification)
 })
 </script>

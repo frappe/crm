@@ -109,29 +109,6 @@ export function getFieldAction(field, value, { canEmail = false } = {}) {
 }
 
 /**
- * A linkedList tab's records as one Connections group: each row titled by the
- * doctype's title field, else its name; a row with no page to open has no
- * route. "+ New <label>" fills the tab's link field, where the list response allows
- * create.
- */
-export function getLinkedListGroup(linkedList, response, titleField, getRoute) {
-  const { doctype, fieldname, value, label } = linkedList
-  const records = (response?.records || []).map((row) => ({
-    reference_docname: row.name,
-    title: String((titleField && row[titleField]) || row.name),
-    route: getRoute(doctype, row.name),
-  }))
-  return {
-    doctype,
-    label,
-    records,
-    total: response?.total ?? records.length,
-    newValues: { [fieldname]: value },
-    canCreate: Boolean(response?.permissions?.create),
-  }
-}
-
-/**
  * The Details sheet's sections in runs: consecutive field sections share one
  * `{ sections }` block, and a script's section with a `component` is its own
  * `{ section }` block.
