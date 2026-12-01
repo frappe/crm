@@ -12,8 +12,9 @@ beforeEach(() => {
     for (const key in store) delete store[key]
 })
 
-const { trackCachedList, updateCachedRows, removeCachedRows } =
-  await import('@/data/listCache')
+const { trackCachedList, updateCachedRows, removeCachedRows } = await import(
+  '@/data/listCache'
+)
 
 function cacheList(key, data) {
   const resource = { data, setData: (value) => (resource.data = value) }

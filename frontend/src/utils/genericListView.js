@@ -63,7 +63,7 @@ export function getQueryFilters(query = {}) {
   const filters = {}
   for (const [key, raw] of Object.entries(query)) {
     if (RESERVED_QUERY_KEYS.includes(key) || typeof raw !== 'string') continue
-    filters[key] = raw.startsWith('[') ? (parseJson(raw) ?? raw) : raw
+    filters[key] = raw.startsWith('[') ? parseJson(raw) ?? raw : raw
   }
   return filters
 }
