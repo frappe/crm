@@ -8,13 +8,36 @@
     :upload-function="(file) => uploadFile(file, doctype, modelValue.name)"
   >
     <div class="relative w-full">
-      <div class="flex flex-col gap-3">
+      <!-- compact, every field row is one 32px line, 4px apart -->
+      <div class="flex flex-col" :class="compact ? 'gap-1 pb-2' : 'gap-3'">
         <div
-          v-if="from.length"
-          class="mx-4 flex items-center gap-2 border-t pt-2.5 h-10"
+          v-if="compact ? from.length > 1 : from.length"
+          class="mx-4 flex items-center gap-2"
+          :class="compact ? 'min-h-8' : 'h-10 border-t pt-2.5'"
         >
-          <span class="text-xs text-ink-gray-4">{{ __('FROM') }}:</span>
+          <span :class="labelClass">{{
+            compact ? __('From') : `${__('FROM')}:`
+          }}</span>
+          <!-- a compact writer picks the account from a menu of names and addresses -->
+          <Dropdown v-if="compact" :options="fromMenu" align="start">
+            <Button
+              variant="ghost"
+              iconRight="lucide-chevron-down"
+              class="min-w-0"
+              :aria-label="__('From: {0}', [fromEmail])"
+            >
+              <span class="flex min-w-0 gap-1">
+                <span class="truncate text-ink-gray-8">{{
+                  fromAccount?.account
+                }}</span>
+                <span class="truncate text-ink-gray-5"
+                  >&lt;{{ fromEmail }}&gt;</span
+                >
+              </span>
+            </Button>
+          </Dropdown>
           <FormControl
+            v-else
             v-model="fromEmail"
             type="select"
             variant="ghost"
@@ -24,13 +47,21 @@
           />
         </div>
         <div
-          class="mx-4 flex items-center gap-2"
-          :class="from.length ? '' : 'border-t pt-2.5'"
+          class="mx-4 flex gap-2"
+          :class="
+            compact
+              ? 'min-h-8 items-start'
+              : ['items-center', !from.length && 'border-t pt-2.5']
+          "
         >
-          <span class="text-xs text-ink-gray-4 mr-2">{{ __('TO') }}:</span>
+          <span :class="[labelClass, !compact && 'mr-2']">{{
+            compact ? __('To') : `${__('TO')}:`
+          }}</span>
           <EmailMultiSelect
             v-model="toEmails"
             class="flex-1"
+            :class="{ 'py-0.5': compact }"
+            :inputClass="compact ? '!bg-transparent' : ''"
             variant="ghost"
             :validate="validateEmail"
             :fetchContacts="true"
@@ -38,9 +69,9 @@
               (value) => __('{0} is an invalid email address', [value])
             "
           />
-          <div class="flex gap-1.5">
+          <div class="flex gap-1.5" :class="{ 'py-0.5': compact }">
             <Button
-              :label="__('CC')"
+              :label="compact ? __('Cc') : __('CC')"
               variant="ghost"
               :class="[
                 cc
@@ -50,7 +81,7 @@
               @click="toggleCC()"
             />
             <Button
-              :label="__('BCC')"
+              :label="compact ? __('Bcc') : __('BCC')"
               variant="ghost"
               :class="[
                 bcc
@@ -61,12 +92,20 @@
             />
           </div>
         </div>
-        <div v-if="cc" class="mx-4 flex items-center gap-2">
-          <span class="text-xs text-ink-gray-4">{{ __('CC') }}:</span>
+        <div
+          v-if="cc"
+          class="mx-4 flex gap-2"
+          :class="compact ? 'min-h-8 items-start' : 'items-center'"
+        >
+          <span :class="labelClass">{{
+            compact ? __('Cc') : `${__('CC')}:`
+          }}</span>
           <EmailMultiSelect
             ref="ccInput"
             v-model="ccEmails"
             class="flex-1"
+            :class="{ 'py-0.5': compact }"
+            :inputClass="compact ? '!bg-transparent' : ''"
             variant="ghost"
             :fetchContacts="true"
             :validate="validateEmail"
@@ -75,12 +114,20 @@
             "
           />
         </div>
-        <div v-if="bcc" class="mx-4 flex items-center gap-2">
-          <span class="text-xs text-ink-gray-4">{{ __('BCC') }}:</span>
+        <div
+          v-if="bcc"
+          class="mx-4 flex gap-2"
+          :class="compact ? 'min-h-8 items-start' : 'items-center'"
+        >
+          <span :class="labelClass">{{
+            compact ? __('Bcc') : `${__('BCC')}:`
+          }}</span>
           <EmailMultiSelect
             ref="bccInput"
             v-model="bccEmails"
             class="flex-1"
+            :class="{ 'py-0.5': compact }"
+            :inputClass="compact ? '!bg-transparent' : ''"
             variant="ghost"
             :fetchContacts="true"
             :validate="validateEmail"
@@ -89,11 +136,17 @@
             "
           />
         </div>
-        <div class="mx-4 flex items-center gap-2 pb-2.5">
-          <span class="text-xs text-ink-gray-4">{{ __('SUBJECT') }}:</span>
+        <div
+          class="mx-4 flex items-center gap-2"
+          :class="compact ? 'min-h-8' : 'pb-2.5'"
+        >
+          <span :class="labelClass">{{
+            compact ? __('Subject') : `${__('SUBJECT')}:`
+          }}</span>
           <input
             v-model="subject"
             class="flex-1 border-none text-ink-gray-9 text-base bg-surface-base hover:bg-surface-base focus:border-none focus:!shadow-none focus-visible:!ring-0"
+            :class="{ '!h-8 !bg-transparent !py-0 !pl-1.5 !pr-2': compact }"
           />
         </div>
       </div>
@@ -102,6 +155,7 @@
         :class="[
           'prose-sm max-w-none [&_p.reply-to-content]:hidden',
           editable && 'mx-4 overflow-y-auto border-t py-3',
+          editable && compact && 'border-outline-gray-2',
           editable && !height && 'max-h-[35vh]',
         ]"
         :style="editable && height ? { height: `${height}px` } : null"
@@ -140,7 +194,8 @@
           </AttachmentItem>
         </div>
         <div
-          class="flex justify-between gap-2 overflow-hidden border-t px-4 py-2.5 max-sm:flex-col"
+          class="flex justify-between gap-2 overflow-hidden max-sm:flex-col"
+          :class="compact ? 'px-2.5 pb-3' : 'border-t px-4 py-2.5'"
         >
           <div class="flex gap-1 items-center overflow-x-auto">
             <Button
@@ -164,7 +219,11 @@
                 />
               </template>
             </FileUploader>
-            <EditorFixedMenu :items="fullToolbar" />
+            <TextToolsToggle v-if="compact" v-model="showTextTools" />
+            <EditorFixedMenu
+              v-if="!compact || showTextTools"
+              :items="fullToolbar"
+            />
             <IconPicker
               v-model="emoji"
               @update:modelValue="() => appendEmoji()"
@@ -216,6 +275,7 @@ import SmileIcon from '@/components/Icons/SmileIcon.vue'
 import EmailTemplateIcon from '@/components/Icons/EmailTemplateIcon.vue'
 import AttachmentIcon from '@/components/Icons/AttachmentIcon.vue'
 import AttachmentItem from '@/components/AttachmentItem.vue'
+import TextToolsToggle from '@/components/TextToolsToggle.vue'
 import EmailMultiSelect from '@/components/Controls/EmailMultiSelect.vue'
 import EmailTemplateSelectorModal from '@/components/Modals/EmailTemplateSelectorModal.vue'
 import {
@@ -223,7 +283,7 @@ import {
   fullToolbar,
   uploadFile,
 } from '@/components/editor/config'
-import { FileUploader, call, FormControl } from 'frappe-ui'
+import { Dropdown, FileUploader, call, FormControl } from 'frappe-ui'
 import {
   Editor,
   EditorContent,
@@ -248,6 +308,8 @@ const props = defineProps({
   // (sendAfter, label, confirmed) => void; shows the schedule-send menu next to Send
   scheduleSend: { type: Function, default: null },
   height: { type: Number, default: 0 },
+  /** A writer in a card: no rules, sentence-case labels, and the formatting buttons behind Text tools. */
+  compact: { type: Boolean, default: false },
 })
 
 const CustomParagraph = Paragraph.extend({
@@ -283,6 +345,13 @@ const textEditor = ref(null)
 const cc = ref(false)
 const bcc = ref(false)
 const emoji = ref('')
+const showTextTools = ref(false)
+// a compact writer's labels share one lane, as desk v2's do
+const labelClass = computed(() =>
+  props.compact
+    ? 'w-16 shrink-0 text-base leading-8 text-ink-gray-5'
+    : 'text-xs text-ink-gray-4',
+)
 
 const subject = ref(props.subject)
 const fromEmail = ref('')
@@ -308,6 +377,7 @@ const from = computed(() => {
       return {
         label: e.email_account + ' <' + e.email_id + '>',
         value: e.email_id,
+        account: e.email_account,
       }
     })
 
@@ -315,6 +385,18 @@ const from = computed(() => {
 
   return emails
 })
+
+const fromAccount = computed(() =>
+  from.value.find((option) => option.value === fromEmail.value),
+)
+const fromMenu = computed(() =>
+  from.value.map((option) => ({
+    label: option.account,
+    description: option.value,
+    selected: option.value === fromEmail.value,
+    onClick: () => (fromEmail.value = option.value),
+  })),
+)
 
 const replyAddresses = ref([])
 
