@@ -55,9 +55,9 @@
           isCompact(notice) && COMPACT,
         ]"
         :style="cardStyle(notice, backToFront.length - 1 - index)"
+        :ref="(wrapper) => measure(notice.key, wrapper?.firstElementChild)"
       >
         <SidebarCard
-          :ref="(card) => measure(notice.key, card)"
           v-bind="cardProps(notice)"
           @dismiss="notice.onDismiss"
         />
@@ -145,8 +145,9 @@ const observer = new ResizeObserver((entries) => {
   }
 })
 const observed = {}
-function measure(key, card) {
-  const element = card?.$el
+// The card's root element, not its `$el`: in dev builds SidebarCard renders as a
+// fragment (its template opens with a comment), so `$el` is a text anchor.
+function measure(key, element) {
   if (!element || observed[key] === element) return
   if (observed[key]) observer.unobserve(observed[key])
   element.dataset.notice = key
