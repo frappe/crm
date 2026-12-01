@@ -159,6 +159,7 @@ import WorkflowFlow from './WorkflowFlow.vue'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
 import { useUndoHistory } from '@/composables/useUndoHistory'
 import { globalStore } from '@/stores/global'
+import { usersStore } from '@/stores/users'
 import { blockGroups } from './workflowBlocks'
 import { aliasTargets, loadCapabilities } from './workflowCapabilities'
 import { workflowEdges, workflowNodes } from './workflowGraph'
@@ -303,7 +304,7 @@ function defaultDoc() {
     filters: '[]',
     condition: '',
     relationships: '[]',
-    run_as: 'Automation User',
+    run_as: usersStore().isAdmin() ? 'Automation User' : 'Triggering User',
     automation_user: '',
     revalidate_on_run: 0,
     actions: [],

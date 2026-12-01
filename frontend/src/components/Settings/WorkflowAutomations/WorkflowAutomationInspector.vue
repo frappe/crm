@@ -120,6 +120,7 @@ import TriggerDetails from './WorkflowTriggerDetails.vue'
 import TriggerList from './WorkflowTriggerList.vue'
 import WorkflowFilters from './WorkflowFilters.vue'
 import { capabilitiesFor } from './workflowCapabilities'
+import { usersStore } from '@/stores/users'
 import {
   triggerDefinition,
   triggerFromValue,
@@ -166,7 +167,13 @@ function patch(values) {
   emit('update', values)
 }
 
-const runAsOptions = ['Triggering User', 'Document Owner', 'Automation User']
+const { isAdmin } = usersStore()
+// the server rejects Automation User from non-admins; keep it listed only to show an existing value
+const runAsOptions = computed(() =>
+  isAdmin() || props.doc.run_as === 'Automation User'
+    ? ['Triggering User', 'Document Owner', 'Automation User']
+    : ['Triggering User', 'Document Owner'],
+)
 const capabilities = computed(() => capabilitiesFor(props.doc.document_type))
 const fields = computed(() => capabilities.value?.fields || [])
 const events = computed(() => capabilities.value?.custom_events || [])
