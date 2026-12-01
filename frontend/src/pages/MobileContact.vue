@@ -136,15 +136,14 @@
           :columns="columns"
           :options="{ selectable: false, showTooltip: false }"
         />
-        <div
+        <EmptyState
           v-if="tab.label === 'Deals' && !rows.length"
-          class="grid flex-1 place-items-center text-2xl-medium text-ink-gray-4"
-        >
-          <div class="flex flex-col items-center justify-center space-y-3">
-            <component :is="tab.iconLeft" class="!h-10 !w-10" />
-            <div>{{ __('No {0} found', [__(tab.label.toLowerCase())]) }}</div>
-          </div>
-        </div>
+          inline
+          :icon="tab.iconLeft"
+          name="Deals"
+          :title="__('No deals yet')"
+          :description="__('Deals with this contact show up here.')"
+        />
       </template>
     </Tabs>
   </div>
@@ -152,6 +151,7 @@
 
 <script setup>
 import Icon from '@/components/Icon.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import DetailsIcon from '@/components/Icons/DetailsIcon.vue'

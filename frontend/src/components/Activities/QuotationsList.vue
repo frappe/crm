@@ -13,7 +13,7 @@
       :title="__('No quotations yet')"
       :description="__('Create a quotation from this deal to see it here.')"
       icon="file-text"
-      top="30%"
+      inline
     />
     <div v-else class="flex flex-col px-3 pb-3 sm:px-10 sm:pb-5">
       <div v-for="(quotation, i) in rows" :key="quotation.name">

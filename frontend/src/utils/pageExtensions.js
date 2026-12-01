@@ -44,13 +44,23 @@ export function getLinkedListAction(permissions = {}, addExisting = false) {
  */
 export function toLinkedListTab(tab, component, docname) {
   if (!tab?.linkedList) return tab
-  const { doctype, fieldname, label } = tab.linkedList
+  const { doctype, fieldname, label, addExisting } = tab.linkedList
+  const icon = tab.icon || 'lucide-list'
   return {
     label: tab.name,
-    icon: 'lucide-list',
     ...tab,
+    icon,
     component: rawComponent(component),
-    props: { doctype, fieldname, label, value: docname, ...tab.props },
+    props: {
+      doctype,
+      fieldname,
+      label,
+      value: docname,
+      addExisting: Boolean(addExisting),
+      icon,
+      tabLabel: tab.label || tab.name,
+      ...tab.props,
+    },
   }
 }
 

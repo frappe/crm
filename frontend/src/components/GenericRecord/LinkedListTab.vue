@@ -1,6 +1,7 @@
 <!-- A record tab listing the records of another doctype that link here, from
      a script tab's `linkedList: { doctype, fieldname }`. Its New and Add
-     existing sit in the page header (LinkedListActions) while it is open. -->
+     existing sit in the page header (LinkedListActions) while it is open,
+     and in its empty state. -->
 <template>
   <!-- the list sits a step below the tabs, as the list page sits below its controls -->
   <div class="flex min-h-0 flex-1 flex-col pt-3">
@@ -16,16 +17,32 @@
       :totalCount="response.total || 0"
       @loadMore="linkedList.loadMore"
     />
-    <div
+    <EmptyState
       v-else-if="!linkedList.resource.loading"
-      class="flex flex-1 flex-col items-center justify-center gap-2 text-base text-ink-gray-5"
+      inline
+      :name="plural"
+      :title="__('No {0} yet', [plural])"
+      :description="__('{0} linked to this record show up here.', [plural])"
+      :icon="icon"
     >
-      {{ __('No {0} linked to this record', [__(label || doctype)]) }}
-    </div>
+      <template #actions>
+        <LinkedListActions
+          :doctype="doctype"
+          :fieldname="fieldname"
+          :value="value"
+          :label="label"
+          :addExisting="addExisting"
+          :linkedList="linkedList"
+          @linked="linkedList.resource.reload()"
+        />
+      </template>
+    </EmptyState>
   </div>
 </template>
 
 <script setup>
+import LinkedListActions from '@/components/GenericRecord/LinkedListActions.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
 import GenericListView from '@/components/ListViews/GenericListView.vue'
 import { getMeta } from '@/stores/meta'
 import { computed, reactive } from 'vue'
@@ -38,12 +55,20 @@ const props = defineProps({
   label: { type: String, default: '' },
   // this record's name
   value: { type: String, required: true },
+  // offer to point a record that exists at this one
+  addExisting: { type: Boolean, default: false },
+  icon: { type: String, default: 'lucide-list' },
+  // the tab's own name, which reads as the plural: Deals
+  tabLabel: { type: String, default: '' },
   // the page's linked list for this tab, from useLinkedLists
   linkedList: { type: Object, required: true },
 })
 
 const linkedList = props.linkedList
 const meta = getMeta(props.doctype)
+const plural = computed(() =>
+  __(props.tabLabel || props.label || props.doctype),
+)
 
 const response = computed(() => linkedList.resource.data || {})
 const records = computed(() => response.value.records || [])

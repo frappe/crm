@@ -59,7 +59,29 @@ describe('toLinkedListTab', () => {
       fieldname: 'organization',
       label: 'Deal',
       value: 'Acme',
+      addExisting: false,
+      icon: 'lucide-list',
+      tabLabel: 'Deals',
     })
+  })
+
+  it('passes the tab icon and addExisting to the list', () => {
+    const tab = toLinkedListTab(
+      {
+        name: 'Invoices',
+        icon: 'lucide-receipt',
+        linkedList: {
+          doctype: 'Sales Invoice',
+          fieldname: 'customer',
+          addExisting: 1,
+        },
+      },
+      Panel,
+      'Acme',
+    )
+    expect(tab.icon).toBe('lucide-receipt')
+    expect(tab.props.icon).toBe('lucide-receipt')
+    expect(tab.props.addExisting).toBe(true)
   })
 
   it('leaves any other tab as it is', () => {

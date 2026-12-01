@@ -194,10 +194,13 @@
               :activities="getTabActivities(tab)"
               :loading="timeline.loading"
               :paginate="tab.value === 'activity' ? paginate : null"
-              :emptyLabel="tab.label"
+              :tab="tab.value"
+              :label="tab.label"
+              :icon="tab.iconLeft"
               :bottomInset="
                 COMPOSER_TABS.includes(tab.value) ? composerInset : 0
               "
+              @action="runQuickAction"
             />
           </template>
         </Tabs>

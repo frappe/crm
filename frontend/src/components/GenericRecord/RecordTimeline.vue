@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-full min-h-0 flex-col">
+  <div class="flex h-full min-h-0 flex-1 flex-col">
     <!-- wider than a phone, the feed keeps to the Details form's column -->
     <TimelineContainer
       class="px-3 sm:px-5 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl"
@@ -38,7 +38,21 @@
           </div>
         </template>
         <template #empty>
-          <EmptyState :name="__(emptyLabel)" />
+          <EmptyState
+            inline
+            :name="__(label)"
+            :title="emptyState.title"
+            :description="emptyState.description"
+            :icon="icon"
+          >
+            <template v-if="emptyState.action" #actions>
+              <Button
+                :label="emptyState.action.label"
+                :iconLeft="icon"
+                @click="emit('action', emptyState.action.key)"
+              />
+            </template>
+          </EmptyState>
         </template>
       </ActivityTimeline>
     </TimelineContainer>
@@ -50,14 +64,45 @@ import {
   ActivityTimeline,
   TimelineContainer,
 } from '@framework/ui/components/ActivityTimeline'
-import { Badge } from 'frappe-ui'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
+import { Badge, Button } from 'frappe-ui'
+import { computed } from 'vue'
 
-defineProps({
+const props = defineProps({
   activities: { type: Array, required: true },
   loading: { type: Boolean, default: false },
   paginate: { type: Object, default: null },
-  emptyLabel: { type: String, default: 'Activity' },
+  // the tab this feed fills: its value picks the empty state's words and action
+  tab: { type: String, default: 'activity' },
+  label: { type: String, default: 'Activity' },
+  icon: { type: String, default: 'lucide-activity' },
   /** Room kept clear at the feed's foot for the page's composer band. */
   bottomInset: { type: Number, default: 0 },
 })
+
+const emit = defineEmits(['action'])
+
+const emptyState = computed(
+  () =>
+    ({
+      activity: {
+        title: __('No activity yet'),
+        description: __(
+          'Changes, emails and comments on this record show up here.',
+        ),
+      },
+      emails: {
+        title: __('No emails yet'),
+        description: __('Emails sent to or from this record show up here.'),
+        action: { key: 'email', label: __('New email') },
+      },
+      comments: {
+        title: __('No comments yet'),
+        description: __('Comment to discuss this record with your team.'),
+        action: { key: 'comment', label: __('Comment') },
+      },
+    })[props.tab] || {
+      title: __('No {0} yet', [__(props.label)]),
+    },
+)
 </script>

@@ -43,6 +43,7 @@
         :attachmentsVersion="attachmentsVersion"
         :getScriptProps="getScriptProps"
         @created="onRefresh()"
+        @action="runQuickAction"
       />
     </PullToRefresh>
     <DiscardSaveBar
