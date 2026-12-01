@@ -59,6 +59,8 @@
     v-model:open="detailsOpen"
     :doctype="doctype"
     :name="name"
+    :meta="meta"
+    :title="title"
     :panelSections="panelSections"
     :getScriptProps="getScriptProps"
     :isUnsaved="isUnsaved"
@@ -66,6 +68,7 @@
     :saving="document.save.loading"
     @discard="discard"
     @save="save"
+    @peopleChanged="timeline.reload()"
   />
   <ComposerSheetPhone
     ref="composer"
