@@ -194,6 +194,7 @@
         @run="runQuickAction"
         @setImage="(url) => saveField(meta.image_field, url)"
         @reloadSections="sections.reload()"
+        @peopleChanged="timeline.reload()"
       />
     </div>
   </div>

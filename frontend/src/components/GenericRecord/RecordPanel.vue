@@ -31,6 +31,14 @@
             @run="(key) => emit('run', key)"
           />
         </div>
+        <RecordPeople
+          class="border-b px-4 py-2"
+          :doctype="doctype"
+          :name="name"
+          :meta="meta"
+          :title="title"
+          @changed="emit('peopleChanged')"
+        />
         <div
           v-if="sections"
           class="flex flex-1 flex-col justify-between overflow-hidden"
@@ -56,6 +64,7 @@
 </template>
 
 <script setup>
+import RecordPeople from '@/components/GenericRecord/people/RecordPeople.vue'
 import RecordQuickActions from '@/components/GenericRecord/RecordQuickActions.vue'
 import RecordSummary from '@/components/GenericRecord/RecordSummary.vue'
 import Resizer from '@/components/Resizer.vue'
@@ -76,7 +85,7 @@ const props = defineProps({
   getScriptProps: { type: Function, required: true },
 })
 
-const emit = defineEmits(['run', 'setImage', 'reloadSections'])
+const emit = defineEmits(['run', 'setImage', 'reloadSections', 'peopleChanged'])
 
 const { document } = useDocument(props.doctype, props.name)
 </script>
