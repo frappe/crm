@@ -1,5 +1,6 @@
 import inspect
 import json
+import re
 from unittest.mock import patch
 
 import frappe
@@ -88,6 +89,12 @@ def insert_site_layer(rows):
 	return frappe.get_doc(
 		{"doctype": "Custom Sidebar", "sidebar": SIDEBAR, "user": "", "sidebar_items": rows}
 	).insert(ignore_permissions=True)
+
+
+def duplicate_refusal_pattern(name):
+	"""The message of a refused second row for `name`. Frappe develop refuses it in its own validate,
+	before CRM's hook, and bolds the name; Frappe without that check leaves it to CRM's wording."""
+	return rf"(^|<strong>){re.escape(name)}(</strong>)? is (already in the sidebar|on this sidebar more than once)"
 
 
 class TestCRMSidebar(IntegrationTestCase):
@@ -268,7 +275,7 @@ class TestCRMSidebar(IntegrationTestCase):
 
 	def test_the_same_doctype_twice_is_refused(self):
 		row = {"item_type": "DocType", "link_to": "ToDo", "label": "ToDo", "added": 1}
-		with self.assertRaisesRegex(frappe.ValidationError, "ToDo is already in the sidebar"):
+		with self.assertRaisesRegex(frappe.ValidationError, duplicate_refusal_pattern("ToDo")):
 			insert_site_layer([row, {**row, "label": "Again"}])
 
 	def test_a_row_in_a_view_section_is_refused(self):
