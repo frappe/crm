@@ -4445,7 +4445,7 @@ msgstr "Adatta l'intero flusso"
 
 #: frontend/src/components/Settings/Enrichment/EnrichmentSettings.vue:218
 msgid "Fix the highlighted fields before saving"
-msgstr ""
+msgstr "Correggi i campi evidenziati prima di salvare"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:92
 msgid "Float Precision"
@@ -4453,11 +4453,11 @@ msgstr "Precisione decimale"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowBlocks.js:43
 msgid "Flow"
-msgstr ""
+msgstr "Flusso"
 
 #: frontend/src/pages/PersonaForm.vue:98
 msgid "Following up consistently"
-msgstr ""
+msgstr "Fare follow-up con costanza"
 
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:48
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:83
@@ -4467,15 +4467,15 @@ msgstr "Per"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:137
 msgid "Forced"
-msgstr ""
+msgstr "Forzato"
 
 #: crm/api/dashboard.py:96
 msgid "Forecasted Revenue"
-msgstr ""
+msgstr "Ricavi previsti"
 
 #: crm/api/dashboard.py:836
 msgid "Forecasted revenue"
-msgstr ""
+msgstr "Ricavi previsti"
 
 #. Option for the 'Apply To' (Select) field in DocType 'CRM Form Script'
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.json:55
@@ -4486,50 +4486,50 @@ msgstr "Modulo"
 #. Label of the form_name (Data) field in DocType 'Facebook Lead Form'
 #: crm/lead_syncing/doctype/facebook_lead_form/facebook_lead_form.json:38
 msgid "Form Name"
-msgstr ""
+msgstr "Nome del modulo"
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.js:18
 msgid "Form Script updated successfully"
-msgstr ""
+msgstr "Script del modulo aggiornato con successo"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:240
 msgid "Form created"
-msgstr ""
+msgstr "Modulo creato"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:271
 msgid "Form deleted"
-msgstr ""
+msgstr "Modulo eliminato"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:302
 msgid "Form details"
-msgstr ""
+msgstr "Dettagli del modulo"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:257
 msgid "Form published"
-msgstr ""
+msgstr "Modulo pubblicato"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:61
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:539
 msgid "Form title"
-msgstr ""
+msgstr "Titolo del modulo"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:257
 msgid "Form unpublished"
-msgstr ""
+msgstr "Modulo non pubblicato"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1017
 msgid "Form updated"
-msgstr ""
+msgstr "Modulo aggiornato"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:8
 #: frontend/src/components/Settings/Settings.vue:213
 msgid "Forms"
-msgstr ""
+msgstr "Moduli"
 
 #: crm/api/form.py:246 crm/api/form.py:255 crm/api/form.py:440
 #, python-brace-format
 msgid "Forms can only map to: {0}"
-msgstr ""
+msgstr "I moduli possono essere associati solo a: {0}"
 
 #. Name of a Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:14
@@ -4538,7 +4538,7 @@ msgstr "CRM Frappe"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:771
 msgid "Frappe CRM mobile"
-msgstr ""
+msgstr "Frappe CRM mobile"
 
 #: frontend/src/components/Settings/emailConfig.js:81
 msgid "Frappe Mail Site"
@@ -4566,12 +4566,12 @@ msgstr "Dalla data"
 #. Label of the from (Data) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:45
 msgid "From Number"
-msgstr ""
+msgstr "Numero di origine"
 
 #. Label of the from_type (Data) field in DocType 'CRM Status Change Log'
 #: crm/fcrm/doctype/crm_status_change_log/crm_status_change_log.json:71
 msgid "From Type"
-msgstr ""
+msgstr "Dal tipo"
 
 #. Label of the from_user (Link) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:29
@@ -4580,11 +4580,11 @@ msgstr "Dall'utente"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTriggerDetails.vue:16
 msgid "From Value"
-msgstr ""
+msgstr "Dal valore"
 
 #: frontend/src/components/ViewControls.vue:466
 msgid "From import"
-msgstr ""
+msgstr "Da importazione"
 
 #. Option for the 'SLA Status' (Select) field in DocType 'CRM Deal'
 #. Option for the 'SLA Status' (Select) field in DocType 'CRM Lead'
@@ -4608,15 +4608,15 @@ msgstr "Nome e Cognome"
 #. Option for the 'Match Scope' (Select) field in DocType 'CRM Enrichment Rule'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.json:78
 msgid "Full Text"
-msgstr ""
+msgstr "Testo completo"
 
 #: crm/api/dashboard.py:97
 msgid "Funnel Conversion"
-msgstr ""
+msgstr "Conversione del funnel"
 
 #: crm/api/dashboard.py:905
 msgid "Funnel conversion"
-msgstr ""
+msgstr "Conversione del funnel"
 
 #. Label of the gender (Link) field in DocType 'CRM Contacts'
 #. Label of the gender (Link) field in DocType 'CRM Deal'
@@ -4641,15 +4641,15 @@ msgstr "Impostazioni generali"
 
 #: crm/api/dashboard.py:1186
 msgid "Geographic distribution of deals and revenue"
-msgstr ""
+msgstr "Distribuzione geografica di trattative e ricavi"
 
 #: crm/domain_enrichment/mapper.py:44
 msgid "GitHub"
-msgstr ""
+msgstr "GitHub"
 
 #: frontend/src/components/Modals/AboutModal.vue:58
 msgid "GitHub Repository"
-msgstr ""
+msgstr "Repository GitHub"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:564
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1031
@@ -4658,11 +4658,11 @@ msgstr "Torna indietro"
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeSearch.vue:157
 msgid "Go to Invite Page"
-msgstr ""
+msgstr "Vai alla pagina inviti"
 
 #: frontend/src/pages/Deal.vue:107 frontend/src/pages/Lead.vue:161
 msgid "Go to Website"
-msgstr ""
+msgstr "Vai al sito web"
 
 #: frontend/src/components/CommandPalette/recordCommands.js:187
 #, python-brace-format
@@ -4671,24 +4671,24 @@ msgstr "Vai a {0}"
 
 #: frontend/src/pages/PersonaForm.vue:82
 msgid "Google Ads"
-msgstr ""
+msgstr "Google Ads"
 
 #: frontend/src/components/Settings/Forms/FieldCard.vue:174
 msgid "Grant Access"
-msgstr ""
+msgstr "Concedi accesso"
 
 #: frontend/src/components/Filter.vue:401
 msgid "Greater than"
-msgstr ""
+msgstr "Maggiore di"
 
 #: frontend/src/components/Filter.vue:403
 msgid "Greater than or equal to"
-msgstr ""
+msgstr "Maggiore o uguale a"
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Fields Layout'
 #: crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.json:30
 msgid "Grid Row"
-msgstr ""
+msgstr "Riga della griglia"
 
 #. Label of the group_by_tab (Tab Break) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:139
@@ -4700,26 +4700,26 @@ msgstr "Raggruppa per"
 #. Label of the group_by_field (Data) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:144
 msgid "Group By Field"
-msgstr ""
+msgstr "Campo di raggruppamento"
 
 #. Label of the group_by_settings (Code) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:59
 msgid "Group By Settings"
-msgstr ""
+msgstr "Impostazioni di raggruppamento"
 
 #: frontend/src/components/GroupBy.vue:12
 msgid "Group By: "
-msgstr ""
+msgstr "Raggruppa per: "
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:860
 #, python-brace-format
 msgid "Guests can now select {0} records."
-msgstr ""
+msgstr "Gli ospiti ora possono selezionare i record {0}."
 
 #: frontend/src/components/Settings/Forms/FieldCard.vue:164
 #, python-brace-format
 msgid "Guests can't see {0} records. Grant select access to list them publicly."
-msgstr ""
+msgstr "Gli ospiti non possono vedere i record {0}. Concedi l'accesso in selezione per elencarli pubblicamente."
 
 #. Option for the 'Match Scope' (Select) field in DocType 'CRM Enrichment Rule'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.json:78
@@ -4728,12 +4728,12 @@ msgstr "HTML"
 
 #: frontend/src/components/Telephony/TwilioCallUI.vue:63
 msgid "Hang Up"
-msgstr ""
+msgstr "Riaggancia"
 
 #. Option for the 'Match Scope' (Select) field in DocType 'CRM Enrichment Rule'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.json:78
 msgid "Headline"
-msgstr ""
+msgstr "Titolo"
 
 #: crm/templates/emails/helpdesk_invitation.html:2
 msgid "Hello"
@@ -4745,11 +4745,11 @@ msgstr "Aiuto"
 
 #: frontend/src/components/Settings/Forms/FieldCard.vue:112
 msgid "Helper text under the field (optional)"
-msgstr ""
+msgstr "Testo di aiuto sotto il campo (facoltativo)"
 
 #: frontend/src/components/CommunicationArea.vue:71
 msgid "Hi John, \\n\\nCan you please provide more details on this..."
-msgstr ""
+msgstr "Ciao John, \\n\\nPuoi fornirmi maggiori dettagli su questo..."
 
 #. Label of the hidden (Check) field in DocType 'CRM Dropdown Item'
 #: crm/fcrm/doctype/crm_dropdown_item/crm_dropdown_item.json:47
@@ -4758,7 +4758,7 @@ msgstr "Nascosto"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:231
 msgid "Hidden required fields"
-msgstr ""
+msgstr "Campi obbligatori nascosti"
 
 #: frontend/src/components/Activities/Activities.vue:238
 #: frontend/src/components/Activities/Activities.vue:340
@@ -4775,7 +4775,7 @@ msgstr "Nascondi Etichetta"
 
 #: frontend/src/components/Controls/Password.vue:16
 msgid "Hide Password"
-msgstr ""
+msgstr "Nascondi password"
 
 #: frontend/src/components/Controls/GridRowFieldsModal.vue:20
 #: frontend/src/components/Modals/DataFieldsModal.vue:20
@@ -4786,7 +4786,7 @@ msgstr "Nascondi Anteprima"
 
 #: frontend/src/components/Activities/CallArea.vue:66
 msgid "Hide Recording"
-msgstr ""
+msgstr "Nascondi registrazione"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTrialRun.vue:59
 msgid "Hide details"
@@ -4819,12 +4819,12 @@ msgstr "Festività"
 #: frontend/src/components/Settings/HomeActions.vue:7
 #: frontend/src/components/Settings/Settings.vue:229
 msgid "Home Actions"
-msgstr ""
+msgstr "Azioni della home"
 
 #. Option for the 'Lead Temperature' (Select) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:241
 msgid "Hot"
-msgstr ""
+msgstr "Caldo"
 
 #. Option for the 'Background Sync Frequency' (Select) field in DocType 'Lead
 #. Sync Source'
@@ -4834,31 +4834,31 @@ msgstr "Ogni ora"
 
 #: frontend/src/pages/PersonaForm.vue:63
 msgid "How are you managing your sales today?"
-msgstr ""
+msgstr "Come gestisci le vendite oggi?"
 
 #: frontend/src/pages/PersonaForm.vue:77
 msgid "How do new leads usually come to you?"
-msgstr ""
+msgstr "Come ti arrivano di solito i nuovi lead?"
 
 #: frontend/src/pages/PersonaForm.vue:115
 msgid "How many people will use Frappe CRM?"
-msgstr ""
+msgstr "Quante persone useranno Frappe CRM?"
 
 #. Description of the 'Timeline Timestamp Format' (Select) field in DocType
 #. 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:201
 msgid "How timestamps are shown in the activity timeline for all users"
-msgstr ""
+msgstr "Come vengono mostrati gli orari nella cronologia delle attività per tutti gli utenti"
 
 #: frontend/src/pages/PersonaForm.vue:66
 msgid "HubSpot"
-msgstr ""
+msgstr "HubSpot"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:198
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:282
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:152
 msgid "I understand, add conditions"
-msgstr ""
+msgstr "Ho capito, aggiungi condizioni"
 
 #. Label of the id (Data) field in DocType 'CRM Call Log'
 #. Label of the id (Data) field in DocType 'Facebook Lead Form'
@@ -4884,33 +4884,33 @@ msgstr "Icona"
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:220
 #: frontend/src/components/Settings/WorkflowAutomations/workflowBlocks.js:12
 msgid "If / Else"
-msgstr ""
+msgstr "Se / Altrimenti"
 
 #: frontend/src/components/Settings/emailConfig.js:61
 msgid "If enabled, a lead will be automatically created when an incoming email is received from an unknown contact."
-msgstr ""
+msgstr "Se abilitato, viene creato automaticamente un lead quando si riceve un'e-mail in arrivo da un contatto sconosciuto."
 
 #: frontend/src/components/Settings/emailConfig.js:53
 msgid "If enabled, all outgoing emails will be sent from this account. Note: Only one account can be default outgoing."
-msgstr ""
+msgstr "Se abilitato, tutte le e-mail in uscita verranno inviate da questo account. Nota: solo un account può essere quello predefinito in uscita."
 
 #: frontend/src/components/Settings/emailConfig.js:45
 msgid "If enabled, all replies to your company (eg: replies@yourcompany.com) will come to this account. Note: Only one account can be default incoming."
-msgstr ""
+msgstr "Se abilitato, tutte le risposte alla tua azienda (ad es. replies@yourcompany.com) arriveranno a questo account. Nota: solo un account può essere quello predefinito in entrata."
 
 #: frontend/src/components/Settings/emailConfig.js:31
 msgid "If enabled, emails will be pulled from this account."
-msgstr ""
+msgstr "Se abilitato, le e-mail verranno scaricate da questo account."
 
 #: frontend/src/components/Settings/emailConfig.js:37
 msgid "If enabled, outgoing emails can be sent from this account."
-msgstr ""
+msgstr "Se abilitato, da questo account è possibile inviare e-mail in uscita."
 
 #. Description of the 'Create Missing Link' (Check) field in DocType 'CRM
 #. Enrichment Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:75
 msgid "If the value names a missing linked record (e.g. a CRM Industry), create it. Opt-in only."
-msgstr ""
+msgstr "Se il valore indica un record collegato mancante (ad es. un Settore CRM), lo crea. Solo su richiesta."
 
 #. Label of the image (Attach Image) field in DocType 'CRM Lead'
 #. Label of the image (Attach Image) field in DocType 'CRM Product'
@@ -4926,16 +4926,16 @@ msgstr "Importa"
 
 #: frontend/src/pages/PersonaForm.vue:128
 msgid "Import my existing data"
-msgstr ""
+msgstr "Importa i miei dati esistenti"
 
 #: frontend/src/pages/DataImport.vue:91
 #, python-brace-format
 msgid "Importing {0}"
-msgstr ""
+msgstr "Importazione di {0}"
 
 #: frontend/src/pages/DataImports.vue:64
 msgid "Imports you start from a list appear here."
-msgstr ""
+msgstr "Le importazioni che avvii da un elenco compaiono qui."
 
 #: frontend/src/components/Filter.vue:312
 #: frontend/src/components/Filter.vue:333
@@ -4943,7 +4943,7 @@ msgstr ""
 #: frontend/src/components/Filter.vue:361
 #: frontend/src/components/Filter.vue:375
 msgid "In"
-msgstr ""
+msgstr "In"
 
 #. Option for the 'Status' (Select) field in DocType 'CRM Call Log'
 #. Option for the 'Status' (Select) field in DocType 'CRM Task'
@@ -4954,11 +4954,11 @@ msgstr "In Corso"
 
 #: frontend/src/components/SLASection.vue:73
 msgid "In less than a minute"
-msgstr ""
+msgstr "In meno di un minuto"
 
 #: frontend/src/components/Activities/CallArea.vue:31
 msgid "Inbound Call"
-msgstr ""
+msgstr "Chiamata in entrata"
 
 #: frontend/src/components/Settings/EmailAccountCard.vue:42
 msgid "Inbox"
@@ -4971,16 +4971,16 @@ msgstr "In entrata"
 
 #: frontend/src/components/Telephony/TwilioCallUI.vue:41
 msgid "Incoming call..."
-msgstr ""
+msgstr "Chiamata in arrivo..."
 
 #: crm/api/user.py:32
 msgid "Incorrect current password. Please try again."
-msgstr ""
+msgstr "Password attuale errata. Riprova."
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:126
 msgid "Industries"
-msgstr ""
+msgstr "Settori"
 
 #. Option for the 'Rule Type' (Select) field in DocType 'CRM Enrichment Rule'
 #. Label of the industry (Link) field in DocType 'CRM Enrichment Rule'
@@ -5007,11 +5007,11 @@ msgstr "Settore"
 #. Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:129
 msgid "Industry Confidence"
-msgstr ""
+msgstr "Affidabilità del settore"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:109
 msgid "Industry rules"
-msgstr ""
+msgstr "Regole per settore"
 
 #. Option for the 'Status' (Select) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:54
@@ -5021,20 +5021,20 @@ msgstr "Avviato"
 
 #: frontend/src/components/Telephony/TwilioCallUI.vue:36
 msgid "Initiating call..."
-msgstr ""
+msgstr "Avvio della chiamata..."
 
 #: frontend/src/components/EmailEditor.vue:147
 msgid "Insert Email Template"
-msgstr ""
+msgstr "Inserisci modello e-mail"
 
 #: frontend/src/components/CommentBox.vue:62
 #: frontend/src/components/EmailEditor.vue:173
 msgid "Insert Emoji"
-msgstr ""
+msgstr "Inserisci emoji"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFieldToken.vue:14
 msgid "Insert field"
-msgstr ""
+msgstr "Inserisci campo"
 
 #: crm/domain_enrichment/mapper.py:46
 msgid "Instagram"
@@ -5042,11 +5042,11 @@ msgstr "Instagram"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:761
 msgid "Integration"
-msgstr ""
+msgstr "Integrazione"
 
 #: crm/integrations/exotel/handler.py:82
 msgid "Integration Not Enabled"
-msgstr ""
+msgstr "Integrazione non abilitata"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:162
 msgid "Integrations"
@@ -5064,132 +5064,132 @@ msgstr "Introduzione"
 
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:57
 msgid "Invalid Account SID or Auth Token."
-msgstr ""
+msgstr "SID account o token di autenticazione non validi."
 
 #: frontend/src/components/Modals/ContactModal.vue:114
 msgid "Invalid Email Address"
-msgstr ""
+msgstr "Indirizzo e-mail non valido"
 
 #: frontend/src/stores/session.js:22
 msgid "Invalid Email or Password"
-msgstr ""
+msgstr "E-mail o password non valide"
 
 #: crm/integrations/exotel/handler.py:98
 msgid "Invalid Exotel Number"
-msgstr ""
+msgstr "Numero Exotel non valido"
 
 #: frontend/src/components/Controls/GeolocationControl.vue:124
 msgid "Invalid GeoJSON"
-msgstr ""
+msgstr "GeoJSON non valido"
 
 #: crm/integrations/twilio/api.py:20
 msgid "Invalid Twilio account"
-msgstr ""
+msgstr "Account Twilio non valido"
 
 #: crm/integrations/twilio/api.py:25
 msgid "Invalid Twilio application"
-msgstr ""
+msgstr "Applicazione Twilio non valida"
 
 #: frontend/src/utils/index.js:304
 msgid "Invalid Website URL"
-msgstr ""
+msgstr "URL del sito web non valido"
 
 #: crm/lead_syncing/doctype/lead_sync_source/facebook.py:169
 msgid "Invalid access token provided for Facebook."
-msgstr ""
+msgstr "Token di accesso non valido fornito per Facebook."
 
 #: crm/api/dashboard.py:166 crm/api/dashboard.py:190
 msgid "Invalid chart name"
-msgstr ""
+msgstr "Nome del grafico non valido"
 
 #: crm/fcrm/doctype/crm_exotel_settings/crm_exotel_settings.py:44
 msgid "Invalid credentials"
-msgstr ""
+msgstr "Credenziali non valide"
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:403
 msgid "Invalid deal"
-msgstr ""
+msgstr "Trattativa non valida"
 
 #: frontend/src/components/Settings/emailConfig.js:185
 msgid "Invalid email ID"
-msgstr ""
+msgstr "ID e-mail non valido"
 
 #: frontend/src/components/Modals/DealModal.vue:210
 #: frontend/src/components/Modals/LeadModal.vue:153
 msgid "Invalid email address"
-msgstr ""
+msgstr "Indirizzo e-mail non valido"
 
 #: crm/api/contact.py:99 crm/api/contact.py:127
 msgid "Invalid field"
-msgstr ""
+msgstr "Campo non valido"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:388
 msgid "Invalid fields, check if all are filled in and values are correct."
-msgstr ""
+msgstr "Campi non validi, controlla che tutti siano compilati e che i valori siano corretti."
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:612
 #, python-brace-format
 msgid "Invalid fields: {0}"
-msgstr ""
+msgstr "Campi non validi: {0}"
 
 #: frontend/src/components/Controls/DurationInput.vue:94
 msgid "Invalid format. Try: 1 hour 30 minutes, 2 hours, 45 seconds, 1:30:45, 90s"
-msgstr ""
+msgstr "Formato non valido. Prova: 1 ora 30 minuti, 2 ore, 45 secondi, 1:30:45, 90s"
 
 #: frontend/src/components/Controls/DurationInput.vue:97
 msgid "Invalid format. Try: 1h 30m 45s, 1:30:45, 90s"
-msgstr ""
+msgstr "Formato non valido. Prova: 1h 30m 45s, 1:30:45, 90s"
 
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.py:317
 msgid "Invalid lead details supplied."
-msgstr ""
+msgstr "Dettagli del lead forniti non validi."
 
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.py:60
 msgid "Invalid maximum pages"
-msgstr ""
+msgstr "Numero massimo di pagine non valido"
 
 #: crm/api/__init__.py:104 crm/api/__init__.py:108
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.py:66
 msgid "Invalid or expired key"
-msgstr ""
+msgstr "Chiave non valida o scaduta"
 
 #: frontend/src/pages/InvalidPage.vue:6
 msgid "Invalid page or not permitted to access"
-msgstr ""
+msgstr "Pagina non valida o accesso non consentito"
 
 #: crm/integrations/api.py:276 crm/integrations/api.py:280
 #: crm/integrations/api.py:318
 msgid "Invalid recording URL"
-msgstr ""
+msgstr "URL della registrazione non valido"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:769
 msgid "Invalid site URL"
-msgstr ""
+msgstr "URL del sito non valido"
 
 #: frontend/src/components/Settings/InviteUserPage.vue:188
 msgid "Invitations sent successfully"
-msgstr ""
+msgstr "Inviti inviati con successo"
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeSearch.vue:79
 #: frontend/src/components/Settings/AssignmentRules/AssigneeSearch.vue:150
 msgid "Invite Agent"
-msgstr ""
+msgstr "Invita agente"
 
 #: frontend/src/components/Settings/InviteUserPage.vue:53
 msgid "Invite As"
-msgstr ""
+msgstr "Invita come"
 
 #: frontend/src/components/Settings/InviteUserPage.vue:32
 msgid "Invite By Email"
-msgstr ""
+msgstr "Invita via e-mail"
 
 #: frontend/src/components/Settings/Users.vue:25
 msgid "Invite New User"
-msgstr ""
+msgstr "Invita nuovo utente"
 
 #: frontend/src/components/Settings/Settings.vue:164
 msgid "Invite User"
-msgstr ""
+msgstr "Invita utente"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:706
 msgid "Invite Users"
