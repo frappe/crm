@@ -140,7 +140,8 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 
 		const dialog = page.getByRole('dialog')
 		await dialog.getByRole('button', { name: /Search Contact/ }).click()
-		await page.getByPlaceholder('Search').fill(`E2E Loose ${id}`)
+		// the picker's search box is the last one on the page; the panel's Link fields have their own
+		await page.getByPlaceholder('Search', { exact: true }).last().fill(`E2E Loose ${id}`)
 		await page.getByRole('option', { name: new RegExp(`E2E Loose ${id}`) }).click()
 		await dialog.getByRole('button', { name: 'Add', exact: true }).click()
 
