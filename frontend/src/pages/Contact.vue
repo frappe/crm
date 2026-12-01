@@ -151,10 +151,20 @@
         />
         <EmptyState
           v-if="!rows.length"
+          inline
           :icon="tab.iconLeft"
           name="Deals"
-          :description="__('Use New Deal to create a deal for this contact.')"
-        />
+          :title="__('No deals yet')"
+          :description="__('Deals with this contact show up here.')"
+        >
+          <template #actions>
+            <Button
+              :label="__('New Deal')"
+              iconLeft="lucide-plus"
+              @click="openDealModal"
+            />
+          </template>
+        </EmptyState>
       </template>
     </Tabs>
   </div>

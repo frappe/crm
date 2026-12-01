@@ -207,7 +207,7 @@
                     v-else
                     class="flex h-20 items-center justify-center text-base text-ink-gray-5"
                   >
-                    {{ __('No Contacts Added') }}
+                    {{ __('No contacts yet') }}
                   </div>
                 </div>
               </template>
