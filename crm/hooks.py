@@ -265,7 +265,6 @@ doc_events = {
 	"DocType": {
 		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],
 		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs"],
-		"on_trash": ["crm.api.generic_pages.clear_doctype_slugs"],
 	},
 	"Event": {
 		"before_validate": ["crm.api.event.hold_google_sync", "crm.api.event.link_participants"],
@@ -350,6 +349,9 @@ doc_events = {
 		"after_insert": ["crm.integrations.erpnext.doc_share.after_insert"],
 		"on_update": ["crm.integrations.erpnext.doc_share.on_update"],
 		"on_trash": ["crm.integrations.erpnext.doc_share.on_trash"],
+	},
+	"Custom Sidebar": {
+		"validate": ["crm.fcrm.sidebar.validate_layer"],
 	},
 	"User": {
 		"before_validate": ["crm.api.live_demo.validate_user"],
@@ -499,6 +501,14 @@ standard_dropdown_items = [
 		"label": "Settings",
 		"type": "Route",
 		"icon": "settings",
+		"route": "#",
+		"is_standard": 1,
+	},
+	{
+		"name1": "customize_sidebar",
+		"label": "Customize sidebar",
+		"type": "Route",
+		"icon": "panel-left",
 		"route": "#",
 		"is_standard": 1,
 	},

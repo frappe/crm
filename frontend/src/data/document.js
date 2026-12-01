@@ -1,8 +1,6 @@
 import { getScript } from '@/data/script'
-import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { useAttachments } from '@/composables/useAttachments'
-import { openSettings } from '@/composables/settings'
 import { runSequentially, parseAssignees, sanitizeText } from '@/utils'
 import { findMissingMandatory } from '@/utils/fieldTransforms'
 import { getWritableChanges } from '@/utils/recordPage'
@@ -36,6 +34,11 @@ export function markDocumentAsDeleted(doctype, docname) {
   intentionallyDeletedDocs.add(`${doctype}:${docname}`)
 }
 
+/** Whether this record is being, or was just, deleted from this tab. */
+export function isDocumentDeleted(doctype, docname) {
+  return intentionallyDeletedDocs.has(`${doctype}:${docname}`)
+}
+
 // Called once the delete request has completed, so a reused docname
 // doesn't have a later, unrelated error silently swallowed. Kept separate
 // from markDocumentAsDeleted so the marker survives the full (possibly
@@ -52,16 +55,34 @@ export function unmarkDocumentAsDeleted(doctype, docname) {
 }
 
 /**
+ * Deletes a record. It is marked first: Frappe's doc_update for the delete can
+ * reach the still-open record before the call returns.
+ */
+export async function deleteDocument(doctype, docname) {
+  markDocumentAsDeleted(doctype, docname)
+  try {
+    await call('frappe.client.delete', { doctype, name: docname })
+  } catch (error) {
+    unmarkDocumentAsDeleted(doctype, docname)
+    throw error
+  }
+  expireDeletionMarker(doctype, docname)
+}
+
+/**
  * `checkModified`: save through crm.api.record.update_record, which refuses a
  * save when the record changed after it was loaded. The refusal is kept on the
  * document as `conflict`. A document this call creates does not reload itself
  * on realtime updates, so unsaved edits are never replaced behind the user's
  * back; the caller reloads it when nothing is unsaved.
+ *
+ * `toastLoadErrors: false`: a record that is missing or not permitted raises
+ * no toast, for a caller that shows its own error page.
  */
 export function useDocument(
   doctype,
   docname,
-  { checkModified = false, ...resourceOverrides } = {},
+  { checkModified = false, toastLoadErrors = true, ...resourceOverrides } = {},
 ) {
   if (typeof docname === 'number') docname = String(docname)
   const { setupScript, scripts } = getScript(doctype)
@@ -94,6 +115,7 @@ export function useDocument(
               return
             }
             error.value = err
+            if (!toastLoadErrors) return
             if (err.exc_type === 'DoesNotExistError') {
               toast.error(__(err.messages[0] || 'Document does not exist'))
             }
@@ -312,20 +334,17 @@ export function useDocument(
 
     controllersCache[doctype][docname || ''] = {}
 
-    const { makeCall } = globalStore()
-
-    let helpers = {}
-
-    helpers.crm = {
-      makePhoneCall: makeCall,
-      // takes a page key or, as before, a page label
-      openSettings,
+    const context = documentsCache[doctype][docname || '']
+    try {
+      await runFormScripts(context)
+    } finally {
+      // the record page opens its tabs only now, so a script's tabOrder never makes them jump
+      context.scriptsLoaded = true
     }
+  }
 
-    const controllersArray = await setupScript(
-      documentsCache[doctype][docname || ''],
-      helpers,
-    )
+  async function runFormScripts(context) {
+    const controllersArray = await setupScript(context)
 
     if (!controllersArray || controllersArray.length === 0) return
 
@@ -339,8 +358,14 @@ export function useDocument(
     }
     controllersCache[doctype][docname || ''] = organizedControllers
 
-    triggerOnLoad()
-    triggerOnRender()
+    // onRender starts without waiting for onLoad, as it always has
+    const results = await Promise.allSettled([
+      triggerOnLoad(),
+      triggerOnRender(),
+    ])
+    for (const { reason } of results.filter((r) => r.status === 'rejected')) {
+      console.error(`CRM Script: ${doctype} form script failed`, reason)
+    }
   }
 
   function getControllers(row = null) {

@@ -1,7 +1,21 @@
 <template>
   <InvalidPage v-if="!doctype" />
   <template v-else>
-    <LayoutHeader>
+    <PhoneListHeader
+      v-if="isPhone"
+      :doctype="doctype"
+      :label="__(doctype)"
+      :route="getDoctypeRoute(doctype)"
+      :viewType="viewType"
+      :canCreate="!!permissions.create"
+      :pageOptions="headerOptions"
+      :customActions="headerActions"
+      :permissions="permissions"
+      @create="create()"
+      @select="selecting = true"
+      @export="openExport([])"
+    />
+    <LayoutHeader v-else>
       <template #left-header>
         <ViewBreadcrumbs
           :modelValue="menu"
@@ -9,15 +23,15 @@
           :route="getDoctypeRoute(doctype)"
         />
       </template>
-      <template #right-header>
+      <!-- while the quick filter is customized, its Done is the one primary action -->
+      <template v-if="!customizingQuickFilter" #right-header>
         <CustomActions v-if="headerActions.length" :actions="headerActions" />
-        <Dropdown v-if="headerOptions.length" :options="headerOptions">
-          <Button
-            :tooltip="__('More Options')"
-            :aria-label="__('More Options')"
-            icon="lucide-more-horizontal"
-          />
-        </Dropdown>
+        <Button
+          v-if="isAdmin()"
+          :label="__('Open in Desk')"
+          iconLeft="lucide-external-link"
+          @click="openInDesk"
+        />
         <Button
           v-if="permissions.create"
           variant="solid"
@@ -39,30 +53,65 @@
       :errorTitle="__('Could not load {0}', [__(doctype)])"
       :errorMessage="metaError.messages?.[0] || metaError.message || ''"
     />
-    <template v-else-if="isLoaded">
+    <PhoneGenericList
+      v-else-if="isPhone"
+      ref="phoneList"
+      v-model:selecting="selecting"
+      :view="view"
+      :viewType="viewType"
+      :menu="menu"
+      :fields="fields"
+      :cellOptions="cellOptions"
+      :records="records"
+      :groups="groups"
+      :totalCount="response.total || 0"
+      :permissions="permissions"
+      :isLoaded="isLoaded"
+      :isFiltered="isFiltered"
+      :needsSplitField="needsSplitField"
+      :scriptColumns="script.columns"
+      :rowActions="script.rowActions"
+      :scriptBulkActions="script.bulkActions"
+      @create="create"
+      @export="openExport"
+    />
+    <!-- the controls and skeleton rows draw as soon as the meta loads -->
+    <template v-else-if="doctypeMeta">
       <GenericListControls
+        v-model:customizing="customizingQuickFilter"
         :view="view"
         :viewType="viewType"
         :fields="fields"
         :permissions="permissions"
         @export="openExport([])"
       />
+      <!-- the server fills in the split field, so it is missing only once it answers -->
       <SplitFieldPicker
-        v-if="needsSplitField"
+        v-if="isLoaded && needsSplitField"
         :doctype="doctype"
         :fields="fields"
         :viewLabel="viewType === 'kanban' ? __('Kanban') : __('Group By')"
         @pick="view.setSplitField"
       />
-      <GenericKanbanView
-        v-else-if="viewType === 'kanban'"
-        :view="view"
-        :fields="fields"
-        :cellOptions="cellOptions"
-        @create="create"
+      <template v-else-if="viewType === 'kanban'">
+        <GenericKanbanView
+          v-if="isLoaded"
+          :view="view"
+          :fields="fields"
+          :cellOptions="cellOptions"
+          @create="create"
+        />
+      </template>
+      <EmptyState
+        v-else-if="isEmpty && !isFiltered"
+        :name="doctype"
+        :title="__('No {0} yet', [__(doctype)])"
+        :description="doctypeMeta?.description || ''"
+        :importDoctype="permissions.import ? doctype : ''"
+        :onCreate="permissions.create ? () => create() : null"
       />
       <GenericListView
-        v-else-if="records.length"
+        v-else
         ref="listView"
         v-model:sort="view.sort.value"
         :doctype="doctype"
@@ -70,45 +119,62 @@
         :columns="view.settings.columns || []"
         :rows="viewType === 'group_by' ? [] : records"
         :groups="groups"
-        :loading="view.resource.loading"
+        :loading="view.loading.value || (!isLoaded && !view.resource.error)"
         :cellOptions="cellOptions"
         :scriptColumns="script.columns"
         :rowActions="script.rowActions"
         :scriptBulkActions="script.bulkActions"
         :pageSize="view.pageSize.value"
         :rowCount="records.length"
-        :totalCount="response.total || 0"
+        :totalCount="totalCount"
+        :totalCapped="isTotalCapped"
+        :saveBarOpen="isSaveBarOpen"
         @loadMore="view.loadMore"
         @pageSize="view.setPageSize"
+        @count="countAll"
+        @selectionsChanged="(selections) => (selectionCount = selections.size)"
         @columnResize="resizeColumn"
         @applyFilter="({ fieldname, value }) => view.filterBy(fieldname, value)"
         @likeDoc="likeDoc"
         @export="openExport"
-      />
-      <EmptyState
-        v-else
-        :name="doctype"
-        :title="__('No {0} yet', [__(doctype)])"
-        :description="doctypeMeta?.description || ''"
-        :filtered="isFiltered"
-        :importDoctype="permissions.import ? doctype : ''"
-        :onCreate="permissions.create ? () => create() : null"
-      />
-      <GenericViewSaveBar
-        :open="view.isModified.value"
-        :label="menu.currentView.label"
-        :canSave="canSaveView"
-        :onSave="view.saveView"
-        @discard="view.seed"
-        @saveAsNew="createView"
-      />
+      >
+        <template v-if="isEmpty" #empty>
+          <div class="h-64">
+            <EmptyState
+              :name="doctype"
+              icon="funnel-x"
+              top="2.5rem"
+              :title="__('No matching records')"
+              :description="__('Change or clear the filters to see more.')"
+            >
+              <template #actions>
+                <Button
+                  :label="__('Clear filters')"
+                  iconLeft="lucide-x"
+                  @click="view.clearFilters"
+                />
+              </template>
+            </EmptyState>
+          </div>
+        </template>
+      </GenericListView>
     </template>
+    <GenericViewSaveBar
+      v-if="isLoaded"
+      :open="isSaveBarOpen"
+      :bottom="isPhone || viewType === 'kanban' ? '0px' : LIST_FOOTER_HEIGHT"
+      :label="menu.currentView.label"
+      :canSave="canSaveView"
+      :onSave="view.saveView"
+      @discard="view.seed"
+      @saveAsNew="createView"
+    />
     <component
-      :is="createComponent"
-      v-if="createModal.show && createComponent"
-      v-model="createModal.show"
-      v-bind="script.create.props"
-      :defaults="createModal.defaults"
+      :is="createDialog.component"
+      v-if="createDialog.show && createDialog.component"
+      v-model="createDialog.show"
+      v-bind="createDialog.props"
+      :defaults="createDialog.defaults"
     />
     <ViewModal
       v-model="viewModal.show"
@@ -123,7 +189,8 @@
       :columns="view.settings.columns || []"
       :orderBy="view.orderBy.value || ''"
       :pageLength="records.length"
-      :total="response.total || 0"
+      :total="totalCount"
+      :totalCapped="isTotalCapped"
       :selection="exportModal.selection"
     />
   </template>
@@ -140,26 +207,30 @@ import GenericExportModal from '@/components/ListViews/GenericExportModal.vue'
 import GenericListControls from '@/components/ListViews/GenericListControls.vue'
 import GenericListView from '@/components/ListViews/GenericListView.vue'
 import GenericViewSaveBar from '@/components/ListViews/GenericViewSaveBar.vue'
+import PhoneGenericList from '@/components/ListViews/phone/PhoneGenericList.vue'
+import PhoneListHeader from '@/components/ListViews/phone/PhoneListHeader.vue'
 import ViewModal from '@/components/Modals/ViewModal.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
-import { createDocument } from '@/composables/document'
 import { useGenericListView } from '@/composables/genericListView'
-import { useListScript } from '@/data/listScript'
+import { useListCreate, useListScript } from '@/data/listScript'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
+import { isPhone } from '@/composables/phone'
 import InvalidPage from '@/pages/InvalidPage.vue'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
 import { getDoctypeFromSlug, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getAllowedViews, getGroupedRows } from '@/utils/genericList'
 import { getGroupByField } from '@/utils/genericListView'
-import { rawComponent } from '@/utils/pageExtensions'
-import { call, Dropdown, usePageMeta } from 'frappe-ui'
-import { computed, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { call, toast, usePageMeta } from 'frappe-ui'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
   slug: { type: String, required: true },
 })
+
+// ListFooter's height: py-2 around a 28px button, and its top border
+const LIST_FOOTER_HEIGHT = '2.8125rem'
 
 const route = useRoute()
 const router = useRouter()
@@ -192,10 +263,15 @@ const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
 const listView = ref(null)
 // the doctype's list controllers: header, columns, rowActions, bulkActions, create
 const script = doctype ? useListScript(doctype, view.listModel) : {}
+const phoneList = ref(null)
+// old setupList actions come from whichever list view is mounted
 const headerActions = computed(() => [
-  ...(listView.value?.customListActions || []),
+  ...((listView.value || phoneList.value)?.customListActions || []),
   ...(script.actions || []),
 ])
+// the phone list's Select mode, which the header's ⋯ turns on
+const selecting = ref(false)
+const customizingQuickFilter = ref(false)
 const exportModal = reactive({ show: false, selection: [] })
 
 // the filters and columns read the meta's fields, so seed the view after it loads
@@ -225,8 +301,26 @@ const isNotPermitted = computed(() =>
   ),
 )
 const isFiltered = computed(() => !!Object.keys(view.filters.value).length)
+// no records in the latest answer; while a load runs the list draws skeleton rows
+const isEmpty = computed(
+  () => isLoaded.value && !view.loading.value && !records.value.length,
+)
 const canSaveView = computed(
   () => !!view.savedView.value && (!view.savedView.value.public || isManager()),
+)
+
+// the server counts up to a limit; the user can ask for the exact number
+const totalCount = computed(
+  () => view.exactTotal.value ?? response.value.total ?? 0,
+)
+const isTotalCapped = computed(
+  () => !!response.value.total_capped && view.exactTotal.value == null,
+)
+
+// the bulk bar takes the save bar's place while rows are selected
+const selectionCount = ref(0)
+const isSaveBarOpen = computed(
+  () => view.isModified.value && !selectionCount.value,
 )
 
 const cellOptions = computed(() => ({
@@ -275,37 +369,62 @@ function likeDoc({ name, liked }) {
 function openExport(selection = []) {
   exportModal.selection = [...selection]
   exportModal.show = true
+  // exporting every record needs their real number, not the capped one
+  if (isTotalCapped.value) countAll()
 }
+
+function countAll() {
+  view
+    .getExactTotal()
+    .catch((error) =>
+      toast.error(error.messages?.[0] || __('Could not count the records')),
+    )
+}
+
+// a record opened from here comes back to the same rows, scrolled as they were
+onBeforeRouteLeave((to) => {
+  const isOwnRecord =
+    to.name === 'Generic Record' && to.params.slug === props.slug
+  const viewport = listView.value?.viewportElement
+  view.saveScrollTop(isOwnRecord && viewport ? viewport.scrollTop : null)
+})
+
+const stopScrollRestore = watch(
+  () => !!records.value.length && listView.value?.viewportElement,
+  async (viewport) => {
+    if (!viewport) return
+    stopScrollRestore()
+    const scrollTop = view.takeScrollTop()
+    if (!scrollTop) return
+    await nextTick()
+    viewport.scrollTop = scrollTop
+  },
+)
 
 // a list script's `create` replaces Quick Entry: a function, or a dialog component
-const createModal = reactive({ show: false, defaults: {} })
-const createComponent = computed(() => rawComponent(script.create?.component))
-
-function create(values = {}) {
-  if (typeof script.create === 'function') return script.create(values)
-  if (createComponent.value) {
-    createModal.defaults = values
-    createModal.show = true
-    return
-  }
-  createDocument(doctype, values, null, (doc) => {
+const { create, dialog: createDialog } = useListCreate(
+  doctype,
+  script,
+  (doc) => {
     if (doc?.name) router.push(getDoctypeRoute(doctype, doc.name))
-  })
-}
+  },
+)
 
+// the phone header keeps it in its ⋯ menu
 const headerOptions = computed(() =>
   isAdmin()
     ? [
         {
           label: __('Open in Desk'),
           icon: 'lucide-external-link',
-          onClick: () => window.open(getDeskUrl(doctype), '_blank'),
+          onClick: openInDesk,
         },
       ]
     : [],
 )
 
-function getDeskUrl(doctype) {
-  return `/app/${doctype.toLowerCase().replace(/ /g, '-')}`
+function openInDesk() {
+  const slug = doctype.toLowerCase().replace(/ /g, '-')
+  window.open(`/app/${slug}`, '_blank')
 }
 </script>

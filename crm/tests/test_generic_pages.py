@@ -73,10 +73,43 @@ class TestGenericPages(IntegrationTestCase):
 		clear_doctype_slugs()
 		self.assertEqual(get_doctype_slugs()["slug-cache-test"], name)
 
+	def test_deleting_a_doctype_drops_its_slug(self):
+		name = make_doctype("Slug Delete Test")
+		self.addCleanup(clear_doctype_slugs)
+		self.addCleanup(frappe.db.delete, "DocType", name)
+		self.assertEqual(get_doctype_slugs()["slug-delete-test"], name)
+
+		# Frappe runs no doc events for a DocType delete, so no hook can clear the map
+		frappe.delete_doc("DocType", name)
+		self.assertNotIn("slug-delete-test", get_doctype_slugs())
+
+	def test_deleting_two_doctypes_in_a_row_drops_both_slugs(self):
+		names = [make_doctype("Slug Delete One"), make_doctype("Slug Delete Two")]
+		self.addCleanup(clear_doctype_slugs)
+		for name in names:
+			self.addCleanup(frappe.db.delete, "DocType", name)
+
+		for name, slug in zip(names, ("slug-delete-one", "slug-delete-two"), strict=True):
+			self.assertEqual(get_doctype_slugs()[slug], name)
+			frappe.delete_doc("DocType", name)
+			self.assertNotIn(slug, get_doctype_slugs())
+
+	def test_slug_map_rebuilds_when_redis_loses_the_metadata_version(self):
+		name = make_doctype("Slug Version Test")
+		self.addCleanup(clear_doctype_slugs)
+		self.addCleanup(frappe.db.delete, "DocType", name)
+		frappe.cache.delete_value("metadata_version")
+		self.assertEqual(get_doctype_slugs()["slug-version-test"], name)
+
+		# a row gone with no cache clear, then the version lost again (eviction, Redis restart)
+		frappe.db.delete("DocType", name)
+		frappe.cache.delete_value("metadata_version")
+		self.assertNotIn("slug-version-test", get_doctype_slugs())
+
 	def test_slug_map_cache_is_cleared_when_a_doctype_changes_or_the_site_migrates(self):
 		hook = "crm.api.generic_pages.clear_doctype_slugs"
 		doctype_events = frappe.get_hooks("doc_events", app_name="crm")["DocType"]
-		for event in ("on_update", "after_rename", "on_trash"):
+		for event in ("on_update", "after_rename"):
 			self.assertIn(hook, doctype_events[event])
 		self.assertIn(hook, frappe.get_hooks("after_migrate", app_name="crm"))
 
@@ -179,8 +212,9 @@ def make_doctype(name, clear_cache=True):
 	"""A DocType row only: enough for the slug map, with no table behind it."""
 	now = frappe.utils.now()
 	DocType = frappe.qb.DocType("DocType")
-	frappe.qb.into(DocType).columns("name", "module", "creation", "modified").insert(
-		name, "FCRM", now, now
+	# custom: a delete needs no developer mode and leaves controller files alone
+	frappe.qb.into(DocType).columns("name", "module", "custom", "creation", "modified").insert(
+		name, "FCRM", 1, now, now
 	).run()
 	if clear_cache:
 		clear_doctype_slugs()

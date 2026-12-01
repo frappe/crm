@@ -1,7 +1,11 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <TimelineContainer class="px-3 sm:px-10">
+    <!-- wider than a phone, the feed and its composer keep to the Details form's column -->
+    <TimelineContainer
+      class="px-3 sm:px-5 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl"
+    >
       <ActivityTimeline
+        data-record-scroll
         :activities="activities"
         :loading="loading"
         :paginate="paginate"
@@ -37,13 +41,18 @@
         </template>
       </ActivityTimeline>
     </TimelineContainer>
-    <CommunicationArea
+    <div
       v-if="composer"
-      v-model="doc"
-      v-model:reload="sent"
-      :doctype="doctype"
-      :canEmail="canEmail"
-    />
+      class="shrink-0 sm:[&>*]:mx-auto sm:[&>*]:w-full sm:[&>*]:max-w-3xl"
+    >
+      <CommunicationArea
+        ref="communicationArea"
+        v-model="doc"
+        v-model:reload="sent"
+        :doctype="doctype"
+        :canEmail="canEmail"
+      />
+    </div>
   </div>
 </template>
 
@@ -70,6 +79,7 @@ const emit = defineEmits(['reload'])
 
 const doc = defineModel('doc', { type: Object, required: true })
 const sent = ref(false)
+const communicationArea = ref(null)
 
 // CommunicationArea raises `reload` once a comment or email is saved
 watch(sent, (value) => {
@@ -77,4 +87,21 @@ watch(sent, (value) => {
   sent.value = false
   emit('reload')
 })
+
+// 'email' or 'comment' from the page's quick actions: opened once this tab
+// has mounted, then cleared
+const composerRequest = defineModel('composerRequest', {
+  type: String,
+  default: null,
+})
+watch(
+  () => composerRequest.value && communicationArea.value,
+  (area) => {
+    if (!area) return
+    if (composerRequest.value === 'email') area.openEmailBox()
+    else area.openCommentBox()
+    composerRequest.value = null
+  },
+  { immediate: true, flush: 'post' },
+)
 </script>

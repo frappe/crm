@@ -3,8 +3,11 @@ import {
   getConflictRows,
   getLockReason,
   getLockedFields,
+  getPanelQuickActions,
+  getPrintViewUrl,
   getRecordTabs,
   getRecordTitle,
+  getStatusBadge,
   getStatusKind,
   getWritableChanges,
   groupConnections,
@@ -71,8 +74,16 @@ describe('getRecordTitle', () => {
 describe('getRecordTabs', () => {
   const names = (tabs) => tabs.map((tab) => tab.value)
 
-  it('always has Activity, Comments, Details and Attachments', () => {
+  it('leads with Details on a desktop, with comments in Activity', () => {
     expect(names(getRecordTabs({ meta: vendor }))).toEqual([
+      'details',
+      'activity',
+      'attachments',
+    ])
+  })
+
+  it('keeps the Comments tab, and Details after it, on a phone', () => {
+    expect(names(getRecordTabs({ meta: vendor, isPhone: true }))).toEqual([
       'activity',
       'comments',
       'details',
@@ -275,5 +286,74 @@ describe('groupConnections', () => {
       '/x/C-1',
       '/x/C-2',
     ])
+  })
+})
+
+describe('getStatusBadge', () => {
+  const submittable = { ...vendor, is_submittable: 1 }
+
+  it('shows the docstatus of a submittable record', () => {
+    expect(getStatusBadge(submittable, { docstatus: 0 })).toEqual({
+      label: 'Draft',
+      theme: 'gray',
+    })
+    expect(getStatusBadge(submittable, { docstatus: 2 }).label).toBe(
+      'Cancelled',
+    )
+  })
+
+  it('shows the workflow state, themed by its style', () => {
+    const meta = {
+      ...workflowMeta,
+      __workflow_docs: [
+        ...workflowMeta.__workflow_docs,
+        { doctype: 'Workflow State', name: 'Approval', style: 'Warning' },
+      ],
+    }
+    expect(getStatusBadge(meta, { workflow_state: 'Approval' })).toEqual({
+      label: 'Approval',
+      theme: 'amber',
+    })
+    expect(getStatusBadge(meta, {})).toBe(null)
+  })
+
+  it('leaves a status the header can change to its picker', () => {
+    const doc = { status: 'Active' }
+    expect(getStatusBadge(vendor, doc)).toBe(null)
+    expect(getStatusBadge(vendor, doc, { isLocked: true })).toEqual({
+      label: 'Active',
+      theme: 'gray',
+    })
+    expect(getStatusBadge({ fields: [] }, doc)).toBe(null)
+  })
+})
+
+describe('getPanelQuickActions', () => {
+  const keys = (options) => getPanelQuickActions(options).map((a) => a.key)
+
+  it('labels Email and Comment first, then the icon actions', () => {
+    const actions = getPanelQuickActions({
+      canEmail: true,
+      canAttach: true,
+      canPrint: true,
+    })
+    expect(actions.map((action) => action.key)).toEqual([
+      'email',
+      'comment',
+      'attach',
+      'print',
+      'copyLink',
+    ])
+    expect(actions.filter((action) => !action.iconOnly)).toHaveLength(2)
+  })
+
+  it('leaves out Email, Attach and Print where they do not apply', () => {
+    expect(keys({})).toEqual(['comment', 'copyLink'])
+  })
+
+  it('opens the print view of the record', () => {
+    expect(getPrintViewUrl('GR Contract', 'GRC 1/2')).toBe(
+      '/printview?doctype=GR+Contract&name=GRC+1%2F2',
+    )
   })
 })

@@ -35,6 +35,34 @@
       :theme="cell.theme"
     />
   </div>
+  <AvatarStackCell
+    v-else-if="cell.kind === 'avatars'"
+    :users="cell.users"
+    @click="filter"
+  />
+  <TagsCell
+    v-else-if="cell.kind === 'tags'"
+    :tags="cell.tags"
+    @click="filter"
+  />
+  <div
+    v-else-if="cell.kind === 'comments'"
+    class="flex items-center gap-1 text-base text-ink-gray-5"
+  >
+    <template v-if="cell.label">
+      <LucideMessageCircle class="size-3.5 shrink-0" />
+      <span>{{ cell.label }}</span>
+    </template>
+  </div>
+  <!-- the row is a link: the click stays here, so the row neither opens nor filters -->
+  <a
+    v-else-if="cell.kind === 'email' || cell.kind === 'phone'"
+    :href="cell.href"
+    class="block truncate text-base text-ink-gray-7 hover:text-ink-gray-9 hover:underline"
+    @click.stop
+  >
+    {{ cell.label }}
+  </a>
   <FormControl
     v-else-if="cell.kind === 'check'"
     type="checkbox"
@@ -61,6 +89,8 @@
 
 <script setup>
 import HeartIcon from '@/components/Icons/HeartIcon.vue'
+import AvatarStackCell from '@/components/ListViews/cells/AvatarStackCell.vue'
+import TagsCell from '@/components/ListViews/cells/TagsCell.vue'
 import RatingInput from '@/components/Controls/RatingInput.vue'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { sessionStore } from '@/stores/session'
@@ -68,6 +98,7 @@ import { isTranslatable } from '@/utils'
 import { getCell } from '@/utils/genericList'
 import { Avatar, Badge, FormControl, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
+import LucideMessageCircle from '~icons/lucide/message-circle'
 
 const props = defineProps({
   column: { type: Object, required: true },

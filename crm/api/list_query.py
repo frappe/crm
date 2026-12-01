@@ -47,6 +47,8 @@ class ListQuery:
 			filters=self.filters,
 			order_by=self.order_by,
 			limit=self.page_length,
+			# get_list leaves `_comments` out; this gives `_comment_count` instead
+			with_comment_count="_comments" in self.rows,
 		)
 		records = parse_list_data(records or [], self.doctype)
 		self.records = list_hooks.add_additional_list_data(self.doctype, records)
@@ -55,6 +57,13 @@ class ListQuery:
 	@property
 	def total(self):
 		return get_count(self.doctype, self.filters)
+
+	def get_total(self, count_limit=0):
+		"""The record count and whether it stopped at count_limit; 0 counts every record."""
+		if count_limit < 1:
+			return self.total, False
+		count = get_capped_count(self.doctype, self.filters, count_limit)
+		return min(count, count_limit), count > count_limit
 
 	@property
 	def link_values(self):
@@ -313,6 +322,15 @@ def apply_comments_filter(doctype, filters):
 
 def get_count(doctype, filters):
 	return list_hooks.get_list(doctype, filters=filters, fields=[COUNT_NAME])[0].total_count
+
+
+def get_capped_count(doctype, filters, limit):
+	"""Count the records the user can read, up to limit + 1, so a count over limit means more match.
+
+	Reads at most limit + 1 names; a COUNT over a get_list(run=False) subquery fails on Frappe 15,
+	where run=False gives SQL text.
+	"""
+	return len(list_hooks.get_list(doctype, filters=filters, fields=["name"], order_by=None, limit=limit + 1))
 
 
 def add_task_all_day(doctype, rows):

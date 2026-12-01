@@ -14,6 +14,7 @@ LIST_VIEW = {
 	"records": list,
 	"columns": list,
 	"total": int,
+	"total_capped": bool,
 	"link_titles": dict,
 	"permissions": dict,
 	"view": dict,
@@ -81,8 +82,8 @@ class TestListApiContracts(IntegrationTestCase):
 		self.assertTrue(all(isinstance(value, bool) for value in result["permissions"].values()))
 
 	def test_get_list_view(self):
-		for doctype in (DOCTYPE, "CRM Deal"):
-			result = list_view.get_list_view(doctype)
+		for doctype, count_limit in ((DOCTYPE, 0), ("CRM Deal", 0), (DOCTYPE, 1)):
+			result = list_view.get_list_view(doctype, count_limit=count_limit)
 			self.assertShape(result, LIST_VIEW, "get_list_view")
 			self.assertShape(result["view"], LIST_VIEW_VIEW | {"group_by_field": type(None)}, "view")
 			for column in result["columns"]:

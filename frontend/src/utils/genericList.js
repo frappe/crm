@@ -1,4 +1,5 @@
 import { formatDate, formatDuration } from '@/utils'
+import { getListStatusTheme, getStatusMeta } from '@/utils/statusTheme'
 
 const DOCSTATUS = [
   { label: 'Draft', theme: 'gray' },
@@ -7,6 +8,7 @@ const DOCSTATUS = [
 ]
 const TIMESTAMP_KEYS = ['modified', 'creation']
 const SPLIT_FIELDTYPES = ['Select', 'Link']
+const COMMENTS_SHOWN = 99
 
 /**
  * What a generic list cell shows, from its column and the record's raw value.
@@ -41,10 +43,36 @@ export function getCell(column, record, options = {}) {
       theme: getDocstatus(record.docstatus).theme,
     }
   }
+  const metaCell = getMetaCell(column, record, meta)
+  if (metaCell) return { ...cell, ...metaCell }
   if (formatters[column.type] && value != null && value !== '') {
     return { ...cell, label: formatters[column.type](column.key, record) }
   }
   return { ...cell, ...getTypedCell(column, value, linkTitles) }
+}
+
+/** Cells drawn from the column's key or its meta field: status badges, people, tags, comments, links. */
+function getMetaCell(column, record, meta) {
+  const value = record[column.key]
+  const theme = getListStatusTheme(getStatusMeta(meta), column.key, value)
+  if (theme) return { kind: 'status', theme }
+  if (column.key === '_assign') {
+    return { kind: 'avatars', users: getJsonList(value) }
+  }
+  if (column.key === '_user_tags') return { kind: 'tags', tags: getTags(value) }
+  if (column.key === '_comments') {
+    return {
+      kind: 'comments',
+      label: getCommentCount(record._comment_count ?? value),
+    }
+  }
+  if (!value) return null
+  const linkKind = getLinkKind(column, meta)
+  if (linkKind === 'email') return { kind: 'email', href: `mailto:${value}` }
+  if (linkKind === 'phone') {
+    return { kind: 'phone', href: `tel:${String(value).replace(/\s+/g, '')}` }
+  }
+  return null
 }
 
 function getTypedCell(column, value, linkTitles) {
@@ -72,6 +100,48 @@ function getTypedCell(column, value, linkTitles) {
 export function getDocstatus(docstatus) {
   const status = DOCSTATUS[docstatus || 0] || DOCSTATUS[0]
   return { label: status.label, theme: status.theme }
+}
+
+/** A Data field with options Email, or a Phone field (Data with options Phone too). */
+export function getLinkKind(column, meta) {
+  const field = meta?.fields?.find((f) => f.fieldname === column.key)
+  const type = field ? field.fieldtype : column.type
+  const options = field ? field.options : column.options
+  if (type === 'Phone' || (type === 'Data' && options === 'Phone')) {
+    return 'phone'
+  }
+  if (type === 'Data' && options === 'Email') return 'email'
+  return null
+}
+
+/** A JSON list column's values (`_assign`, `_liked_by`), empty when it is not one. */
+export function getJsonList(value) {
+  return parseJsonList(value).filter((item) => typeof item === 'string' && item)
+}
+
+/** `_user_tags` is a comma string, with a leading comma when set. */
+export function getTags(value) {
+  if (typeof value !== 'string') return []
+  return value
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+}
+
+/** A comment count, or `_comments` as a JSON list (capped at 100); none shows nothing, past 99 "99+". */
+export function getCommentCount(value) {
+  const count = typeof value === 'number' ? value : parseJsonList(value).length
+  if (!count) return ''
+  return count > COMMENTS_SHOWN ? `${COMMENTS_SHOWN}+` : String(count)
+}
+
+function parseJsonList(value) {
+  try {
+    const list = typeof value === 'string' ? JSON.parse(value) : []
+    return Array.isArray(list) ? list : []
+  } catch {
+    return []
+  }
 }
 
 export function getLinkTitle(doctype, name, linkTitles = {}) {

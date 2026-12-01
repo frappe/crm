@@ -1,25 +1,52 @@
 <template>
-  <LayoutHeader>
+  <LayoutHeader v-if="!isPhone">
     <template #left-header>
       <Breadcrumbs :items="breadcrumbs" />
+      <Badge
+        v-if="statusBadge"
+        :label="__(statusBadge.label)"
+        :theme="statusBadge.theme"
+        variant="subtle"
+      />
     </template>
     <template v-if="state === 'loaded'" #right-header>
       <CustomActions v-if="headerActions.length" :actions="headerActions" />
-      <RecordStatus
-        :meta="meta"
-        :doc="document.doc"
-        :permissions="permissions.data?.permissions || {}"
-        :isDirty="document.isDirty"
-        :isLocked="Boolean(lockReason)"
-        :statuses="statuses"
-        @setStatus="(status) => saveField('status', status)"
-        @changed="document.reload()"
-      />
       <Dropdown :options="moreActions" align="end">
         <Button icon="lucide-ellipsis" :label="__('More actions')" />
       </Dropdown>
+      <!-- the status picker sits at Save's left hand -->
+      <RecordStatus
+        v-bind="statusProps"
+        part="picker"
+        @setStatus="(status) => saveField('status', status)"
+        @changed="document.reload()"
+      />
+      <!-- always here, as in desk v2; Submit waits for it -->
+      <Button
+        :label="__('Save')"
+        iconLeft="lucide-save"
+        :disabled="!document.isDirty || document.enriching"
+        :loading="document.save.loading"
+        :tooltip="
+          document.isDirty
+            ? __('Save ({0})', [isMac ? '⌘S' : 'Ctrl+S'])
+            : __('No changes to save')
+        "
+        @click="save"
+      />
+      <RecordStatus
+        v-bind="statusProps"
+        part="primary"
+        @changed="document.reload()"
+      />
+    </template>
+    <template v-else-if="state === 'loading'" #right-header>
+      <Skeleton class="h-7 w-7 rounded" />
+      <Skeleton class="h-7 w-16 rounded" />
     </template>
   </LayoutHeader>
+  <!-- while a phone record loads, its header already leads back to the list -->
+  <RecordHeaderPhone v-if="isPhone && state === 'loading'" :doctype="doctype" />
   <ErrorPage
     v-if="state === 'not-permitted'"
     :errorTitle="__('Not permitted')"
@@ -35,6 +62,55 @@
     :errorTitle="__('Error occurred')"
     :errorMessage="document.get.error?.messages?.[0] || __('An error occurred')"
   />
+  <RecordPagePhone
+    v-else-if="state === 'loaded' && isPhone"
+    v-model:activeTab="activeTab"
+    :doctype="doctype"
+    :name="name"
+    :meta="meta"
+    :title="title"
+    :tabs="tabs"
+    :areTabsReady="areTabsReady"
+    :panelSections="panelSections"
+    :lockReason="lockReason"
+    :canEmail="hasEmail(meta)"
+    :canDuplicate="Boolean(permissions.data?.permissions?.create)"
+    :canDelete="canDelete"
+    :headerActions="headerActions"
+    :getScriptProps="getScriptProps"
+    :timeline="timeline"
+    :paginate="paginate"
+    :getTabActivities="getTabActivities"
+    :connections="connections"
+    :attachmentsVersion="attachmentsVersion"
+    :onRefresh="refreshRelated"
+    @setImage="(url) => saveField(meta.image_field, url)"
+    @attached="showAttachments"
+    @duplicate="duplicate"
+    @openDesk="openInDesk"
+    @delete="confirmDelete"
+  >
+    <template #status>
+      <RecordStatus
+        :meta="meta"
+        :doc="document.doc"
+        :permissions="permissions.data?.permissions || {}"
+        :isDirty="document.isDirty"
+        :isLocked="Boolean(lockReason)"
+        :statuses="statuses"
+        @setStatus="(status) => saveField('status', status)"
+        @changed="document.reload()"
+      />
+    </template>
+    <template #banner>
+      <ConflictBanner
+        v-if="document.conflict"
+        :meta="meta"
+        :doctype="doctype"
+        :name="name"
+      />
+    </template>
+  </RecordPagePhone>
   <div v-else-if="state === 'loaded'" class="flex h-full min-h-0 flex-col">
     <ConflictBanner
       v-if="document.conflict"
@@ -43,11 +119,18 @@
       :name="name"
     />
     <div class="flex min-h-0 flex-1">
+      <!-- held until the scripts ran, so their tabs and tabOrder never make the tabs jump -->
+      <div v-if="!areTabsReady" class="flex-1">
+        <div class="h-[45px] border-b" />
+      </div>
       <Tabs
+        v-else
+        ref="tabsRef"
         v-model="activeTab"
         as="div"
         :tabs="tabs"
         class="flex flex-1 flex-col overflow-hidden [&_[role='tablist']]:gap-7.5 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
+        @scroll.capture="(event) => onScroll(event, activeTab)"
       >
         <template #tab-label="{ tab }">{{ __(tab.label) }}</template>
         <template #tab-suffix="{ tab, active }">
@@ -67,12 +150,12 @@
             v-if="tab.component"
             v-bind="getScriptProps(tab, 'tab')"
           />
-          <div
+          <DataFields
             v-else-if="tab.value === 'details'"
-            class="flex h-full min-h-0 flex-col px-3 sm:px-10"
-          >
-            <DataFields :doctype="doctype" :docname="name" />
-          </div>
+            flat
+            :doctype="doctype"
+            :docname="name"
+          />
           <AttachmentsTab
             v-else-if="tab.value === 'attachments'"
             :key="attachmentsVersion"
@@ -86,6 +169,7 @@
           />
           <RecordTimeline
             v-else
+            v-model:composerRequest="composerRequest"
             v-model:doc="document.doc"
             :doctype="doctype"
             :activities="getTabActivities(tab)"
@@ -98,49 +182,49 @@
           />
         </template>
       </Tabs>
-      <Resizer
-        side="right"
-        :defaultWidth="380"
-        class="flex h-full flex-col overflow-hidden border-l"
-      >
-        <div class="border-b">
-          <RecordSummary
-            :meta="meta"
-            :doc="document.doc"
-            :title="title"
-            :name="name"
-            :isReadOnly="Boolean(lockReason)"
-            @setImage="(url) => saveField(meta.image_field, url)"
-            @attach="showFilesUploader = true"
-          />
-        </div>
-        <div
-          v-if="sections.data"
-          class="flex flex-1 flex-col justify-between overflow-hidden"
-        >
-          <SidePanelLayout
-            :sections="panelSections"
-            :doctype="doctype"
-            :docname="name"
-            @reload="sections.reload"
-          >
-            <template #default="{ section }">
-              <component
-                :is="section.component"
-                v-if="section.component"
-                v-bind="getScriptProps(section, 'section')"
-              />
-            </template>
-          </SidePanelLayout>
-        </div>
-      </Resizer>
+      <RecordPanel
+        :doctype="doctype"
+        :name="name"
+        :meta="meta"
+        :title="title"
+        :isReadOnly="Boolean(lockReason)"
+        :actions="quickActions"
+        :sections="sections.data ? savedPanelSections : null"
+        :getScriptProps="getScriptProps"
+        @run="runQuickAction"
+        @setImage="(url) => saveField(meta.image_field, url)"
+        @reloadSections="sections.reload()"
+      />
     </div>
   </div>
+  <RecordPageSkeleton v-else-if="state === 'loading' && !isPhone" />
   <FilesUploader
     v-model="showFilesUploader"
     :doctype="doctype"
     :docname="name"
     @after="showAttachments"
+  />
+  <ConfirmSheet
+    v-if="isPhone"
+    v-model:open="showDeleteSheet"
+    :title="__('Delete {0}?', [title])"
+    :message="__('This cannot be undone.')"
+    :confirmLabel="__('Delete')"
+    theme="red"
+    :loading="deleting"
+    @confirm="deleteRecord"
+  />
+  <DataFieldsModal
+    v-if="showDataFieldsModal"
+    v-model="showDataFieldsModal"
+    :doctype="doctype"
+    @reload="onDetailsLayoutSaved"
+  />
+  <SidePanelModal
+    v-if="showSidePanelModal"
+    v-model="showSidePanelModal"
+    :doctype="doctype"
+    @reload="sections.reload()"
   />
   <DeleteLinkedDocModal
     v-if="showDeleteModal"
@@ -155,6 +239,8 @@
 <script setup>
 import CustomActions from '@/components/CustomActions.vue'
 import DataFields from '@/components/Activities/DataFields.vue'
+import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
+import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
 import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
@@ -162,13 +248,20 @@ import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
 import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
 import LinkedListTab from '@/components/GenericRecord/LinkedListTab.vue'
+import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
+import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
+import RecordPagePhone from '@/components/GenericRecord/phone/RecordPagePhone.vue'
+import RecordPageSkeleton from '@/components/GenericRecord/RecordPageSkeleton.vue'
+import RecordPanel from '@/components/GenericRecord/RecordPanel.vue'
 import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
-import RecordSummary from '@/components/GenericRecord/RecordSummary.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
-import Resizer from '@/components/Resizer.vue'
-import SidePanelLayout from '@/components/SidePanelLayout.vue'
-import { useDocument } from '@/data/document'
+import { createDocument } from '@/composables/document'
+import { isPhone } from '@/composables/phone'
+import { useHidePhoneBar } from '@/composables/phoneShell'
+import { useRecordSave } from '@/composables/recordSave'
+import { useRecordView } from '@/composables/recordView'
+import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
 import { useRecordActivities } from '@/data/recordActivities'
@@ -176,6 +269,7 @@ import { useRecordLocks } from '@/data/recordLocks'
 import { getSettings } from '@/stores/settings'
 import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
+import { usersStore } from '@/stores/users'
 import { setupCustomizations } from '@/utils'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { mergeFormTabs } from '@/utils/formTabs'
@@ -185,21 +279,36 @@ import {
   toLinkedListTab,
 } from '@/utils/pageExtensions'
 import {
+  getPanelQuickActions,
+  getPrintViewUrl,
   getRecordTabs,
   getRecordTitle,
+  getStatusBadge,
   groupConnections,
   hasEmail,
 } from '@/utils/recordPage'
+import { getDuplicateValues } from '@/utils/recordPagePhone'
 import {
   Badge,
   Breadcrumbs,
   Dropdown,
+  Skeleton,
   Tabs,
   call,
   createResource,
+  getCachedResource,
+  toast,
   usePageMeta,
 } from 'frappe-ui'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  readonly,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -211,8 +320,10 @@ const props = defineProps({
 const { doctype, name } = props
 
 const { doctypeMeta: meta } = getMeta(doctype)
+// the error page says what went wrong; a toast would repeat it
 const { document, permissions, scripts } = useDocument(doctype, name, {
   checkModified: true,
+  toastLoadErrors: false,
 })
 // a record cached from an earlier visit missed saves made since
 if (document.doc && !document.isDirty) document.reload()
@@ -225,6 +336,9 @@ const state = computed(() => {
   if (document.get.error) return 'error'
   return document.doc && meta.value ? 'loaded' : 'loading'
 })
+
+// a phone record page has its own actions at the foot, where the bottom bar was
+useHidePhoneBar(() => ['loading', 'loaded'].includes(state.value))
 
 const title = computed(() => getRecordTitle(meta.value, document.doc, name))
 const breadcrumbs = computed(() => [
@@ -257,12 +371,40 @@ const connections = computed(() =>
   groupConnections(linkedRecords.data || [], getDoctypeRoute),
 )
 
-// the first tab, Activity unless a script's tabOrder moved another ahead, until the user picks one
-const pickedTab = ref(null)
+// a script that never finishes gets the old jump, not a page without tabs
+const SCRIPTS_WAIT_MS = 3000
+const hasWaitedForScripts = ref(false)
+const scriptsWait = setTimeout(
+  () => (hasWaitedForScripts.value = true),
+  SCRIPTS_WAIT_MS,
+)
+onBeforeUnmount(() => clearTimeout(scriptsWait))
+const areTabsReady = computed(
+  () => Boolean(document.scriptsLoaded) || hasWaitedForScripts.value,
+)
+// the first tab, Details on a desktop unless a script's tabOrder moved another
+// ahead, until the user picks one; a desktop comes back to the tab it left
+const tabsRef = useTemplateRef('tabsRef')
+const tabsElement = computed(() => tabsRef.value?.$el)
+const { pickedTab, pickTab, onScroll, restoreScroll } = useRecordView(
+  doctype,
+  name,
+  tabsElement,
+)
+if (isPhone.value) pickedTab.value = null
+// a remembered tab may be gone: a phone's Comments, or a script's tab
 const activeTab = computed({
-  get: () => pickedTab.value || tabs.value[0]?.value,
-  set: (value) => (pickedTab.value = value),
+  get: () => {
+    const isShown = tabs.value.some((tab) => tab.value === pickedTab.value)
+    return isShown ? pickedTab.value : tabs.value[0]?.value
+  },
+  set: pickTab,
 })
+watch(
+  () => tabsElement.value && activeTab.value,
+  (tab) => tab && restoreScroll(tab),
+  { flush: 'post' },
+)
 const sortedActivities = computed(() =>
   [...(timeline.data || [])].sort((a, b) =>
     (a.timestamp || '').localeCompare(b.timestamp || ''),
@@ -274,6 +416,7 @@ const tabs = computed(() => {
     meta: meta.value,
     activities: sortedActivities.value,
     connections: connections.value,
+    isPhone: isPhone.value,
   }).map((tab) => ({ ...tab, name: tab.label }))
   const scriptTabs = (document.tabs || []).map((tab) =>
     withIconLeft(toLinkedListTab(tab, LinkedListTab, name)),
@@ -325,6 +468,32 @@ const statuses = computed(() =>
 const panelSections = computed(() =>
   mergePanelSections(sections.data || [], document.panelSections),
 )
+// a desktop shows fields only from a saved Side Panel layout; a phone's
+// Details sheet still leads with the default ones
+const savedPanelSections = computed(() =>
+  mergePanelSections(
+    (sections.data || []).filter((section) => !section.is_default),
+    document.panelSections,
+  ),
+)
+
+// the header's status picker and its Submit share these
+const statusProps = computed(() => ({
+  meta: meta.value,
+  doc: document.doc,
+  permissions: permissions.data?.permissions || {},
+  isDirty: Boolean(document.isDirty),
+  isLocked: Boolean(lockReason.value),
+  statuses: statuses.value,
+}))
+
+const statusBadge = computed(() =>
+  state.value === 'loaded'
+    ? getStatusBadge(meta.value, document.doc, {
+        isLocked: Boolean(lockReason.value),
+      })
+    : null,
+)
 
 function getTabActivities(tab) {
   if (!tab.type) return sortedActivities.value
@@ -363,17 +532,50 @@ const canDelete = computed(
     Boolean(permissions.data?.permissions?.delete) &&
     document.doc?.docstatus !== 1,
 )
+const canDuplicate = computed(() =>
+  Boolean(permissions.data?.permissions?.create),
+)
+const { isManager } = usersStore()
+const showDataFieldsModal = ref(false)
+const showSidePanelModal = ref(false)
+
 const moreActions = computed(() =>
   [
     {
+      label: __('Copy record URL'),
+      icon: 'lucide-link',
+      onClick: copyRecordUrl,
+    },
+    {
+      label: __('Copy record ID'),
+      icon: 'lucide-copy',
+      onClick: () => copyText(name, __('Record ID copied')),
+    },
+    canDuplicate.value && {
+      label: __('Duplicate'),
+      icon: 'lucide-copy-plus',
+      onClick: duplicate,
+    },
+    isManager() && {
+      label: __('Edit layout'),
+      icon: 'lucide-layout-panel-left',
+      submenu: [
+        {
+          label: __('Details'),
+          icon: 'lucide-file-text',
+          onClick: () => (showDataFieldsModal.value = true),
+        },
+        {
+          label: __('Side panel'),
+          icon: 'lucide-panel-right',
+          onClick: () => (showSidePanelModal.value = true),
+        },
+      ],
+    },
+    {
       label: __('Open in Desk'),
       icon: 'lucide-external-link',
-      onClick: () =>
-        window.open(
-          // Desk's own slug rule
-          `/app/${doctype.toLowerCase().replace(/ /g, '-')}/${encodeURIComponent(name)}`,
-          '_blank',
-        ),
+      onClick: openInDesk,
     },
     canDelete.value && {
       label: __('Delete'),
@@ -383,6 +585,108 @@ const moreActions = computed(() =>
     },
   ].filter(Boolean),
 )
+
+// the Details tab reads its layout from this shared, cached resource
+function onDetailsLayoutSaved() {
+  getCachedResource(['DataFields', doctype])?.reload()
+  document.reload()
+}
+
+const quickActions = computed(() =>
+  getPanelQuickActions({
+    canEmail: hasEmail(meta.value),
+    canAttach: !lockReason.value,
+    canPrint: Boolean(permissions.data?.permissions?.print),
+  }),
+)
+// the composer lives at the foot of Activity and Emails
+const composerRequest = ref(null)
+
+function runQuickAction(key) {
+  if (key === 'email' || key === 'comment') {
+    if (!['activity', 'emails'].includes(activeTab.value)) {
+      activeTab.value = 'activity'
+    }
+    composerRequest.value = key
+  }
+  if (key === 'attach') showFilesUploader.value = true
+  if (key === 'print') window.open(getPrintViewUrl(doctype, name), '_blank')
+  if (key === 'copyLink') copyRecordUrl()
+}
+
+function copyRecordUrl() {
+  copyText(window.location.href.split('#')[0], __('Link copied'))
+}
+
+async function copyText(text, message) {
+  await navigator.clipboard.writeText(text)
+  toast.success(message)
+}
+
+function openInDesk() {
+  window.open(
+    // Desk's own slug rule
+    `/app/${doctype.toLowerCase().replace(/ /g, '-')}/${encodeURIComponent(name)}`,
+    '_blank',
+  )
+}
+
+// Quick Entry starts from this record's values; the copy opens once created
+function duplicate() {
+  const values = getDuplicateValues(
+    meta.value,
+    document.doc,
+    (childDoctype) => getMeta(childDoctype).doctypeMeta.value,
+  )
+  createDocument(doctype, values, null, (created) => {
+    if (created?.name) router.push(getDoctypeRoute(doctype, created.name))
+  })
+}
+
+// A phone confirms in a sheet; records that others link to still need the
+// unlink choices of the delete dialog.
+const showDeleteSheet = ref(false)
+const deleting = ref(false)
+
+// links from a cache or a load still running may be out of date
+async function confirmDelete() {
+  if (linkedRecords.loading || !linkedRecords.fetched) {
+    await linkedRecords.reload()
+  }
+  if (linkedRecords.data?.length) showDeleteModal.value = true
+  else showDeleteSheet.value = true
+}
+
+async function deleteRecord() {
+  deleting.value = true
+  try {
+    await deleteDocument(doctype, name)
+  } catch (error) {
+    toast.error(error.messages?.[0] || __('Could not delete this record'))
+    return
+  } finally {
+    deleting.value = false
+  }
+  showDeleteSheet.value = false
+  toast.success(__('{0} deleted successfully', [title.value]))
+  router.push(getDoctypeRoute(doctype))
+}
+
+function refreshRelated() {
+  return Promise.allSettled([timeline.reload(), linkedRecords.reload()])
+}
+
+const isMac = navigator.userAgent.includes('Mac')
+
+// a phone saves from its own Discard / Save bar
+const { save } = useRecordSave(document, {
+  // a deleted record has nothing left to save
+  isActive: () =>
+    !isPhone.value &&
+    state.value === 'loaded' &&
+    !isDocumentDeleted(doctype, name),
+  getTitle: () => title.value,
+})
 
 function saveField(fieldname, value) {
   document.doc[fieldname] = value
@@ -406,6 +710,7 @@ watch(
       },
       deleteDoc: () => (showDeleteModal.value = true),
       call,
+      isPhone: readonly(isPhone),
     })
     document._actions = customizations.actions || []
     document._statuses = customizations.statuses || []
