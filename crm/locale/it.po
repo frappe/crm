@@ -1465,62 +1465,62 @@ msgstr "Motivo di perdita CRM"
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:122
 msgid "CRM Notification"
-msgstr ""
+msgstr "Notifica CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_organization/crm_organization.json:129
 msgid "CRM Organization"
-msgstr ""
+msgstr "Azienda CRM"
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:47
 msgid "CRM Portal Page"
-msgstr ""
+msgstr "Pagina portale CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_product/crm_product.json:78
 msgid "CRM Product"
-msgstr ""
+msgstr "Prodotto CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_product_sync_issue/crm_product_sync_issue.json:58
 msgid "CRM Product Sync Issue"
-msgstr ""
+msgstr "Problema di sincronizzazione prodotto CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_products/crm_products.json:129
 msgid "CRM Products"
-msgstr ""
+msgstr "Prodotti CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_rolling_response_time/crm_rolling_response_time.json:44
 msgid "CRM Rolling Response Time"
-msgstr ""
+msgstr "Tempo di risposta mobile CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_sales_hierarchy/crm_sales_hierarchy.json:93
 msgid "CRM Sales Hierarchy"
-msgstr ""
+msgstr "Gerarchia vendite CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_service_day/crm_service_day.json:53
 msgid "CRM Service Day"
-msgstr ""
+msgstr "Giorno di servizio CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_service_level_agreement/crm_service_level_agreement.json:140
 msgid "CRM Service Level Agreement"
-msgstr ""
+msgstr "Service Level Agreement CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_service_level_priority/crm_service_level_priority.json:58
 msgid "CRM Service Level Priority"
-msgstr ""
+msgstr "Priorità del livello di servizio CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_status_change_log/crm_status_change_log.json:86
 msgid "CRM Status Change Log"
-msgstr ""
+msgstr "Registro cambi di stato CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_task/crm_task.json:96
@@ -1530,35 +1530,35 @@ msgstr "Attività CRM"
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:103
 msgid "CRM Telephony Agent"
-msgstr ""
+msgstr "Agente telefonia CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_telephony_phone/crm_telephony_phone.json:34
 msgid "CRM Telephony Phone"
-msgstr ""
+msgstr "Telefono telefonia CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:91
 msgid "CRM Territory"
-msgstr ""
+msgstr "Territorio CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:128
 msgid "CRM Twilio Settings"
-msgstr ""
+msgstr "Impostazioni Twilio CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:202
 msgid "CRM View Settings"
-msgstr ""
+msgstr "Impostazioni vista CRM"
 
 #: frontend/src/components/ViewControls.vue:330
 msgid "CSV"
-msgstr ""
+msgstr "CSV"
 
 #: frontend/src/pages/PersonaForm.vue:88
 msgid "CSV imports"
-msgstr ""
+msgstr "Importazioni CSV"
 
 #. Label of the calendar_tab (Tab Break) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:141
@@ -1580,31 +1580,31 @@ msgstr "Chiamata ricevuta da"
 
 #: frontend/src/components/Telephony/ExotelCallUI.vue:401
 msgid "Call connected, but the call log could not be saved. Please contact your administrator."
-msgstr ""
+msgstr "Chiamata connessa, ma non è stato possibile salvare il registro della chiamata. Contatta il tuo amministratore."
 
 #: crm/integrations/api.py:359 crm/integrations/twilio/api.py:174
 #: crm/integrations/twilio/api.py:192
 msgid "Call log not found"
-msgstr ""
+msgstr "Registro chiamata non trovato"
 
 #: frontend/src/components/Telephony/CallUI.vue:9
 #, python-brace-format
 msgid "Call using {0}"
-msgstr ""
+msgstr "Chiama con {0}"
 
 #. Label of the caller (Link) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:122
 msgid "Caller"
-msgstr ""
+msgstr "Chiamante"
 
 #: frontend/src/components/Telephony/CallUI.vue:25
 msgid "Calling Medium"
-msgstr ""
+msgstr "Mezzo di chiamata"
 
 #: frontend/src/components/Telephony/TwilioCallUI.vue:40
 #: frontend/src/components/Telephony/TwilioCallUI.vue:140
 msgid "Calling..."
-msgstr ""
+msgstr "Chiamata in corso..."
 
 #: frontend/src/pages/Deal.vue:785 frontend/src/pages/Lead.vue:590
 #: frontend/src/pages/MobileDeal.vue:482 frontend/src/pages/MobileLead.vue:329
@@ -1613,7 +1613,7 @@ msgstr "Chiamate"
 
 #: frontend/src/pages/CallLogs.vue:57
 msgid "Calls made through Twilio or Exotel are logged here, along with calls you log by hand on a lead or deal."
-msgstr ""
+msgstr "Qui vengono registrate le chiamate effettuate tramite Twilio o Exotel, insieme a quelle che registri a mano su un lead o una trattativa."
 
 #: frontend/src/components/FilesUploader/FilesUploaderArea.vue:55
 msgid "Camera"
@@ -1622,11 +1622,11 @@ msgstr "Fotocamera"
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:148
 #, python-brace-format
 msgid "Can't delete {0}"
-msgstr ""
+msgstr "Impossibile eliminare {0}"
 
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.py:28
 msgid "Can't retry sync for this without source!"
-msgstr ""
+msgstr "Impossibile riprovare la sincronizzazione senza sorgente!"
 
 #: frontend/src/components/Activities/CommentArea.vue:40
 #: frontend/src/components/BulkDeleteLinkedDocModal.vue:98
@@ -1655,11 +1655,11 @@ msgstr "Annulla"
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:54
 #: crm/fcrm/doctype/crm_task/crm_task.json:61 frontend/src/utils/callLog.js:69
 msgid "Canceled"
-msgstr ""
+msgstr "Annullata"
 
 #: crm/api/user.py:147
 msgid "Cannot assign this role"
-msgstr ""
+msgstr "Impossibile assegnare questo ruolo"
 
 #: frontend/src/components/Settings/Users.vue:123
 msgid "Cannot change role of user with Admin access"
@@ -1668,38 +1668,38 @@ msgstr "Impossibile modificare il ruolo dell'utente con accesso Amministratore"
 #: crm/fcrm/doctype/crm_lead/crm_lead.py:549
 #, python-brace-format
 msgid "Cannot convert a lead with status {0}"
-msgstr ""
+msgstr "Impossibile convertire un lead con stato {0}"
 
 #: frontend/src/pages/Lead.vue:41 frontend/src/pages/MobileLead.vue:55
 msgid "Cannot convert a lost lead to deal"
-msgstr ""
+msgstr "Impossibile convertire in trattativa un lead perso"
 
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.py:70
 #, python-brace-format
 msgid "Cannot delete standard items {0}"
-msgstr ""
+msgstr "Impossibile eliminare gli elementi standard {0}"
 
 #: crm/fcrm/doctype/crm_product/crm_product.py:82
 #, python-brace-format
 msgid "Cannot delete: linked ERPNext Item {0} is referenced by a Quotation. Remove the reference or delete the Item in ERPNext first."
-msgstr ""
+msgstr "Impossibile eliminare: l'articolo ERPNext collegato {0} è referenziato da un preventivo. Rimuovi prima il riferimento o elimina l'articolo in ERPNext."
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleListItem.vue:173
 msgid "Cannot enable rule without adding users in it"
-msgstr ""
+msgstr "Impossibile abilitare la regola senza aggiungere utenti"
 
 #: crm/api/__init__.py:141
 msgid "Cannot invite for this role"
-msgstr ""
+msgstr "Impossibile invitare per questo ruolo"
 
 #: frontend/src/components/Settings/Hierarchy/useDragDrop.js:73
 msgid "Cannot move a manager under one of their own reports"
-msgstr ""
+msgstr "Impossibile spostare un manager sotto uno dei suoi stessi subordinati"
 
 #: crm/integrations/erpnext/utils.py:73
 #, python-brace-format
 msgid "Cannot rename: an unrelated {0} '{1}' already exists on the other side. Resolve manually first."
-msgstr ""
+msgstr "Impossibile rinominare: esiste già un {0} '{1}' non correlato sull'altro lato. Risolvi prima manualmente."
 
 #: frontend/src/components/FilesUploader/FilesUploader.vue:85
 msgid "Capture"
@@ -1707,19 +1707,19 @@ msgstr "Cattura"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:21
 msgid "Capture leads and deals from public forms you embed on your website."
-msgstr ""
+msgstr "Acquisisci lead e trattative dai moduli pubblici incorporati nel tuo sito web."
 
 #: frontend/src/components/Layouts/AppSidebar.vue:498
 msgid "Capture leads with a form"
-msgstr ""
+msgstr "Acquisisci lead con un modulo"
 
 #: frontend/src/pages/PersonaForm.vue:129
 msgid "Capture my first lead"
-msgstr ""
+msgstr "Acquisisci il mio primo lead"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:724
 msgid "Capturing Leads"
-msgstr ""
+msgstr "Acquisizione lead"
 
 #: frontend/src/pages/PersonaForm.vue:97
 msgid "Capturing leads"
@@ -1738,7 +1738,7 @@ msgstr "Monete"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1389
 msgid "Change & remove fields"
-msgstr ""
+msgstr "Modifica e rimuovi campi"
 
 #: frontend/src/pages/Contact.vue:52 frontend/src/pages/Lead.vue:102
 #: frontend/src/pages/MobileContact.vue:37
@@ -1754,7 +1754,7 @@ msgstr "Cambia la Password"
 
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:162
 msgid "Change Photo"
-msgstr ""
+msgstr "Cambia foto"
 
 #: frontend/src/components/Activities/TaskArea.vue:44
 msgid "Change Status"
@@ -1762,28 +1762,28 @@ msgstr "Cambia Stato"
 
 #: crm/api/whatsapp.py:232 frontend/src/utils/whatsappRecipient.js:16
 msgid "Change WhatsApp recipient?"
-msgstr ""
+msgstr "Cambiare destinatario WhatsApp?"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:638
 #: frontend/src/components/Layouts/AppSidebar.vue:647
 msgid "Change deal status"
-msgstr ""
+msgstr "Cambia stato della trattativa"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1381
 msgid "Change form type?"
-msgstr ""
+msgstr "Cambiare tipo di modulo?"
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:60
 msgid "Change language of the application."
-msgstr ""
+msgstr "Cambia la lingua dell'applicazione."
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:71
 msgid "Change timezone of the application."
-msgstr ""
+msgstr "Cambia il fuso orario dell'applicazione."
 
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:117
 msgid "Change your account password for security."
-msgstr ""
+msgstr "Cambia la password del tuo account per sicurezza."
 
 #. Label of the changes_section (Section Break) field in DocType 'CRM
 #. Enrichment Run'
@@ -1815,67 +1815,67 @@ msgstr "Scegli Organizzazione Esistente"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:43
 msgid "Choose a field to set"
-msgstr ""
+msgstr "Scegli un campo da impostare"
 
 #: crm/automation/actions.py:113
 msgid "Choose a lead temperature"
-msgstr ""
+msgstr "Scegli una temperatura del lead"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationInspector.vue:58
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:57
 msgid "Choose an event"
-msgstr ""
+msgstr "Scegli un evento"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:16
 msgid "Choose field"
-msgstr ""
+msgstr "Scegli campo"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:172
 msgid "Choose how long this SLA policy will be active."
-msgstr ""
+msgstr "Scegli per quanto tempo questa policy SLA resterà attiva."
 
 #: frontend/src/components/Settings/DashboardSettings.vue:10
 msgid "Choose how the dashboard forecasts deals and shows currency."
-msgstr ""
+msgstr "Scegli come la dashboard prevede le trattative e mostra la valuta."
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:6
 msgid "Choose how you want to use the application by setting your preferences."
-msgstr ""
+msgstr "Scegli come usare l'applicazione impostando le tue preferenze."
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeRules.vue:9
 #, python-brace-format
 msgid "Choose how {0} are assigned among salespeople."
-msgstr ""
+msgstr "Scegli come assegnare {0} tra i commerciali."
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:305
 msgid "Choose the days of the week when this rule should be active."
-msgstr ""
+msgstr "Scegli i giorni della settimana in cui questa regola deve essere attiva."
 
 #: frontend/src/components/Settings/EmailAdd.vue:9
 msgid "Choose the email service provider you want to configure."
-msgstr ""
+msgstr "Scegli il provider del servizio e-mail che vuoi configurare."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:41
 msgid "Choose value"
-msgstr ""
+msgstr "Scegli valore"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:105
 msgid "Choose what this step does"
-msgstr ""
+msgstr "Scegli cosa fa questo passaggio"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:108
 msgid "Choose which leads/deals are affected by this policy."
-msgstr ""
+msgstr "Scegli quali lead/trattative sono interessati da questa policy."
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:228
 #, python-brace-format
 msgid "Choose which {0} are affected by this un-assignment rule."
-msgstr ""
+msgstr "Scegli quali {0} sono interessati da questa regola di rimozione dell'assegnazione."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:33
 #, python-brace-format
 msgid "Choose {0}"
-msgstr ""
+msgstr "Scegli {0}"
 
 #: frontend/src/components/Controls/AttachControl.vue:53
 #: frontend/src/components/Controls/GeolocationControl.vue:40
@@ -1886,7 +1886,7 @@ msgstr "Pulisci"
 
 #: frontend/src/components/Filter.vue:20 frontend/src/components/Filter.vue:150
 msgid "Clear All Filters"
-msgstr ""
+msgstr "Cancella tutti i filtri"
 
 #: frontend/src/components/ListBulkActions.vue:135
 #: frontend/src/components/ListBulkActions.vue:143
@@ -1910,11 +1910,11 @@ msgstr "Cancella Tabella"
 
 #: frontend/src/components/ListViews/EmptyState.vue:73
 msgid "Clear the filters to see all records."
-msgstr ""
+msgstr "Cancella i filtri per vedere tutti i record."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:112
 msgid "Clear to pick a record instead"
-msgstr ""
+msgstr "Cancella per scegliere invece un record"
 
 #: crm/templates/emails/helpdesk_invitation.html:7
 msgid "Click on the link below to complete your registration and set a new password"
@@ -1922,7 +1922,7 @@ msgstr "Fai clic sul collegamento sottostante per completare la registrazione e 
 
 #: frontend/src/components/Settings/Forms/FieldCard.vue:28
 msgid "Click to rename"
-msgstr ""
+msgstr "Clicca per rinominare"
 
 #: frontend/src/components/BulkDeleteLinkedDocModal.vue:16
 #: frontend/src/components/BulkDeleteLinkedDocModal.vue:63
@@ -1946,11 +1946,11 @@ msgstr "Chiudi"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:120
 msgid "Close inspector"
-msgstr ""
+msgstr "Chiudi ispettore"
 
 #: frontend/src/pages/PersonaForm.vue:133
 msgid "Close my first deal"
-msgstr ""
+msgstr "Chiudi la mia prima trattativa"
 
 #. Label of the closed_date (Date) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:447
@@ -1960,11 +1960,11 @@ msgstr "Data di Chiusura"
 #. Option for the 'Lead Temperature' (Select) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:241
 msgid "Cold"
-msgstr ""
+msgstr "Freddo"
 
 #: frontend/src/pages/PersonaForm.vue:107
 msgid "Collaborating with my team"
-msgstr ""
+msgstr "Collaborare con il mio team"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:141
 #: frontend/src/components/Settings/Forms/FieldCard.vue:63
@@ -2010,7 +2010,7 @@ msgstr "Commento"
 
 #: frontend/src/components/CommunicationArea.vue:365
 msgid "Comment sent"
-msgstr ""
+msgstr "Commento inviato"
 
 #: frontend/src/components/Kanban/KanbanActivityCounts.vue:48
 #: frontend/src/pages/Deal.vue:773 frontend/src/pages/Lead.vue:578
@@ -2020,7 +2020,7 @@ msgstr "Commenti"
 
 #: crm/api/dashboard.py:1056
 msgid "Common reasons for losing deals"
-msgstr ""
+msgstr "Motivi più comuni di perdita delle trattative"
 
 #. Label of the communication_status (Link) field in DocType 'CRM Deal'
 #. Label of the communication_status (Link) field in DocType 'CRM Lead'
@@ -2061,12 +2061,12 @@ msgstr "Nome Azienda"
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:458
 #: crm/fcrm/doctype/crm_organization/crm_organization.json:99
 msgid "Company description discovered by Domain Enrichment."
-msgstr ""
+msgstr "Descrizione dell'azienda rilevata dall'arricchimento del dominio."
 
 #. Label of the erpnext_company (Data) field in DocType 'ERPNext CRM Settings'
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:60
 msgid "Company in ERPNext site"
-msgstr ""
+msgstr "Società nel sito ERPNext"
 
 #. Description of the 'Organization Logo' (Attach Image) field in DocType 'CRM
 #. Deal'
@@ -2075,11 +2075,11 @@ msgstr ""
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:489
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:451
 msgid "Company logo discovered by Domain Enrichment."
-msgstr ""
+msgstr "Logo dell'azienda rilevato dall'arricchimento del dominio."
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:791
 msgid "Company name is required"
-msgstr ""
+msgstr "Il nome della società è obbligatorio"
 
 #: crm/templates/emails/helpdesk_invitation.html:10
 msgid "Complete Registration"
@@ -2114,22 +2114,22 @@ msgstr "Condizione"
 
 #: frontend/src/components/Settings/Forms/FieldCard.vue:118
 msgid "Conditional logic"
-msgstr ""
+msgstr "Logica condizionale"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:187
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:271
 msgid "Conditions for this rule were created from"
-msgstr ""
+msgstr "Le condizioni di questa regola sono state create da"
 
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:107
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:181
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:208
 msgid "Configure"
-msgstr ""
+msgstr "Configura"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowGraph.js:131
 msgid "Configure action"
-msgstr ""
+msgstr "Configura azione"
 
 #: frontend/src/components/Settings/HomeActions.vue:10
 msgid "Configure actions that appear on the home dropdown."
@@ -2137,7 +2137,7 @@ msgstr "Configura le azioni che appaiono nel menu a discesa della home."
 
 #: frontend/src/components/Settings/GeneralSettings.vue:8
 msgid "Configure general settings for your application."
-msgstr ""
+msgstr "Configura le impostazioni generali dell'applicazione."
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:18
 msgid "Configure telephony settings for your CRM."
@@ -2149,15 +2149,15 @@ msgstr "Configura un exchange rate provider per il tuo CRM"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:202
 msgid "Configure your Exotel telephony integration settings here"
-msgstr ""
+msgstr "Configura qui le impostazioni dell'integrazione di telefonia Exotel"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:175
 msgid "Configure your Twilio telephony integration settings here"
-msgstr ""
+msgstr "Configura qui le impostazioni dell'integrazione di telefonia Twilio"
 
 #: frontend/src/components/Settings/BrandSettings.vue:10
 msgid "Configure your brand name, logo and favicon."
-msgstr ""
+msgstr "Configura il nome del brand, il logo e la favicon."
 
 #: frontend/src/composables/demoData.js:26
 #: frontend/src/composables/frappecloud.js:29
@@ -2167,12 +2167,12 @@ msgstr "Conferma"
 #: frontend/src/components/Settings/Sla/EditResponseResolutionModal.vue:39
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:66
 msgid "Confirm Delete"
-msgstr ""
+msgstr "Conferma eliminazione"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:620
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:396
 msgid "Confirm Overwrite"
-msgstr ""
+msgstr "Conferma sovrascrittura"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:30
 msgid "Confirm Password"
@@ -2181,19 +2181,19 @@ msgstr "Ripeti Password"
 #: frontend/src/utils/index.js:788
 #, python-brace-format
 msgid "Confirm {0}"
-msgstr ""
+msgstr "Conferma {0}"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:436
 msgid "Connect ERPNext to Frappe CRM"
-msgstr ""
+msgstr "Collega ERPNext a Frappe CRM"
 
 #: frontend/src/components/Settings/EmailAccountList.vue:11
 msgid "Connect email accounts to send and receive emails from CRM. Set one as the default for incoming and outgoing emails."
-msgstr ""
+msgstr "Collega gli account e-mail per inviare e ricevere e-mail dal CRM. Impostane uno come predefinito per le e-mail in entrata e in uscita."
 
 #: frontend/src/pages/Welcome.vue:35
 msgid "Connect your Email"
-msgstr ""
+msgstr "Collega la tua e-mail"
 
 #. Label of the contact (Link) field in DocType 'CRM Contacts'
 #. Label of the contact (Link) field in DocType 'CRM Deal'
@@ -2207,11 +2207,11 @@ msgstr "Contatto"
 
 #: frontend/src/pages/Deal.vue:905 frontend/src/pages/MobileDeal.vue:587
 msgid "Contact Added"
-msgstr ""
+msgstr "Contatto aggiunto"
 
 #: frontend/src/pages/Deal.vue:895 frontend/src/pages/MobileDeal.vue:577
 msgid "Contact Already Added"
-msgstr ""
+msgstr "Contatto già aggiunto"
 
 #: crm/fcrm/doctype/crm_lead/crm_lead.py:338
 msgid "Contact Already Exists"
@@ -2219,15 +2219,15 @@ msgstr "Il Contatto Esiste Già"
 
 #: frontend/src/pages/MobileContact.vue:265
 msgid "Contact Image Updated"
-msgstr ""
+msgstr "Immagine del contatto aggiornata"
 
 #: frontend/src/pages/Deal.vue:919 frontend/src/pages/MobileDeal.vue:601
 msgid "Contact Removed"
-msgstr ""
+msgstr "Contatto rimosso"
 
 #: frontend/src/components/Modals/AboutModal.vue:73
 msgid "Contact Support"
-msgstr ""
+msgstr "Contatta il supporto"
 
 #: frontend/src/components/Modals/EditValueModal.vue:21
 msgid "Contact Us"
@@ -2237,12 +2237,12 @@ msgstr "Contattaci"
 #: frontend/src/pages/Organization.vue:502
 #, python-brace-format
 msgid "Contact added to {0}"
-msgstr ""
+msgstr "Contatto aggiunto a {0}"
 
 #: crm/fcrm/doctype/crm_lead/crm_lead.py:337
 #, python-brace-format
 msgid "Contact already exists with Email: {0}"
-msgstr ""
+msgstr "Esiste già un contatto con l'e-mail: {0}"
 
 #: frontend/src/pages/Contact.vue:325
 msgid "Contact image updated"
