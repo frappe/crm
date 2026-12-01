@@ -176,7 +176,7 @@ msgstr "Una sorgente di sincronizzazione lead è già attiva per questo modulo F
 #: crm/templates/emails/helpdesk_invitation.html:5
 #, python-brace-format
 msgid "A new account has been created for you at {0}"
-msgstr "È stato creato un nuovo conto per Lei presso {0}."
+msgstr "È stato creato un nuovo account per te su {0}."
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1092
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1234
@@ -254,7 +254,7 @@ msgstr "Accetta chiamata"
 
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.js:7
 msgid "Accept Invitation"
-msgstr "Accetta l'Invito"
+msgstr "Accetta l'invito"
 
 #. Option for the 'Status' (Select) field in DocType 'CRM Invitation'
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:54
@@ -288,7 +288,7 @@ msgstr "La chiave di accesso è richiesta per il fornitore di servizi: {0}"
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:95
 #: frontend/src/components/Settings/LeadSyncing/leadSyncSourceConfig.js:29
 msgid "Access Token"
-msgstr "Token di Accesso"
+msgstr "Token di accesso"
 
 #: crm/lead_syncing/doctype/lead_sync_source/facebook.py:165
 msgid "Access token is required"
@@ -305,7 +305,7 @@ msgstr "Informazioni account e sicurezza"
 
 #: frontend/src/components/Settings/emailConfig.js:13
 msgid "Account Name"
-msgstr "Nome conto"
+msgstr "Nome account"
 
 #. Label of the account_sid (Data) field in DocType 'CRM Exotel Settings'
 #. Label of the account_sid (Data) field in DocType 'CRM Twilio Settings'
@@ -314,7 +314,7 @@ msgstr "Nome conto"
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:59
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:45
 msgid "Account SID"
-msgstr "SID dell'Account"
+msgstr "SID account"
 
 #: frontend/src/components/Settings/WhatsAppAccountPage.vue:60
 msgid "Account created"
@@ -335,7 +335,7 @@ msgstr "Account aggiornato"
 #: frontend/src/components/Settings/Settings.vue:182
 #: frontend/src/components/Settings/WhatsAppSettings.vue:100
 msgid "Accounts"
-msgstr "Contabilità"
+msgstr "Account"
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:64
 msgid "Accounts with history can't be deleted. Set it to Inactive instead to stop using it."
@@ -404,7 +404,7 @@ msgstr "Aggiungi grafico"
 #: frontend/src/components/Kanban/KanbanView.vue:172
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1112
 msgid "Add Column"
-msgstr "Aggiungi Colonna"
+msgstr "Aggiungi colonna"
 
 #: frontend/src/components/ConditionsFilter/CFConditions.vue:27
 #: frontend/src/components/ConditionsFilter/CFConditions.vue:74
@@ -437,7 +437,7 @@ msgstr "Aggiungi e-mail"
 #: frontend/src/components/Modals/AddExistingUserModal.vue:4
 #: frontend/src/components/Settings/Users.vue:21
 msgid "Add Existing User"
-msgstr "Aggiungi Utente Esistente"
+msgstr "Aggiungi utente esistente"
 
 #: frontend/src/components/Controls/GridFieldsEditorModal.vue:61
 #: frontend/src/components/FieldLayoutEditor.vue:227
@@ -445,12 +445,12 @@ msgstr "Aggiungi Utente Esistente"
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:203
 #: frontend/src/components/SidePanelLayoutEditor.vue:97
 msgid "Add Field"
-msgstr "Aggiungi Campo"
+msgstr "Aggiungi campo"
 
 #: frontend/src/components/Filter.vue:140
 #: frontend/src/components/ViewControls.vue:135
 msgid "Add Filter"
-msgstr "Aggiungi Filtro"
+msgstr "Aggiungi filtro"
 
 #: frontend/src/pages/Contact.vue:382
 msgid "Add Mobile Number..."
@@ -468,7 +468,7 @@ msgstr "Aggiungi azienda..."
 #: frontend/src/components/Settings/Sla/SlaHolidays.vue:163
 #: frontend/src/components/Settings/Sla/SlaPriorityList.vue:101
 msgid "Add Row"
-msgstr "Aggiungi Riga"
+msgstr "Aggiungi riga"
 
 #: frontend/src/pages/Welcome.vue:24
 msgid "Add Sample Data"
@@ -478,7 +478,7 @@ msgstr "Aggiungi dati di esempio"
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:218
 #: frontend/src/components/SidePanelLayoutEditor.vue:127
 msgid "Add Section"
-msgstr "Aggiungi Sezione"
+msgstr "Aggiungi sezione"
 
 #: frontend/src/components/SortBy.vue:136
 msgid "Add Sort"
@@ -486,7 +486,7 @@ msgstr "Aggiungi ordinamento"
 
 #: frontend/src/components/FieldLayoutEditor.vue:67
 msgid "Add Tab"
-msgstr "Aggiungi Scheda"
+msgstr "Aggiungi scheda"
 
 #: frontend/src/components/Modals/CallLogDetailModal.vue:27
 msgid "Add Task"
@@ -504,7 +504,7 @@ msgstr "Aggiungi utenti"
 #. 'CRM Holiday List'
 #: crm/fcrm/doctype/crm_holiday_list/crm_holiday_list.json:56
 msgid "Add Weekly Holidays"
-msgstr "Aggiungi Festività Settimanali"
+msgstr "Aggiungi festività settimanali"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRulesSection.vue:20
 msgid "Add a Condition"
@@ -613,7 +613,7 @@ msgstr "Aggiungi regola social"
 #. Description of the 'Icon' (Code) field in DocType 'CRM Dropdown Item'
 #: crm/fcrm/doctype/crm_dropdown_item/crm_dropdown_item.json:61
 msgid "Add svg code or use feather icons e.g 'settings'"
-msgstr "Aggiungi codice svg o usa icone leggere ad esempio 'impostazioni'"
+msgstr "Aggiungi codice SVG o usa le icone Feather, ad es. 'settings'"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:220
 msgid "Add time targets around support milestones like first response"
@@ -622,7 +622,7 @@ msgstr "Aggiungi obiettivi di tempo per le tappe del supporto, come la prima ris
 #. Label of the add_to_holidays (Button) field in DocType 'CRM Holiday List'
 #: crm/fcrm/doctype/crm_holiday_list/crm_holiday_list.json:67
 msgid "Add to Holidays"
-msgstr "Aggiungi alle Festività"
+msgstr "Aggiungi alle festività"
 
 #: frontend/src/components/EnrichFromWebsite.vue:12
 msgid "Add website to auto enrich"
@@ -768,12 +768,12 @@ msgstr "E"
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:170
 #: crm/fcrm/doctype/crm_organization/crm_organization.json:58
 msgid "Annual Revenue"
-msgstr "Ricavi Annuali"
+msgstr "Fatturato annuo"
 
 #: frontend/src/components/Modals/DealModal.vue:198
 #: frontend/src/components/Modals/LeadModal.vue:141
 msgid "Annual Revenue should be a number"
-msgstr "Il Fatturato Annuo dovrebbe essere un numero"
+msgstr "Il fatturato annuo deve essere un numero"
 
 #: frontend/src/pages/PersonaForm.vue:71
 msgid "Another CRM"
@@ -790,7 +790,7 @@ msgstr "Le sincronizzazioni lead non riuscite verranno mostrate qui"
 #. Label of the app_name (Data) field in DocType 'CRM Twilio Settings'
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:109
 msgid "App Name"
-msgstr "Nome dell'App"
+msgstr "Nome dell'app"
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:16
 msgid "Appearance"
@@ -820,7 +820,7 @@ msgstr "Applica su"
 #. Label of the view (Select) field in DocType 'CRM Form Script'
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.json:54
 msgid "Apply To"
-msgstr "Applica A"
+msgstr "Applica a"
 
 #: frontend/src/composables/demoData.js:21
 msgid "Are you sure you want to clear demo data? This action cannot be undone."
@@ -893,7 +893,7 @@ msgstr "Chiedi al tuo manager di configurare un fornitore di tassi di cambio, po
 #: frontend/src/components/ListBulkActions.vue:185
 #: frontend/src/components/Modals/AssignmentModal.vue:4
 msgid "Assign To"
-msgstr "Assegna A"
+msgstr "Assegna a"
 
 #: frontend/src/components/AssignToBody.vue:67
 msgid "Assign To Me"
@@ -910,7 +910,7 @@ msgstr "Le condizioni di assegnazione non sono valide"
 #. Label of the assigned_to (Link) field in DocType 'CRM Task'
 #: crm/fcrm/doctype/crm_task/crm_task.json:52
 msgid "Assigned To"
-msgstr "Assegnato A"
+msgstr "Assegnato a"
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeRules.vue:5
 msgid "Assignee Rules"
@@ -948,7 +948,7 @@ msgstr "I giorni di assegnazione sono obbligatori"
 #: frontend/src/components/Layouts/AppSidebar.vue:745
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRulesList.vue:16
 msgid "Assignment Rule"
-msgstr "Regola di Assegnazione"
+msgstr "Regola di assegnazione"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRules.vue:8
 #: frontend/src/components/Settings/Settings.vue:203
@@ -969,24 +969,24 @@ msgstr "Le condizioni di assegnazione non sono valide o sono danneggiate, ricrea
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:678
 msgid "Assignment rule created"
-msgstr "Regole di assegnazione create"
+msgstr "Regola di assegnazione creata"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleListItem.vue:126
 msgid "Assignment rule deleted"
-msgstr "Regole di assegnazione cancellate"
+msgstr "Regola di assegnazione eliminata"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleListItem.vue:158
 msgid "Assignment rule duplicated"
-msgstr "Regole di assegnazione duplicate"
+msgstr "Regola di assegnazione duplicata"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:760
 msgid "Assignment rule updated"
-msgstr "Regole di assegnazione aggiornate"
+msgstr "Regola di assegnazione aggiornata"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleListItem.vue:191
 #, python-brace-format
 msgid "Assignment rule {0} updated"
-msgstr "Regole di assegnazione {0} aggiornate"
+msgstr "Regola di assegnazione {0} aggiornata"
 
 #: frontend/src/components/Controls/GridFieldsEditorModal.vue:189
 msgid "At least one field is required"
@@ -1028,7 +1028,7 @@ msgstr "Allegati"
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:61
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:53
 msgid "Auth Token"
-msgstr "Token di Autorizzazione"
+msgstr "Token di autenticazione"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:270
 msgid "Auto Create Customer"
@@ -1283,11 +1283,11 @@ msgstr "Brand"
 
 #: frontend/src/components/Settings/BrandSettings.vue:62
 msgid "Brand Logo"
-msgstr "Logo del Brand"
+msgstr "Logo del brand"
 
 #: frontend/src/components/Settings/BrandSettings.vue:30
 msgid "Brand Name"
-msgstr "Nome Marchio"
+msgstr "Nome del brand"
 
 #: frontend/src/components/Settings/BrandSettings.vue:7
 msgid "Brand Settings"
@@ -1300,7 +1300,7 @@ msgstr "Branding"
 
 #: frontend/src/components/Modals/EditValueModal.vue:2
 msgid "Bulk Edit"
-msgstr "Modifica in Blocco"
+msgstr "Modifica in blocco"
 
 #: frontend/src/components/Modals/EditValueModal.vue:218
 msgid "Bulk operation is enqueued in background. Failures, if any, are recorded in Error Log."
@@ -1703,7 +1703,7 @@ msgstr "Impossibile rinominare: esiste già un {0} '{1}' non correlato sull'altr
 
 #: frontend/src/components/FilesUploader/FilesUploader.vue:85
 msgid "Capture"
-msgstr "Cattura"
+msgstr "Scatta"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:21
 msgid "Capture leads and deals from public forms you embed on your website."
@@ -1723,7 +1723,7 @@ msgstr "Acquisizione lead"
 
 #: frontend/src/pages/PersonaForm.vue:97
 msgid "Capturing leads"
-msgstr "Acquisizione di contatti"
+msgstr "Acquisizione di lead"
 
 #. Label of the category (Data) field in DocType 'Facebook Page'
 #: crm/lead_syncing/doctype/facebook_page/facebook_page.json:19
@@ -1734,7 +1734,7 @@ msgstr "Categoria"
 #: frontend/src/components/Layouts/AppSidebar.vue:648
 #: frontend/src/utils/whatsappRecipient.js:24
 msgid "Change"
-msgstr "Monete"
+msgstr "Cambia"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1389
 msgid "Change & remove fields"
@@ -1745,12 +1745,12 @@ msgstr "Modifica e rimuovi campi"
 #: frontend/src/pages/MobileOrganization.vue:64
 #: frontend/src/pages/Organization.vue:84
 msgid "Change Image"
-msgstr "Cambia Immagine"
+msgstr "Cambia immagine"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:2
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:121
 msgid "Change Password"
-msgstr "Cambia la Password"
+msgstr "Cambia password"
 
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:162
 msgid "Change Photo"
@@ -1758,7 +1758,7 @@ msgstr "Cambia foto"
 
 #: frontend/src/components/Activities/TaskArea.vue:44
 msgid "Change Status"
-msgstr "Cambia Stato"
+msgstr "Cambia stato"
 
 #: crm/api/whatsapp.py:232 frontend/src/utils/whatsappRecipient.js:16
 msgid "Change WhatsApp recipient?"
@@ -1798,16 +1798,16 @@ msgstr "Grafico"
 
 #: frontend/src/components/Dashboard/AddChartModal.vue:8
 msgid "Chart Type"
-msgstr "Tipo di Grafico"
+msgstr "Tipo di grafico"
 
 #: frontend/src/components/Modals/ConvertToDealModal.vue:24
 #: frontend/src/components/Modals/ConvertToDealModal.vue:50
 msgid "Choose Existing"
-msgstr "Scegli Esistente"
+msgstr "Scegli esistente"
 
 #: frontend/src/components/Modals/DealModal.vue:48
 msgid "Choose Existing Contact"
-msgstr "Scegli Contatto Esistente"
+msgstr "Scegli un contatto esistente"
 
 #: frontend/src/components/Modals/DealModal.vue:41
 msgid "Choose Existing Organization"
@@ -1882,7 +1882,7 @@ msgstr "Scegli {0}"
 #: frontend/src/components/Controls/Link.vue:69
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:59
 msgid "Clear"
-msgstr "Pulisci"
+msgstr "Cancella"
 
 #: frontend/src/components/Filter.vue:20 frontend/src/components/Filter.vue:150
 msgid "Clear All Filters"
@@ -1892,7 +1892,7 @@ msgstr "Cancella tutti i filtri"
 #: frontend/src/components/ListBulkActions.vue:143
 #: frontend/src/components/ListBulkActions.vue:189
 msgid "Clear Assignment"
-msgstr "Cancella Assegnazioni"
+msgstr "Cancella assegnazione"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:123
 #: frontend/src/composables/demoData.js:20
@@ -1901,12 +1901,12 @@ msgstr "Cancella dati demo"
 
 #: frontend/src/components/SortBy.vue:147
 msgid "Clear Sort"
-msgstr "Cancella Ordinamento"
+msgstr "Cancella ordinamento"
 
 #. Label of the clear_table (Button) field in DocType 'CRM Holiday List'
 #: crm/fcrm/doctype/crm_holiday_list/crm_holiday_list.json:78
 msgid "Clear Table"
-msgstr "Cancella Tabella"
+msgstr "Svuota tabella"
 
 #: frontend/src/components/ListViews/EmptyState.vue:73
 msgid "Clear the filters to see all records."
@@ -1955,7 +1955,7 @@ msgstr "Chiudi la mia prima trattativa"
 #. Label of the closed_date (Date) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:447
 msgid "Closed Date"
-msgstr "Data di Chiusura"
+msgstr "Data di chiusura"
 
 #. Option for the 'Lead Temperature' (Select) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:241
@@ -1991,7 +1991,7 @@ msgstr "Colonna"
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:157
 #: frontend/src/components/Kanban/KanbanSettings.vue:12
 msgid "Column Field"
-msgstr "Campo Colonna"
+msgstr "Campo colonna"
 
 #. Label of the columns (Code) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:42
@@ -2027,12 +2027,12 @@ msgstr "Motivi più comuni di perdita delle trattative"
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:236
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:313
 msgid "Communication Status"
-msgstr "Stati della Comunicazione"
+msgstr "Stato della comunicazione"
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:31
 msgid "Communication Statuses"
-msgstr "Stati Comunicazione"
+msgstr "Stati della comunicazione"
 
 #. Label of the company_description (Small Text) field in DocType 'CRM Deal'
 #. Label of the company_description (Small Text) field in DocType 'CRM Lead'
@@ -2049,7 +2049,7 @@ msgstr "Descrizione dell'azienda"
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:117
 #: frontend/src/components/Settings/ERPNextSettings.vue:152
 msgid "Company Name"
-msgstr "Nome Azienda"
+msgstr "Nome azienda"
 
 #. Description of the 'Company Description' (Small Text) field in DocType 'CRM
 #. Deal'
@@ -2083,7 +2083,7 @@ msgstr "Il nome della società è obbligatorio"
 
 #: crm/templates/emails/helpdesk_invitation.html:10
 msgid "Complete Registration"
-msgstr "Completa la Registrazione"
+msgstr "Completa la registrazione"
 
 #. Option for the 'Status' (Select) field in DocType 'CRM Enrichment Run'
 #. Option for the 'Status' (Select) field in DocType 'CRM Call Log'
@@ -2145,7 +2145,7 @@ msgstr "Configura le impostazioni di telefonia per il tuo CRM."
 
 #: frontend/src/components/Settings/DashboardSettings.vue:100
 msgid "Configure the exchange rate provider for your CRM"
-msgstr "Configura un exchange rate provider per il tuo CRM"
+msgstr "Configura il provider del tasso di cambio per il tuo CRM"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:202
 msgid "Configure your Exotel telephony integration settings here"
@@ -2176,7 +2176,7 @@ msgstr "Conferma sovrascrittura"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:30
 msgid "Confirm Password"
-msgstr "Ripeti Password"
+msgstr "Conferma password"
 
 #: frontend/src/utils/index.js:788
 #, python-brace-format
@@ -2215,7 +2215,7 @@ msgstr "Contatto già aggiunto"
 
 #: crm/fcrm/doctype/crm_lead/crm_lead.py:338
 msgid "Contact Already Exists"
-msgstr "Il Contatto Esiste Già"
+msgstr "Il contatto esiste già"
 
 #: frontend/src/pages/MobileContact.vue:265
 msgid "Contact Image Updated"
@@ -2285,14 +2285,14 @@ msgstr "Contenuto"
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:79
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:80
 msgid "Content Type"
-msgstr "Tipo di Contenuto"
+msgstr "Tipo di contenuto"
 
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:150
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:154
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:163
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:167
 msgid "Content is required"
-msgstr "Il Contenuto è obbligatorio"
+msgstr "Il contenuto è obbligatorio"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:75
 msgid "Controls how numbers are displayed (e.g., commas, decimal separators)"
@@ -2432,7 +2432,7 @@ msgstr "Impossibile aggiornare il responsabile diretto a"
 #: crm/api/dashboard.py:765 crm/api/dashboard.py:913 crm/api/dashboard.py:970
 #: crm/api/dashboard.py:1063
 msgid "Count"
-msgstr "Q.tà"
+msgstr "Conteggio"
 
 #. Label of the crawl_tab (Tab Break) field in DocType 'CRM Enrichment
 #. Settings'
@@ -2703,7 +2703,7 @@ msgstr "Campi dati"
 
 #: frontend/src/pages/DataImport.vue:62
 msgid "Data Import"
-msgstr "Importazione Dati"
+msgstr "Importazione dati"
 
 #: frontend/src/pages/DataImport.vue:90
 msgid "Data Imports"
@@ -2724,7 +2724,7 @@ msgstr "Campo data"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:111
 msgid "Date Format"
-msgstr "Formato Data"
+msgstr "Formato data"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTriggerDetails.vue:50
 msgid "Date Offset"
@@ -2872,7 +2872,7 @@ msgstr "Posta in arrivo predefinita"
 
 #: frontend/src/components/Settings/emailConfig.js:42
 msgid "Default Incoming"
-msgstr "Posta in arrivo predefinita"
+msgstr "In entrata predefinito"
 
 #. Label of the default_medium (Select) field in DocType 'CRM Telephony Agent'
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:87
@@ -2882,7 +2882,7 @@ msgstr "Mezzo predefinito"
 
 #: frontend/src/components/Settings/emailConfig.js:50
 msgid "Default Outgoing"
-msgstr "In Uscita Predefinito"
+msgstr "In uscita predefinito"
 
 #. Label of the default_priority (Check) field in DocType 'CRM Service Level
 #. Priority'
@@ -2893,7 +2893,7 @@ msgstr "Priorità predefinita"
 
 #: frontend/src/components/Settings/EmailAccountCard.vue:40
 msgid "Default Sending"
-msgstr "Invio Predefinito"
+msgstr "Invio predefinito"
 
 #: frontend/src/components/Settings/EmailAccountCard.vue:36
 msgid "Default Sending & Inbox"
@@ -3143,7 +3143,7 @@ msgstr "Disabilitato"
 #: frontend/src/components/EmailEditor.vue:180
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:643
 msgid "Discard"
-msgstr "Annulla"
+msgstr "Scarta"
 
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:25
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:25
@@ -3206,7 +3206,7 @@ msgstr "Documento non trovato"
 #: crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.json:21
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:72
 msgid "Document Type"
-msgstr "Tipo Documento"
+msgstr "Tipo di documento"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:261
 msgid "Document created successfully"
@@ -3214,7 +3214,7 @@ msgstr "Documento creato con successo"
 
 #: frontend/src/data/document.js:86
 msgid "Document does not exist"
-msgstr "Il Documento non esiste"
+msgstr "Il documento non esiste"
 
 #: crm/api/activities.py:21 frontend/src/pages/Lead.vue:360
 #: frontend/src/pages/MobileDeal.vue:371
@@ -3289,7 +3289,7 @@ msgstr "Voci del menu a tendina"
 #. Label of the due_date (Datetime) field in DocType 'CRM Task'
 #: crm/fcrm/doctype/crm_task/crm_task.json:67
 msgid "Due Date"
-msgstr "Data di Scadenza"
+msgstr "Data di scadenza"
 
 #. Option for the 'Type' (Select) field in DocType 'Failed Lead Sync Log'
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.json:24
@@ -3545,7 +3545,7 @@ msgstr "L'ID e-mail è obbligatorio"
 #. Label of the email_sent_at (Datetime) field in DocType 'CRM Invitation'
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:59
 msgid "Email Sent At"
-msgstr "Email inviata il"
+msgstr "E-mail inviata il"
 
 #: frontend/src/components/Settings/Profile/UserEmailSettings.vue:8
 msgid "Email Settings"
