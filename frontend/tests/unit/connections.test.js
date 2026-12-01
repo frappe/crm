@@ -1,7 +1,8 @@
 import {
+  ROW_LIMIT,
   getConnectionRows,
-  getCreateOptions,
   getNewRecordValues,
+  getShownRows,
   getPeekRecords,
   getViewAllQuery,
 } from '@/utils/connections'
@@ -19,7 +20,7 @@ const record = (name, modified, extra = {}) => ({
 })
 
 describe('getConnectionRows', () => {
-  it('draws only doctypes with linked records, newest first', () => {
+  it('sorts each group newest first and adds muted rows after', () => {
     const groups = [
       {
         doctype: 'CRM Deal',
@@ -27,53 +28,92 @@ describe('getConnectionRows', () => {
       },
     ]
     const links = [
-      { doctype: 'Contract', fieldname: 'party' },
       { doctype: 'CRM Deal', fieldname: 'organization' },
+      { doctype: 'Contract', fieldname: 'party' },
     ]
-    const rows = getConnectionRows(groups, links)
-    expect(rows.map((row) => row.doctype)).toEqual(['CRM Deal'])
+    const rows = getConnectionRows(groups, links, getRoute)
+    expect(rows.map((row) => row.doctype)).toEqual(['CRM Deal', 'Contract'])
     expect(rows[0].records.map((r) => r.reference_docname)).toEqual([
       'D-2',
       'D-1',
     ])
     expect(rows[0].link.fieldname).toBe('organization')
+    expect(rows[1].records).toEqual([])
   })
 
-  it('has no link for a doctype the user cannot create, or through a child table', () => {
+  it('has no link for a doctype the user cannot create', () => {
     const groups = [{ doctype: 'CRM Deal', records: [record('D-1', '')] }]
-    expect(getConnectionRows(groups, [])[0].link).toBe(null)
-    const table = [
-      {
-        doctype: 'CRM Deal',
-        fieldname: 'contact',
-        table_fieldname: 'contacts',
-      },
-    ]
-    expect(getConnectionRows(groups, table)[0].link).toBe(null)
-  })
-})
-
-describe('getCreateOptions', () => {
-  it('offers each doctype that can link here once, with its link', () => {
-    const links = [
-      { doctype: 'Contract', fieldname: 'party' },
-      { doctype: 'Contract', fieldname: 'second_party' },
-      { doctype: 'CRM Deal', fieldname: 'organization' },
-    ]
-    expect(getCreateOptions(links, getRoute)).toEqual([
-      { doctype: 'Contract', link: links[0] },
-      { doctype: 'CRM Deal', link: links[2] },
-    ])
+    expect(getConnectionRows(groups, [], getRoute)[0].link).toBe(null)
   })
 
-  it('skips bookkeeping, hidden and closed doctypes and child table links', () => {
+  it('skips bookkeeping doctypes and doctypes that do not open in CRM', () => {
     const links = [
       { doctype: 'ToDo', fieldname: 'reference_name' },
       { doctype: 'Hidden', fieldname: 'party' },
-      { doctype: 'CRM Deal', fieldname: 'organization' },
+    ]
+    expect(getConnectionRows([], links, getRoute)).toEqual([])
+  })
+
+  it('creates only through a link outside a child table', () => {
+    const links = [
       { doctype: 'Address', fieldname: 'link_name', table_fieldname: 'links' },
     ]
-    expect(getCreateOptions(links, getRoute, ['CRM Deal'])).toEqual([])
+    const rows = getConnectionRows([], links, getRoute)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].link).toBe(null)
+  })
+})
+
+describe('Connections rows: order, hidden doctypes and the limit', () => {
+  const groups = [
+    { doctype: 'Quotation', records: [record('Q-1', '')] },
+    { doctype: 'CRM Deal', records: [record('D-1', '')] },
+  ]
+  const links = [
+    { doctype: 'Contract', fieldname: 'party' },
+    { doctype: 'CRM Deal', fieldname: 'contact' },
+    { doctype: 'Project', fieldname: 'customer' },
+    { doctype: 'Quotation', fieldname: 'party_name' },
+  ]
+
+  it('puts doctypes with records first, then the empty ones, each in its order', () => {
+    const rows = getConnectionRows(groups, links, getRoute)
+    expect(rows.map((row) => row.doctype)).toEqual([
+      'Quotation',
+      'CRM Deal',
+      'Contract',
+      'Project',
+    ])
+  })
+
+  it('leaves out an empty row of a doctype a linkedList tab lists', () => {
+    const rows = getConnectionRows([groups[0]], links, getRoute, ['CRM Deal'])
+    expect(rows.map((row) => row.doctype)).toEqual([
+      'Quotation',
+      'Contract',
+      'Project',
+    ])
+  })
+
+  it(`shows ${ROW_LIMIT} rows, and the rest with Show more`, () => {
+    const rows = Array.from({ length: 8 }, (_, i) => ({ doctype: `D${i}` }))
+    const collapsed = getShownRows(rows)
+    expect(collapsed.rows.map((row) => row.doctype)).toEqual([
+      'D0',
+      'D1',
+      'D2',
+      'D3',
+      'D4',
+    ])
+    expect(collapsed.hiddenCount).toBe(3)
+    // Show less keeps the count, so the link can switch back
+    expect(getShownRows(rows, true)).toEqual({ rows, hiddenCount: 3 })
+  })
+
+  it('has no Show more with 5 rows or fewer', () => {
+    const rows = Array.from({ length: 5 }, (_, i) => ({ doctype: `D${i}` }))
+    expect(getShownRows(rows)).toEqual({ rows, hiddenCount: 0 })
+    expect(getShownRows([])).toEqual({ rows: [], hiddenCount: 0 })
   })
 })
 

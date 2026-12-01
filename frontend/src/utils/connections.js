@@ -1,6 +1,5 @@
-// The side panel's Connections section: one row per doctype with records
-// linked to the record, the newest of them in its peek, and a + that creates
-// a record of any doctype that can link here.
+// The side panel's Connections section: one row per doctype that links to the
+// record, and the newest records of a row in its peek.
 
 import {
   getFilterQuery,
@@ -10,41 +9,51 @@ import {
 import { NOT_CONNECTIONS } from '@/utils/recordPage'
 
 export const PEEK_SIZE = 5
+// rows the section shows before "Show N more"
+export const ROW_LIMIT = 5
 
 /**
- * One row per doctype with linked records (`groups`, groupConnections's), its
- * records newest first. A row's `link` (crm.api.record.get_linking_doctypes's,
- * from `links`) is the field its View all filters by; null when the link
- * sits in a child table row or the user cannot create one.
+ * One row per doctype with linked records (`groups`, groupConnections's),
+ * its records newest first, then a muted row for each doctype in `links`
+ * (crm.api.record.get_linking_doctypes's) with none. A row's `link` is the
+ * field a new record fills; null when the user cannot create one or the link
+ * sits in a child table row. Doctypes that do not open in CRM, and `hidden`
+ * ones (a linkedList tab already lists them), are left out.
  */
-export function getConnectionRows(groups, links) {
-  return groups.map((group) => ({
+export function getConnectionRows(groups, links, getRoute, hidden = []) {
+  const rows = groups.map((group) => ({
     doctype: group.doctype,
     records: sortNewestFirst(group.records),
-    link: links.find((link) => isCreateLink(link, group.doctype)) || null,
+    link: null,
   }))
+  for (const link of links) {
+    if (
+      NOT_CONNECTIONS.includes(link.doctype) ||
+      hidden.includes(link.doctype) ||
+      !getRoute(link.doctype)
+    ) {
+      continue
+    }
+    let row = rows.find((r) => r.doctype === link.doctype)
+    if (!row) {
+      row = { doctype: link.doctype, records: [], link: null }
+      rows.push(row)
+    }
+    if (!row.link && !link.table_fieldname) row.link = link
+  }
+  return rows
 }
 
 /**
- * The doctypes the section's + creates, each with the `link` a new record
- * fills: the doctypes in `links` that open in CRM and link here outside a
- * child table, but for bookkeeping doctypes and `hidden` ones.
+ * The rows the section shows: the first ROW_LIMIT, or all when `showAll`;
+ * `hiddenCount` is how many the limit leaves out.
  */
-export function getCreateOptions(links, getRoute, hidden = []) {
-  const options = []
-  for (const link of links) {
-    const { doctype } = link
-    if (NOT_CONNECTIONS.includes(doctype) || hidden.includes(doctype)) continue
-    if (options.some((option) => option.doctype === doctype)) continue
-    if (isCreateLink(link, doctype) && getRoute(doctype)) {
-      options.push({ doctype, link })
-    }
+export function getShownRows(rows, showAll = false) {
+  const hiddenCount = Math.max(rows.length - ROW_LIMIT, 0)
+  return {
+    rows: showAll ? rows : rows.slice(0, ROW_LIMIT),
+    hiddenCount,
   }
-  return options
-}
-
-function isCreateLink(link, doctype) {
-  return link.doctype === doctype && !link.table_fieldname
 }
 
 /**
