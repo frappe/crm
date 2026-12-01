@@ -77,10 +77,12 @@ function editorMock() {
 vi.mock('@/components/EmailEditor.vue', editorMock())
 vi.mock('@/components/CommentBox.vue', editorMock())
 
-const { default: CommunicationArea } =
-  await import('@/components/CommunicationArea.vue')
-const { default: RecordComposer } =
-  await import('@/components/GenericRecord/RecordComposer.vue')
+const { default: CommunicationArea } = await import(
+  '@/components/CommunicationArea.vue'
+)
+const { default: RecordComposer } = await import(
+  '@/components/GenericRecord/RecordComposer.vue'
+)
 
 // Registered globally in the app, so the components do not import it
 const Button = defineComponent({
