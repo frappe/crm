@@ -32,7 +32,7 @@
           />
         </div>
         <RecordPeople
-          class="border-b px-4 py-2"
+          class="border-b px-4 py-3"
           :doctype="doctype"
           :name="name"
           :meta="meta"

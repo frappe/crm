@@ -1,7 +1,7 @@
 <!-- Assigned to and Shared with, at the top of a record's side panel (or its phone Details sheet).
      Assigning needs write permission and sharing needs share permission; without it a row only reads. -->
 <template>
-  <div class="flex flex-col gap-0.5">
+  <div class="flex flex-col gap-2">
     <PeopleRow :label="__('Assigned to')" icon="lucide-user">
       <UserPickerSheet
         v-if="canAssign && isPhone"
