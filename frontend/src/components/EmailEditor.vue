@@ -20,10 +20,19 @@
           }}</span>
           <!-- a compact writer picks the account from a menu of names and addresses -->
           <Dropdown v-if="compact" :options="fromMenu" align="start">
-            <Button variant="ghost" iconRight="lucide-chevron-down">
-              <span class="flex gap-1">
-                <span class="text-ink-gray-8">{{ fromAccount?.account }}</span>
-                <span class="text-ink-gray-5">&lt;{{ fromEmail }}&gt;</span>
+            <Button
+              variant="ghost"
+              iconRight="lucide-chevron-down"
+              class="min-w-0"
+              :aria-label="__('From: {0}', [fromEmail])"
+            >
+              <span class="flex min-w-0 gap-1">
+                <span class="truncate text-ink-gray-8">{{
+                  fromAccount?.account
+                }}</span>
+                <span class="truncate text-ink-gray-5"
+                  >&lt;{{ fromEmail }}&gt;</span
+                >
               </span>
             </Button>
           </Dropdown>

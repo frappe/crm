@@ -4,6 +4,7 @@
     variant="ghost"
     icon="lucide-case-sensitive"
     :class="{ '!bg-surface-gray-3': shown }"
+    :aria-pressed="shown"
     :label="shown ? __('Hide text tools') : __('Text tools')"
     :tooltip="shown ? __('Hide text tools') : __('Text tools')"
     @click="shown = !shown"

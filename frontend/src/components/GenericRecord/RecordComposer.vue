@@ -24,7 +24,7 @@
           <!-- pointer only, as the resize edge of the old bar was -->
           <div
             v-if="isDocked"
-            class="absolute left-1/2 top-0 z-10 flex h-3 w-24 -translate-x-1/2 cursor-ns-resize touch-none items-center justify-center opacity-0 transition-opacity hover:opacity-100 group-hover/composer:opacity-60"
+            class="absolute left-1/2 top-0 z-10 flex h-3 w-24 -translate-x-1/2 cursor-ns-resize touch-none items-center justify-center opacity-0 transition-opacity hover:opacity-100 group-hover/composer:opacity-60 [@media(hover:none)]:opacity-60"
             :class="{ '!opacity-100': area?.resizing }"
             aria-hidden="true"
             @pointerdown="area.startResize"

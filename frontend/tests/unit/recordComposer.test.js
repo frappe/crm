@@ -202,6 +202,25 @@ describe('RecordComposer', () => {
     expect(buttons().map((b) => b.textContent)).toEqual(['Reply', 'Comment'])
   })
 
+  it('previews an email draft by its first line, without the signature', async () => {
+    localStorage.setItem(
+      'emailBoxContent-jane@example.com-ToDo-TODO-0001',
+      '<p>Hi Ada</p><p>The quote is attached.</p><p class="signature">Regards, Jane</p>',
+    )
+    await mountComposer()
+    expect(pill().textContent).toContain('Hi Ada...')
+    expect(pill().textContent).not.toContain('Regards')
+  })
+
+  it('names a draft that holds only an image', async () => {
+    localStorage.setItem(
+      'commentBoxContent-jane@example.com-ToDo-TODO-0001',
+      '<p><img src="/files/quote.png"></p>',
+    )
+    await mountComposer()
+    expect(pill().textContent).toContain('Open comment draft')
+  })
+
   it('keeps the pill while the writer floats', async () => {
     await mountComposer()
     composer.open('email')

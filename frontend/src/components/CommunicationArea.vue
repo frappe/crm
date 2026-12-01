@@ -469,14 +469,15 @@ const draft = computed(() => {
   return commentEmpty.value ? null : 'comment'
 })
 
-// The draft's opening words, as a minimized writer shows them
+// The draft's first line of its own, signature left out, as a minimized writer shows it
 const draftText = computed(() => {
+  if (!draft.value) return ''
   const html = draft.value === 'email' ? newEmail.value : newComment.value
-  return draft.value
-    ? htmlToText(html || '')
-        .trim()
-        .split('\n')[0]
-    : ''
+  // DOMParser loads no images and runs no scripts
+  const body = new DOMParser().parseFromString(html || '', 'text/html').body
+  body.querySelectorAll('.signature').forEach((el) => el.remove())
+  const blocks = body.children.length ? [...body.children] : [body]
+  return blocks.map((el) => el.textContent.trim()).find(Boolean) || ''
 })
 
 // Hides the open box; its draft stays

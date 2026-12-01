@@ -71,9 +71,11 @@ const primary = computed(() => (props.canEmail ? 'email' : 'comment'))
 const shownDraft = computed(() =>
   props.draft && props.draft !== props.writer ? props.draft : null,
 )
-// trailing dots give way to the ellipsis
-const draftPreview = computed(
-  () => `${props.draftText.replace(/[.\s]+$/, '')}...`,
+// trailing dots give way to the ellipsis; a draft of only images names itself
+const draftPreview = computed(() =>
+  props.draftText
+    ? `${props.draftText.replace(/[.\s]+$/, '')}...`
+    : draftLabel.value,
 )
 const draftLabel = computed(() =>
   props.draft === 'email' ? __('Open email draft') : __('Open comment draft'),
