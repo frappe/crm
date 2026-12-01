@@ -3876,7 +3876,7 @@ msgstr "Inserisci {0}"
 #: frontend/src/components/Filter.vue:384
 #: frontend/src/components/Filter.vue:399
 msgid "Equals"
-msgstr "Uguali"
+msgstr "Uguale a"
 
 #: frontend/src/components/Activities/Activities.vue:719
 #: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:131
@@ -4142,7 +4142,7 @@ msgstr "Annunci Facebook/Instagram"
 #: crm/fcrm/doctype/crm_rolling_response_time/crm_rolling_response_time.json:33
 #: frontend/src/utils/callLog.js:67
 msgid "Failed"
-msgstr "Fallito"
+msgstr "Non riuscito"
 
 #. Name of a DocType
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.json:69
@@ -4234,7 +4234,7 @@ msgstr "Impossibile inviare il commento!"
 
 #: frontend/src/components/CommunicationArea.vue:344
 msgid "Failed to send email!"
-msgstr "Invio dell'email non riuscito!"
+msgstr "Invio dell'e-mail non riuscito!"
 
 #: frontend/src/components/Activities/Activities.vue:37
 msgid "Failed to send message"
@@ -4284,7 +4284,7 @@ msgstr "Impossibile aggiornare il modello"
 #. Option for the 'Type' (Select) field in DocType 'Failed Lead Sync Log'
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.json:24
 msgid "Failure"
-msgstr "Errore"
+msgstr "Non riuscito"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:211
 msgid "Failure Logs"
@@ -4534,7 +4534,7 @@ msgstr "I moduli possono essere associati solo a: {0}"
 #. Name of a Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:14
 msgid "Frappe CRM"
-msgstr "CRM Frappe"
+msgstr "Frappe CRM"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:771
 msgid "Frappe CRM mobile"
@@ -4542,7 +4542,7 @@ msgstr "Frappe CRM mobile"
 
 #: frontend/src/components/Settings/emailConfig.js:81
 msgid "Frappe Mail Site"
-msgstr "Sito di posta elettronica Frappe"
+msgstr "Sito Frappe Mail"
 
 #. Option for the 'Weekly Off' (Select) field in DocType 'CRM Holiday List'
 #. Option for the 'Workday' (Select) field in DocType 'CRM Service Day'
@@ -4594,7 +4594,7 @@ msgstr "Da importazione"
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:279
 #: crm/fcrm/doctype/crm_rolling_response_time/crm_rolling_response_time.json:33
 msgid "Fulfilled"
-msgstr "Evaso"
+msgstr "Rispettato"
 
 #. Label of the full_name (Data) field in DocType 'CRM Contacts'
 #. Label of the lead_name (Data) field in DocType 'CRM Lead'
@@ -4603,7 +4603,7 @@ msgstr "Evaso"
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:202
 #: crm/fcrm/doctype/crm_sales_hierarchy/crm_sales_hierarchy.json:26
 msgid "Full Name"
-msgstr "Nome e Cognome"
+msgstr "Nome e cognome"
 
 #. Option for the 'Match Scope' (Select) field in DocType 'CRM Enrichment Rule'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.json:78
@@ -4737,7 +4737,7 @@ msgstr "Titolo"
 
 #: crm/templates/emails/helpdesk_invitation.html:2
 msgid "Hello"
-msgstr "Salve"
+msgstr "Ciao"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:133
 msgid "Help"
@@ -4763,7 +4763,7 @@ msgstr "Campi obbligatori nascosti"
 #: frontend/src/components/Activities/Activities.vue:238
 #: frontend/src/components/Activities/Activities.vue:340
 msgid "Hide"
-msgstr "Nascosto"
+msgstr "Nascondi"
 
 #: frontend/src/components/FieldLayoutEditor.vue:474
 msgid "Hide Border"
@@ -4771,7 +4771,7 @@ msgstr "Nascondi bordo"
 
 #: frontend/src/components/FieldLayoutEditor.vue:469
 msgid "Hide Label"
-msgstr "Nascondi Etichetta"
+msgstr "Nascondi etichetta"
 
 #: frontend/src/components/Controls/Password.vue:16
 msgid "Hide Password"
@@ -4782,7 +4782,7 @@ msgstr "Nascondi password"
 #: frontend/src/components/Modals/QuickEntryModal.vue:20
 #: frontend/src/components/Modals/SidePanelModal.vue:20
 msgid "Hide Preview"
-msgstr "Nascondi Anteprima"
+msgstr "Nascondi anteprima"
 
 #: frontend/src/components/Activities/CallArea.vue:66
 msgid "Hide Recording"
@@ -4950,7 +4950,7 @@ msgstr "In"
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:54
 #: crm/fcrm/doctype/crm_task/crm_task.json:61 frontend/src/utils/callLog.js:72
 msgid "In Progress"
-msgstr "In Corso"
+msgstr "In corso"
 
 #: frontend/src/components/SLASection.vue:73
 msgid "In less than a minute"
@@ -5226,7 +5226,7 @@ msgstr "È"
 #. Label of the is_default (Check) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:194
 msgid "Is Default"
-msgstr "È Predefinito"
+msgstr "È predefinito"
 
 #. Label of the is_erpnext_in_different_site (Check) field in DocType 'ERPNext
 #. CRM Settings'
@@ -5246,7 +5246,7 @@ msgstr "È un gruppo"
 #: crm/fcrm/doctype/crm_contacts/crm_contacts.json:76
 #: crm/fcrm/doctype/crm_telephony_phone/crm_telephony_phone.json:25
 msgid "Is Primary"
-msgstr "È Primario"
+msgstr "È primario"
 
 #. Label of the is_regex (Check) field in DocType 'CRM Enrichment Rule Pattern'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule_pattern/crm_enrichment_rule_pattern.json:27
@@ -5299,7 +5299,7 @@ msgstr "JSON"
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:261
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:208
 msgid "Job Title"
-msgstr "Titolo di lavoro"
+msgstr "Qualifica"
 
 #: frontend/src/components/AssignToBody.vue:10
 #: frontend/src/components/Filter.vue:673
@@ -5418,7 +5418,7 @@ msgstr "Ultimi 7 giorni"
 
 #: frontend/src/pages/Dashboard.vue:223
 msgid "Last 90 Days"
-msgstr "Ultimi 90 Giorni"
+msgstr "Ultimi 90 giorni"
 
 #: frontend/src/pages/Contact.vue:445 frontend/src/pages/MobileContact.vue:401
 #: frontend/src/pages/MobileOrganization.vue:538
@@ -5670,7 +5670,7 @@ msgstr "Chiaro"
 #: frontend/src/components/Filter.vue:359
 #: frontend/src/components/Filter.vue:373
 msgid "Like"
-msgstr "Simile"
+msgstr "Simile a"
 
 #: frontend/src/components/FilesUploader/FilesUploaderArea.vue:51
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:381
@@ -5728,7 +5728,7 @@ msgstr "Carica colonne predefinite"
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:114
 #: frontend/src/components/Settings/Users.vue:153
 msgid "Load More"
-msgstr "Carica Altro"
+msgstr "Carica altro"
 
 #: frontend/src/components/Activities/Activities.vue:17
 #: frontend/src/components/Activities/DataFields.vue:37
@@ -5862,7 +5862,7 @@ msgstr "Rendi l'allegato {0}"
 #: frontend/src/components/Activities/AttachmentArea.vue:110
 #, python-brace-format
 msgid "Make {0}"
-msgstr "Crea {0}"
+msgstr "Rendi {0}"
 
 #: frontend/src/components/Telephony/CallUI.vue:32
 #, python-brace-format
@@ -6086,7 +6086,7 @@ msgstr "N. cellulare"
 #: frontend/src/pages/MobileOrganization.vue:528
 #: frontend/src/pages/Organization.vue:586
 msgid "Mobile Number"
-msgstr "Numero di Cellulare"
+msgstr "Numero di cellulare"
 
 #: crm/integrations/exotel/handler.py:102
 msgid "Mobile Number Missing"
@@ -6264,7 +6264,7 @@ msgstr "Nuova trattativa"
 
 #: frontend/src/components/Activities/ActivityHeader.vue:12
 msgid "New Email"
-msgstr "Nuova E-mail"
+msgstr "Nuova e-mail"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:9
 msgid "New Lead Sync Source"
@@ -6281,7 +6281,7 @@ msgstr "Nuova azienda"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:19
 msgid "New Password"
-msgstr "Nuova Password"
+msgstr "Nuova password"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:8
 msgid "New SLA Policy"
@@ -6303,7 +6303,7 @@ msgstr "Nuova scheda"
 #: frontend/src/components/Activities/ActivityHeader.vue:38
 #: frontend/src/pages/Deals.vue:532 frontend/src/pages/Leads.vue:560
 msgid "New Task"
-msgstr "Nuovo task"
+msgstr "Nuova attività"
 
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:10
 #: frontend/src/components/Settings/WhatsAppSettings.vue:36
@@ -6315,7 +6315,7 @@ msgstr "Nuovo modello"
 #. Change'
 #: crm/domain_enrichment/doctype/crm_enrichment_run_change/crm_enrichment_run_change.json:33
 msgid "New Value"
-msgstr "Nuovo Valore"
+msgstr "Nuovo valore"
 
 #: frontend/src/components/Modals/ConvertToDealModal.vue:62
 msgid "New contact will be created based on the person's details"
@@ -6690,7 +6690,7 @@ msgstr "Normale"
 
 #: crm/utils/__init__.py:187
 msgid "Not Allowed"
-msgstr "Non Consentito"
+msgstr "Non consentito"
 
 #: frontend/src/components/Activities/DataFields.vue:11
 #: frontend/src/components/Controls/GridFieldsEditorModal.vue:10
@@ -6711,11 +6711,11 @@ msgstr "Non Consentito"
 #: frontend/src/components/Settings/WhatsAppAccountPage.vue:15
 #: frontend/src/components/Settings/WhatsAppSettings.vue:25
 msgid "Not Saved"
-msgstr "Non Salvato"
+msgstr "Non salvato"
 
 #: frontend/src/components/Filter.vue:424
 msgid "Not Set"
-msgstr "Non Impostato"
+msgstr "Non impostato"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:153
 msgid "Not Synced"
@@ -6779,7 +6779,7 @@ msgstr "Non simile a"
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:409
 #: crm/integrations/api.py:79 crm/integrations/api.py:104
 msgid "Not permitted"
-msgstr "Non permesso"
+msgstr "Non consentito"
 
 #: crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.py:200
 msgid "Not permitted to modify fields layout"
@@ -6839,7 +6839,7 @@ msgstr "Nulla da aggiornare"
 #: frontend/src/components/Activities/EmailArea.vue:6
 #: frontend/src/components/Layouts/AppSidebar.vue:746
 msgid "Notification"
-msgstr "Notifiche"
+msgstr "Notifica"
 
 #. Label of the notification_text (Text) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:110
@@ -6919,7 +6919,7 @@ msgstr "Vecchie condizioni"
 #: crm/fcrm/doctype/crm_sales_hierarchy/crm_sales_hierarchy.json:50
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:65
 msgid "Old Parent"
-msgstr "Vecchio principale"
+msgstr "Vecchio responsabile diretto"
 
 #. Label of the old_value (Small Text) field in DocType 'CRM Enrichment Run
 #. Change'
@@ -6940,7 +6940,7 @@ msgstr "Prima i più vecchi"
 #: crm/fcrm/doctype/crm_deal_status/crm_deal_status.json:51
 #: crm/fcrm/doctype/crm_lead_status/crm_lead_status.json:45
 msgid "On Hold"
-msgstr "In Attesa"
+msgstr "In sospeso"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:85
 msgid "On a date"
@@ -7188,7 +7188,7 @@ msgstr "Pagina"
 #. Label of the page_name (Data) field in DocType 'Facebook Page'
 #: crm/lead_syncing/doctype/facebook_page/facebook_page.json:44
 msgid "Page Name"
-msgstr "Nome Pagina"
+msgstr "Nome pagina"
 
 #. Label of the parent_crm_territory (Link) field in DocType 'CRM Territory'
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:72
@@ -7288,7 +7288,7 @@ msgstr "Promemoria di pagamento da Frappé - (#{{ name }})"
 #. Option for the 'Status' (Select) field in DocType 'CRM Invitation'
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:54
 msgid "Pending"
-msgstr "In Attesa"
+msgstr "In attesa"
 
 #: frontend/src/components/Settings/InviteUserPage.vue:61
 msgid "Pending Invites"
