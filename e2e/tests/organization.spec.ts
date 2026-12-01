@@ -128,8 +128,8 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 	test('the record page has the Organization extensions and the old script button', async ({ page }) => {
 		await page.goto(`/crm/organizations/${encodeURIComponent(organization)}`)
 		await expect(page.getByRole('tab', { name: /^Deals/ })).toHaveAttribute('aria-selected', 'true')
-		const tabs = page.getByRole('tab')
-		await expect(tabs.nth(1)).toHaveText(/^Contacts/)
+		// a desktop lists contacts in the side panel (frappe/crm#3774), not in a tab
+		await expect(page.getByRole('tab', { name: /^Contacts/ })).toHaveCount(0)
 		await expect(page.getByRole('tab', { name: /^Connections/ })).toHaveCount(0)
 		// the Deals tab lists the deal by its columns, the first being its organization
 		await expect(page.getByRole('tabpanel').getByRole('row').filter({ hasText: organization })).toHaveCount(1)
@@ -141,16 +141,15 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		await expect(header.getByRole('button', { name: 'Add Contact' })).toHaveCount(0)
 		await expect(header.getByRole('button', { name: 'Old script button' })).toBeVisible()
 
-		await page.getByRole('tab', { name: /^Contacts/ }).click()
-		await expect(page.getByRole('tabpanel').getByText(`E2E Contact ${id}`)).toBeVisible()
-		await expect(header.getByRole('button', { name: 'New Deal' })).toHaveCount(0)
-		await expect(header.getByRole('button', { name: 'Add Contact' })).toBeVisible()
+		const contacts = page.getByRole('region', { name: 'Contacts' })
+		await expect(contacts.getByText(`E2E Contact ${id}`)).toBeVisible()
+		await expect(contacts.getByRole('button', { name: 'Add Contact' })).toBeVisible()
 	})
 
 	test('Add Contact links a contact that exists', async ({ page }) => {
 		await page.goto(`/crm/organizations/${encodeURIComponent(organization)}`)
-		await page.getByRole('tab', { name: /^Contacts/ }).click()
-		await page.getByRole('banner').getByRole('button', { name: 'Add Contact' }).click()
+		const contacts = page.getByRole('region', { name: 'Contacts' })
+		await contacts.getByRole('button', { name: 'Add Contact' }).click()
 		await page.getByRole('menuitem', { name: 'Add existing Contact' }).click()
 
 		const dialog = page.getByRole('dialog')
@@ -160,14 +159,14 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		await page.getByRole('option', { name: new RegExp(`E2E Loose ${id}`) }).click()
 		await dialog.getByRole('button', { name: 'Add', exact: true }).click()
 
-		await expect(page.getByRole('tabpanel').getByText(`E2E Loose ${id}`)).toBeVisible()
-		await expect(page.getByRole('tab', { name: /^Contacts/ })).toHaveText(/2/)
+		await expect(contacts.getByText(`E2E Loose ${id}`)).toBeVisible()
+		await expect(contacts.getByRole('button', { name: /^Contacts/ })).toHaveText(/2/)
 	})
 
 	test('Add existing warns before it moves a contact from another organization', async ({ page }) => {
 		await page.goto(`/crm/organizations/${encodeURIComponent(organization)}`)
-		await page.getByRole('tab', { name: /^Contacts/ }).click()
-		await page.getByRole('banner').getByRole('button', { name: 'Add Contact' }).click()
+		const contacts = page.getByRole('region', { name: 'Contacts' })
+		await contacts.getByRole('button', { name: 'Add Contact' }).click()
 		await page.getByRole('menuitem', { name: 'Add existing Contact' }).click()
 
 		const dialog = page.getByRole('dialog')
@@ -177,7 +176,7 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 
 		await expect(dialog.getByText(`is linked to ${otherOrganization}`)).toBeVisible()
 		await dialog.getByRole('button', { name: 'Move here' }).click()
-		await expect(page.getByRole('tabpanel').getByText(`E2E Elsewhere ${id}`)).toBeVisible()
+		await expect(contacts.getByText(`E2E Elsewhere ${id}`)).toBeVisible()
 	})
 
 	test('phone: opens on the generic record page with Enrich and the linked lists', async ({ page }) => {

@@ -1,7 +1,7 @@
 // Doctypes with a hand-built page; they open there, and their generic URL redirects there.
 // The server reads their paths from crm/api/page_routes.json; tests pin it here.
-// CRM Organization has moved: its routes render the generic pages under their old
-// names, and its saved views keep `list` as their route_name.
+// Contact and CRM Organization have moved: their routes render the generic pages under
+// their old names, and their saved views keep `list` as their route_name.
 export const BUILT_IN_PAGES = {
   'CRM Lead': { list: 'Leads', form: 'Lead', param: 'leadId' },
   'CRM Deal': { list: 'Deals', form: 'Deal', param: 'dealId' },

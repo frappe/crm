@@ -2,22 +2,26 @@ import { isReactive } from 'vue'
 import {
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
+  addScriptQuickActions,
+  canAddExisting,
   formatCell,
   getLinkedListAction,
+  getLinkedListDoctypes,
   getColumnOverride,
   getPanelLinkedListTabs,
   getHeaderActionGroups,
   getRowActionOptions,
   isPanelSectionOn,
   mergePanelSections,
-  orderTabs,
+  orderByName,
+  runScriptQuickAction,
   splitHeaderItems,
   toLinkedListTab,
 } from '@/utils/pageExtensions'
 
 const Panel = { name: 'Panel' }
 
-describe('orderTabs', () => {
+describe('orderByName', () => {
   const tabs = [
     { value: 'activity', name: 'Activity' },
     { value: 'emails', name: 'Emails' },
@@ -26,17 +30,17 @@ describe('orderTabs', () => {
   ]
 
   it('moves the named tabs to the front, in order', () => {
-    const order = orderTabs(tabs, ['Deals', 'details']).map((t) => t.value)
+    const order = orderByName(tabs, ['Deals', 'details']).map((t) => t.value)
     expect(order).toEqual(['deals', 'details', 'activity', 'emails'])
   })
 
   it('skips unknown names and keeps the rest', () => {
-    const order = orderTabs(tabs, ['nope', 'emails']).map((t) => t.value)
+    const order = orderByName(tabs, ['nope', 'emails']).map((t) => t.value)
     expect(order).toEqual(['emails', 'activity', 'details', 'deals'])
   })
 
   it('keeps the order with none given', () => {
-    expect(orderTabs(tabs)).toEqual(tabs)
+    expect(orderByName(tabs)).toEqual(tabs)
   })
 })
 
@@ -90,6 +94,36 @@ describe('toLinkedListTab', () => {
     const tab = { name: 'Notes', component: Panel }
     expect(toLinkedListTab(tab, Panel, 'Acme')).toBe(tab)
   })
+
+  it('offers no Add existing for a link through a child table', () => {
+    const linkedList = {
+      doctype: 'CRM Deal',
+      childDoctype: 'CRM Contacts',
+      fieldname: 'contact',
+      addExisting: true,
+    }
+    const tab = toLinkedListTab({ name: 'Deals', linkedList }, Panel, 'Jane')
+    expect(tab.props.addExisting).toBe(false)
+    expect(canAddExisting(linkedList)).toBe(false)
+    expect(canAddExisting({ ...linkedList, childDoctype: '' })).toBe(true)
+    expect(canAddExisting(null)).toBe(false)
+  })
+})
+
+describe('orderByName for panel sections', () => {
+  it('moves the named sections to the front by name', () => {
+    const sections = [
+      { name: 'connections' },
+      { name: 'details_section' },
+      { name: 'contacts' },
+    ]
+    const order = orderByName(sections, ['contacts', 'details_section'])
+    expect(order.map((s) => s.name)).toEqual([
+      'contacts',
+      'details_section',
+      'connections',
+    ])
+  })
 })
 
 describe('mergePanelSections', () => {
@@ -120,6 +154,25 @@ describe('mergePanelSections', () => {
     )
     expect(section.component).toBe(Panel)
     expect(section.props).toEqual({ ...linkedList, value: 'Acme' })
+  })
+
+  it('passes a child table link to its section, with no Add existing', () => {
+    const linkedList = {
+      doctype: 'CRM Deal',
+      childDoctype: 'CRM Contacts',
+      fieldname: 'contact',
+      addExisting: true,
+    }
+    const [, , section] = mergePanelSections(
+      sections,
+      [{ name: 'deals', linkedList }],
+      { linkedListComponent: Panel, docname: 'Jane' },
+    )
+    expect(section.props).toMatchObject({
+      childDoctype: 'CRM Contacts',
+      addExisting: false,
+      value: 'Jane',
+    })
   })
 
   it('skips an item with neither a component nor a linkedList', () => {
@@ -381,5 +434,80 @@ describe('getPanelLinkedListTabs', () => {
     ]
     expect(getPanelLinkedListTabs(sections, [])).toEqual([])
     expect(getPanelLinkedListTabs([contacts], tabs)).toEqual([])
+  })
+})
+
+describe('getLinkedListDoctypes', () => {
+  it('names each doctype a linkedList tab or panel section lists, once', () => {
+    const tabs = [
+      { name: 'Deals', linkedList: { doctype: 'CRM Deal' } },
+      { name: 'Connections', condition: false },
+    ]
+    const sections = [
+      { name: 'contacts', linkedList: { doctype: 'Contact' } },
+      { name: 'more', linkedList: { doctype: 'CRM Deal' } },
+      null,
+    ]
+    expect(getLinkedListDoctypes(tabs, sections)).toEqual([
+      'CRM Deal',
+      'Contact',
+    ])
+    expect(getLinkedListDoctypes(null, undefined)).toEqual([])
+    // a list the script turned off shows nowhere else, so Connections keeps it
+    const off = [
+      {
+        name: 'Deals',
+        linkedList: { doctype: 'CRM Deal' },
+        condition: () => false,
+      },
+    ]
+    expect(getLinkedListDoctypes(off, [])).toEqual([])
+  })
+})
+
+describe('script quick actions', () => {
+  const builtIn = [
+    { key: 'email', label: 'Email' },
+    { key: 'comment', label: 'Comment' },
+    { key: 'attach', label: 'Attach' },
+  ]
+
+  it('go after Email, before Comment, while their condition holds', () => {
+    const run = vi.fn()
+    const actions = addScriptQuickActions(builtIn, [
+      { key: 'call', label: 'Call', condition: () => true, run },
+      { key: 'sms', label: 'SMS', condition: false },
+      { key: 'visit', label: 'Visit' },
+      {
+        key: 'broken',
+        condition: () => {
+          throw new Error('no')
+        },
+      },
+      null,
+    ])
+    expect(actions.map((action) => action.key)).toEqual([
+      'email',
+      'call',
+      'visit',
+      'comment',
+      'attach',
+    ])
+  })
+
+  it('go last when there is no Comment, and none leaves the list as it is', () => {
+    const email = [{ key: 'email' }]
+    expect(
+      addScriptQuickActions(email, [{ key: 'call' }]).map((a) => a.key),
+    ).toEqual(['email', 'call'])
+    expect(addScriptQuickActions(builtIn, undefined)).toEqual(builtIn)
+  })
+
+  it("run a script action's run, and leave other keys to the page", () => {
+    const run = vi.fn()
+    expect(runScriptQuickAction([{ key: 'call', run }], 'call')).toBe(true)
+    expect(run).toHaveBeenCalledOnce()
+    expect(runScriptQuickAction([{ key: 'call', run }], 'email')).toBe(false)
+    expect(runScriptQuickAction(null, 'email')).toBe(false)
   })
 })

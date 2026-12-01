@@ -104,6 +104,8 @@ const props = defineProps({
   value: { type: String, required: true },
   label: { type: String, default: '' },
   addExisting: { type: Boolean, default: false },
+  /** The child table whose `fieldname` links here, when the link is through one. */
+  childDoctype: { type: String, default: '' },
   /** The page's linked list for this section, from useLinkedLists. */
   linkedList: { type: Object, required: true },
   /** The section's heading, translated. */
@@ -144,8 +146,11 @@ function getSecondary(record) {
   return shown || getPhoneLine(record, line.slice(0, 1), cellOptions.value)
 }
 
+// a link through a child table has no one field to clear
 const removeLabel = computed(() =>
-  response.value.permissions?.write && props.recordDoctype
+  response.value.permissions?.write &&
+  props.recordDoctype &&
+  !props.childDoctype
     ? __('Remove from {0}', [singular(props.recordDoctype)])
     : '',
 )

@@ -13,17 +13,18 @@ export function rawComponent(component) {
 }
 
 /**
- * Move the tabs named in `order` (a tab's value or name, any case) to the
- * front, in that order; the rest keep theirs. Unknown names are skipped.
+ * Move the tabs or panel sections named in `order` (an item's value or name,
+ * any case) to the front, in that order; the rest keep theirs. Unknown names
+ * are skipped. As desk v2's `order(names)`.
  */
-export function orderTabs(tabs, order = []) {
-  const keyOf = (tab) => [tab.value, tab.name].map(lower)
+export function orderByName(items, order = []) {
+  const keyOf = (item) => [item.value, item.name].map(lower)
   const first = []
   for (const name of order) {
-    const tab = tabs.find((t) => keyOf(t).includes(lower(name)))
-    if (tab && !first.includes(tab)) first.push(tab)
+    const item = items.find((i) => keyOf(i).includes(lower(name)))
+    if (item && !first.includes(item)) first.push(item)
   }
-  return [...first, ...tabs.filter((tab) => !first.includes(tab))]
+  return [...first, ...items.filter((item) => !first.includes(item))]
 }
 
 /**
@@ -40,12 +41,21 @@ export function getLinkedListAction(permissions = {}, addExisting = false) {
 }
 
 /**
- * A script tab with `linkedList: { doctype, fieldname }` as a tab that lists
- * the records of `doctype` whose `fieldname` links to this record.
+ * Whether a linkedList offers Add existing: it sets `addExisting`, and links
+ * by a Link field, not through a child table, where there is no one field to set.
+ */
+export function canAddExisting(linkedList) {
+  return Boolean(linkedList?.addExisting && !linkedList.childDoctype)
+}
+
+/**
+ * A script tab with `linkedList: { doctype, fieldname, childDoctype }` as a
+ * tab that lists the records of `doctype` whose `fieldname` (of a row of
+ * `childDoctype`, when set) links to this record.
  */
 export function toLinkedListTab(tab, component, docname) {
   if (!tab?.linkedList) return tab
-  const { doctype, fieldname, label, addExisting } = tab.linkedList
+  const { doctype, fieldname, label } = tab.linkedList
   const icon = tab.icon || 'lucide-list'
   return {
     label: tab.name,
@@ -57,7 +67,7 @@ export function toLinkedListTab(tab, component, docname) {
       fieldname,
       label,
       value: docname,
-      addExisting: Boolean(addExisting),
+      addExisting: canAddExisting(tab.linkedList),
       icon,
       tabLabel: tab.label || tab.name,
       ...tab.props,
@@ -101,6 +111,14 @@ export function mergePanelSections(
   return merged
 }
 
+/** The doctypes a script lists in a `linkedList` tab or panel section it shows. */
+export function getLinkedListDoctypes(tabs = [], panelSections = []) {
+  const items = [...(tabs || []), ...(panelSections || [])].filter(
+    (item) => item?.linkedList && isConditionMet(item),
+  )
+  return [...new Set(items.map((item) => item.linkedList.doctype))]
+}
+
 /**
  * A phone has no side panel, so a script's `linkedList` panel sections become
  * linked tabs, named by their label; one whose list a script tab already
@@ -120,7 +138,9 @@ export function getPanelLinkedListTabs(panelSections = [], tabs = []) {
 }
 
 function getListKey(linkedList) {
-  return linkedList ? `${linkedList.doctype}:${linkedList.fieldname}` : null
+  if (!linkedList) return null
+  const { doctype, childDoctype, fieldname } = linkedList
+  return `${doctype}:${childDoctype || ''}:${fieldname}`
 }
 
 /** False when a script's `panelSections` item of this name has a `condition` that is not met. */
@@ -140,11 +160,54 @@ function toPanelSection(item, linkedListComponent, docname) {
   if (!component) return null
   const section = { opened: true, ...item, component: rawComponent(component) }
   if (!item.component && item.linkedList) {
-    const { doctype, fieldname, label, addExisting } = item.linkedList
-    const props = { doctype, fieldname, label, addExisting, value: docname }
-    section.props = { ...props, ...item.props }
+    const { doctype, fieldname, childDoctype, label } = item.linkedList
+    section.props = {
+      doctype,
+      fieldname,
+      childDoctype,
+      label,
+      addExisting: canAddExisting(item.linkedList),
+      value: docname,
+      ...item.props,
+    }
   }
   return section
+}
+
+/**
+ * The record's quick actions with a script's `quickActions` (`{ key, label,
+ * icon, condition, run }`) after Email, before Comment. An action shows while
+ * its `condition` (a value, or a function) holds; one that throws is hidden.
+ */
+export function addScriptQuickActions(actions, scriptActions = []) {
+  const shown = (scriptActions || []).filter(
+    (action) => action?.key && isConditionMet(action),
+  )
+  const comment = actions.findIndex((action) => action.key === 'comment')
+  const at = comment === -1 ? actions.length : comment
+  return [...actions.slice(0, at), ...shown, ...actions.slice(at)]
+}
+
+/** Run the script quick action of `key`; false when no script action has it. */
+export function runScriptQuickAction(scriptActions = [], key) {
+  const action = (scriptActions || []).find((item) => item?.key === key)
+  if (typeof action?.run !== 'function') return false
+  action.run()
+  return true
+}
+
+// a script item's `condition`: none, a value or a function; one that throws is off
+function isConditionMet(item) {
+  if (item.condition == null) return true
+  try {
+    return isMet(item.condition)
+  } catch (error) {
+    console.error(
+      `CRM Script: condition of "${item.key || item.name}" failed`,
+      error,
+    )
+    return false
+  }
 }
 
 /**

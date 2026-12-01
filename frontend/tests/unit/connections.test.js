@@ -1,6 +1,8 @@
 import {
+  ROW_LIMIT,
   getConnectionRows,
   getNewRecordValues,
+  getShownRows,
   getPeekRecords,
   getViewAllQuery,
 } from '@/utils/connections'
@@ -59,6 +61,59 @@ describe('getConnectionRows', () => {
     const rows = getConnectionRows([], links, getRoute)
     expect(rows).toHaveLength(1)
     expect(rows[0].link).toBe(null)
+  })
+})
+
+describe('Connections rows: order, hidden doctypes and the limit', () => {
+  const groups = [
+    { doctype: 'Quotation', records: [record('Q-1', '')] },
+    { doctype: 'CRM Deal', records: [record('D-1', '')] },
+  ]
+  const links = [
+    { doctype: 'Contract', fieldname: 'party' },
+    { doctype: 'CRM Deal', fieldname: 'contact' },
+    { doctype: 'Project', fieldname: 'customer' },
+    { doctype: 'Quotation', fieldname: 'party_name' },
+  ]
+
+  it('puts doctypes with records first, then the empty ones, each in its order', () => {
+    const rows = getConnectionRows(groups, links, getRoute)
+    expect(rows.map((row) => row.doctype)).toEqual([
+      'Quotation',
+      'CRM Deal',
+      'Contract',
+      'Project',
+    ])
+  })
+
+  it('leaves out an empty row of a doctype a linkedList tab lists', () => {
+    const rows = getConnectionRows([groups[0]], links, getRoute, ['CRM Deal'])
+    expect(rows.map((row) => row.doctype)).toEqual([
+      'Quotation',
+      'Contract',
+      'Project',
+    ])
+  })
+
+  it(`shows ${ROW_LIMIT} rows, and the rest with Show more`, () => {
+    const rows = Array.from({ length: 8 }, (_, i) => ({ doctype: `D${i}` }))
+    const collapsed = getShownRows(rows)
+    expect(collapsed.rows.map((row) => row.doctype)).toEqual([
+      'D0',
+      'D1',
+      'D2',
+      'D3',
+      'D4',
+    ])
+    expect(collapsed.hiddenCount).toBe(3)
+    // Show less keeps the count, so the link can switch back
+    expect(getShownRows(rows, true)).toEqual({ rows, hiddenCount: 3 })
+  })
+
+  it('has no Show more with 5 rows or fewer', () => {
+    const rows = Array.from({ length: 5 }, (_, i) => ({ doctype: `D${i}` }))
+    expect(getShownRows(rows)).toEqual({ rows, hiddenCount: 0 })
+    expect(getShownRows([])).toEqual({ rows: [], hiddenCount: 0 })
   })
 })
 

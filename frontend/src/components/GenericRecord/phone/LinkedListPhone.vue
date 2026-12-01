@@ -168,7 +168,7 @@ const action = computed(() =>
 
 // the linked doctype's list script `create`, else Quick Entry
 const { create, dialog: createDialog } = useLinkedListCreate(
-  props,
+  props.doctype,
   props.linkedList,
 )
 

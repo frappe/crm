@@ -2,8 +2,8 @@ import { call, toast } from 'frappe-ui'
 import { validateEmail, validatePhone } from '@/utils'
 import { withRecipientConfirmation } from '@/utils/whatsappRecipient'
 
-// Shared email/mobile/address side-panel field logic for Contact.vue (desktop)
-// and MobileContact.vue. Emails and phones render as `Dropdown` fields; new
+// Shared email/mobile/address field logic for the Contact record script, a
+// deal's contacts and contact cards. Emails and phones render as `Dropdown` fields; new
 // entries are created through PrimaryDropdown's own draft rows, so an incomplete
 // value never reaches contact.doc (and never leaks into an auto-save).
 

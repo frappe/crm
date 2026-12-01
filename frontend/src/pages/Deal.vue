@@ -629,7 +629,7 @@ function dealCommunicationCommands() {
       title: 'Send email',
       group: 'Deal',
       icon: 'mail',
-      perform: openEmailBox,
+      perform: () => openEmailBox(),
     })
   }
   if (callEnabled.value) {

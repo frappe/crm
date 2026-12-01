@@ -285,6 +285,34 @@ def prepare_filters(doctype, filters, default_filters=None):
 	return filters
 
 
+def add_child_filter(doctype, filters, child_filter):
+	"""Narrow `filters` to the records of `doctype` with a row of a child table whose field holds a value.
+
+	child_filter: {"doctype": the child table, "fieldname": its field, "value": the value}. The rows
+	are read with the user's permission on `doctype`, and a record with two such rows counts once.
+	"""
+	child_doctype, fieldname = child_filter.get("doctype"), child_filter.get("fieldname")
+	if child_doctype not in {field.options for field in frappe.get_meta(doctype).get_table_fields()}:
+		frappe.throw(_("{0} is not a child table of {1}").format(child_doctype, doctype))
+	if not frappe.get_meta(child_doctype).has_field(fieldname):
+		frappe.throw(_("{0} has no field {1}").format(child_doctype, fieldname))
+	if "name" in filters:
+		frappe.throw(_("A child table filter cannot be combined with a name filter"))
+
+	filters["name"] = [
+		"in",
+		frappe.get_list(
+			child_doctype,
+			filters={fieldname: child_filter.get("value"), "parenttype": doctype},
+			fields=["parent"],
+			parent_doctype=doctype,
+			distinct=True,
+			pluck="parent",
+			limit_page_length=0,
+		),
+	]
+
+
 def apply_comments_filter(doctype, filters):
 	"""Match the Comments filter against the Comment doctype instead of `_comments`.
 

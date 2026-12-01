@@ -86,20 +86,22 @@ const routes = [
     name: 'Tasks',
     component: () => import('@/pages/Tasks.vue'),
   },
+  // Contact and CRM Organization moved onto the generic pages; their routes keep
+  // their names and paths, so saved views, landing pages and links still find them
   {
     alias: '/contacts',
     path: '/contacts/view/:viewType?',
     name: 'Contacts',
-    component: () => import('@/pages/Contacts.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'Contact' },
+    meta: { viewKey: getListViewKey },
   },
   {
     path: '/contacts/:contactId',
     name: 'Contact',
-    component: () => import(`@/pages/${handleMobileView('Contact')}.vue`),
-    props: true,
+    component: () => import('@/pages/GenericRecord.vue'),
+    props: (route) => ({ doctype: 'Contact', name: route.params.contactId }),
   },
-  // CRM Organization moved onto the generic pages; its routes keep their names
-  // and paths, so saved views, landing pages and links still find them
   {
     alias: '/organizations',
     path: '/organizations/view/:viewType?',

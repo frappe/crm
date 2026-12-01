@@ -180,6 +180,21 @@ class TestGenericPages(IntegrationTestCase):
 		self.assertEqual(view["view"]["column_field"], "no_of_employees")
 		self.assertEqual([column["name"] for column in view["columns"][:2]], ["1-10", "11-50"])
 
+	def test_moved_contact_views_keep_their_route_name(self):
+		saved = create(saved_view("Contact", route_name=""))
+		standard = create_or_update_standard_view(saved_view("Contact", route_name=""))
+
+		self.assertEqual(saved.route_name, "Contacts")
+		self.assertEqual(standard.route_name, "Contacts")
+
+	def test_moved_contact_takes_the_generic_defaults(self):
+		self.assertFalse(has_hand_built_page("Contact"))
+		# the meta sort, where the built-in page sorted by modified
+		self.assertEqual(
+			get_standard_view_defaults("Contact"),
+			{"order_by": "creation desc", "group_by_field": "status", "column_field": "status"},
+		)
+
 
 class TestUrlToPage(IntegrationTestCase):
 	"""get_url_to_page gives each doctype the CRM URL the router opens."""
@@ -190,6 +205,7 @@ class TestUrlToPage(IntegrationTestCase):
 
 	def test_moved_built_in_page_keeps_its_old_url(self):
 		self.assertEqual(get_url_to_page("CRM Organization", "Acme"), get_url("/crm/organizations/Acme"))
+		self.assertEqual(get_url_to_page("Contact", "Jane Doe"), get_url("/crm/contacts/Jane%20Doe"))
 
 	def test_empty_name_opens_the_list(self):
 		self.assertEqual(get_url_to_page("CRM Lead", ""), get_url("/crm/leads"))

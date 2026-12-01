@@ -23,7 +23,7 @@
         :doctype="openLinkedTab.linkedList.doctype"
         :fieldname="openLinkedTab.linkedList.fieldname"
         :label="openLinkedTab.linkedList.label"
-        :addExisting="Boolean(openLinkedTab.linkedList.addExisting)"
+        :addExisting="canAddExisting(openLinkedTab.linkedList)"
         :value="name"
         :linkedList="getLinkedList(openLinkedTab.linkedList, name)"
         @linked="refreshRelated"
@@ -229,15 +229,6 @@
         @reloadSections="sections.reload()"
         @peopleChanged="timeline.reload()"
       >
-        <template v-if="hasConnectionsSection" #connections>
-          <ConnectionsSection
-            :doctype="doctype"
-            :name="name"
-            :title="title"
-            :groups="linkedRecords.data ? connections : null"
-            @changed="refreshRelated"
-          />
-        </template>
       </RecordPanel>
     </div>
   </div>
@@ -324,10 +315,14 @@ import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
+  addScriptQuickActions,
+  canAddExisting,
+  getLinkedListDoctypes,
   getPanelLinkedListTabs,
   isPanelSectionOn,
   mergePanelSections,
-  orderTabs,
+  orderByName,
+  runScriptQuickAction,
   splitHeaderItems,
   toLinkedListTab,
 } from '@/utils/pageExtensions'
@@ -355,6 +350,7 @@ import {
 } from 'frappe-ui'
 import {
   computed,
+  markRaw,
   onBeforeUnmount,
   onMounted,
   readonly,
@@ -425,8 +421,14 @@ const linkedRecords = createResource({
   auto: true,
 })
 
+// a doctype a linkedList already lists, such as a contact's deals, shows once
+const linkedListDoctypes = computed(() =>
+  getLinkedListDoctypes(document.tabs, document.panelSections),
+)
 const connections = computed(() =>
-  groupConnections(linkedRecords.data || [], getDoctypeRoute),
+  groupConnections(linkedRecords.data || [], getDoctypeRoute).filter(
+    (group) => !linkedListDoctypes.value.includes(group.doctype),
+  ),
 )
 // a desktop shows connections in the side panel, unless a script turned it off
 const hasConnectionsSection = computed(
@@ -484,7 +486,7 @@ const tabs = computed(() => {
     withIconLeft(toLinkedListTab(tab, LinkedListTab, name)),
   )
   const merged = mergeFormTabs(builtIn, scriptTabs)
-  return orderTabs(merged, document.tabOrder).map((tab) => ({
+  return orderByName(merged, document.tabOrder).map((tab) => ({
     ...tab,
     count: getTabCount(tab),
   }))
@@ -556,14 +558,35 @@ const panelSections = computed(() =>
   ),
 )
 // a desktop shows fields only from a saved Side Panel layout; a phone's
-// Details sheet still leads with the default ones
+// Details sheet still leads with the default ones. Connections comes first
+// unless a script's panelSectionOrder moves it.
 const savedPanelSections = computed(() =>
-  mergePanelSections(
-    (sections.data || []).filter((section) => !section.is_default),
-    document.panelSections,
-    { linkedListComponent: LinkedListPanel, docname: name },
-  ).map(toLinkedListPanel),
+  orderByName(
+    mergePanelSections(
+      [
+        ...(hasConnectionsSection.value ? [connectionsSection.value] : []),
+        ...(sections.data || []).filter((section) => !section.is_default),
+      ],
+      document.panelSections,
+      { linkedListComponent: LinkedListPanel, docname: name },
+    ).map(toLinkedListPanel),
+    document.panelSectionOrder,
+  ),
 )
+
+// ConnectionsSection draws its own header, as a linkedList section does
+const connectionsSection = computed(() => ({
+  name: 'connections',
+  label: '',
+  component: markRaw(ConnectionsSection),
+  props: {
+    name,
+    title: title.value,
+    groups: linkedRecords.data ? connections.value : null,
+    hiddenDoctypes: linkedListDoctypes.value,
+    onChanged: refreshRelated,
+  },
+}))
 
 // a linkedList section draws its own header, with its count and +; contact
 // rows need fields a Contact list view may not show
@@ -701,11 +724,14 @@ function onDetailsLayoutSaved() {
 }
 
 const quickActions = computed(() =>
-  getPanelQuickActions({
-    canEmail: hasEmail(meta.value),
-    canAttach: !lockReason.value,
-    canPrint: Boolean(permissions.data?.permissions?.print),
-  }),
+  addScriptQuickActions(
+    getPanelQuickActions({
+      canEmail: hasEmail(meta.value),
+      canAttach: !lockReason.value,
+      canPrint: Boolean(permissions.data?.permissions?.print),
+    }),
+    document.quickActions,
+  ),
 )
 // the composer's pill shows at the foot of Activity and Emails
 const COMPOSER_TABS = ['activity', 'emails']
@@ -715,6 +741,7 @@ const composerInset = ref(0)
 
 // `to` is an email's recipient, as when a contact's email is sent from the panel
 function runQuickAction(key, to) {
+  if (runScriptQuickAction(document.quickActions, key)) return
   if (key === 'email' || key === 'comment') {
     if (!isComposerTab.value) activeTab.value = 'activity'
     composer.value.open(key, to)

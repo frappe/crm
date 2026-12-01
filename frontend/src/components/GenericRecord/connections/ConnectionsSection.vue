@@ -3,7 +3,7 @@
 <template>
   <section
     v-if="!isLoaded || rows.length"
-    class="border-b"
+    class="-mx-4 -my-3 border-b"
     :class="{ 'pb-2.5': isOpen }"
   >
     <div
@@ -30,7 +30,7 @@
     <div v-show="isOpen" class="flex flex-col px-2">
       <template v-if="isLoaded">
         <ConnectionRow
-          v-for="row in rows"
+          v-for="row in shown.rows"
           :key="row.doctype"
           :row="row"
           :recordTitle="title"
@@ -39,6 +39,17 @@
           @create="create(row)"
           @viewAll="viewAll(row)"
         />
+        <button
+          v-if="shown.hiddenCount"
+          type="button"
+          class="flex h-8 items-center self-start rounded-4 px-2 text-sm text-ink-gray-5 hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-outline-gray-3"
+          :aria-expanded="showAll"
+          @click="showAll = !showAll"
+        >
+          {{
+            showAll ? __('Show less') : __('Show {0} more', [shown.hiddenCount])
+          }}
+        </button>
       </template>
       <div
         v-for="width in SKELETON_WIDTHS"
@@ -69,6 +80,7 @@ import { useConnectionCreate } from '@/data/connections'
 import {
   getConnectionRows,
   getNewRecordValues,
+  getShownRows,
   getViewAllQuery,
 } from '@/utils/connections'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
@@ -76,12 +88,17 @@ import { Skeleton, createResource } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+// a panel section gets the record's doc and section too; it reads only these
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps({
   doctype: { type: String, required: true },
   name: { type: String, required: true },
   title: { type: String, required: true },
   /** The linked records, groupConnections's; null while they load. */
   groups: { type: Array, default: null },
+  /** Doctypes a linkedList tab or section already lists; left out. */
+  hiddenDoctypes: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['changed'])
@@ -103,9 +120,16 @@ const links = computed(
 const isLoaded = computed(() => Boolean(props.groups && links.value))
 const rows = computed(() =>
   isLoaded.value
-    ? getConnectionRows(props.groups, links.value, getDoctypeRoute)
+    ? getConnectionRows(
+        props.groups,
+        links.value,
+        getDoctypeRoute,
+        props.hiddenDoctypes,
+      )
     : [],
 )
+const showAll = ref(false)
+const shown = computed(() => getShownRows(rows.value, showAll.value))
 const total = computed(() =>
   rows.value.reduce((sum, row) => sum + row.records.length, 0),
 )
