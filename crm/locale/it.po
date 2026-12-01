@@ -2246,11 +2246,11 @@ msgstr "Esiste già un contatto con l'e-mail: {0}"
 
 #: frontend/src/pages/Contact.vue:325
 msgid "Contact image updated"
-msgstr ""
+msgstr "Immagine del contatto aggiornata"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:109
 msgid "Contact sales"
-msgstr ""
+msgstr "Contatta le vendite"
 
 #. Label of the contacts_tab (Tab Break) field in DocType 'CRM Deal'
 #. Label of the contacts (Table) field in DocType 'CRM Deal'
@@ -2261,17 +2261,17 @@ msgstr ""
 #: frontend/src/pages/Contact.vue:256 frontend/src/pages/MobileContact.vue:221
 #: frontend/src/pages/MobileOrganization.vue:382
 msgid "Contacts"
-msgstr ""
+msgstr "Contatti"
 
 #: frontend/src/pages/Contacts.vue:56
 msgid "Contacts are the people you talk to at your leads and customers. They are added when you convert a lead, or you can add them here."
-msgstr ""
+msgstr "I contatti sono le persone con cui parli presso i tuoi lead e clienti. Vengono aggiunti quando converti un lead, oppure puoi aggiungerli qui."
 
 #: frontend/src/pages/Deal.vue:160 frontend/src/pages/MobileDeal.vue:90
 #: frontend/src/utils/fieldTransforms.js:160
 #, python-brace-format
 msgid "Contacts at {0}"
-msgstr ""
+msgstr "Contatti presso {0}"
 
 #. Label of the content (Text Editor) field in DocType 'FCRM Note'
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:33
@@ -2296,26 +2296,26 @@ msgstr "Il Contenuto è obbligatorio"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:75
 msgid "Controls how numbers are displayed (e.g., commas, decimal separators)"
-msgstr ""
+msgstr "Controlla come vengono visualizzati i numeri (ad es. virgole, separatori decimali)"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:533
 #: frontend/src/components/ListBulkActions.vue:87
 #: frontend/src/components/Modals/ConvertToDealModal.vue:78
 #: frontend/src/pages/MobileLead.vue:59
 msgid "Convert"
-msgstr ""
+msgstr "Converti"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:524
 #: frontend/src/components/Layouts/AppSidebar.vue:532
 msgid "Convert lead to deal"
-msgstr ""
+msgstr "Converti lead in trattativa"
 
 #: frontend/src/components/ListBulkActions.vue:79
 #: frontend/src/components/ListBulkActions.vue:196
 #: frontend/src/components/Modals/ConvertToDealModal.vue:6
 #: frontend/src/pages/Lead.vue:45
 msgid "Convert to Deal"
-msgstr ""
+msgstr "Converti in trattativa"
 
 #. Label of the converted (Check) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:228
@@ -2324,15 +2324,15 @@ msgstr "Convertito"
 
 #: frontend/src/components/ListBulkActions.vue:95
 msgid "Converted Successfully"
-msgstr ""
+msgstr "Convertito con successo"
 
 #: frontend/src/utils/index.js:430
 msgid "Copied to Clipboard"
-msgstr ""
+msgstr "Copiato negli appunti"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:452
 msgid "Copy"
-msgstr ""
+msgstr "Copia"
 
 #: frontend/src/components/Activities/NoteArea.vue:27
 #: frontend/src/components/Modals/NoteViewModal.vue:21
@@ -2340,7 +2340,7 @@ msgstr ""
 #: frontend/src/components/Settings/Forms/FormsList.vue:287
 #: frontend/src/pages/Notes.vue:59
 msgid "Copy link"
-msgstr ""
+msgstr "Copia link"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowBlocks.js:61
 msgid "Core"
@@ -2348,86 +2348,86 @@ msgstr "Core"
 
 #: frontend/src/components/Modals/DoctypeModal.vue:138
 msgid "Could not create document"
-msgstr ""
+msgstr "Impossibile creare il documento"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:243
 msgid "Could not create form"
-msgstr ""
+msgstr "Impossibile creare il modulo"
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:158
 #, python-brace-format
 msgid "Could not create the Frappe CRM custom fields on {0} automatically. If it is running the latest ERPNext, enable <b>Frappe CRM Data Synchronization</b> in its CRM Settings, Otherwise check the Error Log."
-msgstr ""
+msgstr "Impossibile creare automaticamente i campi personalizzati di Frappe CRM su {0}. Se usa l'ultima versione di ERPNext, abilita <b>Frappe CRM Data Synchronization</b> nelle sue Impostazioni CRM, altrimenti controlla il Log errori."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:367
 msgid "Could not duplicate automation"
-msgstr ""
+msgstr "Impossibile duplicare l'automazione"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:863
 msgid "Could not grant guest access."
-msgstr ""
+msgstr "Impossibile concedere l'accesso agli ospiti."
 
 #: frontend/src/composables/dashboard.js:23
 msgid "Could not load chart options"
-msgstr ""
+msgstr "Impossibile caricare le opzioni del grafico"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:115
 msgid "Could not load industry rules"
-msgstr ""
+msgstr "Impossibile caricare le regole per settore"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:16
 msgid "Could not load social rules"
-msgstr ""
+msgstr "Impossibile caricare le regole social"
 
 #: frontend/src/components/ViewControls.vue:1408
 msgid "Could not move the card. Reverting."
-msgstr ""
+msgstr "Impossibile spostare la scheda. Ripristino."
 
 #: frontend/src/components/Settings/Hierarchy/useRemoveNode.js:16
 msgid "Could not remove."
-msgstr ""
+msgstr "Impossibile rimuovere."
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1524
 msgid "Could not save"
-msgstr ""
+msgstr "Impossibile salvare"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:618
 msgid "Could not save automation"
-msgstr ""
+msgstr "Impossibile salvare l'automazione"
 
 #: frontend/src/components/Settings/Enrichment/EnrichmentSettings.vue:199
 msgid "Could not save settings"
-msgstr ""
+msgstr "Impossibile salvare le impostazioni"
 
 #: frontend/src/components/PrimaryDropdownItem.vue:181
 #: frontend/src/components/PrimaryDropdownItem.vue:188
 msgid "Could not save, try again"
-msgstr ""
+msgstr "Impossibile salvare, riprova"
 
 #: frontend/src/components/EnrichFromWebsite.vue:285
 #: frontend/src/components/EnrichFromWebsite.vue:339
 msgid "Could not start enrichment."
-msgstr ""
+msgstr "Impossibile avviare l'arricchimento."
 
 #: frontend/src/components/EnrichFromWebsite.vue:416
 msgid "Could not undo enrichment."
-msgstr ""
+msgstr "Impossibile annullare l'arricchimento."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:325
 msgid "Could not update automation"
-msgstr ""
+msgstr "Impossibile aggiornare l'automazione"
 
 #: frontend/src/components/Modals/DoctypeModal.vue:166
 msgid "Could not update document"
-msgstr ""
+msgstr "Impossibile aggiornare il documento"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:260
 msgid "Could not update form"
-msgstr ""
+msgstr "Impossibile aggiornare il modulo"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:477
 msgid "Could not update report to"
-msgstr ""
+msgstr "Impossibile aggiornare il responsabile diretto a"
 
 #: crm/api/dashboard.py:765 crm/api/dashboard.py:913 crm/api/dashboard.py:970
 #: crm/api/dashboard.py:1063
@@ -2438,19 +2438,19 @@ msgstr "Q.tà"
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:59
 msgid "Crawl"
-msgstr ""
+msgstr "Scansione"
 
 #. Label of the tuning_section (Section Break) field in DocType 'CRM Enrichment
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:116
 msgid "Crawl Tuning"
-msgstr ""
+msgstr "Ottimizzazione della scansione"
 
 #. Description of the 'Link Priority Order' (Table) field in DocType 'CRM
 #. Enrichment Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:119
 msgid "Crawl-ordering hints (not extraction). Links whose URL path or anchor text contain one of these are fetched first; higher weight = sooner. Lets the crawler spend its page budget on company pages (about/contact/team) before the cap. Defaults are seeded; edit or remove as needed."
-msgstr ""
+msgstr "Suggerimenti sull'ordine di scansione (non sull'estrazione). I link il cui percorso URL o testo contiene una di queste voci vengono letti per primi; peso maggiore = prima. Permette al crawler di dedicare il proprio budget di pagine alle pagine dell'azienda (chi siamo/contatti/team) prima del limite. I valori predefiniti sono precaricati; modificali o rimuovili se necessario."
 
 #: frontend/src/components/ListViews/EmptyState.vue:24
 #: frontend/src/components/Modals/ContactModal.vue:45
@@ -2475,7 +2475,7 @@ msgstr "Creare"
 
 #: frontend/src/components/Modals/DealModal.vue:9
 msgid "Create Deal"
-msgstr ""
+msgstr "Crea trattativa"
 
 #: frontend/src/components/Modals/CallLogDetailModal.vue:171
 #: frontend/src/components/Modals/LeadModal.vue:9
@@ -2484,13 +2484,13 @@ msgstr "Crea Lead"
 
 #: frontend/src/components/Settings/emailConfig.js:58
 msgid "Create Lead from Incoming Emails"
-msgstr ""
+msgstr "Crea lead dalle e-mail in arrivo"
 
 #. Label of the create_missing_link (Check) field in DocType 'CRM Enrichment
 #. Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:78
 msgid "Create Missing Link"
-msgstr ""
+msgstr "Crea link mancante"
 
 #: frontend/src/components/Controls/Link.vue:60
 #: frontend/src/components/Modals/EmailTemplateSelectorModal.vue:59
@@ -2501,69 +2501,69 @@ msgstr "Crea nuovo"
 
 #: frontend/src/components/Settings/Sla/SlaHolidays.vue:66
 msgid "Create New Holiday List"
-msgstr ""
+msgstr "Crea nuovo elenco festività"
 
 #: frontend/src/components/Modals/ViewModal.vue:9
 #: frontend/src/components/ViewControls.vue:942
 msgid "Create View"
-msgstr ""
+msgstr "Crea vista"
 
 #: frontend/src/components/Activities/QuotationsList.vue:14
 msgid "Create a quotation from this deal to see it here."
-msgstr ""
+msgstr "Crea un preventivo da questa trattativa per vederlo qui."
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:274
 msgid "Create customer in ERPNext when the deal status is changed"
-msgstr ""
+msgstr "Crea il cliente in ERPNext quando cambia lo stato della trattativa"
 
 #. Label of the create_customer_on_status_change (Check) field in DocType
 #. 'ERPNext CRM Settings'
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:103
 msgid "Create customer on status change"
-msgstr ""
+msgstr "Crea cliente al cambio di stato"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:140
 msgid "Create form"
-msgstr ""
+msgstr "Crea modulo"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:48
 msgid "Create one to start capturing leads."
-msgstr ""
+msgstr "Creane uno per iniziare ad acquisire lead."
 
 #: frontend/src/components/Settings/WhatsAppTemplateList.vue:40
 msgid "Create one, or sync the templates already on your Meta account."
-msgstr ""
+msgstr "Creane uno oppure sincronizza i modelli già presenti nel tuo account Meta."
 
 #: crm/fcrm/doctype/crm_product/crm_product.js:12
 #: crm/fcrm/doctype/crm_product/crm_product_list.js:10
 #: frontend/src/composables/document.js:32
 msgid "Create products as Items in ERPNext"
-msgstr ""
+msgstr "Crea i prodotti come articoli in ERPNext"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:661
 msgid "Create quotation button on deal page and auto customer creation on deal status change will be disabled. Are you sure?"
-msgstr ""
+msgstr "Il pulsante Crea preventivo nella pagina della trattativa e la creazione automatica del cliente al cambio di stato verranno disabilitati. Vuoi continuare?"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:5
 msgid "Create workflow automations for CRM documents."
-msgstr ""
+msgstr "Crea automazioni di workflow per i documenti del CRM."
 
 #: frontend/src/components/Layouts/AppSidebar.vue:486
 msgid "Create your first lead"
-msgstr ""
+msgstr "Crea il tuo primo lead"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:573
 msgid "Create your first note"
-msgstr ""
+msgstr "Crea la tua prima nota"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:552
 msgid "Create your first task"
-msgstr ""
+msgstr "Crea la tua prima attività"
 
 #: frontend/src/components/Modals/DoctypeModal.vue:21
 #, python-brace-format
 msgid "Create {0}"
-msgstr ""
+msgstr "Crea {0}"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:75
 msgid "Created By"
@@ -2572,11 +2572,11 @@ msgstr "Creato da"
 #: crm/automation/actions.py:190
 #, python-brace-format
 msgid "Created Deal {0}"
-msgstr ""
+msgstr "Trattativa {0} creata"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTriggerDetails.vue:30
 msgid "Cron Expression"
-msgstr ""
+msgstr "Espressione cron"
 
 #. Label of the currency (Link) field in DocType 'CRM Deal'
 #. Label of the currency (Link) field in DocType 'CRM Organization'
@@ -2595,60 +2595,60 @@ msgstr "Precisione valuta"
 
 #: frontend/src/components/Settings/DashboardSettings.vue:72
 msgid "Currency for dashboard cards and charts. Can't be changed once set."
-msgstr ""
+msgstr "Valuta per le schede e i grafici della dashboard. Non può essere modificata una volta impostata."
 
 #: frontend/src/components/Settings/DashboardSettings.vue:248
 #, python-brace-format
 msgid "Currency set as {0} successfully"
-msgstr ""
+msgstr "Valuta impostata su {0} con successo"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:8
 msgid "Current Password"
-msgstr ""
+msgstr "Password attuale"
 
 #: frontend/src/components/Modals/ViewModal.vue:35
 msgid "Current icon"
-msgstr ""
+msgstr "Icona attuale"
 
 #: crm/api/dashboard.py:1014
 msgid "Current pipeline distribution"
-msgstr ""
+msgstr "Distribuzione attuale della pipeline"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:754
 msgid "Custom Actions"
-msgstr ""
+msgstr "Azioni personalizzate"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:704
 msgid "Custom Branding"
-msgstr ""
+msgstr "Branding personalizzato"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTriggerDetails.vue:68
 msgid "Custom Event"
-msgstr ""
+msgstr "Evento personalizzato"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:753
 msgid "Custom Fields"
-msgstr ""
+msgstr "Campi personalizzati"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:756
 msgid "Custom List Actions"
-msgstr ""
+msgstr "Azioni di elenco personalizzate"
 
 #: frontend/src/pages/Dashboard.vue:233
 msgid "Custom Range"
-msgstr ""
+msgstr "Intervallo personalizzato"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:755
 msgid "Custom Statuses"
-msgstr ""
+msgstr "Stati personalizzati"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:92
 msgid "Custom event"
-msgstr ""
+msgstr "Evento personalizzato"
 
 #: frontend/src/pages/Deal.vue:522
 msgid "Customer Created Successfully"
-msgstr ""
+msgstr "Cliente creato con successo"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:750
 #: frontend/src/components/Settings/Settings.vue:226
@@ -2670,7 +2670,7 @@ msgstr "Giornaliero"
 
 #: crm/api/dashboard.py:757
 msgid "Daily performance of leads, deals, and wins"
-msgstr ""
+msgstr "Andamento giornaliero di lead, trattative e vittorie"
 
 #: frontend/src/components/Settings/ThemeSwitcher.vue:89
 msgid "Dark"
@@ -2683,11 +2683,11 @@ msgstr "Dashboard"
 
 #: frontend/src/components/Settings/DashboardSettings.vue:68
 msgid "Dashboard Currency"
-msgstr ""
+msgstr "Valuta della dashboard"
 
 #: frontend/src/components/Settings/DashboardSettings.vue:222
 msgid "Dashboard settings updated successfully"
-msgstr ""
+msgstr "Impostazioni della dashboard aggiornate con successo"
 
 #: frontend/src/components/Activities/DataFields.vue:7
 #: frontend/src/components/Layouts/AppSidebar.vue:743
@@ -2699,7 +2699,7 @@ msgstr "Dati"
 #. Option for the 'Type' (Select) field in DocType 'CRM Fields Layout'
 #: crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.json:30
 msgid "Data Fields"
-msgstr ""
+msgstr "Campi dati"
 
 #: frontend/src/pages/DataImport.vue:62
 msgid "Data Import"
@@ -2707,7 +2707,7 @@ msgstr "Importazione Dati"
 
 #: frontend/src/pages/DataImport.vue:90
 msgid "Data Imports"
-msgstr ""
+msgstr "Importazioni dati"
 
 #. Label of the date (Date) field in DocType 'CRM Holiday'
 #: crm/api/dashboard.py:759 crm/fcrm/doctype/crm_holiday/crm_holiday.json:20
@@ -2716,11 +2716,11 @@ msgstr "Data"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTriggerDetails.vue:57
 msgid "Date Direction"
-msgstr ""
+msgstr "Direzione della data"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTriggerDetails.vue:41
 msgid "Date Field"
-msgstr ""
+msgstr "Campo data"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:111
 msgid "Date Format"
@@ -2728,7 +2728,7 @@ msgstr "Formato Data"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTriggerDetails.vue:50
 msgid "Date Offset"
-msgstr ""
+msgstr "Scostamento della data"
 
 #: frontend/src/components/Settings/Sla/SlaHolidays.vue:214
 msgid "Day"
@@ -2745,11 +2745,11 @@ msgstr "Giorno"
 #: frontend/src/components/Telephony/ExotelCallUI.vue:197
 #: frontend/src/pages/Tasks.vue:133
 msgid "Deal"
-msgstr ""
+msgstr "Trattativa"
 
 #: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:84
 msgid "Deal ID"
-msgstr ""
+msgstr "ID trattativa"
 
 #. Label of the deal_owner (Link) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:127
@@ -2768,28 +2768,28 @@ msgstr "Stati Offerta"
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:94
 msgid "Deal Statuses"
-msgstr ""
+msgstr "Stati delle trattative"
 
 #. Label of the deal_value (Currency) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:405
 msgid "Deal Value"
-msgstr ""
+msgstr "Valore della trattativa"
 
 #: crm/automation/actions.py:54
 msgid "Deal field overrides must be a JSON object"
-msgstr ""
+msgstr "Gli override dei campi della trattativa devono essere un oggetto JSON"
 
 #: crm/api/dashboard.py:1141
 msgid "Deal generation channel analysis"
-msgstr ""
+msgstr "Analisi dei canali di generazione delle trattative"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:796
 msgid "Deal status is required"
-msgstr ""
+msgstr "Lo stato della trattativa è obbligatorio"
 
 #: crm/api/dashboard.py:1196 crm/api/dashboard.py:1259
 msgid "Deal value"
-msgstr ""
+msgstr "Valore della trattativa"
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:86
@@ -2801,52 +2801,52 @@ msgstr "Offerte"
 
 #: crm/api/dashboard.py:98
 msgid "Deals by Ongoing & Won Stage"
-msgstr ""
+msgstr "Trattative per fase in corso e vinta"
 
 #: crm/api/dashboard.py:101
 msgid "Deals by Salesperson"
-msgstr ""
+msgstr "Trattative per commerciale"
 
 #: crm/api/dashboard.py:106
 msgid "Deals by Source"
-msgstr ""
+msgstr "Trattative per sorgente"
 
 #: crm/api/dashboard.py:104
 msgid "Deals by Stage"
-msgstr ""
+msgstr "Trattative per fase"
 
 #: crm/api/dashboard.py:100
 msgid "Deals by Territory"
-msgstr ""
+msgstr "Trattative per territorio"
 
 #: crm/api/dashboard.py:964
 msgid "Deals by ongoing & won stage"
-msgstr ""
+msgstr "Trattative per fase in corso e vinta"
 
 #: crm/api/dashboard.py:1248
 msgid "Deals by salesperson"
-msgstr ""
+msgstr "Trattative per commerciale"
 
 #: crm/api/dashboard.py:1140
 msgid "Deals by source"
-msgstr ""
+msgstr "Trattative per sorgente"
 
 #: crm/api/dashboard.py:1013
 msgid "Deals by stage"
-msgstr ""
+msgstr "Trattative per fase"
 
 #: crm/api/dashboard.py:1185
 msgid "Deals by territory"
-msgstr ""
+msgstr "Trattative per territorio"
 
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:110
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:111
 msgid "Dear {{ lead_name }}, \\n\\nThis is a reminder for the payment of {{ grand_total }}. \\n\\nThanks, \\nFrappé"
-msgstr ""
+msgstr "Gentile {{ lead_name }}, \\n\\nQuesto è un promemoria per il pagamento di {{ grand_total }}. \\n\\nGrazie, \\nFrappé"
 
 #: frontend/src/utils/callLog.js:66
 msgid "Declined"
-msgstr ""
+msgstr "Rifiutata"
 
 #. Label of the default (Check) field in DocType 'CRM Service Level Agreement'
 #: crm/fcrm/doctype/crm_service_level_agreement/crm_service_level_agreement.json:47
@@ -2858,13 +2858,13 @@ msgstr "Predefinito"
 #. Label of the default_calendar_view (Select) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:165
 msgid "Default Calendar View"
-msgstr ""
+msgstr "Vista calendario predefinita"
 
 #. Label of the default_reminder_section (Section Break) field in DocType 'FCRM
 #. Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:147
 msgid "Default Event Notifications"
-msgstr ""
+msgstr "Notifiche eventi predefinite"
 
 #: frontend/src/components/Settings/EmailAccountCard.vue:38
 msgid "Default Inbox"
@@ -2878,7 +2878,7 @@ msgstr "Posta in arrivo predefinita"
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:87
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:38
 msgid "Default Medium"
-msgstr ""
+msgstr "Mezzo predefinito"
 
 #: frontend/src/components/Settings/emailConfig.js:50
 msgid "Default Outgoing"
@@ -2897,40 +2897,40 @@ msgstr "Invio Predefinito"
 
 #: frontend/src/components/Settings/EmailAccountCard.vue:36
 msgid "Default Sending & Inbox"
-msgstr ""
+msgstr "Invio e posta in arrivo predefiniti"
 
 #: crm/fcrm/doctype/crm_service_level_agreement/crm_service_level_agreement.py:62
 #, python-brace-format
 msgid "Default Service Level Agreement already exists for {0}"
-msgstr ""
+msgstr "Esiste già un Service Level Agreement predefinito per {0}"
 
 #. Label of the default_values (Small Text) field in DocType 'CRM Enrichment
 #. Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:85
 msgid "Default Values"
-msgstr ""
+msgstr "Valori predefiniti"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:41
 msgid "Default calling medium for logged-in user"
-msgstr ""
+msgstr "Mezzo di chiamata predefinito per l'utente connesso"
 
 #: frontend/src/components/Telephony/CallUI.vue:110
 #, python-brace-format
 msgid "Default calling medium set successfully to {0}"
-msgstr ""
+msgstr "Mezzo di chiamata predefinito impostato con successo su {0}"
 
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.js:26
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.js:38
 msgid "Default statuses, custom fields and layouts restored successfully."
-msgstr ""
+msgstr "Stati, campi personalizzati e layout predefiniti ripristinati con successo."
 
 #: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:9
 msgid "Default subject for new emails. You can still change it before sending."
-msgstr ""
+msgstr "Oggetto predefinito per le nuove e-mail. Puoi comunque modificarlo prima dell'invio."
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:272
 msgid "Default value"
-msgstr ""
+msgstr "Valore predefinito"
 
 #: frontend/src/components/Settings/Settings.vue:142
 msgid "Defaults"
@@ -2938,7 +2938,7 @@ msgstr "Valori predefiniti"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:35
 msgid "Defines the default currency for all records, can be overridden at the field level"
-msgstr ""
+msgstr "Definisce la valuta predefinita per tutti i record, può essere sovrascritta a livello di campo"
 
 #: frontend/src/components/Activities/AttachmentArea.vue:134
 #: frontend/src/components/Activities/NoteArea.vue:32
