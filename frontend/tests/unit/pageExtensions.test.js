@@ -2,6 +2,7 @@ import { isReactive } from 'vue'
 import {
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
+  canAddExisting,
   formatCell,
   getLinkedListAction,
   getColumnOverride,
@@ -90,6 +91,20 @@ describe('toLinkedListTab', () => {
     const tab = { name: 'Notes', component: Panel }
     expect(toLinkedListTab(tab, Panel, 'Acme')).toBe(tab)
   })
+
+  it('offers no Add existing for a link through a child table', () => {
+    const linkedList = {
+      doctype: 'CRM Deal',
+      childDoctype: 'CRM Contacts',
+      fieldname: 'contact',
+      addExisting: true,
+    }
+    const tab = toLinkedListTab({ name: 'Deals', linkedList }, Panel, 'Jane')
+    expect(tab.props.addExisting).toBe(false)
+    expect(canAddExisting(linkedList)).toBe(false)
+    expect(canAddExisting({ ...linkedList, childDoctype: '' })).toBe(true)
+    expect(canAddExisting(null)).toBe(false)
+  })
 })
 
 describe('mergePanelSections', () => {
@@ -120,6 +135,25 @@ describe('mergePanelSections', () => {
     )
     expect(section.component).toBe(Panel)
     expect(section.props).toEqual({ ...linkedList, value: 'Acme' })
+  })
+
+  it('passes a child table link to its section, with no Add existing', () => {
+    const linkedList = {
+      doctype: 'CRM Deal',
+      childDoctype: 'CRM Contacts',
+      fieldname: 'contact',
+      addExisting: true,
+    }
+    const [, , section] = mergePanelSections(
+      sections,
+      [{ name: 'deals', linkedList }],
+      { linkedListComponent: Panel, docname: 'Jane' },
+    )
+    expect(section.props).toMatchObject({
+      childDoctype: 'CRM Contacts',
+      addExisting: false,
+      value: 'Jane',
+    })
   })
 
   it('skips an item with neither a component nor a linkedList', () => {

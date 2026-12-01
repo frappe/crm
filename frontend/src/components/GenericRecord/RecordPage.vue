@@ -23,7 +23,7 @@
         :doctype="openLinkedTab.linkedList.doctype"
         :fieldname="openLinkedTab.linkedList.fieldname"
         :label="openLinkedTab.linkedList.label"
-        :addExisting="Boolean(openLinkedTab.linkedList.addExisting)"
+        :addExisting="canAddExisting(openLinkedTab.linkedList)"
         :value="name"
         :linkedList="getLinkedList(openLinkedTab.linkedList, name)"
         @linked="refreshRelated"
@@ -324,6 +324,7 @@ import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
+  canAddExisting,
   getPanelLinkedListTabs,
   isPanelSectionOn,
   mergePanelSections,

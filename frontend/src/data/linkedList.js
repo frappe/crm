@@ -4,17 +4,23 @@ import { computed, reactive, ref, watch } from 'vue'
 
 /**
  * The linked lists of one record page visit, by tab: each lists the records of
- * `doctype` whose `fieldname` holds `value` through crm.api.list_view.get_list_view,
- * and its total is the tab's count badge. `fields` adds fields the view's
- * columns may lack. A new visit loads them again.
+ * `doctype` that link to `value` (see getLinkFilters) through
+ * crm.api.list_view.get_list_view, and its total is the tab's count badge.
+ * `fields` adds fields the view's columns may lack. A new visit loads them again.
  */
 export function useLinkedLists() {
   const lists = new Map()
 
-  function getLinkedList({ doctype, fieldname, fields }, value) {
-    const key = JSON.stringify([doctype, fieldname, value, fields])
-    if (!lists.has(key))
-      lists.set(key, createLinkedList(doctype, fieldname, value, fields))
+  function getLinkedList(linkedList, value) {
+    const { doctype, childDoctype, fieldname, fields } = linkedList
+    const key = JSON.stringify([
+      doctype,
+      childDoctype,
+      fieldname,
+      value,
+      fields,
+    ])
+    if (!lists.has(key)) lists.set(key, createLinkedList(linkedList, value))
     return lists.get(key)
   }
 
@@ -27,11 +33,38 @@ export function useLinkedLists() {
 }
 
 /**
- * A linkedList tab's Create: the linked doctype's list scripts run the first
- * time the tab opens in this visit, and their `create` gets the link to this
- * record as its default; else Quick Entry. The list reloads after a create.
+ * get_list_view's filters for the records that link to `value`: through
+ * their Link field `fieldname`, or, with `childDoctype`, through a row of
+ * that child table whose `fieldname` holds it.
  */
-export function useLinkedListCreate({ doctype, fieldname, value }, linkedList) {
+export function getLinkFilters({ fieldname, childDoctype }, value) {
+  if (!childDoctype) return { filters: { [fieldname]: value } }
+  return {
+    filters: {},
+    child_filter: { doctype: childDoctype, fieldname, value },
+  }
+}
+
+/**
+ * The values a New record starts from: the tab's `defaults`, an object or a
+ * function (it may be async) that returns one; else the link to `value`. A
+ * child table link has none of its own.
+ */
+export async function getNewValues(
+  { fieldname, childDoctype, defaults },
+  value,
+) {
+  if (typeof defaults === 'function') return (await defaults()) || {}
+  if (defaults) return defaults
+  return childDoctype ? {} : { [fieldname]: value }
+}
+
+/**
+ * A linkedList tab's Create: the linked doctype's list scripts run the first
+ * time the tab opens in this visit, and their `create` gets getNewValues as
+ * its defaults; else Quick Entry. The list reloads after a create.
+ */
+export function useLinkedListCreate(doctype, linkedList) {
   const reload = () => linkedList.resource.reload()
   linkedList.script ??= useListScript(
     doctype,
@@ -46,7 +79,7 @@ export function useLinkedListCreate({ doctype, fieldname, value }, linkedList) {
   )
 
   async function createLinked() {
-    await create({ [fieldname]: value })
+    await create(await linkedList.getNewValues())
     if (typeof script.create === 'function') reload()
   }
 
@@ -107,13 +140,14 @@ export function useLinkExisting(target) {
   return { picked, linkedElsewhere, checking, linking, link }
 }
 
-function createLinkedList(doctype, fieldname, value, fields) {
+function createLinkedList(linkedList, value) {
+  const { doctype, fields } = linkedList
   const list = reactive({ pageLength: 20 })
   list.resource = createResource({
     url: 'crm.api.list_view.get_list_view',
     makeParams: () => ({
       doctype,
-      filters: { [fieldname]: value },
+      ...getLinkFilters(linkedList, value),
       page_length: list.pageLength,
       ...(fields?.length && { fields }),
     }),
@@ -123,5 +157,6 @@ function createLinkedList(doctype, fieldname, value, fields) {
     list.pageLength += 20
     list.resource.reload()
   }
+  list.getNewValues = () => getNewValues(linkedList, value)
   return list
 }

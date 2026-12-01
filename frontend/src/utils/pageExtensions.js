@@ -40,12 +40,21 @@ export function getLinkedListAction(permissions = {}, addExisting = false) {
 }
 
 /**
- * A script tab with `linkedList: { doctype, fieldname }` as a tab that lists
- * the records of `doctype` whose `fieldname` links to this record.
+ * Whether a linkedList offers Add existing: it sets `addExisting`, and links
+ * by a Link field, not through a child table, where there is no one field to set.
+ */
+export function canAddExisting(linkedList) {
+  return Boolean(linkedList?.addExisting && !linkedList.childDoctype)
+}
+
+/**
+ * A script tab with `linkedList: { doctype, fieldname, childDoctype }` as a
+ * tab that lists the records of `doctype` whose `fieldname` (of a row of
+ * `childDoctype`, when set) links to this record.
  */
 export function toLinkedListTab(tab, component, docname) {
   if (!tab?.linkedList) return tab
-  const { doctype, fieldname, label, addExisting } = tab.linkedList
+  const { doctype, fieldname, label } = tab.linkedList
   const icon = tab.icon || 'lucide-list'
   return {
     label: tab.name,
@@ -57,7 +66,7 @@ export function toLinkedListTab(tab, component, docname) {
       fieldname,
       label,
       value: docname,
-      addExisting: Boolean(addExisting),
+      addExisting: canAddExisting(tab.linkedList),
       icon,
       tabLabel: tab.label || tab.name,
       ...tab.props,
@@ -120,7 +129,9 @@ export function getPanelLinkedListTabs(panelSections = [], tabs = []) {
 }
 
 function getListKey(linkedList) {
-  return linkedList ? `${linkedList.doctype}:${linkedList.fieldname}` : null
+  if (!linkedList) return null
+  const { doctype, childDoctype, fieldname } = linkedList
+  return `${doctype}:${childDoctype || ''}:${fieldname}`
 }
 
 /** False when a script's `panelSections` item of this name has a `condition` that is not met. */
@@ -140,9 +151,16 @@ function toPanelSection(item, linkedListComponent, docname) {
   if (!component) return null
   const section = { opened: true, ...item, component: rawComponent(component) }
   if (!item.component && item.linkedList) {
-    const { doctype, fieldname, label, addExisting } = item.linkedList
-    const props = { doctype, fieldname, label, addExisting, value: docname }
-    section.props = { ...props, ...item.props }
+    const { doctype, fieldname, childDoctype, label } = item.linkedList
+    section.props = {
+      doctype,
+      fieldname,
+      childDoctype,
+      label,
+      addExisting: canAddExisting(item.linkedList),
+      value: docname,
+      ...item.props,
+    }
   }
   return section
 }
