@@ -9,22 +9,29 @@ import {
 import { NOT_CONNECTIONS } from '@/utils/recordPage'
 
 export const PEEK_SIZE = 5
+// rows the section shows before "Show N more"
+export const ROW_LIMIT = 5
 
 /**
  * One row per doctype with linked records (`groups`, groupConnections's),
  * its records newest first, then a muted row for each doctype in `links`
  * (crm.api.record.get_linking_doctypes's) with none. A row's `link` is the
  * field a new record fills; null when the user cannot create one or the link
- * sits in a child table row. Doctypes that do not open in CRM are left out.
+ * sits in a child table row. Doctypes that do not open in CRM, and `hidden`
+ * ones (a linkedList tab already lists them), are left out.
  */
-export function getConnectionRows(groups, links, getRoute) {
+export function getConnectionRows(groups, links, getRoute, hidden = []) {
   const rows = groups.map((group) => ({
     doctype: group.doctype,
     records: sortNewestFirst(group.records),
     link: null,
   }))
   for (const link of links) {
-    if (NOT_CONNECTIONS.includes(link.doctype) || !getRoute(link.doctype)) {
+    if (
+      NOT_CONNECTIONS.includes(link.doctype) ||
+      hidden.includes(link.doctype) ||
+      !getRoute(link.doctype)
+    ) {
       continue
     }
     let row = rows.find((r) => r.doctype === link.doctype)
@@ -35,6 +42,18 @@ export function getConnectionRows(groups, links, getRoute) {
     if (!row.link && !link.table_fieldname) row.link = link
   }
   return rows
+}
+
+/**
+ * The rows the section shows: the first ROW_LIMIT, or all when `showAll`;
+ * `hiddenCount` is how many the limit leaves out.
+ */
+export function getShownRows(rows, showAll = false) {
+  const hiddenCount = Math.max(rows.length - ROW_LIMIT, 0)
+  return {
+    rows: showAll ? rows : rows.slice(0, ROW_LIMIT),
+    hiddenCount,
+  }
 }
 
 /**

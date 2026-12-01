@@ -645,10 +645,12 @@ function parsedSection(section, editButtonAdded) {
   }
 
   let isContactSection = section.name == 'contacts_section'
+  // a section with a component draws its own header, so it has no place for the pencil
   section.showEditButton = !(
     isMobileView.value ||
     !isManager() ||
     isContactSection ||
+    Boolean(section.component) ||
     editButtonAdded
   )
 

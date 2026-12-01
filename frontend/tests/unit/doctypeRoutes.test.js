@@ -243,3 +243,47 @@ describe('CRM Organization on the generic pages', () => {
     expect(getDoctypeLabel('Site Visit')).toBe('Site Visit')
   })
 })
+
+describe('Contact on the generic pages', () => {
+  it('keeps its old URLs and route names, on the generic pages at every width', () => {
+    const list = router.resolve('/contacts')
+    expect(list.name).toBe('Contacts')
+    expect(list.matched[0].props.default).toEqual({ doctype: 'Contact' })
+    expect(router.resolve('/contacts/view/group_by').name).toBe('Contacts')
+
+    const record = router.resolve('/contacts/Jane%20Doe')
+    expect(record.name).toBe('Contact')
+    expect(record.matched[0].props.default(record)).toEqual({
+      doctype: 'Contact',
+      name: 'Jane Doe',
+    })
+    expect(record.matched[0].components.default.toString()).toContain(
+      'GenericRecord',
+    )
+  })
+
+  it('links to it by its old route names', () => {
+    expect(router.resolve(getDoctypeRoute('Contact')).href).toBe(
+      '/crm/contacts/view',
+    )
+    expect(router.resolve(getDoctypeRoute('Contact', 'Jane Doe')).href).toBe(
+      '/crm/contacts/Jane%20Doe',
+    )
+  })
+
+  it('opens saved views and landing pages stored with route_name Contacts', () => {
+    const view = {
+      name: 'v3',
+      dt: 'Contact',
+      route_name: 'Contacts',
+      type: 'list',
+    }
+    expect(router.resolve(viewRoute(view)).href).toBe(
+      '/crm/contacts/view/list?view=v3',
+    )
+    expect(
+      landingRoute('Contacts', [], (name) => router.hasRoute(name)),
+    ).toEqual({ name: 'Contacts' })
+    expect(getDoctypeLabel('Contact')).toBe('Contacts')
+  })
+})

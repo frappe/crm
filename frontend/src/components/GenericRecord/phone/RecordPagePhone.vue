@@ -16,10 +16,11 @@
         :isReadOnly="Boolean(lockReason)"
         @setImage="(url) => emit('setImage', url)"
       />
-      <!-- a script's header components, which the desktop draws in its header -->
+      <!-- a script's header components, which the desktop draws in its header;
+           when each draws nothing, the row goes -->
       <div
         v-if="headerComponents.length"
-        class="flex flex-wrap items-center gap-2 px-4 pb-3"
+        class="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden"
       >
         <component
           :is="item.component"
@@ -106,6 +107,10 @@ import { useDoctypeModal } from '@/composables/doctypeModal'
 import { hasCreatePermission } from '@/data/createPermission'
 import { getWritableChanges } from '@/utils/recordPage'
 import { canCreateRecord, getQuickActions } from '@/utils/recordPagePhone'
+import {
+  addScriptQuickActions,
+  runScriptQuickAction,
+} from '@/utils/pageExtensions'
 import { computed, provide, ref } from 'vue'
 import { useDocument } from '@/data/document'
 
@@ -164,12 +169,15 @@ const canAddActivity = (tab, doctype) =>
   props.lockReason !== 'read-only' &&
   canCreateRecord(hasCreatePermission(doctype))
 const quickActions = computed(() =>
-  getQuickActions({
-    canEmail: props.canEmail,
-    canNote: canAddActivity('notes', 'FCRM Note'),
-    canTask: canAddActivity('tasks', 'CRM Task'),
-    canAttach: !props.lockReason,
-  }),
+  addScriptQuickActions(
+    getQuickActions({
+      canEmail: props.canEmail,
+      canNote: canAddActivity('notes', 'FCRM Note'),
+      canTask: canAddActivity('tasks', 'CRM Task'),
+      canAttach: !props.lockReason,
+    }),
+    document.quickActions,
+  ),
 )
 
 const isUnsaved = computed(() => Boolean(document.isDirty) && !props.lockReason)
@@ -187,6 +195,7 @@ provide(
 )
 
 function runQuickAction(key) {
+  if (runScriptQuickAction(document.quickActions, key)) return
   if (key === 'details') detailsOpen.value = true
   else if (key === 'note') openActivityForm('FCRM Note', 'Note')
   else if (key === 'task') openActivityForm('CRM Task', 'Task')
