@@ -7,6 +7,7 @@ from frappe.desk.form.assign_to import add as assign_add
 from frappe.tests import IntegrationTestCase
 
 from crm.api import doc, record
+from crm.api.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
 
 REPLACED = {
@@ -63,8 +64,12 @@ class AgentApiRules:
 
 class TestRecordApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = record
-	methods = frozenset({*REPLACED.values(), "get_activities", "update_record", "get_link_titles"})
-	reads = frozenset({"get_assignees", "get_linked_records", "get_activities", "get_link_titles"})
+	methods = frozenset(
+		{*REPLACED.values(), "get_activities", "update_record", "get_link_titles", "get_linking_doctypes"}
+	)
+	reads = frozenset(
+		{"get_assignees", "get_linked_records", "get_activities", "get_link_titles", "get_linking_doctypes"}
+	)
 
 	def test_reads_do_not_write(self):
 		deal = create_test_deal(organization="Record API Read Org")
@@ -75,6 +80,82 @@ class TestRecordApiRules(AgentApiRules, IntegrationTestCase):
 		linked = record.get_linked_records("CRM Organization", deal.organization)
 		self.assertIn(deal.name, [d["reference_docname"] for d in linked])
 		self.assertEqual(frappe.db.transaction_writes, writes)
+
+
+class TestGetLinkedRecords(IntegrationTestCase):
+	def test_rows_carry_modified_and_status(self):
+		deal = create_test_deal(organization="Linked Records Org")
+		linked = record.get_linked_records("CRM Organization", deal.organization)
+		row = next(d for d in linked if d["reference_docname"] == deal.name)
+		self.assertEqual(row["status"], deal.status)
+		self.assertTrue(row["modified"])
+
+	def test_title_comes_from_the_doctype_title_field(self):
+		industry = frappe.get_doc({"doctype": "CRM Industry", "industry": "Linked Title Industry"})
+		industry.insert(ignore_if_duplicate=True)
+		lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Ada", "last_name": "Byron", "industry": industry.name}
+		).insert()
+		linked = record.get_linked_records("CRM Industry", industry.name)
+		row = next(d for d in linked if d["reference_docname"] == lead.name)
+		self.assertEqual(row["title"], "Ada Byron")
+
+
+class TestGetLinkingDoctypes(IntegrationTestCase):
+	def test_contract_keys_and_types(self):
+		deal = create_test_deal(organization="Linking Doctypes Org")
+		links = record.get_linking_doctypes("CRM Organization", deal.organization)
+		self.assertTrue(links)
+		for link in links:
+			self.assertIsInstance(link["doctype"], str)
+			self.assertIsInstance(link["fieldname"], str)
+			self.assertLessEqual(set(link), {"doctype", "fieldname", "doctype_fieldname", "table_fieldname"})
+
+	def test_lists_link_fields_on_creatable_doctypes(self):
+		deal = create_test_deal(organization="Linking Doctypes Org")
+		links = record.get_linking_doctypes("CRM Organization", deal.organization)
+		self.assertIn({"doctype": "CRM Deal", "fieldname": "organization"}, links)
+
+	def test_link_in_a_child_table_names_the_table(self):
+		contact = frappe.get_doc({"doctype": "Contact", "first_name": "Linking Table"}).insert()
+		links = record.get_linking_doctypes("Contact", contact.name)
+		self.assertIn(
+			{"doctype": "CRM Deal", "fieldname": "contact", "table_fieldname": "contacts"},
+			links,
+		)
+
+	def test_dynamic_link_names_its_doctype_field(self):
+		deal = create_test_deal(organization="Linking Dynamic Org")
+		frappe.get_doc(
+			{
+				"doctype": "FCRM Note",
+				"title": "n",
+				"reference_doctype": "CRM Deal",
+				"reference_docname": deal.name,
+			}
+		).insert()
+		links = record.get_linking_doctypes("CRM Deal", deal.name)
+		self.assertIn(
+			{
+				"doctype": "FCRM Note",
+				"fieldname": "reference_docname",
+				"doctype_fieldname": "reference_doctype",
+			},
+			links,
+		)
+
+	def test_leaves_out_doctypes_the_user_cannot_create(self):
+		create_test_deal(organization="Linking Doctypes Org")
+		frappe.set_user("Guest")
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.assertEqual(get_doctypes_linking_to("CRM Organization"), [])
+
+	def test_needs_read_permission_on_the_record(self):
+		deal = create_test_deal(organization="Linking Doctypes Org")
+		frappe.set_user("Guest")
+		self.addCleanup(frappe.set_user, "Administrator")
+		with self.assertRaises(frappe.PermissionError):
+			record.get_linking_doctypes("CRM Deal", deal.name)
 
 
 class TestGetLinkTitles(IntegrationTestCase):

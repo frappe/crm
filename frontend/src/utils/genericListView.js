@@ -4,6 +4,10 @@
 import { getTitleKey } from '@/utils/genericList'
 
 const RESERVED_QUERY_KEYS = ['view']
+// a built-in list page's extra filters, as JSON, in one query key
+export const LIST_FILTERS_QUERY = 'filters'
+// the record those filters link to, as the list's filter chip names it
+export const LIST_FILTERS_LABEL_QUERY = 'linked_to'
 const LIKE_OPERATORS = ['LIKE', 'NOT LIKE']
 export const PAGE_SIZES = [20, 50, 100, 500]
 const PAGE_SIZE_KEY = 'crm-list-page-size'
@@ -57,6 +61,12 @@ export function getFilterQuery(filters = {}) {
     query[fieldname] = isBare ? value : JSON.stringify(value)
   }
   return query
+}
+
+/** The filters a built-in list page reads from its URL. */
+export function getListQueryFilters(query = {}) {
+  const filters = parseJson(query[LIST_FILTERS_QUERY])
+  return filters && typeof filters === 'object' ? filters : {}
 }
 
 export function getQueryFilters(query = {}) {

@@ -67,7 +67,7 @@ export function mergeFormTabs(baseTabs, scriptTabs = []) {
 }
 
 // a condition is a boolean or a function returning one
-function isMet(condition) {
+export function isMet(condition) {
   return Boolean(typeof condition === 'function' ? condition() : condition)
 }
 

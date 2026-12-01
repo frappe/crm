@@ -5,6 +5,7 @@ from frappe.desk.form.assign_to import set_status
 from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
 
 from crm.api.generic_pages import check_doctype_opens
+from crm.api.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
 
 try:
 	from frappe.desk.link_title import get_doc_link_titles
@@ -143,6 +144,20 @@ def get_linked_records(doctype: str, name: str | int) -> list[dict]:
 		for d in get_linked_docs_data(doc)
 		if frappe.has_permission(d["reference_doctype"], "read", d["reference_docname"])
 	]
+
+
+@frappe.whitelist(methods=["GET"])
+def get_linking_doctypes(doctype: str, name: str | int) -> list[dict]:
+	"""Return the doctypes whose new records the user can link to a record.
+
+	doctype: the record's DocType.
+	name: the record's name.
+
+	Each entry has `doctype` and `fieldname`, the link; a Dynamic Link adds `doctype_fieldname`,
+	and a link in a child table row adds `table_fieldname`, the table.
+	"""
+	frappe.get_doc(doctype, name).check_permission("read")
+	return get_doctypes_linking_to(doctype)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -300,7 +315,7 @@ def get_linked_docs_data(doc):
 		except (frappe.DoesNotExistError, frappe.ValidationError):
 			continue
 
-		title = data.get("title")
+		title = data.get(data.meta.get_title_field())
 		if data.doctype == "CRM Call Log":
 			title = f"Call from {data.get('from')} to {data.get('to')}"
 
@@ -316,6 +331,8 @@ def get_linked_docs_data(doc):
 				"title": title or data.get("name"),
 				"reference_docname": doc["reference_docname"],
 				"reference_doctype": doc["reference_doctype"],
+				"modified": data.get("modified"),
+				"status": data.get("status"),
 			}
 		)
 	return docs_data

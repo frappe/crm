@@ -399,6 +399,7 @@ class TestCRMDeal(IntegrationTestCase):
 			first_name="Multi", email="multi@example.com", mobile_no="+91-9000000001"
 		)
 		contact.append("phone_nos", {"phone": "+91-8000000002"})
+		contact.designation = "Buyer"
 		contact.save(ignore_permissions=True)
 
 		deal = create_test_deal(organization="Contact Details Org")
@@ -410,6 +411,8 @@ class TestCRMDeal(IntegrationTestCase):
 		self.assertEqual([e["email_id"] for e in result["email_ids"]], ["multi@example.com"])
 		self.assertEqual([p["phone"] for p in result["phone_nos"]], ["+91-9000000001", "+91-8000000002"])
 		self.assertEqual({p["name"] for p in result["phone_nos"]}, {p.name for p in contact.phone_nos})
+		# the row shows the role beside the name
+		self.assertEqual(result["designation"], "Buyer")
 
 	def test_get_deal_contacts_reports_contact_write_permission(self):
 		"""A deal reader without Contact write access gets can_write off, so the panel stays read-only"""
