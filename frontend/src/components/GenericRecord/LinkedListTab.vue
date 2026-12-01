@@ -2,7 +2,8 @@
      a script tab's `linkedList: { doctype, fieldname }`. Its New and Add
      existing sit in the page header (LinkedListActions) while it is open. -->
 <template>
-  <div class="flex min-h-0 flex-1 flex-col">
+  <!-- the list sits a step below the tabs, as the list page sits below its controls -->
+  <div class="flex min-h-0 flex-1 flex-col pt-3">
     <GenericListView
       v-if="records.length"
       :doctype="doctype"
