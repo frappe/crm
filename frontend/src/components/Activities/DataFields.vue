@@ -1,6 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
     <div
+      v-if="!flat"
       class="flex shrink-0 items-center justify-between py-3 text-lg-medium sm:pb-4 sm:pt-8"
     >
       <div class="flex h-8 items-center text-2xl-semibold text-ink-gray-8">
@@ -28,9 +29,14 @@
         />
       </div>
     </div>
-    <FadedScrollableDiv class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+    <component
+      :is="flat ? 'div' : FadedScrollableDiv"
+      class="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      :data-record-scroll="flat || undefined"
+    >
+      <!-- a flat page keeps a cached record on screen while it reloads -->
       <div
-        v-if="document.get.loading"
+        v-if="document.get.loading && !(flat && document.doc)"
         class="flex flex-1 flex-col items-center justify-center gap-3 text-2xl-medium text-ink-gray-6"
       >
         <LoadingIndicator class="h-6 w-6" />
@@ -39,8 +45,7 @@
       <!-- The record reloads when enrichment finishes, so edits made mid-run would be lost. -->
       <div
         v-else
-        class="pb-8"
-        :class="{ 'opacity-60': document.enriching }"
+        :class="{ 'pb-8': !flat, 'opacity-60': document.enriching }"
         :inert="document.enriching"
       >
         <FieldLayout
@@ -50,9 +55,10 @@
           :tabs="tabs.data"
           :data="document.doc"
           :doctype="doctype"
+          :flat="flat"
         />
       </div>
-    </FadedScrollableDiv>
+    </component>
   </div>
   <DataFieldsModal
     v-if="showDataFieldsModal"
@@ -83,6 +89,8 @@ import { ref, watch, getCurrentInstance, computed } from 'vue'
 const props = defineProps({
   doctype: { type: String, required: true },
   docname: { type: String, required: true },
+  /** The generic record page's Details: no heading, Save or card; its header saves. */
+  flat: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['beforeSave', 'afterSave'])

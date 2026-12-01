@@ -1,8 +1,7 @@
 <template>
-  <div class="flex flex-col gap-8 px-3 pb-10 pt-8 sm:px-10">
-    <div class="text-2xl-semibold text-ink-gray-8">
-      {{ __('Connections') }}
-    </div>
+  <div
+    class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-3 pb-10 pt-5 sm:px-5"
+  >
     <section
       v-for="group in groups"
       :key="group.doctype"
