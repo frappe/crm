@@ -10938,12 +10938,12 @@ msgstr "YouTube"
 
 #: crm/integrations/twilio/api.py:71
 msgid "Your account is not configured with a phone number. Please contact your administrator."
-msgstr ""
+msgstr "Il tuo account non ha un numero di telefono configurato. Contatta il tuo amministratore."
 
 #: crm/api/todo.py:123
 #, python-brace-format
 msgid "Your assignment on task {0} has been removed by {1}"
-msgstr ""
+msgstr "La tua assegnazione sull'attività {0} è stata rimossa da {1}"
 
 #: crm/api/todo.py:60 crm/api/todo.py:101
 #, python-brace-format
@@ -10956,54 +10956,54 @@ msgstr "Il tuo ID di accesso è"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:621
 msgid "Your old condition will be overwritten. Are you sure you want to save?"
-msgstr ""
+msgstr "La tua vecchia condizione verrà sovrascritta. Vuoi salvare comunque?"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:397
 msgid "Your old conditions will be overwritten. Are you sure you want to save?"
-msgstr ""
+msgstr "Le tue vecchie condizioni verranno sovrascritte. Vuoi salvare comunque?"
 
 #: frontend/src/pages/PersonaForm.vue:68
 msgid "Zoho CRM"
-msgstr ""
+msgstr "Zoho CRM"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:57
 msgid "Zoom in"
-msgstr ""
+msgstr "Ingrandisci"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:46
 msgid "Zoom out"
-msgstr ""
+msgstr "Riduci"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:10
 msgid "a date field"
-msgstr ""
+msgstr "un campo data"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:7
 msgid "a field to watch"
-msgstr ""
+msgstr "un campo da osservare"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:9
 msgid "a schedule"
-msgstr ""
+msgstr "una pianificazione"
 
 #: frontend/src/components/Activities/CommentArea.vue:9
 msgid "added a"
-msgstr ""
+msgstr "ha aggiunto un"
 
 #: frontend/src/components/Activities/Activities.vue:636
 msgid "added a note"
-msgstr ""
+msgstr "ha aggiunto una nota"
 
 #. Option for the 'Color' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Color' (Select) field in DocType 'CRM Lead Status'
 #: crm/fcrm/doctype/crm_deal_status/crm_deal_status.json:23
 #: crm/fcrm/doctype/crm_lead_status/crm_lead_status.json:22
 msgid "amber"
-msgstr ""
+msgstr "ambra"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:11
 msgid "an event"
-msgstr ""
+msgstr "un evento"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowConditions.js:146
 msgid "and"
@@ -11012,19 +11012,19 @@ msgstr "e"
 #: crm/api/todo.py:132
 #, python-brace-format
 msgid "assigned a new task {0} to you"
-msgstr ""
+msgstr "ti ha assegnato una nuova attività {0}"
 
 #: crm/api/todo.py:112
 #, python-brace-format
 msgid "assigned a {0} {1} to you"
-msgstr ""
+msgstr "ti ha assegnato {0} {1}"
 
 #. Option for the 'Color' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Color' (Select) field in DocType 'CRM Lead Status'
 #: crm/fcrm/doctype/crm_deal_status/crm_deal_status.json:23
 #: crm/fcrm/doctype/crm_lead_status/crm_lead_status.json:22
 msgid "black"
-msgstr ""
+msgstr "nero"
 
 #. Option for the 'Color' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Color' (Select) field in DocType 'CRM Lead Status'
@@ -11035,7 +11035,7 @@ msgstr "blu"
 
 #: frontend/src/components/Activities/Activities.vue:343
 msgid "changes from"
-msgstr ""
+msgstr "modifiche di"
 
 #: frontend/src/components/Activities/CommentArea.vue:11
 msgid "comment"
@@ -11045,23 +11045,23 @@ msgstr "Commento"
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:35
 msgid "company_name"
-msgstr ""
+msgstr "company_name"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:127
 msgid "contact-sales"
-msgstr ""
+msgstr "contact-sales"
 
 #: crm/api/activities.py:51
 msgid "converted the lead to this deal"
-msgstr ""
+msgstr "ha convertito il lead in questa trattativa"
 
 #: crm/api/activities.py:48
 msgid "created this deal"
-msgstr ""
+msgstr "ha creato questa trattativa"
 
 #: crm/api/activities.py:209
 msgid "created this lead"
-msgstr ""
+msgstr "ha creato questo lead"
 
 #. Option for the 'Color' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Color' (Select) field in DocType 'CRM Lead Status'
@@ -11097,20 +11097,20 @@ msgstr "disattivato"
 
 #: frontend/src/components/ConditionsFilter/CFCondition.vue:231
 msgid "e.g. @gmail.com"
-msgstr ""
+msgstr "es. @gmail.com"
 
 #: frontend/src/components/ConditionsFilter/CFCondition.vue:232
 msgid "e.g. Open, Replied"
-msgstr ""
+msgstr "es. Aperto, Risposto"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:53
 msgid "e.g. mastodon\\\\.social/@\\\\w+"
-msgstr ""
+msgstr "es. mastodon\\\\.social/@\\\\w+"
 
 #. Option for the 'Service Provider' (Select) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:118
 msgid "exchangerate-api"
-msgstr ""
+msgstr "exchangerate-api"
 
 #. Option for the 'Service Provider' (Select) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:118
@@ -11121,12 +11121,12 @@ msgstr "exchangerate.host"
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:35
 msgid "facebook"
-msgstr ""
+msgstr "facebook"
 
 #. Option for the 'Service Provider' (Select) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:118
 msgid "fawazahmed-exchange-api"
-msgstr ""
+msgstr "fawazahmed-exchange-api"
 
 #: frontend/src/components/FieldLayoutEditor.vue:157
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:137
@@ -11141,13 +11141,13 @@ msgstr "campi"
 #. Option for the 'Service Provider' (Select) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:118
 msgid "frankfurter.app"
-msgstr ""
+msgstr "frankfurter.app"
 
 #. Option for the 'Source Key' (Select) field in DocType 'CRM Enrichment Field
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:35
 msgid "github"
-msgstr ""
+msgstr "github"
 
 #. Option for the 'Color' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Color' (Select) field in DocType 'CRM Lead Status'
@@ -11166,45 +11166,45 @@ msgstr "verde"
 #. Option for the 'Type' (Select) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:134
 msgid "group_by"
-msgstr ""
+msgstr "group_by"
 
 #: frontend/src/components/Activities/CallArea.vue:16
 msgid "has made a call"
-msgstr ""
+msgstr "ha effettuato una chiamata"
 
 #: frontend/src/components/Activities/CallArea.vue:15
 msgid "has reached out"
-msgstr ""
+msgstr "ha provato a contattarti"
 
 #: frontend/src/components/Settings/EmailAdd.vue:36
 #: frontend/src/components/Settings/EmailEdit.vue:25
 msgid "here"
-msgstr ""
+msgstr "qui"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:352
 msgid "https://example.com/thank-you"
-msgstr ""
+msgstr "https://example.com/thank-you"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:434
 msgid "iframe"
-msgstr ""
+msgstr "iframe"
 
 #: frontend/src/utils/index.js:178
 msgid "in 1 hour"
-msgstr ""
+msgstr "tra 1 ora"
 
 #: frontend/src/utils/index.js:174
 msgid "in 1 minute"
-msgstr ""
+msgstr "tra 1 minuto"
 
 #: frontend/src/utils/index.js:192
 msgid "in 1 year"
-msgstr ""
+msgstr "tra 1 anno"
 
 #: frontend/src/utils/index.js:143
 #, python-brace-format
 msgid "in {0} M"
-msgstr ""
+msgstr "tra {0} M"
 
 #: frontend/src/utils/index.js:139
 #, python-brace-format
@@ -11214,52 +11214,52 @@ msgstr "in {0} d"
 #: frontend/src/utils/index.js:186
 #, python-brace-format
 msgid "in {0} days"
-msgstr ""
+msgstr "tra {0} giorni"
 
 #: frontend/src/utils/index.js:133
 #, python-brace-format
 msgid "in {0} h"
-msgstr ""
+msgstr "tra {0} h"
 
 #: frontend/src/utils/index.js:180
 #, python-brace-format
 msgid "in {0} hours"
-msgstr ""
+msgstr "tra {0} ore"
 
 #: frontend/src/utils/index.js:131
 #, python-brace-format
 msgid "in {0} m"
-msgstr ""
+msgstr "tra {0} m"
 
 #: frontend/src/utils/index.js:176
 #, python-brace-format
 msgid "in {0} minutes"
-msgstr ""
+msgstr "tra {0} minuti"
 
 #: frontend/src/utils/index.js:190
 #, python-brace-format
 msgid "in {0} months"
-msgstr ""
+msgstr "tra {0} mesi"
 
 #: frontend/src/utils/index.js:141
 #, python-brace-format
 msgid "in {0} w"
-msgstr ""
+msgstr "tra {0} sett."
 
 #: frontend/src/utils/index.js:188
 #, python-brace-format
 msgid "in {0} weeks"
-msgstr ""
+msgstr "tra {0} settimane"
 
 #: frontend/src/utils/index.js:145
 #, python-brace-format
 msgid "in {0} y"
-msgstr ""
+msgstr "tra {0} a"
 
 #: frontend/src/utils/index.js:194
 #, python-brace-format
 msgid "in {0} years"
-msgstr ""
+msgstr "tra {0} anni"
 
 #. Option for the 'Source Key' (Select) field in DocType 'CRM Enrichment Field
 #. Mapping'
@@ -11283,7 +11283,7 @@ msgstr "elementi"
 
 #: frontend/src/components/Modals/AddExistingUserModal.vue:31
 msgid "john@doe.com"
-msgstr ""
+msgstr "mario@rossi.it"
 
 #: frontend/src/utils/index.js:172 frontend/src/utils/index.js:198
 msgid "just now"
@@ -11292,7 +11292,7 @@ msgstr "proprio adesso"
 #. Option for the 'Type' (Select) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:134
 msgid "kanban"
-msgstr ""
+msgstr "kanban"
 
 #: crm/api/doc.py:47 crm/api/doc.py:157 crm/api/doc.py:496
 msgid "label"
@@ -11311,7 +11311,7 @@ msgstr "opportunità"
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:35
 msgid "linkedin"
-msgstr ""
+msgstr "linkedin"
 
 #. Option for the 'Type' (Select) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:134
@@ -11327,21 +11327,21 @@ msgstr "logo"
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.py:84
 #, python-brace-format
 msgid "mentioned you in a note on {0}"
-msgstr ""
+msgstr "ti ha menzionato in una nota su {0}"
 
 #: crm/api/comment.py:41 frontend/src/components/Notifications.vue:59
 #: frontend/src/pages/MobileNotification.vue:50
 #, python-brace-format
 msgid "mentioned you in {0}"
-msgstr ""
+msgstr "ti ha menzionato in {0}"
 
 #: frontend/src/components/FieldLayoutEditor.vue:512
 msgid "next"
-msgstr ""
+msgstr "successiva"
 
 #: frontend/src/components/Activities/Activities.vue:241
 msgid "note updates from"
-msgstr ""
+msgstr "aggiornamenti della nota di"
 
 #: frontend/src/utils/index.js:129 frontend/src/utils/index.js:149
 msgid "now"
@@ -11349,12 +11349,12 @@ msgstr "ora"
 
 #: crm/api/activities.py:111 crm/api/activities.py:257
 msgid "old_value"
-msgstr ""
+msgstr "old_value"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowGraph.js:55
 #, python-brace-format
 msgid "on {0}"
-msgstr ""
+msgstr "il {0}"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowConditions.js:146
 msgid "or"
@@ -11376,27 +11376,27 @@ msgstr "rosa"
 
 #: frontend/src/components/Activities/Activities.vue:637
 msgid "pinned the note"
-msgstr ""
+msgstr "ha fissato la nota"
 
 #: frontend/src/components/FieldLayoutEditor.vue:512
 msgid "previous"
-msgstr ""
+msgstr "precedente"
 
 #. Option for the 'Source Key' (Select) field in DocType 'CRM Enrichment Field
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:35
 msgid "primary_email"
-msgstr ""
+msgstr "primary_email"
 
 #. Option for the 'Source Key' (Select) field in DocType 'CRM Enrichment Field
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:35
 msgid "primary_phone"
-msgstr ""
+msgstr "primary_phone"
 
 #: frontend/src/components/Activities/AttachmentArea.vue:100
 msgid "private"
-msgstr ""
+msgstr "privato"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:565
 msgid "product"
@@ -11408,7 +11408,7 @@ msgstr "prodotti"
 
 #: frontend/src/components/Activities/AttachmentArea.vue:100
 msgid "public"
-msgstr ""
+msgstr "pubblico"
 
 #. Option for the 'Color' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Color' (Select) field in DocType 'CRM Lead Status'
@@ -11420,7 +11420,7 @@ msgstr "viola"
 #: crm/api/whatsapp.py:165
 #, python-brace-format
 msgid "received a whatsapp message in {0}"
-msgstr ""
+msgstr "ha ricevuto un messaggio WhatsApp in {0}"
 
 #. Option for the 'Color' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Color' (Select) field in DocType 'CRM Lead Status'
@@ -11433,14 +11433,14 @@ msgstr "rosso"
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:35
 msgid "secondary_phone"
-msgstr ""
+msgstr "secondary_phone"
 
 #. Option for the 'Color' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Color' (Select) field in DocType 'CRM Lead Status'
 #: crm/fcrm/doctype/crm_deal_status/crm_deal_status.json:23
 #: crm/fcrm/doctype/crm_lead_status/crm_lead_status.json:22
 msgid "teal"
-msgstr ""
+msgstr "verde acqua"
 
 #: frontend/src/components/Activities/Activities.vue:382
 #: frontend/src/components/Activities/Activities.vue:445
@@ -11449,22 +11449,22 @@ msgstr "a"
 
 #: frontend/src/utils/index.js:137 frontend/src/utils/index.js:184
 msgid "tomorrow"
-msgstr ""
+msgstr "domani"
 
 #. Option for the 'Source Key' (Select) field in DocType 'CRM Enrichment Field
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:35
 msgid "twitter"
-msgstr ""
+msgstr "twitter"
 
 #. Option for the 'Kind' (Select) field in DocType 'CRM Product Sync Issue'
 #: crm/fcrm/doctype/crm_product_sync_issue/crm_product_sync_issue.json:29
 msgid "unlinked_orphan"
-msgstr ""
+msgstr "unlinked_orphan"
 
 #: frontend/src/components/Activities/Activities.vue:638
 msgid "unpinned the note"
-msgstr ""
+msgstr "ha rimosso la nota dai fissati"
 
 #: crm/api/activities.py:108 crm/api/activities.py:254
 msgid "value"
@@ -11475,12 +11475,12 @@ msgstr "valore"
 #: crm/fcrm/doctype/crm_deal_status/crm_deal_status.json:23
 #: crm/fcrm/doctype/crm_lead_status/crm_lead_status.json:22
 msgid "violet"
-msgstr ""
+msgstr "viola"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:192
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:276
 msgid "which are not compatible with this UI, you will need to recreate the conditions here if you want to manage and add new conditions from this UI."
-msgstr ""
+msgstr "che non sono compatibili con questa interfaccia: dovrai ricreare qui le condizioni se vuoi gestire e aggiungere nuove condizioni da questa interfaccia."
 
 #. Option for the 'Color' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Color' (Select) field in DocType 'CRM Lead Status'
@@ -11497,12 +11497,12 @@ msgstr "ieri"
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:35
 msgid "youtube"
-msgstr ""
+msgstr "youtube"
 
 #: frontend/src/components/Settings/Sla/utils.js:254
 #, python-brace-format
 msgid "{0} (Invalid time format)"
-msgstr ""
+msgstr "{0} (formato dell'ora non valido)"
 
 #: frontend/src/utils/index.js:162
 #, python-brace-format
@@ -11512,22 +11512,22 @@ msgstr "{0} mesi"
 #: crm/api/todo.py:64
 #, python-brace-format
 msgid "{0} assigned a {1} {2} to you"
-msgstr ""
+msgstr "{0} ti ha assegnato {1} {2}"
 
 #: crm/api/form.py:413
 #, python-brace-format
 msgid "{0} can't be collected by a form"
-msgstr ""
+msgstr "{0} non può essere raccolto da un modulo"
 
 #: crm/api/form.py:427
 #, python-brace-format
 msgid "{0} can't be set as a hidden field"
-msgstr ""
+msgstr "{0} non può essere impostato come campo nascosto"
 
 #: crm/api/form.py:408
 #, python-brace-format
 msgid "{0} can't be used as a layout break"
-msgstr ""
+msgstr "{0} non può essere usato come interruzione di layout"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowConditions.js:159
 #, python-brace-format
@@ -11557,12 +11557,12 @@ msgstr "{0} non contiene {1}"
 #: frontend/src/components/Controls/GeolocationControl.vue:121
 #, python-brace-format
 msgid "{0} feature"
-msgstr ""
+msgstr "{0} feature"
 
 #: frontend/src/components/Controls/GeolocationControl.vue:122
 #, python-brace-format
 msgid "{0} features"
-msgstr ""
+msgstr "{0} feature"
 
 #: frontend/src/utils/index.js:153
 #, python-brace-format
@@ -11572,12 +11572,12 @@ msgstr "{0} h"
 #: crm/automation/actions.py:235
 #, python-brace-format
 msgid "{0} has no email address"
-msgstr ""
+msgstr "{0} non ha un indirizzo e-mail"
 
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.py:48
 #, python-brace-format
 msgid "{0} has no field {1}"
-msgstr ""
+msgstr "{0} non ha il campo {1}"
 
 #: frontend/src/utils/index.js:206
 #, python-brace-format
@@ -11587,7 +11587,7 @@ msgstr "{0} ore fa"
 #: frontend/src/components/Controls/EmailMultiSelect.vue:132
 #, python-brace-format
 msgid "{0} is an Invalid Value"
-msgstr ""
+msgstr "{0} non è un valore valido"
 
 #: frontend/src/components/EmailEditor.vue:38
 #: frontend/src/components/EmailEditor.vue:74
@@ -11595,22 +11595,22 @@ msgstr ""
 #: frontend/src/components/Modals/AddExistingUserModal.vue:39
 #, python-brace-format
 msgid "{0} is an invalid email address"
-msgstr ""
+msgstr "{0} non è un indirizzo e-mail valido"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowConditions.js:168
 #, python-brace-format
 msgid "{0} is empty"
-msgstr ""
+msgstr "{0} è vuoto"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowConditions.js:158
 #, python-brace-format
 msgid "{0} is none of {1}"
-msgstr ""
+msgstr "{0} non è nessuno tra {1}"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowConditions.js:156
 #, python-brace-format
 msgid "{0} is not {1}"
-msgstr ""
+msgstr "{0} non è {1}"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowConditions.js:157
 #, python-brace-format
@@ -11627,7 +11627,7 @@ msgstr "{0} è obbligatorio"
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.py:73
 #, python-brace-format
 msgid "{0} is required for {1} rules"
-msgstr ""
+msgstr "{0} è obbligatorio per le regole {1}"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowConditions.js:167
 #, python-brace-format
@@ -11642,7 +11642,7 @@ msgstr "{0} è {1}"
 #: crm/api/form.py:276
 #, python-brace-format
 msgid "{0} isn't a linkable field on a CRM form."
-msgstr ""
+msgstr "{0} non è un campo collegabile in un modulo CRM."
 
 #: frontend/src/utils/index.js:151
 #, python-brace-format
@@ -11662,17 +11662,17 @@ msgstr "{0} mesi fa"
 #: crm/automation/actions.py:31
 #, python-brace-format
 msgid "{0} must act on {1}, not {2}"
-msgstr ""
+msgstr "{0} deve agire su {1}, non su {2}"
 
 #: frontend/src/components/Settings/WhatsAppTemplateList.vue:166
 #, python-brace-format
 msgid "{0} new, {1} updated"
-msgstr ""
+msgstr "{0} nuovi, {1} aggiornati"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:569
 #, python-brace-format
 msgid "{0} not yet synced"
-msgstr ""
+msgstr "{0} non ancora sincronizzati"
 
 #: frontend/src/components/GroupSummaryTable.vue:50
 #, python-brace-format
@@ -11682,7 +11682,7 @@ msgstr "{0} di {1}"
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTrialRun.vue:46
 #, python-brace-format
 msgid "{0} of {1} steps ran"
-msgstr ""
+msgstr "{0} passaggi su {1} eseguiti"
 
 #: frontend/src/components/CommandPalette/useCRMCommands.js:244
 #, python-brace-format
@@ -11692,22 +11692,22 @@ msgstr "{0} in ritardo"
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:176
 #, python-brace-format
 msgid "{0} set as default account"
-msgstr ""
+msgstr "{0} impostato come account predefinito"
 
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:235
 #, python-brace-format
 msgid "{0} set to Inactive"
-msgstr ""
+msgstr "{0} impostato come inattivo"
 
 #: frontend/src/components/EmailEditor.vue:121
 #, python-brace-format
 msgid "{0} unsubscribed from emails for this record, so they won't receive this email."
-msgstr ""
+msgstr "{0} ha annullato l'iscrizione alle e-mail per questo record, quindi non riceverà questa e-mail."
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:511
 #, python-brace-format
 msgid "{0} users added to hierarchy"
-msgstr ""
+msgstr "{0} utenti aggiunti alla gerarchia"
 
 #: frontend/src/utils/index.js:160
 #, python-brace-format
@@ -11732,29 +11732,29 @@ msgstr "{0} anni fa"
 #: frontend/src/components/Questionnaire.vue:100
 #, python-brace-format, python-format
 msgid "{0}% complete"
-msgstr ""
+msgstr "{0}% completato"
 
 #: frontend/src/utils/scriptHelpers.js:43
 msgid "⚠️ Avoid using \"trigger\" as a field name — it conflicts with the built-in trigger() method."
-msgstr ""
+msgstr "⚠️ Evita di usare \"trigger\" come nome di campo: è in conflitto con il metodo integrato trigger()."
 
 #: frontend/src/utils/scriptHelpers.js:55
 #, python-brace-format
 msgid "⚠️ Method \"{0}\" not found in class."
-msgstr ""
+msgstr "⚠️ Metodo \"{0}\" non trovato nella classe."
 
 #: frontend/src/data/script.js:117
 #, python-brace-format
 msgid "⚠️ No class found for doctype: {0}, it is mandatory to have a class for the parent doctype. it can be empty, but it should be present."
-msgstr ""
+msgstr "⚠️ Nessuna classe trovata per il doctype: {0}. È obbligatorio avere una classe per il doctype padre; può essere vuota, ma deve essere presente."
 
 #: frontend/src/data/script.js:250
 #, python-brace-format
 msgid "⚠️ No data found for parent field: {0}"
-msgstr ""
+msgstr "⚠️ Nessun dato trovato per il campo padre: {0}"
 
 #: frontend/src/data/script.js:258
 #, python-brace-format
 msgid "⚠️ No row found for idx: {0} in parent field: {1}"
-msgstr ""
+msgstr "⚠️ Nessuna riga trovata per idx: {0} nel campo padre: {1}"
 
