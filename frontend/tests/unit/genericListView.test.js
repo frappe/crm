@@ -1,5 +1,4 @@
 import {
-  createListMemory,
   getBareLikeCondition,
   getCrmColumns,
   getExtraFields,
@@ -311,19 +310,6 @@ describe('generic list requests', () => {
     const error = new Error('boom')
     const fetch = getLatestOnlyFetcher(() => Promise.reject(error))
     await expect(fetch({})).rejects.toBe(error)
-  })
-})
-
-describe('generic list memory', () => {
-  it('keeps the newest entries up to its limit', () => {
-    const memory = createListMemory(2)
-    memory.set('a', 1)
-    memory.set('b', 2)
-    memory.set('a', 3)
-    memory.set('c', 4)
-    expect(memory.get('a')).toBe(3)
-    expect(memory.get('b')).toBeNull()
-    expect(memory.get('c')).toBe(4)
   })
 })
 

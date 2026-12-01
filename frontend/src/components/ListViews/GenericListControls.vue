@@ -71,7 +71,7 @@ const { doctype, conditions, sort, settings } = props.view
 const isKanban = props.viewType === 'kanban'
 // the server picks the sort when the view has none, so it is known once rows load
 const isSortKnown = computed(
-  () => !!sort.value.length || !!props.view.resource.data,
+  () => !!sort.value.length || !!props.view.data.value,
 )
 const { setSettings: setKanbanSettings } = useGenericKanbanActions(props.view)
 

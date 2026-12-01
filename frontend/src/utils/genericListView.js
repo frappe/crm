@@ -242,19 +242,6 @@ export function getLatestOnlyFetcher(fetcher) {
   }
 }
 
-/** The last answer of each list view this session, at most `limit`, oldest dropped first. */
-export function createListMemory(limit = 20) {
-  const entries = new Map()
-  return {
-    get: (key) => entries.get(key) || null,
-    set(key, entry) {
-      entries.delete(key)
-      entries.set(key, entry)
-      if (entries.size > limit) entries.delete(entries.keys().next().value)
-    },
-  }
-}
-
 /** A saved quick filter set as QuickFilter's fields; undefined leaves QuickFilter's own default. */
 export function getQuickFilterFields(json, fields = [], doctype) {
   const fieldnames = parseJson(json)

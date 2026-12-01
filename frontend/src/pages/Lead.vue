@@ -319,6 +319,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
 import { showActivitiesTab } from '@/utils/activitiesTab'
+import { useStorage } from '@vueuse/core'
 import { useUnsavedChangesWarning } from '@/composables/useUnsavedChangesWarning'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 
@@ -645,7 +646,10 @@ const tabs = computed(() => {
   return tabOptions.filter((tab) => (tab.condition ? tab.condition() : true))
 })
 
-const { activeTab, changeTabTo } = useActiveTabManager(tabs, 'lastLeadTab')
+const { activeTab, changeTabTo } = useActiveTabManager(
+  tabs,
+  useStorage('lastLeadTab', ''),
+)
 
 const sections = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',

@@ -119,7 +119,7 @@
         :columns="view.settings.columns || []"
         :rows="viewType === 'group_by' ? [] : records"
         :groups="groups"
-        :loading="view.loading.value || (!isLoaded && !view.resource.error)"
+        :loading="view.loading.value || (!isLoaded && !view.error.value)"
         :cellOptions="cellOptions"
         :scriptColumns="script.columns"
         :rowActions="script.rowActions"
@@ -297,14 +297,14 @@ usePageMeta(() => ({
 }))
 
 // the last response, of either view type: records or columns, totals, titles, permissions
-const response = computed(() => view.resource.data || {})
+const response = computed(() => view.data.value || {})
 const records = computed(() => response.value.records || [])
 const permissions = computed(() => response.value.permissions || {})
-const isLoaded = computed(() => !!view.resource.data)
+const isLoaded = computed(() => !!view.data.value)
 // the view loads only after the meta, so a failed meta load shows here
 const metaError = computed(() => meta?.meta.error)
 const isNotPermitted = computed(() =>
-  [view.resource.error, metaError.value].some(
+  [view.error.value, metaError.value].some(
     (error) => error?.exc_type === 'PermissionError',
   ),
 )
