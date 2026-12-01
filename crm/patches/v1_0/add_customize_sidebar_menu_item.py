@@ -12,9 +12,15 @@ def execute():
 	if not rows or any(row.name1 == "customize_sidebar" for row in rows):
 		return
 
-	item = next(
-		item for item in frappe.get_hooks("standard_dropdown_items") if item["name1"] == "customize_sidebar"
-	)
+	hook_items = {item["name1"]: item for item in frappe.get_hooks("standard_dropdown_items")}
+	# A released site has About at the top level, and `after_migrate`, which moves it into
+	# Help, runs after patches. Move it here, or the save fails the submenu check.
+	for row in rows:
+		if row.is_standard and row.name1 in hook_items:
+			row.parent_submenu = hook_items[row.name1].get("parent_submenu") or ""
+
 	after = next((row for row in rows if row.is_standard and row.name1 == "settings"), None)
-	settings.append("dropdown_items", item, rows.index(after) + 1 if after else len(rows))
+	settings.append(
+		"dropdown_items", hook_items["customize_sidebar"], rows.index(after) + 1 if after else len(rows)
+	)
 	settings.save()
