@@ -1,9 +1,16 @@
 <template>
   <span v-if="people.length" class="flex min-w-0 items-center gap-1">
     <span class="isolate flex shrink-0 -space-x-1.5">
-      <Tooltip v-for="person in visible" :key="person.id" :text="person.name">
-        <Avatar
-          class="ring-2 ring-outline-base transition hover:z-10 hover:scale-110"
+      <!-- each avatar sits above the next, so its status dot stays in view -->
+      <Tooltip
+        v-for="(person, index) in visible"
+        :key="person.id"
+        :text="person.name"
+      >
+        <UserAvatar
+          class="ring-2 ring-outline-base transition hover:!z-10 hover:scale-110"
+          :style="{ zIndex: visible.length - index }"
+          :user="person.id"
           :label="person.name"
           :image="person.image"
           size="sm"
@@ -11,7 +18,7 @@
       </Tooltip>
       <span
         v-if="overflow"
-        class="z-10 grid size-5 place-items-center rounded-full bg-surface-gray-3 text-xs font-medium text-ink-gray-7"
+        class="grid size-5 place-items-center rounded-full bg-surface-gray-3 text-xs font-medium text-ink-gray-7"
       >
         +{{ overflow }}
       </span>
@@ -24,8 +31,9 @@
 </template>
 
 <script setup>
+import UserAvatar from '@/components/UserAvatar.vue'
 import { usersStore } from '@/stores/users'
-import { Avatar, Tooltip } from 'frappe-ui'
+import { Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
 const MAX_AVATARS = 3
