@@ -5,16 +5,24 @@
   </span>
   <span v-else class="flex min-w-0 items-center gap-1.5">
     <span class="isolate flex shrink-0 -space-x-1.5">
-      <Tooltip v-for="person in visible" :key="person.id" :text="person.name">
+      <!-- each avatar sits above the next, so its status dot stays in view -->
+      <Tooltip
+        v-for="(person, index) in visible"
+        :key="person.id"
+        :text="person.name"
+      >
         <span
           v-if="person.icon"
-          class="grid size-5 place-items-center rounded-full bg-surface-gray-3 text-ink-gray-7 ring-2 ring-outline-base"
+          class="relative grid size-5 place-items-center rounded-full bg-surface-gray-3 text-ink-gray-7 ring-2 ring-outline-base"
+          :style="{ zIndex: visible.length - index }"
         >
           <span class="size-3" :class="person.icon" aria-hidden="true" />
         </span>
-        <Avatar
+        <UserAvatar
           v-else
           class="ring-2 ring-outline-base"
+          :style="{ zIndex: visible.length - index }"
+          :user="person.id"
           :label="person.name"
           :image="person.image"
           size="sm"
@@ -22,7 +30,7 @@
       </Tooltip>
       <span
         v-if="overflow"
-        class="z-10 grid size-5 place-items-center rounded-full bg-surface-gray-3 text-xs font-medium text-ink-gray-7 ring-2 ring-outline-base"
+        class="grid size-5 place-items-center rounded-full bg-surface-gray-3 text-xs font-medium text-ink-gray-7 ring-2 ring-outline-base"
       >
         +{{ overflow }}
       </span>
@@ -34,7 +42,8 @@
 </template>
 
 <script setup>
-import { Avatar, Tooltip } from 'frappe-ui'
+import UserAvatar from '@/components/UserAvatar.vue'
+import { Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
 const MAX_AVATARS = 3

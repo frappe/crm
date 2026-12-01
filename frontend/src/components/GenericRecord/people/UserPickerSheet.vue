@@ -28,7 +28,12 @@
         :aria-pressed="picked.includes(option.value)"
         @click="toggle(option.value)"
       >
-        <Avatar :label="option.avatarLabel" :image="option.image" size="md" />
+        <UserAvatar
+          :user="option.value"
+          :label="option.avatarLabel"
+          :image="option.image"
+          size="md"
+        />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="truncate text-p-base text-ink-gray-8">
             {{ option.label }}
@@ -66,9 +71,10 @@
 </template>
 
 <script setup>
+import UserAvatar from '@/components/UserAvatar.vue'
 import { useBackClose } from '@/composables/phone'
 import { useUserSearch } from '@/composables/recordPeople'
-import { Avatar, BottomSheet, Button, TextInput } from 'frappe-ui'
+import { BottomSheet, Button, TextInput } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 
 const props = defineProps({

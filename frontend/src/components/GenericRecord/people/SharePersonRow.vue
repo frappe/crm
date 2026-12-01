@@ -1,7 +1,7 @@
 <!-- One person a record is shared with: who they are, and one menu for their level, resharing and removal. -->
 <template>
   <div class="flex min-h-11 items-center gap-2.5">
-    <Avatar :label="user.full_name" :image="user.user_image" size="lg" />
+    <UserAvatar :user="person.user" size="lg" />
     <span class="flex min-w-0 flex-1 flex-col">
       <span class="flex min-w-0 items-center gap-1.5">
         <span class="truncate text-base text-ink-gray-8">
@@ -27,10 +27,11 @@
 </template>
 
 <script setup>
+import UserAvatar from '@/components/UserAvatar.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import { usersStore } from '@/stores/users'
 import { getLevelDescription, getLevelLabel } from '@/utils/recordPeople'
-import { Avatar, Badge, Button } from 'frappe-ui'
+import { Badge, Button } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({

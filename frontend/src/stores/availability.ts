@@ -40,7 +40,7 @@ const dotColors: Record<string, string> = {
 
 export const availabilityStore = defineStore('crm-availability', () => {
   const session = sessionStore()
-  const { users, getUser } = usersStore()
+  const { users, getUser, isCrmUser } = usersStore()
   const { $socket } = globalStore()
 
   const statuses = createListResource({
@@ -75,6 +75,12 @@ export const availabilityStore = defineStore('crm-availability', () => {
 
   function dotColor(status?: AvailabilityStatus): string {
     return dotColors[status?.color || ''] || 'bg-surface-gray-6'
+  }
+
+  // contacts and other non-CRM emails also get avatars, they have no status
+  function crmUserStatus(user?: string): AvailabilityStatus | undefined {
+    if (user && !isCrmUser(getUser(user).name)) return undefined
+    return userStatus(user)
   }
 
   const myStatus = computed(() => userStatus()?.name || '')
@@ -136,6 +142,7 @@ export const availabilityStore = defineStore('crm-availability', () => {
     myStatus,
     getStatus,
     userStatus,
+    crmUserStatus,
     dotColor,
     setMyStatus,
   }

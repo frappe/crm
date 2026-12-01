@@ -33,7 +33,8 @@
               </template>
               <template #footer />
               <template #item-prefix="{ item }">
-                <Avatar
+                <UserAvatar
+                  :user="item.value"
                   :label="item.avatarLabel"
                   :image="item.image"
                   size="sm"
@@ -144,6 +145,7 @@
 </template>
 
 <script setup>
+import UserAvatar from '@/components/UserAvatar.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import SharePersonRow from '@/components/GenericRecord/people/SharePersonRow.vue'
 import ShareAddField from '@/components/GenericRecord/people/ShareAddField.vue'
@@ -157,7 +159,7 @@ import {
   getLevelLabel,
   SHARE_LEVELS,
 } from '@/utils/recordPeople'
-import { Avatar, Button, Checkbox, MultiSelect } from 'frappe-ui'
+import { Button, Checkbox, MultiSelect } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 
 const props = defineProps({
