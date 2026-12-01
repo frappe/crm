@@ -9109,28 +9109,28 @@ msgstr "Semplice espressione Python, ad esempio: doc.status == 'Open' and doc.le
 #: frontend/src/components/AssignTo.vue:82
 #, python-brace-format
 msgid "Since you removed {0} from the assignee, the {0} has also been removed."
-msgstr ""
+msgstr "Poiché hai rimosso {0} dagli assegnatari, anche {0} è stato rimosso."
 
 #: frontend/src/components/AssignTo.vue:75
 #, python-brace-format
 msgid "Since you removed {0} from the assignee, the {0} has been changed to the next available assignee {1}."
-msgstr ""
+msgstr "Poiché hai rimosso {0} dagli assegnatari, {0} è stato cambiato con il prossimo assegnatario disponibile {1}."
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:66
 msgid "Site URL"
-msgstr ""
+msgstr "URL del sito"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:764
 msgid "Site URL is required"
-msgstr ""
+msgstr "L'URL del sito è obbligatorio"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:747
 msgid "Site connection validated"
-msgstr ""
+msgstr "Connessione al sito validata"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:477
 msgid "Sites where this form may be embedded, one per line. Browsers block the iframe on any site not listed here."
-msgstr ""
+msgstr "Siti in cui questo modulo può essere incorporato, uno per riga. I browser bloccano l'iframe su qualsiasi sito non elencato qui."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTrialRun.vue:18
 msgid "Skip"
@@ -9140,54 +9140,54 @@ msgstr "Salta"
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:133
 msgid "Skip Patterns"
-msgstr ""
+msgstr "Pattern da saltare"
 
 #: frontend/src/components/Questionnaire.vue:105
 msgid "Skip for now"
-msgstr ""
+msgstr "Salta per ora"
 
 #. Option for the 'Rule Type' (Select) field in DocType 'CRM Enrichment Rule'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.json:37
 msgid "Social"
-msgstr ""
+msgstr "Social"
 
 #. Label of the social_profiles (Small Text) field in DocType 'CRM Enrichment
 #. Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:153
 msgid "Social Profiles"
-msgstr ""
+msgstr "Profili social"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:10
 msgid "Social profile rules"
-msgstr ""
+msgstr "Regole dei profili social"
 
 #: frontend/src/components/Settings/Enrichment/EnrichmentSettings.vue:244
 msgid "Some changes could not be saved"
-msgstr ""
+msgstr "Non è stato possibile salvare alcune modifiche"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:432
 msgid "Some error occurred while creating SLA policy"
-msgstr ""
+msgstr "Si è verificato un errore durante la creazione della policy SLA"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:478
 msgid "Some error occurred while renaming SLA policy"
-msgstr ""
+msgstr "Si è verificato un errore durante la ridenominazione della policy SLA"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:746
 msgid "Some error occurred while renaming assignment rule"
-msgstr ""
+msgstr "Si è verificato un errore durante la ridenominazione della regola di assegnazione"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:469
 msgid "Some error occurred while updating SLA policy"
-msgstr ""
+msgstr "Si è verificato un errore durante l'aggiornamento della policy SLA"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:731
 msgid "Some error occurred while updating assignment rule"
-msgstr ""
+msgstr "Si è verificato un errore durante l'aggiornamento della regola di assegnazione"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:516
 msgid "Some users could not be added"
-msgstr ""
+msgstr "Non è stato possibile aggiungere alcuni utenti"
 
 #: frontend/src/components/Settings/Users.vue:269
 #: frontend/src/components/Settings/Users.vue:282
@@ -9196,12 +9196,12 @@ msgstr "Qualcosa è andato storto"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyList.vue:266
 msgid "Something went wrong, try again later"
-msgstr ""
+msgstr "Qualcosa è andato storto, riprova più tardi"
 
 #: frontend/src/components/SortBy.vue:10 frontend/src/components/SortBy.vue:24
 #: frontend/src/components/SortBy.vue:223
 msgid "Sort"
-msgstr ""
+msgstr "Ordina"
 
 #. Label of the source (Link) field in DocType 'CRM Deal'
 #. Label of the source (Link) field in DocType 'CRM Lead'
@@ -9218,7 +9218,7 @@ msgstr "Sorgente"
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:34
 msgid "Source Key"
-msgstr ""
+msgstr "Chiave di origine"
 
 #. Label of the source_name (Data) field in DocType 'CRM Lead Source'
 #: crm/fcrm/doctype/crm_lead_source/crm_lead_source.json:20
@@ -9233,15 +9233,15 @@ msgstr "Tipo di origine"
 #. Label of the source_website (Data) field in DocType 'CRM Enrichment Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:71
 msgid "Source Website"
-msgstr ""
+msgstr "Sito web di origine"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:159
 msgid "Source disabled successfully"
-msgstr ""
+msgstr "Sorgente disabilitata con successo"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:158
 msgid "Source enabled successfully"
-msgstr ""
+msgstr "Sorgente abilitata con successo"
 
 #: crm/api/dashboard.py:79
 #: frontend/src/components/Dashboard/DashboardItem.vue:21
@@ -9251,19 +9251,19 @@ msgstr "Separatore"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowBlocks.js:13
 msgid "Split the run into two arms on a condition."
-msgstr ""
+msgstr "Divide l'esecuzione in due rami in base a una condizione."
 
 #: frontend/src/pages/PersonaForm.vue:65
 msgid "Spreadsheets"
-msgstr ""
+msgstr "Fogli di calcolo"
 
 #: crm/api/dashboard.py:908 crm/api/dashboard.py:966
 msgid "Stage"
-msgstr ""
+msgstr "Fase"
 
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.js:15
 msgid "Standard Form Scripts can not be modified, duplicate the Form Script instead."
-msgstr ""
+msgstr "Gli script modulo standard non possono essere modificati, duplica invece lo script modulo."
 
 #. Label of the standard_rate (Currency) field in DocType 'CRM Product'
 #: crm/fcrm/doctype/crm_product/crm_product.json:67
@@ -9272,7 +9272,7 @@ msgstr "Prezzo di vendita standard"
 
 #: frontend/src/components/ViewControls.vue:881
 msgid "Standard Views"
-msgstr ""
+msgstr "Viste standard"
 
 #. Label of the start_date (Date) field in DocType 'CRM Service Level
 #. Agreement'
@@ -9295,52 +9295,52 @@ msgstr "Ora di inizio"
 
 #: frontend/src/components/Activities/Activities.vue:935
 msgid "Start a conversation now!"
-msgstr ""
+msgstr "Avvia ora una conversazione!"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:48
 msgid "Start a run just after a record is deleted."
-msgstr ""
+msgstr "Avvia un'esecuzione subito dopo l'eliminazione di un record."
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:55
 msgid "Start a run when a submittable record is submitted."
-msgstr ""
+msgstr "Avvia un'esecuzione quando viene inviato un record inviabile."
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:62
 msgid "Start a run when a submitted record is cancelled."
-msgstr ""
+msgstr "Avvia un'esecuzione quando viene annullato un record inviato."
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:27
 msgid "Start a run whenever a new record is created."
-msgstr ""
+msgstr "Avvia un'esecuzione ogni volta che viene creato un nuovo record."
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:34
 msgid "Start a run whenever an existing record is saved."
-msgstr ""
+msgstr "Avvia un'esecuzione ogni volta che viene salvato un record esistente."
 
 #: frontend/src/components/Settings/Sla/utils.js:160
 msgid "Start date cannot be after end date"
-msgstr ""
+msgstr "La data di inizio non può essere successiva alla data di fine"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowGraph.js:53
 msgid "Start from scratch"
-msgstr ""
+msgstr "Parti da zero"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTrialRun.vue:23
 msgid "Start test run"
-msgstr ""
+msgstr "Avvia esecuzione di prova"
 
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:186
 msgid "Start time is required"
-msgstr ""
+msgstr "L'ora di inizio è obbligatoria"
 
 #: frontend/src/pages/Welcome.vue:21
 msgid "Start with sample 10 leads"
-msgstr ""
+msgstr "Inizia con 10 lead di esempio"
 
 #. Label of the started_on (Datetime) field in DocType 'CRM Enrichment Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:82
 msgid "Started On"
-msgstr ""
+msgstr "Avviato il"
 
 #. Label of the status (Select) field in DocType 'CRM Enrichment Run'
 #. Label of the status (Select) field in DocType 'CRM Call Log'
@@ -9375,12 +9375,12 @@ msgstr "Stato"
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:278
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:331
 msgid "Status Change Log"
-msgstr ""
+msgstr "Registro cambi di stato"
 
 #: frontend/src/components/Modals/DealModal.vue:214
 #: frontend/src/components/Modals/LeadModal.vue:157
 msgid "Status is required"
-msgstr ""
+msgstr "Lo stato è obbligatorio"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationInspector.vue:155
 msgid "Step"
@@ -9388,16 +9388,16 @@ msgstr "Fase"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:7
 msgid "Step Type"
-msgstr ""
+msgstr "Tipo di passaggio"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:150
 msgid "Step name"
-msgstr ""
+msgstr "Nome del passaggio"
 
 #: frontend/src/components/Questionnaire.vue:99
 #, python-brace-format
 msgid "Step {0} of {1}"
-msgstr ""
+msgstr "Passaggio {0} di {1}"
 
 #. Label of the subdomain (Data) field in DocType 'CRM Exotel Settings'
 #: crm/fcrm/doctype/crm_exotel_settings/crm_exotel_settings.json:92
@@ -9414,12 +9414,12 @@ msgstr "Oggetto"
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:146
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:159
 msgid "Subject is required"
-msgstr ""
+msgstr "L'oggetto è obbligatorio"
 
 #: frontend/src/components/Modals/EmailTemplateSelectorModal.vue:37
 #, python-brace-format
 msgid "Subject: {0}"
-msgstr ""
+msgstr "Oggetto: {0}"
 
 #: crm/api/form.py:356
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:649
@@ -9434,19 +9434,19 @@ msgstr "Etichetta del pulsante Invia"
 #. Priority'
 #: crm/domain_enrichment/doctype/crm_enrichment_link_priority/crm_enrichment_link_priority.json:14
 msgid "Substring matched against a candidate URL/anchor to prioritise crawling it (e.g. \"about\", \"team\", \"contact\")."
-msgstr ""
+msgstr "Sottostringa confrontata con l'URL/il testo di un link candidato per dare priorità alla sua scansione (ad es. \"about\", \"team\", \"contact\")."
 
 #. Description of the 'Pattern' (Data) field in DocType 'CRM Enrichment Skip
 #. Pattern'
 #: crm/domain_enrichment/doctype/crm_enrichment_skip_pattern/crm_enrichment_skip_pattern.json:13
 msgid "Substring; a candidate URL containing it is skipped during the crawl (e.g. \"/blog/\", \".pdf\", \"?\")."
-msgstr ""
+msgstr "Sottostringa: un URL candidato che la contiene viene saltato durante la scansione (ad es. \"/blog/\", \".pdf\", \"?\")."
 
 #. Description of the 'Skip Patterns' (Table) field in DocType 'CRM Enrichment
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:130
 msgid "Substrings that exclude a candidate link from the crawl."
-msgstr ""
+msgstr "Sottostringhe che escludono un link candidato dalla scansione."
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:342
 msgid "Success message"
@@ -9467,7 +9467,7 @@ msgstr "Domenica"
 
 #: frontend/src/components/Settings/emailConfig.js:16
 msgid "Support / Sales"
-msgstr ""
+msgstr "Supporto / Vendite"
 
 #: frontend/src/components/FilesUploader/FilesUploader.vue:40
 msgid "Switch Camera"
@@ -9475,16 +9475,16 @@ msgstr "Cambia Fotocamera"
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:26
 msgid "Switch between light, dark, or system theme"
-msgstr ""
+msgstr "Passa tra tema chiaro, scuro o di sistema"
 
 #: frontend/src/components/Settings/Profile/UserEmailSettings.vue:58
 msgid "Switch between outgoing email accounts when sending emails"
-msgstr ""
+msgstr "Passa da un account e-mail in uscita all'altro quando invii e-mail"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1382
 #, python-brace-format
 msgid "Switching to {0} will remove {1} field(s) that don't exist on {0}. This can't be undone."
-msgstr ""
+msgstr "Passando a {0} verranno rimossi {1} campi che non esistono in {0}. L'operazione non può essere annullata."
 
 #: frontend/src/components/Settings/WhatsAppTemplateList.vue:29
 msgid "Sync"
@@ -9499,11 +9499,11 @@ msgstr "Sincronizza ora"
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.js:16
 #, python-brace-format
 msgid "Sync Successful, CRM Lead: {0}!"
-msgstr ""
+msgstr "Sincronizzazione riuscita, Lead CRM: {0}!"
 
 #: frontend/src/components/Settings/WhatsAppTemplateList.vue:169
 msgid "Sync failed"
-msgstr ""
+msgstr "Sincronizzazione non riuscita"
 
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:132
 msgid "Sync successful!"
@@ -9511,12 +9511,12 @@ msgstr "Sincronizzazione riuscita!"
 
 #: frontend/src/pages/Welcome.vue:32
 msgid "Sync your Contacts, Email and Calendars"
-msgstr ""
+msgstr "Sincronizza contatti, e-mail e calendari"
 
 #. Option for the 'Type' (Select) field in DocType 'Failed Lead Sync Log'
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.json:24
 msgid "Synced"
-msgstr ""
+msgstr "Sincronizzato"
 
 #. Label of the syncing_tab (Tab Break) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:373
@@ -9525,7 +9525,7 @@ msgstr "Sincronizzazione in corso"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:389
 msgid "Syncing started in background"
-msgstr ""
+msgstr "Sincronizzazione avviata in background"
 
 #: frontend/src/components/Settings/ThemeSwitcher.vue:170
 msgid "System"
@@ -9533,11 +9533,11 @@ msgstr "Sistema"
 
 #: frontend/src/components/Settings/Settings.vue:129
 msgid "System Configuration"
-msgstr ""
+msgstr "Configurazione di sistema"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:6
 msgid "System Defaults"
-msgstr ""
+msgstr "Impostazioni predefinite di sistema"
 
 #. Name of a role
 #. Option for the 'Role' (Select) field in DocType 'CRM Invitation'
@@ -9584,38 +9584,38 @@ msgstr "Amministratore di Sistema"
 
 #: frontend/src/components/EmailEditor.vue:30
 msgid "TO"
-msgstr ""
+msgstr "A"
 
 #: frontend/src/components/Controls/TableMultiselectInput.vue:93
 msgid "Table MultiSelect requires a Table with at least one Link field"
-msgstr ""
+msgstr "Table MultiSelect richiede una tabella con almeno un campo Link"
 
 #: frontend/src/components/Telephony/ExotelCallUI.vue:145
 msgid "Take a note..."
-msgstr ""
+msgstr "Scrivi una nota..."
 
 #. Label of the target_doctype (Link) field in DocType 'CRM Enrichment Field
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:47
 msgid "Target Doctype"
-msgstr ""
+msgstr "Doctype di destinazione"
 
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.py:46
 #, python-brace-format
 msgid "Target Doctype must be one of: {0}"
-msgstr ""
+msgstr "Il doctype di destinazione deve essere uno tra: {0}"
 
 #. Label of the target_fieldname (Data) field in DocType 'CRM Enrichment Field
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:56
 msgid "Target Fieldname"
-msgstr ""
+msgstr "Nome campo di destinazione"
 
 #. Label of the target_value (Data) field in DocType 'CRM Enrichment Rule'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.json:56
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.py:72
 msgid "Target Value"
-msgstr ""
+msgstr "Valore di destinazione"
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:37
@@ -9628,40 +9628,40 @@ msgstr "Attività"
 #: frontend/src/pages/Deal.vue:791 frontend/src/pages/Lead.vue:596
 #: frontend/src/pages/MobileDeal.vue:489 frontend/src/pages/MobileLead.vue:335
 msgid "Tasks"
-msgstr ""
+msgstr "Attività"
 
 #: frontend/src/pages/Tasks.vue:189
 msgid "Tasks are to-dos for you and your team, like a follow-up call or sending a quote. Add them here or from a lead or deal."
-msgstr ""
+msgstr "Le attività sono cose da fare per te e il tuo team, come una chiamata di follow-up o l'invio di un preventivo. Aggiungile qui o da un lead o una trattativa."
 
 #: frontend/src/components/Settings/Settings.vue:240
 msgid "Telephony"
-msgstr ""
+msgstr "Telefonia"
 
 #. Label of the telephony_medium (Select) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:153
 msgid "Telephony Medium"
-msgstr ""
+msgstr "Mezzo di telefonia"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:9
 msgid "Telephony Settings"
-msgstr ""
+msgstr "Impostazioni di telefonia"
 
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:82
 msgid "Template Name"
-msgstr ""
+msgstr "Nome del modello"
 
 #: frontend/src/components/Settings/WhatsAppTemplatePage.vue:93
 msgid "Template created and sent to Meta for review"
-msgstr ""
+msgstr "Modello creato e inviato a Meta per la revisione"
 
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:176
 msgid "Template created successfully"
-msgstr ""
+msgstr "Modello creato con successo"
 
 #: frontend/src/components/Settings/WhatsAppTemplateList.vue:178
 msgid "Template deleted"
-msgstr ""
+msgstr "Modello eliminato"
 
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:214
 msgid "Template deleted successfully"
@@ -9669,23 +9669,23 @@ msgstr "Modello eliminato correttamente"
 
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:197
 msgid "Template disabled successfully"
-msgstr ""
+msgstr "Modello disabilitato con successo"
 
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:196
 msgid "Template enabled successfully"
-msgstr ""
+msgstr "Modello abilitato con successo"
 
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:230
 msgid "Template renamed successfully"
-msgstr ""
+msgstr "Modello rinominato con successo"
 
 #: frontend/src/components/Settings/WhatsAppTemplatePage.vue:96
 msgid "Template updated"
-msgstr ""
+msgstr "Modello aggiornato"
 
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:195
 msgid "Template updated successfully"
-msgstr ""
+msgstr "Modello aggiornato con successo"
 
 #: frontend/src/components/Settings/Settings.vue:188
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:115
@@ -9695,12 +9695,12 @@ msgstr "Modelli"
 
 #: frontend/src/components/Settings/WhatsAppSettings.vue:31
 msgid "Templates, accounts and the Meta Cloud API connection."
-msgstr ""
+msgstr "Modelli, account e connessione all'API Meta Cloud."
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:70
 msgid "Territories"
-msgstr ""
+msgstr "Territori"
 
 #. Label of the territory (Link) field in DocType 'CRM Deal'
 #. Label of the territory (Link) field in DocType 'CRM Lead'
@@ -9723,11 +9723,11 @@ msgstr "Nome del territorio"
 
 #: crm/fcrm/doctype/crm_territory/crm_territory.py:38
 msgid "Territory cannot be its own parent"
-msgstr ""
+msgstr "Un territorio non può essere padre di sé stesso"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:211
 msgid "Test Run"
-msgstr ""
+msgstr "Esecuzione di prova"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:531
 msgid "Thank you!"
@@ -9740,25 +9740,25 @@ msgstr "Grazie"
 #: crm/fcrm/doctype/crm_service_level_agreement/crm_service_level_agreement.py:72
 #, python-brace-format
 msgid "The Condition '{0}' is invalid: {1}"
-msgstr ""
+msgstr "La condizione '{0}' non è valida: {1}"
 
 #. Description of the 'Source Key' (Select) field in DocType 'CRM Enrichment
 #. Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:30
 msgid "The enrichment result key to read the value from."
-msgstr ""
+msgstr "La chiave del risultato di arricchimento da cui leggere il valore."
 
 #. Description of the 'Fieldname' (Data) field in DocType 'CRM Enrichment Run
 #. Change'
 #: crm/domain_enrichment/doctype/crm_enrichment_run_change/crm_enrichment_run_change.json:14
 msgid "The fieldname on the run's reference record that this run wrote to."
-msgstr ""
+msgstr "Il nome del campo nel record di riferimento dell'esecuzione in cui questa esecuzione ha scritto."
 
 #. Description of the 'Target Fieldname' (Data) field in DocType 'CRM
 #. Enrichment Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:52
 msgid "The fieldname on the target doctype to write the value to."
-msgstr ""
+msgstr "Il nome del campo nel doctype di destinazione in cui scrivere il valore."
 
 #: crm/fcrm/doctype/crm_holiday_list/crm_holiday_list.py:64
 #, python-brace-format
@@ -9768,19 +9768,19 @@ msgstr "La festività del {0} non è compresa tra Data da e Data a"
 #. Description of the 'Exchange Rate' (Float) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:427
 msgid "The rate used to convert the deal’s currency to your crm's base currency (set in CRM Settings). It is set once when the currency is first added and doesn't change automatically."
-msgstr ""
+msgstr "Il tasso usato per convertire la valuta della trattativa nella valuta di base del tuo CRM (impostata nelle Impostazioni CRM). Viene impostato una sola volta, quando la valuta viene aggiunta per la prima volta, e non cambia automaticamente."
 
 #. Description of the 'Exchange Rate' (Float) field in DocType 'CRM
 #. Organization'
 #: crm/fcrm/doctype/crm_organization/crm_organization.json:89
 msgid "The rate used to convert the organization’s currency to your crm's base currency (set in CRM Settings). It is set once when the currency is first added and doesn't change automatically."
-msgstr ""
+msgstr "Il tasso usato per convertire la valuta dell'azienda nella valuta di base del tuo CRM (impostata nelle Impostazioni CRM). Viene impostato una sola volta, quando la valuta viene aggiunta per la prima volta, e non cambia automaticamente."
 
 #. Description of the 'Target Value' (Data) field in DocType 'CRM Enrichment
 #. Rule'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.json:52
 msgid "The value this rule resolves to when it matches (e.g. the social network \"linkedin\"). For Industry rules, use the Industry link instead."
-msgstr ""
+msgstr "Il valore a cui si risolve questa regola quando corrisponde (ad es. il social network \"linkedin\"). Per le regole per settore, usa invece il link Settore."
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:23
 msgid "Theme"
@@ -9788,113 +9788,113 @@ msgstr "Tema"
 
 #: frontend/src/components/Activities/Activities.vue:906
 msgid "There are no activities to display here. Go ahead and make some changes."
-msgstr ""
+msgstr "Non ci sono attività da mostrare qui. Procedi pure con qualche modifica."
 
 #: crm/fcrm/doctype/crm_service_level_agreement/crm_service_level_agreement.js:29
 msgid "There can only be one default priority in Priorities table"
-msgstr ""
+msgstr "Nella tabella Priorità può esserci una sola priorità predefinita"
 
 #: crm/domain_enrichment/api.py:165
 msgid "There is no enrichment to undo for this record."
-msgstr ""
+msgstr "Non c'è nessun arricchimento da annullare per questo record."
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:236
 msgid "These fields aren't shown to users. Default values are used when the form is submitted."
-msgstr ""
+msgstr "Questi campi non vengono mostrati agli utenti. I valori predefiniti vengono usati quando il modulo viene inviato."
 
 #: frontend/src/components/EnrichFromWebsite.vue:301
 #, python-brace-format
 msgid "These fields you edited will be replaced: {0}"
-msgstr ""
+msgstr "I campi che hai modificato verranno sostituiti: {0}"
 
 #: frontend/src/components/Filter.vue:755
 msgid "This Month"
-msgstr ""
+msgstr "Questo mese"
 
 #: frontend/src/components/Filter.vue:759
 msgid "This Quarter"
-msgstr ""
+msgstr "Questo trimestre"
 
 #: frontend/src/components/Filter.vue:751
 msgid "This Week"
-msgstr ""
+msgstr "Questa settimana"
 
 #: frontend/src/components/Filter.vue:763
 msgid "This Year"
-msgstr ""
+msgstr "Quest'anno"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTargetPicker.vue:40
 msgid "This alias is not available at this step"
-msgstr ""
+msgstr "Questo alias non è disponibile in questo passaggio"
 
 #: frontend/src/components/FieldLayoutEditor.vue:583
 msgid "This column contains fields. Are you sure you want to remove it?"
-msgstr ""
+msgstr "Questa colonna contiene dei campi. Vuoi davvero rimuoverla?"
 
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.py:60
 msgid "This enrichment run did not change any fields."
-msgstr ""
+msgstr "Questa esecuzione di arricchimento non ha modificato alcun campo."
 
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:177
 msgid "This field is required"
-msgstr ""
+msgstr "Questo campo è obbligatorio"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:371
 msgid "This form isn’t published yet. Turn on Publish to make the link and embeds live."
-msgstr ""
+msgstr "Questo modulo non è ancora pubblicato. Attiva Pubblica per rendere attivi il link e gli embed."
 
 #: frontend/src/pages/PersonaForm.vue:70
 msgid "This is my first CRM"
-msgstr ""
+msgstr "È il mio primo CRM"
 
 #: crm/www/crm.py:62
 msgid "This method is only meant for developer mode"
-msgstr ""
+msgstr "Questo metodo è pensato solo per la modalità sviluppatore"
 
 #: frontend/src/components/Modals/NoteViewModal.vue:64
 msgid "This note is empty."
-msgstr ""
+msgstr "Questa nota è vuota."
 
 #: frontend/src/components/EnrichFromWebsite.vue:295
 msgid "This record was already enriched. Enriching again may update those fields with newer values from the website."
-msgstr ""
+msgstr "Questo record è già stato arricchito. Arricchirlo di nuovo potrebbe aggiornare quei campi con valori più recenti dal sito web."
 
 #: frontend/src/components/EnrichFromWebsite.vue:369
 msgid "This restores the values these fields had before the last enrichment."
-msgstr ""
+msgstr "Questo ripristina i valori che questi campi avevano prima dell'ultimo arricchimento."
 
 #: crm/domain_enrichment/api.py:135
 msgid "This run has no linked record to re-enrich."
-msgstr ""
+msgstr "Questa esecuzione non ha un record collegato da arricchire di nuovo."
 
 #: frontend/src/components/FieldLayoutEditor.vue:488
 msgid "This section contains fields. Are you sure you want to remove it?"
-msgstr ""
+msgstr "Questa sezione contiene dei campi. Vuoi davvero rimuoverla?"
 
 #: frontend/src/components/SidePanelLayoutEditor.vue:116
 msgid "This section is not editable"
-msgstr ""
+msgstr "Questa sezione non è modificabile"
 
 #: frontend/src/components/BulkDeleteLinkedDocModal.vue:74
 msgid "This will delete selected items and items linked to it, are you sure?"
-msgstr ""
+msgstr "Questo eliminerà gli elementi selezionati e quelli collegati, vuoi continuare?"
 
 #: frontend/src/components/BulkDeleteLinkedDocModal.vue:77
 msgid "This will delete selected items and unlink linked items to it, are you sure?"
-msgstr ""
+msgstr "Questo eliminerà gli elementi selezionati e scollegherà quelli collegati, vuoi continuare?"
 
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.js:17
 msgid "This will restore (if not exist) all the default statuses, custom fields and layouts. Delete & Restore will delete default layouts and then restore them."
-msgstr ""
+msgstr "Questo ripristina (se non esistono) tutti gli stati, i campi personalizzati e i layout predefiniti. Elimina e ripristina eliminerà i layout predefiniti e poi li ripristinerà."
 
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.js:67
 msgid "This will restore the demo data. Are you sure you want to continue?"
-msgstr ""
+msgstr "Questo ripristinerà i dati demo. Vuoi continuare?"
 
 #: crm/api/whatsapp.py:229
 #, python-brace-format
 msgid "This {0} has {1} WhatsApp message(s) with {2}. After this change, their replies won't show here. {3}"
-msgstr ""
+msgstr "Questo {0} ha {1} messaggi WhatsApp con {2}. Dopo questa modifica, le loro risposte non verranno mostrate qui. {3}"
 
 #. Option for the 'Weekly Off' (Select) field in DocType 'CRM Holiday List'
 #. Option for the 'Workday' (Select) field in DocType 'CRM Service Day'
@@ -9911,31 +9911,31 @@ msgstr "Formato Orario"
 #. DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:144
 msgid "Time before the event when a reminder notification will be sent by default. This will be applied to all events unless a custom notification is set for a specific event."
-msgstr ""
+msgstr "Anticipo rispetto all'evento con cui viene inviata per impostazione predefinita una notifica di promemoria. Si applica a tutti gli eventi, a meno che non sia impostata una notifica personalizzata per un evento specifico."
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowSteps.js:29
 msgid "Timed out"
-msgstr ""
+msgstr "Scaduto"
 
 #. Label of the crm_timeline_sort_order (Select) field in DocType 'FCRM
 #. Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:212
 msgid "Timeline Sort Order"
-msgstr ""
+msgstr "Ordinamento della cronologia"
 
 #. Label of the crm_timeline_timestamp_format (Select) field in DocType 'FCRM
 #. Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:204
 msgid "Timeline Timestamp Format"
-msgstr ""
+msgstr "Formato dell'orario nella cronologia"
 
 #: frontend/src/components/Settings/GeneralSettings.vue:107
 msgid "Timeline sort order"
-msgstr ""
+msgstr "Ordinamento della cronologia"
 
 #: frontend/src/components/Settings/GeneralSettings.vue:82
 msgid "Timeline timestamp format"
-msgstr ""
+msgstr "Formato dell'orario nella cronologia"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:83
 msgid "Timeout"
@@ -9947,13 +9947,13 @@ msgstr "Intervallo di tempo"
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:68
 msgid "Timezone"
-msgstr ""
+msgstr "Fuso orario"
 
 #. Label of the timing_section (Section Break) field in DocType 'CRM Enrichment
 #. Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:77
 msgid "Timing"
-msgstr ""
+msgstr "Tempistiche"
 
 #. Label of the title (Data) field in DocType 'CRM Task'
 #. Label of the title (Data) field in DocType 'FCRM Note'
@@ -9971,7 +9971,7 @@ msgstr "Campo Titolo"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:226
 msgid "Title and route are required"
-msgstr ""
+msgstr "Titolo e percorso sono obbligatori"
 
 #. Label of the to (Data) field in DocType 'CRM Status Change Log'
 #: crm/fcrm/doctype/crm_status_change_log/crm_status_change_log.json:47
@@ -9992,12 +9992,12 @@ msgstr "Data a non può essere antecedente a Data da"
 #. Label of the to (Data) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:85
 msgid "To Number"
-msgstr ""
+msgstr "Numero di destinazione"
 
 #. Label of the to_type (Data) field in DocType 'CRM Status Change Log'
 #: crm/fcrm/doctype/crm_status_change_log/crm_status_change_log.json:77
 msgid "To Type"
-msgstr ""
+msgstr "Al tipo"
 
 #. Label of the to_user (Link) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:48
@@ -10006,11 +10006,11 @@ msgstr "All'utente"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTriggerDetails.vue:22
 msgid "To Value"
-msgstr ""
+msgstr "Al valore"
 
 #: frontend/src/components/Settings/EmailEdit.vue:121
 msgid "To know more about setting up email accounts, click"
-msgstr ""
+msgstr "Per saperne di più sulla configurazione degli account e-mail, clicca"
 
 #: frontend/src/components/Activities/Activities.vue:38
 #: frontend/src/components/Filter.vue:743
@@ -10020,23 +10020,23 @@ msgstr "Oggi"
 #. Option for the 'Status' (Select) field in DocType 'CRM Task'
 #: crm/fcrm/doctype/crm_task/crm_task.json:61
 msgid "Todo"
-msgstr ""
+msgstr "Da fare"
 
 #: frontend/src/components/Modals/SidePanelModal.vue:59
 msgid "Toggle on for Preview"
-msgstr ""
+msgstr "Attiva per l'anteprima"
 
 #: frontend/src/components/Filter.vue:747
 msgid "Tomorrow"
-msgstr ""
+msgstr "Domani"
 
 #: crm/api/user.py:21
 msgid "Too many failed attempts. Please try again after some time."
-msgstr ""
+msgstr "Troppi tentativi falliti. Riprova tra qualche tempo."
 
 #: crm/integrations/api.py:347
 msgid "Too many redirects while fetching recording"
-msgstr ""
+msgstr "Troppi reindirizzamenti durante il recupero della registrazione"
 
 #. Label of the total (Currency) field in DocType 'CRM Deal'
 #. Label of the total (Currency) field in DocType 'CRM Lead'
@@ -10052,7 +10052,7 @@ msgstr "Totale festività"
 
 #: crm/api/dashboard.py:85
 msgid "Total Leads"
-msgstr ""
+msgstr "Lead totali"
 
 #. Description of the 'Net Total' (Currency) field in DocType 'CRM Deal'
 #. Description of the 'Net Total' (Currency) field in DocType 'CRM Lead'
