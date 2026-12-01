@@ -57,7 +57,11 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 			new_flow(actions=[make_admin]).insert()
 
 	def test_shared_record_does_not_grant_step_permission(self):
+		frappe.share.add(
+			"User", self.sales_user, self.manager, write=1, flags={"ignore_share_permission": True}
+		)
 		frappe.set_user(self.manager)
+		self.assertTrue(frappe.has_permission("User", "write"))
 		flow = new_flow(actions=[step("SetFieldValue", {"field": "first_name", "value": "x"})])
 		flow.document_type = "User"
 		with self.assertRaises(frappe.PermissionError):
@@ -66,6 +70,13 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 	def test_sales_manager_can_add_step_within_own_permissions(self):
 		frappe.set_user(self.manager)
 		new_flow(actions=[step("SetFieldValue", {"field": "status", "value": "Contacted"})]).insert()
+
+	def test_sales_manager_can_delete_only_own_flow(self):
+		admin_flow = new_flow().insert()
+		frappe.set_user(self.manager)
+		own_flow = new_flow().insert()
+		self.assertTrue(frappe.has_permission("Automation Flow", "delete", own_flow))
+		self.assertFalse(frappe.has_permission("Automation Flow", "delete", admin_flow))
 
 	def test_sales_manager_cannot_edit_others_flow(self):
 		flow = new_flow().insert()

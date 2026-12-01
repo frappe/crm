@@ -739,7 +739,7 @@ def add_data_import_permissions():
 
 
 AUTOMATION_PERMS = {
-	"Automation Flow": {"Sales Manager": ("write", "create", "if_owner")},
+	"Automation Flow": {"Sales Manager": ("write", "create", "delete", "if_owner")},
 	"Automation Run": {"Sales Manager": ()},
 }
 
