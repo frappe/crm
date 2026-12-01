@@ -16,16 +16,16 @@
         v-model:mode="mode"
         :minimizable="false"
         :storageKey="`crm-composer-window-${user}`"
-        class="pointer-events-auto border border-outline-gray-2"
-        :class="[!writer && 'hidden', isDocked && 'min-h-0 shadow-lg']"
+        class="group/composer pointer-events-auto bg-surface-elevation-2"
+        :class="[!writer && 'hidden', isDocked && 'min-h-0 shadow-md']"
         data-composer-window
       >
         <template #header="{ dock, float }">
           <!-- pointer only, as the resize edge of the old bar was -->
           <div
             v-if="isDocked"
-            class="absolute left-1/2 top-0 z-10 flex h-3 w-24 -translate-x-1/2 cursor-ns-resize touch-none items-center justify-center opacity-60 hover:opacity-100"
-            :class="{ 'opacity-100': area?.resizing }"
+            class="absolute left-1/2 top-0 z-10 flex h-3 w-24 -translate-x-1/2 cursor-ns-resize touch-none items-center justify-center opacity-0 transition-opacity hover:opacity-100 group-hover/composer:opacity-60"
+            :class="{ '!opacity-100': area?.resizing }"
             aria-hidden="true"
             @pointerdown="area.startResize"
             @pointermove="area.resize"
@@ -34,22 +34,28 @@
           >
             <span class="h-1 w-10 rounded-full bg-surface-gray-4" />
           </div>
-          <div class="flex items-center gap-2 px-4 pt-3">
+          <div class="flex items-center gap-2 px-4 pb-1.5 pt-3">
+            <Avatar
+              v-if="writer === 'comment'"
+              :label="sender.full_name || sender.name"
+              :image="sender.user_image"
+              size="md"
+            />
             <span
-              class="size-4 shrink-0 text-ink-gray-5"
-              :class="
-                writer === 'email' ? 'lucide-mail' : 'lucide-message-square'
-              "
+              v-else
+              class="lucide-mail size-4 shrink-0 text-ink-gray-5"
               aria-hidden="true"
             />
-            <span class="truncate text-base font-medium text-ink-gray-8">
-              {{ writer === 'email' ? __('Email') : __('Comment') }} ·
-              {{ title }}
+            <span class="min-w-0 truncate text-base">
+              <span class="font-medium text-ink-gray-8">
+                {{ writer === 'email' ? __('Email') : __('Comment') }}
+              </span>
+              <span class="text-ink-gray-5"> · {{ title }}</span>
             </span>
             <div class="ml-auto flex shrink-0">
               <Button
                 v-if="isDocked"
-                icon="lucide-maximize-2"
+                icon="lucide-picture-in-picture-2"
                 variant="ghost"
                 :label="__('Pop out')"
                 :tooltip="__('Pop out')"
@@ -57,17 +63,17 @@
               />
               <Button
                 v-else
-                icon="lucide-minimize-2"
+                icon="lucide-panel-bottom"
                 variant="ghost"
                 :label="__('Dock')"
                 :tooltip="__('Dock')"
                 @click="dock()"
               />
               <Button
-                icon="lucide-chevrons-down-up"
+                icon="lucide-minimize-2"
                 variant="ghost"
-                :label="__('Collapse')"
-                :tooltip="__('Collapse')"
+                :label="__('Minimize')"
+                :tooltip="__('Minimize')"
                 @click="area.collapse()"
               />
             </div>
@@ -88,6 +94,7 @@
         :title="title"
         :canEmail="canEmail"
         :draft="area?.draft"
+        :draftText="area?.draftText"
         :writer="writer"
         @open="open"
       />
@@ -100,6 +107,7 @@ import CommunicationArea from '@/components/CommunicationArea.vue'
 import ComposerPill from '@/components/GenericRecord/ComposerPill.vue'
 import { usersStore } from '@/stores/users'
 import { useElementSize } from '@vueuse/core'
+import { Avatar } from 'frappe-ui'
 import { FloatingWindow } from 'frappe-ui/experimental'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 
@@ -118,7 +126,9 @@ const doc = defineModel('doc', { type: Object, required: true })
 const inset = defineModel('inset', { type: Number, default: 0 })
 const INSET_GAP = 24
 
-const user = usersStore().getUser().name
+const { getUser } = usersStore()
+const user = getUser().name
+const sender = computed(() => getUser())
 const area = useTemplateRef('area')
 // FloatingWindow keeps the mode (and the floating rectangle) per user
 const mode = ref('docked')

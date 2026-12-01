@@ -37,7 +37,7 @@ vi.mock('@framework/ui/telemetry', () => ({
 vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
 vi.mock('@/utils', () => ({
   isContentEmpty: (html) => !html,
-  htmlToText: (html) => html,
+  htmlToText: (html) => html.replace(/<[^>]+>/g, ''),
 }))
 vi.mock('@/composables/emailSubject', () => ({
   getEmailSubject: () => 'Renewal',
@@ -159,21 +159,22 @@ describe('RecordComposer', () => {
     expect(writerWindow().textContent).toContain('Email · Call Ada')
   })
 
-  it('offers a waiting draft on the pill and reopens it', async () => {
+  it('shows a waiting draft on the pill and reopens it', async () => {
     localStorage.setItem(
       'commentBoxContent-jane@example.com-ToDo-TODO-0001',
       '<p>Quote by Friday</p>',
     )
     await mountComposer()
-    click('Comment draft')
+    click('Open comment draft')
     await nextTick()
 
     expect(writerWindow().textContent).toContain('Comment · Call Ada')
-    click('Collapse')
+    click('Minimize')
     await nextTick()
     // collapsing keeps the draft
     expect(writerWindow().classList).toContain('hidden')
-    expect(pill().textContent).toContain('Comment draft')
+    // the pill shows the draft's opening words
+    expect(pill().textContent).toContain('Quote by Friday...')
   })
 
   it('offers an email draft, and reopens the email writer', async () => {
@@ -182,7 +183,7 @@ describe('RecordComposer', () => {
       '<p>Hi Ada</p>',
     )
     await mountComposer()
-    click('Email draft')
+    click('Open email draft')
     await nextTick()
     expect(writerWindow().textContent).toContain('Email · Call Ada')
   })

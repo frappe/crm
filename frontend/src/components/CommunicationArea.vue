@@ -71,6 +71,7 @@
       }"
       :editable="showEmailBox"
       :height="clampedEditorHeight"
+      :compact="!bar"
       :doctype="doctype"
       :subject="subject"
       :placeholder="
@@ -103,6 +104,7 @@
       }"
       :editable="showCommentBox"
       :height="clampedEditorHeight"
+      :compact="!bar"
       :doctype="doctype"
       :placeholder="__('@John, can you please check this?')"
     />
@@ -467,6 +469,16 @@ const draft = computed(() => {
   return commentEmpty.value ? null : 'comment'
 })
 
+// The draft's opening words, as a minimized writer shows them
+const draftText = computed(() => {
+  const html = draft.value === 'email' ? newEmail.value : newComment.value
+  return draft.value
+    ? htmlToText(html || '')
+        .trim()
+        .split('\n')[0]
+    : ''
+})
+
 // Hides the open box; its draft stays
 function collapse() {
   showEmailBox.value = false
@@ -507,6 +519,7 @@ defineExpose({
   collapse,
   hasDraft,
   draft,
+  draftText,
   restoreDraft,
   startResize,
   resize,
