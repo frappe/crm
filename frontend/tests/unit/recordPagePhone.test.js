@@ -167,7 +167,7 @@ describe('getLinkedListGroup', () => {
 
   it('titles rows by the title field and fills the link on create', () => {
     const group = getLinkedListGroup(
-      { doctype: 'Contract', fieldname: 'order', value: 'O-1' },
+      { doctype: 'Contract', fieldname: 'order', value: 'O-1', label: 'Deal' },
       {
         records: [{ name: 'C-1', title: 'First' }, { name: 'C-2' }],
         total: 7,
@@ -178,6 +178,7 @@ describe('getLinkedListGroup', () => {
     )
     expect(group).toEqual({
       doctype: 'Contract',
+      label: 'Deal',
       records: [
         { reference_docname: 'C-1', title: 'First', route: '/Contract/C-1' },
         { reference_docname: 'C-2', title: 'C-2', route: '/Contract/C-2' },

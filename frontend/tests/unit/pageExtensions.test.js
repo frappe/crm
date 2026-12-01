@@ -1,12 +1,15 @@
+import { isReactive } from 'vue'
 import {
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
   formatCell,
+  getLinkedListAction,
   getColumnOverride,
   getHeaderActionGroups,
   getRowActionOptions,
   mergePanelSections,
   orderTabs,
+  splitHeaderItems,
   toLinkedListTab,
 } from '@/utils/pageExtensions'
 
@@ -40,7 +43,11 @@ describe('toLinkedListTab', () => {
     const tab = toLinkedListTab(
       {
         name: 'Deals',
-        linkedList: { doctype: 'CRM Deal', fieldname: 'organization' },
+        linkedList: {
+          doctype: 'CRM Deal',
+          fieldname: 'organization',
+          label: 'Deal',
+        },
       },
       Panel,
       'Acme',
@@ -50,6 +57,7 @@ describe('toLinkedListTab', () => {
     expect(tab.props).toEqual({
       doctype: 'CRM Deal',
       fieldname: 'organization',
+      label: 'Deal',
       value: 'Acme',
     })
   })
@@ -232,5 +240,39 @@ describe('getHeaderActionGroups (list header)', () => {
 
   it('has no groups for no actions', () => {
     expect(getHeaderActionGroups([])).toEqual([])
+  })
+})
+
+describe('splitHeaderItems', () => {
+  it('draws items with a component and keeps the rest as buttons', () => {
+    const Enrich = { name: 'Enrich' }
+    const button = { label: 'Call', onClick: () => {} }
+    const { components, buttons } = splitHeaderItems([
+      { name: 'enrich', component: Enrich, props: { size: 'sm' } },
+      button,
+      null,
+      false,
+    ])
+
+    expect(components).toHaveLength(1)
+    expect(components[0]).toMatchObject({
+      name: 'enrich',
+      props: { size: 'sm' },
+    })
+    expect(isReactive(components[0].component)).toBe(false)
+    expect(buttons).toEqual([button])
+  })
+})
+
+describe('getLinkedListAction', () => {
+  it('offers New, Add existing, both, or nothing by permission', () => {
+    const all = { create: true, write: true }
+    expect(getLinkedListAction(all, true)).toBe('menu')
+    expect(getLinkedListAction(all, false)).toBe('new')
+    expect(getLinkedListAction({ write: true }, true)).toBe('link')
+    expect(getLinkedListAction({ create: true }, true)).toBe('new')
+    expect(getLinkedListAction({}, true)).toBeNull()
+    // before the list's first response
+    expect(getLinkedListAction(undefined, true)).toBeNull()
   })
 })

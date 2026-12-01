@@ -4,7 +4,7 @@
     <PhoneListHeader
       v-if="isPhone"
       :doctype="doctype"
-      :label="__(doctype)"
+      :label="getDoctypeLabel(doctype)"
       :route="getDoctypeRoute(doctype)"
       :viewType="viewType"
       :canCreate="!!permissions.create"
@@ -19,7 +19,7 @@
       <template #left-header>
         <ViewBreadcrumbs
           :modelValue="menu"
-          :label="__(doctype)"
+          :label="getDoctypeLabel(doctype)"
           :route="getDoctypeRoute(doctype)"
         />
       </template>
@@ -218,7 +218,11 @@ import { isPhone } from '@/composables/phone'
 import InvalidPage from '@/pages/InvalidPage.vue'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
-import { getDoctypeFromSlug, getDoctypeRoute } from '@/utils/doctypeRoutes'
+import {
+  getDoctypeFromSlug,
+  getDoctypeLabel,
+  getDoctypeRoute,
+} from '@/utils/doctypeRoutes'
 import { getAllowedViews, getGroupedRows } from '@/utils/genericList'
 import { getGroupByField } from '@/utils/genericListView'
 import { call, toast, usePageMeta } from 'frappe-ui'
@@ -226,7 +230,9 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
-  slug: { type: String, required: true },
+  // a generic route names the doctype by its slug; a moved built-in page's route by name
+  slug: { type: String, default: null },
+  doctype: { type: String, default: null },
 })
 
 // ListFooter's height: py-2 around a 28px button, and its top border
@@ -237,7 +243,7 @@ const router = useRouter()
 const { isAdmin, isManager } = usersStore()
 
 // the router-view is keyed by the path and the open view, so these are fixed
-const doctype = getDoctypeFromSlug(props.slug)
+const doctype = props.doctype || getDoctypeFromSlug(props.slug)
 const viewType = route.params.viewType || 'list'
 const viewName = route.query.view || null
 const meta = doctype ? getMeta(doctype) : null
@@ -286,7 +292,9 @@ watch(
   { immediate: true },
 )
 
-usePageMeta(() => ({ title: `${__(doctype)} - ${menu.currentView.label}` }))
+usePageMeta(() => ({
+  title: `${getDoctypeLabel(doctype)} - ${menu.currentView.label}`,
+}))
 
 // the last response, of either view type: records or columns, totals, titles, permissions
 const response = computed(() => view.resource.data || {})

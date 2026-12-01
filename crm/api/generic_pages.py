@@ -17,6 +17,10 @@ PAGE_WORDS = frozenset(PAGE_ROUTES["page_words"])
 BUILT_IN_PAGES: dict[str, dict[str, str]] = PAGE_ROUTES["built_in_pages"]
 BUILT_IN_PAGE_DOCTYPES = tuple(BUILT_IN_PAGES)
 
+# built-in pages that render the generic pages under their old route names; they take the
+# generic pages' list defaults. The frontend's BUILT_IN_PAGES comment names the same doctypes.
+MOVED_PAGE_DOCTYPES = ("CRM Organization",)
+
 
 def get_url_to_page(doctype: str, name: str | None = None) -> str | None:
 	"""The full URL of `doctype`'s list in CRM, or of its record `name`.
@@ -37,6 +41,11 @@ def get_url_to_page(doctype: str, name: str | None = None) -> str | None:
 
 	path = f"{form_path}/{quote(str(name), safe='')}" if name and form_path else list_path
 	return get_url(f"/crm/{path}")
+
+
+def has_hand_built_page(doctype: str) -> bool:
+	"""Whether `doctype` opens a hand-built page, not a generic one under a built-in route."""
+	return doctype in BUILT_IN_PAGE_DOCTYPES and doctype not in MOVED_PAGE_DOCTYPES
 
 
 def get_openable_doctypes() -> list[str]:

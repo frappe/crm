@@ -9,7 +9,9 @@ from crm.api.generic_pages import (
 	get_doctype_slugs,
 	get_openable_doctypes,
 	get_url_to_page,
+	has_hand_built_page,
 )
+from crm.api.view_defaults import get_standard_view_defaults
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
 	create_or_update_standard_view,
@@ -156,6 +158,27 @@ class TestGenericPages(IntegrationTestCase):
 	def test_generic_doctype_standard_views_have_no_route_name(self):
 		standard = create_or_update_standard_view(saved_view(READABLE, route_name="Generic List"))
 		self.assertEqual(standard.route_name, "")
+
+	def test_moved_organization_views_keep_their_route_name(self):
+		# the generic list page sends no route_name; the views still match the Organizations route
+		saved = create(saved_view("CRM Organization", route_name=""))
+		standard = create_or_update_standard_view(saved_view("CRM Organization", route_name=""))
+
+		self.assertEqual(saved.route_name, "Organizations")
+		self.assertEqual(standard.route_name, "Organizations")
+
+	def test_moved_organization_takes_the_generic_defaults(self):
+		self.assertFalse(has_hand_built_page("CRM Organization"))
+		self.assertTrue(has_hand_built_page("CRM Lead"))
+		self.assertFalse(has_hand_built_page(READABLE))
+		# CRM Organization has no status field; its kanban defaults to its first Select
+		self.assertEqual(get_standard_view_defaults("CRM Organization")["column_field"], "no_of_employees")
+		self.assertEqual(get_standard_view_defaults("CRM Lead")["column_field"], "status")
+
+	def test_moved_organization_kanban_runs_on_its_select_field(self):
+		view = list_view.get_kanban_view("CRM Organization", filters={})
+		self.assertEqual(view["view"]["column_field"], "no_of_employees")
+		self.assertEqual([column["name"] for column in view["columns"][:2]], ["1-10", "11-50"])
 
 
 class TestUrlToPage(IntegrationTestCase):

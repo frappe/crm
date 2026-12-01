@@ -81,9 +81,9 @@ test.describe.serial('Page extension scripts', () => {
 		return page.evaluate(() => (window as any).e2eCreated ?? null)
 	}
 
-	test('desktop: opens on the script tab and its Create runs the list script', async ({ page }) => {
+	test('desktop: opens on the script tab and its New in the header runs the list script', async ({ page }) => {
 		await openGadget(page)
-		await page.getByRole('tabpanel').getByRole('button', { name: 'Create' }).click()
+		await page.getByRole('banner').getByRole('button', { name: `New ${part.name}` }).click()
 		await expect.poll(() => getCreated(page)).toEqual({ gadget: gadgetName })
 	})
 

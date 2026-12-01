@@ -2,6 +2,7 @@ import router from '@/router'
 import { landingRoute, viewRoute } from '@/utils/landingPage'
 import {
   getDoctypeFromSlug,
+  getDoctypeLabel,
   getDoctypeRoute,
   getDoctypeSlug,
   getLinkedRecordRoute,
@@ -191,5 +192,54 @@ describe('getLinkedRecordRoute', () => {
     expect(
       getLinkedRecordRoute({ ...field, options: 'FCRM Settings' }, { x: 'a' }),
     ).toBeNull()
+  })
+})
+
+describe('CRM Organization on the generic pages', () => {
+  it('keeps its old URLs and route names, on the generic pages', () => {
+    const list = router.resolve('/organizations')
+    expect(list.name).toBe('Organizations')
+    expect(list.matched[0].props.default).toEqual({
+      doctype: 'CRM Organization',
+    })
+    expect(router.resolve('/organizations/view/kanban').name).toBe(
+      'Organizations',
+    )
+
+    const record = router.resolve('/organizations/Acme%20Inc')
+    expect(record.name).toBe('Organization')
+    expect(record.matched[0].props.default(record)).toEqual({
+      doctype: 'CRM Organization',
+      name: 'Acme Inc',
+    })
+  })
+
+  it('links to it by its old route names', () => {
+    expect(router.resolve(getDoctypeRoute('CRM Organization')).href).toBe(
+      '/crm/organizations/view',
+    )
+    expect(
+      router.resolve(getDoctypeRoute('CRM Organization', 'Acme Inc')).href,
+    ).toBe('/crm/organizations/Acme%20Inc')
+  })
+
+  it('opens saved views and landing pages stored with route_name Organizations', () => {
+    const view = {
+      name: 'v2',
+      dt: 'CRM Organization',
+      route_name: 'Organizations',
+      type: 'kanban',
+    }
+    expect(router.resolve(viewRoute(view)).href).toBe(
+      '/crm/organizations/view/kanban?view=v2',
+    )
+    expect(
+      landingRoute('Organizations', [], (name) => router.hasRoute(name)),
+    ).toEqual({ name: 'Organizations' })
+  })
+
+  it('names its pages Organizations', () => {
+    expect(getDoctypeLabel('CRM Organization')).toBe('Organizations')
+    expect(getDoctypeLabel('Site Visit')).toBe('Site Visit')
   })
 })

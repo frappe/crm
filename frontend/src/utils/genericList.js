@@ -11,6 +11,16 @@ const SPLIT_FIELDTYPES = ['Select', 'Link']
 const COMMENTS_SHOWN = 99
 
 /**
+ * The field that names a record in a list: the title field, else the field its
+ * name is made from (autoname `field:<fieldname>`), else the name.
+ */
+export function getTitleKey(meta) {
+  const autoname = meta?.autoname || ''
+  const nameField = autoname.startsWith('field:') ? autoname.slice(6) : null
+  return meta?.title_field || nameField || 'name'
+}
+
+/**
  * What a generic list cell shows, from its column and the record's raw value.
  * `kind` picks the cell's look in GenericCell; `value` stays raw for click-to-filter.
  * The list keeps raw records as its rows, so `name` stays the record's name.
@@ -20,7 +30,7 @@ export function getCell(column, record, options = {}) {
   const value = record[column.key]
   const cell = { kind: 'text', value, label: value ?? '' }
 
-  if (column.key === (meta?.title_field || 'name')) {
+  if (column.key === getTitleKey(meta)) {
     const image = meta?.image_field ? record[meta.image_field] : null
     const label = value || record.name
     return {

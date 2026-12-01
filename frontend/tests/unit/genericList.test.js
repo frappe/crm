@@ -3,6 +3,7 @@ import {
   getBulkActionOptions,
   getCell,
   getCommentCount,
+  getTitleKey,
   getGroupedRows,
   getJsonList,
   getLinkKind,
@@ -51,6 +52,28 @@ describe('generic list cells', () => {
       label: 'SV-1',
       showAvatar: false,
     })
+  })
+
+  it('shows the field a name is made from as the title, with the logo', () => {
+    const meta = {
+      name: 'CRM Organization',
+      autoname: 'field:organization_name',
+      image_field: 'organization_logo',
+    }
+    const record = {
+      name: 'Acme',
+      organization_name: 'Acme',
+      organization_logo: '/files/acme.png',
+    }
+    const column = { key: 'organization_name', type: 'Data' }
+    expect(cell(column, record, { meta })).toMatchObject({
+      kind: 'title',
+      label: 'Acme',
+      image: '/files/acme.png',
+      showAvatar: true,
+    })
+    expect(getTitleKey({ ...meta, title_field: 'website' })).toBe('website')
+    expect(getTitleKey({ autoname: 'hash' })).toBe('name')
   })
 
   it('shows a Link as its title, and keeps its name for click-to-filter', () => {

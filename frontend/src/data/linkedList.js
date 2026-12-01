@@ -17,7 +17,12 @@ export function useLinkedLists() {
     return lists.get(key)
   }
 
-  return { getLinkedList }
+  /** Reload every linked list loaded so far; returns their promises. */
+  function reloadLinkedLists() {
+    return [...lists.values()].map((list) => list.resource.reload())
+  }
+
+  return { getLinkedList, reloadLinkedLists }
 }
 
 /**

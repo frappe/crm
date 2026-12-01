@@ -1,5 +1,7 @@
 // Doctypes with a hand-built page; they open there, and their generic URL redirects there.
 // The server reads their paths from crm/api/page_routes.json; tests pin it here.
+// CRM Organization has moved: its routes render the generic pages under their old
+// names, and its saved views keep `list` as their route_name.
 export const BUILT_IN_PAGES = {
   'CRM Lead': { list: 'Leads', form: 'Lead', param: 'leadId' },
   'CRM Deal': { list: 'Deals', form: 'Deal', param: 'dealId' },
@@ -17,6 +19,16 @@ export const BUILT_IN_PAGES = {
     form: 'DataImport',
     param: 'importName',
   },
+}
+
+/** A doctype's entry in BUILT_IN_PAGES, or null. */
+export function getBuiltInPage(doctype) {
+  return Object.hasOwn(BUILT_IN_PAGES, doctype) ? BUILT_IN_PAGES[doctype] : null
+}
+
+/** What a doctype's pages call it: a moved built-in page keeps its page's name, such as Organizations. */
+export function getDoctypeLabel(doctype) {
+  return __(getBuiltInPage(doctype)?.list || doctype)
 }
 
 export const STANDARD_VIEW_TYPES = ['list', 'kanban', 'group_by']
@@ -48,7 +60,7 @@ export function isPageWord(slug) {
  */
 export function getDoctypeRoute(doctype, name = null, { viewType, view } = {}) {
   const query = view ? { view } : {}
-  const page = Object.hasOwn(BUILT_IN_PAGES, doctype) && BUILT_IN_PAGES[doctype]
+  const page = getBuiltInPage(doctype)
   if (page) {
     if (name != null && page.form) {
       return { name: page.form, params: { [page.param]: name } }
