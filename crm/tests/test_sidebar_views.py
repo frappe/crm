@@ -216,6 +216,13 @@ class TestSidebarPublicViewRule(IntegrationTestCase):
 		frappe.set_user(OTHER_AGENT)
 		self.assertIn(view_key(team_view), keys(get_sidebar()))
 
+	def test_just_me_adds_a_public_view_that_names_another_user(self):
+		team_view = make_view("Team leads", public=1, user=AGENT)
+		frappe.set_user(OTHER_AGENT)
+		state = get_sidebar_layer("user")
+		save("user", state, [*state["items"], new_view_row(team_view)])
+		self.assertIn(view_key(team_view), keys(get_sidebar()))
+
 	def test_a_view_with_no_user_that_is_not_public_is_no_ones(self):
 		orphan = make_view("Orphan leads")
 		with self.assertRaisesRegex(frappe.ValidationError, "Only public views can be added for everyone"):

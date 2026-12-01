@@ -11,6 +11,7 @@ from crm.api.views import get_views
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
 	create_or_update_standard_view,
+	get_visibility_filters,
 	set_as_default,
 	update,
 )
@@ -130,3 +131,7 @@ class TestViewVisibility(IntegrationTestCase):
 		for view in (self.agent_view, self.orphan):
 			with self.assertRaises(frappe.PermissionError):
 				list_view.get_list_view("CRM Lead", view_name=view.name)
+
+	def test_no_user_sees_public_views_only(self):
+		for user in ("", None):
+			self.assertEqual(get_visibility_filters(user), {"public": 1})
