@@ -5193,15 +5193,15 @@ msgstr "Invita utente"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:706
 msgid "Invite Users"
-msgstr ""
+msgstr "Invita utenti"
 
 #: frontend/src/pages/PersonaForm.vue:132
 msgid "Invite my team"
-msgstr ""
+msgstr "Invita il mio team"
 
 #: frontend/src/components/Settings/InviteUserPage.vue:10
 msgid "Invite users to access CRM. Specify their roles to control access and permissions."
-msgstr ""
+msgstr "Invita utenti ad accedere al CRM. Specifica i loro ruoli per controllare accessi e permessi."
 
 #: frontend/src/components/Layouts/AppSidebar.vue:511
 msgid "Invite your team"
@@ -5210,7 +5210,7 @@ msgstr "Invita il tuo team"
 #. Label of the invited_by (Link) field in DocType 'CRM Invitation'
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:42
 msgid "Invited By"
-msgstr ""
+msgstr "Invitato da"
 
 #: frontend/src/components/Filter.vue:314
 #: frontend/src/components/Filter.vue:323
@@ -5232,14 +5232,14 @@ msgstr "È Predefinito"
 #. CRM Settings'
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:85
 msgid "Is ERPNext installed on a different site?"
-msgstr ""
+msgstr "ERPNext è installato su un sito diverso?"
 
 #. Label of the is_group (Check) field in DocType 'CRM Sales Hierarchy'
 #. Label of the is_group (Check) field in DocType 'CRM Territory'
 #: crm/fcrm/doctype/crm_sales_hierarchy/crm_sales_hierarchy.json:84
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:60
 msgid "Is Group"
-msgstr ""
+msgstr "È un gruppo"
 
 #. Label of the is_primary (Check) field in DocType 'CRM Contacts'
 #. Label of the is_primary (Check) field in DocType 'CRM Telephony Phone'
@@ -5251,7 +5251,7 @@ msgstr "È Primario"
 #. Label of the is_regex (Check) field in DocType 'CRM Enrichment Rule Pattern'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule_pattern/crm_enrichment_rule_pattern.json:27
 msgid "Is Regex"
-msgstr ""
+msgstr "È una regex"
 
 #. Label of the is_standard (Check) field in DocType 'CRM Dropdown Item'
 #. Label of the is_standard (Check) field in DocType 'CRM Form Script'
@@ -5269,13 +5269,13 @@ msgstr ""
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:290
 msgid "It will be removed when you click Update."
-msgstr ""
+msgstr "Verrà rimosso quando clicchi su Aggiorna."
 
 #. Description of the 'Enable Forecasting' (Check) field in DocType 'FCRM
 #. Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:84
 msgid "It will make deal's \"Expected Closure Date\" & \"Expected Deal Value\" mandatory to get accurate forecasting insights"
-msgstr ""
+msgstr "Renderà obbligatori \"Data di chiusura prevista\" e \"Valore atteso della trattativa\" per ottenere previsioni accurate"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:405
 msgid "Item Group"
@@ -5283,11 +5283,11 @@ msgstr "Gruppo di articoli"
 
 #: crm/api/doc.py:836
 msgid "Items are required"
-msgstr ""
+msgstr "Gli elementi sono obbligatori"
 
 #: crm/api/doc.py:840
 msgid "Items must be a list"
-msgstr ""
+msgstr "Gli elementi devono essere un elenco"
 
 #. Label of the json (JSON) field in DocType 'CRM Global Settings'
 #: crm/fcrm/doctype/crm_global_settings/crm_global_settings.json:43
@@ -5306,36 +5306,36 @@ msgstr "Titolo di lavoro"
 #: frontend/src/components/Modals/AssignmentModal.vue:13
 #: frontend/src/components/Telephony/TaskPanel.vue:43
 msgid "John Doe"
-msgstr ""
+msgstr "Mario Rossi"
 
 #: frontend/src/components/Filter.vue:652
 msgid "John, Jane, Doe"
-msgstr ""
+msgstr "Mario, Giulia, Rossi"
 
 #: frontend/src/pages/PersonaForm.vue:134
 msgid "Just exploring"
-msgstr ""
+msgstr "Sto solo esplorando"
 
 #: frontend/src/pages/PersonaForm.vue:117
 msgid "Just me"
-msgstr ""
+msgstr "Solo io"
 
 #. Label of the kanban_tab (Tab Break) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:167
 #: frontend/src/components/ViewControls.vue:493
 #: frontend/src/components/ViewControls.vue:842 frontend/src/utils/view.js:20
 msgid "Kanban"
-msgstr ""
+msgstr "Kanban"
 
 #. Label of the kanban_columns (Code) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:172
 msgid "Kanban Columns"
-msgstr ""
+msgstr "Colonne Kanban"
 
 #. Label of the kanban_fields (Code) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:177
 msgid "Kanban Fields"
-msgstr ""
+msgstr "Campi Kanban"
 
 #: frontend/src/components/Kanban/KanbanSettings.vue:8
 msgid "Kanban Settings"
@@ -5343,15 +5343,15 @@ msgstr "Impostazioni Kanban"
 
 #: frontend/src/components/Kanban/KanbanSettings.vue:3
 msgid "Kanban settings"
-msgstr ""
+msgstr "Impostazioni Kanban"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:282
 msgid "Keep editing"
-msgstr ""
+msgstr "Continua a modificare"
 
 #: frontend/src/pages/PersonaForm.vue:100
 msgid "Keeping my pipeline organized"
-msgstr ""
+msgstr "Tenere organizzata la mia pipeline"
 
 #. Label of the key (Data) field in DocType 'CRM Invitation'
 #. Label of the key (Data) field in DocType 'Facebook Lead Form Question'
@@ -5363,20 +5363,20 @@ msgstr "Chiave"
 #. Label of the keyword (Data) field in DocType 'CRM Enrichment Link Priority'
 #: crm/domain_enrichment/doctype/crm_enrichment_link_priority/crm_enrichment_link_priority.json:18
 msgid "Keyword"
-msgstr ""
+msgstr "Parola chiave"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:111
 msgid "Keywords"
-msgstr ""
+msgstr "Parole chiave"
 
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:161
 msgid "Keywords, comma separated"
-msgstr ""
+msgstr "Parole chiave, separate da virgola"
 
 #. Label of the kind (Select) field in DocType 'CRM Product Sync Issue'
 #: crm/fcrm/doctype/crm_product_sync_issue/crm_product_sync_issue.json:28
 msgid "Kind"
-msgstr ""
+msgstr "Tipo"
 
 #. Label of the label (Data) field in DocType 'CRM Dropdown Item'
 #. Label of the label (Data) field in DocType 'CRM View Settings'
@@ -5394,11 +5394,11 @@ msgstr "Lingua"
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:37
 msgid "Language & Time"
-msgstr ""
+msgstr "Lingua e ora"
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeRules.vue:106
 msgid "Last"
-msgstr ""
+msgstr "Ultimo"
 
 #: frontend/src/pages/Dashboard.vue:207
 msgid "Last 30 Days"
@@ -5406,7 +5406,7 @@ msgstr "Ultimi 30 giorni"
 
 #: frontend/src/components/Filter.vue:731
 msgid "Last 6 Months"
-msgstr ""
+msgstr "Ultimi 6 mesi"
 
 #: frontend/src/pages/Dashboard.vue:215
 msgid "Last 60 Days"
@@ -5453,19 +5453,19 @@ msgstr "Ultima risposta il"
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:466
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:407
 msgid "Last Response Time"
-msgstr ""
+msgstr "Data dell'ultima risposta"
 
 #. Label of the last_status_change_log (Link) field in DocType 'CRM Status
 #. Change Log'
 #: crm/fcrm/doctype/crm_status_change_log/crm_status_change_log.json:58
 msgid "Last Status Change Log"
-msgstr ""
+msgstr "Ultimo registro cambio di stato"
 
 #. Label of the last_synced_at (Datetime) field in DocType 'Lead Sync Source'
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:37
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:113
 msgid "Last Synced At"
-msgstr ""
+msgstr "Ultima sincronizzazione il"
 
 #: frontend/src/components/Filter.vue:661
 #: frontend/src/components/Filter.vue:719
@@ -5479,22 +5479,22 @@ msgstr "Anno scorso"
 #. Label of the last_name (Data) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:338
 msgid "Last name"
-msgstr ""
+msgstr "Cognome"
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeRules.vue:100
 msgid "Last user assigned by this rule"
-msgstr ""
+msgstr "Ultimo utente assegnato da questa regola"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:71
 msgid "Launch manually"
-msgstr ""
+msgstr "Avvia manualmente"
 
 #. Label of the layout (Code) field in DocType 'CRM Dashboard'
 #. Label of the layout (Code) field in DocType 'CRM Fields Layout'
 #: crm/fcrm/doctype/crm_dashboard/crm_dashboard.json:29
 #: crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.json:39
 msgid "Layout"
-msgstr ""
+msgstr "Layout"
 
 #. Label of the lead (Link) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:121
@@ -5513,7 +5513,7 @@ msgstr "Lead"
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.json:30
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:40
 msgid "Lead Data"
-msgstr ""
+msgstr "Dati del lead"
 
 #. Label of the lead_details_tab (Tab Break) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:293
@@ -5522,7 +5522,7 @@ msgstr "Dettagli lead"
 
 #: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:83
 msgid "Lead ID"
-msgstr ""
+msgstr "ID lead"
 
 #. Label of the lead_name (Data) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:284
@@ -5541,81 +5541,81 @@ msgstr "Il proprietario del lead non può essere uguale all'indirizzo email del 
 #. Label of the lead_score (Int) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:234
 msgid "Lead Score"
-msgstr ""
+msgstr "Punteggio del lead"
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:102
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:7
 msgid "Lead Sources"
-msgstr ""
+msgstr "Sorgenti lead"
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:62
 msgid "Lead Statuses"
-msgstr ""
+msgstr "Stati dei lead"
 
 #. Name of a DocType
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:96
 msgid "Lead Sync Source"
-msgstr ""
+msgstr "Sorgente di sincronizzazione lead"
 
 #: frontend/src/components/Settings/Settings.vue:257
 msgid "Lead Syncing"
-msgstr ""
+msgstr "Sincronizzazione lead"
 
 #. Label of the lead_temperature (Select) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:240
 msgid "Lead Temperature"
-msgstr ""
+msgstr "Temperatura del lead"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:315
 msgid "Lead and deal visibility will no longer be restricted by the reporting tree. Are you sure?"
-msgstr ""
+msgstr "La visibilità di lead e trattative non sarà più limitata dall'albero gerarchico. Vuoi continuare?"
 
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.py:335
 #, python-brace-format
 msgid "Lead from call {0}"
-msgstr ""
+msgstr "Lead dalla chiamata {0}"
 
 #: crm/api/dashboard.py:1103
 msgid "Lead generation channel analysis"
-msgstr ""
+msgstr "Analisi dei canali di generazione dei lead"
 
 #: crm/automation/scoring.py:47
 #, python-brace-format
 msgid "Lead is now {0}"
-msgstr ""
+msgstr "Il lead ora è {0}"
 
 #: crm/automation/scoring.py:29
 #, python-brace-format
 msgid "Lead score {0} → {1}{2}"
-msgstr ""
+msgstr "Punteggio del lead {0} → {1}{2}"
 
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.js:8
 msgid "Lead sync initiated."
-msgstr ""
+msgstr "Sincronizzazione lead avviata."
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:296
 msgid "Lead sync source created successfully"
-msgstr ""
+msgstr "Sorgente di sincronizzazione lead creata con successo"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:175
 msgid "Lead sync source deleted successfully"
-msgstr ""
+msgstr "Sorgente di sincronizzazione lead eliminata con successo"
 
 #: crm/automation/scoring.py:42
 #, python-brace-format
 msgid "Lead temperature must be one of {0}"
-msgstr ""
+msgstr "La temperatura del lead deve essere una tra {0}"
 
 #: crm/api/dashboard.py:906
 msgid "Lead to deal conversion pipeline"
-msgstr ""
+msgstr "Pipeline di conversione da lead a trattativa"
 
 #: crm/fcrm/doctype/crm_lead/crm_lead.py:579
 #, python-brace-format
 msgid "Lead {0} is already converted to Deal {1}"
-msgstr ""
+msgstr "Il lead {0} è già stato convertito nella trattativa {1}"
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:39
@@ -5626,16 +5626,16 @@ msgstr "Potenziali Clienti"
 
 #: crm/api/dashboard.py:105
 msgid "Leads by Source"
-msgstr ""
+msgstr "Lead per sorgente"
 
 #: crm/api/dashboard.py:1102
 msgid "Leads by source"
-msgstr ""
+msgstr "Lead per sorgente"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:157
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:237
 msgid "Learn about conditions"
-msgstr ""
+msgstr "Scopri le condizioni"
 
 #. Label of the lft (Int) field in DocType 'CRM Sales Hierarchy'
 #. Label of the lft (Int) field in DocType 'CRM Territory'
@@ -5646,15 +5646,15 @@ msgstr "Sinistra"
 
 #: frontend/src/components/Filter.vue:402
 msgid "Less than"
-msgstr ""
+msgstr "Minore di"
 
 #: frontend/src/components/Filter.vue:404
 msgid "Less than or equal to"
-msgstr ""
+msgstr "Minore o uguale a"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:162
 msgid "Lets a later step act on what this one produced."
-msgstr ""
+msgstr "Permette a un passaggio successivo di agire su ciò che questo ha prodotto."
 
 #: frontend/src/components/FilesUploader/FilesUploaderArea.vue:47
 msgid "Library"
@@ -5681,12 +5681,12 @@ msgstr "Collegamento"
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:122
 msgid "Link Priority Order"
-msgstr ""
+msgstr "Ordine di priorità dei link"
 
 #: crm/fcrm/doctype/crm_product/reconcile_job.py:79
 #, python-brace-format
 msgid "Linked Item {0} no longer exists"
-msgstr ""
+msgstr "L'elemento collegato {0} non esiste più"
 
 #. Label of the linkedin (Data) field in DocType 'CRM Deal'
 #. Label of the linkedin (Data) field in DocType 'CRM Lead'
@@ -5714,13 +5714,13 @@ msgstr "Lista"
 
 #: frontend/src/components/Activities/CallArea.vue:66
 msgid "Listen"
-msgstr ""
+msgstr "Ascolta"
 
 #. Label of the load_default_columns (Check) field in DocType 'CRM View
 #. Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:116
 msgid "Load Default Columns"
-msgstr ""
+msgstr "Carica colonne predefinite"
 
 #: frontend/src/components/GroupSummaryTable.vue:46
 #: frontend/src/components/Kanban/KanbanView.vue:155
@@ -5748,20 +5748,20 @@ msgstr "Registro"
 
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:23
 msgid "Log ID"
-msgstr ""
+msgstr "ID registro"
 
 #: frontend/src/components/Activities/ActivityHeader.vue:108
 #: frontend/src/components/Activities/ActivityHeader.vue:147
 msgid "Log a Call"
-msgstr ""
+msgstr "Registra una chiamata"
 
 #: frontend/src/composables/frappecloud.js:23
 msgid "Login to Frappe Cloud?"
-msgstr ""
+msgstr "Accedere a Frappe Cloud?"
 
 #: frontend/src/pages/NotPermitted.vue:21
 msgid "Login with Different Account"
-msgstr ""
+msgstr "Accedi con un altro account"
 
 #. Label of the brand_logo (Attach) field in DocType 'FCRM Settings'
 #: crm/domain_enrichment/mapper.py:37
@@ -5782,14 +5782,14 @@ msgstr "Perso"
 
 #: crm/api/dashboard.py:99
 msgid "Lost Deal Reasons"
-msgstr ""
+msgstr "Motivi di perdita delle trattative"
 
 #. Label of the lost_details_tab (Tab Break) field in DocType 'CRM Deal'
 #. Label of the lost_details_tab (Tab Break) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:482
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:428
 msgid "Lost Details"
-msgstr ""
+msgstr "Dettagli della perdita"
 
 #. Label of the lost_notes (Text) field in DocType 'CRM Deal'
 #. Label of the lost_notes (Text) field in DocType 'CRM Lead'
@@ -5798,12 +5798,12 @@ msgstr ""
 #: frontend/src/components/Modals/EditValueModal.vue:42
 #: frontend/src/components/Modals/LostReasonModal.vue:28
 msgid "Lost Notes"
-msgstr ""
+msgstr "Note sulla perdita"
 
 #: frontend/src/components/Modals/EditValueModal.vue:176
 #: frontend/src/components/Modals/LostReasonModal.vue:89
 msgid "Lost Notes are required when Lost Reason is \"Other\""
-msgstr ""
+msgstr "Le note sulla perdita sono obbligatorie quando il motivo di perdita è \"Altro\""
 
 #. Label of the lost_reason (Link) field in DocType 'CRM Deal'
 #. Label of the lost_reason (Link) field in DocType 'CRM Lead'
@@ -5820,11 +5820,11 @@ msgstr "Motivo della perdita"
 #: frontend/src/components/Modals/EditValueModal.vue:172
 #: frontend/src/components/Modals/LostReasonModal.vue:85
 msgid "Lost Reason is required"
-msgstr ""
+msgstr "Il motivo di perdita è obbligatorio"
 
 #: crm/api/dashboard.py:1055
 msgid "Lost deal reasons"
-msgstr ""
+msgstr "Motivi di perdita delle trattative"
 
 #. Option for the 'Priority' (Select) field in DocType 'CRM Task'
 #: crm/fcrm/doctype/crm_task/crm_task.json:37
@@ -5834,17 +5834,17 @@ msgstr "Bassa"
 #: frontend/src/components/Telephony/CallUI.vue:6
 #: frontend/src/pages/Contact.vue:97
 msgid "Make Call"
-msgstr ""
+msgstr "Effettua chiamata"
 
 #: frontend/src/components/Activities/AttachmentArea.vue:39
 #: frontend/src/components/ViewControls.vue:1620
 msgid "Make Private"
-msgstr ""
+msgstr "Rendi privato"
 
 #: frontend/src/components/Activities/AttachmentArea.vue:39
 #: frontend/src/components/ViewControls.vue:1620
 msgid "Make Public"
-msgstr ""
+msgstr "Rendi pubblico"
 
 #: frontend/src/components/Activities/ActivityHeader.vue:113
 #: frontend/src/components/Activities/ActivityHeader.vue:152
@@ -5852,12 +5852,12 @@ msgstr ""
 #: frontend/src/pages/Lead.vue:137 frontend/src/pages/Leads.vue:549
 #: frontend/src/pages/MobileContact.vue:73
 msgid "Make a Call"
-msgstr ""
+msgstr "Effettua una chiamata"
 
 #: frontend/src/components/Activities/AttachmentArea.vue:101
 #, python-brace-format
 msgid "Make attachment {0}"
-msgstr ""
+msgstr "Rendi l'allegato {0}"
 
 #: frontend/src/components/Activities/AttachmentArea.vue:110
 #, python-brace-format
@@ -5867,31 +5867,31 @@ msgstr "Crea {0}"
 #: frontend/src/components/Telephony/CallUI.vue:32
 #, python-brace-format
 msgid "Make {0} as default calling medium"
-msgstr ""
+msgstr "Imposta {0} come mezzo di chiamata predefinito"
 
 #: frontend/src/components/Settings/DashboardSettings.vue:33
 msgid "Makes \"Expected Closure Date\" and \"Expected Deal Value\" mandatory for deal value forecasting"
-msgstr ""
+msgstr "Rende obbligatori \"Data di chiusura prevista\" e \"Valore atteso della trattativa\" per la previsione del valore delle trattative"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:4
 msgid "Manage ERPNext integration settings."
-msgstr ""
+msgstr "Gestisci le impostazioni dell'integrazione ERPNext."
 
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:100
 msgid "Manage your account emails and email signature for communication."
-msgstr ""
+msgstr "Gestisci le e-mail del tuo account e la firma e-mail per le comunicazioni."
 
 #: frontend/src/components/Settings/Profile/UserEmailSettings.vue:40
 msgid "Manage your email signature"
-msgstr ""
+msgstr "Gestisci la tua firma e-mail"
 
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:5
 msgid "Manage your profile & login information."
-msgstr ""
+msgstr "Gestisci il tuo profilo e le informazioni di accesso."
 
 #: frontend/src/components/Settings/Sla/SlaPolicyList.vue:4
 msgid "Manage your service level agreement policies."
-msgstr ""
+msgstr "Gestisci le tue policy di Service Level Agreement."
 
 #: frontend/src/components/Modals/AddExistingUserModal.vue:95
 #: frontend/src/components/Settings/InviteUserPage.vue:164
@@ -5904,49 +5904,49 @@ msgstr "Responsabile"
 
 #: frontend/src/pages/PersonaForm.vue:104
 msgid "Managing contacts and companies"
-msgstr ""
+msgstr "Gestire contatti e aziende"
 
 #: frontend/src/components/Modals/DoctypeModal.vue:135
 #: frontend/src/data/document.js:114
 #, python-brace-format
 msgid "Mandatory field error: {0}"
-msgstr ""
+msgstr "Errore di campo obbligatorio: {0}"
 
 #: crm/lead_syncing/doctype/facebook_lead_form/facebook_lead_form.py:48
 #, python-brace-format
 msgid "Mandatory field(s) {0} must be mapped"
-msgstr ""
+msgstr "I campi obbligatori {0} devono essere mappati"
 
 #: frontend/src/components/Modals/FieldLayoutDialog.vue:208
 #: frontend/src/data/document.js:320 frontend/src/data/document.js:322
 #, python-brace-format
 msgid "Mandatory fields required: {0}"
-msgstr ""
+msgstr "Campi obbligatori richiesti: {0}"
 
 #: frontend/src/components/Settings/Forms/FieldCard.vue:141
 msgid "Mandatory if"
-msgstr ""
+msgstr "Obbligatorio se"
 
 #. Option for the 'Telephony Medium' (Select) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:154
 msgid "Manual"
-msgstr ""
+msgstr "Manuale"
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:243
 msgid "Manual Sync"
-msgstr ""
+msgstr "Sincronizzazione manuale"
 
 #. Label of the mapped_to_crm_field (Autocomplete) field in DocType 'Facebook
 #. Lead Form Question'
 #: crm/lead_syncing/doctype/facebook_lead_form_question/facebook_lead_form_question.json:49
 msgid "Mapped to CRM Field"
-msgstr ""
+msgstr "Mappato sul campo CRM"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:329
 #: frontend/src/components/Settings/Forms/FormsList.vue:54
 #: frontend/src/components/Settings/Forms/FormsList.vue:115
 msgid "Maps to"
-msgstr ""
+msgstr "Corrisponde a"
 
 #: frontend/src/components/Notifications.vue:22
 #: frontend/src/pages/MobileNotification.vue:13
@@ -5959,70 +5959,70 @@ msgstr "Segna tutto come letto"
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:180
 #: frontend/src/components/Settings/GeneralSettings.vue:38
 msgid "Mark lead/deal as replied on response"
-msgstr ""
+msgstr "Segna lead/trattativa come risposto alla risposta"
 
 #. Description of the 'Enabled' (Check) field in DocType 'CRM Enrichment
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:39
 msgid "Master switch for the Domain Enrichment feature."
-msgstr ""
+msgstr "Interruttore generale della funzione di arricchimento del dominio."
 
 #: frontend/src/components/Layouts/AppSidebar.vue:710
 msgid "Masters"
-msgstr ""
+msgstr "Anagrafiche"
 
 #. Label of the match_scope (Select) field in DocType 'CRM Enrichment Rule'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.json:77
 msgid "Match Scope"
-msgstr ""
+msgstr "Ambito di corrispondenza"
 
 #. Label of the max_depth (Int) field in DocType 'CRM Enrichment Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:73
 msgid "Max Depth"
-msgstr ""
+msgstr "Profondità massima"
 
 #. Label of the max_download_bytes (Int) field in DocType 'CRM Enrichment
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:98
 msgid "Max Download Bytes"
-msgstr ""
+msgstr "Byte massimi scaricati"
 
 #. Label of the max_pages (Int) field in DocType 'CRM Enrichment Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:66
 msgid "Max Pages"
-msgstr ""
+msgstr "Pagine massime"
 
 #. Description of the 'Max Download Bytes' (Int) field in DocType 'CRM
 #. Enrichment Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:95
 msgid "Maximum bytes downloaded per page (the stream is capped)."
-msgstr ""
+msgstr "Numero massimo di byte scaricati per pagina (il flusso viene limitato)."
 
 #. Description of the 'Max Depth' (Int) field in DocType 'CRM Enrichment
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:70
 msgid "Maximum link depth followed from the homepage."
-msgstr ""
+msgstr "Profondità massima dei link seguiti dalla homepage."
 
 #. Description of the 'Max Pages' (Int) field in DocType 'CRM Enrichment
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:63
 msgid "Maximum number of pages crawled per enrichment."
-msgstr ""
+msgstr "Numero massimo di pagine analizzate per ogni arricchimento."
 
 #: frontend/src/components/Settings/Enrichment/GeneralTab.vue:33
 msgid "Maximum number of pages that can be crawled during a single enrichment run."
-msgstr ""
+msgstr "Numero massimo di pagine che possono essere analizzate durante una singola esecuzione di arricchimento."
 
 #: frontend/src/components/Settings/Enrichment/GeneralTab.vue:29
 msgid "Maximum pages"
-msgstr ""
+msgstr "Pagine massime"
 
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.py:59
 #: frontend/src/components/Settings/Enrichment/EnrichmentSettings.vue:175
 #, python-brace-format
 msgid "Maximum pages must be a whole number between 1 and {0}"
-msgstr ""
+msgstr "Le pagine massime devono essere un numero intero tra 1 e {0}"
 
 #. Label of the medium (Data) field in DocType 'CRM Call Log'
 #. Option for the 'Priority' (Select) field in DocType 'CRM Task'
@@ -6034,7 +6034,7 @@ msgstr "Medio"
 #. Option for the 'Type' (Select) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:37
 msgid "Mention"
-msgstr ""
+msgstr "Menzione"
 
 #. Label of the message (HTML Editor) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:73
