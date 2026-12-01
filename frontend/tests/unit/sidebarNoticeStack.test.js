@@ -6,7 +6,8 @@ import { createApp, createCommentVNode, h, ref } from 'vue'
 vi.mock('frappe-ui', () => ({
   Popover: { render: () => null },
   SidebarCard: {
-    props: ['title'],
+    props: ['theme', 'title', 'description', 'dismissible', 'action'],
+    emits: ['dismiss'],
     render() {
       return [
         createCommentVNode(' card '),

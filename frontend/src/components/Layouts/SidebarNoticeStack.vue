@@ -49,18 +49,15 @@
       <div
         v-for="(notice, index) in backToFront"
         :key="notice.key"
+        :ref="(wrapper) => measure(notice.key, wrapper?.firstElementChild)"
         class="overflow-hidden border border-outline-alpha-gray-1 bg-surface-base transition-all duration-300 ease-out [&>[data-slot=sidebar-card]]:rounded-none [&>[data-slot=sidebar-card]]:border-0 [&_[data-slot]]:transition-opacity [&_[data-slot]]:duration-300"
         :class="[
           isEdge(notice) ? 'rounded-t-6 border-b-0' : 'rounded-6',
           isCompact(notice) && COMPACT,
         ]"
         :style="cardStyle(notice, backToFront.length - 1 - index)"
-        :ref="(wrapper) => measure(notice.key, wrapper?.firstElementChild)"
       >
-        <SidebarCard
-          v-bind="cardProps(notice)"
-          @dismiss="notice.onDismiss"
-        />
+        <SidebarCard v-bind="cardProps(notice)" @dismiss="notice.onDismiss" />
       </div>
     </div>
   </div>
