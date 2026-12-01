@@ -8,9 +8,6 @@ vi.mock('@/data/document', () => ({
   useDocument: () => ({ document: organization }),
 }))
 vi.mock('@/components/EnrichFromWebsite.vue', () => ({ default: {} }))
-vi.mock('@/doctypes/crm_organization/AddContactButton.vue', () => ({
-  default: {},
-}))
 
 function record({ name = 'Acme', value = 'Acme Inc', call } = {}) {
   organization.isDirty = false

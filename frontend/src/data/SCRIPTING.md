@@ -31,7 +31,7 @@ Field overrides (`setFieldProperty`), field change hooks, `onValidate`, `onSave`
 
 A tab, panel section or header `component` gets the props `doctype`, `docname`, `doc` and `tab` (or `section`, or `action`), then its own `props`. A header component that changes the record, or what links to it, emits `reload`: the page then reloads the record, its activity, connections and linked lists.
 
-A tab with `linkedList: { doctype, fieldname }` lists the records of `doctype` whose Link field `fieldname` points to this record. It needs no component. The tab shows the count, and a Create button creates a record with the link filled in: through the `create` of `doctype`'s list controller (see [List page](#list-page)) when it sets one, else through Quick Entry. The list controller loads when the tab opens. The list reads through `crm.api.list_view.get_list_view`, so the user's permissions apply.
+A tab with `linkedList: { doctype, fieldname, label, addExisting }` lists the records of `doctype` whose Link field `fieldname` points to this record. It needs no component. The tab shows the count. While it is open, the page header shows New `label` (the doctype when `label` is not set), which creates a record with the link filled in: through the `create` of `doctype`'s list controller (see [List page](#list-page)) when it sets one, else through Quick Entry. With `addExisting: true` the button is an Add `label` menu with New and Add existing; Add existing picks a record of `doctype` and sets its `fieldname` to this record, for users who can write `doctype`. On a phone, the tab ends in a "+ New `label`" row instead. The list controller loads when the tab opens. The list reads through `crm.api.list_view.get_list_view`, so the user's permissions apply.
 
 ```js
 class CRMOrganization {
@@ -41,7 +41,7 @@ class CRMOrganization {
     ]
     this.tabs = [
       { name: 'Deals', icon: 'lucide-handshake', linkedList: { doctype: 'CRM Deal', fieldname: 'organization' } },
-      { name: 'Contacts', linkedList: { doctype: 'Contact', fieldname: 'company_name' } },
+      { name: 'Contacts', linkedList: { doctype: 'Contact', fieldname: 'company_name', label: __('Contact'), addExisting: true } },
       { name: 'Connections', condition: false },
     ]
     this.tabOrder = ['deals', 'contacts']
@@ -60,7 +60,7 @@ class CRMOrganization {
 | `columns` | `{ fieldname, format(value, row), component }` | Changes how the cells of a column draw. A `format` returns the text. A `component` gets the props `row`, `value` and `column`. It does not add or remove columns: the view settings do that. List and Group by views only. |
 | `rowActions` | `{ label, icon, condition(row), onClick(row) }` | A `⋯` menu at the end of each row. A `condition` that throws hides the action on that row. `condition(row)` sees only the fields the list fetched: the view's columns, `name`, the title and image fields, `docstatus` on a submittable doctype and the Group by field, plus what `get_additional_list_data` adds. Any other field of the record is `undefined` there: add it as a column, or add it in `get_additional_list_data`. |
 | `bulkActions` | `{ label, onClick({ list, selections, unselectAll, call, toast, $dialog, router }) }` | Actions on the selected rows, after the built-in ones. |
-| `create` | A function `(values) => …`, or `{ component, props }` | Replaces Quick Entry for the Create button, the empty state, the kanban `+` and the Create of a record's `linkedList` tab that lists this doctype. `values` holds the defaults, such as the kanban column's value or the linked tab's link. The linked tab reloads its list when the function's promise resolves, or when the dialog closes. A component gets `v-model` (open) and `defaults`. |
+| `create` | A function `(values) => …`, or `{ component, props }` | Replaces Quick Entry for the Create button, the empty state, the kanban `+` and the New of a record's `linkedList` tab that lists this doctype. `values` holds the defaults, such as the kanban column's value or the linked tab's link. The linked tab reloads its list when the function's promise resolves, or when the dialog closes. A component gets `v-model` (open) and `defaults`. |
 
 The list controller runs `onLoad` and then `onRender` once when the page opens.
 
@@ -105,7 +105,7 @@ A later move to desk v2 (`frappe/frontend/SCRIPTING.md` on `desk-v2`) maps one t
 | `this.tabs.push(tab)` | `page.tabs.add(tab)`; a patch is `page.tabs.update(name, …)`; `condition: false` is `page.tabs.hide(name)` |
 | `this.tabOrder = names` | `page.tabs.order(names)` |
 | `this.panelSections = [section]` | `page.panelSections.add(section)`; a replacement is `page.panelSections.update(name, { component })` |
-| `linkedList: { doctype, fieldname }` | No equivalent; a tab with its own `component` |
+| `linkedList: { doctype, fieldname, label, addExisting }` | No equivalent; a tab with its own `component` |
 | `this.columns = [{ fieldname, format, component }]` | `page.columns.update(fieldname, …)` |
 | `this.rowActions = [{ condition, onClick }]` | `page.rowActions.add({ when, run })` |
 | `this.bulkActions = [{ onClick }]` | `page.bulkActions.add({ run })` |

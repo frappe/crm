@@ -42,7 +42,11 @@ describe('toLinkedListTab', () => {
     const tab = toLinkedListTab(
       {
         name: 'Deals',
-        linkedList: { doctype: 'CRM Deal', fieldname: 'organization' },
+        linkedList: {
+          doctype: 'CRM Deal',
+          fieldname: 'organization',
+          label: 'Deal',
+        },
       },
       Panel,
       'Acme',
@@ -52,6 +56,7 @@ describe('toLinkedListTab', () => {
     expect(tab.props).toEqual({
       doctype: 'CRM Deal',
       fieldname: 'organization',
+      label: 'Deal',
       value: 'Acme',
     })
   })

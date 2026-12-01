@@ -14,6 +14,7 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 	let organization = `E2E Org ${id}`
 	let deal: string
 	let contact: string
+	let looseContact: string
 	let view: string
 	const script = `E2E Organization ${id}`
 
@@ -29,6 +30,7 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 				company_name: organization,
 			})
 		).name
+		looseContact = (await createDoc<{ name: string }>(request, 'Contact', { first_name: `E2E Loose ${id}` })).name
 		// as the old Organizations page saved it, with its route name
 		view = String(
 			(
@@ -61,6 +63,7 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		await remove('CRM View Settings', view)
 		await remove('CRM Deal', deal)
 		await remove('Contact', contact)
+		await remove('Contact', looseContact)
 		await remove('CRM Organization', organization)
 	})
 
@@ -116,13 +119,33 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		// the Deals tab lists the deal by its columns, the first being its organization
 		await expect(page.getByRole('tabpanel').getByRole('row').filter({ hasText: organization })).toHaveCount(1)
 
+		// the header's actions follow the open tab
 		const header = page.getByRole('banner')
 		await expect(header.getByRole('button', { name: 'Enrich' })).toBeVisible()
-		await expect(header.getByRole('button', { name: 'Add Contact' })).toBeVisible()
+		await expect(header.getByRole('button', { name: 'New Deal' })).toBeVisible()
+		await expect(header.getByRole('button', { name: 'Add Contact' })).toHaveCount(0)
 		await expect(header.getByRole('button', { name: 'Old script button' })).toBeVisible()
 
 		await page.getByRole('tab', { name: /^Contacts/ }).click()
 		await expect(page.getByRole('tabpanel').getByText(`E2E Contact ${id}`)).toBeVisible()
+		await expect(header.getByRole('button', { name: 'New Deal' })).toHaveCount(0)
+		await expect(header.getByRole('button', { name: 'Add Contact' })).toBeVisible()
+	})
+
+	test('Add Contact links a contact that exists', async ({ page }) => {
+		await page.goto(`/crm/organizations/${encodeURIComponent(organization)}`)
+		await page.getByRole('tab', { name: /^Contacts/ }).click()
+		await page.getByRole('banner').getByRole('button', { name: 'Add Contact' }).click()
+		await page.getByRole('menuitem', { name: 'Add existing Contact' }).click()
+
+		const dialog = page.getByRole('dialog')
+		await dialog.getByRole('button', { name: /Search Contact/ }).click()
+		await page.getByPlaceholder('Search').fill(`E2E Loose ${id}`)
+		await page.getByRole('option', { name: new RegExp(`E2E Loose ${id}`) }).click()
+		await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+
+		await expect(page.getByRole('tabpanel').getByText(`E2E Loose ${id}`)).toBeVisible()
+		await expect(page.getByRole('tab', { name: /^Contacts/ })).toHaveText(/2/)
 	})
 
 	test('editing the organization name renames the record', async ({ page, request }) => {

@@ -7,7 +7,6 @@ import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { toast } from 'frappe-ui'
 import { h, markRaw, nextTick } from 'vue'
-import AddContactButton from './AddContactButton.vue'
 
 // the header's Enrich button; a finished run reloads the record
 const EnrichAction = markRaw({
@@ -27,20 +26,27 @@ const EnrichAction = markRaw({
 
 export class CRMOrganization {
   onRender() {
-    this.header = [
-      { name: 'enrich', component: EnrichAction },
-      { name: 'add_contact', component: markRaw(AddContactButton) },
-    ]
+    this.header = [{ name: 'enrich', component: EnrichAction }]
     this.tabs = [
       {
         name: 'Deals',
         icon: markRaw(DealsIcon),
-        linkedList: { doctype: 'CRM Deal', fieldname: 'organization' },
+        linkedList: {
+          doctype: 'CRM Deal',
+          fieldname: 'organization',
+          label: __('Deal'),
+        },
       },
       {
         name: 'Contacts',
         icon: markRaw(ContactsIcon),
-        linkedList: { doctype: 'Contact', fieldname: 'company_name' },
+        // Contact.company_name is the only tie, so a contact that exists can join
+        linkedList: {
+          doctype: 'Contact',
+          fieldname: 'company_name',
+          label: __('Contact'),
+          addExisting: true,
+        },
       },
       { name: 'Connections', condition: false },
     ]

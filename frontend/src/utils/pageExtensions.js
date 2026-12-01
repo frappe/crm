@@ -31,13 +31,13 @@ export function orderTabs(tabs, order = []) {
  */
 export function toLinkedListTab(tab, component, docname) {
   if (!tab?.linkedList) return tab
-  const { doctype, fieldname } = tab.linkedList
+  const { doctype, fieldname, label } = tab.linkedList
   return {
     label: tab.name,
     icon: 'lucide-list',
     ...tab,
     component: rawComponent(component),
-    props: { doctype, fieldname, value: docname, ...tab.props },
+    props: { doctype, fieldname, label, value: docname, ...tab.props },
   }
 }
 

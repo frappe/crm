@@ -62,7 +62,7 @@
         @click="create(group)"
       >
         <span class="lucide-plus size-4" aria-hidden="true" />
-        {{ __('New {0}', [__(group.doctype)]) }}
+        {{ __('New {0}', [__(group.label || group.doctype)]) }}
       </button>
     </section>
   </div>

@@ -17,6 +17,14 @@
         v-bind="getScriptProps(item, 'action')"
         @reload="reloadRecord"
       />
+      <LinkedListActions
+        v-if="openLinkedTab"
+        :key="openLinkedTab.value"
+        v-bind="openLinkedTab.linkedList"
+        :value="name"
+        :linkedList="getLinkedList(openLinkedTab.linkedList, name)"
+        @linked="refreshRelated"
+      />
       <CustomActions v-if="headerButtons.length" :actions="headerButtons" />
       <Dropdown :options="moreActions" align="end">
         <Button icon="lucide-ellipsis" :label="__('More actions')" />
@@ -254,6 +262,7 @@ import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
 import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
+import LinkedListActions from '@/components/GenericRecord/LinkedListActions.vue'
 import LinkedListTab from '@/components/GenericRecord/LinkedListTab.vue'
 import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
 import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
@@ -440,6 +449,12 @@ const tabs = computed(() => {
 function withIconLeft(tab) {
   return tab?.icon && !tab.iconLeft ? { ...tab, iconLeft: tab.icon } : tab
 }
+
+// the open tab when it is a linkedList tab: its New and Add existing join the header
+const openLinkedTab = computed(() => {
+  const tab = tabs.value.find((t) => t.value === activeTab.value)
+  return tab?.linkedList ? tab : null
+})
 
 // a linkedList tab's records load once per visit, for its count and its body
 const { getLinkedList, reloadLinkedLists } = useLinkedLists()
