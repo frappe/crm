@@ -5306,11 +5306,11 @@ msgstr "Qualifica"
 #: frontend/src/components/Modals/AssignmentModal.vue:13
 #: frontend/src/components/Telephony/TaskPanel.vue:43
 msgid "John Doe"
-msgstr "Mario Rossi"
+msgstr "John Doe"
 
 #: frontend/src/components/Filter.vue:652
 msgid "John, Jane, Doe"
-msgstr "Mario, Giulia, Rossi"
+msgstr "John, Jane, Doe"
 
 #: frontend/src/pages/PersonaForm.vue:134
 msgid "Just exploring"
@@ -11174,7 +11174,7 @@ msgstr "ha effettuato una chiamata"
 
 #: frontend/src/components/Activities/CallArea.vue:15
 msgid "has reached out"
-msgstr "ha provato a contattarti"
+msgstr "ti ha contattato"
 
 #: frontend/src/components/Settings/EmailAdd.vue:36
 #: frontend/src/components/Settings/EmailEdit.vue:25
@@ -11283,7 +11283,7 @@ msgstr "elementi"
 
 #: frontend/src/components/Modals/AddExistingUserModal.vue:31
 msgid "john@doe.com"
-msgstr "mario@rossi.it"
+msgstr "john@doe.com"
 
 #: frontend/src/utils/index.js:172 frontend/src/utils/index.js:198
 msgid "just now"
