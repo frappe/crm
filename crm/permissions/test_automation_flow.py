@@ -16,16 +16,21 @@ def make_user(email, role):
 	return email
 
 
-def new_flow(run_as):
+def new_flow(run_as="Triggering User", actions=None):
 	return frappe.get_doc(
 		{
 			"doctype": "Automation Flow",
 			"title": "Test perms flow",
-			"trigger_type": "Doc Created",
+			"trigger_type": "Doc Updated",
 			"document_type": "CRM Lead",
 			"run_as": run_as,
+			"actions": actions or [],
 		}
 	)
+
+
+def step(action_type, params):
+	return {"step_type": "Action", "action_type": action_type, "params": frappe.as_json(params)}
 
 
 class TestAutomationFlowPermissions(IntegrationTestCase):
@@ -39,34 +44,47 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 
-	def test_sales_manager_can_create_flow(self):
+	def test_sales_manager_flow_runs_as_themselves(self):
 		frappe.set_user(self.manager)
-		flow = new_flow("Triggering User").insert()
-		self.assertTrue(frappe.has_permission("Automation Flow", "write", flow))
-		self.assertTrue(frappe.has_permission("Automation Run", "read"))
+		for run_as in ("Triggering User", "Document Owner", "Automation User"):
+			flow = new_flow(run_as).insert()
+			self.assertEqual((flow.run_as, flow.automation_user), ("Automation User", self.manager))
 
-	def test_sales_manager_cannot_run_flow_as_automation_user(self):
+	def test_sales_manager_cannot_add_step_beyond_own_permissions(self):
 		frappe.set_user(self.manager)
+		make_admin = step("CreateDocument", {"doctype": "User", "values": {"email": "x@perms.test"}})
 		with self.assertRaises(frappe.PermissionError):
-			new_flow("Automation User").insert()
+			new_flow(actions=[make_admin]).insert()
 
-	def test_sales_manager_cannot_save_existing_automation_user_flow(self):
-		flow = new_flow("Automation User").insert()
+	def test_sales_manager_can_add_step_within_own_permissions(self):
 		frappe.set_user(self.manager)
-		flow.reload()
-		flow.title = "Edited"
-		with self.assertRaises(frappe.PermissionError):
-			flow.save()
+		new_flow(actions=[step("SetFieldValue", {"field": "status", "value": "Contacted"})]).insert()
+
+	def test_sales_manager_cannot_edit_others_flow(self):
+		flow = new_flow().insert()
+		frappe.set_user(self.manager)
+		self.assertFalse(frappe.has_permission("Automation Flow", "read", flow))
+		self.assertFalse(frappe.has_permission("Automation Flow", "write", flow))
+
+	def test_sales_manager_sees_only_runs_of_own_flows(self):
+		admin_run = self.make_run(new_flow().insert())
+		frappe.set_user(self.manager)
+		own_run = self.make_run(new_flow().insert())
+		runs = frappe.get_list("Automation Run", pluck="name")
+		self.assertIn(own_run.name, runs)
+		self.assertNotIn(admin_run.name, runs)
+		self.assertTrue(frappe.has_permission("Automation Run", "read", own_run))
+		self.assertFalse(frappe.has_permission("Automation Run", "read", admin_run))
 
 	def test_sales_user_can_read_but_not_create(self):
-		flow = new_flow("Triggering User").insert()
+		flow = new_flow().insert()
 		frappe.set_user(self.sales_user)
 		self.assertTrue(frappe.has_permission("Automation Flow", "read", flow))
 		self.assertFalse(frappe.has_permission("Automation Flow", "create"))
 		self.assertFalse(frappe.has_permission("Automation Flow", "write", flow))
 
-	def test_system_manager_can_run_flow_as_automation_user(self):
-		new_flow("Automation User").insert()
+	def test_system_manager_keeps_chosen_run_as(self):
+		self.assertEqual(new_flow("Triggering User").insert().run_as, "Triggering User")
 
 	def test_install_is_idempotent(self):
 		add_automation_flow_permissions()
@@ -74,3 +92,8 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 			"Custom DocPerm", filters={"parent": "Automation Flow", "role": "Sales Manager", "permlevel": 0}
 		)
 		self.assertEqual(len(rows), 1)
+
+	def make_run(self, flow):
+		return frappe.get_doc(
+			{"doctype": "Automation Run", "automation": flow.name, "status": "Success"}
+		).insert(ignore_permissions=True)

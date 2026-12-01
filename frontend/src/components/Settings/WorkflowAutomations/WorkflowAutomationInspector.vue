@@ -91,22 +91,24 @@
           :placeholder="__('doc.status == \'Open\'')"
           @update:model-value="patch({ condition: $event })"
         />
-        <FormControl
-          :model-value="doc.run_as"
-          type="select"
-          variant="outline"
-          :label="__('Run As')"
-          :options="runAsOptions"
-          @update:model-value="patch({ run_as: $event })"
-        />
-        <Link
-          v-if="doc.run_as === 'Automation User'"
-          :model-value="doc.automation_user"
-          :label="__('Automation User')"
-          variant="outline"
-          doctype="User"
-          @update:model-value="patch({ automation_user: $event })"
-        />
+        <template v-if="isAdmin()">
+          <FormControl
+            :model-value="doc.run_as"
+            type="select"
+            variant="outline"
+            :label="__('Run As')"
+            :options="runAsOptions"
+            @update:model-value="patch({ run_as: $event })"
+          />
+          <Link
+            v-if="doc.run_as === 'Automation User'"
+            :model-value="doc.automation_user"
+            :label="__('Automation User')"
+            variant="outline"
+            doctype="User"
+            @update:model-value="patch({ automation_user: $event })"
+          />
+        </template>
       </template>
     </div>
   </div>
@@ -168,12 +170,7 @@ function patch(values) {
 }
 
 const { isAdmin } = usersStore()
-// the server rejects Automation User from non-admins; keep it listed only to show an existing value
-const runAsOptions = computed(() =>
-  isAdmin() || props.doc.run_as === 'Automation User'
-    ? ['Triggering User', 'Document Owner', 'Automation User']
-    : ['Triggering User', 'Document Owner'],
-)
+const runAsOptions = ['Triggering User', 'Document Owner', 'Automation User']
 const capabilities = computed(() => capabilitiesFor(props.doc.document_type))
 const fields = computed(() => capabilities.value?.fields || [])
 const events = computed(() => capabilities.value?.custom_events || [])

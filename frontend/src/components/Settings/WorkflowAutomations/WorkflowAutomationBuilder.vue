@@ -304,8 +304,9 @@ function defaultDoc() {
     filters: '[]',
     condition: '',
     relationships: '[]',
-    run_as: usersStore().isAdmin() ? 'Automation User' : 'Triggering User',
-    automation_user: '',
+    run_as: 'Automation User',
+    // non-admin flows always run as their author; the server enforces it
+    automation_user: usersStore().isAdmin() ? '' : usersStore().getUser().name,
     revalidate_on_run: 0,
     actions: [],
     stop_on_error: 1,
