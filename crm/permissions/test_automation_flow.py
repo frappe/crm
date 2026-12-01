@@ -56,6 +56,13 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			new_flow(actions=[make_admin]).insert()
 
+	def test_shared_record_does_not_grant_step_permission(self):
+		frappe.set_user(self.manager)
+		flow = new_flow(actions=[step("SetFieldValue", {"field": "first_name", "value": "x"})])
+		flow.document_type = "User"
+		with self.assertRaises(frappe.PermissionError):
+			flow.insert()
+
 	def test_sales_manager_can_add_step_within_own_permissions(self):
 		frappe.set_user(self.manager)
 		new_flow(actions=[step("SetFieldValue", {"field": "status", "value": "Contacted"})]).insert()

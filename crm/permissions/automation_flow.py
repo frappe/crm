@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.automation.doctype.automation_flow.automation_flow import WAIT_STEP_TYPES
 from frappe.automation_engine.actions.base import get_action
+from frappe.permissions import get_role_permissions
 
 
 def limit_to_author(doc, method=None):
@@ -32,7 +33,9 @@ def check_step_permissions(doc):
 
 
 def check(doctype, ptype, row):
-	if not frappe.has_permission(doctype, ptype):
+	# role permissions only: a record shared with the user must not count
+	perms = get_role_permissions(frappe.get_meta(doctype))
+	if not (perms.get(ptype) or perms.get("if_owner", {}).get(ptype)):
 		frappe.throw(
 			_("Row {0}: you do not have {1} permission on {2}").format(row.idx, _(ptype), _(doctype)),
 			frappe.PermissionError,
