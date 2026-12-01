@@ -228,7 +228,17 @@
         @setImage="(url) => saveField(meta.image_field, url)"
         @reloadSections="sections.reload()"
         @peopleChanged="timeline.reload()"
-      />
+      >
+        <template v-if="hasConnectionsSection" #connections>
+          <ConnectionsSection
+            :doctype="doctype"
+            :name="name"
+            :title="title"
+            :groups="linkedRecords.data ? connections : null"
+            @changed="refreshRelated"
+          />
+        </template>
+      </RecordPanel>
     </div>
   </div>
   <RecordPageSkeleton v-else-if="state === 'loading' && !isPhone" />
@@ -281,7 +291,9 @@ import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
 import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
+import ConnectionsSection from '@/components/GenericRecord/connections/ConnectionsSection.vue'
 import LinkedListActions from '@/components/GenericRecord/LinkedListActions.vue'
+import LinkedListPanel from '@/components/GenericRecord/LinkedListPanel.vue'
 import LinkedListTab from '@/components/GenericRecord/LinkedListTab.vue'
 import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
 import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
@@ -309,8 +321,11 @@ import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
 import { setupCustomizations } from '@/utils'
 import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
+  getPanelLinkedListTabs,
+  isPanelSectionOn,
   mergePanelSections,
   orderTabs,
   splitHeaderItems,
@@ -413,6 +428,11 @@ const linkedRecords = createResource({
 const connections = computed(() =>
   groupConnections(linkedRecords.data || [], getDoctypeRoute),
 )
+// a desktop shows connections in the side panel, unless a script turned it off
+const hasConnectionsSection = computed(
+  () =>
+    !isPhone.value && isPanelSectionOn(document.panelSections, 'connections'),
+)
 
 // a script that never finishes gets the old jump, not a page without tabs
 const SCRIPTS_WAIT_MS = 3000
@@ -454,8 +474,13 @@ const tabs = computed(() => {
     activities: sortedActivities.value,
     connections: connections.value,
     isPhone: isPhone.value,
+    hasConnectionsSection: hasConnectionsSection.value,
   }).map((tab) => ({ ...tab, name: tab.label }))
-  const scriptTabs = (document.tabs || []).map((tab) =>
+  // a phone has no side panel, so its linkedList sections are tabs
+  const panelTabs = isPhone.value
+    ? getPanelLinkedListTabs(document.panelSections, document.tabs)
+    : []
+  const scriptTabs = [...(document.tabs || []), ...panelTabs].map((tab) =>
     withIconLeft(toLinkedListTab(tab, LinkedListTab, name)),
   )
   const merged = mergeFormTabs(builtIn, scriptTabs)
@@ -523,8 +548,12 @@ const headerButtons = computed(() => header.value.buttons)
 const statuses = computed(() =>
   document.statuses?.length ? document.statuses : document._statuses || [],
 )
+// a phone shows a script's linkedList sections as tabs instead
 const panelSections = computed(() =>
-  mergePanelSections(sections.data || [], document.panelSections),
+  mergePanelSections(
+    sections.data || [],
+    (document.panelSections || []).filter((s) => !s?.linkedList),
+  ),
 )
 // a desktop shows fields only from a saved Side Panel layout; a phone's
 // Details sheet still leads with the default ones
@@ -532,8 +561,29 @@ const savedPanelSections = computed(() =>
   mergePanelSections(
     (sections.data || []).filter((section) => !section.is_default),
     document.panelSections,
-  ),
+    { linkedListComponent: LinkedListPanel, docname: name },
+  ).map(toLinkedListPanel),
 )
+
+// a linkedList section draws its own header, with its count and +; contact
+// rows need fields a Contact list view may not show
+function toLinkedListPanel(section) {
+  if (section.component !== LinkedListPanel) return section
+  const { linkedList } = section
+  const fields = linkedList.doctype === 'Contact' ? CONTACT_ROW_FIELDS : null
+  return {
+    ...section,
+    label: '',
+    linkedList: { ...linkedList, fields: linkedList.fields || fields },
+    props: {
+      ...section.props,
+      title: __(section.label || section.name),
+      recordDoctype: doctype,
+      canEmail: hasEmail(meta.value),
+      onEmail: (email) => runQuickAction('email', email),
+    },
+  }
+}
 
 // the header's status picker and its Submit share these
 const statusProps = computed(() => ({
@@ -663,10 +713,11 @@ const isComposerTab = computed(() => COMPOSER_TABS.includes(activeTab.value))
 const composer = useTemplateRef('composer')
 const composerInset = ref(0)
 
-function runQuickAction(key) {
+// `to` is an email's recipient, as when a contact's email is sent from the panel
+function runQuickAction(key, to) {
   if (key === 'email' || key === 'comment') {
     if (!isComposerTab.value) activeTab.value = 'activity'
-    composer.value.open(key)
+    composer.value.open(key, to)
   }
   if (key === 'attach') showFilesUploader.value = true
   if (key === 'print') window.open(getPrintViewUrl(doctype, name), '_blank')
