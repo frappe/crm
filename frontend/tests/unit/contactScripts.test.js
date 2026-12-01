@@ -78,6 +78,9 @@ describe('Contact record script', () => {
     })
     expect(controller.tabs[1].condition).toBe(false)
     expect(controller.tabOrder).toEqual(['deals'])
+    expect(controller.panelSections).toEqual([
+      { name: 'connections', position: 'end' },
+    ])
   })
 
   it('draws email and mobile no as dropdowns whose options follow the contact', () => {

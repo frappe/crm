@@ -39,11 +39,11 @@
           :title="title"
           @changed="emit('peopleChanged')"
         />
-        <!-- slot `connections`, then the sections, in one scroll so their headers stick -->
+        <!-- slot `connections` before or after the sections, in one scroll so their headers stick -->
         <div
           class="flex min-h-0 flex-1 flex-col overflow-y-auto [&>.sections]:shrink-0 [&>.sections]:overflow-visible"
         >
-          <slot name="connections" />
+          <slot v-if="connectionsPosition === 'start'" name="connections" />
           <SidePanelLayout
             v-if="sections"
             :sections="sections"
@@ -59,6 +59,7 @@
               />
             </template>
           </SidePanelLayout>
+          <slot v-if="connectionsPosition === 'end'" name="connections" />
         </div>
       </div>
     </template>
@@ -85,6 +86,8 @@ const props = defineProps({
   sections: { type: Array, default: null },
   /** The props a script's panel section component gets. */
   getScriptProps: { type: Function, required: true },
+  /** `start` or `end`: where the `connections` slot goes, getConnectionsPosition's. */
+  connectionsPosition: { type: String, default: 'start' },
 })
 
 const emit = defineEmits(['run', 'setImage', 'reloadSections', 'peopleChanged'])

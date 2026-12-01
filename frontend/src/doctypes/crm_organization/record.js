@@ -44,6 +44,7 @@ export class CRMOrganization {
       {
         name: 'contacts',
         label: __('Contacts'),
+        position: 'start',
         icon: markRaw(ContactsIcon),
         // Contact.company_name is the only tie, so a contact that exists can join
         linkedList: {

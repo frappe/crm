@@ -224,6 +224,7 @@
         :actions="quickActions"
         :sections="sections.data ? savedPanelSections : null"
         :getScriptProps="getScriptProps"
+        :connectionsPosition="getConnectionsPosition(document.panelSections)"
         @run="runQuickAction"
         @setImage="(url) => saveField(meta.image_field, url)"
         @reloadSections="sections.reload()"
@@ -330,6 +331,7 @@ import {
   getLinkedListDoctypes,
   getPanelLinkedListTabs,
   isPanelSectionOn,
+  getConnectionsPosition,
   mergePanelSections,
   orderTabs,
   runScriptQuickAction,
