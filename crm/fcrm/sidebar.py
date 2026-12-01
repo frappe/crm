@@ -22,7 +22,8 @@ VIEW_SETTINGS = "CRM View Settings"
 # The keys of Frappe's layer state that CRM's API returns; a key Frappe adds later stays out.
 LAYER_KEYS = ("items", "below", "modified", "item_types", "site_modified")
 
-# The DocType each built-in page lists, and the page's label. A layer cannot add these again.
+# The DocType each built-in page lists, and the page's label (also its route name). A layer cannot
+# add these again.
 BUILT_IN_DOCTYPES = {
 	"CRM Lead": "Leads",
 	"CRM Deal": "Deals",
@@ -57,6 +58,21 @@ def get_items_for_boot() -> list[dict] | None:
 	if not frappe.db.exists("Sidebar", SIDEBAR):
 		return None
 	return get_items()
+
+
+def get_site_doctypes() -> list[str]:
+	"""The DocTypes the sidebar opens before any user's own layer: shipped rows and the site's layer,
+	hidden rows included (a user may show them again). A built-in page opens the DocType it lists."""
+	if not frappe.db.exists("Sidebar", SIDEBAR):
+		return []
+	page_doctypes = {page: doctype for doctype, page in BUILT_IN_DOCTYPES.items()}
+	doctypes = []
+	for item in arrangement_of(SidebarAddress.of(SIDEBAR), None):
+		if item.get("link_type") == "DocType":
+			doctypes.append(item["link_to"])
+		elif item["type"] == "CRM Page" and item["link_to"] in page_doctypes:
+			doctypes.append(page_doctypes[item["link_to"]])
+	return doctypes
 
 
 def get_layer(layer: str) -> dict:
