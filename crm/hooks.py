@@ -270,7 +270,8 @@ doc_events = {
 	},
 	"DocType": {
 		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],
-		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs"],
+		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs", "crm.search_sqlite.on_doctype_change"],
+		"on_trash": ["crm.search_sqlite.on_doctype_change"],
 	},
 	"Notification Log": {
 		"before_insert": ["crm.extends.notification_log.before_insert"],
@@ -360,6 +361,8 @@ doc_events = {
 	},
 	"Custom Sidebar": {
 		"validate": ["crm.fcrm.sidebar.validate_layer"],
+		"on_update": ["crm.search_sqlite.on_sidebar_layer_change"],
+		"on_trash": ["crm.search_sqlite.on_sidebar_layer_change"],
 	},
 	"User": {
 		"before_validate": ["crm.api.live_demo.validate_user"],
@@ -484,6 +487,7 @@ after_migrate = [
 	"crm.install.add_web_form_custom_fields",
 	"crm.domain_enrichment.install.seed_default_rules_and_mappings",
 	"crm.install.add_assignment_index",
+	"crm.search_sqlite.refresh_parent_doctypes",
 ]
 
 sqlite_search = ["crm.search_sqlite.CRMSearch"]
