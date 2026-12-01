@@ -1,7 +1,13 @@
 import frappe
 from frappe import _
 
-from crm.fcrm.doctype.crm_notification.crm_notification import notify_user
+from crm.api.generic_pages import doctype_opens_in_crm
+from crm.fcrm.doctype.crm_notification.crm_notification import (
+	get_record_title,
+	highlight,
+	notify_user,
+	record_label,
+)
 
 
 def validate(doc, method):
@@ -35,7 +41,7 @@ def after_insert(doc, method):
 			doc.reference_type, doc.reference_name, fieldname, doc.allocated_to, update_modified=False
 		)
 
-	if doc.reference_type in ["CRM Lead", "CRM Deal", "CRM Task"] and doc.reference_name and doc.allocated_to:
+	if doc.reference_name and doc.allocated_to and doctype_opens_in_crm(doc.reference_type):
 		notify_assigned_user(doc)
 
 
@@ -43,9 +49,9 @@ def on_update(doc, method):
 	if (
 		doc.has_value_changed("status")
 		and doc.status == "Cancelled"
-		and doc.reference_type in ["CRM Lead", "CRM Deal", "CRM Task"]
 		and doc.reference_name
 		and doc.allocated_to
+		and doctype_opens_in_crm(doc.reference_type)
 	):
 		notify_assigned_user(doc, is_cancelled=True)
 		clear_owner_on_unassign(doc)
@@ -65,9 +71,8 @@ def notify_assigned_user(doc, is_cancelled=False):
 	# a booking assigns its lead or deal as Guest; it sends the host its own notification
 	if frappe.flags.in_crm_booking:
 		return
-	_doc = frappe.get_doc(doc.reference_type, doc.reference_name)
-	owner = frappe.get_cached_value("User", frappe.session.user, "full_name")
-	notification_text = get_notification_text(owner, doc, _doc, is_cancelled)
+	owner = frappe.get_cached_value("User", frappe.session.user, "full_name") or frappe.session.user
+	notification_text = get_notification_text(owner, doc, is_cancelled)
 
 	message = (
 		_("Your assignment on {0} {1} has been removed by {2}").format(
@@ -94,56 +99,51 @@ def notify_assigned_user(doc, is_cancelled=False):
 	)
 
 
-def get_notification_text(owner, doc, reference_doc, is_cancelled=False):
-	name = doc.reference_name
-	doctype = doc.reference_type
+def get_notification_text(owner, doc, is_cancelled=False):
+	if doc.reference_type == "CRM Task":
+		return get_task_notification_text(owner, doc, is_cancelled)
 
-	if doctype.startswith("CRM "):
-		doctype = doctype[4:].lower()
+	doctype = record_label(doc.reference_type)
+	name = get_record_title(doc.reference_type, doc.reference_name)
 
-	if doctype in ["lead", "deal"]:
-		name = (
-			reference_doc.lead_name or name
-			if doctype == "lead"
-			else reference_doc.organization or reference_doc.lead_name or name
-		)
-
-		if is_cancelled:
-			return f"""
+	if is_cancelled:
+		return f"""
                 <div class="mb-2 leading-5 text-ink-gray-5">
                     <span>{ _('Your assignment on {0} {1} has been removed by {2}').format(
                         doctype,
-                        f'<span class="font-medium text-ink-gray-9">{ name }</span>',
-                        f'<span class="font-medium text-ink-gray-9">{ owner }</span>'
+                        highlight(name),
+                        highlight(owner)
                     ) }</span>
                 </div>
             """
 
-		return f"""
+	return f"""
             <div class="mb-2 leading-5 text-ink-gray-5">
-                <span class="font-medium text-ink-gray-9">{ owner }</span>
+                {highlight(owner)}
                 <span>{ _('assigned a {0} {1} to you').format(
                     doctype,
-                    f'<span class="font-medium text-ink-gray-9">{ name }</span>'
+                    highlight(name)
                 ) }</span>
             </div>
         """
 
-	if doctype == "task":
-		if is_cancelled:
-			return f"""
+
+def get_task_notification_text(owner, doc, is_cancelled=False):
+	title = frappe.db.get_value("CRM Task", doc.reference_name, "title")
+	if is_cancelled:
+		return f"""
                 <div class="mb-2 leading-5 text-ink-gray-5">
                     <span>{ _('Your assignment on task {0} has been removed by {1}').format(
-                        f'<span class="font-medium text-ink-gray-9">{ reference_doc.title }</span>',
-                        f'<span class="font-medium text-ink-gray-9">{ owner }</span>'
+                        highlight(title),
+                        highlight(owner)
                     ) }</span>
                 </div>
             """
-		return f"""
+	return f"""
             <div class="mb-2 leading-5 text-ink-gray-5">
-                <span class="font-medium text-ink-gray-9">{ owner }</span>
+                {highlight(owner)}
                 <span>{ _('assigned a new task {0} to you').format(
-                    f'<span class="font-medium text-ink-gray-9">{ reference_doc.title }</span>'
+                    highlight(title)
                 ) }</span>
             </div>
         """
