@@ -196,6 +196,7 @@
     <Combobox
       v-else-if="field.fieldtype === 'Autocomplete'"
       v-model="data[field.fieldname]"
+      class="w-full"
       :options="getAutocompleteOptions(field)"
       :placeholder="getPlaceholder(field)"
       :disabled="Boolean(field.disabled)"
