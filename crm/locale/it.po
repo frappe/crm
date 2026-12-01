@@ -1450,7 +1450,7 @@ msgstr "Lead CRM"
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_lead_source/crm_lead_source.json:36
 msgid "CRM Lead Source"
-msgstr "Sorgente lead CRM"
+msgstr "Fonte lead CRM"
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_lead_status/crm_lead_status.json:57
@@ -2809,7 +2809,7 @@ msgstr "Trattative per commerciale"
 
 #: crm/api/dashboard.py:106
 msgid "Deals by Source"
-msgstr "Trattative per sorgente"
+msgstr "Trattative per fonte"
 
 #: crm/api/dashboard.py:104
 msgid "Deals by Stage"
@@ -2829,7 +2829,7 @@ msgstr "Trattative per commerciale"
 
 #: crm/api/dashboard.py:1140
 msgid "Deals by source"
-msgstr "Trattative per sorgente"
+msgstr "Trattative per fonte"
 
 #: crm/api/dashboard.py:1013
 msgid "Deals by stage"
@@ -5246,7 +5246,7 @@ msgstr "È un gruppo"
 #: crm/fcrm/doctype/crm_contacts/crm_contacts.json:76
 #: crm/fcrm/doctype/crm_telephony_phone/crm_telephony_phone.json:25
 msgid "Is Primary"
-msgstr "È primario"
+msgstr "È principale"
 
 #. Label of the is_regex (Check) field in DocType 'CRM Enrichment Rule Pattern'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule_pattern/crm_enrichment_rule_pattern.json:27
@@ -5547,7 +5547,7 @@ msgstr "Punteggio del lead"
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:102
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:7
 msgid "Lead Sources"
-msgstr "Sorgenti lead"
+msgstr "Fonti lead"
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:62
@@ -5626,11 +5626,11 @@ msgstr "Lead"
 
 #: crm/api/dashboard.py:105
 msgid "Leads by Source"
-msgstr "Lead per sorgente"
+msgstr "Lead per fonte"
 
 #: crm/api/dashboard.py:1102
 msgid "Leads by source"
-msgstr "Lead per sorgente"
+msgstr "Lead per fonte"
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:157
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:237
@@ -6994,7 +6994,7 @@ msgstr "Sono consentiti solo file immagine"
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.py:68
 #, python-brace-format
 msgid "Only one {0} can be set as primary."
-msgstr "Solo un {0} può essere impostato come primario."
+msgstr "Solo un {0} può essere impostato come principale."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:133
 msgid "Only run when"
@@ -7542,7 +7542,7 @@ msgstr "Anteprima:"
 #: frontend/src/components/PrimaryDropdownItem.vue:16
 #: frontend/src/pages/Deal.vue:227 frontend/src/pages/MobileDeal.vue:162
 msgid "Primary"
-msgstr "Primario"
+msgstr "Principale"
 
 #: frontend/src/pages/Deal.vue:933 frontend/src/pages/MobileDeal.vue:615
 msgid "Primary Contact Set"
@@ -9212,7 +9212,7 @@ msgstr "Ordina"
 #: frontend/src/components/Modals/EditValueModal.vue:11
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:56
 msgid "Source"
-msgstr "Sorgente"
+msgstr "Fonte"
 
 #. Label of the source_key (Select) field in DocType 'CRM Enrichment Field
 #. Mapping'
