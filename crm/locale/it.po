@@ -6664,7 +6664,7 @@ msgstr "Nessun {0} trovato"
 #: frontend/src/components/PrimaryDropdown.vue:41
 #, python-brace-format
 msgid "No {0} available"
-msgstr ""
+msgstr "Nessun {0} disponibile"
 
 #: frontend/src/pages/MobileContact.vue:145
 #, python-brace-format
@@ -6686,7 +6686,7 @@ msgstr "Numero di dipendenti"
 
 #: frontend/src/components/Activities/AudioPlayer.vue:146
 msgid "Normal"
-msgstr ""
+msgstr "Normale"
 
 #: crm/utils/__init__.py:187
 msgid "Not Allowed"
@@ -6719,27 +6719,27 @@ msgstr "Non Impostato"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:153
 msgid "Not Synced"
-msgstr ""
+msgstr "Non sincronizzato"
 
 #: crm/api/form.py:518
 msgid "Not a CRM form"
-msgstr ""
+msgstr "Non è un modulo CRM"
 
 #: crm/fcrm/doctype/crm_deal/crm_deal.py:382
 msgid "Not allowed to add contact to Deal"
-msgstr ""
+msgstr "Non è consentito aggiungere un contatto alla trattativa"
 
 #: crm/fcrm/doctype/crm_lead/crm_lead.py:563
 msgid "Not allowed to convert Lead to Deal"
-msgstr ""
+msgstr "Non è consentito convertire il lead in trattativa"
 
 #: crm/fcrm/doctype/crm_deal/crm_deal.py:393
 msgid "Not allowed to remove contact from Deal"
-msgstr ""
+msgstr "Non è consentito rimuovere un contatto dalla trattativa"
 
 #: crm/fcrm/doctype/crm_deal/crm_deal.py:404
 msgid "Not allowed to set primary contact for Deal"
-msgstr ""
+msgstr "Non è consentito impostare il contatto principale della trattativa"
 
 #: frontend/src/components/Filter.vue:309
 #: frontend/src/components/Filter.vue:330
@@ -6748,11 +6748,11 @@ msgstr ""
 #: frontend/src/components/Filter.vue:385
 #: frontend/src/components/Filter.vue:400
 msgid "Not equals"
-msgstr ""
+msgstr "Diverso da"
 
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.py:32
 msgid "Not implemented yet!"
-msgstr ""
+msgstr "Non ancora implementato!"
 
 #: frontend/src/components/Filter.vue:313
 #: frontend/src/components/Filter.vue:334
@@ -6760,7 +6760,7 @@ msgstr ""
 #: frontend/src/components/Filter.vue:362
 #: frontend/src/components/Filter.vue:376
 msgid "Not in"
-msgstr ""
+msgstr "Non in"
 
 #: frontend/src/components/Filter.vue:311
 #: frontend/src/components/Filter.vue:322
@@ -6768,7 +6768,7 @@ msgstr ""
 #: frontend/src/components/Filter.vue:360
 #: frontend/src/components/Filter.vue:374
 msgid "Not like"
-msgstr ""
+msgstr "Non simile a"
 
 #: crm/api/activities.py:26 crm/api/activities.py:189 crm/api/contact.py:52
 #: crm/api/contact.py:88 crm/api/contact.py:109 crm/api/form.py:239
@@ -6783,11 +6783,11 @@ msgstr "Non permesso"
 
 #: crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.py:200
 msgid "Not permitted to modify fields layout"
-msgstr ""
+msgstr "Non hai il permesso di modificare il layout dei campi"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowConditionEditor.vue:37
 msgid "Not something filters can express. Edit it below."
-msgstr ""
+msgstr "Non esprimibile con i filtri. Modificalo qui sotto."
 
 #. Label of the note (Link) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:108
@@ -6798,7 +6798,7 @@ msgstr "Nota"
 
 #: frontend/src/components/Activities/NoteArea.vue:116
 msgid "Note deleted"
-msgstr ""
+msgstr "Nota eliminata"
 
 #. Label of the notes (Small Text) field in DocType 'CRM Enrichment Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:184
@@ -6810,27 +6810,27 @@ msgstr "Note"
 
 #: frontend/src/pages/Notes.vue:23
 msgid "Notes View"
-msgstr ""
+msgstr "Vista note"
 
 #: frontend/src/pages/Notes.vue:118
 msgid "Notes keep what you learned on a call or in a meeting next to the lead or deal it belongs to."
-msgstr ""
+msgstr "Le note conservano ciò che hai appreso in una chiamata o in una riunione accanto al lead o alla trattativa a cui appartengono."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepSummary.vue:22
 msgid "Nothing here"
-msgstr ""
+msgstr "Niente qui"
 
 #: frontend/src/components/Activities/Activities.vue:922
 msgid "Nothing here for now. Add a note to keep track of things."
-msgstr ""
+msgstr "Per ora non c'è nulla. Aggiungi una nota per tenere traccia delle cose."
 
 #: frontend/src/components/Activities/Activities.vue:926
 msgid "Nothing to do at the moment. Start organizing by adding one here."
-msgstr ""
+msgstr "Niente da fare al momento. Inizia a organizzarti aggiungendone una qui."
 
 #: frontend/src/components/EnrichFromWebsite.vue:403
 msgid "Nothing to undo, you've edited all enriched fields"
-msgstr ""
+msgstr "Niente da annullare, hai modificato tutti i campi arricchiti"
 
 #: frontend/src/components/Modals/DoctypeModal.vue:156
 msgid "Nothing to update"
@@ -6844,19 +6844,19 @@ msgstr "Notifiche"
 #. Label of the notification_text (Text) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:110
 msgid "Notification Text"
-msgstr ""
+msgstr "Testo della notifica"
 
 #. Label of the notification_type_doc (Dynamic Link) field in DocType 'CRM
 #. Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:104
 msgid "Notification Type Doc"
-msgstr ""
+msgstr "Documento del tipo di notifica"
 
 #. Label of the notification_type_doctype (Link) field in DocType 'CRM
 #. Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:98
 msgid "Notification Type Doctype"
-msgstr ""
+msgstr "Doctype del tipo di notifica"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:27
 #: frontend/src/components/Layouts/AppSidebar.vue:44
@@ -6868,7 +6868,7 @@ msgstr "Notifiche"
 #: crm/automation/actions.py:312
 #, python-brace-format
 msgid "Notified {0}"
-msgstr ""
+msgstr "{0} notificato"
 
 #. Label of the number (Data) field in DocType 'CRM Telephony Phone'
 #: crm/fcrm/doctype/crm_telephony_phone/crm_telephony_phone.json:17
@@ -6877,7 +6877,7 @@ msgstr "Numero"
 
 #: crm/api/dashboard.py:80
 msgid "Number Chart"
-msgstr ""
+msgstr "Grafico numerico"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:71
 msgid "Number Format"
@@ -6885,34 +6885,34 @@ msgstr "Formato numero"
 
 #: crm/api/dashboard.py:1193 crm/api/dashboard.py:1256
 msgid "Number of deals"
-msgstr ""
+msgstr "Numero di trattative"
 
 #: crm/api/dashboard.py:1249
 msgid "Number of deals and total value per salesperson"
-msgstr ""
+msgstr "Numero di trattative e valore totale per commerciale"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:95
 msgid "Number of decimal places for non-currency numeric fields"
-msgstr ""
+msgstr "Numero di cifre decimali per i campi numerici non monetari"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:55
 msgid "Number of decimal places used for all currency values"
-msgstr ""
+msgstr "Numero di cifre decimali usate per tutti i valori in valuta"
 
 #. Description of the 'Retry Count' (Int) field in DocType 'CRM Enrichment
 #. Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:102
 msgid "Number of retries on a failed request."
-msgstr ""
+msgstr "Numero di tentativi per una richiesta non riuscita."
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:166
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:250
 msgid "Old Condition"
-msgstr ""
+msgstr "Vecchia condizione"
 
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:125
 msgid "Old Conditions"
-msgstr ""
+msgstr "Vecchie condizioni"
 
 #. Label of the old_parent (Link) field in DocType 'CRM Sales Hierarchy'
 #. Label of the old_parent (Link) field in DocType 'CRM Territory'
@@ -6933,7 +6933,7 @@ msgstr "Vecchio valore"
 #: frontend/src/components/Settings/GeneralSettings.vue:123
 #: frontend/src/components/Settings/GeneralSettings.vue:143
 msgid "Oldest First"
-msgstr ""
+msgstr "Prima i più vecchi"
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Type' (Select) field in DocType 'CRM Lead Status'
@@ -6944,51 +6944,51 @@ msgstr "In Attesa"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:85
 msgid "On a date"
-msgstr ""
+msgstr "In una data"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:78
 msgid "On a schedule"
-msgstr ""
+msgstr "Su pianificazione"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTargetPicker.vue:42
 #, python-brace-format
 msgid "One {0} record"
-msgstr ""
+msgstr "Un record {0}"
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Type' (Select) field in DocType 'CRM Lead Status'
 #: crm/fcrm/doctype/crm_deal_status/crm_deal_status.json:51
 #: crm/fcrm/doctype/crm_lead_status/crm_lead_status.json:45
 msgid "Ongoing"
-msgstr ""
+msgstr "In corso"
 
 #: crm/api/dashboard.py:86
 msgid "Ongoing Deals"
-msgstr ""
+msgstr "Trattative in corso"
 
 #: crm/api/dashboard.py:308
 msgid "Ongoing deals"
-msgstr ""
+msgstr "Trattative in corso"
 
 #: crm/api/user.py:127 crm/api/user.py:161
 msgid "Only System Managers can assign the Sales Manager role"
-msgstr ""
+msgstr "Solo i System Manager possono assegnare il ruolo Sales Manager"
 
 #: crm/api/user.py:124 crm/api/user.py:155
 msgid "Only System Managers can assign the System Manager role"
-msgstr ""
+msgstr "Solo i System Manager possono assegnare il ruolo System Manager"
 
 #: crm/api/user.py:158 crm/api/user.py:203
 msgid "Only System Managers can modify other System Managers"
-msgstr ""
+msgstr "Solo i System Manager possono modificare altri System Manager"
 
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.py:58
 msgid "Only a completed enrichment run can be undone."
-msgstr ""
+msgstr "Solo un'esecuzione di arricchimento completata può essere annullata."
 
 #: frontend/src/utils/index.js:509
 msgid "Only image files are allowed"
-msgstr ""
+msgstr "Sono consentiti solo file immagine"
 
 #: crm/fcrm/doctype/crm_deal/crm_deal.py:150
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.py:68
@@ -6998,11 +6998,11 @@ msgstr "Solo un {0} può essere impostato come primario."
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:133
 msgid "Only run when"
-msgstr ""
+msgstr "Esegui solo quando"
 
 #: crm/api/whatsapp.py:26
 msgid "Only sales users can access WhatsApp features."
-msgstr ""
+msgstr "Solo gli utenti commerciali possono accedere alle funzioni WhatsApp."
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Deal Status'
 #. Option for the 'Type' (Select) field in DocType 'CRM Lead Status'
@@ -7014,25 +7014,25 @@ msgstr "Aperto"
 
 #: frontend/src/components/ConditionsFilter/CFCondition.vue:97
 msgid "Open Nested Conditions"
-msgstr ""
+msgstr "Apri condizioni annidate"
 
 #: frontend/src/pages/Organization.vue:134
 msgid "Open Website"
-msgstr ""
+msgstr "Apri sito web"
 
 #: crm/fcrm/doctype/crm_deal/crm_deal.js:6
 #: crm/fcrm/doctype/crm_lead/crm_lead.js:6
 msgid "Open in Portal"
-msgstr ""
+msgstr "Apri nel portale"
 
 #. Label of the open_in_new_window (Check) field in DocType 'CRM Dropdown Item'
 #: crm/fcrm/doctype/crm_dropdown_item/crm_dropdown_item.json:71
 msgid "Open in new window"
-msgstr ""
+msgstr "Apri in una nuova finestra"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:120
 msgid "Open inspector"
-msgstr ""
+msgstr "Apri ispettore"
 
 #: frontend/src/doctypes/crm_task/form.js:9
 #: frontend/src/doctypes/fcrm_note/form.js:9
@@ -7046,7 +7046,7 @@ msgstr "Operatore"
 
 #: frontend/src/components/Settings/Forms/FieldCard.vue:105
 msgid "Optional"
-msgstr ""
+msgstr "Facoltativo"
 
 #: frontend/src/components/Kanban/KanbanView.vue:242
 #: frontend/src/components/Modals/CallLogDetailModal.vue:18
@@ -7066,13 +7066,13 @@ msgstr "Ordina per"
 
 #: frontend/src/components/Settings/GeneralSettings.vue:111
 msgid "Order of activities, emails, comments and calls in the timeline"
-msgstr ""
+msgstr "Ordine di attività, e-mail, commenti e chiamate nella cronologia"
 
 #. Description of the 'Timeline Sort Order' (Select) field in DocType 'FCRM
 #. Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:209
 msgid "Order of activities, emails, comments and calls in the timeline for all users"
-msgstr ""
+msgstr "Ordine di attività, e-mail, commenti e chiamate nella cronologia per tutti gli utenti"
 
 #. Label of the organization (Link) field in DocType 'CRM Deal'
 #. Label of the organization_tab (Tab Break) field in DocType 'CRM Deal'
@@ -7094,7 +7094,7 @@ msgstr "Organizzazione"
 #. 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:302
 msgid "Organization Details"
-msgstr ""
+msgstr "Dettagli dell'azienda"
 
 #. Label of the organization_logo (Attach Image) field in DocType 'CRM Deal'
 #. Label of the organization_logo (Attach Image) field in DocType 'CRM Lead'
@@ -7105,7 +7105,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_organization/crm_organization.json:42
 #: frontend/src/pages/Deal.vue:70
 msgid "Organization Logo"
-msgstr ""
+msgstr "Logo dell'azienda"
 
 #. Label of the organization_name (Data) field in DocType 'CRM Deal'
 #. Label of the organization_name (Data) field in DocType 'CRM Organization'
@@ -7117,22 +7117,22 @@ msgstr "Nome dell'organizzazione"
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:664
 msgid "Organization or a primary Contact is required to create a customer"
-msgstr ""
+msgstr "Per creare un cliente è richiesta un'azienda o un contatto principale"
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:110
 #: frontend/src/pages/MobileOrganization.vue:246
 #: frontend/src/pages/Organization.vue:315
 msgid "Organizations"
-msgstr ""
+msgstr "Aziende"
 
 #: frontend/src/pages/Organizations.vue:56
 msgid "Organizations are the companies your contacts and deals belong to."
-msgstr ""
+msgstr "Le aziende sono le società a cui appartengono i tuoi contatti e le tue trattative."
 
 #: frontend/src/pages/PersonaForm.vue:131
 msgid "Organize my contacts"
-msgstr ""
+msgstr "Organizzare i miei contatti"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowBlocks.js:62
 #: frontend/src/pages/PersonaForm.vue:72 frontend/src/pages/PersonaForm.vue:89
@@ -7142,22 +7142,22 @@ msgstr "Altro"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:738
 msgid "Other Features"
-msgstr ""
+msgstr "Altre funzioni"
 
 #: frontend/src/pages/Deal.vue:161 frontend/src/pages/MobileDeal.vue:91
 #: frontend/src/utils/fieldTransforms.js:161
 msgid "Other contacts"
-msgstr ""
+msgstr "Altri contatti"
 
 #. Label of the organization_tab (Tab Break) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:213
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:145
 msgid "Others"
-msgstr ""
+msgstr "Altri"
 
 #: frontend/src/components/Activities/CallArea.vue:31
 msgid "Outbound Call"
-msgstr ""
+msgstr "Chiamata in uscita"
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:77
@@ -7167,13 +7167,13 @@ msgstr "In uscita"
 #: frontend/src/components/Settings/WorkflowAutomations/workflowCapabilities.js:130
 #, python-brace-format
 msgid "Output of {0}"
-msgstr ""
+msgstr "Output di {0}"
 
 #. Option for the 'Write Policy' (Select) field in DocType 'CRM Enrichment
 #. Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:70
 msgid "Override defaults"
-msgstr ""
+msgstr "Sovrascrivi predefiniti"
 
 #. Label of the log_owner (Link) field in DocType 'CRM Status Change Log'
 #: crm/fcrm/doctype/crm_status_change_log/crm_status_change_log.json:64
@@ -7193,12 +7193,12 @@ msgstr "Nome Pagina"
 #. Label of the parent_crm_territory (Link) field in DocType 'CRM Territory'
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:72
 msgid "Parent CRM Territory"
-msgstr ""
+msgstr "Territorio CRM padre"
 
 #: crm/fcrm/doctype/crm_territory/crm_territory.py:42
 #, python-brace-format
 msgid "Parent Territory {0} is not a group. Only group territories can have children."
-msgstr ""
+msgstr "Il territorio padre {0} non è un gruppo. Solo i territori di tipo gruppo possono avere figli."
 
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:114
 #: frontend/src/components/Settings/emailConfig.js:71
@@ -7207,33 +7207,33 @@ msgstr "Password"
 
 #: crm/api/user.py:46
 msgid "Password Updated Successfully"
-msgstr ""
+msgstr "Password aggiornata con successo"
 
 #: crm/api/live_demo.py:24 crm/api/live_demo.py:32
 #, python-brace-format
 msgid "Password cannot be reset by Demo User {}"
-msgstr ""
+msgstr "La password non può essere reimpostata dall'utente demo {}"
 
 #: frontend/src/components/Settings/emailConfig.js:188
 msgid "Password is required"
-msgstr ""
+msgstr "La password è obbligatoria"
 
 #: crm/api/user.py:43
 #, python-brace-format
 msgid "Password is too weak. {0}"
-msgstr ""
+msgstr "La password è troppo debole. {0}"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:130
 msgid "Password must be at least 8 characters"
-msgstr ""
+msgstr "La password deve contenere almeno 8 caratteri"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:133
 msgid "Password must contain lowercase, uppercase, number, and symbol"
-msgstr ""
+msgstr "La password deve contenere minuscole, maiuscole, numeri e simboli"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:98
 msgid "Password updated successfully"
-msgstr ""
+msgstr "Password aggiornata con successo"
 
 #: frontend/src/components/Modals/ChangePasswordModal.vue:143
 msgid "Passwords do not match"
@@ -7242,7 +7242,7 @@ msgstr "Le password non corrispondono"
 #: frontend/src/components/Modals/ChangePasswordModal.vue:47
 #: frontend/src/components/Modals/ChangePasswordModal.vue:149
 msgid "Passwords match"
-msgstr ""
+msgstr "Le password corrispondono"
 
 #. Label of the pattern (Data) field in DocType 'CRM Enrichment Rule Pattern'
 #. Label of the pattern (Data) field in DocType 'CRM Enrichment Skip Pattern'
@@ -7250,40 +7250,40 @@ msgstr ""
 #: crm/domain_enrichment/doctype/crm_enrichment_skip_pattern/crm_enrichment_skip_pattern.json:17
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:12
 msgid "Pattern"
-msgstr ""
+msgstr "Pattern"
 
 #. Label of the patterns_section (Section Break) field in DocType 'CRM
 #. Enrichment Rule'
 #. Label of the patterns (Table) field in DocType 'CRM Enrichment Rule'
 #: crm/domain_enrichment/doctype/crm_enrichment_rule/crm_enrichment_rule.json:83
 msgid "Patterns"
-msgstr ""
+msgstr "Pattern"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowGraph.js:116
 msgid "Pause the run"
-msgstr ""
+msgstr "Metti in pausa l'esecuzione"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowBlocks.js:21
 msgid "Pause the run for a fixed amount of time."
-msgstr ""
+msgstr "Metti in pausa l'esecuzione per un periodo di tempo fisso."
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowBlocks.js:31
 msgid "Pause until an event is raised for this record."
-msgstr ""
+msgstr "Metti in pausa finché non viene generato un evento per questo record."
 
 #: frontend/src/components/Modals/EmailTemplateSelectorModal.vue:10
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:37
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:38
 msgid "Payment Reminder"
-msgstr ""
+msgstr "Promemoria di pagamento"
 
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:70
 msgid "Payment Reminder from Frappé - (#{{ name }})"
-msgstr ""
+msgstr "Promemoria di pagamento da Frappé - (#{{ name }})"
 
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:69
 msgid "Payment reminder from Frappé - (#{{ name }})"
-msgstr ""
+msgstr "Promemoria di pagamento da Frappé - (#{{ name }})"
 
 #. Option for the 'Status' (Select) field in DocType 'CRM Invitation'
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:54
@@ -7292,13 +7292,13 @@ msgstr "In Attesa"
 
 #: frontend/src/components/Settings/InviteUserPage.vue:61
 msgid "Pending Invites"
-msgstr ""
+msgstr "Inviti in sospeso"
 
 #. Description of the 'Request Timeout (s)' (Int) field in DocType 'CRM
 #. Enrichment Settings'
 #: crm/domain_enrichment/doctype/crm_enrichment_settings/crm_enrichment_settings.json:77
 msgid "Per-request timeout in seconds."
-msgstr ""
+msgstr "Timeout per richiesta in secondi."
 
 #: frontend/src/pages/Dashboard.vue:66
 msgid "Period"
@@ -7309,16 +7309,16 @@ msgstr "Periodo"
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:322
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:246
 msgid "Person"
-msgstr ""
+msgstr "Persona"
 
 #. Label of the persona_captured (Check) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:221
 msgid "Persona Captured"
-msgstr ""
+msgstr "Profilo acquisito"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:132
 msgid "Personal Mobile Number"
-msgstr ""
+msgstr "Numero di cellulare personale"
 
 #. Label of the phone (Data) field in DocType 'CRM Contacts'
 #. Label of the phone (Data) field in DocType 'CRM Lead'
@@ -7335,7 +7335,7 @@ msgstr "Telefono"
 #: frontend/src/components/Settings/WhatsAppAccountList.vue:29
 #, python-brace-format
 msgid "Phone ID: {0}"
-msgstr ""
+msgstr "ID telefono: {0}"
 
 #. Label of the phone_nos (Table) field in DocType 'CRM Telephony Agent'
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:81
@@ -7344,47 +7344,47 @@ msgstr "Numeri di telefono"
 
 #: frontend/src/pages/PersonaForm.vue:85
 msgid "Phone calls"
-msgstr ""
+msgstr "Telefonate"
 
 #. Label of the phones_found (Int) field in DocType 'CRM Enrichment Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:147
 msgid "Phones Found"
-msgstr ""
+msgstr "Telefoni trovati"
 
 #: crm/automation/actions.py:225
 msgid "Pick a template or write a subject"
-msgstr ""
+msgstr "Scegli un modello o scrivi un oggetto"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTrialRun.vue:12
 #, python-brace-format
 msgid "Pick a {0}"
-msgstr ""
+msgstr "Scegli {0}"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:34
 msgid "Pick an action"
-msgstr ""
+msgstr "Scegli un'azione"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowGraph.js:121
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:29
 msgid "Pick an event"
-msgstr ""
+msgstr "Scegli un evento"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowGraph.js:56
 msgid "Pick initial trigger"
-msgstr ""
+msgstr "Scegli il trigger iniziale"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:19
 #, python-brace-format
 msgid "Pick {0}"
-msgstr ""
+msgstr "Scegli {0}"
 
 #: frontend/src/components/ViewControls.vue:1612
 msgid "Pin View"
-msgstr ""
+msgstr "Fissa vista"
 
 #: frontend/src/components/Activities/NoteArea.vue:22
 msgid "Pin to top"
-msgstr ""
+msgstr "Fissa in alto"
 
 #. Label of the pinned (Check) field in DocType 'CRM View Settings'
 #. Label of the pinned (Check) field in DocType 'FCRM Note'
@@ -7392,29 +7392,29 @@ msgstr ""
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:52
 #: frontend/src/components/Activities/NoteArea.vue:93
 msgid "Pinned"
-msgstr ""
+msgstr "Fissata"
 
 #. Label of the pinned_by (Link) field in DocType 'FCRM Note'
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:58
 msgid "Pinned By"
-msgstr ""
+msgstr "Fissata da"
 
 #. Label of the pinned_on (Datetime) field in DocType 'FCRM Note'
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:66
 msgid "Pinned On"
-msgstr ""
+msgstr "Fissata il"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:734
 msgid "Pinned View"
-msgstr ""
+msgstr "Vista fissata"
 
 #: frontend/src/components/ViewControls.vue:931
 msgid "Pinned Views"
-msgstr ""
+msgstr "Viste fissate"
 
 #: frontend/src/pages/PersonaForm.vue:69
 msgid "Pipedrive"
-msgstr ""
+msgstr "Pipedrive"
 
 #: frontend/src/components/Settings/Forms/FieldCard.vue:104
 msgid "Placeholder"
@@ -7423,52 +7423,52 @@ msgstr "Segnaposto"
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:12
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:38
 msgid "Platform"
-msgstr ""
+msgstr "Piattaforma"
 
 #: frontend/src/components/Activities/AudioPlayer.vue:171
 msgid "Playback Speed"
-msgstr ""
+msgstr "Velocità di riproduzione"
 
 #: crm/lead_syncing/doctype/lead_sync_source/facebook.py:189
 msgid "Please check your access token"
-msgstr ""
+msgstr "Controlla il tuo token di accesso"
 
 #: crm/integrations/twilio/twilio_handler.py:119
 msgid "Please enable twilio settings before making a call."
-msgstr ""
+msgstr "Abilita le impostazioni Twilio prima di effettuare una chiamata."
 
 #: frontend/src/components/FilesUploader/FilesUploader.vue:155
 msgid "Please enter a valid URL"
-msgstr ""
+msgstr "Inserisci un URL valido"
 
 #: crm/fcrm/doctype/crm_exotel_settings/crm_exotel_settings.py:41
 #, python-brace-format
 msgid "Please enter valid exotel Account SID, API key & API token: {0}"
-msgstr ""
+msgstr "Inserisci un SID account, una chiave API e un token API Exotel validi: {0}"
 
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:239
 msgid "Please fix the errors in the form"
-msgstr ""
+msgstr "Correggi gli errori nel modulo"
 
 #: frontend/src/components/Settings/DashboardSettings.vue:211
 msgid "Please select a currency before saving."
-msgstr ""
+msgstr "Seleziona una valuta prima di salvare."
 
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.py:67
 msgid "Please select a lead gen form before syncing!"
-msgstr ""
+msgstr "Seleziona un modulo di lead generation prima di sincronizzare!"
 
 #: frontend/src/components/Settings/Sla/EditResponseResolutionModal.vue:88
 msgid "Please select a priority"
-msgstr ""
+msgstr "Seleziona una priorità"
 
 #: frontend/src/components/Modals/ConvertToDealModal.vue:131
 msgid "Please select an existing contact"
-msgstr ""
+msgstr "Seleziona un contatto esistente"
 
 #: frontend/src/components/Modals/ConvertToDealModal.vue:136
 msgid "Please select an existing organization"
-msgstr ""
+msgstr "Seleziona un'azienda esistente"
 
 #: crm/fcrm/doctype/crm_holiday_list/crm_holiday_list.py:55
 msgid "Please select weekly off day"
@@ -7476,7 +7476,7 @@ msgstr "Seleziona il giorno di riposo settimanale"
 
 #: frontend/src/pages/Lead.vue:144
 msgid "Please set a mobile number to make calls"
-msgstr ""
+msgstr "Imposta un numero di cellulare per effettuare chiamate"
 
 #: frontend/src/pages/Deal.vue:112 frontend/src/pages/Lead.vue:166
 msgid "Please set a website to visit"
