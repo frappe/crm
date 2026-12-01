@@ -33,6 +33,8 @@ from frappe.utils import (
 	validate_email_address,
 )
 
+from crm.api.generic_pages import get_url_to_page
+
 
 class SlotUnavailableError(frappe.ValidationError):
 	"""The visitor's time went to someone else; the page sends them back to pick again."""
@@ -1099,8 +1101,7 @@ def send_booking_emails(page, booking, event, action: str, to_host: bool = True)
 	host_when = format_when(booking, host_tz or get_system_timezone())
 	record_url = ""
 	if booking.reference_doctype:
-		route = "leads" if booking.reference_doctype == "CRM Lead" else "deals"
-		record_url = get_url(f"/crm/{route}/{booking.reference_docname}")
+		record_url = get_url_to_page(booking.reference_doctype, booking.reference_docname) or ""
 	frappe.sendmail(
 		recipients=[host_email],
 		reply_to=booking.guest_email,

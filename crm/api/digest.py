@@ -17,7 +17,7 @@ from frappe.utils import (
 	pretty_date,
 )
 
-from crm.extends.notification_log import CRM_ROUTES
+from crm.api.generic_pages import get_url_to_page
 from crm.fcrm.doctype.crm_dashboard.brief import RecentFollowUpsDue, WaitingOnMe, brief_doctype
 from crm.fcrm.doctype.crm_dashboard.home_scope import Mine, sales_users
 from crm.fcrm.doctype.crm_dashboard.home_widgets import (
@@ -264,7 +264,7 @@ class TasksDueTodaySection(Section, TaskWidget):
 		return self.standalone() & self.due.due_by_today_within_condition(self.task, 0)
 
 	def item(self, row) -> dict:
-		return {"title": row.title, "detail": due_label(self.due, row), "url": get_url("/crm/tasks")}
+		return {"title": row.title, "detail": due_label(self.due, row), "url": get_url_to_page("CRM Task")}
 
 
 def capped(count: int) -> int | str:
@@ -286,4 +286,5 @@ def joined(*parts) -> str:
 
 
 def record_url(doctype: str, name: str, tab: str | None = None) -> str:
-	return get_url(f"/crm/{CRM_ROUTES[doctype]}/{name}" + (f"#{tab}" if tab else ""))
+	url = get_url_to_page(doctype, name) or get_url("/crm")
+	return url + (f"#{tab}" if tab else "")

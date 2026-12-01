@@ -154,6 +154,14 @@
         :iconLeft="EditIcon"
         @click="field.edit(data[field.fieldname])"
       />
+      <Button
+        v-else-if="linkedRecordRoute"
+        class="shrink-0"
+        :icon="ArrowUpRightIcon"
+        :aria-label="__('Open')"
+        :tooltip="__('Open')"
+        @click="router.push(linkedRecordRoute)"
+      />
     </div>
 
     <TableMultiselectInput
@@ -420,6 +428,7 @@ import {
 } from '@/utils'
 import { flt, formatNumber, formatCurrency } from '@/utils/numberFormat.js'
 import { getMeta } from '@/stores/meta'
+import { getLinkedRecordRoute } from '@/utils/doctypeRoutes'
 import {
   parseLinkFilters,
   applyStateFieldOptions,
@@ -439,6 +448,7 @@ import {
   TimePicker,
 } from 'frappe-ui'
 import { computed, provide, inject, ref, h, unref } from 'vue'
+import { useRouter } from 'vue-router'
 
 const props = defineProps({
   field: { type: Object, required: true },
@@ -476,6 +486,14 @@ if (doctype) {
 }
 
 const { users, getUser } = usersStore()
+const router = useRouter()
+
+// A saved record's Link value opens on its CRM page; not in a grid row or preview.
+const linkedRecordRoute = computed(() =>
+  preview || isGridRow || !unref(docname)
+    ? null
+    : getLinkedRecordRoute(field.value, data.value),
+)
 
 let triggerOnChange
 let triggerButton
