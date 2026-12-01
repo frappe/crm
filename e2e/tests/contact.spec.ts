@@ -5,13 +5,14 @@ const VIEWS = 'crm.fcrm.doctype.crm_view_settings.crm_view_settings'
 const LANDING = 'crm.api.home'
 const PHONE = { width: 390, height: 844 }
 
-// the integrations the page asks for once; Call shows only while one is on
+// the integrations the page asks for once; Call shows only while one is on.
+// Exotel, as Twilio would fetch a token from Twilio for its phone in the browser
 async function setCalling(page: Page, enabled: boolean) {
 	await page.route('**/crm.integrations.api.is_call_integration_enabled*', (route) =>
 		route.fulfill({
 			json: {
 				message: {
-					integrations: { twilio: enabled },
+					integrations: { exotel: enabled },
 					default_calling_medium: null,
 				},
 			},
@@ -196,7 +197,8 @@ test.describe.serial('Contact on the generic pages', () => {
 		await dialog.getByPlaceholder('First Name', { exact: true }).fill(`E2E New ${id} List`)
 		await dialog.getByPlaceholder('Email Address', { exact: true }).fill(`e2e-new-${id}@example.com`)
 		await dialog.getByRole('button', { name: 'Create', exact: true }).click()
-		await expect(page).toHaveURL(/\/crm\/contacts\/[^/]+$/)
+		// a contact's insert runs its hooks (search index, sync) and can be slow
+		await expect(page).toHaveURL(/\/crm\/contacts\/[^/]+$/, { timeout: 30000 })
 		const name = decodeURIComponent(page.url().split('/').pop() || '')
 		expect((await getDoc<{ email_id: string }>(request, 'Contact', name)).email_id).toBe(`e2e-new-${id}@example.com`)
 	})
