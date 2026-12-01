@@ -1,4 +1,4 @@
-import { getCell } from '@/utils/genericList'
+import { getCell, getTitleKey } from '@/utils/genericList'
 import {
   formatCell,
   getColumnOverride,
@@ -19,11 +19,11 @@ const STATUS_THEMES = {
 
 /**
  * How a phone row reads a view's columns: the title, two columns on one line,
- * then status and time on the right. The title is the meta's title field (or
- * the name), so a Name column never repeats it.
+ * then status and time on the right. The title is getTitleKey's field, so a
+ * Name column never repeats it.
  */
 export function getPhoneRowParts(columns = [], meta = null) {
-  const titleKey = meta?.title_field || 'name'
+  const titleKey = getTitleKey(meta)
   const status =
     STATUS_KEYS.map((key) => columns.find((c) => c.key === key)).find(
       Boolean,

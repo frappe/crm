@@ -26,18 +26,31 @@ export function orderTabs(tabs, order = []) {
 }
 
 /**
+ * What the page header offers while a linkedList tab is open, from the linked
+ * doctype's list permissions: 'menu' (New and Add existing), 'new', 'link'
+ * (Add existing only), or null. Add existing needs the tab's `addExisting`.
+ */
+export function getLinkedListAction(permissions = {}, addExisting = false) {
+  const canCreate = Boolean(permissions?.create)
+  const canLink = Boolean(addExisting && permissions?.write)
+  if (canCreate && canLink) return 'menu'
+  if (canCreate) return 'new'
+  return canLink ? 'link' : null
+}
+
+/**
  * A script tab with `linkedList: { doctype, fieldname }` as a tab that lists
  * the records of `doctype` whose `fieldname` links to this record.
  */
 export function toLinkedListTab(tab, component, docname) {
   if (!tab?.linkedList) return tab
-  const { doctype, fieldname } = tab.linkedList
+  const { doctype, fieldname, label } = tab.linkedList
   return {
     label: tab.name,
     icon: 'lucide-list',
     ...tab,
     component: rawComponent(component),
-    props: { doctype, fieldname, value: docname, ...tab.props },
+    props: { doctype, fieldname, label, value: docname, ...tab.props },
   }
 }
 
@@ -63,6 +76,21 @@ export function mergePanelSections(sections = [], panelSections = []) {
     else merged[index] = section
   }
   return merged
+}
+
+/**
+ * A script's header items as `components`, the items with a `component` the
+ * header draws, and `buttons`, the buttons and menus CustomActions takes.
+ */
+export function splitHeaderItems(items = []) {
+  const components = []
+  const buttons = []
+  // a script may leave `false` or `null` in its lists, as `cond && action`
+  for (const item of items.filter(Boolean)) {
+    if (!item.component) buttons.push(item)
+    else components.push({ ...item, component: rawComponent(item.component) })
+  }
+  return { components, buttons }
 }
 
 /** The shared List's columns, with the row actions column last when there are any. */

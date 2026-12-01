@@ -9,9 +9,11 @@ import InvalidPage from '@/pages/InvalidPage.vue'
 import { getDoctypeFromSlug } from '@/utils/doctypeRoutes'
 
 const props = defineProps({
-  slug: { type: String, required: true },
+  // a generic route names the doctype by its slug; a moved built-in page's route by name
+  slug: { type: String, default: null },
+  doctype: { type: String, default: null },
   name: { type: String, required: true },
 })
 
-const doctype = getDoctypeFromSlug(props.slug)
+const doctype = props.doctype || getDoctypeFromSlug(props.slug)
 </script>

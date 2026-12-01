@@ -4,7 +4,7 @@ from frappe.model.document import get_controller
 from frappe.utils import make_filter_tuple
 
 from crm.api import list_hooks
-from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
+from crm.api.generic_pages import has_hand_built_page
 from crm.api.list_defaults import MODIFIED_COLUMN, NAME_COLUMN, MetaListDefaults
 from crm.utils import is_frappe_version
 
@@ -217,7 +217,7 @@ class KanbanQuery:
 			kanban_column["all_count"] = get_count(self.doctype, filters)
 			kanban_column["count"] = len(records)
 			# only built-in pages draw email, comment, task and note counts on cards
-			if self.doctype in BUILT_IN_PAGE_DOCTYPES:
+			if has_hand_built_page(self.doctype):
 				set_activity_counts(records, self.doctype)
 
 		if order:
@@ -247,7 +247,7 @@ def get_link_column_names(doctype, linked_doctype, fieldname):
 	LINK_COLUMN_LIMIT records the user can read, or, with no access to `linked_doctype`,
 	the values its own records hold.
 	"""
-	if doctype in BUILT_IN_PAGE_DOCTYPES:
+	if has_hand_built_page(doctype):
 		return frappe.get_all(linked_doctype, fields=["name"], order_by="modified asc")
 	if frappe.has_permission(linked_doctype, "select"):
 		return frappe.get_list(

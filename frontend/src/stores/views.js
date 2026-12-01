@@ -1,3 +1,4 @@
+import { getBuiltInPage } from '@/utils/doctypeRoutes'
 import { defineStore } from 'pinia'
 import { createResource } from 'frappe-ui'
 import { reactive, ref } from 'vue'
@@ -73,8 +74,10 @@ export const viewsStore = defineStore('crm-views', (doctype) => {
     return route ? defaultViews[route] : null
   }
 
+  // a built-in page moved onto the generic pages keeps its views' route_name
   function getDoctypeDefaultView(doctype) {
-    return doctypeDefaultViews[doctype] || null
+    const routeName = getBuiltInPage(doctype)?.list
+    return doctypeDefaultViews[doctype] || defaultViews[routeName] || null
   }
 
   function getView(view, type, doctype = null) {

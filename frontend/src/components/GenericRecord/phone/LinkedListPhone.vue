@@ -33,6 +33,7 @@ import { computed } from 'vue'
 const props = defineProps({
   doctype: { type: String, required: true },
   fieldname: { type: String, required: true },
+  label: { type: String, default: '' },
   value: { type: String, required: true },
   /** The page's linked list for this tab, from useLinkedLists. */
   linkedList: { type: Object, required: true },
