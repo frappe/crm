@@ -6,8 +6,14 @@ import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
 import { computed, markRaw } from 'vue'
 
+// what a change to the contact's emails or phones changes on the record
+const CONTACT_VALUES = ['email_ids', 'phone_nos', 'email_id', 'mobile_no']
+
 export class Contact {
   onRender() {
+    // a New Contact dialog runs the script of the record it creates, which has
+    // no name yet; it draws its own fields
+    if (!this.doc.name) return
     // after Email in the panel's quick actions and the phone's bar
     this.quickActions = [
       {
@@ -54,12 +60,34 @@ export class Contact {
   // reactive document, which unwraps the computed, so they follow a reload.
   setContactFields() {
     const { document } = useDocument('Contact', this.doc.name)
-    const transformField = useContactFields(document)
+    // each change reloads the contact, which would drop unsaved edits
+    const contact = {
+      get doc() {
+        return document.doc
+      },
+      reload: () =>
+        document.isDirty
+          ? this.refreshContactValues(document)
+          : document.reload(),
+    }
+    const transformField = useContactFields(contact)
     for (const fieldname of ['email_id', 'mobile_no']) {
       this.setFieldProperties(fieldname, {
         ...transformField({ fieldname }),
         options: computed(() => transformField({ fieldname }).options),
       })
+    }
+  }
+
+  // only the emails, phones and modified come in; the user's edits stay
+  async refreshContactValues(document) {
+    const fresh = await this.call('frappe.client.get', {
+      doctype: 'Contact',
+      name: this.doc.name,
+    })
+    for (const key of [...CONTACT_VALUES, 'modified']) {
+      document.doc[key] = fresh[key]
+      document.originalDoc[key] = JSON.parse(JSON.stringify(fresh[key] ?? null))
     }
   }
 

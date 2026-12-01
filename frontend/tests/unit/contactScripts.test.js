@@ -108,6 +108,39 @@ describe('Contact record script', () => {
     expect(typeof controller.properties.address.create).toBe('function')
   })
 
+  it('leaves a New Contact dialog, which shares the new record, alone', () => {
+    const controller = record({ name: undefined })
+    controller.onRender()
+    expect(controller.properties).toEqual({})
+    expect(controller.tabs).toBeUndefined()
+  })
+
+  it('keeps unsaved edits when an email change refreshes the contact', async () => {
+    const { call } = await import('frappe-ui')
+    call.mockResolvedValueOnce(true)
+    contact.isDirty = true
+    contact.originalDoc = { name: 'Jane', modified: 'old' }
+    contact.doc.first_name = 'Edited'
+    contact.reload.mockClear()
+    const controller = record()
+    controller.call.mockResolvedValue({
+      email_ids: [{ name: 'E3', email_id: 'new@a.com' }],
+      phone_nos: [],
+      email_id: 'new@a.com',
+      mobile_no: '',
+      modified: 'new',
+    })
+    controller.onRender()
+
+    await controller.properties.email_id.onCreate('new@a.com')
+    await vi.waitFor(() => expect(contact.doc.email_id).toBe('new@a.com'))
+    expect(contact.reload).not.toHaveBeenCalled()
+    expect(contact.doc.first_name).toBe('Edited')
+    expect(contact.originalDoc.modified).toBe('new')
+    expect(contact.originalDoc.email_ids).toEqual(contact.doc.email_ids)
+    contact.isDirty = false
+  })
+
   it('starts a New Deal with the contact and its organization when it exists', async () => {
     const controller = record()
     controller.call.mockResolvedValue(1)

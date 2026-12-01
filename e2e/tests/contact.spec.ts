@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test'
-import { callMethod, createDoc, deleteDoc, getDoc, uniqueSuffix } from '../helpers'
+import { callMethod, createDoc, deleteDoc, getDoc, getList, uniqueSuffix } from '../helpers'
 
 const VIEWS = 'crm.fcrm.doctype.crm_view_settings.crm_view_settings'
 const LANDING = 'crm.api.home'
@@ -93,6 +93,10 @@ test.describe.serial('Contact on the generic pages', () => {
 		await remove('CRM Deal', deal)
 		await remove('Contact', contact)
 		await remove('Contact', looseContact)
+		const created = await getList<{ name: string }>(request, 'Contact', {
+			filters: { first_name: ['like', `E2E New ${id}%`] },
+		})
+		for (const { name } of created) await remove('Contact', name)
 		await remove('CRM Organization', organization)
 	})
 
@@ -182,6 +186,34 @@ test.describe.serial('Contact on the generic pages', () => {
 		await page.keyboard.type('+91 90000 22222')
 		await page.keyboard.press('Enter')
 		await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible()
+	})
+
+	test("the list's Create opens ContactModal, which saves the email", async ({ page, request }) => {
+		await page.goto('/crm/contacts/view/list')
+		await page.getByRole('banner').getByRole('button', { name: 'Create' }).click()
+		const dialog = page.getByRole('dialog')
+		await expect(dialog.getByRole('heading', { name: 'New Contact' })).toBeVisible()
+		await dialog.getByPlaceholder('First Name', { exact: true }).fill(`E2E New ${id} List`)
+		await dialog.getByPlaceholder('Email Address', { exact: true }).fill(`e2e-new-${id}@example.com`)
+		await dialog.getByRole('button', { name: 'Create', exact: true }).click()
+		await expect(page).toHaveURL(/\/crm\/contacts\/[^/]+$/)
+		const name = decodeURIComponent(page.url().split('/').pop() || '')
+		expect((await getDoc<{ email_id: string }>(request, 'Contact', name)).email_id).toBe(`e2e-new-${id}@example.com`)
+	})
+
+	test("an organization's New Contact links it and stays on the organization", async ({ page }) => {
+		const url = `/crm/organizations/${encodeURIComponent(organization)}`
+		await page.goto(url)
+		const contacts = page.getByRole('region', { name: 'Contacts' })
+		await contacts.getByRole('button', { name: 'Add Contact' }).click()
+		await page.getByRole('menuitem', { name: 'New Contact' }).click()
+		const dialog = page.getByRole('dialog')
+		await expect(dialog.getByRole('heading', { name: 'New Contact' })).toBeVisible()
+		await expect(dialog.getByPlaceholder('Company Name', { exact: true })).toHaveValue(organization)
+		await dialog.getByPlaceholder('First Name', { exact: true }).fill(`E2E New ${id} Org`)
+		await dialog.getByRole('button', { name: 'Create', exact: true }).click()
+		await expect(contacts.getByText(`E2E New ${id} Org`)).toBeVisible()
+		await expect(page).toHaveURL(url)
 	})
 
 	test('setting the primary email updates the contact', async ({ page, request }) => {

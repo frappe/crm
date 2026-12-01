@@ -67,7 +67,7 @@ import { ref, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
-  contact: { type: Object, default: () => {} },
+  contact: { type: Object, default: () => ({}) },
   options: {
     type: Object,
     default: () => ({ redirect: true, afterInsert: () => {} }),
@@ -173,7 +173,9 @@ async function createContact() {
 
 function handleContactUpdate(doc) {
   props.contact?.reload?.()
-  if (doc.name && props.options.redirect) {
+  // a create from a record's linked list, with its link as defaults, stays there
+  const isLinkedCreate = Object.keys(props.defaults).length > 0
+  if (doc.name && props.options.redirect && !isLinkedCreate) {
     router.push({
       name: 'Contact',
       params: { contactId: doc.name },
