@@ -15,6 +15,8 @@ import { withSettingsHash } from '@/utils/settingsHash'
 
 let setupChecked = false
 
+const isMobileView = () => window.innerWidth < 768
+
 // sent with the page boot, so the redirect needs no request and nothing renders first
 function needsSetup() {
   return Boolean(window.crm_setup_pending)
@@ -25,6 +27,28 @@ function getSetupRedirect(to) {
   if (setupChecked) return null
   setupChecked = true
   return needsSetup() ? { name: 'Setup' } : null
+}
+
+// a standard view's filters live in the query; only the open view remounts a list
+function getListViewKey(route) {
+  return `${route.path}?view=${route.query.view ?? ''}`
+}
+
+// phones keep the built-in page until it moves to the generic page's phone layout
+function getOrganizationPage() {
+  if (isMobileView()) {
+    return {
+      component: () => import('@/pages/MobileOrganization.vue'),
+      props: true,
+    }
+  }
+  return {
+    component: () => import('@/pages/GenericRecord.vue'),
+    props: (route) => ({
+      doctype: 'CRM Organization',
+      name: route.params.organizationId,
+    }),
+  }
 }
 
 const routes = [
@@ -91,17 +115,20 @@ const routes = [
     component: () => import(`@/pages/${handleMobileView('Contact')}.vue`),
     props: true,
   },
+  // CRM Organization moved onto the generic pages; its routes keep their names
+  // and paths, so saved views, landing pages and links still find them
   {
     alias: '/organizations',
     path: '/organizations/view/:viewType?',
     name: 'Organizations',
-    component: () => import('@/pages/Organizations.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'CRM Organization' },
+    meta: { viewKey: getListViewKey },
   },
   {
     path: '/organizations/:organizationId',
     name: 'Organization',
-    component: () => import(`@/pages/${handleMobileView('Organization')}.vue`),
-    props: true,
+    ...getOrganizationPage(),
   },
   {
     alias: '/call-logs',
@@ -142,10 +169,7 @@ const routes = [
     name: 'Generic List',
     component: () => import('@/pages/GenericList.vue'),
     props: (route) => ({ slug: route.params.slug }),
-    // a standard view's filters live in the query; only the open view remounts it
-    meta: {
-      viewKey: (route) => `${route.path}?view=${route.query.view ?? ''}`,
-    },
+    meta: { viewKey: getListViewKey },
   },
   {
     alias: '/app/:slug/:name',
@@ -177,8 +201,6 @@ const routes = [
 ]
 
 setPageRoutes(routes)
-
-const isMobileView = () => window.innerWidth < 768
 
 const handleMobileView = (componentName) => {
   return isMobileView() ? `Mobile${componentName}` : componentName
