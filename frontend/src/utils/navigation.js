@@ -5,6 +5,7 @@ import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
 import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
 import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
+import PinIcon from '@/components/Icons/PinIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import LucideHouse from '~icons/lucide/house'
 import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
@@ -163,6 +164,64 @@ function pageLink(item, mobile) {
     icon: item.icon || page?.icon,
     to: { name: item.link_to },
   }
+}
+
+/**
+ * The sidebar as it draws: the main list, then each section with something in it.
+ * Public Views and Pinned Views fill themselves from saved views. `views` is the views store.
+ */
+export function getSidebarSections(items, views, { mobile = false } = {}) {
+  const { main, sections } = getSidebarLayout(items, {
+    mobile,
+    getView: views.getView,
+  })
+  const filledFrom = {
+    public_views: () => savedViewLinks(views.getPublicViews()),
+    pinned_views: () => savedViewLinks(views.getPinnedViews()),
+  }
+  return [
+    {
+      key: 'main',
+      name: 'All Views',
+      hideLabel: true,
+      opened: true,
+      collapsible: true,
+      views: main,
+    },
+    ...sections.map((section) => ({
+      key: section.key,
+      name: section.label,
+      opened: section.opened,
+      collapsible: section.collapsible,
+      views: section.fillsFrom
+        ? filledFrom[section.fillsFrom]()
+        : section.links,
+    })),
+  ].filter((section) => section.views.length)
+}
+
+function savedViewLinks(views) {
+  return views
+    .filter((view) => viewRoute(view))
+    .map((view) => ({
+      label: view.label,
+      icon: savedViewIcon(view.route_name, view.icon),
+      key: view.name,
+      to: viewRoute(view),
+    }))
+}
+
+const SAVED_VIEW_ICONS = {
+  Leads: LeadsIcon,
+  Deals: DealsIcon,
+  Contacts: ContactsIcon,
+  Organizations: OrganizationsIcon,
+  Notes: NoteIcon,
+  'Call Logs': PhoneIcon,
+}
+
+function savedViewIcon(routeName, icon) {
+  return icon || SAVED_VIEW_ICONS[routeName] || PinIcon
 }
 
 // The icon of the sidebar item that opens the doctype's list, if any.
