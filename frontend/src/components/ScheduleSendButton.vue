@@ -2,7 +2,7 @@
   <Dropdown :options="options" align="end">
     <Button
       variant="solid"
-      class="rounded-l-none border-l border-outline-gray-5"
+      class="rounded-l-none border-l [border-left-color:color-mix(in_srgb,currentColor_15%,transparent)]"
       :tooltip="__('Schedule send')"
       :aria-label="__('Schedule send')"
       :disabled="disabled"

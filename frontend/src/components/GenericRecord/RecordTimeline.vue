@@ -1,11 +1,12 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <!-- wider than a phone, the feed and its composer keep to the Details form's column -->
+    <!-- wider than a phone, the feed keeps to the Details form's column -->
     <TimelineContainer
       class="px-3 sm:px-5 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl"
     >
       <ActivityTimeline
         data-record-scroll
+        :style="bottomInset ? { paddingBottom: `${bottomInset}px` } : null"
         :activities="activities"
         :loading="loading"
         :paginate="paginate"
@@ -41,67 +42,22 @@
         </template>
       </ActivityTimeline>
     </TimelineContainer>
-    <div
-      v-if="composer"
-      class="shrink-0 sm:[&>*]:mx-auto sm:[&>*]:w-full sm:[&>*]:max-w-3xl"
-    >
-      <CommunicationArea
-        ref="communicationArea"
-        v-model="doc"
-        v-model:reload="sent"
-        :doctype="doctype"
-        :canEmail="canEmail"
-      />
-    </div>
   </div>
 </template>
 
 <script setup>
-import CommunicationArea from '@/components/CommunicationArea.vue'
 import {
   ActivityTimeline,
   TimelineContainer,
 } from '@framework/ui/components/ActivityTimeline'
 import { Badge } from 'frappe-ui'
-import { ref, watch } from 'vue'
 
 defineProps({
-  doctype: { type: String, required: true },
   activities: { type: Array, required: true },
   loading: { type: Boolean, default: false },
   paginate: { type: Object, default: null },
-  composer: { type: Boolean, default: false },
-  canEmail: { type: Boolean, default: false },
   emptyLabel: { type: String, default: 'Activity' },
+  /** Room kept clear at the feed's foot for the page's composer band. */
+  bottomInset: { type: Number, default: 0 },
 })
-
-const emit = defineEmits(['reload'])
-
-const doc = defineModel('doc', { type: Object, required: true })
-const sent = ref(false)
-const communicationArea = ref(null)
-
-// CommunicationArea raises `reload` once a comment or email is saved
-watch(sent, (value) => {
-  if (!value) return
-  sent.value = false
-  emit('reload')
-})
-
-// 'email' or 'comment' from the page's quick actions: opened once this tab
-// has mounted, then cleared
-const composerRequest = defineModel('composerRequest', {
-  type: String,
-  default: null,
-})
-watch(
-  () => composerRequest.value && communicationArea.value,
-  (area) => {
-    if (!area) return
-    if (composerRequest.value === 'email') area.openEmailBox()
-    else area.openCommentBox()
-    composerRequest.value = null
-  },
-  { immediate: true, flush: 'post' },
-)
 </script>
