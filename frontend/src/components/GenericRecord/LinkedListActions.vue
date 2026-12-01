@@ -43,7 +43,7 @@
         :label="__('Add')"
         :disabled="!picked"
         :loading="linking"
-        @click="addExisting"
+        @click="linkExisting"
       />
     </template>
   </Dialog>
@@ -100,7 +100,7 @@ const showPicker = ref(false)
 const picked = ref('')
 const linking = ref(false)
 
-async function addExisting() {
+async function linkExisting() {
   linking.value = true
   try {
     await call('frappe.client.set_value', {
