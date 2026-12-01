@@ -20,14 +20,8 @@
       iconLeft="lucide-plus"
       @click="emailBox.openCommentBox()"
     />
-    <MultiActionButton
-      v-else-if="title == 'Calls'"
-      :options="callActions"
-    />
-    <Button
-      v-else-if="title == 'Events'"
-      @click="modalRef.showEvent()"
-    >
+    <MultiActionButton v-else-if="title == 'Calls'" :options="callActions" />
+    <Button v-else-if="title == 'Events'" @click="modalRef.showEvent()">
       <template #prefix>
         <EventIcon class="h-4 w-4" />
       </template>
