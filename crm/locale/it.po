@@ -7760,7 +7760,7 @@ msgstr "Reazione di"
 #. Label of the read (Check) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:63
 msgid "Read"
-msgstr "Leggere"
+msgstr "Letto"
 
 #: frontend/src/components/Settings/Forms/FieldCard.vue:148
 msgid "Read-only if"
@@ -7860,7 +7860,7 @@ msgstr "DocType di riferimento"
 #: crm/fcrm/doctype/crm_task/crm_task.json:81
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:39
 msgid "Reference Document Type"
-msgstr "Riferimento Tipo di documento"
+msgstr "Tipo di documento di riferimento"
 
 #. Label of the reference_name (Dynamic Link) field in DocType 'CRM Enrichment
 #. Run'
@@ -7869,7 +7869,7 @@ msgstr "Riferimento Tipo di documento"
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:49
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:135
 msgid "Reference Name"
-msgstr "Nome di Riferimento"
+msgstr "Nome di riferimento"
 
 #: frontend/src/pages/PersonaForm.vue:86
 msgid "Referrals"
@@ -7879,7 +7879,7 @@ msgstr "Segnalazioni"
 #: frontend/src/components/ViewControls.vue:194
 #: frontend/src/pages/Dashboard.vue:10
 msgid "Refresh"
-msgstr "Ricarica"
+msgstr "Aggiorna"
 
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:78
 msgid "Refresh Apps"
@@ -7988,7 +7988,7 @@ msgstr "Rimosso dalla gerarchia."
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1133
 msgid "Rename"
-msgstr "Rinominare"
+msgstr "Rinomina"
 
 #. Label of the auto_reopen_on_new_communication (Check) field in DocType 'FCRM
 #. Settings'
@@ -8009,7 +8009,7 @@ msgstr "Sostituire il mio CRM attuale"
 #: frontend/src/components/Activities/EmailArea.vue:11
 #: frontend/src/components/CommunicationArea.vue:22
 msgid "Reply"
-msgstr "Risposta"
+msgstr "Rispondi"
 
 #: frontend/src/components/Activities/EmailArea.vue:18
 msgid "Reply All"
@@ -8440,7 +8440,7 @@ msgstr "Gerarchia vendite"
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:120
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:280
 msgid "Sales Manager"
-msgstr "Responsabile Vendite"
+msgstr "Sales Manager"
 
 #: crm/api/dashboard.py:95
 msgid "Sales Trend"
@@ -8485,7 +8485,7 @@ msgstr "Andamento delle vendite"
 #: frontend/src/components/Settings/Users.vue:242
 #: frontend/src/pages/Dashboard.vue:95
 msgid "Sales User"
-msgstr "Utente Vendite"
+msgstr "Sales User"
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:327
 msgid "Sales hierarchy disabled"
@@ -8512,7 +8512,7 @@ msgstr "Commerciale"
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:327
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:93
 msgid "Salutation"
-msgstr "Titolo"
+msgstr "Appellativo"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:438
 msgid "Sandboxed in a frame. Simplest, but a fixed height and its own styling."
@@ -8599,7 +8599,7 @@ msgstr "Script"
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:34
 #: frontend/src/components/frappe-ui/Autocomplete.vue:64
 msgid "Search"
-msgstr "Ricerca"
+msgstr "Cerca"
 
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:60
 #: frontend/src/components/Settings/WhatsAppTemplateList.vue:15
@@ -8622,7 +8622,7 @@ msgstr "Cerca per parola chiave"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFieldToken.vue:6
 msgid "Search fields"
-msgstr "Campi di ricerca"
+msgstr "Cerca campi"
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:194
 msgid "Search fields…"
@@ -8825,7 +8825,7 @@ msgstr "Serie"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:744
 msgid "Service Level Agreement"
-msgstr "Accordo sul livello di servizio"
+msgstr "Service Level Agreement"
 
 #. Label of the service_provider (Select) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:117
@@ -9094,7 +9094,7 @@ msgstr "Pannello laterale"
 #. Option for the 'Type' (Select) field in DocType 'CRM Global Settings'
 #: crm/fcrm/doctype/crm_global_settings/crm_global_settings.json:33
 msgid "Sidebar Items"
-msgstr "Elementi della Barra Laterale"
+msgstr "Elementi della barra laterale"
 
 #: frontend/src/components/Settings/Profile/UserEmailSettings.vue:37
 msgid "Signature"
@@ -9228,7 +9228,7 @@ msgstr "Nome sorgente"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:61
 msgid "Source Type"
-msgstr "Tipo di origine"
+msgstr "Tipo di sorgente"
 
 #. Label of the source_website (Data) field in DocType 'CRM Enrichment Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:71
@@ -9247,7 +9247,7 @@ msgstr "Sorgente abilitata con successo"
 #: frontend/src/components/Dashboard/DashboardItem.vue:21
 #: frontend/src/composables/dashboard.js:26
 msgid "Spacer"
-msgstr "Separatore"
+msgstr "Spaziatore"
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowBlocks.js:13
 msgid "Split the run into two arms on a condition."
@@ -9384,7 +9384,7 @@ msgstr "Lo stato è obbligatorio"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationInspector.vue:155
 msgid "Step"
-msgstr "Fase"
+msgstr "Passaggio"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:7
 msgid "Step Type"
@@ -9471,7 +9471,7 @@ msgstr "Supporto / Vendite"
 
 #: frontend/src/components/FilesUploader/FilesUploader.vue:40
 msgid "Switch Camera"
-msgstr "Cambia Fotocamera"
+msgstr "Cambia fotocamera"
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:26
 msgid "Switch between light, dark, or system theme"
@@ -9580,7 +9580,7 @@ msgstr "Impostazioni predefinite di sistema"
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.json:80
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:108
 msgid "System Manager"
-msgstr "Amministratore di Sistema"
+msgstr "System Manager"
 
 #: frontend/src/components/EmailEditor.vue:30
 msgid "TO"
@@ -9665,7 +9665,7 @@ msgstr "Modello eliminato"
 
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:214
 msgid "Template deleted successfully"
-msgstr "Modello eliminato correttamente"
+msgstr "Modello eliminato con successo"
 
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:197
 msgid "Template disabled successfully"
@@ -9763,7 +9763,7 @@ msgstr "Il nome del campo nel doctype di destinazione in cui scrivere il valore.
 #: crm/fcrm/doctype/crm_holiday_list/crm_holiday_list.py:64
 #, python-brace-format
 msgid "The holiday on {0} is not between From Date and To Date"
-msgstr "La festività del {0} non è compresa tra Data da e Data a"
+msgstr "La festività del {0} non è compresa tra la data iniziale e la data finale"
 
 #. Description of the 'Exchange Rate' (Float) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:427
@@ -9905,7 +9905,7 @@ msgstr "Giovedì"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:128
 msgid "Time Format"
-msgstr "Formato Orario"
+msgstr "Formato orario"
 
 #. Description of the 'Default Event Notifications' (Section Break) field in
 #. DocType 'FCRM Settings'
@@ -9939,7 +9939,7 @@ msgstr "Formato dell'orario nella cronologia"
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:83
 msgid "Timeout"
-msgstr "Tempo scaduto"
+msgstr "Timeout"
 
 #: frontend/src/components/Filter.vue:392
 msgid "Timespan"
@@ -9967,7 +9967,7 @@ msgstr "Titolo"
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:182
 #: frontend/src/components/Kanban/KanbanSettings.vue:29
 msgid "Title Field"
-msgstr "Campo Titolo"
+msgstr "Campo titolo"
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:226
 msgid "Title and route are required"
@@ -9987,7 +9987,7 @@ msgstr "Alla data"
 
 #: crm/fcrm/doctype/crm_holiday_list/crm_holiday_list.py:59
 msgid "To Date cannot be before From Date"
-msgstr "Data a non può essere antecedente a Data da"
+msgstr "La data finale non può essere precedente alla data iniziale"
 
 #. Label of the to (Data) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:85
@@ -10402,7 +10402,7 @@ msgstr "Aggiorna la data di modifica alla ricezione di nuove comunicazioni e-mai
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:173
 #: frontend/src/components/Settings/GeneralSettings.vue:16
 msgid "Update timestamp on new communication"
-msgstr "Aggiorna il timestamp in caso di nuova comunicazione"
+msgstr "Aggiorna la data di modifica alla ricezione di nuove comunicazioni"
 
 #: frontend/src/components/Modals/EditValueModal.vue:60
 #, python-brace-format
@@ -10433,7 +10433,7 @@ msgstr "Carica documento"
 #: frontend/src/pages/MobileOrganization.vue:65
 #: frontend/src/pages/Organization.vue:85
 msgid "Upload Image"
-msgstr "Carica Immagine"
+msgstr "Carica immagine"
 
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:162
 msgid "Upload Photo"
@@ -10645,7 +10645,7 @@ msgstr "Al momento non riusciamo a collegare la tua chiamata. Riprova più tardi
 
 #: frontend/src/components/Layouts/AppSidebar.vue:726
 msgid "Web Form"
-msgstr "Modulo Web"
+msgstr "Modulo web"
 
 #. Label of the webhook_verify_token (Data) field in DocType 'CRM Exotel
 #. Settings'
@@ -10662,7 +10662,7 @@ msgstr "Token di verifica del webhook"
 #: crm/fcrm/doctype/crm_organization/crm_organization.json:37
 #: frontend/src/components/Modals/AboutModal.vue:53
 msgid "Website"
-msgstr "Sito Web"
+msgstr "Sito web"
 
 #: frontend/src/pages/PersonaForm.vue:80
 msgid "Website forms"
@@ -10861,7 +10861,7 @@ msgstr "Non hai il permesso di aggiornare questo registro chiamata."
 
 #: crm/templates/emails/helpdesk_invitation.html:22
 msgid "You can also copy-paste following link in your browser"
-msgstr "Può anche copiare e incollare il seguente collegamento nel suo browser."
+msgstr "Puoi anche copiare e incollare il seguente collegamento nel tuo browser."
 
 #: frontend/src/components/Telephony/CallUI.vue:37
 msgid "You can change the default calling medium from the settings"
@@ -10925,7 +10925,7 @@ msgstr "Verrai reindirizzato alla pagina di invito utenti, le modifiche non salv
 
 #: frontend/src/components/Settings/LeadSyncing/leadSyncSourceConfig.js:8
 msgid "You will need a Meta developer account and an access token to sync leads from Facebook. Read more"
-msgstr "Avrai bisogno di un account Meta developer e un token di accesso per sincronizzare i contatti da Facebook. Per saperne di più"
+msgstr "Ti servono un account Meta developer e un token di accesso per sincronizzare i lead da Facebook. Per saperne di più"
 
 #: crm/api/whatsapp.py:225
 #, python-brace-format
@@ -11039,7 +11039,7 @@ msgstr "modifiche di"
 
 #: frontend/src/components/Activities/CommentArea.vue:11
 msgid "comment"
-msgstr "Commento"
+msgstr "commento"
 
 #. Option for the 'Source Key' (Select) field in DocType 'CRM Enrichment Field
 #. Mapping'
@@ -11209,7 +11209,7 @@ msgstr "tra {0} M"
 #: frontend/src/utils/index.js:139
 #, python-brace-format
 msgid "in {0} d"
-msgstr "in {0} d"
+msgstr "tra {0} g"
 
 #: frontend/src/utils/index.js:186
 #, python-brace-format
@@ -11265,7 +11265,7 @@ msgstr "tra {0} anni"
 #. Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:35
 msgid "industry"
-msgstr "industria"
+msgstr "settore"
 
 #. Option for the 'Source Key' (Select) field in DocType 'CRM Enrichment Field
 #. Mapping'
@@ -11287,7 +11287,7 @@ msgstr "mario@rossi.it"
 
 #: frontend/src/utils/index.js:172 frontend/src/utils/index.js:198
 msgid "just now"
-msgstr "proprio adesso"
+msgstr "adesso"
 
 #. Option for the 'Type' (Select) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:134
@@ -11305,7 +11305,7 @@ msgstr "lead"
 #: frontend/src/components/Settings/AssignmentRules/AssigneeRules.vue:132
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:361
 msgid "leads"
-msgstr "opportunità"
+msgstr "lead"
 
 #. Option for the 'Source Key' (Select) field in DocType 'CRM Enrichment Field
 #. Mapping'
