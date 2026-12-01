@@ -4,6 +4,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from crm.automation.actions import SendEmailToRecord
 from crm.install import add_automation_flow_permissions
 
 
@@ -66,6 +67,30 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 		flow.document_type = "User"
 		with self.assertRaises(frappe.PermissionError):
 			flow.insert()
+
+	def test_sales_manager_cannot_send_email_as_someone_else(self):
+		frappe.set_user(self.manager)
+		email = step("SendCRMEmail", {"subject": "Hi", "sender": "Administrator"})
+		with self.assertRaises(frappe.PermissionError):
+			new_flow(actions=[email]).insert()
+
+	def test_sales_manager_can_send_email_as_themselves(self):
+		frappe.set_user(self.manager)
+		new_flow(actions=[step("SendCRMEmail", {"subject": "Hi", "sender": self.manager})]).insert()
+
+	def test_non_admin_flow_cannot_send_as_another_user_at_run_time(self):
+		flow = frappe._dict(name="AUTO-TEST", owner=self.manager, modified_by=self.manager)
+		frappe.set_user(self.manager)
+		with self.assertRaises(frappe.PermissionError):
+			SendEmailToRecord()._sender({"sender": "Administrator"}, {"rule": flow})
+		self.assertEqual(SendEmailToRecord()._sender({"sender": self.manager}, {"rule": flow}), self.manager)
+
+	def test_admin_flow_keeps_its_chosen_sender(self):
+		flow = frappe._dict(name="AUTO-TEST", owner="Administrator", modified_by="Administrator")
+		frappe.set_user(self.sales_user)
+		self.assertEqual(
+			SendEmailToRecord()._sender({"sender": "Administrator"}, {"rule": flow}), "Administrator"
+		)
 
 	def test_sales_manager_can_add_step_within_own_permissions(self):
 		frappe.set_user(self.manager)

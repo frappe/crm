@@ -239,8 +239,8 @@ class SendEmailToRecord(AutomationAction):
 		recipient = doc.get("email") if doc else None
 		if not recipient:
 			raise AutomationParamError(_("{0} has no email address").format(doc.doctype if doc else ""))
-		subject, message = self._content(doc, params)
-		sender = params.get("sender")
+		sender = self._sender(params, context)
+		subject, message = self._content(doc, params, context)
 		# an email a flow sends is not a person's reply, so the customer is still waiting on one
 		frappe.flags.crm_automated_email = True
 		try:
@@ -264,9 +264,21 @@ class SendEmailToRecord(AutomationAction):
 			"sender": sender,
 		}
 
-	def _content(self, doc, params):
+	def _sender(self, params, context):
+		from crm.permissions.automation_flow import is_admin_flow
+
+		sender = params.get("sender")
+		if sender and sender != frappe.session.user and not is_admin_flow((context or {}).get("rule")):
+			frappe.throw(_("A flow can only send email as the user who built it"), frappe.PermissionError)
+		return sender
+
+	def _content(self, doc, params, context):
+		from crm.permissions.automation_flow import is_admin_flow
+
 		if not params.get("email_template"):
 			return params.get("subject"), params.get("message") or ""
+		if not is_admin_flow((context or {}).get("rule")):
+			doc = doc.copy_with_fieldlevel_read_permissions()
 		# Rendered against `doc` so templates read the same `{{ doc.field }}` way they do
 		# everywhere else in Frappe.
 		template = frappe.get_doc("Email Template", params["email_template"])

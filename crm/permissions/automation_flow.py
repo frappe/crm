@@ -25,6 +25,10 @@ def check_step_permissions(doc):
 			continue
 		action = get_action(row.action_type)
 		params = frappe.parse_json(row.params) if row.params else {}
+		if params.get("sender") and params["sender"] != frappe.session.user:
+			frappe.throw(
+				_("Row {0}: you can only send email as yourself").format(row.idx), frappe.PermissionError
+			)
 		if action.requires_document and targets.get(row.target):
 			check(targets[row.target], "write", row)
 		if created := action.output_doctype(params):
@@ -59,3 +63,10 @@ def has_run_permission(doc, ptype: str, user: str | None = None) -> bool:
 
 def is_system_manager(user: str | None = None) -> bool:
 	return "System Manager" in frappe.get_roles(user)
+
+
+def is_admin_flow(rule) -> bool:
+	"""Whether a System Manager both created and last saved the flow, as frappe decides it."""
+	return bool(rule and rule.get("owner") and rule.get("modified_by")) and (
+		is_system_manager(rule.owner) and is_system_manager(rule.modified_by)
+	)
