@@ -34,6 +34,11 @@ export function markDocumentAsDeleted(doctype, docname) {
   intentionallyDeletedDocs.add(`${doctype}:${docname}`)
 }
 
+/** Whether this record is being, or was just, deleted from this tab. */
+export function isDocumentDeleted(doctype, docname) {
+  return intentionallyDeletedDocs.has(`${doctype}:${docname}`)
+}
+
 // Called once the delete request has completed, so a reused docname
 // doesn't have a later, unrelated error silently swallowed. Kept separate
 // from markDocumentAsDeleted so the marker survives the full (possibly
@@ -70,11 +75,14 @@ export async function deleteDocument(doctype, docname) {
  * document as `conflict`. A document this call creates does not reload itself
  * on realtime updates, so unsaved edits are never replaced behind the user's
  * back; the caller reloads it when nothing is unsaved.
+ *
+ * `toastLoadErrors: false`: a record that is missing or not permitted raises
+ * no toast, for a caller that shows its own error page.
  */
 export function useDocument(
   doctype,
   docname,
-  { checkModified = false, ...resourceOverrides } = {},
+  { checkModified = false, toastLoadErrors = true, ...resourceOverrides } = {},
 ) {
   if (typeof docname === 'number') docname = String(docname)
   const { setupScript, scripts } = getScript(doctype)
@@ -107,6 +115,7 @@ export function useDocument(
               return
             }
             error.value = err
+            if (!toastLoadErrors) return
             if (err.exc_type === 'DoesNotExistError') {
               toast.error(__(err.messages[0] || 'Document does not exist'))
             }
