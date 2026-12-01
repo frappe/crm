@@ -21,7 +21,7 @@
     <button
       v-if="collapsible"
       type="button"
-      class="absolute bottom-1/3 z-20 grid size-6 translate-y-1/2 place-content-center rounded-full border border-outline-gray-2 bg-surface-base text-ink-gray-5 shadow-sm transition hover:bg-surface-gray-2 focus-visible:opacity-100"
+      class="absolute bottom-1/3 z-20 grid size-6 translate-y-1/2 place-content-center rounded-full border border-outline-gray-2 bg-surface-base text-ink-gray-5 shadow-sm transition hover:bg-surface-gray-2 focus-visible:opacity-100 focus-visible:focus-ring"
       :class="[
         side == 'right' ? '-left-3' : '-right-3',
         collapsed
@@ -32,13 +32,13 @@
       :aria-expanded="!collapsed"
       @click="toggle"
     >
+      <!-- the sidebar's chevron (SidebarEdge), mirrored for a right-hand panel -->
       <span
-        class="size-4"
-        :class="
-          collapsed === (side == 'right')
-            ? 'lucide-chevron-left'
-            : 'lucide-chevron-right'
-        "
+        class="size-4 transition-transform"
+        :class="[
+          side == 'right' ? 'lucide-chevron-right' : 'lucide-chevron-left',
+          { 'rotate-180': collapsed },
+        ]"
         aria-hidden="true"
       />
     </button>
