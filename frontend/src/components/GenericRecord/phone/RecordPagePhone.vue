@@ -1,4 +1,4 @@
-<!-- The generic record page at phone width: back and status in the header, the record's tabs, and its quick actions at the foot. -->
+<!-- The generic record page at phone width: back and status in the header, the record's card with a script's header components under it, the record's tabs, and its quick actions at the foot. -->
 <template>
   <RecordHeaderPhone :doctype="doctype">
     <template #status>
@@ -16,6 +16,19 @@
         :isReadOnly="Boolean(lockReason)"
         @setImage="(url) => emit('setImage', url)"
       />
+      <!-- a script's header components, which the desktop draws in its header -->
+      <div
+        v-if="headerComponents.length"
+        class="flex flex-wrap items-center gap-2 px-4 pb-3"
+      >
+        <component
+          :is="item.component"
+          v-for="item in headerComponents"
+          :key="item.name || item.label"
+          v-bind="getScriptProps(item, 'action')"
+          @reload="emit('reload')"
+        />
+      </div>
       <div v-if="!areTabsReady" class="h-11 border-y border-outline-gray-1" />
       <RecordTabsPhone
         v-else
@@ -110,6 +123,8 @@ const props = defineProps({
   canDelete: { type: Boolean, default: false },
   /** The page's header actions, as the desktop header shows them. */
   headerActions: { type: Array, default: () => [] },
+  /** The page's header items with a `component` (splitHeaderItems). */
+  headerComponents: { type: Array, default: () => [] },
   /** The props a script's tab or panel section component gets. */
   getScriptProps: { type: Function, required: true },
   timeline: { type: Object, required: true },
@@ -129,6 +144,7 @@ const emit = defineEmits([
   'duplicate',
   'openDesk',
   'delete',
+  'reload',
 ])
 
 const activeTab = defineModel('activeTab', {

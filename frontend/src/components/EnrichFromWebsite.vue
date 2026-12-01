@@ -48,12 +48,22 @@
       />
     </template>
   </Button>
+  <ConfirmSheet
+    :open="Boolean(confirmation)"
+    :title="confirmation?.title"
+    :message="confirmation?.message"
+    :confirmLabel="confirmation?.confirmLabel || ''"
+    @update:open="(open) => open || (confirmation = null)"
+    @confirm="confirmOnPhone"
+  />
 </template>
 
 <script setup>
 import { ref, computed, h, onMounted, onBeforeUnmount } from 'vue'
 import { Button, Spinner, Tooltip, call, toast } from 'frappe-ui'
 import Icon from '@/components/Icon.vue'
+import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
+import { isPhone } from '@/composables/phone'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { useDocument } from '@/data/document'
 import { editedToReplace, reloadEnrichedFields } from '@/data/enrichedFields'
@@ -69,6 +79,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['done'])
+
+// the confirm a phone shows as a sheet: { title, message, confirmLabel, run }
+const confirmation = ref(null)
 
 const { $socket } = globalStore()
 const { organizations } = organizationsStore()
@@ -300,21 +313,11 @@ async function enrich() {
       ' ' +
       __('These fields you edited will be replaced: {0}', [edited.join(', ')])
   }
-  createDialog({
+  askToConfirm({
     title: __('Re-enrich this record?'),
     message,
-    size: 'sm',
-    actions: [
-      { label: __('Cancel'), onClick: ({ close }) => close() },
-      {
-        label: __('Enrich'),
-        variant: 'solid',
-        onClick: ({ close }) => {
-          close()
-          if (!unmounted) start()
-        },
-      },
-    ],
+    confirmLabel: __('Enrich'),
+    onConfirm: start,
   })
 }
 
@@ -364,24 +367,45 @@ function confirmUndo() {
     toast.warning(__('Save your changes before undoing'))
     return
   }
-  createDialog({
+  askToConfirm({
     title: __('Undo enrichment?'),
     message: __(
       'This restores the values these fields had before the last enrichment.',
     ),
+    confirmLabel: __('Undo'),
+    onConfirm: undo,
+  })
+}
+
+// a sheet on a phone, else a dialog; `onConfirm` runs only while mounted
+function askToConfirm({ title, message, confirmLabel, onConfirm }) {
+  const run = () => unmounted || onConfirm()
+  if (isPhone.value) {
+    confirmation.value = { title, message, confirmLabel, run }
+    return
+  }
+  createDialog({
+    title,
+    message,
     size: 'sm',
     actions: [
       { label: __('Cancel'), onClick: ({ close }) => close() },
       {
-        label: __('Undo'),
+        label: confirmLabel,
         variant: 'solid',
         onClick: ({ close }) => {
           close()
-          if (!unmounted) undo()
+          run()
         },
       },
     ],
   })
+}
+
+function confirmOnPhone() {
+  const { run } = confirmation.value
+  confirmation.value = null
+  run()
 }
 
 function fieldLabel(fieldname) {

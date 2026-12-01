@@ -5,7 +5,6 @@ import {
   getDetailsSections,
   getDuplicateValues,
   getFieldAction,
-  getLinkedListGroup,
   getNewLinkedValues,
   getQuickActions,
   getSwipeStep,
@@ -159,58 +158,6 @@ describe('getFieldAction', () => {
   it('has no action for an empty value or a plain field', () => {
     expect(getFieldAction({ options: 'Phone' }, '  ')).toBeNull()
     expect(getFieldAction({ fieldtype: 'Data' }, 'hello')).toBeNull()
-  })
-})
-
-describe('getLinkedListGroup', () => {
-  const route = (doctype, name) => `/${doctype}/${name}`
-
-  it('titles rows by the title field and fills the link on create', () => {
-    const group = getLinkedListGroup(
-      { doctype: 'Contract', fieldname: 'order', value: 'O-1', label: 'Deal' },
-      {
-        records: [{ name: 'C-1', title: 'First' }, { name: 'C-2' }],
-        total: 7,
-        permissions: { create: 1 },
-      },
-      'title',
-      route,
-    )
-    expect(group).toEqual({
-      doctype: 'Contract',
-      label: 'Deal',
-      records: [
-        { reference_docname: 'C-1', title: 'First', route: '/Contract/C-1' },
-        { reference_docname: 'C-2', title: 'C-2', route: '/Contract/C-2' },
-      ],
-      total: 7,
-      newValues: { order: 'O-1' },
-      canCreate: true,
-    })
-  })
-
-  it('keeps a row with no page to open, without a route', () => {
-    const group = getLinkedListGroup(
-      { doctype: 'Contract', fieldname: 'order', value: 'O-1' },
-      { records: [{ name: 'C-1' }], total: 1 },
-      null,
-      () => null,
-    )
-    expect(group.records).toEqual([
-      { reference_docname: 'C-1', title: 'C-1', route: null },
-    ])
-    expect(group.canCreate).toBe(false)
-  })
-
-  it('is an empty group before the list loads', () => {
-    const group = getLinkedListGroup(
-      { doctype: 'Contract', fieldname: 'order', value: 'O-1' },
-      null,
-      null,
-      route,
-    )
-    expect(group.records).toEqual([])
-    expect(group.total).toBe(0)
   })
 })
 

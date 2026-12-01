@@ -1,6 +1,6 @@
 import { useListCreate, useListScript } from '@/data/listScript'
-import { createResource } from 'frappe-ui'
-import { computed, reactive, watch } from 'vue'
+import { call, createResource, toast } from 'frappe-ui'
+import { computed, reactive, ref, watch } from 'vue'
 
 /**
  * The linked lists of one record page visit, by tab: each lists the records of
@@ -50,6 +50,55 @@ export function useLinkedListCreate({ doctype, fieldname, value }, linkedList) {
   }
 
   return { create: createLinked, dialog }
+}
+
+/**
+ * Add existing: point a record of `doctype` that exists at this one, by
+ * setting its `fieldname` to `value`. `linkedElsewhere` names the record the
+ * picked one links to now, when that is another one, so the dialog can say it
+ * moves. `link()` resolves true once linked.
+ */
+export function useLinkExisting({ doctype, fieldname, value }) {
+  const picked = ref('')
+  const linkedElsewhere = ref('')
+  const linking = ref(false)
+
+  watch(picked, async (name) => {
+    linkedElsewhere.value = ''
+    if (!name) return
+    const current = await call('frappe.client.get_value', {
+      doctype,
+      filters: name,
+      fieldname,
+    }).catch(() => null)
+    // a later pick may have replaced this one while the call ran
+    if (picked.value !== name) return
+    const linkedTo = current?.[fieldname]
+    linkedElsewhere.value = linkedTo && linkedTo !== value ? linkedTo : ''
+  })
+
+  async function link() {
+    linking.value = true
+    try {
+      await call('frappe.client.set_value', {
+        doctype,
+        name: picked.value,
+        fieldname,
+        value,
+      })
+    } catch (error) {
+      toast.error(
+        error.messages?.[0] || __('Could not add {0}', [picked.value]),
+      )
+      return false
+    } finally {
+      linking.value = false
+    }
+    toast.success(__('{0} added', [picked.value]))
+    return true
+  }
+
+  return { picked, linkedElsewhere, linking, link }
 }
 
 function createLinkedList(doctype, fieldname, value) {
