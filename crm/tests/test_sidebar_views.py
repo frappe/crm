@@ -101,12 +101,12 @@ class TestSidebarViewItems(IntegrationTestCase):
 
 	def test_the_same_view_twice_is_refused(self):
 		row = new_view_row(self.public_view)
-		with self.assertRaisesRegex(frappe.ValidationError, "Hot leads is already in the sidebar"):
+		with self.assertRaisesRegex(frappe.ValidationError, duplicate_refusal_pattern("Hot leads")):
 			self.edit("site", MANAGER, lambda items: items.extend([row, {**row, "label": "Again"}]))
 
 	def test_a_user_cannot_add_a_view_the_site_added(self):
 		self.edit("site", MANAGER, lambda items: items.append(new_view_row(self.public_view)))
-		with self.assertRaisesRegex(frappe.ValidationError, "is already in the sidebar"):
+		with self.assertRaisesRegex(frappe.ValidationError, duplicate_refusal_pattern("Hot leads")):
 			self.edit("user", AGENT, lambda items: items.append(new_view_row(self.public_view)))
 
 	def test_the_same_view_twice_in_one_layer_is_refused_on_write(self):
