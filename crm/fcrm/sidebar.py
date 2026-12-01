@@ -10,6 +10,8 @@ from frappe.desk.doctype.custom_sidebar.custom_sidebar import (
 from frappe.desk.doctype.sidebar.sidebar import item_key
 from frappe.permissions import get_doctypes_with_read
 
+from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
+
 SIDEBAR = "Frappe CRM"
 SECTION = "Section Break"
 VIEW_SECTIONS = {"public_views": "Public Views", "pinned_views": "Pinned Views"}
@@ -86,7 +88,7 @@ def is_openable(item: dict, openable: set[str]) -> bool:
 
 def get_openable_views(items: list[dict]) -> set[str]:
 	"""The names of the saved views among `items` the session user may open: the view exists, is
-	not a list's standard settings, is public or the user's own, and its DocType is readable."""
+	not a list's standard settings, is visible to the user, and its DocType is readable."""
 	names = view_names(item.get("link_to") for item in items if is_view(item))
 	if not names:
 		return set()
@@ -94,10 +96,10 @@ def get_openable_views(items: list[dict]) -> set[str]:
 	views = frappe.get_list(
 		VIEW_SETTINGS,
 		filters={"name": ["in", names], "is_standard": 0},
-		fields=["name", "dt", "public", "user"],
+		or_filters=get_visibility_filters(frappe.session.user),
+		fields=["name", "dt"],
 	)
-	user = frappe.session.user
-	return {str(view.name) for view in views if (view.public or view.user == user) and view.dt in readable}
+	return {str(view.name) for view in views if view.dt in readable}
 
 
 def save(layer: str, items: list[dict], modified: str | None, site_modified: str | None) -> dict:
@@ -189,17 +191,19 @@ def check_added_views(doc) -> None:
 	the site layer takes public views, a user's layer public views or the user's own. Rows the
 	layer added before are left alone; a view that turns private later only hides its row."""
 	rows = get_added_rows(doc, VIEW)
-	views = get_views_by_name([row.link_to for row, is_new in rows if row.link_doctype == VIEW_SETTINGS])
+	names = [row.link_to for row, is_new in rows if row.link_doctype == VIEW_SETTINGS]
+	views = get_views_by_name(names)
+	visible = get_views_by_name(names, get_visibility_filters(doc.user))
 	added = set()
 	for row, is_new in rows:
 		view = views.get(row.link_to) if row.link_doctype == VIEW_SETTINGS else None
 		label = view.label if view else row.label or row.link_to
 		check_once(row.link_to, added, label)
 		if is_new:
-			check_view_fits_layer(view, label, doc.user)
+			check_view_fits_layer(view, label, doc.user, row.link_to in visible)
 
 
-def get_views_by_name(names: list[str]) -> dict[str, frappe._dict]:
+def get_views_by_name(names: list[str], or_filters: dict | None = None) -> dict[str, frappe._dict]:
 	"""Saved views by name, read as the layer's owner would need them, not as the session user."""
 	names = view_names(names)
 	if not names:
@@ -207,7 +211,8 @@ def get_views_by_name(names: list[str]) -> dict[str, frappe._dict]:
 	views = frappe.get_all(
 		VIEW_SETTINGS,
 		filters={"name": ["in", names]},
-		fields=["name", "label", "public", "user", "is_standard"],
+		or_filters=or_filters,
+		fields=["name", "label", "is_standard"],
 	)
 	return {str(view.name): view for view in views}
 
@@ -217,18 +222,18 @@ def view_names(names) -> list[str]:
 	return [str(name) for name in names if name and str(name).isdigit()]
 
 
-def check_view_fits_layer(view: dict | None, label: str, user: str | None) -> None:
+def check_view_fits_layer(view: dict | None, label: str, user: str | None, is_visible: bool) -> None:
+	"""`is_visible`: the layer's readers may open the view, by `get_visibility_filters`."""
 	if not view or view.is_standard:
 		frappe.throw(_("The view {0} no longer exists.").format(label), title=_("View Not Found"))
-	if view.public:
+	if is_visible:
 		return
 	if not user:
 		frappe.throw(
 			_("{0} is a private view. Only public views can be added for everyone.").format(label),
 			title=_("Private View"),
 		)
-	if view.user != user:
-		frappe.throw(_("{0} is another user's private view.").format(label), title=_("Private View"))
+	frappe.throw(_("{0} is another user's private view.").format(label), title=_("Private View"))
 
 
 def get_added_rows(doc, item_type: str) -> list[tuple]:

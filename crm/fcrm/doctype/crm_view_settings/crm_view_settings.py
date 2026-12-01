@@ -5,8 +5,7 @@ import json
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, parse_json
-from pypika import Criterion
+from frappe.utils import parse_json
 
 from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
 from crm.api.list_query import get_link_column_names
@@ -179,6 +178,15 @@ def check_permission(doc):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
+def get_visibility_filters(user: str | None) -> dict:
+	"""The `or_filters` that pick the saved views `user` may see: every public view and the user's
+	own. Only `public` makes a view public: a public view's `user` does not narrow it, and a view
+	that is not public and has no user is no one's. With no user, public views only."""
+	if not user:
+		return {"public": 1}
+	return {"public": 1, "user": user}
+
+
 def remove_duplicates(l):
 	return list(dict.fromkeys(l))
 
@@ -228,17 +236,15 @@ def get_default_view_name(doctype: str, user: str | None = None) -> str | None:
 	return frappe.defaults.get_user_default(get_default_view_key(doctype), user)
 
 
-def get_visible_views_query(user: str):
-	"""Saved views `user` can see: every view with an empty user, and the user's own."""
-	View = frappe.qb.DocType("CRM View Settings")
-	return frappe.qb.from_(View).where(Criterion.any([View.user == "", View.user == user]))
-
-
 def get_visible_view_doctype(name: str | int) -> str:
 	"""The DocType of a saved view the caller can see; a PermissionError for any other view."""
-	View = frappe.qb.DocType("CRM View Settings")
-	query = get_visible_views_query(frappe.session.user).select(View.dt).where(View.name == cint(name))
-	doctypes = query.limit(1).run(pluck=True)
+	doctypes = frappe.get_all(
+		"CRM View Settings",
+		filters={"name": name},
+		or_filters=get_visibility_filters(frappe.session.user),
+		pluck="dt",
+		limit=1,
+	)
 	if not doctypes:
 		frappe.throw(_("You cannot see view {0}").format(name), frappe.PermissionError)
 	if not doctypes[0]:
