@@ -15,6 +15,8 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 	let deal: string
 	let contact: string
 	let looseContact: string
+	let elsewhereContact: string
+	const otherOrganization = `E2E Other Org ${id}`
 	let view: string
 	const script = `E2E Organization ${id}`
 
@@ -31,6 +33,13 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 			})
 		).name
 		looseContact = (await createDoc<{ name: string }>(request, 'Contact', { first_name: `E2E Loose ${id}` })).name
+		await createDoc(request, 'CRM Organization', { organization_name: otherOrganization })
+		elsewhereContact = (
+			await createDoc<{ name: string }>(request, 'Contact', {
+				first_name: `E2E Elsewhere ${id}`,
+				company_name: otherOrganization,
+			})
+		).name
 		// as the old Organizations page saved it, with its route name
 		view = String(
 			(
@@ -64,7 +73,9 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		await remove('CRM Deal', deal)
 		await remove('Contact', contact)
 		await remove('Contact', looseContact)
+		await remove('Contact', elsewhereContact)
 		await remove('CRM Organization', organization)
+		await remove('CRM Organization', otherOrganization)
 	})
 
 	async function expectList(page: Page) {
@@ -147,6 +158,22 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 
 		await expect(page.getByRole('tabpanel').getByText(`E2E Loose ${id}`)).toBeVisible()
 		await expect(page.getByRole('tab', { name: /^Contacts/ })).toHaveText(/2/)
+	})
+
+	test('Add existing warns before it moves a contact from another organization', async ({ page }) => {
+		await page.goto(`/crm/organizations/${encodeURIComponent(organization)}`)
+		await page.getByRole('tab', { name: /^Contacts/ }).click()
+		await page.getByRole('banner').getByRole('button', { name: 'Add Contact' }).click()
+		await page.getByRole('menuitem', { name: 'Add existing Contact' }).click()
+
+		const dialog = page.getByRole('dialog')
+		await dialog.getByRole('button', { name: /Search Contact/ }).click()
+		await page.getByPlaceholder('Search', { exact: true }).last().fill(`E2E Elsewhere ${id}`)
+		await page.getByRole('option', { name: new RegExp(`E2E Elsewhere ${id}`) }).click()
+
+		await expect(dialog.getByText(`is linked to ${otherOrganization}`)).toBeVisible()
+		await dialog.getByRole('button', { name: 'Move here' }).click()
+		await expect(page.getByRole('tabpanel').getByText(`E2E Elsewhere ${id}`)).toBeVisible()
 	})
 
 	test('editing the organization name renames the record', async ({ page, request }) => {
