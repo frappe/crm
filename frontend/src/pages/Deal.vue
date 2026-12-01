@@ -212,7 +212,7 @@
               </div>
               <ContactList
                 v-else-if="dealContacts?.data?.length"
-                class="-mx-1"
+                class="-mx-2"
                 :contacts="dealContacts.data"
                 hasPrimary
                 canEmail

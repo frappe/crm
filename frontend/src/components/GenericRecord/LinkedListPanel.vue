@@ -2,7 +2,7 @@
 <template>
   <section class="-mx-4 -my-3 flex flex-col" :aria-label="title">
     <div
-      class="sticky top-0 z-[1] flex h-[42px] shrink-0 items-center gap-1.5 bg-surface-base pl-4 pr-3"
+      class="sticky top-0 z-[1] flex h-[42px] shrink-0 items-center gap-1.5 bg-surface-base px-4"
     >
       <button
         type="button"
@@ -33,7 +33,7 @@
         />
       </div>
     </div>
-    <div v-show="open" class="flex flex-col px-3 pb-3">
+    <div v-show="open" class="flex flex-col px-2 pb-3">
       <div
         v-if="!response.records && linkedList.resource.loading"
         class="flex flex-col gap-2 px-2 py-2"
