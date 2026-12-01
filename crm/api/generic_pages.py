@@ -62,6 +62,14 @@ def get_openable_doctypes() -> list[str]:
 	return [doctype.name for doctype in doctypes if opens_in_crm(doctype)]
 
 
+def doctype_opens_in_crm(doctype: str | None) -> bool:
+	"""Whether `doctype`'s records open in CRM; False for a doctype that does not exist."""
+	# get_meta would raise, and leave its "not found" message for the user
+	if not doctype or not frappe.db.exists("DocType", doctype, cache=True):
+		return False
+	return opens_in_crm(frappe.get_meta(doctype))
+
+
 def opens_in_crm(doctype) -> bool:
 	"""Every doctype opens in CRM but singles, child tables and virtual doctypes.
 
