@@ -164,3 +164,9 @@ function pageLink(item, mobile) {
     to: { name: item.link_to },
   }
 }
+
+// The icon of the sidebar item that opens the doctype's list, if any.
+export function getDoctypeIcon(doctype) {
+  const route = getDoctypeRoute(doctype)
+  return navigationItems.find((item) => item.route === route?.name)?.icon
+}

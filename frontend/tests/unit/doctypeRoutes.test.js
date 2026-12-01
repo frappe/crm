@@ -5,6 +5,8 @@ import {
   getDoctypeLabel,
   getDoctypeRoute,
   getDoctypeSlug,
+  getLinkedRecordRoute,
+  getRouteRecord,
 } from '@/utils/doctypeRoutes'
 
 // the boot's slug map: the server keeps the first-created doctype for a shared slug
@@ -133,6 +135,63 @@ describe('generic views and landing pages', () => {
     expect(landingRoute('app/site-visit', [], () => false)).toEqual({
       path: '/app/site-visit',
     })
+  })
+})
+
+describe('getRouteRecord', () => {
+  it('reads the record of a built-in or a generic record page', () => {
+    expect(getRouteRecord(router.resolve('/leads/L-1'))).toEqual({
+      doctype: 'CRM Lead',
+      name: 'L-1',
+    })
+    expect(getRouteRecord(router.resolve('/site-visit/a%2Fb%20c'))).toEqual({
+      doctype: 'Site Visit',
+      name: 'a/b c',
+    })
+  })
+
+  it('gives null for a list, a page or an unknown slug', () => {
+    for (const path of ['/leads', '/site-visit', '/calendar', '/nope/x']) {
+      expect(getRouteRecord(router.resolve(path))).toBeNull()
+    }
+  })
+})
+
+describe('getLinkedRecordRoute', () => {
+  const href = (field, doc) =>
+    router.resolve(getLinkedRecordRoute(field, doc)).href
+
+  it('opens a Link value on its doctype page', () => {
+    const field = {
+      fieldname: 'visit',
+      fieldtype: 'Link',
+      options: 'Site Visit',
+    }
+    expect(href(field, { visit: 'SV #1' })).toBe('/crm/site-visit/SV%20%231')
+    const lead = { fieldname: 'lead', fieldtype: 'Link', options: 'CRM Lead' }
+    expect(href(lead, { lead: 'L-1' })).toBe('/crm/leads/L-1')
+  })
+
+  it("opens a Dynamic Link value on the doctype in its options' field", () => {
+    const field = {
+      fieldname: 'reference_name',
+      fieldtype: 'Dynamic Link',
+      options: 'reference_doctype',
+    }
+    const doc = { reference_doctype: 'Dashboard', reference_name: 'Sales' }
+    expect(href(field, doc)).toBe('/crm/app/dashboard/Sales')
+    expect(getLinkedRecordRoute(field, { reference_name: 'Sales' })).toBeNull()
+  })
+
+  it('gives null for an empty value, another fieldtype or a doctype that does not open', () => {
+    const field = { fieldname: 'x', fieldtype: 'Link', options: 'Site Visit' }
+    expect(getLinkedRecordRoute(field, { x: '' })).toBeNull()
+    expect(
+      getLinkedRecordRoute({ ...field, fieldtype: 'Data' }, { x: 'SV-1' }),
+    ).toBeNull()
+    expect(
+      getLinkedRecordRoute({ ...field, options: 'FCRM Settings' }, { x: 'a' }),
+    ).toBeNull()
   })
 })
 

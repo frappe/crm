@@ -1,5 +1,5 @@
-// Doctypes with a built-in page; they open there, and their generic URL redirects there.
-// The server lists the same doctypes in crm.api.generic_pages.BUILT_IN_PAGE_DOCTYPES.
+// Doctypes with a hand-built page; they open there, and their generic URL redirects there.
+// The server reads their paths from crm/api/page_routes.json; tests pin it here.
 // CRM Organization has moved: its routes render the generic pages under their old
 // names, and its saved views keep `list` as their route_name.
 export const BUILT_IN_PAGES = {
@@ -35,6 +35,7 @@ export const STANDARD_VIEW_TYPES = ['list', 'kanban', 'group_by']
 
 // First path words of CRM's own routes, such as "dashboard". Pages keep these
 // words, so a doctype whose slug is one of them opens under /app/<slug>.
+// crm/api/page_routes.json holds the server's copy; tests pin it to the router.
 let pageWords = new Set()
 
 export function setPageRoutes(routes) {
@@ -81,7 +82,36 @@ export function getDoctypeFromSlug(slug) {
   return Object.hasOwn(slugs, slug) ? slugs[slug] : null
 }
 
+// the server's slug rule: lowercase, spaces become hyphens
 export function getDoctypeSlug(doctype) {
-  const slugs = window.doctype_slugs || {}
-  return Object.keys(slugs).find((slug) => slugs[slug] === doctype) || null
+  const slug = doctype.toLowerCase().replaceAll(' ', '-')
+  return getDoctypeFromSlug(slug) === doctype ? slug : null
+}
+
+/**
+ * The record a route opens, as { doctype, name }, on a built-in record page or
+ * a generic one. Null for any other route.
+ */
+export function getRouteRecord(route) {
+  if (route.name === 'Generic Record') {
+    const doctype = getDoctypeFromSlug(route.params.slug)
+    return doctype ? { doctype, name: route.params.name } : null
+  }
+  const doctype = Object.keys(BUILT_IN_PAGES).find(
+    (doctype) => BUILT_IN_PAGES[doctype].form === route.name,
+  )
+  const name = doctype && route.params[BUILT_IN_PAGES[doctype].param]
+  return name ? { doctype, name } : null
+}
+
+/**
+ * The route to the record a Link or Dynamic Link field's value points to.
+ * Null when the field is empty or its doctype does not open in CRM.
+ */
+export function getLinkedRecordRoute(field, doc) {
+  const value = doc[field.fieldname]
+  if (!value || !['Link', 'Dynamic Link'].includes(field.fieldtype)) return null
+  const doctype =
+    field.fieldtype === 'Link' ? field.options : doc[field.options]
+  return doctype ? getDoctypeRoute(doctype, value) : null
 }

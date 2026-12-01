@@ -69,6 +69,8 @@
           <LinkedListPhone
             v-if="current.linkedList"
             v-bind="getScriptProps(current, 'tab')"
+            :addExisting="Boolean(current.linkedList.addExisting)"
+            @linked="emit('created')"
           />
           <component
             :is="current.component"

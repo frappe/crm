@@ -59,7 +59,7 @@
               "
               :read-only="Boolean(field.read_only)"
               v-bind="getOpenProps(field)"
-              @open="field.link(doc[field.fieldname])"
+              @open="openField(field)"
             >
               <div class="grid min-h-7 items-center overflow-hidden text-base">
                 <div
@@ -374,7 +374,7 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import { getMeta } from '@/stores/meta'
 import { getLinkTitle, useLinkTitles } from '@/data/linkTitles'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { getLinkedRecordRoute } from '@/utils/doctypeRoutes'
 import {
   parseLinkFilters,
   applyContactOrganizationGrouping,
@@ -600,9 +600,8 @@ function isExternalUrl(value) {
 function getOpenProps(field) {
   const value = doc.value[field.fieldname]
   if (!value) return {}
-  if (field.fieldtype === 'Link' && field.link) {
-    const route = getDoctypeRoute(field.options, value)
-    if (!route) return {}
+  const route = getLinkedRecordRoute(field, doc.value)
+  if (route) {
     const title = getLinkTitle(linkTitles.data, field, doc.value)
     return {
       href: router.resolve(route).href,
@@ -614,6 +613,12 @@ function getOpenProps(field) {
     return { href, external: true, hrefLabel: __('Open {0}', [href]) }
   }
   return {}
+}
+
+/** A plain click on the open arrow: the page's own handler, else the record's CRM page. */
+function openField(field) {
+  if (field.link) return field.link(doc.value[field.fieldname])
+  router.push(getLinkedRecordRoute(field, doc.value))
 }
 
 async function fieldChange(value, df) {

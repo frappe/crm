@@ -95,6 +95,7 @@
     :canDuplicate="Boolean(permissions.data?.permissions?.create)"
     :canDelete="canDelete"
     :headerActions="headerButtons"
+    :headerComponents="headerComponents"
     :getScriptProps="getScriptProps"
     :timeline="timeline"
     :paginate="paginate"
@@ -107,6 +108,7 @@
     @duplicate="duplicate"
     @openDesk="openInDesk"
     @delete="confirmDelete"
+    @reload="reloadRecord"
   >
     <template #status>
       <RecordStatus
