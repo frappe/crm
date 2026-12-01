@@ -90,13 +90,10 @@
           />
           <RecordTimeline
             v-else
-            v-model:doc="record.doc"
-            :doctype="doctype"
             :activities="getTabActivities(current)"
             :loading="timeline.loading"
             :paginate="current.value === 'activity' ? paginate : null"
             :emptyLabel="current.label"
-            @reload="timeline.reload()"
           />
         </div>
       </Transition>
@@ -111,7 +108,6 @@ import LinkedListPhone from '@/components/GenericRecord/phone/LinkedListPhone.vu
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
 import { getSwipeStep } from '@/utils/recordPagePhone'
 import { computed, nextTick, ref, watch } from 'vue'
-import { useDocument } from '@/data/document'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -125,9 +121,6 @@ const props = defineProps({
   /** The props a script tab's component gets, as on the desktop. */
   getScriptProps: { type: Function, required: true },
 })
-
-// `record`, not `document`: the script also reads the global `document`
-const { document: record } = useDocument(props.doctype, props.name)
 
 const emit = defineEmits(['created'])
 

@@ -119,69 +119,79 @@
       :name="name"
     />
     <div class="flex min-h-0 flex-1">
-      <!-- held until the scripts ran, so their tabs and tabOrder never make the tabs jump -->
-      <div v-if="!areTabsReady" class="flex-1">
-        <div class="h-[45px] border-b" />
+      <!-- the composer band floats over the foot of the tab panel -->
+      <div class="relative flex min-w-0 flex-1 flex-col">
+        <!-- held until the scripts ran, so their tabs and tabOrder never make the tabs jump -->
+        <div v-if="!areTabsReady" class="flex-1">
+          <div class="h-[45px] border-b" />
+        </div>
+        <Tabs
+          v-else
+          ref="tabsRef"
+          v-model="activeTab"
+          as="div"
+          :tabs="tabs"
+          class="flex flex-1 flex-col overflow-hidden [&_[role='tablist']]:gap-7.5 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
+          @scroll.capture="(event) => onScroll(event, activeTab)"
+        >
+          <template #tab-label="{ tab }">{{ __(tab.label) }}</template>
+          <template #tab-suffix="{ tab, active }">
+            <Badge
+              v-if="tab.count"
+              :class="[active ? 'bg-surface-gray-10' : 'bg-gray-600']"
+              variant="solid"
+              theme="gray"
+              size="sm"
+            >
+              {{ tab.count }}
+            </Badge>
+          </template>
+          <template #tab-panel="{ tab }">
+            <component
+              :is="tab.component"
+              v-if="tab.component"
+              v-bind="getScriptProps(tab, 'tab')"
+            />
+            <DataFields
+              v-else-if="tab.value === 'details'"
+              flat
+              :doctype="doctype"
+              :docname="name"
+            />
+            <AttachmentsTab
+              v-else-if="tab.value === 'attachments'"
+              :key="attachmentsVersion"
+              :doctype="doctype"
+              :docname="name"
+              :canUpload="!lockReason"
+            />
+            <ConnectionsTab
+              v-else-if="tab.value === 'connections'"
+              :groups="connections"
+            />
+            <RecordTimeline
+              v-else
+              :activities="getTabActivities(tab)"
+              :loading="timeline.loading"
+              :paginate="tab.value === 'activity' ? paginate : null"
+              :emptyLabel="tab.label"
+              :bottomInset="
+                COMPOSER_TABS.includes(tab.value) ? composerInset : 0
+              "
+            />
+          </template>
+        </Tabs>
+        <RecordComposer
+          ref="composer"
+          v-model:doc="document.doc"
+          v-model:inset="composerInset"
+          :doctype="doctype"
+          :title="title"
+          :canEmail="hasEmail(meta)"
+          :shown="isComposerTab"
+          @sent="timeline.reload()"
+        />
       </div>
-      <Tabs
-        v-else
-        ref="tabsRef"
-        v-model="activeTab"
-        as="div"
-        :tabs="tabs"
-        class="flex flex-1 flex-col overflow-hidden [&_[role='tablist']]:gap-7.5 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
-        @scroll.capture="(event) => onScroll(event, activeTab)"
-      >
-        <template #tab-label="{ tab }">{{ __(tab.label) }}</template>
-        <template #tab-suffix="{ tab, active }">
-          <Badge
-            v-if="tab.count"
-            :class="[active ? 'bg-surface-gray-10' : 'bg-gray-600']"
-            variant="solid"
-            theme="gray"
-            size="sm"
-          >
-            {{ tab.count }}
-          </Badge>
-        </template>
-        <template #tab-panel="{ tab }">
-          <component
-            :is="tab.component"
-            v-if="tab.component"
-            v-bind="getScriptProps(tab, 'tab')"
-          />
-          <DataFields
-            v-else-if="tab.value === 'details'"
-            flat
-            :doctype="doctype"
-            :docname="name"
-          />
-          <AttachmentsTab
-            v-else-if="tab.value === 'attachments'"
-            :key="attachmentsVersion"
-            :doctype="doctype"
-            :docname="name"
-            :canUpload="!lockReason"
-          />
-          <ConnectionsTab
-            v-else-if="tab.value === 'connections'"
-            :groups="connections"
-          />
-          <RecordTimeline
-            v-else
-            v-model:composerRequest="composerRequest"
-            v-model:doc="document.doc"
-            :doctype="doctype"
-            :activities="getTabActivities(tab)"
-            :loading="timeline.loading"
-            :paginate="tab.value === 'activity' ? paginate : null"
-            :composer="['activity', 'emails', 'comments'].includes(tab.value)"
-            :canEmail="hasEmail(meta)"
-            :emptyLabel="tab.label"
-            @reload="timeline.reload()"
-          />
-        </template>
-      </Tabs>
       <RecordPanel
         :doctype="doctype"
         :name="name"
@@ -253,6 +263,7 @@ import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
 import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
 import RecordPagePhone from '@/components/GenericRecord/phone/RecordPagePhone.vue'
 import RecordPageSkeleton from '@/components/GenericRecord/RecordPageSkeleton.vue'
+import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
 import RecordPanel from '@/components/GenericRecord/RecordPanel.vue'
 import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
@@ -600,15 +611,16 @@ const quickActions = computed(() =>
     canPrint: Boolean(permissions.data?.permissions?.print),
   }),
 )
-// the composer lives at the foot of Activity and Emails
-const composerRequest = ref(null)
+// the composer's pill shows at the foot of Activity and Emails
+const COMPOSER_TABS = ['activity', 'emails']
+const isComposerTab = computed(() => COMPOSER_TABS.includes(activeTab.value))
+const composer = useTemplateRef('composer')
+const composerInset = ref(0)
 
 function runQuickAction(key) {
   if (key === 'email' || key === 'comment') {
-    if (!['activity', 'emails'].includes(activeTab.value)) {
-      activeTab.value = 'activity'
-    }
-    composerRequest.value = key
+    if (!isComposerTab.value) activeTab.value = 'activity'
+    composer.value.open(key)
   }
   if (key === 'attach') showFilesUploader.value = true
   if (key === 'print') window.open(getPrintViewUrl(doctype, name), '_blank')

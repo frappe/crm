@@ -1,5 +1,8 @@
 <template>
-  <div class="relative flex justify-between gap-3 border-t px-4 py-2.5">
+  <div
+    v-if="bar"
+    class="relative flex justify-between gap-3 border-t px-4 py-2.5"
+  >
     <div
       v-if="showEmailBox || showCommentBox"
       class="group absolute inset-x-0 -top-1 z-10 flex h-2 cursor-row-resize touch-none items-center"
@@ -126,6 +129,8 @@ import { ref, watch, computed } from 'vue'
 const props = defineProps({
   doctype: { type: String, default: 'CRM Lead' },
   canEmail: { type: Boolean, default: true },
+  /** The Reply / Comment switch row with its resize edge; a host that opens the boxes itself leaves it out. */
+  bar: { type: Boolean, default: true },
 })
 
 const doc = defineModel({ type: Object, default: () => ({}) })
@@ -447,14 +452,26 @@ function openEmailBox() {
 }
 
 // A composer holding only the signature counts as empty
-const hasDraft = computed(() => {
+const hasEmailText = computed(() => {
   const text = (html) => htmlToText(html || '').replace(/\s+/g, '')
   const content = text(newEmail.value)
-  return (
-    !!attachments.value.length ||
-    (!!content && content !== text(signature.data))
-  )
+  return !!content && content !== text(signature.data)
 })
+const hasDraft = computed(
+  () => !!attachments.value.length || hasEmailText.value,
+)
+
+// The writer an unsent draft waits in: 'email', 'comment' or null
+const draft = computed(() => {
+  if (hasEmailText.value) return 'email'
+  return commentEmpty.value ? null : 'comment'
+})
+
+// Hides the open box; its draft stays
+function collapse() {
+  showEmailBox.value = false
+  showCommentBox.value = false
+}
 
 // Puts a cancelled scheduled email back in the composer
 function restoreDraft(draft) {
@@ -487,7 +504,13 @@ defineExpose({
   editor: newEmailEditor,
   openCommentBox,
   openEmailBox,
+  collapse,
   hasDraft,
+  draft,
   restoreDraft,
+  startResize,
+  resize,
+  stopResize,
+  resizing,
 })
 </script>
