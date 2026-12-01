@@ -2,6 +2,7 @@ import { syncFiltersWithRoute } from '@/composables/genericListRoute'
 import { isPhone } from '@/composables/phone'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
+import { getBuiltInPage } from '@/utils/doctypeRoutes'
 import { getOrderBy, getSort } from '@/utils/genericList'
 import {
   createListMemory,
@@ -289,7 +290,8 @@ export function useGenericListView({
     return {
       doctype,
       type: viewType,
-      route_name: '',
+      // a moved built-in page's route name, so its old views keep matching
+      route_name: getBuiltInPage(doctype)?.list || '',
       filters: viewName ? filters.value : {},
       order_by: orderBy.value,
       group_by_field: settings.groupByField,
