@@ -174,6 +174,38 @@ function toPanelSection(item, linkedListComponent, docname) {
 }
 
 /**
+ * The record's quick actions with a script's `quickActions` (`{ key, label,
+ * icon, condition, run }`) after Email, before Comment. An action shows while
+ * its `condition` (a value, or a function) holds; one that throws is hidden.
+ */
+export function addScriptQuickActions(actions, scriptActions = []) {
+  const shown = (scriptActions || []).filter(
+    (action) => action?.key && isQuickActionOn(action),
+  )
+  const comment = actions.findIndex((action) => action.key === 'comment')
+  const at = comment === -1 ? actions.length : comment
+  return [...actions.slice(0, at), ...shown, ...actions.slice(at)]
+}
+
+/** Run the script quick action of `key`; false when no script action has it. */
+export function runScriptQuickAction(scriptActions = [], key) {
+  const action = (scriptActions || []).find((item) => item?.key === key)
+  if (typeof action?.run !== 'function') return false
+  action.run()
+  return true
+}
+
+function isQuickActionOn(action) {
+  if (action.condition == null) return true
+  try {
+    return isMet(action.condition)
+  } catch (error) {
+    console.error(`CRM Script: quick action "${action.key}" failed`, error)
+    return false
+  }
+}
+
+/**
  * A script's header items as `components`, the items with a `component` the
  * header draws, and `buttons`, the buttons and menus CustomActions takes.
  */

@@ -1,30 +1,23 @@
 import DealsIcon from '@/components/Icons/DealsIcon.vue'
-import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import { getAddressFieldProperties } from '@/composables/addressField'
 import { callEnabled } from '@/composables/telephony'
 import { useContactFields } from '@/composables/useContactFields'
 import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
-import { Button } from 'frappe-ui'
-import { computed, h, markRaw } from 'vue'
-
-// the header's Make Call, while calling is set up and the contact has a mobile no
-const MakeCallAction = markRaw({
-  inheritAttrs: false,
-  props: ['doc'],
-  setup: (props) => () =>
-    callEnabled.value && props.doc?.mobile_no
-      ? h(Button, {
-          label: __('Make Call'),
-          iconLeft: PhoneIcon,
-          onClick: () => globalStore().makeCall(props.doc.mobile_no),
-        })
-      : null,
-})
+import { computed, markRaw } from 'vue'
 
 export class Contact {
   onRender() {
-    this.header = [{ name: 'make-call', component: MakeCallAction }]
+    // after Email in the panel's quick actions and the phone's bar
+    this.quickActions = [
+      {
+        key: 'call',
+        label: 'Call',
+        icon: 'lucide-phone',
+        condition: () => this.canCall(),
+        run: () => globalStore().makeCall(this.doc.mobile_no),
+      },
+    ]
     this.tabs = [
       {
         name: 'Deals',
@@ -68,6 +61,10 @@ export class Contact {
         options: computed(() => transformField({ fieldname }).options),
       })
     }
+  }
+
+  canCall() {
+    return Boolean(callEnabled.value && this.doc.mobile_no)
   }
 
   // company_name is free text: a deal takes the organization of that name

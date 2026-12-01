@@ -325,12 +325,14 @@ import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
+  addScriptQuickActions,
   canAddExisting,
   getLinkedListDoctypes,
   getPanelLinkedListTabs,
   isPanelSectionOn,
   mergePanelSections,
   orderTabs,
+  runScriptQuickAction,
   splitHeaderItems,
   toLinkedListTab,
 } from '@/utils/pageExtensions'
@@ -710,11 +712,14 @@ function onDetailsLayoutSaved() {
 }
 
 const quickActions = computed(() =>
-  getPanelQuickActions({
-    canEmail: hasEmail(meta.value),
-    canAttach: !lockReason.value,
-    canPrint: Boolean(permissions.data?.permissions?.print),
-  }),
+  addScriptQuickActions(
+    getPanelQuickActions({
+      canEmail: hasEmail(meta.value),
+      canAttach: !lockReason.value,
+      canPrint: Boolean(permissions.data?.permissions?.print),
+    }),
+    document.quickActions,
+  ),
 )
 // the composer's pill shows at the foot of Activity and Emails
 const COMPOSER_TABS = ['activity', 'emails']
@@ -724,6 +729,7 @@ const composerInset = ref(0)
 
 // `to` is an email's recipient, as when a contact's email is sent from the panel
 function runQuickAction(key, to) {
+  if (runScriptQuickAction(document.quickActions, key)) return
   if (key === 'email' || key === 'comment') {
     if (!isComposerTab.value) activeTab.value = 'activity'
     composer.value.open(key, to)

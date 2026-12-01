@@ -24,6 +24,7 @@ The settings below are arrays (except `create`). Set them in `onLoad` or `onRend
 | `tabs` | `{ name, label, icon, component, props, condition, value, linkedList }` | Adds a tab, or patches a built-in tab of the same `name` (any case). A `condition` that is false hides it. |
 | `tabOrder` | A tab name or value | Moves these tabs to the front, in this order. The other tabs keep their order. Unknown names are skipped. |
 | `panelSections` | `{ name, label, component, props, opened, condition, linkedList }` | A `name` of a Side Panel layout section replaces that section with the component, or with the `linkedList`'s records. Any other name adds a section after the layout's sections. A `condition` that is false drops the section of that `name`, `connections` included. |
+| `quickActions` | `{ key, label, icon, condition, run }` | Adds an action to the record's quick actions, after Email and before Comment: the side panel's row and its collapsed strip, and the phone's bar. `icon` is a `lucide-*` class. A `condition` (a value, or a function the page reads again as the record changes) that is false hides it. A click calls `run`. |
 
 On a desktop the side panel shows a Connections section above the layout's sections: one row per doctype with records linked to the record, with its count. A click on a row shows its 5 newest records and View all. The `+` on the section's header is a searchable menu (a sheet on a phone) of the doctypes the user can create linked to the record; it creates one with the link filled in, as a linkedList tab's New does. With no linked records the section reads "No connections yet" and keeps its `+`. A doctype that a script's `linkedList` tab or panel section already lists is left out of the section, its `+` and the Connections tab. The Connections tab shows only when the section does not: on a phone, or when a script turns the section off with `{ name: 'connections', condition: false }`. The section hides when it has no row and nothing to create.
 
@@ -109,6 +110,7 @@ A later move to desk v2 (`frappe/frontend/SCRIPTING.md` on `desk-v2`) maps one t
 | `this.tabs.push(tab)` | `page.tabs.add(tab)`; a patch is `page.tabs.update(name, …)`; `condition: false` is `page.tabs.hide(name)` |
 | `this.tabOrder = names` | `page.tabs.order(names)` |
 | `this.panelSections = [section]` | `page.panelSections.add(section)`; a replacement is `page.panelSections.update(name, { component })` |
+| `this.quickActions = [action]` | No equivalent |
 | `linkedList: { doctype, fieldname, label, addExisting }` | No equivalent; a tab with its own `component` |
 | `this.columns = [{ fieldname, format, component }]` | `page.columns.update(fieldname, …)` |
 | `this.rowActions = [{ condition, onClick }]` | `page.rowActions.add({ when, run })` |

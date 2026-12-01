@@ -2,6 +2,7 @@ import { isReactive } from 'vue'
 import {
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
+  addScriptQuickActions,
   canAddExisting,
   formatCell,
   getLinkedListAction,
@@ -13,6 +14,7 @@ import {
   isPanelSectionOn,
   mergePanelSections,
   orderTabs,
+  runScriptQuickAction,
   splitHeaderItems,
   toLinkedListTab,
 } from '@/utils/pageExtensions'
@@ -435,5 +437,52 @@ describe('getLinkedListDoctypes', () => {
       'Contact',
     ])
     expect(getLinkedListDoctypes(null, undefined)).toEqual([])
+  })
+})
+
+describe('script quick actions', () => {
+  const builtIn = [
+    { key: 'email', label: 'Email' },
+    { key: 'comment', label: 'Comment' },
+    { key: 'attach', label: 'Attach' },
+  ]
+
+  it('go after Email, before Comment, while their condition holds', () => {
+    const run = vi.fn()
+    const actions = addScriptQuickActions(builtIn, [
+      { key: 'call', label: 'Call', condition: () => true, run },
+      { key: 'sms', label: 'SMS', condition: false },
+      { key: 'visit', label: 'Visit' },
+      {
+        key: 'broken',
+        condition: () => {
+          throw new Error('no')
+        },
+      },
+      null,
+    ])
+    expect(actions.map((action) => action.key)).toEqual([
+      'email',
+      'call',
+      'visit',
+      'comment',
+      'attach',
+    ])
+  })
+
+  it('go last when there is no Comment, and none leaves the list as it is', () => {
+    const email = [{ key: 'email' }]
+    expect(
+      addScriptQuickActions(email, [{ key: 'call' }]).map((a) => a.key),
+    ).toEqual(['email', 'call'])
+    expect(addScriptQuickActions(builtIn, undefined)).toEqual(builtIn)
+  })
+
+  it("run a script action's run, and leave other keys to the page", () => {
+    const run = vi.fn()
+    expect(runScriptQuickAction([{ key: 'call', run }], 'call')).toBe(true)
+    expect(run).toHaveBeenCalledOnce()
+    expect(runScriptQuickAction([{ key: 'call', run }], 'email')).toBe(false)
+    expect(runScriptQuickAction(null, 'email')).toBe(false)
   })
 })

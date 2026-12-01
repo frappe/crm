@@ -21,6 +21,7 @@ const SETTINGS = {
       initial: emptyList,
       check: isList,
     },
+    quickActions: { store: 'quickActions', initial: emptyList, check: isList },
   },
   List: {
     header,

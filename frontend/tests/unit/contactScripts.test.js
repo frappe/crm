@@ -145,34 +145,35 @@ describe('Contact record script', () => {
     })
   })
 
-  describe('Make Call', () => {
+  describe('Call', () => {
     beforeEach(() => makeCall.mockClear())
 
-    function mountMakeCall(doc) {
-      const controller = record()
+    function callAction(doc) {
+      const controller = record(doc)
       controller.onRender()
-      const [item] = controller.header
-      expect(item.name).toBe('make-call')
-      return mount(item.component, { props: { doc } })
+      const [action] = controller.quickActions
+      expect(action).toMatchObject({ key: 'call', label: 'Call' })
+      return { controller, action }
     }
 
-    it('shows while calling is set up and the contact has a mobile no', () => {
+    it('is a quick action, not a header button, and calls the mobile no', () => {
       callEnabled.value = true
-      const wrapper = mountMakeCall({ mobile_no: '+91 1' })
-      expect(wrapper.textContent).toBe('Make Call')
-      wrapper.querySelector('button').click()
+      const { controller, action } = callAction({ mobile_no: '+91 1' })
+      expect(controller.header).toBeUndefined()
+      expect(action.condition()).toBe(true)
+      action.run()
       expect(makeCall).toHaveBeenCalledWith('+91 1')
     })
 
-    it('hides without a mobile no, or with calling off', () => {
+    it('shows only while calling is set up and the contact has a mobile no', () => {
       callEnabled.value = true
-      expect(mountMakeCall({ mobile_no: '' }).querySelector('button')).toBe(
-        null,
-      )
+      const { controller, action } = callAction({ mobile_no: '' })
+      expect(action.condition()).toBe(false)
+      // it reads the record each time, so it follows a mobile no edit
+      controller.doc.mobile_no = '+91 2'
+      expect(action.condition()).toBe(true)
       callEnabled.value = false
-      expect(
-        mountMakeCall({ mobile_no: '+91 1' }).querySelector('button'),
-      ).toBe(null)
+      expect(action.condition()).toBe(false)
     })
   })
 })
