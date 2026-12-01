@@ -16,10 +16,11 @@
         :isReadOnly="Boolean(lockReason)"
         @setImage="(url) => emit('setImage', url)"
       />
-      <!-- a script's header components, which the desktop draws in its header -->
+      <!-- a script's header components, which the desktop draws in its header;
+           when each draws nothing, as Make Call without a number, the row goes -->
       <div
         v-if="headerComponents.length"
-        class="flex flex-wrap items-center gap-2 px-4 pb-3"
+        class="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden"
       >
         <component
           :is="item.component"
