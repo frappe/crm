@@ -584,12 +584,10 @@ class TestCRMLead(IntegrationTestCase):
 		"""Transferring co-assignees must not take ownership of the converted deal."""
 		lead = create_lead(first_name="KeepOwner", lead_owner="crm.user1@example.com")
 		assign_add({"assign_to": ["crm.user2@example.com"], "doctype": "CRM Lead", "name": lead.name})
-		lead.reload()
-		self.assertEqual(lead.lead_owner, "crm.user2@example.com")
 
 		deal_name = lead.convert_to_deal()
 
-		self.assertEqual(frappe.db.get_value("CRM Deal", deal_name, "deal_owner"), "crm.user2@example.com")
+		self.assertEqual(frappe.db.get_value("CRM Deal", deal_name, "deal_owner"), "crm.user1@example.com")
 		deal = frappe.get_doc("CRM Deal", deal_name)
 		self.assertEqual(set(deal.get_assigned_users()), {"crm.user1@example.com", "crm.user2@example.com"})
 
@@ -602,11 +600,20 @@ class TestCRMLead(IntegrationTestCase):
 
 		self.assertIsNone(frappe.db.get_value("CRM Lead", lead.name, "lead_owner"))
 
-	def test_assignment_overrides_owner(self):
-		"""A new assignment takes ownership even when an owner already exists (newest owns)."""
-		lead = create_lead(first_name="Override", lead_owner="crm.user1@example.com")
+	def test_co_assignee_keeps_owner(self):
+		"""Adding another assignee does not take ownership from the current owner"""
+		lead = create_lead(first_name="Coassign", lead_owner="crm.user1@example.com")
 		assign_add({"assign_to": ["crm.user2@example.com"], "doctype": "CRM Lead", "name": lead.name})
-		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "lead_owner"), "crm.user2@example.com")
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "lead_owner"), "crm.user1@example.com")
+
+	def test_removing_co_assignee_keeps_owner(self):
+		"""Unassigning a user who is not the owner leaves the owner in place"""
+		lead = create_lead(first_name="Coremove", lead_owner="crm.user1@example.com")
+		assign_add({"assign_to": ["crm.user2@example.com"], "doctype": "CRM Lead", "name": lead.name})
+
+		assign_remove("CRM Lead", lead.name, "crm.user2@example.com")
+
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "lead_owner"), "crm.user1@example.com")
 
 	def test_negative_currency_fields_rejected(self):
 		"""Test that Currency fields reject negative values"""

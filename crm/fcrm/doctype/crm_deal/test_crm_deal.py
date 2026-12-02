@@ -184,21 +184,60 @@ class TestCRMDeal(IntegrationTestCase):
 
 		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "deal_owner"), "crm.user2@example.com")
 
-	def test_assignment_overrides_owner(self):
-		"""A new assignment takes ownership even when an owner already exists (newest owns)."""
-		deal = create_test_deal(organization="Override Org", deal_owner="crm.user1@example.com")
+	def test_co_assignee_keeps_owner(self):
+		"""Adding another assignee does not take ownership from the current owner"""
+		deal = create_test_deal(organization="Co-assign Org", deal_owner="crm.user1@example.com")
+		assign_add({"assign_to": ["crm.user2@example.com"], "doctype": "CRM Deal", "name": deal.name})
+		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "deal_owner"), "crm.user1@example.com")
+
+	def test_assignment_takes_empty_owner(self):
+		"""The first assignee of an ownerless deal becomes its owner"""
+		deal = create_test_deal(organization="Ownerless Org")
 		assign_add({"assign_to": ["crm.user2@example.com"], "doctype": "CRM Deal", "name": deal.name})
 		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "deal_owner"), "crm.user2@example.com")
 
-	def test_removing_any_assignee_clears_owner(self):
-		"""Accepted simplification: cancelling ANY assignment clears the owner,
-		even when other assignees remain (owner is single-valued, _assign is a list)."""
-		deal = create_test_deal(organization="Wrinkle Org", deal_owner="crm.user1@example.com")
-		assign_add({"assign_to": ["crm.user2@example.com"], "doctype": "CRM Deal", "name": deal.name})
-		# newest assignment owns
+	def test_assignment_rule_takes_ownership(self):
+		"""An Assignment Rule routes the deal, so its assignee replaces the current owner"""
+		deal = create_test_deal(organization="Rule Org", deal_owner="crm.user1@example.com")
+		rule = frappe.get_doc(
+			{
+				"doctype": "Assignment Rule",
+				"name": "Owner Sync Test",
+				"document_type": "CRM Deal",
+				"assign_condition": "False",
+				"rule": "Round Robin",
+				"users": [{"user": "crm.user2@example.com"}],
+				"assignment_days": [{"day": "Monday"}],
+			}
+		).insert(ignore_permissions=True)
+
+		assign_add(
+			{
+				"assign_to": ["crm.user2@example.com"],
+				"doctype": "CRM Deal",
+				"name": deal.name,
+				"assignment_rule": rule.name,
+			}
+		)
+
 		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "deal_owner"), "crm.user2@example.com")
 
-		assign_remove("CRM Deal", deal.name, "crm.user1@example.com")  # remove a non-owner assignee
+	def test_removing_co_assignee_keeps_owner(self):
+		"""Unassigning a user who is not the owner leaves the owner in place"""
+		deal = create_test_deal(organization="Co-remove Org", deal_owner="crm.user1@example.com")
+		assign_add({"assign_to": ["crm.user2@example.com"], "doctype": "CRM Deal", "name": deal.name})
+
+		assign_remove("CRM Deal", deal.name, "crm.user2@example.com")
+
+		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "deal_owner"), "crm.user1@example.com")
+
+	def test_removing_owner_leaves_owner_empty(self):
+		"""Unassigning the owner clears the owner even when other assignees remain"""
+		deal = create_test_deal(organization="Owner Leaves Org", deal_owner="crm.user1@example.com")
+		assign_add({"assign_to": ["crm.user2@example.com"], "doctype": "CRM Deal", "name": deal.name})
+
+		assign_remove("CRM Deal", deal.name, "crm.user1@example.com")
+
 		self.assertIsNone(frappe.db.get_value("CRM Deal", deal.name, "deal_owner"))
 
 	def test_todo_assignment_requires_deal_access(self):
@@ -220,7 +259,7 @@ class TestCRMDeal(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "deal_owner"), "crm.user1@example.com")
 
 	def test_owner_can_assign_via_direct_todo(self):
-		"""A user who can access the deal may assign it with a direct ToDo, which moves the owner"""
+		"""A user who can access the deal may assign it with a direct ToDo, which keeps the owner"""
 		deal = create_test_deal(organization="Direct Assign Org", deal_owner="crm.user1@example.com")
 
 		frappe.set_user("crm.user1@example.com")
@@ -234,7 +273,8 @@ class TestCRMDeal(IntegrationTestCase):
 			}
 		).insert()
 
-		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "deal_owner"), "crm.user2@example.com")
+		self.assertIn("crm.user2@example.com", deal.get_assigned_users())
+		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "deal_owner"), "crm.user1@example.com")
 
 	def test_todo_reference_change_requires_deal_access(self):
 		"""Pointing an existing ToDo at a deal is rejected when the user cannot access it"""
