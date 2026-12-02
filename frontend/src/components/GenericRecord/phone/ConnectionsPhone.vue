@@ -62,7 +62,7 @@
 
 <script setup>
 import { createDocument } from '@/composables/document'
-import { hasCreatePermission } from '@/data/createPermission'
+import { hasCreatePermission } from '@/data/permission'
 import { getMeta } from '@/stores/meta'
 import { getCountLabel } from '@/utils/connections'
 import { canCreateRecord, getNewLinkedValues } from '@/utils/recordPagePhone'

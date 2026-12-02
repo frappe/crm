@@ -1,0 +1,83 @@
+import GenericCell from '@/components/ListViews/GenericCell.vue'
+import { createApp, h } from 'vue'
+
+const drawn = vi.hoisted(() => [])
+
+vi.mock('@framework/ui/components/Fields', async (importOriginal) => {
+  const { defineComponent, h } = await import('vue')
+  return {
+    ...(await importOriginal()),
+    FieldActionButtons: defineComponent({
+      props: ['field', 'value', 'record'],
+      setup(props) {
+        drawn.push(props)
+        return () => h('button', { 'data-slot': 'field-action' })
+      },
+    }),
+  }
+})
+vi.mock('@/composables/useTimelinePreferences', () => ({
+  timestampCell: () => ({}),
+}))
+vi.mock('@/stores/session', () => ({
+  sessionStore: () => ({ user: 'ann@x.com' }),
+}))
+
+const fields = [
+  { fieldname: 'email_id', fieldtype: 'Data', options: 'Email' },
+  { fieldname: 'mobile_no', fieldtype: 'Phone' },
+]
+const options = { meta: { name: 'Supplier', fields } }
+
+// the cell in a row that opens on click, as the list's rows do
+function render(column, record) {
+  const root = document.createElement('div')
+  const opened = []
+  const filtered = []
+  const app = createApp({
+    render: () =>
+      h('div', { onClick: () => opened.push(record.name) }, [
+        h(GenericCell, {
+          column,
+          record,
+          options,
+          onFilter: () => filtered.push(record.name),
+        }),
+      ]),
+  })
+  app.mount(root)
+  return { root, opened, filtered, unmount: () => app.unmount() }
+}
+
+describe('GenericCell Email and Phone values', () => {
+  beforeEach(() => drawn.splice(0))
+
+  it('draws the field actions before the value, with the row’s record', () => {
+    const record = { name: 'SUP-1', email_id: 'ada@x.com' }
+    const { root, unmount } = render({ key: 'email_id', type: 'Data' }, record)
+    expect(root.querySelector('a')).toBeNull()
+    expect(root.textContent.trim()).toBe('ada@x.com')
+    expect(drawn).toHaveLength(1)
+    expect(drawn[0].field).toEqual(fields[0])
+    expect(drawn[0].value).toBe('ada@x.com')
+    expect(drawn[0].record).toEqual({
+      doctype: 'Supplier',
+      name: 'SUP-1',
+      surface: 'list',
+    })
+    unmount()
+  })
+
+  it('opens the row on a click on the value, without filtering', () => {
+    const record = { name: 'SUP-2', mobile_no: '+91 98765 43210' }
+    const { root, opened, filtered, unmount } = render(
+      { key: 'mobile_no', type: 'Phone' },
+      record,
+    )
+    expect(drawn[0].field).toEqual(fields[1])
+    root.querySelector('span.truncate').click()
+    expect(opened).toEqual(['SUP-2'])
+    expect(filtered).toEqual([])
+    unmount()
+  })
+})
