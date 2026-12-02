@@ -13,6 +13,7 @@ from crm.api.command_palette import (
 	_search_other_doctypes,
 	_upcoming_task,
 	search,
+	search_activity,
 )
 from crm.api.generic_pages import clear_doctype_slugs, get_doctype_slugs
 from crm.search_sqlite import clear_parent_doctypes_cache
@@ -379,5 +380,18 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		with patch("crm.api.command_palette.CRMSearch") as crm_search:
 			self.assertEqual(search("o")["activity"], [])
 			self.assertEqual(search("")["activity"], [])
+
+		crm_search.assert_not_called()
+
+	def test_search_activity_returns_the_activity_rows_on_its_own(self):
+		self.assertEqual(search_activity("ownleadmarker"), self.activity("ownleadmarker"))
+
+	def test_search_activity_is_a_get_read(self):
+		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[search_activity], ("GET", "QUERY"))
+
+	def test_records_can_skip_the_activity_index(self):
+		with patch("crm.api.command_palette.CRMSearch") as crm_search:
+			self.assertEqual(search("ownleadmarker", include_activity=False)["activity"], [])
+			self.assertEqual(search_activity("o"), [])
 
 		crm_search.assert_not_called()
