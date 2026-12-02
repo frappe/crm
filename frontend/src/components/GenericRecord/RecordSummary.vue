@@ -31,7 +31,7 @@
           >
             <Button
               variant="ghost"
-              class="text-ink-white hover:bg-white/20"
+              class="!text-white hover:!bg-white/20"
               icon="lucide-upload"
               :tooltip="image ? __('Change image') : __('Upload image')"
               @click="openFileSelector"
@@ -39,7 +39,7 @@
             <Button
               v-if="image"
               variant="ghost"
-              class="text-ink-white hover:bg-white/20"
+              class="!text-white hover:!bg-white/20"
               icon="lucide-trash-2"
               :tooltip="__('Remove image')"
               @click="setImage(null)"
