@@ -8,10 +8,20 @@ import {
   STANDARD_VIEW_TYPES,
   getDoctypeFromSlug,
   getDoctypeRoute,
+  getRouteListDoctype,
   isPageWord,
   setPageRoutes,
 } from '@/utils/doctypeRoutes'
 import { withLayerHash } from '@/utils/layerHash'
+import {
+  SPLIT_VIEW_TYPE,
+  getListPageKey,
+  getListPath,
+  getPhoneSplitRedirect,
+  getSplitRoute,
+  getStrayRecordRedirect,
+  supportsSplitView,
+} from '@/utils/splitView'
 
 let setupChecked = false
 
@@ -29,9 +39,10 @@ function getSetupRedirect(to) {
   return needsSetup() ? { name: 'Setup' } : null
 }
 
-// a standard view's filters live in the query; only the open view remounts a list
+// a standard view's filters live in the query; only the open view remounts a
+// list, and a split view's open record does not
 function getListViewKey(route) {
-  return `${route.path}?view=${route.query.view ?? ''}`
+  return `${getListPath(route)}?view=${route.query.view ?? ''}`
 }
 
 const routes = [
@@ -52,9 +63,10 @@ const routes = [
   },
   {
     alias: '/leads',
-    path: '/leads/view/:viewType?',
+    path: '/leads/view/:viewType?/:recordId?',
     name: 'Leads',
     component: () => import('@/pages/Leads.vue'),
+    meta: { viewKey: getListPageKey },
   },
   {
     path: '/leads/:leadId',
@@ -64,9 +76,10 @@ const routes = [
   },
   {
     alias: '/deals',
-    path: '/deals/view/:viewType?',
+    path: '/deals/view/:viewType?/:recordId?',
     name: 'Deals',
     component: () => import('@/pages/Deals.vue'),
+    meta: { viewKey: getListPageKey },
   },
   {
     path: '/deals/:dealId',
@@ -90,7 +103,7 @@ const routes = [
   // their names and paths, so saved views, landing pages and links still find them
   {
     alias: '/contacts',
-    path: '/contacts/view/:viewType?',
+    path: '/contacts/view/:viewType?/:recordId?',
     name: 'Contacts',
     component: () => import('@/pages/GenericList.vue'),
     props: { doctype: 'Contact' },
@@ -104,7 +117,7 @@ const routes = [
   },
   {
     alias: '/organizations',
-    path: '/organizations/view/:viewType?',
+    path: '/organizations/view/:viewType?/:recordId?',
     name: 'Organizations',
     component: () => import('@/pages/GenericList.vue'),
     props: { doctype: 'CRM Organization' },
@@ -153,8 +166,8 @@ const routes = [
   {
     // Pages win their words; a doctype whose slug is one also opens under
     // /app/. The view type is required, so /<slug>/view is a record named "view".
-    alias: ['/:slug', '/app/:slug', '/app/:slug/view/:viewType'],
-    path: '/:slug/view/:viewType',
+    alias: ['/:slug', '/app/:slug', '/app/:slug/view/:viewType/:recordId?'],
+    path: '/:slug/view/:viewType/:recordId?',
     name: 'Generic List',
     component: () => import('@/pages/GenericList.vue'),
     props: (route) => ({ slug: route.params.slug }),
@@ -227,10 +240,13 @@ export async function getGenericRouteRedirect(to) {
     Object.hasOwn(BUILT_IN_PAGES, doctype) ||
     isPrefixed !== isPageWord(to.params.slug)
   ) {
-    const route = getDoctypeRoute(doctype, to.params.name ?? null, {
-      viewType: to.params.viewType,
-      view: to.query.view,
-    })
+    const route = to.params.recordId
+      ? getSplitRoute(doctype, to.params.recordId)
+      : getDoctypeRoute(doctype, to.params.name ?? null, {
+          viewType: to.params.viewType,
+          view: to.query.view,
+        })
+    if (!route) return
     return { ...route, query: { ...to.query, ...route.query }, replace: true }
   }
   if (to.name === 'Generic List') {
@@ -296,6 +312,10 @@ export async function getListViewRedirect(to, doctype) {
     return listRoute(standardDefault || defaultView?.type || 'list')
   }
 
+  if (viewType === SPLIT_VIEW_TYPE && !supportsSplitView(doctype)) {
+    return listRoute('list')
+  }
+
   if (!STANDARD_VIEW_TYPES.includes(viewType)) {
     const view = views.data?.find(
       (v) => v.dt === doctype && (v.name == viewType || v.label === viewType),
@@ -304,6 +324,9 @@ export async function getListViewRedirect(to, doctype) {
     return listRoute(view.type || 'list', { ...to.query, view: view.name })
   }
 }
+
+const phoneSplitRedirect = (to) =>
+  getPhoneSplitRedirect(to, getRouteListDoctype(to), isMobileView())
 
 let router = createRouter({
   history: createWebHistory('/crm'),
@@ -358,6 +381,10 @@ router.beforeEach(async (to, from, routerNext) => {
     const activeTab = localStorage.getItem(storageKey) || 'activity'
     const hash = '#' + activeTab
     next({ ...to, hash })
+  } else if (phoneSplitRedirect(to)) {
+    next(phoneSplitRedirect(to))
+  } else if (getStrayRecordRedirect(to)) {
+    next(getStrayRecordRedirect(to))
   } else if (['Generic List', 'Generic Record'].includes(to.name)) {
     next(await getGenericRouteRedirect(to))
   } else if (

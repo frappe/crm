@@ -31,7 +31,7 @@ export function getDoctypeLabel(doctype) {
   return __(getBuiltInPage(doctype)?.list || doctype)
 }
 
-export const STANDARD_VIEW_TYPES = ['list', 'kanban', 'group_by']
+export const STANDARD_VIEW_TYPES = ['list', 'kanban', 'group_by', 'split']
 
 // First path words of CRM's own routes, such as "dashboard". Pages keep these
 // words, so a doctype whose slug is one of them opens under /app/<slug>.
@@ -86,6 +86,17 @@ export function getDoctypeFromSlug(slug) {
 export function getDoctypeSlug(doctype) {
   const slug = doctype.toLowerCase().replaceAll(' ', '-')
   return getDoctypeFromSlug(slug) === doctype ? slug : null
+}
+
+/** The doctype whose list a route shows, on a built-in list page or the generic one. */
+export function getRouteListDoctype(route) {
+  if (route.name === 'Generic List') {
+    return getDoctypeFromSlug(route.params?.slug)
+  }
+  const doctype = Object.keys(BUILT_IN_PAGES).find(
+    (doctype) => BUILT_IN_PAGES[doctype].list === route.name,
+  )
+  return doctype || null
 }
 
 /**
