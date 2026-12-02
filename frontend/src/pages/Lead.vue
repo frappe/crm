@@ -51,7 +51,7 @@
       </Tooltip>
     </template>
   </LayoutHeader>
-  <div v-if="doc.name" class="flex h-full overflow-hidden">
+  <div v-if="doc.name && areScriptsReady" class="flex h-full overflow-hidden">
     <Tabs
       v-model="activeTab"
       :tabs="tabs"
@@ -308,6 +308,7 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
+import { useScriptsReady } from '@/composables/useScriptsReady'
 import { mergeFormTabs, composerTab } from '@/utils/formTabs'
 import { addScriptQuickActions, orderByName } from '@/utils/pageExtensions'
 import { whatsappEnabled } from '@/composables/whatsapp'
@@ -361,8 +362,11 @@ const {
   permissions,
   document,
   scripts,
+  hasNoPageScripts,
   error,
 } = useDocument('CRM Lead', props.leadId)
+// held until the page scripts ran, so a tab or field one hides never shows first
+const areScriptsReady = useScriptsReady(document, hasNoPageScripts)
 
 const canDelete = computed(() => permissions.data?.permissions?.delete || false)
 

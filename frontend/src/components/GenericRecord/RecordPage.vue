@@ -301,6 +301,7 @@ import { useHidePhoneBar } from '@/composables/phoneShell'
 import { useRecordSave } from '@/composables/recordSave'
 import { useRecordView } from '@/composables/recordView'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
+import { useScriptsReady } from '@/composables/useScriptsReady'
 import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
@@ -357,7 +358,6 @@ import {
   ref,
   useTemplateRef,
   watch,
-  watchEffect,
 } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -436,24 +436,8 @@ const hasConnectionsSection = computed(
     !isPhone.value && isPanelSectionOn(document.panelSections, 'connections'),
 )
 
-// a script that never finishes gets the old jump, not a page without tabs
-const SCRIPTS_WAIT_MS = 3000
-const hasWaitedForScripts = ref(false)
-const scriptsWait = setTimeout(
-  () => (hasWaitedForScripts.value = true),
-  SCRIPTS_WAIT_MS,
-)
-onBeforeUnmount(() => clearTimeout(scriptsWait))
-// with no script to add or move a tab, a cached record opens its tabs at once;
-// once shown they stay, even if a script turns up in the refreshed list
-const areTabsReady = ref(false)
-watchEffect(() => {
-  const isReady =
-    Boolean(document.scriptsLoaded) ||
-    hasNoScripts.value ||
-    hasWaitedForScripts.value
-  if (isReady) areTabsReady.value = true
-})
+// with no script to add or move a tab, a cached record opens its tabs at once
+const areTabsReady = useScriptsReady(document, hasNoScripts)
 // the first tab, Details on a desktop unless a script's tabOrder moved another
 // ahead, until the user picks one; a desktop comes back to the tab it left
 const tabsRef = useTemplateRef('tabsRef')

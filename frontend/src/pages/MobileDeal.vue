@@ -52,7 +52,7 @@
       />
     </div>
   </div>
-  <div v-if="doc.name" class="flex h-full overflow-hidden">
+  <div v-if="doc.name && areScriptsReady" class="flex h-full overflow-hidden">
     <Tabs
       v-model="activeTab"
       as="div"
@@ -304,6 +304,7 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
+import { useScriptsReady } from '@/composables/useScriptsReady'
 import { mergeFormTabs } from '@/utils/formTabs'
 import { isMobileView } from '@/composables/settings'
 import { whatsappEnabled } from '@/composables/whatsapp'
@@ -347,8 +348,11 @@ const {
   assignees,
   document,
   scripts,
+  hasNoPageScripts,
   error,
 } = useDocument('CRM Deal', props.dealId)
+// held until the page scripts ran, so a tab or field one hides never shows first
+const areScriptsReady = useScriptsReady(document, hasNoPageScripts)
 
 const doc = computed(() => document.doc || {})
 

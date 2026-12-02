@@ -20,10 +20,20 @@ const toast = vi.hoisted(() => ({
   info: vi.fn(),
 }))
 
+// the resource a getScript call made, by `<doctype>:<view>`
+const listData = {}
+
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
-    listResources[`${options.filters.dt}:${options.filters.view}`] = options
-    return { loading: false, list: { promise: Promise.resolve() }, fetch() {} }
+    const key = `${options.filters.dt}:${options.filters.view}`
+    listResources[key] = options
+    listData[key] = reactive({
+      data: undefined,
+      loading: false,
+      list: { promise: Promise.resolve() },
+      fetch() {},
+    })
+    return listData[key]
   },
   createResource: () => ({ fetch() {}, reload() {}, data: null }),
   createDocumentResource: (options) =>
@@ -112,6 +122,7 @@ const DEAL = vi.hoisted(() => ({
 }))
 
 const { useDocument } = await import('@/data/document')
+const { getScript, hasPageScript } = await import('@/data/script')
 const { problemLog } = await import('@/pageScripts/problems')
 
 let opened = 0
@@ -532,5 +543,36 @@ describe('runtime strictness on a record', () => {
     await record.triggerOnChange('status', 'Won')
     await nextTick()
     expect(record.document.actions.map((a) => a.label)).toEqual(['A'])
+  })
+})
+
+describe('hasNoPageScripts: Lead and Deal wait only for page scripts', () => {
+  const classRow = { name: 'Class', script: 'class GRDealX {}' }
+  const pageRow = { name: 'Page', script: 'export default { tabs: {} }' }
+
+  function getRows(rows) {
+    const doctype = `GR Deal ${++opened}`
+    const { hasNoPageScripts } = getScript(doctype)
+    listData[`${doctype}:Form`].data = rows
+    return hasNoPageScripts
+  }
+
+  it('is true when the rows are old-format scripts only', () => {
+    expect(getRows([classRow]).value).toBe(true)
+    expect(getRows([]).value).toBe(true)
+  })
+
+  it('is false when one row is a page script', () => {
+    expect(getRows([classRow, pageRow]).value).toBe(false)
+  })
+
+  it('is false while the script list is not known', () => {
+    expect(getRows(undefined).value).toBe(false)
+  })
+
+  it('counts a bundled page script module', () => {
+    expect(hasPageScript({ default: { tabs: {} } }, [])).toBe(true)
+    expect(hasPageScript({ CRMDeal: class {} }, [classRow])).toBe(false)
+    expect(hasPageScript(null, [])).toBe(false)
   })
 })
