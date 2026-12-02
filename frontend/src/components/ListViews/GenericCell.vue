@@ -14,7 +14,9 @@
     :text="timestamp.label"
     @click="filter"
   >
-    <div class="truncate text-base">{{ timestamp.timeAgo }}</div>
+    <div class="truncate text-base text-ink-gray-7">
+      {{ timestamp.timeAgo }}
+    </div>
   </Tooltip>
   <Button
     v-else-if="cell.kind === 'like'"
