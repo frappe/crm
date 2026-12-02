@@ -2,6 +2,7 @@
 # See license.txt
 
 import frappe
+from frappe.cache_manager import clear_doctype_map
 from frappe.desk.form.assign_to import add as assign_add
 from frappe.desk.form.assign_to import remove as assign_remove
 from frappe.permissions import add_permission, update_permission_property
@@ -197,29 +198,17 @@ class TestCRMDeal(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "deal_owner"), "crm.user2@example.com")
 
 	def test_assignment_rule_takes_ownership(self):
-		"""An Assignment Rule routes the deal, so its assignee replaces the current owner"""
-		deal = create_test_deal(organization="Rule Org", deal_owner="crm.user1@example.com")
-		rule = frappe.get_doc(
-			{
-				"doctype": "Assignment Rule",
-				"name": "Owner Sync Test",
-				"document_type": "CRM Deal",
-				"assign_condition": "False",
-				"rule": "Round Robin",
-				"users": [{"user": "crm.user2@example.com"}],
-				"assignment_days": [{"day": "Monday"}],
-			}
-		).insert(ignore_permissions=True)
+		"""An Assignment Rule routes the deal, so its assignee replaces an owner who has no assignment"""
+		deal = create_test_deal(organization="Rule Org")
+		frappe.db.set_value("CRM Deal", deal.name, "deal_owner", "crm.user1@example.com")
+		create_assignment_rule("CRM Deal", "crm.user2@example.com")
+		# The rollback removes the rule, but not its entry in the cached rule map.
+		self.addCleanup(clear_doctype_map, "Assignment Rule", "CRM Deal")
 
-		assign_add(
-			{
-				"assign_to": ["crm.user2@example.com"],
-				"doctype": "CRM Deal",
-				"name": deal.name,
-				"assignment_rule": rule.name,
-			}
-		)
+		deal.reload()
+		deal.save()
 
+		self.assertEqual(deal.get_assigned_users(), {"crm.user2@example.com"})
 		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "deal_owner"), "crm.user2@example.com")
 
 	def test_removing_co_assignee_keeps_owner(self):
@@ -796,6 +785,25 @@ def create_test_user_without_deal_access():
 		user.send_welcome_email = 0
 		user.insert(ignore_permissions=True)
 	return email
+
+
+def create_assignment_rule(doctype, user):
+	"""Replace the rules of a doctype with one that assigns every record to the user"""
+	frappe.db.delete("Assignment Rule", {"document_type": doctype})
+	return frappe.get_doc(
+		{
+			"doctype": "Assignment Rule",
+			"name": f"Owner Sync {doctype}",
+			"document_type": doctype,
+			"assign_condition": "True",
+			"rule": "Round Robin",
+			"users": [{"user": user}],
+			"assignment_days": [
+				{"day": day}
+				for day in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+			],
+		}
+	).insert(ignore_permissions=True)
 
 
 def create_deal_todo(deal, **kwargs):

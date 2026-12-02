@@ -4,11 +4,13 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.cache_manager import clear_doctype_map
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.desk.form.assign_to import add as assign_add
 from frappe.desk.form.assign_to import remove as assign_remove
 from frappe.tests import IntegrationTestCase
 
+from crm.fcrm.doctype.crm_deal.test_crm_deal import create_assignment_rule
 from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
 
 
@@ -605,6 +607,20 @@ class TestCRMLead(IntegrationTestCase):
 		lead = create_lead(first_name="Coassign", lead_owner="crm.user1@example.com")
 		assign_add({"assign_to": ["crm.user2@example.com"], "doctype": "CRM Lead", "name": lead.name})
 		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "lead_owner"), "crm.user1@example.com")
+
+	def test_assignment_rule_takes_ownership(self):
+		"""An Assignment Rule routes the lead, so its assignee replaces an owner who has no assignment"""
+		lead = create_lead(first_name="Ruled")
+		frappe.db.set_value("CRM Lead", lead.name, "lead_owner", "crm.user1@example.com")
+		create_assignment_rule("CRM Lead", "crm.user2@example.com")
+		# The rollback removes the rule, but not its entry in the cached rule map.
+		self.addCleanup(clear_doctype_map, "Assignment Rule", "CRM Lead")
+
+		lead.reload()
+		lead.save()
+
+		self.assertEqual(lead.get_assigned_users(), {"crm.user2@example.com"})
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "lead_owner"), "crm.user2@example.com")
 
 	def test_removing_co_assignee_keeps_owner(self):
 		"""Unassigning a user who is not the owner leaves the owner in place"""
