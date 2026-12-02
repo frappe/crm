@@ -244,6 +244,7 @@
 		"unknown_field": "warning",
 		"not_patchable": "warning",
 		"unknown_method": "error",
+		"method_arguments": "error",
 		"unknown_tab": "error",
 		"promise_in_value": "error",
 		"stored_setting": "error",
