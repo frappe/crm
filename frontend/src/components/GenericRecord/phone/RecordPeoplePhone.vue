@@ -1,7 +1,8 @@
-<!-- A phone record's people line under its title: who it is assigned to and shared with, each a pill that opens its sheet.
+<!-- A phone record's people pills under its title, in the row it shares with a script's header components:
+     who it is assigned to and shared with, each a pill that opens its sheet.
      Without the permission to change it, a pill only shows people, and with nobody to show it is left out. -->
 <template>
-  <div v-if="pills.length" class="flex flex-wrap items-center gap-2 px-4 pb-3">
+  <div v-if="pills.length" class="contents">
     <template v-if="pills.includes('assign')">
       <UserPickerSheet
         v-if="canAssign"

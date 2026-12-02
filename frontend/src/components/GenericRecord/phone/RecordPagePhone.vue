@@ -1,4 +1,4 @@
-<!-- The generic record page at phone width: back and status in the header, the record's card and people line with a script's header components under them, the record's tabs, and its quick actions at the foot. -->
+<!-- The generic record page at phone width: back and status in the header, the record's card with its people pills and a script's header components in one row under it, the record's tabs, and its quick actions at the foot. -->
 <template>
   <RecordHeaderPhone :doctype="doctype">
     <template #status>
@@ -16,19 +16,16 @@
         :isReadOnly="Boolean(lockReason)"
         @setImage="(url) => emit('setImage', url)"
       />
-      <RecordPeoplePhone
-        :doctype="doctype"
-        :name="name"
-        :meta="meta"
-        :title="title"
-        @changed="timeline.reload()"
-      />
-      <!-- a script's header components, which the desktop draws in its header;
-           when each draws nothing, the row goes -->
-      <div
-        v-if="headerComponents.length"
-        class="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden"
-      >
+      <!-- the people pills, then a script's header components (the desktop
+           draws those in its header); when all draw nothing, the row goes -->
+      <div class="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden">
+        <RecordPeoplePhone
+          :doctype="doctype"
+          :name="name"
+          :meta="meta"
+          :title="title"
+          @changed="timeline.reload()"
+        />
         <component
           :is="item.component"
           v-for="item in headerComponents"
