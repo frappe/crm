@@ -121,6 +121,7 @@ const statusOptions = computed(() =>
     label: option.label,
     value: option.value,
     icon: getStatusIcon(option.color),
+    selected: option.value === props.doc.status,
     onClick: () => emit('setStatus', option.value),
   })),
 )
@@ -181,12 +182,7 @@ const phoneStatus = computed(() => {
 })
 
 const phoneOptions = computed(() => {
-  if (kind.value === 'status') {
-    return statusOptions.value.map((option) => ({
-      ...option,
-      selected: option.value === props.doc.status,
-    }))
-  }
+  if (kind.value === 'status') return statusOptions.value
   if (kind.value === 'workflow') return transitionOptions.value
   return docstatusOptions.value
 })
