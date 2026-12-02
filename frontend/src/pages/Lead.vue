@@ -125,79 +125,22 @@
                 </div>
               </component>
             </div>
-            <div class="flex flex-col gap-2.5 truncate">
+            <div class="flex min-w-0 flex-1 flex-col gap-2.5 truncate">
               <Tooltip :text="doc.lead_name || __('Set First Name')">
                 <div class="truncate text-3xl-medium text-ink-gray-9">
                   {{ title }}
                 </div>
               </Tooltip>
-              <div class="flex gap-1.5">
-                <Button
-                  v-if="callEnabled"
-                  :tooltip="__('Make a Call')"
-                  :icon="PhoneIcon"
-                  @click="
-                    () =>
-                      doc.mobile_no
-                        ? makeCall(doc.mobile_no)
-                        : toast.error(
-                            __('Please set a mobile number to make calls'),
-                          )
-                  "
-                />
-
-                <Button
-                  :tooltip="__('Send an Email')"
-                  :disabled="!emailTab"
-                  :icon="Email2Icon"
-                  @click="
-                    doc.email
-                      ? openEmailBox()
-                      : toast.error(
-                          __('Please set an email address to send emails'),
-                        )
-                  "
-                />
-                <Button
-                  :tooltip="__('Go to Website')"
-                  :icon="LinkIcon"
-                  @click="
-                    doc.website
-                      ? openWebsite(doc.website)
-                      : toast.error(__('Please set a website to visit'))
-                  "
-                />
-
-                <Button
-                  :tooltip="__('Attach a File')"
-                  :icon="AttachmentIcon"
-                  @click="showFilesUploader = true"
-                />
-                <Button
-                  v-for="action in scriptQuickActions"
-                  :key="action.key"
-                  :tooltip="__(action.label)"
-                  :aria-label="__(action.label)"
-                  :icon="action.icon"
-                  @click="action.run?.()"
-                />
-
-                <FollowUpPopover
-                  doctype="CRM Lead"
-                  :docname="leadId"
-                  :title="followUpTitle"
-                  @created="reloadActivities"
-                />
-
-                <Button
-                  v-if="canDelete"
-                  :tooltip="__('Delete')"
-                  variant="subtle"
-                  theme="red"
-                  icon="lucide-trash-2"
-                  @click="deleteLead"
-                />
-              </div>
+              <RecordQuickActions :actions="quickActions" @run="runQuickAction">
+                <template #followUp>
+                  <FollowUpPopover
+                    doctype="CRM Lead"
+                    :docname="leadId"
+                    :title="followUpTitle"
+                    @created="reloadActivities"
+                  />
+                </template>
+              </RecordQuickActions>
               <ErrorMessage :message="__(error)" />
             </div>
           </div>
@@ -271,7 +214,6 @@ import Icon from '@/components/Icon.vue'
 import Resizer from '@/components/Resizer.vue'
 import ActivityIcon from '@/components/Icons/ActivityIcon.vue'
 import EmailIcon from '@/components/Icons/EmailIcon.vue'
-import Email2Icon from '@/components/Icons/Email2Icon.vue'
 import CommentIcon from '@/components/Icons/CommentIcon.vue'
 import DetailsIcon from '@/components/Icons/DetailsIcon.vue'
 import EventIcon from '@/components/Icons/EventIcon.vue'
@@ -281,7 +223,6 @@ import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import CameraIcon from '@/components/Icons/CameraIcon.vue'
-import LinkIcon from '@/components/Icons/LinkIcon.vue'
 import AttachmentIcon from '@/components/Icons/AttachmentIcon.vue'
 import LostReasonModal from '@/components/Modals/LostReasonModal.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
@@ -294,6 +235,7 @@ import CustomActions from '@/components/CustomActions.vue'
 import ConvertToDealModal from '@/components/Modals/ConvertToDealModal.vue'
 import EnrichFromWebsite from '@/components/EnrichFromWebsite.vue'
 import FollowUpPopover from '@/components/FollowUp/FollowUpPopover.vue'
+import RecordQuickActions from '@/components/GenericRecord/RecordQuickActions.vue'
 import NextFollowUp from '@/components/FollowUp/NextFollowUp.vue'
 import {
   openWebsite,
@@ -310,7 +252,9 @@ import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
 import { useScriptsReady } from '@/composables/useScriptsReady'
 import { mergeFormTabs, composerTab } from '@/utils/formTabs'
-import { addScriptQuickActions, orderByName } from '@/utils/pageExtensions'
+import { orderByName } from '@/utils/pageExtensions'
+import { getSidePanelQuickActions } from '@/utils/sidePanelQuickActions'
+import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { callEnabled } from '@/composables/telephony'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
@@ -670,10 +614,50 @@ const tabs = computed(() => {
   )
 })
 
-// a script's quick actions, as icon buttons after the panel's own
-const scriptQuickActions = computed(() =>
-  addScriptQuickActions([], document.quickActions),
+// the side panel's quick actions; the ones that do not fit go into its ⋯
+const quickActions = computed(() =>
+  getSidePanelQuickActions({
+    canCall: callEnabled.value,
+    canEmail: Boolean(emailTab.value),
+    canDelete: canDelete.value,
+    scriptActions: document.quickActions,
+    handlers: {
+      call: () =>
+        doc.value.mobile_no
+          ? makeCall(doc.value.mobile_no)
+          : toast.error(__('Please set a mobile number to make calls')),
+      email: () =>
+        doc.value.email
+          ? openEmailBox()
+          : toast.error(__('Please set an email address to send emails')),
+      website: () =>
+        doc.value.website
+          ? openWebsite(doc.value.website)
+          : toast.error(__('Please set a website to visit')),
+      attach: () => (showFilesUploader.value = true),
+      followUp: openFollowUp,
+      delete: deleteLead,
+    },
+  }),
 )
+
+function runQuickAction(key) {
+  quickActions.value.find((action) => action.key === key)?.run()
+}
+
+// Follow up from the ⋯ menu, where its popover has no button to open from
+const { recordCreated } = useAddFollowUp()
+function openFollowUp() {
+  openFollowUpForm({
+    doctype: 'CRM Lead',
+    docname: props.leadId,
+    title: followUpTitle.value,
+    afterInsert: () => {
+      recordCreated('CRM Lead')
+      reloadActivities()
+    },
+  })
+}
 
 const { activeTab, changeTabTo } = useActiveTabManager(
   tabs,
