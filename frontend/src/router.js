@@ -337,7 +337,13 @@ router.beforeEach(async (to, from, routerNext) => {
     next({ name: 'Not Permitted' })
   } else if (to.name === 'Not Permitted' && isLoggedIn && isCrmUser()) {
     next({ name: 'Home' })
-  } else if (to.name === 'Home' && isLoggedIn && isMobileView()) {
+  } else if (
+    to.name === 'Home' &&
+    isLoggedIn &&
+    isMobileView() &&
+    from === START_LOCATION
+  ) {
+    // a phone opens on its default view; Home is a page in its Menu
     next(await mobileHomeRoute())
   } else if (to.name === 'Home' && isLoggedIn && from === START_LOCATION) {
     const landing = await landingPageRoute()
