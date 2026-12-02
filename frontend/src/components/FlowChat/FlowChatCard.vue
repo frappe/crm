@@ -233,6 +233,10 @@ watch(
 
 const earlierLabel = computed(() => {
   const count = askFlow.earlier.length
+  if (showEarlier.value)
+    return count === 1
+      ? __('Hide earlier message')
+      : __('Hide earlier messages')
   return count === 1
     ? __('1 earlier message')
     : __('{0} earlier messages', [count])
