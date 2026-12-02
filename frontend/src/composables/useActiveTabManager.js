@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { parseActivityHash } from '@/utils/activityHash'
-import { isSettingsHash } from '@/utils/settingsHash'
+import { isLayerHash } from '@/utils/layerHash'
 
 /**
  * The open tab of a record page, kept in the URL hash ("#attachments") so a
@@ -31,14 +31,14 @@ export function useActiveTabManager(tabs, lastTab) {
       // a tab bar may send back the open tab on mount; that is not a pick
       if (!hasTab(tab) || tab === activeTab.value) return
       lastTab.value = tab
-      // Settings holds the hash while it is open; the tab shows from lastTab
-      if (isSettingsHash(route.hash)) return
+      // Settings or Search holds the hash while open; the tab shows from lastTab
+      if (isLayerHash(route.hash)) return
       pickedTab.value = tab
       router.replace({ ...route, hash: '#' + tab })
     },
   })
 
-  // so the tab stays when Settings takes the hash, and a later visit opens it
+  // so the tab stays when a layer takes the hash, and a later visit opens it
   watch(
     () => hasTab(hashTab.value) && hashTab.value,
     (tab) => tab && (lastTab.value = tab),

@@ -1,4 +1,4 @@
-import { call } from 'frappe-ui'
+import { call, frappeRequest } from 'frappe-ui'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry'
@@ -21,6 +21,7 @@ import { activityCommand } from './activityCommands'
 import { navigateCommands } from './navigateCommands'
 import { askFlowCommands } from './askFlowCommands'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
+import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import { prettyDate } from '@/utils'
 import {
   readRecent,
@@ -116,6 +117,7 @@ function createSearchState() {
     records: ref([]),
     doctypes: ref([]),
     activity: ref([]),
+    activitySearching: ref(false),
     recent: ref([]),
     upcoming: ref([]),
     error: ref(false),
@@ -151,6 +153,7 @@ function buildCommands(context) {
     ...state.activity.value.map((hit) =>
       tracked(activityCommand(hit, openActivity), 'activity'),
     ),
+    ...(state.activitySearching.value ? [activitySearchingCommand()] : []),
     ...askFlowCommands(commandPaletteQuery.value, context.route).map(
       (command) => tracked(command, 'ask-flow'),
     ),
@@ -200,20 +203,23 @@ function scheduleSearch(query, context) {
   context.state.timer = setTimeout(() => fetchRecords(query, context), 180)
 }
 
+// Records come first; the activity index is slower, so its hits follow on their own.
 async function fetchRecords(query, context) {
   const currentRequest = ++context.state.requestId
+  const isCurrent = () => currentRequest === context.state.requestId
   const recent = readRecent(context.user)
+  fetchActivity(query, context.state, isCurrent)
   try {
     const data = await call('crm.api.command_palette.search', {
       query,
       recent_names: JSON.stringify(recentNamesByDoctype(recent)),
+      include_activity: false,
     })
-    if (currentRequest !== context.state.requestId) return
+    if (!isCurrent()) return
     commandPaletteSearching.value = false
     context.state.error.value = false
     context.state.records.value = data.matches || []
     context.state.doctypes.value = data.doctypes || []
-    context.state.activity.value = data.activity || []
     context.state.recent.value = sortByRecency(data.recent || [], recent)
     context.state.upcoming.value = data.upcoming || []
   } catch (error) {
@@ -225,10 +231,43 @@ async function fetchRecords(query, context) {
   }
 }
 
+async function fetchActivity(query, state, isCurrent) {
+  state.activity.value = []
+  state.activitySearching.value = query.trim().length >= 2
+  if (!state.activitySearching.value) return
+  try {
+    const hits = await frappeRequest({
+      url: 'crm.api.command_palette.search_activity',
+      method: 'GET',
+      params: { query },
+    })
+    if (isCurrent()) state.activity.value = hits || []
+  } catch (error) {
+    // the records still show; only the activity group is missing
+    if (isCurrent())
+      console.error('Command palette activity search failed', error)
+  } finally {
+    if (isCurrent()) state.activitySearching.value = false
+  }
+}
+
 function clearMatches(state) {
   state.records.value = []
   state.doctypes.value = []
   state.activity.value = []
+  state.activitySearching.value = false
+}
+
+function activitySearchingCommand() {
+  return {
+    id: 'activity-searching',
+    title: 'Searching activity…',
+    group: 'In activity',
+    icon: LucideLoaderCircle,
+    spin: true,
+    rank: 0,
+    disabled: true,
+  }
 }
 
 function searchErrorCommand() {
