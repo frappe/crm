@@ -62,7 +62,7 @@
 
 <script setup>
 import { createDocument } from '@/composables/document'
-import { hasCreatePermission } from '@/data/createPermission'
+import { hasCreatePermission } from '@/data/permission'
 import { getMeta } from '@/stores/meta'
 import { canCreateRecord, getNewLinkedValues } from '@/utils/recordPagePhone'
 import { watch } from 'vue'
