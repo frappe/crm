@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { parseActivityHash, withHash } from '@/utils/activityHash'
-import { isSettingsHash } from '@/utils/settingsHash'
+import { isLayerHash } from '@/utils/layerHash'
 
 // a link from the old Lead and Deal pages names their Details tab `data`
 const OLD_TAB_NAMES = { data: 'details' }
@@ -37,14 +37,14 @@ export function useActiveTabManager(tabs, lastTab) {
       // a tab bar may send back the open tab on mount; that is not a pick
       if (!hasTab(tab) || tab === activeTab.value) return
       lastTab.value = tab
-      // Settings holds the hash while it is open; the tab shows from lastTab
-      if (isSettingsHash(route.hash)) return
+      // Settings or Search holds the hash while open; the tab shows from lastTab
+      if (isLayerHash(route.hash)) return
       pickedTab.value = tab
       router.replace(withHash(route, '#' + tab))
     },
   })
 
-  // so the tab stays when Settings takes the hash, and a later visit opens it
+  // so the tab stays when a layer takes the hash, and a later visit opens it
   watch(
     () => hasTab(hashTab.value) && hashTab.value,
     (tab) => tab && (lastTab.value = tab),

@@ -35,23 +35,40 @@ SEARCH_TYPES = {
 
 
 @frappe.whitelist()
-def search(query: str = "", recent_names: str | None = None):
+def search(query: str = "", recent_names: str | None = None, include_activity: bool = True):
 	"""Return permission-filtered records for the command palette.
 
 	Returns {matches, doctypes, activity, recent, upcoming}. A record opens by its `doctype` and
 	`name`, a doctype's list by its `doctype`, an activity hit by `parent_doctype` and
 	`parent_name`, an upcoming item by `reference_doctype` and `reference_name` (no name: the
 	doctype's list). `route` and `route_name` are deprecated: set for the sidebar doctypes only.
+	`include_activity` false leaves `activity` empty, for a client that asks `search_activity`
+	on its own so records need not wait for the slower activity index.
 	"""
 	query = (query or "").strip()
 	recent = _parse_recent(recent_names)
+	with_activity = include_activity and len(query) >= 2
 	return {
 		"matches": _search_all(query) + _search_other_doctypes(query) if len(query) >= 2 else [],
 		"doctypes": _search_doctypes(query) if len(query) >= 2 else [],
-		"activity": _search_activity(query) if len(query) >= 2 else [],
+		"activity": _search_activity(query) if with_activity else [],
 		"recent": _get_recent(recent) if not query else [],
 		"upcoming": _get_upcoming() if not query else [],
 	}
+
+
+@frappe.whitelist(methods=["GET"])
+def search_activity(query: str) -> list[dict]:
+	"""Find comments, notes and emails that match the query, at most 5.
+
+	query: the text to look for; under 2 characters returns nothing.
+
+	Returns one row per readable record: `parent_doctype`, `parent_name` and `parent_title` (the
+	record it opens), `source_doctype` and `source_name` (the comment, note or email), `title`,
+	`snippet` and `hash` (the timeline row to scroll to). `route` and `route_name` are deprecated.
+	"""
+	query = (query or "").strip()
+	return _search_activity(query) if len(query) >= 2 else []
 
 
 def _get_upcoming():

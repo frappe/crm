@@ -68,3 +68,20 @@ export function getGrantableLevels(permissions, isSubmittable) {
     return true
   })
 }
+
+/**
+ * The pills on a phone record's people line, assignees then shares. A pill the user
+ * cannot change only shows people, so with nobody to show it is left out.
+ */
+export function getPeoplePills({ canAssign, canShare, assignees, shared }) {
+  return [
+    (canAssign || assignees.length > 0) && 'assign',
+    (canShare || shared.length > 0) && 'share',
+  ].filter(Boolean)
+}
+
+/** A people pill's text: first names while everyone fits in the avatar stack, else +N. */
+export function getPeopleLabel(people, max) {
+  if (people.length > max) return `+${people.length - max}`
+  return people.map((person) => person.name.split(' ')[0]).join(', ')
+}

@@ -1,4 +1,4 @@
-<!-- The generic record page at phone width: back and status in the header, the record's card with a script's header components under it, the record's tabs, and its quick actions at the foot. -->
+<!-- The generic record page at phone width: back and status in the header, the record's card with its people pills and a script's header components in one row under it, the record's tabs, and its quick actions at the foot. -->
 <template>
   <RecordHeaderPhone :doctype="doctype">
     <template #status>
@@ -16,12 +16,16 @@
         :isReadOnly="Boolean(lockReason)"
         @setImage="(url) => emit('setImage', url)"
       />
-      <!-- a script's header components, which the desktop draws in its header;
-           when each draws nothing, the row goes -->
-      <div
-        v-if="headerComponents.length"
-        class="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden"
-      >
+      <!-- the people pills, then a script's header components (the desktop
+           draws those in its header); when all draw nothing, the row goes -->
+      <div class="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden">
+        <RecordPeoplePhone
+          :doctype="doctype"
+          :name="name"
+          :meta="meta"
+          :title="title"
+          @changed="timeline.reload()"
+        />
         <component
           :is="item.component"
           v-for="item in headerComponents"
@@ -74,8 +78,6 @@
     v-model:open="detailsOpen"
     :doctype="doctype"
     :name="name"
-    :meta="meta"
-    :title="title"
     :panelSections="panelSections"
     :getScriptProps="getScriptProps"
     :isUnsaved="isUnsaved"
@@ -83,7 +85,6 @@
     :saving="document.save.loading"
     @discard="discard"
     @save="save"
-    @peopleChanged="timeline.reload()"
   />
   <ComposerSheetPhone
     ref="composer"
@@ -102,6 +103,7 @@ import DetailsSheetPhone from '@/components/GenericRecord/phone/DetailsSheetPhon
 import QuickActionsPhone from '@/components/GenericRecord/phone/QuickActionsPhone.vue'
 import RecordCardPhone from '@/components/GenericRecord/phone/RecordCardPhone.vue'
 import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
+import RecordPeoplePhone from '@/components/GenericRecord/phone/RecordPeoplePhone.vue'
 import RecordTabsPhone from '@/components/GenericRecord/phone/RecordTabsPhone.vue'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { hasCreatePermission } from '@/data/createPermission'
