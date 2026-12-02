@@ -34,6 +34,7 @@
 import EditValueModal from '@/components/Modals/EditValueModal.vue'
 import AssignmentModal from '@/components/Modals/AssignmentModal.vue'
 import { setupListCustomizations } from '@/utils'
+import { warnOldListScripts } from '@/data/script'
 import { globalStore } from '@/stores/global'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { call, toast } from 'frappe-ui'
@@ -332,6 +333,7 @@ watch(
   (data) => {
     if (!data || isSetUp) return
     isSetUp = true
+    warnOldListScripts(props.doctype, data.list_script)
     setupOldListScript()
   },
   { immediate: true },

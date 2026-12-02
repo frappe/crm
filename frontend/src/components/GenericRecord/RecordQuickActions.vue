@@ -8,21 +8,29 @@
       class="flex items-center gap-1 [&>*]:shrink-0"
       :class="vertical ? 'flex-col' : 'w-full'"
     >
-      <Tooltip
+      <!-- a slot named after an action's key draws that action itself -->
+      <template
         v-for="(action, index) in actions.slice(0, visible)"
         :key="action.key"
-        :text="__(action.label)"
-        :placement="vertical ? 'left' : 'top'"
-        :disabled="index < labelled"
       >
-        <Button
-          :icon="index < labelled ? undefined : action.icon"
-          :iconLeft="index < labelled ? action.icon : undefined"
-          :label="__(action.label)"
-          :variant="vertical ? 'ghost' : 'subtle'"
-          @click="emit('run', action.key)"
-        />
-      </Tooltip>
+        <slot :name="action.key" :action="action">
+          <Tooltip
+            :text="__(action.label)"
+            :placement="vertical ? 'left' : 'top'"
+            :disabled="index < labelled"
+          >
+            <Button
+              :icon="index < labelled ? undefined : action.icon"
+              :iconLeft="index < labelled ? action.icon : undefined"
+              :label="__(action.label)"
+              :variant="vertical ? 'ghost' : 'subtle'"
+              :theme="action.theme"
+              :disabled="Boolean(action.disabled)"
+              @click="emit('run', action.key)"
+            />
+          </Tooltip>
+        </slot>
+      </template>
       <Dropdown v-if="overflow.length" :options="overflow" align="end">
         <Button
           icon="lucide-ellipsis"
@@ -40,7 +48,7 @@ import { Dropdown, Tooltip, TooltipProvider } from 'frappe-ui'
 import { computed, useTemplateRef } from 'vue'
 
 const props = defineProps({
-  /** `{ key, label, icon, iconOnly }` in row order (getPanelQuickActions). */
+  /** `{ key, label, icon, iconOnly, theme, disabled }` in row order (getPanelQuickActions). */
   actions: { type: Array, required: true },
   /** The collapsed strip: icons only, all of them. */
   vertical: { type: Boolean, default: false },
@@ -60,6 +68,8 @@ const overflow = computed(() =>
   props.actions.slice(visible.value).map((action) => ({
     label: __(action.label),
     icon: action.icon,
+    theme: action.theme,
+    disabled: action.disabled,
     onClick: () => emit('run', action.key),
   })),
 )

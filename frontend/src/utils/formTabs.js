@@ -20,6 +20,9 @@ export function mergeFormTabs(baseTabs, scriptTabs = []) {
     }
 
     const patch = { ...tab }
+    // a script names its icon `icon`, which frappe-ui draws with no label
+    if (patch.icon && !patch.iconLeft) patch.iconLeft = patch.icon
+    delete patch.icon
     // keep a reactive document.tabs from proxying components
     for (const prop of ['component', 'iconLeft']) {
       if (patch[prop]) patch[prop] = markRaw(toRaw(patch[prop]))

@@ -60,7 +60,7 @@
               </h3>
             </Dialog.Title>
           </div>
-          <div class="flex items-center gap-1">
+          <div class="flex flex-1 items-center justify-end gap-1">
             <CustomActions
               v-if="headerItems.length"
               :actions="headerItems"
