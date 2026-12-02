@@ -1,11 +1,7 @@
 <!-- The side panel's Connections: one row per doctype that links to this record, or that the
-     user can create linked to it. Hidden when there is no row. -->
+     user can create linked to it. RecordPage shows it only once records link here. -->
 <template>
-  <section
-    v-if="!isLoaded || rows.length"
-    class="-mx-4 -my-3 border-b"
-    :class="{ 'pb-2.5': isOpen }"
-  >
+  <section class="-mx-4 -my-3 border-b" :class="{ 'pb-2.5': isOpen }">
     <div
       class="sticky top-0 z-[1] flex h-[42px] cursor-pointer select-none items-center bg-surface-base px-4"
       @click="isOpen = !isOpen"
@@ -38,6 +34,7 @@
           @update:open="(open) => setOpen(row.doctype, open)"
           @create="create(row)"
           @viewAll="viewAll(row)"
+          @countAll="countAll(row)"
         />
         <button
           v-if="shown.hiddenCount"
@@ -81,11 +78,13 @@ import {
   getConnectionRows,
   getNewRecordValues,
   getShownRows,
+  getConnectedCount,
   getViewAllQuery,
+  withExactCount,
 } from '@/utils/connections'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { Skeleton, createResource } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { Skeleton, createResource, frappeRequest } from 'frappe-ui'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 // a panel section gets the record's doc and section too; it reads only these
@@ -117,6 +116,13 @@ const links = computed(
   () => linkingDoctypes.data || (linkingDoctypes.error ? [] : null),
 )
 
+// exact counts fetched for capped rows, by doctype; they stand until the records reload
+const exactCounts = ref({})
+watch(
+  () => props.groups,
+  () => (exactCounts.value = {}),
+)
+
 const isLoaded = computed(() => Boolean(props.groups && links.value))
 const rows = computed(() =>
   isLoaded.value
@@ -125,14 +131,25 @@ const rows = computed(() =>
         links.value,
         getDoctypeRoute,
         props.hiddenDoctypes,
-      )
+      ).map((row) => withExactCount(row, exactCounts.value))
     : [],
 )
+
+async function countAll(row) {
+  const count = await frappeRequest({
+    url: '/api/method/crm.api.record.get_connection_count',
+    method: 'GET',
+    params: {
+      doctype: props.doctype,
+      name: props.name,
+      linking_doctype: row.doctype,
+    },
+  })
+  exactCounts.value = { ...exactCounts.value, [row.doctype]: count }
+}
 const showAll = ref(false)
 const shown = computed(() => getShownRows(rows.value, showAll.value))
-const total = computed(() =>
-  rows.value.reduce((sum, row) => sum + row.records.length, 0),
-)
+const total = computed(() => getConnectedCount(rows.value))
 
 const isOpen = ref(true)
 const openDoctype = ref(null)
