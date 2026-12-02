@@ -503,6 +503,17 @@ describe('script quick actions', () => {
     expect(addScriptQuickActions(builtIn, undefined)).toEqual(builtIn)
   })
 
+  it('hide or relabel a built-in action with a patch item, and add nothing', () => {
+    const actions = addScriptQuickActions(builtIn, [
+      { key: 'email', patch: true, condition: false },
+      { key: 'attach', patch: true, label: 'Upload', icon: 'upload' },
+    ])
+    expect(actions).toEqual([
+      { key: 'comment', label: 'Comment' },
+      { key: 'attach', label: 'Upload', icon: 'upload' },
+    ])
+  })
+
   it("run a script action's run, and leave other keys to the page", () => {
     const run = vi.fn()
     expect(runScriptQuickAction([{ key: 'call', run }], 'call')).toBe(true)

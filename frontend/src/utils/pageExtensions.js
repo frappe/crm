@@ -178,14 +178,28 @@ function toPanelSection(item, linkedListComponent, docname) {
  * The record's quick actions with a script's `quickActions` (`{ key, label,
  * icon, condition, run }`) after Email, before Comment. An action shows while
  * its `condition` (a value, or a function) holds; one that throws is hidden.
+ * An item with `patch` changes the built-in action of its key instead.
  */
 export function addScriptQuickActions(actions, scriptActions = []) {
-  const shown = (scriptActions || []).filter(
-    (action) => action?.key && isConditionMet(action),
-  )
-  const comment = actions.findIndex((action) => action.key === 'comment')
-  const at = comment === -1 ? actions.length : comment
-  return [...actions.slice(0, at), ...shown, ...actions.slice(at)]
+  const all = (scriptActions || []).filter((action) => action?.key)
+  const patches = all.filter((action) => action.patch)
+  const builtIn = actions
+    .map((action) => patchQuickAction(action, patches))
+    .filter(Boolean)
+  const shown = all.filter((action) => !action.patch && isConditionMet(action))
+  const comment = builtIn.findIndex((action) => action.key === 'comment')
+  const at = comment === -1 ? builtIn.length : comment
+  return [...builtIn.slice(0, at), ...shown, ...builtIn.slice(at)]
+}
+
+// a page script's `patch` item changes the built-in action of its key: hides
+// it, or sets its label or icon
+function patchQuickAction(action, patches) {
+  const patch = patches.find((item) => item.key === action.key)
+  if (!patch) return action
+  if (!isConditionMet(patch)) return null
+  const { label = action.label, icon = action.icon } = patch
+  return { ...action, label, icon }
 }
 
 /** Run the script quick action of `key`; false when no script action has it. */

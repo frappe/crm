@@ -5,6 +5,7 @@ import { getMeta } from '@/stores/meta'
 import { gemoji } from 'gemoji'
 import DOMPurify from 'dompurify'
 import { createToast, scriptToast } from '@/utils/scriptToast'
+import { isPageScriptSource } from '@/pageScripts/core/source'
 import { toast, dayjsLocal, dayjs, getConfig } from 'frappe-ui'
 import { h } from 'vue'
 
@@ -360,7 +361,7 @@ export function parseAssignees(assignees) {
 }
 
 async function getFormScript(script, obj) {
-  if (!script.includes('setupForm(')) return {}
+  if (isPageScriptSource(script) || !script.includes('setupForm(')) return {}
   let scriptFn = new Function(script + '\nreturn setupForm')()
   let formScript = await scriptFn(withScriptToast(obj))
   return formScript || {}
@@ -387,7 +388,7 @@ export async function setupCustomizations(scripts, obj) {
 
 async function getListScript(script, obj) {
   // a class controller script runs through data/listScript.js
-  if (!/\bsetupList\b/.test(script)) return {}
+  if (isPageScriptSource(script) || !/\bsetupList\b/.test(script)) return {}
   let scriptFn = new Function(script + '\nreturn setupList')()
   let listScript = await scriptFn(withScriptToast(obj))
   return listScript || {}

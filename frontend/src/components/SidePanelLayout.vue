@@ -49,6 +49,7 @@
             <SidePanelField
               v-else-if="field.visible"
               class="field"
+              :data-fieldname="field.fieldname"
               :label="__(field.label)"
               :required="
                 Boolean(

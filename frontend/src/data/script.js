@@ -6,6 +6,11 @@ import { defineSettings, getSettingStores } from '@/data/scriptSettings'
 import { getClassNames, createDocProxy } from '@/utils/scriptHelpers'
 import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
 import { scriptToast } from '@/utils/scriptToast'
+import {
+  isPageScriptModule,
+  isPageScriptSource,
+  setupPageScripts,
+} from '@/pageScripts'
 import { call, createListResource, toast } from 'frappe-ui'
 import { computed, h, reactive, readonly } from 'vue'
 import router from '@/router'
@@ -110,12 +115,41 @@ export function getScript(doctype, view = 'Form') {
 
     if (!hasFileScript && !hasDbScripts) return null
 
-    return setupMultipleFormControllers(
+    // a page script never runs as a class, nor a class as a page script
+    const { classScripts, pageScripts } = splitScripts(fileModule, scriptDefs)
+    const controllers = setupMultipleFormControllers(
       fileModule,
-      scriptDefs,
+      classScripts,
       document,
       helpers,
     )
+    const pageControllers = await setupPageScripts(
+      doctype,
+      view,
+      document,
+      pageScripts,
+    )
+    return [...controllers, ...pageControllers]
+  }
+
+  function splitScripts(fileModule, scriptDefs = {}) {
+    const classScripts = {}
+    const pageScripts = []
+    if (isPageScriptModule(fileModule)) {
+      const slug = doctype.toLowerCase().replaceAll(' ', '_')
+      pageScripts.push({
+        name: `doctypes/${slug}/${FILE_NAMES[view]}`,
+        definition: fileModule.default,
+      })
+    }
+    for (const [name, row] of Object.entries(scriptDefs)) {
+      if (isPageScriptSource(row?.script)) {
+        pageScripts.push({ name, source: row.script })
+      } else {
+        classScripts[name] = row
+      }
+    }
+    return { classScripts, pageScripts }
   }
 
   function setupMultipleFormControllers(

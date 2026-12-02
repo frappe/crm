@@ -173,6 +173,14 @@
                   :icon="AttachmentIcon"
                   @click="showFilesUploader = true"
                 />
+                <Button
+                  v-for="action in scriptQuickActions"
+                  :key="action.key"
+                  :tooltip="__(action.label)"
+                  :aria-label="__(action.label)"
+                  :icon="action.icon"
+                  @click="action.run?.()"
+                />
 
                 <FollowUpPopover
                   doctype="CRM Lead"
@@ -301,6 +309,7 @@ import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
 import { mergeFormTabs, composerTab } from '@/utils/formTabs'
+import { addScriptQuickActions, orderByName } from '@/utils/pageExtensions'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { callEnabled } from '@/composables/telephony'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
@@ -650,8 +659,17 @@ const tabs = computed(() => {
       condition: () => whatsappEnabled.value,
     },
   ]
-  return mergeFormTabs(tabOptions, document.tabs)
+  // a script's tabOrder moves its tabs to the front
+  return orderByName(
+    mergeFormTabs(tabOptions, document.tabs),
+    document.tabOrder,
+  )
 })
+
+// a script's quick actions, as icon buttons after the panel's own
+const scriptQuickActions = computed(() =>
+  addScriptQuickActions([], document.quickActions),
+)
 
 const { activeTab, changeTabTo } = useActiveTabManager(
   tabs,

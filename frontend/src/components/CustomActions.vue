@@ -4,6 +4,7 @@
       v-for="action in normalActions"
       :key="action.label"
       :label="action.label"
+      :disabled="Boolean(action.disabled)"
       @click="action.onClick(close)"
     >
       <template v-if="action.icon" #prefix>
