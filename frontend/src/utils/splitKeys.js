@@ -16,7 +16,7 @@ const OWN_KEYS_SELECTOR = [
  * From nothing open, only a step down opens a row: the first one.
  */
 export function getAdjacentRow(names, current, step) {
-  if (!current) return step > 0 ? (names[0] ?? null) : null
+  if (!current) return step > 0 ? names[0] ?? null : null
   const index = names.indexOf(current)
   if (index < 0) return null
   return names[index + step] ?? null
