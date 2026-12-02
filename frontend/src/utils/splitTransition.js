@@ -26,12 +26,26 @@ export function useSplitTransition(router) {
     if (!rendered) return
     const done = rendered
     rendered = null
-    // after the render and the new page's teleported header; a timer, because
-    // frames are paused until the transition's update is done
-    nextTick(() => setTimeout(done, 0))
+    nextTick(() => whenDrawn(done))
   }
   router.afterEach(settle)
   router.onError(settle)
+}
+
+// The new page is captured once its record is drawn, so the animation does not
+// end on a skeleton that then pops in. Polls on a timer: frames are paused
+// until the transition's update is done.
+const DRAW_TIMEOUT = 300
+
+function whenDrawn(done) {
+  const deadline = performance.now() + DRAW_TIMEOUT
+  const check = () => {
+    const surface = document.querySelector('.split-record-surface')
+    const drawn = surface && !surface.querySelector('[data-split-skeleton]')
+    if (drawn || performance.now() > deadline) done()
+    else setTimeout(check, 16)
+  }
+  setTimeout(check, 0)
 }
 
 function canAnimate() {

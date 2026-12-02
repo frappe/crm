@@ -1,6 +1,10 @@
 <!-- An open record while its page loads: the tab row, then the activity. -->
 <template>
-  <div class="flex h-full flex-col overflow-hidden" aria-busy="true">
+  <div
+    data-split-skeleton
+    class="flex h-full flex-col overflow-hidden"
+    aria-busy="true"
+  >
     <div
       class="flex h-11 shrink-0 items-center gap-6 border-b border-outline-gray-1 px-5"
     >
