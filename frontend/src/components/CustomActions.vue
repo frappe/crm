@@ -1,13 +1,17 @@
 <template>
   <!-- on a computer the buttons that do not fit move into ⋯, last first. The
        row takes its parent's free space (zero width, grows), so neither its
-       width nor its parent's follows the buttons in it -->
+       width nor its parent's follows the buttons in it. It keeps room for ⋯
+       whenever ⋯ may show, so ⋯ never lies over the controls after it -->
   <div
     ref="row"
     :class="
       isMobileView
         ? 'contents'
-        : 'flex w-0 min-w-0 flex-1 items-center gap-[inherit] [&>*]:shrink-0 [&>:first-child]:ml-auto'
+        : [
+            'flex w-0 flex-1 items-center gap-[inherit] [&>*]:shrink-0 [&>:first-child]:ml-auto',
+            mayShowMenu ? 'min-w-7' : 'min-w-0',
+          ]
     "
   >
     <template v-if="!isMobileView">
@@ -61,6 +65,11 @@ const props = defineProps({
 const normalActions = computed(() => {
   return props.actions.filter((action) => !action.group)
 })
+
+// only grouped actions with a button label stay out of ⋯
+const mayShowMenu = computed(() =>
+  props.actions.some((action) => !(action.group && action.buttonLabel)),
+)
 
 // buttons keep their labels; any number of them may move into ⋯
 const row = useTemplateRef('row')
