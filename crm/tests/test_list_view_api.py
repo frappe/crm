@@ -45,6 +45,16 @@ class TestListViewApiRules(AgentApiRules, IntegrationTestCase):
 	reads = READS
 	reads_with_post = READS_WITH_POST
 
+	def test_group_by_fields_have_no_repeats(self):
+		frappe.set_user("Administrator")
+		for doctype in BUILT_IN:
+			fields = list_view.get_group_by_fields(doctype)
+			fieldnames = [field["fieldname"] for field in fields]
+			labels = [field["label"] for field in fields]
+			self.assertEqual(len(fieldnames), len(set(fieldnames)), doctype)
+			self.assertEqual(labels.count(frappe._("Created On")), 1, doctype)
+			self.assertEqual(labels.count(frappe._("Assigned To")), 1, doctype)
+
 	def test_reads_do_not_write(self):
 		frappe.set_user("Administrator")
 		writes = frappe.db.transaction_writes
