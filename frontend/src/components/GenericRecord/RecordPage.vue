@@ -152,7 +152,10 @@
   <div
     v-else-if="state === 'loaded'"
     class="flex h-full min-h-0 flex-col"
-    :class="embedded ? 'flex-1' : 'split-record-surface'"
+    :class="[
+      embedded ? 'flex-1' : 'split-record-surface',
+      { '!hidden': isFeedPending },
+    ]"
   >
     <ConflictBanner
       v-if="document.conflict"
@@ -257,6 +260,8 @@
   </div>
   <SplitPaneSkeleton v-else-if="state === 'loading' && embedded" />
   <RecordPageSkeleton v-else-if="state === 'loading' && !isPhone" />
+  <!-- one skeleton until the activity is in, not a skeleton and then a loader -->
+  <SplitPaneSkeleton v-if="isFeedPending" />
   <FilesUploader
     v-model="showFilesUploader"
     :doctype="doctype"
@@ -473,6 +478,13 @@ const sections = createResource({
 
 const { $dialog, $socket } = globalStore()
 const { timeline, paginate } = useRecordActivities(doctype, name, $socket)
+const isFeedPending = computed(
+  () =>
+    props.embedded &&
+    state.value === 'loaded' &&
+    !timeline.data &&
+    !timeline.error,
+)
 
 const linkedRecords = createResource({
   url: 'crm.api.record.get_connections',

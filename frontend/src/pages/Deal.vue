@@ -56,7 +56,10 @@
   <div
     v-if="doc.name && areScriptsReady"
     class="flex h-full overflow-hidden"
-    :class="embedded ? 'min-h-0 flex-1' : 'split-record-surface'"
+    :class="[
+      embedded ? 'min-h-0 flex-1' : 'split-record-surface',
+      { '!hidden': isFeedPending },
+    ]"
   >
     <Tabs
       ref="dealTabsRef"
@@ -222,6 +225,8 @@
     :errorMessage="errorMessage"
   />
   <SplitPaneSkeleton v-else-if="embedded" />
+  <!-- one skeleton until the activity is in, not a skeleton and then a spinner -->
+  <SplitPaneSkeleton v-if="isFeedPending" />
   <OrganizationModal
     v-if="showOrganizationModal"
     v-model="showOrganizationModal"
@@ -977,6 +982,11 @@ function deleteDeal() {
 }
 
 const activities = ref(null)
+const isFeedPending = computed(() => {
+  if (!props.embedded || !activities.value) return false
+  const feed = activities.value.all_activities
+  return !feed?.data && !feed?.error
+})
 
 const emailTab = computed(() => composerTab(tabs.value, activeTab.value))
 

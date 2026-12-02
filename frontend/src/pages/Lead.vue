@@ -69,7 +69,10 @@
   <div
     v-if="doc.name && areScriptsReady"
     class="flex h-full overflow-hidden"
-    :class="embedded ? 'min-h-0 flex-1' : 'split-record-surface'"
+    :class="[
+      embedded ? 'min-h-0 flex-1' : 'split-record-surface',
+      { '!hidden': isFeedPending },
+    ]"
   >
     <Tabs
       v-model="activeTab"
@@ -200,6 +203,8 @@
     :errorMessage="errorMessage"
   />
   <SplitPaneSkeleton v-else-if="embedded" />
+  <!-- one skeleton until the activity is in, not a skeleton and then a spinner -->
+  <SplitPaneSkeleton v-if="isFeedPending" />
   <ConvertToDealModal
     v-if="showConvertToDealModal"
     v-model="showConvertToDealModal"
@@ -325,6 +330,11 @@ const emit = defineEmits(['changed'])
 
 const reload = ref(false)
 const activities = ref(null)
+const isFeedPending = computed(() => {
+  if (!props.embedded || !activities.value) return false
+  const feed = activities.value.all_activities
+  return !feed?.data && !feed?.error
+})
 const errorTitle = ref('')
 const errorMessage = ref('')
 const showDeleteLinkedDocModal = ref(false)
