@@ -467,7 +467,7 @@ const tabs = computed(() => {
     ? getPanelLinkedListTabs(document.panelSections, document.tabs)
     : []
   const scriptTabs = [...(document.tabs || []), ...panelTabs].map((tab) =>
-    withIconLeft(toLinkedListTab(tab, LinkedListTab, name)),
+    toLinkedListTab(tab, LinkedListTab, name),
   )
   const merged = mergeFormTabs(builtIn, scriptTabs)
   return orderByName(merged, document.tabOrder).map((tab) => ({
@@ -475,11 +475,6 @@ const tabs = computed(() => {
     count: getTabCount(tab),
   }))
 })
-
-// script tabs name their icon `icon`, as on the built-in pages
-function withIconLeft(tab) {
-  return tab?.icon && !tab.iconLeft ? { ...tab, iconLeft: tab.icon } : tab
-}
 
 // the open tab when it is a linkedList tab: its New and Add existing join the header
 const openLinkedTab = computed(() => {

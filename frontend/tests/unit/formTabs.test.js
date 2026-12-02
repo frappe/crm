@@ -121,6 +121,19 @@ describe('mergeFormTabs', () => {
     error.mockRestore()
   })
 
+  it('draws a script tab icon before the label, not in place of it', () => {
+    const tabs = mergeFormTabs(base, [
+      { name: 'Summary', icon: 'lucide-sparkles', component },
+      { name: 'Activity', icon: 'lucide-zap' },
+    ])
+    const summary = tabs.find((tab) => tab.name === 'Summary')
+    expect(summary.iconLeft).toBe('lucide-sparkles')
+    expect(summary).not.toHaveProperty('icon')
+    const activity = tabs.find((tab) => tab.name === 'Activity')
+    expect(activity.iconLeft).toBe('lucide-zap')
+    expect(activity).not.toHaveProperty('icon')
+  })
+
   it('does not let a reactive tab list proxy the component', () => {
     const result = mergeFormTabs(base, reactive([{ name: 'X', component }]))
     expect(isProxy(result[2].component)).toBe(false)
