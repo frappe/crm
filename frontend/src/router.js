@@ -11,7 +11,7 @@ import {
   isPageWord,
   setPageRoutes,
 } from '@/utils/doctypeRoutes'
-import { withSettingsHash } from '@/utils/settingsHash'
+import { withLayerHash } from '@/utils/layerHash'
 
 let setupChecked = false
 
@@ -311,7 +311,7 @@ let router = createRouter({
 })
 
 router.beforeEach(async (to, from, routerNext) => {
-  const next = (redirect) => routerNext(withSettingsHash(to, redirect))
+  const next = (redirect) => routerNext(withLayerHash(to, redirect))
   router.previousRoute = from
 
   const { isLoggedIn } = sessionStore()
