@@ -374,11 +374,25 @@ async function create() {
     await makeDefault(email)
     markConnected(service.service, email)
   } catch (e) {
-    capture('setup_email_failed', { provider: service.service })
+    capture('setup_email_failed', {
+      provider: service.service,
+      exc_type: e?.exc_type || e?.name || '',
+      reason: failureReason(e),
+    })
     error.value = errorText(e) || __('Could not connect: check your details')
   } finally {
     saving.value = false
   }
+}
+
+// the error text for telemetry, without markup or email addresses
+function failureReason(e) {
+  return errorText(e)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '<email>')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200)
 }
 
 // checked when the field is left, as typing would flash the steps in and out
