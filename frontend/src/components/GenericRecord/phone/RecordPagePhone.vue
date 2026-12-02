@@ -106,7 +106,7 @@ import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhon
 import RecordPeoplePhone from '@/components/GenericRecord/phone/RecordPeoplePhone.vue'
 import RecordTabsPhone from '@/components/GenericRecord/phone/RecordTabsPhone.vue'
 import { useDoctypeModal } from '@/composables/doctypeModal'
-import { hasCreatePermission } from '@/data/createPermission'
+import { hasCreatePermission } from '@/data/permission'
 import { getWritableChanges } from '@/utils/recordPage'
 import { canCreateRecord, getQuickActions } from '@/utils/recordPagePhone'
 import {
