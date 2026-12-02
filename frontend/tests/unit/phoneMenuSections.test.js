@@ -12,7 +12,8 @@ describe('getMenuSections', () => {
     expect(sections).toHaveLength(1)
     const keys = sections[0].tiles.map((tile) => tile.key)
     expect(keys).toContain('Leads')
-    expect(keys).not.toContain('Dashboard')
+    expect(keys).toContain('Dashboard')
+    expect(keys).not.toContain('Calendar')
     expect(sections[0].tiles[0].to).toEqual({ name: keys[0] })
   })
 
