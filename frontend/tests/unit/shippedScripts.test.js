@@ -125,6 +125,7 @@ const STANDARD_ROWS = {
   'CRM Lead': [productDetailsScript('CRM Lead')],
 }
 
+// `isStandard` null: a row cached before the list read `is_standard`
 function loadRows(doctype, view, scripts = [], isStandard = 1) {
   listResources[`${doctype}:${view}`]?.onSuccess(
     scripts.map((script, i) => ({
@@ -132,7 +133,7 @@ function loadRows(doctype, view, scripts = [], isStandard = 1) {
       dt: doctype,
       view,
       script,
-      is_standard: isStandard,
+      ...(isStandard === null ? {} : { is_standard: isStandard }),
     })),
   )
 }
@@ -160,6 +161,115 @@ async function deleteRows(record, table, names) {
 }
 
 beforeEach(() => call.mockReset().mockResolvedValue(null))
+
+// first: a script warns once per session, so these tests open its rows before any other test
+describe('deprecation warning for old-format scripts', () => {
+  let warn
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => warn.mockRestore())
+
+  const deprecations = () =>
+    warn.mock.calls
+      .map(([text]) => String(text))
+      .filter((text) => text.includes('deprecated'))
+
+  async function runListRows(doctype, scripts, isStandard) {
+    const context = useListScript(doctype, reactive({}))
+    loadRows(doctype, 'List', scripts, isStandard)
+    await context.ready
+  }
+
+  it('is not logged for the standard rows CRM ships', async () => {
+    await openRecord('CRM Deal', 'D-standard-warning')
+    await openRecord('CRM Lead', 'L-standard-warning')
+    expect(deprecations()).toEqual([])
+  })
+
+  it('is not logged for the script files CRM bundles', async () => {
+    for (const doctype of ['CRM Organization', 'Contact', 'CRM Task']) {
+      await openRecord(doctype, `${doctype}-bundled-warning`)
+    }
+    for (const doctype of ['CRM Deal', 'CRM Organization', 'Contact']) {
+      await runListRows(doctype, [])
+    }
+    expect(deprecations()).toEqual([])
+  })
+
+  // runs before the site row test, which warns for the same row names
+  it('is not logged for a class row cached without is_standard', async () => {
+    await openRecord('CRM Deal', 'D-cached-warning', null)
+    await openRecord('CRM Lead', 'L-cached-warning', null)
+    expect(deprecations()).toEqual([])
+  })
+
+  it('is logged once for a class script row of the site', async () => {
+    await openRecord('CRM Lead', 'L-site-warning-1', 0)
+    await openRecord('CRM Lead', 'L-site-warning-2', 0)
+    expect(deprecations()).toEqual([
+      expect.stringContaining('"CRM Lead-Form-0" is a class script'),
+    ])
+  })
+
+  it('is logged once for a class list script row, and not for a standard one', async () => {
+    const script = (doctype) =>
+      `class ${doctype.replace(/ /g, '')} { onLoad() {} }`
+    await runListRows('CRM Call Log', [script('CRM Call Log')], 0)
+    await runListRows('CRM Call Log', [script('CRM Call Log')], 0)
+    await runListRows('FCRM Note', [script('FCRM Note')], 1)
+    expect(deprecations()).toEqual([
+      expect.stringContaining('"CRM Call Log-List-0" is a class script'),
+    ])
+  })
+
+  it('is logged once for a setupForm row, and not for a standard one', async () => {
+    const { setupCustomizations } = await import('@/utils')
+    const row = (name, isStandard) => ({
+      name,
+      is_standard: isStandard,
+      script: 'function setupForm() { return { actions: [] } }',
+    })
+    const cached = { name: 'Cached Form', script: row().script }
+    await setupCustomizations(
+      [row('Site Form', 0), row('CRM Form', 1), cached],
+      {},
+    )
+    await setupCustomizations([row('Site Form', 0)], {})
+    expect(deprecations()).toEqual([
+      expect.stringContaining('"Site Form" is a setupForm script'),
+    ])
+  })
+
+  it('is logged once for a setupList row of the site, from the loaded List rows', async () => {
+    const { getScript, warnOldListScripts } = await import('@/data/script')
+    const site = 'function setupList() { return {} }'
+    const standard = 'function setupList() { return { actions: [] } }'
+    const cached = 'function setupList() { return { statuses: [] } }'
+    getScript('CRM Lead', 'List')
+    listResources['CRM Lead:List'].onSuccess([
+      { name: 'Site List', script: site, is_standard: 0 },
+      { name: 'CRM List', script: standard, is_standard: 1 },
+      { name: 'Cached List', script: cached },
+    ])
+    warnOldListScripts('CRM Lead', [site, standard, cached, 'class CRMLead {}'])
+    warnOldListScripts('CRM Lead', site)
+    expect(deprecations()).toEqual([
+      expect.stringContaining('"Site List" is a setupList script'),
+    ])
+  })
+
+  it('is logged once with the source when the List rows are not loaded, with no request', async () => {
+    const { warnOldListScripts } = await import('@/data/script')
+    const source = 'function setupList() { return { unloaded: 1 } }'
+    expect(warnOldListScripts('CRM Product', source)).toBeUndefined()
+    warnOldListScripts('CRM Product', [source])
+    expect(listResources['CRM Product:List']).toBeUndefined()
+    expect(deprecations()).toEqual([
+      expect.stringContaining(`"${source.slice(0, 40)}" is a setupList script`),
+    ])
+  })
+})
 
 describe('standard CRM Form Script rows', () => {
   it('Product Details for CRM Deal keeps row amounts and the total right', async () => {

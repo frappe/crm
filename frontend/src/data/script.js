@@ -6,11 +6,13 @@ import { defineSettings, getSettingStores } from '@/data/scriptSettings'
 import { getClassNames, createDocProxy } from '@/utils/scriptHelpers'
 import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
 import { scriptToast } from '@/utils/scriptToast'
+import { isSetupListScript } from '@/utils'
 import {
   isPageScriptModule,
   isPageScriptSource,
   setupPageScripts,
 } from '@/pageScripts'
+import { isSiteScriptRow, warnOldFormat } from '@/pageScripts/problems'
 import { call, createListResource, toast } from 'frappe-ui'
 import { computed, h, reactive, readonly, shallowReactive } from 'vue'
 import router from '@/router'
@@ -49,13 +51,28 @@ export function getFileScriptLoader(modules, doctype, view) {
   return modules[`${base}.js`] || modules[`${base}.ts`] || null
 }
 
+/**
+ * Warn once for each setupList script in `sources` (a list API's
+ * `list_script`: one source or a list), unless its row is loaded and is not
+ * the site's own. The API gives the sources only, so the rows are found in
+ * the doctype's List rows, when they are loaded; this makes no request.
+ */
+export function warnOldListScripts(doctype, sources) {
+  const rows = Object.values(doctypeScripts[`${doctype}:List`] || {})
+  for (const source of [].concat(sources || []).filter(isSetupListScript)) {
+    const row = rows.find((item) => item.script === source)
+    if (!row) warnOldFormat(source.slice(0, 40), 'setupList')
+    else if (isSiteScriptRow(row)) warnOldFormat(row.name, 'setupList')
+  }
+}
+
 export function getScript(doctype, view = 'Form') {
   // Form and List rows of one doctype are separate scripts
   const scriptsKey = `${doctype}:${view}`
   const scripts = createListResource({
     doctype: 'CRM Form Script',
     cache: ['Form Scripts', doctype, view],
-    fields: ['name', 'dt', 'view', 'script'],
+    fields: ['name', 'dt', 'view', 'script', 'is_standard'],
     filters: { view, dt: doctype, enabled: 1 },
     onSuccess: (_scripts) => {
       for (let script of _scripts) {
@@ -228,7 +245,10 @@ export function getScript(doctype, view = 'Form') {
       if (!script) continue
       try {
         const classNames = getClassNames(script)
-        if (!classNames) continue
+        if (!classNames.length) continue
+        // CRM's own standard rows are not the site's to rewrite
+        if (isSiteScriptRow(scriptStrings[scriptName]))
+          warnOldFormat(scriptName)
 
         classNames.forEach((className) => {
           const FormClass = evaluateFormClass(script, className, helpers)

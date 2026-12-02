@@ -138,6 +138,7 @@ async function open(...scripts) {
       dt: doctype,
       view: 'Form',
       script: typeof script === 'function' ? script(className) : script,
+      is_standard: 0,
     })),
   )
   await record.setupFormScript()
@@ -409,7 +410,7 @@ describe('next to a class script', () => {
     ])
   })
 
-  it('never runs a page script as a class', async () => {
+  it('never runs a page script as a class, and warns once for the class script only', async () => {
     const record = await open(
       (className) => `class ${className} {}`,
       `// class Foo {}\nexport default { header: { x: { label: 'class Foo', run() {} } } }`,
@@ -421,6 +422,10 @@ describe('next to a class script', () => {
       [names[0][0], false],
       [names[0][0], true],
     ])
+    const deprecations = console.warn.mock.calls.filter(([m]) =>
+      String(m).includes('deprecated'),
+    )
+    expect(deprecations).toHaveLength(1)
   })
 })
 

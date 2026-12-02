@@ -6,6 +6,7 @@ import { gemoji } from 'gemoji'
 import DOMPurify from 'dompurify'
 import { createToast, scriptToast } from '@/utils/scriptToast'
 import { isPageScriptSource } from '@/pageScripts/core/source'
+import { isSiteScriptRow, warnOldFormat } from '@/pageScripts/problems'
 import { toast, dayjsLocal, dayjs, getConfig } from 'frappe-ui'
 import { h } from 'vue'
 
@@ -360,8 +361,11 @@ export function parseAssignees(assignees) {
   }))
 }
 
-async function getFormScript(script, obj) {
+async function getFormScript(row, obj) {
+  const { name, script } = row
   if (isPageScriptSource(script) || !script.includes('setupForm(')) return {}
+  if (isSiteScriptRow(row))
+    warnOldFormat(name || script.slice(0, 40), 'setupForm')
   let scriptFn = new Function(script + '\nreturn setupForm')()
   let formScript = await scriptFn(withScriptToast(obj))
   return formScript || {}
@@ -378,7 +382,7 @@ export async function setupCustomizations(scripts, obj) {
   let actions = []
   if (Array.isArray(scripts)) {
     for (let s of scripts) {
-      let _script = await getFormScript(s.script, obj)
+      let _script = await getFormScript(s, obj)
       actions = actions.concat(_script?.actions || [])
       statuses = statuses.concat(_script?.statuses || [])
     }
@@ -386,9 +390,13 @@ export async function setupCustomizations(scripts, obj) {
   return { statuses, actions }
 }
 
+/** Whether a List row's source is a setupList script; a class script runs through data/listScript.js. */
+export function isSetupListScript(script) {
+  return !isPageScriptSource(script) && /\bsetupList\b/.test(script)
+}
+
 async function getListScript(script, obj) {
-  // a class controller script runs through data/listScript.js
-  if (isPageScriptSource(script) || !/\bsetupList\b/.test(script)) return {}
+  if (!isSetupListScript(script)) return {}
   let scriptFn = new Function(script + '\nreturn setupList')()
   let listScript = await scriptFn(withScriptToast(obj))
   return listScript || {}
