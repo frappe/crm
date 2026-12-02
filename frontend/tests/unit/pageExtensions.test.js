@@ -10,6 +10,7 @@ import {
   getColumnOverride,
   getPanelLinkedListTabs,
   getHeaderActionGroups,
+  getMovedActionGroups,
   getRowActionOptions,
   isPanelSectionOn,
   mergePanelSections,
@@ -312,6 +313,54 @@ describe('getHeaderActionGroups', () => {
 
   it('has no groups without actions', () => {
     expect(getHeaderActionGroups([])).toEqual([])
+  })
+})
+
+describe('getMovedActionGroups', () => {
+  const actions = [
+    { label: 'Send contract', icon: 'lucide-file-pen-line', disabled: true },
+    { label: 'Archive deal', icon: 'lucide-archive', onClick: vi.fn() },
+    { label: 'Open website', icon: 'lucide-globe', onClick: vi.fn() },
+  ]
+  const labels = (groups) =>
+    groups.flatMap((group) => group.options.map((option) => option.label))
+
+  it('moves the buttons past the ones that fit, in their order', () => {
+    expect(labels(getMovedActionGroups(actions, 1))).toEqual([
+      'Archive deal',
+      'Open website',
+    ])
+  })
+
+  it('moves nothing when every button fits', () => {
+    expect(getMovedActionGroups(actions, actions.length)).toEqual([])
+  })
+
+  it('keeps a moved button disabled', () => {
+    const [group] = getMovedActionGroups(actions, 0)
+    expect(group.options.map((option) => Boolean(option.disabled))).toEqual([
+      true,
+      false,
+      false,
+    ])
+  })
+
+  it('moves every button on a phone, in one unheaded group', () => {
+    const groups = getMovedActionGroups(actions, 0)
+    expect(groups).toHaveLength(1)
+    expect(groups[0].hideLabel).toBe(true)
+    expect(labels(groups)).toEqual([
+      'Send contract',
+      'Archive deal',
+      'Open website',
+    ])
+  })
+
+  it('runs a moved button with the close callback CustomActions has', () => {
+    const close = vi.fn()
+    const [group] = getMovedActionGroups(actions, 2, close)
+    group.options[0].onClick()
+    expect(actions[2].onClick).toHaveBeenCalledWith(close)
   })
 })
 

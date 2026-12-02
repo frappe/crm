@@ -7,7 +7,8 @@
         <div class="flex items-center gap-2">
           <slot name="left-header" />
         </div>
-        <div class="flex items-center gap-2">
+        <!-- takes the free space, so CustomActions can fit its buttons in it -->
+        <div class="flex flex-1 items-center justify-end gap-2">
           <slot name="right-header" class="flex items-center gap-2" />
         </div>
       </header>
