@@ -298,3 +298,24 @@ class TestEventReminders(IntegrationTestCase):
 			recipients = self.run_scheduler_job(event)
 
 		self.assertCountEqual(recipients, [self.owner, participant.name])
+
+	def test_the_reminder_log_names_users_by_email_and_administrator_by_name(self):
+		from frappe.core.doctype.user.test_user import test_user
+
+		with test_user(roles=["Sales User"], generated_id=True) as participant:
+			event = self.make_event(
+				customers=[
+					{
+						"reference_doctype": "User",
+						"reference_docname": participant.name,
+						"email": participant.email,
+					}
+				]
+			)
+			frappe.db.set_value("Event", event.name, "owner", "Administrator")
+
+			recipients = self.run_scheduler_job(event)
+			logged = frappe.get_all("CRM Event Reminder Log", {"event": event.name}, pluck="recipient")
+
+		self.assertCountEqual(recipients, ["Administrator", participant.name])
+		self.assertCountEqual(logged, ["Administrator", participant.email])

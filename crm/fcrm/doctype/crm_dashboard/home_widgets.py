@@ -308,11 +308,9 @@ class TodaysMeetings(Widget):
 		attending = (
 			frappe.qb.from_(participant)
 			.select(participant.parent)
-			.where(
-				(participant.parenttype == "Event")
-				# participants are listed by email
-				& (participant.email == frappe.utils.get_email_address(self.scope.user))
-			)
+			.where(participant.parenttype == "Event")
+			# participants are listed by email
+			.where(participant.email == frappe.utils.get_email_address(self.scope.user))
 		)
 		today = self.due.today
 		tomorrow = today + timedelta(days=1)
