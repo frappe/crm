@@ -338,6 +338,12 @@ async function signIn(service, email) {
   try {
     return await controller.connect(service, email)
   } catch (e) {
+    capture('setup_email_failed', {
+      provider: service,
+      stage: 'sign_in_start',
+      exc_type: e?.exc_type || e?.name || '',
+      reason: failureReason(e),
+    })
     error.value = errorText(e) || __('Could not start the sign-in')
     return true
   } finally {
@@ -375,14 +381,17 @@ async function create() {
   if (invalid.value) return
   saving.value = true
   error.value = ''
+  let created = false
   try {
     await controller.create(service, form.value)
+    created = true
     const email = form.value.email_id.trim()
     await makeDefault(email)
     markConnected(service.service, email)
   } catch (e) {
     capture('setup_email_failed', {
       provider: service.service,
+      stage: created ? 'after_create' : 'create',
       exc_type: e?.exc_type || e?.name || '',
       reason: failureReason(e),
     })
@@ -462,6 +471,12 @@ const returned = controller.signIn
 if (returned?.result === 'connected') {
   markConnected(SIGN_IN_SERVICES[returned.provider], returned.mailbox)
 } else if (returned?.result) {
+  capture('setup_email_failed', {
+    provider: SIGN_IN_SERVICES[returned.provider] || returned.provider || '',
+    stage: 'sign_in_return',
+    exc_type: '',
+    reason: String(returned.result).slice(0, 64),
+  })
   error.value = oauthMessage(returned.result, returned.provider)
   // back on the Gmail form with the address and the admin steps
   if (returned.provider === 'google' && returned.mailbox) {
