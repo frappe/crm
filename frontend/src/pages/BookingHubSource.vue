@@ -1,7 +1,11 @@
 <template>
-  <div class="flex h-full flex-col overflow-y-auto bg-surface-white dark:bg-surface-gray-9">
+  <div
+    class="flex h-full flex-col overflow-y-auto bg-surface-white dark:bg-surface-gray-9"
+  >
     <!-- Header -->
-    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 px-6 py-4 dark:border-outline-gray-7">
+    <header
+      class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 px-6 py-4 dark:border-outline-gray-7"
+    >
       <div class="flex items-center gap-3">
         <router-link
           to="/booking-hub"
@@ -19,12 +23,16 @@
               class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold"
               :class="statusBadgeClass(source.connection_status)"
             >
-              <span class="size-1.5 rounded-full" :class="statusDotClass(source.connection_status)"></span>
+              <span
+                class="size-1.5 rounded-full"
+                :class="statusDotClass(source.connection_status)"
+              ></span>
               {{ source.connection_status }}
             </span>
           </div>
           <p class="text-xs text-ink-gray-5">
-            {{ source ? '@' + source.domain : sourceId }} • {{ source?.website_type || 'Website Source' }}
+            {{ source ? '@' + source.domain : sourceId }} •
+            {{ source?.website_type || 'Website Source' }}
           </p>
         </div>
       </div>
@@ -35,7 +43,13 @@
           class="flex size-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50 dark:border-surface-gray-7 dark:bg-surface-gray-8 dark:text-ink-white"
           @click="fetchData"
         >
-          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg
+            class="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
             <polyline points="23 4 23 10 17 10" />
             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
           </svg>
@@ -46,7 +60,9 @@
     <div class="space-y-6 p-6">
       <!-- Top Source Metric Cards -->
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8">
+        <div
+          class="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8"
+        >
           <div class="text-xs font-semibold text-gray-500">
             {{
               workflowType === 'talent_enquiry'
@@ -56,9 +72,15 @@
                   : __('Total Bookings')
             }}
           </div>
-          <div class="mt-1 text-2xl font-bold text-gray-900 dark:text-ink-white">{{ source?.total_bookings ?? bookingsTotal }}</div>
+          <div
+            class="mt-1 text-2xl font-bold text-gray-900 dark:text-ink-white"
+          >
+            {{ source?.total_bookings ?? bookingsTotal }}
+          </div>
         </div>
-        <div class="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8">
+        <div
+          class="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8"
+        >
           <div class="text-xs font-semibold text-gray-500">
             {{
               workflowType === 'talent_enquiry'
@@ -68,15 +90,31 @@
                   : __('New Bookings')
             }}
           </div>
-          <div class="mt-1 text-2xl font-bold text-emerald-600">{{ source?.new_bookings ?? 0 }}</div>
+          <div class="mt-1 text-2xl font-bold text-emerald-600">
+            {{ source?.new_bookings ?? 0 }}
+          </div>
         </div>
-        <div class="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8">
-          <div class="text-xs font-semibold text-gray-500">{{ __('Domain') }}</div>
-          <div class="mt-1 truncate font-mono text-xs text-gray-700 dark:text-ink-gray-3">{{ source?.domain || '—' }}</div>
+        <div
+          class="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8"
+        >
+          <div class="text-xs font-semibold text-gray-500">
+            {{ __('Domain') }}
+          </div>
+          <div
+            class="mt-1 truncate font-mono text-xs text-gray-700 dark:text-ink-gray-3"
+          >
+            {{ source?.domain || '—' }}
+          </div>
         </div>
-        <div class="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8">
-          <div class="text-xs font-semibold text-gray-500">{{ __('Workflow') }}</div>
-          <div class="mt-1 text-xs font-medium text-gray-700 dark:text-ink-gray-3">
+        <div
+          class="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8"
+        >
+          <div class="text-xs font-semibold text-gray-500">
+            {{ __('Workflow') }}
+          </div>
+          <div
+            class="mt-1 text-xs font-medium text-gray-700 dark:text-ink-gray-3"
+          >
             {{
               workflowType === 'talent_enquiry'
                 ? __('Request Talent Shortlist')
@@ -89,9 +127,13 @@
       </div>
 
       <!-- Records Table Section -->
-      <div class="rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8">
+      <div
+        class="rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8"
+      >
         <!-- Controls Bar -->
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-4 dark:border-surface-gray-7">
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-4 dark:border-surface-gray-7"
+        >
           <div class="text-base font-bold text-gray-900 dark:text-ink-white">
             {{
               workflowType === 'talent_enquiry'
@@ -106,7 +148,13 @@
             <!-- Search -->
             <div class="relative flex items-center">
               <span class="absolute left-3 text-gray-400">
-                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg
+                  class="size-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
                   <circle cx="11" cy="11" r="8" />
                   <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
@@ -157,9 +205,14 @@
         </div>
 
         <!-- Candidate Applications Table (Smrikaam Workforce Careers) -->
-        <div v-if="workflowType === 'candidate_application'" class="overflow-x-auto">
+        <div
+          v-if="workflowType === 'candidate_application'"
+          class="overflow-x-auto"
+        >
           <table class="w-full text-left text-xs">
-            <thead class="border-b border-gray-100 bg-gray-50/50 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:border-surface-gray-7 dark:bg-surface-gray-9">
+            <thead
+              class="border-b border-gray-100 bg-gray-50/50 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:border-surface-gray-7 dark:bg-surface-gray-9"
+            >
               <tr>
                 <th class="px-4 py-3">{{ __('APPLICANT NAME') }}</th>
                 <th class="px-3 py-3">{{ __('EMAIL') }}</th>
@@ -180,19 +233,42 @@
                 class="cursor-pointer transition hover:bg-gray-50/60 dark:hover:bg-surface-gray-7/40"
                 @click="openApplicationDetail(app.name)"
               >
-                <td class="px-4 py-3 font-semibold text-gray-900 dark:text-ink-white">
+                <td
+                  class="px-4 py-3 font-semibold text-gray-900 dark:text-ink-white"
+                >
                   <div>{{ app.applicant_name }}</div>
-                  <div class="font-mono text-[10px] font-normal text-gray-400">{{ app.name }}</div>
+                  <div class="font-mono text-[10px] font-normal text-gray-400">
+                    {{ app.name }}
+                  </div>
                 </td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ app.email }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ app.phone }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ app.current_location }}</td>
-                <td class="px-3 py-3 font-medium text-gray-900 dark:text-ink-white">{{ app.preferred_job_function }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ app.preferred_industry }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ app.experience }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-4">{{ formatDate(app.submitted_on || app.creation) }}</td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ app.email }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ app.phone }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ app.current_location }}
+                </td>
+                <td
+                  class="px-3 py-3 font-medium text-gray-900 dark:text-ink-white"
+                >
+                  {{ app.preferred_job_function }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ app.preferred_industry }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ app.experience }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-4">
+                  {{ formatDate(app.submitted_on || app.creation) }}
+                </td>
                 <td class="px-3 py-3">
-                  <span class="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold" :class="statusBadgeClass(app.application_status)">
+                  <span
+                    class="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                    :class="statusBadgeClass(app.application_status)"
+                  >
                     {{ app.application_status }}
                   </span>
                 </td>
@@ -225,9 +301,14 @@
         </div>
 
         <!-- Talent Shortlist Enquiries Table (Smrikaam Workforce) -->
-        <div v-else-if="workflowType === 'talent_enquiry'" class="overflow-x-auto">
+        <div
+          v-else-if="workflowType === 'talent_enquiry'"
+          class="overflow-x-auto"
+        >
           <table class="w-full text-left text-xs">
-            <thead class="border-b border-gray-100 bg-gray-50/50 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:border-surface-gray-7 dark:bg-surface-gray-9">
+            <thead
+              class="border-b border-gray-100 bg-gray-50/50 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:border-surface-gray-7 dark:bg-surface-gray-9"
+            >
               <tr>
                 <th class="px-4 py-3">{{ __('CONTACT NAME') }}</th>
                 <th class="px-3 py-3">{{ __('COMPANY') }}</th>
@@ -248,19 +329,44 @@
                 class="cursor-pointer transition hover:bg-gray-50/60 dark:hover:bg-surface-gray-7/40"
                 @click="openBookingDetail(b.name)"
               >
-                <td class="px-4 py-3 font-semibold text-gray-900 dark:text-ink-white">
+                <td
+                  class="px-4 py-3 font-semibold text-gray-900 dark:text-ink-white"
+                >
                   <div>{{ b.customer_name }}</div>
-                  <div class="font-mono text-[10px] font-normal text-gray-400">{{ b.booking_reference || b.name }}</div>
+                  <div class="font-mono text-[10px] font-normal text-gray-400">
+                    {{ b.booking_reference || b.name }}
+                  </div>
                 </td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ b.company_name || '—' }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ b.email }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ b.phone || '—' }}</td>
-                <td class="px-3 py-3 font-medium text-gray-900 dark:text-ink-white">{{ b.hiring_requirement || b.interested_service || '—' }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ b.positions || '—' }}</td>
-                <td class="max-w-[180px] truncate px-3 py-3 text-gray-600 dark:text-ink-gray-4">{{ b.skills || '—' }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-4">{{ formatDate(b.submitted_at || b.creation) }}</td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ b.company_name || '—' }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ b.email }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ b.phone || '—' }}
+                </td>
+                <td
+                  class="px-3 py-3 font-medium text-gray-900 dark:text-ink-white"
+                >
+                  {{ b.hiring_requirement || b.interested_service || '—' }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ b.positions || '—' }}
+                </td>
+                <td
+                  class="max-w-[180px] truncate px-3 py-3 text-gray-600 dark:text-ink-gray-4"
+                >
+                  {{ b.skills || '—' }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-4">
+                  {{ formatDate(b.submitted_at || b.creation) }}
+                </td>
                 <td class="px-3 py-3">
-                  <span class="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold" :class="statusBadgeClass(b.booking_status)">
+                  <span
+                    class="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                    :class="statusBadgeClass(b.booking_status)"
+                  >
                     {{ b.booking_status }}
                   </span>
                 </td>
@@ -270,7 +376,13 @@
                     class="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-surface-gray-7"
                     @click="openBookingDetail(b.name)"
                   >
-                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg
+                      class="size-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
                       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                       <circle cx="12" cy="12" r="3" />
                     </svg>
@@ -279,7 +391,11 @@
               </tr>
               <tr v-if="!bookings.length">
                 <td colspan="10" class="py-8 text-center text-xs text-gray-400">
-                  {{ __('No talent shortlist enquiries found for this website source.') }}
+                  {{
+                    __(
+                      'No talent shortlist enquiries found for this website source.',
+                    )
+                  }}
                 </td>
               </tr>
             </tbody>
@@ -289,7 +405,9 @@
         <!-- Book a Call Table (Main Websites) -->
         <div v-else class="overflow-x-auto">
           <table class="w-full text-left text-xs">
-            <thead class="border-b border-gray-100 bg-gray-50/50 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:border-surface-gray-7 dark:bg-surface-gray-9">
+            <thead
+              class="border-b border-gray-100 bg-gray-50/50 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:border-surface-gray-7 dark:bg-surface-gray-9"
+            >
               <tr>
                 <th class="py-3 pl-4 pr-2">
                   <input type="checkbox" class="rounded border-gray-300" />
@@ -313,14 +431,31 @@
                 <td class="py-3 pl-4 pr-2">
                   <input type="checkbox" class="rounded border-gray-300" />
                 </td>
-                <td class="px-3 py-3 font-semibold text-gray-900 dark:text-ink-white">{{ b.customer_name }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ b.company_name || '—' }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ b.email }}</td>
-                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">{{ b.phone || '—' }}</td>
-                <td class="px-3 py-3 text-gray-700 dark:text-ink-gray-3">{{ b.appointment_date || '—' }}</td>
-                <td class="px-3 py-3 text-gray-700 dark:text-ink-gray-3">{{ b.appointment_time || '—' }}</td>
+                <td
+                  class="px-3 py-3 font-semibold text-gray-900 dark:text-ink-white"
+                >
+                  {{ b.customer_name }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ b.company_name || '—' }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ b.email }}
+                </td>
+                <td class="px-3 py-3 text-gray-600 dark:text-ink-gray-3">
+                  {{ b.phone || '—' }}
+                </td>
+                <td class="px-3 py-3 text-gray-700 dark:text-ink-gray-3">
+                  {{ b.appointment_date || '—' }}
+                </td>
+                <td class="px-3 py-3 text-gray-700 dark:text-ink-gray-3">
+                  {{ b.appointment_time || '—' }}
+                </td>
                 <td class="px-3 py-3">
-                  <span class="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold" :class="statusBadgeClass(b.booking_status)">
+                  <span
+                    class="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                    :class="statusBadgeClass(b.booking_status)"
+                  >
                     {{ b.booking_status }}
                   </span>
                 </td>
@@ -330,7 +465,13 @@
                     class="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-surface-gray-7"
                     @click="openBookingDetail(b.name)"
                   >
-                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg
+                      class="size-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
                       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                       <circle cx="12" cy="12" r="3" />
                     </svg>
@@ -347,14 +488,20 @@
         </div>
 
         <!-- Pagination -->
-        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 p-4 dark:border-surface-gray-7">
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 p-4 dark:border-surface-gray-7"
+        >
           <div class="flex items-center gap-2">
             <button
               v-for="size in [20, 50, 100]"
               :key="size"
               type="button"
               class="rounded-lg px-2.5 py-1 text-xs font-semibold transition"
-              :class="pageSize === size ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300' : 'text-gray-500 hover:bg-gray-100'"
+              :class="
+                pageSize === size
+                  ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
+                  : 'text-gray-500 hover:bg-gray-100'
+              "
               @click="changePageSize(size)"
             >
               {{ size }}
@@ -404,7 +551,8 @@ const selectedBookingId = ref('')
 const workflowType = computed(() => {
   if (source.value?.source_workflow) return source.value.source_workflow
   if (sourceId.value === 'src_smrikaam_workforce') return 'talent_enquiry'
-  if (sourceId.value === 'src_smrikaam_workforce_careers') return 'candidate_application'
+  if (sourceId.value === 'src_smrikaam_workforce_careers')
+    return 'candidate_application'
   return 'book_a_call'
 })
 
@@ -414,7 +562,10 @@ onMounted(() => {
 
 async function fetchData() {
   await fetchSource()
-  if (workflowType.value === 'candidate_application' && statusFilter.value === 'All') {
+  if (
+    workflowType.value === 'candidate_application' &&
+    statusFilter.value === 'All'
+  ) {
     statusFilter.value = 'all'
   }
   await fetchRecords()
@@ -424,7 +575,8 @@ async function fetchSource() {
   try {
     const res = await call('crm.api.booking_hub.get_booking_hub_summary')
     if (res && res.sources) {
-      source.value = res.sources.find((s) => s.source_id === sourceId.value) || null
+      source.value =
+        res.sources.find((s) => s.source_id === sourceId.value) || null
     }
   } catch (err) {
     console.error('Error fetching source:', err)
@@ -434,12 +586,16 @@ async function fetchSource() {
 async function fetchRecords() {
   if (workflowType.value === 'candidate_application') {
     try {
-      const res = await call('crm.api.candidate_application.get_candidate_applications', {
-        application_status: statusFilter.value === 'All' ? 'all' : statusFilter.value,
-        search: searchQuery.value,
-        page_length: pageSize.value,
-        start: 0,
-      })
+      const res = await call(
+        'crm.api.candidate_application.get_candidate_applications',
+        {
+          application_status:
+            statusFilter.value === 'All' ? 'all' : statusFilter.value,
+          search: searchQuery.value,
+          page_length: pageSize.value,
+          start: 0,
+        },
+      )
       applications.value = res?.items || []
       bookingsTotal.value = res?.total_count || 0
     } catch (err) {
@@ -452,7 +608,10 @@ async function fetchRecords() {
     const res = await call('crm.api.booking_hub.get_bookings', {
       source_id: workflowType.value === 'talent_enquiry' ? '' : sourceId.value,
       booking_status: statusFilter.value === 'All' ? 'all' : statusFilter.value,
-      submission_type: workflowType.value === 'talent_enquiry' ? 'Talent Shortlist Enquiry' : 'Book a Call',
+      submission_type:
+        workflowType.value === 'talent_enquiry'
+          ? 'Talent Shortlist Enquiry'
+          : 'Book a Call',
       search: searchQuery.value,
       page_length: pageSize.value,
       start: 0,
@@ -485,7 +644,10 @@ function openBookingDetail(id) {
 }
 
 function openApplicationDetail(id) {
-  router.push({ name: 'CandidateApplicationDetail', params: { applicationId: id } })
+  router.push({
+    name: 'CandidateApplicationDetail',
+    params: { applicationId: id },
+  })
 }
 
 function resumeUrl(appId, inline) {

@@ -1,11 +1,25 @@
 <template>
-  <div class="flex h-full flex-col overflow-y-auto bg-surface-white dark:bg-surface-gray-9">
+  <div
+    class="flex h-full flex-col overflow-y-auto bg-surface-white dark:bg-surface-gray-9"
+  >
     <!-- Header -->
-    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 px-6 py-4 dark:border-outline-gray-7">
+    <header
+      class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 px-6 py-4 dark:border-outline-gray-7"
+    >
       <div class="flex items-center gap-3.5">
-        <div class="flex size-11 items-center justify-center rounded-2xl border border-gray-200 bg-white text-gray-700 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8 dark:text-ink-white">
-          <svg class="size-5.5 text-gray-700 dark:text-ink-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <div
+          class="flex size-11 items-center justify-center rounded-2xl border border-gray-200 bg-white text-gray-700 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8 dark:text-ink-white"
+        >
+          <svg
+            class="size-5.5 text-gray-700 dark:text-ink-white"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path
+              d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+            />
             <polyline points="14 2 14 8 20 8" />
             <line x1="16" y1="13" x2="8" y2="13" />
             <line x1="16" y1="17" x2="8" y2="17" />
@@ -13,7 +27,9 @@
           </svg>
         </div>
         <div>
-          <h1 class="text-xl font-bold tracking-tight text-gray-900 dark:text-ink-white">
+          <h1
+            class="text-xl font-bold tracking-tight text-gray-900 dark:text-ink-white"
+          >
             {{ __('Candidate Applications') }}
           </h1>
           <p class="text-xs text-gray-500 dark:text-ink-gray-4">
@@ -29,7 +45,14 @@
           class="flex size-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm transition hover:bg-gray-50 dark:border-surface-gray-7 dark:bg-surface-gray-8 dark:text-ink-white dark:hover:bg-surface-gray-7 disabled:opacity-50"
           @click="fetchApplications"
         >
-          <svg class="size-4" :class="{ 'animate-spin': loading }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg
+            class="size-4"
+            :class="{ 'animate-spin': loading }"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
             <polyline points="23 4 23 10 17 10" />
             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
           </svg>
@@ -85,10 +108,16 @@
       </div>
 
       <!-- Table -->
-      <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8">
+      <div
+        class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8"
+      >
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200 text-left text-sm dark:divide-surface-gray-7">
-            <thead class="bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:bg-surface-gray-9 dark:text-ink-gray-4">
+          <table
+            class="min-w-full divide-y divide-gray-200 text-left text-sm dark:divide-surface-gray-7"
+          >
+            <thead
+              class="bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:bg-surface-gray-9 dark:text-ink-gray-4"
+            >
               <tr>
                 <th class="px-4 py-3">{{ __('Applicant Name') }}</th>
                 <th class="px-4 py-3">{{ __('Email') }}</th>
@@ -103,12 +132,18 @@
             </thead>
             <tbody class="divide-y divide-gray-100 dark:divide-surface-gray-7">
               <tr v-if="loading && !applications.length">
-                <td colspan="9" class="px-4 py-12 text-center text-sm text-gray-500">
+                <td
+                  colspan="9"
+                  class="px-4 py-12 text-center text-sm text-gray-500"
+                >
                   {{ __('Loading candidate applications...') }}
                 </td>
               </tr>
               <tr v-else-if="!applications.length">
-                <td colspan="9" class="px-4 py-12 text-center text-sm text-gray-500">
+                <td
+                  colspan="9"
+                  class="px-4 py-12 text-center text-sm text-gray-500"
+                >
                   {{ __('No candidate applications found.') }}
                 </td>
               </tr>
@@ -118,15 +153,29 @@
                 class="cursor-pointer transition hover:bg-gray-50 dark:hover:bg-surface-gray-7"
                 @click="openApplication(app.name)"
               >
-                <td class="px-4 py-3 font-semibold text-gray-900 dark:text-ink-white">
+                <td
+                  class="px-4 py-3 font-semibold text-gray-900 dark:text-ink-white"
+                >
                   <div>{{ app.applicant_name }}</div>
-                  <div class="font-mono text-xs font-normal text-gray-400">{{ app.name }}</div>
+                  <div class="font-mono text-xs font-normal text-gray-400">
+                    {{ app.name }}
+                  </div>
                 </td>
-                <td class="px-4 py-3 text-gray-700 dark:text-ink-gray-3">{{ app.email }}</td>
-                <td class="px-4 py-3 text-gray-700 dark:text-ink-gray-3">{{ app.phone }}</td>
-                <td class="px-4 py-3 text-gray-700 dark:text-ink-gray-3">{{ app.preferred_job_function }}</td>
-                <td class="px-4 py-3 text-gray-700 dark:text-ink-gray-3">{{ app.preferred_industry }}</td>
-                <td class="px-4 py-3 text-gray-700 dark:text-ink-gray-3">{{ app.experience }}</td>
+                <td class="px-4 py-3 text-gray-700 dark:text-ink-gray-3">
+                  {{ app.email }}
+                </td>
+                <td class="px-4 py-3 text-gray-700 dark:text-ink-gray-3">
+                  {{ app.phone }}
+                </td>
+                <td class="px-4 py-3 text-gray-700 dark:text-ink-gray-3">
+                  {{ app.preferred_job_function }}
+                </td>
+                <td class="px-4 py-3 text-gray-700 dark:text-ink-gray-3">
+                  {{ app.preferred_industry }}
+                </td>
+                <td class="px-4 py-3 text-gray-700 dark:text-ink-gray-3">
+                  {{ app.experience }}
+                </td>
                 <td class="px-4 py-3">
                   <span
                     class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
@@ -135,10 +184,14 @@
                     {{ app.application_status }}
                   </span>
                 </td>
-                <td class="px-4 py-3 text-xs text-gray-600 dark:text-ink-gray-4">
+                <td
+                  class="px-4 py-3 text-xs text-gray-600 dark:text-ink-gray-4"
+                >
                   {{ formatDate(app.submitted_on || app.creation) }}
                 </td>
-                <td class="px-4 py-3 text-xs text-gray-600 dark:text-ink-gray-4">
+                <td
+                  class="px-4 py-3 text-xs text-gray-600 dark:text-ink-gray-4"
+                >
                   {{ app.source_website || '—' }}
                 </td>
               </tr>
@@ -152,7 +205,13 @@
           class="flex items-center justify-between border-t border-gray-100 px-4 py-3 text-xs text-gray-600 dark:border-surface-gray-7 dark:text-ink-gray-4"
         >
           <div>
-            {{ __('Showing {0} to {1} of {2}', [start + 1, Math.min(start + pageLength, totalCount), totalCount]) }}
+            {{
+              __('Showing {0} to {1} of {2}', [
+                start + 1,
+                Math.min(start + pageLength, totalCount),
+                totalCount,
+              ])
+            }}
           </div>
           <div class="flex items-center gap-2">
             <button
@@ -205,12 +264,36 @@ const statusCounts = ref({
 
 const statusTabs = computed(() => [
   { label: 'All', value: 'all', count: statusCounts.value.total || 0 },
-  { label: 'Applied', value: 'Applied', count: statusCounts.value.Applied || 0 },
-  { label: 'Shortlisted', value: 'Shortlisted', count: statusCounts.value.Shortlisted || 0 },
-  { label: 'Under Review', value: 'Under Review', count: statusCounts.value['Under Review'] || 0 },
-  { label: 'Interview', value: 'Interview', count: statusCounts.value.Interview || 0 },
-  { label: 'Selected', value: 'Selected', count: statusCounts.value.Selected || 0 },
-  { label: 'Rejected', value: 'Rejected', count: statusCounts.value.Rejected || 0 },
+  {
+    label: 'Applied',
+    value: 'Applied',
+    count: statusCounts.value.Applied || 0,
+  },
+  {
+    label: 'Shortlisted',
+    value: 'Shortlisted',
+    count: statusCounts.value.Shortlisted || 0,
+  },
+  {
+    label: 'Under Review',
+    value: 'Under Review',
+    count: statusCounts.value['Under Review'] || 0,
+  },
+  {
+    label: 'Interview',
+    value: 'Interview',
+    count: statusCounts.value.Interview || 0,
+  },
+  {
+    label: 'Selected',
+    value: 'Selected',
+    count: statusCounts.value.Selected || 0,
+  },
+  {
+    label: 'Rejected',
+    value: 'Rejected',
+    count: statusCounts.value.Rejected || 0,
+  },
 ])
 
 let searchTimer = null
@@ -248,20 +331,26 @@ function nextPage() {
 }
 
 function openApplication(id) {
-  router.push({ name: 'CandidateApplicationDetail', params: { applicationId: id } })
+  router.push({
+    name: 'CandidateApplicationDetail',
+    params: { applicationId: id },
+  })
 }
 
 async function fetchApplications() {
   loading.value = true
   try {
-    const res = await call('crm.api.candidate_application.get_candidate_applications', {
-      application_status: selectedStatus.value,
-      search: searchQuery.value,
-      start: start.value,
-      page_length: pageLength.value,
-      sort_by: 'submitted_on',
-      sort_order: sortOrder.value,
-    })
+    const res = await call(
+      'crm.api.candidate_application.get_candidate_applications',
+      {
+        application_status: selectedStatus.value,
+        search: searchQuery.value,
+        start: start.value,
+        page_length: pageLength.value,
+        sort_by: 'submitted_on',
+        sort_order: sortOrder.value,
+      },
+    )
     applications.value = res?.items || []
     totalCount.value = res?.total_count || 0
     if (res?.status_counts) {

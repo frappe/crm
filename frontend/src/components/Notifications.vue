@@ -55,10 +55,7 @@
             @click="activeTab = 'unread'"
           >
             {{ __('Unread') }}
-            <span
-              v-if="unreadCountNumber"
-              class="ml-1 text-xs text-ink-gray-5"
-            >
+            <span v-if="unreadCountNumber" class="ml-1 text-xs text-ink-gray-5">
               ({{ unreadCountNumber }})
             </span>
           </button>

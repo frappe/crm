@@ -10,7 +10,9 @@
     <template #right-header>
       <!-- Task Status Selector -->
       <div v-if="taskData" class="flex items-center gap-2">
-        <span class="text-xs font-medium text-ink-gray-5">{{ __('Task Status:') }}</span>
+        <span class="text-xs font-medium text-ink-gray-5">{{
+          __('Task Status:')
+        }}</span>
         <select
           :value="taskData.status || 'To Do'"
           class="rounded-md border px-2.5 py-1 text-xs font-semibold focus:outline-none cursor-pointer transition-colors"
@@ -35,7 +37,9 @@
         variant="solid"
         class="!bg-[#18202f] !text-white hover:!bg-[#253248] shadow-xs"
         :label="isAlreadyConverted ? __('View Lead') : __('Convert to Lead')"
-        :iconLeft="isAlreadyConverted ? 'lucide-arrow-up-right' : 'lucide-user-check'"
+        :iconLeft="
+          isAlreadyConverted ? 'lucide-arrow-up-right' : 'lucide-user-check'
+        "
         :loading="isConverting"
         :disabled="isConverting"
         @click="handleConvertToLead"
@@ -44,13 +48,22 @@
   </LayoutHeader>
 
   <!-- 3-Column Page Layout Matching Reference Image -->
-  <div v-if="contact.doc" class="flex h-[calc(100vh-50px)] overflow-hidden bg-surface-gray-1 dark:bg-surface-gray-9">
+  <div
+    v-if="contact.doc"
+    class="flex h-[calc(100vh-50px)] overflow-hidden bg-surface-gray-1 dark:bg-surface-gray-9"
+  >
     <!-- LEFT COLUMN: Profile, Contact Info, Details (Width ~330px) -->
-    <div class="w-[330px] shrink-0 border-r border-outline-gray-2 bg-surface-base p-4 overflow-y-auto space-y-3.5 dark:border-outline-gray-7 dark:bg-surface-gray-9">
+    <div
+      class="w-[330px] shrink-0 border-r border-outline-gray-2 bg-surface-base p-4 overflow-y-auto space-y-3.5 dark:border-outline-gray-7 dark:bg-surface-gray-9"
+    >
       <!-- 1. Prospect Profile Card -->
-      <div class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-3 dark:border-outline-gray-7 dark:bg-surface-gray-8">
+      <div
+        class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-3 dark:border-outline-gray-7 dark:bg-surface-gray-8"
+      >
         <div class="flex items-center gap-3">
-          <div class="size-12 rounded-full overflow-hidden bg-surface-gray-3 flex items-center justify-center text-lg font-bold text-ink-gray-8 uppercase dark:bg-surface-gray-7 dark:text-ink-white shrink-0 shadow-2xs border border-outline-gray-2 dark:border-outline-gray-7">
+          <div
+            class="size-12 rounded-full overflow-hidden bg-surface-gray-3 flex items-center justify-center text-lg font-bold text-ink-gray-8 uppercase dark:bg-surface-gray-7 dark:text-ink-white shrink-0 shadow-2xs border border-outline-gray-2 dark:border-outline-gray-7"
+          >
             <img
               v-if="prospectCountryIso && !flagLoadError"
               :src="`https://flagcdn.com/w80/${prospectCountryIso}.png`"
@@ -64,20 +77,35 @@
             </span>
           </div>
           <div class="min-w-0 flex-1">
-            <h2 class="truncate text-base font-bold text-ink-gray-9 dark:text-ink-white leading-tight" :title="contact.doc.full_name">
+            <h2
+              class="truncate text-base font-bold text-ink-gray-9 dark:text-ink-white leading-tight"
+              :title="contact.doc.full_name"
+            >
               {{ contact.doc.full_name }}
             </h2>
-            <p v-if="contact.doc.company_name" class="truncate text-xs text-ink-gray-5 dark:text-ink-gray-4 mt-0.5" :title="contact.doc.company_name">
+            <p
+              v-if="contact.doc.company_name"
+              class="truncate text-xs text-ink-gray-5 dark:text-ink-gray-4 mt-0.5"
+              :title="contact.doc.company_name"
+            >
               {{ contact.doc.company_name }}
             </p>
           </div>
         </div>
 
         <!-- Social Icons Row -->
-        <div class="flex items-center justify-between pt-1 border-t border-outline-gray-1 dark:border-outline-gray-7">
+        <div
+          class="flex items-center justify-between pt-1 border-t border-outline-gray-1 dark:border-outline-gray-7"
+        >
           <div class="flex items-center gap-2">
             <!-- LinkedIn -->
-            <Tooltip :text="contact.doc?.custom_linkedin ? __('Open LinkedIn Profile') : __('LinkedIn URL not set')">
+            <Tooltip
+              :text="
+                contact.doc?.custom_linkedin
+                  ? __('Open LinkedIn Profile')
+                  : __('LinkedIn URL not set')
+              "
+            >
               <button
                 type="button"
                 class="flex size-7 items-center justify-center rounded-md border transition-all"
@@ -87,14 +115,23 @@
                     : 'border-outline-gray-2 bg-surface-gray-1 text-ink-gray-4 opacity-50 cursor-not-allowed',
                 ]"
                 :disabled="!contact.doc?.custom_linkedin"
-                @click="contact.doc?.custom_linkedin && openExternalUrl(contact.doc.custom_linkedin)"
+                @click="
+                  contact.doc?.custom_linkedin &&
+                    openExternalUrl(contact.doc.custom_linkedin)
+                "
               >
                 <LinkedInIcon class="size-3.5" />
               </button>
             </Tooltip>
 
             <!-- Website / Globe -->
-            <Tooltip :text="contact.doc?.custom_website ? __('Open Website') : __('Website URL not set')">
+            <Tooltip
+              :text="
+                contact.doc?.custom_website
+                  ? __('Open Website')
+                  : __('Website URL not set')
+              "
+            >
               <button
                 type="button"
                 class="flex size-7 items-center justify-center rounded-md border transition-all"
@@ -104,14 +141,23 @@
                     : 'border-outline-gray-2 bg-surface-gray-1 text-ink-gray-4 opacity-50 cursor-not-allowed',
                 ]"
                 :disabled="!contact.doc?.custom_website"
-                @click="contact.doc?.custom_website && openExternalUrl(contact.doc.custom_website)"
+                @click="
+                  contact.doc?.custom_website &&
+                    openExternalUrl(contact.doc.custom_website)
+                "
               >
                 <WebsiteIcon class="size-3.5" />
               </button>
             </Tooltip>
 
             <!-- Upwork -->
-            <Tooltip :text="contact.doc?.custom_upwork ? __('Open Upwork Profile') : __('Upwork URL not set')">
+            <Tooltip
+              :text="
+                contact.doc?.custom_upwork
+                  ? __('Open Upwork Profile')
+                  : __('Upwork URL not set')
+              "
+            >
               <button
                 type="button"
                 class="flex size-7 items-center justify-center rounded-md border transition-all"
@@ -121,7 +167,10 @@
                     : 'border-outline-gray-2 bg-surface-gray-1 text-ink-gray-4 opacity-50 cursor-not-allowed',
                 ]"
                 :disabled="!contact.doc?.custom_upwork"
-                @click="contact.doc?.custom_upwork && openExternalUrl(contact.doc.custom_upwork)"
+                @click="
+                  contact.doc?.custom_upwork &&
+                    openExternalUrl(contact.doc.custom_upwork)
+                "
               >
                 <UpworkIcon class="size-3.5" />
               </button>
@@ -141,23 +190,38 @@
         </div>
 
         <!-- Dynamic Greeting & Local Time Row -->
-        <div class="flex items-center gap-1.5 text-xs text-ink-gray-6 bg-surface-gray-1 px-2.5 py-1.5 rounded-lg dark:bg-surface-gray-7 dark:text-ink-gray-3">
+        <div
+          class="flex items-center gap-1.5 text-xs text-ink-gray-6 bg-surface-gray-1 px-2.5 py-1.5 rounded-lg dark:bg-surface-gray-7 dark:text-ink-gray-3"
+        >
           <span class="lucide-clock size-3.5 text-ink-gray-5 shrink-0" />
           <span class="truncate">{{ prospectLocalTime.display }}</span>
         </div>
       </div>
 
       <!-- 2. Contact Info Card -->
-      <div class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-3 dark:border-outline-gray-7 dark:bg-surface-gray-8">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-ink-gray-9 dark:text-ink-white">{{ __('Contact Info') }}</h3>
+      <div
+        class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-3 dark:border-outline-gray-7 dark:bg-surface-gray-8"
+      >
+        <h3
+          class="text-xs font-bold uppercase tracking-wider text-ink-gray-9 dark:text-ink-white"
+        >
+          {{ __('Contact Info') }}
+        </h3>
 
         <!-- Primary Phone -->
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="lucide-phone size-4 text-ink-gray-5 shrink-0" />
             <div class="min-w-0">
-              <div class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4">{{ __('Primary Number') }}</div>
-              <div class="text-xs font-medium text-ink-gray-9 dark:text-ink-white truncate" :title="primaryPhone">
+              <div
+                class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4"
+              >
+                {{ __('Primary Number') }}
+              </div>
+              <div
+                class="text-xs font-medium text-ink-gray-9 dark:text-ink-white truncate"
+                :title="primaryPhone"
+              >
                 {{ primaryPhone || '—' }}
               </div>
             </div>
@@ -189,8 +253,15 @@
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="lucide-phone size-4 text-ink-gray-5 shrink-0" />
             <div class="min-w-0">
-              <div class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4">{{ __('Secondary Number') }}</div>
-              <div class="text-xs font-medium text-ink-gray-9 dark:text-ink-white truncate" :title="secondaryPhone">
+              <div
+                class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4"
+              >
+                {{ __('Secondary Number') }}
+              </div>
+              <div
+                class="text-xs font-medium text-ink-gray-9 dark:text-ink-white truncate"
+                :title="secondaryPhone"
+              >
                 {{ secondaryPhone || '—' }}
               </div>
             </div>
@@ -222,8 +293,15 @@
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="lucide-mail size-4 text-ink-gray-5 shrink-0" />
             <div class="min-w-0">
-              <div class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4">{{ __('Primary Email') }}</div>
-              <div class="text-xs font-medium text-ink-gray-9 dark:text-ink-white truncate" :title="primaryEmail">
+              <div
+                class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4"
+              >
+                {{ __('Primary Email') }}
+              </div>
+              <div
+                class="text-xs font-medium text-ink-gray-9 dark:text-ink-white truncate"
+                :title="primaryEmail"
+              >
                 {{ primaryEmail || '—' }}
               </div>
             </div>
@@ -246,8 +324,15 @@
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="lucide-mail size-4 text-ink-gray-5 shrink-0" />
             <div class="min-w-0">
-              <div class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4">{{ __('Secondary Email') }}</div>
-              <div class="text-xs font-medium text-ink-gray-9 dark:text-ink-white truncate" :title="secondaryEmail">
+              <div
+                class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4"
+              >
+                {{ __('Secondary Email') }}
+              </div>
+              <div
+                class="text-xs font-medium text-ink-gray-9 dark:text-ink-white truncate"
+                :title="secondaryEmail"
+              >
                 {{ secondaryEmail || '—' }}
               </div>
             </div>
@@ -269,9 +354,20 @@
         <div class="flex items-center gap-2.5">
           <span class="lucide-map-pin size-4 text-ink-gray-5 shrink-0" />
           <div>
-            <div class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4">{{ __('Country') }}</div>
-            <div class="text-xs font-medium text-ink-gray-9 dark:text-ink-white">
-              {{ contact.doc.country || contact.doc.custom_country || taskData?.country || '—' }}
+            <div
+              class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4"
+            >
+              {{ __('Country') }}
+            </div>
+            <div
+              class="text-xs font-medium text-ink-gray-9 dark:text-ink-white"
+            >
+              {{
+                contact.doc.country ||
+                contact.doc.custom_country ||
+                taskData?.country ||
+                '—'
+              }}
             </div>
           </div>
         </div>
@@ -280,8 +376,14 @@
         <div class="flex items-center gap-2.5">
           <span class="lucide-clock size-4 text-ink-gray-5 shrink-0" />
           <div>
-            <div class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4">{{ __('Timezone') }}</div>
-            <div class="text-xs font-medium text-ink-gray-9 dark:text-ink-white">
+            <div
+              class="text-[10px] font-semibold uppercase tracking-wider text-ink-gray-4"
+            >
+              {{ __('Timezone') }}
+            </div>
+            <div
+              class="text-xs font-medium text-ink-gray-9 dark:text-ink-white"
+            >
               {{ prospectTimezoneDisplay }}
             </div>
           </div>
@@ -297,10 +399,19 @@
             <div class="flex items-center gap-1.5">
               <span class="size-2 rounded-full bg-emerald-400 animate-pulse" />
               <span class="font-semibold text-slate-200">
-                {{ callState.status === 'initiating' ? __('Connecting...') : callState.status === 'ringing' ? __('Ringing...') : __('On Call') }}
+                {{
+                  callState.status === 'initiating'
+                    ? __('Connecting...')
+                    : callState.status === 'ringing'
+                      ? __('Ringing...')
+                      : __('On Call')
+                }}
               </span>
             </div>
-            <span v-if="callState.onCall" class="font-mono text-emerald-400 text-xs font-semibold">
+            <span
+              v-if="callState.onCall"
+              class="font-mono text-emerald-400 text-xs font-semibold"
+            >
               {{ callState.duration || '00:00:00' }}
             </span>
           </div>
@@ -317,7 +428,11 @@
               v-if="callState.onCall"
               type="button"
               class="flex size-8 items-center justify-center rounded-full transition-colors cursor-pointer"
-              :class="callState.muted ? 'bg-red-600 text-white' : 'bg-slate-700/80 text-slate-200 hover:bg-slate-600'"
+              :class="
+                callState.muted
+                  ? 'bg-red-600 text-white'
+                  : 'bg-slate-700/80 text-slate-200 hover:bg-slate-600'
+              "
               :title="callState.muted ? __('Unmute') : __('Mute')"
               @click="toggleMute"
             >
@@ -330,7 +445,11 @@
               v-if="callState.onCall"
               type="button"
               class="flex size-8 items-center justify-center rounded-full transition-colors cursor-pointer"
-              :class="showDetailKeypad ? 'bg-slate-500 text-white' : 'bg-slate-700/80 text-slate-200 hover:bg-slate-600'"
+              :class="
+                showDetailKeypad
+                  ? 'bg-slate-500 text-white'
+                  : 'bg-slate-700/80 text-slate-200 hover:bg-slate-600'
+              "
               :title="__('Keypad')"
               @click="showDetailKeypad = !showDetailKeypad"
             >
@@ -352,11 +471,17 @@
             <button
               type="button"
               class="flex items-center justify-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer ml-auto"
-              :class="callState.onCall ? 'bg-red-600 hover:bg-red-700' : 'bg-red-600/80 hover:bg-red-700'"
+              :class="
+                callState.onCall
+                  ? 'bg-red-600 hover:bg-red-700'
+                  : 'bg-red-600/80 hover:bg-red-700'
+              "
               @click="endCall"
             >
               <PhoneIcon class="size-3.5 rotate-[135deg]" />
-              <span>{{ callState.onCall ? __('End Call') : __('Cancel') }}</span>
+              <span>{{
+                callState.onCall ? __('End Call') : __('Cancel')
+              }}</span>
             </button>
           </div>
 
@@ -377,10 +502,7 @@
           </div>
 
           <!-- Inline Notes (Collapsible) -->
-          <div
-            v-if="callState.onCall && showDetailNotes"
-            class="pt-1.5"
-          >
+          <div v-if="callState.onCall && showDetailNotes" class="pt-1.5">
             <textarea
               v-model="detailCallNotes"
               rows="3"
@@ -406,12 +528,21 @@
       </div>
 
       <!-- 3. Details Card -->
-      <div class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-2.5 dark:border-outline-gray-7 dark:bg-surface-gray-8">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-ink-gray-9 dark:text-ink-white mb-2">{{ __('Details') }}</h3>
+      <div
+        class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-2.5 dark:border-outline-gray-7 dark:bg-surface-gray-8"
+      >
+        <h3
+          class="text-xs font-bold uppercase tracking-wider text-ink-gray-9 dark:text-ink-white mb-2"
+        >
+          {{ __('Details') }}
+        </h3>
 
         <div class="flex items-center justify-between text-xs">
           <span class="text-ink-gray-5">{{ __('Designation') }}</span>
-          <span class="font-medium text-ink-gray-9 dark:text-ink-white text-right max-w-[60%] truncate" :title="contact.doc.designation">
+          <span
+            class="font-medium text-ink-gray-9 dark:text-ink-white text-right max-w-[60%] truncate"
+            :title="contact.doc.designation"
+          >
             {{ contact.doc.designation || '—' }}
           </span>
         </div>
@@ -425,7 +556,9 @@
 
         <div class="flex items-center justify-between text-xs">
           <span class="text-ink-gray-5">{{ __('Status') }}</span>
-          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+          <span
+            class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800"
+          >
             {{ taskData?.status || 'Contacted' }}
           </span>
         </div>
@@ -454,7 +587,9 @@
     </div>
 
     <!-- CENTER COLUMN: Activity Feed & Tabs (flex-1) -->
-    <div class="flex-1 min-w-0 flex flex-col bg-surface-white border-r border-outline-gray-2 overflow-hidden dark:bg-surface-gray-8 dark:border-outline-gray-7">
+    <div
+      class="flex-1 min-w-0 flex flex-col bg-surface-white border-r border-outline-gray-2 overflow-hidden dark:bg-surface-gray-8 dark:border-outline-gray-7"
+    >
       <ContactActivities
         ref="contactActivitiesRef"
         :contact="contact.doc"
@@ -470,60 +605,101 @@
     </div>
 
     <!-- RIGHT COLUMN: Team on this contact, Related Organization, Other People (Width ~290px) -->
-    <div class="w-[290px] shrink-0 bg-surface-base p-4 overflow-y-auto space-y-3.5 dark:bg-surface-gray-9">
+    <div
+      class="w-[290px] shrink-0 bg-surface-base p-4 overflow-y-auto space-y-3.5 dark:bg-surface-gray-9"
+    >
       <!-- 1. Team on this Contact Card -->
-      <div class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-3 dark:border-outline-gray-7 dark:bg-surface-gray-8">
-        <h3 class="text-[11px] font-bold uppercase tracking-wider text-ink-gray-5 dark:text-ink-gray-4">
+      <div
+        class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-3 dark:border-outline-gray-7 dark:bg-surface-gray-8"
+      >
+        <h3
+          class="text-[11px] font-bold uppercase tracking-wider text-ink-gray-5 dark:text-ink-gray-4"
+        >
           {{ __('Team on this contact') }}
         </h3>
 
         <!-- Lead Owner -->
         <div class="flex items-center gap-3">
-          <div class="size-8 rounded-full bg-violet-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
+          <div
+            class="size-8 rounded-full bg-violet-600 text-white flex items-center justify-center text-xs font-bold shrink-0"
+          >
             {{ getInitials(leadOwnerName) }}
           </div>
           <div class="min-w-0">
-            <div class="text-xs font-bold text-ink-gray-9 dark:text-ink-white truncate">{{ leadOwnerName }}</div>
-            <div class="text-[11px] text-ink-gray-5">{{ __('Lead owner') }}</div>
+            <div
+              class="text-xs font-bold text-ink-gray-9 dark:text-ink-white truncate"
+            >
+              {{ leadOwnerName }}
+            </div>
+            <div class="text-[11px] text-ink-gray-5">
+              {{ __('Lead owner') }}
+            </div>
           </div>
         </div>
 
         <!-- Assigned By -->
         <div class="flex items-center gap-3">
-          <div class="size-8 rounded-full bg-surface-gray-4 text-ink-gray-7 flex items-center justify-center text-xs font-bold dark:bg-surface-gray-7 dark:text-ink-gray-2 shrink-0">
+          <div
+            class="size-8 rounded-full bg-surface-gray-4 text-ink-gray-7 flex items-center justify-center text-xs font-bold dark:bg-surface-gray-7 dark:text-ink-gray-2 shrink-0"
+          >
             {{ getInitials(assignedByName) }}
           </div>
           <div class="min-w-0">
-            <div class="text-xs font-bold text-ink-gray-9 dark:text-ink-white truncate">{{ assignedByName }}</div>
-            <div class="text-[11px] text-ink-gray-5">{{ __('Assigned by') }}</div>
+            <div
+              class="text-xs font-bold text-ink-gray-9 dark:text-ink-white truncate"
+            >
+              {{ assignedByName }}
+            </div>
+            <div class="text-[11px] text-ink-gray-5">
+              {{ __('Assigned by') }}
+            </div>
           </div>
         </div>
       </div>
 
       <!-- 2. Related Organization Card -->
-      <div class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-2 dark:border-outline-gray-7 dark:bg-surface-gray-8">
-        <h3 class="text-[11px] font-bold uppercase tracking-wider text-ink-gray-5 dark:text-ink-gray-4">
+      <div
+        class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-2 dark:border-outline-gray-7 dark:bg-surface-gray-8"
+      >
+        <h3
+          class="text-[11px] font-bold uppercase tracking-wider text-ink-gray-5 dark:text-ink-gray-4"
+        >
           {{ __('Related Organization') }}
         </h3>
 
         <div class="flex items-center gap-3 pt-1">
-          <div class="size-8 rounded-lg bg-surface-gray-2 flex items-center justify-center text-ink-gray-6 border border-outline-gray-2 dark:bg-surface-gray-7 dark:border-outline-gray-6 dark:text-ink-gray-3 shrink-0">
+          <div
+            class="size-8 rounded-lg bg-surface-gray-2 flex items-center justify-center text-ink-gray-6 border border-outline-gray-2 dark:bg-surface-gray-7 dark:border-outline-gray-6 dark:text-ink-gray-3 shrink-0"
+          >
             <span class="lucide-building-2 size-4" />
           </div>
           <div class="min-w-0">
-            <div class="text-xs font-bold text-ink-gray-9 dark:text-ink-white truncate" :title="contact.doc.company_name">
+            <div
+              class="text-xs font-bold text-ink-gray-9 dark:text-ink-white truncate"
+              :title="contact.doc.company_name"
+            >
               {{ contact.doc.company_name || 'Smrikaam Technologies' }}
             </div>
-            <div class="text-[11px] text-ink-gray-5">{{ __('Organisation') }}</div>
+            <div class="text-[11px] text-ink-gray-5">
+              {{ __('Organisation') }}
+            </div>
           </div>
         </div>
       </div>
 
       <!-- 3. Other People at Company Card -->
-      <div class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-3 dark:border-outline-gray-7 dark:bg-surface-gray-8">
-        <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-gray-5 dark:text-ink-gray-4">
+      <div
+        class="rounded-xl border border-outline-gray-2 bg-surface-white p-4 shadow-2xs space-y-3 dark:border-outline-gray-7 dark:bg-surface-gray-8"
+      >
+        <div
+          class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-gray-5 dark:text-ink-gray-4"
+        >
           <span class="lucide-users size-3.5 shrink-0" />
-          <span class="truncate">{{ __('Other people at {0}', [contact.doc.company_name || 'Organization']) }}</span>
+          <span class="truncate">{{
+            __('Other people at {0}', [
+              contact.doc.company_name || 'Organization',
+            ])
+          }}</span>
         </div>
 
         <div class="space-y-2.5">
@@ -539,7 +715,9 @@
               {{ getInitials(colleague.full_name) }}
             </div>
             <div class="min-w-0">
-              <div class="text-xs font-bold text-ink-gray-9 dark:text-ink-white truncate">
+              <div
+                class="text-xs font-bold text-ink-gray-9 dark:text-ink-white truncate"
+              >
                 {{ colleague.full_name }}
               </div>
               <div class="text-[11px] text-ink-gray-5 truncate">
@@ -552,15 +730,25 @@
     </div>
   </div>
 
-  <div v-else-if="contact.loading" class="flex h-full w-full items-center justify-center">
+  <div
+    v-else-if="contact.loading"
+    class="flex h-full w-full items-center justify-center"
+  >
     <LoadingIndicator class="w-8 h-8 text-ink-gray-5" />
   </div>
   <ErrorPage
     v-else-if="errorTitle || contact.error"
     :errorTitle="errorTitle || __('Error Occurred')"
-    :errorMessage="errorMessage || contact.error?.messages?.[0] || __('Could not load prospect details.')"
+    :errorMessage="
+      errorMessage ||
+      contact.error?.messages?.[0] ||
+      __('Could not load prospect details.')
+    "
   />
-  <div v-else class="flex h-full w-full items-center justify-center text-ink-gray-5 text-sm">
+  <div
+    v-else
+    class="flex h-full w-full items-center justify-center text-ink-gray-5 text-sm"
+  >
     <LoadingIndicator class="w-6 h-6 mr-2 text-ink-gray-5" />
     <span>{{ __('Loading prospect...') }}</span>
   </div>
@@ -574,12 +762,16 @@
   <!-- Edit Social Links Modal -->
   <Dialog v-model:open="showSocialModal" :size="'sm'">
     <template #title>
-      <div class="text-base font-semibold text-ink-gray-9">{{ __('Edit Social Links') }}</div>
+      <div class="text-base font-semibold text-ink-gray-9">
+        {{ __('Edit Social Links') }}
+      </div>
     </template>
     <template #default>
       <div class="space-y-3.5 py-1">
         <div>
-          <label class="block text-xs font-medium text-ink-gray-7 mb-1">{{ __('LinkedIn Profile URL') }}</label>
+          <label class="block text-xs font-medium text-ink-gray-7 mb-1">{{
+            __('LinkedIn Profile URL')
+          }}</label>
           <input
             v-model="socialForm.linkedin"
             type="url"
@@ -588,7 +780,9 @@
           />
         </div>
         <div>
-          <label class="block text-xs font-medium text-ink-gray-7 mb-1">{{ __('Upwork Profile URL') }}</label>
+          <label class="block text-xs font-medium text-ink-gray-7 mb-1">{{
+            __('Upwork Profile URL')
+          }}</label>
           <input
             v-model="socialForm.upwork"
             type="url"
@@ -597,7 +791,9 @@
           />
         </div>
         <div>
-          <label class="block text-xs font-medium text-ink-gray-7 mb-1">{{ __('Website URL') }}</label>
+          <label class="block text-xs font-medium text-ink-gray-7 mb-1">{{
+            __('Website URL')
+          }}</label>
           <input
             v-model="socialForm.website"
             type="url"
@@ -609,8 +805,17 @@
     </template>
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="subtle" :label="__('Cancel')" @click="showSocialModal = false" />
-        <Button variant="solid" :label="__('Save Links')" :loading="savingSocial" @click="saveSocialLinks" />
+        <Button
+          variant="subtle"
+          :label="__('Cancel')"
+          @click="showSocialModal = false"
+        />
+        <Button
+          variant="solid"
+          :label="__('Save Links')"
+          :loading="savingSocial"
+          @click="saveSocialLinks"
+        />
       </div>
     </template>
   </Dialog>
@@ -726,7 +931,9 @@ if (props.taskId) {
     if (cached) {
       taskData.value = JSON.parse(cached)
     }
-  } catch (e) {}
+  } catch (e) {
+    /* ignore */
+  }
 }
 
 const {
@@ -857,7 +1064,9 @@ async function changeTaskStatus(newStatus) {
     taskData.value.status = newStatus
     toast.success(__('Task status updated to {0}', [newStatus]))
   } catch (err) {
-    toast.error(err.messages?.[0] || err.message || __('Failed to update status'))
+    toast.error(
+      err.messages?.[0] || err.message || __('Failed to update status'),
+    )
   }
 }
 
@@ -928,14 +1137,25 @@ async function handleConvertToLead() {
         contact.doc.custom_converted_lead = res.lead_name
       }
       if (res.already_converted) {
-        toast.info(res.message || __('This prospect is already converted to Lead {0}.', [res.lead_name]))
+        toast.info(
+          res.message ||
+            __('This prospect is already converted to Lead {0}.', [
+              res.lead_name,
+            ]),
+        )
       } else {
-        toast.success(res.message || __('Prospect converted to Lead successfully.'))
+        toast.success(
+          res.message || __('Prospect converted to Lead successfully.'),
+        )
       }
       router.push({ name: 'Lead', params: { leadId: res.lead_name } })
     }
   } catch (err) {
-    toast.error(err.messages?.[0] || err.message || __('Failed to convert prospect to Lead.'))
+    toast.error(
+      err.messages?.[0] ||
+        err.message ||
+        __('Failed to convert prospect to Lead.'),
+    )
   } finally {
     isConverting.value = false
   }
@@ -943,28 +1163,44 @@ async function handleConvertToLead() {
 
 function openExternalUrl(url) {
   if (!url) return
-  const fullUrl = url.startsWith('http://') || url.startsWith('https://') ? url : `https://${url}`
+  const fullUrl =
+    url.startsWith('http://') || url.startsWith('https://')
+      ? url
+      : `https://${url}`
   window.open(fullUrl, '_blank')
 }
 
 function copyToClipboard(val, label = 'Text') {
   if (!val || val === '—') return
-  navigator.clipboard.writeText(val).then(() => {
-    toast.success(__('{0} copied to clipboard', [label]))
-  }).catch(() => {
-    toast.error(__('Failed to copy to clipboard'))
-  })
+  navigator.clipboard
+    .writeText(val)
+    .then(() => {
+      toast.success(__('{0} copied to clipboard', [label]))
+    })
+    .catch(() => {
+      toast.error(__('Failed to copy to clipboard'))
+    })
 }
 
 // Phone & Email Getters
 const primaryPhone = computed(() => contact.doc?.mobile_no || '')
-const secondaryPhone = computed(() => contact.doc?.phone || contact.doc?.custom_secondary_phone || '')
+const secondaryPhone = computed(
+  () => contact.doc?.phone || contact.doc?.custom_secondary_phone || '',
+)
 const primaryEmail = computed(() => contact.doc?.email_id || '')
-const secondaryEmail = computed(() => contact.doc?.custom_secondary_email || contact.doc?.alternate_email || '')
+const secondaryEmail = computed(
+  () =>
+    contact.doc?.custom_secondary_email || contact.doc?.alternate_email || '',
+)
 
 // Team Members
 const leadOwnerName = computed(() => {
-  return taskData.value?.assigned_to_name || contact.doc?.owner_name || contact.doc?.owner || 'Sam Walker'
+  return (
+    taskData.value?.assigned_to_name ||
+    contact.doc?.owner_name ||
+    contact.doc?.owner ||
+    'Sam Walker'
+  )
 })
 
 const assignedByName = computed(() => {
@@ -983,192 +1219,192 @@ watch(
 
 const countryToIsoMap = {
   // Austria
-  'austria': 'at',
-  'at': 'at',
-  'österreich': 'at',
+  austria: 'at',
+  at: 'at',
+  österreich: 'at',
   // India
-  'india': 'in',
-  'in': 'in',
-  'bharat': 'in',
+  india: 'in',
+  in: 'in',
+  bharat: 'in',
   // United States
   'united states': 'us',
   'united states of america': 'us',
-  'usa': 'us',
-  'us': 'us',
+  usa: 'us',
+  us: 'us',
   // United Kingdom
   'united kingdom': 'gb',
-  'uk': 'gb',
-  'gb': 'gb',
+  uk: 'gb',
+  gb: 'gb',
   'great britain': 'gb',
-  'england': 'gb',
-  'scotland': 'gb',
-  'wales': 'gb',
+  england: 'gb',
+  scotland: 'gb',
+  wales: 'gb',
   // Germany
-  'germany': 'de',
-  'de': 'de',
-  'deutschland': 'de',
+  germany: 'de',
+  de: 'de',
+  deutschland: 'de',
   // Singapore
-  'singapore': 'sg',
-  'sg': 'sg',
+  singapore: 'sg',
+  sg: 'sg',
   // Saudi Arabia
   'saudi arabia': 'sa',
-  'sa': 'sa',
-  'ksa': 'sa',
+  sa: 'sa',
+  ksa: 'sa',
   // UAE
   'united arab emirates': 'ae',
-  'uae': 'ae',
-  'ae': 'ae',
+  uae: 'ae',
+  ae: 'ae',
   // France
-  'france': 'fr',
-  'fr': 'fr',
+  france: 'fr',
+  fr: 'fr',
   // Australia
-  'australia': 'au',
-  'au': 'au',
+  australia: 'au',
+  au: 'au',
   // Canada
-  'canada': 'ca',
-  'ca': 'ca',
+  canada: 'ca',
+  ca: 'ca',
   // Switzerland
-  'switzerland': 'ch',
-  'ch': 'ch',
-  'schweiz': 'ch',
-  'suisse': 'ch',
+  switzerland: 'ch',
+  ch: 'ch',
+  schweiz: 'ch',
+  suisse: 'ch',
   // Netherlands
-  'netherlands': 'nl',
-  'nl': 'nl',
-  'holland': 'nl',
+  netherlands: 'nl',
+  nl: 'nl',
+  holland: 'nl',
   // Ireland
-  'ireland': 'ie',
-  'ie': 'ie',
+  ireland: 'ie',
+  ie: 'ie',
   // Sweden
-  'sweden': 'se',
-  'se': 'se',
+  sweden: 'se',
+  se: 'se',
   // Norway
-  'norway': 'no',
-  'no': 'no',
+  norway: 'no',
+  no: 'no',
   // Denmark
-  'denmark': 'dk',
-  'dk': 'dk',
+  denmark: 'dk',
+  dk: 'dk',
   // Finland
-  'finland': 'fi',
-  'fi': 'fi',
+  finland: 'fi',
+  fi: 'fi',
   // Italy
-  'italy': 'it',
-  'it': 'it',
-  'italia': 'it',
+  italy: 'it',
+  it: 'it',
+  italia: 'it',
   // Spain
-  'spain': 'es',
-  'es': 'es',
-  'españa': 'es',
+  spain: 'es',
+  es: 'es',
+  españa: 'es',
   // New Zealand
   'new zealand': 'nz',
-  'nz': 'nz',
+  nz: 'nz',
   // Japan
-  'japan': 'jp',
-  'jp': 'jp',
+  japan: 'jp',
+  jp: 'jp',
   // China
-  'china': 'cn',
-  'cn': 'cn',
+  china: 'cn',
+  cn: 'cn',
   // Brazil
-  'brazil': 'br',
-  'br': 'br',
-  'brasil': 'br',
+  brazil: 'br',
+  br: 'br',
+  brasil: 'br',
   // Mexico
-  'mexico': 'mx',
-  'mx': 'mx',
+  mexico: 'mx',
+  mx: 'mx',
   // South Africa
   'south africa': 'za',
-  'za': 'za',
+  za: 'za',
   // Belgium
-  'belgium': 'be',
-  'be': 'be',
+  belgium: 'be',
+  be: 'be',
   // Portugal
-  'portugal': 'pt',
-  'pt': 'pt',
+  portugal: 'pt',
+  pt: 'pt',
   // Poland
-  'poland': 'pl',
-  'pl': 'pl',
+  poland: 'pl',
+  pl: 'pl',
   // Russia
-  'ru': 'ru',
-  'russia': 'ru',
+  ru: 'ru',
+  russia: 'ru',
   // Turkey
-  'turkey': 'tr',
-  'türkiye': 'tr',
-  'tr': 'tr',
+  turkey: 'tr',
+  türkiye: 'tr',
+  tr: 'tr',
   // Argentina
-  'argentina': 'ar',
-  'ar': 'ar',
+  argentina: 'ar',
+  ar: 'ar',
   // Chile
-  'chile': 'cl',
-  'cl': 'cl',
+  chile: 'cl',
+  cl: 'cl',
   // Colombia
-  'colombia': 'co',
-  'co': 'co',
+  colombia: 'co',
+  co: 'co',
   // Egypt
-  'egypt': 'eg',
-  'eg': 'eg',
+  egypt: 'eg',
+  eg: 'eg',
   // Indonesia
-  'indonesia': 'id',
-  'id': 'id',
+  indonesia: 'id',
+  id: 'id',
   // Israel
-  'israel': 'il',
-  'il': 'il',
+  israel: 'il',
+  il: 'il',
   // Malaysia
-  'malaysia': 'my',
-  'my': 'my',
+  malaysia: 'my',
+  my: 'my',
   // Nigeria
-  'nigeria': 'ng',
-  'ng': 'ng',
+  nigeria: 'ng',
+  ng: 'ng',
   // Pakistan
-  'pakistan': 'pk',
-  'pk': 'pk',
+  pakistan: 'pk',
+  pk: 'pk',
   // Philippines
-  'philippines': 'ph',
-  'ph': 'ph',
+  philippines: 'ph',
+  ph: 'ph',
   // Qatar
-  'qatar': 'qa',
-  'qa': 'qa',
+  qatar: 'qa',
+  qa: 'qa',
   // South Korea
   'south korea': 'kr',
-  'korea': 'kr',
-  'kr': 'kr',
+  korea: 'kr',
+  kr: 'kr',
   // Thailand
-  'thailand': 'th',
-  'th': 'th',
+  thailand: 'th',
+  th: 'th',
   // Ukraine
-  'ua': 'ua',
-  'ukraine': 'ua',
+  ua: 'ua',
+  ukraine: 'ua',
   // Vietnam
-  'vietnam': 'vn',
+  vietnam: 'vn',
   'viet nam': 'vn',
-  'vn': 'vn',
+  vn: 'vn',
   // Hong Kong
   'hong kong': 'hk',
-  'hk': 'hk',
+  hk: 'hk',
   // Taiwan
-  'taiwan': 'tw',
-  'tw': 'tw',
+  taiwan: 'tw',
+  tw: 'tw',
   // Czech Republic
   'czech republic': 'cz',
-  'czechia': 'cz',
-  'cz': 'cz',
+  czechia: 'cz',
+  cz: 'cz',
   // Greece
-  'greece': 'gr',
-  'gr': 'gr',
+  greece: 'gr',
+  gr: 'gr',
   // Hungary
-  'hungary': 'hu',
-  'hu': 'hu',
+  hungary: 'hu',
+  hu: 'hu',
   // Romania
-  'romania': 'ro',
-  'ro': 'ro',
+  romania: 'ro',
+  ro: 'ro',
   // Bahrain
-  'bahrain': 'bh',
-  'bh': 'bh',
+  bahrain: 'bh',
+  bh: 'bh',
   // Kuwait
-  'kuwait': 'kw',
-  'kw': 'kw',
+  kuwait: 'kw',
+  kw: 'kw',
   // Oman
-  'oman': 'om',
-  'om': 'om',
+  oman: 'om',
+  om: 'om',
 }
 
 const prospectCountry = computed(() => {
@@ -1224,7 +1460,14 @@ const lastUpdatedDisplay = computed(() => {
   if (!contact.doc?.modified) return '—'
   try {
     const d = new Date(contact.doc.modified)
-    const options = { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }
+    const options = {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }
     return new Intl.DateTimeFormat('en-GB', options).format(d)
   } catch (e) {
     return contact.doc.modified
@@ -1266,7 +1509,14 @@ async function fetchColleagues() {
         company_name: company,
         name: ['!=', contact.doc.name],
       },
-      fields: ['name', 'full_name', 'designation', 'mobile_no', 'email_id', 'image'],
+      fields: [
+        'name',
+        'full_name',
+        'designation',
+        'mobile_no',
+        'email_id',
+        'image',
+      ],
       limit: 5,
     })
     if (res && res.length) {
@@ -1314,7 +1564,9 @@ async function saveSocialLinks() {
     toast.success(__('Social links updated successfully'))
     showSocialModal.value = false
   } catch (err) {
-    toast.error(err.messages?.[0] || err.message || __('Failed to update social links'))
+    toast.error(
+      err.messages?.[0] || err.message || __('Failed to update social links'),
+    )
   } finally {
     savingSocial.value = false
   }

@@ -115,7 +115,7 @@ def validate_resume_file(filename, content, content_type=None):
 				frappe.ValidationError,
 			)
 
-	if not content or not isinstance(content, (bytes, bytearray)):
+	if not content or not isinstance(content, bytes | bytearray):
 		frappe.throw(_("Uploaded resume file is empty."), frappe.ValidationError)
 
 	if len(content) > MAX_RESUME_SIZE_BYTES:
@@ -182,7 +182,7 @@ def _extract_uploaded_resume(kwargs):
 	return None, None, None
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 def submit_application(**kwargs):
 	"""
 	Publicly accessible endpoint for Smrikaam Workforce Careers page
@@ -404,7 +404,6 @@ def submit_application(**kwargs):
 			raise RuntimeError("Private file attachment did not return a file URL.")
 
 		app_doc.db_set("resume", file_doc.file_url, update_modified=False)
-		frappe.db.commit()
 	except Exception:
 		# Clean up any orphaned records on failure
 		frappe.db.rollback()
@@ -439,7 +438,6 @@ def submit_application(**kwargs):
 			title=f"Candidate application notification error for {app_doc.name}",
 			message=frappe.get_traceback(),
 		)
-	frappe.db.commit()
 
 	return {
 		"status": "success",

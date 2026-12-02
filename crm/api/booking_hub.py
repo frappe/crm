@@ -62,7 +62,7 @@ def _setup_cors_headers(source=None):
 		frappe.local.allow_cors = [origin]
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 def submit_talent_enquiry(**kwargs):
 	"""
 	Dedicated publicly accessible endpoint for SMRIKAAM WORKFORCE website
@@ -72,7 +72,7 @@ def submit_talent_enquiry(**kwargs):
 	return create_booking(**kwargs)
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 def create_booking(**kwargs):
 	"""
 	Publicly accessible endpoint for external websites to submit bookings and enquiries.

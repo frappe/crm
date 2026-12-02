@@ -1,21 +1,37 @@
 <template>
-  <div class="flex h-full flex-col overflow-y-auto bg-surface-white dark:bg-surface-gray-9">
+  <div
+    class="flex h-full flex-col overflow-y-auto bg-surface-white dark:bg-surface-gray-9"
+  >
     <!-- Header -->
-    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 px-6 py-4 dark:border-outline-gray-7">
+    <header
+      class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 px-6 py-4 dark:border-outline-gray-7"
+    >
       <div class="flex items-center gap-3.5">
-        <div class="flex size-11 items-center justify-center rounded-2xl border border-gray-200 bg-white text-gray-700 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8 dark:text-ink-white">
-          <svg class="size-5.5 text-gray-700 dark:text-ink-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <div
+          class="flex size-11 items-center justify-center rounded-2xl border border-gray-200 bg-white text-gray-700 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8 dark:text-ink-white"
+        >
+          <svg
+            class="size-5.5 text-gray-700 dark:text-ink-white"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
             <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
             <circle cx="8.5" cy="7" r="4" />
             <polyline points="17 11 19 13 23 9" />
           </svg>
         </div>
         <div>
-          <h1 class="text-xl font-bold tracking-tight text-gray-900 dark:text-ink-white">
+          <h1
+            class="text-xl font-bold tracking-tight text-gray-900 dark:text-ink-white"
+          >
             {{ __('Talent Enquiries') }}
           </h1>
           <p class="text-xs text-gray-500 dark:text-ink-gray-4">
-            {{ __('Smrikaam Workforce – Request Talent Shortlist Submissions') }}
+            {{
+              __('Smrikaam Workforce – Request Talent Shortlist Submissions')
+            }}
           </p>
         </div>
       </div>
@@ -26,7 +42,14 @@
         class="flex size-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm transition hover:bg-gray-50 dark:border-surface-gray-7 dark:bg-surface-gray-8 dark:text-ink-white dark:hover:bg-surface-gray-7 disabled:opacity-50"
         @click="fetchData"
       >
-        <svg class="size-4" :class="{ 'animate-spin': loading }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg
+          class="size-4"
+          :class="{ 'animate-spin': loading }"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
           <polyline points="23 4 23 10 17 10" />
           <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
         </svg>
@@ -36,9 +59,19 @@
     <div class="space-y-6 p-6">
       <!-- Summary KPI Cards -->
       <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div class="flex items-center gap-3.5 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8">
-          <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
-            <svg class="size-5.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <div
+          class="flex items-center gap-3.5 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8"
+        >
+          <div
+            class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
+          >
+            <svg
+              class="size-5.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
               <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
               <circle cx="9" cy="7" r="4" />
               <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
@@ -46,54 +79,104 @@
             </svg>
           </div>
           <div>
-            <div class="text-xs font-medium text-gray-500 dark:text-ink-gray-4">{{ __('Total Enquiries') }}</div>
-            <div class="text-2xl font-bold text-gray-900 dark:text-ink-white">{{ metrics.total_enquiries }}</div>
+            <div class="text-xs font-medium text-gray-500 dark:text-ink-gray-4">
+              {{ __('Total Enquiries') }}
+            </div>
+            <div class="text-2xl font-bold text-gray-900 dark:text-ink-white">
+              {{ metrics.total_enquiries }}
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center gap-3.5 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8">
-          <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
-            <svg class="size-5.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <div
+          class="flex items-center gap-3.5 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8"
+        >
+          <div
+            class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-400"
+          >
+            <svg
+              class="size-5.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
               <circle cx="12" cy="12" r="10" />
               <line x1="12" y1="8" x2="12" y2="12" />
               <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
           </div>
           <div>
-            <div class="text-xs font-medium text-gray-500 dark:text-ink-gray-4">{{ __('New Enquiries') }}</div>
-            <div class="text-2xl font-bold text-gray-900 dark:text-ink-white">{{ metrics.new_enquiries }}</div>
+            <div class="text-xs font-medium text-gray-500 dark:text-ink-gray-4">
+              {{ __('New Enquiries') }}
+            </div>
+            <div class="text-2xl font-bold text-gray-900 dark:text-ink-white">
+              {{ metrics.new_enquiries }}
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center gap-3.5 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8">
-          <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
-            <svg class="size-5.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <div
+          class="flex items-center gap-3.5 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8"
+        >
+          <div
+            class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400"
+          >
+            <svg
+              class="size-5.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
               <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
             </svg>
           </div>
           <div>
-            <div class="text-xs font-medium text-gray-500 dark:text-ink-gray-4">{{ __('In-Progress') }}</div>
-            <div class="text-2xl font-bold text-gray-900 dark:text-ink-white">{{ metrics.in_progress_enquiries }}</div>
+            <div class="text-xs font-medium text-gray-500 dark:text-ink-gray-4">
+              {{ __('In-Progress') }}
+            </div>
+            <div class="text-2xl font-bold text-gray-900 dark:text-ink-white">
+              {{ metrics.in_progress_enquiries }}
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center gap-3.5 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8">
-          <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-            <svg class="size-5.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <div
+          class="flex items-center gap-3.5 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8"
+        >
+          <div
+            class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400"
+          >
+            <svg
+              class="size-5.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
           <div>
-            <div class="text-xs font-medium text-gray-500 dark:text-ink-gray-4">{{ __('Completed / Closed') }}</div>
-            <div class="text-2xl font-bold text-gray-900 dark:text-ink-white">{{ metrics.completed_enquiries }}</div>
+            <div class="text-xs font-medium text-gray-500 dark:text-ink-gray-4">
+              {{ __('Completed / Closed') }}
+            </div>
+            <div class="text-2xl font-bold text-gray-900 dark:text-ink-white">
+              {{ metrics.completed_enquiries }}
+            </div>
           </div>
         </div>
       </div>
 
       <!-- Table Card -->
-      <div class="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8">
+      <div
+        class="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-surface-gray-7 dark:bg-surface-gray-8"
+      >
         <!-- Filters & Search -->
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-4 dark:border-surface-gray-7">
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-4 dark:border-surface-gray-7"
+        >
           <div class="flex flex-wrap items-center gap-2">
             <select
               v-model="selectedStatus"
@@ -102,7 +185,9 @@
             >
               <option value="all">{{ __('All Statuses') }}</option>
               <option value="New">{{ __('New') }}</option>
-              <option value="Confirmed">{{ __('In-Progress / Acknowledged') }}</option>
+              <option value="Confirmed">
+                {{ __('In-Progress / Acknowledged') }}
+              </option>
               <option value="Completed">{{ __('Completed') }}</option>
               <option value="Cancelled">{{ __('Cancelled') }}</option>
             </select>
@@ -149,7 +234,9 @@
         <!-- Data Table -->
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
-            <thead class="border-b border-gray-100 bg-gray-50/50 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:border-surface-gray-7 dark:bg-surface-gray-9">
+            <thead
+              class="border-b border-gray-100 bg-gray-50/50 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:border-surface-gray-7 dark:bg-surface-gray-9"
+            >
               <tr>
                 <th class="px-4 py-3.5">{{ __('Contact Name') }}</th>
                 <th class="px-3 py-3.5">{{ __('Company') }}</th>
@@ -170,18 +257,36 @@
                 class="cursor-pointer transition hover:bg-gray-50/60 dark:hover:bg-surface-gray-7/40"
                 @click="openDetail(item.name)"
               >
-                <td class="px-4 py-3.5 font-semibold text-gray-900 dark:text-ink-white">
+                <td
+                  class="px-4 py-3.5 font-semibold text-gray-900 dark:text-ink-white"
+                >
                   <div>{{ item.customer_name }}</div>
-                  <div class="font-mono text-[10px] font-normal text-gray-400">{{ item.booking_reference || item.name }}</div>
+                  <div class="font-mono text-[10px] font-normal text-gray-400">
+                    {{ item.booking_reference || item.name }}
+                  </div>
                 </td>
-                <td class="px-3 py-3.5 text-gray-700 dark:text-ink-gray-3">{{ item.company_name || '—' }}</td>
-                <td class="px-3 py-3.5 text-gray-700 dark:text-ink-gray-3">{{ item.email }}</td>
-                <td class="px-3 py-3.5 text-gray-700 dark:text-ink-gray-3">{{ item.phone || '—' }}</td>
-                <td class="px-3 py-3.5 font-medium text-gray-900 dark:text-ink-white">
-                  {{ item.hiring_requirement || item.interested_service || '—' }}
+                <td class="px-3 py-3.5 text-gray-700 dark:text-ink-gray-3">
+                  {{ item.company_name || '—' }}
                 </td>
-                <td class="px-3 py-3.5 text-gray-700 dark:text-ink-gray-3">{{ item.positions || '—' }}</td>
-                <td class="max-w-[200px] truncate px-3 py-3.5 text-gray-600 dark:text-ink-gray-4">
+                <td class="px-3 py-3.5 text-gray-700 dark:text-ink-gray-3">
+                  {{ item.email }}
+                </td>
+                <td class="px-3 py-3.5 text-gray-700 dark:text-ink-gray-3">
+                  {{ item.phone || '—' }}
+                </td>
+                <td
+                  class="px-3 py-3.5 font-medium text-gray-900 dark:text-ink-white"
+                >
+                  {{
+                    item.hiring_requirement || item.interested_service || '—'
+                  }}
+                </td>
+                <td class="px-3 py-3.5 text-gray-700 dark:text-ink-gray-3">
+                  {{ item.positions || '—' }}
+                </td>
+                <td
+                  class="max-w-[200px] truncate px-3 py-3.5 text-gray-600 dark:text-ink-gray-4"
+                >
                   {{ item.skills || '—' }}
                 </td>
                 <td class="px-3 py-3.5 text-gray-600 dark:text-ink-gray-4">
@@ -200,8 +305,13 @@
                 </td>
               </tr>
               <tr v-if="!enquiries.length">
-                <td colspan="10" class="py-12 text-center text-xs text-gray-400">
-                  {{ __('No talent enquiries found matching current filters.') }}
+                <td
+                  colspan="10"
+                  class="py-12 text-center text-xs text-gray-400"
+                >
+                  {{
+                    __('No talent enquiries found matching current filters.')
+                  }}
                 </td>
               </tr>
             </tbody>
@@ -209,21 +319,31 @@
         </div>
 
         <!-- Pagination -->
-        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 p-4 dark:border-surface-gray-7">
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 p-4 dark:border-surface-gray-7"
+        >
           <div class="flex items-center gap-1.5">
             <button
               v-for="size in [20, 50, 100]"
               :key="size"
               type="button"
               class="rounded-lg px-2.5 py-1 text-xs font-semibold transition"
-              :class="pageLength === size ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'text-gray-500 hover:bg-gray-100 dark:text-ink-gray-4'"
+              :class="
+                pageLength === size
+                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                  : 'text-gray-500 hover:bg-gray-100 dark:text-ink-gray-4'
+              "
               @click="changePageSize(size)"
             >
               {{ size }}
             </button>
           </div>
-          <div class="flex items-center gap-3 text-xs text-gray-500 dark:text-ink-gray-4">
-            <span>{{ __('Showing {0} of {1}', [enquiries.length, totalCount]) }}</span>
+          <div
+            class="flex items-center gap-3 text-xs text-gray-500 dark:text-ink-gray-4"
+          >
+            <span>{{
+              __('Showing {0} of {1}', [enquiries.length, totalCount])
+            }}</span>
             <button
               v-if="enquiries.length < totalCount"
               type="button"

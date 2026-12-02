@@ -215,7 +215,11 @@ const ABBR_TO_IANA = {
 export function isValidIanaTimezone(tz) {
   if (!tz || typeof tz !== 'string') return false
   const trimmed = tz.trim()
-  if (!trimmed || trimmed.toLowerCase() === 'not available' || trimmed === '—') {
+  if (
+    !trimmed ||
+    trimmed.toLowerCase() === 'not available' ||
+    trimmed === '—'
+  ) {
     return false
   }
   // Exclude raw offset strings like GMT+8 or UTC+03:00 from being treated as IANA zone names
@@ -328,7 +332,11 @@ export function resolveProspectTimezone({
   if (countryTz) {
     // If country is US, check for regional clues in timezone/customTimezone
     const cleanCountry = (country || '').trim().toLowerCase()
-    if (['united states', 'usa', 'us', 'united states of america'].includes(cleanCountry)) {
+    if (
+      ['united states', 'usa', 'us', 'united states of america'].includes(
+        cleanCountry,
+      )
+    ) {
       const hint = `${timezone} ${customTimezone}`.toLowerCase()
       for (const [key, mappedTz] of Object.entries(US_REGIONAL_MAP)) {
         if (hint.includes(key)) {
@@ -382,20 +390,28 @@ export function getUtcOffset(timeZone, date = new Date()) {
       }
       return raw
     }
-  } catch (e) {}
+  } catch (e) {
+    /* ignore */
+  }
 
   // Fallback offset calculation via difference in minutes
   try {
     const now = date || new Date()
     const utcDate = new Date(now.toLocaleString('en-US', { timeZone: 'UTC' }))
     const tzDate = new Date(now.toLocaleString('en-US', { timeZone }))
-    const diffMinutes = Math.round((tzDate.getTime() - utcDate.getTime()) / 60000)
+    const diffMinutes = Math.round(
+      (tzDate.getTime() - utcDate.getTime()) / 60000,
+    )
     const sign = diffMinutes >= 0 ? '+' : '-'
     const absMinutes = Math.abs(diffMinutes)
-    const hours = Math.floor(absMinutes / 60).toString().padStart(2, '0')
+    const hours = Math.floor(absMinutes / 60)
+      .toString()
+      .padStart(2, '0')
     const mins = (absMinutes % 60).toString().padStart(2, '0')
     return `UTC${sign}${hours}:${mins}`
-  } catch (e) {}
+  } catch (e) {
+    /* ignore */
+  }
 
   return null
 }
@@ -473,7 +489,11 @@ export function formatProspectLocalTime(timeZone, date = new Date()) {
  * @param {Date} [date] - Current date
  * @returns {string} e.g. 'Asia/Manila (UTC+08:00)' or 'Timezone unavailable'
  */
-export function formatProspectTimezoneDisplay(timeZone, country = '', date = new Date()) {
+export function formatProspectTimezoneDisplay(
+  timeZone,
+  country = '',
+  date = new Date(),
+) {
   if (!timeZone || !isValidIanaTimezone(timeZone)) {
     return 'Timezone unavailable'
   }

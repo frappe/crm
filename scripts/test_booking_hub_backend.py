@@ -249,7 +249,7 @@ def run_tests():
 	# Duplicate domain rejection
 	try:
 		add_source(source_name="Duplicate Portal", domain=test_portal_domain)
-		assert False, "Should reject duplicate domain"
+		raise AssertionError("Should reject duplicate domain")
 	except Exception as e:
 		print("✓ Rejected duplicate domain registration")
 
@@ -422,7 +422,6 @@ def run_tests():
 	mock_req.method = "POST"
 	mock_req.headers = {"Origin": "http://127.0.0.1:5173"}
 	mock_req.is_json = False
-	frappe.request = mock_req
 	frappe.local.request = mock_req
 	frappe.local.response = frappe._dict({"docs": []})
 
@@ -445,7 +444,7 @@ def run_tests():
 	assert hasattr(frappe.local, "allow_cors")
 	assert "http://127.0.0.1:5173" in frappe.local.allow_cors
 	print("✓ Browser simulation with Origin header passed without CORS or TypeError exceptions")
-	frappe.request = None
+	frappe.local.request = None
 
 	print("\n=======================================================")
 	print("🎉 ALL BACKEND BOOKING HUB TESTS PASSED WITH 100% SUCCESS!")

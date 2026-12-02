@@ -1,9 +1,15 @@
 <template>
-  <div class="flex h-full flex-col overflow-y-auto bg-surface-white dark:bg-surface-gray-9">
+  <div
+    class="flex h-full flex-col overflow-y-auto bg-surface-white dark:bg-surface-gray-9"
+  >
     <!-- Header -->
-    <header class="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 px-6 py-3.5 dark:border-outline-gray-7">
+    <header
+      class="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 px-6 py-3.5 dark:border-outline-gray-7"
+    >
       <div class="flex items-center gap-3">
-        <div class="flex size-8 items-center justify-center rounded bg-surface-gray-2 text-ink-gray-7 dark:bg-surface-gray-8 dark:text-ink-gray-3">
+        <div
+          class="flex size-8 items-center justify-center rounded bg-surface-gray-2 text-ink-gray-7 dark:bg-surface-gray-8 dark:text-ink-gray-3"
+        >
           <TaskIcon class="size-4.5" />
         </div>
         <div>
@@ -11,7 +17,9 @@
             {{ __('My Tasks') }}
           </h1>
           <p class="text-xs text-ink-gray-5">
-            {{ __('Manage and execute your daily allocated prospect outreach') }}
+            {{
+              __('Manage and execute your daily allocated prospect outreach')
+            }}
           </p>
         </div>
       </div>
@@ -41,10 +49,21 @@
           <button
             type="button"
             class="flex items-center gap-2 rounded-lg border border-outline-gray-2 bg-surface-white px-3 py-1.5 text-xs font-semibold text-ink-gray-8 shadow-2xs transition-colors hover:bg-surface-gray-2 dark:border-outline-gray-7 dark:bg-surface-gray-8 dark:text-ink-gray-2"
-            :class="totalActiveFiltersCount > 0 ? 'border-primary-500 text-primary-600 bg-primary-50/50 dark:bg-primary-950/20' : ''"
+            :class="
+              totalActiveFiltersCount > 0
+                ? 'border-primary-500 text-primary-600 bg-primary-50/50 dark:bg-primary-950/20'
+                : ''
+            "
             @click="showFilterMenu = !showFilterMenu"
           >
-            <LucideFilter class="size-3.5" :class="totalActiveFiltersCount > 0 ? 'text-primary-600' : 'text-ink-gray-5'" />
+            <LucideFilter
+              class="size-3.5"
+              :class="
+                totalActiveFiltersCount > 0
+                  ? 'text-primary-600'
+                  : 'text-ink-gray-5'
+              "
+            />
             <span>{{ __('Filter') }}</span>
             <Badge
               v-if="totalActiveFiltersCount > 0"
@@ -64,11 +83,20 @@
             @click.stop
           >
             <!-- Dropdown Header -->
-            <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-outline-gray-2 dark:border-outline-gray-7 !bg-[#f1f5f9] dark:!bg-[#0f172a]">
-              <div class="flex items-center gap-1.5 text-xs font-bold text-ink-gray-9 dark:text-ink-white">
+            <div
+              class="flex items-center justify-between px-3.5 py-2.5 border-b border-outline-gray-2 dark:border-outline-gray-7 !bg-[#f1f5f9] dark:!bg-[#0f172a]"
+            >
+              <div
+                class="flex items-center gap-1.5 text-xs font-bold text-ink-gray-9 dark:text-ink-white"
+              >
                 <LucideFilter class="size-3.5 text-ink-gray-5" />
                 <span>{{ __('Filter Tasks') }}</span>
-                <Badge v-if="totalActiveFiltersCount > 0" variant="solid" size="sm" class="ml-1">
+                <Badge
+                  v-if="totalActiveFiltersCount > 0"
+                  variant="solid"
+                  size="sm"
+                  class="ml-1"
+                >
                   {{ totalActiveFiltersCount }} {{ __('active') }}
                 </Badge>
               </div>
@@ -83,20 +111,31 @@
             </div>
 
             <!-- Two-Column Side-by-Side Body -->
-            <div class="flex flex-row min-h-[280px] max-h-[380px] !bg-white dark:!bg-[#1e293b]">
+            <div
+              class="flex flex-row min-h-[280px] max-h-[380px] !bg-white dark:!bg-[#1e293b]"
+            >
               <!-- Left Pane: 6 Categories -->
-              <div class="w-44 shrink-0 border-r border-outline-gray-2 dark:border-outline-gray-7 py-1.5 overflow-y-auto !bg-[#f8fafc] dark:!bg-[#0f172a]">
+              <div
+                class="w-44 shrink-0 border-r border-outline-gray-2 dark:border-outline-gray-7 py-1.5 overflow-y-auto !bg-[#f8fafc] dark:!bg-[#0f172a]"
+              >
                 <button
                   v-for="cat in filterCategories"
                   :key="cat.key"
                   type="button"
                   class="w-full group flex items-center justify-between px-3 py-2 text-xs text-left transition-colors cursor-pointer"
-                  :class="activeFilterCategory === cat.key ? '!bg-white dark:!bg-[#1e293b] font-bold text-ink-gray-9 dark:text-ink-white shadow-xs' : 'text-ink-gray-7 hover:!bg-slate-200/70 dark:text-ink-gray-3 dark:hover:!bg-slate-800'"
+                  :class="
+                    activeFilterCategory === cat.key
+                      ? '!bg-white dark:!bg-[#1e293b] font-bold text-ink-gray-9 dark:text-ink-white shadow-xs'
+                      : 'text-ink-gray-7 hover:!bg-slate-200/70 dark:text-ink-gray-3 dark:hover:!bg-slate-800'
+                  "
                   @click="activeFilterCategory = cat.key"
                   @mouseenter="activeFilterCategory = cat.key"
                 >
                   <div class="flex items-center gap-2 truncate">
-                    <component :is="cat.icon" class="size-3.5 text-ink-gray-5 shrink-0" />
+                    <component
+                      :is="cat.icon"
+                      class="size-3.5 text-ink-gray-5 shrink-0"
+                    />
                     <span class="truncate">{{ __(cat.label) }}</span>
                   </div>
                   <div class="flex items-center gap-1 shrink-0">
@@ -104,16 +143,24 @@
                       v-if="activeFilters[cat.key]?.size > 0"
                       class="size-1.5 rounded-full bg-primary-500"
                     />
-                    <LucideChevronRight class="size-3 text-ink-gray-4 group-hover:text-ink-gray-7" />
+                    <LucideChevronRight
+                      class="size-3 text-ink-gray-4 group-hover:text-ink-gray-7"
+                    />
                   </div>
                 </button>
               </div>
 
               <!-- Right Pane: Filter Options for Active Category -->
-              <div class="flex-1 min-w-0 p-3 flex flex-col overflow-hidden !bg-white dark:!bg-[#1e293b]">
+              <div
+                class="flex-1 min-w-0 p-3 flex flex-col overflow-hidden !bg-white dark:!bg-[#1e293b]"
+              >
                 <!-- Active Category Header -->
-                <div class="flex items-center justify-between pb-2 mb-2 border-b border-outline-gray-2 dark:border-outline-gray-7">
-                  <span class="text-xs font-bold uppercase tracking-wider text-ink-gray-6 dark:text-ink-gray-3">
+                <div
+                  class="flex items-center justify-between pb-2 mb-2 border-b border-outline-gray-2 dark:border-outline-gray-7"
+                >
+                  <span
+                    class="text-xs font-bold uppercase tracking-wider text-ink-gray-6 dark:text-ink-gray-3"
+                  >
                     {{ getActiveCategoryLabel() }}
                   </span>
                   <span class="text-[11px] text-ink-gray-4">
@@ -122,7 +169,9 @@
                 </div>
 
                 <!-- Scrollable Options List -->
-                <div class="flex-1 overflow-y-auto space-y-1 pr-1 max-h-[290px] min-h-[190px]">
+                <div
+                  class="flex-1 overflow-y-auto space-y-1 pr-1 max-h-[290px] min-h-[190px]"
+                >
                   <div
                     v-if="getActiveCategoryOptions().length === 0"
                     class="py-8 text-center text-xs text-ink-gray-4 italic"
@@ -138,15 +187,25 @@
                     <div class="flex items-center gap-2 min-w-0 flex-1">
                       <input
                         type="checkbox"
-                        :checked="activeFilters[activeFilterCategory]?.has(opt.value)"
+                        :checked="
+                          activeFilters[activeFilterCategory]?.has(opt.value)
+                        "
                         class="size-3.5 rounded border-outline-gray-3 text-ink-primary focus:ring-0 shrink-0 cursor-pointer"
-                        @change="toggleFilterValue(activeFilterCategory, opt.value)"
+                        @change="
+                          toggleFilterValue(activeFilterCategory, opt.value)
+                        "
                       />
-                      <span class="truncate text-ink-gray-8 dark:text-ink-gray-2" :title="opt.label">
+                      <span
+                        class="truncate text-ink-gray-8 dark:text-ink-gray-2"
+                        :title="opt.label"
+                      >
                         {{ opt.label }}
                       </span>
                     </div>
-                    <span v-if="opt.count !== undefined" class="text-[10px] text-ink-gray-4 font-mono shrink-0">
+                    <span
+                      v-if="opt.count !== undefined"
+                      class="text-[10px] text-ink-gray-4 font-mono shrink-0"
+                    >
                       {{ opt.count }}
                     </span>
                   </label>
@@ -155,9 +214,15 @@
             </div>
 
             <!-- Dropdown Footer -->
-            <div class="flex items-center justify-between px-3.5 py-2 border-t border-outline-gray-2 dark:border-outline-gray-7 !bg-[#f8fafc] dark:!bg-[#0f172a] text-xs">
+            <div
+              class="flex items-center justify-between px-3.5 py-2 border-t border-outline-gray-2 dark:border-outline-gray-7 !bg-[#f8fafc] dark:!bg-[#0f172a] text-xs"
+            >
               <span class="text-ink-gray-5 text-[11px]">
-                {{ totalActiveFiltersCount > 0 ? __('{0} filters selected', [totalActiveFiltersCount]) : __('No filters applied') }}
+                {{
+                  totalActiveFiltersCount > 0
+                    ? __('{0} filters selected', [totalActiveFiltersCount])
+                    : __('No filters applied')
+                }}
               </span>
               <button
                 type="button"
@@ -185,7 +250,9 @@
     <!-- Main Content -->
     <div class="flex-1 space-y-4 p-4 sm:p-5">
       <!-- Status Tabs Bar (Compact horizontal layout matching reference) -->
-      <div class="rounded-xl border border-outline-gray-2 bg-surface-base px-3 py-2 shadow-xs dark:border-outline-gray-7">
+      <div
+        class="rounded-xl border border-outline-gray-2 bg-surface-base px-3 py-2 shadow-xs dark:border-outline-gray-7"
+      >
         <div class="flex items-center gap-2 overflow-x-auto">
           <button
             v-for="st in statusPills"
@@ -215,11 +282,17 @@
       </div>
 
       <!-- Tasks Section -->
-      <div class="rounded border border-outline-gray-2 bg-surface-base shadow-sm dark:border-outline-gray-7">
+      <div
+        class="rounded border border-outline-gray-2 bg-surface-base shadow-sm dark:border-outline-gray-7"
+      >
         <!-- Search & Info Toolbar with Bulk Actions -->
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 px-4 py-2.5 dark:border-outline-gray-7">
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 px-4 py-2.5 dark:border-outline-gray-7"
+        >
           <div class="flex items-center gap-2">
-            <h2 class="text-xs font-semibold text-ink-gray-9 dark:text-ink-white">
+            <h2
+              class="text-xs font-semibold text-ink-gray-9 dark:text-ink-white"
+            >
               {{ __('Tasks List') }}
             </h2>
             <Badge variant="outline" size="sm">
@@ -251,7 +324,9 @@
             <input
               v-model="searchQuery"
               type="text"
-              :placeholder="__('Search prospect, company, email, country, timezone...')"
+              :placeholder="
+                __('Search prospect, company, email, country, timezone...')
+              "
               class="w-full rounded border border-outline-gray-2 bg-surface-white px-3 py-1.5 text-xs text-ink-gray-9 placeholder:text-ink-gray-4 focus:border-outline-gray-4 focus:outline-none dark:border-outline-gray-7 dark:bg-surface-gray-9 dark:text-ink-white"
             />
           </div>
@@ -260,7 +335,9 @@
         <!-- Task Table: Dense, compact 10-column prospect table with uniform, responsive layout -->
         <div class="overflow-x-auto">
           <table class="w-full table-fixed text-left text-xs">
-            <thead class="bg-surface-gray-1 text-ink-gray-5 border-b border-outline-gray-2 dark:bg-surface-gray-8 dark:border-outline-gray-7">
+            <thead
+              class="bg-surface-gray-1 text-ink-gray-5 border-b border-outline-gray-2 dark:bg-surface-gray-8 dark:border-outline-gray-7"
+            >
               <tr>
                 <th class="w-[3%] px-1.5 py-1.5 text-center shrink-0">
                   <input
@@ -272,33 +349,87 @@
                     @change="toggleSelectAll"
                   />
                 </th>
-                <th class="w-[15%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]">{{ __('Name') }}</th>
-                <th class="w-[9%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]">{{ __('Designation') }}</th>
-                <th class="w-[13%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]">{{ __('Email') }}</th>
-                <th class="w-[9%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]">{{ __('Phone') }}</th>
-                <th class="w-[6%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]">{{ __('Country') }}</th>
-                <th class="w-[8%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]">{{ __('Timezone') }}</th>
-                <th class="w-[5%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]">{{ __('Data Age') }}</th>
-                <th class="w-[7%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]">{{ __('Last Updated') }}</th>
-                <th class="w-[8%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]">{{ __('Assigned By') }}</th>
-                <th class="w-[8%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]">{{ __('Assigned To') }}</th>
-                <th class="w-[8%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px] text-right shrink-0">{{ __('Actions') }}</th>
+                <th
+                  class="w-[15%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]"
+                >
+                  {{ __('Name') }}
+                </th>
+                <th
+                  class="w-[9%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]"
+                >
+                  {{ __('Designation') }}
+                </th>
+                <th
+                  class="w-[13%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]"
+                >
+                  {{ __('Email') }}
+                </th>
+                <th
+                  class="w-[9%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]"
+                >
+                  {{ __('Phone') }}
+                </th>
+                <th
+                  class="w-[6%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]"
+                >
+                  {{ __('Country') }}
+                </th>
+                <th
+                  class="w-[8%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]"
+                >
+                  {{ __('Timezone') }}
+                </th>
+                <th
+                  class="w-[5%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]"
+                >
+                  {{ __('Data Age') }}
+                </th>
+                <th
+                  class="w-[7%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]"
+                >
+                  {{ __('Last Updated') }}
+                </th>
+                <th
+                  class="w-[8%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]"
+                >
+                  {{ __('Assigned By') }}
+                </th>
+                <th
+                  class="w-[8%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px]"
+                >
+                  {{ __('Assigned To') }}
+                </th>
+                <th
+                  class="w-[8%] px-2 py-1.5 font-semibold uppercase tracking-wider text-[10px] text-right shrink-0"
+                >
+                  {{ __('Actions') }}
+                </th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-outline-gray-2 dark:divide-outline-gray-7">
+            <tbody
+              class="divide-y divide-outline-gray-2 dark:divide-outline-gray-7"
+            >
               <tr
                 v-for="task in filteredTasks"
                 :key="task.name"
                 class="cursor-pointer transition-colors hover:bg-surface-gray-2/70 dark:hover:bg-surface-gray-8/70"
-                :class="{ 'bg-surface-gray-1/40 dark:bg-surface-gray-8/30': selectedTaskSet.has(task.name) }"
+                :class="{
+                  'bg-surface-gray-1/40 dark:bg-surface-gray-8/30':
+                    selectedTaskSet.has(task.name),
+                }"
                 @click="handleRowClick(task)"
               >
                 <!-- Row Checkbox -->
-                <td class="w-[3%] px-1.5 py-1.5 text-center shrink-0" @click.stop>
+                <td
+                  class="w-[3%] px-1.5 py-1.5 text-center shrink-0"
+                  @click.stop
+                >
                   <input
                     type="checkbox"
                     :checked="selectedTaskSet.has(task.name)"
-                    @change="toggleTaskSelection(task.name, $event.target.checked)"
+                    @change="
+                      toggleTaskSelection(task.name, $event.target.checked)
+                    "
                     class="size-3.5 cursor-pointer rounded border-outline-gray-3 text-ink-primary focus:ring-0"
                     @click.stop
                   />
@@ -334,71 +465,113 @@
                 </td>
 
                 <!-- 2. Designation -->
-                <td class="w-[9%] px-2 py-1.5 text-ink-gray-8 dark:text-ink-gray-2">
-                  <div class="truncate text-[11px] leading-tight" :title="task.designation || ''">
+                <td
+                  class="w-[9%] px-2 py-1.5 text-ink-gray-8 dark:text-ink-gray-2"
+                >
+                  <div
+                    class="truncate text-[11px] leading-tight"
+                    :title="task.designation || ''"
+                  >
                     {{ task.designation || '—' }}
                   </div>
                 </td>
 
                 <!-- 3. Email -->
-                <td class="w-[13%] px-2 py-1.5 text-ink-gray-7 dark:text-ink-gray-3">
-                  <div class="truncate text-[11px] leading-tight" :title="task.email || ''">
+                <td
+                  class="w-[13%] px-2 py-1.5 text-ink-gray-7 dark:text-ink-gray-3"
+                >
+                  <div
+                    class="truncate text-[11px] leading-tight"
+                    :title="task.email || ''"
+                  >
                     {{ task.email || '—' }}
                   </div>
                 </td>
 
                 <!-- 4. Phone -->
-                <td class="w-[9%] px-2 py-1.5 text-ink-gray-7 dark:text-ink-gray-3 whitespace-nowrap">
-                  <div class="truncate text-[11px] leading-tight" :title="task.mobile_no || ''">
+                <td
+                  class="w-[9%] px-2 py-1.5 text-ink-gray-7 dark:text-ink-gray-3 whitespace-nowrap"
+                >
+                  <div
+                    class="truncate text-[11px] leading-tight"
+                    :title="task.mobile_no || ''"
+                  >
                     {{ task.mobile_no || '—' }}
                   </div>
                 </td>
 
                 <!-- 5. Country -->
-                <td class="w-[6%] px-2 py-1.5 text-ink-gray-8 dark:text-ink-gray-2">
-                  <div class="truncate text-[11px] leading-tight" :title="task._displayCountry || ''">
+                <td
+                  class="w-[6%] px-2 py-1.5 text-ink-gray-8 dark:text-ink-gray-2"
+                >
+                  <div
+                    class="truncate text-[11px] leading-tight"
+                    :title="task._displayCountry || ''"
+                  >
                     {{ task._displayCountry || '—' }}
                   </div>
                 </td>
 
                 <!-- 6. Timezone -->
-                <td class="w-[8%] px-2 py-1.5 font-mono text-[10.5px] leading-tight text-ink-gray-7 dark:text-ink-gray-3 whitespace-nowrap">
+                <td
+                  class="w-[8%] px-2 py-1.5 font-mono text-[10.5px] leading-tight text-ink-gray-7 dark:text-ink-gray-3 whitespace-nowrap"
+                >
                   <div class="truncate" :title="task._displayTimezone || ''">
                     {{ task._displayTimezone || '—' }}
                   </div>
                 </td>
 
                 <!-- 7. Data Age -->
-                <td class="w-[5%] px-2 py-1.5 text-[11px] leading-tight text-ink-gray-7 dark:text-ink-gray-3 whitespace-nowrap">
+                <td
+                  class="w-[5%] px-2 py-1.5 text-[11px] leading-tight text-ink-gray-7 dark:text-ink-gray-3 whitespace-nowrap"
+                >
                   <div class="truncate" :title="task._formattedCreation || ''">
                     {{ task._dataAge || '—' }}
                   </div>
                 </td>
 
                 <!-- 8. Last Updated -->
-                <td class="w-[7%] px-2 py-1.5 text-[11px] leading-tight text-ink-gray-7 dark:text-ink-gray-3 whitespace-nowrap">
+                <td
+                  class="w-[7%] px-2 py-1.5 text-[11px] leading-tight text-ink-gray-7 dark:text-ink-gray-3 whitespace-nowrap"
+                >
                   <div class="truncate" :title="task._formattedModified || ''">
                     {{ task._timeAgo || '—' }}
                   </div>
                 </td>
 
                 <!-- 9. Assigned By -->
-                <td class="w-[8%] px-2 py-1.5 text-ink-gray-8 dark:text-ink-gray-2">
-                  <div class="truncate text-[11px] leading-tight" :title="task.allocated_by_name || task.allocated_by || ''">
+                <td
+                  class="w-[8%] px-2 py-1.5 text-ink-gray-8 dark:text-ink-gray-2"
+                >
+                  <div
+                    class="truncate text-[11px] leading-tight"
+                    :title="task.allocated_by_name || task.allocated_by || ''"
+                  >
                     {{ task.allocated_by_name || task.allocated_by || '—' }}
                   </div>
                 </td>
 
                 <!-- 10. Assigned To -->
-                <td class="w-[8%] px-2 py-1.5 text-ink-gray-8 dark:text-ink-gray-2">
-                  <div class="truncate text-[11px] leading-tight" :title="task.assigned_to_name || task.assigned_to || ''">
+                <td
+                  class="w-[8%] px-2 py-1.5 text-ink-gray-8 dark:text-ink-gray-2"
+                >
+                  <div
+                    class="truncate text-[11px] leading-tight"
+                    :title="task.assigned_to_name || task.assigned_to || ''"
+                  >
                     {{ task.assigned_to_name || task.assigned_to || '—' }}
                   </div>
                 </td>
 
                 <!-- 10. Actions Column: 1. Email, 2. Phone, 3. Pencil/Edit -->
-                <td class="w-[8%] px-2 py-1.5 text-right whitespace-nowrap shrink-0" @click.stop>
-                  <div class="inline-flex items-center gap-1 justify-end" @click.stop>
+                <td
+                  class="w-[8%] px-2 py-1.5 text-right whitespace-nowrap shrink-0"
+                  @click.stop
+                >
+                  <div
+                    class="inline-flex items-center gap-1 justify-end"
+                    @click.stop
+                  >
                     <!-- 1. Email icon -->
                     <Button
                       variant="subtle"
@@ -411,13 +584,20 @@
                     <Button
                       variant="subtle"
                       icon="lucide-phone"
-                      :tooltip="task.mobile_no ? __('Make Call') : __('No phone number available')"
+                      :tooltip="
+                        task.mobile_no
+                          ? __('Make Call')
+                          : __('No phone number available')
+                      "
                       class="!size-6 p-0.5 text-ink-green-3 hover:bg-surface-green-2"
                       :class="{ 'opacity-40': !task.mobile_no }"
                       @click.stop="handlePhoneAction(task)"
                     />
                     <!-- 3. Pencil/Edit icon -->
-                    <Dropdown :options="getStatusDropdownOptions(task)" @click.stop>
+                    <Dropdown
+                      :options="getStatusDropdownOptions(task)"
+                      @click.stop
+                    >
                       <Button
                         variant="subtle"
                         icon="lucide-edit-2"
@@ -432,11 +612,22 @@
 
               <!-- Empty Row -->
               <tr v-if="!filteredTasks.length">
-                <td :colspan="12" class="px-5 py-12 text-center text-ink-gray-5">
+                <td
+                  :colspan="12"
+                  class="px-5 py-12 text-center text-ink-gray-5"
+                >
                   <div class="flex flex-col items-center justify-center gap-2">
                     <TaskIcon class="size-8 text-ink-gray-4" />
-                    <p class="font-medium">{{ __('No tasks match your filter criteria.') }}</p>
-                    <p class="text-xs text-ink-gray-4">{{ __('Assigned tasks from Daily Allocation appear here automatically.') }}</p>
+                    <p class="font-medium">
+                      {{ __('No tasks match your filter criteria.') }}
+                    </p>
+                    <p class="text-xs text-ink-gray-4">
+                      {{
+                        __(
+                          'Assigned tasks from Daily Allocation appear here automatically.',
+                        )
+                      }}
+                    </p>
                   </div>
                 </td>
               </tr>
@@ -492,19 +683,28 @@
         <div v-if="selectedTask" class="space-y-4 text-xs">
           <!-- Prospect Details Summary -->
           <div class="rounded bg-surface-gray-2 p-3 dark:bg-surface-gray-8">
-            <div class="font-semibold text-ink-gray-9 dark:text-ink-white">{{ selectedTask.contact_name }}</div>
+            <div class="font-semibold text-ink-gray-9 dark:text-ink-white">
+              {{ selectedTask.contact_name }}
+            </div>
             <div class="text-ink-gray-5">
-              {{ selectedTask.organization ? selectedTask.organization + ' • ' : '' }}
+              {{
+                selectedTask.organization
+                  ? selectedTask.organization + ' • '
+                  : ''
+              }}
               {{ selectedTask.email }} • {{ selectedTask.mobile_no }}
             </div>
             <div class="mt-1 text-[11px] text-ink-gray-4">
-              {{ __('Allocated for:') }} {{ selectedTask.allocation_date }} | {{ __('Assigned to:') }} {{ selectedTask.assigned_to_name }}
+              {{ __('Allocated for:') }} {{ selectedTask.allocation_date }} |
+              {{ __('Assigned to:') }} {{ selectedTask.assigned_to_name }}
             </div>
           </div>
 
           <!-- Status Dropdown -->
           <div>
-            <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">
+            <label
+              class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+            >
               {{ __('Status *') }}
             </label>
             <select
@@ -522,7 +722,9 @@
 
           <!-- Follow-up Date -->
           <div>
-            <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">
+            <label
+              class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+            >
               {{ __('Follow-up Date (optional)') }}
             </label>
             <input
@@ -534,13 +736,19 @@
 
           <!-- Notes Textarea -->
           <div>
-            <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">
+            <label
+              class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+            >
               {{ __('Notes & Remarks') }}
             </label>
             <textarea
               v-model="editForm.notes"
               rows="4"
-              :placeholder="__('Record notes from your discussion, call outcome, next steps...')"
+              :placeholder="
+                __(
+                  'Record notes from your discussion, call outcome, next steps...',
+                )
+              "
               class="w-full rounded border border-outline-gray-2 bg-surface-white p-3 text-xs text-ink-gray-9 placeholder:text-ink-gray-4 focus:border-outline-gray-4 focus:outline-none dark:border-outline-gray-7 dark:bg-surface-gray-9 dark:text-ink-white"
             />
           </div>
@@ -571,12 +779,19 @@
       <template #default>
         <div class="space-y-4 text-xs">
           <p class="text-ink-gray-5">
-            {{ __('Update workflow status, follow-up date, or remarks for {0} selected task(s).', [selectedTaskIds.length]) }}
+            {{
+              __(
+                'Update workflow status, follow-up date, or remarks for {0} selected task(s).',
+                [selectedTaskIds.length],
+              )
+            }}
           </p>
 
           <!-- Status Dropdown -->
           <div>
-            <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">
+            <label
+              class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+            >
               {{ __('Task Workflow Status') }}
             </label>
             <select
@@ -595,7 +810,9 @@
 
           <!-- Follow-up Date -->
           <div>
-            <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">
+            <label
+              class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+            >
               {{ __('Follow-up Date') }}
             </label>
             <input
@@ -607,7 +824,9 @@
 
           <!-- Notes -->
           <div>
-            <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">
+            <label
+              class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+            >
               {{ __('Notes & Remarks') }}
             </label>
             <textarea
@@ -646,11 +865,17 @@
       <template #default>
         <div class="space-y-4 text-xs">
           <p class="text-ink-gray-5">
-            {{ __('Reassign {0} selected task(s) to a team member.', [selectedTaskIds.length]) }}
+            {{
+              __('Reassign {0} selected task(s) to a team member.', [
+                selectedTaskIds.length,
+              ])
+            }}
           </p>
 
           <div>
-            <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">
+            <label
+              class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+            >
               {{ __('Assign To *') }}
             </label>
             <select
@@ -700,7 +925,9 @@
     <!-- TASK EMAIL MODAL WITH UNIFIED VISUAL EDITOR -->
     <Dialog
       v-model:open="showTaskEmailModal"
-      :title="__('Send Email to {0}', [activeEmailTask?.contact_name || 'Prospect'])"
+      :title="
+        __('Send Email to {0}', [activeEmailTask?.contact_name || 'Prospect'])
+      "
       size="xl"
     >
       <template #default>
@@ -708,7 +935,10 @@
           <!-- Recipient & CC/BCC inputs -->
           <div class="space-y-2">
             <div>
-              <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">{{ __('Recipient Email *') }}</label>
+              <label
+                class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+                >{{ __('Recipient Email *') }}</label
+              >
               <input
                 v-model="taskEmailForm.recipient"
                 type="email"
@@ -718,7 +948,10 @@
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">{{ __('CC (optional)') }}</label>
+                <label
+                  class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+                  >{{ __('CC (optional)') }}</label
+                >
                 <input
                   v-model="taskEmailForm.cc"
                   type="text"
@@ -727,7 +960,10 @@
                 />
               </div>
               <div>
-                <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">{{ __('BCC (optional)') }}</label>
+                <label
+                  class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+                  >{{ __('BCC (optional)') }}</label
+                >
                 <input
                   v-model="taskEmailForm.bcc"
                   type="text"
@@ -748,7 +984,8 @@
             :recipientCount="1"
             :sampleRecipient="{
               full_name: activeEmailTask?.contact_name || 'Prospect',
-              first_name: activeEmailTask?.contact_name?.split(' ')[0] || 'there',
+              first_name:
+                activeEmailTask?.contact_name?.split(' ')[0] || 'there',
               organization: activeEmailTask?.company || 'Organization',
               email: taskEmailForm.recipient,
             }"
@@ -774,7 +1011,9 @@
               size="sm"
               iconLeft="lucide-pen"
               :label="__('Edit')"
-              @click="taskVisualEditorRef && (taskVisualEditorRef.activeMode = 'edit')"
+              @click="
+                taskVisualEditorRef && (taskVisualEditorRef.activeMode = 'edit')
+              "
             />
           </div>
           <div class="flex items-center gap-2">
@@ -786,7 +1025,11 @@
             <Button
               variant="solid"
               :loading="taskEmailSending"
-              :disabled="!taskEmailForm.recipient || !taskEmailForm.subject || !taskEmailForm.content"
+              :disabled="
+                !taskEmailForm.recipient ||
+                !taskEmailForm.subject ||
+                !taskEmailForm.content
+              "
               :label="__('Send Email')"
               @click="submitTaskEmail"
             />
@@ -798,14 +1041,19 @@
     <!-- TASK CALL MODAL -->
     <Dialog
       v-model:open="showTaskCallModal"
-      :title="__('Log Call with {0}', [activeCallTask?.contact_name || 'Prospect'])"
+      :title="
+        __('Log Call with {0}', [activeCallTask?.contact_name || 'Prospect'])
+      "
       size="md"
     >
       <template #default>
         <div class="space-y-3 py-2 text-xs">
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">{{ __('Call Type') }}</label>
+              <label
+                class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+                >{{ __('Call Type') }}</label
+              >
               <select
                 v-model="taskCallForm.type"
                 class="w-full rounded border border-outline-gray-2 bg-surface-white px-3 py-1.5 text-xs text-ink-gray-9 focus:border-outline-gray-4 focus:outline-none dark:border-outline-gray-7 dark:bg-surface-gray-9 dark:text-ink-white"
@@ -815,7 +1063,10 @@
               </select>
             </div>
             <div>
-              <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">{{ __('Status') }}</label>
+              <label
+                class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+                >{{ __('Status') }}</label
+              >
               <select
                 v-model="taskCallForm.status"
                 class="w-full rounded border border-outline-gray-2 bg-surface-white px-3 py-1.5 text-xs text-ink-gray-9 focus:border-outline-gray-4 focus:outline-none dark:border-outline-gray-7 dark:bg-surface-gray-9 dark:text-ink-white"
@@ -829,7 +1080,10 @@
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">{{ __('Phone Number *') }}</label>
+              <label
+                class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+                >{{ __('Phone Number *') }}</label
+              >
               <input
                 v-model="taskCallForm.phone"
                 type="text"
@@ -838,7 +1092,10 @@
               />
             </div>
             <div>
-              <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">{{ __('Duration (seconds or mm:ss)') }}</label>
+              <label
+                class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+                >{{ __('Duration (seconds or mm:ss)') }}</label
+              >
               <input
                 v-model="taskCallForm.duration"
                 type="text"
@@ -848,7 +1105,10 @@
             </div>
           </div>
           <div>
-            <label class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3">{{ __('Notes & Remarks') }}</label>
+            <label
+              class="mb-1 block font-medium text-ink-gray-7 dark:text-ink-gray-3"
+              >{{ __('Notes & Remarks') }}</label
+            >
             <textarea
               v-model="taskCallForm.note"
               rows="3"
@@ -879,9 +1139,26 @@
 </template>
 
 <script setup>
-import { ref, shallowRef, reactive, computed, watch, watchEffect, onMounted, onBeforeUnmount } from 'vue'
+import {
+  ref,
+  shallowRef,
+  reactive,
+  computed,
+  watch,
+  watchEffect,
+  onMounted,
+  onBeforeUnmount,
+} from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { call, Button, Dialog, Badge, Dropdown, Tooltip, toast } from 'frappe-ui'
+import {
+  call,
+  Button,
+  Dialog,
+  Badge,
+  Dropdown,
+  Tooltip,
+  toast,
+} from 'frappe-ui'
 import { ListFooter } from 'frappe-ui/experimental'
 import { globalStore } from '@/stores/global'
 import { formatDate, timeAgo } from '@/utils'
@@ -918,7 +1195,9 @@ function handleRowClick(task) {
   if (!task?.contact) return
   try {
     sessionStorage.setItem('active_task_' + task.name, JSON.stringify(task))
-  } catch (e) {}
+  } catch (e) {
+    /* ignore */
+  }
   const q = { taskId: task.name, status: currentStatus.value }
   if (searchQuery.value) q.search = searchQuery.value
   router.push({
@@ -949,7 +1228,9 @@ const selectedUser = ref('all')
 const dateFilterMode = ref('all')
 const customDate = ref(todayStr)
 const currentStatus = ref(initialStatus)
-const searchQuery = ref(typeof route.query.search === 'string' ? route.query.search : '')
+const searchQuery = ref(
+  typeof route.query.search === 'string' ? route.query.search : '',
+)
 const pageSize = ref(20)
 const totalTasksCount = ref(0)
 const serverStatusCounts = ref({})
@@ -1093,13 +1374,17 @@ const totalActiveFiltersCount = computed(() => {
 })
 
 const currentUserName = computed(() => {
-  return window.frappe?.session?.user_fullname || window.frappe?.session?.user || 'My Tasks'
+  return (
+    window.frappe?.session?.user_fullname ||
+    window.frappe?.session?.user ||
+    'My Tasks'
+  )
 })
 
 const selectedUserLabel = computed(() => {
   if (selectedUser.value === 'all') return 'All Users'
   const u = assignableUsers.value.find((usr) => usr.name === selectedUser.value)
-  return u ? (u.full_name || u.email) : selectedUser.value
+  return u ? u.full_name || u.email : selectedUser.value
 })
 
 const userDropdownOptions = computed(() => {
@@ -1234,12 +1519,36 @@ const taskCallForm = reactive({
 })
 
 const statusPills = [
-  { label: 'To Do', value: 'To Do', badgeClass: 'bg-surface-gray-2 text-ink-gray-7' },
-  { label: 'In Progress', value: 'In Progress', badgeClass: 'bg-surface-blue-2 text-ink-blue-3' },
-  { label: 'Pending', value: 'Pending', badgeClass: 'bg-surface-amber-2 text-ink-amber-3' },
-  { label: 'Callback', value: 'Callback', badgeClass: 'bg-surface-purple-2 text-ink-purple-3' },
-  { label: 'Follow up', value: 'Follow up', badgeClass: 'bg-surface-teal-2 text-ink-teal-3' },
-  { label: 'Not Interested', value: 'Not Interested', badgeClass: 'bg-surface-gray-3 text-ink-gray-7' },
+  {
+    label: 'To Do',
+    value: 'To Do',
+    badgeClass: 'bg-surface-gray-2 text-ink-gray-7',
+  },
+  {
+    label: 'In Progress',
+    value: 'In Progress',
+    badgeClass: 'bg-surface-blue-2 text-ink-blue-3',
+  },
+  {
+    label: 'Pending',
+    value: 'Pending',
+    badgeClass: 'bg-surface-amber-2 text-ink-amber-3',
+  },
+  {
+    label: 'Callback',
+    value: 'Callback',
+    badgeClass: 'bg-surface-purple-2 text-ink-purple-3',
+  },
+  {
+    label: 'Follow up',
+    value: 'Follow up',
+    badgeClass: 'bg-surface-teal-2 text-ink-teal-3',
+  },
+  {
+    label: 'Not Interested',
+    value: 'Not Interested',
+    badgeClass: 'bg-surface-gray-3 text-ink-gray-7',
+  },
 ]
 
 const myTaskStatuses = [
@@ -1414,7 +1723,9 @@ async function submitBulkEdit() {
 function confirmBulkDelete() {
   $dialog({
     title: __('Delete Tasks'),
-    message: __('Are you sure you want to delete {0} selected task(s)?', [selectedTaskIds.value.length]),
+    message: __('Are you sure you want to delete {0} selected task(s)?', [
+      selectedTaskIds.value.length,
+    ]),
     variant: 'solid',
     theme: 'red',
     actions: [
@@ -1424,9 +1735,12 @@ function confirmBulkDelete() {
         variant: 'solid',
         onClick: async ({ close }) => {
           try {
-            const res = await call('crm.api.daily_allocation.bulk_delete_tasks', {
-              tasks: selectedTaskIds.value,
-            })
+            const res = await call(
+              'crm.api.daily_allocation.bulk_delete_tasks',
+              {
+                tasks: selectedTaskIds.value,
+              },
+            )
             toast.success(res.message || __('Tasks deleted successfully.'))
             selectedTaskIds.value = []
             await fetchTasks()
@@ -1462,7 +1776,10 @@ async function submitBulkAssign() {
 function confirmClearAssignment() {
   $dialog({
     title: __('Clear Assignment'),
-    message: __('Are you sure you want to clear assignment for {0} selected task(s)?', [selectedTaskIds.value.length]),
+    message: __(
+      'Are you sure you want to clear assignment for {0} selected task(s)?',
+      [selectedTaskIds.value.length],
+    ),
     variant: 'solid',
     theme: 'red',
     actions: [
@@ -1472,10 +1789,15 @@ function confirmClearAssignment() {
         variant: 'solid',
         onClick: async ({ close }) => {
           try {
-            const res = await call('crm.api.daily_allocation.bulk_clear_task_assignments', {
-              tasks: selectedTaskIds.value,
-            })
-            toast.success(res.message || __('Assignments cleared successfully.'))
+            const res = await call(
+              'crm.api.daily_allocation.bulk_clear_task_assignments',
+              {
+                tasks: selectedTaskIds.value,
+              },
+            )
+            toast.success(
+              res.message || __('Assignments cleared successfully.'),
+            )
             selectedTaskIds.value = []
             await fetchTasks()
             close()
@@ -1491,7 +1813,10 @@ function confirmClearAssignment() {
 function confirmConvertToDeal() {
   $dialog({
     title: __('Convert to Deal'),
-    message: __('Are you sure you want to convert {0} selected prospect(s) to deal(s)?', [selectedTaskIds.value.length]),
+    message: __(
+      'Are you sure you want to convert {0} selected prospect(s) to deal(s)?',
+      [selectedTaskIds.value.length],
+    ),
     variant: 'solid',
     theme: 'blue',
     actions: [
@@ -1500,12 +1825,19 @@ function confirmConvertToDeal() {
         variant: 'solid',
         onClick: async ({ close }) => {
           try {
-            const res = await call('crm.api.daily_allocation.bulk_convert_to_deal', {
-              doctype: 'CRM Daily Allocation',
-              names: selectedTaskIds.value,
-            })
+            const res = await call(
+              'crm.api.daily_allocation.bulk_convert_to_deal',
+              {
+                doctype: 'CRM Daily Allocation',
+                names: selectedTaskIds.value,
+              },
+            )
             if (res.converted > 0) {
-              toast.success(__('Successfully converted {0} record(s) to deal(s).', [res.converted]))
+              toast.success(
+                __('Successfully converted {0} record(s) to deal(s).', [
+                  res.converted,
+                ]),
+              )
             }
             if (res.errors && res.errors.length) {
               toast.warning(res.errors[0])
@@ -1530,10 +1862,17 @@ async function applyProspectStatus(statusName) {
       status: statusName,
     })
     if (res.updated > 0) {
-      toast.success(__('Updated CRM Lead status to {0} for {1} prospect(s)', [statusName, res.updated]))
+      toast.success(
+        __('Updated CRM Lead status to {0} for {1} prospect(s)', [
+          statusName,
+          res.updated,
+        ]),
+      )
     }
     if (res.skipped > 0) {
-      toast.warning(__('Skipped {0} record(s) without linked CRM Lead', [res.skipped]))
+      toast.warning(
+        __('Skipped {0} record(s) without linked CRM Lead', [res.skipped]),
+      )
     }
     await fetchTasks()
   } catch (err) {
@@ -1547,13 +1886,23 @@ async function applyTaskStatus(statusName) {
       tasks: selectedTaskIds.value,
       status: statusName,
     })
-    toast.success(res.message || __('Updated {0} task(s) to {1}.', [selectedTaskIds.value.length, statusName]))
+    toast.success(
+      res.message ||
+        __('Updated {0} task(s) to {1}.', [
+          selectedTaskIds.value.length,
+          statusName,
+        ]),
+    )
     selectedTaskIds.value = []
     await fetchTasks()
   } catch (err) {
     toast.error(err.message || __('Failed to update status.'))
   }
 }
+
+const taskEmailTemplates = ref([])
+const selectedTaskTemplate = ref('')
+const taskEmailMode = ref('edit')
 
 async function loadTaskTemplates() {
   try {
@@ -1578,7 +1927,9 @@ async function applyTaskTemplate() {
       toast.success(__('Template applied'))
     }
   } catch (err) {
-    toast.error(err.messages?.[0] || err.message || __('Failed to apply template'))
+    toast.error(
+      err.messages?.[0] || err.message || __('Failed to apply template'),
+    )
   }
 }
 
@@ -1608,8 +1959,14 @@ async function submitTaskEmail() {
       template_name: taskEmailForm.templateName || null,
       is_branded: taskEmailForm.isBranded,
     })
-    const isSent = res?.delivery_status === 'Sent' || res?.queue_status === 'Sent'
-    toast.success(res?.message || (isSent ? __('Email sent successfully') : __('Email queued successfully')))
+    const isSent =
+      res?.delivery_status === 'Sent' || res?.queue_status === 'Sent'
+    toast.success(
+      res?.message ||
+        (isSent
+          ? __('Email sent successfully')
+          : __('Email queued successfully')),
+    )
     showTaskEmailModal.value = false
     if (activeEmailTask.value.status === 'To Do') {
       activeEmailTask.value.status = 'In Progress'
@@ -1638,7 +1995,9 @@ async function submitTaskCall() {
   try {
     let durSec = 0
     if (String(taskCallForm.duration).includes(':')) {
-      const [m, s] = String(taskCallForm.duration).split(':').map((n) => parseInt(n) || 0)
+      const [m, s] = String(taskCallForm.duration)
+        .split(':')
+        .map((n) => parseInt(n) || 0)
       durSec = m * 60 + s
     } else {
       durSec = parseInt(taskCallForm.duration) || 0
@@ -1654,7 +2013,10 @@ async function submitTaskCall() {
     })
     toast.success(__('Call logged successfully'))
     showTaskCallModal.value = false
-    if (taskCallForm.status === 'Completed' && activeCallTask.value.status === 'To Do') {
+    if (
+      taskCallForm.status === 'Completed' &&
+      activeCallTask.value.status === 'To Do'
+    ) {
       activeCallTask.value.status = 'In Progress'
     }
     await fetchTasks()
@@ -1689,14 +2051,19 @@ async function fetchTasks(options = {}) {
   try {
     // Determine admin status
     if (!isAdminLoaded) {
-      const summary = await call('crm.api.daily_allocation.get_daily_allocation_summary', {
-        date: todayStr,
-      })
+      const summary = await call(
+        'crm.api.daily_allocation.get_daily_allocation_summary',
+        {
+          date: todayStr,
+        },
+      )
       isAdmin.value = summary.is_admin
       isAdminLoaded = true
 
       if (isAdmin.value && !assignableUsers.value.length) {
-        assignableUsers.value = await call('crm.api.daily_allocation.get_assignable_users')
+        assignableUsers.value = await call(
+          'crm.api.daily_allocation.get_assignable_users',
+        )
       }
     }
 
@@ -1722,8 +2089,11 @@ async function fetchTasks(options = {}) {
       params.search = q
     }
 
-    const res = await call('crm.api.daily_allocation.get_allocated_tasks', params)
-    const rawTasks = Array.isArray(res) ? res : (res?.tasks || [])
+    const res = await call(
+      'crm.api.daily_allocation.get_allocated_tasks',
+      params,
+    )
+    const rawTasks = Array.isArray(res) ? res : res?.tasks || []
     totalTasksCount.value = res?.total_count ?? rawTasks.length
     if (res?.status_counts) {
       serverStatusCounts.value = res.status_counts
@@ -1732,8 +2102,12 @@ async function fetchTasks(options = {}) {
     if (Array.isArray(rawTasks)) {
       for (let i = 0; i < rawTasks.length; i++) {
         const t = rawTasks[i]
-        t._displayCountry = (t.country && t.country !== 'Not Available') ? t.country : ''
-        t._displayTimezone = (t.timezone && t.timezone !== 'Not Available') ? formatTimezone(t.timezone) : ''
+        t._displayCountry =
+          t.country && t.country !== 'Not Available' ? t.country : ''
+        t._displayTimezone =
+          t.timezone && t.timezone !== 'Not Available'
+            ? formatTimezone(t.timezone)
+            : ''
         t._formattedCreation = t.creation ? formatDateTime(t.creation) : ''
         t._dataAge = t.creation ? formatDataAge(t.creation) : ''
         t._formattedModified = t.modified ? formatDateTime(t.modified) : ''
@@ -1774,22 +2148,36 @@ function getCountForStatus(statusVal) {
 const filteredTasks = computed(() => {
   let list = tasks.value || []
   if (activeFilters.designation.size > 0) {
-    list = list.filter((t) => activeFilters.designation.has((t.designation || '').trim()))
+    list = list.filter((t) =>
+      activeFilters.designation.has((t.designation || '').trim()),
+    )
   }
   if (activeFilters.country.size > 0) {
-    list = list.filter((t) => activeFilters.country.has((t.country || '').trim()))
+    list = list.filter((t) =>
+      activeFilters.country.has((t.country || '').trim()),
+    )
   }
   if (activeFilters.timezone.size > 0) {
-    list = list.filter((t) => activeFilters.timezone.has((t.timezone || '').trim()))
+    list = list.filter((t) =>
+      activeFilters.timezone.has((t.timezone || '').trim()),
+    )
   }
   if (activeFilters.assigned_by.size > 0) {
-    list = list.filter((t) => activeFilters.assigned_by.has((t.assigned_by || t.allocated_by || '').trim()))
+    list = list.filter((t) =>
+      activeFilters.assigned_by.has(
+        (t.assigned_by || t.allocated_by || '').trim(),
+      ),
+    )
   }
   if (activeFilters.last_updated.size > 0) {
-    list = list.filter((t) => activeFilters.last_updated.has(getDateBucket(t.modified)))
+    list = list.filter((t) =>
+      activeFilters.last_updated.has(getDateBucket(t.modified)),
+    )
   }
   if (activeFilters.data_age.size > 0) {
-    list = list.filter((t) => activeFilters.data_age.has(getDateBucket(t.data_age_date || t.modified)))
+    list = list.filter((t) =>
+      activeFilters.data_age.has(getDateBucket(t.data_age_date || t.modified)),
+    )
   }
   return list
 })
@@ -1816,7 +2204,8 @@ watch(currentStatus, (newVal) => {
 watch(
   () => route.query.status,
   (newStatus) => {
-    const target = newStatus && validTaskStatuses.includes(newStatus) ? newStatus : 'To Do'
+    const target =
+      newStatus && validTaskStatuses.includes(newStatus) ? newStatus : 'To Do'
     if (currentStatus.value !== target) {
       currentStatus.value = target
     }

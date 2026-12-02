@@ -16,9 +16,17 @@ export const navigationSections = [
     collapsible: true,
     items: [
       { label: 'Contacts', icon: ContactsIcon, route: 'Contacts' },
-      { label: 'Organizations', icon: OrganizationsIcon, route: 'Organizations' },
+      {
+        label: 'Organizations',
+        icon: OrganizationsIcon,
+        route: 'Organizations',
+      },
       { label: 'Import', icon: FileSpreadsheetIcon, route: 'Data Imports' },
-      { label: 'Daily Allocation', icon: CalendarIcon, route: 'Daily Allocation' },
+      {
+        label: 'Daily Allocation',
+        icon: CalendarIcon,
+        route: 'Daily Allocation',
+      },
     ],
   },
   {
