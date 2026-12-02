@@ -241,10 +241,6 @@ class SendEmailToRecord(AutomationAction):
 			raise AutomationParamError(_("{0} has no email address").format(doc.doctype if doc else ""))
 		subject, message = self._content(doc, params)
 		sender = params.get("sender")
-		# Administrator is passed as is; frappe picks its address
-		sender_email = sender
-		if sender and sender not in frappe.STANDARD_USERS:
-			sender_email = frappe.utils.get_email_address(sender)
 		# an email a flow sends is not a person's reply, so the customer is still waiting on one
 		frappe.flags.crm_automated_email = True
 		try:
@@ -256,7 +252,7 @@ class SendEmailToRecord(AutomationAction):
 				recipients=recipient,
 				communication_type="Communication",
 				send_email=True,
-				sender=sender_email or None,
+				sender=sender and frappe.utils.get_mail_sender(sender),
 			)
 		finally:
 			frappe.flags.crm_automated_email = False
