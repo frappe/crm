@@ -77,12 +77,9 @@ function getMetaCell(column, record, meta) {
     }
   }
   if (!value) return null
-  const linkKind = getLinkKind(column, meta)
-  if (linkKind === 'email') return { kind: 'email', href: `mailto:${value}` }
-  if (linkKind === 'phone') {
-    return { kind: 'phone', href: `tel:${String(value).replace(/\s+/g, '')}` }
-  }
-  return null
+  const field = getColumnField(column, meta)
+  const kind = getContactKind(field)
+  return kind ? { kind, field } : null
 }
 
 function getTypedCell(column, value, linkTitles) {
@@ -112,15 +109,21 @@ export function getDocstatus(docstatus) {
   return { label: status.label, theme: status.theme }
 }
 
-/** A Data field with options Email, or a Phone field (Data with options Phone too). */
-export function getLinkKind(column, meta) {
+/** The column's field in meta, else one made from the column, as field actions read it. */
+export function getColumnField(column, meta) {
   const field = meta?.fields?.find((f) => f.fieldname === column.key)
-  const type = field ? field.fieldtype : column.type
-  const options = field ? field.options : column.options
-  if (type === 'Phone' || (type === 'Data' && options === 'Phone')) {
+  if (field) return field
+  const { key, type, options, label } = column
+  return { fieldname: key, fieldtype: type, options, label }
+}
+
+/** 'email' for a Data field with options Email, 'phone' for a Phone field (Data with options Phone too). */
+export function getContactKind(field) {
+  const { fieldtype, options } = field
+  if (fieldtype === 'Phone' || (fieldtype === 'Data' && options === 'Phone')) {
     return 'phone'
   }
-  if (type === 'Data' && options === 'Email') return 'email'
+  if (fieldtype === 'Data' && options === 'Email') return 'email'
   return null
 }
 

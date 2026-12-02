@@ -6,7 +6,8 @@ import {
   getTitleKey,
   getGroupedRows,
   getJsonList,
-  getLinkKind,
+  getColumnField,
+  getContactKind,
   getListColumns,
   getOrderBy,
   getSort,
@@ -194,34 +195,44 @@ describe('generic list cells', () => {
     expect(getTags(null)).toEqual([])
   })
 
-  it('links Email and Phone fields', () => {
-    const options = {
-      meta: {
-        fields: [
-          { fieldname: 'email', fieldtype: 'Data', options: 'Email' },
-          { fieldname: 'mobile', fieldtype: 'Data', options: 'Phone' },
-          { fieldname: 'phone', fieldtype: 'Phone' },
-        ],
-      },
-    }
-    const linkOf = (key, value) =>
+  it('draws Email and Phone values as text with their field, never as links', () => {
+    const fields = [
+      { fieldname: 'email', fieldtype: 'Data', options: 'Email' },
+      { fieldname: 'mobile', fieldtype: 'Data', options: 'Phone' },
+      { fieldname: 'phone', fieldtype: 'Phone' },
+    ]
+    const options = { meta: { fields } }
+    const cellOf = (key, value) =>
       cell({ key, type: 'Data' }, { [key]: value }, options)
-    expect(linkOf('email', 'a@x.com')).toMatchObject({
+    expect(cellOf('email', 'a@x.com')).toEqual({
       kind: 'email',
+      value: 'a@x.com',
       label: 'a@x.com',
-      href: 'mailto:a@x.com',
+      field: fields[0],
     })
-    expect(linkOf('mobile', '+91 98765 43210').href).toBe('tel:+919876543210')
-    expect(linkOf('phone', '123').kind).toBe('phone')
-    expect(linkOf('email', '').kind).toBe('text')
+    expect(cellOf('mobile', '+91 98765 43210')).toMatchObject({
+      kind: 'phone',
+      label: '+91 98765 43210',
+      field: fields[1],
+    })
+    expect(cellOf('phone', '123').kind).toBe('phone')
+    expect(cellOf('email', '').kind).toBe('text')
+    expect(cellOf('email', 'a@x.com')).not.toHaveProperty('href')
+    expect(cellOf('phone', '123')).not.toHaveProperty('href')
   })
 
-  it('reads the link kind from the column when meta has no field', () => {
-    expect(getLinkKind({ key: 'e', type: 'Data', options: 'Email' })).toBe(
-      'email',
-    )
-    expect(getLinkKind({ key: 'p', type: 'Phone' })).toBe('phone')
-    expect(getLinkKind({ key: 'n', type: 'Data' })).toBeNull()
+  it('makes the field from the column when meta has no field', () => {
+    const column = { key: 'e', type: 'Data', options: 'Email', label: 'E' }
+    expect(getColumnField(column, null)).toEqual({
+      fieldname: 'e',
+      fieldtype: 'Data',
+      options: 'Email',
+      label: 'E',
+    })
+    const kindOf = (column) => getContactKind(getColumnField(column, null))
+    expect(kindOf(column)).toBe('email')
+    expect(kindOf({ key: 'p', type: 'Phone' })).toBe('phone')
+    expect(kindOf({ key: 'n', type: 'Data' })).toBeNull()
   })
 
   it('has Check, Rating, like and timestamp cells', () => {
