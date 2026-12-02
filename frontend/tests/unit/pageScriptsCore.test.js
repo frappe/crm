@@ -220,19 +220,84 @@ describe('controllers', () => {
       path: 'onOpen',
     })
   })
+})
 
-  it('throws on from beforeSave to stop the save', async () => {
+describe('beforeSave', () => {
+  // a field error as page.fields.setError returns it on a record
+  class FieldError extends Error {}
+  const page = {
+    doc: { close_date: '2025-01-01' },
+    fields: { setError: (fieldname, message) => new FieldError(message) },
+  }
+
+  function build(beforeSave) {
+    const problems = []
     const stopped = vi.fn()
     const [parent] = buildControllers(
+      { beforeSave },
       {
-        beforeSave() {
-          throw new Error('No')
-        },
+        className: 'CRMDeal',
+        page,
+        report: (p) => problems.push(p),
+        onSaveStopped: stopped,
       },
-      { className: 'CRMDeal', page: {}, report() {}, onSaveStopped: stopped },
     )
-    await expect(parent.onValidate()).rejects.toThrow('No')
-    expect(stopped).toHaveBeenCalled()
+    return { parent, problems, stopped }
+  }
+
+  const bugs = {
+    TypeError: (page) => page.doc.missing.field,
+    // eslint-disable-next-line no-undef
+    ReferenceError: () => notDefined,
+    RangeError: () => new Array(-1),
+    SyntaxError: () => {
+      throw new SyntaxError('bad')
+    },
+    'a rejected TypeError': async (page) => page.doc.missing.field,
+  }
+  for (const [name, beforeSave] of Object.entries(bugs)) {
+    it(`reports ${name} and lets the save go on`, async () => {
+      const { parent, problems, stopped } = build(beforeSave)
+      await expect(parent.onValidate()).resolves.toBeUndefined()
+      expect(problems).toHaveLength(1)
+      expect(problems[0]).toMatchObject({
+        code: 'handler_failed',
+        path: 'beforeSave',
+      })
+      expect(stopped).not.toHaveBeenCalled()
+    })
+  }
+
+  const throws = {
+    'a field error': (page) => page.fields.setError('close_date', 'Too early'),
+    'an Error': () => new Error('No'),
+    'a string': () => 'No',
+  }
+  for (const [name, makeValue] of Object.entries(throws)) {
+    it(`stops the save on ${name}, not reported`, async () => {
+      const value = makeValue(page)
+      const { parent, problems, stopped } = build(() => {
+        throw value
+      })
+      await expect(parent.onValidate()).rejects.toBe(value)
+      expect(stopped).toHaveBeenCalledWith(value)
+      expect(problems).toHaveLength(0)
+    })
+  }
+
+  it('runs the same for onBeforeCreate', async () => {
+    const bug = build((page) => page.doc.missing.field)
+    await expect(bug.parent.onBeforeCreate()).resolves.toBeUndefined()
+    expect(bug.problems).toHaveLength(1)
+    expect(bug.stopped).not.toHaveBeenCalled()
+
+    const error = new Error('No')
+    const stop = build(() => {
+      throw error
+    })
+    await expect(stop.parent.onBeforeCreate()).rejects.toBe(error)
+    expect(stop.stopped).toHaveBeenCalledWith(error)
+    expect(stop.problems).toHaveLength(0)
   })
 })
 
