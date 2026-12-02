@@ -857,6 +857,11 @@ watch(
   { immediate: true },
 )
 
+// the palette names a tab by `name` and shows its label as is
+const paletteTabs = computed(() =>
+  tabs.value.map((tab) => ({ ...tab, name: tab.value, label: __(tab.label) })),
+)
+
 useCommandPaletteContext(() =>
   state.value === 'loaded' ? genericRecordCommands(paletteContext()) : [],
 )
@@ -876,13 +881,7 @@ function paletteContext() {
         getCanSetStatus(meta.value, Boolean(lockReason.value)),
       set: setStatus,
     },
-    tabs: computed(() =>
-      tabs.value.map((tab) => ({
-        ...tab,
-        name: tab.value,
-        label: __(tab.label),
-      })),
-    ),
+    tabs: paletteTabs,
     changeTabTo: (tab) => (activeTab.value = tab),
     quickActions: quickActions.value,
     runQuickAction,
