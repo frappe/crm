@@ -313,6 +313,7 @@ import { usersStore } from '@/stores/users'
 import { setupCustomizations } from '@/utils'
 import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
+import { isConnectionsSectionShown } from '@/utils/connections'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
   addScriptQuickActions,
@@ -414,10 +415,10 @@ const { $dialog, $socket } = globalStore()
 const { timeline, paginate } = useRecordActivities(doctype, name, $socket)
 
 const linkedRecords = createResource({
-  url: 'crm.api.record.get_linked_records',
+  url: 'crm.api.record.get_connections',
   method: 'GET',
   params: { doctype, name },
-  cache: ['LinkedRecords', doctype, name],
+  cache: ['Connections', doctype, name],
   auto: true,
 })
 
@@ -430,10 +431,18 @@ const connections = computed(() =>
     (group) => !linkedListDoctypes.value.includes(group.doctype),
   ),
 )
-// a desktop shows connections in the side panel, unless a script turned it off
+// null while the linked records load; a failed load counts as none
+const connectionGroups = computed(() => {
+  if (linkedRecords.data) return connections.value
+  return linkedRecords.error ? [] : null
+})
+// a desktop shows connections in the side panel once records link here,
+// unless a script turned it off
 const hasConnectionsSection = computed(
   () =>
-    !isPhone.value && isPanelSectionOn(document.panelSections, 'connections'),
+    !isPhone.value &&
+    isPanelSectionOn(document.panelSections, 'connections') &&
+    isConnectionsSectionShown(connectionGroups.value),
 )
 
 // a script that never finishes gets the old jump, not a page without tabs
@@ -582,7 +591,7 @@ const connectionsSection = computed(() => ({
   props: {
     name,
     title: title.value,
-    groups: linkedRecords.data ? connections.value : null,
+    groups: connectionGroups.value,
     hiddenDoctypes: linkedListDoctypes.value,
     onChanged: refreshRelated,
   },

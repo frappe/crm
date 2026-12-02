@@ -54,8 +54,9 @@ export class CRMOrganization {
         },
       },
     ]
-    // as the Deal page, which shows its contacts first
-    this.panelSectionOrder = ['contacts']
+    // contacts first, as on the Deal page; connections after the Details
+    // section (details_section of the Side Panel layout), as on a contact
+    this.panelSectionOrder = ['contacts', 'details_section', 'connections']
     this.setFieldProperties(
       'address',
       getAddressFieldProperties('CRM Organization', () => this.doc.name),

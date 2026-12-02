@@ -234,21 +234,28 @@ export const NOT_CONNECTIONS = [
 ]
 
 /**
- * crm.api.record.get_linked_records rows grouped by doctype, each with its
- * route; bookkeeping records and records of a doctype that does not open in
- * CRM are left out.
+ * crm.api.record.get_connections groups, each record with its doctype, name
+ * as `reference_docname` and route; bookkeeping doctypes and doctypes that do
+ * not open in CRM are left out. `count` may pass the records it holds, and
+ * `countCapped` says the count stopped at its limit.
  */
-export function groupConnections(records, getRoute) {
-  const groups = new Map()
-  for (const record of records) {
-    if (NOT_CONNECTIONS.includes(record.reference_doctype)) continue
-    const route = getRoute(record.reference_doctype, record.reference_docname)
-    if (!route) continue
-    const doctype = record.reference_doctype
-    if (!groups.has(doctype)) groups.set(doctype, { doctype, records: [] })
-    groups.get(doctype).records.push({ ...record, route })
-  }
-  return [...groups.values()]
+export function groupConnections(groups, getRoute) {
+  return groups
+    .filter(
+      (group) =>
+        !NOT_CONNECTIONS.includes(group.doctype) && getRoute(group.doctype),
+    )
+    .map((group) => ({
+      doctype: group.doctype,
+      count: group.count,
+      countCapped: Boolean(group.count_capped),
+      records: group.records.map((record) => ({
+        ...record,
+        reference_doctype: group.doctype,
+        reference_docname: record.name,
+        route: getRoute(group.doctype, record.name),
+      })),
+    }))
 }
 
 /**

@@ -24,6 +24,8 @@ export function getConnectionRows(groups, links, getRoute, hidden = []) {
   const rows = groups.map((group) => ({
     doctype: group.doctype,
     records: sortNewestFirst(group.records),
+    count: group.count,
+    countCapped: group.countCapped,
     link: null,
   }))
   for (const link of links) {
@@ -36,12 +38,42 @@ export function getConnectionRows(groups, links, getRoute, hidden = []) {
     }
     let row = rows.find((r) => r.doctype === link.doctype)
     if (!row) {
-      row = { doctype: link.doctype, records: [], link: null }
+      row = {
+        doctype: link.doctype,
+        records: [],
+        count: 0,
+        countCapped: false,
+        link: null,
+      }
       rows.push(row)
     }
     if (!row.link && !link.table_fieldname) row.link = link
   }
   return rows
+}
+
+/**
+ * Whether the side panel shows Connections: while the linked records load
+ * (`groups` is null), then only when some link here.
+ */
+export function isConnectionsSectionShown(groups) {
+  return groups === null || groups.length > 0
+}
+
+/** How many records a group or row has, as "1,000+" when the count stopped at its limit. */
+export function getCountLabel(group) {
+  return `${group.count.toLocaleString()}${group.countCapped ? '+' : ''}`
+}
+
+/** `row` with the exact count from `exactCounts` (doctype to count), once fetched. */
+export function withExactCount(row, exactCounts) {
+  const count = exactCounts[row.doctype]
+  return count == null ? row : { ...row, count, countCapped: false }
+}
+
+/** How many doctypes link here: the rows with records. */
+export function getConnectedCount(rows) {
+  return rows.filter((row) => row.records.length).length
 }
 
 /**

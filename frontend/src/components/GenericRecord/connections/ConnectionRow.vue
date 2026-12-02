@@ -1,5 +1,6 @@
 <!-- One doctype in the Connections section: its label and count. A click opens a peek under
-     the row, over the panel; on hover a + takes the count's slot. -->
+     the row, over the panel; on hover a + takes the count's slot. A capped count ("1,000+")
+     in the peek asks for the exact count when clicked. -->
 <template>
   <Popover
     :open="open"
@@ -26,13 +27,13 @@
             {{ label }}
           </span>
           <span
-            class="w-7 shrink-0 text-center text-sm text-ink-gray-6"
+            class="min-w-7 shrink-0 whitespace-nowrap text-center text-sm text-ink-gray-6"
             :class="{
               'group-hover/row:opacity-0 group-has-[:focus-visible]/row:opacity-0 [@media(hover:none)]:!opacity-100':
                 canCreate,
             }"
           >
-            {{ count || '' }}
+            {{ count ? countLabel : '' }}
           </span>
         </button>
         <button
@@ -55,7 +56,16 @@
         <span class="truncate text-base font-semibold text-ink-gray-8">
           {{ label }}
         </span>
-        <span class="text-sm text-ink-gray-5">{{ count }}</span>
+        <Tooltip v-if="row.countCapped" :text="__('Count all')">
+          <button
+            type="button"
+            class="rounded-1 text-sm text-ink-gray-5 underline decoration-dotted underline-offset-[3px] hover:text-ink-gray-8"
+            @click="emit('countAll')"
+          >
+            {{ countLabel }}
+          </button>
+        </Tooltip>
+        <span v-else class="text-sm text-ink-gray-5">{{ countLabel }}</span>
         <span class="flex-1" />
         <Button
           v-if="canCreate"
@@ -101,9 +111,9 @@
 
 <script setup>
 import { prettyDate } from '@/utils'
-import { getPeekRecords } from '@/utils/connections'
+import { getCountLabel, getPeekRecords } from '@/utils/connections'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'
-import { Button, Popover } from 'frappe-ui'
+import { Button, Popover, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -114,10 +124,11 @@ const props = defineProps({
   open: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['update:open', 'create', 'viewAll'])
+const emit = defineEmits(['update:open', 'create', 'viewAll', 'countAll'])
 
 const label = computed(() => getDoctypeLabel(props.row.doctype))
-const count = computed(() => props.row.records.length)
+const count = computed(() => props.row.count)
+const countLabel = computed(() => getCountLabel(props.row))
 const canCreate = computed(() => Boolean(props.row.link))
 const newLabel = computed(() => __('New {0}', [__(props.row.doctype)]))
 const peekRecords = computed(() =>

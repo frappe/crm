@@ -11,7 +11,9 @@
         <h3 class="text-base-semibold text-ink-gray-8">
           {{ __(group.doctype) }}
         </h3>
-        <span class="text-sm text-ink-gray-5">{{ group.records.length }}</span>
+        <span class="text-sm text-ink-gray-5">
+          {{ getCountLabel(group) }}
+        </span>
       </div>
       <div class="divide-y rounded-4 border">
         <RouterLink
@@ -36,6 +38,8 @@
 </template>
 
 <script setup>
+import { getCountLabel } from '@/utils/connections'
+
 defineProps({
   groups: { type: Array, required: true },
 })
