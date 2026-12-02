@@ -373,6 +373,28 @@ describe('record handlers', () => {
     expect(document.fieldPropertyOverrides.close_date.error).toBeUndefined()
   })
 
+  it('saves when beforeSave has a bug, with no toast, and lists the problem', async () => {
+    const record = await open(
+      `export default { beforeSave(page) { page.doc.missing.field } }`,
+    )
+    toast.error.mockClear()
+    expect(await record.document.save.submit()).toBe('saved')
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(problems()).toEqual([
+      expect.objectContaining({ code: 'handler_failed', path: 'beforeSave' }),
+    ])
+  })
+
+  it('still runs the next beforeSave after a bug, which can stop the save', async () => {
+    const record = await open(
+      `export default { beforeSave(page) { page.doc.missing.field } }`,
+      `export default { beforeSave(page) { throw page.fields.setError('close_date', 'Too early') } }`,
+    )
+    expect(await record.document.save.submit()).toBeUndefined()
+    expect(toast.error).toHaveBeenCalledWith('Too early')
+    expect(codes()).toEqual(['handler_failed'])
+  })
+
   it('saves when beforeSave passes, then runs afterSave', async () => {
     const record = await open(
       `export default { beforeSave() {}, afterSave(page) { page.state.saved = true; page.toast.success('Done') } }`,
@@ -408,6 +430,15 @@ describe('next to a class script', () => {
       'Replaced',
       'New',
     ])
+  })
+
+  it("still stops the save when a class script's onValidate has a bug", async () => {
+    const record = await open(
+      (className) =>
+        `class ${className} { onValidate() { this.doc.missing.field } }`,
+    )
+    expect(await record.document.save.submit()).toBeUndefined()
+    expect(console.error).toHaveBeenCalledWith(expect.any(TypeError))
   })
 
   it('never runs a page script as a class, and warns once for the class script only', async () => {
