@@ -37,9 +37,16 @@
                   </h2>
                   <span
                     class="rounded-md px-2 py-0.5 text-xs font-semibold"
-                    :class="sourceBadgeClass(booking.source_name)"
+                    :class="sourceBadgeClass(booking.source_name || booking.source)"
                   >
                     {{ booking.source_name || booking.source }}
+                  </span>
+                  <span
+                    v-if="booking.submission_type"
+                    class="rounded-md px-2 py-0.5 text-xs font-semibold"
+                    :class="submissionTypeBadgeClass(booking.submission_type)"
+                  >
+                    {{ booking.submission_type }}
                   </span>
                 </div>
                 <div class="flex items-center gap-2 text-xs text-gray-500">
@@ -68,9 +75,10 @@
               class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
               @click="changeStatus('Confirmed')"
             >
-              ✓ {{ __('Confirm') }}
+              ✓ {{ booking.submission_type === 'Talent Shortlist Enquiry' ? __('Acknowledge') : __('Confirm') }}
             </button>
             <button
+              v-if="booking.submission_type !== 'Talent Shortlist Enquiry'"
               type="button"
               class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
               @click="showRescheduleForm = !showRescheduleForm"
@@ -96,7 +104,7 @@
           </div>
 
           <!-- Inline Reschedule Box -->
-          <div v-if="showRescheduleForm" class="mb-5 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/30">
+          <div v-if="showRescheduleForm && booking.submission_type !== 'Talent Shortlist Enquiry'" class="mb-5 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/30">
             <h4 class="mb-2 text-xs font-bold text-blue-900 dark:text-blue-300">{{ __('Reschedule Appointment') }}</h4>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -171,8 +179,50 @@
               <span v-else class="text-xs text-gray-400">{{ __('Not provided') }}</span>
             </div>
 
-            <!-- Appointment Date & Time -->
-            <div class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50">
+            <!-- Talent Shortlist Specific: Hiring Requirement -->
+            <div
+              v-if="booking.submission_type === 'Talent Shortlist Enquiry'"
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ __('Hiring Requirement') }}</div>
+              <div class="mt-0.5 truncate text-xs font-semibold text-gray-800 dark:text-ink-white">
+                {{ booking.hiring_requirement || booking.interested_service || 'Staffing' }}
+              </div>
+            </div>
+
+            <!-- Talent Shortlist Specific: Positions -->
+            <div
+              v-if="booking.submission_type === 'Talent Shortlist Enquiry'"
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ __('Number of Positions') }}</div>
+              <div class="mt-0.5 truncate text-xs font-semibold text-gray-800 dark:text-ink-white">
+                {{ booking.positions || 'Not specified' }}
+              </div>
+            </div>
+
+            <!-- Talent Shortlist Specific: Source Website -->
+            <div
+              v-if="booking.submission_type === 'Talent Shortlist Enquiry'"
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ __('Source Website') }}</div>
+              <div class="mt-0.5 truncate text-xs font-semibold text-indigo-600">
+                <a
+                  :href="booking.source_website || 'https://www.smrikaamworkforce.com/'"
+                  target="_blank"
+                  class="hover:underline"
+                >
+                  {{ booking.source_website || 'https://www.smrikaamworkforce.com/' }}
+                </a>
+              </div>
+            </div>
+
+            <!-- Appointment Date & Time (for calls) -->
+            <div
+              v-if="booking.submission_type !== 'Talent Shortlist Enquiry'"
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
               <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ __('Appointment Slot') }}</div>
               <div class="mt-0.5 flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-ink-white">
                 <span>{{ booking.appointment_date || 'Date TBD' }}</span>
@@ -182,8 +232,11 @@
               </div>
             </div>
 
-            <!-- Interested Service -->
-            <div class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50">
+            <!-- Interested Service (for calls) -->
+            <div
+              v-if="booking.submission_type !== 'Talent Shortlist Enquiry'"
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
               <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ __('Interested Service') }}</div>
               <div class="mt-0.5 truncate text-xs font-semibold text-gray-800 dark:text-ink-white">
                 {{ booking.interested_service || 'General Inquiry' }}
@@ -227,9 +280,17 @@
             </div>
           </div>
 
-          <!-- Customer Message -->
+          <!-- Required Skills & Tech Stack (Talent Shortlist Enquiry) -->
+          <div v-if="booking.skills" class="mt-4 rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/20">
+            <div class="mb-1 text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">{{ __('Required Skills & Tech Stack') }}</div>
+            <p class="whitespace-pre-wrap text-xs font-medium leading-relaxed text-gray-800 dark:text-ink-gray-2">{{ booking.skills }}</p>
+          </div>
+
+          <!-- Customer Message / Role Brief -->
           <div v-if="booking.message" class="mt-4 rounded-xl border border-gray-200 bg-gray-50/50 p-3.5 dark:border-surface-gray-7 dark:bg-surface-gray-8">
-            <div class="mb-1 text-[11px] font-bold uppercase tracking-wider text-gray-500">{{ __('Message from Visitor') }}</div>
+            <div class="mb-1 text-[11px] font-bold uppercase tracking-wider text-gray-500">
+              {{ booking.submission_type === 'Talent Shortlist Enquiry' ? __('Role Brief / Additional Details') : __('Message from Visitor') }}
+            </div>
             <p class="whitespace-pre-wrap text-xs leading-relaxed text-gray-800 dark:text-ink-gray-2">{{ booking.message }}</p>
           </div>
 
@@ -447,13 +508,23 @@ async function promptAssign() {
 
 function sourceBadgeClass(name) {
   const n = (name || '').toLowerCase()
+  if (n.includes('workforce') || n.includes('staffing')) {
+    return 'bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300'
+  }
   if (n.includes('smrikaam')) {
-    return 'bg-purple-100 text-purple-800 border border-purple-200'
+    return 'bg-purple-100 text-purple-800 border border-purple-200 dark:bg-purple-950/50 dark:text-purple-300'
   }
   if (n.includes('bitxhift')) {
-    return 'bg-blue-100 text-blue-800 border border-blue-200'
+    return 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300'
   }
-  return 'bg-gray-100 text-gray-800 border border-gray-200'
+  return 'bg-gray-100 text-gray-800 border border-gray-200 dark:bg-surface-gray-8 dark:text-ink-gray-3'
+}
+
+function submissionTypeBadgeClass(type) {
+  if (type === 'Talent Shortlist Enquiry') {
+    return 'bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300'
+  }
+  return 'bg-indigo-100 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300'
 }
 
 function statusBadgeClass(status) {

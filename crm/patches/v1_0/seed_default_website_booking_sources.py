@@ -7,7 +7,7 @@ import frappe
 def execute():
 	"""Seed default website booking sources and indexes for Booking Hub."""
 	# Add performance indexes
-	for col in ["source", "booking_status", "appointment_date", "email"]:
+	for col in ["source", "booking_status", "appointment_date", "email", "submission_type"]:
 		try:
 			frappe.db.add_index("Website Booking", [col])
 		except Exception:
@@ -30,6 +30,15 @@ def execute():
 			"domain": "bitxhift.com",
 			"website_type": "Product",
 			"description": "BitXhift Product Website",
+			"connection_status": "Connected",
+			"is_active": 1,
+		},
+		{
+			"source_id": "src_smrikaam_workforce",
+			"source_name": "Smrikaam Workforce",
+			"domain": "smrikaamworkforce.com",
+			"website_type": "Other",
+			"description": "Smrikaam Workforce Talent & Staffing Portal",
 			"connection_status": "Connected",
 			"is_active": 1,
 		},

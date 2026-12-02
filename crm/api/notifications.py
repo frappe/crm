@@ -17,12 +17,41 @@ def get_notifications():
 	)
 	notifications = query.run(as_dict=True)
 
+	booking_names = [
+		n.reference_name for n in notifications if n.reference_doctype == "Website Booking" and n.reference_name
+	]
+	booking_types = {}
+	if booking_names:
+		for row in frappe.get_all(
+			"Website Booking",
+			filters={"name": ["in", booking_names]},
+			fields=["name", "submission_type"],
+		):
+			booking_types[row.name] = row.submission_type
+
 	user_names = {}
 	_notifications = []
 	for notification in notifications:
 		from_user = notification.from_user
 		if from_user and from_user not in user_names:
 			user_names[from_user] = frappe.get_value("User", from_user, "full_name") or from_user
+
+		ref_doctype = notification.reference_doctype
+		if ref_doctype == "CRM Deal":
+			mapped_ref_doctype = "deal"
+			route_name = "Deal"
+		elif ref_doctype == "Contact":
+			mapped_ref_doctype = "contact"
+			route_name = "Contact"
+		elif ref_doctype == "Candidate Application":
+			mapped_ref_doctype = "candidate_application"
+			route_name = "CandidateApplicationDetail"
+		elif ref_doctype == "Website Booking":
+			mapped_ref_doctype = "booking"
+			route_name = "BookingDetail"
+		else:
+			mapped_ref_doctype = "lead"
+			route_name = "Lead"
 
 		_notifications.append(
 			{
@@ -40,17 +69,9 @@ def get_notifications():
 				"notification_type_doctype": notification.notification_type_doctype,
 				"notification_type_doc": notification.notification_type_doc,
 				"comment": notification.comment,
-				"reference_doctype": (
-					"deal" if notification.reference_doctype == "CRM Deal"
-					else ("contact" if notification.reference_doctype == "Contact"
-						else ("booking" if notification.reference_doctype == "Website Booking" else "lead"))
-				),
+				"reference_doctype": mapped_ref_doctype,
 				"reference_name": notification.reference_name,
-				"route_name": (
-					"Deal" if notification.reference_doctype == "CRM Deal"
-					else ("Contact" if notification.reference_doctype == "Contact"
-						else ("BookingDetail" if notification.reference_doctype == "Website Booking" else "Lead"))
-				),
+				"route_name": route_name,
 			}
 		)
 

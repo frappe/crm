@@ -303,7 +303,7 @@
         </div>
       </div>
     </Sidebar>
-    <Notifications v-if="!mobile" />
+    <Notifications v-if="!mobile" :isSidebarCollapsed="isSidebarCollapsed" />
   </div>
 
   <template v-if="!mobile">
@@ -611,6 +611,9 @@ function currentRouteKey() {
     Deal: 'Deals',
     Contact: 'Contacts',
     Organization: 'Organizations',
+    BookingDetail: 'Booking Hub',
+    BookingHubSource: 'Booking Hub',
+    CandidateApplicationDetail: 'Booking Hub',
     DataImport: 'Data Imports',
     NewDataImport: 'Data Imports',
   }
@@ -638,7 +641,16 @@ function ensureActiveSectionOpened() {
     }
   }
 
-  const outreachKeys = ['Tasks', 'Call Logs', 'Booking Hub', 'DialPad', 'Calling']
+  const outreachKeys = [
+    'Tasks',
+    'Call Logs',
+    'Booking Hub',
+    'BookingHubSource',
+    'BookingDetail',
+    'CandidateApplicationDetail',
+    'DialPad',
+    'Calling',
+  ]
   if (outreachKeys.includes(name) || outreachKeys.includes(currentKey)) {
     sectionStates.value = {
       ...sectionStates.value,

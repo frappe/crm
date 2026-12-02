@@ -204,11 +204,27 @@
             <div class="mt-6 flex items-end justify-between border-t border-gray-50 pt-4 dark:border-surface-gray-7/60">
               <div class="flex items-center gap-8">
                 <div>
-                  <div class="text-xs text-gray-400 dark:text-ink-gray-4">{{ __('Total Bookings') }}</div>
+                  <div class="text-xs text-gray-400 dark:text-ink-gray-4">
+                    {{
+                      s.source_workflow === 'talent_enquiry'
+                        ? __('Total Enquiries')
+                        : s.source_workflow === 'candidate_application'
+                          ? __('Total Applications')
+                          : __('Total Bookings')
+                    }}
+                  </div>
                   <div class="text-xl font-bold text-gray-900 dark:text-ink-white">{{ s.total_bookings || 0 }}</div>
                 </div>
                 <div>
-                  <div class="text-xs text-gray-400 dark:text-ink-gray-4">{{ __('New Bookings') }}</div>
+                  <div class="text-xs text-gray-400 dark:text-ink-gray-4">
+                    {{
+                      s.source_workflow === 'talent_enquiry'
+                        ? __('New Enquiries')
+                        : s.source_workflow === 'candidate_application'
+                          ? __('New Applications')
+                          : __('New Bookings')
+                    }}
+                  </div>
                   <div class="text-xl font-bold text-gray-900 dark:text-ink-white">{{ s.new_bookings || 0 }}</div>
                 </div>
               </div>
@@ -241,7 +257,7 @@
               @change="onFilterChange"
             >
               <option value="All">{{ __('All Sources') }}</option>
-              <option v-for="s in sources" :key="s.source_id" :value="s.source_id">
+              <option v-for="s in bookACallSources" :key="s.source_id" :value="s.source_id">
                 {{ s.source_name }}
               </option>
             </select>
@@ -287,8 +303,7 @@
                 <th class="px-3 py-3.5 font-bold">{{ __('EMAIL') }}</th>
                 <th class="px-3 py-3.5 font-bold">{{ __('PHONE') }}</th>
                 <th class="px-3 py-3.5 font-bold">{{ __('SOURCE') }}</th>
-                <th class="px-3 py-3.5 font-bold">{{ __('APPOINTMENT DATE') }}</th>
-                <th class="px-3 py-3.5 font-bold">{{ __('TIME') }}</th>
+                <th class="px-3 py-3.5 font-bold">{{ __('APPOINTMENT DATE & TIME') }}</th>
                 <th class="px-3 py-3.5 font-bold">{{ __('STATUS') }}</th>
                 <th class="py-3.5 pl-3 pr-4 text-right font-bold">{{ __('ACTIONS') }}</th>
               </tr>
@@ -306,7 +321,8 @@
 
                 <!-- Customer Name -->
                 <td class="px-3 py-3.5 font-semibold text-gray-900 dark:text-ink-white">
-                  {{ b.customer_name }}
+                  <div>{{ b.customer_name }}</div>
+                  <div class="text-[10px] font-normal text-gray-400 font-mono">{{ b.booking_reference }}</div>
                 </td>
 
                 <!-- Company -->
@@ -328,7 +344,7 @@
                 <td class="px-3 py-3.5">
                   <span
                     class="inline-block rounded-md px-2.5 py-0.5 text-xs font-semibold"
-                    :class="sourceBadgeClass(b.source_name)"
+                    :class="sourceBadgeClass(b.source_name || b.source)"
                   >
                     {{ b.source_name || b.source }}
                   </span>
@@ -336,25 +352,21 @@
 
                 <!-- Appointment Date -->
                 <td class="px-3 py-3.5 text-gray-700 dark:text-ink-gray-3">
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex items-center gap-1.5 font-medium">
                     <svg class="size-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                       <line x1="16" y1="2" x2="16" y2="6" />
                       <line x1="8" y1="2" x2="8" y2="6" />
                       <line x1="3" y1="10" x2="21" y2="10" />
                     </svg>
-                    <span>{{ b.appointment_date || '—' }}</span>
+                    <span>{{ b.appointment_date || 'Date TBD' }}</span>
                   </div>
-                </td>
-
-                <!-- Appointment Time -->
-                <td class="px-3 py-3.5 text-gray-700 dark:text-ink-gray-3">
-                  <div class="flex items-center gap-1.5">
-                    <svg class="size-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <div v-if="b.appointment_time" class="flex items-center gap-1 text-[11px] text-gray-400 mt-0.5">
+                    <svg class="size-3 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <circle cx="12" cy="12" r="10" />
                       <polyline points="12 6 12 12 16 14" />
                     </svg>
-                    <span>{{ b.appointment_time || '—' }}</span>
+                    <span>{{ b.appointment_time }}</span>
                   </div>
                 </td>
 
@@ -399,7 +411,7 @@
                 </td>
               </tr>
               <tr v-if="!bookings.length">
-                <td colspan="10" class="py-12 text-center text-xs text-gray-400">
+                <td colspan="9" class="py-12 text-center text-xs text-gray-400">
                   {{ __('No appointment bookings found matching current filters.') }}
                 </td>
               </tr>
@@ -454,7 +466,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { call } from 'frappe-ui'
 import AddSourceModal from '@/components/Modals/AddSourceModal.vue'
@@ -476,6 +488,9 @@ const metrics = reactive({
 })
 
 const sources = ref([])
+const bookACallSources = computed(() =>
+  sources.value.filter((s) => !s.source_workflow || s.source_workflow === 'book_a_call'),
+)
 const bookings = ref([])
 const totalBookingsCount = ref(0)
 const pageSize = ref(20)
@@ -515,7 +530,8 @@ async function fetchBookings() {
   try {
     const res = await call('crm.api.booking_hub.get_bookings', {
       source_id: selectedSourceFilter.value === 'All' ? '' : selectedSourceFilter.value,
-      status: 'All',
+      booking_status: 'all',
+      submission_type: 'Book a Call',
       search: searchQuery.value,
       page_length: pageSize.value,
       start: 0,
@@ -533,7 +549,8 @@ async function loadMore() {
   try {
     const res = await call('crm.api.booking_hub.get_bookings', {
       source_id: selectedSourceFilter.value === 'All' ? '' : selectedSourceFilter.value,
-      status: 'All',
+      booking_status: 'all',
+      submission_type: 'Book a Call',
       search: searchQuery.value,
       page_length: pageSize.value,
       start: bookings.value.length,
@@ -581,6 +598,9 @@ function openBookingDetail(id) {
 
 function sourceBadgeClass(name) {
   const n = (name || '').toLowerCase()
+  if (n.includes('workforce') || n.includes('staffing')) {
+    return 'bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/50'
+  }
   if (n.includes('smrikaam')) {
     return 'bg-purple-50 text-purple-700 border border-purple-100 dark:bg-purple-950 dark:text-purple-300'
   }
@@ -588,6 +608,13 @@ function sourceBadgeClass(name) {
     return 'bg-blue-50 text-blue-700 border border-blue-100 dark:bg-blue-950 dark:text-blue-300'
   }
   return 'bg-gray-100 text-gray-700 border border-gray-200 dark:bg-gray-800 dark:text-gray-300'
+}
+
+function submissionTypeBadgeClass(type) {
+  if (type === 'Talent Shortlist Enquiry') {
+    return 'bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/50'
+  }
+  return 'bg-blue-50 text-blue-700 border border-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-900/50'
 }
 
 function statusBadgeClass(status) {

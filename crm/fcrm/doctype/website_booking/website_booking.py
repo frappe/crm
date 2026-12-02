@@ -8,6 +8,14 @@ from frappe.model.document import Document
 class WebsiteBooking(Document):
 	def after_insert(self):
 		self.update_source_counts()
+		self.send_email_notification()
+
+	def send_email_notification(self):
+		try:
+			from crm.api.booking_hub import send_booking_email_notification
+			send_booking_email_notification(self)
+		except Exception:
+			frappe.log_error("Failed to trigger booking email notification in after_insert", "Booking Hub")
 
 	def on_trash(self):
 		self.update_source_counts()
