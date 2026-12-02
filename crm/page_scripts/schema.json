@@ -121,7 +121,7 @@
 			},
 			"handlers": {
 				"onOpen": { "args": ["page"], "note": "Once on open; load data into page.state." },
-				"beforeSave": { "args": ["page"], "note": "Throw to stop the save." },
+				"beforeSave": { "args": ["page"], "note": "Throw page.fields.setError(…) or an Error to stop the save." },
 				"afterSave": { "args": ["page"], "note": "After a save." }
 			}
 		}

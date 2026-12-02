@@ -1,6 +1,6 @@
 import { isPlainObject } from './validate'
 
-// errors a script makes by mistake, as opposed to a throw that stops a save
+// errors a script makes by mistake; in beforeSave they are reported and the save goes on
 const BUG_ERRORS = [TypeError, ReferenceError, SyntaxError, RangeError]
 
 /**
@@ -10,7 +10,8 @@ const BUG_ERRORS = [TypeError, ReferenceError, SyntaxError, RangeError]
  * runs `afterSave`, a method per field runs its `onChange` or `onClick`, and
  * a child controller per table runs column changes and row adds and removes.
  * `childClasses` maps a Table fieldname to its child doctype's class name.
- * A handler that throws is reported; only `beforeSave` throws on, to stop the save.
+ * A handler that throws is reported; only a deliberate throw in `beforeSave`
+ * (not a bug error) throws on, to stop the save.
  */
 export function buildControllers(definition, options) {
   const { className, childClasses = {}, report } = options
@@ -116,6 +117,7 @@ async function runBeforeSave(beforeSave, { page, report, onSaveStopped }) {
         message: `failed: ${error.message}`,
         error,
       })
+      return
     }
     onSaveStopped?.(error)
     throw error
