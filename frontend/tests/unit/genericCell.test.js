@@ -3,9 +3,10 @@ import { createApp, h } from 'vue'
 
 const drawn = vi.hoisted(() => [])
 
-vi.mock('@framework/ui/components/Fields', async () => {
+vi.mock('@framework/ui/components/Fields', async (importOriginal) => {
   const { defineComponent, h } = await import('vue')
   return {
+    ...(await importOriginal()),
     FieldActionButtons: defineComponent({
       props: ['field', 'value', 'record'],
       setup(props) {

@@ -1,5 +1,6 @@
 import { formatDate, formatDuration } from '@/utils'
 import { getListStatusTheme, getStatusMeta } from '@/utils/statusTheme'
+import { isEmailField, isPhoneField } from '@framework/ui/components/Fields'
 
 const DOCSTATUS = [
   { label: 'Draft', theme: 'gray' },
@@ -117,13 +118,10 @@ export function getColumnField(column, meta) {
   return { fieldname: key, fieldtype: type, options, label }
 }
 
-/** 'email' for a Data field with options Email, 'phone' for a Phone field (Data with options Phone too). */
+/** 'email' or 'phone' when the field gets field actions, by the same rule as useFieldActions. */
 export function getContactKind(field) {
-  const { fieldtype, options } = field
-  if (fieldtype === 'Phone' || (fieldtype === 'Data' && options === 'Phone')) {
-    return 'phone'
-  }
-  if (fieldtype === 'Data' && options === 'Email') return 'email'
+  if (isPhoneField(field)) return 'phone'
+  if (isEmailField(field)) return 'email'
   return null
 }
 

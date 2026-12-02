@@ -1,7 +1,7 @@
 <!-- The floating email writer a list row's Email button opens, with CRM's subject, sender accounts, signature and contact search. -->
 <template>
   <EmailComposerHost
-    :subject="getEmailSubject"
+    :subject="getWriterSubject"
     :senders="getSenders"
     :signature="getSignature"
     :user="getWriter"
@@ -14,7 +14,7 @@
 
 <script setup>
 import {
-  getEmailSubject,
+  getWriterSubject,
   loadUserEmailSubjects,
 } from '@/composables/emailSubject'
 import { usersStore } from '@/stores/users'

@@ -1,8 +1,8 @@
 import { callEnabled } from '@/composables/telephony'
 import { hasPermission } from '@/data/permission'
 import { globalStore } from '@/stores/global'
-import { getContactKind } from '@/utils/genericList'
 import { openEmailAway } from '@framework/ui/components/Composer'
+import { isEmailField, isPhoneField } from '@framework/ui/components/Fields'
 
 /**
  * CRM's buttons on a list row's Email and Phone values: Email opens the floating
@@ -14,9 +14,8 @@ export function useFieldActions() {
   return {
     for(field, value, record) {
       if (record?.surface !== 'list' || !value) return []
-      const kind = getContactKind(field)
-      if (kind === 'phone') return [callAction(String(value), makeCall)]
-      if (kind === 'email') return [emailAction(record, String(value))]
+      if (isPhoneField(field)) return [callAction(String(value), makeCall)]
+      if (isEmailField(field)) return [emailAction(record, String(value))]
       return []
     },
   }

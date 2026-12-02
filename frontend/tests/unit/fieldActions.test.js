@@ -1,4 +1,5 @@
 import { useFieldActions } from '@/composables/fieldActions'
+import { getContactKind } from '@/utils/genericList'
 import { openEmailAway } from '@framework/ui/components/Composer'
 
 const calls = vi.hoisted(() => ({ makeCall: vi.fn() }))
@@ -84,5 +85,21 @@ describe('CRM field actions', () => {
     expect(actions.for(PHONE, '1', record)[0].unavailable).toBeTruthy()
     callEnabled.value = true
     expect(actions.for(PHONE, '1', record)[0].unavailable).toBeUndefined()
+  })
+
+  it('acts on the same fields the list draws as Email and Phone cells', () => {
+    const others = [
+      { fieldtype: 'Data' },
+      { fieldtype: 'Data', options: 'URL' },
+      { fieldtype: 'Link', options: 'Contact' },
+    ]
+    for (const field of [EMAIL, MOBILE, PHONE, ...others]) {
+      const labels = actions
+        .for(field, 'x', listRow('Contact', 'C-1'))
+        .map((action) => action.label)
+      const kind = getContactKind(field)
+      const label = { email: 'Email', phone: 'Call' }[kind]
+      expect(labels).toEqual(label ? [label] : [])
+    }
   })
 })
