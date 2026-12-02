@@ -1,0 +1,351 @@
+// How the generic pages apply what a doctype's scripts set: tab order, panel
+// sections, cell overrides, row actions and header action groups. No page
+// state, so tests need no page.
+import { isMet } from '@/utils/formTabs'
+import { spriteIcon } from '@/utils/spriteIcon'
+import { markRaw, toRaw } from 'vue'
+
+export const ROW_ACTIONS_FIELD = '_row_actions'
+
+/** A component kept out of Vue's reactivity, as a script's settings are reactive. */
+export function rawComponent(component) {
+  return component ? markRaw(toRaw(component)) : component
+}
+
+/**
+ * Move the tabs or panel sections named in `order` (an item's value or name,
+ * any case) to the front, in that order; the rest keep theirs. Unknown names
+ * are skipped. As desk v2's `order(names)`.
+ */
+export function orderByName(items, order = []) {
+  const keyOf = (item) => [item.value, item.name].map(lower)
+  const first = []
+  for (const name of order) {
+    const item = items.find((i) => keyOf(i).includes(lower(name)))
+    if (item && !first.includes(item)) first.push(item)
+  }
+  return [...first, ...items.filter((item) => !first.includes(item))]
+}
+
+/**
+ * What the page header offers while a linkedList tab is open, from the linked
+ * doctype's list permissions: 'menu' (New and Add existing), 'new', 'link'
+ * (Add existing only), or null. Add existing needs the tab's `addExisting`.
+ */
+export function getLinkedListAction(permissions = {}, addExisting = false) {
+  const canCreate = Boolean(permissions?.create)
+  const canLink = Boolean(addExisting && permissions?.write)
+  if (canCreate && canLink) return 'menu'
+  if (canCreate) return 'new'
+  return canLink ? 'link' : null
+}
+
+/**
+ * Whether a linkedList offers Add existing: it sets `addExisting`, and links
+ * by a Link field, not through a child table, where there is no one field to set.
+ */
+export function canAddExisting(linkedList) {
+  return Boolean(linkedList?.addExisting && !linkedList.childDoctype)
+}
+
+/**
+ * A script tab with `linkedList: { doctype, fieldname, childDoctype }` as a
+ * tab that lists the records of `doctype` whose `fieldname` (of a row of
+ * `childDoctype`, when set) links to this record.
+ */
+export function toLinkedListTab(tab, component, docname) {
+  if (!tab?.linkedList) return tab
+  const { doctype, fieldname, label } = tab.linkedList
+  const icon = tab.icon || 'lucide-list'
+  return {
+    label: tab.name,
+    ...tab,
+    icon,
+    component: rawComponent(component),
+    props: {
+      doctype,
+      fieldname,
+      label,
+      value: docname,
+      addExisting: canAddExisting(tab.linkedList),
+      icon,
+      tabLabel: tab.label || tab.name,
+      ...tab.props,
+    },
+  }
+}
+
+/**
+ * The Side Panel layout's sections with a script's `panelSections` applied: a
+ * section named like a layout section replaces it in place, any other is added
+ * after them. An item needs a `name` and a `component`, or a `linkedList`
+ * (as a tab's), drawn by `linkedListComponent` for record `docname`. An item
+ * whose `condition` is not met drops the section of its name.
+ */
+export function mergePanelSections(
+  sections = [],
+  panelSections = [],
+  { linkedListComponent = null, docname = '' } = {},
+) {
+  let merged = [...sections]
+  for (const item of panelSections) {
+    if (!item?.name) {
+      console.warn('CRM Script: a panel section needs a name')
+      continue
+    }
+    if (!isPanelSectionOn([item], item.name)) {
+      merged = merged.filter((s) => s.name !== item.name)
+      continue
+    }
+    const section = toPanelSection(item, linkedListComponent, docname)
+    if (!section) {
+      console.warn(
+        'CRM Script: a panel section needs a component or a linkedList',
+      )
+      continue
+    }
+    const index = merged.findIndex((s) => s.name === item.name)
+    if (index === -1) merged.push(section)
+    else merged[index] = section
+  }
+  return merged
+}
+
+/** The doctypes a script lists in a `linkedList` tab or panel section it shows. */
+export function getLinkedListDoctypes(tabs = [], panelSections = []) {
+  const items = [...(tabs || []), ...(panelSections || [])].filter(
+    (item) => item?.linkedList && isConditionMet(item),
+  )
+  return [...new Set(items.map((item) => item.linkedList.doctype))]
+}
+
+/**
+ * A phone has no side panel, so a script's `linkedList` panel sections become
+ * linked tabs, named by their label; one whose list a script tab already
+ * shows is left out.
+ */
+export function getPanelLinkedListTabs(panelSections = [], tabs = []) {
+  const shown = new Set((tabs || []).map((tab) => getListKey(tab?.linkedList)))
+  return (panelSections || [])
+    .filter((item) => item?.linkedList && !item.component)
+    .filter((item) => isPanelSectionOn([item], item.name))
+    .filter((item) => !shown.has(getListKey(item.linkedList)))
+    .map(({ name, label, icon, linkedList }) => ({
+      name: label || name,
+      icon,
+      linkedList,
+    }))
+}
+
+function getListKey(linkedList) {
+  if (!linkedList) return null
+  const { doctype, childDoctype, fieldname } = linkedList
+  return `${doctype}:${childDoctype || ''}:${fieldname}`
+}
+
+/** False when a script's `panelSections` item of this name has a `condition` that is not met. */
+export function isPanelSectionOn(panelSections = [], name) {
+  const item = panelSections.find((s) => s?.name === name)
+  if (item?.condition == null) return true
+  try {
+    return isMet(item.condition)
+  } catch (error) {
+    console.error(`CRM Script: panel section "${name}" condition failed`, error)
+    return false
+  }
+}
+
+function toPanelSection(item, linkedListComponent, docname) {
+  const component = item.component || (item.linkedList && linkedListComponent)
+  if (!component) return null
+  const section = { opened: true, ...item, component: rawComponent(component) }
+  if (!item.component && item.linkedList) {
+    const { doctype, fieldname, childDoctype, label } = item.linkedList
+    section.props = {
+      doctype,
+      fieldname,
+      childDoctype,
+      label,
+      addExisting: canAddExisting(item.linkedList),
+      value: docname,
+      ...item.props,
+    }
+  }
+  return section
+}
+
+/**
+ * The record's quick actions with a script's `quickActions` (`{ key, label,
+ * icon, condition, run }`) after Email, before Comment. An action shows while
+ * its `condition` (a value, or a function) holds; one that throws is hidden.
+ * An item with `patch` changes the built-in action of its key instead.
+ */
+export function addScriptQuickActions(actions, scriptActions = []) {
+  const all = (scriptActions || []).filter((action) => action?.key)
+  const patches = all.filter((action) => action.patch)
+  const builtIn = actions
+    .map((action) => patchQuickAction(action, patches))
+    .filter(Boolean)
+  const shown = all.filter((action) => !action.patch && isConditionMet(action))
+  const comment = builtIn.findIndex((action) => action.key === 'comment')
+  const at = comment === -1 ? builtIn.length : comment
+  return [...builtIn.slice(0, at), ...shown, ...builtIn.slice(at)]
+}
+
+// a page script's `patch` item changes the built-in action of its key: hides
+// it, or sets its label or icon
+function patchQuickAction(action, patches) {
+  const patch = patches.find((item) => item.key === action.key)
+  if (!patch) return action
+  if (!isConditionMet(patch)) return null
+  const { label = action.label, icon = action.icon } = patch
+  return { ...action, label, icon }
+}
+
+/** Run the script quick action of `key`; false when no script action has it. */
+export function runScriptQuickAction(scriptActions = [], key) {
+  const action = (scriptActions || []).find((item) => item?.key === key)
+  if (typeof action?.run !== 'function') return false
+  action.run()
+  return true
+}
+
+// a script item's `condition`: none, a value or a function; one that throws is off
+function isConditionMet(item) {
+  if (item.condition == null) return true
+  try {
+    return isMet(item.condition)
+  } catch (error) {
+    console.error(
+      `CRM Script: condition of "${item.key || item.name}" failed`,
+      error,
+    )
+    return false
+  }
+}
+
+/**
+ * A script's header items as `components`, the items with a `component` the
+ * header draws, and `buttons`, the buttons and menus CustomActions takes.
+ */
+export function splitHeaderItems(items = []) {
+  const components = []
+  const buttons = []
+  // a script may leave `false` or `null` in its lists, as `cond && action`
+  for (const item of items.filter(Boolean)) {
+    if (!item.component) buttons.push(item)
+    else components.push({ ...item, component: rawComponent(item.component) })
+  }
+  return { components, buttons }
+}
+
+/** The shared List's columns, with the row actions column last when there are any. */
+export function addRowActionsColumn(columns, rowActions = []) {
+  if (!rowActions.length) return columns
+  return [
+    ...columns,
+    { fieldname: ROW_ACTIONS_FIELD, label: '', width: '3rem', align: 'right' },
+  ]
+}
+
+/** A row's actions as Dropdown options; an action whose condition throws is hidden. */
+export function getRowActionOptions(rowActions = [], row) {
+  return rowActions
+    .filter((action) => isShown(action, row))
+    .map((action) => ({
+      label: action.label,
+      icon: action.icon,
+      onClick: () => action.onClick?.(row),
+    }))
+}
+
+/** The script's override for a column's cells: `{ fieldname, format, component }`. */
+export function getColumnOverride(columns = [], fieldname) {
+  const column = columns.find((c) => c?.fieldname === fieldname)
+  return column?.format || column?.component ? column : null
+}
+
+/** What an overridden cell shows as text; a format that throws shows the raw value. */
+export function formatCell(column, row) {
+  const value = row[column.fieldname]
+  try {
+    return column.format(value, row)
+  } catch (error) {
+    console.error(`CRM Script: format of "${column.fieldname}" failed`, error)
+    return value
+  }
+}
+
+function isShown(action, row) {
+  if (action.condition == null) return true
+  try {
+    return Boolean(action.condition(row))
+  } catch (error) {
+    console.error(`CRM Script: row action "${action.label}" failed`, error)
+    return false
+  }
+}
+
+function lower(value) {
+  return typeof value === 'string' ? value.toLowerCase() : value
+}
+
+/**
+ * Header actions (as CustomActions takes them) as option groups for a phone
+ * sheet, grouped as the desktop header groups them: plain actions first,
+ * unheaded; then each entry with a `buttonLabel` or `group`, or a menu
+ * (`items`) with neither, under that heading (or its own label). Entries with
+ * one heading share a group; a menu adds its items.
+ */
+export function getHeaderActionGroups(actions = [], close = () => {}) {
+  const plain = { group: 'Actions', hideLabel: true, options: [] }
+  const headed = new Map()
+  // a script may leave `false` or `null` in its lists, as `cond && action`
+  for (const action of actions.filter(Boolean)) {
+    const items = (action.items || action.options)?.filter(Boolean)
+    const heading = getActionHeading(action, items)
+    if (!heading) {
+      plain.options.push(toActionOption(action, close))
+      continue
+    }
+    if (!headed.has(heading)) {
+      headed.set(heading, {
+        group: heading,
+        hideLabel: Boolean(action.hideLabel),
+        options: [],
+      })
+    }
+    headed
+      .get(heading)
+      .options.push(
+        ...(items || [action]).map((item) => toActionOption(item, close)),
+      )
+  }
+  return [plain, ...headed.values()].filter((group) => group.options.length)
+}
+
+function getActionHeading(action, items) {
+  if (action.buttonLabel) return action.buttonLabel
+  if (typeof action.group === 'string' && action.group) return action.group
+  return (action.group || items) && action.label
+}
+
+/**
+ * The `⋯` menu groups for CustomActions' plain buttons past the first
+ * `visible`, the ones that do not fit in the header. A phone shows no buttons,
+ * so it passes 0 and every button is in the menu.
+ */
+export function getMovedActionGroups(actions, visible, close) {
+  return getHeaderActionGroups(actions.slice(visible), close)
+}
+
+// a header action's onClick gets a close callback, as the desktop's does
+function toActionOption({ label, icon, theme, disabled, onClick }, close) {
+  return {
+    label,
+    icon: spriteIcon(icon),
+    theme,
+    disabled,
+    onClick: () => onClick?.(close),
+  }
+}

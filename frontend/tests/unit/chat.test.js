@@ -3,10 +3,24 @@ import {
   chatRoute,
   chatRows,
   flowPath,
+  hasChatPage,
   isChatListStale,
   warmOnce,
   withTitle,
 } from '@/utils/chat'
+
+describe('hasChatPage', () => {
+  afterEach(() => document.head.replaceChildren())
+
+  it('needs the Flow launcher Frappe adds to the page', () => {
+    expect(hasChatPage(false)).toBe(false)
+    const script = document.createElement('script')
+    script.src = '/assets/frappe/dist/js/flow_launcher.bundle.ABC.js'
+    document.head.append(script)
+    expect(hasChatPage(false)).toBe(true)
+    expect(hasChatPage(true)).toBe(false)
+  })
+})
 
 describe('flowPath', () => {
   it('opens a new chat when the route names no session', () => {

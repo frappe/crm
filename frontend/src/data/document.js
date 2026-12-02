@@ -1,10 +1,10 @@
+import { removeCachedRows, updateCachedRows } from '@/data/listCache'
 import { getScript } from '@/data/script'
-import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { useAttachments } from '@/composables/useAttachments'
-import { showSettings, activeSettingsPage } from '@/composables/settings'
 import { runSequentially, parseAssignees, sanitizeText } from '@/utils'
 import { findMissingMandatory } from '@/utils/fieldTransforms'
+import { getWritableChanges } from '@/utils/recordPage'
 import {
   CONFIRM_RECIPIENT_CHANGE,
   confirmRecipientChange,
@@ -17,7 +17,7 @@ import {
   getSourceFieldnames,
 } from '@/utils/fetchFrom'
 import { call, createDocumentResource, createResource, toast } from 'frappe-ui'
-import { ref, reactive, getCurrentInstance } from 'vue'
+import { effectScope, getCurrentInstance, reactive, ref, watch } from 'vue'
 
 const documentsCache = {}
 const controllersCache = {}
@@ -35,6 +35,11 @@ export function markDocumentAsDeleted(doctype, docname) {
   intentionallyDeletedDocs.add(`${doctype}:${docname}`)
 }
 
+/** Whether this record is being, or was just, deleted from this tab. */
+export function isDocumentDeleted(doctype, docname) {
+  return intentionallyDeletedDocs.has(`${doctype}:${docname}`)
+}
+
 // Called once the delete request has completed, so a reused docname
 // doesn't have a later, unrelated error silently swallowed. Kept separate
 // from markDocumentAsDeleted so the marker survives the full (possibly
@@ -50,9 +55,40 @@ export function unmarkDocumentAsDeleted(doctype, docname) {
   intentionallyDeletedDocs.delete(`${doctype}:${docname}`)
 }
 
-export function useDocument(doctype, docname, resourceOverrides = {}) {
+/**
+ * Deletes a record. It is marked first: Frappe's doc_update for the delete can
+ * reach the still-open record before the call returns.
+ */
+export async function deleteDocument(doctype, docname) {
+  markDocumentAsDeleted(doctype, docname)
+  try {
+    await call('frappe.client.delete', { doctype, name: docname })
+  } catch (error) {
+    unmarkDocumentAsDeleted(doctype, docname)
+    throw error
+  }
+  expireDeletionMarker(doctype, docname)
+  removeCachedRows(doctype, docname)
+}
+
+/**
+ * `checkModified`: save through crm.api.record.update_record, which refuses a
+ * save when the record changed after it was loaded. The refusal is kept on the
+ * document as `conflict`. A document this call creates does not reload itself
+ * on realtime updates, so unsaved edits are never replaced behind the user's
+ * back; the caller reloads it when nothing is unsaved.
+ *
+ * `toastLoadErrors: false`: a record that is missing or not permitted raises
+ * no toast, for a caller that shows its own error page.
+ */
+export function useDocument(
+  doctype,
+  docname,
+  { checkModified = false, toastLoadErrors = true, ...resourceOverrides } = {},
+) {
   if (typeof docname === 'number') docname = String(docname)
-  const { setupScript, scripts } = getScript(doctype)
+  const { setupScript, scripts, hasNoScripts, hasNoPageScripts } =
+    getScript(doctype)
   const meta = getMeta(doctype)
   const { trackOldFile, processPendingDeletions } = useAttachments(
     doctype,
@@ -68,7 +104,7 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
     if (docname) {
       documentsCache[doctype][docname] = createDocumentResource(
         {
-          realtime: Boolean(vm?.$socket),
+          realtime: Boolean(vm?.$socket) && !checkModified,
           doctype: doctype,
           name: docname,
           onSuccess: async () => await setupFormScript(),
@@ -82,6 +118,7 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
               return
             }
             error.value = err
+            if (!toastLoadErrors) return
             if (err.exc_type === 'DoesNotExistError') {
               toast.error(__(err.messages[0] || 'Document does not exist'))
             }
@@ -130,6 +167,7 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
         },
         vm,
       )
+      keepCachedDocClean(documentsCache[doctype][docname])
       if (!documentsCache[doctype][docname].fieldHtmlMap) {
         documentsCache[doctype][docname].fieldHtmlMap = {}
       }
@@ -153,6 +191,9 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
         // kept so a save resent after the WhatsApp recipient prompt still
         // runs the caller's onSuccess
         _save.submitOptions = args[1]
+        if (documentsCache[doctype][docname].checkModified) {
+          return saveWithModified(args[1])
+        }
         return _originalSubmit.apply(_save, args)
       }
     } else {
@@ -164,10 +205,54 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
     }
   }
 
+  // decided per save: the record may have been cached by another caller first
+  if (checkModified && docname) {
+    documentsCache[doctype][docname].checkModified = true
+  }
+
   function onSaved() {
+    updateCachedRows(doctype, documentsCache[doctype][docname].doc)
     triggerOnSave()
     toast.success(__('Document updated successfully'))
     processPendingDeletions()
+  }
+
+  async function saveWithModified({ onSuccess, onError } = {}) {
+    const resource = documentsCache[doctype][docname]
+    const values = getWritableChanges(
+      meta.doctypeMeta.value,
+      resource.doc,
+      resource.originalDoc,
+    )
+    if (!Object.keys(values).length) return resource.doc
+
+    resource.save.loading = true
+    try {
+      await call('crm.api.record.update_record', {
+        doctype,
+        name: docname,
+        values,
+        modified: resource.originalDoc.modified,
+      })
+      resource.conflict = null
+      await resource.reload()
+      onSaved()
+      onSuccess?.(resource.doc)
+      return resource.doc
+    } catch (err) {
+      if (err.exc_type === 'TimestampMismatchError') {
+        resource.conflict = { values }
+      } else {
+        triggerOnError(err)
+        toast.error(
+          err.messages?.[0] ||
+            __('An error occurred while updating the document'),
+        )
+      }
+      onError?.(err)
+    } finally {
+      resource.save.loading = false
+    }
   }
 
   // Goes straight to set_value because a frappe-ui resource cannot add a param.
@@ -213,7 +298,8 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
 
   if (!assigneesCache[doctype][docname || '']) {
     assigneesCache[doctype][docname || ''] = createResource({
-      url: 'crm.api.doc.get_assigned_users',
+      url: 'crm.api.record.get_assignees',
+      method: 'GET',
       cache: `assignees:${doctype}:${docname}`,
       auto: docname ? true : false,
       params: {
@@ -253,22 +339,17 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
 
     controllersCache[doctype][docname || ''] = {}
 
-    const { makeCall } = globalStore()
-
-    let helpers = {}
-
-    helpers.crm = {
-      makePhoneCall: makeCall,
-      openSettings: (page) => {
-        showSettings.value = true
-        activeSettingsPage.value = page
-      },
+    const context = documentsCache[doctype][docname || '']
+    try {
+      await runFormScripts(context)
+    } finally {
+      // the record page opens its tabs only now, so a script's tabOrder never makes them jump
+      context.scriptsLoaded = true
     }
+  }
 
-    const controllersArray = await setupScript(
-      documentsCache[doctype][docname || ''],
-      helpers,
-    )
+  async function runFormScripts(context) {
+    const controllersArray = await setupScript(context)
 
     if (!controllersArray || controllersArray.length === 0) return
 
@@ -282,8 +363,14 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
     }
     controllersCache[doctype][docname || ''] = organizedControllers
 
-    triggerOnLoad()
-    triggerOnRender()
+    // onRender starts without waiting for onLoad, as it always has
+    const results = await Promise.allSettled([
+      triggerOnLoad(),
+      triggerOnRender(),
+    ])
+    for (const { reason } of results.filter((r) => r.status === 'rejected')) {
+      console.error(`CRM Script: ${doctype} form script failed`, reason)
+    }
   }
 
   function getControllers(row = null) {
@@ -468,22 +555,26 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
     await trigger(handler, row)
   }
 
-  async function triggerOnRowRemove(selectedRows, rows) {
+  // `rows` are the rows left after the delete, `removedRows` the ones taken out
+  async function triggerOnRowRemove(selectedRows, rows, removedRows = []) {
+    const anyRow = rows[0] || removedRows[0]
+    if (!anyRow) return
     const handler = async function () {
       if (selectedRows.size === 1) {
         const selectedRow = Array.from(selectedRows)[0]
-        this.currentRowIdx = rows.find((r) => r.name === selectedRow).idx
+        this.currentRowIdx = rows.find((r) => r.name === selectedRow)?.idx
       } else {
         delete this.currentRowIdx
       }
 
       this.selectedRows = Array.from(selectedRows)
       this.rows = rows
+      this.removedRows = removedRows
 
-      await this[rows[0].parentfield + '_remove']?.()
+      await this[anyRow.parentfield + '_remove']?.()
     }
 
-    await trigger(handler, rows[0])
+    await trigger(handler, anyRow)
   }
 
   async function triggerOnCreateLead() {
@@ -524,6 +615,8 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
     assignees: assigneesCache[doctype][docname || ''],
     permissions: permissionsCache[doctype][docname || ''],
     scripts,
+    hasNoScripts,
+    hasNoPageScripts,
     error,
     getControllers,
     triggerOnLoad,
@@ -541,4 +634,23 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
     triggerConvertToDeal,
     setFieldHtml,
   }
+}
+
+/**
+ * frappe-ui draws a record read from IndexedDB without its originalDoc, so it
+ * looks edited until the refresh: Save turns on and leaving asks to discard.
+ * The cached record is what the user last saw saved, so it is the original.
+ */
+function keepCachedDocClean(resource) {
+  // the resource outlives the page that made it
+  effectScope(true).run(() => {
+    watch(
+      () => resource.doc,
+      (doc) => {
+        if (!doc || resource.originalDoc) return
+        resource.originalDoc = JSON.parse(JSON.stringify(doc))
+        resource.isDirty = false
+      },
+    )
+  })
 }

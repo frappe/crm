@@ -1,3 +1,4 @@
+import { hasFlowLauncher } from '@/utils/flowLauncher'
 import { preloadIsland } from '@framework/ui/island/host'
 import { call } from 'frappe-ui'
 import LucideMessagesSquare from '~icons/lucide/messages-square'
@@ -8,6 +9,11 @@ export const RECENT_CHATS_LIMIT = 5
 
 const SESSION_PATH = /^\/s\/([^/?#]+)(?:[?#]|$)/
 const NEW_CHAT_PATH = /^\/(?:[?#]|$)/
+
+// The Chat page is for a desktop for now; a phone keeps Flow's panel.
+export function hasChatPage(phone) {
+  return hasFlowLauncher() && !phone
+}
 
 export function flowPath(session) {
   return session ? `/s/${encodeURIComponent(session)}` : '/'

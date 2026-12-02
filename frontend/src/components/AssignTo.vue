@@ -54,45 +54,35 @@ async function saveAssignees(
   addAssignees,
   removeAssignees,
 ) {
+  const previousOwner = document.doc[ownerField.value] || ''
+
   if (removedAssignees.length) await removeAssignees.submit(removedAssignees)
   if (addedAssignees.length) await addAssignees.submit(addedAssignees)
 
-  const nextAssignee = assignees.value.find(
-    (a) => a.name !== document.doc[ownerField.value],
-  )
+  // The server decides the owner and writes it without a realtime update.
+  await document.reload()
 
-  let owner = ownerField.value.replace('_', ' ')
+  const newOwner = document.doc[ownerField.value] || ''
+  if (newOwner === previousOwner) return
 
-  if (
-    document.doc[ownerField.value] &&
-    removedAssignees.includes(document.doc[ownerField.value])
-  ) {
-    document.doc[ownerField.value] = nextAssignee ? nextAssignee.name : ''
-    document.save.submit()
+  const owner = ownerField.value.replace('_', ' ')
 
-    if (nextAssignee) {
-      toast.info(
-        __(
-          'Since you removed {0} from the assignee, the {0} has been changed to the next available assignee {1}.',
-          [owner, nextAssignee.label || nextAssignee.name],
-        ),
-      )
-    } else {
-      toast.info(
-        __(
-          'Since you removed {0} from the assignee, the {0} has also been removed.',
-          [owner],
-        ),
-      )
-    }
-  } else if (!document.doc[ownerField.value] && nextAssignee) {
-    document.doc[ownerField.value] = nextAssignee ? nextAssignee.name : ''
+  if (!newOwner) {
     toast.info(
-      __('Since you added a new assignee, the {0} has been set to {1}.', [
-        owner,
-        nextAssignee.label || nextAssignee.name,
-      ]),
+      __(
+        'Since you removed {0} from the assignee, the {0} has also been removed.',
+        [owner],
+      ),
     )
+    return
   }
+
+  const assignee = assignees.value.find((a) => a.name === newOwner)
+  toast.info(
+    __('Since you added a new assignee, the {0} has been set to {1}.', [
+      owner,
+      assignee?.label || newOwner,
+    ]),
+  )
 }
 </script>

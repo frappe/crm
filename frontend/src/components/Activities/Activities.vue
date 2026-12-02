@@ -29,6 +29,9 @@
       <LoadingIndicator class="h-6 w-6" />
       <span>{{ __('Loading...') }}</span>
     </div>
+    <div v-else-if="title == 'Events'" class="activity flex h-full flex-col">
+      <EventArea :doctype="doctype" :docname="docname" />
+    </div>
     <div
       v-else-if="
         activities?.length || (messages.messages.length && title == 'WhatsApp')
@@ -36,6 +39,7 @@
       class="activities"
     >
       <div v-if="title == 'WhatsApp' && messages.messages.length">
+        <!-- `['{0}']` keeps the placeholder for MessageList: `__` throws on a placeholder without values -->
         <MessageList
           class="px-3 pb-4 sm:px-10"
           :messages="messages.messages"
@@ -50,6 +54,14 @@
           :failed-message-label="__('Failed to send message')"
           :today-label="__('Today')"
           :yesterday-label="__('Yesterday')"
+          :flow-submitted-label="__('Form submitted')"
+          :flow-sensitive-label="
+            __('Hidden: the form marks this answer as sensitive')
+          "
+          :flow-yes-label="__('Yes')"
+          :flow-no-label="__('No')"
+          :flow-one-file-label="__('1 file')"
+          :flow-files-label="__('{0} files', ['{0}'])"
           @reply="messages.setReplyTo"
           @react="
             ({ messageName, emoji }) => messages.react(messageName, emoji)
@@ -505,10 +517,11 @@
     </div>
     <EmptyState
       v-else
-      :title="emptyText"
-      :description="emptyTextDescription"
-      :icon="emptyTextIcon"
-      :top="top"
+      inline
+      :name="__(title)"
+      :title="emptyState.title"
+      :description="emptyState.description"
+      :icon="emptyState.icon"
     />
   </FadedScrollableDiv>
   <div>
@@ -597,13 +610,14 @@ import DataFields from '@/components/Activities/DataFields.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import ActivityIcon from '@/components/Icons/ActivityIcon.vue'
 import EmailIcon from '@/components/Icons/EmailIcon.vue'
-import DetailsIcon from '@/components/Icons/DetailsIcon.vue'
+import CalendarIcon from '@/components/Icons/CalendarIcon.vue'
 import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import AttachmentIcon from '@/components/Icons/AttachmentIcon.vue'
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import EmailTemplateIcon from '@/components/Icons/EmailTemplateIcon.vue'
+import EventArea from '@/components/Activities/EventArea.vue'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
@@ -629,13 +643,13 @@ import { useTimelinePreferences } from '@/composables/useTimelinePreferences'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
 import { MessageInput, MessageList, useMessages } from '@whatsapp/ui'
+import { subscribeToDoc } from '@framework/ui/socket'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { Avatar, Button, createResource, toast } from 'frappe-ui'
 import { useElementVisibility } from '@vueuse/core'
 import {
   ref,
   computed,
-  h,
   markRaw,
   watch,
   nextTick,
@@ -757,13 +771,16 @@ watch(
   () => nextTick(() => scroll()),
 )
 
+// counted, so leaving here does not drop the WhatsApp thread sharing this room out of it
+let leaveRoom = () => {}
+
 onBeforeUnmount(() => {
   $socket.off('docinfo_update', handleDocinfoUpdate)
-  $socket.emit('doc_unsubscribe', props.doctype, props.docname)
+  leaveRoom()
 })
 
 onMounted(() => {
-  $socket.emit('doc_subscribe', props.doctype, props.docname)
+  leaveRoom = subscribeToDoc($socket, props.doctype, props.docname)
   $socket.on('docinfo_update', handleDocinfoUpdate)
 
   nextTick(() => scrollToHash(route.hash))
@@ -773,7 +790,7 @@ onMounted(() => {
 // activity on the page already open (like a mention notification) scroll here.
 watch(
   () => route.hash,
-  (hash) => hash && scrollToHash(hash),
+  (hash) => parseActivityHash(hash).anchor && scrollToHash(hash),
 )
 
 function linkedRow(hash) {
@@ -909,93 +926,62 @@ function update_activities_details(activity) {
   }
 }
 
-const top = computed(() => {
-  if (['Activity', 'Emails', 'Comments'].includes(title.value)) {
-    return '32.3%'
+// what an empty tab says; its action sits in the tab's header
+const emptyState = computed(() => {
+  const states = {
+    Emails: {
+      title: __('No emails yet'),
+      description: __('Emails sent to or from this record show up here.'),
+      icon: EmailIcon,
+    },
+    Comments: {
+      title: __('No comments yet'),
+      description: __('Comment to discuss this record with your team.'),
+      icon: CommentIcon,
+    },
+    Calls: {
+      title: __('No calls yet'),
+      description: __('Calls you make or log for this record show up here.'),
+      icon: PhoneIcon,
+    },
+    Notes: {
+      title: __('No notes yet'),
+      description: __('Add a note to keep track of what you learn.'),
+      icon: NoteIcon,
+    },
+    Tasks: {
+      title: __('No tasks yet'),
+      description: __('Add a task to plan the next step.'),
+      icon: TaskIcon,
+    },
+    Attachments: {
+      title: __('No attachments yet'),
+      description: __('Files attached to this record show up here.'),
+      icon: AttachmentIcon,
+    },
+    WhatsApp: hasMobileNumber.value
+      ? {
+          title: __('No WhatsApp messages yet'),
+          description: __('Messages with this contact show up here.'),
+          icon: WhatsAppIcon,
+        }
+      : {
+          title: __('No mobile number'),
+          description: __(
+            'Add a mobile number to start a WhatsApp conversation.',
+          ),
+          icon: WhatsAppIcon,
+        },
   }
-  return '30%'
-})
-
-const emptyText = computed(() => {
-  let text = __('No Activities Found')
-  if (title.value == 'Emails') {
-    text = __('No Emails Found')
-  } else if (title.value == 'Comments') {
-    text = __('No Comments Found')
-  } else if (title.value == 'Data') {
-    text = __('No Data Fields Added Yet')
-  } else if (title.value == 'Calls') {
-    text = __('No Call History')
-  } else if (title.value == 'Notes') {
-    text = __('No Notes Found')
-  } else if (title.value == 'Tasks') {
-    text = __('No Tasks Found')
-  } else if (title.value == 'Attachments') {
-    text = __('No Attachments Found')
-  } else if (title.value == 'WhatsApp') {
-    text = hasMobileNumber.value
-      ? __('No WhatsApp Messages Found')
-      : __('No Mobile Number')
-  }
-  return text
-})
-
-const emptyTextDescription = computed(() => {
-  let description = __(
-    'There are no activities to display here. Go ahead and make some changes.',
+  return (
+    states[title.value] || {
+      title: __('No activity yet'),
+      description: __(
+        'Changes, emails, comments and calls on this record show up here.',
+      ),
+      icon: ActivityIcon,
+    }
   )
-  if (title.value == 'Emails') {
-    description = __(
-      'No emails found in your inbox. New messages will appear here soon.',
-    )
-  } else if (title.value == 'Comments') {
-    description = __('Be the first to add one.')
-  } else if (title.value == 'Data') {
-    description = __('No data fields have been added yet.')
-  } else if (title.value == 'Calls') {
-    description = __(
-      'No recent calls to display. Log a call or call someone now!',
-    )
-  } else if (title.value == 'Notes') {
-    description = __(
-      'Nothing here for now. Add a note to keep track of things.',
-    )
-  } else if (title.value == 'Tasks') {
-    description = __(
-      'Nothing to do at the moment. Start organizing by adding one here.',
-    )
-  } else if (title.value == 'Attachments') {
-    description = __(
-      'No files have been attached yet. Upload files to see them here.',
-    )
-  } else if (title.value == 'WhatsApp') {
-    description = hasMobileNumber.value
-      ? __('Start a conversation now!')
-      : __('Add a mobile number to start a WhatsApp conversation.')
-  }
-  return description
-})
-
-const emptyTextIcon = computed(() => {
-  let icon = ActivityIcon
-  if (title.value == 'Emails') {
-    icon = EmailIcon
-  } else if (title.value == 'Comments') {
-    icon = CommentIcon
-  } else if (title.value == 'Data') {
-    icon = DetailsIcon
-  } else if (title.value == 'Calls') {
-    icon = PhoneIcon
-  } else if (title.value == 'Notes') {
-    icon = NoteIcon
-  } else if (title.value == 'Tasks') {
-    icon = TaskIcon
-  } else if (title.value == 'Attachments') {
-    icon = AttachmentIcon
-  } else if (title.value == 'WhatsApp') {
-    icon = WhatsAppIcon
-  }
-  return h(icon, { class: 'text-ink-gray-4' })
 })
 
 function timelineIcon(activity_type, is_lead) {
@@ -1009,6 +995,9 @@ function timelineIcon(activity_type, is_lead) {
       break
     case 'comment':
       icon = CommentIcon
+      break
+    case 'event':
+      icon = CalendarIcon
       break
     case 'incoming_call':
       icon = InboundCallIcon
@@ -1041,7 +1030,7 @@ watch([reload, reload_email], ([reload_value, reload_email_value]) => {
 })
 
 function scroll(hash) {
-  if (['tasks', 'notes'].includes(route.hash?.slice(1))) return
+  if (['tasks', 'notes', 'events'].includes(route.hash?.slice(1))) return
   setTimeout(() => {
     let el
     if (!hash) {

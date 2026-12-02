@@ -1,6 +1,12 @@
 import frappe
 from frappe import _
-from frappe.utils import get_datetime, now_datetime
+from frappe.email.doctype.email_template.email_template import get_email_template
+from frappe.utils import get_datetime, now_datetime, strip_html_tags
+
+from crm.utils import sales_user_only
+
+MAX_TEMPLATES = 5
+PREVIEW_CHARS = 200
 
 
 @frappe.whitelist()
@@ -38,6 +44,7 @@ def cancel_scheduled_email(name: str):
 		"recipients": communication.recipients,
 		"cc": communication.cc,
 		"bcc": communication.bcc,
+		"in_reply_to": communication.in_reply_to,
 		"attachments": attachments,
 	}
 
@@ -91,3 +98,43 @@ def get_scheduled_email(name: str):
 		frappe.throw(_("This email is already being sent"))
 
 	return communication, [q.name for q in queues]
+
+
+@frappe.whitelist()
+@frappe.read_only()
+@sales_user_only
+def find_templates(doctype: str, keywords: list[str]) -> list[dict]:
+	"""Enabled email templates for `doctype`, or for no doctype, whose name, subject or body has one
+	of `keywords`. Returns up to 5, best match first, each with a plain-text `preview` of its body."""
+	words = [word.strip().lower() for word in keywords if word and word.strip()]
+	templates = frappe.get_list(
+		"Email Template",
+		filters={"enabled": 1},
+		or_filters=[["reference_doctype", "=", doctype], ["reference_doctype", "is", "not set"]],
+		fields=["name", "subject", "response", "response_html", "use_html"],
+	)
+	ranked = []
+	for template in templates:
+		title = f"{template.name} {template.subject or ''}".lower()
+		text = (template.response_html if template.use_html else template.response) or ""
+		body = " ".join(strip_html_tags(text).split())
+		score = sum(3 * (word in title) + (word in body.lower()) for word in words)
+		if score:
+			ranked.append((score, template.name, template.subject, body))
+	ranked.sort(key=lambda row: -row[0])
+	return [
+		{"name": name, "subject": subject, "preview": body[:PREVIEW_CHARS]}
+		for _score, name, subject, body in ranked[:MAX_TEMPLATES]
+	]
+
+
+@frappe.whitelist()
+@frappe.read_only()
+@sales_user_only
+def render_template(template: str, doctype: str, name: str) -> dict:
+	"""Fill an email template from a record as the composer does, so `{{ field }}` and
+	`{{ doc.field }}` both work."""
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	fields = doc.as_dict()
+	return get_email_template(template, {**fields, "doc": fields})

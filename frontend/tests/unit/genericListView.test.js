@@ -1,0 +1,349 @@
+import {
+  getBareLikeCondition,
+  getCrmColumns,
+  getExtraFields,
+  getFilterDict,
+  getFilterQuery,
+  getGroupByField,
+  getKanbanData,
+  getKanbanSettingsColumns,
+  getLatestOnlyFetcher,
+  getQueryFilters,
+  getQuickFilterFields,
+  getResponseState,
+  getSavedViewState,
+  getSettingsColumns,
+  getStoredPageSize,
+  getWireFilters,
+  mergeKanbanColumns,
+  resolveCurrentUser,
+  storePageSize,
+} from '@/utils/genericListView'
+
+const fields = [
+  { fieldname: 'active', fieldtype: 'Check', label: 'Active' },
+  {
+    fieldname: 'kind',
+    fieldtype: 'Select',
+    label: 'Kind',
+    options: 'Small\nLarge',
+  },
+  {
+    fieldname: 'vendor',
+    fieldtype: 'Link',
+    label: 'Vendor',
+    options: 'Supplier',
+  },
+]
+
+describe('generic list filters', () => {
+  it('turns wire triples into the CRM filter dict', () => {
+    const wire = [
+      ['kind', '=', 'Small'],
+      ['active', '=', true],
+      ['title', 'LIKE', '%pump%'],
+      ['amount', '>', 100],
+    ]
+    expect(getFilterDict(wire)).toEqual({
+      kind: 'Small',
+      active: 1,
+      title: ['LIKE', '%pump%'],
+      amount: ['>', 100],
+    })
+  })
+
+  it('turns the CRM filter dict back into wire triples', () => {
+    const filters = {
+      kind: 'Small',
+      active: 1,
+      title: ['like', '%pump%'],
+      vendor: ['IN', ['A', 'B']],
+      owner: ['equals', '@me'],
+    }
+    expect(getWireFilters(filters, fields)).toEqual([
+      ['kind', '=', 'Small'],
+      ['active', '=', true],
+      ['title', 'LIKE', '%pump%'],
+      ['vendor', 'in', ['A', 'B']],
+      ['owner', '=', '@me'],
+    ])
+  })
+
+  it('shows a like value without its % signs', () => {
+    const condition = { fieldname: 'title', operator: 'like', value: '%pump%' }
+    expect(getBareLikeCondition(condition).value).toBe('pump')
+    const equals = { fieldname: 'title', operator: 'equals', value: '%x%' }
+    expect(getBareLikeCondition(equals)).toBe(equals)
+  })
+
+  it('keeps standard view filters in the URL query and reads them back', () => {
+    const filters = { kind: 'Small', amount: ['>', 100], active: 1 }
+    const query = getFilterQuery(filters)
+    expect(query).toEqual({ kind: 'Small', amount: '[">",100]', active: '1' })
+    expect(getQueryFilters({ ...query, view: 'x' })).toEqual({
+      kind: 'Small',
+      amount: ['>', 100],
+      active: '1',
+    })
+  })
+
+  it('puts the user in place of @me', () => {
+    const filters = { owner: '@me', _assign: ['LIKE', '%@me%'] }
+    expect(resolveCurrentUser(filters, 'a@b.c')).toEqual({
+      owner: 'a@b.c',
+      _assign: ['LIKE', '%a@b.c%'],
+    })
+  })
+})
+
+describe('generic list view state', () => {
+  it('seeds from a saved view, leaving empty settings to the server', () => {
+    const saved = {
+      filters: '{"kind": "Small"}',
+      order_by: 'title asc',
+      columns: '[]',
+      group_by_field: 'kind',
+      kanban_columns: '[{"name": "Small"}]',
+      kanban_fields: '',
+    }
+    expect(getSavedViewState(saved)).toEqual({
+      filters: { kind: 'Small' },
+      orderBy: 'title asc',
+      columns: null,
+      groupByField: 'kind',
+      columnField: null,
+      titleField: null,
+      cardFields: null,
+      kanbanColumns: [{ name: 'Small' }],
+    })
+    expect(getSavedViewState(null)).toEqual({})
+  })
+
+  it('ignores saved columns when the view loads the default ones', () => {
+    const saved = { columns: '[{"key": "name"}]', load_default_columns: 1 }
+    expect(getSavedViewState(saved).columns).toBeNull()
+  })
+
+  it('takes the defaults the server picked from a response', () => {
+    const list = {
+      columns: [{ key: 'name', label: 'Name', type: 'Data', width: null }],
+      view: {
+        type: 'group_by',
+        order_by: 'modified desc',
+        group_by_field: 'kind',
+      },
+    }
+    expect(getResponseState(list)).toEqual({
+      orderBy: 'modified desc',
+      columns: list.columns,
+      groupByField: 'kind',
+    })
+    const kanban = {
+      columns: [{ name: 'Small' }, { name: 'Large' }],
+      view: {
+        type: 'kanban',
+        order_by: 'modified desc',
+        column_field: 'kind',
+        title_field: 'title',
+        card_fields: ['name'],
+      },
+    }
+    expect(getResponseState(kanban)).toMatchObject({
+      columnField: 'kind',
+      cardFields: ['name'],
+      kanbanColumns: [{ name: 'Small' }, { name: 'Large' }],
+    })
+  })
+
+  it('asks for the title, image and docstatus the cells read', () => {
+    const meta = {
+      title_field: 'title',
+      image_field: 'logo',
+      is_submittable: 1,
+    }
+    expect(getExtraFields(meta)).toEqual(['title', 'logo', 'docstatus'])
+    expect(getExtraFields({})).toEqual([])
+  })
+})
+
+describe('generic list columns', () => {
+  it('maps CRM columns to ColumnSettings columns and back, typed from meta', () => {
+    const crm = [
+      { key: 'vendor', label: 'Vendor', type: 'Link', width: '10rem' },
+      { key: 'modified', label: 'Last Modified', type: 'Datetime' },
+    ]
+    const settings = getSettingsColumns(crm)
+    expect(settings).toEqual([
+      { fieldname: 'vendor', label: 'Vendor', width: '10rem' },
+      { fieldname: 'modified', label: 'Last Modified' },
+    ])
+    expect(getCrmColumns(settings, fields)).toEqual([
+      {
+        key: 'vendor',
+        label: 'Vendor',
+        type: 'Link',
+        options: 'Supplier',
+        width: '10rem',
+      },
+      { key: 'modified', label: 'Last Modified', type: 'Datetime' },
+    ])
+  })
+})
+
+describe('generic kanban', () => {
+  const response = {
+    columns: [{ name: 'Small', count: 1, total: 3, records: [{ name: 'A' }] }],
+    view: {
+      column_field: 'kind',
+      title_field: 'title',
+      card_fields: ['vendor'],
+    },
+  }
+
+  it('keeps colors and deleted columns the server drops', () => {
+    const own = [
+      { name: 'Small', color: 'red' },
+      { name: 'Large', delete: true },
+    ]
+    const data = getKanbanData(response, own)
+    expect(data.column_field).toBe('kind')
+    expect(data.data).toEqual([
+      {
+        column: { name: 'Small', color: 'red', count: 1, all_count: 3 },
+        fields: ['vendor'],
+        data: [{ name: 'A' }],
+      },
+      {
+        column: { name: 'Large', delete: true, count: 0, all_count: 0 },
+        fields: ['vendor'],
+        data: [],
+      },
+    ])
+  })
+
+  it('saves columns without counts or a raised page length', () => {
+    const columns = [
+      {
+        name: 'Small',
+        color: 'red',
+        count: 1,
+        all_count: 3,
+        page_length: 40,
+        order: ['A'],
+      },
+    ]
+    expect(getKanbanSettingsColumns(columns)).toEqual([
+      { name: 'Small', color: 'red', order: ['A'] },
+    ])
+  })
+
+  it('adds columns the server lists that the view lacks', () => {
+    const own = [{ name: 'Small', color: 'red' }]
+    expect(mergeKanbanColumns(own, ['Small', 'Large'])).toEqual([
+      { name: 'Small', color: 'red' },
+      { name: 'Large' },
+    ])
+  })
+})
+
+describe('generic group by', () => {
+  it('groups by the values on the page, a Select in its own order', () => {
+    const records = [{ kind: 'Large' }, { kind: 'Small' }, { kind: null }]
+    expect(getGroupByField(records, fields[1])).toEqual({
+      fieldname: 'kind',
+      label: 'Kind',
+      options: ['', 'Small', 'Large'],
+    })
+    expect(getGroupByField(records, null)).toBeNull()
+  })
+})
+
+describe('generic list page size', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('remembers a page size per doctype', () => {
+    storePageSize('Vendor Bill', 100)
+    expect(getStoredPageSize('Vendor Bill')).toBe(100)
+    expect(getStoredPageSize('Purchase Note')).toBeNull()
+  })
+
+  it('ignores a size the footer does not offer', () => {
+    localStorage.setItem('crm-list-page-size:Vendor Bill', '37')
+    expect(getStoredPageSize('Vendor Bill')).toBeNull()
+  })
+
+  it('keeps working when storage is blocked', () => {
+    const blocked = () => {
+      throw new Error('blocked')
+    }
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked })
+    expect(() => storePageSize('Vendor Bill', 50)).not.toThrow()
+    expect(getStoredPageSize('Vendor Bill')).toBeNull()
+  })
+})
+
+describe('generic list requests', () => {
+  function deferred() {
+    let resolve, reject
+    const promise = new Promise((res, rej) => ((resolve = res), (reject = rej)))
+    return { promise, resolve, reject }
+  }
+
+  it('ends a replaced request as an abort, whether it answers or fails', async () => {
+    const answers = [deferred(), deferred(), deferred()]
+    let index = 0
+    const fetch = getLatestOnlyFetcher(() => answers[index++].promise)
+    const first = fetch({})
+    const second = fetch({})
+    const latest = fetch({})
+
+    answers[0].resolve('old rows')
+    answers[1].reject(new TypeError('Failed to fetch'))
+    answers[2].resolve('new rows')
+
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(second).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(latest).resolves.toBe('new rows')
+  })
+
+  it("passes the latest request's error on", async () => {
+    const error = new Error('boom')
+    const fetch = getLatestOnlyFetcher(() => Promise.reject(error))
+    await expect(fetch({})).rejects.toBe(error)
+  })
+})
+
+describe('generic quick filters', () => {
+  it('turns the saved fieldnames into fields in their order', () => {
+    const json = JSON.stringify(['vendor', 'name', 'gone', 'kind'])
+    expect(getQuickFilterFields(json, fields, 'Vendor Bill')).toEqual([
+      {
+        label: 'Vendor',
+        value: 'vendor',
+        fieldname: 'vendor',
+        fieldtype: 'Link',
+        options: 'Supplier',
+      },
+      {
+        label: 'Name',
+        value: 'name',
+        fieldname: 'name',
+        fieldtype: 'Link',
+        options: 'Vendor Bill',
+      },
+      {
+        label: 'Kind',
+        value: 'kind',
+        fieldname: 'kind',
+        fieldtype: 'Select',
+        options: 'Small\nLarge',
+      },
+    ])
+  })
+
+  it('leaves the default when nothing is saved', () => {
+    expect(getQuickFilterFields(undefined, fields, 'Vendor Bill')).toBe(
+      undefined,
+    )
+  })
+})

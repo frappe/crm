@@ -19,7 +19,6 @@ export function trialCardContent(trial) {
           ])
         : __('Choose a plan to keep using your site.'),
       action: __('Choose a plan'),
-      dismissible: false,
     }
   }
   if (trial.held) {
@@ -30,7 +29,6 @@ export function trialCardContent(trial) {
         'Raise the limit or choose a smaller plan to end your trial.',
       ),
       action: __('Manage billing'),
-      dismissible: true,
     }
   }
   return {
@@ -38,6 +36,5 @@ export function trialCardContent(trial) {
     title: endsInTitle(trial.days_left),
     description: __('Choose a plan to keep your site after the trial.'),
     action: __('Choose a plan'),
-    dismissible: true,
   }
 }

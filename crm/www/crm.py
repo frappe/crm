@@ -8,7 +8,7 @@ from frappe.translate import get_messages_for_boot, get_translated_doctypes
 from frappe.utils import cint, get_system_timezone
 from frappe.utils.telemetry import capture
 
-from crm.fcrm.doctype.crm_dashboard.ask_flow import flow_available
+from crm.api.generic_pages import get_doctype_slugs
 
 no_cache = 1
 
@@ -37,9 +37,9 @@ def redirect_to_set_password():
 	expires. Invited users are already routed here by `accept_invitation`; this
 	covers everyone else, on the same page.
 	"""
-	from crm.api.user import needs_password_setup
+	from frappe.core.doctype.user.user import needs_password_setup
 
-	if not needs_password_setup():
+	if not needs_password_setup() or will_see_guided_setup():
 		return
 
 	user = frappe.get_doc("User", frappe.session.user)
@@ -58,7 +58,14 @@ def redirect_to_set_password():
 	raise redirect
 
 
-@frappe.whitelist(methods=["POST"], allow_guest=True)  # nosemgrep: guest-whitelisted-method
+def will_see_guided_setup() -> bool:
+	"""The guided setup asks for the password itself, so the redirect is skipped."""
+	if "System Manager" not in frappe.get_roles():
+		return False
+	return not frappe.db.get_single_value("FCRM Settings", "setup_completed")
+
+
+@frappe.whitelist(methods=["POST"], allow_guest=True, rate_limit=None)  # nosemgrep: guest-whitelisted-method
 def get_context_for_dev():
 	if not frappe.conf.developer_mode:
 		frappe.throw(_("This method is only meant for developer mode"))
@@ -66,6 +73,10 @@ def get_context_for_dev():
 
 
 def get_boot():
+	from frappe.core.doctype.user.user import needs_password_setup
+
+	from crm.fcrm.sidebar import get_items_for_boot
+
 	return frappe._dict(
 		{
 			"frappe_version": frappe.__version__,
@@ -79,6 +90,8 @@ def get_boot():
 			"is_demo_site": frappe.conf.get("is_demo_site"),
 			"demo_data_created": frappe.db.get_default("crm_demo_data_created") == "1",
 			"is_fc_site": is_fc_site(),
+			"needs_password_setup": frappe.session.user != "Guest" and needs_password_setup(),
+			"crm_setup_pending": will_see_guided_setup(),
 			"cloud_settings": get_cloud_settings(),
 			"translated_doctypes": get_translated_doctypes(),
 			"translated_messages": get_messages_for_boot(),
@@ -89,7 +102,8 @@ def get_boot():
 			},
 			"state_options": get_state_options(),
 			"is_insights_installed": is_insights_installed(),
-			"is_flow_available": flow_available(),
+			"doctype_slugs": get_doctype_slugs() if frappe.session.user != "Guest" else {},
+			"crm_sidebar": get_items_for_boot(),
 		}
 	)
 

@@ -1,5 +1,8 @@
 <template>
-  <div class="relative flex justify-between gap-3 border-t px-4 py-2.5">
+  <div
+    v-if="bar"
+    class="relative flex justify-between gap-3 border-t px-4 py-2.5"
+  >
     <div
       v-if="showEmailBox || showCommentBox"
       class="group absolute inset-x-0 -top-1 z-10 flex h-2 cursor-row-resize touch-none items-center"
@@ -15,6 +18,7 @@
     </div>
     <div class="flex gap-1.5">
       <Button
+        v-if="canEmail"
         variant="ghost"
         :class="[
           showEmailBox ? '!bg-surface-gray-4 hover:!bg-surface-gray-3' : '',
@@ -61,11 +65,13 @@
           newEmailEditor.bccEmails = []
           newEmailEditor.cc = false
           newEmailEditor.bcc = false
+          newEmailEditor.inReplyTo = ''
           newEmail = ''
         },
       }"
       :editable="showEmailBox"
       :height="clampedEditorHeight"
+      :compact="!bar"
       :doctype="doctype"
       :subject="subject"
       :placeholder="
@@ -98,6 +104,7 @@
       }"
       :editable="showCommentBox"
       :height="clampedEditorHeight"
+      :compact="!bar"
       :doctype="doctype"
       :placeholder="__('@John, can you please check this?')"
     />
@@ -123,6 +130,9 @@ import { ref, watch, computed } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, default: 'CRM Lead' },
+  canEmail: { type: Boolean, default: true },
+  /** The Reply / Comment switch row with its resize edge; a host that opens the boxes itself leaves it out. */
+  bar: { type: Boolean, default: true },
 })
 
 const doc = defineModel({ type: Object, default: () => ({}) })
@@ -293,6 +303,7 @@ async function sendMail(sendAfter = null) {
     sender: fromEmail,
     sender_full_name: getUser()?.full_name || undefined,
     send_after: sendAfter || undefined,
+    in_reply_to: newEmailEditor.value.inReplyTo || undefined,
   })
 }
 
@@ -388,6 +399,7 @@ async function afterSend(sending) {
     return false
   }
   newEmail.value = ''
+  newEmailEditor.value.inReplyTo = ''
   attachments.value = []
   reload.value = true
   emit('scroll')
@@ -436,20 +448,45 @@ function openCommentBox() {
   showCommentBox.value = true
 }
 
-function openEmailBox() {
+// `to`, when given, replaces the recipients, as when a contact's email opens it
+function openEmailBox(to) {
   if (showCommentBox.value) showCommentBox.value = false
   showEmailBox.value = true
+  if (typeof to === 'string' && to) newEmailEditor.value.toEmails = [to]
 }
 
 // A composer holding only the signature counts as empty
-const hasDraft = computed(() => {
+const hasEmailText = computed(() => {
   const text = (html) => htmlToText(html || '').replace(/\s+/g, '')
   const content = text(newEmail.value)
-  return (
-    !!attachments.value.length ||
-    (!!content && content !== text(signature.data))
-  )
+  return !!content && content !== text(signature.data)
 })
+const hasDraft = computed(
+  () => !!attachments.value.length || hasEmailText.value,
+)
+
+// The writer an unsent draft waits in: 'email', 'comment' or null
+const draft = computed(() => {
+  if (hasEmailText.value) return 'email'
+  return commentEmpty.value ? null : 'comment'
+})
+
+// The draft's first line of its own, signature left out, as a minimized writer shows it
+const draftText = computed(() => {
+  if (!draft.value) return ''
+  const html = draft.value === 'email' ? newEmail.value : newComment.value
+  // DOMParser loads no images and runs no scripts
+  const body = new DOMParser().parseFromString(html || '', 'text/html').body
+  body.querySelectorAll('.signature').forEach((el) => el.remove())
+  const blocks = body.children.length ? [...body.children] : [body]
+  return blocks.map((el) => el.textContent.trim()).find(Boolean) || ''
+})
+
+// Hides the open box; its draft stays
+function collapse() {
+  showEmailBox.value = false
+  showCommentBox.value = false
+}
 
 // Puts a cancelled scheduled email back in the composer
 function restoreDraft(draft) {
@@ -464,6 +501,7 @@ function restoreDraft(draft) {
   // The draft already carries its signature
   signatureAdded.value = true
   editor.subject = draft.subject
+  editor.inReplyTo = draft.in_reply_to || ''
   editor.toEmails = split(draft.recipients)
   editor.ccEmails = split(draft.cc)
   editor.bccEmails = split(draft.bcc)
@@ -481,7 +519,14 @@ defineExpose({
   editor: newEmailEditor,
   openCommentBox,
   openEmailBox,
+  collapse,
   hasDraft,
+  draft,
+  draftText,
   restoreDraft,
+  startResize,
+  resize,
+  stopResize,
+  resizing,
 })
 </script>

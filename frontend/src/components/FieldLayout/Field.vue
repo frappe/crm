@@ -1,5 +1,5 @@
 <template>
-  <div v-if="field.visible" class="field">
+  <div v-if="field.visible" class="field" :data-fieldname="field.fieldname">
     <div
       v-if="
         field.fieldtype != 'Check' &&
@@ -30,6 +30,7 @@
       v-if="
         (field.read_only || field.fieldtype === 'Read Only') &&
         ![
+          'Table',
           'Int',
           'Float',
           'Currency',
@@ -50,7 +51,11 @@
       :placeholder="getPlaceholder(field)"
       :disabled="true"
       :description="field.description"
-    />
+    >
+      <template v-if="isPhone" #suffix>
+        <FieldActionPhone :field="field" :value="data[field.fieldname]" />
+      </template>
+    </FormControl>
     <Grid
       v-else-if="field.fieldtype === 'Table'"
       v-model="data[field.fieldname]"
@@ -58,6 +63,33 @@
       :doctype="field.options"
       :parentDoctype="doctype"
       :parentFieldname="field.fieldname"
+      :readOnly="Boolean(field.read_only)"
+    />
+    <!-- a script's multi-value field, such as a contact's emails: pick the primary, add, edit, remove -->
+    <div
+      v-else-if="field.fieldtype === 'Dropdown'"
+      class="rounded bg-surface-gray-2"
+    >
+      <PrimaryDropdown
+        :value="data[field.fieldname]"
+        :placeholder="getPlaceholder(field)"
+        :itemPlaceholder="field.itemPlaceholder"
+        :options="field.options"
+        :validate="field.validate"
+        :onCreate="field.onCreate"
+        :label="__(field.label)"
+      />
+    </div>
+    <SheetPicker
+      v-else-if="field.fieldtype === 'Select' && usesSheet"
+      :modelValue="data[field.fieldname]"
+      :options="field.options"
+      :placeholder="getPlaceholder(field)"
+      :sheetTitle="__(field.label)"
+      :required="Boolean(field.reqd)"
+      :disabled="Boolean(field.disabled)"
+      :description="field.description"
+      @update:modelValue="(v) => fieldChange(v, field)"
     />
     <Select
       v-else-if="field.fieldtype === 'Select' && hasOptionIcons"
@@ -125,6 +157,7 @@
         :filters="field.filters"
         :grouping="field.grouping"
         :placeholder="getPlaceholder(field)"
+        :sheetTitle="__(field.label)"
         :disabled="Boolean(field.disabled)"
         :onCreate="field.create"
         @change="(v) => fieldChange(v, field)"
@@ -136,12 +169,21 @@
         :iconLeft="EditIcon"
         @click="field.edit(data[field.fieldname])"
       />
+      <Button
+        v-else-if="linkedRecordRoute"
+        class="shrink-0"
+        :icon="ArrowUpRightIcon"
+        :aria-label="__('Open')"
+        :tooltip="__('Open')"
+        @click="router.push(linkedRecordRoute)"
+      />
     </div>
 
     <TableMultiselectInput
       v-else-if="field.fieldtype === 'Table MultiSelect'"
       v-model="data[field.fieldname]"
       :doctype="field.options"
+      v-bind="usesSheet ? { sheetTitle: __(field.label) } : {}"
       @change="(v) => fieldChange(v, field)"
     />
 
@@ -152,6 +194,7 @@
       :doctype="field.options"
       :filters="field.filters"
       :placeholder="getPlaceholder(field)"
+      :sheetTitle="__(field.label)"
       :hideMe="true"
       @change="(v) => fieldChange(v, field)"
     >
@@ -177,6 +220,7 @@
     <Combobox
       v-else-if="field.fieldtype === 'Autocomplete'"
       v-model="data[field.fieldname]"
+      class="w-full"
       :options="getAutocompleteOptions(field)"
       :placeholder="getPlaceholder(field)"
       :disabled="Boolean(field.disabled)"
@@ -198,6 +242,15 @@
       :placeholder="getPlaceholder(field)"
       :disabled="Boolean(field.disabled)"
       class="border-none"
+      @change="(v) => fieldChange(v, field)"
+    />
+    <DatePickerSheet
+      v-else-if="field.fieldtype === 'Date' && usesSheet"
+      :modelValue="data[field.fieldname] || ''"
+      :placeholder="getPlaceholder(field)"
+      :sheetTitle="__(field.label)"
+      :required="Boolean(field.reqd)"
+      :disabled="Boolean(field.disabled)"
       @change="(v) => fieldChange(v, field)"
     />
     <DatePicker
@@ -328,7 +381,11 @@
           : undefined
       "
       @change="fieldChange($event.target.value, field)"
-    />
+    >
+      <template v-if="isPhone" #suffix>
+        <FieldActionPhone :field="field" :value="data[field.fieldname]" />
+      </template>
+    </FormControl>
     <div v-else class="flex items-center gap-1">
       <FormControl
         class="flex-1"
@@ -338,13 +395,20 @@
         :disabled="Boolean(field.disabled)"
         :description="field.description"
         @change="fieldChange($event.target.value, field)"
-      />
+      >
+        <template v-if="isPhone" #suffix>
+          <FieldActionPhone :field="field" :value="data[field.fieldname]" />
+        </template>
+      </FormControl>
       <ArrowUpRightIcon
-        v-if="isExternalUrl(data[field.fieldname])"
+        v-if="!isPhone && isExternalUrl(data[field.fieldname])"
         class="h-4 w-4 shrink-0 cursor-pointer text-ink-gray-5 hover:text-ink-gray-8"
         @click.stop="openExternalUrl(data[field.fieldname])"
       />
     </div>
+    <p v-if="field.error" class="mt-1.5 text-p-sm text-ink-red-4">
+      {{ field.error }}
+    </p>
   </div>
 </template>
 <script setup>
@@ -368,6 +432,11 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import TableMultiselectInput from '@/components/Controls/TableMultiselectInput.vue'
 import Link from '@/components/Controls/Link.vue'
 import Grid from '@/components/Controls/Grid.vue'
+import PrimaryDropdown from '@/components/PrimaryDropdown.vue'
+import SheetPicker from '@/components/Controls/SheetPicker.vue'
+import DatePickerSheet from '@/components/Controls/DatePickerSheet.vue'
+import FieldActionPhone from '@/components/FieldLayout/FieldActionPhone.vue'
+import { isPhone, usePhonePickers } from '@/composables/phone'
 import { createDocument } from '@/composables/document'
 import {
   getFormat,
@@ -378,6 +447,7 @@ import {
 } from '@/utils'
 import { flt, formatNumber, formatCurrency } from '@/utils/numberFormat.js'
 import { getMeta } from '@/stores/meta'
+import { getLinkedRecordRoute } from '@/utils/doctypeRoutes'
 import {
   parseLinkFilters,
   applyStateFieldOptions,
@@ -397,6 +467,7 @@ import {
   TimePicker,
 } from 'frappe-ui'
 import { computed, provide, inject, ref, h, unref } from 'vue'
+import { useRouter } from 'vue-router'
 
 const props = defineProps({
   field: { type: Object, required: true },
@@ -408,6 +479,9 @@ const isNote = computed(() => unref(doctype) === 'FCRM Note')
 const docname = inject('docname', null)
 const preview = inject('preview')
 const isGridRow = inject('isGridRow')
+// Select, Date and Table MultiSelect pick from a sheet in a phone's Details (Link does so itself)
+const usesSheet = usePhonePickers()
+const gridReadOnly = inject('gridReadOnly', null)
 // Provided by the Data tab, and empty for any other record, so the icon
 // never shows in a modal's fields (Quick Entry, layout preview).
 const enrichedFieldnames = injectEnrichedFieldnames(doctype, docname)
@@ -431,6 +505,14 @@ if (doctype) {
 }
 
 const { users, getUser } = usersStore()
+const router = useRouter()
+
+// A saved record's Link value opens on its CRM page; not in a grid row or preview.
+const linkedRecordRoute = computed(() =>
+  preview || isGridRow || !unref(docname)
+    ? null
+    : getLinkedRecordRoute(field.value, data.value),
+)
 
 let triggerOnChange
 let triggerButton
@@ -589,13 +671,15 @@ const field = computed(() => {
     data.value,
   )
 
-  // Script overrides for read_only take priority over depends_on
+  // Script overrides for read_only take priority over depends_on; a record
+  // the page locked (see useRecordLocks) wins over both
   const scriptReadOnly = overrides?.read_only
   const effectiveReadOnly =
-    scriptReadOnly !== undefined
+    isLockedByPage(field.fieldname) ||
+    (scriptReadOnly !== undefined
       ? scriptReadOnly
       : field.read_only ||
-        (field.read_only_depends_on && read_only_via_depends_on)
+        (field.read_only_depends_on && read_only_via_depends_on))
 
   // Script overrides for depends_on visibility
   const scriptHidden = overrides?.hidden
@@ -627,6 +711,11 @@ const field = computed(() => {
 const hasOptionIcons = computed(() =>
   field.value.options?.some?.((option) => option.icon),
 )
+
+function isLockedByPage(fieldname) {
+  if (isGridRow) return Boolean(gridReadOnly?.value)
+  return Boolean(formDocument.value?.lockedFields?.has(fieldname))
+}
 
 function isFieldVisible(field, scriptHidden) {
   if (preview.value) return true

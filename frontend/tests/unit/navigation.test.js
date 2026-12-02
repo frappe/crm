@@ -1,28 +1,35 @@
-import { getNavigationItems, navigationItems } from '@/utils/navigation'
-
-const routesOf = (items) => items.map((item) => item.route)
+import {
+  getDoctypeIcon,
+  getNavigationItems,
+  navigationItems,
+} from '@/utils/navigation'
 
 describe('navigationItems', () => {
-  afterEach(() => {
-    delete window.is_flow_available
-  })
-
   it('uses unique route names', () => {
-    const routes = routesOf(navigationItems)
+    const routes = navigationItems.map((item) => item.route)
     expect(new Set(routes).size).toBe(routes.length)
   })
 
   it('omits desktop-only destinations on mobile', () => {
-    window.is_flow_available = true
-    const mobileRoutes = routesOf(getNavigationItems({ mobile: true }))
-    expect(mobileRoutes).not.toContain('Home')
-    expect(mobileRoutes).not.toContain('Dashboard')
+    const mobileRoutes = getNavigationItems({ mobile: true }).map(
+      (item) => item.route,
+    )
+    expect(mobileRoutes).toContain('Home')
+    expect(mobileRoutes).toContain('Dashboard')
     expect(mobileRoutes).not.toContain('Calendar')
     expect(mobileRoutes).toContain('Leads')
   })
+})
 
-  it('ends with Call Logs; chats live in their own section', () => {
-    window.is_flow_available = true
-    expect(routesOf(getNavigationItems()).at(-1)).toBe('Call Logs')
+describe('getDoctypeIcon', () => {
+  it("gives the icon of the sidebar item that opens the doctype's list", () => {
+    const leads = navigationItems.find((item) => item.route === 'Leads')
+    expect(getDoctypeIcon('CRM Lead')).toBe(leads.icon)
+  })
+
+  it('gives nothing for a doctype with no sidebar item', () => {
+    window.doctype_slugs = { 'site-visit': 'Site Visit' }
+    expect(getDoctypeIcon('Site Visit')).toBeUndefined()
+    expect(getDoctypeIcon('Data Import')).toBeUndefined()
   })
 })

@@ -31,7 +31,7 @@
 import Island from '@framework/ui/island/Island.vue'
 import IslandActions from '@/components/IslandActions.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
-import { chatsStore } from '@/stores/chats'
+import { loadRecentChats, noteChatTitle } from '@/components/FlowChat/askFlow'
 import { getSettings } from '@/stores/settings'
 import { CHAT_ISLAND, chatRoute, flowPath } from '@/utils/chat'
 import { Breadcrumbs, ErrorMessage, usePageMeta } from 'frappe-ui'
@@ -41,7 +41,6 @@ import { useRoute, useRouter } from 'vue-router'
 const route = useRoute()
 const router = useRouter()
 const { brand } = getSettings()
-const { recentChats, reportTitle } = chatsStore()
 
 const title = ref(null)
 const actions = ref([])
@@ -63,12 +62,12 @@ function onNavigate(path) {
   if (!to) return
   router.replace(to)
   // a chat was started or deleted
-  recentChats.reload()
+  loadRecentChats()
 }
 
 function onTitle(value) {
   title.value = value
-  reportTitle(session.value, value)
+  noteChatTitle(session.value, value)
 }
 
 usePageMeta(() => ({ title: title.value || __('Chat'), icon: brand.favicon }))

@@ -20,6 +20,7 @@ from crm.api.whatsapp import (
 	get_account_usage,
 	guard_doc_recipient_change,
 	guard_recipient_change,
+	installed,
 	is_whatsapp_enabled,
 	is_whatsapp_installed,
 	update_reference_modified,
@@ -28,6 +29,7 @@ from crm.api.whatsapp import (
 	validate_account,
 )
 from crm.patches.v1_0.add_whatsapp_lead_source import execute as add_whatsapp_lead_source
+from crm.tests import requires_whatsapp
 
 COUNT = "crm.api.whatsapp.count_conversation"
 OLD = "+91 98765 43220"
@@ -53,6 +55,8 @@ class TestWhatsAppHooks(FrappeTestCase):
 		"""validate() links the doc when a matching Contact/Lead is found"""
 		doc = MagicMock()
 		doc.direction = "Incoming"
+		doc.reference_doctype = None
+		doc.reference_docname = None
 
 		with (
 			patch(
@@ -98,6 +102,8 @@ class TestWhatsAppHooks(FrappeTestCase):
 		"""validate() catches lookup exceptions and logs them instead of raising"""
 		doc = MagicMock()
 		doc.direction = "Incoming"
+		doc.reference_doctype = None
+		doc.reference_docname = None
 
 		with (
 			patch(
@@ -219,6 +225,7 @@ class TestUpdateReferenceModified(FrappeTestCase):
 		update_reference_modified(self._message())
 		self.assertEqual(self._modified(), "2026-01-01 00:00:00")
 
+	@requires_whatsapp
 	def test_reply_submitted_from_the_webhook_bumps_the_lead(self):
 		account = frappe.get_doc(
 			{
@@ -301,7 +308,10 @@ class TestAddRoles(FrappeTestCase):
 	def test_adds_permissions_only_for_roles_without_them(self):
 		with (
 			patch("frappe.get_installed_apps", return_value=["frappe", "crm", "whatsapp"]),
-			patch("frappe.db.exists", side_effect=lambda _doctype, filters: filters["role"] == "Sales User"),
+			patch(
+				"frappe.db.exists",
+				side_effect=lambda doctype, filters: doctype == "DocType" or filters["role"] == "Sales User",
+			),
 			patch("crm.api.whatsapp.add_permission") as mock_add,
 			patch("crm.api.whatsapp.update_permission_property"),
 		):
@@ -315,20 +325,27 @@ class TestAddRoles(FrappeTestCase):
 					for doctype in ("WA Message", "WA Template", "WA Settings", "WA Profile")
 				),
 				call("WA Account", "Sales Manager", 0, "read"),
+				call("WA Flow", "Sales Manager", 0, "read"),
 			],
 		)
 
-	def test_sales_roles_can_read_but_not_write_accounts(self):
+	@requires_whatsapp
+	def test_doctypes_the_installed_whatsapp_lacks_are_skipped(self):
+		self.assertEqual(installed(["WA Account", "WA Not In This Release"]), ["WA Account"])
+
+	@requires_whatsapp
+	def test_sales_roles_can_read_but_not_write_accounts_and_flows(self):
 		add_roles()
 
-		for role in ("Sales Manager", "Sales User"):
-			perm = frappe.db.get_value(
-				"Custom DocPerm",
-				{"parent": "WA Account", "role": role, "permlevel": 0},
-				["read", "write", "create", "delete"],
-				as_dict=True,
-			)
-			self.assertEqual(perm, {"read": 1, "write": 0, "create": 0, "delete": 0})
+		for doctype in installed(["WA Account", "WA Flow"]):
+			for role in ("Sales Manager", "Sales User"):
+				perm = frappe.db.get_value(
+					"Custom DocPerm",
+					{"parent": doctype, "role": role, "permlevel": 0},
+					["read", "write", "create", "delete"],
+					as_dict=True,
+				)
+				self.assertEqual(perm, {"read": 1, "write": 0, "create": 0, "delete": 0}, (doctype, role))
 
 
 class TestGetAccountUsage(FrappeTestCase):
@@ -400,6 +417,7 @@ class TestGuardRecipientChange(FrappeTestCase):
 		with patch(COUNT, return_value=0):
 			guard_recipient_change("CRM Lead", "LEAD-1", OLD, NEW)
 
+	@requires_whatsapp
 	def test_moving_off_a_number_with_a_conversation_is_refused(self):
 		with patch(COUNT, return_value=3), self.assertRaises(WhatsAppRecipientChangeError) as refused:
 			guard_recipient_change("CRM Deal", "DEAL-1", OLD, NEW)
@@ -409,6 +427,7 @@ class TestGuardRecipientChange(FrappeTestCase):
 		self.assertIn(NEW, message)
 		self.assertIn("3", message)
 
+	@requires_whatsapp
 	def test_clearing_the_number_says_they_can_no_longer_be_messaged(self):
 		with patch(COUNT, return_value=1), self.assertRaises(WhatsAppRecipientChangeError) as refused:
 			guard_recipient_change("CRM Lead", "LEAD-1", OLD, "")
@@ -432,6 +451,7 @@ class TestGuardRecipientChange(FrappeTestCase):
 		count.assert_not_called()
 
 
+@requires_whatsapp
 class TestRecipientChangePaths(FrappeTestCase):
 	"""Every path that moves a Lead or Deal off its number has to go through the guard."""
 
@@ -518,7 +538,7 @@ class TestRecipientChangePaths(FrappeTestCase):
 		self.assertIn(["mobile_no", OLD, NEW], frappe.parse_json(version.data)["changed"])
 
 	def test_unlinking_a_contact_is_not_silently_skipped(self):
-		from crm.api.doc import remove_linked_doc_reference
+		from crm.api.record import unlink_records
 
 		contact = self._contact(OLD)
 		deal = self._deal(contact)
@@ -526,7 +546,7 @@ class TestRecipientChangePaths(FrappeTestCase):
 		with patch(COUNT, return_value=2):
 			self.assertRaises(
 				WhatsAppRecipientChangeError,
-				remove_linked_doc_reference,
+				unlink_records,
 				[{"doctype": "CRM Deal", "docname": deal.name}],
 				remove_contact=True,
 			)
@@ -553,6 +573,7 @@ class TestGuardDocRecipientChange(FrappeTestCase):
 		guard.assert_called_once_with("CRM Lead", "LEAD-1", OLD, NEW)
 
 
+@requires_whatsapp
 class TestCountConversation(FrappeTestCase):
 	def _profile(self, phone_number: str) -> str:
 		profile = frappe.get_doc(
@@ -594,6 +615,7 @@ class TestCountConversation(FrappeTestCase):
 		self.assertEqual(count_conversation("CRM Lead", self.lead, ""), 0)
 
 
+@requires_whatsapp
 class TestLeadFromIncomingWhatsApp(FrappeTestCase):
 	"""An account that appends incoming messages to CRM Lead gets a Lead for each new sender,
 	stamped with the WhatsApp source, before the whatsapp app's own append action runs."""
@@ -689,6 +711,17 @@ class TestLeadFromIncomingWhatsApp(FrappeTestCase):
 
 		self.assertEqual(doc.reference_docname, existing.name)
 		self.assertEqual(self._leads(), [existing.name])
+
+	def test_incoming_message_keeps_the_reference_it_arrived_with(self):
+		"""A Flow response is linked by the whatsapp app to the Deal that sent the form."""
+		frappe.get_doc({"doctype": "CRM Lead", "first_name": "Known", "mobile_no": self.number}).insert()
+		deal = frappe.get_doc({"doctype": "CRM Deal", "first_name": "Asha"}).insert()
+		doc = self._message([self._lead_action()])
+		doc.reference_doctype, doc.reference_docname = "CRM Deal", deal.name
+
+		validate(doc, None)
+
+		self.assertEqual((doc.reference_doctype, doc.reference_docname), ("CRM Deal", deal.name))
 
 	def test_unknown_sender_becomes_a_deal_with_the_sender_as_primary_contact(self):
 		doc = self._message([{"append_to": "CRM Deal", "trigger_on": "Incoming"}])

@@ -48,7 +48,7 @@
                 v-if="section.name == 'contacts_section'"
                 class="flex h-16 items-center justify-center text-base text-ink-gray-5"
               >
-                {{ __('No Contacts Added') }}
+                {{ __('No contacts yet') }}
               </div>
             </SidePanelLayout>
           </div>
