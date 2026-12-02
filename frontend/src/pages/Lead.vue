@@ -1,13 +1,23 @@
 <template>
-  <LayoutHeader>
+  <LayoutHeader :to="embedded ? '#split-pane-header' : ''">
     <template #left-header>
-      <Breadcrumbs :items="breadcrumbs">
+      <h1 v-if="embedded" class="truncate text-lg-medium text-ink-gray-9">
+        {{ doc.name || errorTitle ? title : '' }}
+      </h1>
+      <Breadcrumbs v-else :items="breadcrumbs">
         <template #prefix="{ item }">
           <Icon v-if="item.icon" :icon="item.icon" class="mr-2 h-4" />
         </template>
       </Breadcrumbs>
     </template>
     <template v-if="!errorTitle" #right-header>
+      <Button
+        v-if="embedded"
+        icon="lucide-maximize-2"
+        :label="__('Open full page')"
+        :tooltip="__('Open full page')"
+        :route="fullPageRoute"
+      />
       <CustomActions
         v-if="document._actions?.length"
         :actions="document._actions"
@@ -22,7 +32,12 @@
         :website="doc.website"
         @done="onEnriched"
       />
-      <AssignTo v-model="assignees.data" doctype="CRM Lead" :docname="leadId" />
+      <AssignTo
+        v-model="assignees.data"
+        doctype="CRM Lead"
+        :docname="leadId"
+        @saved="emit('changed')"
+      />
       <Dropdown v-if="doc && document.statuses" :options="statuses" align="end">
         <template #default="{ open }">
           <Button
@@ -51,7 +66,11 @@
       </Tooltip>
     </template>
   </LayoutHeader>
-  <div v-if="doc.name && areScriptsReady" class="flex h-full overflow-hidden">
+  <div
+    v-if="doc.name && areScriptsReady"
+    class="flex h-full overflow-hidden"
+    :class="embedded ? 'min-h-0 flex-1' : 'split-record-surface'"
+  >
     <Tabs
       v-model="activeTab"
       :tabs="tabs"
@@ -70,7 +89,11 @@
         />
       </template>
     </Tabs>
-    <Resizer class="flex flex-col justify-between border-l" side="right">
+    <Resizer
+      v-if="!embedded"
+      class="flex flex-col justify-between border-l"
+      side="right"
+    >
       <div
         class="flex h-[45px] cursor-copy items-center border-b px-5 py-2.5 text-lg-medium text-ink-gray-9"
         @click="copyToClipboard(leadId)"
@@ -176,6 +199,7 @@
     :errorTitle="errorTitle"
     :errorMessage="errorMessage"
   />
+  <SplitPaneSkeleton v-else-if="embedded" />
   <ConvertToDealModal
     v-if="showConvertToDealModal"
     v-model="showConvertToDealModal"
@@ -199,6 +223,8 @@
     :docname="leadId"
     :title="doc.lead_name"
     name="Leads"
+    :route="embedded ? listRoute : null"
+    :reload="embedded ? () => emit('changed') : null"
   />
   <LostReasonModal
     v-if="showLostReasonModal"
@@ -210,6 +236,8 @@
 <script setup>
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
+import SplitPaneSkeleton from '@/components/SplitView/SplitPaneSkeleton.vue'
+import { useSplitRecord } from '@/composables/splitRecord'
 import Icon from '@/components/Icon.vue'
 import Resizer from '@/components/Resizer.vue'
 import ActivityIcon from '@/components/Icons/ActivityIcon.vue'
@@ -289,7 +317,11 @@ const router = useRouter()
 
 const props = defineProps({
   leadId: { type: String, required: true },
+  // drawn in a split view's pane: no side panel, header in the pane's header
+  embedded: { type: Boolean, default: false },
 })
+
+const emit = defineEmits(['changed'])
 
 const reload = ref(false)
 const activities = ref(null)
@@ -311,6 +343,13 @@ const {
 } = useDocument('CRM Lead', props.leadId)
 // held until the page scripts ran, so a tab or field one hides never shows first
 const areScriptsReady = useScriptsReady(document, hasNoPageScripts)
+
+const { fullPageRoute, listRoute, onChanged } = useSplitRecord(
+  'CRM Lead',
+  props.leadId,
+  { document },
+)
+if (props.embedded) onChanged(() => emit('changed'))
 
 const canDelete = computed(() => permissions.data?.permissions?.delete || false)
 
@@ -373,7 +412,11 @@ const breadcrumbs = computed(() => {
         icon: view.icon,
         route: {
           name: 'Leads',
-          params: { viewType: route.query.viewType },
+          params: {
+            viewType: route.query.viewType,
+            // back to the split view with this record still open
+            ...(route.query.viewType === 'split' && { recordId: props.leadId }),
+          },
           query: { view: route.query.view },
         },
       })
@@ -668,7 +711,7 @@ const sections = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
   cache: ['sidePanelSections', 'CRM Lead'],
   params: { doctype: 'CRM Lead' },
-  auto: true,
+  auto: !props.embedded,
 })
 
 async function triggerStatusChange(value) {

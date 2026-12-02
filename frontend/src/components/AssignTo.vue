@@ -17,7 +17,7 @@
         :docname="docname"
         :doctype="doctype"
         :open="open"
-        :onUpdate="ownerField && saveAssignees"
+        :onUpdate="saveAssignees"
       />
     </template>
   </Popover>
@@ -38,6 +38,9 @@ const { document } = useDocument(props.doctype, props.docname)
 
 const assignees = defineModel({ type: Array, default: () => [] })
 
+// the assignment is on the server; the model changes before it is
+const emit = defineEmits(['saved'])
+
 const ownerField = computed(() => {
   if (props.doctype === 'CRM Lead') {
     return 'lead_owner'
@@ -54,13 +57,16 @@ async function saveAssignees(
   addAssignees,
   removeAssignees,
 ) {
-  const previousOwner = document.doc[ownerField.value] || ''
+  const previousOwner = document.doc?.[ownerField.value] || ''
 
   if (removedAssignees.length) await removeAssignees.submit(removedAssignees)
   if (addedAssignees.length) await addAssignees.submit(addedAssignees)
 
+  if (!ownerField.value) return emit('saved')
+
   // The server decides the owner and writes it without a realtime update.
   await document.reload()
+  emit('saved')
 
   const newOwner = document.doc[ownerField.value] || ''
   if (newOwner === previousOwner) return
