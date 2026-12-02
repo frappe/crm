@@ -554,22 +554,26 @@ export function useDocument(
     await trigger(handler, row)
   }
 
-  async function triggerOnRowRemove(selectedRows, rows) {
+  // `rows` are the rows left after the delete, `removedRows` the ones taken out
+  async function triggerOnRowRemove(selectedRows, rows, removedRows = []) {
+    const anyRow = rows[0] || removedRows[0]
+    if (!anyRow) return
     const handler = async function () {
       if (selectedRows.size === 1) {
         const selectedRow = Array.from(selectedRows)[0]
-        this.currentRowIdx = rows.find((r) => r.name === selectedRow).idx
+        this.currentRowIdx = rows.find((r) => r.name === selectedRow)?.idx
       } else {
         delete this.currentRowIdx
       }
 
       this.selectedRows = Array.from(selectedRows)
       this.rows = rows
+      this.removedRows = removedRows
 
-      await this[rows[0].parentfield + '_remove']?.()
+      await this[anyRow.parentfield + '_remove']?.()
     }
 
-    await trigger(handler, rows[0])
+    await trigger(handler, anyRow)
   }
 
   async function triggerOnCreateLead() {

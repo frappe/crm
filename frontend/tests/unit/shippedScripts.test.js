@@ -54,6 +54,7 @@ const documents = {
     products: [
       {
         idx: 1,
+        name: 'P-1',
         doctype: 'CRM Products',
         parentfield: 'products',
         qty: 2,
@@ -147,6 +148,17 @@ function classNames(record) {
   return Object.values(record.getControllers()).map((c) => c._className)
 }
 
+// as Grid.vue deletes rows: it clears its selection before the hook runs
+async function deleteRows(record, table, names) {
+  const { doc } = record.document
+  const selected = new Set(names)
+  const removed = doc[table].filter((row) => selected.has(row.name))
+  doc[table] = doc[table].filter((row) => !selected.has(row.name))
+  const hook = record.triggerOnRowRemove(selected, doc[table], removed)
+  selected.clear()
+  await hook
+}
+
 beforeEach(() => call.mockReset().mockResolvedValue(null))
 
 describe('standard CRM Form Script rows', () => {
@@ -156,6 +168,13 @@ describe('standard CRM Form Script rows', () => {
     await deal.triggerOnChange('qty', 3, row)
     expect(row.amount).toBe(30)
     expect(deal.document.doc.total).toBe(30)
+  })
+
+  it('Product Details for CRM Deal sets the total to 0 when the last row goes', async () => {
+    const deal = await openRecord('CRM Deal', 'D-remove')
+    deal.document.doc.total = 20
+    await deleteRows(deal, 'products', ['P-1'])
+    expect(deal.document.doc.total).toBe(0)
   })
 
   it('Forecasting sets the probability of the new status', async () => {
@@ -187,6 +206,43 @@ describe('standard CRM Form Script rows', () => {
   it('Product Details for CRM Lead loads', async () => {
     const lead = await openRecord('CRM Lead', 'L-products')
     expect(classNames(lead)).toEqual(['CRMLead'])
+  })
+})
+
+describe('a class script remove hook', () => {
+  it('gets the rows left in this.rows and the removed rows in this.removedRows', async () => {
+    documents['Probe Deal'] = {
+      doctype: 'Probe Deal',
+      items: ['R-1', 'R-2', 'R-3'].map((name, i) => ({
+        name,
+        idx: i + 1,
+        doctype: 'Probe Item',
+        parentfield: 'items',
+      })),
+    }
+    const record = useDocument('Probe Deal', 'PD-1')
+    loadRows('Probe Deal', 'Form', [
+      `class ProbeDeal {}
+      class ProbeItem {
+        items_remove() {
+          this.call('probe', {
+            rows: this.rows.map((row) => row.name),
+            removedRows: this.removedRows.map((row) => row.name),
+            selectedRows: this.selectedRows,
+            currentRowIdx: this.currentRowIdx,
+          })
+        }
+      }`,
+    ])
+    await record.setupFormScript()
+    await deleteRows(record, 'items', ['R-2'])
+    // the grid clears its selection first, so selectedRows is empty
+    expect(call).toHaveBeenCalledWith('probe', {
+      rows: ['R-1', 'R-3'],
+      removedRows: ['R-2'],
+      selectedRows: [],
+      currentRowIdx: undefined,
+    })
   })
 })
 
