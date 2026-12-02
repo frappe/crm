@@ -125,7 +125,7 @@ import { usersStore } from '@/stores/users'
 import { globalStore } from '@/stores/global'
 import { formatDate, timeAgo } from '@/utils'
 import { timestampCell } from '@/composables/useTimelinePreferences'
-import { Badge, createResource } from 'frappe-ui'
+import { Badge, call, createResource } from 'frappe-ui'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -171,7 +171,11 @@ const activeTab = ref(
 watch(
   () => route.query.tab,
   (tab) => {
-    if (tab && ['unassigned', 'assigned', 'dropped'].includes(tab) && activeTab.value !== tab) {
+    if (
+      tab &&
+      ['unassigned', 'assigned', 'dropped'].includes(tab) &&
+      activeTab.value !== tab
+    ) {
       activeTab.value = tab
       fetchTabCounts()
     }
@@ -327,18 +331,13 @@ const rows = computed(() => {
 
     // 6. Timezone
     const tzVal = contact.custom_timezone || contact.timezone
-    _rows.custom_timezone =
-      tzVal && tzVal !== 'Not Available' ? tzVal : '—'
+    _rows.custom_timezone = tzVal && tzVal !== 'Not Available' ? tzVal : '—'
 
     // 7. Data Age
-    _rows.data_age = contact.creation
-      ? timestampCell(contact.creation)
-      : '—'
+    _rows.data_age = contact.creation ? timestampCell(contact.creation) : '—'
 
     // 8. Last Updated on
-    _rows.modified = contact.modified
-      ? timestampCell(contact.modified)
-      : '—'
+    _rows.modified = contact.modified ? timestampCell(contact.modified) : '—'
 
     return _rows
   })

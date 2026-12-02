@@ -11,6 +11,7 @@
   "booking_reference",
   "source",
   "source_name",
+  "submission_type",
   "customer_name",
   "company_name",
   "email",
@@ -20,9 +21,14 @@
   "appointment_date",
   "appointment_time",
   "timezone",
+  "section_break_talent",
+  "hiring_requirement",
+  "positions",
+  "skills",
   "booking_status",
   "assigned_to",
   "section_break_meta",
+  "source_website",
   "page_url",
   "submitted_at",
   "message",
@@ -53,6 +59,15 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Source Name"
+  },
+  {
+   "default": "Book a Call",
+   "fieldname": "submission_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Submission Type",
+   "options": "Book a Call\nTalent Shortlist Enquiry"
   },
   {
    "fieldname": "customer_name",
@@ -100,20 +115,43 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Appointment Date",
-   "reqd": 1
+   "reqd": 0
   },
   {
    "fieldname": "appointment_time",
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Appointment Time",
-   "reqd": 1
+   "reqd": 0
   },
   {
    "default": "UTC",
    "fieldname": "timezone",
    "fieldtype": "Data",
    "label": "Timezone"
+  },
+  {
+   "fieldname": "section_break_talent",
+   "fieldtype": "Section Break",
+   "label": "Talent Enquiry Details"
+  },
+  {
+   "fieldname": "hiring_requirement",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Hiring Requirement"
+  },
+  {
+   "fieldname": "positions",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Positions"
+  },
+  {
+   "fieldname": "skills",
+   "fieldtype": "Small Text",
+   "label": "Skills"
   },
   {
    "default": "New",
@@ -137,6 +175,11 @@
    "label": "Submission & Notes"
   },
   {
+   "fieldname": "source_website",
+   "fieldtype": "Data",
+   "label": "Source Website"
+  },
+  {
    "fieldname": "page_url",
    "fieldtype": "Data",
    "label": "Page URL"
@@ -157,7 +200,7 @@
    "label": "Internal Notes"
   }
  ],
- "modified": "2026-11-23 10:00:00.000000",
+ "modified": "2026-11-30 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "Website Booking",

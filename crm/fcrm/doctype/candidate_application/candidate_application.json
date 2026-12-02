@@ -1,0 +1,195 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "format:APP-{YYYY}-{#####}",
+ "creation": "2026-12-01 17:20:00.000000",
+ "default_view": "List",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "applicant_name",
+  "email",
+  "phone",
+  "current_location",
+  "column_break_details",
+  "preferred_job_function",
+  "preferred_industry",
+  "experience",
+  "application_status",
+  "section_break_resume",
+  "resume",
+  "additional_information",
+  "section_break_meta",
+  "source_website",
+  "source_type",
+  "submitted_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "applicant_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Full Name",
+   "length": 140,
+   "reqd": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Email",
+   "length": 140,
+   "options": "Email",
+   "reqd": 1
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Phone",
+   "length": 40,
+   "options": "Phone",
+   "reqd": 1
+  },
+  {
+   "fieldname": "current_location",
+   "fieldtype": "Data",
+   "label": "Current Location",
+   "length": 140,
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_details",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "preferred_job_function",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Preferred Job Function",
+   "length": 140,
+   "reqd": 1
+  },
+  {
+   "fieldname": "preferred_industry",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Preferred Industry",
+   "length": 140,
+   "reqd": 1
+  },
+  {
+   "fieldname": "experience",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Experience",
+   "length": 80,
+   "reqd": 1
+  },
+  {
+   "default": "Applied",
+   "fieldname": "application_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Application Status",
+   "options": "Applied\nShortlisted\nUnder Review\nInterview\nSelected\nRejected",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_resume",
+   "fieldtype": "Section Break",
+   "label": "Resume & Additional Information"
+  },
+  {
+   "fieldname": "resume",
+   "fieldtype": "Attach",
+   "label": "Resume"
+  },
+  {
+   "fieldname": "additional_information",
+   "fieldtype": "Small Text",
+   "label": "Additional Information"
+  },
+  {
+   "fieldname": "section_break_meta",
+   "fieldtype": "Section Break",
+   "label": "Submission Metadata"
+  },
+  {
+   "fieldname": "source_website",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Source Website",
+   "length": 255,
+   "read_only": 1
+  },
+  {
+   "default": "Careers Page",
+   "fieldname": "source_type",
+   "fieldtype": "Data",
+   "label": "Source Type",
+   "length": 80,
+   "read_only": 1
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Submitted On",
+   "read_only": 1
+  }
+ ],
+ "modified": "2026-12-01 17:20:00.000000",
+ "modified_by": "Administrator",
+ "module": "FCRM",
+ "name": "Candidate Application",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "submitted_on",
+ "sort_order": "DESC",
+ "states": []
+}

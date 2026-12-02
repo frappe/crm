@@ -39,7 +39,9 @@
               v-if="onCall"
               class="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-400"
             >
-              <span class="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span
+                class="size-1.5 rounded-full bg-emerald-400 animate-pulse"
+              />
               {{ __('Connected') }}
             </span>
             <span
@@ -63,7 +65,9 @@
               {{ __('Call Failed') }}
             </span>
             <span
-              v-else-if="callStatus === 'disconnected' || callStatus === 'completed'"
+              v-else-if="
+                callStatus === 'disconnected' || callStatus === 'completed'
+              "
               class="inline-flex items-center gap-1.5 rounded-full bg-surface-gray-8 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-ink-gray-4"
             >
               {{ __('Call Ended') }}
@@ -71,7 +75,10 @@
 
             <!-- Duration Timer -->
             <CountUpTimer ref="counterUp">
-              <span v-if="onCall" class="text-sm font-semibold text-white font-mono ml-1">
+              <span
+                v-if="onCall"
+                class="text-sm font-semibold text-white font-mono ml-1"
+              >
                 {{ counterUp?.updatedTime || '00:00' }}
               </span>
             </CountUpTimer>
@@ -86,7 +93,13 @@
             :title="__('Minimize')"
             @click="toggleCallWindow"
           >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg
+              class="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
           </button>
@@ -96,8 +109,17 @@
             :title="isMaximized ? __('Restore') : __('Maximize')"
             @click="toggleMaximize"
           >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path v-if="!isMaximized" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+            <svg
+              class="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path
+                v-if="!isMaximized"
+                d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"
+              />
               <path v-else d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7" />
             </svg>
           </button>
@@ -107,7 +129,13 @@
             :title="__('Close')"
             @click="closeCallPopup"
           >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg
+              class="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
@@ -120,7 +148,9 @@
         v-if="callStatus === 'failed'"
         class="mx-4 mt-3 flex items-center justify-between rounded-lg bg-red-950/60 border border-red-500/40 p-2.5 text-xs text-red-300"
       >
-        <span>{{ callErrorMessage || __('Call could not be completed.') }}</span>
+        <span>{{
+          callErrorMessage || __('Call could not be completed.')
+        }}</span>
         <Button
           size="xs"
           variant="solid"
@@ -134,11 +164,17 @@
       <!-- Main Body: 2 Side-by-Side Panels (Live Transcript & Call Notes) -->
       <div class="flex-1 grid grid-cols-2 gap-3 p-4 min-h-0 overflow-hidden">
         <!-- LEFT PANEL: Live Transcript -->
-        <div class="flex flex-col rounded-xl bg-[#121316] border border-surface-gray-7/60 overflow-hidden min-h-0">
+        <div
+          class="flex flex-col rounded-xl bg-[#121316] border border-surface-gray-7/60 overflow-hidden min-h-0"
+        >
           <!-- Transcript Tabs & Controls Header -->
-          <div class="flex items-center justify-between px-3 pt-2.5 pb-2 border-b border-surface-gray-7/40 bg-[#16171c]">
+          <div
+            class="flex items-center justify-between px-3 pt-2.5 pb-2 border-b border-surface-gray-7/40 bg-[#16171c]"
+          >
             <!-- Tab Pill -->
-            <div class="flex items-center gap-1.5 rounded-lg bg-[#251e3e] border border-purple-500/60 px-3 py-1 text-xs font-semibold text-purple-200 shadow-sm">
+            <div
+              class="flex items-center gap-1.5 rounded-lg bg-[#251e3e] border border-purple-500/60 px-3 py-1 text-xs font-semibold text-purple-200 shadow-sm"
+            >
               <span>{{ __('Live Transcript') }}</span>
             </div>
 
@@ -153,11 +189,16 @@
               </div>
 
               <!-- Font Size Toggle -->
-              <div class="flex items-center rounded border border-surface-gray-7/60 bg-[#18191e] p-0.5 text-[11px] text-ink-gray-4">
+              <div
+                class="flex items-center rounded border border-surface-gray-7/60 bg-[#18191e] p-0.5 text-[11px] text-ink-gray-4"
+              >
                 <button
                   type="button"
                   class="px-1.5 py-0.5 rounded transition-colors"
-                  :class="{ 'bg-surface-gray-7 text-white font-semibold': transcriptFontSize === 'xs' }"
+                  :class="{
+                    'bg-surface-gray-7 text-white font-semibold':
+                      transcriptFontSize === 'xs',
+                  }"
                   title="Smaller text"
                   @click="transcriptFontSize = 'xs'"
                 >
@@ -166,7 +207,10 @@
                 <button
                   type="button"
                   class="px-1.5 py-0.5 rounded transition-colors"
-                  :class="{ 'bg-surface-gray-7 text-white font-semibold': transcriptFontSize === 'sm' }"
+                  :class="{
+                    'bg-surface-gray-7 text-white font-semibold':
+                      transcriptFontSize === 'sm',
+                  }"
                   title="Default text"
                   @click="transcriptFontSize = 'sm'"
                 >
@@ -175,7 +219,10 @@
                 <button
                   type="button"
                   class="px-1.5 py-0.5 rounded transition-colors"
-                  :class="{ 'bg-surface-gray-7 text-white font-semibold': transcriptFontSize === 'base' }"
+                  :class="{
+                    'bg-surface-gray-7 text-white font-semibold':
+                      transcriptFontSize === 'base',
+                  }"
                   title="Larger text"
                   @click="transcriptFontSize = 'base'"
                 >
@@ -195,22 +242,41 @@
               v-if="utterances.length === 0"
               class="flex flex-col items-center justify-center h-full text-center py-8 text-ink-gray-5"
             >
-              <div v-if="transcriptionStatus === 'error' || transcriptionStatus === 'unavailable'" class="flex flex-col items-center gap-1.5 max-w-[260px]">
+              <div
+                v-if="
+                  transcriptionStatus === 'error' ||
+                  transcriptionStatus === 'unavailable'
+                "
+                class="flex flex-col items-center gap-1.5 max-w-[260px]"
+              >
                 <span class="size-2 rounded-full bg-amber-500" />
                 <span class="text-xs font-medium text-ink-gray-4">
                   {{ __('Live transcription unavailable') }}
                 </span>
                 <span class="text-[11px] text-ink-gray-5">
-                  {{ transcriptionError || __('Web Speech API or Twilio transcription stream is not active for this call.') }}
+                  {{
+                    transcriptionError ||
+                    __(
+                      'Web Speech API or Twilio transcription stream is not active for this call.',
+                    )
+                  }}
                 </span>
               </div>
-              <div v-else-if="transcriptionStatus === 'paused'" class="flex items-center gap-2 text-xs italic">
+              <div
+                v-else-if="transcriptionStatus === 'paused'"
+                class="flex items-center gap-2 text-xs italic"
+              >
                 <span class="size-2 rounded-full bg-amber-400" />
                 <span>{{ __('Speech recognition paused (muted)') }}</span>
               </div>
-              <div v-else class="flex flex-col items-center gap-2 text-xs italic">
+              <div
+                v-else
+                class="flex flex-col items-center gap-2 text-xs italic"
+              >
                 <div class="flex items-center gap-1.5">
-                  <span class="size-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span
+                    class="size-2 rounded-full bg-emerald-500 animate-pulse"
+                  />
                   <span>{{ __('Listening for speech...') }}</span>
                 </div>
                 <span class="text-[11px] text-ink-gray-6 font-normal">
@@ -226,7 +292,9 @@
               class="flex items-start gap-2.5 text-left"
             >
               <!-- Timestamp (mm:ss) -->
-              <span class="font-mono text-[11px] text-ink-gray-5 pt-0.5 w-10 flex-shrink-0">
+              <span
+                class="font-mono text-[11px] text-ink-gray-5 pt-0.5 w-10 flex-shrink-0"
+              >
                 {{ formatSpeechTimestamp(item.timestamp) }}
               </span>
 
@@ -234,9 +302,19 @@
               <div class="flex-1 flex flex-col gap-0.5">
                 <div
                   class="text-xs font-semibold leading-tight"
-                  :class="item.speaker === 'agent' ? 'text-sky-400' : 'text-emerald-400'"
+                  :class="
+                    item.speaker === 'agent'
+                      ? 'text-sky-400'
+                      : 'text-emerald-400'
+                  "
                 >
-                  {{ getSpeakerDisplayName(item.speaker, contact?.full_name, currentUserName) }}
+                  {{
+                    getSpeakerDisplayName(
+                      item.speaker,
+                      contact?.full_name,
+                      currentUserName,
+                    )
+                  }}
                 </div>
                 <div
                   class="text-ink-gray-2 leading-relaxed whitespace-pre-wrap break-words"
@@ -257,16 +335,25 @@
         </div>
 
         <!-- RIGHT PANEL: Call Notes -->
-        <div class="flex flex-col rounded-xl bg-[#121316] border border-surface-gray-7/60 overflow-hidden min-h-0">
+        <div
+          class="flex flex-col rounded-xl bg-[#121316] border border-surface-gray-7/60 overflow-hidden min-h-0"
+        >
           <!-- Notes Header + Formatting Toolbar -->
-          <div class="flex items-center justify-between px-3 pt-2.5 pb-2 border-b border-surface-gray-7/40 bg-[#16171c]">
+          <div
+            class="flex items-center justify-between px-3 pt-2.5 pb-2 border-b border-surface-gray-7/40 bg-[#16171c]"
+          >
             <!-- Tab Pill -->
-            <div class="flex items-center gap-1.5 rounded-lg bg-[#202127] border border-surface-gray-7/60 px-3 py-1 text-xs font-semibold text-ink-gray-2 shadow-sm">
+            <div
+              class="flex items-center gap-1.5 rounded-lg bg-[#202127] border border-surface-gray-7/60 px-3 py-1 text-xs font-semibold text-ink-gray-2 shadow-sm"
+            >
               <span>{{ __('Call Notes') }}</span>
             </div>
 
             <!-- Formatting Toolbar -->
-            <div class="flex items-center gap-1 text-ink-gray-4" @mousedown.stop>
+            <div
+              class="flex items-center gap-1 text-ink-gray-4"
+              @mousedown.stop
+            >
               <button
                 type="button"
                 class="size-6 rounded hover:bg-surface-gray-7 hover:text-white font-bold text-xs flex items-center justify-center transition-colors"
@@ -326,21 +413,44 @@
           </div>
 
           <!-- Notes Footer: Auto-save status & Manual Save button -->
-          <div class="flex items-center justify-between px-3 py-2 border-t border-surface-gray-7/40 bg-[#16171c] text-xs">
+          <div
+            class="flex items-center justify-between px-3 py-2 border-t border-surface-gray-7/40 bg-[#16171c] text-xs"
+          >
             <div class="flex items-center gap-1.5">
-              <span v-if="isSavingNote" class="flex items-center gap-1.5 text-amber-400 font-normal">
-                <span class="size-1.5 rounded-full bg-amber-400 animate-pulse" />
+              <span
+                v-if="isSavingNote"
+                class="flex items-center gap-1.5 text-amber-400 font-normal"
+              >
+                <span
+                  class="size-1.5 rounded-full bg-amber-400 animate-pulse"
+                />
                 <span>{{ __('Saving...') }}</span>
               </span>
-              <span v-else-if="saveFailedNotice" class="flex items-center gap-1 text-red-400">
+              <span
+                v-else-if="saveFailedNotice"
+                class="flex items-center gap-1 text-red-400"
+              >
                 <span>⚠</span>
                 <span>{{ __('Save failed') }}</span>
               </span>
-              <span v-else-if="lastSavedTime || noteSavedNotice" class="flex items-center gap-1 text-emerald-400 font-medium">
-                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <span
+                v-else-if="lastSavedTime || noteSavedNotice"
+                class="flex items-center gap-1 text-emerald-400 font-medium"
+              >
+                <svg
+                  class="h-3.5 w-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                >
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
-                <span>{{ __('Auto-saved at {0}', [lastSavedTime || counterUp?.updatedTime || '01:15 PM']) }}</span>
+                <span>{{
+                  __('Auto-saved at {0}', [
+                    lastSavedTime || counterUp?.updatedTime || '01:15 PM',
+                  ])
+                }}</span>
               </span>
               <span v-else class="text-ink-gray-5 text-[11px]">
                 {{ __('Linked to prospect & call log') }}
@@ -377,7 +487,9 @@
       </div>
 
       <!-- Bottom Controls Bar -->
-      <div class="flex items-center justify-between px-5 py-3 border-t border-surface-gray-7/60 bg-[#16171c] rounded-b-2xl select-none">
+      <div
+        class="flex items-center justify-between px-5 py-3 border-t border-surface-gray-7/60 bg-[#16171c] rounded-b-2xl select-none"
+      >
         <!-- Left Media Controls -->
         <div class="flex items-center gap-2.5">
           <!-- Mic / Mute -->
@@ -392,15 +504,31 @@
             :title="muted ? __('Unmute') : __('Mute')"
             @click="toggleMute"
           >
-            <svg v-if="!muted" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg
+              v-if="!muted"
+              class="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
               <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
               <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
               <line x1="12" y1="19" x2="12" y2="23" />
               <line x1="8" y1="23" x2="16" y2="23" />
             </svg>
-            <svg v-else class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg
+              v-else
+              class="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
               <line x1="1" y1="1" x2="23" y2="23" />
-              <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" />
+              <path
+                d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"
+              />
               <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23" />
               <line x1="12" y1="19" x2="12" y2="23" />
               <line x1="8" y1="23" x2="16" y2="23" />
@@ -411,7 +539,11 @@
           <button
             type="button"
             class="size-10 rounded-full flex items-center justify-center transition-colors"
-            :class="showKeypad ? 'bg-surface-gray-6 text-white' : 'bg-surface-gray-8 hover:bg-surface-gray-7 text-gray-200'"
+            :class="
+              showKeypad
+                ? 'bg-surface-gray-6 text-white'
+                : 'bg-surface-gray-8 hover:bg-surface-gray-7 text-gray-200'
+            "
             :title="__('Dialpad')"
             @click="toggleKeypad"
           >
@@ -422,7 +554,11 @@
           <button
             type="button"
             class="size-10 rounded-full flex items-center justify-center transition-colors"
-            :class="isHeld ? 'bg-amber-950/80 text-amber-400 border border-amber-500/50' : 'bg-surface-gray-8 hover:bg-surface-gray-7 text-gray-200'"
+            :class="
+              isHeld
+                ? 'bg-amber-950/80 text-amber-400 border border-amber-500/50'
+                : 'bg-surface-gray-8 hover:bg-surface-gray-7 text-gray-200'
+            "
             :title="isHeld ? __('Resume Call') : __('Hold Call')"
             @click="toggleHold"
           >
@@ -463,7 +599,11 @@
           </div>
 
           <!-- Initiating / Ringing: Cancel Button -->
-          <div v-else-if="calling || callStatus === 'initiating' || callStatus === 'ringing'">
+          <div
+            v-else-if="
+              calling || callStatus === 'initiating' || callStatus === 'ringing'
+            "
+          >
             <button
               type="button"
               class="h-10 px-5 rounded-full bg-red-600 hover:bg-red-700 text-white font-medium text-sm flex items-center gap-2 shadow-lg transition-colors cursor-pointer"
@@ -475,7 +615,13 @@
           </div>
 
           <!-- Failed / Ended -->
-          <div v-else-if="callStatus === 'failed' || callStatus === 'disconnected' || callStatus === 'cancelled'">
+          <div
+            v-else-if="
+              callStatus === 'failed' ||
+              callStatus === 'disconnected' ||
+              callStatus === 'cancelled'
+            "
+          >
             <Button
               size="md"
               variant="subtle"
@@ -538,11 +684,25 @@
           :class="{ 'bg-red-950 text-red-400': muted }"
           @click="toggleMute"
         >
-          <svg v-if="!muted" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg
+            v-if="!muted"
+            class="size-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
             <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
             <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
           </svg>
-          <svg v-else class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg
+            v-else
+            class="size-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
             <line x1="1" y1="1" x2="23" y2="23" />
             <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" />
           </svg>
@@ -560,7 +720,13 @@
           :title="__('Restore Window')"
           @click="toggleCallWindow"
         >
-          <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg
+            class="size-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
             <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
           </svg>
         </button>
@@ -667,7 +833,20 @@ let transcriptSaved = false
 let speechRecognizer = null
 let speechRecognitionActive = false
 
-const keypadDigits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#']
+const keypadDigits = [
+  '1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  '7',
+  '8',
+  '9',
+  '*',
+  '0',
+  '#',
+]
 const phoneNumber = ref('')
 
 const contact = ref({
@@ -711,7 +890,10 @@ function handleNotesInput() {
 
 async function persistCallNote(isExplicit = false) {
   const content = (activeCallState.notes || '').trim()
-  const sid = activeCallSid.value || _call?.parameters?.CallSid || activeCallState.activeCallSid
+  const sid =
+    activeCallSid.value ||
+    _call?.parameters?.CallSid ||
+    activeCallState.activeCallSid
   if (!content && !activeCallState.noteDocName) {
     return
   }
@@ -726,7 +908,9 @@ async function persistCallNote(isExplicit = false) {
       call_sid: sid,
       note: {
         name: activeCallState.noteDocName || undefined,
-        title: __('Call Note') + (contact.value?.full_name ? ` - ${contact.value.full_name}` : ''),
+        title:
+          __('Call Note') +
+          (contact.value?.full_name ? ` - ${contact.value.full_name}` : ''),
         content: activeCallState.notes,
       },
     })
@@ -734,7 +918,11 @@ async function persistCallNote(isExplicit = false) {
       activeCallState.noteDocName = res.name
     }
     const now = new Date()
-    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })
+    const timeStr = now.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    })
     lastSavedTime.value = timeStr
     activeCallState.lastSavedTime = timeStr
     activeCallState.saveStatus = 'saved'
@@ -780,15 +968,20 @@ function applyFormatting(type) {
     newCursorPos = selectedText ? start + replacement.length : start + 3
   } else if (type === 'bullet') {
     const lines = selectedText ? selectedText.split('\n') : ['']
-    replacement = lines.map((l) => (l.startsWith('• ') || l.startsWith('- ') ? l : `• ${l}`)).join('\n')
+    replacement = lines
+      .map((l) => (l.startsWith('• ') || l.startsWith('- ') ? l : `• ${l}`))
+      .join('\n')
     newCursorPos = start + replacement.length
   } else if (type === 'numbered') {
     const lines = selectedText ? selectedText.split('\n') : ['']
-    replacement = lines.map((l, i) => (l.match(/^\d+\.\s/) ? l : `${i + 1}. ${l}`)).join('\n')
+    replacement = lines
+      .map((l, i) => (l.match(/^\d+\.\s/) ? l : `${i + 1}. ${l}`))
+      .join('\n')
     newCursorPos = start + replacement.length
   }
 
-  activeCallState.notes = text.substring(0, start) + replacement + text.substring(end)
+  activeCallState.notes =
+    text.substring(0, start) + replacement + text.substring(end)
   handleNotesInput()
 
   nextTick(() => {
@@ -801,7 +994,10 @@ function applyFormatting(type) {
 const { width, height } = useWindowSize()
 const { style } = useDraggable(callPopup, {
   handle: dragHandle,
-  initialValue: { x: Math.max(20, width.value - 820), y: Math.max(20, height.value - 600) },
+  initialValue: {
+    x: Math.max(20, width.value - 820),
+    y: Math.max(20, height.value - 600),
+  },
   preventDefault: false,
 })
 
@@ -821,7 +1017,9 @@ function initSpeechRecognition() {
     if (transcriptionStatus.value === 'idle') {
       transcriptionStatus.value = 'unavailable'
       activeCallState.transcriptionStatus = 'unavailable'
-      transcriptionError.value = __('Your browser does not support the Web Speech Recognition API.')
+      transcriptionError.value = __(
+        'Your browser does not support the Web Speech Recognition API.',
+      )
     }
     return
   }
@@ -883,16 +1081,25 @@ function initSpeechRecognition() {
 
     speechRecognizer.onerror = (event) => {
       console.warn('Speech recognition event error:', event.error)
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      if (
+        event.error === 'not-allowed' ||
+        event.error === 'service-not-allowed'
+      ) {
         transcriptionStatus.value = 'unavailable'
         activeCallState.transcriptionStatus = 'unavailable'
-        transcriptionError.value = __('Microphone access denied for live speech recognition.')
+        transcriptionError.value = __(
+          'Microphone access denied for live speech recognition.',
+        )
       }
     }
 
     speechRecognizer.onend = () => {
       speechRecognitionActive = false
-      if (onCall.value && !muted.value && transcriptionStatus.value !== 'unavailable') {
+      if (
+        onCall.value &&
+        !muted.value &&
+        transcriptionStatus.value !== 'unavailable'
+      ) {
         try {
           speechRecognizer.start()
         } catch (e) {
@@ -907,7 +1114,8 @@ function initSpeechRecognition() {
     console.warn('Failed to construct SpeechRecognition:', err)
     transcriptionStatus.value = 'unavailable'
     activeCallState.transcriptionStatus = 'unavailable'
-    transcriptionError.value = err.message || __('Speech recognition initialization failed.')
+    transcriptionError.value =
+      err.message || __('Speech recognition initialization failed.')
   }
 }
 
@@ -928,7 +1136,9 @@ function stopSpeechRecognition() {
   if (speechRecognizer && speechRecognitionActive) {
     try {
       speechRecognizer.stop()
-    } catch (e) {}
+    } catch (e) {
+      /* ignore */
+    }
     speechRecognitionActive = false
   }
   if (transcriptionStatus.value !== 'unavailable') {
@@ -941,7 +1151,11 @@ function stopSpeechRecognition() {
 function handleLiveTranscriptEvent(data) {
   if (!data || !data.text) return
 
-  if (activeCallSid.value && data.call_sid && data.call_sid !== activeCallSid.value) {
+  if (
+    activeCallSid.value &&
+    data.call_sid &&
+    data.call_sid !== activeCallSid.value
+  ) {
     return
   }
   if (!activeCallSid.value && data.call_sid) {
@@ -965,7 +1179,8 @@ function handleLiveTranscriptEvent(data) {
 function scrollToBottom() {
   nextTick(() => {
     if (transcriptContainer.value) {
-      transcriptContainer.value.scrollTop = transcriptContainer.value.scrollHeight
+      transcriptContainer.value.scrollTop =
+        transcriptContainer.value.scrollHeight
     }
   })
 }
@@ -1033,7 +1248,10 @@ onBeforeUnmount(() => {
 
 // Twilio Telephony Setup
 async function startupClient() {
-  if (deviceStatus.value === 'initializing' || deviceStatus.value === 'registering') {
+  if (
+    deviceStatus.value === 'initializing' ||
+    deviceStatus.value === 'registering'
+  ) {
     return false
   }
 
@@ -1144,7 +1362,9 @@ function addDeviceListeners() {
 
   device.on('tokenWillExpire', async () => {
     try {
-      const data = await call('crm.integrations.twilio.api.generate_access_token')
+      const data = await call(
+        'crm.integrations.twilio.api.generate_access_token',
+      )
       if (data?.token && device) {
         device.updateToken(data.token)
       }
@@ -1277,7 +1497,9 @@ function rejectIncomingCall() {
   if (_call) {
     try {
       _call.reject()
-    } catch (e) {}
+    } catch (e) {
+      /* ignore */
+    }
   }
   log.value = 'Rejected incoming call'
   closeCallPopup()
@@ -1314,7 +1536,12 @@ async function makeOutgoingCall(number) {
     return
   }
 
-  if (onCall.value || calling.value || callStatus.value === 'initiating' || isCallPendingConnect) {
+  if (
+    onCall.value ||
+    calling.value ||
+    callStatus.value === 'initiating' ||
+    isCallPendingConnect
+  ) {
     toast.warning(__('A call is already in progress.'))
     return
   }
@@ -1409,7 +1636,9 @@ async function makeOutgoingCall(number) {
       if (_call) {
         try {
           _call.disconnect()
-        } catch (e) {}
+        } catch (e) {
+          /* ignore */
+        }
         _call = null
       }
       return
@@ -1445,7 +1674,9 @@ function attachOutgoingCallListeners(callInstance) {
     if (typeof info === 'string') {
       try {
         info = JSON.parse(info)
-      } catch (e) {}
+      } catch (e) {
+        /* ignore */
+      }
     }
     if (!info) return
 
@@ -1638,10 +1869,10 @@ function closeCallPopup() {
 function isCallInProgress() {
   return Boolean(
     onCall.value ||
-    calling.value ||
-    callStatus.value === 'initiating' ||
-    callStatus.value === 'ringing' ||
-    isCallPendingConnect,
+      calling.value ||
+      callStatus.value === 'initiating' ||
+      callStatus.value === 'ringing' ||
+      isCallPendingConnect,
   )
 }
 
@@ -1659,7 +1890,8 @@ watch(onCall, (value) => {
 
 // Sync internal telephony state to shared activeCallState
 watch(callStatus, (val) => {
-  activeCallState.status = val || (onCall.value ? 'connected' : calling.value ? 'initiating' : 'idle')
+  activeCallState.status =
+    val || (onCall.value ? 'connected' : calling.value ? 'initiating' : 'idle')
 })
 watch(onCall, (val) => {
   activeCallState.onCall = val
@@ -1681,8 +1913,13 @@ watch(
         full_name: val.full_name || activeCallState.contact.full_name || '',
         image: val.image || activeCallState.contact.image || '',
         mobile_no: val.mobile_no || activeCallState.contact.mobile_no || '',
-        organization: val.company_name || val.organization || activeCallState.contact.organization || '',
-        designation: val.designation || activeCallState.contact.designation || '',
+        organization:
+          val.company_name ||
+          val.organization ||
+          activeCallState.contact.organization ||
+          '',
+        designation:
+          val.designation || activeCallState.contact.designation || '',
       }
     }
   },

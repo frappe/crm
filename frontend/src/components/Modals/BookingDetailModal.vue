@@ -1,7 +1,9 @@
 <template>
   <Dialog v-model:open="isOpen" bare>
     <template #default>
-      <div class="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-surface-gray-9 dark:text-ink-white">
+      <div
+        class="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-surface-gray-9 dark:text-ink-white"
+      >
         <!-- Close button top right -->
         <button
           type="button"
@@ -12,18 +14,43 @@
         </button>
 
         <div v-if="loading" class="flex h-64 items-center justify-center">
-          <svg class="size-8 animate-spin text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <circle cx="12" cy="12" r="10" stroke-width="4" class="opacity-25" />
-            <path d="M4 12a8 8 0 018-8v8H4z" class="opacity-75" fill="currentColor" />
+          <svg
+            class="size-8 animate-spin text-indigo-600"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r="10"
+              stroke-width="4"
+              class="opacity-25"
+            />
+            <path
+              d="M4 12a8 8 0 018-8v8H4z"
+              class="opacity-75"
+              fill="currentColor"
+            />
           </svg>
         </div>
 
         <div v-else-if="booking" class="max-h-[90vh] overflow-y-auto p-6">
           <!-- Header -->
-          <div class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4 dark:border-surface-gray-8">
+          <div
+            class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4 dark:border-surface-gray-8"
+          >
             <div class="flex items-center gap-3">
-              <div class="flex size-11 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950 dark:text-purple-400">
-                <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <div
+                class="flex size-11 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950 dark:text-purple-400"
+              >
+                <svg
+                  class="size-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
                   <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                   <line x1="16" y1="2" x2="16" y2="6" />
                   <line x1="8" y1="2" x2="8" y2="6" />
@@ -32,19 +59,32 @@
               </div>
               <div>
                 <div class="flex items-center gap-2">
-                  <h2 class="text-lg font-bold text-gray-900 dark:text-ink-white">
+                  <h2
+                    class="text-lg font-bold text-gray-900 dark:text-ink-white"
+                  >
                     {{ booking.customer_name }}
                   </h2>
                   <span
                     class="rounded-md px-2 py-0.5 text-xs font-semibold"
-                    :class="sourceBadgeClass(booking.source_name)"
+                    :class="
+                      sourceBadgeClass(booking.source_name || booking.source)
+                    "
                   >
                     {{ booking.source_name || booking.source }}
+                  </span>
+                  <span
+                    v-if="booking.submission_type"
+                    class="rounded-md px-2 py-0.5 text-xs font-semibold"
+                    :class="submissionTypeBadgeClass(booking.submission_type)"
+                  >
+                    {{ booking.submission_type }}
                   </span>
                 </div>
                 <div class="flex items-center gap-2 text-xs text-gray-500">
                   <span class="font-mono font-medium">{{ booking.name }}</span>
-                  <span v-if="booking.company_name">• {{ booking.company_name }}</span>
+                  <span v-if="booking.company_name"
+                    >• {{ booking.company_name }}</span
+                  >
                 </div>
               </div>
             </div>
@@ -60,17 +100,28 @@
           </div>
 
           <!-- Quick Action Bar -->
-          <div class="mb-5 flex flex-wrap items-center gap-2 rounded-xl bg-gray-50 p-2.5 dark:bg-surface-gray-8">
-            <span class="text-xs font-semibold text-gray-500 dark:text-ink-gray-4">{{ __('Actions:') }}</span>
+          <div
+            class="mb-5 flex flex-wrap items-center gap-2 rounded-xl bg-gray-50 p-2.5 dark:bg-surface-gray-8"
+          >
+            <span
+              class="text-xs font-semibold text-gray-500 dark:text-ink-gray-4"
+              >{{ __('Actions:') }}</span
+            >
             <button
               v-if="booking.booking_status !== 'Confirmed'"
               type="button"
               class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
               @click="changeStatus('Confirmed')"
             >
-              ✓ {{ __('Confirm') }}
+              ✓
+              {{
+                booking.submission_type === 'Talent Shortlist Enquiry'
+                  ? __('Acknowledge')
+                  : __('Confirm')
+              }}
             </button>
             <button
+              v-if="booking.submission_type !== 'Talent Shortlist Enquiry'"
               type="button"
               class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
               @click="showRescheduleForm = !showRescheduleForm"
@@ -96,11 +147,22 @@
           </div>
 
           <!-- Inline Reschedule Box -->
-          <div v-if="showRescheduleForm" class="mb-5 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/30">
-            <h4 class="mb-2 text-xs font-bold text-blue-900 dark:text-blue-300">{{ __('Reschedule Appointment') }}</h4>
+          <div
+            v-if="
+              showRescheduleForm &&
+              booking.submission_type !== 'Talent Shortlist Enquiry'
+            "
+            class="mb-5 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/30"
+          >
+            <h4 class="mb-2 text-xs font-bold text-blue-900 dark:text-blue-300">
+              {{ __('Reschedule Appointment') }}
+            </h4>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label class="text-[11px] font-semibold text-gray-600 dark:text-ink-gray-4">{{ __('New Date') }}</label>
+                <label
+                  class="text-[11px] font-semibold text-gray-600 dark:text-ink-gray-4"
+                  >{{ __('New Date') }}</label
+                >
                 <input
                   v-model="rescheduleData.date"
                   type="date"
@@ -108,7 +170,10 @@
                 />
               </div>
               <div>
-                <label class="text-[11px] font-semibold text-gray-600 dark:text-ink-gray-4">{{ __('New Time') }}</label>
+                <label
+                  class="text-[11px] font-semibold text-gray-600 dark:text-ink-gray-4"
+                  >{{ __('New Time') }}</label
+                >
                 <input
                   v-model="rescheduleData.time"
                   type="text"
@@ -118,7 +183,10 @@
               </div>
             </div>
             <div class="mt-2">
-              <label class="text-[11px] font-semibold text-gray-600 dark:text-ink-gray-4">{{ __('Reason (Optional)') }}</label>
+              <label
+                class="text-[11px] font-semibold text-gray-600 dark:text-ink-gray-4"
+                >{{ __('Reason (Optional)') }}</label
+              >
               <input
                 v-model="rescheduleData.reason"
                 type="text"
@@ -148,8 +216,14 @@
           <!-- Information Grid -->
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <!-- Email -->
-            <div class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50">
-              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ __('Email') }}</div>
+            <div
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div
+                class="text-[11px] font-semibold uppercase tracking-wider text-gray-400"
+              >
+                {{ __('Email') }}
+              </div>
               <a
                 :href="'mailto:' + booking.email"
                 class="mt-0.5 block truncate text-xs font-semibold text-indigo-600 hover:underline"
@@ -159,8 +233,14 @@
             </div>
 
             <!-- Phone -->
-            <div class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50">
-              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ __('Phone') }}</div>
+            <div
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div
+                class="text-[11px] font-semibold uppercase tracking-wider text-gray-400"
+              >
+                {{ __('Phone') }}
+              </div>
               <a
                 v-if="booking.phone"
                 :href="'tel:' + booking.phone"
@@ -168,33 +248,132 @@
               >
                 {{ booking.phone }}
               </a>
-              <span v-else class="text-xs text-gray-400">{{ __('Not provided') }}</span>
+              <span v-else class="text-xs text-gray-400">{{
+                __('Not provided')
+              }}</span>
             </div>
 
-            <!-- Appointment Date & Time -->
-            <div class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50">
-              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ __('Appointment Slot') }}</div>
-              <div class="mt-0.5 flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-ink-white">
-                <span>{{ booking.appointment_date || 'Date TBD' }}</span>
-                <span>•</span>
-                <span>{{ booking.appointment_time || 'Time TBD' }}</span>
-                <span v-if="booking.timezone" class="text-[11px] font-normal text-gray-500">({{ booking.timezone }})</span>
+            <!-- Talent Shortlist Specific: Hiring Requirement -->
+            <div
+              v-if="booking.submission_type === 'Talent Shortlist Enquiry'"
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div
+                class="text-[11px] font-semibold uppercase tracking-wider text-gray-400"
+              >
+                {{ __('Hiring Requirement') }}
+              </div>
+              <div
+                class="mt-0.5 truncate text-xs font-semibold text-gray-800 dark:text-ink-white"
+              >
+                {{
+                  booking.hiring_requirement ||
+                  booking.interested_service ||
+                  'Staffing'
+                }}
               </div>
             </div>
 
-            <!-- Interested Service -->
-            <div class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50">
-              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ __('Interested Service') }}</div>
-              <div class="mt-0.5 truncate text-xs font-semibold text-gray-800 dark:text-ink-white">
+            <!-- Talent Shortlist Specific: Positions -->
+            <div
+              v-if="booking.submission_type === 'Talent Shortlist Enquiry'"
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div
+                class="text-[11px] font-semibold uppercase tracking-wider text-gray-400"
+              >
+                {{ __('Number of Positions') }}
+              </div>
+              <div
+                class="mt-0.5 truncate text-xs font-semibold text-gray-800 dark:text-ink-white"
+              >
+                {{ booking.positions || 'Not specified' }}
+              </div>
+            </div>
+
+            <!-- Talent Shortlist Specific: Source Website -->
+            <div
+              v-if="booking.submission_type === 'Talent Shortlist Enquiry'"
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div
+                class="text-[11px] font-semibold uppercase tracking-wider text-gray-400"
+              >
+                {{ __('Source Website') }}
+              </div>
+              <div
+                class="mt-0.5 truncate text-xs font-semibold text-indigo-600"
+              >
+                <a
+                  :href="
+                    booking.source_website ||
+                    'https://www.smrikaamworkforce.com/'
+                  "
+                  target="_blank"
+                  class="hover:underline"
+                >
+                  {{
+                    booking.source_website ||
+                    'https://www.smrikaamworkforce.com/'
+                  }}
+                </a>
+              </div>
+            </div>
+
+            <!-- Appointment Date & Time (for calls) -->
+            <div
+              v-if="booking.submission_type !== 'Talent Shortlist Enquiry'"
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div
+                class="text-[11px] font-semibold uppercase tracking-wider text-gray-400"
+              >
+                {{ __('Appointment Slot') }}
+              </div>
+              <div
+                class="mt-0.5 flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-ink-white"
+              >
+                <span>{{ booking.appointment_date || 'Date TBD' }}</span>
+                <span>•</span>
+                <span>{{ booking.appointment_time || 'Time TBD' }}</span>
+                <span
+                  v-if="booking.timezone"
+                  class="text-[11px] font-normal text-gray-500"
+                  >({{ booking.timezone }})</span
+                >
+              </div>
+            </div>
+
+            <!-- Interested Service (for calls) -->
+            <div
+              v-if="booking.submission_type !== 'Talent Shortlist Enquiry'"
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div
+                class="text-[11px] font-semibold uppercase tracking-wider text-gray-400"
+              >
+                {{ __('Interested Service') }}
+              </div>
+              <div
+                class="mt-0.5 truncate text-xs font-semibold text-gray-800 dark:text-ink-white"
+              >
                 {{ booking.interested_service || 'General Inquiry' }}
               </div>
             </div>
 
             <!-- Assigned CRM User -->
-            <div class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50">
-              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ __('Assigned To') }}</div>
+            <div
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div
+                class="text-[11px] font-semibold uppercase tracking-wider text-gray-400"
+              >
+                {{ __('Assigned To') }}
+              </div>
               <div class="mt-1 flex items-center justify-between">
-                <span class="text-xs font-semibold text-gray-800 dark:text-ink-white">
+                <span
+                  class="text-xs font-semibold text-gray-800 dark:text-ink-white"
+                >
                   {{ booking.assigned_to || 'Unassigned' }}
                 </span>
                 <button
@@ -208,9 +387,17 @@
             </div>
 
             <!-- Submission URL -->
-            <div class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50">
-              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ __('Submission URL / Submitted At') }}</div>
-              <div class="mt-0.5 truncate text-xs text-gray-600 dark:text-ink-gray-3">
+            <div
+              class="rounded-xl border border-gray-100 bg-gray-50/50 p-3 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
+            >
+              <div
+                class="text-[11px] font-semibold uppercase tracking-wider text-gray-400"
+              >
+                {{ __('Submission URL / Submitted At') }}
+              </div>
+              <div
+                class="mt-0.5 truncate text-xs text-gray-600 dark:text-ink-gray-3"
+              >
                 <a
                   v-if="booking.page_url"
                   :href="booking.page_url"
@@ -227,16 +414,53 @@
             </div>
           </div>
 
-          <!-- Customer Message -->
-          <div v-if="booking.message" class="mt-4 rounded-xl border border-gray-200 bg-gray-50/50 p-3.5 dark:border-surface-gray-7 dark:bg-surface-gray-8">
-            <div class="mb-1 text-[11px] font-bold uppercase tracking-wider text-gray-500">{{ __('Message from Visitor') }}</div>
-            <p class="whitespace-pre-wrap text-xs leading-relaxed text-gray-800 dark:text-ink-gray-2">{{ booking.message }}</p>
+          <!-- Required Skills & Tech Stack (Talent Shortlist Enquiry) -->
+          <div
+            v-if="booking.skills"
+            class="mt-4 rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/20"
+          >
+            <div
+              class="mb-1 text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400"
+            >
+              {{ __('Required Skills & Tech Stack') }}
+            </div>
+            <p
+              class="whitespace-pre-wrap text-xs font-medium leading-relaxed text-gray-800 dark:text-ink-gray-2"
+            >
+              {{ booking.skills }}
+            </p>
+          </div>
+
+          <!-- Customer Message / Role Brief -->
+          <div
+            v-if="booking.message"
+            class="mt-4 rounded-xl border border-gray-200 bg-gray-50/50 p-3.5 dark:border-surface-gray-7 dark:bg-surface-gray-8"
+          >
+            <div
+              class="mb-1 text-[11px] font-bold uppercase tracking-wider text-gray-500"
+            >
+              {{
+                booking.submission_type === 'Talent Shortlist Enquiry'
+                  ? __('Role Brief / Additional Details')
+                  : __('Message from Visitor')
+              }}
+            </div>
+            <p
+              class="whitespace-pre-wrap text-xs leading-relaxed text-gray-800 dark:text-ink-gray-2"
+            >
+              {{ booking.message }}
+            </p>
           </div>
 
           <!-- Internal Notes Section -->
-          <div class="mt-4 rounded-xl border border-gray-200 bg-white p-3.5 dark:border-surface-gray-7 dark:bg-surface-gray-8">
+          <div
+            class="mt-4 rounded-xl border border-gray-200 bg-white p-3.5 dark:border-surface-gray-7 dark:bg-surface-gray-8"
+          >
             <div class="mb-1 flex items-center justify-between">
-              <span class="text-xs font-bold text-gray-800 dark:text-ink-white">{{ __('Internal Team Notes') }}</span>
+              <span
+                class="text-xs font-bold text-gray-800 dark:text-ink-white"
+                >{{ __('Internal Team Notes') }}</span
+              >
               <button
                 type="button"
                 :disabled="savingNote"
@@ -252,15 +476,26 @@
               placeholder="Add internal notes about this booking, client call discussion, follow-up actions..."
               class="w-full rounded-lg border border-gray-200 p-2 text-xs text-gray-800 focus:border-indigo-500 focus:outline-none dark:border-surface-gray-6 dark:bg-surface-gray-9 dark:text-ink-white"
             ></textarea>
-            <div v-if="booking.internal_notes" class="mt-2 text-xs text-gray-600 dark:text-ink-gray-4">
+            <div
+              v-if="booking.internal_notes"
+              class="mt-2 text-xs text-gray-600 dark:text-ink-gray-4"
+            >
               <span class="font-semibold">{{ __('Previous Notes:') }}</span>
-              <p class="whitespace-pre-wrap rounded bg-gray-50 p-2 font-mono text-[11px] text-gray-700 dark:bg-surface-gray-9 dark:text-ink-gray-3">{{ booking.internal_notes }}</p>
+              <p
+                class="whitespace-pre-wrap rounded bg-gray-50 p-2 font-mono text-[11px] text-gray-700 dark:bg-surface-gray-9 dark:text-ink-gray-3"
+              >
+                {{ booking.internal_notes }}
+              </p>
             </div>
           </div>
 
           <!-- Activity History -->
-          <div class="mt-5 border-t border-gray-100 pt-4 dark:border-surface-gray-8">
-            <h4 class="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500">
+          <div
+            class="mt-5 border-t border-gray-100 pt-4 dark:border-surface-gray-8"
+          >
+            <h4
+              class="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500"
+            >
               {{ __('Activity History') }} ({{ activities.length }})
             </h4>
             <div v-if="activities.length" class="space-y-3">
@@ -269,15 +504,24 @@
                 :key="act.name"
                 class="flex items-start gap-3 rounded-lg border border-gray-100 bg-gray-50/60 p-2.5 dark:border-surface-gray-8 dark:bg-surface-gray-8/50"
               >
-                <div class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[10px] text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+                <div
+                  class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[10px] text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400"
+                >
                   ●
                 </div>
                 <div class="flex-1">
-                  <div class="flex items-center justify-between text-xs font-semibold text-gray-900 dark:text-ink-white">
+                  <div
+                    class="flex items-center justify-between text-xs font-semibold text-gray-900 dark:text-ink-white"
+                  >
                     <span>{{ act.subject }}</span>
-                    <span class="text-[10px] font-normal text-gray-400">{{ act.timestamp }}</span>
+                    <span class="text-[10px] font-normal text-gray-400">{{
+                      act.timestamp
+                    }}</span>
                   </div>
-                  <div v-if="act.details" class="text-xs text-gray-600 dark:text-ink-gray-4">
+                  <div
+                    v-if="act.details"
+                    class="text-xs text-gray-600 dark:text-ink-gray-4"
+                  >
                     {{ act.details }}
                   </div>
                   <div class="text-[10px] text-gray-400">
@@ -338,7 +582,7 @@ watch(
     if (newId && props.modelValue) {
       loadBooking()
     }
-  }
+  },
 )
 
 watch(
@@ -347,7 +591,7 @@ watch(
     if (open && props.bookingId) {
       loadBooking()
     }
-  }
+  },
 )
 
 async function loadBooking() {
@@ -430,7 +674,10 @@ async function saveInternalNote() {
 }
 
 async function promptAssign() {
-  const userEmail = prompt('Enter user email to assign this booking:', booking.value?.assigned_to || '')
+  const userEmail = prompt(
+    'Enter user email to assign this booking:',
+    booking.value?.assigned_to || '',
+  )
   if (userEmail !== null) {
     try {
       await call('crm.api.booking_hub.assign_booking', {
@@ -447,13 +694,23 @@ async function promptAssign() {
 
 function sourceBadgeClass(name) {
   const n = (name || '').toLowerCase()
+  if (n.includes('workforce') || n.includes('staffing')) {
+    return 'bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300'
+  }
   if (n.includes('smrikaam')) {
-    return 'bg-purple-100 text-purple-800 border border-purple-200'
+    return 'bg-purple-100 text-purple-800 border border-purple-200 dark:bg-purple-950/50 dark:text-purple-300'
   }
   if (n.includes('bitxhift')) {
-    return 'bg-blue-100 text-blue-800 border border-blue-200'
+    return 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300'
   }
-  return 'bg-gray-100 text-gray-800 border border-gray-200'
+  return 'bg-gray-100 text-gray-800 border border-gray-200 dark:bg-surface-gray-8 dark:text-ink-gray-3'
+}
+
+function submissionTypeBadgeClass(type) {
+  if (type === 'Talent Shortlist Enquiry') {
+    return 'bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300'
+  }
+  return 'bg-indigo-100 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300'
 }
 
 function statusBadgeClass(status) {

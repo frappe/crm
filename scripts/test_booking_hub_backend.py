@@ -20,6 +20,12 @@ from crm.api.booking_hub import (
 
 def run_tests():
 	print("=== RUNNING BOOKING HUB BACKEND TESTS ===")
+	# Clear temporary test deduplication cache keys
+	try:
+		frappe.cache().delete_keys("booking_dedup_*")
+		frappe.cache().delete_keys("rate_limit_booking_*")
+	except Exception:
+		pass
 
 	# 1. Verify default sources
 	print("\n--- 1. Testing Default Sources ---")
@@ -75,6 +81,7 @@ def run_tests():
 	# Temporarily set a known secret on Smrikaam for testing submissions
 	test_secret = "sec_test_secret_for_smrikaam_integration_99"
 	import hashlib
+
 	smrikaam.api_secret_hash = hashlib.sha256(test_secret.encode()).hexdigest()
 	smrikaam.is_active = 1
 	smrikaam.save(ignore_permissions=True)
@@ -227,9 +234,10 @@ def run_tests():
 
 	# 6. Test Source Management
 	print("\n--- 6. Testing Add Source & Credential Management ---")
+	test_portal_domain = f"talento-{frappe.utils.now_datetime().strftime('%Y%m%d%H%M%S')}.smrikaam.com"
 	new_src = add_source(
 		source_name="Talento Partner Portal",
-		domain="talento.smrikaam.com",
+		domain=test_portal_domain,
 		website_type="Other",
 		description="Partner recruitment portal",
 	)
@@ -241,9 +249,9 @@ def run_tests():
 
 	# Duplicate domain rejection
 	try:
-		add_source(source_name="Duplicate Portal", domain="talento.smrikaam.com")
-		assert False, "Should reject duplicate domain"
-	except Exception as e:
+		add_source(source_name="Duplicate Portal", domain=test_portal_domain)
+		raise AssertionError("Should reject duplicate domain")
+	except Exception:
 		print("✓ Rejected duplicate domain registration")
 
 	# Test connection
@@ -271,6 +279,174 @@ def run_tests():
 	)
 	assert len(notifs) >= 1
 	print(f"✓ CRM notification verified for booking {booking_ref_1}")
+
+	# 8. Test SMRIKAAM WORKFORCE Talent Shortlist Enquiry Integration
+	print("\n--- 8. Testing Talent Shortlist Enquiry Integration ---")
+	from crm.api.booking_hub import submit_talent_enquiry
+
+	# 8a. Verify Workforce source exists
+	wf_source = frappe.get_doc("Website Booking Source", "src_smrikaam_workforce")
+	assert wf_source.domain == "smrikaamworkforce.com"
+	assert wf_source.source_name == "Smrikaam Workforce"
+	assert wf_source.is_active == 1
+	print("✓ Workforce booking source verified")
+
+	# 8b. Validation: Missing company name
+	res_missing_comp = submit_talent_enquiry(
+		customer_name="Karthik Subramanian",
+		company_name="",
+		email="karthik@cogniwavelabs.io",
+		phone="+91 94433 11223",
+		source_id="src_smrikaam_workforce",
+		request_domain="smrikaamworkforce.com",
+	)
+	assert res_missing_comp["status"] == "error"
+	assert res_missing_comp["error_code"] == "MISSING_REQUIRED_FIELDS"
+	print("✓ Rejects talent enquiry with missing company name")
+
+	# 8c. Validation: Missing phone
+	res_missing_phone = submit_talent_enquiry(
+		customer_name="Karthik Subramanian",
+		company_name="CogniWave Labs",
+		email="karthik@cogniwavelabs.io",
+		phone="",
+		source_id="src_smrikaam_workforce",
+		request_domain="smrikaamworkforce.com",
+	)
+	assert res_missing_phone["status"] == "error"
+	assert res_missing_phone["error_code"] == "MISSING_REQUIRED_FIELDS"
+	print("✓ Rejects talent enquiry with missing phone number")
+
+	# 8d. Validation: Invalid email
+	res_inv_email = submit_talent_enquiry(
+		customer_name="Karthik Subramanian",
+		company_name="CogniWave Labs",
+		email="not-an-email",
+		phone="+91 94433 11223",
+		source_id="src_smrikaam_workforce",
+		request_domain="smrikaamworkforce.com",
+	)
+	assert res_inv_email["status"] == "error"
+	assert res_inv_email["error_code"] == "INVALID_EMAIL"
+	print("✓ Rejects talent enquiry with invalid email format")
+
+	# 8e. Valid Talent Shortlist Enquiry Submission
+	talent_ref = f"BK-WRK-TEST-{frappe.utils.now_datetime().strftime('%Y%m%d%H%M%S')}"
+	talent_res = submit_talent_enquiry(
+		booking_reference=talent_ref,
+		customer_name="Karthik Subramanian",
+		company_name="CogniWave Labs",
+		email="karthik@cogniwavelabs.io",
+		phone="+91 94433 11223",
+		hiring_requirement="Permanent Placement",
+		positions="3 Fullstack Engineers",
+		skills="React, Node.js, TypeScript, PostgreSQL",
+		message="Need senior developers with at least 4 years experience in SaaS.",
+		source_website="https://www.smrikaamworkforce.com/",
+		source_id="src_smrikaam_workforce",
+		request_domain="smrikaamworkforce.com",
+	)
+	assert talent_res["status"] == "success"
+	assert talent_res["submission_type"] == "Talent Shortlist Enquiry"
+	created_booking_id = talent_res["booking_id"]
+	print(f"✓ Valid Talent Shortlist Enquiry created: {created_booking_id}")
+
+	# 8f. Verify DocType record fields & NO fabricated appointment dates
+	doc = frappe.get_doc("Website Booking", created_booking_id)
+	assert doc.submission_type == "Talent Shortlist Enquiry", "Must be Talent Shortlist Enquiry"
+	assert doc.appointment_date is None, "Enquiry must NOT fabricate appointment date"
+	assert doc.appointment_time is None, "Enquiry must NOT fabricate appointment time"
+	assert doc.customer_name == "Karthik Subramanian"
+	assert doc.company_name == "CogniWave Labs"
+	assert doc.email == "karthik@cogniwavelabs.io"
+	assert doc.phone == "+91 94433 11223"
+	assert doc.hiring_requirement == "Permanent Placement"
+	assert doc.positions == "3 Fullstack Engineers"
+	assert "React, Node.js" in doc.skills
+	assert "senior developers" in doc.message
+	assert doc.source_website == "https://www.smrikaamworkforce.com/"
+	print("✓ DocType record fields verified: appointment dates remain None, hiring details saved correctly")
+
+	# 8g. Verify Email Queue notification with both recipients
+	queue_items = frappe.get_all(
+		"Email Queue",
+		filters={"reference_doctype": "Website Booking", "reference_name": created_booking_id},
+		fields=["name", "message"],
+	)
+	assert len(queue_items) >= 1, "Email Queue entry must be created"
+	queue_name = queue_items[0]["name"]
+	recipients = frappe.get_all("Email Queue Recipient", filters={"parent": queue_name}, pluck="recipient")
+	assert "smrikaam@gmail.com" in recipients, "smrikaam@gmail.com must be in recipients"
+	assert "sam.walker@smrikaam.com" in recipients, "sam.walker@smrikaam.com must be in recipients"
+	assert "Talent Shortlist Enquiry" in queue_items[0]["message"]
+	assert "CogniWave Labs" in queue_items[0]["message"]
+	print(f"✓ Email Queue verified: single job sent to both {recipients}")
+
+	# 8h. Verify get_booking_detail returns all talent shortlist fields
+	wf_detail = get_booking_detail(created_booking_id)
+	assert wf_detail["submission_type"] == "Talent Shortlist Enquiry"
+	assert wf_detail["hiring_requirement"] == "Permanent Placement"
+	assert wf_detail["positions"] == "3 Fullstack Engineers"
+	assert wf_detail["skills"] == "React, Node.js, TypeScript, PostgreSQL"
+	assert wf_detail["source_website"] == "https://www.smrikaamworkforce.com/"
+	print("✓ get_booking_detail correctly surfaces all talent enquiry fields")
+
+	# 8i. Verify get_bookings filtering by source and submission type
+	wf_list = get_bookings(source_id="src_smrikaam_workforce")
+	assert any(b["name"] == created_booking_id for b in wf_list["items"])
+	assert all(b["source"] == "src_smrikaam_workforce" for b in wf_list["items"])
+	print(f"✓ get_bookings filters Workforce enquiries correctly ({len(wf_list['items'])} found)")
+
+	# 8j. Duplicate submission prevention
+	dup_res = submit_talent_enquiry(
+		booking_reference=talent_ref,
+		customer_name="Karthik Subramanian",
+		company_name="CogniWave Labs",
+		email="karthik@cogniwavelabs.io",
+		phone="+91 94433 11223",
+		source_id="src_smrikaam_workforce",
+		request_domain="smrikaamworkforce.com",
+	)
+	assert dup_res["status"] == "error"
+	assert dup_res["error_code"] in ["DUPLICATE_SUBMISSION", "DUPLICATE_BOOKING"]
+	print("✓ Duplicate talent shortlist enquiry prevented")
+
+	# 8k. Verify summary counts talent enquiries
+	summary_after = get_booking_hub_summary()
+	assert "talent_enquiries" in summary_after["counts"]
+	assert summary_after["counts"]["talent_enquiries"] >= 1
+	print(f"✓ Summary dashboard counts talent enquiries: {summary_after['counts']['talent_enquiries']}")
+
+	# 8l. Browser Request with Origin (CORS & Guest Verification)
+	from unittest.mock import MagicMock
+
+	mock_req = MagicMock()
+	mock_req.method = "POST"
+	mock_req.headers = {"Origin": "http://127.0.0.1:5173"}
+	mock_req.is_json = False
+	frappe.local.request = mock_req
+	frappe.local.response = frappe._dict({"docs": []})
+
+	browser_talent_ref = f"BK-WRK-BROWSER-{frappe.utils.now_datetime().strftime('%Y%m%d%H%M%S')}"
+	browser_res = submit_talent_enquiry(
+		booking_reference=browser_talent_ref,
+		customer_name="Browser Test User",
+		company_name="Browser Test Corp",
+		email="browser_test@acme.com",
+		phone="+91 9988776655",
+		hiring_requirement="Contract Staffing",
+		positions="2 Python Devs",
+		skills="Python, Django, FastAPI",
+		message="Testing browser submission with CORS",
+		source_website="https://www.smrikaamworkforce.com/",
+		source_id="src_smrikaam_workforce",
+		request_domain="127.0.0.1",
+	)
+	assert browser_res["status"] == "success"
+	assert hasattr(frappe.local, "allow_cors")
+	assert "http://127.0.0.1:5173" in frappe.local.allow_cors
+	print("✓ Browser simulation with Origin header passed without CORS or TypeError exceptions")
+	frappe.local.request = None
 
 	print("\n=======================================================")
 	print("🎉 ALL BACKEND BOOKING HUB TESTS PASSED WITH 100% SUCCESS!")

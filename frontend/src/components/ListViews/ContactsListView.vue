@@ -40,7 +40,7 @@
       </ListHeaderItem>
     </ListHeader>
     <ListRows
-      v-slot="{ idx, column, item, row }"
+      v-slot="{ column, item, row }"
       class="mx-3 sm:mx-5"
       :rows="rows"
       doctype="Contact"
@@ -87,7 +87,11 @@
         </template>
         <template #default="{ label }">
           <div
-            v-if="['modified', 'creation', 'data_age'].includes(column.key) && item && item.timeAgo"
+            v-if="
+              ['modified', 'creation', 'data_age'].includes(column.key) &&
+              item &&
+              item.timeAgo
+            "
             class="truncate text-base"
           >
             <Tooltip :text="item.label">
@@ -127,7 +131,9 @@
             v-else-if="column.key === 'full_name'"
             class="flex flex-col min-w-0 py-0.5"
           >
-            <span class="truncate font-semibold text-ink-gray-9 dark:text-ink-white">
+            <span
+              class="truncate font-semibold text-ink-gray-9 dark:text-ink-white"
+            >
               {{ item?.label || '—' }}
             </span>
             <span

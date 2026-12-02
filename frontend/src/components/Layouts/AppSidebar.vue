@@ -42,7 +42,10 @@
             @click="selectItem($event, 'Dashboard')"
           >
             <template #prefix>
-              <Icon :icon="LucideLayoutDashboard" class="size-4 text-ink-gray-7" />
+              <Icon
+                :icon="LucideLayoutDashboard"
+                class="size-4 text-ink-gray-7"
+              />
             </template>
             <Tooltip
               :text="__('Dashboard')"
@@ -83,124 +86,137 @@
             />
           </SidebarItem>
 
-            <!-- Grouped Collapsible Sections: Data, Outreach, Sales Pipeline -->
-            <div
-              v-for="section in groupedSections"
-              :key="section.name"
-              class="flex flex-col"
+          <!-- Grouped Collapsible Sections: Data, Outreach, Sales Pipeline -->
+          <div
+            v-for="section in groupedSections"
+            :key="section.name"
+            class="flex flex-col"
+          >
+            <SidebarLabel
+              divider
+              class="mb-1 mt-4 select-none"
+              :class="!isCollapsed && 'cursor-pointer'"
+              @click="toggleSection(section.name)"
             >
-              <SidebarLabel
-                divider
-                class="mb-1 mt-4 select-none"
-                :class="!isCollapsed && 'cursor-pointer'"
-                @click="toggleSection(section.name)"
+              <span class="flex items-center gap-1.5">
+                <span
+                  class="lucide-chevron-down -ml-0.5 size-4 shrink-0 text-ink-gray-9 transition-transform duration-300 ease-in-out"
+                  :class="{ 'rotate-180': isSectionOpened(section.name) }"
+                  aria-hidden="true"
+                />
+                <span class="truncate">{{ __(section.name) }}</span>
+              </span>
+            </SidebarLabel>
+            <transition
+              enter-active-class="duration-300 ease-in"
+              leave-active-class="duration-300 ease-[cubic-bezier(0, 1, 0.5, 1)]"
+              enter-to-class="max-h-[300px] overflow-hidden"
+              leave-from-class="max-h-[300px] overflow-hidden"
+              enter-from-class="max-h-0 overflow-hidden"
+              leave-to-class="max-h-0 overflow-hidden"
+            >
+              <nav
+                v-show="isSectionOpened(section.name)"
+                class="flex flex-col gap-1"
               >
-                <span class="flex items-center gap-1.5">
-                  <span
-                    class="lucide-chevron-down -ml-0.5 size-4 shrink-0 text-ink-gray-9 transition-transform duration-300 ease-in-out"
-                    :class="{ 'rotate-180': isSectionOpened(section.name) }"
-                    aria-hidden="true"
-                  />
-                  <span class="truncate">{{ __(section.name) }}</span>
-                </span>
-              </SidebarLabel>
-              <transition
-                enter-active-class="duration-300 ease-in"
-                leave-active-class="duration-300 ease-[cubic-bezier(0, 1, 0.5, 1)]"
-                enter-to-class="max-h-[300px] overflow-hidden"
-                leave-from-class="max-h-[300px] overflow-hidden"
-                enter-from-class="max-h-0 overflow-hidden"
-                leave-to-class="max-h-0 overflow-hidden"
-              >
-                <nav
-                  v-show="isSectionOpened(section.name)"
-                  class="flex flex-col gap-1"
-                >
-                  <template v-for="link in section.views" :key="link.key">
-                    <!-- Submenu Item (e.g. Calling with Dial Pad & Call Logs) -->
-                    <template v-if="link.children">
-                      <SidebarItem
-                        :label="__(link.label)"
-                        class="cursor-pointer select-none"
-                        @click="toggleCallingSubmenu"
+                <template v-for="link in section.views" :key="link.key">
+                  <!-- Submenu Item (e.g. Calling with Dial Pad & Call Logs) -->
+                  <template v-if="link.children">
+                    <SidebarItem
+                      :label="__(link.label)"
+                      class="cursor-pointer select-none"
+                      @click="toggleCallingSubmenu"
+                    >
+                      <template #prefix>
+                        <Icon
+                          :icon="link.icon"
+                          class="size-4 text-ink-gray-7"
+                        />
+                      </template>
+                      <span class="flex-1 truncate text-sm leading-tighter">
+                        {{ __(link.label) }}
+                      </span>
+                      <template #suffix>
+                        <span
+                          v-if="!isCollapsed"
+                          class="lucide-chevron-down mr-1 size-3.5 shrink-0 text-ink-gray-6 transition-transform duration-200"
+                          :class="{ 'rotate-180': isCallingOpened }"
+                          aria-hidden="true"
+                        />
+                      </template>
+                    </SidebarItem>
+                    <!-- Submenu Children: Dial Pad and Call Logs -->
+                    <transition
+                      enter-active-class="duration-200 ease-in"
+                      leave-active-class="duration-200 ease-out"
+                      enter-to-class="max-h-[150px] opacity-100"
+                      leave-from-class="max-h-[150px] opacity-100"
+                      enter-from-class="max-h-0 opacity-0 overflow-hidden"
+                      leave-to-class="max-h-0 opacity-0 overflow-hidden"
+                    >
+                      <div
+                        v-show="isCallingOpened || isCollapsed"
+                        class="flex flex-col gap-1 overflow-hidden"
+                        :class="!isCollapsed && 'pl-3'"
                       >
-                        <template #prefix>
-                          <Icon :icon="link.icon" class="size-4 text-ink-gray-7" />
-                        </template>
-                        <span class="flex-1 truncate text-sm leading-tighter">
-                          {{ __(link.label) }}
-                        </span>
-                        <template #suffix>
-                          <span
-                            v-if="!isCollapsed"
-                            class="lucide-chevron-down mr-1 size-3.5 shrink-0 text-ink-gray-6 transition-transform duration-200"
-                            :class="{ 'rotate-180': isCallingOpened }"
-                            aria-hidden="true"
-                          />
-                        </template>
-                      </SidebarItem>
-                      <!-- Submenu Children: Dial Pad and Call Logs -->
-                      <transition
-                        enter-active-class="duration-200 ease-in"
-                        leave-active-class="duration-200 ease-out"
-                        enter-to-class="max-h-[150px] opacity-100"
-                        leave-from-class="max-h-[150px] opacity-100"
-                        enter-from-class="max-h-0 opacity-0 overflow-hidden"
-                        leave-to-class="max-h-0 opacity-0 overflow-hidden"
-                      >
-                        <div
-                          v-show="isCallingOpened || isCollapsed"
-                          class="flex flex-col gap-1 overflow-hidden"
-                          :class="!isCollapsed && 'pl-3'"
+                        <SidebarItem
+                          v-for="sublink in link.children"
+                          :key="sublink.key"
+                          :route="sublink.to"
+                          :label="__(sublink.label)"
+                          :active="activeItem === sublink.key"
+                          @click="selectItem($event, sublink.key)"
                         >
-                          <SidebarItem
-                            v-for="sublink in link.children"
-                            :key="sublink.key"
-                            :route="sublink.to"
-                            :label="__(sublink.label)"
-                            :active="activeItem === sublink.key"
-                            @click="selectItem($event, sublink.key)"
+                          <template #prefix>
+                            <Icon
+                              :icon="sublink.icon"
+                              class="size-4 text-ink-gray-7"
+                            />
+                          </template>
+                          <Tooltip
+                            :text="__(sublink.label)"
+                            side="right"
+                            :hoverDelay="1500"
+                            :disabled="isCollapsed"
                           >
-                            <template #prefix>
-                              <Icon :icon="sublink.icon" class="size-4 text-ink-gray-7" />
-                            </template>
-                            <Tooltip
-                              :text="__(sublink.label)"
-                              side="right"
-                              :hoverDelay="1500"
-                              :disabled="isCollapsed"
-                            >
-                              <span class="truncate text-sm">{{ __(sublink.label) }}</span>
-                            </Tooltip>
-                          </SidebarItem>
-                        </div>
-                      </transition>
-                    </template>
-                    <!-- Normal Sidebar Item -->
-                    <template v-else>
-                      <SidebarItem
-                        :route="link.to"
-                        :label="__(link.label)"
-                        :active="activeItem === link.key"
-                        @click="selectItem($event, link.key)"
-                      >
-                        <template #prefix>
-                          <Icon :icon="link.icon" class="size-4 text-ink-gray-7" />
-                        </template>
-                        <Tooltip
-                          :text="__(link.label)"
-                          side="right"
-                          :hoverDelay="1500"
-                          :disabled="isCollapsed"
-                        >
-                          <span class="truncate text-sm">{{ __(link.label) }}</span>
-                        </Tooltip>
-                      </SidebarItem>
-                    </template>
+                            <span class="truncate text-sm">{{
+                              __(sublink.label)
+                            }}</span>
+                          </Tooltip>
+                        </SidebarItem>
+                      </div>
+                    </transition>
                   </template>
-                </nav>
-              </transition>
-            </div>
+                  <!-- Normal Sidebar Item -->
+                  <template v-else>
+                    <SidebarItem
+                      :route="link.to"
+                      :label="__(link.label)"
+                      :active="activeItem === link.key"
+                      @click="selectItem($event, link.key)"
+                    >
+                      <template #prefix>
+                        <Icon
+                          :icon="link.icon"
+                          class="size-4 text-ink-gray-7"
+                        />
+                      </template>
+                      <Tooltip
+                        :text="__(link.label)"
+                        side="right"
+                        :hoverDelay="1500"
+                        :disabled="isCollapsed"
+                      >
+                        <span class="truncate text-sm">{{
+                          __(link.label)
+                        }}</span>
+                      </Tooltip>
+                    </SidebarItem>
+                  </template>
+                </template>
+              </nav>
+            </transition>
+          </div>
 
           <!-- Custom / Public / Pinned Views -->
           <CollapsibleSection
@@ -303,7 +319,7 @@
         </div>
       </div>
     </Sidebar>
-    <Notifications v-if="!mobile" />
+    <Notifications v-if="!mobile" :isSidebarCollapsed="isSidebarCollapsed" />
   </div>
 
   <template v-if="!mobile">
@@ -611,6 +627,9 @@ function currentRouteKey() {
     Deal: 'Deals',
     Contact: 'Contacts',
     Organization: 'Organizations',
+    BookingDetail: 'Booking Hub',
+    BookingHubSource: 'Booking Hub',
+    CandidateApplicationDetail: 'Booking Hub',
     DataImport: 'Data Imports',
     NewDataImport: 'Data Imports',
   }
@@ -638,7 +657,16 @@ function ensureActiveSectionOpened() {
     }
   }
 
-  const outreachKeys = ['Tasks', 'Call Logs', 'Booking Hub', 'DialPad', 'Calling']
+  const outreachKeys = [
+    'Tasks',
+    'Call Logs',
+    'Booking Hub',
+    'BookingHubSource',
+    'BookingDetail',
+    'CandidateApplicationDetail',
+    'DialPad',
+    'Calling',
+  ]
   if (outreachKeys.includes(name) || outreachKeys.includes(currentKey)) {
     sectionStates.value = {
       ...sectionStates.value,
@@ -646,7 +674,10 @@ function ensureActiveSectionOpened() {
     }
   }
 
-  if (['DialPad', 'Call Logs'].includes(name) || ['DialPad', 'Call Logs'].includes(currentKey)) {
+  if (
+    ['DialPad', 'Call Logs'].includes(name) ||
+    ['DialPad', 'Call Logs'].includes(currentKey)
+  ) {
     isCallingOpened.value = true
   }
 

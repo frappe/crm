@@ -160,6 +160,12 @@ const routes = [
     component: () => import('@/pages/BookingDetail.vue'),
     props: true,
   },
+  {
+    path: '/candidate-applications/:applicationId',
+    name: 'CandidateApplicationDetail',
+    component: () => import('@/pages/CandidateApplicationDetail.vue'),
+    props: true,
+  },
   // one page across these routes, so an import stays open when its URL changes
   // after the first save
   {

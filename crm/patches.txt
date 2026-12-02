@@ -42,3 +42,5 @@ crm.patches.v1_0.seed_default_website_booking_sources
 crm.patches.v1_0.disable_email_account_create_contact
 crm.patches.v1_0.add_sub_status_to_crm_prospect_status_update
 crm.patches.v1_0.migrate_organization_status
+crm.patches.v1_0.add_candidate_application_indexes
+crm.patches.v1_0.configure_workforce_booking_sources
