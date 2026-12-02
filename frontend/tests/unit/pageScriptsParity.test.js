@@ -4,7 +4,10 @@ import parity from '../../../crm/page_scripts/parity_cases.json'
 import schemaJson from '../../../crm/page_scripts/schema.json'
 import { createPage } from '@/pageScripts/core/page'
 import { PageSchema } from '@/pageScripts/core/schema'
-import { compilePageScript } from '@/pageScripts/core/source'
+import {
+  compilePageScript,
+  isPageScriptSource,
+} from '@/pageScripts/core/source'
 import { validateDefinition } from '@/pageScripts/core/validate'
 
 function runtimeCodes({ script, page }) {
@@ -34,6 +37,15 @@ describe('runtime and checker parity', () => {
   for (const testCase of parity.cases) {
     it(testCase.name, () => {
       expect(runtimeCodes(testCase)).toEqual(testCase.codes)
+    })
+  }
+})
+
+describe('detection parity', () => {
+  for (const { name, source, repeat, isPageScript } of parity.detection) {
+    it(name, () => {
+      const prefix = repeat ? repeat[0].repeat(repeat[1]) : ''
+      expect(isPageScriptSource(prefix + source)).toBe(isPageScript)
     })
   }
 })

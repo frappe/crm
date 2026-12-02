@@ -70,10 +70,12 @@ def check(script: str, doctype: str = "CRM Deal", view: str = "Form") -> ScriptC
 
 class TestDetection(IntegrationTestCase):
 	def test_follows_the_frontend_rule(self):
-		self.assertTrue(is_page_script("export default {}"))
-		self.assertTrue(is_page_script("// helper\nconst a = 1\n\nexport default { a }"))
-		self.assertFalse(is_page_script("/* export default {} */ class CRMDeal {}"))
-		self.assertFalse(is_page_script("// export default {}\nclass CRMDeal {}"))
+		"""The detection cases of parity_cases.json, which pageScriptsParity.test.js runs too."""
+		for case in json.loads(read(HERE, "parity_cases.json"))["detection"]:
+			text, times = case.get("repeat", ("", 0))
+			self.assertEqual(
+				is_page_script(text * times + case["source"]), case["isPageScript"], case["name"]
+			)
 		self.assertFalse(is_page_script("function setupForm() {}"))
 		self.assertFalse(is_page_script(None))
 
