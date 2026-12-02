@@ -36,7 +36,7 @@
       <RecordStatus
         v-bind="statusProps"
         part="picker"
-        @setStatus="(status) => saveField('status', status)"
+        @setStatus="setStatus"
         @changed="document.reload()"
       />
       <!-- always here, as in desk v2; Submit waits for it -->
@@ -112,13 +112,8 @@
   >
     <template #status>
       <RecordStatus
-        :meta="meta"
-        :doc="document.doc"
-        :permissions="permissions.data?.permissions || {}"
-        :isDirty="document.isDirty"
-        :isLocked="Boolean(lockReason)"
-        :statuses="statuses"
-        @setStatus="(status) => saveField('status', status)"
+        v-bind="statusProps"
+        @setStatus="setStatus"
         @changed="document.reload()"
       />
     </template>
@@ -272,6 +267,7 @@
 </template>
 
 <script setup>
+import { genericRecordCommands } from '@/components/CommandPalette/genericRecordCommands'
 import CustomActions from '@/components/CustomActions.vue'
 import DataFields from '@/components/Activities/DataFields.vue'
 import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
@@ -302,6 +298,9 @@ import { useRecordSave } from '@/composables/recordSave'
 import { useRecordView } from '@/composables/recordView'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
 import { useScriptsReady } from '@/composables/useScriptsReady'
+import { useCommandPaletteContext } from '@/composables/useCommandPalette'
+import { useRecordStatus } from '@/composables/useRecordStatus'
+import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
@@ -329,6 +328,7 @@ import {
   toLinkedListTab,
 } from '@/utils/pageExtensions'
 import {
+  canSetStatus as getCanSetStatus,
   getPanelQuickActions,
   getPrintViewUrl,
   getRecordTabs,
@@ -338,6 +338,7 @@ import {
   hasEmail,
 } from '@/utils/recordPage'
 import { getDuplicateValues } from '@/utils/recordPagePhone'
+import { applyStatusChange } from '@/utils/recordStatus'
 import {
   Badge,
   Breadcrumbs,
@@ -372,14 +373,17 @@ const { doctype, name } = props
 
 const { doctypeMeta: meta } = getMeta(doctype)
 // the error page says what went wrong; a toast would repeat it
-const { document, permissions, scripts, hasNoScripts } = useDocument(
-  doctype,
-  name,
-  {
-    checkModified: true,
-    toastLoadErrors: false,
-  },
-)
+const {
+  document,
+  assignees,
+  permissions,
+  scripts,
+  hasNoScripts,
+  triggerOnChange,
+} = useDocument(doctype, name, {
+  checkModified: true,
+  toastLoadErrors: false,
+})
 // a record cached from an earlier visit missed saves made since
 if (document.doc && !document.isDirty) document.reload()
 const { lockReason } = useRecordLocks(document, meta, permissions)
@@ -538,6 +542,7 @@ const headerButtons = computed(() => header.value.buttons)
 const statuses = computed(() =>
   document.statuses?.length ? document.statuses : document._statuses || [],
 )
+const recordStatus = useRecordStatus(meta, statuses)
 // a phone shows a script's linkedList sections as tabs instead
 const panelSections = computed(() =>
   mergePanelSections(
@@ -603,13 +608,15 @@ const statusProps = computed(() => ({
   permissions: permissions.data?.permissions || {},
   isDirty: Boolean(document.isDirty),
   isLocked: Boolean(lockReason.value),
-  statuses: statuses.value,
+  statusKind: recordStatus.kind.value,
+  statusOptions: recordStatus.options.value,
 }))
 
 const statusBadge = computed(() =>
   state.value === 'loaded'
     ? getStatusBadge(meta.value, document.doc, {
         isLocked: Boolean(lockReason.value),
+        statusMeta: recordStatus.statusMeta.value,
       })
     : null,
 )
@@ -828,6 +835,60 @@ const { save } = useRecordSave(document, {
 function saveField(fieldname, value) {
   document.doc[fieldname] = value
   document.save.submit()
+}
+
+// a script's status hook runs first, as on a Details change, and may stop it
+async function setStatus(status) {
+  const runHook = (value) => triggerOnChange('status', value)
+  if (await applyStatusChange(document.doc, status, runHook)) {
+    document.save.submit()
+  }
+}
+
+// as the Lead and Deal pages do: the list shows the record as read
+const { markVisited } = useVisitedRecords(doctype)
+const isLoaded = computed(() => state.value === 'loaded')
+watch(
+  isLoaded,
+  (loaded) => {
+    const { track_seen, track_views } = meta.value || {}
+    if (loaded && (track_seen || track_views)) markVisited(name)
+  },
+  { immediate: true },
+)
+
+useCommandPaletteContext(() =>
+  state.value === 'loaded' ? genericRecordCommands(paletteContext()) : [],
+)
+
+function paletteContext() {
+  return {
+    group: __(doctype),
+    doctype,
+    docname: name,
+    assignees,
+    canAssign: Boolean(permissions.data?.permissions?.write),
+    status: {
+      options: recordStatus.options.value,
+      current: document.doc.status,
+      canSet:
+        recordStatus.kind.value === 'status' &&
+        getCanSetStatus(meta.value, Boolean(lockReason.value)),
+      set: setStatus,
+    },
+    tabs: computed(() =>
+      tabs.value.map((tab) => ({
+        ...tab,
+        name: tab.value,
+        label: __(tab.label),
+      })),
+    ),
+    changeTabTo: (tab) => (activeTab.value = tab),
+    quickActions: quickActions.value,
+    runQuickAction,
+    headerButtons: headerButtons.value,
+    menuActions: moreActions.value,
+  }
 }
 
 const router = useRouter()

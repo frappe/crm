@@ -4,6 +4,7 @@
     v-model:confirming="confirming"
     :label="phoneStatus.label"
     :theme="phoneStatus.theme"
+    :color="phoneStatus.color"
     :options="phoneOptions"
     :disabled="kind === 'status' && !canSetStatus"
     :loading="running"
@@ -15,9 +16,13 @@
     align="end"
   >
     <Button
-      :label="doc.status ? __(doc.status) : __('Set status')"
+      :label="currentStatus?.label || doc.status || __('Set status')"
       iconRight="lucide-chevron-down"
-    />
+    >
+      <template v-if="currentDot" #prefix>
+        <IndicatorIcon v-bind="currentDot" />
+      </template>
+    </Button>
   </Dropdown>
 
   <template v-else-if="kind === 'docstatus' && part !== 'picker'">
@@ -63,7 +68,9 @@
 
 <script setup>
 import RecordStatusPhone from '@/components/GenericRecord/phone/RecordStatusPhone.vue'
+import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import { isPhone } from '@/composables/phone'
+import { getStatusDotProps, getStatusIcon } from '@/composables/useRecordStatus'
 import { getMeta } from '@/stores/meta'
 import { createDialog } from '@/utils/dialogs'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
@@ -71,7 +78,6 @@ import {
   canSetStatus as getCanSetStatus,
   getAmendedCopy,
   getDocstatusBadge,
-  getStatusKind,
   getWorkflow,
   getWorkflowStateTheme,
 } from '@/utils/recordPage'
@@ -85,8 +91,10 @@ const props = defineProps({
   permissions: { type: Object, required: true },
   isDirty: { type: Boolean, default: false },
   isLocked: { type: Boolean, default: false },
-  // the status options a script offers, in its order; all of them when empty
-  statuses: { type: Array, default: () => [] },
+  /** useRecordStatus's kind: 'workflow', 'docstatus', 'status' or null. */
+  statusKind: { type: String, default: null },
+  /** useRecordStatus's options: `{ value, label, color }`. */
+  statusOptions: { type: Array, default: () => [] },
   /**
    * A desktop header draws it twice: 'picker' (the status picker or the
    * workflow's actions, left of Save) and 'primary' (Submit, Cancel or Amend,
@@ -99,25 +107,23 @@ const emit = defineEmits(['setStatus', 'changed'])
 
 const router = useRouter()
 
-const kind = computed(() => getStatusKind(props.meta))
+const kind = computed(() => props.statusKind)
 const workflow = computed(() => getWorkflow(props.meta))
 const running = ref(false)
 
-const statusField = computed(() =>
-  props.meta.fields.find((field) => field.fieldname === 'status'),
-)
 const canSetStatus = computed(() => getCanSetStatus(props.meta, props.isLocked))
-const statusOptions = computed(() => {
-  const options = (statusField.value?.options || '').split('\n')
-  // a script's status is a name, or { name } as the docs show it
-  const names = props.statuses.map((status) => status?.name ?? status)
-  return (names.length ? names : options)
-    .filter((status) => status && options.includes(status))
-    .map((status) => ({
-      label: __(status),
-      onClick: () => emit('setStatus', status),
-    }))
-})
+const currentStatus = computed(() =>
+  props.statusOptions.find((option) => option.value === props.doc.status),
+)
+const currentDot = computed(() => getStatusDotProps(currentStatus.value?.color))
+const statusOptions = computed(() =>
+  props.statusOptions.map((option) => ({
+    label: option.label,
+    value: option.value,
+    icon: getStatusIcon(option.color),
+    onClick: () => emit('setStatus', option.value),
+  })),
+)
 
 // cached, so a record seen before draws its actions at once
 const { doctype, name } = props.doc
@@ -167,14 +173,18 @@ const phoneStatus = computed(() => {
     const state = props.doc[workflow.value.workflow_state_field]
     return { label: state || __('No state'), theme: stateTheme.value }
   }
-  return { label: props.doc.status || __('Set status'), theme: 'gray' }
+  return {
+    label: currentStatus.value?.label || props.doc.status || __('Set status'),
+    theme: 'gray',
+    color: currentStatus.value?.color,
+  }
 })
 
 const phoneOptions = computed(() => {
   if (kind.value === 'status') {
     return statusOptions.value.map((option) => ({
       ...option,
-      selected: option.label === __(props.doc.status),
+      selected: option.value === props.doc.status,
     }))
   }
   if (kind.value === 'workflow') return transitionOptions.value

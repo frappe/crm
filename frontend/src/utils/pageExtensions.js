@@ -211,7 +211,7 @@ export function runScriptQuickAction(scriptActions = [], key) {
 }
 
 // a script item's `condition`: none, a value or a function; one that throws is off
-function isConditionMet(item) {
+export function isConditionMet(item) {
   if (item.condition == null) return true
   try {
     return isMet(item.condition)

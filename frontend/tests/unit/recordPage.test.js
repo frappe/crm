@@ -59,6 +59,23 @@ describe('getStatusKind', () => {
     expect(getStatusKind(vendor)).toBe('status')
     expect(getStatusKind({ fields: [] })).toBe(null)
   })
+
+  it('takes a Link status whose doctype gives each status a colour', () => {
+    const deal = {
+      fields: [
+        { fieldname: 'status', fieldtype: 'Link', options: 'CRM Deal Status' },
+      ],
+    }
+    const colored = {
+      name: 'CRM Deal Status',
+      fields: [{ fieldname: 'color' }],
+    }
+    expect(getStatusKind(deal, colored)).toBe('status')
+    // no colours, a meta not loaded yet, or another doctype's meta
+    expect(getStatusKind(deal, { ...colored, fields: [] })).toBe(null)
+    expect(getStatusKind(deal)).toBe(null)
+    expect(getStatusKind(deal, { ...colored, name: 'Other' })).toBe(null)
+  })
 })
 
 describe('getRecordTitle', () => {
@@ -361,6 +378,19 @@ describe('getStatusBadge', () => {
       theme: 'gray',
     })
     expect(getStatusBadge({ fields: [] }, doc)).toBe(null)
+  })
+
+  it('shows a locked Link status once its doctype says it has colours', () => {
+    const meta = {
+      fields: [{ fieldname: 'status', fieldtype: 'Link', options: 'Stage' }],
+    }
+    const statusMeta = { name: 'Stage', fields: [{ fieldname: 'color' }] }
+    const doc = { status: 'Won' }
+    expect(getStatusBadge(meta, doc, { isLocked: true })).toBe(null)
+    expect(getStatusBadge(meta, doc, { isLocked: true, statusMeta })).toEqual({
+      label: 'Won',
+      theme: 'gray',
+    })
   })
 })
 
