@@ -1,5 +1,5 @@
 <template>
-  <div v-if="field.visible" class="field">
+  <div v-if="field.visible" class="field" :data-fieldname="field.fieldname">
     <div
       v-if="
         field.fieldtype != 'Check' &&
@@ -406,6 +406,9 @@
         @click.stop="openExternalUrl(data[field.fieldname])"
       />
     </div>
+    <p v-if="field.error" class="mt-1.5 text-p-sm text-ink-red-4">
+      {{ field.error }}
+    </p>
   </div>
 </template>
 <script setup>

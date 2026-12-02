@@ -762,8 +762,11 @@ const addRow = () => {
 }
 
 const deleteRows = () => {
-  rows.value = rows.value.filter((row) => !selectedRows.has(row.name))
-  triggerOnRowRemove(selectedRows, rows.value)
+  const removed = rows.value.filter((row) => selectedRows.has(row.name))
+  const left = rows.value.filter((row) => !selectedRows.has(row.name))
+  // rows.value reads the parent's old list until the parent updates
+  rows.value = left
+  triggerOnRowRemove(selectedRows, left, removed)
 
   showRowList.value.pop()
   selectedRows.clear()

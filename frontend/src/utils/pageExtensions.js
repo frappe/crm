@@ -178,14 +178,28 @@ function toPanelSection(item, linkedListComponent, docname) {
  * The record's quick actions with a script's `quickActions` (`{ key, label,
  * icon, condition, run }`) after Email, before Comment. An action shows while
  * its `condition` (a value, or a function) holds; one that throws is hidden.
+ * An item with `patch` changes the built-in action of its key instead.
  */
 export function addScriptQuickActions(actions, scriptActions = []) {
-  const shown = (scriptActions || []).filter(
-    (action) => action?.key && isConditionMet(action),
-  )
-  const comment = actions.findIndex((action) => action.key === 'comment')
-  const at = comment === -1 ? actions.length : comment
-  return [...actions.slice(0, at), ...shown, ...actions.slice(at)]
+  const all = (scriptActions || []).filter((action) => action?.key)
+  const patches = all.filter((action) => action.patch)
+  const builtIn = actions
+    .map((action) => patchQuickAction(action, patches))
+    .filter(Boolean)
+  const shown = all.filter((action) => !action.patch && isConditionMet(action))
+  const comment = builtIn.findIndex((action) => action.key === 'comment')
+  const at = comment === -1 ? builtIn.length : comment
+  return [...builtIn.slice(0, at), ...shown, ...builtIn.slice(at)]
+}
+
+// a page script's `patch` item changes the built-in action of its key: hides
+// it, or sets its label or icon
+function patchQuickAction(action, patches) {
+  const patch = patches.find((item) => item.key === action.key)
+  if (!patch) return action
+  if (!isConditionMet(patch)) return null
+  const { label = action.label, icon = action.icon } = patch
+  return { ...action, label, icon }
 }
 
 /** Run the script quick action of `key`; false when no script action has it. */
@@ -283,7 +297,7 @@ function lower(value) {
  * (`items`) with neither, under that heading (or its own label). Entries with
  * one heading share a group; a menu adds its items.
  */
-export function getHeaderActionGroups(actions = []) {
+export function getHeaderActionGroups(actions = [], close = () => {}) {
   const plain = { group: 'Actions', hideLabel: true, options: [] }
   const headed = new Map()
   // a script may leave `false` or `null` in its lists, as `cond && action`
@@ -291,7 +305,7 @@ export function getHeaderActionGroups(actions = []) {
     const items = (action.items || action.options)?.filter(Boolean)
     const heading = getActionHeading(action, items)
     if (!heading) {
-      plain.options.push(toActionOption(action))
+      plain.options.push(toActionOption(action, close))
       continue
     }
     if (!headed.has(heading)) {
@@ -301,7 +315,11 @@ export function getHeaderActionGroups(actions = []) {
         options: [],
       })
     }
-    headed.get(heading).options.push(...(items || [action]).map(toActionOption))
+    headed
+      .get(heading)
+      .options.push(
+        ...(items || [action]).map((item) => toActionOption(item, close)),
+      )
   }
   return [plain, ...headed.values()].filter((group) => group.options.length)
 }
@@ -312,13 +330,22 @@ function getActionHeading(action, items) {
   return (action.group || items) && action.label
 }
 
+/**
+ * The `⋯` menu groups for CustomActions' plain buttons past the first
+ * `visible`, the ones that do not fit in the header. A phone shows no buttons,
+ * so it passes 0 and every button is in the menu.
+ */
+export function getMovedActionGroups(actions, visible, close) {
+  return getHeaderActionGroups(actions.slice(visible), close)
+}
+
 // a header action's onClick gets a close callback, as the desktop's does
-function toActionOption({ label, icon, theme, disabled, onClick }) {
+function toActionOption({ label, icon, theme, disabled, onClick }, close) {
   return {
     label,
     icon: spriteIcon(icon),
     theme,
     disabled,
-    onClick: () => onClick?.(() => {}),
+    onClick: () => onClick?.(close),
   }
 }
