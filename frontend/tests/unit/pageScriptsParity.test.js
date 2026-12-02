@@ -1,0 +1,39 @@
+// The runtime gives the codes in crm/page_scripts/parity_cases.json, the
+// table the server's checker is tested against too.
+import parity from '../../../crm/page_scripts/parity_cases.json'
+import schemaJson from '../../../crm/page_scripts/schema.json'
+import { createPage } from '@/pageScripts/core/page'
+import { PageSchema } from '@/pageScripts/core/schema'
+import { compilePageScript } from '@/pageScripts/core/source'
+import { validateDefinition } from '@/pageScripts/core/validate'
+
+function runtimeCodes({ script, page }) {
+  const problems = []
+  const report = (problem) => problems.push([problem.code, problem.path])
+  let definition
+  try {
+    definition = compilePageScript(script)
+  } catch (error) {
+    if (error instanceof SyntaxError) return [['syntax', '']]
+    throw error
+  }
+  const schema = new PageSchema(schemaJson, { page })
+  validateDefinition(definition, schema, {
+    report,
+    doctype: 'CRM Deal',
+    knownNames: parity.knownNames,
+  })
+  if (typeof definition.onOpen === 'function') {
+    const doc = { status: 'Open', website: 'example.com' }
+    definition.onOpen(createPage({ doc: () => doc }, schema, report))
+  }
+  return problems
+}
+
+describe('runtime and checker parity', () => {
+  for (const testCase of parity.cases) {
+    it(testCase.name, () => {
+      expect(runtimeCodes(testCase)).toEqual(testCase.codes)
+    })
+  }
+})
