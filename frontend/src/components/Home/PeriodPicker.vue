@@ -1,5 +1,5 @@
 <template>
-  <DropdownSheet :options="options" :title="__('Period')">
+  <DropdownSheet :options="options" :title="title || __('Period')">
     <Button
       v-if="button"
       variant="outline"
@@ -24,6 +24,8 @@ import { computed } from 'vue'
 const props = defineProps({
   period: { type: String, default: 'last_month' },
   labels: { type: Object, default: null },
+  /** The sheet's title on a phone; Period when not given. */
+  title: { type: String, default: '' },
   // A picker on its own in a widget header is a button; one inside a sentence stays text
   button: { type: Boolean, default: false },
 })
