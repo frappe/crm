@@ -33,7 +33,7 @@
           />
           <span
             v-if="unreadNotificationsCount"
-            class="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-surface-red-7 px-1 text-2xs font-medium tabular-nums text-ink-white"
+            class="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-surface-red-7 px-1 text-2xs font-medium tabular-nums text-ink-base"
             :aria-label="__('{0} unread', [unreadNotificationsCount])"
           >
             {{ unreadNotificationsCount }}
