@@ -1,4 +1,4 @@
-<!-- Contact rows that never change height: avatar, name, a Primary badge where the link has one, and role. A click opens the contact's card under the row, over the panel; one card at a time. ⋯ (on hover, and while the card is open) opens, sets as primary or removes the contact. -->
+<!-- Contact rows that never change height: avatar, name, a Primary badge where the link has one, and role (52px with a role, 40px without). A click opens the contact's card under the row, over the panel; one card at a time. ⋯ (on hover, and while the card is open) opens, sets as primary or removes the contact. -->
 <template>
   <div class="flex flex-col gap-1">
     <div
@@ -14,12 +14,13 @@
         <template #trigger>
           <button
             type="button"
-            class="flex h-13 w-full items-center gap-3 rounded-5 pl-2 pr-11 text-left"
-            :class="
+            class="flex w-full items-center gap-3 rounded-5 pl-2 pr-11 text-left"
+            :class="[
+              contact.designation ? 'h-13' : 'h-10',
               openName === contact.name
                 ? 'bg-surface-gray-2'
-                : 'group-hover/row:bg-surface-gray-1'
-            "
+                : 'group-hover/row:bg-surface-gray-1',
+            ]"
           >
             <Avatar
               class="!size-7.5 shrink-0"
@@ -61,7 +62,7 @@
         </template>
       </Popover>
       <div
-        class="absolute right-2 top-3 opacity-0 focus-within:opacity-100 group-hover/row:opacity-100"
+        class="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 focus-within:opacity-100 group-hover/row:opacity-100"
         :class="
           (openName === contact.name || menuName === contact.name) &&
           '!opacity-100'

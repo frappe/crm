@@ -273,29 +273,55 @@ describe('getAmendedCopy', () => {
 })
 
 describe('groupConnections', () => {
-  it('groups linked records by doctype, without bookkeeping or doctypes that do not open in CRM', () => {
-    const records = [
-      { reference_doctype: 'Contract', reference_docname: 'C-1', title: 'One' },
-      { reference_doctype: 'Contract', reference_docname: 'C-2', title: 'Two' },
-      { reference_doctype: 'Single Thing', reference_docname: 'S', title: 'S' },
-      // Frappe's own record of a pending workflow action
-      {
-        reference_doctype: 'Workflow Action',
-        reference_docname: 'w1',
-        title: 'w1',
-      },
-    ]
-    const getRoute = (doctype, name) =>
-      doctype === 'Single Thing' ? null : { path: `/x/${name}` }
+  const getRoute = (doctype, name) =>
+    doctype === 'Single Thing' ? null : { path: `/x/${name ?? ''}` }
 
-    const groups = groupConnections(records, getRoute)
+  it('keeps get_connections groups, without bookkeeping or doctypes that do not open in CRM', () => {
+    const groups = groupConnections(
+      [
+        {
+          doctype: 'Contract',
+          records: [
+            { name: 'C-1', title: 'One' },
+            { name: 'C-2', title: 'Two' },
+          ],
+          count: 2400,
+          count_capped: true,
+        },
+        { doctype: 'Single Thing', records: [{ name: 'S' }], count: 1 },
+        // Frappe's own record of a pending workflow action
+        { doctype: 'Workflow Action', records: [{ name: 'w1' }] },
+      ],
+      getRoute,
+    )
 
     expect(groups).toHaveLength(1)
     expect(groups[0].doctype).toBe('Contract')
+    expect(groups[0].count).toBe(2400)
+    expect(groups[0].countCapped).toBe(true)
     expect(groups[0].records.map((r) => r.route.path)).toEqual([
       '/x/C-1',
       '/x/C-2',
     ])
+  })
+
+  it('names each record as the rows and peeks read it', () => {
+    const [group] = groupConnections(
+      [
+        {
+          doctype: 'Contract',
+          records: [{ name: 'C-1', title: 'One' }],
+          count: 1,
+        },
+      ],
+      getRoute,
+    )
+    expect(group.countCapped).toBe(false)
+    expect(group.records[0]).toMatchObject({
+      reference_doctype: 'Contract',
+      reference_docname: 'C-1',
+      title: 'One',
+    })
   })
 })
 

@@ -194,7 +194,7 @@
             class="workflow-add-control nodrag flex items-center"
             @click.stop
           >
-            <span class="w-5 border-t border-outline-gray-3" />
+            <span class="h-px w-5 bg-outline-gray-3" />
             <Combobox
               :options="blockGroups"
               trigger="button"
@@ -508,7 +508,7 @@ function nodeSurface(id, data) {
     return 'border-outline-red-2 bg-surface-elevation-2 shadow-sm'
   if (data.status === 'running') return 'border-outline-gray-5 shadow-md'
   if (data.error) return 'border-outline-red-2 bg-surface-elevation-2 shadow-sm'
-  if (isOn(id)) return 'border-outline-gray-8 shadow-sm'
+  if (isOn(id)) return 'border-outline-gray-8 shadow-sm shadow-surface-base'
   if (data.incomplete)
     return 'border-outline-amber-2 shadow-md hover:border-outline-gray-8'
   return 'border-outline-gray-2 shadow-md hover:border-outline-gray-8'

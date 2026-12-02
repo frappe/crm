@@ -1,10 +1,14 @@
 import {
   ROW_LIMIT,
   getConnectionRows,
+  getCountLabel,
   getNewRecordValues,
   getShownRows,
+  getConnectedCount,
   getPeekRecords,
   getViewAllQuery,
+  isConnectionsSectionShown,
+  withExactCount,
 } from '@/utils/connections'
 import { getListQueryFilters } from '@/utils/genericListView'
 import { describe, expect, it } from 'vitest'
@@ -114,6 +118,49 @@ describe('Connections rows: order, hidden doctypes and the limit', () => {
     const rows = Array.from({ length: 5 }, (_, i) => ({ doctype: `D${i}` }))
     expect(getShownRows(rows)).toEqual({ rows, hiddenCount: 0 })
     expect(getShownRows([])).toEqual({ rows: [], hiddenCount: 0 })
+  })
+})
+
+describe('count labels', () => {
+  const group = (count, countCapped = false) => ({
+    records: [record('D1', '2026')],
+    count,
+    countCapped,
+  })
+
+  it('shows the count, with a + when it stopped at its limit', () => {
+    expect(getCountLabel(group(3))).toBe('3')
+    expect(getCountLabel(group(1000, true))).toBe('1,000+')
+  })
+
+  it('counts the doctypes with records, not the records', () => {
+    expect(getConnectedCount([group(1000, true)])).toBe(1)
+    const empty = { records: [], count: 0 }
+    expect(getConnectedCount([group(2), group(3), empty])).toBe(2)
+  })
+
+  it('takes the exact count once fetched', () => {
+    const row = { doctype: 'CRM Lead', ...group(1000, true) }
+    expect(withExactCount(row, {})).toBe(row)
+    expect(withExactCount(row, { 'CRM Lead': 274176 })).toMatchObject({
+      count: 274176,
+      countCapped: false,
+    })
+  })
+})
+
+describe('isConnectionsSectionShown', () => {
+  it('shows the section while the linked records load', () => {
+    expect(isConnectionsSectionShown(null)).toBe(true)
+  })
+
+  it('hides it when no records link here', () => {
+    expect(isConnectionsSectionShown([])).toBe(false)
+  })
+
+  it('shows it when records link here', () => {
+    const groups = [{ doctype: 'CRM Deal', records: [record('D1', '2026')] }]
+    expect(isConnectionsSectionShown(groups)).toBe(true)
   })
 })
 

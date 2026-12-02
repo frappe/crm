@@ -142,7 +142,7 @@
                 class="border-b-2 pb-2 text-p-sm"
                 :class="
                   activeSettingsTab === tab.name
-                    ? 'border-outline-gray-8 text-ink-gray-8'
+                    ? 'border-ink-gray-8 text-ink-gray-8'
                     : 'border-transparent text-ink-gray-5'
                 "
                 role="tab"
@@ -358,7 +358,7 @@
                     class="flex items-center gap-1 whitespace-nowrap border-b-2 px-0 pb-2 text-p-sm"
                     :class="
                       activeProductSyncLogTab === section.name
-                        ? 'border-outline-gray-8 text-ink-gray-8'
+                        ? 'border-ink-gray-8 text-ink-gray-8'
                         : 'border-transparent text-ink-gray-5'
                     "
                     role="tab"
