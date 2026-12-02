@@ -23,7 +23,7 @@ REPLACED = {
 class AgentApiRules:
 	"""Every whitelisted method in `api_module` follows the agent-first API rules.
 
-	Reads are GET only, writes POST only; `reads_with_post` are reads whose
+	Reads are GET only and marked `read_only`, writes POST only; `reads_with_post` are reads whose
 	arguments do not fit a query string, so they take POST too.
 	"""
 
@@ -60,6 +60,11 @@ class AgentApiRules:
 			else:
 				expected = ("POST",)
 			self.assertEqual(methods, expected, fn.__name__)
+
+	def test_only_reads_are_marked_read_only(self):
+		for fn in whitelisted_functions(self.api_module):
+			is_read = fn.__name__ in self.reads | self.reads_with_post
+			self.assertEqual(getattr(fn, "read_only", False), is_read, fn.__name__)
 
 
 class TestRecordApiRules(AgentApiRules, IntegrationTestCase):

@@ -6,7 +6,7 @@ These rules apply to the whitelisted methods in `crm/api` and to the controller 
 
 1. Give each user task one whitelisted method. That method returns everything the task needs. Keep responses lean: do not send data that only the UI uses.
 
-2. Use plain Frappe names and real type hints. Use `Literal` for enums. Write a docstring that names the return shape. Use `GET` for reads and `POST` for writes.
+2. Use plain Frappe names and real type hints. Use `Literal` for enums. Write a docstring that names the return shape. Use `GET` for reads and `POST` for writes. Mark every read `@frappe.read_only()` as well, so Flow runs it without asking the user.
 
 3. Change a published method only by addition: new optional arguments or new response keys. To rename or remove a method, keep a thin wrapper. The method search skips the wrapper, and the wrapper logs a deprecation one time. Remove the wrapper only in a major version.
 
