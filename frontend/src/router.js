@@ -13,6 +13,7 @@ import {
   setPageRoutes,
 } from '@/utils/doctypeRoutes'
 import { withLayerHash } from '@/utils/layerHash'
+import { useSplitTransition } from '@/utils/splitTransition'
 import {
   SPLIT_VIEW_TYPE,
   getListPageKey,
@@ -396,5 +397,7 @@ router.beforeEach(async (to, from, routerNext) => {
     next()
   }
 })
+
+useSplitTransition(router)
 
 export default router

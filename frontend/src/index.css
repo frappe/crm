@@ -51,3 +51,24 @@
     format('woff2');
   unicode-range: U+20A0-20CF;
 }
+
+/* split view pane <-> record page: the pane grows into the page and back */
+html[data-split-transition] .split-record-surface {
+  view-transition-name: split-record;
+}
+::view-transition-group(split-record) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  overflow: clip;
+}
+::view-transition-old(split-record),
+::view-transition-new(split-record) {
+  width: auto;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+html[data-split-transition]::view-transition-old(root),
+html[data-split-transition]::view-transition-new(root) {
+  animation-duration: 220ms;
+}
