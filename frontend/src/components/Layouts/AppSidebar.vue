@@ -150,6 +150,15 @@
 
         <div class="mt-auto flex flex-col gap-2 pt-2">
           <SidebarNoticeStack v-if="!mobile" :isCollapsed="isCollapsed" />
+          <SidebarItem
+            v-if="canSendFeedback"
+            :label="__('Feedback')"
+            @click="openFeedback"
+          >
+            <template #prefix>
+              <LucideMessageSquare class="size-4 text-ink-gray-7" />
+            </template>
+          </SidebarItem>
           <UserMenu :isCollapsed="isCollapsed" />
         </div>
       </div>
@@ -187,6 +196,7 @@ import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
 import Notifications from '@/components/Notifications.vue'
 import LucideSearch from '~icons/lucide/search'
+import LucideMessageSquare from '~icons/lucide/message-square'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import { hasFlowLauncher } from '@/utils/flowLauncher'
 import { openCommandPalette } from '@/composables/useCommandPalette'
@@ -206,6 +216,8 @@ import {
 } from 'frappe-ui'
 import UserMenu from '@/components/Layouts/UserMenu.vue'
 import SidebarNoticeStack from '@/components/Layouts/SidebarNoticeStack.vue'
+import { useCanSendTrialFeedback } from '@/composables/trialCard'
+import { showTrialFeedbackModal } from '@/composables/modals'
 import SidebarEdge from '@/components/Layouts/SidebarEdge.vue'
 import { useStorage } from '@vueuse/core'
 import { ref, computed, watch } from 'vue'
@@ -225,6 +237,8 @@ const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
 // The mobile drawer pins the sidebar open, so it is never visually collapsed
 // even when the stored rail state says otherwise.
 const isCollapsed = computed(() => isSidebarCollapsed.value && !props.mobile)
+const canSendFeedback = useCanSendTrialFeedback()
+const openFeedback = () => (showTrialFeedbackModal.value = true)
 
 const showFlow = hasFlowLauncher()
 
