@@ -3,13 +3,11 @@ import { availabilityStore } from '@/stores/availability'
 import { sessionStore } from '@/stores/session'
 import { usersStore } from '@/stores/users'
 import { openSettings } from '@/composables/settings'
-import { showTrialFeedbackModal } from '@/composables/modals'
-import { useCanSendTrialFeedback } from '@/composables/trialCard'
 import { useColorScheme } from 'frappe-ui'
 import { computed, h, markRaw } from 'vue'
 
 /**
- * The avatar menu's rows: `account` (My settings, Theme, Availability, Send feedback) and `logout`.
+ * The avatar menu's rows: `account` (My settings, Theme, Availability) and `logout`.
  * The sidebar's Dropdown and the phone's You sheet draw the same rows.
  */
 export function useUserMenu() {
@@ -19,7 +17,6 @@ export function useUserMenu() {
   const availability = availabilityStore()
 
   const user = computed(() => getUser() || {})
-  const canSendFeedback = useCanSendTrialFeedback()
 
   const account = computed(() => [
     {
@@ -29,14 +26,7 @@ export function useUserMenu() {
     },
     themeRow(),
     availabilityRow(),
-    ...(canSendFeedback.value ? [feedbackRow] : []),
   ])
-
-  const feedbackRow = {
-    label: __('Send feedback'),
-    icon: 'lucide-message-square',
-    onClick: () => (showTrialFeedbackModal.value = true),
-  }
 
   const logoutRow = {
     label: __('Log out'),
