@@ -36,10 +36,12 @@ def assignment_changed(doc):
 def after_insert(doc, method):
 	if doc.reference_type in ["CRM Lead", "CRM Deal"] and doc.reference_name and doc.allocated_to:
 		fieldname = "lead_owner" if doc.reference_type == "CRM Lead" else "deal_owner"
-		# Mirror assign_to: the latest assignment owns the record, overriding any prior owner.
-		frappe.db.set_value(
-			doc.reference_type, doc.reference_name, fieldname, doc.allocated_to, update_modified=False
-		)
+		owner = frappe.db.get_value(doc.reference_type, doc.reference_name, fieldname)
+		# A co-assignee must not take ownership; an Assignment Rule routes the record, so it does.
+		if not owner or doc.assignment_rule:
+			frappe.db.set_value(
+				doc.reference_type, doc.reference_name, fieldname, doc.allocated_to, update_modified=False
+			)
 
 	if doc.reference_name and doc.allocated_to and doctype_opens_in_crm(doc.reference_type):
 		notify_assigned_user(doc)
@@ -62,9 +64,9 @@ def clear_owner_on_unassign(doc):
 	if doc.reference_type not in ["CRM Lead", "CRM Deal"]:
 		return
 	fieldname = "lead_owner" if doc.reference_type == "CRM Lead" else "deal_owner"
-	# Mirror assign_to: cancelling an assignment clears the owner. Wrinkle (accepted):
-	# removing one of several manual co-assignees also clears, since owner is single-valued.
-	frappe.db.set_value(doc.reference_type, doc.reference_name, fieldname, None, update_modified=False)
+	owner = frappe.db.get_value(doc.reference_type, doc.reference_name, fieldname)
+	if owner == doc.allocated_to:
+		frappe.db.set_value(doc.reference_type, doc.reference_name, fieldname, None, update_modified=False)
 
 
 def notify_assigned_user(doc, is_cancelled=False):
