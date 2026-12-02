@@ -55,7 +55,7 @@ jobs:
                   restore-keys: |
                       node-modules-${{ runner.os }}-node24-arc-
 
-            # No whatsapp checkout beside CRM: the build clones the whatsapp branch set in
+            # No whatsapp checkout beside CRM: the build uses the pinned release in
             # frontend/whatsapp-ui.js, as the prebuilt assets do.
 
             - name: Install dependencies
