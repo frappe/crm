@@ -113,13 +113,16 @@ export function getResponseState(response) {
   }
 }
 
-/** The client's kanban columns plus any the server lists that it lacks. */
+/** The client's kanban columns reconciled with the server's: drop values it no longer lists, keep hidden ones, add new ones. */
 export function mergeKanbanColumns(own = [], names = []) {
-  const known = new Set(own.map((column) => column.name))
+  const valid = new Set(names)
+  // a column the user hid is kept so it can come back; one whose value was deleted is dropped
+  const kept = own.filter((column) => valid.has(column.name) || column.delete)
+  const known = new Set(kept.map((column) => column.name))
   const added = names
     .filter((name) => !known.has(name))
     .map((name) => ({ name }))
-  return [...own, ...added]
+  return [...kept, ...added]
 }
 
 /** The kanban settings to keep: no counts, and no page length a Load more raised. */
