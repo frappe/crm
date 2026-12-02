@@ -192,9 +192,11 @@ export function getSplitFields(fields = []) {
 }
 
 /** The view types a doctype offers; Kanban needs a Select or Link field. */
-export function getAllowedViews(fields) {
+export function getAllowedViews(fields, { isPhone = false } = {}) {
   const views = ['list', 'group_by']
   if (getSplitFields(fields).length) views.push('kanban')
+  // beside an open record, which a phone has no room for
+  if (!isPhone) views.push('split')
   return views
 }
 

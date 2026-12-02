@@ -163,6 +163,7 @@ describe('generic list view state', () => {
     }
     expect(getExtraFields(meta)).toEqual(['title', 'logo', 'docstatus'])
     expect(getExtraFields({})).toEqual([])
+    expect(getExtraFields({}, 'split')).toEqual(['modified', '_assign'])
   })
 })
 

@@ -1,7 +1,10 @@
 <template>
-  <LayoutHeader v-if="!isPhone">
+  <LayoutHeader v-if="!isPhone" :to="embedded ? '#split-pane-header' : ''">
     <template #left-header>
-      <Breadcrumbs :items="breadcrumbs" />
+      <h1 v-if="embedded" class="truncate text-lg-medium text-ink-gray-9">
+        {{ state === 'loading' ? '' : title }}
+      </h1>
+      <Breadcrumbs v-else :items="breadcrumbs" />
       <Badge
         v-if="statusBadge"
         :label="__(statusBadge.label)"
@@ -10,6 +13,13 @@
       />
     </template>
     <template v-if="state === 'loaded'" #right-header>
+      <Button
+        v-if="embedded"
+        icon="lucide-maximize-2"
+        :label="__('Open full page')"
+        :tooltip="__('Open full page')"
+        :route="fullPageRoute"
+      />
       <component
         :is="item.component"
         v-for="item in headerComponents"
@@ -29,6 +39,14 @@
         @linked="refreshRelated"
       />
       <CustomActions v-if="headerButtons.length" :actions="headerButtons" />
+      <!-- the side panel holds the people; the pane has no side panel -->
+      <AssignTo
+        v-if="embedded && canAssign"
+        v-model="assignees.data"
+        :doctype="doctype"
+        :docname="name"
+        @saved="onAssigned"
+      />
       <Dropdown :options="moreActions" align="end">
         <Button icon="lucide-ellipsis" :label="__('More actions')" />
       </Dropdown>
@@ -131,7 +149,11 @@
       />
     </template>
   </RecordPagePhone>
-  <div v-else-if="state === 'loaded'" class="flex h-full min-h-0 flex-col">
+  <div
+    v-else-if="state === 'loaded'"
+    class="flex h-full min-h-0 flex-col"
+    :class="embedded ? 'flex-1' : 'split-record-surface'"
+  >
     <ConflictBanner
       v-if="document.conflict"
       :meta="meta"
@@ -216,6 +238,7 @@
         />
       </div>
       <RecordPanel
+        v-if="!embedded"
         :doctype="doctype"
         :name="name"
         :meta="meta"
@@ -232,6 +255,7 @@
       </RecordPanel>
     </div>
   </div>
+  <SplitPaneSkeleton v-else-if="state === 'loading' && embedded" />
   <RecordPageSkeleton v-else-if="state === 'loading' && !isPhone" />
   <FilesUploader
     v-model="showFilesUploader"
@@ -267,11 +291,13 @@
     :doctype="doctype"
     :docname="name"
     :title="title !== name ? title : null"
-    :route="getDoctypeRoute(doctype)"
+    :route="embedded ? listRoute : getDoctypeRoute(doctype)"
+    :reload="embedded ? () => emit('changed') : null"
   />
 </template>
 
 <script setup>
+import AssignTo from '@/components/AssignTo.vue'
 import CustomActions from '@/components/CustomActions.vue'
 import DataFields from '@/components/Activities/DataFields.vue'
 import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
@@ -295,11 +321,13 @@ import RecordPanel from '@/components/GenericRecord/RecordPanel.vue'
 import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
+import SplitPaneSkeleton from '@/components/SplitView/SplitPaneSkeleton.vue'
 import { createDocument } from '@/composables/document'
 import { isPhone } from '@/composables/phone'
 import { useHidePhoneBar } from '@/composables/phoneShell'
 import { useRecordSave } from '@/composables/recordSave'
 import { useRecordView } from '@/composables/recordView'
+import { useSplitRecord } from '@/composables/splitRecord'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
 import { useScriptsReady } from '@/composables/useScriptsReady'
 import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
@@ -311,6 +339,7 @@ import { getSettings } from '@/stores/settings'
 import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
+import { viewsStore } from '@/stores/views'
 import { setupCustomizations } from '@/utils'
 import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
@@ -339,6 +368,11 @@ import {
 } from '@/utils/recordPage'
 import { getDuplicateValues } from '@/utils/recordPagePhone'
 import {
+  getSplitCrumb,
+  getSplitRoute,
+  hasLinkedTabCounts,
+} from '@/utils/splitView'
+import {
   Badge,
   Breadcrumbs,
   Dropdown,
@@ -360,19 +394,24 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
   doctype: { type: String, required: true },
   name: { type: String, required: true },
+  // drawn in a split view's pane: no side panel, header in the pane's header
+  embedded: { type: Boolean, default: false },
 })
 
+// the record changed in a way its row in the split view's rail may show
+const emit = defineEmits(['changed'])
+
 // the router remounts the page for another record, so these stay fixed
-const { doctype, name } = props
+const { doctype, name, embedded } = props
 
 const { doctypeMeta: meta } = getMeta(doctype)
 // the error page says what went wrong; a toast would repeat it
-const { document, permissions, scripts, hasNoScripts } = useDocument(
+const { document, permissions, scripts, hasNoScripts, assignees } = useDocument(
   doctype,
   name,
   {
@@ -396,10 +435,30 @@ const state = computed(() => {
 useHidePhoneBar(() => ['loading', 'loaded'].includes(state.value))
 
 const title = computed(() => getRecordTitle(meta.value, document.doc, name))
+const route = useRoute()
+// opened from a split view, the page leads back to it with the record open
+const splitCrumb = computed(() => {
+  const crumb = getSplitCrumb(doctype, name, route.query)
+  if (!crumb) return null
+  const view = getView(route.query.view, route.query.viewType, doctype)
+  return { ...crumb, label: __(view?.label || 'Split') }
+})
 const breadcrumbs = computed(() => [
   { label: getDoctypeLabel(doctype), route: getDoctypeRoute(doctype) },
+  ...(splitCrumb.value ? [splitCrumb.value] : []),
   { label: title.value, route: getDoctypeRoute(doctype, name) },
 ])
+
+const { fullPageRoute, listRoute, onChanged } = useSplitRecord(doctype, name, {
+  document,
+})
+if (embedded) onChanged(() => emit('changed'))
+const canAssign = computed(() => Boolean(permissions.data?.permissions?.write))
+// the assignment shows in the timeline and on the record's rail row
+function onAssigned() {
+  timeline.reload()
+  emit('changed')
+}
 
 const { brand } = getSettings()
 usePageMeta(() => ({ title: title.value, icon: brand.favicon }))
@@ -408,7 +467,8 @@ const sections = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
   cache: ['sidePanelSections', doctype],
   params: { doctype },
-  auto: true,
+  // the side panel's saved layout, which the pane does not draw
+  auto: !embedded,
 })
 
 const { $dialog, $socket } = globalStore()
@@ -441,6 +501,7 @@ const connectionGroups = computed(() => {
 const hasConnectionsSection = computed(
   () =>
     !isPhone.value &&
+    !embedded &&
     isPanelSectionOn(document.panelSections, 'connections') &&
     isConnectionsSectionShown(connectionGroups.value),
 )
@@ -471,10 +532,12 @@ const tabs = computed(() => {
     isPhone: isPhone.value,
     hasConnectionsSection: hasConnectionsSection.value,
   }).map((tab) => ({ ...tab, name: tab.label }))
-  // a phone has no side panel, so its linkedList sections are tabs
-  const panelTabs = isPhone.value
-    ? getPanelLinkedListTabs(document.panelSections, document.tabs)
-    : []
+  // a phone and a split view's pane have no side panel, so its linkedList
+  // sections are tabs
+  const panelTabs =
+    isPhone.value || embedded
+      ? getPanelLinkedListTabs(document.panelSections, document.tabs)
+      : []
   const scriptTabs = [...(document.tabs || []), ...panelTabs].map((tab) =>
     toLinkedListTab(tab, LinkedListTab, name),
   )
@@ -509,6 +572,8 @@ watch(
 
 function getTabCount(tab) {
   if (tab.linkedList) {
+    // asking for the list loads it
+    if (!hasLinkedTabCounts(doctype, embedded)) return undefined
     return getLinkedList(tab.linkedList, name).resource.data?.total
   }
   return tab.type && getTabActivities(tab).length
@@ -655,6 +720,7 @@ const canDuplicate = computed(() =>
   Boolean(permissions.data?.permissions?.create),
 )
 const { isManager } = usersStore()
+const { getView } = viewsStore()
 const showDataFieldsModal = ref(false)
 const showSidePanelModal = ref(false)
 
@@ -764,7 +830,13 @@ function duplicate() {
     (childDoctype) => getMeta(childDoctype).doctypeMeta.value,
   )
   createDocument(doctype, values, null, (created) => {
-    if (created?.name) router.push(getDoctypeRoute(doctype, created.name))
+    if (!created?.name) return
+    if (embedded) emit('changed')
+    router.push(
+      embedded
+        ? getSplitRoute(doctype, created.name, route.query)
+        : getDoctypeRoute(doctype, created.name),
+    )
   })
 }
 

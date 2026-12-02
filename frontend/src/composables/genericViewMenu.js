@@ -5,6 +5,7 @@ import EditIcon from '@/components/Icons/EditIcon.vue'
 import GroupByIcon from '@/components/Icons/GroupByIcon.vue'
 import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
 import ListIcon from '@/components/Icons/ListIcon.vue'
+import SplitIcon from '@/components/Icons/SplitIcon.vue'
 import PinIcon from '@/components/Icons/PinIcon.vue'
 import UnpinIcon from '@/components/Icons/UnpinIcon.vue'
 import { globalStore } from '@/stores/global'
@@ -21,6 +22,7 @@ const VIEW_TYPES = {
   list: { label: 'List', icon: markRaw(ListIcon) },
   group_by: { label: 'Group By', icon: markRaw(GroupByIcon) },
   kanban: { label: 'Kanban', icon: markRaw(KanbanIcon) },
+  split: { label: 'Split', icon: markRaw(SplitIcon) },
 }
 
 /**

@@ -292,7 +292,18 @@ describe('generic views and actions', () => {
   it('offers Kanban only with a Select or Link field', () => {
     expect(getAllowedViews([select])).toContain('kanban')
     expect(getAllowedViews([link])).toContain('kanban')
-    expect(getAllowedViews([data])).toEqual(['list', 'group_by'])
+    expect(getAllowedViews([data])).toEqual(['list', 'group_by', 'split'])
+    expect(getAllowedViews([select])).toEqual([
+      'list',
+      'group_by',
+      'kanban',
+      'split',
+    ])
+    // a split view is desktop-only
+    expect(getAllowedViews([data], { isPhone: true })).toEqual([
+      'list',
+      'group_by',
+    ])
   })
 
   it('picks split fields from Select and Link fields that show', () => {
