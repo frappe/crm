@@ -6,14 +6,15 @@ import hashlib
 import json
 import re
 import secrets
+
 import frappe
 from frappe import _
 from frappe.utils import get_datetime, now_datetime, validate_email_address
 
-
 # ==============================================================================
 # SECURE PUBLIC BOOKING SUBMISSION API
 # ==============================================================================
+
 
 def _get_header(key, default=None):
 	try:
@@ -105,17 +106,11 @@ def create_booking(**kwargs):
 	email = (params.get("email") or "").strip().lower()
 	phone = (params.get("phone") or params.get("mobile") or "").strip()
 	hiring_requirement = (
-		params.get("hiring_requirement")
-		or params.get("hiringModel")
-		or params.get("hiring_model")
-		or ""
+		params.get("hiring_requirement") or params.get("hiringModel") or params.get("hiring_model") or ""
 	).strip()
 	positions = (params.get("positions") or "").strip()
 	skills = (
-		params.get("skills")
-		or params.get("requiredSkills")
-		or params.get("required_skills")
-		or ""
+		params.get("skills") or params.get("requiredSkills") or params.get("required_skills") or ""
 	).strip()
 	message = (params.get("message") or params.get("details") or "").strip()
 	source_website = (params.get("source_website") or params.get("source") or "").strip()
@@ -134,21 +129,12 @@ def create_booking(**kwargs):
 			submission_type = "Book a Call"
 
 	# 1. Retrieve Authentication Credentials & Source ID
-	api_key = (
-		_get_header("X-Booking-API-Key")
-		or _get_header("X-API-Key")
-		or params.get("api_key")
-	)
+	api_key = _get_header("X-Booking-API-Key") or _get_header("X-API-Key") or params.get("api_key")
 	api_secret = (
-		_get_header("X-Booking-API-Secret")
-		or _get_header("X-API-Secret")
-		or params.get("api_secret")
+		_get_header("X-Booking-API-Secret") or _get_header("X-API-Secret") or params.get("api_secret")
 	)
 
-	source_id = (
-		_get_header("X-Booking-Source-ID")
-		or params.get("source_id")
-	)
+	source_id = _get_header("X-Booking-Source-ID") or params.get("source_id")
 
 	# Auto-resolve source_id from origin/website if not explicitly provided
 	if not source_id:
@@ -239,10 +225,10 @@ def create_booking(**kwargs):
 		cleaned_req_domain = clean_domain_string(request_domain)
 		cleaned_source_domain = clean_domain_string(source.domain)
 		is_dev = cleaned_req_domain in ["localhost", "127.0.0.1", "0.0.0.0"]
-		is_workforce_alias = (
-			cleaned_source_domain == "smrikaamworkforce.com"
-			and cleaned_req_domain in ["staffing-service.vercel.app", "smrikaamworkforce.com"]
-		)
+		is_workforce_alias = cleaned_source_domain == "smrikaamworkforce.com" and cleaned_req_domain in [
+			"staffing-service.vercel.app",
+			"smrikaamworkforce.com",
+		]
 		if not is_dev and not is_workforce_alias and cleaned_req_domain != cleaned_source_domain:
 			if not cleaned_req_domain.endswith("." + cleaned_source_domain):
 				_set_status(403)
@@ -338,7 +324,7 @@ def create_booking(**kwargs):
 
 	# Deduplication guard: prevent rapid duplicate form submissions within 30 seconds
 	dedup_hash = hashlib.sha256(
-		f"{source_id}:{submission_type}:{email}:{customer_name}:{company_name}:{hiring_requirement}".encode("utf-8")
+		f"{source_id}:{submission_type}:{email}:{customer_name}:{company_name}:{hiring_requirement}".encode()
 	).hexdigest()
 	dedup_key = f"booking_dedup_{dedup_hash}"
 	if cache.get_value(dedup_key):
@@ -346,7 +332,9 @@ def create_booking(**kwargs):
 		return {
 			"status": "error",
 			"error_code": "DUPLICATE_SUBMISSION",
-			"message": _("A duplicate enquiry was recently received. Please allow a few moments before resubmitting."),
+			"message": _(
+				"A duplicate enquiry was recently received. Please allow a few moments before resubmitting."
+			),
 			"booking_reference": booking_ref,
 		}
 	cache.set_value(dedup_key, 1, expires_in_sec=30)
@@ -439,6 +427,7 @@ def create_booking(**kwargs):
 # BOOKING HUB DASHBOARD & SUMMARY APIS (AUTHORIZED CRM USERS)
 # ==============================================================================
 
+
 @frappe.whitelist()
 def get_booking_hub_summary():
 	"""
@@ -448,9 +437,7 @@ def get_booking_hub_summary():
 	book_a_call_filter = {"submission_type": "Book a Call"}
 
 	total_bookings = frappe.db.count("Website Booking", book_a_call_filter)
-	new_bookings = frappe.db.count(
-		"Website Booking", {**book_a_call_filter, "booking_status": "New"}
-	)
+	new_bookings = frappe.db.count("Website Booking", {**book_a_call_filter, "booking_status": "New"})
 	upcoming_appointments = frappe.db.count(
 		"Website Booking",
 		{
@@ -546,9 +533,7 @@ def get_talent_enquiries_summary():
 	enquiry_filter = {"submission_type": "Talent Shortlist Enquiry"}
 
 	total_enquiries = frappe.db.count("Website Booking", enquiry_filter)
-	new_enquiries = frappe.db.count(
-		"Website Booking", {**enquiry_filter, "booking_status": "New"}
-	)
+	new_enquiries = frappe.db.count("Website Booking", {**enquiry_filter, "booking_status": "New"})
 	in_progress_enquiries = frappe.db.count(
 		"Website Booking",
 		{
@@ -782,6 +767,7 @@ def get_booking_detail(booking_id: str | None = None, booking_reference: str | N
 # BOOKING ACTIONS (STATUS, RESCHEDULE, ASSIGNMENT, NOTES)
 # ==============================================================================
 
+
 @frappe.whitelist()
 def update_booking_status(
 	booking_id: str | None = None,
@@ -927,9 +913,7 @@ def add_booking_note(
 	formatted_note = f"[{now_datetime().strftime('%Y-%m-%d %H:%M')} by {user_label}]:\n{note.strip()}"
 
 	booking.internal_notes = (
-		f"{booking.internal_notes}\n\n{formatted_note}"
-		if booking.internal_notes
-		else formatted_note
+		f"{booking.internal_notes}\n\n{formatted_note}" if booking.internal_notes else formatted_note
 	)
 	booking.save()
 
@@ -947,6 +931,7 @@ def add_booking_note(
 # ==============================================================================
 # SOURCE MANAGEMENT APIS (ADMINISTRATOR)
 # ==============================================================================
+
 
 @frappe.whitelist()
 def add_source(
@@ -973,7 +958,9 @@ def add_source(
 
 	cleaned_domain = clean_domain_string(domain)
 	if not is_valid_domain(cleaned_domain):
-		frappe.throw(_("Invalid domain format: {0}. Please enter a valid domain like example.com.").format(domain))
+		frappe.throw(
+			_("Invalid domain format: {0}. Please enter a valid domain like example.com.").format(domain)
+		)
 
 	# Duplicate domain check
 	existing_domain = frappe.db.get_value("Website Booking Source", {"domain": cleaned_domain}, "name")
@@ -1195,6 +1182,7 @@ def toggle_source_status(source_id: str, is_active: int | bool):
 # HELPER FUNCTIONS
 # ==============================================================================
 
+
 def clean_domain_string(domain_str: str) -> str:
 	if not domain_str:
 		return ""
@@ -1283,9 +1271,7 @@ def send_booking_email_notification(booking_doc, source_doc=None):
 		phone = (getattr(booking_doc, "phone", None) or "").strip() or "Not provided"
 		company_name = (getattr(booking_doc, "company_name", None) or "").strip() or "Not provided"
 		booking_ref = (
-			getattr(booking_doc, "booking_reference", None)
-			or getattr(booking_doc, "name", None)
-			or "N/A"
+			getattr(booking_doc, "booking_reference", None) or getattr(booking_doc, "name", None) or "N/A"
 		)
 
 		source_name = getattr(booking_doc, "source_name", None)
@@ -1293,12 +1279,18 @@ def send_booking_email_notification(booking_doc, source_doc=None):
 			source_name = getattr(source_doc, "source_name", None)
 		if not source_name and getattr(booking_doc, "source", None):
 			source_name = frappe.db.get_value("Website Booking Source", booking_doc.source, "source_name")
-		source_name = source_name or ("Smrikaam Workforce" if submission_type == "Talent Shortlist Enquiry" else "Website")
+		source_name = source_name or (
+			"Smrikaam Workforce" if submission_type == "Talent Shortlist Enquiry" else "Website"
+		)
 
 		source_website = (
 			getattr(booking_doc, "source_website", None)
 			or getattr(booking_doc, "page_url", None)
-			or ("https://www.smrikaamworkforce.com/" if submission_type == "Talent Shortlist Enquiry" else "https://smrikaam.com/")
+			or (
+				"https://www.smrikaamworkforce.com/"
+				if submission_type == "Talent Shortlist Enquiry"
+				else "https://smrikaam.com/"
+			)
 		)
 		page_url = (getattr(booking_doc, "page_url", None) or "").strip()
 		message = (getattr(booking_doc, "message", None) or "").strip() or "No message provided."
@@ -1424,10 +1416,14 @@ def send_booking_email_notification(booking_doc, source_doc=None):
 			else:
 				formatted_date = "Not specified"
 
-			appointment_time = (getattr(booking_doc, "appointment_time", None) or "").strip() or "Not specified"
+			appointment_time = (
+				getattr(booking_doc, "appointment_time", None) or ""
+			).strip() or "Not specified"
 			timezone_str = (getattr(booking_doc, "timezone", None) or "UTC").strip()
 			preferred_datetime = f"{formatted_date} at {appointment_time} ({timezone_str})"
-			interested_service = (getattr(booking_doc, "interested_service", None) or "").strip() or "General Inquiry"
+			interested_service = (
+				getattr(booking_doc, "interested_service", None) or ""
+			).strip() or "General Inquiry"
 
 			# Construct Responsive HTML Email Content for Book a Call
 			html_message = f"""
@@ -1560,9 +1556,7 @@ def send_booking_notification(booking_doc, source_doc):
 
 	sub_type = getattr(booking_doc, "submission_type", None) or "Book a Call"
 	src_name = (
-		getattr(source_doc, "source_name", None)
-		or getattr(booking_doc, "source_name", None)
-		or "Website"
+		getattr(source_doc, "source_name", None) or getattr(booking_doc, "source_name", None) or "Website"
 	)
 
 	if sub_type == "Talent Shortlist Enquiry":

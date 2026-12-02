@@ -21,6 +21,11 @@ mkdir ~/frappe-bench/sites/test_site
 
 cp -r "${GITHUB_WORKSPACE}/.github/helper/site_config.json" ~/frappe-bench/sites/test_site/site_config.json
 
+# Ubuntu 26.04 mariadb-client enforces TLS by default, while CI mariadb:10.6 has SSL disabled.
+# Write ~/.my.cnf on the CI runner so subprocesses spawned by Frappe (bench reinstall / DbManager) also skip SSL.
+printf '[client]\nskip-ssl\n' > ~/.my.cnf
+chmod 600 ~/.my.cnf
+
 mariadb --skip-ssl --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
 mariadb --skip-ssl --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
 

@@ -6,7 +6,6 @@ import zipfile
 from unittest.mock import patch
 
 import frappe
-from crm.tests import CRMTestCase as FrappeTestCase
 from crm.api.candidate_application import (
 	MAX_RESUME_SIZE_BYTES,
 	download_resume,
@@ -15,6 +14,7 @@ from crm.api.candidate_application import (
 	submit_application,
 	update_application_status,
 )
+from crm.tests import CRMTestCase as FrappeTestCase
 
 
 def _make_pdf_bytes(size=1024):

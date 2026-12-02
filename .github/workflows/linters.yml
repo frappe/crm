@@ -53,13 +53,13 @@ jobs:
 
             - name: Install frontend dependencies
               if: success() || failure()
-              run: cd frontend && yarn install
+              run: cd frontend && yarn install --frozen-lockfile
 
             - name: Run Pre-commit
               if: success() || failure()
               uses: pre-commit/action@v3.0.1
               with:
-                  extra_args: --all-files
+                  extra_args: ${{ github.event_name == 'pull_request' && format('--from-ref {0} --to-ref {1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '--all-files' }}
 
     python-checks:
         name: Semgrep & Dependency Audit

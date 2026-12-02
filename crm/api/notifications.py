@@ -18,7 +18,9 @@ def get_notifications():
 	notifications = query.run(as_dict=True)
 
 	booking_names = [
-		n.reference_name for n in notifications if n.reference_doctype == "Website Booking" and n.reference_name
+		n.reference_name
+		for n in notifications
+		if n.reference_doctype == "Website Booking" and n.reference_name
 	]
 	booking_types = {}
 	if booking_names:

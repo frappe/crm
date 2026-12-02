@@ -81,6 +81,7 @@ def run_tests():
 	# Temporarily set a known secret on Smrikaam for testing submissions
 	test_secret = "sec_test_secret_for_smrikaam_integration_99"
 	import hashlib
+
 	smrikaam.api_secret_hash = hashlib.sha256(test_secret.encode()).hexdigest()
 	smrikaam.is_active = 1
 	smrikaam.save(ignore_permissions=True)
@@ -250,7 +251,7 @@ def run_tests():
 	try:
 		add_source(source_name="Duplicate Portal", domain=test_portal_domain)
 		raise AssertionError("Should reject duplicate domain")
-	except Exception as e:
+	except Exception:
 		print("✓ Rejected duplicate domain registration")
 
 	# Test connection
@@ -418,6 +419,7 @@ def run_tests():
 
 	# 8l. Browser Request with Origin (CORS & Guest Verification)
 	from unittest.mock import MagicMock
+
 	mock_req = MagicMock()
 	mock_req.method = "POST"
 	mock_req.headers = {"Origin": "http://127.0.0.1:5173"}

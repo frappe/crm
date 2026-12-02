@@ -13,6 +13,7 @@ class WebsiteBooking(Document):
 	def send_email_notification(self):
 		try:
 			from crm.api.booking_hub import send_booking_email_notification
+
 			send_booking_email_notification(self)
 		except Exception:
 			frappe.log_error("Failed to trigger booking email notification in after_insert", "Booking Hub")

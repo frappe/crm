@@ -9,12 +9,10 @@ import re
 import zipfile
 
 import frappe
+from crm.api.booking_hub import clean_domain_string
 from frappe import _
 from frappe.utils import now_datetime, validate_email_address
 from frappe.utils.file_manager import save_file
-
-from crm.api.booking_hub import clean_domain_string
-
 
 MAX_RESUME_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 ALLOWED_RESUME_EXTENSIONS = {".pdf", ".doc", ".docx"}
@@ -259,23 +257,17 @@ def submit_application(**kwargs):
 	).strip()
 	email = (params.get("email") or "").strip().lower()
 	phone = (params.get("phone") or params.get("mobile") or "").strip()
-	current_location = (
-		params.get("current_location") or params.get("currentLocation") or ""
-	).strip()
+	current_location = (params.get("current_location") or params.get("currentLocation") or "").strip()
 	preferred_job_function = (
 		params.get("preferred_job_function") or params.get("preferredJobFunction") or ""
 	).strip()
-	preferred_industry = (
-		params.get("preferred_industry") or params.get("preferredIndustry") or ""
-	).strip()
+	preferred_industry = (params.get("preferred_industry") or params.get("preferredIndustry") or "").strip()
 	experience = (params.get("experience") or "").strip()
 	additional_information = (
 		params.get("additional_information") or params.get("additionalInformation") or ""
 	).strip()
 	source_website = (
-		params.get("source_website")
-		or params.get("sourceWebsite")
-		or "https://www.smrikaamworkforce.com/"
+		params.get("source_website") or params.get("sourceWebsite") or "https://www.smrikaamworkforce.com/"
 	).strip()
 
 	# Validate mandatory text fields
@@ -339,7 +331,7 @@ def submit_application(**kwargs):
 
 	# Duplicate submission protection (30-second hash window + recent DB check)
 	dedup_hash = hashlib.sha256(
-		f"{email}:{phone}:{preferred_job_function}:{safe_filename}".encode("utf-8")
+		f"{email}:{phone}:{preferred_job_function}:{safe_filename}".encode()
 	).hexdigest()
 	dedup_key = f"cand_app_dedup_{dedup_hash}"
 	if cache.get_value(dedup_key):
@@ -366,9 +358,7 @@ def submit_application(**kwargs):
 		return {
 			"status": "error",
 			"error_code": "DUPLICATE_SUBMISSION",
-			"message": _(
-				"An application with this email and job function was just submitted."
-			),
+			"message": _("An application with this email and job function was just submitted."),
 			"application_id": existing_recent,
 		}
 
@@ -414,9 +404,7 @@ def submit_application(**kwargs):
 				pass
 		if app_doc and getattr(app_doc, "name", None):
 			try:
-				frappe.delete_doc(
-					"Candidate Application", app_doc.name, ignore_permissions=True, force=True
-				)
+				frappe.delete_doc("Candidate Application", app_doc.name, ignore_permissions=True, force=True)
 			except Exception:
 				pass
 		frappe.log_error(
@@ -463,15 +451,11 @@ def send_candidate_application_notification(app_doc):
 			fields=["parent as user"],
 			distinct=True,
 		)
-		recipient_users = {
-			r["user"] for r in recipients if r["user"] not in ["Administrator", "Guest"]
-		}
+		recipient_users = {r["user"] for r in recipients if r["user"] not in ["Administrator", "Guest"]}
 		if not recipient_users:
 			recipient_users = {"Administrator"}
 
-		notification_text = _(
-			"New Candidate Application <b>{0}</b> from <b>{1}</b> for <b>{2}</b>"
-		).format(
+		notification_text = _("New Candidate Application <b>{0}</b> from <b>{1}</b> for <b>{2}</b>").format(
 			frappe.utils.escape_html(app_doc.name),
 			frappe.utils.escape_html(app_doc.applicant_name),
 			frappe.utils.escape_html(app_doc.preferred_job_function),
