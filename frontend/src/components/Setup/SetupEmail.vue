@@ -465,9 +465,8 @@ if (returned?.result === 'connected') {
   markConnected(SIGN_IN_SERVICES[returned.provider], returned.mailbox)
 } else if (returned?.result) {
   capture('setup_email_failed', {
-    provider: SIGN_IN_SERVICES[returned.provider] || returned.provider || '',
+    provider: SIGN_IN_SERVICES[returned.provider] || '',
     stage: 'sign_in_return',
-    exc_type: '',
     reason: String(returned.result).slice(0, 64),
   })
   error.value = oauthMessage(returned.result, returned.provider)
