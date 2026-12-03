@@ -11,10 +11,10 @@
       <div
         v-for="index in SKELETON_ROWS"
         :key="index"
-        class="flex h-15 items-center gap-2.5 border-b border-outline-gray-1 px-3"
+        class="flex h-[72px] items-center gap-3 border-b border-outline-gray-1 px-3"
       >
         <Skeleton v-if="avatar" class="size-7 shrink-0 rounded-full" />
-        <div class="flex min-w-0 flex-1 flex-col gap-2">
+        <div class="flex min-w-0 flex-1 flex-col gap-3">
           <Skeleton
             class="h-3 rounded-1"
             :class="index % 2 ? 'w-1/2' : 'w-2/3'"
@@ -24,7 +24,7 @@
             :class="index % 3 ? 'w-3/4' : 'w-1/2'"
           />
         </div>
-        <Skeleton class="h-3 w-12 shrink-0 self-start rounded-1 mt-3.5" />
+        <Skeleton class="h-3 w-12 shrink-0 self-start rounded-1 mt-[18px]" />
       </div>
     </div>
     <nav
