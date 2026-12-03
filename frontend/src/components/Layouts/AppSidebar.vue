@@ -150,6 +150,15 @@
 
         <div class="mt-auto flex flex-col gap-2 pt-2">
           <SidebarNoticeStack v-if="!mobile" :isCollapsed="isCollapsed" />
+          <SidebarItem
+            v-if="canSendFeedback"
+            :label="__('Feedback')"
+            @click="openFeedback"
+          >
+            <template #prefix>
+              <LucideMessageSquare class="size-4 text-ink-gray-7" />
+            </template>
+          </SidebarItem>
           <UserMenu :isCollapsed="isCollapsed" />
         </div>
       </div>
@@ -171,22 +180,15 @@
 <script setup>
 import CollapsibleSection from '@/components/CollapsibleSection.vue'
 import Icon from '@/components/Icon.vue'
-import PinIcon from '@/components/Icons/PinIcon.vue'
 import UserDropdown from '@/components/UserDropdown.vue'
-import { viewRoute } from '@/utils/landingPage'
-import { doctypeLinkKey, getSidebarLayout } from '@/utils/navigation'
+import { doctypeLinkKey, getSidebarSections } from '@/utils/navigation'
 import { getDoctypeFromSlug } from '@/utils/doctypeRoutes'
 import { sidebarItems } from '@/stores/sidebar'
 import CustomizeSidebarDialog from '@/components/CustomizeSidebar/CustomizeSidebarDialog.vue'
-import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
-import DealsIcon from '@/components/Icons/DealsIcon.vue'
-import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
-import NoteIcon from '@/components/Icons/NoteIcon.vue'
-import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
-import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
 import Notifications from '@/components/Notifications.vue'
 import LucideSearch from '~icons/lucide/search'
+import LucideMessageSquare from '~icons/lucide/message-square'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import { hasFlowLauncher } from '@/utils/flowLauncher'
 import { openCommandPalette } from '@/composables/useCommandPalette'
@@ -206,6 +208,8 @@ import {
 } from 'frappe-ui'
 import UserMenu from '@/components/Layouts/UserMenu.vue'
 import SidebarNoticeStack from '@/components/Layouts/SidebarNoticeStack.vue'
+import { useCanSendTrialFeedback } from '@/composables/trialCard'
+import { showTrialFeedbackModal } from '@/composables/modals'
 import SidebarEdge from '@/components/Layouts/SidebarEdge.vue'
 import { useStorage } from '@vueuse/core'
 import { ref, computed, watch } from 'vue'
@@ -217,7 +221,7 @@ const props = defineProps({
 
 const route = useRoute()
 
-const { getPinnedViews, getPublicViews, getView } = viewsStore()
+const views = viewsStore()
 const { toggle: toggleNotificationPanel } = notificationsStore()
 
 const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
@@ -225,74 +229,14 @@ const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
 // The mobile drawer pins the sidebar open, so it is never visually collapsed
 // even when the stored rail state says otherwise.
 const isCollapsed = computed(() => isSidebarCollapsed.value && !props.mobile)
+const canSendFeedback = useCanSendTrialFeedback()
+const openFeedback = () => (showTrialFeedbackModal.value = true)
 
 const showFlow = hasFlowLauncher()
 
-// The main list, then each section that has something in it. Public Views and
-// Pinned Views fill themselves from saved views.
-const allViews = computed(() => {
-  const { main, sections } = getSidebarLayout(sidebarItems.value, {
-    mobile: props.mobile,
-    getView,
-  })
-  const filledFrom = {
-    public_views: () => parseView(getPublicViews()),
-    pinned_views: () => parseView(getPinnedViews()),
-  }
-  return [
-    {
-      key: 'main',
-      name: 'All Views',
-      hideLabel: true,
-      opened: true,
-      collapsible: true,
-      views: main,
-    },
-    ...sections.map((section) => ({
-      key: section.key,
-      name: section.label,
-      opened: section.opened,
-      collapsible: section.collapsible,
-      views: section.fillsFrom
-        ? filledFrom[section.fillsFrom]()
-        : section.links,
-    })),
-  ].filter((section) => section.views.length)
-})
-
-function parseView(views) {
-  return views
-    .filter((view) => viewRoute(view))
-    .map((view) => {
-      return {
-        label: view.label,
-        icon: getIcon(view.route_name, view.icon),
-        key: view.name,
-        to: viewRoute(view),
-      }
-    })
-}
-
-function getIcon(routeName, icon) {
-  if (icon) return icon
-
-  switch (routeName) {
-    case 'Leads':
-      return LeadsIcon
-    case 'Deals':
-      return DealsIcon
-    case 'Contacts':
-      return ContactsIcon
-    case 'Organizations':
-      return OrganizationsIcon
-    case 'Notes':
-      return NoteIcon
-    case 'Call Logs':
-      return PhoneIcon
-    default:
-      return PinIcon
-  }
-}
+const allViews = computed(() =>
+  getSidebarSections(sidebarItems.value, views, { mobile: props.mobile }),
+)
 
 // A saved view's key is its name; a built-in page's its route name, and a
 // DocType row's the key `getSidebarLayout` gives it.

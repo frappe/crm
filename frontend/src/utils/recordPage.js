@@ -117,13 +117,15 @@ export function hasEmail(meta) {
  * holds the comments; a phone opens Details as a sheet and keeps its Comments
  * tab. Emails only for a doctype that takes email; Tasks and Notes only when
  * the doctype's controller adds those rows to its timeline; Connections only
- * when records that open in CRM link here.
+ * when records that open in CRM link here and the side panel has no
+ * Connections section.
  */
 export function getRecordTabs({
   meta,
   activities = [],
   connections = [],
   isPhone = false,
+  hasConnectionsSection = false,
 }) {
   const has = (type) => activities.some((row) => row.type === type)
   const details = {
@@ -164,11 +166,12 @@ export function getRecordTabs({
       label: 'Attachments',
       iconLeft: 'lucide-paperclip',
     },
-    connections.length && {
-      value: 'connections',
-      label: 'Connections',
-      iconLeft: 'lucide-link',
-    },
+    connections.length &&
+      !hasConnectionsSection && {
+        value: 'connections',
+        label: 'Connections',
+        iconLeft: 'lucide-link',
+      },
   ].filter(Boolean)
 }
 
@@ -211,7 +214,7 @@ export function getPrintViewUrl(doctype, name) {
 
 // Records that point here by a dynamic link only for Frappe's or CRM's own
 // bookkeeping, or that another tab already shows: never a Connection.
-const NOT_CONNECTIONS = [
+export const NOT_CONNECTIONS = [
   'Access Log',
   'Activity Log',
   'Comment',
@@ -231,21 +234,28 @@ const NOT_CONNECTIONS = [
 ]
 
 /**
- * crm.api.record.get_linked_records rows grouped by doctype, each with its
- * route; bookkeeping records and records of a doctype that does not open in
- * CRM are left out.
+ * crm.api.record.get_connections groups, each record with its doctype, name
+ * as `reference_docname` and route; bookkeeping doctypes and doctypes that do
+ * not open in CRM are left out. `count` may pass the records it holds, and
+ * `countCapped` says the count stopped at its limit.
  */
-export function groupConnections(records, getRoute) {
-  const groups = new Map()
-  for (const record of records) {
-    if (NOT_CONNECTIONS.includes(record.reference_doctype)) continue
-    const route = getRoute(record.reference_doctype, record.reference_docname)
-    if (!route) continue
-    const doctype = record.reference_doctype
-    if (!groups.has(doctype)) groups.set(doctype, { doctype, records: [] })
-    groups.get(doctype).records.push({ ...record, route })
-  }
-  return [...groups.values()]
+export function groupConnections(groups, getRoute) {
+  return groups
+    .filter(
+      (group) =>
+        !NOT_CONNECTIONS.includes(group.doctype) && getRoute(group.doctype),
+    )
+    .map((group) => ({
+      doctype: group.doctype,
+      count: group.count,
+      countCapped: Boolean(group.count_capped),
+      records: group.records.map((record) => ({
+        ...record,
+        reference_doctype: group.doctype,
+        reference_docname: record.name,
+        route: getRoute(group.doctype, record.name),
+      })),
+    }))
 }
 
 /**

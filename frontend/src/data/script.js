@@ -6,13 +6,21 @@ import { defineSettings, getSettingStores } from '@/data/scriptSettings'
 import { getClassNames, createDocProxy } from '@/utils/scriptHelpers'
 import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
 import { scriptToast } from '@/utils/scriptToast'
+import { isSetupListScript } from '@/utils'
+import {
+  isPageScriptModule,
+  isPageScriptSource,
+  setupPageScripts,
+} from '@/pageScripts'
+import { isSiteScriptRow, warnOldFormat } from '@/pageScripts/problems'
 import { call, createListResource, toast } from 'frappe-ui'
-import { h, reactive, readonly } from 'vue'
+import { computed, h, reactive, readonly, shallowReactive } from 'vue'
 import router from '@/router'
 
 const doctypeScripts = reactive({})
 const fileScriptModules = import.meta.glob('../doctypes/*/*.{js,ts}')
-const fileScriptCache = {}
+// reactive, so hasNoPageScripts updates once a bundled file is loaded
+const fileScriptCache = shallowReactive({})
 // the bundled file each CRM Form Script view runs, as desk v2 names them
 const FILE_NAMES = { Form: 'record', List: 'list' }
 
@@ -43,13 +51,28 @@ export function getFileScriptLoader(modules, doctype, view) {
   return modules[`${base}.js`] || modules[`${base}.ts`] || null
 }
 
+/**
+ * Warn once for each setupList script in `sources` (a list API's
+ * `list_script`: one source or a list), unless its row is loaded and is not
+ * the site's own. The API gives the sources only, so the rows are found in
+ * the doctype's List rows, when they are loaded; this makes no request.
+ */
+export function warnOldListScripts(doctype, sources) {
+  const rows = Object.values(doctypeScripts[`${doctype}:List`] || {})
+  for (const source of [].concat(sources || []).filter(isSetupListScript)) {
+    const row = rows.find((item) => item.script === source)
+    if (!row) warnOldFormat(source.slice(0, 40), 'setupList')
+    else if (isSiteScriptRow(row)) warnOldFormat(row.name, 'setupList')
+  }
+}
+
 export function getScript(doctype, view = 'Form') {
   // Form and List rows of one doctype are separate scripts
   const scriptsKey = `${doctype}:${view}`
   const scripts = createListResource({
     doctype: 'CRM Form Script',
     cache: ['Form Scripts', doctype, view],
-    fields: ['name', 'dt', 'view', 'script'],
+    fields: ['name', 'dt', 'view', 'script', 'is_standard'],
     filters: { view, dt: doctype, enabled: 1 },
     onSuccess: (_scripts) => {
       for (let script of _scripts) {
@@ -70,6 +93,25 @@ export function getScript(doctype, view = 'Form') {
   if (!doctypeScripts[scriptsKey] && !scripts.loading) {
     scripts.fetch()
   }
+
+  // known as soon as the list is read from IndexedDB, before it refreshes
+  const hasNoScripts = computed(
+    () =>
+      !getFileScriptLoader(fileScriptModules, doctype, view) &&
+      Array.isArray(scripts.data) &&
+      !scripts.data.length,
+  )
+
+  // a page that waits only for page scripts: old-format scripts draw late, as before
+  const hasNoPageScripts = computed(() => {
+    if (!Array.isArray(scripts.data)) return false
+    const key = `${doctype}:${view}`
+    const hasFileScript = Boolean(
+      getFileScriptLoader(fileScriptModules, doctype, view),
+    )
+    if (hasFileScript && !(key in fileScriptCache)) return false
+    return !hasPageScript(fileScriptCache[key], scripts.data)
+  })
 
   async function setupScript(document, helpers = {}) {
     const [fileModule] = await Promise.all([
@@ -102,12 +144,41 @@ export function getScript(doctype, view = 'Form') {
 
     if (!hasFileScript && !hasDbScripts) return null
 
-    return setupMultipleFormControllers(
+    // a page script never runs as a class, nor a class as a page script
+    const { classScripts, pageScripts } = splitScripts(fileModule, scriptDefs)
+    const controllers = setupMultipleFormControllers(
       fileModule,
-      scriptDefs,
+      classScripts,
       document,
       helpers,
     )
+    const pageControllers = await setupPageScripts(
+      doctype,
+      view,
+      document,
+      pageScripts,
+    )
+    return [...controllers, ...pageControllers]
+  }
+
+  function splitScripts(fileModule, scriptDefs = {}) {
+    const classScripts = {}
+    const pageScripts = []
+    if (isPageScriptModule(fileModule)) {
+      const slug = doctype.toLowerCase().replaceAll(' ', '_')
+      pageScripts.push({
+        name: `doctypes/${slug}/${FILE_NAMES[view]}`,
+        definition: fileModule.default,
+      })
+    }
+    for (const [name, row] of Object.entries(scriptDefs)) {
+      if (isPageScriptSource(row?.script)) {
+        pageScripts.push({ name, source: row.script })
+      } else {
+        classScripts[name] = row
+      }
+    }
+    return { classScripts, pageScripts }
   }
 
   function setupMultipleFormControllers(
@@ -174,7 +245,10 @@ export function getScript(doctype, view = 'Form') {
       if (!script) continue
       try {
         const classNames = getClassNames(script)
-        if (!classNames) continue
+        if (!classNames.length) continue
+        // CRM's own standard rows are not the site's to rewrite
+        if (isSiteScriptRow(scriptStrings[scriptName]))
+          warnOldFormat(scriptName)
 
         classNames.forEach((className) => {
           const FormClass = evaluateFormClass(script, className, helpers)
@@ -399,7 +473,17 @@ export function getScript(doctype, view = 'Form') {
 
   return {
     scripts,
+    hasNoScripts,
+    hasNoPageScripts,
     setupScript,
     setupFormController,
   }
+}
+
+/** Whether a bundled module or one of the CRM Form Script rows is a page script. */
+export function hasPageScript(fileModule, rows) {
+  return (
+    isPageScriptModule(fileModule) ||
+    rows.some((row) => isPageScriptSource(row?.script))
+  )
 }

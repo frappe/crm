@@ -2,14 +2,6 @@
 <template>
   <BottomSheet v-model:open="open" :title="__('Details')">
     <div class="flex flex-col">
-      <RecordPeople
-        class="mx-4 mb-5 border-b border-outline-elevation-2 pb-3"
-        :doctype="doctype"
-        :name="name"
-        :meta="meta"
-        :title="title"
-        @changed="emit('peopleChanged')"
-      />
       <div class="px-4 pb-6">
         <template v-if="blocks.length">
           <template v-for="(block, index) in blocks" :key="block.key">
@@ -64,7 +56,6 @@
 <script setup>
 import DiscardSaveBar from '@/components/DiscardSaveBar.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
-import RecordPeople from '@/components/GenericRecord/people/RecordPeople.vue'
 import { providePhonePickers, useBackClose } from '@/composables/phone'
 import { useDocument } from '@/data/document'
 import { getDetailsBlocks, getDetailsSections } from '@/utils/recordPagePhone'
@@ -74,8 +65,6 @@ import { computed, provide, shallowRef, watch } from 'vue'
 const props = defineProps({
   doctype: { type: String, required: true },
   name: { type: String, required: true },
-  meta: { type: Object, required: true },
-  title: { type: String, required: true },
   /** The Side Panel layout's sections with a script's panelSections, shown first. */
   panelSections: { type: Array, default: () => [] },
   /** The props a script's panel section component gets. */
@@ -85,7 +74,7 @@ const props = defineProps({
   saving: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['discard', 'save', 'peopleChanged'])
+const emit = defineEmits(['discard', 'save'])
 
 const open = defineModel('open', { type: Boolean, default: false })
 

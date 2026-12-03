@@ -23,7 +23,7 @@
         :doctype="openLinkedTab.linkedList.doctype"
         :fieldname="openLinkedTab.linkedList.fieldname"
         :label="openLinkedTab.linkedList.label"
-        :addExisting="Boolean(openLinkedTab.linkedList.addExisting)"
+        :addExisting="canAddExisting(openLinkedTab.linkedList)"
         :value="name"
         :linkedList="getLinkedList(openLinkedTab.linkedList, name)"
         @linked="refreshRelated"
@@ -194,10 +194,13 @@
               :activities="getTabActivities(tab)"
               :loading="timeline.loading"
               :paginate="tab.value === 'activity' ? paginate : null"
-              :emptyLabel="tab.label"
+              :tab="tab.value"
+              :label="tab.label"
+              :icon="tab.iconLeft"
               :bottomInset="
                 COMPOSER_TABS.includes(tab.value) ? composerInset : 0
               "
+              @action="runQuickAction"
             />
           </template>
         </Tabs>
@@ -225,7 +228,8 @@
         @setImage="(url) => saveField(meta.image_field, url)"
         @reloadSections="sections.reload()"
         @peopleChanged="timeline.reload()"
-      />
+      >
+      </RecordPanel>
     </div>
   </div>
   <RecordPageSkeleton v-else-if="state === 'loading' && !isPhone" />
@@ -278,7 +282,9 @@ import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
 import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
+import ConnectionsSection from '@/components/GenericRecord/connections/ConnectionsSection.vue'
 import LinkedListActions from '@/components/GenericRecord/LinkedListActions.vue'
+import LinkedListPanel from '@/components/GenericRecord/LinkedListPanel.vue'
 import LinkedListTab from '@/components/GenericRecord/LinkedListTab.vue'
 import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
 import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
@@ -294,6 +300,8 @@ import { isPhone } from '@/composables/phone'
 import { useHidePhoneBar } from '@/composables/phoneShell'
 import { useRecordSave } from '@/composables/recordSave'
 import { useRecordView } from '@/composables/recordView'
+import { useActiveTabManager } from '@/composables/useActiveTabManager'
+import { useScriptsReady } from '@/composables/useScriptsReady'
 import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
@@ -305,10 +313,18 @@ import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
 import { setupCustomizations } from '@/utils'
 import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
+import { isConnectionsSectionShown } from '@/utils/connections'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
+  addScriptQuickActions,
+  canAddExisting,
+  getLinkedListDoctypes,
+  getPanelLinkedListTabs,
+  isPanelSectionOn,
   mergePanelSections,
-  orderTabs,
+  orderByName,
+  runScriptQuickAction,
   splitHeaderItems,
   toLinkedListTab,
 } from '@/utils/pageExtensions'
@@ -336,6 +352,7 @@ import {
 } from 'frappe-ui'
 import {
   computed,
+  markRaw,
   onBeforeUnmount,
   onMounted,
   readonly,
@@ -355,10 +372,14 @@ const { doctype, name } = props
 
 const { doctypeMeta: meta } = getMeta(doctype)
 // the error page says what went wrong; a toast would repeat it
-const { document, permissions, scripts } = useDocument(doctype, name, {
-  checkModified: true,
-  toastLoadErrors: false,
-})
+const { document, permissions, scripts, hasNoScripts } = useDocument(
+  doctype,
+  name,
+  {
+    checkModified: true,
+    toastLoadErrors: false,
+  },
+)
 // a record cached from an earlier visit missed saves made since
 if (document.doc && !document.isDirty) document.reload()
 const { lockReason } = useRecordLocks(document, meta, permissions)
@@ -394,28 +415,38 @@ const { $dialog, $socket } = globalStore()
 const { timeline, paginate } = useRecordActivities(doctype, name, $socket)
 
 const linkedRecords = createResource({
-  url: 'crm.api.record.get_linked_records',
+  url: 'crm.api.record.get_connections',
   method: 'GET',
   params: { doctype, name },
-  cache: ['LinkedRecords', doctype, name],
+  cache: ['Connections', doctype, name],
   auto: true,
 })
 
+// a doctype a linkedList already lists, such as a contact's deals, shows once
+const linkedListDoctypes = computed(() =>
+  getLinkedListDoctypes(document.tabs, document.panelSections),
+)
 const connections = computed(() =>
-  groupConnections(linkedRecords.data || [], getDoctypeRoute),
+  groupConnections(linkedRecords.data || [], getDoctypeRoute).filter(
+    (group) => !linkedListDoctypes.value.includes(group.doctype),
+  ),
+)
+// null while the linked records load; a failed load counts as none
+const connectionGroups = computed(() => {
+  if (linkedRecords.data) return connections.value
+  return linkedRecords.error ? [] : null
+})
+// a desktop shows connections in the side panel once records link here,
+// unless a script turned it off
+const hasConnectionsSection = computed(
+  () =>
+    !isPhone.value &&
+    isPanelSectionOn(document.panelSections, 'connections') &&
+    isConnectionsSectionShown(connectionGroups.value),
 )
 
-// a script that never finishes gets the old jump, not a page without tabs
-const SCRIPTS_WAIT_MS = 3000
-const hasWaitedForScripts = ref(false)
-const scriptsWait = setTimeout(
-  () => (hasWaitedForScripts.value = true),
-  SCRIPTS_WAIT_MS,
-)
-onBeforeUnmount(() => clearTimeout(scriptsWait))
-const areTabsReady = computed(
-  () => Boolean(document.scriptsLoaded) || hasWaitedForScripts.value,
-)
+// with no script to add or move a tab, a cached record opens its tabs at once
+const areTabsReady = useScriptsReady(document, hasNoScripts)
 // the first tab, Details on a desktop unless a script's tabOrder moved another
 // ahead, until the user picks one; a desktop comes back to the tab it left
 const tabsRef = useTemplateRef('tabsRef')
@@ -426,19 +457,6 @@ const { pickedTab, pickTab, onScroll, restoreScroll } = useRecordView(
   tabsElement,
 )
 if (isPhone.value) pickedTab.value = null
-// a remembered tab may be gone: a phone's Comments, or a script's tab
-const activeTab = computed({
-  get: () => {
-    const isShown = tabs.value.some((tab) => tab.value === pickedTab.value)
-    return isShown ? pickedTab.value : tabs.value[0]?.value
-  },
-  set: pickTab,
-})
-watch(
-  () => tabsElement.value && activeTab.value,
-  (tab) => tab && restoreScroll(tab),
-  { flush: 'post' },
-)
 const sortedActivities = computed(() =>
   [...(timeline.data || [])].sort((a, b) =>
     (a.timestamp || '').localeCompare(b.timestamp || ''),
@@ -451,21 +469,21 @@ const tabs = computed(() => {
     activities: sortedActivities.value,
     connections: connections.value,
     isPhone: isPhone.value,
+    hasConnectionsSection: hasConnectionsSection.value,
   }).map((tab) => ({ ...tab, name: tab.label }))
-  const scriptTabs = (document.tabs || []).map((tab) =>
-    withIconLeft(toLinkedListTab(tab, LinkedListTab, name)),
+  // a phone has no side panel, so its linkedList sections are tabs
+  const panelTabs = isPhone.value
+    ? getPanelLinkedListTabs(document.panelSections, document.tabs)
+    : []
+  const scriptTabs = [...(document.tabs || []), ...panelTabs].map((tab) =>
+    toLinkedListTab(tab, LinkedListTab, name),
   )
   const merged = mergeFormTabs(builtIn, scriptTabs)
-  return orderTabs(merged, document.tabOrder).map((tab) => ({
+  return orderByName(merged, document.tabOrder).map((tab) => ({
     ...tab,
     count: getTabCount(tab),
   }))
 })
-
-// script tabs name their icon `icon`, as on the built-in pages
-function withIconLeft(tab) {
-  return tab?.icon && !tab.iconLeft ? { ...tab, iconLeft: tab.icon } : tab
-}
 
 // the open tab when it is a linkedList tab: its New and Add existing join the header
 const openLinkedTab = computed(() => {
@@ -475,6 +493,19 @@ const openLinkedTab = computed(() => {
 
 // a linkedList tab's records load once per visit, for its count and its body
 const { getLinkedList, reloadLinkedLists } = useLinkedLists()
+
+// the tab in the URL hash, else the remembered one if still shown (a phone's
+// Comments or a script's tab may be gone), else the first. Set up after
+// `tabs` and the linked lists it counts: its hash watcher reads them at once.
+const { activeTab } = useActiveTabManager(
+  tabs,
+  computed({ get: () => pickedTab.value, set: pickTab }),
+)
+watch(
+  () => tabsElement.value && activeTab.value,
+  (tab) => tab && restoreScroll(tab),
+  { flush: 'post' },
+)
 
 function getTabCount(tab) {
   if (tab.linkedList) {
@@ -507,17 +538,63 @@ const headerButtons = computed(() => header.value.buttons)
 const statuses = computed(() =>
   document.statuses?.length ? document.statuses : document._statuses || [],
 )
+// a phone shows a script's linkedList sections as tabs instead
 const panelSections = computed(() =>
-  mergePanelSections(sections.data || [], document.panelSections),
-)
-// a desktop shows fields only from a saved Side Panel layout; a phone's
-// Details sheet still leads with the default ones
-const savedPanelSections = computed(() =>
   mergePanelSections(
-    (sections.data || []).filter((section) => !section.is_default),
-    document.panelSections,
+    sections.data || [],
+    (document.panelSections || []).filter((s) => !s?.linkedList),
   ),
 )
+// a desktop shows fields only from a saved Side Panel layout; a phone's
+// Details sheet still leads with the default ones. Connections comes first
+// unless a script's panelSectionOrder moves it.
+const savedPanelSections = computed(() =>
+  orderByName(
+    mergePanelSections(
+      [
+        ...(hasConnectionsSection.value ? [connectionsSection.value] : []),
+        ...(sections.data || []).filter((section) => !section.is_default),
+      ],
+      document.panelSections,
+      { linkedListComponent: LinkedListPanel, docname: name },
+    ).map(toLinkedListPanel),
+    document.panelSectionOrder,
+  ),
+)
+
+// ConnectionsSection draws its own header, as a linkedList section does
+const connectionsSection = computed(() => ({
+  name: 'connections',
+  label: '',
+  component: markRaw(ConnectionsSection),
+  props: {
+    name,
+    title: title.value,
+    groups: connectionGroups.value,
+    hiddenDoctypes: linkedListDoctypes.value,
+    onChanged: refreshRelated,
+  },
+}))
+
+// a linkedList section draws its own header, with its count and +; contact
+// rows need fields a Contact list view may not show
+function toLinkedListPanel(section) {
+  if (section.component !== LinkedListPanel) return section
+  const { linkedList } = section
+  const fields = linkedList.doctype === 'Contact' ? CONTACT_ROW_FIELDS : null
+  return {
+    ...section,
+    label: '',
+    linkedList: { ...linkedList, fields: linkedList.fields || fields },
+    props: {
+      ...section.props,
+      title: __(section.label || section.name),
+      recordDoctype: doctype,
+      canEmail: hasEmail(meta.value),
+      onEmail: (email) => runQuickAction('email', email),
+    },
+  }
+}
 
 // the header's status picker and its Submit share these
 const statusProps = computed(() => ({
@@ -635,11 +712,14 @@ function onDetailsLayoutSaved() {
 }
 
 const quickActions = computed(() =>
-  getPanelQuickActions({
-    canEmail: hasEmail(meta.value),
-    canAttach: !lockReason.value,
-    canPrint: Boolean(permissions.data?.permissions?.print),
-  }),
+  addScriptQuickActions(
+    getPanelQuickActions({
+      canEmail: hasEmail(meta.value),
+      canAttach: !lockReason.value,
+      canPrint: Boolean(permissions.data?.permissions?.print),
+    }),
+    document.quickActions,
+  ),
 )
 // the composer's pill shows at the foot of Activity and Emails
 const COMPOSER_TABS = ['activity', 'emails']
@@ -647,10 +727,12 @@ const isComposerTab = computed(() => COMPOSER_TABS.includes(activeTab.value))
 const composer = useTemplateRef('composer')
 const composerInset = ref(0)
 
-function runQuickAction(key) {
+// `to` is an email's recipient, as when a contact's email is sent from the panel
+function runQuickAction(key, to) {
+  if (runScriptQuickAction(document.quickActions, key)) return
   if (key === 'email' || key === 'comment') {
     if (!isComposerTab.value) activeTab.value = 'activity'
-    composer.value.open(key)
+    composer.value.open(key, to)
   }
   if (key === 'attach') showFilesUploader.value = true
   if (key === 'print') window.open(getPrintViewUrl(doctype, name), '_blank')

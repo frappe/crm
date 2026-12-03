@@ -1,5 +1,7 @@
 import {
   getEveryoneLevel,
+  getPeopleLabel,
+  getPeoplePills,
   getGrantableLevels,
   getLevelChanges,
   getLevelLabel,
@@ -87,5 +89,47 @@ describe('share writes', () => {
       'write',
       'submit',
     ])
+  })
+})
+
+describe('phone people line', () => {
+  const ana = { id: 'ana', name: 'Ana Silva' }
+  const raj = { id: 'raj', name: 'Raj Mehta' }
+  const lee = { id: 'lee', name: 'Lee' }
+
+  it('shows a pill the user can change, even with nobody yet', () => {
+    expect(
+      getPeoplePills({
+        canAssign: true,
+        canShare: true,
+        assignees: [],
+        shared: [],
+      }),
+    ).toEqual(['assign', 'share'])
+  })
+
+  it('shows a read-only pill only when it has people', () => {
+    expect(
+      getPeoplePills({
+        canAssign: false,
+        canShare: false,
+        assignees: [ana],
+        shared: [],
+      }),
+    ).toEqual(['assign'])
+    expect(
+      getPeoplePills({
+        canAssign: false,
+        canShare: false,
+        assignees: [],
+        shared: [],
+      }),
+    ).toEqual([])
+  })
+
+  it('names people by first name while they fit, else counts the rest', () => {
+    expect(getPeopleLabel([ana, raj], 2)).toBe('Ana, Raj')
+    expect(getPeopleLabel([lee], 2)).toBe('Lee')
+    expect(getPeopleLabel([ana, raj, lee], 2)).toBe('+1')
   })
 })

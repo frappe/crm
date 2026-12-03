@@ -4,7 +4,9 @@ from frappe.desk.form.activity import parse_visible_types
 from frappe.desk.form.assign_to import set_status
 from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
 
+from crm.api import connections as connections_api
 from crm.api.generic_pages import check_doctype_opens
+from crm.api.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
 
 try:
 	from frappe.desk.link_title import get_doc_link_titles
@@ -143,6 +145,47 @@ def get_linked_records(doctype: str, name: str | int) -> list[dict]:
 		for d in get_linked_docs_data(doc)
 		if frappe.has_permission(d["reference_doctype"], "read", d["reference_docname"])
 	]
+
+
+@frappe.whitelist(methods=["GET"])
+def get_connections(doctype: str, name: str | int) -> list[dict]:
+	"""Return the records that link to a record, grouped by doctype, newest first.
+
+	doctype: the record's DocType.
+	name: the record's name.
+
+	Each group has `doctype`, `count` (at most 1000; `count_capped` is true when more link, and
+	get_connection_count gives the exact number) and `records`, the newest 100, each with `name`,
+	`title`, `modified` and `status`. Only doctypes with records the user can read are listed.
+	"""
+	frappe.get_doc(doctype, name).check_permission("read")
+	return connections_api.get_connections(doctype, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_connection_count(doctype: str, name: str | int, linking_doctype: str) -> int:
+	"""Return how many records of one doctype link to a record, uncapped.
+
+	doctype: the record's DocType.
+	name: the record's name.
+	linking_doctype: the DocType whose linked records to count, as in get_connections.
+	"""
+	frappe.get_doc(doctype, name).check_permission("read")
+	return connections_api.get_connection_count(doctype, name, linking_doctype)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_linking_doctypes(doctype: str, name: str | int) -> list[dict]:
+	"""Return the doctypes whose new records the user can link to a record.
+
+	doctype: the record's DocType.
+	name: the record's name.
+
+	Each entry has `doctype` and `fieldname`, the link; a Dynamic Link adds `doctype_fieldname`,
+	and a link in a child table row adds `table_fieldname`, the table.
+	"""
+	frappe.get_doc(doctype, name).check_permission("read")
+	return get_doctypes_linking_to(doctype)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -300,7 +343,7 @@ def get_linked_docs_data(doc):
 		except (frappe.DoesNotExistError, frappe.ValidationError):
 			continue
 
-		title = data.get("title")
+		title = data.get(data.meta.get_title_field())
 		if data.doctype == "CRM Call Log":
 			title = f"Call from {data.get('from')} to {data.get('to')}"
 
@@ -316,6 +359,8 @@ def get_linked_docs_data(doc):
 				"title": title or data.get("name"),
 				"reference_docname": doc["reference_docname"],
 				"reference_doctype": doc["reference_doctype"],
+				"modified": data.get("modified"),
+				"status": data.get("status"),
 			}
 		)
 	return docs_data

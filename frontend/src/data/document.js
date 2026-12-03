@@ -1,3 +1,4 @@
+import { removeCachedRows, updateCachedRows } from '@/data/listCache'
 import { getScript } from '@/data/script'
 import { getMeta } from '@/stores/meta'
 import { useAttachments } from '@/composables/useAttachments'
@@ -16,7 +17,7 @@ import {
   getSourceFieldnames,
 } from '@/utils/fetchFrom'
 import { call, createDocumentResource, createResource, toast } from 'frappe-ui'
-import { ref, reactive, getCurrentInstance } from 'vue'
+import { effectScope, getCurrentInstance, reactive, ref, watch } from 'vue'
 
 const documentsCache = {}
 const controllersCache = {}
@@ -67,6 +68,7 @@ export async function deleteDocument(doctype, docname) {
     throw error
   }
   expireDeletionMarker(doctype, docname)
+  removeCachedRows(doctype, docname)
 }
 
 /**
@@ -85,7 +87,8 @@ export function useDocument(
   { checkModified = false, toastLoadErrors = true, ...resourceOverrides } = {},
 ) {
   if (typeof docname === 'number') docname = String(docname)
-  const { setupScript, scripts } = getScript(doctype)
+  const { setupScript, scripts, hasNoScripts, hasNoPageScripts } =
+    getScript(doctype)
   const meta = getMeta(doctype)
   const { trackOldFile, processPendingDeletions } = useAttachments(
     doctype,
@@ -164,6 +167,7 @@ export function useDocument(
         },
         vm,
       )
+      keepCachedDocClean(documentsCache[doctype][docname])
       if (!documentsCache[doctype][docname].fieldHtmlMap) {
         documentsCache[doctype][docname].fieldHtmlMap = {}
       }
@@ -207,6 +211,7 @@ export function useDocument(
   }
 
   function onSaved() {
+    updateCachedRows(doctype, documentsCache[doctype][docname].doc)
     triggerOnSave()
     toast.success(__('Document updated successfully'))
     processPendingDeletions()
@@ -550,22 +555,26 @@ export function useDocument(
     await trigger(handler, row)
   }
 
-  async function triggerOnRowRemove(selectedRows, rows) {
+  // `rows` are the rows left after the delete, `removedRows` the ones taken out
+  async function triggerOnRowRemove(selectedRows, rows, removedRows = []) {
+    const anyRow = rows[0] || removedRows[0]
+    if (!anyRow) return
     const handler = async function () {
       if (selectedRows.size === 1) {
         const selectedRow = Array.from(selectedRows)[0]
-        this.currentRowIdx = rows.find((r) => r.name === selectedRow).idx
+        this.currentRowIdx = rows.find((r) => r.name === selectedRow)?.idx
       } else {
         delete this.currentRowIdx
       }
 
       this.selectedRows = Array.from(selectedRows)
       this.rows = rows
+      this.removedRows = removedRows
 
-      await this[rows[0].parentfield + '_remove']?.()
+      await this[anyRow.parentfield + '_remove']?.()
     }
 
-    await trigger(handler, rows[0])
+    await trigger(handler, anyRow)
   }
 
   async function triggerOnCreateLead() {
@@ -606,6 +615,8 @@ export function useDocument(
     assignees: assigneesCache[doctype][docname || ''],
     permissions: permissionsCache[doctype][docname || ''],
     scripts,
+    hasNoScripts,
+    hasNoPageScripts,
     error,
     getControllers,
     triggerOnLoad,
@@ -623,4 +634,23 @@ export function useDocument(
     triggerConvertToDeal,
     setFieldHtml,
   }
+}
+
+/**
+ * frappe-ui draws a record read from IndexedDB without its originalDoc, so it
+ * looks edited until the refresh: Save turns on and leaving asks to discard.
+ * The cached record is what the user last saw saved, so it is the original.
+ */
+function keepCachedDocClean(resource) {
+  // the resource outlives the page that made it
+  effectScope(true).run(() => {
+    watch(
+      () => resource.doc,
+      (doc) => {
+        if (!doc || resource.originalDoc) return
+        resource.originalDoc = JSON.parse(JSON.stringify(doc))
+        resource.isDirty = false
+      },
+    )
+  })
 }

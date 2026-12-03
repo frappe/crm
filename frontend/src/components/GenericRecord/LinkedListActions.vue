@@ -1,8 +1,20 @@
-<!-- The page header's actions while a linkedList tab is open: New, or a menu
-     with New and Add existing when the tab links records that exist. -->
+<!-- The page header's actions while a linkedList tab is open, or a panel
+     section's +: New, or a menu with New and Add existing when the tab links
+     records that exist. -->
 <template>
-  <Dropdown v-if="action === 'menu'" :options="menu">
+  <Dropdown
+    v-if="action === 'menu'"
+    :options="menu"
+    :align="compact ? 'end' : 'start'"
+  >
     <Button
+      v-if="compact"
+      variant="ghost"
+      icon="lucide-plus"
+      :label="__('Add {0}', [label])"
+    />
+    <Button
+      v-else
       :label="__('Add {0}', [label])"
       iconLeft="lucide-plus"
       iconRight="lucide-chevron-down"
@@ -11,13 +23,13 @@
   <Button
     v-else-if="action === 'new'"
     :label="__('New {0}', [label])"
-    iconLeft="lucide-plus"
+    v-bind="compact ? COMPACT : { iconLeft: 'lucide-plus' }"
     @click="create"
   />
   <Button
     v-else-if="action === 'link'"
     :label="__('Add existing {0}', [label])"
-    iconLeft="lucide-link"
+    v-bind="compact ? COMPACT : { iconLeft: 'lucide-link' }"
     @click="showPicker = true"
   />
   <component
@@ -56,7 +68,11 @@ const props = defineProps({
   addExisting: { type: Boolean, default: false },
   // the page's linked list for this tab, from useLinkedLists
   linkedList: { type: Object, required: true },
+  // a ghost + icon button, as a side panel section's header has
+  compact: { type: Boolean, default: false },
 })
+
+const COMPACT = { variant: 'ghost', icon: 'lucide-plus' }
 
 const emit = defineEmits(['linked'])
 
@@ -70,7 +86,7 @@ const action = computed(() =>
 
 // the linked doctype's list script `create`, else Quick Entry
 const { create, dialog: createDialog } = useLinkedListCreate(
-  props,
+  props.doctype,
   props.linkedList,
 )
 

@@ -39,11 +39,12 @@
           :title="title"
           @changed="emit('peopleChanged')"
         />
+        <!-- the sections, Connections among them, in one scroll so their headers stick -->
         <div
-          v-if="sections"
-          class="flex flex-1 flex-col justify-between overflow-hidden"
+          class="flex min-h-0 flex-1 flex-col overflow-y-auto [&>.sections]:shrink-0 [&>.sections]:overflow-visible"
         >
           <SidePanelLayout
+            v-if="sections"
             :sections="sections"
             :doctype="doctype"
             :docname="name"

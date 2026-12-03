@@ -38,7 +38,7 @@
       </Dropdown>
     </template>
   </LayoutHeader>
-  <div v-if="doc.name" class="flex h-full overflow-hidden">
+  <div v-if="doc.name && areScriptsReady" class="flex h-full overflow-hidden">
     <Tabs
       ref="dealTabsRef"
       v-model="activeTab"
@@ -77,65 +77,24 @@
             />
           </div>
         </Tooltip>
-        <div class="flex flex-col gap-2.5 truncate text-ink-gray-9">
+        <div
+          class="flex min-w-0 flex-1 flex-col gap-2.5 truncate text-ink-gray-9"
+        >
           <Tooltip :text="organization?.name || __('Set an Organization')">
             <div class="truncate text-3xl-medium">
               {{ title }}
             </div>
           </Tooltip>
-          <div class="flex gap-1.5">
-            <Button
-              v-if="callEnabled"
-              :tooltip="__('Make a Call')"
-              :icon="PhoneIcon"
-              @click="triggerCall"
-            />
-
-            <Button
-              :tooltip="__('Send an Email')"
-              :disabled="!emailTab"
-              :icon="Email2Icon"
-              @click="
-                doc.email
-                  ? openEmailBox()
-                  : toast.error(
-                      __('Please set an email address to send emails'),
-                    )
-              "
-            />
-
-            <Button
-              :tooltip="__('Go to Website')"
-              :icon="LinkIcon"
-              @click="
-                doc.website
-                  ? openWebsite(doc.website)
-                  : toast.error(__('Please set a website to visit'))
-              "
-            />
-
-            <Button
-              :tooltip="__('Attach a File')"
-              :icon="AttachmentIcon"
-              @click="showFilesUploader = true"
-            />
-
-            <FollowUpPopover
-              doctype="CRM Deal"
-              :docname="dealId"
-              :title="followUpTitle"
-              @created="reloadActivities"
-            />
-
-            <Button
-              v-if="canDelete"
-              :tooltip="__('Delete')"
-              variant="subtle"
-              icon="lucide-trash-2"
-              theme="red"
-              @click="deleteDeal"
-            />
-          </div>
+          <RecordQuickActions :actions="quickActions" @run="runQuickAction">
+            <template #followUp>
+              <FollowUpPopover
+                doctype="CRM Deal"
+                :docname="dealId"
+                :title="followUpTitle"
+                @created="reloadActivities"
+              />
+            </template>
+          </RecordQuickActions>
         </div>
       </div>
       <NextFollowUp
@@ -210,82 +169,23 @@
                 <LoadingIndicator class="h-4 w-4" />
                 <span>{{ __('Loading...') }}</span>
               </div>
-              <div
-                v-for="(contact, i) in dealContacts.data"
+              <ContactList
                 v-else-if="dealContacts?.data?.length"
-                :key="contact.name"
-              >
-                <div class="px-2 pb-2.5" :class="[i == 0 ? 'pt-5' : 'pt-2.5']">
-                  <CollapsibleSection :opened="contact.opened">
-                    <template #header="{ opened, toggle }">
-                      <div
-                        class="flex cursor-pointer items-center justify-between gap-2 pr-1 text-base leading-5 text-ink-gray-7"
-                      >
-                        <div
-                          class="flex h-7 items-center gap-2 truncate"
-                          @click="toggle()"
-                        >
-                          <Avatar
-                            :label="contact.full_name"
-                            :image="contact.image"
-                            size="md"
-                          />
-                          <div class="truncate">
-                            {{ contact.full_name }}
-                          </div>
-                          <Badge
-                            v-if="contact.is_primary"
-                            class="ml-2"
-                            variant="outline"
-                            :label="__('Primary')"
-                            theme="green"
-                          />
-                        </div>
-                        <div class="flex items-center">
-                          <Dropdown :options="contactOptions(contact)">
-                            <Button
-                              icon="lucide-more-horizontal"
-                              class="text-ink-gray-5"
-                              variant="ghost"
-                            />
-                          </Dropdown>
-                          <Button
-                            variant="ghost"
-                            :tooltip="__('View Contact')"
-                            :icon="ArrowUpRightIcon"
-                            @click="
-                              router.push({
-                                name: 'Contact',
-                                params: { contactId: contact.name },
-                              })
-                            "
-                          />
-                          <Button
-                            variant="ghost"
-                            class="transition-all duration-300 ease-in-out"
-                            :class="{ 'rotate-90': opened }"
-                            icon="lucide-chevron-right"
-                            @click="toggle()"
-                          />
-                        </div>
-                      </div>
-                    </template>
-                    <DealContactDetails
-                      :contact="contact"
-                      :reload="reloadContactDetails"
-                    />
-                  </CollapsibleSection>
-                </div>
-                <div
-                  v-if="i != dealContacts.data.length - 1"
-                  class="mx-2 h-px border-t border-outline-elevation-2"
-                />
-              </div>
+                class="-mx-2"
+                :contacts="dealContacts.data"
+                hasPrimary
+                canEmail
+                :removeLabel="__('Remove from deal')"
+                @setPrimary="setPrimaryContact"
+                @remove="removeContact"
+                @email="openEmailBox"
+                @changed="reloadContactDetails"
+              />
               <div
                 v-else
                 class="flex h-20 items-center justify-center text-base text-ink-gray-5"
               >
-                {{ __('No Contacts Added') }}
+                {{ __('No contacts yet') }}
               </div>
             </div>
           </template>
@@ -350,7 +250,6 @@ import Resizer from '@/components/Resizer.vue'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
 import ActivityIcon from '@/components/Icons/ActivityIcon.vue'
 import EmailIcon from '@/components/Icons/EmailIcon.vue'
-import Email2Icon from '@/components/Icons/Email2Icon.vue'
 import CommentIcon from '@/components/Icons/CommentIcon.vue'
 import DetailsIcon from '@/components/Icons/DetailsIcon.vue'
 import EventIcon from '@/components/Icons/EventIcon.vue'
@@ -359,9 +258,6 @@ import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
-import LinkIcon from '@/components/Icons/LinkIcon.vue'
-import ArrowUpRightIcon from '@/components/Icons/ArrowUpRightIcon.vue'
-import SuccessIcon from '@/components/Icons/SuccessIcon.vue'
 import AttachmentIcon from '@/components/Icons/AttachmentIcon.vue'
 import FileTextIcon from '@/components/Icons/FileTextIcon.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
@@ -372,13 +268,13 @@ import AssignTo from '@/components/AssignTo.vue'
 import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import ContactModal from '@/components/Modals/ContactModal.vue'
 import Link from '@/components/Controls/Link.vue'
-import CollapsibleSection from '@/components/CollapsibleSection.vue'
-import DealContactDetails from '@/components/DealContactDetails.vue'
+import ContactList from '@/components/Contacts/ContactList.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import SLASection from '@/components/SLASection.vue'
 import CustomActions from '@/components/CustomActions.vue'
 import EnrichFromWebsite from '@/components/EnrichFromWebsite.vue'
 import FollowUpPopover from '@/components/FollowUp/FollowUpPopover.vue'
+import RecordQuickActions from '@/components/GenericRecord/RecordQuickActions.vue'
 import NextFollowUp from '@/components/FollowUp/NextFollowUp.vue'
 import {
   openWebsite,
@@ -393,7 +289,11 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
+import { useScriptsReady } from '@/composables/useScriptsReady'
 import { mergeFormTabs, composerTab } from '@/utils/formTabs'
+import { orderByName } from '@/utils/pageExtensions'
+import { getSidePanelQuickActions } from '@/utils/sidePanelQuickActions'
+import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { canViewQuotations } from '@/composables/erpnext'
 import { callEnabled } from '@/composables/telephony'
@@ -412,17 +312,10 @@ import {
   usePageMeta,
   toast,
 } from 'frappe-ui'
-import {
-  ref,
-  computed,
-  h,
-  onMounted,
-  onBeforeUnmount,
-  nextTick,
-  watch,
-} from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
+import { useStorage } from '@vueuse/core'
 import { useUnsavedChangesWarning } from '@/composables/useUnsavedChangesWarning'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 
@@ -450,8 +343,11 @@ const {
   permissions,
   document,
   scripts,
+  hasNoPageScripts,
   error,
 } = useDocument('CRM Deal', props.dealId)
+// held until the page scripts ran, so a tab or field one hides never shows first
+const areScriptsReady = useScriptsReady(document, hasNoPageScripts)
 
 const canDelete = computed(() => permissions.data?.permissions?.delete || false)
 
@@ -831,10 +727,59 @@ const tabs = computed(() => {
       condition: () => canViewQuotations.value,
     },
   ]
-  return mergeFormTabs(tabOptions, document.tabs)
+  // a script's tabOrder moves its tabs to the front
+  return orderByName(
+    mergeFormTabs(tabOptions, document.tabs),
+    document.tabOrder,
+  )
 })
 
-const { activeTab, changeTabTo } = useActiveTabManager(tabs, 'lastDealTab')
+// the side panel's quick actions; the ones that do not fit go into its ⋯
+const quickActions = computed(() =>
+  getSidePanelQuickActions({
+    canCall: callEnabled.value,
+    canEmail: Boolean(emailTab.value),
+    canDelete: canDelete.value,
+    scriptActions: document.quickActions,
+    handlers: {
+      call: triggerCall,
+      email: () =>
+        doc.value.email
+          ? openEmailBox()
+          : toast.error(__('Please set an email address to send emails')),
+      website: () =>
+        doc.value.website
+          ? openWebsite(doc.value.website)
+          : toast.error(__('Please set a website to visit')),
+      attach: () => (showFilesUploader.value = true),
+      followUp: openFollowUp,
+      delete: deleteDeal,
+    },
+  }),
+)
+
+function runQuickAction(key) {
+  quickActions.value.find((action) => action.key === key)?.run()
+}
+
+// Follow up from the ⋯ menu, where its popover has no button to open from
+const { recordCreated } = useAddFollowUp()
+function openFollowUp() {
+  openFollowUpForm({
+    doctype: 'CRM Deal',
+    docname: props.dealId,
+    title: followUpTitle.value,
+    afterInsert: () => {
+      recordCreated('CRM Deal')
+      reloadActivities()
+    },
+  })
+}
+
+const { activeTab, changeTabTo } = useActiveTabManager(
+  tabs,
+  useStorage('lastDealTab', ''),
+)
 
 // keep the active tab visible — later tabs (e.g. Quotations) otherwise stay
 // scrolled out of view behind the right panel
@@ -882,34 +827,6 @@ function getParsedSections(_sections) {
 
 const showContactModal = ref(false)
 const _contact = ref({})
-
-function contactOptions(contact) {
-  let options = []
-
-  if (callEnabled.value && contact.mobile_no) {
-    options.push({
-      label: __('Make a Call'),
-      icon: h(PhoneIcon, { class: 'h-4 w-4' }),
-      onClick: () => makeCall(contact.mobile_no),
-    })
-  }
-
-  options.push({
-    label: __('Remove'),
-    icon: 'lucide-trash-2',
-    onClick: () => removeContact(contact.name),
-  })
-
-  if (!contact.is_primary) {
-    options.push({
-      label: __('Set as Primary Contact'),
-      icon: h(SuccessIcon, { class: 'h-4 w-4' }),
-      onClick: () => setPrimaryContact(contact.name),
-    })
-  }
-
-  return options
-}
 
 async function addContact(contact) {
   if (dealContacts.data?.find((c) => c.name === contact)) {
@@ -959,14 +876,6 @@ const dealContacts = createResource({
   url: 'crm.fcrm.doctype.crm_deal.api.get_deal_contacts',
   params: { name: props.dealId },
   cache: ['deal_contacts', props.dealId],
-  transform: (data) => {
-    // get_deal_contacts orders primary first, so expanding the first contact
-    // surfaces the most relevant email and phone without a click.
-    data.forEach((contact, index) => {
-      contact.opened = index === 0
-    })
-    return data
-  },
 })
 
 if (!dealContacts.data) dealContacts.fetch()
@@ -1028,10 +937,11 @@ const activities = ref(null)
 
 const emailTab = computed(() => composerTab(tabs.value, activeTab.value))
 
-function openEmailBox() {
+// `to` replaces the recipients, as when a contact's email is sent from the panel
+function openEmailBox(to) {
   if (!emailTab.value) return
   changeTabTo(emailTab.value)
-  nextTick(() => activities.value?.emailBox?.openEmailBox())
+  nextTick(() => activities.value?.emailBox?.openEmailBox(to))
 }
 
 function statusLabel(status) {

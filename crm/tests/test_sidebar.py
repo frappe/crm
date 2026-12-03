@@ -92,9 +92,8 @@ def insert_site_layer(rows):
 
 
 def duplicate_refusal_pattern(name):
-	"""The message of a refused second row for `name`. Frappe develop refuses it in its own validate,
-	before CRM's hook, and bolds the name; Frappe without that check leaves it to CRM's wording."""
-	return rf"(^|<strong>){re.escape(name)}(</strong>)? is (already in the sidebar|on this sidebar more than once)"
+	"""The message of a refused second row for `name`: Frappe refuses it on save and on every write."""
+	return rf"<strong>{re.escape(name)}</strong> is on this sidebar more than once"
 
 
 class TestCRMSidebar(IntegrationTestCase):
@@ -278,6 +277,12 @@ class TestCRMSidebar(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, duplicate_refusal_pattern("ToDo")):
 			insert_site_layer([row, {**row, "label": "Again"}])
 
+	def test_one_doctype_twice_with_other_filters_is_refused(self):
+		"""Frappe counts these as two items; CRM's hook still allows one row per added DocType."""
+		row = {"item_type": "DocType", "link_to": "ToDo", "label": "ToDo", "added": 1}
+		with self.assertRaisesRegex(frappe.ValidationError, "ToDo is already in the sidebar"):
+			insert_site_layer([row, {**row, "label": "Open", "filters": '{"status": "Open"}'}])
+
 	def test_a_row_in_a_view_section_is_refused(self):
 		row = {
 			"item_type": "DocType",
@@ -291,7 +296,7 @@ class TestCRMSidebar(IntegrationTestCase):
 			insert_site_layer([row])
 
 	def test_a_doctype_sent_twice_is_refused(self):
-		with self.assertRaisesRegex(frappe.ValidationError, "ToDo is already in the sidebar"):
+		with self.assertRaisesRegex(frappe.ValidationError, duplicate_refusal_pattern("ToDo")):
 			self.edit_site(
 				lambda items: items.extend(
 					[new_section("Ops"), new_doctype_row("ToDo"), new_doctype_row("ToDo")]
@@ -300,7 +305,7 @@ class TestCRMSidebar(IntegrationTestCase):
 
 	def test_a_user_cannot_add_a_doctype_the_site_added(self):
 		self.edit_site(lambda items: items.extend([new_section("Ops"), new_doctype_row("ToDo")]))
-		with self.assertRaisesRegex(frappe.ValidationError, "ToDo is already in the sidebar"):
+		with self.assertRaisesRegex(frappe.ValidationError, duplicate_refusal_pattern("ToDo")):
 			self.edit_user(AGENT, lambda items: items.append(new_doctype_row("ToDo", "Mine")))
 
 	def test_a_row_sent_into_a_view_section_is_refused(self):
@@ -312,7 +317,7 @@ class TestCRMSidebar(IntegrationTestCase):
 			self.edit_site(place_after_public_views)
 
 	def test_two_sections_with_one_label_are_refused(self):
-		with self.assertRaisesRegex(frappe.ValidationError, "Ops is already in the sidebar"):
+		with self.assertRaisesRegex(frappe.ValidationError, duplicate_refusal_pattern("Ops")):
 			self.edit_site(lambda items: items.extend([new_section("Ops"), new_section("Ops")]))
 
 	def test_a_built_in_doctype_row_stored_before_still_saves(self):

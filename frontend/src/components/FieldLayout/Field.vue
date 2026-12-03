@@ -1,5 +1,5 @@
 <template>
-  <div v-if="field.visible" class="field">
+  <div v-if="field.visible" class="field" :data-fieldname="field.fieldname">
     <div
       v-if="
         field.fieldtype != 'Check' &&
@@ -65,6 +65,21 @@
       :parentFieldname="field.fieldname"
       :readOnly="Boolean(field.read_only)"
     />
+    <!-- a script's multi-value field, such as a contact's emails: pick the primary, add, edit, remove -->
+    <div
+      v-else-if="field.fieldtype === 'Dropdown'"
+      class="rounded bg-surface-gray-2"
+    >
+      <PrimaryDropdown
+        :value="data[field.fieldname]"
+        :placeholder="getPlaceholder(field)"
+        :itemPlaceholder="field.itemPlaceholder"
+        :options="field.options"
+        :validate="field.validate"
+        :onCreate="field.onCreate"
+        :label="__(field.label)"
+      />
+    </div>
     <SheetPicker
       v-else-if="field.fieldtype === 'Select' && usesSheet"
       :modelValue="data[field.fieldname]"
@@ -391,6 +406,9 @@
         @click.stop="openExternalUrl(data[field.fieldname])"
       />
     </div>
+    <p v-if="field.error" class="mt-1.5 text-p-sm text-ink-red-4">
+      {{ field.error }}
+    </p>
   </div>
 </template>
 <script setup>
@@ -414,6 +432,7 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import TableMultiselectInput from '@/components/Controls/TableMultiselectInput.vue'
 import Link from '@/components/Controls/Link.vue'
 import Grid from '@/components/Controls/Grid.vue'
+import PrimaryDropdown from '@/components/PrimaryDropdown.vue'
 import SheetPicker from '@/components/Controls/SheetPicker.vue'
 import DatePickerSheet from '@/components/Controls/DatePickerSheet.vue'
 import FieldActionPhone from '@/components/FieldLayout/FieldActionPhone.vue'

@@ -14,7 +14,9 @@
     :text="timestamp.label"
     @click="filter"
   >
-    <div class="truncate text-base">{{ timestamp.timeAgo }}</div>
+    <div class="truncate text-base text-ink-gray-7">
+      {{ timestamp.timeAgo }}
+    </div>
   </Tooltip>
   <Button
     v-else-if="cell.kind === 'like'"
@@ -54,15 +56,18 @@
       <span>{{ cell.label }}</span>
     </template>
   </div>
-  <!-- the row is a link: the click stays here, so the row neither opens nor filters -->
-  <a
+  <!-- the button acts on the value; a click on the value opens the row -->
+  <div
     v-else-if="cell.kind === 'email' || cell.kind === 'phone'"
-    :href="cell.href"
-    class="block truncate text-base text-ink-gray-7 hover:text-ink-gray-9 hover:underline"
-    @click.stop
+    class="flex min-w-0 items-center gap-1.5"
   >
-    {{ cell.label }}
-  </a>
+    <FieldActionButtons
+      :field="cell.field"
+      :value="cell.value"
+      :record="fieldRecord"
+    />
+    <span class="truncate text-base text-ink-gray-7">{{ cell.label }}</span>
+  </div>
   <FormControl
     v-else-if="cell.kind === 'check'"
     type="checkbox"
@@ -96,6 +101,7 @@ import { timestampCell } from '@/composables/useTimelinePreferences'
 import { sessionStore } from '@/stores/session'
 import { isTranslatable } from '@/utils'
 import { getCell } from '@/utils/genericList'
+import { FieldActionButtons } from '@framework/ui/components/Fields'
 import { Avatar, Badge, FormControl, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 import LucideMessageCircle from '~icons/lucide/message-circle'
@@ -112,6 +118,11 @@ const emit = defineEmits(['filter', 'like'])
 const { user } = sessionStore()
 
 const cell = computed(() => getCell(props.column, props.record, props.options))
+const fieldRecord = computed(() => ({
+  doctype: props.options.meta?.name,
+  name: props.record.name,
+  surface: 'list',
+}))
 const timestamp = computed(() => timestampCell(cell.value.value))
 const isLiked = computed(() =>
   JSON.parse(cell.value.value || '[]').includes(user),

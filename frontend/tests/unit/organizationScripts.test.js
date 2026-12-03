@@ -60,6 +60,39 @@ describe('CRM Organization record script', () => {
     expect(controller.doc.organization_name).toBe('Acme')
   })
 
+  it('lists contacts in the side panel, not in a tab', () => {
+    const controller = record()
+    controller.setFieldProperties = vi.fn()
+    controller.onRender()
+
+    expect(controller.tabs.map((tab) => tab.name)).toEqual([
+      'Deals',
+      'Connections',
+    ])
+    expect(controller.panelSections).toMatchObject([
+      {
+        name: 'contacts',
+        linkedList: {
+          doctype: 'Contact',
+          fieldname: 'company_name',
+          addExisting: true,
+        },
+      },
+    ])
+  })
+
+  it('orders the side panel: contacts, Details, then connections', () => {
+    const controller = record()
+    controller.setFieldProperties = vi.fn()
+    controller.onRender()
+
+    expect(controller.panelSectionOrder).toEqual([
+      'contacts',
+      'details_section',
+      'connections',
+    ])
+  })
+
   it('stays on the record when the rename fails', async () => {
     const call = vi.fn().mockRejectedValue({ messages: ['Acme Inc exists'] })
     const controller = record({ call })

@@ -23,7 +23,11 @@ The settings below are arrays (except `create`). Set them in `onLoad` or `onRend
 | `statuses` | A status name | The options of the `status` Select in the header, in this order. Only names the field has. |
 | `tabs` | `{ name, label, icon, component, props, condition, value, linkedList }` | Adds a tab, or patches a built-in tab of the same `name` (any case). A `condition` that is false hides it. |
 | `tabOrder` | A tab name or value | Moves these tabs to the front, in this order. The other tabs keep their order. Unknown names are skipped. |
-| `panelSections` | `{ name, label, component, props, opened }` | A `name` of a Side Panel layout section replaces that section with the component. Any other name adds a section after the layout's sections. |
+| `panelSections` | `{ name, label, component, props, opened, condition, linkedList }` | A `name` of a Side Panel layout section replaces that section with the component, or with the `linkedList`'s records. Any other name adds a section after the layout's sections. A `condition` that is false drops the section of that `name`, `connections` included. |
+| `panelSectionOrder` | A panel section name | Moves these side panel sections to the front, in this order: a Side Panel layout section's name, a script section's `name`, or `connections`. The other sections keep their order. Unknown names are skipped. |
+| `quickActions` | `{ key, label, icon, condition, run }` | Adds an action to the record's quick actions, after Email and before Comment: the side panel's row and its collapsed strip, and the phone's bar. `icon` is a `lucide-*` class. A `condition` (a value, or a function the page reads again as the record changes) that is false hides it. A click calls `run`. |
+
+On a desktop the side panel shows a Connections section (`connections`) above the layout's sections, unless `panelSectionOrder` moves it: one row per doctype that links to the record, with its count, and a muted row for each doctype the user can create linked to it, after the rows with records. It shows 5 rows, then "Show N more", which shows the rest and becomes "Show less". A click on a row shows its 5 newest records, New and View all; the `+` on a row creates one with the link filled in, as a linkedList tab's New does. A doctype that a script's `linkedList` tab or panel section already lists is left out of the section and the Connections tab. The Connections tab shows only when the section does not: on a phone, or when a script turns the section off with `{ name: 'connections', condition: false }`. The section hides when it has no row.
 
 The page shows its tabs once the record controllers' `onLoad` and `onRender` finish, so it opens on the tab `tabOrder` puts first. It waits at most 3 seconds; after that the tabs show and a late `tabOrder` still moves them. Keep slow work in those hooks out of the way of the tabs: start it without `await`.
 
@@ -31,7 +35,9 @@ Field overrides (`setFieldProperty`), field change hooks, `onValidate`, `onSave`
 
 A tab, panel section or header `component` gets the props `doctype`, `docname`, `doc` and `tab` (or `section`, or `action`), then its own `props`. A header component that changes the record, or what links to it, emits `reload`: the page then reloads the record, its activity, connections and linked lists.
 
-A tab with `linkedList: { doctype, fieldname, label, addExisting }` lists the records of `doctype` whose Link field `fieldname` points to this record. It needs no component. The tab shows the count. While it is open, the page header shows New `label` (`label` is one record's name in English, translated by the page; the doctype when not set), which creates a record with the link filled in: through the `create` of `doctype`'s list controller (see [List page](#list-page)) when it sets one, else through Quick Entry. With `addExisting: true` the button is an Add `label` menu with New and Add existing; Add existing picks a record of `doctype` and sets its `fieldname` to this record, for users who can write `doctype`; a record linked to another one is moved only after the dialog says so. On a phone, the tab's rows read like the list page's phone rows, without the `fieldname` column, and the tab ends in a row in place of the header button: "+ New `label`", "+ Add `label`" (a sheet with New and Add existing), or "Add existing `label`". The list controller loads when the tab opens. The list reads through `crm.api.list_view.get_list_view`, so the user's permissions apply.
+A tab with `linkedList: { doctype, fieldname, label, addExisting }` lists the records of `doctype` whose Link field `fieldname` points to this record. With `childDoctype`, it lists the records of `doctype` with a row of that child table whose `fieldname` points to this record, such as a contact's deals through `{ doctype: 'CRM Deal', childDoctype: 'CRM Contacts', fieldname: 'contact' }`; a record with two such rows shows once, and there is no Add existing. It needs no component. The tab shows the count. While it is open, the page header shows New `label` (`label` is one record's name in English, translated by the page; the doctype when not set), which creates a record with the link filled in (plus `defaults`, an object or a function that may be async and returns one, over it; a `childDoctype` link fills only `defaults`): through the `create` of `doctype`'s list controller (see [List page](#list-page)) when it sets one, else through Quick Entry. With `addExisting: true` the button is an Add `label` menu with New and Add existing; Add existing picks a record of `doctype` and sets its `fieldname` to this record, for users who can write `doctype`; a record linked to another one is moved only after the dialog says so. On a phone, the tab's rows read like the list page's phone rows, without the `fieldname` column, and the tab ends in a row in place of the header button: "+ New `label`", "+ Add `label`" (a sheet with New and Add existing), or "Add existing `label`". The list controller loads when the tab opens. The list reads through `crm.api.list_view.get_list_view`, so the user's permissions apply.
+
+A panel section takes the same `linkedList` in place of a `component`. Its header shows the section's `label` and the count, and a `+` with New and Add existing as the tab's header button has. A list of `Contact` shows contact rows: avatar, name and role. A click on a row opens a card with the contact's primary email and mobile no, where the user copies, emails (when the record takes email), calls (when calling is set up), and edits, adds or deletes values. The row's `⋯` opens the contact or removes it, which clears its `fieldname`. Other doctypes show one line per record: its title and status (or its first list column), which opens it. On a phone the section is a linked tab named by the section's `label`, unless a tab already lists the same `doctype` and `fieldname`.
 
 ```js
 class CRMOrganization {
@@ -41,11 +47,11 @@ class CRMOrganization {
     ]
     this.tabs = [
       { name: 'Deals', icon: 'lucide-handshake', linkedList: { doctype: 'CRM Deal', fieldname: 'organization' } },
-      { name: 'Contacts', linkedList: { doctype: 'Contact', fieldname: 'company_name', label: 'Contact', addExisting: true } },
       { name: 'Connections', condition: false },
     ]
     this.tabOrder = ['deals', 'contacts']
     this.panelSections = [
+      { name: 'contacts', label: __('Contacts'), linkedList: { doctype: 'Contact', fieldname: 'company_name', label: 'Contact', addExisting: true } },
       { name: 'score', label: __('Score'), component: { props: ['doc'], setup: (props) => () => this.h('div', { class: 'px-3' }, props.doc.score) } },
     ]
   }
@@ -104,7 +110,9 @@ A later move to desk v2 (`frappe/frontend/SCRIPTING.md` on `desk-v2`) maps one t
 | `this.header = [item]` | `page.header.add(item)`; a `component` item is the same in both |
 | `this.tabs.push(tab)` | `page.tabs.add(tab)`; a patch is `page.tabs.update(name, …)`; `condition: false` is `page.tabs.hide(name)` |
 | `this.tabOrder = names` | `page.tabs.order(names)` |
+| `this.panelSectionOrder = names` | `page.panelSections.order(names)` |
 | `this.panelSections = [section]` | `page.panelSections.add(section)`; a replacement is `page.panelSections.update(name, { component })` |
+| `this.quickActions = [action]` | `page.quickActions.add(action)` |
 | `linkedList: { doctype, fieldname, label, addExisting }` | No equivalent; a tab with its own `component` |
 | `this.columns = [{ fieldname, format, component }]` | `page.columns.update(fieldname, …)` |
 | `this.rowActions = [{ condition, onClick }]` | `page.rowActions.add({ when, run })` |

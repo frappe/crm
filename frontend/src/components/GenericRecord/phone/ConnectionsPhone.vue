@@ -10,7 +10,7 @@
           v-if="group.records.length"
           class="text-sm tabular-nums text-ink-gray-4"
         >
-          {{ group.records.length }}
+          {{ getCountLabel(group) }}
         </span>
       </div>
       <p
@@ -62,8 +62,9 @@
 
 <script setup>
 import { createDocument } from '@/composables/document'
-import { hasCreatePermission } from '@/data/createPermission'
+import { hasCreatePermission } from '@/data/permission'
 import { getMeta } from '@/stores/meta'
+import { getCountLabel } from '@/utils/connections'
 import { canCreateRecord, getNewLinkedValues } from '@/utils/recordPagePhone'
 import { watch } from 'vue'
 import { RouterLink } from 'vue-router'

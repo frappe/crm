@@ -1,0 +1,180 @@
+import { createDocument } from '@/composables/document'
+import { isPhone } from '@/composables/phone'
+import router from '@/router'
+import { usersStore } from '@/stores/users'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
+import { getSessionUser } from '@/utils/session'
+import { call, toast } from 'frappe-ui'
+import { nextTick, watch } from 'vue'
+
+/** The error `page.fields.setError` returns; a `beforeSave` throws it. */
+export class FieldError extends Error {
+  constructor(fieldname, message) {
+    super(message)
+    this.name = 'FieldError'
+    this.fieldname = fieldname
+  }
+}
+
+/**
+ * The reads and commands of `page` on a CRM record: `context` is the record's
+ * document (as `useDocument` keeps it) and `childDoctypes` maps a Table
+ * fieldname to its child doctype. A new record in Quick Entry has no save,
+ * reload or tabs, so those commands are null there. `report` takes a command's
+ * problem, such as a URL `openUrl` refuses.
+ */
+export function createRecordHost(
+  doctype,
+  context,
+  childDoctypes = {},
+  report = () => {},
+) {
+  const isRecord = () =>
+    Boolean(context.doc?.name && !context.doc.__newDocument)
+  const errors = new FieldErrors(context)
+  return {
+    doc: () => context.doc,
+    doctype: () => doctype,
+    isNew: () => !isRecord(),
+    isDirty: () => Boolean(context.isDirty),
+    isPhone: () => isPhone.value,
+    user: getUser,
+    rows: (table) => context.doc?.[table] || [],
+    addRow: (table, values) =>
+      addRow(context, doctype, table, childDoctypes[table], values),
+    removeRow: (table, row) => removeRow(context, table, row),
+    call: (method, args) => call(method, args),
+    toast: {
+      success: (text) => toast.success(text),
+      error: (text) => toast.error(text),
+      info: (text) => toast.info(text),
+    },
+    dialog: { confirm, form: (options) => renderFieldLayoutDialog(options) },
+    save: context.save ? () => context.save.submit() : null,
+    reload: context.reload ? () => context.reload() : null,
+    open: (target, name) => router.push(getDoctypeRoute(target, name)),
+    create: (target, defaults = {}) => createDocument(target, defaults),
+    openUrl: (url) => openUrl(url, report),
+    tabs: { activate: context.save ? activateTab : null },
+    fields: {
+      focus: focusField,
+      setError: (fieldname, message) => errors.set(fieldname, message),
+    },
+    clearErrors: () => errors.clear(),
+  }
+}
+
+/** Errors `setError` shows under fields, kept as a field property; a change of the field clears its error. */
+class FieldErrors {
+  constructor(context) {
+    this.context = context
+    this.fieldnames = new Set()
+  }
+
+  set(fieldname, message) {
+    const overrides = (this.context.fieldPropertyOverrides ||= {})
+    overrides[fieldname] = { ...overrides[fieldname], error: message }
+    this.fieldnames.add(fieldname)
+    watch(
+      () => this.context.doc?.[fieldname],
+      () => this.remove(fieldname),
+      { once: true },
+    )
+    return new FieldError(fieldname, message)
+  }
+
+  remove(fieldname) {
+    const overrides = this.context.fieldPropertyOverrides?.[fieldname]
+    if (overrides) delete overrides.error
+    this.fieldnames.delete(fieldname)
+  }
+
+  clear() {
+    for (const fieldname of this.fieldnames) this.remove(fieldname)
+  }
+}
+
+function getUser() {
+  const name = getSessionUser()
+  const role = name ? usersStore().getUser(name)?.role : null
+  return { name, roles: role ? [role] : [] }
+}
+
+// loaded on use: dialogs.jsx needs the app's JSX build
+async function confirm({ title, message } = {}) {
+  const { createDialog } = await import('@/utils/dialogs')
+  return new Promise((resolve) => {
+    createDialog({
+      title: title || __('Confirm'),
+      message,
+      onClose: () => resolve(false),
+      actions: [
+        {
+          label: __('Confirm'),
+          variant: 'solid',
+          onClick: ({ close }) => (resolve(true), close()),
+        },
+      ],
+    })
+  })
+}
+
+function addRow(context, doctype, table, childDoctype, values = {}) {
+  const rows = (context.doc[table] ||= [])
+  const row = {
+    name: Math.random().toString(36).slice(2, 12),
+    __islocal: true,
+    idx: rows.length + 1,
+    doctype: childDoctype,
+    parentfield: table,
+    parenttype: doctype,
+    ...values,
+  }
+  rows.push(row)
+  return rows[rows.length - 1]
+}
+
+function removeRow(context, table, row) {
+  const rows = context.doc?.[table] || []
+  context.doc[table] = rows.filter((r) => r !== row && r.name !== row?.name)
+  context.doc[table].forEach((r, i) => (r.idx = i + 1))
+}
+
+// a script may open a URL from the record, so `javascript:` and the like never run
+const URL_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:']
+
+function openUrl(url, report) {
+  const protocol = getProtocol(url)
+  if (!URL_PROTOCOLS.includes(protocol)) {
+    report({
+      path: 'page.openUrl',
+      code: 'wrong_type',
+      message: `opens only http, https, mailto and tel URLs; '${url}' was not opened`,
+    })
+    return
+  }
+  window.open(url, '_blank', 'noopener')
+}
+
+function getProtocol(url) {
+  try {
+    return new URL(url, window.location.origin).protocol
+  } catch {
+    return null
+  }
+}
+
+function activateTab(name) {
+  const route = router.currentRoute.value
+  router.replace({ ...route, hash: `#${name}` })
+}
+
+async function focusField(fieldname) {
+  await nextTick()
+  const selector = `[data-fieldname="${CSS.escape(fieldname)}"]`
+  const control = document.querySelector(
+    `${selector} input, ${selector} textarea, ${selector} button`,
+  )
+  control?.focus()
+}

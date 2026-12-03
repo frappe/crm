@@ -31,15 +31,21 @@
     <!-- each pick writes at once, so no Select All or Clear All -->
     <template #footer />
     <template #item-prefix="{ item }">
-      <Avatar :label="item.avatarLabel" :image="item.image" size="sm" />
+      <UserAvatar
+        :user="item.value"
+        :label="item.avatarLabel"
+        :image="item.image"
+        size="sm"
+      />
     </template>
   </MultiSelect>
 </template>
 
 <script setup>
+import UserAvatar from '@/components/UserAvatar.vue'
 import PeopleAvatars from '@/components/GenericRecord/people/PeopleAvatars.vue'
 import { useUserSearch } from '@/composables/recordPeople'
-import { Avatar, MultiSelect } from 'frappe-ui'
+import { MultiSelect } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({

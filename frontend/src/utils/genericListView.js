@@ -4,6 +4,10 @@
 import { getTitleKey } from '@/utils/genericList'
 
 const RESERVED_QUERY_KEYS = ['view']
+// a built-in list page's extra filters, as JSON, in one query key
+export const LIST_FILTERS_QUERY = 'filters'
+// the record those filters link to, as the list's filter chip names it
+export const LIST_FILTERS_LABEL_QUERY = 'linked_to'
 const LIKE_OPERATORS = ['LIKE', 'NOT LIKE']
 export const PAGE_SIZES = [20, 50, 100, 500]
 const PAGE_SIZE_KEY = 'crm-list-page-size'
@@ -59,6 +63,12 @@ export function getFilterQuery(filters = {}) {
   return query
 }
 
+/** The filters a built-in list page reads from its URL. */
+export function getListQueryFilters(query = {}) {
+  const filters = parseJson(query[LIST_FILTERS_QUERY])
+  return filters && typeof filters === 'object' ? filters : {}
+}
+
 export function getQueryFilters(query = {}) {
   const filters = {}
   for (const [key, raw] of Object.entries(query)) {
@@ -103,13 +113,16 @@ export function getResponseState(response) {
   }
 }
 
-/** The client's kanban columns plus any the server lists that it lacks. */
+/** The client's kanban columns reconciled with the server's: drop values it no longer lists, keep hidden ones, add new ones. */
 export function mergeKanbanColumns(own = [], names = []) {
-  const known = new Set(own.map((column) => column.name))
+  const valid = new Set(names)
+  // a column the user hid is kept so it can come back; one whose value was deleted is dropped
+  const kept = own.filter((column) => valid.has(column.name) || column.delete)
+  const known = new Set(kept.map((column) => column.name))
   const added = names
     .filter((name) => !known.has(name))
     .map((name) => ({ name }))
-  return [...own, ...added]
+  return [...kept, ...added]
 }
 
 /** The kanban settings to keep: no counts, and no page length a Load more raised. */
@@ -239,19 +252,6 @@ export function getLatestOnlyFetcher(fetcher) {
         throw request === latest ? error : replaced()
       },
     )
-  }
-}
-
-/** The last answer of each list view this session, at most `limit`, oldest dropped first. */
-export function createListMemory(limit = 20) {
-  const entries = new Map()
-  return {
-    get: (key) => entries.get(key) || null,
-    set(key, entry) {
-      entries.delete(key)
-      entries.set(key, entry)
-      if (entries.size > limit) entries.delete(entries.keys().next().value)
-    },
   }
 }
 

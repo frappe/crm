@@ -415,6 +415,11 @@ import {
 import Draggable from 'vuedraggable'
 import _ from 'lodash'
 import { importListFilters, withoutImportQuery } from '@/utils/dataImport'
+import {
+  getListQueryFilters,
+  LIST_FILTERS_LABEL_QUERY,
+  LIST_FILTERS_QUERY,
+} from '@/utils/genericListView'
 import ImportIcon from '~icons/lucide/import'
 
 const props = defineProps({
@@ -455,11 +460,24 @@ const router = useRouter()
 const defaultFilters = computed(() => ({
   ...props.filters,
   ...importListFilters(route.query),
+  ...getListQueryFilters(route.query),
 }))
 
 const filterChip = computed(() => {
   if (props.filtersLabel) {
     return { label: props.filtersLabel, clear: () => emit('clearFilters') }
+  }
+  if (route.query[LIST_FILTERS_QUERY]) {
+    const query = { ...route.query }
+    const linkedTo = query[LIST_FILTERS_LABEL_QUERY]
+    delete query[LIST_FILTERS_QUERY]
+    delete query[LIST_FILTERS_LABEL_QUERY]
+    return {
+      label: linkedTo
+        ? __('Linked to {0}', [linkedTo])
+        : __('Linked to a record'),
+      clear: () => router.replace({ query }),
+    }
   }
   if (route.query.import) {
     return {

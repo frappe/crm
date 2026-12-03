@@ -40,7 +40,9 @@ vi.mock('@/utils/renderFieldLayoutDialog', () => ({
 
 const { getScript, getFileScriptLoader } = await import('@/data/script')
 const { useListCreate, useListScript } = await import('@/data/listScript')
-const { useLinkedListCreate } = await import('@/data/linkedList')
+const { getLinkFilters, getNewValues, useLinkedListCreate } = await import(
+  '@/data/linkedList'
+)
 const { setupCustomizations, setupListCustomizations } = await import('@/utils')
 
 // a doctype CRM has no code for
@@ -217,14 +219,17 @@ describe('a list create', () => {
 })
 
 describe("a linkedList tab's create", () => {
-  const LINK = { doctype: DOCTYPE, fieldname: 'organization', value: 'Acme' }
-  const linkedList = () => ({ resource: { data: null, reload: vi.fn() } })
+  const LINK = { doctype: DOCTYPE, fieldname: 'organization' }
+  const linkedList = (link = LINK) => ({
+    resource: { data: null, reload: vi.fn() },
+    getNewValues: () => getNewValues(link, 'Acme'),
+  })
 
   beforeEach(() => createDocument.mockClear())
 
   it("calls the linked doctype's list create with the link, then reloads", async () => {
     const list = linkedList()
-    const { create } = useLinkedListCreate(LINK, list)
+    const { create } = useLinkedListCreate(DOCTYPE, list)
     loadRows('List', [
       `class ProjectBrief { onLoad() { this.create = (values) => { window.linkedValues = values } } }`,
     ])
@@ -238,10 +243,7 @@ describe("a linkedList tab's create", () => {
   it('opens Quick Entry with the link when the linked doctype sets no create', async () => {
     const list = linkedList()
     // rows stay loaded per doctype, so one with none of its own
-    const { create } = useLinkedListCreate(
-      { ...LINK, doctype: 'Plain Brief' },
-      list,
-    )
+    const { create } = useLinkedListCreate('Plain Brief', list)
     listResources.List.onSuccess([])
     await create()
     const [doctype, values, , onCreated] = createDocument.mock.calls[0]
@@ -252,16 +254,16 @@ describe("a linkedList tab's create", () => {
 
   it('runs the list scripts once per visit, however often the tab opens', () => {
     const list = linkedList()
-    useLinkedListCreate(LINK, list)
+    useLinkedListCreate(DOCTYPE, list)
     const script = list.script
     // the tab closes and opens again: its component mounts again
-    useLinkedListCreate(LINK, list)
+    useLinkedListCreate(DOCTYPE, list)
     expect(list.script).toBe(script)
   })
 
   it("reloads when the linked doctype's create dialog closes", async () => {
     const list = linkedList()
-    const { create, dialog } = useLinkedListCreate(LINK, list)
+    const { create, dialog } = useLinkedListCreate(DOCTYPE, list)
     loadRows('List', [
       `class ProjectBrief { onLoad() { this.create = { component: { name: 'NewBrief' } } } }`,
     ])
@@ -273,6 +275,57 @@ describe("a linkedList tab's create", () => {
     dialog.show = false
     await nextTick()
     expect(list.resource.reload).toHaveBeenCalledOnce()
+  })
+
+  it("gives the create dialog the tab's own defaults", async () => {
+    const list = linkedList({
+      ...LINK,
+      childDoctype: 'Brief Contacts',
+      fieldname: 'contact',
+      defaults: async () => ({ contact: 'Jane' }),
+    })
+    const { create, dialog } = useLinkedListCreate(DOCTYPE, list)
+    await create()
+    expect(dialog.defaults).toEqual({ contact: 'Jane' })
+  })
+})
+
+describe('a linkedList', () => {
+  it('filters by its Link field, or through a row of its child table', () => {
+    expect(getLinkFilters({ fieldname: 'organization' }, 'Acme')).toEqual({
+      filters: { organization: 'Acme' },
+    })
+    expect(
+      getLinkFilters(
+        { childDoctype: 'CRM Contacts', fieldname: 'contact' },
+        'Jane',
+      ),
+    ).toEqual({
+      filters: {},
+      child_filter: {
+        doctype: 'CRM Contacts',
+        fieldname: 'contact',
+        value: 'Jane',
+      },
+    })
+  })
+
+  it('starts a New record from the link, with its defaults over it', async () => {
+    const link = { fieldname: 'organization' }
+    expect(await getNewValues(link, 'Acme')).toEqual({ organization: 'Acme' })
+    expect(
+      await getNewValues({ ...link, defaults: { stage: 'New' } }, 'Acme'),
+    ).toEqual({ organization: 'Acme', stage: 'New' })
+    expect(
+      await getNewValues({ ...link, defaults: async () => null }, 'Acme'),
+    ).toEqual({ organization: 'Acme' })
+    // a field of a child table is no field of the new record
+    expect(
+      await getNewValues({
+        childDoctype: 'CRM Contacts',
+        fieldname: 'contact',
+      }),
+    ).toEqual({})
   })
 })
 
@@ -327,6 +380,8 @@ describe('bundled files', () => {
   it('ship as record.js and list.js files', async () => {
     const files = import.meta.glob('../../src/doctypes/*/*.{js,ts}')
     expect(Object.keys(files).sort()).toEqual([
+      '../../src/doctypes/contact/list.js',
+      '../../src/doctypes/contact/record.js',
       '../../src/doctypes/crm_deal/list.js',
       '../../src/doctypes/crm_organization/list.js',
       '../../src/doctypes/crm_organization/record.js',

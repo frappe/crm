@@ -50,12 +50,7 @@
 
 <script setup>
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
-import {
-  closeCommandPalette,
-  commandPaletteOpen,
-  openCommandPalette,
-} from '@/composables/useCommandPalette'
-import { useBackClose } from '@/composables/phone'
+import { openCommandPalette } from '@/composables/useCommandPalette'
 import { isPhoneBarHidden, useHidePhoneBar } from '@/composables/phoneShell'
 import { showSettings } from '@/composables/settings'
 import { useEventNotificationAlert } from '@/data/notifications'
@@ -69,8 +64,6 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const menuOpen = ref(false)
 const notificationsOpen = ref(false)
-
-useBackClose(commandPaletteOpen, closeCommandPalette)
 
 // Settings covers the screen on a phone, as a record page does.
 useHidePhoneBar(() => showSettings.value)

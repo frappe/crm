@@ -1,15 +1,52 @@
-<!-- A phone record's linkedList tab: the records that link here as the list page's phone rows, then a quiet row that adds one: New, or a sheet with New and Add existing. -->
+<!-- A phone record's linkedList tab: the records that link here as the list page's phone rows, then a quiet row that adds one: New, or a sheet with New and Add existing. With no records, an empty state holds that control as a button. -->
 <template>
+  <!-- the add control: a quiet row under the records, a button in the empty state -->
+  <DefineAddControl>
+    <DropdownSheet
+      v-if="action === 'menu'"
+      :options="addOptions"
+      :title="__('Add {0}', [label])"
+    >
+      <button type="button" :class="addClass">
+        <span class="lucide-plus size-4" aria-hidden="true" />
+        {{ __('Add {0}', [label]) }}
+      </button>
+    </DropdownSheet>
+    <button
+      v-else-if="action"
+      type="button"
+      :class="addClass"
+      @click="action === 'new' ? create() : (showPicker = true)"
+    >
+      <span
+        :class="action === 'new' ? 'lucide-plus' : 'lucide-link'"
+        class="size-4"
+        aria-hidden="true"
+      />
+      {{
+        action === 'new'
+          ? __('New {0}', [label])
+          : __('Add existing {0}', [label])
+      }}
+    </button>
+  </DefineAddControl>
   <div
     v-if="!linkedList.resource.data && linkedList.resource.loading"
     class="grid place-items-center py-10"
   >
     <LoadingIndicator class="size-5 text-ink-gray-5" />
   </div>
-  <div v-else class="flex flex-col pb-10">
-    <p v-if="!records.length" class="px-4 py-4 text-base text-ink-gray-5">
-      {{ __('No {0} linked to this record', [label]) }}
-    </p>
+  <div v-else class="flex flex-1 flex-col pb-10">
+    <EmptyState
+      v-if="!records.length"
+      inline
+      :name="plural"
+      :title="__('No {0} yet', [plural])"
+      :description="__('{0} linked to this record show up here.', [plural])"
+      :icon="icon"
+    >
+      <template v-if="action" #actions><ReuseAddControl /></template>
+    </EmptyState>
     <div
       v-else
       class="flex flex-col divide-y divide-outline-gray-1 border-b border-outline-gray-1"
@@ -39,33 +76,7 @@
     >
       {{ __('Load more') }}
     </button>
-    <DropdownSheet
-      v-if="action === 'menu'"
-      :options="addOptions"
-      :title="__('Add {0}', [label])"
-    >
-      <button type="button" :class="ADD_ROW_CLASS" class="w-full">
-        <span class="lucide-plus size-4" aria-hidden="true" />
-        {{ __('Add {0}', [label]) }}
-      </button>
-    </DropdownSheet>
-    <button
-      v-else-if="action"
-      type="button"
-      :class="ADD_ROW_CLASS"
-      @click="action === 'new' ? create() : (showPicker = true)"
-    >
-      <span
-        :class="action === 'new' ? 'lucide-plus' : 'lucide-link'"
-        class="size-4"
-        aria-hidden="true"
-      />
-      {{
-        action === 'new'
-          ? __('New {0}', [label])
-          : __('Add existing {0}', [label])
-      }}
-    </button>
+    <ReuseAddControl v-if="records.length" />
   </div>
   <component
     :is="createDialog.component"
@@ -88,12 +99,14 @@
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import LinkExistingDialog from '@/components/GenericRecord/LinkExistingDialog.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
 import PhoneListRow from '@/components/ListViews/phone/PhoneListRow.vue'
 import { useLinkedListCreate } from '@/data/linkedList'
 import { getMeta } from '@/stores/meta'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getPhoneRowParts } from '@/utils/genericListPhone'
 import { getLinkedListAction } from '@/utils/pageExtensions'
+import { createReusableTemplate } from '@vueuse/core'
 import { LoadingIndicator } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -105,6 +118,8 @@ const props = defineProps({
   label: { type: String, default: '' },
   value: { type: String, required: true },
   addExisting: { type: Boolean, default: false },
+  icon: { type: String, default: 'lucide-list' },
+  tabLabel: { type: String, default: '' },
   /** The page's linked list for this tab, from useLinkedLists. */
   linkedList: { type: Object, required: true },
 })
@@ -113,9 +128,19 @@ const emit = defineEmits(['linked'])
 
 const ADD_ROW_CLASS =
   'flex h-12 items-center gap-2 px-4 text-start text-base text-ink-gray-6 hover:bg-surface-gray-1'
+// a subtle frappe-ui Button's look
+const ADD_BUTTON_CLASS =
+  'inline-flex h-8 items-center gap-1.5 rounded-4 bg-surface-gray-2 px-2.5 text-base-medium text-ink-gray-8 active:bg-surface-gray-4'
+const [DefineAddControl, ReuseAddControl] = createReusableTemplate()
+const addClass = computed(() =>
+  records.value.length ? `${ADD_ROW_CLASS} w-full` : ADD_BUTTON_CLASS,
+)
 
 const meta = getMeta(props.doctype)
 const label = computed(() => __(props.label || props.doctype))
+const plural = computed(() =>
+  __(props.tabLabel || props.label || props.doctype),
+)
 const response = computed(() => props.linkedList.resource.data || {})
 const records = computed(() => response.value.records || [])
 // the link field names this record, so a row titled by it is titled by its name
@@ -143,7 +168,7 @@ const action = computed(() =>
 
 // the linked doctype's list script `create`, else Quick Entry
 const { create, dialog: createDialog } = useLinkedListCreate(
-  props,
+  props.doctype,
   props.linkedList,
 )
 

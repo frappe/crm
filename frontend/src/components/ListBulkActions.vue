@@ -34,6 +34,7 @@
 import EditValueModal from '@/components/Modals/EditValueModal.vue'
 import AssignmentModal from '@/components/Modals/AssignmentModal.vue'
 import { setupListCustomizations } from '@/utils'
+import { warnOldListScripts } from '@/data/script'
 import { globalStore } from '@/stores/global'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { call, toast } from 'frappe-ui'
@@ -319,6 +320,7 @@ function reload(unselectAll) {
 
 onMounted(async () => {
   if (!list.value?.data) return
+  warnOldListScripts(props.doctype, list.value.data.list_script)
   let customization = await setupListCustomizations(list.value.data, {
     list: list.value,
     call,
