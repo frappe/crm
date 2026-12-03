@@ -26,7 +26,7 @@
         </div>
       </div>
       <NotificationFilters v-model:read="read" v-model:category="category" />
-      <div class="flex h-full">
+      <div class="flex min-h-0 flex-1">
         <div
           v-if="shownGroups.length"
           class="w-full divide-y divide-outline-elevation-2 overflow-auto text-base"
