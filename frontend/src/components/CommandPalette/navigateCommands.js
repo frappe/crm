@@ -123,9 +123,11 @@ function sidebarCommands(sections, resolve, doctypeOf) {
   const commands = new Map()
   for (const section of sections) {
     for (const link of section.views) {
-      const href = resolve(link.to)
+      // A link row has its own address; every other row a route.
+      const href = link.href || resolve(link.to)
       if (commands.has(href)) continue
-      const doctype = link.to?.query?.view ? null : doctypeOf(link.to)
+      const opensList = link.to && !link.to.query?.view
+      const doctype = opensList ? doctypeOf(link.to) : null
       commands.set(href, sidebarCommand(link, section, href, doctype))
     }
   }
@@ -146,6 +148,7 @@ function sidebarCommand(link, section, href, doctype) {
     href,
     to: link.to,
     ...(link.goTo && { goTo: link.goTo }),
+    ...(link.href && { newTab: link.newTab }),
   }
 }
 
