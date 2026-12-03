@@ -27,10 +27,7 @@
           :placeholder="__('john@doe.com')"
           :validate="validateEmail"
           :fetchUsers="true"
-          :existingEmails="[
-            ...users.data.crmUsers.map((user) => user.email),
-            'admin@example.com',
-          ]"
+          :existingEmails="users.data.crmUsers.map((user) => user.email)"
           :error-message="
             (value) => __('{0} is an invalid email address', [value])
           "
