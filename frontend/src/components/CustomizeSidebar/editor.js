@@ -191,6 +191,23 @@ export function addView(view) {
   if (apply(Rows.add(editor.rows, row, section))) finishAdding(row.key)
 }
 
+/** A row that opens a web address or a path on this site, such as a page another app serves. */
+export function addUrl(label, url, openInNewTab) {
+  const refusal = Rows.urlRefusal(editor.rows, url)
+  if (refusal) return (editor.refusal = refusal)
+  const section = Rows.isCustomSection(current.value) ? current.value.key : null
+  const row = {
+    key: Rows.newKey(),
+    type: 'Link',
+    label: label.trim(),
+    link_type: 'URL',
+    url,
+    open_in_new_tab: openInNewTab ? 1 : 0,
+    added: 1,
+  }
+  if (apply(Rows.add(editor.rows, row, section))) finishAdding(row.key)
+}
+
 export function addSection(label, collapsible, keepClosed) {
   const refusal = Rows.sectionLabelRefusal(editor.rows, label)
   if (refusal) return (editor.refusal = refusal)

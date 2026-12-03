@@ -3,10 +3,11 @@ import {
   builtInPage,
   DOCTYPE_ICON,
   sectionIcon,
+  URL_ICON,
   viewIcon,
 } from '@/utils/navigation'
 import { editor } from './editor'
-import { find, isOwn, isSection, isView } from './rows'
+import { find, isOwn, isSection, isUrl, isView } from './rows'
 
 /** A blank label shows the one below it, then the saved view's own. */
 export function titleOf(row) {
@@ -14,7 +15,7 @@ export function titleOf(row) {
     row.label?.trim() ||
     find(editor.below, row.key)?.label ||
     (isView(row) && viewsStore().getView(row.link_to)?.label)
-  return label ? __(label) : row.link_to || ''
+  return label ? __(label) : row.link_to || row.url || ''
 }
 
 /** A lucide name, or a built-in page's own icon component. */
@@ -22,6 +23,7 @@ export function iconOf(row) {
   if (isSection(row)) return sectionIcon(row)
   if (row.icon) return row.icon
   if (isView(row)) return viewIcon(viewsStore().getView(row.link_to))
+  if (isUrl(row)) return URL_ICON
   return builtInPage(row)?.icon || DOCTYPE_ICON
 }
 
