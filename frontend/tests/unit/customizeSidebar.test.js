@@ -20,11 +20,13 @@ import {
   toggleHidden,
   toPayload,
   update,
+  urlRefusal,
   viewRefusal,
 } from '@/components/CustomizeSidebar/rows'
 import {
   BUILT_IN_DOCTYPES,
   getSidebarLayout,
+  isSafeUrl,
   navigationItems,
 } from '@/utils/navigation'
 
@@ -406,5 +408,102 @@ describe('Saved view rows', () => {
       getView: (name) => byName[name],
     }).main[0]
     expect([renamed.label, renamed.icon]).toEqual(['Hot', 'star'])
+  })
+})
+
+describe('Link rows', () => {
+  const link = (url, extra = {}) => ({
+    key: `Link|URL||${url}|`,
+    type: 'Link',
+    link_type: 'URL',
+    url,
+    label: 'Team report',
+    child: 0,
+    ...extra,
+  })
+
+  it('opens web addresses and paths on this site, nothing else', () => {
+    for (const url of [
+      'https://example.com',
+      'HTTP://example.com/a?b=1',
+      '/team-report',
+      '/app/todo',
+    ]) {
+      expect(isSafeUrl(url), url).toBe(true)
+    }
+    for (const url of [
+      undefined,
+      '',
+      'javascript:alert(1)',
+      ' javascript:alert(1)',
+      '//example.com',
+      '/\\example.com',
+      'data:text/html,hi',
+      'mailto:a@b.c',
+      'https://',
+      '/a b',
+    ]) {
+      expect(isSafeUrl(url), url).toBe(false)
+    }
+  })
+
+  it('refuses a blank or unsafe address, or one another row opens', () => {
+    expect(urlRefusal(ROWS, '')).toBe('Enter the address the link opens.')
+    expect(urlRefusal(ROWS, 'javascript:alert(1)')).toMatch(/web address/)
+    const rows = [...ROWS, link('/team-report')]
+    expect(urlRefusal(rows, '/team-report')).toBe(
+      '/team-report is already in the sidebar, as Team report.',
+    )
+    expect(urlRefusal(rows, '/team-report', rows.at(-1).key)).toBeNull()
+    expect(urlRefusal(rows, 'https://example.com')).toBeNull()
+  })
+
+  it('refuses to save a link it added that cannot open', () => {
+    const own = link('/team-report', { added: 1, url: 'javascript:x' })
+    expect(saveRefusal([...ROWS, own])).toMatch(/web address/)
+    expect(saveRefusal([...ROWS, { ...own, url: '/team-report' }])).toBe(
+      undefined,
+    )
+  })
+
+  it('sends a new link with its address and new-tab flag', () => {
+    const row = link('/team-report', {
+      key: newKey(),
+      open_in_new_tab: 1,
+      added: 1,
+    })
+    const [sent] = toPayload([row])
+    expect(sent).toMatchObject({
+      type: 'Link',
+      link_type: 'URL',
+      url: '/team-report',
+      open_in_new_tab: 1,
+      child: 0,
+    })
+    expect(sent).not.toHaveProperty('key')
+  })
+
+  it('draws a link row as a plain link, and drops one that cannot open', () => {
+    const { main } = getSidebarLayout([
+      link('/team-report', { open_in_new_tab: 1 }),
+      link('https://example.com', { label: '', icon: 'book' }),
+      link('javascript:alert(1)'),
+    ])
+    expect(main).toEqual([
+      {
+        key: 'Link|URL||/team-report|',
+        label: 'Team report',
+        icon: 'link',
+        href: '/team-report',
+        newTab: true,
+      },
+      {
+        key: 'Link|URL||https://example.com|',
+        label: 'https://example.com',
+        icon: 'book',
+        href: 'https://example.com',
+        newTab: false,
+      },
+    ])
   })
 })

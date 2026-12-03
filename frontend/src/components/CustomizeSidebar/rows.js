@@ -5,6 +5,8 @@
 // the server's shape (a section, then its rows with `child: 1`) is read by `fromLayer`
 // and written by `toPayload`.
 
+import { isSafeUrl } from '@/utils/navigation'
+
 const MARKERS = ['no_access', 'parent_key']
 const INHERITED_FIELDS = ['label', 'icon', 'collapsible', 'keep_closed']
 const NEW_KEY = 'new:'
@@ -198,11 +200,16 @@ export function sectionLabelRefusal(rows, label, exceptKey) {
   }
 }
 
-/** Why the draft cannot be saved: a section it added has a blank or taken label. */
+/** Why the draft cannot be saved: a section it added has a blank or taken label, or a link it added cannot open. */
 export function saveRefusal(rows) {
   for (const row of rows) {
-    if (row.type !== 'Section Break' || !isOwn(row)) continue
-    const refusal = sectionLabelRefusal(rows, row.label, row.key)
+    if (!isOwn(row)) continue
+    let refusal = null
+    if (row.type === 'Section Break') {
+      refusal = sectionLabelRefusal(rows, row.label, row.key)
+    } else if (isUrl(row)) {
+      refusal = urlRefusal(rows, row.url, row.key)
+    }
     if (refusal) return refusal
   }
 }
@@ -254,6 +261,31 @@ export function viewRefusal(rows, view) {
     view.label,
     present.label,
   ])
+}
+
+/** A row opening a web address or a path on this site: Frappe's URL item type. */
+export function isUrl(row) {
+  return row?.link_type === 'URL'
+}
+
+/** Why a link cannot open `url`, or be given to row `exceptKey`: blank, unsafe, or another row opens it. */
+export function urlRefusal(rows, url, exceptKey) {
+  if (!url?.trim()) return __('Enter the address the link opens.')
+  if (!isSafeUrl(url)) {
+    return __(
+      'A link opens a web address (https://…) or a path on this site (/…).',
+    )
+  }
+  const present = rows.find(
+    (row) => row.key !== exceptKey && isUrl(row) && row.url === url,
+  )
+  if (present) {
+    return __('{0} is already in the sidebar, as {1}.', [
+      url,
+      present.label || url,
+    ])
+  }
+  return null
 }
 
 /** Whether rows differ from the opened copy; markers and key order do not count. */
