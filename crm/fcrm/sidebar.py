@@ -1,3 +1,5 @@
+import re
+
 import frappe
 from frappe import _
 from frappe.desk.doctype.custom_sidebar.address import SidebarAddress
@@ -9,6 +11,7 @@ from frappe.desk.doctype.custom_sidebar.custom_sidebar import (
 )
 from frappe.desk.doctype.sidebar.sidebar import item_key
 from frappe.permissions import get_doctypes_with_read
+from frappe.utils import escape_html
 
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
 
@@ -19,6 +22,11 @@ MAX_ROWS = 50
 # Frappe's View item type: `link_doctype` names the view settings DocType and `link_to` one view.
 VIEW = "View"
 VIEW_SETTINGS = "CRM View Settings"
+# Frappe's URL item type: the row opens `url` as a plain link, in a new tab with `open_in_new_tab`.
+URL = "URL"
+# What a URL row may open: a web address, or a path on this site. A path cannot start with `//` or
+# `/\`, which browsers read as another host, and no other scheme is taken (`javascript:` runs code).
+SAFE_URL = re.compile(r"(https?://[^\s/?#]+|/(?![/\\]))\S*", re.IGNORECASE)
 # The keys of Frappe's layer state that CRM's API returns; a key Frappe adds later stays out.
 LAYER_KEYS = ("items", "below", "modified", "item_types", "site_modified")
 
@@ -164,6 +172,7 @@ def validate_layer(doc, method=None):
 		)
 	check_added_doctypes(doc)
 	check_added_views(doc)
+	check_urls(rows)
 	check_view_sections(rows)
 
 
@@ -246,6 +255,24 @@ def check_once(link_to: str, added: set[str], label: str) -> None:
 	if link_to in added:
 		frappe.throw(_("{0} is already in the sidebar.").format(label), title=_("Duplicate Row"))
 	added.add(link_to)
+
+
+def check_urls(rows: list) -> None:
+	"""Refuse an added URL row that opens anything but a web address or a path on this site. Every
+	added row is checked, not only new ones: it draws as a link for everyone who sees the layer. A row
+	that only renames or hides a link from the layer below carries no address of its own."""
+	for row in rows:
+		if row.added and row.item_type == URL and not is_safe_url(row.url):
+			frappe.throw(
+				_("{0} must open a web address (https://…) or a path on this site (/…).").format(
+					frappe.bold(escape_html(row.label or row.url or _("A link")))
+				),
+				title=_("Link Not Allowed"),
+			)
+
+
+def is_safe_url(url: str | None) -> bool:
+	return bool(url and SAFE_URL.fullmatch(url))
 
 
 def check_view_sections(rows: list) -> None:
