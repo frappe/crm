@@ -5,6 +5,7 @@
     :model-value="value"
     :doctype="doctype"
     :filters="filters"
+    :query="query"
     :label="attrs.label ? __(attrs.label) : ''"
     :placeholder="attrs.placeholder"
     :sheet-title="sheetTitle"

@@ -129,12 +129,17 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 	def test_email_step_runs_on_a_frappe_that_does_not_limit_authors(self):
 		from frappe.automation_engine.actions import base
 
+		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Perm"}).insert()
+		self.email_template("{{ doc.get_title() }}")
 		self.addCleanup(setattr, base, "is_trusted_flow", base.is_trusted_flow)
 		del base.is_trusted_flow
 		flow = frappe._dict(name="AUTO-TEST", owner="Administrator", modified_by="Administrator")
+		frappe.set_user(self.sales_user)
 		self.assertEqual(
 			SendEmailToRecord()._sender({"sender": "Administrator"}, {"rule": flow}), "Administrator"
 		)
+		subject, _message = SendEmailToRecord()._content(lead, {"email_template": "Perms"}, {"rule": flow})
+		self.assertEqual(subject, lead.get_title())
 
 	def test_doctype_picker_lists_what_the_roles_allow(self):
 		frappe.set_user(self.manager)
