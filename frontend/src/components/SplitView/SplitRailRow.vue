@@ -1,18 +1,18 @@
 <template>
   <RouterLink
     :to="to"
-    class="flex h-[72px] shrink-0 items-center gap-3 border-b border-outline-gray-1 px-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-outline-gray-3"
+    class="flex h-14 shrink-0 items-center gap-3 rounded-5 px-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-outline-gray-3"
     :class="selected ? 'bg-surface-gray-1' : 'hover:bg-surface-gray-1'"
     :aria-current="selected ? 'page' : undefined"
   >
     <Avatar
       v-if="row.avatar"
       class="shrink-0"
-      size="lg"
+      size="xl"
       :image="row.avatar.image"
       :label="row.avatar.label"
     />
-    <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+    <div class="flex min-w-0 flex-1 flex-col gap-1">
       <div class="flex items-center gap-2">
         <span class="flex min-w-0 flex-1 items-center gap-1.5">
           <span class="truncate text-base text-ink-gray-9">

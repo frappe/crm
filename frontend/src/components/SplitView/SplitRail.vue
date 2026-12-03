@@ -5,16 +5,16 @@
     <div id="split-rail-controls" class="min-h-12.5 shrink-0" />
     <div
       v-if="loading"
-      class="min-h-0 flex-1 overflow-hidden border-t border-outline-gray-1"
+      class="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden px-2 pb-2"
       aria-busy="true"
     >
       <div
         v-for="index in SKELETON_ROWS"
         :key="index"
-        class="flex h-[72px] items-center gap-3 border-b border-outline-gray-1 px-3"
+        class="flex h-14 shrink-0 items-center gap-3 px-2.5"
       >
-        <Skeleton v-if="avatar" class="size-7 shrink-0 rounded-full" />
-        <div class="flex min-w-0 flex-1 flex-col gap-3">
+        <Skeleton v-if="avatar" class="size-8 shrink-0 rounded-full" />
+        <div class="flex min-w-0 flex-1 flex-col gap-2.5">
           <Skeleton
             class="h-3 rounded-1"
             :class="index % 2 ? 'w-1/2' : 'w-2/3'"
@@ -24,13 +24,13 @@
             :class="index % 3 ? 'w-3/4' : 'w-1/2'"
           />
         </div>
-        <Skeleton class="h-3 w-12 shrink-0 self-start rounded-1 mt-[18px]" />
+        <Skeleton class="h-3 w-12 shrink-0 self-start rounded-1 mt-2.5" />
       </div>
     </div>
     <nav
       v-else-if="rows.length"
       ref="rowsEl"
-      class="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-outline-gray-1"
+      class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-2"
       :aria-label="__(name)"
     >
       <SplitRailRow
