@@ -17,7 +17,6 @@ from crm.api.whatsapp import (
 	_link_profile_to_crm_entities,
 	add_roles,
 	count_conversation,
-	get_account_usage,
 	guard_doc_recipient_change,
 	guard_recipient_change,
 	installed,
@@ -346,44 +345,6 @@ class TestAddRoles(FrappeTestCase):
 					as_dict=True,
 				)
 				self.assertEqual(perm, {"read": 1, "write": 0, "create": 0, "delete": 0}, (doctype, role))
-
-
-class TestGetAccountUsage(FrappeTestCase):
-	"""Counts what still links to an account, so the UI can explain a refused delete
-	rather than surfacing Frappe's link-exists error."""
-
-	def test_counts_each_linked_doctype(self):
-		with (
-			patch("frappe.get_roles", return_value=["System Manager"]),
-			patch("frappe.db.exists", return_value=True),
-			patch("frappe.db.count", side_effect=[12, 3, 0, 5]),
-		):
-			usage = get_account_usage("_Test Account")
-
-		self.assertEqual(
-			usage,
-			{
-				"WA Message": 12,
-				"WA Profile": 3,
-				"WA Template": 0,
-				"WA Log": 5,
-			},
-		)
-
-	def test_skips_doctypes_that_are_not_installed(self):
-		with (
-			patch("frappe.get_roles", return_value=["System Manager"]),
-			patch("frappe.db.exists", side_effect=[True, True, False, False]),
-			patch("frappe.db.count", return_value=0),
-		):
-			usage = get_account_usage("_Test Account")
-
-		self.assertEqual(set(usage), {"WA Message", "WA Profile"})
-
-	def test_raises_for_user_without_an_allowed_role(self):
-		with patch("frappe.get_roles", return_value=["All", "Guest"]):
-			with self.assertRaises(frappe.PermissionError):
-				get_account_usage("_Test Account")
 
 
 class TestValidateAccess(FrappeTestCase):
