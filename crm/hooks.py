@@ -148,6 +148,7 @@ permission_query_conditions = {
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
 	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.get_permission_query_conditions",
+	"Automation Run": "crm.permissions.automation_flow.get_run_permission_query_conditions",
 }
 
 has_permission = {
@@ -159,6 +160,7 @@ has_permission = {
 	"Data Import": "crm.permissions.data_import.has_permission",
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.has_permission",
 	"CRM Booking Page": "crm.fcrm.doctype.crm_booking_page.crm_booking_page.has_permission",
+	"Automation Run": "crm.permissions.automation_flow.has_run_permission",
 }
 
 # Automation Engine
@@ -262,6 +264,9 @@ if int(frappe.__version__.split(".")[0]) < 16:
 # Hook on document methods and events
 
 doc_events = {
+	"Automation Flow": {
+		"validate": ["crm.permissions.automation_flow.require_author_limits"],
+	},
 	"DocType": {
 		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],
 		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs", "crm.search_sqlite.on_doctype_change"],

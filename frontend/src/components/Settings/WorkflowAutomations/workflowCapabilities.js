@@ -16,6 +16,18 @@ const pending = new Set()
  */
 const OFFERED_PARAMS = { RunScript: ['server_script'] }
 
+const PERMITTED_DOCTYPES = 'crm.api.automation.permitted_doctype_query'
+
+/**
+ * What a DocType picker searches with. The server refuses a flow on a document type its
+ * author cannot use, so a non-admin is only offered the ones they can `read` or `create`.
+ * The server filters them: the list is too long to send along with each search.
+ */
+export function doctypePicker(ptype, isAdmin, filters = {}) {
+  if (isAdmin) return { query: '', filters }
+  return { query: PERMITTED_DOCTYPES, filters: { ptype } }
+}
+
 export function capabilitiesFor(doctype) {
   return doctype ? cache[doctype] || null : null
 }

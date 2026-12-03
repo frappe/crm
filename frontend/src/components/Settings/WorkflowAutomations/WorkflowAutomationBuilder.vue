@@ -159,6 +159,7 @@ import WorkflowFlow from './WorkflowFlow.vue'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
 import { useUndoHistory } from '@/composables/useUndoHistory'
 import { globalStore } from '@/stores/global'
+import { usersStore } from '@/stores/users'
 import { blockGroups } from './workflowBlocks'
 import { aliasTargets, loadCapabilities } from './workflowCapabilities'
 import { workflowEdges, workflowNodes } from './workflowGraph'
@@ -304,7 +305,8 @@ function defaultDoc() {
     condition: '',
     relationships: '[]',
     run_as: 'Automation User',
-    automation_user: '',
+    // non-admin flows always run as their author; the server enforces it
+    automation_user: usersStore().isAdmin() ? '' : usersStore().getUser().name,
     revalidate_on_run: 0,
     actions: [],
     stop_on_error: 1,

@@ -32,7 +32,8 @@
           label="DocType"
           variant="outline"
           doctype="DocType"
-          :filters="docTypeFilters"
+          :filters="docTypePicker.filters"
+          :query="docTypePicker.query"
           @update:model-value="patch({ document_type: $event })"
         />
         <div>
@@ -91,22 +92,24 @@
           :placeholder="__('doc.status == \'Open\'')"
           @update:model-value="patch({ condition: $event })"
         />
-        <FormControl
-          :model-value="doc.run_as"
-          type="select"
-          variant="outline"
-          :label="__('Run As')"
-          :options="runAsOptions"
-          @update:model-value="patch({ run_as: $event })"
-        />
-        <Link
-          v-if="doc.run_as === 'Automation User'"
-          :model-value="doc.automation_user"
-          :label="__('Automation User')"
-          variant="outline"
-          doctype="User"
-          @update:model-value="patch({ automation_user: $event })"
-        />
+        <template v-if="isAdmin()">
+          <FormControl
+            :model-value="doc.run_as"
+            type="select"
+            variant="outline"
+            :label="__('Run As')"
+            :options="runAsOptions"
+            @update:model-value="patch({ run_as: $event })"
+          />
+          <Link
+            v-if="doc.run_as === 'Automation User'"
+            :model-value="doc.automation_user"
+            :label="__('Automation User')"
+            variant="outline"
+            doctype="User"
+            @update:model-value="patch({ automation_user: $event })"
+          />
+        </template>
       </template>
     </div>
   </div>
@@ -119,7 +122,8 @@ import StepEditor from './WorkflowStepEditor.vue'
 import TriggerDetails from './WorkflowTriggerDetails.vue'
 import TriggerList from './WorkflowTriggerList.vue'
 import WorkflowFilters from './WorkflowFilters.vue'
-import { capabilitiesFor } from './workflowCapabilities'
+import { capabilitiesFor, doctypePicker } from './workflowCapabilities'
+import { usersStore } from '@/stores/users'
 import {
   triggerDefinition,
   triggerFromValue,
@@ -140,7 +144,6 @@ const props = defineProps({
 
 const emit = defineEmits(['update'])
 
-const docTypeFilters = { istable: 0 }
 const triggerSections = computed(() => triggerGroups(props.doc.document_type))
 const selectedTrigger = computed(() => triggerValue(props.doc))
 const currentTrigger = computed(() => triggerDefinition(props.doc))
@@ -166,6 +169,10 @@ function patch(values) {
   emit('update', values)
 }
 
+const { isAdmin } = usersStore()
+const docTypePicker = computed(() =>
+  doctypePicker('read', isAdmin(), { istable: 0 }),
+)
 const runAsOptions = ['Triggering User', 'Document Owner', 'Automation User']
 const capabilities = computed(() => capabilitiesFor(props.doc.document_type))
 const fields = computed(() => capabilities.value?.fields || [])
