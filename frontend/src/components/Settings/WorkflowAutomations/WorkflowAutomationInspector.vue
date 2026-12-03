@@ -121,7 +121,7 @@ import StepEditor from './WorkflowStepEditor.vue'
 import TriggerDetails from './WorkflowTriggerDetails.vue'
 import TriggerList from './WorkflowTriggerList.vue'
 import WorkflowFilters from './WorkflowFilters.vue'
-import { capabilitiesFor } from './workflowCapabilities'
+import { capabilitiesFor, doctypePickerFilters } from './workflowCapabilities'
 import { usersStore } from '@/stores/users'
 import {
   triggerDefinition,
@@ -143,7 +143,6 @@ const props = defineProps({
 
 const emit = defineEmits(['update'])
 
-const docTypeFilters = { istable: 0 }
 const triggerSections = computed(() => triggerGroups(props.doc.document_type))
 const selectedTrigger = computed(() => triggerValue(props.doc))
 const currentTrigger = computed(() => triggerDefinition(props.doc))
@@ -170,6 +169,9 @@ function patch(values) {
 }
 
 const { isAdmin } = usersStore()
+const docTypeFilters = computed(() =>
+  doctypePickerFilters('read', isAdmin(), { istable: 0 }),
+)
 const runAsOptions = ['Triggering User', 'Document Owner', 'Automation User']
 const capabilities = computed(() => capabilitiesFor(props.doc.document_type))
 const fields = computed(() => capabilities.value?.fields || [])
