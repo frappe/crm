@@ -173,17 +173,31 @@
       <template #tab-panel="{ tab }">
         <DealsListView
           v-if="tab.label === 'Deals' && rows.length"
+          v-model="pageLength"
           class="mt-4"
           :rows="rows"
           :columns="columns"
-          :options="{ selectable: false, showTooltip: false }"
+          :options="{
+            selectable: false,
+            showTooltip: false,
+            rowCount: rows.length,
+            totalCount: dealsCount.data,
+          }"
+          @loadMore="deals.next()"
         />
         <ContactsListView
           v-if="tab.label === 'Contacts' && rows.length"
+          v-model="pageLength"
           class="mt-4"
           :rows="rows"
           :columns="columns"
-          :options="{ selectable: false, showTooltip: false }"
+          :options="{
+            selectable: false,
+            showTooltip: false,
+            rowCount: rows.length,
+            totalCount: contactsCount.data,
+          }"
+          @loadMore="contacts.next()"
         />
         <EmptyState
           v-if="!rows.length"
@@ -214,7 +228,7 @@
     v-if="showContactModal"
     v-model="showContactModal"
     :contact="_contact"
-    :options="{ redirect: false, afterInsert: () => contacts.reload() }"
+    :options="{ redirect: false, afterInsert: reloadContacts }"
   />
   <DealModal
     v-if="showDealModal"
@@ -434,13 +448,13 @@ const tabs = [
     value: 'deals',
     label: 'Deals',
     iconLeft: DealsIcon,
-    count: computed(() => deals.data?.length),
+    count: computed(() => dealsCount.data),
   },
   {
     value: 'contacts',
     label: 'Contacts',
     iconLeft: ContactsIcon,
-    count: computed(() => contacts.data?.length),
+    count: computed(() => contactsCount.data),
   },
 ]
 
@@ -488,6 +502,38 @@ const contacts = createListResource({
   auto: true,
 })
 
+const dealsCount = createResource({
+  url: 'frappe.client.get_count',
+  params: {
+    doctype: 'CRM Deal',
+    filters: { organization: props.organizationId },
+  },
+  auto: true,
+})
+
+const contactsCount = createResource({
+  url: 'frappe.client.get_count',
+  params: {
+    doctype: 'Contact',
+    filters: { company_name: props.organizationId },
+  },
+  auto: true,
+})
+
+// the footer's page length switch refetches both lists from the first page
+const pageLength = ref(20)
+watch(pageLength, (count) => {
+  for (const list of [deals, contacts]) {
+    list.update({ start: 0, pageLength: count })
+    list.reload()
+  }
+})
+
+function reloadContacts() {
+  contacts.reload()
+  contactsCount.reload()
+}
+
 // Links an existing contact to this organization; `Contact.company_name` is
 // the only tie between the two, and until now it could only be set from the
 // contact's own page.
@@ -499,7 +545,7 @@ async function addContact(contact) {
     fieldname: 'company_name',
     value: props.organizationId,
   })
-  contacts.reload()
+  reloadContacts()
   toast.success(__('Contact added to {0}', [props.organizationId]))
 }
 
