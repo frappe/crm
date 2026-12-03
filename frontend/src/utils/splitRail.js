@@ -1,6 +1,5 @@
 import { parseColor } from '@/utils'
 import { getJsonList } from '@/utils/genericList'
-import { stripTags } from '@/utils/setup'
 import {
   getFormattedText,
   getPhoneLine,
@@ -70,8 +69,9 @@ const NO_TIME = { label: '', timeAgo: '' }
  */
 export function getGenericRailRow(record, parts, options = {}) {
   const { cellOptions = {}, scriptColumns = [], getUser = () => null } = options
-  // a Text Editor title field holds markup
-  const title = stripTags(getPhoneTitle(record, parts, scriptColumns)).trim()
+  const title =
+    toPlainText(getPhoneTitle(record, parts, scriptColumns)) ||
+    String(record.name)
   const imageField = cellOptions.meta?.image_field
   const status = getPhoneStatus(
     record,
@@ -121,4 +121,13 @@ export function getSortSummary(sort = [], fields = []) {
     label: fields.find((f) => f.fieldname === fieldname)?.label || fieldname,
     direction,
   }))
+}
+
+// A Text Editor title field holds markup. Parsed into an inert document, so
+// nothing in it loads or runs.
+function toPlainText(value) {
+  const text = String(value ?? '')
+  if (!/[<&]/.test(text)) return text.trim()
+  const { body } = new DOMParser().parseFromString(text, 'text/html')
+  return body.textContent.replace(/\s+/g, ' ').trim()
 }

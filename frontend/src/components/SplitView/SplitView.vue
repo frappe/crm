@@ -150,7 +150,8 @@ useEventListener(window, 'keydown', (event) => {
   event.preventDefault()
   const names = railRows.value.map((row) => row.name)
   const name = getAdjacentRow(names, recordId.value, action === 'next' ? 1 : -1)
-  if (name) router.push(rowRoute(name))
+  // one history entry for a run of key presses, not one per row
+  if (name) router.replace(rowRoute(name))
 })
 
 function openFullPage(event) {

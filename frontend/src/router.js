@@ -242,7 +242,8 @@ export async function getGenericRouteRedirect(to) {
     isPrefixed !== isPageWord(to.params.slug)
   ) {
     const route = to.params.recordId
-      ? getSplitRoute(doctype, to.params.recordId)
+      ? getSplitRoute(doctype, to.params.recordId) ??
+        getDoctypeRoute(doctype, null, { viewType: 'list' })
       : getDoctypeRoute(doctype, to.params.name ?? null, {
           viewType: to.params.viewType,
           view: to.query.view,
@@ -273,7 +274,10 @@ export async function getSavedViewRedirect(to, doctype) {
     await reload()
     view = findView()
   }
-  const viewType = view?.type || 'list'
+  // a phone has no split view, so a saved split view stays a list there
+  const savedType = view?.type || 'list'
+  const viewType =
+    savedType === SPLIT_VIEW_TYPE && isMobileView() ? 'list' : savedType
   if (view && to.params.viewType === viewType) return
   const query = { ...to.query }
   if (!view) delete query.view

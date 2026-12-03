@@ -203,6 +203,15 @@ describe('a generic record in the split rail', () => {
     expect(row.title).toBe('Call Ananya')
   })
 
+  it('falls back to the name when a rich text title has no text', () => {
+    const parts = { ...getPhoneRowParts([], {}), titleKey: 'description' }
+    const title = (description) =>
+      getGenericRailRow({ name: 'T-2', description }, parts).title
+    expect(title('<p></p>')).toBe('T-2')
+    expect(title('<p><img src="x.png"></p>')).toBe('T-2')
+    expect(title('<p>Tom &amp; Jerry&nbsp;call</p>')).toBe('Tom & Jerry call')
+  })
+
   it('falls back to the name, no line, no time and nobody', () => {
     expect(
       getGenericRailRow({ name: 'SV-0002' }, getPhoneRowParts([], {})),

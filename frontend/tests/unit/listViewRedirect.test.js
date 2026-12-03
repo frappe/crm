@@ -213,6 +213,36 @@ describe('getGenericRouteRedirect', () => {
     ).toBe('/crm/site-visit/view/kanban')
   })
 
+  it('shows a saved split view as a list on a phone, without looping', async () => {
+    views = [{ name: 5, dt: 'Site Visit', type: 'split' }]
+    const open = (path) => getGenericRouteRedirect(resolve(path))
+    expect(href(await open('/site-visit/view/list?view=5'))).toBe(
+      '/crm/site-visit/view/split?view=5',
+    )
+    const width = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', {
+      value: 390,
+      configurable: true,
+    })
+    try {
+      expect(await open('/site-visit/view/list?view=5')).toBeUndefined()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        value: width,
+        configurable: true,
+      })
+    }
+  })
+
+  it('sends a split URL of a built-in page with no split view to its list', async () => {
+    window.doctype_slugs['crm-task'] = 'CRM Task'
+    expect(
+      href(
+        await getGenericRouteRedirect(resolve('/app/crm-task/view/split/T-1')),
+      ),
+    ).toBe('/crm/tasks/view/list')
+  })
+
   it('lets a record, and a slug with no doctype, render as they are', async () => {
     expect(
       await getGenericRouteRedirect(resolve('/site-visit/SV-1')),
