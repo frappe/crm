@@ -1,5 +1,9 @@
 import { syncFiltersWithRoute } from '@/composables/genericListRoute'
+import { isPhone } from '@/composables/phone'
+import { trackCachedList } from '@/data/listCache'
+import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
+import { getBuiltInPage } from '@/utils/doctypeRoutes'
 import { getOrderBy, getSort } from '@/utils/genericList'
 import {
   getBareLikeCondition,
@@ -8,18 +12,22 @@ import {
   getFilterDict,
   getKanbanData,
   getKanbanSettingsColumns,
+  getLatestOnlyFetcher,
   getQueryFilters,
   getResponseState,
   getSavedViewState,
+  getStoredPageSize,
   getWireFilters,
+  resolveCurrentUser,
+  storePageSize,
 } from '@/utils/genericListView'
 import {
   getFilterableFields,
   parseFilters,
   serializeFilters,
 } from '@framework/ui/components/Filter'
-import { call, createResource, toast } from 'frappe-ui'
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { call, createResource, frappeRequest, toast } from 'frappe-ui'
+import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 
 const SETTING_KEYS = [
   'columns',
@@ -29,6 +37,10 @@ const SETTING_KEYS = [
   'cardFields',
   'kanbanColumns',
 ]
+// the list counts up to this many records; the user can ask for the exact number
+const COUNT_LIMIT = 1000
+// where each list was scrolled when a record opened from it, for this tab only
+const scrollTops = new Map()
 
 /**
  * The generic list page's view: filters, sort and settings seeded from the open
@@ -51,8 +63,17 @@ export function useGenericListView({
   const settings = reactive(
     Object.fromEntries(SETTING_KEYS.map((k) => [k, null])),
   )
-  const pageSize = ref(20)
-  const pageLength = ref(20)
+  const pageSize = ref(getStoredPageSize(doctype) || 20)
+  const pageLength = ref(pageSize.value)
+  // true from a load until the latest load ends; resource.loading turns false
+  // as soon as any replaced load ends
+  const loading = ref(false)
+  const exactTotal = ref(null)
+  // this page's answer; the shared resource may hold rows for other filters
+  const data = shallowRef(null)
+  const error = shallowRef(null)
+  const listKey = ['crm-generic-list', doctype, viewType, viewName || null]
+  let scrollTopToRestore = null
   // the settings as the first response left them: what "modified" compares to
   const baseline = ref(null)
   const kanban = shallowRef(null)
@@ -78,23 +99,30 @@ export function useGenericListView({
     cache: ['crm-list-scripts', doctype],
     auto: !!doctype,
   })
+  // one resource per view, kept in IndexedDB: a reload or a new tab draws the
+  // last rows at once. frappe-ui returns the first mount's resource for a key,
+  // so this mount's callbacks go with each fetch, not in these options.
   const resource = createResource({
     url: isKanban
       ? 'crm.api.list_view.get_kanban_view'
       : 'crm.api.list_view.get_list_view',
-    makeParams: () => getParams(),
-    onSuccess: onResponse,
-    // the page shows Not permitted itself
-    onError: (error) =>
-      error.exc_type !== 'PermissionError' &&
-      toast.error(error.messages?.[0] || __('Could not load the list')),
+    cache: listKey,
+    // only the latest request's answer counts, success or error
+    resourceFetcher: getLatestOnlyFetcher(frappeRequest),
   })
+  trackCachedList(doctype, listKey)
 
   // every change of the request loads again, once the view is seeded; a
   // column's width changes no record, so it loads nothing
   let seeded = false
   let loadedKey = null
   let hasLoaded = false
+  let latestRequest = null
+  // set by this page's first answer; until then the cached rows may be drawn
+  let answered = false
+  let stopCached = null
+  // init() may run from a watcher, outside this page's scope
+  onScopeDispose(() => stopCached?.(), true)
   const requestKey = computed(() => {
     const params = getParams()
     const columns = params.columns?.map((c) => ({ ...c, width: undefined }))
@@ -103,21 +131,90 @@ export function useGenericListView({
   watch(requestKey, (key) => seeded && key !== loadedKey && load())
 
   async function init() {
+    // after a reload the cached rows come from IndexedDB a moment later
+    stopCached = watch([() => resource.data, savedView], showCached, {
+      immediate: true,
+    })
     await Promise.allSettled([views.promise, scripts.promise])
     seed()
+    // the drawn rows keep their columns until the refresh answers
+    if (data.value) onResponse(data.value)
     seeded = true
     load()
   }
 
   function load() {
     loadedKey = requestKey.value
-    // resource.loading turns false when an aborted load ends, while a newer
-    // one may still run: abort whatever is in flight
+    // the server stops on its own; abort only saves the wait for its answer
     if (hasLoaded) resource.abort()
     hasLoaded = true
-    // onError and resource.error already handle a failed load
-    resource.reload().catch(() => {})
+    loading.value = true
+    error.value = null
+    // a reload may follow a change to the records; ask for the exact total again
+    exactTotal.value = null
+    const request = resource
+      .fetch(getParams(), { onSuccess: onLoad, onError: onLoadError })
+      // onLoadError already handles a failed load
+      .catch(() => {})
+    latestRequest = request
+    request.then(() => request === latestRequest && (loading.value = false))
   }
+
+  function onLoad(response) {
+    answered = true
+    stopCached?.()
+    onResponse(response)
+  }
+
+  function onLoadError(loadError) {
+    error.value = loadError
+    // the page shows Not permitted itself
+    if (loadError.exc_type === 'PermissionError') return
+    toast.error(loadError.messages?.[0] || __('Could not load the list'))
+  }
+
+  /** The cached answer for these filters, drawn until this page's own answer. */
+  function showCached() {
+    const cached = resource.data
+    if (answered || !cached || (viewName && !savedView.value)) return
+    if (!seeded) setFilters(getSeedFilters())
+    const cachedFilters = JSON.stringify(cached.view?.filters || {})
+    if (cachedFilters !== JSON.stringify(filters.value)) return
+    // the refresh asks for as many rows as are drawn
+    const drawn = cached.records?.length || 0
+    if (!isKanban && drawn > pageLength.value) {
+      pageLength.value = drawn
+    }
+    scrollTopToRestore = scrollTops.get(JSON.stringify(listKey)) ?? null
+    onResponse(cached)
+  }
+
+  /** Where the rows were scrolled to, for the next visit in this tab. */
+  function saveScrollTop(scrollTop) {
+    scrollTops.set(JSON.stringify(listKey), scrollTop)
+  }
+
+  /** The scroll position to put back once the remembered rows render, given once. */
+  function takeScrollTop() {
+    const scrollTop = scrollTopToRestore
+    scrollTopToRestore = null
+    return scrollTop
+  }
+
+  async function getExactTotal() {
+    const key = JSON.stringify(filters.value)
+    const total = await call('frappe.client.get_count', {
+      doctype,
+      filters: resolveCurrentUser(filters.value, sessionStore().user),
+    })
+    if (key === JSON.stringify(filters.value)) exactTotal.value = total
+  }
+
+  // the exact total stands until the filters change
+  watch(
+    () => JSON.stringify(filters.value),
+    () => (exactTotal.value = null),
+  )
 
   function getParams() {
     const common = {
@@ -138,6 +235,8 @@ export function useGenericListView({
     return {
       ...common,
       page_length: pageLength.value,
+      // the phone list shows no capped total; a loaded page past the cap keeps its count
+      count_limit: isPhone.value ? 0 : Math.max(COUNT_LIMIT, pageLength.value),
       view_type: viewType,
       group_by_field: viewType === 'group_by' ? settings.groupByField : null,
       columns: settings.columns,
@@ -147,21 +246,31 @@ export function useGenericListView({
 
   function seed() {
     const state = getSavedViewState(savedView.value)
-    setFilters(viewName ? state.filters : getQueryFilters(route.query))
+    setFilters(getSeedFilters())
     sort.value = state.orderBy ? getSort(state.orderBy) : []
     for (const key of SETTING_KEYS) settings[key] = state[key] ?? null
     baseline.value = null
   }
 
-  function onResponse(data) {
+  /** A saved view's own filters; a standard view's are in the URL. */
+  function getSeedFilters() {
+    if (!viewName) return getQueryFilters(route.query)
+    return getSavedViewState(savedView.value).filters || {}
+  }
+
+  function onResponse(response) {
+    data.value = response
     // the defaults the server filled in are what it just answered
-    if (fillFromResponse(getResponseState(data))) loadedKey = requestKey.value
+    if (fillFromResponse(getResponseState(response))) {
+      loadedKey = requestKey.value
+    }
     if (!baseline.value) baseline.value = getViewKey()
     if (isKanban) {
-      kanban.value = { data: getKanbanData(data, settings.kanbanColumns || []) }
+      const columns = settings.kanbanColumns || []
+      kanban.value = { data: getKanbanData(response, columns) }
       return
     }
-    listModel.data = { ...data, list_script: scripts.data?.list_script }
+    listModel.data = { ...response, list_script: scripts.data?.list_script }
   }
 
   // where the client sent nothing the server picked a default; keep it
@@ -213,7 +322,8 @@ export function useGenericListView({
     return {
       doctype,
       type: viewType,
-      route_name: '',
+      // a moved built-in page's route name, so its old views keep matching
+      route_name: getBuiltInPage(doctype)?.list || '',
       filters: viewName ? filters.value : {},
       order_by: orderBy.value,
       group_by_field: settings.groupByField,
@@ -283,6 +393,11 @@ export function useGenericListView({
   function setPageSize(size) {
     pageSize.value = size
     pageLength.value = size
+    storePageSize(doctype, size)
+  }
+
+  function clearFilters() {
+    setFilters({})
   }
 
   /** The Group by field, or the Kanban column field with its columns left to the server. */
@@ -299,6 +414,8 @@ export function useGenericListView({
   return {
     doctype,
     resource,
+    data,
+    error,
     listModel,
     kanban,
     conditions,
@@ -307,6 +424,8 @@ export function useGenericListView({
     filters,
     orderBy,
     pageSize,
+    loading,
+    exactTotal,
     savedView,
     isModified,
     init,
@@ -316,6 +435,10 @@ export function useGenericListView({
     getViewPayload,
     getNewViewPayload,
     filterBy,
+    clearFilters,
+    getExactTotal,
+    saveScrollTop,
+    takeScrollTop,
     loadMore,
     setPageSize,
     setSplitField,

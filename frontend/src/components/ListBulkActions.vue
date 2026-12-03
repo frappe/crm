@@ -34,11 +34,13 @@
 import EditValueModal from '@/components/Modals/EditValueModal.vue'
 import AssignmentModal from '@/components/Modals/AssignmentModal.vue'
 import { setupListCustomizations } from '@/utils'
+import { warnOldListScripts } from '@/data/script'
 import { globalStore } from '@/stores/global'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { call, toast } from 'frappe-ui'
 import { createToast, scriptToast } from '@/utils/scriptToast'
-import { ref, onMounted } from 'vue'
+import { isPhone } from '@/composables/phone'
+import { ref, onMounted, readonly } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -55,6 +57,8 @@ const props = defineProps({
       showCancel: false,
     }),
   },
+  // a class list script's bulkActions, after the old setupList ones
+  scriptActions: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['export'])
@@ -217,11 +221,13 @@ function showSubmitOrCancelResult(action, failed, count) {
 const customBulkActions = ref([])
 const customListActions = ref([])
 
+// each action's `key` names it apart from its translated label; a script's is 'script'
 function bulkActions(selections, unselectAll) {
   let actions = []
 
   if (!props.options.hideEdit) {
     actions.push({
+      key: 'edit',
       label: __('Edit'),
       onClick: () => editValues(selections, unselectAll),
     })
@@ -229,6 +235,7 @@ function bulkActions(selections, unselectAll) {
 
   if (!props.options.hideDelete) {
     actions.push({
+      key: 'delete',
       label: __('Delete'),
       onClick: () => deleteValues(selections, unselectAll),
     })
@@ -236,10 +243,12 @@ function bulkActions(selections, unselectAll) {
 
   if (!props.options.hideAssign) {
     actions.push({
+      key: 'assign',
       label: __('Assign To'),
       onClick: () => assignValues(selections, unselectAll),
     })
     actions.push({
+      key: 'clear_assignment',
       label: __('Clear Assignment'),
       onClick: () => clearAssignments(selections, unselectAll),
     })
@@ -247,6 +256,7 @@ function bulkActions(selections, unselectAll) {
 
   if (props.options.showExport) {
     actions.push({
+      key: 'export',
       label: __('Export'),
       onClick: () => emit('export', selections),
     })
@@ -254,6 +264,7 @@ function bulkActions(selections, unselectAll) {
 
   if (props.options.showSubmit) {
     actions.push({
+      key: 'submit',
       label: __('Submit'),
       onClick: () => submitOrCancel('submit', selections, unselectAll),
     })
@@ -261,6 +272,7 @@ function bulkActions(selections, unselectAll) {
 
   if (props.options.showCancel) {
     actions.push({
+      key: 'cancel',
       label: __('Cancel'),
       onClick: () => submitOrCancel('cancel', selections, unselectAll),
     })
@@ -268,13 +280,15 @@ function bulkActions(selections, unselectAll) {
 
   if (props.doctype === 'CRM Lead') {
     actions.push({
+      key: 'convert_to_deal',
       label: __('Convert to Deal'),
       onClick: () => convertToDeal(selections, unselectAll),
     })
   }
 
-  customBulkActions.value.forEach((action) => {
+  for (const action of [...customBulkActions.value, ...props.scriptActions]) {
     actions.push({
+      key: 'script',
       label: __(action.label),
       onClick: () =>
         action.onClick({
@@ -288,7 +302,7 @@ function bulkActions(selections, unselectAll) {
           router,
         }),
     })
-  })
+  }
   return actions
 }
 
@@ -306,12 +320,15 @@ function reload(unselectAll) {
 
 onMounted(async () => {
   if (!list.value?.data) return
+  warnOldListScripts(props.doctype, list.value.data.list_script)
   let customization = await setupListCustomizations(list.value.data, {
     list: list.value,
     call,
     $dialog,
     $socket,
     router,
+    // list.js reads the phone layout; it cannot change it
+    isPhone: readonly(isPhone),
   })
   customBulkActions.value =
     customization?.bulkActions || list.value?.data?.bulkActions || []

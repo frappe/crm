@@ -14,7 +14,9 @@
     :text="timestamp.label"
     @click="filter"
   >
-    <div class="truncate text-base">{{ timestamp.timeAgo }}</div>
+    <div class="truncate text-base text-ink-gray-7">
+      {{ timestamp.timeAgo }}
+    </div>
   </Tooltip>
   <Button
     v-else-if="cell.kind === 'like'"
@@ -34,6 +36,37 @@
       variant="subtle"
       :theme="cell.theme"
     />
+  </div>
+  <AvatarStackCell
+    v-else-if="cell.kind === 'avatars'"
+    :users="cell.users"
+    @click="filter"
+  />
+  <TagsCell
+    v-else-if="cell.kind === 'tags'"
+    :tags="cell.tags"
+    @click="filter"
+  />
+  <div
+    v-else-if="cell.kind === 'comments'"
+    class="flex items-center gap-1 text-base text-ink-gray-5"
+  >
+    <template v-if="cell.label">
+      <LucideMessageCircle class="size-3.5 shrink-0" />
+      <span>{{ cell.label }}</span>
+    </template>
+  </div>
+  <!-- the button acts on the value; a click on the value opens the row -->
+  <div
+    v-else-if="cell.kind === 'email' || cell.kind === 'phone'"
+    class="flex min-w-0 items-center gap-1.5"
+  >
+    <FieldActionButtons
+      :field="cell.field"
+      :value="cell.value"
+      :record="fieldRecord"
+    />
+    <span class="truncate text-base text-ink-gray-7">{{ cell.label }}</span>
   </div>
   <FormControl
     v-else-if="cell.kind === 'check'"
@@ -61,13 +94,17 @@
 
 <script setup>
 import HeartIcon from '@/components/Icons/HeartIcon.vue'
+import AvatarStackCell from '@/components/ListViews/cells/AvatarStackCell.vue'
+import TagsCell from '@/components/ListViews/cells/TagsCell.vue'
 import RatingInput from '@/components/Controls/RatingInput.vue'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { sessionStore } from '@/stores/session'
 import { isTranslatable } from '@/utils'
 import { getCell } from '@/utils/genericList'
+import { FieldActionButtons } from '@framework/ui/components/Fields'
 import { Avatar, Badge, FormControl, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
+import LucideMessageCircle from '~icons/lucide/message-circle'
 
 const props = defineProps({
   column: { type: Object, required: true },
@@ -81,6 +118,11 @@ const emit = defineEmits(['filter', 'like'])
 const { user } = sessionStore()
 
 const cell = computed(() => getCell(props.column, props.record, props.options))
+const fieldRecord = computed(() => ({
+  doctype: props.options.meta?.name,
+  name: props.record.name,
+  surface: 'list',
+}))
 const timestamp = computed(() => timestampCell(cell.value.value))
 const isLiked = computed(() =>
   JSON.parse(cell.value.value || '[]').includes(user),

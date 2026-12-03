@@ -1,8 +1,7 @@
 <template>
-  <div class="flex flex-col gap-8 px-3 pb-10 pt-8 sm:px-10">
-    <div class="text-2xl-semibold text-ink-gray-8">
-      {{ __('Connections') }}
-    </div>
+  <div
+    class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-3 pb-10 pt-5 sm:px-5"
+  >
     <section
       v-for="group in groups"
       :key="group.doctype"
@@ -12,7 +11,9 @@
         <h3 class="text-base-semibold text-ink-gray-8">
           {{ __(group.doctype) }}
         </h3>
-        <span class="text-sm text-ink-gray-5">{{ group.records.length }}</span>
+        <span class="text-sm text-ink-gray-5">
+          {{ getCountLabel(group) }}
+        </span>
       </div>
       <div class="divide-y rounded-4 border">
         <RouterLink
@@ -37,6 +38,8 @@
 </template>
 
 <script setup>
+import { getCountLabel } from '@/utils/connections'
+
 defineProps({
   groups: { type: Array, required: true },
 })

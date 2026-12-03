@@ -47,6 +47,59 @@ export function getStatusKind(meta) {
   return status?.fieldtype === 'Select' ? 'status' : null
 }
 
+const DOCSTATUS_BADGES = [
+  { label: 'Draft', theme: 'gray' },
+  { label: 'Submitted', theme: 'blue' },
+  { label: 'Cancelled', theme: 'red' },
+]
+// Workflow State `style` to a frappe-ui theme
+const STATE_THEMES = {
+  Primary: 'blue',
+  Info: 'blue',
+  Success: 'green',
+  Warning: 'amber',
+  Danger: 'red',
+  Inverse: 'gray',
+}
+
+/** A docstatus's badge: `{ label, theme }`, label untranslated. */
+export function getDocstatusBadge(docstatus) {
+  return DOCSTATUS_BADGES[docstatus || 0]
+}
+
+/** The theme of a workflow state, from its Workflow State `style`. */
+export function getWorkflowStateTheme(meta, state) {
+  const style = meta?.__workflow_docs?.find(
+    (doc) => doc.doctype === 'Workflow State' && doc.name === state,
+  )?.style
+  return STATE_THEMES[style] || 'gray'
+}
+
+/** Whether the header may change the record's status Select. */
+export function canSetStatus(meta, isLocked) {
+  const field = meta?.fields?.find((row) => row.fieldname === 'status')
+  return !isLocked && !field?.read_only
+}
+
+/**
+ * The badge after the record's title: its docstatus, its workflow state, or a
+ * status the header cannot change (one it can change keeps its picker). Null
+ * when there is nothing to show. Labels are untranslated.
+ */
+export function getStatusBadge(meta, doc, { isLocked = false } = {}) {
+  const kind = getStatusKind(meta)
+  if (kind === 'docstatus') return getDocstatusBadge(doc?.docstatus)
+  if (kind === 'workflow') {
+    const state = doc?.[getWorkflow(meta).workflow_state_field]
+    if (!state) return null
+    return { label: state, theme: getWorkflowStateTheme(meta, state) }
+  }
+  if (kind === 'status' && doc?.status && !canSetStatus(meta, isLocked)) {
+    return { label: doc.status, theme: 'gray' }
+  }
+  return null
+}
+
 export function getRecordTitle(meta, doc, name) {
   return (meta?.title_field && doc?.[meta.title_field]) || doc?.name || name
 }
@@ -60,13 +113,28 @@ export function hasEmail(meta) {
 }
 
 /**
- * The record page's tabs. Emails only for a doctype that takes email; Tasks and
- * Notes only when the doctype's controller adds those rows to its timeline;
- * Connections only when records that open in CRM link here.
+ * The record page's tabs. Details leads on a desktop, where Activity also
+ * holds the comments; a phone opens Details as a sheet and keeps its Comments
+ * tab. Emails only for a doctype that takes email; Tasks and Notes only when
+ * the doctype's controller adds those rows to its timeline; Connections only
+ * when records that open in CRM link here and the side panel has no
+ * Connections section.
  */
-export function getRecordTabs({ meta, activities = [], connections = [] }) {
+export function getRecordTabs({
+  meta,
+  activities = [],
+  connections = [],
+  isPhone = false,
+  hasConnectionsSection = false,
+}) {
   const has = (type) => activities.some((row) => row.type === type)
+  const details = {
+    value: 'details',
+    label: 'Details',
+    iconLeft: 'lucide-file-text',
+  }
   return [
+    !isPhone && details,
     { value: 'activity', label: 'Activity', iconLeft: 'lucide-activity' },
     hasEmail(meta) && {
       value: 'emails',
@@ -74,13 +142,13 @@ export function getRecordTabs({ meta, activities = [], connections = [] }) {
       iconLeft: 'lucide-mail',
       type: 'email',
     },
-    {
+    isPhone && {
       value: 'comments',
       label: 'Comments',
       iconLeft: 'lucide-message-square',
       type: 'comment',
     },
-    { value: 'details', label: 'Details', iconLeft: 'lucide-file-text' },
+    isPhone && details,
     has('task') && {
       value: 'tasks',
       label: 'Tasks',
@@ -98,17 +166,55 @@ export function getRecordTabs({ meta, activities = [], connections = [] }) {
       label: 'Attachments',
       iconLeft: 'lucide-paperclip',
     },
-    connections.length && {
-      value: 'connections',
-      label: 'Connections',
-      iconLeft: 'lucide-link',
+    connections.length &&
+      !hasConnectionsSection && {
+        value: 'connections',
+        label: 'Connections',
+        iconLeft: 'lucide-link',
+      },
+  ].filter(Boolean)
+}
+
+/**
+ * The side panel's quick actions in row order. Email (where the doctype takes
+ * email) and Comment wear their labels while the panel is wide enough; the
+ * rest are icons. Attach only on a record the user may change; Print only
+ * with print permission.
+ */
+export function getPanelQuickActions({ canEmail, canAttach, canPrint }) {
+  return [
+    canEmail && { key: 'email', label: 'Email', icon: 'lucide-mail' },
+    { key: 'comment', label: 'Comment', icon: 'lucide-message-square' },
+    canAttach && {
+      key: 'attach',
+      label: 'Attach a file',
+      icon: 'lucide-paperclip',
+      iconOnly: true,
+    },
+    canPrint && {
+      key: 'print',
+      label: 'Print',
+      icon: 'lucide-printer',
+      iconOnly: true,
+    },
+    {
+      key: 'copyLink',
+      label: 'Copy link',
+      icon: 'lucide-link',
+      iconOnly: true,
     },
   ].filter(Boolean)
 }
 
+/** Frappe's print view of a record, in its default print format. */
+export function getPrintViewUrl(doctype, name) {
+  const query = new URLSearchParams({ doctype, name })
+  return `/printview?${query}`
+}
+
 // Records that point here by a dynamic link only for Frappe's or CRM's own
 // bookkeeping, or that another tab already shows: never a Connection.
-const NOT_CONNECTIONS = [
+export const NOT_CONNECTIONS = [
   'Access Log',
   'Activity Log',
   'Comment',
@@ -128,21 +234,28 @@ const NOT_CONNECTIONS = [
 ]
 
 /**
- * crm.api.record.get_linked_records rows grouped by doctype, each with its
- * route; bookkeeping records and records of a doctype that does not open in
- * CRM are left out.
+ * crm.api.record.get_connections groups, each record with its doctype, name
+ * as `reference_docname` and route; bookkeeping doctypes and doctypes that do
+ * not open in CRM are left out. `count` may pass the records it holds, and
+ * `countCapped` says the count stopped at its limit.
  */
-export function groupConnections(records, getRoute) {
-  const groups = new Map()
-  for (const record of records) {
-    if (NOT_CONNECTIONS.includes(record.reference_doctype)) continue
-    const route = getRoute(record.reference_doctype, record.reference_docname)
-    if (!route) continue
-    const doctype = record.reference_doctype
-    if (!groups.has(doctype)) groups.set(doctype, { doctype, records: [] })
-    groups.get(doctype).records.push({ ...record, route })
-  }
-  return [...groups.values()]
+export function groupConnections(groups, getRoute) {
+  return groups
+    .filter(
+      (group) =>
+        !NOT_CONNECTIONS.includes(group.doctype) && getRoute(group.doctype),
+    )
+    .map((group) => ({
+      doctype: group.doctype,
+      count: group.count,
+      countCapped: Boolean(group.count_capped),
+      records: group.records.map((record) => ({
+        ...record,
+        reference_doctype: group.doctype,
+        reference_docname: record.name,
+        route: getRoute(group.doctype, record.name),
+      })),
+    }))
 }
 
 /**

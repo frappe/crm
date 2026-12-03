@@ -52,7 +52,7 @@
       />
     </div>
   </div>
-  <div v-if="doc.name" class="flex h-full overflow-hidden">
+  <div v-if="doc.name && areScriptsReady" class="flex h-full overflow-hidden">
     <Tabs
       v-model="activeTab"
       as="div"
@@ -207,7 +207,7 @@
                     v-else
                     class="flex h-20 items-center justify-center text-base text-ink-gray-5"
                   >
-                    {{ __('No Contacts Added') }}
+                    {{ __('No contacts yet') }}
                   </div>
                 </div>
               </template>
@@ -304,12 +304,14 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
+import { useScriptsReady } from '@/composables/useScriptsReady'
 import { mergeFormTabs } from '@/utils/formTabs'
 import { isMobileView } from '@/composables/settings'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { callEnabled } from '@/composables/telephony'
 import { canViewQuotations } from '@/composables/erpnext'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
+import { useStorage } from '@vueuse/core'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import {
   createResource,
@@ -346,8 +348,11 @@ const {
   assignees,
   document,
   scripts,
+  hasNoPageScripts,
   error,
 } = useDocument('CRM Deal', props.dealId)
+// held until the page scripts ran, so a tab or field one hides never shows first
+const areScriptsReady = useScriptsReady(document, hasNoPageScripts)
 
 const doc = computed(() => document.doc || {})
 
@@ -518,7 +523,7 @@ const tabs = computed(() => {
   ]
   return mergeFormTabs(tabOptions, document.tabs)
 })
-const { activeTab } = useActiveTabManager(tabs, 'lastDealTab')
+const { activeTab } = useActiveTabManager(tabs, useStorage('lastDealTab', ''))
 
 const sections = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',

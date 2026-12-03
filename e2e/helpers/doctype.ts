@@ -13,10 +13,11 @@ export interface RuntimeDoctype {
 /**
  * Create a plain custom doctype that CRM has no code for: not single, not a
  * child table. Title is its title field, Status a Select for Group by and
- * Kanban, City and Remarks plain fields for the record page.
+ * Kanban, City and Remarks plain fields for the record page, then `extraFields`.
  */
 export async function createRuntimeDoctype(
 	request: APIRequestContext,
+	extraFields: Record<string, unknown>[] = [],
 ): Promise<RuntimeDoctype> {
 	const name = `E2E Gadget ${uniqueSuffix().replace('-', ' ')}`
 	await createDoc(request, 'DocType', {
@@ -38,6 +39,7 @@ export async function createRuntimeDoctype(
 			},
 			{ fieldname: 'city', label: 'City', fieldtype: 'Data', in_list_view: 1, allow_in_quick_entry: 1 },
 			{ fieldname: 'remarks', label: 'Remarks', fieldtype: 'Small Text' },
+			...extraFields,
 		],
 		permissions: [
 			{
@@ -66,9 +68,24 @@ export async function deleteRuntimeDoctype(
 	try {
 		await deleteAll(request, doctype)
 		await deleteAll(request, 'CRM View Settings', { dt: doctype })
+		await deleteAll(request, 'CRM Fields Layout', { dt: doctype })
 	} finally {
 		await deleteDoc(request, 'DocType', doctype)
 	}
+}
+
+/** A saved Side Panel layout: the desktop record page shows panel fields only from one. */
+export async function saveSidePanelLayout(
+	request: APIRequestContext,
+	doctype: string,
+	fieldnames: string[],
+): Promise<void> {
+	const section = { label: 'Details', name: 'details_section', opened: true }
+	await createDoc(request, 'CRM Fields Layout', {
+		dt: doctype,
+		type: 'Side Panel',
+		layout: JSON.stringify([{ ...section, columns: [{ name: 'details_column', fields: fieldnames }] }]),
+	})
 }
 
 /** A CRM user (Sales User) whose roles have no permission on any runtime doctype. */

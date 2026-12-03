@@ -3,8 +3,11 @@ import {
   getConflictRows,
   getLockReason,
   getLockedFields,
+  getPanelQuickActions,
+  getPrintViewUrl,
   getRecordTabs,
   getRecordTitle,
+  getStatusBadge,
   getStatusKind,
   getWritableChanges,
   groupConnections,
@@ -71,8 +74,16 @@ describe('getRecordTitle', () => {
 describe('getRecordTabs', () => {
   const names = (tabs) => tabs.map((tab) => tab.value)
 
-  it('always has Activity, Comments, Details and Attachments', () => {
+  it('leads with Details on a desktop, with comments in Activity', () => {
     expect(names(getRecordTabs({ meta: vendor }))).toEqual([
+      'details',
+      'activity',
+      'attachments',
+    ])
+  })
+
+  it('keeps the Comments tab, and Details after it, on a phone', () => {
+    expect(names(getRecordTabs({ meta: vendor, isPhone: true }))).toEqual([
       'activity',
       'comments',
       'details',
@@ -102,6 +113,16 @@ describe('getRecordTabs', () => {
     expect(names(getRecordTabs({ meta: vendor, connections }))).toContain(
       'connections',
     )
+  })
+
+  it('leaves Connections to the side panel when it has the section', () => {
+    const connections = [{ doctype: 'Contract', records: [] }]
+    const tabs = getRecordTabs({
+      meta: vendor,
+      connections,
+      hasConnectionsSection: true,
+    })
+    expect(names(tabs)).not.toContain('connections')
   })
 })
 
@@ -252,28 +273,123 @@ describe('getAmendedCopy', () => {
 })
 
 describe('groupConnections', () => {
-  it('groups linked records by doctype, without bookkeeping or doctypes that do not open in CRM', () => {
-    const records = [
-      { reference_doctype: 'Contract', reference_docname: 'C-1', title: 'One' },
-      { reference_doctype: 'Contract', reference_docname: 'C-2', title: 'Two' },
-      { reference_doctype: 'Single Thing', reference_docname: 'S', title: 'S' },
-      // Frappe's own record of a pending workflow action
-      {
-        reference_doctype: 'Workflow Action',
-        reference_docname: 'w1',
-        title: 'w1',
-      },
-    ]
-    const getRoute = (doctype, name) =>
-      doctype === 'Single Thing' ? null : { path: `/x/${name}` }
+  const getRoute = (doctype, name) =>
+    doctype === 'Single Thing' ? null : { path: `/x/${name ?? ''}` }
 
-    const groups = groupConnections(records, getRoute)
+  it('keeps get_connections groups, without bookkeeping or doctypes that do not open in CRM', () => {
+    const groups = groupConnections(
+      [
+        {
+          doctype: 'Contract',
+          records: [
+            { name: 'C-1', title: 'One' },
+            { name: 'C-2', title: 'Two' },
+          ],
+          count: 2400,
+          count_capped: true,
+        },
+        { doctype: 'Single Thing', records: [{ name: 'S' }], count: 1 },
+        // Frappe's own record of a pending workflow action
+        { doctype: 'Workflow Action', records: [{ name: 'w1' }] },
+      ],
+      getRoute,
+    )
 
     expect(groups).toHaveLength(1)
     expect(groups[0].doctype).toBe('Contract')
+    expect(groups[0].count).toBe(2400)
+    expect(groups[0].countCapped).toBe(true)
     expect(groups[0].records.map((r) => r.route.path)).toEqual([
       '/x/C-1',
       '/x/C-2',
     ])
+  })
+
+  it('names each record as the rows and peeks read it', () => {
+    const [group] = groupConnections(
+      [
+        {
+          doctype: 'Contract',
+          records: [{ name: 'C-1', title: 'One' }],
+          count: 1,
+        },
+      ],
+      getRoute,
+    )
+    expect(group.countCapped).toBe(false)
+    expect(group.records[0]).toMatchObject({
+      reference_doctype: 'Contract',
+      reference_docname: 'C-1',
+      title: 'One',
+    })
+  })
+})
+
+describe('getStatusBadge', () => {
+  const submittable = { ...vendor, is_submittable: 1 }
+
+  it('shows the docstatus of a submittable record', () => {
+    expect(getStatusBadge(submittable, { docstatus: 0 })).toEqual({
+      label: 'Draft',
+      theme: 'gray',
+    })
+    expect(getStatusBadge(submittable, { docstatus: 2 }).label).toBe(
+      'Cancelled',
+    )
+  })
+
+  it('shows the workflow state, themed by its style', () => {
+    const meta = {
+      ...workflowMeta,
+      __workflow_docs: [
+        ...workflowMeta.__workflow_docs,
+        { doctype: 'Workflow State', name: 'Approval', style: 'Warning' },
+      ],
+    }
+    expect(getStatusBadge(meta, { workflow_state: 'Approval' })).toEqual({
+      label: 'Approval',
+      theme: 'amber',
+    })
+    expect(getStatusBadge(meta, {})).toBe(null)
+  })
+
+  it('leaves a status the header can change to its picker', () => {
+    const doc = { status: 'Active' }
+    expect(getStatusBadge(vendor, doc)).toBe(null)
+    expect(getStatusBadge(vendor, doc, { isLocked: true })).toEqual({
+      label: 'Active',
+      theme: 'gray',
+    })
+    expect(getStatusBadge({ fields: [] }, doc)).toBe(null)
+  })
+})
+
+describe('getPanelQuickActions', () => {
+  const keys = (options) => getPanelQuickActions(options).map((a) => a.key)
+
+  it('labels Email and Comment first, then the icon actions', () => {
+    const actions = getPanelQuickActions({
+      canEmail: true,
+      canAttach: true,
+      canPrint: true,
+    })
+    expect(actions.map((action) => action.key)).toEqual([
+      'email',
+      'comment',
+      'attach',
+      'print',
+      'copyLink',
+    ])
+    expect(actions.filter((action) => !action.iconOnly)).toHaveLength(2)
+  })
+
+  it('leaves out Email, Attach and Print where they do not apply', () => {
+    expect(keys({})).toEqual(['comment', 'copyLink'])
+  })
+
+  it('opens the print view of the record', () => {
+    expect(getPrintViewUrl('GR Contract', 'GRC 1/2')).toBe(
+      '/printview?doctype=GR+Contract&name=GRC+1%2F2',
+    )
   })
 })

@@ -1,5 +1,18 @@
 <template>
-  <div class="flex flex-col flex-1 text-base">
+  <GridCardsPhone
+    v-if="isPhone"
+    v-model="rows"
+    :label="label"
+    :columns="fields"
+    :doctype="doctype"
+    :parentDoctype="parentDoctype"
+    :parentFieldname="parentFieldname"
+    :parentDoc="parentDoc"
+    :readOnly="readOnly"
+    @add="addRow"
+    @delete="deleteRow"
+  />
+  <div v-else class="flex flex-col flex-1 text-base">
     <div v-if="label" class="mb-1.5 text-sm text-ink-gray-5">
       {{ __(label) }}
     </div>
@@ -493,6 +506,8 @@ import FormattedInput from '@/components/Controls/FormattedInput.vue'
 import GridFieldsEditorModal from '@/components/Controls/GridFieldsEditorModal.vue'
 import GridRowFieldsModal from '@/components/Controls/GridRowFieldsModal.vue'
 import GridRowModal from '@/components/Controls/GridRowModal.vue'
+import GridCardsPhone from '@/components/Controls/GridCardsPhone.vue'
+import { isPhone } from '@/composables/phone'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import Link from '@/components/Controls/Link.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
@@ -749,11 +764,20 @@ const addRow = () => {
 }
 
 const deleteRows = () => {
-  rows.value = rows.value.filter((row) => !selectedRows.has(row.name))
-  triggerOnRowRemove(selectedRows, rows.value)
+  const removed = rows.value.filter((row) => selectedRows.has(row.name))
+  const left = rows.value.filter((row) => !selectedRows.has(row.name))
+  // rows.value reads the parent's old list until the parent updates
+  rows.value = left
+  triggerOnRowRemove(selectedRows, left, removed)
 
   showRowList.value.pop()
   selectedRows.clear()
+}
+
+function deleteRow(row) {
+  selectedRows.clear()
+  selectedRows.add(row.name)
+  deleteRows()
 }
 
 const reorder = () => {

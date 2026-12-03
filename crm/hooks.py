@@ -148,6 +148,7 @@ permission_query_conditions = {
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
 	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.get_permission_query_conditions",
+	"Automation Run": "crm.permissions.automation_flow.get_run_permission_query_conditions",
 }
 
 has_permission = {
@@ -159,6 +160,7 @@ has_permission = {
 	"Data Import": "crm.permissions.data_import.has_permission",
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.has_permission",
 	"CRM Booking Page": "crm.fcrm.doctype.crm_booking_page.crm_booking_page.has_permission",
+	"Automation Run": "crm.permissions.automation_flow.has_run_permission",
 }
 
 # Automation Engine
@@ -262,10 +264,13 @@ if int(frappe.__version__.split(".")[0]) < 16:
 # Hook on document methods and events
 
 doc_events = {
+	"Automation Flow": {
+		"validate": ["crm.permissions.automation_flow.require_author_limits"],
+	},
 	"DocType": {
 		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],
-		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs"],
-		"on_trash": ["crm.api.generic_pages.clear_doctype_slugs"],
+		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs", "crm.search_sqlite.on_doctype_change"],
+		"on_trash": ["crm.search_sqlite.on_doctype_change"],
 	},
 	"Event": {
 		"before_validate": ["crm.api.event.hold_google_sync", "crm.api.event.link_participants"],
@@ -351,6 +356,11 @@ doc_events = {
 		"on_update": ["crm.integrations.erpnext.doc_share.on_update"],
 		"on_trash": ["crm.integrations.erpnext.doc_share.on_trash"],
 	},
+	"Custom Sidebar": {
+		"validate": ["crm.fcrm.sidebar.validate_layer"],
+		"on_update": ["crm.search_sqlite.on_sidebar_layer_change"],
+		"on_trash": ["crm.search_sqlite.on_sidebar_layer_change"],
+	},
 	"User": {
 		"before_validate": ["crm.api.live_demo.validate_user"],
 		"validate": ["crm.api.availability.validate_user"],
@@ -428,7 +438,8 @@ before_tests = "crm.tests.before_tests"
 # Ignore links to specified DocTypes when deleting documents
 # -----------------------------------------------------------
 
-ignore_links_on_delete = ["Failed Lead Sync Log"]
+# A CRM Notification can point at any record, so it must not block deleting one.
+ignore_links_on_delete = ["Failed Lead Sync Log", "CRM Notification"]
 
 # Request Events
 # ----------------
@@ -482,6 +493,7 @@ after_migrate = [
 	"crm.install.add_default_scripts",
 	"crm.install.add_web_form_custom_fields",
 	"crm.install.add_assignment_index",
+	"crm.search_sqlite.refresh_parent_doctypes",
 ]
 
 sqlite_search = ["crm.search_sqlite.CRMSearch"]
@@ -499,6 +511,14 @@ standard_dropdown_items = [
 		"label": "Settings",
 		"type": "Route",
 		"icon": "settings",
+		"route": "#",
+		"is_standard": 1,
+	},
+	{
+		"name1": "customize_sidebar",
+		"label": "Customize sidebar",
+		"type": "Route",
+		"icon": "panel-left",
 		"route": "#",
 		"is_standard": 1,
 	},

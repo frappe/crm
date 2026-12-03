@@ -4,7 +4,19 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api.command_palette import ACTIVITY_LIMIT, _get_recent, _search_all, search
+from crm.api.command_palette import (
+	ACTIVITY_LIMIT,
+	DOCTYPE_LIMIT,
+	_get_recent,
+	_search_all,
+	_search_doctypes,
+	_search_other_doctypes,
+	_upcoming_task,
+	search,
+	search_activity,
+)
+from crm.api.generic_pages import clear_doctype_slugs, get_doctype_slugs
+from crm.search_sqlite import clear_parent_doctypes_cache
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import (
 	OTHER_SALES_USER,
@@ -13,10 +25,18 @@ from crm.tests.test_search_sqlite import (
 	add_comment,
 	make_deal,
 	make_lead,
+	make_todo,
+	set_site_sidebar_doctypes,
 )
 
 
 class TestCommandPalette(TestCase):
+	def setUp(self):
+		# The patched frappe.get_list is Frappe's own, which frappe.get_all calls: build the
+		# cached slug map now, or a test builds it from the mock and later tests read that.
+		clear_doctype_slugs()
+		get_doctype_slugs()
+
 	@patch("crm.api.command_palette.frappe.get_list")
 	@patch("crm.api.command_palette.frappe.has_permission", return_value=True)
 	def test_search_returns_matched_fields_as_keywords(self, _has_permission, get_list):
@@ -65,11 +85,141 @@ class TestCommandPalette(TestCase):
 		get_recent.assert_called_once_with({})
 
 
+RECORD_KEYS = {"doctype", "name", "title", "route"}
+ACTIVITY_KEYS = {
+	"source_doctype",
+	"source_name",
+	"parent_doctype",
+	"parent_name",
+	"parent_title",
+	"title",
+	"snippet",
+	"route",
+	"route_name",
+	"hash",
+}
+UPCOMING_KEYS = {
+	"kind",
+	"name",
+	"title",
+	"label",
+	"due",
+	"route",
+	"route_name",
+	"reference_doctype",
+	"reference_name",
+}
+
+
+class TestCommandPaletteDoctypes(TestCase):
+	"""Doctype rows open a list: readable doctypes that open in CRM, best match first."""
+
+	@patch("crm.api.command_palette.get_doctypes_with_read")
+	@patch("crm.api.command_palette.get_doctype_slugs")
+	def test_lists_readable_doctypes_that_open_in_crm(self, slugs, readable):
+		slugs.return_value = {
+			"crm-lead": "CRM Lead",
+			"lead-source": "Lead Source",
+			"misleading": "Misleading",
+		}
+		readable.return_value = ["CRM Lead", "Lead Source", "Misleading", "FCRM Settings"]
+
+		self.assertEqual(
+			_search_doctypes("Lead"),
+			[{"doctype": "Lead Source"}, {"doctype": "CRM Lead"}, {"doctype": "Misleading"}],
+		)
+
+	@patch("crm.api.command_palette.get_doctypes_with_read", return_value=["CRM Lead"])
+	@patch("crm.api.command_palette.get_doctype_slugs")
+	def test_leaves_out_doctypes_the_user_cannot_read(self, slugs, _readable):
+		slugs.return_value = {"crm-lead": "CRM Lead", "crm-deal": "CRM Deal"}
+
+		self.assertEqual(_search_doctypes("crm"), [{"doctype": "CRM Lead"}])
+
+	@patch("crm.api.command_palette.get_doctypes_with_read")
+	@patch("crm.api.command_palette.get_doctype_slugs")
+	def test_caps_the_doctypes(self, slugs, readable):
+		names = [f"Item {index:02}" for index in range(DOCTYPE_LIMIT + 3)]
+		slugs.return_value = {name.lower(): name for name in names}
+		readable.return_value = names
+
+		self.assertEqual(len(_search_doctypes("item")), DOCTYPE_LIMIT)
+
+	def test_waits_for_two_characters(self):
+		self.assertEqual(search("c")["doctypes"], [])
+
+
+class TestCommandPaletteOtherDoctypes(TestCase):
+	"""Doctypes outside the sidebar come from Frappe's global search, and open in CRM."""
+
+	@patch("crm.api.command_palette.global_search")
+	def test_global_search_finds_records_of_doctypes_that_open_in_crm(self, global_search):
+		global_search.return_value = [
+			frappe._dict(doctype="ToDo", name="td1", title="Call Ada", content="Description : call ada"),
+			frappe._dict(doctype="Note", name="n1", content="Title : ada ||| Content : notes"),
+			# searched directly, so not twice
+			frappe._dict(doctype="CRM Lead", name="LEAD-1", content="Lead : ada"),
+			# a single does not open in CRM
+			frappe._dict(doctype="FCRM Settings", name="FCRM Settings", content="ada"),
+		]
+
+		results = _search_other_doctypes("ada")
+
+		self.assertEqual(
+			results,
+			[
+				{
+					"doctype": "ToDo",
+					"name": "td1",
+					"title": "Call Ada",
+					"route": None,
+					"keywords": "Description : call ada",
+				},
+				{
+					"doctype": "Note",
+					"name": "n1",
+					"title": "n1",
+					"route": None,
+					"keywords": "Title : ada   Content : notes",
+				},
+			],
+		)
+
+	def test_upcoming_task_opens_its_parent_record_else_the_tasks_list(self):
+		task = frappe._dict(
+			name="T-1",
+			title="Call",
+			status="Todo",
+			due_date="2026-12-01 10:00:00",
+			all_day=0,
+			reference_doctype="ToDo",
+			reference_docname="td1",
+		)
+		row = _upcoming_task(task)
+		self.assertEqual(
+			set(row),
+			{*UPCOMING_KEYS, "all_day"},
+		)
+		self.assertEqual((row["reference_doctype"], row["reference_name"]), ("ToDo", "td1"))
+		# deprecated keys keep their old values
+		self.assertEqual((row["route"], row["route_name"]), ("Tasks", None))
+
+		for parent in ({"reference_docname": None}, {"reference_doctype": "FCRM Settings"}):
+			row = _upcoming_task(frappe._dict(task, **parent))
+			self.assertEqual((row["reference_doctype"], row["reference_name"]), ("CRM Task", None))
+
+	@patch("crm.api.command_palette.global_search")
+	def test_global_search_waits_for_three_characters(self, global_search):
+		self.assertEqual(_search_other_doctypes("ad"), [])
+		global_search.assert_not_called()
+
+
 class TestCommandPaletteActivity(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
 		load_crm_user_test_records()
+		set_site_sidebar_doctypes("ToDo", "Error Log")
 		cls.own_lead = make_lead(SALES_USER)
 		cls.other_lead = make_lead(OTHER_SALES_USER)
 		cls.converted_lead = make_lead(SALES_USER)
@@ -88,6 +238,13 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		add_comment("CRM Deal", cls.deal, "mergemarker")
 		for _index in range(ACTIVITY_LIMIT + 1):
 			add_comment("CRM Lead", make_lead(SALES_USER), "capmarker")
+		cls.todo = make_todo(SALES_USER)
+		cls.todo_comment = add_comment("ToDo", cls.todo, "todomarker")
+		add_comment("ToDo", make_todo("Administrator"), "admintodomarker")
+		error_log = frappe.get_doc({"doctype": "Error Log", "error": "Search"}).insert(
+			ignore_permissions=True
+		)
+		add_comment("Error Log", error_log.name, "errorlogmarker")
 
 		cls.index = CRMSearchForTest()
 		cls.index.drop_index()
@@ -97,6 +254,7 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 	def tearDownClass(cls):
 		cls.index.drop_index()
 		super().tearDownClass()
+		clear_parent_doctypes_cache()
 
 	def setUp(self):
 		patcher = patch("crm.api.command_palette.CRMSearch", CRMSearchForTest)
@@ -130,6 +288,54 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 			},
 		)
 		self.assertIn("<mark>ownleadmarker</mark>", row["snippet"])
+
+	def test_search_response_contract(self):
+		"""Keys and types of crm.api.command_palette.search; route keys are deprecated."""
+		result = search("ownleadmarker")
+		self.assertEqual(set(result), {"matches", "doctypes", "activity", "recent", "upcoming"})
+		[row] = result["activity"]
+		self.assertEqual(set(row), ACTIVITY_KEYS)
+		self.assertTrue(all(isinstance(row[key], str) for key in ACTIVITY_KEYS - {"route_name"}))
+
+		[match] = [m for m in search(self.own_lead)["matches"] if m["name"] == self.own_lead]
+		self.assertEqual(set(match), {*RECORD_KEYS, "keywords"})
+		self.assertEqual((match["doctype"], match["route"]), ("CRM Lead", "Lead"))
+
+		self.assertIn({"doctype": "CRM Lead"}, search("crm lead")["doctypes"])
+
+		recent = search("", recent_names=frappe.as_json({"CRM Lead": [self.own_lead]}))["recent"]
+		self.assertEqual(
+			recent, [{"doctype": "CRM Lead", "name": self.own_lead, "title": "Search", "route": "Lead"}]
+		)
+
+	def test_recents_of_any_doctype_that_opens_use_its_title_field(self):
+		todo = frappe.get_doc({"doctype": "ToDo", "description": "Plan visit"}).insert()
+
+		results = _get_recent({"ToDo": [todo.name], "FCRM Settings": ["FCRM Settings"], "Nope": ["x"]})
+
+		self.assertEqual(
+			results, [{"doctype": "ToDo", "name": todo.name, "title": "Plan visit", "route": None}]
+		)
+
+	def test_comment_on_a_sidebar_doctype_opens_its_record(self):
+		[row] = self.activity("todomarker")
+
+		self.assertEqual(
+			(row["parent_doctype"], row["parent_name"], row["source_name"], row["route"]),
+			("ToDo", self.todo, self.todo_comment, None),
+		)
+		with patch("crm.search_sqlite.PREFILTER_LIMIT", 0):
+			self.assertEqual(self.parents("todomarker"), [("ToDo", self.todo)])
+
+	def test_comment_on_a_sidebar_doctype_the_user_cannot_read_is_hidden(self):
+		self.assertEqual(self.activity("errorlogmarker"), [])
+		with patch("crm.search_sqlite.PREFILTER_LIMIT", 0):
+			self.assertEqual(self.activity("errorlogmarker"), [])
+
+	def test_comment_on_a_sidebar_record_the_user_cannot_read_is_hidden(self):
+		self.assertEqual(self.activity("admintodomarker"), [])
+		with patch("crm.search_sqlite.PREFILTER_LIMIT", 0):
+			self.assertEqual(self.activity("admintodomarker"), [])
 
 	def test_comment_on_another_users_lead_is_hidden(self):
 		self.assertEqual(self.activity("otherleadmarker"), [])
@@ -174,5 +380,18 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		with patch("crm.api.command_palette.CRMSearch") as crm_search:
 			self.assertEqual(search("o")["activity"], [])
 			self.assertEqual(search("")["activity"], [])
+
+		crm_search.assert_not_called()
+
+	def test_search_activity_returns_the_activity_rows_on_its_own(self):
+		self.assertEqual(search_activity("ownleadmarker"), self.activity("ownleadmarker"))
+
+	def test_search_activity_is_a_get_read(self):
+		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[search_activity], ("GET", "QUERY"))
+
+	def test_records_can_skip_the_activity_index(self):
+		with patch("crm.api.command_palette.CRMSearch") as crm_search:
+			self.assertEqual(search("ownleadmarker", include_activity=False)["activity"], [])
+			self.assertEqual(search_activity("o"), [])
 
 		crm_search.assert_not_called()

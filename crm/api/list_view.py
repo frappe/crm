@@ -13,8 +13,9 @@ from crm.api.generic_pages import check_doctype_opens
 from crm.api.link_titles import get_link_titles
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.list_permissions import get_list_permissions
-from crm.api.list_query import KanbanQuery, ListQuery, prepare_filters
+from crm.api.list_query import KanbanQuery, ListQuery, add_child_filter, prepare_filters
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
+from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
 
 LEAN_COLUMN_KEYS = ("key", "label", "type", "width")
 
@@ -30,10 +31,14 @@ def get_list_view(
 	group_by_field: str | None = None,
 	columns: list[dict] | None = None,
 	fields: list[str] | None = None,
+	count_limit: int = 0,
+	child_filter: dict | None = None,
 ) -> dict:
 	"""Return a page of records with their columns, total count and the view used.
 
-	Returns {records, columns, total, link_titles, permissions, view}: link_titles maps
+	Returns {records, columns, total, total_capped, link_titles, permissions, view}: total is
+	the number of matching records, at most count_limit when it is set, and total_capped is
+	True when the count stopped at count_limit and more records may match. link_titles maps
 	"<linked doctype>::<name>" to the title of each Link value shown, and permissions maps
 	create, write, delete, submit, cancel, export and import to whether the user may.
 
@@ -48,6 +53,9 @@ def get_list_view(
 	group_by_field: the field to group by; defaults to a Select field.
 	columns: the columns to show, each a dict with key, label, type and width.
 	fields: extra fields to fetch for each record.
+	count_limit: stop counting the total at this number; 0 counts every record.
+	child_filter: list only the records with a child table row whose field holds a value, such as
+		{"doctype": "CRM Contacts", "fieldname": "contact", "value": "Jane"}; each record once.
 	"""
 	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
@@ -61,18 +69,23 @@ def get_list_view(
 	if view_type == "group_by":
 		group_by_field = group_by_field or view.group_by_field or defaults.select_field
 
+	query_filters = prepare_filters(doctype, copy.deepcopy(filters))
+	if child_filter:
+		add_child_filter(doctype, query_filters, child_filter)
 	query = ListQuery(
 		doctype,
-		prepare_filters(doctype, copy.deepcopy(filters)),
+		query_filters,
 		order_by,
 		page_length,
 		view_type,
 		group_by_field,
 	).run(copy.deepcopy(columns) or view.columns, view.rows, fields)
+	total, total_capped = query.get_total(count_limit)
 	return {
 		"records": query.records,
 		"columns": [{key: column.get(key) for key in LEAN_COLUMN_KEYS} for column in query.columns],
-		"total": query.total,
+		"total": total,
+		"total_capped": total_capped,
 		"link_titles": get_link_titles(doctype, query.records),
 		"permissions": get_list_permissions(doctype),
 		"view": {
@@ -319,9 +332,15 @@ def get_saved_view(doctype, name):
 	if not name:
 		return frappe._dict()
 
-	view = frappe.get_doc("CRM View Settings", name)
-	if view.dt != doctype or view.user not in ("", None, frappe.session.user):
+	if not frappe.get_all(
+		"CRM View Settings",
+		filters={"name": name, "dt": doctype},
+		or_filters=get_visibility_filters(frappe.session.user),
+		limit=1,
+	):
 		raise frappe.PermissionError(_("View {0} is not a view of {1}").format(name, doctype))
+
+	view = frappe.get_doc("CRM View Settings", name)
 
 	columns, rows = (None, None) if view.load_default_columns else (view.columns, view.rows)
 	return frappe._dict(

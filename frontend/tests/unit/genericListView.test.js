@@ -7,13 +7,17 @@ import {
   getGroupByField,
   getKanbanData,
   getKanbanSettingsColumns,
+  getLatestOnlyFetcher,
   getQueryFilters,
+  getQuickFilterFields,
   getResponseState,
   getSavedViewState,
   getSettingsColumns,
+  getStoredPageSize,
   getWireFilters,
   mergeKanbanColumns,
   resolveCurrentUser,
+  storePageSize,
 } from '@/utils/genericListView'
 
 const fields = [
@@ -251,5 +255,95 @@ describe('generic group by', () => {
       options: ['', 'Small', 'Large'],
     })
     expect(getGroupByField(records, null)).toBeNull()
+  })
+})
+
+describe('generic list page size', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('remembers a page size per doctype', () => {
+    storePageSize('Vendor Bill', 100)
+    expect(getStoredPageSize('Vendor Bill')).toBe(100)
+    expect(getStoredPageSize('Purchase Note')).toBeNull()
+  })
+
+  it('ignores a size the footer does not offer', () => {
+    localStorage.setItem('crm-list-page-size:Vendor Bill', '37')
+    expect(getStoredPageSize('Vendor Bill')).toBeNull()
+  })
+
+  it('keeps working when storage is blocked', () => {
+    const blocked = () => {
+      throw new Error('blocked')
+    }
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked })
+    expect(() => storePageSize('Vendor Bill', 50)).not.toThrow()
+    expect(getStoredPageSize('Vendor Bill')).toBeNull()
+  })
+})
+
+describe('generic list requests', () => {
+  function deferred() {
+    let resolve, reject
+    const promise = new Promise((res, rej) => ((resolve = res), (reject = rej)))
+    return { promise, resolve, reject }
+  }
+
+  it('ends a replaced request as an abort, whether it answers or fails', async () => {
+    const answers = [deferred(), deferred(), deferred()]
+    let index = 0
+    const fetch = getLatestOnlyFetcher(() => answers[index++].promise)
+    const first = fetch({})
+    const second = fetch({})
+    const latest = fetch({})
+
+    answers[0].resolve('old rows')
+    answers[1].reject(new TypeError('Failed to fetch'))
+    answers[2].resolve('new rows')
+
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(second).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(latest).resolves.toBe('new rows')
+  })
+
+  it("passes the latest request's error on", async () => {
+    const error = new Error('boom')
+    const fetch = getLatestOnlyFetcher(() => Promise.reject(error))
+    await expect(fetch({})).rejects.toBe(error)
+  })
+})
+
+describe('generic quick filters', () => {
+  it('turns the saved fieldnames into fields in their order', () => {
+    const json = JSON.stringify(['vendor', 'name', 'gone', 'kind'])
+    expect(getQuickFilterFields(json, fields, 'Vendor Bill')).toEqual([
+      {
+        label: 'Vendor',
+        value: 'vendor',
+        fieldname: 'vendor',
+        fieldtype: 'Link',
+        options: 'Supplier',
+      },
+      {
+        label: 'Name',
+        value: 'name',
+        fieldname: 'name',
+        fieldtype: 'Link',
+        options: 'Vendor Bill',
+      },
+      {
+        label: 'Kind',
+        value: 'kind',
+        fieldname: 'kind',
+        fieldtype: 'Select',
+        options: 'Small\nLarge',
+      },
+    ])
+  })
+
+  it('leaves the default when nothing is saved', () => {
+    expect(getQuickFilterFields(undefined, fields, 'Vendor Bill')).toBe(
+      undefined,
+    )
   })
 })

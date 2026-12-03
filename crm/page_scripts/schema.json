@@ -1,0 +1,253 @@
+{
+	"version": 1,
+	"about": "The page script format: one source for the frontend engine, the checker and crm.api.scripts. A page is 'generic' (GenericRecord.vue), 'lead' (Lead.vue, MobileLead.vue) or 'deal' (Deal.vue, MobileDeal.vue).",
+	"pageOf": { "CRM Lead": "lead", "CRM Deal": "deal", "*": "generic" },
+	"views": {
+		"Form": {
+			"keys": {
+				"header": {
+					"shape": "items",
+					"kind": "action",
+					"pages": {
+						"generic": { "builtin": [] },
+						"lead": { "builtin": [] },
+						"deal": { "builtin": [] }
+					}
+				},
+				"quickActions": {
+					"shape": "items",
+					"kind": "action",
+					"pages": {
+						"generic": {
+							"builtin": ["email", "comment", "attach", "print", "copy_link"],
+							"builtinWhen": {
+								"email": "has an email field",
+								"attach": "user may edit",
+								"print": "user may print"
+							},
+							"patchable": ["hidden", "label", "icon"],
+							"builtinKeys": { "copy_link": "copyLink" }
+						},
+						"lead": {
+							"builtin": [],
+							"skipProperties": ["items"],
+							"note": "Desktop only: an icon button after the side panel's buttons."
+						},
+						"deal": {
+							"builtin": [],
+							"skipProperties": ["items"],
+							"note": "Desktop only: an icon button after the side panel's buttons."
+						}
+					}
+				},
+				"tabs": {
+					"shape": "items",
+					"kind": "tab",
+					"pages": {
+						"generic": {
+							"builtin": ["details", "activity", "emails", "comments", "tasks", "notes", "attachments", "connections"],
+							"builtinWhen": {
+								"emails": "has an email field",
+								"comments": "phone only",
+								"tasks": "has a task",
+								"notes": "has a note",
+								"connections": "has connections, and phone or Connections section hidden"
+							},
+							"patchable": ["hidden", "label", "icon"],
+							"layouts": { "details": "Data Fields" }
+						},
+						"lead": {
+							"builtin": ["details", "activity", "emails", "comments", "data", "events", "calls", "tasks", "notes", "attachments", "whatsapp"],
+							"builtinWhen": { "details": "phone only", "whatsapp": "WhatsApp enabled" },
+							"patchable": ["hidden", "label"],
+							"layouts": { "data": "Data Fields", "details": "Side Panel" },
+							"skipProperties": ["linkedList"]
+						},
+						"deal": {
+							"builtin": ["details", "activity", "emails", "comments", "data", "events", "calls", "tasks", "notes", "attachments", "whatsapp", "quotations"],
+							"builtinWhen": {
+								"details": "phone only",
+								"whatsapp": "WhatsApp enabled",
+								"quotations": "user may read ERPNext quotations"
+							},
+							"patchable": ["hidden", "label"],
+							"layouts": { "data": "Data Fields", "details": "Side Panel" },
+							"skipProperties": ["linkedList"]
+						}
+					}
+				},
+				"panelSections": {
+					"shape": "items",
+					"kind": "section",
+					"pages": {
+						"generic": {
+							"builtin": ["connections"],
+							"patchable": ["hidden"],
+							"dynamic": {
+								"source": "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections",
+								"args": { "doctype": "<doctype>" },
+								"take": "name",
+								"note": "The doctype's Side Panel layout sections, by name. Names are not normalized."
+							}
+						}
+					}
+				},
+				"statuses": {
+					"shape": "list",
+					"pages": { "generic": {}, "lead": {}, "deal": {} },
+					"note": "In order; only the status field's names."
+				},
+				"order": {
+					"shape": "order",
+					"lists": {
+						"tabs": ["generic", "lead", "deal"],
+						"panelSections": ["generic"],
+						"quickActions": ["generic", "lead", "deal"],
+						"header": ["generic", "lead", "deal"]
+					},
+					"pages": { "generic": {}, "lead": { "note": "Desktop only." }, "deal": { "note": "Desktop only." } },
+					"note": "{list: [names]}: these first, in order. quickActions, header: script items only."
+				},
+				"fields": {
+					"shape": "items",
+					"kind": "field",
+					"pages": {
+						"generic": { "dynamic": { "source": "meta" } },
+						"lead": { "dynamic": { "source": "meta" } },
+						"deal": { "dynamic": { "source": "meta" } }
+					},
+					"note": "Keyed by fieldname or 'table.column'. A layout tab or section name takes hidden, label only."
+				}
+			},
+			"handlers": {
+				"onOpen": { "args": ["page"], "note": "Once on open; load data into page.state." },
+				"beforeSave": { "args": ["page"], "note": "Throw page.fields.setError(…) or an Error to stop the save." },
+				"afterSave": { "args": ["page"], "note": "After a save." }
+			}
+		}
+	},
+	"kinds": {
+		"action": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": "string" },
+				"hidden": { "type": "boolean" },
+				"description": { "type": "string", "function": false },
+				"disabled": { "type": "boolean" },
+				"confirm": { "type": "string" },
+				"input": { "type": "array" },
+				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "values"] },
+				"items": { "type": "items", "kind": "action", "function": false }
+			},
+			"addsWith": [["label", "run"], ["label", "items"]]
+		},
+		"tab": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": "string" },
+				"hidden": { "type": "boolean" },
+				"linkedList": { "type": "object" },
+				"render": { "type": "function", "render": true }
+			},
+			"addsWith": [["label", "linkedList"], ["label", "render"]]
+		},
+		"section": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": "string" },
+				"hidden": { "type": "boolean" },
+				"opened": { "type": "boolean" },
+				"linkedList": { "type": "object" },
+				"render": { "type": "function", "render": true }
+			},
+			"addsWith": [["label", "linkedList"], ["label", "render"]]
+		},
+		"field": {
+			"properties": {
+				"hidden": { "type": "boolean" },
+				"read_only": { "type": "boolean" },
+				"reqd": { "type": "boolean" },
+				"label": { "type": "string" },
+				"description": { "type": "string" },
+				"placeholder": { "type": "string" },
+				"options": { "type": ["string", "array"] },
+				"filters": { "type": ["object", "array"] },
+				"fieldtype": { "type": "string" },
+				"onChange": { "type": "function", "handler": true, "args": ["page", "value", "oldValue"], "note": "child column: (page, row, value, oldValue)" },
+				"onRowAdd": { "type": "function", "handler": true, "args": ["page", "row"] },
+				"onRowRemove": { "type": "function", "handler": true, "args": ["page", "row"] },
+				"onClick": { "type": "function", "handler": true, "args": ["page"], "note": "Button field" }
+			},
+			"addsWith": []
+		}
+	},
+	"linkedList": ["doctype", "fieldname", "label", "addExisting", "defaults", "childDoctype"],
+	"page": {
+		"reads": ["doc", "doctype", "isNew", "isDirty", "isPhone", "user", "state"],
+		"commands": [
+			"rows",
+			"addRow",
+			"removeRow",
+			"call",
+			"toast.success",
+			"toast.error",
+			"toast.info",
+			"dialog.confirm",
+			"dialog.form",
+			"save",
+			"reload",
+			"open",
+			"create",
+			"openUrl",
+			"tabs.activate",
+			"fields.focus",
+			"fields.setError"
+		],
+		"signatures": {
+			"doc": "record; assign a field to change it",
+			"state": "{} kept while open; properties reading it update",
+			"user": "{name, roles}",
+			"rows": "(table) rows; assign a row field to change it",
+			"addRow": "(table, values)",
+			"removeRow": "(table, row)",
+			"call": "(method, args) promise of result",
+			"toast.success": "(text)",
+			"toast.error": "(text)",
+			"toast.info": "(text)",
+			"dialog.confirm": "({title, message}) promise of boolean",
+			"dialog.form": "({title, fields, defaults}) promise of values, null on cancel",
+			"open": "(doctype, name)",
+			"create": "(doctype, defaults) opens create dialog",
+			"openUrl": "(url) new tab",
+			"tabs.activate": "(name)",
+			"fields.focus": "(fieldname)",
+			"fields.setError": "(fieldname, message) marks field, returns error to throw"
+		},
+		"groups": {
+			"toast": ["success", "error", "info"],
+			"dialog": ["confirm", "form"],
+			"tabs": ["activate"],
+			"fields": ["focus", "setError"]
+		}
+	},
+	"problems": {
+		"syntax": "error",
+		"no_default_export": "error",
+		"unknown_key": "error",
+		"wrong_shape": "error",
+		"unknown_item": "error",
+		"unknown_property": "error",
+		"wrong_type": "error",
+		"not_on_page": "warning",
+		"unknown_command": "error",
+		"handler_failed": "error",
+		"unknown_field": "warning",
+		"not_patchable": "warning",
+		"unknown_method": "error",
+		"unknown_tab": "error",
+		"promise_in_value": "error",
+		"stored_setting": "error",
+		"too_long": "error",
+		"checker_unavailable": "error"
+	}
+}

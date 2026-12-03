@@ -4,7 +4,16 @@ from frappe.desk.form.activity import parse_visible_types
 from frappe.desk.form.assign_to import set_status
 from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
 
+from crm.api import connections as connections_api
 from crm.api.generic_pages import check_doctype_opens
+from crm.api.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
+
+try:
+	from frappe.desk.link_title import get_doc_link_titles
+except ImportError:  # Frappe 15 and 16
+	from frappe.desk.form.load import get_title_values_for_link_and_dynamic_link_fields
+
+	get_doc_link_titles = None
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_permlevel_access
 
 TIMELINE_METHOD = "frappe.desk.form.activity.get_activity_timeline"
@@ -102,6 +111,23 @@ def mark_as_seen(doctype: str, name: str | int) -> None:
 
 
 @frappe.whitelist(methods=["GET"])
+def get_link_titles(doctype: str, name: str | int) -> dict[str, str]:
+	"""Return the titles of the records that a record's Link fields point to.
+
+	Dynamic Link fields count too. Keys are "<doctype>::<name>", as in Frappe's _link_titles.
+	Only linked doctypes with "Show Title in Link Fields" on are included, and only when
+	the title is set.
+	doctype: the record's DocType.
+	name: the record's name.
+	"""
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	# as Frappe's form load does: a field the user cannot read sends no title
+	doc.apply_fieldlevel_read_permissions()
+	return get_record_link_titles(doc)
+
+
+@frappe.whitelist(methods=["GET"])
 def get_linked_records(doctype: str, name: str | int) -> list[dict]:
 	"""Return the records that link to a record and that the user can read.
 
@@ -119,6 +145,47 @@ def get_linked_records(doctype: str, name: str | int) -> list[dict]:
 		for d in get_linked_docs_data(doc)
 		if frappe.has_permission(d["reference_doctype"], "read", d["reference_docname"])
 	]
+
+
+@frappe.whitelist(methods=["GET"])
+def get_connections(doctype: str, name: str | int) -> list[dict]:
+	"""Return the records that link to a record, grouped by doctype, newest first.
+
+	doctype: the record's DocType.
+	name: the record's name.
+
+	Each group has `doctype`, `count` (at most 1000; `count_capped` is true when more link, and
+	get_connection_count gives the exact number) and `records`, the newest 100, each with `name`,
+	`title`, `modified` and `status`. Only doctypes with records the user can read are listed.
+	"""
+	frappe.get_doc(doctype, name).check_permission("read")
+	return connections_api.get_connections(doctype, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_connection_count(doctype: str, name: str | int, linking_doctype: str) -> int:
+	"""Return how many records of one doctype link to a record, uncapped.
+
+	doctype: the record's DocType.
+	name: the record's name.
+	linking_doctype: the DocType whose linked records to count, as in get_connections.
+	"""
+	frappe.get_doc(doctype, name).check_permission("read")
+	return connections_api.get_connection_count(doctype, name, linking_doctype)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_linking_doctypes(doctype: str, name: str | int) -> list[dict]:
+	"""Return the doctypes whose new records the user can link to a record.
+
+	doctype: the record's DocType.
+	name: the record's name.
+
+	Each entry has `doctype` and `fieldname`, the link; a Dynamic Link adds `doctype_fieldname`,
+	and a link in a child table row adds `table_fieldname`, the table.
+	"""
+	frappe.get_doc(doctype, name).check_permission("read")
+	return get_doctypes_linking_to(doctype)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -232,6 +299,15 @@ def unlink_records_linked_to(doctype, name, delete_linked):
 		frappe.log_error(f"Error processing linked docs for {doctype} {name}: {e!s}", "Bulk Delete Error")
 
 
+def get_record_link_titles(doc) -> dict[str, str]:
+	"""Titles of the records `doc`'s own Link and Dynamic Link fields point to, child rows left out."""
+	if get_doc_link_titles:
+		titles = get_doc_link_titles(doc, with_children=False)
+	else:
+		titles = get_title_values_for_link_and_dynamic_link_fields(doc)
+	return {key: title for key, title in titles.items() if title}
+
+
 def get_open_assignees(doctype, name, default_assigned_to=None):
 	assigned_users = frappe.get_all(
 		"ToDo",
@@ -267,7 +343,7 @@ def get_linked_docs_data(doc):
 		except (frappe.DoesNotExistError, frappe.ValidationError):
 			continue
 
-		title = data.get("title")
+		title = data.get(data.meta.get_title_field())
 		if data.doctype == "CRM Call Log":
 			title = f"Call from {data.get('from')} to {data.get('to')}"
 
@@ -283,6 +359,8 @@ def get_linked_docs_data(doc):
 				"title": title or data.get("name"),
 				"reference_docname": doc["reference_docname"],
 				"reference_doctype": doc["reference_doctype"],
+				"modified": data.get("modified"),
+				"status": data.get("status"),
 			}
 		)
 	return docs_data

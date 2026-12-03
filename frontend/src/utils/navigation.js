@@ -5,36 +5,225 @@ import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
 import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
 import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
+import PinIcon from '@/components/Icons/PinIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import LucideHouse from '~icons/lucide/house'
 import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
 import router from '@/router'
+import { BUILT_IN_PAGES, getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { viewRoute } from '@/utils/landingPage'
 
 export const navigationItems = [
-  { label: 'Home', icon: LucideHouse, route: 'Home', desktopOnly: true },
   {
+    key: 'home',
+    label: 'Home',
+    icon: LucideHouse,
+    route: 'Home',
+  },
+  {
+    key: 'dashboard',
     label: 'Dashboard',
     icon: LucideLayoutDashboard,
     route: 'Dashboard',
-    desktopOnly: true,
   },
-  { label: 'Leads', icon: LeadsIcon, route: 'Leads' },
-  { label: 'Deals', icon: DealsIcon, route: 'Deals' },
-  { label: 'Contacts', icon: ContactsIcon, route: 'Contacts' },
-  { label: 'Organizations', icon: OrganizationsIcon, route: 'Organizations' },
-  { label: 'Notes', icon: NoteIcon, route: 'Notes' },
-  { label: 'Tasks', icon: TaskIcon, route: 'Tasks' },
+  { key: 'leads', label: 'Leads', icon: LeadsIcon, route: 'Leads' },
+  { key: 'deals', label: 'Deals', icon: DealsIcon, route: 'Deals' },
+  { key: 'contacts', label: 'Contacts', icon: ContactsIcon, route: 'Contacts' },
   {
+    key: 'organizations',
+    label: 'Organizations',
+    icon: OrganizationsIcon,
+    route: 'Organizations',
+  },
+  { key: 'notes', label: 'Notes', icon: NoteIcon, route: 'Notes' },
+  { key: 'tasks', label: 'Tasks', icon: TaskIcon, route: 'Tasks' },
+  {
+    key: 'calendar',
     label: 'Calendar',
     icon: CalendarIcon,
     route: 'Calendar',
     desktopOnly: true,
   },
-  { label: 'Call Logs', icon: PhoneIcon, route: 'Call Logs' },
+  { key: 'call_logs', label: 'Call Logs', icon: PhoneIcon, route: 'Call Logs' },
 ]
 
 export function getNavigationItems({ mobile = false } = {}) {
   return navigationItems.filter(
     (item) => router.hasRoute(item.route) && (!mobile || !item.desktopOnly),
   )
+}
+
+export const DOCTYPE_ICON = 'table'
+export const VIEW_ICON = 'list-filter'
+
+/** DocTypes a built-in page already opens, with that page's label. A sidebar row cannot open them. */
+export const BUILT_IN_DOCTYPES = Object.fromEntries(
+  Object.entries(BUILT_IN_PAGES).flatMap(([doctype, page]) => {
+    const item = navigationItems.find((entry) => entry.route === page.list)
+    return item ? [[doctype, item.label]] : []
+  }),
+)
+
+/** The built-in page a CRM Page row opens; `link_to` is its route name. */
+export function builtInPage(item) {
+  return item.type === 'CRM Page'
+    ? navigationItems.find((page) => page.route === item.link_to)
+    : undefined
+}
+
+/** The sidebar key of a DocType row, also what `AppSidebar` highlights on its list. */
+export function doctypeLinkKey(doctype) {
+  return `doctype:${doctype}`
+}
+
+/** The icon a View row draws with no icon of its own: the view's, else its page's. */
+export function viewIcon(view) {
+  const page = navigationItems.find((entry) => entry.route === view?.route_name)
+  return view?.icon || page?.icon || VIEW_ICON
+}
+
+/**
+ * The merged sidebar as the main list and its sections. `items` come from
+ * `crm.api.sidebar.get_sidebar`, already filtered for the user: a flat list where
+ * a section's rows follow it with `child: 1`. Main list rows draw above every
+ * section. A built-in page also needs its route and, on mobile, must not be
+ * desktop only. `getView` finds a saved view by name for a View row; a view it
+ * does not know, or one with no route, draws nothing.
+ */
+export function getSidebarLayout(
+  items,
+  { mobile = false, getView = () => null } = {},
+) {
+  const main = []
+  const sections = []
+  for (const item of items) {
+    if (isSidebarSection(item)) {
+      sections.push(sidebarSection(item))
+      continue
+    }
+    const link =
+      item.type === 'View' ? viewLink(item, getView) : sidebarLink(item, mobile)
+    if (!link) continue
+    const list = item.child && sections.length ? sections.at(-1).links : main
+    list.push(link)
+  }
+  return { main, sections }
+}
+
+function isSidebarSection(item) {
+  return item.type === 'Section Break' || item.type === 'View Section'
+}
+
+function sidebarSection(item) {
+  return {
+    key: item.key,
+    label: item.label,
+    collapsible: Boolean(item.collapsible),
+    opened: !(item.collapsible && item.keep_closed),
+    fillsFrom: item.type === 'View Section' ? item.key : null,
+    links: [],
+  }
+}
+
+function sidebarLink(item, mobile) {
+  if (item.type === 'CRM Page') return pageLink(item, mobile)
+  const to = item.link_type === 'DocType' && getDoctypeRoute(item.link_to)
+  if (!to) return null
+  return {
+    key: doctypeLinkKey(item.link_to),
+    label: item.label || item.link_to,
+    icon: item.icon || DOCTYPE_ICON,
+    to,
+  }
+}
+
+/** A saved view's row; its key is the view's name, what `?view=` holds on its page. */
+function viewLink(item, getView) {
+  const view =
+    item.link_type === 'CRM View Settings' ? getView(item.link_to) : null
+  const to = view && viewRoute(view)
+  if (!to) return null
+  return {
+    key: String(view.name),
+    label: item.label || view.label,
+    icon: item.icon || viewIcon(view),
+    to,
+  }
+}
+
+function pageLink(item, mobile) {
+  const page = builtInPage(item)
+  if (!router.hasRoute(item.link_to) || (mobile && page?.desktopOnly)) {
+    return null
+  }
+  return {
+    key: item.link_to,
+    label: item.label || page?.label || item.link_to,
+    icon: item.icon || page?.icon,
+    to: { name: item.link_to },
+  }
+}
+
+/**
+ * The sidebar as it draws: the main list, then each section with something in it.
+ * Public Views and Pinned Views fill themselves from saved views. `views` is the views store.
+ */
+export function getSidebarSections(items, views, { mobile = false } = {}) {
+  const { main, sections } = getSidebarLayout(items, {
+    mobile,
+    getView: views.getView,
+  })
+  const filledFrom = {
+    public_views: () => savedViewLinks(views.getPublicViews()),
+    pinned_views: () => savedViewLinks(views.getPinnedViews()),
+  }
+  return [
+    {
+      key: 'main',
+      name: 'All Views',
+      hideLabel: true,
+      opened: true,
+      collapsible: true,
+      views: main,
+    },
+    ...sections.map((section) => ({
+      key: section.key,
+      name: section.label,
+      opened: section.opened,
+      collapsible: section.collapsible,
+      views: section.fillsFrom
+        ? filledFrom[section.fillsFrom]()
+        : section.links,
+    })),
+  ].filter((section) => section.views.length)
+}
+
+function savedViewLinks(views) {
+  return views
+    .filter((view) => viewRoute(view))
+    .map((view) => ({
+      label: view.label,
+      icon: savedViewIcon(view.route_name, view.icon),
+      key: view.name,
+      to: viewRoute(view),
+    }))
+}
+
+const SAVED_VIEW_ICONS = {
+  Leads: LeadsIcon,
+  Deals: DealsIcon,
+  Contacts: ContactsIcon,
+  Organizations: OrganizationsIcon,
+  Notes: NoteIcon,
+  'Call Logs': PhoneIcon,
+}
+
+function savedViewIcon(routeName, icon) {
+  return icon || SAVED_VIEW_ICONS[routeName] || PinIcon
+}
+
+// The icon of the sidebar item that opens the doctype's list, if any.
+export function getDoctypeIcon(doctype) {
+  const route = getDoctypeRoute(doctype)
+  return navigationItems.find((item) => item.route === route?.name)?.icon
 }

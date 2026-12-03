@@ -52,6 +52,7 @@ def after_install(force=False):
 	create_assignment_rule_custom_fields()
 	add_assignment_rule_property_setters()
 	add_data_import_permissions()
+	add_automation_flow_permissions()
 	seed_default_rules_and_mappings()
 	add_assignment_index()
 	frappe.db.commit()  # persist seeded defaults, also run from restore_defaults  # nosemgrep
@@ -735,3 +736,22 @@ def add_data_import_permissions():
 		customized = [dt for dt in CRM_IMPORT_DOCTYPES if frappe.db.exists("Custom DocPerm", {"parent": dt})]
 		for doctype in ("Contact", *customized):
 			update_permission_property(doctype, role, 0, "import", 1)
+
+
+AUTOMATION_PERMS = {
+	"Automation Flow": {"Sales Manager": ("write", "create", "delete", "if_owner")},
+	"Automation Run": {"Sales Manager": ()},
+}
+
+
+def add_automation_flow_permissions():
+	for doctype, roles in AUTOMATION_PERMS.items():
+		if not frappe.db.exists("DocType", doctype):
+			# the automation engine is not part of every frappe version CRM runs on
+			continue
+		for role, ptypes in roles.items():
+			if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}):
+				continue
+			add_permission(doctype, role, 0)
+			for ptype in ptypes:
+				update_permission_property(doctype, role, 0, ptype, 1)

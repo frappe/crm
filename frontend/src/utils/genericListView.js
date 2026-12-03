@@ -1,8 +1,16 @@
 // The generic list page's view state as CRM stores and sends it.
 // Filters travel as CRM's dict: {fieldname: value} or {fieldname: [operator, value]}.
 
+import { getTitleKey } from '@/utils/genericList'
+
 const RESERVED_QUERY_KEYS = ['view']
+// a built-in list page's extra filters, as JSON, in one query key
+export const LIST_FILTERS_QUERY = 'filters'
+// the record those filters link to, as the list's filter chip names it
+export const LIST_FILTERS_LABEL_QUERY = 'linked_to'
 const LIKE_OPERATORS = ['LIKE', 'NOT LIKE']
+export const PAGE_SIZES = [20, 50, 100, 500]
+const PAGE_SIZE_KEY = 'crm-list-page-size'
 const STANDARD_COLUMN_TYPES = {
   name: { type: 'Data' },
   creation: { type: 'Datetime' },
@@ -55,6 +63,12 @@ export function getFilterQuery(filters = {}) {
   return query
 }
 
+/** The filters a built-in list page reads from its URL. */
+export function getListQueryFilters(query = {}) {
+  const filters = parseJson(query[LIST_FILTERS_QUERY])
+  return filters && typeof filters === 'object' ? filters : {}
+}
+
 export function getQueryFilters(query = {}) {
   const filters = {}
   for (const [key, raw] of Object.entries(query)) {
@@ -99,13 +113,16 @@ export function getResponseState(response) {
   }
 }
 
-/** The client's kanban columns plus any the server lists that it lacks. */
+/** The client's kanban columns reconciled with the server's: drop values it no longer lists, keep hidden ones, add new ones. */
 export function mergeKanbanColumns(own = [], names = []) {
-  const known = new Set(own.map((column) => column.name))
+  const valid = new Set(names)
+  // a column the user hid is kept so it can come back; one whose value was deleted is dropped
+  const kept = own.filter((column) => valid.has(column.name) || column.delete)
+  const known = new Set(kept.map((column) => column.name))
   const added = names
     .filter((name) => !known.has(name))
     .map((name) => ({ name }))
-  return [...own, ...added]
+  return [...kept, ...added]
 }
 
 /** The kanban settings to keep: no counts, and no page length a Load more raised. */
@@ -179,7 +196,8 @@ export function getGroupByField(records = [], field) {
 /** The fields cells need beyond the columns: title, image and docstatus. */
 export function getExtraFields(meta) {
   if (!meta) return []
-  const fields = [meta.title_field, meta.image_field]
+  const titleKey = getTitleKey(meta)
+  const fields = [titleKey !== 'name' && titleKey, meta.image_field]
   if (meta.is_submittable) fields.push('docstatus')
   return fields.filter(Boolean)
 }
@@ -194,6 +212,70 @@ export function resolveCurrentUser(filters = {}, user) {
       Array.isArray(value) ? value.map(resolve) : resolve(value),
     ]),
   )
+}
+
+/** The page size this browser last chose for a doctype; null when none or storage is blocked. */
+export function getStoredPageSize(doctype) {
+  try {
+    const size = Number(localStorage.getItem(`${PAGE_SIZE_KEY}:${doctype}`))
+    return PAGE_SIZES.includes(size) ? size : null
+  } catch {
+    return null
+  }
+}
+
+export function storePageSize(doctype, size) {
+  try {
+    localStorage.setItem(`${PAGE_SIZE_KEY}:${doctype}`, String(size))
+  } catch {
+    // blocked storage only costs the remembered size
+  }
+}
+
+/**
+ * Wraps a resource fetcher so a request a newer one replaced ends as an abort,
+ * whether it succeeded or failed: createResource then drops it without touching
+ * data, error or onError.
+ */
+export function getLatestOnlyFetcher(fetcher) {
+  let latest = 0
+  return (options) => {
+    const request = ++latest
+    const replaced = () =>
+      new DOMException('A newer request replaced this one', 'AbortError')
+    return fetcher(options).then(
+      (data) => {
+        if (request !== latest) throw replaced()
+        return data
+      },
+      (error) => {
+        throw request === latest ? error : replaced()
+      },
+    )
+  }
+}
+
+/** A saved quick filter set as QuickFilter's fields; undefined leaves QuickFilter's own default. */
+export function getQuickFilterFields(json, fields = [], doctype) {
+  const fieldnames = parseJson(json)
+  if (!Array.isArray(fieldnames)) return undefined
+  const byName = new Map(fields.map((field) => [field.fieldname, field]))
+  byName.set('name', {
+    label: 'Name',
+    fieldname: 'name',
+    fieldtype: 'Link',
+    options: doctype,
+  })
+  return fieldnames
+    .map((fieldname) => byName.get(fieldname))
+    .filter(Boolean)
+    .map(({ label, fieldname, fieldtype, options }) => ({
+      label: label || fieldname,
+      value: fieldname,
+      fieldname,
+      fieldtype,
+      options,
+    }))
 }
 
 function getWireOperator(operator = '') {

@@ -102,6 +102,9 @@ export default defineConfig(() => {
         'leaflet.locatecontrol',
         // ConditionBuilder's drag handles; resolved from the host for the same reason
         'vuedraggable',
+        // AutomationCanvas's flow editor; resolved from the host for the same reason
+        '@vue-flow/core',
+        '@vue-flow/background',
         '@tiptap/core',
         '@tiptap/pm',
         '@tiptap/vue-3',

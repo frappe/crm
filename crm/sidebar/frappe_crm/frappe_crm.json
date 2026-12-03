@@ -1,0 +1,215 @@
+{
+ "allowed_item_types": [
+  {
+   "item_type": "DocType"
+  },
+  {
+   "item_type": "Section"
+  },
+  {
+   "item_type": "View"
+  }
+ ],
+ "app": "crm",
+ "creation": "2026-11-30 12:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Sidebar",
+ "editor_roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Sales Manager"
+  }
+ ],
+ "header_icon": null,
+ "idx": 0,
+ "items": [
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 0,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "CRM Page",
+   "key": "home",
+   "label": "Home",
+   "link_to": "Home"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 0,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "CRM Page",
+   "key": "dashboard",
+   "label": "Dashboard",
+   "link_to": "Dashboard"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 0,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "CRM Page",
+   "key": "leads",
+   "label": "Leads",
+   "link_to": "Leads"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 0,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "CRM Page",
+   "key": "deals",
+   "label": "Deals",
+   "link_to": "Deals"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 0,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "CRM Page",
+   "key": "contacts",
+   "label": "Contacts",
+   "link_to": "Contacts"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 0,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "CRM Page",
+   "key": "organizations",
+   "label": "Organizations",
+   "link_to": "Organizations"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 0,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "CRM Page",
+   "key": "notes",
+   "label": "Notes",
+   "link_to": "Notes"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 0,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "CRM Page",
+   "key": "tasks",
+   "label": "Tasks",
+   "link_to": "Tasks"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 0,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "CRM Page",
+   "key": "calendar",
+   "label": "Calendar",
+   "link_to": "Calendar"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 0,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "CRM Page",
+   "key": "call_logs",
+   "label": "Call Logs",
+   "link_to": "Call Logs"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "View Section",
+   "key": "public_views",
+   "label": "Public Views"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "item_type": "View Section",
+   "key": "pinned_views",
+   "label": "Pinned Views"
+  }
+ ],
+ "modified": "2026-11-30 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": null,
+ "name": "Frappe CRM",
+ "not_a_desk_shell": 1,
+ "owner": "Administrator",
+ "standard": 1,
+ "title": "Frappe CRM"
+}

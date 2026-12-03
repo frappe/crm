@@ -7,7 +7,7 @@ import frappe
 from frappe.cache_manager import clear_defaults_cache
 from frappe.desk.form.assign_to import add as assign
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, add_to_date, get_system_timezone, now_datetime
+from frappe.utils import add_days, add_to_date, get_system_timezone, get_url, now_datetime
 
 from crm.api.digest import (
 	LAST_RUN_KEY,
@@ -15,6 +15,7 @@ from crm.api.digest import (
 	MorningDigest,
 	due_label,
 	has_outgoing_email_account,
+	record_url,
 	send_morning_digests,
 )
 from crm.api.home import set_morning_digest
@@ -327,3 +328,12 @@ class TestDigestMeetings(DigestTestCase):
 		self.meeting(self.at(10), self.at(11), owner=MANAGER)
 		_digest, _sections, by_kind = self.digest_at_nine()
 		self.assertEqual(by_kind["meetings"].total, 0)
+
+
+class TestDigestRecordUrl(IntegrationTestCase):
+	def test_record_of_any_doctype_opens_in_crm(self):
+		self.assertEqual(record_url("CRM Lead", "L-1", "emails"), get_url("/crm/leads/L-1#emails"))
+		self.assertEqual(record_url("ToDo", "td 1", "tasks"), get_url("/crm/todo/td%201#tasks"))
+
+	def test_record_that_does_not_open_links_to_crm(self):
+		self.assertEqual(record_url("FCRM Settings", "FCRM Settings"), get_url("/crm"))
