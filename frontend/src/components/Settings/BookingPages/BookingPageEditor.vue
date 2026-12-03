@@ -1246,6 +1246,8 @@ async function save() {
         order(a.workday) - order(b.workday) ||
         hhmm(a.start_time).localeCompare(hhmm(b.start_time)),
     )
+    // the server keeps each row's idx, so renumber or the saved order stays the old one
+    doc.value.availability.forEach((row, i) => (row.idx = i + 1))
     // once every host has a link, drop a shared link (never an address) so no host gets another's room
     if (
       doc.value.location_type === 'Custom link' &&
