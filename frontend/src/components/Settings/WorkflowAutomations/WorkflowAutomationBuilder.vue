@@ -161,11 +161,7 @@ import { useUndoHistory } from '@/composables/useUndoHistory'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { blockGroups } from './workflowBlocks'
-import {
-  aliasTargets,
-  loadCapabilities,
-  loadPermittedDoctypes,
-} from './workflowCapabilities'
+import { aliasTargets, loadCapabilities } from './workflowCapabilities'
 import { workflowEdges, workflowNodes } from './workflowGraph'
 import { triggerFromValue, triggerGroups } from './workflowTriggers'
 import { firstBlockingRow, hasValues, triggerIssue } from './workflowValidation'
@@ -383,8 +379,6 @@ function parseJson(value, fallback) {
     return fallback
   }
 }
-
-if (!usersStore().isAdmin()) loadPermittedDoctypes()
 
 /** Load capabilities for the trigger DocType and every alias a step can target. */
 function loadTargetCapabilities() {

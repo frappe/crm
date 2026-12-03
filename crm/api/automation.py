@@ -5,9 +5,18 @@ import frappe
 from frappe.permissions import get_valid_perms
 
 
-@frappe.whitelist(methods=["GET"])
-def get_permitted_doctypes() -> dict[str, list[str]]:
-	"""Return `{"read": [...], "create": [...]}`: the document types the user's roles let them
-	read and create, which are the ones their automations may be built on."""
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def permitted_doctype_query(
+	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | None = None
+) -> list[list[str]]:
+	"""Link query: return `[[name], ...]` for the document types the user's roles let them
+	read, or create when `filters.ptype` is "create". An automation may only be built on these."""
+	ptype = "create" if (filters or {}).get("ptype") == "create" else "read"
+	matches = [[name] for name in permitted_doctypes(ptype) if (txt or "").lower() in name.lower()]
+	return matches[start : start + page_len]
+
+
+def permitted_doctypes(ptype: str) -> list[str]:
 	perms = [perm for perm in get_valid_perms() if perm.parent and not perm.permlevel]
-	return {ptype: sorted({perm.parent for perm in perms if perm.get(ptype)}) for ptype in ("read", "create")}
+	return sorted({perm.parent for perm in perms if perm.get(ptype)})

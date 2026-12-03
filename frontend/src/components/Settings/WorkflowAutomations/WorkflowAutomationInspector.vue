@@ -32,7 +32,8 @@
           label="DocType"
           variant="outline"
           doctype="DocType"
-          :filters="docTypeFilters"
+          :filters="docTypePicker.filters"
+          :query="docTypePicker.query"
           @update:model-value="patch({ document_type: $event })"
         />
         <div>
@@ -121,7 +122,7 @@ import StepEditor from './WorkflowStepEditor.vue'
 import TriggerDetails from './WorkflowTriggerDetails.vue'
 import TriggerList from './WorkflowTriggerList.vue'
 import WorkflowFilters from './WorkflowFilters.vue'
-import { capabilitiesFor, doctypePickerFilters } from './workflowCapabilities'
+import { capabilitiesFor, doctypePicker } from './workflowCapabilities'
 import { usersStore } from '@/stores/users'
 import {
   triggerDefinition,
@@ -169,8 +170,8 @@ function patch(values) {
 }
 
 const { isAdmin } = usersStore()
-const docTypeFilters = computed(() =>
-  doctypePickerFilters('read', isAdmin(), { istable: 0 }),
+const docTypePicker = computed(() =>
+  doctypePicker('read', isAdmin(), { istable: 0 }),
 )
 const runAsOptions = ['Triggering User', 'Document Owner', 'Automation User']
 const capabilities = computed(() => capabilitiesFor(props.doc.document_type))

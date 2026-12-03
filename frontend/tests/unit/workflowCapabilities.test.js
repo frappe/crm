@@ -1,21 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { permittedDoctypeFilters } from '../../src/components/Settings/WorkflowAutomations/workflowCapabilities'
+import { doctypePicker } from '../../src/components/Settings/WorkflowAutomations/workflowCapabilities'
 
-describe('DocType picker filters', () => {
-  it('limits the picker to the permitted document types', () => {
-    expect(permittedDoctypeFilters({ istable: 0 }, ['CRM Lead'])).toEqual({
-      istable: 0,
-      name: ['in', ['CRM Lead']],
+describe('DocType picker', () => {
+  it('searches only permitted document types for a non-admin', () => {
+    expect(doctypePicker('create', false, { istable: 0 })).toEqual({
+      query: 'crm.api.automation.permitted_doctype_query',
+      filters: { ptype: 'create' },
     })
   })
 
-  it('offers nothing when no document type is permitted', () => {
-    expect(permittedDoctypeFilters({}, [])).toEqual({ name: ['in', []] })
-  })
-
-  it('leaves the filters alone until the permitted list is known', () => {
-    expect(permittedDoctypeFilters({ istable: 0 }, null)).toEqual({
-      istable: 0,
+  it('keeps the plain search and its filters for an admin', () => {
+    expect(doctypePicker('read', true, { istable: 0 })).toEqual({
+      query: '',
+      filters: { istable: 0 },
     })
   })
 })

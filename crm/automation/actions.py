@@ -39,6 +39,16 @@ def require_doctype(doctype, allowed, label):
 		)
 
 
+def is_trusted(rule) -> bool:
+	"""Whether a System Manager built the flow. A frappe that cannot tell only lets a System
+	Manager save one."""
+	try:
+		from frappe.automation_engine.actions.base import is_trusted_flow
+	except ImportError:
+		return True
+	return is_trusted_flow(rule)
+
+
 def as_list(value) -> list:
 	"""A JSON param reaches an action as a list, as the JSON text the builder saved, or as one
 	bare value; iterating the text form would send one character per recipient."""
@@ -271,16 +281,12 @@ class SendEmailToRecord(AutomationAction):
 		}
 
 	def _sender(self, params, context):
-		from frappe.automation_engine.actions.base import is_trusted_flow
-
 		sender = params.get("sender")
-		if sender and sender != frappe.session.user and not is_trusted_flow((context or {}).get("rule")):
+		if sender and sender != frappe.session.user and not is_trusted((context or {}).get("rule")):
 			frappe.throw(_("A flow can only send email as the user who built it"), frappe.PermissionError)
 		return sender
 
 	def _content(self, doc, params, context):
-		from frappe.automation_engine.actions.base import is_trusted_flow, plain_values
-
 		if not params.get("email_template"):
 			return params.get("subject"), params.get("message") or ""
 		# Rendered against `doc` so templates read the same `{{ doc.field }}` way they do
@@ -288,7 +294,9 @@ class SendEmailToRecord(AutomationAction):
 		template = frappe.get_doc("Email Template", params["email_template"])
 		values = {"doc": doc, "target": doc}
 		rule = (context or {}).get("rule")
-		if not is_trusted_flow(rule):
+		if not is_trusted(rule):
+			from frappe.automation_engine.actions.base import plain_values
+
 			# the template is trusted, but the flow's author picked what it is rendered with
 			values = plain_values(values, rule)
 		return template.get_formatted_subject(values), template.get_formatted_response(values)

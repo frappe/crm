@@ -6,7 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api.automation import get_permitted_doctypes
+from crm.api.automation import permitted_doctype_query
 from crm.automation.actions import SendCRMNotification, SendEmailToRecord
 from crm.install import add_automation_flow_permissions
 
@@ -126,14 +126,30 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 		with patch(FRAPPE_LIMITS_AUTHORS, return_value=False):
 			new_flow().insert()
 
-	def test_permitted_doctypes_lists_what_the_roles_allow(self):
+	def test_email_step_runs_on_a_frappe_that_does_not_limit_authors(self):
+		from frappe.automation_engine.actions import base
+
+		self.addCleanup(setattr, base, "is_trusted_flow", base.is_trusted_flow)
+		del base.is_trusted_flow
+		flow = frappe._dict(name="AUTO-TEST", owner="Administrator", modified_by="Administrator")
+		self.assertEqual(
+			SendEmailToRecord()._sender({"sender": "Administrator"}, {"rule": flow}), "Administrator"
+		)
+
+	def test_doctype_picker_lists_what_the_roles_allow(self):
 		frappe.set_user(self.manager)
-		permitted = get_permitted_doctypes()
-		self.assertEqual(set(permitted), {"read", "create"})
 		for ptype in ("read", "create"):
-			self.assertIsInstance(permitted[ptype], list)
-			self.assertIn("CRM Lead", permitted[ptype])
-			self.assertNotIn("Server Script", permitted[ptype])
+			rows = permitted_doctype_query("DocType", "", "name", 0, 500, {"ptype": ptype})
+			self.assertIn(["CRM Lead"], rows)
+			self.assertNotIn(["Server Script"], rows)
+		self.assertEqual(permitted_doctype_query("DocType", "crm lead", "name", 0, 1, None), [["CRM Lead"]])
+
+	def test_doctype_picker_works_through_link_search(self):
+		from frappe.desk.search import search_link
+
+		frappe.set_user(self.manager)
+		found = search_link("DocType", "CRM Lea", query="crm.api.automation.permitted_doctype_query")
+		self.assertIn("CRM Lead", [row["value"] for row in found])
 
 	def test_sales_manager_can_add_step_within_own_permissions(self):
 		frappe.set_user(self.manager)

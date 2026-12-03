@@ -16,27 +16,16 @@ const pending = new Set()
  */
 const OFFERED_PARAMS = { RunScript: ['server_script'] }
 
-/** Document types the user's roles let them read and create; null until loaded. */
-const permitted = reactive({ doctypes: null })
-
-export async function loadPermittedDoctypes() {
-  if (permitted.doctypes) return
-  permitted.doctypes = await call('crm.api.automation.get_permitted_doctypes')
-}
+const PERMITTED_DOCTYPES = 'crm.api.automation.permitted_doctype_query'
 
 /**
- * Filters for a DocType picker. The server refuses a flow on a document type its author
- * cannot use, so a non-admin is only offered the ones they can `read` or `create`.
+ * What a DocType picker searches with. The server refuses a flow on a document type its
+ * author cannot use, so a non-admin is only offered the ones they can `read` or `create`.
+ * The server filters them: the list is too long to send along with each search.
  */
-export function doctypePickerFilters(ptype, isAdmin, filters = {}) {
-  return permittedDoctypeFilters(
-    filters,
-    isAdmin ? null : permitted.doctypes?.[ptype],
-  )
-}
-
-export function permittedDoctypeFilters(filters, names) {
-  return names ? { ...filters, name: ['in', names] } : filters
+export function doctypePicker(ptype, isAdmin, filters = {}) {
+  if (isAdmin) return { query: '', filters }
+  return { query: PERMITTED_DOCTYPES, filters: { ptype } }
 }
 
 export function capabilitiesFor(doctype) {

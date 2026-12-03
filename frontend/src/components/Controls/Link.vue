@@ -109,6 +109,8 @@ import { useAttrs, computed, ref, useId } from 'vue'
 const props = defineProps({
   doctype: { type: String, required: true },
   filters: { type: [Array, Object, String], default: () => [] },
+  /** A whitelisted link query to search with instead of the doctype's own search. */
+  query: { type: String, default: '' },
   modelValue: { type: String, default: '' },
   hideMe: { type: Boolean, default: false },
   variant: { type: String, default: 'subtle' },
@@ -198,7 +200,7 @@ function toOptions(data) {
 
 const options = createResource({
   url: 'frappe.desk.search.search_link',
-  cache: [props.doctype, text.value, props.hideMe, props.filters],
+  cache: [props.doctype, text.value, props.hideMe, props.filters, props.query],
   // GET so the browser can reuse a search for the 60s the endpoint allows
   method: 'GET',
   params: searchParams(text.value, props.filters),
@@ -309,6 +311,7 @@ function reload(val, force = false) {
 // this an object filter would arrive as "[object Object]".
 function searchParams(txt, filters) {
   const params = { txt, doctype: props.doctype }
+  if (props.query) params.query = props.query
   if (filters) {
     params.filters =
       typeof filters === 'string' ? filters : JSON.stringify(filters)

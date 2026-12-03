@@ -116,7 +116,8 @@
             v-else
             :model-value="params[field.fieldname]"
             :doctype="field.options"
-            :filters="linkFilters(field)"
+            :filters="linkSearch(field).filters"
+            :query="linkSearch(field).query"
             :label="field.label"
             :required="Boolean(field.reqd)"
             variant="outline"
@@ -160,7 +161,7 @@
 import Link from '@/components/Controls/Link.vue'
 import FieldToken from './WorkflowFieldToken.vue'
 import WorkflowUserPicker from './WorkflowUserPicker.vue'
-import { doctypePickerFilters } from './workflowCapabilities'
+import { doctypePicker } from './workflowCapabilities'
 import { usersStore } from '@/stores/users'
 import {
   formatJsonFieldValue,
@@ -208,10 +209,10 @@ const schemaFields = computed(() =>
 /** A param gives way to the one it stands in for while that one is on screen and filled, and
     a param that only applies to one branch of a choice waits for that branch. */
 /** A Link to DocType is the document type a step creates. */
-function linkFilters(field) {
+function linkSearch(field) {
   const filters = field.link_filters || {}
-  if (field.options !== 'DocType') return filters
-  return doctypePickerFilters('create', usersStore().isAdmin(), filters)
+  if (field.options !== 'DocType') return { query: '', filters }
+  return doctypePicker('create', usersStore().isAdmin(), filters)
 }
 
 function isShown(field) {
