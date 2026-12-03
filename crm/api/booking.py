@@ -562,7 +562,8 @@ def available_slots(page, start_utc, end_utc, hosts, booking=None) -> dict[datet
 	end_utc = min(end_utc, now + timedelta(days=cint(page.max_days_ahead) or 30))
 	if start_utc >= end_utc or not hosts:
 		return {}
-	slots = list(candidate_slots(page, start_utc, end_utc))
+	# hours rows can be in any order or overlap, but slots and the busy range need them sorted
+	slots = sorted(set(candidate_slots(page, start_utc, end_utc)))
 	if not slots:
 		return {}
 
