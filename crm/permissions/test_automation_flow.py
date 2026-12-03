@@ -1,12 +1,16 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.automation.actions import SendEmailToRecord
+from crm.api.automation import get_permitted_doctypes
+from crm.automation.actions import SendCRMNotification, SendEmailToRecord
 from crm.install import add_automation_flow_permissions
-from crm.permissions.automation_flow import check_step_permissions
+
+FRAPPE_LIMITS_AUTHORS = "crm.permissions.automation_flow.engine_limits_authors"
 
 
 def make_user(email, role):
@@ -93,24 +97,43 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 			SendEmailToRecord()._sender({"sender": "Administrator"}, {"rule": flow}), "Administrator"
 		)
 
-	def test_sales_manager_cannot_build_a_flow_on_a_doctype_they_cannot_read(self):
-		frappe.set_user(self.manager)
-		flow = new_flow()
-		flow.document_type = "Server Script"
-		with self.assertRaises(frappe.PermissionError):
-			flow.insert()
+	def test_non_admin_flow_email_template_gets_plain_values(self):
+		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Perm"}).insert()
+		flow = frappe._dict(name="AUTO-TEST", owner=self.manager, modified_by=self.manager)
+		self.email_template("Hi {{ doc.first_name }}")
+		subject, _message = SendEmailToRecord()._content(lead, {"email_template": "Perms"}, {"rule": flow})
+		self.assertEqual(subject, "Hi Perm")
+		self.email_template("{{ doc.get_title() }}")
+		with self.assertRaises(Exception):
+			SendEmailToRecord()._content(lead, {"email_template": "Perms"}, {"rule": flow})
+
+	def test_send_steps_need_only_what_they_use(self):
+		self.assertEqual(SendCRMNotification.required_permission, "read")
+		self.assertEqual(SendEmailToRecord.required_permission, "email")
+		self.assertTrue(SendEmailToRecord().permitted("CRM Lead", self.manager))
 
 	def test_sales_manager_cannot_add_a_script_step(self):
 		frappe.set_user(self.manager)
-		flow = new_flow(actions=[step("RunScript", {"server_script": "anything"})])
-		with self.assertRaises(frappe.PermissionError):
-			check_step_permissions(flow)
+		with self.assertRaises((frappe.PermissionError, frappe.ValidationError)):
+			new_flow(actions=[step("RunScript", {"server_script": "anything"})]).insert()
 
-	def test_sales_manager_cannot_add_a_step_that_creates_a_flow(self):
+	def test_non_admin_cannot_save_a_flow_when_frappe_does_not_limit_authors(self):
 		frappe.set_user(self.manager)
-		create_flow = step("CreateDocument", {"doctype": "Automation Flow", "values": {"title": "x"}})
-		with self.assertRaises(frappe.PermissionError):
-			new_flow(actions=[create_flow]).insert()
+		with patch(FRAPPE_LIMITS_AUTHORS, return_value=False), self.assertRaises(frappe.PermissionError):
+			new_flow().insert()
+
+	def test_system_manager_can_save_a_flow_when_frappe_does_not_limit_authors(self):
+		with patch(FRAPPE_LIMITS_AUTHORS, return_value=False):
+			new_flow().insert()
+
+	def test_permitted_doctypes_lists_what_the_roles_allow(self):
+		frappe.set_user(self.manager)
+		permitted = get_permitted_doctypes()
+		self.assertEqual(set(permitted), {"read", "create"})
+		for ptype in ("read", "create"):
+			self.assertIsInstance(permitted[ptype], list)
+			self.assertIn("CRM Lead", permitted[ptype])
+			self.assertNotIn("Server Script", permitted[ptype])
 
 	def test_sales_manager_can_add_step_within_own_permissions(self):
 		frappe.set_user(self.manager)
@@ -148,12 +171,25 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 	def test_system_manager_keeps_chosen_run_as(self):
 		self.assertEqual(new_flow("Triggering User").insert().run_as, "Triggering User")
 
+	def test_install_skips_a_doctype_this_frappe_does_not_have(self):
+		with patch.dict(
+			"crm.install.AUTOMATION_PERMS", {"No Such DocType": {"Sales Manager": ()}}, clear=True
+		):
+			add_automation_flow_permissions()
+
 	def test_install_is_idempotent(self):
 		add_automation_flow_permissions()
 		rows = frappe.get_all(
 			"Custom DocPerm", filters={"parent": "Automation Flow", "role": "Sales Manager", "permlevel": 0}
 		)
 		self.assertEqual(len(rows), 1)
+
+	def email_template(self, subject):
+		if frappe.db.exists("Email Template", "Perms"):
+			frappe.delete_doc("Email Template", "Perms", force=True)
+		frappe.get_doc(
+			{"doctype": "Email Template", "name": "Perms", "subject": subject, "response": "x"}
+		).insert()
 
 	def make_run(self, flow):
 		return frappe.get_doc(

@@ -265,7 +265,7 @@ if int(frappe.__version__.split(".")[0]) < 16:
 
 doc_events = {
 	"Automation Flow": {
-		"validate": ["crm.permissions.automation_flow.limit_to_author"],
+		"validate": ["crm.permissions.automation_flow.require_author_limits"],
 	},
 	"DocType": {
 		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],

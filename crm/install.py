@@ -746,6 +746,9 @@ AUTOMATION_PERMS = {
 
 def add_automation_flow_permissions():
 	for doctype, roles in AUTOMATION_PERMS.items():
+		if not frappe.db.exists("DocType", doctype):
+			# the automation engine is not part of every frappe version CRM runs on
+			continue
 		for role, ptypes in roles.items():
 			if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}):
 				continue
