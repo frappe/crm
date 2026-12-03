@@ -337,10 +337,17 @@ function navigationCommands(tracked, views, doctypes) {
   const resolve = (to) => router.resolve(to).fullPath
   return navigateCommands(sections, doctypes, resolve).map((command) =>
     tracked(
-      { ...command, perform: () => router.push(command.to) },
+      { ...command, perform: () => openNavigateCommand(command) },
       command.id.startsWith('navigate-doctype-') ? 'doctype' : 'navigation',
     ),
   )
+}
+
+/** A route goes through the router; a sidebar link row opens its address. */
+function openNavigateCommand(command) {
+  if (command.to) return router.push(command.to)
+  if (command.newTab) return window.open(command.href, '_blank', 'noopener')
+  window.location.href = command.href
 }
 
 function createCommands(tracked, emit, showModal) {

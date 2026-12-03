@@ -45,6 +45,30 @@ describe('navigateCommands', () => {
     ])
   })
 
+  it('opens a link row at its own address', () => {
+    const [command] = navigateCommands(
+      [
+        section(
+          'All Views',
+          [
+            {
+              key: 'r',
+              label: 'Report',
+              icon: 'link',
+              href: '/report',
+              newTab: true,
+            },
+          ],
+          true,
+        ),
+      ],
+      [],
+      resolve,
+    )
+    expect(command).toMatchObject({ href: '/report', newTab: true })
+    expect(command.to).toBeUndefined()
+  })
+
   it('opens a found doctype at its list, below the sidebar rows', () => {
     const [command] = navigateCommands([], [{ doctype: 'Site Visit' }], resolve)
     expect(command).toMatchObject({
