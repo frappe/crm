@@ -268,7 +268,9 @@ function stripHtml(html) {
 }
 
 function retainSelectedOption(options) {
-  // a user not in this page of results would otherwise show by their ID
+  // The dropdown only loads one page of results. If the saved user isn't in it,
+  // the field would show their ID, so add them with their full name.
+  // "@me" (the current-user filter) has its own option and is skipped.
   const selected =
     selectedOption.value ||
     (props.doctype == 'User' && value.value && !value.value.startsWith('@')
