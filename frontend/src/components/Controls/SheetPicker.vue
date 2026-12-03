@@ -124,7 +124,7 @@ const props = defineProps({
   doctype: { type: String, default: '' },
   filters: { type: [Array, Object, String], default: () => [] },
   /** Link: a whitelisted link query to search with instead of the doctype's own search. */
-  query: { type: String, default: '' },
+  linkQuery: { type: String, default: '' },
   required: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
   /** Link: offer Create New, which emits `create(query, close)`. */
@@ -182,7 +182,7 @@ function runSearch(text) {
     txt: text,
     doctype: props.doctype,
     filters: typeof filters === 'string' ? filters : JSON.stringify(filters),
-    ...(props.query ? { query: props.query } : {}),
+    ...(props.linkQuery ? { query: props.linkQuery } : {}),
   })
 }
 
