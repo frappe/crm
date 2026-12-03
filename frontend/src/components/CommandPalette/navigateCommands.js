@@ -24,7 +24,8 @@ function sidebarCommands(sections, resolve) {
   const commands = new Map()
   for (const section of sections) {
     for (const link of section.views) {
-      const href = resolve(link.to)
+      // A link row has its own address; every other row a route.
+      const href = link.href || resolve(link.to)
       if (commands.has(href)) continue
       commands.set(href, sidebarCommand(link, section, href))
     }
@@ -44,6 +45,7 @@ function sidebarCommand(link, section, href) {
     keywords: `go open ${link.label}`,
     href,
     to: link.to,
+    newTab: link.newTab,
   }
 }
 

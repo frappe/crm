@@ -128,9 +128,12 @@
                 v-for="link in section.views"
                 :key="link.key"
                 :route="link.to"
+                :href="link.href"
+                :target="link.newTab ? '_blank' : undefined"
+                :rel="link.newTab ? 'noopener noreferrer' : undefined"
                 :label="__(link.label)"
                 :active="activeItem === link.key"
-                @click="selectItem($event, link.key)"
+                @click="!link.href && selectItem($event, link.key)"
               >
                 <template #prefix>
                   <Icon :icon="link.icon" class="size-4 text-ink-gray-7" />
