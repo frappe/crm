@@ -147,6 +147,10 @@
     :automation-name="selectedAutomation"
     doctype="CRM Lead"
     :parent-label="__('Workflow Automation')"
+    :doctype-query="
+      isAdmin() ? '' : 'crm.api.automation.permitted_doctype_query'
+    "
+    :run-as-user="isAdmin() ? '' : getUser().name"
     @close="backToList"
     @saved="onSaved"
   />
@@ -185,7 +189,7 @@ import {
 } from 'frappe-ui'
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 
-const { getUser } = usersStore()
+const { getUser, isAdmin } = usersStore()
 
 const screen = ref('list')
 const search = ref('')
