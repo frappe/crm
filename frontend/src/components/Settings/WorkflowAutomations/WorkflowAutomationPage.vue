@@ -70,7 +70,6 @@
         <ListHeader class="sticky top-0 z-10 mx-3 bg-surface-elevation-2">
           <ListHeaderCell>{{ __('Name') }}</ListHeaderCell>
           <ListHeaderCell>{{ __('Document Type') }}</ListHeaderCell>
-          <ListHeaderCell>{{ __('Status') }}</ListHeaderCell>
           <ListHeaderCell>{{ __('Enabled') }}</ListHeaderCell>
           <ListHeaderCell>{{ __('Created By') }}</ListHeaderCell>
         </ListHeader>
@@ -89,14 +88,6 @@
               <span class="truncate text-sm">
                 {{ row.document_type || __('Any document') }}
               </span>
-            </ListCell>
-
-            <ListCell>
-              <Badge
-                :label="row.enabled ? __('Enabled') : __('Draft')"
-                :theme="row.enabled ? 'green' : 'amber'"
-                variant="outline"
-              />
             </ListCell>
             <ListCell>
               <div @click.stop>
@@ -180,7 +171,6 @@ import {
   ListRows,
 } from 'frappe-ui/list'
 import {
-  Badge,
   Button,
   Dialog,
   Dropdown,
@@ -206,7 +196,6 @@ const toggling = reactive(new Set())
 const listColumns = [
   'minmax(0, 4fr)',
   'minmax(0, 2fr)',
-  'minmax(0, 1.3fr)',
   'minmax(0, 1fr)',
   'minmax(0, 1.5fr)',
 ]
