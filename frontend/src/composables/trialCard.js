@@ -1,4 +1,5 @@
 import { getBilling } from '@frappe/cloud-sdk/api'
+import { useTelemetry } from '@framework/ui/telemetry'
 import { computed, ref, watch } from 'vue'
 import {
   cloudSettingsOpen,
@@ -57,4 +58,13 @@ export function useTrialCard() {
   const visibleTrial = computed(() => (enabled ? trial.value : null))
 
   return { trial: visibleTrial }
+}
+
+/** True during a running trial; feedback is sent through Pulse, so it needs telemetry on. */
+export function useCanSendTrialFeedback() {
+  const { trial } = useTrialCard()
+  const telemetry = useTelemetry()
+  return computed(
+    () => !!trial.value && trial.value.state !== 'Ended' && telemetry.isEnabled,
+  )
 }
