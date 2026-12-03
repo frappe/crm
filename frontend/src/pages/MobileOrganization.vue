@@ -362,10 +362,11 @@ const tabs = [
   },
 ]
 
+// deals and contacts are not cached: a cached list keeps the page length of the
+// previous visit, while the footer starts again from 20
 const deals = createListResource({
   type: 'list',
   doctype: 'CRM Deal',
-  cache: ['deals', props.organizationId],
   fields: [
     'name',
     'organization',
@@ -388,7 +389,6 @@ const deals = createListResource({
 const contacts = createListResource({
   type: 'list',
   doctype: 'Contact',
-  cache: ['contacts', props.organizationId],
   fields: [
     'name',
     'full_name',
