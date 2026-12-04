@@ -449,14 +449,12 @@ function openEmailBox(to) {
 }
 
 // A composer holding only the signature counts as empty
-const hasEmailText = computed(() => {
+const hasDraft = computed(() => {
+  if (attachments.value.length) return true
   const text = (html) => htmlToText(html || '').replace(/\s+/g, '')
   const content = text(newEmail.value)
   return !!content && content !== text(signature.data)
 })
-const hasDraft = computed(
-  () => !!attachments.value.length || hasEmailText.value,
-)
 
 // Puts a cancelled scheduled email back in the composer
 function restoreDraft(draft) {

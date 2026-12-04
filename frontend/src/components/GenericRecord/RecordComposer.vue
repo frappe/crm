@@ -18,7 +18,20 @@
         class="pointer-events-auto"
         :doctype="doctype"
         :name="doc.name"
-      />
+      >
+        <!-- the minimized email's pill keeps the comment button of CRM's pill -->
+        <template #pill-actions>
+          <Button
+            icon="lucide-message-square"
+            variant="ghost"
+            size="sm"
+            class="shrink-0"
+            :label="__('Add a comment')"
+            :tooltip="__('Add a comment')"
+            @click="open('comment')"
+          />
+        </template>
+      </RecordEmailDock>
       <FloatingWindow
         v-model:mode="mode"
         :minimizable="false"
@@ -107,12 +120,11 @@ import { onRecordEmailSent, openRecordEmail } from '@/composables/recordEmail'
 import { usersStore } from '@/stores/users'
 import {
   closeEmail,
+  emailDraftPreview,
   emailWriterState,
   hasEmailDraft,
   RecordEmailDock,
 } from '@framework/ui/components/Composer'
-import { readEmailDraft } from '@framework/ui/components/Composer/RecordEmail/emailStore'
-import { draftPreview } from '@framework/ui/components/Composer/RecordEmail/emailDraft'
 import { useElementSize } from '@vueuse/core'
 import { Avatar } from 'frappe-ui'
 import { FloatingWindow } from 'frappe-ui/experimental'
@@ -151,8 +163,9 @@ const isEmailOpen = computed(
 const isEmailDocked = computed(
   () => isEmailOpen.value && !emailWriterState.floating,
 )
+const isCommentDocked = computed(() => isCommentOpen.value && isDocked.value)
 const isPillShown = computed(
-  () => !isEmailDocked.value && !(isCommentOpen.value && isDocked.value),
+  () => !isEmailDocked.value && !isCommentDocked.value,
 )
 // the draft that waits behind the pill: the email's first, as before
 const draft = computed(() => {
@@ -160,11 +173,21 @@ const draft = computed(() => {
     return 'email'
   return !isCommentOpen.value && area.value?.hasDraft ? 'comment' : null
 })
-const draftText = computed(() => {
-  if (draft.value !== 'email') return area.value?.draftText || ''
-  const { content } = readEmailDraft(props.doctype, doc.value.name)
-  return draftPreview(content)
-})
+const draftText = computed(() =>
+  draft.value === 'email'
+    ? emailDraftPreview(props.doctype, doc.value.name)
+    : area.value?.draftText || '',
+)
+
+// One writer docks at a time: a Dock button keeps the writer it docks, the other one goes.
+watch(
+  isEmailDocked,
+  (docked) => docked && isCommentDocked.value && area.value.collapse(),
+)
+watch(
+  isCommentDocked,
+  (docked) => docked && isEmailDocked.value && closeEmail(),
+)
 
 const { height } = useElementSize(useTemplateRef('band'), undefined, {
   box: 'border-box',

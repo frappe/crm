@@ -48,22 +48,25 @@ vi.mock('@framework/ui/components/Composer', async () => {
     floating: false,
   })
   return {
+    // the minimized docked writer's pill shows the page's pill actions
     RecordEmailDock: defineComponent({
       props: { doctype: String, name: String },
-      setup: (props) => () =>
-        h('div', { 'data-email-dock': `${props.doctype}:${props.name}` }),
+      setup:
+        (props, { slots }) =>
+        () =>
+          h('div', { 'data-email-dock': `${props.doctype}:${props.name}` }, [
+            h('div', { 'data-email-pill': '' }, slots['pill-actions']?.()),
+          ]),
     }),
     emailWriterState: writer.state,
     closeEmail: writer.closeEmail,
     hasEmailDraft: (doctype, name) => Boolean(writer.drafts[name]),
+    emailDraftPreview: (doctype, name) =>
+      writer.drafts[name]
+        ? `${writer.drafts[name].replace(/<[^>]+>/g, '')}...`
+        : '',
   }
 })
-vi.mock('@framework/ui/components/Composer/RecordEmail/emailStore', () => ({
-  readEmailDraft: (doctype, name) => ({ content: writer.drafts[name] || '' }),
-}))
-vi.mock('@framework/ui/components/Composer/RecordEmail/emailDraft', () => ({
-  draftPreview: (html) => `${html.replace(/<[^>]+>/g, '')}...`,
-}))
 vi.mock('@/composables/recordEmail', () => ({
   openRecordEmail: writer.openRecordEmail,
   onRecordEmailSent: (doctype, name, callback) =>
@@ -139,6 +142,7 @@ async function mountComposer({ canEmail = true } = {}) {
 }
 
 const pill = () => root.querySelector('[data-composer-pill]')
+const emailPill = () => root.querySelector('[data-email-pill]')
 const commentWindow = () => root.querySelector('[data-composer-window]')
 const buttons = () => [...root.querySelectorAll('button')]
 const click = (label) =>
@@ -312,6 +316,45 @@ describe('RecordComposer', () => {
     click('Dock')
     await nextTick()
     expect(pill()).toBeNull()
+  })
+
+  it("puts Add a comment in the docked email writer's pill", async () => {
+    await mountComposer()
+    await emailOpens()
+    const button = [...emailPill().querySelectorAll('button')].find(
+      (b) => b.textContent === 'Add a comment',
+    )
+    button.click()
+    await nextTick()
+
+    expect(writer.closeEmail).toHaveBeenCalled()
+    expect(commentWindow().classList).not.toContain('hidden')
+  })
+
+  it('collapses the docked comment writer when the email writer docks', async () => {
+    await mountComposer()
+    await emailOpens({ floating: true })
+    composer.open('comment')
+    await nextTick()
+    expect(commentWindow().classList).not.toContain('hidden')
+
+    writer.state.floating = false
+    await nextTick()
+    expect(commentWindow().classList).toContain('hidden')
+  })
+
+  it('closes the docked email writer when the comment writer docks', async () => {
+    await mountComposer()
+    composer.open('comment')
+    await nextTick()
+    click('Pop out')
+    await nextTick()
+    await emailOpens()
+    expect(writer.closeEmail).not.toHaveBeenCalled()
+
+    click('Dock')
+    await nextTick()
+    expect(writer.closeEmail).toHaveBeenCalled()
   })
 
   it("tells the page when the record's email is sent", async () => {
