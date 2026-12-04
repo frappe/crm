@@ -45,10 +45,7 @@ def _create_inbound_emails(records, session_user, owner_2):
 			session_user,
 			timedelta(hours=3),
 			"Re: Sandbox access details",
-			(
-				"<p>Thanks for the sandbox. Security wants a quick review before we roll it out to 300 "
-				"engineers. Could you send your SOC 2 report and DPA today?</p><p>Alice</p>"
-			),
+			"<p>Security needs a quick review first. Could you send your SOC 2 report and DPA today?</p><p>Alice</p>",
 		),
 		(
 			"scaleup",
@@ -57,10 +54,7 @@ def _create_inbound_emails(records, session_user, owner_2):
 			session_user,
 			timedelta(hours=20),
 			"Pricing for 40 seats?",
-			(
-				"<p>We are ready to move past the trial. What would annual pricing look like for 40 "
-				"seats with SSO?</p><p>Iris</p>"
-			),
+			"<p>We are ready to move past the trial. What would 40 seats with SSO cost?</p><p>Iris</p>",
 		),
 		(
 			"pivottech",
@@ -69,10 +63,7 @@ def _create_inbound_emails(records, session_user, owner_2):
 			owner_2,
 			timedelta(days=3),
 			"Contract redlines",
-			(
-				"<p>Legal sent back two redlines on the liability clause. Can we get these resolved "
-				"this week?</p><p>Henry</p>"
-			),
+			"<p>Legal sent two redlines on the liability clause. Can we resolve them this week?</p><p>Henry</p>",
 		),
 		(
 			"datasync",
