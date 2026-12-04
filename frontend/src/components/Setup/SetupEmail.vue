@@ -67,10 +67,12 @@ import { useCrmOnboarding } from '@/composables/onboarding'
 import { Alert, Button, ErrorMessage } from 'frappe-ui'
 import {
   EmailAccounts,
-  isConnectedResult,
   useEmailAccounts,
 } from '@framework/ui/components/EmailAccounts'
-import { errorText } from '@framework/ui/components/EmailAccounts/services'
+import {
+  errorText,
+  isConnectedResult,
+} from '@framework/ui/components/EmailAccounts/services'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 
