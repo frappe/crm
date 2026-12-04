@@ -55,9 +55,19 @@ def get_user_signature():
 	return content
 
 
-@frappe.whitelist()
+# a list of addresses does not fit a query string, so the read takes POST too
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 def get_unsubscribed_emails(emails: list[str], doctype: str, name: str) -> list[str]:
-	"""Mirror the filter in frappe's QueueBuilder, which drops these recipients without an error."""
+	"""The given addresses that opted out of the record's emails.
+
+	Mirrors the filter in frappe's QueueBuilder, which drops these recipients without an error.
+	The answer holds only addresses from `emails`, so it is never longer than the input.
+
+	emails: the email's To, Cc and Bcc addresses.
+	doctype: the record's DocType.
+	name: the record's name.
+	"""
 	frappe.has_permission(doctype, "read", name, throw=True)
 	if not emails:
 		return []

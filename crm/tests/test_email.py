@@ -1,8 +1,10 @@
 import frappe
 from frappe.core.doctype.communication.email import make
+from frappe.tests import IntegrationTestCase
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, get_datetime, now_datetime
 
+from crm.api import get_unsubscribed_emails
 from crm.api.email import cancel_scheduled_email, send_scheduled_email_now, stamp_send_time
 
 
@@ -163,3 +165,51 @@ class TestCancelScheduledEmail(FrappeTestCase):
 
 		with self.assertRaises(frappe.ValidationError):
 			send_scheduled_email_now(name)
+
+
+class TestUnsubscribedEmails(IntegrationTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.lead = create_lead("Unsubscribed")
+		self.record, self.everything, self.other, self.ok = (
+			f"{who}-{frappe.generate_hash(length=6)}@example.com" for who in ("record", "all", "other", "ok")
+		)
+		unsubscribe(self.record, "CRM Lead", self.lead.name)
+		unsubscribe(self.everything, global_unsubscribe=1)
+		unsubscribe(self.other, "CRM Lead", create_lead("Other").name)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_names_the_addresses_that_opted_out_of_the_record(self):
+		emails = [self.record, self.everything, self.other, self.ok]
+		found = get_unsubscribed_emails(emails, "CRM Lead", self.lead.name)
+		self.assertEqual(sorted(found), sorted([self.record, self.everything]))
+
+	def test_no_addresses_gives_none(self):
+		self.assertEqual(get_unsubscribed_emails([], "CRM Lead", self.lead.name), [])
+
+	def test_is_a_read_that_takes_post_for_its_list(self):
+		methods = frappe.allowed_http_methods_for_whitelisted_func[get_unsubscribed_emails]
+		self.assertEqual(methods, ("GET", "POST", "QUERY"))
+
+	def test_needs_read_permission_on_the_record(self):
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			get_unsubscribed_emails([self.record], "CRM Lead", self.lead.name)
+
+
+def create_lead(first_name):
+	return frappe.get_doc({"doctype": "CRM Lead", "first_name": first_name}).insert(ignore_permissions=True)
+
+
+def unsubscribe(email, reference_doctype=None, reference_name=None, global_unsubscribe=0):
+	frappe.get_doc(
+		{
+			"doctype": "Email Unsubscribe",
+			"email": email,
+			"reference_doctype": reference_doctype,
+			"reference_name": reference_name,
+			"global_unsubscribe": global_unsubscribe,
+		}
+	).insert(ignore_permissions=True)
