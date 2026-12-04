@@ -1,6 +1,5 @@
 import { usersStore } from '@/stores/users'
-import { openEmail } from '@framework/ui/components/Composer'
-import { storedEmailDraft } from '@framework/ui/components/Composer/RecordEmail/emailStore'
+import { getEmailDraft, openEmail } from '@framework/ui/components/Composer'
 import { call } from 'frappe-ui'
 import { onScopeDispose } from 'vue'
 
@@ -30,7 +29,7 @@ export function openRecordEmail(doctype, doc, to) {
   if (typeof to === 'string' && to) {
     return openEmail(doctype, doc.name, { to: [to] })
   }
-  const hasRecipient = storedEmailDraft(doctype, doc.name)?.to?.length
+  const hasRecipient = getEmailDraft(doctype, doc.name)?.to.length
   openEmail(
     doctype,
     doc.name,

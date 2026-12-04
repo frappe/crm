@@ -55,15 +55,23 @@ loadUserEmailSubjects()
 // the old writer keyed its drafts by the user's email; an import removes them
 watch(
   () => getUser().email,
-  (email) => email && importOldEmailDrafts(email),
+  (email) => email && importDrafts(email),
   { immediate: true },
 )
 
-// in a `.signature` element, so a draft that holds only the signature is no draft
+// blocked storage or a failed signature read leaves the old keys for the next load
+function importDrafts(email) {
+  importOldEmailDrafts(email, {
+    doctypes: Object.values(window.doctype_slugs || {}),
+    loadSignature: () => call('crm.api.get_user_signature'),
+  }).catch((error) => console.warn('Old email drafts stay:', error))
+}
+
+// the writer docs ask for an empty paragraph first, where the user writes; the server's leading break was that line
 async function getSignature() {
   const signature = await call('crm.api.get_user_signature')
   if (!signature) return ''
-  return `<div class="signature">${signature.replace(/\n/g, '<br>')}</div>`
+  return `<p></p>${signature.replace(/^<br>/, '').replace(/\n/g, '<br>')}`
 }
 
 function getWriter() {

@@ -19,3 +19,6 @@ export const closeEmail = () => {}
 export const hasEmailDraft = () => false
 export const openEmail = () => {}
 export const openEmailAway = () => {}
+export const getEmailDraft = () => undefined
+export const setEmailDraft = () => {}
+export const emailDraftPreview = () => ''

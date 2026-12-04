@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 
-const { call, openEmail, storedEmailDraft } = vi.hoisted(() => ({
+const { call, openEmail, getEmailDraft } = vi.hoisted(() => ({
   call: vi.fn(),
   openEmail: vi.fn(),
-  storedEmailDraft: vi.fn(),
+  getEmailDraft: vi.fn(),
 }))
 
 vi.mock('frappe-ui', () => ({ call }))
-vi.mock('@framework/ui/components/Composer', () => ({ openEmail }))
-vi.mock('@framework/ui/components/Composer/RecordEmail/emailStore', () => ({
-  storedEmailDraft,
+vi.mock('@framework/ui/components/Composer', () => ({
+  getEmailDraft,
+  openEmail,
 }))
 vi.mock('@/stores/users', () => ({
   usersStore: () => ({
@@ -41,7 +41,7 @@ function userWithAccounts(...accounts) {
 describe('openRecordEmail', () => {
   beforeEach(() => {
     openEmail.mockReset()
-    storedEmailDraft.mockReset()
+    getEmailDraft.mockReset()
   })
 
   it("starts a new email to the record's own address", () => {
@@ -52,13 +52,13 @@ describe('openRecordEmail', () => {
   })
 
   it('reopens a waiting draft with a recipient as it is', () => {
-    storedEmailDraft.mockReturnValue({ to: ['someone@example.com'] })
+    getEmailDraft.mockReturnValue({ to: ['someone@example.com'] })
     openRecordEmail('CRM Lead', lead)
     expect(openEmail).toHaveBeenCalledWith('CRM Lead', 'CRM-LEAD-0001', {})
   })
 
   it("gives a draft with no recipient the record's own address", () => {
-    storedEmailDraft.mockReturnValue({ content: '<p>Imported draft</p>' })
+    getEmailDraft.mockReturnValue({ content: '<p>Imported draft</p>', to: [] })
     openRecordEmail('CRM Lead', lead)
     expect(openEmail).toHaveBeenCalledWith('CRM Lead', 'CRM-LEAD-0001', {
       to: ['lead@example.com'],
@@ -66,7 +66,7 @@ describe('openRecordEmail', () => {
   })
 
   it("puts a contact's address in To, over a draft's", () => {
-    storedEmailDraft.mockReturnValue({ to: ['someone@example.com'] })
+    getEmailDraft.mockReturnValue({ to: ['someone@example.com'] })
     openRecordEmail('CRM Deal', { name: 'D-1' }, 'ada@example.com')
     expect(openEmail).toHaveBeenCalledWith('CRM Deal', 'D-1', {
       to: ['ada@example.com'],

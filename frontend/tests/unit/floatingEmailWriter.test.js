@@ -9,13 +9,21 @@ const host = vi.hoisted(() => ({
   openSettings: vi.fn(),
   send: vi.fn(),
   notifyEmailSent: vi.fn(),
+  getUnsubscribedEmails: vi.fn(),
+  closeEmail: vi.fn(),
+  backClose: null,
+  isPhone: null,
+  state: null,
   user: null,
 }))
 
 // keeps the hooks CRM hands the writer
 vi.mock('@framework/ui/components/Composer', async () => {
-  const { defineComponent } = await import('vue')
+  const { defineComponent, reactive } = await import('vue')
+  host.state = reactive({ open: false })
   return {
+    closeEmail: host.closeEmail,
+    emailWriterState: host.state,
     EmailComposerHost: defineComponent({
       inheritAttrs: false,
       setup(_, { attrs }) {
@@ -46,10 +54,17 @@ vi.mock('@/composables/useBroadcast', () => ({
 }))
 vi.mock('@/composables/recordEmail', () => ({
   getSenders: vi.fn(),
-  getUnsubscribedEmails: (doctype, name, emails) =>
-    host.call('crm.api.get_unsubscribed_emails', { emails, doctype, name }),
+  getUnsubscribedEmails: host.getUnsubscribedEmails,
   notifyEmailSent: host.notifyEmailSent,
 }))
+vi.mock('@/composables/phone', async () => {
+  const { ref } = await import('vue')
+  host.isPhone = ref(false)
+  return {
+    isPhone: host.isPhone,
+    useBackClose: (isOpen, close) => (host.backClose = { isOpen, close }),
+  }
+})
 vi.mock('@/components/IconPicker.vue', () => ({ default: {} }))
 vi.mock('@/components/Icons/SmileIcon.vue', () => ({ default: {} }))
 
@@ -80,22 +95,16 @@ describe('FloatingEmailWriter', () => {
       host.notifyEmailSent,
     ])
       mock.mockReset()
+    host.importOldEmailDrafts.mockResolvedValue()
+    host.state.open = false
+    window.doctype_slugs = { contact: 'Contact', 'follow-up': 'Follow-up' }
     mountWriter()
   })
 
   afterEach(() => app.unmount())
 
-  it("checks recipients with CRM's unsubscribed list", async () => {
-    host.call.mockResolvedValue(['ada@example.com'])
-    const found = await host.hooks.unsubscribed('Contact', 'Ada', [
-      'ada@example.com',
-    ])
-    expect(found).toEqual(['ada@example.com'])
-    expect(host.call).toHaveBeenCalledWith('crm.api.get_unsubscribed_emails', {
-      emails: ['ada@example.com'],
-      doctype: 'Contact',
-      name: 'Ada',
-    })
+  it("checks recipients with CRM's unsubscribed list", () => {
+    expect(host.hooks.unsubscribed).toBe(host.getUnsubscribedEmails)
   })
 
   it("opens CRM's new template form for the doctype from Create", () => {
@@ -107,14 +116,12 @@ describe('FloatingEmailWriter', () => {
     })
   })
 
-  it('gives the signature in a .signature element', async () => {
-    host.call.mockResolvedValue('<p>Regards,\nJane</p>')
-    const html = await host.hooks.signature()
-    const body = new DOMParser().parseFromString(html, 'text/html').body
-    expect(body.querySelector('.signature').innerHTML).toBe(
-      '<p>Regards,<br>Jane</p>',
+  it('gives the signature under an empty paragraph, where the user writes', async () => {
+    host.call.mockResolvedValue('<br><p class="signature">Regards,\nJane</p>')
+    expect(await host.hooks.signature()).toBe(
+      '<p></p><p class="signature">Regards,<br>Jane</p>',
     )
-    expect(body.textContent).toBe(body.querySelector('.signature').textContent)
+    expect(host.call).toHaveBeenCalledWith('crm.api.get_user_signature')
   })
 
   it('gives no signature when the user has none', async () => {
@@ -132,9 +139,22 @@ describe('FloatingEmailWriter', () => {
   })
 
   it("imports the user's old drafts once their email is known", async () => {
-    expect(host.importOldEmailDrafts).toHaveBeenCalledWith('jane@example.com')
+    expect(host.importOldEmailDrafts).toHaveBeenCalledWith(
+      'jane@example.com',
+      expect.objectContaining({ doctypes: ['Contact', 'Follow-up'] }),
+    )
     host.user.email = 'jane@acme.com'
     await nextTick()
-    expect(host.importOldEmailDrafts).toHaveBeenLastCalledWith('jane@acme.com')
+    expect(host.importOldEmailDrafts).toHaveBeenLastCalledWith(
+      'jane@acme.com',
+      expect.anything(),
+    )
+  })
+
+  it("reads the user's signature for the import", async () => {
+    const [, { loadSignature }] = host.importOldEmailDrafts.mock.calls[0]
+    host.call.mockResolvedValue('<p>Regards</p>')
+    expect(await loadSignature()).toBe('<p>Regards</p>')
+    expect(host.call).toHaveBeenCalledWith('crm.api.get_user_signature')
   })
 })
