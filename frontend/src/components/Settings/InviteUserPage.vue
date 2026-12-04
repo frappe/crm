@@ -183,14 +183,30 @@ const inviteByEmail = createResource({
       role: role.value,
     }
   },
-  onSuccess() {
+  onSuccess(data) {
+    const existingMembers = data?.existing_members || []
+    const existingInvites = data?.existing_invites || []
+    const invitedUsers = data?.to_invite || []
+
     role.value = 'Sales User'
     error.value = null
     invitees.value = []
     pendingInvitations.reload()
-    toast.success(__('Invitations sent successfully'))
-    completeStep('invite_your_team')
-    capture('user_invited')
+
+    if (existingMembers.length) {
+      toast.error(
+        __(
+          'These users already have an account. Please use Add Existing User: {0}',
+          [existingMembers.join(', ')],
+        ),
+      )
+    }
+
+    if (invitedUsers.length) {
+      toast.success(__('Invitations sent successfully'))
+      completeStep('invite_your_team')
+      capture('user_invited')
+    }
   },
   onError(err) {
     error.value = err?.messages?.[0]
