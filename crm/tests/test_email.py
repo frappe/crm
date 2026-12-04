@@ -1,14 +1,14 @@
 import frappe
 from frappe.core.doctype.communication.email import make
+from frappe.exceptions import FrappeTypeError
 from frappe.tests import IntegrationTestCase
-from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, get_datetime, now_datetime
 
-from crm.api import get_unsubscribed_emails
+from crm.api import MAX_UNSUBSCRIBED_CHECK, get_unsubscribed_emails
 from crm.api.email import cancel_scheduled_email, send_scheduled_email_now, stamp_send_time
 
 
-class TestCancelScheduledEmail(FrappeTestCase):
+class TestCancelScheduledEmail(IntegrationTestCase):
 	def setUp(self):
 		if not frappe.db.exists("Email Account", {"default_outgoing": 1}):
 			frappe.get_doc(
@@ -191,12 +191,34 @@ class TestUnsubscribedEmails(IntegrationTestCase):
 
 	def test_is_a_read_that_takes_post_for_its_list(self):
 		methods = frappe.allowed_http_methods_for_whitelisted_func[get_unsubscribed_emails]
-		self.assertEqual(methods, ("GET", "POST", "QUERY"))
+		self.assertLessEqual({"GET", "POST"}, set(methods))
+		self.assertTrue(get_unsubscribed_emails.read_only)
 
 	def test_needs_read_permission_on_the_record(self):
-		frappe.set_user("Guest")
+		user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": f"unsubscribed-reader-{frappe.generate_hash(length=6)}@example.com",
+				"first_name": "Reader",
+				"send_welcome_email": 0,
+				"roles": [{"role": "Sales User"}],
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(user.name)
 		with self.assertRaises(frappe.PermissionError):
 			get_unsubscribed_emails([self.record], "CRM Lead", self.lead.name)
+
+	def test_checks_at_most_200_addresses(self):
+		emails = [f"{index}@example.com" for index in range(MAX_UNSUBSCRIBED_CHECK)]
+		self.assertEqual(get_unsubscribed_emails(emails, "CRM Lead", self.lead.name), [])
+		with self.assertRaises(frappe.ValidationError):
+			get_unsubscribed_emails([*emails, self.record], "CRM Lead", self.lead.name)
+
+	def test_takes_only_text_addresses(self):
+		# keyword arguments, as a request passes them, are what Frappe checks against the type hints
+		for item in (1, {"email": self.record}, None):
+			with self.assertRaises(FrappeTypeError):
+				get_unsubscribed_emails(emails=[self.record, item], doctype="CRM Lead", name=self.lead.name)
 
 
 def create_lead(first_name):

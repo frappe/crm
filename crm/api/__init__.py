@@ -55,7 +55,9 @@ def get_user_signature():
 	return content
 
 
-# a list of addresses does not fit a query string, so the read takes POST too
+MAX_UNSUBSCRIBED_CHECK = 200
+
+
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
 def get_unsubscribed_emails(emails: list[str], doctype: str, name: str) -> list[str]:
@@ -63,14 +65,20 @@ def get_unsubscribed_emails(emails: list[str], doctype: str, name: str) -> list[
 
 	Mirrors the filter in frappe's QueueBuilder, which drops these recipients without an error.
 	The answer holds only addresses from `emails`, so it is never longer than the input.
+	A read, it also takes POST, because a list of addresses does not fit a query string.
 
-	emails: the email's To, Cc and Bcc addresses.
+	emails: the email's To, Cc and Bcc addresses, at most 200.
 	doctype: the record's DocType.
 	name: the record's name.
 	"""
 	frappe.has_permission(doctype, "read", name, throw=True)
 	if not emails:
 		return []
+	if len(emails) > MAX_UNSUBSCRIBED_CHECK:
+		frappe.throw(
+			_("Check at most {0} addresses at a time").format(MAX_UNSUBSCRIBED_CHECK),
+			frappe.ValidationError,
+		)
 
 	EmailUnsubscribe = frappe.qb.DocType("Email Unsubscribe")
 	return (
