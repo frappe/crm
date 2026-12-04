@@ -8,7 +8,12 @@
       :loading="loading"
     >
       <template #prefix>
-        <span class="size-2 rounded-full" :class="DOTS[theme] || DOTS.gray" />
+        <IndicatorIcon v-if="colorDot" v-bind="colorDot" />
+        <span
+          v-else
+          class="size-2 rounded-full"
+          :class="DOTS[theme] || DOTS.gray"
+        />
       </template>
     </Button>
   </DropdownSheet>
@@ -26,11 +31,16 @@
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
+import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+import { getStatusDotProps } from '@/composables/useRecordStatus'
+import { computed } from 'vue'
 
-defineProps({
+const props = defineProps({
   label: { type: String, required: true },
   /** The dot's colour: a frappe-ui theme. */
   theme: { type: String, default: 'gray' },
+  /** A status doctype's colour (a CRM colour name or a hex code); wins over `theme`. */
+  color: { type: String, default: null },
   /** DropdownSheet options: statuses, transitions or Submit / Cancel / Amend. */
   options: { type: Array, default: () => [] },
   disabled: { type: Boolean, default: false },
@@ -47,6 +57,8 @@ const DOTS = {
   amber: 'bg-surface-amber-7',
   red: 'bg-surface-red-7',
 }
+
+const colorDot = computed(() => getStatusDotProps(props.color))
 
 function confirm() {
   const { onConfirm } = confirming.value

@@ -22,7 +22,7 @@ function id(context, suffix) {
   return `${context.group.toLowerCase()}-${suffix}`
 }
 
-function assignCommand(context) {
+export function assignCommand(context) {
   return {
     id: id(context, 'assign'),
     title: 'Assign to',
@@ -45,7 +45,7 @@ function assigneeChildren(context) {
   }))
 }
 
-function assignToMeCommand(context) {
+export function assignToMeCommand(context) {
   const { getUser } = usersStore()
   const me = getUser('')
   if (!me?.name || isAssigned(context, me.name)) return []
@@ -163,7 +163,7 @@ function attachCommand(context) {
   }
 }
 
-function tabCommand(context) {
+export function tabCommand(context) {
   return {
     id: id(context, 'tabs'),
     title: 'Go to tab',
@@ -175,7 +175,7 @@ function tabCommand(context) {
 }
 
 // Flat rows so "emails" jumps straight to the tab without drilling in.
-function tabFlatCommands(context) {
+export function tabFlatCommands(context) {
   return tabChildren(context, true)
 }
 
