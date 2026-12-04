@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, reactive } from 'vue'
+import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 
 const host = vi.hoisted(() => ({
   hooks: null,
   call: vi.fn(),
   capture: vi.fn(),
+  importOldEmailDrafts: vi.fn(),
   openSettings: vi.fn(),
   send: vi.fn(),
   notifyEmailSent: vi.fn(),
@@ -35,6 +36,9 @@ vi.mock('@/stores/users', () => ({
 vi.mock('@/composables/emailSubject', () => ({
   getWriterSubject: vi.fn(),
   loadUserEmailSubjects: vi.fn(),
+}))
+vi.mock('@/composables/oldEmailDrafts', () => ({
+  importOldEmailDrafts: host.importOldEmailDrafts,
 }))
 vi.mock('@/composables/settings', () => ({ openSettings: host.openSettings }))
 vi.mock('@/composables/useBroadcast', () => ({
@@ -70,6 +74,7 @@ describe('FloatingEmailWriter', () => {
     for (const mock of [
       host.call,
       host.capture,
+      host.importOldEmailDrafts,
       host.openSettings,
       host.send,
       host.notifyEmailSent,
@@ -124,5 +129,12 @@ describe('FloatingEmailWriter', () => {
 
     expect(host.notifyEmailSent).toHaveBeenCalledWith(sent)
     expect(host.capture).not.toHaveBeenCalled()
+  })
+
+  it("imports the user's old drafts once their email is known", async () => {
+    expect(host.importOldEmailDrafts).toHaveBeenCalledWith('jane@example.com')
+    host.user.email = 'jane@acme.com'
+    await nextTick()
+    expect(host.importOldEmailDrafts).toHaveBeenLastCalledWith('jane@acme.com')
   })
 })

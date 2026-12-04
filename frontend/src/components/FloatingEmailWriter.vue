@@ -31,6 +31,7 @@ import {
   getWriterSubject,
   loadUserEmailSubjects,
 } from '@/composables/emailSubject'
+import { importOldEmailDrafts } from '@/composables/oldEmailDrafts'
 import {
   getSenders,
   getUnsubscribedEmails,
@@ -42,6 +43,7 @@ import { usersStore } from '@/stores/users'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { EmailComposerHost } from '@framework/ui/components/Composer'
 import { call } from 'frappe-ui'
+import { watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
@@ -49,6 +51,13 @@ const { getUser } = usersStore()
 const { send } = useBroadcast()
 
 loadUserEmailSubjects()
+
+// the old writer keyed its drafts by the user's email; an import removes them
+watch(
+  () => getUser().email,
+  (email) => email && importOldEmailDrafts(email),
+  { immediate: true },
+)
 
 // in a `.signature` element, so a draft that holds only the signature is no draft
 async function getSignature() {
