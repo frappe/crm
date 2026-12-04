@@ -64,11 +64,8 @@
 
 <script setup>
 import { useCrmOnboarding } from '@/composables/onboarding'
-import { Alert, Button, ErrorMessage } from 'frappe-ui'
-import {
-  EmailAccounts,
-  useEmailAccounts,
-} from '@framework/ui/components/EmailAccounts'
+import { Alert, Button, ErrorMessage, call } from 'frappe-ui'
+import { EmailAccounts } from '@framework/ui/components/EmailAccounts'
 import {
   errorText,
   isConnectedResult,
@@ -82,21 +79,25 @@ const { capture } = useTelemetry()
 const { completeStep } = useCrmOnboarding()
 const preview = inject('setupPreview', null)
 
-// only used to make the connected mailbox the default
-const controller = useEmailAccounts('')
-
 const panel = ref(null)
 const screen = computed(() => panel.value?.screen ?? 'providers')
 const connected = ref(null)
 const error = ref('')
 const confirmSkip = ref(false)
 
+const SIGN_IN_SERVICES = {
+  google: 'GMail',
+  microsoft: 'Outlook.com',
+  yahoo: 'Yahoo Mail',
+  yandex: 'Yandex.Mail',
+}
+
 // read before the panel mounts, as it takes the result off the URL
 const params = new URL(window.location.href).searchParams
 const signInResult = params.get('email_oauth')
 if (signInResult && !isConnectedResult(signInResult))
   capture('setup_email_failed', {
-    provider: params.get('email_oauth_provider') || '',
+    provider: SIGN_IN_SERVICES[params.get('email_oauth_provider')] || '',
     stage: 'sign_in_return',
     reason: signInResult.slice(0, 64),
   })
@@ -128,17 +129,28 @@ async function onCreated(service, account) {
     preview.email = account?.email_id || ''
   }
   completeStep('connect_your_email')
-  capture('email_account_created', { provider: service })
+  capture('email_account_created', {
+    provider: service || 'Custom',
+    receive_only: Boolean(account && !account.enable_outgoing),
+  })
   if (account) await makeDefault(account)
 }
 
 // the mailbox connected in setup is the one the CRM sends and receives with
 async function makeDefault(account) {
   try {
+    const defaults = {}
     for (const kind of ['incoming', 'outgoing']) {
       if (account[`enable_${kind}`] && !account[`default_${kind}`])
-        await controller.setDefault(kind, account.name)
+        defaults[`default_${kind}`] = 1
     }
+    if (!Object.keys(defaults).length) return
+    // saving a default un-defaults the other accounts
+    await call('frappe.client.set_value', {
+      doctype: 'Email Account',
+      name: account.name,
+      fieldname: defaults,
+    })
   } catch (e) {
     error.value = errorText(e) || __('Could not make it the default account')
   }
