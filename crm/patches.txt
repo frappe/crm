@@ -55,3 +55,4 @@ crm.patches.v1_0.add_customize_sidebar_menu_item
 crm.patches.v1_0.add_automation_flow_permissions
 crm.patches.v1_0.stop_appending_email_to_lead
 crm.patches.v1_0.set_sla_min_call_seconds
+crm.patches.v1_0.encrypt_exotel_webhook_verify_token

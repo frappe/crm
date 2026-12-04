@@ -1,3 +1,5 @@
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -5,6 +7,8 @@ import frappe
 from frappe.utils import cint
 
 from crm.utils import normalize_phone
+
+RETRY_DELAYS = (2, 4, 8)
 
 
 @dataclass(frozen=True)
@@ -34,6 +38,18 @@ def record_call_response(call: VerifiedCall) -> list[str]:
 		and target in record_phones(doctype, docname)
 		and record_response(doctype, docname, call.answered_at)
 	]
+
+
+def fetch_with_retries(fetch: Callable, errors: tuple[type[Exception], ...], error_title: str):
+	"""Call `fetch`, retrying provider errors with backoff. Log and return None once retries run out."""
+	for delay in (*RETRY_DELAYS, None):
+		try:
+			return fetch()
+		except errors:
+			if delay is None:
+				frappe.log_error(title=error_title)
+				return None
+			time.sleep(delay)
 
 
 def qualifies(call: VerifiedCall) -> bool:

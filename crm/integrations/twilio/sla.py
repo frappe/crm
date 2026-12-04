@@ -1,15 +1,11 @@
-import time
-
 import frappe
 from frappe.utils import cint, convert_utc_to_system_timezone
 from requests import RequestException
 from twilio.base.exceptions import TwilioException
 
-from crm.integrations.sla import VerifiedCall, record_call_response
+from crm.integrations.sla import VerifiedCall, fetch_with_retries, record_call_response
 
 from .twilio_handler import Twilio
-
-RETRY_DELAYS = (2, 4, 8)
 
 
 def enqueue_call_response(call_sid: str):
@@ -33,14 +29,9 @@ def record_child_call_response(call_sid: str):
 
 def fetch_call(call_sid: str):
 	client = Twilio.get_twilio_client()
-	for delay in (*RETRY_DELAYS, None):
-		try:
-			return client.calls(call_sid).fetch()
-		except (TwilioException, RequestException):
-			if delay is None:
-				frappe.log_error(title="Twilio call fetch for SLA failed")
-				return None
-			time.sleep(delay)
+	return fetch_with_retries(
+		client.calls(call_sid).fetch, (TwilioException, RequestException), "Twilio call fetch for SLA failed"
+	)
 
 
 def is_outgoing_twilio_call_log(call_log: str | None) -> bool:
