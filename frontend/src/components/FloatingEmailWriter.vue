@@ -1,4 +1,4 @@
-<!-- The floating email writer a list row's Email button opens, with CRM's subject, sender accounts, signature and contact search. -->
+<!-- CRM's one email writer, for a list row and the record page alike, with CRM's subject, sender accounts, signature and contact search. -->
 <template>
   <EmailComposerHost
     :subject="getWriterSubject"
@@ -17,6 +17,7 @@ import {
   getWriterSubject,
   loadUserEmailSubjects,
 } from '@/composables/emailSubject'
+import { getSenders, notifyEmailSent } from '@/composables/recordEmail'
 import { usersStore } from '@/stores/users'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { EmailComposerHost } from '@framework/ui/components/Composer'
@@ -29,20 +30,6 @@ const { getUser } = usersStore()
 const { capture } = useTelemetry()
 
 loadUserEmailSubjects()
-
-// the user's email accounts that can send, as the record page's From menu lists them
-async function getSenders() {
-  const user = await call('frappe.client.get', {
-    doctype: 'User',
-    name: getUser().name,
-  })
-  return (user.user_emails || [])
-    .filter((account) => account.enable_outgoing)
-    .map((account) => ({
-      email: account.email_id,
-      label: account.email_account,
-    }))
-}
 
 async function getSignature() {
   const signature = await call('crm.api.get_user_signature')
@@ -70,7 +57,10 @@ function viewSent(doctype, name) {
   router.push({ ...getDoctypeRoute(doctype, name), hash: '#emails' })
 }
 
-function onSent({ doctype, sendAfter }) {
-  capture(sendAfter ? 'email_scheduled' : 'email_sent', { doctype })
+function onSent(sent) {
+  capture(sent.sendAfter ? 'email_scheduled' : 'email_sent', {
+    doctype: sent.doctype,
+  })
+  notifyEmailSent(sent)
 }
 </script>
