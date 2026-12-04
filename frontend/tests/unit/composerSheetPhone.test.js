@@ -100,8 +100,11 @@ describe('ComposerSheetPhone', () => {
     expect(root.querySelector('[data-editor]').dataset.editor).toBe('full')
   })
 
-  it("marks the record's page as open for the writer, which then hides Open record", () => {
-    expect(root.querySelector('[data-email-dock]')).not.toBeNull()
+  // the writer's own test covers what a dock changes: no Open record, the sheet stays on Back
+  it("mounts the record's email dock, so the writer knows the page is open", () => {
+    const dock = root.querySelector('[data-email-dock]')
+    expect(dock.getAttribute('doctype')).toBe('Contact')
+    expect(dock.getAttribute('name')).toBe('Ada')
   })
 
   it("tells the page when the record's email is sent", () => {

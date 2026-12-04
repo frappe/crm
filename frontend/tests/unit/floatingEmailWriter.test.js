@@ -96,6 +96,7 @@ describe('FloatingEmailWriter', () => {
     ])
       mock.mockReset()
     host.importOldEmailDrafts.mockResolvedValue()
+    host.isPhone.value = false
     host.state.open = false
     window.doctype_slugs = { contact: 'Contact', 'follow-up': 'Follow-up' }
     mountWriter()
@@ -156,5 +157,16 @@ describe('FloatingEmailWriter', () => {
     host.call.mockResolvedValue('<p>Regards</p>')
     expect(await loadSignature()).toBe('<p>Regards</p>')
     expect(host.call).toHaveBeenCalledWith('crm.api.get_user_signature')
+  })
+
+  it('closes the open writer on Back, on a phone only', () => {
+    const { isOpen, close } = host.backClose
+    host.state.open = true
+    expect(isOpen()).toBe(false)
+    host.isPhone.value = true
+    expect(isOpen()).toBe(true)
+    host.state.open = false
+    expect(isOpen()).toBe(false)
+    expect(close).toBe(host.closeEmail)
   })
 })

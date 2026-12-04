@@ -32,6 +32,7 @@ import {
   loadUserEmailSubjects,
 } from '@/composables/emailSubject'
 import { importOldEmailDrafts } from '@/composables/oldEmailDrafts'
+import { isPhone, useBackClose } from '@/composables/phone'
 import {
   getSenders,
   getUnsubscribedEmails,
@@ -41,7 +42,11 @@ import { openSettings } from '@/composables/settings'
 import { useBroadcast } from '@/composables/useBroadcast'
 import { usersStore } from '@/stores/users'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { EmailComposerHost } from '@framework/ui/components/Composer'
+import {
+  closeEmail,
+  EmailComposerHost,
+  emailWriterState,
+} from '@framework/ui/components/Composer'
 import { call } from 'frappe-ui'
 import { watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -58,6 +63,9 @@ watch(
   (email) => email && importDrafts(email),
   { immediate: true },
 )
+
+// Back closes the writer's sheet on a phone, as it closes the page's other sheets; the draft stays
+useBackClose(() => isPhone.value && emailWriterState.open, closeEmail)
 
 // blocked storage or a failed signature read leaves the old keys for the next load
 function importDrafts(email) {
