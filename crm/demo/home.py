@@ -199,6 +199,12 @@ def _insert_lead(first_name, last_name, organization, source, owner, hours_ago):
 
 
 def delete_home_signals(data):
+	# reply alerts have no from_user, so the demo user cleanup misses them
+	communications = data.get("communications") or [""]
+	frappe.db.delete(
+		"CRM Notification",
+		{"notification_type_doctype": "Communication", "notification_type_doc": ["in", communications]},
+	)
 	for doctype, key in (("Event", "events"), ("CRM Task", "tasks"), ("Communication", "communications")):
 		for name in data.get(key, []):
 			frappe.delete_doc(doctype, name, ignore_permissions=True, force=True, ignore_missing=True)
