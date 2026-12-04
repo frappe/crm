@@ -11,18 +11,18 @@
       }}
     </p>
 
-    <EmailAccounts class="mt-8" doctype="" guided @created="onCreated" />
+    <EmailAccounts
+      ref="panel"
+      class="mt-8"
+      doctype=""
+      guided
+      @created="onCreated"
+    />
 
     <ErrorMessage v-if="error" class="mt-3" :message="error" />
 
     <div class="mt-auto pt-8">
-      <div v-if="connected" class="flex justify-end">
-        <Button variant="solid" :label="__('Continue')" @click="finish" />
-      </div>
-      <div v-else-if="!confirmSkip" class="flex justify-end">
-        <Button :label="__('Set up later')" @click="confirmSkip = true" />
-      </div>
-      <div v-else ref="skipQuestion">
+      <div v-if="confirmSkip" ref="skipQuestion">
         <Alert
           :title="__('Skip email for now?')"
           :description="
@@ -42,6 +42,22 @@
           }"
         />
       </div>
+      <div
+        v-else-if="connected || screen === 'providers'"
+        class="flex justify-end gap-2"
+      >
+        <Button
+          v-if="!connected"
+          :label="__('Set up later')"
+          @click="confirmSkip = true"
+        />
+        <Button
+          v-else
+          variant="solid"
+          :label="__('Continue')"
+          @click="finish"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -51,11 +67,12 @@ import { useCrmOnboarding } from '@/composables/onboarding'
 import { Alert, Button, ErrorMessage } from 'frappe-ui'
 import {
   EmailAccounts,
+  isConnectedResult,
   useEmailAccounts,
 } from '@framework/ui/components/EmailAccounts'
 import { errorText } from '@framework/ui/components/EmailAccounts/services'
 import { useTelemetry } from '@framework/ui/telemetry'
-import { inject, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 
 const emit = defineEmits(['done', 'skip'])
 
@@ -66,9 +83,33 @@ const preview = inject('setupPreview', null)
 // only used to make the connected mailbox the default
 const controller = useEmailAccounts('')
 
+const panel = ref(null)
+const screen = computed(() => panel.value?.screen ?? 'providers')
 const connected = ref(null)
 const error = ref('')
 const confirmSkip = ref(false)
+
+// read before the panel mounts, as it takes the result off the URL
+const params = new URL(window.location.href).searchParams
+const signInResult = params.get('email_oauth')
+if (signInResult && !isConnectedResult(signInResult))
+  capture('setup_email_failed', {
+    provider: params.get('email_oauth_provider') || '',
+    stage: 'sign_in_return',
+    reason: signInResult.slice(0, 64),
+  })
+
+// Setup's Back goes one screen back inside the panel before leaving the step
+const canGoBack = computed(
+  () => !['providers', 'connected'].includes(screen.value),
+)
+const back = () => panel.value?.back()
+defineExpose({ canGoBack, back })
+
+watch(screen, () => {
+  confirmSkip.value = false
+  document.querySelector('[data-slot=setup-flow-scroll]')?.scrollTo({ top: 0 })
+})
 
 // On a short screen the question opens below the fold; the step scrolls to show it.
 const skipQuestion = ref(null)
