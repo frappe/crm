@@ -288,6 +288,11 @@ class CRMLead(Document):
 				"industry": self.industry,
 				"annual_revenue": self.annual_revenue,
 				"no_of_employees": self.no_of_employees,
+				"organization_logo": self.organization_logo,
+				"company_description": self.company_description,
+				"linkedin": self.linkedin,
+				"twitter": self.twitter,
+				"facebook": self.facebook,
 			}
 		)
 		organization.insert(ignore_permissions=True)

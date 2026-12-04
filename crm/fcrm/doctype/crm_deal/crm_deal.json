@@ -102,7 +102,6 @@
    "label": "Probability"
   },
   {
-   "fetch_from": ".annual_revenue",
    "fieldname": "annual_revenue",
    "fieldtype": "Currency",
    "label": "Annual Revenue",
@@ -110,10 +109,11 @@
    "options": "currency"
   },
   {
-   "fetch_from": ".website",
+   "fetch_from": "organization.website",
    "fieldname": "website",
    "fieldtype": "Data",
-   "label": "Website"
+   "label": "Website",
+   "read_only_depends_on": "eval:doc.organization"
   },
   {
    "fieldname": "next_step",
@@ -243,11 +243,12 @@
    "options": "CRM Communication Status"
   },
   {
-   "fetch_from": ".territory",
+   "fetch_from": "organization.territory",
    "fieldname": "territory",
    "fieldtype": "Link",
    "label": "Territory",
-   "options": "CRM Territory"
+   "options": "CRM Territory",
+   "read_only_depends_on": "eval:doc.organization"
   },
   {
    "fieldname": "source",
@@ -256,10 +257,12 @@
    "options": "CRM Lead Source"
   },
   {
+   "fetch_from": "organization.no_of_employees",
    "fieldname": "no_of_employees",
    "fieldtype": "Select",
    "label": "No. of Employees",
-   "options": "1-10\n11-50\n51-200\n201-500\n501-1000\n1000+"
+   "options": "1-10\n11-50\n51-200\n201-500\n501-1000\n1000+",
+   "read_only_depends_on": "eval:doc.organization"
   },
   {
    "fieldname": "job_title",
@@ -308,19 +311,23 @@
    "label": "Organization Details"
   },
   {
+   "fetch_from": "organization.organization_name",
    "fieldname": "organization_name",
    "fieldtype": "Data",
-   "label": "Organization Name"
+   "label": "Organization Name",
+   "read_only_depends_on": "eval:doc.organization"
   },
   {
    "fieldname": "column_break_xbyf",
    "fieldtype": "Column Break"
   },
   {
+   "fetch_from": "organization.industry",
    "fieldname": "industry",
    "fieldtype": "Link",
    "label": "Industry",
-   "options": "CRM Industry"
+   "options": "CRM Industry",
+   "read_only_depends_on": "eval:doc.organization"
   },
   {
    "fieldname": "person_section",
@@ -518,45 +525,55 @@
    "label": "Lost Details"
   },
   {
+   "description": "Company logo discovered by Domain Enrichment.",
+   "fetch_from": "organization.organization_logo",
    "fieldname": "organization_logo",
    "fieldtype": "Attach Image",
    "label": "Organization Logo",
    "no_copy": 1,
-   "description": "Company logo discovered by Domain Enrichment."
+   "read_only_depends_on": "eval:doc.organization"
   },
   {
+   "description": "Company description discovered by Domain Enrichment.",
+   "fetch_from": "organization.company_description",
    "fieldname": "company_description",
    "fieldtype": "Small Text",
    "label": "Company Description",
    "no_copy": 1,
-   "description": "Company description discovered by Domain Enrichment."
+   "read_only_depends_on": "eval:doc.organization"
   },
   {
    "depends_on": "eval:doc.linkedin",
+   "fetch_from": "organization.linkedin",
    "fieldname": "linkedin",
    "fieldtype": "Data",
    "label": "LinkedIn",
-   "no_copy": 1
+   "no_copy": 1,
+   "read_only_depends_on": "eval:doc.organization"
   },
   {
    "depends_on": "eval:doc.twitter",
+   "fetch_from": "organization.twitter",
    "fieldname": "twitter",
    "fieldtype": "Data",
    "label": "X (Twitter)",
-   "no_copy": 1
+   "no_copy": 1,
+   "read_only_depends_on": "eval:doc.organization"
   },
   {
    "depends_on": "eval:doc.facebook",
+   "fetch_from": "organization.facebook",
    "fieldname": "facebook",
    "fieldtype": "Data",
    "label": "Facebook",
-   "no_copy": 1
+   "no_copy": 1,
+   "read_only_depends_on": "eval:doc.organization"
   }
  ],
  "grid_page_length": 50,
- "index_web_pages_for_search": 1,
+ "link_display_mode": "Search",
  "links": [],
- "modified": "2026-11-25 14:53:55.000000",
+ "modified": "2026-12-04 11:21:28.234083",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM Deal",
@@ -603,7 +620,6 @@
   }
  ],
  "row_format": "Dynamic",
- "show_title_field_in_link": 0,
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
