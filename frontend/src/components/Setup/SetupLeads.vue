@@ -57,6 +57,7 @@ import LucideSparkles from '~icons/lucide/sparkles'
 import SetupImport from '@/components/Setup/SetupImport.vue'
 import { useCrmOnboarding } from '@/composables/onboarding'
 import { useDemoData } from '@/composables/demoData'
+import { refreshHome } from '@/composables/homeWidget'
 import { Button, call, toast } from 'frappe-ui'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { ref } from 'vue'
@@ -117,6 +118,7 @@ async function loadSampleData() {
       method: 'restore_demo_data',
     })
     isDemoDataCreated.value = true
+    refreshHome()
   } catch (error) {
     capture('setup_sample_data_failed')
     toast.error(error.messages?.[0] || __('Could not load sample data'))
