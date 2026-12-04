@@ -15,7 +15,7 @@
       @select="selecting = true"
       @export="openExport([])"
     />
-    <LayoutHeader v-else>
+    <LayoutHeader v-else-if="!isSplit">
       <template #left-header>
         <ViewBreadcrumbs
           :modelValue="menu"
@@ -75,6 +75,54 @@
       @create="create"
       @export="openExport"
     />
+    <!-- a split view draws its own header, and the controls inside its rail -->
+    <template v-else-if="isSplit">
+      <Teleport defer to="#split-rail-controls">
+        <GenericListControls
+          v-if="doctypeMeta"
+          layout="rail"
+          :view="view"
+          :viewType="viewType"
+          :fields="fields"
+          :permissions="permissions"
+        />
+        <!-- the controls' height, until the meta loads -->
+        <div v-else class="h-[5.375rem]" />
+      </Teleport>
+      <SplitView
+        :doctype="doctype"
+        :name="getDoctypeLabel(doctype)"
+        :list="splitList"
+        :rows="records"
+        :shapeRow="shapeRailRow"
+        :showAvatar="!!doctypeMeta?.image_field"
+        :canCreate="!!permissions.create"
+        :createLabel="__('Create')"
+        :emptyTitle="__('No {0} yet', [__(doctype)])"
+        :noMatchTitle="splitCopy.noMatch"
+        :selectTitle="splitCopy.select"
+        @create="create()"
+        @loadMore="view.loadMore"
+        @clearFilters="view.clearFilters"
+      >
+        <template #breadcrumbs>
+          <ViewBreadcrumbs
+            :modelValue="menu"
+            :label="getDoctypeLabel(doctype)"
+            :route="getDoctypeRoute(doctype)"
+          />
+        </template>
+        <template #record="{ recordId }">
+          <RecordPane
+            :key="recordId"
+            :doctype="doctype"
+            :name="recordId"
+            embedded
+            @changed="reloadRail"
+          />
+        </template>
+      </SplitView>
+    </template>
     <!-- the controls and skeleton rows draw as soon as the meta loads -->
     <template v-else-if="doctypeMeta">
       <GenericListControls
@@ -160,7 +208,7 @@
       </GenericListView>
     </template>
     <GenericViewSaveBar
-      v-if="isLoaded"
+      v-if="isLoaded && !isSplit"
       :open="isSaveBarOpen"
       :bottom="isPhone || viewType === 'kanban' ? '0px' : LIST_FOOTER_HEIGHT"
       :label="menu.currentView.label"
@@ -210,11 +258,14 @@ import GenericViewSaveBar from '@/components/ListViews/GenericViewSaveBar.vue'
 import PhoneGenericList from '@/components/ListViews/phone/PhoneGenericList.vue'
 import PhoneListHeader from '@/components/ListViews/phone/PhoneListHeader.vue'
 import ViewModal from '@/components/Modals/ViewModal.vue'
+import SplitPaneSkeleton from '@/components/SplitView/SplitPaneSkeleton.vue'
+import SplitView from '@/components/SplitView/SplitView.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { useGenericListView } from '@/composables/genericListView'
 import { useListCreate, useListScript } from '@/data/listScript'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
 import { isPhone } from '@/composables/phone'
+import { timestampCell } from '@/composables/useTimelinePreferences'
 import InvalidPage from '@/pages/InvalidPage.vue'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
@@ -224,9 +275,19 @@ import {
   getDoctypeRoute,
 } from '@/utils/doctypeRoutes'
 import { getAllowedViews, getGroupedRows } from '@/utils/genericList'
+import { getPhoneRowParts } from '@/utils/genericListPhone'
 import { getGroupByField } from '@/utils/genericListView'
+import { getGenericRailRow } from '@/utils/splitRail'
+import { SPLIT_VIEW_TYPE } from '@/utils/splitView'
 import { call, toast, usePageMeta } from 'frappe-ui'
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -240,7 +301,7 @@ const LIST_FOOTER_HEIGHT = '2.8125rem'
 
 const route = useRoute()
 const router = useRouter()
-const { isAdmin, isManager } = usersStore()
+const { getUser, isAdmin, isManager } = usersStore()
 
 // the router-view is keyed by the path and the open view, so these are fixed
 const doctype = props.doctype || getDoctypeFromSlug(props.slug)
@@ -263,7 +324,9 @@ const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
   viewType,
   viewName,
   view,
-  allowedViews: computed(() => getAllowedViews(fields.value)),
+  allowedViews: computed(() =>
+    getAllowedViews(fields.value, { isPhone: isPhone.value }),
+  ),
 })
 
 const listView = ref(null)
@@ -292,9 +355,12 @@ watch(
   { immediate: true },
 )
 
-usePageMeta(() => ({
-  title: `${getDoctypeLabel(doctype)} - ${menu.currentView.label}`,
-}))
+// a split view's open record names the page
+usePageMeta(() =>
+  route.params.recordId
+    ? null
+    : { title: `${getDoctypeLabel(doctype)} - ${menu.currentView.label}` },
+)
 
 // the last response, of either view type: records or columns, totals, titles, permissions
 const response = computed(() => view.data.value || {})
@@ -340,6 +406,70 @@ const cellOptions = computed(() => ({
     Percent: meta.getFormattedPercent,
   },
 }))
+
+// a split view: the rail of records beside one open record, on a desktop
+const isSplit = computed(
+  () =>
+    viewType === SPLIT_VIEW_TYPE &&
+    !isPhone.value &&
+    !isNotPermitted.value &&
+    !metaError.value,
+)
+// the list as SplitView reads it
+const splitList = computed(() => ({
+  data: isLoaded.value
+    ? {
+        row_count: records.value.length,
+        total_count: totalCount.value,
+        total_capped: isTotalCapped.value,
+      }
+    : null,
+  loading: view.loading.value && !isRailRefresh.value,
+  params: { filters: view.filters.value },
+}))
+// the record page, loaded when a split view first opens a record
+const RecordPane = defineAsyncComponent({
+  loader: () => import('@/components/GenericRecord/RecordPage.vue'),
+  loadingComponent: SplitPaneSkeleton,
+  delay: 0,
+})
+// the open record changed: its row follows, with no sign of a load
+const isRailRefresh = ref(false)
+function reloadRail() {
+  isRailRefresh.value = true
+  view.load()
+}
+watch(view.loading, (loading) => loading || (isRailRefresh.value = false))
+// a rail row reads the view's columns as a phone row does
+const railParts = computed(() =>
+  getPhoneRowParts(view.settings.columns || [], doctypeMeta.value),
+)
+const shapeRailRow = (record) =>
+  getGenericRailRow(record, railParts.value, {
+    cellOptions: cellOptions.value,
+    scriptColumns: script.columns,
+    getUser,
+    formatTime: timestampCell,
+  })
+// a doctype's name takes no article or lower case that fits every language
+const splitCopy = computed(() => {
+  if (doctype === 'Contact') {
+    return {
+      select: __('Select a contact to open it here'),
+      noMatch: __('No matching contacts'),
+    }
+  }
+  if (doctype === 'CRM Organization') {
+    return {
+      select: __('Select an organization to open it here'),
+      noMatch: __('No matching organizations'),
+    }
+  }
+  return {
+    select: __('Select a record to open it here'),
+    noMatch: __('No matching records'),
+  }
+})
 
 // a Group by view splits this page's records by the field's values
 const groups = computed(() => {

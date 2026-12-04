@@ -41,6 +41,47 @@ beforeEach(() => {
 })
 
 describe('getListViewRedirect', () => {
+  it('opens a built-in list on its standard default split view', async () => {
+    views = [
+      {
+        name: 's1',
+        dt: 'CRM Lead',
+        type: 'split',
+        is_standard: 1,
+        is_default: 1,
+        route_name: 'Leads',
+      },
+    ]
+    expect(href(await getListViewRedirect(resolve('/leads'), 'CRM Lead'))).toBe(
+      '/crm/leads/view/split',
+    )
+  })
+
+  it('keeps the split view of a doctype that has one', async () => {
+    const to = resolve('/leads/view/split/L1')
+    expect(await getListViewRedirect(to, 'CRM Lead')).toBeUndefined()
+  })
+
+  it('opens the list when the doctype has no split view', async () => {
+    expect(
+      href(await getListViewRedirect(resolve('/tasks/view/split'), 'CRM Task')),
+    ).toBe('/crm/tasks/view/list')
+    // any doctype on the generic pages has one
+    expect(
+      await getListViewRedirect(
+        resolve('/site-visit/view/split/SV-1'),
+        'Site Visit',
+      ),
+    ).toBeUndefined()
+  })
+
+  it('opens a saved split view named in the view type slot', async () => {
+    views = [{ name: 'v1', label: 'Hot', dt: 'CRM Lead', type: 'split' }]
+    expect(
+      href(await getListViewRedirect(resolve('/leads/view/Hot'), 'CRM Lead')),
+    ).toBe('/crm/leads/view/split?view=v1')
+  })
+
   it('opens a built-in list on its standard default view type', async () => {
     views = [
       {
@@ -170,6 +211,36 @@ describe('getGenericRouteRedirect', () => {
         await getGenericRouteRedirect(resolve('/app/site-visit/view/kanban')),
       ),
     ).toBe('/crm/site-visit/view/kanban')
+  })
+
+  it('shows a saved split view as a list on a phone, without looping', async () => {
+    views = [{ name: 5, dt: 'Site Visit', type: 'split' }]
+    const open = (path) => getGenericRouteRedirect(resolve(path))
+    expect(href(await open('/site-visit/view/list?view=5'))).toBe(
+      '/crm/site-visit/view/split?view=5',
+    )
+    const width = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', {
+      value: 390,
+      configurable: true,
+    })
+    try {
+      expect(await open('/site-visit/view/list?view=5')).toBeUndefined()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        value: width,
+        configurable: true,
+      })
+    }
+  })
+
+  it('sends a split URL of a built-in page with no split view to its list', async () => {
+    window.doctype_slugs['crm-task'] = 'CRM Task'
+    expect(
+      href(
+        await getGenericRouteRedirect(resolve('/app/crm-task/view/split/T-1')),
+      ),
+    ).toBe('/crm/tasks/view/list')
   })
 
   it('lets a record, and a slug with no doctype, render as they are', async () => {

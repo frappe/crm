@@ -7,6 +7,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api import list_view
+from crm.api.doc import get_data
 from crm.api.views import get_views
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
@@ -103,6 +104,120 @@ class TestCRMViewSettings(IntegrationTestCase):
 
 		update({**view, "name": doc.name, "group_by_settings": None})
 		self.assertIsNone(stored_grouping(doc.name))
+
+
+class TestSplitView(IntegrationTestCase):
+	"""A split view is stored as its own type and read like a list."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		frappe.db.delete("CRM View Settings", {"user": "Administrator"})
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_standard_split_view_is_its_own_row(self):
+		list_row = create_or_update_standard_view({"type": "list", "doctype": "CRM Lead"})
+		split = create_or_update_standard_view(
+			{"type": "split", "doctype": "CRM Lead", "filters": {"status": "New"}}
+		)
+
+		self.assertNotEqual(split.name, list_row.name)
+		self.assertEqual((split.type, split.label, split.is_standard), ("split", "Split", 1))
+		self.assertEqual(json.loads(split.filters), {"status": "New"})
+		self.assertTrue(json.loads(split.columns))
+		self.assertEqual(json.loads(list_row.reload().filters), {})
+
+	def test_saved_split_view_keeps_its_type(self):
+		view = {"label": "New leads", "type": "split", "doctype": "CRM Lead"}
+		doc = create(view)
+		self.assertEqual(doc.type, "split")
+		self.assertTrue(json.loads(doc.columns))
+
+		update({**view, "name": doc.name, "label": "Fresh leads"})
+		self.assertEqual(
+			frappe.db.get_value("CRM View Settings", doc.name, ["type", "label"]), ("split", "Fresh leads")
+		)
+
+	def test_set_as_default_takes_a_split_view(self):
+		set_as_default(type="list", doctype="CRM Lead")
+		set_as_default(type="split", doctype="CRM Lead")
+
+		defaults = frappe.get_all(
+			"CRM View Settings", {"dt": "CRM Lead", "user": "Administrator", "is_default": 1}, pluck="type"
+		)
+		self.assertEqual(defaults, ["split"])
+
+	def test_get_data_reads_a_split_view_like_a_list(self):
+		as_list = get_data("CRM Lead", {}, "modified desc", view={"view_type": "list"})
+		as_split = get_data("CRM Lead", {}, "modified desc", view={"view_type": "split"})
+
+		self.assertEqual(as_split["view_type"], "split")
+		self.assertIsInstance(as_split["data"], list)
+		self.assertEqual(as_split["data"], as_list["data"])
+		self.assertEqual(as_split["columns"], as_list["columns"])
+
+	def test_get_data_uses_the_split_view_columns(self):
+		columns = [{"key": "email", "label": "Email", "type": "Data", "width": "12rem"}]
+		create_or_update_standard_view(
+			{"type": "split", "doctype": "CRM Lead", "columns": columns, "rows": ["name", "email"]}
+		)
+
+		as_split = get_data("CRM Lead", {}, "modified desc", view={"view_type": "split"})
+		as_list = get_data("CRM Lead", {}, "modified desc", view={"view_type": "list"})
+
+		self.assertEqual([column["key"] for column in as_split["columns"]], ["email"])
+		self.assertNotEqual([column["key"] for column in as_list["columns"]], ["email"])
+
+	def test_split_view_fetches_what_its_rows_draw(self):
+		columns = [{"key": "email", "label": "Email", "type": "Data", "width": "12rem"}]
+		lead = get_data(
+			"CRM Lead", {}, "modified desc", columns=columns, rows=["name"], view={"view_type": "split"}
+		)
+		deal = get_data(
+			"CRM Deal", {}, "modified desc", columns=columns, rows=["name"], view={"view_type": "split"}
+		)
+		as_list = get_data(
+			"CRM Lead", {}, "modified desc", columns=columns, rows=["name"], view={"view_type": "list"}
+		)
+
+		self.assertLessEqual(
+			{"lead_name", "first_name", "image", "organization", "status"}, set(lead["rows"])
+		)
+		self.assertLessEqual({"organization", "deal_value", "currency", "status"}, set(deal["rows"]))
+		self.assertNotIn("image", as_list["rows"])
+
+	def test_list_view_api_reads_a_split_view_like_a_list(self):
+		as_list = list_view.get_list_view("CRM Lead", filters={}, order_by="modified desc")
+		as_split = list_view.get_list_view(
+			"CRM Lead", filters={}, order_by="modified desc", view_type="split"
+		)
+
+		self.assertEqual(as_split["view"]["type"], "split")
+		self.assertIsNone(as_split["view"]["group_by_field"])
+		self.assertEqual(as_split["records"], as_list["records"])
+
+	def test_list_view_api_reads_a_split_view_of_any_doctype(self):
+		frappe.get_doc({"doctype": "Contact", "first_name": "Split Rail Contact"}).insert()
+		split = list_view.get_list_view(
+			"Contact",
+			filters={"first_name": "Split Rail Contact"},
+			view_type="split",
+			fields=["modified", "_assign"],
+		)
+		as_list = list_view.get_list_view("Contact", filters={"first_name": "Split Rail Contact"})
+
+		self.assertEqual(split["view"]["type"], "split")
+		self.assertEqual(split["columns"], as_list["columns"])
+		record = split["records"][0]
+		# what a rail row draws beyond the view's columns
+		self.assertIn("modified", record)
+		self.assertIn("_assign", record)
+
+	def test_list_view_api_opens_a_saved_split_view(self):
+		doc = create({"label": "New leads", "type": "split", "doctype": "CRM Lead"})
+
+		self.assertEqual(list_view.get_list_view("CRM Lead", view_name=doc.name)["view"]["type"], "split")
 
 
 class TestViewVisibility(IntegrationTestCase):

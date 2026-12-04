@@ -11,6 +11,8 @@ from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
 from crm.api.list_query import get_link_column_names
 from crm.api.view_defaults import get_default_list_columns, get_standard_view_defaults
 
+STANDARD_VIEW_LABELS = {"list": "List", "group_by": "Group By", "kanban": "Kanban", "split": "Split"}
+
 
 class CRMViewSettings(Document):
 	# begin: auto-generated types
@@ -41,7 +43,7 @@ class CRMViewSettings(Document):
 		route_name: DF.Data | None
 		rows: DF.Code | None
 		title_field: DF.Data | None
-		type: DF.Literal["list", "group_by", "kanban"]
+		type: DF.Literal["list", "group_by", "kanban", "split"]
 		user: DF.Link | None
 	# end: auto-generated types
 
@@ -271,12 +273,7 @@ def create_or_update_standard_view(view: dict):
 	else:
 		doc = frappe.new_doc("CRM View Settings")
 
-		label = "List"
-		if view.type == "group_by":
-			label = "Group By"
-		elif view.type == "kanban":
-			label = "Kanban"
-
+		label = STANDARD_VIEW_LABELS.get(view.type, "List")
 		doc.name = view.label or label
 		doc.label = view.label or label
 		doc.type = view.type or "list"

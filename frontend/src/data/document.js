@@ -17,9 +17,19 @@ import {
   getSourceFieldnames,
 } from '@/utils/fetchFrom'
 import { call, createDocumentResource, createResource, toast } from 'frappe-ui'
-import { effectScope, getCurrentInstance, reactive, ref, watch } from 'vue'
+import {
+  effectScope,
+  getCurrentInstance,
+  reactive,
+  ref,
+  shallowRef,
+  triggerRef,
+  watch,
+} from 'vue'
 
 const documentsCache = {}
+// bumped as a record joins the cache, for readers of isDocumentDirty
+const cachedDocuments = shallowRef(documentsCache)
 const controllersCache = {}
 const assigneesCache = {}
 const permissionsCache = {}
@@ -33,6 +43,13 @@ const intentionallyDeletedDocs = new Set()
 
 export function markDocumentAsDeleted(doctype, docname) {
   intentionallyDeletedDocs.add(`${doctype}:${docname}`)
+}
+
+/**
+ * Whether a record opened in this tab has unsaved edits. It never loads one.
+ */
+export function isDocumentDirty(doctype, docname) {
+  return Boolean(cachedDocuments.value[doctype]?.[docname]?.isDirty)
 }
 
 /** Whether this record is being, or was just, deleted from this tab. */
@@ -168,6 +185,7 @@ export function useDocument(
         vm,
       )
       keepCachedDocClean(documentsCache[doctype][docname])
+      triggerRef(cachedDocuments)
       if (!documentsCache[doctype][docname].fieldHtmlMap) {
         documentsCache[doctype][docname].fieldHtmlMap = {}
       }

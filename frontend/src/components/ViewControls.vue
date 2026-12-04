@@ -1,6 +1,33 @@
 <template>
   <div
-    v-if="isMobileView"
+    v-if="layout === 'rail'"
+    class="flex items-center gap-2 px-3 pb-2.5 pt-3"
+  >
+    <div v-if="quickFilterList[0]" class="min-w-0 flex-1">
+      <QuickFilterField
+        :key="quickFilterList[0].fieldname"
+        :filter="quickFilterList[0]"
+        @applyQuickFilter="(f, v) => applyQuickFilter(f, v)"
+      />
+    </div>
+    <div class="ml-auto flex shrink-0 items-center gap-2">
+      <Filter
+        v-model="list"
+        :doctype="doctype"
+        :default_filters="defaultFilters"
+        align="start"
+        @update="updateFilter"
+      />
+      <SortBy
+        v-model="list"
+        :doctype="doctype"
+        align="start"
+        @update="updateSort"
+      />
+    </div>
+  </div>
+  <div
+    v-else-if="isMobileView"
     class="flex flex-col justify-between gap-2 sm:px-5 px-3 py-4"
   >
     <div class="flex flex-col gap-2">
@@ -355,6 +382,7 @@ import Icon from '@/components/Icon.vue'
 import ListIcon from '@/components/Icons/ListIcon.vue'
 import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
 import GroupByIcon from '@/components/Icons/GroupByIcon.vue'
+import SplitIcon from '@/components/Icons/SplitIcon.vue'
 import QuickFilterField from '@/components/QuickFilterField.vue'
 import {
   GroupBy as GroupSummaryButton,
@@ -427,6 +455,8 @@ const props = defineProps({
   filters: { type: Object, default: () => ({}) },
   // names the page's own `filters` in a chip that emits clearFilters
   filtersLabel: { type: String, default: '' },
+  // 'rail' draws only a quick filter, Filter and Sort, for a split view's rail
+  layout: { type: String, default: 'default' },
   options: {
     type: Object,
     default: () => ({
@@ -511,6 +541,11 @@ function getViewType() {
       label: __('Kanban'),
       icon: markRaw(KanbanIcon),
     },
+    split: {
+      name: 'split',
+      label: __('Split'),
+      icon: markRaw(SplitIcon),
+    },
   }
 
   return types[viewType]
@@ -528,6 +563,8 @@ const currentView = computed(() => {
 })
 
 usePageMeta(() => {
+  // a split view's open record titles the page
+  if (route.params.recordId) return null
   let label = currentView.value.label
   if (currentView.value.is_standard) {
     let routeName = route.name
@@ -891,6 +928,18 @@ if (allowedViews.includes('group_by')) {
     },
   })
 }
+// a split view needs the width of a desktop
+if (allowedViews.includes('split') && !isMobileView.value) {
+  standardViews.push({
+    name: 'split',
+    label: __(props.options?.defaultViewName) || __('Split'),
+    icon: markRaw(SplitIcon),
+    onClick() {
+      viewUpdated.value = false
+      router.push({ name: route.name, params: { viewType: 'split' } })
+    },
+  })
+}
 
 function getIcon(icon, type) {
   if (isEmoji(icon)) {
@@ -899,6 +948,8 @@ function getIcon(icon, type) {
     return markRaw(GroupByIcon)
   } else if (!icon && type === 'kanban') {
     return markRaw(KanbanIcon)
+  } else if (!icon && type === 'split') {
+    return markRaw(SplitIcon)
   } else if (icon && typeof icon === 'string') {
     // a lucide icon name (from the IconPicker) — render it through Icon so it
     // resolves from the injected lucide sprite. The Dropdown shows nothing for
@@ -1883,6 +1934,7 @@ defineExpose({
   viewsDropdownOptions,
   currentView,
   updateSelections,
+  clearFilters: () => updateFilter({}),
 })
 
 // Watchers

@@ -13,6 +13,7 @@
           :image="avatars[0].image"
           :label="avatars[0].label"
           :size="size"
+          :hideStatus="hideStatus"
         />
         <div class="truncate" :class="labelClass">{{ avatars[0].label }}</div>
       </div>
@@ -33,6 +34,7 @@
           :image="avatar.image"
           :label="avatar.label"
           :size="size"
+          :hideStatus="hideStatus"
         />
       </span>
     </Tooltip>
@@ -47,6 +49,7 @@ const props = defineProps({
   avatars: { type: Array, default: () => [] },
   size: { type: String, default: 'md' },
   labelClass: { type: String, default: '' },
+  hideStatus: { type: Boolean, default: false },
 })
 const reverseAvatars = computed(() => [...props.avatars].reverse())
 </script>

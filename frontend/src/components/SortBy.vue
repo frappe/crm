@@ -17,7 +17,7 @@
       </Button>
     </template>
   </Combobox>
-  <Popover v-else side="bottom" align="end" bare>
+  <Popover v-else side="bottom" :align="align" bare>
     <template #trigger="{ open }">
       <Button
         v-if="sortValues.size > 1"
@@ -166,6 +166,7 @@ import { computed, nextTick, onMounted } from 'vue'
 const props = defineProps({
   doctype: { type: String, required: true },
   hideLabel: { type: Boolean, default: false },
+  align: { type: String, default: 'end' },
 })
 
 const emit = defineEmits(['update'])

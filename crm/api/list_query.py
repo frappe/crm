@@ -10,6 +10,12 @@ from crm.utils import is_frappe_version
 
 LINK_COLUMN_LIMIT = 50
 
+# what a split view's rows draw, whichever columns the view has
+SPLIT_VIEW_FIELDS = {
+	"CRM Lead": ("lead_name", "first_name", "image", "organization", "status"),
+	"CRM Deal": ("organization", "deal_value", "currency", "first_name", "last_name", "email", "status"),
+}
+
 COUNT_NAME = (
 	{"COUNT": "name", "as": "total_count"}
 	if is_frappe_version("16", above=True)
@@ -115,7 +121,8 @@ class ListQuery:
 		return visible
 
 	def add_extra_rows(self, extra_fields):
-		for field in [*extra_fields, self.group_by_field]:
+		split_fields = SPLIT_VIEW_FIELDS.get(self.doctype, ()) if self.view_type == "split" else ()
+		for field in [*extra_fields, *split_fields, self.group_by_field]:
 			if field and field not in self.rows:
 				self.rows.append(field)
 		if self.meta.track_seen and "_seen" not in self.rows:

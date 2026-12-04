@@ -1,5 +1,31 @@
 <template>
-  <div class="flex items-start justify-between gap-2 px-5 pb-2 pt-3">
+  <!-- a split view's rail: one quick filter, then Filter and Sort, on one row -->
+  <div
+    v-if="layout === 'rail'"
+    class="flex items-center gap-2 px-3 pb-2.5 pt-3"
+  >
+    <!-- QuickFilter sizes each input w-40; the rail's one input takes what is left -->
+    <QuickFilter
+      v-if="railQuickFilter.length"
+      v-model:filters="conditions"
+      class="min-w-0 flex-1 !flex-nowrap [&_.w-40]:!w-full [&_.w-40]:!shrink [&_input]:truncate"
+      :fields="railQuickFilter"
+      :doctype="doctype"
+    />
+    <Filter v-model="conditions" :doctype="doctype" align="start" />
+    <!-- SortBy names its field on the button, which the rail has no room for:
+         here it reads "Sort", and the field and direction stay in its popover -->
+    <div
+      v-if="isSortKnown"
+      class="rail-sort shrink-0 [&_button.rounded-l-none]:!rounded-4"
+      :title="sortSummary"
+      :style="{ '--rail-sort-label': JSON.stringify(__('Sort')) }"
+    >
+      <SortBy v-model="sort" :doctype="doctype" />
+    </div>
+    <Skeleton v-else class="h-7 w-16 shrink-0 rounded-4" />
+  </div>
+  <div v-else class="flex items-start justify-between gap-2 px-5 pb-2 pt-3">
     <div class="flex min-w-0 flex-1 flex-col">
       <QuickFilter
         v-model:filters="conditions"
@@ -46,9 +72,13 @@ import {
   getQuickFilterFields,
   getSettingsColumns,
 } from '@/utils/genericListView'
+import { getRailQuickFilter, getSortSummary } from '@/utils/splitRail'
 import { ColumnSettings } from '@framework/ui/components/ColumnSettings'
 import { Filter } from '@framework/ui/components/Filter'
-import { QuickFilter } from '@framework/ui/components/QuickFilter'
+import {
+  QuickFilter,
+  getQuickFilterFields as getDefaultQuickFilterFields,
+} from '@framework/ui/components/QuickFilter'
 import { SortBy } from '@framework/ui/components/SortBy'
 import { Dropdown, Skeleton, call, createResource, toast } from 'frappe-ui'
 import { computed, reactive, ref } from 'vue'
@@ -59,6 +89,7 @@ import { useRouter } from 'vue-router'
 const props = defineProps({
   view: { type: Object, required: true },
   viewType: { type: String, required: true },
+  layout: { type: String, default: 'default' },
   fields: { type: Array, default: () => [] },
   permissions: { type: Object, default: () => ({}) },
 })
@@ -74,6 +105,16 @@ const isSortKnown = computed(
   () => !!sort.value.length || !!props.view.data.value,
 )
 const { setSettings: setKanbanSettings } = useGenericKanbanActions(props.view)
+
+const sortSummary = computed(() =>
+  getSortSummary(sort.value, props.fields)
+    .map(({ label, direction }) =>
+      direction === 'asc'
+        ? __('{0}, ascending', [__(label)])
+        : __('{0}, descending', [__(label)]),
+    )
+    .join(' · '),
+)
 
 // columns CRM draws itself, offered beside the meta fields
 const syntheticColumns = [
@@ -144,6 +185,14 @@ const quickFilterFields = computed({
   set: (value) => (editedQuickFilters.value = value),
 })
 
+// the rail has room for one, from the saved quick filters, else the default ones
+const railQuickFilter = computed(() =>
+  getRailQuickFilter(
+    quickFilterFields.value ??
+      getDefaultQuickFilterFields(props.fields, doctype),
+  ),
+)
+
 async function saveQuickFilters(fields) {
   const fieldnames = fields.map((field) => field.fieldname)
   try {
@@ -198,3 +247,14 @@ const dataOptions = computed(() => {
   return options
 })
 </script>
+
+<style scoped>
+/* the one-sort trigger is a direction button joined to the field's name */
+.rail-sort :deep([data-slot='trigger'] > button.rounded-r-none),
+.rail-sort :deep([data-slot='trigger'] > button.rounded-l-none > .truncate) {
+  display: none;
+}
+.rail-sort :deep([data-slot='trigger'] > button.rounded-l-none)::before {
+  content: var(--rail-sort-label);
+}
+</style>

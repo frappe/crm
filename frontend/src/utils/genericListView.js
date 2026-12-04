@@ -194,11 +194,13 @@ export function getGroupByField(records = [], field) {
 }
 
 /** The fields cells need beyond the columns: title, image and docstatus. */
-export function getExtraFields(meta) {
+export function getExtraFields(meta, viewType = 'list') {
   if (!meta) return []
   const titleKey = getTitleKey(meta)
   const fields = [titleKey !== 'name' && titleKey, meta.image_field]
   if (meta.is_submittable) fields.push('docstatus')
+  // a split view's rows draw these whichever columns the view has
+  if (viewType === 'split') fields.push('modified', '_assign')
   return fields.filter(Boolean)
 }
 

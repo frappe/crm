@@ -27,7 +27,7 @@ def get_list_view(
 	order_by: str | None = None,
 	page_length: int = 20,
 	view_name: str | int | None = None,
-	view_type: Literal["list", "group_by"] | None = None,
+	view_type: Literal["list", "group_by", "split"] | None = None,
 	group_by_field: str | None = None,
 	columns: list[dict] | None = None,
 	fields: list[str] | None = None,
@@ -49,7 +49,8 @@ def get_list_view(
 	order_by: the sort, such as "modified desc".
 	page_length: the number of records to return.
 	view_name: a saved CRM View Settings to use.
-	view_type: "list", or "group_by" to group the records by group_by_field.
+	view_type: "list", "split" for the list beside an open record, or "group_by" to group the
+		records by group_by_field.
 	group_by_field: the field to group by; defaults to a Select field.
 	columns: the columns to show, each a dict with key, label, type and width.
 	fields: extra fields to fetch for each record.
@@ -60,7 +61,7 @@ def get_list_view(
 	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
 	view_type = view_type or view.type or "list"
-	if view_type not in ("list", "group_by"):
+	if view_type not in ("list", "group_by", "split"):
 		frappe.throw(_("Use get_kanban_view for a kanban view"))
 
 	defaults = MetaListDefaults(frappe.get_meta(doctype))

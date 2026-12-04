@@ -1,5 +1,5 @@
 <template>
-  <LayoutHeader>
+  <LayoutHeader v-if="!isSplit">
     <template #left-header>
       <ViewBreadcrumbs v-model="viewControls" routeName="Deals" />
     </template>
@@ -16,23 +16,27 @@
       />
     </template>
   </LayoutHeader>
-  <ViewControls
-    v-if="briefReady"
-    ref="viewControls"
-    v-model="deals"
-    v-model:loadMore="loadMore"
-    v-model:resizeColumn="triggerResize"
-    v-model:updatedPageCount="updatedPageCount"
-    doctype="CRM Deal"
-    :filters="briefFilters"
-    :filtersLabel="briefFiltersLabel"
-    :options="{
-      allowedViews: ['list', 'group_by', 'kanban'],
-      groupSummary: true,
-      groupByExclude: ['naming_series', 'docstatus'],
-    }"
-    @clearFilters="clearBriefFilters"
-  />
+  <!-- a split view draws the controls inside its rail -->
+  <Teleport defer to="#split-rail-controls" :disabled="!isSplit">
+    <ViewControls
+      v-if="briefReady"
+      ref="viewControls"
+      v-model="deals"
+      v-model:loadMore="loadMore"
+      v-model:resizeColumn="triggerResize"
+      v-model:updatedPageCount="updatedPageCount"
+      doctype="CRM Deal"
+      :layout="isSplit ? 'rail' : 'default'"
+      :filters="briefFilters"
+      :filtersLabel="briefFiltersLabel"
+      :options="{
+        allowedViews: ['list', 'group_by', 'kanban', 'split'],
+        groupSummary: true,
+        groupByExclude: ['naming_series', 'docstatus'],
+      }"
+      @clearFilters="clearBriefFilters"
+    />
+  </Teleport>
   <KanbanView
     v-if="route.params.viewType == 'kanban'"
     v-model="deals"
@@ -194,6 +198,34 @@
       </div>
     </template>
   </KanbanView>
+  <SplitView
+    v-else-if="isSplit"
+    doctype="CRM Deal"
+    name="Deals"
+    :icon="DealsIcon"
+    :list="deals"
+    :rows="rows"
+    :formatValue="(row) => getFormattedCurrency('deal_value', row)"
+    :createLabel="__('Create Deal')"
+    :emptyTitle="__('No deals yet')"
+    :noMatchTitle="__('No matching deals')"
+    :selectTitle="__('Select a deal to open it here')"
+    @create="showDealModal = true"
+    @loadMore="() => loadMore++"
+    @clearFilters="viewControls?.clearFilters()"
+  >
+    <template #breadcrumbs>
+      <ViewBreadcrumbs v-model="viewControls" routeName="Deals" />
+    </template>
+    <template #record="{ recordId }">
+      <DealPane
+        :key="recordId"
+        :dealId="recordId"
+        embedded
+        @changed="deals.reload()"
+      />
+    </template>
+  </SplitView>
   <GroupSummaryTable
     v-else-if="viewControls?.groupSummary"
     doctype="CRM Deal"
@@ -264,6 +296,8 @@ import KanbanView from '@/components/Kanban/KanbanView.vue'
 import KanbanActivityCounts from '@/components/Kanban/KanbanActivityCounts.vue'
 import DealModal from '@/components/Modals/DealModal.vue'
 import ViewControls from '@/components/ViewControls.vue'
+import SplitView from '@/components/SplitView/SplitView.vue'
+import SplitPaneSkeleton from '@/components/SplitView/SplitPaneSkeleton.vue'
 import { useBriefFilter } from '@/composables/briefFilter'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { getMeta } from '@/stores/meta'
@@ -278,8 +312,9 @@ import { useTelemetry } from '@framework/ui/telemetry'
 import { useBroadcast } from '@/composables/useBroadcast'
 import { useCrmOnboarding } from '@/composables/onboarding'
 import { Tooltip, Avatar, Dropdown } from 'frappe-ui'
+import { SPLIT_VIEW_TYPE } from '@/utils/splitView'
 import { useRoute } from 'vue-router'
-import { ref, reactive, computed, h } from 'vue'
+import { ref, reactive, computed, h, defineAsyncComponent } from 'vue'
 
 const { getFormattedPercent, getFormattedFloat, getFormattedCurrency } =
   getMeta('CRM Deal')
@@ -293,6 +328,14 @@ const { showModal } = useDoctypeModal()
 const { on } = useBroadcast()
 
 const route = useRoute()
+const isSplit = computed(() => route.params.viewType === SPLIT_VIEW_TYPE)
+
+// only a split view draws the record page, so other views do not load it
+const DealPane = defineAsyncComponent({
+  loader: () => import('@/pages/Deal.vue'),
+  loadingComponent: SplitPaneSkeleton,
+  delay: 0,
+})
 
 const {
   filters: briefFilters,

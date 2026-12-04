@@ -1,5 +1,5 @@
 <template>
-  <Popover side="bottom" align="end" bare>
+  <Popover side="bottom" :align="align" bare>
     <template #trigger="{ close }">
       <div class="flex items-center">
         <Button
@@ -195,6 +195,7 @@ const props = defineProps({
   // Fields to offer in place of the doctype's own, such as those two doctypes share
   fields: { type: Array, default: null },
   variant: { type: String, default: 'subtle' },
+  align: { type: String, default: 'end' },
 })
 
 const emit = defineEmits(['update'])

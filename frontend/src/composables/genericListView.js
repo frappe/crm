@@ -240,7 +240,7 @@ export function useGenericListView({
       view_type: viewType,
       group_by_field: viewType === 'group_by' ? settings.groupByField : null,
       columns: settings.columns,
-      fields: getExtraFields(meta.value),
+      fields: getExtraFields(meta.value, viewType),
     }
   }
 
