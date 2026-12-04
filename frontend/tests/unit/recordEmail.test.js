@@ -18,8 +18,13 @@ vi.mock('@/stores/users', () => ({
   }),
 }))
 
-const { getSenders, notifyEmailSent, onRecordEmailSent, openRecordEmail } =
-  await import('@/composables/recordEmail')
+const {
+  getSenders,
+  getUnsubscribedEmails,
+  notifyEmailSent,
+  onRecordEmailSent,
+  openRecordEmail,
+} = await import('@/composables/recordEmail')
 
 const lead = { name: 'CRM-LEAD-0001', email: 'lead@example.com' }
 
@@ -71,6 +76,21 @@ describe('openRecordEmail', () => {
   it('ignores a click event passed as the recipient', () => {
     openRecordEmail('ToDo', { name: 'T-1' }, new Event('click'))
     expect(openEmail).toHaveBeenCalledWith('ToDo', 'T-1', {})
+  })
+})
+
+describe('getUnsubscribedEmails', () => {
+  it("asks CRM which recipients opted out of the record's emails", async () => {
+    call.mockReset().mockResolvedValue(['ada@example.com'])
+    const emails = ['ada@example.com', 'bob@example.com']
+    expect(await getUnsubscribedEmails('Contact', 'Ada', emails)).toEqual([
+      'ada@example.com',
+    ])
+    expect(call).toHaveBeenCalledWith('crm.api.get_unsubscribed_emails', {
+      emails,
+      doctype: 'Contact',
+      name: 'Ada',
+    })
   })
 })
 

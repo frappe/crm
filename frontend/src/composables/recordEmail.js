@@ -38,6 +38,11 @@ export function openRecordEmail(doctype, doc, to) {
   )
 }
 
+/** The addresses that opted out of the record's emails, for the writer's warning. */
+export function getUnsubscribedEmails(doctype, name, emails) {
+  return call('crm.api.get_unsubscribed_emails', { emails, doctype, name })
+}
+
 /** Runs `callback` after an email on the record is sent or scheduled, while the caller's scope lives. */
 export function onRecordEmailSent(doctype, name, callback) {
   const listener = (sent) => {

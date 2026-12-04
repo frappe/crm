@@ -1,4 +1,4 @@
-<!-- CRM's one email writer, for a list row and the record page alike, with CRM's subject, sender accounts, signature and contact search. -->
+<!-- CRM's one email writer, for a list row and the record page alike, with CRM's subject, sender accounts, signature, contact search, unsubscribed check, template form and emoji picker. The writer sends its own telemetry. -->
 <template>
   <EmailComposerHost
     :subject="getWriterSubject"
@@ -6,34 +6,55 @@
     :signature="getSignature"
     :user="getWriter"
     :searchRecipients="searchRecipients"
+    :unsubscribed="getUnsubscribedEmails"
+    :createTemplate="createTemplate"
     :openRecord="openRecord"
     :viewSent="viewSent"
-    :onSent="onSent"
-  />
+    :onSent="notifyEmailSent"
+  >
+    <template #emoji="{ insert }">
+      <IconPicker :modelValue="''" @update:modelValue="insert">
+        <Button
+          :tooltip="__('Insert Emoji')"
+          :icon="SmileIcon"
+          variant="ghost"
+        />
+      </IconPicker>
+    </template>
+  </EmailComposerHost>
 </template>
 
 <script setup>
+import IconPicker from '@/components/IconPicker.vue'
+import SmileIcon from '@/components/Icons/SmileIcon.vue'
 import {
   getWriterSubject,
   loadUserEmailSubjects,
 } from '@/composables/emailSubject'
-import { getSenders, notifyEmailSent } from '@/composables/recordEmail'
+import {
+  getSenders,
+  getUnsubscribedEmails,
+  notifyEmailSent,
+} from '@/composables/recordEmail'
+import { openSettings } from '@/composables/settings'
+import { useBroadcast } from '@/composables/useBroadcast'
 import { usersStore } from '@/stores/users'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { EmailComposerHost } from '@framework/ui/components/Composer'
-import { useTelemetry } from '@framework/ui/telemetry'
 import { call } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
 const { getUser } = usersStore()
-const { capture } = useTelemetry()
+const { send } = useBroadcast()
 
 loadUserEmailSubjects()
 
+// in a `.signature` element, so a draft that holds only the signature is no draft
 async function getSignature() {
   const signature = await call('crm.api.get_user_signature')
-  return signature ? signature.replace(/\n/g, '<br>') : ''
+  if (!signature) return ''
+  return `<div class="signature">${signature.replace(/\n/g, '<br>')}</div>`
 }
 
 function getWriter() {
@@ -49,18 +70,20 @@ async function searchRecipients(txt) {
   }))
 }
 
+// the template picker's Create, as the old writer's template modal does
+function createTemplate(doctype) {
+  openSettings('email-templates')
+  send('email_template_page', {
+    page: 'new-template',
+    reference_doctype: doctype,
+  })
+}
+
 function openRecord(doctype, name) {
   router.push(getDoctypeRoute(doctype, name))
 }
 
 function viewSent(doctype, name) {
   router.push({ ...getDoctypeRoute(doctype, name), hash: '#emails' })
-}
-
-function onSent(sent) {
-  capture(sent.sendAfter ? 'email_scheduled' : 'email_sent', {
-    doctype: sent.doctype,
-  })
-  notifyEmailSent(sent)
 }
 </script>
