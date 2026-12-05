@@ -21,8 +21,7 @@ def enqueue_call_response(call_sid: str):
 
 
 def record_exotel_call_response(call_sid: str):
-	"""Credit the SLA from the call as Exotel's API reports it.
-	The status callback is only guarded by a shared token, so none of its values are used."""
+	"""The status callback is only guarded by a shared token, so only the call as Exotel's API reports it counts."""
 	call_log = frappe.db.get_value("CRM Call Log", call_sid, ["type", "telephony_medium", "to"], as_dict=True)
 	if not call_log or (call_log.type, call_log.telephony_medium) != ("Outgoing", "Exotel"):
 		return
@@ -45,8 +44,7 @@ def fetch_call(call_sid: str) -> dict | None:
 
 
 def parse_call(call_sid: str, payload: dict) -> VerifiedCall | None:
-	"""Read the call from Exotel's `Calls/{sid}.json?details=true` response.
-	Times are account-local and taken as the system timezone."""
+	"""Exotel's times are account-local and are taken as the system timezone."""
 	call = payload.get("Call") or {}
 	details = call.get("Details") or {}
 	talk_seconds = conversation_seconds(details)
@@ -56,12 +54,13 @@ def parse_call(call_sid: str, payload: dict) -> VerifiedCall | None:
 	if not call.get("EndTime"):
 		return None
 
+	customer_answered = details.get("Leg2Status") in (None, "", "completed")
 	return VerifiedCall(
 		call_log=call_sid,
 		to=call.get("To") or "",
 		answered_at=get_datetime(call["EndTime"]) - timedelta(seconds=talk_seconds),
 		talk_seconds=talk_seconds,
-		completed=call.get("Status") == "completed" and details.get("Leg2Status") in (None, "", "completed"),
+		completed=call.get("Status") == "completed" and customer_answered,
 		outgoing=True,
 	)
 

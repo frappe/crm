@@ -24,24 +24,21 @@ class VerifiedCall:
 
 
 def record_call_response(call: VerifiedCall) -> list[str]:
-	"""Record the call as the SLA first response of each linked lead/deal it was made to.
-	Return the names of the records whose SLA changed."""
 	if not qualifies(call):
 		return []
 
 	target = normalize_phone(call.to)
 	references = frappe.get_doc("CRM Call Log", call.call_log).get_crm_references()
-	return [
-		docname
-		for doctype, docname in references.items()
-		if frappe.db.get_value(doctype, docname, "sla")
-		and target in record_phones(doctype, docname)
-		and record_response(doctype, docname, call.answered_at)
-	]
+	credited = []
+	for doctype, docname in references.items():
+		if not frappe.db.get_value(doctype, docname, "sla") or target not in record_phones(doctype, docname):
+			continue
+		if record_response(doctype, docname, call.answered_at):
+			credited.append(docname)
+	return credited
 
 
 def fetch_with_retries(fetch: Callable, errors: tuple[type[Exception], ...], error_title: str):
-	"""Call `fetch`, retrying provider errors with backoff. Log and return None once retries run out."""
 	for delay in (*RETRY_DELAYS, None):
 		try:
 			return fetch()
@@ -58,7 +55,6 @@ def qualifies(call: VerifiedCall) -> bool:
 
 
 def record_phones(doctype: str, docname: str) -> set[str]:
-	"""Normalized phones of the record and of the contacts linked to it."""
 	numbers = list(frappe.db.get_value(doctype, docname, ["mobile_no", "phone"]))
 	if doctype == "CRM Deal":
 		numbers += contact_phones(deal_contacts(docname))
