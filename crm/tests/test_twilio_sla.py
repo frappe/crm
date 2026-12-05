@@ -123,7 +123,8 @@ class TestTwilioSLA(IntegrationTestCase):
 		[kwargs] = self.sla_jobs
 		self.assertTrue(kwargs["deduplicate"])
 		self.assertIn(CHILD_SID, kwargs["job_id"])
-		self.assertTrue(kwargs["enqueue_after_commit"])
+		# The webhook may still fail and roll back after queueing, which would drop an after-commit job.
+		self.assertFalse(kwargs["enqueue_after_commit"])
 
 
 def callback(**overrides):
