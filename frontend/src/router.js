@@ -103,13 +103,13 @@ const routes = [
   },
   // The visit records page is a wekona_china website page, not an SPA view:
   // hand over with a full reload so the website router owns it. `assign` keeps
-  // the source page in history; the search string carries filters such as
-  // ?organization=<id> through to the website page.
+  // the source page in history; only the visit filters on the target route
+  // (?organization=<id> etc.) are forwarded.
   {
     path: '/visit-records',
     name: 'VisitRecords',
-    beforeEnter() {
-      window.location.assign(visitRecordsUrl(window.location.search))
+    beforeEnter(to) {
+      window.location.assign(visitRecordsUrl(to.query))
       return false
     },
     component: { render: () => null },

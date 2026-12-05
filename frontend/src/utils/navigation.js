@@ -25,7 +25,13 @@ export const navigationItems = [
   { label: 'Tasks', icon: TaskIcon, route: 'Tasks' },
   // Visits are the superset (follow-ups + calls); the page lives in wekona_china
   // and the route only hands over to it, so it cannot be a landing page.
-  { label: '拜访记录', icon: LucideClipboardList, route: 'VisitRecords', external: true },
+  {
+    label: '拜访记录',
+    icon: LucideClipboardList,
+    route: 'VisitRecords',
+    external: true,
+    keywords: 'visit visits call call log follow up 拜访 通话',
+  },
 ]
 
 export function getNavigationItems({ mobile = false } = {}) {

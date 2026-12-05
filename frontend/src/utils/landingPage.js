@@ -1,7 +1,12 @@
+import { isRedirectOnlyRoute } from '@/utils/visitRecords'
+
 export const LANDING_PAGE_KEY = 'crm_landing_page'
 
 export function getLandingPage() {
-  return window.sysdefaults?.[LANDING_PAGE_KEY] || 'Home'
+  const page = window.sysdefaults?.[LANDING_PAGE_KEY] || 'Home'
+  // Users may have stored a redirect-only page while it was selectable; the
+  // visits page's back-link would otherwise trap them outside the SPA.
+  return isRedirectOnlyRoute(page) ? 'Home' : page
 }
 
 export function setLandingPageLocally(page) {
