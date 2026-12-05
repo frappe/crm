@@ -59,6 +59,7 @@ const RENAMED_FEATHER_ICONS = {
   'git-commit': 'git-commit-horizontal',
   grid: 'grid-3x3',
   'help-circle': 'circle-question-mark',
+  history: 'rotate-ccw-clock',
   home: 'house',
   layout: 'panels-top-left',
   meh: 'face-neutral',

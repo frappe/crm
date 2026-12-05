@@ -1,6 +1,7 @@
 import { call, frappeRequest } from 'frappe-ui'
 import { reactive, ref } from 'vue'
 import { openFlowSession } from '@/utils/brief'
+import { isChatListStale, withTitle } from '@/utils/chat'
 import { hasFlowLauncher } from '@/utils/flowLauncher'
 import { foldFlowEvent, keepEarlierTurn } from './flowEvents'
 
@@ -35,6 +36,9 @@ export const askFlow = reactive({
 })
 
 export const canAskFlow = ref(false)
+
+// The newest chats, for the sidebar. The card and the Chat page keep them current.
+export const recentChats = ref([])
 
 const stream = {
   socket: null,
@@ -126,6 +130,16 @@ export function listChats(query = '') {
   return call('frappe.flow.api.list_sessions', { query, limit: 20 })
 }
 
+export async function loadRecentChats() {
+  recentChats.value = await listChats().catch(() => recentChats.value)
+}
+
+/** A chat's page knows its title before Flow's list does. */
+export function noteChatTitle(session, title) {
+  if (isChatListStale(recentChats.value, session)) return loadRecentChats()
+  recentChats.value = withTitle(recentChats.value, session, title)
+}
+
 /** Starts a new chat, or continues the shown one when `followUp` is set. */
 export async function ask(question, { context = null, followUp = false } = {}) {
   const text = question.trim()
@@ -142,6 +156,7 @@ export async function ask(question, { context = null, followUp = false } = {}) {
     } else {
       const { session } = await call('crm.api.home.ask_flow', { message })
       askFlow.session = session
+      loadRecentChats()
       await follow(session)
     }
   } catch (error) {

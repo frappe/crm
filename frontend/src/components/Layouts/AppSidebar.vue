@@ -76,7 +76,7 @@
             </SidebarItem>
 
             <SidebarItem
-              v-if="showFlow"
+              v-if="showFlow && !showChats"
               class="shrink-0"
               :label="__('Flow')"
               @click="onFlowClick"
@@ -131,6 +131,8 @@
                 :label="__(link.label)"
                 :active="activeItem === link.key"
                 @click="selectItem($event, link.key)"
+                @pointerenter="link.warm?.()"
+                @focus="link.warm?.()"
               >
                 <template #prefix>
                   <Icon :icon="link.icon" class="size-4 text-ink-gray-7" />
@@ -191,6 +193,8 @@ import LucideSearch from '~icons/lucide/search'
 import LucideMessageSquare from '~icons/lucide/message-square'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import { hasFlowLauncher } from '@/utils/flowLauncher'
+import { chatKey, chatRows, hasChatPage } from '@/utils/chat'
+import { loadRecentChats, recentChats } from '@/components/FlowChat/askFlow'
 import { openCommandPalette } from '@/composables/useCommandPalette'
 import Settings from '@/components/Settings/Settings.vue'
 import { viewsStore } from '@/stores/views'
@@ -234,13 +238,31 @@ const openFeedback = () => (showTrialFeedbackModal.value = true)
 
 const showFlow = hasFlowLauncher()
 
-const allViews = computed(() =>
-  getSidebarSections(sidebarItems.value, views, { mobile: props.mobile }),
-)
+// With the Chat page, its chats replace the row that opens Flow's panel.
+const showChats = hasChatPage(props.mobile)
+if (showChats) loadRecentChats()
+
+const allViews = computed(() => {
+  const sections = getSidebarSections(sidebarItems.value, views, {
+    mobile: props.mobile,
+  })
+  if (!showChats) return sections
+  return [
+    ...sections,
+    {
+      key: 'chats',
+      name: 'Chats',
+      opened: true,
+      collapsible: true,
+      views: chatRows(recentChats.value),
+    },
+  ]
+})
 
 // A saved view's key is its name; a built-in page's its route name, and a
 // DocType row's the key `getSidebarLayout` gives it.
 function currentRouteKey() {
+  if (route.name === 'Chat') return chatKey(route.params.session)
   if (route.query.view) return route.query.view
   const doctype =
     route.name === 'Generic List' && getDoctypeFromSlug(route.params.slug)
@@ -272,7 +294,7 @@ function selectItem(event, key) {
 }
 
 watch(
-  () => [route.name, route.params.slug, route.query.view],
+  () => [route.name, route.params.slug, route.params.session, route.query.view],
   () => (activeItem.value = currentRouteKey()),
 )
 
