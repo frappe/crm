@@ -17,6 +17,14 @@ from frappe.utils import (
 
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_context
 
+RESPONSE_FIELDS = (
+	"first_responded_on",
+	"first_response_time",
+	"last_responded_on",
+	"last_response_time",
+	"sla_status",
+)
+
 
 class CRMServiceLevelAgreement(Document):
 	# begin: auto-generated types
@@ -77,6 +85,29 @@ class CRMServiceLevelAgreement(Document):
 		self.handle_targets(doc)
 		self.handle_sla_status(doc)
 		self.handle_rolling_sla_status(doc)
+
+	def record_response(self, doc: Document, at) -> bool:
+		at = get_datetime(at)
+		previous = doc.first_responded_on and get_datetime(doc.first_responded_on)
+		if previous and previous <= at:
+			return False
+
+		if not doc.last_responded_on or get_datetime(doc.last_responded_on) == previous:
+			doc.last_responded_on = at
+			doc.last_response_time = None
+		doc.first_responded_on = at
+		doc.first_response_time = None
+		self.set_first_response_time(doc)
+		self.handle_sla_status(doc)
+		self.handle_rolling_sla_status(doc)
+
+		frappe.db.set_value(
+			doc.doctype,
+			doc.name,
+			{field: doc.get(field) for field in RESPONSE_FIELDS},
+			update_modified=False,
+		)
+		return True
 
 	def handle_creation(self, doc: Document):
 		doc.sla_creation = doc.sla_creation or now_datetime()

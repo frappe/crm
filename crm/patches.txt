@@ -54,3 +54,6 @@ crm.patches.v1_0.move_booking_page_links_to_hosts
 crm.patches.v1_0.add_customize_sidebar_menu_item
 crm.patches.v1_0.add_automation_flow_permissions
 crm.patches.v1_0.stop_appending_email_to_lead
+crm.patches.v1_0.set_sla_min_call_seconds
+crm.patches.v1_0.credit_past_call_sla_responses
+crm.patches.v1_0.encrypt_exotel_webhook_verify_token
