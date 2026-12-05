@@ -100,6 +100,17 @@ const routes = [
     name: 'Call Logs',
     component: () => import('@/pages/CallLogs.vue'),
   },
+  // The visit records page is a wekona_china website page (/crm-visit-records),
+  // not an SPA view: hand over with a full reload so the website router owns it.
+  {
+    path: '/visit-records',
+    name: 'VisitRecords',
+    beforeEnter() {
+      window.location.replace('/crm-visit-records')
+      return false
+    },
+    component: { render: () => null },
+  },
   {
     alias: '/data-import',
     path: '/data-import/view/:viewType?',
