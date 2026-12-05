@@ -1,0 +1,20 @@
+upstream: frappe/crm
+base_tag: v16.7.0
+release: wekona-v16.7.0-1
+patches:
+  - id: visit-records-page
+    # Release-tag range, so the manifest does not need to name its own commit.
+    # The tag is created on the final HEAD and includes the PATCHES.yaml commit.
+    commits: v16.7.0..wekona-v16.7.0-1
+    files:
+      - frontend/src/components/CommandPalette/useCRMCommands.js
+      - frontend/src/pages/VisitRecords.vue
+      - frontend/src/router.js
+      - frontend/src/utils/navigation.js
+      - frontend/src/utils/visitRecords.js
+      - frontend/tests/unit/navigation.test.js
+      - frontend/tests/unit/visitRecords.test.js
+      - frontend/tests/unit/visitRecordsRoute.test.js
+    why: CRM SPA 没有页面/侧栏注入点，拜访记录页只能以补丁形式进入 SPA
+    upstream_pr: null
+    remove_when: 官方提供可配置的侧栏与路由扩展点
