@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.email.receive import InboundMail
-from frappe.tests import IntegrationTestCase
+from frappe.tests.utils import FrappeTestCase
 
 from crm.api.settings import create_email_account
 from crm.patches.v1_0.stop_appending_email_to_lead import execute as run_patch
@@ -20,7 +20,7 @@ Hello, what does it cost?
 """
 
 
-class TestCreateEmailAccount(IntegrationTestCase):
+class TestCreateEmailAccount(FrappeTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 
@@ -75,7 +75,7 @@ class TestCreateEmailAccount(IntegrationTestCase):
 		self.assertTrue(self._pull_mail_from_stranger(account))
 
 
-class TestStopAppendingEmailToLeadPatch(IntegrationTestCase):
+class TestStopAppendingEmailToLeadPatch(FrappeTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 
