@@ -58,7 +58,7 @@ import SetupPreviewLead from '@/components/Setup/SetupPreviewLead.vue'
 import SetupPreviewLeads from '@/components/Setup/SetupPreviewLeads.vue'
 import { getSettings } from '@/stores/settings'
 import { usersStore } from '@/stores/users'
-import { getNavigationItems } from '@/utils/navigation'
+import { navigationItems } from '@/utils/navigation'
 import { Sidebar, SidebarItem } from 'frappe-ui'
 import { computed } from 'vue'
 
@@ -71,7 +71,7 @@ const { brand } = getSettings()
 const { getUser } = usersStore()
 const user = computed(() => getUser() || {})
 
-const NAV = getNavigationItems()
+const NAV = navigationItems
 
 const slide = computed(() => ({
   enterActiveClass:

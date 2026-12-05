@@ -15,7 +15,7 @@
 import Icon from '@/components/Icon.vue'
 import { viewsStore } from '@/stores/views'
 import { sessionStore } from '@/stores/session'
-import { getLandingPageItems } from '@/utils/navigation'
+import { getNavigationItems } from '@/utils/navigation'
 import {
   getLandingPage,
   landingViews,
@@ -29,7 +29,7 @@ const { user } = sessionStore()
 
 const page = ref(getLandingPage())
 
-const pages = getLandingPageItems()
+const pages = getNavigationItems()
 
 const options = computed(() => [
   ...pages.map((item) => ({

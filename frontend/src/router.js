@@ -3,7 +3,6 @@ import { usersStore } from '@/stores/users'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { getLandingPage, landingRoute, viewRoute } from '@/utils/landingPage'
-import { visitRecordsUrl } from '@/utils/visitRecords'
 
 let setupChecked = false
 
@@ -101,18 +100,10 @@ const routes = [
     name: 'Call Logs',
     component: () => import('@/pages/CallLogs.vue'),
   },
-  // The visit records page is a wekona_china website page, not an SPA view:
-  // hand over with a full reload so the website router owns it. `assign` keeps
-  // the source page in history; only the visit filters on the target route
-  // (?organization=<id> etc.) are forwarded.
   {
     path: '/visit-records',
     name: 'VisitRecords',
-    beforeEnter(to) {
-      window.location.assign(visitRecordsUrl(to.query))
-      return false
-    },
-    component: { render: () => null },
+    component: () => import('@/pages/VisitRecords.vue'),
   },
   {
     alias: '/data-import',

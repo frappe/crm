@@ -23,13 +23,12 @@ export const navigationItems = [
   { label: 'Organizations', icon: OrganizationsIcon, route: 'Organizations' },
   { label: 'Notes', icon: NoteIcon, route: 'Notes' },
   { label: 'Tasks', icon: TaskIcon, route: 'Tasks' },
-  // Visits are the superset (follow-ups + calls); the page lives in wekona_china
-  // and the route only hands over to it, so it cannot be a landing page.
+  // Visits are the superset (follow-ups + calls), so this replaces the former
+  // Call Logs entry; calls are one filter type inside the page.
   {
     label: '拜访记录',
     icon: LucideClipboardList,
     route: 'VisitRecords',
-    external: true,
     keywords: 'visit visits call call log follow up 拜访 通话',
   },
 ]
@@ -38,8 +37,4 @@ export function getNavigationItems({ mobile = false } = {}) {
   return navigationItems.filter(
     (item) => router.hasRoute(item.route) && (!mobile || !item.desktopOnly),
   )
-}
-
-export function getLandingPageItems() {
-  return getNavigationItems().filter((item) => !item.external)
 }
