@@ -3,6 +3,7 @@ import { usersStore } from '@/stores/users'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { getLandingPage, landingRoute, viewRoute } from '@/utils/landingPage'
+import { visitRecordsUrl } from '@/utils/visitRecords'
 
 let setupChecked = false
 
@@ -100,13 +101,15 @@ const routes = [
     name: 'Call Logs',
     component: () => import('@/pages/CallLogs.vue'),
   },
-  // The visit records page is a wekona_china website page (/crm-visit-records),
-  // not an SPA view: hand over with a full reload so the website router owns it.
+  // The visit records page is a wekona_china website page, not an SPA view:
+  // hand over with a full reload so the website router owns it. `assign` keeps
+  // the source page in history; the search string carries filters such as
+  // ?organization=<id> through to the website page.
   {
     path: '/visit-records',
     name: 'VisitRecords',
     beforeEnter() {
-      window.location.replace('/crm-visit-records')
+      window.location.assign(visitRecordsUrl(window.location.search))
       return false
     },
     component: { render: () => null },
