@@ -30,9 +30,12 @@ jobs:
               id: resolve
               run: |
                   # develop tracks frappe develop; version-NN lanes pin their frappe; main ships 15 and 16.
+                  # Wekona v16 baselines (wekona/base-16.*, wekona/v16.*) also run on frappe version-16.
                   case "${{ github.base_ref || github.ref_name }}" in
                       version-15|version-15-hotfix) echo 'branches=["version-15"]' ;;
                       version-16|version-16-hotfix) echo 'branches=["version-16"]' ;;
+                      wekona/base-16.*|wekona/v16.*)
+                                                    echo 'branches=["version-16"]' ;;
                       main|main-hotfix)             echo 'branches=["version-15","version-16"]' ;;
                       *)                            echo 'branches=["develop"]' ;;
                   esac >> "$GITHUB_OUTPUT"
@@ -114,7 +117,7 @@ jobs:
                   mkdir sites/test_site
                   cp "${GITHUB_WORKSPACE}/pr-crm/.github/helper/site_config.json" sites/test_site/site_config.json
                   sed -i 's/watch:/# watch:/g; s/schedule:/# schedule:/g; s/socketio:/# socketio:/g; s/redis_socketio:/# redis_socketio:/g' Procfile
-                  YARN_IGNORE_SCRIPTS=true bench get-app --skip-assets crm "https://github.com/frappe/crm" --branch "$BASE_BRANCH"
+                  YARN_IGNORE_SCRIPTS=true bench get-app --skip-assets crm "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" --branch "$BASE_BRANCH"
                   bench setup requirements --dev
                   bench start &>> "$BENCH_PATH/bench_start.log" &
                   # Emails resolve CSS through assets.json; tests never load the built bundles.
