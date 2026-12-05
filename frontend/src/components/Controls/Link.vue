@@ -102,6 +102,7 @@
 import Autocomplete from '@/components/frappe-ui/Autocomplete.vue'
 import SheetPicker from '@/components/Controls/SheetPicker.vue'
 import { usePhonePickers } from '@/composables/phone'
+import { usersStore } from '@/stores/users'
 import { isTranslatable } from '@/utils'
 import { watchDebounced } from '@vueuse/core'
 import { createResource } from 'frappe-ui'
@@ -128,6 +129,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])
+const { getUser } = usersStore()
 
 const attrs = useAttrs()
 const controlId = useId()
@@ -266,7 +268,14 @@ function stripHtml(html) {
 }
 
 function retainSelectedOption(options) {
-  const selected = selectedOption.value
+  // The dropdown only loads one page of results. If the saved user isn't in it,
+  // the field would show their ID, so add them with their full name.
+  // "@me" (the current-user filter) has its own option and is skipped.
+  const selected =
+    selectedOption.value ||
+    (props.doctype == 'User' && value.value && !value.value.startsWith('@')
+      ? { label: getUser(value.value).full_name, value: value.value }
+      : null)
   if (!selected || options.some((option) => option.value === selected.value))
     return
   options.unshift(selected)
