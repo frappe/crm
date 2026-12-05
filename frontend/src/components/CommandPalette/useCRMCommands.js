@@ -301,7 +301,7 @@ function navigationCommands(tracked) {
         group: 'Navigate',
         icon: item.icon,
         weight: 0.7,
-        keywords: `go open ${item.label}`,
+        keywords: `go open ${item.label} ${item.keywords || ''}`,
         perform: () => router.push({ name: item.route }),
       },
       'navigation',

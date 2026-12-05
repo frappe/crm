@@ -15,4 +15,11 @@ describe('navigationItems', () => {
     expect(mobileRoutes).not.toContain('Calendar')
     expect(mobileRoutes).toContain('Leads')
   })
+
+  it('replaces the Call Logs entry with 拜访记录', () => {
+    const labels = navigationItems.map((item) => item.label)
+    expect(labels).not.toContain('Call Logs')
+    const visit = navigationItems.find((item) => item.route === 'VisitRecords')
+    expect(visit?.label).toBe('拜访记录')
+  })
 })

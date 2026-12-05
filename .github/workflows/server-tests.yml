@@ -50,10 +50,12 @@ jobs:
               run: |
                   BASE="${{ github.base_ref || github.ref_name }}"
                   # develop tracks frappe develop; version-NN lanes pin their frappe; main ships 15 and 16.
+                  # Wekona v16 baselines (wekona/base-16.*, wekona/v16.*) also run on frappe version-16.
                   case "$BASE" in
                       develop)     echo 'branches=["develop"]' ;;
                       version-15*) echo 'branches=["version-15"]' ;;
-                      version-16*) echo 'branches=["version-16"]' ;;
+                      version-16*|wekona/base-16.*|wekona/v16.*)
+                                   echo 'branches=["version-16"]' ;;
                       *)           echo 'branches=["version-15","version-16"]' ;;
                   esac >> "$GITHUB_OUTPUT"
 
