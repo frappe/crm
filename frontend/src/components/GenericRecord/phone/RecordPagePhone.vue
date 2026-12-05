@@ -90,7 +90,6 @@
     ref="composer"
     v-model:doc="document.doc"
     :doctype="doctype"
-    :canEmail="canEmail"
     @sent="timeline.reload()"
   />
 </template>
