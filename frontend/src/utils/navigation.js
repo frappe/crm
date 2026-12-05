@@ -23,8 +23,8 @@ export const navigationItems = [
   { label: 'Organizations', icon: OrganizationsIcon, route: 'Organizations' },
   { label: 'Notes', icon: NoteIcon, route: 'Notes' },
   { label: 'Tasks', icon: TaskIcon, route: 'Tasks' },
-  // Visits are the superset (follow-ups + calls), so this replaces the former
-  // Call Logs entry; calls are one filter type inside the page.
+  // Visits include call rows as one type, so this replaces the former Call Logs
+  // entry; the full Call Logs screens stay at /call-logs, linked from the page.
   {
     label: '拜访记录',
     icon: LucideClipboardList,

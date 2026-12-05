@@ -7,6 +7,11 @@
     </template>
     <template #right-header>
       <Button
+        :label="__('通话日志')"
+        variant="subtle"
+        @click="router.push({ name: 'Call Logs' })"
+      />
+      <Button
         :label="__('刷新')"
         iconLeft="lucide-refresh-cw"
         variant="subtle"
@@ -25,11 +30,11 @@
   <div class="flex h-full flex-col overflow-hidden">
     <div class="flex flex-wrap items-end gap-3 border-b px-5 py-4">
       <div class="flex flex-col gap-1">
-        <label class="text-xs text-ink-gray-5">{{ __('客户 / 内容') }}</label>
+        <label class="text-xs text-ink-gray-5">{{ __('内容关键字') }}</label>
         <input
           v-model="keyword"
           type="text"
-          :placeholder="__('输入客户名或内容关键字')"
+          :placeholder="__('搜索沟通内容关键字')"
           class="h-8 w-60 rounded border border-outline-gray-2 bg-surface-white px-2 text-sm"
           @keyup.enter="applyFilters()"
         />
