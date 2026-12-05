@@ -2,6 +2,8 @@ import json
 
 import frappe
 from frappe import _
+from frappe.utils import get_host_name_from_request
+from twilio.request_validator import RequestValidator
 from twilio.twiml.voice_response import VoiceResponse
 from werkzeug.wrappers import Response
 
@@ -15,6 +17,8 @@ def validate_twilio_request(args, require_application_sid: bool = False):
 	if not twilio:
 		frappe.throw(_("Twilio configuration is missing"), frappe.PermissionError)
 
+	validate_twilio_signature(twilio.settings)
+
 	account_sid = frappe.utils.cstr(args.get("AccountSid"))
 	if not account_sid or account_sid != frappe.utils.cstr(twilio.account_sid):
 		frappe.throw(_("Invalid Twilio account"), frappe.PermissionError)
@@ -25,6 +29,24 @@ def validate_twilio_request(args, require_application_sid: bool = False):
 			frappe.throw(_("Invalid Twilio application"), frappe.PermissionError)
 
 	return twilio
+
+
+def validate_twilio_signature(settings):
+	"""Rejects webhook requests that are not signed with the Twilio auth token."""
+	auth_token = settings.get_password("auth_token", raise_exception=False)
+	if not auth_token:
+		frappe.throw(_("Twilio configuration is missing"), frappe.PermissionError)
+
+	signature = frappe.get_request_header("X-Twilio-Signature") or ""
+	if not RequestValidator(auth_token).validate(get_request_url(), frappe.request.form, signature):
+		frappe.throw(_("Invalid Twilio request signature"), frappe.PermissionError)
+
+
+def get_request_url() -> str:
+	"""The URL Twilio called, which is the one it signs."""
+	url = get_host_name_from_request() + frappe.request.path
+	query_string = frappe.request.query_string.decode()
+	return f"{url}?{query_string}" if query_string else url
 
 
 @frappe.whitelist()
