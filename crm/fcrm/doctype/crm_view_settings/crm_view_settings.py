@@ -306,12 +306,17 @@ def fetch_and_update_kanban_columns(name: str | int):
 	if doc.type != "kanban":
 		return
 
-	new_columns = sync_default_columns(doc)
-	existing_columns = parse_json(doc.kanban_columns or "[]")
+	new_column_names = [column.get("name") for column in sync_default_columns(doc)]
+	# a column the user hid is kept so it can come back; one whose value was deleted is dropped
+	existing_columns = [
+		column
+		for column in parse_json(doc.kanban_columns or "[]")
+		if column.get("name") in new_column_names or column.get("delete")
+	]
 	existing_column_names = [column.get("name") for column in existing_columns]
-	for column in new_columns:
-		if column.get("name") not in existing_column_names:
-			existing_columns.append({"name": column.get("name"), "delete": True})
+	for name in new_column_names:
+		if name not in existing_column_names:
+			existing_columns.append({"name": name, "delete": True})
 
 	doc.kanban_columns = json.dumps(existing_columns)
 	doc.save(ignore_permissions=True)
