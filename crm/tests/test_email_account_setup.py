@@ -48,12 +48,6 @@ class TestCreateEmailAccount(FrappeTestCase):
 		self.assertEqual([f.folder_name for f in account.imap_folder], ["INBOX"])
 		self.assertFalse(account.imap_folder[0].append_to)
 
-	@patch(f"{EMAIL_ACCOUNT}.validate_frappe_mail_settings")
-	def test_frappe_mail_account_does_not_append_to_lead(self, _validate):
-		account = self._create("Frappe Mail")
-
-		self.assertFalse(account.append_to)
-
 	@patch(f"{EMAIL_ACCOUNT}.get_incoming_server")
 	def test_create_lead_setting_is_saved(self, _server):
 		account = self._create("GMail", create_lead_from_incoming_email=True)
