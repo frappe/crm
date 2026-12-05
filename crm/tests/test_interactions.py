@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_to_date, get_datetime
+from frappe.utils import add_to_date, extract_email_id, get_datetime
 
 from crm.api.interactions import record
 from crm.patches.v1_0.backfill_interaction_timestamps import execute as backfill
@@ -118,6 +118,33 @@ class TestEmailInteractions(IntegrationTestCase):
 		todo = frappe.get_doc({"doctype": "ToDo", "description": "interactions"}).insert()
 		make_communication("ToDo", todo.name, "Received", at(0))
 		self.assertIsNone(self.state().last_inbound_at)
+
+	def test_email_sent_by_a_flow_goes_out_from_the_senders_email(self):
+		from frappe.core.doctype.user.test_user import test_user
+
+		from crm.automation.actions import SendEmailToRecord
+
+		frappe.db.set_value("CRM Lead", self.lead, "email", "customer@example.com")
+		with (
+			test_user(roles=["Sales User"], generated_id=True) as sender,
+			patch("frappe.core.doctype.communication.email.make") as make,
+		):
+			SendEmailToRecord().execute(
+				frappe.get_doc("CRM Lead", self.lead), {"subject": "Thanks", "sender": sender.name}, {}
+			)
+
+		self.assertEqual(extract_email_id(make.call_args.kwargs["sender"]), sender.email)
+
+	def test_email_sent_by_a_flow_as_administrator_goes_out_from_the_outgoing_account(self):
+		from crm.automation.actions import SendEmailToRecord
+
+		frappe.db.set_value("CRM Lead", self.lead, "email", "customer@example.com")
+		with patch("frappe.core.doctype.communication.email.make") as make:
+			SendEmailToRecord().execute(
+				frappe.get_doc("CRM Lead", self.lead), {"subject": "Thanks", "sender": "Administrator"}, {}
+			)
+
+		self.assertEqual(make.call_args.kwargs["sender"], "Administrator")
 
 
 @requires_whatsapp
