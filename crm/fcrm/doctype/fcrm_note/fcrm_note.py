@@ -129,3 +129,8 @@ def set_pinned(name: str, pinned: bool):
 			"data": frappe.as_json({"changed": [["pinned", int(note.pinned), int(pinned)]]}),
 		}
 	).insert(ignore_permissions=True)
+
+
+def on_doctype_update():
+	# the timeline finds a record's notes by reference_docname; inactive-record lookups add the doctype
+	frappe.db.add_index("FCRM Note", ["reference_docname", "reference_doctype"])
