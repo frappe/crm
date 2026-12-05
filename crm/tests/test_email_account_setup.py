@@ -5,6 +5,7 @@ from frappe.email.receive import InboundMail
 from frappe.tests import IntegrationTestCase
 
 from crm.api.settings import create_email_account
+from crm.patches.v1_0.stop_appending_email_to_lead import execute as run_patch
 
 EMAIL_ACCOUNT = "frappe.email.doctype.email_account.email_account.EmailAccount"
 
@@ -73,3 +74,50 @@ class TestCreateEmailAccount(IntegrationTestCase):
 
 		self.assertTrue(self._pull_mail_from_stranger(account))
 
+
+class TestStopAppendingEmailToLeadPatch(IntegrationTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def _account(self, name, enable_incoming, append_to=None, folder_append_to=None):
+		account = frappe.get_doc(
+			{
+				"doctype": "Email Account",
+				"email_account_name": name,
+				"email_id": f"{frappe.scrub(name)}@example.com",
+				"enable_incoming": enable_incoming,
+				"append_to": append_to,
+				"imap_folder": [{"folder_name": "INBOX", "append_to": folder_append_to}],
+			}
+		)
+		account.flags.ignore_mandatory = True
+		account.flags.ignore_validate = True
+		return account.insert(ignore_permissions=True)
+
+	def _after_patch(self, account):
+		run_patch()
+		return frappe.get_doc("Email Account", account.name)
+
+	def test_incoming_account_keeps_creating_leads(self):
+		account = self._after_patch(self._account("Patch IMAP", 1, folder_append_to="CRM Lead"))
+
+		self.assertFalse(account.imap_folder[0].append_to)
+		self.assertTrue(account.create_lead_from_incoming_email)
+
+	def test_incoming_frappe_mail_account_keeps_creating_leads(self):
+		account = self._after_patch(self._account("Patch Frappe Mail", 1, append_to="CRM Lead"))
+
+		self.assertFalse(account.append_to)
+		self.assertTrue(account.create_lead_from_incoming_email)
+
+	def test_account_without_incoming_is_only_cleared(self):
+		account = self._after_patch(self._account("Patch Outgoing", 0, append_to="CRM Lead"))
+
+		self.assertFalse(account.append_to)
+		self.assertFalse(account.create_lead_from_incoming_email)
+
+	def test_other_append_to_is_left_alone(self):
+		account = self._after_patch(self._account("Patch Other", 1, folder_append_to="ToDo"))
+
+		self.assertEqual(account.imap_folder[0].append_to, "ToDo")
+		self.assertFalse(account.create_lead_from_incoming_email)
