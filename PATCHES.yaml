@@ -18,3 +18,13 @@ patches:
     why: CRM SPA 没有页面/侧栏注入点，拜访记录页只能以补丁形式进入 SPA
     upstream_pr: null
     remove_when: 官方提供可配置的侧栏与路由扩展点
+  - id: ci-wekona-v16-base-branches
+    # Wekona v16 base branches do not exist upstream, so CI must use the v16
+    # matrix and clone the base from the repository running the workflow.
+    commits: v16.7.0..wekona-v16.7.0-1
+    files:
+      - .github/workflows/server-tests.yml
+      - .github/workflows/migration-test.yml
+    why: Wekona v16 自定义基线需要固定 frappe v16 矩阵，并从当前仓库克隆基线分支
+    upstream_pr: null
+    remove_when: 官方 CI 支持自定义基线分支与 fork 内迁移测试
