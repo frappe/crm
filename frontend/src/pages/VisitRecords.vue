@@ -363,8 +363,8 @@ import {
   formatDateTimeForFrappe,
   formatVisitDetail,
   getLocalTodayDate,
-  isSameVisitFilters,
   parseVisitQuery,
+  shouldReloadVisitRecords,
 } from '@/utils/visitRecords'
 
 const route = useRoute()
@@ -488,8 +488,8 @@ function loadMore() {
 watch(
   () => route.query,
   (query) => {
+    if (!shouldReloadVisitRecords(query, currentFilters())) return
     const next = parseVisitQuery(query)
-    if (isSameVisitFilters(next, currentFilters())) return
     keyword.value = next.keyword
     kind.value = next.kind
     fromDate.value = next.fromDate

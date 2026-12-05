@@ -61,6 +61,13 @@ export function isSameVisitFilters(a = {}, b = {}) {
   )
 }
 
+// A filter change writes its own query back with router.replace. That query
+// must not count as a new load: only history navigation to different filters
+// should reload the list.
+export function shouldReloadVisitRecords(query = {}, filters = {}) {
+  return !isSameVisitFilters(parseVisitQuery(query), filters)
+}
+
 export function buildVisitRowLinks(row) {
   return {
     organization: referenceRoute('CRM Organization', row?.organization),

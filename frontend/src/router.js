@@ -104,6 +104,8 @@ const routes = [
     path: '/visit-records',
     name: 'VisitRecords',
     component: () => import('@/pages/VisitRecords.vue'),
+    // filter changes rewrite the query on this same page, so keep it mounted
+    meta: { viewKey: 'VisitRecords' },
   },
   {
     alias: '/data-import',
