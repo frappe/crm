@@ -12,7 +12,7 @@ def enqueue_call_response(call_sid: str):
 	frappe.enqueue(
 		"crm.integrations.twilio.sla.record_child_call_response",
 		queue="short",
-		enqueue_after_commit=True,
+		enqueue_after_commit=False,
 		job_id=f"twilio-sla-call-response-{call_sid}",
 		deduplicate=True,
 		call_sid=call_sid,
@@ -20,8 +20,7 @@ def enqueue_call_response(call_sid: str):
 
 
 def record_child_call_response(call_sid: str):
-	"""Credit the SLA from the dialled (child) leg as Twilio's API reports it.
-	The status callback body is unsigned, so none of its values are used."""
+	"""The status callback body is unsigned, so only the dialled leg as Twilio's API reports it counts."""
 	child = fetch_call(call_sid)
 	if child and child.start_time and is_outgoing_twilio_call_log(child.parent_call_sid):
 		record_call_response(verified_call(child))
