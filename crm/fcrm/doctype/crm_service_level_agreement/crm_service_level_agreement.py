@@ -87,7 +87,6 @@ class CRMServiceLevelAgreement(Document):
 		self.handle_rolling_sla_status(doc)
 
 	def record_response(self, doc: Document, at) -> bool:
-		"""Record a response made outside the document's save flow. The earliest response wins."""
 		at = get_datetime(at)
 		previous = doc.first_responded_on and get_datetime(doc.first_responded_on)
 		if previous and previous <= at:
