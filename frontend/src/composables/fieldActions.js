@@ -5,17 +5,18 @@ import { openEmailAway } from '@framework/ui/components/Composer'
 import { isEmailField, isPhoneField } from '@framework/ui/components/Fields'
 
 /**
- * CRM's buttons on a list row's Email and Phone values: Email opens the floating
- * writer on the row's record, Call goes through CRM's calling integration.
- * The record page keeps its own composer, so it gets none yet.
+ * CRM's buttons on Email and Phone values: Call goes through CRM's calling
+ * integration, in a list row and on a record page. Email opens the floating
+ * writer on a list row's record; the record page keeps its own composer.
  */
 export function useFieldActions() {
   const { makeCall } = globalStore()
   return {
     for(field, value, record) {
-      if (record?.surface !== 'list' || !value) return []
+      if (!record || !value) return []
       if (isPhoneField(field)) return [callAction(String(value), makeCall)]
-      if (isEmailField(field)) return [emailAction(record, String(value))]
+      if (isEmailField(field) && record.surface === 'list')
+        return [emailAction(record, String(value))]
       return []
     },
   }

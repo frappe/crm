@@ -48,6 +48,7 @@
             :sections="sections"
             :doctype="doctype"
             :docname="name"
+            detailsTab="details"
             @reload="emit('reloadSections')"
           >
             <template #default="{ section }">
