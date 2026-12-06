@@ -1,13 +1,13 @@
 import { evaluateDependsOnValue, isNull } from '@/utils'
 
 /**
- * One side panel field as the panel draws it: the layout entry with a script's
+ * One field as a surface draws it: the layout entry with a script's
  * overrides (keyed by fieldname) applied, and `read_only`, `reqd` and
  * `visible` decided. A script's `read_only` wins over `read_only_depends_on`,
  * a field the page locked wins over both, and a script's `hidden` wins over
  * everything. A preview (the layout editor's) shows every field.
  */
-export function panelField(layoutField, context) {
+export function shownField(layoutField, context) {
   const { doc, overrides = {}, lockedFields, preview } = context
   const script = overrides[layoutField.fieldname]
   const field = { ...layoutField, ...script }

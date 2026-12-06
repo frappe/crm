@@ -24,7 +24,7 @@ import './fieldTypes'
  * pages and the Call action. A field's commit runs `onChange` (the record's
  * `triggerOnChange`, which sets the value, runs `fetch_from` and the scripts'
  * handlers) with the value it had before the edit, then `afterCommit`, where a
- * surface saves the way it saves.
+ * surface saves the way it saves. `formDoc` is the record for a `FormLayout`.
  */
 export function provideFieldKit({ document, titles, onChange, afterCommit }) {
   const doc = computed(() => document.doc || {})
@@ -57,6 +57,10 @@ export function provideFieldKit({ document, titles, onChange, afterCommit }) {
   provide(RecordLinkKey, useRecordPages())
   provide(FieldActionsKey, useFieldActions())
 
+  // FormLayout writes each keystroke into the doc it draws, past UpdateKey; this doc sends
+  // those writes through the same edits, so a commit still sees the value from before
+  const formDoc = computed(() => writesThrough(doc.value, edits.update))
+
   // a grid cell's row is found by its address; the grid build wires its saves
   async function commitRow(fieldname, value, { parentfield, key }) {
     const row = (doc.value[parentfield] || []).find(
@@ -67,7 +71,16 @@ export function provideFieldKit({ document, titles, onChange, afterCommit }) {
     await afterCommit?.(fieldname, value, row)
   }
 
-  return { doc }
+  return { doc, formDoc }
+}
+
+function writesThrough(target, update) {
+  return new Proxy(target, {
+    set(_, fieldname, value) {
+      update(fieldname, value)
+      return true
+    },
+  })
 }
 
 /**

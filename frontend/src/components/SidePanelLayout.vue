@@ -50,7 +50,7 @@
 import PanelFieldRow from '@/components/SidePanel/PanelFieldRow.vue'
 import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import EditIcon from '@/components/Icons/EditIcon.vue'
-import { panelField } from '@/components/SidePanel/panelFields'
+import { shownField } from '@/fieldKit/shownField'
 import { useDetailsTab } from '@/components/SidePanel/useDetailsTab'
 import { provideFieldKit } from '@/fieldKit/adapter'
 import { childMetasOf, toFieldNode } from '@/fieldKit/fieldNode'
@@ -147,7 +147,7 @@ const _sections = computed(() => {
 // A field the panel draws, with the kit's node for it. A script's HTML shows as it is.
 // A Table edits in Details: the panel does not save rows, so where Details does not draw it, it reads.
 function parsedField(layoutField) {
-  const field = panelField(layoutField, {
+  const field = shownField(layoutField, {
     doc: doc.value,
     overrides: document.fieldPropertyOverrides,
     lockedFields: document.lockedFields,
