@@ -501,6 +501,29 @@ describe('every fieldtype on the side panel', () => {
     expect(document.body.textContent).toContain('b@x.com')
     expect(document.body.textContent).toContain('Create New')
   })
+
+  it('closes a Dropdown row on a new primary, so Esc keeps it, and saves nothing more', async () => {
+    const record = await openAll()
+    record.document.fieldPropertyOverrides.data = {
+      fieldtype: 'Dropdown',
+      options: [{ name: 'a', value: 'a@x.com', selected: true }],
+    }
+    record.document.doc.data = 'a@x.com'
+    await settle()
+    rest('data').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    // an item saved itself as primary and the record reloaded
+    record.document.doc.data = 'b@x.com'
+    await settle()
+    expect(row('data').querySelector('.dropdown-button')).toBeNull()
+    rest('data').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    await settle()
+    expect(rest('data').textContent).toContain('b@x.com')
+    expect(record.document.doc.data).toBe('b@x.com')
+    expect(saved).not.toHaveBeenCalled()
+  })
 })
 
 describe("Deal's contact on the side panel", () => {

@@ -13,10 +13,10 @@
 <script setup>
 import PrimaryDropdown from '@/components/PrimaryDropdown.vue'
 import { FormLabel } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
-// its items save themselves, so it never emits a value; declared so the row's listeners do not fall through
-defineEmits(['update:modelValue', 'change'])
+// its items save themselves, so it never sets a value
+const emit = defineEmits(['update:modelValue', 'change'])
 
 const props = defineProps({
   field: { type: Object, required: true },
@@ -42,4 +42,11 @@ const dropdown = computed(() => ({
   label: props.field.label,
   defaultOpen: props.openPicker,
 }))
+
+// a new primary is saved and the record reloaded: like a pick, it closes the panel row, whose
+// cancel would otherwise put the old value back; the commit is dropped as the record has it
+watch(
+  () => props.modelValue,
+  (value) => emit('change', value),
+)
 </script>
