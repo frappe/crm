@@ -93,6 +93,10 @@ const {
   getFormattedPercent,
 } = getMeta(props.doctype)
 const { getUser } = usersStore()
+const overrides = inject(
+  'fieldPropertyOverrides',
+  computed(() => ({})),
+)
 const triggerOnRowAdd = inject('triggerOnRowAdd', () => {})
 const triggerOnRowRemove = inject('triggerOnRowRemove', () => {})
 
@@ -104,9 +108,14 @@ provide(
 )
 
 const childFields = computed(() => doctypesMeta[props.doctype]?.fields || [])
-// the first column names each card
+// the first column names each card; a script's column properties apply (`table.column`)
 const columns = computed(() =>
-  gridColumns(childFields.value, getGridViewSettings(props.parentDoctype)),
+  gridColumns(childFields.value, getGridViewSettings(props.parentDoctype))
+    .map((field) => ({
+      ...field,
+      ...overrides.value?.[`${props.parentFieldname}.${field.fieldname}`],
+    }))
+    .filter((field) => !field.hidden),
 )
 
 const NO_TEXT = ['Button', 'HTML', 'Text Editor', 'Geolocation', 'Attach Image']
