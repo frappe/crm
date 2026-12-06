@@ -6,24 +6,15 @@
     v-model:tabName="tabName"
     v-bind="$props"
   />
-  <CrmFormLayout
-    v-else
-    v-model:tab="tabName"
-    :tabs="tabs"
-    :doctype="doctype"
-    :source="source"
-    :preview="preview"
-    :flat="flat"
-  />
+  <CrmFormLayout v-else v-model:tab="tabName" v-bind="$props" />
 </template>
 
 <script setup>
 import PhoneFieldLayout from '@/components/FieldLayout/PhoneFieldLayout.vue'
 import CrmFormLayout from '@/fieldKit/CrmFormLayout.vue'
-import { useFormSource } from '@/fieldKit/formSource'
 import { usePhonePickers } from '@/composables/phone'
 
-const props = defineProps({
+defineProps({
   tabs: { type: Array, default: () => [] },
   data: { type: Object, default: () => ({}) },
   doctype: { type: String, default: 'CRM Lead' },
@@ -40,5 +31,4 @@ const props = defineProps({
 const tabName = defineModel('tabName', { type: String, default: '' })
 
 const usesSheet = usePhonePickers()
-const source = useFormSource(props)
 </script>

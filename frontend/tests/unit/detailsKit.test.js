@@ -612,3 +612,98 @@ const RowHost = defineComponent({
       })
   },
 })
+
+describe('Links in the row dialog and in dialogs', () => {
+  const region = {
+    fieldname: 'region',
+    fieldtype: 'Link',
+    label: 'Region',
+    options: 'CRM Territory',
+    link_filters:
+      '[["CRM Territory","parent_territory","=","eval:parent.territory"]]',
+  }
+
+  it("resolves a row Link's eval:parent filters against the record", async () => {
+    await openRow(null, [region])
+    field('region').querySelector('button, input').click()
+    await settle()
+    expect(call).toHaveBeenCalledWith(
+      'frappe.desk.search.search_link',
+      expect.objectContaining({
+        doctype: 'CRM Territory',
+        filters: { parent_territory: ['=', 'India'] },
+      }),
+    )
+  })
+
+  it("does not open a Link's record from a row or a dialog, only from a saved record", async () => {
+    const org = {
+      fieldname: 'organization',
+      fieldtype: 'Link',
+      label: 'Organization',
+      options: 'CRM Organization',
+    }
+    const tabs = [
+      {
+        name: 't',
+        sections: [{ name: 's', columns: [{ name: 'c', fields: [org] }] }],
+      },
+    ]
+    const opens = () =>
+      field('organization').querySelector('[data-slot="redirect"], a[href]')
+
+    const saved = await openDetails(null, tabs)
+    saved.document.doc.organization = 'Acme'
+    await settle()
+    expect(opens()).toBeTruthy()
+    app.unmount()
+    host.remove()
+
+    const record = await openRow(null, [org])
+    record.document.doc.rows[0].organization = 'Acme'
+    await settle()
+    expect(opens()).toBeNull()
+    app.unmount()
+    host.remove()
+
+    await openRecord(null, () =>
+      h(FieldLayout, {
+        tabs,
+        data: reactive({ organization: 'Acme' }),
+        doctype: 'GR Row',
+        context: { fieldPropertyOverrides: {} },
+      }),
+    )
+    expect(opens()).toBeNull()
+  })
+})
+
+describe('a dialog of its own values', () => {
+  it("sets a value on commit and applies the dialog's script properties", async () => {
+    const values = reactive({ next_step: '' })
+    const context = reactive({
+      fieldPropertyOverrides: { website: { hidden: true } },
+    })
+    await openRecord(null, () =>
+      h(FieldLayout, {
+        tabs: [
+          {
+            name: 't',
+            sections: [
+              {
+                name: 's',
+                columns: [{ name: 'c', fields: FIELDS.slice(1, 3) }],
+              },
+            ],
+          },
+        ],
+        data: values,
+        doctype: '',
+        context,
+      }),
+    )
+    expect(field('website')).toBeNull()
+    await edit('next_step', 'Call back')
+    expect(values.next_step).toBe('Call back')
+  })
+})

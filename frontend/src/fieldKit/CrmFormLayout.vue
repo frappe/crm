@@ -1,5 +1,6 @@
 <!-- CRM Fields Layout tabs drawn through the field kit's FormLayout, for Details, a form
-     in a dialog or a grid row. `source` says whose record it is and where its events go. -->
+     in a dialog or a grid row. Its source (see formSource.js) says whose record it is and
+     where its events go. -->
 <template>
   <div ref="root" class="min-w-0">
     <FormLayout
@@ -9,7 +10,6 @@
       :layout="layout"
       :doctype="doctype"
       :class="flat ? FLAT : ''"
-      @update:activeTab="(identity) => emit('activeTab', identity)"
     />
   </div>
 </template>
@@ -19,26 +19,27 @@ import { provideFieldKit } from '@/fieldKit/adapter'
 import { childMetasOf } from '@/fieldKit/fieldNode'
 import { registerLanding } from '@/fieldKit/landing'
 import { toFormLayout } from '@/fieldKit/formLayout'
+import { useFormSource } from '@/fieldKit/formSource'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
-import { FormLayout, landOnField } from '@framework/ui/FormLayout'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+  FormLayout,
+  RecordLinkKey,
+  landOnField,
+} from '@framework/ui/FormLayout'
+import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 
+// FieldLayout's props
 const props = defineProps({
   tabs: { type: Array, default: () => [] },
+  data: { type: Object, default: () => ({}) },
   doctype: { type: String, default: '' },
-  /**
-   * The form's record and events: `document` (`doc`, `fieldPropertyOverrides`,
-   * `lockedFields`, `fieldHtmlMap`), `onChange`, `onButton`, `gridEvents`,
-   * `titles`, `record` (a saved record's address), `enriched` and `readOnly`.
-   */
-  source: { type: Object, required: true },
+  docname: { type: String, default: '' },
+  isGridRow: { type: Boolean, default: false },
   preview: { type: Boolean, default: false },
-  /** No card: the tabs are a full-width row, sections are split by lines only. */
+  context: { type: Object, default: null },
   flat: { type: Boolean, default: false },
 })
-
-const emit = defineEmits(['activeTab'])
 
 const tab = defineModel('tab', { type: String, default: '' })
 const sections = ref({})
@@ -50,12 +51,15 @@ const FLAT = [
   '[&_.section-header]:!px-0 [&_.section-body]:!px-0 [&_.section-description]:!px-0',
 ].join(' ')
 
-const { document } = props.source
+const source = useFormSource(props)
+const { document } = source
 const { formDoc } = provideFieldKit({
   document,
-  titles: props.source.titles,
-  onChange: props.source.onChange,
+  titles: source.titles,
+  onChange: source.onChange,
 })
+// a Link opens its record only from a saved record's form: leaving a dialog or a row would drop its edits
+if (!source.record || props.isGridRow) provide(RecordLinkKey, null)
 
 const { doctypesMeta } = getMeta(props.doctype)
 const { users } = usersStore()
@@ -68,16 +72,17 @@ const layout = computed(() => {
     preview: props.preview,
     overrides,
     containerOverrides: overrides,
-    lockedFields: props.source.readOnly?.()
+    parent: source.parent?.value,
+    lockedFields: source.readOnly?.()
       ? { has: () => true }
       : document.lockedFields,
     fieldHtml: document.fieldHtmlMap,
-    enriched: props.source.enriched?.value,
+    enriched: source.enriched?.value,
     childMetas: childMetasOf(layoutFields(props.tabs), doctypesMeta),
     users: users.data?.crmUsers?.map((user) => user.name) || [],
-    record: props.source.record,
-    onButton: props.source.onButton,
-    gridEvents: props.source.gridEvents,
+    record: source.record,
+    onButton: source.onButton,
+    gridEvents: source.gridEvents,
   })
 })
 

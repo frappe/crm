@@ -92,6 +92,14 @@ function writesThrough(target, update) {
 function useEdits(document) {
   const before = new Map()
   const restoring = new Set()
+  // a reloaded record has no edits of the one before it
+  watch(
+    () => document.doc,
+    () => {
+      before.clear()
+      restoring.clear()
+    },
+  )
 
   function update(fieldname, value) {
     if (restoring.delete(fieldname)) before.delete(fieldname)

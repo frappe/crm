@@ -18,6 +18,9 @@ import ScriptedField from './ScriptedField.vue'
 import TableField from './TableField.vue'
 import UserField from './UserField.vue'
 
+// the fieldtypes a script's `create`, `link` and `edit` act on
+const LINK_FIELDTYPES = ['Link', 'Dynamic Link', 'Table MultiSelect']
+
 /**
  * CRM Fields Layout tabs as the kit's `FormLayout` schema, for Details, a form in
  * a dialog or a grid row. A script's tab and section properties (`hidden`,
@@ -110,8 +113,12 @@ function controlOf(field, node, context) {
     : node.fieldtype === 'User'
       ? UserField
       : null
-  const enriched = Boolean(context.enriched?.has(field.fieldname))
-  if (!control && !enriched && !hasScriptLinks(field)) return null
+  // a read-only field keeps the kit's read view, which a control of CRM's would replace
+  const enriched =
+    !node.readOnly && Boolean(context.enriched?.has(field.fieldname))
+  const links =
+    LINK_FIELDTYPES.includes(field.fieldtype) && hasScriptLinks(field)
+  if (!control && !enriched && !links) return null
   const { create, link, edit } = field
   return {
     component: markRaw(ScriptedField),

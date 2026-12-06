@@ -36,7 +36,9 @@ export function shownField(layoutField, context) {
 function isVisible(field, scriptHidden, doc) {
   if (scriptHidden !== undefined) return !scriptHidden
   const readOnly = field.read_only || field.fieldtype === 'Read Only'
+  // only a read-only field reads its value, so typing in one does not redecide every field
   const hideEmpty =
+    readOnly &&
     isNull(doc[field.fieldname]) &&
     Number(window.sysdefaults?.hide_empty_read_only_fields ?? 1)
   const shownValue =

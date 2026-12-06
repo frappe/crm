@@ -42,7 +42,6 @@ const root = ref(null)
 const label = shallowRef(null)
 let watcher = null
 onMounted(() => {
-  if (!props.enriched) return
   const find = () =>
     (label.value = root.value?.querySelector('[data-slot="label"]') ?? null)
   find()

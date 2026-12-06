@@ -7,7 +7,10 @@ import { rowOverrides } from './formLayout'
 
 /**
  * Whose record a CRM form draws and where its events go (see `CrmFormLayout`):
- * a grid row's (the grid's events and its column overrides), a dialog's own
+ * `document` (`doc`, `fieldPropertyOverrides`, `lockedFields`, `fieldHtmlMap`),
+ * `onChange`, `onButton`, `gridEvents`, `titles`, `record` (a saved record's
+ * address), `enriched`, and a row's `parent` and `readOnly`. It is a grid row's
+ * (the grid's events and its column overrides), a dialog's own
  * values (`context`, or a layout preview), or a record's (`useDocument`).
  */
 export function useFormSource(props) {
@@ -85,6 +88,7 @@ function gridRowSource(props) {
       typeof field.click === 'function'
         ? field.click(document.doc)
         : triggerButton(field.fieldname, document.doc),
+    parent: parentDoc,
     readOnly: () => Boolean(gridReadOnly?.value),
     gridEvents: noGridEvents(() => {}, document),
   }
