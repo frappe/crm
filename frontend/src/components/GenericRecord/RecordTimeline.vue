@@ -6,6 +6,7 @@
     >
       <ActivityTimeline
         data-record-scroll
+        class="pt-5"
         :style="bottomInset ? { paddingBottom: `${bottomInset}px` } : null"
         :activities="activities"
         :loading="loading"
