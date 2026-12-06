@@ -5,16 +5,27 @@ const ICONS = {
   Manual: 'lucide-user',
 }
 
-/** What set a record's communication status, for the SLA section's "Set by" row. */
+/** What set a record's communication status: "Customer emailed", "Rishi Jain called", "Rishi Jain, by hand". */
 export function describeStatusSource(source, userName) {
   if (!ICONS[source]) return null
-  return { label: getLabel(source, userName), icon: ICONS[source] }
+  return {
+    label: getLabel(source, userName),
+    icon: ICONS[source],
+    isByHand: source === 'Manual',
+    isCustomer: isCustomerMessage(source, userName),
+  }
+}
+
+/** An email or WhatsApp message with no CRM user behind it came from the customer. */
+export function isCustomerMessage(source, user) {
+  return ['Email', 'WhatsApp'].includes(source) && !user
 }
 
 function getLabel(source, userName) {
   if (source === 'Manual') return __('{0}, by hand', [userName])
-  const who = userName || (source === 'Call' ? __('CRM') : __('Customer'))
-  if (source === 'Email') return __('{0} by email', [who])
-  if (source === 'WhatsApp') return __('{0} by WhatsApp', [who])
-  return __('{0} by call', [who])
+  if (source === 'Call')
+    return userName ? __('{0} called', [userName]) : __('A call from CRM')
+  const who = userName || __('Customer')
+  if (source === 'Email') return __('{0} emailed', [who])
+  return __('{0} messaged on WhatsApp', [who])
 }

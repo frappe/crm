@@ -1,30 +1,35 @@
+import { describe, expect, it } from 'vitest'
 import { describeStatusSource } from '@/utils/statusSource'
 
 describe('describeStatusSource', () => {
   it('names the customer for a message they sent', () => {
     expect(describeStatusSource('Email', '')).toEqual({
-      label: 'Customer by email',
+      label: 'Customer emailed',
       icon: 'lucide-mail',
+      isByHand: false,
+      isCustomer: true,
     })
     expect(describeStatusSource('WhatsApp', '').label).toBe(
-      'Customer by WhatsApp',
+      'Customer messaged on WhatsApp',
     )
   })
 
   it('names the person for a reply or a call', () => {
-    expect(describeStatusSource('Email', 'Rishi Jain').label).toBe(
-      'Rishi Jain by email',
+    const email = describeStatusSource('Email', 'Rishi Jain')
+    expect(email.label).toBe('Rishi Jain emailed')
+    expect(email.isCustomer).toBe(false)
+    expect(describeStatusSource('Call', 'Rishi Jain').label).toBe(
+      'Rishi Jain called',
     )
-    expect(describeStatusSource('Call', 'Rishi Jain')).toEqual({
-      label: 'Rishi Jain by call',
-      icon: 'lucide-phone',
-    })
+    expect(describeStatusSource('Call', '').label).toBe('A call from CRM')
   })
 
   it('says when a person set it by hand', () => {
     expect(describeStatusSource('Manual', 'Rishi Jain')).toEqual({
       label: 'Rishi Jain, by hand',
       icon: 'lucide-user',
+      isByHand: true,
+      isCustomer: false,
     })
   })
 

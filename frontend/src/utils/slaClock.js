@@ -1,4 +1,7 @@
+import { isCustomerMessage } from '@/utils/statusSource'
+
 const MINUTE = 60 * 1000
+const START_TOLERANCE = 5 * MINUTE
 const DUE_STATUSES = ['First Response Due', 'Rolling Response Due']
 
 const parseServerDate = (value) => new Date(String(value).replace(' ', 'T'))
@@ -57,6 +60,24 @@ export function getSlaClock(doc, now = new Date(), parse = parseServerDate) {
       ? Math.floor(responseSeconds / 60)
       : minutesBetween(startAt, endAt)
   return { ...base, state: 'met', fraction, minutes }
+}
+
+/**
+ * What started the clock: 'Email' or 'WhatsApp' when the customer message that set the status did,
+ * else 'Message' (a rolling clock starts at the customer's message) or 'Created' (the record).
+ */
+export function getClockStart(doc, clock, parse = parseServerDate) {
+  const {
+    communication_status_source: source,
+    communication_status_set_by: user,
+    communication_status_set_on: setOn,
+  } = doc
+  const isStartMessage =
+    isCustomerMessage(source, user) &&
+    setOn &&
+    Math.abs(parse(setOn) - clock.startAt) <= START_TOLERANCE
+  if (isStartMessage) return source
+  return clock.isRolling ? 'Message' : 'Created'
 }
 
 /** "20m", "1h 50m", "1d 2h": the two largest units. */

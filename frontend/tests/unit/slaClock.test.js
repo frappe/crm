@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { getSlaClock, formatShortDuration } from '@/utils/slaClock'
+import {
+  getSlaClock,
+  getClockStart,
+  formatShortDuration,
+} from '@/utils/slaClock'
 
 const at = (time) => new Date(`2026-12-07T${time}:00`)
 const firstResponse = {
@@ -93,6 +97,45 @@ describe('getSlaClock', () => {
 
   it('has no clock without a deadline', () => {
     expect(getSlaClock({ sla_status: 'First Response Due' })).toBeNull()
+  })
+})
+
+describe('getClockStart', () => {
+  const customerEmail = {
+    ...firstResponse,
+    communication_status_source: 'Email',
+    communication_status_set_on: '2026-12-07 09:01:00',
+  }
+
+  it('names the customer message that started the clock', () => {
+    const clock = getSlaClock(customerEmail, at('09:30'))
+    expect(getClockStart(customerEmail, clock)).toBe('Email')
+  })
+
+  it('falls back to the record when the message came later', () => {
+    const doc = {
+      ...customerEmail,
+      communication_status_set_on: '2026-12-07 10:00:00',
+    }
+    expect(getClockStart(doc, getSlaClock(doc, at('10:30')))).toBe('Created')
+  })
+
+  it('does not credit the customer with our reply', () => {
+    const doc = { ...customerEmail, communication_status_set_by: 'rishi@x.com' }
+    expect(getClockStart(doc, getSlaClock(doc, at('09:30')))).toBe('Created')
+  })
+
+  it('says a customer message started a rolling clock', () => {
+    const doc = {
+      sla_status: 'Rolling Response Due',
+      sla_creation: '2026-12-07 08:00:00',
+      first_responded_on: '2026-12-07 08:20:00',
+      last_responded_on: '2026-12-07 08:20:00',
+      last_inbound_at: '2026-12-07 10:00:00',
+      response_by: '2026-12-07 12:00:00',
+      communication_status_source: 'Call',
+    }
+    expect(getClockStart(doc, getSlaClock(doc, at('11:00')))).toBe('Message')
   })
 })
 
