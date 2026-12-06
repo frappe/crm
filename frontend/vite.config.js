@@ -5,7 +5,10 @@ import path from 'path'
 import { VitePWA } from 'vite-plugin-pwa'
 import frappeui from 'frappe-ui/vite'
 import { whatsappUISource } from './whatsapp-ui.js'
-import { frameworkUIExportAliases } from './framework-ui.js'
+import {
+  absentCodePackAliases,
+  frameworkUIExportAliases,
+} from './framework-ui.js'
 
 // https://vitejs.dev/config/
 export default defineConfig(() => {
@@ -62,6 +65,7 @@ export default defineConfig(() => {
         { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
         // ahead of '@framework/ui': the exact subpaths its package.json exports
         ...frameworkUIExportAliases(),
+        ...absentCodePackAliases(),
         // ahead of '@framework/ui': the island lives outside ui/src
         {
           find: '@framework/ui/island',
@@ -124,6 +128,14 @@ export default defineConfig(() => {
         '@codemirror/commands',
         '@codemirror/language',
         '@codemirror/search',
+        // the kit's Code field: JSON lint and the JSON and Markdown grammars
+        '@codemirror/lang-json',
+        '@codemirror/lang-markdown',
+        '@codemirror/lint',
+        // the grammars' parser and tags: a nested copy breaks highlighting ("tags is not iterable")
+        '@lezer/common',
+        '@lezer/highlight',
+        '@lezer/lr',
         'marked',
         // the kit's Text Editor read view highlights code blocks with it (lazy)
         'lowlight',

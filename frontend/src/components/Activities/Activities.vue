@@ -507,7 +507,6 @@
       class="flex h-full min-h-0 flex-col overflow-hidden px-3 sm:px-10"
     >
       <DataFields
-        v-model:fieldLayoutTabIndex="fieldLayoutTabIndex"
         v-model:fieldLayoutTabName="fieldLayoutTabName"
         :doctype="doctype"
         :docname="docname"
@@ -697,7 +696,6 @@ const doc = computed(() => _document.doc || {})
 const reload_email = ref(false)
 const modalRef = ref(null)
 const showFilesUploader = ref(false)
-const fieldLayoutTabIndex = ref(0)
 const fieldLayoutTabName = ref('')
 
 const currentTab = computed(

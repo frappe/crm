@@ -1,22 +1,28 @@
 <!-- CRM's Link with groups, for a Link whose options CRM orders, such as a Deal's contact: the
-     organization's contacts first ("Contacts at <organization>"). The kit's Link has no groups. -->
+     organization's contacts first ("Contacts at <organization>"). The kit's Link has no groups.
+     In a panel row the row draws the label and the box; in a form it draws its own label. -->
 <template>
-  <Link
-    class="grouped-link select-text"
-    :value="title"
-    :doctype="field.options"
-    :filters="field.filters"
-    :grouping="grouping"
-    :placeholder="field.placeholder"
-    :disabled="field.readOnly"
-    :onCreate="createRecord ? create : undefined"
-    @change="pick"
-  />
+  <div :class="panel ? 'contents' : 'space-y-1.5'">
+    <FormLabel v-if="!panel" :label="field.label" :required="field.reqd" />
+    <Link
+      class="select-text"
+      :class="{ 'grouped-link': panel }"
+      :value="title"
+      :doctype="field.options"
+      :filters="field.filters"
+      :grouping="grouping"
+      :placeholder="field.placeholder"
+      :disabled="field.readOnly"
+      :onCreate="createRecord ? create : undefined"
+      @change="pick"
+    />
+  </div>
 </template>
 
 <script setup>
 import Link from '@/components/Controls/Link.vue'
 import { CreateRecordKey, LinkTitlesKey } from '@framework/ui/FormLayout'
+import { FormLabel } from 'frappe-ui'
 import { computed, inject } from 'vue'
 
 const props = defineProps({

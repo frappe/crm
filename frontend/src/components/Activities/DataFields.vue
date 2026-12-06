@@ -50,7 +50,6 @@
       >
         <FieldLayout
           v-if="tabs.data"
-          v-model:tabIndex="fieldLayoutTabIndex"
           v-model:tabName="fieldLayoutTabName"
           :tabs="tabs.data"
           :data="document.doc"
@@ -94,10 +93,6 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['beforeSave', 'afterSave'])
-const fieldLayoutTabIndex = defineModel('fieldLayoutTabIndex', {
-  type: Number,
-  default: 0,
-})
 const fieldLayoutTabName = defineModel('fieldLayoutTabName', {
   type: String,
   default: '',
