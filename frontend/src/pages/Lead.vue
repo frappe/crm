@@ -253,6 +253,7 @@ import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
 import { useScriptsReady } from '@/composables/useScriptsReady'
 import { mergeFormTabs, composerTab } from '@/utils/formTabs'
+import { showActivitiesTab } from '@/utils/activitiesTab'
 import { orderByName } from '@/utils/pageExtensions'
 import { getSidePanelQuickActions } from '@/utils/sidePanelQuickActions'
 import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
@@ -273,7 +274,7 @@ import {
   usePageMeta,
   toast,
 } from 'frappe-ui'
-import { ref, computed, watch, nextTick, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
 import { useStorage } from '@vueuse/core'
@@ -443,6 +444,7 @@ function paletteContext() {
     group: 'Lead',
     assignees,
     tabs,
+    activeTab,
     changeTabTo,
     activities: () => activities.value,
     hasEmail: () => Boolean(doc.value?.email),
@@ -705,10 +707,14 @@ function deleteLead() {
 
 const emailTab = computed(() => composerTab(tabs.value, activeTab.value))
 
-function openEmailBox() {
+async function openEmailBox() {
   if (!emailTab.value) return
-  changeTabTo(emailTab.value)
-  nextTick(() => activities.value?.emailBox?.openEmailBox())
+  const shown = await showActivitiesTab(
+    () => activities.value,
+    activeTab,
+    emailTab.value,
+  )
+  shown?.emailBox?.openEmailBox()
 }
 
 function statusLabel(status) {

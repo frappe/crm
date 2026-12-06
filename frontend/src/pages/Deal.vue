@@ -292,6 +292,7 @@ import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
 import { useScriptsReady } from '@/composables/useScriptsReady'
 import { mergeFormTabs, composerTab } from '@/utils/formTabs'
+import { showActivitiesTab } from '@/utils/activitiesTab'
 import { orderByName } from '@/utils/pageExtensions'
 import { getSidePanelQuickActions } from '@/utils/sidePanelQuickActions'
 import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
@@ -501,6 +502,7 @@ function paletteContext() {
     group: 'Deal',
     assignees,
     tabs,
+    activeTab,
     changeTabTo,
     activities: () => activities.value,
     hasEmail: () => Boolean(doc.value?.email),
@@ -939,10 +941,14 @@ const activities = ref(null)
 const emailTab = computed(() => composerTab(tabs.value, activeTab.value))
 
 // `to` replaces the recipients, as when a contact's email is sent from the panel
-function openEmailBox(to) {
+async function openEmailBox(to) {
   if (!emailTab.value) return
-  changeTabTo(emailTab.value)
-  nextTick(() => activities.value?.emailBox?.openEmailBox(to))
+  const shown = await showActivitiesTab(
+    () => activities.value,
+    activeTab,
+    emailTab.value,
+  )
+  shown?.emailBox?.openEmailBox(to)
 }
 
 function statusLabel(status) {
