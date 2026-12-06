@@ -295,7 +295,9 @@ describe('page script field properties on the side panel', () => {
     expect(row('next_step').textContent).toContain(
       'Checked Call back after Email them',
     )
-    expect(row('next_step').hasAttribute('data-error')).toBe(true)
+    expect(
+      row('next_step').querySelector('.field-box[data-error]'),
+    ).toBeTruthy()
     expect(saved).toHaveBeenCalled()
   })
 
