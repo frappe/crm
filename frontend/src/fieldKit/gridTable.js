@@ -37,8 +37,9 @@ export function toTableNode(node, context) {
   const columns = gridColumns(context.childFields, context.gridView).map(
     (field) => columnNode(field, table, { ...context, locked }),
   )
+  // `editableGrid` is for the kit's row-click dialog (frappe/crm#3881); until then the cells read
   const patched = applyColumnPatches(
-    { ...node, childFields: columns },
+    { ...node, childFields: columns, editableGrid: context.editable },
     scriptColumnPatches(context.overrides, table),
   )
   if (!context.editable) patched.childFields = patched.childFields.map(reads)
