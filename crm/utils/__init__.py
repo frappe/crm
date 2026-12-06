@@ -361,6 +361,8 @@ def _record_email_interaction(doc: Communication):
 		direction,
 		doc.communication_date or doc.creation,
 		_email_reply(doc) if direction == "Inbound" else None,
+		status_source="Email",
+		user=doc.owner,
 	)
 
 

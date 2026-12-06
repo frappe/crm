@@ -19,6 +19,7 @@ from crm.api.whatsapp import guard_doc_recipient_change
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
 from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import add_status_change_log
 from crm.fcrm.doctype.utils import add_or_remove_lost_reason_section_in_sidepanel
+from crm.integrations.sla import STATUS_SOURCE_FIELDS, set_status_source_by_hand
 
 
 class CRMDeal(Document):
@@ -41,6 +42,9 @@ class CRMDeal(Document):
 		awaiting_reply_since: DF.Datetime | None
 		closed_date: DF.Date | None
 		communication_status: DF.Link | None
+		communication_status_set_by: DF.Link | None
+		communication_status_set_on: DF.Datetime | None
+		communication_status_source: DF.Literal["", "Email", "WhatsApp", "Call", "Manual"]
 		contact: DF.Link | None
 		contacts: DF.Table[CRMContacts]
 		currency: DF.Link | None
@@ -90,7 +94,10 @@ class CRMDeal(Document):
 	# end: auto-generated types
 
 	# SLA rows replace the SLA field changes; `lead` shows as the lead's rows
-	timeline_config: ClassVar[dict] = {"hide": ["view"], "hide_fields": [*SLA_TRACKING_FIELDS, "lead"]}
+	timeline_config: ClassVar[dict] = {
+		"hide": ["view"],
+		"hide_fields": [*SLA_TRACKING_FIELDS, *STATUS_SOURCE_FIELDS, "lead"],
+	}
 
 	def get_additional_activities(self) -> list[dict]:
 		"""The deal's calls, notes, tasks and SLA events, then the timeline of the lead it came from."""
@@ -115,6 +122,7 @@ class CRMDeal(Document):
 		self.set_primary_contact()
 		self.set_primary_email_mobile_no()
 		guard_doc_recipient_change(self)
+		set_status_source_by_hand(self)
 		if not self.is_new() and self.has_value_changed("deal_owner") and self.deal_owner:
 			self.share_with_agent(self.deal_owner)
 			self.assign_agent(self.deal_owner)

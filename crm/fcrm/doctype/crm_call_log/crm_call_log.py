@@ -58,7 +58,7 @@ class CRMCallLog(Document):
 		if self.type == "Outgoing" and self.status == "Completed":
 			at = self.end_time or self.start_time or self.creation
 			for doctype, docname in self.get_crm_references().items():
-				record(doctype, docname, "Outbound", at, update_status=False)
+				record(doctype, docname, "Outbound", at)
 
 	@staticmethod
 	def default_list_data():

@@ -17,10 +17,13 @@ def record(
 	direction: str,
 	at=None,
 	reply: Reply | None = None,
-	update_status: bool = True,
+	*,
+	status_source: str | None = None,
+	user: str | None = None,
 ):
-	"""Record a message or call on a lead or deal. `update_status=False` for calls: only a verified
-	call counts as a reply (`crm.integrations.sla.record_call_response`)."""
+	"""Record a message or call on a lead or deal. A `status_source` (Email, WhatsApp) sets the
+	status, by `user` when we sent it. Calls pass none: only a verified call counts as a reply
+	(`crm.integrations.sla.record_call_response`)."""
 	if doctype not in ("CRM Lead", "CRM Deal") or direction not in DIRECTION_FIELDS:
 		return
 
@@ -34,14 +37,16 @@ def record(
 			doctype, docname = "CRM Deal", deal
 			newer = _set_if_newer(doctype, docname, field, at)
 
-	if newer and update_status:
-		update_communication_status(doctype, docname, direction, at)
+	if newer and status_source:
+		update_communication_status(doctype, docname, direction, at, status_source, user)
 
 	if reply and newer and direction == "Inbound":
 		alert_assignees(doctype, docname, reply)
 
 
-def update_communication_status(doctype: str, docname: str, direction: str, at):
+def update_communication_status(
+	doctype: str, docname: str, direction: str, at, source: str, user: str | None = None
+):
 	"""Follow the latest message only: an older one synced late does not change the status."""
 	setting, status = DIRECTION_STATUS[direction]
 	if not frappe.db.get_single_value("FCRM Settings", setting):
@@ -49,7 +54,7 @@ def update_communication_status(doctype: str, docname: str, direction: str, at):
 	last = frappe.db.get_value(doctype, docname, list(DIRECTION_FIELDS.values()))
 	if max(get_datetime(value) for value in last if value) > at:
 		return
-	set_communication_status(doctype, docname, status)
+	set_communication_status(doctype, docname, status, source, user if direction == "Outbound" else None, at)
 
 
 def get_latest_deal(lead: str) -> str | None:

@@ -10,6 +10,7 @@ from frappe.utils import get_datetime
 
 from crm.fcrm.doctype.crm_call_log.crm_call_log import parse_call_log
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_permlevel_access
+from crm.integrations.sla import STATUS_SOURCE_FIELDS
 
 
 @frappe.whitelist()
@@ -37,6 +38,7 @@ def get_deal_activities(name: str):
 		"sla",
 		"first_response_time",
 		"first_responded_on",
+		*STATUS_SOURCE_FIELDS,
 	]
 
 	doc = frappe.db.get_values("CRM Deal", name, ["creation", "owner", "lead"])[0]
@@ -156,6 +158,7 @@ def get_lead_activities(name: str):
 		"sla",
 		"first_response_time",
 		"first_responded_on",
+		*STATUS_SOURCE_FIELDS,
 	]
 
 	doc = frappe.db.get_values("CRM Lead", name, ["creation", "owner"])[0]

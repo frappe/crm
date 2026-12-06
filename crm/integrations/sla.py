@@ -4,11 +4,17 @@ from dataclasses import dataclass
 from datetime import datetime
 
 import frappe
-from frappe.utils import cint, get_datetime
+from frappe.model.document import Document
+from frappe.utils import cint, get_datetime, now_datetime
 
 from crm.utils import normalize_phone
 
 RETRY_DELAYS = (2, 4, 8)
+STATUS_SOURCE_FIELDS = (
+	"communication_status_source",
+	"communication_status_set_by",
+	"communication_status_set_on",
+)
 
 
 @dataclass(frozen=True)
@@ -28,24 +34,25 @@ def record_call_response(call: VerifiedCall) -> list[str]:
 		return []
 
 	target = normalize_phone(call.to)
-	references = frappe.get_doc("CRM Call Log", call.call_log).get_crm_references()
+	call_log = frappe.get_doc("CRM Call Log", call.call_log)
+	references = call_log.get_crm_references()
 	credited = []
 	for doctype, docname in references.items():
 		if not frappe.db.get_value(doctype, docname, "sla") or target not in record_phones(doctype, docname):
 			continue
 		if record_response(doctype, docname, call.answered_at):
 			credited.append(docname)
-		mark_replied_by_call(doctype, docname, call.answered_at)
+		mark_replied_by_call(doctype, docname, call.answered_at, call_log.caller)
 	return credited
 
 
-def mark_replied_by_call(doctype: str, docname: str, answered_at: datetime):
+def mark_replied_by_call(doctype: str, docname: str, answered_at: datetime, caller: str | None):
 	"""A verified call is a reply, unless the customer wrote again after it."""
 	if not frappe.db.get_single_value("FCRM Settings", "auto_mark_replied_on_response"):
 		return
 	last_inbound_at = frappe.db.get_value(doctype, docname, "last_inbound_at")
 	if not last_inbound_at or get_datetime(last_inbound_at) <= get_datetime(answered_at):
-		set_communication_status(doctype, docname, "Replied")
+		set_communication_status(doctype, docname, "Replied", "Call", caller, answered_at)
 
 
 def fetch_with_retries(fetch: Callable, errors: tuple[type[Exception], ...], error_title: str):
@@ -97,13 +104,23 @@ def record_response(doctype: str, docname: str, at: datetime) -> bool:
 	return frappe.get_doc("CRM Service Level Agreement", doc.sla).record_response(doc, at)
 
 
-def set_communication_status(doctype: str, docname: str, status: str):
-	"""Set the status outside a save, as an email or a call does; the SLA follows it as on a save."""
+def set_communication_status(
+	doctype: str, docname: str, status: str, source: str, user: str | None = None, at: datetime | None = None
+):
+	"""Set the status outside a save, as an email or a call does; the SLA follows it as on a save.
+	`source` (Email, WhatsApp or Call), `user` and `at` say what set it; they change on a repeat too."""
+	values = dict(zip(STATUS_SOURCE_FIELDS, (source, user, at or now_datetime()), strict=True))
 	sla, current = frappe.db.get_value(doctype, docname, ["sla", "communication_status"])
-	if current == status:
+	if current != status and sla:
+		doc = frappe.get_doc(doctype, docname)
+		frappe.get_doc("CRM Service Level Agreement", sla).apply_communication_status(doc, status)
+	elif current != status:
+		values["communication_status"] = status
+	frappe.db.set_value(doctype, docname, values, update_modified=False)
+
+
+def set_status_source_by_hand(doc: Document):
+	"""A save that changes the status is a change by hand: a person picked it."""
+	if doc.is_new() or not doc.has_value_changed("communication_status"):
 		return
-	if not sla:
-		frappe.db.set_value(doctype, docname, "communication_status", status, update_modified=False)
-		return
-	doc = frappe.get_doc(doctype, docname)
-	frappe.get_doc("CRM Service Level Agreement", sla).apply_communication_status(doc, status)
+	doc.update(dict(zip(STATUS_SOURCE_FIELDS, ("Manual", frappe.session.user, now_datetime()), strict=True)))

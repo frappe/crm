@@ -46,6 +46,15 @@ class TestSLACallResponse(IntegrationTestCase):
 		)
 		self.assertEqual(saved.communication_status, "Replied")
 		self.assertEqual(saved.sla_status, "Fulfilled")
+		source = frappe.db.get_value(
+			"CRM Lead",
+			lead.name,
+			["communication_status_source", "communication_status_set_by", "communication_status_set_on"],
+			as_dict=True,
+		)
+		self.assertEqual(source.communication_status_source, "Call")
+		self.assertEqual(source.communication_status_set_by, "Administrator")
+		self.assertEqual(get_datetime(source.communication_status_set_on), ANSWERED_AT)
 
 	def test_call_before_the_customer_wrote_again_keeps_status(self):
 		lead = make_lead(self.lead_sla, LEAD_NUMBER)
@@ -156,6 +165,7 @@ def make_call(links, **overrides):
 			"from": AGENT_NUMBER,
 			"to": LEAD_NUMBER,
 			"telephony_medium": "Twilio",
+			"caller": "Administrator",
 			"links": [{"link_doctype": doc.doctype, "link_name": doc.name} for doc in links],
 		}
 	).insert(ignore_permissions=True)

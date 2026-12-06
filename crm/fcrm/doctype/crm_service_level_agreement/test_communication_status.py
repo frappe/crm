@@ -67,9 +67,9 @@ class TestCommunicationStatus(IntegrationTestCase):
 	def test_older_message_synced_late_keeps_status(self):
 		lead = create_lead(create_sla())
 		now = now_datetime()
-		record("CRM Lead", lead.name, "Outbound", now)
+		record("CRM Lead", lead.name, "Outbound", now, status_source="Email")
 
-		record("CRM Lead", lead.name, "Inbound", add_to_date(now, minutes=-5))
+		record("CRM Lead", lead.name, "Inbound", add_to_date(now, minutes=-5), status_source="Email")
 
 		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "communication_status"), "Replied")
 
@@ -91,6 +91,60 @@ class TestCommunicationStatus(IntegrationTestCase):
 
 		self.assertEqual(get_sla_fields(lead).communication_status, "Open")
 		self.assertEqual(get_sla_fields(lead).sla_status, "First Response Due")
+
+	def test_sent_email_records_who_set_the_status(self):
+		lead = create_lead(create_sla())
+
+		send_email(lead, "Sent")
+
+		source = get_status_source(lead)
+		self.assertEqual(source.communication_status_source, "Email")
+		self.assertEqual(source.communication_status_set_by, frappe.session.user)
+		self.assertIsNotNone(source.communication_status_set_on)
+
+	def test_received_email_records_no_user(self):
+		lead = create_lead(create_sla())
+		send_email(lead, "Sent")
+
+		send_email(lead, "Received")
+
+		source = get_status_source(lead)
+		self.assertEqual(source.communication_status_source, "Email")
+		self.assertIsNone(source.communication_status_set_by)
+
+	def test_source_is_recorded_without_an_sla(self):
+		lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "No SLA Lead", "communication_status": "Open"}
+		).insert()
+
+		record("CRM Lead", lead.name, "Outbound", status_source="WhatsApp", user="Administrator")
+
+		source = get_status_source(lead)
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "communication_status"), "Replied")
+		self.assertEqual(source.communication_status_source, "WhatsApp")
+		self.assertEqual(source.communication_status_set_by, "Administrator")
+
+	def test_hand_change_records_manual(self):
+		lead = create_lead(create_sla())
+		send_email(lead, "Sent")
+		lead.reload()
+
+		lead.communication_status = "Open"
+		lead.save()
+
+		source = get_status_source(lead)
+		self.assertEqual(source.communication_status_source, "Manual")
+		self.assertEqual(source.communication_status_set_by, frappe.session.user)
+
+	def test_save_without_a_status_change_keeps_the_source(self):
+		lead = create_lead(create_sla())
+		send_email(lead, "Sent")
+		lead.reload()
+
+		lead.first_name = "Renamed Lead"
+		lead.save()
+
+		self.assertEqual(get_status_source(lead).communication_status_source, "Email")
 
 
 def create_sla(apply_on="CRM Lead", rolling_responses=0):
@@ -140,5 +194,14 @@ def get_sla_fields(doc):
 		doc.doctype,
 		doc.name,
 		["communication_status", "first_responded_on", "sla_status"],
+		as_dict=True,
+	)
+
+
+def get_status_source(doc):
+	return frappe.db.get_value(
+		doc.doctype,
+		doc.name,
+		["communication_status_source", "communication_status_set_by", "communication_status_set_on"],
 		as_dict=True,
 	)

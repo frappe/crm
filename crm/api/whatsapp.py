@@ -200,6 +200,8 @@ def record_interaction(doc, method=None):
 		INTERACTION_DIRECTIONS.get(doc.direction),
 		doc.creation,
 		_whatsapp_reply(doc) if doc.direction == "Incoming" else None,
+		status_source="WhatsApp",
+		user=doc.owner,
 	)
 
 
