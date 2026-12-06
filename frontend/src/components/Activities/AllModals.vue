@@ -7,6 +7,7 @@ import { useTelemetry } from '@framework/ui/telemetry'
 import { useCrmOnboarding } from '@/composables/onboarding'
 import { call } from 'frappe-ui'
 import { useRoute, useRouter } from 'vue-router'
+import { withHash } from '@/utils/activityHash'
 
 const props = defineProps({
   doctype: { type: String, default: '' },
@@ -122,7 +123,7 @@ function redirect(tabName) {
   if (route.name == 'Lead' || route.name == 'Deal') {
     let hash = '#' + tabName
     if (route.hash != hash) {
-      router.push({ ...route, hash })
+      router.push(withHash(route, hash))
     }
   }
 }

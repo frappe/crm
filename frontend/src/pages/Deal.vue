@@ -381,6 +381,15 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
+<<<<<<< HEAD
+=======
+import { useScriptsReady } from '@/composables/useScriptsReady'
+import { mergeFormTabs, composerTab } from '@/utils/formTabs'
+import { showActivitiesTab } from '@/utils/activitiesTab'
+import { orderByName } from '@/utils/pageExtensions'
+import { getSidePanelQuickActions } from '@/utils/sidePanelQuickActions'
+import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
+>>>>>>> 2fc2f61 (fix(activities): Send an Email from another tab opens the composer (#3875))
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { canViewQuotations } from '@/composables/erpnext'
 import { callEnabled } from '@/composables/telephony'
@@ -591,6 +600,7 @@ function paletteContext() {
     group: 'Deal',
     assignees,
     tabs,
+    activeTab,
     changeTabTo,
     activities: () => activities.value,
     hasEmail: () => Boolean(doc.value?.email),
@@ -993,11 +1003,25 @@ function deleteDeal() {
 
 const activities = ref(null)
 
+<<<<<<< HEAD
 function openEmailBox() {
   if (!['emails', 'comments', 'activities'].includes(activeTab.value)) {
     activities.value.changeTabTo('emails')
   }
   nextTick(() => activities.value.emailBox?.openEmailBox())
+=======
+const emailTab = computed(() => composerTab(tabs.value, activeTab.value))
+
+// `to` replaces the recipients, as when a contact's email is sent from the panel
+async function openEmailBox(to) {
+  if (!emailTab.value) return
+  const shown = await showActivitiesTab(
+    () => activities.value,
+    activeTab,
+    emailTab.value,
+  )
+  shown?.emailBox?.openEmailBox(to)
+>>>>>>> 2fc2f61 (fix(activities): Send an Email from another tab opens the composer (#3875))
 }
 
 function statusLabel(status) {
