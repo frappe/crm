@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Frappe CRM VERSION\n"
 "Report-Msgid-Bugs-To: shariq@frappe.io\n"
-"POT-Creation-Date: 2026-11-22 17:17+0000\n"
-"PO-Revision-Date: 2026-11-22 17:17+0000\n"
+"POT-Creation-Date: 2026-12-06 18:05+0000\n"
+"PO-Revision-Date: 2026-12-06 18:05+0000\n"
 "Last-Translator: shariq@frappe.io\n"
 "Language-Team: shariq@frappe.io\n"
 "MIME-Version: 1.0\n"
@@ -169,6 +169,12 @@ msgstr ""
 
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.py:49
 msgid "A lead sync source is already enabled for this Facebook Lead Form!"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:131
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:102
+#, python-brace-format
+msgid "A rule for {0} already exists"
 msgstr ""
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1092
@@ -964,6 +970,10 @@ msgstr ""
 
 #: frontend/src/components/Controls/GridFieldsEditorModal.vue:189
 msgid "At least one field is required"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:135
+msgid "At least one keyword is required"
 msgstr ""
 
 #: frontend/src/components/Settings/Sla/utils.js:116
@@ -2322,6 +2332,14 @@ msgstr ""
 msgid "Core"
 msgstr ""
 
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:65
+msgid "Could not add industry rule"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:39
+msgid "Could not add social rule"
+msgstr ""
+
 #: frontend/src/components/Setup/SetupEmail.vue:237
 msgid "Could not connect: check your credentials"
 msgstr ""
@@ -2337,6 +2355,14 @@ msgstr ""
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:158
 #, python-brace-format
 msgid "Could not create the Frappe CRM custom fields on {0} automatically. If it is running the latest ERPNext, enable <b>Frappe CRM Data Synchronization</b> in its CRM Settings, Otherwise check the Error Log."
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:67
+msgid "Could not delete industry rule"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:41
+msgid "Could not delete social rule"
 msgstr ""
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:367
@@ -2379,8 +2405,16 @@ msgstr ""
 msgid "Could not save automation"
 msgstr ""
 
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:66
+msgid "Could not save industry rule"
+msgstr ""
+
 #: frontend/src/components/Settings/Enrichment/EnrichmentSettings.vue:199
 msgid "Could not save settings"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:40
+msgid "Could not save social rule"
 msgstr ""
 
 #: frontend/src/components/Setup/SetupTelemetryConsent.vue:44
@@ -2419,6 +2453,10 @@ msgstr ""
 
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:477
 msgid "Could not update report to"
+msgstr ""
+
+#: frontend/src/stores/availability.ts:100
+msgid "Could not update your status"
 msgstr ""
 
 #: frontend/src/components/Setup/SetupImportUpload.vue:118
@@ -2724,7 +2762,7 @@ msgstr ""
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:52
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:60
 #: frontend/src/components/Telephony/ExotelCallUI.vue:197
-#: frontend/src/pages/Tasks.vue:131
+#: frontend/src/composables/noteView.ts:35 frontend/src/pages/Tasks.vue:131
 msgid "Deal"
 msgstr ""
 
@@ -3558,6 +3596,18 @@ msgstr ""
 
 #: frontend/src/components/Setup/SetupEmail.vue:52
 msgid "Email address"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:67
+msgid "Email address added"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:98
+msgid "Email address removed"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:88
+msgid "Email address updated"
 msgstr ""
 
 #: frontend/src/components/Controls/EmailMultiSelect.vue:256
@@ -5010,6 +5060,10 @@ msgstr ""
 msgid "Industry Confidence"
 msgstr ""
 
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:129
+msgid "Industry is required"
+msgstr ""
+
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:109
 msgid "Industry rules"
 msgstr ""
@@ -5512,7 +5566,7 @@ msgstr ""
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:76
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:56
 #: frontend/src/components/Telephony/ExotelCallUI.vue:197
-#: frontend/src/pages/Tasks.vue:132
+#: frontend/src/composables/noteView.ts:29 frontend/src/pages/Tasks.vue:132
 msgid "Lead"
 msgstr ""
 
@@ -6112,10 +6166,22 @@ msgstr ""
 msgid "Mobile Number Missing"
 msgstr ""
 
+#: frontend/src/composables/useContactFields.ts:68
+msgid "Mobile number added"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:99
+msgid "Mobile number removed"
+msgstr ""
+
 #: frontend/src/components/Modals/ContactModal.vue:121
 #: frontend/src/components/Modals/DealModal.vue:208
 #: frontend/src/components/Modals/LeadModal.vue:151
 msgid "Mobile number should be a number"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:89
+msgid "Mobile number updated"
 msgstr ""
 
 #. Option for the 'Weekly Off' (Select) field in DocType 'CRM Holiday List'
@@ -7242,6 +7308,10 @@ msgstr ""
 msgid "Pattern"
 msgstr ""
 
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:108
+msgid "Pattern is required"
+msgstr ""
+
 #. Label of the patterns_section (Section Break) field in DocType 'CRM
 #. Enrichment Rule'
 #. Label of the patterns (Table) field in DocType 'CRM Enrichment Rule'
@@ -7405,6 +7475,10 @@ msgstr ""
 msgid "Platform"
 msgstr ""
 
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:100
+msgid "Platform is required"
+msgstr ""
+
 #: frontend/src/components/Activities/AudioPlayer.vue:171
 msgid "Playback Speed"
 msgstr ""
@@ -7419,6 +7493,14 @@ msgstr ""
 
 #: frontend/src/components/FilesUploader/FilesUploader.vue:155
 msgid "Please enter a valid URL"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:104
+msgid "Please enter a valid email address"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:107
+msgid "Please enter a valid phone number"
 msgstr ""
 
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:239
@@ -7529,9 +7611,17 @@ msgstr ""
 msgid "Primary email"
 msgstr ""
 
+#: frontend/src/composables/useContactFields.ts:52
+msgid "Primary email address updated"
+msgstr ""
+
 #. Label of the mobile_no (Data) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:151
 msgid "Primary mobile no"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:53
+msgid "Primary mobile number updated"
 msgstr ""
 
 #. Label of the phone (Data) field in DocType 'CRM Deal'
@@ -9442,6 +9532,11 @@ msgstr ""
 msgid "Status is required"
 msgstr ""
 
+#: frontend/src/stores/availability.ts:97
+#, python-brace-format
+msgid "Status set to {0}"
+msgstr ""
+
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationInspector.vue:155
 msgid "Step"
 msgstr ""
@@ -10994,6 +11089,11 @@ msgstr ""
 msgid "Your site will be deleted on {0}. Choose a plan to keep it."
 msgstr ""
 
+#: frontend/src/stores/availability.ts:129
+#, python-brace-format
+msgid "Your status was changed to {0}"
+msgstr ""
+
 #: frontend/src/utils/trialCard.js:8
 #, python-brace-format
 msgid "Your trial ends in {0} days"
@@ -11798,6 +11898,11 @@ msgstr ""
 #: crm/fcrm/doctype/crm_lead/crm_lead.py:167
 #, python-brace-format
 msgid "{0} {1} already exists"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useEnrichmentRules.ts:192
+#, python-brace-format
+msgid "{0}. Save to try deleting it again."
 msgstr ""
 
 #: frontend/src/utils/scriptHelpers.js:43
