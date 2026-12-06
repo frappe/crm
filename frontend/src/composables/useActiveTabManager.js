@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { parseActivityHash } from '@/utils/activityHash'
+import { parseActivityHash, withHash } from '@/utils/activityHash'
 import { isLayerHash } from '@/utils/layerHash'
 
 /**
@@ -34,7 +34,7 @@ export function useActiveTabManager(tabs, lastTab) {
       // Settings or Search holds the hash while open; the tab shows from lastTab
       if (isLayerHash(route.hash)) return
       pickedTab.value = tab
-      router.replace({ ...route, hash: '#' + tab })
+      router.replace(withHash(route, '#' + tab))
     },
   })
 

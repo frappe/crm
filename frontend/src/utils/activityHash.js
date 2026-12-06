@@ -13,3 +13,10 @@ export function activityHashFor(hit) {
     ? `#notes/${hit.hash}`
     : `#${hit.hash}`
 }
+
+// The current page at `hash`. A spread route passes both its name and its
+// path; vue-router then fills the path from the decoded params, so a record
+// named "Grace PR2" got a new path, and the page key, which remounted the page.
+export function withHash(route, hash) {
+  return { path: route.path, query: route.query, hash }
+}
