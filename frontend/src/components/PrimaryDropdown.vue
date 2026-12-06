@@ -63,7 +63,7 @@
       </div>
     </BottomSheet>
   </template>
-  <Popover v-else bare>
+  <Popover v-else v-model:open="popoverOpen" bare>
     <template #trigger="{ open }">
       <ReuseTrigger :open="open" />
     </template>
@@ -92,12 +92,15 @@ const props = defineProps({
   validate: { type: Function, default: null },
   onCreate: { type: Function, default: null },
   label: { type: String, default: '' },
+  /** Opens the list as it mounts, as a side panel row opened by a click does. */
+  defaultOpen: { type: Boolean, default: false },
 })
 
 const [DefineTrigger, ReuseTrigger] = createReusableTemplate()
 const [DefineOptions, ReuseOptions] = createReusableTemplate()
 
-const sheetOpen = ref(false)
+const sheetOpen = ref(props.defaultOpen)
+const popoverOpen = ref(props.defaultOpen)
 useBackClose(
   () => sheetOpen.value,
   () => (sheetOpen.value = false),

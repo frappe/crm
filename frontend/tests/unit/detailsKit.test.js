@@ -177,7 +177,11 @@ const doctypesMeta = vi.hoisted(() => {
   }
   return new Proxy(metas, {
     get: (all, name) =>
-      all[String(name).startsWith('GR Record') ? 'GR Record' : name],
+      all[
+        String(name).startsWith('GR Record') || name === 'CRM Deal'
+          ? 'GR Record'
+          : name
+      ],
   })
 })
 vi.mock('@/stores/meta', () => ({
@@ -203,9 +207,8 @@ let opened = 0
 let app
 let host
 
-// opens a record of a new 'GR Record <n>' doctype with a page script, and mounts `render`
-async function openRecord(source, render) {
-  const doctype = `GR Record ${++opened}`
+// opens a record of a new 'GR Record <n>' doctype (or of `doctype`) with a page script, and mounts `render`
+async function openRecord(source, render, doctype = `GR Record ${++opened}`) {
   const record = useDocument(doctype, 'GR-1')
   listResources[`${doctype}:Form`].onSuccess(
     source
@@ -550,6 +553,50 @@ describe('Links in dialogs', () => {
       }),
     )
     expect(opens()).toBeNull()
+  })
+})
+
+describe("Deal's contact on Details", () => {
+  const contact = {
+    fieldname: 'contact',
+    fieldtype: 'Link',
+    label: 'Contact',
+    options: 'Contact',
+  }
+  const tabs = [
+    {
+      name: 't',
+      sections: [{ name: 's', columns: [{ name: 'c', fields: [contact] }] }],
+    },
+  ]
+
+  // the Link searches as it takes focus: one search per section
+  async function contactSearches(organization) {
+    const record = await openRecord(
+      null,
+      (doctype) => h(FieldLayout, { tabs, doctype, docname: 'GR-1', data: {} }),
+      'CRM Deal',
+    )
+    record.document.doc.organization = organization
+    await settle()
+    call.mockClear()
+    field('contact').querySelector('input').focus()
+    await settle()
+    return call.mock.calls
+      .filter(([method]) => method === 'frappe.desk.search.search_link')
+      .map(([, params]) => params.filters ?? {})
+  }
+
+  it("searches the organization's contacts first, then the rest", async () => {
+    const searches = await contactSearches('Acme')
+    expect(searches).toContainEqual({ company_name: 'Acme' })
+    expect(searches.some((filters) => !filters.company_name)).toBe(true)
+  })
+
+  it('searches every contact in one list without an organization', async () => {
+    const searches = await contactSearches('')
+    expect(searches.length).toBeGreaterThan(0)
+    expect(searches.every((filters) => !filters.company_name)).toBe(true)
   })
 })
 

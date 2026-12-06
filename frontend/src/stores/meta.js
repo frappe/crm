@@ -87,7 +87,7 @@ export function getMeta(doctype) {
       dt = doctype,
       withStandardFields = false,
       restrictNoValueFields = true,
-      restrictedFieldTypes = [],
+      fieldtypes = null,
     } = options
 
     let fieldsMeta =
@@ -97,8 +97,7 @@ export function getMeta(doctype) {
             !f.hidden &&
             (!restrictNoValueFields ||
               !noValueFieldTypes.includes(f.fieldtype)) &&
-            (!restrictedFieldTypes.length ||
-              !restrictedFieldTypes.includes(f.fieldtype)),
+            (!fieldtypes || fieldtypes.includes(f.fieldtype)),
         )
         .map((f) => {
           if (f.fieldtype === 'Select' && typeof f.options === 'string') {

@@ -143,6 +143,7 @@ import EditIcon from '@/components/Icons/EditIcon.vue'
 import DragVerticalIcon from '@/components/Icons/DragVerticalIcon.vue'
 import { getRandom } from '@/utils'
 import { getMeta } from '@/stores/meta'
+import { editorFieldTypes } from '@/fieldKit/editorFieldTypes'
 import Draggable from 'vuedraggable'
 import { Combobox, TextInput } from 'frappe-ui'
 import { computed } from 'vue'
@@ -153,21 +154,12 @@ const props = defineProps({
 
 const sections = defineModel({ type: Array, default: () => [] })
 
-const restrictedFieldTypes = [
-  'Section Break',
-  'Column Break',
-  'Tab Break',
-  'Table',
-  'Table MultiSelect',
-  'Signature',
-  'Image',
-]
+const fieldtypes = editorFieldTypes('sidePanel')
 
 const { getFields } = getMeta(props.doctype)
 
 const fields = computed(() => {
-  let _fields =
-    getFields({ restrictNoValueFields: false, restrictedFieldTypes }) || []
+  let _fields = getFields({ restrictNoValueFields: false, fieldtypes }) || []
   if (!_fields.length) return []
 
   return _fields.map((field) => {
