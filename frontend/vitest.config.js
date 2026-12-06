@@ -51,9 +51,11 @@ export default defineConfig({
       },
       // the field kit itself, so side panel tests draw the real rows; ahead of the stubs below
       ...frameworkUIExportAliases().filter(({ find }) =>
-        ['@framework/ui/FormLayout', '@framework/ui/fields'].some((subpath) =>
-          find.test(subpath),
-        ),
+        [
+          '@framework/ui/FormLayout',
+          '@framework/ui/fields',
+          '@framework/ui/FileUpload',
+        ].some((subpath) => find.test(subpath)),
       ),
       {
         find: /^@framework\/ui\/(.*)$/,

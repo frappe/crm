@@ -98,8 +98,8 @@ const linkTitles = props.docname
 const { doc } = provideFieldKit({
   document,
   titles: () => linkTitles.data,
-  onChange: (fieldname, value) =>
-    props.preview ? undefined : triggerOnChange(fieldname, value),
+  onChange: (fieldname, value, row) =>
+    props.preview ? undefined : triggerOnChange(fieldname, value, row),
   afterCommit: save,
 })
 
@@ -143,7 +143,8 @@ const _sections = computed(() => {
   })
 })
 
-// A field the panel draws, with the kit's node for it. A script's HTML replaces the template.
+// A field the panel draws, with the kit's node for it. A script's HTML shows as it is.
+// A Table edits in Details: the panel does not save rows, so where Details does not draw it, it reads.
 function parsedField(layoutField) {
   const field = panelField(layoutField, {
     doc: doc.value,
@@ -151,13 +152,17 @@ function parsedField(layoutField) {
     lockedFields: document.lockedFields,
     preview: props.preview,
   })
-  const html = document.fieldHtmlMap?.[field.fieldname]
-  if (field.fieldtype === 'HTML' && html !== undefined) field.options = html
+  if (field.fieldtype === 'Table' && !details.opens(field.fieldname))
+    field.read_only = true
   field.node = toFieldNode(field, {
     doc: doc.value,
     childMetas: childMetasOf([field], doctypesMeta),
     users: users.data?.crmUsers?.map((user) => user.name) || [],
+    record: record.value,
   })
+  const html = document.fieldHtmlMap?.[field.fieldname]
+  if (field.fieldtype === 'HTML' && html !== undefined)
+    field.node.ui = { props: { html } }
   return field
 }
 
@@ -181,7 +186,10 @@ function parsedSection(section, fields, editButtonAdded) {
   const overrides = document.fieldPropertyOverrides?.[section.name]
   section = { ...section, ...overrides }
   if (section.columns?.length) {
-    section.columns = [{ ...section.columns[0], fields }, ...section.columns.slice(1)]
+    section.columns = [
+      { ...section.columns[0], fields },
+      ...section.columns.slice(1),
+    ]
   }
 
   let isContactSection = section.name == 'contacts_section'

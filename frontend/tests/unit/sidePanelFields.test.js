@@ -13,12 +13,20 @@ vi.mock('@/composables/document', () => ({
 vi.mock('@/composables/fieldActions', () => ({ useFieldActions: () => ({}) }))
 vi.mock('@/data/permission', () => ({ hasCreatePermission: () => true }))
 vi.mock('@/fieldKit/fieldTypes', () => ({}))
+const upload = vi.hoisted(() =>
+  vi.fn(async () => ({ file_url: '/files/a.png' })),
+)
+vi.mock('@framework/ui/FileUpload', () => ({ defaultTransport: upload }))
 
 const shown = (field, context = {}) =>
   panelField(field, { doc: {}, ...context })
 
 describe('panelField', () => {
-  const field = { fieldname: 'territory', fieldtype: 'Link', options: 'CRM Territory' }
+  const field = {
+    fieldname: 'territory',
+    fieldtype: 'Link',
+    options: 'CRM Territory',
+  }
 
   it("lets a script's read_only win over read_only_depends_on, and a locked field over both", () => {
     const conditional = { ...field, read_only_depends_on: 'eval:1' }
@@ -31,21 +39,35 @@ describe('panelField', () => {
 
   it('hides an empty read-only field, but never a Check or a Button', () => {
     expect(shown({ ...field, read_only: 1 }).visible).toBe(false)
-    expect(shown({ ...field, read_only: 1 }, { doc: { territory: 'India' } }).visible).toBe(true)
-    expect(shown({ fieldname: 'ok', fieldtype: 'Check', read_only: 1 }).visible).toBe(true)
-    expect(shown({ fieldname: 'go', fieldtype: 'Button', read_only: 1 }).visible).toBe(true)
+    expect(
+      shown({ ...field, read_only: 1 }, { doc: { territory: 'India' } })
+        .visible,
+    ).toBe(true)
+    expect(
+      shown({ fieldname: 'ok', fieldtype: 'Check', read_only: 1 }).visible,
+    ).toBe(true)
+    expect(
+      shown({ fieldname: 'go', fieldtype: 'Button', read_only: 1 }).visible,
+    ).toBe(true)
   })
 
   it("hides by depends_on and hidden, and a script's hidden wins over both", () => {
-    expect(shown({ ...field, depends_on: 'eval:doc.status=="Won"' }).visible).toBe(false)
+    expect(
+      shown({ ...field, depends_on: 'eval:doc.status=="Won"' }).visible,
+    ).toBe(false)
     expect(shown({ ...field, hidden: 1 }).visible).toBe(false)
     const overrides = { territory: { hidden: false } }
     expect(shown({ ...field, hidden: 1 }, { overrides }).visible).toBe(true)
-    expect(shown(field, { overrides: { territory: { hidden: true } } }).visible).toBe(false)
+    expect(
+      shown(field, { overrides: { territory: { hidden: true } } }).visible,
+    ).toBe(false)
   })
 
   it('requires a field by mandatory_depends_on', () => {
-    const conditional = { ...field, mandatory_depends_on: 'eval:doc.status=="Won"' }
+    const conditional = {
+      ...field,
+      mandatory_depends_on: 'eval:doc.status=="Won"',
+    }
     expect(shown(conditional).reqd).toBe(false)
     expect(shown(conditional, { doc: { status: 'Won' } }).reqd).toBe(true)
   })
@@ -56,11 +78,17 @@ describe('panelField', () => {
 })
 
 describe('toFieldNode', () => {
-  const node = (field, context = {}) => toFieldNode(field, { doc: {}, ...context })
+  const node = (field, context = {}) =>
+    toFieldNode(field, { doc: {}, ...context })
 
   it('makes a Link to User the User picker over CRM users', () => {
     const owner = node(
-      { fieldname: 'lead_owner', fieldtype: 'Link', options: 'User', label: 'Lead Owner' },
+      {
+        fieldname: 'lead_owner',
+        fieldtype: 'Link',
+        options: 'User',
+        label: 'Lead Owner',
+      },
       { users: ['jane@a.com'] },
     )
     expect(owner).toMatchObject({
@@ -107,7 +135,29 @@ describe('toFieldNode', () => {
       onCreate: create,
     })
     expect(emails.options).toBeUndefined()
-    expect(emails.ui.props).toMatchObject({ items: [{ value: 'a@x.com' }], create })
+    expect(emails.ui.props).toMatchObject({
+      items: [{ value: 'a@x.com' }],
+      create,
+    })
+  })
+})
+
+describe('toFieldNode uploads', () => {
+  it('attaches an upload to the record and its field', async () => {
+    const logo = toFieldNode(
+      { fieldname: 'logo', fieldtype: 'Attach Image' },
+      { record: { doctype: 'CRM Deal', name: 'D-1' } },
+    )
+    const file = new File(['x'], 'a.png')
+    await logo.ui.props.transport(file, { isPrivate: true }, {})
+    expect(upload).toHaveBeenCalledWith(
+      file,
+      {
+        isPrivate: true,
+        attachTo: { doctype: 'CRM Deal', docname: 'D-1', fieldname: 'logo' },
+      },
+      {},
+    )
   })
 })
 
@@ -119,7 +169,9 @@ describe('adapter helpers', () => {
     expect(isSameValue([{ tag: 'a' }], [{ tag: 'a' }])).toBe(true)
   })
 
-  it("reads the errors a script set", () => {
-    expect(scriptErrors({ a: { error: 'Bad' }, b: { label: 'B' } })).toEqual({ a: 'Bad' })
+  it('reads the errors a script set', () => {
+    expect(scriptErrors({ a: { error: 'Bad' }, b: { label: 'B' } })).toEqual({
+      a: 'Bad',
+    })
   })
 })

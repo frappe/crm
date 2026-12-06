@@ -32,7 +32,12 @@ vi.mock('frappe-ui', async (original) => ({
   createListResource: (options) => {
     const key = `${options.filters.dt}:${options.filters.view}`
     listResources[key] = options
-    return reactive({ data: undefined, loading: false, list: { promise: Promise.resolve() }, fetch() {} })
+    return reactive({
+      data: undefined,
+      loading: false,
+      list: { promise: Promise.resolve() },
+      fetch() {},
+    })
   },
   // the Details tab's layout holds every field
   createResource: (options) =>
@@ -46,7 +51,11 @@ vi.mock('frappe-ui', async (original) => ({
     }),
   createDocumentResource: (options) =>
     reactive({
-      doc: { ...structuredClone(RECORD), doctype: options.doctype, name: options.name },
+      doc: {
+        ...structuredClone(RECORD),
+        doctype: options.doctype,
+        name: options.name,
+      },
       save: { submit: saved },
       reload: vi.fn(),
       isDirty: false,
@@ -65,26 +74,45 @@ vi.mock('@/stores/global', () => ({
 vi.mock('@/stores/users', () => ({
   usersStore: () => ({
     users: { data: { crmUsers: [{ name: 'jane@a.com' }] } },
-    getUser: (name) => ({ name, full_name: 'Jane Sales', role: 'Sales Manager' }),
+    getUser: (name) => ({
+      name,
+      full_name: 'Jane Sales',
+      role: 'Sales Manager',
+    }),
     isManager: () => true,
   }),
 }))
 vi.mock('@/stores/availability', () => ({
-  availabilityStore: () => ({ crmUserStatus: () => 'Available', dotColor: () => 'bg-green-500' }),
+  availabilityStore: () => ({
+    crmUserStatus: () => 'Available',
+    dotColor: () => 'bg-green-500',
+  }),
 }))
 vi.mock('@/utils/session', () => ({ getSessionUser: () => 'jane@a.com' }))
 vi.mock('@/composables/useAttachments', () => ({
   useAttachments: () => ({ trackOldFile() {}, processPendingDeletions() {} }),
 }))
 vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
-vi.mock('@/components/Modals/SidePanelModal.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/components/Modals/SidePanelModal.vue', () => ({
+  default: { render: () => null },
+}))
 
 const FIELDS = vi.hoisted(() => [
-  { fieldname: 'status', fieldtype: 'Select', label: 'Status', options: 'Open\nLost' },
+  {
+    fieldname: 'status',
+    fieldtype: 'Select',
+    label: 'Status',
+    options: 'Open\nLost',
+  },
   { fieldname: 'next_step', fieldtype: 'Data', label: 'Next Step' },
   { fieldname: 'website', fieldtype: 'Data', label: 'Website' },
   { fieldname: 'territory', fieldtype: 'Data', label: 'Territory' },
-  { fieldname: 'industry', fieldtype: 'Link', label: 'Industry', options: 'CRM Industry' },
+  {
+    fieldname: 'industry',
+    fieldtype: 'Link',
+    label: 'Industry',
+    options: 'CRM Industry',
+  },
   { fieldname: 'probability', fieldtype: 'Int', label: 'Probability' },
   { fieldname: 'close_date', fieldtype: 'Date', label: 'Close Date' },
   { fieldname: 'recalculate', fieldtype: 'Button', label: 'Recalculate' },
@@ -93,19 +121,26 @@ const FIELDS = vi.hoisted(() => [
 const doctypesMeta = vi.hoisted(() => {
   const metas = {
     'GR Record': { fields: FIELDS },
-    'GR Row': { fields: [{ fieldname: 'item', fieldtype: 'Data', in_list_view: 1 }] },
+    'GR Row': {
+      fields: [{ fieldname: 'item', fieldtype: 'Data', in_list_view: 1 }],
+    },
   }
   return new Proxy(metas, {
-    get: (all, name) => all[String(name).startsWith('GR Record') ? 'GR Record' : name],
+    get: (all, name) =>
+      all[String(name).startsWith('GR Record') ? 'GR Record' : name],
   })
 })
 vi.mock('@/stores/meta', () => ({
-  getMeta: () => ({ doctypesMeta, doctypeMeta: { value: doctypesMeta['GR Record'] } }),
+  getMeta: () => ({
+    doctypesMeta,
+    doctypeMeta: { value: doctypesMeta['GR Record'] },
+  }),
 }))
 
 const { Button } = await import('frappe-ui')
 const { useDocument } = await import('@/data/document')
-const SidePanelLayout = (await import('@/components/SidePanelLayout.vue')).default
+const SidePanelLayout = (await import('@/components/SidePanelLayout.vue'))
+  .default
 
 // happy-dom has no CSS.escape, which focusing a field in Details uses
 globalThis.CSS ??= { escape: (text) => text }
@@ -120,16 +155,32 @@ async function openPanel(source, fields = FIELDS, props = {}) {
   const record = useDocument(doctype, 'GR-1')
   listResources[`${doctype}:Form`].onSuccess(
     source
-      ? [{ name: 's', dt: doctype, view: 'Form', script: source, is_standard: 0 }]
+      ? [
+          {
+            name: 's',
+            dt: doctype,
+            view: 'Form',
+            script: source,
+            is_standard: 0,
+          },
+        ]
       : [],
   )
   await record.setupFormScript()
   host = document.createElement('div')
   document.body.appendChild(host)
-  const sections = [{ name: 'details', label: 'Details', columns: [{ name: 'c', fields }] }]
+  const sections = [
+    { name: 'details', label: 'Details', columns: [{ name: 'c', fields }] },
+  ]
   app = createApp({
     render: () =>
-      h(SidePanelLayout, { sections, doctype, docname: 'GR-1', detailsTab: 'details', ...props }),
+      h(SidePanelLayout, {
+        sections,
+        doctype,
+        docname: 'GR-1',
+        detailsTab: 'details',
+        ...props,
+      }),
   })
   // as main.js registers them for the whole app
   app.config.globalProperties.__ = globalThis.__
@@ -144,8 +195,10 @@ async function settle() {
   await new Promise((resolve) => setTimeout(resolve))
 }
 
-const row = (fieldname) => host.querySelector(`.side-panel-row:has([data-fieldname="${fieldname}"])`)
-const rest = (fieldname) => host.querySelector(`[data-fieldname="${fieldname}"]`)
+const row = (fieldname) =>
+  host.querySelector(`.side-panel-row:has([data-fieldname="${fieldname}"])`)
+const rest = (fieldname) =>
+  host.querySelector(`[data-fieldname="${fieldname}"]`)
 
 async function edit(fieldname, value) {
   rest(fieldname).dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -188,7 +241,9 @@ describe('page script field properties on the side panel', () => {
     expect(status.querySelector('[aria-label="Required"]')).toBeTruthy()
     expect(status.textContent).toContain('Where the deal stands')
     expect(rest('status').textContent).toContain('Open deal')
-    expect(rest('status').closest('.sections').textContent).not.toContain('Website')
+    expect(rest('status').closest('.sections').textContent).not.toContain(
+      'Website',
+    )
     expect(rest('website')).toBeNull()
     expect(rest('close_date').textContent).toContain('When it closes')
     expect(rest('territory').getAttribute('tabindex')).toBeNull()
@@ -199,7 +254,9 @@ describe('page script field properties on the side panel', () => {
     await openPanel(SCRIPT)
     rest('status').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await settle()
-    const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent.trim())
+    const options = [...document.querySelectorAll('[role="option"]')].map((o) =>
+      o.textContent.trim(),
+    )
     expect(options).toEqual(expect.arrayContaining(['Open deal', 'Won']))
   })
 
@@ -209,7 +266,10 @@ describe('page script field properties on the side panel', () => {
     await settle()
     expect(call).toHaveBeenCalledWith(
       'frappe.desk.search.search_link',
-      expect.objectContaining({ doctype: 'CRM Industry', filters: { region: 'Asia' } }),
+      expect.objectContaining({
+        doctype: 'CRM Industry',
+        filters: { region: 'Asia' },
+      }),
     )
   })
 
@@ -218,7 +278,9 @@ describe('page script field properties on the side panel', () => {
     await edit('next_step', 'Call back')
     expect(record.document.doc.next_step).toBe('Call back')
     expect(record.document.doc.probability).toBe(50)
-    expect(row('next_step').textContent).toContain('Checked Call back after Email them')
+    expect(row('next_step').textContent).toContain(
+      'Checked Call back after Email them',
+    )
     expect(row('next_step').hasAttribute('data-error')).toBe(true)
     expect(saved).toHaveBeenCalled()
   })
@@ -231,7 +293,9 @@ describe('page script field properties on the side panel', () => {
 
   it('hands a change to the page when it saves itself, as Lead and Deal do', async () => {
     const changes = []
-    await openPanel(SCRIPT, FIELDS, { onBeforeFieldChange: (change) => changes.push(change) })
+    await openPanel(SCRIPT, FIELDS, {
+      onBeforeFieldChange: (change) => changes.push(change),
+    })
     await edit('next_step', 'Call back')
     expect(changes).toEqual([{ next_step: 'Call back' }])
     expect(saved).not.toHaveBeenCalled()
@@ -239,18 +303,22 @@ describe('page script field properties on the side panel', () => {
 
   it("runs a Button's onClick", async () => {
     const record = await openPanel(SCRIPT)
-    const button = [...host.querySelectorAll('button')].find((b) => b.textContent.includes('Recalculate'))
+    const button = [...host.querySelectorAll('button')].find((b) =>
+      b.textContent.includes('Recalculate'),
+    )
     button.click()
     await settle()
     expect(record.document.doc.status).toBe('Won')
   })
 
-  it("opens a Table in Details, where its onRowAdd and onRowRemove run", async () => {
+  it('opens a Table in Details, where its onRowAdd and onRowRemove run', async () => {
     await openPanel(SCRIPT)
     expect(rest('rows').textContent).toContain('1 item')
     rest('rows').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await settle()
-    expect(router.replace).toHaveBeenCalledWith(expect.objectContaining({ hash: '#details' }))
+    expect(router.replace).toHaveBeenCalledWith(
+      expect.objectContaining({ hash: '#details' }),
+    )
   })
 })
 
@@ -292,8 +360,17 @@ describe('every fieldtype on the side panel', () => {
     field('HTML Editor'),
     field('Table MultiSelect', { options: 'GR Row' }),
     field('Table', { fieldname: 'rows', options: 'GR Row' }),
-    { fieldname: 'owner_user', fieldtype: 'Link', options: 'User', label: 'Owner' },
-    { fieldname: 'note_html', fieldtype: 'HTML', options: '<p>Hello {{ note }}</p>' },
+    {
+      fieldname: 'owner_user',
+      fieldtype: 'Link',
+      options: 'User',
+      label: 'Owner',
+    },
+    {
+      fieldname: 'note_html',
+      fieldtype: 'HTML',
+      options: '<p>Hello {{ note }}</p>',
+    },
     { fieldname: 'recalculate', fieldtype: 'Button', label: 'Recalculate' },
   ]
   const VALUES = {
@@ -329,7 +406,9 @@ describe('every fieldtype on the side panel', () => {
     expect(rest('currency').textContent).toContain('$')
     expect(rest('rating').querySelectorAll('svg').length).toBeGreaterThan(0)
     // the User picker stays drawn: its avatar, then the name in the picker's input
-    expect(row('owner_user').querySelector('[data-slot="input"], input').value).toBe('Jane Sales')
+    expect(
+      row('owner_user').querySelector('[data-slot="input"], input').value,
+    ).toBe('Jane Sales')
   })
 
   it('keeps Read Only read-only, and edits Autocomplete in its picker', async () => {
@@ -338,14 +417,17 @@ describe('every fieldtype on the side panel', () => {
     rest('read_only').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await settle()
     expect(row('read_only').querySelector('input')).toBeNull()
-    rest('autocomplete').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rest('autocomplete').dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    )
     await settle()
     expect(row('autocomplete').querySelector('[role="combobox"]')).toBeTruthy()
   })
 
   it('opens heavy fields in Details and edits the rest in place', async () => {
     await openAll()
-    const arrow = (fieldname) => row(fieldname).querySelector('.lucide-arrow-up-right')
+    const arrow = (fieldname) =>
+      row(fieldname).querySelector('.lucide-arrow-up-right')
     expect(arrow('code')).toBeTruthy()
     expect(arrow('rows')).toBeTruthy()
     // JSON is not in this Details layout, so its row edits it
@@ -355,9 +437,20 @@ describe('every fieldtype on the side panel', () => {
   it("draws HTML's template, the Button, and Phone's call action", async () => {
     await openAll()
     expect(host.textContent).toContain('Hello Acme')
-    const buttons = [...host.querySelectorAll('button')].map((b) => b.textContent.trim())
+    const buttons = [...host.querySelectorAll('button')].map((b) =>
+      b.textContent.trim(),
+    )
     expect(buttons).toContain('Recalculate')
-    expect(row('phone').querySelector('[aria-label="Call"], [title="Call"]')).toBeTruthy()
+    expect(
+      row('phone').querySelector('[aria-label="Call"], [title="Call"]'),
+    ).toBeTruthy()
+  })
+
+  it("shows a script's HTML as it is, not as a template", async () => {
+    const record = await openAll()
+    record.document.fieldHtmlMap.note_html = '<p>Literal {{ note }}</p>'
+    await settle()
+    expect(host.textContent).toContain('Literal {{ note }}')
   })
 
   it("draws a script's Dropdown in place", async () => {
@@ -368,6 +461,9 @@ describe('every fieldtype on the side panel', () => {
     }
     record.document.doc.data = 'a@x.com'
     await settle()
-    expect(host.querySelector('[data-fieldname="data"] .dropdown-button').textContent).toContain('a@x.com')
+    expect(
+      host.querySelector('[data-fieldname="data"] .dropdown-button')
+        .textContent,
+    ).toContain('a@x.com')
   })
 })

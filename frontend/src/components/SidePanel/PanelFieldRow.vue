@@ -12,7 +12,11 @@
     />
   </div>
   <div v-else-if="field.fieldtype === 'HTML'" class="field">
-    <component :is="getFieldComponent('HTML')" :field="node" />
+    <component
+      :is="getFieldComponent('HTML')"
+      v-bind="node.ui?.props"
+      :field="node"
+    />
   </div>
   <InPlaceRow v-else-if="IN_PLACE.includes(node.fieldtype)" :field="node" />
   <SidePanelFieldRow
@@ -20,6 +24,7 @@
     :field="node"
     :record="record"
     :summaryOpensDetails="summaryOpensDetails"
+    suppressMailto
     @expand="emit('expand', field)"
   />
 </template>
@@ -54,11 +59,12 @@ const IN_PLACE = ['User', 'Dropdown']
 const createRecord = inject(CreateRecordKey, null)
 const recordLink = inject(RecordLinkKey, null)
 
-// A script's `create` replaces quick entry and sets the value itself.
+// A script's `create` replaces quick entry and sets the value itself. It takes the typed
+// text, which the kit puts last in `values`, after the field's filters.
 provide(CreateRecordKey, {
   open(doctype, options) {
     if (!props.field.create) return createRecord?.open(doctype, options)
-    props.field.create(options.values, () => {})
+    props.field.create(Object.values(options.values).at(-1) ?? '', () => {})
     return Promise.resolve(null)
   },
   useRight: (doctype) => createRecord?.useRight(doctype),

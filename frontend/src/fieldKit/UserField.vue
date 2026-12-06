@@ -6,11 +6,14 @@
     class="flex h-7 min-w-0 items-center gap-1.5 px-2 text-base text-ink-gray-8"
   >
     <UserAvatar v-if="modelValue" :user="modelValue" size="xs" />
-    <span class="truncate">{{ modelValue && getUser(modelValue).full_name }}</span>
+    <span class="truncate">{{
+      modelValue && getUser(modelValue).full_name
+    }}</span>
   </div>
   <component
     :is="LinkField"
     v-else
+    v-bind="$attrs"
     :field="linkField"
     :modelValue="modelValue"
   >
@@ -29,6 +32,9 @@ import {
   getFieldComponent,
 } from '@framework/ui/FormLayout'
 import { computed, inject, provide } from 'vue'
+
+// the row's props and listeners go to the picker; the read-only view takes none
+defineOptions({ inheritAttrs: false })
 
 const props = defineProps({
   field: { type: Object, required: true },

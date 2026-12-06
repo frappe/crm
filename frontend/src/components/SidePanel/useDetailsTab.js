@@ -22,7 +22,11 @@ export function useDetailsTab(doctype, tab) {
   return {
     opens: (fieldname) => Boolean(tab) && fieldnames.value.has(fieldname),
     async open(field) {
-      await router.replace({ ...route, hash: `#${tab}` })
+      await router.replace({
+        path: route.path,
+        query: route.query,
+        hash: `#${tab}`,
+      })
       await nextTick()
       focusInTab(field.fieldname)
     },
@@ -48,5 +52,7 @@ function focusInTab(fieldname, tries = 10) {
     return
   }
   cell.scrollIntoView({ block: 'center' })
-  cell.querySelector('input, textarea, button, [contenteditable="true"]')?.focus()
+  cell
+    .querySelector('input, textarea, button, [contenteditable="true"]')
+    ?.focus()
 }

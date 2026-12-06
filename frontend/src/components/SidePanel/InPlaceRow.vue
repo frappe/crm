@@ -54,8 +54,7 @@ const control = computed(() => ({
   ...props.field,
   label: undefined,
   description: undefined,
-  placeholder:
-    props.field.placeholder || __('Add {0}...', [props.field.label]),
+  placeholder: props.field.placeholder || __('Add {0}...', [props.field.label]),
 }))
 const message = computed(() =>
   [errors?.value[props.field.fieldname] ?? []].flat().join(' '),

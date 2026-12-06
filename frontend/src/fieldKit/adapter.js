@@ -12,10 +12,7 @@ import {
   FieldErrorsKey,
   UpdateKey,
 } from '@framework/ui/fields'
-import {
-  createDocument,
-  showCreateDocumentModal,
-} from '@/composables/document'
+import { createDocument, showCreateDocumentModal } from '@/composables/document'
 import { useFieldActions } from '@/composables/fieldActions'
 import { hasCreatePermission } from '@/data/permission'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
@@ -29,12 +26,7 @@ import './fieldTypes'
  * handlers) with the value it had before the edit, then `afterCommit`, where a
  * surface saves the way it saves.
  */
-export function provideFieldKit({
-  document,
-  titles,
-  onChange,
-  afterCommit,
-}) {
+export function provideFieldKit({ document, titles, onChange, afterCommit }) {
   const doc = computed(() => document.doc || {})
   const edits = useEdits(document)
 
@@ -42,13 +34,15 @@ export function provideFieldKit({
   provide(UpdateKey, edits.update)
   provide(CommitKey, {
     pending: () => {},
-    discard: edits.discard,
+    // a child cell's cancel writes its row, not through UpdateKey
+    discard: (fieldname, row) => row || edits.discard(fieldname),
     commit: async (fieldname, value, row) => {
       if (row) return commitRow(fieldname, value, row)
       if (!edits.take(fieldname, value)) return
       await onChange(fieldname, value)
       await afterCommit?.(fieldname, value)
     },
+    // a row's add and remove reach the page scripts from the grid build on (frappe/crm#3812)
     rowChanged: () => {},
   })
   provide(
@@ -68,7 +62,9 @@ export function provideFieldKit({
     const row = (doc.value[parentfield] || []).find(
       (r) => (r.name ?? r.__row_id) === key,
     )
-    if (row) await onChange(fieldname, value, row)
+    if (!row) return
+    await onChange(fieldname, value, row)
+    await afterCommit?.(fieldname, value, row)
   }
 
   return { doc }

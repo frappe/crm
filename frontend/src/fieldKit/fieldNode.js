@@ -1,15 +1,21 @@
+import { defaultTransport } from '@framework/ui/FileUpload'
 import { mapField } from '@framework/ui/FormLayout'
 import { parseLinkFilters } from '@/utils/fieldTransforms'
 
 const CHOICE_FIELDTYPES = ['Select', 'Autocomplete']
+const ATTACH_FIELDTYPES = ['Attach', 'Attach Image']
 
 /**
  * A CRM field, its layout entry with a script's overrides applied, as the
  * kit's field node. The caller has already decided `read_only` and `reqd`,
- * `depends_on` included. A Link to User becomes CRM's `User` fieldtype, and
- * a script's `filters` (kept as `link_filters`) are resolved against `doc`.
+ * `depends_on` included. A Link to User becomes CRM's `User` fieldtype, a
+ * script's `filters` (kept as `link_filters`) are resolved against `doc`, and
+ * an upload is attached to `record`.
  */
-export function toFieldNode(field, { doc = {}, childMetas = {}, users = [] }) {
+export function toFieldNode(
+  field,
+  { doc = {}, childMetas = {}, users = [], record },
+) {
   const node = mapField(
     { ...field, filters: undefined, link_filters: undefined },
     childMetas,
@@ -23,6 +29,8 @@ export function toFieldNode(field, { doc = {}, childMetas = {}, users = [] }) {
   if (CHOICE_FIELDTYPES.includes(field.fieldtype)) setChoices(node, field)
   if (isUserLink(field)) setUserPicker(node, users)
   if (field.fieldtype === 'Dropdown') setDropdown(node, field)
+  if (ATTACH_FIELDTYPES.includes(field.fieldtype) && record)
+    node.ui = { props: { transport: attachTo(record, field.fieldname) } }
   return node
 }
 
@@ -61,6 +69,16 @@ function setUserPicker(node, users) {
     ignore_user_type: 1,
     ...(node.filters || {}),
   }
+}
+
+// the file hangs on the record, so whoever reads the record reads the file
+function attachTo({ doctype, name }, fieldname) {
+  return (file, args, context) =>
+    defaultTransport(
+      file,
+      { ...args, attachTo: { doctype, docname: name, fieldname } },
+      context,
+    )
 }
 
 // a Dropdown's options are its items, with their own save and delete
