@@ -1,5 +1,6 @@
 <!-- A side panel row whose CRM control stays drawn, as CRM's own pickers do: the User
-     picker shows its avatar and availability dot, a Dropdown its primary value. -->
+     picker shows its avatar and availability dot, a Dropdown its primary value, a
+     grouped Link its groups. -->
 <template>
   <div class="side-panel-row">
     <SidePanelField
@@ -9,7 +10,7 @@
     >
       <div class="field min-w-0" :data-fieldname="field.fieldname">
         <component
-          :is="getFieldComponent(field.fieldtype)"
+          :is="component ?? getFieldComponent(field.fieldtype)"
           v-bind="field.ui?.props"
           :field="control"
           :modelValue="doc[field.fieldname]"
@@ -41,7 +42,11 @@ import {
 import { DocKey, FieldErrorsKey, UpdateKey } from '@framework/ui/fields'
 import { computed, inject, useId } from 'vue'
 
-const props = defineProps({ field: { type: Object, required: true } })
+const props = defineProps({
+  field: { type: Object, required: true },
+  /** Drawn instead of the registry's control, such as CRM's grouped Link. */
+  component: { type: Object, default: null },
+})
 
 const doc = inject(DocKey)
 const update = inject(UpdateKey)

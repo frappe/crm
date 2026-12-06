@@ -1,5 +1,5 @@
 <!-- One field of CRM's side panel, drawn through the field kit: a Button or HTML field across
-     the panel, CRM's User and Dropdown in place, any other field in the kit's row. -->
+     the panel, CRM's User, Dropdown and grouped Link in place, any other field in the kit's row. -->
 <template>
   <div v-if="field.fieldtype === 'Button'" class="field">
     <ButtonControl
@@ -19,6 +19,11 @@
     />
   </div>
   <InPlaceRow v-else-if="IN_PLACE.includes(node.fieldtype)" :field="node" />
+  <InPlaceRow
+    v-else-if="field.grouping"
+    :field="node"
+    :component="GroupedLinkField"
+  />
   <SidePanelFieldRow
     v-else
     :field="node"
@@ -35,6 +40,7 @@ import ButtonControl, {
   getButtonVariant,
 } from '@/components/Controls/ButtonControl.vue'
 import InPlaceRow from '@/components/SidePanel/InPlaceRow.vue'
+import GroupedLinkField from '@/fieldKit/GroupedLinkField.vue'
 import { SidePanelFieldRow } from '@framework/ui'
 import {
   CreateRecordKey,

@@ -56,6 +56,7 @@ import { provideFieldKit } from '@/fieldKit/adapter'
 import { childMetasOf, toFieldNode } from '@/fieldKit/fieldNode'
 import { getMeta } from '@/stores/meta'
 import { useLinkTitles } from '@/data/linkTitles'
+import { applyContactOrganizationGrouping } from '@/utils/fieldTransforms'
 import { usersStore } from '@/stores/users'
 import { isMobileView } from '@/composables/settings'
 import { SidePanelSection } from '@framework/ui'
@@ -163,6 +164,16 @@ function parsedField(layoutField) {
   const html = document.fieldHtmlMap?.[field.fieldname]
   if (field.fieldtype === 'HTML' && html !== undefined)
     field.node.ui = { props: { html } }
+  // a Deal's contact lists the organization's contacts first
+  const { grouping } = applyContactOrganizationGrouping(
+    field,
+    doc.value,
+    props.doctype,
+  )
+  if (grouping) {
+    field.grouping = grouping
+    field.node.ui = { props: { grouping } }
+  }
   return field
 }
 

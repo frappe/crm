@@ -44,10 +44,9 @@ vi.mock('frappe-ui', async (original) => ({
     reactive({
       fetch() {},
       reload() {},
-      data:
-        options.cache?.[0] === 'DataFields'
-          ? [{ sections: [{ columns: [{ fields: ['rows', 'code'] }] }] }]
-          : null,
+      update() {},
+      submit() {},
+      data: resourceData(options),
     }),
   createDocumentResource: (options) =>
     reactive({
@@ -62,6 +61,17 @@ vi.mock('frappe-ui', async (original) => ({
     }),
   call: (...args) => call(...args),
 }))
+// the Details tab's layout holds Rows and Code; a grouped contact search answers
+// its organization's contacts (the uncached search) and everyone else
+function resourceData(options) {
+  if (options.cache?.[0] === 'DataFields')
+    return [{ sections: [{ columns: [{ fields: ['rows', 'code'] }] }] }]
+  if (options.url !== 'frappe.desk.search.search_link') return null
+  return options.cache
+    ? [{ label: 'Bob Ray', value: 'bob' }]
+    : [{ label: 'Ann Lee', value: 'ann' }]
+}
+
 vi.mock('@/router', () => ({ default: router }))
 vi.mock('vue-router', async (original) => ({
   ...(await original()),
@@ -150,8 +160,12 @@ let app
 let host
 
 // opens a record of a new 'GR Record <n>' doctype with a page script and draws its side panel
-async function openPanel(source, fields = FIELDS, props = {}) {
-  const doctype = `GR Record ${++opened}`
+async function openPanel(
+  source,
+  fields = FIELDS,
+  props = {},
+  doctype = `GR Record ${++opened}`,
+) {
   const record = useDocument(doctype, 'GR-1')
   listResources[`${doctype}:Form`].onSuccess(
     source
@@ -465,5 +479,26 @@ describe('every fieldtype on the side panel', () => {
       host.querySelector('[data-fieldname="data"] .dropdown-button')
         .textContent,
     ).toContain('a@x.com')
+  })
+})
+
+describe("Deal's contact on the side panel", () => {
+  it("keeps the organization's contacts first, as before the kit", async () => {
+    const contact = {
+      fieldname: 'contact',
+      fieldtype: 'Link',
+      options: 'Contact',
+      label: 'Contact',
+    }
+    const record = await openPanel(null, [contact], {}, 'CRM Deal')
+    record.document.doc.organization = 'Acme'
+    await settle()
+    const field = row('contact').querySelector('.grouped-link')
+    expect(field).toBeTruthy()
+    field.querySelector('button').click()
+    await settle()
+    expect(document.body.textContent).toContain('Contacts at Acme')
+    expect(document.body.textContent).toContain('Other contacts')
+    expect(document.body.textContent).toContain('Ann Lee')
   })
 })
