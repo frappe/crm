@@ -25,10 +25,11 @@ import './fieldTypes'
  * pages and the Call action. A field's commit runs `onChange` (the record's
  * `triggerOnChange`, which sets the value, runs `fetch_from` and the scripts'
  * handlers) with the value it had before the edit, then `afterCommit`, where a
- * surface saves the way it saves. A grid cell's commit passes its row. A row
- * the grid adds gets CRM's row fields (`childDoctype` names its doctype) before
- * `onRowAdd`; the rows a delete took out go to `onRowRemove` together.
- * `formDoc` is the record for a `FormLayout`.
+ * surface saves the way it saves. A grid cell's commit passes its row, and
+ * runs even when the cell's old value looks the same: the kit's cells commit
+ * only on a change. A row a Table's grid adds (`tableOf` gives a fieldname's
+ * docfield) gets CRM's row fields before `onRowAdd`; the rows a delete took out
+ * go to `onRowRemove` together. `formDoc` is the record for a `FormLayout`.
  */
 export function provideFieldKit({
   document,
@@ -37,18 +38,23 @@ export function provideFieldKit({
   afterCommit,
   onRowAdd,
   onRowRemove,
-  childDoctype,
+  tableOf,
 }) {
   const doc = computed(() => document.doc || {})
-  const edits = useEdits(document)
+  const isTable = (fieldname) => tableOf?.(fieldname)?.fieldtype === 'Table'
+  const edits = useEdits(document, isTable)
   const rows = useRowEdits(document)
 
   provide(DocKey, doc)
   provide(UpdateKey, edits.update)
   provide(CommitKey, {
-    pending: () => {},
+    pending: (fieldname, _value, address) =>
+      address && withRow(address, (row) => rows.edit(row, fieldname)),
     // a child cell's cancel writes its row, not through UpdateKey
-    discard: (fieldname, row) => row || edits.discard(fieldname),
+    discard: (fieldname, address) =>
+      address
+        ? withRow(address, (row) => rows.done(row, fieldname))
+        : edits.discard(fieldname),
     commit: async (fieldname, value, row) => {
       if (row) return commitRow(fieldname, value, row)
       if (!edits.take(fieldname, value)) return
@@ -75,13 +81,19 @@ export function provideFieldKit({
   // those writes through the same edits, so a commit still sees the value from before
   const formDoc = computed(() => writesThrough(doc.value, edits.update))
 
+  function withRow(address, act) {
+    const row = rows.find(address)
+    if (row) act(row)
+  }
+
   async function commitRow(fieldname, value, address) {
     const row = rows.find(address)
+    if (!row) return
     // a pasted value lands after the new row's onRowAdd, whose defaults it overrides
     if (adding.has(row)) await adding.get(row)
-    if (!row || !rows.take(row, fieldname, value)) return
+    rows.take(row, fieldname)
     await onChange(fieldname, value, row)
-    rows.remember(row)
+    rows.rememberAll()
     await afterCommit?.(fieldname, value, row)
   }
 
@@ -89,12 +101,12 @@ export function provideFieldKit({
   // a script can key its row properties by
   const adding = new WeakMap()
   function addRow(address) {
-    const row = rows.find(address)
+    const row = isTable(address.parentfield) && rows.find(address)
     if (!row) return
     Object.assign(row, {
       name: row.name || Math.random().toString(36).slice(2, 12),
       __islocal: true,
-      doctype: row.doctype || childDoctype?.(address.parentfield),
+      doctype: row.doctype || tableOf(address.parentfield).options,
       parentfield: address.parentfield,
       parenttype: doc.value.doctype,
     })
@@ -114,7 +126,7 @@ export function provideFieldKit({
   // the grid reports each removed row on its own; a script hears about one delete
   const removed = new Map()
   function removeRow(address) {
-    const row = rows.find(address)
+    const row = isTable(address.parentfield) && rows.find(address)
     if (!row) return
     if (!removed.size) queueMicrotask(reportRemoved)
     removed.set(address.parentfield, [
@@ -148,7 +160,7 @@ function writesThrough(target, update) {
  * commit puts it back for `onChange` to see the change, and a commit that
  * changed nothing is dropped.
  */
-function useEdits(document) {
+function useEdits(document, isTable) {
   const before = new Map()
   const restoring = new Set()
   // a reloaded record has no edits of the one before it
@@ -162,7 +174,8 @@ function useEdits(document) {
 
   function update(fieldname, value) {
     // the server keeps a row's idx as sent, so a moved row is saved in its new place
-    if (holdsRows(value)) value.forEach((row, index) => (row.idx = index + 1))
+    if (isTable(fieldname) && Array.isArray(value))
+      value.forEach((row, index) => (row.idx = index + 1))
     if (restoring.delete(fieldname)) before.delete(fieldname)
     else if (!before.has(fieldname))
       before.set(fieldname, document.doc[fieldname])
@@ -185,12 +198,6 @@ function useEdits(document) {
   }
 
   return { update, discard, take }
-}
-
-function holdsRows(value) {
-  return (
-    Array.isArray(value) && value[0] !== null && typeof value[0] === 'object'
-  )
 }
 
 /** Empty is empty, whether null, undefined or ''; lists compare by content. */

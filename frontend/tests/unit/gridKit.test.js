@@ -1,6 +1,6 @@
 // CRM's grid on the field kit: inline cells, the row dialog and the column settings, with a
 // page script's column and row properties and events, through useDocument and FieldLayout.
-import { createApp, h, nextTick, reactive } from 'vue'
+import { createApp, h, nextTick, provide, reactive, ref } from 'vue'
 
 const call = vi.hoisted(() => vi.fn(async () => null))
 const saved = vi.hoisted(() => vi.fn(async () => 'saved'))
@@ -138,6 +138,17 @@ vi.mock('@/composables/useAttachments', () => ({
   useAttachments: () => ({ trackOldFile() {}, processPendingDeletions() {} }),
 }))
 vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
+// the phone's row sheet, as GridCardsPhone opens it
+vi.mock('@/components/Controls/GridRowModal.vue', async () => {
+  const { defineComponent, h } = await import('vue')
+  return {
+    default: defineComponent({
+      props: ['index', 'data'],
+      setup: (props) => () =>
+        h('div', { class: 'row-sheet' }, `${props.index}:${props.data?.item}`),
+    }),
+  }
+})
 
 const make = (fieldtype, extra = {}) => ({
   fieldname: fieldtype.toLowerCase().replace(/ /g, '_'),
@@ -160,6 +171,12 @@ const ROW_FIELDS = vi.hoisted(() => [
   },
   { fieldname: 'code', fieldtype: 'Code', label: 'Code' },
   { fieldname: 'rate', fieldtype: 'Currency', label: 'Rate', reqd: 1 },
+  {
+    fieldname: 'note',
+    fieldtype: 'Data',
+    label: 'Note',
+    depends_on: 'eval:doc.item == "Show"',
+  },
 ])
 // the Grid Row layout CRM keeps for the row dialog
 const ROW_TABS = vi.hoisted(() => [
@@ -469,6 +486,43 @@ describe('page script properties and events on the grid', () => {
     })
   })
 
+  it("uses a script's column and row filters in a cell, in place of the DocField's", async () => {
+    const record = await openGrid(null)
+    record.document.fieldPropertyOverrides['rows.region'] = {
+      link_filters: { region_type: 'City' },
+    }
+    record.document.fieldPropertyOverrides['rows.region:r2'] = {
+      link_filters: { region_type: 'Town' },
+    }
+    await settle()
+    for (const [name, type] of [
+      ['r1', 'City'],
+      ['r2', 'Town'],
+    ]) {
+      call.mockClear()
+      cell(name, 'region').querySelector('button, input').click()
+      await settle()
+      expect(call).toHaveBeenCalledWith(
+        'frappe.desk.search.search_link',
+        expect.objectContaining({ filters: { region_type: type } }),
+      )
+    }
+  })
+
+  it("keeps a typed cell's old value while another cell of its row commits", async () => {
+    const record = await openGrid(`export default { fields: {
+      'rows.item': { onChange(page, row) { row.rate = 5 } },
+      'rows.qty': { onChange(page, row, value, old) { page.doc.territory = old + ' > ' + value } },
+    } }`)
+    const qty = cell('r1', 'qty').querySelector('input')
+    qty.value = '7'
+    qty.dispatchEvent(new Event('input', { bubbles: true }))
+    await type(cell('r1', 'item').querySelector('input'), 'A2')
+    expect(record.document.doc.rows[0].rate).toBe(5)
+    await type(cell('r1', 'qty').querySelector('input'), '7')
+    expect(record.document.doc.territory).toBe('1 > 7')
+  })
+
   it("resolves a cell Link's filters against its row and the record", async () => {
     await openGrid(null)
     for (const [name, item] of [
@@ -490,6 +544,14 @@ describe('page script properties and events on the grid', () => {
 })
 
 describe('the row dialog', () => {
+  it('reads the live row, so a depends_on field shows as its condition is typed', async () => {
+    await openGrid(null)
+    await openRowDialog('r1')
+    expect(dialogField('note')).toBeNull()
+    await type(dialogField('item').querySelector('input'), 'Show')
+    expect(dialogField('note')).toBeTruthy()
+  })
+
   const SCRIPT = `export default { fields: {
     'rows.qty': { read_only: (page) => true, label: 'Quantity' },
     'rows.item': { onChange(page, row, value, old) { row.qty = old === 'A' ? 9 : 0 } },
@@ -572,6 +634,15 @@ describe('editable_grid off', () => {
     expect(record.document.doc.locked[0].item).toBe('Moved')
   })
 
+  it("keeps the cells read only whatever a row's script property says", async () => {
+    const record = await openGrid(null, ['locked'])
+    record.document.fieldPropertyOverrides['locked.item:l1'] = {
+      read_only: false,
+    }
+    await settle()
+    expect(cell('l1', 'item').querySelector('input')).toBeNull()
+  })
+
   // pending the owner's ruling on the kit gap: the kit's Grid opens the dialog on a
   // row click only in a read-only grid
   it.todo('opens the row dialog on a row click')
@@ -611,5 +682,46 @@ describe('the settings gear', () => {
     )
     expect(header.style.gridTemplateColumns).toContain('minmax(200px, 200fr)')
     expect(header.style.gridTemplateColumns).toContain('minmax(60px, 60fr)')
+  })
+})
+
+describe('the phone grid', () => {
+  it('adds a row CRM can address, runs onRowAdd on it and opens it', async () => {
+    const GridCardsPhone = (
+      await import('@/components/Controls/GridCardsPhone.vue')
+    ).default
+    const onRowAdd = vi.fn()
+    const rows = ref([{ name: 'r1', idx: 1, item: 'A' }])
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({
+      setup() {
+        provide('triggerOnRowAdd', onRowAdd)
+        provide('fieldPropertyOverrides', ref({ 'rows.qty': { hidden: true } }))
+        return () =>
+          h(GridCardsPhone, {
+            modelValue: rows.value,
+            'onUpdate:modelValue': (value) => (rows.value = value),
+            doctype: 'GR Row',
+            parentDoctype: 'GR Record',
+            parentFieldname: 'rows',
+          })
+      },
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.component('Button', Button)
+    app.mount(host)
+    await settle()
+    expect(host.textContent).not.toContain('Qty')
+    button('Add Row').click()
+    await settle()
+    const added = rows.value[1]
+    expect(added).toMatchObject({
+      idx: 2,
+      __islocal: true,
+      parentfield: 'rows',
+    })
+    expect(onRowAdd).toHaveBeenCalledWith(added)
+    expect(host.querySelector('.row-sheet').textContent).toBe('1:')
   })
 })

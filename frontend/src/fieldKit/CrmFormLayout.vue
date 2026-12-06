@@ -59,9 +59,8 @@ const { formDoc } = provideFieldKit({
   onChange: source.onChange,
   onRowAdd: source.onRowAdd,
   onRowRemove: source.onRowRemove,
-  childDoctype: (table) =>
-    doctypesMeta[props.doctype]?.fields?.find((f) => f.fieldname === table)
-      ?.options,
+  tableOf: (fieldname) =>
+    doctypesMeta[props.doctype]?.fields?.find((f) => f.fieldname === fieldname),
 })
 // a Link opens its record only from a saved record's form: leaving a dialog would drop its edits
 if (!source.record) provide(RecordLinkKey, null)

@@ -162,9 +162,11 @@ function addRow() {
     parentfield: props.parentFieldname,
     parenttype: props.parentDoctype,
   }
-  rows.value = [...rows.value, row]
-  editing.value = rows.value.length - 1
-  triggerOnRowAdd(rows.value[editing.value])
+  // the parent's rows update on its next render, so this row is addressed by itself
+  const next = [...rows.value, row]
+  rows.value = next
+  editing.value = next.length - 1
+  triggerOnRowAdd(row)
 }
 
 function deleteRow() {

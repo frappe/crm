@@ -4,6 +4,7 @@ import { applyContactOrganizationGrouping } from '@/utils/fieldTransforms'
 import { toFieldNode } from './fieldNode'
 import { buttonOf, rowOverrides, toFormLayout } from './formLayout'
 import GridCell from './GridCell.vue'
+import { rowAddressKey } from './rowEdits'
 import { scriptColumnPatches } from './scriptPatch'
 import GroupedLinkField from './GroupedLinkField.vue'
 
@@ -31,18 +32,24 @@ const NOT_COLUMNS = [
  */
 export function toTableNode(node, context) {
   const table = node.fieldname
+  // a table that reads, or edits its rows in the dialog, reads in every cell whatever a row says
+  const locked = !context.editable || Boolean(node.readOnly)
   const columns = gridColumns(context.childFields, context.gridView).map(
-    (field) => columnNode(field, table, context),
+    (field) => columnNode(field, table, { ...context, locked }),
   )
   const patched = applyColumnPatches(
     { ...node, childFields: columns },
     scriptColumnPatches(context.overrides, table),
   )
   if (!context.editable) patched.childFields = patched.childFields.map(reads)
-  // set after the column patches: a row's own properties win over its column's
+  // set after the column patches, so a row's own properties win over its column's; the
+  // dialog hands the row as it opened, and its layout reads the live row as it changes
   if (context.rowTabs)
-    patched.rowLayout = (row) =>
-      toFormLayout(context.rowTabs, rowContext(row, table, context))
+    patched.rowLayout = (opened) =>
+      toFormLayout(
+        context.rowTabs,
+        rowContext(liveRow(context.doc, table, opened), table, context),
+      )
   return patched
 }
 
@@ -102,7 +109,14 @@ function cellOf(field, table, context) {
       grouping: grouped.grouping,
       panel: true,
     })
-  return Object.keys(cell).length ? cell : null
+  return Object.keys(cell).length ? { ...cell, locked: context.locked } : null
+}
+
+function liveRow(doc, table, opened) {
+  const key = rowAddressKey(opened)
+  return (
+    (doc?.[table] || []).find((row) => rowAddressKey(row) === key) || opened
+  )
 }
 
 function reads(column) {

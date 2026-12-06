@@ -1,5 +1,6 @@
-<!-- A grid cell with what CRM decides per row: a script's `table.column:row` properties,
-     the column's own Link filters read against the row, a fetched value that reads once
+<!-- A grid cell with what CRM decides per row: a script's `table.column` and
+     `table.column:row` properties, the Link filters (a script's, else the DocField's) read
+     against the row, a fetched value that reads once
      its Link is set, and CRM's control where the kit has none (a Deal's grouped contact). -->
 <template>
   <span v-if="cell.hidden" class="w-full" />
@@ -8,6 +9,7 @@
     v-bind="$attrs"
     class="w-full"
     :field="cell"
+    :row="row"
   />
   <component
     :is="control ?? getFieldComponent(cell.fieldtype)"
@@ -15,6 +17,7 @@
     v-bind="$attrs"
     class="w-full"
     :field="cell"
+    :row="row"
   />
 </template>
 
@@ -41,6 +44,8 @@ const props = defineProps({
   /** The column's DocField `link_filters`. */
   linkFilters: { type: [String, Array], default: null },
   fetchFrom: { type: String, default: null },
+  /** The table reads (or edits rows in its dialog): no row's property lifts it. */
+  locked: { type: Boolean, default: false },
   /** The control to draw; the registry's for the fieldtype when absent. */
   control: { type: [Object, Function], default: null },
 })
@@ -49,16 +54,20 @@ const parentDoc = inject(ParentDocKey, null)
 
 const cell = computed(() => {
   // without the column's `ui`, which names this cell: the kit reads it as the control to draw
-  const { meta, override } = toFieldPatch(props.rowProperties?.(props.row))
+  const properties = props.rowProperties?.(props.row) || {}
+  const { meta, override } = toFieldPatch(properties)
   const field = { ...props.field, ui: undefined, ...meta, ...override }
-  if (isFetchedFromLink({ fetch_from: props.fetchFrom }, props.row))
+  if (
+    props.locked ||
+    isFetchedFromLink({ fetch_from: props.fetchFrom }, props.row)
+  )
     field.readOnly = true
-  // the DocField's filters win over a script's, as on desk
-  const docFilters = parseLinkFilters(props.linkFilters, {
-    doc: props.row,
-    parent: parentDoc?.value,
-  })
-  if (docFilters) field.filters = { ...field.filters, ...docFilters }
+  // a script's filters stand in for the DocField's, as in the old grid and on Details
+  const filters = parseLinkFilters(
+    properties.link_filters ?? props.linkFilters,
+    { doc: props.row, parent: parentDoc?.value },
+  )
+  if (filters) field.filters = { ...field.filters, ...filters }
   return field
 })
 </script>
