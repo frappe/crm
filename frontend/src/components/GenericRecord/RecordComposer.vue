@@ -8,11 +8,11 @@
   <div
     v-show="shown"
     ref="band"
-    class="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex max-h-[calc(100%-4.5rem)] flex-col px-5"
+    class="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex max-h-[calc(100%-4.5rem)] flex-col"
     data-record-composer
   >
     <!-- docked, a tall writer scrolls inside the band rather than cover the tabs -->
-    <div class="mx-auto flex min-h-0 w-full max-w-3xl flex-col">
+    <div class="mx-auto flex min-h-0 w-full max-w-3xl flex-col px-5">
       <RecordEmailDock
         v-if="canEmail"
         class="pointer-events-auto"
