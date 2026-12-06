@@ -8,13 +8,20 @@
       class="flex items-center gap-1 [&>*]:shrink-0"
       :class="vertical ? 'flex-col' : 'w-full'"
     >
-      <!-- a slot named after an action's key draws that action itself -->
+      <!-- a slot named after an action's key, or a script action's
+           `component`, draws that action itself -->
       <template
         v-for="(action, index) in actions.slice(0, visible)"
         :key="action.key"
       >
         <slot :name="action.key" :action="action">
+          <component
+            :is="action.component"
+            v-if="action.component && getScriptProps && !vertical"
+            v-bind="getScriptProps(action, 'action')"
+          />
           <Tooltip
+            v-else
             :text="__(action.label)"
             :placement="vertical ? 'left' : 'top'"
             :disabled="index < labelled"
@@ -52,6 +59,8 @@ const props = defineProps({
   actions: { type: Array, required: true },
   /** The collapsed strip: icons only, all of them. */
   vertical: { type: Boolean, default: false },
+  /** The props a script action's `component` gets; without it, its button shows. */
+  getScriptProps: { type: Function, default: null },
 })
 
 const emit = defineEmits(['run'])

@@ -27,6 +27,7 @@
             :name="name"
             :isReadOnly="isReadOnly"
             :actions="actions"
+            :getScriptProps="getScriptProps"
             @setImage="(url) => emit('setImage', url)"
             @run="(key) => emit('run', key)"
           />
@@ -83,7 +84,7 @@ const props = defineProps({
   actions: { type: Array, required: true },
   /** The saved Side Panel layout's sections with a script's; null while they load. */
   sections: { type: Array, default: null },
-  /** The props a script's panel section component gets. */
+  /** The props a script's panel section or quick action component gets. */
   getScriptProps: { type: Function, required: true },
 })
 
