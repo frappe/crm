@@ -26,6 +26,7 @@
   />
   <SidePanelFieldRow
     v-else
+    class="side-panel-row"
     :field="node"
     :record="record"
     :summaryOpensDetails="summaryOpensDetails"
