@@ -151,15 +151,13 @@
         >
           <template #tab-label="{ tab }">{{ __(tab.label) }}</template>
           <template #tab-suffix="{ tab, active }">
-            <Badge
+            <span
               v-if="tab.count"
-              :class="[active ? 'bg-surface-gray-10' : 'bg-gray-600']"
-              variant="solid"
-              theme="gray"
-              size="sm"
+              class="tabular-nums"
+              :class="active ? 'text-ink-gray-7' : 'text-ink-gray-5'"
             >
               {{ tab.count }}
-            </Badge>
+            </span>
           </template>
           <template #tab-panel="{ tab }">
             <component

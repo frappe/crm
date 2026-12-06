@@ -37,11 +37,11 @@
           {{ __(tab.label) }}
           <span
             v-if="tab.count"
-            class="text-sm tabular-nums"
+            class="tabular-nums"
             :class="
               tab.value === current.value
-                ? 'text-ink-gray-6'
-                : 'text-ink-gray-4'
+                ? 'text-ink-gray-7'
+                : 'text-ink-gray-5'
             "
           >
             {{ tab.count }}
