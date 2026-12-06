@@ -1,4 +1,10 @@
-import { activityHashFor, parseActivityHash } from '@/utils/activityHash'
+import { describe, expect, it } from 'vitest'
+import { createRouter, createMemoryHistory } from 'vue-router'
+import {
+  activityHashFor,
+  parseActivityHash,
+  withHash,
+} from '@/utils/activityHash'
 
 describe('parseActivityHash', () => {
   it('reads a tab hash as both tab and anchor', () => {
@@ -46,5 +52,35 @@ describe('activityHashFor', () => {
     expect(activityHashFor({ source_doctype: 'Comment', hash: 'c1' })).toBe(
       '#c1',
     )
+  })
+})
+
+describe('withHash', () => {
+  it('keeps an encoded record name in the path', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:slug/:name', name: 'Record', component: {} }],
+    })
+    await router.push('/contacts/Grace%20PR2#deals')
+    const route = router.currentRoute.value
+
+    expect(router.resolve({ ...route, hash: '#activity' }).fullPath).toBe(
+      '/contacts/Grace PR2#activity',
+    )
+    expect(router.resolve(withHash(route, '#activity')).fullPath).toBe(
+      '/contacts/Grace%20PR2#activity',
+    )
+  })
+
+  it('keeps the query', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:slug/:name', name: 'Record', component: {} }],
+    })
+    await router.push('/contacts/Ann?view=x#deals')
+
+    expect(
+      router.resolve(withHash(router.currentRoute.value, '#emails')).fullPath,
+    ).toBe('/contacts/Ann?view=x#emails')
   })
 })
