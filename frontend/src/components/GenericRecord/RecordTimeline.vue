@@ -117,7 +117,11 @@ const props = defineProps({
 const emit = defineEmits(['action'])
 
 const feed = computed(() =>
-  getFromRecordBands(props.activities, props.allActivities || props.activities),
+  getFromRecordBands(
+    props.activities,
+    props.allActivities || props.activities,
+    props.doctype,
+  ),
 )
 const rows = computed(() => getTimelineRows(props.timelineRows))
 const rowIcons = computed(() =>

@@ -3,12 +3,12 @@
  * lead's rows on its deal (rows with `from_record`). Returns the rows to draw
  * and the band above a row, by the row's key:
  * - `from`: above the first run of another record's rows.
- * - `converted`: above the record's first own row after that run. It stands
- *   for the record's own "created" row, looked up in `allRows` (the record's
- *   whole feed, for a tab of one type), which leaves the feed.
  * - `tag`: above each later run.
+ * The record's own "created" row, looked up in `allRows` (the record's whole
+ * feed, for a tab of one type), becomes a `converted` row of the feed's
+ * `doctype` just before its first own row after the first run.
  */
-export function getFromRecordBands(rows, allRows = rows) {
+export function getFromRecordBands(rows, allRows = rows, doctype = '') {
   if (!rows.some(isFromRecord)) return { rows, bands: {} }
 
   const created = allRows.find(isCreatedRow)
@@ -20,7 +20,8 @@ export function getFromRecordBands(rows, allRows = rows) {
   if (!created || !anchor) return { rows, bands: getRunBands(rows) }
 
   const record = shown[start].from_record
-  bands[anchor.key] = { kind: 'converted', record, created }
+  const converted = { ...created, type: 'converted', data: { record, doctype } }
+  shown.splice(shown.indexOf(anchor), 0, converted)
   return { rows: shown, bands }
 }
 
