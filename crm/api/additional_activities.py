@@ -7,7 +7,16 @@ from crm.api.record import get_activities
 from crm.fcrm.doctype.crm_call_log.crm_call_log import parse_call_log
 
 NOTE_FIELDS = ["title", "content", "pinned", "pinned_by", "pinned_on"]
-TASK_FIELDS = ["title", "description", "status", "priority", "start_date", "due_date", "assigned_to"]
+TASK_FIELDS = [
+	"title",
+	"description",
+	"status",
+	"priority",
+	"start_date",
+	"due_date",
+	"all_day",
+	"assigned_to",
+]
 CALL_FIELDS = [
 	"caller",
 	"receiver",

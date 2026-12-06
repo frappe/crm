@@ -1,5 +1,9 @@
 <template>
-  <div v-if="task" class="flex flex-col gap-1 border-b px-5 py-3">
+  <div
+    v-if="task"
+    class="flex flex-col gap-1"
+    :class="{ 'border-b px-5 py-3': !flat }"
+  >
     <div class="flex items-center justify-between gap-2">
       <span class="text-sm-medium text-ink-gray-5">{{ __('Next step') }}</span>
       <FollowUpActions :task="task" @change="emit('change')" />
@@ -31,6 +35,8 @@ import { computed } from 'vue'
 
 const props = defineProps({
   tasks: { type: Array, default: () => [] },
+  /** Inside a side panel section, which has its own padding and border. */
+  flat: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['open', 'change'])

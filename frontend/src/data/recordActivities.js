@@ -80,6 +80,14 @@ export function useRecordActivities(doctype, name, socket) {
   }
 }
 
+/** The CRM Tasks of a record's open timeline, as its task rows carry them. */
+export function getRecordTasks(doctype, name) {
+  const timeline = getCachedResource(getCacheKey(doctype, name))
+  return (timeline?.data || [])
+    .filter((row) => row.type === 'task')
+    .map((row) => row.data)
+}
+
 /** Refetch a record's open timeline, for a change no realtime event reports, such as a note edit. */
 export function reloadRecordActivities(doctype, name) {
   getCachedResource(getCacheKey(doctype, name))?.reload()
