@@ -45,10 +45,11 @@
 					"kind": "tab",
 					"pages": {
 						"generic": {
-							"builtin": ["details", "activity", "emails", "comments", "tasks", "notes", "attachments", "connections"],
+							"builtin": ["details", "activity", "emails", "comments", "calls", "tasks", "notes", "attachments", "connections"],
 							"builtinWhen": {
 								"emails": "has an email field",
 								"comments": "phone only",
+								"calls": "has a call",
 								"tasks": "has a task",
 								"notes": "has a note",
 								"connections": "has connections, and phone or Connections section hidden"
