@@ -3701,10 +3701,10 @@ fraction.js@^5.3.4:
   resolved "https://registry.yarnpkg.com/fraction.js/-/fraction.js-5.3.4.tgz#8c0fcc6a9908262df4ed197427bdeef563e0699a"
   integrity sha512-1X1NTtiJphryn/uLQz3whtY6jK3fTqoE3ohKs0tT+Ujr1W59oopxmoEh7Lu5p6vBaPbgoM0bzveAW4Qi5RyWDQ==
 
-frappe-ui@1.2.0:
-  version "1.2.0"
-  resolved "https://registry.yarnpkg.com/frappe-ui/-/frappe-ui-1.2.0.tgz#7067fb15701d24eb9107080f94264b4a31247c82"
-  integrity sha512-H8g63X4YHwbGFx6beK0huszyBSOjWB44YP7LbPmD+x/0RAmcWflQjqhm181Kp1S6vk0FSai5/h4E6xJkKLTHRw==
+frappe-ui@1.3.0:
+  version "1.3.0"
+  resolved "https://registry.yarnpkg.com/frappe-ui/-/frappe-ui-1.3.0.tgz#4a7dab58f2ec0f17fed6199980dcabebc7707dd4"
+  integrity sha512-qsDHjPiu/iokR5D0qhxSS/5NP6sITytTELxbWnyOZxwQikAXFXLshSZS+tsSgCgfmRqTfqdDRUiNEbjD1QkjyQ==
   dependencies:
     "@codemirror/autocomplete" "^6.0.0"
     "@codemirror/commands" "^6.0.0"
@@ -3756,7 +3756,7 @@ frappe-ui@1.2.0:
     highlight.js "^11.11.1"
     idb-keyval "^6.2.0"
     lowlight "^3.3.0"
-    lucide-static "^1.31.0"
+    lucide-static "^1.33.0"
     magic-string "^0.30.21"
     marked "^15.0.12"
     reka-ui "^2.9.9"
@@ -4545,10 +4545,10 @@ lru-cache@^5.1.1:
   dependencies:
     yallist "^3.0.2"
 
-lucide-static@^1.31.0:
-  version "1.49.0"
-  resolved "https://registry.yarnpkg.com/lucide-static/-/lucide-static-1.49.0.tgz#455eb8f6f046c736c1f05d43a76bb5e345bf8070"
-  integrity sha512-gSjtl7bR2v26oDInh2Wua1PrF2BRRXl9inhnLWcFfnRqRShmgZvlFRisPHqTfU7kxsuZU8ThNjAFotbInrzKow==
+lucide-static@^1.33.0:
+  version "1.88.0"
+  resolved "https://registry.yarnpkg.com/lucide-static/-/lucide-static-1.88.0.tgz#93572b8642b6749aaf3a378c24b61ffb3665a252"
+  integrity sha512-/E43zb8yw9O9PKXZQjH9lxf/5Bqq5FhRgVx23y+b+WlHhLsMxjUMo6N59L6A18DVjBx31GRGek303JI4Ia+/2A==
 
 magic-string@^0.30.17, magic-string@^0.30.21, magic-string@^0.30.3:
   version "0.30.21"
