@@ -18,7 +18,7 @@
 import { provideFieldKit } from '@/fieldKit/adapter'
 import { childMetasOf } from '@/fieldKit/fieldNode'
 import { registerLanding } from '@/fieldKit/landing'
-import { toFormLayout } from '@/fieldKit/formLayout'
+import { layoutFieldsOf, toFormLayout } from '@/fieldKit/formLayout'
 import { useFormSource } from '@/fieldKit/formSource'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
@@ -77,7 +77,7 @@ const layout = computed(() => {
     lockedFields: document.lockedFields,
     fieldHtml: document.fieldHtmlMap,
     enriched: source.enriched?.value,
-    childMetas: childMetasOf(layoutFields(props.tabs), doctypesMeta),
+    childMetas: childMetasOf(layoutFieldsOf(props.tabs), doctypesMeta),
     users: users.data?.crmUsers?.map((user) => user.name) || [],
     record: source.record,
     onButton: source.onButton,
@@ -96,14 +96,4 @@ onMounted(() => {
   )
 })
 onBeforeUnmount(() => unregister())
-
-function layoutFields(tabs) {
-  return tabs.flatMap((t) =>
-    (t.sections || []).flatMap((section) =>
-      (section.columns || []).flatMap((column) =>
-        (column.fields || []).filter((field) => field?.fieldname),
-      ),
-    ),
-  )
-}
 </script>

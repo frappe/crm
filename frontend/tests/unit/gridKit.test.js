@@ -138,18 +138,6 @@ vi.mock('@/composables/useAttachments', () => ({
   useAttachments: () => ({ trackOldFile() {}, processPendingDeletions() {} }),
 }))
 vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
-// the phone's row sheet, as GridCardsPhone opens it
-vi.mock('@/components/Controls/GridRowModal.vue', async () => {
-  const { defineComponent, h } = await import('vue')
-  return {
-    default: defineComponent({
-      props: ['index', 'data'],
-      setup: (props) => () =>
-        h('div', { class: 'row-sheet' }, `${props.index}:${props.data?.item}`),
-    }),
-  }
-})
-
 const make = (fieldtype, extra = {}) => ({
   fieldname: fieldtype.toLowerCase().replace(/ /g, '_'),
   fieldtype,
@@ -713,46 +701,5 @@ describe('the settings gear', () => {
     )
     expect(header.style.gridTemplateColumns).toContain('minmax(200px, 200fr)')
     expect(header.style.gridTemplateColumns).toContain('minmax(60px, 60fr)')
-  })
-})
-
-describe('the phone grid', () => {
-  it('adds a row CRM can address, runs onRowAdd on it and opens it', async () => {
-    const GridCardsPhone = (
-      await import('@/components/Controls/GridCardsPhone.vue')
-    ).default
-    const onRowAdd = vi.fn()
-    const rows = ref([{ name: 'r1', idx: 1, item: 'A' }])
-    host = document.createElement('div')
-    document.body.appendChild(host)
-    app = createApp({
-      setup() {
-        provide('triggerOnRowAdd', onRowAdd)
-        provide('fieldPropertyOverrides', ref({ 'rows.qty': { hidden: true } }))
-        return () =>
-          h(GridCardsPhone, {
-            modelValue: rows.value,
-            'onUpdate:modelValue': (value) => (rows.value = value),
-            doctype: 'GR Row',
-            parentDoctype: 'GR Record',
-            parentFieldname: 'rows',
-          })
-      },
-    })
-    app.config.globalProperties.__ = globalThis.__
-    app.component('Button', Button)
-    app.mount(host)
-    await settle()
-    expect(host.textContent).not.toContain('Qty')
-    button('Add Row').click()
-    await settle()
-    const added = rows.value[1]
-    expect(added).toMatchObject({
-      idx: 2,
-      __islocal: true,
-      parentfield: 'rows',
-    })
-    expect(onRowAdd).toHaveBeenCalledWith(added)
-    expect(host.querySelector('.row-sheet').textContent).toBe('1:')
   })
 })

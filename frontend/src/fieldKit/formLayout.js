@@ -161,3 +161,14 @@ export function rowOverrides(overrides = {}, parentfield, rowName) {
   }
   return byField
 }
+
+/** The fields of CRM Fields Layout tabs, in order. */
+export function layoutFieldsOf(tabs = []) {
+  return tabs.flatMap((tab) =>
+    (tab.sections || []).flatMap((section) =>
+      (section.columns || []).flatMap((column) =>
+        (column.fields || []).filter((field) => field?.fieldname),
+      ),
+    ),
+  )
+}

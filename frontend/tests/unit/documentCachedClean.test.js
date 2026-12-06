@@ -30,7 +30,7 @@ vi.mock('@/utils', () => ({
   parseAssignees: (d) => d,
   sanitizeText: (t) => t,
 }))
-vi.mock('@/utils/fieldTransforms', () => ({ findMissingMandatory: () => [] }))
+vi.mock('@/utils/fieldTransforms', () => ({ findMissingRequired: () => [] }))
 vi.mock('@/utils/whatsappRecipient', () => ({
   CONFIRM_RECIPIENT_CHANGE: {},
   confirmRecipientChange: vi.fn(),

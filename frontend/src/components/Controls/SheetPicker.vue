@@ -37,7 +37,10 @@
       :title="sheetTitle || label || placeholder"
     >
       <div class="flex flex-col px-2 pb-8">
-        <div v-if="isLink || selectOptions.length > 12" class="px-2 pb-2">
+        <div
+          v-if="isLink || allowCustom || selectOptions.length > 12"
+          class="px-2 pb-2"
+        >
           <TextInput
             v-model="query"
             type="search"
@@ -52,33 +55,50 @@
             </template>
           </TextInput>
         </div>
-        <button
-          v-for="option in shownOptions"
-          :key="option.value"
-          type="button"
-          class="flex items-center gap-3 rounded-4 px-3 py-2.5 text-start hover:bg-surface-gray-2"
-          :aria-pressed="option.value === modelValue"
-          @click="choose(option.value)"
-        >
-          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="truncate text-p-base text-ink-gray-8">
-              {{ option.label }}
+        <template v-for="section in shownSections" :key="section.label">
+          <h4
+            v-if="section.label"
+            class="px-3 pb-1 pt-3 text-sm text-ink-gray-5"
+          >
+            {{ section.label }}
+          </h4>
+          <button
+            v-for="option in section.options"
+            :key="option.value"
+            type="button"
+            class="flex items-center gap-3 rounded-4 px-3 py-2.5 text-start hover:bg-surface-gray-2"
+            :aria-pressed="option.value === modelValue"
+            @click="choose(option.value)"
+          >
+            <slot name="item-prefix" :item="option" />
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="truncate text-p-base text-ink-gray-8">
+                {{ option.label }}
+              </span>
+              <span
+                v-if="option.description"
+                class="truncate text-sm text-ink-gray-5"
+              >
+                {{ option.description }}
+              </span>
             </span>
             <span
-              v-if="option.description"
-              class="truncate text-sm text-ink-gray-5"
-            >
-              {{ option.description }}
-            </span>
-          </span>
-          <span
-            v-if="option.value === modelValue"
-            class="lucide-check size-4 shrink-0 text-ink-gray-7"
-            aria-hidden="true"
-          />
+              v-if="option.value === modelValue"
+              class="lucide-check size-4 shrink-0 text-ink-gray-7"
+              aria-hidden="true"
+            />
+          </button>
+        </template>
+        <button
+          v-if="customValue"
+          type="button"
+          class="flex items-center gap-3 rounded-4 px-3 py-2.5 text-start text-p-base text-ink-gray-8 hover:bg-surface-gray-2"
+          @click="choose(customValue)"
+        >
+          {{ __('Use "{0}"', [customValue]) }}
         </button>
         <p
-          v-if="!shownOptions.length && !search.loading"
+          v-if="!hasOptions && !customValue && !searching"
           class="px-3 py-6 text-center text-sm text-ink-gray-5"
         >
           {{ query ? __('No results for "{0}"', [query]) : __('No options') }}
@@ -108,7 +128,7 @@
 <script setup>
 import { useBackClose } from '@/composables/phone'
 import { watchDebounced } from '@vueuse/core'
-import { BottomSheet, TextInput, createResource } from 'frappe-ui'
+import { BottomSheet, TextInput, call } from 'frappe-ui'
 import { computed, ref, useId, watch } from 'vue'
 
 const props = defineProps({
@@ -123,15 +143,26 @@ const props = defineProps({
   /** Link: the doctype to search. */
   doctype: { type: String, default: '' },
   filters: { type: [Array, Object, String], default: () => [] },
+  /**
+   * Link: labelled sections, as the field kit's Link `groups`: a record shows in its first
+   * matching section, and a section with no `filters` takes everything else. Needs object
+   * (or empty) `filters`; any other shape shows one flat list.
+   */
+  groups: { type: Array, default: null },
   /** Link: a whitelisted link query to search with instead of the doctype's own search. */
   linkQuery: { type: String, default: '' },
   required: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
   /** Link: offer Create New, which emits `create(query, close)`. */
   canCreate: { type: Boolean, default: false },
+  /** Select: the searched text can be picked as a value of its own, as an Autocomplete's. */
+  allowCustom: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue', 'create'])
+
+// the rows each section shows
+const PAGE = 10
 
 const controlId = useId()
 const open = ref(false)
@@ -155,16 +186,9 @@ const selectOptions = computed(() =>
   ),
 )
 
-const search = createResource({
-  url: 'frappe.desk.search.search_link',
-  method: 'GET',
-  transform: (results) =>
-    results.map((result) => ({
-      label: result.label || result.value,
-      value: result.value,
-      description: stripHtml(result.description),
-    })),
-})
+const results = ref([])
+const searching = ref(false)
+let lastSearch = 0
 
 watch(open, (isOpen) => {
   if (!isOpen) return
@@ -176,31 +200,90 @@ watchDebounced(query, (text) => open.value && isLink.value && runSearch(text), {
   debounce: 300,
 })
 
-function runSearch(text) {
-  const filters = props.filters
-  search.submit({
-    txt: text,
-    doctype: props.doctype,
-    filters: typeof filters === 'string' ? filters : JSON.stringify(filters),
-    ...(props.linkQuery ? { query: props.linkQuery } : {}),
-  })
+async function runSearch(text) {
+  const searchId = ++lastSearch
+  searching.value = true
+  const queries = sectionQueries()
+  const answers = await Promise.all(
+    queries.map((section) => searchLink(text, section)),
+  ).catch(() => queries.map(() => []))
+  if (searchId !== lastSearch) return
+  const seen = new Set()
+  results.value = queries.map((section, index) => ({
+    label: section.label || '',
+    options: answers[index]
+      .filter((option) => !seen.has(option.value) && seen.add(option.value))
+      .slice(0, PAGE),
+  }))
+  searching.value = false
 }
 
-const shownOptions = computed(() => {
-  if (isLink.value) return search.data || []
+// one search per section; a later one asks for more, as earlier ones may take some of its records
+function sectionQueries() {
+  const filters = objectFilters()
+  if (!props.groups?.length || !filters) return [{ filters: props.filters }]
+  return props.groups.map((group, index) => ({
+    label: group.label,
+    filters: { ...filters, ...group.filters },
+    limit: PAGE * (index + 1),
+  }))
+}
+
+function objectFilters() {
+  const filters = props.filters
+  if (Array.isArray(filters)) return filters.length ? null : {}
+  if (typeof filters === 'string') return null
+  return filters || {}
+}
+
+async function searchLink(text, { filters, limit }) {
+  const rows = await call('frappe.desk.search.search_link', {
+    txt: text,
+    doctype: props.doctype,
+    filters,
+    ...(limit ? { page_length: limit } : {}),
+    ...(props.linkQuery ? { query: props.linkQuery } : {}),
+  })
+  return (rows || []).map((row) => ({
+    label: row.label || row.value,
+    value: row.value,
+    description: stripHtml(row.description),
+  }))
+}
+
+const shownSections = computed(() => {
+  if (isLink.value)
+    return results.value.filter((section) => section.options.length)
   const text = query.value.toLowerCase()
   // an empty option is offered as Clear, below the list
-  return selectOptions.value.filter(
+  const options = selectOptions.value.filter(
     (option) =>
       option.value !== '' && String(option.label).toLowerCase().includes(text),
   )
+  return [{ label: '', options }]
+})
+
+const hasOptions = computed(() =>
+  shownSections.value.some((section) => section.options.length),
+)
+
+// the searched text, when no option already is that text
+const customValue = computed(() => {
+  const text = query.value.trim()
+  if (!props.allowCustom || !text) return ''
+  const taken = selectOptions.value.some(
+    (option) => String(option.value) === text || String(option.label) === text,
+  )
+  return taken ? '' : text
 })
 
 // a Select clears only to an empty option it offers
 const canClear = computed(() => {
   if (!props.modelValue || props.required) return false
   return (
-    isLink.value || selectOptions.value.some((option) => option.value === '')
+    isLink.value ||
+    props.allowCustom ||
+    selectOptions.value.some((option) => option.value === '')
   )
 })
 

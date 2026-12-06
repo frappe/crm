@@ -116,12 +116,13 @@
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import CustomActions from '@/components/CustomActions.vue'
+import { layoutFieldsOf } from '@/fieldKit/formLayout'
 import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { isMobileView } from '@/composables/settings'
-import { isPhone, providePhonePickers, useBackClose } from '@/composables/phone'
+import { isPhone, useBackClose } from '@/composables/phone'
 import { setupCustomizations } from '@/utils'
 import { BottomSheet, Dialog, call, createResource, toast } from 'frappe-ui'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
@@ -136,7 +137,6 @@ const props = defineProps({
 
 const show = defineModel({ type: Boolean })
 
-providePhonePickers()
 useBackClose(
   () => isPhone.value && show.value,
   () => (show.value = false),
@@ -149,8 +149,13 @@ const router = useRouter()
 const { isManager } = usersStore()
 const { $dialog, $socket } = globalStore()
 
-const { document, scripts, triggerOnRender, triggerOnBeforeCreate } =
-  useDocument(props.doctype, props.docname || null)
+const {
+  document,
+  scripts,
+  triggerOnRender,
+  triggerOnBeforeCreate,
+  markMissingRequired,
+} = useDocument(props.doctype, props.docname || null)
 
 const doc = computed(() => document.doc || {})
 
@@ -192,6 +197,7 @@ const _create = createResource({
 
 async function create() {
   await triggerOnBeforeCreate?.()
+  if (hasMissingRequired()) return
 
   _create.submit({
     doc: {
@@ -199,6 +205,15 @@ async function create() {
       ...document.doc,
     },
   })
+}
+
+// the fields the sheet shows; one with a default the server fills
+function hasMissingRequired() {
+  const fields = layoutFieldsOf(layout.data || []).filter((f) => !f.default)
+  const missing = markMissingRequired(fields)
+  if (missing.length)
+    error.value = __('Mandatory fields required: {0}', [missing.join(', ')])
+  return missing.length > 0
 }
 
 function update() {

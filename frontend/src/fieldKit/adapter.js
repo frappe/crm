@@ -16,12 +16,14 @@ import { createDocument, showCreateDocumentModal } from '@/composables/document'
 import { useFieldActions } from '@/composables/fieldActions'
 import { hasCreatePermission } from '@/data/permission'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { requiredErrors } from './requiredErrors'
 import { useRowEdits } from './rowEdits'
 import './fieldTypes'
 
 /**
  * Hands the field kit one CRM record: `document` as `useDocument` keeps it, its
- * link `titles`, the errors a script set, quick entry for Create, CRM's record
+ * link `titles`, the errors a script set and the required fields a failed save
+ * found empty, quick entry for Create, CRM's record
  * pages and the Call action. A field's commit runs `onChange` (the record's
  * `triggerOnChange`, which sets the value, runs `fetch_from` and the scripts'
  * handlers) with the value it had before the edit, then `afterCommit`, where a
@@ -69,9 +71,13 @@ export function provideFieldKit({
     LinkTitlesKey,
     computed(() => toValue(titles) || {}),
   )
+  // a script's message wins over the required mark of a failed save
   provide(
     FieldErrorsKey,
-    computed(() => scriptErrors(document.fieldPropertyOverrides)),
+    computed(() => ({
+      ...requiredErrors(document),
+      ...scriptErrors(document.fieldPropertyOverrides),
+    })),
   )
   provide(CreateRecordKey, quickEntry)
   provide(RecordLinkKey, useRecordPages())
@@ -100,8 +106,11 @@ export function provideFieldKit({
   // a new row is a row as CRM makes one (see the scripts' addRow): saved as new, with a name
   // a script can key its row properties by
   const adding = new WeakMap()
-  function addRow(address) {
-    const row = isTable(address.parentfield) && rows.find(address)
+  function addRow(address, late = false) {
+    if (!isTable(address.parentfield)) return
+    const row = rows.find(address)
+    // the kit's phone Add Row reports the row before it hands the rows back (frappe#49026)
+    if (!row && !late) return queueMicrotask(() => addRow(address, true))
     if (!row) return
     Object.assign(row, {
       name: row.name || Math.random().toString(36).slice(2, 12),

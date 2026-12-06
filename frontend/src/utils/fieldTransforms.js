@@ -230,6 +230,17 @@ export function linkGroupsOf(field, doc, doctype) {
  * @returns {string[]} array of missing field labels
  */
 export function findMissingMandatory(fields, doc, options = {}) {
+  return findMissingRequired(fields, doc, options).map(
+    (missing) => missing.label,
+  )
+}
+
+/**
+ * The fields `findMissingMandatory` finds, each as `{ fieldname, fieldLabel, label }`;
+ * a child row's also have its `table` fieldname and its `row`, and their `label`
+ * says which row.
+ */
+export function findMissingRequired(fields, doc, options = {}) {
   if (!fields || fields.length === 0) return []
   if (!doc) return []
 
@@ -246,14 +257,16 @@ export function findMissingMandatory(fields, doc, options = {}) {
     if (
       isRequiredField(df, overrides, doc, parent) &&
       isEmptyValue(doc[df.fieldname])
-    )
-      missingFields.push(df.label || df.fieldname)
+    ) {
+      const label = overrides.label || df.label || df.fieldname
+      missingFields.push({ fieldname: df.fieldname, fieldLabel: label, label })
+    }
   }
 
   return missingFields
 }
 
-// each row's missing fields, as "<field> in <table> row <n>"
+// each row's missing fields, labelled "<field> in <table> row <n>"
 function missingInRows(table, doc, options) {
   const { propertyOverrides = {}, doctypesMeta = {} } = options
   const childFields = doctypesMeta[table.options]?.fields || []
@@ -268,13 +281,18 @@ function missingInRows(table, doc, options) {
       if (isHiddenField(df, overrides)) continue
       if (!isRequiredField(df, overrides, row, doc)) continue
       if (!isEmptyValue(row[df.fieldname])) continue
-      missing.push(
-        __('{0} in {1} row {2}', [
-          df.label || df.fieldname,
+      const fieldLabel = overrides.label || df.label || df.fieldname
+      missing.push({
+        fieldname: df.fieldname,
+        fieldLabel,
+        table: table.fieldname,
+        row,
+        label: __('{0} in {1} row {2}', [
+          fieldLabel,
           table.label || table.fieldname,
           row.idx || index + 1,
         ]),
-      )
+      })
     }
   })
   return missing
@@ -292,7 +310,7 @@ function isRequiredField(df, overrides, doc, parent) {
   return evaluateExpression(df.mandatory_depends_on, doc, parent)
 }
 
-function isEmptyValue(value) {
+export function isEmptyValue(value) {
   return (
     value === undefined ||
     value === null ||
