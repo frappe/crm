@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
+import { frameworkUIExportAliases } from './framework-ui.js'
 
 export default defineConfig({
   plugins: [vue()],
@@ -28,12 +29,52 @@ export default defineConfig({
     },
   },
   resolve: {
+    // the field kit's source sits in frappe's ui folder, which has no node_modules in CI:
+    // its imports come from here, as vite.config.js's dedupe does for the build
+    dedupe: [
+      'vue',
+      'vue-router',
+      'frappe-ui',
+      'reka-ui',
+      '@vueuse/core',
+      'dompurify',
+      'cropperjs',
+      'leaflet',
+      'leaflet-draw',
+      'leaflet.locatecontrol',
+      'vuedraggable',
+      '@vue-flow/core',
+      '@vue-flow/background',
+      '@tiptap/core',
+      '@tiptap/pm',
+      '@tiptap/vue-3',
+      'prosemirror-model',
+      'prosemirror-state',
+      'prosemirror-view',
+      'prosemirror-transform',
+      '@codemirror/state',
+      '@codemirror/view',
+      '@codemirror/autocomplete',
+      '@codemirror/commands',
+      '@codemirror/language',
+      '@codemirror/search',
+      'marked',
+      'lowlight',
+    ],
     alias: [
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
       {
         find: /^~icons\/.*/,
         replacement: path.resolve(import.meta.dirname, 'tests/stubs/icon.js'),
       },
+      // the field kit itself, so side panel tests draw the real rows; ahead of the stubs below
+      ...frameworkUIExportAliases().filter(({ find }) =>
+        [
+          '@framework/ui/FormLayout',
+          '@framework/ui/fields',
+          '@framework/ui/FileUpload',
+        ].some((subpath) => find.test(subpath)),
+      ),
       {
         find: /^@framework\/ui\/(.*)$/,
         replacement: path.resolve(

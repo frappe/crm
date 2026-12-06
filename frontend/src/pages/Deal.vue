@@ -116,6 +116,7 @@
           :addContact="addContact"
           doctype="CRM Deal"
           :docname="dealId"
+          detailsTab="data"
           @reload="sections.reload"
           @beforeFieldChange="beforeStatusChange"
           @afterFieldChange="reloadResources"

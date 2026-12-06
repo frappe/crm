@@ -79,6 +79,14 @@ describe('CRM field actions', () => {
     ).toEqual([])
   })
 
+  it('calls from a record page too', () => {
+    const record = { doctype: 'CRM Lead', name: 'L-1', surface: 'record' }
+    const [call] = actions.for(PHONE, '+91 98765 43210', record)
+    expect(call.label).toBe('Call')
+    call.run()
+    expect(calls.makeCall).toHaveBeenLastCalledWith('+91 98765 43210')
+  })
+
   it('reads calling and permission each time, so a late answer shows', () => {
     callEnabled.value = false
     const record = listRow('Supplier', 'S-1')
