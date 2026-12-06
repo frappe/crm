@@ -8,7 +8,8 @@
           <DropdownSheet :options="statusOptions" :title="__('Status')">
             <template #default="{ open }">
               <Button
-                class="form-control bg-surface-base hover:bg-surface-base"
+                variant="ghost"
+                class="data-[state=open]:bg-surface-gray-3"
                 :label="data.communication_status"
                 :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
               >
@@ -55,7 +56,9 @@
         <span class="whitespace-nowrap">
           {{ __('Since {0}', [formatClockTime(clock.startAt)]) }}
         </span>
-        <span class="truncate">{{ endText }}</span>
+        <Tooltip :text="repliedText">
+          <span class="truncate">{{ endText }}</span>
+        </Tooltip>
       </div>
     </template>
   </div>
@@ -64,7 +67,7 @@
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { isPhone } from '@/composables/phone'
-import { Tooltip, dayjs, dayjsLocal } from 'frappe-ui'
+import { Tooltip, dayjsLocal } from 'frappe-ui'
 import { formatDate } from '@/utils'
 import { getSlaClock, formatShortDuration } from '@/utils/slaClock'
 import { describeStatusSource } from '@/utils/statusSource'
@@ -104,9 +107,9 @@ const clock = computed(() =>
 )
 
 const TONES = {
-  waiting: { text: 'text-ink-amber-7', bar: 'bg-surface-amber-6' },
-  overdue: { text: 'text-ink-red-6', bar: 'bg-surface-red-6' },
-  late: { text: 'text-ink-red-6', bar: 'bg-surface-red-6' },
+  waiting: { text: 'text-ink-amber-8', bar: 'bg-surface-amber-6' },
+  overdue: { text: 'text-ink-red-7', bar: 'bg-surface-red-6' },
+  late: { text: 'text-ink-red-7', bar: 'bg-surface-red-6' },
   met: { text: 'text-ink-green-7', bar: 'bg-surface-green-6' },
 }
 const tone = computed(() => TONES[clock.value?.state] || TONES.waiting)
@@ -133,13 +136,18 @@ const endText = computed(() => {
   return source.value?.label || __('Replied {0}', [formatClockTime(endAt)])
 })
 
-/** "9:12 AM" today, "tomorrow, 10:00 AM", else "Dec 5, 9:12 AM". */
+/** Who replied and when, on the caption that names them. */
+const repliedText = computed(() =>
+  ['met', 'late'].includes(clock.value.state) ? sourceText.value : '',
+)
+
+/** "9:12 AM" today, "tomorrow, 10:00 AM", else "Dec 5, 9:12 AM", in the user's time zone. */
 function formatClockTime(date) {
-  const day = dayjs(date)
+  const day = dayjsLocal(date)
+  const today = dayjsLocal(now.value)
   const time = day.format('h:mm A')
-  if (day.isSame(now.value, 'day')) return time
-  if (day.isSame(dayjs(now.value).add(1, 'day'), 'day'))
-    return __('tomorrow, {0}', [time])
+  if (day.isSame(today, 'day')) return time
+  if (day.isSame(today.add(1, 'day'), 'day')) return __('tomorrow, {0}', [time])
   return day.format('MMM D, h:mm A')
 }
 
@@ -199,10 +207,3 @@ const statusOptions = computed(() => {
   ]
 })
 </script>
-
-<style scoped>
-:deep(.form-control button) {
-  border-color: transparent;
-  background: transparent;
-}
-</style>

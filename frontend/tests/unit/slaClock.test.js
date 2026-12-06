@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest'
 import { getSlaClock, formatShortDuration } from '@/utils/slaClock'
 
 const at = (time) => new Date(`2026-12-07T${time}:00`)
@@ -44,6 +45,34 @@ describe('getSlaClock', () => {
     const clock = getSlaClock(doc, at('12:00'))
     expect(clock.state).toBe('late')
     expect(clock.minutes).toBe(20)
+  })
+
+  it('keeps a late first reply on the first-response clock', () => {
+    const doc = {
+      ...firstResponse,
+      sla_status: 'Failed',
+      first_responded_on: '2026-12-07 11:20:00',
+      last_responded_on: '2026-12-07 11:20:00',
+    }
+    const clock = getSlaClock(doc, at('12:00'))
+    expect(clock.isRolling).toBe(false)
+    expect(clock.state).toBe('late')
+    expect(clock.startAt).toEqual(at('09:00'))
+  })
+
+  it('counts an unanswered customer message after the first reply as rolling', () => {
+    const doc = {
+      ...firstResponse,
+      sla_status: 'Failed',
+      first_responded_on: '2026-12-07 09:20:00',
+      last_responded_on: '2026-12-07 09:20:00',
+      last_inbound_at: '2026-12-07 10:00:00',
+      response_by: '2026-12-07 11:00:00',
+    }
+    const clock = getSlaClock(doc, at('11:30'))
+    expect(clock.isRolling).toBe(true)
+    expect(clock.state).toBe('overdue')
+    expect(clock.startAt).toEqual(at('10:00'))
   })
 
   it('restarts the clock at the customer message on a rolling SLA', () => {

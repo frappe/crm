@@ -70,12 +70,15 @@ export function formatShortDuration(minutes) {
   return __('{0}m', [rest])
 }
 
+/** After the first reply: a later reply, or the customer wrote again (a late first reply is not rolling). */
 export function isRollingResponse(doc) {
+  const { first_responded_on, last_responded_on, last_inbound_at } = doc
+  if (!first_responded_on || !last_responded_on) return false
+  if (first_responded_on != last_responded_on) return true
+  if (doc.sla_status === 'Rolling Response Due') return true
   return (
-    Boolean(doc.first_responded_on) &&
-    Boolean(doc.last_responded_on) &&
-    (doc.sla_status != 'Fulfilled' ||
-      doc.first_responded_on != doc.last_responded_on)
+    doc.sla_status === 'Failed' &&
+    Boolean(last_inbound_at && last_inbound_at > last_responded_on)
   )
 }
 
