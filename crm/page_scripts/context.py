@@ -5,7 +5,11 @@ from frappe import _
 from frappe.model import no_value_fields
 from frappe.utils import escape_html
 
-from crm.api.generic_pages import MOVED_PAGE_DOCTYPES, doctype_opens_in_crm, get_openable_doctypes
+from crm.api.generic_pages import (
+	GENERIC_RECORD_PAGE_DOCTYPES,
+	doctype_opens_in_crm,
+	get_openable_doctypes,
+)
 from crm.page_scripts.fields import DocFields
 from crm.page_scripts.names import SiteNames
 from crm.page_scripts.rows import ScriptRows
@@ -28,7 +32,7 @@ def check_page_doctype(doctype: str):
 	"""Raise DoesNotExistError unless `doctype` has a record page in CRM; the error names the doctypes that do."""
 	if doctype_opens_in_crm(doctype):
 		return
-	pages = [name for name in load_schema()["pageOf"] if name != "*"] + list(MOVED_PAGE_DOCTYPES)
+	pages = [name for name in load_schema()["pageOf"] if name != "*"] + list(GENERIC_RECORD_PAGE_DOCTYPES)
 	message = _("'{0}' has no record page in CRM.").format(escape_html(doctype))
 	if close := get_close_matches(doctype, get_openable_doctypes(), n=3, cutoff=0.6):
 		message += " " + _("Did you mean {0}?").format(", ".join(close))

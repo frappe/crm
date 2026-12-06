@@ -3,8 +3,8 @@ import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { markRaw } from 'vue'
 
-// The old Lead and Deal pages have a WhatsApp tab of this name: it patches
-// theirs with the same component, so they draw it as before.
+// The old Deal page has a WhatsApp tab of this name: it patches its own with
+// the same component, so it draws it as before.
 export const whatsAppTab = {
   name: 'WhatsApp',
   icon: markRaw(WhatsAppIcon),

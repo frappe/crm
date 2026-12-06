@@ -188,7 +188,7 @@ class TestDoctypeWithoutPage(IntegrationTestCase):
 				call()
 			message = str(raised.exception)
 			self.assertIn("'Organization' has no record page in CRM. Did you mean CRM Organization", message)
-			self.assertIn("Record pages: CRM Lead, CRM Deal, CRM Organization, Contact,", message)
+			self.assertIn("Record pages: CRM Deal, CRM Organization, Contact, CRM Lead,", message)
 
 	def test_the_doctype_is_escaped_in_the_message(self):
 		with self.assertRaises(frappe.DoesNotExistError) as raised:
