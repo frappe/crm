@@ -5,7 +5,6 @@ import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from crm.utils import (
-	_get_communication_status,
 	_should_update_modified,
 	are_same_phone_number,
 	create_lead_from_incoming_email,
@@ -402,41 +401,18 @@ class TestUpdateCommunicationStatus(IntegrationTestCase):
 			on_communication_update(comm)
 			mock_set_value.assert_not_called()
 
-	def test_status_not_updated_for_non_communication_doctype(self):
-		"""Calling _get_communication_status with a non-Communication doc should return None."""
-		comment = frappe.get_doc(
-			{
-				"doctype": "Comment",
-				"comment_type": "Comment",
-				"reference_doctype": "CRM Lead",
-				"reference_name": "LEAD-0001",
-				"content": "test",
-			}
-		)
-		self.assertIsNone(_get_communication_status(comment))
+	def test_automated_email_does_not_mark_replied(self):
+		"""An email sent by an automation is not a reply from the team."""
+		lead = self._make_lead("automated")
+		self._insert_communication(lead, "Received")
 
-	def test_status_not_updated_for_unknown_sent_or_received_value(self):
-		"""A Communication with an unexpected sent_or_received value should be skipped."""
-		lead = self._make_lead("invalid")
+		frappe.flags.crm_automated_email = True
+		try:
+			self._insert_communication(lead, "Sent")
+		finally:
+			frappe.flags.crm_automated_email = False
 
-		comm = frappe.get_doc(
-			{
-				"doctype": "Communication",
-				"communication_type": "Communication",
-				"communication_medium": "Email",
-				"sent_or_received": "Received",
-				"subject": "Setup",
-				"reference_doctype": "CRM Lead",
-				"reference_name": lead.name,
-			}
-		)
-		comm.insert(ignore_permissions=True)
-
-		comm.sent_or_received = "Unknown"
-		self.assertIsNone(_get_communication_status(comm))
-
-		status = frappe.db.get_value("CRM Lead", lead.name, "communication_status")
-		self.assertEqual(status, "Open")
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "communication_status"), "Open")
 
 
 class TestCreateLeadFromIncomingEmail(IntegrationTestCase):

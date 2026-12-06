@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 import frappe
-from frappe.utils import cint
+from frappe.utils import cint, get_datetime
 
 from crm.utils import normalize_phone
 
@@ -35,7 +35,17 @@ def record_call_response(call: VerifiedCall) -> list[str]:
 			continue
 		if record_response(doctype, docname, call.answered_at):
 			credited.append(docname)
+		mark_replied_by_call(doctype, docname, call.answered_at)
 	return credited
+
+
+def mark_replied_by_call(doctype: str, docname: str, answered_at: datetime):
+	"""A verified call is a reply, unless the customer wrote again after it."""
+	if not frappe.db.get_single_value("FCRM Settings", "auto_mark_replied_on_response"):
+		return
+	last_inbound_at = frappe.db.get_value(doctype, docname, "last_inbound_at")
+	if not last_inbound_at or get_datetime(last_inbound_at) <= get_datetime(answered_at):
+		set_communication_status(doctype, docname, "Replied")
 
 
 def fetch_with_retries(fetch: Callable, errors: tuple[type[Exception], ...], error_title: str):
@@ -87,8 +97,13 @@ def record_response(doctype: str, docname: str, at: datetime) -> bool:
 	return frappe.get_doc("CRM Service Level Agreement", doc.sla).record_response(doc, at)
 
 
-def apply_communication_status(doctype: str, docname: str, status: str) -> None:
-	sla = frappe.db.get_value(doctype, docname, "sla")
-	if sla:
-		doc = frappe.get_doc(doctype, docname)
-		frappe.get_doc("CRM Service Level Agreement", sla).apply_communication_status(doc, status)
+def set_communication_status(doctype: str, docname: str, status: str):
+	"""Set the status outside a save, as an email or a call does; the SLA follows it as on a save."""
+	sla, current = frappe.db.get_value(doctype, docname, ["sla", "communication_status"])
+	if current == status:
+		return
+	if not sla:
+		frappe.db.set_value(doctype, docname, "communication_status", status, update_modified=False)
+		return
+	doc = frappe.get_doc(doctype, docname)
+	frappe.get_doc("CRM Service Level Agreement", sla).apply_communication_status(doc, status)

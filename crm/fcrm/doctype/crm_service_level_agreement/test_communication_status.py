@@ -5,13 +5,15 @@ from datetime import time
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import get_datetime
+from frappe.utils import add_to_date, get_datetime, now_datetime
+
+from crm.api.interactions import record
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
-class TestEmailResponse(IntegrationTestCase):
-	"""An email changes communication_status without a save; the SLA must still follow it."""
+class TestCommunicationStatus(IntegrationTestCase):
+	"""Messages and calls change communication_status without a save; the SLA must still follow it."""
 
 	def setUp(self):
 		frappe.db.set_single_value("FCRM Settings", "auto_mark_replied_on_response", 1)
@@ -61,6 +63,34 @@ class TestEmailResponse(IntegrationTestCase):
 		self.assertEqual(lead.communication_status, "Open")
 		self.assertEqual(lead.sla_status, "Rolling Response Due")
 		self.assertGreater(get_datetime(lead.response_by), first_deadline)
+
+	def test_older_message_synced_late_keeps_status(self):
+		lead = create_lead(create_sla())
+		now = now_datetime()
+		record("CRM Lead", lead.name, "Outbound", now)
+
+		record("CRM Lead", lead.name, "Inbound", add_to_date(now, minutes=-5))
+
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "communication_status"), "Replied")
+
+	def test_logged_call_is_not_a_reply(self):
+		"""Only a call the telephony provider verified counts (see test_sla_call_response)."""
+		lead = create_lead(create_sla())
+
+		frappe.get_doc(
+			{
+				"doctype": "CRM Call Log",
+				"type": "Outgoing",
+				"status": "Completed",
+				"from": "+15550000001",
+				"to": "+15550000002",
+				"reference_doctype": "CRM Lead",
+				"reference_docname": lead.name,
+			}
+		).insert(ignore_permissions=True)
+
+		self.assertEqual(get_sla_fields(lead).communication_status, "Open")
+		self.assertEqual(get_sla_fields(lead).sla_status, "First Response Due")
 
 
 def create_sla(apply_on="CRM Lead", rolling_responses=0):

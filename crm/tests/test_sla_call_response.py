@@ -22,6 +22,7 @@ class TestSLACallResponse(IntegrationTestCase):
 	def setUp(self):
 		frappe.db.set_single_value("System Settings", "country", "India")
 		frappe.db.set_single_value("FCRM Settings", "sla_min_call_seconds", 30)
+		frappe.db.set_single_value("FCRM Settings", "auto_mark_replied_on_response", 1)
 		self.lead_sla = create_test_sla_with_priorities(sla_name="Call Lead SLA")
 		self.deal_sla = create_test_sla_with_priorities(sla_name="Call Deal SLA", apply_on="CRM Deal")
 
@@ -34,6 +35,25 @@ class TestSLACallResponse(IntegrationTestCase):
 
 		self.assertEqual(record_call_response(call), [lead.name])
 		self.assertEqual(first_responded_on(lead), ANSWERED_AT)
+
+	def test_verified_call_marks_replied(self):
+		lead = make_lead(self.lead_sla, LEAD_NUMBER)
+
+		record_call_response(make_call(links=[lead]))
+
+		saved = frappe.db.get_value(
+			"CRM Lead", lead.name, ["communication_status", "sla_status"], as_dict=True
+		)
+		self.assertEqual(saved.communication_status, "Replied")
+		self.assertEqual(saved.sla_status, "Fulfilled")
+
+	def test_call_before_the_customer_wrote_again_keeps_status(self):
+		lead = make_lead(self.lead_sla, LEAD_NUMBER)
+		frappe.db.set_value("CRM Lead", lead.name, "last_inbound_at", datetime(2024, 1, 1, 10, 45, 0))
+
+		record_call_response(make_call(links=[lead]))
+
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "communication_status"), "Medium")
 
 	def test_deal_is_credited_through_its_contact_number(self):
 		contact = make_contact("+91 99887 76655")

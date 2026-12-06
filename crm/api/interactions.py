@@ -2,11 +2,25 @@ import frappe
 from frappe.utils import get_datetime, now_datetime
 
 from crm.api.reply_alerts import Reply, alert_assignees
+from crm.integrations.sla import set_communication_status
 
 DIRECTION_FIELDS = {"Inbound": "last_inbound_at", "Outbound": "last_outbound_at"}
+DIRECTION_STATUS = {
+	"Inbound": ("auto_reopen_on_new_communication", "Open"),
+	"Outbound": ("auto_mark_replied_on_response", "Replied"),
+}
 
 
-def record(doctype: str, docname: str, direction: str, at=None, reply: Reply | None = None):
+def record(
+	doctype: str,
+	docname: str,
+	direction: str,
+	at=None,
+	reply: Reply | None = None,
+	update_status: bool = True,
+):
+	"""Record a message or call on a lead or deal. `update_status=False` for calls: only a verified
+	call counts as a reply (`crm.integrations.sla.record_call_response`)."""
 	if doctype not in ("CRM Lead", "CRM Deal") or direction not in DIRECTION_FIELDS:
 		return
 
@@ -20,8 +34,22 @@ def record(doctype: str, docname: str, direction: str, at=None, reply: Reply | N
 			doctype, docname = "CRM Deal", deal
 			newer = _set_if_newer(doctype, docname, field, at)
 
+	if newer and update_status:
+		update_communication_status(doctype, docname, direction, at)
+
 	if reply and newer and direction == "Inbound":
 		alert_assignees(doctype, docname, reply)
+
+
+def update_communication_status(doctype: str, docname: str, direction: str, at):
+	"""Follow the latest message only: an older one synced late does not change the status."""
+	setting, status = DIRECTION_STATUS[direction]
+	if not frappe.db.get_single_value("FCRM Settings", setting):
+		return
+	last = frappe.db.get_value(doctype, docname, list(DIRECTION_FIELDS.values()))
+	if max(get_datetime(value) for value in last if value) > at:
+		return
+	set_communication_status(doctype, docname, status)
 
 
 def get_latest_deal(lead: str) -> str | None:
