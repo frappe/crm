@@ -185,14 +185,10 @@ function objectFilters() {
 const matchingGroup = computed(() => props.groups?.[0])
 const otherGroup = computed(() => props.groups?.[1])
 
-const isGrouped = computed(() =>
-  Boolean(
-    props.groups?.length === 2 &&
-    matchingGroup.value.filters &&
-    !otherGroup.value.filters &&
-    objectFilters(),
-  ),
-)
+const isGrouped = computed(() => {
+  if (props.groups?.length !== 2 || otherGroup.value.filters) return false
+  return Boolean(matchingGroup.value.filters && objectFilters())
+})
 
 function toOptions(data) {
   return data.map((option) => {
