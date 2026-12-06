@@ -367,6 +367,7 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
+import { showActivitiesTab } from '@/utils/activitiesTab'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { canViewQuotations } from '@/composables/erpnext'
 import { callEnabled } from '@/composables/telephony'
@@ -566,6 +567,7 @@ function paletteContext() {
     group: 'Deal',
     assignees,
     tabs,
+    activeTab,
     changeTabTo,
     activities: () => activities.value,
     hasEmail: () => Boolean(doc.value?.email),
@@ -968,11 +970,12 @@ function deleteDeal() {
 
 const activities = ref(null)
 
-function openEmailBox() {
-  if (!['emails', 'comments', 'activities'].includes(activeTab.value)) {
-    activities.value.changeTabTo('emails')
-  }
-  nextTick(() => activities.value.emailBox?.openEmailBox())
+async function openEmailBox() {
+  const tab = ['emails', 'comments', 'activities'].includes(activeTab.value)
+    ? activeTab.value
+    : 'emails'
+  const shown = await showActivitiesTab(() => activities.value, activeTab, tab)
+  shown?.emailBox?.openEmailBox()
 }
 
 function statusLabel(status) {
