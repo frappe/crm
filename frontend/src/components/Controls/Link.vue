@@ -121,7 +121,8 @@ const props = defineProps({
    * out, in the field kit's Link `groups` shape: the ones matching the first
    * section's `filters`, then everything else (a section with no `filters`).
    * `[{ label: '...', filters: { company_name: 'Frappe' } }, { label: '...' }]`
-   * Only supported alongside object (or empty) `filters`.
+   * Only these two sections, alongside object (or empty) `filters`; any other
+   * shape shows one flat list.
    */
   groups: { type: Array, default: null },
   /** The phone sheet's heading, for a field whose label sits outside it. */

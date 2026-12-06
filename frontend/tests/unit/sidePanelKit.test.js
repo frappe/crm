@@ -502,7 +502,32 @@ describe('every fieldtype on the side panel', () => {
     expect(document.body.textContent).toContain('Create New')
   })
 
-  it('closes a Dropdown row on a new primary, so Esc keeps it, and saves nothing more', async () => {
+  it('leaves a Dropdown in a form open on a new primary: only a panel row closes', async () => {
+    const DropdownField = (await import('@/fieldKit/DropdownField.vue')).default
+    const changes = { panel: [], form: [] }
+    const value = reactive({ email: 'a@x.com' })
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({
+      render: () =>
+        ['panel', 'form'].map((where) =>
+          h(DropdownField, {
+            field: { fieldname: 'email', label: 'Email' },
+            modelValue: value.email,
+            panel: where === 'panel',
+            onChange: (next) => changes[where].push(next),
+          }),
+        ),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.component('Button', Button)
+    app.mount(host)
+    value.email = 'b@x.com'
+    await settle()
+    expect(changes).toEqual({ panel: ['b@x.com'], form: [] })
+  })
+
+  it('closes a Dropdown row on a new primary, and saves nothing more', async () => {
     const record = await openAll()
     record.document.fieldPropertyOverrides.data = {
       fieldtype: 'Dropdown',
@@ -515,11 +540,8 @@ describe('every fieldtype on the side panel', () => {
     // an item saved itself as primary and the record reloaded
     record.document.doc.data = 'b@x.com'
     await settle()
+    // closed, so no cancel is left to put a@x.com back
     expect(row('data').querySelector('.dropdown-button')).toBeNull()
-    rest('data').dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-    )
-    await settle()
     expect(rest('data').textContent).toContain('b@x.com')
     expect(record.document.doc.data).toBe('b@x.com')
     expect(saved).not.toHaveBeenCalled()

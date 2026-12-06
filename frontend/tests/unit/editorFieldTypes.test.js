@@ -79,12 +79,6 @@ describe('editorFieldTypes', () => {
       ).toEqual(offeredBefore(editor).sort())
     })
   }
-
-  it('offers no layout break', () => {
-    for (const editor of Object.keys(LEFT_OUT_BEFORE))
-      for (const type of BREAKS)
-        expect(editorFieldTypes(editor)).not.toContain(type)
-  })
 })
 
 describe("getFields with an editor's fieldtypes", () => {

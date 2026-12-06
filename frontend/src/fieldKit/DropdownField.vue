@@ -1,5 +1,5 @@
 <!-- CRM's Dropdown fieldtype: one primary of several values, such as a contact's
-     emails. Its items save and delete themselves, so the field emits no value. -->
+     emails. Its items save and delete themselves, so the field sets no value. -->
 <template>
   <PrimaryDropdown v-if="panel" v-bind="dropdown" />
   <div v-else class="space-y-1.5">
@@ -47,6 +47,6 @@ const dropdown = computed(() => ({
 // cancel would otherwise put the old value back; the commit is dropped as the record has it
 watch(
   () => props.modelValue,
-  (value) => emit('change', value),
+  (value) => props.panel && emit('change', value),
 )
 </script>
