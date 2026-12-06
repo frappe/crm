@@ -1,5 +1,4 @@
 import json
-import re
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -21,7 +20,6 @@ NON_ADMIN = "page-scripts-test-user@example.com"
 PAGES = ("CRM Deal", "CRM Lead", "CRM Organization")
 JSON_BODY = ("keys", "properties", "handlers", "page")
 JSON_LIMIT = 3000
-TYPES_LIMIT = 3500
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
@@ -54,7 +52,6 @@ class TestScriptsApiRules(AgentApiRules, IntegrationTestCase):
 		insert_row("Old class for reads", CLASS_SCRIPT)
 		writes = frappe.db.transaction_writes
 		scripts.get_script_context("CRM Deal", "Form")
-		scripts.get_script_context("CRM Deal", "Form", "ts")
 		scripts.check_script("CRM Deal", "Form", GOOD)
 		self.assertEqual(frappe.db.transaction_writes, writes)
 
@@ -142,46 +139,10 @@ class TestContextForms(IntegrationTestCase):
 			body = {key: context[key] for key in JSON_BODY}
 			self.assertLessEqual(len(json.dumps(body, separators=(",", ":"))), JSON_LIMIT, doctype)
 
-	def test_ts_form_returns_declarations_within_budget(self):
-		for doctype in PAGES:
-			context = scripts.get_script_context(doctype, "Form", "ts")
-			self.assertEqual(list(context), ["rules", "types", "doc", "script", "other_scripts"])
-			self.assertIsInstance(context["types"], str)
-			self.assertIn("interface PageScript {", context["types"])
-			self.assertLessEqual(len(context["types"]), TYPES_LIMIT, doctype)
-
-	def test_doc_fields_are_within_their_own_budget_in_both_forms(self):
+	def test_doc_fields_are_within_their_own_budget(self):
 		for doctype in PAGES:
 			doc = scripts.get_script_context(doctype, "Form")["doc"]
-			self.assertEqual(scripts.get_script_context(doctype, "Form", "ts")["doc"], doc)
 			self.assertLessEqual(len(json.dumps(doc, separators=(",", ":"))), DOC_LIMIT, doctype)
-
-	def test_a_bad_format_is_refused(self):
-		self.assertRaises(frappe.ValidationError, scripts.get_script_context, "CRM Deal", "Form", "yaml")
-
-	def test_ts_form_names_everything_the_json_form_names(self):
-		for doctype in PAGES:
-			context = scripts.get_script_context(doctype, "Form")
-			types = scripts.get_script_context(doctype, "Form", "ts")["types"]
-			for name in get_json_form_names(context):
-				self.assertRegex(types, rf"\b{re.escape(name)}\b", f"{doctype}: {name}")
-
-
-def get_json_form_names(context: dict) -> set[str]:
-	"""Every key, built-in name, property, handler, page member and table column the JSON form names."""
-	names = set(context["keys"]) | set(context["handlers"])
-	for key in context["keys"].values():
-		names |= {*key.get("builtin", []), *key.get("builtinTakes", []), *key.get("notHere", [])}
-		names |= {*key.get("when", {}), *key.get("lists", [])}
-		for table, columns in key.get("tables", {}).items():
-			names |= {table, *columns}
-	for kind, properties in context["properties"].items():
-		names.add(kind.capitalize() if isinstance(properties, dict) else kind)
-		for grouped in properties if isinstance(properties, dict) else []:
-			names |= set(grouped.split(","))
-	for grouped in context["page"]:
-		names |= {part for name in grouped.split(",") for part in name.split(".")}
-	return names
 
 
 class TestDocFields(IntegrationTestCase):

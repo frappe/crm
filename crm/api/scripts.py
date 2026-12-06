@@ -9,9 +9,7 @@ from crm.page_scripts.rows import ScriptRows
 
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
-def get_script_context(
-	doctype: str, view: Literal["Form", "List"] = "Form", format: Literal["json", "ts"] = "json"
-) -> dict:
+def get_script_context(doctype: str, view: Literal["Form", "List"] = "Form") -> dict:
 	"""Return the rules for a page script and what it can use on a doctype's page.
 
 	Returns {rules, keys, properties, handlers, page, doc, script, other_scripts}. doc is the
@@ -19,11 +17,10 @@ def get_script_context(
 	the site's script {name, script} or null; other_scripts are the others, with a summary.
 	doctype: the doctype whose page the script is for, such as CRM Deal.
 	view: Form (the record page) or List.
-	format: json, or ts for {rules, types, doc, script, other_scripts}: TypeScript declarations.
 	"""
 	frappe.only_for("System Manager")
 	context.check_page_doctype(doctype)
-	return context.get_script_context(doctype, view, format)
+	return context.get_script_context(doctype, view)
 
 
 @frappe.whitelist(methods=["GET", "POST"])

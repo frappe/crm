@@ -1,5 +1,4 @@
 from difflib import get_close_matches
-from typing import Literal
 
 import frappe
 from frappe import _
@@ -7,28 +6,22 @@ from frappe.model import no_value_fields
 from frappe.utils import escape_html
 
 from crm.api.generic_pages import MOVED_PAGE_DOCTYPES, doctype_opens_in_crm, get_openable_doctypes
-from crm.page_scripts.declarations import PageDeclarations
 from crm.page_scripts.fields import DocFields
 from crm.page_scripts.names import SiteNames
 from crm.page_scripts.rows import ScriptRows
 from crm.page_scripts.rules import SCRIPT_RULES
 from crm.page_scripts.schema import PageSchema, load_schema
 
-FORMATS = ("json", "ts")
 
-
-def get_script_context(doctype: str, view: str, format: Literal["json", "ts"] = "json") -> dict:
+def get_script_context(doctype: str, view: str) -> dict:
 	"""The rules, what a page script can use on this doctype's page, and the scripts the page has."""
-	if format not in FORMATS:
-		frappe.throw(_("format must be one of {0}").format(", ".join(FORMATS)), frappe.ValidationError)
 	schema = PageSchema(doctype, view)
 	rows = ScriptRows(doctype, view)
 	scripts = {"script": rows.site_script, "other_scripts": rows.get_other_scripts()}
 	if not schema.is_supported:
 		return {**unsupported_context(view), **scripts}
 	writer = ContextWriter(schema)
-	described = PageDeclarations(writer).get() if format == "ts" else writer.get()
-	return {"rules": SCRIPT_RULES, **described, "doc": DocFields(writer.names).get(), **scripts}
+	return {"rules": SCRIPT_RULES, **writer.get(), "doc": DocFields(writer.names).get(), **scripts}
 
 
 def check_page_doctype(doctype: str):
