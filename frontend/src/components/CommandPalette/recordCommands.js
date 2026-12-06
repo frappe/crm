@@ -2,6 +2,8 @@ import { call, toast } from 'frappe-ui'
 import { nextTick } from 'vue'
 import { copyToClipboard } from '@/utils'
 import { usersStore } from '@/stores/users'
+import { showActivitiesTab } from '@/utils/activitiesTab'
+import { composerTab } from '@/utils/formTabs'
 
 export function recordCommands(context) {
   return [
@@ -101,17 +103,20 @@ function commentCommand(context) {
   }
 }
 
-function openCommentBox(context) {
-  const activities = context.activities()
-  if (!activities) return
-  activities.changeTabTo('comments')
-  // The box may still be mounting after the tab switch; retry until it's there.
-  const open = (attempt = 0) => {
-    const box = activities.emailBox
-    if (box?.openCommentBox) return box.openCommentBox()
-    if (attempt < 5) nextTick(() => open(attempt + 1))
-  }
-  nextTick(() => open())
+// on Comments, else on a tab whose composer takes comments too
+async function openCommentBox(context) {
+  const tabs = context.tabs.value || []
+  const tab =
+    composerTab(tabs, 'comments') === 'comments'
+      ? 'comments'
+      : composerTab(tabs, context.activeTab.value)
+  if (!tab) return
+  const shown = await showActivitiesTab(
+    context.activities,
+    context.activeTab,
+    tab,
+  )
+  shown?.emailBox?.openCommentBox()
 }
 
 function templateCommand(context) {
@@ -129,7 +134,7 @@ function templateCommand(context) {
 }
 
 async function openEmailTemplates(context) {
-  context.openEmailBox()
+  await context.openEmailBox()
   await nextTick()
   context.activities()?.emailBox?.editor?.openTemplateSelector?.()
 }
