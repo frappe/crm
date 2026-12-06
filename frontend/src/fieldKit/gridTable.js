@@ -1,7 +1,7 @@
 import { markRaw } from 'vue'
 import { applyColumnPatches } from '@framework/ui/FormLayout'
 import { toFieldNode } from './fieldNode'
-import { editorFieldTypes } from './editorFieldTypes'
+import { isGridColumn } from './editorFieldTypes'
 import { buttonOf, rowOverrides, toFormLayout } from './formLayout'
 import GridCell from './GridCell.vue'
 import { rowAddressKey } from './rowEdits'
@@ -44,10 +44,7 @@ export function toTableNode(node, context) {
 
 /** The child fields a grid shows: the user's pick with its widths, else the in-list-view ones. */
 export function gridColumns(fields = [], gridView = []) {
-  const fieldtypes = editorFieldTypes('gridColumns')
-  const offered = fields.filter(
-    (field) => !field.hidden && fieldtypes.includes(field.fieldtype),
-  )
+  const offered = fields.filter((field) => !field.hidden && isGridColumn(field))
   if (gridView?.length)
     return gridView
       .map(({ fieldname, columns }) => {

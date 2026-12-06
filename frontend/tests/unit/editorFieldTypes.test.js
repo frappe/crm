@@ -1,12 +1,12 @@
-// The layout editors' fieldtypes come from the kit registry, and offer what they offered
-// before: every fieldtype a DocField can have, less each editor's own exclusions.
+// The layout editors' fieldtypes come from the kit registry: every type the kit draws,
+// less each editor's own exclusions. A grid still shows a column the kit cannot draw.
 vi.mock('frappe-ui', async (original) => ({
   ...(await original()),
   createResource: () => ({ fetch() {}, loading: false }),
 }))
 
-const { editorFieldTypes } = await import('@/fieldKit/editorFieldTypes')
-const { getMeta } = await import('@/stores/meta')
+import { editorFieldTypes, isGridColumn } from '@/fieldKit/editorFieldTypes'
+import { getMeta } from '@/stores/meta'
 
 // Frappe develop's DocField fieldtype options, and `User`, CRM's name for a Link to User
 const DOCFIELD_TYPES = [
@@ -60,25 +60,56 @@ const DOCFIELD_TYPES = [
 
 const BREAKS = ['Section Break', 'Column Break', 'Tab Break']
 
-// each editor's restricted list before the registry
-const LEFT_OUT_BEFORE = {
-  details: [...BREAKS, 'Signature'],
-  sidePanel: [...BREAKS, 'Table', 'Table MultiSelect', 'Signature', 'Image'],
-  gridColumns: [...BREAKS, 'Table', 'Table MultiSelect', 'Image'],
+// the kit has no control for these, so no editor offers them (owner, frappe/crm#3803)
+const WITHOUT_CONTROL = [
+  'Attachment Gallery',
+  'Barcode',
+  'Fold',
+  'Icon',
+  'Signature',
+  'Vue Component',
+]
+
+// what each editor leaves out
+const LEFT_OUT = {
+  details: [...BREAKS, ...WITHOUT_CONTROL],
+  sidePanel: [
+    ...BREAKS,
+    ...WITHOUT_CONTROL,
+    'Table',
+    'Table MultiSelect',
+    'Image',
+  ],
+  gridColumns: [
+    ...BREAKS,
+    ...WITHOUT_CONTROL,
+    'Table',
+    'Table MultiSelect',
+    'Image',
+  ],
 }
 
-const offeredBefore = (editor) =>
-  DOCFIELD_TYPES.filter((type) => !LEFT_OUT_BEFORE[editor].includes(type))
+const offeredTo = (editor) =>
+  DOCFIELD_TYPES.filter((type) => !LEFT_OUT[editor].includes(type))
 
 describe('editorFieldTypes', () => {
-  for (const editor of Object.keys(LEFT_OUT_BEFORE)) {
-    it(`offers the ${editor} editor the fieldtypes it offered before`, () => {
+  for (const editor of Object.keys(LEFT_OUT)) {
+    it(`offers the ${editor} editor what the kit draws`, () => {
       const offered = editorFieldTypes(editor)
       expect(
         DOCFIELD_TYPES.filter((type) => offered.includes(type)).sort(),
-      ).toEqual(offeredBefore(editor).sort())
+      ).toEqual(offeredTo(editor).sort())
     })
   }
+})
+
+describe('isGridColumn', () => {
+  it('keeps a column the kit cannot draw, not breaks or tables', () => {
+    for (const fieldtype of ['Data', 'Barcode', 'Signature', 'Icon'])
+      expect(isGridColumn({ fieldtype }), fieldtype).toBe(true)
+    for (const fieldtype of [...BREAKS, 'Table', 'Table MultiSelect', 'Image'])
+      expect(isGridColumn({ fieldtype }), fieldtype).toBe(false)
+  })
 })
 
 describe("getFields with an editor's fieldtypes", () => {
@@ -94,6 +125,6 @@ describe("getFields with an editor's fieldtypes", () => {
       restrictNoValueFields: false,
       fieldtypes: editorFieldTypes('sidePanel'),
     }).map((field) => field.fieldtype)
-    expect(types.sort()).toEqual(offeredBefore('sidePanel').sort())
+    expect(types.sort()).toEqual(offeredTo('sidePanel').sort())
   })
 })
