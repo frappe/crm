@@ -9,18 +9,10 @@
         data-record-scroll
         class="pt-5"
         :style="bottomInset ? { paddingBottom: `${bottomInset}px` } : null"
-        :activities="feed.rows"
+        :activities="feed"
         :loading="loading"
         :paginate="paginate"
       >
-        <template #before-row="{ activity }">
-          <FromRecordBand
-            v-if="feed.bands[activity.key]"
-            :band="feed.bands[activity.key]"
-            :doctype="doctype"
-            :name="name"
-          />
-        </template>
         <template
           v-for="(renderer, type) in rows"
           :key="type"
@@ -85,8 +77,7 @@ import {
 } from '@framework/ui/components/ActivityTimeline'
 import DotIcon from '@/components/Icons/DotIcon.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
-import FromRecordBand from '@/components/GenericRecord/timeline/FromRecordBand.vue'
-import { getFromRecordBands } from '@/components/GenericRecord/timeline/fromRecord'
+import { getFromRecordRows } from '@/components/GenericRecord/timeline/fromRecord'
 import {
   getPlainRowTypes,
   getTimelineRows,
@@ -118,17 +109,16 @@ const props = defineProps({
 const emit = defineEmits(['action'])
 
 const feed = computed(() =>
-  getFromRecordBands(
-    props.activities,
-    props.allActivities || props.activities,
-    props.doctype,
-  ),
+  getFromRecordRows(props.activities, props.allActivities || props.activities, {
+    doctype: props.doctype,
+    name: props.name,
+  }),
 )
 const rows = computed(() => getTimelineRows(props.timelineRows))
 const rowIcons = computed(() =>
   Object.fromEntries(Object.entries(rows.value).filter(([, r]) => r.icon)),
 )
-const plainTypes = computed(() => getPlainRowTypes(feed.value.rows, rows.value))
+const plainTypes = computed(() => getPlainRowTypes(feed.value, rows.value))
 
 const emptyState = computed(
   () =>
