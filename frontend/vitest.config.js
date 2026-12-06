@@ -1,7 +1,10 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
-import { frameworkUIExportAliases } from './framework-ui.js'
+import {
+  absentCodePackAliases,
+  frameworkUIExportAliases,
+} from './framework-ui.js'
 
 export default defineConfig({
   plugins: [vue()],
@@ -58,11 +61,20 @@ export default defineConfig({
       '@codemirror/commands',
       '@codemirror/language',
       '@codemirror/search',
+      // the kit's Code field: JSON lint and the JSON and Markdown grammars
+      '@codemirror/lang-json',
+      '@codemirror/lang-markdown',
+      '@codemirror/lint',
+      // the grammars' parser and tags: a nested copy breaks highlighting ("tags is not iterable")
+      '@lezer/common',
+      '@lezer/highlight',
+      '@lezer/lr',
       'marked',
       'lowlight',
     ],
     alias: [
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+      ...absentCodePackAliases(),
       {
         find: /^~icons\/.*/,
         replacement: path.resolve(import.meta.dirname, 'tests/stubs/icon.js'),

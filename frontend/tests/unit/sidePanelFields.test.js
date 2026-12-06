@@ -1,6 +1,6 @@
 // The side panel's field rules, as Lead's and Deal's panels had them before the
 // field kit, and the kit nodes CRM's fields become.
-import { panelField } from '@/components/SidePanel/panelFields'
+import { shownField } from '@/fieldKit/shownField'
 import { isSameValue, scriptErrors } from '@/fieldKit/adapter'
 import { toFieldNode } from '@/fieldKit/fieldNode'
 
@@ -19,9 +19,9 @@ const upload = vi.hoisted(() =>
 vi.mock('@framework/ui/FileUpload', () => ({ defaultTransport: upload }))
 
 const shown = (field, context = {}) =>
-  panelField(field, { doc: {}, ...context })
+  shownField(field, { doc: {}, ...context })
 
-describe('panelField', () => {
+describe('shownField', () => {
   const field = {
     fieldname: 'territory',
     fieldtype: 'Link',

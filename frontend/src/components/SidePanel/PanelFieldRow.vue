@@ -43,15 +43,11 @@ import ButtonControl, {
 import InPlaceRow from '@/components/SidePanel/InPlaceRow.vue'
 import GroupedLinkField from '@/fieldKit/GroupedLinkField.vue'
 import { SidePanelFieldRow } from '@framework/ui'
-import {
-  CreateRecordKey,
-  RecordLinkKey,
-  getFieldComponent,
-} from '@framework/ui/FormLayout'
-import { inject, provide } from 'vue'
+import { provideScriptLinks } from '@/fieldKit/scriptLinks'
+import { getFieldComponent } from '@framework/ui/FormLayout'
 
 const props = defineProps({
-  /** The field as the panel decided it (see `panelField`), with a script's own `create`, `edit` or `link`. */
+  /** The field as the panel decided it (see `shownField`), with a script's own `create`, `edit` or `link`. */
   field: { type: Object, required: true },
   /** The same field as the kit's node. */
   node: { type: Object, required: true },
@@ -63,31 +59,5 @@ const emit = defineEmits(['expand', 'button'])
 
 const IN_PLACE = ['User', 'Dropdown']
 
-const createRecord = inject(CreateRecordKey, null)
-const recordLink = inject(RecordLinkKey, null)
-
-// A script's `create` replaces quick entry and sets the value itself. It takes the typed
-// text, which the kit puts last in `values`, after the field's filters.
-provide(CreateRecordKey, {
-  open(doctype, options) {
-    if (!props.field.create) return createRecord?.open(doctype, options)
-    props.field.create(Object.values(options.values).at(-1) ?? '', () => {})
-    return Promise.resolve(null)
-  },
-  useRight: (doctype) => createRecord?.useRight(doctype),
-})
-
-// A script's `link` opens the value its own way, and `edit` edits it in place of a page.
-provide(RecordLinkKey, {
-  href(doctype, name) {
-    const href = recordLink?.href(doctype, name)
-    if (href || !props.field.edit) return href ?? null
-    return `/app/${doctype.toLowerCase().replace(/ /g, '-')}/${encodeURIComponent(name)}`
-  },
-  open(doctype, name) {
-    if (props.field.link) return props.field.link(name)
-    if (props.field.edit) return props.field.edit(name)
-    recordLink?.open(doctype, name)
-  },
-})
+provideScriptLinks(() => props.field)
 </script>

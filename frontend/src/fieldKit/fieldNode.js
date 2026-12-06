@@ -9,12 +9,13 @@ const ATTACH_FIELDTYPES = ['Attach', 'Attach Image']
  * A CRM field, its layout entry with a script's overrides applied, as the
  * kit's field node. The caller has already decided `read_only` and `reqd`,
  * `depends_on` included. A Link to User becomes CRM's `User` fieldtype, a
- * script's `filters` (kept as `link_filters`) are resolved against `doc`, and
+ * script's `filters` (kept as `link_filters`) are resolved against `doc` (and a
+ * grid row's `parent`), and
  * an upload is attached to `record`.
  */
 export function toFieldNode(
   field,
-  { doc = {}, childMetas = {}, users = [], record },
+  { doc = {}, parent, childMetas = {}, users = [], record },
 ) {
   const node = mapField(
     { ...field, filters: undefined, link_filters: undefined },
@@ -24,7 +25,7 @@ export function toFieldNode(
     label: __(field.label || field.fieldname),
     readOnly: Boolean(field.read_only) || field.fieldtype === 'Read Only',
     reqd: Boolean(field.reqd),
-    filters: parseLinkFilters(field.link_filters, { doc }) || undefined,
+    filters: parseLinkFilters(field.link_filters, { doc, parent }) || undefined,
   })
   if (CHOICE_FIELDTYPES.includes(field.fieldtype)) setChoices(node, field)
   if (isUserLink(field)) setUserPicker(node, users)
