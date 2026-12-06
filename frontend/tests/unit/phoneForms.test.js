@@ -514,7 +514,7 @@ describe('the row sheet on a phone', () => {
   const SCRIPT = `export default { fields: {
     'rows.qty': { label: 'Quantity', read_only: true },
     'rows.region': { filters: { region: 'Asia' } },
-    rows: { onRowAdd(page, row) { row.item = 'New ' + row.idx } },
+    rows: { onRowAdd(page, row) { row.item = 'New ' + row.idx; row.qty = (row.qty || 0) + 1 } },
   } }`
 
   it("draws the kit's cards with a column's script properties", async () => {
@@ -553,7 +553,16 @@ describe('the row sheet on a phone', () => {
       .click()
     await settle()
     expect(record.document.doc.rows).toHaveLength(2)
-    expect(record.document.doc.rows[1].item).toBe('New 2')
+    // CRM's stamp, then onRowAdd once (it counts its runs in qty)
+    expect(record.document.doc.rows[1]).toMatchObject({
+      name: expect.any(String),
+      __islocal: true,
+      doctype: 'GR Row',
+      parentfield: 'rows',
+      parenttype: record.document.doc.doctype,
+      item: 'New 2',
+      qty: 1,
+    })
     expect(document.querySelector('[data-row-sheet]')).toBeTruthy()
   })
 })
