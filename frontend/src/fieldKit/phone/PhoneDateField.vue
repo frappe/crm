@@ -6,7 +6,10 @@
     :description="field.description"
     :error="error"
     :display="display"
-    :placeholder="field.placeholder"
+    :placeholder="
+      field.placeholder ||
+      (withTime ? __('Select date and time') : __('Select date'))
+    "
     :expanded="open"
     @open="open = true"
   />
