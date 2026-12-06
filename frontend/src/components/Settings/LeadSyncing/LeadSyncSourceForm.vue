@@ -143,21 +143,11 @@
               mappingFormDocResource.document?.doc
             "
           >
-            <Grid
-              v-model="mappingFormDocResource.document.doc.questions"
-              v-model:parent="mappingFormDocResource.document.doc"
-              doctype="Facebook Lead Form Question"
-              parentDoctype="Facebook Lead Form"
-              parentFieldname="questions"
-              :overrides="{
-                fields: [
-                  {
-                    fieldname: 'mapped_to_crm_field',
-                    options: leadFields,
-                    placeholder: __('Not Synced'),
-                  },
-                ],
-              }"
+            <FieldLayout
+              :tabs="mappingTabs"
+              :data="mappingFormDocResource.document.doc"
+              doctype="Facebook Lead Form"
+              :context="mappingContext"
             />
           </div>
         </div>
@@ -190,7 +180,7 @@ import Link from '@/components/Controls/Link.vue'
 import Select from '@/components/Controls/Select.vue'
 import { useSettingsSubpage } from '@/components/Settings/settingsPhone'
 import { isPhone } from '@/composables/phone'
-import Grid from '@/components/Controls/Grid.vue'
+import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import LucideCircleQuestionMark from '~icons/lucide/circle-question-mark'
 import FailureLogs from './FailureLogs.vue'
 import DetailsIcon from '@/components/Icons/DetailsIcon.vue'
@@ -392,6 +382,41 @@ const leadFields = computed(() => {
     }
   })
 })
+
+// the form's questions as a grid, each mapped to a lead field; saved with the source
+const mappingTabs = [
+  {
+    name: 'mapping',
+    sections: [
+      {
+        name: 'questions',
+        hideBorder: true,
+        columns: [
+          {
+            name: 'questions',
+            fields: [
+              {
+                fieldname: 'questions',
+                fieldtype: 'Table',
+                label: __('Questions'),
+                options: 'Facebook Lead Form Question',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+]
+
+const mappingContext = computed(() => ({
+  fieldPropertyOverrides: {
+    'questions.mapped_to_crm_field': {
+      options: leadFields.value,
+      placeholder: __('Not Synced'),
+    },
+  },
+}))
 
 function getSourceDocResource(name) {
   return useDocument('Lead Sync Source', name, {

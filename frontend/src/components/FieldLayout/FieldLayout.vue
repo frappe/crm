@@ -6,7 +6,11 @@
     v-model:tabName="tabName"
     v-bind="$props"
   />
-  <CrmFormLayout v-else v-model:tab="tabName" v-bind="$props" />
+  <CrmFormLayout
+    v-else
+    v-model:tab="tabName"
+    v-bind="{ ...$props, isGridRow: undefined }"
+  />
 </template>
 
 <script setup>
@@ -19,6 +23,7 @@ defineProps({
   data: { type: Object, default: () => ({}) },
   doctype: { type: String, default: 'CRM Lead' },
   docname: { type: String, default: '' },
+  /** A grid row on a phone's sheet (see GridRowModal). */
   isGridRow: { type: Boolean, default: false },
   preview: { type: Boolean, default: false },
   /** A dialog's own values and script properties, with no record behind them. */

@@ -149,7 +149,7 @@ function classNames(record) {
   return Object.values(record.getControllers()).map((c) => c._className)
 }
 
-// as Grid.vue deletes rows: it clears its selection before the hook runs
+// as a grid deletes rows: its selection may be cleared before the hook runs
 async function deleteRows(record, table, names) {
   const { doc } = record.document
   const selected = new Set(names)
