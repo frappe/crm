@@ -1,11 +1,19 @@
 # Copyright (c) 2023, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
+from typing import ClassVar
+
 import frappe
 from frappe import _
 from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 
+from crm.api.additional_activities import (
+	SLA_TRACKING_FIELDS,
+	get_call_note_and_task_rows,
+	get_other_record_rows,
+	get_sla_rows,
+)
 from crm.api.exchange_rate import get_exchange_rate
 from crm.api.whatsapp import guard_doc_recipient_change
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
@@ -80,6 +88,18 @@ class CRMDeal(Document):
 		total: DF.Currency
 		website: DF.Data | None
 	# end: auto-generated types
+
+	# SLA rows replace the SLA field changes; `lead` shows as the lead's rows
+	timeline_config: ClassVar[dict] = {"hide": ["view"], "hide_fields": [*SLA_TRACKING_FIELDS, "lead"]}
+
+	def get_additional_activities(self) -> list[dict]:
+		"""The deal's calls, notes, tasks and SLA events, then the timeline of the lead it came from."""
+		rows = get_call_note_and_task_rows(self)
+		lead_rows = (
+			get_other_record_rows("CRM Lead", self.lead, {row["key"] for row in rows}) if self.lead else []
+		)
+		# a converted deal copies the lead's SLA fields; the lead's rows show those events already
+		return rows + get_sla_rows(self, since=self.creation if lead_rows else None) + lead_rows
 
 	def before_insert(self):
 		# apply CRM enrichment (source/organization/contact) when created via a web form

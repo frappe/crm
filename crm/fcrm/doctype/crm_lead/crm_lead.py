@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import json
+from typing import ClassVar
 
 import frappe
 from frappe import _
@@ -9,6 +10,7 @@ from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 from frappe.utils import validate_email_address
 
+from crm.api.additional_activities import SLA_TRACKING_FIELDS, get_call_note_and_task_rows, get_sla_rows
 from crm.api.whatsapp import guard_doc_recipient_change
 from crm.automation.events import emit_lead_converted
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
@@ -81,6 +83,13 @@ class CRMLead(Document):
 		total: DF.Currency
 		website: DF.Data | None
 	# end: auto-generated types
+
+	# SLA rows replace the SLA field changes; `converted` shows as the deal's conversion
+	timeline_config: ClassVar[dict] = {"hide": ["view"], "hide_fields": [*SLA_TRACKING_FIELDS, "converted"]}
+
+	def get_additional_activities(self) -> list[dict]:
+		"""The lead's calls, notes, tasks and SLA events."""
+		return get_call_note_and_task_rows(self) + get_sla_rows(self)
 
 	def before_insert(self):
 		# apply CRM enrichment (source/contact) when created via a web form
