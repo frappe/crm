@@ -502,20 +502,20 @@ describe('every fieldtype on the side panel', () => {
     expect(document.body.textContent).toContain('Create New')
   })
 
-  it('leaves a Dropdown in a form open on a new primary: only a panel row closes', async () => {
+  it('sets no value from a Dropdown, in a panel row or a form: its items save themselves', async () => {
     const DropdownField = (await import('@/fieldKit/DropdownField.vue')).default
-    const changes = { panel: [], form: [] }
+    const changes = []
     const value = reactive({ email: 'a@x.com' })
     host = document.createElement('div')
     document.body.appendChild(host)
     app = createApp({
       render: () =>
-        ['panel', 'form'].map((where) =>
+        [true, false].map((panel) =>
           h(DropdownField, {
             field: { fieldname: 'email', label: 'Email' },
             modelValue: value.email,
-            panel: where === 'panel',
-            onChange: (next) => changes[where].push(next),
+            panel,
+            onChange: (next) => changes.push(next),
           }),
         ),
     })
@@ -524,10 +524,10 @@ describe('every fieldtype on the side panel', () => {
     app.mount(host)
     value.email = 'b@x.com'
     await settle()
-    expect(changes).toEqual({ panel: ['b@x.com'], form: [] })
+    expect(changes).toEqual([])
   })
 
-  it('closes a Dropdown row on a new primary, and saves nothing more', async () => {
+  it("keeps a Dropdown row's new primary on Esc, and saves nothing more", async () => {
     const record = await openAll()
     record.document.fieldPropertyOverrides.data = {
       fieldtype: 'Dropdown',
@@ -540,7 +540,13 @@ describe('every fieldtype on the side panel', () => {
     // an item saved itself as primary and the record reloaded
     record.document.doc.data = 'b@x.com'
     await settle()
-    // closed, so no cancel is left to put a@x.com back
+    row('data')
+      .querySelector('.field')
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      )
+    await settle()
+    // the kit's row keeps a value the record changed while it was open
     expect(row('data').querySelector('.dropdown-button')).toBeNull()
     expect(rest('data').textContent).toContain('b@x.com')
     expect(record.document.doc.data).toBe('b@x.com')
@@ -594,5 +600,53 @@ describe("Deal's contact on the side panel", () => {
     expect(list).toContain('Bob Ray')
     expect(list).not.toContain('Contacts at')
     expect(list).not.toContain('Other contacts')
+  })
+})
+
+describe('panel rows on a phone', () => {
+  const SCRIPT = `export default { fields: {
+    status: { label: 'Stage', reqd: true, options: [{ label: 'Open deal', value: 'Open' }, 'Won'] },
+    website: { hidden: true },
+    territory: { read_only: true },
+    industry: { filters: { region: 'Asia' } },
+    probability: { fieldtype: 'Percent' },
+  } }`
+
+  beforeEach(() => window.happyDOM.setViewport({ width: 390, height: 844 }))
+  afterEach(() => window.happyDOM.setViewport({ width: 1024, height: 768 }))
+
+  it('sets label, reqd, options, hidden, read_only and fieldtype at 390px', async () => {
+    await openPanel(SCRIPT)
+    expect(row('status').textContent).toContain('Stage')
+    expect(row('status').querySelector('[aria-label="Required"]')).toBeTruthy()
+    expect(rest('status').textContent).toContain('Open deal')
+    expect(rest('website')).toBeNull()
+    expect(rest('territory').getAttribute('tabindex')).toBeNull()
+    expect(rest('probability').textContent).toContain('%')
+  })
+
+  it("opens a Select in the kit's sheet with the script's options", async () => {
+    await openPanel(SCRIPT)
+    rest('status').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    const sheet = document.querySelector('[role="dialog"]')
+    expect(sheet.textContent).toContain('Stage')
+    expect(sheet.textContent).toContain('Open deal')
+    expect(sheet.textContent).toContain('Won')
+  })
+
+  it("keeps the kit's Link, searched with the script's filters", async () => {
+    await openPanel(SCRIPT)
+    rest('industry').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    // CRM's phone sheets are for forms only (fieldKit/phone)
+    expect(row('industry').querySelector('[aria-haspopup="dialog"]')).toBeNull()
+    expect(call).toHaveBeenCalledWith(
+      'frappe.desk.search.search_link',
+      expect.objectContaining({
+        doctype: 'CRM Industry',
+        filters: { region: 'Asia' },
+      }),
+    )
   })
 })

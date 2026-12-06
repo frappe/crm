@@ -22,7 +22,8 @@ export function getQuickActions({ canEmail, canNote, canTask, canAttach }) {
 
 /**
  * The Details sheet's sections: the side panel's first, then the Data Fields
- * layout's without the fields the panel already shows. A tab's label heads its
+ * layout's without the fields the panel already shows, and without the columns
+ * and sections that leaves empty. A tab's label heads its
  * first section when that has none. A script's section with a `component`
  * stays. Nothing collapses, and a heading that says "Details" or repeats the
  * section's only field is left out.
@@ -33,12 +34,7 @@ export function getDetailsSections(panelSections = [], tabs = []) {
     (tab.sections || []).map((section, index) => ({
       ...section,
       label: section.label || (index === 0 ? tab.label : '') || '',
-      columns: (section.columns || []).map((column) => ({
-        ...column,
-        fields: (column.fields || []).filter(
-          (field) => !panelFields.has(field?.fieldname),
-        ),
-      })),
+      columns: withoutPanelFields(section.columns || [], panelFields),
     })),
   )
   return [...panelSections, ...layoutSections]
@@ -49,6 +45,17 @@ export function getDetailsSections(panelSections = [], tabs = []) {
       collapsible: false,
       hideLabel: section.hideLabel || !isUsefulHeading(section),
     }))
+}
+
+function withoutPanelFields(columns, panelFields) {
+  return columns.flatMap((column) => {
+    const fields = (column.fields || []).filter(
+      (field) => !panelFields.has(field?.fieldname),
+    )
+    // a column the panel emptied would leave a gap where it stood
+    if (column.fields?.length && !fields.length) return []
+    return [{ ...column, fields }]
+  })
 }
 
 function getFieldnames(section) {

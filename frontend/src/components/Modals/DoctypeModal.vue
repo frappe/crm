@@ -113,13 +113,14 @@
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import CustomActions from '@/components/CustomActions.vue'
+import { fieldsToFill } from '@/utils/fieldTransforms'
 import { useDocument } from '@/data/document'
 import { getHeaderItems } from '@/data/scriptSettings'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { isMobileView } from '@/composables/settings'
-import { isPhone, providePhonePickers, useBackClose } from '@/composables/phone'
+import { isPhone, useBackClose } from '@/composables/phone'
 import { setupCustomizations } from '@/utils'
 import { BottomSheet, Dialog, call, createResource, toast } from 'frappe-ui'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
@@ -134,7 +135,6 @@ const props = defineProps({
 
 const show = defineModel({ type: Boolean })
 
-providePhonePickers()
 useBackClose(
   () => isPhone.value && show.value,
   () => (show.value = false),
@@ -147,8 +147,16 @@ const router = useRouter()
 const { isManager } = usersStore()
 const { $dialog, $socket } = globalStore()
 
-const { document, scripts, triggerOnRender, triggerOnBeforeCreate } =
-  useDocument(props.doctype, props.docname || null)
+const {
+  document,
+  scripts,
+  triggerOnRender,
+  triggerOnBeforeCreate,
+  markMissingRequired,
+} = useDocument(props.doctype, props.docname || null)
+
+// a closed sheet's required marks go with it
+watch(show, (open) => open || (document.missingRequired = null))
 
 const doc = computed(() => document.doc || {})
 const headerItems = computed(() => getHeaderItems(document))
@@ -191,6 +199,7 @@ const _create = createResource({
 
 async function create() {
   await triggerOnBeforeCreate?.()
+  if (hasMissingRequired()) return
 
   _create.submit({
     doc: {
@@ -198,6 +207,15 @@ async function create() {
       ...document.doc,
     },
   })
+}
+
+function hasMissingRequired() {
+  const missing = markMissingRequired(
+    fieldsToFill(layout.data || [], doc.value),
+  )
+  if (missing.length)
+    error.value = __('Mandatory fields required: {0}', [missing.join(', ')])
+  return missing.length > 0
 }
 
 function update() {

@@ -60,7 +60,7 @@ import { providePhonePickers, useBackClose } from '@/composables/phone'
 import { useDocument } from '@/data/document'
 import { getDetailsBlocks, getDetailsSections } from '@/utils/recordPagePhone'
 import { BottomSheet, LoadingIndicator, createResource } from 'frappe-ui'
-import { computed, provide, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -78,8 +78,8 @@ const emit = defineEmits(['discard', 'save'])
 
 const open = defineModel('open', { type: Boolean, default: false })
 
+// a script's section component with CRM's own Link or Select picks from a sheet
 providePhonePickers()
-provide('quietSectionHeadings', true)
 
 useBackClose(
   () => open.value,

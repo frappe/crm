@@ -95,6 +95,26 @@ describe('getDetailsSections', () => {
     expect(getDetailsSections(panel, layout)).toHaveLength(1)
   })
 
+  it('drops a column the panel emptied, and keeps one that was empty already', () => {
+    const panel = [section('Contact', [field('email')])]
+    const layout = [
+      {
+        sections: [
+          {
+            name: 'two',
+            columns: [
+              { name: 'left', fields: [field('notes')] },
+              { name: 'right', fields: [field('email')] },
+              { name: 'spacer', fields: [] },
+            ],
+          },
+        ],
+      },
+    ]
+    const [, two] = getDetailsSections(panel, layout)
+    expect(two.columns.map((column) => column.name)).toEqual(['left', 'spacer'])
+  })
+
   it("keeps a script's component section, with its heading", () => {
     const panel = [{ name: 'score', label: 'Score', component: {} }]
     const [score] = getDetailsSections(panel, [])
