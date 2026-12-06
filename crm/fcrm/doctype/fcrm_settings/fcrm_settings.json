@@ -196,15 +196,15 @@
    "label": "Update timestamp on new communication"
   },
   {
-   "default": "0",
-   "description": "Automatically sets Communication Status to “Replied” for the lead or deal when a response is received. Applies only when SLA is enabled",
+   "default": "1",
+   "description": "Sets Communication Status to “Replied” when the team replies by email or WhatsApp, or makes a verified call. Emails sent by automations do not count",
    "fieldname": "auto_mark_replied_on_response",
    "fieldtype": "Check",
    "label": "Mark lead/deal as replied on response"
   },
   {
-   "default": "0",
-   "description": "Automatically sets Communication Status to “Open” for the lead or deal when a new communication is created. Applies only when SLA is enabled",
+   "default": "1",
+   "description": "Sets Communication Status to “Open” when the customer writes by email or WhatsApp",
    "fieldname": "auto_reopen_on_new_communication",
    "fieldtype": "Check",
    "label": "Reopen lead/deal on new communication"
@@ -261,7 +261,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-04 12:00:00.000000",
+ "modified": "2026-12-07 01:30:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "FCRM Settings",
