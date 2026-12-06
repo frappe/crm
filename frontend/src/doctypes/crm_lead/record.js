@@ -6,6 +6,7 @@ import { openFollowUpSheet } from '@/components/FollowUp/followUpSheet'
 import NextStepGlance from '@/components/FollowUp/NextStepGlance.vue'
 import NextStepSection from '@/components/FollowUp/NextStepSection.vue'
 import ConvertToDealModal from '@/components/Modals/ConvertToDealModal.vue'
+import ConvertToDealSheet from '@/components/Modals/ConvertToDealSheet.vue'
 import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
 import { askLostReason } from '@/composables/lostReason'
 import { callEnabled } from '@/composables/telephony'
@@ -102,7 +103,10 @@ export class CRMLead {
         isLost.value ? __('Cannot convert a lost lead to deal') : '',
       ),
       onClick: () =>
-        showComponentDialog(ConvertToDealModal, { lead: this.doc }),
+        showComponentDialog(
+          this.isPhone.value ? ConvertToDealSheet : ConvertToDealModal,
+          { lead: this.doc },
+        ),
     }
   }
 

@@ -53,6 +53,9 @@ vi.mock('@/components/FollowUp/NextStepSection.vue', () => ({
 vi.mock('@/components/Modals/ConvertToDealModal.vue', () => ({
   default: { name: 'Modals/ConvertToDealModal.vue' },
 }))
+vi.mock('@/components/Modals/ConvertToDealSheet.vue', () => ({
+  default: { name: 'Modals/ConvertToDealSheet.vue' },
+}))
 vi.mock('@/components/EnrichFromWebsite.vue', () => ({
   default: { name: 'EnrichFromWebsite.vue' },
 }))
@@ -168,12 +171,18 @@ describe('CRM Lead record script', () => {
     expect(disabled.tooltip).toBe('Cannot convert a lost lead to deal')
   })
 
-  it('on a phone: no Enrich, Convert, and SLA before the next step', () => {
+  it('on a phone: no Enrich, Convert in a sheet, and SLA before the next step', () => {
     const context = rendered(record({}, { isPhone: true }))
     expect(context.header.filter(Boolean)).toMatchObject([
       { primary: true, label: 'Convert' },
     ])
     expect(context.panelSectionOrder).toEqual(['sla', 'next_step'])
+
+    context.header.find((item) => item?.primary).onClick()
+    expect(showComponentDialog).toHaveBeenLastCalledWith(
+      { name: 'Modals/ConvertToDealSheet.vue' },
+      { lead: expect.objectContaining({ name: 'LEAD-1' }) },
+    )
   })
 
   it('offers Call with calling set up and a number, Website when set', () => {
