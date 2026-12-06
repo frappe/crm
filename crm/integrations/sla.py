@@ -85,3 +85,10 @@ def contact_phones(contacts: set[str]) -> list[str]:
 def record_response(doctype: str, docname: str, at: datetime) -> bool:
 	doc = frappe.get_doc(doctype, docname)
 	return frappe.get_doc("CRM Service Level Agreement", doc.sla).record_response(doc, at)
+
+
+def apply_communication_status(doctype: str, docname: str, status: str) -> None:
+	sla = frappe.db.get_value(doctype, docname, "sla")
+	if sla:
+		doc = frappe.get_doc(doctype, docname)
+		frappe.get_doc("CRM Service Level Agreement", sla).apply_communication_status(doc, status)

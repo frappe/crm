@@ -355,6 +355,9 @@ def on_communication_insert(doc: Communication, method: str | None = None):
 
 
 def on_communication_update(doc: Communication, method: str | None = None):
+	# Circular import: crm.integrations.sla imports crm.utils.
+	from crm.integrations.sla import apply_communication_status
+
 	if not (doc.reference_doctype and doc.reference_name):
 		return
 
@@ -378,6 +381,7 @@ def on_communication_update(doc: Communication, method: str | None = None):
 		)
 		if last_communication and last_communication.name == doc.name:
 			values["communication_status"] = status
+			apply_communication_status(doc.reference_doctype, doc.reference_name, status)
 
 	if not values:
 		return
