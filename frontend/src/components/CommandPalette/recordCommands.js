@@ -3,7 +3,6 @@ import { nextTick } from 'vue'
 import { copyToClipboard } from '@/utils'
 import { usersStore } from '@/stores/users'
 import { showActivitiesTab } from '@/utils/activitiesTab'
-import { composerTab } from '@/utils/formTabs'
 
 export function recordCommands(context) {
   return [
@@ -103,18 +102,12 @@ function commentCommand(context) {
   }
 }
 
-// on Comments, else on a tab whose composer takes comments too
 async function openCommentBox(context) {
-  const tabs = context.tabs.value || []
-  const tab =
-    composerTab(tabs, 'comments') === 'comments'
-      ? 'comments'
-      : composerTab(tabs, context.activeTab.value)
-  if (!tab) return
+  if (!context.tabs.value?.some((tab) => tab.value === 'comments')) return
   const shown = await showActivitiesTab(
     context.activities,
     context.activeTab,
-    tab,
+    'comments',
   )
   shown?.emailBox?.openCommentBox()
 }
