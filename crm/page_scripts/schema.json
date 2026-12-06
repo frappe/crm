@@ -49,9 +49,7 @@
 							"builtinWhen": {
 								"emails": "has an email field",
 								"comments": "phone only",
-								"calls": "has a call",
-								"tasks": "has a task",
-								"notes": "has a note",
+								"calls,tasks,notes": "has any",
 								"connections": "has connections, and phone or Connections section hidden"
 							},
 							"patchable": ["hidden", "label", "icon"],
