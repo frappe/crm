@@ -5,6 +5,8 @@
 
 const emptyList = () => []
 const isList = (value) => Array.isArray(value)
+const isObject = (value) =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
 const header = { store: 'actions', initial: emptyList, check: isList }
 const deprecatedActions = { ...header, renamedTo: 'header' }
@@ -26,6 +28,11 @@ const SETTINGS = {
       store: 'panelSectionOrder',
       initial: emptyList,
       check: isList,
+    },
+    timelineRows: {
+      store: 'timelineRows',
+      initial: () => ({}),
+      check: isObject,
     },
   },
   List: {

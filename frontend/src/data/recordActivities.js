@@ -6,7 +6,7 @@ import {
 } from '@framework/ui/components/ActivityTimeline/pagination'
 import { subscribeToDoc } from '@framework/ui/socket'
 import { isDocumentDeleted } from '@/data/document'
-import { createResource } from 'frappe-ui'
+import { createResource, getCachedResource } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
 import { onBeforeUnmount, onMounted } from 'vue'
 
@@ -25,7 +25,7 @@ export function useRecordActivities(doctype, name, socket) {
     url: 'crm.api.record.get_activities',
     method: 'GET',
     params: { doctype, name },
-    cache: ['RecordActivities', doctype, name],
+    cache: getCacheKey(doctype, name),
     auto: true,
     // a reload keeps the older pages already loaded
     transform: (response) => {
@@ -78,4 +78,13 @@ export function useRecordActivities(doctype, name, socket) {
     timeline,
     paginate: createHistoryPagination(doctype, name, timeline, pagedSources),
   }
+}
+
+/** Refetch a record's open timeline, for a change no realtime event reports, such as a note edit. */
+export function reloadRecordActivities(doctype, name) {
+  getCachedResource(getCacheKey(doctype, name))?.reload()
+}
+
+function getCacheKey(doctype, name) {
+  return ['RecordActivities', doctype, name]
 }

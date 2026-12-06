@@ -1,42 +1,52 @@
 <template>
   <div class="flex h-full min-h-0 flex-1 flex-col">
-    <!-- wider than a phone, the feed keeps to the Details form's column -->
+    <!-- on a phone the feed keeps the page's 16px margin (the rows' own px-6 dropped);
+         wider, it keeps to the Details form's column -->
     <TimelineContainer
-      class="px-3 sm:px-5 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl"
+      class="px-4 sm:px-5 [&_.activity>div]:px-0 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl"
     >
       <ActivityTimeline
         data-record-scroll
         class="pt-5"
         :style="bottomInset ? { paddingBottom: `${bottomInset}px` } : null"
-        :activities="activities"
+        :activities="feed"
         :loading="loading"
         :paginate="paginate"
       >
-        <template #item-note="{ activity }">
-          <div class="rounded-5 border bg-surface-base p-3">
-            <div class="text-base font-medium text-ink-gray-8">
-              {{ activity.data.title }}
-            </div>
-            <div
-              class="prose-f mt-1 text-p-base text-ink-gray-7"
-              v-html="activity.data.content"
-            />
-          </div>
+        <template
+          v-for="(renderer, type) in rows"
+          :key="type"
+          #[`item-${type}`]="{ activity }"
+        >
+          <component
+            :is="renderer.row"
+            :activity="activity"
+            :tab="tab"
+            @changed="reloadRecordActivities(doctype, name)"
+          />
         </template>
-        <template #item-task="{ activity }">
-          <div
-            class="flex items-center gap-2 rounded-5 border bg-surface-base p-3"
+        <template
+          v-for="(renderer, type) in rowIcons"
+          :key="type"
+          #[`icon-${type}`]="{ activity }"
+        >
+          <component :is="renderer.icon" :activity="activity" />
+        </template>
+        <!-- a type nothing draws still shows, as one line -->
+        <template
+          v-for="type in plainTypes"
+          :key="type"
+          #[`item-${type}`]="{ activity }"
+        >
+          <TimelineLine
+            :author="activity.author?.fullname"
+            :timestamp="activity.timestamp"
           >
-            <span class="text-base text-ink-gray-8">
-              {{ activity.data.title }}
-            </span>
-            <Badge
-              v-if="activity.data.status"
-              :label="__(activity.data.status)"
-              theme="gray"
-              variant="subtle"
-            />
-          </div>
+            {{ activity.data?.text || activity.data?.title }}
+          </TimelineLine>
+        </template>
+        <template v-for="type in plainTypes" :key="type" #[`icon-${type}`]>
+          <DotIcon class="text-ink-gray-3" />
         </template>
         <template #empty>
           <EmptyState
@@ -65,12 +75,25 @@ import {
   ActivityTimeline,
   TimelineContainer,
 } from '@framework/ui/components/ActivityTimeline'
+import DotIcon from '@/components/Icons/DotIcon.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
-import { Badge, Button } from 'frappe-ui'
+import { getFromRecordRows } from '@/components/GenericRecord/timeline/fromRecord'
+import {
+  getPlainRowTypes,
+  getTimelineRows,
+} from '@/components/GenericRecord/timeline/rows'
+import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
+import { reloadRecordActivities } from '@/data/recordActivities'
+import { Button } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
+  /** The record whose feed this is. */
+  doctype: { type: String, required: true },
+  name: { type: String, required: true },
   activities: { type: Array, required: true },
+  /** The record's whole feed, when `activities` holds one tab's rows. */
+  allActivities: { type: Array, default: null },
   loading: { type: Boolean, default: false },
   paginate: { type: Object, default: null },
   // the tab this feed fills: its value picks the empty state's words and action
@@ -79,9 +102,23 @@ const props = defineProps({
   icon: { type: String, default: 'lucide-activity' },
   /** Room kept clear at the feed's foot for the page's composer band. */
   bottomInset: { type: Number, default: 0 },
+  /** A doctype script's `timelineRows`: renderers by row type over CRM's. */
+  timelineRows: { type: Object, default: null },
 })
 
 const emit = defineEmits(['action'])
+
+const feed = computed(() =>
+  getFromRecordRows(props.activities, props.allActivities || props.activities, {
+    doctype: props.doctype,
+    name: props.name,
+  }),
+)
+const rows = computed(() => getTimelineRows(props.timelineRows))
+const rowIcons = computed(() =>
+  Object.fromEntries(Object.entries(rows.value).filter(([, r]) => r.icon)),
+)
+const plainTypes = computed(() => getPlainRowTypes(feed.value, rows.value))
 
 const emptyState = computed(
   () =>

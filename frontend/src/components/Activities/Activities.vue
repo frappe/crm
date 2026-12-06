@@ -32,58 +32,9 @@
     <div v-else-if="title == 'Events'" class="activity flex h-full flex-col">
       <EventArea :doctype="doctype" :docname="docname" />
     </div>
-    <div
-      v-else-if="
-        activities?.length || (messages.messages.length && title == 'WhatsApp')
-      "
-      class="activities"
-    >
-      <div v-if="title == 'WhatsApp' && messages.messages.length">
-        <!-- `['{0}']` keeps the placeholder for MessageList: `__` throws on a placeholder without values -->
-        <MessageList
-          class="px-3 pb-4 sm:px-10"
-          :messages="messages.messages"
-          :loading="messages.loading"
-          :sender-name="senderName"
-          row-class="activity"
-          :you-label="__('You')"
-          :reacted-by-label="__('Reacted by')"
-          :reply-label="__('Reply')"
-          :replying-to-label="__('Replying to')"
-          :react-label="__('React')"
-          :failed-message-label="__('Failed to send message')"
-          :today-label="__('Today')"
-          :yesterday-label="__('Yesterday')"
-          :flow-submitted-label="__('Form submitted')"
-          :flow-sensitive-label="
-            __('Hidden: the form marks this answer as sensitive')
-          "
-          :flow-yes-label="__('Yes')"
-          :flow-no-label="__('No')"
-          :flow-one-file-label="__('1 file')"
-          :flow-files-label="__('{0} files', ['{0}'])"
-          @reply="messages.setReplyTo"
-          @react="
-            ({ messageName, emoji }) => messages.react(messageName, emoji)
-          "
-        >
-          <!--
-            Incoming only. WhatsApp sends from one shared business number and the message
-            carries no owner, so an outgoing avatar could only be a guess at which agent
-            sent it.
-          -->
-          <template #avatar="{ message }">
-            <Avatar
-              v-if="message.direction === 'Incoming'"
-              size="lg"
-              :label="senderName"
-              :image="doc.image"
-            />
-          </template>
-        </MessageList>
-      </div>
+    <div v-else-if="activities?.length" class="activities">
       <div
-        v-else-if="title == 'Notes'"
+        v-if="title == 'Notes'"
         class="grid grid-cols-1 gap-4 px-3 pb-3 sm:px-10 sm:pb-5 lg:grid-cols-2 xl:grid-cols-3"
       >
         <div
@@ -532,51 +483,7 @@
       :doctype="doctype"
       @scroll="scroll"
     />
-    <div
-      v-if="!tabComponent && title == 'WhatsApp' && !hasMobileNumber"
-      class="mx-3 mb-2.5 flex items-center gap-2 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-7 sm:mx-10"
-    >
-      <span
-        class="lucide-info size-4 shrink-0 text-ink-amber-5"
-        aria-hidden="true"
-      />
-      {{ __('Add a mobile number to send WhatsApp messages.') }}
-    </div>
-    <MessageInput
-      v-else-if="!tabComponent && title == 'WhatsApp'"
-      v-bind="messages"
-      class="mx-3 mb-2.5 sm:mx-10"
-      :sender-name="senderName"
-      :placeholder="__('Type your message here...')"
-      :you-label="__('You')"
-      :upload-document-label="__('Upload Document')"
-      :upload-image-label="__('Upload Image')"
-      :upload-video-label="__('Upload Video')"
-      :caption-placeholder="__('Add a caption...')"
-      :send-label="__('Send')"
-      :replying-to-label="__('Replying to')"
-      :dismiss-reply-label="__('Dismiss reply')"
-      @send="onWhatsAppSent"
-    >
-      <template #leading-actions>
-        <Button
-          variant="ghost"
-          :tooltip="__('Send Template')"
-          :icon="EmailTemplateIcon"
-          @click="showWhatsAppTemplates = true"
-        />
-      </template>
-    </MessageInput>
   </div>
-  <WhatsAppTemplateSelectorModal
-    v-if="whatsappEnabled"
-    v-model="showWhatsAppTemplates"
-    :doctype="doctype"
-    :docname="docname"
-    :doc="doc"
-    :to="doc.mobile_no"
-    @sent="onTemplateSent"
-  />
   <AllModals
     ref="modalRef"
     v-model="all_activities"
@@ -614,8 +521,6 @@ import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import AttachmentIcon from '@/components/Icons/AttachmentIcon.vue'
-import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
-import EmailTemplateIcon from '@/components/Icons/EmailTemplateIcon.vue'
 import EventArea from '@/components/Activities/EventArea.vue'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
@@ -630,7 +535,7 @@ import InboundCallIcon from '@/components/Icons/InboundCallIcon.vue'
 import OutboundCallIcon from '@/components/Icons/OutboundCallIcon.vue'
 import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
 import CommunicationArea from '@/components/CommunicationArea.vue'
-import WhatsAppTemplateSelectorModal from '@/components/Modals/WhatsAppTemplateSelectorModal.vue'
+import WhatsAppTab from '@/components/Activities/WhatsAppTab.vue'
 import AllModals from '@/components/Activities/AllModals.vue'
 import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
@@ -639,12 +544,9 @@ import { parseActivityHash } from '@/utils/activityHash'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { useTimelinePreferences } from '@/composables/useTimelinePreferences'
-import { whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
-import { MessageInput, MessageList, useMessages } from '@whatsapp/ui'
 import { subscribeToDoc } from '@framework/ui/socket'
-import { useTelemetry } from '@framework/ui/telemetry'
-import { Avatar, Button, createResource, toast } from 'frappe-ui'
+import { Button, createResource, toast } from 'frappe-ui'
 import { useElementVisibility } from '@vueuse/core'
 import {
   ref,
@@ -659,7 +561,6 @@ import { useRoute } from 'vue-router'
 
 const { $socket } = globalStore()
 const { getUser } = usersStore()
-const { capture } = useTelemetry()
 const { isNewestFirst } = useTimelinePreferences()
 const { openNote } = useNoteView()
 
@@ -704,7 +605,12 @@ const currentTab = computed(
 
 const title = computed(() => currentTab.value?.name || 'Activity')
 
-const tabComponent = computed(() => currentTab.value?.component || null)
+// WhatsApp draws its own pane, as a script's tab does
+const tabComponent = computed(
+  () =>
+    currentTab.value?.component ||
+    (title.value === 'WhatsApp' ? markRaw(WhatsAppTab) : null),
+)
 
 const changeTabTo = (tabName) => {
   if (!props.tabs?.some((tab) => tab.value === tabName)) return
@@ -731,43 +637,6 @@ const all_activities = createResource({
     toast.error(error.messages?.[0] || __('Failed to load activities'))
   },
 })
-
-const showWhatsAppTemplates = ref(false)
-const hasMobileNumber = computed(() => Boolean(doc.value?.mobile_no))
-
-const references = computed(() => {
-  const list = [[props.doctype, props.docname]]
-  // a Deal also shows the messages logged against the Lead it was converted from
-  if (props.doctype === 'CRM Deal' && doc.value?.lead)
-    list.push(['CRM Lead', doc.value.lead])
-  return list
-})
-
-const senderName = computed(
-  () =>
-    [doc.value?.first_name, doc.value?.last_name].filter(Boolean).join(' ') ||
-    doc.value?.lead_name ||
-    doc.value?.mobile_no ||
-    __('Contact'),
-)
-
-const messages = useMessages({
-  references,
-  to: () => doc.value?.mobile_no,
-  enabled: whatsappEnabled,
-})
-
-watch(
-  () => messages.error,
-  (error) => {
-    if (error) toast.error(error.messages?.[0] || error.message || __('Error'))
-  },
-)
-
-watch(
-  () => messages.messages.length,
-  () => nextTick(() => scroll()),
-)
 
 // counted, so leaving here does not drop the WhatsApp thread sharing this room out of it
 let leaveRoom = () => {}
@@ -815,16 +684,6 @@ function handleDocinfoUpdate({ doc, key }) {
 
   all_activities.reload()
   _document.reload()
-}
-
-function onTemplateSent() {
-  capture('send_whatsapp_template', { doctype: props.doctype })
-  messages.reload()
-}
-
-function onWhatsAppSent(payload) {
-  capture(payload.attach ? 'whatsapp_upload_file' : 'whatsapp_send_message')
-  scroll()
 }
 
 function get_activities() {
@@ -957,19 +816,6 @@ const emptyState = computed(() => {
       description: __('Files attached to this record show up here.'),
       icon: AttachmentIcon,
     },
-    WhatsApp: hasMobileNumber.value
-      ? {
-          title: __('No WhatsApp messages yet'),
-          description: __('Messages with this contact show up here.'),
-          icon: WhatsAppIcon,
-        }
-      : {
-          title: __('No mobile number'),
-          description: __(
-            'Add a mobile number to start a WhatsApp conversation.',
-          ),
-          icon: WhatsAppIcon,
-        },
   }
   return (
     states[title.value] || {

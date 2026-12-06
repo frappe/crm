@@ -86,7 +86,7 @@
 import ContactList from '@/components/Contacts/ContactList.vue'
 import LinkedListActions from '@/components/GenericRecord/LinkedListActions.vue'
 import { getMeta } from '@/stores/meta'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { getDoctypeNoun, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import {
   getPhoneLine,
   getPhoneRowParts,
@@ -151,14 +151,9 @@ const removeLabel = computed(() =>
   response.value.permissions?.write &&
   props.recordDoctype &&
   !props.childDoctype
-    ? __('Remove from {0}', [singular(props.recordDoctype)])
+    ? __('Remove from {0}', [getDoctypeNoun(props.recordDoctype).toLowerCase()])
     : '',
 )
-
-// the doctype's own name reads better than a list label such as "Organizations"
-function singular(doctype) {
-  return __(doctype.replace(/^CRM /, '')).toLowerCase()
-}
 
 async function unlink(name) {
   try {

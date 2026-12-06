@@ -91,7 +91,11 @@
           />
           <RecordTimeline
             v-else
+            :doctype="doctype"
+            :name="name"
+            :timelineRows="timelineRows"
             :activities="getTabActivities(current)"
+            :allActivities="timeline.data"
             :loading="timeline.loading"
             :paginate="current.value === 'activity' ? paginate : null"
             :tab="current.value"
@@ -120,6 +124,8 @@ const props = defineProps({
   timeline: { type: Object, required: true },
   paginate: { type: Object, default: null },
   getTabActivities: { type: Function, required: true },
+  /** A doctype script's `timelineRows`, as the desktop feed takes them. */
+  timelineRows: { type: Object, default: null },
   connections: { type: Array, default: () => [] },
   attachmentsVersion: { type: Number, default: 0 },
   /** The props a script tab's component gets, as on the desktop. */

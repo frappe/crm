@@ -26,6 +26,9 @@ class TestSlaTimelineRows(IntegrationTestCase):
 		self.assertIsNone(rows["started"]["author"])
 		self.assertEqual(rows["started"]["data"]["due"], str(due))
 		self.assertIn("first response due by", rows["started"]["data"]["text"])
+		# to the minute, no seconds
+		self.assertTrue(rows["started"]["data"]["text"].endswith(due.strftime("%H:%M")))
+		self.assertIsNone(rows["started"]["data"]["responded_on"])
 
 	def test_a_first_response_within_the_sla(self):
 		start = add_to_date(now_datetime(), hours=-3)
@@ -39,6 +42,7 @@ class TestSlaTimelineRows(IntegrationTestCase):
 
 		response = rows["first_response"]["data"]
 		self.assertEqual(response["text"], "First response after 1h, within the SLA")
+		self.assertEqual(rows["started"]["data"]["responded_on"], response["responded_on"])
 		self.assertIsNone(response["late_by"])
 		self.assertNotIn("overdue", rows)
 
@@ -130,6 +134,32 @@ class TestSlaTimelineRows(IntegrationTestCase):
 		self.assertEqual(waiting["overdue"]["data"]["text"], "Response deadline passed")
 		self.assertEqual(waiting["overdue"]["timestamp"], str(due))
 		self.assertNotIn("overdue", answered)
+
+	def test_an_open_rolling_deadline_shows_when_the_reply_is_due(self):
+		last_response = add_to_date(now_datetime(), hours=-3)
+		fields = {
+			"sla_creation": add_to_date(last_response, hours=-1),
+			"first_responded_on": last_response,
+			"last_responded_on": last_response,
+			"rolling_responses": [{"responded_on": last_response, "status": "Fulfilled"}],
+		}
+		due = add_to_date(now_datetime(), hours=1)
+		passed = add_to_date(now_datetime(), hours=-1)
+
+		waiting = sla_rows(sla_status="Rolling Response Due", response_by=due, **fields)
+		answered = sla_rows(sla_status="Fulfilled", response_by=due, **fields)
+		missed = sla_rows(sla_status="Rolling Response Due", response_by=passed, **fields)
+
+		reply_due = waiting["reply_due"]
+		self.assertEqual(reply_due["timestamp"], str(due))
+		self.assertEqual(reply_due["data"]["due"], str(due))
+		self.assertFalse(reply_due["data"]["late"])
+		self.assertTrue(reply_due["data"]["text"].startswith("Customer waiting for a reply, due by "))
+		self.assertNotIn("overdue", waiting)
+		self.assertNotIn("reply_due", answered)
+		# once the deadline passes, the overdue row takes its place
+		self.assertNotIn("reply_due", missed)
+		self.assertEqual(missed["overdue"]["data"]["text"], "Response deadline passed")
 
 	def test_get_activities_shows_sla_rows_on_a_lead(self):
 		lead = set_sla_fields(new_lead().insert(), sla_creation=add_to_date(now_datetime(), hours=-1))
