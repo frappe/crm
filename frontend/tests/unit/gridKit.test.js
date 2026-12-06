@@ -668,9 +668,15 @@ describe('editable_grid off', () => {
     expect(cell('l1', 'item').querySelector('input')).toBeNull()
   })
 
-  // pending the owner's ruling on the kit gap: the kit's Grid opens the dialog on a
-  // row click only in a read-only grid
-  it.todo('opens the row dialog on a row click')
+  it('opens the row dialog on a row click, and the dialog edits', async () => {
+    const record = await openGrid(null, ['locked'])
+    cell('l1', 'item').click()
+    await settle()
+    const input = dialogField('item').querySelector('input')
+    expect(input.disabled).toBe(false)
+    await type(input, 'Clicked')
+    expect(record.document.doc.locked[0].item).toBe('Clicked')
+  })
 })
 
 describe('the settings gear', () => {

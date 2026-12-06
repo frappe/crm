@@ -26,12 +26,11 @@ export function toTableNode(node, context) {
   const columns = gridColumns(context.childFields, context.gridView).map(
     (field) => columnNode(field, table, { ...context, locked }),
   )
-  // `editableGrid` is for the kit's row-click dialog (frappe/crm#3881); until then the cells read
+  // with `editableGrid` off the kit's cells read and a row click opens the row dialog
   const patched = applyColumnPatches(
     { ...node, childFields: columns, editableGrid: context.editable },
     scriptColumnPatches(context.overrides, table),
   )
-  if (!context.editable) patched.childFields = patched.childFields.map(reads)
   // set after the column patches, so a row's own properties win over its column's; the
   // dialog hands the row as it opened, and its layout reads the live row as it changes
   if (context.rowTabs)
@@ -97,10 +96,6 @@ function liveRow(doc, table, opened) {
   return (
     (doc?.[table] || []).find((row) => rowAddressKey(row) === key) || opened
   )
-}
-
-function reads(column) {
-  return { ...column, override: { ...column.override, readOnly: true } }
 }
 
 // a row in its dialog: its column's and its own script properties, its record as parent
