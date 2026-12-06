@@ -1,6 +1,7 @@
 import { fieldErrorKey } from '@framework/ui/fields'
 import { isEmptyValue } from '@/utils/fieldTransforms'
 import { toRaw } from 'vue'
+import { rowAddressKey } from './rowEdits'
 
 /**
  * The kit's field errors for the required fields a failed save found empty
@@ -17,7 +18,11 @@ export function requiredErrors(document) {
     if (row && !(document.doc?.[table] || []).includes(row)) continue
     if (!isEmptyValue((row || document.doc || {})[fieldname])) continue
     const key = row
-      ? fieldErrorKey({ parentfield: table, key: row.name, fieldname })
+      ? fieldErrorKey({
+          parentfield: table,
+          key: rowAddressKey(row),
+          fieldname,
+        })
       : fieldname
     errors[key] = __('{0} is required', [__(missing.fieldLabel)])
   }

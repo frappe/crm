@@ -74,7 +74,7 @@
 <script setup>
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import EditIcon from '@/components/Icons/EditIcon.vue'
-import { layoutFieldsOf } from '@/utils/fieldTransforms'
+import { fieldsToFill } from '@/utils/fieldTransforms'
 import { usersStore } from '@/stores/users'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
@@ -108,6 +108,9 @@ const {
   triggerOnBeforeCreate,
   markMissingRequired,
 } = useDocument(props.doctype)
+
+// a closed sheet's required marks go with it; its values stay for the next open
+watch(show, (open) => open || (_data.missingRequired = null))
 const { doctypeMeta } = getMeta(props.doctype)
 
 const dialogOptions = computed(() => {
@@ -170,9 +173,7 @@ async function create() {
 
   await triggerOnBeforeCreate?.()
 
-  // the fields the sheet shows; one with a default the server fills
-  const fields = layoutFieldsOf(tabs.data || []).filter((f) => !f.default)
-  const missing = markMissingRequired(fields)
+  const missing = markMissingRequired(fieldsToFill(tabs.data || [], _data.doc))
   if (missing.length) {
     loading.value = false
     error.value = __('Mandatory fields required: {0}', [missing.join(', ')])

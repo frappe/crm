@@ -1,4 +1,8 @@
-import { _eval, evaluateExpression } from '@/utils/expressions'
+import {
+  _eval,
+  evaluateDependsOnValue,
+  evaluateExpression,
+} from '@/utils/expressions'
 import { getSessionUser } from '@/utils/session'
 
 /**
@@ -369,5 +373,19 @@ export function layoutFieldsOf(tabs = []) {
         (column.fields || []).filter((field) => field?.fieldname),
       ),
     ),
+  )
+}
+
+/**
+ * The fields a create sheet checks before its insert: the ones its layout draws that a
+ * person can fill. A field with a default is left out (the server fills it), and so is
+ * a read-only one and one its `depends_on` hides.
+ */
+export function fieldsToFill(tabs, doc) {
+  return layoutFieldsOf(tabs).filter(
+    (field) =>
+      !field.default &&
+      !field.read_only &&
+      evaluateDependsOnValue(field.depends_on, doc),
   )
 }

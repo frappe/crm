@@ -69,6 +69,12 @@ vi.mock('frappe-ui', async (original) => ({
     })
   },
   call: (...args) => call(...args),
+  // CRM's sheets search by GET, with filters as JSON
+  frappeRequest: ({ url, params }) =>
+    call(url, {
+      ...params,
+      filters: params.filters && JSON.parse(params.filters),
+    }),
 }))
 
 vi.mock('@/router', () => ({ default: router }))
@@ -205,6 +211,20 @@ const LAYOUTS = vi.hoisted(() => ({
                   label: 'Stage',
                   reqd: 1,
                   default: 'New',
+                },
+                {
+                  fieldname: 'code',
+                  fieldtype: 'Data',
+                  label: 'Code',
+                  reqd: 1,
+                  read_only: 1,
+                },
+                {
+                  fieldname: 'reason',
+                  fieldtype: 'Data',
+                  label: 'Reason',
+                  reqd: 1,
+                  depends_on: 'eval:doc.title == "Lost"',
                 },
               ],
             },
@@ -378,7 +398,7 @@ describe('the phone picker shim', () => {
   it('picks a Link from its sheet: the search, the pick and the change event', async () => {
     call.mockImplementation(async (method) =>
       method === 'frappe.desk.search.search_link'
-        ? [{ value: 'Banking', label: 'Banking' }]
+        ? [{ value: 'IND-7', label: 'Banking' }]
         : null,
     )
     const record = await openForm(
@@ -389,8 +409,10 @@ describe('the phone picker shim', () => {
     await settle()
     sheetButton('Banking').click()
     await settle()
-    expect(record.document.doc.industry).toBe('Banking')
-    expect(record.document.doc.next_step).toBe('Picked Banking')
+    expect(record.document.doc.industry).toBe('IND-7')
+    expect(record.document.doc.next_step).toBe('Picked IND-7')
+    // the picked option labels its value
+    expect(phoneBox('industry').textContent).toContain('Banking')
   })
 
   it('takes a typed Autocomplete value and a Datetime with its time', async () => {
@@ -561,6 +583,19 @@ describe('required fields on a failed save', () => {
     expect(field('industry').textContent).toContain('Industry is required')
   })
 
+  it("marks a child row's missing cell on its card", async () => {
+    const record = await openSheet(
+      `export default { fields: { 'rows.qty': { reqd: true } } }`,
+    )
+    record.document.doc.rows[0].qty = null
+    await record.document.save.submit()
+    await settle()
+    expect(saved).not.toHaveBeenCalled()
+    expect(
+      field('rows').querySelector('[data-table-card][aria-invalid="true"]'),
+    ).toBeTruthy()
+  })
+
   it('marks them on desktop too', async () => {
     await setWidth(1440)
     await saveEmpty(openForm)
@@ -595,6 +630,8 @@ describe('required fields in a create sheet', () => {
     )
     expect(field('title').textContent).toContain('Title is required')
     expect(field('title').contains(document.activeElement)).toBe(true)
-    expect(field('stage').textContent).not.toContain('is required')
+    // a default, a read-only field and one its depends_on hides are not asked for
+    for (const fieldname of ['stage', 'code', 'reason'])
+      expect(field(fieldname)?.textContent ?? '').not.toContain('is required')
   })
 })

@@ -12,11 +12,15 @@ export function provideScriptLinks(field) {
   const recordLink = inject(RecordLinkKey, null)
 
   // the script's `create` takes the typed text, which the kit puts last in `values`
+  // and CRM's phone Link sends as the `values` text itself
   provide(CreateRecordKey, {
     open(doctype, options) {
       const create = toValue(field).create
       if (!create) return createRecord?.open(doctype, options)
-      create(Object.values(options.values).at(-1) ?? '', () => {})
+      const { values } = options
+      const text =
+        typeof values === 'string' ? values : Object.values(values).at(-1)
+      create(text ?? '', () => {})
       return Promise.resolve(null)
     },
     useRight: (doctype) => createRecord?.useRight(doctype),

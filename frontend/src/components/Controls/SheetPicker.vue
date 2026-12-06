@@ -68,7 +68,7 @@
             type="button"
             class="flex items-center gap-3 rounded-4 px-3 py-2.5 text-start hover:bg-surface-gray-2"
             :aria-pressed="option.value === modelValue"
-            @click="choose(option.value)"
+            @click="choose(option.value, option)"
           >
             <slot name="item-prefix" :item="option" />
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -128,7 +128,7 @@
 <script setup>
 import { useBackClose } from '@/composables/phone'
 import { watchDebounced } from '@vueuse/core'
-import { BottomSheet, TextInput, call } from 'frappe-ui'
+import { BottomSheet, TextInput, frappeRequest } from 'frappe-ui'
 import { computed, ref, useId, watch } from 'vue'
 
 const props = defineProps({
@@ -159,7 +159,7 @@ const props = defineProps({
   allowCustom: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['update:modelValue', 'create'])
+const emit = defineEmits(['update:modelValue', 'pick', 'create'])
 
 // the rows each section shows
 const PAGE = 10
@@ -190,9 +190,11 @@ const results = ref([])
 const searching = ref(false)
 let lastSearch = 0
 
+// a reopened sheet shows nothing from its last search, which may be another doctype's
 watch(open, (isOpen) => {
   if (!isOpen) return
   query.value = ''
+  results.value = []
   if (isLink.value) runSearch('')
 })
 
@@ -224,7 +226,7 @@ function sectionQueries() {
   if (!props.groups?.length || !filters) return [{ filters: props.filters }]
   return props.groups.map((group, index) => ({
     label: group.label,
-    filters: { ...filters, ...group.filters },
+    filters: { ...group.filters, ...filters },
     limit: PAGE * (index + 1),
   }))
 }
@@ -236,13 +238,19 @@ function objectFilters() {
   return filters || {}
 }
 
+// GET, so the browser can reuse a search for the 60s the endpoint allows
 async function searchLink(text, { filters, limit }) {
-  const rows = await call('frappe.desk.search.search_link', {
-    txt: text,
-    doctype: props.doctype,
-    filters,
-    ...(limit ? { page_length: limit } : {}),
-    ...(props.linkQuery ? { query: props.linkQuery } : {}),
+  const rows = await frappeRequest({
+    url: 'frappe.desk.search.search_link',
+    method: 'GET',
+    params: {
+      txt: text,
+      doctype: props.doctype,
+      // a GET sends text, so an object filter goes as JSON
+      filters: typeof filters === 'string' ? filters : JSON.stringify(filters),
+      ...(limit ? { page_length: limit } : {}),
+      ...(props.linkQuery ? { query: props.linkQuery } : {}),
+    },
   })
   return (rows || []).map((row) => ({
     label: row.label || row.value,
@@ -295,8 +303,10 @@ const display = computed(() => {
   return option?.label ?? props.modelValue
 })
 
-function choose(value) {
+/** Emits the value, and `pick` with the option it came from (none for Clear or a typed value). */
+function choose(value, option = null) {
   emit('update:modelValue', value)
+  emit('pick', option)
   open.value = false
 }
 

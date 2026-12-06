@@ -11,6 +11,7 @@
     :required="Boolean(field.reqd)"
     :can-create="canCreate"
     @update:model-value="pick"
+    @pick="(option) => (picked = option)"
     @create="create"
   >
     <template #target="{ open, togglePopover }">
@@ -51,7 +52,7 @@ import {
 } from '@framework/ui/FormLayout'
 import { DocKey } from '@framework/ui/fields'
 import { Button } from 'frappe-ui'
-import { computed, inject } from 'vue'
+import { computed, inject, shallowRef } from 'vue'
 import PhonePickerBox from './PhonePickerBox.vue'
 
 const props = defineProps({
@@ -74,10 +75,13 @@ const doctype = computed(() =>
     : props.field.options || '',
 )
 
+// the option last picked here labels its value until the host has a title for it
+const picked = shallowRef(null)
 const title = computed(() => {
   const value = props.modelValue
   if (!value) return ''
-  return titles?.value?.[`${doctype.value}::${value}`] || value
+  const known = titles?.value?.[`${doctype.value}::${value}`]
+  return known || (picked.value?.value === value && picked.value.label) || value
 })
 
 const href = computed(() =>
@@ -94,7 +98,7 @@ function pick(value) {
   emit('change', value || null)
 }
 
-// CRM's quick entry puts typed text in the new record's title field
+// CRM's quick entry, and a script's own create, take the typed text as it is
 async function create(query, close) {
   close()
   const saved = await createRecord.open(doctype.value, { values: query })
