@@ -1,7 +1,7 @@
 <!-- The gear in a CRM grid's header: the user's columns and their widths, and for a
      manager the row dialog's layout too. -->
 <template>
-  <Dropdown v-if="isManager()" :options="options">
+  <Dropdown v-if="isManager()" :options="options" align="end">
     <Button variant="ghost" icon="lucide-settings" :tooltip="__('Settings')" />
   </Dropdown>
   <Button
