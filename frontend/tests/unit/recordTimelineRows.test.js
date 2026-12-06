@@ -175,7 +175,7 @@ describe('getSlaBadge', () => {
     const sla = { event: 'started', due: '2026-12-06 13:40:00' }
     expect(getSlaBadge(sla, now)).toEqual({
       label: 'Due in 1h 40m',
-      theme: 'orange',
+      theme: 'amber',
     })
   })
 

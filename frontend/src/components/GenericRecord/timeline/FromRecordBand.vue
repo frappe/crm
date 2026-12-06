@@ -1,9 +1,9 @@
 <!-- The line over rows of another record: a band where they start, a small tag on a later run. -->
 <template>
-  <!-- the tag sits in the content column, and the timeline's line runs on through it -->
+  <!-- the tag lines up with the rows' text, and the timeline's line runs on through it -->
   <div
     v-if="band.kind === 'tag'"
-    class="relative flex pb-1 ps-[38px] before:absolute before:start-[14.5px] before:top-0 before:h-full before:border-s before:border-outline-elevation-2"
+    class="relative flex pb-1 ps-[51px] before:absolute before:start-[14.5px] before:top-0 before:h-full before:border-s before:border-outline-elevation-2"
   >
     <Badge :label="recordNoun" theme="gray" variant="subtle" size="sm" />
   </div>

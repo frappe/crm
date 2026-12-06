@@ -26,6 +26,8 @@ class TestSlaTimelineRows(IntegrationTestCase):
 		self.assertIsNone(rows["started"]["author"])
 		self.assertEqual(rows["started"]["data"]["due"], str(due))
 		self.assertIn("first response due by", rows["started"]["data"]["text"])
+		# to the minute, no seconds
+		self.assertTrue(rows["started"]["data"]["text"].endswith(due.strftime("%H:%M")))
 		self.assertIsNone(rows["started"]["data"]["responded_on"])
 
 	def test_a_first_response_within_the_sla(self):

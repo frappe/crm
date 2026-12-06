@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 from frappe.desk.form.activity import get_author_info
-from frappe.utils import format_datetime, format_duration, get_datetime, now_datetime
+from frappe.utils import format_datetime, format_duration, get_datetime, get_user_date_format, now_datetime
 
 from crm.api.record import get_activities
 from crm.fcrm.doctype.crm_call_log.crm_call_log import parse_call_log
@@ -167,7 +167,7 @@ def get_sla_rows(doc, since=None) -> list[dict]:
 def get_sla_started_row(doc) -> dict:
 	due = get_first_response_due(doc)
 	text = (
-		_("{0} started, first response due by {1}").format(doc.sla, format_datetime(due))
+		_("{0} started, first response due by {1}").format(doc.sla, format_due(due))
 		if due
 		else _("{0} started").format(doc.sla)
 	)
@@ -180,6 +180,11 @@ def get_sla_started_row(doc) -> dict:
 		"due": due,
 		"responded_on": responded_on,
 	}
+
+
+def format_due(due) -> str:
+	"""The deadline in the user's date format, to the minute."""
+	return format_datetime(due, get_user_date_format().replace("mm", "MM") + " HH:mm")
 
 
 def get_first_response_due(doc):

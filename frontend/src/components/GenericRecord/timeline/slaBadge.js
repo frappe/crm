@@ -18,6 +18,6 @@ export function getSlaBadge(sla, now = dayjs()) {
   if (event !== 'started' || responded_on || secondsLeft <= 0) return null
   return {
     label: __('Due in {0}', [shortDuration(secondsLeft)]),
-    theme: 'orange',
+    theme: 'amber',
   }
 }
