@@ -74,7 +74,7 @@
 <script setup>
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import EditIcon from '@/components/Icons/EditIcon.vue'
-import { layoutFieldsOf } from '@/fieldKit/formLayout'
+import { layoutFieldsOf } from '@/utils/fieldTransforms'
 import { usersStore } from '@/stores/users'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'

@@ -251,6 +251,13 @@ vi.mock('@/stores/meta', () => ({
 const { Button } = await import('frappe-ui')
 const { useDocument } = await import('@/data/document')
 const { usesPhoneSheet } = await import('@/fieldKit/phone')
+// the shim loads its controls on their first draw; loaded here, they draw at once
+await Promise.all([
+  import('@/fieldKit/phone/PhoneDateField.vue'),
+  import('@/fieldKit/phone/PhoneLinkField.vue'),
+  import('@/fieldKit/phone/PhoneSelectField.vue'),
+  import('@/fieldKit/phone/PhoneTableMultiSelectField.vue'),
+])
 const FieldLayout = (await import('@/components/FieldLayout/FieldLayout.vue'))
   .default
 const DetailsSheetPhone = (

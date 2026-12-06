@@ -116,7 +116,7 @@
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import CustomActions from '@/components/CustomActions.vue'
-import { layoutFieldsOf } from '@/fieldKit/formLayout'
+import { layoutFieldsOf } from '@/utils/fieldTransforms'
 import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'

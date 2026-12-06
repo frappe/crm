@@ -360,3 +360,14 @@ export function toFilterValueArray(value) {
     .map((v) => v.trim())
     .filter(Boolean)
 }
+
+/** The fields of CRM Fields Layout tabs, in order. */
+export function layoutFieldsOf(tabs = []) {
+  return tabs.flatMap((tab) =>
+    (tab.sections || []).flatMap((section) =>
+      (section.columns || []).flatMap((column) =>
+        (column.fields || []).filter((field) => field?.fieldname),
+      ),
+    ),
+  )
+}

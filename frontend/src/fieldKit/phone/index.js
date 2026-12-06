@@ -1,10 +1,20 @@
 import { isPhone } from '@/composables/phone'
 import { getFieldComponent, registerFieldType } from '@framework/ui/FormLayout'
-import { defineComponent, h } from 'vue'
-import PhoneDateField from './PhoneDateField.vue'
-import PhoneLinkField from './PhoneLinkField.vue'
-import PhoneSelectField from './PhoneSelectField.vue'
-import PhoneTableMultiSelectField from './PhoneTableMultiSelectField.vue'
+import { defineAsyncComponent, defineComponent, h } from 'vue'
+
+// loaded on a phone's first form, so a desktop page carries none of them
+const PhoneDateField = defineAsyncComponent(
+  () => import('./PhoneDateField.vue'),
+)
+const PhoneLinkField = defineAsyncComponent(
+  () => import('./PhoneLinkField.vue'),
+)
+const PhoneSelectField = defineAsyncComponent(
+  () => import('./PhoneSelectField.vue'),
+)
+const PhoneTableMultiSelectField = defineAsyncComponent(
+  () => import('./PhoneTableMultiSelectField.vue'),
+)
 
 /**
  * CRM's phone pickers in the kit's forms, a shim until frappe-ui's pickers have phone modes:
