@@ -130,6 +130,27 @@ describe('strictness', () => {
       ['not_patchable', 'tabs.emails.render'],
     ])
   })
+
+  it('passes every check for a value the caller marks unknown', () => {
+    const unknown = Symbol('unknown')
+    const problems = []
+    validateDefinition(
+      {
+        tabs: unknown,
+        header: { a: unknown, b: { label: unknown, run: unknown } },
+        order: unknown,
+      },
+      generic,
+      {
+        report: (p) => problems.push(p),
+        doctype: 'CRM Deal',
+        isUnknown: (value) => value === unknown,
+      },
+    )
+    expect(problems).toEqual([])
+    // without isUnknown the same values are wrong
+    expect(check({ tabs: unknown }).map((p) => p.code)).toEqual(['wrong_shape'])
+  })
 })
 
 describe('page', () => {

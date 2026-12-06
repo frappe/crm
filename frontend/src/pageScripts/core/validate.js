@@ -11,12 +11,15 @@ const KIND_LABELS = {
  * or properties this page does not have. `knownNames` holds the names the site
  * knows for a key, such as `fields` from the doctype's meta; a key without an
  * entry is not checked for unknown items when its names are dynamic.
+ * `isUnknown` marks a value the caller could not work out, as the server's
+ * checker does for an expression it does not run: it passes every check.
  */
 export function validateDefinition(definition, schema, options) {
   const context = {
     schema,
     knownNames: {},
     doctype: '',
+    isUnknown: () => false,
     ...options,
   }
   if (!isPlainObject(definition)) {
@@ -62,6 +65,7 @@ function validateKey(context, key, value) {
 }
 
 function validateItems(context, path, kindName, items) {
+  if (context.isUnknown(items)) return
   if (!isPlainObject(items)) {
     problem(
       context,
@@ -73,6 +77,7 @@ function validateItems(context, path, kindName, items) {
   }
   for (const [name, item] of Object.entries(items)) {
     const itemPath = `${path}.${name}`
+    if (context.isUnknown(item)) continue
     if (!isPlainObject(item)) {
       problem(
         context,
@@ -156,7 +161,7 @@ function validateProperties(context, key, kindName, itemPath, item) {
       validateItems(context, path, spec.kind, value)
       continue
     }
-    if (!hasType(spec, value)) {
+    if (!context.isUnknown(value) && !hasType(spec, value)) {
       problem(
         context,
         path,
@@ -173,6 +178,7 @@ function validateList(context, key, value) {
 }
 
 function validateOrder(context, key, value) {
+  if (context.isUnknown(value)) return
   if (!isPlainObject(value)) {
     problem(
       context,
