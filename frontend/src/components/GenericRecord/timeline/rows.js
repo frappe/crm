@@ -1,12 +1,13 @@
 import CallArea from '@/components/Activities/CallArea.vue'
 import DeclinedCallIcon from '@/components/Icons/DeclinedCallIcon.vue'
+import DotIcon from '@/components/Icons/DotIcon.vue'
 import InboundCallIcon from '@/components/Icons/InboundCallIcon.vue'
 import MissedCallIcon from '@/components/Icons/MissedCallIcon.vue'
 import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import OutboundCallIcon from '@/components/Icons/OutboundCallIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
-import ConvertedRow from '@/components/GenericRecord/timeline/ConvertedRow.vue'
 import NoteRow from '@/components/GenericRecord/timeline/NoteRow.vue'
+import RecordEventRow from '@/components/GenericRecord/timeline/RecordEventRow.vue'
 import SlaRow from '@/components/GenericRecord/timeline/SlaRow.vue'
 import TaskRow from '@/components/GenericRecord/timeline/TaskRow.vue'
 import { h, markRaw } from 'vue'
@@ -58,6 +59,11 @@ const ConvertedIcon = markRaw(() =>
 )
 ConvertedIcon.props = ['activity']
 
+const RecordCreatedIcon = markRaw(() =>
+  h(DotIcon, { class: 'text-ink-gray-3' }),
+)
+RecordCreatedIcon.props = ['activity']
+
 function iconOf(Icon) {
   const component = markRaw(() => h(Icon, { class: 'text-ink-gray-6' }))
   component.props = ['activity']
@@ -70,7 +76,8 @@ export const TIMELINE_ROWS = {
   note: { row: markRaw(NoteRow), icon: iconOf(NoteIcon) },
   task: { row: markRaw(TaskRow), icon: iconOf(TaskIcon) },
   sla: { row: markRaw(SlaRow), icon: SlaIcon },
-  converted: { row: markRaw(ConvertedRow), icon: ConvertedIcon },
+  converted: { row: markRaw(RecordEventRow), icon: ConvertedIcon },
+  record_created: { row: markRaw(RecordEventRow), icon: RecordCreatedIcon },
 }
 
 /**

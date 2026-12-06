@@ -15,7 +15,7 @@ vi.mock('@/components/GenericRecord/timeline/NoteRow.vue', () => ({
 vi.mock('@/components/GenericRecord/timeline/SlaRow.vue', () => ({
   default: {},
 }))
-vi.mock('@/components/GenericRecord/timeline/ConvertedRow.vue', () => ({
+vi.mock('@/components/GenericRecord/timeline/RecordEventRow.vue', () => ({
   default: {},
 }))
 
@@ -31,7 +31,7 @@ const converted = {
 }
 
 describe('getTimelineRows', () => {
-  it("gives CRM's renderers for calls, notes, tasks, SLA events and the converted row", () => {
+  it("gives CRM's renderers for calls, notes, tasks, SLA events and the other record's rows", () => {
     const rows = getTimelineRows()
     expect(Object.keys(rows)).toEqual([
       'call',
@@ -39,6 +39,7 @@ describe('getTimelineRows', () => {
       'task',
       'sla',
       'converted',
+      'record_created',
     ])
     expect(rows.call.row).toBeTruthy()
     expect(rows.call.icon).toBeTruthy()
@@ -83,12 +84,15 @@ describe('getPlainRowTypes', () => {
 })
 
 describe('getFromRecordBands', () => {
+  const band = { 'lead:creation': { kind: 'from', record: lead } }
+  const keys = (rows) => rows.map((r) => r.key)
+
   it('leaves a feed with no rows of another record as it is', () => {
     const rows = [created, row('edited')]
     expect(getFromRecordBands(rows)).toEqual({ rows, bands: {} })
   })
 
-  it('bands the first run, and turns the created row into a converted row after it', () => {
+  it('bands the lead block, and turns the created row into a converted row after it', () => {
     const rows = [
       fromLead('lead:creation', 'log'),
       fromLead('lead:call', 'call'),
@@ -96,67 +100,71 @@ describe('getFromRecordBands', () => {
       row('note', 'note'),
       row('edited'),
     ]
-    const { rows: shown, bands } = getFromRecordBands(rows, rows, 'CRM Deal')
-    expect(shown.map((r) => r.key)).toEqual([
+    const result = getFromRecordBands(rows, rows, 'CRM Deal')
+    expect(keys(result.rows)).toEqual([
       'lead:creation',
       'lead:call',
       'creation',
       'note',
       'edited',
     ])
-    expect(shown[2]).toEqual(converted)
-    expect(bands).toEqual({ 'lead:creation': { kind: 'from', record: lead } })
+    expect(result.rows[2]).toEqual(converted)
+    expect(result.bands).toEqual(band)
   })
 
-  it('shows the converted row once, and tags a later run', () => {
+  it("keeps all the lead's rows in one block, even the ones after the conversion", () => {
     const rows = [
-      fromLead('lead:1'),
+      fromLead('lead:creation', 'log'),
+      created,
       row('call:1', 'call'),
       fromLead('lead:2'),
-      created,
       row('call:2', 'call'),
       fromLead('lead:3'),
     ]
-    const { rows: shown, bands } = getFromRecordBands(rows, rows, 'CRM Deal')
-    expect(shown.map((r) => r.key)).toEqual([
-      'lead:1',
+    const result = getFromRecordBands(rows, rows, 'CRM Deal')
+    expect(keys(result.rows)).toEqual([
+      'lead:creation',
+      'lead:2',
+      'lead:3',
       'creation',
       'call:1',
-      'lead:2',
       'call:2',
-      'lead:3',
     ])
-    expect(bands).toEqual({
-      'lead:1': { kind: 'from', record: lead },
-      'lead:2': { kind: 'tag', record: lead },
-      'lead:3': { kind: 'tag', record: lead },
-    })
+    expect(result.bands).toEqual(band)
   })
 
-  it('keeps the created row when no own row follows the run', () => {
-    const rows = [created, fromLead('lead:1'), fromLead('lead:2')]
-    const result = getFromRecordBands(rows)
-    expect(result.rows).toBe(rows)
-    expect(result.bands).toEqual({ 'lead:1': { kind: 'from', record: lead } })
+  it("keeps the record's own rows before the block where they are", () => {
+    const rows = [row('early'), fromLead('lead:creation'), created]
+    const result = getFromRecordBands(rows, rows, 'CRM Deal')
+    expect(keys(result.rows)).toEqual(['early', 'lead:creation', 'creation'])
+  })
+
+  it('draws the lead\'s own created log as "created this lead"', () => {
+    const leadCreated = fromLead('lead:creation', 'log')
+    leadCreated.data = { subtype: 'created' }
+    const rows = [leadCreated, created]
+    const [first] = getFromRecordBands(rows, rows, 'CRM Deal').rows
+    expect(first).toEqual({
+      ...leadCreated,
+      type: 'record_created',
+      data: { record: lead },
+    })
   })
 
   it("finds the created row in the record's whole feed for a tab of one type", () => {
-    const calls = [fromLead('lead:call', 'call'), row('call', 'call')]
-    const { rows, bands } = getFromRecordBands(
-      calls,
-      [created, ...calls],
-      'CRM Deal',
-    )
-    expect(rows).toEqual([calls[0], converted, calls[1]])
-    expect(bands).toEqual({ 'lead:call': { kind: 'from', record: lead } })
+    const calls = [
+      fromLead('lead:creation', 'call'),
+      row('call', 'call'),
+      fromLead('lead:late', 'call'),
+    ]
+    const result = getFromRecordBands(calls, [created, ...calls], 'CRM Deal')
+    expect(result.rows).toEqual([calls[0], calls[2], converted, calls[1]])
+    expect(result.bands).toEqual(band)
   })
 
   it('draws no converted row for a record with no created row', () => {
-    const rows = [fromLead('lead:call', 'call'), row('call', 'call')]
-    expect(getFromRecordBands(rows)).toEqual({
-      rows,
-      bands: { 'lead:call': { kind: 'from', record: lead } },
-    })
+    const rows = [fromLead('lead:creation', 'call'), row('call', 'call')]
+    expect(getFromRecordBands(rows)).toEqual({ rows, bands: band })
   })
 })
 

@@ -1,48 +1,39 @@
 /**
- * The bands that mark rows of another record in a feed, such as a converted
- * lead's rows on its deal (rows with `from_record`). Returns the rows to draw
- * and the band above a row, by the row's key:
- * - `from`: above the first run of another record's rows.
- * - `tag`: above each later run.
- * The record's own "created" row, looked up in `allRows` (the record's whole
- * feed, for a tab of one type), becomes a `converted` row of the feed's
- * `doctype` just before its first own row after the first run.
+ * Puts the rows of another record in a feed (rows with `from_record`, such
+ * as a converted lead's rows on its deal) in one block, with a `from` band
+ * over its first row. Returns the rows to draw and the bands by row key.
+ * The block keeps its place at the first such row, and takes the later ones
+ * too, in time order. The record's own "created" row, looked up in `allRows`
+ * (the record's whole feed, for a tab of one type), becomes a `converted`
+ * row of the feed's `doctype` right after the block. The other record's
+ * "created" log becomes a `record_created` row ("created this lead").
  */
 export function getFromRecordBands(rows, allRows = rows, doctype = '') {
-  if (!rows.some(isFromRecord)) return { rows, bands: {} }
+  const start = rows.findIndex(isFromRecord)
+  if (start === -1) return { rows, bands: {} }
 
+  const record = rows[start].from_record
   const created = allRows.find(isCreatedRow)
-  const shown = rows.filter((row) => row.key !== created?.key)
-  const bands = getRunBands(shown)
-  const start = shown.findIndex(isFromRecord)
-  const anchor = shown.slice(start).find((row) => !isFromRecord(row))
-  // with no own row after the run, the created row stays as it is
-  if (!created || !anchor) return { rows, bands: getRunBands(rows) }
-
-  const record = shown[start].from_record
-  const converted = { ...created, type: 'converted', data: { record, doctype } }
-  shown.splice(shown.indexOf(anchor), 0, converted)
-  return { rows: shown, bands }
+  const block = rows.filter(isFromRecord).map(asRecordCreated)
+  const isOwn = (row) => !isFromRecord(row) && row.key !== created?.key
+  const before = rows.slice(0, start).filter(isOwn)
+  const after = rows.slice(start).filter(isOwn)
+  const converted = created
+    ? [{ ...created, type: 'converted', data: { record, doctype } }]
+    : []
+  return {
+    rows: [...before, ...block, ...converted, ...after],
+    bands: { [block[0].key]: { kind: 'from', record } },
+  }
 }
 
-function getRunBands(rows) {
-  const bands = {}
-  let seenRun = false
-  rows.forEach((row, index) => {
-    if (!isFromRecord(row) || isSameRecord(row, rows[index - 1])) return
-    bands[row.key] = { kind: seenRun ? 'tag' : 'from', record: row.from_record }
-    seenRun = true
-  })
-  return bands
+function asRecordCreated(row) {
+  if (row.type !== 'log' || row.data?.subtype !== 'created') return row
+  return { ...row, type: 'record_created', data: { record: row.from_record } }
 }
 
 function isFromRecord(row) {
   return Boolean(row.from_record)
-}
-
-function isSameRecord(row, other) {
-  const [a, b] = [row.from_record, other?.from_record]
-  return Boolean(b) && a.doctype === b.doctype && a.name === b.name
 }
 
 function isCreatedRow(row) {
