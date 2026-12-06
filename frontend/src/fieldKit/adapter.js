@@ -77,6 +77,8 @@ export function provideFieldKit({
 
   async function commitRow(fieldname, value, address) {
     const row = rows.find(address)
+    // a pasted value lands after the new row's onRowAdd, whose defaults it overrides
+    if (adding.has(row)) await adding.get(row)
     if (!row || !rows.take(row, fieldname, value)) return
     await onChange(fieldname, value, row)
     rows.remember(row)
@@ -85,6 +87,7 @@ export function provideFieldKit({
 
   // a new row is a row as CRM makes one (see the scripts' addRow): saved as new, with a name
   // a script can key its row properties by
+  const adding = new WeakMap()
   function addRow(address) {
     const row = rows.find(address)
     if (!row) return
@@ -96,7 +99,16 @@ export function provideFieldKit({
       parenttype: doc.value.doctype,
     })
     rows.remember(row)
-    onRowAdd?.(row)
+    // a failing script still reports itself; the row's commits go on after it
+    const handled = Promise.resolve(onRowAdd?.(row))
+    const settled = handled.finally(() => {
+      adding.delete(row)
+      rows.remember(row)
+    })
+    adding.set(
+      row,
+      settled.catch(() => {}),
+    )
   }
 
   // the grid reports each removed row on its own; a script hears about one delete

@@ -448,6 +448,27 @@ describe('page script properties and events on the grid', () => {
     expect(record.document.doc.territory).toBe('Removed A')
   })
 
+  it("pastes a block into new rows over the script's onRowAdd defaults", async () => {
+    const record = await openGrid(SCRIPT)
+    const input = cell('r2', 'item').querySelector('input')
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', 'Kiwis\nFigs')
+    const paste = new Event('paste', { bubbles: true })
+    paste.clipboardData = clipboardData
+    input.dispatchEvent(paste)
+    await settle()
+    await settle()
+    expect(record.document.doc.rows.map((r) => r.item)).toEqual([
+      'A',
+      'Kiwis',
+      'Figs',
+    ])
+    expect(record.document.doc.rows[2]).toMatchObject({
+      idx: 3,
+      __islocal: true,
+    })
+  })
+
   it("resolves a cell Link's filters against its row and the record", async () => {
     await openGrid(null)
     for (const [name, item] of [
