@@ -74,12 +74,13 @@
 <script setup>
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import EditIcon from '@/components/Icons/EditIcon.vue'
+import { fieldsToFill } from '@/utils/fieldTransforms'
 import { usersStore } from '@/stores/users'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
 import { isMobileView } from '@/composables/settings'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
-import { isPhone, providePhonePickers, useBackClose } from '@/composables/phone'
+import { isPhone, useBackClose } from '@/composables/phone'
 import { BottomSheet, createResource, ErrorMessage, call } from 'frappe-ui'
 import { ref, nextTick, watch, computed } from 'vue'
 
@@ -94,7 +95,6 @@ const { isManager } = usersStore()
 
 const show = defineModel({ type: Boolean })
 
-providePhonePickers()
 useBackClose(
   () => isPhone.value && show.value,
   () => (show.value = false),
@@ -103,7 +103,14 @@ useBackClose(
 const loading = ref(false)
 const error = ref(null)
 
-const { document: _data, triggerOnBeforeCreate } = useDocument(props.doctype)
+const {
+  document: _data,
+  triggerOnBeforeCreate,
+  markMissingRequired,
+} = useDocument(props.doctype)
+
+// a closed sheet's required marks go with it; its values stay for the next open
+watch(show, (open) => open || (_data.missingRequired = null))
 const { doctypeMeta } = getMeta(props.doctype)
 
 const dialogOptions = computed(() => {
@@ -165,6 +172,13 @@ async function create() {
   error.value = null
 
   await triggerOnBeforeCreate?.()
+
+  const missing = markMissingRequired(fieldsToFill(tabs.data || [], _data.doc))
+  if (missing.length) {
+    loading.value = false
+    error.value = __('Mandatory fields required: {0}', [missing.join(', ')])
+    return
+  }
 
   let doc = await call(
     'frappe.client.insert',

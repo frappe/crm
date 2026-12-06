@@ -1,4 +1,8 @@
-import { _eval, evaluateExpression } from '@/utils/expressions'
+import {
+  _eval,
+  evaluateDependsOnValue,
+  evaluateExpression,
+} from '@/utils/expressions'
 import { getSessionUser } from '@/utils/session'
 
 /**
@@ -230,6 +234,17 @@ export function linkGroupsOf(field, doc, doctype) {
  * @returns {string[]} array of missing field labels
  */
 export function findMissingMandatory(fields, doc, options = {}) {
+  return findMissingRequired(fields, doc, options).map(
+    (missing) => missing.label,
+  )
+}
+
+/**
+ * The fields `findMissingMandatory` finds, each as `{ fieldname, fieldLabel, label }`;
+ * a child row's also have its `table` fieldname and its `row`, and their `label`
+ * says which row.
+ */
+export function findMissingRequired(fields, doc, options = {}) {
   if (!fields || fields.length === 0) return []
   if (!doc) return []
 
@@ -246,14 +261,16 @@ export function findMissingMandatory(fields, doc, options = {}) {
     if (
       isRequiredField(df, overrides, doc, parent) &&
       isEmptyValue(doc[df.fieldname])
-    )
-      missingFields.push(df.label || df.fieldname)
+    ) {
+      const label = overrides.label || df.label || df.fieldname
+      missingFields.push({ fieldname: df.fieldname, fieldLabel: label, label })
+    }
   }
 
   return missingFields
 }
 
-// each row's missing fields, as "<field> in <table> row <n>"
+// each row's missing fields, labelled "<field> in <table> row <n>"
 function missingInRows(table, doc, options) {
   const { propertyOverrides = {}, doctypesMeta = {} } = options
   const childFields = doctypesMeta[table.options]?.fields || []
@@ -268,13 +285,18 @@ function missingInRows(table, doc, options) {
       if (isHiddenField(df, overrides)) continue
       if (!isRequiredField(df, overrides, row, doc)) continue
       if (!isEmptyValue(row[df.fieldname])) continue
-      missing.push(
-        __('{0} in {1} row {2}', [
-          df.label || df.fieldname,
+      const fieldLabel = overrides.label || df.label || df.fieldname
+      missing.push({
+        fieldname: df.fieldname,
+        fieldLabel,
+        table: table.fieldname,
+        row,
+        label: __('{0} in {1} row {2}', [
+          fieldLabel,
           table.label || table.fieldname,
           row.idx || index + 1,
         ]),
-      )
+      })
     }
   })
   return missing
@@ -292,7 +314,7 @@ function isRequiredField(df, overrides, doc, parent) {
   return evaluateExpression(df.mandatory_depends_on, doc, parent)
 }
 
-function isEmptyValue(value) {
+export function isEmptyValue(value) {
   return (
     value === undefined ||
     value === null ||
@@ -341,4 +363,29 @@ export function toFilterValueArray(value) {
     .split(',')
     .map((v) => v.trim())
     .filter(Boolean)
+}
+
+/** The fields of CRM Fields Layout tabs, in order. */
+export function layoutFieldsOf(tabs = []) {
+  return tabs.flatMap((tab) =>
+    (tab.sections || []).flatMap((section) =>
+      (section.columns || []).flatMap((column) =>
+        (column.fields || []).filter((field) => field?.fieldname),
+      ),
+    ),
+  )
+}
+
+/**
+ * The fields a create sheet checks before its insert: the ones its layout draws that a
+ * person can fill. A field with a default is left out (the server fills it), and so is
+ * a read-only one and one its `depends_on` hides.
+ */
+export function fieldsToFill(tabs, doc) {
+  return layoutFieldsOf(tabs).filter(
+    (field) =>
+      !field.default &&
+      !field.read_only &&
+      evaluateDependsOnValue(field.depends_on, doc),
+  )
 }
