@@ -106,11 +106,8 @@ export function provideFieldKit({
   // a new row is a row as CRM makes one (see the scripts' addRow): saved as new, with a name
   // a script can key its row properties by
   const adding = new WeakMap()
-  function addRow(address, late = false) {
-    if (!isTable(address.parentfield)) return
-    const row = rows.find(address)
-    // the kit's phone Add Row reports the row before it hands the rows back (frappe#49026)
-    if (!row && !late) return queueMicrotask(() => addRow(address, true))
+  function addRow(address) {
+    const row = isTable(address.parentfield) && rows.find(address)
     if (!row) return
     Object.assign(row, {
       name: row.name || Math.random().toString(36).slice(2, 12),
