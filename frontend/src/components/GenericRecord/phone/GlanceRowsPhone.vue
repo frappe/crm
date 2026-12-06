@@ -1,34 +1,36 @@
-<!-- A phone record's glance rows under its card: one per panel section with `phone: 'glance'`, drawn by its `glance` component (else its title and a chevron). A tap opens the full section in a sheet. -->
+<!-- A phone record's glance rows under its card: one per panel section with `phone: 'glance'`, drawn by its `glance` component (else its title and a chevron); a tap opens the full section in a sheet. A section's `row` draws the whole row, and what a tap opens, itself. -->
 <template>
+  <!-- -mb-px: the last row's bottom border is the tabs' top border -->
   <div
     v-if="sections.length"
-    class="flex flex-col border-t border-outline-gray-1"
+    class="-mb-px flex flex-col border-t border-outline-gray-1"
   >
-    <div
-      v-for="(section, index) in sections"
-      :key="section.name"
-      role="button"
-      tabindex="0"
-      class="flex min-h-12 items-center gap-2.5 pl-4 pr-3 active:bg-surface-gray-2"
-      :class="{ 'border-t border-outline-gray-1': index }"
-      @click="openSection(section)"
-      @keydown.enter.self="openSection(section)"
-    >
-      <component
-        :is="section.glance"
-        v-if="section.glance"
-        v-bind="getScriptProps(section, 'section')"
-      />
-      <template v-else>
-        <span class="min-w-0 flex-1 truncate text-base text-ink-gray-8">
-          {{ __(getTitle(section)) }}
-        </span>
-        <span
-          class="lucide-chevron-right size-4 shrink-0 text-ink-gray-5"
-          aria-hidden="true"
+    <template v-for="section in sections" :key="section.name">
+      <component :is="section.row" v-if="section.row" v-bind="section.props" />
+      <div
+        v-else
+        role="button"
+        tabindex="0"
+        class="flex min-h-[52px] items-center gap-2.5 border-b border-outline-gray-1 pl-4 pr-3 active:bg-surface-gray-2"
+        @click="openSection(section)"
+        @keydown.enter.self="openSection(section)"
+      >
+        <component
+          :is="section.glance"
+          v-if="section.glance"
+          v-bind="getScriptProps(section, 'section')"
         />
-      </template>
-    </div>
+        <template v-else>
+          <span class="min-w-0 flex-1 truncate text-lg text-ink-gray-8">
+            {{ __(getTitle(section)) }}
+          </span>
+          <span
+            class="lucide-chevron-right size-4 shrink-0 text-ink-gray-5"
+            aria-hidden="true"
+          />
+        </template>
+      </div>
+    </template>
   </div>
   <BottomSheet v-model:open="isOpen" :title="shown ? __(getTitle(shown)) : ''">
     <div v-if="shown" class="px-4 pb-6">

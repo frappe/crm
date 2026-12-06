@@ -293,6 +293,8 @@ import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
 import RecordPanel from '@/components/GenericRecord/RecordPanel.vue'
 import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
+import SLAGlanceRow from '@/components/SLAGlanceRow.vue'
+import SLASection from '@/components/SLASection.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import { createDocument } from '@/composables/document'
 import { isPhone } from '@/composables/phone'
@@ -470,13 +472,37 @@ const sortedActivities = computed(() =>
     (a.timestamp || '').localeCompare(b.timestamp || ''),
   ),
 )
+// a record with an SLA shows it at the top of the side panel, as the Lead
+// and Deal pages did, and as a glance row on a phone
+const slaSections = computed(() =>
+  document.doc?.sla_status
+    ? [
+        {
+          name: 'sla',
+          label: '',
+          title: 'SLA',
+          phone: 'glance',
+          component: markRaw(SLASection),
+          row: markRaw(SLAGlanceRow),
+          props: {
+            modelValue: document.doc,
+            onUpdateField: saveField,
+            // a desktop's panel section pads it and draws the line below;
+            // a phone's row keeps its own
+            class: isPhone.value ? '' : '!border-b-0 !p-0',
+          },
+        },
+      ]
+    : [],
+)
+
 // A phone's side panel sections: field sections go in its Details sheet, the
 // others under the card or in tabs (splitPhoneSections); a script's
 // linkedList sections are tabs (getPanelLinkedListTabs).
 const panelSections = computed(() =>
   orderByName(
     mergePanelSections(
-      sections.data || [],
+      [...slaSections.value, ...(sections.data || [])],
       (document.panelSections || []).filter((s) => !s?.linkedList),
     ),
     document.panelSectionOrder,
@@ -566,12 +592,13 @@ const statuses = computed(() =>
 )
 const recordStatus = useRecordStatus(meta, statuses)
 // a desktop shows fields only from a saved Side Panel layout; a phone's
-// Details sheet still leads with the default ones. Connections comes first
-// unless a script's panelSectionOrder moves it.
+// Details sheet still leads with the default ones. SLA, then Connections,
+// come first unless a script's panelSectionOrder moves them.
 const savedPanelSections = computed(() =>
   orderByName(
     mergePanelSections(
       [
+        ...slaSections.value,
         ...(hasConnectionsSection.value ? [connectionsSection.value] : []),
         ...(sections.data || []).filter((section) => !section.is_default),
       ],
