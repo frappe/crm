@@ -9,6 +9,7 @@ from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 from frappe.utils import validate_email_address
 
+from crm.api.additional_activities import get_call_note_and_task_rows
 from crm.api.whatsapp import guard_doc_recipient_change
 from crm.automation.events import emit_lead_converted
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
@@ -81,6 +82,10 @@ class CRMLead(Document):
 		total: DF.Currency
 		website: DF.Data | None
 	# end: auto-generated types
+
+	def get_additional_activities(self) -> list[dict]:
+		"""The lead's calls, notes and tasks."""
+		return get_call_note_and_task_rows(self)
 
 	def before_insert(self):
 		# apply CRM enrichment (source/contact) when created via a web form

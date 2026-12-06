@@ -6,6 +6,7 @@ from frappe import _
 from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 
+from crm.api.additional_activities import get_call_note_and_task_rows, get_other_record_rows
 from crm.api.exchange_rate import get_exchange_rate
 from crm.api.whatsapp import guard_doc_recipient_change
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
@@ -80,6 +81,13 @@ class CRMDeal(Document):
 		total: DF.Currency
 		website: DF.Data | None
 	# end: auto-generated types
+
+	def get_additional_activities(self) -> list[dict]:
+		"""The deal's calls, notes and tasks, then the timeline of the lead it came from."""
+		rows = get_call_note_and_task_rows(self)
+		if self.lead:
+			rows += get_other_record_rows("CRM Lead", self.lead, {row["key"] for row in rows})
+		return rows
 
 	def before_insert(self):
 		# apply CRM enrichment (source/organization/contact) when created via a web form
