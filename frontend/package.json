@@ -13,7 +13,8 @@
     "serve": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "build:checker": "node buildChecker.js"
   },
   "dependencies": {
     "@framework/ui": "link:../../frappe/ui",
@@ -60,6 +61,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@vitest/coverage-v8": "^4.1.10",
+    "acorn": "8.16.0",
     "autoprefixer": "^10.4.14",
     "eslint": "^10.0.2",
     "eslint-config-prettier": "^10.1.8",
