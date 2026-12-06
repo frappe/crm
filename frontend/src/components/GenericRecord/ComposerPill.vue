@@ -7,14 +7,14 @@
     <button
       type="button"
       class="flex min-w-0 flex-1 items-center gap-2 text-left text-base text-ink-gray-5"
-      @click="emit('open', shownDraft || primary)"
+      @click="emit('open', draft || primary)"
     >
       <Avatar
         :label="user.full_name || user.name"
         :image="user.user_image"
         size="sm"
       />
-      <span v-if="shownDraft" class="truncate text-ink-gray-7">
+      <span v-if="draft" class="truncate text-ink-gray-7">
         {{ draftPreview }}
       </span>
       <span v-else class="truncate">
@@ -22,14 +22,14 @@
       </span>
     </button>
     <Button
-      v-if="shownDraft"
+      v-if="draft"
       icon="lucide-maximize-2"
       variant="ghost"
       size="sm"
       class="shrink-0"
       :label="draftLabel"
       :tooltip="draftLabel"
-      @click="emit('open', shownDraft)"
+      @click="emit('open', draft)"
     />
     <Button
       v-if="canEmail"
@@ -53,12 +53,10 @@ const props = defineProps({
   /** The record's title as the header shows it. */
   title: { type: String, required: true },
   canEmail: { type: Boolean, default: false },
-  /** The writer an unsent draft waits in: 'email', 'comment' or null. */
+  /** The closed writer an unsent draft waits in: 'email', 'comment' or null. */
   draft: { type: String, default: null },
   /** The draft's opening words. */
   draftText: { type: String, default: '' },
-  /** The writer open in the floating window, if any. */
-  writer: { type: String, default: null },
 })
 
 const emit = defineEmits(['open'])
@@ -67,10 +65,6 @@ const emit = defineEmits(['open'])
 const { getUser } = usersStore()
 const user = computed(() => getUser())
 const primary = computed(() => (props.canEmail ? 'email' : 'comment'))
-// the open writer already shows its own draft
-const shownDraft = computed(() =>
-  props.draft && props.draft !== props.writer ? props.draft : null,
-)
 // trailing dots give way to the ellipsis; a draft of only images names itself
 const draftPreview = computed(() =>
   props.draftText
