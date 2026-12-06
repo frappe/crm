@@ -1,9 +1,10 @@
 <template>
   <div class="flex h-full min-h-0 flex-1 flex-col">
     <!-- on a phone the feed keeps the page's 16px margin (the rows' own px-6 dropped);
-         wider, it keeps to the Details form's column -->
+         wider, it keeps to the Details form's column, and 13px puts the 30px icon
+         gutter's centre under the tab icons (20px + 8px) -->
     <TimelineContainer
-      class="px-4 sm:px-5 [&_.activity>div]:px-0 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl"
+      class="px-4 sm:px-0 [&_.activity>div]:px-0 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl sm:[&_.activity-timeline>div]:pl-[13px] sm:[&_.activity-timeline>div]:pr-5"
     >
       <ActivityTimeline
         data-record-scroll
