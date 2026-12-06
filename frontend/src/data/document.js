@@ -109,12 +109,11 @@ export function useDocument(
           name: docname,
           onSuccess: async () => await setupFormScript(),
           onError: (err) => {
-            const deletionKey = `${doctype}:${docname}`
+            // kept until it expires: the timeline checks it after this refetch
             if (
               err.exc_type === 'DoesNotExistError' &&
-              intentionallyDeletedDocs.has(deletionKey)
+              isDocumentDeleted(doctype, docname)
             ) {
-              intentionallyDeletedDocs.delete(deletionKey)
               return
             }
             error.value = err
