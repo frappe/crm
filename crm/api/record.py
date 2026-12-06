@@ -7,6 +7,7 @@ from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
 from crm.api import connections as connections_api
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
+from crm.api.timeline import apply_timeline_config
 
 try:
 	from frappe.desk.link_title import get_doc_link_titles
@@ -46,9 +47,11 @@ def get_activities(
 	A doctype adds rows by defining get_additional_activities(self) on its controller; each row
 	has type, key, timestamp, author and data, like Frappe's. A row shown from another record,
 	such as a converted lead's on its deal, also has from_record {doctype, name}.
+	Without visible_types, the rows the doctype's timeline config hides are left out
+	(crm.api.timeline.get_timeline_config), such as views or SLA field changes on CRM Lead.
 	doctype: the record's DocType.
 	name: the record's name.
-	visible_types: activity types to load, such as ["email", {"version": ["status"]}]; default all.
+	visible_types: activity types to load, such as ["email", {"version": ["status"]}]; default all but the hidden ones.
 	"""
 	check_doctype_opens(doctype)
 	# an app's override of Frappe's timeline applies here too
@@ -62,6 +65,8 @@ def get_activities(
 		timeline["activities"] = sorted(
 			timeline["activities"] + rows, key=lambda row: (row.get("timestamp") or "", row["key"])
 		)
+	if parse_visible_types(visible_types)[0] is None:
+		timeline["activities"] = apply_timeline_config(doctype, timeline["activities"])
 	return timeline
 
 

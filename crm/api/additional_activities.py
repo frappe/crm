@@ -1,5 +1,7 @@
 import frappe
+from frappe import _
 from frappe.desk.form.activity import get_author_info
+from frappe.utils import format_datetime, format_duration, get_datetime, now_datetime
 
 from crm.api.record import get_activities
 from crm.fcrm.doctype.crm_call_log.crm_call_log import parse_call_log
@@ -20,6 +22,17 @@ CALL_FIELDS = [
 	"note",
 	"reference_doctype",
 	"reference_docname",
+]
+# SLA fields whose changes the timeline shows as "sla" rows instead
+SLA_TRACKING_FIELDS = [
+	"sla_creation",
+	"response_by",
+	"first_responded_on",
+	"first_response_time",
+	"last_responded_on",
+	"last_response_time",
+	"sla_status",
+	"rolling_responses",
 ]
 # another record's rows that say nothing about this one: its last edit and who viewed it
 OTHER_RECORD_SUBTYPES_LEFT_OUT = {"edited", "view"}
@@ -137,3 +150,115 @@ def get_other_record_rows(doctype: str, name: str, known_keys=()) -> list[dict]:
 		if row["key"] not in known_keys
 		and (row.get("data") or {}).get("subtype") not in OTHER_RECORD_SUBTYPES_LEFT_OUT
 	]
+
+
+def get_sla_rows(doc, since=None) -> list[dict]:
+	"""Timeline rows of type "sla" built from the record's SLA fields: the start, each response and a missed deadline.
+
+	Built at read time, since Versions miss most SLA changes. Rows dated before `since` are left
+	out. Returns nothing without an SLA, or when the user cannot read the SLA fields.
+	"""
+	if not (doc.get("sla") and doc.get("sla_creation")) or not doc.has_permlevel_access_to("sla_status"):
+		return []
+	rows = [get_sla_started_row(doc), *get_sla_response_rows(doc), *get_sla_overdue_rows(doc)]
+	return [sla_row(doc, **row) for row in rows if not since or row["at"] >= get_datetime(since)]
+
+
+def get_sla_started_row(doc) -> dict:
+	due = get_first_response_due(doc)
+	text = (
+		_("{0} started, first response due by {1}").format(doc.sla, format_datetime(due))
+		if due
+		else _("{0} started").format(doc.sla)
+	)
+	return {"event": "started", "at": get_datetime(doc.sla_creation), "text": text, "due": due}
+
+
+def get_first_response_due(doc):
+	"""`response_by`, unless rolling responses moved it on to the latest deadline."""
+	if doc.response_by and not doc.get("rolling_responses"):
+		return get_datetime(doc.response_by)
+
+
+def get_sla_response_rows(doc) -> list[dict]:
+	if not doc.first_responded_on:
+		return []
+	first = get_datetime(doc.first_responded_on)
+	due = get_first_response_due(doc)
+	rolling = doc.get("rolling_responses") or []
+	late_by = (first - due).total_seconds() if due and first > due else None
+	late = bool(late_by) or bool(rolling and rolling[0].status == "Failed")
+	took = format_duration(
+		doc.first_response_time or (first - get_datetime(doc.sla_creation)).total_seconds()
+	)
+	if late_by:
+		text = _("First response after {0}, late by {1}").format(took, format_duration(late_by))
+	elif late:
+		text = _("First response after {0}, past the deadline").format(took)
+	else:
+		text = _("First response after {0}, within the SLA").format(took)
+	rows = [
+		{
+			"event": "first_response",
+			"at": first,
+			"text": text,
+			"responded_on": first,
+			"late": late,
+			"late_by": late_by,
+		}
+	]
+	for response in rolling:
+		at = get_datetime(response.responded_on)
+		if at == first:
+			continue
+		late = response.status == "Failed"
+		text = _("Replied after the deadline") if late else _("Replied within the SLA")
+		rows.append(
+			{
+				"event": "response",
+				"at": at,
+				"text": text,
+				"responded_on": at,
+				"late": late,
+				"key": response.idx,
+			}
+		)
+	return rows
+
+
+def get_sla_overdue_rows(doc) -> list[dict]:
+	"""A row at the deadline when it passed with no response; rolling SLAs wait on the latest customer message."""
+	due = doc.response_by and get_datetime(doc.response_by)
+	if not due or due >= now_datetime():
+		return []
+	if not doc.first_responded_on:
+		text = _("First response deadline passed")
+	elif (
+		doc.get("rolling_responses")
+		and doc.sla_status in ("Rolling Response Due", "Failed")
+		and doc.last_responded_on
+		and get_datetime(doc.last_responded_on) < due
+	):
+		text = _("Response deadline passed")
+	else:
+		return []
+	late_by = (now_datetime() - due).total_seconds()
+	return [{"event": "overdue", "at": due, "text": text, "due": due, "late": True, "late_by": late_by}]
+
+
+def sla_row(doc, event: str, at, text: str, key: int | None = None, **data) -> dict:
+	return {
+		"type": "sla",
+		"key": f"sla:{event}" + (f":{key}" if key else ""),
+		"timestamp": str(at),
+		"author": None,
+		"data": {
+			"event": event,
+			"text": text,
+			"sla": doc.sla,
+			"due": data.get("due") and str(data["due"]),
+			"responded_on": data.get("responded_on") and str(data["responded_on"]),
+			"late": data.get("late", False),
+			"late_by": data.get("late_by"),
+		},
+	}
