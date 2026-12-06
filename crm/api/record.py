@@ -44,7 +44,8 @@ def get_activities(
 	The response is frappe.desk.form.activity.get_activity_timeline's; more emails and
 	milestones load through Frappe's get_more_email_activities and get_more_milestone_activities.
 	A doctype adds rows by defining get_additional_activities(self) on its controller; each row
-	has type, key, timestamp, author and data, like Frappe's.
+	has type, key, timestamp, author and data, like Frappe's. A row shown from another record,
+	such as a converted lead's on its deal, also has from_record {doctype, name}.
 	doctype: the record's DocType.
 	name: the record's name.
 	visible_types: activity types to load, such as ["email", {"version": ["status"]}]; default all.
