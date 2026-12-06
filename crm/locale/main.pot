@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Frappe CRM VERSION\n"
 "Report-Msgid-Bugs-To: shariq@frappe.io\n"
-"POT-Creation-Date: 2026-11-22 17:18+0000\n"
-"PO-Revision-Date: 2026-11-22 17:18+0000\n"
+"POT-Creation-Date: 2026-12-06 18:05+0000\n"
+"PO-Revision-Date: 2026-12-06 18:05+0000\n"
 "Last-Translator: shariq@frappe.io\n"
 "Language-Team: shariq@frappe.io\n"
 "MIME-Version: 1.0\n"
@@ -16,11 +16,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: frontend/src/components/ViewControls.vue:1614
+#: frontend/src/components/ViewControls.vue:1718
 msgid " (New)"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:625
+#: frontend/src/components/Filter.vue:631
 msgid "%John%"
 msgstr ""
 
@@ -39,7 +39,7 @@ msgstr ""
 msgid "+{0} more pattern(s) on this rule"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:615
+#: frontend/src/components/Filter.vue:621
 msgid "01/01/2022 to 01/31/2022"
 msgstr ""
 
@@ -151,7 +151,7 @@ msgstr ""
 msgid "<step key>"
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:102
+#: frontend/src/components/CommunicationArea.vue:103
 msgid "@John, can you please check this?"
 msgstr ""
 
@@ -159,16 +159,22 @@ msgstr ""
 msgid "A Lead requires either a person's name or an organization's name"
 msgstr ""
 
-#: frontend/src/pages/Deals.vue:220
+#: frontend/src/pages/Deals.vue:229
 msgid "A deal is a sale you are working on. Create one, or convert a lead into a deal once it looks promising."
 msgstr ""
 
-#: frontend/src/pages/Leads.vue:246
+#: frontend/src/pages/Leads.vue:255
 msgid "A lead is someone who might buy from you. Add one yourself, import a list, or capture them from a web form."
 msgstr ""
 
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.py:49
 msgid "A lead sync source is already enabled for this Facebook Lead Form!"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:131
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:102
+#, python-brace-format
+msgid "A rule for {0} already exists"
 msgstr ""
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1092
@@ -339,8 +345,8 @@ msgid "Action on {0}"
 msgstr ""
 
 #: frontend/src/components/CustomActions.vue:79
-#: frontend/src/components/ViewControls.vue:873
-#: frontend/src/components/ViewControls.vue:1499
+#: frontend/src/components/ViewControls.vue:955
+#: frontend/src/components/ViewControls.vue:1600
 msgid "Actions"
 msgstr ""
 
@@ -351,8 +357,8 @@ msgid "Active"
 msgstr ""
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:144
-#: frontend/src/pages/Deal.vue:747 frontend/src/pages/Lead.vue:566
-#: frontend/src/pages/MobileDeal.vue:448 frontend/src/pages/MobileLead.vue:305
+#: frontend/src/pages/Deal.vue:732 frontend/src/pages/Lead.vue:568
+#: frontend/src/pages/MobileDeal.vue:440 frontend/src/pages/MobileLead.vue:305
 msgid "Activity"
 msgstr ""
 
@@ -419,7 +425,7 @@ msgstr ""
 msgid "Add Contact"
 msgstr ""
 
-#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:99
+#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:103
 msgid "Add Email"
 msgstr ""
 
@@ -436,8 +442,8 @@ msgstr ""
 msgid "Add Field"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:140
-#: frontend/src/components/ViewControls.vue:127
+#: frontend/src/components/Filter.vue:136
+#: frontend/src/components/ViewControls.vue:135
 msgid "Add Filter"
 msgstr ""
 
@@ -520,6 +526,10 @@ msgstr ""
 msgid "Add a name for your source"
 msgstr ""
 
+#: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:45
+msgid "Add and manage your lead sources here."
+msgstr ""
+
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:215
 msgid "Add block"
 msgstr ""
@@ -532,10 +542,15 @@ msgstr ""
 msgid "Add direct reports"
 msgstr ""
 
+#: frontend/src/components/DealContactDetails.vue:88
+msgid "Add email..."
+msgstr ""
+
 #: frontend/src/components/Modals/AddExistingUserModal.vue:12
 msgid "Add existing system users to this CRM. Assign them a role to grant access with their current credentials."
 msgstr ""
 
+#: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:42
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:62
 msgid "Add field"
 msgstr ""
@@ -548,13 +563,19 @@ msgstr ""
 msgid "Add industry rule"
 msgstr ""
 
+#: frontend/src/components/DealContactDetails.vue:94
+msgid "Add mobile no..."
+msgstr ""
+
 #: frontend/src/components/Setup/SetupInvite.vue:49
 msgid "Add more"
 msgstr ""
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRulesList.vue:11
 #: frontend/src/components/Settings/EmailAccountList.vue:51
+#: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:44
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:113
+#: frontend/src/components/Settings/Sla/SlaPolicyList.vue:70
 #: frontend/src/components/Settings/Users.vue:53
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:60
 msgid "Add one to get started."
@@ -692,7 +713,7 @@ msgstr ""
 msgid "Amount is required"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:459
+#: frontend/src/pages/Deal.vue:443
 msgid "An Error Occurred"
 msgstr ""
 
@@ -703,7 +724,7 @@ msgstr ""
 
 #: frontend/src/components/Modals/FieldLayoutDialog.vue:278
 #: frontend/src/data/script.js:79 frontend/src/data/script.js:80
-#: frontend/src/pages/Lead.vue:363
+#: frontend/src/pages/Lead.vue:364
 msgid "An error occurred"
 msgstr ""
 
@@ -721,7 +742,7 @@ msgstr ""
 msgid "An image with 1:1 & 2:1 ratio is preferred"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:42 frontend/src/components/Filter.vue:83
+#: frontend/src/components/Filter.vue:42 frontend/src/components/Filter.vue:81
 msgid "And"
 msgstr ""
 
@@ -966,6 +987,10 @@ msgstr ""
 msgid "At least one field is required"
 msgstr ""
 
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:135
+msgid "At least one keyword is required"
+msgstr ""
+
 #: frontend/src/components/Settings/Sla/utils.js:116
 msgid "At least one priority is required"
 msgstr ""
@@ -993,8 +1018,8 @@ msgstr ""
 msgid "Attach file…"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:789 frontend/src/pages/Lead.vue:608
-#: frontend/src/pages/MobileDeal.vue:491 frontend/src/pages/MobileLead.vue:347
+#: frontend/src/pages/Deal.vue:774 frontend/src/pages/Lead.vue:610
+#: frontend/src/pages/MobileDeal.vue:483 frontend/src/pages/MobileLead.vue:347
 msgid "Attachments"
 msgstr ""
 
@@ -1128,11 +1153,11 @@ msgstr ""
 msgid "Average deal value of won deals"
 msgstr ""
 
-#: crm/api/dashboard.py:546
+#: crm/api/dashboard.py:545
 msgid "Average time taken from deal creation to deal closure"
 msgstr ""
 
-#: crm/api/dashboard.py:483
+#: crm/api/dashboard.py:482
 msgid "Average time taken from lead creation to deal closure"
 msgstr ""
 
@@ -1164,11 +1189,11 @@ msgstr ""
 msgid "Avg. ongoing deal value"
 msgstr ""
 
-#: crm/api/dashboard.py:545
+#: crm/api/dashboard.py:544
 msgid "Avg. time to close a deal"
 msgstr ""
 
-#: crm/api/dashboard.py:482
+#: crm/api/dashboard.py:481
 msgid "Avg. time to close a lead"
 msgstr ""
 
@@ -1246,7 +1271,7 @@ msgstr ""
 msgid "Belonging to"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:382
+#: frontend/src/components/Filter.vue:386
 msgid "Between"
 msgstr ""
 
@@ -1545,11 +1570,11 @@ msgid "CRM Twilio Settings"
 msgstr ""
 
 #. Name of a DocType
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:194
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:202
 msgid "CRM View Settings"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:314
+#: frontend/src/components/ViewControls.vue:330
 msgid "CSV"
 msgstr ""
 
@@ -1570,7 +1595,7 @@ msgstr ""
 msgid "Call connected, but the call log could not be saved. Please contact your administrator."
 msgstr ""
 
-#: crm/integrations/api.py:259 crm/integrations/twilio/api.py:174
+#: crm/integrations/api.py:284 crm/integrations/twilio/api.py:174
 #: crm/integrations/twilio/api.py:192
 msgid "Call log not found"
 msgstr ""
@@ -1594,8 +1619,8 @@ msgstr ""
 msgid "Calling..."
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:771 frontend/src/pages/Lead.vue:590
-#: frontend/src/pages/MobileDeal.vue:472 frontend/src/pages/MobileLead.vue:329
+#: frontend/src/pages/Deal.vue:756 frontend/src/pages/Lead.vue:592
+#: frontend/src/pages/MobileDeal.vue:464 frontend/src/pages/MobileLead.vue:329
 msgid "Calls"
 msgstr ""
 
@@ -1626,8 +1651,8 @@ msgstr ""
 #: frontend/src/components/Settings/Sla/EditResponseResolutionModal.vue:48
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:75
 #: frontend/src/components/Telephony/TwilioCallUI.vue:73
-#: frontend/src/components/ViewControls.vue:77
-#: frontend/src/components/ViewControls.vue:174
+#: frontend/src/components/ViewControls.vue:85
+#: frontend/src/components/ViewControls.vue:182
 #: frontend/src/pages/Dashboard.vue:32 frontend/src/pages/Setup.vue:159
 msgid "Cancel"
 msgstr ""
@@ -1858,7 +1883,7 @@ msgstr ""
 msgid "Clear"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:20 frontend/src/components/Filter.vue:150
+#: frontend/src/components/Filter.vue:20 frontend/src/components/Filter.vue:146
 msgid "Clear All Filters"
 msgstr ""
 
@@ -1953,7 +1978,7 @@ msgid "Column"
 msgstr ""
 
 #. Label of the column_field (Data) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:149
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:157
 #: frontend/src/components/Kanban/KanbanSettings.vue:12
 msgid "Column Field"
 msgstr ""
@@ -1963,7 +1988,7 @@ msgid "Column in file"
 msgstr ""
 
 #. Label of the columns (Code) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:41
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:42
 #: frontend/src/components/ColumnSettings.vue:4
 msgid "Columns"
 msgstr ""
@@ -1977,17 +2002,17 @@ msgstr ""
 msgid "Comment"
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:399
+#: frontend/src/components/CommunicationArea.vue:406
 msgid "Comment sent"
 msgstr ""
 
 #: frontend/src/components/Kanban/KanbanActivityCounts.vue:48
-#: frontend/src/pages/Deal.vue:759 frontend/src/pages/Lead.vue:578
-#: frontend/src/pages/MobileDeal.vue:460 frontend/src/pages/MobileLead.vue:317
+#: frontend/src/pages/Deal.vue:744 frontend/src/pages/Lead.vue:580
+#: frontend/src/pages/MobileDeal.vue:452 frontend/src/pages/MobileLead.vue:317
 msgid "Comments"
 msgstr ""
 
-#: crm/api/dashboard.py:938
+#: crm/api/dashboard.py:937
 msgid "Common reasons for losing deals"
 msgstr ""
 
@@ -2182,11 +2207,11 @@ msgstr ""
 msgid "Contact"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:891 frontend/src/pages/MobileDeal.vue:577
+#: frontend/src/pages/Deal.vue:876 frontend/src/pages/MobileDeal.vue:569
 msgid "Contact Added"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:881 frontend/src/pages/MobileDeal.vue:567
+#: frontend/src/pages/Deal.vue:866 frontend/src/pages/MobileDeal.vue:559
 msgid "Contact Already Added"
 msgstr ""
 
@@ -2198,7 +2223,7 @@ msgstr ""
 msgid "Contact Image Updated"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:902 frontend/src/pages/MobileDeal.vue:588
+#: frontend/src/pages/Deal.vue:887 frontend/src/pages/MobileDeal.vue:580
 msgid "Contact Removed"
 msgstr ""
 
@@ -2310,6 +2335,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
+#: frontend/src/components/DealContactDetails.vue:89
+msgid "Copy email"
+msgstr ""
+
 #: frontend/src/components/Activities/NoteArea.vue:27
 #: frontend/src/components/Modals/NoteViewModal.vue:21
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:397
@@ -2318,8 +2347,20 @@ msgstr ""
 msgid "Copy link"
 msgstr ""
 
+#: frontend/src/components/DealContactDetails.vue:95
+msgid "Copy mobile no"
+msgstr ""
+
 #: frontend/src/components/Settings/WorkflowAutomations/workflowBlocks.js:61
 msgid "Core"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:65
+msgid "Could not add industry rule"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:39
+msgid "Could not add social rule"
 msgstr ""
 
 #: frontend/src/components/Setup/SetupEmail.vue:237
@@ -2334,9 +2375,17 @@ msgstr ""
 msgid "Could not create form"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:158
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:163
 #, python-brace-format
 msgid "Could not create the Frappe CRM custom fields on {0} automatically. If it is running the latest ERPNext, enable <b>Frappe CRM Data Synchronization</b> in its CRM Settings, Otherwise check the Error Log."
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:67
+msgid "Could not delete industry rule"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:41
+msgid "Could not delete social rule"
 msgstr ""
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:367
@@ -2359,7 +2408,7 @@ msgstr ""
 msgid "Could not load social rules"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:1324
+#: frontend/src/components/ViewControls.vue:1425
 msgid "Could not move the card. Reverting."
 msgstr ""
 
@@ -2379,8 +2428,16 @@ msgstr ""
 msgid "Could not save automation"
 msgstr ""
 
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:66
+msgid "Could not save industry rule"
+msgstr ""
+
 #: frontend/src/components/Settings/Enrichment/EnrichmentSettings.vue:199
 msgid "Could not save settings"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:40
+msgid "Could not save social rule"
 msgstr ""
 
 #: frontend/src/components/Setup/SetupTelemetryConsent.vue:44
@@ -2421,12 +2478,16 @@ msgstr ""
 msgid "Could not update report to"
 msgstr ""
 
+#: frontend/src/stores/availability.ts:100
+msgid "Could not update your status"
+msgstr ""
+
 #: frontend/src/components/Setup/SetupImportUpload.vue:118
 msgid "Could not upload the file."
 msgstr ""
 
-#: crm/api/dashboard.py:647 crm/api/dashboard.py:795 crm/api/dashboard.py:852
-#: crm/api/dashboard.py:945
+#: crm/api/dashboard.py:646 crm/api/dashboard.py:794 crm/api/dashboard.py:851
+#: crm/api/dashboard.py:944
 msgid "Count"
 msgstr ""
 
@@ -2501,7 +2562,7 @@ msgid "Create New Template"
 msgstr ""
 
 #: frontend/src/components/Modals/ViewModal.vue:9
-#: frontend/src/components/ViewControls.vue:877
+#: frontend/src/components/ViewControls.vue:959
 msgid "Create View"
 msgstr ""
 
@@ -2591,7 +2652,7 @@ msgstr ""
 msgid "Current icon"
 msgstr ""
 
-#: crm/api/dashboard.py:896
+#: crm/api/dashboard.py:895
 msgid "Current pipeline distribution"
 msgstr ""
 
@@ -2631,7 +2692,7 @@ msgstr ""
 msgid "Custom event"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:508
+#: frontend/src/pages/Deal.vue:492
 msgid "Customer Created Successfully"
 msgstr ""
 
@@ -2640,7 +2701,7 @@ msgstr ""
 msgid "Customization"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:251
+#: frontend/src/components/ViewControls.vue:267
 msgid "Customize Quick Filters"
 msgstr ""
 
@@ -2650,7 +2711,7 @@ msgstr ""
 msgid "Daily"
 msgstr ""
 
-#: crm/api/dashboard.py:639
+#: crm/api/dashboard.py:638
 msgid "Daily performance of leads, deals, and wins"
 msgstr ""
 
@@ -2673,8 +2734,8 @@ msgstr ""
 
 #: frontend/src/components/Activities/DataFields.vue:7
 #: frontend/src/components/Layouts/AppSidebar.vue:660
-#: frontend/src/pages/Deal.vue:765 frontend/src/pages/Lead.vue:584
-#: frontend/src/pages/MobileDeal.vue:466 frontend/src/pages/MobileLead.vue:323
+#: frontend/src/pages/Deal.vue:750 frontend/src/pages/Lead.vue:586
+#: frontend/src/pages/MobileDeal.vue:458 frontend/src/pages/MobileLead.vue:323
 msgid "Data"
 msgstr ""
 
@@ -2692,7 +2753,7 @@ msgid "Data Imports"
 msgstr ""
 
 #. Label of the date (Date) field in DocType 'CRM Holiday'
-#: crm/api/dashboard.py:641 crm/fcrm/doctype/crm_holiday/crm_holiday.json:20
+#: crm/api/dashboard.py:640 crm/fcrm/doctype/crm_holiday/crm_holiday.json:20
 msgid "Date"
 msgstr ""
 
@@ -2723,9 +2784,14 @@ msgstr ""
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:77
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:52
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:60
+#: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:84
 #: frontend/src/components/Telephony/ExotelCallUI.vue:197
-#: frontend/src/pages/Tasks.vue:131
+#: frontend/src/composables/noteView.ts:35 frontend/src/pages/Tasks.vue:131
 msgid "Deal"
+msgstr ""
+
+#: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:84
+msgid "Deal ID"
 msgstr ""
 
 #. Label of the deal_owner (Link) field in DocType 'CRM Deal'
@@ -2756,7 +2822,7 @@ msgstr ""
 msgid "Deal field overrides must be a JSON object"
 msgstr ""
 
-#: crm/api/dashboard.py:1023
+#: crm/api/dashboard.py:1022
 msgid "Deal generation channel analysis"
 msgstr ""
 
@@ -2764,14 +2830,14 @@ msgstr ""
 msgid "Deal status is required"
 msgstr ""
 
-#: crm/api/dashboard.py:1078 crm/api/dashboard.py:1141
+#: crm/api/dashboard.py:1077 crm/api/dashboard.py:1140
 msgid "Deal value"
 msgstr ""
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:86
-#: frontend/src/pages/Deal.vue:524 frontend/src/pages/MobileContact.vue:303
-#: frontend/src/pages/MobileDeal.vue:396
+#: frontend/src/pages/Deal.vue:508 frontend/src/pages/MobileContact.vue:303
+#: frontend/src/pages/MobileDeal.vue:388
 #: frontend/src/pages/MobileOrganization.vue:338
 msgid "Deals"
 msgstr ""
@@ -2796,23 +2862,23 @@ msgstr ""
 msgid "Deals by Territory"
 msgstr ""
 
-#: crm/api/dashboard.py:846
+#: crm/api/dashboard.py:845
 msgid "Deals by ongoing & won stage"
 msgstr ""
 
-#: crm/api/dashboard.py:1130
+#: crm/api/dashboard.py:1129
 msgid "Deals by salesperson"
 msgstr ""
 
-#: crm/api/dashboard.py:1022
+#: crm/api/dashboard.py:1021
 msgid "Deals by source"
 msgstr ""
 
-#: crm/api/dashboard.py:895
+#: crm/api/dashboard.py:894
 msgid "Deals by stage"
 msgstr ""
 
-#: crm/api/dashboard.py:1067
+#: crm/api/dashboard.py:1066
 msgid "Deals by territory"
 msgstr ""
 
@@ -2889,6 +2955,10 @@ msgstr ""
 msgid "Default statuses, custom fields and layouts restored successfully."
 msgstr ""
 
+#: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:9
+msgid "Default subject for new emails. You can still change it before sending."
+msgstr ""
+
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:272
 msgid "Default value"
 msgstr ""
@@ -2926,12 +2996,12 @@ msgstr ""
 #: frontend/src/components/Settings/Sla/EditResponseResolutionModal.vue:39
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:66
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:477
-#: frontend/src/components/ViewControls.vue:1551
-#: frontend/src/components/ViewControls.vue:1562
+#: frontend/src/components/ViewControls.vue:1652
+#: frontend/src/components/ViewControls.vue:1663
 #: frontend/src/pages/Contact.vue:104 frontend/src/pages/Deal.vue:124
 #: frontend/src/pages/Lead.vue:178 frontend/src/pages/MobileContact.vue:80
 #: frontend/src/pages/MobileContact.vue:276
-#: frontend/src/pages/MobileDeal.vue:548
+#: frontend/src/pages/MobileDeal.vue:540
 #: frontend/src/pages/MobileOrganization.vue:73
 #: frontend/src/pages/MobileOrganization.vue:271
 #: frontend/src/pages/Notes.vue:64 frontend/src/pages/Organization.vue:127
@@ -2976,8 +3046,8 @@ msgstr ""
 msgid "Delete Task"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:1547
-#: frontend/src/components/ViewControls.vue:1555
+#: frontend/src/components/ViewControls.vue:1648
+#: frontend/src/components/ViewControls.vue:1656
 msgid "Delete View"
 msgstr ""
 
@@ -3029,6 +3099,10 @@ msgstr ""
 msgid "Denylist (subdomain-aware). A host that equals or is a subdomain of any entry is always rejected by the SSRF guard — e.g. blocking \"acme.com\" also blocks \"shop.acme.com\". Use it to permanently exclude internal domains, known-bad hosts, or link shorteners. Always wins over the allowlist."
 msgstr ""
 
+#: frontend/src/components/Filter.vue:357
+msgid "Descendants of (inclusive)"
+msgstr ""
+
 #. Label of the description (Text Editor) field in DocType 'CRM Holiday'
 #. Label of the description (Text Editor) field in DocType 'CRM Lost Reason'
 #. Label of the description (Text Editor) field in DocType 'CRM Product'
@@ -3063,7 +3137,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_lead_source/crm_lead_source.json:27
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:203
 #: frontend/src/pages/MobileContact.vue:297
-#: frontend/src/pages/MobileDeal.vue:441 frontend/src/pages/MobileLead.vue:298
+#: frontend/src/pages/MobileDeal.vue:433 frontend/src/pages/MobileLead.vue:298
 #: frontend/src/pages/MobileOrganization.vue:332
 msgid "Details"
 msgstr ""
@@ -3147,7 +3221,7 @@ msgstr ""
 #. Label of the dt (Link) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.json:30
 #: crm/fcrm/doctype/crm_global_settings/crm_global_settings.json:20
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:80
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:88
 msgid "DocType"
 msgstr ""
 
@@ -3155,15 +3229,15 @@ msgstr ""
 msgid "DocType resolved at runtime"
 msgstr ""
 
-#: crm/api/doc.py:863
+#: crm/api/doc.py:874
 msgid "Doctype is required"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:239
+#: frontend/src/components/Filter.vue:236
 msgid "Document ID, not the full name"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:456 frontend/src/pages/MobileLead.vue:220
+#: frontend/src/pages/Deal.vue:440 frontend/src/pages/MobileLead.vue:220
 msgid "Document Not Found"
 msgstr ""
 
@@ -3181,8 +3255,8 @@ msgstr ""
 msgid "Document does not exist"
 msgstr ""
 
-#: crm/api/activities.py:21 frontend/src/pages/Lead.vue:360
-#: frontend/src/pages/MobileDeal.vue:361
+#: crm/api/activities.py:22 frontend/src/pages/Lead.vue:361
+#: frontend/src/pages/MobileDeal.vue:353
 msgid "Document not found"
 msgstr ""
 
@@ -3221,7 +3295,7 @@ msgid "Donut Chart"
 msgstr ""
 
 #: frontend/src/components/Activities/AudioPlayer.vue:161
-#: frontend/src/components/ViewControls.vue:296
+#: frontend/src/components/ViewControls.vue:312
 msgid "Download"
 msgstr ""
 
@@ -3280,7 +3354,7 @@ msgstr ""
 #: frontend/src/components/Settings/Sla/SlaPolicyList.vue:151
 #: frontend/src/components/Settings/Sla/SlaPolicyList.vue:203
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:343
-#: frontend/src/components/ViewControls.vue:1503
+#: frontend/src/components/ViewControls.vue:1604
 msgid "Duplicate"
 msgstr ""
 
@@ -3342,7 +3416,7 @@ msgstr ""
 msgid "ERPNext Site URL"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:162
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:167
 msgid "ERPNext custom fields not created"
 msgstr ""
 
@@ -3350,13 +3424,13 @@ msgstr ""
 msgid "ERPNext integration is active. Create an Item in ERPNext and it will appear in CRM Product automatically."
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:221
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:226
 msgid "ERPNext integration must be enabled on the same site"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:71
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:88
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:684
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:76
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:93
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:709
 msgid "ERPNext is not installed in the current site"
 msgstr ""
 
@@ -3364,7 +3438,7 @@ msgstr ""
 msgid "ERPNext is not installed on this site either install it or enter the URL of your ERPNext site to connect"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:27
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:28
 msgid "ERPNext is not integrated with the CRM"
 msgstr ""
 
@@ -3386,7 +3460,7 @@ msgstr ""
 #: frontend/src/components/Settings/Sla/SlaHolidays.vue:202
 #: frontend/src/components/Settings/Sla/SlaPriorityList.vue:188
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationDetail.vue:35
-#: frontend/src/components/ViewControls.vue:1521
+#: frontend/src/components/ViewControls.vue:1622
 #: frontend/src/pages/Dashboard.vue:16 frontend/src/pages/Notes.vue:54
 #: frontend/src/pages/Tasks.vue:388
 msgid "Edit"
@@ -3487,7 +3561,8 @@ msgstr ""
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:22
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:132
 #: frontend/src/components/Activities/ActivityHeader.vue:113
-#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:67
+#: frontend/src/components/DealContactDetails.vue:86
+#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:71
 #: frontend/src/components/Settings/Settings.vue:179
 #: frontend/src/pages/Contact.vue:431 frontend/src/pages/MobileContact.vue:386
 #: frontend/src/pages/MobileOrganization.vue:471
@@ -3497,7 +3572,7 @@ msgstr ""
 msgid "Email"
 msgstr ""
 
-#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:66
+#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:70
 msgid "Email Account"
 msgstr ""
 
@@ -3555,6 +3630,18 @@ msgstr ""
 msgid "Email address"
 msgstr ""
 
+#: frontend/src/composables/useContactFields.ts:67
+msgid "Email address added"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:98
+msgid "Email address removed"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:88
+msgid "Email address updated"
+msgstr ""
+
 #: frontend/src/components/Controls/EmailMultiSelect.vue:256
 msgid "Email already exists"
 msgstr ""
@@ -3563,17 +3650,17 @@ msgstr ""
 msgid "Email provider"
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:371
+#: frontend/src/components/CommunicationArea.vue:377
 #, python-brace-format
 msgid "Email scheduled for {0}"
 msgstr ""
 
 #: frontend/src/components/Activities/EmailArea.vue:167
-#: frontend/src/components/CommunicationArea.vue:340
+#: frontend/src/components/CommunicationArea.vue:346
 msgid "Email sent"
 msgstr ""
 
-#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:180
+#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:187
 msgid "Email settings updated successfully"
 msgstr ""
 
@@ -3583,9 +3670,9 @@ msgid "Emailed {0}: {1}"
 msgstr ""
 
 #: frontend/src/components/Kanban/KanbanActivityCounts.vue:45
-#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:50
-#: frontend/src/pages/Deal.vue:753 frontend/src/pages/Lead.vue:572
-#: frontend/src/pages/MobileDeal.vue:454 frontend/src/pages/MobileLead.vue:311
+#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:54
+#: frontend/src/pages/Deal.vue:738 frontend/src/pages/Lead.vue:574
+#: frontend/src/pages/MobileDeal.vue:446 frontend/src/pages/MobileLead.vue:311
 msgid "Emails"
 msgstr ""
 
@@ -3606,7 +3693,7 @@ msgstr ""
 msgid "Empty"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:127
+#: frontend/src/components/Filter.vue:123
 msgid "Empty - Choose a field to filter by"
 msgstr ""
 
@@ -3842,7 +3929,7 @@ msgstr ""
 msgid "Enter Twilio Number"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:643
+#: frontend/src/components/Filter.vue:649
 msgid "Enter Value"
 msgstr ""
 
@@ -3870,18 +3957,18 @@ msgstr ""
 msgid "Enter {0}"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:67 frontend/src/components/Filter.vue:101
-#: frontend/src/components/Filter.vue:299
-#: frontend/src/components/Filter.vue:320
-#: frontend/src/components/Filter.vue:337
-#: frontend/src/components/Filter.vue:348
-#: frontend/src/components/Filter.vue:359
-#: frontend/src/components/Filter.vue:375
-#: frontend/src/components/Filter.vue:390
+#: frontend/src/components/Filter.vue:65 frontend/src/components/Filter.vue:97
+#: frontend/src/components/Filter.vue:297
+#: frontend/src/components/Filter.vue:318
+#: frontend/src/components/Filter.vue:335
+#: frontend/src/components/Filter.vue:346
+#: frontend/src/components/Filter.vue:363
+#: frontend/src/components/Filter.vue:379
+#: frontend/src/components/Filter.vue:394
 msgid "Equals"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:457 frontend/src/pages/MobileLead.vue:221
+#: frontend/src/pages/Deal.vue:441 frontend/src/pages/MobileLead.vue:221
 msgid "Error Occurred"
 msgstr ""
 
@@ -3904,7 +3991,7 @@ msgstr ""
 msgid "Error creating lead: {0}"
 msgstr ""
 
-#: frontend/src/pages/Lead.vue:361 frontend/src/pages/MobileDeal.vue:362
+#: frontend/src/pages/Lead.vue:362 frontend/src/pages/MobileDeal.vue:354
 msgid "Error occurred"
 msgstr ""
 
@@ -3958,8 +4045,8 @@ msgstr ""
 msgid "Exact"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:310
-#: frontend/src/components/ViewControls.vue:318
+#: frontend/src/components/ViewControls.vue:326
+#: frontend/src/components/ViewControls.vue:334
 msgid "Excel"
 msgstr ""
 
@@ -4046,16 +4133,16 @@ msgstr ""
 msgid "Explore with sample leads, deals and tasks. Clear them anytime."
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:243
-#: frontend/src/components/ViewControls.vue:293
+#: frontend/src/components/ViewControls.vue:259
+#: frontend/src/components/ViewControls.vue:309
 msgid "Export"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:306
+#: frontend/src/components/ViewControls.vue:322
 msgid "Export Type"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:324
+#: frontend/src/components/ViewControls.vue:340
 #, python-brace-format
 msgid "Export all {0} record(s)"
 msgstr ""
@@ -4231,7 +4318,7 @@ msgstr ""
 msgid "Failed to save workday: {0}"
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:372
+#: frontend/src/components/CommunicationArea.vue:378
 msgid "Failed to schedule email!"
 msgstr ""
 
@@ -4243,7 +4330,7 @@ msgstr ""
 msgid "Failed to send WhatsApp template"
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:400
+#: frontend/src/components/CommunicationArea.vue:407
 msgid "Failed to send comment!"
 msgstr ""
 
@@ -4251,7 +4338,7 @@ msgstr ""
 msgid "Failed to send email"
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:341
+#: frontend/src/components/CommunicationArea.vue:347
 msgid "Failed to send email!"
 msgstr ""
 
@@ -4335,6 +4422,12 @@ msgstr ""
 msgid "Fields Order"
 msgstr ""
 
+#. Description of the 'Group By Settings' (Code) field in DocType 'CRM View
+#. Settings'
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:56
+msgid "Fields to group the list by, with the counts and totals shown for each group"
+msgstr ""
+
 #: frontend/src/components/FilesUploader/FilesUploaderArea.vue:325
 #, python-brace-format
 msgid "File \"{0}\" was skipped because of invalid file type"
@@ -4377,7 +4470,7 @@ msgstr ""
 
 #. Label of the filters (Code) field in DocType 'CRM View Settings'
 #. Label of the filters_tab (Tab Break) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:57
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:65
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowConditionEditor.vue:67
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFilters.vue:69
 msgid "Filters"
@@ -4391,8 +4484,8 @@ msgstr ""
 #. Label of the first_name (Data) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:99
 #: frontend/src/components/ColumnSettings.vue:103
-#: frontend/src/components/Filter.vue:56 frontend/src/components/Filter.vue:90
-#: frontend/src/components/Filter.vue:133 frontend/src/components/SortBy.vue:6
+#: frontend/src/components/Filter.vue:56 frontend/src/components/Filter.vue:88
+#: frontend/src/components/Filter.vue:129 frontend/src/components/SortBy.vue:6
 #: frontend/src/components/SortBy.vue:101
 #: frontend/src/components/SortBy.vue:130
 msgid "First Name"
@@ -4466,7 +4559,7 @@ msgstr ""
 msgid "Forecasted Revenue"
 msgstr ""
 
-#: crm/api/dashboard.py:718
+#: crm/api/dashboard.py:717
 msgid "Forecasted revenue"
 msgstr ""
 
@@ -4579,7 +4672,7 @@ msgstr ""
 msgid "From Value"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:447
+#: frontend/src/components/ViewControls.vue:468
 msgid "From import"
 msgstr ""
 
@@ -4611,7 +4704,7 @@ msgstr ""
 msgid "Funnel Conversion"
 msgstr ""
 
-#: crm/api/dashboard.py:787
+#: crm/api/dashboard.py:786
 msgid "Funnel conversion"
 msgstr ""
 
@@ -4636,7 +4729,7 @@ msgstr ""
 msgid "General Settings"
 msgstr ""
 
-#: crm/api/dashboard.py:1068
+#: crm/api/dashboard.py:1067
 msgid "Geographic distribution of deals and revenue"
 msgstr ""
 
@@ -4661,7 +4754,7 @@ msgstr ""
 msgid "Go to Website"
 msgstr ""
 
-#: frontend/src/components/CommandPalette/recordCommands.js:187
+#: frontend/src/components/CommandPalette/recordCommands.js:185
 #, python-brace-format
 msgid "Go to {0}"
 msgstr ""
@@ -4670,11 +4763,11 @@ msgstr ""
 msgid "Grant Access"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:392
+#: frontend/src/components/Filter.vue:396
 msgid "Greater than"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:394
+#: frontend/src/components/Filter.vue:398
 msgid "Greater than or equal to"
 msgstr ""
 
@@ -4684,15 +4777,20 @@ msgid "Grid Row"
 msgstr ""
 
 #. Label of the group_by_tab (Tab Break) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:131
-#: frontend/src/components/ViewControls.vue:469
-#: frontend/src/components/ViewControls.vue:788 frontend/src/utils/view.js:16
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:139
+#: frontend/src/components/ViewControls.vue:490
+#: frontend/src/components/ViewControls.vue:870 frontend/src/utils/view.js:16
 msgid "Group By"
 msgstr ""
 
 #. Label of the group_by_field (Data) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:136
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:144
 msgid "Group By Field"
+msgstr ""
+
+#. Label of the group_by_settings (Code) field in DocType 'CRM View Settings'
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:59
+msgid "Group By Settings"
 msgstr ""
 
 #: frontend/src/components/GroupBy.vue:12
@@ -4731,7 +4829,7 @@ msgstr ""
 msgid "Helper text under the field (optional)"
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:72
+#: frontend/src/components/CommunicationArea.vue:73
 msgid "Hi John, \\n\\nCan you please provide more details on this..."
 msgstr ""
 
@@ -4844,7 +4942,7 @@ msgstr ""
 #. Label of the icon (Code) field in DocType 'CRM Dropdown Item'
 #. Label of the icon (Data) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_dropdown_item/crm_dropdown_item.json:64
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:119
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:127
 #: frontend/src/components/Modals/ViewModal.vue:27
 msgid "Icon"
 msgstr ""
@@ -4888,7 +4986,7 @@ msgid "Image"
 msgstr ""
 
 #: frontend/src/components/ListViews/EmptyState.vue:30
-#: frontend/src/components/ViewControls.vue:230
+#: frontend/src/components/ViewControls.vue:246
 msgid "Import"
 msgstr ""
 
@@ -4927,11 +5025,11 @@ msgstr ""
 msgid "Imports you start from a list appear here."
 msgstr ""
 
-#: frontend/src/components/Filter.vue:303
-#: frontend/src/components/Filter.vue:324
-#: frontend/src/components/Filter.vue:339
-#: frontend/src/components/Filter.vue:352
-#: frontend/src/components/Filter.vue:366
+#: frontend/src/components/Filter.vue:301
+#: frontend/src/components/Filter.vue:322
+#: frontend/src/components/Filter.vue:337
+#: frontend/src/components/Filter.vue:350
+#: frontend/src/components/Filter.vue:370
 msgid "In"
 msgstr ""
 
@@ -4999,6 +5097,10 @@ msgstr ""
 msgid "Industry Confidence"
 msgstr ""
 
+#: frontend/src/components/Settings/Enrichment/useIndustryRules.ts:129
+msgid "Industry is required"
+msgstr ""
+
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:109
 msgid "Industry rules"
 msgstr ""
@@ -5034,7 +5136,7 @@ msgstr ""
 msgid "Integration"
 msgstr ""
 
-#: crm/integrations/exotel/handler.py:84
+#: crm/integrations/exotel/handler.py:86
 msgid "Integration Not Enabled"
 msgstr ""
 
@@ -5068,7 +5170,7 @@ msgstr ""
 msgid "Invalid Exotel Number"
 msgstr ""
 
-#: frontend/src/components/Controls/GeolocationControl.vue:122
+#: frontend/src/components/Controls/GeolocationControl.vue:124
 msgid "Invalid GeoJSON"
 msgstr ""
 
@@ -5092,11 +5194,11 @@ msgstr ""
 msgid "Invalid chart name"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_exotel_settings/crm_exotel_settings.py:42
+#: crm/fcrm/doctype/crm_exotel_settings/crm_exotel_settings.py:44
 msgid "Invalid credentials"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:403
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:409
 msgid "Invalid deal"
 msgstr ""
 
@@ -5147,8 +5249,8 @@ msgstr ""
 msgid "Invalid page or not permitted to access"
 msgstr ""
 
-#: crm/integrations/api.py:176 crm/integrations/api.py:180
-#: crm/integrations/api.py:218
+#: crm/integrations/api.py:201 crm/integrations/api.py:205
+#: crm/integrations/api.py:243
 msgid "Invalid recording URL"
 msgstr ""
 
@@ -5203,19 +5305,19 @@ msgstr ""
 msgid "Invited By"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:305
-#: frontend/src/components/Filter.vue:314
-#: frontend/src/components/Filter.vue:326
-#: frontend/src/components/Filter.vue:341
-#: frontend/src/components/Filter.vue:354
-#: frontend/src/components/Filter.vue:368
-#: frontend/src/components/Filter.vue:377
-#: frontend/src/components/Filter.vue:396
+#: frontend/src/components/Filter.vue:303
+#: frontend/src/components/Filter.vue:312
+#: frontend/src/components/Filter.vue:324
+#: frontend/src/components/Filter.vue:339
+#: frontend/src/components/Filter.vue:352
+#: frontend/src/components/Filter.vue:372
+#: frontend/src/components/Filter.vue:381
+#: frontend/src/components/Filter.vue:400
 msgid "Is"
 msgstr ""
 
 #. Label of the is_default (Check) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:186
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:194
 msgid "Is Default"
 msgstr ""
 
@@ -5249,7 +5351,7 @@ msgstr ""
 #. Label of the is_standard (Check) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_dropdown_item/crm_dropdown_item.json:53
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.json:62
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:180
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:188
 msgid "Is Standard"
 msgstr ""
 
@@ -5262,7 +5364,7 @@ msgstr ""
 msgid "It will be removed when you click Update."
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:352
+#: frontend/src/components/CommunicationArea.vue:358
 #, python-brace-format
 msgid "It will be sent on {0}."
 msgstr ""
@@ -5286,11 +5388,11 @@ msgstr ""
 msgid "Item Group"
 msgstr ""
 
-#: crm/api/doc.py:866
+#: crm/api/doc.py:877
 msgid "Items are required"
 msgstr ""
 
-#: crm/api/doc.py:870
+#: crm/api/doc.py:881
 msgid "Items must be a list"
 msgstr ""
 
@@ -5307,30 +5409,30 @@ msgid "Job Title"
 msgstr ""
 
 #: frontend/src/components/AssignToBody.vue:10
-#: frontend/src/components/Filter.vue:641
+#: frontend/src/components/Filter.vue:647
 #: frontend/src/components/Modals/AssignmentModal.vue:13
 #: frontend/src/components/Telephony/TaskPanel.vue:43
 msgid "John Doe"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:620
+#: frontend/src/components/Filter.vue:626
 msgid "John, Jane, Doe"
 msgstr ""
 
 #. Label of the kanban_tab (Tab Break) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:159
-#: frontend/src/components/ViewControls.vue:474
-#: frontend/src/components/ViewControls.vue:777 frontend/src/utils/view.js:20
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:167
+#: frontend/src/components/ViewControls.vue:495
+#: frontend/src/components/ViewControls.vue:859 frontend/src/utils/view.js:20
 msgid "Kanban"
 msgstr ""
 
 #. Label of the kanban_columns (Code) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:164
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:172
 msgid "Kanban Columns"
 msgstr ""
 
 #. Label of the kanban_fields (Code) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:169
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:177
 msgid "Kanban Fields"
 msgstr ""
 
@@ -5379,7 +5481,7 @@ msgstr ""
 #. Label of the label (Data) field in DocType 'CRM View Settings'
 #. Label of the label (Data) field in DocType 'Facebook Lead Form Question'
 #: crm/fcrm/doctype/crm_dropdown_item/crm_dropdown_item.json:23
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:69
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:77
 #: crm/lead_syncing/doctype/facebook_lead_form_question/facebook_lead_form_question.json:21
 #: frontend/src/components/ColumnSettings.vue:101
 msgid "Label"
@@ -5401,7 +5503,7 @@ msgstr ""
 msgid "Last 30 Days"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:699
+#: frontend/src/components/Filter.vue:707
 msgid "Last 6 Months"
 msgstr ""
 
@@ -5425,7 +5527,7 @@ msgstr ""
 msgid "Last Modified"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:691
+#: frontend/src/components/Filter.vue:699
 msgid "Last Month"
 msgstr ""
 
@@ -5434,7 +5536,7 @@ msgstr ""
 msgid "Last Name"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:695
+#: frontend/src/components/Filter.vue:703
 msgid "Last Quarter"
 msgstr ""
 
@@ -5464,12 +5566,12 @@ msgstr ""
 msgid "Last Synced At"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:629
-#: frontend/src/components/Filter.vue:687
+#: frontend/src/components/Filter.vue:635
+#: frontend/src/components/Filter.vue:695
 msgid "Last Week"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:703
+#: frontend/src/components/Filter.vue:711
 msgid "Last Year"
 msgstr ""
 
@@ -5500,8 +5602,9 @@ msgstr ""
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:55
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:76
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:56
+#: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:83
 #: frontend/src/components/Telephony/ExotelCallUI.vue:197
-#: frontend/src/pages/Tasks.vue:132
+#: frontend/src/composables/noteView.ts:29 frontend/src/pages/Tasks.vue:132
 msgid "Lead"
 msgstr ""
 
@@ -5514,6 +5617,10 @@ msgstr ""
 #. Label of the lead_details_tab (Tab Break) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:292
 msgid "Lead Details"
+msgstr ""
+
+#: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:83
+msgid "Lead ID"
 msgstr ""
 
 #. Label of the lead_name (Data) field in DocType 'CRM Deal'
@@ -5578,7 +5685,7 @@ msgstr ""
 msgid "Lead from call {0}"
 msgstr ""
 
-#: crm/api/dashboard.py:985
+#: crm/api/dashboard.py:984
 msgid "Lead generation channel analysis"
 msgstr ""
 
@@ -5609,7 +5716,7 @@ msgstr ""
 msgid "Lead temperature must be one of {0}"
 msgstr ""
 
-#: crm/api/dashboard.py:788
+#: crm/api/dashboard.py:787
 msgid "Lead to deal conversion pipeline"
 msgstr ""
 
@@ -5620,7 +5727,7 @@ msgstr ""
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:39
-#: frontend/src/pages/InvalidPage.vue:9 frontend/src/pages/Lead.vue:391
+#: frontend/src/pages/InvalidPage.vue:9 frontend/src/pages/Lead.vue:392
 #: frontend/src/pages/MobileLead.vue:253
 msgid "Leads"
 msgstr ""
@@ -5629,7 +5736,7 @@ msgstr ""
 msgid "Leads by Source"
 msgstr ""
 
-#: crm/api/dashboard.py:984
+#: crm/api/dashboard.py:983
 msgid "Leads by source"
 msgstr ""
 
@@ -5645,11 +5752,11 @@ msgstr ""
 msgid "Left"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:393
+#: frontend/src/components/Filter.vue:397
 msgid "Less than"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:395
+#: frontend/src/components/Filter.vue:399
 msgid "Less than or equal to"
 msgstr ""
 
@@ -5665,11 +5772,11 @@ msgstr ""
 msgid "Light"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:301
-#: frontend/src/components/Filter.vue:312
-#: frontend/src/components/Filter.vue:322
-#: frontend/src/components/Filter.vue:350
-#: frontend/src/components/Filter.vue:364
+#: frontend/src/components/Filter.vue:299
+#: frontend/src/components/Filter.vue:310
+#: frontend/src/components/Filter.vue:320
+#: frontend/src/components/Filter.vue:348
+#: frontend/src/components/Filter.vue:368
 msgid "Like"
 msgstr ""
 
@@ -5707,9 +5814,9 @@ msgstr ""
 #. Option for the 'Apply To' (Select) field in DocType 'CRM Form Script'
 #. Label of the list_tab (Tab Break) field in DocType 'CRM View Settings'
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.json:55
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:154
-#: frontend/src/components/ViewControls.vue:464
-#: frontend/src/components/ViewControls.vue:766 frontend/src/utils/view.js:12
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:162
+#: frontend/src/components/ViewControls.vue:485
+#: frontend/src/components/ViewControls.vue:848 frontend/src/utils/view.js:12
 msgid "List"
 msgstr ""
 
@@ -5719,10 +5826,11 @@ msgstr ""
 
 #. Label of the load_default_columns (Check) field in DocType 'CRM View
 #. Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:108
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:116
 msgid "Load Default Columns"
 msgstr ""
 
+#: frontend/src/components/GroupSummaryTable.vue:46
 #: frontend/src/components/Kanban/KanbanView.vue:155
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:142
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:114
@@ -5818,7 +5926,7 @@ msgstr ""
 msgid "Lost Reason is required"
 msgstr ""
 
-#: crm/api/dashboard.py:937
+#: crm/api/dashboard.py:936
 msgid "Lost deal reasons"
 msgstr ""
 
@@ -5833,19 +5941,19 @@ msgid "Make Call"
 msgstr ""
 
 #: frontend/src/components/Activities/AttachmentArea.vue:39
-#: frontend/src/components/ViewControls.vue:1536
+#: frontend/src/components/ViewControls.vue:1637
 msgid "Make Private"
 msgstr ""
 
 #: frontend/src/components/Activities/AttachmentArea.vue:39
-#: frontend/src/components/ViewControls.vue:1536
+#: frontend/src/components/ViewControls.vue:1637
 msgid "Make Public"
 msgstr ""
 
 #: frontend/src/components/Activities/ActivityHeader.vue:128
 #: frontend/src/components/Activities/ActivityHeader.vue:167
-#: frontend/src/pages/Deal.vue:89 frontend/src/pages/Deals.vue:510
-#: frontend/src/pages/Lead.vue:137 frontend/src/pages/Leads.vue:538
+#: frontend/src/pages/Deal.vue:89 frontend/src/pages/Deals.vue:520
+#: frontend/src/pages/Lead.vue:137 frontend/src/pages/Leads.vue:548
 #: frontend/src/pages/MobileContact.vue:73
 msgid "Make a Call"
 msgstr ""
@@ -5885,7 +5993,7 @@ msgstr ""
 msgid "Manage your account emails and email signature for communication."
 msgstr ""
 
-#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:36
+#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:40
 msgid "Manage your email signature"
 msgstr ""
 
@@ -6080,6 +6188,10 @@ msgstr ""
 msgid "Mobile App Installation"
 msgstr ""
 
+#: frontend/src/components/DealContactDetails.vue:92
+msgid "Mobile No"
+msgstr ""
+
 #. Label of the mobile_no (Data) field in DocType 'CRM Contacts'
 #. Label of the mobile_no (Data) field in DocType 'CRM Lead'
 #. Label of the mobile_no (Data) field in DocType 'CRM Telephony Agent'
@@ -6101,10 +6213,22 @@ msgstr ""
 msgid "Mobile Number Missing"
 msgstr ""
 
+#: frontend/src/composables/useContactFields.ts:68
+msgid "Mobile number added"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:99
+msgid "Mobile number removed"
+msgstr ""
+
 #: frontend/src/components/Modals/ContactModal.vue:121
 #: frontend/src/components/Modals/DealModal.vue:208
 #: frontend/src/components/Modals/LeadModal.vue:151
 msgid "Mobile number should be a number"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:89
+msgid "Mobile number updated"
 msgstr ""
 
 #. Option for the 'Weekly Off' (Select) field in DocType 'CRM Holiday List'
@@ -6114,7 +6238,7 @@ msgstr ""
 msgid "Monday"
 msgstr ""
 
-#: crm/api/dashboard.py:721
+#: crm/api/dashboard.py:720
 msgid "Month"
 msgstr ""
 
@@ -6124,7 +6248,7 @@ msgstr ""
 msgid "Monthly"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:262
+#: frontend/src/components/ViewControls.vue:278
 msgid "More Options"
 msgstr ""
 
@@ -6148,7 +6272,7 @@ msgstr ""
 msgid "Move Last Column to Previous Tab"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:1339
+#: frontend/src/components/ViewControls.vue:1440
 msgid "Move cancelled: a lost reason is required for this status."
 msgstr ""
 
@@ -6194,7 +6318,7 @@ msgstr ""
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:62
 #: frontend/src/components/Settings/Sla/SlaPolicyView.vue:63
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:71
-#: frontend/src/components/ViewControls.vue:957
+#: frontend/src/components/ViewControls.vue:1039
 #: frontend/src/pages/MobileOrganization.vue:494
 #: frontend/src/pages/Organization.vue:605
 msgid "Name"
@@ -6281,7 +6405,7 @@ msgid "New Message"
 msgstr ""
 
 #: frontend/src/components/Activities/ActivityHeader.vue:31
-#: frontend/src/pages/Deals.vue:516 frontend/src/pages/Leads.vue:544
+#: frontend/src/pages/Deals.vue:526 frontend/src/pages/Leads.vue:554
 msgid "New Note"
 msgstr ""
 
@@ -6311,7 +6435,7 @@ msgid "New Tab"
 msgstr ""
 
 #: frontend/src/components/Activities/ActivityHeader.vue:38
-#: frontend/src/pages/Deals.vue:521 frontend/src/pages/Leads.vue:549
+#: frontend/src/pages/Deals.vue:531 frontend/src/pages/Leads.vue:559
 msgid "New Task"
 msgstr ""
 
@@ -6367,15 +6491,15 @@ msgstr ""
 msgid "Newline-separated values treated as \"unset\" defaults that may be overwritten, in addition to a truly empty field."
 msgstr ""
 
-#: frontend/src/components/Filter.vue:747
+#: frontend/src/components/Filter.vue:755
 msgid "Next 6 Months"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:739
+#: frontend/src/components/Filter.vue:747
 msgid "Next Month"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:743
+#: frontend/src/components/Filter.vue:751
 msgid "Next Quarter"
 msgstr ""
 
@@ -6384,11 +6508,11 @@ msgstr ""
 msgid "Next Step"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:735
+#: frontend/src/components/Filter.vue:743
 msgid "Next Week"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:751
+#: frontend/src/components/Filter.vue:759
 msgid "Next Year"
 msgstr ""
 
@@ -6406,6 +6530,10 @@ msgstr ""
 msgid "No Answer"
 msgstr ""
 
+#: frontend/src/components/Settings/AssignmentRules/AssignmentRulesList.vue:10
+msgid "No Assignment Rules Found"
+msgstr ""
+
 #: frontend/src/components/Activities/Activities.vue:871
 msgid "No Attachments Found"
 msgstr ""
@@ -6419,7 +6547,7 @@ msgid "No Comments Found"
 msgstr ""
 
 #: frontend/src/components/Modals/SidePanelModal.vue:51
-#: frontend/src/pages/Deal.vue:284 frontend/src/pages/MobileDeal.vue:209
+#: frontend/src/pages/Deal.vue:266 frontend/src/pages/MobileDeal.vue:201
 msgid "No Contacts Added"
 msgstr ""
 
@@ -6431,7 +6559,7 @@ msgstr ""
 msgid "No Data Fields Added Yet"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:270
+#: frontend/src/components/DealContactDetails.vue:41
 msgid "No Details Added"
 msgstr ""
 
@@ -6447,10 +6575,11 @@ msgstr ""
 msgid "No Label"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:943
+#: frontend/src/pages/Deal.vue:933
 msgid "No Mobile Number Set"
 msgstr ""
 
+#: frontend/src/components/Notifications.vue:78
 #: frontend/src/pages/MobileNotification.vue:65
 msgid "No New Notifications"
 msgstr ""
@@ -6459,7 +6588,7 @@ msgstr ""
 msgid "No Notes Found"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:936
+#: frontend/src/pages/Deal.vue:926
 msgid "No Primary Contact Set"
 msgstr ""
 
@@ -6469,6 +6598,10 @@ msgstr ""
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeSearch.vue:66
 msgid "No Results Found"
+msgstr ""
+
+#: frontend/src/components/Settings/Sla/SlaPolicyList.vue:69
+msgid "No SLA Policies Found"
 msgstr ""
 
 #: frontend/src/components/Activities/Activities.vue:869
@@ -6482,7 +6615,7 @@ msgstr ""
 
 #: frontend/src/components/Kanban/KanbanView.vue:92
 #: frontend/src/components/Kanban/KanbanView.vue:107
-#: frontend/src/pages/Deals.vue:100 frontend/src/pages/Leads.vue:116
+#: frontend/src/pages/Deals.vue:102 frontend/src/pages/Leads.vue:118
 #: frontend/src/pages/Tasks.vue:70
 msgid "No Title"
 msgstr ""
@@ -6529,7 +6662,7 @@ msgstr ""
 msgid "No data fields have been added yet."
 msgstr ""
 
-#: frontend/src/pages/Deals.vue:218
+#: frontend/src/pages/Deals.vue:227
 msgid "No deals yet"
 msgstr ""
 
@@ -6553,7 +6686,7 @@ msgstr ""
 msgid "No industry rules yet"
 msgstr ""
 
-#: frontend/src/pages/Leads.vue:244
+#: frontend/src/pages/Leads.vue:253
 msgid "No leads yet"
 msgstr ""
 
@@ -6689,7 +6822,7 @@ msgstr ""
 msgid "Not Saved"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:415
+#: frontend/src/components/Filter.vue:419
 msgid "Not Set"
 msgstr ""
 
@@ -6717,12 +6850,12 @@ msgstr ""
 msgid "Not allowed to set primary contact for Deal"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:300
-#: frontend/src/components/Filter.vue:321
-#: frontend/src/components/Filter.vue:338
-#: frontend/src/components/Filter.vue:349
-#: frontend/src/components/Filter.vue:376
-#: frontend/src/components/Filter.vue:391
+#: frontend/src/components/Filter.vue:298
+#: frontend/src/components/Filter.vue:319
+#: frontend/src/components/Filter.vue:336
+#: frontend/src/components/Filter.vue:347
+#: frontend/src/components/Filter.vue:380
+#: frontend/src/components/Filter.vue:395
 msgid "Not equals"
 msgstr ""
 
@@ -6730,19 +6863,19 @@ msgstr ""
 msgid "Not implemented yet!"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:304
-#: frontend/src/components/Filter.vue:325
-#: frontend/src/components/Filter.vue:340
-#: frontend/src/components/Filter.vue:353
-#: frontend/src/components/Filter.vue:367
+#: frontend/src/components/Filter.vue:302
+#: frontend/src/components/Filter.vue:323
+#: frontend/src/components/Filter.vue:338
+#: frontend/src/components/Filter.vue:351
+#: frontend/src/components/Filter.vue:371
 msgid "Not in"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:302
-#: frontend/src/components/Filter.vue:313
-#: frontend/src/components/Filter.vue:323
-#: frontend/src/components/Filter.vue:351
-#: frontend/src/components/Filter.vue:365
+#: frontend/src/components/Filter.vue:300
+#: frontend/src/components/Filter.vue:311
+#: frontend/src/components/Filter.vue:321
+#: frontend/src/components/Filter.vue:349
+#: frontend/src/components/Filter.vue:369
 msgid "Not like"
 msgstr ""
 
@@ -6750,14 +6883,14 @@ msgstr ""
 msgid "Not now"
 msgstr ""
 
-#: crm/api/activities.py:26 crm/api/activities.py:198 crm/api/contact.py:34
+#: crm/api/activities.py:27 crm/api/activities.py:196 crm/api/contact.py:34
 #: crm/api/contact.py:70 crm/api/contact.py:91 crm/api/form.py:239
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.py:232
 #: crm/fcrm/doctype/crm_deal/api.py:8
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:133
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:162
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:409
-#: crm/integrations/api.py:79 crm/integrations/api.py:104
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:136
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:165
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:415
+#: crm/integrations/api.py:90 crm/integrations/api.py:115
 msgid "Not permitted"
 msgstr ""
 
@@ -6792,8 +6925,8 @@ msgstr ""
 #. Label of the notes (Small Text) field in DocType 'CRM Enrichment Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:184
 #: frontend/src/components/Kanban/KanbanActivityCounts.vue:46
-#: frontend/src/pages/Deal.vue:783 frontend/src/pages/Lead.vue:602
-#: frontend/src/pages/MobileDeal.vue:485 frontend/src/pages/MobileLead.vue:341
+#: frontend/src/pages/Deal.vue:768 frontend/src/pages/Lead.vue:604
+#: frontend/src/pages/MobileDeal.vue:477 frontend/src/pages/MobileLead.vue:341
 msgid "Notes"
 msgstr ""
 
@@ -6873,11 +7006,11 @@ msgstr ""
 msgid "Number Format"
 msgstr ""
 
-#: crm/api/dashboard.py:1075 crm/api/dashboard.py:1138
+#: crm/api/dashboard.py:1074 crm/api/dashboard.py:1137
 msgid "Number of deals"
 msgstr ""
 
-#: crm/api/dashboard.py:1131
+#: crm/api/dashboard.py:1130
 msgid "Number of deals and total value per salesperson"
 msgstr ""
 
@@ -7040,7 +7173,7 @@ msgstr ""
 
 #: frontend/src/components/Kanban/KanbanView.vue:242
 #: frontend/src/components/Modals/CallLogDetailModal.vue:18
-#: frontend/src/components/ViewControls.vue:226
+#: frontend/src/components/ViewControls.vue:242
 msgid "Options"
 msgstr ""
 
@@ -7050,7 +7183,7 @@ msgstr ""
 
 #. Label of the order_by_tab (Tab Break) field in DocType 'CRM View Settings'
 #. Label of the order_by (Code) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:86
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:94
 msgid "Order By"
 msgstr ""
 
@@ -7105,7 +7238,11 @@ msgstr ""
 msgid "Organization Name"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:664
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:507
+msgid "Organization does not match the CRM Deal"
+msgstr ""
+
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:689
 msgid "Organization or a primary Contact is required to create a customer"
 msgstr ""
 
@@ -7231,6 +7368,10 @@ msgstr ""
 msgid "Pattern"
 msgstr ""
 
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:108
+msgid "Pattern is required"
+msgstr ""
+
 #. Label of the patterns_section (Section Break) field in DocType 'CRM
 #. Enrichment Rule'
 #. Label of the patterns (Table) field in DocType 'CRM Enrichment Rule'
@@ -7351,7 +7492,7 @@ msgstr ""
 msgid "Pick {0}"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:1528
+#: frontend/src/components/ViewControls.vue:1629
 msgid "Pin View"
 msgstr ""
 
@@ -7361,7 +7502,7 @@ msgstr ""
 
 #. Label of the pinned (Check) field in DocType 'CRM View Settings'
 #. Label of the pinned (Check) field in DocType 'FCRM Note'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:97
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:105
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:52
 #: frontend/src/components/Activities/NoteArea.vue:92
 msgid "Pinned"
@@ -7381,7 +7522,7 @@ msgstr ""
 msgid "Pinned View"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:866
+#: frontend/src/components/ViewControls.vue:948
 msgid "Pinned Views"
 msgstr ""
 
@@ -7392,6 +7533,10 @@ msgstr ""
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:12
 #: frontend/src/components/Settings/Enrichment/RulesTab.vue:38
 msgid "Platform"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useSocialRules.ts:100
+msgid "Platform is required"
 msgstr ""
 
 #: frontend/src/components/Activities/AudioPlayer.vue:171
@@ -7408,6 +7553,19 @@ msgstr ""
 
 #: frontend/src/components/FilesUploader/FilesUploader.vue:155
 msgid "Please enter a valid URL"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:104
+msgid "Please enter a valid email address"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:107
+msgid "Please enter a valid phone number"
+msgstr ""
+
+#: crm/fcrm/doctype/crm_exotel_settings/crm_exotel_settings.py:41
+#, python-brace-format
+msgid "Please enter valid exotel Account SID, API key & API token: {0}"
 msgstr ""
 
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:239
@@ -7450,7 +7608,7 @@ msgstr ""
 msgid "Please set an email address to send emails"
 msgstr ""
 
-#: crm/integrations/exotel/handler.py:84
+#: crm/integrations/exotel/handler.py:86
 msgid "Please setup Exotel integration"
 msgstr ""
 
@@ -7504,12 +7662,16 @@ msgstr ""
 msgid "Preview again"
 msgstr ""
 
+#: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:58
+msgid "Preview:"
+msgstr ""
+
 #: frontend/src/components/PrimaryDropdownItem.vue:16
 #: frontend/src/pages/Deal.vue:218 frontend/src/pages/MobileDeal.vue:153
 msgid "Primary"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:913 frontend/src/pages/MobileDeal.vue:599
+#: frontend/src/pages/Deal.vue:898 frontend/src/pages/MobileDeal.vue:591
 msgid "Primary Contact Set"
 msgstr ""
 
@@ -7518,9 +7680,17 @@ msgstr ""
 msgid "Primary email"
 msgstr ""
 
+#: frontend/src/composables/useContactFields.ts:52
+msgid "Primary email address updated"
+msgstr ""
+
 #. Label of the mobile_no (Data) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:151
 msgid "Primary mobile no"
+msgstr ""
+
+#: frontend/src/composables/useContactFields.ts:53
+msgid "Primary mobile number updated"
 msgstr ""
 
 #. Label of the phone (Data) field in DocType 'CRM Deal'
@@ -7619,12 +7789,12 @@ msgstr ""
 msgid "Profile updated successfully"
 msgstr ""
 
-#: crm/api/dashboard.py:719
+#: crm/api/dashboard.py:718
 msgid "Projected vs actual revenue based on deal probability"
 msgstr ""
 
 #. Label of the public (Check) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:114
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:122
 msgid "Public"
 msgstr ""
 
@@ -7632,7 +7802,7 @@ msgstr ""
 msgid "Public View"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:860
+#: frontend/src/components/ViewControls.vue:942
 msgid "Public Views"
 msgstr ""
 
@@ -7690,11 +7860,11 @@ msgstr ""
 msgid "Quick Filters"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:921
+#: frontend/src/components/ViewControls.vue:1003
 msgid "Quick filters updated successfully"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:802 frontend/src/pages/MobileDeal.vue:504
+#: frontend/src/pages/Deal.vue:787 frontend/src/pages/MobileDeal.vue:496
 msgid "Quotations"
 msgstr ""
 
@@ -7731,7 +7901,7 @@ msgstr ""
 msgid "Read-only if"
 msgstr ""
 
-#: crm/api/dashboard.py:940
+#: crm/api/dashboard.py:939
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:30
 msgid "Reason"
 msgstr ""
@@ -7781,11 +7951,11 @@ msgstr ""
 msgid "Recording URL"
 msgstr ""
 
-#: crm/integrations/api.py:184
+#: crm/integrations/api.py:209
 msgid "Recording URL is not allowed"
 msgstr ""
 
-#: crm/integrations/api.py:265
+#: crm/integrations/api.py:290
 msgid "Recording URL not found"
 msgstr ""
 
@@ -7850,7 +8020,7 @@ msgid "Referenced WhatsApp message does not exist."
 msgstr ""
 
 #: frontend/src/components/ViewControls.vue:33
-#: frontend/src/components/ViewControls.vue:186
+#: frontend/src/components/ViewControls.vue:194
 #: frontend/src/pages/Dashboard.vue:10
 msgid "Refresh"
 msgstr ""
@@ -7889,9 +8059,9 @@ msgstr ""
 #: frontend/src/components/FieldLayoutEditor.vue:494
 #: frontend/src/components/FieldLayoutEditor.vue:589
 #: frontend/src/components/Settings/Forms/FieldCard.vue:73
-#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:83
+#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:87
 #: frontend/src/components/Settings/Users.vue:228
-#: frontend/src/pages/Deal.vue:862
+#: frontend/src/pages/Deal.vue:847
 msgid "Remove"
 msgstr ""
 
@@ -8141,7 +8311,7 @@ msgstr ""
 msgid "Reused Deal {0}"
 msgstr ""
 
-#: crm/api/dashboard.py:727
+#: crm/api/dashboard.py:726
 msgid "Revenue"
 msgstr ""
 
@@ -8225,7 +8395,7 @@ msgid "Route"
 msgstr ""
 
 #. Label of the route_name (Data) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:102
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:110
 msgid "Route Name"
 msgstr ""
 
@@ -8241,7 +8411,7 @@ msgid "Row {0}"
 msgstr ""
 
 #. Label of the rows (Code) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:52
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:53
 msgid "Rows"
 msgstr ""
 
@@ -8405,7 +8575,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:127
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:116
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:157
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:218
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:226
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:143
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:103
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:214
@@ -8448,7 +8618,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_task/crm_task.json:132
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:139
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:128
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:230
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:238
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:151
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:115
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:222
@@ -8472,11 +8642,11 @@ msgstr ""
 msgid "Sales hierarchy enabled"
 msgstr ""
 
-#: crm/api/dashboard.py:638
+#: crm/api/dashboard.py:637
 msgid "Sales trend"
 msgstr ""
 
-#: crm/api/dashboard.py:1133
+#: crm/api/dashboard.py:1132
 msgid "Salesperson"
 msgstr ""
 
@@ -8518,14 +8688,14 @@ msgstr ""
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:78
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:54
 #: frontend/src/components/Telephony/ExotelCallUI.vue:218
-#: frontend/src/components/ViewControls.vue:145
+#: frontend/src/components/ViewControls.vue:153
 #: frontend/src/pages/Dashboard.vue:36
 msgid "Save"
 msgstr ""
 
 #: frontend/src/components/Modals/ViewModal.vue:60
-#: frontend/src/components/ViewControls.vue:78
-#: frontend/src/components/ViewControls.vue:175
+#: frontend/src/components/ViewControls.vue:86
+#: frontend/src/components/ViewControls.vue:183
 msgid "Save Changes"
 msgstr ""
 
@@ -8545,11 +8715,11 @@ msgstr ""
 msgid "Saved View"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:854
+#: frontend/src/components/ViewControls.vue:936
 msgid "Saved Views"
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:355
+#: frontend/src/components/CommunicationArea.vue:361
 msgid "Schedule"
 msgstr ""
 
@@ -8561,7 +8731,7 @@ msgstr ""
 msgid "Schedule a task..."
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:351
+#: frontend/src/components/CommunicationArea.vue:357
 msgid "Schedule email?"
 msgstr ""
 
@@ -8580,7 +8750,7 @@ msgstr ""
 msgid "Scheduled email deleted"
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:370
+#: frontend/src/components/CommunicationArea.vue:376
 msgid "Scheduling email..."
 msgstr ""
 
@@ -8615,6 +8785,10 @@ msgstr ""
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:247
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFlow.vue:271
 msgid "Search blocks"
+msgstr ""
+
+#: frontend/src/components/IconPicker.vue:38
+msgid "Search by keyword"
 msgstr ""
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowFieldToken.vue:6
@@ -8712,7 +8886,7 @@ msgstr ""
 msgid "Select a Twilio app for your CRM"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:637
+#: frontend/src/components/Filter.vue:643
 msgid "Select a Value"
 msgstr ""
 
@@ -8720,7 +8894,7 @@ msgstr ""
 msgid "Select a record"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:639
+#: frontend/src/components/Filter.vue:645
 msgid "Select an Option"
 msgstr ""
 
@@ -8818,11 +8992,11 @@ msgstr ""
 msgid "Send visitors here after they submit. Leave blank to show the success message."
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:398
+#: frontend/src/components/CommunicationArea.vue:405
 msgid "Sending comment..."
 msgstr ""
 
-#: frontend/src/components/CommunicationArea.vue:339
+#: frontend/src/components/CommunicationArea.vue:345
 msgid "Sending email..."
 msgstr ""
 
@@ -8845,12 +9019,12 @@ msgstr ""
 msgid "Service Provider"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:411
-#: frontend/src/components/Filter.vue:627
+#: frontend/src/components/Filter.vue:415
+#: frontend/src/components/Filter.vue:633
 msgid "Set"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:1513
+#: frontend/src/components/ViewControls.vue:1614
 msgid "Set As Default"
 msgstr ""
 
@@ -8904,7 +9078,7 @@ msgstr ""
 msgid "Set an Organization"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:870 frontend/src/pages/MobileDeal.vue:556
+#: frontend/src/pages/Deal.vue:855 frontend/src/pages/MobileDeal.vue:548
 msgid "Set as Primary Contact"
 msgstr ""
 
@@ -8934,7 +9108,7 @@ msgstr ""
 msgid "Set status"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:671 frontend/src/pages/Lead.vue:493
+#: frontend/src/pages/Deal.vue:656 frontend/src/pages/Lead.vue:495
 #, python-brace-format
 msgid "Set status: {0}"
 msgstr ""
@@ -9091,7 +9265,7 @@ msgid "Show Preview"
 msgstr ""
 
 #: frontend/src/components/ViewControls.vue:29
-#: frontend/src/components/ViewControls.vue:182
+#: frontend/src/components/ViewControls.vue:190
 msgid "Show all records"
 msgstr ""
 
@@ -9122,7 +9296,7 @@ msgstr ""
 msgid "Sidebar Items"
 msgstr ""
 
-#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:33
+#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:37
 msgid "Signature"
 msgstr ""
 
@@ -9156,6 +9330,10 @@ msgstr ""
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:477
 msgid "Sites where this form may be embedded, one per line. Browsers block the iframe on any site not listed here."
+msgstr ""
+
+#: frontend/src/components/FilesUploader/filesUploaderHandler.ts:78
+msgid "Size exceeds the maximum allowed file size."
 msgstr ""
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTrialRun.vue:18
@@ -9295,7 +9473,7 @@ msgstr ""
 msgid "Split the run into two arms on a condition."
 msgstr ""
 
-#: crm/api/dashboard.py:790 crm/api/dashboard.py:848
+#: crm/api/dashboard.py:789 crm/api/dashboard.py:847
 msgid "Stage"
 msgstr ""
 
@@ -9308,7 +9486,7 @@ msgstr ""
 msgid "Standard Selling Rate"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:816
+#: frontend/src/components/ViewControls.vue:898
 msgid "Standard Views"
 msgstr ""
 
@@ -9431,6 +9609,11 @@ msgstr ""
 msgid "Status is required"
 msgstr ""
 
+#: frontend/src/stores/availability.ts:97
+#, python-brace-format
+msgid "Status set to {0}"
+msgstr ""
+
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationInspector.vue:155
 msgid "Step"
 msgstr ""
@@ -9456,6 +9639,7 @@ msgstr ""
 
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:68
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:69
+#: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:5
 msgid "Subject"
 msgstr ""
 
@@ -9525,7 +9709,7 @@ msgstr ""
 msgid "Switch between light, dark, or system theme"
 msgstr ""
 
-#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:54
+#: frontend/src/components/Settings/Profile/UserEmailSettings.vue:58
 msgid "Switch between outgoing email accounts when sending emails"
 msgstr ""
 
@@ -9615,7 +9799,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:115
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:104
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:137
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:206
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:214
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:133
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:91
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:204
@@ -9669,8 +9853,8 @@ msgid "Task"
 msgstr ""
 
 #: frontend/src/components/Kanban/KanbanActivityCounts.vue:47
-#: frontend/src/pages/Deal.vue:777 frontend/src/pages/Lead.vue:596
-#: frontend/src/pages/MobileDeal.vue:479 frontend/src/pages/MobileLead.vue:335
+#: frontend/src/pages/Deal.vue:762 frontend/src/pages/Lead.vue:598
+#: frontend/src/pages/MobileDeal.vue:471 frontend/src/pages/MobileLead.vue:335
 msgid "Tasks"
 msgstr ""
 
@@ -9736,7 +9920,7 @@ msgstr ""
 #. Label of the territory (Link) field in DocType 'CRM Deal'
 #. Label of the territory (Link) field in DocType 'CRM Lead'
 #. Label of the territory (Link) field in DocType 'CRM Organization'
-#: crm/api/dashboard.py:1070 crm/fcrm/doctype/crm_deal/crm_deal.json:242
+#: crm/api/dashboard.py:1069 crm/fcrm/doctype/crm_deal/crm_deal.json:242
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:318
 #: crm/fcrm/doctype/crm_organization/crm_organization.json:72
 msgid "Territory"
@@ -9846,19 +10030,19 @@ msgstr ""
 msgid "These fields you edited will be replaced: {0}"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:723
+#: frontend/src/components/Filter.vue:731
 msgid "This Month"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:727
+#: frontend/src/components/Filter.vue:735
 msgid "This Quarter"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:719
+#: frontend/src/components/Filter.vue:727
 msgid "This Week"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:731
+#: frontend/src/components/Filter.vue:739
 msgid "This Year"
 msgstr ""
 
@@ -9870,11 +10054,11 @@ msgstr ""
 msgid "This column contains fields. Are you sure you want to remove it?"
 msgstr ""
 
-#: crm/api/email.py:91
+#: crm/api/email.py:92
 msgid "This email is already being sent"
 msgstr ""
 
-#: crm/api/email.py:79
+#: crm/api/email.py:80
 msgid "This email is no longer scheduled"
 msgstr ""
 
@@ -9973,7 +10157,7 @@ msgstr ""
 msgid "Timeout"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:383
+#: frontend/src/components/Filter.vue:387
 msgid "Timespan"
 msgstr ""
 
@@ -9996,7 +10180,7 @@ msgid "Title"
 msgstr ""
 
 #. Label of the title_field (Data) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:174
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:182
 #: frontend/src/components/Kanban/KanbanSettings.vue:29
 msgid "Title Field"
 msgstr ""
@@ -10045,7 +10229,7 @@ msgstr ""
 msgid "To know more about setting up email accounts, click"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:711
+#: frontend/src/components/Filter.vue:719
 #: frontend/src/components/ScheduleSendButton.vue:108
 msgid "Today"
 msgstr ""
@@ -10059,7 +10243,7 @@ msgstr ""
 msgid "Toggle on for Preview"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:715
+#: frontend/src/components/Filter.vue:723
 #: frontend/src/components/ScheduleSendButton.vue:109
 msgid "Tomorrow"
 msgstr ""
@@ -10068,7 +10252,7 @@ msgstr ""
 msgid "Too many failed attempts. Please try again after some time."
 msgstr ""
 
-#: crm/integrations/api.py:247
+#: crm/integrations/api.py:272
 msgid "Too many redirects while fetching recording"
 msgstr ""
 
@@ -10221,7 +10405,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_global_settings/crm_global_settings.json:32
 #: crm/fcrm/doctype/crm_lead_status/crm_lead_status.json:44
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:36
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:125
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:133
 #: crm/lead_syncing/doctype/facebook_lead_form_question/facebook_lead_form_question.json:38
 #: crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.json:23
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:26
@@ -10250,7 +10434,7 @@ msgstr ""
 msgid "Unable to run command"
 msgstr ""
 
-#: frontend/src/components/CommandPalette/recordCommands.js:73
+#: frontend/src/components/CommandPalette/recordCommands.js:74
 msgid "Unable to update assignment"
 msgstr ""
 
@@ -10363,7 +10547,7 @@ msgstr ""
 msgid "Unpin"
 msgstr ""
 
-#: frontend/src/components/ViewControls.vue:1528
+#: frontend/src/components/ViewControls.vue:1629
 msgid "Unpin View"
 msgstr ""
 
@@ -10531,7 +10715,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_dashboard/crm_dashboard.json:42
 #: crm/fcrm/doctype/crm_sales_hierarchy/crm_sales_hierarchy.json:37
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:28
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:46
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:47
 msgid "User"
 msgstr ""
 
@@ -10632,6 +10816,7 @@ msgid "View Name"
 msgstr ""
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRules.vue:10
+#: frontend/src/components/Settings/ERPNextSettings.vue:11
 #: frontend/src/components/Settings/Forms/FormsList.vue:10
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:9
 #: frontend/src/components/Settings/Sla/SlaPolicyList.vue:11
@@ -10743,8 +10928,8 @@ msgstr ""
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:37
 #: frontend/src/components/Layouts/AppSidebar.vue:683
 #: frontend/src/components/Settings/Settings.vue:246
-#: frontend/src/pages/Deal.vue:795 frontend/src/pages/Lead.vue:614
-#: frontend/src/pages/MobileDeal.vue:497 frontend/src/pages/MobileLead.vue:353
+#: frontend/src/pages/Deal.vue:780 frontend/src/pages/Lead.vue:616
+#: frontend/src/pages/MobileDeal.vue:489 frontend/src/pages/MobileLead.vue:353
 msgid "WhatsApp"
 msgstr ""
 
@@ -10757,7 +10942,7 @@ msgid "WhatsApp Templates"
 msgstr ""
 
 #: frontend/src/components/ConditionsFilter/CFCondition.vue:20
-#: frontend/src/components/Filter.vue:42 frontend/src/components/Filter.vue:83
+#: frontend/src/components/Filter.vue:42 frontend/src/components/Filter.vue:81
 msgid "Where"
 msgstr ""
 
@@ -10841,12 +11026,12 @@ msgstr ""
 msgid "X (Twitter)"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:635
+#: frontend/src/components/Filter.vue:641
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:294
 msgid "Yes"
 msgstr ""
 
-#: frontend/src/components/Filter.vue:707
+#: frontend/src/components/Filter.vue:715
 msgid "Yesterday"
 msgstr ""
 
@@ -10889,7 +11074,7 @@ msgstr ""
 msgid "You can invite multiple users by comma separating their email addresses"
 msgstr ""
 
-#: crm/api/email.py:76
+#: crm/api/email.py:77
 msgid "You can only change emails you scheduled"
 msgstr ""
 
@@ -10919,6 +11104,10 @@ msgstr ""
 
 #: crm/api/__init__.py:166
 msgid "You don't have permission to delete this attachment"
+msgstr ""
+
+#: frontend/src/components/Notifications.vue:79
+msgid "You have no new notifications"
 msgstr ""
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue:279
@@ -10978,6 +11167,11 @@ msgstr ""
 #: frontend/src/utils/trialCard.js:18
 #, python-brace-format
 msgid "Your site will be deleted on {0}. Choose a plan to keep it."
+msgstr ""
+
+#: frontend/src/stores/availability.ts:129
+#, python-brace-format
+msgid "Your status was changed to {0}"
 msgstr ""
 
 #: frontend/src/utils/trialCard.js:8
@@ -11092,15 +11286,15 @@ msgstr ""
 msgid "contact-sales"
 msgstr ""
 
-#: crm/api/activities.py:54
+#: crm/api/activities.py:52
 msgid "converted the lead to this deal"
 msgstr ""
 
-#: crm/api/activities.py:51
+#: crm/api/activities.py:49
 msgid "created this deal"
 msgstr ""
 
-#: crm/api/activities.py:221
+#: crm/api/activities.py:216
 msgid "created this lead"
 msgstr ""
 
@@ -11211,7 +11405,7 @@ msgid "green"
 msgstr ""
 
 #. Option for the 'Type' (Select) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:126
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:134
 msgid "group_by"
 msgstr ""
 
@@ -11338,11 +11532,11 @@ msgid "just now"
 msgstr ""
 
 #. Option for the 'Type' (Select) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:126
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:134
 msgid "kanban"
 msgstr ""
 
-#: crm/api/doc.py:47 crm/api/doc.py:157 crm/api/doc.py:525
+#: crm/api/doc.py:47 crm/api/doc.py:162 crm/api/doc.py:536
 msgid "label"
 msgstr ""
 
@@ -11362,7 +11556,7 @@ msgid "linkedin"
 msgstr ""
 
 #. Option for the 'Type' (Select) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:126
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:134
 msgid "list"
 msgstr ""
 
@@ -11395,7 +11589,7 @@ msgstr ""
 msgid "now"
 msgstr ""
 
-#: crm/api/activities.py:114 crm/api/activities.py:269
+#: crm/api/activities.py:112 crm/api/activities.py:264
 msgid "old_value"
 msgstr ""
 
@@ -11524,7 +11718,7 @@ msgstr ""
 msgid "unpinned the note"
 msgstr ""
 
-#: crm/api/activities.py:111 crm/api/activities.py:266
+#: crm/api/activities.py:109 crm/api/activities.py:261
 msgid "value"
 msgstr ""
 
@@ -11616,6 +11810,16 @@ msgstr ""
 msgid "{0} does not contain {1}"
 msgstr ""
 
+#: frontend/src/components/Controls/GeolocationControl.vue:121
+#, python-brace-format
+msgid "{0} feature"
+msgstr ""
+
+#: frontend/src/components/Controls/GeolocationControl.vue:122
+#, python-brace-format
+msgid "{0} features"
+msgstr ""
+
 #: frontend/src/utils/index.js:153
 #, python-brace-format
 msgid "{0} h"
@@ -11662,6 +11866,11 @@ msgstr ""
 #: frontend/src/components/Settings/WorkflowAutomations/workflowConditions.js:158
 #, python-brace-format
 msgid "{0} is none of {1}"
+msgstr ""
+
+#: crm/api/doc.py:221
+#, python-brace-format
+msgid "{0} is not a field of {1}"
 msgstr ""
 
 #: crm/api/availability.py:13
@@ -11741,6 +11950,11 @@ msgstr ""
 msgid "{0} not yet synced"
 msgstr ""
 
+#: frontend/src/components/GroupSummaryTable.vue:50
+#, python-brace-format
+msgid "{0} of {1}"
+msgstr ""
+
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTrialRun.vue:46
 #, python-brace-format
 msgid "{0} of {1} steps ran"
@@ -11784,6 +11998,11 @@ msgstr ""
 #: crm/fcrm/doctype/crm_lead/crm_lead.py:167
 #, python-brace-format
 msgid "{0} {1} already exists"
+msgstr ""
+
+#: frontend/src/components/Settings/Enrichment/useEnrichmentRules.ts:192
+#, python-brace-format
+msgid "{0}. Save to try deleting it again."
 msgstr ""
 
 #: frontend/src/utils/scriptHelpers.js:43
