@@ -276,6 +276,7 @@ import DragVerticalIcon from '@/components/Icons/DragVerticalIcon.vue'
 import Draggable from 'vuedraggable'
 import { getRandom } from '@/utils'
 import { getMeta } from '@/stores/meta'
+import { editorFieldTypes } from '@/fieldKit/editorFieldTypes'
 import { globalStore } from '@/stores/global'
 import { Combobox, Dropdown } from 'frappe-ui'
 import { ref, computed, watch, nextTick } from 'vue'
@@ -310,18 +311,12 @@ const slotName = computed(() => {
   return 'default'
 })
 
-const restrictedFieldTypes = [
-  'Tab Break',
-  'Section Break',
-  'Column Break',
-  'Signature',
-]
+const fieldtypes = editorFieldTypes('details')
 
 const { getFields } = getMeta(props.doctype)
 
 const fields = computed(() => {
-  const _fields =
-    getFields({ restrictNoValueFields: false, restrictedFieldTypes }) || []
+  const _fields = getFields({ restrictNoValueFields: false, fieldtypes }) || []
   if (!_fields.length) return []
 
   let existingFields = []

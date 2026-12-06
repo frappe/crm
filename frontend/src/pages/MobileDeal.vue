@@ -83,15 +83,7 @@
                   <Link
                     value=""
                     doctype="Contact"
-                    :grouping="
-                      doc.organization
-                        ? {
-                            filters: { company_name: doc.organization },
-                            label: __('Contacts at {0}', [doc.organization]),
-                            otherLabel: __('Other contacts'),
-                          }
-                        : null
-                    "
+                    :groups="dealContactGroups(doc.organization)"
                     :onCreate="
                       (value, close) => {
                         _contact = {
@@ -293,6 +285,7 @@ import AssignTo from '@/components/AssignTo.vue'
 import ContactModal from '@/components/Modals/ContactModal.vue'
 import CollapsibleSection from '@/components/CollapsibleSection.vue'
 import Link from '@/components/Controls/Link.vue'
+import { dealContactGroups } from '@/utils/fieldTransforms'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import SLASection from '@/components/SLASection.vue'
 import CustomActions from '@/components/CustomActions.vue'

@@ -25,9 +25,11 @@ const props = defineProps({
   validate: { type: Function, default: null },
   create: { type: Function, default: null },
   itemPlaceholder: { type: String, default: '' },
-  // the panel row's own props; the dropdown draws its own box
+  // the panel row's own props; the dropdown draws its own box, and the row its error
   panel: { type: Boolean, default: false },
   errorId: { type: String, default: undefined },
+  error: { type: [String, Array], default: undefined },
+  openPicker: { type: Boolean, default: false },
 })
 
 const dropdown = computed(() => ({
@@ -38,5 +40,6 @@ const dropdown = computed(() => ({
   validate: props.validate,
   onCreate: props.create,
   label: props.field.label,
+  defaultOpen: props.openPicker,
 }))
 </script>

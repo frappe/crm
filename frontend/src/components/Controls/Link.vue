@@ -117,12 +117,13 @@ const props = defineProps({
   variant: { type: String, default: 'subtle' },
   required: { type: Boolean, default: false },
   /**
-   * Split the dropdown into two labelled groups instead of filtering options
-   * out: the ones matching `grouping.filters` first, everything else below.
-   * `{ filters: { company_name: 'Frappe' }, label: '...', otherLabel: '...' }`
+   * Split the dropdown into two labelled sections instead of filtering options
+   * out, in the field kit's Link `groups` shape: the ones matching the first
+   * section's `filters`, then everything else (a section with no `filters`).
+   * `[{ label: '...', filters: { company_name: 'Frappe' } }, { label: '...' }]`
    * Only supported alongside object (or empty) `filters`.
    */
-  grouping: { type: Object, default: null },
+  groups: { type: Array, default: null },
   /** The phone sheet's heading, for a field whose label sits outside it. */
   sheetTitle: { type: String, default: '' },
 })
@@ -156,7 +157,7 @@ const text = ref('')
 // Compared by content: callers often pass inline objects, which are new on
 // every parent render and would otherwise force a reload each time.
 const searchSource = computed(() =>
-  JSON.stringify([props.doctype, props.filters, props.grouping]),
+  JSON.stringify([props.doctype, props.filters, props.groups]),
 )
 
 // One watcher, so a field sends one search when it mounts instead of one per
@@ -171,8 +172,8 @@ watchDebounced(
   { debounce: 300, immediate: true },
 )
 
-// `filters` is only mergeable with `grouping.filters` when it is a plain
-// object; an array or a JSON string is left alone and grouping is skipped.
+// `filters` is only mergeable with a section's `filters` when it is a plain
+// object; an array or a JSON string is left alone and the list stays flat.
 function objectFilters() {
   const filters = props.filters
   if (Array.isArray(filters)) return filters.length ? null : {}
@@ -180,12 +181,15 @@ function objectFilters() {
   return filters || {}
 }
 
+const matchingGroup = computed(() => props.groups?.[0])
+const otherGroup = computed(() => props.groups?.[1])
+
 const isGrouped = computed(() =>
   Boolean(
-    props.grouping?.filters &&
-      props.grouping?.label &&
-      props.grouping?.otherLabel &&
-      objectFilters(),
+    props.groups?.length === 2 &&
+    matchingGroup.value.filters &&
+    !otherGroup.value.filters &&
+    objectFilters(),
   ),
 )
 
@@ -222,8 +226,8 @@ const options = createResource({
   },
 })
 
-// Holds the `grouping.filters` matches; `options` then holds everything else.
-// Not cached: the key can't include the grouping value, so links grouped by
+// Holds the first section's matches; `options` then holds everything else.
+// Not cached: the key can't include the sections, so links grouped by
 // different organizations would share one resource and show each other's data.
 const groupedOptions = createResource({
   url: 'frappe.desk.search.search_link',
@@ -251,8 +255,8 @@ const autocompleteOptions = computed(() => {
   }
 
   return [
-    { group: props.grouping.label, items: matching },
-    { group: props.grouping.otherLabel, items: others },
+    { group: matchingGroup.value.label, items: matching },
+    { group: otherGroup.value.label, items: others },
   ].filter((group) => group.items.length)
 })
 
@@ -290,7 +294,7 @@ function reload(val, force = false) {
   }
 
   const baseFilters = objectFilters()
-  const groupFilters = props.grouping.filters
+  const groupFilters = matchingGroup.value.filters
 
   // `!=` is null-safe in frappe (it wraps the column in ifnull), so
   // records with the field unset land in this group rather than nowhere.

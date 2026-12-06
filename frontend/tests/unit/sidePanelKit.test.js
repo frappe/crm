@@ -421,10 +421,19 @@ describe('every fieldtype on the side panel', () => {
     expect(rest('data').textContent).toContain('Text')
     expect(rest('currency').textContent).toContain('$')
     expect(rest('rating').querySelectorAll('svg').length).toBeGreaterThan(0)
-    // the User picker stays drawn: its avatar, then the name in the picker's input
-    expect(
-      row('owner_user').querySelector('[data-slot="input"], input').value,
-    ).toBe('Jane Sales')
+    // a User rests on the user's avatar, with the availability dot, and full name
+    expect(rest('owner_user').textContent).toContain('Jane Sales')
+    expect(rest('owner_user').querySelector('.bg-green-500')).toBeTruthy()
+    expect(rest('owner_user').querySelector('input')).toBeNull()
+  })
+
+  it("opens the User picker from the row's rest view", async () => {
+    await openAll()
+    rest('owner_user').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    const input = row('owner_user').querySelector('[data-slot="input"], input')
+    expect(input.value).toBe('Jane Sales')
+    expect(input.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('keeps Read Only read-only, and edits Autocomplete in its picker', async () => {
@@ -469,38 +478,76 @@ describe('every fieldtype on the side panel', () => {
     expect(host.textContent).toContain('Literal {{ note }}')
   })
 
-  it("draws a script's Dropdown in place", async () => {
+  it("rests a script's Dropdown on its primary value and opens its list on a click", async () => {
     const record = await openAll()
     record.document.fieldPropertyOverrides.data = {
       fieldtype: 'Dropdown',
-      options: [{ name: 'a', value: 'a@x.com', selected: true }],
+      options: [
+        { name: 'a', value: 'a@x.com', selected: true },
+        { name: 'b', value: 'b@x.com', selected: false },
+      ],
     }
     record.document.doc.data = 'a@x.com'
     await settle()
-    expect(
-      host.querySelector('[data-fieldname="data"] .dropdown-button')
-        .textContent,
-    ).toContain('a@x.com')
+    expect(rest('data').textContent).toContain('a@x.com')
+    expect(rest('data').querySelector('.lucide-chevron-down')).toBeTruthy()
+    expect(rest('data').querySelector('.dropdown-button')).toBeNull()
+    rest('data').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    expect(row('data').querySelector('.dropdown-button').textContent).toContain(
+      'a@x.com',
+    )
+    // the list opens with the click, not on a second one
+    expect(document.body.textContent).toContain('b@x.com')
+    expect(document.body.textContent).toContain('Create New')
   })
 })
 
 describe("Deal's contact on the side panel", () => {
-  it("keeps the organization's contacts first, as before the kit", async () => {
-    const contact = {
-      fieldname: 'contact',
-      fieldtype: 'Link',
-      options: 'Contact',
-      label: 'Contact',
-    }
+  const contact = {
+    fieldname: 'contact',
+    fieldtype: 'Link',
+    options: 'Contact',
+    label: 'Contact',
+  }
+
+  // the organization's contacts, else everyone
+  function searchContacts(method, params) {
+    if (method !== 'frappe.desk.search.search_link') return null
+    const ann = { value: 'ann', label: 'Ann Lee' }
+    return params.filters?.company_name
+      ? [ann]
+      : [ann, { value: 'bob', label: 'Bob Ray' }]
+  }
+
+  async function openContact(organization) {
+    call.mockImplementation(async (...args) => searchContacts(...args))
     const record = await openPanel(null, [contact], {}, 'CRM Deal')
-    record.document.doc.organization = 'Acme'
+    record.document.doc.organization = organization
     await settle()
-    const field = row('contact').querySelector('.grouped-link')
-    expect(field).toBeTruthy()
-    field.querySelector('button').click()
+    rest('contact').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await settle()
-    expect(document.body.textContent).toContain('Contacts at Acme')
-    expect(document.body.textContent).toContain('Other contacts')
-    expect(document.body.textContent).toContain('Ann Lee')
+    return document.body.textContent
+  }
+
+  it("lists the organization's contacts first, through the kit's Link sections", async () => {
+    const list = await openContact('Acme')
+    expect(call).toHaveBeenCalledWith(
+      'frappe.desk.search.search_link',
+      expect.objectContaining({ filters: { company_name: 'Acme' } }),
+    )
+    expect(list).toContain('Contacts at Acme')
+    expect(list).toContain('Other contacts')
+    // Ann is at Acme, so she shows in the first section only
+    expect(list.indexOf('Ann Lee')).toBeLessThan(list.indexOf('Other contacts'))
+    expect(list.indexOf('Other contacts')).toBeLessThan(list.indexOf('Bob Ray'))
+    expect(list.match(/Ann Lee/g)).toHaveLength(1)
+  })
+
+  it('lists every contact in one list when the deal has no organization', async () => {
+    const list = await openContact('')
+    expect(list).toContain('Bob Ray')
+    expect(list).not.toContain('Contacts at')
+    expect(list).not.toContain('Other contacts')
   })
 })

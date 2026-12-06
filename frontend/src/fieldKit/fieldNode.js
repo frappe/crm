@@ -1,6 +1,6 @@
 import { defaultTransport } from '@framework/ui/FileUpload'
 import { mapField } from '@framework/ui/FormLayout'
-import { parseLinkFilters } from '@/utils/fieldTransforms'
+import { linkGroupsOf, parseLinkFilters } from '@/utils/fieldTransforms'
 
 const CHOICE_FIELDTYPES = ['Select', 'Autocomplete']
 const ATTACH_FIELDTYPES = ['Attach', 'Attach Image']
@@ -10,12 +10,12 @@ const ATTACH_FIELDTYPES = ['Attach', 'Attach Image']
  * kit's field node. The caller has already decided `read_only` and `reqd`,
  * `depends_on` included. A Link to User becomes CRM's `User` fieldtype, a
  * script's `filters` (kept as `link_filters`) are resolved against `doc` (and a
- * grid row's `parent`), and
- * an upload is attached to `record`.
+ * grid row's `parent`), a Link gets the sections `doc` (of `doctype`) gives it,
+ * such as a Deal's contact, and an upload is attached to `record`.
  */
 export function toFieldNode(
   field,
-  { doc = {}, parent, childMetas = {}, users = [], record },
+  { doc = {}, doctype, parent, childMetas = {}, users = [], record },
 ) {
   const node = mapField(
     { ...field, filters: undefined, link_filters: undefined },
@@ -26,6 +26,7 @@ export function toFieldNode(
     readOnly: Boolean(field.read_only) || field.fieldtype === 'Read Only',
     reqd: Boolean(field.reqd),
     filters: parseLinkFilters(field.link_filters, { doc, parent }) || undefined,
+    groups: linkGroupsOf(field, doc, doctype),
   })
   if (CHOICE_FIELDTYPES.includes(field.fieldtype)) setChoices(node, field)
   if (isUserLink(field)) setUserPicker(node, users)

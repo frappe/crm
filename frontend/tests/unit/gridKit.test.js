@@ -344,6 +344,16 @@ async function openGrid(source, tables = ['rows'], doctype) {
   return record
 }
 
+// the contact cell's Link searches as it takes focus: one search per section
+async function contactSearches() {
+  call.mockClear()
+  cell('c1', 'contact').querySelector('input').focus()
+  await settle()
+  return call.mock.calls
+    .filter(([method]) => method === 'frappe.desk.search.search_link')
+    .map(([, params]) => params.filters ?? {})
+}
+
 async function settle() {
   for (let i = 0; i < 4; i++) await nextTick()
   await new Promise((resolve) => setTimeout(resolve))
@@ -595,9 +605,24 @@ describe('every fieldtype in a grid cell', () => {
     expect(button('Button', cell('e1', 'button'))).toBeTruthy()
   })
 
-  it("keeps a Deal's contact column on CRM's grouped Link", async () => {
+  it("searches a Deal's contact column by section: its organization's contacts, then the rest", async () => {
     await openGrid(null, ['contacts'], 'CRM Deal')
-    expect(cell('c1', 'contact').querySelector('.grouped-link')).toBeTruthy()
+    const searches = await contactSearches()
+    expect(searches).toContainEqual({ company_name: 'Acme' })
+    expect(searches.some((filters) => !filters.company_name)).toBe(true)
+  })
+
+  it("searches a Deal's contacts in one list when it has no organization", async () => {
+    const record = await openGrid(null, ['contacts'], 'CRM Deal')
+    record.document.doc.organization = ''
+    try {
+      await settle()
+      const searches = await contactSearches()
+      expect(searches.length).toBeGreaterThan(0)
+      expect(searches.every((filters) => !filters.company_name)).toBe(true)
+    } finally {
+      record.document.doc.organization = 'Acme'
+    }
   })
 })
 
