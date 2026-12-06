@@ -280,6 +280,8 @@ vi.mock('@/stores/meta', () => ({
 }))
 
 const { Button } = await import('frappe-ui')
+// the kit's Text Editor loads its editor on first draw; loaded here, no load outlives the file
+await import('../../../../frappe/ui/src/components/Fields/TextEditorInput.vue')
 const { useDocument } = await import('@/data/document')
 const FieldLayout = (await import('@/components/FieldLayout/FieldLayout.vue'))
   .default
