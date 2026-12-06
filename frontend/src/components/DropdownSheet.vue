@@ -70,7 +70,6 @@
             />
           </button>
         </section>
-        <slot v-if="!submenu" name="footer" />
       </div>
     </BottomSheet>
   </template>

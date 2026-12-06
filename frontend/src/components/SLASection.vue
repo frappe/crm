@@ -11,38 +11,30 @@
         />
       </Tooltip>
     </div>
-    <div :class="[rowClass, 'max-sm:min-h-[60px]']">
+    <div :class="rowClass">
       <div :class="labelClass">{{ __('Status') }}</div>
-      <DropdownSheet :options="statusOptions" :title="__('Status')">
-        <template #default="{ open }">
-          <Button
-            class="form-control bg-surface-base hover:bg-surface-base max-sm:-mr-2"
-            :label="data.communication_status"
-            :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
-          />
-        </template>
-        <template #footer>
-          <p class="px-3 pt-3 text-p-base text-ink-gray-5">
-            {{ automaticHint }}
-          </p>
-        </template>
-      </DropdownSheet>
-    </div>
-    <div v-if="source" :class="rowClass">
-      <div :class="labelClass">{{ __('Set by') }}</div>
-      <Tooltip
-        :text="`${source.label} · ${formatDate(data.communication_status_set_on)}`"
-      >
-        <div class="flex min-w-0 items-center gap-2 text-ink-gray-8">
-          <span
-            :class="source.icon"
-            class="size-4 shrink-0 text-ink-gray-5"
-            aria-hidden="true"
-          />
-          <span class="truncate">{{ source.label }}</span>
-          <span v-if="isPhone" class="shrink-0 text-ink-gray-5">
-            · {{ prettyDate(data.communication_status_set_on, true) }}
-          </span>
+      <Tooltip :text="sourceText" :disabled="isPhone">
+        <div class="flex">
+          <DropdownSheet :options="statusOptions" :title="__('Status')">
+            <template #default="{ open }">
+              <Button
+                class="form-control bg-surface-base hover:bg-surface-base max-sm:-mr-2"
+                :label="data.communication_status"
+                :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+              >
+                <template v-if="source" #prefix>
+                  <SourceMark :source="source" />
+                </template>
+              </Button>
+            </template>
+            <template v-if="source" #header>
+              <SourceLine
+                :source="source"
+                :text="sourceText"
+                class="px-3 pb-2"
+              />
+            </template>
+          </DropdownSheet>
         </div>
       </Tooltip>
     </div>
@@ -50,9 +42,10 @@
 </template>
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
 import { isPhone } from '@/composables/phone'
 import { Tooltip } from 'frappe-ui'
-import { timeAgo, formatDate, formatTime, prettyDate } from '@/utils'
+import { timeAgo, formatDate, formatTime } from '@/utils'
 import { describeStatusSource } from '@/utils/statusSource'
 import { statusesStore } from '@/stores/statuses'
 import { usersStore } from '@/stores/users'
@@ -69,7 +62,23 @@ const { capture } = useTelemetry()
 const rowClass =
   'flex items-center gap-2 text-base max-sm:min-h-[52px] max-sm:justify-between sm:min-h-9'
 const labelClass = 'shrink-0 text-ink-gray-5 sm:w-[106px] sm:text-sm'
-const automaticHint = __('Email, WhatsApp and calls set this.')
+
+/** A person's avatar when they set the status by hand, else the channel's icon. */
+const SourceMark = (props) =>
+  props.source.user
+    ? h(UserAvatar, { user: props.source.user, size: 'xs', hideStatus: true })
+    : h('span', {
+        class: [props.source.icon, 'size-4 shrink-0 text-ink-gray-5'],
+        'aria-hidden': 'true',
+      })
+SourceMark.props = ['source']
+
+const SourceLine = (props) =>
+  h('div', { class: 'flex items-center gap-2 text-p-base text-ink-gray-6' }, [
+    h(SourceMark, { source: props.source }),
+    h('span', { class: 'truncate' }, props.text),
+  ])
+SourceLine.props = ['source', 'text']
 
 const responseType = computed(() => {
   const { first_responded_on, last_responded_on, sla_status } = data.value
@@ -107,53 +116,60 @@ const badge = computed(() => {
   return { label: __(label), tooltip: __(tooltip), color }
 })
 
-const statusOptions = computed(() => [
-  {
-    group: __('Set by hand'),
-    options: (communicationStatuses.data || []).map((status) => ({
-      label: status.name,
-      selected: status.name === data.value.communication_status,
-      slots: {
-        suffix: ({ selected }) =>
-          selected &&
-          h('span', {
-            class: 'lucide-check size-4 shrink-0 text-ink-gray-7',
-            'aria-hidden': 'true',
-          }),
-      },
-      onClick: () => {
-        capture('sla_status_change')
-        emit('updateField', 'communication_status', status.name)
-      },
-    })),
-  },
-  {
-    group: 'hint',
-    hideLabel: true,
-    options: [
-      {
-        label: automaticHint,
-        disabled: true,
-        condition: () => !isPhone.value,
-        slots: {
-          item: () =>
-            h(
-              'div',
-              { class: 'px-2 py-1.5 text-p-base text-ink-gray-5' },
-              automaticHint,
-            ),
-        },
-      },
-    ],
-  },
-])
-
 const source = computed(() => {
-  const user = data.value.communication_status_set_by
-  return describeStatusSource(
-    data.value.communication_status_source,
-    user ? getUser(user).full_name : '',
+  const { communication_status_source, communication_status_set_by } =
+    data.value
+  const described = describeStatusSource(
+    communication_status_source,
+    communication_status_set_by
+      ? getUser(communication_status_set_by).full_name
+      : '',
   )
+  if (!described) return null
+  const byHand = communication_status_source === 'Manual'
+  return { ...described, user: byHand ? communication_status_set_by : null }
+})
+
+const sourceText = computed(() => {
+  if (!source.value) return ''
+  const at = formatDate(data.value.communication_status_set_on, 'MMM D, h:mm A')
+  return `${source.value.label} · ${at}`
+})
+
+const statusOptions = computed(() => {
+  const statuses = (communicationStatuses.data || []).map((status) => ({
+    label: status.name,
+    selected: status.name === data.value.communication_status,
+    slots: {
+      suffix: ({ selected }) =>
+        selected &&
+        h('span', {
+          class: 'lucide-check size-4 shrink-0 text-ink-gray-7',
+          'aria-hidden': 'true',
+        }),
+    },
+    onClick: () => {
+      capture('sla_status_change')
+      emit('updateField', 'communication_status', status.name)
+    },
+  }))
+  if (!source.value || isPhone.value) return statuses
+  const sourceItem = {
+    label: sourceText.value,
+    disabled: true,
+    slots: {
+      item: () =>
+        h(SourceLine, {
+          source: source.value,
+          text: sourceText.value,
+          class: 'px-2 py-1.5',
+        }),
+    },
+  }
+  return [
+    { group: 'source', hideLabel: true, options: [sourceItem] },
+    { group: 'status', hideLabel: true, options: statuses },
+  ]
 })
 </script>
 
