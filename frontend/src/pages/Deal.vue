@@ -126,6 +126,7 @@
               <Link
                 value=""
                 doctype="Contact"
+                :groups="dealContactGroups(doc.organization)"
                 :onCreate="
                   (value, close) => {
                     _contact = {
@@ -259,6 +260,7 @@ import AssignTo from '@/components/AssignTo.vue'
 import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import ContactModal from '@/components/Modals/ContactModal.vue'
 import Link from '@/components/Controls/Link.vue'
+import { dealContactGroups } from '@/utils/fieldTransforms'
 import ContactList from '@/components/Contacts/ContactList.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import SLASection from '@/components/SLASection.vue'

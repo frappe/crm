@@ -5,6 +5,7 @@
     :model-value="value"
     :doctype="doctype"
     :filters="filters"
+    :link-query="query"
     :label="attrs.label ? __(attrs.label) : ''"
     :placeholder="attrs.placeholder"
     :sheet-title="sheetTitle"
@@ -37,7 +38,7 @@
       ref="autocomplete"
       :button-id="controlId"
       v-model="value"
-      :options="options.data"
+      :options="autocompleteOptions"
       :size="attrs.size || 'sm'"
       :variant="props.variant"
       :placeholder="attrs.placeholder"
@@ -109,10 +110,21 @@ import { useAttrs, computed, ref, useId } from 'vue'
 const props = defineProps({
   doctype: { type: String, required: true },
   filters: { type: [Array, Object, String], default: () => [] },
+  /** A whitelisted link query to search with instead of the doctype's own search. */
+  query: { type: String, default: '' },
   modelValue: { type: String, default: '' },
   hideMe: { type: Boolean, default: false },
   variant: { type: String, default: 'subtle' },
   required: { type: Boolean, default: false },
+  /**
+   * Split the dropdown into two labelled sections instead of filtering options
+   * out, in the field kit's Link `groups` shape: the ones matching the first
+   * section's `filters`, then everything else (a section with no `filters`).
+   * `[{ label: '...', filters: { company_name: 'Frappe' } }, { label: '...' }]`
+   * Only these two sections, alongside object (or empty) `filters`; any other
+   * shape shows one flat list.
+   */
+  groups: { type: Array, default: null },
   /** The phone sheet's heading, for a field whose label sits outside it. */
   sheetTitle: { type: String, default: '' },
 })
@@ -146,7 +158,7 @@ const text = ref('')
 // Compared by content: callers often pass inline objects, which are new on
 // every parent render and would otherwise force a reload each time.
 const searchSource = computed(() =>
-  JSON.stringify([props.doctype, props.filters]),
+  JSON.stringify([props.doctype, props.filters, props.groups]),
 )
 
 // One watcher, so a field sends one search when it mounts instead of one per
@@ -161,20 +173,45 @@ watchDebounced(
   { debounce: 300, immediate: true },
 )
 
+// `filters` is only mergeable with a section's `filters` when it is a plain
+// object; an array or a JSON string is left alone and the list stays flat.
+function objectFilters() {
+  const filters = props.filters
+  if (Array.isArray(filters)) return filters.length ? null : {}
+  if (typeof filters === 'string') return null
+  return filters || {}
+}
+
+const matchingGroup = computed(() => props.groups?.[0])
+const otherGroup = computed(() => props.groups?.[1])
+
+const isGrouped = computed(() => {
+  if (props.groups?.length !== 2 || otherGroup.value.filters) return false
+  return Boolean(matchingGroup.value.filters && objectFilters())
+})
+
+function toOptions(data) {
+  return data.map((option) => {
+    return {
+      label: option.label || option.value,
+      value: option.value,
+      description: stripHtml(option.description),
+    }
+  })
+}
+
 const options = createResource({
   url: 'frappe.desk.search.search_link',
-  cache: [props.doctype, text.value, props.hideMe, props.filters],
+  cache: [props.doctype, text.value, props.hideMe, props.filters, props.query],
   // GET so the browser can reuse a search for the 60s the endpoint allows
   method: 'GET',
   params: searchParams(text.value, props.filters),
   transform: (data) => {
-    let allData = data.map((option) => {
-      return {
-        label: option.label || option.value,
-        value: option.value,
-        description: stripHtml(option.description),
-      }
-    })
+    let allData = toOptions(data)
+    // When grouped this resource only holds the second group, so retaining the
+    // selection here would file it under the wrong label; see autocompleteOptions.
+    if (isGrouped.value) return allData
+
     retainSelectedOption(allData)
     if (!props.hideMe && props.doctype == 'User') {
       allData.unshift({
@@ -184,6 +221,40 @@ const options = createResource({
     }
     return allData
   },
+})
+
+// Holds the first section's matches; `options` then holds everything else.
+// Not cached: the key can't include the sections, so links grouped by
+// different organizations would share one resource and show each other's data.
+const groupedOptions = createResource({
+  url: 'frappe.desk.search.search_link',
+  method: 'GET',
+  params: searchParams(text.value, props.filters),
+  transform: toOptions,
+})
+
+const autocompleteOptions = computed(() => {
+  if (!isGrouped.value) return options.data
+
+  let matching = groupedOptions.data || []
+  const others = options.data || []
+
+  // retainSelectedOption's job for the grouped case: a selection that the
+  // current search text filters out stays visible instead of looking cleared.
+  // Neither group claims it, so it goes to the top of the first one.
+  const selected = selectedOption.value
+  if (
+    selected &&
+    !matching.some((option) => option.value === selected.value) &&
+    !others.some((option) => option.value === selected.value)
+  ) {
+    matching = [selected, ...matching]
+  }
+
+  return [
+    { group: matchingGroup.value.label, items: matching },
+    { group: otherGroup.value.label, items: others },
+  ].filter((group) => group.items.length)
 })
 
 function stripHtml(html) {
@@ -213,19 +284,50 @@ function reload(val, force = false) {
   )
     return
 
-  options.update({ params: searchParams(val, props.filters) })
+  if (!isGrouped.value) {
+    options.update({ params: searchParams(val, props.filters) })
+    options.reload()
+    return
+  }
+
+  const baseFilters = objectFilters()
+  const groupFilters = matchingGroup.value.filters
+
+  // `!=` is null-safe in frappe (it wraps the column in ifnull), so
+  // records with the field unset land in this group rather than nowhere.
+  options.update({
+    params: searchParams(val, {
+      ...baseFilters,
+      ...negateFilters(groupFilters),
+    }),
+  })
   options.reload()
+
+  groupedOptions.update({
+    params: searchParams(val, { ...baseFilters, ...groupFilters }),
+  })
+  groupedOptions.reload()
 }
 
 // A GET request sends every param as text, so filters go as JSON; without
 // this an object filter would arrive as "[object Object]".
 function searchParams(txt, filters) {
   const params = { txt, doctype: props.doctype }
+  if (props.query) params.query = props.query
   if (filters) {
     params.filters =
       typeof filters === 'string' ? filters : JSON.stringify(filters)
   }
   return params
+}
+
+function negateFilters(filters) {
+  return Object.fromEntries(
+    Object.entries(filters).map(([fieldname, value]) => [
+      fieldname,
+      ['!=', value],
+    ]),
+  )
 }
 
 function pickFromSheet(val) {

@@ -1,7 +1,6 @@
 <!-- A grid cell with what CRM decides per row: a script's `table.column` and
      `table.column:row` properties, the Link filters (a script's, else the DocField's) read
-     against the row, a fetched value that reads once
-     its Link is set, and CRM's control where the kit has none (a Deal's grouped contact). -->
+     against the row, and a fetched value that reads once its Link is set. -->
 <template>
   <span v-if="cell.hidden" class="w-full" />
   <ReadOnlyField
@@ -12,7 +11,7 @@
     :row="row"
   />
   <component
-    :is="control ?? getFieldComponent(cell.fieldtype)"
+    :is="getFieldComponent(cell.fieldtype)"
     v-else
     v-bind="$attrs"
     class="w-full"
@@ -46,8 +45,6 @@ const props = defineProps({
   fetchFrom: { type: String, default: null },
   /** The table reads (or edits rows in its dialog): no row's property lifts it. */
   locked: { type: Boolean, default: false },
-  /** The control to draw; the registry's for the fieldtype when absent. */
-  control: { type: [Object, Function], default: null },
 })
 
 const parentDoc = inject(ParentDocKey, null)

@@ -1,5 +1,5 @@
 <!-- CRM's Dropdown fieldtype: one primary of several values, such as a contact's
-     emails. Its items save and delete themselves, so the field emits no value. -->
+     emails. Its items save and delete themselves, so the field sets no value. -->
 <template>
   <PrimaryDropdown v-if="panel" v-bind="dropdown" />
   <div v-else class="space-y-1.5">
@@ -13,10 +13,10 @@
 <script setup>
 import PrimaryDropdown from '@/components/PrimaryDropdown.vue'
 import { FormLabel } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
-// its items save themselves, so it never emits a value; declared so the row's listeners do not fall through
-defineEmits(['update:modelValue', 'change'])
+// its items save themselves, so it never sets a value
+const emit = defineEmits(['update:modelValue', 'change'])
 
 const props = defineProps({
   field: { type: Object, required: true },
@@ -25,9 +25,11 @@ const props = defineProps({
   validate: { type: Function, default: null },
   create: { type: Function, default: null },
   itemPlaceholder: { type: String, default: '' },
-  // the panel row's own props; the dropdown draws its own box
+  // the panel row's own props; the dropdown draws its own box, and the row its error
   panel: { type: Boolean, default: false },
   errorId: { type: String, default: undefined },
+  error: { type: [String, Array], default: undefined },
+  openPicker: { type: Boolean, default: false },
 })
 
 const dropdown = computed(() => ({
@@ -38,5 +40,13 @@ const dropdown = computed(() => ({
   validate: props.validate,
   onCreate: props.create,
   label: props.field.label,
+  defaultOpen: props.openPicker,
 }))
+
+// a new primary is saved and the record reloaded: like a pick, it closes the panel row, whose
+// cancel would otherwise put the old value back; the commit is dropped as the record has it
+watch(
+  () => props.modelValue,
+  (value) => props.panel && emit('change', value),
+)
 </script>

@@ -155,6 +155,7 @@
           field.fieldtype == 'Link' ? field.options : data[field.options]
         "
         :filters="field.filters"
+        :groups="field.groups"
         :placeholder="getPlaceholder(field)"
         :sheetTitle="__(field.label)"
         :disabled="Boolean(field.disabled)"
@@ -450,6 +451,7 @@ import { getLinkedRecordRoute } from '@/utils/doctypeRoutes'
 import {
   parseLinkFilters,
   applyStateFieldOptions,
+  linkGroupsOf,
 } from '@/utils/fieldTransforms'
 import { isFetchedFromLink } from '@/utils/fetchFrom'
 import { usersStore } from '@/stores/users'
@@ -659,6 +661,8 @@ const field = computed(() => {
       }
     }
   }
+
+  field = { ...field, groups: linkGroupsOf(field, data.value, doctype) }
 
   const read_only_via_depends_on = evaluateDependsOnValue(
     field.read_only_depends_on,

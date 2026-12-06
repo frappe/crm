@@ -1,22 +1,11 @@
 import { markRaw } from 'vue'
 import { applyColumnPatches } from '@framework/ui/FormLayout'
-import { applyContactOrganizationGrouping } from '@/utils/fieldTransforms'
 import { toFieldNode } from './fieldNode'
+import { isGridColumn } from './editorFieldTypes'
 import { buttonOf, rowOverrides, toFormLayout } from './formLayout'
 import GridCell from './GridCell.vue'
 import { rowAddressKey } from './rowEdits'
 import { scriptColumnPatches } from './scriptPatch'
-import GroupedLinkField from './GroupedLinkField.vue'
-
-// the fieldtypes CRM's column editor does not offer as columns
-const NOT_COLUMNS = [
-  'Section Break',
-  'Column Break',
-  'Tab Break',
-  'Table',
-  'Table MultiSelect',
-  'Image',
-]
 
 /**
  * A Table field's node as CRM's grid draws it. The columns are the ones the user
@@ -37,12 +26,11 @@ export function toTableNode(node, context) {
   const columns = gridColumns(context.childFields, context.gridView).map(
     (field) => columnNode(field, table, { ...context, locked }),
   )
-  // `editableGrid` is for the kit's row-click dialog (frappe/crm#3881); until then the cells read
+  // with `editableGrid` off the kit's cells read and a row click opens the row dialog
   const patched = applyColumnPatches(
     { ...node, childFields: columns, editableGrid: context.editable },
     scriptColumnPatches(context.overrides, table),
   )
-  if (!context.editable) patched.childFields = patched.childFields.map(reads)
   // set after the column patches, so a row's own properties win over its column's; the
   // dialog hands the row as it opened, and its layout reads the live row as it changes
   if (context.rowTabs)
@@ -56,9 +44,7 @@ export function toTableNode(node, context) {
 
 /** The child fields a grid shows: the user's pick with its widths, else the in-list-view ones. */
 export function gridColumns(fields = [], gridView = []) {
-  const offered = fields.filter(
-    (field) => !field.hidden && !NOT_COLUMNS.includes(field.fieldtype),
-  )
+  const offered = fields.filter((field) => !field.hidden && isGridColumn(field))
   if (gridView?.length)
     return gridView
       .map(({ fieldname, columns }) => {
@@ -70,11 +56,11 @@ export function gridColumns(fields = [], gridView = []) {
   return listed.length ? listed : offered
 }
 
-// a Link's own filters are read per row, in its cell
+// a Link's own filters are read per row, in its cell; its sections come from the record
 function columnNode(field, table, context) {
   const node = toFieldNode(
     { ...field, link_filters: undefined },
-    { users: context.users },
+    { doc: context.doc, doctype: context.doctype, users: context.users },
   )
   if (field.fieldtype === 'Button')
     node.ui = buttonOf(field, { onButton: context.runButton })
@@ -99,17 +85,6 @@ function cellOf(field, table, context) {
       rowOverrides(context.overrides, table, row?.name)[field.fieldname]
   if (field.link_filters) cell.linkFilters = field.link_filters
   if (field.fetch_from) cell.fetchFrom = field.fetch_from
-  const grouped = applyContactOrganizationGrouping(
-    field,
-    context.doc,
-    context.doctype,
-  )
-  if (grouped.grouping)
-    Object.assign(cell, {
-      control: markRaw(GroupedLinkField),
-      grouping: grouped.grouping,
-      panel: true,
-    })
   return Object.keys(cell).length ? { ...cell, locked: context.locked } : null
 }
 
@@ -118,10 +93,6 @@ function liveRow(doc, table, opened) {
   return (
     (doc?.[table] || []).find((row) => rowAddressKey(row) === key) || opened
   )
-}
-
-function reads(column) {
-  return { ...column, override: { ...column.override, readOnly: true } }
 }
 
 // a row in its dialog: its column's and its own script properties, its record as parent

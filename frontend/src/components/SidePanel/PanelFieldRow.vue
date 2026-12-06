@@ -1,5 +1,6 @@
 <!-- One field of CRM's side panel, drawn through the field kit: a Button or HTML field across
-     the panel, CRM's User, Dropdown and grouped Link in place, any other field in the kit's row. -->
+     the panel, any other field in the kit's row. A User row rests on the user's avatar with
+     its availability dot, a Dropdown row on its primary value. -->
 <template>
   <div v-if="field.fieldtype === 'Button'" class="field">
     <ButtonControl
@@ -18,12 +19,6 @@
       :field="node"
     />
   </div>
-  <InPlaceRow v-else-if="IN_PLACE.includes(node.fieldtype)" :field="node" />
-  <InPlaceRow
-    v-else-if="field.grouping"
-    :field="node"
-    :component="GroupedLinkField"
-  />
   <SidePanelFieldRow
     v-else
     class="side-panel-row"
@@ -32,7 +27,40 @@
     :summaryOpensDetails="summaryOpensDetails"
     suppressMailto
     @expand="emit('expand', field)"
-  />
+  >
+    <template v-if="node.fieldtype === 'User'" #rest="{ value, placeholder }">
+      <span
+        class="flex min-w-0 flex-1 items-center gap-1.5 text-base leading-7"
+      >
+        <template v-if="value">
+          <UserAvatar class="shrink-0" :user="value" size="xs" />
+          <span class="truncate text-ink-gray-8">
+            {{ getUser(value).full_name }}
+          </span>
+        </template>
+        <span v-else class="truncate text-ink-gray-4">{{ placeholder }}</span>
+      </span>
+    </template>
+    <template
+      v-else-if="node.fieldtype === 'Dropdown'"
+      #rest="{ value, placeholder }"
+    >
+      <span
+        class="flex min-w-0 flex-1 items-center gap-1.5 text-base leading-7"
+      >
+        <span
+          class="truncate"
+          :class="value ? 'text-ink-gray-8' : 'text-ink-gray-4'"
+        >
+          {{ value || placeholder }}
+        </span>
+        <span
+          class="lucide-chevron-down ms-auto size-4 shrink-0 text-ink-gray-5 opacity-0 group-hover/field:opacity-100"
+          aria-hidden="true"
+        />
+      </span>
+    </template>
+  </SidePanelFieldRow>
 </template>
 
 <script setup>
@@ -40,8 +68,8 @@ import ButtonControl, {
   getButtonTheme,
   getButtonVariant,
 } from '@/components/Controls/ButtonControl.vue'
-import InPlaceRow from '@/components/SidePanel/InPlaceRow.vue'
-import GroupedLinkField from '@/fieldKit/GroupedLinkField.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
+import { usersStore } from '@/stores/users'
 import { SidePanelFieldRow } from '@framework/ui'
 import { provideScriptLinks } from '@/fieldKit/scriptLinks'
 import { getFieldComponent } from '@framework/ui/FormLayout'
@@ -57,7 +85,7 @@ const props = defineProps({
 
 const emit = defineEmits(['expand', 'button'])
 
-const IN_PLACE = ['User', 'Dropdown']
+const { getUser } = usersStore()
 
 provideScriptLinks(() => props.field)
 </script>

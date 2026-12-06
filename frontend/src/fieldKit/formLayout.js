@@ -6,14 +6,10 @@ import {
   getButtonVariant,
 } from '@/components/Controls/ButtonControl.vue'
 import { isFetchedFromLink } from '@/utils/fetchFrom'
-import {
-  applyContactOrganizationGrouping,
-  applyStateFieldOptions,
-} from '@/utils/fieldTransforms'
+import { applyStateFieldOptions } from '@/utils/fieldTransforms'
 import { toFieldNode } from './fieldNode'
 import { hasScriptLinks } from './scriptLinks'
 import { shownField } from './shownField'
-import GroupedLinkField from './GroupedLinkField.vue'
 import ScriptedField from './ScriptedField.vue'
 import TableField from './TableField.vue'
 import UserField from './UserField.vue'
@@ -103,16 +99,7 @@ function controlOf(field, node, context) {
   if (field.fieldtype === 'Button') return buttonOf(field, context)
   if (field.fieldtype === 'Table') return tableOf(context)
   if (field.fieldtype === 'HTML') return htmlOf(field, context)
-  const grouped = applyContactOrganizationGrouping(
-    field,
-    context.doc,
-    context.doctype,
-  )
-  const control = grouped.grouping
-    ? GroupedLinkField
-    : node.fieldtype === 'User'
-      ? UserField
-      : null
+  const control = node.fieldtype === 'User' ? UserField : null
   // a read-only field keeps the kit's read view, which a control of CRM's would replace
   const enriched =
     !node.readOnly && Boolean(context.enriched?.has(field.fieldname))
@@ -126,7 +113,6 @@ function controlOf(field, node, context) {
       control: control && markRaw(control),
       links: { create, link, edit },
       enriched,
-      ...(grouped.grouping ? { grouping: grouped.grouping } : {}),
     },
   }
 }
