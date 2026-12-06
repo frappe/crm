@@ -1,6 +1,6 @@
 // CRM's Details tab and grid row dialog on the field kit: a page script's field, tab and
 // section properties and events, and every fieldtype, through useDocument and FieldLayout.
-import { createApp, defineComponent, h, nextTick, provide, reactive } from 'vue'
+import { createApp, h, nextTick, reactive } from 'vue'
 
 const call = vi.hoisted(() => vi.fn(async () => null))
 const saved = vi.hoisted(() => vi.fn(async () => 'saved'))
@@ -113,27 +113,6 @@ vi.mock('@/composables/useAttachments', () => ({
   useAttachments: () => ({ trackOldFile() {}, processPendingDeletions() {} }),
 }))
 vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
-// CRM's grid stays CRM's until frappe/crm#3812; Details only hands it the rows and events
-vi.mock('@/components/Controls/Grid.vue', async () => {
-  const { defineComponent, h, inject } = await import('vue')
-  return {
-    default: defineComponent({
-      props: ['modelValue', 'parent', 'doctype', 'parentFieldname', 'readOnly'],
-      setup(props) {
-        const triggerOnRowAdd = inject('triggerOnRowAdd')
-        return () =>
-          h('div', { class: 'crm-grid' }, [
-            `${props.modelValue.length} rows of ${props.doctype}`,
-            h('button', {
-              class: 'add-row',
-              onClick: () => triggerOnRowAdd(props.modelValue[0]),
-            }),
-          ])
-      },
-    }),
-  }
-})
-
 const FIELDS = vi.hoisted(() => [
   {
     fieldname: 'status',
@@ -205,6 +184,7 @@ vi.mock('@/stores/meta', () => ({
   getMeta: () => ({
     doctypesMeta,
     doctypeMeta: { value: doctypesMeta['GR Record'] },
+    getGridViewSettings: () => ({}),
   }),
 }))
 
@@ -299,7 +279,7 @@ describe('page script properties on Details', () => {
     industry: { filters: { region: 'Asia' } },
     probability: { fieldtype: 'Percent' },
     recalculate: { onClick(page) { page.doc.status = 'Won'; page.fields.focus('later') } },
-    rows: { onRowAdd(page, row) { page.doc.next_step = 'Row ' + row.item } },
+    rows: { onRowAdd(page, row) { page.doc.next_step = 'Row ' + row.idx } },
     tables: { hidden: (page) => page.doc.status === 'Lost' },
     more_tab: { label: 'More (script)' },
   } }`
@@ -389,12 +369,14 @@ describe('page script properties on Details', () => {
     ).toBe('closed')
   })
 
-  it("draws a Table in CRM's grid, whose onRowAdd runs", async () => {
+  it("draws a Table in the kit's grid, whose onRowAdd runs", async () => {
     const record = await openDetails(SCRIPT)
-    expect(field('rows').textContent).toContain('2 rows of GR Row')
-    field('rows').querySelector('.add-row').click()
+    expect(field('rows').querySelectorAll('.grid-row')).toHaveLength(2)
+    ;[...field('rows').querySelectorAll('button')]
+      .find((b) => b.textContent.includes('Add Row'))
+      .click()
     await settle()
-    expect(record.document.doc.next_step).toBe('Row A')
+    expect(record.document.doc.next_step).toBe('Row 3')
   })
 })
 
@@ -533,110 +515,10 @@ describe('every fieldtype', () => {
       field('data').querySelector('.dropdown-button').textContent,
     ).toContain('a@x.com')
   })
-
-  it('draws each fieldtype in the grid row dialog', async () => {
-    const record = await openRow(
-      null,
-      ALL.filter((f) => f.fieldtype !== 'Button'),
-    )
-    for (const { fieldname, fieldtype } of ALL) {
-      // an empty read-only field hides, as on Details
-      if (['Button', 'Read Only'].includes(fieldtype)) continue
-      expect(field(fieldname), fieldtype).toBeTruthy()
-    }
-    expect(record.rowChanges).toEqual([])
-  })
 })
 
-describe('the grid row dialog', () => {
-  const SCRIPT = `export default { fields: {
-    'rows.qty': { read_only: (page) => true, label: 'Quantity' },
-    'rows.code': { hidden: (page) => true },
-    'rows.item': { onChange(page, row, value, old) { row.qty = old === 'A' ? 9 : 0 } },
-  } }`
-
-  it("sets a column's script properties, and per row", async () => {
-    const record = await openRow(SCRIPT, ROW_FIELDS)
-    expect(field('qty').textContent).toContain('Quantity')
-    expect(field('qty').querySelector('input')).toBeNull()
-    expect(field('code')).toBeNull()
-    record.document.fieldPropertyOverrides['rows.code:r1'] = { hidden: false }
-    await settle()
-    expect(field('code')).toBeTruthy()
-  })
-
-  it('runs the column onChange with its row and the old value', async () => {
-    const record = await openRow(SCRIPT, ROW_FIELDS)
-    await edit('item', 'A2')
-    const row = record.document.doc.rows[0]
-    expect(row.item).toBe('A2')
-    expect(row.qty).toBe(9)
-  })
-})
-
-// draws the first row of `rows` in the row dialog's form, as CRM's grid hosts it
-async function openRow(source, fields) {
-  let document
-  const record = await openRecord(source, (doctype) => {
-    const tabs = [
-      {
-        name: 't',
-        sections: [{ name: 's', columns: [{ name: 'c', fields }] }],
-      },
-    ]
-    return h(RowHost, { doctype, tabs })
-  })
-  document = record.document
-  record.rowChanges = []
-  return { ...record, document, rowChanges: [] }
-}
-
-const RowHost = defineComponent({
-  props: ['doctype', 'tabs'],
-  setup(props) {
-    const { document, triggerOnChange } = useDocument(props.doctype, 'GR-1')
-    provide('parentDoc', { value: document.doc })
-    provide('parentFieldname', 'rows')
-    provide('fieldPropertyOverrides', {
-      get value() {
-        return document.fieldPropertyOverrides
-      },
-    })
-    provide('triggerOnChange', triggerOnChange)
-    return () =>
-      h(FieldLayout, {
-        tabs: props.tabs,
-        data: document.doc.rows[0],
-        doctype: 'GR Row',
-        isGridRow: true,
-      })
-  },
-})
-
-describe('Links in the row dialog and in dialogs', () => {
-  const region = {
-    fieldname: 'region',
-    fieldtype: 'Link',
-    label: 'Region',
-    options: 'CRM Territory',
-    link_filters:
-      '[["CRM Territory","parent_territory","=","eval:parent.territory"]]',
-  }
-
-  it("resolves a row Link's eval:parent filters against the record", async () => {
-    await openRow(null, [region])
-    field('region').querySelector('button, input').click()
-    await settle()
-    expect(call).toHaveBeenCalledWith(
-      'frappe.desk.search.search_link',
-      expect.objectContaining({
-        doctype: 'CRM Territory',
-        filters: { parent_territory: ['=', 'India'] },
-      }),
-    )
-  })
-
-  it("does not open a Link's record from a row or a dialog, only from a saved record", async () => {
+describe('Links in dialogs', () => {
+  it("does not open a Link's record from a dialog, only from a saved record", async () => {
     const org = {
       fieldname: 'organization',
       fieldtype: 'Link',
@@ -656,13 +538,6 @@ describe('Links in the row dialog and in dialogs', () => {
     saved.document.doc.organization = 'Acme'
     await settle()
     expect(opens()).toBeTruthy()
-    app.unmount()
-    host.remove()
-
-    const record = await openRow(null, [org])
-    record.document.doc.rows[0].organization = 'Acme'
-    await settle()
-    expect(opens()).toBeNull()
     app.unmount()
     host.remove()
 

@@ -56,10 +56,10 @@
         <FieldActionPhone :field="field" :value="data[field.fieldname]" />
       </template>
     </FormControl>
-    <Grid
+    <GridCardsPhone
       v-else-if="field.fieldtype === 'Table'"
       v-model="data[field.fieldname]"
-      v-model:parent="data"
+      :parentDoc="data"
       :doctype="field.options"
       :parentDoctype="doctype"
       :parentFieldname="field.fieldname"
@@ -431,7 +431,7 @@ import TaskPriorityIcon from '@/components/Icons/TaskPriorityIcon.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import TableMultiselectInput from '@/components/Controls/TableMultiselectInput.vue'
 import Link from '@/components/Controls/Link.vue'
-import Grid from '@/components/Controls/Grid.vue'
+import GridCardsPhone from '@/components/Controls/GridCardsPhone.vue'
 import PrimaryDropdown from '@/components/PrimaryDropdown.vue'
 import SheetPicker from '@/components/Controls/SheetPicker.vue'
 import DatePickerSheet from '@/components/Controls/DatePickerSheet.vue'
@@ -575,7 +575,7 @@ if (standaloneContext) {
   parentDoc = inject('parentDoc')
 }
 
-// For grid rows: inject overrides provided by Grid.vue
+// For grid rows: inject overrides provided by GridCardsPhone
 const injectedOverrides = inject(
   'fieldPropertyOverrides',
   computed(() => ({})),

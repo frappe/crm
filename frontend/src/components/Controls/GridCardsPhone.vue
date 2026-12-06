@@ -1,4 +1,6 @@
-<!-- A child table on a phone: one card per row with its grid columns; a tap opens the row's editor sheet. -->
+<!-- A child table on a phone: one card per row with its grid columns; a tap opens the row's
+     editor sheet. Phone forms keep CRM's own fields (PhoneFieldLayout) until the phone layouts
+     move to the field kit. -->
 <template>
   <div class="flex flex-col gap-2 text-base">
     <div v-if="label" class="flex items-center gap-2 text-sm text-ink-gray-5">
@@ -65,15 +67,15 @@
 
 <script setup>
 import GridRowModal from '@/components/Controls/GridRowModal.vue'
+import { gridColumns } from '@/fieldKit/gridTable'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
+import { mapField, newRowValues } from '@framework/ui/FormLayout'
 import { dayjs } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { computed, inject, provide, ref, toRef } from 'vue'
 
 const props = defineProps({
   label: { type: String, default: '' },
-  /** The grid's columns; the first one names each card. */
-  columns: { type: Array, default: () => [] },
   doctype: { type: String, required: true },
   parentDoctype: { type: String, required: true },
   parentFieldname: { type: String, required: true },
@@ -81,19 +83,37 @@ const props = defineProps({
   readOnly: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['add', 'delete'])
-
 const rows = defineModel({ type: Array, default: () => [] })
 
-const { getFormattedCurrency, getFormattedFloat, getFormattedPercent } =
-  getMeta(props.doctype)
+const {
+  doctypesMeta,
+  getGridViewSettings,
+  getFormattedCurrency,
+  getFormattedFloat,
+  getFormattedPercent,
+} = getMeta(props.doctype)
 const { getUser } = usersStore()
+const triggerOnRowAdd = inject('triggerOnRowAdd', () => {})
+const triggerOnRowRemove = inject('triggerOnRowRemove', () => {})
+
+// the row sheet's fields (Field.vue) read their record and the table's state from here
+provide('parentDoc', toRef(props, 'parentDoc'))
+provide(
+  'gridReadOnly',
+  computed(() => props.readOnly),
+)
+
+const childFields = computed(() => doctypesMeta[props.doctype]?.fields || [])
+// the first column names each card
+const columns = computed(() =>
+  gridColumns(childFields.value, getGridViewSettings(props.parentDoctype)),
+)
 
 const NO_TEXT = ['Button', 'HTML', 'Text Editor', 'Geolocation', 'Attach Image']
 
 const editing = ref(null)
 const fields = computed(() =>
-  props.columns.filter((field) => !NO_TEXT.includes(field.fieldtype)),
+  columns.value.filter((field) => !NO_TEXT.includes(field.fieldtype)),
 )
 
 function getText(field, row) {
@@ -112,20 +132,38 @@ function getText(field, row) {
       return dayjs(value).format('D MMM YYYY')
     case 'Datetime':
       return dayjs(value).format('D MMM YYYY, h:mm a')
+    case 'Link':
     case 'User':
-      return getUser(value)?.full_name || value
+      return field.options === 'User'
+        ? getUser(value)?.full_name || value
+        : String(value)
     default:
       return String(value)
   }
 }
 
+// a new row is a row as CRM makes one (see the scripts' addRow)
 function addRow() {
-  emit('add')
+  const row = {
+    ...newRowValues(childFields.value.map((field) => mapField(field, {}))),
+    name: Math.random().toString(36).slice(2, 12),
+    __islocal: true,
+    idx: rows.value.length + 1,
+    doctype: props.doctype,
+    parentfield: props.parentFieldname,
+    parenttype: props.parentDoctype,
+  }
+  rows.value = [...rows.value, row]
   editing.value = rows.value.length - 1
+  triggerOnRowAdd(rows.value[editing.value])
 }
 
 function deleteRow() {
-  emit('delete', rows.value[editing.value])
+  const removed = rows.value[editing.value]
+  const left = rows.value.filter((row) => row !== removed)
+  left.forEach((row, index) => (row.idx = index + 1))
+  rows.value = left
   editing.value = null
+  triggerOnRowRemove(new Set([removed.name]), left, [removed])
 }
 </script>
