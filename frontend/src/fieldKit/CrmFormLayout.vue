@@ -1,5 +1,5 @@
-<!-- CRM Fields Layout tabs drawn through the field kit's FormLayout, for Details, a form
-     in a dialog or a grid row. Its source (see formSource.js) says whose record it is and
+<!-- CRM Fields Layout tabs drawn through the field kit's FormLayout, for Details or a form
+     in a dialog. Its source (see formSource.js) says whose record it is and
      where its events go. -->
 <template>
   <div ref="root" class="min-w-0">
@@ -35,7 +35,6 @@ const props = defineProps({
   data: { type: Object, default: () => ({}) },
   doctype: { type: String, default: '' },
   docname: { type: String, default: '' },
-  isGridRow: { type: Boolean, default: false },
   preview: { type: Boolean, default: false },
   context: { type: Object, default: null },
   flat: { type: Boolean, default: false },
@@ -53,15 +52,18 @@ const FLAT = [
 
 const source = useFormSource(props)
 const { document } = source
+const { doctypesMeta } = getMeta(props.doctype)
 const { formDoc } = provideFieldKit({
   document,
   titles: source.titles,
   onChange: source.onChange,
+  onRowAdd: source.onRowAdd,
+  onRowRemove: source.onRowRemove,
+  tableOf: (fieldname) =>
+    doctypesMeta[props.doctype]?.fields?.find((f) => f.fieldname === fieldname),
 })
-// a Link opens its record only from a saved record's form: leaving a dialog or a row would drop its edits
-if (!source.record || props.isGridRow) provide(RecordLinkKey, null)
-
-const { doctypesMeta } = getMeta(props.doctype)
+// a Link opens its record only from a saved record's form: leaving a dialog would drop its edits
+if (!source.record) provide(RecordLinkKey, null)
 const { users } = usersStore()
 
 const layout = computed(() => {
@@ -72,17 +74,13 @@ const layout = computed(() => {
     preview: props.preview,
     overrides,
     containerOverrides: overrides,
-    parent: source.parent?.value,
-    lockedFields: source.readOnly?.()
-      ? { has: () => true }
-      : document.lockedFields,
+    lockedFields: document.lockedFields,
     fieldHtml: document.fieldHtmlMap,
     enriched: source.enriched?.value,
     childMetas: childMetasOf(layoutFields(props.tabs), doctypesMeta),
     users: users.data?.crmUsers?.map((user) => user.name) || [],
     record: source.record,
     onButton: source.onButton,
-    gridEvents: source.gridEvents,
   })
 })
 

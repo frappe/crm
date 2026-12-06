@@ -35,8 +35,9 @@ export function toFieldNode(
   return node
 }
 
+// the meta store's getFields turns a Link to User into `User` in its cached meta
 export function isUserLink(field) {
-  return field.fieldtype === 'Link' && field.options === 'User'
+  return ['Link', 'User'].includes(field.fieldtype) && field.options === 'User'
 }
 
 /** The child doctypes' fields a Table or Table MultiSelect field needs, from CRM's loaded metas. */
@@ -49,15 +50,19 @@ export function childMetasOf(fields, doctypesMeta) {
   return metas
 }
 
-// a script may set the choices as a list of values or of { label, value }
 function setChoices(node, field) {
-  if (!Array.isArray(field.options)) return
-  node.choices = field.options.map((option) =>
+  if (Array.isArray(field.options))
+    Object.assign(node, choicesOf(field.options))
+}
+
+/** A script's choices, a list of values or of `{ label, value }`, as the kit's `choices` and `options`. */
+export function choicesOf(options) {
+  const choices = options.map((option) =>
     typeof option === 'object'
       ? { label: String(option.label ?? option.value), value: option.value }
       : { label: String(option), value: option },
   )
-  node.options = node.choices.map((choice) => choice.value).join('\n')
+  return { choices, options: choices.map((choice) => choice.value).join('\n') }
 }
 
 // only CRM's users, as everywhere CRM picks a user; System Users only unless the

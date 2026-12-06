@@ -131,21 +131,27 @@ function controlOf(field, node, context) {
   }
 }
 
-function buttonOf(field, context) {
+export function buttonOf(field, context) {
   return {
     props: {
       theme: getButtonTheme(field.button_color),
       variant: getButtonVariant(field.button_color),
       iconLeft: field.icon ? () => h(Icon, { icon: field.icon }) : undefined,
     },
-    on: { click: () => context.onButton?.(field) },
+    // a grid cell's click passes its row
+    on: { click: (_event, row) => context.onButton?.(field, row) },
   }
 }
 
 function tableOf(context) {
   return {
     component: markRaw(TableField),
-    props: { parentDoctype: context.doctype, events: context.gridEvents },
+    props: {
+      parentDoctype: context.doctype,
+      overrides: context.overrides,
+      users: context.users,
+      runButton: context.onButton,
+    },
   }
 }
 
