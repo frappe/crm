@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 from frappe.desk.form.activity import get_author_info
-from frappe.utils import format_datetime, format_duration, get_datetime, now_datetime
+from frappe.utils import format_datetime, format_duration, get_datetime, get_user_date_format, now_datetime
 
 from crm.api.record import get_activities
 from crm.fcrm.doctype.crm_call_log.crm_call_log import parse_call_log
@@ -160,18 +160,36 @@ def get_sla_rows(doc, since=None) -> list[dict]:
 	"""
 	if not (doc.get("sla") and doc.get("sla_creation")) or not doc.has_permlevel_access_to("sla_status"):
 		return []
-	rows = [get_sla_started_row(doc), *get_sla_response_rows(doc), *get_sla_overdue_rows(doc)]
+	rows = [
+		get_sla_started_row(doc),
+		*get_sla_response_rows(doc),
+		*get_sla_reply_due_rows(doc),
+		*get_sla_overdue_rows(doc),
+	]
 	return [sla_row(doc, **row) for row in rows if not since or row["at"] >= get_datetime(since)]
 
 
 def get_sla_started_row(doc) -> dict:
 	due = get_first_response_due(doc)
 	text = (
-		_("{0} started, first response due by {1}").format(doc.sla, format_datetime(due))
+		_("{0} started, first response due by {1}").format(doc.sla, format_due(due))
 		if due
 		else _("{0} started").format(doc.sla)
 	)
-	return {"event": "started", "at": get_datetime(doc.sla_creation), "text": text, "due": due}
+	# with no response yet, the UI shows the time left to an open deadline
+	responded_on = doc.first_responded_on and get_datetime(doc.first_responded_on)
+	return {
+		"event": "started",
+		"at": get_datetime(doc.sla_creation),
+		"text": text,
+		"due": due,
+		"responded_on": responded_on,
+	}
+
+
+def format_due(due) -> str:
+	"""The deadline in the user's date format, to the minute."""
+	return format_datetime(due, get_user_date_format().replace("mm", "MM") + " HH:mm")
 
 
 def get_first_response_due(doc):
@@ -226,6 +244,25 @@ def get_sla_response_rows(doc) -> list[dict]:
 	return rows
 
 
+def get_sla_reply_due_rows(doc) -> list[dict]:
+	"""A row at an open rolling deadline while the customer waits; once it passes, the overdue row takes its place."""
+	due = doc.response_by and get_datetime(doc.response_by)
+	if not due or due < now_datetime() or not doc.first_responded_on or not is_waiting_on_reply(doc, due):
+		return []
+	text = _("Customer waiting for a reply, due by {0}").format(format_due(due))
+	return [{"event": "reply_due", "at": due, "text": text, "due": due}]
+
+
+def is_waiting_on_reply(doc, due) -> bool:
+	"""On a rolling SLA, the customer wrote after the last response and waits for a reply due at `due`."""
+	return bool(
+		doc.get("rolling_responses")
+		and doc.sla_status in ("Rolling Response Due", "Failed")
+		and doc.last_responded_on
+		and get_datetime(doc.last_responded_on) < due
+	)
+
+
 def get_sla_overdue_rows(doc) -> list[dict]:
 	"""A row at the deadline when it passed with no response; rolling SLAs wait on the latest customer message."""
 	due = doc.response_by and get_datetime(doc.response_by)
@@ -233,12 +270,7 @@ def get_sla_overdue_rows(doc) -> list[dict]:
 		return []
 	if not doc.first_responded_on:
 		text = _("First response deadline passed")
-	elif (
-		doc.get("rolling_responses")
-		and doc.sla_status in ("Rolling Response Due", "Failed")
-		and doc.last_responded_on
-		and get_datetime(doc.last_responded_on) < due
-	):
+	elif is_waiting_on_reply(doc, due):
 		text = _("Response deadline passed")
 	else:
 		return []

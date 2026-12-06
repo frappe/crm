@@ -186,7 +186,11 @@
             />
             <RecordTimeline
               v-else
+              :doctype="doctype"
+              :name="name"
+              :timelineRows="document.timelineRows"
               :activities="getTabActivities(tab)"
+              :allActivities="sortedActivities"
               :loading="timeline.loading"
               :paginate="tab.value === 'activity' ? paginate : null"
               :tab="tab.value"
@@ -334,6 +338,7 @@ import {
   getPanelQuickActions,
   getPrintViewUrl,
   getRecordTabs,
+  getTabActivities as getRecordTabActivities,
   getRecordTitle,
   getStatusBadge,
   groupConnections,
@@ -624,8 +629,7 @@ const statusBadge = computed(() =>
 )
 
 function getTabActivities(tab) {
-  if (!tab.type) return sortedActivities.value
-  return sortedActivities.value.filter((row) => row.type === tab.type)
+  return getRecordTabActivities(sortedActivities.value, tab)
 }
 
 // The document does not reload itself (see useDocument's checkModified):

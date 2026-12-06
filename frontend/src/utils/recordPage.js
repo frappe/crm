@@ -131,10 +131,10 @@ export function hasEmail(meta) {
 /**
  * The record page's tabs. Details leads on a desktop, where Activity also
  * holds the comments; a phone opens Details as a sheet and keeps its Comments
- * tab. Emails only for a doctype that takes email; Tasks and Notes only when
- * the doctype's controller adds those rows to its timeline; Connections only
- * when records that open in CRM link here and the side panel has no
- * Connections section.
+ * tab. Emails only for a doctype that takes email; Calls, Tasks and Notes
+ * only when the doctype's controller adds those rows to its timeline
+ * (Activity leaves tasks out); Connections only when records that open in
+ * CRM link here and the side panel has no Connections section.
  */
 export function getRecordTabs({
   meta,
@@ -151,7 +151,12 @@ export function getRecordTabs({
   }
   return [
     !isPhone && details,
-    { value: 'activity', label: 'Activity', iconLeft: 'lucide-activity' },
+    {
+      value: 'activity',
+      label: 'Activity',
+      iconLeft: 'lucide-activity',
+      hiddenTypes: ['task'],
+    },
     hasEmail(meta) && {
       value: 'emails',
       label: 'Emails',
@@ -165,6 +170,12 @@ export function getRecordTabs({
       type: 'comment',
     },
     isPhone && details,
+    has('call') && {
+      value: 'calls',
+      label: 'Calls',
+      iconLeft: 'lucide-phone',
+      type: 'call',
+    },
     has('task') && {
       value: 'tasks',
       label: 'Tasks',
@@ -189,6 +200,16 @@ export function getRecordTabs({
         iconLeft: 'lucide-link',
       },
   ].filter(Boolean)
+}
+
+/**
+ * The rows a timeline tab shows: those of its `type`, else all but its
+ * `hiddenTypes` (Activity leaves tasks to the Tasks tab).
+ */
+export function getTabActivities(activities, tab) {
+  if (tab.type) return activities.filter((row) => row.type === tab.type)
+  const hidden = tab.hiddenTypes || []
+  return activities.filter((row) => !hidden.includes(row.type))
 }
 
 /**

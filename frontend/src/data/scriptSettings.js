@@ -5,6 +5,8 @@
 
 const emptyList = () => []
 const isList = (value) => Array.isArray(value)
+const isObject = (value) =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
 const header = { store: 'actions', initial: emptyList, check: isList }
 // v16 scripts assign their own list to `this.actions`; a store of its own keeps
@@ -33,6 +35,11 @@ const SETTINGS = {
       store: 'panelSectionOrder',
       initial: emptyList,
       check: isList,
+    },
+    timelineRows: {
+      store: 'timelineRows',
+      initial: () => ({}),
+      check: isObject,
     },
   },
   List: {

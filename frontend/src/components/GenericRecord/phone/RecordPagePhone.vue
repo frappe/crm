@@ -44,6 +44,7 @@
         :timeline="timeline"
         :paginate="paginate"
         :getTabActivities="getTabActivities"
+        :timelineRows="document.timelineRows"
         :connections="connections"
         :attachmentsVersion="attachmentsVersion"
         :getScriptProps="getScriptProps"

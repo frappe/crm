@@ -29,7 +29,7 @@ describe('built-in tab names in the page script schema', () => {
         fields: [{ fieldname: 'email', options: 'Email' }],
         email_append_to: 1,
       },
-      activities: [{ type: 'task' }, { type: 'note' }],
+      activities: [{ type: 'call' }, { type: 'task' }, { type: 'note' }],
       connections: [{ doctype: 'CRM Deal' }],
     }
     const drawn = [false, true].flatMap((isPhone) =>
