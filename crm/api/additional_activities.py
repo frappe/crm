@@ -160,7 +160,12 @@ def get_sla_rows(doc, since=None) -> list[dict]:
 	"""
 	if not (doc.get("sla") and doc.get("sla_creation")) or not doc.has_permlevel_access_to("sla_status"):
 		return []
-	rows = [get_sla_started_row(doc), *get_sla_response_rows(doc), *get_sla_overdue_rows(doc)]
+	rows = [
+		get_sla_started_row(doc),
+		*get_sla_response_rows(doc),
+		*get_sla_reply_due_rows(doc),
+		*get_sla_overdue_rows(doc),
+	]
 	return [sla_row(doc, **row) for row in rows if not since or row["at"] >= get_datetime(since)]
 
 
@@ -239,6 +244,25 @@ def get_sla_response_rows(doc) -> list[dict]:
 	return rows
 
 
+def get_sla_reply_due_rows(doc) -> list[dict]:
+	"""A row at an open rolling deadline while the customer waits; once it passes, the overdue row takes its place."""
+	due = doc.response_by and get_datetime(doc.response_by)
+	if not due or due < now_datetime() or not doc.first_responded_on or not is_waiting_on_reply(doc, due):
+		return []
+	text = _("Customer waiting for a reply, due by {0}").format(format_due(due))
+	return [{"event": "reply_due", "at": due, "text": text, "due": due}]
+
+
+def is_waiting_on_reply(doc, due) -> bool:
+	"""On a rolling SLA, the customer wrote after the last response and waits for a reply due at `due`."""
+	return bool(
+		doc.get("rolling_responses")
+		and doc.sla_status in ("Rolling Response Due", "Failed")
+		and doc.last_responded_on
+		and get_datetime(doc.last_responded_on) < due
+	)
+
+
 def get_sla_overdue_rows(doc) -> list[dict]:
 	"""A row at the deadline when it passed with no response; rolling SLAs wait on the latest customer message."""
 	due = doc.response_by and get_datetime(doc.response_by)
@@ -246,12 +270,7 @@ def get_sla_overdue_rows(doc) -> list[dict]:
 		return []
 	if not doc.first_responded_on:
 		text = _("First response deadline passed")
-	elif (
-		doc.get("rolling_responses")
-		and doc.sla_status in ("Rolling Response Due", "Failed")
-		and doc.last_responded_on
-		and get_datetime(doc.last_responded_on) < due
-	):
+	elif is_waiting_on_reply(doc, due):
 		text = _("Response deadline passed")
 	else:
 		return []

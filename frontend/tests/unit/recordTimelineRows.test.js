@@ -179,6 +179,16 @@ describe('getSlaBadge', () => {
     })
   })
 
+  it('shows the time left to an open rolling reply deadline', () => {
+    const sla = { event: 'reply_due', due: '2026-12-06 12:45:00' }
+    expect(getSlaBadge(sla, now)).toEqual({
+      label: 'Reply due in 45m',
+      theme: 'amber',
+    })
+    const passed = { event: 'reply_due', due: '2026-12-06 11:45:00' }
+    expect(getSlaBadge(passed, now)).toBeNull()
+  })
+
   it('shows nothing once answered, past the deadline, or without one', () => {
     const due = '2026-12-06 13:40:00'
     const answered = { event: 'started', due, responded_on: '2026-12-06 11:00' }
