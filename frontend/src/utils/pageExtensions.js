@@ -81,6 +81,11 @@ export function toLinkedListTab(tab, component, docname) {
  * after them. An item needs a `name` and a `component`, or a `linkedList`
  * (as a tab's), drawn by `linkedListComponent` for record `docname`. An item
  * whose `condition` is not met drops the section of its name.
+ *
+ * On a phone a section with a `component` is a tab, unless it sets
+ * `phone: 'glance'`: then it is a row under the record's card, drawn by its
+ * `glance` component (with the same props; a button in it stops the click),
+ * and a tap opens `component` in a sheet headed `title` (else `label`).
  */
 export function mergePanelSections(
   sections = [],

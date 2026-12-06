@@ -71,11 +71,17 @@
             v-bind="getScriptProps(current, 'tab')"
             @linked="emit('created')"
           />
-          <component
-            :is="current.component"
+          <!-- a side panel section's component expects the panel's padding -->
+          <div
             v-else-if="current.component"
-            v-bind="getScriptProps(current, 'tab')"
-          />
+            class="flex flex-1 flex-col"
+            :class="{ 'px-4 py-3': current.panelSection }"
+          >
+            <component
+              :is="current.component"
+              v-bind="getScriptProps(current, 'tab')"
+            />
+          </div>
           <AttachmentsTab
             v-else-if="current.value === 'attachments'"
             :key="attachmentsVersion"

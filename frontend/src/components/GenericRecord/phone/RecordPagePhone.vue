@@ -1,4 +1,4 @@
-<!-- The generic record page at phone width: back and status in the header, the record's card with its people pills and a script's header components in one row under it, the record's tabs, and its quick actions at the foot. -->
+<!-- The generic record page at phone width: back and status in the header, the record's card with its people pills and a script's header components in one row under it, its glance rows, the record's tabs, and its quick actions at the foot. -->
 <template>
   <RecordHeaderPhone :doctype="doctype">
     <template #status>
@@ -34,6 +34,10 @@
           @reload="emit('reload')"
         />
       </div>
+      <GlanceRowsPhone
+        :sections="glanceSections"
+        :getScriptProps="getScriptProps"
+      />
       <div v-if="!areTabsReady" class="h-11 border-y border-outline-gray-1" />
       <RecordTabsPhone
         v-else
@@ -80,7 +84,6 @@
     :doctype="doctype"
     :name="name"
     :panelSections="panelSections"
-    :getScriptProps="getScriptProps"
     :isUnsaved="isUnsaved"
     :unsavedCount="unsavedCount"
     :saving="document.save.loading"
@@ -100,6 +103,7 @@ import DiscardSaveBar from '@/components/DiscardSaveBar.vue'
 import PullToRefresh from '@/components/PullToRefresh.vue'
 import ComposerSheetPhone from '@/components/GenericRecord/phone/ComposerSheetPhone.vue'
 import DetailsSheetPhone from '@/components/GenericRecord/phone/DetailsSheetPhone.vue'
+import GlanceRowsPhone from '@/components/GenericRecord/phone/GlanceRowsPhone.vue'
 import QuickActionsPhone from '@/components/GenericRecord/phone/QuickActionsPhone.vue'
 import RecordCardPhone from '@/components/GenericRecord/phone/RecordCardPhone.vue'
 import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
@@ -124,7 +128,10 @@ const props = defineProps({
   tabs: { type: Array, required: true },
   /** False until the record's scripts ran: the tab row waits for their tabs. */
   areTabsReady: { type: Boolean, default: true },
+  /** The side panel's field sections, for the Details sheet. */
   panelSections: { type: Array, default: () => [] },
+  /** The panel sections drawn as glance rows under the card (splitPhoneSections). */
+  glanceSections: { type: Array, default: () => [] },
   lockReason: { type: String, default: null },
   canEmail: { type: Boolean, default: false },
   canDuplicate: { type: Boolean, default: false },

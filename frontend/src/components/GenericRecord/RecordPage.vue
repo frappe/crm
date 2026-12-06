@@ -90,6 +90,7 @@
     :tabs="tabs"
     :areTabsReady="areTabsReady"
     :panelSections="panelSections"
+    :glanceSections="phoneSections.glances"
     :lockReason="lockReason"
     :canEmail="hasEmail(meta)"
     :canDuplicate="Boolean(permissions.data?.permissions?.create)"
@@ -340,7 +341,7 @@ import {
   groupConnections,
   hasEmail,
 } from '@/utils/recordPage'
-import { getDuplicateValues } from '@/utils/recordPagePhone'
+import { getDuplicateValues, splitPhoneSections } from '@/utils/recordPagePhone'
 import { applyStatusChange } from '@/utils/recordStatus'
 import {
   Badge,
@@ -469,6 +470,20 @@ const sortedActivities = computed(() =>
     (a.timestamp || '').localeCompare(b.timestamp || ''),
   ),
 )
+// A phone's side panel sections: field sections go in its Details sheet, the
+// others under the card or in tabs (splitPhoneSections); a script's
+// linkedList sections are tabs (getPanelLinkedListTabs).
+const panelSections = computed(() =>
+  orderByName(
+    mergePanelSections(
+      sections.data || [],
+      (document.panelSections || []).filter((s) => !s?.linkedList),
+    ),
+    document.panelSectionOrder,
+  ),
+)
+const phoneSections = computed(() => splitPhoneSections(panelSections.value))
+
 // the page's tabs with the scripts' tabs and tab order applied
 const tabs = computed(() => {
   const builtIn = getRecordTabs({
@@ -478,9 +493,13 @@ const tabs = computed(() => {
     isPhone: isPhone.value,
     hasConnectionsSection: hasConnectionsSection.value,
   }).map((tab) => ({ ...tab, name: tab.label }))
-  // a phone has no side panel, so its linkedList sections are tabs
+  // a phone has no side panel: its linkedList sections, and its sections
+  // with a component that are not glance rows, are tabs
   const panelTabs = isPhone.value
-    ? getPanelLinkedListTabs(document.panelSections, document.tabs)
+    ? [
+        ...getPanelLinkedListTabs(document.panelSections, document.tabs),
+        ...phoneSections.value.tabs,
+      ]
     : []
   const scriptTabs = [...(document.tabs || []), ...panelTabs].map((tab) =>
     toLinkedListTab(tab, LinkedListTab, name),
@@ -546,13 +565,6 @@ const statuses = computed(() =>
   document.statuses?.length ? document.statuses : document._statuses || [],
 )
 const recordStatus = useRecordStatus(meta, statuses)
-// a phone shows a script's linkedList sections as tabs instead
-const panelSections = computed(() =>
-  mergePanelSections(
-    sections.data || [],
-    (document.panelSections || []).filter((s) => !s?.linkedList),
-  ),
-)
 // a desktop shows fields only from a saved Side Panel layout; a phone's
 // Details sheet still leads with the default ones. Connections comes first
 // unless a script's panelSectionOrder moves it.
