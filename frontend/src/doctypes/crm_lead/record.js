@@ -7,6 +7,7 @@ import NextStepGlance from '@/components/FollowUp/NextStepGlance.vue'
 import NextStepSection from '@/components/FollowUp/NextStepSection.vue'
 import ConvertToDealModal from '@/components/Modals/ConvertToDealModal.vue'
 import ConvertToDealSheet from '@/components/Modals/ConvertToDealSheet.vue'
+import EventModal from '@/components/Modals/EventModal.vue'
 import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
 import { askLostReason } from '@/composables/lostReason'
 import { callEnabled } from '@/composables/telephony'
@@ -110,7 +111,8 @@ export class CRMLead {
     }
   }
 
-  // after Email, as Contact's Call; Follow up draws its own popover on a desktop
+  // after Email, as Contact's Call; Follow up draws its own popover on a desktop.
+  // Schedule event opens the form the Events tab's rows open.
   getQuickActions() {
     return [
       {
@@ -134,6 +136,17 @@ export class CRMLead {
         component: markRaw(FollowUpQuickAction),
         props: { title: computed(() => this.getFollowUpTitle()) },
         run: () => this.followUp(),
+      },
+      {
+        key: 'scheduleEvent',
+        // one line in a phone's foot bar
+        label: this.isPhone.value ? 'Schedule' : 'Schedule event',
+        icon: 'lucide-calendar-plus',
+        run: () =>
+          showComponentDialog(EventModal, {
+            doctype: 'CRM Lead',
+            docname: this.doc.name,
+          }),
       },
     ]
   }

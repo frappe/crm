@@ -41,6 +41,9 @@ vi.mock('@/components/Activities/whatsAppTab', () => ({
 vi.mock('@/components/Activities/EventsTab.vue', () => ({
   default: { name: 'Activities/EventsTab.vue' },
 }))
+vi.mock('@/components/Modals/EventModal.vue', () => ({
+  default: { name: 'Modals/EventModal.vue' },
+}))
 vi.mock('@/components/FollowUp/FollowUpQuickAction.vue', () => ({
   default: { name: 'FollowUp/FollowUpQuickAction.vue' },
 }))
@@ -191,15 +194,36 @@ describe('CRM Lead record script', () => {
         .quickActions.filter((action) => action.condition?.() ?? true)
         .map((action) => action.key)
 
-    expect(shown({})).toEqual(['followUp'])
+    expect(shown({})).toEqual(['followUp', 'scheduleEvent'])
     expect(shown({ mobile_no: '+91 1', website: 'a.in' })).toEqual([
       'call',
       'website',
       'followUp',
+      'scheduleEvent',
     ])
     callEnabled.value = false
-    expect(shown({ mobile_no: '+91 1' })).toEqual(['followUp'])
+    expect(shown({ mobile_no: '+91 1' })).toEqual(['followUp', 'scheduleEvent'])
     callEnabled.value = true
+  })
+
+  it("schedules an event in the Events tab's form, linked to the lead", () => {
+    const schedule = rendered(record()).quickActions.find(
+      (action) => action.key === 'scheduleEvent',
+    )
+    expect(schedule).toMatchObject({
+      label: 'Schedule event',
+      icon: 'lucide-calendar-plus',
+    })
+    schedule.run()
+    expect(showComponentDialog).toHaveBeenLastCalledWith(
+      { name: 'Modals/EventModal.vue' },
+      { doctype: 'CRM Lead', docname: 'LEAD-1' },
+    )
+
+    const phone = rendered(record({}, { isPhone: true }))
+    expect(
+      phone.quickActions.find((action) => action.key === 'scheduleEvent').label,
+    ).toBe('Schedule')
   })
 
   it('opens on Activity, with Events and WhatsApp tabs', () => {
