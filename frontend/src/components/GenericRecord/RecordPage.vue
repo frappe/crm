@@ -57,6 +57,12 @@
         part="primary"
         @changed="document.reload()"
       />
+      <!-- a script's main action ends the header -->
+      <PrimaryAction
+        v-for="action in primaryButtons"
+        :key="action.name || action.label"
+        :action="action"
+      />
     </template>
     <template v-else-if="state === 'loading'" #right-header>
       <Skeleton class="h-7 w-7 rounded" />
@@ -97,6 +103,7 @@
     :canDelete="canDelete"
     :headerActions="headerButtons"
     :headerComponents="headerComponents"
+    :primaryActions="primaryButtons"
     :getScriptProps="getScriptProps"
     :timeline="timeline"
     :paginate="paginate"
@@ -285,6 +292,7 @@ import ConnectionsSection from '@/components/GenericRecord/connections/Connectio
 import LinkedListActions from '@/components/GenericRecord/LinkedListActions.vue'
 import LinkedListPanel from '@/components/GenericRecord/LinkedListPanel.vue'
 import LinkedListTab from '@/components/GenericRecord/LinkedListTab.vue'
+import PrimaryAction from '@/components/GenericRecord/PrimaryAction.vue'
 import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
 import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
 import RecordPagePhone from '@/components/GenericRecord/phone/RecordPagePhone.vue'
@@ -580,12 +588,14 @@ function getScriptProps(item, key) {
   }
 }
 
-// header items that draw a component (desktop only), and buttons and menus
+// header items that draw a component (desktop only), the main action, and
+// buttons and menus
 const header = computed(() =>
   splitHeaderItems([...(document._actions || []), ...(document.actions || [])]),
 )
 const headerComponents = computed(() => header.value.components)
 const headerButtons = computed(() => header.value.buttons)
+const primaryButtons = computed(() => header.value.primary)
 // a class script's statuses win over an old setupForm script's
 const statuses = computed(() =>
   document.statuses?.length ? document.statuses : document._statuses || [],
@@ -926,7 +936,7 @@ function paletteContext() {
     changeTabTo: (tab) => (activeTab.value = tab),
     quickActions: quickActions.value,
     runQuickAction,
-    headerButtons: headerButtons.value,
+    headerButtons: [...primaryButtons.value, ...headerButtons.value],
     menuActions: moreActions.value,
   }
 }

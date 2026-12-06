@@ -16,8 +16,9 @@
         :isReadOnly="Boolean(lockReason)"
         @setImage="(url) => emit('setImage', url)"
       />
-      <!-- the people pills, then a script's header components (the desktop
-           draws those in its header); when all draw nothing, the row goes -->
+      <!-- the people pills, then a script's header components and main action
+           (the desktop draws those in its header); when all draw nothing, the
+           row goes -->
       <div class="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden">
         <RecordPeoplePhone
           :doctype="doctype"
@@ -32,6 +33,13 @@
           :key="item.name || item.label"
           v-bind="getScriptProps(item, 'action')"
           @reload="emit('reload')"
+        />
+        <!-- a script's main action ends the row -->
+        <PrimaryAction
+          v-for="action in primaryActions"
+          :key="action.name || action.label"
+          class="ml-auto"
+          :action="action"
         />
       </div>
       <GlanceRowsPhone
@@ -109,6 +117,7 @@ import RecordCardPhone from '@/components/GenericRecord/phone/RecordCardPhone.vu
 import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
 import RecordPeoplePhone from '@/components/GenericRecord/phone/RecordPeoplePhone.vue'
 import RecordTabsPhone from '@/components/GenericRecord/phone/RecordTabsPhone.vue'
+import PrimaryAction from '@/components/GenericRecord/PrimaryAction.vue'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { hasCreatePermission } from '@/data/permission'
 import { getWritableChanges } from '@/utils/recordPage'
@@ -140,6 +149,8 @@ const props = defineProps({
   headerActions: { type: Array, default: () => [] },
   /** The page's header items with a `component` (splitHeaderItems). */
   headerComponents: { type: Array, default: () => [] },
+  /** The page's primary header buttons (splitHeaderItems), at the row's end. */
+  primaryActions: { type: Array, default: () => [] },
   /** The props a script's tab or panel section component gets. */
   getScriptProps: { type: Function, required: true },
   timeline: { type: Object, required: true },

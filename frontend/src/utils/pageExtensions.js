@@ -231,17 +231,22 @@ export function isConditionMet(item) {
 
 /**
  * A script's header items as `components`, the items with a `component` the
- * header draws, and `buttons`, the buttons and menus CustomActions takes.
+ * header draws; `primary`, the buttons with `primary: true`, the record's main
+ * action, drawn solid after Save; and `buttons`, the buttons and menus
+ * CustomActions takes.
  */
 export function splitHeaderItems(items = []) {
   const components = []
+  const primary = []
   const buttons = []
   // a script may leave `false` or `null` in its lists, as `cond && action`
   for (const item of items.filter(Boolean)) {
-    if (!item.component) buttons.push(item)
-    else components.push({ ...item, component: rawComponent(item.component) })
+    if (item.component) {
+      components.push({ ...item, component: rawComponent(item.component) })
+    } else if (item.primary) primary.push(item)
+    else buttons.push(item)
   }
-  return { components, buttons }
+  return { components, primary, buttons }
 }
 
 /** The shared List's columns, with the row actions column last when there are any. */

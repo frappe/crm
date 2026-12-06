@@ -78,17 +78,19 @@ describe('genericRecordCommands', () => {
     expect(titlesOf).not.toContain('Edit layout')
   })
 
-  it("adds a script's header buttons whose condition holds", () => {
+  it("adds a script's header buttons whose condition holds, unless disabled", () => {
     const run = vi.fn()
     const headerButtons = [
       { label: 'Create quotation', onClick: run },
       { label: 'Hidden', onClick: vi.fn(), condition: () => false },
+      { label: 'Convert', onClick: vi.fn(), primary: true, disabled: true },
       { group: 'More', items: [{ label: 'Archive', onClick: vi.fn() }] },
     ]
     const commands = genericRecordCommands(context({ headerButtons }))
     expect(titles(commands)).toContain('Create quotation')
     expect(titles(commands)).toContain('Archive')
     expect(titles(commands)).not.toContain('Hidden')
+    expect(titles(commands)).not.toContain('Convert')
     commands.find((c) => c.title === 'Create quotation').perform()
     expect(run).toHaveBeenCalled()
   })

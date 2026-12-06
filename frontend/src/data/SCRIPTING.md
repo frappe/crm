@@ -19,7 +19,7 @@ The settings below are arrays (except `timelineRows`, an object, and `create`). 
 
 | Setting | Item | What it does |
 | --- | --- | --- |
-| `header` | `{ label, icon, onClick, group, buttonLabel, items }`, or `{ name, component, props }` | Buttons and menus in the page header. An item with a `component` draws it in the header instead; on a phone, in a row under the record's title. To keep a component off phones, leave it out while `this.isPhone.value` is true. |
+| `header` | `{ label, icon, onClick, group, buttonLabel, items }`, `{ label, icon, onClick, primary: true, disabled, tooltip }`, or `{ name, component, props }` | Buttons and menus in the page header. An item with a `component` draws it in the header instead; on a phone, in a row under the record's title. To keep a component off phones, leave it out while `this.isPhone.value` is true. An item with `primary: true` is the record's main action: a solid button after Save, and on a phone at the end of the row under the title; its `tooltip` shows also while it is `disabled`, and the command palette leaves it out while it is disabled. |
 | `statuses` | A status name | The options of the `status` Select in the header, in this order. Only names the field has. |
 | `tabs` | `{ name, label, icon, component, props, condition, value, linkedList }` | Adds a tab, or patches a built-in tab of the same `name` (any case). A `condition` that is false hides it. |
 | `tabOrder` | A tab name or value | Moves these tabs to the front, in this order. The other tabs keep their order. Unknown names are skipped. |
