@@ -26,6 +26,7 @@ class TestSlaTimelineRows(IntegrationTestCase):
 		self.assertIsNone(rows["started"]["author"])
 		self.assertEqual(rows["started"]["data"]["due"], str(due))
 		self.assertIn("first response due by", rows["started"]["data"]["text"])
+		self.assertIsNone(rows["started"]["data"]["responded_on"])
 
 	def test_a_first_response_within_the_sla(self):
 		start = add_to_date(now_datetime(), hours=-3)
@@ -39,6 +40,7 @@ class TestSlaTimelineRows(IntegrationTestCase):
 
 		response = rows["first_response"]["data"]
 		self.assertEqual(response["text"], "First response after 1h, within the SLA")
+		self.assertEqual(rows["started"]["data"]["responded_on"], response["responded_on"])
 		self.assertIsNone(response["late_by"])
 		self.assertNotIn("overdue", rows)
 

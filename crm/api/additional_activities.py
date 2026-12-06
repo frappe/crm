@@ -171,7 +171,15 @@ def get_sla_started_row(doc) -> dict:
 		if due
 		else _("{0} started").format(doc.sla)
 	)
-	return {"event": "started", "at": get_datetime(doc.sla_creation), "text": text, "due": due}
+	# with no response yet, the UI shows the time left to an open deadline
+	responded_on = doc.first_responded_on and get_datetime(doc.first_responded_on)
+	return {
+		"event": "started",
+		"at": get_datetime(doc.sla_creation),
+		"text": text,
+		"due": due,
+		"responded_on": responded_on,
+	}
 
 
 def get_first_response_due(doc):
