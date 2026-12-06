@@ -1,24 +1,14 @@
 <template>
-  <div class="flex flex-col border-b px-4 py-1 sm:gap-1 sm:px-6 sm:py-3">
-    <div :class="rowClass">
-      <div :class="labelClass">{{ __(responseType) }}</div>
-      <Tooltip :text="badge.tooltip">
-        <Badge
-          class="cursor-pointer"
-          :label="badge.label"
-          variant="subtle"
-          :theme="badge.color"
-        />
-      </Tooltip>
-    </div>
-    <div :class="rowClass">
-      <div :class="labelClass">{{ __('Status') }}</div>
+  <div class="flex flex-col gap-2 border-b px-4 pb-4 pt-3 sm:px-6 sm:pb-3.5">
+    <div
+      class="flex min-h-9 items-center justify-between gap-3 max-sm:min-h-11"
+    >
       <Tooltip :text="sourceText" :disabled="isPhone">
-        <div class="flex">
+        <div class="flex -ml-2">
           <DropdownSheet :options="statusOptions" :title="__('Status')">
             <template #default="{ open }">
               <Button
-                class="form-control bg-surface-base hover:bg-surface-base max-sm:-mr-2"
+                class="form-control bg-surface-base hover:bg-surface-base"
                 :label="data.communication_status"
                 :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
               >
@@ -37,19 +27,51 @@
           </DropdownSheet>
         </div>
       </Tooltip>
+      <Tooltip v-if="clock" :text="dueText">
+        <span
+          class="cursor-default whitespace-nowrap text-base font-medium"
+          :class="tone.text"
+        >
+          {{ timeText }}
+        </span>
+      </Tooltip>
     </div>
+    <template v-if="clock">
+      <div
+        class="h-1.5 overflow-hidden rounded-full bg-surface-gray-2"
+        role="progressbar"
+        :aria-label="timeText"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="Math.round(clock.fraction * 100)"
+      >
+        <div
+          class="h-full rounded-full"
+          :class="tone.bar"
+          :style="{ width: `${clock.fraction * 100}%` }"
+        />
+      </div>
+      <div class="flex justify-between gap-3 text-base text-ink-gray-5">
+        <span class="whitespace-nowrap">
+          {{ __('Since {0}', [formatClockTime(clock.startAt)]) }}
+        </span>
+        <span class="truncate">{{ endText }}</span>
+      </div>
+    </template>
   </div>
 </template>
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { isPhone } from '@/composables/phone'
-import { Tooltip } from 'frappe-ui'
-import { timeAgo, formatDate, formatTime } from '@/utils'
+import { Tooltip, dayjs, dayjsLocal } from 'frappe-ui'
+import { formatDate } from '@/utils'
+import { getSlaClock, formatShortDuration } from '@/utils/slaClock'
 import { describeStatusSource } from '@/utils/statusSource'
 import { statusesStore } from '@/stores/statuses'
 import { usersStore } from '@/stores/users'
 import { useTelemetry } from '@framework/ui/telemetry'
+import { useNow } from '@vueuse/core'
 import { computed, h } from 'vue'
 
 const data = defineModel({ type: Object, default: () => ({}) })
@@ -58,10 +80,6 @@ const emit = defineEmits(['updateField'])
 const { communicationStatuses } = statusesStore()
 const { getUser } = usersStore()
 const { capture } = useTelemetry()
-
-const rowClass =
-  'flex items-center gap-2 text-base max-sm:min-h-[52px] max-sm:justify-between sm:min-h-9'
-const labelClass = 'shrink-0 text-ink-gray-5 sm:w-[106px] sm:text-sm'
 
 /** A person's avatar when they set the status by hand, else the channel's icon. */
 const SourceMark = (props) =>
@@ -80,41 +98,50 @@ const SourceLine = (props) =>
   ])
 SourceLine.props = ['source', 'text']
 
-const responseType = computed(() => {
-  const { first_responded_on, last_responded_on, sla_status } = data.value
-  const isRolling =
-    Boolean(first_responded_on) &&
-    Boolean(last_responded_on) &&
-    (sla_status != 'Fulfilled' || first_responded_on != last_responded_on)
-  return isRolling ? 'Rolling Response' : 'First Response'
+const now = useNow({ interval: 30 * 1000 })
+const clock = computed(() =>
+  getSlaClock(data.value, now.value, (value) => dayjsLocal(value).toDate()),
+)
+
+const TONES = {
+  waiting: { text: 'text-ink-amber-7', bar: 'bg-surface-amber-6' },
+  overdue: { text: 'text-ink-red-6', bar: 'bg-surface-red-6' },
+  late: { text: 'text-ink-red-6', bar: 'bg-surface-red-6' },
+  met: { text: 'text-ink-green-7', bar: 'bg-surface-green-6' },
+}
+const tone = computed(() => TONES[clock.value?.state] || TONES.waiting)
+
+const timeText = computed(() => {
+  const { state, minutes } = clock.value
+  const duration = formatShortDuration(minutes)
+  if (state === 'waiting') return __('{0} left', [duration])
+  if (state === 'met') return __('Met in {0}', [duration])
+  return __('{0} late', [duration])
 })
 
-const badge = computed(() => {
-  const doc = data.value
-  let label = doc.sla_status
-  let tooltip = doc.sla_status
-  let color =
-    doc.sla_status == 'Failed'
-      ? 'red'
-      : doc.sla_status == 'Fulfilled'
-        ? 'green'
-        : 'amber'
-
-  if (['First Response Due', 'Rolling Response Due'].includes(doc.sla_status)) {
-    label = timeAgo(doc.response_by)
-    if (label == 'just now') label = 'In less than a minute'
-    tooltip = formatDate(doc.response_by)
-    if (new Date(doc.response_by) < new Date()) {
-      color = 'red'
-      if (label == __('In less than a minute')) label = 'less than a minute ago'
-    }
-  } else if (['Fulfilled', 'Failed'].includes(doc.sla_status)) {
-    const responseTime = doc.last_response_time || doc.first_response_time
-    label = __(doc.sla_status) + ' in ' + formatTime(responseTime)
-    tooltip = formatDate(doc.last_responded_on || doc.first_responded_on)
-  }
-  return { label: __(label), tooltip: __(tooltip), color }
+const dueText = computed(() => {
+  const label = clock.value.isRolling
+    ? __('Reply due {0}')
+    : __('First response due {0}')
+  return label.replace('{0}', formatDate(clock.value.dueAt, 'MMM D, h:mm A'))
 })
+
+const endText = computed(() => {
+  const { state, dueAt, endAt } = clock.value
+  if (state === 'waiting') return __('Due {0}', [formatClockTime(dueAt)])
+  if (state === 'overdue') return __('Was due {0}', [formatClockTime(dueAt)])
+  return source.value?.label || __('Replied {0}', [formatClockTime(endAt)])
+})
+
+/** "9:12 AM" today, "tomorrow, 10:00 AM", else "Dec 5, 9:12 AM". */
+function formatClockTime(date) {
+  const day = dayjs(date)
+  const time = day.format('h:mm A')
+  if (day.isSame(now.value, 'day')) return time
+  if (day.isSame(dayjs(now.value).add(1, 'day'), 'day'))
+    return __('tomorrow, {0}', [time])
+  return day.format('MMM D, h:mm A')
+}
 
 const source = computed(() => {
   const { communication_status_source, communication_status_set_by } =
