@@ -298,15 +298,6 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
-<<<<<<< HEAD
-=======
-import { useScriptsReady } from '@/composables/useScriptsReady'
-import { mergeFormTabs, composerTab } from '@/utils/formTabs'
-import { showActivitiesTab } from '@/utils/activitiesTab'
-import { orderByName } from '@/utils/pageExtensions'
-import { getSidePanelQuickActions } from '@/utils/sidePanelQuickActions'
-import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
->>>>>>> 2fc2f61 (fix(activities): Send an Email from another tab opens the composer (#3875))
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { callEnabled } from '@/composables/telephony'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
@@ -327,6 +318,7 @@ import {
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
+import { showActivitiesTab } from '@/utils/activitiesTab'
 import { useUnsavedChangesWarning } from '@/composables/useUnsavedChangesWarning'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 
@@ -693,24 +685,12 @@ function deleteLead() {
   showDeleteLinkedDocModal.value = true
 }
 
-<<<<<<< HEAD
-function openEmailBox() {
-  if (!['emails', 'comments', 'activities'].includes(activeTab.value)) {
-    activities.value.changeTabTo('emails')
-  }
-  nextTick(() => activities.value.emailBox?.openEmailBox())
-=======
-const emailTab = computed(() => composerTab(tabs.value, activeTab.value))
-
 async function openEmailBox() {
-  if (!emailTab.value) return
-  const shown = await showActivitiesTab(
-    () => activities.value,
-    activeTab,
-    emailTab.value,
-  )
+  const tab = ['emails', 'comments', 'activities'].includes(activeTab.value)
+    ? activeTab.value
+    : 'emails'
+  const shown = await showActivitiesTab(() => activities.value, activeTab, tab)
   shown?.emailBox?.openEmailBox()
->>>>>>> 2fc2f61 (fix(activities): Send an Email from another tab opens the composer (#3875))
 }
 
 function statusLabel(status) {
