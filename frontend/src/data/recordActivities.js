@@ -5,6 +5,7 @@ import {
   isPagedRow,
 } from '@framework/ui/components/ActivityTimeline/pagination'
 import { subscribeToDoc } from '@framework/ui/socket'
+import { isDocumentDeleted } from '@/data/document'
 import { createResource } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
 import { onBeforeUnmount, onMounted } from 'vue'
@@ -37,7 +38,12 @@ export function useRecordActivities(doctype, name, socket) {
     onSuccess: (response) => applyFirstPage(pagedSources, response),
   })
 
-  const refresh = useDebounceFn(() => timeline.reload(), REFRESH_DEBOUNCE_MS)
+  let isMounted = false
+  // Frappe sends a doc_update for a delete too: a refresh due after the page
+  // closed, or for a record this tab deleted, would fetch a record that is gone
+  const refresh = useDebounceFn(() => {
+    if (isMounted && !isDocumentDeleted(doctype, name)) timeline.reload()
+  }, REFRESH_DEBOUNCE_MS)
   const onDocUpdate = (data) => {
     if (data?.doctype === doctype && String(data.name) === String(name)) {
       refresh()
@@ -55,12 +61,14 @@ export function useRecordActivities(doctype, name, socket) {
 
   let leaveRoom = () => {}
   onMounted(() => {
+    isMounted = true
     if (!socket) return
     leaveRoom = subscribeToDoc(socket, doctype, name)
     socket.on('doc_update', onDocUpdate)
     socket.on('docinfo_update', onDocinfoUpdate)
   })
   onBeforeUnmount(() => {
+    isMounted = false
     leaveRoom()
     socket?.off('doc_update', onDocUpdate)
     socket?.off('docinfo_update', onDocinfoUpdate)
