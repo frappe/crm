@@ -1,8 +1,9 @@
 <template>
   <div class="flex h-full min-h-0 flex-1 flex-col">
-    <!-- wider than a phone, the feed keeps to the Details form's column -->
+    <!-- on a phone the feed keeps the page's 16px margin (the rows' own px-6 dropped);
+         wider, it keeps to the Details form's column -->
     <TimelineContainer
-      class="px-3 sm:px-5 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl"
+      class="px-4 sm:px-5 [&_.activity>div]:px-0 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl"
     >
       <ActivityTimeline
         data-record-scroll
