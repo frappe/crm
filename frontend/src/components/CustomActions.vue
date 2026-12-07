@@ -32,7 +32,7 @@
       :options="groupedActions"
       :title="__('Actions')"
     >
-      <Button icon="lucide-more-horizontal" label="" />
+      <Button icon="lucide-ellipsis" :label="__('More actions')" />
     </DropdownSheet>
   </div>
   <template v-if="groupedWithLabelActions.length && !isMobileView">
@@ -60,6 +60,8 @@ import { spriteIcon } from '@/utils/spriteIcon'
 const props = defineProps({
   actions: { type: [Object, Array, undefined], default: () => [] },
   close: { type: Function, default: () => {} },
+  // the page's own ⋯ items, after the script's: one ⋯ for both
+  menuActions: { type: Array, default: () => [] },
 })
 
 const normalActions = computed(() => {
@@ -67,8 +69,10 @@ const normalActions = computed(() => {
 })
 
 // only grouped actions with a button label stay out of ⋯
-const mayShowMenu = computed(() =>
-  props.actions.some((action) => !(action.group && action.buttonLabel)),
+const mayShowMenu = computed(
+  () =>
+    props.menuActions.length > 0 ||
+    props.actions.some((action) => !(action.group && action.buttonLabel)),
 )
 
 // buttons keep their labels; any number of them may move into ⋯
@@ -134,6 +138,13 @@ const groupedActions = computed(() => {
       _actions.push(action)
     })
 
+  if (props.menuActions.length) {
+    _actions.push({
+      group: 'More',
+      hideLabel: true,
+      options: props.menuActions,
+    })
+  }
   return _actions
 })
 </script>

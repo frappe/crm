@@ -28,10 +28,8 @@
         :linkedList="getLinkedList(openLinkedTab.linkedList, name)"
         @linked="refreshRelated"
       />
-      <CustomActions v-if="headerButtons.length" :actions="headerButtons" />
-      <Dropdown :options="moreActions" align="end">
-        <Button icon="lucide-ellipsis" :label="__('More actions')" />
-      </Dropdown>
+      <!-- one ⋯: a script's menus and buttons that do not fit, then the page's own -->
+      <CustomActions :actions="headerButtons" :menuActions="moreActions" />
       <!-- the status picker sits at Save's left hand -->
       <RecordStatus
         v-bind="statusProps"
@@ -349,7 +347,6 @@ import { applyStatusChange } from '@/utils/recordStatus'
 import {
   Badge,
   Breadcrumbs,
-  Dropdown,
   Skeleton,
   Tabs,
   call,
