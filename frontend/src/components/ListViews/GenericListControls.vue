@@ -9,7 +9,11 @@
         @done="saveQuickFilters"
       />
     </div>
-    <div v-if="!customizing" class="flex shrink-0 items-center gap-2">
+    <div
+      v-if="!customizing"
+      ref="toolbar"
+      class="flex shrink-0 items-center gap-2"
+    >
       <Dropdown v-if="viewType !== 'list'" :options="splitOptions">
         <Button :label="splitLabel" iconRight="lucide-chevron-down" />
       </Dropdown>
@@ -26,7 +30,6 @@
       />
       <ColumnSettings
         v-else
-        ref="columnSettingsControl"
         v-model="columns"
         :doctype="doctype"
         :synthetic="syntheticColumns"
@@ -201,15 +204,15 @@ const dataOptions = computed(() => {
 })
 
 const kanbanSettingsControl = useTemplateRef('kanbanSettingsControl')
-const columnSettingsControl = useTemplateRef('columnSettingsControl')
+const toolbar = useTemplateRef('toolbar')
 
 /**
  * Open the toolbar's 'columns' or 'kanban' settings. Frappe's ColumnSettings
- * has no open() yet, so its own button takes the click.
+ * has no open() yet, so its Columns button takes the click.
  */
 function openControl(name) {
   if (name === 'kanban') return kanbanSettingsControl.value?.open()
-  columnSettingsControl.value?.$el?.querySelector?.('button')?.click()
+  toolbar.value?.querySelector('button[aria-label="Columns"]')?.click()
 }
 
 // the page's palette offers what the toolbar does
