@@ -64,6 +64,7 @@
     </div>
     <MessageInput
       v-else
+      ref="messageInput"
       v-bind="messages"
       class="mx-3 mb-2.5 sm:mx-10"
       :sender-name="senderName"
@@ -78,7 +79,7 @@
       :dismiss-reply-label="__('Dismiss reply')"
       @send="onSent"
     >
-      <template #leading-actions>
+      <template v-if="templateButton" #leading-actions>
         <Button
           variant="ghost"
           :tooltip="__('Send Template')"
@@ -104,7 +105,11 @@ import EmailTemplateIcon from '@/components/Icons/EmailTemplateIcon.vue'
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import WhatsAppTemplateSelectorModal from '@/components/Modals/WhatsAppTemplateSelectorModal.vue'
-import { whatsappEnabled } from '@/composables/whatsapp'
+import {
+  focusWhatsAppMessage,
+  showWhatsAppTemplates as showTemplates,
+  whatsappEnabled,
+} from '@/composables/whatsapp'
 import { MessageInput, MessageList, useMessages } from '@whatsapp/ui'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { Avatar, Button, toast } from 'frappe-ui'
@@ -116,11 +121,13 @@ const props = defineProps({
   doc: { type: Object, default: null },
   /** The tab it fills, as a page gives a script tab's component. */
   tab: { type: Object, default: null },
+  /** A Send template button in the message box, for a page with no tab action. */
+  templateButton: { type: Boolean, default: true },
 })
 
 const { capture } = useTelemetry()
-const showTemplates = ref(false)
 const threadEl = ref(null)
+const messageInput = ref(null)
 const hasMobileNumber = computed(() => Boolean(props.doc?.mobile_no))
 
 const references = computed(() => {
@@ -171,6 +178,17 @@ watch(
   () => messages.messages.length,
   () => nextTick(scrollToLatest),
   { immediate: true },
+)
+
+// Activity's WhatsApp message opens this tab to write one
+watch(
+  () => focusWhatsAppMessage.value && messageInput.value,
+  (input) => {
+    if (!input) return
+    focusWhatsAppMessage.value = false
+    input.focus?.()
+  },
+  { immediate: true, flush: 'post' },
 )
 
 function scrollToLatest() {

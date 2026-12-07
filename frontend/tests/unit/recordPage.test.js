@@ -290,6 +290,18 @@ describe('addActivityMenu', () => {
     expect(action.items[0].icon).toBe('lucide-mail')
   })
 
+  it("lists an action's menuItem in its place, as WhatsApp's tab names one", () => {
+    const message = { label: 'WhatsApp message', run: () => {} }
+    const whatsapp = {
+      value: 'whatsapp',
+      action: { label: 'Send template', run: () => {}, menuItem: message },
+    }
+    const tabs = addActivityMenu([{ value: 'activity' }, whatsapp], {
+      isPhone: true,
+    })
+    expect(tabs[0].action.items).toEqual([message])
+  })
+
   it("takes a phone's Comment from its Comments tab", () => {
     const labels = activityMenu({ isPhone: true }).items.map(
       (item) => item.label,

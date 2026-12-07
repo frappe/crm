@@ -36,7 +36,7 @@ const sections = { reload: vi.fn() }
 vi.mock('frappe-ui', () => ({ getCachedResource: () => sections }))
 vi.mock('@/utils/dialogs', () => ({}))
 vi.mock('@/components/Activities/whatsAppTab', () => ({
-  whatsAppTab: { name: 'WhatsApp' },
+  getWhatsAppTab: () => ({ name: 'WhatsApp' }),
 }))
 vi.mock('@/components/Activities/EventsTab.vue', () => ({
   default: { name: 'Activities/EventsTab.vue' },

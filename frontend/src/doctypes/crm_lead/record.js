@@ -1,5 +1,5 @@
 import EventsTab from '@/components/Activities/EventsTab.vue'
-import { whatsAppTab } from '@/components/Activities/whatsAppTab'
+import { getWhatsAppTab } from '@/components/Activities/whatsAppTab'
 import { EnrichAction } from '@/components/enrichAction'
 import FollowUpQuickAction from '@/components/FollowUp/FollowUpQuickAction.vue'
 import { openFollowUpSheet } from '@/components/FollowUp/followUpSheet'
@@ -47,7 +47,7 @@ export class CRMLead {
       this.getConvertAction(),
     ]
     this.quickActions = this.getQuickActions()
-    this.tabs = [this.getEventsTab(), whatsAppTab]
+    this.tabs = [this.getEventsTab(), getWhatsAppTab(this.router)]
     this.tabOrder = TAB_ORDER
     this.activityTabs = ACTIVITY_TABS
     this.panelSections = [this.getNextStepSection()]
