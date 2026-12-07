@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="flex items-start justify-between gap-2 px-5 pb-2 pt-3">
+  <div class="flex items-start justify-between gap-2 px-5 pb-2 pt-3">
     <div class="flex min-w-0 flex-1 flex-col">
       <QuickFilter
         v-model:filters="conditions"
@@ -17,25 +17,20 @@
       <SortBy v-if="isSortKnown" v-model="sort" :doctype="doctype" />
       <!-- sized to the default sort: a direction button joined to its field's label -->
       <Skeleton v-else class="h-7 w-36 shrink-0 rounded-4" />
-      <!-- openControl clicks a control's button, as the palette does -->
-      <div
+      <KanbanSettings
         v-if="viewType === 'kanban'"
-        class="contents"
-        data-list-control="kanban"
-      >
-        <KanbanSettings
-          :modelValue="kanbanSettings"
-          :doctype="doctype"
-          @update="setKanbanSettings"
-        />
-      </div>
-      <div v-else class="contents" data-list-control="columns">
-        <ColumnSettings
-          v-model="columns"
-          :doctype="doctype"
-          :synthetic="syntheticColumns"
-        />
-      </div>
+        ref="kanbanSettingsControl"
+        :modelValue="kanbanSettings"
+        :doctype="doctype"
+        @update="setKanbanSettings"
+      />
+      <ColumnSettings
+        v-else
+        ref="columnSettingsControl"
+        v-model="columns"
+        :doctype="doctype"
+        :synthetic="syntheticColumns"
+      />
       <Dropdown v-if="moreOptions.length" :options="moreOptions">
         <Button icon="lucide-ellipsis" :label="__('More')" />
       </Dropdown>
@@ -205,11 +200,16 @@ const dataOptions = computed(() => {
   return options
 })
 
-const root = useTemplateRef('root')
+const kanbanSettingsControl = useTemplateRef('kanbanSettingsControl')
+const columnSettingsControl = useTemplateRef('columnSettingsControl')
 
-/** Open the toolbar's 'columns' or 'kanban' settings, as a click on its button does. */
+/**
+ * Open the toolbar's 'columns' or 'kanban' settings. Frappe's ColumnSettings
+ * has no open() yet, so its own button takes the click.
+ */
 function openControl(name) {
-  root.value?.querySelector(`[data-list-control="${name}"] button`)?.click()
+  if (name === 'kanban') return kanbanSettingsControl.value?.open()
+  columnSettingsControl.value?.$el?.querySelector?.('button')?.click()
 }
 
 // the page's palette offers what the toolbar does

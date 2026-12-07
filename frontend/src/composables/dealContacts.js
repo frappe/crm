@@ -190,11 +190,19 @@ async function getContactPicks(deal, organization) {
     ...atOrganization.map((result) => pick(result, organization)),
     ...all
       .filter((result) => !first.has(result.value))
-      .map((result) => pick(result, result.description)),
+      .map((result) => pick(result, withoutName(result))),
+    // the typed text is the new contact's name
     {
       label: __('Create new contact'),
       icon: 'lucide-plus',
-      run: () => deal.create('', organization),
+      alwaysShown: true,
+      run: (typed) => deal.create(typed, organization),
     },
   ]
+}
+
+// search_link describes a contact by its name, then its email
+function withoutName({ label, description = '' }) {
+  if (!label || !description.startsWith(label)) return description
+  return description.slice(label.length).replace(/^,\s*/, '')
 }

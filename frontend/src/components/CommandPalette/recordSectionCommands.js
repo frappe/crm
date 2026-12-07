@@ -4,6 +4,7 @@ import {
   showLinkExisting,
   unlinkRecord,
 } from '@/components/GenericRecord/linkedListActions'
+import { commandPaletteQuery } from '@/composables/useCommandPalette'
 import { getContactName } from '@/utils/contactList'
 import { canAddExisting, getLinkedListAction } from '@/utils/pageExtensions'
 import { nextTick } from 'vue'
@@ -27,7 +28,8 @@ function id(context, suffix) {
  * A script's `commands(ctx)` items as palette rows: `{ label, icon, run }`,
  * or `{ label, items }` for a second step (an array, or a function that
  * returns one). `note` shows at the row's end; `disabled` greys it, with the
- * note as the reason; `checked` ticks it. One that throws adds nothing.
+ * note as the reason; `checked` ticks it; `alwaysShown` keeps it whatever is
+ * typed. `run` gets the typed text. One that throws adds nothing.
  */
 export function getScriptCommands(context, source, key) {
   let items
@@ -56,7 +58,9 @@ function toCommand(item, commandId) {
     subtitle: item.note || undefined,
     checked: item.checked,
     disabled: Boolean(item.disabled),
-    perform: item.run,
+    // a rank matches any query, so the row stays, after the matches
+    rank: item.alwaysShown ? 0 : undefined,
+    perform: item.run && (() => item.run(commandPaletteQuery.value.trim())),
     children: item.items && (() => getChildren(item.items, commandId)),
   }
 }

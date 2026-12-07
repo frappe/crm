@@ -441,3 +441,32 @@ describe("a panel section's action", () => {
     expect(added[0].children).toBeTypeOf('function')
   })
 })
+
+describe("a script command's row", () => {
+  it('stays whatever is typed when alwaysShown, and runs with the typed text', async () => {
+    const { commandPaletteQuery } = await import(
+      '@/composables/useCommandPalette'
+    )
+    const create = vi.fn()
+    const sections = [
+      {
+        name: 'contacts',
+        commands: () => [
+          {
+            label: 'Add contact',
+            items: [
+              { label: 'Create new contact', alwaysShown: true, run: create },
+            ],
+          },
+        ],
+      },
+    ]
+    const rows = genericRecordCommands(context({ sections }))
+    const [row] = await find(rows, 'Add contact').children()
+    expect(row.rank).toBe(0)
+    commandPaletteQuery.value = ' Lata '
+    row.perform()
+    expect(create).toHaveBeenCalledWith('Lata')
+    commandPaletteQuery.value = ''
+  })
+})

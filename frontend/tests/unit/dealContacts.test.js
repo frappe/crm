@@ -106,7 +106,7 @@ describe('getDealContactCommands', () => {
         ? [{ value: 'C3', label: 'Meena' }]
         : [
             { value: 'C3', label: 'Meena' },
-            { value: 'C4', label: 'Arjun', description: 'Globex' },
+            { value: 'C4', label: 'Arjun', description: 'Arjun, Globex' },
           ],
     )
     const doc = { organization: 'Acme' }
@@ -121,8 +121,15 @@ describe('getDealContactCommands', () => {
       name: ['not in', ['C1', 'C2']],
       company_name: 'Acme',
     })
-    picks[2].run()
-    expect(showComponentDialog).toHaveBeenCalled()
+    expect(picks[2].alwaysShown).toBe(true)
+    showComponentDialog.mockClear()
+    picks[2].run('Lata Rao')
+    const [[, props]] = showComponentDialog.mock.calls
+    expect(props.contact).toMatchObject({
+      first_name: 'Lata',
+      last_name: 'Rao',
+      company_name: 'Acme',
+    })
   })
 
   it('adds a contact on a phone from its tab, not from a palette step', () => {
