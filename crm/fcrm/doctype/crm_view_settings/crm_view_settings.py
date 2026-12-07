@@ -5,9 +5,10 @@ import json
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import parse_json
+from frappe.utils import cint, parse_json
 
 from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
+from crm.api.list_calculations import validate_calculations
 from crm.api.list_query import get_link_column_names
 from crm.api.view_defaults import get_default_list_columns, get_standard_view_defaults
 
@@ -21,6 +22,7 @@ class CRMViewSettings(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		calculations: DF.Code | None
 		column_field: DF.Data | None
 		columns: DF.Code | None
 		dt: DF.Link | None
@@ -28,6 +30,7 @@ class CRMViewSettings(Document):
 		group_by_field: DF.Data | None
 		group_by_settings: DF.Code | None
 		icon: DF.Data | None
+		inline_editing: DF.Check
 		is_default: DF.Check
 		is_standard: DF.Check
 		kanban_columns: DF.Code | None
@@ -86,6 +89,7 @@ def create(view: dict):
 	doc.kanban_fields = json.dumps(view.kanban_fields)
 	doc.columns = json.dumps(view.columns)
 	doc.rows = json.dumps(view.rows)
+	set_list_settings(doc, view)
 	doc.insert()
 	return doc
 
@@ -122,6 +126,7 @@ def update(view: dict):
 	doc.kanban_fields = json.dumps(kanban_fields)
 	doc.columns = json.dumps(columns)
 	doc.rows = json.dumps(rows)
+	set_list_settings(doc, view)
 	doc.save()
 	return doc
 
@@ -223,6 +228,22 @@ def dump_group_by_settings(value):
 	return json.dumps(parse_json(value)) if value else None
 
 
+def set_list_settings(doc, view):
+	"""Set inline_editing and calculations from the view; a key it leaves out keeps the saved value."""
+	if view.get("inline_editing") is not None:
+		doc.inline_editing = cint(view.inline_editing)
+	if "calculations" in view:
+		doc.calculations = dump_calculations(doc.dt, view.calculations)
+
+
+def dump_calculations(doctype, value):
+	"""Store the {fieldname: key} calculations as JSON text once they are valid; none stores nothing."""
+	calculations = parse_json(value) if isinstance(value, str) else value
+	if not calculations:
+		return None
+	return json.dumps(validate_calculations(doctype, calculations))
+
+
 @frappe.whitelist()
 def create_or_update_standard_view(view: dict):
 	view = frappe._dict(view)
@@ -264,6 +285,7 @@ def create_or_update_standard_view(view: dict):
 		doc.kanban_fields = json.dumps(kanban_fields)
 		doc.columns = json.dumps(columns)
 		doc.rows = json.dumps(rows)
+		set_list_settings(doc, view)
 		# Only set_as_default changes the default; routine view saves leave it as is
 		if view.is_default:
 			doc.is_default = 1
@@ -296,6 +318,7 @@ def create_or_update_standard_view(view: dict):
 		doc.rows = json.dumps(rows)
 		doc.is_standard = True
 		doc.is_default = view.is_default or False
+		set_list_settings(doc, view)
 		doc.insert()
 
 	return doc

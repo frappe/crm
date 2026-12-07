@@ -8,7 +8,7 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 from frappe.model import no_value_fields
 from frappe.model.document import get_controller
 
-from crm.api import views
+from crm.api import list_calculations, views
 from crm.api.breakdown import Breakdown
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.link_titles import get_link_titles
@@ -70,12 +70,9 @@ def get_list_view(
 	if view_type == "group_by":
 		group_by_field = group_by_field or view.group_by_field or defaults.select_field
 
-	query_filters = prepare_filters(doctype, copy.deepcopy(filters))
-	if child_filter:
-		add_child_filter(doctype, query_filters, child_filter)
 	query = ListQuery(
 		doctype,
-		query_filters,
+		get_query_filters(doctype, filters, child_filter),
 		order_by,
 		page_length,
 		view_type,
@@ -97,6 +94,41 @@ def get_list_view(
 			"group_by_field": group_by_field,
 		},
 	}
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_list_calculations(
+	doctype: str,
+	calculations: dict[str, str] | None = None,
+	filters: dict | None = None,
+	view_name: str | int | None = None,
+	child_filter: dict | None = None,
+) -> dict:
+	"""Return footer calculations over every record that matches the list's filters.
+
+	Returns {fieldname: value}, one entry per calculation asked for. count, empty and filled are
+	record counts; percent_filled is 0 to 100 with one decimal, None when no record matches; sum is
+	0 and average, min, max, earliest and latest are None when no record holds a value. empty and
+	filled follow the list's "is set" filter: 0 is empty for a number or a Check, as is a blank text.
+
+	The records are the ones get_list_view lists for the same arguments: the same filters, user
+	permissions and controller get_list hook. Arguments left out come from the saved view.
+	Send calculations, filters or child_filter with POST.
+	doctype: the DocType to calculate over.
+	calculations: {fieldname: key}, at most 25, such as {"annual_revenue": "sum"}. Every field
+		takes count, empty, filled or percent_filled; Currency, Int, Float, Percent and Duration also
+		take sum, average, min or max; Date and Datetime also take earliest or latest.
+	filters: field filters, such as {"status": "Open"}; "@me" is the current user.
+	view_name: a saved CRM View Settings whose filters and calculations to use.
+	child_filter: as in get_list_view, list only the records with a matching child table row.
+	"""
+	check_doctype_opens(doctype)
+	view = get_saved_view(doctype, view_name)
+	filters = filters if filters is not None else view.filters or {}
+	calculations = calculations if calculations is not None else view.calculations or {}
+	return list_calculations.get_calculations(
+		doctype, get_query_filters(doctype, filters, child_filter), calculations
+	)
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -138,7 +170,7 @@ def get_kanban_view(
 	defaults = MetaListDefaults(frappe.get_meta(doctype))
 	filters = filters if filters is not None else view.filters or {}
 	order_by = order_by or view.order_by or defaults.order_by
-	query = KanbanQuery(doctype, prepare_filters(doctype, copy.deepcopy(filters)), order_by)
+	query = KanbanQuery(doctype, get_query_filters(doctype, filters), order_by)
 	query.column_field = column_field or view.column_field or query.default_column_field
 	query.run(
 		kanban_columns or view.kanban_columns,
@@ -401,7 +433,17 @@ def get_saved_view(doctype, name):
 		title_field=view.title_field,
 		kanban_columns=frappe.parse_json(view.kanban_columns or "null"),
 		kanban_fields=frappe.parse_json(view.kanban_fields or "null"),
+		inline_editing=view.inline_editing,
+		calculations=frappe.parse_json(view.calculations or "null"),
 	)
+
+
+def get_query_filters(doctype, filters, child_filter=None):
+	"""The filters as a list query runs them: a prepared copy, narrowed by child_filter."""
+	query_filters = prepare_filters(doctype, copy.deepcopy(filters))
+	if child_filter:
+		add_child_filter(doctype, query_filters, child_filter)
+	return query_filters
 
 
 def get_lean_kanban_column(column):

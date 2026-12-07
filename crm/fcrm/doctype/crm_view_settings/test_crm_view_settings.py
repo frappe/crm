@@ -19,10 +19,16 @@ from crm.tests.test_sidebar import AGENT, OTHER_AGENT, make_user
 from crm.tests.test_sidebar_views import make_view
 
 GROUPING = {"fields": ["status"], "aggregates": [{"function": "count"}], "showTotals": True}
+CALCULATIONS = {"annual_revenue": "sum", "name": "count"}
 
 
 def stored_grouping(name):
 	value = frappe.db.get_value("CRM View Settings", name, "group_by_settings")
+	return json.loads(value) if value else None
+
+
+def stored_calculations(name):
+	value = frappe.db.get_value("CRM View Settings", name, "calculations")
 	return json.loads(value) if value else None
 
 
@@ -103,6 +109,47 @@ class TestCRMViewSettings(IntegrationTestCase):
 
 		update({**view, "name": doc.name, "group_by_settings": None})
 		self.assertIsNone(stored_grouping(doc.name))
+
+	def test_new_views_have_inline_editing_on_and_no_calculations(self):
+		standard = create_or_update_standard_view({"type": "list", "doctype": "CRM Deal"})
+		saved = create({"label": "Plain Deals", "type": "list", "doctype": "CRM Deal"})
+
+		for doc in (standard, saved):
+			self.assertEqual(frappe.db.get_value("CRM View Settings", doc.name, "inline_editing"), 1)
+			self.assertIsNone(stored_calculations(doc.name))
+
+	def test_list_settings_round_trip_through_every_save(self):
+		view = {"type": "list", "doctype": "CRM Deal", "inline_editing": 0, "calculations": CALCULATIONS}
+		standard = create_or_update_standard_view(view)
+		saved = create({**view, "label": "Calculated Deals"})
+		for doc in (standard, saved):
+			self.assertEqual(frappe.db.get_value("CRM View Settings", doc.name, "inline_editing"), 0)
+			self.assertEqual(stored_calculations(doc.name), CALCULATIONS)
+
+		# get_views sends the stored JSON text, which a client may send back
+		row = next(v for v in get_views("CRM Deal") if v.name == saved.name)
+		update({**view, "name": saved.name, "label": row.label, "calculations": row.calculations})
+		self.assertEqual(stored_calculations(saved.name), CALCULATIONS)
+		self.assertEqual(list_view.get_saved_view("CRM Deal", saved.name).calculations, CALCULATIONS)
+
+		update({**view, "name": saved.name, "inline_editing": 1, "calculations": None})
+		self.assertEqual(frappe.db.get_value("CRM View Settings", saved.name, "inline_editing"), 1)
+		self.assertIsNone(stored_calculations(saved.name))
+
+	def test_a_save_without_the_keys_keeps_them(self):
+		view = {"type": "list", "doctype": "CRM Deal"}
+		doc = create_or_update_standard_view({**view, "inline_editing": 0, "calculations": CALCULATIONS})
+
+		create_or_update_standard_view(view)
+
+		self.assertEqual(frappe.db.get_value("CRM View Settings", doc.name, "inline_editing"), 0)
+		self.assertEqual(stored_calculations(doc.name), CALCULATIONS)
+
+	def test_saving_invalid_calculations_throws(self):
+		view = {"type": "list", "doctype": "CRM Deal"}
+		for calculations in ({"website": "sum"}, {"no_such_field": "count"}, ["annual_revenue"]):
+			with self.assertRaises(frappe.ValidationError, msg=str(calculations)):
+				create_or_update_standard_view({**view, "calculations": calculations})
 
 
 class TestViewVisibility(IntegrationTestCase):
