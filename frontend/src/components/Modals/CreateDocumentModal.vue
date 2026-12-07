@@ -1,29 +1,24 @@
 <template>
-  <BottomSheet v-if="isPhone" v-model:open="show" :title="dialogOptions.title">
-    <div class="flex flex-col gap-4 px-4 pb-8">
-      <div v-if="tabs.data">
-        <FieldLayout :tabs="tabs.data" :data="_data.doc" :doctype="doctype" />
-        <ErrorMessage class="mt-2" :message="error" />
-      </div>
-      <div class="flex gap-2 pt-2">
-        <Button
-          class="flex-1"
-          size="lg"
-          :label="__('Cancel')"
-          @click="show = false"
-        />
-        <Button
-          v-for="action in dialogOptions.actions"
-          :key="action.label"
-          class="flex-1"
-          size="lg"
-          v-bind="action"
-          :label="__(action.label)"
-          :loading="loading"
-        />
-      </div>
+  <FormSheet
+    v-if="isPhone"
+    v-model:open="show"
+    :title="__(dialogOptions.title) || __('Untitled')"
+  >
+    <div v-if="tabs.data">
+      <FieldLayout :tabs="tabs.data" :data="_data.doc" :doctype="doctype" />
+      <ErrorMessage class="mt-2" :message="error" />
     </div>
-  </BottomSheet>
+    <template #actions>
+      <Button
+        v-for="action in dialogOptions.actions"
+        :key="action.label"
+        size="lg"
+        v-bind="action"
+        :label="__(action.label)"
+        :loading="loading"
+      />
+    </template>
+  </FormSheet>
   <Dialog v-else v-model:open="show" :size="dialogOptions.size" bare>
     <template #default>
       <div class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6">
@@ -80,8 +75,9 @@ import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
 import { isMobileView } from '@/composables/settings'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
-import { isPhone, useBackClose } from '@/composables/phone'
-import { BottomSheet, createResource, ErrorMessage, call } from 'frappe-ui'
+import FormSheet from '@/components/FormSheet.vue'
+import { isPhone } from '@/composables/phone'
+import { createResource, ErrorMessage, call } from 'frappe-ui'
 import { ref, nextTick, watch, computed } from 'vue'
 
 const props = defineProps({
@@ -94,11 +90,6 @@ const emit = defineEmits(['callback'])
 const { isManager } = usersStore()
 
 const show = defineModel({ type: Boolean })
-
-useBackClose(
-  () => isPhone.value && show.value,
-  () => (show.value = false),
-)
 
 const loading = ref(false)
 const error = ref(null)

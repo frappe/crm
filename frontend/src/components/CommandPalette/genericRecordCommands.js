@@ -86,7 +86,11 @@ function quickActionCommands(context) {
 function scriptCommands(context) {
   return flattenCommandActions(context.headerButtons)
     .filter(
-      (action) => action.label && action.onClick && isConditionMet(action),
+      (action) =>
+        action.label &&
+        action.onClick &&
+        !action.disabled &&
+        isConditionMet(action),
     )
     .map((action, index) => ({
       id: id(context, `script-${index}-${action.label}`),

@@ -1,13 +1,13 @@
 import {
   SHOWN_QUICK_ACTIONS,
   canCreateRecord,
-  getDetailsBlocks,
   getDetailsSections,
   getDuplicateValues,
   getFieldAction,
   getNewLinkedValues,
   getQuickActions,
   getSwipeStep,
+  splitPhoneSections,
 } from '@/utils/recordPagePhone'
 import { describe, expect, it } from 'vitest'
 
@@ -115,11 +115,53 @@ describe('getDetailsSections', () => {
     expect(two.columns.map((column) => column.name)).toEqual(['left', 'spacer'])
   })
 
-  it("keeps a script's component section, with its heading", () => {
-    const panel = [{ name: 'score', label: 'Score', component: {} }]
-    const [score] = getDetailsSections(panel, [])
-    expect(score.name).toBe('score')
-    expect(score.hideLabel).toBe(false)
+  it("leaves out a script's component section: it is a glance row or a tab", () => {
+    const panel = [
+      { name: 'score', label: 'Score', component: {} },
+      section('Contact', [field('email')]),
+    ]
+    expect(getDetailsSections(panel, []).map((s) => s.label)).toEqual([
+      'Contact',
+    ])
+  })
+})
+
+describe('splitPhoneSections', () => {
+  const component = {}
+
+  it('shows the first two glance sections as rows, the rest as tabs', () => {
+    const { glances, tabs } = splitPhoneSections([
+      { name: 'sla', title: 'SLA', phone: 'glance', component },
+      { name: 'score', label: 'Score', component },
+      { name: 'next', phone: 'glance', component },
+      { name: 'extra', label: 'Extra', phone: 'glance', component },
+    ])
+    expect(glances.map((s) => s.name)).toEqual(['sla', 'next'])
+    expect(tabs.map((t) => [t.name, t.value])).toEqual([
+      ['Score', 'score'],
+      ['Extra', 'extra'],
+    ])
+  })
+
+  it('leaves field sections to the Details sheet', () => {
+    const fields = section('Contact', [field('email')])
+    expect(splitPhoneSections([fields])).toEqual({ glances: [], tabs: [] })
+  })
+
+  it("gives a section's tab the section and its props", () => {
+    const score = {
+      name: 'score',
+      component,
+      icon: 'lucide-star',
+      props: { max: 5 },
+    }
+    const [tab] = splitPhoneSections([score]).tabs
+    expect(tab).toMatchObject({
+      icon: 'lucide-star',
+      component,
+      panelSection: true,
+    })
+    expect(tab.props).toEqual({ section: score, max: 5 })
   })
 })
 
@@ -178,23 +220,6 @@ describe('getFieldAction', () => {
   it('has no action for an empty value or a plain field', () => {
     expect(getFieldAction({ options: 'Phone' }, '  ')).toBeNull()
     expect(getFieldAction({ fieldtype: 'Data' }, 'hello')).toBeNull()
-  })
-})
-
-describe('getDetailsBlocks', () => {
-  it('keeps field sections together and a component section apart', () => {
-    const component = {}
-    const blocks = getDetailsBlocks([
-      { name: 'a', hideBorder: true },
-      { name: 'b' },
-      { name: 'score', component },
-      { name: 'c', hideBorder: true },
-    ])
-    expect(blocks).toEqual([
-      { key: 'a', sections: [{ name: 'a', hideBorder: true }, { name: 'b' }] },
-      { key: 'score', section: { name: 'score', component } },
-      { key: 'c', sections: [{ name: 'c', hideBorder: true }] },
-    ])
   })
 })
 

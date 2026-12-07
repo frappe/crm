@@ -63,7 +63,7 @@ describe('useScriptsReady', () => {
 })
 
 describe('record pages hold what scripts change until the scripts ran', () => {
-  it.each(['Deal.vue', 'Lead.vue', 'MobileDeal.vue', 'MobileLead.vue'])(
+  it.each(['Deal.vue', 'MobileDeal.vue'])(
     '%s draws its tabs only when areScriptsReady, waiting for page scripts',
     (file) => {
       const source = fs.readFileSync(path.join(SRC, 'pages', file), 'utf8')

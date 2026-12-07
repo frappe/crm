@@ -20,6 +20,8 @@ BUILT_IN_PAGE_DOCTYPES = tuple(BUILT_IN_PAGES)
 # built-in pages that render the generic pages under their old route names; they take the
 # generic pages' list defaults. The frontend's BUILT_IN_PAGES comment names the same doctypes.
 MOVED_PAGE_DOCTYPES = ("CRM Organization", "Contact")
+# built-in pages whose record opens the generic record page; CRM Lead keeps its own list page
+GENERIC_RECORD_PAGE_DOCTYPES = (*MOVED_PAGE_DOCTYPES, "CRM Lead")
 
 
 def get_url_to_page(doctype: str, name: str | None = None) -> str | None:

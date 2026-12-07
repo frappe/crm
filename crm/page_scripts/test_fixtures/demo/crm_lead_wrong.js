@@ -1,5 +1,5 @@
-// Deliberately wrong, on CRM Lead: an unknown key, an unknown tab, a key the
-// Lead page does not have, an unknown property and an unknown page command.
+// Deliberately wrong, on CRM Lead: an unknown key, an unknown tab, an unknown
+// side panel section, an unknown property and an unknown page command.
 export default {
   heading: { a: { label: 'A' } },
   tabs: { email: { hidden: true } },

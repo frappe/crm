@@ -1,5 +1,20 @@
 <template>
-  <Dialog v-model:open="show" :size="'xl'" bare>
+  <FormSheet
+    v-if="isPhone"
+    v-model:open="show"
+    :title="__('New Organization')"
+    :loading="loading"
+    @submit="createOrganization"
+  >
+    <FieldLayout
+      v-if="tabs.data?.length"
+      :tabs="tabs.data"
+      :data="organization.doc"
+      doctype="CRM Organization"
+    />
+    <ErrorMessage v-if="error" :message="__(error)" />
+  </FormSheet>
+  <Dialog v-else v-model:open="show" :size="'xl'" bare>
     <template #default>
       <div class="px-4 pt-5 pb-6 bg-surface-elevation-2 sm:px-6">
         <div class="flex items-center justify-between mb-5">
@@ -61,6 +76,8 @@ import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { useDocument } from '@/data/document'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { useTelemetry } from '@framework/ui/telemetry'
+import FormSheet from '@/components/FormSheet.vue'
+import { isPhone } from '@/composables/phone'
 import { Dialog, call, createResource } from 'frappe-ui'
 import { ref, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'

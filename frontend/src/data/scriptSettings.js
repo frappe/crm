@@ -41,6 +41,7 @@ const SETTINGS = {
       initial: () => ({}),
       check: isObject,
     },
+    activityTabs: { store: 'activityTabs', initial: emptyList, check: isList },
   },
   List: {
     header,

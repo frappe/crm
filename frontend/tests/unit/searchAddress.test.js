@@ -18,8 +18,8 @@ vi.mock('@/stores/views', () => ({
 }))
 const page = { default: { render: () => null } }
 vi.mock('@/pages/Leads.vue', () => page)
-vi.mock('@/pages/Lead.vue', () => page)
 vi.mock('@/pages/GenericPageShell.vue', () => page)
+vi.mock('@/pages/GenericRecord.vue', () => page)
 vi.mock('@/pages/GenericList.vue', () => page)
 
 const { default: router } = await import('@/router')

@@ -68,7 +68,11 @@
           />
         </div>
       </div>
-      <RecordQuickActions :actions="actions" @run="(key) => emit('run', key)" />
+      <RecordQuickActions
+        :actions="actions"
+        :getScriptProps="getScriptProps"
+        @run="(key) => emit('run', key)"
+      />
     </div>
   </div>
 </template>
@@ -87,6 +91,8 @@ const props = defineProps({
   isReadOnly: { type: Boolean, default: false },
   /** The quick actions, getPanelQuickActions's. */
   actions: { type: Array, required: true },
+  /** The props a script's quick action component gets. */
+  getScriptProps: { type: Function, default: null },
 })
 
 const emit = defineEmits(['setImage', 'run'])

@@ -1,6 +1,6 @@
 // The built-in tab names the page script schema lists are the ones the record
-// pages draw: the generic page's getRecordTabs, and the tab lists of the
-// Lead and Deal pages (desktop and phone).
+// pages draw: the generic page's getRecordTabs, and the tab lists of the Deal
+// pages (desktop and phone).
 import fs from 'node:fs'
 import path from 'node:path'
 import schemaJson from '../../../crm/page_scripts/schema.json'
@@ -40,11 +40,8 @@ describe('built-in tab names in the page script schema', () => {
     expect([...new Set(drawn)].sort()).toEqual(schemaTabs('generic'))
   })
 
-  it.each([
-    ['deal', ['Deal.vue', 'MobileDeal.vue']],
-    ['lead', ['Lead.vue', 'MobileLead.vue']],
-  ])('are the %s page tabs', (page, files) => {
-    const drawn = new Set(files.flatMap(pageTabs))
-    expect([...drawn].sort()).toEqual(schemaTabs(page))
+  it('are the deal page tabs', () => {
+    const drawn = new Set(['Deal.vue', 'MobileDeal.vue'].flatMap(pageTabs))
+    expect([...drawn].sort()).toEqual(schemaTabs('deal'))
   })
 })

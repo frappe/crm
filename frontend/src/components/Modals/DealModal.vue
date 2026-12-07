@@ -1,5 +1,46 @@
 <template>
-  <Dialog v-model:open="show" :size="'3xl'" bare>
+  <DefineBody>
+    <div
+      v-if="hasOrganizationSections || hasContactSections"
+      class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3"
+    >
+      <div
+        v-if="hasOrganizationSections"
+        class="flex items-center gap-3 text-sm text-ink-gray-5"
+      >
+        <div>{{ __('Choose Existing Organization') }}</div>
+        <Switch v-model="chooseExistingOrganization" />
+      </div>
+      <div
+        v-if="hasContactSections"
+        class="flex items-center gap-3 text-sm text-ink-gray-5"
+      >
+        <div>{{ __('Choose Existing Contact') }}</div>
+        <Switch v-model="chooseExistingContact" />
+      </div>
+    </div>
+    <div
+      v-if="hasOrganizationSections || hasContactSections"
+      class="h-px w-full border-t my-5"
+    />
+    <FieldLayout
+      v-if="tabs.data?.length"
+      :tabs="tabs.data"
+      :data="deal.doc"
+      doctype="CRM Deal"
+    />
+    <ErrorMessage v-if="error" class="mt-4" :message="__(error)" />
+  </DefineBody>
+  <FormSheet
+    v-if="isPhone"
+    v-model:open="show"
+    :title="__('Create Deal')"
+    :loading="isDealCreating"
+    @submit="createDeal"
+  >
+    <div><ReuseBody /></div>
+  </FormSheet>
+  <Dialog v-else v-model:open="show" :size="'3xl'" bare>
     <template #default>
       <div class="flex max-h-[calc(100dvh-6rem)] flex-col">
         <div class="flex min-h-0 flex-1 flex-col bg-surface-elevation-2 pt-5">
@@ -31,36 +72,7 @@
             </div>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6">
-            <div
-              v-if="hasOrganizationSections || hasContactSections"
-              class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3"
-            >
-              <div
-                v-if="hasOrganizationSections"
-                class="flex items-center gap-3 text-sm text-ink-gray-5"
-              >
-                <div>{{ __('Choose Existing Organization') }}</div>
-                <Switch v-model="chooseExistingOrganization" />
-              </div>
-              <div
-                v-if="hasContactSections"
-                class="flex items-center gap-3 text-sm text-ink-gray-5"
-              >
-                <div>{{ __('Choose Existing Contact') }}</div>
-                <Switch v-model="chooseExistingContact" />
-              </div>
-            </div>
-            <div
-              v-if="hasOrganizationSections || hasContactSections"
-              class="h-px w-full border-t my-5"
-            />
-            <FieldLayout
-              v-if="tabs.data?.length"
-              :tabs="tabs.data"
-              :data="deal.doc"
-              doctype="CRM Deal"
-            />
-            <ErrorMessage v-if="error" class="mt-4" :message="__(error)" />
+            <ReuseBody />
           </div>
         </div>
         <div class="px-4 pb-7 pt-4 sm:px-6">
@@ -87,6 +99,9 @@ import { isMobileView } from '@/composables/settings'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { useDocument } from '@/data/document'
 import { useTelemetry } from '@framework/ui/telemetry'
+import FormSheet from '@/components/FormSheet.vue'
+import { isPhone } from '@/composables/phone'
+import { createReusableTemplate } from '@vueuse/core'
 import { Dialog, Switch, createResource } from 'frappe-ui'
 import { computed, ref, onMounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -99,6 +114,8 @@ const { getUser, isManager } = usersStore()
 const { getDealStatus, statusOptions } = statusesStore()
 
 const show = defineModel({ type: Boolean })
+// the form, in a phone's sheet or a computer's dialog
+const [DefineBody, ReuseBody] = createReusableTemplate()
 const router = useRouter()
 const error = ref(null)
 

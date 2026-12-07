@@ -36,7 +36,11 @@
       v-model:open="open"
       :title="sheetTitle || label || placeholder"
     >
-      <div class="flex flex-col px-2 pb-8">
+      <!-- a full height sheet keeps its size as results come and go, with room for the keyboard -->
+      <div
+        class="flex flex-col px-2 pb-8"
+        :class="{ 'min-h-[calc(90dvh-5rem)]': fullHeight }"
+      >
         <div
           v-if="isLink || allowCustom || selectOptions.length > 12"
           class="px-2 pb-2"
@@ -157,6 +161,8 @@ const props = defineProps({
   canCreate: { type: Boolean, default: false },
   /** Select: the searched text can be picked as a value of its own, as an Autocomplete's. */
   allowCustom: { type: Boolean, default: false },
+  /** The sheet takes the full height it may have, as a search over many records needs. */
+  fullHeight: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue', 'pick', 'create'])
