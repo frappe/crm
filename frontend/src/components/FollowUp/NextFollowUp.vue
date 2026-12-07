@@ -6,7 +6,8 @@
   >
     <div class="flex items-center justify-between gap-2">
       <span class="text-sm-medium text-ink-gray-5">{{ __('Next step') }}</span>
-      <FollowUpActions :task="task" @change="emit('change')" />
+      <!-- the last icon, not its button's padding, ends where the due date does -->
+      <FollowUpActions class="-me-1.5" :task="task" @change="emit('change')" />
     </div>
     <button
       type="button"

@@ -126,7 +126,7 @@ export class CRMLead {
       {
         key: 'followUp',
         label: 'Follow up',
-        icon: 'lucide-calendar-clock',
+        icon: 'lucide-alarm-clock',
         component: markRaw(FollowUpQuickAction),
         props: { title: computed(() => this.getFollowUpTitle()) },
         run: () => this.followUp(),
