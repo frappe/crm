@@ -3,6 +3,7 @@ import {
   getColumnTotalLabel,
   getColumnTotalOptions,
   getPickedColumnTotal,
+  isColumnTotalShown,
 } from '@/utils/kanbanColumnTotal'
 
 const FIELDS = [
@@ -45,5 +46,16 @@ describe('kanban column total', () => {
     )
     expect(formatColumnTotal(1240000, info)).toBe('12,40,000')
     expect(formatColumnTotal(1240000, null)).toBe('')
+  })
+
+  it('hides a total of 0 or no value, as in empty columns', () => {
+    const info = { function: 'sum', fieldtype: 'Currency', currency: 'INR' }
+    expect(isColumnTotalShown(1240000, info)).toBe(true)
+    expect(isColumnTotalShown(-500, info)).toBe(true)
+    expect(isColumnTotalShown(0, info)).toBe(false)
+    expect(isColumnTotalShown('0', info)).toBe(false)
+    expect(isColumnTotalShown(null, info)).toBe(false)
+    expect(isColumnTotalShown(undefined, info)).toBe(false)
+    expect(isColumnTotalShown(1240000, null)).toBe(false)
   })
 })

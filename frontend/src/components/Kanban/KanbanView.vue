@@ -61,7 +61,10 @@
                     {{ column.column.all_count ?? 0 }}
                   </span>
                 </div>
-                <Tooltip v-if="totalInfo" :text="totalInfo.label">
+                <Tooltip
+                  v-if="isColumnTotalShown(column.column_total, totalInfo)"
+                  :text="totalInfo.label"
+                >
                   <span class="self-start text-sm tabular-nums text-ink-gray-6">
                     {{ formatColumnTotal(column.column_total, totalInfo) }}
                   </span>
@@ -208,7 +211,10 @@ import RefreshIcon from '@/components/Icons/RefreshIcon.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import { isTouchScreenDevice, colors, parseColor } from '@/utils'
 import Draggable from 'vuedraggable'
-import { formatColumnTotal } from '@/utils/kanbanColumnTotal'
+import {
+  formatColumnTotal,
+  isColumnTotalShown,
+} from '@/utils/kanbanColumnTotal'
 import { Combobox, Dropdown, Popover, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 

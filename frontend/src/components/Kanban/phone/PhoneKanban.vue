@@ -28,7 +28,11 @@
         </button>
       </div>
       <div
-        v-if="totalInfo && currentStage && !drag"
+        v-if="
+          currentStage &&
+          !drag &&
+          isColumnTotalShown(currentStage.column_total, totalInfo)
+        "
         class="flex h-10 items-center justify-between gap-3 px-4 text-base"
       >
         <span class="truncate text-ink-gray-6">{{ totalInfo.label }}</span>
@@ -116,7 +120,10 @@ import { colors, parseColor } from '@/utils'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getLinkTitle } from '@/utils/genericList'
 import { moveKanbanCard } from '@/utils/genericListPhone'
-import { formatColumnTotal } from '@/utils/kanbanColumnTotal'
+import {
+  formatColumnTotal,
+  isColumnTotalShown,
+} from '@/utils/kanbanColumnTotal'
 import { computed, nextTick, ref, triggerRef } from 'vue'
 
 const props = defineProps({

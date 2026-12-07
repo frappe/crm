@@ -28,6 +28,11 @@ export function getColumnTotalLabel(columnTotal, fields = []) {
   return getValueLabel(columnTotal, fields)
 }
 
+/** Whether a column shows its total: never for 0 or no value, as in empty columns. */
+export function isColumnTotalShown(number, info) {
+  return !!info && number != null && Number(number) !== 0
+}
+
 /** A column's total as its header shows it; empty when the view shows none. */
 export function formatColumnTotal(number, info) {
   if (!info) return ''
