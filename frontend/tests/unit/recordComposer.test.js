@@ -100,8 +100,9 @@ vi.mock('@/components/CommentBox.vue', async () => {
   }
 })
 
-const { default: RecordComposer } =
-  await import('@/components/GenericRecord/RecordComposer.vue')
+const { default: RecordComposer } = await import(
+  '@/components/GenericRecord/RecordComposer.vue'
+)
 
 // Registered globally in the app, so the components do not import it
 const Button = defineComponent({
