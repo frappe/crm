@@ -20,10 +20,19 @@
       v-else-if="groups"
       ref="table"
       v-model:selection="selection"
+      v-model:sort="listSort"
       :groups="groups"
       :columns="listColumns"
       :rowLink="rowLink"
+      :doctype="doctype"
+      :canCreate="canCreate"
       gutter="1.25rem"
+      @filter="(filter) => emit('applyFilter', filter)"
+      @create="(values) => emit('create', values)"
+      @column-resize="
+        ({ fieldname, width }) => setColumnWidth(fieldname, width)
+      "
+      @column-reset="({ fieldname }) => setColumnWidth(fieldname, undefined)"
     >
       <template #cell="{ row, column }">
         <div class="contents" v-bind="cellAttrs(row, column)">
@@ -197,6 +206,8 @@ const props = defineProps({
   scriptColumns: { type: Array, default: () => [] },
   rowActions: { type: Array, default: () => [] },
   scriptBulkActions: { type: Array, default: () => [] },
+  // a Group by group offers New, which opens the page's create with the group's value
+  canCreate: { type: Boolean, default: false },
 })
 
 const emit = defineEmits([
@@ -208,6 +219,7 @@ const emit = defineEmits([
   'selectionsChanged',
   'export',
   'count',
+  'create',
 ])
 
 const sort = defineModel('sort', { type: Array, default: () => [] })
