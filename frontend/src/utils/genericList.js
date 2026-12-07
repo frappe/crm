@@ -175,6 +175,8 @@ export function getGroupedRows(records, groupByField, options = {}) {
     return {
       label: groupByField.label,
       group: label || ' ',
+      fieldname,
+      value: option,
       collapsed: false,
       rows: groupRecords,
     }
