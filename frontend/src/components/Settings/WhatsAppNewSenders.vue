@@ -1,25 +1,21 @@
 <template>
   <div
-    class="flex items-center justify-between gap-4 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
+    class="mt-2 flex items-center justify-between gap-4 py-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
   >
-    <div class="flex min-w-0 flex-1 flex-col gap-1">
-      <span class="text-base-medium text-ink-gray-8">
-        {{ __('Create from a new number') }}
-      </span>
-      <span class="text-p-sm text-ink-gray-6">
-        {{
-          __(
-            'Messages from numbers already in CRM always go to their lead or deal.',
-          )
-        }}
-      </span>
+    <div class="flex flex-col">
+      <div class="text-base text-ink-gray-8 sm:truncate">
+        {{ __('New replies') }}
+      </div>
+      <div class="text-p-sm text-ink-gray-5">
+        {{ __('Create a lead or deal from a reply by a number not in CRM') }}
+      </div>
     </div>
-    <div class="w-full shrink-0 sm:w-40">
+    <div>
       <Select
         v-model="newSenders"
-        class="w-full"
-        :aria-label="__('Create from a new number')"
+        :sheet-title="__('New replies')"
         :options="options"
+        class="!w-36 max-sm:!w-full"
       />
     </div>
   </div>
@@ -35,9 +31,9 @@ const props = defineProps({
 })
 
 const options = [
-  { label: __('Nothing'), value: 'none' },
-  { label: __('Lead'), value: 'CRM Lead' },
-  { label: __('Deal'), value: 'CRM Deal' },
+  { label: __('Do nothing'), value: 'none' },
+  { label: __('Create a lead'), value: 'CRM Lead' },
+  { label: __('Create a deal'), value: 'CRM Deal' },
 ]
 
 const newSenders = computed({

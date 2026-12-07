@@ -12,7 +12,22 @@
     :headless="isPhone"
     :actions-target="isPhone ? '#settings-phone-actions' : undefined"
     app="crm"
+    :show-append-actions="false"
   >
+    <template #header="{ title, dirty: unsaved }">
+      <h2 class="flex gap-2 text-2xl-semibold leading-none h-5 text-ink-gray-8">
+        {{ title }}
+        <Badge
+          v-if="unsaved"
+          :label="__('Not Saved')"
+          variant="subtle"
+          theme="amber"
+        />
+      </h2>
+      <p class="text-p-base text-ink-gray-6">
+        {{ __('Manage WhatsApp templates, Flows and accounts for your CRM.') }}
+      </p>
+    </template>
     <template #account-settings="{ controller }">
       <WhatsAppNewSenders :controller="controller" />
     </template>
@@ -29,6 +44,7 @@ import { isPhone } from '@/composables/phone'
 import { disableSettingModalOutsideClick } from '@/composables/settings'
 import { useBroadcast } from '@/composables/useBroadcast'
 import { WhatsAppSettings as WhatsAppSettingsPanel } from '@whatsapp/ui'
+import { Badge } from 'frappe-ui'
 import { defineComponent, onUnmounted, ref, useTemplateRef } from 'vue'
 
 const panel = useTemplateRef('panel')
