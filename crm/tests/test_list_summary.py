@@ -225,6 +225,13 @@ class TestSavedSummaryViews(IntegrationTestCase):
 			list_view.get_summary_view("CRM Deal", view_name=view.name, order="")["view"]["order"]
 		)
 
+	def test_saved_summary_view_keeps_its_column_widths(self):
+		settings = {"group_by": [{"fieldname": "status"}], "widths": {"label": "320px", "count": "120px"}}
+		view = self.make_view("Summary widths", "summary", settings)
+
+		saved = frappe.parse_json(frappe.db.get_value("CRM View Settings", view.name, "group_by_settings"))
+		self.assertEqual(saved["widths"], settings["widths"])
+
 	def test_saving_a_summary_view_checks_its_setup(self):
 		with self.assertRaises(frappe.ValidationError):
 			self.make_view("Summary bad", "summary", {"group_by": [{"fieldname": "no_such_field"}]})

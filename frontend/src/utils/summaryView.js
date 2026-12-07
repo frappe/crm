@@ -135,6 +135,19 @@ export function withGroupBy(setup, fieldname, dateUnit = null) {
   }
 }
 
+/** The setup with a column's width, or without it (back to auto) when `width` is empty. */
+export function withColumnWidth(setup, key, width) {
+  const widths = { ...setup.widths }
+  if (width) widths[key] = width
+  else delete widths[key]
+  return { ...setup, widths }
+}
+
+/** A value column's width key: the value itself, so a width stays with it when others move. */
+export function getValueWidthKey(value) {
+  return `${value.function}:${value.fieldname}`
+}
+
 /**
  * The order after a click on a column's header: the other direction on the
  * sorted column, else labels A to Z and numbers largest first.

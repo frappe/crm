@@ -17,6 +17,8 @@ import {
   getShare,
   getSummaryParams,
   getValueHeader,
+  getValueWidthKey,
+  withColumnWidth,
   withGroupBy,
   withoutValue,
   withValue,
@@ -141,6 +143,15 @@ describe('summary setup', () => {
     expect(getSentence(byMonth, FIELDS)).toBe(
       'Count and Sum of Deal value by Close date (month)',
     )
+  })
+
+  it('keeps a dragged width, and drops it on reset', () => {
+    const key = getValueWidthKey(SUM)
+    const setup = withColumnWidth(SETUP, key, '240px')
+    expect(setup.widths).toEqual({ 'sum:deal_value': '240px' })
+    expect(getSummaryParams(setup)).toEqual(getSummaryParams(SETUP))
+    expect(withColumnWidth(setup, key, undefined).widths).toEqual({})
+    expect(SETUP.widths).toBeUndefined()
   })
 })
 

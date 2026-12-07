@@ -11,20 +11,37 @@
       :rowHeight="40"
       class="flex w-max min-w-full flex-col px-3 [--list-row-padding-x:0.5rem]"
     >
-      <ListHeader class="sticky top-0 z-10 bg-surface-base">
-        <template v-for="column in columns" :key="column.key">
+      <ListHeader class="group sticky top-0 z-10 bg-surface-base">
+        <!-- sort and drag-resize as the generic list and Group by have them -->
+        <div
+          v-for="column in columns"
+          :key="column.key"
+          class="relative flex min-w-0"
+          :class="column.numeric && 'justify-end'"
+        >
           <ListHeaderCellSort
             v-if="column.sortable"
+            class="min-w-0"
             :direction="getDirection(column.key)"
             :align="column.numeric ? 'end' : 'start'"
             @click="summary.sortBy(column.key)"
           >
             {{ column.label }}
           </ListHeaderCellSort>
-          <ListHeaderCell v-else class="justify-end">
+          <ListHeaderCell v-else class="min-w-0 justify-end">
             {{ column.label }}
           </ListHeaderCell>
-        </template>
+          <span
+            class="absolute inset-y-0 -right-2 flex w-2 cursor-col-resize items-center justify-center"
+            @pointerdown.stop.prevent="startResize(column, $event)"
+            @dblclick.stop.prevent="resetColumn(column)"
+          >
+            <span
+              class="h-4 border-l border-outline-gray-2 opacity-0 transition-opacity group-hover:opacity-100"
+              :class="{ 'opacity-100': resizingFieldname === column.fieldname }"
+            />
+          </span>
+        </div>
       </ListHeader>
       <template v-if="loading">
         <ListRow v-for="index in 6" :key="index">
@@ -116,8 +133,10 @@ import {
   getBarWidth,
   getShare,
   getValueHeader,
+  getValueWidthKey,
   parseOrder,
 } from '@/utils/summaryView'
+import { useColumnResize } from '@framework/ui/experimental/List/useColumnResize'
 import { Badge, Progress, ScrollArea, Skeleton } from 'frappe-ui'
 import {
   List,
@@ -144,23 +163,26 @@ const total = computed(() => response.value.total || { count: 0, values: [] })
 const numberColumns = computed(() => [
   {
     key: 'count',
+    fieldname: 'count',
     label: getDoctypeLabel(summary.doctype),
     numeric: true,
     sortable: true,
   },
   ...values.value.map((value, index) => ({
     key: `value_${index}`,
+    fieldname: getValueWidthKey(value),
     label: getValueHeader(value, summary.fields.value),
     numeric: true,
     sortable: true,
     value,
   })),
-  { key: 'share', label: __('Share'), numeric: true },
+  { key: 'share', fieldname: 'share', label: __('Share'), numeric: true },
 ])
 
 const columns = computed(() => [
   {
     key: 'label',
+    fieldname: 'label',
     // the setup's field, so the header changes with the grouping, before its answer
     label: summary.groupLabel.value,
     sortable: true,
@@ -170,7 +192,22 @@ const columns = computed(() => [
 
 // the bar and Share follow the first value, else the count
 const barColumn = computed(() => (values.value.length ? 'value_0' : 'count'))
-const tracks = computed(() => columns.value.map((c) => getTrack(c.key)))
+
+// `fieldname` is the width's key in the setup's widths, as useColumnResize names a column
+const { drafts, resizingFieldname, startResize, resetColumn } = useColumnResize(
+  { onResize: summary.setColumnWidth, onReset: summary.setColumnWidth },
+)
+
+// a dragged or saved width, else the column's own; a last 1fr track when every width is fixed
+const tracks = computed(() => {
+  const widths = summary.setup.value?.widths || {}
+  const own = columns.value.map(
+    (c) => drafts[c.fieldname] || widths[c.fieldname] || getTrack(c.key),
+  )
+  return own.some((track) => track.includes('fr'))
+    ? own
+    : [...own, 'minmax(0, 1fr)']
+})
 
 function getTrack(key) {
   if (key === 'label') return 'minmax(16rem, 1.5fr)'

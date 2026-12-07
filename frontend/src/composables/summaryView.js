@@ -25,6 +25,7 @@ import {
   getGroupQuery,
   getNextOrder,
   withChangedValue,
+  withColumnWidth,
   withGroupBy,
   withoutValue,
   withValue,
@@ -217,6 +218,9 @@ export function useSummaryView(view, meta) {
     getGroupRoute,
     getGroupLabel,
     getRecordsLabel: (count) => `${count} ${count === 1 ? noun : plural}`,
+    /** A dragged width, saved with the setup as the list saves its columns'; none resets it. */
+    setColumnWidth: (key, width) =>
+      change(withColumnWidth(setup.value, key, width)),
     sortBy: (column) =>
       change({
         ...setup.value,
