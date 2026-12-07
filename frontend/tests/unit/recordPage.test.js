@@ -612,23 +612,21 @@ describe('getStatusBadge', () => {
 describe('getPanelQuickActions', () => {
   const keys = (options) => getPanelQuickActions(options).map((a) => a.key)
 
-  it('labels Email and Comment first, then the icon actions', () => {
+  it('labels Comment first, then the icon actions', () => {
     const actions = getPanelQuickActions({
-      canEmail: true,
       canAttach: true,
       canPrint: true,
     })
     expect(actions.map((action) => action.key)).toEqual([
-      'email',
       'comment',
       'attach',
       'print',
       'copyLink',
     ])
-    expect(actions.filter((action) => !action.iconOnly)).toHaveLength(2)
+    expect(actions.filter((action) => !action.iconOnly)).toHaveLength(1)
   })
 
-  it('leaves out Email, Attach and Print where they do not apply', () => {
+  it('leaves out Attach and Print where they do not apply', () => {
     expect(keys({})).toEqual(['comment', 'copyLink'])
   })
 
