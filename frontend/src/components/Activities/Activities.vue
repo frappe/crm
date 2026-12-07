@@ -495,11 +495,11 @@
     :doctype="doctype"
     :doc="doc"
   />
-  <FilesUploader
+  <AttachFilesModal
     v-model="showFilesUploader"
     :doctype="doctype"
     :docname="docname"
-    @after="
+    @committed="
       () => {
         all_activities.reload()
         changeTabTo('attachments')
@@ -542,7 +542,7 @@ import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
 import CommunicationArea from '@/components/CommunicationArea.vue'
 import WhatsAppTab from '@/components/Activities/WhatsAppTab.vue'
 import AllModals from '@/components/Activities/AllModals.vue'
-import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
+import AttachFilesModal from '@/components/Modals/AttachFilesModal.vue'
 import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
 import { startCase } from '@/utils'
 import { parseActivityHash } from '@/utils/activityHash'

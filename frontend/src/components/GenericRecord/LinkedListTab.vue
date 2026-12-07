@@ -3,8 +3,12 @@
      existing are the tab's action, at the end of the tab bar
      (LinkedListActions). -->
 <template>
-  <!-- the list sits a step below the tabs, as the list page sits below its controls -->
-  <div class="flex min-h-0 flex-1 flex-col pt-3">
+  <!-- the list sits a step below the tabs, as the list page sits below its controls;
+       empty, it pads as Attachments does, so the empty state stays put across tabs -->
+  <div
+    class="flex min-h-0 flex-1 flex-col"
+    :class="records.length ? 'pt-3' : 'pb-5'"
+  >
     <GenericListView
       v-if="records.length"
       :doctype="doctype"

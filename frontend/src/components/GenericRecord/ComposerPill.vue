@@ -4,9 +4,10 @@
     class="flex items-center gap-1 rounded-6 bg-surface-elevation-2 py-1.5 pl-2 pr-1.5 shadow-md"
     data-composer-pill
   >
+    <!-- h-7, a button's height, so a pill with no buttons is as tall as one with them -->
     <button
       type="button"
-      class="flex min-w-0 flex-1 items-center gap-2 text-left text-base text-ink-gray-5"
+      class="flex h-7 min-w-0 flex-1 items-center gap-2 text-left text-base text-ink-gray-5"
       @click="emit('open', draft || primary)"
     >
       <Avatar
