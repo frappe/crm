@@ -34,17 +34,17 @@
       </template>
     </EmptyState>
   </div>
-  <FilesUploader
+  <AttachFilesModal
     v-model="showFilesUploader"
     :doctype="doctype"
     :docname="docname"
-    @after="files.reload()"
+    @committed="files.reload()"
   />
 </template>
 
 <script setup>
 import AttachmentArea from '@/components/Activities/AttachmentArea.vue'
-import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
+import AttachFilesModal from '@/components/Modals/AttachFilesModal.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { isPhone } from '@/composables/phone'
 import { createListResource } from 'frappe-ui'

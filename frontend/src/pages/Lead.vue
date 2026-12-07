@@ -182,11 +182,11 @@
     v-model="showConvertToDealModal"
     :lead="doc"
   />
-  <FilesUploader
+  <AttachFilesModal
     v-model="showFilesUploader"
     doctype="CRM Lead"
     :docname="leadId"
-    @after="
+    @committed="
       () => {
         activities?.all_activities?.reload()
         changeTabTo('attachments')
@@ -229,7 +229,7 @@ import LostReasonModal from '@/components/Modals/LostReasonModal.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import Activities from '@/components/Activities/Activities.vue'
 import AssignTo from '@/components/AssignTo.vue'
-import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
+import AttachFilesModal from '@/components/Modals/AttachFilesModal.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import SLASection from '@/components/SLASection.vue'
 import CustomActions from '@/components/CustomActions.vue'
