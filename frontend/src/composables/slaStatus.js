@@ -26,11 +26,41 @@ const START_LABELS = {
   Created: (time) => __('Created {0}', [time]),
 }
 
+/** The statuses the SLA's status menu picks from, `current` selected; a pick calls `onPick(status)`. */
+export function getSlaStatusPicks(current, onPick) {
+  const { communicationStatuses } = statusesStore()
+  const { capture } = useTelemetry()
+  return (communicationStatuses.data || []).map((status) => ({
+    label: status.name,
+    selected: status.name === current,
+    onClick: () => {
+      capture('sla_status_change')
+      onPick(status.name)
+    },
+  }))
+}
+
+/** The SLA section's palette command: its status menu as a second step. */
+export function getSlaStatusCommands(current, onPick) {
+  return [
+    {
+      label: __('Change SLA status'),
+      icon: 'lucide-timer',
+      note: current,
+      keywords: 'communication open replied',
+      items: () =>
+        getSlaStatusPicks(current, onPick).map((pick) => ({
+          label: pick.label,
+          checked: pick.selected,
+          run: pick.onClick,
+        })),
+    },
+  ]
+}
+
 /** The SLA clock and status texts of a lead or deal, shared by the desktop section and the phone row. */
 export function useSlaStatus(data, onPick) {
   const { getUser } = usersStore()
-  const { communicationStatuses } = statusesStore()
-  const { capture } = useTelemetry()
   const now = useNow({ interval: 30 * 1000 })
   const parse = (value) => dayjsLocal(value).toDate()
 
@@ -128,14 +158,7 @@ export function useSlaStatus(data, onPick) {
   )
 
   const picks = computed(() =>
-    (communicationStatuses.data || []).map((status) => ({
-      label: status.name,
-      selected: status.name === data.value.communication_status,
-      onClick: () => {
-        capture('sla_status_change')
-        onPick(status.name)
-      },
-    })),
+    getSlaStatusPicks(data.value.communication_status, onPick),
   )
 
   return reactive({

@@ -1,6 +1,9 @@
 import ContactModal from '@/components/Modals/ContactModal.vue'
+import { callEnabled } from '@/composables/telephony'
 import { useDocument } from '@/data/document'
+import { globalStore } from '@/stores/global'
 import { showComponentDialog } from '@/utils/componentDialogs'
+import { getContactName } from '@/utils/contactList'
 import { withRecipientConfirmation } from '@/utils/whatsappRecipient'
 import { call, createResource, toast } from 'frappe-ui'
 
@@ -98,4 +101,100 @@ export function useDealContacts(dealId) {
   }
 
   return { contacts, reload, add, remove, setPrimary, create, getPickerFilters }
+}
+
+/**
+ * The Contacts section's palette commands, as its rows' menus and buttons
+ * do: each picks the contact in a second step. Call needs calling on, Email
+ * a record that takes email (`writeEmail`).
+ */
+export function getDealContactCommands({ docname, doc, isPhone, writeEmail }) {
+  const deal = useDealContacts(docname)
+  const { contacts, setPrimary, remove } = deal
+  const rows = contacts.data || []
+  const step = (label, icon, keywords, toItem) => ({
+    label,
+    icon,
+    keywords: `contact ${keywords}`,
+    disabled: !rows.length,
+    note: rows.length ? '' : __('No contacts yet'),
+    items: () =>
+      rows.map((contact) => ({
+        label: getContactName(contact),
+        ...toItem(contact),
+      })),
+  })
+  return [
+    // a phone adds one from its tab's +, in a sheet
+    !isPhone && {
+      label: __('Add contact'),
+      icon: 'lucide-user-plus',
+      keywords: 'contact new link',
+      items: () => getContactPicks(deal, doc?.organization),
+    },
+    step(__('Set primary contact'), 'lucide-star', 'main', (contact) => ({
+      checked: Boolean(contact.is_primary),
+      note: contact.is_primary ? __('Primary') : '',
+      run: () => contact.is_primary || setPrimary(contact.name),
+    })),
+    step(
+      __('Remove contact'),
+      'lucide-user-minus',
+      'unlink delete',
+      (contact) => ({
+        run: () => remove(contact.name),
+      }),
+    ),
+    callEnabled.value &&
+      step(__('Call contact'), 'lucide-phone', 'phone dial', (contact) =>
+        reachable(contact.mobile_no, __('No mobile number'), () =>
+          globalStore().makeCall(contact.mobile_no),
+        ),
+      ),
+    writeEmail &&
+      step(__('Email contact'), 'lucide-mail', 'write send', (contact) =>
+        reachable(contact.email, __('No email'), () =>
+          writeEmail(contact.email),
+        ),
+      ),
+  ].filter(Boolean)
+}
+
+// a contact with no number or address shows, greyed with the reason
+function reachable(address, reason, run) {
+  return address ? { note: address, run } : { disabled: true, note: reason }
+}
+
+// as the section's + lists them: contacts not on the deal, the ones at its
+// organization first, then Create new contact
+async function getContactPicks(deal, organization) {
+  const filters = deal.getPickerFilters()
+  const search = (extra) =>
+    call('frappe.desk.search.search_link', {
+      doctype: 'Contact',
+      txt: '',
+      filters: { ...filters, ...extra },
+      page_length: 50,
+    })
+  const [atOrganization, all] = await Promise.all([
+    organization ? search({ company_name: organization }) : [],
+    search({}),
+  ])
+  const first = new Set(atOrganization.map((result) => result.value))
+  const pick = (result, note) => ({
+    label: result.label || result.value,
+    note,
+    run: () => deal.add(result.value),
+  })
+  return [
+    ...atOrganization.map((result) => pick(result, organization)),
+    ...all
+      .filter((result) => !first.has(result.value))
+      .map((result) => pick(result, result.description)),
+    {
+      label: __('Create new contact'),
+      icon: 'lucide-plus',
+      run: () => deal.create('', organization),
+    },
+  ]
 }
