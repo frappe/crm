@@ -77,7 +77,7 @@ const statusOptions = computed(() => {
     setLine &&
       textRow(setLine.title, () =>
         h('div', { class: 'flex items-start gap-2 px-2 py-1.5 text-p-base' }, [
-          h(SLASourceMark, { source: sla.source, class: 'mt-0.5' }),
+          h(SLASourceMark, { source: sla.source, class: 'mt-[3px]' }),
           h('div', { class: 'flex min-w-0 flex-col' }, [
             h('span', { class: 'text-ink-gray-8' }, setLine.title),
             h('span', { class: 'text-ink-gray-5' }, setLine.detail),
@@ -88,7 +88,7 @@ const statusOptions = computed(() => {
     textRow(sla.footerText, () =>
       h(
         'p',
-        { class: 'w-72 px-2 py-1.5 text-p-base text-ink-gray-5' },
+        { class: 'whitespace-nowrap px-2 py-1.5 text-p-base text-ink-gray-5' },
         sla.footerText,
       ),
     ),
