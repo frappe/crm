@@ -22,6 +22,7 @@
       />
       <!-- the status picker sits at Save's left hand -->
       <RecordStatus
+        ref="statusControl"
         v-bind="statusProps"
         part="picker"
         @setStatus="setStatus"
@@ -76,6 +77,7 @@
   />
   <RecordPagePhone
     v-else-if="state === 'loaded' && isPhone"
+    ref="phonePage"
     v-model:activeTab="activeTab"
     :doctype="doctype"
     :name="name"
@@ -108,6 +110,7 @@
   >
     <template #status>
       <RecordStatus
+        ref="statusControl"
         v-bind="statusProps"
         @setStatus="setStatus"
         @changed="document.reload()"
@@ -294,6 +297,7 @@ import LinkedListTab from '@/components/GenericRecord/LinkedListTab.vue'
 import PrimaryAction from '@/components/GenericRecord/PrimaryAction.vue'
 import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
 import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
+import { openShareDialog } from '@/components/GenericRecord/people/shareDialog'
 import RecordPagePhone from '@/components/GenericRecord/phone/RecordPagePhone.vue'
 import RecordPageSkeleton from '@/components/GenericRecord/RecordPageSkeleton.vue'
 import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
@@ -307,12 +311,14 @@ import SLASection from '@/components/SLASection.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import { createDocument } from '@/composables/document'
 import { isPhone } from '@/composables/phone'
+import { getSlaStatusCommands } from '@/composables/slaStatus'
 import { useHidePhoneBar } from '@/composables/phoneShell'
 import { useRecordSave } from '@/composables/recordSave'
 import { useRecordView } from '@/composables/recordView'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
 import { useScriptsReady } from '@/composables/useScriptsReady'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
+import { openEmailTemplatePicker } from '@/composables/recordEmail'
 import { useRecordStatus } from '@/composables/useRecordStatus'
 import { callEnabled } from '@/composables/telephony'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
@@ -327,7 +333,11 @@ import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
 import { setupCustomizations } from '@/utils'
-import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
+import {
+  getDoctypeLabel,
+  getDoctypeNoun,
+  getDoctypeRoute,
+} from '@/utils/doctypeRoutes'
 import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
 import { isConnectionsSectionShown } from '@/utils/connections'
 import { mergeFormTabs } from '@/utils/formTabs'
@@ -342,8 +352,10 @@ import {
   splitHeaderItems,
   toLinkedListTab,
 } from '@/utils/pageExtensions'
+import { pickImage } from '@/utils/pickImage'
 import {
   addActivityMenu,
+  canChangeImage as getCanChangeImage,
   canSetStatus as getCanSetStatus,
   getPanelQuickActions,
   getPrintViewUrl,
@@ -500,6 +512,10 @@ const slaSections = computed(() =>
           phone: 'glance',
           component: markRaw(SLASection),
           row: markRaw(SLAGlanceRow),
+          commands: () =>
+            getSlaStatusCommands(document.doc.communication_status, (status) =>
+              saveField('communication_status', status),
+            ),
           props: {
             modelValue: document.doc,
             onUpdateField: saveField,
@@ -951,22 +967,37 @@ watch(
   { immediate: true },
 )
 
-// the palette names a tab by `name` and shows its label as is
+// the palette names a tab by `name` and shows its label as is; a phone opens
+// Details from its quick actions, as a sheet
 const paletteTabs = computed(() =>
-  tabs.value.map((tab) => ({ ...tab, name: tab.value, label: __(tab.label) })),
+  tabs.value
+    .filter((tab) => !(isPhone.value && tab.value === 'details'))
+    .map((tab) => ({ ...tab, name: tab.value, label: __(tab.label) })),
 )
+const statusControl = useTemplateRef('statusControl')
+const phonePage = useTemplateRef('phonePage')
 
 useCommandPaletteContext(() =>
   state.value === 'loaded' ? genericRecordCommands(paletteContext()) : [],
 )
 
+// a phone has its own quick actions and composer
 function paletteContext() {
+  const phone = isPhone.value ? phonePage.value : null
+  const runAction = phone?.runQuickAction || runQuickAction
+  const canEmail = hasEmail(meta.value)
   return {
-    group: __(doctype),
+    group: getDoctypeNoun(doctype),
     doctype,
     docname: name,
-    assignees,
-    canAssign: Boolean(permissions.data?.permissions?.write),
+    scriptContext: {
+      doctype,
+      docname: name,
+      doc: document.doc,
+      isPhone: isPhone.value,
+      writeEmail: canEmail ? (to) => runAction('email', to) : null,
+      reload: reloadRecord,
+    },
     status: {
       options: recordStatus.options.value,
       current: document.doc.status,
@@ -975,13 +1006,61 @@ function paletteContext() {
         getCanSetStatus(meta.value, Boolean(lockReason.value)),
       set: setStatus,
     },
+    nextActions: statusControl.value?.nextActions || [],
+    save: document.isDirty && !lockReason.value ? saveFromPalette : null,
+    headerButtons: [...primaryButtons.value, ...headerButtons.value],
+    headerComponents: headerComponents.value,
+    quickActions: phone?.quickActions || quickActions.value,
+    runQuickAction: runAction,
+    image: getPaletteImage(),
+    assignees,
+    canAssign: Boolean(permissions.data?.permissions?.write),
+    share: permissions.data?.permissions?.share ? share : null,
+    sections: isPhone.value ? panelSections.value : savedPanelSections.value,
+    getLinkedList: (linkedList) => getLinkedList(linkedList, name),
+    onLinked: refreshRelated,
     tabs: paletteTabs,
     changeTabTo: (tab) => (activeTab.value = tab),
-    quickActions: quickActions.value,
-    runQuickAction,
-    headerButtons: [...primaryButtons.value, ...headerButtons.value],
+    runTabAction: phone?.runTabAction || runTabAction,
+    logCall:
+      canAdd.value.logCall && document.activityTabs?.includes('calls')
+        ? () => openActivityForm('logCall', doctype, name)
+        : null,
+    insertEmailTemplate: canEmail ? () => insertEmailTemplate(runAction) : null,
     menuActions: moreActions.value,
   }
+}
+
+function saveFromPalette() {
+  return isPhone.value ? document.save.submit() : save()
+}
+
+function getPaletteImage() {
+  if (!getCanChangeImage(meta.value, Boolean(lockReason.value))) return null
+  const fieldname = meta.value.image_field
+  return {
+    hasImage: Boolean(document.doc[fieldname]),
+    change: async () => {
+      const url = await pickImage()
+      if (url) saveField(fieldname, url)
+    },
+    remove: () => saveField(fieldname, null),
+  }
+}
+
+function share() {
+  openShareDialog({
+    doctype,
+    name,
+    meta: meta.value,
+    title: title.value,
+    onChange: () => timeline.reload(),
+  })
+}
+
+async function insertEmailTemplate(runAction) {
+  runAction('email')
+  await openEmailTemplatePicker()
 }
 
 const router = useRouter()

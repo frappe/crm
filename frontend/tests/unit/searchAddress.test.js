@@ -145,6 +145,14 @@ describe('Search by address', () => {
     expect(perform).toHaveBeenCalledTimes(1)
   })
 
+  it('never runs a greyed row, and stays open', async () => {
+    await palette.openCommandPalette()
+    const perform = vi.fn()
+    await palette.runCommandPaletteItem({ id: 'off', disabled: true, perform })
+    expect(perform).not.toHaveBeenCalled()
+    expect(path()).toBe('LIST#search')
+  })
+
   it('keeps Search open for a command that asks to', async () => {
     await palette.openCommandPalette()
     const perform = vi.fn()

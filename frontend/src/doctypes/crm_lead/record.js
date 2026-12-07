@@ -1,5 +1,5 @@
 import { getWhatsAppTab } from '@/components/Activities/whatsAppTab'
-import { EnrichAction } from '@/components/enrichAction'
+import { EnrichAction, getEnrichCommands } from '@/components/enrichAction'
 import ConvertToDealModal from '@/components/Modals/ConvertToDealModal.vue'
 import ConvertToDealSheet from '@/components/Modals/ConvertToDealSheet.vue'
 import { ACTIVITY_TABS, SalesRecord } from '@/doctypes/salesRecord'
@@ -28,7 +28,11 @@ export class CRMLead extends SalesRecord {
     // a New Lead dialog runs the script of the record it creates
     if (!this.doc.name) return
     this.header = [
-      !this.isPhone.value && { name: 'enrich', component: EnrichAction },
+      !this.isPhone.value && {
+        name: 'enrich',
+        component: EnrichAction,
+        commands: getEnrichCommands,
+      },
       this.getConvertAction(),
     ]
     this.quickActions = this.getQuickActions()

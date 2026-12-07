@@ -9,7 +9,11 @@
         @done="saveQuickFilters"
       />
     </div>
-    <div v-if="!customizing" class="flex shrink-0 items-center gap-2">
+    <div
+      v-if="!customizing"
+      ref="toolbar"
+      class="flex shrink-0 items-center gap-2"
+    >
       <Dropdown v-if="viewType !== 'list'" :options="splitOptions">
         <Button :label="splitLabel" iconRight="lucide-chevron-down" />
       </Dropdown>
@@ -19,6 +23,7 @@
       <Skeleton v-else class="h-7 w-36 shrink-0 rounded-4" />
       <KanbanSettings
         v-if="viewType === 'kanban'"
+        ref="kanbanSettingsControl"
         :modelValue="kanbanSettings"
         :doctype="doctype"
         @update="setKanbanSettings"
@@ -51,7 +56,7 @@ import { Filter } from '@framework/ui/components/Filter'
 import { QuickFilter } from '@framework/ui/components/QuickFilter'
 import { SortBy } from '@framework/ui/components/SortBy'
 import { Dropdown, Skeleton, call, createResource, toast } from 'frappe-ui'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
 // One row under the header, as desk v2 draws it: the quick filter, then the
@@ -196,5 +201,26 @@ const dataOptions = computed(() => {
     })
   }
   return options
+})
+
+const kanbanSettingsControl = useTemplateRef('kanbanSettingsControl')
+const toolbar = useTemplateRef('toolbar')
+
+/**
+ * Open the toolbar's 'columns' or 'kanban' settings. Frappe's ColumnSettings
+ * has no open() yet, so its Columns button takes the click.
+ */
+function openControl(name) {
+  if (name === 'kanban') return kanbanSettingsControl.value?.open()
+  toolbar.value?.querySelector('button[aria-label="Columns"]')?.click()
+}
+
+// the page's palette offers what the toolbar does
+defineExpose({
+  openControl,
+  quickFilterFields,
+  moreOptions: computed(() =>
+    moreOptions.value.flatMap((group) => group.options),
+  ),
 })
 </script>
