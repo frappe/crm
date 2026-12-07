@@ -8,44 +8,58 @@
       @success="setImage"
     >
       <template #default="{ openFileSelector }">
-        <div class="group relative size-20 shrink-0">
-          <div
-            class="size-20 overflow-hidden rounded-[10px] bg-surface-gray-1 ring-1 ring-outline-gray-2"
-          >
-            <img
-              v-if="image"
-              :src="image"
-              :alt="title"
-              class="size-full object-cover"
-            />
+        <Tooltip :text="imageLockText" :disabled="!imageLockText">
+          <div class="group relative size-20 shrink-0">
             <div
-              v-else
-              class="grid size-full select-none place-items-center text-3xl-medium uppercase text-ink-gray-4"
+              class="size-20 overflow-hidden rounded-[10px] bg-surface-gray-1 ring-1 ring-outline-gray-2"
             >
-              {{ initials }}
+              <img
+                v-if="image"
+                :src="image"
+                :alt="title"
+                class="size-full object-cover"
+              />
+              <div
+                v-else
+                class="grid size-full select-none place-items-center text-3xl-medium uppercase text-ink-gray-4"
+              >
+                {{ initials }}
+              </div>
             </div>
+            <div
+              v-if="canChangeImage"
+              class="absolute inset-0 flex items-center justify-center gap-1 rounded-[10px] bg-black/40 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
+            >
+              <Button
+                variant="ghost"
+                class="text-ink-white hover:bg-white/20"
+                icon="lucide-upload"
+                :tooltip="image ? __('Change image') : __('Upload image')"
+                @click="openFileSelector"
+              />
+              <Button
+                v-if="image"
+                variant="ghost"
+                class="text-ink-white hover:bg-white/20"
+                icon="lucide-trash-2"
+                :tooltip="__('Remove image')"
+                @click="setImage(null)"
+              />
+            </div>
+            <!-- a fetched image changes on the record it comes from -->
+            <router-link
+              v-else-if="imageSourceRoute"
+              :to="imageSourceRoute"
+              class="absolute inset-0 grid place-items-center rounded-[10px] bg-black/40 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+              :aria-label="imageLockText"
+            >
+              <span
+                class="lucide-arrow-up-right size-4 text-ink-white"
+                aria-hidden="true"
+              />
+            </router-link>
           </div>
-          <div
-            v-if="canChangeImage"
-            class="absolute inset-0 flex items-center justify-center gap-1 rounded-[10px] bg-black/40 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
-          >
-            <Button
-              variant="ghost"
-              class="text-ink-white hover:bg-white/20"
-              icon="lucide-upload"
-              :tooltip="image ? __('Change image') : __('Upload image')"
-              @click="openFileSelector"
-            />
-            <Button
-              v-if="image"
-              variant="ghost"
-              class="text-ink-white hover:bg-white/20"
-              icon="lucide-trash-2"
-              :tooltip="__('Remove image')"
-              @click="setImage(null)"
-            />
-          </div>
-        </div>
+        </Tooltip>
       </template>
     </FileUploader>
     <div
@@ -68,7 +82,11 @@
           />
         </div>
       </div>
-      <RecordQuickActions :actions="actions" @run="(key) => emit('run', key)" />
+      <RecordQuickActions
+        :actions="actions"
+        :getScriptProps="getScriptProps"
+        @run="(key) => emit('run', key)"
+      />
     </div>
   </div>
 </template>
@@ -76,6 +94,11 @@
 <script setup>
 import RecordQuickActions from '@/components/GenericRecord/RecordQuickActions.vue'
 import { validateIsImageFile } from '@/utils'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import {
+  canChangeImage as getCanChangeImage,
+  getImageSource,
+} from '@/utils/recordPage'
 import { Badge, FileUploader, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
@@ -87,6 +110,8 @@ const props = defineProps({
   isReadOnly: { type: Boolean, default: false },
   /** The quick actions, getPanelQuickActions's. */
   actions: { type: Array, required: true },
+  /** The props a script's quick action component gets. */
+  getScriptProps: { type: Function, default: null },
 })
 
 const emit = defineEmits(['setImage', 'run'])
@@ -94,7 +119,24 @@ const emit = defineEmits(['setImage', 'run'])
 const image = computed(() =>
   props.meta.image_field ? props.doc[props.meta.image_field] : null,
 )
-const canChangeImage = computed(() => !props.isReadOnly)
+const canChangeImage = computed(() =>
+  getCanChangeImage(props.meta, props.isReadOnly),
+)
+const imageSource = computed(() => getImageSource(props.meta, props.doc))
+// why the image takes no upload here, as desk v2 says it
+const imageLockText = computed(() => {
+  const source = imageSource.value
+  if (!source || props.isReadOnly) return ''
+  return source.name
+    ? __('This image comes from {0}, open it to change', [source.name])
+    : __('This image is fetched from the record linked in {0}', [
+        __(source.linkLabel),
+      ])
+})
+const imageSourceRoute = computed(() => {
+  const { doctype, name } = imageSource.value || {}
+  return doctype && name ? getDoctypeRoute(doctype, name) : null
+})
 const initials = computed(() =>
   props.title
     .split(/\s+/)

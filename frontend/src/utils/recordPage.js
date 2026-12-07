@@ -121,6 +121,36 @@ export function getRecordTitle(meta, doc, name) {
 }
 
 /** A doctype takes email when it appends incoming mail or has an Email field. */
+/**
+ * Whether the record's header may upload or remove its image: the doctype has
+ * an `image_field` that does not copy another record's (`fetch_from`), and the
+ * record is not read only.
+ */
+export function canChangeImage(meta, isReadOnly = false) {
+  if (!meta?.image_field || isReadOnly) return false
+  const field = meta.fields?.find((f) => f.fieldname === meta.image_field)
+  return !field?.fetch_from
+}
+
+/**
+ * Where a fetched image comes from, as desk v2 tells it: the record linked in
+ * the `fetch_from` field (`name` null while that field is empty), and the
+ * field's label. Null when the image is the record's own.
+ */
+export function getImageSource(meta, doc) {
+  const findField = (fieldname) =>
+    meta?.fields?.find((field) => field.fieldname === fieldname)
+  const fetchFrom = meta?.image_field && findField(meta.image_field)?.fetch_from
+  if (!fetchFrom) return null
+  const [fieldname] = fetchFrom.split('.')
+  const link = findField(fieldname)
+  return {
+    doctype: link?.options || null,
+    name: doc?.[fieldname] || null,
+    linkLabel: link?.label || fieldname,
+  }
+}
+
 export function hasEmail(meta) {
   return Boolean(
     meta?.email_append_to ||
@@ -128,13 +158,34 @@ export function hasEmail(meta) {
   )
 }
 
+// What a built-in tab's `+` adds: a key the page runs as a quick action, the
+// button's label, and the shorter label Activity's New menu lists it by
+const TAB_ACTIONS = {
+  emails: { key: 'email', label: 'New email', menuLabel: 'Email' },
+  comments: { key: 'comment', label: 'New comment', menuLabel: 'Comment' },
+  calls: { key: 'logCall', label: 'Log a call' },
+  tasks: { key: 'task', label: 'New task', menuLabel: 'Task' },
+  notes: { key: 'note', label: 'New note', menuLabel: 'Note' },
+  attachments: { key: 'attach', label: 'Upload', menuLabel: 'Upload file' },
+}
+
+const COMMENTS_TAB = {
+  value: 'comments',
+  label: 'Comments',
+  iconLeft: 'lucide-message-square',
+  type: 'comment',
+}
+
 /**
  * The record page's tabs. Details leads on a desktop, where Activity also
  * holds the comments; a phone opens Details as a sheet and keeps its Comments
- * tab. Emails only for a doctype that takes email; Tasks and Notes only when
- * the doctype's controller adds those rows to its timeline; Connections only
- * when records that open in CRM link here and the side panel has no
- * Connections section.
+ * tab. Emails only for a doctype that takes email; Calls, Tasks and Notes
+ * when the timeline has those rows (Activity leaves tasks out), and also
+ * before it has any when the doctype's timeline holds them (its script's
+ * `activityTabs`) and the user may add one (`can.task`, `can.note`; Calls
+ * while calling is on, `can.calling`); Connections only when records that
+ * open in CRM link here and the side panel has no Connections section. A tab
+ * the user may add to has an `action`: Attachments with `can.upload`.
  */
 export function getRecordTabs({
   meta,
@@ -142,8 +193,14 @@ export function getRecordTabs({
   connections = [],
   isPhone = false,
   hasConnectionsSection = false,
+  can = {},
+  activityTabs = [],
 }) {
   const has = (type) => activities.some((row) => row.type === type)
+  const canLogCall = Boolean(can.calling && can.logCall)
+  // a tab with no rows yet shows only where an added one will show up
+  const isAlwaysShown = (value, canAdd) =>
+    Boolean(canAdd) && activityTabs.includes(value)
   const details = {
     value: 'details',
     label: 'Details',
@@ -151,37 +208,62 @@ export function getRecordTabs({
   }
   return [
     !isPhone && details,
-    { value: 'activity', label: 'Activity', iconLeft: 'lucide-activity' },
-    hasEmail(meta) && {
-      value: 'emails',
-      label: 'Emails',
-      iconLeft: 'lucide-mail',
-      type: 'email',
-    },
-    isPhone && {
-      value: 'comments',
-      label: 'Comments',
-      iconLeft: 'lucide-message-square',
-      type: 'comment',
-    },
-    isPhone && details,
-    has('task') && {
-      value: 'tasks',
-      label: 'Tasks',
-      iconLeft: 'lucide-square-check',
-      type: 'task',
-    },
-    has('note') && {
-      value: 'notes',
-      label: 'Notes',
-      iconLeft: 'lucide-notebook-pen',
-      type: 'note',
-    },
     {
-      value: 'attachments',
-      label: 'Attachments',
-      iconLeft: 'lucide-paperclip',
+      value: 'activity',
+      label: 'Activity',
+      iconLeft: 'lucide-activity',
+      hiddenTypes: ['task'],
     },
+    hasEmail(meta) &&
+      withAction(
+        {
+          value: 'emails',
+          label: 'Emails',
+          iconLeft: 'lucide-mail',
+          type: 'email',
+        },
+        true,
+      ),
+    isPhone && withAction(COMMENTS_TAB, true),
+    isPhone && details,
+    (has('call') || isAlwaysShown('calls', canLogCall)) &&
+      withAction(
+        {
+          value: 'calls',
+          label: 'Calls',
+          iconLeft: 'lucide-phone',
+          type: 'call',
+        },
+        canLogCall,
+      ),
+    (has('task') || isAlwaysShown('tasks', can.task)) &&
+      withAction(
+        {
+          value: 'tasks',
+          label: 'Tasks',
+          iconLeft: 'lucide-square-check',
+          type: 'task',
+        },
+        can.task,
+      ),
+    (has('note') || isAlwaysShown('notes', can.note)) &&
+      withAction(
+        {
+          value: 'notes',
+          label: 'Notes',
+          iconLeft: 'lucide-notebook-pen',
+          type: 'note',
+        },
+        can.note,
+      ),
+    withAction(
+      {
+        value: 'attachments',
+        label: 'Attachments',
+        iconLeft: 'lucide-paperclip',
+      },
+      can.upload,
+    ),
     connections.length &&
       !hasConnectionsSection && {
         value: 'connections',
@@ -191,15 +273,66 @@ export function getRecordTabs({
   ].filter(Boolean)
 }
 
+// the action's icon is its tab's, which Activity's New menu shows
+function withAction(tab, canAdd) {
+  if (!canAdd) return tab
+  return { ...tab, action: { ...TAB_ACTIONS[tab.value], icon: tab.iconLeft } }
+}
+
 /**
- * The side panel's quick actions in row order. Email (where the doctype takes
- * email) and Comment wear their labels while the panel is wide enough; the
- * rest are icons. Attach only on a record the user may change; Print only
- * with print permission.
+ * The tabs with Activity's `+ New` menu: every other tab's action that is
+ * one action, not a menu, in tab order, by its `menuLabel`, or the
+ * `menuItem` a tab names for the menu instead. A desktop has no
+ * Comments tab, as Activity holds the comments, so Comment follows Email.
  */
-export function getPanelQuickActions({ canEmail, canAttach, canPrint }) {
+export function addActivityMenu(tabs, { isPhone = false } = {}) {
+  const actions = tabs
+    .filter((tab) => tab.value !== 'activity')
+    .map((tab) => tab.menuItem || (isOneAction(tab.action) && tab.action))
+    .filter(Boolean)
+  if (!isPhone) {
+    const email = actions.findIndex((action) => action.key === 'email')
+    actions.splice(email + 1, 0, withAction(COMMENTS_TAB, true).action)
+  }
+  if (!actions.length) return tabs
+  const items = actions.map((action) => ({
+    ...action,
+    label: action.menuLabel || action.label,
+  }))
+  return tabs.map((tab) =>
+    tab.value === 'activity'
+      ? { ...tab, action: { label: 'New', items } }
+      : tab,
+  )
+}
+
+function isOneAction(action) {
+  return Boolean(action && !action.items && (action.run || action.key))
+}
+
+/**
+ * The rows a timeline tab shows: those of its `type`, else all but its
+ * `hiddenTypes` (Activity leaves tasks to the Tasks tab).
+ */
+export function getTabActivities(activities, tab) {
+  if (tab.type) return activities.filter((row) => row.type === tab.type)
+  const hidden = tab.hiddenTypes || []
+  return activities.filter((row) => !hidden.includes(row.type))
+}
+
+/**
+ * The side panel's quick actions in row order. Comment wears its label while
+ * the panel is wide enough; the rest are icons. Email stays in the composer. Attach only on a record the user may change; Print only
+ * with print permission. New task and New note, where the user may add one,
+ * stay in the ⋯ menu (`menuOnly`): the Tasks and Notes tabs hold them too.
+ */
+export function getPanelQuickActions({
+  canAttach,
+  canPrint,
+  canTask,
+  canNote,
+}) {
   return [
-    canEmail && { key: 'email', label: 'Email', icon: 'lucide-mail' },
     { key: 'comment', label: 'Comment', icon: 'lucide-message-square' },
     canAttach && {
       key: 'attach',
@@ -218,6 +351,18 @@ export function getPanelQuickActions({ canEmail, canAttach, canPrint }) {
       label: 'Copy link',
       icon: 'lucide-link',
       iconOnly: true,
+    },
+    canTask && {
+      key: 'task',
+      label: 'New task',
+      icon: 'lucide-square-check',
+      menuOnly: true,
+    },
+    canNote && {
+      key: 'note',
+      label: 'New note',
+      icon: 'lucide-notebook-pen',
+      menuOnly: true,
     },
   ].filter(Boolean)
 }

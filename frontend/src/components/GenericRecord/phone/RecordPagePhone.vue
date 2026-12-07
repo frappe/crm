@@ -1,4 +1,4 @@
-<!-- The generic record page at phone width: back and status in the header, the record's card with its people pills and a script's header components in one row under it, the record's tabs, and its quick actions at the foot. -->
+<!-- The generic record page at phone width: back and status in the header, the record's card with its people pills and a script's header components in one row under it, its glance rows, the record's tabs, and its quick actions at the foot. -->
 <template>
   <RecordHeaderPhone :doctype="doctype">
     <template #status>
@@ -16,8 +16,9 @@
         :isReadOnly="Boolean(lockReason)"
         @setImage="(url) => emit('setImage', url)"
       />
-      <!-- the people pills, then a script's header components (the desktop
-           draws those in its header); when all draw nothing, the row goes -->
+      <!-- the people pills, then a script's header components and main action
+           (the desktop draws those in its header); when all draw nothing, the
+           row goes -->
       <div class="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden">
         <RecordPeoplePhone
           :doctype="doctype"
@@ -33,7 +34,18 @@
           v-bind="getScriptProps(item, 'action')"
           @reload="emit('reload')"
         />
+        <!-- a script's main action ends the row -->
+        <PrimaryAction
+          v-for="action in primaryActions"
+          :key="action.name || action.label"
+          class="ml-auto"
+          :action="action"
+        />
       </div>
+      <GlanceRowsPhone
+        :sections="glanceSections"
+        :getScriptProps="getScriptProps"
+      />
       <div v-if="!areTabsReady" class="h-11 border-y border-outline-gray-1" />
       <RecordTabsPhone
         v-else
@@ -44,11 +56,12 @@
         :timeline="timeline"
         :paginate="paginate"
         :getTabActivities="getTabActivities"
+        :timelineRows="document.timelineRows"
         :connections="connections"
         :attachmentsVersion="attachmentsVersion"
         :getScriptProps="getScriptProps"
         @created="onRefresh()"
-        @action="runQuickAction"
+        @run="runTabAction"
       />
     </PullToRefresh>
     <DiscardSaveBar
@@ -60,6 +73,7 @@
     />
     <QuickActionsPhone
       v-else
+      ref="quickActionsBar"
       :doctype="doctype"
       :name="name"
       :title="title"
@@ -79,7 +93,6 @@
     :doctype="doctype"
     :name="name"
     :panelSections="panelSections"
-    :getScriptProps="getScriptProps"
     :isUnsaved="isUnsaved"
     :unsavedCount="unsavedCount"
     :saving="document.save.loading"
@@ -90,7 +103,6 @@
     ref="composer"
     v-model:doc="document.doc"
     :doctype="doctype"
-    :canEmail="canEmail"
     @sent="timeline.reload()"
   />
 </template>
@@ -100,15 +112,16 @@ import DiscardSaveBar from '@/components/DiscardSaveBar.vue'
 import PullToRefresh from '@/components/PullToRefresh.vue'
 import ComposerSheetPhone from '@/components/GenericRecord/phone/ComposerSheetPhone.vue'
 import DetailsSheetPhone from '@/components/GenericRecord/phone/DetailsSheetPhone.vue'
+import GlanceRowsPhone from '@/components/GenericRecord/phone/GlanceRowsPhone.vue'
 import QuickActionsPhone from '@/components/GenericRecord/phone/QuickActionsPhone.vue'
 import RecordCardPhone from '@/components/GenericRecord/phone/RecordCardPhone.vue'
 import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
 import RecordPeoplePhone from '@/components/GenericRecord/phone/RecordPeoplePhone.vue'
 import RecordTabsPhone from '@/components/GenericRecord/phone/RecordTabsPhone.vue'
-import { useDoctypeModal } from '@/composables/doctypeModal'
-import { hasCreatePermission } from '@/data/permission'
+import PrimaryAction from '@/components/GenericRecord/PrimaryAction.vue'
+import { openActivityForm } from '@/data/recordActivities'
 import { getWritableChanges } from '@/utils/recordPage'
-import { canCreateRecord, getQuickActions } from '@/utils/recordPagePhone'
+import { getQuickActions } from '@/utils/recordPagePhone'
 import {
   addScriptQuickActions,
   runScriptQuickAction,
@@ -124,7 +137,10 @@ const props = defineProps({
   tabs: { type: Array, required: true },
   /** False until the record's scripts ran: the tab row waits for their tabs. */
   areTabsReady: { type: Boolean, default: true },
+  /** The side panel's field sections, for the Details sheet. */
   panelSections: { type: Array, default: () => [] },
+  /** The panel sections drawn as glance rows under the card (splitPhoneSections). */
+  glanceSections: { type: Array, default: () => [] },
   lockReason: { type: String, default: null },
   canEmail: { type: Boolean, default: false },
   canDuplicate: { type: Boolean, default: false },
@@ -133,6 +149,8 @@ const props = defineProps({
   headerActions: { type: Array, default: () => [] },
   /** The page's header items with a `component` (splitHeaderItems). */
   headerComponents: { type: Array, default: () => [] },
+  /** The page's primary header buttons (splitHeaderItems), at the row's end. */
+  primaryActions: { type: Array, default: () => [] },
   /** The props a script's tab or panel section component gets. */
   getScriptProps: { type: Function, required: true },
   timeline: { type: Object, required: true },
@@ -161,21 +179,18 @@ const activeTab = defineModel('activeTab', {
 })
 
 const detailsOpen = ref(false)
-const { showModal } = useDoctypeModal()
 const composer = ref(null)
+const quickActionsBar = ref(null)
 
-// Notes and Tasks are on where the doctype's timeline shows them, for a user
-// who may edit the record and create the note or task
-const canAddActivity = (tab, doctype) =>
-  props.tabs.some((row) => row.value === tab) &&
-  props.lockReason !== 'read-only' &&
-  canCreateRecord(hasCreatePermission(doctype))
+// Note and Task where their tab can add one (getRecordTabs)
+const hasTabAction = (value) =>
+  props.tabs.some((tab) => tab.value === value && tab.action)
 const quickActions = computed(() =>
   addScriptQuickActions(
     getQuickActions({
       canEmail: props.canEmail,
-      canNote: canAddActivity('notes', 'FCRM Note'),
-      canTask: canAddActivity('tasks', 'CRM Task'),
+      canNote: hasTabAction('notes'),
+      canTask: hasTabAction('tasks'),
       canAttach: !props.lockReason,
     }),
     document.quickActions,
@@ -196,26 +211,24 @@ provide(
   props.canEmail ? (address) => composer.value.open('email', address) : null,
 )
 
-function runQuickAction(key) {
+// `to` is an email's recipient, as when a contact's email is sent
+function runQuickAction(key, to) {
   if (runScriptQuickAction(document.quickActions, key)) return
+  if (openActivityForm(key, props.doctype, props.name)) return
   if (key === 'details') detailsOpen.value = true
-  else if (key === 'note') openActivityForm('FCRM Note', 'Note')
-  else if (key === 'task') openActivityForm('CRM Task', 'Task')
-  else composer.value.open(key)
+  // the foot bar's Attach picks a file on the phone
+  else if (key === 'attach') quickActionsBar.value?.attach()
+  else composer.value.open(key, to)
 }
 
-// CRM's own Note and Task forms, linked to this record
-function openActivityForm(doctype, title) {
-  showModal({
-    doctype,
-    title,
-    defaults: {
-      reference_doctype: props.doctype,
-      reference_docname: props.name,
-    },
-    callbacks: { afterInsert: () => props.timeline.reload() },
-  })
+// a script tab's action runs itself; a built-in one is a quick action's key
+function runTabAction(action) {
+  if (typeof action.run === 'function') action.run()
+  else runQuickAction(action.key)
 }
+
+// the page's palette runs the phone's own actions
+defineExpose({ quickActions, runQuickAction, runTabAction })
 
 function save() {
   document.save.submit()

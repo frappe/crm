@@ -1,42 +1,15 @@
-<!-- A phone record's Details: the side panel's sections, then the other fields, labels above controls, in a tall sheet. -->
+<!-- A phone record's Details: the side panel's field sections, then the other fields, labels above controls, in a tall sheet. -->
 <template>
   <BottomSheet v-model:open="open" :title="__('Details')">
     <div class="flex flex-col">
       <div class="px-4 pb-6">
-        <template v-if="blocks.length">
-          <template v-for="(block, index) in blocks" :key="block.key">
-            <!-- FieldLayout drops its first section's border; a run after a script's section keeps one -->
-            <FieldLayout
-              v-if="block.sections"
-              :class="{
-                'mt-5 border-t border-outline-elevation-2 pt-5': index,
-              }"
-              :tabs="[{ name: 'details', sections: block.sections }]"
-              :data="document.doc"
-              :doctype="doctype"
-              :docname="name"
-            />
-            <!-- a script's panel section draws its own component -->
-            <section
-              v-else
-              class="flex flex-col gap-3"
-              :class="{
-                'mt-5 border-t border-outline-elevation-2 pt-5': index,
-              }"
-            >
-              <h3
-                v-if="block.section.label && !block.section.hideLabel"
-                class="text-sm text-ink-gray-5"
-              >
-                {{ __(block.section.label) }}
-              </h3>
-              <component
-                :is="block.section.component"
-                v-bind="getScriptProps(block.section, 'section')"
-              />
-            </section>
-          </template>
-        </template>
+        <FieldLayout
+          v-if="sections.length"
+          :tabs="[{ name: 'details', sections }]"
+          :data="document.doc"
+          :doctype="doctype"
+          :docname="name"
+        />
         <div v-else class="grid place-items-center py-10">
           <LoadingIndicator class="size-5 text-ink-gray-5" />
         </div>
@@ -56,19 +29,17 @@
 <script setup>
 import DiscardSaveBar from '@/components/DiscardSaveBar.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
-import { providePhonePickers, useBackClose } from '@/composables/phone'
+import { useBackClose } from '@/composables/phone'
 import { useDocument } from '@/data/document'
-import { getDetailsBlocks, getDetailsSections } from '@/utils/recordPagePhone'
+import { getDetailsSections } from '@/utils/recordPagePhone'
 import { BottomSheet, LoadingIndicator, createResource } from 'frappe-ui'
-import { computed, provide, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
   name: { type: String, required: true },
-  /** The Side Panel layout's sections with a script's panelSections, shown first. */
+  /** The Side Panel layout's field sections, shown first. */
   panelSections: { type: Array, default: () => [] },
-  /** The props a script's panel section component gets. */
-  getScriptProps: { type: Function, required: true },
   isUnsaved: { type: Boolean, default: false },
   unsavedCount: { type: Number, default: 0 },
   saving: { type: Boolean, default: false },
@@ -77,9 +48,6 @@ const props = defineProps({
 const emit = defineEmits(['discard', 'save'])
 
 const open = defineModel('open', { type: Boolean, default: false })
-
-providePhonePickers()
-provide('quietSectionHeadings', true)
 
 useBackClose(
   () => open.value,
@@ -101,11 +69,9 @@ watch(open, (isOpen) => {
   })
 })
 
-const blocks = computed(() =>
+const sections = computed(() =>
   layout.value?.data
-    ? getDetailsBlocks(
-        getDetailsSections(props.panelSections, layout.value.data),
-      )
+    ? getDetailsSections(props.panelSections, layout.value.data)
     : [],
 )
 </script>

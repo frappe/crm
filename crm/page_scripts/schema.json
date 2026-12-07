@@ -1,7 +1,7 @@
 {
 	"version": 1,
-	"about": "The page script format: one source for the frontend engine, the checker and crm.api.scripts. A page is 'generic' (GenericRecord.vue), 'lead' (Lead.vue, MobileLead.vue) or 'deal' (Deal.vue, MobileDeal.vue).",
-	"pageOf": { "CRM Lead": "lead", "CRM Deal": "deal", "*": "generic" },
+	"about": "The page script format: one source for the frontend engine, the checker and crm.api.scripts. Every record page is 'generic' (GenericRecord.vue).",
+	"pageOf": { "*": "generic" },
 	"views": {
 		"Form": {
 			"keys": {
@@ -9,9 +9,7 @@
 					"shape": "items",
 					"kind": "action",
 					"pages": {
-						"generic": { "builtin": [] },
-						"lead": { "builtin": [] },
-						"deal": { "builtin": [] }
+						"generic": { "builtin": [] }
 					}
 				},
 				"quickActions": {
@@ -21,22 +19,12 @@
 						"generic": {
 							"builtin": ["email", "comment", "attach", "print", "copy_link"],
 							"builtinWhen": {
-								"email": "has an email field",
+								"email": "has email field",
 								"attach": "user may edit",
 								"print": "user may print"
 							},
 							"patchable": ["hidden", "label", "icon"],
 							"builtinKeys": { "copy_link": "copyLink" }
-						},
-						"lead": {
-							"builtin": [],
-							"skipProperties": ["items"],
-							"note": "Desktop only: an icon button after the side panel's buttons."
-						},
-						"deal": {
-							"builtin": [],
-							"skipProperties": ["items"],
-							"note": "Desktop only: an icon button after the side panel's buttons."
 						}
 					}
 				},
@@ -45,34 +33,15 @@
 					"kind": "tab",
 					"pages": {
 						"generic": {
-							"builtin": ["details", "activity", "emails", "comments", "tasks", "notes", "attachments", "connections"],
+							"builtin": ["details", "activity", "emails", "comments", "calls", "tasks", "notes", "attachments", "connections"],
 							"builtinWhen": {
-								"emails": "has an email field",
+								"emails": "has email field",
 								"comments": "phone only",
-								"tasks": "has a task",
-								"notes": "has a note",
-								"connections": "has connections, and phone or Connections section hidden"
+								"calls,tasks,notes": "has any; Lead, Deal: always",
+								"connections": "has any, and phone or Connections section hidden"
 							},
 							"patchable": ["hidden", "label", "icon"],
 							"layouts": { "details": "Data Fields" }
-						},
-						"lead": {
-							"builtin": ["details", "activity", "emails", "comments", "data", "events", "calls", "tasks", "notes", "attachments", "whatsapp"],
-							"builtinWhen": { "details": "phone only", "whatsapp": "WhatsApp enabled" },
-							"patchable": ["hidden", "label"],
-							"layouts": { "data": "Data Fields", "details": "Side Panel" },
-							"skipProperties": ["linkedList"]
-						},
-						"deal": {
-							"builtin": ["details", "activity", "emails", "comments", "data", "events", "calls", "tasks", "notes", "attachments", "whatsapp", "quotations"],
-							"builtinWhen": {
-								"details": "phone only",
-								"whatsapp": "WhatsApp enabled",
-								"quotations": "user may read ERPNext quotations"
-							},
-							"patchable": ["hidden", "label"],
-							"layouts": { "data": "Data Fields", "details": "Side Panel" },
-							"skipProperties": ["linkedList"]
 						}
 					}
 				},
@@ -94,27 +63,25 @@
 				},
 				"statuses": {
 					"shape": "list",
-					"pages": { "generic": {}, "lead": {}, "deal": {} },
+					"pages": { "generic": {} },
 					"note": "In order; only the status field's names."
 				},
 				"order": {
 					"shape": "order",
 					"lists": {
-						"tabs": ["generic", "lead", "deal"],
+						"tabs": ["generic"],
 						"panelSections": ["generic"],
-						"quickActions": ["generic", "lead", "deal"],
-						"header": ["generic", "lead", "deal"]
+						"quickActions": ["generic"],
+						"header": ["generic"]
 					},
-					"pages": { "generic": {}, "lead": { "note": "Desktop only." }, "deal": { "note": "Desktop only." } },
+					"pages": { "generic": {} },
 					"note": "{list: [names]}: these first, in order. quickActions, header: script items only."
 				},
 				"fields": {
 					"shape": "items",
 					"kind": "field",
 					"pages": {
-						"generic": { "dynamic": { "source": "meta" } },
-						"lead": { "dynamic": { "source": "meta" } },
-						"deal": { "dynamic": { "source": "meta" } }
+						"generic": { "dynamic": { "source": "meta" } }
 					},
 					"note": "Keyed by fieldname or 'table.column'. A layout tab or section name takes hidden, label only."
 				}
@@ -244,6 +211,7 @@
 		"unknown_field": "warning",
 		"not_patchable": "warning",
 		"unknown_method": "error",
+		"method_arguments": "error",
 		"unknown_tab": "error",
 		"promise_in_value": "error",
 		"stored_setting": "error",

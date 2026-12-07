@@ -147,25 +147,29 @@ const stateTheme = computed(() =>
   ),
 )
 
-const transitionOptions = computed(() => {
-  const options = (transitions.data || []).map((transition) => ({
+const transitionActions = computed(() => {
+  const actions = (transitions.data || []).map((transition) => ({
     label: __(transition.action),
     icon: 'lucide-arrow-right',
     disabled: props.isDirty,
+    reason: props.isDirty ? __('Save your changes first') : '',
     onClick: () => applyTransition(transition.action),
   }))
   if (props.doc.docstatus === 2 && props.permissions.amend) {
-    options.push({
+    actions.push({
       label: __('Amend'),
       icon: 'lucide-copy-plus',
       onClick: amend,
     })
   }
-  if (!options.length) {
-    options.push({ label: __('No actions for you'), disabled: true })
-  }
-  return options
+  return actions
 })
+
+const transitionOptions = computed(() =>
+  transitionActions.value.length
+    ? transitionActions.value
+    : [{ label: __('No actions for you'), disabled: true }],
+)
 
 // on a phone the status opens one sheet: the status options, or what can be done next
 const phoneStatus = computed(() => {
@@ -187,19 +191,20 @@ const phoneOptions = computed(() => {
   return docstatusOptions.value
 })
 
-const docstatusOptions = computed(() => {
+const docstatusActions = computed(() => {
   const { docstatus } = props.doc
   const {
     submit: canSubmit,
     cancel: canCancel,
     amend: canAmend,
   } = props.permissions
-  const options = [
+  return [
     docstatus === 0 &&
       canSubmit && {
-        label: props.isDirty ? __('Save your changes first') : __('Submit'),
+        label: __('Submit'),
         icon: 'lucide-arrow-right',
         disabled: props.isDirty,
+        reason: props.isDirty ? __('Save your changes first') : '',
         onClick: submit,
       },
     docstatus === 1 &&
@@ -216,10 +221,30 @@ const docstatusOptions = computed(() => {
         onClick: amend,
       },
   ].filter(Boolean)
-  return options.length
-    ? options
-    : [{ label: __('No actions for you'), icon: 'lucide-lock', disabled: true }]
 })
+
+const docstatusOptions = computed(() =>
+  docstatusActions.value.length
+    ? docstatusActions.value.map((action) => ({
+        ...action,
+        label: action.reason || action.label,
+      }))
+    : [
+        {
+          label: __('No actions for you'),
+          icon: 'lucide-lock',
+          disabled: true,
+        },
+      ],
+)
+
+/** What can be done next, for the palette: workflow transitions, or Submit, Cancel and Amend. A disabled one has a `reason`. */
+const nextActions = computed(() => {
+  if (kind.value === 'workflow') return transitionActions.value
+  return kind.value === 'docstatus' ? docstatusActions.value : []
+})
+
+defineExpose({ nextActions })
 
 const confirming = ref(null)
 

@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock, call, patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from crm.api.whatsapp import (
 	ALLOWED_WHATSAPP_ROLES,
@@ -43,7 +43,7 @@ def confirmed():
 		frappe.form_dict.pop(CONFIRM_PARAM, None)
 
 
-class TestWhatsAppHooks(FrappeTestCase):
+class TestWhatsAppHooks(UnitTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 
@@ -182,7 +182,7 @@ class TestWhatsAppHooks(FrappeTestCase):
 		mock_log.assert_called_once()
 
 
-class TestUpdateReferenceModified(FrappeTestCase):
+class TestUpdateReferenceModified(IntegrationTestCase):
 	def setUp(self):
 		frappe.db.set_single_value("FCRM Settings", "update_timestamp_on_new_communication", 1)
 		self.lead = frappe.get_doc(
@@ -257,7 +257,7 @@ class TestUpdateReferenceModified(FrappeTestCase):
 		self.assertNotEqual(self._modified(), "2026-01-01 00:00:00")
 
 
-class TestIsWhatsAppEnabled(FrappeTestCase):
+class TestIsWhatsAppEnabled(IntegrationTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 
@@ -302,7 +302,7 @@ class TestIsWhatsAppEnabled(FrappeTestCase):
 		self.assertFalse(is_whatsapp_enabled())
 
 
-class TestIsWhatsAppInstalled(FrappeTestCase):
+class TestIsWhatsAppInstalled(UnitTestCase):
 	def test_installed_when_settings_doctype_exists(self):
 		with patch("frappe.db.exists", return_value=True):
 			self.assertTrue(is_whatsapp_installed())
@@ -312,7 +312,7 @@ class TestIsWhatsAppInstalled(FrappeTestCase):
 			self.assertFalse(is_whatsapp_installed())
 
 
-class TestAddRoles(FrappeTestCase):
+class TestAddRoles(UnitTestCase):
 	def test_skipped_when_whatsapp_is_not_installed(self):
 		with (
 			patch("frappe.get_installed_apps", return_value=["frappe", "crm"]),
@@ -365,7 +365,7 @@ class TestAddRoles(FrappeTestCase):
 				self.assertEqual(perm, {"read": 1, "write": 0, "create": 0, "delete": 0}, (doctype, role))
 
 
-class TestValidateAccess(FrappeTestCase):
+class TestValidateAccess(UnitTestCase):
 	"""Registered as the WhatsApp app's `whatsapp_access_guard` hook, so this role check is
 	what gates that app's whitelisted endpoints for CRM users."""
 
@@ -381,7 +381,7 @@ class TestValidateAccess(FrappeTestCase):
 					self.assertIsNone(validate_access())
 
 
-class TestGuardRecipientChange(FrappeTestCase):
+class TestGuardRecipientChange(UnitTestCase):
 	def test_record_without_a_number_is_allowed(self):
 		with patch(COUNT) as count:
 			guard_recipient_change("CRM Lead", "LEAD-1", None, NEW)
@@ -431,7 +431,7 @@ class TestGuardRecipientChange(FrappeTestCase):
 
 
 @requires_whatsapp
-class TestRecipientChangePaths(FrappeTestCase):
+class TestRecipientChangePaths(IntegrationTestCase):
 	"""Every path that moves a Lead or Deal off its number has to go through the guard."""
 
 	def _contact(self, mobile_no: str):
@@ -531,7 +531,7 @@ class TestRecipientChangePaths(FrappeTestCase):
 			)
 
 
-class TestGuardDocRecipientChange(FrappeTestCase):
+class TestGuardDocRecipientChange(UnitTestCase):
 	def _doc(self, before):
 		doc = MagicMock(doctype="CRM Lead", mobile_no=NEW)
 		doc.name = "LEAD-1"
@@ -553,7 +553,7 @@ class TestGuardDocRecipientChange(FrappeTestCase):
 
 
 @requires_whatsapp
-class TestCountConversation(FrappeTestCase):
+class TestCountConversation(IntegrationTestCase):
 	def _profile(self, phone_number: str) -> str:
 		profile = frappe.get_doc(
 			{"doctype": "WA Profile", "name": frappe.generate_hash(length=10), "phone_number": phone_number}
@@ -629,7 +629,7 @@ class TestCountConversation(FrappeTestCase):
 
 
 @requires_whatsapp
-class TestLeadFromIncomingWhatsApp(FrappeTestCase):
+class TestLeadFromIncomingWhatsApp(IntegrationTestCase):
 	"""A CRM account whose `append_to` is CRM Lead or CRM Deal gets one for each new sender,
 	stamped with the WhatsApp source. CRM creates these itself: they are managed doctypes."""
 

@@ -85,6 +85,10 @@
 <script setup>
 import ContactList from '@/components/Contacts/ContactList.vue'
 import LinkedListActions from '@/components/GenericRecord/LinkedListActions.vue'
+import {
+  getUnlinkLabel,
+  unlinkRecord,
+} from '@/components/GenericRecord/linkedListActions'
 import { getMeta } from '@/stores/meta'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import {
@@ -93,7 +97,7 @@ import {
   getPhoneStatus,
   getPhoneTitle,
 } from '@/utils/genericListPhone'
-import { Button, Skeleton, call, toast } from 'frappe-ui'
+import { Button, Skeleton } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -146,33 +150,11 @@ function getSecondary(record) {
   return shown || getPhoneLine(record, line.slice(0, 1), cellOptions.value)
 }
 
-// a link through a child table has no one field to clear
 const removeLabel = computed(() =>
-  response.value.permissions?.write &&
-  props.recordDoctype &&
-  !props.childDoctype
-    ? __('Remove from {0}', [singular(props.recordDoctype)])
-    : '',
+  getUnlinkLabel(props, response.value.permissions, props.recordDoctype),
 )
 
-// the doctype's own name reads better than a list label such as "Organizations"
-function singular(doctype) {
-  return __(doctype.replace(/^CRM /, '')).toLowerCase()
-}
-
-async function unlink(name) {
-  try {
-    await call('frappe.client.set_value', {
-      doctype: props.doctype,
-      name,
-      fieldname: props.fieldname,
-      value: '',
-    })
-  } catch (error) {
-    toast.error(error.messages?.[0] || __('Could not remove {0}', [name]))
-    return
-  }
-  toast.success(__('{0} removed', [name]))
-  props.linkedList.resource.reload()
+function unlink(name) {
+  unlinkRecord(props.linkedList, props, name)
 }
 </script>

@@ -147,8 +147,11 @@
               :key="item.id"
               v-slot="{ active }"
               :value="item"
-              class="cursor-pointer scroll-my-10 px-2"
-              :class="{ 'scroll-mt-16': index === 0 }"
+              class="scroll-my-10 px-2"
+              :class="[
+                item.disabled ? 'cursor-default' : 'cursor-pointer',
+                { 'scroll-mt-16': index === 0 },
+              ]"
               :disabled="item.disabled"
             >
               <CommandPaletteRow :command="item" :active="active" />

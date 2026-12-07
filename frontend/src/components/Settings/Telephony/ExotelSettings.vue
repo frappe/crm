@@ -65,13 +65,11 @@
               required
               autocomplete="off"
             />
-            <FormControl
+            <Password
               v-model="exotel.doc.webhook_verify_token"
               :label="__('Webhook Verify Token')"
-              type="text"
-              placeholder="my_secure_token_123"
+              placeholder="************"
               required
-              autocomplete="off"
             />
             <FormControl
               v-model="exotel.doc.subdomain"

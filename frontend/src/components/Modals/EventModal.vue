@@ -1,16 +1,16 @@
 <template>
-  <Dialog v-model:open="show" :size="'xl'" :show-close-button="false">
+  <!-- a sheet on a phone: labels above the fields, Create and Cancel pinned at the foot -->
+  <SheetDialog
+    v-model:open="show"
+    size="xl"
+    :title="heading"
+    :showCloseButton="false"
+  >
     <template #title>
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-2">
           <h3 class="text-3xl-semibold leading-6 text-ink-gray-9">
-            {{
-              mode === 'edit'
-                ? __('Edit an Event')
-                : mode === 'duplicate'
-                  ? __('Duplicate an Event')
-                  : __('Create an Event')
-            }}
+            {{ heading }}
           </h3>
         </div>
         <div class="flex gap-1">
@@ -38,11 +38,25 @@
     </template>
     <template #default>
       <div class="flex flex-col gap-4">
-        <div class="flex items-center">
-          <div class="text-base text-ink-gray-7 w-3/12">
+        <div v-if="isPhone && mode === 'edit'" class="-mb-2 flex justify-end">
+          <Button
+            variant="ghost"
+            icon="lucide-copy"
+            :label="__('Duplicate')"
+            @click="duplicateEvent"
+          />
+          <Button
+            variant="ghost"
+            icon="lucide-trash-2"
+            :label="__('Delete')"
+            @click="deleteEvent"
+          />
+        </div>
+        <div :class="CENTERED_ROW">
+          <div :class="LABEL">
             {{ __('Title') }}
           </div>
-          <div class="flex gap-1 w-9/12">
+          <div class="flex gap-1 w-9/12 max-sm:w-full">
             <Dropdown class="" :options="colors">
               <div
                 class="flex items-center justify-center size-7 shrink-0 border border-outline-gray-2 bg-surface-base hover:border-outline-gray-3 hover:shadow-sm rounded-4 cursor-pointer"
@@ -66,19 +80,20 @@
             />
           </div>
         </div>
-        <div class="flex items-center">
-          <div class="text-base text-ink-gray-7 w-3/12">
+        <div class="flex items-center max-sm:justify-between">
+          <div :class="['w-3/12 text-base text-ink-gray-7', PHONE_LABEL]">
             {{ __('All Day') }}
           </div>
           <Switch v-model="_event.isFullDay" />
         </div>
         <div class="border-t border-outline-gray-1" />
-        <div class="flex items-center">
-          <div class="text-base text-ink-gray-7 w-3/12">
+        <div :class="CENTERED_ROW">
+          <div :class="LABEL">
             {{ __('Date & Time') }}
           </div>
-          <div class="flex gap-2 w-9/12">
+          <div class="flex gap-2 w-9/12 max-sm:w-full">
             <DatePicker
+              class="max-sm:min-w-0 max-sm:flex-1"
               :class="[_event.isFullDay ? 'w-full' : 'w-[158px]']"
               variant="outline"
               :modelValue="_event.fromDate"
@@ -97,7 +112,7 @@
             </DatePicker>
             <TimePicker
               v-if="!_event.isFullDay"
-              class="max-w-[112px]"
+              class="max-w-[112px] max-sm:max-w-[92px]"
               variant="outline"
               :modelValue="_event.fromTime"
               :placeholder="__('Start Time')"
@@ -105,7 +120,7 @@
             />
             <TimePicker
               v-if="!_event.isFullDay"
-              class="max-w-[112px]"
+              class="max-w-[112px] max-sm:max-w-[92px]"
               variant="outline"
               :modelValue="_event.toTime"
               :options="toOptions"
@@ -115,11 +130,11 @@
             />
           </div>
         </div>
-        <div class="flex items-start">
-          <div class="text-base text-ink-gray-7 mt-1.5 w-3/12">
+        <div :class="ROW">
+          <div :class="[LABEL, 'mt-1.5']">
             {{ __('Attendees') }}
           </div>
-          <div class="w-9/12">
+          <div class="w-9/12 max-sm:w-full">
             <Attendee
               v-model="peoples"
               :validate="validateEmail"
@@ -129,11 +144,11 @@
             />
           </div>
         </div>
-        <div class="flex items-start">
-          <div class="text-base text-ink-gray-7 mt-1.5 w-3/12">
+        <div :class="ROW">
+          <div :class="[LABEL, 'mt-1.5']">
             {{ __('Visibility') }}
           </div>
-          <div class="w-9/12">
+          <div class="w-9/12 max-sm:w-full">
             <FormControl
               v-model="_event.eventType"
               class="w-full"
@@ -153,11 +168,11 @@
             />
           </div>
         </div>
-        <div class="flex items-start">
-          <div class="text-base text-ink-gray-7 mt-1.5 w-3/12">
+        <div :class="ROW">
+          <div :class="[LABEL, 'mt-1.5']">
             {{ __('Location') }}
           </div>
-          <div class="w-9/12">
+          <div class="w-9/12 max-sm:w-full">
             <TextInput
               v-model="_event.location"
               class="w-full"
@@ -167,11 +182,11 @@
             />
           </div>
         </div>
-        <div v-if="meetLink" class="flex items-center">
-          <div class="text-base text-ink-gray-7 w-3/12">
+        <div v-if="meetLink" :class="CENTERED_ROW">
+          <div :class="LABEL">
             {{ __('Meeting Link') }}
           </div>
-          <div class="flex w-9/12 items-center gap-2">
+          <div class="flex w-9/12 items-center gap-2 max-sm:w-full">
             <a
               :href="meetLink"
               target="_blank"
@@ -189,11 +204,11 @@
             />
           </div>
         </div>
-        <div class="flex">
-          <div class="mt-2 text-base text-ink-gray-7 w-3/12">
+        <div :class="ROW">
+          <div :class="[LABEL, 'mt-2']">
             {{ __('Description') }}
           </div>
-          <div class="w-9/12">
+          <div class="w-9/12 max-sm:w-full">
             <RichTextField
               editor-class="!prose-sm overflow-auto min-h-[80px] max-h-80 py-1.5 px-2 rounded-4 border border-outline-gray-2 placeholder-ink-gray-4 hover:border-outline-gray-3 hover:border-outline-elevation-2 hover:shadow-sm focus:bg-surface-base focus:border-outline-gray-4 focus:ring-0 focus-visible:ring-2 focus-visible:ring-outline-gray-3 text-ink-gray-8 transition-colors"
               :content="_event.description"
@@ -203,11 +218,11 @@
           </div>
         </div>
         <div class="border-t border-outline-gray-1" />
-        <div class="flex">
-          <div class="mt-1.5 text-base text-ink-gray-7 w-3/12">
+        <div :class="ROW">
+          <div :class="[LABEL, 'mt-1.5']">
             {{ __('Notifications') }}
           </div>
-          <div class="w-9/12">
+          <div class="w-9/12 max-sm:w-full">
             <EventNotifications
               v-model="_event.notifications"
               :isAllDay="_event.isFullDay"
@@ -217,8 +232,20 @@
       </div>
     </template>
     <template #actions>
+      <div v-if="eventsResource && isPhone" class="flex flex-col gap-2">
+        <ErrorMessage v-if="error" :message="__(error)" />
+        <Button
+          size="lg"
+          variant="solid"
+          :label="submitLabel"
+          :disabled="!dirty || loadingEvent"
+          :loading="submitting"
+          @click="update"
+        />
+        <Button size="lg" :label="__('Cancel')" @click="show = false" />
+      </div>
       <div
-        v-if="eventsResource"
+        v-else-if="eventsResource"
         class="flex w-full items-center justify-between"
       >
         <div>
@@ -228,34 +255,25 @@
           <Button :label="__('Cancel')" @click="show = false" />
           <Button
             variant="solid"
-            :label="
-              mode === 'edit'
-                ? __('Update')
-                : mode === 'duplicate'
-                  ? __('Duplicate')
-                  : __('Create')
-            "
+            :label="submitLabel"
             :disabled="!dirty || loadingEvent"
-            :loading="
-              mode === 'edit'
-                ? eventsResource.setValue.loading
-                : eventsResource.insert.loading
-            "
+            :loading="submitting"
             @click="update"
           />
         </div>
       </div>
     </template>
-  </Dialog>
+  </SheetDialog>
 </template>
 <script setup>
 import EventNotifications from '@/components/Calendar/EventNotifications.vue'
 import Attendee from '@/components/Calendar/Attendee.vue'
 import RichTextField from '@/components/RichTextField.vue'
+import SheetDialog from '@/components/SheetDialog.vue'
+import { isPhone } from '@/composables/phone'
 import {
   Switch,
   ErrorMessage,
-  Dialog,
   DatePicker,
   TimePicker,
   dayjsLocal,
@@ -299,6 +317,13 @@ const { eventsResource } = useEvent({
 
 const title = ref(null)
 const error = ref(null)
+// a row is label then field on a computer, the label above the field on a phone
+const STACK = 'max-sm:flex-col max-sm:items-stretch max-sm:gap-1.5'
+const ROW = `flex items-start ${STACK}`
+const CENTERED_ROW = `flex items-center ${STACK}`
+const PHONE_LABEL = 'max-sm:text-sm max-sm:text-ink-gray-5'
+const LABEL = `w-3/12 text-base text-ink-gray-7 max-sm:mt-0 max-sm:w-full ${PHONE_LABEL}`
+
 const mode = computed(() => {
   return _event.value.id == 'duplicate'
     ? 'duplicate'
@@ -306,6 +331,26 @@ const mode = computed(() => {
       ? 'edit'
       : 'create'
 })
+
+const heading = computed(() =>
+  mode.value === 'edit'
+    ? __('Edit an Event')
+    : mode.value === 'duplicate'
+      ? __('Duplicate an Event')
+      : __('Create an Event'),
+)
+const submitLabel = computed(() =>
+  mode.value === 'edit'
+    ? __('Update')
+    : mode.value === 'duplicate'
+      ? __('Duplicate')
+      : __('Create'),
+)
+const submitting = computed(() =>
+  mode.value === 'edit'
+    ? eventsResource.setValue.loading
+    : eventsResource.insert.loading,
+)
 
 const oldEvent = ref({})
 const loadingEvent = ref(false)
