@@ -203,6 +203,9 @@ async function getContactPicks(deal, organization) {
 
 // search_link describes a contact by its name, then its email
 function withoutName({ label, description = '' }) {
-  if (!label || !description.startsWith(label)) return description
-  return description.slice(label.length).replace(/^,\s*/, '')
+  if (description === label) return ''
+  const prefix = `${label}, `
+  return description.startsWith(prefix)
+    ? description.slice(prefix.length)
+    : description
 }
