@@ -8,10 +8,12 @@ const requests = []
 const calls = []
 vi.mock('frappe-ui', async () => {
   // frappe-ui's own createResource, so the race runs through its real state
-  const { createResource } =
-    await import('../../node_modules/frappe-ui/src/resources/resources.js')
-  const { setConfig } =
-    await import('../../node_modules/frappe-ui/src/utils/config')
+  const { createResource } = await import(
+    '../../node_modules/frappe-ui/src/resources/resources.js'
+  )
+  const { setConfig } = await import(
+    '../../node_modules/frappe-ui/src/utils/config'
+  )
   const frappeRequest = vi.fn((options) => {
     if (![LIST_URL, SUMMARY_URL, KANBAN_URL].includes(options.url)) {
       return Promise.resolve({})
