@@ -1,11 +1,11 @@
-<!-- A record's WhatsApp tab: the thread with its contact, the message input and the template picker. -->
+<!-- A record's WhatsApp tab: the thread with its contact, the message input and the template picker. On a computer the page gives it its side margins. -->
 <template>
   <div class="flex h-full min-h-0 flex-1 flex-col">
     <div ref="threadEl" class="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <!-- `['{0}']` keeps the placeholder for MessageList: `__` throws on a placeholder without values -->
       <MessageList
         v-if="messages.messages.length"
-        class="px-3 pb-4 sm:px-10"
+        class="px-3 pb-4 sm:px-0"
         :messages="messages.messages"
         :loading="messages.loading"
         :sender-name="senderName"
@@ -54,7 +54,7 @@
     </div>
     <div
       v-if="!hasMobileNumber"
-      class="mx-3 mb-2.5 flex items-center gap-2 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-7 sm:mx-10"
+      class="mx-3 mb-2.5 flex items-center gap-2 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-7 sm:mx-0"
     >
       <span
         class="lucide-info size-4 shrink-0 text-ink-amber-5"
@@ -66,7 +66,7 @@
       v-else
       ref="messageInput"
       v-bind="messages"
-      class="mx-3 mb-2.5 sm:mx-10"
+      class="mx-3 mb-2.5 sm:mx-0"
       :sender-name="senderName"
       :placeholder="__('Type your message here...')"
       :you-label="__('You')"

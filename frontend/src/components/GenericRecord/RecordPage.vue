@@ -160,26 +160,33 @@
             />
           </RecordTabBar>
           <TabPanel v-for="tab in tabs" :key="tab.value" :value="tab.value">
-            <component
-              :is="tab.component"
-              v-if="tab.component"
-              v-bind="getScriptProps(tab, 'tab')"
-            />
+            <!-- every tab sits in the centred column Details and the timelines
+                 keep themselves; `.activity` rows drop their own side padding there -->
+            <div
+              v-if="
+                tab.component ||
+                ['attachments', 'connections'].includes(tab.value)
+              "
+              class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-5 [&_.activity]:px-0"
+            >
+              <component
+                :is="tab.component"
+                v-if="tab.component"
+                v-bind="getScriptProps(tab, 'tab')"
+              />
+              <AttachmentsTab
+                v-else-if="tab.value === 'attachments'"
+                :key="attachmentsVersion"
+                :doctype="doctype"
+                :docname="name"
+              />
+              <ConnectionsTab v-else :groups="connections" />
+            </div>
             <DataFields
               v-else-if="tab.value === 'details'"
               flat
               :doctype="doctype"
               :docname="name"
-            />
-            <AttachmentsTab
-              v-else-if="tab.value === 'attachments'"
-              :key="attachmentsVersion"
-              :doctype="doctype"
-              :docname="name"
-            />
-            <ConnectionsTab
-              v-else-if="tab.value === 'connections'"
-              :groups="connections"
             />
             <RecordTimeline
               v-else

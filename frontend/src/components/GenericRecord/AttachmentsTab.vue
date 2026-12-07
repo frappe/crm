@@ -1,7 +1,5 @@
 <template>
-  <div
-    class="flex flex-1 flex-col px-4 pb-5 sm:mx-auto sm:w-full sm:max-w-3xl sm:px-5"
-  >
+  <div class="flex flex-1 flex-col px-4 pb-5 sm:px-0">
     <!-- Upload is the tab's action, at the end of the tab bar -->
     <div v-if="isPhone && files.data?.length" class="pt-4">
       <AttachmentArea :attachments="files.data" @reload="files.reload()" />

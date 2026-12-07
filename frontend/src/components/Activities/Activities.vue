@@ -11,7 +11,12 @@
     :customPane="Boolean(tabComponent)"
   />
   <FadedScrollableDiv class="flex flex-col h-full overflow-y-auto">
-    <div v-if="tabComponent" class="flex flex-col h-full">
+    <!-- WhatsApp leaves its side margins to the page, as the record page's column gives them -->
+    <div
+      v-if="tabComponent"
+      class="flex flex-col h-full"
+      :class="{ 'sm:px-10': title === 'WhatsApp' }"
+    >
       <component
         :is="tabComponent"
         :key="currentTab.value"
