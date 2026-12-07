@@ -1,4 +1,4 @@
-<!-- The control row at phone width: the view switcher, then Filter, Sort and Columns (or "By <field>"), each with its own sheet; a Summary view puts its own controls after Filter. -->
+<!-- The control row at phone width: the view switcher, then Filter, Sort and Columns (or "By <field>", where a Kanban also picks its column total), each with its own sheet; a Summary view puts its own controls after Filter. -->
 <template>
   <div
     class="flex h-11 shrink-0 items-center gap-0.5 border-b border-outline-gray-1 pe-1 ps-2"
@@ -93,6 +93,10 @@ import PhoneFilterSheet from '@/components/ListViews/phone/PhoneFilterSheet.vue'
 import PhoneSortSheet from '@/components/ListViews/phone/PhoneSortSheet.vue'
 import { getSplitFields } from '@/utils/genericList'
 import { getCrmColumns } from '@/utils/genericListView'
+import {
+  getColumnTotalOptions,
+  getPickedColumnTotal,
+} from '@/utils/kanbanColumnTotal'
 import { computed, ref } from 'vue'
 
 const props = defineProps({
@@ -129,13 +133,28 @@ const splitLabel = computed(() => {
   return field ? __('By {0}', [__(field.label)]) : __('By field')
 })
 
-const splitOptions = computed(() =>
+const splitFieldOptions = computed(() =>
   getSplitFields(props.fields).map((field) => ({
     label: __(field.label),
     selected: field.fieldname === splitFieldname.value,
     onClick: () => props.view.setSplitField(field.fieldname),
   })),
 )
+
+// a Kanban's sheet also picks what each column totals
+const splitOptions = computed(() => {
+  if (!isKanban) return splitFieldOptions.value
+  const total = settings.columnTotal?.fieldname || ''
+  const totalOptions = getColumnTotalOptions(props.fields).map((option) => ({
+    label: option.label,
+    selected: option.value === total,
+    onClick: () => (settings.columnTotal = getPickedColumnTotal(option.value)),
+  }))
+  return [
+    { group: __('Columns by'), options: splitFieldOptions.value },
+    { group: __('Column total'), options: totalOptions },
+  ]
+})
 
 function close(isOpen) {
   if (!isOpen) sheet.value = ''

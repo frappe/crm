@@ -416,6 +416,8 @@ import Draggable from 'vuedraggable'
 import _ from 'lodash'
 import { importListFilters, withoutImportQuery } from '@/utils/dataImport'
 import {
+  getKanbanGroupBySettings,
+  getColumnTotalSetting,
   getListQueryFilters,
   LIST_FILTERS_LABEL_QUERY,
   LIST_FILTERS_QUERY,
@@ -548,6 +550,12 @@ function viewTypeOf(_view) {
   return _view?.type || route.params.viewType || 'list'
 }
 
+// a kanban view keeps only its column total in group_by_settings
+function parseGroupBySettings(viewType, raw) {
+  if (viewType !== 'kanban') return parseGroupBy(raw)
+  return getKanbanGroupBySettings(getColumnTotalSetting(raw))
+}
+
 // only list views of a host that renders the grouped table can be grouped
 const canGroup = computed(
   () =>
@@ -643,7 +651,10 @@ function getParams() {
       custom_view_name: view_name,
       view_type: view_type,
       group_by_field: group_by_field,
-      group_by_settings: parseGroupBy(_view?.group_by_settings),
+      group_by_settings: parseGroupBySettings(
+        view_type,
+        _view?.group_by_settings,
+      ),
     },
     column_field: column_field,
     title_field: title_field,
@@ -715,7 +726,7 @@ const dirtySignature = (p) =>
     p.filters || {},
     p.order_by,
     p.view?.group_by_field,
-    parseGroupBy(p.view?.group_by_settings),
+    parseGroupBySettings(p.view?.view_type, p.view?.group_by_settings),
     p.column_field,
     p.title_field,
     p.kanban_fields,
@@ -1341,6 +1352,8 @@ function moveKanbanCard(data, fields) {
   })
     .then(() => {
       persistKanbanColumnOrder(data.kanban_columns)
+      // each column's count and total follow the card
+      list.value.reload()
     })
     .catch(() => {
       toast.error(__('Could not move the card. Reverting.'))
@@ -1404,6 +1417,12 @@ function updateKanbanSettings(data) {
   if (data.title_field && data.title_field != view.value.title_field) {
     list.value.params.title_field = data.title_field
     view.value.title_field = data.title_field
+  }
+  // null is a choice: no total
+  if ('column_total' in data) {
+    list.value.params.view.group_by_settings = getKanbanGroupBySettings(
+      data.column_total,
+    )
   }
 
   list.value.reload()

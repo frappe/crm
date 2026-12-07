@@ -9,7 +9,7 @@ from frappe.utils import parse_json
 
 from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
 from crm.api.list_query import get_link_column_names
-from crm.api.list_summary import SummarySetup
+from crm.api.list_summary import SummarySetup, SummaryValue
 from crm.api.view_defaults import get_default_list_columns, get_standard_view_defaults
 
 
@@ -48,11 +48,21 @@ class CRMViewSettings(Document):
 
 	def validate(self):
 		self.validate_summary_settings()
+		self.validate_kanban_settings()
 
 	def validate_summary_settings(self):
 		"""A summary view's group_by_settings must name fields and values its doctype has."""
 		if self.type == "summary" and self.dt:
 			SummarySetup.from_settings(self.dt, parse_json(self.group_by_settings or "null"))
+
+	def validate_kanban_settings(self):
+		"""A kanban view's column total must be a sum, average, min or max of a number field its doctype has."""
+		if self.type != "kanban" or not self.dt:
+			return
+		settings = parse_json(self.group_by_settings or "null") or {}
+		column_total = settings.get("column_total") if isinstance(settings, dict) else None
+		if column_total:
+			SummaryValue(frappe.get_meta(self.dt), column_total)
 
 
 @frappe.whitelist()

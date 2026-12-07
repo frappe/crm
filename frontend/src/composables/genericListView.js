@@ -12,6 +12,7 @@ import {
   getExtraFields,
   getFilterDict,
   getKanbanData,
+  getKanbanGroupBySettings,
   getKanbanSettingsColumns,
   getLatestOnlyFetcher,
   getQueryFilters,
@@ -37,6 +38,8 @@ const SETTING_KEYS = [
   'titleField',
   'cardFields',
   'kanbanColumns',
+  // a kanban view's { function, fieldname } to total in each column
+  'columnTotal',
   // a summary view's { group_by, values, order }
   'summary',
 ]
@@ -249,6 +252,8 @@ export function useGenericListView({
         title_field: settings.titleField,
         card_fields: settings.cardFields,
         kanban_columns: settings.kanbanColumns,
+        // {} is "no total", which a saved view's own total would fill in for null
+        column_total: settings.columnTotal || {},
       }
     }
     return {
@@ -352,6 +357,9 @@ export function useGenericListView({
       kanban_fields: settings.cardFields || [],
       kanban_columns: getKanbanSettingsColumns(settings.kanbanColumns || []),
       ...(isSummary && { group_by_settings: settings.summary }),
+      ...(isKanban && {
+        group_by_settings: getKanbanGroupBySettings(settings.columnTotal),
+      }),
       columns,
       rows: [...new Set(rows)],
       load_default_columns: false,

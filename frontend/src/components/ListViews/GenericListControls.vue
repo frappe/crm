@@ -100,6 +100,7 @@ const kanbanSettings = computed(() =>
       column_field: settings.columnField,
       title_field: settings.titleField,
       kanban_fields: settings.cardFields,
+      column_total: settings.columnTotal,
     },
   }),
 )

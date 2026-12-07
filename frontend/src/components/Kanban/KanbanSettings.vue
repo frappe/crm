@@ -41,6 +41,22 @@
             />
           </template>
         </Combobox>
+        <div class="text-base text-ink-gray-8 mb-2 mt-4">
+          {{ __('Column Total') }}
+        </div>
+        <Combobox
+          :model-value="null"
+          :options="totalOptions"
+          @update:selected-option="setColumnTotal"
+        >
+          <template #trigger="{ open, setOpen }">
+            <Button
+              class="w-full !justify-start"
+              :label="getColumnTotalLabel(columnTotal, metaFields)"
+              @click="setOpen(!open)"
+            />
+          </template>
+        </Combobox>
       </div>
       <div class="mt-4">
         <div class="text-base text-ink-gray-8 mb-2">
@@ -109,9 +125,15 @@
 import DragVerticalIcon from '@/components/Icons/DragVerticalIcon.vue'
 import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
 import { getMeta } from '@/stores/meta'
+import { getColumnTotalSetting } from '@/utils/genericListView'
+import {
+  getColumnTotalLabel,
+  getColumnTotalOptions,
+  getPickedColumnTotal,
+} from '@/utils/kanbanColumnTotal'
 import { Combobox, Dialog } from 'frappe-ui'
 import Draggable from 'vuedraggable'
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, watch } from 'vue'
 
 const props = defineProps({
   doctype: {
@@ -159,8 +181,25 @@ const columnFields = computed(() => {
 
 const { getFields } = getMeta(props.doctype)
 
+const metaFields = computed(() => getFields({ withStandardFields: true }) || [])
+
+// the dialog's own copy until Apply; { function, fieldname }, or null for none
+const columnTotal = ref(null)
+const totalOptions = computed(() => getColumnTotalOptions(metaFields.value))
+
+watch(showDialog, (isOpen) => {
+  if (!isOpen) return
+  const total = list.value?.data?.column_total
+  columnTotal.value = getColumnTotalSetting({ column_total: total })
+})
+
+function setColumnTotal(option) {
+  if (!option) return
+  columnTotal.value = getPickedColumnTotal(option.value)
+}
+
 const fields = computed(() => {
-  const _fields = getFields({ withStandardFields: true }) || []
+  const _fields = metaFields.value
   if (!_fields.length) return []
 
   let existingFields = []
@@ -229,6 +268,7 @@ function apply() {
       column_field: columnField.value.fieldname,
       title_field: titleField.value.fieldname,
       kanban_fields: allFields.value.map((row) => row.fieldname),
+      column_total: columnTotal.value,
     })
   })
 }

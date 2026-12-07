@@ -1,4 +1,4 @@
-<!-- Kanban at phone width: stage tabs with counts over a swipe pager, one stage per page. -->
+<!-- Kanban at phone width: stage tabs with counts, the open stage's total, then a swipe pager, one stage per page. -->
 <template>
   <div ref="root" class="relative flex flex-col">
     <div
@@ -26,6 +26,15 @@
             {{ stage.column.all_count }}
           </span>
         </button>
+      </div>
+      <div
+        v-if="totalInfo && currentStage && !drag"
+        class="flex h-10 items-center justify-between gap-3 px-4 text-base"
+      >
+        <span class="truncate text-ink-gray-6">{{ totalInfo.label }}</span>
+        <span class="shrink-0 tabular-nums text-ink-gray-9">
+          {{ formatColumnTotal(currentStage.column_total, totalInfo) }}
+        </span>
       </div>
       <p v-if="drag" class="px-4 pb-2 text-sm text-ink-gray-6">
         {{ __('Hover a column to open it, then let go to drop the card') }}
@@ -107,6 +116,7 @@ import { colors, parseColor } from '@/utils'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getLinkTitle } from '@/utils/genericList'
 import { moveKanbanCard } from '@/utils/genericListPhone'
+import { formatColumnTotal } from '@/utils/kanbanColumnTotal'
 import { computed, nextTick, ref, triggerRef } from 'vue'
 
 const props = defineProps({
@@ -130,6 +140,9 @@ const kanban = computed(() => props.view.kanban.value?.data || {})
 const stages = computed(() =>
   (kanban.value.data || []).filter((stage) => !stage.column.delete),
 )
+const currentStage = computed(() => stages.value[page.value])
+// what each stage totals; null shows no total line
+const totalInfo = computed(() => kanban.value.column_total || null)
 const columnField = computed(() =>
   props.fields.find((f) => f.fieldname === kanban.value.column_field),
 )

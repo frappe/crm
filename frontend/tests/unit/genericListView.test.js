@@ -1,11 +1,13 @@
 import {
   getBareLikeCondition,
+  getColumnTotalSetting,
   getCrmColumns,
   getExtraFields,
   getFilterDict,
   getFilterQuery,
   getGroupByField,
   getKanbanData,
+  getKanbanGroupBySettings,
   getKanbanSettingsColumns,
   getLatestOnlyFetcher,
   getQueryFilters,
@@ -115,6 +117,7 @@ describe('generic list view state', () => {
       titleField: null,
       cardFields: null,
       kanbanColumns: [{ name: 'Small' }],
+      columnTotal: null,
       summary: null,
     })
     expect(getSavedViewState(null)).toEqual({})
@@ -242,15 +245,48 @@ describe('generic kanban', () => {
     expect(data.data).toEqual([
       {
         column: { name: 'Small', color: 'red', count: 1, all_count: 3 },
+        column_total: null,
         fields: ['vendor'],
         data: [{ name: 'A' }],
       },
       {
         column: { name: 'Large', delete: true, count: 0, all_count: 0 },
+        column_total: null,
         fields: ['vendor'],
         data: [],
       },
     ])
+  })
+
+  it('gives each column its total and the board what it totals', () => {
+    const info = {
+      function: 'sum',
+      fieldname: 'amount',
+      label: 'Sum of Amount',
+    }
+    const totalled = {
+      ...response,
+      columns: [{ ...response.columns[0], column_total: 1240000 }],
+      column_total: info,
+    }
+    const data = getKanbanData(totalled, [{ name: 'Small' }])
+    expect(data.column_total).toEqual(info)
+    expect(data.data[0].column_total).toBe(1240000)
+  })
+
+  it("seeds a kanban view's column total from its group_by_settings", () => {
+    const total = { function: 'sum', fieldname: 'amount' }
+    const settings = JSON.stringify({ column_total: total })
+    const kanban = { type: 'kanban', group_by_settings: settings }
+    expect(getSavedViewState(kanban).columnTotal).toEqual(total)
+    // a list's Group button keeps another shape there
+    const list = { type: 'list', group_by_settings: '{"fields": ["kind"]}' }
+    expect(getSavedViewState(list).columnTotal).toBeNull()
+    expect(getKanbanGroupBySettings(total)).toEqual({ column_total: total })
+    expect(getKanbanGroupBySettings(null)).toBeNull()
+    expect(
+      getColumnTotalSetting('{"column_total": {"function": "sum"}}'),
+    ).toBeNull()
   })
 
   it('saves columns without counts or a raised page length', () => {

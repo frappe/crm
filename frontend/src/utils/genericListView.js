@@ -75,7 +75,7 @@ export function getQueryFilters(query = {}) {
   const filters = {}
   for (const [key, raw] of Object.entries(query)) {
     if (RESERVED_QUERY_KEYS.includes(key) || typeof raw !== 'string') continue
-    filters[key] = raw.startsWith('[') ? parseJson(raw) ?? raw : raw
+    filters[key] = raw.startsWith('[') ? (parseJson(raw) ?? raw) : raw
   }
   return filters
 }
@@ -92,6 +92,10 @@ export function getSavedViewState(view) {
     titleField: view.title_field || null,
     cardFields: nonEmpty(view.kanban_fields),
     kanbanColumns: nonEmpty(view.kanban_columns),
+    columnTotal:
+      view.type === 'kanban'
+        ? getColumnTotalSetting(view.group_by_settings)
+        : null,
     summary: getSummarySettings(view),
   }
 }
@@ -101,6 +105,19 @@ function getSummarySettings(view) {
   if (view.type !== 'summary') return null
   const settings = parseJson(view.group_by_settings)
   return Array.isArray(settings?.group_by) ? settings : null
+}
+
+/** The column total a kanban view keeps in group_by_settings, { column_total: { function, fieldname } }; null when none. */
+export function getColumnTotalSetting(groupBySettings) {
+  const total = parseJson(groupBySettings)?.column_total
+  if (!total?.function || !total?.fieldname) return null
+  return { function: total.function, fieldname: total.fieldname }
+}
+
+/** The group_by_settings a kanban view saves for its column total. */
+export function getKanbanGroupBySettings(columnTotal) {
+  const total = getColumnTotalSetting({ column_total: columnTotal })
+  return total ? { column_total: total } : null
 }
 
 /** The state a response fills where the client sent nothing: the server's defaults. */
@@ -157,14 +174,17 @@ export function getKanbanData(response, kanbanColumns = []) {
     column_field: view.column_field,
     title_field: view.title_field,
     kanban_columns: kanbanColumns,
+    column_total: response.column_total || null,
     data: kanbanColumns.map((column) => {
       const {
         count = 0,
         total = 0,
+        column_total = null,
         records = [],
       } = loaded.get(column.name) || {}
       return {
         column: { ...column, count, all_count: total },
+        column_total,
         fields: view.card_fields || [],
         data: records,
       }

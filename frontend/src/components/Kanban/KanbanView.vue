@@ -13,8 +13,8 @@
           v-if="!column.column.delete"
           class="flex flex-col gap-2.5 min-w-72 w-72 hover:bg-surface-gray-2 rounded-6 p-2.5"
         >
-          <div class="flex gap-2 items-center group justify-between">
-            <div class="flex items-center text-base">
+          <div class="flex gap-2 items-start group justify-between">
+            <div class="flex min-w-0 items-start text-base">
               <Popover bare>
                 <template #trigger>
                   <Button
@@ -49,14 +49,26 @@
                   </div>
                 </template>
               </Popover>
-              <div class="text-ink-gray-9">
-                {{
-                  options.getColumnLabel?.(column.column.name) ??
-                  column.column.name
-                }}
+              <div class="flex min-w-0 flex-col pb-0.5">
+                <div class="flex h-7 min-w-0 items-center gap-2">
+                  <span class="truncate text-ink-gray-9">
+                    {{
+                      options.getColumnLabel?.(column.column.name) ??
+                      column.column.name
+                    }}
+                  </span>
+                  <span class="shrink-0 tabular-nums text-ink-gray-5">
+                    {{ column.column.all_count ?? 0 }}
+                  </span>
+                </div>
+                <Tooltip v-if="totalInfo" :text="totalInfo.label">
+                  <span class="self-start text-sm tabular-nums text-ink-gray-6">
+                    {{ formatColumnTotal(column.column_total, totalInfo) }}
+                  </span>
+                </Tooltip>
               </div>
             </div>
-            <div class="flex">
+            <div class="flex shrink-0">
               <Dropdown :options="actions(column)">
                 <template #default>
                   <Button
@@ -196,7 +208,8 @@ import RefreshIcon from '@/components/Icons/RefreshIcon.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import { isTouchScreenDevice, colors, parseColor } from '@/utils'
 import Draggable from 'vuedraggable'
-import { Combobox, Dropdown, Popover } from 'frappe-ui'
+import { formatColumnTotal } from '@/utils/kanbanColumnTotal'
+import { Combobox, Dropdown, Popover, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
 defineProps({
@@ -219,6 +232,9 @@ const kanban = defineModel({ type: Object })
 const titleField = computed(() => {
   return kanban.value?.data?.title_field
 })
+
+// what each column totals, as the server describes it; null shows no total
+const totalInfo = computed(() => kanban.value?.data?.column_total || null)
 
 const columns = computed(() => {
   if (!kanban.value?.data?.data || kanban.value.data.view_type != 'kanban')

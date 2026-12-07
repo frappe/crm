@@ -55,11 +55,14 @@ export function useGenericKanbanActions(view) {
     )
   }
 
-  /** KanbanSettings' update: the column field, the card title and the card fields. */
-  function setSettings({ column_field, title_field, kanban_fields }) {
+  /** KanbanSettings' update: the column field, the card title, the card fields and the column total. */
+  function setSettings(data) {
+    const { column_field, title_field, kanban_fields } = data
     if (column_field) view.setSplitField(column_field)
     if (title_field) settings.titleField = title_field
     if (kanban_fields) settings.cardFields = kanban_fields
+    // null is a choice: no total
+    if ('column_total' in data) settings.columnTotal = data.column_total
   }
 
   return { update, loadMore, setSettings }

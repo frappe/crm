@@ -447,6 +447,7 @@ GET_DATA_KEYS = {
 	"title_field",
 	"kanban_columns",
 	"kanban_fields",
+	"column_total",
 	"group_by_field",
 	"page_length",
 	"page_length_count",

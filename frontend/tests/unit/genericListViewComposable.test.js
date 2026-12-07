@@ -2,19 +2,18 @@ import { nextTick, reactive, ref } from 'vue'
 
 const LIST_URL = 'crm.api.list_view.get_list_view'
 const SUMMARY_URL = 'crm.api.list_view.get_summary_view'
+const KANBAN_URL = 'crm.api.list_view.get_kanban_view'
 // each list request waits until the test answers it
 const requests = []
 const calls = []
 vi.mock('frappe-ui', async () => {
   // frappe-ui's own createResource, so the race runs through its real state
-  const { createResource } = await import(
-    '../../node_modules/frappe-ui/src/resources/resources.js'
-  )
-  const { setConfig } = await import(
-    '../../node_modules/frappe-ui/src/utils/config'
-  )
+  const { createResource } =
+    await import('../../node_modules/frappe-ui/src/resources/resources.js')
+  const { setConfig } =
+    await import('../../node_modules/frappe-ui/src/utils/config')
   const frappeRequest = vi.fn((options) => {
-    if (![LIST_URL, SUMMARY_URL].includes(options.url)) {
+    if (![LIST_URL, SUMMARY_URL, KANBAN_URL].includes(options.url)) {
       return Promise.resolve({})
     }
     return new Promise((resolve, reject) =>
@@ -325,6 +324,30 @@ describe('useGenericListView', () => {
     expect(calls[0].args.view).toMatchObject({
       type: 'summary',
       group_by_settings: { ...setup, order: 'count desc' },
+    })
+  })
+
+  it('asks a kanban for the column total it shows and saves it', async () => {
+    const view = createView({ viewType: 'kanban' })
+    await view.init()
+    const request = requests.at(-1)
+    expect(request.url).toBe(KANBAN_URL)
+    // {} is no total, so a saved view's own cannot fill in
+    expect(request.params.column_total).toEqual({})
+    request.resolve({
+      columns: [{ name: 'Open', count: 0, total: 0, records: [] }],
+      column_total: null,
+      view: { column_field: 'status', title_field: 'name', card_fields: [] },
+    })
+    await flush()
+
+    const total = { function: 'sum', fieldname: 'amount' }
+    view.settings.columnTotal = total
+    await nextTick()
+    expect(requests.at(-1).params.column_total).toEqual(total)
+    await flush()
+    expect(calls[0].args.view.group_by_settings).toEqual({
+      column_total: total,
     })
   })
 

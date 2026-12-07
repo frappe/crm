@@ -3,6 +3,7 @@ import frappe
 from crm.api import list_view
 from crm.api import record as record_api
 from crm.api.list_query import KanbanQuery, ListQuery, get_count, prepare_filters
+from crm.api.list_summary import get_column_totals
 from crm.api.views import get_views
 
 
@@ -43,11 +44,13 @@ def get_data(
 	kanban_columns = frappe.parse_json(kanban_columns or "[]")
 	kanban_fields = frappe.parse_json(kanban_fields or "[]")
 	is_default = True
+	column_total = None
 
 	if view_type == "kanban":
 		query = KanbanQuery(doctype, filters, order_by, column_field)
 		query.run(kanban_columns, title_field, kanban_fields, rows)
 		data, rows = query.columns, query.rows
+		column_total = add_column_totals(doctype, query, view.get("group_by_settings"))
 		kanban_columns, title_field, kanban_fields = (
 			query.kanban_columns,
 			query.title_field,
@@ -81,6 +84,7 @@ def get_data(
 		"title_field": title_field,
 		"kanban_columns": kanban_columns,
 		"kanban_fields": kanban_fields,
+		"column_total": column_total,
 		"group_by_field": group_by_field,
 		"page_length": page_length,
 		"page_length_count": page_length_count,
@@ -92,6 +96,18 @@ def get_data(
 		"list_script": scripts["list_script"],
 		"view_type": view_type,
 	}
+
+
+def add_column_totals(doctype, query, group_by_settings):
+	"""Give each kanban column the total its view's group_by_settings asks for; the total's info, or None."""
+	settings = frappe.parse_json(group_by_settings) or {}
+	setting = settings.get("column_total") if isinstance(settings, dict) else None
+	if not setting or not query.column_field:
+		return None
+	value, totals = get_column_totals(doctype, query.filters, query.column_field, setting)
+	for column in query.columns:
+		column["column_total"] = value.parse(totals.get(column["column"].get("name")))
+	return value.as_dict()
 
 
 def get_group_by_field(fields, fieldname, data, order_by):

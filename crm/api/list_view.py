@@ -136,7 +136,7 @@ def get_kanban_view(
 	card_fields: the fields shown on each card.
 	kanban_columns: the columns, each a dict with name and optional page_length.
 	column_total: a value to total in each column, {"function": "sum", "fieldname": "deal_value"},
-		with sum, avg, min or max of a number field.
+		with sum, avg, min or max of a number field; {} for none, over the saved view's.
 	"""
 	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
@@ -153,7 +153,9 @@ def get_kanban_view(
 		title_field or view.title_field,
 		card_fields or view.kanban_fields,
 	)
-	column_total = column_total or (view.group_by_settings or {}).get("column_total")
+	# an empty dict is an explicit "no total", over the saved view's
+	if column_total is None:
+		column_total = (view.group_by_settings or {}).get("column_total")
 	total_value, totals = None, {}
 	if column_total and query.column_field:
 		total_value, totals = get_column_totals(doctype, query.filters, query.column_field, column_total)

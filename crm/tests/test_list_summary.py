@@ -299,6 +299,50 @@ class TestKanbanColumnTotals(IntegrationTestCase):
 		totals = {column["name"]: column["column_total"] for column in result["columns"]}
 		self.assertEqual(totals[self.statuses[0]], 500.0)
 
+	def test_empty_column_total_overrides_the_saved_one(self):
+		view = create(
+			{
+				"label": "Kanban total cleared",
+				"doctype": "CRM Deal",
+				"type": "kanban",
+				"column_field": "status",
+				"filters": self.filters,
+				"group_by_settings": {"column_total": SUM_DEAL_VALUE},
+			}
+		)
+
+		result = list_view.get_kanban_view("CRM Deal", view_name=view.name, column_total={})
+
+		self.assertIsNone(result["column_total"])
+		self.assertTrue(all(column["column_total"] is None for column in result["columns"]))
+
+	def test_saved_column_total_must_be_a_number_field(self):
+		with self.assertRaises(frappe.ValidationError):
+			create(
+				{
+					"label": "Kanban total of text",
+					"doctype": "CRM Deal",
+					"type": "kanban",
+					"group_by_settings": {"column_total": {"function": "sum", "fieldname": "organization"}},
+				}
+			)
+
+	def test_deprecated_get_data_totals_each_kanban_column(self):
+		from crm.api.doc import get_data
+
+		result = get_data(
+			doctype="CRM Deal",
+			filters=self.filters,
+			order_by="modified desc",
+			column_field="status",
+			kanban_columns=[{"name": self.statuses[0], "page_length": 1}, {"name": self.statuses[1]}],
+			view={"view_type": "kanban", "group_by_settings": {"column_total": SUM_DEAL_VALUE}},
+		)
+
+		totals = {column["column"]["name"]: column["column_total"] for column in result["data"]}
+		self.assertEqual((totals[self.statuses[0]], totals[self.statuses[1]]), (500.0, 50.0))
+		self.assertEqual(result["column_total"]["fieldname"], "deal_value")
+
 	def test_no_column_total_gives_none(self):
 		result = list_view.get_kanban_view("CRM Deal", filters=self.filters)
 		self.assertIsNone(result["column_total"])
