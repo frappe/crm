@@ -53,6 +53,7 @@
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import { validateIsImageFile } from '@/utils'
+import { canChangeImage as getCanChangeImage } from '@/utils/recordPage'
 import { Avatar, Badge, FileUploader } from 'frappe-ui'
 import { computed } from 'vue'
 
@@ -69,8 +70,8 @@ const emit = defineEmits(['setImage'])
 const image = computed(() =>
   props.meta.image_field ? props.doc[props.meta.image_field] : null,
 )
-const canChangeImage = computed(
-  () => Boolean(props.meta.image_field) && !props.isReadOnly,
+const canChangeImage = computed(() =>
+  getCanChangeImage(props.meta, props.isReadOnly),
 )
 // what the record is, and its name when the title is another field
 const subtitle = computed(() =>

@@ -1,5 +1,6 @@
 import {
   addActivityMenu,
+  canChangeImage,
   getAmendedCopy,
   getConflictRows,
   getLockReason,
@@ -646,5 +647,23 @@ describe('getPanelQuickActions', () => {
     expect(getPrintViewUrl('GR Contract', 'GRC 1/2')).toBe(
       '/printview?doctype=GR+Contract&name=GRC+1%2F2',
     )
+  })
+})
+
+describe('canChangeImage', () => {
+  const meta = (field) => ({
+    image_field: 'logo',
+    fields: [{ fieldname: 'logo', fieldtype: 'Attach Image', ...field }],
+  })
+
+  it('offers an upload for an image field the record owns', () => {
+    expect(canChangeImage(meta())).toBe(true)
+    expect(canChangeImage(meta(), true)).toBe(false)
+    expect(canChangeImage({ fields: [] })).toBe(false)
+  })
+
+  it("offers none for an image fetched from a linked record's", () => {
+    const fetched = meta({ fetch_from: 'organization.organization_logo' })
+    expect(canChangeImage(fetched)).toBe(false)
   })
 })

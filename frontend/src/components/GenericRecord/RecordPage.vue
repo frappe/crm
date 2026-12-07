@@ -375,6 +375,7 @@ import {
   markRaw,
   onBeforeUnmount,
   onMounted,
+  provide,
   readonly,
   ref,
   useTemplateRef,
@@ -595,6 +596,7 @@ watch(
 )
 
 function getTabCount(tab) {
+  if (tab.count != null) return tab.count
   if (tab.linkedList) {
     return getLinkedList(tab.linkedList, name).resource.data?.total
   }
@@ -820,6 +822,9 @@ function runTabAction(action) {
   else runQuickAction(action.key)
 }
 
+// a script's component writes to an address from the composer, as a phone's does
+provide('writeRecordEmail', (address) => runQuickAction('email', address))
+
 // `to` is an email's recipient, as when a contact's email is sent from the panel
 function runQuickAction(key, to) {
   if (runScriptQuickAction(document.quickActions, key)) return
@@ -988,7 +993,9 @@ watch(
       $dialog,
       $socket,
       router,
-      updateField: (values) => {
+      // an old Lead or Deal script passes a name and a value
+      updateField: (values, value) => {
+        if (typeof values === 'string') values = { [values]: value }
         Object.assign(document.doc, values)
         return document.save.submit()
       },
