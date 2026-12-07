@@ -53,12 +53,37 @@ def validate_calculations(doctype: str, calculations: dict) -> dict:
 
 def get_calculation_field(meta, fieldname):
 	"""The docfield of a value field or a standard field such as creation; throws for anything else."""
+	field = find_calculation_field(meta, fieldname)
+	if not field:
+		frappe.throw(_("{0} is not a field of {1} that can be calculated").format(fieldname, meta.name))
+	return field
+
+
+def find_calculation_field(meta, fieldname):
+	"""The docfield a calculation can run over, or None."""
 	field = meta.get_field(fieldname) if isinstance(fieldname, str) else None
 	if not field and fieldname in default_fields:
 		field = get_default_df(fieldname)
 	if not field or field.fieldtype in no_value_fields or field.get("is_virtual"):
-		frappe.throw(_("{0} is not a field of {1} that can be calculated").format(fieldname, meta.name))
+		return None
 	return field
+
+
+def get_valid_calculations(doctype: str, calculations) -> dict:
+	"""The {fieldname: key} entries that name a calculable field and a key its fieldtype offers.
+
+	Other entries are dropped, and so is anything past MAX_CALCULATIONS: a stored view keeps
+	what still works when a field changes or goes.
+	"""
+	if not isinstance(calculations, dict):
+		return {}
+	meta = frappe.get_meta(doctype)
+	valid = {}
+	for fieldname, key in calculations.items():
+		field = find_calculation_field(meta, fieldname)
+		if field and key in get_calculation_keys(field.fieldtype) and len(valid) < MAX_CALCULATIONS:
+			valid[fieldname] = key
+	return valid
 
 
 def check_field_read_permission(doctype, calculations):

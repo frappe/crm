@@ -145,11 +145,24 @@ class TestCRMViewSettings(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("CRM View Settings", doc.name, "inline_editing"), 0)
 		self.assertEqual(stored_calculations(doc.name), CALCULATIONS)
 
-	def test_saving_invalid_calculations_throws(self):
+	def test_saving_drops_invalid_calculations(self):
 		view = {"type": "list", "doctype": "CRM Deal"}
-		for calculations in ({"website": "sum"}, {"no_such_field": "count"}, ["annual_revenue"]):
-			with self.assertRaises(frappe.ValidationError, msg=str(calculations)):
-				create_or_update_standard_view({**view, "calculations": calculations})
+		calculations = {"website": "sum", "no_such_field": "count", "annual_revenue": "sum"}
+		doc = create_or_update_standard_view({**view, "calculations": calculations})
+		self.assertEqual(stored_calculations(doc.name), {"annual_revenue": "sum"})
+
+		create_or_update_standard_view({**view, "calculations": ["annual_revenue"]})
+		self.assertIsNone(stored_calculations(doc.name))
+
+	def test_removing_a_column_drops_its_calculation(self):
+		columns = [{"key": "name", "label": "ID"}, {"key": "annual_revenue", "label": "Revenue"}]
+		view = {"type": "list", "doctype": "CRM Deal", "label": "Revenue", "columns": columns}
+		doc = create({**view, "calculations": CALCULATIONS})
+		self.assertEqual(stored_calculations(doc.name), CALCULATIONS)
+
+		# a save without calculations, as ViewControls sends, still prunes them
+		update({**view, "name": doc.name, "columns": columns[:1]})
+		self.assertEqual(stored_calculations(doc.name), {"name": "count"})
 
 
 class TestViewVisibility(IntegrationTestCase):
