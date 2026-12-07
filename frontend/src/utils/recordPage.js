@@ -128,13 +128,34 @@ export function hasEmail(meta) {
   )
 }
 
+// What a built-in tab's `+` adds: a key the page runs as a quick action, the
+// button's label, and the shorter label Activity's New menu lists it by
+const TAB_ACTIONS = {
+  emails: { key: 'email', label: 'New email', menuLabel: 'Email' },
+  comments: { key: 'comment', label: 'New comment', menuLabel: 'Comment' },
+  calls: { key: 'logCall', label: 'Log a call' },
+  tasks: { key: 'task', label: 'New task', menuLabel: 'Task' },
+  notes: { key: 'note', label: 'New note', menuLabel: 'Note' },
+  attachments: { key: 'attach', label: 'Upload', menuLabel: 'Upload file' },
+}
+
+const COMMENTS_TAB = {
+  value: 'comments',
+  label: 'Comments',
+  iconLeft: 'lucide-message-square',
+  type: 'comment',
+}
+
 /**
  * The record page's tabs. Details leads on a desktop, where Activity also
  * holds the comments; a phone opens Details as a sheet and keeps its Comments
  * tab. Emails only for a doctype that takes email; Calls, Tasks and Notes
- * only when the doctype's controller adds those rows to its timeline
- * (Activity leaves tasks out); Connections only when records that open in
- * CRM link here and the side panel has no Connections section.
+ * when the timeline has those rows (Activity leaves tasks out), and also
+ * before it has any when the doctype's timeline holds them (its script's
+ * `activityTabs`) and the user may add one (`can.task`, `can.note`; Calls
+ * while calling is on, `can.calling`); Connections only when records that
+ * open in CRM link here and the side panel has no Connections section. A tab
+ * the user may add to has an `action`: Attachments with `can.upload`.
  */
 export function getRecordTabs({
   meta,
@@ -142,8 +163,14 @@ export function getRecordTabs({
   connections = [],
   isPhone = false,
   hasConnectionsSection = false,
+  can = {},
+  activityTabs = [],
 }) {
   const has = (type) => activities.some((row) => row.type === type)
+  const canLogCall = Boolean(can.calling && can.logCall)
+  // a tab with no rows yet shows only where an added one will show up
+  const isAlwaysShown = (value, canAdd) =>
+    Boolean(canAdd) && activityTabs.includes(value)
   const details = {
     value: 'details',
     label: 'Details',
@@ -157,42 +184,56 @@ export function getRecordTabs({
       iconLeft: 'lucide-activity',
       hiddenTypes: ['task'],
     },
-    hasEmail(meta) && {
-      value: 'emails',
-      label: 'Emails',
-      iconLeft: 'lucide-mail',
-      type: 'email',
-    },
-    isPhone && {
-      value: 'comments',
-      label: 'Comments',
-      iconLeft: 'lucide-message-square',
-      type: 'comment',
-    },
+    hasEmail(meta) &&
+      withAction(
+        {
+          value: 'emails',
+          label: 'Emails',
+          iconLeft: 'lucide-mail',
+          type: 'email',
+        },
+        true,
+      ),
+    isPhone && withAction(COMMENTS_TAB, true),
     isPhone && details,
-    has('call') && {
-      value: 'calls',
-      label: 'Calls',
-      iconLeft: 'lucide-phone',
-      type: 'call',
-    },
-    has('task') && {
-      value: 'tasks',
-      label: 'Tasks',
-      iconLeft: 'lucide-square-check',
-      type: 'task',
-    },
-    has('note') && {
-      value: 'notes',
-      label: 'Notes',
-      iconLeft: 'lucide-notebook-pen',
-      type: 'note',
-    },
-    {
-      value: 'attachments',
-      label: 'Attachments',
-      iconLeft: 'lucide-paperclip',
-    },
+    (has('call') || isAlwaysShown('calls', canLogCall)) &&
+      withAction(
+        {
+          value: 'calls',
+          label: 'Calls',
+          iconLeft: 'lucide-phone',
+          type: 'call',
+        },
+        canLogCall,
+      ),
+    (has('task') || isAlwaysShown('tasks', can.task)) &&
+      withAction(
+        {
+          value: 'tasks',
+          label: 'Tasks',
+          iconLeft: 'lucide-square-check',
+          type: 'task',
+        },
+        can.task,
+      ),
+    (has('note') || isAlwaysShown('notes', can.note)) &&
+      withAction(
+        {
+          value: 'notes',
+          label: 'Notes',
+          iconLeft: 'lucide-notebook-pen',
+          type: 'note',
+        },
+        can.note,
+      ),
+    withAction(
+      {
+        value: 'attachments',
+        label: 'Attachments',
+        iconLeft: 'lucide-paperclip',
+      },
+      can.upload,
+    ),
     connections.length &&
       !hasConnectionsSection && {
         value: 'connections',
@@ -200,6 +241,42 @@ export function getRecordTabs({
         iconLeft: 'lucide-link',
       },
   ].filter(Boolean)
+}
+
+// the action's icon is its tab's, which Activity's New menu shows
+function withAction(tab, canAdd) {
+  if (!canAdd) return tab
+  return { ...tab, action: { ...TAB_ACTIONS[tab.value], icon: tab.iconLeft } }
+}
+
+/**
+ * The tabs with Activity's `+ New` menu: every other tab's action that is
+ * one action, not a menu, in tab order, by its `menuLabel`, or the
+ * `menuItem` an action names for the menu instead. A desktop has no
+ * Comments tab, as Activity holds the comments, so Comment follows Email.
+ */
+export function addActivityMenu(tabs, { isPhone = false } = {}) {
+  const actions = tabs
+    .filter((tab) => tab.value !== 'activity' && isOneAction(tab.action))
+    .map((tab) => tab.action.menuItem || tab.action)
+  if (!isPhone) {
+    const email = actions.findIndex((action) => action.key === 'email')
+    actions.splice(email + 1, 0, withAction(COMMENTS_TAB, true).action)
+  }
+  if (!actions.length) return tabs
+  const items = actions.map((action) => ({
+    ...action,
+    label: action.menuLabel || action.label,
+  }))
+  return tabs.map((tab) =>
+    tab.value === 'activity'
+      ? { ...tab, action: { label: 'New', items } }
+      : tab,
+  )
+}
+
+function isOneAction(action) {
+  return Boolean(action && !action.items && (action.run || action.key))
 }
 
 /**
@@ -216,9 +293,16 @@ export function getTabActivities(activities, tab) {
  * The side panel's quick actions in row order. Email (where the doctype takes
  * email) and Comment wear their labels while the panel is wide enough; the
  * rest are icons. Attach only on a record the user may change; Print only
- * with print permission.
+ * with print permission. New task and New note, where the user may add one,
+ * stay in the ⋯ menu (`menuOnly`): the Tasks and Notes tabs hold them too.
  */
-export function getPanelQuickActions({ canEmail, canAttach, canPrint }) {
+export function getPanelQuickActions({
+  canEmail,
+  canAttach,
+  canPrint,
+  canTask,
+  canNote,
+}) {
   return [
     canEmail && { key: 'email', label: 'Email', icon: 'lucide-mail' },
     { key: 'comment', label: 'Comment', icon: 'lucide-message-square' },
@@ -239,6 +323,18 @@ export function getPanelQuickActions({ canEmail, canAttach, canPrint }) {
       label: 'Copy link',
       icon: 'lucide-link',
       iconOnly: true,
+    },
+    canTask && {
+      key: 'task',
+      label: 'New task',
+      icon: 'lucide-square-check',
+      menuOnly: true,
+    },
+    canNote && {
+      key: 'note',
+      label: 'New note',
+      icon: 'lucide-notebook-pen',
+      menuOnly: true,
     },
   ].filter(Boolean)
 }

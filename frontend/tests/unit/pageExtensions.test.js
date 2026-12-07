@@ -417,6 +417,21 @@ describe('splitHeaderItems', () => {
     expect(isReactive(components[0].component)).toBe(false)
     expect(buttons).toEqual([button])
   })
+
+  it('keeps a primary button apart, as itself', () => {
+    const convert = {
+      label: 'Convert',
+      primary: true,
+      get disabled() {
+        return true
+      },
+    }
+    const { primary, buttons } = splitHeaderItems([convert, { label: 'Call' }])
+
+    expect(primary).toEqual([convert])
+    expect(primary[0]).toBe(convert)
+    expect(buttons.map((button) => button.label)).toEqual(['Call'])
+  })
 })
 
 describe('getLinkedListAction', () => {

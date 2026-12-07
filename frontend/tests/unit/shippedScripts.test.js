@@ -45,6 +45,16 @@ vi.mock('@/components/EnrichFromWebsite.vue', () => ({ default: {} }))
 vi.mock('@/stores/statuses', () => ({ statusesStore: () => ({}) }))
 vi.mock('@/components/Modals/DealModal.vue', () => ({ default: {} }))
 vi.mock('@/components/Modals/ContactModal.vue', () => ({ default: {} }))
+// CRM Lead's record.js draws these; their imports are too slow for a test's 5s
+vi.mock('@/components/Modals/ConvertToDealModal.vue', () => ({ default: {} }))
+vi.mock('@/components/Activities/EventsTab.vue', () => ({ default: {} }))
+vi.mock('@/components/FollowUp/FollowUpQuickAction.vue', () => ({
+  default: {},
+}))
+vi.mock('@/components/FollowUp/NextStepGlance.vue', () => ({ default: {} }))
+vi.mock('@/components/FollowUp/NextStepSection.vue', () => ({ default: {} }))
+vi.mock('@/components/FollowUp/followUpSheet', () => ({}))
+vi.mock('@/composables/lostReason', () => ({}))
 
 const documents = {
   'CRM Deal': {

@@ -56,15 +56,7 @@
             :title="emptyState.title"
             :description="emptyState.description"
             :icon="icon"
-          >
-            <template v-if="emptyState.action" #actions>
-              <Button
-                :label="emptyState.action.label"
-                :iconLeft="icon"
-                @click="emit('action', emptyState.action.key)"
-              />
-            </template>
-          </EmptyState>
+          />
         </template>
       </ActivityTimeline>
     </TimelineContainer>
@@ -85,7 +77,6 @@ import {
 } from '@/components/GenericRecord/timeline/rows'
 import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
 import { reloadRecordActivities } from '@/data/recordActivities'
-import { Button } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -97,7 +88,7 @@ const props = defineProps({
   allActivities: { type: Array, default: null },
   loading: { type: Boolean, default: false },
   paginate: { type: Object, default: null },
-  // the tab this feed fills: its value picks the empty state's words and action
+  // the tab this feed fills: its value picks the empty state's words
   tab: { type: String, default: 'activity' },
   label: { type: String, default: 'Activity' },
   icon: { type: String, default: 'lucide-activity' },
@@ -106,8 +97,6 @@ const props = defineProps({
   /** A doctype script's `timelineRows`: renderers by row type over CRM's. */
   timelineRows: { type: Object, default: null },
 })
-
-const emit = defineEmits(['action'])
 
 const feed = computed(() =>
   getFromRecordRows(props.activities, props.allActivities || props.activities, {
@@ -133,12 +122,10 @@ const emptyState = computed(
       emails: {
         title: __('No emails yet'),
         description: __('Emails sent to or from this record show up here.'),
-        action: { key: 'email', label: __('New email') },
       },
       comments: {
         title: __('No comments yet'),
-        description: __('Comment to discuss this record with your team.'),
-        action: { key: 'comment', label: __('Comment') },
+        description: __('Comments on this record show up here.'),
       },
     })[props.tab] || {
       title: __('No {0} yet', [__(props.label)]),

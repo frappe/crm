@@ -1,4 +1,5 @@
 import {
+  addActivityMenu,
   getAmendedCopy,
   getConflictRows,
   getLockReason,
@@ -119,14 +120,14 @@ describe('getRecordTabs', () => {
     )
   })
 
-  it('adds Tasks and Notes only when the timeline has those rows', () => {
+  it('adds Tasks and Notes when the timeline has those rows', () => {
     const activities = [{ type: 'note' }, { type: 'comment' }]
     const tabs = names(getRecordTabs({ meta: vendor, activities }))
     expect(tabs).toContain('notes')
     expect(tabs).not.toContain('tasks')
   })
 
-  it('adds Calls, before Tasks, only when the timeline has calls', () => {
+  it('adds Calls, before Tasks, when the timeline has calls', () => {
     const activities = [{ type: 'task' }, { type: 'call' }, { type: 'note' }]
     expect(names(getRecordTabs({ meta: vendor, activities }))).toEqual([
       'details',
@@ -137,6 +138,76 @@ describe('getRecordTabs', () => {
       'attachments',
     ])
     expect(names(getRecordTabs({ meta: vendor }))).not.toContain('calls')
+  })
+
+  it('always shows Tasks and Notes where the timeline holds them, to a user who may add one', () => {
+    const activityTabs = ['calls', 'tasks', 'notes']
+    const tabs = (can) =>
+      names(getRecordTabs({ meta: vendor, can, activityTabs }))
+    expect(tabs({ task: true, note: true })).toEqual([
+      'details',
+      'activity',
+      'tasks',
+      'notes',
+      'attachments',
+    ])
+    expect(tabs({ task: true })).not.toContain('notes')
+  })
+
+  it('waits for rows on a doctype whose timeline does not hold them', () => {
+    const can = { task: true, note: true, calling: true, logCall: true }
+    expect(names(getRecordTabs({ meta: vendor, can }))).toEqual([
+      'details',
+      'activity',
+      'attachments',
+    ])
+    const activities = [{ type: 'task' }]
+    const tasks = getRecordTabs({ meta: vendor, can, activities }).find(
+      (tab) => tab.value === 'tasks',
+    )
+    expect(tasks.action).toMatchObject({ key: 'task' })
+  })
+
+  it('always shows Calls while calling is on and the user may log a call', () => {
+    const calls = (can) =>
+      names(getRecordTabs({ meta: vendor, can, activityTabs: ['calls'] }))
+    expect(calls({ calling: true, logCall: true })).toContain('calls')
+    expect(calls({ calling: false, logCall: true })).not.toContain('calls')
+    expect(calls({ calling: true, logCall: false })).not.toContain('calls')
+  })
+
+  it("gives a tab the user may add to its action, by a quick action's key", () => {
+    const meta = { email_append_to: 1 }
+    const can = { task: true, note: true, calling: true, logCall: true }
+    const activityTabs = ['calls', 'tasks', 'notes']
+    const actions = (options) =>
+      Object.fromEntries(
+        getRecordTabs({ meta, can, activityTabs, ...options })
+          .filter((tab) => tab.action)
+          .map((tab) => [tab.value, [tab.action.key, tab.action.label]]),
+      )
+    expect(actions({ can: { ...can, upload: true } })).toEqual({
+      emails: ['email', 'New email'],
+      calls: ['logCall', 'Log a call'],
+      tasks: ['task', 'New task'],
+      notes: ['note', 'New note'],
+      attachments: ['attach', 'Upload'],
+    })
+    expect(actions({ isPhone: true }).comments).toEqual([
+      'comment',
+      'New comment',
+    ])
+  })
+
+  it('keeps a tab with rows but no action when the user may not add', () => {
+    const activities = [{ type: 'task' }, { type: 'call' }]
+    const tabs = getRecordTabs({ meta: vendor, activities })
+    expect(tabs.find((tab) => tab.value === 'tasks').action).toBeUndefined()
+    expect(tabs.find((tab) => tab.value === 'calls').action).toBeUndefined()
+    expect(
+      tabs.find((tab) => tab.value === 'attachments').action,
+    ).toBeUndefined()
+    expect(tabs.find((tab) => tab.value === 'details').action).toBeUndefined()
   })
 
   it('adds Connections only when records link here', () => {
@@ -154,6 +225,104 @@ describe('getRecordTabs', () => {
       hasConnectionsSection: true,
     })
     expect(names(tabs)).not.toContain('connections')
+  })
+})
+
+describe('addActivityMenu', () => {
+  const can = {
+    task: true,
+    note: true,
+    calling: true,
+    logCall: true,
+    upload: true,
+  }
+  const schedule = {
+    label: 'Schedule event',
+    icon: 'lucide-calendar-plus',
+    run: () => {},
+  }
+  const scriptTabs = [
+    { value: 'events', label: 'Events', action: schedule },
+    { value: 'deals', label: 'Deals', linkedList: { doctype: 'CRM Deal' } },
+    {
+      value: 'quotes',
+      label: 'Quotes',
+      action: { label: 'Add quote', items: [schedule] },
+    },
+  ]
+  const activityMenu = (options) => {
+    const tabs = [
+      ...getRecordTabs({
+        meta: { email_append_to: 1 },
+        can,
+        activityTabs: ['calls', 'tasks', 'notes'],
+        ...options,
+      }),
+      ...scriptTabs,
+    ]
+    return addActivityMenu(tabs, options).find(
+      (tab) => tab.value === 'activity',
+    ).action
+  }
+
+  it("lists every other tab's one action, by its short label, Comment after Email", () => {
+    const action = activityMenu({})
+    expect(action.label).toBe('New')
+    expect(action.items.map((item) => item.label)).toEqual([
+      'Email',
+      'Comment',
+      'Log a call',
+      'Task',
+      'Note',
+      'Upload file',
+      'Schedule event',
+    ])
+    expect(action.items.map((item) => item.key)).toEqual([
+      'email',
+      'comment',
+      'logCall',
+      'task',
+      'note',
+      'attach',
+      undefined,
+    ])
+    expect(action.items.at(-1).run).toBe(schedule.run)
+    expect(action.items[0].icon).toBe('lucide-mail')
+  })
+
+  it("lists an action's menuItem in its place, as WhatsApp's tab names one", () => {
+    const message = { label: 'WhatsApp message', run: () => {} }
+    const whatsapp = {
+      value: 'whatsapp',
+      action: { label: 'Send template', run: () => {}, menuItem: message },
+    }
+    const tabs = addActivityMenu([{ value: 'activity' }, whatsapp], {
+      isPhone: true,
+    })
+    expect(tabs[0].action.items).toEqual([message])
+  })
+
+  it("takes a phone's Comment from its Comments tab", () => {
+    const labels = activityMenu({ isPhone: true }).items.map(
+      (item) => item.label,
+    )
+    expect(labels.slice(0, 3)).toEqual(['Email', 'Comment', 'Log a call'])
+    expect(labels.filter((label) => label === 'Comment')).toHaveLength(1)
+  })
+
+  it('follows the tabs: an action a tab drops leaves the menu', () => {
+    const labels = activityMenu({ can: { upload: false } }).items.map(
+      (item) => item.label,
+    )
+    expect(labels).toEqual(['Email', 'Comment', 'Schedule event'])
+  })
+
+  it('leaves Activity with no action when no other tab has one', () => {
+    const tabs = getRecordTabs({ meta: vendor, isPhone: true }).filter(
+      (tab) => tab.value !== 'comments',
+    )
+    const [activity] = addActivityMenu(tabs, { isPhone: true })
+    expect(activity.action).toBeUndefined()
   })
 })
 
@@ -462,6 +631,15 @@ describe('getPanelQuickActions', () => {
 
   it('leaves out Email, Attach and Print where they do not apply', () => {
     expect(keys({})).toEqual(['comment', 'copyLink'])
+  })
+
+  it('keeps New task and New note in the ⋯ menu, where the user may add one', () => {
+    const actions = getPanelQuickActions({ canTask: true, canNote: true })
+    expect(actions.filter((action) => action.menuOnly)).toEqual([
+      expect.objectContaining({ key: 'task', label: 'New task' }),
+      expect.objectContaining({ key: 'note', label: 'New note' }),
+    ])
+    expect(keys({ canTask: true })).toEqual(['comment', 'copyLink', 'task'])
   })
 
   it('opens the print view of the record', () => {

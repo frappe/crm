@@ -117,7 +117,7 @@ class TestFixtures(IntegrationTestCase):
 			[
 				("unknown_key", "heading"),
 				("unknown_item", "tabs.email"),
-				("not_on_page", "panelSections"),
+				("unknown_item", "panelSections.details"),
 				("unknown_property", "fields.lead_name.required"),
 				("unknown_command", "page.goto"),
 			],

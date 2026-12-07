@@ -1,5 +1,20 @@
 <template>
-  <Dialog v-model:open="show" :size="'xl'" bare>
+  <FormSheet
+    v-if="isPhone"
+    v-model:open="show"
+    :title="__('New Contact')"
+    :loading="insertContact.loading"
+    @submit="createContact"
+  >
+    <FieldLayout
+      v-if="tabs.data?.length"
+      :tabs="tabs.data"
+      :data="_contact.doc"
+      doctype="Contact"
+    />
+    <ErrorMessage v-if="error" :message="__(error)" />
+  </FormSheet>
+  <Dialog v-else v-model:open="show" :size="'xl'" bare>
     <template #default>
       <div class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6">
         <div class="mb-5 flex items-center justify-between">
@@ -62,6 +77,8 @@ import { useDocument } from '@/data/document'
 import { evaluateDependsOnValue } from '@/utils'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { useTelemetry } from '@framework/ui/telemetry'
+import FormSheet from '@/components/FormSheet.vue'
+import { isPhone } from '@/composables/phone'
 import { Dialog, createResource } from 'frappe-ui'
 import { ref, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
