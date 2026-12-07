@@ -2,7 +2,7 @@ import unittest
 from importlib.util import find_spec
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import UnitTestCase
 
 # Skip tests that import erpnext when it isn't installed. CI only installs
 # ERPNext when integration code under crm/integrations/erpnext/** is touched.
@@ -12,7 +12,7 @@ ERPNEXT_INSTALLED = find_spec("erpnext") is not None
 SYNC_DOCTYPES = ("Item", "User Permission", "DocShare")
 
 
-class TestSyncHookWiring(FrappeTestCase):
+class TestSyncHookWiring(UnitTestCase):
 	def test_sync_doctypes_not_class_overridden(self):
 		from crm.hooks import override_doctype_class
 
@@ -28,7 +28,7 @@ class TestSyncHookWiring(FrappeTestCase):
 					self.assertTrue(callable(frappe.get_attr(path)), path)
 
 
-class TestFindTargetFor(FrappeTestCase):
+class TestFindTargetFor(UnitTestCase):
 	def test_returns_none_for_unknown_doctype(self):
 		from crm.integrations.erpnext.utils import find_target_for
 
@@ -41,7 +41,7 @@ class TestFindTargetFor(FrappeTestCase):
 		self.assertIsNone(find_target_for("Item", None))
 
 
-class TestItemRateFallback(FrappeTestCase):
+class TestItemRateFallback(UnitTestCase):
 	def test_item_price_takes_precedence_over_standard_rate(self):
 		from crm.integrations.erpnext import item
 
@@ -126,7 +126,7 @@ class TestItemRateFallback(FrappeTestCase):
 			frappe.db.get_single_value = original
 
 
-class TestCascadeFlag(FrappeTestCase):
+class TestCascadeFlag(UnitTestCase):
 	def test_flag_round_trip(self):
 		from crm.integrations.erpnext.utils import CASCADE_FLAG, in_cascade
 
