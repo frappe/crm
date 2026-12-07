@@ -1,9 +1,30 @@
 <template>
   <div class="flex h-full min-h-0 flex-1 flex-col">
+    <!-- empty, it pads as Attachments does, outside the feed's own padding,
+         so the empty state stays put across tabs -->
+    <div v-if="isEmpty" class="flex flex-1 flex-col pb-5">
+      <EmptyState
+        inline
+        :name="__(label)"
+        :title="emptyState.title"
+        :description="emptyState.description"
+        :icon="icon"
+      >
+        <template v-if="action?.label && !action.items" #actions>
+          <Button
+            variant="outline"
+            :label="__(action.label)"
+            iconLeft="lucide-plus"
+            @click="emit('runAction', action)"
+          />
+        </template>
+      </EmptyState>
+    </div>
     <!-- on a phone the feed keeps the page's 16px margin (the rows' own px-6 dropped);
          wider, it keeps to the Details form's column, and 13px puts the 30px icon
          gutter's centre under the tab icons (20px + 8px) -->
     <TimelineContainer
+      v-else
       class="px-4 sm:px-0 [&_.activity>div]:px-0 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl sm:[&_.activity-timeline>div]:pl-[13px] sm:[&_.activity-timeline>div]:pr-5"
     >
       <ActivityTimeline
@@ -48,24 +69,6 @@
         </template>
         <template v-for="type in plainTypes" :key="type" #[`icon-${type}`]>
           <DotIcon class="text-ink-gray-3" />
-        </template>
-        <template #empty>
-          <EmptyState
-            inline
-            :name="__(label)"
-            :title="emptyState.title"
-            :description="emptyState.description"
-            :icon="icon"
-          >
-            <template v-if="action?.label && !action.items" #actions>
-              <Button
-                variant="outline"
-                :label="__(action.label)"
-                iconLeft="lucide-plus"
-                @click="emit('runAction', action)"
-              />
-            </template>
-          </EmptyState>
         </template>
       </ActivityTimeline>
     </TimelineContainer>
@@ -122,6 +125,7 @@ const rows = computed(() => getTimelineRows(props.timelineRows))
 const rowIcons = computed(() =>
   Object.fromEntries(Object.entries(rows.value).filter(([, r]) => r.icon)),
 )
+const isEmpty = computed(() => !props.loading && !feed.value.length)
 const plainTypes = computed(() => getPlainRowTypes(feed.value, rows.value))
 
 const emptyState = computed(
