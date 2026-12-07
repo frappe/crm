@@ -1,43 +1,28 @@
 <template>
-  <BottomSheet
+  <FormSheet
     v-if="isPhone"
     v-model:open="show"
     :title="heading"
     :dismissible="doctype !== 'FCRM Note'"
+    :submitLabel="editMode ? __('Update') : __('Create')"
+    :loading="editMode ? document.save.loading : _create.loading"
+    @submit="submit"
   >
-    <div class="flex flex-col gap-4 px-4 pb-8">
-      <div v-if="document.actions?.length" class="flex justify-end gap-2">
-        <CustomActions
-          :actions="document.actions"
-          :close="() => (show = false)"
-        />
-      </div>
-      <FieldLayout
-        v-if="layout.data"
-        :tabs="layout.data"
-        :data="doc"
-        :doctype="doctype"
-        :docname="docname"
+    <div v-if="document.actions?.length" class="flex justify-end gap-2">
+      <CustomActions
+        :actions="document.actions"
+        :close="() => (show = false)"
       />
-      <ErrorMessage v-if="error" :message="__(error)" />
-      <div class="flex gap-2 pt-2">
-        <Button
-          class="flex-1"
-          size="lg"
-          :label="__('Cancel')"
-          @click="show = false"
-        />
-        <Button
-          class="flex-1"
-          size="lg"
-          variant="solid"
-          :label="editMode ? __('Update') : __('Create')"
-          :loading="editMode ? document.save.loading : _create.loading"
-          @click="submit"
-        />
-      </div>
     </div>
-  </BottomSheet>
+    <FieldLayout
+      v-if="layout.data"
+      :tabs="layout.data"
+      :data="doc"
+      :doctype="doctype"
+      :docname="docname"
+    />
+    <ErrorMessage v-if="error" :message="__(error)" />
+  </FormSheet>
   <Dialog
     v-else
     v-model:open="show"
@@ -122,9 +107,10 @@ import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { isMobileView } from '@/composables/settings'
-import { isPhone, useBackClose } from '@/composables/phone'
+import FormSheet from '@/components/FormSheet.vue'
+import { isPhone } from '@/composables/phone'
 import { setupCustomizations } from '@/utils'
-import { BottomSheet, Dialog, call, createResource, toast } from 'frappe-ui'
+import { Dialog, call, createResource, toast } from 'frappe-ui'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -136,11 +122,6 @@ const props = defineProps({
 })
 
 const show = defineModel({ type: Boolean })
-
-useBackClose(
-  () => isPhone.value && show.value,
-  () => (show.value = false),
-)
 
 const emit = defineEmits(['afterInsert', 'afterUpdate'])
 
