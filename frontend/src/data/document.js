@@ -95,8 +95,7 @@ export function useDocument(
   { checkModified = false, toastLoadErrors = true, ...resourceOverrides } = {},
 ) {
   if (typeof docname === 'number') docname = String(docname)
-  const { setupScript, scripts, hasNoScripts, hasNoPageScripts } =
-    getScript(doctype)
+  const { setupScript, scripts, hasNoScripts } = getScript(doctype)
   const meta = getMeta(doctype)
   const { trackOldFile, processPendingDeletions } = useAttachments(
     doctype,
@@ -628,7 +627,6 @@ export function useDocument(
     permissions: permissionsCache[doctype][docname || ''],
     scripts,
     hasNoScripts,
-    hasNoPageScripts,
     error,
     getControllers,
     triggerOnLoad,
