@@ -87,7 +87,7 @@ import {
 import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
 import { reloadRecordActivities } from '@/data/recordActivities'
 import { Button } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, provide } from 'vue'
 
 const props = defineProps({
   /** The record whose feed this is. */
@@ -117,6 +117,11 @@ const feed = computed(() =>
     doctype: props.doctype,
     name: props.name,
   }),
+)
+// the email row's reply and follow-ups act on this record
+provide(
+  'timelineRecord',
+  computed(() => ({ doctype: props.doctype, name: props.name })),
 )
 const rows = computed(() => getTimelineRows(props.timelineRows))
 const rowIcons = computed(() =>

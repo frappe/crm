@@ -1,6 +1,6 @@
 <!-- The side panel's quick actions: a row that drops labels, then moves actions into
-     ⋯ as the panel narrows; or a column of icons down the collapsed strip. An
-     action marked `menuOnly` is always in ⋯. -->
+     ⋯ as the panel narrows; or a column of every action's icon down the collapsed
+     strip. In the row, an action marked `menuOnly` is always in ⋯. -->
 <template>
   <TooltipProvider :hoverDelay="0" :skipDelay="500">
     <!-- nothing may shrink: the row has to overflow for the fit to be measurable -->
@@ -66,7 +66,12 @@ const props = defineProps({
 
 const emit = defineEmits(['run'])
 
-const shown = computed(() => props.actions.filter((action) => !action.menuOnly))
+// the collapsed strip has room for every action
+const shown = computed(() =>
+  props.vertical
+    ? props.actions
+    : props.actions.filter((action) => !action.menuOnly),
+)
 const row = useTemplateRef('row')
 const { labelled, visible } = useFittedActions(
   row,
@@ -78,7 +83,7 @@ const { labelled, visible } = useFittedActions(
 const overflow = computed(() =>
   [
     ...shown.value.slice(visible.value),
-    ...props.actions.filter((action) => action.menuOnly),
+    ...props.actions.filter((action) => action.menuOnly && !props.vertical),
   ].map((action) => ({
     label: __(action.label),
     icon: action.icon,

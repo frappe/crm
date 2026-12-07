@@ -6,6 +6,8 @@ import MissedCallIcon from '@/components/Icons/MissedCallIcon.vue'
 import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import OutboundCallIcon from '@/components/Icons/OutboundCallIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
+import CommentRow from '@/components/GenericRecord/timeline/CommentRow.vue'
+import EmailRow from '@/components/GenericRecord/timeline/EmailRow.vue'
 import NoteRow from '@/components/GenericRecord/timeline/NoteRow.vue'
 import RecordEventRow from '@/components/GenericRecord/timeline/RecordEventRow.vue'
 import SlaRow from '@/components/GenericRecord/timeline/SlaRow.vue'
@@ -72,6 +74,9 @@ function iconOf(Icon) {
 
 /** The CRM renderers of the timeline's row types: `{ row, icon? }` per type. */
 export const TIMELINE_ROWS = {
+  // ActivityTimeline draws the author's avatar on the axis for these two
+  email: { row: markRaw(EmailRow) },
+  comment: { row: markRaw(CommentRow) },
   call: { row: CallRow, icon: CallIcon },
   note: { row: markRaw(NoteRow), icon: iconOf(NoteIcon) },
   task: { row: markRaw(TaskRow), icon: iconOf(TaskIcon) },
