@@ -404,6 +404,39 @@ class TestMetaListDefaults(IntegrationTestCase):
 		self.assertEqual(keys(defaults), ["name", "city", "modified"])
 
 
+class TestVirtualFieldsAreNotQueryable(IntegrationTestCase):
+	"""Virtual fields have no column, so the query builder refuses to sort, filter or group by them."""
+
+	def setUp(self):
+		meta = Meta(
+			frappe.get_doc(
+				{
+					"doctype": "DocType",
+					"name": "Virtual Field Test",
+					"module": "FCRM",
+					"fields": [field("city"), field("message_count", "Int", is_virtual=1)],
+				}
+			)
+		)
+		patcher = patch("frappe.get_meta", return_value=meta)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def test_sort_fields_skip_virtual_fields(self):
+		self.assert_offers_only_city(list_view.get_sort_fields("ToDo"))
+
+	def test_filter_fields_skip_virtual_fields(self):
+		self.assert_offers_only_city(list_view.get_filter_fields("ToDo"))
+
+	def test_group_by_fields_skip_virtual_fields(self):
+		self.assert_offers_only_city(list_view.get_group_by_fields("ToDo"))
+
+	def assert_offers_only_city(self, fields):
+		fieldnames = {f["fieldname"] for f in fields}
+		self.assertIn("city", fieldnames)
+		self.assertNotIn("message_count", fieldnames)
+
+
 GET_DATA_KEYS = {
 	"data",
 	"columns",
