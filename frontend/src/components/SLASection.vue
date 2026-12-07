@@ -3,13 +3,21 @@
     <div
       class="flex min-h-9 items-center justify-between gap-3 max-sm:min-h-11"
     >
+      <!-- the time leads; the status is a filled button on the right, so it
+           never reads as the section's title -->
+      <Tooltip v-if="sla.clock" :text="sla.dueText">
+        <span
+          class="cursor-default whitespace-nowrap text-base font-medium"
+          :class="sla.tone.text"
+        >
+          {{ sla.timeText }}
+        </span>
+      </Tooltip>
       <Tooltip :text="statusTooltip" :disabled="isPhone">
-        <div class="flex -ml-2">
+        <div class="ms-auto flex">
           <DropdownSheet :options="statusOptions" :title="__('Status')">
             <template #default="{ open }">
               <Button
-                variant="ghost"
-                class="data-[state=open]:bg-surface-gray-3"
                 :label="data.communication_status"
                 :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
               >
@@ -20,14 +28,6 @@
             </template>
           </DropdownSheet>
         </div>
-      </Tooltip>
-      <Tooltip v-if="sla.clock" :text="sla.dueText">
-        <span
-          class="cursor-default whitespace-nowrap text-base font-medium"
-          :class="sla.tone.text"
-        >
-          {{ sla.timeText }}
-        </span>
       </Tooltip>
     </div>
     <SLATimeBar v-if="sla.clock" :sla="sla" />
