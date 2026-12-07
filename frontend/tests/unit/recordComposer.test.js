@@ -100,9 +100,8 @@ vi.mock('@/components/CommentBox.vue', async () => {
   }
 })
 
-const { default: RecordComposer } = await import(
-  '@/components/GenericRecord/RecordComposer.vue'
-)
+const { default: RecordComposer } =
+  await import('@/components/GenericRecord/RecordComposer.vue')
 
 // Registered globally in the app, so the components do not import it
 const Button = defineComponent({
@@ -115,7 +114,7 @@ const Button = defineComponent({
 
 let root, app, composer, sent
 
-async function mountComposer({ canEmail = true } = {}) {
+async function mountComposer({ canEmail = true, shown = true } = {}) {
   root = document.createElement('div')
   document.body.appendChild(root)
   const instance = ref(null)
@@ -128,7 +127,7 @@ async function mountComposer({ canEmail = true } = {}) {
         doctype: 'ToDo',
         title: 'Call Ada',
         canEmail,
-        shown: true,
+        shown,
         onSent: sent,
       }),
   })
@@ -182,6 +181,14 @@ describe('RecordComposer', () => {
     )
     expect(pill().textContent).toContain('Reply to Call Ada')
     expect(buttons().map((b) => b.textContent)).toContain('Add a comment')
+  })
+
+  it('hides the band off the feed tabs without dropping its layout', async () => {
+    // display:none would read 0 height and the feed's inset would jump on the next feed tab
+    await mountComposer({ shown: false })
+    const band = root.querySelector('[data-record-composer]')
+    expect(band.classList).toContain('invisible')
+    expect(band.style.display).not.toBe('none')
   })
 
   it('offers only a comment when the doctype takes no email', async () => {
