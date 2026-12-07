@@ -149,12 +149,13 @@ const COMMENTS_TAB = {
 /**
  * The record page's tabs. Details leads on a desktop, where Activity also
  * holds the comments; a phone opens Details as a sheet and keeps its Comments
- * tab. Emails only for a doctype that takes email; Tasks and Notes when the
- * user may add one (`can.task`, `can.note`), else when the timeline has
- * those rows (Activity leaves tasks out); Calls likewise, while calling is
- * on (`can.calling`); Connections only when records that open in CRM link
- * here and the side panel has no Connections section. A tab the user may
- * add to has an `action`: Attachments with `can.upload`.
+ * tab. Emails only for a doctype that takes email; Calls, Tasks and Notes
+ * when the timeline has those rows (Activity leaves tasks out), and also
+ * before it has any when the doctype's timeline holds them (its script's
+ * `activityTabs`) and the user may add one (`can.task`, `can.note`; Calls
+ * while calling is on, `can.calling`); Connections only when records that
+ * open in CRM link here and the side panel has no Connections section. A tab
+ * the user may add to has an `action`: Attachments with `can.upload`.
  */
 export function getRecordTabs({
   meta,
@@ -163,9 +164,13 @@ export function getRecordTabs({
   isPhone = false,
   hasConnectionsSection = false,
   can = {},
+  activityTabs = [],
 }) {
   const has = (type) => activities.some((row) => row.type === type)
   const canLogCall = Boolean(can.calling && can.logCall)
+  // a tab with no rows yet shows only where an added one will show up
+  const isAlwaysShown = (value, canAdd) =>
+    Boolean(canAdd) && activityTabs.includes(value)
   const details = {
     value: 'details',
     label: 'Details',
@@ -191,7 +196,7 @@ export function getRecordTabs({
       ),
     isPhone && withAction(COMMENTS_TAB, true),
     isPhone && details,
-    (has('call') || canLogCall) &&
+    (has('call') || isAlwaysShown('calls', canLogCall)) &&
       withAction(
         {
           value: 'calls',
@@ -201,7 +206,7 @@ export function getRecordTabs({
         },
         canLogCall,
       ),
-    (has('task') || can.task) &&
+    (has('task') || isAlwaysShown('tasks', can.task)) &&
       withAction(
         {
           value: 'tasks',
@@ -211,7 +216,7 @@ export function getRecordTabs({
         },
         can.task,
       ),
-    (has('note') || can.note) &&
+    (has('note') || isAlwaysShown('notes', can.note)) &&
       withAction(
         {
           value: 'notes',

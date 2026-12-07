@@ -23,6 +23,9 @@ import { getCachedResource } from 'frappe-ui'
 import { computed, markRaw } from 'vue'
 
 // Activity first; Details, not listed, ends a desktop's tabs
+// CRMLead.get_additional_activities adds these rows to the lead's timeline
+const ACTIVITY_TABS = ['calls', 'tasks', 'notes']
+
 const TAB_ORDER = [
   'activity',
   'emails',
@@ -46,6 +49,7 @@ export class CRMLead {
     this.quickActions = this.getQuickActions()
     this.tabs = [this.getEventsTab(), whatsAppTab]
     this.tabOrder = TAB_ORDER
+    this.activityTabs = ACTIVITY_TABS
     this.panelSections = [this.getNextStepSection()]
     // the next step leads a desktop's side panel; a phone's SLA row comes first
     this.panelSectionOrder = this.isPhone.value

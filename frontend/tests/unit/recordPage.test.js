@@ -140,22 +140,37 @@ describe('getRecordTabs', () => {
     expect(names(getRecordTabs({ meta: vendor }))).not.toContain('calls')
   })
 
-  it('always shows Tasks and Notes to a user who may add one, on any doctype', () => {
-    const tabs = getRecordTabs({
-      meta: vendor,
-      can: { task: true, note: true },
-    })
-    expect(names(tabs)).toEqual([
+  it('always shows Tasks and Notes where the timeline holds them, to a user who may add one', () => {
+    const activityTabs = ['calls', 'tasks', 'notes']
+    const tabs = (can) =>
+      names(getRecordTabs({ meta: vendor, can, activityTabs }))
+    expect(tabs({ task: true, note: true })).toEqual([
       'details',
       'activity',
       'tasks',
       'notes',
       'attachments',
     ])
+    expect(tabs({ task: true })).not.toContain('notes')
+  })
+
+  it('waits for rows on a doctype whose timeline does not hold them', () => {
+    const can = { task: true, note: true, calling: true, logCall: true }
+    expect(names(getRecordTabs({ meta: vendor, can }))).toEqual([
+      'details',
+      'activity',
+      'attachments',
+    ])
+    const activities = [{ type: 'task' }]
+    const tasks = getRecordTabs({ meta: vendor, can, activities }).find(
+      (tab) => tab.value === 'tasks',
+    )
+    expect(tasks.action).toMatchObject({ key: 'task' })
   })
 
   it('always shows Calls while calling is on and the user may log a call', () => {
-    const calls = (can) => names(getRecordTabs({ meta: vendor, can }))
+    const calls = (can) =>
+      names(getRecordTabs({ meta: vendor, can, activityTabs: ['calls'] }))
     expect(calls({ calling: true, logCall: true })).toContain('calls')
     expect(calls({ calling: false, logCall: true })).not.toContain('calls')
     expect(calls({ calling: true, logCall: false })).not.toContain('calls')
@@ -164,9 +179,10 @@ describe('getRecordTabs', () => {
   it("gives a tab the user may add to its action, by a quick action's key", () => {
     const meta = { email_append_to: 1 }
     const can = { task: true, note: true, calling: true, logCall: true }
+    const activityTabs = ['calls', 'tasks', 'notes']
     const actions = (options) =>
       Object.fromEntries(
-        getRecordTabs({ meta, can, ...options })
+        getRecordTabs({ meta, can, activityTabs, ...options })
           .filter((tab) => tab.action)
           .map((tab) => [tab.value, [tab.action.key, tab.action.label]]),
       )
@@ -236,7 +252,12 @@ describe('addActivityMenu', () => {
   ]
   const activityMenu = (options) => {
     const tabs = [
-      ...getRecordTabs({ meta: { email_append_to: 1 }, can, ...options }),
+      ...getRecordTabs({
+        meta: { email_append_to: 1 },
+        can,
+        activityTabs: ['calls', 'tasks', 'notes'],
+        ...options,
+      }),
       ...scriptTabs,
     ]
     return addActivityMenu(tabs, options).find(

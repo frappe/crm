@@ -80,6 +80,7 @@ function rendered(controller) {
     'quickActions',
     'tabs',
     'tabOrder',
+    'activityTabs',
     'panelSections',
     'panelSectionOrder',
   ]) {
@@ -230,6 +231,10 @@ describe('CRM Lead record script', () => {
     const context = rendered(record())
     expect(context.tabOrder[0]).toBe('activity')
     expect(context.tabs.map((tab) => tab.name)).toEqual(['Events', 'WhatsApp'])
+  })
+
+  it('shows its Calls, Tasks and Notes tabs before they have rows', () => {
+    expect(rendered(record()).activityTabs).toEqual(['calls', 'tasks', 'notes'])
   })
 
   it("puts Schedule event at the end of the Events tab's bar", () => {

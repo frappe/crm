@@ -541,6 +541,7 @@ const tabs = computed(() => {
     isPhone: isPhone.value,
     hasConnectionsSection: hasConnectionsSection.value,
     can: canAdd.value,
+    activityTabs: document.activityTabs,
   }).map((tab) => ({ ...tab, name: tab.label }))
   // a phone has no side panel: its linkedList sections, and its sections
   // with a component that are not glance rows, are tabs
@@ -560,6 +561,10 @@ const tabs = computed(() => {
     count: getTabCount(tab),
   }))
 })
+
+// New task and New note join the quick actions where their tab can add one
+const hasTabAction = (value) =>
+  tabs.value.some((tab) => tab.value === value && tab.action)
 
 // the open tab, whose action ends the tab bar
 const openTab = computed(() =>
@@ -790,8 +795,8 @@ const quickActions = computed(() =>
       canEmail: hasEmail(meta.value),
       canAttach: !lockReason.value,
       canPrint: Boolean(permissions.data?.permissions?.print),
-      canTask: canAdd.value.task,
-      canNote: canAdd.value.note,
+      canTask: hasTabAction('tasks'),
+      canNote: hasTabAction('notes'),
     }),
     document.quickActions,
   ),
