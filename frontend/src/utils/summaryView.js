@@ -255,7 +255,8 @@ export function getSentence(setup, fields = []) {
     __('Count'),
     ...(setup.values || []).map((value) => getValueLabel(value, fields)),
   ]
-  const shown = values.length > 2 ? values.join(', ') : values.join(__(' and '))
+  const shown =
+    values.length === 2 ? __('{0} and {1}', values) : values.join(', ')
   const [group = {}] = setup.group_by || []
   const field = getGroupField(fields, group.fieldname)
   return __('{0} by {1}', [shown, getGroupLabel(field, group.date_unit)])
