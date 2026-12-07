@@ -2,6 +2,7 @@
   <FileUploadDialog
     v-if="show && (defaults.data || defaults.error)"
     v-model:open="show"
+    :title="__('Attach files')"
     :attachTo="attachTo"
     :isPrivate="!defaults.data?.make_attachments_public"
     multiple

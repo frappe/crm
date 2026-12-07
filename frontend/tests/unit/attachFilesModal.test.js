@@ -54,6 +54,7 @@ async function mountModal({ open = true } = {}) {
         }),
     }),
   )
+  app.config.globalProperties.__ = globalThis.__
   app.mount(root)
   mounted.push(() => {
     app.unmount()
@@ -124,6 +125,11 @@ describe('AttachFilesModal', () => {
     state.call.data = { ...serverDefaults, make_attachments_public: false }
     await mountModal()
     expect(state.dialogProps.isPrivate).toBe(true)
+  })
+
+  it('titles the phone sheet', async () => {
+    await mountModal()
+    expect(state.dialogProps.title).toBe('Attach files')
   })
 
   it('attaches every file to the record', async () => {
