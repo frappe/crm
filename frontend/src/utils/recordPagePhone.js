@@ -61,7 +61,7 @@ export const GLANCE_ROWS = 2
  * Where a phone shows the side panel's sections with a `component`: the first
  * GLANCE_ROWS that set `phone: 'glance'` as `glances`, rows under the record's
  * card; the rest as `tabs`, script tabs named by their title or label and
- * marked `panelSection`.
+ * marked `panelSection`, with the section's `action` (the tab's +) and `count`.
  */
 export function splitPhoneSections(sections = []) {
   const withComponent = sections.filter((section) => section.component)
@@ -75,6 +75,8 @@ export function splitPhoneSections(sections = []) {
       value: section.name,
       icon: section.icon,
       component: section.component,
+      action: section.action,
+      count: section.count,
       panelSection: true,
       props: { section, ...section.props },
     }))

@@ -30,7 +30,6 @@ const V16_HELPERS = new Set([
   'throwError',
 ])
 const fileScriptModules = import.meta.glob('../doctypes/*/*.{js,ts}')
-// reactive, so hasNoPageScripts updates once a bundled file is loaded
 const fileScriptCache = shallowReactive({})
 // the bundled file each CRM Form Script view runs, as desk v2 names them
 const FILE_NAMES = { Form: 'record', List: 'list' }
@@ -125,17 +124,6 @@ export function getScript(doctype, view = 'Form') {
       Array.isArray(scripts.data) &&
       !scripts.data.length,
   )
-
-  // a page that waits only for page scripts: old-format scripts draw late, as before
-  const hasNoPageScripts = computed(() => {
-    if (!Array.isArray(scripts.data)) return false
-    const key = `${doctype}:${view}`
-    const hasFileScript = Boolean(
-      getFileScriptLoader(fileScriptModules, doctype, view),
-    )
-    if (hasFileScript && !(key in fileScriptCache)) return false
-    return !hasPageScript(fileScriptCache[key], scripts.data)
-  })
 
   async function setupScript(document, helpers = {}) {
     const [fileModule] = await Promise.all([
@@ -498,16 +486,7 @@ export function getScript(doctype, view = 'Form') {
   return {
     scripts,
     hasNoScripts,
-    hasNoPageScripts,
     setupScript,
     setupFormController,
   }
-}
-
-/** Whether a bundled module or one of the CRM Form Script rows is a page script. */
-export function hasPageScript(fileModule, rows) {
-  return (
-    isPageScriptModule(fileModule) ||
-    rows.some((row) => isPageScriptSource(row?.script))
-  )
 }

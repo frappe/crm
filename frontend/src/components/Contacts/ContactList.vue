@@ -1,4 +1,4 @@
-<!-- Contact rows that never change height: avatar, name, a Primary badge where the link has one, and role (52px with a role, 40px without). A click opens the contact's card under the row, over the panel; one card at a time. ⋯ (on hover, and while the card is open) opens, sets as primary or removes the contact. -->
+<!-- Contact rows that never change height: avatar, name, a Primary badge where the link has one, and role (52px with a role, 40px without). A click opens the contact's card under the row, over the panel; one card at a time. ⋯ (on hover, and while the card is open) opens, sets as primary, emails or removes the contact. -->
 <template>
   <div class="flex flex-col gap-1">
     <div
@@ -130,6 +130,15 @@ function getMenu(contact) {
         label: __('Set as primary contact'),
         icon: 'lucide-star',
         onClick: () => emit('setPrimary', contact.name),
+      },
+    props.canEmail &&
+      contact.email && {
+        label: __('Send email'),
+        icon: 'lucide-mail',
+        onClick: () => {
+          close()
+          emit('email', contact.email)
+        },
       },
     props.removeLabel && {
       label: props.removeLabel,

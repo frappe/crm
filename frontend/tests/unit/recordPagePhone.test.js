@@ -163,6 +163,14 @@ describe('splitPhoneSections', () => {
     })
     expect(tab.props).toEqual({ section: score, max: 5 })
   })
+
+  it("gives a section's tab its + and its count", () => {
+    const action = { label: 'Add contact', run: () => {} }
+    const [tab] = splitPhoneSections([
+      { name: 'contacts', component, action, count: 3 },
+    ]).tabs
+    expect(tab).toMatchObject({ action, count: 3 })
+  })
 })
 
 describe('getSwipeStep', () => {

@@ -28,7 +28,13 @@ vi.mock('@/stores/global', () => ({ globalStore: () => ({ makeCall }) }))
 const STATUS_TYPES = { New: 'Open', Lost: 'Lost' }
 vi.mock('@/stores/statuses', () => ({
   statusesStore: () => ({
-    getLeadStatus: (name) => ({ name, type: STATUS_TYPES[name] }),
+    leadStatuses: {
+      list: { promise: Promise.resolve() },
+      data: Object.entries(STATUS_TYPES).map(([name, type]) => ({
+        name,
+        type,
+      })),
+    },
   }),
 }))
 vi.mock('@/utils', () => ({ openWebsite: vi.fn() }))

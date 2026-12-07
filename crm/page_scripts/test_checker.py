@@ -202,25 +202,23 @@ export default { header: { a: { label, run: someFunction } }, tabs: makeTabs() }
 
 class TestTabNames(IntegrationTestCase):
 	def test_unknown_and_phone_only_tabs_are_refused_with_the_desktop_tabs(self):
-		script = (
-			"export default { beforeSave(page) { page.tabs.activate('details'); page.tabs.activate('dta') } }"
-		)
+		script = "export default { beforeSave(page) { page.tabs.activate('comments'); page.tabs.activate('dta') } }"
 		problems = check(script).problems
 		self.assertEqual([(p["code"], p["level"]) for p in problems], [("unknown_tab", "error")] * 2)
-		self.assertIn("'details' is a tab on a phone only", problems[0]["message"])
+		self.assertIn("'comments' is a tab on a phone only", problems[0]["message"])
 		self.assertIn("No tab 'dta' on the CRM Deal page", problems[1]["message"])
 		for problem in problems:
-			self.assertIn("Tabs: activity, emails, comments, data,", problem["message"])
-			self.assertIn("data", problem["known"])
-			self.assertNotIn("details", problem["known"])
+			self.assertIn("Tabs: details, activity, emails,", problem["message"])
+			self.assertIn("details", problem["known"])
+			self.assertNotIn("comments", problem["known"])
 
 	def test_desktop_script_and_phone_guarded_tabs_pass(self):
 		script = """export default {
   tabs: { mine: { label: 'Mine', render: (h) => h('div') } },
   beforeSave(page) {
-    page.tabs.activate('data'); page.tabs.activate('mine'); page.tabs.activate(page.state.tab)
-    if (page.isPhone) page.tabs.activate('details')
-    page.tabs.activate(page.isPhone ? 'details' : 'data')
+    page.tabs.activate('details'); page.tabs.activate('mine'); page.tabs.activate(page.state.tab)
+    if (page.isPhone) page.tabs.activate('comments')
+    page.tabs.activate(page.isPhone ? 'comments' : 'details')
   },
 }"""
 		self.assertEqual(check(script).problems, [])

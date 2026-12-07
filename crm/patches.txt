@@ -61,3 +61,4 @@ crm.patches.v1_0.update_whatsapp_sales_role_access
 crm.patches.v1_0.keep_whatsapp_chats_on_one_record
 crm.patches.v1_0.add_customize_sidebar_menu_item
 crm.patches.v1_0.keep_communication_status_settings
+crm.patches.v1_0.set_deal_organization_logo
