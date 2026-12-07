@@ -62,6 +62,7 @@
         :getScriptProps="getScriptProps"
         @created="onRefresh()"
         @action="runQuickAction"
+        @run="runTabAction"
       />
     </PullToRefresh>
     <DiscardSaveBar
@@ -73,6 +74,7 @@
     />
     <QuickActionsPhone
       v-else
+      ref="quickActionsBar"
       :doctype="doctype"
       :name="name"
       :title="title"
@@ -118,10 +120,9 @@ import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhon
 import RecordPeoplePhone from '@/components/GenericRecord/phone/RecordPeoplePhone.vue'
 import RecordTabsPhone from '@/components/GenericRecord/phone/RecordTabsPhone.vue'
 import PrimaryAction from '@/components/GenericRecord/PrimaryAction.vue'
-import { useDoctypeModal } from '@/composables/doctypeModal'
-import { hasCreatePermission } from '@/data/permission'
+import { openActivityForm } from '@/data/recordActivities'
 import { getWritableChanges } from '@/utils/recordPage'
-import { canCreateRecord, getQuickActions } from '@/utils/recordPagePhone'
+import { getQuickActions } from '@/utils/recordPagePhone'
 import {
   addScriptQuickActions,
   runScriptQuickAction,
@@ -179,21 +180,18 @@ const activeTab = defineModel('activeTab', {
 })
 
 const detailsOpen = ref(false)
-const { showModal } = useDoctypeModal()
 const composer = ref(null)
+const quickActionsBar = ref(null)
 
-// Notes and Tasks are on where the doctype's timeline shows them, for a user
-// who may edit the record and create the note or task
-const canAddActivity = (tab, doctype) =>
-  props.tabs.some((row) => row.value === tab) &&
-  props.lockReason !== 'read-only' &&
-  canCreateRecord(hasCreatePermission(doctype))
+// Note and Task where their tab can add one (getRecordTabs)
+const hasTabAction = (value) =>
+  props.tabs.some((tab) => tab.value === value && tab.action)
 const quickActions = computed(() =>
   addScriptQuickActions(
     getQuickActions({
       canEmail: props.canEmail,
-      canNote: canAddActivity('notes', 'FCRM Note'),
-      canTask: canAddActivity('tasks', 'CRM Task'),
+      canNote: hasTabAction('notes'),
+      canTask: hasTabAction('tasks'),
       canAttach: !props.lockReason,
     }),
     document.quickActions,
@@ -216,23 +214,17 @@ provide(
 
 function runQuickAction(key) {
   if (runScriptQuickAction(document.quickActions, key)) return
+  if (openActivityForm(key, props.doctype, props.name)) return
   if (key === 'details') detailsOpen.value = true
-  else if (key === 'note') openActivityForm('FCRM Note', 'Note')
-  else if (key === 'task') openActivityForm('CRM Task', 'Task')
+  // the foot bar's Attach picks a file on the phone
+  else if (key === 'attach') quickActionsBar.value?.attach()
   else composer.value.open(key)
 }
 
-// CRM's own Note and Task forms, linked to this record
-function openActivityForm(doctype, title) {
-  showModal({
-    doctype,
-    title,
-    defaults: {
-      reference_doctype: props.doctype,
-      reference_docname: props.name,
-    },
-    callbacks: { afterInsert: () => props.timeline.reload() },
-  })
+// a script tab's action runs itself; a built-in one is a quick action's key
+function runTabAction(action) {
+  if (typeof action.run === 'function') action.run()
+  else runQuickAction(action.key)
 }
 
 function save() {

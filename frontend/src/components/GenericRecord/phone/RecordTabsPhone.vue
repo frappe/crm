@@ -1,12 +1,12 @@
-<!-- A phone record's tabs: a scrolling row with icon, label and count, and content that a sideways swipe moves through. -->
+<!-- A phone record's tabs: a scrolling row with icon, label and count, the open tab's + at its end, and content that a sideways swipe moves through. -->
 <template>
   <div class="flex flex-1 flex-col">
     <div
-      class="sticky top-0 z-10 border-y border-outline-gray-1 bg-surface-base"
+      class="sticky top-0 z-10 flex items-center border-y border-outline-gray-1 bg-surface-base"
     >
       <div
         ref="tabRow"
-        class="flex gap-5 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,black_85%,transparent)] [scrollbar-width:none]"
+        class="flex min-w-0 flex-1 gap-5 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,black_85%,transparent)] [scrollbar-width:none]"
         role="tablist"
       >
         <button
@@ -49,6 +49,19 @@
         </button>
         <span class="w-8 shrink-0" aria-hidden="true" />
       </div>
+      <div class="flex shrink-0 items-center pe-2 empty:hidden">
+        <RecordTabAction
+          :tab="current"
+          :name="name"
+          :linkedList="
+            current.linkedList
+              ? getScriptProps(current, 'tab').linkedList
+              : null
+          "
+          @run="(action) => emit('run', action)"
+          @linked="emit('created')"
+        />
+      </div>
     </div>
     <div
       class="flex flex-1 flex-col overflow-x-clip [touch-action:pan-y]"
@@ -69,7 +82,6 @@
           <LinkedListPhone
             v-if="current.linkedList"
             v-bind="getScriptProps(current, 'tab')"
-            @linked="emit('created')"
           />
           <!-- a side panel section's component expects the panel's padding -->
           <div
@@ -119,6 +131,7 @@
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConnectionsPhone from '@/components/GenericRecord/phone/ConnectionsPhone.vue'
 import LinkedListPhone from '@/components/GenericRecord/phone/LinkedListPhone.vue'
+import RecordTabAction from '@/components/GenericRecord/RecordTabAction.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
 import { getSwipeStep } from '@/utils/recordPagePhone'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -138,7 +151,7 @@ const props = defineProps({
   getScriptProps: { type: Function, required: true },
 })
 
-const emit = defineEmits(['created', 'action'])
+const emit = defineEmits(['created', 'action', 'run'])
 
 // tabs stay out of history: Back leaves the record, it does not step through tabs
 const activeTab = defineModel('activeTab', {
