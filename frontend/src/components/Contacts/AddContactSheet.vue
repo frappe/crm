@@ -4,6 +4,7 @@
     v-model:open="open"
     doctype="Contact"
     :groups="groups"
+    :filters="filters"
     :sheetTitle="__('Add contact')"
     canCreate
     :createLabel="__('Create new contact')"
@@ -30,6 +31,8 @@ import { Avatar } from 'frappe-ui'
 defineProps({
   /** SheetPicker's sections, such as dealContactGroups. */
   groups: { type: Array, default: null },
+  /** Filters on top of the groups', such as contacts to leave out. */
+  filters: { type: Object, default: () => ({}) },
 })
 
 const emit = defineEmits(['pick', 'create'])

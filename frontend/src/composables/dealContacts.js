@@ -64,13 +64,24 @@ export function useDealContacts(dealId) {
     if (set) toast.success(__('Primary Contact Set'))
   }
 
-  // the contact form, with `firstName` and the deal's organization filled in;
-  // the new contact joins the deal
-  function create(firstName, organization) {
+  // the contact form, with the typed name and the deal's organization filled
+  // in; the new contact joins the deal
+  function create(fullName, organization) {
+    const [firstName, ...lastName] = (fullName || '').trim().split(/\s+/)
     showComponentDialog(ContactModal, {
-      contact: { first_name: firstName, company_name: organization },
+      contact: {
+        first_name: firstName,
+        last_name: lastName.join(' '),
+        company_name: organization,
+      },
       options: { redirect: false, afterInsert: (doc) => add(doc.name) },
     })
+  }
+
+  // the picker's filters: contacts already on the deal are left out
+  function getPickerFilters() {
+    const names = (contacts.data || []).map((row) => row.name)
+    return names.length ? { name: ['not in', names] } : {}
   }
 
   // a change the user backed out of resolves to nothing, and reloads nothing
@@ -86,5 +97,5 @@ export function useDealContacts(dealId) {
     return result
   }
 
-  return { contacts, reload, add, remove, setPrimary, create }
+  return { contacts, reload, add, remove, setPrimary, create, getPickerFilters }
 }

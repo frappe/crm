@@ -25,7 +25,11 @@ const callEnabled = ref(true)
 vi.mock('@/composables/telephony', () => ({ callEnabled }))
 const canViewQuotations = ref(false)
 vi.mock('@/composables/erpnext', () => ({ canViewQuotations }))
-const dealContacts = { add: vi.fn(), create: vi.fn() }
+const dealContacts = {
+  add: vi.fn(),
+  create: vi.fn(),
+  getPickerFilters: () => ({ name: ['not in', ['C1']] }),
+}
 vi.mock('@/composables/dealContacts', () => ({
   useDealContacts: () => dealContacts,
 }))
@@ -220,6 +224,7 @@ describe('CRM Deal record script', () => {
       'Contacts at Acme',
       'Other contacts',
     ])
+    expect(props.filters).toEqual({ name: ['not in', ['C1']] })
 
     props.onPick('C9')
     expect(dealContacts.add).toHaveBeenCalledWith('C9')

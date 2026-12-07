@@ -25,6 +25,7 @@
           value=""
           doctype="Contact"
           :groups="dealContactGroups(doc.organization)"
+          :filters="getPickerFilters()"
           :onCreate="
             (value, close) => {
               close()
@@ -88,9 +89,8 @@ const props = defineProps({
 // the page's email composer, opened to a contact's address
 const writeRecordEmail = inject('writeRecordEmail', null)
 
-const { contacts, reload, add, remove, setPrimary, create } = useDealContacts(
-  props.docname,
-)
+const { contacts, reload, add, remove, setPrimary, create, getPickerFilters } =
+  useDealContacts(props.docname)
 const rows = computed(() => contacts.data || [])
 const open = ref(true)
 </script>

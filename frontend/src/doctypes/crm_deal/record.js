@@ -77,11 +77,12 @@ export class CRMDeal extends SalesRecord {
 
   addContact() {
     const { organization, name } = this.doc
-    const { add, create } = useDealContacts(name)
+    const { add, create, getPickerFilters } = useDealContacts(name)
     showComponentDialog(AddContactSheet, {
       groups: dealContactGroups(organization),
+      filters: getPickerFilters(),
       onPick: add,
-      onCreate: (firstName) => create(firstName, organization),
+      onCreate: (fullName) => create(fullName, organization),
     })
   }
 
