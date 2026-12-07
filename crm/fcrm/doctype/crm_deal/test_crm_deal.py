@@ -647,6 +647,37 @@ class TestCRMDeal(IntegrationTestCase):
 		deal.reload()
 		self.assertEqual(deal.contacts[0].is_primary, 1)
 
+	def test_deal_takes_its_organizations_logo(self):
+		organization = frappe.get_doc(
+			{
+				"doctype": "CRM Organization",
+				"organization_name": "Logo Org",
+				"organization_logo": "/files/logo.png",
+			}
+		).insert()
+		deal = create_test_deal(organization=organization.name)
+		self.assertEqual(deal.organization_logo, "/files/logo.png")
+
+		enriched = create_test_deal(organization=organization.name, organization_logo="/files/enriched.png")
+		self.assertEqual(enriched.organization_logo, "/files/enriched.png")
+
+	def test_patch_gives_deals_their_organizations_logo(self):
+		from crm.patches.v1_0.set_deal_organization_logo import execute
+
+		organization = frappe.get_doc(
+			{"doctype": "CRM Organization", "organization_name": "Patch Logo Org"}
+		).insert()
+		deal = create_test_deal(organization=organization.name)
+		enriched = create_test_deal(organization=organization.name, organization_logo="/files/enriched.png")
+		organization.db_set("organization_logo", "/files/logo.png")
+
+		execute()
+
+		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "organization_logo"), "/files/logo.png")
+		self.assertEqual(
+			frappe.db.get_value("CRM Deal", enriched.name, "organization_logo"), "/files/enriched.png"
+		)
+
 	def test_negative_currency_fields_rejected(self):
 		"""Test that Currency fields reject negative values"""
 		for fieldname in ("annual_revenue", "deal_value", "expected_deal_value", "total", "net_total"):
