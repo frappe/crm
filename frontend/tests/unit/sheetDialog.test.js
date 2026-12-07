@@ -41,8 +41,9 @@ vi.mock('@/composables/phone', async () => {
 vi.mock('@/utils/spriteIcon', () => ({ spriteIcon: () => null }))
 
 const { default: SheetDialog } = await import('@/components/SheetDialog.vue')
-const { Dialogs, createDialog, getSheetActions } =
-  await import('@/utils/dialogs')
+const { Dialogs, createDialog, getSheetActions } = await import(
+  '@/utils/dialogs'
+)
 
 let app, root
 
