@@ -16,7 +16,16 @@
       </div>
       <AttachmentArea :attachments="files.data" @reload="files.reload()" />
     </template>
-    <EmptyState v-else-if="!files.loading" v-bind="emptyState" />
+    <EmptyState v-else-if="!files.loading" v-bind="emptyState">
+      <template v-if="action" #actions>
+        <Button
+          variant="outline"
+          :label="__(action.label)"
+          iconLeft="lucide-plus"
+          @click="emit('runAction', action)"
+        />
+      </template>
+    </EmptyState>
   </div>
 </template>
 
@@ -24,12 +33,16 @@
 import AttachmentArea from '@/components/Activities/AttachmentArea.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { isPhone } from '@/composables/phone'
-import { createListResource } from 'frappe-ui'
+import { Button, createListResource } from 'frappe-ui'
 
 const props = defineProps({
   doctype: { type: String, required: true },
   docname: { type: String, required: true },
+  /** The tab's action, Upload, which its empty state offers. */
+  action: { type: Object, default: null },
 })
+
+const emit = defineEmits(['runAction'])
 
 const emptyState = {
   inline: true,

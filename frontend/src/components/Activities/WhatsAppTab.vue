@@ -79,7 +79,7 @@
       :dismiss-reply-label="__('Dismiss reply')"
       @send="onSent"
     >
-      <template v-if="templateButton" #leading-actions>
+      <template #leading-actions>
         <Button
           variant="ghost"
           :tooltip="__('Send Template')"
@@ -105,11 +105,7 @@ import EmailTemplateIcon from '@/components/Icons/EmailTemplateIcon.vue'
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import WhatsAppTemplateSelectorModal from '@/components/Modals/WhatsAppTemplateSelectorModal.vue'
-import {
-  focusWhatsAppMessage,
-  showWhatsAppTemplates as showTemplates,
-  whatsappEnabled,
-} from '@/composables/whatsapp'
+import { focusWhatsAppMessage, whatsappEnabled } from '@/composables/whatsapp'
 import { MessageInput, MessageList, useMessages } from '@whatsapp/ui'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { Avatar, Button, toast } from 'frappe-ui'
@@ -121,13 +117,12 @@ const props = defineProps({
   doc: { type: Object, default: null },
   /** The tab it fills, as a page gives a script tab's component. */
   tab: { type: Object, default: null },
-  /** A Send template button in the message box, for a page with no tab action. */
-  templateButton: { type: Boolean, default: true },
 })
 
 const { capture } = useTelemetry()
 const threadEl = ref(null)
 const messageInput = ref(null)
+const showTemplates = ref(false)
 const hasMobileNumber = computed(() => Boolean(props.doc?.mobile_no))
 
 const references = computed(() => {

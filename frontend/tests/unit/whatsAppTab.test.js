@@ -5,7 +5,6 @@ vi.mock('@/composables/whatsapp', async () => {
   const { ref } = await import('vue')
   Object.assign(whatsapp, {
     whatsappEnabled: ref(true),
-    showWhatsAppTemplates: ref(false),
     focusWhatsAppMessage: ref(false),
   })
   return whatsapp
@@ -22,16 +21,14 @@ const { getWhatsAppTab } = await import('@/components/Activities/whatsAppTab')
 describe('getWhatsAppTab', () => {
   const router = { replace: vi.fn() }
 
-  it('sends a template from its +, with no template button in the box', () => {
+  it('leaves templates to the message box: no tab action', () => {
     const tab = getWhatsAppTab(router)
-    expect(tab.props).toEqual({ templateButton: false })
-    expect(tab.action.label).toBe('Send template')
-    tab.action.run()
-    expect(whatsapp.showWhatsAppTemplates.value).toBe(true)
+    expect(tab.action).toBeUndefined()
+    expect(tab.props).toBeUndefined()
   })
 
   it("opens the tab at its message box from Activity's New menu", () => {
-    const { menuItem } = getWhatsAppTab(router).action
+    const { menuItem } = getWhatsAppTab(router)
     expect(menuItem.label).toBe('WhatsApp message')
     menuItem.run()
     expect(whatsapp.focusWhatsAppMessage.value).toBe(true)
