@@ -1,23 +1,29 @@
-<!-- A copy of @framework/ui's RecordCommentItem until CRM's frappe ships it: CommentItem whose author can edit or delete it from a ⋯ menu. Emits `changed` after a save or a delete. -->
+<!-- A copy of @framework/ui's RecordCommentItem until CRM's frappe ships it: CommentItem whose author can edit or delete it from a ⋯ menu or a right-click. Emits `changed` after a save or a delete. -->
 <template>
-  <CommentItem
-    :comment="comment"
-    :editable="editing"
-    @save="save"
-    @discard="editing = false"
-  >
-    <template v-if="isAuthor" #actions>
-      <DropdownSheet :options="actions" :title="__('Comment')" align="end">
-        <Button
-          variant="ghost"
-          icon="lucide-ellipsis"
-          :label="__('Comment actions')"
-          :loading="busy"
-          data-comment-actions
-        />
-      </DropdownSheet>
-    </template>
-  </CommentItem>
+  <ActionContextMenu :groups="editing ? [] : groups">
+    <CommentItem
+      :comment="comment"
+      :editable="editing"
+      @save="save"
+      @discard="editing = false"
+    >
+      <template v-if="isAuthor" #actions>
+        <DropdownSheet
+          :options="menuOptions(groups)"
+          :title="__('Comment')"
+          align="end"
+        >
+          <Button
+            variant="ghost"
+            icon="lucide-ellipsis"
+            :label="__('Comment actions')"
+            :loading="busy"
+            data-comment-actions
+          />
+        </DropdownSheet>
+      </template>
+    </CommentItem>
+  </ActionContextMenu>
 </template>
 
 <script setup>
@@ -26,6 +32,8 @@ import { createDialog } from '@/utils/dialogs'
 import { CommentItem } from '@framework/ui/components/ActivityTimeline'
 import { Button, call, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
+import ActionContextMenu from './ActionContextMenu.vue'
+import { menuOptions } from './rowMenu'
 
 const props = defineProps({
   comment: { type: Object, required: true },
@@ -44,14 +52,27 @@ const isAuthor = computed(() => {
   return [author?.email, author?.name].includes(props.user)
 })
 
-const actions = [
-  {
-    label: __('Edit'),
-    icon: 'lucide-pencil',
-    onClick: () => (editing.value = true),
-  },
-  { label: __('Delete'), icon: 'lucide-trash-2', onClick: confirmDelete },
-]
+const groups = computed(() =>
+  isAuthor.value
+    ? [
+        {
+          items: [
+            {
+              label: __('Edit'),
+              icon: 'lucide-pencil',
+              onClick: () => (editing.value = true),
+            },
+            {
+              label: __('Delete'),
+              icon: 'lucide-trash-2',
+              theme: 'red',
+              onClick: confirmDelete,
+            },
+          ],
+        },
+      ]
+    : [],
+)
 
 async function save(content) {
   const saved = await run(

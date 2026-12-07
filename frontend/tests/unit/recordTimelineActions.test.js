@@ -13,6 +13,13 @@ vi.mock('frappe-ui', async () => {
   return {
     call,
     toast: { error: vi.fn() },
+    // the right-click menu: tests/unit/recordTimelineContextMenu.test.js
+    ContextMenu: defineComponent({
+      setup:
+        (_, { slots }) =>
+        () =>
+          slots.default?.(),
+    }),
     Button: defineComponent({
       setup:
         (_, { attrs }) =>

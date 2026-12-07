@@ -5,35 +5,19 @@
     :doctype="record.doctype"
     :name="record.name"
     :user="getUser().email"
-  >
-    <template v-if="!activity.pending" #actions>
-      <DropdownSheet
-        :options="scheduled ? scheduledActions : emailActions"
-        :title="scheduled ? __('Scheduled email') : __('Email actions')"
-        align="end"
-      >
-        <Button
-          variant="ghost"
-          icon="lucide-ellipsis"
-          :label="
-            scheduled ? __('Scheduled email actions') : __('Email actions')
-          "
-          :loading="busy"
-        />
-      </DropdownSheet>
-    </template>
-  </RecordEmailItem>
+    :menu="activity.pending ? [] : scheduled ? scheduledActions : emailActions"
+    :busy="busy"
+  />
 </template>
 
 <script setup>
-import DropdownSheet from '@/components/DropdownSheet.vue'
 import RecordEmailItem from '@/components/GenericRecord/timeline/RecordEmailItem.vue'
 import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
 import { usersStore } from '@/stores/users'
 import { createDialog } from '@/utils/dialogs'
 import { followUpPresets } from '@/utils/task'
 import { hasEmailDraft, openEmail } from '@framework/ui/components/Composer'
-import { Button, call, dayjsLocal, toast } from 'frappe-ui'
+import { call, dayjsLocal, toast } from 'frappe-ui'
 import { computed, inject, ref } from 'vue'
 
 const props = defineProps({
@@ -53,17 +37,15 @@ const busy = ref(false)
 
 const emailActions = computed(() => [
   {
-    group: __('Follow up in'),
-    options: followUpPresets().map((preset) => ({
+    label: __('Follow up in'),
+    items: followUpPresets().map((preset) => ({
       label: preset.label,
       icon: 'lucide-calendar-clock',
       onClick: () => followUp(preset.date),
     })),
   },
   {
-    group: __('More'),
-    hideLabel: true,
-    options: [
+    items: [
       {
         label: __('Follow up with more options…'),
         icon: 'lucide-list-plus',
@@ -98,13 +80,17 @@ async function followUp(dueDate) {
 }
 
 const scheduledActions = [
-  { label: __('Send now'), icon: 'lucide-send', onClick: sendNow },
-  { label: __('Edit'), icon: 'lucide-pencil', onClick: edit },
   {
-    label: __('Delete'),
-    icon: 'lucide-trash-2',
-    theme: 'red',
-    onClick: deleteScheduled,
+    items: [
+      { label: __('Send now'), icon: 'lucide-send', onClick: sendNow },
+      { label: __('Edit'), icon: 'lucide-pencil', onClick: edit },
+      {
+        label: __('Delete'),
+        icon: 'lucide-trash-2',
+        theme: 'red',
+        onClick: deleteScheduled,
+      },
+    ],
   },
 ]
 
