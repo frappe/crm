@@ -56,7 +56,7 @@ const routes = [
     name: 'Leads',
     component: () => import('@/pages/Leads.vue'),
   },
-  // CRM Lead's record page is the generic one; the route keeps its name and path
+  // the Lead and Deal record pages are the generic one; the routes keep their names and paths
   {
     path: '/leads/:leadId',
     name: 'Lead',
@@ -72,8 +72,8 @@ const routes = [
   {
     path: '/deals/:dealId',
     name: 'Deal',
-    component: () => import(`@/pages/${handleMobileView('Deal')}.vue`),
-    props: true,
+    component: () => import('@/pages/GenericRecord.vue'),
+    props: (route) => ({ doctype: 'CRM Deal', name: route.params.dealId }),
   },
   {
     alias: '/notes',
@@ -191,10 +191,6 @@ const routes = [
 ]
 
 setPageRoutes(routes)
-
-const handleMobileView = (componentName) => {
-  return isMobileView() ? `Mobile${componentName}` : componentName
-}
 
 async function mobileHomeRoute() {
   const { views, getDefaultView } = viewsStore()
@@ -354,9 +350,6 @@ router.beforeEach(async (to, from, routerNext) => {
     window.location.href = '/login?redirect-to=/crm'
   } else if (to.matched.length === 0) {
     next({ name: 'Invalid Page' })
-  } else if (to.name === 'Deal' && !to.hash) {
-    const activeTab = localStorage.getItem('lastDealTab') || 'activity'
-    next({ ...to, hash: '#' + activeTab })
   } else if (['Generic List', 'Generic Record'].includes(to.name)) {
     next(await getGenericRouteRedirect(to))
   } else if (

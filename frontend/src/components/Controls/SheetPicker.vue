@@ -114,7 +114,7 @@
           @click="emit('create', query, () => (open = false))"
         >
           <span class="lucide-plus size-4" aria-hidden="true" />
-          {{ __('Create New') }}
+          {{ createLabel || __('Create New') }}
         </button>
         <button
           v-if="canClear"
@@ -159,6 +159,8 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
   /** Link: offer Create New, which emits `create(query, close)`. */
   canCreate: { type: Boolean, default: false },
+  /** Create New's label, translated. */
+  createLabel: { type: String, default: '' },
   /** Select: the searched text can be picked as a value of its own, as an Autocomplete's. */
   allowCustom: { type: Boolean, default: false },
   /** The sheet takes the full height it may have, as a search over many records needs. */
@@ -171,7 +173,8 @@ const emit = defineEmits(['update:modelValue', 'pick', 'create'])
 const PAGE = 10
 
 const controlId = useId()
-const open = ref(false)
+// the sheet; a caller with no target of its own opens it with v-model:open
+const open = defineModel('open', { type: Boolean, default: false })
 const query = ref('')
 const isLink = computed(() => !props.options)
 
@@ -197,12 +200,16 @@ const searching = ref(false)
 let lastSearch = 0
 
 // a reopened sheet shows nothing from its last search, which may be another doctype's
-watch(open, (isOpen) => {
-  if (!isOpen) return
-  query.value = ''
-  results.value = []
-  if (isLink.value) runSearch('')
-})
+watch(
+  open,
+  (isOpen) => {
+    if (!isOpen) return
+    query.value = ''
+    results.value = []
+    if (isLink.value) runSearch('')
+  },
+  { immediate: true },
+)
 
 watchDebounced(query, (text) => open.value && isLink.value && runSearch(text), {
   debounce: 300,

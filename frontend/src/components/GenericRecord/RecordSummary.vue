@@ -80,6 +80,7 @@
 <script setup>
 import RecordQuickActions from '@/components/GenericRecord/RecordQuickActions.vue'
 import { validateIsImageFile } from '@/utils'
+import { canChangeImage as getCanChangeImage } from '@/utils/recordPage'
 import { Badge, FileUploader, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
@@ -100,7 +101,9 @@ const emit = defineEmits(['setImage', 'run'])
 const image = computed(() =>
   props.meta.image_field ? props.doc[props.meta.image_field] : null,
 )
-const canChangeImage = computed(() => !props.isReadOnly)
+const canChangeImage = computed(() =>
+  getCanChangeImage(props.meta, props.isReadOnly),
+)
 const initials = computed(() =>
   props.title
     .split(/\s+/)

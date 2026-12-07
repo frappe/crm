@@ -23,8 +23,6 @@
 		{ "name": "unknown property", "page": "generic", "script": "export default { header: { a: { label: 'A', run() {}, onClick() {} } } }", "codes": [["unknown_property", "header.a.onClick"]] },
 		{ "name": "wrong type", "page": "generic", "script": "export default { header: { a: { label: 'A', run: 5 } }, onOpen: 'x' }", "codes": [["wrong_type", "header.a.run"], ["wrong_type", "onOpen"]] },
 		{ "name": "wrong shape", "page": "generic", "script": "export default { tabs: [] }", "codes": [["wrong_shape", "tabs"]] },
-		{ "name": "key not on the deal page", "page": "deal", "script": "export default { panelSections: {} }", "codes": [["not_on_page", "panelSections"]] },
-		{ "name": "property not on the deal page", "page": "deal", "script": "export default { tabs: { x: { label: 'X', linkedList: {} } } }", "codes": [["not_on_page", "tabs.x.linkedList"]] },
 		{ "name": "unknown field", "page": "generic", "script": "export default { fields: { lost_reasn: { reqd: true } } }", "codes": [["unknown_field", "fields.lost_reasn"]] },
 		{ "name": "a layout section name", "page": "generic", "script": "export default { fields: { details_section: { hidden: true } } }", "codes": [] },
 		{ "name": "property a built-in ignores", "page": "generic", "script": "export default { tabs: { emails: { render: () => null } } }", "codes": [["not_patchable", "tabs.emails.render"]] },

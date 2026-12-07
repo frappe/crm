@@ -3,7 +3,7 @@ import { PageSchema } from './core/schema'
 
 export { schemaJson }
 
-/** The schema of a doctype's page for a view: the generic record page, or Lead's or Deal's. */
+/** The schema of a doctype's page for a view. */
 export function getPageSchema(doctype, view = 'Form') {
   const page = PageSchema.getPageOf(schemaJson, doctype)
   return new PageSchema(schemaJson, { view, page })

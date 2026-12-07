@@ -67,7 +67,6 @@ const props = defineProps({
   doctype: { type: String, default: 'CRM Lead' },
   docname: { type: String, required: true },
   preview: { type: Boolean, default: false },
-  addContact: { type: Function, default: null },
   /** The page's Details tab in its hash: a heavy field (Table, Code…) opens there. */
   detailsTab: { type: String, default: '' },
 })

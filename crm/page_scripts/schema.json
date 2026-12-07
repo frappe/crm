@@ -1,7 +1,7 @@
 {
 	"version": 1,
-	"about": "The page script format: one source for the frontend engine, the checker and crm.api.scripts. A page is 'generic' (GenericRecord.vue, CRM Lead's too) or 'deal' (Deal.vue, MobileDeal.vue).",
-	"pageOf": { "CRM Deal": "deal", "*": "generic" },
+	"about": "The page script format: one source for the frontend engine, the checker and crm.api.scripts. Every record page is 'generic' (GenericRecord.vue).",
+	"pageOf": { "*": "generic" },
 	"views": {
 		"Form": {
 			"keys": {
@@ -9,8 +9,7 @@
 					"shape": "items",
 					"kind": "action",
 					"pages": {
-						"generic": { "builtin": [] },
-						"deal": { "builtin": [] }
+						"generic": { "builtin": [] }
 					}
 				},
 				"quickActions": {
@@ -26,11 +25,6 @@
 							},
 							"patchable": ["hidden", "label", "icon"],
 							"builtinKeys": { "copy_link": "copyLink" }
-						},
-						"deal": {
-							"builtin": [],
-							"skipProperties": ["items"],
-							"note": "Desktop only: an icon button after the side panel's buttons."
 						}
 					}
 				},
@@ -43,22 +37,11 @@
 							"builtinWhen": {
 								"emails": "has email field",
 								"comments": "phone only",
-								"calls,tasks,notes": "has any; Lead: always",
+								"calls,tasks,notes": "has any; Lead, Deal: always",
 								"connections": "has any, and phone or Connections section hidden"
 							},
 							"patchable": ["hidden", "label", "icon"],
 							"layouts": { "details": "Data Fields" }
-						},
-						"deal": {
-							"builtin": ["details", "activity", "emails", "comments", "data", "events", "calls", "tasks", "notes", "attachments", "whatsapp", "quotations"],
-							"builtinWhen": {
-								"details": "phone only",
-								"whatsapp": "WhatsApp enabled",
-								"quotations": "user may read ERPNext quotations"
-							},
-							"patchable": ["hidden", "label"],
-							"layouts": { "data": "Data Fields", "details": "Side Panel" },
-							"skipProperties": ["linkedList"]
 						}
 					}
 				},
@@ -80,26 +63,25 @@
 				},
 				"statuses": {
 					"shape": "list",
-					"pages": { "generic": {}, "deal": {} },
+					"pages": { "generic": {} },
 					"note": "In order; only the status field's names."
 				},
 				"order": {
 					"shape": "order",
 					"lists": {
-						"tabs": ["generic", "deal"],
+						"tabs": ["generic"],
 						"panelSections": ["generic"],
-						"quickActions": ["generic", "deal"],
-						"header": ["generic", "deal"]
+						"quickActions": ["generic"],
+						"header": ["generic"]
 					},
-					"pages": { "generic": {}, "deal": { "note": "Desktop only." } },
+					"pages": { "generic": {} },
 					"note": "{list: [names]}: these first, in order. quickActions, header: script items only."
 				},
 				"fields": {
 					"shape": "items",
 					"kind": "field",
 					"pages": {
-						"generic": { "dynamic": { "source": "meta" } },
-						"deal": { "dynamic": { "source": "meta" } }
+						"generic": { "dynamic": { "source": "meta" } }
 					},
 					"note": "Keyed by fieldname or 'table.column'. A layout tab or section name takes hidden, label only."
 				}

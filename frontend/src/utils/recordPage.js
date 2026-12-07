@@ -121,6 +121,17 @@ export function getRecordTitle(meta, doc, name) {
 }
 
 /** A doctype takes email when it appends incoming mail or has an Email field. */
+/**
+ * Whether the record's header may upload or remove its image: the doctype has
+ * an `image_field` that does not copy another record's (`fetch_from`), and the
+ * record is not read only.
+ */
+export function canChangeImage(meta, isReadOnly = false) {
+  if (!meta?.image_field || isReadOnly) return false
+  const field = meta.fields?.find((f) => f.fieldname === meta.image_field)
+  return !field?.fetch_from
+}
+
 export function hasEmail(meta) {
   return Boolean(
     meta?.email_append_to ||
