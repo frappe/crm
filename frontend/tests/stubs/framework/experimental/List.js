@@ -7,3 +7,5 @@ export const List = stub('List')
 export const ListFooter = stub('ListFooter')
 export const ListBulkBar = stub('ListBulkBar')
 export const columnTracks = () => []
+export const directionFor = () => null
+export const nextSort = (sort) => sort
