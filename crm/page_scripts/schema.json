@@ -20,7 +20,7 @@
 						"generic": {
 							"builtin": ["email", "comment", "attach", "print", "copy_link"],
 							"builtinWhen": {
-								"email": "has an email field",
+								"email": "has email field",
 								"attach": "user may edit",
 								"print": "user may print"
 							},
@@ -41,10 +41,10 @@
 						"generic": {
 							"builtin": ["details", "activity", "emails", "comments", "calls", "tasks", "notes", "attachments", "connections"],
 							"builtinWhen": {
-								"emails": "has an email field",
+								"emails": "has email field",
 								"comments": "phone only",
-								"calls,tasks,notes": "has any, or the user may add one and a record script lists it in activityTabs (calls: while calling is on)",
-								"connections": "has connections, and phone or Connections section hidden"
+								"calls,tasks,notes": "has any; Lead: always",
+								"connections": "has any, and phone or Connections section hidden"
 							},
 							"patchable": ["hidden", "label", "icon"],
 							"layouts": { "details": "Data Fields" }
