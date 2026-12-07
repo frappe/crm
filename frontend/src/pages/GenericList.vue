@@ -53,6 +53,12 @@
       :errorTitle="__('Could not load {0}', [__(doctype)])"
       :errorMessage="metaError.messages?.[0] || metaError.message || ''"
     />
+    <PhoneSummaryView
+      v-else-if="isPhone && summary"
+      :view="view"
+      :menu="menu"
+      :summary="summary"
+    />
     <PhoneGenericList
       v-else-if="isPhone"
       ref="phoneList"
@@ -76,6 +82,11 @@
       @export="openExport"
     />
     <!-- the controls and skeleton rows draw as soon as the meta loads -->
+    <SummaryView
+      v-else-if="doctypeMeta && summary"
+      :view="view"
+      :summary="summary"
+    />
     <template v-else-if="doctypeMeta">
       <GenericListControls
         ref="controls"
@@ -165,7 +176,7 @@
     <GenericViewSaveBar
       v-if="isLoaded"
       :open="isSaveBarOpen"
-      :bottom="isPhone || viewType === 'kanban' ? '0px' : LIST_FOOTER_HEIGHT"
+      :bottom="hasListFooter ? LIST_FOOTER_HEIGHT : '0px'"
       :label="menu.currentView.label"
       :canSave="canSaveView"
       :onSave="view.saveView"
@@ -186,6 +197,7 @@
       :options="modalOptions"
     />
     <GenericExportModal
+      v-if="!summary"
       v-model="exportModal.show"
       :doctype="doctype"
       :filters="view.filters.value"
@@ -212,12 +224,15 @@ import GenericListView from '@/components/ListViews/GenericListView.vue'
 import GenericViewSaveBar from '@/components/ListViews/GenericViewSaveBar.vue'
 import PhoneGenericList from '@/components/ListViews/phone/PhoneGenericList.vue'
 import PhoneListHeader from '@/components/ListViews/phone/PhoneListHeader.vue'
+import PhoneSummaryView from '@/components/SummaryView/PhoneSummaryView.vue'
+import SummaryView from '@/components/SummaryView/SummaryView.vue'
 import ViewModal from '@/components/Modals/ViewModal.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { genericListCommands } from '@/components/CommandPalette/genericListCommands'
 import { useFlatFilterOptions } from '@/components/CommandPalette/listCommands'
 import { useGenericListView } from '@/composables/genericListView'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
+import { useSummaryView } from '@/composables/summaryView'
 import { getSortOptions } from '@framework/ui/components/SortBy'
 import { useListCreate, useListScript } from '@/data/listScript'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
@@ -278,6 +293,10 @@ const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
   allowedViews: computed(() => getAllowedViews(fields.value)),
 })
 
+// a Summary view's groups, loaded by the view above
+const summary =
+  viewType === 'summary' ? useSummaryView(view, doctypeMeta) : null
+
 const listView = ref(null)
 // the doctype's list controllers: header, columns, rowActions, bulkActions, create
 const script = doctype ? useListScript(doctype, view.listModel) : {}
@@ -335,6 +354,11 @@ const totalCount = computed(
 )
 const isTotalCapped = computed(
   () => !!response.value.total_capped && view.exactTotal.value == null,
+)
+
+// the list's footer holds its page size; the save bar sits above it
+const hasListFooter = computed(
+  () => !isPhone.value && ['list', 'group_by'].includes(viewType),
 )
 
 // the bulk bar takes the save bar's place while rows are selected
@@ -492,12 +516,15 @@ function paletteContext() {
       : null,
     filters: paletteFilters,
     flatFilterOptions: flatFilterOptions.value,
-    sort: {
-      options: getSortOptions(fields.value),
-      current: view.sort.value,
-      set: (sort) => (view.sort.value = sort),
-    },
-    split: viewType === 'list' ? null : getPaletteSplit(),
+    sort: summary
+      ? null
+      : {
+          options: getSortOptions(fields.value),
+          current: view.sort.value,
+          set: (sort) => (view.sort.value = sort),
+        },
+    summary: summary?.getPaletteSummary(),
+    split: ['list', 'summary'].includes(viewType) ? null : getPaletteSplit(),
     controls: getPaletteControls(),
     openControl: (name) => controls.value?.openControl(name),
     moreOptions: controls.value?.moreOptions || [],

@@ -115,8 +115,40 @@ describe('generic list view state', () => {
       titleField: null,
       cardFields: null,
       kanbanColumns: [{ name: 'Small' }],
+      summary: null,
     })
     expect(getSavedViewState(null)).toEqual({})
+  })
+
+  it("seeds a summary view's setup from its group_by_settings", () => {
+    const setup = {
+      group_by: [{ fieldname: 'kind', date_unit: null }],
+      values: [{ function: 'sum', fieldname: 'amount' }],
+      order: 'count desc',
+    }
+    const saved = { type: 'summary', group_by_settings: JSON.stringify(setup) }
+    expect(getSavedViewState(saved).summary).toEqual(setup)
+    // the old Group button keeps another shape there, on a list view
+    const list = { type: 'list', group_by_settings: '{"fields": ["kind"]}' }
+    expect(getSavedViewState(list).summary).toBeNull()
+  })
+
+  it('takes the setup the server picked from a summary response', () => {
+    const response = {
+      view: {
+        type: 'summary',
+        group_by: [{ fieldname: 'status', date_unit: null }],
+        values: [],
+        order: null,
+      },
+    }
+    expect(getResponseState(response)).toEqual({
+      summary: {
+        group_by: [{ fieldname: 'status', date_unit: null }],
+        values: [],
+        order: null,
+      },
+    })
   })
 
   it('ignores saved columns when the view loads the default ones', () => {

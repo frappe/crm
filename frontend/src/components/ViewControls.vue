@@ -354,6 +354,7 @@
 import Icon from '@/components/Icon.vue'
 import ListIcon from '@/components/Icons/ListIcon.vue'
 import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
+import SummaryIcon from '@/components/Icons/SummaryIcon.vue'
 import GroupByIcon from '@/components/Icons/GroupByIcon.vue'
 import QuickFilterField from '@/components/QuickFilterField.vue'
 import {
@@ -418,6 +419,7 @@ import {
   getListQueryFilters,
   LIST_FILTERS_LABEL_QUERY,
   LIST_FILTERS_QUERY,
+  LIST_FILTERS_TITLE_QUERY,
 } from '@/utils/genericListView'
 import ImportIcon from '~icons/lucide/import'
 
@@ -469,12 +471,14 @@ const filterChip = computed(() => {
   if (route.query[LIST_FILTERS_QUERY]) {
     const query = { ...route.query }
     const linkedTo = query[LIST_FILTERS_LABEL_QUERY]
+    const title = query[LIST_FILTERS_TITLE_QUERY]
     delete query[LIST_FILTERS_QUERY]
     delete query[LIST_FILTERS_LABEL_QUERY]
+    delete query[LIST_FILTERS_TITLE_QUERY]
     return {
-      label: linkedTo
-        ? __('Linked to {0}', [linkedTo])
-        : __('Linked to a record'),
+      label:
+        title ||
+        (linkedTo ? __('Linked to {0}', [linkedTo]) : __('Linked to a record')),
       clear: () => router.replace({ query }),
     }
   }
@@ -890,6 +894,18 @@ if (allowedViews.includes('group_by')) {
     },
   })
 }
+// the page's route draws a Summary view on the generic list
+if (allowedViews.includes('summary')) {
+  standardViews.push({
+    name: 'summary',
+    label: __('Summary'),
+    icon: markRaw(SummaryIcon),
+    onClick() {
+      viewUpdated.value = false
+      router.push({ name: route.name, params: { viewType: 'summary' } })
+    },
+  })
+}
 
 function getIcon(icon, type) {
   if (isEmoji(icon)) {
@@ -898,6 +914,8 @@ function getIcon(icon, type) {
     return markRaw(GroupByIcon)
   } else if (!icon && type === 'kanban') {
     return markRaw(KanbanIcon)
+  } else if (!icon && type === 'summary') {
+    return markRaw(SummaryIcon)
   } else if (icon && typeof icon === 'string') {
     // a lucide icon name (from the IconPicker) — render it through Icon so it
     // resolves from the injected lucide sprite. The Dropdown shows nothing for

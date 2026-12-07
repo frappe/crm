@@ -197,6 +197,8 @@ export function getSplitFields(fields = []) {
 export function getAllowedViews(fields) {
   const views = ['list', 'group_by']
   if (getSplitFields(fields).length) views.push('kanban')
+  // every doctype groups by Created On and Created By
+  views.push('summary')
   return views
 }
 

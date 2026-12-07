@@ -34,6 +34,12 @@ function getListViewKey(route) {
   return `${route.path}?view=${route.query.view ?? ''}`
 }
 
+// Leads and Deals draw their Summary view on the generic list
+function getSalesListKey(route) {
+  if (route.params.viewType === 'summary') return getListViewKey(route)
+  return route.fullPath.split('#')[0]
+}
+
 const routes = [
   {
     path: '/',
@@ -54,7 +60,9 @@ const routes = [
     alias: '/leads',
     path: '/leads/view/:viewType?',
     name: 'Leads',
-    component: () => import('@/pages/Leads.vue'),
+    component: () => import('@/pages/SalesList.vue'),
+    props: { doctype: 'CRM Lead' },
+    meta: { viewKey: getSalesListKey },
   },
   // the Lead and Deal record pages are the generic one; the routes keep their names and paths
   {
@@ -67,7 +75,9 @@ const routes = [
     alias: '/deals',
     path: '/deals/view/:viewType?',
     name: 'Deals',
-    component: () => import('@/pages/Deals.vue'),
+    component: () => import('@/pages/SalesList.vue'),
+    props: { doctype: 'CRM Deal' },
+    meta: { viewKey: getSalesListKey },
   },
   {
     path: '/deals/:dealId',

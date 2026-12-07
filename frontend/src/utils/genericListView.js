@@ -8,6 +8,8 @@ const RESERVED_QUERY_KEYS = ['view']
 export const LIST_FILTERS_QUERY = 'filters'
 // the record those filters link to, as the list's filter chip names it
 export const LIST_FILTERS_LABEL_QUERY = 'linked_to'
+// or the chip's whole label, such as a summary group's "Status: Won"
+export const LIST_FILTERS_TITLE_QUERY = 'filtered_by'
 const LIKE_OPERATORS = ['LIKE', 'NOT LIKE']
 export const PAGE_SIZES = [20, 50, 100, 500]
 const PAGE_SIZE_KEY = 'crm-list-page-size'
@@ -90,13 +92,25 @@ export function getSavedViewState(view) {
     titleField: view.title_field || null,
     cardFields: nonEmpty(view.kanban_fields),
     kanbanColumns: nonEmpty(view.kanban_columns),
+    summary: getSummarySettings(view),
   }
+}
+
+/** A summary view's setup, which it keeps in group_by_settings; the old Group button's is not one. */
+function getSummarySettings(view) {
+  if (view.type !== 'summary') return null
+  const settings = parseJson(view.group_by_settings)
+  return Array.isArray(settings?.group_by) ? settings : null
 }
 
 /** The state a response fills where the client sent nothing: the server's defaults. */
 export function getResponseState(response) {
   const view = response.view || {}
   const state = { orderBy: view.order_by || null }
+  if (view.type === 'summary') {
+    const { group_by, values, order } = view
+    return { summary: { group_by, values, order: order || null } }
+  }
   if (view.type === 'kanban') {
     return {
       ...state,

@@ -1,4 +1,4 @@
-<!-- The control row at phone width: the view switcher, then Filter, Sort and Columns (or "By <field>"), each with its own sheet. -->
+<!-- The control row at phone width: the view switcher, then Filter, Sort and Columns (or "By <field>"), each with its own sheet; a Summary view puts its own controls after Filter. -->
 <template>
   <div
     class="flex h-11 shrink-0 items-center gap-0.5 border-b border-outline-gray-1 pe-1 ps-2"
@@ -32,33 +32,36 @@
       :label="filterLabel"
       @click="sheet = 'filter'"
     />
-    <Button
-      size="sm"
-      variant="ghost"
-      iconLeft="lucide-arrow-down-wide-narrow"
-      :label="__('Sort')"
-      @click="sheet = 'sort'"
-    />
-    <DropdownSheet
-      v-if="viewType !== 'list'"
-      :options="splitOptions"
-      :title="isKanban ? __('Kanban columns') : __('Group by')"
-    >
+    <slot v-if="isSummary" />
+    <template v-else>
       <Button
         size="sm"
         variant="ghost"
-        class="max-w-[8.5rem]"
-        :label="splitLabel"
+        iconLeft="lucide-arrow-down-wide-narrow"
+        :label="__('Sort')"
+        @click="sheet = 'sort'"
       />
-    </DropdownSheet>
-    <Button
-      v-else
-      size="sm"
-      variant="ghost"
-      iconLeft="lucide-columns-3"
-      :label="__('Columns')"
-      @click="sheet = 'columns'"
-    />
+      <DropdownSheet
+        v-if="viewType !== 'list'"
+        :options="splitOptions"
+        :title="isKanban ? __('Kanban columns') : __('Group by')"
+      >
+        <Button
+          size="sm"
+          variant="ghost"
+          class="max-w-[8.5rem]"
+          :label="splitLabel"
+        />
+      </DropdownSheet>
+      <Button
+        v-else
+        size="sm"
+        variant="ghost"
+        iconLeft="lucide-columns-3"
+        :label="__('Columns')"
+        @click="sheet = 'columns'"
+      />
+    </template>
   </div>
   <PhoneFilterSheet
     v-model:conditions="conditions"
@@ -103,6 +106,7 @@ const props = defineProps({
 
 const { doctype, conditions, sort, settings } = props.view
 const isKanban = props.viewType === 'kanban'
+const isSummary = props.viewType === 'summary'
 const sheet = ref('')
 
 const columns = computed({

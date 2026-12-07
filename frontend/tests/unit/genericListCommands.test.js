@@ -207,6 +207,46 @@ describe('genericListCommands', () => {
     expect(exportList).toHaveBeenCalled()
   })
 
+  it("offers a summary's Add a value, Group by and Sort by in place of the list's sort", async () => {
+    const add = vi.fn()
+    const week = vi.fn()
+    const summary = {
+      addValue: [
+        { label: 'Sum', submenu: [{ label: 'Deal value', onClick: add }] },
+      ],
+      groupBy: [
+        {
+          group: 'Fields',
+          options: [{ label: 'Status', selected: true, onClick: vi.fn() }],
+        },
+        {
+          group: 'Dates',
+          options: [
+            {
+              label: 'Close date',
+              submenu: [{ label: 'Week', onClick: week }],
+            },
+          ],
+        },
+      ],
+      groupLabel: 'Status',
+      orders: [{ label: 'Status order', selected: true, onClick: vi.fn() }],
+      orderLabel: 'Status order',
+    }
+    const commands = genericListCommands(context({ summary, sort: null }))
+    expect(find(commands, 'Group by').subtitle).toBe('Status')
+    expect(find(commands, 'Sort by').subtitle).toBe('Status order')
+    const [sum] = await find(commands, 'Add a value').children()
+    const [deal] = await sum.children()
+    deal.perform()
+    expect(add).toHaveBeenCalled()
+    const [status, closeDate] = await find(commands, 'Group by').children()
+    expect(status.checked).toBe(true)
+    const [byWeek] = await closeDate.children()
+    byWeek.perform()
+    expect(week).toHaveBeenCalled()
+  })
+
   it('leaves out New without create permission', () => {
     const commands = genericListCommands(context({ create: null }))
     expect(titles(commands)).not.toContain('New Contact')

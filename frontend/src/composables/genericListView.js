@@ -5,6 +5,7 @@ import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { getBuiltInPage } from '@/utils/doctypeRoutes'
 import { getOrderBy, getSort } from '@/utils/genericList'
+import { getSummaryParams } from '@/utils/summaryView'
 import {
   getBareLikeCondition,
   getCrmColumns,
@@ -36,15 +37,23 @@ const SETTING_KEYS = [
   'titleField',
   'cardFields',
   'kanbanColumns',
+  // a summary view's { group_by, values, order }
+  'summary',
 ]
 // the list counts up to this many records; the user can ask for the exact number
 const COUNT_LIMIT = 1000
+// a summary view loads this many groups at a time
+export const SUMMARY_PAGE_LENGTH = 50
+const VIEW_METHODS = {
+  kanban: 'crm.api.list_view.get_kanban_view',
+  summary: 'crm.api.list_view.get_summary_view',
+}
 // where each list was scrolled when a record opened from it, for this tab only
 const scrollTops = new Map()
 
 /**
  * The generic list page's view: filters, sort and settings seeded from the open
- * view, sent to get_list_view / get_kanban_view on every change.
+ * view, sent to get_list_view, get_kanban_view or get_summary_view on every change.
  * A standard view keeps its filters in the URL; a saved view holds them until saved.
  */
 export function useGenericListView({
@@ -56,6 +65,7 @@ export function useGenericListView({
   router,
 }) {
   const isKanban = viewType === 'kanban'
+  const isSummary = viewType === 'summary'
   const { views, getView, reload: reloadViews } = viewsStore()
 
   const conditions = ref([])
@@ -103,9 +113,9 @@ export function useGenericListView({
   // last rows at once. frappe-ui returns the first mount's resource for a key,
   // so this mount's callbacks go with each fetch, not in these options.
   const resource = createResource({
-    url: isKanban
-      ? 'crm.api.list_view.get_kanban_view'
-      : 'crm.api.list_view.get_list_view',
+    url: VIEW_METHODS[viewType] || 'crm.api.list_view.get_list_view',
+    // a read whose filters and values go in a JSON body
+    method: isSummary ? 'QUERY' : undefined,
     cache: listKey,
     // only the latest request's answer counts, success or error
     resourceFetcher: getLatestOnlyFetcher(frappeRequest),
@@ -223,6 +233,15 @@ export function useGenericListView({
       order_by: orderBy.value,
       view_name: viewName || null,
     }
+    if (isSummary) {
+      return {
+        doctype,
+        filters: filters.value,
+        view_name: viewName || null,
+        ...getSummaryParams(settings.summary),
+        page_length: SUMMARY_PAGE_LENGTH,
+      }
+    }
     if (isKanban) {
       return {
         ...common,
@@ -270,6 +289,7 @@ export function useGenericListView({
       kanban.value = { data: getKanbanData(response, columns) }
       return
     }
+    if (isSummary) return
     listModel.data = { ...response, list_script: scripts.data?.list_script }
   }
 
@@ -331,6 +351,7 @@ export function useGenericListView({
       title_field: settings.titleField,
       kanban_fields: settings.cardFields || [],
       kanban_columns: getKanbanSettingsColumns(settings.kanbanColumns || []),
+      ...(isSummary && { group_by_settings: settings.summary }),
       columns,
       rows: [...new Set(rows)],
       load_default_columns: false,
@@ -364,10 +385,10 @@ export function useGenericListView({
   }
 
   async function saveView() {
-    // group_by_settings belongs to ViewControls; send it back untouched
+    // a list's group_by_settings belongs to ViewControls; send it back untouched
     const { name, label, icon, group_by_settings } = savedView.value
     await call('crm.fcrm.doctype.crm_view_settings.crm_view_settings.update', {
-      view: { ...getViewPayload(), name, label, icon, group_by_settings },
+      view: { group_by_settings, ...getViewPayload(), name, label, icon },
     })
     await reloadViews()
     baseline.value = getViewKey()

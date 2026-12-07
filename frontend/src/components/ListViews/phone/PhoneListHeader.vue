@@ -40,7 +40,7 @@ const props = defineProps({
   label: { type: String, required: true },
   route: { type: [Object, String], required: true },
   canCreate: { type: Boolean, default: false },
-  // Select and Export work on rows, so a Kanban view leaves them out
+  // Select and Export work on rows, so a Kanban or Summary view leaves them out
   viewType: { type: String, required: true },
   // the page's own options (Open in Desk)
   pageOptions: { type: Array, default: () => [] },
@@ -56,7 +56,7 @@ const router = useRouter()
 
 const options = computed(() => {
   const list = []
-  const hasRows = props.viewType !== 'kanban'
+  const hasRows = !['kanban', 'summary'].includes(props.viewType)
   if (hasRows) {
     list.push({
       label: __('Select'),

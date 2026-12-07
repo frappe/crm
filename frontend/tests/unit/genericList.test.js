@@ -292,7 +292,7 @@ describe('generic views and actions', () => {
   it('offers Kanban only with a Select or Link field', () => {
     expect(getAllowedViews([select])).toContain('kanban')
     expect(getAllowedViews([link])).toContain('kanban')
-    expect(getAllowedViews([data])).toEqual(['list', 'group_by'])
+    expect(getAllowedViews([data])).toEqual(['list', 'group_by', 'summary'])
   })
 
   it('picks split fields from Select and Link fields that show', () => {

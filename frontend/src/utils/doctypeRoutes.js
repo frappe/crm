@@ -21,6 +21,14 @@ export const BUILT_IN_PAGES = {
   },
 }
 
+// the built-in pages that render the generic list, which reads one URL key per filter
+const GENERIC_LIST_PAGES = ['Contact', 'CRM Organization']
+
+/** Whether the doctype's list is the generic one; a built-in list page reads its filters from one `filters` key. */
+export function hasGenericListPage(doctype) {
+  return !getBuiltInPage(doctype) || GENERIC_LIST_PAGES.includes(doctype)
+}
+
 /** A doctype's entry in BUILT_IN_PAGES, or null. */
 export function getBuiltInPage(doctype) {
   return Object.hasOwn(BUILT_IN_PAGES, doctype) ? BUILT_IN_PAGES[doctype] : null
@@ -36,7 +44,7 @@ export function getDoctypeNoun(doctype) {
   return __(doctype.replace(/^CRM /, ''))
 }
 
-export const STANDARD_VIEW_TYPES = ['list', 'kanban', 'group_by']
+export const STANDARD_VIEW_TYPES = ['list', 'kanban', 'group_by', 'summary']
 
 // First path words of CRM's own routes, such as "dashboard". Pages keep these
 // words, so a doctype whose slug is one of them opens under /app/<slug>.

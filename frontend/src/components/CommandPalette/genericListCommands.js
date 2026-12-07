@@ -30,7 +30,8 @@ const BULK_TITLES = {
  * ({ options, current, set }), `split` ({ title, options, current, set }),
  * `controls` (the toolbar's popovers drawn, as `[name, title, icon]`) with
  * `openControl(name)`, `moreOptions`, `refresh` and `selection`
- * ({ count, actions }).
+ * ({ count, actions }), and `summary` on a Summary view (see
+ * useSummaryView's getPaletteSummary), whose order replaces the sort.
  */
 export function genericListCommands(context) {
   return [
@@ -42,6 +43,7 @@ export function genericListCommands(context) {
     ...viewActionCommands(context),
     ...unsavedViewCommands(context),
     filterListCommand(context.doctype, context.group, context.filters),
+    ...summaryCommands(context),
     ...sortCommands(context),
     ...splitCommands(context),
     ...controlCommands(context),
@@ -154,6 +156,7 @@ function unsavedViewCommands(context) {
 }
 
 function sortCommands(context) {
+  if (!context.sort) return []
   const { options, current, set } = context.sort
   if (!options.length) return []
   const [first] = current
@@ -186,6 +189,71 @@ function sortCommands(context) {
           ]),
       }),
   ].filter(Boolean)
+}
+
+// a Summary view's Add a value, Group by and Sort by, from its menus
+function summaryCommands(context) {
+  const { summary } = context
+  if (!summary) return []
+  const menu = (suffix, fields, options) =>
+    row(context, suffix, {
+      ...fields,
+      children: async () => getMenuCommands(context, suffix, options),
+    })
+  return [
+    summary.addValue.length &&
+      menu(
+        'summary-value',
+        {
+          title: 'Add a value',
+          icon: 'plus',
+          keywords: 'sum average min max total summary',
+        },
+        summary.addValue,
+      ),
+    menu(
+      'summary-group',
+      {
+        title: 'Group by',
+        subtitle: summary.groupLabel,
+        icon: 'group',
+        keywords: 'summary',
+      },
+      summary.groupBy,
+    ),
+    menu(
+      'summary-order',
+      {
+        title: 'Sort by',
+        subtitle: summary.orderLabel,
+        icon: 'arrow-up-down',
+        keywords: 'order summary',
+      },
+      summary.orders,
+    ),
+  ].filter(Boolean)
+}
+
+/** Dropdown options as palette rows: groups flattened, a submenu a second step. */
+function getMenuCommands(context, prefix, options) {
+  const items = options.flatMap((option) => option.options || [option])
+  return items
+    .filter((item) => !item.disabled)
+    .map((item, index) => {
+      const suffix = `${prefix}-${index}`
+      return {
+        id: id(context, suffix),
+        title: item.label,
+        translate: false,
+        checked: !!item.selected,
+        ...(item.submenu
+          ? {
+              children: async () =>
+                getMenuCommands(context, suffix, item.submenu),
+            }
+          : { perform: item.onClick }),
+      }
+    })
 }
 
 // Group by's field, or the Kanban's column field

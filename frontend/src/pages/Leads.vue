@@ -27,7 +27,7 @@
     :filters="{ converted: 0, ...briefFilters }"
     :filtersLabel="briefFiltersLabel"
     :options="{
-      allowedViews: ['list', 'group_by', 'kanban'],
+      allowedViews: ['list', 'group_by', 'kanban', 'summary'],
       groupSummary: true,
       groupByExclude: ['naming_series', 'docstatus'],
     }"

@@ -1,6 +1,7 @@
 import { nextTick, reactive, ref } from 'vue'
 
 const LIST_URL = 'crm.api.list_view.get_list_view'
+const SUMMARY_URL = 'crm.api.list_view.get_summary_view'
 // each list request waits until the test answers it
 const requests = []
 const calls = []
@@ -13,7 +14,9 @@ vi.mock('frappe-ui', async () => {
     '../../node_modules/frappe-ui/src/utils/config'
   )
   const frappeRequest = vi.fn((options) => {
-    if (options.url !== LIST_URL) return Promise.resolve({})
+    if (![LIST_URL, SUMMARY_URL].includes(options.url)) {
+      return Promise.resolve({})
+    }
     return new Promise((resolve, reject) =>
       requests.push({ ...options, resolve, reject }),
     )
@@ -74,10 +77,15 @@ function getResponse(records = [], filters = {}) {
   return { records, columns: COLUMNS, view }
 }
 
-function createView({ doctype, fields = [STATUS_FIELD], query = {} } = {}) {
+function createView({
+  doctype,
+  fields = [STATUS_FIELD],
+  query = {},
+  viewType = 'list',
+} = {}) {
   return useGenericListView({
     doctype: doctype || `Site Visit ${++opened}`,
-    viewType: 'list',
+    viewType,
     viewName: null,
     meta: ref({ fields }),
     route: reactive({ path: '/crm/site-visit/view/list', query }),
@@ -287,6 +295,37 @@ describe('useGenericListView', () => {
     await flush()
     expect(calls).toHaveLength(2)
     expect(calls[1].args.view.order_by).toBe('creation asc')
+  })
+
+  it('reads a summary with a JSON body and saves the setup it shows', async () => {
+    const view = createView({ viewType: 'summary' })
+    await view.init()
+    const request = requests.at(-1)
+    expect(request.url).toBe(SUMMARY_URL)
+    expect(request.method).toBe('QUERY')
+    // the first open leaves the grouping to the server
+    expect(request.params.group_by).toBeUndefined()
+    const setup = {
+      group_by: [{ fieldname: 'status', date_unit: null }],
+      values: [],
+      order: null,
+    }
+    request.resolve({ groups: [], view: { type: 'summary', ...setup } })
+    await flush()
+    expect(view.settings.summary).toEqual(setup)
+    expect(calls).toHaveLength(0)
+
+    view.settings.summary = { ...setup, order: 'count desc' }
+    await nextTick()
+    expect(requests.at(-1).params).toMatchObject({
+      group_by: 'status',
+      order: 'count desc',
+    })
+    await flush()
+    expect(calls[0].args.view).toMatchObject({
+      type: 'summary',
+      group_by_settings: { ...setup, order: 'count desc' },
+    })
   })
 
   it("creates a view from a standard view with the URL's filters", async () => {

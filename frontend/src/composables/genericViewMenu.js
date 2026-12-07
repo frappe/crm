@@ -6,6 +6,7 @@ import GroupByIcon from '@/components/Icons/GroupByIcon.vue'
 import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
 import ListIcon from '@/components/Icons/ListIcon.vue'
 import PinIcon from '@/components/Icons/PinIcon.vue'
+import SummaryIcon from '@/components/Icons/SummaryIcon.vue'
 import UnpinIcon from '@/components/Icons/UnpinIcon.vue'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
@@ -21,6 +22,7 @@ const VIEW_TYPES = {
   list: { label: 'List', icon: markRaw(ListIcon) },
   group_by: { label: 'Group By', icon: markRaw(GroupByIcon) },
   kanban: { label: 'Kanban', icon: markRaw(KanbanIcon) },
+  summary: { label: 'Summary', icon: markRaw(SummaryIcon) },
 }
 
 /**
