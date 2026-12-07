@@ -110,6 +110,7 @@ import { useBroadcast } from '@/composables/useBroadcast'
 import { usersStore } from '@/stores/users'
 import { TemplateContent, useTemplates } from '@whatsapp/ui'
 import { Badge, ErrorMessage, toast } from 'frappe-ui'
+import { useEventListener } from '@vueuse/core'
 import { ref, computed, nextTick, watch } from 'vue'
 
 const props = defineProps({
@@ -175,6 +176,13 @@ function fill(template, text) {
     name in fields ? String(props.doc[fields[name]] ?? '') : match,
   )
 }
+
+useEventListener(window, 'keydown', (event) => {
+  if (!show.value || event.key !== 'Enter' || !(event.metaKey || event.ctrlKey))
+    return
+  event.preventDefault()
+  if (selected.value && props.to && !sending.value) send()
+})
 
 async function send() {
   sending.value = true
