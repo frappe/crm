@@ -404,14 +404,13 @@ import {
 } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { isMobileView } from '@/composables/settings'
+import { useCommandPaletteContext } from '@/composables/useCommandPalette'
 import {
-  commandPaletteOpen,
-  useCommandPaletteContext,
-} from '@/composables/useCommandPalette'
-import {
-  FILTERABLE_FIELDTYPES,
-  commandFilterOptions,
-} from '@/utils/commandPalette'
+  filterListCommand,
+  flatFilterCommands,
+  switchViewCommand,
+  useFlatFilterOptions,
+} from '@/components/CommandPalette/listCommands'
 import Draggable from 'vuedraggable'
 import _ from 'lodash'
 import { importListFilters, withoutImportQuery } from '@/utils/dataImport'
@@ -1105,32 +1104,27 @@ const filterableFields = createResource({
   cache: ['filterableFields', props.doctype],
 })
 
-const flatFilterOptions = ref({})
+// the palette's list rows read and set the filters as the quick filters do
+const paletteFilters = {
+  getQuick: () => quickFilterList.value,
+  loadOthers: async () => {
+    if (!filterableFields.data) await filterableFields.fetch()
+    return filterableFields.data || []
+  },
+  getValue: currentFilterValue,
+  apply: applyQuickFilter,
+  isFiltered: () =>
+    Boolean(Object.keys(list.value.params?.filters || {}).length),
+  clear: () => updateFilter({}),
+}
+const flatFilterOptions = useFlatFilterOptions(paletteFilters.getQuick)
 
 useCommandPaletteContext(() => listCommands())
 
-watch(commandPaletteOpen, (open) => {
-  if (open && !Object.keys(flatFilterOptions.value).length) {
-    loadFlatFilterOptions()
-  }
-})
-
 function listCommands() {
   return [
-    {
-      id: `list-views-${props.doctype}`,
-      title: 'Switch view',
-      group: 'List',
-      icon: 'panels-top-left',
-      children: async () => viewCommands(),
-    },
-    {
-      id: `list-filters-${props.doctype}`,
-      title: 'Filter list',
-      group: 'List',
-      icon: 'list-filter',
-      children: async () => filterCommands(),
-    },
+    switchViewCommand(props.doctype, 'List', viewsDropdownOptions.value),
+    filterListCommand(props.doctype, 'List', paletteFilters),
     {
       id: `list-refresh-${props.doctype}`,
       title: 'Refresh list',
@@ -1138,113 +1132,8 @@ function listCommands() {
       icon: 'refresh-cw',
       perform: reload,
     },
-    ...flatFilterCommands(),
+    ...flatFilterCommands('List', paletteFilters, flatFilterOptions.value),
   ]
-}
-
-// One row per quick filter value, so typing "qualified" applies it in one Enter.
-function flatFilterCommands() {
-  return quickFilterList.value
-    .filter(isFilterableField)
-    .flatMap((filter) =>
-      (flatFilterOptions.value[filter.fieldname] || []).map((option) =>
-        flatFilterCommand(filter, option),
-      ),
-    )
-}
-
-function flatFilterCommand(filter, option) {
-  return {
-    id: `list-filter-flat-${filter.fieldname}-${option.value}`,
-    title: `${filter.label}: ${option.label}`,
-    translate: false,
-    group: 'List',
-    icon: 'list-filter',
-    hideWhenEmpty: true,
-    keywords: option.label,
-    checked: currentFilterValue(filter) === option.value,
-    perform: () => applyQuickFilter(filter, option.value),
-  }
-}
-
-async function loadFlatFilterOptions() {
-  const filters = quickFilterList.value.filter(isFilterableField)
-  const entries = await Promise.all(
-    filters.map(async (filter) => [
-      filter.fieldname,
-      await commandFilterOptions(filter),
-    ]),
-  )
-  flatFilterOptions.value = Object.fromEntries(entries)
-}
-
-function viewCommands() {
-  return viewsDropdownOptions.value
-    .flatMap((group) => group.options || [])
-    .filter((item) => item.onClick && (!item.condition || item.condition()))
-    .map((item, index) => ({
-      id: `list-view-${index}-${item.name || item.label}`,
-      title: item.label,
-      icon: item.icon,
-      checked: item.selected,
-      perform: item.onClick,
-    }))
-}
-
-async function filterCommands() {
-  const quick = quickFilterList.value.filter(isFilterableField)
-  const configured = new Set(quick.map((filter) => filter.fieldname))
-  const commands = [
-    ...quick.map((filter) => filterFieldCommand(filter, 'Quick filters')),
-    ...(await otherFilterFields(configured)).map((field) =>
-      filterFieldCommand(field, 'All fields'),
-    ),
-  ]
-  if (Object.keys(list.value.params?.filters || {}).length) {
-    commands.unshift({
-      id: `list-filter-clear-${props.doctype}`,
-      title: 'Clear all filters',
-      icon: 'filter-x',
-      perform: () => updateFilter({}),
-    })
-  }
-  return commands
-}
-
-function isFilterableField(field) {
-  return (
-    FILTERABLE_FIELDTYPES.includes(field.fieldtype) &&
-    field.fieldname !== 'name'
-  )
-}
-
-async function otherFilterFields(configured) {
-  if (!filterableFields.data) await filterableFields.fetch()
-  return (filterableFields.data || []).filter(
-    (field) => isFilterableField(field) && !configured.has(field.fieldname),
-  )
-}
-
-function filterFieldCommand(filter, group) {
-  return {
-    id: `list-filter-${filter.fieldname}`,
-    title: filter.label,
-    group,
-    icon: 'list-filter',
-    children: async () => quickFilterOptionCommands(filter),
-  }
-}
-
-async function quickFilterOptionCommands(filter) {
-  const options = await commandFilterOptions(filter)
-  const current = currentFilterValue(filter)
-  return options.map((option) => ({
-    id: `list-filter-${filter.fieldname}-${option.value}`,
-    title: option.label,
-    translate: false,
-    checked: current === option.value,
-    perform: () => applyQuickFilter(filter, option.value),
-  }))
 }
 
 function currentFilterValue(filter) {

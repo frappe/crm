@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-start justify-between gap-2 px-5 pb-2 pt-3">
+  <div ref="root" class="flex items-start justify-between gap-2 px-5 pb-2 pt-3">
     <div class="flex min-w-0 flex-1 flex-col">
       <QuickFilter
         v-model:filters="conditions"
@@ -17,18 +17,25 @@
       <SortBy v-if="isSortKnown" v-model="sort" :doctype="doctype" />
       <!-- sized to the default sort: a direction button joined to its field's label -->
       <Skeleton v-else class="h-7 w-36 shrink-0 rounded-4" />
-      <KanbanSettings
+      <!-- openControl clicks a control's button, as the palette does -->
+      <div
         v-if="viewType === 'kanban'"
-        :modelValue="kanbanSettings"
-        :doctype="doctype"
-        @update="setKanbanSettings"
-      />
-      <ColumnSettings
-        v-else
-        v-model="columns"
-        :doctype="doctype"
-        :synthetic="syntheticColumns"
-      />
+        class="contents"
+        data-list-control="kanban"
+      >
+        <KanbanSettings
+          :modelValue="kanbanSettings"
+          :doctype="doctype"
+          @update="setKanbanSettings"
+        />
+      </div>
+      <div v-else class="contents" data-list-control="columns">
+        <ColumnSettings
+          v-model="columns"
+          :doctype="doctype"
+          :synthetic="syntheticColumns"
+        />
+      </div>
       <Dropdown v-if="moreOptions.length" :options="moreOptions">
         <Button icon="lucide-ellipsis" :label="__('More')" />
       </Dropdown>
@@ -51,7 +58,7 @@ import { Filter } from '@framework/ui/components/Filter'
 import { QuickFilter } from '@framework/ui/components/QuickFilter'
 import { SortBy } from '@framework/ui/components/SortBy'
 import { Dropdown, Skeleton, call, createResource, toast } from 'frappe-ui'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
 // One row under the header, as desk v2 draws it: the quick filter, then the
@@ -196,5 +203,21 @@ const dataOptions = computed(() => {
     })
   }
   return options
+})
+
+const root = useTemplateRef('root')
+
+/** Open the toolbar's 'columns' or 'kanban' settings, as a click on its button does. */
+function openControl(name) {
+  root.value?.querySelector(`[data-list-control="${name}"] button`)?.click()
+}
+
+// the page's palette offers what the toolbar does
+defineExpose({
+  openControl,
+  quickFilterFields,
+  moreOptions: computed(() =>
+    moreOptions.value.flatMap((group) => group.options),
+  ),
 })
 </script>
