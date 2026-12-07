@@ -9,6 +9,7 @@ from frappe.utils import parse_json
 
 from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
 from crm.api.list_query import get_link_column_names
+from crm.api.list_summary import SummarySetup
 from crm.api.view_defaults import get_default_list_columns, get_standard_view_defaults
 
 
@@ -41,11 +42,17 @@ class CRMViewSettings(Document):
 		route_name: DF.Data | None
 		rows: DF.Code | None
 		title_field: DF.Data | None
-		type: DF.Literal["list", "group_by", "kanban"]
+		type: DF.Literal["list", "group_by", "kanban", "summary"]
 		user: DF.Link | None
 	# end: auto-generated types
 
-	pass
+	def validate(self):
+		self.validate_summary_settings()
+
+	def validate_summary_settings(self):
+		"""A summary view's group_by_settings must name fields and values its doctype has."""
+		if self.type == "summary" and self.dt:
+			SummarySetup.from_settings(self.dt, parse_json(self.group_by_settings or "null"))
 
 
 @frappe.whitelist()
@@ -276,6 +283,8 @@ def create_or_update_standard_view(view: dict):
 			label = "Group By"
 		elif view.type == "kanban":
 			label = "Kanban"
+		elif view.type == "summary":
+			label = "Summary"
 
 		doc.name = view.label or label
 		doc.label = view.label or label

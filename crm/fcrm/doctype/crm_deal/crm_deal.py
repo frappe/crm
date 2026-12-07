@@ -399,6 +399,10 @@ class CRMDeal(Document):
 		return {"columns": columns, "rows": rows}
 
 	@staticmethod
+	def get_exchange_rate_field():
+		return "exchange_rate"
+
+	@staticmethod
 	def default_kanban_settings():
 		return {
 			"column_field": "status",

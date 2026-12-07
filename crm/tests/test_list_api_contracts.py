@@ -6,6 +6,7 @@ from frappe.tests import IntegrationTestCase
 from crm.api import list_view
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.list_permissions import LIST_PERMISSION_TYPES
+from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
 from crm.fcrm.doctype.crm_view_settings import crm_view_settings
 from crm.tests.test_generic_list_page import DOCTYPE, drop_test_doctype, make_test_doctype, make_voucher
@@ -31,6 +32,48 @@ KANBAN_VIEW_VIEW = {
 	"column_field": (str, type(None)),
 	"title_field": str,
 	"card_fields": list,
+}
+SUMMARY_VIEW = {
+	"groups": list,
+	"total": dict,
+	"group_count": int,
+	"has_more": bool,
+	"group_field": dict,
+	"values": list,
+	"link_titles": dict,
+	"view": dict,
+}
+SUMMARY_GROUP = {
+	"value": (str, int, type(None)),
+	"label": str,
+	"filter": (str, int, list),
+	"is_not_set": bool,
+	"count": int,
+	"values": list,
+}
+SUMMARY_TOTAL = {"count": int, "values": list}
+SUMMARY_GROUP_FIELD = {
+	"fieldname": str,
+	"label": str,
+	"fieldtype": str,
+	"options": (str, type(None)),
+	"date_unit": (str, type(None)),
+}
+SUMMARY_VALUE = {
+	"function": str,
+	"fieldname": str,
+	"label": str,
+	"fieldtype": str,
+	"currency": (str, type(None)),
+	"is_converted": bool,
+}
+SUMMARY_VIEW_VIEW = {
+	"name": (str, int, type(None)),
+	"type": str,
+	"filters": dict,
+	"group_by": list,
+	"values": list,
+	"order": (str, type(None)),
 }
 VIEW_SETTINGS = {
 	"label": str,
@@ -97,6 +140,34 @@ class TestListApiContracts(IntegrationTestCase):
 		for column in result["columns"]:
 			self.assertShape(column, KANBAN_COLUMN, "column")
 		self.assertTitlesAndPermissions(result)
+
+	def test_get_summary_view(self):
+		create_test_deal(organization="Summary Contract Org", deal_value=10)
+		values = [
+			{"function": "sum", "fieldname": "deal_value"},
+			{"function": "max", "fieldname": "probability"},
+		]
+		results = (
+			list_view.get_summary_view(DOCTYPE),
+			list_view.get_summary_view(DOCTYPE, group_by="parent_voucher"),
+			list_view.get_summary_view("CRM Deal", values=values, order="value_0 desc"),
+			list_view.get_summary_view("CRM Deal", group_by="creation", date_unit="week", values=values),
+		)
+		for result in results:
+			self.assertShape(result, SUMMARY_VIEW, "get_summary_view")
+			self.assertShape(result["view"], SUMMARY_VIEW_VIEW, "view")
+			self.assertShape(result["group_field"], SUMMARY_GROUP_FIELD, "group_field")
+			self.assertShape(result["total"], SUMMARY_TOTAL, "total")
+			self.assertTrue(result["groups"])
+			for group in result["groups"]:
+				self.assertShape(group, SUMMARY_GROUP, "group")
+				self.assertEqual(len(group["values"]), len(result["values"]))
+				self.assertTrue(all(isinstance(value, float | type(None)) for value in group["values"]))
+			for value in result["values"]:
+				self.assertShape(value, SUMMARY_VALUE, "value")
+			for key, title in result["link_titles"].items():
+				self.assertRegex(key, r"^.+::.+$")
+				self.assertIsInstance(title, str)
 
 	def test_get_fields_layout(self):
 		for doctype in (DOCTYPE, "CRM Deal"):

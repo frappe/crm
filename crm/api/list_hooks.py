@@ -18,6 +18,16 @@ def get_list(doctype, **kwargs):
 	return apply_controller_get_list(doctype, query).run(as_dict=True)
 
 
+def get_list_query(doctype, **kwargs):
+	"""The permission-checked frappe.get_list query, passed through the controller's get_list(query) hook.
+
+	For building on the query, such as grouping its records; virtual doctypes have no query.
+	"""
+	if is_virtual_doctype(doctype):
+		frappe.throw(_("{0} is a virtual DocType: it has no query to group").format(_(doctype)))
+	return apply_controller_get_list(doctype, frappe.get_list(doctype, run=False, **kwargs))
+
+
 def has_get_list_hook(doctype):
 	return (
 		is_frappe_version("16", above=True)
@@ -101,3 +111,28 @@ def add_name_field(doctype, fields):
 	"""Fetch name when the controller adds list data, so each entry finds its row."""
 	if "name" not in fields and hasattr(get_controller(doctype), "get_additional_list_data"):
 		fields.append("name")
+
+
+def get_exchange_rate_field(doctype):
+	"""The field the controller's static get_exchange_rate_field() names, or None without the hook.
+
+	Each record's Currency values times this field give the base currency (FCRM Settings).
+	"""
+	controller = get_controller(doctype)
+	if not hasattr(controller, "get_exchange_rate_field"):
+		return None
+	try:
+		fieldname = controller.get_exchange_rate_field()
+	except Exception as e:
+		frappe.throw(
+			_("Error in {0}.get_exchange_rate_field: {1}").format(doctype, str(e) or type(e).__name__)
+		)
+
+	field = frappe.get_meta(doctype).get_field(fieldname) if isinstance(fieldname, str) else None
+	if not field or field.fieldtype not in ("Float", "Currency"):
+		frappe.throw(
+			_("{0}.get_exchange_rate_field must return a Float field of {0}, got {1}").format(
+				doctype, fieldname
+			)
+		)
+	return fieldname

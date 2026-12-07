@@ -35,6 +35,7 @@ READS = frozenset(
 		"get_column_fields",
 		"get_views",
 		"get_list_scripts",
+		"get_summary_view",
 	}
 )
 

@@ -172,16 +172,17 @@ A later move to desk v2 (`frappe/frontend/SCRIPTING.md` on `desk-v2`) maps one t
 
 ## Backend list hooks
 
-Optional methods on a DocType controller, never whitelisted. `crm/api/list_hooks.py` calls them for `get_list_view`, `get_kanban_view` and the deprecated `crm.api.doc.get_data`. Another app adds them with `extend_doctype_class`. The rules for CRM's API are in [crm/api/CONVENTIONS.md](../../../crm/api/CONVENTIONS.md).
+Optional methods on a DocType controller, never whitelisted. `crm/api/list_hooks.py` calls them for `get_list_view`, `get_kanban_view`, `get_summary_view` and the deprecated `crm.api.doc.get_data`. Another app adds them with `extend_doctype_class`. The rules for CRM's API are in [crm/api/CONVENTIONS.md](../../../crm/api/CONVENTIONS.md).
 
 | Hook | Kind | Returns | Where it runs | Notes |
 | --- | --- | --- | --- | --- |
-| `get_list(query)` | static | `None` (keep the query), or a QueryBuilder query | Every list read of the doctype: list and group by rows, kanban cards, saved card order, the total and per-column counts, and Link column values read from the doctype's own records | Frappe's REST v2 contract. The hook gets the permission-checked query. Add only `where` conditions: no new selected fields, no joins that duplicate rows, no side effects. A query built from scratch skips the permission checks. Any other return throws. Errors come back as `Error in <DocType>.get_list: …`. Frappe v16 and later, not on virtual doctypes |
+| `get_list(query)` | static | `None` (keep the query), or a QueryBuilder query | Every list read of the doctype: list and group by rows, kanban cards, saved card order, the total and per-column counts, summary groups and totals, and Link column values read from the doctype's own records | Frappe's REST v2 contract. The hook gets the permission-checked query. Add only `where` conditions: no new selected fields, no joins that duplicate rows, no side effects. A query built from scratch skips the permission checks. Any other return throws. Errors come back as `Error in <DocType>.get_list: …`. Frappe v16 and later, not on virtual doctypes |
 | `get_additional_list_data(records)` | static | `{name: {key: value}}` | List and group by rows, after `parse_list_data`; kanban cards, after the activity counts. One call per view | CRM always fetches `name`. Each entry merges into its row by name; names not on the page are ignored. A key the row already has (a field, `name` or an `_…_count` key) throws. It cannot drop, reorder or rename rows. Return `{}` to add nothing; any other value that is not a dict throws. Errors come back as `Error in <DocType>.get_additional_list_data: …` |
 | `parse_list_data(records)` | static | The records | List and group by rows | Deprecated: use `get_additional_list_data`. Kept for CRM Call Log |
 | `default_list_data()` | static | `{"columns": [...], "rows": [...]}` | List columns and fields when the client and the user's standard view send none | Columns are dicts with `key`, `label`, `type` and `width` |
 | `default_kanban_settings()` | static | `{"column_field", "title_field", "kanban_fields"}` | Kanban defaults when the view sets none | `kanban_fields` is a JSON list string |
 | `get_non_filterable_fields()` | static | Fieldnames | The filter picker leaves these out | CRM Lead uses it for `converted` |
+| `get_exchange_rate_field()` | static | A Float fieldname | Summary values of Currency fields | Each record's Currency value times this field gives the base currency (FCRM Settings), and the response names that currency. Without the hook, Currency values add up raw and the response says `is_converted: false`. CRM Deal returns `exchange_rate`. Errors come back as `Error in <DocType>.get_exchange_rate_field: …` |
 
 ```python
 class Project(Document):

@@ -14,10 +14,17 @@ from crm.api.link_titles import get_link_titles
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.list_permissions import get_list_permissions
 from crm.api.list_query import KanbanQuery, ListQuery, add_child_filter, prepare_filters
+from crm.api.list_summary import SummaryQuery, SummarySetup
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
 
 LEAN_COLUMN_KEYS = ("key", "label", "type", "width")
+VIEW_METHODS = {
+	"list": "get_list_view",
+	"group_by": "get_list_view",
+	"kanban": "get_kanban_view",
+	"summary": "get_summary_view",
+}
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -60,8 +67,7 @@ def get_list_view(
 	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
 	view_type = view_type or view.type or "list"
-	if view_type not in ("list", "group_by"):
-		frappe.throw(_("Use get_kanban_view for a kanban view"))
+	check_view_type(view_type, ("list", "group_by"))
 
 	defaults = MetaListDefaults(frappe.get_meta(doctype))
 	filters = filters if filters is not None else view.filters or {}
@@ -128,8 +134,8 @@ def get_kanban_view(
 	"""
 	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
-	if view_name and view.type != "kanban":
-		frappe.throw(_("Use get_list_view for a list or group by view"))
+	if view_name:
+		check_view_type(view.type, ("kanban",))
 
 	defaults = MetaListDefaults(frappe.get_meta(doctype))
 	filters = filters if filters is not None else view.filters or {}
@@ -157,6 +163,58 @@ def get_kanban_view(
 			"title_field": query.title_field,
 			"card_fields": query.kanban_fields,
 		},
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_summary_view(
+	doctype: str,
+	filters: dict | None = None,
+	view_name: str | int | None = None,
+	group_by: str | None = None,
+	date_unit: Literal["day", "week", "month", "quarter", "year"] | None = None,
+	values: list[dict] | None = None,
+	order: str | None = None,
+	start: int = 0,
+	page_length: int = 50,
+) -> dict:
+	"""Return the groups of a doctype's records, each with a count and values.
+
+	Returns {groups, total, group_count, has_more, group_field, values, link_titles, view}.
+	Each group is {value, label, filter, is_not_set, count, values}. filter is the group field's
+	list filter value that opens the group: the value, ["between", [from, to]] for a date bucket,
+	or ["is", "not set"] for the Not set group of empty values, which is always last.
+	values describes each value as {function, fieldname, label, fieldtype, currency, is_converted}:
+	converted Currency values are in currency, the base currency; others add up raw amounts.
+	total is {count, values} over every group. link_titles is as get_list_view returns it.
+
+	Arguments left out come from the saved summary view, then the defaults: grouped by the
+	status field (else a Select, else a Link field), count only, in the field's own order.
+	Send filters or values in a QUERY request body.
+	doctype: the DocType to summarise.
+	filters: field filters, such as {"status": "Open"}; "@me" is the current user.
+	view_name: a saved summary CRM View Settings to use.
+	group_by: the field to group by: a Select, Link, Data, Check, Date or Datetime field.
+	date_unit: the bucket for a Date or Datetime group field; month when left out.
+	values: up to 4 values per group, each {"function": "sum", "fieldname": "deal_value"}, with
+		sum, avg, min or max of a number field; every group has a count, so count adds nothing.
+	order: "<column> asc" or "<column> desc", with column label, count or value_<n> (n is the
+		index in values); "" is the field's own order: Select options, Link positions, dates
+		oldest first, else largest count first.
+	start: the number of groups to skip, for the next page.
+	page_length: the number of groups to return, at most 50.
+	"""
+	check_doctype_opens(doctype)
+	view = get_saved_view(doctype, view_name)
+	if view_name:
+		check_view_type(view.type, ("summary",))
+
+	setup = SummarySetup.from_settings(doctype, view.group_by_settings, group_by, date_unit, values, order)
+	filters = filters if filters is not None else view.filters or {}
+	summary = SummaryQuery(setup, prepare_filters(doctype, copy.deepcopy(filters)))
+	return {
+		**summary.get_page(start, page_length),
+		"view": {"name": view_name, "type": "summary", "filters": filters, **setup.as_settings()},
 	}
 
 
@@ -358,7 +416,17 @@ def get_saved_view(doctype, name):
 		title_field=view.title_field,
 		kanban_columns=frappe.parse_json(view.kanban_columns or "null"),
 		kanban_fields=frappe.parse_json(view.kanban_fields or "null"),
+		group_by_settings=frappe.parse_json(view.group_by_settings or "null"),
 	)
+
+
+def check_view_type(view_type, allowed):
+	"""Throw, naming the method to use, when a view's type is not one this method shows."""
+	if view_type not in allowed:
+		method = VIEW_METHODS.get(view_type)
+		if not method:
+			frappe.throw(_("{0} is not a view type").format(view_type))
+		frappe.throw(_("Use {0} for a {1} view").format(method, view_type))
 
 
 def get_lean_kanban_column(column):
