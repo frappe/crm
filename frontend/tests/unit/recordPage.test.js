@@ -1,6 +1,7 @@
 import {
   addActivityMenu,
   canChangeImage,
+  getImageSource,
   getAmendedCopy,
   getConflictRows,
   getLockReason,
@@ -665,5 +666,40 @@ describe('canChangeImage', () => {
   it("offers none for an image fetched from a linked record's", () => {
     const fetched = meta({ fetch_from: 'organization.organization_logo' })
     expect(canChangeImage(fetched)).toBe(false)
+  })
+})
+
+describe('getImageSource', () => {
+  const meta = (field) => ({
+    image_field: 'logo',
+    fields: [
+      {
+        fieldname: 'organization',
+        label: 'Organization',
+        options: 'CRM Organization',
+      },
+      { fieldname: 'logo', fieldtype: 'Attach Image', ...field },
+    ],
+  })
+  const fetched = meta({ fetch_from: 'organization.organization_logo' })
+
+  it('names the record a fetched image comes from', () => {
+    expect(getImageSource(fetched, { organization: 'Acme' })).toEqual({
+      doctype: 'CRM Organization',
+      name: 'Acme',
+      linkLabel: 'Organization',
+    })
+  })
+
+  it('names the link field while it is empty', () => {
+    expect(getImageSource(fetched, {})).toMatchObject({
+      name: null,
+      linkLabel: 'Organization',
+    })
+  })
+
+  it("is null for the record's own image", () => {
+    expect(getImageSource(meta(), { organization: 'Acme' })).toBe(null)
+    expect(getImageSource({ fields: [] }, {})).toBe(null)
   })
 })
