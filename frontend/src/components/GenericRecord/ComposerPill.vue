@@ -1,4 +1,4 @@
-<!-- The collapsed composer: Reply to the record (or Add a comment) and a comment button; a waiting draft shows its opening words, as Gameplan's minimized comment box does. -->
+<!-- The collapsed composer: Reply to the record (or Add a comment) and a Comment button; a waiting draft shows its opening words, as Gameplan's minimized comment box does. -->
 <template>
   <div
     class="flex items-center gap-1 rounded-6 bg-surface-elevation-2 py-1.5 pl-2 pr-1.5 shadow-md"
@@ -32,14 +32,13 @@
       :tooltip="draftLabel"
       @click="emit('open', draft)"
     />
+    <!-- named and filled, so Comment reads as the second way to write -->
     <Button
       v-if="canEmail"
-      icon="lucide-message-square"
-      variant="ghost"
+      iconLeft="lucide-message-square"
       size="sm"
       class="shrink-0"
-      :label="__('Add a comment')"
-      :tooltip="__('Add a comment')"
+      :label="__('Comment')"
       @click="emit('open', 'comment')"
     />
   </div>
