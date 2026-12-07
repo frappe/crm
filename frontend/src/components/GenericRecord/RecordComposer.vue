@@ -5,10 +5,11 @@
   over the page until the record closes, on any tab.
 -->
 <template>
+  <!-- hidden, not removed, so its height is known before Activity or Emails opens -->
   <div
-    v-show="shown"
     ref="band"
     class="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex max-h-[calc(100%-4.5rem)] flex-col"
+    :class="{ invisible: !shown }"
     data-record-composer
   >
     <!-- docked, a tall writer scrolls inside the band rather than cover the tabs;
@@ -196,7 +197,7 @@ const { height } = useElementSize(useTemplateRef('band'), undefined, {
   box: 'border-box',
 })
 watch(
-  () => (props.shown ? height.value : 0),
+  height,
   (pixels) => (inset.value = pixels ? Math.round(pixels) + INSET_GAP : 0),
   { immediate: true },
 )
