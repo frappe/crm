@@ -11,15 +11,19 @@
       class="flex flex-col"
       :class="{ 'min-h-[calc(90dvh-5rem)]': fullHeight }"
     >
+      <!-- with actions, the body keeps 8px of the 24px gap above them: the
+           sheet's 90dvh cap leaves its scroller a fractional height, the
+           browser stops a full scroll short of the last fraction of a
+           pixel, and the pinned actions then cover the last field's edge -->
       <div
         class="flex flex-1 flex-col gap-4 px-4"
-        :class="{ 'pb-8': !$slots.actions }"
+        :class="$slots.actions ? 'pb-2' : 'pb-8'"
       >
         <slot />
       </div>
       <div
         v-if="$slots.actions"
-        class="sticky bottom-0 bg-surface-base px-4 pb-8 pt-6"
+        class="sticky bottom-0 bg-surface-base px-4 pb-8 pt-4"
       >
         <slot name="actions" />
       </div>

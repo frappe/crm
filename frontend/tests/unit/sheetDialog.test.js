@@ -41,9 +41,8 @@ vi.mock('@/composables/phone', async () => {
 vi.mock('@/utils/spriteIcon', () => ({ spriteIcon: () => null }))
 
 const { default: SheetDialog } = await import('@/components/SheetDialog.vue')
-const { Dialogs, createDialog, getSheetActions } = await import(
-  '@/utils/dialogs'
-)
+const { Dialogs, createDialog, getSheetActions } =
+  await import('@/utils/dialogs')
 
 let app, root
 
@@ -86,6 +85,13 @@ describe('SheetDialog', () => {
     const sheet = root.querySelector('[data-sheet="Schedule"]')
     expect(sheet).not.toBeNull()
     expect(sheet.querySelector('.sticky.bottom-0').textContent).toBe('Create')
+  })
+
+  it('keeps room under the body, so the pinned actions never cover its last field', () => {
+    host.isPhone.value = true
+    render()
+    const actions = root.querySelector('[data-sheet] .sticky.bottom-0')
+    expect(actions.previousElementSibling.classList).toContain('pb-2')
   })
 })
 
