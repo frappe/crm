@@ -232,11 +232,11 @@
     </div>
   </div>
   <RecordPageSkeleton v-else-if="state === 'loading' && !isPhone" />
-  <FilesUploader
+  <AttachFilesModal
     v-model="showFilesUploader"
     :doctype="doctype"
     :docname="name"
-    @after="showAttachments"
+    @committed="showAttachments"
   />
   <ConfirmSheet
     v-if="isPhone"
@@ -278,7 +278,7 @@ import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
 import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
-import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
+import AttachFilesModal from '@/components/Modals/AttachFilesModal.vue'
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
 import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'

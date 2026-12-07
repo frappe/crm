@@ -209,11 +209,11 @@
       afterInsert: (_doc) => addContact(_doc.name),
     }"
   />
-  <FilesUploader
+  <AttachFilesModal
     v-model="showFilesUploader"
     doctype="CRM Deal"
     :docname="dealId"
-    @after="
+    @committed="
       () => {
         activities?.all_activities?.reload()
         changeTabTo('attachments')
@@ -258,7 +258,7 @@ import Activities from '@/components/Activities/Activities.vue'
 import OrganizationModal from '@/components/Modals/OrganizationModal.vue'
 import LostReasonModal from '@/components/Modals/LostReasonModal.vue'
 import AssignTo from '@/components/AssignTo.vue'
-import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
+import AttachFilesModal from '@/components/Modals/AttachFilesModal.vue'
 import ContactModal from '@/components/Modals/ContactModal.vue'
 import Link from '@/components/Controls/Link.vue'
 import { dealContactGroups } from '@/utils/fieldTransforms'
