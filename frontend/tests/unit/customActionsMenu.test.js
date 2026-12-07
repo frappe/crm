@@ -11,8 +11,9 @@ vi.mock('@/components/DropdownSheet.vue', () => ({
 vi.mock('@/components/Icon.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/composables/settings', () => ({ isMobileView: { value: false } }))
 
-const { default: CustomActions } =
-  await import('@/components/CustomActions.vue')
+const { default: CustomActions } = await import(
+  '@/components/CustomActions.vue'
+)
 
 async function menusFor(props) {
   sheets.length = 0
