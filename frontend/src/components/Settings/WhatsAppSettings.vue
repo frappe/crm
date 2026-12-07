@@ -12,7 +12,6 @@
     :headless="isPhone"
     :actions-target="isPhone ? '#settings-phone-actions' : undefined"
     app="crm"
-    :show-append-actions="false"
   >
     <template #account-settings="{ controller }">
       <WhatsAppNewSenders :controller="controller" />
