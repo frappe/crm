@@ -1,12 +1,12 @@
-<!-- An email with the old Lead and Deal pages' actions: Reply, Reply all and a follow-up menu, or, while it waits to go out, Send now, Edit and Delete. -->
+<!-- An email with the old Lead and Deal pages' actions: Reply, Reply all and a follow-up menu. While it waits to go out, the row has Send now, Edit and Delete instead. -->
 <template>
   <RecordEmailItem
     :email="activity"
     :doctype="record.doctype"
     :name="record.name"
     :user="getUser().email"
-    :menu="activity.pending ? [] : scheduled ? scheduledActions : emailActions"
-    :busy="busy"
+    :menu="activity.pending || scheduled ? [] : emailActions"
+    @changed="emit('changed')"
   />
 </template>
 
@@ -14,11 +14,9 @@
 import RecordEmailItem from '@/components/GenericRecord/timeline/RecordEmailItem.vue'
 import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
 import { usersStore } from '@/stores/users'
-import { createDialog } from '@/utils/dialogs'
 import { followUpPresets } from '@/utils/task'
-import { hasEmailDraft, openEmail } from '@framework/ui/components/Composer'
-import { call, dayjsLocal, toast } from 'frappe-ui'
-import { computed, inject, ref } from 'vue'
+import { toast } from 'frappe-ui'
+import { computed, inject } from 'vue'
 
 const props = defineProps({
   activity: { type: Object, required: true },
@@ -33,7 +31,6 @@ const { addFollowUp, recordCreated } = useAddFollowUp('email')
 
 const email = computed(() => props.activity.data)
 const scheduled = computed(() => email.value.deliveryStatus === 'Scheduled')
-const busy = ref(false)
 
 const emailActions = computed(() => [
   {
@@ -77,113 +74,5 @@ async function followUp(dueDate) {
   } catch (error) {
     toast.error(error.messages?.[0] || __('Could not add the follow-up'))
   }
-}
-
-const scheduledActions = [
-  {
-    items: [
-      { label: __('Send now'), icon: 'lucide-send', onClick: sendNow },
-      { label: __('Edit'), icon: 'lucide-pencil', onClick: edit },
-      {
-        label: __('Delete'),
-        icon: 'lucide-trash-2',
-        theme: 'red',
-        onClick: deleteScheduled,
-      },
-    ],
-  },
-]
-
-function confirm({ title, message, label, theme = 'gray', onConfirm }) {
-  createDialog({
-    title,
-    message,
-    actions: [
-      {
-        label,
-        theme,
-        variant: 'solid',
-        onClick: ({ close }) => {
-          close()
-          onConfirm()
-        },
-      },
-    ],
-  })
-}
-
-async function run(method, success, failure) {
-  busy.value = true
-  try {
-    const result = await call(method, { name: email.value.name })
-    toast.success(success)
-    emit('changed')
-    return result
-  } catch (error) {
-    toast.error(error?.messages?.[0] || failure)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function sendNow() {
-  // the feed's rows do not carry the time it is scheduled for
-  const { send_after } = await call('frappe.client.get_value', {
-    doctype: 'Communication',
-    filters: email.value.name,
-    fieldname: 'send_after',
-  })
-  confirm({
-    title: __('Send now?'),
-    message: __('It will be sent right away instead of on {0}.', [
-      dayjsLocal(send_after).format('ddd, D MMM, h:mm A'),
-    ]),
-    label: __('Send now'),
-    onConfirm: () =>
-      run(
-        'crm.api.email.send_scheduled_email_now',
-        __('Email sent'),
-        __('Failed to send email'),
-      ),
-  })
-}
-
-// editing moves the email back into the writer, so it must not overwrite a draft
-async function edit() {
-  const { doctype, name } = record.value
-  if (hasEmailDraft(doctype, name)) {
-    toast.error(__('Send or discard the email you are writing first'))
-    return
-  }
-  const draft = await run(
-    'crm.api.email.cancel_scheduled_email',
-    __('Moved to the composer. Schedule it again when ready.'),
-    __('Failed to edit scheduled email'),
-  )
-  if (!draft) return
-  openEmail(doctype, name, {
-    to: draft.recipients || [],
-    cc: draft.cc || [],
-    bcc: draft.bcc || [],
-    subject: draft.subject || '',
-    content: draft.content || '',
-    inReplyTo: draft.in_reply_to || undefined,
-    attachments: draft.attachments,
-  })
-}
-
-function deleteScheduled() {
-  confirm({
-    title: __('Delete scheduled email?'),
-    message: __("It won't be sent. This can't be undone."),
-    label: __('Delete'),
-    theme: 'red',
-    onConfirm: () =>
-      run(
-        'crm.api.email.cancel_scheduled_email',
-        __('Scheduled email deleted'),
-        __('Failed to delete scheduled email'),
-      ),
-  })
 }
 </script>

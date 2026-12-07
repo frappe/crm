@@ -1,8 +1,11 @@
-<!-- A copy of @framework/ui's RecordEmailItem until CRM's frappe ships it: EmailItem with Reply and Reply all, which open the record's email writer, then the row's `menu` in a ⋯. Right-click opens all of them. -->
+<!-- A copy of @framework/ui's RecordEmailItem until CRM's frappe ships it: EmailItem with Reply and Reply all, which open the record's email writer, then the row's `menu` in a ⋯; a scheduled email has Send now, Edit and Delete there instead of the replies. Right-click opens all of them. Emits `changed` after a scheduled-email action. -->
 <template>
   <ActionContextMenu :groups="contextGroups">
     <EmailItem :email="email" :hide-subject="hideSubject">
-      <template v-if="replyable || menu.length || $slots.actions" #actions>
+      <template
+        v-if="replyable || menuGroups.length || $slots.actions"
+        #actions
+      >
         <template v-if="replyable">
           <Button
             variant="ghost"
@@ -23,8 +26,8 @@
         </template>
         <slot name="actions" :email="email" />
         <DropdownSheet
-          v-if="menu.length"
-          :options="menuOptions(menu)"
+          v-if="menuGroups.length"
+          :options="menuOptions(menuGroups)"
           :title="__('Email')"
           align="end"
         >
@@ -32,7 +35,7 @@
             variant="ghost"
             icon="lucide-ellipsis"
             :label="__('Email actions')"
-            :loading="busy"
+            :loading="busy || scheduled.busy.value"
             data-email-actions
           />
         </DropdownSheet>
@@ -49,6 +52,7 @@ import { Button } from 'frappe-ui'
 import { computed } from 'vue'
 import ActionContextMenu from './ActionContextMenu.vue'
 import { menuOptions } from './rowMenu'
+import { useScheduledEmailActions } from './scheduledEmail'
 
 const props = defineProps({
   email: { type: Object, required: true },
@@ -64,10 +68,22 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
 })
 
+const emit = defineEmits(['changed'])
+
 // not on an email still sending or waiting to go out
 const replyable = computed(
   () => !props.email.pending && props.email.data.deliveryStatus !== 'Scheduled',
 )
+
+const scheduled = useScheduledEmailActions(
+  computed(() => ({
+    email: props.email,
+    doctype: props.doctype,
+    name: props.name,
+  })),
+  () => emit('changed'),
+)
+const menuGroups = computed(() => [...scheduled.groups.value, ...props.menu])
 
 const contextGroups = computed(() => [
   ...(replyable.value
@@ -88,7 +104,7 @@ const contextGroups = computed(() => [
         },
       ]
     : []),
-  ...props.menu,
+  ...menuGroups.value,
 ])
 
 function reply(all = false) {

@@ -40,7 +40,11 @@ vi.mock('@framework/ui/components/ActivityTimeline', async () => {
   })
   return { EmailItem: item, CommentItem: item }
 })
-vi.mock('@framework/ui/components/Composer', () => ({ openEmail, replyDraft }))
+vi.mock('@framework/ui/components/Composer', () => ({
+  openEmail,
+  replyDraft,
+  hasEmailDraft: vi.fn(),
+}))
 vi.mock('@/components/DropdownSheet.vue', async () => {
   const { defineComponent, h } = await import('vue')
   return {
