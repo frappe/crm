@@ -12,11 +12,12 @@ import { showComponentDialog } from '@/utils/componentDialogs'
 import { dealContactGroups } from '@/utils/fieldTransforms'
 import { computed, markRaw } from 'vue'
 
-// Activity first, then a phone's Contacts; Details, not listed, ends a desktop's tabs
+// Activity first, then a phone's Contacts, Emails and Details
 const TAB_ORDER = [
   'activity',
   'contacts_section',
   'emails',
+  'details',
   'comments',
   'calls',
   'tasks',

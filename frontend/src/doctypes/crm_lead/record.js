@@ -7,10 +7,11 @@ import { statusesStore } from '@/stores/statuses'
 import { showComponentDialog } from '@/utils/componentDialogs'
 import { computed } from 'vue'
 
-// Activity first; Details, not listed, ends a desktop's tabs
+// Activity first, then Emails and Details
 const TAB_ORDER = [
   'activity',
   'emails',
+  'details',
   'comments',
   'calls',
   'tasks',

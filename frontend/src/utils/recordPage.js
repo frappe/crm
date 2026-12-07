@@ -132,6 +132,25 @@ export function canChangeImage(meta, isReadOnly = false) {
   return !field?.fetch_from
 }
 
+/**
+ * Where a fetched image comes from, as desk v2 tells it: the record linked in
+ * the `fetch_from` field (`name` null while that field is empty), and the
+ * field's label. Null when the image is the record's own.
+ */
+export function getImageSource(meta, doc) {
+  const findField = (fieldname) =>
+    meta?.fields?.find((field) => field.fieldname === fieldname)
+  const fetchFrom = meta?.image_field && findField(meta.image_field)?.fetch_from
+  if (!fetchFrom) return null
+  const [fieldname] = fetchFrom.split('.')
+  const link = findField(fieldname)
+  return {
+    doctype: link?.options || null,
+    name: doc?.[fieldname] || null,
+    linkLabel: link?.label || fieldname,
+  }
+}
+
 export function hasEmail(meta) {
   return Boolean(
     meta?.email_append_to ||
