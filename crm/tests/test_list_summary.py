@@ -243,6 +243,11 @@ class TestSavedSummaryViews(IntegrationTestCase):
 	def test_standard_summary_view_is_labelled_summary(self):
 		from crm.fcrm.doctype.crm_view_settings.crm_view_settings import create_or_update_standard_view
 
+		# a user who opened the Summary view already has one, which keeps its own label
+		frappe.db.delete(
+			"CRM View Settings",
+			{"dt": "CRM Deal", "type": "summary", "is_standard": 1, "user": frappe.session.user},
+		)
 		view = create_or_update_standard_view({"doctype": "CRM Deal", "type": "summary"})
 		self.assertEqual(view.label, "Summary")
 

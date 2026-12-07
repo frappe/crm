@@ -194,13 +194,14 @@ def get_summary_view(
 ) -> dict:
 	"""Return the groups of a doctype's records, each with a count and values.
 
-	Returns {groups, total, group_count, has_more, group_field, values, link_titles, view}.
+	Returns {groups, total, group_count, has_more, group_field, values, link_titles, permissions, view}.
 	Each group is {value, label, filter, is_not_set, count, values}. filter is the group field's
 	list filter value that opens the group: the value, ["between", [from, to]] for a date bucket,
 	or ["is", "not set"] for the Not set group of empty values, which is always last.
 	values describes each value as {function, fieldname, label, fieldtype, currency, is_converted}:
 	converted Currency values are in currency, the base currency; others add up raw amounts.
-	total is {count, values} over every group. link_titles is as get_list_view returns it.
+	total is {count, values} over every group. link_titles and permissions are as get_list_view
+	returns them.
 
 	Arguments left out come from the saved summary view, then the defaults: grouped by the
 	status field (else a Select, else a Link field), count only, in the field's own order.
@@ -228,6 +229,7 @@ def get_summary_view(
 	summary = SummaryQuery(setup, prepare_filters(doctype, copy.deepcopy(filters)))
 	return {
 		**summary.get_page(start, page_length),
+		"permissions": get_list_permissions(doctype),
 		"view": {"name": view_name, "type": "summary", "filters": filters, **setup.as_settings()},
 	}
 

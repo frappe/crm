@@ -55,6 +55,7 @@ SUMMARY_VIEW = {
 	"group_field": dict,
 	"values": list,
 	"link_titles": dict,
+	"permissions": dict,
 	"view": dict,
 }
 SUMMARY_GROUP = {
@@ -179,9 +180,7 @@ class TestListApiContracts(IntegrationTestCase):
 				self.assertTrue(all(isinstance(value, float | type(None)) for value in group["values"]))
 			for value in result["values"]:
 				self.assertShape(value, SUMMARY_VALUE, "value")
-			for key, title in result["link_titles"].items():
-				self.assertRegex(key, r"^.+::.+$")
-				self.assertIsInstance(title, str)
+			self.assertTitlesAndPermissions(result)
 
 	def test_get_fields_layout(self):
 		for doctype in (DOCTYPE, "CRM Deal"):
