@@ -247,6 +247,63 @@ class TestSavedSummaryViews(IntegrationTestCase):
 		self.assertEqual(view.label, "Summary")
 
 
+class TestKanbanColumnTotals(IntegrationTestCase):
+	"""get_kanban_view totals a value over every record of each column."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.statuses = deal_statuses()[:2]
+		self.organization = "Kanban Total Org"
+		make_deal(self.organization, deal_value=100, exchange_rate=1, status=self.statuses[0])
+		make_deal(self.organization, deal_value=200, exchange_rate=2, status=self.statuses[0])
+		make_deal(self.organization, deal_value=50, exchange_rate=1, status=self.statuses[1])
+		self.filters = {
+			"organization": frappe.db.get_value("CRM Organization", {"organization_name": self.organization})
+		}
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_column_total_covers_records_past_the_page(self):
+		columns = [{"name": self.statuses[0], "page_length": 1}, {"name": self.statuses[1]}]
+
+		result = list_view.get_kanban_view(
+			"CRM Deal", filters=self.filters, kanban_columns=columns, column_total=SUM_DEAL_VALUE
+		)
+
+		first, second = result["columns"]
+		self.assertEqual((first["count"], first["total"], first["column_total"]), (1, 2, 500.0))
+		self.assertEqual(second["column_total"], 50.0)
+		self.assertEqual(result["column_total"]["currency"], get_base_currency())
+		self.assertEqual(result["view"]["column_total"], SUM_DEAL_VALUE)
+
+	def test_saved_kanban_view_keeps_its_column_total(self):
+		view = create(
+			{
+				"label": "Kanban with totals",
+				"doctype": "CRM Deal",
+				"type": "kanban",
+				"column_field": "status",
+				"filters": self.filters,
+				"group_by_settings": {"column_total": SUM_DEAL_VALUE},
+			}
+		)
+
+		result = list_view.get_kanban_view("CRM Deal", view_name=view.name)
+
+		totals = {column["name"]: column["column_total"] for column in result["columns"]}
+		self.assertEqual(totals[self.statuses[0]], 500.0)
+
+	def test_no_column_total_gives_none(self):
+		result = list_view.get_kanban_view("CRM Deal", filters=self.filters)
+		self.assertIsNone(result["column_total"])
+		self.assertTrue(all(column["column_total"] is None for column in result["columns"]))
+
+	def test_column_total_must_be_a_value(self):
+		with self.assertRaises(frappe.ValidationError):
+			list_view.get_kanban_view("CRM Deal", column_total={"function": "count"})
+
+
 class TestSummaryUserPermissions(IntegrationTestCase):
 	"""User permissions narrow the groups and the total."""
 

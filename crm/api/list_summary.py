@@ -324,6 +324,18 @@ class SummaryQuery:
 		return get_link_titles(self.setup.doctype, records)
 
 
+def get_column_totals(doctype, filters, column_field, column_total):
+	"""Each kanban column's total of one value over all its records, by column name, and the value's info."""
+	if not isinstance(column_total, dict) or column_total.get("function") not in AGGREGATES:
+		frappe.throw(
+			_("A column total is a dict with function sum, avg, min or max, got {0}").format(column_total)
+		)
+	setup = SummarySetup(doctype, column_field, values=[column_total])
+	groups = SummaryQuery(setup, filters).get_groups()
+	totals = {group["value"]: group["values"][0] for group in groups if not group["is_not_set"]}
+	return setup.values[0], totals
+
+
 def get_positioned_names(linked_doctype):
 	"""The records of a linked doctype in the order of its `position` field, when it has one the user can read."""
 	field = frappe.get_meta(linked_doctype).get_field("position")

@@ -22,8 +22,21 @@ LIST_VIEW = {
 }
 LIST_VIEW_VIEW = {"name": (str, int, type(None)), "type": str, "filters": dict, "order_by": str}
 LEAN_COLUMN = {"key": str, "label": str, "type": str, "width": (str, type(None))}
-KANBAN_VIEW = {"columns": list, "total": int, "link_titles": dict, "permissions": dict, "view": dict}
-KANBAN_COLUMN = {"name": str, "count": int, "total": int, "records": list}
+KANBAN_VIEW = {
+	"columns": list,
+	"total": int,
+	"column_total": (dict, type(None)),
+	"link_titles": dict,
+	"permissions": dict,
+	"view": dict,
+}
+KANBAN_COLUMN = {
+	"name": str,
+	"count": int,
+	"total": int,
+	"column_total": (float, type(None)),
+	"records": list,
+}
 KANBAN_VIEW_VIEW = {
 	"name": (str, int, type(None)),
 	"type": str,
@@ -32,6 +45,7 @@ KANBAN_VIEW_VIEW = {
 	"column_field": (str, type(None)),
 	"title_field": str,
 	"card_fields": list,
+	"column_total": (dict, type(None)),
 }
 SUMMARY_VIEW = {
 	"groups": list,

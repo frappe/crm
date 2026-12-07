@@ -14,7 +14,7 @@ from crm.api.link_titles import get_link_titles
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.list_permissions import get_list_permissions
 from crm.api.list_query import KanbanQuery, ListQuery, add_child_filter, prepare_filters
-from crm.api.list_summary import SummaryQuery, SummarySetup
+from crm.api.list_summary import SummaryQuery, SummarySetup, get_column_totals
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
 
@@ -114,11 +114,15 @@ def get_kanban_view(
 	title_field: str | None = None,
 	card_fields: list[str] | None = None,
 	kanban_columns: list[dict] | None = None,
+	column_total: dict | None = None,
 ) -> dict:
 	"""Return the kanban columns of a doctype, each with a page of records.
 
-	Returns {columns, total, link_titles, permissions, view}, with link_titles and
-	permissions as get_list_view returns them.
+	Returns {columns, total, column_total, link_titles, permissions, view}, with link_titles and
+	permissions as get_list_view returns them. Each column has name, count (records returned),
+	total (records in the column) and column_total (the column_total value over all its records,
+	None when none is asked for). column_total at the top is that value's
+	{function, fieldname, label, fieldtype, currency, is_converted}, as get_summary_view gives it.
 
 	Arguments left out come from the saved view, then the doctype's defaults.
 	With no Select field to use, columns is empty and column_field is None.
@@ -131,6 +135,8 @@ def get_kanban_view(
 	title_field: the field shown as each card's title.
 	card_fields: the fields shown on each card.
 	kanban_columns: the columns, each a dict with name and optional page_length.
+	column_total: a value to total in each column, {"function": "sum", "fieldname": "deal_value"},
+		with sum, avg, min or max of a number field.
 	"""
 	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
@@ -147,11 +153,18 @@ def get_kanban_view(
 		title_field or view.title_field,
 		card_fields or view.kanban_fields,
 	)
+	column_total = column_total or (view.group_by_settings or {}).get("column_total")
+	total_value, totals = None, {}
+	if column_total and query.column_field:
+		total_value, totals = get_column_totals(doctype, query.filters, query.column_field, column_total)
 	return {
 		"columns": [
-			get_lean_kanban_column(column) for column in query.columns if not column["column"].get("delete")
+			get_lean_kanban_column(column, total_value, totals)
+			for column in query.columns
+			if not column["column"].get("delete")
 		],
 		"total": query.total,
+		"column_total": total_value.as_dict() if total_value else None,
 		"link_titles": get_link_titles(doctype, query.link_values),
 		"permissions": get_list_permissions(doctype),
 		"view": {
@@ -162,6 +175,7 @@ def get_kanban_view(
 			"column_field": query.column_field,
 			"title_field": query.title_field,
 			"card_fields": query.kanban_fields,
+			"column_total": total_value.as_setting() if total_value else None,
 		},
 	}
 
@@ -429,12 +443,14 @@ def check_view_type(view_type, allowed):
 		frappe.throw(_("Use {0} for a {1} view").format(method, view_type))
 
 
-def get_lean_kanban_column(column):
+def get_lean_kanban_column(column, total_value=None, totals=None):
 	kanban_column = column["column"]
+	name = kanban_column.get("name")
 	return {
-		"name": kanban_column.get("name"),
+		"name": name,
 		"count": kanban_column.get("count"),
 		"total": kanban_column.get("all_count"),
+		"column_total": total_value.parse((totals or {}).get(name)) if total_value else None,
 		"records": column["data"],
 	}
 
