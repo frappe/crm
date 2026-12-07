@@ -1,6 +1,6 @@
 <!-- A record's Events tab: its calendar events, and the event form a row opens. Schedule event is a quick action. -->
 <template>
-  <div class="flex flex-1 flex-col pt-4">
+  <div class="flex flex-1 flex-col pb-5">
     <EventArea :doctype="doctype" :docname="docname" :action="tab?.action" />
   </div>
   <EventModal
