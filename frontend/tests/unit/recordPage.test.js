@@ -291,12 +291,9 @@ describe('addActivityMenu', () => {
     expect(action.items[0].icon).toBe('lucide-mail')
   })
 
-  it("lists an action's menuItem in its place, as WhatsApp's tab names one", () => {
+  it("lists a tab's menuItem, as WhatsApp's tab names one with no action", () => {
     const message = { label: 'WhatsApp message', run: () => {} }
-    const whatsapp = {
-      value: 'whatsapp',
-      action: { label: 'Send template', run: () => {}, menuItem: message },
-    }
+    const whatsapp = { value: 'whatsapp', menuItem: message }
     const tabs = addActivityMenu([{ value: 'activity' }, whatsapp], {
       isPhone: true,
     })

@@ -263,13 +263,14 @@ function withAction(tab, canAdd) {
 /**
  * The tabs with Activity's `+ New` menu: every other tab's action that is
  * one action, not a menu, in tab order, by its `menuLabel`, or the
- * `menuItem` an action names for the menu instead. A desktop has no
+ * `menuItem` a tab names for the menu instead. A desktop has no
  * Comments tab, as Activity holds the comments, so Comment follows Email.
  */
 export function addActivityMenu(tabs, { isPhone = false } = {}) {
   const actions = tabs
-    .filter((tab) => tab.value !== 'activity' && isOneAction(tab.action))
-    .map((tab) => tab.action.menuItem || tab.action)
+    .filter((tab) => tab.value !== 'activity')
+    .map((tab) => tab.menuItem || (isOneAction(tab.action) && tab.action))
+    .filter(Boolean)
   if (!isPhone) {
     const email = actions.findIndex((action) => action.key === 'email')
     actions.splice(email + 1, 0, withAction(COMMENTS_TAB, true).action)
