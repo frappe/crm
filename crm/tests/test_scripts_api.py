@@ -19,7 +19,9 @@ SETUP_FORM = "function setupForm({ doc }) {\n  return { actions: [] }\n}"
 NON_ADMIN = "page-scripts-test-user@example.com"
 PAGES = ("CRM Deal", "CRM Lead", "CRM Organization")
 JSON_BODY = ("keys", "properties", "handlers", "page")
-JSON_LIMIT = 3000
+# measured on the test site: Deal 3,125 (the generic page, with its products table), Lead 3,001,
+# Organization 2,984
+JSON_LIMIT = 3200
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
@@ -87,14 +89,13 @@ class TestGetScriptContext(IntegrationTestCase):
 			(other["format"], other["summary"]), ("old", "Old-format script: Class CRMDeal (onRender).")
 		)
 
-	def test_only_what_the_page_has(self):
+	def test_the_deal_has_the_generic_page(self):
 		deal = scripts.get_script_context("CRM Deal", "Form")
-		self.assertNotIn("panelSections", deal["keys"])
 		self.assertEqual(deal["keys"]["header"]["builtin"], [])
-		self.assertEqual(deal["keys"]["tabs"]["builtinTakes"], ["hidden", "label"])
+		self.assertEqual(deal["keys"]["tabs"]["builtinTakes"], ["hidden", "label", "icon"])
+		self.assertIn("details", deal["keys"]["tabs"]["builtin"])
+		self.assertIn("connections", deal["keys"]["panelSections"]["builtin"])
 		self.assertIn("products", deal["keys"]["fields"]["tables"])
-		organization = scripts.get_script_context("CRM Organization", "Form")
-		self.assertIn("connections", organization["keys"]["panelSections"]["builtin"])
 
 	def test_only_tables_the_page_draws(self):
 		tables = scripts.get_script_context("CRM Deal", "Form")["keys"]["fields"]["tables"]
@@ -106,12 +107,11 @@ class TestGetScriptContext(IntegrationTestCase):
 		)
 		self.assertEqual(scripts.check_script("CRM Deal", "Form", script)["problems"], [])
 
-	def test_add_with_leaves_out_what_the_page_lacks(self):
+	def test_add_with_says_how_to_add_an_item(self):
 		keys = scripts.get_script_context("CRM Deal", "Form")["keys"]
-		self.assertEqual(keys["quickActions"]["notHere"], ["items"])
-		self.assertEqual(keys["quickActions"]["addWith"], "label+run")
-		self.assertEqual(keys["header"]["addWith"], "label+run or label+items")
-		self.assertEqual(keys["tabs"]["addWith"], "label+render")
+		self.assertNotIn("notHere", keys["quickActions"])
+		self.assertEqual(keys["quickActions"]["addWith"], "label+run or label+items")
+		self.assertEqual(keys["tabs"]["addWith"], "label+linkedList or label+render")
 
 	def test_list_view_says_it_is_not_supported(self):
 		context = scripts.get_script_context("CRM Deal", "List")
@@ -153,10 +153,10 @@ class TestDocFields(IntegrationTestCase):
 	def test_fields_are_grouped_by_the_tab_or_panel_that_shows_them(self):
 		doc = self.get_doc()
 		self.assertEqual(
-			list(doc), ["note", "tab data + side panel", "tab data", "side panel", "no tab or panel"]
+			list(doc), ["note", "tab details + side panel", "tab details", "side panel", "no tab or panel"]
 		)
-		self.assertEqual(doc["tab data + side panel"], "organization:Link CRM Organization")
-		self.assertEqual(doc["tab data"], "closed_date:Date,products:Table CRM Products")
+		self.assertEqual(doc["tab details + side panel"], "organization:Link CRM Organization")
+		self.assertEqual(doc["tab details"], "closed_date:Date,products:Table CRM Products")
 		self.assertEqual(doc["side panel"], "lost_notes:Text")
 		self.assertIn("lost_reason:Link CRM Lost Reason", doc["no tab or panel"].split(","))
 
@@ -169,12 +169,10 @@ class TestDocFields(IntegrationTestCase):
 		for name in (*breaks, "status_change_log", "rolling_responses"):
 			self.assertNotRegex(text, rf"\b{name}:", name)
 
-	def test_the_note_says_details_is_a_phone_tab(self):
-		self.assertIn("'details' is a tab on a phone only", self.get_doc()["note"])
-		self.assertIn("a desktop has no 'details' tab", self.get_doc()["note"])
-		organization = scripts.get_script_context("CRM Organization", "Form")["doc"]
-		self.assertNotIn("phone", organization["note"])
-		self.assertTrue(any(place.startswith("tab details") for place in organization))
+	def test_details_is_a_tab_on_every_width(self):
+		for doc in (self.get_doc(), scripts.get_script_context("CRM Organization", "Form")["doc"]):
+			self.assertNotIn("phone", doc["note"])
+			self.assertTrue(any(place.startswith("tab details") for place in doc))
 
 
 class TestDoctypeWithoutPage(IntegrationTestCase):
@@ -188,7 +186,7 @@ class TestDoctypeWithoutPage(IntegrationTestCase):
 				call()
 			message = str(raised.exception)
 			self.assertIn("'Organization' has no record page in CRM. Did you mean CRM Organization", message)
-			self.assertIn("Record pages: CRM Deal, CRM Organization, Contact, CRM Lead,", message)
+			self.assertIn("Record pages: CRM Organization, Contact, CRM Lead, CRM Deal,", message)
 
 	def test_the_doctype_is_escaped_in_the_message(self):
 		with self.assertRaises(frappe.DoesNotExistError) as raised:

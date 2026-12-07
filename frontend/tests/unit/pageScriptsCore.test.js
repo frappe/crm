@@ -14,7 +14,13 @@ import { validateDefinition } from '@/pageScripts/core/validate'
 import { buildControllers } from '@/pageScripts/core/controller'
 
 const generic = new PageSchema(schemaJson, { page: 'generic' })
-const deal = new PageSchema(schemaJson, { page: 'deal' })
+// a page without panelSections, whose tabs take no linkedList
+const narrowJson = structuredClone(schemaJson)
+narrowJson.views.Form.keys.tabs.pages.narrow = {
+  builtin: [],
+  skipProperties: ['linkedList'],
+}
+const narrow = new PageSchema(narrowJson, { page: 'narrow' })
 
 function check(
   definition,
@@ -112,11 +118,11 @@ describe('strictness', () => {
   })
 
   it('reports keys and properties the page does not have', () => {
-    expect(codes(check({ panelSections: {} }, deal))).toEqual([
+    expect(codes(check({ panelSections: {} }, narrow))).toEqual([
       ['not_on_page', 'panelSections'],
     ])
     expect(
-      codes(check({ tabs: { x: { label: 'X', linkedList: {} } } }, deal)),
+      codes(check({ tabs: { x: { label: 'X', linkedList: {} } } }, narrow)),
     ).toEqual([['not_on_page', 'tabs.x.linkedList']])
   })
 
