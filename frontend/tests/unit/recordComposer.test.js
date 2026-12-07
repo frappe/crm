@@ -181,7 +181,7 @@ describe('RecordComposer', () => {
       'ToDo:TODO-0001',
     )
     expect(pill().textContent).toContain('Reply to Call Ada')
-    expect(buttons().map((b) => b.textContent)).toContain('Add a comment')
+    expect(buttons().map((b) => b.textContent.trim())).toContain('Comment')
   })
 
   it('hides the band off the feed tabs without dropping its layout', async () => {
@@ -196,7 +196,7 @@ describe('RecordComposer', () => {
     await mountComposer({ canEmail: false })
     expect(root.querySelector('[data-email-dock]')).toBeNull()
     expect(pill().textContent).toContain('Add a comment...')
-    expect(buttons().map((b) => b.textContent)).not.toContain('Add a comment')
+    expect(buttons().map((b) => b.textContent.trim())).not.toContain('Comment')
   })
 
   it('opens the record email writer from the pill and with a recipient', async () => {
@@ -326,11 +326,11 @@ describe('RecordComposer', () => {
     expect(pill()).toBeNull()
   })
 
-  it("puts Add a comment in the docked email writer's pill", async () => {
+  it("puts Comment in the docked email writer's pill", async () => {
     await mountComposer()
     await emailOpens()
     const button = [...emailPill().querySelectorAll('button')].find(
-      (b) => b.textContent === 'Add a comment',
+      (b) => b.textContent.trim() === 'Comment',
     )
     button.click()
     await nextTick()

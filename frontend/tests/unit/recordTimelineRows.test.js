@@ -32,9 +32,11 @@ const converted = {
 }
 
 describe('getTimelineRows', () => {
-  it("gives CRM's renderers for calls, notes, tasks, SLA events and the other record's rows", () => {
+  it("gives CRM's renderers for emails, comments, calls, notes, tasks, SLA events and the other record's rows", () => {
     const rows = getTimelineRows()
     expect(Object.keys(rows)).toEqual([
+      'email',
+      'comment',
       'call',
       'note',
       'task',
@@ -44,6 +46,9 @@ describe('getTimelineRows', () => {
     ])
     expect(rows.call.row).toBeTruthy()
     expect(rows.call.icon).toBeTruthy()
+    // ActivityTimeline draws the author's avatar on the axis for emails and comments
+    expect(rows.email.icon).toBeUndefined()
+    expect(rows.comment.icon).toBeUndefined()
   })
 
   it("puts a script's renderers over CRM's", () => {

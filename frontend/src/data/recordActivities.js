@@ -29,13 +29,10 @@ export function useRecordActivities(doctype, name, socket) {
     cache: getCacheKey(doctype, name),
     auto: true,
     // a reload keeps the older pages already loaded
-    transform: (response) => {
-      const keys = new Set(response.activities.map((row) => row.key))
-      const olderRows = (timeline.data || []).filter(
-        (row) => isPagedRow(row) && !keys.has(row.key),
-      )
-      return [...response.activities, ...olderRows]
-    },
+    transform: (response) => [
+      ...response.activities,
+      ...getOlderPagedRows(timeline.data, response),
+    ],
     onSuccess: (response) => applyFirstPage(pagedSources, response),
   })
 
@@ -79,6 +76,23 @@ export function useRecordActivities(doctype, name, socket) {
     timeline,
     paginate: createHistoryPagination(doctype, name, timeline, pagedSources),
   }
+}
+
+/**
+ * The rows of older pages a reload keeps: paged rows the new first page does not cover. An email
+ * as new as the first page's oldest one would be on it, so one missing from it was deleted.
+ */
+export function getOlderPagedRows(rows, response) {
+  const keys = new Set(response.activities.map((row) => row.key))
+  const oldestEmail = response.activities
+    .filter((row) => row.type === 'email' && isPagedRow(row))
+    .map((row) => row.timestamp)
+    .sort()[0]
+  return (rows || []).filter((row) => {
+    if (!isPagedRow(row) || keys.has(row.key)) return false
+    if (row.type !== 'email') return true
+    return Boolean(response.has_more_emails && row.timestamp < oldestEmail)
+  })
 }
 
 /** The CRM Tasks of a record's open timeline, as its task rows carry them. */
