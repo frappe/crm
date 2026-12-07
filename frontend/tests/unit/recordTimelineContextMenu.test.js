@@ -115,6 +115,14 @@ describe('a right-click on an email row', () => {
     })
   })
 
+  it('lets the card grow to the full width of the row', async () => {
+    const host = await render()
+    const trigger =
+      host.querySelector('[data-text]').parentElement.parentElement
+        .parentElement
+    expect(trigger.classList).toContain('grow')
+  })
+
   it('runs a row menu item', async () => {
     const host = await render()
     await rightClick(host.querySelector('[data-text]'))

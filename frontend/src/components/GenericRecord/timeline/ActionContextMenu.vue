@@ -1,8 +1,9 @@
 <!-- A copy of @framework/ui's ActionContextMenu until CRM's frappe ships it: right-click inside the default slot opens the groups' items at the cursor, on a computer. A phone, an empty menu, a link, an editable field or text selected before the click keep the browser's own menu. -->
 <template>
+  <!-- the trigger grows like the row it wraps, so a card keeps the full width -->
   <slot v-if="isPhone" />
   <ContextMenu v-else :options="options">
-    <div>
+    <div class="flex min-w-0 grow">
       <!-- stops the right-click before the menu's trigger when the browser's menu fits better -->
       <div
         ref="area"
