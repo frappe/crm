@@ -9,6 +9,7 @@ from werkzeug.wrappers import Response
 
 from crm.integrations.api import find_contact_by_phone_number
 
+from .sla import enqueue_call_response
 from .twilio_handler import IncomingCall, Twilio, TwilioCallDetails
 
 
@@ -212,6 +213,9 @@ def update_call_status_info(**kwargs):
 	call_log = update_call_log(parent_call_sid, status=args.CallStatus)
 	if not call_log:
 		frappe.throw(_("Call log not found"), frappe.DoesNotExistError)
+
+	if args.CallStatus == "completed":
+		enqueue_call_response(args.CallSid)
 
 	call_info = {
 		"ParentCallSid": args.ParentCallSid,
