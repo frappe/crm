@@ -1,5 +1,6 @@
 <!-- The side panel's quick actions: a row that drops labels, then moves actions into
-     ⋯ as the panel narrows; or a column of icons down the collapsed strip. -->
+     ⋯ as the panel narrows; or a column of icons down the collapsed strip. An
+     action marked `menuOnly` is always in ⋯. -->
 <template>
   <TooltipProvider :hoverDelay="0" :skipDelay="500">
     <!-- nothing may shrink: the row has to overflow for the fit to be measurable -->
@@ -11,7 +12,7 @@
       <!-- a slot named after an action's key, or a script action's
            `component`, draws that action itself -->
       <template
-        v-for="(action, index) in actions.slice(0, visible)"
+        v-for="(action, index) in shown.slice(0, visible)"
         :key="action.key"
       >
         <slot :name="action.key" :action="action">
@@ -55,7 +56,7 @@ import { Dropdown, Tooltip, TooltipProvider } from 'frappe-ui'
 import { computed, useTemplateRef } from 'vue'
 
 const props = defineProps({
-  /** `{ key, label, icon, iconOnly, theme, disabled }` in row order (getPanelQuickActions). */
+  /** `{ key, label, icon, iconOnly, menuOnly, theme, disabled }` in row order (getPanelQuickActions). */
   actions: { type: Array, required: true },
   /** The collapsed strip: icons only, all of them. */
   vertical: { type: Boolean, default: false },
@@ -65,16 +66,20 @@ const props = defineProps({
 
 const emit = defineEmits(['run'])
 
+const shown = computed(() => props.actions.filter((action) => !action.menuOnly))
 const row = useTemplateRef('row')
 const { labelled, visible } = useFittedActions(
   row,
-  () => props.actions.length,
+  () => shown.value.length,
   () => !props.vertical,
-  () => props.actions.filter((action) => !action.iconOnly).length,
+  () => shown.value.filter((action) => !action.iconOnly).length,
 )
 
 const overflow = computed(() =>
-  props.actions.slice(visible.value).map((action) => ({
+  [
+    ...shown.value.slice(visible.value),
+    ...props.actions.filter((action) => action.menuOnly),
+  ].map((action) => ({
     label: __(action.label),
     icon: action.icon,
     theme: action.theme,

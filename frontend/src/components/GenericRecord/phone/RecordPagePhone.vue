@@ -61,7 +61,6 @@
         :attachmentsVersion="attachmentsVersion"
         :getScriptProps="getScriptProps"
         @created="onRefresh()"
-        @action="runQuickAction"
         @run="runTabAction"
       />
     </PullToRefresh>

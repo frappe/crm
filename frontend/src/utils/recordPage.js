@@ -287,9 +287,16 @@ export function getTabActivities(activities, tab) {
  * The side panel's quick actions in row order. Email (where the doctype takes
  * email) and Comment wear their labels while the panel is wide enough; the
  * rest are icons. Attach only on a record the user may change; Print only
- * with print permission.
+ * with print permission. New task and New note, where the user may add one,
+ * stay in the ⋯ menu (`menuOnly`): the Tasks and Notes tabs hold them too.
  */
-export function getPanelQuickActions({ canEmail, canAttach, canPrint }) {
+export function getPanelQuickActions({
+  canEmail,
+  canAttach,
+  canPrint,
+  canTask,
+  canNote,
+}) {
   return [
     canEmail && { key: 'email', label: 'Email', icon: 'lucide-mail' },
     { key: 'comment', label: 'Comment', icon: 'lucide-message-square' },
@@ -310,6 +317,18 @@ export function getPanelQuickActions({ canEmail, canAttach, canPrint }) {
       label: 'Copy link',
       icon: 'lucide-link',
       iconOnly: true,
+    },
+    canTask && {
+      key: 'task',
+      label: 'New task',
+      icon: 'lucide-square-check',
+      menuOnly: true,
+    },
+    canNote && {
+      key: 'note',
+      label: 'New note',
+      icon: 'lucide-notebook-pen',
+      menuOnly: true,
     },
   ].filter(Boolean)
 }

@@ -24,6 +24,12 @@ function context(overrides = {}) {
       { key: 'comment', label: 'Comment', icon: 'lucide-message-square' },
       { key: 'call', label: 'Call', icon: 'lucide-phone' },
       { key: 'copyLink', label: 'Copy link', icon: 'lucide-link' },
+      {
+        key: 'task',
+        label: 'New task',
+        icon: 'lucide-square-check',
+        menuOnly: true,
+      },
     ],
     runQuickAction: vi.fn(),
     headerButtons: [],
@@ -64,7 +70,7 @@ describe('genericRecordCommands', () => {
     const ctx = context()
     const commands = genericRecordCommands(ctx)
     expect(titles(commands)).toEqual(
-      expect.arrayContaining(['Send email', 'Add comment', 'Call']),
+      expect.arrayContaining(['Send email', 'Add comment', 'Call', 'New task']),
     )
     expect(titles(commands)).not.toContain('Copy link')
     commands.find((c) => c.title === 'Call').perform()

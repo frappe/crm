@@ -600,6 +600,15 @@ describe('getPanelQuickActions', () => {
     expect(keys({})).toEqual(['comment', 'copyLink'])
   })
 
+  it('keeps New task and New note in the ⋯ menu, where the user may add one', () => {
+    const actions = getPanelQuickActions({ canTask: true, canNote: true })
+    expect(actions.filter((action) => action.menuOnly)).toEqual([
+      expect.objectContaining({ key: 'task', label: 'New task' }),
+      expect.objectContaining({ key: 'note', label: 'New note' }),
+    ])
+    expect(keys({ canTask: true })).toEqual(['comment', 'copyLink', 'task'])
+  })
+
   it('opens the print view of the record', () => {
     expect(getPrintViewUrl('GR Contract', 'GRC 1/2')).toBe(
       '/printview?doctype=GR+Contract&name=GRC+1%2F2',

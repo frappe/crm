@@ -119,7 +119,6 @@
             :tab="current.value"
             :label="current.label"
             :icon="current.iconLeft"
-            @action="(key) => emit('action', key)"
           />
         </div>
       </Transition>
@@ -151,7 +150,7 @@ const props = defineProps({
   getScriptProps: { type: Function, required: true },
 })
 
-const emit = defineEmits(['created', 'action', 'run'])
+const emit = defineEmits(['created', 'run'])
 
 // tabs stay out of history: Back leaves the record, it does not step through tabs
 const activeTab = defineModel('activeTab', {

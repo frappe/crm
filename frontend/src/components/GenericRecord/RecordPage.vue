@@ -176,7 +176,6 @@
               :key="attachmentsVersion"
               :doctype="doctype"
               :docname="name"
-              :canUpload="!lockReason"
             />
             <ConnectionsTab
               v-else-if="tab.value === 'connections'"
@@ -197,7 +196,6 @@
               :bottomInset="
                 COMPOSER_TABS.includes(tab.value) ? composerInset : 0
               "
-              @action="runQuickAction"
             />
           </TabPanel>
         </Tabs>
@@ -792,6 +790,8 @@ const quickActions = computed(() =>
       canEmail: hasEmail(meta.value),
       canAttach: !lockReason.value,
       canPrint: Boolean(permissions.data?.permissions?.print),
+      canTask: canAdd.value.task,
+      canNote: canAdd.value.note,
     }),
     document.quickActions,
   ),

@@ -1,7 +1,7 @@
 <!-- A record tab listing the records of another doctype that link here, from
      a script tab's `linkedList: { doctype, fieldname }`. Its New and Add
-     existing sit in the page header (LinkedListActions) while it is open,
-     and in its empty state. -->
+     existing are the tab's action, at the end of the tab bar
+     (LinkedListActions). -->
 <template>
   <!-- the list sits a step below the tabs, as the list page sits below its controls -->
   <div class="flex min-h-0 flex-1 flex-col pt-3">
@@ -24,24 +24,11 @@
       :title="__('No {0} yet', [plural])"
       :description="__('{0} linked to this record show up here.', [plural])"
       :icon="icon"
-    >
-      <template #actions>
-        <LinkedListActions
-          :doctype="doctype"
-          :fieldname="fieldname"
-          :value="value"
-          :label="label"
-          :addExisting="addExisting"
-          :linkedList="linkedList"
-          @linked="linkedList.resource.reload()"
-        />
-      </template>
-    </EmptyState>
+    />
   </div>
 </template>
 
 <script setup>
-import LinkedListActions from '@/components/GenericRecord/LinkedListActions.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import GenericListView from '@/components/ListViews/GenericListView.vue'
 import { getMeta } from '@/stores/meta'

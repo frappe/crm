@@ -2,7 +2,7 @@
   <div
     class="flex flex-1 flex-col px-4 pb-5 sm:mx-auto sm:w-full sm:max-w-3xl sm:px-5"
   >
-    <!-- a phone's tab has no toolbar: it attaches from its quick actions -->
+    <!-- Upload is the tab's action, at the end of the tab bar -->
     <div v-if="isPhone && files.data?.length" class="pt-4">
       <AttachmentArea :attachments="files.data" @reload="files.reload()" />
     </div>
@@ -15,48 +15,23 @@
               : __('{0} attachments', [files.data.length])
           }}
         </span>
-        <Button
-          v-if="canUpload"
-          :label="__('Upload')"
-          iconLeft="lucide-upload"
-          @click="showFilesUploader = true"
-        />
       </div>
       <AttachmentArea :attachments="files.data" @reload="files.reload()" />
     </template>
-    <EmptyState v-else-if="!files.loading" v-bind="emptyState">
-      <template v-if="canUpload && !isPhone" #actions>
-        <Button
-          :label="__('Upload')"
-          iconLeft="lucide-upload"
-          @click="showFilesUploader = true"
-        />
-      </template>
-    </EmptyState>
+    <EmptyState v-else-if="!files.loading" v-bind="emptyState" />
   </div>
-  <FilesUploader
-    v-model="showFilesUploader"
-    :doctype="doctype"
-    :docname="docname"
-    @after="files.reload()"
-  />
 </template>
 
 <script setup>
 import AttachmentArea from '@/components/Activities/AttachmentArea.vue'
-import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { isPhone } from '@/composables/phone'
 import { createListResource } from 'frappe-ui'
-import { ref } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
   docname: { type: String, required: true },
-  canUpload: { type: Boolean, default: false },
 })
-
-const showFilesUploader = ref(false)
 
 const emptyState = {
   inline: true,
