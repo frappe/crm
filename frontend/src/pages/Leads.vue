@@ -24,7 +24,7 @@
     v-model:resizeColumn="triggerResize"
     v-model:updatedPageCount="updatedPageCount"
     doctype="CRM Lead"
-    :filters="{ converted: 0, ...briefFilters }"
+    :filters="listFilters"
     :filtersLabel="briefFiltersLabel"
     :options="{
       allowedViews: ['list', 'group_by', 'kanban', 'summary'],
@@ -323,6 +323,11 @@ const {
   ready: briefReady,
   clear: clearBriefFilters,
 } = useBriefFilter()
+
+// one object, not a literal in the template: a new object on each render makes
+// ViewControls' currentFilters change, which the grouped table reads, and
+// Leads renders again without end
+const listFilters = computed(() => ({ converted: 0, ...briefFilters.value }))
 
 function getRoute(name) {
   return {
