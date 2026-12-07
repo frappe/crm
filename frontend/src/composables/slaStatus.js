@@ -174,8 +174,6 @@ export function useSlaStatus(data, onPick) {
     startText,
     endText,
     endTooltip,
-    footerText: __(
-      'Customer messages set Open. Our replies by email, WhatsApp or a call from CRM set Replied.',
-    ),
+    footerText: __('Their messages set Open, our replies set Replied.'),
   })
 }
