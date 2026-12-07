@@ -1,35 +1,30 @@
-<!-- The page header's actions while a linkedList tab is open, or a panel
+<!-- A linkedList tab's action at the end of the tab bar, or a panel
      section's +: New, or a menu with New and Add existing when the tab links
-     records that exist. -->
+     records that exist. A phone draws a + and lists the menu in a sheet. -->
 <template>
-  <Dropdown
+  <DropdownSheet
     v-if="action === 'menu'"
     :options="menu"
-    :align="compact ? 'end' : 'start'"
+    :title="__('Add {0}', [label])"
+    align="end"
   >
     <Button
-      v-if="compact"
-      variant="ghost"
-      icon="lucide-plus"
       :label="__('Add {0}', [label])"
+      v-bind="
+        button || { iconLeft: 'lucide-plus', iconRight: 'lucide-chevron-down' }
+      "
     />
-    <Button
-      v-else
-      :label="__('Add {0}', [label])"
-      iconLeft="lucide-plus"
-      iconRight="lucide-chevron-down"
-    />
-  </Dropdown>
+  </DropdownSheet>
   <Button
     v-else-if="action === 'new'"
     :label="__('New {0}', [label])"
-    v-bind="compact ? COMPACT : { iconLeft: 'lucide-plus' }"
+    v-bind="button || { iconLeft: 'lucide-plus' }"
     @click="create"
   />
   <Button
     v-else-if="action === 'link'"
     :label="__('Add existing {0}', [label])"
-    v-bind="compact ? COMPACT : { iconLeft: 'lucide-link' }"
+    v-bind="button || { iconLeft: 'lucide-link' }"
     @click="showPicker = true"
   />
   <component
@@ -51,10 +46,13 @@
 </template>
 
 <script setup>
+import DropdownSheet from '@/components/DropdownSheet.vue'
 import LinkExistingDialog from '@/components/GenericRecord/LinkExistingDialog.vue'
+import { isPhone } from '@/composables/phone'
 import { useLinkedListCreate } from '@/data/linkedList'
 import { getLinkedListAction } from '@/utils/pageExtensions'
-import { Button, Dropdown } from 'frappe-ui'
+import { TAB_ACTION_BUTTON } from '@/utils/recordPagePhone'
+import { Button } from 'frappe-ui'
 import { computed, ref } from 'vue'
 
 const props = defineProps({
@@ -72,7 +70,11 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
 })
 
-const COMPACT = { variant: 'ghost', icon: 'lucide-plus' }
+// a + icon in a panel section's header or a phone's tab row; else labelled
+const button = computed(() => {
+  if (props.compact) return { variant: 'ghost', icon: 'lucide-plus' }
+  return isPhone.value ? TAB_ACTION_BUTTON : null
+})
 
 const emit = defineEmits(['linked'])
 

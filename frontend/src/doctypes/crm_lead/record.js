@@ -35,12 +35,6 @@ const TAB_ORDER = [
   'whatsapp',
 ]
 
-const EVENTS_TAB = {
-  name: 'Events',
-  icon: 'lucide-calendar',
-  component: markRaw(EventsTab),
-}
-
 export class CRMLead {
   onRender() {
     // a New Lead dialog runs the script of the record it creates
@@ -50,7 +44,7 @@ export class CRMLead {
       this.getConvertAction(),
     ]
     this.quickActions = this.getQuickActions()
-    this.tabs = [EVENTS_TAB, whatsAppTab]
+    this.tabs = [this.getEventsTab(), whatsAppTab]
     this.tabOrder = TAB_ORDER
     this.panelSections = [this.getNextStepSection()]
     // the next step leads a desktop's side panel; a phone's SLA row comes first
@@ -142,13 +136,30 @@ export class CRMLead {
         // one line in a phone's foot bar
         label: this.isPhone.value ? 'Schedule' : 'Schedule event',
         icon: 'lucide-calendar-plus',
-        run: () =>
-          showComponentDialog(EventModal, {
-            doctype: 'CRM Lead',
-            docname: this.doc.name,
-          }),
+        run: () => this.scheduleEvent(),
       },
     ]
+  }
+
+  // its + schedules one, as the Schedule event quick action does
+  getEventsTab() {
+    return {
+      name: 'Events',
+      icon: 'lucide-calendar',
+      component: markRaw(EventsTab),
+      action: {
+        label: 'Schedule event',
+        icon: 'lucide-calendar-plus',
+        run: () => this.scheduleEvent(),
+      },
+    }
+  }
+
+  scheduleEvent() {
+    showComponentDialog(EventModal, {
+      doctype: 'CRM Lead',
+      docname: this.doc.name,
+    })
   }
 
   getNextStepSection() {

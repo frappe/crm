@@ -5,6 +5,13 @@ import { getAmendedCopy } from '@/utils/recordPage'
 /** The quick-actions bar shows this many actions, then More. */
 export const SHOWN_QUICK_ACTIONS = 4
 
+/** The + at the end of the tab row, as frappe-ui Button props: a 44px wide target. */
+export const TAB_ACTION_BUTTON = {
+  icon: 'lucide-plus',
+  size: 'md',
+  class: '!w-11',
+}
+
 /**
  * The record's quick actions in bar order. Email only where the doctype takes
  * email; Note and Task only where its timeline shows them.

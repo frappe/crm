@@ -43,7 +43,7 @@
 							"builtinWhen": {
 								"emails": "has an email field",
 								"comments": "phone only",
-								"calls,tasks,notes": "has any",
+								"calls,tasks,notes": "has any, or the user may add one (calls: while calling is on)",
 								"connections": "has connections, and phone or Connections section hidden"
 							},
 							"patchable": ["hidden", "label", "icon"],

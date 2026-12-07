@@ -124,17 +124,37 @@ export function getRecordTitle(meta, doc, name) {
 export function hasEmail(meta) {
   return Boolean(
     meta?.email_append_to ||
-      meta?.fields?.some((field) => field.options === 'Email'),
+    meta?.fields?.some((field) => field.options === 'Email'),
   )
+}
+
+// What a built-in tab's `+` adds: a key the page runs as a quick action, the
+// button's label, and the shorter label Activity's New menu lists it by
+const TAB_ACTIONS = {
+  emails: { key: 'email', label: 'New email', menuLabel: 'Email' },
+  comments: { key: 'comment', label: 'New comment', menuLabel: 'Comment' },
+  calls: { key: 'logCall', label: 'Log a call' },
+  tasks: { key: 'task', label: 'New task', menuLabel: 'Task' },
+  notes: { key: 'note', label: 'New note', menuLabel: 'Note' },
+  attachments: { key: 'attach', label: 'Upload', menuLabel: 'Upload file' },
+}
+
+const COMMENTS_TAB = {
+  value: 'comments',
+  label: 'Comments',
+  iconLeft: 'lucide-message-square',
+  type: 'comment',
 }
 
 /**
  * The record page's tabs. Details leads on a desktop, where Activity also
  * holds the comments; a phone opens Details as a sheet and keeps its Comments
- * tab. Emails only for a doctype that takes email; Calls, Tasks and Notes
- * only when the doctype's controller adds those rows to its timeline
- * (Activity leaves tasks out); Connections only when records that open in
- * CRM link here and the side panel has no Connections section.
+ * tab. Emails only for a doctype that takes email; Tasks and Notes when the
+ * user may add one (`can.task`, `can.note`), else when the timeline has
+ * those rows (Activity leaves tasks out); Calls likewise, while calling is
+ * on (`can.calling`); Connections only when records that open in CRM link
+ * here and the side panel has no Connections section. A tab the user may
+ * add to has an `action`: Attachments with `can.upload`.
  */
 export function getRecordTabs({
   meta,
@@ -142,8 +162,10 @@ export function getRecordTabs({
   connections = [],
   isPhone = false,
   hasConnectionsSection = false,
+  can = {},
 }) {
   const has = (type) => activities.some((row) => row.type === type)
+  const canLogCall = Boolean(can.calling && can.logCall)
   const details = {
     value: 'details',
     label: 'Details',
@@ -157,42 +179,56 @@ export function getRecordTabs({
       iconLeft: 'lucide-activity',
       hiddenTypes: ['task'],
     },
-    hasEmail(meta) && {
-      value: 'emails',
-      label: 'Emails',
-      iconLeft: 'lucide-mail',
-      type: 'email',
-    },
-    isPhone && {
-      value: 'comments',
-      label: 'Comments',
-      iconLeft: 'lucide-message-square',
-      type: 'comment',
-    },
+    hasEmail(meta) &&
+      withAction(
+        {
+          value: 'emails',
+          label: 'Emails',
+          iconLeft: 'lucide-mail',
+          type: 'email',
+        },
+        true,
+      ),
+    isPhone && withAction(COMMENTS_TAB, true),
     isPhone && details,
-    has('call') && {
-      value: 'calls',
-      label: 'Calls',
-      iconLeft: 'lucide-phone',
-      type: 'call',
-    },
-    has('task') && {
-      value: 'tasks',
-      label: 'Tasks',
-      iconLeft: 'lucide-square-check',
-      type: 'task',
-    },
-    has('note') && {
-      value: 'notes',
-      label: 'Notes',
-      iconLeft: 'lucide-notebook-pen',
-      type: 'note',
-    },
-    {
-      value: 'attachments',
-      label: 'Attachments',
-      iconLeft: 'lucide-paperclip',
-    },
+    (has('call') || canLogCall) &&
+      withAction(
+        {
+          value: 'calls',
+          label: 'Calls',
+          iconLeft: 'lucide-phone',
+          type: 'call',
+        },
+        canLogCall,
+      ),
+    (has('task') || can.task) &&
+      withAction(
+        {
+          value: 'tasks',
+          label: 'Tasks',
+          iconLeft: 'lucide-square-check',
+          type: 'task',
+        },
+        can.task,
+      ),
+    (has('note') || can.note) &&
+      withAction(
+        {
+          value: 'notes',
+          label: 'Notes',
+          iconLeft: 'lucide-notebook-pen',
+          type: 'note',
+        },
+        can.note,
+      ),
+    withAction(
+      {
+        value: 'attachments',
+        label: 'Attachments',
+        iconLeft: 'lucide-paperclip',
+      },
+      can.upload,
+    ),
     connections.length &&
       !hasConnectionsSection && {
         value: 'connections',
@@ -200,6 +236,41 @@ export function getRecordTabs({
         iconLeft: 'lucide-link',
       },
   ].filter(Boolean)
+}
+
+// the action's icon is its tab's, which Activity's New menu shows
+function withAction(tab, canAdd) {
+  if (!canAdd) return tab
+  return { ...tab, action: { ...TAB_ACTIONS[tab.value], icon: tab.iconLeft } }
+}
+
+/**
+ * The tabs with Activity's `+ New` menu: every other tab's action that is
+ * one action, not a menu, in tab order, by its `menuLabel`. A desktop has no
+ * Comments tab, as Activity holds the comments, so Comment follows Email.
+ */
+export function addActivityMenu(tabs, { isPhone = false } = {}) {
+  const actions = tabs
+    .filter((tab) => tab.value !== 'activity' && isOneAction(tab.action))
+    .map((tab) => tab.action)
+  if (!isPhone) {
+    const email = actions.findIndex((action) => action.key === 'email')
+    actions.splice(email + 1, 0, withAction(COMMENTS_TAB, true).action)
+  }
+  if (!actions.length) return tabs
+  const items = actions.map((action) => ({
+    ...action,
+    label: action.menuLabel || action.label,
+  }))
+  return tabs.map((tab) =>
+    tab.value === 'activity'
+      ? { ...tab, action: { label: 'New', items } }
+      : tab,
+  )
+}
+
+function isOneAction(action) {
+  return Boolean(action && !action.items && (action.run || action.key))
 }
 
 /**

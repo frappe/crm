@@ -17,17 +17,6 @@
         v-bind="getScriptProps(item, 'action')"
         @reload="reloadRecord"
       />
-      <LinkedListActions
-        v-if="openLinkedTab"
-        :key="`${openLinkedTab.value}:${openLinkedTab.linkedList.doctype}:${openLinkedTab.linkedList.fieldname}`"
-        :doctype="openLinkedTab.linkedList.doctype"
-        :fieldname="openLinkedTab.linkedList.fieldname"
-        :label="openLinkedTab.linkedList.label"
-        :addExisting="canAddExisting(openLinkedTab.linkedList)"
-        :value="name"
-        :linkedList="getLinkedList(openLinkedTab.linkedList, name)"
-        @linked="refreshRelated"
-      />
       <CustomActions v-if="headerButtons.length" :actions="headerButtons" />
       <Dropdown :options="moreActions" align="end">
         <Button icon="lucide-ellipsis" :label="__('More actions')" />
@@ -153,21 +142,24 @@
           ref="tabsRef"
           v-model="activeTab"
           as="div"
-          :tabs="tabs"
-          class="flex flex-1 flex-col overflow-hidden [&_[role='tablist']]:gap-7.5 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
+          class="flex flex-1 flex-col overflow-hidden [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
           @scroll.capture="(event) => onScroll(event, activeTab)"
         >
-          <template #tab-label="{ tab }">{{ __(tab.label) }}</template>
-          <template #tab-suffix="{ tab, active }">
-            <span
-              v-if="tab.count"
-              class="tabular-nums"
-              :class="active ? 'text-ink-gray-7' : 'text-ink-gray-5'"
-            >
-              {{ tab.count }}
-            </span>
-          </template>
-          <template #tab-panel="{ tab }">
+          <RecordTabBar :tabs="tabs" :activeTab="activeTab">
+            <RecordTabAction
+              v-if="openTab"
+              :tab="openTab"
+              :name="name"
+              :linkedList="
+                openTab.linkedList
+                  ? getLinkedList(openTab.linkedList, name)
+                  : null
+              "
+              @run="runTabAction"
+              @linked="refreshRelated"
+            />
+          </RecordTabBar>
+          <TabPanel v-for="tab in tabs" :key="tab.value" :value="tab.value">
             <component
               :is="tab.component"
               v-if="tab.component"
@@ -207,7 +199,7 @@
               "
               @action="runQuickAction"
             />
-          </template>
+          </TabPanel>
         </Tabs>
         <RecordComposer
           ref="composer"
@@ -289,7 +281,6 @@ import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
 import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
 import ConnectionsSection from '@/components/GenericRecord/connections/ConnectionsSection.vue'
-import LinkedListActions from '@/components/GenericRecord/LinkedListActions.vue'
 import LinkedListPanel from '@/components/GenericRecord/LinkedListPanel.vue'
 import LinkedListTab from '@/components/GenericRecord/LinkedListTab.vue'
 import PrimaryAction from '@/components/GenericRecord/PrimaryAction.vue'
@@ -300,6 +291,8 @@ import RecordPageSkeleton from '@/components/GenericRecord/RecordPageSkeleton.vu
 import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
 import RecordPanel from '@/components/GenericRecord/RecordPanel.vue'
 import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
+import RecordTabAction from '@/components/GenericRecord/RecordTabAction.vue'
+import RecordTabBar from '@/components/GenericRecord/RecordTabBar.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
 import SLAGlanceRow from '@/components/SLAGlanceRow.vue'
 import SLASection from '@/components/SLASection.vue'
@@ -313,11 +306,13 @@ import { useActiveTabManager } from '@/composables/useActiveTabManager'
 import { useScriptsReady } from '@/composables/useScriptsReady'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
 import { useRecordStatus } from '@/composables/useRecordStatus'
+import { callEnabled } from '@/composables/telephony'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
-import { useRecordActivities } from '@/data/recordActivities'
+import { openActivityForm, useRecordActivities } from '@/data/recordActivities'
+import { hasCreatePermission } from '@/data/permission'
 import { useRecordLocks } from '@/data/recordLocks'
 import { getSettings } from '@/stores/settings'
 import { globalStore } from '@/stores/global'
@@ -330,7 +325,6 @@ import { isConnectionsSectionShown } from '@/utils/connections'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
   addScriptQuickActions,
-  canAddExisting,
   getLinkedListDoctypes,
   getPanelLinkedListTabs,
   isPanelSectionOn,
@@ -341,6 +335,7 @@ import {
   toLinkedListTab,
 } from '@/utils/pageExtensions'
 import {
+  addActivityMenu,
   canSetStatus as getCanSetStatus,
   getPanelQuickActions,
   getPrintViewUrl,
@@ -351,13 +346,18 @@ import {
   groupConnections,
   hasEmail,
 } from '@/utils/recordPage'
-import { getDuplicateValues, splitPhoneSections } from '@/utils/recordPagePhone'
+import {
+  canCreateRecord,
+  getDuplicateValues,
+  splitPhoneSections,
+} from '@/utils/recordPagePhone'
 import { applyStatusChange } from '@/utils/recordStatus'
 import {
   Badge,
   Breadcrumbs,
   Dropdown,
   Skeleton,
+  TabPanel,
   Tabs,
   call,
   createResource,
@@ -518,7 +518,23 @@ const panelSections = computed(() =>
 )
 const phoneSections = computed(() => splitPhoneSections(panelSections.value))
 
-// the page's tabs with the scripts' tabs and tab order applied
+// what the user may add from the tabs' actions: notes, tasks and call logs
+// only to a record they may edit
+const canAdd = computed(() => {
+  const canEdit = lockReason.value !== 'read-only'
+  const can = (doctype) =>
+    canEdit && canCreateRecord(hasCreatePermission(doctype))
+  return {
+    task: can('CRM Task'),
+    note: can('FCRM Note'),
+    logCall: can('CRM Call Log'),
+    calling: callEnabled.value,
+    upload: !lockReason.value,
+  }
+})
+
+// the page's tabs with the scripts' tabs and tab order applied, then
+// Activity's New menu made from the other tabs' actions
 const tabs = computed(() => {
   const builtIn = getRecordTabs({
     meta: meta.value,
@@ -526,6 +542,7 @@ const tabs = computed(() => {
     connections: connections.value,
     isPhone: isPhone.value,
     hasConnectionsSection: hasConnectionsSection.value,
+    can: canAdd.value,
   }).map((tab) => ({ ...tab, name: tab.label }))
   // a phone has no side panel: its linkedList sections, and its sections
   // with a component that are not glance rows, are tabs
@@ -539,17 +556,17 @@ const tabs = computed(() => {
     toLinkedListTab(tab, LinkedListTab, name),
   )
   const merged = mergeFormTabs(builtIn, scriptTabs)
-  return orderByName(merged, document.tabOrder).map((tab) => ({
+  const ordered = orderByName(merged, document.tabOrder)
+  return addActivityMenu(ordered, { isPhone: isPhone.value }).map((tab) => ({
     ...tab,
     count: getTabCount(tab),
   }))
 })
 
-// the open tab when it is a linkedList tab: its New and Add existing join the header
-const openLinkedTab = computed(() => {
-  const tab = tabs.value.find((t) => t.value === activeTab.value)
-  return tab?.linkedList ? tab : null
-})
+// the open tab, whose action ends the tab bar
+const openTab = computed(() =>
+  tabs.value.find((tab) => tab.value === activeTab.value),
+)
 
 // a linkedList tab's records load once per visit, for its count and its body
 const { getLinkedList, reloadLinkedLists } = useLinkedLists()
@@ -785,9 +802,16 @@ const isComposerTab = computed(() => COMPOSER_TABS.includes(activeTab.value))
 const composer = useTemplateRef('composer')
 const composerInset = ref(0)
 
+// a script tab's action runs itself; a built-in one is a quick action's key
+function runTabAction(action) {
+  if (typeof action.run === 'function') action.run()
+  else runQuickAction(action.key)
+}
+
 // `to` is an email's recipient, as when a contact's email is sent from the panel
 function runQuickAction(key, to) {
   if (runScriptQuickAction(document.quickActions, key)) return
+  if (openActivityForm(key, doctype, name)) return
   if (key === 'email' || key === 'comment') {
     if (!isComposerTab.value) activeTab.value = 'activity'
     composer.value.open(key, to)

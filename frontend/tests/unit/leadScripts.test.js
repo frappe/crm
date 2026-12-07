@@ -232,6 +232,20 @@ describe('CRM Lead record script', () => {
     expect(context.tabs.map((tab) => tab.name)).toEqual(['Events', 'WhatsApp'])
   })
 
+  it("puts Schedule event at the end of the Events tab's bar", () => {
+    const [events] = rendered(record()).tabs
+    expect(events.action).toMatchObject({
+      label: 'Schedule event',
+      icon: 'lucide-calendar-plus',
+    })
+    showComponentDialog.mockClear()
+    events.action.run()
+    expect(showComponentDialog).toHaveBeenCalledWith(
+      { name: 'Modals/EventModal.vue' },
+      { doctype: 'CRM Lead', docname: 'LEAD-1' },
+    )
+  })
+
   it('shows the next step on a desktop only while there is one', () => {
     const desktop = rendered(record()).panelSections[0]
     expect(desktop).toMatchObject({ name: 'next_step', phone: 'glance' })

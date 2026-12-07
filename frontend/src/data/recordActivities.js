@@ -5,6 +5,7 @@ import {
   isPagedRow,
 } from '@framework/ui/components/ActivityTimeline/pagination'
 import { subscribeToDoc } from '@framework/ui/socket'
+import { useDoctypeModal } from '@/composables/doctypeModal'
 import { isDocumentDeleted } from '@/data/document'
 import { createResource, getCachedResource } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
@@ -86,6 +87,28 @@ export function getRecordTasks(doctype, name) {
   return (timeline?.data || [])
     .filter((row) => row.type === 'task')
     .map((row) => row.data)
+}
+
+// CRM's own forms for what a record's tabs add, by quick action key
+const ACTIVITY_FORMS = {
+  note: { doctype: 'FCRM Note', title: 'Note' },
+  task: { doctype: 'CRM Task', title: 'Task' },
+  logCall: { doctype: 'CRM Call Log', title: 'Call Log' },
+}
+
+/**
+ * Open the form for a new note, task or call log (`key`) linked to the
+ * record; its timeline reloads once one is created. False for another key.
+ */
+export function openActivityForm(key, doctype, name) {
+  const form = ACTIVITY_FORMS[key]
+  if (!form) return false
+  useDoctypeModal().showModal({
+    ...form,
+    defaults: { reference_doctype: doctype, reference_docname: name },
+    callbacks: { afterInsert: () => reloadRecordActivities(doctype, name) },
+  })
+  return true
 }
 
 /** Refetch a record's open timeline, for a change no realtime event reports, such as a note edit. */
