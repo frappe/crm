@@ -8,8 +8,10 @@
     ref="panel"
     v-model:dirty="dirty"
     v-model:builder-open="disableSettingModalOutsideClick"
+    class="px-4 py-4 sm:px-6 sm:py-8"
     :headless="isPhone"
     :actions-target="isPhone ? '#settings-phone-actions' : undefined"
+    app="crm"
     :show-append-actions="false"
   >
     <template #account-settings="{ controller }">

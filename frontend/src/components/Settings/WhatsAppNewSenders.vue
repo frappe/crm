@@ -27,7 +27,6 @@
 
 <script setup>
 import Select from '@/components/Controls/Select.vue'
-import { useAppendToggle } from '@whatsapp/ui'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -35,28 +34,15 @@ const props = defineProps({
   controller: { type: Object, required: true },
 })
 
-const createsLeads = useAppendToggle(props.controller, {
-  append_to: 'CRM Lead',
-  trigger_on: 'Incoming',
-})
-const createsDeals = useAppendToggle(props.controller, {
-  append_to: 'CRM Deal',
-  trigger_on: 'Incoming',
-})
-
 const options = [
   { label: __('Nothing'), value: 'none' },
-  { label: __('Lead'), value: 'lead' },
-  { label: __('Deal'), value: 'deal' },
+  { label: __('Lead'), value: 'CRM Lead' },
+  { label: __('Deal'), value: 'CRM Deal' },
 ]
 
-// the two rows are exclusive (crm.api.whatsapp.validate_account), so one choice sets both
 const newSenders = computed({
-  get: () =>
-    createsDeals.value ? 'deal' : createsLeads.value ? 'lead' : 'none',
-  set: (choice) => {
-    createsLeads.value = choice === 'lead'
-    createsDeals.value = choice === 'deal'
-  },
+  get: () => props.controller.doc.append_to || 'none',
+  set: (choice) =>
+    props.controller.setAppendTo(choice === 'none' ? null : choice),
 })
 </script>

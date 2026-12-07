@@ -277,6 +277,7 @@ def make_whatsapp_recipient() -> dict:
 		{
 			"doctype": "WA Account",
 			"account_name": f"_Test Interactions {frappe.generate_hash(length=5)}",
+			"app": "crm",
 			"status": "Active",
 			"phone_id": frappe.generate_hash(length=8),
 		}

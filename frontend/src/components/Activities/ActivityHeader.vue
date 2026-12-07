@@ -3,7 +3,15 @@
     v-if="title !== 'Data'"
     class="mx-3 my-3 flex items-center justify-between text-lg-medium sm:mx-10 sm:mb-4 sm:mt-8"
   >
-    <div class="flex h-8 items-center text-2xl-semibold text-ink-gray-8">
+    <div class="flex h-8 items-center gap-1 text-2xl-semibold text-ink-gray-8">
+      <Button
+        v-if="back"
+        class="-ml-2"
+        variant="ghost"
+        icon="lucide-chevron-left"
+        :aria-label="__('Choose another number')"
+        @click="back"
+      />
       {{ label || __(title) }}
     </div>
     <!-- a script tab's component owns its pane — no header action -->
@@ -87,6 +95,7 @@ const props = defineProps({
   modalRef: { type: Object, default: () => ({}) },
   tabs: { type: Array, default: () => [] },
   customPane: { type: Boolean, default: false },
+  back: { type: Function, default: null },
 })
 
 const { makeCall } = globalStore()

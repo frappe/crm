@@ -117,6 +117,8 @@ const props = defineProps({
   docname: { type: String, default: '' },
   doc: { type: Object, default: () => ({}) },
   to: { type: String, default: '' },
+  // the WhatsApp account the conversation sends from; templates belong to one account
+  account: { type: String, default: '' },
 })
 
 const show = defineModel({ type: Boolean })
@@ -135,6 +137,7 @@ const templates = useTemplates({
   referenceDoctype: () => props.doctype,
   referenceDocname: () => props.docname,
   to: () => props.to,
+  account: () => props.account || undefined,
 })
 
 const missingRecipientError = computed(() =>

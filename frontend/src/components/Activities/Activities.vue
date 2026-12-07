@@ -9,6 +9,11 @@
     :modalRef="modalRef"
     :tabs="tabs"
     :customPane="Boolean(tabComponent)"
+    :back="
+      title == 'WhatsApp' && messages.chosenAccount
+        ? messages.clearAccount
+        : null
+    "
   />
   <FadedScrollableDiv class="flex flex-col h-full overflow-y-auto">
     <div v-if="tabComponent" class="flex flex-col h-full">
@@ -515,6 +520,70 @@
         @afterSave="(data) => emit('afterSave', data)"
       />
     </div>
+    <div
+      v-else-if="title == 'WhatsApp' && messages.needsAccount"
+      class="flex flex-1 flex-col px-3 sm:px-10"
+    >
+      <!-- a third of the way down, as EmptyState sits -->
+      <div class="min-h-12 grow" />
+      <AccountChooser
+        :accounts="messages.accounts"
+        :recipient-name="senderName"
+        :title-label="__('Message {0} on WhatsApp', ['{0}'])"
+        :description-label="
+          __(
+            'Choose the number to send from. Replies come back to the same number.',
+          )
+        "
+        :default-account="messages.defaultAccount"
+        :can-set-default="messages.canSetDefault"
+        :default-label="__('Default')"
+        :set-default-label="__('Use this number by default')"
+        @set-default="messages.setDefaultAccount"
+        @choose="messages.chooseAccount"
+      />
+      <div class="min-h-12 grow-[2]" />
+    </div>
+    <EmptyState
+      v-else-if="title == 'WhatsApp' && !hasMobileNumber"
+      inline
+      :name="__(title)"
+      :title="__('No mobile number')"
+      :description="
+        canAddMobileNumber
+          ? __('Add a mobile number to start a WhatsApp conversation.')
+          : __(
+              'Add a primary contact to this deal to message them on WhatsApp.',
+            )
+      "
+      :icon="WhatsAppIcon"
+    >
+      <template v-if="canAddMobileNumber" #actions>
+        <Button
+          variant="solid"
+          icon-left="lucide-plus"
+          :label="__('Add mobile number')"
+          @click="showAddMobileNumber = true"
+        />
+      </template>
+    </EmptyState>
+    <EmptyState
+      v-else-if="canStartWhatsApp"
+      inline
+      :name="__(title)"
+      :title="__('No WhatsApp messages yet')"
+      :description="__('Send a template to start the conversation.')"
+      :icon="WhatsAppIcon"
+    >
+      <template #actions>
+        <Button variant="solid" @click="showWhatsAppTemplates = true">
+          <template #prefix>
+            <EmailTemplateIcon class="h-4 w-4" />
+          </template>
+          <span>{{ __('Send Template') }}</span>
+        </Button>
+      </template>
+    </EmptyState>
     <EmptyState
       v-else
       inline
@@ -534,7 +603,12 @@
       @scroll="scroll"
     />
     <div
-      v-if="!tabComponent && title == 'WhatsApp' && !hasMobileNumber"
+      v-if="
+        !tabComponent &&
+        title == 'WhatsApp' &&
+        !hasMobileNumber &&
+        messages.messages.length
+      "
       class="mx-3 mb-2.5 flex items-center gap-2 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-7 sm:mx-10"
     >
       <span
@@ -544,7 +618,12 @@
       {{ __('Add a mobile number to send WhatsApp messages.') }}
     </div>
     <MessageInput
-      v-else-if="!tabComponent && title == 'WhatsApp'"
+      v-else-if="
+        !tabComponent &&
+        title == 'WhatsApp' &&
+        messages.messages.length &&
+        !messages.needsAccount
+      "
       v-bind="messages"
       class="mx-3 mb-2.5 sm:mx-10"
       :sender-name="senderName"
@@ -568,6 +647,26 @@
         />
       </template>
     </MessageInput>
+    <AccountChooser
+      v-else-if="
+        !tabComponent && title == 'WhatsApp' && messages.messages.length
+      "
+      class="mx-3 mb-2.5 border-t border-outline-gray-1 sm:mx-10"
+      :accounts="messages.accounts"
+      :recipient-name="senderName"
+      :title-label="__('Message {0} on WhatsApp', ['{0}'])"
+      :description-label="
+        __(
+          'Choose the number to send from. Replies come back to the same number.',
+        )
+      "
+      :default-account="messages.defaultAccount"
+      :can-set-default="messages.canSetDefault"
+      :default-label="__('Default')"
+      :set-default-label="__('Use this number by default')"
+      @set-default="messages.setDefaultAccount"
+      @choose="messages.chooseAccount"
+    />
   </div>
   <WhatsAppTemplateSelectorModal
     v-if="whatsappEnabled"
@@ -576,7 +675,15 @@
     :docname="docname"
     :doc="doc"
     :to="doc.mobile_no"
+    :account="messages.account"
     @sent="onTemplateSent"
+  />
+  <AddMobileNumberModal
+    v-if="whatsappEnabled"
+    v-model="showAddMobileNumber"
+    :document="_document"
+    :contact="primaryContact"
+    @saved="onMobileNumberAdded"
   />
   <AllModals
     ref="modalRef"
@@ -633,6 +740,7 @@ import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
 import CommunicationArea from '@/components/CommunicationArea.vue'
 import WhatsAppTemplateSelectorModal from '@/components/Modals/WhatsAppTemplateSelectorModal.vue'
 import AllModals from '@/components/Activities/AllModals.vue'
+import AddMobileNumberModal from '@/components/Modals/AddMobileNumberModal.vue'
 import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
 import { startCase } from '@/utils'
@@ -642,7 +750,12 @@ import { usersStore } from '@/stores/users'
 import { useTimelinePreferences } from '@/composables/useTimelinePreferences'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
-import { MessageInput, MessageList, useMessages } from '@whatsapp/ui'
+import {
+  AccountChooser,
+  MessageInput,
+  MessageList,
+  useMessages,
+} from '@whatsapp/ui'
 import { subscribeToDoc } from '@framework/ui/socket'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { Avatar, Button, createResource, toast } from 'frappe-ui'
@@ -735,7 +848,38 @@ const all_activities = createResource({
 })
 
 const showWhatsAppTemplates = ref(false)
+const showAddMobileNumber = ref(false)
+
+// shares the Deal page's cache, so both see the same contacts
+const dealContacts = createResource({
+  url: 'crm.fcrm.doctype.crm_deal.api.get_deal_contacts',
+  params: { name: props.docname },
+  cache: ['deal_contacts', props.docname],
+  auto: props.doctype === 'CRM Deal',
+})
+const primaryContact = computed(
+  () => dealContacts.data?.find((contact) => contact.is_primary)?.name || '',
+)
+const canAddMobileNumber = computed(
+  () => props.doctype === 'CRM Lead' || Boolean(primaryContact.value),
+)
+
+function onMobileNumberAdded() {
+  if (props.doctype !== 'CRM Deal') return
+  dealContacts.reload()
+  _document.reload()
+}
 const hasMobileNumber = computed(() => Boolean(doc.value?.mobile_no))
+
+// A WhatsApp conversation can only start with a template, so an empty one has no composer.
+const canStartWhatsApp = computed(
+  () =>
+    title.value == 'WhatsApp' &&
+    hasMobileNumber.value &&
+    Boolean(messages.account) &&
+    !messages.loading &&
+    !messages.messages.length,
+)
 
 const references = computed(() => {
   const list = [[props.doctype, props.docname]]
@@ -959,19 +1103,11 @@ const emptyState = computed(() => {
       description: __('Files attached to this record show up here.'),
       icon: AttachmentIcon,
     },
-    WhatsApp: hasMobileNumber.value
-      ? {
-          title: __('No WhatsApp messages yet'),
-          description: __('Messages with this contact show up here.'),
-          icon: WhatsAppIcon,
-        }
-      : {
-          title: __('No mobile number'),
-          description: __(
-            'Add a mobile number to start a WhatsApp conversation.',
-          ),
-          icon: WhatsAppIcon,
-        },
+    WhatsApp: {
+      title: __('No WhatsApp messages yet'),
+      description: __('Messages with this contact show up here.'),
+      icon: WhatsAppIcon,
+    },
   }
   return (
     states[title.value] || {
