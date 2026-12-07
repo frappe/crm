@@ -56,7 +56,16 @@
             :title="emptyState.title"
             :description="emptyState.description"
             :icon="icon"
-          />
+          >
+            <template v-if="action?.label && !action.items" #actions>
+              <Button
+                variant="outline"
+                :label="__(action.label)"
+                iconLeft="lucide-plus"
+                @click="emit('runAction', action)"
+              />
+            </template>
+          </EmptyState>
         </template>
       </ActivityTimeline>
     </TimelineContainer>
@@ -77,6 +86,7 @@ import {
 } from '@/components/GenericRecord/timeline/rows'
 import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
 import { reloadRecordActivities } from '@/data/recordActivities'
+import { Button } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -92,11 +102,15 @@ const props = defineProps({
   tab: { type: String, default: 'activity' },
   label: { type: String, default: 'Activity' },
   icon: { type: String, default: 'lucide-activity' },
+  /** The tab's action, which its empty state offers. */
+  action: { type: Object, default: null },
   /** Room kept clear at the feed's foot for the page's composer band. */
   bottomInset: { type: Number, default: 0 },
   /** A doctype script's `timelineRows`: renderers by row type over CRM's. */
   timelineRows: { type: Object, default: null },
 })
+
+const emit = defineEmits(['runAction'])
 
 const feed = computed(() =>
   getFromRecordRows(props.activities, props.allActivities || props.activities, {
@@ -126,6 +140,18 @@ const emptyState = computed(
       comments: {
         title: __('No comments yet'),
         description: __('Comments on this record show up here.'),
+      },
+      calls: {
+        title: __('No calls yet'),
+        description: __('Calls with this record show up here.'),
+      },
+      tasks: {
+        title: __('No tasks yet'),
+        description: __('Tasks for this record show up here.'),
+      },
+      notes: {
+        title: __('No notes yet'),
+        description: __('Notes on this record show up here.'),
       },
     })[props.tab] || {
       title: __('No {0} yet', [__(props.label)]),

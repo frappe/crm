@@ -178,6 +178,8 @@
                 :key="attachmentsVersion"
                 :doctype="doctype"
                 :docname="name"
+                :action="tab.action"
+                @runAction="runTabAction"
               />
               <ConnectionsTab v-else :groups="connections" />
             </div>
@@ -199,9 +201,11 @@
               :tab="tab.value"
               :label="tab.label"
               :icon="tab.iconLeft"
+              :action="tab.action"
               :bottomInset="
                 COMPOSER_TABS.includes(tab.value) ? composerInset : 0
               "
+              @runAction="runTabAction"
             />
           </TabPanel>
         </Tabs>

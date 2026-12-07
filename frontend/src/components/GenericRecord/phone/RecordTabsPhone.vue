@@ -99,6 +99,8 @@
             :key="attachmentsVersion"
             :doctype="doctype"
             :docname="name"
+            :action="current.action"
+            @runAction="(action) => emit('run', action)"
           />
           <ConnectionsPhone
             v-else-if="current.value === 'connections'"
@@ -119,6 +121,8 @@
             :tab="current.value"
             :label="current.label"
             :icon="current.iconLeft"
+            :action="current.action"
+            @runAction="(action) => emit('run', action)"
           />
         </div>
       </Transition>
