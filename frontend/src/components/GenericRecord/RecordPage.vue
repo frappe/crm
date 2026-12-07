@@ -819,7 +819,6 @@ function onDetailsLayoutSaved() {
 const quickActions = computed(() =>
   addScriptQuickActions(
     getPanelQuickActions({
-      canEmail: hasEmail(meta.value),
       canAttach: !lockReason.value,
       canPrint: Boolean(permissions.data?.permissions?.print),
       canTask: hasTabAction('tasks'),
