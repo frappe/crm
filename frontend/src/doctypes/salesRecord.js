@@ -3,6 +3,7 @@ import FollowUpQuickAction from '@/components/FollowUp/FollowUpQuickAction.vue'
 import { openFollowUpSheet } from '@/components/FollowUp/followUpSheet'
 import NextStepGlance from '@/components/FollowUp/NextStepGlance.vue'
 import NextStepSection from '@/components/FollowUp/NextStepSection.vue'
+import { getNextStepCommands } from '@/components/FollowUp/nextStepCommands'
 import EventModal from '@/components/Modals/EventModal.vue'
 import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
 import { askLostReason } from '@/composables/lostReason'
@@ -128,6 +129,7 @@ export class SalesRecord {
       // a phone keeps the row with no next step, to add one
       condition: () => this.isPhone.value || this.hasNextStep(),
       props: { followUpTitle: computed(() => this.getFollowUpTitle()) },
+      commands: getNextStepCommands,
     }
   }
 

@@ -211,13 +211,14 @@ provide(
   props.canEmail ? (address) => composer.value.open('email', address) : null,
 )
 
-function runQuickAction(key) {
+// `to` is an email's recipient, as when a contact's email is sent
+function runQuickAction(key, to) {
   if (runScriptQuickAction(document.quickActions, key)) return
   if (openActivityForm(key, props.doctype, props.name)) return
   if (key === 'details') detailsOpen.value = true
   // the foot bar's Attach picks a file on the phone
   else if (key === 'attach') quickActionsBar.value?.attach()
-  else composer.value.open(key)
+  else composer.value.open(key, to)
 }
 
 // a script tab's action runs itself; a built-in one is a quick action's key
@@ -225,6 +226,9 @@ function runTabAction(action) {
   if (typeof action.run === 'function') action.run()
   else runQuickAction(action.key)
 }
+
+// the page's palette runs the phone's own actions
+defineExpose({ quickActions, runQuickAction, runTabAction })
 
 function save() {
   document.save.submit()

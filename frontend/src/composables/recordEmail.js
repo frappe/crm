@@ -54,3 +54,16 @@ export function onRecordEmailSent(doctype, name, callback) {
 export function notifyEmailSent(sent) {
   sentListeners.forEach((listener) => listener(sent))
 }
+
+/**
+ * Click Insert Email Template in the email writer once it shows, as the
+ * palette's Insert email template does after it opens the writer: the
+ * writer offers no other way in.
+ */
+export async function openEmailTemplatePicker() {
+  for (let frame = 0; frame < 60; frame++) {
+    const button = document.querySelector('[data-email-templates]')
+    if (button) return button.click()
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
+}

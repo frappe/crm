@@ -25,35 +25,21 @@
     v-else-if="action === 'link'"
     :label="__('Add existing {0}', [label])"
     v-bind="button || { iconLeft: 'lucide-link' }"
-    @click="showPicker = true"
-  />
-  <component
-    :is="createDialog.component"
-    v-if="createDialog.show && createDialog.component"
-    v-model="createDialog.show"
-    v-bind="createDialog.props"
-    :defaults="createDialog.defaults"
-  />
-  <LinkExistingDialog
-    v-if="action === 'menu' || action === 'link'"
-    v-model:open="showPicker"
-    :doctype="doctype"
-    :fieldname="fieldname"
-    :value="value"
-    :label="label"
-    @linked="emit('linked')"
+    @click="pickExisting"
   />
 </template>
 
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
-import LinkExistingDialog from '@/components/GenericRecord/LinkExistingDialog.vue'
+import {
+  createLinkedRecord,
+  showLinkExisting,
+} from '@/components/GenericRecord/linkedListActions'
 import { isPhone } from '@/composables/phone'
-import { useLinkedListCreate } from '@/data/linkedList'
 import { getLinkedListAction } from '@/utils/pageExtensions'
 import { TAB_ACTION_BUTTON } from '@/utils/recordPagePhone'
 import { Button } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
 const props = defineProps({
   // the doctype listed, its Link field that points here, and this record's name
@@ -87,10 +73,19 @@ const action = computed(() =>
 )
 
 // the linked doctype's list script `create`, else Quick Entry
-const { create, dialog: createDialog } = useLinkedListCreate(
-  props.doctype,
-  props.linkedList,
-)
+function create() {
+  return createLinkedRecord(props.doctype, props.linkedList)
+}
+
+function pickExisting() {
+  showLinkExisting({
+    doctype: props.doctype,
+    fieldname: props.fieldname,
+    value: props.value,
+    label: label.value,
+    onLinked: () => emit('linked'),
+  })
+}
 
 const menu = computed(() => [
   {
@@ -101,9 +96,7 @@ const menu = computed(() => [
   {
     label: __('Add existing {0}', [label.value]),
     icon: 'lucide-link',
-    onClick: () => (showPicker.value = true),
+    onClick: pickExisting,
   },
 ])
-
-const showPicker = ref(false)
 </script>

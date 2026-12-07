@@ -1,4 +1,4 @@
-import { EnrichAction } from '@/components/enrichAction'
+import { EnrichAction, getEnrichCommands } from '@/components/enrichAction'
 import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
 import DealsIcon from '@/components/Icons/DealsIcon.vue'
 import { getAddressFieldProperties } from '@/composables/addressField'
@@ -9,7 +9,9 @@ import { markRaw, nextTick } from 'vue'
 
 export class CRMOrganization {
   onRender() {
-    this.header = [{ name: 'enrich', component: EnrichAction }]
+    this.header = [
+      { name: 'enrich', component: EnrichAction, commands: getEnrichCommands },
+    ]
     this.tabs = [
       {
         name: 'Deals',

@@ -30,7 +30,9 @@ const dealContacts = {
   create: vi.fn(),
   getPickerFilters: () => ({ name: ['not in', ['C1']] }),
 }
+const getDealContactCommands = vi.fn()
 vi.mock('@/composables/dealContacts', () => ({
+  getDealContactCommands,
   useDealContacts: () => dealContacts,
 }))
 const makeCall = vi.fn()

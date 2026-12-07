@@ -3,8 +3,11 @@ import { getWhatsAppTab } from '@/components/Activities/whatsAppTab'
 import AddContactSheet from '@/components/Contacts/AddContactSheet.vue'
 import DealContactsPhone from '@/components/Contacts/DealContactsPhone.vue'
 import DealContactsSection from '@/components/Contacts/DealContactsSection.vue'
-import { EnrichAction } from '@/components/enrichAction'
-import { useDealContacts } from '@/composables/dealContacts'
+import { EnrichAction, getEnrichCommands } from '@/components/enrichAction'
+import {
+  getDealContactCommands,
+  useDealContacts,
+} from '@/composables/dealContacts'
 import { canViewQuotations } from '@/composables/erpnext'
 import { ACTIVITY_TABS, SalesRecord } from '@/doctypes/salesRecord'
 import { statusesStore } from '@/stores/statuses'
@@ -34,7 +37,11 @@ export class CRMDeal extends SalesRecord {
   onRender() {
     if (!this.doc.name) return
     this.header = [
-      !this.isPhone.value && { name: 'enrich', component: EnrichAction },
+      !this.isPhone.value && {
+        name: 'enrich',
+        component: EnrichAction,
+        commands: getEnrichCommands,
+      },
     ]
     this.quickActions = this.getQuickActions()
     this.tabs = [
@@ -73,6 +80,7 @@ export class CRMDeal extends SalesRecord {
         icon: 'lucide-user-plus',
         run: () => this.addContact(),
       },
+      commands: getDealContactCommands,
     }
   }
 

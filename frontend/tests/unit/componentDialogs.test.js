@@ -25,4 +25,34 @@ describe('showComponentDialog', () => {
     expect(componentDialogs.value).toHaveLength(0)
     vi.useRealTimers()
   })
+
+  it("opens a sheet by its own model, and keeps the sheet's update handler", async () => {
+    const { createApp, defineComponent, h, nextTick } = await import('vue')
+    const { default: ComponentDialogs } = await import(
+      '@/components/Modals/ComponentDialogs.vue'
+    )
+    const closed = vi.fn()
+    const Sheet = defineComponent({
+      props: { open: Boolean },
+      emits: ['update:open'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          h('button', {
+            'data-open': props.open,
+            onClick: () => emit('update:open', false),
+          }),
+    })
+    showComponentDialog(Sheet, { 'onUpdate:open': closed }, { model: 'open' })
+    const root = document.createElement('div')
+    const app = createApp(ComponentDialogs)
+    app.mount(root)
+    const button = root.querySelector('button')
+    expect(button.dataset.open).toBe('true')
+    button.click()
+    await nextTick()
+    expect(closed).toHaveBeenCalledWith(false)
+    expect(componentDialogs.value.at(-1).open).toBe(false)
+    app.unmount()
+  })
 })
