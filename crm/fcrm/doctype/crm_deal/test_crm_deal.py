@@ -41,6 +41,31 @@ class TestCRMDeal(IntegrationTestCase):
 		self.assertTrue(deal.organization)
 		self.assertEqual(deal.annual_revenue, 1000000)
 
+	def test_deal_follows_organization_fields(self):
+		"""Shared fields are fetched from the organization and updated when it changes."""
+		org = frappe.get_doc(
+			{"doctype": "CRM Organization", "organization_name": "Sync Org", "website": "https://old.test"}
+		).insert()
+		deal = create_test_deal(organization=org.name, website="https://typed.test", annual_revenue=7)
+		self.assertEqual(deal.website, "https://old.test")
+
+		org.website = "https://new.test"
+		org.annual_revenue = 500
+		org.save()
+
+		deal.reload()
+		self.assertEqual(deal.website, "https://new.test")
+		self.assertEqual(deal.annual_revenue, 7)  # in the deal's currency: not synced
+
+	def test_deal_with_new_organization_keeps_typed_fields(self):
+		"""The organization created with the deal gets the typed values, so fetching keeps them."""
+		deal = frappe.get_doc(
+			"CRM Deal",
+			create_deal({"organization_name": "Typed Org", "company_description": "Typed description"}),
+		)
+		self.assertTrue(deal.organization)
+		self.assertEqual(deal.company_description, "Typed description")
+
 	def test_set_primary_contact(self):
 		"""Test setting primary contact from contacts table"""
 		# Create contacts
