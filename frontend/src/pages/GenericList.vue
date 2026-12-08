@@ -247,6 +247,7 @@ import { usePageFilter } from '@/composables/pageFilter'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
 import { useStatusColors } from '@/composables/useRecordStatus'
 import { getSortOptions } from '@framework/ui/components/SortBy'
+import { useEnrichmentReload } from '@/composables/enrichmentReload'
 import { onListCreateRequest } from '@/composables/listCreateRequest'
 import { useListCreate, useListScript } from '@/data/listScript'
 import { getHeaderItems } from '@/data/scriptSettings'
@@ -505,6 +506,9 @@ const { create, dialog: createDialog } = useListCreate(
     if (doc?.name) router.push(getDoctypeRoute(doctype, doc.name))
   },
 )
+
+// a deal's logo shows as soon as its enrichment fills it
+useEnrichmentReload(doctype, () => view.load())
 
 // the palette's "Create lead" opens this page, then its create
 onListCreateRequest(doctype, () => create())
