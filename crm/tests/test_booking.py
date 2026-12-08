@@ -305,6 +305,46 @@ class TestBooking(IntegrationTestCase):
 		self.assertEqual(booking.reference_doctype, "CRM Deal")
 		self.assertEqual(frappe.db.get_value("CRM Deal", booking.reference_docname, "deal_owner"), HOSTS[0])
 
+	def book_with_phone(self, page, email, mobile_no):
+		form = frappe.get_doc("Web Form", page.web_form)
+		form.append("web_form_fields", {"fieldname": "mobile_no", "fieldtype": "Data", "label": "Phone"})
+		form.save(ignore_permissions=True)
+		result = self.book_as_guest(self.at(9), email=email, page=page, values={"mobile_no": mobile_no})
+		return frappe.db.get_value("CRM Booking", {"token": result["token"]}, "reference_docname")
+
+	def deal_with_phone(self, phone):
+		contact = frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": "Asha",
+				"phone_nos": [{"phone": phone, "is_primary_mobile_no": 1}],
+			}
+		).insert(ignore_permissions=True)
+		return frappe.get_doc({"doctype": "CRM Deal", "contacts": [{"contact": contact.name}]}).insert(
+			ignore_permissions=True
+		)
+
+	def test_a_deal_is_found_by_phone_when_the_email_is_new(self):
+		deal = self.deal_with_phone("+91-98765 43210")
+		page = self.make_page([HOSTS[0]], document_type="CRM Deal")
+		self.assertEqual(self.book_with_phone(page, "other@example.com", "098765-43210"), deal.name)
+
+	def test_a_different_phone_still_creates_a_deal(self):
+		deal = self.deal_with_phone("+91-9876543210")
+		page = self.make_page([HOSTS[0]], document_type="CRM Deal")
+		self.assertNotEqual(self.book_with_phone(page, "other@example.com", "9876543211"), deal.name)
+
+	def test_a_lead_is_found_by_phone_when_the_email_is_new(self):
+		lead = frappe.get_doc(
+			{
+				"doctype": "CRM Lead",
+				"first_name": "Ravi",
+				"email": "old@example.com",
+				"mobile_no": "9123456780",
+			}
+		).insert(ignore_permissions=True)
+		self.assertEqual(self.book_with_phone(self.page, "new@example.com", "+91 91234 56780"), lead.name)
+
 	def test_form_answers_go_to_a_new_lead(self):
 		self.add_fields()
 		result = self.book_as_guest(self.at(9), values={"organization": "Acme", "no_of_employees": "11-50"})
