@@ -15,6 +15,17 @@
         <span class="min-w-0 flex-1 truncate text-p-base text-ink-gray-5">
           {{ summary }}
         </span>
+        <DropdownSheet
+          v-if="showExport"
+          :options="exportOptions"
+          :title="__('Export')"
+        >
+          <Button
+            variant="ghost"
+            icon="lucide-download"
+            :aria-label="__('Export')"
+          />
+        </DropdownSheet>
         <Button
           variant="ghost"
           icon="lucide-sliders-horizontal"
@@ -36,7 +47,21 @@
         v-bind="setup"
         @update:settings="save"
         @clearFilters="emit('clearFilters')"
-      />
+      >
+        <template v-if="showExport" #actions>
+          <DropdownSheet
+            :options="exportOptions"
+            :title="__('Export')"
+            align="end"
+          >
+            <Button
+              variant="ghost"
+              iconLeft="lucide-download"
+              :label="__('Export')"
+            />
+          </DropdownSheet>
+        </template>
+      </GroupSummarySetup>
       <!-- full bleed, so the footer's line meets the dialog's edges; the rows keep the title's lane -->
       <div
         v-if="settings"
@@ -70,14 +95,18 @@
 
 <script setup>
 import SheetDialog from '@/components/SheetDialog.vue'
+import DropdownSheet from '@/components/DropdownSheet.vue'
 import GroupSummarySetup from '@/components/GroupSummarySetup.vue'
 import GroupSummaryTable from '@/components/GroupSummaryTable.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { breakdownOpen, closeBreakdown } from '@/composables/breakdown'
 import { isPhone, useBackClose } from '@/composables/phone'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'
+import { postDownload } from '@/utils'
 import {
+  canExportGroups,
   getGroupFilters,
+  getGroupSummaryExportParams,
   getGroupSummaryText,
   getGroupSummaryTitle,
 } from '@/utils/groupSummary'
@@ -100,6 +129,8 @@ const props = defineProps({
   /** Whether the note offers a × that emits clearFilters; a linked record's filters can't be cleared here. */
   canClearFilters: { type: Boolean, default: false },
   exclude: { type: Array, default: () => [] },
+  /** Whether the user may export the list, as its ⋯ Export is shown. */
+  canExport: { type: Boolean, default: false },
 })
 
 // filter: the list filters for a clicked group row; clearFilters: drop the list's own filters
@@ -159,6 +190,32 @@ async function showGroup(row) {
   await closeBreakdown()
   emit('filter', filters)
 }
+
+const showExport = computed(
+  () => props.canExport && canExportGroups(props.settings),
+)
+
+// the groups as the table shows them: every group, its values, under the list's filters
+const exportOptions = computed(() =>
+  [
+    { fileType: 'Excel', label: __('Excel') },
+    { fileType: 'CSV', label: __('CSV') },
+  ].map(({ fileType, label }) => ({
+    label,
+    icon: 'lucide-file-spreadsheet',
+    onClick: () =>
+      postDownload(
+        'frappe.desk.reportview.export_query',
+        getGroupSummaryExportParams({
+          doctype: props.doctype,
+          title: title.value,
+          settings: props.settings,
+          filters: props.filters,
+          fileType,
+        }),
+      ),
+  })),
+)
 
 const filterNote = computed(() => {
   if (!props.filterCount)

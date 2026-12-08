@@ -447,6 +447,28 @@ export function copyToClipboard(text) {
   }
 }
 
+/**
+ * Downloads a whitelisted method's file response through a POST form, as desk's
+ * open_url_post does: a POST-only method (like an export) cannot be a link.
+ */
+export function postDownload(method, params) {
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = `/api/method/${method}`
+  form.hidden = true
+  const fields = { ...params, csrf_token: window.csrf_token }
+  for (const [name, value] of Object.entries(fields)) {
+    const input = document.createElement('input')
+    input.type = 'hidden'
+    input.name = name
+    input.value = value ?? ''
+    form.appendChild(input)
+  }
+  document.body.appendChild(form)
+  form.submit()
+  form.remove()
+}
+
 export const colors = [
   'gray',
   'blue',

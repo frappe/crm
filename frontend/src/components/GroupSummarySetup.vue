@@ -96,11 +96,14 @@
           @click="emit('clearFilters')"
         />
       </div>
-      <Switch
-        v-model="showTotals"
-        :label="__('Totals')"
-        @update:modelValue="save"
-      />
+      <div class="flex items-center gap-4">
+        <Switch
+          v-model="showTotals"
+          :label="__('Totals')"
+          @update:modelValue="save"
+        />
+        <slot name="actions" />
+      </div>
     </div>
   </div>
 </template>
