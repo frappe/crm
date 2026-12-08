@@ -5,34 +5,45 @@ const TABLE_COMMANDS = new Set(['rows', 'addRow', 'removeRow'])
 const FIELD_COMMANDS = new Set(['setError', 'focus'])
 // set in a scope inside a function that gives a property its value: that property's path
 const VALUE_PATH = Symbol('value path')
+// set in a scope inside a column's function: the column's fieldname, which its rows load
+const COLUMN = Symbol('column')
 
 /**
  * Checks what handlers and properties do with `page`: unknown commands,
  * assignments to `page`, fieldnames read or written on `page.doc` that the
  * doctype lacks, the method paths of literal `page.call('a.b')` with the keys
  * of a literal argument object, literal tab names of `page.tabs.activate`,
- * and promises in a function that gives a property its value. `page` is the
- * first parameter of a function in the default export, or any parameter named
- * `page`; `const doc = page.doc` and `({ doc }) =>` follow.
+ * and promises in a function that gives a property its value. A function's
+ * parameters are as `functionParams` names them (`page` first unless the
+ * schema says otherwise, such as `(value, row)` for a column's format), and
+ * any parameter named `page` is `page`; `const doc = page.doc` and
+ * `({ doc }) =>` follow. On a list, `page` names of another view are refused,
+ * and with `rowFields` (what every row loads, plus `fetch`), a `row.<field>`
+ * read of another field is refused: the row does not have it.
  */
 export class AccessChecker {
   constructor({
-    page,
+    schema,
     doctype,
     docFields,
     tables,
     tabs,
-    pageFunctions,
+    functionParams,
     valueFunctions,
+    rowFields,
+    listFields,
     report,
   }) {
-    this.page = page
+    this.schema = schema
+    this.page = schema.pageSpec
     this.doctype = doctype
     this.docFields = new Set(docFields)
     this.tables = new Set(tables)
     this.tabs = tabs
-    this.pageFunctions = pageFunctions
+    this.functionParams = functionParams
     this.valueFunctions = valueFunctions
+    this.rowFields = rowFields && new Set(rowFields)
+    this.listFields = new Set(listFields)
     this.report = report
     this.promiseCommands = new Set(
       Object.entries(this.page.signatures)
@@ -59,7 +70,7 @@ export class AccessChecker {
       return this.walkDeclarator(node, scope)
     if (scope.has(VALUE_PATH)) this.checkPromise(node, scope)
     if (node.type === 'MemberExpression' && node.object.type === 'Identifier') {
-      this.checkMember(node, scope.get(node.object.name))
+      this.checkMember(node, scope.get(node.object.name), scope)
     }
     this.walkChildren(node, scope)
   }
@@ -76,36 +87,65 @@ export class AccessChecker {
 
   walkFunction(node, outer) {
     const scope = new Map(outer)
+    const { args = [], column } = this.functionParams.get(node) || {}
     node.params.forEach((param, index) => {
-      const isPage =
-        (index === 0 && this.pageFunctions.has(node)) ||
-        getName(param) === 'page'
-      if (isPage) this.bindPage(param, scope)
-      else bindOther(param, scope)
+      const role = getName(param) === 'page' ? 'page' : args[index]
+      this.bindParam(role, param, scope)
     })
     if (node.id) scope.set(node.id.name, 'other')
-    const valuePath = this.valueFunctions.get(node)
-    if (valuePath && node.async) {
+    if (column) scope.set(COLUMN, column)
+    const path = this.valueFunctions.get(node)
+    const value = path && { path, hasPage: args.includes('page') }
+    if (value && node.async) {
       this.problem(
-        valuePath,
+        path,
         'promise_in_value',
-        getPromiseMessage(valuePath, 'an async function returns'),
+        getPromiseMessage(value, 'an async function returns'),
         node,
       )
-    } else if (valuePath) {
-      scope.set(VALUE_PATH, valuePath)
+    } else if (value) {
+      scope.set(VALUE_PATH, value)
     }
     this.walk(node.body, node, scope)
   }
 
+  bindParam(role, param, scope) {
+    if (role === 'page') return this.bindPage(param, scope)
+    if (role === 'row' && this.rowFields) return this.bindRow(param, scope)
+    if (role === 'props' && this.rowFields) return this.bindProps(param, scope)
+    bindOther(param, scope)
+  }
+
+  // `row`, or `{ status }` taken from it
+  bindRow(param, scope) {
+    const target = param.type === 'AssignmentPattern' ? param.left : param
+    if (target.type === 'Identifier') return scope.set(target.name, 'row')
+    if (target.type === 'ObjectPattern') {
+      for (const property of target.properties)
+        this.checkRowField(getKeyName(property), property, 'error', scope)
+    }
+    bindOther(target, scope)
+  }
+
+  // a render's `{ row, value }`, or `props` for `props.row`
+  bindProps(param, scope) {
+    if (param.type === 'Identifier') return scope.set(param.name, 'props')
+    if (param.type !== 'ObjectPattern') return bindOther(param, scope)
+    for (const property of param.properties) {
+      if (getKeyName(property) === 'row' && property.value)
+        this.bindRow(property.value, scope)
+      else bindOther(property.value || property, scope)
+    }
+  }
+
   // a value function runs on every redraw and must return its value, never a promise
   checkPromise(node, scope) {
-    const path = scope.get(VALUE_PATH)
+    const value = scope.get(VALUE_PATH)
     if (node.type === 'AwaitExpression') {
       return this.problem(
-        path,
+        value.path,
         'promise_in_value',
-        getPromiseMessage(path, 'await waits on'),
+        getPromiseMessage(value, 'await waits on'),
         node,
       )
     }
@@ -113,9 +153,9 @@ export class AccessChecker {
     const command = this.getPageCommand(node.callee, scope)
     if (this.promiseCommands.has(command)) {
       this.problem(
-        path,
+        value.path,
         'promise_in_value',
-        getPromiseMessage(path, `page.${command} returns`),
+        getPromiseMessage(value, `page.${command} returns`),
         node,
       )
     }
@@ -140,6 +180,7 @@ export class AccessChecker {
     if (node.init) this.walk(node.init, node, scope)
     const source = this.getKind(node.init, scope)
     if (source === 'page') return this.bindPage(node.id, scope)
+    if (source === 'row') return this.bindRow(node.id, scope)
     if (source === 'doc' && node.id.type === 'ObjectPattern') {
       for (const property of node.id.properties)
         this.checkField(getKeyName(property), property, 'error')
@@ -156,12 +197,12 @@ export class AccessChecker {
     if (target.type !== 'ObjectPattern') return bindOther(target, scope)
     for (const property of target.properties) {
       const name = getKeyName(property)
-      if (name != null) this.checkPageName(name, property)
+      const isKnown = name != null && this.checkPageName(name, property)
       const value =
         property.value?.type === 'AssignmentPattern'
           ? property.value.left
           : property.value
-      if (name === 'doc' && value?.type === 'Identifier')
+      if (name === 'doc' && isKnown && value?.type === 'Identifier')
         scope.set(value.name, 'doc')
       else if (value) bindOther(value, scope)
     }
@@ -176,9 +217,17 @@ export class AccessChecker {
       : undefined
   }
 
-  checkMember(node, kind) {
+  checkMember(node, kind, scope) {
     if (kind === 'doc')
       return this.checkField(getMemberName(node), node, accessLevel(node))
+    if (kind === 'row')
+      return this.checkRowField(
+        getMemberName(node),
+        node,
+        accessLevel(node),
+        scope,
+      )
+    if (kind === 'props') return this.checkPropsRow(node, scope)
     if (kind !== 'page') return
     const name = getMemberName(node)
     if (name == null) return
@@ -187,11 +236,11 @@ export class AccessChecker {
       const message = `'page.${name}' cannot be set; keep data in page.state`
       return this.problem(`page.${name}`, 'unknown_command', message, node)
     }
-    if (!this.checkPageName(name, node)) return
     const next =
       parent.type === 'MemberExpression' && parent.object === node
         ? parent
         : null
+    if (!this.checkPageName(name, node, next)) return
     if (name === 'doc' && next)
       return this.checkField(getMemberName(next), next, accessLevel(next))
     if (this.page.groups[name] && next)
@@ -200,9 +249,18 @@ export class AccessChecker {
       this.checkCall(name, parent)
   }
 
-  checkPageName(name, node) {
+  checkPageName(name, node, next = null) {
     if (this.topNames.has(name)) return true
     const known = [...this.page.reads, ...this.page.commands]
+    if (this.schema.getOtherViewName(name)) {
+      // `page.tabs.activate`, as the runtime reports it
+      const command =
+        this.schema.json.page.groups[name] && next && getMemberName(next)
+      const path = command ? `page.${name}.${command}` : `page.${name}`
+      const message = `'${path}' is not on a ${this.schema.view} page`
+      this.problem(path, 'not_on_page', message, node, known, 'error')
+      return false
+    }
     this.problem(
       `page.${name}`,
       'unknown_command',
@@ -274,6 +332,46 @@ export class AccessChecker {
     }
   }
 
+  // `props.row.<field>` in a render
+  checkPropsRow(node, scope) {
+    const { parent } = node
+    const isRowRead =
+      getMemberName(node) === 'row' &&
+      parent.type === 'MemberExpression' &&
+      parent.object === node
+    if (isRowRead)
+      this.checkRowField(
+        getMemberName(parent),
+        parent,
+        accessLevel(parent),
+        scope,
+      )
+  }
+
+  // a row holds the fields every row loads, `fetch`, and a column's own field
+  checkRowField(name, node, level, scope) {
+    if (name == null || name.startsWith('__') || this.rowFields.has(name))
+      return
+    if (scope.get(COLUMN) === name) return
+    if (!this.listFields.has(name)) {
+      const message = `${this.doctype} has no field '${name}'`
+      return this.problem(
+        `row.${name}`,
+        'unknown_field',
+        message,
+        node,
+        undefined,
+        level,
+      )
+    }
+    const where =
+      this.schema.view === 'Kanban'
+        ? `to fetch in the ${this.doctype} List page script; the board loads the List script's fetch`
+        : `to fetch: fetch: ['${name}']`
+    const message = `row.${name} is undefined: a row loads only the list's default fields and fetch. Add '${name}' ${where}.`
+    this.problem(`row.${name}`, 'not_fetched', message, node, undefined, level)
+  }
+
   checkField(name, node, level) {
     if (name == null || this.docFields.has(name) || name.startsWith('__'))
       return
@@ -306,12 +404,15 @@ function getCallArguments(node) {
   return node.type === 'ObjectExpression' ? getObjectKeys(node) : undefined
 }
 
-function getPromiseMessage(path, what) {
+function getPromiseMessage({ path, hasPage }, what) {
   const property = path.split('.').pop()
+  const instead = hasPage
+    ? `Load the data in onOpen (and in onChange of a field it depends on), keep it in page.state, ` +
+      `and read page.state here, such as hidden: (page) => !page.state.allowed.`
+    : `Read the row instead, and add the fields it needs to fetch.`
   return (
     `'${property}' must return its value at once, but ${what} a promise, and a promise is always truthy. ` +
-    `Load the data in onOpen (and in onChange of a field it depends on), keep it in page.state, ` +
-    `and read page.state here, such as hidden: (page) => !page.state.allowed.`
+    instead
   )
 }
 

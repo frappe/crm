@@ -3,6 +3,9 @@ const KIND_LABELS = {
   tab: 'tab',
   section: 'section',
   field: 'field',
+  rowAction: 'row action',
+  bulkAction: 'bulk action',
+  switch: 'switch',
 }
 
 /**
@@ -117,6 +120,8 @@ function validateItemName(context, path, kindName, name, item) {
   if (!isTopLevel) return
   const builtin = [...schema.getBuiltinNames(key), ...(knownNames[key] || [])]
   if (builtin.includes(name)) return validatePatch(context, key, name, item)
+  if (kindName === 'column')
+    return validateFieldnames(context, `${path}.${name}`, [name])
   if (kindName === 'field') {
     // a layout tab or section takes hidden and label; its names are not known here
     if (knownNames.fields && !isLayoutPatch(item)) {
@@ -186,6 +191,8 @@ function validateProperties(context, key, kindName, itemPath, item) {
         'wrong_type',
         `'${property}' must be ${describeType(spec)}`,
       )
+    } else if (spec.fieldnames && isPlainObject(value)) {
+      validateFieldnames(context, path, Object.keys(value))
     }
   }
 }
@@ -196,7 +203,8 @@ function validateList(context, key, value) {
     problem(context, key, 'wrong_shape', `'${key}' must be a list of names`)
     return
   }
-  const names = context.schema.getKey(key).names
+  const { names, fieldnames } = context.schema.getKey(key)
+  if (fieldnames) return validateFieldnames(context, key, value)
   if (!names) return
   for (const name of value) {
     if (names.includes(name) || context.isUnknown(name)) continue
@@ -241,6 +249,18 @@ function validateOrder(context, key, value) {
   }
 }
 
+// names a list's rows may load, as `fetch` and a switch's `filters` name them;
+// checked only when the caller knows the doctype's fields
+function validateFieldnames(context, path, names) {
+  const fields = context.knownNames.fields
+  if (!fields) return
+  for (const name of names) {
+    if (fields.includes(name) || context.isUnknown(name)) continue
+    const message = `${context.doctype} has no field '${name}'`
+    problem(context, path, 'unknown_field', message, undefined, 'error')
+  }
+}
+
 function isLayoutPatch(item) {
   return Object.keys(item).every((property) =>
     ['hidden', 'label'].includes(property),
@@ -271,8 +291,8 @@ function describeType(spec) {
     : `a ${types}, or a function that returns one`
 }
 
-function problem(context, path, code, message, known) {
-  context.report({ path, code, message, known })
+function problem(context, path, code, message, known, level) {
+  context.report({ path, code, message, known, level })
 }
 
 export function isPlainObject(value) {

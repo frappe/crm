@@ -1,7 +1,12 @@
 import { parse } from 'acorn'
 import { AccessChecker } from './access'
 import { Definition, toOutline } from './definition'
-import { checkStoredSettings, getValueFunctions } from './values'
+import {
+  checkAppOnly,
+  checkStoredSettings,
+  getFunctionParams,
+  getValueFunctions,
+} from './values'
 import { PageSchema } from '../core/schema'
 import { validateDefinition } from '../core/validate'
 
@@ -13,7 +18,9 @@ const RESULT = '__pageScript__'
  * Reads one JSON request on stdin and writes the result on stdout. It parses
  * scripts and never runs them.
  * `{ mode: 'check', source, schema, doctype, view, page, knownNames, docFields, tables }`
- * gives `{ problems, definition, methods }`; `{ mode: 'outline', sources }` gives
+ * gives `{ problems, definition, methods }`. A List or Kanban request also
+ * has `rowFields`, the fields every row loads, and `fetchSources`, the other
+ * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
  * the classes and functions of old-format scripts.
  */
 async function main() {
@@ -53,17 +60,23 @@ function checkScript(request) {
     report: reportAtPath,
   })
   checkStoredSettings(value, request.knownNames.fields, reportAtPath)
+  checkAppOnly(value, schema, reportAtPath)
   const access = new AccessChecker({
-    page: schema.pageSpec,
+    schema,
     doctype: request.doctype,
     docFields: request.docFields,
     tables: request.tables,
     tabs: getTabs(schema, value),
-    pageFunctions: new Set(definition.functions.values()),
+    functionParams: getFunctionParams(value, schema, definition.functions),
     valueFunctions: getValueFunctions(value, schema, definition.functions),
+    rowFields: getRowFields(request, value),
+    listFields: request.knownNames.fields,
     report,
   })
-  const methods = [...definition.methods, ...access.check(program)]
+  const methods = [
+    ...definition.methods.map((method) => withRunSends(method, schema)),
+    ...access.check(program),
+  ]
   return { problems: unique(problems), definition: toOutline(value), methods }
 }
 
@@ -81,6 +94,35 @@ function getTabs(schema, value) {
     ]),
   ]
   return { desktop, phoneOnly }
+}
+
+// a run path on a list gets what its key sends, such as {doctype, names} for a bulk action
+function withRunSends(method, schema) {
+  const sends = schema.getKey(method.path.split('.')[0])?.runSends
+  if (!sends || !method.arguments) return method
+  return { ...method, arguments: { ...method.arguments, engine: sends } }
+}
+
+// what a row has: the list's default fields and every List script's literal
+// `fetch`; null (no row check) when a fetch is not a literal list of names
+function getRowFields(request, value) {
+  if (!request.rowFields) return null
+  const others = (request.fetchSources || []).map((source) => {
+    const program = parseLikeRuntime(source, () => {})
+    const exported = program && findExport(program)
+    return exported ? getFetch(new Definition(program).build(exported)) : []
+  })
+  const fetches = [getFetch(value), ...others]
+  if (fetches.includes(null)) return null
+  return [...request.rowFields, ...fetches.flat()]
+}
+
+function getFetch(definition) {
+  const fetch = definition?.fetch
+  if (fetch === undefined) return []
+  const isNames =
+    Array.isArray(fetch) && fetch.every((name) => typeof name === 'string')
+  return isNames ? fetch : null
 }
 
 // as the runtime compiles it: a function body whose `export default` is a local

@@ -46,6 +46,11 @@ def close_record(doctype: str, name: str, reason: str):
 
 
 @whitelist_for_tests()
+def update_records(doctype: str, names: list[str]):
+	pass
+
+
+@whitelist_for_tests()
 def take_anything(doctype: str, **kwargs):
 	pass
 
@@ -92,7 +97,7 @@ class TestParityWithRuntime(IntegrationTestCase):
 					"source": case["script"],
 					"schema": load_schema(),
 					"doctype": "CRM Deal",
-					"view": "Form",
+					"view": case.get("view", "Form"),
 					"page": case["page"],
 					"knownNames": parity["knownNames"],
 					"docFields": parity["docFields"],
@@ -429,6 +434,224 @@ class TestSummary(IntegrationTestCase):
 			"Adds header action 'Create quotation' (calls frappe.client.get). Hides tab 'emails' by condition. "
 			"Changes fields lost_reason, probability. Runs before save.",
 		)
+
+
+def list_check(script: str, view: str = "List") -> ScriptCheck:
+	return check(script, view=view)
+
+
+def problem_at(result: ScriptCheck, path: str) -> dict:
+	[problem] = [p for p in result.problems if p["path"] == path]
+	return problem
+
+
+class TestListPage(IntegrationTestCase):
+	def setUp(self):
+		frappe.db.delete("CRM Form Script", {"dt": "CRM Deal"})
+
+	def test_another_views_page_names_are_refused(self):
+		script = """export default {
+  rowActions: { a: { label: 'A', run: (page, row) => { page.doc.status = 'Lost'; page.save(); page.tabs.activate('notes') } } },
+  bulkActions: { b: { label: 'B', run: ({ doc }, names) => doc } },
+}"""
+		result = list_check(script)
+		self.assertEqual(
+			codes(result),
+			[
+				("not_on_page", "page.doc"),
+				("not_on_page", "page.save"),
+				("not_on_page", "page.tabs.activate"),
+			],
+		)
+		self.assertTrue(all(p["level"] == "error" for p in result.problems))
+		self.assertEqual(problem_at(result, "page.save")["message"], "'page.save' is not on a List page")
+		self.assertIn("selection", problem_at(result, "page.save")["known"])
+
+	def test_unknown_fieldnames_are_refused(self):
+		script = """export default {
+  columns: { website: { format: (value) => value }, websit: { icon: 'lucide-globe' } },
+  switches: { open: { label: 'Open', filters: { status: 'Open', stat: 'x' } } },
+  fetch: ['probability', 'probabilty'],
+}"""
+		result = list_check(script)
+		self.assertEqual(
+			codes(result),
+			[
+				("unknown_field", "columns.websit"),
+				("unknown_field", "switches.open.filters"),
+				("unknown_field", "fetch"),
+			],
+		)
+		self.assertTrue(all(p["level"] == "error" for p in result.problems))
+		self.assertEqual(problem_at(result, "fetch")["message"], "CRM Deal has no field 'probabilty'")
+
+	def test_kanban_names_are_checked(self):
+		self.assertEqual(
+			list_check(
+				"export default { counts: ['notes'], cardActions: ['task', 'call'] }", "Kanban"
+			).problems,
+			[],
+		)
+		self.assertEqual(
+			codes(list_check("export default { cardActions: ['email'], rowActions: {} }", "Kanban")),
+			[("unknown_item", "cardActions"), ("unknown_key", "rowActions")],
+		)
+
+	def test_a_component_is_refused_in_a_site_script(self):
+		script = """export default {
+  columns: { website: { component: WebsiteCell } },
+  create: { component: DealModal },
+  emptyState: { title: 'No deals', icon: { render: () => null } },
+}"""
+		result = list_check(script)
+		self.assertEqual(
+			codes(result),
+			[
+				("app_only", "columns.website.component"),
+				("app_only", "create"),
+				("app_only", "emptyState.icon"),
+			],
+		)
+		self.assertIn(
+			"render: (h, { row, value })", problem_at(result, "columns.website.component")["message"]
+		)
+		fixed = """export default {
+  columns: { website: { render: (h, { value }) => h('a', { href: value }, value) } },
+  create: async (page, values) => page.create('CRM Deal', values),
+  emptyState: { title: 'No deals', icon: 'lucide-handshake' },
+}"""
+		self.assertEqual(list_check(fixed).problems, [])
+
+	def test_run_paths_send_what_their_key_sends(self):
+		ok = """export default {
+  header: { h: { label: 'H', run: 'crm.page_scripts.test_checker.take_anything' } },
+  rowActions: { r: { label: 'R', run: 'crm.page_scripts.test_checker.update_record' } },
+  bulkActions: { b: { label: 'B', run: 'crm.page_scripts.test_checker.update_records' } },
+}"""
+		self.assertEqual(list_check(ok).problems, [])
+		wrong = """export default {
+  header: { h: { label: 'H', run: 'crm.page_scripts.test_checker.update_record' } },
+  bulkActions: { b: { label: 'B', run: 'crm.page_scripts.test_checker.update_record' } },
+}"""
+		result = list_check(wrong)
+		self.assertEqual(
+			codes(result), [("method_arguments", "header.h.run"), ("method_arguments", "bulkActions.b.run")]
+		)
+		self.assertIn("Missing: name.", problem_at(result, "header.h.run")["message"])
+		self.assertIn("sends {doctype, names}", problem_at(result, "bulkActions.b.run")["message"])
+
+	def test_summary(self):
+		script = """export default {
+  rowActions: { copy: { label: 'Copy link', run: (page, row) => page.openUrl(row.name) } },
+  bulkActions: { close: { label: 'Close', run: 'crm.page_scripts.test_checker.update_records' } },
+  switches: { open: { label: 'Open only', filters: { status: 'Open' } } },
+  columns: { website: { format: (value) => value } },
+  emptyState: { title: 'No deals' },
+  create: (page, values) => page.create('CRM Deal', values),
+  fetch: ['probability'],
+}"""
+		self.assertEqual(
+			list_check(script).summary,
+			"Adds row action 'Copy link'. Adds bulk action 'Close' (calls crm.page_scripts.test_checker.update_records). "
+			"Adds switch 'Open only'. Changes columns website. Replaces New. Sets the empty list's text. "
+			"Loads fields probability.",
+		)
+		self.assertEqual(
+			list_check("export default { counts: ['notes'], cardActions: ['task'] }", "Kanban").summary,
+			"Shows counts notes. Card + adds task.",
+		)
+
+
+class TestRowReads(IntegrationTestCase):
+	"""A row has the list's default fields, `fetch` and a column's own field; any other row.<field> read is refused."""
+
+	def setUp(self):
+		frappe.db.delete("CRM Form Script", {"dt": "CRM Deal"})
+
+	def test_a_field_the_rows_do_not_load_names_fetch(self):
+		script = """export default {
+  rowActions: { visit: { label: 'Visit', hidden: (page, row) => !row.website, run: (page, row) => page.openUrl(row.website) } },
+}"""
+		result = list_check(script)
+		self.assertEqual(codes(result), [("not_fetched", "row.website")])
+		problem = result.problems[0]
+		self.assertEqual(problem["level"], "error")
+		self.assertIn("Add 'website' to fetch: fetch: ['website']", problem["message"])
+		self.assertEqual(
+			list_check(
+				script.replace("export default {", "export default {\n  fetch: ['website'],")
+			).problems,
+			[],
+		)
+
+	def test_default_fields_and_a_columns_own_field_are_loaded(self):
+		script = """export default {
+  rowActions: { a: { label: 'A', hidden: (page, { status, organization }) => status === 'Lost' || !organization, run: (page, row) => page.open('CRM Deal', row.name) } },
+  columns: {
+    website: { format: (value, row) => row.website || row.email, badge: (value, row) => row._assign ? 'blue' : 'gray' },
+    annual_revenue: { render: (h, { row, value }) => h('span', row.currency + value) },
+  },
+}"""
+		self.assertEqual(list_check(script).problems, [])
+
+	def test_every_row_parameter_is_checked(self):
+		script = """export default {
+  columns: {
+    status: { format: (value, row) => { const { probability } = row; const r = row; return r.next_step + probability } },
+    annual_revenue: { render: (h, props) => h('span', props.row.lost_reason) },
+    email: { icon: (value, { website }) => website && 'lucide-globe' },
+  },
+  rowActions: { a: { label: 'A', run: (page, row) => row.nope } },
+}"""
+		self.assertEqual(
+			codes(list_check(script)),
+			[
+				("not_fetched", "row.probability"),
+				("not_fetched", "row.next_step"),
+				("not_fetched", "row.lost_reason"),
+				("not_fetched", "row.website"),
+				("unknown_field", "row.nope"),
+			],
+		)
+
+	def test_a_value_parameter_is_not_page(self):
+		script = "export default { columns: { status: { format: (value) => value.toUpperCase() } } }"
+		self.assertEqual(list_check(script).problems, [])
+		self.assertEqual(
+			codes(list_check("export default { columns: { status: { format: async (value) => value } } }")),
+			[("promise_in_value", "columns.status.format")],
+		)
+
+	def test_a_fetch_that_is_not_a_literal_list_is_not_guessed(self):
+		script = (
+			"export default { fetch: FIELDS, columns: { status: { format: (value, row) => row.website } } }"
+		)
+		self.assertEqual(list_check(script).problems, [])
+
+	def test_the_other_list_scripts_fetch_is_loaded(self):
+		other = "export default { fetch: ['website'] }"
+		frappe.get_doc(
+			{
+				"doctype": "CRM Form Script",
+				"name": "Deal list fetch",
+				"dt": "CRM Deal",
+				"view": "List",
+				"script": other,
+				"enabled": 1,
+			}
+		).insert()
+		card = "export default { columns: { status: { format: (value, row) => row.website + row.lost_reason } } }"
+		result = list_check(card, "Kanban")
+		self.assertEqual(codes(result), [("not_fetched", "row.lost_reason")])
+		self.assertIn("CRM Deal List page script", result.problems[0]["message"])
+		# on a List page the site's own row is the one being replaced
+		self.assertEqual(
+			codes(list_check(card.replace("lost_reason", "website"))), [("not_fetched", "row.website")]
+		)
+
+	def test_a_form_has_no_row_check(self):
+		script = "export default { fields: { products: { onRowAdd: (page, row) => row.anything } } }"
+		self.assertEqual(check(script).problems, [])
 
 
 class TestCheckerUnavailable(IntegrationTestCase):
