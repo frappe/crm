@@ -255,11 +255,11 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 			{"name": "Removed Too", "delete": True},
 		]
 
-		old = get_data(
+		data = get_data(
 			"CRM Deal", "kanban", column_field="status", kanban_columns=frappe.as_json(kanban_columns)
 		)
 
-		self.assertEqual([c["name"] for c in old["kanban_columns"]], [status])
+		self.assertEqual([c["name"] for c in data["kanban_columns"]], [status])
 
 	def test_reload_kanban_columns_drops_removed_statuses(self):
 		from crm.fcrm.doctype.crm_view_settings.crm_view_settings import fetch_and_update_kanban_columns
