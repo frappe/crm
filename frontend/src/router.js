@@ -50,11 +50,15 @@ const routes = [
     name: 'Dashboard',
     component: () => import('@/pages/Dashboard.vue'),
   },
+  // the Leads and Deals lists are the generic list page; the routes keep their
+  // names and paths, so saved views, landing pages and links still find them
   {
     alias: '/leads',
     path: '/leads/view/:viewType?',
     name: 'Leads',
-    component: () => import('@/pages/Leads.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'CRM Lead' },
+    meta: { viewKey: getListViewKey },
   },
   // the Lead and Deal record pages are the generic one; the routes keep their names and paths
   {
@@ -67,7 +71,9 @@ const routes = [
     alias: '/deals',
     path: '/deals/view/:viewType?',
     name: 'Deals',
-    component: () => import('@/pages/Deals.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'CRM Deal' },
+    meta: { viewKey: getListViewKey },
   },
   {
     path: '/deals/:dealId',

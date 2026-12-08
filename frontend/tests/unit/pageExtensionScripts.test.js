@@ -459,6 +459,7 @@ describe('bundled files', () => {
       '../../src/doctypes/contact/record.js',
       '../../src/doctypes/crm_deal/list.js',
       '../../src/doctypes/crm_deal/record.js',
+      '../../src/doctypes/crm_lead/list.js',
       '../../src/doctypes/crm_lead/record.js',
       '../../src/doctypes/crm_organization/list.js',
       '../../src/doctypes/crm_organization/record.js',
