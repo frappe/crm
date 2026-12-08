@@ -15,15 +15,11 @@
         <span class="min-w-0 flex-1 truncate text-p-base text-ink-gray-5">
           {{ summary }}
         </span>
-        <DropdownSheet
-          v-if="showExport"
-          :options="exportOptions"
-          :title="__('Export')"
-        >
+        <DropdownSheet v-if="moreOptions.length" :options="moreOptions">
           <Button
             variant="ghost"
-            icon="lucide-download"
-            :aria-label="__('Export')"
+            icon="lucide-ellipsis"
+            :aria-label="__('More options')"
           />
         </DropdownSheet>
         <Button
@@ -48,16 +44,13 @@
         @update:settings="save"
         @clearFilters="emit('clearFilters')"
       >
-        <template v-if="showExport" #actions>
-          <DropdownSheet
-            :options="exportOptions"
-            :title="__('Export')"
-            align="end"
-          >
+        <!-- computer: the ⋯ menu ends the setup line, after Totals -->
+        <template v-if="moreOptions.length" #actions>
+          <DropdownSheet :options="moreOptions" align="end">
             <Button
               variant="ghost"
-              iconLeft="lucide-download"
-              :label="__('Export')"
+              icon="lucide-ellipsis"
+              :aria-label="__('More options')"
             />
           </DropdownSheet>
         </template>
@@ -195,27 +188,31 @@ const showExport = computed(
   () => props.canExport && canExportGroups(props.settings),
 )
 
-// the groups as the table shows them: every group, its values, under the list's filters
-const exportOptions = computed(() =>
-  [
-    { fileType: 'Excel', label: __('Excel') },
-    { fileType: 'CSV', label: __('CSV') },
-  ].map(({ fileType, label }) => ({
-    label,
-    icon: 'lucide-file-spreadsheet',
-    onClick: () =>
-      postDownload(
-        'frappe.desk.reportview.export_query',
-        getGroupSummaryExportParams({
-          doctype: props.doctype,
-          title: title.value,
-          settings: props.settings,
-          filters: props.filters,
-          fileType,
-        }),
-      ),
-  })),
+// the ⋯ menu; Export downloads the groups as the table shows them
+const moreOptions = computed(() =>
+  showExport.value
+    ? [{ label: __('Export'), icon: 'lucide-download', submenu: exportOptions }]
+    : [],
 )
+
+const exportOptions = [
+  { fileType: 'Excel', label: __('Excel') },
+  { fileType: 'CSV', label: __('CSV') },
+].map(({ fileType, label }) => ({
+  label,
+  icon: 'lucide-file-spreadsheet',
+  onClick: () =>
+    postDownload(
+      'frappe.desk.reportview.export_query',
+      getGroupSummaryExportParams({
+        doctype: props.doctype,
+        title: title.value,
+        settings: props.settings,
+        filters: props.filters,
+        fileType,
+      }),
+    ),
+}))
 
 const filterNote = computed(() => {
   if (!props.filterCount)

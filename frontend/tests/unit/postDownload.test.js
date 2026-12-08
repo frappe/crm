@@ -1,36 +1,73 @@
-vi.mock('frappe-ui', () => ({ toast: {}, call: () => {} }))
+const toast = { error: vi.fn() }
+vi.mock('frappe-ui', () => ({ toast, call: () => {} }))
 
-const { postDownload } = await import('@/utils')
+const { getAttachmentName, postDownload } = await import('@/utils')
 
 describe('postDownload', () => {
-  it('posts the arguments and the CSRF token through a hidden form', () => {
+  let saved = null
+  beforeEach(() => {
     window.csrf_token = 'token-1'
-    let posted = null
-    const submit = vi
-      .spyOn(HTMLFormElement.prototype, 'submit')
-      .mockImplementation(function () {
-        posted = {
-          method: this.method.toUpperCase(),
-          action: new URL(this.action).pathname,
-          fields: Object.fromEntries(new FormData(this)),
-        }
-      })
+    URL.createObjectURL = () => 'blob:file'
+    URL.revokeObjectURL = () => {}
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+      function () {
+        saved = { href: this.href, name: this.download }
+      },
+    )
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    saved = null
+    toast.error.mockClear()
+  })
 
-    postDownload('frappe.desk.reportview.export_query', {
+  it('posts the arguments with the CSRF token and saves the file', async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      new Response('a,b', {
+        headers: {
+          'Content-Disposition': 'attachment; filename="Deals by Status.csv"',
+        },
+      }),
+    )
+    vi.stubGlobal('fetch', fetch)
+
+    await postDownload('frappe.desk.reportview.export_query', {
       doctype: 'CRM Deal',
       group_by: 'status',
     })
 
-    expect(posted).toEqual({
-      method: 'POST',
-      action: '/api/method/frappe.desk.reportview.export_query',
-      fields: {
-        doctype: 'CRM Deal',
-        group_by: 'status',
-        csrf_token: 'token-1',
-      },
+    const [url, init] = fetch.mock.calls[0]
+    expect(url).toBe('/api/method/frappe.desk.reportview.export_query')
+    expect(init.method).toBe('POST')
+    expect(init.headers).toEqual({ 'X-Frappe-CSRF-Token': 'token-1' })
+    expect(Object.fromEntries(init.body)).toEqual({
+      doctype: 'CRM Deal',
+      group_by: 'status',
     })
-    expect(document.querySelector('form')).toBeNull()
-    submit.mockRestore()
+    expect(saved).toEqual({ href: 'blob:file', name: 'Deals by Status.csv' })
+    vi.unstubAllGlobals()
+  })
+
+  it('shows an error and saves nothing when the server refuses', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('{}', { status: 403 })),
+    )
+    await postDownload('frappe.desk.reportview.export_query', {})
+    expect(saved).toBeNull()
+    expect(toast.error).toHaveBeenCalledWith('Could not download the file')
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('getAttachmentName', () => {
+  it('reads a plain or a UTF-8 file name', () => {
+    expect(getAttachmentName('attachment; filename="Deals.xlsx"')).toBe(
+      'Deals.xlsx',
+    )
+    expect(
+      getAttachmentName("attachment; filename*=UTF-8''D%C3%A9als.csv"),
+    ).toBe('Déals.csv')
+    expect(getAttachmentName(null)).toBe('download')
   })
 })

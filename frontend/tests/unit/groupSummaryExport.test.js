@@ -8,20 +8,26 @@ vi.mock('@/composables/breakdown', () => ({
 }))
 vi.mock('@/utils/doctypeRoutes', () => ({ getDoctypeLabel: () => 'Deals' }))
 const postDownload = vi.fn()
-// the export menu's options as last drawn
+// the ⋯ menu's options as last drawn
 let menuOptions = []
 vi.mock('@/utils', () => ({ postDownload }))
-const slots = (name) => ({
+// the setup line draws its #actions slot after Totals
+vi.mock('@/components/SheetDialog.vue', () => ({
   default: {
-    name,
     setup:
       (_, { slots }) =>
       () =>
-        h('div', [slots.default?.(), slots.actions?.()]),
+        h('div', slots.default?.()),
   },
-})
-vi.mock('@/components/SheetDialog.vue', () => slots('SheetDialog'))
-vi.mock('@/components/GroupSummarySetup.vue', () => slots('GroupSummarySetup'))
+}))
+vi.mock('@/components/GroupSummarySetup.vue', () => ({
+  default: {
+    setup:
+      (_, { slots }) =>
+      () =>
+        h('section', { 'data-setup': '' }, slots.actions?.()),
+  },
+}))
 vi.mock('@/components/GroupSummaryTable.vue', () => ({
   default: { render: () => null },
 }))
@@ -37,7 +43,7 @@ vi.mock('@/components/DropdownSheet.vue', () => ({
         h(
           'div',
           {
-            'data-export': props.options.map((o) => o.label),
+            'data-menu': props.options.map((o) => o.label),
             ref: () => (menuOptions = props.options),
           },
           [slots.default?.()],
@@ -87,18 +93,25 @@ function render(props) {
   return root
 }
 
-const exportMenu = (root) => root.querySelector('[data-export]')
+const moreMenu = (root) => root.querySelector('[data-menu]')
+const exportItem = () => menuOptions.find((o) => o.label === 'Export')
 
-describe('Breakdown export', () => {
-  it('offers Excel and CSV once the list is grouped', () => {
-    const menu = exportMenu(render())
-    expect(menu.dataset.export).toBe('Excel,CSV')
-    expect(menu.textContent).toBe('Export')
+describe('Breakdown ⋯ menu', () => {
+  it('ends the setup line and offers Export › Excel, CSV', () => {
+    const menu = moreMenu(render())
+    expect(menu.closest('[data-setup]')).not.toBeNull()
+    expect(menu.dataset.menu).toBe('Export')
+    expect(menu.querySelector('button').getAttribute('aria-label')).toBe(
+      'More options',
+    )
+    expect(exportItem().submenu.map((o) => o.label)).toEqual(['Excel', 'CSV'])
   })
 
   it('posts the export with the dialog title and the list filters', () => {
     render()
-    menuOptions.find((o) => o.label === 'CSV').onClick()
+    exportItem()
+      .submenu.find((o) => o.label === 'CSV')
+      .onClick()
     expect(postDownload).toHaveBeenCalledWith(
       'frappe.desk.reportview.export_query',
       expect.objectContaining({
@@ -112,26 +125,26 @@ describe('Breakdown export', () => {
   })
 
   it('is hidden before a field is picked', () => {
-    expect(exportMenu(render({ settings: null }))).toBeNull()
+    expect(moreMenu(render({ settings: null }))).toBeNull()
   })
 
   it('is hidden without the right to export', () => {
-    expect(exportMenu(render({ canExport: false }))).toBeNull()
+    expect(moreMenu(render({ canExport: false }))).toBeNull()
   })
 
   it('is hidden for groups by assignee, which a report cannot export', () => {
     const settings = { fields: ['_assign'], aggregates: [] }
-    expect(exportMenu(render({ settings }))).toBeNull()
+    expect(moreMenu(render({ settings }))).toBeNull()
   })
 
-  it('is an icon next to the setup button on a phone', async () => {
+  it('sits next to the setup button on a phone', async () => {
     isPhone.value = true
     const root = render()
     await nextTick()
-    const button = exportMenu(root).querySelector('button')
-    expect(button.getAttribute('aria-label')).toBe('Export')
-    expect(button.nextElementSibling).toBeNull()
-    expect(exportMenu(root).nextElementSibling.getAttribute('aria-label')).toBe(
+    const menu = moreMenu(root)
+    expect(root.querySelectorAll('[data-menu]')).toHaveLength(1)
+    expect(menu.closest('[data-setup]')).toBeNull()
+    expect(menu.nextElementSibling.getAttribute('aria-label')).toBe(
       'Edit breakdown',
     )
   })
