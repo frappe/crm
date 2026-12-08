@@ -95,3 +95,7 @@ if [ -f "${DB_SNAPSHOT}/test_site.sql.gz" ]; then
 else
     install_site
 fi
+
+# Frappe's CI drops the schedule process; Pilot has no switch for it, so pause it per site.
+# Scheduled jobs then cannot write to the database while tests run.
+pilot frappe --site test_site scheduler pause
