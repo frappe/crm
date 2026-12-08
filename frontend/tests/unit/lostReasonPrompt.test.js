@@ -52,6 +52,8 @@ vi.mock('@/components/Controls/Link.vue', () => ({ default: () => null }))
 vi.mock('@/composables/document', () => ({ createDocument: vi.fn() }))
 vi.mock('@/composables/phone', () => ({ providePhonePickers: vi.fn() }))
 
+// LostReasonModal uses these as the app's global components
+const frappeUI = await import('frappe-ui')
 const { default: LostReasonModal } = await import(
   '@/components/Modals/LostReasonModal.vue'
 )
@@ -65,6 +67,9 @@ function getWords(component) {
   root = document.createElement('div')
   app = createApp({ render: () => h(component, { modelValue: true }) })
   app.config.globalProperties.__ = (text) => text
+  for (const name of ['Button', 'ErrorMessage', 'FormControl']) {
+    app.component(name, frappeUI[name])
+  }
   app.mount(root)
   const texts = (selector) =>
     [...root.querySelectorAll(selector)].map((node) =>
