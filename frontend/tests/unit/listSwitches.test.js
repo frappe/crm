@@ -1,9 +1,6 @@
 import {
-  getRecordTags,
   getSwitchFilters,
   getSwitchOptions,
-  getSwitchTags,
-  getTagFields,
   getValidSwitches,
   isSwitchOn,
 } from '@/utils/listSwitches'
@@ -14,11 +11,6 @@ const converted = {
   label: 'Hide converted leads',
   filters: { converted: 0 },
   default: true,
-  tag: {
-    label: 'Converted',
-    fields: ['converted'],
-    condition: (row) => Boolean(row.converted),
-  },
 }
 const mine = { name: 'mine', label: 'Only mine', filters: { owner: '@me' } }
 
@@ -46,19 +38,6 @@ describe('list switches', () => {
     ])
     expect(warn).toHaveBeenCalledTimes(2)
     warn.mockRestore()
-  })
-
-  it("mark records only while the switch is off, and fetch the tag's fields", () => {
-    expect(getSwitchTags([converted], {})).toEqual([])
-    const tags = getSwitchTags([converted], { hide_converted: false })
-    expect(tags).toEqual([converted.tag])
-    expect(getTagFields(tags)).toEqual(['converted'])
-  })
-
-  it('tag only the records whose condition holds', () => {
-    const tags = [converted.tag]
-    expect(getRecordTags(tags, { converted: 1 })).toEqual(tags)
-    expect(getRecordTags(tags, { converted: 0 })).toEqual([])
   })
 
   it('show as menu switches that save the choice', () => {

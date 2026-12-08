@@ -315,7 +315,6 @@ const view = useGenericListView({
     ...switches.filters.value,
     ...pageFilter.filters.value,
   })),
-  extraFields: switches.tagFields,
   pageQueryKeys: pageFilter.queryKeys,
 })
 const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
@@ -421,8 +420,6 @@ const cellOptions = computed(() => ({
   linkTitles: response.value.link_titles || {},
   meta: doctypeMeta.value,
   statusColors: statusColors.value,
-  // a switch that is off marks the records it would hide (a converted lead)
-  titleTags: switches.tags.value,
   formatters: {
     Currency: meta.getFormattedCurrency,
     Float: meta.getFormattedFloat,
