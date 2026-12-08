@@ -268,6 +268,14 @@ describe('useGenericListView', () => {
     expect(createView().pageSize.value).toBe(20)
   })
 
+  it('turns a condition off when it is set again, whatever its case', async () => {
+    const view = await openStandardList()
+    view.filterBy('_liked_by', ['LIKE', '%ann@x.com%'])
+    expect(view.filters.value._liked_by[1]).toBe('%ann@x.com%')
+    view.filterBy('_liked_by', ['like', '%ann@x.com%'])
+    expect(view.filters.value._liked_by).toBeUndefined()
+  })
+
   it('clears the filters', async () => {
     const view = await openStandardList({ query: { status: 'Won' } })
     view.clearFilters()

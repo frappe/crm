@@ -18,6 +18,7 @@ import {
   getSavedViewState,
   getStoredPageSize,
   getWireFilters,
+  isSameFilter,
   resolveCurrentUser,
   storePageSize,
 } from '@/utils/genericListView'
@@ -379,8 +380,7 @@ export function useGenericListView({
   /** A clicked cell narrows the list to its value; a clicked value again clears it. */
   function filterBy(fieldname, value) {
     const dict = { ...filters.value }
-    const isSet = JSON.stringify(dict[fieldname]) === JSON.stringify(value)
-    if (value == null || value === '' || isSet) {
+    if (value == null || value === '' || isSameFilter(dict[fieldname], value)) {
       delete dict[fieldname]
     } else {
       dict[fieldname] = value

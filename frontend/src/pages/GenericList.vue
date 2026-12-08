@@ -133,6 +133,8 @@
         :totalCapped="isTotalCapped"
         :saveBarOpen="isSaveBarOpen"
         :canCreate="!!permissions.create"
+        :likeFiltered="hasLikedFilter(view.filters.value, user)"
+        @toggleLikeFilter="view.filterBy('_liked_by', getLikedFilter(user))"
         @loadMore="view.loadMore"
         @pageSize="view.setPageSize"
         @count="countAll"
@@ -254,7 +256,12 @@ import {
   getGroupedRows,
   getSplitFields,
 } from '@/utils/genericList'
-import { getGroupByField, resolveCurrentUser } from '@/utils/genericListView'
+import {
+  getGroupByField,
+  getLikedFilter,
+  hasLikedFilter,
+  resolveCurrentUser,
+} from '@/utils/genericListView'
 import { sessionStore } from '@/stores/session'
 import { call, toast, usePageMeta } from 'frappe-ui'
 import { computed, nextTick, reactive, ref, watch } from 'vue'

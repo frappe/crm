@@ -87,6 +87,25 @@
           />
         </div>
       </template>
+      <!-- the header-cell slot is new in frappe's List (feat/ui-list-header-cell-slot);
+           an older List leaves it out and shows the label -->
+      <template #header-cell="{ column }">
+        <span
+          v-if="column.fieldname === '_liked_by'"
+          role="button"
+          class="flex items-center"
+          :aria-label="__('Liked by me')"
+          :aria-pressed="likeFiltered"
+          :title="__('Liked by me')"
+          @click.stop.prevent="emit('toggleLikeFilter')"
+        >
+          <HeartIcon
+            class="size-4"
+            :class="likeFiltered ? 'fill-red-500 text-red-500' : ''"
+          />
+        </span>
+        <template v-else>{{ column.label }}</template>
+      </template>
       <template v-if="$slots.empty" #empty>
         <slot name="empty" />
       </template>
@@ -208,6 +227,8 @@ const props = defineProps({
   scriptBulkActions: { type: Array, default: () => [] },
   // a Group by group offers New, which opens the page's create with the group's value
   canCreate: { type: Boolean, default: false },
+  // the Like header's heart is on: the list shows only what the user liked
+  likeFiltered: { type: Boolean, default: false },
 })
 
 const emit = defineEmits([
@@ -220,6 +241,7 @@ const emit = defineEmits([
   'export',
   'count',
   'create',
+  'toggleLikeFilter',
 ])
 
 const sort = defineModel('sort', { type: Array, default: () => [] })

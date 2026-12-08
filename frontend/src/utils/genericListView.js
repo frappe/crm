@@ -208,6 +208,26 @@ export function getExtraFields(meta) {
   return fields.filter(Boolean)
 }
 
+/** Whether two filter values are the same condition, whatever the operator's case. */
+export function isSameFilter(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return a === b
+  const [operatorA, ...restA] = a
+  const [operatorB, ...restB] = b
+  return (
+    String(operatorA).toLowerCase() === String(operatorB).toLowerCase() &&
+    JSON.stringify(restA) === JSON.stringify(restB)
+  )
+}
+
+/** The Like header's filter: records the user liked. */
+export function getLikedFilter(user) {
+  return ['like', `%${user}%`]
+}
+
+export function hasLikedFilter(filters = {}, user) {
+  return isSameFilter(filters._liked_by, getLikedFilter(user))
+}
+
 /** "@me" in a filter as the user, for requests the server does not resolve it in. */
 export function resolveCurrentUser(filters = {}, user) {
   const resolve = (value) =>
