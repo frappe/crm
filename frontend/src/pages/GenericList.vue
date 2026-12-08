@@ -14,7 +14,7 @@
       @create="create()"
       @select="selecting = true"
       @export="openExport([])"
-      @breakdown="showGroupSummary = true"
+      @breakdown="openBreakdown"
     />
     <LayoutHeader v-else>
       <template #left-header>
@@ -86,7 +86,7 @@
         :fields="fields"
         :permissions="permissions"
         @export="openExport([])"
-        @breakdown="showGroupSummary = true"
+        @breakdown="openBreakdown"
       />
       <!-- the server fills in the split field, so it is missing only once it answers -->
       <SplitFieldPicker
@@ -166,7 +166,6 @@
     </template>
     <GroupSummaryDialog
       v-if="viewType === 'list' && doctypeMeta"
-      v-model:open="showGroupSummary"
       :doctype="doctype"
       :settings="view.settings.groupBySettings"
       :filters="resolveCurrentUser(view.filters.value, user)"
@@ -223,6 +222,7 @@ import EmptyState from '@/components/ListViews/EmptyState.vue'
 import GenericExportModal from '@/components/ListViews/GenericExportModal.vue'
 import GenericListControls from '@/components/ListViews/GenericListControls.vue'
 import GroupSummaryDialog from '@/components/GroupSummaryDialog.vue'
+import { openBreakdown } from '@/composables/breakdown'
 import GenericListView from '@/components/ListViews/GenericListView.vue'
 import GenericViewSaveBar from '@/components/ListViews/GenericViewSaveBar.vue'
 import PhoneGenericList from '@/components/ListViews/phone/PhoneGenericList.vue'
@@ -306,7 +306,6 @@ const headerActions = computed(() => [
 ])
 // the phone list's Select mode, which the header's ⋯ turns on
 const selecting = ref(false)
-const showGroupSummary = ref(false)
 const customizingQuickFilter = ref(false)
 const exportModal = reactive({ show: false, selection: [] })
 

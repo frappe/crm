@@ -1,8 +1,15 @@
 <!-- The list's records counted by one or more fields, in a large dialog (a sheet on a phone).
      Its setup is the view's group_by_settings; it counts what the list's filters leave.
-     On a phone the setup folds into one line above the table and opens in a second sheet. -->
+     On a phone the setup folds into one line above the table and opens in a second sheet.
+     It is open while the URL hash is "#breakdown", so the link opens it and Back closes it. -->
 <template>
-  <SheetDialog v-model:open="open" :title="title" size="7xl" fullHeight>
+  <SheetDialog
+    v-model:open="breakdownOpen"
+    :title="title"
+    size="7xl"
+    fullHeight
+    :closeOnBack="false"
+  >
     <div class="flex min-h-0 flex-col gap-5" :class="{ '!gap-3': isCompact }">
       <div v-if="isCompact" class="flex items-center gap-2">
         <span class="min-w-0 flex-1 truncate text-p-base text-ink-gray-5">
@@ -66,6 +73,7 @@ import SheetDialog from '@/components/SheetDialog.vue'
 import GroupSummarySetup from '@/components/GroupSummarySetup.vue'
 import GroupSummaryTable from '@/components/GroupSummaryTable.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
+import { breakdownOpen, closeBreakdown } from '@/composables/breakdown'
 import { isPhone, useBackClose } from '@/composables/phone'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'
 import {
@@ -96,7 +104,6 @@ const props = defineProps({
 
 // filter: the list filters for a clicked group row; clearFilters: drop the list's own filters
 const emit = defineEmits(['update:settings', 'filter', 'clearFilters'])
-const open = defineModel('open', { type: Boolean, default: false })
 
 const { meta } = useDoctypeMeta(() => props.doctype)
 const doctypeLabel = computed(() => getDoctypeLabel(props.doctype))
@@ -145,10 +152,12 @@ const setup = computed(() => ({
 
 const save = (settings) => emit('update:settings', settings)
 
-// a group row opens the list narrowed to that group
-function showGroup(row) {
-  emit('filter', getGroupFilters(props.settings.fields, row))
-  open.value = false
+// a group row opens the list narrowed to that group; the list writes its
+// filters once the URL has left "#breakdown", so the hash does not come back
+async function showGroup(row) {
+  const filters = getGroupFilters(props.settings.fields, row)
+  await closeBreakdown()
+  emit('filter', filters)
 }
 
 const filterNote = computed(() => {

@@ -345,7 +345,6 @@
   </Dialog>
   <GroupSummaryDialog
     v-if="canGroup"
-    v-model:open="showGroupSummary"
     :doctype="doctype"
     :settings="groupSummary"
     :filters="currentFilters"
@@ -373,6 +372,7 @@ import QuickFilterField from '@/components/QuickFilterField.vue'
 import GroupSummaryDialog from '@/components/GroupSummaryDialog.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import { getBreakdownOption } from '@/utils/groupSummary'
+import { openBreakdown } from '@/composables/breakdown'
 import { parseGroupBy } from '@framework/ui/components/GroupBy'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import DuplicateIcon from '@/components/Icons/DuplicateIcon.vue'
@@ -713,10 +713,7 @@ listResource = createResource({
 list.value = listResource
 
 // the Breakdown dialog's grouping, saved with the view; the list itself is never grouped
-const showGroupSummary = ref(false)
-const breakdownOption = getBreakdownOption(
-  () => (showGroupSummary.value = true),
-)
+const breakdownOption = getBreakdownOption(openBreakdown)
 // filters the user sees on the list (its own and a linked record's), not the page's fixed ones
 const listFilterCount = computed(
   () =>
