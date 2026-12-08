@@ -266,6 +266,8 @@ export function getListColumns(columns = []) {
       label,
       width: getColumnWidth(column.width, label),
       align: index === columns.length - 1 ? 'right' : 'left',
+      // the Like header is the "liked by me" filter, never a sort
+      ...(column.key === '_liked_by' && { sortable: false }),
     }
   })
 }

@@ -403,6 +403,15 @@ describe('shared List adapters', () => {
     ])
   })
 
+  it('draws the Like column with a plain header, not a sort', () => {
+    const [like, modified] = getListColumns([
+      { key: '_liked_by', label: 'Like', width: '3rem' },
+      { key: 'modified', label: 'Last Modified' },
+    ])
+    expect(like.sortable).toBe(false)
+    expect(modified).not.toHaveProperty('sortable')
+  })
+
   it('turns an order_by into a sort and back', () => {
     expect(getSort('modified desc')).toEqual([
       { fieldname: 'modified', direction: 'desc' },
