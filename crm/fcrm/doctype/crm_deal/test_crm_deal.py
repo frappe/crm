@@ -846,6 +846,18 @@ class TestCRMDealProductTotals(IntegrationTestCase):
 
 		self.assertEqual(deal.expected_deal_value, 270)
 
+	def test_expected_deal_value_filled_from_products(self):
+		frappe.db.set_single_value("FCRM Settings", "auto_update_expected_deal_value", 1)
+		deal = create_test_deal(products=[{"product_name": "Widget", "qty": 1, "rate": 100}])
+
+		self.assertEqual(deal.expected_deal_value, 100)
+
+	def test_expected_deal_value_kept_without_products(self):
+		frappe.db.set_single_value("FCRM Settings", "auto_update_expected_deal_value", 1)
+		deal = create_test_deal(expected_deal_value=500)
+
+		self.assertEqual(deal.expected_deal_value, 500)
+
 
 def create_test_user_with_role(email, doctype, create=0):
 	"""Create (or reuse) a user whose only custom role reads `doctype`, optionally with create"""
