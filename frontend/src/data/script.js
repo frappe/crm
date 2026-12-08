@@ -12,7 +12,11 @@ import {
   isPageScriptSource,
   setupPageScripts,
 } from '@/pageScripts'
-import { isSiteScriptRow, warnOldFormat } from '@/pageScripts/problems'
+import {
+  isSiteScriptRow,
+  reporterFor,
+  warnOldFormat,
+} from '@/pageScripts/problems'
 import { call, createListResource, toast } from 'frappe-ui'
 import { computed, h, reactive, readonly, shallowReactive } from 'vue'
 import router from '@/router'
@@ -33,8 +37,8 @@ const fileScriptModules = import.meta.glob('../doctypes/*/*.{js,ts}')
 const fileScriptCache = shallowReactive({})
 // the bundled file each script view runs, as desk v2 names them
 const FILE_NAMES = { Form: 'record', List: 'list', Kanban: 'kanban' }
-// the views a CRM Form Script row can name; a Kanban script is a file only
-const ROW_VIEWS = ['Form', 'List']
+// the views a CRM Form Script row can name
+const ROW_VIEWS = ['Form', 'List', 'Kanban']
 
 async function loadFileScript(doctype, view) {
   const key = `${doctype}:${view}`
@@ -188,6 +192,14 @@ export function getScript(doctype, view = 'Form') {
     for (const [name, row] of Object.entries(scriptDefs)) {
       if (isPageScriptSource(row?.script)) {
         pageScripts.push({ name, source: row.script })
+      } else if (view === 'Kanban') {
+        // a Kanban row is a page script only; validate refuses a class
+        reporterFor(name)({
+          path: '',
+          code: 'wrong_shape',
+          message:
+            'A Kanban script must be a page script; the script was skipped',
+        })
       } else {
         classScripts[name] = row
       }

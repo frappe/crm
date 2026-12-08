@@ -283,27 +283,47 @@ describe('a List page script', () => {
 })
 
 describe('a Kanban page script', () => {
-  it('sets columns, counts and cardActions, without unknown names', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const doctype = newDoctype()
+  beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}))
+  afterEach(() => vi.restoreAllMocks())
+
+  async function runKanban(doctype, scripts) {
     const context = useKanbanScript(doctype, listModel())
-    // a kanban script is a bundled file only; its definition runs the same way
-    const { setupPageScripts } = await import('@/pageScripts')
-    await setupPageScripts(doctype, 'Kanban', context, [
-      {
-        name: 'board',
-        definition: {
-          columns: { website: { format: (value) => `@${value}` } },
-          counts: ['notes', 'likes'],
-          cardActions: ['call', 'note'],
-        },
-      },
+    listResources[`${doctype}:Kanban`].onSuccess(
+      scripts.map((script, i) => ({
+        name: `${doctype} board ${i}`,
+        dt: doctype,
+        view: 'Kanban',
+        script,
+        is_standard: 0,
+      })),
+    )
+    await context.ready
+    return context
+  }
+
+  it('sets columns, counts and cardActions from a Kanban row, without unknown names', async () => {
+    const doctype = newDoctype()
+    const context = await runKanban(doctype, [
+      `export default {
+        columns: { website: { format: (value) => '@' + value } },
+        counts: ['notes', 'likes'],
+        cardActions: ['call', 'note'],
+      }`,
     ])
     expect(context.columns.map((c) => c.fieldname)).toEqual(['website'])
     expect(context.counts).toEqual(['notes'])
     expect(context.cardActions).toEqual(['call', 'note'])
-    expect(problems('board')).toEqual([['unknown_item', 'counts']])
-    vi.restoreAllMocks()
+    expect(problems(`${doctype} board 0`)).toEqual([['unknown_item', 'counts']])
+  })
+
+  it('skips a class row: a Kanban row is a page script only', async () => {
+    const doctype = newDoctype()
+    const className = doctype.replace(/\s+/g, '')
+    const context = await runKanban(doctype, [
+      `class ${className} { onRender() { this.counts = ['tasks'] } }`,
+    ])
+    expect(context.counts).toBeNull()
+    expect(problems(`${doctype} board 0`)).toEqual([['wrong_shape', '']])
   })
 })
 
