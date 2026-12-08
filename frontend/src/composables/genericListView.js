@@ -51,8 +51,7 @@ const scrollTops = new Map()
  * A standard view keeps its filters in the URL; a saved view holds them until saved.
  * `extraFilters` (a page filter, the list's switches) go to the server with the
  * user's filters but are never shown, saved or put in the URL; the page
- * filter's own URL keys are `pageQueryKeys`. `extraFields` are fields the rows
- * need besides their columns.
+ * filter's own URL keys are `pageQueryKeys`.
  */
 export function useGenericListView({
   doctype,
@@ -62,7 +61,6 @@ export function useGenericListView({
   route,
   router,
   extraFilters = computed(() => ({})),
-  extraFields = computed(() => []),
   pageQueryKeys = [],
 }) {
   const isKanban = viewType === 'kanban'
@@ -246,7 +244,7 @@ export function useGenericListView({
         title_field: settings.titleField,
         card_fields: settings.cardFields,
         kanban_columns: settings.kanbanColumns,
-        fields: [...getKanbanExtraFields(meta.value), ...extraFields.value],
+        fields: getKanbanExtraFields(meta.value),
       }
     }
     return {
@@ -257,7 +255,7 @@ export function useGenericListView({
       view_type: viewType,
       group_by_field: viewType === 'group_by' ? settings.groupByField : null,
       columns: settings.columns,
-      fields: [...getExtraFields(meta.value), ...extraFields.value],
+      fields: getExtraFields(meta.value),
     }
   }
 

@@ -1,8 +1,7 @@
 // A list.js `switches` item turns a set of filters on or off for the whole
-// list: `{ name, label, icon?, filters, default?, tag? }`. Its filters go into
-// the filters the server gets (list, kanban, count, export), never into the
-// user's filters. While it is off, a record it would hide may show its `tag`
-// (`{ label, fields, condition(row), onClick(row) }`) after the title.
+// list: `{ name, label, icon?, filters, default? }`. Its filters go into the
+// filters the server gets (list, kanban, count, export), never into the user's
+// filters.
 // Documented in SCRIPTING.md.
 
 /** The user settings key that keeps each switch's state, per doctype. */
@@ -32,23 +31,6 @@ export function getSwitchFilters(switches = [], saved = {}) {
       .filter((item) => isSwitchOn(item, saved))
       .map((item) => item.filters),
   )
-}
-
-/** The title tags of the switches that are off. */
-export function getSwitchTags(switches = [], saved = {}) {
-  return switches
-    .filter((item) => item.tag && !isSwitchOn(item, saved))
-    .map((item) => item.tag)
-}
-
-/** The fields a row needs for its title tags. */
-export function getTagFields(tags = []) {
-  return [...new Set(tags.flatMap((tag) => tag.fields || []))]
-}
-
-/** The tags a record shows after its title. */
-export function getRecordTags(tags = [], record = {}) {
-  return tags.filter((tag) => tag.condition?.(record) ?? true)
 }
 
 /**
