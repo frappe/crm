@@ -199,7 +199,9 @@ const NOT_FILTERED_TYPES = ['Datetime', 'Time']
 // JSON lists: their raw value as a filter would match only that exact list
 // (an assignee's cell filters by the person clicked)
 const NOT_FILTERED_KEYS = ['_user_tags', '_comments', '_liked_by']
-const UNSEEN_CLASS = '[&_.text-base]:font-medium'
+// a row's first cell: dark and medium until the user opens it, then gray, as CRM's lists did
+const UNSEEN_CLASS = '[&_.text-base]:font-medium [&_.text-base]:text-ink-gray-9'
+const SEEN_CLASS = '[&_.text-base]:text-ink-gray-6'
 
 // The table is @framework/ui's List, as desk v2 draws its lists; CRM keeps the
 // cells and bulk actions. A Group by view draws its groups.
@@ -307,13 +309,14 @@ function cellAttrs(row, column) {
   return {
     'data-row-name': row.name,
     'data-row-tint': tinted ? '' : undefined,
-    class: isUnseen(row) ? UNSEEN_CLASS : undefined,
+    class: getSeenClass(row),
   }
 }
 
 // a doctype that does not track seen sends no `_seen`
-function isUnseen(row) {
-  return '_seen' in row && !isVisited(row._seen)
+function getSeenClass(row) {
+  if (!('_seen' in row)) return undefined
+  return isVisited(row._seen) ? SEEN_CLASS : UNSEEN_CLASS
 }
 
 function clearSelection() {
