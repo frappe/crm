@@ -315,6 +315,8 @@ const view = useGenericListView({
     ...switches.filters.value,
     ...pageFilter.filters.value,
   })),
+  // the list script's fetch; the script is awaited before the first load
+  fetchFields: computed(() => script.fetch || []),
   pageQueryKeys: pageFilter.queryKeys,
 })
 const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
@@ -327,10 +329,14 @@ const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
 
 const listView = ref(null)
 // the doctype's list controllers: header, columns, rowActions, bulkActions,
-// create, switches and emptyState
+// create, switches, emptyState and fetch
 const script = doctype ? useListScript(doctype, view.listModel) : {}
 switches.use(script)
 const phoneList = ref(null)
+// a list page script's page.selection
+script.selection = computed(
+  () => (listView.value || phoneList.value)?.selection || [],
+)
 // old setupList actions come from whichever list view is mounted
 const headerActions = computed(() => [
   ...((listView.value || phoneList.value)?.customListActions || []),

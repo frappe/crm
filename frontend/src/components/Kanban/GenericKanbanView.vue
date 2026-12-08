@@ -29,6 +29,7 @@
         :meta="cellOptions.meta"
         :route="getDoctypeRoute(doctype, record.name)"
         :counts="script.counts"
+        :cardActions="script.cardActions"
         :activityTabs="script.activityTabs"
         @created="view.load()"
       />

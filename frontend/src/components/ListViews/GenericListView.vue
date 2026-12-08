@@ -449,6 +449,8 @@ defineExpose({
   customListActions: computed(() => bulkActions.value?.customListActions),
   // the palette's "N selected" group: the bulk bar's actions, { key, label, onClick }
   selectionCount: computed(() => selection.value.length),
+  // the selected rows' names, a list page script's page.selection
+  selection: computed(() => selection.value),
   selectionActions: computed(() =>
     selection.value.length
       ? bulkActions.value?.bulkActions(selected.value, clearSelection) || []

@@ -86,17 +86,25 @@ export function getActivityCounts(record) {
 }
 
 /**
- * The "+" menu's actions: a note or a task where the doctype's `activityTabs`
- * holds it and `can.note` / `can.task`; a call with `can.call` (calling is on)
+ * The "+" menu's actions: the kanban page script's `cardActions` in its order,
+ * else those whose tab an old kanban class's `activityTabs` holds; a note or
+ * a task with `can.note` / `can.task`, a call with `can.call` (calling is on)
  * and a `phone` to call.
  */
-export function getCardActions({ activityTabs = [], can = {}, phone = '' }) {
-  return CARD_ACTIONS.filter((action) => {
-    if (!activityTabs.includes(action.tab)) return false
-    return action.key === 'call'
-      ? Boolean(can.call && phone)
-      : !!can[action.key]
-  })
+export function getCardActions({
+  cardActions = null,
+  activityTabs = [],
+  can = {},
+  phone = '',
+}) {
+  const actions = cardActions
+    ? cardActions
+        .map((key) => CARD_ACTIONS.find((action) => action.key === key))
+        .filter(Boolean)
+    : CARD_ACTIONS.filter((action) => activityTabs.includes(action.tab))
+  return actions.filter((action) =>
+    action.key === 'call' ? Boolean(can.call && phone) : !!can[action.key],
+  )
 }
 
 /** The record's first phone number, in the order of the doctype's fields. */
