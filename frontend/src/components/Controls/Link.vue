@@ -102,7 +102,7 @@
 import Autocomplete from '@/components/frappe-ui/Autocomplete.vue'
 import SheetPicker from '@/components/Controls/SheetPicker.vue'
 import { usePhonePickers } from '@/composables/phone'
-import { usersStore } from '@/stores/users'
+import { getRecordTitle } from '@/data/linkTitles'
 import { isTranslatable } from '@/utils'
 import { watchDebounced } from '@vueuse/core'
 import { createResource } from 'frappe-ui'
@@ -131,7 +131,6 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])
-const { getUser } = usersStore()
 
 const attrs = useAttrs()
 const controlId = useId()
@@ -235,8 +234,25 @@ const groupedOptions = createResource({
   transform: toOptions,
 })
 
+// The dropdown loads one page of results. A saved value missing from it would show its
+// name, a random ID for some doctypes, so it is added with its title. A value with no
+// title, like "@me" or a full name the caller shows, is left as it is.
+const savedOption = computed(() => {
+  const v = value.value
+  if (!v || selectedOption.value || !options.data) return null
+  const loaded = isGrouped.value
+    ? [...(groupedOptions.data || []), ...options.data]
+    : options.data
+  if (loaded.some((option) => option.value === v)) return null
+  const title = getRecordTitle(props.doctype, v)
+  return title ? { label: title, value: v } : null
+})
+
 const autocompleteOptions = computed(() => {
-  if (!isGrouped.value) return options.data
+  if (!isGrouped.value)
+    return savedOption.value
+      ? [savedOption.value, ...options.data]
+      : options.data
 
   let matching = groupedOptions.data || []
   const others = options.data || []
@@ -244,7 +260,7 @@ const autocompleteOptions = computed(() => {
   // retainSelectedOption's job for the grouped case: a selection that the
   // current search text filters out stays visible instead of looking cleared.
   // Neither group claims it, so it goes to the top of the first one.
-  const selected = selectedOption.value
+  const selected = selectedOption.value || savedOption.value
   if (
     selected &&
     !matching.some((option) => option.value === selected.value) &&
@@ -269,14 +285,7 @@ function stripHtml(html) {
 }
 
 function retainSelectedOption(options) {
-  // The dropdown only loads one page of results. If the saved user isn't in it,
-  // the field would show their ID, so add them with their full name.
-  // "@me" (the current-user filter) has its own option and is skipped.
-  const selected =
-    selectedOption.value ||
-    (props.doctype == 'User' && value.value && !value.value.startsWith('@')
-      ? { label: getUser(value.value).full_name, value: value.value }
-      : null)
+  const selected = selectedOption.value
   if (!selected || options.some((option) => option.value === selected.value))
     return
   options.unshift(selected)

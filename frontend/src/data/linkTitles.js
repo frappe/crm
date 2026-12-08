@@ -1,4 +1,5 @@
-import { createResource } from 'frappe-ui'
+import { call, createResource } from 'frappe-ui'
+import { reactive } from 'vue'
 
 /**
  * Titles of the records a record's Link fields point to, keyed "<doctype>::<name>".
@@ -20,4 +21,24 @@ export function getLinkTitle(titles, field, doc) {
   const value = doc[field.fieldname]
   const target = field.fieldtype === 'Link' ? field.options : doc[field.options]
   return (value && titles?.[`${target}::${value}`]) || value
+}
+
+const requestedTitles = new Set()
+const recordTitles = reactive({})
+
+/**
+ * The title of one record, as frappe's Link control shows it, or '' while it loads and
+ * when the record has none or doesn't exist. Fetched once per page load.
+ */
+export function getRecordTitle(doctype, name) {
+  const key = `${doctype}::${name}`
+  if (!requestedTitles.has(key)) {
+    requestedTitles.add(key)
+    call('frappe.desk.search.get_link_title', { doctype, docname: name }).then(
+      (title) => {
+        if (title && title !== name) recordTitles[key] = title
+      },
+    )
+  }
+  return recordTitles[key] || ''
 }
