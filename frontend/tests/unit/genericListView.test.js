@@ -165,6 +165,18 @@ describe('generic list view state', () => {
     })
   })
 
+  it('keeps the hidden columns the server picked, for Add Column', () => {
+    const kanban = {
+      columns: [{ name: 'ann' }],
+      hidden_columns: ['bob'],
+      view: { type: 'kanban', column_field: 'owner' },
+    }
+    expect(getResponseState(kanban).kanbanColumns).toEqual([
+      { name: 'ann' },
+      { name: 'bob', delete: true },
+    ])
+  })
+
   it('asks for the title, image and docstatus the cells read', () => {
     const meta = {
       title_field: 'title',

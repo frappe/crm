@@ -54,6 +54,7 @@ export function useGenericKanbanActions(view) {
     settings.kanbanColumns = mergeKanbanColumns(
       settings.kanbanColumns || [],
       names,
+      data.hidden_columns,
     )
   }
 
