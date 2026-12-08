@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 const { call } = vi.hoisted(() => ({ call: vi.fn() }))
 vi.mock('frappe-ui', () => ({ createResource: vi.fn(), call }))
 
-import { getLinkTitle, getRecordTitle } from '@/data/linkTitles'
+import {
+  getLinkTitle,
+  getRecordTitle,
+  prefetchLinkTitles,
+} from '@/data/linkTitles'
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve))
 
@@ -61,5 +65,23 @@ describe('getRecordTitle', () => {
     getRecordTitle('User', 'Jane Doe')
     await flushPromises()
     expect(getRecordTitle('User', 'Jane Doe')).toBe('')
+  })
+})
+
+describe('prefetchLinkTitles', () => {
+  it('fetches only values that name a record', () => {
+    call.mockClear()
+    call.mockResolvedValue('')
+    const field = { fieldtype: 'Link', options: 'User' }
+
+    prefetchLinkTitles([
+      { field, operator: 'equals', value: 'prefetch-equals' },
+      { field, operator: 'in', value: ['prefetch-in'] },
+      { field, operator: 'like', value: '%prefetch-like%' },
+      { field, operator: 'is', value: 'set' },
+    ])
+
+    const fetched = call.mock.calls.map(([, { docname }]) => docname)
+    expect(fetched).toEqual(['prefetch-equals', 'prefetch-in'])
   })
 })
