@@ -68,22 +68,6 @@
             :hideLabel="isMobileView"
             @update="(isDefault) => updateColumns(isDefault)"
           />
-          <DropdownSheet
-            v-if="canGroup"
-            :title="__('Options')"
-            :options="[
-              {
-                group: '',
-                hideLabel: true,
-                options: [breakdownOption],
-              },
-            ]"
-          >
-            <Button
-              icon="lucide-more-horizontal"
-              :aria-label="__('More Options')"
-            />
-          </DropdownSheet>
         </div>
       </div>
       <div
@@ -242,7 +226,6 @@
               group: __('Options'),
               hideLabel: true,
               options: [
-                { ...breakdownOption, condition: () => canGroup },
                 {
                   label: __('Import'),
                   icon: () => h(ImportIcon, { class: 'h-4 w-4' }),
@@ -343,26 +326,6 @@
       </div>
     </template>
   </Dialog>
-  <GroupSummaryDialog
-    v-if="canGroup"
-    :doctype="doctype"
-    :settings="groupSummary"
-    :filters="currentFilters"
-    :filterCount="listFilterCount"
-    :canClearFilters="paletteFilters.isFiltered()"
-    :exclude="options.groupByExclude"
-    :canExport="!options.hideColumnsButton"
-    @update:settings="updateGroupSummary"
-    @filter="(f) => updateFilter({ ...getListParams().filters, ...f })"
-    @clearFilters="paletteFilters.clear"
-  />
-  <LostReasonModal
-    v-if="showKanbanLostReasonModal"
-    v-model="showKanbanLostReasonModal"
-    :doctype="props.doctype"
-    @save="confirmKanbanLostReason"
-    @cancel="cancelKanbanLostReason"
-  />
 </template>
 <script setup>
 import Icon from '@/components/Icon.vue'
@@ -370,10 +333,6 @@ import ListIcon from '@/components/Icons/ListIcon.vue'
 import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
 import GroupByIcon from '@/components/Icons/GroupByIcon.vue'
 import QuickFilterField from '@/components/QuickFilterField.vue'
-import GroupSummaryDialog from '@/components/GroupSummaryDialog.vue'
-import DropdownSheet from '@/components/DropdownSheet.vue'
-import { getBreakdownOption } from '@/utils/groupSummary'
-import { openBreakdown } from '@/composables/breakdown'
 import { parseGroupBy } from '@framework/ui/components/GroupBy'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import DuplicateIcon from '@/components/Icons/DuplicateIcon.vue'
@@ -389,13 +348,10 @@ import GroupBy from '@/components/GroupBy.vue'
 import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
 import ColumnSettings from '@/components/ColumnSettings.vue'
 import KanbanSettings from '@/components/Kanban/KanbanSettings.vue'
-import LostReasonModal from '@/components/Modals/LostReasonModal.vue'
 import { getSettings } from '@/stores/settings'
 import { globalStore } from '@/stores/global'
 import { viewsStore } from '@/stores/views'
 import { usersStore } from '@/stores/users'
-import { organizationsStore } from '@/stores/organizations'
-import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { isEmoji } from '@/utils'
 import {
@@ -407,15 +363,7 @@ import {
   call,
   usePageMeta,
 } from 'frappe-ui'
-import {
-  computed,
-  ref,
-  onMounted,
-  onBeforeUnmount,
-  watch,
-  h,
-  markRaw,
-} from 'vue'
+import { computed, ref, watch, h, markRaw } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { isMobileView } from '@/composables/settings'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
@@ -454,14 +402,9 @@ const props = defineProps({
 const emit = defineEmits(['clearFilters'])
 
 const { brand } = getSettings()
-const { $dialog, $socket } = globalStore()
+const { $dialog } = globalStore()
 const { reload: reloadView, getDefaultView, getView } = viewsStore()
 const { isManager, getUser } = usersStore()
-const { organizations } = organizationsStore()
-const { getLeadStatus, getDealStatus } = statusesStore()
-
-const showKanbanLostReasonModal = ref(false)
-const pendingKanbanMove = ref(null)
 
 const list = defineModel({ type: Object, default: () => ({}) })
 const loadMore = defineModel('loadMore', { type: Boolean })
@@ -558,15 +501,6 @@ usePageMeta(() => {
 function viewTypeOf(_view) {
   return _view?.type || route.params.viewType || 'list'
 }
-
-// only list views of a host that renders the grouped table can be grouped
-const canGroup = computed(
-  () =>
-    Boolean(props.options?.groupSummary) &&
-    viewTypeOf(
-      getView(route.query.view, route.params.viewType, props.doctype),
-    ) === 'list',
-)
 
 const view = ref({
   name: '',
@@ -714,18 +648,6 @@ listResource = createResource({
 
 list.value = listResource
 
-// the Breakdown dialog's grouping, saved with the view; the list itself is never grouped
-const breakdownOption = getBreakdownOption(openBreakdown)
-// filters the user sees on the list (its own and a linked record's), not the page's fixed ones
-const listFilterCount = computed(
-  () =>
-    Object.keys(currentFilters.value).filter((key) => !(key in props.filters))
-      .length,
-)
-const groupSummary = computed(() =>
-  canGroup.value ? listResource.params?.view?.group_by_settings || null : null,
-)
-
 // Keep an unsaved view change on cached re-entry; don't reset to the saved view (frappe/crm#2833).
 // kanban_columns is excluded: pagination (load more) mutates it without being a user edit.
 const dirtySignature = (p) =>
@@ -746,28 +668,6 @@ if (!listResource.params) {
 ) {
   viewUpdated.value = true
 }
-
-// Refresh the list when a Domain Enrichment enrichment finishes for this
-// doctype, so newly-filled fields (logo, etc.) show without a manual reload.
-function onEnrichmentDone(data) {
-  if (data?.status !== 'completed') return
-  if (data.reference_doctype === props.doctype) reload()
-  // The Deals list logo comes from the cached organizations store
-  // (getOrganization → organization_logo), not the deal row. Refresh that store so a
-  // newly enriched org's logo appears without a hard refresh; `rows` is a
-  // computed reading the store, so it re-renders reactively.
-  if (props.doctype === 'CRM Deal') {
-    organizations.reload()
-  }
-}
-
-onMounted(() => {
-  $socket?.on('domain_enrichment_progress', onEnrichmentDone)
-})
-
-onBeforeUnmount(() => {
-  $socket?.off('domain_enrichment_progress', onEnrichmentDone)
-})
 
 const isLoading = computed(() => list.value?.loading)
 
@@ -1197,20 +1097,6 @@ function updateSort(order_by) {
   }
 }
 
-function updateGroupSummary(settings) {
-  viewUpdated.value = true
-  if (!defaultParams.value) {
-    defaultParams.value = getParams()
-  }
-  // set in place: swapping the params object makes the grouped table refetch
-  defaultParams.value.view.group_by_settings = settings
-  getListParams().view.group_by_settings = settings
-
-  if (!route.query.view) {
-    createOrUpdateStandardView()
-  }
-}
-
 function updateGroupBy(group_by_field) {
   viewUpdated.value = true
   if (!defaultParams.value) {
@@ -1277,12 +1163,6 @@ function persistCustomView() {
   })
 }
 
-function getKanbanStatusType(status) {
-  if (props.doctype === 'CRM Lead') return getLeadStatus(status)?.type
-  if (props.doctype === 'CRM Deal') return getDealStatus(status)?.type
-  return null
-}
-
 function revertKanbanCardMove(data) {
   let columns = list.value?.data?.data
   if (!data?.from || !columns) return
@@ -1328,30 +1208,8 @@ function moveKanbanCard(data, fields) {
     })
 }
 
-function confirmKanbanLostReason(payload) {
-  let data = pendingKanbanMove.value
-  pendingKanbanMove.value = null
-  if (!data) return
-  moveKanbanCard(data, { [view.value.column_field]: data.to, ...payload })
-}
-
-function cancelKanbanLostReason() {
-  let data = pendingKanbanMove.value
-  pendingKanbanMove.value = null
-  toast.info(__('Move cancelled: a lost reason is required for this status.'))
-  revertKanbanCardMove(data)
-}
-
 function updateKanbanSettings(data) {
   if (data.item && data.to) {
-    if (
-      view.value.column_field === 'status' &&
-      getKanbanStatusType(data.to) === 'Lost'
-    ) {
-      pendingKanbanMove.value = data
-      showKanbanLostReasonModal.value = true
-      return
-    }
     moveKanbanCard(data, { [view.value.column_field]: data.to })
     return
   }
