@@ -20,6 +20,8 @@ def before_install():
 def after_app_install(app_name: str) -> None:
 	"""WhatsApp is optional. A site that adds it after CRM already ran the patches that
 	set it up, while it was missing, so they run again here."""
+	if app_name == "insights":
+		add_insights_admin_to_system_managers()
 	if app_name != "whatsapp":
 		return
 
@@ -28,6 +30,14 @@ def after_app_install(app_name: str) -> None:
 
 	add_roles()
 	migrate_from_frappe_whatsapp()
+
+
+def add_insights_admin_to_system_managers() -> None:
+	"""The CRM dashboard reads Insights doctypes, so the admins who installed Insights need a role."""
+	from frappe.utils.user import get_system_managers
+
+	for user in get_system_managers(only_name=True):
+		frappe.get_doc("User", user).add_roles("Insights Admin")
 
 
 def after_install(force=False):
