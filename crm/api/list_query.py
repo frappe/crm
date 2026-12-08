@@ -146,7 +146,9 @@ class KanbanQuery:
 		"""
 		# get_list adds name only when no fields are given
 		self.rows = list(rows or self.default_rows or ["name"])
-		self.kanban_columns = kanban_columns or self.get_column_names()
+		self.kanban_columns = (
+			drop_missing_columns(self.doctype, self.column_field, kanban_columns) or self.get_column_names()
+		)
 		self.title_field = title_field or self.kanban_settings.get("title_field") or self.defaults.title_field
 		self.kanban_fields = kanban_fields or self.default_kanban_fields
 		for field in [self.title_field, *self.kanban_fields, *(extra_fields or [])]:
@@ -239,6 +241,38 @@ class KanbanQuery:
 			order_by=self.order_by,
 			limit=page_length,
 		)
+
+
+def drop_missing_columns(
+	doctype: str, column_field: str | None, kanban_columns: list[dict] | None
+) -> list[dict] | None:
+	"""Drop saved columns whose Link record or Select option was deleted."""
+	if not kanban_columns or not column_field:
+		return kanban_columns
+	field = frappe.get_meta(doctype).get_field(column_field)
+	names = [column.get("name") for column in kanban_columns if column.get("name")]
+	if not field or not names:
+		return kanban_columns
+	if field.fieldtype == "Link":
+		existing = get_existing_link_values(doctype, field.options, names)
+	elif field.fieldtype == "Select":
+		existing = set((field.options or "").split("\n"))
+	else:
+		return kanban_columns
+	return [column for column in kanban_columns if not column.get("name") or column.get("name") in existing]
+
+
+def get_existing_link_values(doctype: str, linked_doctype: str, names: list[str]) -> set[str]:
+	"""The names that still exist, checked with the same access rules as get_link_column_names.
+
+	A user who can't read `linked_doctype` keeps every name: they learn nothing about its
+	records, and Reload Columns can't drop a column from a view other users share.
+	"""
+	if has_hand_built_page(doctype):
+		return set(frappe.get_all(linked_doctype, filters={"name": ["in", names]}, pluck="name"))
+	if frappe.has_permission(linked_doctype, "select"):
+		return set(frappe.get_list(linked_doctype, filters={"name": ["in", names]}, pluck="name"))
+	return set(names)
 
 
 def get_link_column_names(doctype, linked_doctype, fieldname):

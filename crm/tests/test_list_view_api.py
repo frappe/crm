@@ -8,6 +8,7 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api import doc, list_view
 from crm.api.list_defaults import MetaListDefaults
+from crm.api.list_query import drop_missing_columns
 from crm.api.views import get_views
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
 from crm.tests import load_crm_user_test_records
@@ -247,6 +248,54 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 		self.assertEqual([d["name"] for d in first["data"][:2]], [deals[0].name, deals[1].name])
 		self.assertEqual(deleted["data"], [])
 		self.assertNotIn("count", deleted["column"])
+
+	def test_kanban_drops_columns_of_removed_statuses(self):
+		status = frappe.get_all("CRM Deal Status", pluck="name", limit=1)[0]
+		kanban_columns = [
+			{"name": status},
+			{"name": "Removed Status"},
+			{"name": "Removed Too", "delete": True},
+		]
+
+		data = get_data(
+			"CRM Deal", "kanban", column_field="status", kanban_columns=frappe.as_json(kanban_columns)
+		)
+
+		self.assertEqual([c["name"] for c in data["kanban_columns"]], [status])
+
+	def test_reload_kanban_columns_drops_removed_statuses(self):
+		from crm.fcrm.doctype.crm_view_settings.crm_view_settings import fetch_and_update_kanban_columns
+
+		statuses = frappe.get_all("CRM Deal Status", pluck="name")
+		kanban_columns = [{"name": status} for status in statuses] + [{"name": "Removed Status"}]
+		view = frappe.get_doc(
+			doctype="CRM View Settings",
+			label="Removed Status Board",
+			dt="CRM Deal",
+			type="kanban",
+			column_field="status",
+			kanban_columns=frappe.as_json(kanban_columns),
+		).insert()
+
+		columns = frappe.parse_json(fetch_and_update_kanban_columns(view.name))
+
+		self.assertEqual(sorted(c["name"] for c in columns), sorted(statuses))
+
+	def test_generic_kanban_drops_removed_link_columns(self):
+		with patch("crm.api.list_query.has_hand_built_page", return_value=False):
+			columns = drop_missing_columns("CRM Deal", "status", [{"name": "Removed Status"}])
+
+		self.assertEqual(columns, [])
+
+	def test_generic_kanban_keeps_columns_without_access_to_the_linked_doctype(self):
+		kanban_columns = [{"name": "Removed Status"}]
+		with (
+			patch("crm.api.list_query.has_hand_built_page", return_value=False),
+			patch("crm.api.list_query.frappe.has_permission", return_value=False),
+		):
+			columns = drop_missing_columns("CRM Deal", "status", kanban_columns)
+
+		self.assertEqual(columns, kanban_columns)
 
 	def test_group_by_link_options_follow_the_sort(self):
 		orgs = ["Group Sort Org A", "Group Sort Org B"]
