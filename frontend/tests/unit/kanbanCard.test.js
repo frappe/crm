@@ -110,6 +110,24 @@ describe('kanban column dots', () => {
     )
   })
 
+  it("read a saved colour equal to the column's turn colour as not picked", () => {
+    const colors = getColumnStatusColors(leadMeta, statusColors, 'status')
+    // the old board saved blue, the second turn colour, on a card move
+    expect(
+      getColumnDotColor({ name: 'Qualified', color: 'blue' }, 1, colors),
+    ).toBe('#22c55e')
+    // blue at another position was picked
+    expect(
+      getColumnDotColor({ name: 'Qualified', color: 'blue' }, 2, colors),
+    ).toBe('blue')
+  })
+
+  it('keep a saved colour on a board with no status colours', () => {
+    expect(getColumnDotColor({ name: 'a@x.com', color: 'blue' }, 1, null)).toBe(
+      'blue',
+    )
+  })
+
   it("take CRM's colours in turn on any other board", () => {
     expect(getColumnStatusColors(leadMeta, statusColors, 'lead_owner')).toBe(
       null,

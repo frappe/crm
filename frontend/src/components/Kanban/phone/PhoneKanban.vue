@@ -17,7 +17,7 @@
           :class="tabClass(stage, index)"
           @click="goTo(index)"
         >
-          <IndicatorIcon v-bind="getDotProps(stage, index)" />
+          <IndicatorIcon v-bind="getDotProps(stage)" />
           {{ labelOf(stage) }}
           <span
             class="text-sm tabular-nums"
@@ -190,8 +190,10 @@ function tabClass(stage, index) {
   ]
 }
 
-// shown only: a colour is saved only when the user picks one
-function getDotProps(stage, index) {
+// shown only: a colour is saved only when the user picks one. The colours
+// turn by the board's own order, hidden columns too, as on a desktop.
+function getDotProps(stage) {
+  const index = (kanban.value.data || []).indexOf(stage)
   const statusColors = getColumnStatusColors(
     props.cellOptions.meta,
     props.cellOptions.statusColors,

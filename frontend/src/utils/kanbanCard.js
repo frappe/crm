@@ -56,12 +56,15 @@ export function getColumnStatusColors(meta, statusColors, columnField) {
 
 /**
  * A column's dot colour: the one the user picked, else its status's colour,
- * else one of CRM's colours in turn by the column's `index`.
+ * else one of CRM's colours in turn by the column's `index`. The old board
+ * saved that turn's colour on a card move, so a saved colour equal to it is
+ * read as not picked.
  */
 export function getColumnDotColor(column, index, statusColors = null) {
-  return (
-    column.color || statusColors?.[column.name] || colors[index % colors.length]
-  )
+  const turnColor = colors[index % colors.length]
+  const status = statusColors?.[column.name]
+  const isPicked = column.color && !(status && column.color === turnColor)
+  return (isPicked && column.color) || status || turnColor
 }
 
 /**
