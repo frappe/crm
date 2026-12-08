@@ -232,6 +232,29 @@ describe('genericRecordCommands', () => {
     expect(titles(commands).filter((t) => t === 'Send email')).toHaveLength(1)
   })
 
+  it("names a quick action by its label, not the phone bar's short one", () => {
+    const run = vi.fn()
+    const tabs = ref([
+      {
+        name: 'Events',
+        value: 'Events',
+        label: 'Events',
+        action: { label: 'Schedule event', run() {} },
+      },
+    ])
+    const quickActions = [
+      { key: 'schedule', label: 'Schedule event', shortLabel: 'Schedule' },
+    ]
+    const commands = genericRecordCommands(
+      context({ tabs, quickActions, runQuickAction: run }),
+    )
+    expect(titles(commands).filter((t) => /^Schedule/.test(t))).toEqual([
+      'Schedule event',
+    ])
+    find(commands, 'Schedule event').perform()
+    expect(run).toHaveBeenCalledWith('schedule')
+  })
+
   it('changes the image, and removes one there is', () => {
     const image = { hasImage: true, change: vi.fn(), remove: vi.fn() }
     const commands = genericRecordCommands(context({ image }))

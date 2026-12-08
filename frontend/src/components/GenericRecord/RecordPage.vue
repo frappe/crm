@@ -1061,7 +1061,7 @@ function share() {
 
 async function insertEmailTemplate(runAction) {
   runAction('email')
-  await openEmailTemplatePicker()
+  await openEmailTemplatePicker(doctype, name)
 }
 
 const router = useRouter()
