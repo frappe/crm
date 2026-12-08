@@ -109,15 +109,17 @@ def get_kanban_view(
 	title_field: str | None = None,
 	card_fields: list[str] | None = None,
 	kanban_columns: list[dict] | None = None,
+	fields: list[str] | None = None,
 ) -> dict:
 	"""Return the kanban columns of a doctype, each with a page of records.
 
 	Returns {columns, total, link_titles, permissions, view}, with link_titles and
-	permissions as get_list_view returns them.
+	permissions as get_list_view returns them. Each record carries _email_count,
+	_comment_count, _task_count and _note_count.
 
 	Arguments left out come from the saved view, then the doctype's defaults.
 	With no Select field to use, columns is empty and column_field is None.
-	Send filters, card_fields or kanban_columns with POST.
+	Send filters, card_fields, kanban_columns or fields with POST.
 	doctype: the DocType to show.
 	filters: field filters, such as {"status": "Open"}; "@me" is the current user.
 	order_by: the sort within each column, such as "modified desc".
@@ -126,6 +128,7 @@ def get_kanban_view(
 	title_field: the field shown as each card's title.
 	card_fields: the fields shown on each card.
 	kanban_columns: the columns, each a dict with name and optional page_length.
+	fields: extra fields to fetch for each card.
 	"""
 	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
@@ -141,6 +144,7 @@ def get_kanban_view(
 		kanban_columns or view.kanban_columns,
 		title_field or view.title_field,
 		card_fields or view.kanban_fields,
+		extra_fields=fields,
 	)
 	return {
 		"columns": [

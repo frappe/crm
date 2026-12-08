@@ -134,11 +134,20 @@ class TestGenericListPage(IntegrationTestCase):
 			result = generic_view("kanban", column_field="parent_voucher")
 		self.assertEqual(len(result["columns"]), 2)
 
-	def test_generic_kanban_cards_carry_no_activity_counts(self):
-		make_voucher("Small voucher", kind="Small")
+	def test_generic_kanban_cards_carry_activity_counts(self):
+		name = make_voucher("Small voucher", kind="Small")
+		frappe.get_doc(
+			doctype="FCRM Note", title="Card note", reference_doctype=DOCTYPE, reference_docname=name
+		).insert()
 
-		card = generic_view("kanban")["columns"][0]["records"][0]
-		self.assertNotIn("_email_count", card)
+		card = next(card for card in kanban_cards() if card["name"] == name)
+		self.assertEqual(card["_note_count"], 1)
+		self.assertEqual((card["_email_count"], card["_task_count"], card["_comment_count"]), (0, 0, 0))
+
+	def test_generic_kanban_cards_carry_the_extra_fields(self):
+		make_voucher("Small voucher", kind="Small", details="Extra")
+
+		self.assertEqual({card["details"] for card in kanban_cards(fields=["details"])}, {"Extra"})
 
 	def test_submittable_doctype_offers_submit_and_cancel(self):
 		permissions = get_list_permissions(DOCTYPE)
@@ -166,6 +175,10 @@ def generic_view(view_type, **kwargs):
 	if view_type == "kanban":
 		return list_view.get_kanban_view(DOCTYPE, filters={}, **kwargs)
 	return list_view.get_list_view(DOCTYPE, filters={}, view_type=view_type, **kwargs)
+
+
+def kanban_cards(**kwargs):
+	return [card for column in generic_view("kanban", **kwargs)["columns"] for card in column["records"]]
 
 
 def quick_entry_fieldnames(doctype=DOCTYPE):
