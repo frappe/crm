@@ -1,13 +1,6 @@
 <template>
-  <Dialog v-model:open="show" :title="__('Lost Reason')" @close="cancel">
+  <Dialog v-model:open="show" :title="__('Why was it lost?')" @close="cancel">
     <template #default>
-      <div class="-mt-3 mb-4 text-p-base text-ink-gray-7">
-        {{
-          __('Please provide a reason for marking this {0} as lost', [
-            doctype.toLowerCase().replace('crm ', ''),
-          ])
-        }}
-      </div>
       <div class="flex flex-col gap-3">
         <div>
           <div class="mb-2 text-sm text-ink-gray-5">
@@ -56,7 +49,6 @@ import { Dialog } from 'frappe-ui'
 import { ref } from 'vue'
 
 const props = defineProps({
-  doctype: { type: String, default: 'CRM Lead' },
   document: { type: Object, default: null },
 })
 
