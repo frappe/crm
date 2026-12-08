@@ -39,7 +39,7 @@
 
 <script setup>
 import { sessionStore } from '@/stores/session'
-import { resolveCurrentUser } from '@/utils/genericListView'
+import { exportList, resolveCurrentUser } from '@/utils/genericListView'
 import { Dialog, FormControl } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 
@@ -68,27 +68,20 @@ const exportAll = ref(false)
 watch(show, (open) => open && (exportAll.value = false))
 
 function download() {
-  const params = new URLSearchParams({
-    file_format_type: fileType.value,
-    title: props.doctype,
+  exportList({
     doctype: props.doctype,
-    fields: JSON.stringify(props.columns.map((column) => column.key)),
-    filters: JSON.stringify(resolveCurrentUser(props.filters, user)),
-    order_by: props.orderBy,
+    fileType: fileType.value,
+    columns: props.columns,
+    filters: resolveCurrentUser(props.filters, user),
+    orderBy: props.orderBy,
     // 0 exports every record, as a capped total would cut the file short
-    page_length: exportAll.value
+    pageLength: exportAll.value
       ? props.totalCapped
         ? 0
         : props.total
       : props.pageLength,
-    start: 0,
-    view: 'Report',
-    with_comment_count: 1,
+    selection: exportAll.value ? [] : props.selection,
   })
-  if (props.selection.length && !exportAll.value) {
-    params.set('selected_items', JSON.stringify(props.selection))
-  }
-  window.location.href = `/api/method/frappe.desk.reportview.export_query?${params}`
   show.value = false
 }
 </script>
