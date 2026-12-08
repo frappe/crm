@@ -31,6 +31,9 @@ class CRMOrganization(Document):
 	def validate(self):
 		self.update_exchange_rate()
 
+	def on_update(self):
+		self.update_linked_deals()
+
 	def after_insert(self):
 		# Auto-enrich a new Organization from its website (best-effort, background job).
 		from crm.domain_enrichment.tasks import auto_enrich_on_create
@@ -45,6 +48,23 @@ class CRMOrganization(Document):
 				exchange_rate = get_exchange_rate(self.currency, system_currency)
 
 			self.db_set("exchange_rate", exchange_rate)
+
+	def update_linked_deals(self):
+		"""Push changed values to the CRM Deal fields that fetch from this Organization.
+
+		Deal fields with ``fetch_from: organization.<field>`` are re-fetched whenever a
+		Deal is saved; this keeps Deals that are not saved again in step as well.
+		"""
+		if not self.get_doc_before_save():
+			return  # just inserted: no Deal links to it yet
+
+		values = {
+			df.fieldname: self.get(df.fetch_from.split(".", 1)[1])
+			for df in frappe.get_meta("CRM Deal").get_fields_to_fetch("organization")
+			if self.has_value_changed(df.fetch_from.split(".", 1)[1])
+		}
+		if values:
+			frappe.db.set_value("CRM Deal", {"organization": self.name}, values)
 
 	@staticmethod
 	def default_list_data():

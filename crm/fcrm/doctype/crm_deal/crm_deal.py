@@ -45,6 +45,7 @@ class CRMDeal(Document):
 		communication_status_set_by: DF.Link | None
 		communication_status_set_on: DF.Datetime | None
 		communication_status_source: DF.Literal["", "Email", "WhatsApp", "Call", "Manual"]
+		company_description: DF.SmallText | None
 		contact: DF.Link | None
 		contacts: DF.Table[CRMContacts]
 		currency: DF.Link | None
@@ -54,6 +55,7 @@ class CRMDeal(Document):
 		exchange_rate: DF.Float
 		expected_closure_date: DF.Date | None
 		expected_deal_value: DF.Currency
+		facebook: DF.Data | None
 		first_name: DF.Data | None
 		first_responded_on: DF.Datetime | None
 		first_response_time: DF.Duration | None
@@ -67,6 +69,7 @@ class CRMDeal(Document):
 		last_response_time: DF.Duration | None
 		lead: DF.Link | None
 		lead_name: DF.Data | None
+		linkedin: DF.Data | None
 		lost_notes: DF.Text | None
 		lost_reason: DF.Link | None
 		mobile_no: DF.Data | None
@@ -75,6 +78,7 @@ class CRMDeal(Document):
 		next_step: DF.Data | None
 		no_of_employees: DF.Literal["1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"]
 		organization: DF.Link | None
+		organization_logo: DF.AttachImage | None
 		organization_name: DF.Data | None
 		phone: DF.Data | None
 		probability: DF.Percent
@@ -90,6 +94,7 @@ class CRMDeal(Document):
 		status_change_log: DF.Table[CRMStatusChangeLog]
 		territory: DF.Link | None
 		total: DF.Currency
+		twitter: DF.Data | None
 		website: DF.Data | None
 	# end: auto-generated types
 
@@ -462,6 +467,11 @@ def create_organization(doc):
 			"industry": doc.get("industry"),
 			"annual_revenue": doc.get("annual_revenue"),
 			"no_of_employees": doc.get("no_of_employees"),
+			"organization_logo": doc.get("organization_logo"),
+			"company_description": doc.get("company_description"),
+			"linkedin": doc.get("linkedin"),
+			"twitter": doc.get("twitter"),
+			"facebook": doc.get("facebook"),
 		}
 	)
 	organization.insert(ignore_permissions=True)
