@@ -2,7 +2,9 @@ import frappe
 from frappe import _
 from frappe.desk.form.activity import parse_visible_types
 from frappe.desk.form.assign_to import set_status
+from frappe.model import no_value_fields, table_fields
 from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
+from frappe.utils.data import cast, flt
 
 from crm.api import connections as connections_api
 from crm.api.generic_pages import check_doctype_opens
@@ -21,6 +23,7 @@ TIMELINE_METHOD = "frappe.desk.form.activity.get_activity_timeline"
 # frappe/frappe#48519: Frappe's timeline calls the controller's get_additional_activities itself;
 # drop CRM's call once every supported Frappe version has it
 FRAPPE_ADDS_CONTROLLER_ACTIVITIES = hasattr(frappe.desk.form.activity, "get_controller_activities")
+NUMBER_FIELDTYPES = ("Check", "Currency", "Duration", "Float", "Int", "Long Int", "Percent", "Rating")
 
 
 @frappe.whitelist(methods=["GET"])
@@ -71,24 +74,67 @@ def get_activities(
 
 
 @frappe.whitelist(methods=["POST"])
-def update_record(doctype: str, name: str | int, values: dict, modified: str) -> str:
-	"""Save values on a record unless it changed after the caller read it.
+def update_record(doctype: str, name: str | int, values: dict, original: dict) -> str:
+	"""Save values on a record unless a field they change was saved since it was read.
 
-	Returns the record's new `modified`. Raises frappe.TimestampMismatchError
-	when the record was saved after `modified`.
+	Returns the record's new `modified`. Raises frappe.TimestampMismatchError when a field in
+	`values` no longer holds its `original` value. Changes to other fields, such as the
+	`modified` a new comment or email sets, do not refuse the save.
 	doctype: the record's DocType.
 	name: the record's name.
 	values: the fields to change, by fieldname; standard, read-only and unknown fields are refused.
-	modified: the record's `modified` timestamp when the caller read it.
+	original: each field in `values` as the caller read it, by fieldname.
 	"""
 	check_doctype_opens(doctype)
 	check_fields_are_writable(doctype, values)
-	doc = frappe.get_doc(doctype, name)
+	if missing := sorted(set(values) - set(original)):
+		frappe.throw(_("Send the value you read for each field you change: {0}").format(", ".join(missing)))
+	doc = frappe.get_doc(doctype, name, for_update=True)
+	if changed := get_fields_changed_since(doc, original, values):
+		frappe.throw(
+			_("These fields changed after you opened the record: {0}").format(", ".join(changed)),
+			frappe.TimestampMismatchError,
+		)
 	doc.update(values)
-	# save() compares this with the stored value and raises TimestampMismatchError
-	doc.modified = modified
 	doc.save()
 	return doc.modified
+
+
+def get_fields_changed_since(doc, original: dict, fieldnames) -> list[str]:
+	"""The fields among `fieldnames` whose saved value is no longer the one in `original`."""
+	return [
+		fieldname
+		for fieldname in fieldnames
+		if not is_same_value(doc.meta.get_field(fieldname), doc.get(fieldname), original.get(fieldname))
+	]
+
+
+def is_same_value(field, saved, read) -> bool:
+	if field.fieldtype in table_fields:
+		row_fields = [
+			df for df in frappe.get_meta(field.options).fields if df.fieldtype not in no_value_fields
+		]
+		return get_row_values(row_fields, saved) == get_row_values(row_fields, read)
+	return normalize_value(field.fieldtype, saved) == normalize_value(field.fieldtype, read)
+
+
+def get_row_values(row_fields, rows) -> list[dict]:
+	"""Each row's own values, without stamps such as `modified` that every save of the parent sets."""
+	return [
+		{df.fieldname: normalize_value(df.fieldtype, row.get(df.fieldname)) for df in row_fields}
+		for row in rows or []
+	]
+
+
+def normalize_value(fieldtype: str, value):
+	"""A value as Frappe stores it, so a value sent as JSON compares with a saved one."""
+	if fieldtype in NUMBER_FIELDTYPES:
+		return flt(value)
+	if value in (None, ""):
+		return None
+	if fieldtype in ("Date", "Datetime", "Time"):
+		return cast(fieldtype, value)
+	return value
 
 
 @frappe.whitelist(methods=["POST"])
