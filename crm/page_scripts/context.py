@@ -25,7 +25,9 @@ def get_script_context(doctype: str, view: str) -> dict:
 	if not schema.is_supported:
 		return {**unsupported_context(view), **scripts}
 	writer = ContextWriter(schema)
-	return {"rules": SCRIPT_RULES, **writer.get(), "doc": DocFields(writer.names).get(), **scripts}
+	# the list fields of a List or Kanban page come with the checker's row reads
+	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {}
+	return {"rules": SCRIPT_RULES, **writer.get(), **fields, **scripts}
 
 
 def check_page_doctype(doctype: str):
@@ -147,6 +149,8 @@ def describe_type(spec: dict) -> str:
 	if spec.get("handler"):
 		function = f"fn({', '.join(spec.get('args', ['page']))})"
 		types = ["path" if t == "string" else function if t == "function" else t for t in types]
+	elif spec.get("perRow"):
+		types = [t for t in types if t != "function"] + [f"fn({', '.join(spec['args'])})"]
 	elif spec.get("render"):
 		types = ["fn(h, props)"]
 	elif types == ["items"]:

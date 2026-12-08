@@ -5256,8 +5256,8 @@ var VALUE_PATH = Symbol("value path");
 * `page`; `const doc = page.doc` and `({ doc }) =>` follow.
 */
 var AccessChecker = class {
-	constructor({ schema, doctype, docFields, tables, tabs, pageFunctions, valueFunctions, report }) {
-		this.page = schema.page;
+	constructor({ page, doctype, docFields, tables, tabs, pageFunctions, valueFunctions, report }) {
+		this.page = page;
 		this.doctype = doctype;
 		this.docFields = new Set(docFields);
 		this.tables = new Set(tables);
@@ -5522,10 +5522,25 @@ function validateKey(context, key, value) {
 		problem(context, key, "not_on_page", `'${key}' does not apply on the ${context.doctype} page`);
 		return;
 	}
-	const shape = schema.getKey(key).shape;
-	if (shape === "list") return validateList(context, key, value);
-	if (shape === "order") return validateOrder(context, key, value);
-	validateItems(context, key, schema.getKey(key).kind, value);
+	const spec = schema.getKey(key);
+	if (spec.shape === "list") return validateList(context, key, value);
+	if (spec.shape === "order") return validateOrder(context, key, value);
+	if (spec.shape === "object") return validateObject(context, key, value);
+	if (spec.shape === "value") return validateValue(context, key, value);
+	validateItems(context, key, spec.kind, value);
+}
+function validateObject(context, key, value) {
+	if (context.isUnknown(value) || value == null) return;
+	if (!isPlainObject(value)) {
+		problem(context, key, "wrong_shape", `'${key}' must be an object`);
+		return;
+	}
+	validateProperties(context, key, context.schema.getKey(key).kind, key, value);
+}
+function validateValue(context, key, value) {
+	const spec = context.schema.getKey(key);
+	if (context.isUnknown(value) || hasType(spec, value)) return;
+	problem(context, key, "wrong_type", `'${key}' must be ${describeType(spec)}`);
 }
 function validateItems(context, path, kindName, items) {
 	if (context.isUnknown(items)) return;
@@ -5594,8 +5609,17 @@ function validateProperties(context, key, kindName, itemPath, item) {
 	}
 }
 function validateList(context, key, value) {
-	if (Array.isArray(value) || typeof value === "function") return;
-	problem(context, key, "wrong_shape", `'${key}' must be a list of names`);
+	if (typeof value === "function") return;
+	if (!Array.isArray(value)) {
+		problem(context, key, "wrong_shape", `'${key}' must be a list of names`);
+		return;
+	}
+	const names = context.schema.getKey(key).names;
+	if (!names) return;
+	for (const name of value) {
+		if (names.includes(name) || context.isUnknown(name)) continue;
+		problem(context, key, "unknown_item", `Unknown ${key} name '${name}'`, names);
+	}
 }
 function validateOrder(context, key, value) {
 	if (context.isUnknown(value)) return;
@@ -5718,11 +5742,32 @@ var PageSchema = class {
 	get handlerNames() {
 		return Object.keys(this.viewSpec.handlers);
 	}
+	/**
+	* What `page` has in this view: `reads` and `commands`, the shared
+	* `signatures`, and the `groups` this view has a command of.
+	*/
+	get pageSpec() {
+		const { reads = [], commands = [] } = this.viewSpec.page || {};
+		const groups = Object.fromEntries(Object.entries(this.json.page.groups).filter(([group, names]) => names.some((name) => commands.includes(`${group}.${name}`))));
+		return {
+			...this.json.page,
+			reads,
+			commands,
+			groups
+		};
+	}
 	get commands() {
-		return [...this.json.page.reads, ...this.json.page.commands];
+		const { reads, commands } = this.pageSpec;
+		return [...reads, ...commands];
 	}
 	get commandGroups() {
-		return this.json.page.groups;
+		return this.pageSpec.groups;
+	}
+	/** `'read'` or `'command'` when `page.<name>` is one of another view, such as `doc` on a list; else null. */
+	getOtherViewName(name) {
+		const pages = Object.values(this.json.views).map((view) => view.page || {});
+		if (pages.some((page) => page.reads?.includes(name))) return "read";
+		return pages.some((page) => page.commands?.some((command) => command.split(".")[0] === name)) ? "command" : null;
 	}
 	getKey(name) {
 		return this.viewSpec.keys[name] || null;
@@ -5823,7 +5868,7 @@ function checkScript(request) {
 	});
 	checkStoredSettings(value, request.knownNames.fields, reportAtPath);
 	const access = new AccessChecker({
-		schema: request.schema,
+		page: schema.pageSpec,
 		doctype: request.doctype,
 		docFields: request.docFields,
 		tables: request.tables,

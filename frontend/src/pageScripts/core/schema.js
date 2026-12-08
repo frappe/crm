@@ -46,13 +46,14 @@ export class PageSchema {
     return this.pageSpec.groups
   }
 
-  /** Whether `page.<name>` is a read or command of another view, such as `doc` on a list. */
-  isOtherViewCommand(name) {
-    return Object.values(this.json.views).some(({ page }) =>
-      [...(page?.reads || []), ...(page?.commands || [])].some(
-        (command) => command.split('.')[0] === name,
-      ),
+  /** `'read'` or `'command'` when `page.<name>` is one of another view, such as `doc` on a list; else null. */
+  getOtherViewName(name) {
+    const pages = Object.values(this.json.views).map((view) => view.page || {})
+    if (pages.some((page) => page.reads?.includes(name))) return 'read'
+    const isCommand = pages.some((page) =>
+      page.commands?.some((command) => command.split('.')[0] === name),
     )
+    return isCommand ? 'command' : null
   }
 
   getKey(name) {

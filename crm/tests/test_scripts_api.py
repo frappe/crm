@@ -113,10 +113,16 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertEqual(keys["quickActions"]["addWith"], "label+run or label+items")
 		self.assertEqual(keys["tabs"]["addWith"], "label+linkedList or label+render")
 
-	def test_list_view_says_it_is_not_supported(self):
+	def test_list_view_has_its_own_keys_and_page(self):
 		context = scripts.get_script_context("CRM Deal", "List")
-		self.assertIn("not supported", context["note"])
-		self.assertEqual(context["keys"], {})
+		self.assertEqual(
+			list(context["keys"]),
+			["header", "rowActions", "bulkActions", "columns", "switches", "emptyState", "create", "fetch"],
+		)
+		self.assertIn("selection", context["page"])
+		self.assertNotIn("doc", context)
+		self.assertFalse(any("save" in names.split(",") for names in context["page"]))
+		self.assertEqual(context["properties"]["rowAction"]["hidden"], "boolean|fn(page, row)")
 
 
 class TestContextForms(IntegrationTestCase):

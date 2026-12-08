@@ -13,8 +13,9 @@ const IGNORED = new Set([
  * The `page` a script reads and acts through. `host` holds the page's reads
  * (`doc`, `isNew`, ... as functions) and its commands; a command the host
  * leaves `null` has no meaning on this page, such as `tabs.activate` in Quick
- * Entry: it is skipped and reported. A name the schema does not list is
- * reported as an unknown command, and does nothing.
+ * Entry: it is skipped and reported, as is another view's read or command
+ * (`doc` on a list). A name the schema does not list is reported as an
+ * unknown command, and does nothing.
  */
 export function createPage(host, schema, report) {
   const state = reactive({})
@@ -32,12 +33,11 @@ export function createPage(host, schema, report) {
       if (commands.has(name))
         return getCommand(host[name], `page.${name}`, report)
       // another view's read or command does nothing here, as a null host command
-      if (schema.isOtherViewCommand(name)) {
-        const group = schema.json.page.groups[name]
-        return group
-          ? getGroup({}, name, group, report)
-          : getCommand(null, `page.${name}`, report)
-      }
+      const other = schema.getOtherViewName(name)
+      if (other === 'read') return notOnPage(`page.${name}`, report)
+      if (other && schema.json.page.groups[name])
+        return getGroup({}, name, schema.json.page.groups[name], report)
+      if (other) return getCommand(null, `page.${name}`, report)
       report({
         path: `page.${name}`,
         code: 'unknown_command',
@@ -80,12 +80,15 @@ function getGroup(commands, group, names, report) {
 
 function getCommand(command, path, report) {
   if (typeof command === 'function') return command
-  return () =>
-    report({
-      path,
-      code: 'not_on_page',
-      message: `'${path}' does nothing here, so it was skipped`,
-    })
+  return () => notOnPage(path, report)
+}
+
+function notOnPage(path, report) {
+  report({
+    path,
+    code: 'not_on_page',
+    message: `'${path}' does nothing here, so it was skipped`,
+  })
 }
 
 function isIgnored(name) {

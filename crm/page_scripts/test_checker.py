@@ -150,9 +150,17 @@ class TestCheckerOnlyCodes(IntegrationTestCase):
 		script = "export default {}\n" + "//" + "x" * MAX_SCRIPT_LENGTH
 		self.assertEqual(codes(check(script)), [("too_long", "")])
 
-	def test_list_view_is_refused(self):
-		[problem] = check("export default {}", view="List").problems
-		self.assertEqual((problem["code"], problem["level"]), ("not_on_page", "error"))
+	def test_list_and_kanban_views_are_checked(self):
+		script = """export default {
+  rowActions: { copy: { label: 'Copy', hidden: (page, row) => !row.name, run: (page, row) => page.open('CRM Deal', row.name) } },
+  switches: { open: { label: 'Open only', filters: { status: 'Open' }, default: true } },
+  fetch: ['status'],
+}"""
+		self.assertEqual(check(script, view="List").problems, [])
+		self.assertEqual(
+			codes(check("export default { counts: ['likes'], tabs: {} }", view="Kanban")),
+			[("unknown_item", "counts"), ("unknown_key", "tabs")],
+		)
 
 	def test_doc_fields(self):
 		script = """export default {
