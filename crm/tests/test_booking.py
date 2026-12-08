@@ -305,6 +305,22 @@ class TestBooking(IntegrationTestCase):
 		self.assertEqual(booking.reference_doctype, "CRM Deal")
 		self.assertEqual(frappe.db.get_value("CRM Deal", booking.reference_docname, "deal_owner"), HOSTS[0])
 
+	def test_a_deal_is_found_through_any_contact_with_the_email(self):
+		def contact(name):
+			return frappe.get_doc(
+				{"doctype": "Contact", "first_name": name, "email_ids": [{"email_id": "twice@example.com"}]}
+			).insert(ignore_permissions=True)
+
+		deal = frappe.get_doc(
+			{"doctype": "CRM Deal", "contacts": [{"contact": contact("First").name}]}
+		).insert(ignore_permissions=True)
+		contact("Second")
+		page = self.make_page([HOSTS[0]], document_type="CRM Deal")
+		result = self.book_as_guest(self.at(9), email="twice@example.com", page=page)
+		self.assertEqual(
+			frappe.db.get_value("CRM Booking", {"token": result["token"]}, "reference_docname"), deal.name
+		)
+
 	def test_form_answers_go_to_a_new_lead(self):
 		self.add_fields()
 		result = self.book_as_guest(self.at(9), values={"organization": "Acme", "no_of_employees": "11-50"})

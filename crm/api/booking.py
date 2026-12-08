@@ -522,9 +522,15 @@ def link_record(page, email, host, values) -> tuple[str | None, str | None]:
 	defaults, as if it came in through the form."""
 	doctype = page.document_type or "CRM Lead"
 	lead = frappe.db.get_value("CRM Lead", {"email": email, "converted": 0}, "name", order_by="modified desc")
-	contact = frappe.db.get_value("Contact Email", {"email_id": email, "parenttype": "Contact"}, "parent")
-	deal = contact and frappe.db.get_value(
-		"CRM Contacts", {"contact": contact, "parenttype": "CRM Deal"}, "parent", order_by="modified desc"
+	# an email can be on more than one contact, so look at the deals of all of them
+	contacts = frappe.get_all(
+		"Contact Email", filters={"email_id": email, "parenttype": "Contact"}, pluck="parent"
+	)
+	deal = contacts and frappe.db.get_value(
+		"CRM Contacts",
+		{"contact": ("in", contacts), "parenttype": "CRM Deal"},
+		"parent",
+		order_by="modified desc",
 	)
 	# prefer a record of the page's own type, so answers land on the right fields
 	for found_doctype, found in sorted(
