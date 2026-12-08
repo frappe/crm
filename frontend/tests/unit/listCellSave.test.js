@@ -472,7 +472,7 @@ describe('list cell save', () => {
     expect(rows[0].status).toBe('Qualification')
     await tick()
     await tick()
-    expect(toasts.map((t) => t.text)).toEqual(['Updated 1 cells, 2 skipped'])
+    expect(toasts.map((t) => t.text)).toEqual(['Updated 1 cell, 2 skipped'])
     expect(toasts[0].options.action.label).toBe('Undo')
   })
 })

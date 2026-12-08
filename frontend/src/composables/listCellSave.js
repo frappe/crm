@@ -185,9 +185,13 @@ export function useListCellSave({
       onSaved?.()
     }
     if (batch.saves.length < 2 || !(changes.length || skippedCount)) return
+    const updated =
+      changes.length === 1
+        ? __('Updated 1 cell')
+        : __('Updated {0} cells', [changes.length])
     const message = skippedCount
-      ? __('Updated {0} cells, {1} skipped', [changes.length, skippedCount])
-      : __('Updated {0} cells', [changes.length])
+      ? __('{0}, {1} skipped', [updated, skippedCount])
+      : updated
     const action = changes.length
       ? { label: __('Undo'), onClick: () => undoFromToast(changes) }
       : undefined
