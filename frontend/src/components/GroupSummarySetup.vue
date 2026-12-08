@@ -86,6 +86,15 @@
       <div class="flex items-center gap-1.5 text-p-base text-ink-gray-5">
         <span class="lucide-filter size-4 shrink-0" aria-hidden="true" />
         <span>{{ note }}</span>
+        <Button
+          v-if="canClearFilters"
+          variant="ghost"
+          icon="lucide-x"
+          class="!size-6"
+          :tooltip="__('Clear filters')"
+          :aria-label="__('Clear filters')"
+          @click="emit('clearFilters')"
+        />
       </div>
       <Switch
         v-model="showTotals"
@@ -115,9 +124,11 @@ const props = defineProps({
   exclude: { type: Array, default: () => [] },
   /** Which records it counts, as "2 filters from the list". */
   note: { type: String, default: '' },
+  /** Shows a × after the note that asks to clear the list's filters. */
+  canClearFilters: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['update:settings'])
+const emit = defineEmits(['update:settings', 'clearFilters'])
 
 const { meta } = useDoctypeMeta(() => props.doctype)
 const metaFields = computed(() => meta.value?.fields || [])

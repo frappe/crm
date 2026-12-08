@@ -171,8 +171,10 @@
       :settings="view.settings.groupBySettings"
       :filters="resolveCurrentUser(view.filters.value, user)"
       :filterCount="Object.keys(view.filters.value).length"
+      :canClearFilters="Boolean(Object.keys(view.filters.value).length)"
       @update:settings="(s) => (view.settings.groupBySettings = s)"
       @filter="(f) => view.setFilters({ ...view.filters.value, ...f })"
+      @clearFilters="view.clearFilters"
     />
     <GenericViewSaveBar
       v-if="isLoaded"

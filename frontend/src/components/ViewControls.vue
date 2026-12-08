@@ -350,9 +350,11 @@
     :settings="groupSummary"
     :filters="currentFilters"
     :filterCount="listFilterCount"
+    :canClearFilters="paletteFilters.isFiltered()"
     :exclude="options.groupByExclude"
     @update:settings="updateGroupSummary"
     @filter="(f) => updateFilter({ ...getListParams().filters, ...f })"
+    @clearFilters="paletteFilters.clear"
   />
   <LostReasonModal
     v-if="showKanbanLostReasonModal"

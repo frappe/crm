@@ -16,11 +16,20 @@
         />
         <BottomSheet v-model:open="setupOpen" :title="__('Edit breakdown')">
           <div class="px-4 pb-8">
-            <GroupSummarySetup v-bind="setup" @update:settings="save" />
+            <GroupSummarySetup
+              v-bind="setup"
+              @update:settings="save"
+              @clearFilters="emit('clearFilters')"
+            />
           </div>
         </BottomSheet>
       </div>
-      <GroupSummarySetup v-else v-bind="setup" @update:settings="save" />
+      <GroupSummarySetup
+        v-else
+        v-bind="setup"
+        @update:settings="save"
+        @clearFilters="emit('clearFilters')"
+      />
       <!-- full bleed, so the footer's line meets the dialog's edges; the rows keep the title's lane -->
       <div
         v-if="settings"
@@ -80,11 +89,13 @@ const props = defineProps({
   filters: { type: Object, default: () => ({}) },
   /** How many of those filters the user set, for the note above the table. */
   filterCount: { type: Number, default: 0 },
+  /** Whether the note offers a × that emits clearFilters; a linked record's filters can't be cleared here. */
+  canClearFilters: { type: Boolean, default: false },
   exclude: { type: Array, default: () => [] },
 })
 
-// filter: the list filters for a clicked group row
-const emit = defineEmits(['update:settings', 'filter'])
+// filter: the list filters for a clicked group row; clearFilters: drop the list's own filters
+const emit = defineEmits(['update:settings', 'filter', 'clearFilters'])
 const open = defineModel('open', { type: Boolean, default: false })
 
 const { meta } = useDoctypeMeta(() => props.doctype)
@@ -129,6 +140,7 @@ const setup = computed(() => ({
   settings: props.settings,
   exclude: props.exclude,
   note: filterNote.value,
+  canClearFilters: props.canClearFilters,
 }))
 
 const save = (settings) => emit('update:settings', settings)
