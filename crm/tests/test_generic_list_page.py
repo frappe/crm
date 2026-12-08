@@ -24,6 +24,7 @@ FIELDS = [
 	},
 	# a Link to a doctype a Sales User cannot read
 	{"fieldname": "mailing_list", "label": "Mailing List", "fieldtype": "Link", "options": "Email Group"},
+	{"fieldname": "handler", "label": "Handler", "fieldtype": "Link", "options": "User"},
 	{"fieldname": "computed", "label": "Computed", "fieldtype": "Data", "reqd": 1, "read_only": 1},
 	{"fieldname": "details", "label": "Details", "fieldtype": "Small Text"},
 ]
@@ -134,6 +135,39 @@ class TestGenericListPage(IntegrationTestCase):
 			result = generic_view("kanban", column_field="parent_voucher")
 		self.assertEqual(len(result["columns"]), 2)
 
+	def test_kanban_user_columns_are_the_users_holding_records(self):
+		make_voucher("Handled", handler=SALES_USER)
+		make_voucher("Admin handled", handler="Administrator")
+		make_voucher("Guest handled", handler="Guest")
+
+		result = generic_view("kanban", column_field="handler")
+		self.assertEqual(column_names(result), users_by_full_name("Administrator", SALES_USER))
+		self.assertNotIn("Guest", result["hidden_columns"])
+
+	def test_kanban_user_columns_hide_other_enabled_system_users(self):
+		make_voucher("Handled", handler=SALES_USER)
+		idle = make_user("idle-handler@example.com")
+		disabled = make_user("disabled-handler@example.com", enabled=0)
+		website = make_user("website-handler@example.com", user_type="Website User")
+
+		hidden = generic_view("kanban", column_field="handler")["hidden_columns"]
+		self.assertIn(idle, hidden)
+		self.assertFalse({disabled, website, SALES_USER, "Administrator", "Guest"} & set(hidden))
+
+	def test_kanban_user_columns_ignore_the_filters(self):
+		make_voucher("Small handled", kind="Small", handler=SALES_USER)
+		make_voucher("Large handled", kind="Large", handler="Administrator")
+
+		result = list_view.get_kanban_view(DOCTYPE, filters={"kind": "Small"}, column_field="handler")
+		self.assertEqual(column_names(result), users_by_full_name("Administrator", SALES_USER))
+
+	def test_kanban_drops_a_saved_guest_column_and_keeps_the_rest(self):
+		columns = [{"name": "Guest"}, {"name": "Administrator"}, {"name": SALES_USER, "delete": True}]
+
+		result = generic_view("kanban", column_field="handler", kanban_columns=columns)
+		self.assertEqual(column_names(result), ["Administrator"])
+		self.assertEqual(result["hidden_columns"], [SALES_USER])
+
 	def test_generic_kanban_cards_carry_activity_counts(self):
 		name = make_voucher("Small voucher", kind="Small")
 		frappe.get_doc(
@@ -175,6 +209,24 @@ def generic_view(view_type, **kwargs):
 	if view_type == "kanban":
 		return list_view.get_kanban_view(DOCTYPE, filters={}, **kwargs)
 	return list_view.get_list_view(DOCTYPE, filters={}, view_type=view_type, **kwargs)
+
+
+def column_names(result):
+	return [column["name"] for column in result["columns"]]
+
+
+def users_by_full_name(*users):
+	return sorted(users, key=lambda user: frappe.db.get_value("User", user, "full_name"))
+
+
+def make_user(email, enabled=1, user_type="System User"):
+	"""A user; a System User gets Sales User, since a user with no desk role is a Website User."""
+	roles = [{"role": "Sales User"}] if user_type == "System User" else []
+	user = frappe.get_doc(
+		doctype="User", email=email, first_name=email.split("@")[0], enabled=enabled, roles=roles
+	)
+	user.flags.no_welcome_mail = True
+	return user.insert().name
 
 
 def kanban_cards(**kwargs):
