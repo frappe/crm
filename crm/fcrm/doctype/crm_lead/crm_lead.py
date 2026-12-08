@@ -96,12 +96,7 @@ class CRMLead(Document):
 		self.validate_email()
 		self.validate_unique_fields()
 		self.validate_lost_reason()
-<<<<<<< HEAD
-=======
 		set_product_totals(self)
-		guard_doc_recipient_change(self)
-		set_status_source_by_hand(self)
->>>>>>> cd964f8 (fix: compute Lead and Deal product totals on the server (#3936))
 		if not self.is_new() and self.has_value_changed("lead_owner") and self.lead_owner:
 			self.share_with_agent(self.lead_owner)
 			self.assign_agent(self.lead_owner)

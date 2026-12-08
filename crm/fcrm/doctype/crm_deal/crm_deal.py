@@ -7,11 +7,7 @@ from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 
 from crm.api.exchange_rate import get_exchange_rate
-<<<<<<< HEAD
-=======
-from crm.api.whatsapp import guard_doc_recipient_change
 from crm.fcrm.doctype.crm_products.crm_products import set_product_totals
->>>>>>> cd964f8 (fix: compute Lead and Deal product totals on the server (#3936))
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
 from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import add_status_change_log
 from crm.fcrm.doctype.utils import add_or_remove_lost_reason_section_in_sidepanel
