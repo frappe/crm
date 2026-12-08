@@ -104,8 +104,13 @@ class CRMInvitation(Document):
 			user.set("block_modules", block_modules)
 
 	def validate_existing_user(self):
+		user = get_user_by_email(self.email, include_standard_users=True)
+
+		if user in frappe.STANDARD_USERS:
+			frappe.throw(_("Standard users can't be invited"))
+
 		# the invite would be accepted but the role never applied, so fail early
-		if user := get_user_by_email(self.email):
+		if user:
 			validate_no_role_profile(frappe.get_doc("User", user))
 
 	def create_user_if_not_exists(self):

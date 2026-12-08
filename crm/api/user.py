@@ -2,7 +2,6 @@ import frappe
 from frappe import _
 from frappe.auth import LoginAttemptTracker
 from frappe.rate_limiter import rate_limit
-from frappe.utils import get_user_by_email
 from frappe.utils.password import check_password, update_password
 
 from crm.fcrm.doctype.crm_dashboard.home_scope import SALES_ROLES
@@ -72,11 +71,21 @@ def add_existing_users(users: str | list, role: str = "Sales User"):
 	if role == "Sales Manager" and not is_system_manager:
 		frappe.throw(_("Only System Managers can assign the Sales Manager role"), frappe.PermissionError)
 
+	# the picker sends emails
 	users = frappe.parse_json(users)
+	users = frappe.get_all(
+		"User",
+		or_filters={"name": ("in", users), "email": ("in", [user.strip().lower() for user in users])},
+		pluck="name",
+	)
+
+	if not users:
+		frappe.throw(_("No users found to add"))
+	if set(users) & set(frappe.STANDARD_USERS):
+		frappe.throw(_("Standard users can't be added"))
 
 	for user in users:
-		# the picker sends emails
-		update_user_role(get_user_by_email(user) or user, role)
+		update_user_role(user, role)
 
 
 @frappe.whitelist()

@@ -287,6 +287,12 @@ class TestCRMInvitation(FrappeTestCase):
 
 		self.assertIn("/update-password?key=", frappe.local.response["location"])
 
+	def test_standard_users_cannot_be_invited(self):
+		email = frappe.db.get_value("User", "Administrator", "email")
+
+		with self.assertRaises(frappe.ValidationError):
+			self.make_invitation(email=email)
+
 
 def keep_user_emails():
 	"""Frappe still copies a user's ID into their email when the user is saved, which breaks a user

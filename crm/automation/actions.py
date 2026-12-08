@@ -319,8 +319,17 @@ class SendCRMNotification(AutomationAction):
 		message = render_value(params.get("message") or "", doc, context)
 		for user in recipients:
 			self._notify(doc, user, text, message)
+
+		emails = dict(
+			frappe.get_all(
+				"User", filters={"name": ("in", recipients)}, fields=["name", "email"], as_list=True
+			)
+		)
+
 		return _("Notified {0}").format(
-			", ".join(frappe.utils.get_user_display_id(user) for user in recipients)
+			", ".join(
+				user if user in frappe.STANDARD_USERS else emails.get(user) or user for user in recipients
+			)
 		)
 
 	def _notify(self, doc, user, text, message):
