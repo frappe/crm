@@ -76,14 +76,8 @@ vi.mock('@/components/CommandPalette/listCommands', () => ({
   switchViewCommand: () => null,
   useFlatFilterOptions: () => ({}),
 }))
-vi.mock('@/composables/breakdown', () => ({ openBreakdown: () => {} }))
-vi.mock('@/utils/groupSummary', () => ({
-  getBreakdownOption: () => ({ label: 'Breakdown' }),
-}))
 for (const path of [
   '@/components/QuickFilterField.vue',
-  '@/components/GroupSummaryDialog.vue',
-  '@/components/DropdownSheet.vue',
   '@/components/Modals/ViewModal.vue',
   '@/components/SortBy.vue',
   '@/components/Filter.vue',
@@ -91,7 +85,6 @@ for (const path of [
   '@/components/FadedScrollableDiv.vue',
   '@/components/ColumnSettings.vue',
   '@/components/Kanban/KanbanSettings.vue',
-  '@/components/Modals/LostReasonModal.vue',
 ]) {
   vi.doMock(path, () => ({ default: stub }))
 }
