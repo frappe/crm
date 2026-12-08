@@ -247,6 +247,34 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 		self.assertEqual(deleted["data"], [])
 		self.assertNotIn("count", deleted["column"])
 
+	def test_kanban_drops_columns_of_removed_statuses(self):
+		status = frappe.get_all("CRM Deal Status", pluck="name", limit=1)[0]
+		kanban_columns = [{"name": status}, {"name": "Removed Status"}, {"name": "Removed Too", "delete": True}]
+
+		old = get_data(
+			"CRM Deal", "kanban", column_field="status", kanban_columns=frappe.as_json(kanban_columns)
+		)
+
+		self.assertEqual([c["name"] for c in old["kanban_columns"]], [status])
+
+	def test_reload_kanban_columns_drops_removed_statuses(self):
+		from crm.fcrm.doctype.crm_view_settings.crm_view_settings import fetch_and_update_kanban_columns
+
+		statuses = frappe.get_all("CRM Deal Status", pluck="name")
+		kanban_columns = [{"name": status} for status in statuses] + [{"name": "Removed Status"}]
+		view = frappe.get_doc(
+			doctype="CRM View Settings",
+			label="Removed Status Board",
+			dt="CRM Deal",
+			type="kanban",
+			column_field="status",
+			kanban_columns=frappe.as_json(kanban_columns),
+		).insert()
+
+		columns = frappe.parse_json(fetch_and_update_kanban_columns(view.name))
+
+		self.assertEqual(sorted(c["name"] for c in columns), sorted(statuses))
+
 	def test_group_by_link_options_follow_the_sort(self):
 		orgs = ["Group Sort Org A", "Group Sort Org B"]
 		for org in orgs:

@@ -143,7 +143,9 @@ class KanbanQuery:
 		"""Fetch each column's records; sets kanban_columns, title_field, kanban_fields, rows and columns."""
 		# get_list adds name only when no fields are given
 		self.rows = list(rows or self.default_rows or ["name"])
-		self.kanban_columns = kanban_columns or self.get_column_names()
+		self.kanban_columns = (
+			drop_missing_columns(self.doctype, self.column_field, kanban_columns) or self.get_column_names()
+		)
 		self.title_field = title_field or self.kanban_settings.get("title_field") or self.defaults.title_field
 		self.kanban_fields = kanban_fields or self.default_kanban_fields
 		for field in [self.title_field, *self.kanban_fields]:
@@ -238,6 +240,23 @@ class KanbanQuery:
 			order_by=self.order_by,
 			limit=page_length,
 		)
+
+
+def drop_missing_columns(doctype, column_field, kanban_columns):
+	"""Saved columns without those whose Link record or Select option no longer exists."""
+	if not kanban_columns or not column_field:
+		return kanban_columns
+	field = frappe.get_meta(doctype).get_field(column_field)
+	names = [column.get("name") for column in kanban_columns if column.get("name")]
+	if not field or not names:
+		return kanban_columns
+	if field.fieldtype == "Link":
+		existing = set(frappe.get_all(field.options, filters={"name": ["in", names]}, pluck="name"))
+	elif field.fieldtype == "Select":
+		existing = set((field.options or "").split("\n"))
+	else:
+		return kanban_columns
+	return [column for column in kanban_columns if not column.get("name") or column.get("name") in existing]
 
 
 def get_link_column_names(doctype, linked_doctype, fieldname):

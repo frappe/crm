@@ -8,7 +8,7 @@ from frappe.model.document import Document
 from frappe.utils import parse_json
 
 from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
-from crm.api.list_query import get_link_column_names
+from crm.api.list_query import drop_missing_columns, get_link_column_names
 from crm.api.view_defaults import get_default_list_columns, get_standard_view_defaults
 
 
@@ -308,7 +308,7 @@ def fetch_and_update_kanban_columns(name: str | int):
 		return
 
 	new_columns = sync_default_columns(doc)
-	existing_columns = parse_json(doc.kanban_columns or "[]")
+	existing_columns = drop_missing_columns(doc.dt, doc.column_field, parse_json(doc.kanban_columns or "[]"))
 	existing_column_names = [column.get("name") for column in existing_columns]
 	for column in new_columns:
 		if column.get("name") not in existing_column_names:
