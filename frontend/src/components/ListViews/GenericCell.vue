@@ -7,7 +7,6 @@
       size="sm"
     />
     <span class="truncate text-base text-ink-gray-9">{{ cell.label }}</span>
-    <TitleTags :tags="options.titleTags" :record="record" />
   </div>
   <Tooltip
     v-else-if="cell.kind === 'timestamp'"
@@ -125,7 +124,6 @@ import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import AvatarStackCell from '@/components/ListViews/cells/AvatarStackCell.vue'
 import SlaCell from '@/components/ListViews/cells/SlaCell.vue'
 import TagsCell from '@/components/ListViews/cells/TagsCell.vue'
-import TitleTags from '@/components/ListViews/cells/TitleTags.vue'
 import WebsiteCell from '@/components/ListViews/cells/WebsiteCell.vue'
 import RatingInput from '@/components/Controls/RatingInput.vue'
 import UserAvatar from '@/components/UserAvatar.vue'

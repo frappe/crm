@@ -84,6 +84,16 @@ describe('useDocument with checkModified', () => {
     expect(document.conflict).toBe(null)
   })
 
+  it('sends null as the loaded value of a field the loaded record lacked', async () => {
+    const document = openRecord('GRC-3')
+    delete document.originalDoc.party
+    call.mockResolvedValue('m2')
+
+    await document.save.submit()
+
+    expect(call.mock.calls[0][1].original).toStrictEqual({ party: null })
+  })
+
   it('keeps a refused stale save as a conflict, with the edit', async () => {
     const document = openRecord('GRC-2')
     call.mockRejectedValue({ exc_type: 'TimestampMismatchError' })
