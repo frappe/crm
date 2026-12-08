@@ -10,10 +10,10 @@ from crm.api.generic_pages import (
 	doctype_opens_in_crm,
 	get_openable_doctypes,
 )
-from crm.page_scripts.fields import DocFields
+from crm.page_scripts.fields import DocFields, ListFields
 from crm.page_scripts.names import SiteNames
 from crm.page_scripts.rows import ScriptRows
-from crm.page_scripts.rules import SCRIPT_RULES
+from crm.page_scripts.rules import VIEW_RULES
 from crm.page_scripts.schema import PageSchema, load_schema
 
 
@@ -25,9 +25,8 @@ def get_script_context(doctype: str, view: str) -> dict:
 	if not schema.is_supported:
 		return {**unsupported_context(view), **scripts}
 	writer = ContextWriter(schema)
-	# the list fields of a List or Kanban page come with the checker's row reads
-	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {}
-	return {"rules": SCRIPT_RULES, **writer.get(), **fields, **scripts}
+	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
+	return {"rules": VIEW_RULES[view], **writer.get(), **fields, **scripts}
 
 
 def check_page_doctype(doctype: str):
@@ -76,7 +75,8 @@ class ContextWriter:
 		on_page = key["pages"][self.schema.page]
 		note = " ".join(text for text in (key.get("note"), on_page.get("note")) if text)
 		if key["shape"] == "list":
-			return {"shape": "list", "note": note}
+			names = {"names": key["names"]} if key.get("names") else {}
+			return {"shape": "list", **names, "note": note}
 		if key["shape"] == "order":
 			lists = [list_name for list_name, pages in key["lists"].items() if self.schema.page in pages]
 			return {"lists": lists, "note": note}

@@ -9,14 +9,15 @@ from crm.page_scripts.rows import ScriptRows
 
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
-def get_script_context(doctype: str, view: Literal["Form", "List"] = "Form") -> dict:
+def get_script_context(doctype: str, view: Literal["Form", "List", "Kanban"] = "Form") -> dict:
 	"""Return the rules for a page script and what it can use on a doctype's page.
 
-	Returns {rules, keys, properties, handlers, page, doc, script, other_scripts}. doc is the
-	doctype's fields as name:type, grouped by the tab or side panel that shows them. script is
-	the site's script {name, script} or null; other_scripts are the others, with a summary.
+	Returns {rules, keys, properties, handlers, page, doc or row, script, other_scripts}. doc
+	(Form) is the doctype's fields as name:type, grouped by the tab or side panel that shows
+	them; row (List, Kanban) is the fields a row loads and those a script adds to fetch. script
+	is the site's script {name, script} or null; other_scripts are the others, with a summary.
 	doctype: the doctype whose page the script is for, such as CRM Deal.
-	view: Form (the record page) or List.
+	view: Form (the record page), List (the list page) or Kanban (the kanban board's cards).
 	"""
 	frappe.only_for("System Manager")
 	context.check_page_doctype(doctype)
@@ -25,13 +26,13 @@ def get_script_context(doctype: str, view: Literal["Form", "List"] = "Form") -> 
 
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
-def check_script(doctype: str, view: Literal["Form", "List"], script: str) -> dict:
+def check_script(doctype: str, view: Literal["Form", "List", "Kanban"], script: str) -> dict:
 	"""Return the problems of a page script and a one-line summary of what it does.
 
 	Returns {problems, summary}: each problem is {level, path, code, message, known?, line?}.
 	A read: POST is allowed because a script is too long for a query string.
 	doctype: the doctype whose page the script is for.
-	view: Form (the record page) or List.
+	view: Form (the record page), List (the list page) or Kanban (the kanban board's cards).
 	script: the script's source, a module with one `export default { ... }`.
 	"""
 	frappe.only_for("System Manager")
@@ -41,13 +42,13 @@ def check_script(doctype: str, view: Literal["Form", "List"], script: str) -> di
 
 
 @frappe.whitelist(methods=["POST"])
-def save_script(doctype: str, view: Literal["Form", "List"], script: str) -> dict:
+def save_script(doctype: str, view: Literal["Form", "List", "Kanban"], script: str) -> dict:
 	"""Check a page script and save it as the site's script for the page, enabled.
 
 	Returns {saved, name, summary, problems}: with an error-level problem nothing is saved,
 	saved is false and name is null. Standard and old-format scripts are never changed.
 	doctype: the doctype whose page the script is for.
-	view: Form (the record page) or List.
+	view: Form (the record page), List (the list page) or Kanban (the kanban board's cards).
 	script: the script's source, a module with one `export default { ... }`.
 	"""
 	frappe.only_for("System Manager")
