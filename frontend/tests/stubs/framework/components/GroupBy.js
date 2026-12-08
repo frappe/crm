@@ -57,3 +57,20 @@ function safeParse(text) {
     return null
   }
 }
+
+// the row key GroupByTable reads an aggregate's value from
+export const aggregateKey = (index) => `_aggregate_${index}`
+
+// the chosen header sort while its column is shown, else the first aggregate, largest first
+export function effectiveSort({ fields, aggregates, sort }) {
+  const chosen = sort?.[0]
+  if (
+    chosen &&
+    [...fields, ...aggregates.map(columnId)].includes(chosen.fieldname)
+  ) {
+    return [chosen]
+  }
+  return aggregates.length
+    ? [{ fieldname: columnId(aggregates[0]), direction: 'desc' }]
+    : []
+}

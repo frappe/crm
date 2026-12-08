@@ -9,6 +9,7 @@ from frappe.model import no_value_fields
 from frappe.model.document import get_controller
 
 from crm.api import views
+from crm.api.breakdown import Breakdown
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.link_titles import get_link_titles
 from crm.api.list_defaults import MetaListDefaults
@@ -158,6 +159,44 @@ def get_kanban_view(
 			"card_fields": query.kanban_fields,
 		},
 	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_breakdown(
+	doctype: str,
+	group_by: list[str],
+	aggregates: list[dict] | None = None,
+	filters: dict | None = None,
+	order_by: str | None = None,
+	start: int = 0,
+	page_length: int = 50,
+	with_totals: bool = False,
+) -> dict:
+	"""Return a doctype's records grouped by fields, with counts and sums per group.
+
+	Returns {rows, has_more, total_count, total_capped, totals}. Each row has the group fields'
+	values and one key per aggregate: "count", or the function and the field, such as
+	"sum_deal_value". Grouped by _assign, a record counts under each of its assignees.
+	total_count is the number of groups, at most 1000; total_capped is True when more groups match.
+	totals has the aggregates over every matching record, or None when with_totals is False.
+	Send group_by, aggregates and filters in a QUERY request body.
+	doctype: the DocType to break down.
+	group_by: 1 to 5 fields to group by, such as ["status"]; also _assign, owner, _user_tags.
+	aggregates: up to 10 values per group, each {"function": "count"} or {"function": "sum",
+		"fieldname": "deal_value"}, with sum, avg, min or max of a number field (min and max also
+		take dates); none gives the groups alone.
+	filters: field filters, such as {"status": "Open"}; "@me" is the current user.
+	order_by: a group field or an aggregate key, then asc or desc, such as "count desc";
+		defaults to the first aggregate, largest first.
+	start: the number of groups to skip, for the next page.
+	page_length: the number of groups to return, at most 500.
+	with_totals: also return the aggregates over every matching record.
+	"""
+	check_doctype_opens(doctype)
+	breakdown = Breakdown(
+		doctype, group_by, aggregates, prepare_filters(doctype, copy.deepcopy(filters)), order_by
+	)
+	return breakdown.get_page(start, page_length, with_totals)
 
 
 @frappe.whitelist(methods=["GET"])
