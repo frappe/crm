@@ -411,7 +411,7 @@ describe('shared List adapters', () => {
     expect(like).toMatchObject({
       sortable: false,
       resizable: false,
-      width: '50px',
+      width: '32px',
     })
     expect(modified).not.toHaveProperty('sortable')
     expect(modified).not.toHaveProperty('resizable')

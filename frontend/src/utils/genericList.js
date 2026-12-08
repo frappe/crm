@@ -255,7 +255,7 @@ export function getBulkActionOptions(permissions = {}) {
 }
 
 // the Like header is the "liked by me" filter, never a sort; one fixed width
-const LIKE_COLUMN = { sortable: false, resizable: false, width: '50px' }
+const LIKE_COLUMN = { sortable: false, resizable: false, width: '32px' }
 
 /**
  * CRM's columns ({key, label, width}) as the shared List's columns ({fieldname, label, width}).
