@@ -103,9 +103,9 @@ describe('Breakdown in the generic list More menu', () => {
       permissions: { export: true },
       onBreakdown,
     })
-    const options = dropdowns.at(-1)
-    expect(labels(options)).toEqual(['Breakdown', 'Export'])
-    options[0].options[0].onClick()
+    const data = dropdowns.at(-1).find((group) => group.group === 'data')
+    expect(labels([data])).toEqual(['Breakdown', 'Export'])
+    data.options[0].onClick()
     expect(onBreakdown).toHaveBeenCalled()
   })
 
