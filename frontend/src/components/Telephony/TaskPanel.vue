@@ -38,7 +38,7 @@
       </div>
       <Link
         class="user"
-        :value="getUser(task.assigned_to).full_name"
+        :value="task.assigned_to"
         doctype="User"
         :placeholder="__('John Doe')"
         :filters="{
