@@ -10,6 +10,14 @@
       />
     </div>
     <div v-if="!customizing" class="flex shrink-0 items-center gap-2">
+      <!-- the filters a link brought (Brief, import, linked records) -->
+      <Button
+        v-if="pageFilter"
+        :label="pageFilter.label"
+        iconRight="lucide-x"
+        :tooltip="__('Show all records')"
+        @click="pageFilter.clear"
+      />
       <Dropdown v-if="viewType !== 'list'" :options="splitOptions">
         <Button :label="splitLabel" iconRight="lucide-chevron-down" />
       </Dropdown>
@@ -82,6 +90,10 @@ const props = defineProps({
   viewType: { type: String, required: true },
   fields: { type: Array, default: () => [] },
   permissions: { type: Object, default: () => ({}) },
+  // `{ label, clear }` for the filters a link to the page brought, or null
+  pageFilter: { type: Object, default: null },
+  // the list script's switches as menu items (utils/listSwitches)
+  switchOptions: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['export', 'breakdown'])
@@ -176,6 +188,7 @@ async function saveQuickFilters(fields) {
 
 const moreOptions = computed(() => {
   const groups = [
+    { group: 'switches', hideLabel: true, options: props.switchOptions },
     { group: 'view', hideLabel: true, options: viewOptions.value },
     { group: 'customize', hideLabel: true, options: customizeOptions.value },
     { group: 'data', hideLabel: true, options: dataOptions.value },

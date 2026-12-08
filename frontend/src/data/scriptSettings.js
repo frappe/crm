@@ -53,6 +53,14 @@ const SETTINGS = {
     rowActions: { store: 'rowActions', initial: emptyList, check: isList },
     bulkActions: { store: 'bulkActions', initial: emptyList, check: isList },
     create: { store: 'create', initial: () => null, check: isCreateFlow },
+    // filters the user turns on or off from the list's ⋯ menu (utils/listSwitches)
+    switches: { store: 'switches', initial: emptyList, check: isList },
+    // the empty list's title, description and docs link
+    emptyState: {
+      store: 'emptyState',
+      initial: () => null,
+      check: (value) => value == null || isObject(value),
+    },
   },
   Kanban: {
     columns: { store: 'columns', initial: emptyList, check: isList },

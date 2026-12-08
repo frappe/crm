@@ -72,10 +72,12 @@ export function getListQueryFilters(query = {}) {
   return filters && typeof filters === 'object' ? filters : {}
 }
 
-export function getQueryFilters(query = {}) {
+/** A standard view's filters from its URL; `ignoredKeys` carry other state. */
+export function getQueryFilters(query = {}, ignoredKeys = []) {
+  const ignored = [...RESERVED_QUERY_KEYS, ...ignoredKeys]
   const filters = {}
   for (const [key, raw] of Object.entries(query)) {
-    if (RESERVED_QUERY_KEYS.includes(key) || typeof raw !== 'string') continue
+    if (ignored.includes(key) || typeof raw !== 'string') continue
     filters[key] = raw.startsWith('[') ? parseJson(raw) ?? raw : raw
   }
   return filters

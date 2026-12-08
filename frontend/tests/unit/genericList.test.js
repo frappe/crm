@@ -14,6 +14,7 @@ import {
   getSort,
   getSplitFields,
   getTags,
+  getEmptyState,
 } from '@/utils/genericList'
 
 // a submittable doctype with no CRM code: title and image fields, no status field
@@ -439,5 +440,26 @@ describe('generic list column widths', () => {
     expect(getColumnWidth('12rem', 'First Response Time')).toBe('12rem')
     expect(getColumnWidth('80px', 'First Response Time')).toBe('80px')
     expect(getColumnWidth(undefined, 'Status')).toBeUndefined()
+  })
+})
+
+describe('generic list empty state', () => {
+  it("takes the list script's text, docs link and icon", () => {
+    const own = {
+      title: 'No leads yet',
+      description: 'A lead is someone who might buy from you.',
+      docsLink: 'https://docs.frappe.io/crm/lead',
+      icon: 'users',
+    }
+    expect(getEmptyState('CRM Lead', { description: 'x' }, own)).toEqual(own)
+  })
+
+  it("falls back to the doctype's description", () => {
+    expect(getEmptyState('Site Visit', { description: 'Visits.' })).toEqual({
+      title: 'No Site Visit yet',
+      description: 'Visits.',
+      docsLink: '',
+      icon: 'file-text',
+    })
   })
 })

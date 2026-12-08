@@ -49,6 +49,10 @@ const scrollTops = new Map()
  * The generic list page's view: filters, sort and settings seeded from the open
  * view, sent to get_list_view / get_kanban_view on every change.
  * A standard view keeps its filters in the URL; a saved view holds them until saved.
+ * `extraFilters` (a page filter, the list's switches) go to the server with the
+ * user's filters but are never shown, saved or put in the URL; the page
+ * filter's own URL keys are `pageQueryKeys`. `extraFields` are fields the rows
+ * need besides their columns.
  */
 export function useGenericListView({
   doctype,
@@ -57,6 +61,9 @@ export function useGenericListView({
   meta,
   route,
   router,
+  extraFilters = computed(() => ({})),
+  extraFields = computed(() => []),
+  pageQueryKeys = [],
 }) {
   const isKanban = viewType === 'kanban'
   const { views, getView, reload: reloadViews } = viewsStore()
@@ -84,9 +91,15 @@ export function useGenericListView({
   const listModel = reactive({ data: null, reload: load })
 
   const fields = computed(() => meta.value?.fields || [])
-  const filters = computed(() =>
+  // the user's own filters: the chips, a standard view's URL, a saved view
+  const userFilters = computed(() =>
     getFilterDict(serializeFilters(conditions.value)),
   )
+  // what the server gets for the rows, counts, export and breakdown
+  const filters = computed(() => ({
+    ...extraFilters.value,
+    ...userFilters.value,
+  }))
   const orderBy = computed(() => getOrderBy(sort.value) || null)
   const savedView = computed(() =>
     viewName ? getView(viewName) : getView(null, viewType, doctype),
@@ -233,7 +246,7 @@ export function useGenericListView({
         title_field: settings.titleField,
         card_fields: settings.cardFields,
         kanban_columns: settings.kanbanColumns,
-        fields: getKanbanExtraFields(meta.value),
+        fields: [...getKanbanExtraFields(meta.value), ...extraFields.value],
       }
     }
     return {
@@ -244,7 +257,7 @@ export function useGenericListView({
       view_type: viewType,
       group_by_field: viewType === 'group_by' ? settings.groupByField : null,
       columns: settings.columns,
-      fields: getExtraFields(meta.value),
+      fields: [...getExtraFields(meta.value), ...extraFields.value],
     }
   }
 
@@ -258,7 +271,7 @@ export function useGenericListView({
 
   /** A saved view's own filters; a standard view's are in the URL. */
   function getSeedFilters() {
-    if (!viewName) return getQueryFilters(route.query)
+    if (!viewName) return getQueryFilters(route.query, pageQueryKeys)
     return getSavedViewState(savedView.value).filters || {}
   }
 
@@ -313,7 +326,7 @@ export function useGenericListView({
   }
 
   function getViewKey() {
-    return JSON.stringify([viewName ? filters.value : {}, getSettingsKey()])
+    return JSON.stringify([viewName ? userFilters.value : {}, getSettingsKey()])
   }
 
   function getViewPayload() {
@@ -328,7 +341,7 @@ export function useGenericListView({
       type: viewType,
       // a moved built-in page's route name, so its old views keep matching
       route_name: getBuiltInPage(doctype)?.list || '',
-      filters: viewName ? filters.value : {},
+      filters: viewName ? userFilters.value : {},
       order_by: orderBy.value,
       group_by_field: settings.groupByField,
       column_field: settings.columnField,
@@ -344,7 +357,7 @@ export function useGenericListView({
 
   /** What Create View saves: the open view as shown, a standard view's URL filters too. */
   function getNewViewPayload() {
-    return { ...getViewPayload(), filters: filters.value }
+    return { ...getViewPayload(), filters: userFilters.value }
   }
 
   // a standard view saves each change of its settings at once, one save after
@@ -377,11 +390,19 @@ export function useGenericListView({
     baseline.value = getViewKey()
   }
 
-  if (!viewName) syncFiltersWithRoute({ filters, setFilters, route, router })
+  if (!viewName) {
+    syncFiltersWithRoute({
+      filters: userFilters,
+      setFilters,
+      route,
+      router,
+      pageQueryKeys,
+    })
+  }
 
   /** A clicked cell narrows the list to its value; a clicked value again clears it. */
   function filterBy(fieldname, value) {
-    const dict = { ...filters.value }
+    const dict = { ...userFilters.value }
     if (value == null || value === '' || isSameFilter(dict[fieldname], value)) {
       delete dict[fieldname]
     } else {
@@ -426,6 +447,7 @@ export function useGenericListView({
     sort,
     settings,
     filters,
+    userFilters,
     orderBy,
     pageSize,
     loading,

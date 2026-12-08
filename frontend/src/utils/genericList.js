@@ -302,3 +302,17 @@ export function getOrderBy(sort = []) {
     .map(({ fieldname, direction }) => `${fieldname} ${direction}`)
     .join(', ')
 }
+
+/**
+ * The empty list's title, description, docs link and icon: the list script's
+ * `emptyState`, else the doctype's own.
+ */
+export function getEmptyState(doctype, meta, emptyState = null) {
+  const own = emptyState || {}
+  return {
+    title: own.title || __('No {0} yet', [__(doctype)]),
+    description: own.description || meta?.description || '',
+    docsLink: own.docsLink || '',
+    icon: own.icon || 'file-text',
+  }
+}
