@@ -171,7 +171,8 @@ import {
   DateTimePicker,
   DateRangePicker,
 } from 'frappe-ui'
-import { h, computed, onMounted } from 'vue'
+import { h, computed, onMounted, watch } from 'vue'
+import { getRecordTitle } from '@/data/linkTitles'
 import { isMobileView } from '@/composables/settings'
 import { getFormat } from '@/utils'
 import {
@@ -227,6 +228,21 @@ const filters = computed(() => {
   }
   return convertFilters(fieldList.value, allFilters)
 })
+
+// fetch the titles of saved Link values as the view loads, so they show as the filters open
+watch(
+  filters,
+  (all) => {
+    for (const { field, value } of all) {
+      if (field.fieldtype !== 'Link' || !field.options) continue
+      for (const v of [value].flat()) {
+        if (typeof v === 'string' && v && v !== '@me')
+          getRecordTitle(field.options, v)
+      }
+    }
+  },
+  { immediate: true },
+)
 
 // `name` is labelled "Name" but holds the document ID, which reads as the
 // record's full name on these doctypes. Mark it with an ID icon.
