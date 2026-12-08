@@ -22,6 +22,16 @@ const STANDARD_COLUMN_TYPES = {
   modified_by: { type: 'Link', options: 'User' },
 }
 
+/** Columns CRM draws itself, offered beside the meta fields by Columns and the "+" lane. */
+export function getSyntheticColumns() {
+  return [
+    { key: '_liked_by', label: __('Like') },
+    { key: '_assign', label: __('Assigned To') },
+    { key: '_user_tags', label: __('Tags') },
+    { key: '_comments', label: __('Comments') },
+  ]
+}
+
 /** Wire triples as CRM's filter dict; a Check's boolean goes as 1 or 0. */
 export function getFilterDict(wire = []) {
   const filters = {}
@@ -97,12 +107,16 @@ export function getSavedViewState(view) {
     kanbanColumns: nonEmpty(view.kanban_columns),
     groupBySettings: parseGroupBy(view.group_by_settings),
     inlineEditing: view.inline_editing ?? null,
+    calculations: parseJson(view.calculations) || null,
   }
 }
 
-/** The view's Inline editing as the save APIs take it; left out until known, so a save keeps the stored value. */
-export function getListSettingsPayload({ inlineEditing }) {
-  return inlineEditing == null ? {} : { inline_editing: inlineEditing ? 1 : 0 }
+/** The view's Inline editing and calculations as the save APIs take them; unknown ones are left out. */
+export function getListSettingsPayload({ inlineEditing, calculations }) {
+  const payload = {}
+  if (inlineEditing != null) payload.inline_editing = inlineEditing ? 1 : 0
+  if (calculations != null) payload.calculations = calculations
+  return payload
 }
 
 /** Inline editing is on unless the view turned it off. */

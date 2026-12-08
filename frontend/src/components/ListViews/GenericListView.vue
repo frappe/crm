@@ -115,6 +115,25 @@
       <template v-if="$slots.empty" #empty>
         <slot name="empty" />
       </template>
+      <template v-if="showsFooter" #column-footer="{ column }">
+        <ListCalculationCell
+          :column="column"
+          :field="getCalculationField(column.fieldname, cellOptions.meta)"
+          :calculation="calculations[column.fieldname] || null"
+          :value="calculationValues[column.fieldname]"
+          :formatters="cellOptions.formatters"
+          :canAdd="Boolean(editing)"
+          @set="(key) => emit('setCalculation', column.fieldname, key)"
+        />
+      </template>
+      <template v-if="editing" #header-suffix>
+        <AddColumnButton
+          :fields="cellOptions.meta?.fields"
+          :synthetic="getSyntheticColumns()"
+          :shown="columns.map((column) => column.key)"
+          @add="(column) => emit('addColumn', column)"
+        />
+      </template>
     </List>
     <Transition
       enterActiveClass="transition duration-150 ease-out"
@@ -169,6 +188,8 @@ import GenericGroupedList from '@/components/ListViews/GenericGroupedList.vue'
 import GenericListSkeleton from '@/components/ListViews/GenericListSkeleton.vue'
 import GenericListFooter from '@/components/ListViews/GenericListFooter.vue'
 import GenericRowContextMenu from '@/components/ListViews/GenericRowContextMenu.vue'
+import AddColumnButton from '@/components/ListViews/AddColumnButton.vue'
+import ListCalculationCell from '@/components/ListViews/ListCalculationCell.vue'
 import ScriptCell from '@/components/ListViews/ScriptCell.vue'
 import ListBulkActions from '@/components/ListBulkActions.vue'
 import { useListCellMenu } from '@/composables/listCellMenu'
@@ -178,6 +199,8 @@ import { layoutBulkActions } from '@/utils/bulkLayout'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { canFilterBy, getEditableColumns } from '@/utils/editableCells'
 import { getBulkActionOptions, getListColumns } from '@/utils/genericList'
+import { getSyntheticColumns } from '@/utils/genericListView'
+import { getCalculationField, getHeaderMenu } from '@/utils/listCalculations'
 import {
   createRowCursor,
   extendSelection,
@@ -237,6 +260,11 @@ const props = defineProps({
   likeFiltered: { type: Boolean, default: false },
   // inline editing, when the view has it on: {saveCell, canEditCell} (useListCellSave)
   editing: { type: Object, default: null },
+  // the footer row shows: while editing, or when the view has calculations
+  showsFooter: { type: Boolean, default: false },
+  // the view's footer calculations, {fieldname: key}, and their values
+  calculations: { type: Object, default: () => ({}) },
+  calculationValues: { type: Object, default: () => ({}) },
 })
 
 const emit = defineEmits([
@@ -250,6 +278,8 @@ const emit = defineEmits([
   'count',
   'create',
   'toggleLikeFilter',
+  'setCalculation',
+  'addColumn',
 ])
 
 const sort = defineModel('sort', { type: Array, default: () => [] })
@@ -374,6 +404,7 @@ useEventListener(window, 'keydown', (event) => {
 })
 
 function openContextMenu(event) {
+  if (openHeaderMenu(event)) return
   const name = rowNameAt(event.target)
   // an editable list's cell opened its own menu (openCellMenu)
   if (!name || event.defaultPrevented || keepsBrowserMenu(event)) return
@@ -383,6 +414,32 @@ function openContextMenu(event) {
     at: menuPoint(event),
     options: contextMenuOptions(name),
   }
+}
+
+// A right-click on a column header offers its calculation, so a list that
+// does not edit can still set one; a column with none keeps the browser's menu.
+function openHeaderMenu(event) {
+  const header = event.target.closest?.('[data-slot="list-header"]')
+  if (!header || keepsBrowserMenu(event)) return false
+  const cell = [...header.children].find((child) =>
+    child.contains(event.target),
+  )
+  // the header's first lane is the checkbox; the columns follow in order
+  const column = listColumns.value[[...header.children].indexOf(cell) - 1]
+  const field =
+    column && getCalculationField(column.fieldname, props.cellOptions.meta)
+  if (!field) return false
+  event.preventDefault()
+  contextMenu.value = {
+    name: null,
+    at: menuPoint(event),
+    options: getHeaderMenu({
+      fieldtype: field.fieldtype,
+      calculation: props.calculations[column.fieldname] || null,
+      set: (key) => emit('setCalculation', column.fieldname, key),
+    }),
+  }
+  return true
 }
 
 // an editable list's cell: the List selected it and kept the browser's menu away
@@ -400,9 +457,8 @@ function menuPoint(event) {
   if (event.clientX || event.clientY) {
     return { x: event.clientX, y: event.clientY }
   }
-  const rect = event.target
-    .closest('[data-slot="list-row"]')
-    .getBoundingClientRect()
+  const anchor = event.target.closest('[data-slot="list-row"]') || event.target
+  const rect = anchor.getBoundingClientRect()
   return { x: rect.left, y: rect.bottom }
 }
 

@@ -141,6 +141,10 @@
         :saveBarOpen="isSaveBarOpen"
         :canCreate="!!permissions.create"
         :likeFiltered="hasLikedFilter(view.userFilters.value, user)"
+        :editing="cellSave"
+        :showsFooter="calculations.isShown.value"
+        :calculations="calculations.calculations.value"
+        :calculationValues="calculations.values.value"
         @toggleLikeFilter="view.filterBy('_liked_by', getLikedFilter(user))"
         @loadMore="view.loadMore"
         @pageSize="view.setPageSize"
@@ -151,6 +155,8 @@
         @create="create"
         @likeDoc="likeDoc"
         @export="openExport"
+        @setCalculation="calculations.set"
+        @addColumn="addColumn"
       >
         <template v-if="isEmpty" #empty>
           <div class="h-64">
@@ -244,6 +250,7 @@ import { useFlatFilterOptions } from '@/components/CommandPalette/listCommands'
 import { useGenericListView } from '@/composables/genericListView'
 import { useListSwitches } from '@/composables/listSwitches'
 import { usePageFilter } from '@/composables/pageFilter'
+import { useListCalculations } from '@/composables/listCalculations'
 import { useListCellSave } from '@/composables/listCellSave'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
 import { useStatusColors } from '@/composables/useRecordStatus'
@@ -270,15 +277,26 @@ import {
   getSplitFields,
 } from '@/utils/genericList'
 import {
+  getCrmColumns,
   getGroupByField,
   getLikedFilter,
+  getSettingsColumns,
   hasLikedFilter,
   isInlineEditing,
   resolveCurrentUser,
 } from '@/utils/genericListView'
 import { sessionStore } from '@/stores/session'
 import { call, toast, usePageMeta } from 'frappe-ui'
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  effectScope,
+  nextTick,
+  onScopeDispose,
+  reactive,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -460,11 +478,45 @@ const isEditing = computed(
     !!permissions.value.write &&
     isInlineEditing(view.settings),
 )
-const cellSave = useListCellSave({
+const calculations = useListCalculations({
   doctype,
+  view,
   meta: doctypeMeta,
-  refreshRow: view.refreshRow,
+  canShow: () => viewType === 'list' && !isPhone.value,
+  isEditing: () => isEditing.value,
 })
+
+// the cell saves, their undo stack and Ctrl/⌘+Z live only while the list edits
+const cellSave = shallowRef(null)
+let cellSaveScope = null
+watch(
+  isEditing,
+  (editing) => {
+    cellSaveScope?.stop()
+    cellSaveScope = editing ? effectScope() : null
+    cellSave.value =
+      cellSaveScope?.run(() =>
+        useListCellSave({
+          doctype,
+          meta: doctypeMeta,
+          getRow: (name) => records.value.find((row) => row.name === name),
+          refreshRow: view.refreshRow,
+          onSaved: calculations.reload,
+        }),
+      ) ?? null
+  },
+  { immediate: true },
+)
+onScopeDispose(() => cellSaveScope?.stop())
+
+// the "+" lane adds a column as Columns does, saved with the view
+function addColumn({ fieldname, label }) {
+  const shown = getSettingsColumns(view.settings.columns || [])
+  view.settings.columns = getCrmColumns(
+    [...shown, { fieldname, label }],
+    fields.value,
+  )
+}
 
 function resizeColumn({ fieldname, width }) {
   view.settings.columns = view.settings.columns.map((column) =>

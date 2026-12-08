@@ -65,6 +65,9 @@ async function draw(viewType) {
 
 const labels = (groups) =>
   groups.flatMap((group) => group.options.map((option) => option.label))
+// the group with Sort; the switches group (Inline editing on a list) comes first
+const sortGroup = (menu) =>
+  menu.find((group) => labels([group]).includes('Sort'))
 
 // a More menu at x 900 with a Sort row at y 93, the Sort row focused as when picked
 function focusMenuRow() {
@@ -83,7 +86,8 @@ function focusMenuRow() {
 describe('Sort and Columns in the generic list More menu', () => {
   it('lead the menu of a list', async () => {
     const { menu } = await draw('list')
-    expect(labels([menu[0]])).toEqual(['Sort', 'Columns'])
+    expect(labels([sortGroup(menu)])).toEqual(['Sort', 'Columns'])
+    expect(menu.indexOf(sortGroup(menu))).toBe(1)
   })
 
   it('offer Kanban settings in place of Columns on a kanban', async () => {
@@ -91,17 +95,24 @@ describe('Sort and Columns in the generic list More menu', () => {
     expect(labels([menu[0]])).toEqual(['Sort', 'Kanban settings'])
   })
 
+  it('come after the switches, where a list view puts Inline editing last', async () => {
+    const { menu } = await draw('list')
+    expect(labels([menu[0]]).at(-1)).toBe('Inline editing')
+    const kanban = await draw('kanban')
+    expect(labels(kanban.menu)).not.toContain('Inline editing')
+  })
+
   it('keep the menu open when picked', async () => {
     const { menu } = await draw('list')
     const event = { preventDefault: vi.fn() }
-    menu[0].options[0].onClick(event)
+    sortGroup(menu).options[0].onClick(event)
     expect(event.preventDefault).toHaveBeenCalled()
   })
 
   it('open the panel beside the picked row', async () => {
     const { menu } = await draw('list')
     focusMenuRow()
-    menu[0].options[0].onClick({ preventDefault: () => {} })
+    sortGroup(menu).options[0].onClick({ preventDefault: () => {} })
     await nextTick()
     const hidden = root.querySelector('[aria-hidden="true"].fixed')
     // the popover's top meets the row's top, 4px left of the menu

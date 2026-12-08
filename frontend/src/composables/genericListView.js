@@ -41,6 +41,7 @@ const SETTING_KEYS = [
   'kanbanColumns',
   'groupBySettings',
   'inlineEditing',
+  'calculations',
 ]
 // the list counts up to this many records; the user can ask for the exact number
 const COUNT_LIMIT = 1000
@@ -81,6 +82,8 @@ export function useGenericListView({
   // as soon as any replaced load ends
   const loading = ref(false)
   const exactTotal = ref(null)
+  // grows with every answered load, for what follows the list's records
+  const loadCount = ref(0)
   // this page's answer; the shared resource may hold rows for other filters
   const data = shallowRef(null)
   const error = shallowRef(null)
@@ -180,6 +183,7 @@ export function useGenericListView({
 
   function onLoad(response) {
     answered = true
+    loadCount.value++
     stopCached?.()
     onResponse(response)
   }
@@ -489,6 +493,7 @@ export function useGenericListView({
     orderBy,
     pageSize,
     loading,
+    loadCount,
     exactTotal,
     savedView,
     isModified,

@@ -74,6 +74,8 @@ import {
   getCrmColumns,
   getQuickFilterFields,
   getSettingsColumns,
+  getSyntheticColumns,
+  isInlineEditing,
 } from '@/utils/genericListView'
 import { ColumnSettings } from '@framework/ui/components/ColumnSettings'
 import { Filter } from '@framework/ui/components/Filter'
@@ -104,13 +106,7 @@ const { doctype, conditions, sort, settings } = props.view
 const isKanban = props.viewType === 'kanban'
 const { setSettings: setKanbanSettings } = useGenericKanbanActions(props.view)
 
-// columns CRM draws itself, offered beside the meta fields
-const syntheticColumns = [
-  { key: '_liked_by', label: __('Like') },
-  { key: '_assign', label: __('Assigned To') },
-  { key: '_user_tags', label: __('Tags') },
-  { key: '_comments', label: __('Comments') },
-]
+const syntheticColumns = getSyntheticColumns()
 
 const columns = computed({
   get: () => getSettingsColumns(settings.columns || []),
@@ -188,7 +184,11 @@ async function saveQuickFilters(fields) {
 
 const moreOptions = computed(() => {
   const groups = [
-    { group: 'switches', hideLabel: true, options: props.switchOptions },
+    {
+      group: 'switches',
+      hideLabel: true,
+      options: [...props.switchOptions, ...editingSwitch.value],
+    },
     { group: 'view', hideLabel: true, options: viewOptions.value },
     { group: 'customize', hideLabel: true, options: customizeOptions.value },
     { group: 'data', hideLabel: true, options: dataOptions.value },
@@ -225,6 +225,27 @@ const viewOptions = computed(() => [
       }
     : besideRow('columns', __('Columns'), 'lucide-columns-3'),
 ])
+
+// a list view's cells edit in place unless the view turns it off; saved with the
+// view, after the list script's switches. Group by and Kanban do not edit
+const editingSwitch = computed(() =>
+  props.viewType !== 'list'
+    ? []
+    : [
+        {
+          label: __('Inline editing'),
+          icon: 'lucide-pencil-line',
+          switch: true,
+          switchValue: isInlineEditing(settings),
+          // the palette runs it with no value: a toggle
+          onClick: (value) => {
+            const on =
+              typeof value === 'boolean' ? value : !isInlineEditing(settings)
+            settings.inlineEditing = on ? 1 : 0
+          },
+        },
+      ],
+)
 
 const customizeOptions = computed(() =>
   isManager()

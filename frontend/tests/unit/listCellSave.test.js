@@ -26,6 +26,15 @@ vi.mock('@/data/document', () => ({
     return `m${saved.length}`
   },
 }))
+const toasts = vi.hoisted(() => [])
+vi.mock('frappe-ui', () => ({
+  toast: {
+    success: (text, options) => toasts.push({ text, options }),
+    error: (text) => toasts.push({ text }),
+    info: (text) => toasts.push({ text }),
+  },
+}))
+
 const asked = vi.hoisted(() => ({ reason: null, count: 0 }))
 vi.mock('@/composables/lostReason', () => ({
   askLostReason: async () => {
@@ -68,6 +77,7 @@ const scopes = []
 
 function setup(rows, doctype = 'CRM Organization') {
   const refreshed = []
+  const onSaved = vi.fn()
   const scope = effectScope()
   scopes.push(scope)
   const cells = scope.run(() =>
@@ -76,9 +86,10 @@ function setup(rows, doctype = 'CRM Organization') {
       meta: ref({ fields: [website.field, industry.field] }),
       getRow: (name) => rows.find((row) => row.name === name),
       refreshRow: (name) => refreshed.push(name),
+      onSaved,
     }),
   )
-  return { cells, refreshed }
+  return { cells, refreshed, onSaved, scope }
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -98,6 +109,7 @@ beforeEach(() => {
   loads.length = 0
   asked.reason = null
   asked.count = 0
+  toasts.length = 0
   conflict.next = false
 })
 
@@ -216,6 +228,138 @@ describe('list cell save', () => {
     expect(refreshed).toEqual(['Acme'])
   })
 
+  const edit = (cells, row, column, value) =>
+    cells.saveCell({ row, column, value, previous: row[column.fieldname] })
+  const undoKey = () =>
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }),
+    )
+  const settle = async () => {
+    await tick()
+    await tick()
+  }
+
+  it('shows one toast for a paste and undoes it per record, with what the paste wrote as original', async () => {
+    const rows = [
+      { name: 'Acme', website: 'old-a' },
+      { name: 'Initech', website: 'old-i' },
+    ]
+    const { cells, onSaved } = setup(rows)
+    await Promise.all(rows.map((row) => edit(cells, row, website, 'new')))
+    await settle()
+    expect(toasts.map((t) => t.text)).toEqual(['Updated 2 cells'])
+    expect(onSaved).toHaveBeenCalledTimes(1)
+
+    saved.length = 0
+    await toasts[0].options.action.onClick()
+    expect(saved).toEqual([
+      {
+        name: 'Acme',
+        values: { website: 'old-a' },
+        original: { website: 'new' },
+      },
+      {
+        name: 'Initech',
+        values: { website: 'old-i' },
+        original: { website: 'new' },
+      },
+    ])
+  })
+
+  it('does not overwrite a field someone changed since the batch saved it', async () => {
+    const row = { name: 'Acme', website: 'old' }
+    const { cells, refreshed } = setup([row])
+    await edit(cells, row, website, 'new')
+    await settle()
+    saved.length = 0
+    // the server finds the field no longer holds what the batch wrote
+    conflict.next = true
+    undoKey()
+    await settle()
+    expect(saved).toEqual([])
+    expect(toasts.at(-1).text).toBe(
+      'Someone changed this field since the list loaded. Try again.',
+    )
+    expect(refreshed.at(-1)).toBe('Acme')
+  })
+
+  it("undoes one record's cells together, each back from what this list wrote", async () => {
+    const row = { name: 'Acme', website: 'old', industry: 'Retail' }
+    const { cells } = setup([row])
+    await edit(cells, row, website, 'new')
+    await settle()
+    await edit(cells, row, industry, 'Tech')
+    await settle()
+    saved.length = 0
+    undoKey()
+    await settle()
+    undoKey()
+    await settle()
+    expect(saved).toEqual([
+      {
+        name: 'Acme',
+        values: { industry: 'Retail' },
+        original: { industry: 'Tech' },
+      },
+      {
+        name: 'Acme',
+        values: { website: 'old' },
+        original: { website: 'new' },
+      },
+    ])
+  })
+
+  it('drops a cell from undo once a later save replaced its value', async () => {
+    const row = { name: 'Acme', website: 'one' }
+    const { cells } = setup([row])
+    await edit(cells, row, website, 'two')
+    await settle()
+    await edit(cells, row, website, 'three')
+    await settle()
+    saved.length = 0
+    undoKey()
+    await settle()
+    undoKey()
+    await settle()
+    // the second edit undoes to "two"; nothing brings back "one" over it
+    expect(saved).toEqual([
+      {
+        name: 'Acme',
+        values: { website: 'two' },
+        original: { website: 'three' },
+      },
+    ])
+  })
+
+  it("lets a toast's Undo act only while its batch is the latest", async () => {
+    const rows = [
+      { name: 'Acme', website: 'a' },
+      { name: 'Initech', website: 'i' },
+    ]
+    const { cells } = setup(rows)
+    await Promise.all(rows.map((row) => edit(cells, row, website, 'pasted')))
+    await settle()
+    const pasteUndo = toasts[0].options.action.onClick
+    await edit(cells, rows[0], industry, 'Tech')
+    await settle()
+    saved.length = 0
+    await pasteUndo()
+    expect(saved).toEqual([])
+    expect(toasts.at(-1).text).toBe('Only the latest change can be undone')
+  })
+
+  it('stops listening for Ctrl/⌘+Z when its scope ends, as when editing turns off', async () => {
+    const row = { name: 'Acme', website: 'old' }
+    const { cells, scope } = setup([row])
+    await edit(cells, row, website, 'new')
+    await settle()
+    scope.stop()
+    saved.length = 0
+    undoKey()
+    await settle()
+    expect(saved).toEqual([])
+  })
+
   const status = {
     fieldname: 'status',
     label: 'Status',
@@ -326,5 +470,9 @@ describe('list cell save', () => {
     expect(results[0].reason.skipped).toBe(true)
     expect(saved.map((s) => s.name)).toEqual(['D-3'])
     expect(rows[0].status).toBe('Qualification')
+    await tick()
+    await tick()
+    expect(toasts.map((t) => t.text)).toEqual(['Updated 1 cells, 2 skipped'])
+    expect(toasts[0].options.action.label).toBe('Undo')
   })
 })

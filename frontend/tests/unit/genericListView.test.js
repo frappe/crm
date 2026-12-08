@@ -122,6 +122,7 @@ describe('generic list view state', () => {
       kanbanColumns: [{ name: 'Small' }],
       groupBySettings: null,
       inlineEditing: null,
+      calculations: null,
     })
     expect(getSavedViewState(null)).toEqual({})
   })
@@ -132,15 +133,19 @@ describe('generic list view state', () => {
     expect(getSavedViewState(saved).groupBySettings).toEqual(grouping)
   })
 
-  it('reads Inline editing of a saved view', () => {
-    expect(getSavedViewState({ inline_editing: 0 }).inlineEditing).toBe(0)
+  it('reads Inline editing and the calculations of a saved view', () => {
+    const saved = { inline_editing: 0, calculations: '{"amount": "sum"}' }
+    expect(getSavedViewState(saved)).toMatchObject({
+      inlineEditing: 0,
+      calculations: { amount: 'sum' },
+    })
   })
 
-  it('saves Inline editing only once it is known', () => {
+  it('saves Inline editing and the calculations only once they are known', () => {
     expect(getListSettingsPayload({})).toEqual({})
-    expect(getListSettingsPayload({ inlineEditing: 0 })).toEqual({
-      inline_editing: 0,
-    })
+    expect(
+      getListSettingsPayload({ inlineEditing: 0, calculations: {} }),
+    ).toEqual({ inline_editing: 0, calculations: {} })
     expect(getListSettingsPayload({ inlineEditing: true })).toEqual({
       inline_editing: 1,
     })
