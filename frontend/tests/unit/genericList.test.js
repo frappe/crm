@@ -8,11 +8,13 @@ import {
   getJsonList,
   getColumnField,
   getContactKind,
+  getColumnWidth,
   getListColumns,
   getOrderBy,
   getSort,
   getSplitFields,
   getTags,
+  getEmptyState,
 } from '@/utils/genericList'
 
 // a submittable doctype with no CRM code: title and image fields, no status field
@@ -154,6 +156,65 @@ describe('generic list cells', () => {
     }
     const column = { key: 'status', type: 'Link', options: 'Visit Status' }
     expect(cell(column, { status: 'Open' }, options).kind).toBe('text')
+  })
+
+  it('draws a Link status with coloured statuses as a dot and its label', () => {
+    const options = { statusColors: { Open: 'red', New: '#ff0000' } }
+    const column = { key: 'status', type: 'Link', options: 'Lead Status' }
+    expect(cell(column, { status: 'Open' }, options)).toMatchObject({
+      kind: 'statusDot',
+      color: 'red',
+      label: 'Open',
+      value: 'Open',
+    })
+    // a status with no colour still draws its dot, in the text colour
+    expect(cell(column, { status: 'Lost' }, options)).toMatchObject({
+      kind: 'statusDot',
+      color: null,
+    })
+    expect(cell(column, { status: '' }, options).kind).toBe('text')
+  })
+
+  it("draws a doctype's SLA fields as the record page does", () => {
+    const slaMeta = {
+      fields: [
+        { fieldname: 'sla_status', fieldtype: 'Select' },
+        { fieldname: 'response_by', fieldtype: 'Datetime' },
+      ],
+    }
+    const record = {
+      sla_status: 'Fulfilled',
+      response_by: '2026-12-07 11:00:00',
+      first_response_time: 5400,
+      first_responded_on: '2026-12-07 10:30:00',
+    }
+    const draw = (key, type, options = { meta: slaMeta }) =>
+      cell({ key, type }, record, options)
+    expect(draw('sla_status', 'Select').kind).toBe('sla')
+    expect(draw('response_by', 'Datetime').kind).toBe('timestamp')
+    expect(draw('first_responded_on', 'Datetime').kind).toBe('timestamp')
+    expect(draw('first_response_time', 'Duration')).toMatchObject({
+      label: '1h 30m',
+      tooltip: expect.stringContaining('2026'),
+    })
+    expect(cell({ key: 'sla_status' }, {}, { meta: slaMeta }).kind).toBe('text')
+    // without the SLA fields they are plain fields
+    expect(draw('sla_status', 'Select', { meta }).kind).toBe('text')
+    expect(draw('response_by', 'Datetime', { meta }).kind).toBe('text')
+  })
+
+  it('draws a User link with its avatar and a URL as its host', () => {
+    const titles = { 'User::ann@x.com': 'Ann Lee' }
+    const user = { key: 'owner_user', type: 'Link', options: 'User' }
+    expect(
+      cell(user, { owner_user: 'ann@x.com' }, { linkTitles: titles }),
+    ).toMatchObject({ kind: 'user', label: 'Ann Lee', value: 'ann@x.com' })
+    expect(cell(user, { owner_user: '' }).kind).toBe('text')
+    const url = { key: 'site', type: 'Data', options: 'URL' }
+    expect(cell(url, { site: 'https://www.acme.com/' })).toMatchObject({
+      kind: 'url',
+      label: 'acme.com/',
+    })
   })
 
   it('draws assignees, tags and the comment count', () => {
@@ -343,6 +404,20 @@ describe('shared List adapters', () => {
     ])
   })
 
+  it('draws the Like column at one width, with no sort or resize', () => {
+    const [like, modified] = getListColumns([
+      { key: '_liked_by', label: 'Like', width: '120px' },
+      { key: 'modified', label: 'Last Modified' },
+    ])
+    expect(like).toMatchObject({
+      sortable: false,
+      resizable: false,
+      width: '32px',
+    })
+    expect(modified).not.toHaveProperty('sortable')
+    expect(modified).not.toHaveProperty('resizable')
+  })
+
   it('turns an order_by into a sort and back', () => {
     expect(getSort('modified desc')).toEqual([
       { fieldname: 'modified', direction: 'desc' },
@@ -355,5 +430,36 @@ describe('shared List adapters', () => {
     expect(getOrderBy([{ fieldname: 'title', direction: 'asc' }])).toBe(
       'title asc',
     )
+  })
+})
+
+describe('generic list column widths', () => {
+  it('widens a view width to fit its header, and keeps a dragged one', () => {
+    // 19 letters: 0.45rem each plus 2.5rem, rounded up to half a rem
+    expect(getColumnWidth('9rem', 'First Response Time')).toBe('11.5rem')
+    expect(getColumnWidth('12rem', 'First Response Time')).toBe('12rem')
+    expect(getColumnWidth('80px', 'First Response Time')).toBe('80px')
+    expect(getColumnWidth(undefined, 'Status')).toBeUndefined()
+  })
+})
+
+describe('generic list empty state', () => {
+  it("takes the list script's text, docs link and icon", () => {
+    const own = {
+      title: 'No leads yet',
+      description: 'A lead is someone who might buy from you.',
+      docsLink: 'https://docs.frappe.io/crm/lead',
+      icon: 'users',
+    }
+    expect(getEmptyState('CRM Lead', { description: 'x' }, own)).toEqual(own)
+  })
+
+  it("falls back to the doctype's description", () => {
+    expect(getEmptyState('Site Visit', { description: 'Visits.' })).toEqual({
+      title: 'No Site Visit yet',
+      description: 'Visits.',
+      docsLink: '',
+      icon: 'file-text',
+    })
   })
 })

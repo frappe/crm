@@ -3,6 +3,7 @@
 
 import { postDownload } from '@/utils'
 import { getTitleKey } from '@/utils/genericList'
+import { getSlaFields } from '@/utils/slaClock'
 import { parseGroupBy } from '@framework/ui/components/GroupBy'
 
 const RESERVED_QUERY_KEYS = ['view']
@@ -71,10 +72,12 @@ export function getListQueryFilters(query = {}) {
   return filters && typeof filters === 'object' ? filters : {}
 }
 
-export function getQueryFilters(query = {}) {
+/** A standard view's filters from its URL; `ignoredKeys` carry other state. */
+export function getQueryFilters(query = {}, ignoredKeys = []) {
+  const ignored = [...RESERVED_QUERY_KEYS, ...ignoredKeys]
   const filters = {}
   for (const [key, raw] of Object.entries(query)) {
-    if (RESERVED_QUERY_KEYS.includes(key) || typeof raw !== 'string') continue
+    if (ignored.includes(key) || typeof raw !== 'string') continue
     filters[key] = raw.startsWith('[') ? parseJson(raw) ?? raw : raw
   }
   return filters
@@ -196,13 +199,35 @@ export function getGroupByField(records = [], field) {
   return { fieldname: field.fieldname, label: field.label, options: values }
 }
 
-/** The fields cells need beyond the columns: title, image and docstatus. */
+/** The fields cells need beyond the columns: title, image, docstatus and the SLA clock's. */
 export function getExtraFields(meta) {
   if (!meta) return []
   const titleKey = getTitleKey(meta)
   const fields = [titleKey !== 'name' && titleKey, meta.image_field]
   if (meta.is_submittable) fields.push('docstatus')
+  // the SLA cell draws its clock from these
+  fields.push(...getSlaFields(meta))
   return fields.filter(Boolean)
+}
+
+/** Whether two filter values are the same condition, whatever the operator's case. */
+export function isSameFilter(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return a === b
+  const [operatorA, ...restA] = a
+  const [operatorB, ...restB] = b
+  return (
+    String(operatorA).toLowerCase() === String(operatorB).toLowerCase() &&
+    JSON.stringify(restA) === JSON.stringify(restB)
+  )
+}
+
+/** The Like header's filter: records the user liked. */
+export function getLikedFilter(user) {
+  return ['like', `%${user}%`]
+}
+
+export function hasLikedFilter(filters = {}, user) {
+  return isSameFilter(filters._liked_by, getLikedFilter(user))
 }
 
 /** "@me" in a filter as the user, for requests the server does not resolve it in. */

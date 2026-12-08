@@ -40,7 +40,7 @@ import { useTelemetry } from '@framework/ui/telemetry'
 import { call, toast } from 'frappe-ui'
 import { createToast, scriptToast } from '@/utils/scriptToast'
 import { isPhone } from '@/composables/phone'
-import { ref, onMounted, readonly } from 'vue'
+import { readonly, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -318,8 +318,20 @@ function reload(unselectAll) {
   list.value?.reload()
 }
 
-onMounted(async () => {
-  if (!list.value?.data) return
+// an old setupList script runs once the list has data, which the generic list
+// gets only after this mounts
+let isSetUp = false
+watch(
+  () => list.value?.data,
+  (data) => {
+    if (!data || isSetUp) return
+    isSetUp = true
+    setupOldListScript()
+  },
+  { immediate: true },
+)
+
+async function setupOldListScript() {
   warnOldListScripts(props.doctype, list.value.data.list_script)
   let customization = await setupListCustomizations(list.value.data, {
     list: list.value,
@@ -334,7 +346,7 @@ onMounted(async () => {
     customization?.bulkActions || list.value?.data?.bulkActions || []
   customListActions.value =
     customization?.actions || list.value?.data?.listActions || []
-})
+}
 
 defineExpose({
   bulkActions,

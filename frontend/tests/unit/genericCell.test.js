@@ -19,6 +19,12 @@ vi.mock('@framework/ui/components/Fields', async (importOriginal) => {
 vi.mock('@/composables/useTimelinePreferences', () => ({
   timestampCell: () => ({}),
 }))
+vi.mock('@/stores/users', () => ({
+  usersStore: () => ({ getUser: (id) => ({ full_name: id.split('@')[0] }) }),
+}))
+vi.mock('@/stores/availability', () => ({
+  availabilityStore: () => ({ crmUserStatus: () => null, dotColor: () => '' }),
+}))
 vi.mock('@/stores/session', () => ({
   sessionStore: () => ({ user: 'ann@x.com' }),
 }))
@@ -78,6 +84,74 @@ describe('GenericCell Email and Phone values', () => {
     root.querySelector('span.truncate').click()
     expect(opened).toEqual(['SUP-2'])
     expect(filtered).toEqual([])
+    unmount()
+  })
+})
+
+describe('GenericCell status and website', () => {
+  it('draws a coloured Link status as a dot and its label', () => {
+    const column = { key: 'status', type: 'Link', options: 'Lead Status' }
+    const record = { name: 'L-1', status: 'Open' }
+    const root = document.createElement('div')
+    const app = createApp({
+      render: () =>
+        h(GenericCell, {
+          column,
+          record,
+          options: { statusColors: { Open: 'red' } },
+        }),
+    })
+    app.mount(root)
+    expect(root.textContent.trim()).toBe('Open')
+    expect(root.querySelector('svg').getAttribute('class')).toContain(
+      'text-red-600',
+    )
+    app.unmount()
+  })
+
+  it('opens a website from its host, not the row', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const { root, opened, unmount } = render(
+      { key: 'site', type: 'Data', options: 'URL' },
+      { name: 'O-1', site: 'https://www.acme.com' },
+    )
+    const label = root.querySelector('button')
+    expect(label.textContent.trim()).toBe('acme.com')
+    label.click()
+    expect(opened).toEqual([])
+    expect(open).toHaveBeenCalled()
+    open.mockRestore()
+    unmount()
+  })
+})
+
+describe('GenericCell assignees', () => {
+  function renderAssign(users) {
+    const filters = []
+    const root = document.createElement('div')
+    const app = createApp({
+      render: () =>
+        h(GenericCell, {
+          column: { key: '_assign', type: 'Text' },
+          record: { name: 'L-1', _assign: JSON.stringify(users) },
+          onFilter: ({ value }) => filters.push(value),
+        }),
+    })
+    app.mount(root)
+    return { root, filters, unmount: () => app.unmount() }
+  }
+
+  it('filters by the person clicked', () => {
+    const { root, filters, unmount } = renderAssign(['ann@x.com', 'bo@x.com'])
+    root.querySelector('[data-user="bo@x.com"]').click()
+    expect(filters).toEqual([['like', '%bo@x.com%']])
+    unmount()
+  })
+
+  it('filters by the only assignee from their name', () => {
+    const { root, filters, unmount } = renderAssign(['ann@x.com'])
+    root.querySelector('span.truncate').click()
+    expect(filters).toEqual([['like', '%ann@x.com%']])
     unmount()
   })
 })

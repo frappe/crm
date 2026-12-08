@@ -141,10 +141,12 @@ afterEach(() => {
 })
 
 describe('generic list table', () => {
-  it('marks unseen rows in medium weight in their first cell', async () => {
+  it('marks unseen rows dark and medium, seen ones gray, in their first cell', async () => {
     await mountList()
     const mark = (name) => root.querySelector(`[data-row-name="${name}"]`)
     expect(mark('T-1').className).not.toContain('font-medium')
+    expect(mark('T-1').className).toContain('[&_.text-base]:text-ink-gray-6')
+    expect(mark('T-2').className).toContain('[&_.text-base]:text-ink-gray-9')
     expect(mark('T-2').className).toContain('[&_.text-base]:font-medium')
     expect(mark('T-3').className).toContain('[&_.text-base]:font-medium')
   })

@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry'
 import router from '@/router'
 import { openSettings } from '@/composables/settings'
-import { useBroadcast } from '@/composables/useBroadcast'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { isWhatsAppInstalled } from '@/composables/whatsapp'
 import {
@@ -16,6 +15,7 @@ import {
 } from '@/composables/useCommandPalette'
 import { getDoctypeIcon, getSidebarSections } from '@/utils/navigation'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { requestListCreate } from '@/composables/listCreateRequest'
 import { activityHashFor } from '@/utils/activityHash'
 import { activityCommand } from './activityCommands'
 import { navigateCommands } from './navigateCommands'
@@ -92,14 +92,12 @@ const SETTINGS_SECTIONS = [
 
 export function useCRMCommands() {
   const { capture } = useTelemetry()
-  const { emit } = useBroadcast()
   const { showModal } = useDoctypeModal()
   const { user } = sessionStore()
   const { isManager } = usersStore()
   const state = createSearchState()
   const context = {
     capture,
-    emit,
     showModal,
     user,
     isManager,
@@ -127,15 +125,8 @@ function createSearchState() {
 }
 
 function buildCommands(context) {
-  const {
-    capture,
-    emit,
-    showModal,
-    isManager,
-    whatsappInstalled,
-    state,
-    views,
-  } = context
+  const { capture, showModal, isManager, whatsappInstalled, state, views } =
+    context
   const tracked = trackWith(capture)
   return ordered([
     ...(commandPaletteQuery.value.trim()
@@ -143,7 +134,7 @@ function buildCommands(context) {
       : upcomingCommands(state.upcoming.value, tracked)),
     ...contextualCommands(tracked),
     ...navigationCommands(tracked, views, state.doctypes.value),
-    ...createCommands(tracked, emit, showModal),
+    ...createCommands(tracked, showModal),
     ...settingsCommands(tracked, isManager, whatsappInstalled.value),
     ...(state.error.value ? [searchErrorCommand()] : []),
     ...state.recent.value.map((item) => recordCommand(item, 'Recent', tracked)),
@@ -343,10 +334,10 @@ function navigationCommands(tracked, views, doctypes) {
   )
 }
 
-function createCommands(tracked, emit, showModal) {
+function createCommands(tracked, showModal) {
   const custom = [
-    createRouteCommand('lead', 'Lead', 'Leads', 'trigger_lead_create', emit),
-    createRouteCommand('deal', 'Deal', 'Deals', 'trigger_deal_create', emit),
+    createRouteCommand('lead', 'Lead', 'CRM Lead'),
+    createRouteCommand('deal', 'Deal', 'CRM Deal'),
   ]
   const generic = [
     ['contact', 'Contact', 'Contact'],
@@ -364,7 +355,8 @@ function createCommands(tracked, emit, showModal) {
   return [...custom, ...generic].map((item) => tracked(item, 'create'))
 }
 
-function createRouteCommand(id, title, route, event, emit) {
+// opens the doctype's list page, then its create: CRM's own dialog
+function createRouteCommand(id, title, doctype) {
   return {
     id: `create-${id}`,
     title: `Create ${title}`,
@@ -372,9 +364,10 @@ function createRouteCommand(id, title, route, event, emit) {
     icon: 'plus',
     keywords: `new add ${id}`,
     async perform() {
-      await router.push({ name: route })
+      await router.push(getDoctypeRoute(doctype))
+      // the page shown before unmounts first, so it never takes the ask
       await nextTick()
-      emit(event, true)
+      requestListCreate(doctype)
     },
   }
 }

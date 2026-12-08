@@ -18,9 +18,6 @@ import { nextFollowUp } from '@/utils/task'
 import { getCachedResource } from 'frappe-ui'
 import { computed, markRaw } from 'vue'
 
-// CRMLead and CRMDeal.get_additional_activities add these rows to the timeline
-export const ACTIVITY_TABS = ['calls', 'tasks', 'notes']
-
 /**
  * What the Lead and Deal record scripts share. A subclass sets the static
  * `doctype`, `getStatuses()` (the statuses store's list of its statuses),

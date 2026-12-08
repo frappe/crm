@@ -139,19 +139,23 @@ class KanbanQuery:
 		self.controller = get_controller(doctype)
 		self.defaults = MetaListDefaults(frappe.get_meta(doctype))
 
-	def run(self, kanban_columns=None, title_field=None, kanban_fields=None, rows=None):
-		"""Fetch each column's records; sets kanban_columns, title_field, kanban_fields, rows and columns."""
+	def run(self, kanban_columns=None, title_field=None, kanban_fields=None, rows=None, extra_fields=None):
+		"""Fetch each column's records; sets kanban_columns, title_field, kanban_fields, rows and columns.
+
+		Every card gets its email, comment, task and note counts.
+		"""
 		# get_list adds name only when no fields are given
 		self.rows = list(rows or self.default_rows or ["name"])
 		self.kanban_columns = kanban_columns or self.get_column_names()
 		self.title_field = title_field or self.kanban_settings.get("title_field") or self.defaults.title_field
 		self.kanban_fields = kanban_fields or self.default_kanban_fields
-		for field in [self.title_field, *self.kanban_fields]:
+		for field in [self.title_field, *self.kanban_fields, *(extra_fields or [])]:
 			if field not in self.rows:
 				self.rows.append(field)
 		add_task_all_day(self.doctype, self.rows)
 		list_hooks.add_name_field(self.doctype, self.rows)
 		self.columns = [self.get_column(kanban_column) for kanban_column in self.kanban_columns]
+		set_activity_counts(self.records, self.doctype)
 		list_hooks.add_additional_list_data(self.doctype, self.records)
 		return self
 
@@ -216,9 +220,6 @@ class KanbanQuery:
 		if not kanban_column.get("delete"):
 			kanban_column["all_count"] = get_count(self.doctype, filters)
 			kanban_column["count"] = len(records)
-			# only built-in pages draw email, comment, task and note counts on cards
-			if has_hand_built_page(self.doctype):
-				set_activity_counts(records, self.doctype)
 
 		if order:
 			records = sorted(

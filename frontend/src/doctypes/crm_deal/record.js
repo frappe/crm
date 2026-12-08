@@ -9,7 +9,8 @@ import {
   useDealContacts,
 } from '@/composables/dealContacts'
 import { canViewQuotations } from '@/composables/erpnext'
-import { ACTIVITY_TABS, SalesRecord } from '@/doctypes/salesRecord'
+import { ACTIVITY_TABS } from '@/doctypes/salesActivities'
+import { SalesRecord } from '@/doctypes/salesRecord'
 import { statusesStore } from '@/stores/statuses'
 import { showComponentDialog } from '@/utils/componentDialogs'
 import { dealContactGroups } from '@/utils/fieldTransforms'

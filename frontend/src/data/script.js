@@ -31,8 +31,10 @@ const V16_HELPERS = new Set([
 ])
 const fileScriptModules = import.meta.glob('../doctypes/*/*.{js,ts}')
 const fileScriptCache = shallowReactive({})
-// the bundled file each CRM Form Script view runs, as desk v2 names them
-const FILE_NAMES = { Form: 'record', List: 'list' }
+// the bundled file each script view runs, as desk v2 names them
+const FILE_NAMES = { Form: 'record', List: 'list', Kanban: 'kanban' }
+// the views a CRM Form Script row can name; a Kanban script is a file only
+const ROW_VIEWS = ['Form', 'List']
 
 async function loadFileScript(doctype, view) {
   const key = `${doctype}:${view}`
@@ -54,7 +56,7 @@ async function loadFileScript(doctype, view) {
   return fileScriptCache[key]
 }
 
-/** The bundled `<dt_slug>/record` or `list` file of a doctype, `.js` or `.ts`. */
+/** The bundled `<dt_slug>/record`, `list` or `kanban` file of a doctype, `.js` or `.ts`. */
 export function getFileScriptLoader(modules, doctype, view) {
   const slug = doctype.toLowerCase().replaceAll(' ', '_')
   const base = `../doctypes/${slug}/${FILE_NAMES[view]}`
@@ -113,7 +115,8 @@ export function getScript(doctype, view = 'Form') {
     },
   })
 
-  if (!doctypeScripts[scriptsKey] && !scripts.loading) {
+  const hasRows = ROW_VIEWS.includes(view)
+  if (hasRows && !doctypeScripts[scriptsKey] && !scripts.loading) {
     scripts.fetch()
   }
 
@@ -121,14 +124,13 @@ export function getScript(doctype, view = 'Form') {
   const hasNoScripts = computed(
     () =>
       !getFileScriptLoader(fileScriptModules, doctype, view) &&
-      Array.isArray(scripts.data) &&
-      !scripts.data.length,
+      (!hasRows || (Array.isArray(scripts.data) && !scripts.data.length)),
   )
 
   async function setupScript(document, helpers = {}) {
     const [fileModule] = await Promise.all([
       loadFileScript(doctype, view),
-      scripts.list.promise,
+      hasRows && scripts.list.promise,
     ])
 
     const { $dialog, $socket, makeCall } = globalStore()
