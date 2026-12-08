@@ -6,20 +6,22 @@ import { rawComponent } from '@/utils/pageExtensions'
 import { computed, reactive } from 'vue'
 
 /**
- * Run a doctype's list controllers: the class in its bundled `list.{js,ts}`,
- * then the classes in its List CRM Form Scripts. Returns the page context they
- * set: `actions` (as `header`), `columns`, `rowActions`, `bulkActions` and
- * `create`. `list` is the list's data and reload, as `this.list`. `ready`
- * resolves once the controllers ran, or failed.
+ * Run a doctype's list scripts: its bundled `list.{js,ts}`, then its List CRM
+ * Form Scripts (classes first, page scripts last). Returns the page context
+ * they set: `actions` (as `header`), `columns`, `rowActions`, `bulkActions`,
+ * `switches`, `emptyState`, `create` and `fetch`. `list` is the list's data
+ * and reload, as `this.list`. `ready` resolves once the controllers ran, or
+ * failed.
  */
 export function useListScript(doctype, list) {
   return useViewScript(doctype, 'List', list)
 }
 
 /**
- * Run a doctype's kanban controller: the class in its bundled
- * `kanban.{js,ts}`. Returns the context it sets for the cards: `columns` and
- * `activityTabs`. `list` is the board's data and reload, as `this.list`.
+ * Run a doctype's kanban controller: its bundled `kanban.{js,ts}`. Returns
+ * the context it sets for the cards: `columns`, `counts`, and `cardActions`
+ * (a page script) or `activityTabs` (an old class). `list` is the board's
+ * data and reload, as `this.list`.
  */
 export function useKanbanScript(doctype, list) {
   return useViewScript(doctype, 'Kanban', list)

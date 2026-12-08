@@ -62,6 +62,7 @@
             :moveOptions="moveOptions(record, stage)"
             :scriptColumns="script.columns"
             :counts="script.counts"
+            :cardActions="script.cardActions"
             :activityTabs="script.activityTabs"
             :columnField="kanban.column_field"
             @created="view.load()"

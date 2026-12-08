@@ -191,12 +191,18 @@ describe('kanban controller', () => {
   const list = reactive({ data: null, reload: vi.fn() })
   const can = { note: true, task: true, call: true }
 
-  it('runs the bundled kanban.js: its card columns and activity tabs', async () => {
+  it('runs the bundled kanban.js: its card columns, counts and card actions', async () => {
     const context = useKanbanScript('CRM Lead', list)
     await context.ready
     expect(context.columns.map((c) => c.fieldname)).toEqual(['website'])
     expect(context.counts).toEqual(['emails', 'comments', 'notes', 'tasks'])
-    expect(context.activityTabs).toEqual(['calls', 'tasks', 'notes'])
+    expect(context.cardActions).toEqual(['note', 'task', 'call'])
+    // the old class setting stays for old kanban classes
+    expect(context.activityTabs).toEqual([])
+    const { cardActions } = context
+    expect(
+      getCardActions({ cardActions, can, phone: '1' }).map((a) => a.key),
+    ).toEqual(['note', 'task', 'call'])
   })
 
   it('gives a card with no kanban.js no note, task or call', async () => {

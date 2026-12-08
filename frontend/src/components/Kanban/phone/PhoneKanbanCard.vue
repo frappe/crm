@@ -35,6 +35,7 @@
       :meta="meta"
       :route="route"
       :counts="counts"
+      :cardActions="cardActions"
       :activityTabs="activityTabs"
       :title="title"
       @created="emit('created')"
@@ -84,7 +85,9 @@ const props = defineProps({
   scriptColumns: { type: Array, default: () => [] },
   // the activity counts to show, from its kanban.js; null shows the default ones
   counts: { type: Array, default: null },
-  // the record page's tabs the doctype's timeline holds, from its kanban.js
+  // what "+" adds, in order, from its kanban.js; null reads activityTabs
+  cardActions: { type: Array, default: null },
+  // the record page's tabs the doctype's timeline holds, from an old kanban.js class
   activityTabs: { type: Array, default: () => [] },
   // the field the board splits by: a card on a status board has no status dot
   columnField: { type: String, default: null },

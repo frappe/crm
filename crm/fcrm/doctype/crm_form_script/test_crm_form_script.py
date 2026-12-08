@@ -1,9 +1,55 @@
 # Copyright (c) 2023, Frappe Technologies Pvt. Ltd. and Contributors
 # See license.txt
 
-# import frappe
-from frappe.tests import UnitTestCase
+from unittest.mock import patch
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from crm.page_scripts.test_checker import require_node
+
+CLASS_SCRIPT = "class CRMDeal {\n  onRender() {}\n}"
+SETUP_LIST = "function setupList() {\n  return { actions: [] }\n}"
+KANBAN_SCRIPT = "export default { counts: ['notes'] }"
 
 
-class TestCRMFormScript(UnitTestCase):
-	pass
+def setUpModule():
+	require_node()
+
+
+def insert_row(name: str, view: str, script: str):
+	row = {"doctype": "CRM Form Script", "name": name, "dt": "CRM Deal", "view": view, "script": script}
+	return frappe.get_doc({**row, "enabled": 1}).insert()
+
+
+class TestCRMFormScript(IntegrationTestCase):
+	def setUp(self):
+		frappe.db.delete("CRM Form Script", {"dt": "CRM Deal"})
+
+	def test_view_takes_form_list_and_kanban(self):
+		options = frappe.get_meta("CRM Form Script").get_field("view").options.split("\n")
+		self.assertEqual(options, ["Form", "List", "Kanban"])
+
+	def test_a_kanban_row_is_a_page_script(self):
+		for name, script in (("Kanban class", CLASS_SCRIPT), ("Kanban setupList", SETUP_LIST)):
+			with self.assertRaises(frappe.ValidationError) as raised:
+				insert_row(name, "Kanban", script)
+			self.assertIn("must be a page script", str(raised.exception))
+		row = insert_row("Kanban page script", "Kanban", KANBAN_SCRIPT)
+		self.assertEqual(row.summary, "Shows counts notes.")
+
+	def test_a_kanban_row_cannot_become_a_class(self):
+		row = insert_row("Kanban turned class", "Kanban", KANBAN_SCRIPT)
+		row.script = CLASS_SCRIPT
+		self.assertRaises(frappe.ValidationError, row.save)
+
+	def test_a_list_row_still_takes_old_scripts(self):
+		for name, script in (("List class", CLASS_SCRIPT), ("List setupList", SETUP_LIST)):
+			self.assertIsNone(insert_row(name, "List", script).summary)
+
+	def test_a_system_write_saves_an_old_kanban_row(self):
+		with patch.dict(frappe.local.flags, {"in_migrate": True}):
+			row = insert_row("Synced Kanban class", "Kanban", CLASS_SCRIPT)
+		self.assertIsNone(row.summary)
+		row.enabled = 0
+		row.save()

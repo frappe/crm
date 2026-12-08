@@ -29,6 +29,13 @@ DEAL_LAYOUTS = {
 }
 # measured on the test site: Deal 1,451, Lead 1,301, Organization 454
 DOC_LIMIT = 1600
+LIST_SCRIPT = """export default {
+  rowActions: { visit: { label: 'Visit', hidden: (page, row) => !row.website, run: (page, row) => page.openUrl(row.website) } },
+  fetch: ['website'],
+}"""
+KANBAN_SCRIPT = "export default { counts: ['notes', 'tasks'], cardActions: ['note'] }"
+# measured on the test site: Deal List 5,132, Lead Kanban 3,287
+LIST_LIMIT = 6000
 
 
 def setUpModule():
@@ -44,6 +51,10 @@ def insert_row(name: str, script: str, **values):
 	return frappe.get_doc({**row, "enabled": 1, **values}).insert()
 
 
+def compact_length(value) -> int:
+	return len(json.dumps(value, separators=(",", ":")))
+
+
 class TestScriptsApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = scripts
 	methods = frozenset({"get_script_context", "check_script", "save_script"})
@@ -55,6 +66,9 @@ class TestScriptsApiRules(AgentApiRules, IntegrationTestCase):
 		writes = frappe.db.transaction_writes
 		scripts.get_script_context("CRM Deal", "Form")
 		scripts.check_script("CRM Deal", "Form", GOOD)
+		for view, script in (("List", LIST_SCRIPT), ("Kanban", KANBAN_SCRIPT)):
+			scripts.get_script_context("CRM Deal", view)
+			scripts.check_script("CRM Deal", view, script)
 		self.assertEqual(frappe.db.transaction_writes, writes)
 
 
@@ -113,10 +127,54 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertEqual(keys["quickActions"]["addWith"], "label+run or label+items")
 		self.assertEqual(keys["tabs"]["addWith"], "label+linkedList or label+render")
 
-	def test_list_view_says_it_is_not_supported(self):
+	def test_list_view_has_its_own_keys_and_page(self):
 		context = scripts.get_script_context("CRM Deal", "List")
-		self.assertIn("not supported", context["note"])
-		self.assertEqual(context["keys"], {})
+		self.assertEqual(
+			list(context["keys"]),
+			["header", "rowActions", "bulkActions", "columns", "switches", "emptyState", "create", "fetch"],
+		)
+		self.assertIn("selection", context["page"])
+		self.assertNotIn("doc", context)
+		self.assertFalse(any("save" in names.split(",") for names in context["page"]))
+		self.assertEqual(context["properties"]["rowAction"]["hidden"], "boolean|fn(page, row)")
+
+	def test_list_context_lists_the_row_fields(self):
+		context = scripts.get_script_context("CRM Deal", "List")
+		self.assertEqual(
+			set(context),
+			{"rules", "keys", "properties", "handlers", "page", "row", "script", "other_scripts"},
+		)
+		row = context["row"]
+		self.assertEqual(list(row), ["note", "loaded", "fetch"])
+		loaded, fetch = row["loaded"].split(","), row["fetch"].split(",")
+		self.assertIn("name", loaded)
+		self.assertIn("status:Link CRM Deal Status", loaded)
+		self.assertIn("website:Data", fetch)
+		self.assertNotIn("products:Table CRM Products", fetch)
+		self.assertTrue(any("fetch" in rule for rule in context["rules"]))
+		self.assertFalse(any("table rows" in rule for rule in context["rules"]))
+
+	def test_kanban_context_names_counts_and_card_actions(self):
+		context = scripts.get_script_context("CRM Lead", "Kanban")
+		keys = context["keys"]
+		self.assertEqual(list(keys), ["columns", "counts", "cardActions"])
+		self.assertEqual(keys["counts"]["names"], ["emails", "comments", "notes", "tasks"])
+		self.assertEqual(keys["cardActions"]["names"], ["note", "task", "call"])
+		self.assertEqual(context["handlers"], {})
+		self.assertNotIn("page", context)
+		self.assertIn("_note_count", context["row"]["loaded"].split(","))
+		self.assertIn("List page script", context["row"]["note"])
+
+	def test_list_and_kanban_contexts_are_within_budget(self):
+		for doctype, view in (
+			("CRM Deal", "List"),
+			("CRM Lead", "List"),
+			("CRM Deal", "Kanban"),
+			("CRM Lead", "Kanban"),
+		):
+			context = scripts.get_script_context(doctype, view)
+			body = {key: context.get(key) for key in ("rules", *JSON_BODY, "row")}
+			self.assertLessEqual(compact_length(body), LIST_LIMIT, (doctype, view))
 
 
 class TestContextForms(IntegrationTestCase):
@@ -254,6 +312,45 @@ class TestCheckAndSave(IntegrationTestCase):
 		self.assertEqual(context["script"]["name"], "B enabled")
 		self.assertEqual({o["name"] for o in context["other_scripts"]}, {"A disabled", "C enabled"})
 		self.assertEqual(scripts.save_script("CRM Deal", "Form", GOOD)["name"], "B enabled")
+
+
+class TestListAndKanban(IntegrationTestCase):
+	def setUp(self):
+		clear_rows()
+
+	def test_check_refuses_another_views_keys_and_page(self):
+		[problem] = scripts.check_script("CRM Deal", "Kanban", "export default { fetch: ['website'] }")[
+			"problems"
+		]
+		self.assertEqual((problem["code"], problem["path"]), ("unknown_key", "fetch"))
+		script = "export default { onOpen(page) { page.doc.status = 'Lost' } }"
+		[problem] = scripts.check_script("CRM Deal", "List", script)["problems"]
+		self.assertEqual((problem["code"], problem["level"]), ("not_on_page", "error"))
+
+	def test_save_refuses_a_row_read_the_rows_do_not_load(self):
+		script = LIST_SCRIPT.replace("  fetch: ['website'],\n", "")
+		result = scripts.save_script("CRM Deal", "List", script)
+		self.assertEqual((result["saved"], result["name"]), (False, None))
+		self.assertEqual([p["code"] for p in result["problems"]], ["not_fetched"])
+		self.assertFalse(frappe.db.exists("CRM Form Script", {"dt": "CRM Deal"}))
+
+	def test_save_writes_a_row_of_the_view(self):
+		for view, script in (("List", LIST_SCRIPT), ("Kanban", KANBAN_SCRIPT)):
+			result = scripts.save_script("CRM Deal", view, script)
+			self.assertTrue(result["saved"], result["problems"])
+			row = frappe.get_doc("CRM Form Script", result["name"])
+			self.assertEqual((row.view, row.enabled), (view, 1))
+			self.assertEqual(scripts.get_script_context("CRM Deal", view)["script"]["name"], row.name)
+		self.assertEqual(
+			frappe.db.get_value("CRM Form Script", {"dt": "CRM Deal", "view": "Kanban"}, "summary"),
+			"Shows counts notes, tasks. Card + adds note.",
+		)
+
+	def test_kanban_reads_the_list_scripts_fetch(self):
+		card = "export default { columns: { status: { format: (value, row) => row.website } } }"
+		self.assertFalse(scripts.save_script("CRM Deal", "Kanban", card)["saved"])
+		self.assertTrue(scripts.save_script("CRM Deal", "List", LIST_SCRIPT)["saved"])
+		self.assertTrue(scripts.save_script("CRM Deal", "Kanban", card)["saved"])
 
 
 class TestValidate(IntegrationTestCase):

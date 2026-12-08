@@ -269,20 +269,44 @@ export function getRowActionOptions(rowActions = [], row) {
     }))
 }
 
-/** The script's override for a column's cells: `{ fieldname, format, component }`. */
+/** The script's override for a column's cells: `{ fieldname, format, badge, icon, component }`. */
 export function getColumnOverride(columns = [], fieldname) {
   const column = columns.find((c) => c?.fieldname === fieldname)
-  return column?.format || column?.component ? column : null
+  return column?.format || column?.component || column?.badge || column?.icon
+    ? column
+    : null
 }
 
-/** What an overridden cell shows as text; a format that throws shows the raw value. */
+/** What an overridden cell shows as text; a format that throws, or none, shows the raw value. */
 export function formatCell(column, row) {
   const value = row[column.fieldname]
+  if (typeof column.format !== 'function') return value
   try {
     return column.format(value, row)
   } catch (error) {
     console.error(`CRM Script: format of "${column.fieldname}" failed`, error)
     return value
+  }
+}
+
+/**
+ * A cell's `badge` colour (frappe-ui's Badge theme) or `icon` class: a map by
+ * value, a string, or a function of `(value, row)`; null when there is none
+ * or it throws.
+ */
+export function getCellProperty(column, property, row) {
+  const setting = column[property]
+  const value = row[column.fieldname]
+  try {
+    if (typeof setting === 'function') return setting(value, row) || null
+    if (setting && typeof setting === 'object') return setting[value] || null
+    return setting || null
+  } catch (error) {
+    console.error(
+      `CRM Script: ${property} of "${column.fieldname}" failed`,
+      error,
+    )
+    return null
   }
 }
 

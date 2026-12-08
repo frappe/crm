@@ -276,7 +276,7 @@ import {
 } from '@/utils/genericListView'
 import { sessionStore } from '@/stores/session'
 import { call, toast, usePageMeta } from 'frappe-ui'
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch, watchEffect } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -304,6 +304,8 @@ const fields = computed(() => doctypeMeta.value?.fields || [])
 // a link's own filters (Brief, import, linked records) and the list's switches
 const pageFilter = usePageFilter()
 const switches = useListSwitches(doctype)
+// the list script's fetch; the script needs the view, so it fills this later
+const fetchFields = ref([])
 const view = useGenericListView({
   doctype,
   viewType,
@@ -315,6 +317,7 @@ const view = useGenericListView({
     ...switches.filters.value,
     ...pageFilter.filters.value,
   })),
+  fetchFields,
   pageQueryKeys: pageFilter.queryKeys,
 })
 const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
@@ -327,10 +330,15 @@ const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
 
 const listView = ref(null)
 // the doctype's list controllers: header, columns, rowActions, bulkActions,
-// create, switches and emptyState
+// create, switches, emptyState and fetch
 const script = doctype ? useListScript(doctype, view.listModel) : {}
 switches.use(script)
+watchEffect(() => (fetchFields.value = script.fetch || []))
 const phoneList = ref(null)
+// a list page script's page.selection
+script.selection = computed(
+  () => (listView.value || phoneList.value)?.selection || [],
+)
 // old setupList actions come from whichever list view is mounted
 const headerActions = computed(() => [
   ...((listView.value || phoneList.value)?.customListActions || []),
