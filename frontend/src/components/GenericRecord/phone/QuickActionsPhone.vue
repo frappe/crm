@@ -31,7 +31,7 @@
             {{
               action.key === 'attach' && uploading
                 ? `${progress}%`
-                : __(action.label)
+                : __(action.shortLabel || action.label)
             }}
           </span>
         </button>
@@ -65,7 +65,7 @@ const props = defineProps({
   name: { type: String, required: true },
   /** The More sheet's title: the record's. */
   title: { type: String, required: true },
-  /** `{ key, label, icon }` in bar order (getQuickActions). */
+  /** `{ key, label, shortLabel, icon }` in bar order (getQuickActions); the bar shows `shortLabel` when set. */
   actions: { type: Array, required: true },
   canDuplicate: { type: Boolean, default: false },
   canDelete: { type: Boolean, default: false },

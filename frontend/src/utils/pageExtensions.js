@@ -181,7 +181,7 @@ function toPanelSection(item, linkedListComponent, docname) {
 
 /**
  * The record's quick actions with a script's `quickActions` (`{ key, label,
- * icon, condition, run }`) after Email, before Comment. An action shows while
+ * shortLabel, icon, condition, run }`) after Email, before Comment. An action shows while
  * its `condition` (a value, or a function) holds; one that throws is hidden.
  * An item with `patch` changes the built-in action of its key instead.
  */

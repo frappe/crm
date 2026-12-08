@@ -30,6 +30,7 @@
       />
       <ColumnSettings
         v-else
+        ref="columnSettings"
         v-model="columns"
         :doctype="doctype"
         :synthetic="syntheticColumns"
@@ -208,14 +209,14 @@ const dataOptions = computed(() => {
 })
 
 const kanbanSettingsControl = useTemplateRef('kanbanSettingsControl')
+const columnSettings = useTemplateRef('columnSettings')
 const toolbar = useTemplateRef('toolbar')
 
-/**
- * Open the toolbar's 'columns' or 'kanban' settings. Frappe's ColumnSettings
- * has no open() yet, so its Columns button takes the click.
- */
+/** Open the toolbar's 'columns' or 'kanban' settings. */
 function openControl(name) {
   if (name === 'kanban') return kanbanSettingsControl.value?.open()
+  if (columnSettings.value?.open) return columnSettings.value.open()
+  // frappe before frappe/frappe#49137 has no ColumnSettings open(): click its button
   toolbar.value?.querySelector('button[aria-label="Columns"]')?.click()
 }
 
