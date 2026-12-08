@@ -235,7 +235,7 @@ export function useDocument(
         original: Object.fromEntries(
           Object.keys(values).map((field) => [
             field,
-            resource.originalDoc[field],
+            resource.originalDoc[field] ?? null,
           ]),
         ),
       })
