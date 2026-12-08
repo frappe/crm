@@ -66,9 +66,9 @@
 
 <script setup>
 import Link from '@/components/Controls/Link.vue'
-import TextEditorControl from '@/components/Controls/TextEditorControl.vue'
 import { statusesStore } from '@/stores/statuses'
 import { createDocument } from '@/composables/document'
+import { getLostReasonError } from '@/utils/lostReason'
 import { useTelemetry } from '@framework/ui/telemetry'
 import {
   Combobox,
@@ -168,14 +168,8 @@ function updateValues() {
 
   let data = { [field.value.fieldname]: fieldVal || null }
   if (isLostStatus.value) {
-    if (!lostReason.value) {
-      error.value = __('Lost Reason is required')
-      return
-    }
-    if (lostReason.value === 'Other' && !lostNotes.value) {
-      error.value = __('Lost Notes are required when Lost Reason is "Other"')
-      return
-    }
+    error.value = getLostReasonError(lostReason.value, lostNotes.value)
+    if (error.value) return
     data.lost_reason = lostReason.value
     data.lost_notes = lostNotes.value
   }

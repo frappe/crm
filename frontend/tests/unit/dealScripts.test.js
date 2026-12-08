@@ -122,7 +122,7 @@ describe('CRM Deal record script', () => {
     controller.oldValue = 'Qualification'
     controller.doc.status = 'Lost'
     await controller.status()
-    expect(askLostReason).toHaveBeenCalledWith('CRM Deal')
+    expect(askLostReason).toHaveBeenCalled()
     expect(controller.doc.lost_reason).toBe('Price')
 
     const cancelled = record({ status: 'Lost' })

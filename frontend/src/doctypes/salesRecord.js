@@ -37,7 +37,7 @@ export class SalesRecord {
     this.isStatusChanged = true
     await this.getStatuses().list.promise
     if (!this.isLost(this.value) || hasLostReason(this.doc)) return
-    const reason = await askLostReason(this.recordDoctype)
+    const reason = await askLostReason()
     if (!reason) {
       this.doc.status = this.oldValue
       return

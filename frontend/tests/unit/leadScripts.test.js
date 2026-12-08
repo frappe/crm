@@ -113,7 +113,7 @@ describe('CRM Lead record script', () => {
     controller.doc.status = 'Lost'
     await controller.status()
 
-    expect(askLostReason).toHaveBeenCalledWith('CRM Lead')
+    expect(askLostReason).toHaveBeenCalled()
     expect(controller.doc).toMatchObject({
       status: 'Lost',
       lost_reason: 'Price',
