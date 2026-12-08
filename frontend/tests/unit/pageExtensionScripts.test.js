@@ -38,7 +38,10 @@ vi.mock('@/utils/renderFieldLayoutDialog', () => ({
   renderFieldLayoutDialog: vi.fn(),
 }))
 
-const { getScript, getFileScriptLoader } = await import('@/data/script')
+const { getScript, getFileScriptLoader, getHelperNames } = await import(
+  '@/data/script'
+)
+const { getHeaderItems } = await import('@/data/scriptSettings')
 const { useListCreate, useListScript } = await import('@/data/listScript')
 const { getLinkFilters, getNewValues, useLinkedListCreate } = await import(
   '@/data/linkedList'
@@ -59,9 +62,10 @@ function loadRows(view, scripts) {
   )
 }
 
-async function runRecordScript(script) {
+// rows add up per doctype, so a test that needs only its own names another one
+async function runRecordScript(script, doctype = DOCTYPE) {
   const document = reactive({ doc: { name: 'PB-1', status: 'Open' } })
-  const { setupScript } = getScript(DOCTYPE)
+  const { setupScript } = getScript(doctype)
   loadRows('Form', [script])
   const controllers = (await setupScript(document, {})) || []
   for (const controller of controllers) await controller.onRender?.()
@@ -90,16 +94,17 @@ describe('record settings on a generic doctype', () => {
 
   it('keeps the old actions name working, with one deprecation warning', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const document = await runRecordScript(`
-      class ProjectBrief {
+    const document = await runRecordScript(
+      `class OldBrief {
         onRender() {
           this.actions = [{ label: 'One' }]
           this.actions = [...this.actions, { label: 'Two' }]
-          this.header.push({ label: 'Three' })
+          this.actions.push({ label: 'Three' })
         }
-      }
-    `)
-    expect(document.actions.map((a) => a.label)).toEqual([
+      }`,
+      'Old Brief',
+    )
+    expect(getHeaderItems(document).map((a) => a.label)).toEqual([
       'One',
       'Two',
       'Three',
@@ -108,6 +113,34 @@ describe('record settings on a generic doctype', () => {
       message.includes('"actions" is deprecated'),
     )
     expect(deprecations).toHaveLength(1)
+    warn.mockRestore()
+  })
+
+  it('keeps the bundled header when an old script assigns this.actions', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const document = reactive({ doc: { name: 'PB-1' } })
+    const { setupScript } = getScript('Lead Brief')
+    loadRows('Form', [
+      `class LeadBrief { onRender() { this.header = [{ label: 'Convert' }] } }`,
+      // a v16 script: its own list, set while the header is set
+      `class LeadBrief { onLoad() { this.actions = [{ label: 'Desk' }] } }`,
+      // v16 scripts share this.actions: drop their own items, then add them
+      `class LeadBrief {
+        onLoad() {
+          this.actions = this.actions.filter((a) => a.label !== 'Sync').concat([{ label: 'Sync' }])
+        }
+      }`,
+    ])
+    const [bundled, ...old] = await setupScript(document, {})
+    // onLoad and onRender run at the same time: either may set its list last
+    bundled.onRender()
+    for (const controller of old) await controller.onLoad()
+    bundled.onRender()
+    expect(getHeaderItems(document).map((a) => a.label)).toEqual([
+      'Convert',
+      'Desk',
+      'Sync',
+    ])
     warn.mockRestore()
   })
 
@@ -149,6 +182,34 @@ describe('list controller on a generic doctype', () => {
   })
 })
 
+describe("a v16 script's own names", () => {
+  it('keep a newer helper out of a script that declares that name', () => {
+    const helpers = { h: 1, isPhone: 2, crm: 3, call: 4, toast: 5 }
+    expect(getHelperNames('class A {}', helpers)).toEqual(Object.keys(helpers))
+    const script = `
+      const h = (tag) => tag
+      let { isPhone } = window
+      class crm {}
+      const call = 1
+    `
+    expect(getHelperNames(script, helpers)).toEqual(['call', 'toast'])
+  })
+
+  it('let such a script load, with the helpers it did not declare', async () => {
+    const document = await runRecordScript(
+      `const h = (label) => ({ label })
+      class OwnHelper {
+        onRender() { this.header = [h(typeof call), h(typeof this.h)] }
+      }`,
+      'Own Helper',
+    )
+    expect(document.actions.map((a) => a.label)).toEqual([
+      'function',
+      'function',
+    ])
+  })
+})
+
 describe('helpers on a list controller', () => {
   it('get crm.makePhoneCall and crm.openSettings, as a record controller does', async () => {
     const context = useListScript(DOCTYPE, reactive({}))
@@ -166,6 +227,20 @@ describe('helpers on a list controller', () => {
     context.actions.forEach((action) => action.onClick())
     expect(makeCall).toHaveBeenCalledWith('+911234')
     expect(openSettings).toHaveBeenCalledWith('email-templates')
+  })
+})
+
+describe('old actions on a list controller', () => {
+  it('show after the header, which they cannot replace', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const context = useListScript('Old List', reactive({ data: {} }))
+    loadRows('List', [
+      `class OldList { onRender() { this.header = [{ label: 'Sync' }] } }`,
+      `class OldList { onRender() { this.actions = [{ label: 'Old' }] } }`,
+    ])
+    await context.ready
+    expect(getHeaderItems(context).map((a) => a.label)).toEqual(['Sync', 'Old'])
+    warn.mockRestore()
   })
 })
 

@@ -469,6 +469,34 @@ export function getWritableChanges(meta, doc, originalDoc) {
 }
 
 /**
+ * An old setupForm script's `updateField`, as the v16 Lead and Deal pages gave
+ * it: `(name, value)`, `([names])`, which clears each one, or `({ name: value
+ * })`. It saves the record, calls `onSaved` after the save, and puts the old
+ * values back when the save fails.
+ */
+export function createUpdateField(document, onSaved) {
+  return (name, value) => {
+    const values = getUpdateValues(name, value)
+    const oldValues = {}
+    for (const field of Object.keys(values)) {
+      oldValues[field] = document.doc[field]
+    }
+    Object.assign(document.doc, values)
+    return document.save.submit(null, {
+      onSuccess: onSaved,
+      onError: () => Object.assign(document.doc, oldValues),
+    })
+  }
+}
+
+function getUpdateValues(name, value) {
+  if (Array.isArray(name)) {
+    return Object.fromEntries(name.map((field) => [field, '']))
+  }
+  return typeof name === 'string' ? { [name]: value } : name
+}
+
+/**
  * One row per field that either side changed since `original`: what is on the
  * server now (`theirs`) and what the user has (`mine`). `clash` marks a field
  * both changed to different values.

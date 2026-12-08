@@ -220,6 +220,7 @@ import { useGenericListView } from '@/composables/genericListView'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
 import { getSortOptions } from '@framework/ui/components/SortBy'
 import { useListCreate, useListScript } from '@/data/listScript'
+import { getHeaderItems } from '@/data/scriptSettings'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
 import { isPhone } from '@/composables/phone'
 import InvalidPage from '@/pages/InvalidPage.vue'
@@ -285,7 +286,7 @@ const phoneList = ref(null)
 // old setupList actions come from whichever list view is mounted
 const headerActions = computed(() => [
   ...((listView.value || phoneList.value)?.customListActions || []),
-  ...(script.actions || []),
+  ...getHeaderItems(script),
 ])
 // the phone list's Select mode, which the header's ⋯ turns on
 const selecting = ref(false)

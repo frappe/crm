@@ -141,12 +141,13 @@ class CRMOrganization {
 
 | Old | New | What happens |
 | --- | --- | --- |
-| `this.actions` | `this.header` | Works, and logs a deprecation warning once per script. |
+| `this.actions` | `this.header` | Works, and logs a deprecation warning once per script. Its items show after the `header` items. It is a list of its own, which every controller of the page shares, as on v16: assigning it cannot remove the bundled header items, such as a lead's Convert to deal. |
 | `frontend/src/doctypes/<dt_slug>/form.js` | `record.js` | Renamed; the `CRM Form Script.view` value `Form` stays. |
-| `setupForm` returning `actions`, `statuses` | A class with `header`, `statuses` | Still runs on the generic record page. A class's `statuses` win over it. |
+| `setupForm` returning `actions`, `statuses` | A class with `header`, `statuses` | Still runs on the generic record page, once each time the record opens, after the record loads. A class's `statuses` win over it. |
 | `setupList` returning `actions`, `bulk_actions` | A class with `header`, `bulkActions` | Still runs on the generic list page. It may return `bulkActions` too. |
-| `setupForm`'s `updateField(name, value)` | `updateField({ name: value })` | Both set the values and save the record. The old Lead and Deal pages took only a name and a value. |
-| The Lead and Deal pages' `data` tab | `details` | Lead and Deal open on the generic record page, whose Details tab is `details`; a script that names `data` names no tab. |
+| `setupForm`'s `updateField(name, value)` | `updateField({ name: value })` | `updateField(name, value)` and `updateField([names])`, which clears each field, work as on the v16 Lead and Deal pages. `updateField({ name: value })` sets several fields. Each saves the record. After the save, the timeline and linked records reload. When the save fails, the fields get their old values back. A read-only field is not saved. A third argument is ignored, as on v16. |
+| The Lead and Deal pages' `data` tab | `details` | Lead and Deal open on the generic record page, whose Details tab is `details`. A link to `#data` opens Details. A script that names `data` in `tabs` or `tabOrder` names no tab. |
+| A class script's own `h`, `isPhone` or `crm` | The helpers of the same names | A script that declares one of these names with `const`, `let` or `class` keeps its own, and does not get that helper as a name. `this.h`, `this.isPhone` and `this.crm` still work. v16 did not give these helpers. |
 
 ## CRM and desk v2
 
