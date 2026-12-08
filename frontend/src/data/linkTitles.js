@@ -42,3 +42,17 @@ export function getRecordTitle(doctype, name) {
   }
   return recordTitles[key] || ''
 }
+
+/**
+ * Fetches the titles of filter conditions' Link values ahead, so a filter control
+ * shows them as it opens. Each condition is `{ field, value }`.
+ */
+export function prefetchLinkTitles(conditions) {
+  for (const { field, value } of conditions) {
+    if (field?.fieldtype !== 'Link' || !field.options) continue
+    for (const v of [value].flat()) {
+      if (typeof v === 'string' && v && v !== '@me')
+        getRecordTitle(field.options, v)
+    }
+  }
+}
