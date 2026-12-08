@@ -64,12 +64,14 @@ class ContextWriter:
 		properties = {kind: group_by_text(self.describe_kind(kind)) for kind in self.kinds}
 		if any("linkedList" in described for described in properties.values()):
 			properties = {"linkedList": self.linked_list, **properties}
-		return {
+		described = {
 			"keys": keys,
 			"properties": properties,
 			"handlers": {name: describe_handler(spec) for name, spec in self.schema.handlers.items()},
-			"page": group_by_text(self.describe_page()),
 		}
+		# a Kanban script has no function that gets page
+		page = group_by_text(self.describe_page())
+		return {**described, "page": page} if page else described
 
 	def describe_key(self, name: str, key: dict) -> dict:
 		on_page = key["pages"][self.schema.page]

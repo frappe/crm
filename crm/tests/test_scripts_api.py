@@ -161,6 +161,7 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertEqual(keys["counts"]["names"], ["emails", "comments", "notes", "tasks"])
 		self.assertEqual(keys["cardActions"]["names"], ["note", "task", "call"])
 		self.assertEqual(context["handlers"], {})
+		self.assertNotIn("page", context)
 		self.assertIn("_note_count", context["row"]["loaded"].split(","))
 		self.assertIn("List page script", context["row"]["note"])
 
@@ -172,7 +173,7 @@ class TestGetScriptContext(IntegrationTestCase):
 			("CRM Lead", "Kanban"),
 		):
 			context = scripts.get_script_context(doctype, view)
-			body = {key: context[key] for key in ("rules", *JSON_BODY, "row")}
+			body = {key: context.get(key) for key in ("rules", *JSON_BODY, "row")}
 			self.assertLessEqual(compact_length(body), LIST_LIMIT, (doctype, view))
 
 

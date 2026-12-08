@@ -212,21 +212,7 @@
 				}
 			},
 			"handlers": {},
-			"page": {
-				"reads": ["doctype", "isPhone", "user", "state"],
-				"commands": [
-					"call",
-					"toast.success",
-					"toast.error",
-					"toast.info",
-					"dialog.confirm",
-					"dialog.form",
-					"reload",
-					"open",
-					"create",
-					"openUrl"
-				]
-			}
+			"page": { "reads": [], "commands": [] }
 		}
 	},
 	"kinds": {

@@ -176,7 +176,7 @@ A doctype's kanban cards run `frontend/src/doctypes/<dt_slug>/kanban.js` (or `ka
 | `counts` | `'emails'`, `'comments'`, `'notes'`, `'tasks'` | The activity counts at the foot of a card, in this order. Without it, a card counts its emails (for a doctype that takes email) and its comments. |
 | `cardActions` | `'note'`, `'task'`, `'call'` | What a card's `+` adds, in this order: a note, a task, or a call (with calling on and a phone number on the card). Without it, a card has no `+`. |
 
-A card's `row` has the list's default fields, the List page script's `fetch`, the title field, the card fields and the counts (`_email_count`, `_comment_count`, `_task_count`, `_note_count`). A card shows the record page's status dot, except on a board split by that status; there each column's dot takes the status's colour until the user picks one.
+A Kanban script has no handlers and no `page`: its functions get only `(value, row)`. A card's `row` has the list's default fields, the List page script's `fetch`, the title field, the card fields and the counts (`_email_count`, `_comment_count`, `_task_count`, `_note_count`). A card shows the record page's status dot, except on a board split by that status; there each column's dot takes the status's colour until the user picks one.
 
 ```js
 export default {
