@@ -11,6 +11,17 @@ import { computed, h, reactive, readonly } from 'vue'
 import router from '@/router'
 
 const doctypeScripts = reactive({})
+// the helpers a v16 script got as names; a newer one is left out of a script
+// that declares that name itself, as `const h = ...` would not compile
+const V16_HELPERS = new Set([
+  'createDialog',
+  'toast',
+  'socket',
+  'router',
+  'call',
+  'formDialog',
+  'throwError',
+])
 const fileScriptModules = import.meta.glob('../doctypes/*/*.{js,ts}')
 const fileScriptCache = {}
 // the bundled file each CRM Form Script view runs, as desk v2 names them
@@ -41,6 +52,19 @@ export function getFileScriptLoader(modules, doctype, view) {
   const slug = doctype.toLowerCase().replaceAll(' ', '_')
   const base = `../doctypes/${slug}/${FILE_NAMES[view]}`
   return modules[`${base}.js`] || modules[`${base}.ts`] || null
+}
+
+/** The helpers a class script gets as names (see V16_HELPERS). */
+export function getHelperNames(script, helpers) {
+  return Object.keys(helpers).filter(
+    (name) => V16_HELPERS.has(name) || !declaresName(script, name),
+  )
+}
+
+// `const name`, `let name`, `class name`, or `name` in a destructuring
+function declaresName(script, name) {
+  const pattern = String.raw`\b(?:const|let|class)\s+(?:[{[][^}\]]*)?\b${name}\b`
+  return new RegExp(pattern).test(script)
 }
 
 export function getScript(doctype, view = 'Form') {
@@ -390,8 +414,8 @@ export function getScript(doctype, view = 'Form') {
   // getClassNames and createDocProxy are imported from '@/utils/scriptHelpers'
 
   function evaluateFormClass(script, className, helpers = {}) {
-    const helperKeys = Object.keys(helpers)
-    const helperValues = Object.values(helpers)
+    const helperKeys = getHelperNames(script, helpers)
+    const helperValues = helperKeys.map((key) => helpers[key])
 
     const wrappedScript = `
 		${script}

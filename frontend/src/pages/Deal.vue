@@ -13,8 +13,8 @@
         :actions="document._actions"
       />
       <CustomActions
-        v-if="document.actions?.length"
-        :actions="document.actions"
+        v-if="getHeaderItems(document).length"
+        :actions="getHeaderItems(document)"
       />
       <EnrichFromWebsite
         doctype="CRM Deal"
@@ -320,6 +320,7 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
+import { getHeaderItems } from '@/data/scriptSettings'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { canViewQuotations } from '@/composables/erpnext'
 import { callEnabled } from '@/composables/telephony'
@@ -647,7 +648,7 @@ function dealCommunicationCommands() {
 function dealScriptCommands() {
   return flattenCommandActions([
     ...(document._actions || []),
-    ...(document.actions || []),
+    ...getHeaderItems(document),
   ])
     .filter(
       (action) =>

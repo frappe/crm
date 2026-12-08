@@ -6,9 +6,9 @@
     :dismissible="doctype !== 'FCRM Note'"
   >
     <div class="flex flex-col gap-4 px-4 pb-8">
-      <div v-if="document.actions?.length" class="flex justify-end gap-2">
+      <div v-if="headerItems.length" class="flex justify-end gap-2">
         <CustomActions
-          :actions="document.actions"
+          :actions="headerItems"
           :close="() => (show = false)"
         />
       </div>
@@ -65,8 +65,8 @@
           </div>
           <div class="flex items-center gap-1">
             <CustomActions
-              v-if="document.actions?.length"
-              :actions="document.actions"
+              v-if="headerItems.length"
+              :actions="headerItems"
               :close="() => (show = false)"
             />
             <Button
@@ -117,6 +117,7 @@ import EditIcon from '@/components/Icons/EditIcon.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import CustomActions from '@/components/CustomActions.vue'
 import { useDocument } from '@/data/document'
+import { getHeaderItems } from '@/data/scriptSettings'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
@@ -153,6 +154,7 @@ const { document, scripts, triggerOnRender, triggerOnBeforeCreate } =
   useDocument(props.doctype, props.docname || null)
 
 const doc = computed(() => document.doc || {})
+const headerItems = computed(() => getHeaderItems(document))
 
 const layout = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',

@@ -1,4 +1,5 @@
 import {
+  createUpdateField,
   getAmendedCopy,
   getConflictRows,
   getLockReason,
@@ -391,5 +392,49 @@ describe('getPanelQuickActions', () => {
     expect(getPrintViewUrl('GR Contract', 'GRC 1/2')).toBe(
       '/printview?doctype=GR+Contract&name=GRC+1%2F2',
     )
+  })
+})
+
+describe('createUpdateField', () => {
+  // a record whose save calls back as the record page's save does
+  function record(saved = true) {
+    const document = {
+      doc: { website: 'https://a.com', job_title: 'CEO' },
+      save: {
+        submit: vi.fn((_, { onSuccess, onError }) =>
+          saved ? onSuccess() : onError(new Error('refused')),
+        ),
+      },
+    }
+    return document
+  }
+
+  it('sets a name to a value and saves, then calls onSaved', () => {
+    const document = record()
+    const onSaved = vi.fn()
+    createUpdateField(document, onSaved)('job_title', 'CTO')
+    expect(document.doc.job_title).toBe('CTO')
+    expect(document.save.submit).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalled()
+  })
+
+  it('clears each field of a list, as v16 did', () => {
+    const document = record()
+    createUpdateField(document, vi.fn())(['website', 'job_title'])
+    expect(document.doc).toEqual({ website: '', job_title: '' })
+  })
+
+  it('takes an object of values', () => {
+    const document = record()
+    createUpdateField(document, vi.fn())({ website: 'https://b.com' })
+    expect(document.doc.website).toBe('https://b.com')
+  })
+
+  it('puts the old values back when the save fails', () => {
+    const document = record(false)
+    const onSaved = vi.fn()
+    createUpdateField(document, onSaved)(['website', 'job_title'])
+    expect(document.doc).toEqual({ website: 'https://a.com', job_title: 'CEO' })
+    expect(onSaved).not.toHaveBeenCalled()
   })
 })
