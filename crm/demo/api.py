@@ -19,7 +19,7 @@ def queue_demo_data():
 	"""Create demo data in the background, unless it exists or the user replaced it with their own."""
 	if frappe.db.get_default(DEMO_STATE_KEY) or frappe.db.get_default(DEMO_DISCARDED_KEY):
 		return
-	frappe.enqueue(create_demo_data, queue="long", job_id=DEMO_JOB_ID, deduplicate=True)
+	frappe.enqueue(create_demo_data_in_background, queue="long", job_id=DEMO_JOB_ID, deduplicate=True)
 
 
 def create_demo_data(_args: dict | None = None):
@@ -61,17 +61,16 @@ def create_demo_data(_args: dict | None = None):
 	clear_home_cache()
 
 	capture("demo_data_created", "crm")
-	notify_demo_data_ready()
 
 
-def notify_demo_data_ready():
+def create_demo_data_in_background():
+	create_demo_data()
 	frappe.db.commit()  # discard_demo_data reads the state key from another request  # nosemgrep
 	# the user may have imported their own leads while this was running
 	if _get_committed_default(DEMO_DISCARDED_KEY):
 		_clear_demo_data()
-		frappe.db.commit()  # nosemgrep
 		return
-	frappe.publish_realtime("crm_demo_data_ready")
+	frappe.publish_realtime("crm_demo_data_ready", user=frappe.session.user)
 
 
 @frappe.whitelist(methods=["POST"])
