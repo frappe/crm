@@ -1,5 +1,5 @@
 // useDocument's checkModified save: values go to crm.api.record.update_record
-// with the loaded `modified`, and a refused stale save is kept as `conflict`.
+// with their loaded values, and a refused stale save is kept as `conflict`.
 vi.mock('@/data/script', () => ({
   getScript: () => ({ setupScript: vi.fn(), scripts: {} }),
 }))
@@ -68,7 +68,7 @@ function openRecord(name, checkModified = true) {
 beforeEach(() => vi.clearAllMocks())
 
 describe('useDocument with checkModified', () => {
-  it('saves the writable changes with the loaded modified, then reloads', async () => {
+  it('saves the writable changes with their loaded values, then reloads', async () => {
     const document = openRecord('GRC-1')
     call.mockResolvedValue('m2')
 
@@ -78,7 +78,7 @@ describe('useDocument with checkModified', () => {
       doctype: 'GR Contract',
       name: 'GRC-1',
       values: { party: 'Globex' },
-      modified: 'm1',
+      original: { party: 'Acme' },
     })
     expect(document.reload).toHaveBeenCalled()
     expect(document.conflict).toBe(null)

@@ -81,10 +81,11 @@ export async function deleteDocument(doctype, docname) {
 
 /**
  * `checkModified`: save through crm.api.record.update_record, which refuses a
- * save when the record changed after it was loaded. The refusal is kept on the
- * document as `conflict`. A document this call creates does not reload itself
- * on realtime updates, so unsaved edits are never replaced behind the user's
- * back; the caller reloads it when nothing is unsaved.
+ * save when a field it changes was saved by someone else after the record was
+ * loaded. The refusal is kept on the document as `conflict`. A document this
+ * call creates does not reload itself on realtime updates, so unsaved edits are
+ * never replaced behind the user's back; the caller reloads it when nothing is
+ * unsaved.
  *
  * `toastLoadErrors: false`: a record that is missing or not permitted raises
  * no toast, for a caller that shows its own error page.
@@ -238,7 +239,12 @@ export function useDocument(
         doctype,
         name: docname,
         values,
-        modified: resource.originalDoc.modified,
+        original: Object.fromEntries(
+          Object.keys(values).map((field) => [
+            field,
+            resource.originalDoc[field],
+          ]),
+        ),
       })
       resource.conflict = null
       await resource.reload()
