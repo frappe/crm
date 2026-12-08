@@ -37,6 +37,7 @@
     :options="{
       onClick: (row) => showTask(row.name),
       onNewClick: (column) => createTask(column),
+      getColumnLabel,
     }"
     @update="(data) => viewControls.updateKanbanSettings(data)"
     @loadMore="(columnName) => viewControls.loadMoreKanban(columnName)"
@@ -296,6 +297,13 @@ const columns = computed(() => {
 
   return _columns
 })
+
+// a column on a User field (Assigned To, Owner) shows the user's name
+function getColumnLabel(name) {
+  const { column_field, fields } = tasks.value?.data || {}
+  const field = fields?.find((f) => f.fieldname === column_field)
+  return field?.options === 'User' && name ? getUser(name).full_name : name
+}
 
 function getKanbanRows(data, columns) {
   let _rows = []

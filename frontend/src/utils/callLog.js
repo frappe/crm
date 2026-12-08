@@ -1,4 +1,4 @@
-import { formatDate } from '@/utils'
+import { formatDate, getUserCell } from '@/utils'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { getMeta } from '@/stores/meta'
 
@@ -37,6 +37,8 @@ export function getCallLogDetail(row, log, columns = []) {
     }
   } else if (['modified', 'creation'].includes(row)) {
     return timestampCell(log[row])
+  } else if (['owner', 'modified_by'].includes(row) && log[row]) {
+    return getUserCell(log[row])
   }
 
   let fieldType = columns?.find((col) => (col.key || col.value) == row)?.type

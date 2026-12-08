@@ -103,14 +103,24 @@ class TestGenericListPage(IntegrationTestCase):
 		make_voucher("Child voucher", parent_voucher=parent)
 
 		for result in (generic_view("list"), list_view.get_list_view(DOCTYPE)):
-			self.assertEqual(result["link_titles"], {f"{DOCTYPE}::{parent}": "Parent voucher"})
+			self.assertEqual(voucher_titles(result), {f"{DOCTYPE}::{parent}": "Parent voucher"})
+
+	def test_owner_and_modified_by_get_the_users_full_name(self):
+		editor = make_user("voucher.editor@example.com")
+		name = make_voucher("Handed over voucher")
+		values = {"owner": SALES_USER, "modified_by": editor}
+		frappe.db.set_value(DOCTYPE, name, values, update_modified=False)
+
+		titles = list_view.get_list_view(DOCTYPE, fields=["owner", "modified_by"])["link_titles"]
+		for user in (SALES_USER, editor):
+			self.assertEqual(titles.get(f"User::{user}"), frappe.db.get_value("User", user, "full_name"))
 
 	def test_kanban_link_titles_cover_every_column(self):
 		parent = make_voucher("Parent voucher", kind="Large")
 		make_voucher("Child voucher", kind="Small", parent_voucher=parent)
 
 		result = list_view.get_kanban_view(DOCTYPE, card_fields=["parent_voucher"])
-		self.assertEqual(result["link_titles"], {f"{DOCTYPE}::{parent}": "Parent voucher"})
+		self.assertEqual(voucher_titles(result), {f"{DOCTYPE}::{parent}": "Parent voucher"})
 
 	def test_kanban_link_columns_get_titles_without_cards(self):
 		parent = make_voucher("Parent voucher")
@@ -213,6 +223,11 @@ def generic_view(view_type, **kwargs):
 
 def column_names(result):
 	return [column["name"] for column in result["columns"]]
+
+
+def voucher_titles(result):
+	"""The link titles of voucher Links, leaving out the owner's and modifier's names."""
+	return {key: title for key, title in result["link_titles"].items() if key.startswith(f"{DOCTYPE}::")}
 
 
 def users_by_full_name(*users):
