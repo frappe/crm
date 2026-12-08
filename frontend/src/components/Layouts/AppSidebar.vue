@@ -39,9 +39,13 @@
               </span>
               <span
                 v-if="!mobile"
-                class="mr-2 rounded-1 bg-surface-gray-2 px-1 py-0.5"
+                class="mr-2 rounded-1 bg-surface-gray-2 px-0.5 py-0 leading-none"
               >
-                <KeyboardShortcut combo="Mod+K" />
+                <KeyboardShortcut
+                  combo="Mod+K"
+                  show-plus
+                  class="!text-2xs [&_.size-3]:!size-2.5"
+                />
               </span>
             </SidebarItem>
 
@@ -89,9 +93,13 @@
               </span>
               <span
                 v-if="!mobile"
-                class="mr-2 rounded-1 bg-surface-gray-2 px-1 py-0.5"
+                class="mr-2 rounded-1 bg-surface-gray-2 px-0.5 py-0 leading-none"
               >
-                <KeyboardShortcut combo="Mod+I" />
+                <KeyboardShortcut
+                  combo="Mod+I"
+                  show-plus
+                  class="!text-2xs [&_.size-3]:!size-2.5"
+                />
               </span>
             </SidebarItem>
           </div>
