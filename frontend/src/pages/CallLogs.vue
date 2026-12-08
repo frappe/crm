@@ -65,6 +65,7 @@
   <CallLogDetailModal
     v-model="showCallLogDetailModal"
     v-model:callLog="callLog"
+    @afterUpdate="callLogs.reload()"
   />
 </template>
 
