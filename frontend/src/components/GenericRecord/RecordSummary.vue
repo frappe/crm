@@ -68,7 +68,9 @@
     >
       <div class="min-w-0">
         <Tooltip :text="title">
-          <p class="truncate text-lg font-semibold text-ink-gray-9">
+          <p
+            class="w-fit max-w-full truncate text-lg font-semibold text-ink-gray-9"
+          >
             {{ title }}
           </p>
         </Tooltip>
