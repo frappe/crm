@@ -90,6 +90,32 @@ class TestCRMInvitation(IntegrationTestCase):
 		self.assertEqual(frappe.local.response["type"], "redirect")
 		self.assertIn("/update-password?key=", frappe.local.response["location"])
 
+	def test_accept_invitation_with_used_link_shows_expired_page(self):
+		"""Opening the link again after accepting shows a page, not an error."""
+		from crm.api import accept_invitation
+
+		invitation = self.make_invitation(email="used-link@example.com")
+		key = invitation.key
+		invitation.accept()
+
+		accept_invitation(key=key)
+
+		self.assertEqual(frappe.local.response["type"], "page")
+		self.assertEqual(frappe.local.response["http_status_code"], 410)
+
+	def test_accept_invitation_with_expired_link_shows_expired_page(self):
+		from crm.api import accept_invitation
+
+		invitation = self.make_invitation(email="expired-link@example.com")
+		invitation.status = "Expired"
+		invitation.save(ignore_permissions=True)
+
+		accept_invitation(key=invitation.key)
+
+		self.assertEqual(frappe.local.response["type"], "page")
+		self.assertEqual(frappe.db.get_value("CRM Invitation", invitation.name, "status"), "Expired")
+		self.assertFalse(frappe.db.exists("User", invitation.email))
+
 	def make_user(self, email, *roles):
 		user = frappe.get_doc(
 			doctype="User",

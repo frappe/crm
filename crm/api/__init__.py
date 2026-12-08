@@ -121,13 +121,16 @@ def check_app_permission():
 @frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=10, seconds=60 * 60)
 def accept_invitation(key: str | None = None):
-	if not key:
-		frappe.throw(_("Invalid or expired key"))
-
-	result = frappe.db.get_all("CRM Invitation", filters={"key": key}, pluck="name")
-	if not result:
-		frappe.throw(_("Invalid or expired key"))
-	invitation = frappe.get_doc("CRM Invitation", result[0])
+	# a used link has no matching key, an expired one is no longer pending
+	name = key and frappe.db.get_value("CRM Invitation", {"key": key, "status": "Pending"})
+	if not name:
+		frappe.respond_as_web_page(
+			_("Invitation link expired"),
+			_("Invitation link expired, please request a new invitation."),
+			http_status_code=410,
+		)
+		return
+	invitation = frappe.get_doc("CRM Invitation", name)
 
 	frappe.local.response["type"] = "redirect"
 	if frappe.db.exists("User", invitation.email) and frappe.session.user != invitation.email:
