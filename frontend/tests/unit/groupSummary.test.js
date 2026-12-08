@@ -1,8 +1,10 @@
 import {
+  canExportGroups,
   getAggregateLabel,
   getAggregateMenu,
   getBreakdownOption,
   getGroupFilters,
+  getGroupSummaryExportParams,
   getGroupSummaryText,
   getGroupSummaryTitle,
   getPhoneColumnWidths,
@@ -182,5 +184,77 @@ describe('Breakdown Show menu', () => {
     expect(getAggregateLabel(functions, 'sum:lead_score')).toBe(
       'Sum of Lead Score',
     )
+  })
+})
+
+describe('Breakdown export', () => {
+  const settings = {
+    fields: ['status'],
+    aggregates: [
+      { function: 'count' },
+      { function: 'sum', fieldname: 'deal_value' },
+    ],
+  }
+  const exported = (options) =>
+    getGroupSummaryExportParams({
+      doctype: 'CRM Deal',
+      title: 'Deals by Status',
+      settings,
+      filters: {},
+      fileType: 'Excel',
+      ...options,
+    })
+
+  it("asks the report export for the table's groups and values", () => {
+    expect(exported()).toEqual({
+      file_format_type: 'Excel',
+      title: 'Deals by Status',
+      doctype: 'CRM Deal',
+      fields: JSON.stringify([
+        'status',
+        { COUNT: 'name', as: '_aggregate_0' },
+        { SUM: 'deal_value', as: '_aggregate_1' },
+      ]),
+      filters: '{}',
+      group_by: 'status',
+      order_by: '_aggregate_0 desc, status asc',
+      view: 'Report',
+    })
+  })
+
+  it('sends no page length, so every group comes back', () => {
+    expect(exported()).not.toHaveProperty('page_length')
+  })
+
+  it("keeps the list's filters and the chosen file type", () => {
+    const filters = { status: 'Won', _assign: ['like', '%a@b.c%'] }
+    const params = exported({ filters, fileType: 'CSV' })
+    expect(JSON.parse(params.filters)).toEqual(filters)
+    expect(params.file_format_type).toBe('CSV')
+  })
+
+  it('adds the Total row when the table shows it', () => {
+    expect(exported()).not.toHaveProperty('add_totals_row')
+    const totals = { ...settings, showTotals: true }
+    expect(exported({ settings: totals }).add_totals_row).toBe(1)
+  })
+
+  it('leaves the Total row out with an average, which it cannot total', () => {
+    const aggregates = [{ function: 'avg', fieldname: 'deal_value' }]
+    const averaged = { ...settings, aggregates, showTotals: true }
+    expect(exported({ settings: averaged })).not.toHaveProperty(
+      'add_totals_row',
+    )
+  })
+
+  it('names the file by the doctype without a title', () => {
+    expect(exported({ title: '' }).title).toBe('CRM Deal')
+  })
+
+  it('exports only a grouping a report can rebuild', () => {
+    expect(canExportGroups(settings)).toBe(true)
+    expect(canExportGroups(null)).toBe(false)
+    expect(canExportGroups({ fields: [], aggregates: [] })).toBe(false)
+    expect(canExportGroups({ fields: ['_assign'], aggregates: [] })).toBe(false)
   })
 })

@@ -171,6 +171,7 @@
       :filters="resolveCurrentUser(view.filters.value, user)"
       :filterCount="Object.keys(view.filters.value).length"
       :canClearFilters="Boolean(Object.keys(view.filters.value).length)"
+      :canExport="Boolean(permissions.export)"
       @update:settings="(s) => (view.settings.groupBySettings = s)"
       @filter="(f) => view.setFilters({ ...view.filters.value, ...f })"
       @clearFilters="view.clearFilters"
