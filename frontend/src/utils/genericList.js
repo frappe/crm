@@ -15,6 +15,9 @@ const DOCSTATUS = [
 const TIMESTAMP_KEYS = ['modified', 'creation']
 const SPLIT_FIELDTYPES = ['Select', 'Link']
 const COMMENTS_SHOWN = 99
+// a header label's 13px text, and the room around it for the padding and sort arrow
+const REM_PER_CHAR = 0.45
+const HEADER_ROOM_REM = 2.5
 
 /**
  * The field that names a record in a list: the title field, else the field its
@@ -256,12 +259,26 @@ export function getBulkActionOptions(permissions = {}) {
  * A column with no width shares the list's width, as desk v2's do.
  */
 export function getListColumns(columns = []) {
-  return columns.map((column, index) => ({
-    fieldname: column.key,
-    label: __(column.label),
-    width: column.width || undefined,
-    align: index === columns.length - 1 ? 'right' : 'left',
-  }))
+  return columns.map((column, index) => {
+    const label = __(column.label)
+    return {
+      fieldname: column.key,
+      label,
+      width: getColumnWidth(column.width, label),
+      align: index === columns.length - 1 ? 'right' : 'left',
+    }
+  })
+}
+
+/**
+ * A view's or a doctype's width (in rem) is never narrower than the header's
+ * label and sort arrow; a width the user dragged (in px) stays as it is.
+ */
+export function getColumnWidth(width, label = '') {
+  if (!width || !String(width).endsWith('rem')) return width || undefined
+  const labelWidth =
+    Math.ceil((label.length * REM_PER_CHAR + HEADER_ROOM_REM) * 2) / 2
+  return parseFloat(width) < labelWidth ? `${labelWidth}rem` : width
 }
 
 /** An order_by such as "modified desc" as the shared List's sort, [{fieldname, direction}]. */

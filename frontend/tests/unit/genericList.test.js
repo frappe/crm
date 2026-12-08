@@ -8,6 +8,7 @@ import {
   getJsonList,
   getColumnField,
   getContactKind,
+  getColumnWidth,
   getListColumns,
   getOrderBy,
   getSort,
@@ -414,5 +415,15 @@ describe('shared List adapters', () => {
     expect(getOrderBy([{ fieldname: 'title', direction: 'asc' }])).toBe(
       'title asc',
     )
+  })
+})
+
+describe('generic list column widths', () => {
+  it('widens a view width to fit its header, and keeps a dragged one', () => {
+    // 19 letters: 0.45rem each plus 2.5rem, rounded up to half a rem
+    expect(getColumnWidth('9rem', 'First Response Time')).toBe('11.5rem')
+    expect(getColumnWidth('12rem', 'First Response Time')).toBe('12rem')
+    expect(getColumnWidth('80px', 'First Response Time')).toBe('80px')
+    expect(getColumnWidth(undefined, 'Status')).toBeUndefined()
   })
 })
