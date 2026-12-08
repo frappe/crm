@@ -101,7 +101,9 @@
         >
           <HeartIcon
             class="size-4"
-            :class="likeFiltered ? 'fill-red-500 text-red-500' : 'text-ink-gray-8'"
+            :class="
+              likeFiltered ? 'fill-red-500 text-red-500' : 'text-ink-gray-8'
+            "
           />
         </span>
         <template v-else>{{ column.label }}</template>
