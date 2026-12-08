@@ -351,6 +351,7 @@
     :filterCount="listFilterCount"
     :canClearFilters="paletteFilters.isFiltered()"
     :exclude="options.groupByExclude"
+    :canExport="!options.hideColumnsButton"
     @update:settings="updateGroupSummary"
     @filter="(f) => updateFilter({ ...getListParams().filters, ...f })"
     @clearFilters="paletteFilters.clear"
