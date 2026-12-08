@@ -446,6 +446,9 @@ async function undo() {
   }
 }
 
+// the header item's palette commands run the same steps
+defineExpose({ enrich, confirmUndo, hasWebsite, running, canUndo, undoing })
+
 onMounted(async () => {
   const status = await loadStatus()
   // Skip if the user already clicked Enrich while status was loading.

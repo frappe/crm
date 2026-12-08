@@ -233,5 +233,15 @@ function refresh() {
 
 defineExpose({
   customListActions: computed(() => bulkActions.value?.customListActions),
+  // the palette's "N selected" group: the Select bar's actions, { key, label, onClick }
+  selectionCount: computed(() => selection.value.length),
+  selectionActions: computed(() =>
+    selection.value.length
+      ? bulkActions.value?.bulkActions(
+          new Set(selection.value),
+          stopSelecting,
+        ) || []
+      : [],
+  ),
 })
 </script>

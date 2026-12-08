@@ -47,7 +47,7 @@ vi.mock('frappe-ui', () => ({
   toast: { success: vi.fn() },
 }))
 
-const { callEnabled } = await import('@/composables/telephony')
+const { setEnabled } = await import('@/composables/telephony')
 const { Contact: ContactRecord } = await import('@/doctypes/contact/record.js')
 const { Contact: ContactList } = await import('@/doctypes/contact/list.js')
 
@@ -194,7 +194,7 @@ describe('Contact record script', () => {
     }
 
     it('is a quick action, not a header button, and calls the mobile no', () => {
-      callEnabled.value = true
+      setEnabled('twilio', true)
       const { controller, action } = callAction({ mobile_no: '+91 1' })
       expect(controller.header).toBeUndefined()
       expect(action.condition()).toBe(true)
@@ -203,13 +203,13 @@ describe('Contact record script', () => {
     })
 
     it('shows only while calling is set up and the contact has a mobile no', () => {
-      callEnabled.value = true
+      setEnabled('twilio', true)
       const { controller, action } = callAction({ mobile_no: '' })
       expect(action.condition()).toBe(false)
       // it reads the record each time, so it follows a mobile no edit
       controller.doc.mobile_no = '+91 2'
       expect(action.condition()).toBe(true)
-      callEnabled.value = false
+      setEnabled('twilio', false)
       expect(action.condition()).toBe(false)
     })
   })

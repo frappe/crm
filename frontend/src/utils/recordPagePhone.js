@@ -5,6 +5,13 @@ import { getAmendedCopy } from '@/utils/recordPage'
 /** The quick-actions bar shows this many actions, then More. */
 export const SHOWN_QUICK_ACTIONS = 4
 
+/** The + at the end of the tab row, as frappe-ui Button props: a 44px wide target. */
+export const TAB_ACTION_BUTTON = {
+  icon: 'lucide-plus',
+  size: 'md',
+  class: '!w-11',
+}
+
 /**
  * The record's quick actions in bar order. Email only where the doctype takes
  * email; Note and Task only where its timeline shows them.
@@ -22,10 +29,11 @@ export function getQuickActions({ canEmail, canNote, canTask, canAttach }) {
 
 /**
  * The Details sheet's sections: the side panel's first, then the Data Fields
- * layout's without the fields the panel already shows. A tab's label heads its
- * first section when that has none. A script's section with a `component`
- * stays. Nothing collapses, and a heading that says "Details" or repeats the
- * section's only field is left out.
+ * layout's without the fields the panel already shows, and without the columns
+ * and sections that leaves empty. A tab's label heads its first section when
+ * that has none. A section with a `component` is left out: splitPhoneSections
+ * places it. Nothing collapses, and a heading that says "Details" or repeats
+ * the section's only field is left out.
  */
 export function getDetailsSections(panelSections = [], tabs = []) {
   const panelFields = new Set(panelSections.flatMap(getFieldnames))
@@ -33,22 +41,57 @@ export function getDetailsSections(panelSections = [], tabs = []) {
     (tab.sections || []).map((section, index) => ({
       ...section,
       label: section.label || (index === 0 ? tab.label : '') || '',
-      columns: (section.columns || []).map((column) => ({
-        ...column,
-        fields: (column.fields || []).filter(
-          (field) => !panelFields.has(field?.fieldname),
-        ),
-      })),
+      columns: withoutPanelFields(section.columns || [], panelFields),
     })),
   )
   return [...panelSections, ...layoutSections]
-    .filter((section) => section.component || getFieldnames(section).length)
+    .filter((section) => !section.component && getFieldnames(section).length)
     .map((section) => ({
       ...section,
       opened: true,
       collapsible: false,
       hideLabel: section.hideLabel || !isUsefulHeading(section),
     }))
+}
+
+/** A phone shows at most this many panel sections as glance rows under the card. */
+export const GLANCE_ROWS = 2
+
+/**
+ * Where a phone shows the side panel's sections with a `component`: the first
+ * GLANCE_ROWS that set `phone: 'glance'` as `glances`, rows under the record's
+ * card; the rest as `tabs`, script tabs named by their title or label and
+ * marked `panelSection`, with the section's `action` (the tab's +) and `count`.
+ */
+export function splitPhoneSections(sections = []) {
+  const withComponent = sections.filter((section) => section.component)
+  const glances = withComponent
+    .filter((section) => section.phone === 'glance')
+    .slice(0, GLANCE_ROWS)
+  const tabs = withComponent
+    .filter((section) => !glances.includes(section))
+    .map((section) => ({
+      name: section.title || section.label || section.name,
+      value: section.name,
+      icon: section.icon,
+      component: section.component,
+      action: section.action,
+      count: section.count,
+      panelSection: true,
+      props: { section, ...section.props },
+    }))
+  return { glances, tabs }
+}
+
+function withoutPanelFields(columns, panelFields) {
+  return columns.flatMap((column) => {
+    const fields = (column.fields || []).filter(
+      (field) => !panelFields.has(field?.fieldname),
+    )
+    // a column the panel emptied would leave a gap where it stood
+    if (column.fields?.length && !fields.length) return []
+    return [{ ...column, fields }]
+  })
 }
 
 function getFieldnames(section) {
@@ -106,22 +149,6 @@ export function getFieldAction(field, value, { canEmail = false } = {}) {
     return { icon: 'lucide-arrow-up-right', label: __('Open website'), href }
   }
   return null
-}
-
-/**
- * The Details sheet's sections in runs: consecutive field sections share one
- * `{ sections }` block, and a script's section with a `component` is its own
- * `{ section }` block.
- */
-export function getDetailsBlocks(sections = []) {
-  const blocks = []
-  for (const section of sections) {
-    const last = blocks.at(-1)
-    if (section.component) blocks.push({ key: section.name, section })
-    else if (last?.sections) last.sections.push(section)
-    else blocks.push({ key: section.name, sections: [section] })
-  }
-  return blocks
 }
 
 /**

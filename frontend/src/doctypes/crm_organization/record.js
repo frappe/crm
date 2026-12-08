@@ -1,31 +1,17 @@
-import EnrichFromWebsite from '@/components/EnrichFromWebsite.vue'
+import { EnrichAction, getEnrichCommands } from '@/components/enrichAction'
 import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
 import DealsIcon from '@/components/Icons/DealsIcon.vue'
 import { getAddressFieldProperties } from '@/composables/addressField'
 import { useDocument } from '@/data/document'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { toast } from 'frappe-ui'
-import { h, markRaw, nextTick } from 'vue'
-
-// the header's Enrich button; a finished run reloads the record
-const EnrichAction = markRaw({
-  inheritAttrs: false,
-  props: ['doctype', 'docname', 'doc'],
-  emits: ['reload'],
-  setup:
-    (props, { emit }) =>
-    () =>
-      h(EnrichFromWebsite, {
-        doctype: props.doctype,
-        docname: props.docname,
-        website: props.doc?.website,
-        onDone: () => emit('reload'),
-      }),
-})
+import { markRaw, nextTick } from 'vue'
 
 export class CRMOrganization {
   onRender() {
-    this.header = [{ name: 'enrich', component: EnrichAction }]
+    this.header = [
+      { name: 'enrich', component: EnrichAction, commands: getEnrichCommands },
+    ]
     this.tabs = [
       {
         name: 'Deals',

@@ -14,7 +14,13 @@ import { validateDefinition } from '@/pageScripts/core/validate'
 import { buildControllers } from '@/pageScripts/core/controller'
 
 const generic = new PageSchema(schemaJson, { page: 'generic' })
-const deal = new PageSchema(schemaJson, { page: 'deal' })
+// a page without panelSections, whose tabs take no linkedList
+const narrowJson = structuredClone(schemaJson)
+narrowJson.views.Form.keys.tabs.pages.narrow = {
+  builtin: [],
+  skipProperties: ['linkedList'],
+}
+const narrow = new PageSchema(narrowJson, { page: 'narrow' })
 
 function check(
   definition,
@@ -112,11 +118,11 @@ describe('strictness', () => {
   })
 
   it('reports keys and properties the page does not have', () => {
-    expect(codes(check({ panelSections: {} }, deal))).toEqual([
+    expect(codes(check({ panelSections: {} }, narrow))).toEqual([
       ['not_on_page', 'panelSections'],
     ])
     expect(
-      codes(check({ tabs: { x: { label: 'X', linkedList: {} } } }, deal)),
+      codes(check({ tabs: { x: { label: 'X', linkedList: {} } } }, narrow)),
     ).toEqual([['not_on_page', 'tabs.x.linkedList']])
   })
 
@@ -129,6 +135,27 @@ describe('strictness', () => {
     expect(codes(check({ tabs: { emails: { render: () => null } } }))).toEqual([
       ['not_patchable', 'tabs.emails.render'],
     ])
+  })
+
+  it('passes every check for a value the caller marks unknown', () => {
+    const unknown = Symbol('unknown')
+    const problems = []
+    validateDefinition(
+      {
+        tabs: unknown,
+        header: { a: unknown, b: { label: unknown, run: unknown } },
+        order: unknown,
+      },
+      generic,
+      {
+        report: (p) => problems.push(p),
+        doctype: 'CRM Deal',
+        isUnknown: (value) => value === unknown,
+      },
+    )
+    expect(problems).toEqual([])
+    // without isUnknown the same values are wrong
+    expect(check({ tabs: unknown }).map((p) => p.code)).toEqual(['wrong_shape'])
   })
 })
 

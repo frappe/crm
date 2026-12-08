@@ -27,5 +27,21 @@ export function compilePageScript(source, globals = {}) {
 
 // block comments, and line comments that start a line: enough to find the export
 function withoutComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '')
+  return withoutBlockComments(source).replace(/^[ \t]*\/\/.*$/gm, '')
+}
+
+// one pass, so many unclosed `/*` cannot make it slow; an unclosed `/*` stays
+function withoutBlockComments(source) {
+  let result = ''
+  let start = 0
+  let opening = source.indexOf('/*')
+  while (opening !== -1) {
+    const closing = source.indexOf('*/', opening + 2)
+    // no later `/*` can close either
+    if (closing === -1) break
+    result += source.slice(start, opening)
+    start = closing + 2
+    opening = source.indexOf('/*', start)
+  }
+  return result + source.slice(start)
 }

@@ -13,27 +13,43 @@ A doctype changes its generic list page (`/crm/<slug>`) and generic record page 
 
 A controller gets these helpers on `this`: `call`, `toast`, `createDialog`, `formDialog`, `router`, `socket`, `h`, `throwError`, `getMeta`, and `crm.makePhoneCall` and `crm.openSettings`. A record controller also gets `this.doc`. A list controller also gets `this.list` (the list's last response as `data`, and `reload()`). Record and list controllers also get `this.isPhone`, a read-only ref that is true below 640px, so one script can lay out for both widths.
 
-The settings below are arrays (except `create`). Set them in `onLoad` or `onRender`, or push onto them. A value of the wrong type logs a warning and resets the setting. The setting names are reserved on every controller of that view: a script that keeps its own data in `this.header`, `this.tabOrder` or another setting name gets the setting instead, so rename that member.
+The settings below are arrays (except `timelineRows`, an object, and `create`). Set them in `onLoad` or `onRender`, or push onto them. A value of the wrong type logs a warning and resets the setting. The setting names are reserved on every controller of that view: a script that keeps its own data in `this.header`, `this.tabOrder` or another setting name gets the setting instead, so rename that member.
 
 ## Record page
 
 | Setting | Item | What it does |
 | --- | --- | --- |
-| `header` | `{ label, icon, onClick, group, buttonLabel, items }`, or `{ name, component, props }` | Buttons and menus in the page header. An item with a `component` draws it in the header instead; on a phone, in a row under the record's title. To keep a component off phones, leave it out while `this.isPhone.value` is true. |
+| `header` | `{ label, icon, onClick, group, buttonLabel, items }`, `{ label, icon, onClick, primary: true, disabled, tooltip }`, or `{ name, component, props, commands }` | Buttons and menus in the page header. An item with a `component` draws it in the header instead; on a phone, in a row under the record's title. To keep a component off phones, leave it out while `this.isPhone.value` is true. Give a component `commands` to put its actions in the command palette (see [Command palette](#command-palette)). An item with `primary: true` is the record's main action: a solid button after Save, and on a phone at the end of the row under the title; its `tooltip` shows also while it is `disabled`, and the command palette shows it greyed while it is disabled, with the `tooltip` as the reason. |
 | `statuses` | A status name | The options of the `status` Select in the header, in this order. Only names the field has. |
-| `tabs` | `{ name, label, icon, component, props, condition, value, linkedList }` | Adds a tab, or patches a built-in tab of the same `name` (any case). A `condition` that is false hides it. |
+| `tabs` | `{ name, label, icon, component, props, condition, value, linkedList, action }` | Adds a tab, or patches a built-in tab of the same `name` (any case). A `condition` that is false hides it. `action` is the `+` at the end of the tab bar while the tab is open (see below). |
 | `tabOrder` | A tab name or value | Moves these tabs to the front, in this order. The other tabs keep their order. Unknown names are skipped. |
-| `panelSections` | `{ name, label, component, props, opened, condition, linkedList }` | A `name` of a Side Panel layout section replaces that section with the component, or with the `linkedList`'s records. Any other name adds a section after the layout's sections. A `condition` that is false drops the section of that `name`, `connections` included. |
+| `panelSections` | `{ name, label, title, component, props, opened, condition, linkedList, phone, glance, row, icon, action, count, commands }` | A `name` of a Side Panel layout section replaces that section with the component, or with the `linkedList`'s records. Any other name adds a section after the layout's sections. A `condition` that is false drops the section of that `name`, `connections` and `sla` included. `phone`, `glance` and `row` place it on a phone, where `icon`, `action` and `count` serve its tab (see below). |
 | `panelSectionOrder` | A panel section name | Moves these side panel sections to the front, in this order: a Side Panel layout section's name, a script section's `name`, or `connections`. The other sections keep their order. Unknown names are skipped. |
-| `quickActions` | `{ key, label, icon, condition, run }` | Adds an action to the record's quick actions, after Email and before Comment: the side panel's row and its collapsed strip, and the phone's bar. `icon` is a `lucide-*` class. A `condition` (a value, or a function the page reads again as the record changes) that is false hides it. A click calls `run`. |
+| `quickActions` | `{ key, label, icon, condition, run, component, props }` | Adds an action to the record's quick actions, after Email and before Comment: the side panel's row and its collapsed strip, and the phone's bar. `icon` is a `lucide-*` class. A `condition` (a value, or a function the page reads again as the record changes) that is false hides it. A click calls `run`. A `component` draws the action itself in the side panel's row, such as a button that opens a popover; the collapsed strip, the row's `⋯`, the phone's bar and the command palette still call `run`. |
+| `activityTabs` | `calls`, `tasks` or `notes` | Shows these tabs before the record has such rows, to a user who may add one (Calls while calling is on), with their `+` and the side panel's New task and New note. Set it only when the doctype's controller adds those rows to its timeline (`get_additional_activities`), as CRM Lead and CRM Deal do; without it, the tabs show once the timeline has rows. |
+| `timelineRows` | `{ <type>: component }` or `{ <type>: { row, icon } }` | Draws the timeline's rows of that `type`, in place of CRM's renderer for it (`call`, `note`, `task`, `sla`). `row` gets the props `activity` (the row) and `tab` (the open tab's value), and may emit `changed` to refetch the timeline; `icon`, the gutter icon, gets `activity`. Wrap the components in `markRaw`. A type with no renderer that the timeline does not draw itself shows one line: its author, `data.text` or `data.title`, and its time. |
 
 On a desktop the side panel shows a Connections section (`connections`) above the layout's sections, unless `panelSectionOrder` moves it: one row per doctype that links to the record, with its count, and a muted row for each doctype the user can create linked to it, after the rows with records. It shows 5 rows, then "Show N more", which shows the rest and becomes "Show less". A click on a row shows its 5 newest records, New and View all; the `+` on a row creates one with the link filled in, as a linkedList tab's New does. A doctype that a script's `linkedList` tab or panel section already lists is left out of the section and the Connections tab. The Connections tab shows only when the section does not: on a phone, or when a script turns the section off with `{ name: 'connections', condition: false }`. The section hides when it has no row.
 
+A record whose `sla_status` is set shows an SLA section (`sla`) at the top of the side panel, above Connections, unless `panelSectionOrder` moves it: the time left to respond, or how long the response took, on a time bar, and the communication status with what set it.
+
+On a phone, a panel section with a `component` is a tab named by its `title` or `label`, and the Details sheet shows only fields. A section with `phone: 'glance'` is a row under the record's card instead, at most 2 (the next ones are tabs), in `panelSectionOrder`; SLA is one. Its `glance` component draws the row's content: an icon, a short summary and an end, such as a chevron or a button that stops the click. It gets the same props as `component`; with no `glance`, the row shows the title and a chevron. A tap on the row opens `component` in a sheet headed `title`, else `label`. A `row` component instead draws the whole row and what a tap opens, with the section's `props`, as SLA's row does:
+
+```js
+this.panelSections = [
+  { name: 'next_step', title: __('Next step'), component: NextStep, glance: NextStepRow, phone: 'glance' },
+]
+```
+
+A section that is a tab may set its tab's `icon`, its `action` (`{ label, icon, run }`, the `+` at the end of the tab row) and its `count` (a number, or a computed), as the Deal's Contacts section does.
+
+A tab's `action` is `{ label, icon, run }`, a button that calls `run`, or `{ label, icon, items }`, a `+ label` menu of `{ label, icon, run }` items. Activity's `+ New` menu lists the other tabs' one-button actions. An action with `menuItem` (`{ label, icon, run }`) shows that item in Activity's menu in its place, as the WhatsApp tab's Send template shows WhatsApp message there.
+
 The page shows its tabs once the record controllers' `onLoad` and `onRender` finish, so it opens on the tab `tabOrder` puts first. It waits at most 3 seconds; after that the tabs show and a late `tabOrder` still moves them. Keep slow work in those hooks out of the way of the tabs: start it without `await`.
 
-Field overrides (`setFieldProperty`), field change hooks, `onValidate`, `onSave` and the other record hooks work as on the built-in pages. The record header uploads, changes and removes the doctype's `image_field` with no script.
+Field overrides (`setFieldProperty`), field change hooks, `onValidate`, `onSave` and the other record hooks work as on the built-in pages. The record header uploads, changes and removes the doctype's `image_field` with no script; an `image_field` with `fetch_from`, such as the Deal's organization logo, it only shows.
 
-A tab, panel section or header `component` gets the props `doctype`, `docname`, `doc` and `tab` (or `section`, or `action`), then its own `props`. A header component that changes the record, or what links to it, emits `reload`: the page then reloads the record, its activity, connections and linked lists.
+A tab, panel section, header or quick action `component` gets the props `doctype`, `docname`, `doc` and `tab` (or `section`, or `action`), then its own `props`. It may `inject('writeRecordEmail')`, a function that opens the record's email composer to an address; it is null on a phone when the doctype takes no email. A header component that changes the record, or what links to it, emits `reload`: the page then reloads the record, its activity, connections and linked lists.
 
 A tab with `linkedList: { doctype, fieldname, label, addExisting }` lists the records of `doctype` whose Link field `fieldname` points to this record. With `childDoctype`, it lists the records of `doctype` with a row of that child table whose `fieldname` points to this record, such as a contact's deals through `{ doctype: 'CRM Deal', childDoctype: 'CRM Contacts', fieldname: 'contact' }`; a record with two such rows shows once, and there is no Add existing. It needs no component. The tab shows the count. While it is open, the page header shows New `label` (`label` is one record's name in English, translated by the page; the doctype when not set), which creates a record with the link filled in (plus `defaults`, an object or a function that may be async and returns one, over it; a `childDoctype` link fills only `defaults`): through the `create` of `doctype`'s list controller (see [List page](#list-page)) when it sets one, else through Quick Entry. With `addExisting: true` the button is an Add `label` menu with New and Add existing; Add existing picks a record of `doctype` and sets its `fieldname` to this record, for users who can write `doctype`; a record linked to another one is moved only after the dialog says so. On a phone, the tab's rows read like the list page's phone rows, without the `fieldname` column, and the tab ends in a row in place of the header button: "+ New `label`", "+ Add `label`" (a sheet with New and Add existing), or "Add existing `label`". The list controller loads when the tab opens. The list reads through `crm.api.list_view.get_list_view`, so the user's permissions apply.
 
@@ -57,6 +73,36 @@ class CRMOrganization {
   }
 }
 ```
+
+## Command palette
+
+The command palette (⌘K) lists the actions of the open record page in one group named after the doctype, in the page's order: the status and the header, the quick actions and the image, the people, the side panel sections from top to bottom, the tab actions, Go to tab, and the `⋯` menu. An action that is off shows greyed, with the reason at the end of the row; it does not run.
+
+The page makes most commands from data it has already: the status, workflow actions, Submit, Cancel and Amend, Save (with unsaved changes), the header's buttons, the quick actions, Change image, Assign to, Share, each tab's `action` and `menuItem`, each section's `action`, the New and Add existing of a `linkedList`, Remove from `<record>` for a linked contact, the SLA status, Log a call (for a doctype with `calls` in `activityTabs`), Insert email template, and the `⋯` menu with Edit layout. A script adds nothing for these.
+
+A header or panel section `component` draws its own actions, so the page cannot see them. Give its item `commands`, a function that returns the commands:
+
+```js
+this.panelSections = [
+  {
+    name: 'contacts_section',
+    component: markRaw(DealContactsSection),
+    commands: ({ docname, writeEmail }) => [
+      { label: __('Set primary contact'), icon: 'lucide-star', items: () => this.getContactItems() },
+    ],
+  },
+]
+```
+
+The page lists a section's `commands` before its `action`; a command with the same title as the `action` replaces it, as the Deal's Add contact step does on a desktop. The function gets `{ doctype, docname, doc, isPhone, writeEmail, reload }`. `writeEmail(address)` opens the record's email composer to an address, and is null when the doctype takes no email. `reload()` reloads the record and what links to it.
+
+A command is `{ label, icon, run }`, or `{ label, icon, items }` for a second step: an array of commands, or a function (it may be async) that returns one. `label` shows as is, so translate it with `__()`. `icon` is a `lucide-*` name. `note` shows at the end of the row. `checked` ticks the row; a ticked row comes first in its step. `disabled: true` greys the row, with `note` as the reason. `alwaysShown: true` keeps the row whatever the user types, after the matches, as the Deal's Create new contact. `keywords` helps the search find it. `run` gets the typed text, such as the new contact's name.
+
+A command must call the same functions that the component calls, so it works also while the section is closed, scrolled away, or on a phone where its tab or sheet is not open. The page reads `commands` each time the palette shows, so it can read the component's data (such as a cached resource) at that time. A `commands` function that throws adds no commands, and logs the error.
+
+`commands` is a function, so only a record script (a bundled `record.js` or a class controller row) can set it. A page script (`export default { … }`) cannot.
+
+The generic list page lists its New, the header's buttons, Open in Desk, Switch view, the open view's actions, Save view and Discard (with unsaved changes), Filter list, Sort by, Group by or Kanban columns, Edit columns or Kanban settings, Refresh list, and the toolbar's `⋯` items, in a group named after the list. While rows are selected, the bulk bar's actions, `bulkActions` included, come first in a group of their own ("3 selected").
 
 ## List page
 
@@ -99,6 +145,8 @@ class CRMOrganization {
 | `frontend/src/doctypes/<dt_slug>/form.js` | `record.js` | Renamed; the `CRM Form Script.view` value `Form` stays. |
 | `setupForm` returning `actions`, `statuses` | A class with `header`, `statuses` | Still runs on the generic record page. A class's `statuses` win over it. |
 | `setupList` returning `actions`, `bulk_actions` | A class with `header`, `bulkActions` | Still runs on the generic list page. It may return `bulkActions` too. |
+| `setupForm`'s `updateField(name, value)` | `updateField({ name: value })` | Both set the values and save the record. The old Lead and Deal pages took only a name and a value. |
+| The Lead and Deal pages' `data` tab | `details` | Lead and Deal open on the generic record page, whose Details tab is `details`; a script that names `data` names no tab. |
 
 ## CRM and desk v2
 

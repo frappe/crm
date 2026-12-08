@@ -134,6 +134,19 @@ class TestBooking(IntegrationTestCase):
 		slots = self.slots_on_monday()
 		self.assertEqual(slots, [to_iso(self.at(9, m)) for m in (0, 30, 60, 90, 120, 150)])
 
+	def test_slots_sorted_when_hours_rows_are_not(self):
+		page = self.make_page(
+			[HOSTS[0]],
+			availability=[
+				{"workday": "Monday", "start_time": "14:00:00", "end_time": "15:00:00"},
+				{"workday": "Monday", "start_time": "09:00:00", "end_time": "10:00:00"},
+			],
+		)
+		# a meeting in the afternoon still blocks its slot when the morning row comes last
+		self.add_event(HOSTS[0], self.at(14, 30), self.at(15))
+		slots = self.slots_on_monday(page)
+		self.assertEqual(slots, [to_iso(self.at(9)), to_iso(self.at(9, 30)), to_iso(self.at(14))])
+
 	def test_events_and_buffer_block_slots(self):
 		self.add_event(HOSTS[0], self.at(10), self.at(10, 30))
 		self.assertNotIn(to_iso(self.at(10)), self.slots_on_monday())
@@ -144,6 +157,30 @@ class TestBooking(IntegrationTestCase):
 		for blocked in (self.at(9, 30), self.at(10), self.at(10, 30)):
 			self.assertNotIn(to_iso(blocked), slots)
 		self.assertIn(to_iso(self.at(9)), slots)
+
+	def test_slots_can_step_by_meeting_plus_buffer(self):
+		# 10:00-13:00 with 60-minute meetings and buffer fits two meetings, not one at 11:00
+		page = self.make_page(
+			[HOSTS[0]],
+			duration=60,
+			buffer=60,
+			slot_includes_buffer=1,
+			availability=[{"workday": "Monday", "start_time": "10:00:00", "end_time": "13:00:00"}],
+		)
+		self.assertEqual(self.slots_on_monday(page), [to_iso(self.at(h)) for h in (10, 12)])
+		self.book_as_guest(self.at(10), page=page)
+		self.assertEqual(self.slots_on_monday(page), [to_iso(self.at(12))])
+
+	def test_a_set_interval_wins_over_meeting_plus_buffer(self):
+		page = self.make_page(
+			[HOSTS[0]],
+			duration=60,
+			buffer=60,
+			slot_interval=60,
+			slot_includes_buffer=1,
+			availability=[{"workday": "Monday", "start_time": "10:00:00", "end_time": "13:00:00"}],
+		)
+		self.assertEqual(self.slots_on_monday(page), [to_iso(self.at(h)) for h in (10, 11, 12)])
 
 	def test_weekly_repeating_event_blocks_slots(self):
 		week_before = self.at(11, days=-7)

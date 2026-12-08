@@ -4,7 +4,7 @@
 from unittest.mock import MagicMock, patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from crm.api.exchange_rate import (
 	_fetch_from_exchangerate_api,
@@ -31,7 +31,7 @@ def _mock_settings(provider: str, access_key: str = "") -> MagicMock:
 	return settings
 
 
-class TestFetchFromFrankfurter(FrappeTestCase):
+class TestFetchFromFrankfurter(IntegrationTestCase):
 	@patch("crm.api.exchange_rate.requests.get")
 	def test_returns_rate_on_success(self, mock_get):
 		mock_get.return_value = _make_response(True, {"rates": {"INR": 83.5}})
@@ -68,7 +68,7 @@ class TestFetchFromFrankfurter(FrappeTestCase):
 		self.assertIsNone(rate)
 
 
-class TestFetchFromFawazApi(FrappeTestCase):
+class TestFetchFromFawazApi(IntegrationTestCase):
 	@patch("crm.api.exchange_rate.requests.get")
 	def test_returns_rate_on_success(self, mock_get):
 		mock_get.return_value = _make_response(True, {"usd": {"inr": 83.5}})
@@ -100,7 +100,7 @@ class TestFetchFromFawazApi(FrappeTestCase):
 		self.assertIsNone(rate)
 
 
-class TestFetchFromExchangeRateHost(FrappeTestCase):
+class TestFetchFromExchangeRateHost(IntegrationTestCase):
 	@patch("crm.api.exchange_rate.requests.get")
 	def test_returns_rate_on_success(self, mock_get):
 		mock_get.return_value = _make_response(True, {"result": 83.5})
@@ -126,7 +126,7 @@ class TestFetchFromExchangeRateHost(FrappeTestCase):
 		self.assertIsNone(rate)
 
 
-class TestFetchFromExchangeRateApi(FrappeTestCase):
+class TestFetchFromExchangeRateApi(IntegrationTestCase):
 	@patch("crm.api.exchange_rate.requests.get")
 	def test_returns_rate_on_success(self, mock_get):
 		mock_get.return_value = _make_response(True, {"result": "success", "conversion_rate": 83.5})
@@ -152,7 +152,7 @@ class TestFetchFromExchangeRateApi(FrappeTestCase):
 		self.assertIsNone(rate)
 
 
-class TestGetExchangeRate(FrappeTestCase):
+class TestGetExchangeRate(UnitTestCase):
 	def setUp(self):
 		frappe.cache().delete_value("exchange_rate_USD_INR_latest")
 		frappe.cache().delete_value(f"exchange_rate_USD_INR_{frappe.utils.today()}")

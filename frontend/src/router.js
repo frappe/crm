@@ -56,11 +56,12 @@ const routes = [
     name: 'Leads',
     component: () => import('@/pages/Leads.vue'),
   },
+  // the Lead and Deal record pages are the generic one; the routes keep their names and paths
   {
     path: '/leads/:leadId',
     name: 'Lead',
-    component: () => import(`@/pages/${handleMobileView('Lead')}.vue`),
-    props: true,
+    component: () => import('@/pages/GenericRecord.vue'),
+    props: (route) => ({ doctype: 'CRM Lead', name: route.params.leadId }),
   },
   {
     alias: '/deals',
@@ -71,8 +72,8 @@ const routes = [
   {
     path: '/deals/:dealId',
     name: 'Deal',
-    component: () => import(`@/pages/${handleMobileView('Deal')}.vue`),
-    props: true,
+    component: () => import('@/pages/GenericRecord.vue'),
+    props: (route) => ({ doctype: 'CRM Deal', name: route.params.dealId }),
   },
   {
     alias: '/notes',
@@ -190,10 +191,6 @@ const routes = [
 ]
 
 setPageRoutes(routes)
-
-const handleMobileView = (componentName) => {
-  return isMobileView() ? `Mobile${componentName}` : componentName
-}
 
 async function mobileHomeRoute() {
   const { views, getDefaultView } = viewsStore()
@@ -353,11 +350,6 @@ router.beforeEach(async (to, from, routerNext) => {
     window.location.href = '/login?redirect-to=/crm'
   } else if (to.matched.length === 0) {
     next({ name: 'Invalid Page' })
-  } else if (['Deal', 'Lead'].includes(to.name) && !to.hash) {
-    let storageKey = to.name === 'Deal' ? 'lastDealTab' : 'lastLeadTab'
-    const activeTab = localStorage.getItem(storageKey) || 'activity'
-    const hash = '#' + activeTab
-    next({ ...to, hash })
   } else if (['Generic List', 'Generic Record'].includes(to.name)) {
     next(await getGenericRouteRedirect(to))
   } else if (

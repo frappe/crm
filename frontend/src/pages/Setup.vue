@@ -30,8 +30,9 @@
         </Transition>
       </div>
     </template>
-    <template #footer>
+    <template #footer="{ step }">
       <TelemetryConsent
+        v-if="step.name !== 'connect_email'"
         app-name="crm"
         class="mx-auto w-full max-w-md"
         :label="__('Help improve Frappe CRM by sharing anonymous usage data')"

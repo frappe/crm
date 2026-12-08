@@ -169,7 +169,7 @@ def get_sort_fields(doctype: str) -> list[dict]:
 	fields = [
 		{"label": _(field.label), "value": field.fieldname, "fieldname": field.fieldname}
 		for field in frappe.get_meta(doctype).fields
-		if field.fieldtype not in no_value_fields and field.label and field.fieldname
+		if field.fieldtype not in no_value_fields and field.label and field.fieldname and not field.is_virtual
 	]
 	standard_fields = [
 		{"label": "Name", "fieldname": "name"},
@@ -202,7 +202,11 @@ def get_filter_fields(doctype: str) -> list[dict]:
 
 	fields = []
 	for field in get_standard_filter_fields(doctype) + frappe.get_meta(doctype).as_dict().get("fields", []):
-		if field.get("fieldname") in restricted_fields or field.get("fieldtype") not in FILTER_FIELDTYPES:
+		if (
+			field.get("fieldname") in restricted_fields
+			or field.get("fieldtype") not in FILTER_FIELDTYPES
+			or field.get("is_virtual")
+		):
 			continue
 		field["name"] = field.get("fieldname")
 		field["label"] = _(field.get("label"))
@@ -221,7 +225,7 @@ def get_group_by_fields(doctype: str) -> list[dict]:
 	fields = [
 		{"label": _(field.label), "fieldname": field.fieldname}
 		for field in frappe.get_meta(doctype).fields
-		if field.fieldtype in GROUP_BY_FIELDTYPES and field.label and field.fieldname
+		if field.fieldtype in GROUP_BY_FIELDTYPES and field.label and field.fieldname and not field.is_virtual
 	]
 	standard_fields = [
 		{"label": "Name", "fieldname": "name"},

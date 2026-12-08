@@ -1,5 +1,5 @@
 <template>
-  <div v-if="events.length">
+  <div v-if="events.length" class="pt-4">
     <div
       v-for="(event, i) in events"
       :key="event.name"
@@ -73,7 +73,16 @@
     :title="__('No events yet')"
     :description="__('Meetings and calls you schedule show up here.')"
     :icon="CalendarIcon"
-  />
+  >
+    <template v-if="action" #actions>
+      <Button
+        variant="outline"
+        :label="__(action.label)"
+        iconLeft="lucide-plus"
+        @click="action.run()"
+      />
+    </template>
+  </EmptyState>
 </template>
 <script setup>
 import EmptyState from '@/components/ListViews/EmptyState.vue'
@@ -83,6 +92,7 @@ import { useEvent, showEventModal, activeEvent } from '@/composables/event'
 import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { usersStore } from '@/stores/users'
+import { Button } from 'frappe-ui'
 
 const { getUser } = usersStore()
 
@@ -92,6 +102,8 @@ const ownerOf = (event) =>
 const props = defineProps({
   doctype: { type: String, default: '' },
   docname: { type: String, default: '' },
+  /** The tab's Schedule event, which the empty state offers. */
+  action: { type: Object, default: null },
 })
 
 function showEvent(e = {}) {

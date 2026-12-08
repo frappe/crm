@@ -31,6 +31,11 @@ export function getDoctypeLabel(doctype) {
   return __(getBuiltInPage(doctype)?.list || doctype)
 }
 
+/** One record's name for a doctype in a sentence, such as "Lead" for CRM Lead. */
+export function getDoctypeNoun(doctype) {
+  return __(doctype.replace(/^CRM /, ''))
+}
+
 export const STANDARD_VIEW_TYPES = ['list', 'kanban', 'group_by']
 
 // First path words of CRM's own routes, such as "dashboard". Pages keep these

@@ -23,6 +23,7 @@
   <NoteViewModal v-if="showNoteView" />
   <MentionHoverCard />
   <FieldLayoutDialogContainer />
+  <ComponentDialogs />
   <CommandPalette />
   <FloatingEmailWriter />
 </template>
@@ -30,6 +31,7 @@
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
 import FloatingEmailWriter from '@/components/FloatingEmailWriter.vue'
 import FieldLayoutDialogContainer from '@/components/Modals/FieldLayoutDialogContainer.vue'
+import ComponentDialogs from '@/components/Modals/ComponentDialogs.vue'
 import ChangePasswordModal from '@/components/Modals/ChangePasswordModal.vue'
 import CreateDocumentModal from '@/components/Modals/CreateDocumentModal.vue'
 import QuickEntryModal from '@/components/Modals/QuickEntryModal.vue'

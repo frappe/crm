@@ -1,6 +1,8 @@
 import { createDocument } from '@/composables/document'
+import { landOn } from '@/fieldKit/landing'
 import { isPhone } from '@/composables/phone'
 import router from '@/router'
+import { withHash } from '@/utils/activityHash'
 import { usersStore } from '@/stores/users'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
@@ -58,7 +60,7 @@ export function createRecordHost(
     openUrl: (url) => openUrl(url, report),
     tabs: { activate: context.save ? activateTab : null },
     fields: {
-      focus: focusField,
+      focus: (fieldname) => focusField(context, fieldname),
       setError: (fieldname, message) => errors.set(fieldname, message),
     },
     clearErrors: () => errors.clear(),
@@ -167,10 +169,12 @@ function getProtocol(url) {
 
 function activateTab(name) {
   const route = router.currentRoute.value
-  router.replace({ ...route, hash: `#${name}` })
+  router.replace(withHash(route, `#${name}`))
 }
 
-async function focusField(fieldname) {
+// a form drawing the record lands on the field (its tab, then its cell); else any cell named so
+async function focusField(context, fieldname) {
+  if (await landOn(context, fieldname)) return
   await nextTick()
   const selector = `[data-fieldname="${CSS.escape(fieldname)}"]`
   const control = document.querySelector(

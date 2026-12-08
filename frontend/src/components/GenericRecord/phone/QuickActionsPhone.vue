@@ -13,8 +13,10 @@
   >
     <template #default="{ openFileSelector, uploading, progress }">
       <nav
+        :ref="() => (selectFile = openFileSelector)"
         class="grid shrink-0 auto-cols-fr grid-flow-col border-t border-outline-gray-2 bg-surface-base pb-[env(safe-area-inset-bottom)]"
         :aria-label="__('Quick actions')"
+        data-quick-actions-phone
       >
         <button
           v-for="action in shown"
@@ -77,6 +79,10 @@ const BUTTON_CLASS =
   'flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-ink-gray-7 active:bg-surface-gray-2'
 
 const shown = computed(() => props.actions.slice(0, SHOWN_QUICK_ACTIONS))
+
+// the uploader's file picker, for an Upload from elsewhere on the page
+let selectFile = null
+defineExpose({ attach: () => selectFile?.() })
 
 // the desktop uploader's defaults, and cache
 const uploaderDefaults = useCall({
@@ -147,3 +153,10 @@ async function copyLink() {
   toast.success(__('Link copied'))
 }
 </script>
+
+<style>
+/* the minimized email writer's pill sits above this bar, with the pill's own gap */
+body:has([data-quick-actions-phone]) {
+  --email-pill-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+</style>

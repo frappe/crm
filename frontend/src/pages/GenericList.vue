@@ -78,6 +78,7 @@
     <!-- the controls and skeleton rows draw as soon as the meta loads -->
     <template v-else-if="doctypeMeta">
       <GenericListControls
+        ref="controls"
         v-model:customizing="customizingQuickFilter"
         :view="view"
         :viewType="viewType"
@@ -129,12 +130,14 @@
         :totalCount="totalCount"
         :totalCapped="isTotalCapped"
         :saveBarOpen="isSaveBarOpen"
+        :canCreate="!!permissions.create"
         @loadMore="view.loadMore"
         @pageSize="view.setPageSize"
         @count="countAll"
         @selectionsChanged="(selections) => (selectionCount = selections.size)"
         @columnResize="resizeColumn"
         @applyFilter="({ fieldname, value }) => view.filterBy(fieldname, value)"
+        @create="create"
         @likeDoc="likeDoc"
         @export="openExport"
       >
@@ -211,7 +214,11 @@ import PhoneGenericList from '@/components/ListViews/phone/PhoneGenericList.vue'
 import PhoneListHeader from '@/components/ListViews/phone/PhoneListHeader.vue'
 import ViewModal from '@/components/Modals/ViewModal.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+import { genericListCommands } from '@/components/CommandPalette/genericListCommands'
+import { useFlatFilterOptions } from '@/components/CommandPalette/listCommands'
 import { useGenericListView } from '@/composables/genericListView'
+import { useCommandPaletteContext } from '@/composables/useCommandPalette'
+import { getSortOptions } from '@framework/ui/components/SortBy'
 import { useListCreate, useListScript } from '@/data/listScript'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
 import { isPhone } from '@/composables/phone'
@@ -221,9 +228,14 @@ import { usersStore } from '@/stores/users'
 import {
   getDoctypeFromSlug,
   getDoctypeLabel,
+  getDoctypeNoun,
   getDoctypeRoute,
 } from '@/utils/doctypeRoutes'
-import { getAllowedViews, getGroupedRows } from '@/utils/genericList'
+import {
+  getAllowedViews,
+  getGroupedRows,
+  getSplitFields,
+} from '@/utils/genericList'
 import { getGroupByField } from '@/utils/genericListView'
 import { call, toast, usePageMeta } from 'frappe-ui'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
@@ -434,5 +446,94 @@ const headerOptions = computed(() =>
 function openInDesk() {
   const slug = doctype.toLowerCase().replace(/ /g, '-')
   window.open(`/app/${slug}`, '_blank')
+}
+
+const controls = ref(null)
+// the palette reads and sets the filters as the toolbar does
+const paletteFilters = {
+  getQuick: () => controls.value?.quickFilterFields || [],
+  loadOthers: async () => fields.value,
+  getValue: (field) => {
+    const value = view.filters.value[field.fieldname]
+    return Array.isArray(value) ? String(value[1] ?? '') : value
+  },
+  apply: (field, value) => view.filterBy(field.fieldname, value),
+  isFiltered: () => isFiltered.value,
+  clear: view.clearFilters,
+}
+const flatFilterOptions = useFlatFilterOptions(paletteFilters.getQuick)
+
+useCommandPaletteContext(() =>
+  doctypeMeta.value && !isNotPermitted.value
+    ? genericListCommands(paletteContext())
+    : [],
+)
+
+function paletteContext() {
+  const list = listView.value || phoneList.value
+  return {
+    group: getDoctypeLabel(doctype),
+    doctype,
+    noun: getDoctypeNoun(doctype),
+    plural: getDoctypeLabel(doctype),
+    create: permissions.value.create ? () => create() : null,
+    headerActions: headerActions.value,
+    openInDesk: isAdmin() ? openInDesk : null,
+    viewGroups: menu.viewsDropdownOptions,
+    viewActions: getOpenViewActions(),
+    currentView: menu.currentView.label,
+    unsaved: view.isModified.value
+      ? {
+          canSave: canSaveView.value,
+          save: view.saveView,
+          saveAsNew: createView,
+          discard: view.seed,
+        }
+      : null,
+    filters: paletteFilters,
+    flatFilterOptions: flatFilterOptions.value,
+    sort: {
+      options: getSortOptions(fields.value),
+      current: view.sort.value,
+      set: (sort) => (view.sort.value = sort),
+    },
+    split: viewType === 'list' ? null : getPaletteSplit(),
+    controls: getPaletteControls(),
+    openControl: (name) => controls.value?.openControl(name),
+    moreOptions: controls.value?.moreOptions || [],
+    refresh: view.load,
+    selection: {
+      count: list?.selectionCount || 0,
+      actions: list?.selectionActions || [],
+    },
+  }
+}
+
+// the view menu's actions for the open view, as its crumb's menu lists them
+function getOpenViewActions() {
+  const options = menu.viewsDropdownOptions.flatMap((group) => group.options)
+  const open = options.find((option) => option.selected)
+  return open ? menu.viewActions(open, () => {}) : []
+}
+
+function getPaletteSplit() {
+  const isKanban = viewType === 'kanban'
+  return {
+    title: isKanban ? 'Kanban columns by' : 'Group by',
+    options: getSplitFields(fields.value).map((field) => ({
+      fieldname: field.fieldname,
+      label: __(field.label),
+    })),
+    current: isKanban ? view.settings.columnField : view.settings.groupByField,
+    set: view.setSplitField,
+  }
+}
+
+// a phone draws no toolbar
+function getPaletteControls() {
+  if (!controls.value || customizingQuickFilter.value) return []
+  return viewType === 'kanban'
+    ? [['kanban', 'Kanban settings', 'settings-2']]
+    : [['columns', 'Edit columns', 'columns-3']]
 }
 </script>

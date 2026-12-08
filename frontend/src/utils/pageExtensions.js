@@ -81,6 +81,11 @@ export function toLinkedListTab(tab, component, docname) {
  * after them. An item needs a `name` and a `component`, or a `linkedList`
  * (as a tab's), drawn by `linkedListComponent` for record `docname`. An item
  * whose `condition` is not met drops the section of its name.
+ *
+ * On a phone a section with a `component` is a tab, unless it sets
+ * `phone: 'glance'`: then it is a row under the record's card, drawn by its
+ * `glance` component (with the same props; a button in it stops the click),
+ * and a tap opens `component` in a sheet headed `title` (else `label`).
  */
 export function mergePanelSections(
   sections = [],
@@ -211,7 +216,7 @@ export function runScriptQuickAction(scriptActions = [], key) {
 }
 
 // a script item's `condition`: none, a value or a function; one that throws is off
-function isConditionMet(item) {
+export function isConditionMet(item) {
   if (item.condition == null) return true
   try {
     return isMet(item.condition)
@@ -226,17 +231,22 @@ function isConditionMet(item) {
 
 /**
  * A script's header items as `components`, the items with a `component` the
- * header draws, and `buttons`, the buttons and menus CustomActions takes.
+ * header draws; `primary`, the buttons with `primary: true`, the record's main
+ * action, drawn solid after Save; and `buttons`, the buttons and menus
+ * CustomActions takes.
  */
 export function splitHeaderItems(items = []) {
   const components = []
+  const primary = []
   const buttons = []
   // a script may leave `false` or `null` in its lists, as `cond && action`
   for (const item of items.filter(Boolean)) {
-    if (!item.component) buttons.push(item)
-    else components.push({ ...item, component: rawComponent(item.component) })
+    if (item.component) {
+      components.push({ ...item, component: rawComponent(item.component) })
+    } else if (item.primary) primary.push(item)
+    else buttons.push(item)
   }
-  return { components, buttons }
+  return { components, primary, buttons }
 }
 
 /** The shared List's columns, with the row actions column last when there are any. */

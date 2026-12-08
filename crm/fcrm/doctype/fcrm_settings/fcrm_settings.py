@@ -44,6 +44,7 @@ class FCRMSettings(Document):
 		service_provider: DF.Literal[
 			"frankfurter.app", "fawazahmed-exchange-api", "exchangerate.host", "exchangerate-api"
 		]
+		sla_min_call_seconds: DF.Int
 		update_timestamp_on_new_communication: DF.Check
 	# end: auto-generated types
 

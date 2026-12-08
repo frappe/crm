@@ -5,7 +5,9 @@
     :extensions="extensions"
     :placeholder="placeholder"
     :editable="editable"
-    :upload-function="(file) => uploadFile(file, doctype, modelValue.name)"
+    :upload-function="
+      (file) => uploadEmailImage(file, doctype, modelValue.name)
+    "
   >
     <div class="relative w-full">
       <!-- compact, every field row is one 32px line, 4px apart -->
@@ -281,7 +283,7 @@ import EmailTemplateSelectorModal from '@/components/Modals/EmailTemplateSelecto
 import {
   buildEditorExtensions,
   fullToolbar,
-  uploadFile,
+  uploadEmailImage,
 } from '@/components/editor/config'
 import { Dropdown, FileUploader, call, FormControl } from 'frappe-ui'
 import {

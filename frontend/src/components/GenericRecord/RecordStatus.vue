@@ -4,6 +4,7 @@
     v-model:confirming="confirming"
     :label="phoneStatus.label"
     :theme="phoneStatus.theme"
+    :color="phoneStatus.color"
     :options="phoneOptions"
     :disabled="kind === 'status' && !canSetStatus"
     :loading="running"
@@ -15,9 +16,13 @@
     align="end"
   >
     <Button
-      :label="doc.status ? __(doc.status) : __('Set status')"
+      :label="currentStatus?.label || doc.status || __('Set status')"
       iconRight="lucide-chevron-down"
-    />
+    >
+      <template v-if="currentDot" #prefix>
+        <IndicatorIcon v-bind="currentDot" />
+      </template>
+    </Button>
   </Dropdown>
 
   <template v-else-if="kind === 'docstatus' && part !== 'picker'">
@@ -63,7 +68,9 @@
 
 <script setup>
 import RecordStatusPhone from '@/components/GenericRecord/phone/RecordStatusPhone.vue'
+import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import { isPhone } from '@/composables/phone'
+import { getStatusDotProps, getStatusIcon } from '@/composables/useRecordStatus'
 import { getMeta } from '@/stores/meta'
 import { createDialog } from '@/utils/dialogs'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
@@ -71,7 +78,6 @@ import {
   canSetStatus as getCanSetStatus,
   getAmendedCopy,
   getDocstatusBadge,
-  getStatusKind,
   getWorkflow,
   getWorkflowStateTheme,
 } from '@/utils/recordPage'
@@ -85,8 +91,10 @@ const props = defineProps({
   permissions: { type: Object, required: true },
   isDirty: { type: Boolean, default: false },
   isLocked: { type: Boolean, default: false },
-  // the status options a script offers, in its order; all of them when empty
-  statuses: { type: Array, default: () => [] },
+  /** useRecordStatus's kind: 'workflow', 'docstatus', 'status' or null. */
+  statusKind: { type: String, default: null },
+  /** useRecordStatus's options: `{ value, label, color }`. */
+  statusOptions: { type: Array, default: () => [] },
   /**
    * A desktop header draws it twice: 'picker' (the status picker or the
    * workflow's actions, left of Save) and 'primary' (Submit, Cancel or Amend,
@@ -99,25 +107,24 @@ const emit = defineEmits(['setStatus', 'changed'])
 
 const router = useRouter()
 
-const kind = computed(() => getStatusKind(props.meta))
+const kind = computed(() => props.statusKind)
 const workflow = computed(() => getWorkflow(props.meta))
 const running = ref(false)
 
-const statusField = computed(() =>
-  props.meta.fields.find((field) => field.fieldname === 'status'),
-)
 const canSetStatus = computed(() => getCanSetStatus(props.meta, props.isLocked))
-const statusOptions = computed(() => {
-  const options = (statusField.value?.options || '').split('\n')
-  // a script's status is a name, or { name } as the docs show it
-  const names = props.statuses.map((status) => status?.name ?? status)
-  return (names.length ? names : options)
-    .filter((status) => status && options.includes(status))
-    .map((status) => ({
-      label: __(status),
-      onClick: () => emit('setStatus', status),
-    }))
-})
+const currentStatus = computed(() =>
+  props.statusOptions.find((option) => option.value === props.doc.status),
+)
+const currentDot = computed(() => getStatusDotProps(currentStatus.value?.color))
+const statusOptions = computed(() =>
+  props.statusOptions.map((option) => ({
+    label: option.label,
+    value: option.value,
+    icon: getStatusIcon(option.color),
+    selected: option.value === props.doc.status,
+    onClick: () => emit('setStatus', option.value),
+  })),
+)
 
 // cached, so a record seen before draws its actions at once
 const { doctype, name } = props.doc
@@ -140,25 +147,29 @@ const stateTheme = computed(() =>
   ),
 )
 
-const transitionOptions = computed(() => {
-  const options = (transitions.data || []).map((transition) => ({
+const transitionActions = computed(() => {
+  const actions = (transitions.data || []).map((transition) => ({
     label: __(transition.action),
     icon: 'lucide-arrow-right',
     disabled: props.isDirty,
+    reason: props.isDirty ? __('Save your changes first') : '',
     onClick: () => applyTransition(transition.action),
   }))
   if (props.doc.docstatus === 2 && props.permissions.amend) {
-    options.push({
+    actions.push({
       label: __('Amend'),
       icon: 'lucide-copy-plus',
       onClick: amend,
     })
   }
-  if (!options.length) {
-    options.push({ label: __('No actions for you'), disabled: true })
-  }
-  return options
+  return actions
 })
+
+const transitionOptions = computed(() =>
+  transitionActions.value.length
+    ? transitionActions.value
+    : [{ label: __('No actions for you'), disabled: true }],
+)
 
 // on a phone the status opens one sheet: the status options, or what can be done next
 const phoneStatus = computed(() => {
@@ -167,33 +178,33 @@ const phoneStatus = computed(() => {
     const state = props.doc[workflow.value.workflow_state_field]
     return { label: state || __('No state'), theme: stateTheme.value }
   }
-  return { label: props.doc.status || __('Set status'), theme: 'gray' }
+  return {
+    label: currentStatus.value?.label || props.doc.status || __('Set status'),
+    theme: 'gray',
+    color: currentStatus.value?.color,
+  }
 })
 
 const phoneOptions = computed(() => {
-  if (kind.value === 'status') {
-    return statusOptions.value.map((option) => ({
-      ...option,
-      selected: option.label === __(props.doc.status),
-    }))
-  }
+  if (kind.value === 'status') return statusOptions.value
   if (kind.value === 'workflow') return transitionOptions.value
   return docstatusOptions.value
 })
 
-const docstatusOptions = computed(() => {
+const docstatusActions = computed(() => {
   const { docstatus } = props.doc
   const {
     submit: canSubmit,
     cancel: canCancel,
     amend: canAmend,
   } = props.permissions
-  const options = [
+  return [
     docstatus === 0 &&
       canSubmit && {
-        label: props.isDirty ? __('Save your changes first') : __('Submit'),
+        label: __('Submit'),
         icon: 'lucide-arrow-right',
         disabled: props.isDirty,
+        reason: props.isDirty ? __('Save your changes first') : '',
         onClick: submit,
       },
     docstatus === 1 &&
@@ -210,10 +221,30 @@ const docstatusOptions = computed(() => {
         onClick: amend,
       },
   ].filter(Boolean)
-  return options.length
-    ? options
-    : [{ label: __('No actions for you'), icon: 'lucide-lock', disabled: true }]
 })
+
+const docstatusOptions = computed(() =>
+  docstatusActions.value.length
+    ? docstatusActions.value.map((action) => ({
+        ...action,
+        label: action.reason || action.label,
+      }))
+    : [
+        {
+          label: __('No actions for you'),
+          icon: 'lucide-lock',
+          disabled: true,
+        },
+      ],
+)
+
+/** What can be done next, for the palette: workflow transitions, or Submit, Cancel and Amend. A disabled one has a `reason`. */
+const nextActions = computed(() => {
+  if (kind.value === 'workflow') return transitionActions.value
+  return kind.value === 'docstatus' ? docstatusActions.value : []
+})
+
+defineExpose({ nextActions })
 
 const confirming = ref(null)
 
