@@ -89,15 +89,16 @@ export class SalesRecord {
       },
       {
         key: 'scheduleEvent',
-        // one line in a phone's foot bar
-        label: this.isPhone.value ? 'Schedule' : 'Schedule event',
+        label: 'Schedule event',
+        shortLabel: 'Schedule',
         icon: 'lucide-calendar-plus',
         run: () => this.scheduleEvent(),
       },
     ]
   }
 
-  // its + schedules one, as the Schedule event quick action does
+  // its + schedules one, as the Schedule event quick action does; the palette
+  // shows the two once, as their labels match
   getEventsTab() {
     return {
       name: 'Events',

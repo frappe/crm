@@ -217,8 +217,10 @@ describe('CRM Lead record script', () => {
     const schedule = rendered(record()).quickActions.find(
       (action) => action.key === 'scheduleEvent',
     )
+    // the phone's bar has room for one line
     expect(schedule).toMatchObject({
       label: 'Schedule event',
+      shortLabel: 'Schedule',
       icon: 'lucide-calendar-plus',
     })
     schedule.run()
@@ -226,11 +228,6 @@ describe('CRM Lead record script', () => {
       { name: 'Modals/EventModal.vue' },
       { doctype: 'CRM Lead', docname: 'LEAD-1' },
     )
-
-    const phone = rendered(record({}, { isPhone: true }))
-    expect(
-      phone.quickActions.find((action) => action.key === 'scheduleEvent').label,
-    ).toBe('Schedule')
   })
 
   it('opens on Activity, with Events and WhatsApp tabs', () => {
