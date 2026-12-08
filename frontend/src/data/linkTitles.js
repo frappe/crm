@@ -55,15 +55,6 @@ export function getRecordTitle(doctype, name) {
   return recordTitles[key] || ''
 }
 
-// operators whose value is a record; "like" holds a pattern, "is" holds set / not set
-const RECORD_OPERATORS = [
-  'equals',
-  'not equals',
-  'in',
-  'not in',
-  'descendants of (inclusive)',
-]
-
 /**
  * Fetches the titles of filter conditions' Link values ahead, so a filter control
  * shows them as it opens. Each condition is `{ field, operator, value }`.
@@ -71,7 +62,8 @@ const RECORD_OPERATORS = [
 export function prefetchLinkTitles(conditions) {
   for (const { field, operator, value } of conditions) {
     if (field?.fieldtype !== 'Link' || !field.options) continue
-    if (!RECORD_OPERATORS.includes(operator)) continue
+    // "like" holds text to search for and "is" holds set / not set, not a record
+    if (['like', 'not like', 'is'].includes(operator)) continue
     for (const v of [value].flat()) {
       if (typeof v === 'string' && v && v !== '@me')
         getRecordTitle(field.options, v)
