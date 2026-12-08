@@ -585,25 +585,6 @@ class TestCRMLead(FrappeTestCase):
 		assign_add({"assign_to": ["crm.user2@example.com"], "doctype": "CRM Lead", "name": lead.name})
 		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "lead_owner"), "crm.user2@example.com")
 
-<<<<<<< HEAD
-=======
-	def test_removing_co_assignee_keeps_owner(self):
-		"""Unassigning a user who is not the owner leaves the owner in place"""
-		lead = create_lead(first_name="Coremove", lead_owner="crm.user1@example.com")
-		assign_add({"assign_to": ["crm.user2@example.com"], "doctype": "CRM Lead", "name": lead.name})
-
-		assign_remove("CRM Lead", lead.name, "crm.user2@example.com")
-
-		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "lead_owner"), "crm.user1@example.com")
-
-	def test_negative_currency_fields_rejected(self):
-		"""Test that Currency fields reject negative values"""
-		with self.assertRaises(frappe.NonNegativeError):
-			create_lead(first_name="Negative", email="negative.revenue@example.com", annual_revenue=-100)
-		with self.assertRaises(frappe.NonNegativeError):
-			create_lead(first_name="Negative", products=[{"product_name": "Refund", "qty": 1, "rate": -100}])
-
->>>>>>> cd964f8 (fix: compute Lead and Deal product totals on the server (#3936))
 	def test_unique_email_rejects_duplicates(self):
 		"""A Unique field set via Customize Form is enforced even when the DB index stays non-unique"""
 		email_field = frappe.get_meta("CRM Lead").get_field("email")
