@@ -6,11 +6,20 @@ from frappe.desk.form.assign_to import add as assign_add
 from frappe.desk.form.assign_to import remove as assign_remove
 from frappe.permissions import add_permission, update_permission_property
 
+<<<<<<< HEAD
 from crm.api.doc import (
 	delete_bulk_docs,
 	get_assigned_users,
 	get_linked_docs_of_document,
 	remove_assignments,
+=======
+from crm.api.record import (
+	delete_records,
+	get_assignees,
+	get_linked_records,
+	remove_assignees,
+	update_record,
+>>>>>>> cd964f8 (fix: compute Lead and Deal product totals on the server (#3936))
 )
 from crm.fcrm.doctype.crm_deal.api import get_deal_contacts
 from crm.fcrm.doctype.crm_deal.crm_deal import (
@@ -616,7 +625,40 @@ class TestCRMDeal(FrappeTestCase):
 		self.assertEqual(deal.contacts[0].is_primary, 1)
 
 
+<<<<<<< HEAD
 class TestGetDealContacts(FrappeTestCase):
+=======
+		enriched = create_test_deal(organization=organization.name, organization_logo="/files/enriched.png")
+		self.assertEqual(enriched.organization_logo, "/files/enriched.png")
+
+	def test_patch_gives_deals_their_organizations_logo(self):
+		from crm.patches.v1_0.set_deal_organization_logo import execute
+
+		organization = frappe.get_doc(
+			{"doctype": "CRM Organization", "organization_name": "Patch Logo Org"}
+		).insert()
+		deal = create_test_deal(organization=organization.name)
+		enriched = create_test_deal(organization=organization.name, organization_logo="/files/enriched.png")
+		organization.db_set("organization_logo", "/files/logo.png")
+
+		execute()
+
+		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "organization_logo"), "/files/logo.png")
+		self.assertEqual(
+			frappe.db.get_value("CRM Deal", enriched.name, "organization_logo"), "/files/enriched.png"
+		)
+
+	def test_negative_currency_fields_rejected(self):
+		"""Test that Currency fields reject negative values"""
+		for fieldname in ("annual_revenue", "deal_value", "expected_deal_value"):
+			with self.subTest(fieldname=fieldname), self.assertRaises(frappe.NonNegativeError):
+				create_test_deal(organization=f"Negative {fieldname}", **{fieldname: -100})
+		with self.subTest(fieldname="total"), self.assertRaises(frappe.NonNegativeError):
+			create_test_deal(products=[{"product_name": "Refund", "qty": 1, "rate": -100}])
+
+
+class TestGetDealContacts(IntegrationTestCase):
+>>>>>>> cd964f8 (fix: compute Lead and Deal product totals on the server (#3936))
 	def tearDown(self) -> None:
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
@@ -720,6 +762,74 @@ class TestGetDealContacts(FrappeTestCase):
 
 		remove_assignments("CRM Deal", deal.name, ["crm.user1@example.com"])
 		self.assertNotIn("crm.user1@example.com", get_assigned_users("CRM Deal", deal.name))
+
+
+class TestCRMDealProductTotals(IntegrationTestCase):
+	def tearDown(self) -> None:
+		frappe.db.rollback()
+
+	def test_totals_from_product_rows(self):
+		deal = create_test_deal(
+			products=[
+				{"product_name": "Widget", "qty": 2, "rate": 100},
+				{"product_name": "Gadget", "qty": 1, "rate": 50, "discount_percentage": 10},
+			]
+		)
+
+		widget, gadget = deal.products
+		self.assertEqual((widget.amount, widget.discount_amount, widget.net_amount), (200, 0, 200))
+		self.assertEqual((gadget.amount, gadget.discount_amount, gadget.net_amount), (50, 5, 45))
+		self.assertEqual((deal.total, deal.net_total), (250, 245))
+
+	def test_record_page_save_stores_totals(self):
+		"""update_record refuses read-only total and net_total; the server sets them from the rows."""
+		deal = create_test_deal()
+
+		update_record(
+			"CRM Deal",
+			deal.name,
+			{"products": [{"product_name": "Widget", "qty": 1, "rate": 100}]},
+			str(deal.modified),
+		)
+
+		stored = frappe.db.get_value("CRM Deal", deal.name, ["total", "net_total"], as_dict=True)
+		self.assertEqual((stored.total, stored.net_total), (100, 100))
+
+	def test_full_discount_leaves_net_total_zero(self):
+		deal = create_test_deal(
+			products=[{"product_name": "Widget", "qty": 1, "rate": 100, "discount_percentage": 100}]
+		)
+
+		self.assertEqual((deal.total, deal.net_total), (100, 0))
+
+	def test_removing_products_clears_totals(self):
+		deal = create_test_deal(products=[{"product_name": "Widget", "qty": 1, "rate": 100}])
+
+		deal.products = []
+		deal.save()
+
+		self.assertEqual((deal.total, deal.net_total), (0, 0))
+
+	def test_expected_deal_value_follows_net_total(self):
+		frappe.db.set_single_value("FCRM Settings", "auto_update_expected_deal_value", 1)
+		deal = create_test_deal(
+			expected_deal_value=1,
+			products=[{"product_name": "Widget", "qty": 3, "rate": 100, "discount_percentage": 10}],
+		)
+
+		self.assertEqual(deal.expected_deal_value, 270)
+
+	def test_expected_deal_value_filled_from_products(self):
+		frappe.db.set_single_value("FCRM Settings", "auto_update_expected_deal_value", 1)
+		deal = create_test_deal(products=[{"product_name": "Widget", "qty": 1, "rate": 100}])
+
+		self.assertEqual(deal.expected_deal_value, 100)
+
+	def test_expected_deal_value_kept_without_products(self):
+		frappe.db.set_single_value("FCRM Settings", "auto_update_expected_deal_value", 1)
+		deal = create_test_deal(expected_deal_value=500)
+
+		self.assertEqual(deal.expected_deal_value, 500)
 
 
 def create_test_user_with_role(email, doctype, create=0):
