@@ -413,6 +413,8 @@ scheduler_events = {
 # -------
 
 before_tests = "crm.tests.before_tests"
+# CRM tests still find users by email; Frappe 17 gives new users random IDs
+email_as_user_id_in_tests = True
 
 # Overriding Methods
 # ------------------------------
