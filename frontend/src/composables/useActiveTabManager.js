@@ -3,6 +3,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { parseActivityHash, withHash } from '@/utils/activityHash'
 import { isLayerHash } from '@/utils/layerHash'
 
+// a link from the old Lead and Deal pages names their Details tab `data`
+const OLD_TAB_NAMES = { data: 'details' }
+
 /**
  * The open tab of a record page, kept in the URL hash ("#attachments") so a
  * reload stays on it. With no tab in the hash, `lastTab` (a writable ref the
@@ -12,7 +15,10 @@ import { isLayerHash } from '@/utils/layerHash'
 export function useActiveTabManager(tabs, lastTab) {
   const route = useRoute()
   const router = useRouter()
-  const hashTab = computed(() => parseActivityHash(route.hash).tab)
+  const hashTab = computed(() => {
+    const { tab } = parseActivityHash(route.hash)
+    return hasTab(tab) ? tab : OLD_TAB_NAMES[tab] || tab
+  })
   // a pick shows at once: the router writes the hash a few ticks later
   const pickedTab = ref(null)
   watch(

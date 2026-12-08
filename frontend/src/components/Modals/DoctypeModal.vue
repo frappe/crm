@@ -8,11 +8,8 @@
     :loading="editMode ? document.save.loading : _create.loading"
     @submit="submit"
   >
-    <div v-if="document.actions?.length" class="flex justify-end gap-2">
-      <CustomActions
-        :actions="document.actions"
-        :close="() => (show = false)"
-      />
+    <div v-if="headerItems.length" class="flex justify-end gap-2">
+      <CustomActions :actions="headerItems" :close="() => (show = false)" />
     </div>
     <FieldLayout
       v-if="layout.data"
@@ -50,8 +47,8 @@
           </div>
           <div class="flex flex-1 items-center justify-end gap-1">
             <CustomActions
-              v-if="document.actions?.length"
-              :actions="document.actions"
+              v-if="headerItems.length"
+              :actions="headerItems"
               :close="() => (show = false)"
             />
             <Button
@@ -103,6 +100,7 @@ import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import CustomActions from '@/components/CustomActions.vue'
 import { fieldsToFill } from '@/utils/fieldTransforms'
 import { useDocument } from '@/data/document'
+import { getHeaderItems } from '@/data/scriptSettings'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
@@ -142,6 +140,7 @@ const {
 watch(show, (open) => open || (document.missingRequired = null))
 
 const doc = computed(() => document.doc || {})
+const headerItems = computed(() => getHeaderItems(document))
 
 const layout = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',

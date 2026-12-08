@@ -96,6 +96,7 @@ const documents = {
 
 const { useDocument } = await import('@/data/document')
 const { useListScript } = await import('@/data/listScript')
+const { getHeaderItems } = await import('@/data/scriptSettings')
 
 const DOCTYPE_FOLDER = path.resolve(
   import.meta.dirname,
@@ -312,7 +313,7 @@ describe('standard CRM Form Script rows', () => {
     })
     const deal = await openRecord('CRM Deal', 'D-quote')
     await vi.waitFor(() =>
-      expect(deal.document.actions.map((a) => a.label)).toContain(
+      expect(getHeaderItems(deal.document).map((a) => a.label)).toContain(
         'Create Quotation',
       ),
     )

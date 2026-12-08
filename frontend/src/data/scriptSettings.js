@@ -1,7 +1,7 @@
 // The settings a class controller sets, per CRM Form Script view. Each name maps
 // to the key on the page's context where the page reads it. New names follow
-// desk v2; an old name keeps working, stores where its new name does, and warns
-// once per script. Documented in SCRIPTING.md.
+// desk v2; an old name keeps working and warns once per script. Documented in
+// SCRIPTING.md.
 
 const emptyList = () => []
 const isList = (value) => Array.isArray(value)
@@ -9,7 +9,14 @@ const isObject = (value) =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
 const header = { store: 'actions', initial: emptyList, check: isList }
-const deprecatedActions = { ...header, renamedTo: 'header' }
+// v16 scripts assign their own list to `this.actions`; a store of its own keeps
+// them from replacing the bundled header (a lead's Convert to deal)
+const deprecatedActions = {
+  store: 'legacyActions',
+  initial: emptyList,
+  check: isList,
+  renamedTo: 'header',
+}
 
 const SETTINGS = {
   Form: {
@@ -48,6 +55,11 @@ const SETTINGS = {
 
 // scripts already warned about an old name, per controller class
 const warned = new WeakMap()
+
+/** The header items of a page context: `header`, then the old `actions`. */
+export function getHeaderItems(context) {
+  return [...(context?.actions || []), ...(context?.legacyActions || [])]
+}
 
 /** A function, or a `{ component, props }` dialog the page mounts. */
 export function isCreateFlow(value) {
