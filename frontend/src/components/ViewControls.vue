@@ -42,14 +42,6 @@
             :hideLabel="isMobileView"
             @update="updateGroupBy"
           />
-          <GroupSummaryButton
-            v-if="canGroup"
-            :modelValue="groupSummary"
-            :doctype="doctype"
-            :exclude="options.groupByExclude"
-            hideLabel
-            @update:modelValue="updateGroupSummary"
-          />
           <Filter
             v-model="list"
             :doctype="doctype"
@@ -57,7 +49,7 @@
             @update="updateFilter"
           />
           <SortBy
-            v-if="route.params.viewType !== 'kanban' && !groupSummary"
+            v-if="route.params.viewType !== 'kanban'"
             v-model="list"
             :doctype="doctype"
             :hideLabel="isMobileView"
@@ -76,6 +68,22 @@
             :hideLabel="isMobileView"
             @update="(isDefault) => updateColumns(isDefault)"
           />
+          <DropdownSheet
+            v-if="canGroup"
+            :title="__('Options')"
+            :options="[
+              {
+                group: '',
+                hideLabel: true,
+                options: [breakdownOption],
+              },
+            ]"
+          >
+            <Button
+              icon="lucide-more-horizontal"
+              :aria-label="__('More Options')"
+            />
+          </DropdownSheet>
         </div>
       </div>
       <div
@@ -202,22 +210,14 @@
           :doctype="doctype"
           @update="updateGroupBy"
         />
-        <GroupSummaryButton
-          v-if="canGroup"
-          :modelValue="groupSummary"
-          :doctype="doctype"
-          :exclude="options.groupByExclude"
-          @update:modelValue="updateGroupSummary"
-        />
         <Filter
           v-model="list"
           :doctype="doctype"
           :default_filters="defaultFilters"
           @update="updateFilter"
         />
-        <!-- a grouped list sorts from its column headers instead -->
         <SortBy
-          v-if="route.params.viewType !== 'kanban' && !groupSummary"
+          v-if="route.params.viewType !== 'kanban'"
           v-model="list"
           :doctype="doctype"
           @update="updateSort"
@@ -242,6 +242,7 @@
               group: __('Options'),
               hideLabel: true,
               options: [
+                { ...breakdownOption, condition: () => canGroup },
                 {
                   label: __('Import'),
                   icon: () => h(ImportIcon, { class: 'h-4 w-4' }),
@@ -333,7 +334,7 @@
         ]"
         :placeholder="__('Excel')"
       />
-      <div v-if="!groupSummary" class="mt-3">
+      <div class="mt-3">
         <FormControl
           v-model="export_all"
           type="checkbox"
@@ -342,6 +343,18 @@
       </div>
     </template>
   </Dialog>
+  <GroupSummaryDialog
+    v-if="canGroup"
+    :doctype="doctype"
+    :settings="groupSummary"
+    :filters="currentFilters"
+    :filterCount="listFilterCount"
+    :canClearFilters="paletteFilters.isFiltered()"
+    :exclude="options.groupByExclude"
+    @update:settings="updateGroupSummary"
+    @filter="(f) => updateFilter({ ...getListParams().filters, ...f })"
+    @clearFilters="paletteFilters.clear"
+  />
   <LostReasonModal
     v-if="showKanbanLostReasonModal"
     v-model="showKanbanLostReasonModal"
@@ -356,11 +369,11 @@ import ListIcon from '@/components/Icons/ListIcon.vue'
 import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
 import GroupByIcon from '@/components/Icons/GroupByIcon.vue'
 import QuickFilterField from '@/components/QuickFilterField.vue'
-import {
-  GroupBy as GroupSummaryButton,
-  parseGroupBy,
-  serializeGroupBy,
-} from '@framework/ui/components/GroupBy'
+import GroupSummaryDialog from '@/components/GroupSummaryDialog.vue'
+import DropdownSheet from '@/components/DropdownSheet.vue'
+import { getBreakdownOption } from '@/utils/groupSummary'
+import { openBreakdown } from '@/composables/breakdown'
+import { parseGroupBy } from '@framework/ui/components/GroupBy'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import DuplicateIcon from '@/components/Icons/DuplicateIcon.vue'
 import CheckIcon from '@/components/Icons/CheckIcon.vue'
@@ -699,7 +712,14 @@ listResource = createResource({
 
 list.value = listResource
 
-// one summary row per group, like desk's report view; stored on the list params
+// the Breakdown dialog's grouping, saved with the view; the list itself is never grouped
+const breakdownOption = getBreakdownOption(openBreakdown)
+// filters the user sees on the list (its own and a linked record's), not the page's fixed ones
+const listFilterCount = computed(
+  () =>
+    Object.keys(currentFilters.value).filter((key) => !(key in props.filters))
+      .length,
+)
 const groupSummary = computed(() =>
   canGroup.value ? listResource.params?.view?.group_by_settings || null : null,
 )
@@ -814,26 +834,11 @@ const currentFilters = computed(() =>
 async function exportRows() {
   let filters = JSON.stringify(currentFilters.value)
 
-  // a grouped list exports what it shows: one row per group, every group
-  window.location.href = groupSummary.value
-    ? groupedExportUrl(filters)
-    : listExportUrl(filters)
+  window.location.href = listExportUrl(filters)
 
   showExportDialog.value = false
   export_all.value = false
   export_type.value = 'Excel'
-}
-
-function groupedExportUrl(filters) {
-  const grouped = serializeGroupBy(groupSummary.value)
-  return (
-    `/api/method/frappe.desk.reportview.export_query?file_format_type=${export_type.value}` +
-    `&title=${encodeURIComponent(props.doctype)}&doctype=${encodeURIComponent(props.doctype)}` +
-    `&fields=${encodeURIComponent(JSON.stringify(grouped.fields))}` +
-    `&filters=${encodeURIComponent(filters)}` +
-    `&group_by=${encodeURIComponent(grouped.group_by)}` +
-    `&order_by=${encodeURIComponent(grouped.order_by || '')}&view=Report`
-  )
 }
 
 function listExportUrl(filters) {
@@ -1759,9 +1764,7 @@ function likeDoc({ name, liked }) {
 }
 
 defineExpose({
-  groupSummary,
   currentFilters,
-  updateGroupSummary,
   applyFilter,
   applyLikeFilter,
   likeDoc,

@@ -32,6 +32,7 @@
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import { getHeaderActionGroups } from '@/utils/pageExtensions'
+import { getBreakdownOption } from '@/utils/groupSummary'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -50,7 +51,7 @@ const props = defineProps({
   permissions: { type: Object, default: () => ({}) },
 })
 
-const emit = defineEmits(['create', 'select', 'export'])
+const emit = defineEmits(['create', 'select', 'export', 'breakdown'])
 
 const router = useRouter()
 
@@ -63,6 +64,9 @@ const options = computed(() => {
       icon: 'lucide-square-check',
       onClick: () => emit('select'),
     })
+  }
+  if (props.viewType === 'list') {
+    list.push(getBreakdownOption(() => emit('breakdown')))
   }
   if (hasRows && props.permissions.export) {
     list.push({
