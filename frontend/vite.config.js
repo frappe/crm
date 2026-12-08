@@ -74,6 +74,30 @@ export default defineConfig(() => {
             '../../frappe/ui/island',
           ),
         },
+        // Flow's chat, compiled from frappe's source as @framework/ui is: the Chat page
+        // imports it, so it shares CRM's Vue, router and frappe-ui
+        {
+          find: '@framework/flow',
+          replacement: path.resolve(
+            import.meta.dirname,
+            '../../frappe/flow/frontend/src',
+          ),
+        },
+        {
+          find: '@flow/ui-core',
+          replacement: path.resolve(
+            import.meta.dirname,
+            '../../frappe/flow/harness/ui/core/src',
+          ),
+        },
+        // Flow imports frappe-ui components by path, which frappe-ui's `exports` hides
+        {
+          find: 'frappe-ui/src',
+          replacement: path.resolve(
+            import.meta.dirname,
+            'node_modules/frappe-ui/src',
+          ),
+        },
         // point at the package src dir (not index.ts) so subpath imports like
         // `@whatsapp/ui/components/Messages` resolve to a real file
         { find: '@whatsapp/ui', replacement: whatsappUISource() },
@@ -139,6 +163,11 @@ export default defineConfig(() => {
         'marked',
         // the kit's Text Editor read view highlights code blocks with it (lazy)
         'lowlight',
+        // Flow's chat: a bench build never installs apps/frappe/flow/node_modules
+        '@codemirror/lang-python',
+        '@lobehub/icons-static-svg',
+        'highlight.js',
+        'socket.io-client',
       ],
     },
     optimizeDeps: {

@@ -12,6 +12,7 @@ import {
   setPageRoutes,
 } from '@/utils/doctypeRoutes'
 import { withLayerHash } from '@/utils/layerHash'
+import { hasFlowLauncher } from '@/utils/flowLauncher'
 
 let setupChecked = false
 
@@ -150,6 +151,13 @@ const routes = [
     name: 'DataImport',
     component: () => import('@/pages/DataImport.vue'),
     meta: { viewKey: 'data-import' },
+  },
+  // one page across chats, so Flow's chat stays mounted when the chat changes
+  {
+    path: '/chat/:session?',
+    name: 'Chat',
+    component: () => import('@/pages/Chat.vue'),
+    meta: { viewKey: 'chat' },
   },
   {
     // Pages win their words; a doctype whose slug is one also opens under
@@ -348,6 +356,8 @@ router.beforeEach(async (to, from, routerNext) => {
     else next()
   } else if (!isLoggedIn) {
     window.location.href = '/login?redirect-to=/crm'
+  } else if (to.name === 'Chat' && !hasFlowLauncher()) {
+    next({ name: 'Home' })
   } else if (to.matched.length === 0) {
     next({ name: 'Invalid Page' })
   } else if (['Generic List', 'Generic Record'].includes(to.name)) {
