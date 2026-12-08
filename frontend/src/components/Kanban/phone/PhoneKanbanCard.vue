@@ -18,7 +18,7 @@
         </div>
         <GenericCell
           v-if="statusColumn && record[statusColumn.key]"
-          class="shrink-0"
+          class="max-w-[45%] shrink-0"
           :column="statusColumn"
           :record="record"
           :options="cellOptions"
