@@ -3,8 +3,6 @@ import {
   SWITCHES_SETTING,
   getSwitchFilters,
   getSwitchOptions,
-  getSwitchTags,
-  getTagFields,
   getValidSwitches,
 } from '@/utils/listSwitches'
 import { call, toast } from 'frappe-ui'
@@ -25,8 +23,6 @@ export function useListSwitches(doctype) {
   )
   const saved = computed(() => userSettings[doctype]?.[SWITCHES_SETTING] || {})
   const filters = computed(() => getSwitchFilters(switches.value, saved.value))
-  const tags = computed(() => getSwitchTags(switches.value, saved.value))
-  const tagFields = computed(() => getTagFields(tags.value))
   const options = computed(() =>
     getSwitchOptions(switches.value, saved.value, set),
   )
@@ -51,8 +47,6 @@ export function useListSwitches(doctype) {
   return {
     use: (context) => (script.value = context),
     filters,
-    tags,
-    tagFields,
     options,
   }
 }
