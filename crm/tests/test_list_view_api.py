@@ -249,7 +249,11 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 
 	def test_kanban_drops_columns_of_removed_statuses(self):
 		status = frappe.get_all("CRM Deal Status", pluck="name", limit=1)[0]
-		kanban_columns = [{"name": status}, {"name": "Removed Status"}, {"name": "Removed Too", "delete": True}]
+		kanban_columns = [
+			{"name": status},
+			{"name": "Removed Status"},
+			{"name": "Removed Too", "delete": True},
+		]
 
 		old = get_data(
 			"CRM Deal", "kanban", column_field="status", kanban_columns=frappe.as_json(kanban_columns)
