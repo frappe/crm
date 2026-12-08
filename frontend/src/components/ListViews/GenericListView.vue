@@ -93,7 +93,7 @@
         <span
           v-if="column.fieldname === '_liked_by'"
           role="button"
-          class="flex w-7 cursor-pointer items-center justify-center"
+          class="flex w-8 cursor-pointer items-center justify-center"
           :aria-label="__('Liked by me')"
           :aria-pressed="likeFiltered"
           :title="__('Liked by me')"
