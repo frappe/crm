@@ -18,6 +18,16 @@ def get_list(doctype, **kwargs):
 	return apply_controller_get_list(doctype, query).run(as_dict=True)
 
 
+def get_list_query(doctype, **kwargs):
+	"""The permission-checked frappe.get_list query, passed through the controller's get_list(query) hook.
+
+	For building on the query, such as grouping its records; virtual doctypes have no query.
+	"""
+	if is_virtual_doctype(doctype):
+		frappe.throw(_("{0} is a virtual DocType: it has no query to group").format(_(doctype)))
+	return apply_controller_get_list(doctype, frappe.get_list(doctype, run=False, **kwargs))
+
+
 def has_get_list_hook(doctype):
 	return (
 		is_frappe_version("16", above=True)
