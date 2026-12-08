@@ -246,7 +246,8 @@ const deletedColumns = computed(() => {
   return _columns
     ?.filter((col) => col['delete'])
     .map((col) => {
-      return { label: col.name, value: col.name }
+      const label = props.options.getColumnLabel?.(col.name) ?? col.name
+      return { label, value: col.name }
     })
 })
 

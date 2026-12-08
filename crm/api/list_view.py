@@ -113,9 +113,10 @@ def get_kanban_view(
 ) -> dict:
 	"""Return the kanban columns of a doctype, each with a page of records.
 
-	Returns {columns, total, link_titles, permissions, view}, with link_titles and
-	permissions as get_list_view returns them. Each record carries _email_count,
-	_comment_count, _task_count and _note_count.
+	Returns {columns, hidden_columns, total, link_titles, permissions, view}, with link_titles
+	and permissions as get_list_view returns them. Each record carries _email_count,
+	_comment_count, _task_count and _note_count. hidden_columns names the columns shown
+	only under Add Column: those the view hid, and on a User field the users with no records.
 
 	Arguments left out come from the saved view, then the doctype's defaults.
 	With no Select field to use, columns is empty and column_field is None.
@@ -150,6 +151,7 @@ def get_kanban_view(
 		"columns": [
 			get_lean_kanban_column(column) for column in query.columns if not column["column"].get("delete")
 		],
+		"hidden_columns": [column["name"] for column in query.kanban_columns if column.get("delete")],
 		"total": query.total,
 		"link_titles": get_link_titles(doctype, query.link_values),
 		"permissions": get_list_permissions(doctype),
