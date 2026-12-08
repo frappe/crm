@@ -24,6 +24,27 @@ def load_crm_user_test_records():
 				doc.insert(ignore_permissions=True, ignore_if_duplicate=True)
 
 
+def make_default_outgoing_email_account(name, email_id):
+	"""Add a default outgoing Email Account unless the site has one.
+
+	Mark it default after the insert, by name. Inserting a default account updates every other
+	Email Account row, and with snapshot isolation (MariaDB 11.8 default) that update fails with
+	error 1020 when a background job commits to an Email Account row in the meantime."""
+	if frappe.db.exists("Email Account", {"default_outgoing": 1}):
+		return
+	account = frappe.get_doc(
+		{
+			"doctype": "Email Account",
+			"email_account_name": name,
+			"email_id": email_id,
+			"enable_outgoing": 1,
+			"no_smtp_authentication": 1,
+			"smtp_server": "localhost",
+		}
+	).insert(ignore_permissions=True)
+	frappe.db.set_value("Email Account", account.name, "default_outgoing", 1)
+
+
 def requires_whatsapp(test):
 	"""Skip a test case or a test on a site without the optional whatsapp app."""
 	if isinstance(test, type):
