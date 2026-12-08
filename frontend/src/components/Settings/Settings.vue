@@ -30,6 +30,7 @@
                 :label="__(item.label)"
                 :data-page="item.key"
                 :active="activeTab?.key == item.key"
+                :autofocus="activeTab?.key == item.key"
                 class="w-full"
                 :class="
                   activeTab?.key != item.key && 'hover:!bg-surface-gray-3'
