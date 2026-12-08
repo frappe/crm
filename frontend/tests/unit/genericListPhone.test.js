@@ -91,6 +91,34 @@ describe('phone row values', () => {
     expect(getStatusTheme('Open')).toBe('blue')
     expect(getStatusTheme('Something else')).toBe('gray')
   })
+
+  it('reads an SLA status as its clock’s words', () => {
+    const meta = {
+      fields: [{ fieldname: 'sla_status' }, { fieldname: 'response_by' }],
+    }
+    const sla = { key: 'sla_status', type: 'Select' }
+    const met = {
+      sla_status: 'Fulfilled',
+      sla_creation: '2026-12-07 09:00:00',
+      response_by: '2026-12-07 11:00:00',
+      first_responded_on: '2026-12-07 09:25:00',
+      first_response_time: 1500,
+    }
+    expect(getPhoneLine(met, [sla], { meta })).toBe('Met in 25m')
+    // a status with no deadline keeps its word
+    expect(getPhoneLine({ sla_status: 'Failed' }, [sla], { meta })).toBe(
+      'Failed',
+    )
+  })
+
+  it('keeps a coloured Link status’s colour', () => {
+    const options = { statusColors: { Converted: 'green' } }
+    expect(getPhoneStatus(record, leadColumns[2], options)).toEqual({
+      label: 'Converted',
+      theme: 'gray',
+      color: 'green',
+    })
+  })
 })
 
 function fail() {

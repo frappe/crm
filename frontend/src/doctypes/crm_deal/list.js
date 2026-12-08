@@ -1,4 +1,5 @@
 import DealModal from '@/components/Modals/DealModal.vue'
+import { WEBSITE_COLUMN } from '@/doctypes/listColumns'
 import { statusesStore } from '@/stores/statuses'
 import { markRaw } from 'vue'
 
@@ -11,6 +12,7 @@ export class CRMDeal {
   }
 
   onRender() {
+    this.columns = [WEBSITE_COLUMN]
     this.create = { component: markRaw(DealModal) }
   }
 }

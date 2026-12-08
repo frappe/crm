@@ -1,4 +1,5 @@
 import LeadModal from '@/components/Modals/LeadModal.vue'
+import { WEBSITE_COLUMN } from '@/doctypes/listColumns'
 import { statusesStore } from '@/stores/statuses'
 import { markRaw } from 'vue'
 
@@ -10,6 +11,7 @@ export class CRMLead {
   }
 
   onRender() {
+    this.columns = [WEBSITE_COLUMN]
     this.create = { component: markRaw(LeadModal) }
   }
 }

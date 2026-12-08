@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   getSlaClock,
   getClockStart,
+  getSlaFields,
+  getSlaTimeText,
   formatShortDuration,
+  hasSla,
 } from '@/utils/slaClock'
 
 const at = (time) => new Date(`2026-12-07T${time}:00`)
@@ -146,5 +149,37 @@ describe('formatShortDuration', () => {
     expect(formatShortDuration(110)).toBe('1h 50m')
     expect(formatShortDuration(120)).toBe('2h')
     expect(formatShortDuration(60 * 26 + 5)).toBe('1d 2h')
+  })
+})
+
+describe('getSlaTimeText', () => {
+  it('says what is left, how late, or how fast it was met', () => {
+    expect(getSlaTimeText({ state: 'waiting', minutes: 110 })).toBe(
+      '1h 50m left',
+    )
+    expect(getSlaTimeText({ state: 'overdue', minutes: 20 })).toBe('20m late')
+    expect(getSlaTimeText({ state: 'late', minutes: 20 })).toBe('20m late')
+    expect(getSlaTimeText({ state: 'met', minutes: 25 })).toBe('Met in 25m')
+  })
+})
+
+describe('SLA fields of a doctype', () => {
+  const field = (fieldname) => ({ fieldname })
+
+  it('needs sla_status and response_by', () => {
+    expect(hasSla({ fields: [field('sla_status')] })).toBe(false)
+    expect(hasSla(null)).toBe(false)
+    const meta = {
+      fields: ['sla_status', 'response_by', 'first_responded_on', 'title'].map(
+        field,
+      ),
+    }
+    expect(hasSla(meta)).toBe(true)
+    expect(getSlaFields(meta)).toEqual([
+      'sla_status',
+      'response_by',
+      'first_responded_on',
+    ])
+    expect(getSlaFields({ fields: [field('title')] })).toEqual([])
   })
 })

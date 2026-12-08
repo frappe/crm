@@ -3,6 +3,7 @@
 
 import { postDownload } from '@/utils'
 import { getTitleKey } from '@/utils/genericList'
+import { getSlaFields } from '@/utils/slaClock'
 import { parseGroupBy } from '@framework/ui/components/GroupBy'
 
 const RESERVED_QUERY_KEYS = ['view']
@@ -196,12 +197,14 @@ export function getGroupByField(records = [], field) {
   return { fieldname: field.fieldname, label: field.label, options: values }
 }
 
-/** The fields cells need beyond the columns: title, image and docstatus. */
+/** The fields cells need beyond the columns: title, image, docstatus and the SLA clock's. */
 export function getExtraFields(meta) {
   if (!meta) return []
   const titleKey = getTitleKey(meta)
   const fields = [titleKey !== 'name' && titleKey, meta.image_field]
   if (meta.is_submittable) fields.push('docstatus')
+  // the SLA cell draws its clock from these
+  fields.push(...getSlaFields(meta))
   return fields.filter(Boolean)
 }
 

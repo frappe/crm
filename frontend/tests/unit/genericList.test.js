@@ -156,6 +156,65 @@ describe('generic list cells', () => {
     expect(cell(column, { status: 'Open' }, options).kind).toBe('text')
   })
 
+  it('draws a Link status with coloured statuses as a dot and its label', () => {
+    const options = { statusColors: { Open: 'red', New: '#ff0000' } }
+    const column = { key: 'status', type: 'Link', options: 'Lead Status' }
+    expect(cell(column, { status: 'Open' }, options)).toMatchObject({
+      kind: 'statusDot',
+      color: 'red',
+      label: 'Open',
+      value: 'Open',
+    })
+    // a status with no colour still draws its dot, in the text colour
+    expect(cell(column, { status: 'Lost' }, options)).toMatchObject({
+      kind: 'statusDot',
+      color: null,
+    })
+    expect(cell(column, { status: '' }, options).kind).toBe('text')
+  })
+
+  it("draws a doctype's SLA fields as the record page does", () => {
+    const slaMeta = {
+      fields: [
+        { fieldname: 'sla_status', fieldtype: 'Select' },
+        { fieldname: 'response_by', fieldtype: 'Datetime' },
+      ],
+    }
+    const record = {
+      sla_status: 'Fulfilled',
+      response_by: '2026-12-07 11:00:00',
+      first_response_time: 5400,
+      first_responded_on: '2026-12-07 10:30:00',
+    }
+    const draw = (key, type, options = { meta: slaMeta }) =>
+      cell({ key, type }, record, options)
+    expect(draw('sla_status', 'Select').kind).toBe('sla')
+    expect(draw('response_by', 'Datetime').kind).toBe('timestamp')
+    expect(draw('first_responded_on', 'Datetime').kind).toBe('timestamp')
+    expect(draw('first_response_time', 'Duration')).toMatchObject({
+      label: '1h 30m',
+      tooltip: expect.stringContaining('2026'),
+    })
+    expect(cell({ key: 'sla_status' }, {}, { meta: slaMeta }).kind).toBe('text')
+    // without the SLA fields they are plain fields
+    expect(draw('sla_status', 'Select', { meta }).kind).toBe('text')
+    expect(draw('response_by', 'Datetime', { meta }).kind).toBe('text')
+  })
+
+  it('draws a User link with its avatar and a URL as its host', () => {
+    const titles = { 'User::ann@x.com': 'Ann Lee' }
+    const user = { key: 'owner_user', type: 'Link', options: 'User' }
+    expect(
+      cell(user, { owner_user: 'ann@x.com' }, { linkTitles: titles }),
+    ).toMatchObject({ kind: 'user', label: 'Ann Lee', value: 'ann@x.com' })
+    expect(cell(user, { owner_user: '' }).kind).toBe('text')
+    const url = { key: 'site', type: 'Data', options: 'URL' }
+    expect(cell(url, { site: 'https://www.acme.com/' })).toMatchObject({
+      kind: 'url',
+      label: 'acme.com/',
+    })
+  })
+
   it('draws assignees, tags and the comment count', () => {
     const assign = cell(
       { key: '_assign', type: 'Text' },

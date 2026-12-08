@@ -81,3 +81,40 @@ describe('GenericCell Email and Phone values', () => {
     unmount()
   })
 })
+
+describe('GenericCell status and website', () => {
+  it('draws a coloured Link status as a dot and its label', () => {
+    const column = { key: 'status', type: 'Link', options: 'Lead Status' }
+    const record = { name: 'L-1', status: 'Open' }
+    const root = document.createElement('div')
+    const app = createApp({
+      render: () =>
+        h(GenericCell, {
+          column,
+          record,
+          options: { statusColors: { Open: 'red' } },
+        }),
+    })
+    app.mount(root)
+    expect(root.textContent.trim()).toBe('Open')
+    expect(root.querySelector('svg').getAttribute('class')).toContain(
+      'text-red-600',
+    )
+    app.unmount()
+  })
+
+  it('opens a website from its host, not the row', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const { root, opened, unmount } = render(
+      { key: 'site', type: 'Data', options: 'URL' },
+      { name: 'O-1', site: 'https://www.acme.com' },
+    )
+    const label = root.querySelector('button')
+    expect(label.textContent.trim()).toBe('acme.com')
+    label.click()
+    expect(opened).toEqual([])
+    expect(open).toHaveBeenCalled()
+    open.mockRestore()
+    unmount()
+  })
+})

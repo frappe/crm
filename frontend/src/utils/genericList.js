@@ -1,4 +1,9 @@
-import { formatDate, formatDuration } from '@/utils'
+import { formatDate, formatDuration, website } from '@/utils'
+import {
+  SLA_RESPONSE_TIMES,
+  SLA_TIMESTAMP_KEYS,
+  hasSla,
+} from '@/utils/slaClock'
 import { getListStatusTheme, getStatusMeta } from '@/utils/statusTheme'
 import { isEmailField, isPhoneField } from '@framework/ui/components/Fields'
 
@@ -30,6 +35,10 @@ export function getCell(column, record, options = {}) {
   const { linkTitles = {}, meta = null, formatters = {} } = options
   const value = record[column.key]
   const cell = { kind: 'text', value, label: value ?? '' }
+  const statusCell = getStatusColorCell(column, value, options)
+  if (statusCell) return { ...cell, ...statusCell }
+  const slaCell = hasSla(meta) && getSlaCell(column, record)
+  if (slaCell) return { ...cell, ...slaCell }
 
   if (column.key === getTitleKey(meta)) {
     const image = meta?.image_field ? record[meta.image_field] : null
@@ -83,13 +92,43 @@ function getMetaCell(column, record, meta) {
   return kind ? { kind, field } : null
 }
 
+/**
+ * A Link status whose doctype gives each status a colour (`statusColors`,
+ * value to colour) draws as the record page does: a dot and the label.
+ */
+function getStatusColorCell(column, value, { statusColors, linkTitles }) {
+  if (column.key !== 'status' || !statusColors || !value) return null
+  return {
+    kind: 'statusDot',
+    color: statusColors[value] || null,
+    label: getLinkTitle(column.options, value, linkTitles),
+  }
+}
+
+/** A doctype's SLA fields: the clock's words, its times as time ago, a response time with when it was given. */
+function getSlaCell(column, record) {
+  const value = record[column.key]
+  if (column.key === 'sla_status') return value ? { kind: 'sla' } : null
+  if (SLA_TIMESTAMP_KEYS.includes(column.key)) return { kind: 'timestamp' }
+  const givenAt = SLA_RESPONSE_TIMES[column.key]
+  if (!givenAt || value == null || value === '') return null
+  return {
+    label: formatDuration(value),
+    tooltip: record[givenAt] ? formatDate(record[givenAt]) : '',
+  }
+}
+
 function getTypedCell(column, value, linkTitles) {
   switch (column.type) {
     case 'Link':
       return {
-        kind: 'text',
+        kind: column.options === 'User' && value ? 'user' : 'text',
         label: getLinkTitle(column.options, value, linkTitles),
       }
+    case 'Data':
+      return column.options === 'URL' && value
+        ? { kind: 'url', label: website(value) }
+        : {}
     case 'Check':
       return { kind: 'check' }
     case 'Rating':

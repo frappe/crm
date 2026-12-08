@@ -234,6 +234,7 @@ import { genericListCommands } from '@/components/CommandPalette/genericListComm
 import { useFlatFilterOptions } from '@/components/CommandPalette/listCommands'
 import { useGenericListView } from '@/composables/genericListView'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
+import { useStatusColors } from '@/composables/useRecordStatus'
 import { getSortOptions } from '@framework/ui/components/SortBy'
 import { useListCreate, useListScript } from '@/data/listScript'
 import { getHeaderItems } from '@/data/scriptSettings'
@@ -362,9 +363,13 @@ const isSaveBarOpen = computed(
   () => view.isModified.value && !selectionCount.value,
 )
 
+// a Link status with coloured statuses draws as the record page's status
+const statusColors = useStatusColors(doctypeMeta)
+
 const cellOptions = computed(() => ({
   linkTitles: response.value.link_titles || {},
   meta: doctypeMeta.value,
+  statusColors: statusColors.value,
   formatters: {
     Currency: meta.getFormattedCurrency,
     Float: meta.getFormattedFloat,

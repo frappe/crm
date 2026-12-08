@@ -26,7 +26,14 @@
       :theme="status.theme"
       variant="subtle"
       class="max-w-full"
-    />
+    >
+      <template v-if="status.color" #prefix>
+        <IndicatorIcon
+          class="-mx-1 shrink-0"
+          v-bind="getStatusDotProps(status.color)"
+        />
+      </template>
+    </Badge>
     <span v-if="time" class="whitespace-nowrap text-xs text-ink-gray-5">
       {{ time }}
     </span>
@@ -34,6 +41,8 @@
 </template>
 
 <script setup>
+import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+import { getStatusDotProps } from '@/composables/useRecordStatus'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import {
   getFormattedText,
