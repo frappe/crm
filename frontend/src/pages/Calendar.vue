@@ -256,7 +256,7 @@ const peopleOptions = computed(() => [
     items: (people.data || []).map((name) => ({
       label: getUser(name).full_name,
       value: name,
-      email: getUser(name).email,
+      description: getUser(name).email,
     })),
   },
 ])
