@@ -247,6 +247,7 @@ import { usePageFilter } from '@/composables/pageFilter'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
 import { useStatusColors } from '@/composables/useRecordStatus'
 import { getSortOptions } from '@framework/ui/components/SortBy'
+import { onListCreateRequest } from '@/composables/listCreateRequest'
 import { useListCreate, useListScript } from '@/data/listScript'
 import { getHeaderItems } from '@/data/scriptSettings'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
@@ -504,6 +505,9 @@ const { create, dialog: createDialog } = useListCreate(
     if (doc?.name) router.push(getDoctypeRoute(doctype, doc.name))
   },
 )
+
+// the palette's "Create lead" opens this page, then its create
+onListCreateRequest(doctype, () => create())
 
 // the phone header keeps it in its ⋯ menu
 const headerOptions = computed(() =>
