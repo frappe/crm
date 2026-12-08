@@ -253,7 +253,7 @@ def drop_missing_columns(
 	if not field or not names:
 		return kanban_columns
 	if field.fieldtype == "Link":
-		existing = get_existing_link_values(doctype, field.options, column_field, names)
+		existing = get_existing_link_values(doctype, field.options, names)
 	elif field.fieldtype == "Select":
 		existing = set((field.options or "").split("\n"))
 	else:
@@ -261,16 +261,17 @@ def drop_missing_columns(
 	return [column for column in kanban_columns if not column.get("name") or column.get("name") in existing]
 
 
-def get_existing_link_values(doctype: str, linked_doctype: str, fieldname: str, names: list[str]) -> set[str]:
-	"""The names that still exist, checked with the same access rules as get_link_column_names."""
+def get_existing_link_values(doctype: str, linked_doctype: str, names: list[str]) -> set[str]:
+	"""The names that still exist, checked with the same access rules as get_link_column_names.
+
+	A user who can't read `linked_doctype` keeps every name: they learn nothing about its
+	records, and Reload Columns can't drop a column from a view other users share.
+	"""
 	if has_hand_built_page(doctype):
 		return set(frappe.get_all(linked_doctype, filters={"name": ["in", names]}, pluck="name"))
 	if frappe.has_permission(linked_doctype, "select"):
 		return set(frappe.get_list(linked_doctype, filters={"name": ["in", names]}, pluck="name"))
-	values = list_hooks.get_list(
-		doctype, fields=[fieldname], filters={fieldname: ["in", names]}, group_by=fieldname
-	)
-	return {value[fieldname] for value in values}
+	return set(names)
 
 
 def get_link_column_names(doctype, linked_doctype, fieldname):
