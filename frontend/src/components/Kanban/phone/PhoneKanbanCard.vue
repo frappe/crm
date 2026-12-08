@@ -34,6 +34,7 @@
       :doctype="doctype"
       :meta="meta"
       :route="route"
+      :counts="counts"
       :activityTabs="activityTabs"
       :title="title"
       @created="emit('created')"
@@ -81,8 +82,12 @@ const props = defineProps({
   moveOptions: { type: Array, default: () => [] },
   // kanban.js's columns: { fieldname, format, component }
   scriptColumns: { type: Array, default: () => [] },
+  // the activity counts to show, from its kanban.js; null shows the default ones
+  counts: { type: Array, default: null },
   // the record page's tabs the doctype's timeline holds, from its kanban.js
   activityTabs: { type: Array, default: () => [] },
+  // the field the board splits by: a card on a status board has no status dot
+  columnField: { type: String, default: null },
 })
 
 // a note or task was added from "+"
@@ -102,6 +107,10 @@ const line = computed(() =>
 const meta = computed(() => props.cellOptions.meta)
 // the record page's status dot, for a Link status with colours
 const statusColumn = computed(() =>
-  getCardStatusColumn(meta.value, props.cellOptions.statusColors),
+  getCardStatusColumn(
+    meta.value,
+    props.cellOptions.statusColors,
+    props.columnField,
+  ),
 )
 </script>

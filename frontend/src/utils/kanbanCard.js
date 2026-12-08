@@ -1,3 +1,4 @@
+import { colors } from '@/utils'
 import { getExtraFields } from '@/utils/genericListView'
 import { hasEmail } from '@/utils/recordPage'
 import { getStatusField } from '@/utils/recordStatus'
@@ -34,23 +35,41 @@ export function getCardColumn(fields = [], fieldname) {
   return { key: fieldname, type: field.fieldtype, options: field.options }
 }
 
-/** The column of a card's status dot: a Link status whose statuses have colours, else null. */
-export function getCardStatusColumn(meta, statusColors) {
+/**
+ * The column of a card's status dot: a Link status whose statuses have
+ * colours, else null. None on a board split by the status: its column says it.
+ */
+export function getCardStatusColumn(meta, statusColors, columnField = null) {
   const field = getStatusField(meta)
-  if (!field || !statusColors) return null
+  if (!field || !statusColors || field.fieldname === columnField) return null
   return getCardColumn(meta.fields, field.fieldname)
 }
 
 /**
- * The activity counts a card shows, as the record page's tabs: emails for a
- * doctype that takes email, notes and tasks when its `activityTabs` holds them.
+ * The statuses' colours by name on a board split by a coloured Link status,
+ * for its column dots; else null.
  */
-export function getCardCountTabs(meta, activityTabs = []) {
-  return [
-    hasEmail(meta) && 'emails',
-    activityTabs.includes('notes') && 'notes',
-    activityTabs.includes('tasks') && 'tasks',
-  ].filter(Boolean)
+export function getColumnStatusColors(meta, statusColors, columnField) {
+  const isStatus = getStatusField(meta)?.fieldname === columnField
+  return isStatus && statusColors ? statusColors : null
+}
+
+/**
+ * A column's dot colour: the one the user picked, else its status's colour,
+ * else one of CRM's colours in turn by the column's `index`.
+ */
+export function getColumnDotColor(column, index, statusColors = null) {
+  return (
+    column.color || statusColors?.[column.name] || colors[index % colors.length]
+  )
+}
+
+/**
+ * The activity counts a card shows, in order: its kanban.js `counts`, else
+ * emails for a doctype that takes email, and comments.
+ */
+export function getCardCountTabs(meta, counts = null) {
+  return counts ?? [hasEmail(meta) && 'emails', 'comments'].filter(Boolean)
 }
 
 /** A card's counts by tab, from the `_<activity>_count` fields get_kanban_view adds. */

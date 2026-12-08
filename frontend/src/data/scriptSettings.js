@@ -8,6 +8,9 @@ const isList = (value) => Array.isArray(value)
 const isObject = (value) =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
+/** The activity counts a kanban.js `counts` can name. */
+export const KANBAN_COUNTS = ['emails', 'comments', 'notes', 'tasks']
+
 const header = { store: 'actions', initial: emptyList, check: isList }
 // v16 scripts assign their own list to `this.actions`; a store of its own keeps
 // them from replacing the bundled header (a lead's Convert to deal)
@@ -53,6 +56,13 @@ const SETTINGS = {
   },
   Kanban: {
     columns: { store: 'columns', initial: emptyList, check: isList },
+    // the activity counts a card shows, in order; null shows the default ones
+    counts: {
+      store: 'counts',
+      initial: () => null,
+      check: isList,
+      known: KANBAN_COUNTS,
+    },
     // the record page's tabs the timeline holds; a card counts and adds to them
     activityTabs: { store: 'activityTabs', initial: emptyList, check: isList },
   },
@@ -116,7 +126,20 @@ function setSetting(instance, name, setting, value) {
     context[setting.store] = setting.initial()
     return
   }
-  context[setting.store] = value
+  context[setting.store] = setting.known
+    ? dropUnknown(name, setting, value)
+    : value
+}
+
+function dropUnknown(name, setting, value) {
+  const unknown = value.filter((item) => !setting.known.includes(item))
+  if (unknown.length) {
+    console.warn(
+      `CRM Script: "${name}" has unknown names; they were dropped.`,
+      unknown,
+    )
+  }
+  return value.filter((item) => setting.known.includes(item))
 }
 
 function warnRenamed(FormClass, name, setting) {

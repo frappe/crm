@@ -17,7 +17,7 @@
           :class="tabClass(stage, index)"
           @click="goTo(index)"
         >
-          <IndicatorIcon :class="dotClass(stage, index)" />
+          <IndicatorIcon v-bind="getDotProps(stage, index)" />
           {{ labelOf(stage) }}
           <span
             class="text-sm tabular-nums"
@@ -61,7 +61,9 @@
             :cellOptions="cellOptions"
             :moveOptions="moveOptions(record, stage)"
             :scriptColumns="script.columns"
+            :counts="script.counts"
             :activityTabs="script.activityTabs"
+            :columnField="kanban.column_field"
             @created="view.load()"
           />
         </div>
@@ -108,10 +110,11 @@ import PhoneKanbanCard from '@/components/Kanban/phone/PhoneKanbanCard.vue'
 import { useCardDrag } from '@/components/Kanban/phone/useCardDrag'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
 import { useKanbanScript } from '@/data/listScript'
-import { colors, parseColor } from '@/utils'
+import { getStatusDotProps } from '@/composables/useRecordStatus'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getLinkTitle } from '@/utils/genericList'
 import { moveKanbanCard } from '@/utils/genericListPhone'
+import { getColumnDotColor, getColumnStatusColors } from '@/utils/kanbanCard'
 import { computed, nextTick, ref, triggerRef } from 'vue'
 
 const props = defineProps({
@@ -187,8 +190,14 @@ function tabClass(stage, index) {
   ]
 }
 
-function dotClass(stage, index) {
-  return parseColor(stage.column.color || colors[index % colors.length])
+// shown only: a colour is saved only when the user picks one
+function getDotProps(stage, index) {
+  const statusColors = getColumnStatusColors(
+    props.cellOptions.meta,
+    props.cellOptions.statusColors,
+    kanban.value.column_field,
+  )
+  return getStatusDotProps(getColumnDotColor(stage.column, index, statusColors))
 }
 
 function onSwipe() {

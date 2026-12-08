@@ -28,6 +28,7 @@
         :doctype="doctype"
         :meta="cellOptions.meta"
         :route="getDoctypeRoute(doctype, record.name)"
+        :counts="script.counts"
         :activityTabs="script.activityTabs"
         @created="view.load()"
       />
@@ -45,7 +46,12 @@ import { useKanbanScript } from '@/data/listScript'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getLinkTitle } from '@/utils/genericList'
 import { getColumnOverride } from '@/utils/pageExtensions'
-import { getCardColumn, getCardStatusColumn } from '@/utils/kanbanCard'
+import {
+  getCardColumn,
+  getCardStatusColumn,
+  getColumnDotColor,
+  getColumnStatusColors,
+} from '@/utils/kanbanCard'
 import { computed, h } from 'vue'
 
 // A generic doctype's Kanban: CRM's KanbanView with the view's columns and
@@ -69,11 +75,27 @@ const options = {
   onNewClick: (column) =>
     emit('create', { [settings.columnField]: column.column.name }),
   getColumnLabel: (name) => getColumnLabel(name),
+  // shown only: a colour is saved only when the user picks one
+  getColumnColor: (column, index) =>
+    getColumnDotColor(column, index, columnStatusColors.value),
 }
+
+// a board split by a coloured status: its column dots default to those colours
+const columnStatusColors = computed(() =>
+  getColumnStatusColors(
+    props.cellOptions.meta,
+    props.cellOptions.statusColors,
+    settings.columnField,
+  ),
+)
 
 // the record page's status dot, for a Link status with colours
 const statusColumn = computed(() =>
-  getCardStatusColumn(props.cellOptions.meta, props.cellOptions.statusColors),
+  getCardStatusColumn(
+    props.cellOptions.meta,
+    props.cellOptions.statusColors,
+    settings.columnField,
+  ),
 )
 
 // a card field as the list's cell, or as kanban.js's columns draw it

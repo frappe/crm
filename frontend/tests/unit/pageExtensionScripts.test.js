@@ -195,6 +195,7 @@ describe('kanban controller', () => {
     const context = useKanbanScript('CRM Lead', list)
     await context.ready
     expect(context.columns.map((c) => c.fieldname)).toEqual(['website'])
+    expect(context.counts).toEqual(['emails', 'comments', 'notes', 'tasks'])
     expect(context.activityTabs).toEqual(['calls', 'tasks', 'notes'])
   })
 
@@ -202,6 +203,7 @@ describe('kanban controller', () => {
     const context = useKanbanScript(DOCTYPE, list)
     await context.ready
     expect(context.columns).toEqual([])
+    expect(context.counts).toBeNull()
     expect(context.activityTabs).toEqual([])
     const activityTabs = context.activityTabs
     expect(getCardActions({ activityTabs, can, phone: '1' })).toEqual([])
@@ -210,6 +212,7 @@ describe('kanban controller', () => {
   it('keeps activityTabs a Kanban setting, checked as a list', () => {
     expect(Object.keys(getSettingStores('Kanban'))).toEqual([
       'columns',
+      'counts',
       'activityTabs',
     ])
     expect(getSettingStores('List')).not.toHaveProperty('activityTabs')
@@ -222,6 +225,18 @@ describe('kanban controller', () => {
     expect(card.activityTabs).toEqual([])
     card.activityTabs = ['notes']
     expect(card.activityTabs).toEqual(['notes'])
+    warn.mockRestore()
+  })
+
+  it('drops the counts it does not know, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    class Card {}
+    defineSettings(Card, 'Kanban')
+    const card = new Card()
+    card._originalDocumentContext = { counts: null }
+    card.counts = ['notes', 'likes', 'emails']
+    expect(card.counts).toEqual(['notes', 'emails'])
+    expect(warn.mock.calls[0][0]).toContain('"counts" has unknown names')
     warn.mockRestore()
   })
 })

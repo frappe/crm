@@ -144,14 +144,16 @@ A doctype's kanban cards read `frontend/src/doctypes/<dt_slug>/kanban.js` (or `k
 | Setting | Item | What it does |
 | --- | --- | --- |
 | `columns` | `{ fieldname, format(value, row), component }` | Changes how a card field draws, as the List page's `columns` change a cell. |
-| `activityTabs` | `'calls'`, `'tasks'`, `'notes'` | The record page's tabs the doctype's timeline holds, as the record script's `activityTabs`. A card counts its notes and tasks, and its `+` adds a note, a task, or a call (with calling on and a phone number on the card). |
+| `counts` | `'emails'`, `'comments'`, `'notes'`, `'tasks'` | The activity counts at the foot of a card, in this order. An unknown name is dropped with a warning. Without it, a card counts its emails (for a doctype that takes email) and its comments. |
+| `activityTabs` | `'calls'`, `'tasks'`, `'notes'` | The record page's tabs the doctype's timeline holds, as the record script's `activityTabs`. A card's `+` adds a note, a task, or a call (with calling on and a phone number on the card). |
 
-With no `kanban.js`, a card draws every field with the list's generic cells, counts only its emails (for a doctype that takes email) and has no `+`.
+With no `kanban.js`, a card draws every field with the list's generic cells, counts its emails and comments, and has no `+`. A card shows the record page's status dot, except on a board split by that status; there each column's dot takes the status's colour until the user picks one.
 
 ```js
 class CRMLead {
   onRender() {
     this.columns = [WEBSITE_COLUMN]
+    this.counts = ['emails', 'comments', 'notes', 'tasks']
     this.activityTabs = ['calls', 'tasks', 'notes']
   }
 }

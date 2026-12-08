@@ -46,6 +46,8 @@ const props = defineProps({
   doctype: { type: String, required: true },
   meta: { type: Object, default: null },
   route: { type: Object, required: true },
+  // the activity counts to show, from its kanban.js; null shows the default ones
+  counts: { type: Array, default: null },
   // the record page's tabs the doctype's timeline holds, from its kanban.js
   activityTabs: { type: Array, default: () => [] },
   // the card's title, for the phone sheet's title
@@ -55,9 +57,7 @@ const props = defineProps({
 // a note or task was added; the board reloads its counts
 const emit = defineEmits(['created'])
 
-const countTabs = computed(() =>
-  getCardCountTabs(props.meta, props.activityTabs),
-)
+const countTabs = computed(() => getCardCountTabs(props.meta, props.counts))
 
 const phone = computed(() => getRecordPhone(props.record, props.meta))
 

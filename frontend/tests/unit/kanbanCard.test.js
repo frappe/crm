@@ -4,6 +4,8 @@ import {
   getCardColumn,
   getCardCountTabs,
   getCardStatusColumn,
+  getColumnDotColor,
+  getColumnStatusColors,
   getKanbanExtraFields,
   getRecordPhone,
 } from '@/utils/kanbanCard'
@@ -29,26 +31,30 @@ const plainMeta = {
 const actionKeys = (options) => getCardActions(options).map((a) => a.key)
 
 describe('kanban card counts', () => {
-  it('counts emails for a doctype that takes email, and the timeline tabs it holds', () => {
-    expect(getCardCountTabs(leadMeta, ALL_TABS)).toEqual([
-      'emails',
-      'notes',
-      'tasks',
-    ])
+  it('counts emails and comments by default for a doctype that takes email', () => {
+    expect(getCardCountTabs(leadMeta)).toEqual(['emails', 'comments'])
   })
 
-  it('counts nothing for a doctype with no email and no activity tabs', () => {
-    expect(getCardCountTabs(plainMeta, [])).toEqual([])
+  it('counts only comments by default for a doctype with no email', () => {
+    expect(getCardCountTabs(plainMeta)).toEqual(['comments'])
   })
 
-  it('counts only emails when the list script sets no activity tabs', () => {
-    expect(getCardCountTabs(leadMeta)).toEqual(['emails'])
+  it("counts what kanban.js's counts name, in its order", () => {
+    const counts = ['tasks', 'emails', 'notes']
+    expect(getCardCountTabs(leadMeta, counts)).toEqual(counts)
+    expect(getCardCountTabs(leadMeta, [])).toEqual([])
   })
 
   it('reads the counts get_kanban_view adds', () => {
-    const record = { _email_count: 2, _note_count: 1, _task_count: 0 }
-    expect(getActivityCounts(record)).toMatchObject({
+    const record = {
+      _email_count: 2,
+      _comment_count: 3,
+      _note_count: 1,
+      _task_count: 0,
+    }
+    expect(getActivityCounts(record)).toEqual({
       emails: 2,
+      comments: 3,
       notes: 1,
       tasks: 0,
     })
@@ -89,6 +95,30 @@ describe('kanban card "+" actions', () => {
   })
 })
 
+describe('kanban column dots', () => {
+  const statusColors = { New: 'gray', Qualified: '#22c55e' }
+
+  it("default to the status's colour on a board split by a coloured status", () => {
+    const colors = getColumnStatusColors(leadMeta, statusColors, 'status')
+    expect(getColumnDotColor({ name: 'Qualified' }, 3, colors)).toBe('#22c55e')
+  })
+
+  it('keep the colour the user picked', () => {
+    const colors = getColumnStatusColors(leadMeta, statusColors, 'status')
+    expect(getColumnDotColor({ name: 'New', color: 'red' }, 0, colors)).toBe(
+      'red',
+    )
+  })
+
+  it("take CRM's colours in turn on any other board", () => {
+    expect(getColumnStatusColors(leadMeta, statusColors, 'lead_owner')).toBe(
+      null,
+    )
+    expect(getColumnStatusColors(leadMeta, null, 'status')).toBe(null)
+    expect(getColumnDotColor({ name: 'a@x.com' }, 1, null)).toBe('blue')
+  })
+})
+
 describe('kanban card fields', () => {
   it('fetches the status and every phone besides the list extra fields', () => {
     expect(getKanbanExtraFields(leadMeta)).toEqual([
@@ -117,6 +147,14 @@ describe('kanban card fields', () => {
     })
     expect(getCardStatusColumn(leadMeta, null)).toBeNull()
     expect(getCardStatusColumn(plainMeta, { New: 'gray' })).toBeNull()
+  })
+
+  it('draws no status dot on a board split by the status', () => {
+    const colors = { New: 'gray' }
+    expect(getCardStatusColumn(leadMeta, colors, 'status')).toBeNull()
+    expect(getCardStatusColumn(leadMeta, colors, 'lead_owner').key).toBe(
+      'status',
+    )
   })
 
   it('types a card cell from its field, and keeps an unknown one by key', () => {
