@@ -18,9 +18,9 @@ const IGNORED = new Set([
  */
 export function createPage(host, schema, report) {
   const state = reactive({})
-  const reads = new Set(schema.json.page.reads)
+  const reads = new Set(schema.pageSpec.reads)
   const groups = schema.commandGroups
-  const commands = new Set(schema.json.page.commands)
+  const commands = new Set(schema.pageSpec.commands)
 
   const target = {}
   return new Proxy(target, {
@@ -31,6 +31,13 @@ export function createPage(host, schema, report) {
       if (groups[name]) return getGroup(host[name], name, groups[name], report)
       if (commands.has(name))
         return getCommand(host[name], `page.${name}`, report)
+      // another view's read or command does nothing here, as a null host command
+      if (schema.isOtherViewCommand(name)) {
+        const group = schema.json.page.groups[name]
+        return group
+          ? getGroup({}, name, group, report)
+          : getCommand(null, `page.${name}`, report)
+      }
       report({
         path: `page.${name}`,
         code: 'unknown_command',

@@ -54,7 +54,7 @@ function checkScript(request) {
   })
   checkStoredSettings(value, request.knownNames.fields, reportAtPath)
   const access = new AccessChecker({
-    schema: request.schema,
+    page: schema.pageSpec,
     doctype: request.doctype,
     docFields: request.docFields,
     tables: request.tables,

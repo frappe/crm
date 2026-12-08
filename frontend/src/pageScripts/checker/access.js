@@ -17,7 +17,7 @@ const VALUE_PATH = Symbol('value path')
  */
 export class AccessChecker {
   constructor({
-    schema,
+    page,
     doctype,
     docFields,
     tables,
@@ -26,7 +26,7 @@ export class AccessChecker {
     valueFunctions,
     report,
   }) {
-    this.page = schema.page
+    this.page = page
     this.doctype = doctype
     this.docFields = new Set(docFields)
     this.tables = new Set(tables)

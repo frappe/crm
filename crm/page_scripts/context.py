@@ -78,6 +78,10 @@ class ContextWriter:
 		if key["shape"] == "order":
 			lists = [list_name for list_name, pages in key["lists"].items() if self.schema.page in pages]
 			return {"lists": lists, "note": note}
+		if key["shape"] == "value":
+			return {"type": describe_type(key), "note": note}
+		if key["shape"] == "object":
+			return {"kind": key["kind"], "note": note}
 		if name == "fields":
 			return {"kind": "field", "names": key["note"], "tables": self.get_tables()}
 		return {**self.describe_items(name, key, on_page), **({"note": note} if note else {})}
@@ -119,7 +123,7 @@ class ContextWriter:
 		return described
 
 	def describe_page(self) -> dict:
-		page = self.schema.json["page"]
+		page = self.schema.page_spec
 		signatures = page["signatures"]
 		reads = {name: signatures.get(name, "read") for name in page["reads"]}
 		return {**reads, **{name: signatures.get(name, "()") for name in page["commands"]}}

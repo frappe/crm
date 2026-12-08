@@ -58,10 +58,28 @@ function validateKey(context, key, value) {
     )
     return
   }
-  const shape = schema.getKey(key).shape
-  if (shape === 'list') return validateList(context, key, value)
-  if (shape === 'order') return validateOrder(context, key, value)
-  validateItems(context, key, schema.getKey(key).kind, value)
+  const spec = schema.getKey(key)
+  if (spec.shape === 'list') return validateList(context, key, value)
+  if (spec.shape === 'order') return validateOrder(context, key, value)
+  if (spec.shape === 'object') return validateObject(context, key, value)
+  if (spec.shape === 'value') return validateValue(context, key, value)
+  validateItems(context, key, spec.kind, value)
+}
+
+// one object of the key's kind, such as emptyState
+function validateObject(context, key, value) {
+  if (context.isUnknown(value) || value == null) return
+  if (!isPlainObject(value)) {
+    problem(context, key, 'wrong_shape', `'${key}' must be an object`)
+    return
+  }
+  validateProperties(context, key, context.schema.getKey(key).kind, key, value)
+}
+
+function validateValue(context, key, value) {
+  const spec = context.schema.getKey(key)
+  if (context.isUnknown(value) || hasType(spec, value)) return
+  problem(context, key, 'wrong_type', `'${key}' must be ${describeType(spec)}`)
 }
 
 function validateItems(context, path, kindName, items) {
@@ -173,8 +191,18 @@ function validateProperties(context, key, kindName, itemPath, item) {
 }
 
 function validateList(context, key, value) {
-  if (Array.isArray(value) || typeof value === 'function') return
-  problem(context, key, 'wrong_shape', `'${key}' must be a list of names`)
+  if (typeof value === 'function') return
+  if (!Array.isArray(value)) {
+    problem(context, key, 'wrong_shape', `'${key}' must be a list of names`)
+    return
+  }
+  const names = context.schema.getKey(key).names
+  if (!names) return
+  for (const name of value) {
+    if (names.includes(name) || context.isUnknown(name)) continue
+    const message = `Unknown ${key} name '${name}'`
+    problem(context, key, 'unknown_item', message, names)
+  }
 }
 
 function validateOrder(context, key, value) {

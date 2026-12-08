@@ -23,12 +23,36 @@ export class PageSchema {
     return Object.keys(this.viewSpec.handlers)
   }
 
+  /**
+   * What `page` has in this view: `reads` and `commands`, the shared
+   * `signatures`, and the `groups` this view has a command of.
+   */
+  get pageSpec() {
+    const { reads = [], commands = [] } = this.viewSpec.page || {}
+    const groups = Object.fromEntries(
+      Object.entries(this.json.page.groups).filter(([group, names]) =>
+        names.some((name) => commands.includes(`${group}.${name}`)),
+      ),
+    )
+    return { ...this.json.page, reads, commands, groups }
+  }
+
   get commands() {
-    return [...this.json.page.reads, ...this.json.page.commands]
+    const { reads, commands } = this.pageSpec
+    return [...reads, ...commands]
   }
 
   get commandGroups() {
-    return this.json.page.groups
+    return this.pageSpec.groups
+  }
+
+  /** Whether `page.<name>` is a read or command of another view, such as `doc` on a list. */
+  isOtherViewCommand(name) {
+    return Object.values(this.json.views).some(({ page }) =>
+      [...(page?.reads || []), ...(page?.commands || [])].some(
+        (command) => command.split('.')[0] === name,
+      ),
+    )
   }
 
   getKey(name) {
