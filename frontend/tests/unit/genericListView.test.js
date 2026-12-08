@@ -115,8 +115,15 @@ describe('generic list view state', () => {
       titleField: null,
       cardFields: null,
       kanbanColumns: [{ name: 'Small' }],
+      groupBySettings: null,
     })
     expect(getSavedViewState(null)).toEqual({})
+  })
+
+  it('reads the Breakdown setup a view saved', () => {
+    const grouping = { fields: ['kind'], aggregates: [{ function: 'count' }] }
+    const saved = { group_by_settings: JSON.stringify(grouping) }
+    expect(getSavedViewState(saved).groupBySettings).toEqual(grouping)
   })
 
   it('ignores saved columns when the view loads the default ones', () => {

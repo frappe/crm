@@ -52,7 +52,7 @@
 import { isPhone, useBackClose } from '@/composables/phone'
 import { BottomSheet, Dialog } from 'frappe-ui'
 
-defineProps({
+const props = defineProps({
   title: { type: String, default: '' },
   size: { type: String, default: 'lg' },
   /** Phone: the sheet keeps its full height, as a form with pickers or a keyboard needs. */
@@ -61,12 +61,14 @@ defineProps({
   dismissible: { type: Boolean, default: true },
   /** Computer: the Dialog's ✕; a #title of its own may draw one. */
   showCloseButton: { type: Boolean, default: true },
+  /** Phone: Back closes it through an entry of its own; off when the URL hash holds it open. */
+  closeOnBack: { type: Boolean, default: true },
 })
 
 const open = defineModel('open', { type: Boolean, default: false })
 
 useBackClose(
-  () => isPhone.value && open.value,
+  () => props.closeOnBack && isPhone.value && open.value,
   () => (open.value = false),
 )
 </script>
