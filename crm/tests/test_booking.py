@@ -14,6 +14,7 @@ from crm.api.booking import (
 	to_iso,
 	to_system,
 )
+from crm.tests import make_default_outgoing_email_account
 
 HOSTS = ["booking-host-a@example.com", "booking-host-b@example.com"]
 
@@ -28,18 +29,7 @@ def next_monday() -> datetime:
 class TestBooking(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
-		if not frappe.db.exists("Email Account", {"default_outgoing": 1}):
-			frappe.get_doc(
-				{
-					"doctype": "Email Account",
-					"email_account_name": "_Test Booking",
-					"email_id": "booking@example.com",
-					"enable_outgoing": 1,
-					"default_outgoing": 1,
-					"no_smtp_authentication": 1,
-					"smtp_server": "localhost",
-				}
-			).insert(ignore_permissions=True)
+		make_default_outgoing_email_account("_Test Booking", "booking@example.com")
 		for email in HOSTS:
 			if not frappe.db.exists("User", email):
 				frappe.get_doc(

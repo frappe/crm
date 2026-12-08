@@ -109,7 +109,7 @@ export function getResponseState(response) {
       columnField: view.column_field || null,
       titleField: view.title_field || null,
       cardFields: view.card_fields || null,
-      kanbanColumns: response.columns.map(({ name }) => ({ name })),
+      kanbanColumns: getResponseKanbanColumns(response),
     }
   }
   return {
@@ -119,16 +119,28 @@ export function getResponseState(response) {
   }
 }
 
+/** The server's default kanban columns; hidden ones come last, for Add Column. */
+export function getResponseKanbanColumns(response) {
+  return mergeKanbanColumns(
+    [],
+    response.columns.map(({ name }) => name),
+    response.hidden_columns,
+  )
+}
+
 /** The client's kanban columns reconciled with the server's: drop values it no longer lists, keep hidden ones, add new ones. */
-export function mergeKanbanColumns(own = [], names = []) {
-  const valid = new Set(names)
+export function mergeKanbanColumns(own = [], names = [], hiddenNames = []) {
+  const valid = new Set([...names, ...hiddenNames])
   // a column the user hid is kept so it can come back; one whose value was deleted is dropped
   const kept = own.filter((column) => valid.has(column.name) || column.delete)
   const known = new Set(kept.map((column) => column.name))
   const added = names
     .filter((name) => !known.has(name))
     .map((name) => ({ name }))
-  return [...kept, ...added]
+  const hidden = hiddenNames
+    .filter((name) => !known.has(name))
+    .map((name) => ({ name, delete: true }))
+  return [...kept, ...added, ...hidden]
 }
 
 /** The kanban settings to keep: no counts, and no page length a Load more raised. */

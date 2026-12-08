@@ -6,22 +6,12 @@ from frappe.utils import add_days, get_datetime, now_datetime
 
 from crm.api import MAX_UNSUBSCRIBED_CHECK, get_unsubscribed_emails
 from crm.api.email import cancel_scheduled_email, send_scheduled_email_now, stamp_send_time
+from crm.tests import make_default_outgoing_email_account
 
 
 class TestCancelScheduledEmail(IntegrationTestCase):
 	def setUp(self):
-		if not frappe.db.exists("Email Account", {"default_outgoing": 1}):
-			frappe.get_doc(
-				{
-					"doctype": "Email Account",
-					"email_account_name": "_Test Scheduled Send",
-					"email_id": "scheduled-send@example.com",
-					"enable_outgoing": 1,
-					"default_outgoing": 1,
-					"no_smtp_authentication": 1,
-					"smtp_server": "localhost",
-				}
-			).insert(ignore_permissions=True)
+		make_default_outgoing_email_account("_Test Scheduled Send", "scheduled-send@example.com")
 		self.lead = frappe.get_doc(
 			{"doctype": "CRM Lead", "first_name": "Scheduled", "email": "scheduled@example.com"}
 		).insert(ignore_permissions=True)
