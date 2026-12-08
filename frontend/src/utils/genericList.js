@@ -254,6 +254,9 @@ export function getBulkActionOptions(permissions = {}) {
   }
 }
 
+// the Like header is the "liked by me" filter, never a sort; one fixed width
+const LIKE_COLUMN = { sortable: false, resizable: false, width: '50px' }
+
 /**
  * CRM's columns ({key, label, width}) as the shared List's columns ({fieldname, label, width}).
  * A column with no width shares the list's width, as desk v2's do.
@@ -266,8 +269,7 @@ export function getListColumns(columns = []) {
       label,
       width: getColumnWidth(column.width, label),
       align: index === columns.length - 1 ? 'right' : 'left',
-      // the Like header is the "liked by me" filter, never a sort
-      ...(column.key === '_liked_by' && { sortable: false }),
+      ...(column.key === '_liked_by' && LIKE_COLUMN),
     }
   })
 }

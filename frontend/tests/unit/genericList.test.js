@@ -403,13 +403,18 @@ describe('shared List adapters', () => {
     ])
   })
 
-  it('draws the Like column with a plain header, not a sort', () => {
+  it('draws the Like column at one width, with no sort or resize', () => {
     const [like, modified] = getListColumns([
-      { key: '_liked_by', label: 'Like', width: '3rem' },
+      { key: '_liked_by', label: 'Like', width: '120px' },
       { key: 'modified', label: 'Last Modified' },
     ])
-    expect(like.sortable).toBe(false)
+    expect(like).toMatchObject({
+      sortable: false,
+      resizable: false,
+      width: '50px',
+    })
     expect(modified).not.toHaveProperty('sortable')
+    expect(modified).not.toHaveProperty('resizable')
   })
 
   it('turns an order_by into a sort and back', () => {
