@@ -100,9 +100,9 @@ describe('kanban card "+" actions', () => {
       actionKeys({ cardActions, activityTabs: ['tasks'], can, phone: '1' }),
     ).toEqual(['call', 'note'])
     expect(actionKeys({ cardActions, can, phone: '' })).toEqual(['note'])
-    expect(actionKeys({ cardActions: [], activityTabs: ALL_TABS, can })).toEqual(
-      [],
-    )
+    expect(
+      actionKeys({ cardActions: [], activityTabs: ALL_TABS, can }),
+    ).toEqual([])
   })
 })
 

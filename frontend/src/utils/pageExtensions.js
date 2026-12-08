@@ -302,7 +302,10 @@ export function getCellProperty(column, property, row) {
     if (setting && typeof setting === 'object') return setting[value] || null
     return setting || null
   } catch (error) {
-    console.error(`CRM Script: ${property} of "${column.fieldname}" failed`, error)
+    console.error(
+      `CRM Script: ${property} of "${column.fieldname}" failed`,
+      error,
+    )
     return null
   }
 }

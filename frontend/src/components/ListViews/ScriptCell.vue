@@ -57,7 +57,9 @@ const props = defineProps({
   rowActions: { type: Array, default: () => [] },
 })
 
-const badge = computed(() => getCellProperty(props.override, 'badge', props.row))
+const badge = computed(() =>
+  getCellProperty(props.override, 'badge', props.row),
+)
 const icon = computed(() => getCellProperty(props.override, 'icon', props.row))
 
 const rowOptions = computed(() =>

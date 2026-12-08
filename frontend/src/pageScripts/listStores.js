@@ -1,11 +1,5 @@
 import { runHandler } from './core/controller'
-import {
-  isShown,
-  own,
-  toAction,
-  toHeaderItem,
-  withoutEmpty,
-} from './items'
+import { isShown, own, toAction, toHeaderItem, withoutEmpty } from './items'
 import { h, markRaw } from 'vue'
 
 /**
@@ -13,19 +7,21 @@ import { h, markRaw } from 'vue'
  * class settings' stores, `data/scriptSettings.js`): `actions` (header),
  * `rowActions` (`condition(row)`, `onClick(row)`), `bulkActions`
  * (`onClick({ selections })`), `columns`, `switches`, `fetch`, `create` and
- * `emptyState`. A key the script leaves out stays undefined, so other
- * scripts' values stay.
+ * `emptyState`. `create` and `emptyState` stay undefined when the script
+ * leaves them out, so another script's value stays.
  */
 export function toListStores(description, { page, report, doctype }) {
   const context = { page, report, doctype }
   return {
-    actions: (description.header || []).filter(isShown).map((item) =>
-      own(
-        toHeaderItem(item, (action, path) =>
-          toAction(action, path, context, () => ({})),
+    actions: (description.header || [])
+      .filter(isShown)
+      .map((item) =>
+        own(
+          toHeaderItem(item, (action, path) =>
+            toAction(action, path, context, () => ({})),
+          ),
         ),
       ),
-    ),
     rowActions: (description.rowActions || [])
       .filter((item) => item.hidden !== true)
       .map((item) => own(toRowAction(item, context))),
@@ -33,9 +29,7 @@ export function toListStores(description, { page, report, doctype }) {
       .filter(isShown)
       .map((item) => own(toBulkAction(item, context))),
     columns: toColumns(description.columns, report),
-    switches: (description.switches || []).map((item) =>
-      own(toSwitch(item)),
-    ),
+    switches: (description.switches || []).map((item) => own(toSwitch(item))),
     fetch: description.fetch || [],
     create: toCreate(description.create, page, report),
     emptyState: toEmptyState(description.emptyState),

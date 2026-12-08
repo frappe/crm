@@ -315,8 +315,9 @@ describe("CRM's own list.js and kanban.js", () => {
     await context.ready
     expect(statusesStore).toHaveBeenCalled()
     expect(context.columns.map((c) => c.fieldname)).toEqual(['website'])
-    expect(formatCell(context.columns[0], { website: 'https://www.acme.com' }))
-      .toBe('acme.com')
+    expect(
+      formatCell(context.columns[0], { website: 'https://www.acme.com' }),
+    ).toBe('acme.com')
     expect(context.create.component.name).toBe('LeadModal')
     expect(context.switches).toEqual([
       {
