@@ -7,6 +7,7 @@ import {
   getLinkTitle,
   getRecordTitle,
   prefetchLinkTitles,
+  setRecordTitles,
 } from '@/data/linkTitles'
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve))
@@ -83,5 +84,19 @@ describe('prefetchLinkTitles', () => {
 
     const fetched = call.mock.calls.map(([, { docname }]) => docname)
     expect(fetched).toEqual(['prefetch-equals', 'prefetch-in'])
+  })
+})
+
+describe('setRecordTitles', () => {
+  it('gives known titles without a request', () => {
+    call.mockClear()
+    setRecordTitles('User', {
+      p1q2r3s4t5: 'Mary Major',
+      Administrator: 'Administrator',
+    })
+
+    expect(getRecordTitle('User', 'p1q2r3s4t5')).toBe('Mary Major')
+    expect(getRecordTitle('User', 'Administrator')).toBe('')
+    expect(call).not.toHaveBeenCalled()
   })
 })

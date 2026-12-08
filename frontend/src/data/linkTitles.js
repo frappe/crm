@@ -27,6 +27,18 @@ const requestedTitles = new Set()
 const recordTitles = reactive({})
 
 /**
+ * Records whose titles the page already has, such as the users store's, so pickers
+ * show them without a request. `titles` maps each name to its title.
+ */
+export function setRecordTitles(doctype, titles) {
+  for (const [name, title] of Object.entries(titles)) {
+    const key = `${doctype}::${name}`
+    requestedTitles.add(key)
+    if (title && title !== name) recordTitles[key] = title
+  }
+}
+
+/**
  * The title of one record, as frappe's Link control shows it, or '' while it loads and
  * when the record has none or doesn't exist. Fetched once per page load.
  */
