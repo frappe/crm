@@ -28,11 +28,11 @@
             </div>
             <div
               v-if="canChangeImage"
-              class="absolute inset-0 flex items-center justify-center gap-1 rounded-[10px] bg-black/40 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
+              class="absolute inset-0 flex items-center justify-center gap-1 rounded-[10px] bg-black/50 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
             >
               <Button
                 variant="ghost"
-                class="text-ink-white hover:bg-white/20"
+                class="!text-white hover:!bg-white/20 focus-visible:!bg-white/20"
                 icon="lucide-upload"
                 :tooltip="image ? __('Change image') : __('Upload image')"
                 @click="openFileSelector"
@@ -40,7 +40,7 @@
               <Button
                 v-if="image"
                 variant="ghost"
-                class="text-ink-white hover:bg-white/20"
+                class="!text-white hover:!bg-white/20 focus-visible:!bg-white/20"
                 icon="lucide-trash-2"
                 :tooltip="__('Remove image')"
                 @click="setImage(null)"
@@ -50,11 +50,11 @@
             <router-link
               v-else-if="imageSourceRoute"
               :to="imageSourceRoute"
-              class="absolute inset-0 grid place-items-center rounded-[10px] bg-black/40 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+              class="absolute inset-0 grid place-items-center rounded-[10px] bg-black/50 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
               :aria-label="imageLockText"
             >
               <span
-                class="lucide-arrow-up-right size-4 text-ink-white"
+                class="lucide-arrow-up-right size-4 text-white"
                 aria-hidden="true"
               />
             </router-link>
