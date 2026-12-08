@@ -3,6 +3,7 @@ import {
   getCrmColumns,
   getExtraFields,
   getFilterDict,
+  getListSettingsPayload,
   getFilterQuery,
   getGroupByField,
   getKanbanData,
@@ -15,6 +16,7 @@ import {
   getSettingsColumns,
   getStoredPageSize,
   getWireFilters,
+  isInlineEditing,
   mergeKanbanColumns,
   resolveCurrentUser,
   storePageSize,
@@ -119,6 +121,8 @@ describe('generic list view state', () => {
       cardFields: null,
       kanbanColumns: [{ name: 'Small' }],
       groupBySettings: null,
+      inlineEditing: null,
+      calculations: null,
     })
     expect(getSavedViewState(null)).toEqual({})
   })
@@ -127,6 +131,30 @@ describe('generic list view state', () => {
     const grouping = { fields: ['kind'], aggregates: [{ function: 'count' }] }
     const saved = { group_by_settings: JSON.stringify(grouping) }
     expect(getSavedViewState(saved).groupBySettings).toEqual(grouping)
+  })
+
+  it('reads Inline editing and the calculations of a saved view', () => {
+    const saved = { inline_editing: 0, calculations: '{"amount": "sum"}' }
+    expect(getSavedViewState(saved)).toMatchObject({
+      inlineEditing: 0,
+      calculations: { amount: 'sum' },
+    })
+  })
+
+  it('saves Inline editing and the calculations only once they are known', () => {
+    expect(getListSettingsPayload({})).toEqual({})
+    expect(
+      getListSettingsPayload({ inlineEditing: 0, calculations: {} }),
+    ).toEqual({ inline_editing: 0, calculations: {} })
+    expect(getListSettingsPayload({ inlineEditing: true })).toEqual({
+      inline_editing: 1,
+    })
+  })
+
+  it('edits inline unless the view turned it off', () => {
+    expect(isInlineEditing({ inlineEditing: null })).toBe(true)
+    expect(isInlineEditing({ inlineEditing: 1 })).toBe(true)
+    expect(isInlineEditing({ inlineEditing: 0 })).toBe(false)
   })
 
   it('ignores saved columns when the view loads the default ones', () => {
