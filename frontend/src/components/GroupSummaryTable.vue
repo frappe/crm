@@ -71,7 +71,8 @@ import { usersStore } from '@/stores/users'
 import { isPhone } from '@/composables/phone'
 import { getPhoneColumnWidths } from '@/utils/groupSummary'
 import { formatCurrency } from '@/utils/numberFormat.js'
-import { GroupByTable, useGroupByData } from '@framework/ui/components/GroupBy'
+import { useBreakdownData } from '@/composables/breakdownData'
+import { GroupByTable } from '@framework/ui/components/GroupBy'
 import type {
   GroupByColumn,
   GroupBySettings,
@@ -118,7 +119,8 @@ function statusColor(column: GroupByColumn, value: unknown): string {
   return ''
 }
 
-const groups = useGroupByData(
+// get_breakdown, the API an agent calls too
+const groups = useBreakdownData(
   () => props.doctype,
   () => props.settings,
   () => props.filters,

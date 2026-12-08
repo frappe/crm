@@ -41,8 +41,9 @@ READS = frozenset(
 
 class TestListViewApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = list_view
-	methods = READS | READS_WITH_POST | {"set_quick_filters"}
-	reads = READS
+	methods = READS | READS_WITH_POST | {"set_quick_filters", "get_breakdown"}
+	# get_breakdown needs group_by, so test_reads_do_not_write leaves it to test_breakdown
+	reads = READS | {"get_breakdown"}
 	reads_with_post = READS_WITH_POST
 
 	def test_reads_do_not_write(self):
