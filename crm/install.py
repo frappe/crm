@@ -39,10 +39,10 @@ def add_insights_roles() -> None:
 	Insights User. A Role Profile decides its users' roles, so those users are left alone."""
 	from frappe.utils.user import get_system_managers
 
-	admins = set(get_system_managers(only_name=True))
+	admins = {"Administrator", *get_system_managers(only_name=True)}
 	users = frappe.get_all(
 		"User",
-		filters={"enabled": 1, "user_type": "System User", "name": ["not in", frappe.STANDARD_USERS]},
+		filters={"enabled": 1, "user_type": "System User", "name": ["!=", "Guest"]},
 		pluck="name",
 	)
 	for name in users:
