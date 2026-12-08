@@ -51,6 +51,10 @@ const scrollTops = new Map()
  * A standard view saves its filters for the user at once and shows them in the
  * URL; a URL with no filters opens it with the saved ones. A saved view holds
  * its filters until saved.
+ * `extraFilters` (a page filter, the list's switches) go to the server with the
+ * user's filters but are never shown, saved or put in the URL; the page
+ * filter's own URL keys are `pageQueryKeys`. `extraFields` are fields the rows
+ * need besides their columns.
  */
 export function useGenericListView({
   doctype,
@@ -269,8 +273,10 @@ export function useGenericListView({
 
   /** A standard view's URL filters, else the view's saved ones. */
   function getSeedFilters() {
-    if (!viewName) return getQueryFilters(route.query, pageQueryKeys)
-    return getSavedViewState(savedView.value).filters || {}
+    const saved = getSavedViewState(savedView.value).filters || {}
+    if (viewName) return saved
+    const query = getQueryFilters(route.query, pageQueryKeys)
+    return Object.keys(query).length ? query : saved
   }
 
   function onResponse(response) {
@@ -324,7 +330,7 @@ export function useGenericListView({
   }
 
   function getViewKey() {
-    return JSON.stringify([filters.value, getSettingsKey()])
+    return JSON.stringify([userFilters.value, getSettingsKey()])
   }
 
   function getViewPayload() {
@@ -339,7 +345,7 @@ export function useGenericListView({
       type: viewType,
       // a moved built-in page's route name, so its old views keep matching
       route_name: getBuiltInPage(doctype)?.list || '',
-      filters: filters.value,
+      filters: userFilters.value,
       order_by: orderBy.value,
       group_by_field: settings.groupByField,
       column_field: settings.columnField,
