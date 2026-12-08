@@ -681,9 +681,11 @@ class TestCRMDeal(IntegrationTestCase):
 
 	def test_negative_currency_fields_rejected(self):
 		"""Test that Currency fields reject negative values"""
-		for fieldname in ("annual_revenue", "deal_value", "expected_deal_value", "total", "net_total"):
+		for fieldname in ("annual_revenue", "deal_value", "expected_deal_value"):
 			with self.subTest(fieldname=fieldname), self.assertRaises(frappe.NonNegativeError):
 				create_test_deal(organization=f"Negative {fieldname}", **{fieldname: -100})
+		with self.subTest(fieldname="total"), self.assertRaises(frappe.NonNegativeError):
+			create_test_deal(products=[{"product_name": "Refund", "qty": 1, "rate": -100}])
 
 
 class TestGetDealContacts(IntegrationTestCase):

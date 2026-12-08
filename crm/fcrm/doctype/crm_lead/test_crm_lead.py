@@ -633,13 +633,10 @@ class TestCRMLead(IntegrationTestCase):
 
 	def test_negative_currency_fields_rejected(self):
 		"""Test that Currency fields reject negative values"""
-		for fieldname in ("annual_revenue", "total", "net_total"):
-			with self.subTest(fieldname=fieldname), self.assertRaises(frappe.NonNegativeError):
-				create_lead(
-					first_name="Negative",
-					email=f"negative.{fieldname}@example.com",
-					**{fieldname: -100},
-				)
+		with self.assertRaises(frappe.NonNegativeError):
+			create_lead(first_name="Negative", email="negative.revenue@example.com", annual_revenue=-100)
+		with self.assertRaises(frappe.NonNegativeError):
+			create_lead(first_name="Negative", products=[{"product_name": "Refund", "qty": 1, "rate": -100}])
 
 	def test_unique_email_rejects_duplicates(self):
 		"""A Unique field set via Customize Form is enforced even when the DB index stays non-unique"""
