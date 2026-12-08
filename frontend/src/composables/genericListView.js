@@ -36,6 +36,7 @@ const SETTING_KEYS = [
   'titleField',
   'cardFields',
   'kanbanColumns',
+  'groupBySettings',
 ]
 // the list counts up to this many records; the user can ask for the exact number
 const COUNT_LIMIT = 1000
@@ -331,6 +332,7 @@ export function useGenericListView({
       title_field: settings.titleField,
       kanban_fields: settings.cardFields || [],
       kanban_columns: getKanbanSettingsColumns(settings.kanbanColumns || []),
+      group_by_settings: settings.groupBySettings,
       columns,
       rows: [...new Set(rows)],
       load_default_columns: false,
@@ -364,10 +366,9 @@ export function useGenericListView({
   }
 
   async function saveView() {
-    // group_by_settings belongs to ViewControls; send it back untouched
-    const { name, label, icon, group_by_settings } = savedView.value
+    const { name, label, icon } = savedView.value
     await call('crm.fcrm.doctype.crm_view_settings.crm_view_settings.update', {
-      view: { ...getViewPayload(), name, label, icon, group_by_settings },
+      view: { ...getViewPayload(), name, label, icon },
     })
     await reloadViews()
     baseline.value = getViewKey()
@@ -435,6 +436,7 @@ export function useGenericListView({
     getViewPayload,
     getNewViewPayload,
     filterBy,
+    setFilters,
     clearFilters,
     getExactTotal,
     saveScrollTop,

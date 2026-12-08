@@ -14,6 +14,7 @@
       @create="create()"
       @select="selecting = true"
       @export="openExport([])"
+      @breakdown="showGroupSummary = true"
     />
     <LayoutHeader v-else>
       <template #left-header>
@@ -85,6 +86,7 @@
         :fields="fields"
         :permissions="permissions"
         @export="openExport([])"
+        @breakdown="showGroupSummary = true"
       />
       <!-- the server fills in the split field, so it is missing only once it answers -->
       <SplitFieldPicker
@@ -162,6 +164,16 @@
         </template>
       </GenericListView>
     </template>
+    <GroupSummaryDialog
+      v-if="viewType === 'list' && doctypeMeta"
+      v-model:open="showGroupSummary"
+      :doctype="doctype"
+      :settings="view.settings.groupBySettings"
+      :filters="resolveCurrentUser(view.filters.value, user)"
+      :filterCount="Object.keys(view.filters.value).length"
+      @update:settings="(s) => (view.settings.groupBySettings = s)"
+      @filter="(f) => view.setFilters({ ...view.filters.value, ...f })"
+    />
     <GenericViewSaveBar
       v-if="isLoaded"
       :open="isSaveBarOpen"
@@ -208,6 +220,7 @@ import LayoutHeader from '@/components/LayoutHeader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import GenericExportModal from '@/components/ListViews/GenericExportModal.vue'
 import GenericListControls from '@/components/ListViews/GenericListControls.vue'
+import GroupSummaryDialog from '@/components/GroupSummaryDialog.vue'
 import GenericListView from '@/components/ListViews/GenericListView.vue'
 import GenericViewSaveBar from '@/components/ListViews/GenericViewSaveBar.vue'
 import PhoneGenericList from '@/components/ListViews/phone/PhoneGenericList.vue'
@@ -236,7 +249,8 @@ import {
   getGroupedRows,
   getSplitFields,
 } from '@/utils/genericList'
-import { getGroupByField } from '@/utils/genericListView'
+import { getGroupByField, resolveCurrentUser } from '@/utils/genericListView'
+import { sessionStore } from '@/stores/session'
 import { call, toast, usePageMeta } from 'frappe-ui'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
@@ -253,6 +267,7 @@ const LIST_FOOTER_HEIGHT = '2.8125rem'
 const route = useRoute()
 const router = useRouter()
 const { isAdmin, isManager } = usersStore()
+const { user } = sessionStore()
 
 // the router-view is keyed by the path and the open view, so these are fixed
 const doctype = props.doctype || getDoctypeFromSlug(props.slug)
@@ -289,6 +304,7 @@ const headerActions = computed(() => [
 ])
 // the phone list's Select mode, which the header's ⋯ turns on
 const selecting = ref(false)
+const showGroupSummary = ref(false)
 const customizingQuickFilter = ref(false)
 const exportModal = reactive({ show: false, selection: [] })
 

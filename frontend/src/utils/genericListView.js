@@ -2,6 +2,7 @@
 // Filters travel as CRM's dict: {fieldname: value} or {fieldname: [operator, value]}.
 
 import { getTitleKey } from '@/utils/genericList'
+import { parseGroupBy } from '@framework/ui/components/GroupBy'
 
 const RESERVED_QUERY_KEYS = ['view']
 // a built-in list page's extra filters, as JSON, in one query key
@@ -90,6 +91,7 @@ export function getSavedViewState(view) {
     titleField: view.title_field || null,
     cardFields: nonEmpty(view.kanban_fields),
     kanbanColumns: nonEmpty(view.kanban_columns),
+    groupBySettings: parseGroupBy(view.group_by_settings),
   }
 }
 

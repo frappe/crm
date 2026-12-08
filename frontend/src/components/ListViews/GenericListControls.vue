@@ -46,6 +46,7 @@ import KanbanSettings from '@/components/Kanban/KanbanSettings.vue'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
 import { getSplitFields } from '@/utils/genericList'
 import { usersStore } from '@/stores/users'
+import { getBreakdownOption } from '@/utils/groupSummary'
 import {
   getCrmColumns,
   getQuickFilterFields,
@@ -68,7 +69,7 @@ const props = defineProps({
   permissions: { type: Object, default: () => ({}) },
 })
 
-const emit = defineEmits(['export'])
+const emit = defineEmits(['export', 'breakdown'])
 
 const router = useRouter()
 const { isManager } = usersStore()
@@ -184,6 +185,9 @@ const customizeOptions = computed(() =>
 
 const dataOptions = computed(() => {
   const options = []
+  if (props.viewType === 'list') {
+    options.push(getBreakdownOption(() => emit('breakdown')))
+  }
   // a kanban export would have no columns and no page to limit it
   if (props.permissions.export && !isKanban) {
     options.push({
