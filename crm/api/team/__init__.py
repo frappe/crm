@@ -96,7 +96,7 @@ def invite_by_email(emails: str, role: CRMRole) -> dict | None:
 	existing_members = frappe.db.get_all("User", filters={"email": ["in", email_list]}, pluck="email")
 	existing_invites = frappe.db.get_all(
 		"CRM Invitation",
-		filters={"email": ["in", email_list], "role": ["in", roles.CRM_ALLOWED_ROLES]},
+		filters={"email": ["in", email_list], "role": ["in", roles.CRM_ALLOWED_ROLES], "status": "Pending"},
 		pluck="email",
 	)
 
