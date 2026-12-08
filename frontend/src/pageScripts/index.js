@@ -7,18 +7,20 @@ import {
   isPageScriptSource,
 } from './core/source'
 import { isPlainObject, validateDefinition } from './core/validate'
-import { createRecordHost } from './host'
+import { createListHost, createRecordHost } from './host'
 import { toStores } from './items'
+import { toKanbanStores, toListStores } from './listStores'
 import { addStoreLayer } from './merge'
 import { reporterFor } from './problems'
-import { getPageSchema } from './schema'
+import { getPageSchema, schemaJson } from './schema'
 import { getDoctypeFields, getDynamicNames } from './meta'
 import { computed, effectScope } from 'vue'
 
 export { isPageScriptModule, isPageScriptSource }
 
 /**
- * Page scripts of a record, as controllers for the class runtime's list.
+ * Page scripts of a record, list or kanban board, as controllers for the
+ * class runtime's list.
  * `scripts` are `{ name, definition }` (a bundled module's default export) or
  * `{ name, source }` (a CRM Form Script row). Each script is checked against
  * the schema, its handlers become controllers, and its describe part writes
@@ -27,17 +29,8 @@ export { isPageScriptModule, isPageScriptSource }
  */
 export async function setupPageScripts(doctype, view, context, scripts) {
   if (!scripts.length) return []
+  if (view !== 'Form') return setupViewScripts(doctype, view, context, scripts)
   const report = reporterFor(doctype)
-  if (view !== 'Form') {
-    for (const { name } of scripts) {
-      reporterFor(name)({
-        path: '',
-        code: 'not_on_page',
-        message: `${view} page scripts are not supported yet; the script was skipped`,
-      })
-    }
-    return []
-  }
   const schema = getPageSchema(doctype, view)
   const fields = await getDoctypeFields(doctype).catch((error) => {
     report({
@@ -70,6 +63,7 @@ export async function setupPageScripts(doctype, view, context, scripts) {
     controllers.push(
       ...setupPageScript({
         doctype,
+        view,
         schema,
         host,
         context,
@@ -83,8 +77,46 @@ export async function setupPageScripts(doctype, view, context, scripts) {
   return controllers
 }
 
+const VIEW_STORES = { List: toListStores, Kanban: toKanbanStores }
+
+/**
+ * The page scripts of a list or a kanban board: each script's description
+ * writes the view's stores, and its `onOpen` runs as the controller's
+ * `onLoad`. A view the schema lacks skips its scripts.
+ */
+function setupViewScripts(doctype, view, context, scripts) {
+  if (!schemaJson.views[view]) {
+    for (const { name } of scripts) {
+      reporterFor(name)({
+        path: '',
+        code: 'not_on_page',
+        message: `${view} page scripts are not supported; the script was skipped`,
+      })
+    }
+    return []
+  }
+  const schema = getPageSchema(doctype, view)
+  const host = createListHost(doctype, context, reporterFor(doctype))
+  return scripts.flatMap((script) => {
+    const definition = getDefinition(script)
+    if (!definition) return []
+    return setupPageScript({
+      doctype,
+      view,
+      schema,
+      host,
+      context,
+      knownNames: {},
+      childClasses: {},
+      script,
+      definition,
+    })
+  })
+}
+
 function setupPageScript({
   doctype,
+  view,
   schema,
   host,
   context,
@@ -109,11 +141,13 @@ function setupPageScript({
   })
   effectScope(true).run(() => {
     const description = createDescription(definition, schema, page, report)
+    const toViewStores = VIEW_STORES[view] || toStores
     addStoreLayer(
       context,
       computed(() =>
-        toStores(description.value, { schema, page, report, doctype }),
+        toViewStores(description.value, { schema, page, report, doctype }),
       ),
+      view,
     )
   })
   return controllers
@@ -157,7 +191,7 @@ function withClearedErrors(definition, host) {
   return {
     ...definition,
     beforeSave: (page) => {
-      host.clearErrors()
+      host.clearErrors?.()
       return definition.beforeSave(page)
     },
   }

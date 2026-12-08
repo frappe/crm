@@ -48,7 +48,9 @@ const props = defineProps({
   route: { type: Object, required: true },
   // the activity counts to show, from its kanban.js; null shows the default ones
   counts: { type: Array, default: null },
-  // the record page's tabs the doctype's timeline holds, from its kanban.js
+  // what "+" adds, in order, from its kanban.js; null reads activityTabs
+  cardActions: { type: Array, default: null },
+  // the record page's tabs the doctype's timeline holds, from an old kanban.js class
   activityTabs: { type: Array, default: () => [] },
   // the card's title, for the phone sheet's title
   title: { type: String, default: '' },
@@ -63,6 +65,7 @@ const phone = computed(() => getRecordPhone(props.record, props.meta))
 
 const actions = computed(() =>
   getCardActions({
+    cardActions: props.cardActions,
     activityTabs: props.activityTabs,
     can: {
       note: hasCreatePermission('FCRM Note'),

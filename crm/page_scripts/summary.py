@@ -5,7 +5,11 @@ ITEM_LABELS = {
 	"quickActions": "quick action",
 	"tabs": "tab",
 	"panelSections": "side panel section",
+	"rowActions": "row action",
+	"bulkActions": "bulk action",
+	"switches": "switch",
 }
+NAME_LISTS = {"fetch": "Loads fields", "counts": "Shows counts", "cardActions": "Card + adds"}
 HANDLER_LABELS = {"onOpen": "on open", "beforeSave": "before save", "afterSave": "after save"}
 
 
@@ -72,9 +76,25 @@ def get_other_sentences(definition: dict) -> list[str]:
 				sentences.append(f"Moves {list_name} " + ", ".join(f"'{n}'" for n in names) + " first.")
 	if isinstance(definition.get("fields"), dict) and definition["fields"]:
 		sentences.append("Changes fields " + ", ".join(definition["fields"]) + ".")
+	sentences += get_list_sentences(definition)
 	handlers = [label for name, label in HANDLER_LABELS.items() if name in definition]
 	if handlers:
 		sentences.append("Runs " + ", ".join(handlers) + ".")
+	return sentences
+
+
+def get_list_sentences(definition: dict) -> list[str]:
+	"""The List and Kanban keys that are not items a script adds."""
+	sentences = []
+	if isinstance(definition.get("columns"), dict) and definition["columns"]:
+		sentences.append("Changes columns " + ", ".join(definition["columns"]) + ".")
+	if definition.get("create") is not None:
+		sentences.append("Replaces New.")
+	if isinstance(definition.get("emptyState"), dict):
+		sentences.append("Sets the empty list's text.")
+	for key, verb in NAME_LISTS.items():
+		if isinstance(definition.get(key), list):
+			sentences.append(f"{verb} " + ", ".join(str(name) for name in definition[key]) + ".")
 	return sentences
 
 

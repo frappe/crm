@@ -38,6 +38,11 @@ class PageSchema:
 		return self.view_spec["handlers"] if self.is_supported else {}
 
 	@property
+	def page_spec(self) -> dict:
+		"""What `page` has in this view: its reads and commands, with the shared signatures and groups."""
+		return {**self.json["page"], **self.view_spec["page"]}
+
+	@property
 	def levels(self) -> dict:
 		return self.json["problems"]
 

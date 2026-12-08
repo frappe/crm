@@ -93,6 +93,17 @@ describe('kanban card "+" actions', () => {
   it('offers nothing for a doctype with no activity tabs', () => {
     expect(actionKeys({ can, phone: '+91 1' })).toEqual([])
   })
+
+  it("follows a page script's cardActions, in its order, over activityTabs", () => {
+    const cardActions = ['call', 'note', 'likes']
+    expect(
+      actionKeys({ cardActions, activityTabs: ['tasks'], can, phone: '1' }),
+    ).toEqual(['call', 'note'])
+    expect(actionKeys({ cardActions, can, phone: '' })).toEqual(['note'])
+    expect(
+      actionKeys({ cardActions: [], activityTabs: ALL_TABS, can }),
+    ).toEqual([])
+  })
 })
 
 describe('kanban column dots', () => {

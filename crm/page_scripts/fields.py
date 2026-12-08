@@ -1,5 +1,7 @@
-from frappe.model import table_fields
+import frappe
+from frappe.model import default_fields, no_value_fields, optional_fields, table_fields
 
+from crm.api.view_defaults import get_default_list_columns
 from crm.page_scripts.names import SiteNames
 
 LAYOUT_BREAKS = ("Section Break", "Column Break", "Tab Break", "Fold", "Heading")
@@ -7,6 +9,14 @@ SIDE_PANEL = "Side Panel"
 NOT_SHOWN = "no tab or panel"
 NOTE = "Fields as name:type, grouped by where the page shows them; tabs.activate takes the tab name."
 TYPED_OPTIONS = ("Link", *table_fields)
+KANBAN_COUNTS = ("_email_count", "_comment_count", "_task_count", "_note_count")
+LIST_NOTE = (
+	"Row fields as name:type. A row has the loaded ones; add any other a function reads from row to fetch."
+)
+KANBAN_NOTE = (
+	"Card fields as name:type. A card has the loaded ones and the List page script's fetch; add any other "
+	"a function reads from row to that fetch."
+)
 
 
 class DocFields:
@@ -50,3 +60,59 @@ def describe_field(df) -> str:
 	if df.fieldtype in TYPED_OPTIONS and df.options:
 		return f"{df.fieldname}:{df.fieldtype} {df.options}"
 	return f"{df.fieldname}:{df.fieldtype}"
+
+
+class ListFields:
+	"""The fields a List or Kanban page's rows may have, and those every row loads.
+
+	Every row loads the doctype's default list rows (its controller's `default_list_data`, else
+	the meta's), the title and image fields, `docstatus` on a submittable doctype, and on a board
+	the activity counts. A script's `fetch` loads any other field.
+	"""
+
+	def __init__(self, schema):
+		self.schema = schema
+		self.meta = frappe.get_meta(schema.doctype)
+
+	@property
+	def names(self) -> list[str]:
+		"""Each field a row may load: the doctype's value fields and Frappe's own."""
+		own = [df.fieldname for df in self.value_fields]
+		standard = [name for name in (*default_fields, *optional_fields) if name != "doctype"]
+		return unique([*own, *standard, *self.count_names])
+
+	@property
+	def default_names(self) -> list[str]:
+		"""The fields every row loads, whatever the user's columns."""
+		meta = self.meta
+		extra = ["name", meta.title_field, meta.image_field, "docstatus" if meta.is_submittable else None]
+		rows = get_default_list_columns(self.schema.doctype)[1] or []
+		return unique([name for name in (*rows, *extra, *self.count_names) if name])
+
+	@property
+	def count_names(self) -> list[str]:
+		return list(KANBAN_COUNTS) if self.schema.view == "Kanban" else []
+
+	@property
+	def value_fields(self) -> list:
+		return [
+			df
+			for df in self.meta.fields
+			if df.fieldtype not in no_value_fields and df.fieldtype not in table_fields
+		]
+
+	def get(self) -> dict:
+		"""The fields as name:type: those every row loads, then the others a script adds to `fetch`."""
+		fields = {df.fieldname: describe_field(df) for df in self.value_fields}
+		default = self.default_names
+		other = [name for name in fields if name not in default]
+		note = LIST_NOTE if self.schema.view == "List" else KANBAN_NOTE
+		return {
+			"note": note,
+			"loaded": ",".join(fields.get(name, name) for name in default),
+			"fetch": ",".join(fields[name] for name in other),
+		}
+
+
+def unique(names: list[str]) -> list[str]:
+	return list(dict.fromkeys(names))

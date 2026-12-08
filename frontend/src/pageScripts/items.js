@@ -13,7 +13,10 @@ export const ownItems = new WeakSet()
  * built-in, which is kept as `condition: false` so the page drops it.
  */
 export function toStores(description, { schema, page, report, doctype }) {
-  const action = (item, path) => toAction(item, path, { page, report, doctype })
+  const action = (item, path) =>
+    toAction(item, path, { page, report, doctype }, () => ({
+      callArgs: { name: page.doc?.name },
+    }))
   const builtins = (key) => schema.getBuiltinNames(key)
   const builtinKey = (key, name) =>
     builtins(key).includes(name) && schema.getBuiltinKey(key, name)
@@ -43,7 +46,7 @@ export function toStores(description, { schema, page, report, doctype }) {
   }
 }
 
-function toHeaderItem(item, action) {
+export function toHeaderItem(item, action) {
   const base = {
     name: item.name,
     label: item.label,
@@ -134,19 +137,27 @@ function toFieldOverrides(items) {
 }
 
 /**
- * The click of an action: confirm, then the input dialog, then `run`. A path
- * calls that method with the record's doctype and name and the input values,
- * then reloads the record. A throw anywhere on the way is reported.
+ * The click of an action: confirm, then the input dialog, then `run`.
+ * `getTarget(...clickArgs)` says what the action runs on: `args` go to a
+ * `run` function between `page` and the input values (a list row), and
+ * `callArgs` to a path with the doctype and the input values (the record's
+ * name). A path then reloads the page. A throw anywhere on the way is reported.
  */
-function toAction(item, path, context) {
-  return async () => {
+export function toAction(item, path, context, getTarget) {
+  return async (...clickArgs) => {
     if (item.disabled) return
-    const click = () => runAction(item, path, context)
+    const target = getTarget(...clickArgs)
+    const click = () => runAction(item, path, context, target)
     await runHandler(click, path, [], context.report)
   }
 }
 
-async function runAction(item, path, { page, report, doctype }) {
+async function runAction(
+  item,
+  path,
+  { page, report, doctype },
+  { args = [], callArgs = {} },
+) {
   if (
     item.confirm &&
     !(await page.dialog.confirm({ title: item.label, message: item.confirm }))
@@ -158,9 +169,9 @@ async function runAction(item, path, { page, report, doctype }) {
     if (!values) return
   }
   if (typeof item.run !== 'string')
-    return runHandler(item.run, path, [page, values], report)
+    return runHandler(item.run, path, [page, ...args, values], report)
   try {
-    await call(item.run, { doctype, name: page.doc?.name, ...values })
+    await call(item.run, { doctype, ...callArgs, ...values })
   } catch (error) {
     toast.error(
       error?.messages?.[0] ||
@@ -180,7 +191,7 @@ async function runAction(item, path, { page, report, doctype }) {
 // one component per render function, so a re-evaluation never remounts it
 const renderComponents = new WeakMap()
 
-function getRenderComponent(render, key, report, path) {
+export function getRenderComponent(render, key, report, path) {
   if (typeof render !== 'function') return undefined
   if (!renderComponents.has(render)) {
     renderComponents.set(
@@ -208,16 +219,16 @@ function getRenderComponent(render, key, report, path) {
   return renderComponents.get(render)
 }
 
-function isShown(item) {
+export function isShown(item) {
   return !item.hidden
 }
 
-function own(item) {
+export function own(item) {
   ownItems.add(item)
   return item
 }
 
-function withoutEmpty(object) {
+export function withoutEmpty(object) {
   return Object.fromEntries(
     Object.entries(object).filter(([, value]) => value !== undefined),
   )

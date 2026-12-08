@@ -1,28 +1,50 @@
 import { effectScope, shallowReactive, toRaw, watchEffect } from 'vue'
 import { ownItems } from './items'
 
-const LIST_STORES = ['actions', 'quickActions', 'tabs', 'panelSections']
-const NAME_STORES = ['statuses', 'tabOrder', 'panelSectionOrder']
+// per view: item lists merged by name, name lists, single values, field overrides
+const VIEW_STORES = {
+  Form: {
+    lists: ['actions', 'quickActions', 'tabs', 'panelSections'],
+    names: ['statuses', 'tabOrder', 'panelSectionOrder'],
+    values: [],
+    fields: true,
+  },
+  List: {
+    lists: ['actions', 'rowActions', 'bulkActions', 'columns', 'switches'],
+    names: ['fetch'],
+    values: ['create', 'emptyState'],
+  },
+  Kanban: {
+    lists: ['columns'],
+    names: [],
+    values: ['counts', 'cardActions'],
+  },
+}
 const mergers = new WeakMap()
 
 /**
- * Add a page script's stores (a computed, see `toStores`) to a record's
- * context. One merger per record writes every page script's items into the
- * stores the pages read, after the items other scripts put there, and puts
- * them back when a class script replaces a store.
+ * Add a page script's stores (a computed, see `toStores`) to a page's
+ * context for a view. One merger per page writes every page script's items
+ * into the stores the page reads, after the items other scripts put there,
+ * and puts them back when a class script replaces a store. A single value
+ * (`create`, `counts`) is the last page script's, until a class script sets
+ * its own.
  */
-export function addStoreLayer(context, stores) {
+export function addStoreLayer(context, stores, view = 'Form') {
   const raw = toRaw(context)
-  if (!mergers.has(raw)) mergers.set(raw, new StoreMerger(context))
+  if (!mergers.has(raw))
+    mergers.set(raw, new StoreMerger(context, VIEW_STORES[view]))
   mergers.get(raw).add(stores)
 }
 
 class StoreMerger {
-  constructor(context) {
+  constructor(context, storeNames) {
     this.context = context
+    this.storeNames = storeNames
     this.layers = shallowReactive([])
     this.lastNames = {}
     this.lastFields = {}
+    this.lastValues = {}
     effectScope(true).run(() => watchEffect(() => this.merge()))
   }
 
@@ -32,9 +54,11 @@ class StoreMerger {
 
   merge() {
     const stores = this.layers.map((layer) => layer.value)
-    for (const store of LIST_STORES) this.mergeItems(store, stores)
-    for (const store of NAME_STORES) this.mergeNames(store, stores)
-    this.mergeFields(stores)
+    const { lists, names, values, fields } = this.storeNames
+    for (const store of lists) this.mergeItems(store, stores)
+    for (const store of names) this.mergeNames(store, stores)
+    for (const store of values) this.mergeValue(store, stores)
+    if (fields) this.mergeFields(stores)
   }
 
   mergeItems(store, stores) {
@@ -62,6 +86,17 @@ class StoreMerger {
     this.lastNames[store] = ours
     const next = [...ours, ...others]
     if (!isSameList(current, next)) this.context[store] = next
+  }
+
+  mergeValue(store, stores) {
+    const current = toRaw(this.context[store])
+    // a class script set its own value after ours
+    if (store in this.lastValues && current !== this.lastValues[store]) return
+    const defined = stores.map((s) => s[store]).filter((v) => v !== undefined)
+    if (!defined.length) return
+    this.lastValues[store] = toRaw(defined.at(-1))
+    if (current !== this.lastValues[store])
+      this.context[store] = this.lastValues[store]
   }
 
   // each property a page script set is its own; other scripts' properties stay
@@ -106,7 +141,8 @@ function moveToFront(items, order, store) {
 }
 
 function keyOf(item, store) {
-  return store === 'quickActions' ? item?.key : item?.name
+  if (store === 'quickActions') return item?.key
+  return store === 'columns' ? item?.fieldname : item?.name
 }
 
 function ownCopy(item) {

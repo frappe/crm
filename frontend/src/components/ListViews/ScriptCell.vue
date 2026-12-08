@@ -1,5 +1,5 @@
 <!-- A generic list cell a list script draws: the row actions menu, or a
-     column's `format` or `component`. -->
+     column's `component`, or its `format` text in a `badge` or after an `icon`. -->
 <template>
   <template v-if="column.fieldname === ROW_ACTIONS_FIELD">
     <Dropdown v-if="rowOptions.length" :options="rowOptions" align="end">
@@ -18,29 +18,49 @@
     :value="row[column.fieldname]"
     :column="column"
   />
+  <Badge
+    v-else-if="badge"
+    :label="String(formatCell(override, row) ?? '')"
+    variant="subtle"
+    :theme="badge"
+  />
+  <div
+    v-else-if="icon"
+    class="flex min-w-0 items-center gap-1.5 text-base text-ink-gray-7"
+  >
+    <Icon :icon="icon" class="size-4 shrink-0" />
+    <span class="truncate">{{ formatCell(override, row) }}</span>
+  </div>
   <div v-else class="truncate text-base text-ink-gray-7">
     {{ formatCell(override, row) }}
   </div>
 </template>
 
 <script setup>
+import Icon from '@/components/Icon.vue'
 import {
   ROW_ACTIONS_FIELD,
   formatCell,
+  getCellProperty,
   getRowActionOptions,
   rawComponent,
 } from '@/utils/pageExtensions'
-import { Dropdown } from 'frappe-ui'
+import { Badge, Dropdown } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
   // the shared List's column
   column: { type: Object, required: true },
   row: { type: Object, required: true },
-  // the script's column: { fieldname, format, component }
+  // the script's column: { fieldname, format, badge, icon, component }
   override: { type: Object, default: () => ({}) },
   rowActions: { type: Array, default: () => [] },
 })
+
+const badge = computed(() =>
+  getCellProperty(props.override, 'badge', props.row),
+)
+const icon = computed(() => getCellProperty(props.override, 'icon', props.row))
 
 const rowOptions = computed(() =>
   props.column.fieldname === ROW_ACTIONS_FIELD

@@ -53,7 +53,8 @@ const scrollTops = new Map()
  * its filters until saved.
  * `extraFilters` (a page filter, the list's switches) go to the server with the
  * user's filters but are never shown, saved or put in the URL; the page
- * filter's own URL keys are `pageQueryKeys`.
+ * filter's own URL keys are `pageQueryKeys`. `fetchFields` are fields the
+ * rows load besides their columns: the list script's `fetch`.
  */
 export function useGenericListView({
   doctype,
@@ -63,6 +64,7 @@ export function useGenericListView({
   route,
   router,
   extraFilters = computed(() => ({})),
+  fetchFields = computed(() => []),
   pageQueryKeys = [],
 }) {
   const isKanban = viewType === 'kanban'
@@ -246,7 +248,7 @@ export function useGenericListView({
         title_field: settings.titleField,
         card_fields: settings.cardFields,
         kanban_columns: settings.kanbanColumns,
-        fields: getKanbanExtraFields(meta.value),
+        fields: [...getKanbanExtraFields(meta.value), ...fetchFields.value],
       }
     }
     return {
@@ -257,7 +259,7 @@ export function useGenericListView({
       view_type: viewType,
       group_by_field: viewType === 'group_by' ? settings.groupByField : null,
       columns: settings.columns,
-      fields: getExtraFields(meta.value),
+      fields: [...getExtraFields(meta.value), ...fetchFields.value],
     }
   }
 

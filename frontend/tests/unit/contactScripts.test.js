@@ -49,7 +49,7 @@ vi.mock('frappe-ui', () => ({
 
 const { setEnabled } = await import('@/composables/telephony')
 const { Contact: ContactRecord } = await import('@/doctypes/contact/record.js')
-const { Contact: ContactList } = await import('@/doctypes/contact/list.js')
+const { default: contactList } = await import('@/doctypes/contact/list.js')
 
 function record(doc = {}) {
   const controller = new ContactRecord()
@@ -217,11 +217,7 @@ describe('Contact record script', () => {
 
 describe('Contact list script', () => {
   it('shows the organization with its logo, and creates in ContactModal', () => {
-    const controller = new ContactList()
-    controller.onRender()
-    const [column] = controller.columns
-
-    expect(column.fieldname).toBe('company_name')
+    const column = contactList.columns.company_name
     const cell = mount(column.component, { props: { value: 'Acme' } })
     expect(cell.textContent).toBe('Acme')
     expect(cell.querySelector('img').getAttribute('src')).toBe(
@@ -230,6 +226,6 @@ describe('Contact list script', () => {
     expect(mount(column.component, { props: { value: '' } }).textContent).toBe(
       '',
     )
-    expect(controller.create.component.name).toBe('ContactModal')
+    expect(contactList.create.component.name).toBe('ContactModal')
   })
 })

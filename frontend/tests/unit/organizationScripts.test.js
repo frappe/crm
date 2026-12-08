@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CRMOrganization as OrganizationList } from '@/doctypes/crm_organization/list.js'
+import organizationList from '@/doctypes/crm_organization/list.js'
 import { CRMOrganization as OrganizationRecord } from '@/doctypes/crm_organization/record.js'
 
 vi.mock('@/utils/dialogs', () => ({}))
@@ -105,11 +105,7 @@ describe('CRM Organization record script', () => {
 
 describe('CRM Organization list script', () => {
   it('shows only the host of the website', () => {
-    const controller = new OrganizationList()
-    controller.onRender()
-    const [column] = controller.columns
-
-    expect(column.fieldname).toBe('website')
+    const column = organizationList.columns.website
     expect(column.format('https://www.acme.com/about')).toBe('acme.com/about')
     expect(column.format(null)).toBe('')
   })

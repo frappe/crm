@@ -20,11 +20,9 @@ const OrganizationCell = markRaw({
       : null,
 })
 
-export class Contact {
-  onRender() {
-    this.columns = [{ fieldname: 'company_name', component: OrganizationCell }]
-    // CRM's own dialog, which saves the email and mobile no as the contact's
-    // first ones; Quick Entry leaves them read only
-    this.create = { component: markRaw(ContactModal) }
-  }
+export default {
+  columns: { company_name: { component: OrganizationCell } },
+  // CRM's own dialog, which saves the email and mobile no as the contact's
+  // first ones; Quick Entry leaves them read only
+  create: { component: markRaw(ContactModal) },
 }
