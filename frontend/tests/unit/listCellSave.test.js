@@ -290,4 +290,41 @@ describe('list cell save', () => {
       { status: 'Lost' },
     ])
   })
+
+  it('skips a pasted Lost status without a reason instead of asking each record', async () => {
+    const rows = [
+      { name: 'D-1', status: 'Qualification' },
+      { name: 'D-2', status: 'Qualification' },
+      { name: 'D-3', status: 'Qualification' },
+    ]
+    const { cells } = setup(rows, 'CRM Deal')
+    records.loaded['D-1'] = { doc: rows[0], overrides: {} }
+    records.loaded['D-2'] = { doc: rows[1], overrides: {} }
+    records.loaded['D-3'] = {
+      doc: { ...rows[2], lost_reason: 'Price' },
+      overrides: {},
+    }
+    asked.reason = { lost_reason: 'Price', lost_notes: '' }
+    // the List starts every cell of a paste in one go
+    const results = await Promise.allSettled(
+      rows.map((row) =>
+        cells.saveCell({
+          row,
+          column: status,
+          value: 'Lost',
+          previous: row.status,
+        }),
+      ),
+    )
+    expect(asked.count).toBe(0)
+    expect(results.map((r) => r.status)).toEqual([
+      'rejected',
+      'rejected',
+      'fulfilled',
+    ])
+    expect(results[0].reason.message).toBe('A Lost status needs a reason')
+    expect(results[0].reason.skipped).toBe(true)
+    expect(saved.map((s) => s.name)).toEqual(['D-3'])
+    expect(rows[0].status).toBe('Qualification')
+  })
 })

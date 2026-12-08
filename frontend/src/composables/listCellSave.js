@@ -50,7 +50,25 @@ export function useListCellSave({ doctype, meta, refreshRow }) {
     })
   }
 
-  async function saveCell({ row, column, value, previous }) {
+  // saves the List starts in one task: one edit, or every cell of a paste
+  let openBatch = null
+
+  function saveCell(change) {
+    const batch = openBatch || startBatch()
+    batch.size++
+    return writeCell(change, batch)
+  }
+
+  function startBatch() {
+    const batch = { size: 0 }
+    openBatch = batch
+    setTimeout(() => {
+      if (openBatch === batch) openBatch = null
+    })
+    return batch
+  }
+
+  async function writeCell({ row, column, value, previous }, batch) {
     const { field, fieldname } = column
     const record = await getRecord(row, field)
     const roles = getWorkflow(meta.value) ? await getCurrentRoles() : null
@@ -60,7 +78,7 @@ export function useListCellSave({ doctype, meta, refreshRow }) {
     if (isBlank(value) && isRequiredOn(field, record)) {
       throw new Error(__('{0} is required', [__(field.label)]))
     }
-    const reason = await getLostReason(fieldname, value, record.doc)
+    const reason = await getLostReason(fieldname, value, record.doc, batch)
     const modified = await save(
       row.name,
       { [fieldname]: value, ...reason },
@@ -74,12 +92,14 @@ export function useListCellSave({ doctype, meta, refreshRow }) {
 
   // A Lost status needs its reason, asked as the record page asks it
   // (doctypes/salesRecord.js) and saved with the status; Cancel stops the save.
-  async function getLostReason(fieldname, value, doc) {
+  // A paste never asks once per record: its Lost cells without a reason are skipped.
+  async function getLostReason(fieldname, value, doc, batch) {
     const statuses = LOST_STATUSES[doctype]?.()
     if (fieldname !== 'status' || !statuses) return {}
     await statuses.list?.promise
     const status = statuses.data?.find((item) => item.name === value)
     if (status?.type !== 'Lost' || hasLostReason(doc)) return {}
+    if (batch.size > 1) throw skipped(__('A Lost status needs a reason'))
     const reason = await askLostReason(doctype)
     if (!reason) throw new Error(__('A Lost status needs a reason'))
     return reason
@@ -111,6 +131,11 @@ export function useListCellSave({ doctype, meta, refreshRow }) {
   }
 
   return { canEditCell, isCellRequired, saveCell }
+}
+
+/** A cell a paste left as it was; the batch counts it apart from a failed save. */
+function skipped(message) {
+  return Object.assign(new Error(message), { skipped: true })
 }
 
 function pick(doc, fieldnames) {
