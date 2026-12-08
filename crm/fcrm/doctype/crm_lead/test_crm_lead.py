@@ -634,6 +634,34 @@ class TestCRMLead(FrappeTestCase):
 		self.assertEqual(log[0].to_type, "On Hold")
 		self.assertEqual(log[1].from_type, "On Hold")
 
+	def test_product_totals_from_rows(self):
+		lead = create_lead(
+			first_name="Products",
+			products=[
+				{"product_name": "Widget", "qty": 2, "rate": 100},
+				{"product_name": "Gadget", "qty": 1, "rate": 50, "discount_percentage": 10},
+			],
+		)
+
+		self.assertEqual((lead.total, lead.net_total), (250, 245))
+		stored = frappe.db.get_value("CRM Lead", lead.name, ["total", "net_total"], as_dict=True)
+		self.assertEqual((stored.total, stored.net_total), (250, 245))
+
+	def test_products_and_totals_copied_to_deal(self):
+		lead = create_lead(
+			first_name="Products",
+			email="products@example.com",
+			products=[{"product_name": "Widget", "qty": 2, "rate": 100, "discount_percentage": 10}],
+		)
+
+		deal = frappe.get_doc("CRM Deal", lead.convert_to_deal())
+
+		self.assertEqual(
+			[(row.product_name, row.amount, row.net_amount) for row in deal.products], [("Widget", 200, 180)]
+		)
+		self.assertEqual((deal.total, deal.net_total), (200, 180))
+		self.assertEqual(len(frappe.get_doc("CRM Lead", lead.name).products), 1)
+
 
 def create_lead(**kwargs):
 	"""Helper function to create a CRM Lead for testing"""
