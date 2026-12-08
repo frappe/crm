@@ -1,6 +1,7 @@
 // The generic list page's view state as CRM stores and sends it.
 // Filters travel as CRM's dict: {fieldname: value} or {fieldname: [operator, value]}.
 
+import { postDownload } from '@/utils'
 import { getTitleKey } from '@/utils/genericList'
 import { parseGroupBy } from '@framework/ui/components/GroupBy'
 
@@ -214,6 +215,36 @@ export function resolveCurrentUser(filters = {}, user) {
       Array.isArray(value) ? value.map(resolve) : resolve(value),
     ]),
   )
+}
+
+/**
+ * Downloads a list as desk's report view exports it: the shown columns, the filters
+ * and sort, the selected rows or the first `pageLength` records (0: every record).
+ * export_query is POST-only, so a link cannot download it.
+ */
+export function exportList({
+  doctype,
+  fileType,
+  columns,
+  filters,
+  orderBy,
+  pageLength,
+  selection = [],
+}) {
+  const params = {
+    file_format_type: fileType,
+    title: doctype,
+    doctype,
+    fields: JSON.stringify(columns.map((column) => column.key)),
+    filters: JSON.stringify(filters),
+    order_by: orderBy,
+    page_length: pageLength,
+    start: 0,
+    view: 'Report',
+    with_comment_count: 1,
+  }
+  if (selection.length) params.selected_items = JSON.stringify(selection)
+  return postDownload('frappe.desk.reportview.export_query', params)
 }
 
 /** The page size this browser last chose for a doctype; null when none or storage is blocked. */

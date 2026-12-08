@@ -429,6 +429,7 @@ import Draggable from 'vuedraggable'
 import _ from 'lodash'
 import { importListFilters, withoutImportQuery } from '@/utils/dataImport'
 import {
+  exportList,
   getListQueryFilters,
   LIST_FILTERS_LABEL_QUERY,
   LIST_FILTERS_QUERY,
@@ -832,32 +833,23 @@ const currentFilters = computed(() =>
   }),
 )
 
-async function exportRows() {
-  let filters = JSON.stringify(currentFilters.value)
-
-  window.location.href = listExportUrl(filters)
-
+function exportRows() {
+  const exportAll = export_all.value
+  const args = {
+    doctype: props.doctype,
+    fileType: export_type.value,
+    columns: list.value.data.columns,
+    filters: currentFilters.value,
+    orderBy: list.value.params.order_by,
+    pageLength: exportAll
+      ? list.value.data.total_count
+      : list.value.params.page_length,
+    selection: exportAll ? [] : selectedRows.value,
+  }
   showExportDialog.value = false
   export_all.value = false
   export_type.value = 'Excel'
-}
-
-function listExportUrl(filters) {
-  let fields = JSON.stringify(list.value.data.columns.map((f) => f.key))
-
-  let order_by = list.value.params.order_by
-  let page_length = list.value.params.page_length
-  if (export_all.value) {
-    page_length = list.value.data.total_count
-  }
-
-  let url = `/api/method/frappe.desk.reportview.export_query?file_format_type=${export_type.value}&title=${props.doctype}&doctype=${props.doctype}&fields=${fields}&filters=${encodeURIComponent(filters)}&order_by=${order_by}&page_length=${page_length}&start=0&view=Report&with_comment_count=1`
-
-  // Add selected items parameter if rows are selected
-  if (selectedRows.value?.length && !export_all.value) {
-    url += `&selected_items=${JSON.stringify(selectedRows.value)}`
-  }
-  return url
+  return exportList(args)
 }
 
 let standardViews = []
