@@ -87,7 +87,7 @@
         v-if="isAdmin() || isManager()"
         class="form-control w-48"
         variant="outline"
-        :value="filters.user && getUser(filters.user).full_name"
+        :value="filters.user"
         doctype="User"
         :filters="{
           name: ['in', users.data.crmUsers?.map((u) => u.name)],

@@ -131,6 +131,7 @@
 
 <script setup>
 import { useBackClose } from '@/composables/phone'
+import { getRecordTitle } from '@/data/linkTitles'
 import { watchDebounced } from '@vueuse/core'
 import { BottomSheet, TextInput, frappeRequest } from 'frappe-ui'
 import { computed, ref, useId, watch } from 'vue'
@@ -313,7 +314,13 @@ const display = computed(() => {
   const option = selectOptions.value.find(
     (option) => option.value == props.modelValue,
   )
-  return option?.label ?? props.modelValue
+  if (option) return option.label
+  // a Link searches only once the sheet opens, so its value shows its record's title
+  const title =
+    isLink.value &&
+    props.doctype &&
+    getRecordTitle(props.doctype, props.modelValue)
+  return title || props.modelValue
 })
 
 /** Emits the value, and `pick` with the option it came from (none for Clear or a typed value). */
