@@ -137,6 +137,26 @@ class CRMOrganization {
 }
 ```
 
+## Kanban cards
+
+A doctype's kanban cards read `frontend/src/doctypes/<dt_slug>/kanban.js` (or `kanban.ts`), a class controller like `list.js`. There is no `CRM Form Script` row for it yet. The page itself (`create`, `header`, `bulkActions`) stays in `list.js`, and `list.js` columns never change a card.
+
+| Setting | Item | What it does |
+| --- | --- | --- |
+| `columns` | `{ fieldname, format(value, row), component }` | Changes how a card field draws, as the List page's `columns` change a cell. |
+| `activityTabs` | `'calls'`, `'tasks'`, `'notes'` | The record page's tabs the doctype's timeline holds, as the record script's `activityTabs`. A card counts its notes and tasks, and its `+` adds a note, a task, or a call (with calling on and a phone number on the card). |
+
+With no `kanban.js`, a card draws every field with the list's generic cells, counts only its emails (for a doctype that takes email) and has no `+`.
+
+```js
+class CRMLead {
+  onRender() {
+    this.columns = [WEBSITE_COLUMN]
+    this.activityTabs = ['calls', 'tasks', 'notes']
+  }
+}
+```
+
 ## Old names and old scripts
 
 | Old | New | What happens |

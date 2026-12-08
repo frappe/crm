@@ -51,6 +51,11 @@ const SETTINGS = {
     bulkActions: { store: 'bulkActions', initial: emptyList, check: isList },
     create: { store: 'create', initial: () => null, check: isCreateFlow },
   },
+  Kanban: {
+    columns: { store: 'columns', initial: emptyList, check: isList },
+    // the record page's tabs the timeline holds; a card counts and adds to them
+    activityTabs: { store: 'activityTabs', initial: emptyList, check: isList },
+  },
 }
 
 // scripts already warned about an old name, per controller class
