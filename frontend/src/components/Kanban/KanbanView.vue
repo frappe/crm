@@ -138,7 +138,10 @@
                   <div
                     class="relative z-10 pointer-events-none [&_button]:pointer-events-auto"
                   >
-                    <slot name="actions" v-bind="{ itemName: fields.name }">
+                    <slot
+                      name="actions"
+                      v-bind="{ fields, itemName: fields.name }"
+                    >
                       <div class="flex gap-2 items-center justify-between">
                         <div></div>
                         <Button

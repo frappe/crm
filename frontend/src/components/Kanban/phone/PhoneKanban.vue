@@ -53,12 +53,16 @@
           @contextmenu.prevent
         >
           <PhoneKanbanCard
+            :doctype="doctype"
             :record="record"
             :route="getDoctypeRoute(doctype, record.name)"
             :titleField="kanban.title_field"
             :fields="cardColumns"
             :cellOptions="cellOptions"
             :moveOptions="moveOptions(record, stage)"
+            :scriptColumns="script.columns"
+            :activityTabs="script.activityTabs"
+            @created="view.load()"
           />
         </div>
         <p
@@ -103,6 +107,7 @@ import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import PhoneKanbanCard from '@/components/Kanban/phone/PhoneKanbanCard.vue'
 import { useCardDrag } from '@/components/Kanban/phone/useCardDrag'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
+import { useKanbanScript } from '@/data/listScript'
 import { colors, parseColor } from '@/utils'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getLinkTitle } from '@/utils/genericList'
@@ -121,6 +126,8 @@ const emit = defineEmits(['create'])
 
 const { doctype } = props.view
 const actions = useGenericKanbanActions(props.view)
+// the card cells' overrides and the record page's tabs the cards count
+const script = useKanbanScript(doctype, props.view.listModel)
 const root = ref(null)
 const pager = ref(null)
 const tabs = ref([])

@@ -5,6 +5,7 @@ import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { getBuiltInPage } from '@/utils/doctypeRoutes'
 import { getOrderBy, getSort } from '@/utils/genericList'
+import { getKanbanExtraFields } from '@/utils/kanbanCard'
 import {
   getBareLikeCondition,
   getCrmColumns,
@@ -232,6 +233,7 @@ export function useGenericListView({
         title_field: settings.titleField,
         card_fields: settings.cardFields,
         kanban_columns: settings.kanbanColumns,
+        fields: getKanbanExtraFields(meta.value),
       }
     }
     return {
