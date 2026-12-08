@@ -1,5 +1,5 @@
-// The Breakdown dialog's pure parts: its ⋯ menu item, its title, its phone summary
-// and column widths, and the list filters a clicked group row turns into.
+// The Breakdown dialog's pure parts: its ⋯ menu item, its title, its Show menu, its
+// phone summary and column widths, and the list filters a clicked group row turns into.
 import { columnId } from '@framework/ui/components/GroupBy'
 
 /** The ⋯ menu item that opens the Breakdown dialog, the same on every list menu. */
@@ -18,6 +18,43 @@ export function getGroupSummaryText(fieldLabels, valueLabels) {
   return [fieldLabels.join(', '), valueLabels.join(', ')]
     .filter(Boolean)
     .join(' · ')
+}
+
+/**
+ * The Show picker's menu: "Count", then Sum, Average, Min and Max, each opening the
+ * fields it applies to; a function with no field left is left out. `functions` are
+ * `{ value, label, fields }`, `taken` the keys other rows hold, and `onPick` gets a
+ * key: "count" or "sum:deal_value". The `current` key is marked selected.
+ */
+export function getAggregateMenu(
+  functions,
+  { current = '', taken = [], onPick },
+) {
+  const isFree = (key) => key === current || !taken.includes(key)
+  const item = (label, key) => ({
+    label,
+    selected: key === current,
+    onClick: () => onPick(key),
+  })
+  return functions.flatMap((fn) => {
+    if (fn.value === 'count') {
+      return isFree('count') ? [item(__('Count'), 'count')] : []
+    }
+    const submenu = (fn.fields || [])
+      .filter((f) => isFree(`${fn.value}:${f.fieldname}`))
+      .map((f) => item(__(f.label), `${fn.value}:${f.fieldname}`))
+      .sort((a, b) => a.label.localeCompare(b.label))
+    return submenu.length ? [{ label: __(fn.label), submenu }] : []
+  })
+}
+
+/** "Count" or "Sum of Lead Score" for an aggregate key, from the same `functions`. */
+export function getAggregateLabel(functions, key) {
+  const [value, fieldname] = key.split(':')
+  const fn = functions.find((f) => f.value === value)
+  if (!fn || value === 'count') return __(fn?.label || value)
+  const field = fn.fields?.find((f) => f.fieldname === fieldname)
+  return __('{0} of {1}', [__(fn.label), __(field?.label || fieldname)])
 }
 
 // rem: a count fits "Count" and its sort glyph; other values fit an amount

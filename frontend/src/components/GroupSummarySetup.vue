@@ -44,27 +44,40 @@
           :key="`aggregate-${i}`"
           class="group relative"
         >
-          <Combobox
-            class="w-52"
-            :modelValue="key || null"
-            :options="aggregateOptions(key)"
-            :placeholder="__('Pick a value')"
-            @update:modelValue="(value) => setAggregate(i, value)"
-          />
+          <DropdownSheet
+            :options="aggregateMenu(i)"
+            :title="__('Show')"
+            align="start"
+          >
+            <Button variant="subtle" class="w-52 !justify-between">
+              <span class="truncate">{{ aggregateLabel(key) }}</span>
+              <template #suffix>
+                <span
+                  class="lucide-chevron-down size-4 shrink-0 text-ink-gray-5"
+                  aria-hidden="true"
+                />
+              </template>
+            </Button>
+          </DropdownSheet>
           <Button
             v-if="aggregates.length > 1"
             v-bind="removeButton"
             @click="removeAggregate(i)"
           />
         </div>
-        <Button
-          v-if="aggregates.every(Boolean)"
-          variant="ghost"
-          icon="lucide-plus"
-          :tooltip="__('Show another value')"
-          :aria-label="__('Show another value')"
-          @click="aggregates.push('')"
-        />
+        <DropdownSheet
+          v-if="aggregateMenu(aggregates.length).length"
+          :options="aggregateMenu(aggregates.length)"
+          :title="__('Show another value')"
+          align="start"
+        >
+          <Button
+            variant="ghost"
+            icon="lucide-plus"
+            :tooltip="__('Show another value')"
+            :aria-label="__('Show another value')"
+          />
+        </DropdownSheet>
       </div>
     </div>
     <div
@@ -90,6 +103,8 @@ import {
   getGroupByFields,
 } from '@framework/ui/components/GroupBy'
 import { useDoctypeMeta } from '@framework/ui/composables/useDoctypeMeta'
+import DropdownSheet from '@/components/DropdownSheet.vue'
+import { getAggregateLabel, getAggregateMenu } from '@/utils/groupSummary'
 import { Combobox, Switch } from 'frappe-ui'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 
@@ -112,7 +127,7 @@ const fields = ref([''])
 const aggregates = ref([])
 const showTotals = ref(false)
 
-// "count" or "sum:deal_value", one key per aggregate so a Combobox can hold it
+// "count" or "sum:deal_value", one key per aggregate
 const toKey = (a) =>
   a.function === 'count' ? 'count' : `${a.function}:${a.fieldname}`
 function fromKey(key) {
@@ -129,7 +144,7 @@ watch(
       fields.value = picked.length ? [...picked] : ['']
     }
     const keys = (settings?.aggregates || [{ function: 'count' }]).map(toKey)
-    if (!sameList(keys, aggregates.value.filter(Boolean))) {
+    if (!sameList(keys, aggregates.value)) {
       aggregates.value = keys
     }
     showTotals.value = Boolean(settings?.showTotals)
@@ -147,7 +162,7 @@ function save() {
   emit('update:settings', {
     ...props.settings,
     fields: picked,
-    aggregates: aggregates.value.filter(Boolean).map(fromKey),
+    aggregates: aggregates.value.map(fromKey),
     showTotals: showTotals.value || undefined,
   })
 }
@@ -162,8 +177,8 @@ function removeField(i) {
   save()
 }
 
-function setAggregate(i, value) {
-  aggregates.value[i] = value || ''
+function setAggregate(i, key) {
+  aggregates.value[i] = key
   save()
 }
 
@@ -196,23 +211,23 @@ function fieldOptions(current) {
     .sort(byLabel)
 }
 
-// "Count", then "Sum of Deal Value" and the like, grouped by function
-function aggregateOptions(current) {
-  const free = (key) => key === current || !aggregates.value.includes(key)
-  return AGGREGATE_FUNCTIONS.map((fn) => ({
-    group: __(fn.label),
-    hideLabel: fn.value === 'count',
-    options:
-      fn.value === 'count'
-        ? [{ label: __('Count'), value: 'count' }].filter((o) => free(o.value))
-        : getAggregateFields(metaFields.value, fn.value, props.exclude)
-            .map((f) => ({
-              label: __('{0} of {1}', [__(fn.label), __(f.label)]),
-              value: `${fn.value}:${f.fieldname}`,
-            }))
-            .filter((o) => free(o.value))
-            .sort(byLabel),
-  })).filter((group) => group.options.length)
+// each function with the fields it applies to; Count needs none
+const aggregateFunctions = computed(() =>
+  AGGREGATE_FUNCTIONS.map((fn) => ({
+    ...fn,
+    fields: getAggregateFields(metaFields.value, fn.value, props.exclude),
+  })),
+)
+
+const aggregateLabel = (key) => getAggregateLabel(aggregateFunctions.value, key)
+
+// row i's menu; at the end of the list it adds a row
+function aggregateMenu(i) {
+  return getAggregateMenu(aggregateFunctions.value, {
+    current: aggregates.value[i],
+    taken: aggregates.value.filter((_, j) => j !== i),
+    onPick: (key) => setAggregate(i, key),
+  })
 }
 
 // with nothing grouped yet, the first pick is the next step

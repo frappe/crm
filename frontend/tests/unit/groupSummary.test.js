@@ -1,4 +1,6 @@
 import {
+  getAggregateLabel,
+  getAggregateMenu,
   getBreakdownOption,
   getGroupFilters,
   getGroupSummaryText,
@@ -113,5 +115,72 @@ describe('Breakdown phone columns', () => {
     })
     expect(widths.status).toBe('max(5rem, calc((100cqw - 6.5rem) / 2))')
     expect(widths.source).toBe(widths.status)
+  })
+})
+
+describe('Breakdown Show menu', () => {
+  const functions = [
+    { value: 'count', label: 'Count' },
+    {
+      value: 'sum',
+      label: 'Sum',
+      fields: [
+        { fieldname: 'lead_score', label: 'Lead Score' },
+        { fieldname: 'deal_value', label: 'Deal Value' },
+      ],
+    },
+    { value: 'avg', label: 'Average', fields: [] },
+  ]
+  const labels = (menu) =>
+    menu.map((item) =>
+      item.submenu
+        ? { [item.label]: item.submenu.map((sub) => sub.label) }
+        : item.label,
+    )
+
+  it('lists Count, then each function with its fields', () => {
+    const menu = getAggregateMenu(functions, { onPick: vi.fn() })
+    expect(labels(menu)).toEqual([
+      'Count',
+      { Sum: ['Deal Value', 'Lead Score'] },
+    ])
+  })
+
+  it('leaves out a function with no fields', () => {
+    const menu = getAggregateMenu(functions, { onPick: vi.fn() })
+    expect(menu.map((item) => item.label)).not.toContain('Average')
+  })
+
+  it('leaves out what other rows show, and a function left with nothing', () => {
+    const menu = getAggregateMenu(functions, {
+      taken: ['count', 'sum:deal_value', 'sum:lead_score'],
+      onPick: vi.fn(),
+    })
+    expect(menu).toEqual([])
+  })
+
+  it("keeps and marks the row's own pick", () => {
+    const menu = getAggregateMenu(functions, {
+      current: 'sum:deal_value',
+      taken: ['count'],
+      onPick: vi.fn(),
+    })
+    expect(labels(menu)).toEqual([{ Sum: ['Deal Value', 'Lead Score'] }])
+    expect(menu[0].submenu.map((item) => item.selected)).toEqual([true, false])
+  })
+
+  it('picks a field by its key', () => {
+    const onPick = vi.fn()
+    const menu = getAggregateMenu(functions, { onPick })
+    menu[0].onClick()
+    menu[1].submenu[1].onClick()
+    expect(onPick.mock.calls).toEqual([['count'], ['sum:lead_score']])
+  })
+
+  it("names a pick as the table's column", () => {
+    expect(getAggregateLabel(functions, 'count')).toBe('Count')
+    expect(getAggregateLabel(functions, 'sum:lead_score')).toBe(
+      'Sum of Lead Score',
+    )
   })
 })
