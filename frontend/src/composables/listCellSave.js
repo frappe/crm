@@ -5,13 +5,22 @@ import {
   saveRecordValues,
   updateCachedRecord,
 } from '@/data/document'
+import { askLostReason } from '@/composables/lostReason'
 import { getCurrentRoles } from '@/data/recordLocks'
+import { statusesStore } from '@/stores/statuses'
+import { hasLostReason } from '@/utils/lostReason'
 import {
   dependsOnRecord,
   isEditableOn,
   isRequiredOn,
 } from '@/utils/editableCells'
 import { getWorkflow } from '@/utils/recordPage'
+
+// the doctypes whose Lost statuses need a reason, with their statuses
+const LOST_STATUSES = {
+  'CRM Lead': () => statusesStore().leadStatuses,
+  'CRM Deal': () => statusesStore().dealStatuses,
+}
 
 /**
  * A generic list's inline edits, decided and saved as the record page does.
@@ -51,10 +60,11 @@ export function useListCellSave({ doctype, meta, refreshRow }) {
     if (isBlank(value) && isRequiredOn(field, record)) {
       throw new Error(__('{0} is required', [__(field.label)]))
     }
+    const reason = await getLostReason(fieldname, value, record.doc)
     const modified = await save(
       row.name,
-      { [fieldname]: value },
-      { [fieldname]: previous },
+      { [fieldname]: value, ...reason },
+      { [fieldname]: previous, ...pick(record.doc, Object.keys(reason)) },
     )
     row[fieldname] = value
     updateCachedRecord(doctype, row.name, { [fieldname]: value, modified })
@@ -62,10 +72,24 @@ export function useListCellSave({ doctype, meta, refreshRow }) {
     return modified
   }
 
+  // A Lost status needs its reason, asked as the record page asks it
+  // (doctypes/salesRecord.js) and saved with the status; Cancel stops the save.
+  async function getLostReason(fieldname, value, doc) {
+    const statuses = LOST_STATUSES[doctype]?.()
+    if (fieldname !== 'status' || !statuses) return {}
+    await statuses.list?.promise
+    const status = statuses.data?.find((item) => item.name === value)
+    if (status?.type !== 'Lost' || hasLostReason(doc)) return {}
+    const reason = await askLostReason(doctype)
+    if (!reason) throw new Error(__('A Lost status needs a reason'))
+    return reason
+  }
+
   // the row decides a plain field; the record page's own rules need the record
   async function getRecord(row, field) {
     const needsRecord =
       dependsOnRecord(field) ||
+      (field.fieldname === 'status' && Boolean(LOST_STATUSES[doctype])) ||
       Boolean(getWorkflow(meta.value)) ||
       (await hasFormScripts(doctype))
     if (needsRecord) return loadRecord(doctype, row.name)
@@ -87,6 +111,10 @@ export function useListCellSave({ doctype, meta, refreshRow }) {
   }
 
   return { canEditCell, isCellRequired, saveCell }
+}
+
+function pick(doc, fieldnames) {
+  return Object.fromEntries(fieldnames.map((name) => [name, doc?.[name]]))
 }
 
 function isBlank(value) {

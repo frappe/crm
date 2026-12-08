@@ -8,6 +8,9 @@ const NOT_FILTERED_TYPES = ['Datetime', 'Time']
 // (an assignee's cell filters by the person clicked)
 const NOT_FILTERED_KEYS = ['_user_tags', '_comments', '_liked_by']
 
+// fields an action owns, never typed in: a lead is converted by Convert to Deal
+const ACTION_FIELDS = { 'CRM Lead': ['converted'] }
+
 // fieldtypes the field kit edits inside a 40px cell; long text, tables, files and
 // Dynamic Link (it reads its doctype from another field) stay read-only
 const INLINE_FIELDTYPES = [
@@ -30,11 +33,12 @@ const INLINE_FIELDTYPES = [
 
 /**
  * Whether a field can ever be edited from a list cell: a fieldtype the kit
- * edits inline, not read-only, fetched, virtual or set-only-once, and at
- * permission level 0 (the server refuses the rest).
+ * edits inline, not read-only, fetched, virtual or set-only-once, at
+ * permission level 0 (the server refuses the rest), and not set by an action.
  */
 export function isFieldEditable(field) {
   if (!field || !INLINE_FIELDTYPES.includes(field.fieldtype)) return false
+  if (ACTION_FIELDS[field.parent]?.includes(field.fieldname)) return false
   if (field.read_only || field.fetch_from || field.is_virtual) return false
   return !field.set_only_once && Number(field.permlevel || 0) <= 0
 }

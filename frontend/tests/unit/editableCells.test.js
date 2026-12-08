@@ -36,6 +36,14 @@ describe('editable cells', () => {
       expect(isFieldEditable(field(fieldtype))).toBe(false)
     }
     expect(isFieldEditable(undefined)).toBe(false)
+    // Convert to Deal sets a lead's converted; the list never types it
+    const converted = {
+      fieldname: 'converted',
+      fieldtype: 'Check',
+      parent: 'CRM Lead',
+    }
+    expect(isFieldEditable(converted)).toBe(false)
+    expect(isFieldEditable({ ...converted, parent: 'CRM Deal' })).toBe(true)
   })
 
   it('keeps read-only, fetched, virtual, set-once and higher-level fields read-only', () => {

@@ -26,6 +26,24 @@ vi.mock('@/data/document', () => ({
     return `m${saved.length}`
   },
 }))
+const asked = vi.hoisted(() => ({ reason: null, count: 0 }))
+vi.mock('@/composables/lostReason', () => ({
+  askLostReason: async () => {
+    asked.count++
+    return asked.reason
+  },
+}))
+vi.mock('@/stores/statuses', () => ({
+  statusesStore: () => ({
+    dealStatuses: {
+      data: [
+        { name: 'Qualification', type: 'Open' },
+        { name: 'Lost', type: 'Lost' },
+      ],
+    },
+  }),
+}))
+
 vi.mock('@/data/recordLocks', () => ({
   getCurrentRoles: async () => ['Sales User'],
 }))
@@ -48,13 +66,13 @@ const industry = {
 
 const scopes = []
 
-function setup(rows) {
+function setup(rows, doctype = 'CRM Organization') {
   const refreshed = []
   const scope = effectScope()
   scopes.push(scope)
   const cells = scope.run(() =>
     useListCellSave({
-      doctype: 'CRM Organization',
+      doctype,
       meta: ref({ fields: [website.field, industry.field] }),
       getRow: (name) => rows.find((row) => row.name === name),
       refreshRow: (name) => refreshed.push(name),
@@ -78,6 +96,8 @@ beforeEach(() => {
   records.loaded = {}
   records.scripts = false
   loads.length = 0
+  asked.reason = null
+  asked.count = 0
   conflict.next = false
 })
 
@@ -194,5 +214,80 @@ describe('list cell save', () => {
       cells.saveCell({ row, column: website, value: 'x', previous: '' }),
     ).rejects.toThrow('Someone changed this field')
     expect(refreshed).toEqual(['Acme'])
+  })
+
+  const status = {
+    fieldname: 'status',
+    label: 'Status',
+    field: { fieldname: 'status', fieldtype: 'Link', label: 'Status' },
+  }
+
+  it('asks a Lost status for its reason and saves them together', async () => {
+    const row = { name: 'D-1', status: 'Qualification' }
+    const { cells } = setup([row], 'CRM Deal')
+    records.loaded['D-1'] = {
+      doc: { ...row, lost_reason: null },
+      overrides: {},
+    }
+    asked.reason = { lost_reason: 'Price', lost_notes: '' }
+    await cells.saveCell({
+      row,
+      column: status,
+      value: 'Lost',
+      previous: 'Qualification',
+    })
+    expect(asked.count).toBe(1)
+    expect(saved).toEqual([
+      {
+        name: 'D-1',
+        values: { status: 'Lost', lost_reason: 'Price', lost_notes: '' },
+        original: {
+          status: 'Qualification',
+          lost_reason: null,
+          lost_notes: undefined,
+        },
+      },
+    ])
+  })
+
+  it('never sets a Lost status without a reason: Cancel stops the save', async () => {
+    const row = { name: 'D-1', status: 'Qualification' }
+    const { cells } = setup([row], 'CRM Deal')
+    records.loaded['D-1'] = { doc: row, overrides: {} }
+    await expect(
+      cells.saveCell({
+        row,
+        column: status,
+        value: 'Lost',
+        previous: 'Qualification',
+      }),
+    ).rejects.toThrow('A Lost status needs a reason')
+    expect(saved).toEqual([])
+  })
+
+  it('asks nothing for another status, or when the record already has a reason', async () => {
+    const row = { name: 'D-1', status: 'Lost' }
+    const { cells } = setup([row], 'CRM Deal')
+    records.loaded['D-1'] = {
+      doc: { ...row, lost_reason: 'Price' },
+      overrides: {},
+    }
+    await cells.saveCell({
+      row,
+      column: status,
+      value: 'Qualification',
+      previous: 'Lost',
+    })
+    await cells.saveCell({
+      row,
+      column: status,
+      value: 'Lost',
+      previous: 'Qualification',
+    })
+    expect(asked.count).toBe(0)
+    expect(saved.map((s) => s.values)).toEqual([
+      { status: 'Qualification' },
+      { status: 'Lost' },
+    ])
   })
 })
