@@ -17,6 +17,7 @@ import {
   getPendingFetchFields,
   getSourceFieldnames,
 } from '@/utils/fetchFrom'
+import { until } from '@vueuse/core'
 import { call, createDocumentResource, createResource, toast } from 'frappe-ui'
 import {
   effectScope,
@@ -235,17 +236,17 @@ export function useDocument(
 
     resource.save.loading = true
     try {
-      await call('crm.api.record.update_record', {
+      await saveRecordValues(
         doctype,
-        name: docname,
+        docname,
         values,
-        original: Object.fromEntries(
+        Object.fromEntries(
           Object.keys(values).map((field) => [
             field,
             resource.originalDoc[field],
           ]),
         ),
-      })
+      )
       resource.conflict = null
       await resource.reload()
       onSaved()
@@ -651,6 +652,58 @@ export function useDocument(
     triggerConvertToDeal,
     setFieldHtml,
   }
+}
+
+/**
+ * Save values on a record as the record page saves: the server checks the
+ * fields are writable and raises TimestampMismatchError when a field in
+ * `values` no longer holds its `original` value (each field as the caller
+ * read it). Resolves to the record's new `modified`.
+ */
+export function saveRecordValues(doctype, name, values, original) {
+  return call('crm.api.record.update_record', {
+    doctype,
+    name,
+    values,
+    original,
+  })
+}
+
+/** A record as this tab already holds it, `{doc, overrides}`, or null when it was never loaded. */
+export function getCachedRecord(doctype, name) {
+  const document = documentsCache[doctype]?.[name]
+  if (!document?.doc) return null
+  return { doc: document.doc, overrides: document.fieldPropertyOverrides || {} }
+}
+
+/**
+ * A record loaded as the record page loads it, `{doc, overrides}`: its form
+ * scripts run, so `overrides` holds their field properties. Throws when it
+ * cannot be read.
+ */
+export async function loadRecord(doctype, name) {
+  const { document } = useDocument(doctype, name, {
+    checkModified: true,
+    toastLoadErrors: false,
+  })
+  await until(() => document.scriptsLoaded || document.get.error).toBeTruthy()
+  if (!document.doc) throw document.get.error
+  return { doc: document.doc, overrides: document.fieldPropertyOverrides || {} }
+}
+
+/** Whether the doctype has form scripts, which may change its fields per record. */
+export async function hasFormScripts(doctype) {
+  const { scripts, hasNoScripts } = getScript(doctype)
+  await scripts.list?.promise?.catch(() => {})
+  return !hasNoScripts.value
+}
+
+/** Values saved on a record elsewhere, put on its cached copy without making it look edited. */
+export function updateCachedRecord(doctype, name, values) {
+  const document = documentsCache[doctype]?.[name]
+  if (!document?.doc) return
+  Object.assign(document.doc, values)
+  if (document.originalDoc) Object.assign(document.originalDoc, values)
 }
 
 /**

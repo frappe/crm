@@ -1,6 +1,8 @@
 import { layoutBulkActions, getBulkOptions } from '@/utils/bulkLayout'
 import {
+  getCellOptions,
   getRowContextMenu,
+  getSelectionCellOptions,
   isSelectionMenu,
   keepsBrowserMenu,
 } from '@/utils/rowContextMenu'
@@ -153,5 +155,113 @@ describe('browser context menu', () => {
     expect(keepsBrowserMenu({ target: cell }, noText)).toBe(false)
     const elsewhere = { toString: () => 'x', containsNode: () => false }
     expect(keepsBrowserMenu({ target: cell }, elsewhere)).toBe(false)
+  })
+})
+
+describe('cell context menu', () => {
+  const actions = {
+    edit: noop,
+    copy: noop,
+    paste: noop,
+    clear: noop,
+    filter: noop,
+  }
+  const row = {
+    rowOptions: [],
+    bulk: layoutBulkActions(ACTIONS),
+    open: noop,
+    openInNewTab: noop,
+    copyLink: noop,
+  }
+  const optionLabels = (options) => options.map((option) => option.label)
+
+  it('offers Edit, Copy, Paste, Clear and Filter on an editable cell, with their keys', () => {
+    const options = getCellOptions({
+      ...actions,
+      fieldLabel: 'Website',
+      filterText: 'acme.com',
+      isEditable: true,
+    })
+    expect(optionLabels(options)).toEqual([
+      'Edit Website',
+      'Copy',
+      'Paste',
+      'Clear',
+      'Filter by “acme.com”',
+    ])
+    expect(options.map((option) => option.shortcut)).toEqual([
+      'Enter',
+      'Mod+C',
+      'Mod+V',
+      'Delete',
+      undefined,
+    ])
+  })
+
+  it('offers only Copy and Filter on a read-only cell', () => {
+    const options = getCellOptions({
+      ...actions,
+      fieldLabel: 'Email',
+      filterText: 'a@acme.com',
+    })
+    expect(optionLabels(options)).toEqual(['Copy', 'Filter by “a@acme.com”'])
+  })
+
+  it('hides Clear for a required field and Filter for an empty value', () => {
+    const options = getCellOptions({
+      ...actions,
+      fieldLabel: 'Status',
+      isEditable: true,
+      isRequired: true,
+    })
+    expect(optionLabels(options)).toEqual(['Edit Status', 'Copy', 'Paste'])
+  })
+
+  it('shortens a long value in Filter by', () => {
+    const [, filter] = getCellOptions({
+      ...actions,
+      fieldLabel: 'Notes',
+      filterText: 'a very long value that goes on and on',
+    })
+    expect(filter.label).toBe('Filter by “a very long value that …”')
+  })
+
+  it('puts the cell group first, then the row menu', () => {
+    const cellOptions = getCellOptions({ ...actions, fieldLabel: 'Website' })
+    const groups = getRowContextMenu({ ...row, cellOptions })
+    expect(groups.map(labels).slice(0, 2)).toEqual([
+      ['Copy'],
+      ['Open', 'Open in new tab', 'Copy link'],
+    ])
+  })
+
+  it('sets or clears a column for a selection under "N selected"', () => {
+    const cellOptions = getSelectionCellOptions({
+      count: 3,
+      fieldLabel: 'Industry',
+      isEditable: true,
+      setAll: noop,
+      clearAll: noop,
+    })
+    const groups = getRowContextMenu({ ...row, cellOptions, selectionCount: 3 })
+    expect(groups[0]).toMatchObject({ group: '3 selected', hideLabel: false })
+    expect(labels(groups[0])).toEqual([
+      'Set Industry for 3',
+      'Clear Industry for 3',
+    ])
+    expect(labels(groups[1])).toContain('Edit')
+  })
+
+  it('offers no Clear for a required column and nothing for a read-only one', () => {
+    const required = getSelectionCellOptions({
+      count: 2,
+      fieldLabel: 'Status',
+      isEditable: true,
+      isRequired: true,
+    })
+    expect(required.map((option) => option.label)).toEqual(['Set Status for 2'])
+    expect(getSelectionCellOptions({ count: 2, fieldLabel: 'Email' })).toEqual(
+      [],
+    )
   })
 })

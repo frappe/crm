@@ -96,7 +96,18 @@ export function getSavedViewState(view) {
     cardFields: nonEmpty(view.kanban_fields),
     kanbanColumns: nonEmpty(view.kanban_columns),
     groupBySettings: parseGroupBy(view.group_by_settings),
+    inlineEditing: view.inline_editing ?? null,
   }
+}
+
+/** The view's Inline editing as the save APIs take it; left out until known, so a save keeps the stored value. */
+export function getListSettingsPayload({ inlineEditing }) {
+  return inlineEditing == null ? {} : { inline_editing: inlineEditing ? 1 : 0 }
+}
+
+/** Inline editing is on unless the view turned it off. */
+export function isInlineEditing(settings) {
+  return settings.inlineEditing == null || Boolean(settings.inlineEditing)
 }
 
 /** The state a response fills where the client sent nothing: the server's defaults. */

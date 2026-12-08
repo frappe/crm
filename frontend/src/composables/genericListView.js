@@ -1,6 +1,6 @@
 import { syncFiltersWithRoute } from '@/composables/genericListRoute'
 import { isPhone } from '@/composables/phone'
-import { trackCachedList } from '@/data/listCache'
+import { trackCachedList, updateCachedRows } from '@/data/listCache'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { getBuiltInPage } from '@/utils/doctypeRoutes'
@@ -11,6 +11,7 @@ import {
   getCrmColumns,
   getExtraFields,
   getFilterDict,
+  getListSettingsPayload,
   getKanbanData,
   getKanbanSettingsColumns,
   getLatestOnlyFetcher,
@@ -39,6 +40,7 @@ const SETTING_KEYS = [
   'cardFields',
   'kanbanColumns',
   'groupBySettings',
+  'inlineEditing',
 ]
 // the list counts up to this many records; the user can ask for the exact number
 const COUNT_LIMIT = 1000
@@ -352,6 +354,8 @@ export function useGenericListView({
       columns,
       rows: [...new Set(rows)],
       load_default_columns: false,
+      // left out until known, so a save keeps what is stored
+      ...getListSettingsPayload(settings),
     }
   }
 
@@ -411,6 +415,40 @@ export function useGenericListView({
     setFilters(dict)
   }
 
+  // the latest refresh of each row, by name; numbers only grow
+  const rowRefreshes = new Map()
+  let refreshSequence = 0
+
+  /**
+   * Reads one row again after an inline edit and puts it in place: values the
+   * server derives, Link titles. It keeps its place even if the edit moved it
+   * out of the filters or the sort, as a sheet does, until the list reloads.
+   */
+  async function refreshRow(name) {
+    const turn = ++refreshSequence
+    rowRefreshes.set(name, turn)
+    const response = await call('crm.api.list_view.get_list_view', {
+      ...getParams(),
+      filters: { name },
+      page_length: 1,
+      count_limit: 0,
+    }).catch(() => null)
+    // two quick saves read the row twice; only the later answer counts
+    if (rowRefreshes.get(name) !== turn) return
+    rowRefreshes.delete(name)
+    const fresh = response?.records?.[0]
+    if (!fresh || !data.value) return
+    data.value = {
+      ...data.value,
+      records: data.value.records.map((row) =>
+        row.name === name ? fresh : row,
+      ),
+      link_titles: { ...data.value.link_titles, ...response.link_titles },
+    }
+    listModel.data = { ...listModel.data, records: data.value.records }
+    updateCachedRows(doctype, fresh)
+  }
+
   function loadMore() {
     pageLength.value += pageSize.value
   }
@@ -467,6 +505,7 @@ export function useGenericListView({
     saveScrollTop,
     takeScrollTop,
     loadMore,
+    refreshRow,
     setPageSize,
     setSplitField,
     getParams,

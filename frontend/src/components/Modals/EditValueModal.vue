@@ -91,6 +91,8 @@ const typeDate = ['Date', 'Datetime']
 const props = defineProps({
   doctype: { type: String, required: true },
   selectedValues: { type: Set, required: true },
+  // a field to start on, as a cell menu's "Set <field> for N" opens it
+  fieldname: { type: String, default: '' },
 })
 
 const show = defineModel({ type: Boolean })
@@ -117,9 +119,10 @@ const fields = createResource({
   },
 })
 
-onMounted(() => {
-  if (fields.data?.length) return
-  fields.fetch()
+onMounted(async () => {
+  if (!fields.data?.length) await fields.fetch()
+  const picked = fields.data?.find((f) => f.fieldname === props.fieldname)
+  if (picked) changeField(picked)
 })
 
 const recordCount = computed(() => props.selectedValues?.size || 0)

@@ -39,3 +39,15 @@ export function useRecordLocks(document, meta, permissions) {
 
   return { lockReason }
 }
+
+let currentRoles = null
+
+/** The user's roles, as a workflow lock reads them; loaded once per tab. */
+export async function getCurrentRoles() {
+  currentRoles ||= createResource({
+    url: 'frappe.core.doctype.user.user.get_current_user_roles',
+    cache: 'currentUserRoles',
+  })
+  if (!currentRoles.data) await currentRoles.fetch()
+  return currentRoles.data || []
+}

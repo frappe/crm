@@ -58,11 +58,15 @@
       ref="table"
       v-model:selection="selection"
       v-model:sort="listSort"
-      :columns="listColumns"
+      :columns="tableColumns"
       :rows="rows"
       :loading="loading"
       :rowLink="rowLink"
+      :stickyFirstColumn="Boolean(editing)"
+      :saveCell="editing?.saveCell"
+      :canEditCell="editing?.canEditCell"
       gutter="1.25rem"
+      v-on="editing ? { cellMenu: openCellMenu } : {}"
       @column-resize="
         ({ fieldname, width }) => setColumnWidth(fieldname, width)
       "
@@ -167,10 +171,12 @@ import GenericListFooter from '@/components/ListViews/GenericListFooter.vue'
 import GenericRowContextMenu from '@/components/ListViews/GenericRowContextMenu.vue'
 import ScriptCell from '@/components/ListViews/ScriptCell.vue'
 import ListBulkActions from '@/components/ListBulkActions.vue'
+import { useListCellMenu } from '@/composables/listCellMenu'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { copyToClipboard } from '@/utils'
 import { layoutBulkActions } from '@/utils/bulkLayout'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { canFilterBy, getEditableColumns } from '@/utils/editableCells'
 import { getBulkActionOptions, getListColumns } from '@/utils/genericList'
 import {
   createRowCursor,
@@ -197,10 +203,6 @@ import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-const NOT_FILTERED_TYPES = ['Datetime', 'Time']
-// JSON lists: their raw value as a filter would match only that exact list
-// (an assignee's cell filters by the person clicked)
-const NOT_FILTERED_KEYS = ['_user_tags', '_comments', '_liked_by']
 // a row's first cell: dark and medium until the user opens it, then gray, as CRM's lists did
 const UNSEEN_CLASS = '[&_.text-base]:font-medium [&_.text-base]:text-ink-gray-9'
 const SEEN_CLASS = '[&_.text-base]:text-ink-gray-6'
@@ -233,6 +235,8 @@ const props = defineProps({
   canCreate: { type: Boolean, default: false },
   // the Like header's heart is on: the list shows only what the user liked
   likeFiltered: { type: Boolean, default: false },
+  // inline editing, when the view has it on: {saveCell, canEditCell} (useListCellSave)
+  editing: { type: Object, default: null },
 })
 
 const emit = defineEmits([
@@ -275,6 +279,13 @@ const bulkActionOptions = computed(() =>
 const listColumns = computed(() =>
   addRowActionsColumn(getListColumns(props.columns), props.rowActions),
 )
+// an editable list's columns know their field; the editor replaces a list
+// script's own cell while it edits
+const tableColumns = computed(() =>
+  props.editing
+    ? getEditableColumns(listColumns.value, props.cellOptions.meta)
+    : listColumns.value,
+)
 const hasRowActions = computed(() =>
   listColumns.value.some((c) => c.fieldname === ROW_ACTIONS_FIELD),
 )
@@ -305,7 +316,7 @@ function isScripted(column) {
 // the row actions cell is pinned by its mark (see the style).
 function cellAttrs(row, column) {
   if (column.fieldname === ROW_ACTIONS_FIELD) return { 'data-row-actions': '' }
-  if (column !== listColumns.value[0]) return {}
+  if (column.fieldname !== listColumns.value[0]?.fieldname) return {}
   const tinted =
     selected.value.has(row.name) || contextMenu.value?.name === row.name
   return {
@@ -349,6 +360,8 @@ const KEY_ACTIONS = {
 }
 
 useEventListener(window, 'keydown', (event) => {
+  // a key the editable List took, such as one typed into a cell
+  if (event.defaultPrevented) return
   const name = rowNames.value.includes(cursor.current) ? cursor.current : null
   const action = getListKeyAction(event, {
     hasCursor: Boolean(name),
@@ -362,12 +375,23 @@ useEventListener(window, 'keydown', (event) => {
 
 function openContextMenu(event) {
   const name = rowNameAt(event.target)
-  if (!name || keepsBrowserMenu(event)) return
+  // an editable list's cell opened its own menu (openCellMenu)
+  if (!name || event.defaultPrevented || keepsBrowserMenu(event)) return
   event.preventDefault()
   contextMenu.value = {
     name,
     at: menuPoint(event),
     options: contextMenuOptions(name),
+  }
+}
+
+// an editable list's cell: the List selected it and kept the browser's menu away
+function openCellMenu({ row, column, event }) {
+  const element = event.target.closest('[data-list-cell]')
+  contextMenu.value = {
+    name: row.name,
+    at: menuPoint(event),
+    options: contextMenuOptions(row.name, { row, column, element }),
   }
 }
 
@@ -382,7 +406,7 @@ function menuPoint(event) {
   return { x: rect.left, y: rect.bottom }
 }
 
-function contextMenuOptions(name) {
+function contextMenuOptions(name, cell = null) {
   const onSelection = isSelectionMenu(name, selection.value)
   const names = onSelection ? selection.value : [name]
   const unselect = onSelection
@@ -392,6 +416,9 @@ function contextMenuOptions(name) {
   const href = router.resolve(rowLink(row)).href
   return getRowContextMenu({
     selectionCount: onSelection ? names.length : 0,
+    cellOptions: cell
+      ? cellMenu.getOptions(cell, onSelection ? names : [])
+      : [],
     rowOptions: getRowActionOptions(props.rowActions, row),
     bulk: layoutBulkActions(
       bulkActions.value?.bulkActions(new Set(names), unselect),
@@ -429,12 +456,27 @@ function crmColumnOf(column) {
   return props.columns.find((c) => c.key === column.fieldname) || {}
 }
 
-// the first column opens the record; a click elsewhere filters by its value
+const cellMenu = useListCellMenu({
+  getCrmColumn: crmColumnOf,
+  getCellDisplay: () => props.cellOptions,
+  canEditCell: (row, column) => props.editing?.canEditCell(row, column),
+  isCellRequired: (row, column) => props.editing?.isCellRequired(row, column),
+  canBulkEdit: () => !bulkActionOptions.value.hideEdit,
+  bulk: {
+    edit: (names, fieldname) =>
+      bulkActions.value?.editValues(new Set(names), clearSelection, fieldname),
+    clear: (names, fieldname) =>
+      bulkActions.value?.clearValues(new Set(names), clearSelection, fieldname),
+  },
+  filter: (filter) => emit('applyFilter', filter),
+})
+
+// the first column opens the record; a click elsewhere filters by its value.
+// An editable list's click selects the cell; its menu filters.
 function applyFilter({ event, value }, column) {
   const crmColumn = crmColumnOf(column)
-  if (listColumns.value.indexOf(column) === 0) return
-  if (NOT_FILTERED_TYPES.includes(crmColumn.type)) return
-  if (NOT_FILTERED_KEYS.includes(crmColumn.key)) return
+  if (props.editing || listColumns.value.indexOf(column) === 0) return
+  if (!canFilterBy(crmColumn)) return
   event.stopPropagation()
   event.preventDefault()
   emit('applyFilter', { fieldname: crmColumn.key, value })
