@@ -11,13 +11,19 @@ from typing import ClassVar
 
 import frappe
 from frappe import _
-from frappe.automation_engine.actions.base import (
-	USER_CONTROL,
-	AutomationAction,
-	AutomationParamError,
-	render_value,
-)
-from frappe.automation_engine.actions.core import resolve_recipients
+
+try:
+	from frappe.automation_engine.actions.base import (
+		USER_CONTROL,
+		AutomationAction,
+		AutomationParamError,
+		render_value,
+	)
+	from frappe.automation_engine.actions.core import resolve_recipients
+except ImportError:  # automation engine ships with frappe v16+
+	USER_CONTROL = render_value = resolve_recipients = None
+	AutomationAction = object
+	AutomationParamError = Exception
 
 from crm.automation.scoring import adjust_lead_score, set_lead_temperature, temperature_options
 from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal, existing_deal
@@ -31,6 +37,16 @@ def require_doctype(doctype, allowed, label):
 			_("{0} must act on {1}, not {2}").format(label, " or ".join(allowed), doctype),
 			fieldname="target",
 		)
+
+
+def is_trusted(rule) -> bool:
+	"""Whether a System Manager built the flow. A frappe that cannot tell only lets a System
+	Manager save one."""
+	try:
+		from frappe.automation_engine.actions.base import is_trusted_flow
+	except ImportError:
+		return True
+	return is_trusted_flow(rule)
 
 
 def as_list(value) -> list:
@@ -200,6 +216,7 @@ class SendEmailToRecord(AutomationAction):
 	label = "Email the Lead or Deal"
 	description = "Send an email to the record's own address."
 	applicable_doctypes: ClassVar[list] = ["CRM Lead", "CRM Deal"]
+	required_permission: ClassVar[str] = "email"
 	output_schema: ClassVar[dict] = {"communication": {"doctype": "Communication"}}
 	params_schema: ClassVar[list] = [
 		{
@@ -226,6 +243,11 @@ class SendEmailToRecord(AutomationAction):
 		if params.get("email_template") and not frappe.db.exists("Email Template", params["email_template"]):
 			raise AutomationParamError(_("Unknown Email Template"), fieldname="email_template")
 
+	def check_permission(self, params, doctype, user=None):
+		super().check_permission(params, doctype, user)
+		if params.get("sender") and params["sender"] != (user or frappe.session.user):
+			raise AutomationParamError(_("You can only send email as yourself"), fieldname="sender")
+
 	def execute(self, doc, params, context):
 		from frappe.core.doctype.communication.email import make
 
@@ -233,19 +255,24 @@ class SendEmailToRecord(AutomationAction):
 		recipient = doc.get("email") if doc else None
 		if not recipient:
 			raise AutomationParamError(_("{0} has no email address").format(doc.doctype if doc else ""))
-		subject, message = self._content(doc, params)
-		sender = params.get("sender")
-		sent = make(
-			doctype=doc.doctype,
-			name=doc.name,
-			subject=subject,
-			content=message,
-			recipients=recipient,
-			communication_type="Communication",
-			send_email=True,
-			sender=sender or None,
-			sender_full_name=frappe.db.get_value("User", sender, "full_name") if sender else None,
-		)
+		sender = self._sender(params, context)
+		subject, message = self._content(doc, params, context)
+		# an email a flow sends is not a person's reply, so the customer is still waiting on one
+		frappe.flags.crm_automated_email = True
+		try:
+			sent = make(
+				doctype=doc.doctype,
+				name=doc.name,
+				subject=subject,
+				content=message,
+				recipients=recipient,
+				communication_type="Communication",
+				send_email=True,
+				sender=sender or None,
+				sender_full_name=frappe.db.get_value("User", sender, "full_name") if sender else None,
+			)
+		finally:
+			frappe.flags.crm_automated_email = False
 		return {
 			"detail": _("Emailed {0}: {1}").format(recipient, subject),
 			"communication": sent.get("name"),
@@ -253,14 +280,26 @@ class SendEmailToRecord(AutomationAction):
 			"sender": sender,
 		}
 
-	def _content(self, doc, params):
+	def _sender(self, params, context):
+		sender = params.get("sender")
+		if sender and sender != frappe.session.user and not is_trusted((context or {}).get("rule")):
+			frappe.throw(_("A flow can only send email as the user who built it"), frappe.PermissionError)
+		return sender
+
+	def _content(self, doc, params, context):
 		if not params.get("email_template"):
 			return params.get("subject"), params.get("message") or ""
 		# Rendered against `doc` so templates read the same `{{ doc.field }}` way they do
 		# everywhere else in Frappe.
 		template = frappe.get_doc("Email Template", params["email_template"])
-		context = {"doc": doc, "target": doc}
-		return template.get_formatted_subject(context), template.get_formatted_response(context)
+		values = {"doc": doc, "target": doc}
+		rule = (context or {}).get("rule")
+		if not is_trusted(rule):
+			from frappe.automation_engine.actions.base import plain_values
+
+			# the template is trusted, but the flow's author picked what it is rendered with
+			values = plain_values(values, rule)
+		return template.get_formatted_subject(values), template.get_formatted_response(values)
 
 
 class SendCRMNotification(AutomationAction):
@@ -268,6 +307,7 @@ class SendCRMNotification(AutomationAction):
 	label = "Notify in CRM"
 	description = "Send an in-app notification to CRM's notification bell."
 	applicable_doctypes: ClassVar[list] = ["CRM Lead", "CRM Deal"]
+	required_permission: ClassVar[str] = "read"
 	params_schema: ClassVar[list] = [
 		{
 			"fieldname": "recipients",

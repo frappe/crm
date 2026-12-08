@@ -33,6 +33,17 @@ def _get_recording_credentials(telephony_medium: str) -> tuple | None:
 	return None
 
 
+_PROVIDER_DOMAINS = {"Twilio": ("twilio.com",), "Exotel": ("exotel.com", "exotel.in")}
+
+
+def _is_provider_url(telephony_medium: str, url: str) -> bool:
+	"""Whether url is an https URL on the telephony provider's own domain."""
+	parsed = urlparse(url)
+	host = (parsed.hostname or "").lower()
+	domains = _PROVIDER_DOMAINS.get(telephony_medium, ())
+	return parsed.scheme == "https" and any(host == d or host.endswith(f".{d}") for d in domains)
+
+
 @frappe.whitelist()
 def is_call_integration_enabled():
 	return {
@@ -139,18 +150,36 @@ def add_task_to_call_log(call_sid: str, task: dict):
 
 @frappe.whitelist()
 def get_contact_lead_or_deal_from_number(number: str):
-	"""Name and doctype of the best match for a number, or (None, None)."""
-	match = _first_match(number)
+	"""Name and doctype of the best match the user can read, or (None, None)."""
+	return _name_and_doctype(_first_match(number, readable_only=True))
+
+
+def find_contact_lead_or_deal_from_number(number: str):
+	"""Name and doctype of the best match whatever the user can read, or (None, None).
+	For server-side linking only, never return it to the user."""
+	return _name_and_doctype(_first_match(number))
+
+
+@frappe.whitelist()
+def get_contact_by_phone_number(phone_number: str):
+	"""Contact-shaped dict for the best match the user can read, carrying `lead` or `deal`
+	when the match is one, so telephony callers can pick the record to link."""
+	return _contact_shape(_first_match(phone_number, readable_only=True), phone_number)
+
+
+def find_contact_by_phone_number(phone_number: str):
+	"""Like get_contact_by_phone_number, but whatever the user can read.
+	For server-side linking only, never return it to the user."""
+	return _contact_shape(_first_match(phone_number), phone_number)
+
+
+def _name_and_doctype(match: dict | None):
 	if not match:
 		return None, None
 	return match["docname"], match["doctype"]
 
 
-@frappe.whitelist()
-def get_contact_by_phone_number(phone_number: str):
-	"""Contact-shaped dict for the best match for a number, carrying `lead` or `deal`
-	when the match is one, so telephony callers can pick the record to link."""
-	match = _first_match(phone_number)
+def _contact_shape(match: dict | None, phone_number: str) -> dict:
 	if not match:
 		return {"mobile_no": phone_number}
 
@@ -167,9 +196,11 @@ def get_contact_by_phone_number(phone_number: str):
 	return result
 
 
-def _first_match(phone_number: str) -> dict | None:
+def _first_match(phone_number: str, readable_only: bool = False) -> dict | None:
 	matches = find_by_phone(phone_number)
-	return matches[0] if matches else None
+	if readable_only:
+		matches = (m for m in matches if frappe.has_permission(m["doctype"], "read", m["docname"]))
+	return next(iter(matches), None)
 
 
 def find_by_phone(phone_number: str) -> list[dict]:
@@ -364,7 +395,9 @@ def get_recording_url(call_log_name: str):
 	if not log.recording_url:
 		frappe.throw(_("Recording URL not found"), frappe.DoesNotExistError)
 
-	auth = _get_recording_credentials(log.telephony_medium)
+	auth = None
+	if _is_provider_url(log.telephony_medium, log.recording_url):
+		auth = _get_recording_credentials(log.telephony_medium)
 	# forward the browser's Range header so the provider (Twilio/Exotel CDN) can return
 	# just the requested bytes; falls back to the full file if it doesn't support ranges
 	req_headers = {}

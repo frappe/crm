@@ -52,7 +52,7 @@
                   <LoadingIndicator class="size-4" />
                 </div>
               </div>
-              <div class="flex flex-col gap-1">
+              <div class="flex flex-col gap-1 max-sm:min-w-0">
                 <div class="flex flex-col gap-1">
                   <div v-if="!editName" class="flex items-center gap-1">
                     <span
@@ -81,7 +81,7 @@
                       @click="save"
                     />
                   </div>
-                  <span class="text-p-sm text-ink-gray-6">
+                  <span class="text-p-sm text-ink-gray-6 max-sm:break-all">
                     {{ user.doc.email }}
                   </span>
                 </div>
@@ -95,7 +95,9 @@
         <div class="text-base-semibold text-ink-gray-9">
           {{ __('Account Info & Security') }}
         </div>
-        <div class="flex items-center justify-between mt-6">
+        <div
+          class="flex items-center justify-between mt-6 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
+        >
           <div class="flex flex-col gap-1">
             <span class="text-base-medium text-ink-gray-8">
               {{ __('Availability') }}
@@ -110,7 +112,40 @@
           </div>
           <AvailabilitySelect />
         </div>
-        <div class="flex items-center justify-between mt-6">
+        <div
+          class="flex items-center justify-between mt-6 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
+        >
+          <div class="flex flex-col gap-1">
+            <span class="text-base-medium text-ink-gray-8">
+              {{ __('Landing page') }}
+            </span>
+            <span class="text-p-sm text-ink-gray-6">
+              {{ __('Choose the page CRM opens to.') }}
+            </span>
+          </div>
+          <LandingPageSelect />
+        </div>
+        <div
+          v-if="settings.doc?.enable_morning_digest"
+          class="flex items-center justify-between mt-6 max-sm:gap-4"
+        >
+          <div class="flex flex-col gap-1">
+            <span class="text-base-medium text-ink-gray-8">
+              {{ __('Morning digest email') }}
+            </span>
+            <span class="text-p-sm text-ink-gray-6">
+              {{
+                __(
+                  'Get your follow-ups, replies, new assignments and tasks by email at about 8 AM.',
+                )
+              }}
+            </span>
+          </div>
+          <MorningDigestSwitch />
+        </div>
+        <div
+          class="flex items-center justify-between mt-6 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
+        >
           <div class="flex flex-col gap-1">
             <span class="text-base-medium text-ink-gray-8">
               {{ __('Emails & Signature') }}
@@ -128,7 +163,9 @@
             @click="emit('updateStep', 'user-email-settings')"
           />
         </div>
-        <div class="flex items-center justify-between mt-6">
+        <div
+          class="flex items-center justify-between mt-6 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
+        >
           <div class="flex flex-col gap-1">
             <span class="text-base-medium text-ink-gray-8">
               {{ __('Password') }}
@@ -156,8 +193,11 @@ import EditIcon from '@/components/Icons/EditIcon.vue'
 import SettingsLayoutBase from '@/components/Layouts/SettingsLayoutBase.vue'
 import ChangePasswordModal from '@/components/Modals/ChangePasswordModal.vue'
 import AvailabilitySelect from './AvailabilitySelect.vue'
+import LandingPageSelect from './LandingPageSelect.vue'
+import MorningDigestSwitch from './MorningDigestSwitch.vue'
 import AvailabilityDot from '@/components/AvailabilityDot.vue'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { getSettings } from '@/stores/settings'
 import { validateIsImageFile } from '@/utils'
 import {
   Avatar,
@@ -171,6 +211,8 @@ import {
 import { ref, computed, inject, useTemplateRef, nextTick } from 'vue'
 
 const emit = defineEmits(['updateStep'])
+
+const { _settings: settings } = getSettings()
 
 const { user: sessionUser } = inject('session')
 const user = createDocumentResource({ doctype: 'User', name: sessionUser })

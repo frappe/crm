@@ -2,15 +2,19 @@ import frappe
 from frappe import _
 from frappe.permissions import add_permission, update_permission_property
 from frappe.query_builder.functions import Count
+from frappe.utils import now
 from pypika import Criterion
 
-from crm.api.doc import get_assigned_users
-from crm.fcrm.doctype.crm_notification.crm_notification import notify_user
-from crm.integrations.api import find_by_phone, get_contact_lead_or_deal_from_number
-from crm.utils import normalize_phone
+from crm.api.interactions import record
+from crm.api.reply_alerts import Reply
+from crm.integrations.api import find_by_phone, find_contact_lead_or_deal_from_number
+from crm.utils import is_unattended, normalize_phone
 
 ALLOWED_WHATSAPP_ROLES = ["System Manager", "Sales Manager", "Sales User"]
 LEAD_SOURCE = "WhatsApp"
+INTERACTION_DIRECTIONS = {"Incoming": "Inbound", "Outgoing": "Outbound"}
+# declared as the whatsapp app's `whatsapp_managed_doctypes`: CRM creates these itself
+QUICK_CREATE_DOCTYPES = ("CRM Lead", "CRM Deal")
 CONFIRM_PARAM = "confirm_whatsapp_recipient_change"
 
 
@@ -27,10 +31,11 @@ def validate_access() -> None:
 
 
 def validate(doc, method):
-	# preserve the user's chosen reference for outgoing messages
-	if doc.direction == "Outgoing" and doc.reference_doctype and doc.reference_docname:
-		pass
-	else:
+	if not _is_crm_account(doc.whatsapp_account):
+		return
+
+	# A set reference is the sender's choice, or for a Flow response the record that sent the form.
+	if not (doc.reference_doctype and doc.reference_docname):
 		phone_number = _get_phone_number_from_profile(doc)
 		if phone_number:
 			_resolve_reference(doc, phone_number)
@@ -40,48 +45,66 @@ def validate(doc, method):
 
 def _resolve_reference(doc, phone_number: str) -> None:
 	try:
-		name, doctype = get_contact_lead_or_deal_from_number(phone_number)
+		name, doctype = find_contact_lead_or_deal_from_number(phone_number)
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), "CRM WhatsApp: failed to resolve contact from number")
 		return
 
 	if not name and doc.direction == "Incoming":
-		action = _lead_append_action(doc.whatsapp_account)
-		if action:
-			name, doctype = _create_lead(doc, action), "CRM Lead"
+		account = _quick_create_target(doc.whatsapp_account)
+		if account:
+			create = _create_lead if account.append_to == "CRM Lead" else _create_deal
+			name, doctype = create(doc, account), account.append_to
 
 	if name:
 		doc.reference_doctype = doctype
 		doc.reference_docname = name
 
 
-def _lead_append_action(account: str | None):
-	"""An account that appends incoming messages to CRM Lead has asked for leads from new
-	senders; that configuration is the opt-in, there is no separate switch."""
+def _is_crm_account(account: str | None) -> bool:
+	"""Another app's number is that app's business: CRM neither files its messages nor links its senders."""
+	return bool(account) and frappe.get_cached_value("WA Account", account, "app") == "crm"
+
+
+def _quick_create_target(account: str | None):
+	"""The account, when its `append_to` is CRM Lead or CRM Deal: its switch for creating one from a new sender."""
 	if not account:
 		return None
-	for action in frappe.get_cached_doc("WA Account", account).get("append_actions", []):
-		if action.append_to == "CRM Lead" and action.trigger_on in ("Incoming", "Both"):
-			return action
-	return None
+	account = frappe.get_cached_doc("WA Account", account)
+	return account if account.append_to in QUICK_CREATE_DOCTYPES else None
 
 
-def _create_lead(doc, action) -> str:
-	"""Built as the whatsapp app's append action would build it, so the message's reference
-	is set before that action runs and it finds nothing left to do. The source is the one
-	thing the whatsapp app cannot know."""
+def _create_lead(doc, account) -> str:
+	"""The account's own mappings still apply, so an account set up before the switch existed
+	keeps filling the fields it chose."""
 	profile = frappe.get_cached_doc("WA Profile", doc.to)
 	lead = frappe.new_doc("CRM Lead")
-	lead.set(action.sender_field, profile.phone_number)
-	lead.set(action.sender_name_field, profile.profile_name)
-	if action.message_field:
-		lead.set(action.message_field, doc.message)
-	if action.timestamp_field:
-		lead.set(action.timestamp_field, doc.timestamp)
+	lead.set(account.sender_field or "mobile_no", profile.phone_number)
+	lead.set(account.sender_name_field or "first_name", profile.profile_name)
+	if account.message_field:
+		lead.set(account.message_field, doc.message)
+	if account.timestamp_field:
+		lead.set(account.timestamp_field, doc.timestamp)
 	if frappe.db.exists("CRM Lead Source", LEAD_SOURCE):
 		lead.source = LEAD_SOURCE
 	lead.insert(ignore_permissions=True)
 	return lead.name
+
+
+def _create_deal(doc, account) -> str:
+	"""A deal's mobile number comes from its primary contact, so the sender becomes that
+	contact; an existing contact with the number is reused."""
+	from crm.fcrm.doctype.crm_deal.crm_deal import create_contact
+
+	profile = frappe.get_cached_doc("WA Profile", doc.to)
+	contact = create_contact({"first_name": profile.profile_name, "mobile_no": profile.phone_number})
+	deal = frappe.new_doc("CRM Deal")
+	deal.first_name = profile.profile_name
+	deal.append("contacts", {"contact": contact, "is_primary": 1})
+	if frappe.db.exists("CRM Lead Source", LEAD_SOURCE):
+		deal.source = LEAD_SOURCE
+	deal.insert(ignore_permissions=True)
+	return deal.name
 
 
 def _get_phone_number_from_profile(doc) -> str | None:
@@ -149,50 +172,43 @@ def _link_profile_to_crm_entities(doc) -> None:
 		frappe.log_error(frappe.get_traceback(), "CRM WhatsApp: failed to link profile to CRM entities")
 
 
-def notify_agent(doc, method=None):
-	if doc.direction == "Incoming":
-		if not doc.reference_doctype or not doc.reference_docname:
-			return
-		doctype = doc.reference_doctype
-		if doctype and doctype.startswith("CRM "):
-			doctype = doctype[4:].lower()
-		safe_reference_title = frappe.utils.escape_html(
-			get_record_title(doc.reference_doctype, doc.reference_docname)
-		)
-		notification_text = f"""
-            <div class="mb-2 leading-5 text-ink-gray-5">
-                <span class="font-medium text-ink-gray-9">{_("You")}</span>
-                <span>{_("received a whatsapp message in {0}").format(doctype)}</span>
-                <span class="font-medium text-ink-gray-9">{safe_reference_title}</span>
-            </div>
-        """
-		assigned_users = get_assigned_users(doc.reference_doctype, doc.reference_docname)
-		for user in assigned_users:
-			notify_user(
-				{
-					"owner": doc.owner,
-					"assigned_to": user,
-					"notification_type": "WhatsApp",
-					"message": doc.message,
-					"notification_text": notification_text,
-					"reference_doctype": "WA Message",
-					"reference_docname": doc.name,
-					"redirect_to_doctype": doc.reference_doctype,
-					"redirect_to_docname": doc.reference_docname,
-				}
-			)
+def update_reference_modified(doc, method=None):
+	"""A sent or received message bumps its lead or deal's modified time, as an email does."""
+	if doc.reference_doctype not in ("CRM Lead", "CRM Deal") or not doc.reference_docname:
+		return
+	if not frappe.db.get_single_value("FCRM Settings", "update_timestamp_on_new_communication"):
+		return
+	frappe.db.set_value(
+		doc.reference_doctype, doc.reference_docname, "modified", now(), update_modified=False
+	)
 
 
-def get_record_title(doctype: str, name: str) -> str:
-	"""The name people know a lead or deal by, as mention notifications show it."""
-	if doctype == "CRM Lead":
-		title = frappe.db.get_value(doctype, name, "lead_name")
-	elif doctype == "CRM Deal":
-		deal = frappe.db.get_value(doctype, name, ["organization", "lead_name"], as_dict=True)
-		title = deal and (deal.organization or deal.lead_name)
-	else:
-		title = None
-	return title or name
+def record_interaction(doc, method=None):
+	"""A reaction is not a message, so it neither asks for nor gives a reply. `creation` and not
+	`timestamp`: the webhook stores an incoming `timestamp` in the server's own time zone, which can
+	differ from the site's, so it does not compare with the time of an email or an outgoing message."""
+	if doc.reaction or not doc.reference_docname:
+		return
+	record(
+		doc.reference_doctype,
+		doc.reference_docname,
+		INTERACTION_DIRECTIONS.get(doc.direction),
+		doc.creation,
+		_whatsapp_reply(doc) if doc.direction == "Incoming" else None,
+		status_source="WhatsApp",
+		user=doc.owner,
+	)
+
+
+def _whatsapp_reply(doc) -> Reply:
+	profile = frappe.db.get_value("WA Profile", doc.to, ["profile_name", "phone_number"], as_dict=True)
+	return Reply(
+		channel="WhatsApp",
+		source_doctype=doc.doctype,
+		source_name=doc.name,
+		sender_name=(profile and (profile.profile_name or profile.phone_number)) or _("A customer"),
+		preview=doc.message,
+	)
 
 
 def guard_doc_recipient_change(doc) -> None:
@@ -211,7 +227,7 @@ def guard_recipient_change(
 	showing on the record after the change, so the user has to know before it happens."""
 	if not old_number or normalize_phone(old_number) == normalize_phone(new_number):
 		return
-	if frappe.form_dict.get(CONFIRM_PARAM) or _is_unattended():
+	if frappe.form_dict.get(CONFIRM_PARAM) or is_unattended() or not is_whatsapp_installed():
 		return
 
 	count = count_conversation(doctype, docname, old_number)
@@ -246,6 +262,18 @@ def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
 
 	Message = frappe.qb.DocType("WA Message")
 	Profile = frappe.qb.DocType("WA Profile")
+	Link = frappe.qb.DocType("Dynamic Link")
+	linked_profiles = (
+		frappe.qb.from_(Link)
+		.select(Link.parent)
+		.where(Link.parenttype == "WA Profile")
+		.where(
+			Criterion.any(
+				(Link.link_doctype == ref_doctype) & (Link.link_name == ref_docname)
+				for ref_doctype, ref_docname in references
+			)
+		)
+	)
 	rows = (
 		frappe.qb.from_(Message)
 		.join(Profile)
@@ -256,6 +284,7 @@ def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
 				(Message.reference_doctype == ref_doctype) & (Message.reference_docname == ref_docname)
 				for ref_doctype, ref_docname in references
 			)
+			| Message.to.isin(linked_profiles)
 		)
 		.groupby(Profile.phone_number)
 	).run()
@@ -263,46 +292,11 @@ def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
 	return sum(count for phone, count in rows if normalize_phone(phone) == target)
 
 
-def _is_unattended() -> bool:
-	"""No one is there to confirm: data import, patches, install and migrate."""
-	flags = frappe.flags
-	return bool(flags.in_import or flags.in_patch or flags.in_install or flags.in_migrate)
-
-
 @frappe.whitelist()
 def is_whatsapp_enabled():
 	if not frappe.db.exists("DocType", "WA Settings"):
 		return False
-	default_account = frappe.get_cached_value("WA Settings", "WA Settings", "default_account")
-	if not default_account:
-		return False
-	status = frappe.get_cached_value("WA Account", default_account, "status")
-	return status == "Active"
-
-
-# Link fields pointing at WA Account. Frappe refuses to delete a document that
-# any of these still reference, so these counts are what makes a delete impossible.
-ACCOUNT_LINK_FIELDS = {
-	"WA Message": "whatsapp_account",
-	"WA Profile": "whatsapp_account",
-	"WA Template": "whatsapp_account",
-	"WA Log": "account",
-}
-
-
-@frappe.whitelist()
-def get_account_usage(account: str) -> dict[str, int]:
-	"""Count what an account is still referenced by, so the UI can explain a refused
-	delete up front instead of surfacing Frappe's link-exists error."""
-	validate_access()
-
-	usage = {}
-	for doctype, fieldname in ACCOUNT_LINK_FIELDS.items():
-		if not frappe.db.exists("DocType", doctype):
-			continue
-		usage[doctype] = frappe.db.count(doctype, {fieldname: account})
-
-	return usage
+	return bool(frappe.db.exists("WA Account", {"app": "crm", "disabled": 0}))
 
 
 @frappe.whitelist()
@@ -323,7 +317,7 @@ def add_roles():
 		"WA Settings",
 		"WA Profile",
 	]
-	for doctype in doctypes:
+	for doctype in installed(doctypes):
 		for role in role_list:
 			if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role}):
 				continue
@@ -335,3 +329,14 @@ def add_roles():
 			update_permission_property(doctype, role, 0, "print", 1)
 			update_permission_property(doctype, role, 0, "report", 1)
 			update_permission_property(doctype, role, 0, "export", 1)
+
+	# Read only: the template form links to accounts and Flows, and accounts hold Meta credentials.
+	for doctype in installed(["WA Account", "WA Flow"]):
+		for role in role_list:
+			if not frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role}):
+				add_permission(doctype, role, 0, "read")
+
+
+def installed(doctypes: list[str]) -> list[str]:
+	"""An older whatsapp release lacks some DocTypes, such as WA Flow, and CRM may update first."""
+	return [doctype for doctype in doctypes if frappe.db.exists("DocType", doctype)]

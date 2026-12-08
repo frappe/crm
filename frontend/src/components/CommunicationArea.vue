@@ -15,6 +15,7 @@
     </div>
     <div class="flex gap-1.5">
       <Button
+        v-if="canEmail"
         variant="ghost"
         :class="[
           showEmailBox ? '!bg-surface-gray-4 hover:!bg-surface-gray-3' : '',
@@ -50,6 +51,7 @@
         onClick: submitEmail,
         disabled: emailEmpty,
       }"
+      :scheduleSend="scheduleEmail"
       :discardButtonProps="{
         onClick: async () => {
           await deleteAttachedFiles()
@@ -60,6 +62,7 @@
           newEmailEditor.bccEmails = []
           newEmailEditor.cc = false
           newEmailEditor.bcc = false
+          newEmailEditor.inReplyTo = ''
           newEmail = ''
         },
       }"
@@ -108,7 +111,8 @@ import EmailEditor from '@/components/EmailEditor.vue'
 import CommentBox from '@/components/CommentBox.vue'
 import CommentIcon from '@/components/Icons/CommentIcon.vue'
 import Email2Icon from '@/components/Icons/Email2Icon.vue'
-import { isContentEmpty } from '@/utils'
+import { isContentEmpty, htmlToText } from '@/utils'
+import { createDialog } from '@/utils/dialogs'
 import {
   getEmailSubject,
   loadUserEmailSubjects,
@@ -121,6 +125,7 @@ import { ref, watch, computed } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, default: 'CRM Lead' },
+  canEmail: { type: Boolean, default: true },
 })
 
 const doc = defineModel({ type: Object, default: () => ({}) })
@@ -268,7 +273,7 @@ const emailBlocked = computed(
   () => emailEmpty.value || newEmailEditor.value?.sendBlocked,
 )
 
-async function sendMail() {
+async function sendMail(sendAfter = null) {
   let fromEmail = newEmailEditor.value.fromEmail || getUser().email
   let recipients = newEmailEditor.value.toEmails
   let subject = newEmailEditor.value.subject
@@ -290,6 +295,8 @@ async function sendMail() {
     send_email: 1,
     sender: fromEmail,
     sender_full_name: getUser()?.full_name || undefined,
+    send_after: sendAfter || undefined,
+    in_reply_to: newEmailEditor.value.inReplyTo || undefined,
   })
 }
 
@@ -341,16 +348,55 @@ async function submitEmail() {
     success: __('Email sent'),
     error: (e) => e?.messages?.[0] || __('Failed to send email!'),
   })
+  if (await afterSend(sending))
+    capture('email_sent', { doctype: props.doctype })
+}
+
+function scheduleEmail(sendAfter, label, confirmed) {
+  if (emailBlocked.value) return
+  if (confirmed) return confirmSchedule(sendAfter, label)
+  createDialog({
+    title: __('Schedule email?'),
+    message: __('It will be sent on {0}.', [label]),
+    actions: [
+      {
+        label: __('Schedule'),
+        variant: 'solid',
+        onClick: ({ close }) => {
+          close()
+          confirmSchedule(sendAfter, label)
+        },
+      },
+    ],
+  })
+}
+
+async function confirmSchedule(sendAfter, label) {
+  showEmailBox.value = false
+  const scheduling = sendMail(sendAfter)
+  toast.promise(scheduling, {
+    loading: __('Scheduling email...'),
+    success: __('Email scheduled for {0}', [label]),
+    error: (e) => e?.messages?.[0] || __('Failed to schedule email!'),
+  })
+  if (await afterSend(scheduling)) {
+    capture('email_scheduled', { doctype: props.doctype })
+  }
+}
+
+// Clears the draft and refreshes the timeline once the email is saved
+async function afterSend(sending) {
   try {
     await sending
   } catch {
-    return
+    return false
   }
   newEmail.value = ''
+  newEmailEditor.value.inReplyTo = ''
   attachments.value = []
   reload.value = true
   emit('scroll')
-  capture('email_sent', { doctype: props.doctype })
+  return true
 }
 
 async function submitComment() {
@@ -395,9 +441,44 @@ function openCommentBox() {
   showCommentBox.value = true
 }
 
-function openEmailBox() {
+// `to`, when given, replaces the recipients, as when a contact's email opens it
+function openEmailBox(to) {
   if (showCommentBox.value) showCommentBox.value = false
   showEmailBox.value = true
+  if (typeof to === 'string' && to) newEmailEditor.value.toEmails = [to]
+}
+
+// A composer holding only the signature counts as empty
+const hasDraft = computed(() => {
+  if (attachments.value.length) return true
+  const text = (html) => htmlToText(html || '').replace(/\s+/g, '')
+  const content = text(newEmail.value)
+  return !!content && content !== text(signature.data)
+})
+
+// Puts a cancelled scheduled email back in the composer
+function restoreDraft(draft) {
+  const split = (emails) =>
+    emails
+      ? emails
+          .split(',')
+          .map((e) => e.trim())
+          .filter(Boolean)
+      : []
+  const editor = newEmailEditor.value
+  // The draft already carries its signature
+  signatureAdded.value = true
+  editor.subject = draft.subject
+  editor.inReplyTo = draft.in_reply_to || ''
+  editor.toEmails = split(draft.recipients)
+  editor.ccEmails = split(draft.cc)
+  editor.bccEmails = split(draft.bcc)
+  editor.cc = !!editor.ccEmails.length
+  editor.bcc = !!editor.bccEmails.length
+  editor.replyAddresses = [draft.sender?.match(/<(.+)>/)?.[1] || draft.sender]
+  attachments.value = draft.attachments
+  newEmail.value = draft.content
+  openEmailBox()
 }
 
 defineExpose({
@@ -406,5 +487,7 @@ defineExpose({
   editor: newEmailEditor,
   openCommentBox,
   openEmailBox,
+  hasDraft,
+  restoreDraft,
 })
 </script>

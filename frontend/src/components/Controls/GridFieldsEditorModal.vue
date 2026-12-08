@@ -98,6 +98,7 @@
 <script setup>
 import DragVerticalIcon from '@/components/Icons/DragVerticalIcon.vue'
 import { getMeta } from '@/stores/meta'
+import { editorFieldTypes } from '@/fieldKit/editorFieldTypes'
 import Draggable from 'vuedraggable'
 import { Combobox, Dialog, ErrorMessage } from 'frappe-ui'
 import { ref, computed } from 'vue'
@@ -107,14 +108,7 @@ const props = defineProps({
   parentDoctype: { type: String, default: '' },
 })
 
-const restrictedFieldTypes = [
-  'Section Break',
-  'Column Break',
-  'Tab Break',
-  'Table',
-  'Table MultiSelect',
-  'Image',
-]
+const fieldtypes = editorFieldTypes('gridColumns')
 
 const { getFields, getGridViewSettings, saveUserSettings } = getMeta(
   props.doctype,
@@ -130,8 +124,7 @@ const dirty = computed(() => {
 })
 
 const oldFields = computed(() => {
-  let _fields =
-    getFields({ restrictNoValueFields: false, restrictedFieldTypes }) || []
+  let _fields = getFields({ restrictNoValueFields: false, fieldtypes }) || []
   if (!_fields.length) return []
 
   let gridViewSettings = getGridViewSettings(props.parentDoctype)
@@ -151,8 +144,7 @@ const oldFields = computed(() => {
 const fields = ref(JSON.parse(JSON.stringify(oldFields.value || [])))
 
 const dropdownFields = computed(() => {
-  const _fields =
-    getFields({ restrictNoValueFields: false, restrictedFieldTypes }) || []
+  const _fields = getFields({ restrictNoValueFields: false, fieldtypes }) || []
   if (!_fields.length) return []
 
   return _fields

@@ -39,6 +39,19 @@ vi.mock('@/composables/useCommandPalette', () => ({
   commandPaletteOpen: ref(false),
   useCommandPaletteContext: vi.fn(),
 }))
+vi.mock('@/components/CommandPalette/listCommands', () => ({
+  filterListCommand: () => null,
+  flatFilterCommands: () => [],
+  switchViewCommand: () => null,
+  useFlatFilterOptions: () => ({}),
+}))
+vi.mock('@/composables/breakdown', () => ({ openBreakdown: vi.fn() }))
+vi.mock('@/components/GroupSummaryDialog.vue', () => ({
+  default: { render: () => null },
+}))
+vi.mock('@/components/DropdownSheet.vue', () => ({
+  default: { render: () => null },
+}))
 vi.mock('@framework/ui/components/GroupBy', () => ({
   GroupBy: { render: () => null },
   parseGroupBy: () => null,

@@ -1,17 +1,71 @@
-import { evaluateExpression } from '@/utils/expressions'
+import {
+  _eval,
+  evaluateDependsOnValue,
+  evaluateExpression,
+} from '@/utils/expressions'
+import { getSessionUser } from '@/utils/session'
 
 /**
  * Safely parse link_filters which can be a JSON string or already an object.
- * Returns the parsed object or null.
+ * Returns the parsed filters in the `{ fieldname: [operator, value] }` form
+ * expected by `frappe.desk.search.search_link`, or null.
+ *
+ * Frappe stores link_filters as a list of tuples
+ * (`[["User", "user_type", "=", "System User"]]`), so list input is
+ * converted to the mapping form — same as Desk's `parse_filters()`.
  */
-export function parseLinkFilters(linkFilters) {
+export function parseLinkFilters(linkFilters, context = {}) {
   if (!linkFilters) return null
-  if (typeof linkFilters === 'object') return linkFilters
+  if (typeof linkFilters === 'object') {
+    return normalizeLinkFilters(linkFilters, context)
+  }
   try {
-    return JSON.parse(linkFilters)
+    return normalizeLinkFilters(JSON.parse(linkFilters), context)
   } catch {
     return null
   }
+}
+
+/**
+ * Convert list-form link filters to the mapping form.
+ * Accepts `[doctype, fieldname, operator, value]` (the stored format,
+ * where `doctype` may be a dynamic-link descriptor object) or
+ * `[fieldname, operator, value]`. Non-list input is returned as-is.
+ *
+ * `eval:` values are evaluated against `context.doc` / `context.parent`
+ * (same as Desk's `parse_filters()`). The CRM frontend has no `frappe` global,
+ * so expressions only get `frappe.session.user`. A condition whose expression
+ * cannot be evaluated is skipped rather than sent to the server as a literal string.
+ *
+ * @param {Array|object} linkFilters
+ * @param {object} [context]
+ * @param {object} [context.doc] - the document the field belongs to
+ * @param {object} [context.parent] - parent document, for grid rows
+ */
+export function normalizeLinkFilters(linkFilters, context = {}) {
+  if (!Array.isArray(linkFilters)) return linkFilters
+
+  const { doc, parent } = context
+  const filters = {}
+  for (const condition of linkFilters) {
+    if (!Array.isArray(condition)) continue
+    let [fieldname, operator, value] =
+      condition.length >= 4 ? condition.slice(1) : condition
+    if (!fieldname || typeof fieldname !== 'string') continue
+    if (typeof value === 'string' && value.startsWith('eval:')) {
+      try {
+        value = _eval(value.slice(5), {
+          doc,
+          parent,
+          frappe: { session: { user: getSessionUser() } },
+        })
+      } catch {
+        continue
+      }
+    }
+    filters[fieldname] = [operator, value]
+  }
+  return filters
 }
 
 /**
@@ -125,56 +179,72 @@ export function applyStateFieldOptions(
 }
 
 /**
- * Group the Deal's `contact` Link field by the selected Organization: contacts
- * of that organization are listed first under their own label, every other
- * contact under a second one.
+ * A Deal's contact sections, in the field kit's Link `groups` shape: the
+ * organization's contacts first, every other contact below. Null without an
+ * organization.
  *
  * Contact doesn't have a direct "deal" relationship - the tie is via
  * `Contact.company_name`, which is set to the Deal's organization when a
  * contact is created from a Deal (see crm_deal.py::create_contact).
  *
- * Grouping rather than filtering keeps contacts that aren't linked to the
+ * Sections rather than a filter keep contacts that aren't linked to the
  * organization yet reachable, since a Deal's contact isn't always one of them.
- *
- * @param {object} field - processed field object
- * @param {object} doc - the document data (reads doc.organization)
- * @param {string} doctype - the field's doctype; only 'CRM Deal' is affected
- * @returns {object} the field, unchanged unless it is CRM Deal's `contact` field
  */
-export function applyContactOrganizationGrouping(field, doc, doctype) {
-  if (
-    !field ||
-    doctype !== 'CRM Deal' ||
-    field.fieldname !== 'contact' ||
-    field.fieldtype !== 'Link' ||
-    field.options !== 'Contact' ||
-    !doc?.organization
-  ) {
-    return field
-  }
-
-  return {
-    ...field,
-    grouping: {
-      filters: { company_name: doc.organization },
-      label: __('Contacts at {0}', [doc.organization]),
-      otherLabel: __('Other contacts'),
+export function dealContactGroups(organization) {
+  if (!organization) return null
+  return [
+    {
+      label: __('Contacts at {0}', [organization]),
+      filters: { company_name: organization },
     },
-  }
+    { label: __('Other contacts') },
+  ]
 }
 
 /**
- * Find mandatory fields that are missing values in the doc.
- * Respects script overrides for reqd and hidden.
+ * The sections a field's Link list splits into: a Deal's `contact` (a field of
+ * the Deal, or a column of one of its tables) gets `dealContactGroups`, any
+ * other field none.
+ *
+ * @param {object} field - field meta
+ * @param {object} doc - the Deal (reads doc.organization)
+ * @param {string} doctype - the Deal's doctype; only 'CRM Deal' is affected
+ */
+export function linkGroupsOf(field, doc, doctype) {
+  if (
+    doctype !== 'CRM Deal' ||
+    field?.fieldname !== 'contact' ||
+    field.fieldtype !== 'Link' ||
+    field.options !== 'Contact'
+  )
+    return undefined
+  return dealContactGroups(doc?.organization) ?? undefined
+}
+
+/**
+ * Find mandatory fields that are missing values in the doc, and in its child
+ * rows. Respects script overrides for reqd and hidden: a column's
+ * (`table.column`) and a row's own (`table.column:row`) for a child field.
  *
  * @param {Array} fields - raw field meta array from doctypesMeta
  * @param {object} doc - the document data
  * @param {object} [options]
  * @param {object} [options.propertyOverrides] - { fieldname: { reqd: true, hidden: false } }
- * @param {object} [options.doctypesMeta] - for resolving parent meta in mandatory_depends_on
+ * @param {object} [options.doctypesMeta] - for resolving parent meta in mandatory_depends_on, and the child tables' fields
  * @returns {string[]} array of missing field labels
  */
 export function findMissingMandatory(fields, doc, options = {}) {
+  return findMissingRequired(fields, doc, options).map(
+    (missing) => missing.label,
+  )
+}
+
+/**
+ * The fields `findMissingMandatory` finds, each as `{ fieldname, fieldLabel, label }`;
+ * a child row's also have its `table` fieldname and its `row`, and their `label`
+ * says which row.
+ */
+export function findMissingRequired(fields, doc, options = {}) {
   if (!fields || fields.length === 0) return []
   if (!doc) return []
 
@@ -183,37 +253,74 @@ export function findMissingMandatory(fields, doc, options = {}) {
 
   for (const df of fields) {
     const overrides = propertyOverrides[df.fieldname] || {}
+    if (isHiddenField(df, overrides)) continue
+    if (df.fieldtype === 'Table')
+      missingFields.push(...missingInRows(df, doc, options))
 
-    // Determine if field is hidden (script override wins)
-    const isHidden =
-      overrides.hidden !== undefined ? overrides.hidden : df.hidden
-    if (isHidden) continue
-
-    // Determine if field is required (script override wins)
-    let isRequired
-    if (overrides.reqd !== undefined) {
-      isRequired = overrides.reqd
-    } else if (df.reqd) {
-      isRequired = true
-    } else {
-      let parent = doctypesMeta[df.parent] || null
-      isRequired = evaluateExpression(df.mandatory_depends_on, doc, parent)
-    }
-
-    if (!isRequired) continue
-
-    const value = doc[df.fieldname]
+    const parent = doctypesMeta[df.parent] || null
     if (
-      value === undefined ||
-      value === null ||
-      (typeof value === 'string' && value.trim() === '') ||
-      (Array.isArray(value) && value.length === 0)
+      isRequiredField(df, overrides, doc, parent) &&
+      isEmptyValue(doc[df.fieldname])
     ) {
-      missingFields.push(df.label || df.fieldname)
+      const label = overrides.label || df.label || df.fieldname
+      missingFields.push({ fieldname: df.fieldname, fieldLabel: label, label })
     }
   }
 
   return missingFields
+}
+
+// each row's missing fields, labelled "<field> in <table> row <n>"
+function missingInRows(table, doc, options) {
+  const { propertyOverrides = {}, doctypesMeta = {} } = options
+  const childFields = doctypesMeta[table.options]?.fields || []
+  const missing = []
+  ;(doc[table.fieldname] || []).forEach((row, index) => {
+    for (const df of childFields) {
+      const column = `${table.fieldname}.${df.fieldname}`
+      const overrides = {
+        ...propertyOverrides[column],
+        ...propertyOverrides[`${column}:${row.name}`],
+      }
+      if (isHiddenField(df, overrides)) continue
+      if (!isRequiredField(df, overrides, row, doc)) continue
+      if (!isEmptyValue(row[df.fieldname])) continue
+      const fieldLabel = overrides.label || df.label || df.fieldname
+      missing.push({
+        fieldname: df.fieldname,
+        fieldLabel,
+        table: table.fieldname,
+        row,
+        label: __('{0} in {1} row {2}', [
+          fieldLabel,
+          table.label || table.fieldname,
+          row.idx || index + 1,
+        ]),
+      })
+    }
+  })
+  return missing
+}
+
+// a script's hidden wins
+function isHiddenField(df, overrides) {
+  return overrides.hidden !== undefined ? overrides.hidden : df.hidden
+}
+
+// a script's reqd wins, then the field's, then its mandatory_depends_on
+function isRequiredField(df, overrides, doc, parent) {
+  if (overrides.reqd !== undefined) return overrides.reqd
+  if (df.reqd) return true
+  return evaluateExpression(df.mandatory_depends_on, doc, parent)
+}
+
+export function isEmptyValue(value) {
+  return (
+    value === undefined ||
+    value === null ||
+    (typeof value === 'string' && value.trim() === '') ||
+    (Array.isArray(value) && value.length === 0)
+  )
 }
 
 /**
@@ -231,6 +338,18 @@ export function isMultiValueFilter(field, operator) {
 }
 
 /**
+ * Whether a filter field can use the `descendants of (inclusive)` operator.
+ *
+ * Frappe resolves it through the target's `lft` / `rgt`, so filtering a lead by
+ * a parent territory also matches its child territories. It only applies to a
+ * Link whose target is a tree — `get_filterable_fields` flags those with
+ * `is_tree`. Frappe takes a single node here, not a list.
+ */
+export function supportsTreeFilter(field) {
+  return field?.fieldtype === 'Link' && Boolean(field.is_tree)
+}
+
+/**
  * Coerce a stored `in` / `not in` value into the array a multi-select expects.
  *
  * A filter restored from a saved view or a URL can still hold the legacy
@@ -244,4 +363,29 @@ export function toFilterValueArray(value) {
     .split(',')
     .map((v) => v.trim())
     .filter(Boolean)
+}
+
+/** The fields of CRM Fields Layout tabs, in order. */
+export function layoutFieldsOf(tabs = []) {
+  return tabs.flatMap((tab) =>
+    (tab.sections || []).flatMap((section) =>
+      (section.columns || []).flatMap((column) =>
+        (column.fields || []).filter((field) => field?.fieldname),
+      ),
+    ),
+  )
+}
+
+/**
+ * The fields a create sheet checks before its insert: the ones its layout draws that a
+ * person can fill. A field with a default is left out (the server fills it), and so is
+ * a read-only one and one its `depends_on` hides.
+ */
+export function fieldsToFill(tabs, doc) {
+  return layoutFieldsOf(tabs).filter(
+    (field) =>
+      !field.default &&
+      !field.read_only &&
+      evaluateDependsOnValue(field.depends_on, doc),
+  )
 }

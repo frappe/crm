@@ -1,7 +1,17 @@
+from collections import defaultdict
+
 import frappe
+from frappe.permissions import get_doctypes_with_read
+from frappe.search.sqlite_search import SQLiteSearchIndexMissingError
 from frappe.utils import add_days, add_to_date, now_datetime
+from frappe.utils.global_search import search as global_search
+
+from crm.api.generic_pages import get_doctype_slug, get_doctype_slugs
+from crm.fcrm.doctype.crm_task.rules import is_follow_up
+from crm.search_sqlite import CRMSearch
 
 UPCOMING_LIMIT = 5
+ACTIVITY_LIMIT = 5
 UPCOMING_TASK_DAYS = 7
 UPCOMING_SLA_HOURS = 24
 # Anything older than this is backlog, not something to surface as upcoming.
@@ -9,6 +19,13 @@ OVERDUE_GRACE_DAYS = 3
 SLA_DUE_STATUSES = ["First Response Due", "Rolling Response Due"]
 OPEN_TASK_STATUSES = ["Done", "Canceled"]
 
+# one query on Frappe's global search index finds records of every other doctype
+GLOBAL_SEARCH_LIMIT = 10
+GLOBAL_SEARCH_MIN_LENGTH = 3
+DOCTYPE_LIMIT = 8
+
+# Searched directly: the doctypes in CRM's sidebar, as (route, title field, search fields).
+# `route` only fills the deprecated `route` keys; clients open records by doctype and name.
 SEARCH_TYPES = {
 	"CRM Lead": ("Lead", "lead_name", ["lead_name", "organization", "email", "mobile_no"]),
 	"CRM Deal": ("Deal", "organization", ["organization", "email", "mobile_no"]),
@@ -18,15 +35,40 @@ SEARCH_TYPES = {
 
 
 @frappe.whitelist()
-def search(query: str = "", recent_names: str | None = None):
-	"""Return permission-filtered CRM records for the command palette."""
+def search(query: str = "", recent_names: str | None = None, include_activity: bool = True):
+	"""Return permission-filtered records for the command palette.
+
+	Returns {matches, doctypes, activity, recent, upcoming}. A record opens by its `doctype` and
+	`name`, a doctype's list by its `doctype`, an activity hit by `parent_doctype` and
+	`parent_name`, an upcoming item by `reference_doctype` and `reference_name` (no name: the
+	doctype's list). `route` and `route_name` are deprecated: set for the sidebar doctypes only.
+	`include_activity` false leaves `activity` empty, for a client that asks `search_activity`
+	on its own so records need not wait for the slower activity index.
+	"""
 	query = (query or "").strip()
 	recent = _parse_recent(recent_names)
+	with_activity = include_activity and len(query) >= 2
 	return {
-		"matches": _search_all(query) if len(query) >= 2 else [],
+		"matches": _search_all(query) + _search_other_doctypes(query) if len(query) >= 2 else [],
+		"doctypes": _search_doctypes(query) if len(query) >= 2 else [],
+		"activity": _search_activity(query) if with_activity else [],
 		"recent": _get_recent(recent) if not query else [],
 		"upcoming": _get_upcoming() if not query else [],
 	}
+
+
+@frappe.whitelist(methods=["GET"])
+def search_activity(query: str) -> list[dict]:
+	"""Find comments, notes and emails that match the query, at most 5.
+
+	query: the text to look for; under 2 characters returns nothing.
+
+	Returns one row per readable record: `parent_doctype`, `parent_name` and `parent_title` (the
+	record it opens), `source_doctype` and `source_name` (the comment, note or email), `title`,
+	`snippet` and `hash` (the timeline row to scroll to). `route` and `route_name` are deprecated.
+	"""
+	query = (query or "").strip()
+	return _search_activity(query) if len(query) >= 2 else []
 
 
 def _get_upcoming():
@@ -41,7 +83,7 @@ def _upcoming_tasks():
 		return []
 	rows = frappe.get_list(
 		"CRM Task",
-		fields=["name", "title", "due_date", "reference_doctype", "reference_docname"],
+		fields=["name", "title", "status", "due_date", "all_day", "reference_doctype", "reference_docname"],
 		filters={
 			"status": ["not in", OPEN_TASK_STATUSES],
 			"assigned_to": frappe.session.user,
@@ -55,14 +97,19 @@ def _upcoming_tasks():
 
 def _upcoming_task(row):
 	reference = SEARCH_TYPES.get(row.reference_doctype)
+	has_parent = bool(row.reference_docname and get_doctype_slug(row.reference_doctype or ""))
 	return {
 		"kind": "task",
 		"name": row.name,
 		"title": row.title,
-		"label": "Task",
+		"label": "Follow-up" if is_follow_up(row) else "Task",
 		"due": str(row.due_date),
+		"all_day": row.all_day,
 		"route": reference[0] if reference and row.reference_docname else "Tasks",
 		"route_name": row.reference_docname if reference else None,
+		# a task opens its parent record, else the Tasks list
+		"reference_doctype": row.reference_doctype if has_parent else "CRM Task",
+		"reference_name": row.reference_docname if has_parent else None,
 	}
 
 
@@ -101,6 +148,8 @@ def _upcoming_sla(doctype, route, title_field):
 			"due": str(row.response_by),
 			"route": route,
 			"route_name": row.name,
+			"reference_doctype": doctype,
+			"reference_name": row.name,
 		}
 		for row in rows
 	]
@@ -123,7 +172,7 @@ def _search_all(query: str):
 
 
 def _search_doctype(doctype: str, config: tuple, query: str):
-	route, title_field, search_fields = config
+	_route, title_field, search_fields = config
 	fields = ["name", title_field, *search_fields]
 	rows = frappe.get_list(
 		doctype,
@@ -132,10 +181,49 @@ def _search_doctype(doctype: str, config: tuple, query: str):
 		order_by="modified desc",
 		limit_page_length=5,
 	)
+	return [{**_record(row, doctype, title_field), "keywords": _keywords(row, search_fields)} for row in rows]
+
+
+def _search_other_doctypes(query: str):
+	"""Records of the other doctypes that open in CRM, from Frappe's global search index.
+
+	The index holds only the doctypes and fields turned on in Global Search Settings.
+	"""
+	if len(query) < GLOBAL_SEARCH_MIN_LENGTH:
+		return []
 	return [
-		{**_record(row, doctype, route, title_field), "keywords": _keywords(row, search_fields)}
-		for row in rows
+		{
+			"doctype": hit.doctype,
+			"name": hit.name,
+			"title": hit.get("title") or hit.name,
+			"route": None,
+			"keywords": hit.content.replace("|||", " "),
+		}
+		for hit in global_search(query, limit=GLOBAL_SEARCH_LIMIT)
+		if hit.doctype not in SEARCH_TYPES and get_doctype_slug(hit.doctype)
 	]
+
+
+def _search_doctypes(query: str):
+	"""The readable doctypes that open in CRM with the query in their name, best match first."""
+	needle = query.lower()
+	readable = set(get_doctypes_with_read())
+	found = sorted(
+		(
+			doctype
+			for doctype in get_doctype_slugs().values()
+			if needle in doctype.lower() and doctype in readable
+		),
+		key=lambda doctype: (_match_tier(doctype.lower(), needle), doctype),
+	)
+	return [{"doctype": doctype} for doctype in found[:DOCTYPE_LIMIT]]
+
+
+def _match_tier(name: str, needle: str) -> int:
+	"""0 when the name starts with the needle, 1 when a later word does, 2 inside a word."""
+	if name.startswith(needle):
+		return 0
+	return 1 if f" {needle}" in name else 2
 
 
 def _keywords(row, search_fields: list[str]):
@@ -143,10 +231,86 @@ def _keywords(row, search_fields: list[str]):
 	return " ".join(str(row.get(field)) for field in ["name", *search_fields] if row.get(field))
 
 
+def _search_activity(query: str):
+	"""Comments, notes and emails matching the query, one per readable record of a DocType in the
+	sidebar (and Lead and Deal)."""
+	search = CRMSearch()
+	try:
+		hits = search.search(query)["results"]
+	except SQLiteSearchIndexMissingError:
+		return []
+
+	if search.is_post_filter_required:
+		hits = _readable_hits(hits, search.get_readable_doctypes())
+	targets = _activity_targets(hits)[:ACTIVITY_LIMIT]
+	records = _activity_records([key for key, _hit in targets])
+	return [_activity_row(hit, records[key]) for key, hit in targets if key in records]
+
+
+def _readable_hits(hits: list[dict], doctypes: list[str]):
+	hits = [hit for hit in hits if _parent_of(hit)[0] in doctypes]
+	readable = _activity_records([_parent_of(hit) for hit in hits])
+	return [hit for hit in hits if _parent_of(hit) in readable]
+
+
+def _activity_targets(hits: list[dict]):
+	"""Pair each hit with the record it opens, moving converted Lead hits to their readable Deal.
+
+	Hits must already be limited to parents the user can read.
+	"""
+	deal_by_lead = _readable_deals_by_lead(hits)
+	targets = {}
+	for hit in hits:
+		doctype, name = _parent_of(hit)
+		if doctype == "CRM Lead" and name in deal_by_lead:
+			doctype, name = "CRM Deal", deal_by_lead[name]
+		targets.setdefault((doctype, name), hit)
+	return list(targets.items())
+
+
+def _readable_deals_by_lead(hits: list[dict]):
+	leads = [hit["parent"].split(":", 1)[1] for hit in hits if hit["parent"].startswith("CRM Lead:")]
+	if not leads:
+		return {}
+	deals = frappe.get_list("CRM Deal", filters={"lead": ["in", leads]}, fields=["name", "lead"])
+	return {deal.lead: deal.name for deal in deals}
+
+
+def _parent_of(hit: dict) -> tuple[str, str]:
+	doctype, name = hit["parent"].split(":", 1)
+	return doctype, name
+
+
+def _activity_records(keys: list[tuple[str, str]]):
+	names = defaultdict(list)
+	for doctype, name in keys:
+		names[doctype].append(name)
+	return {
+		(record["doctype"], record["name"]): record
+		for doctype, doctype_names in names.items()
+		for record in _recent_doctype(doctype, doctype_names)
+	}
+
+
+def _activity_row(hit: dict, record: dict):
+	return {
+		"source_doctype": hit["doctype"],
+		"source_name": hit["name"],
+		"parent_doctype": record["doctype"],
+		"parent_name": record["name"],
+		"parent_title": record["title"],
+		"title": hit["title"],
+		"snippet": hit["content"],
+		"route": record["route"],
+		"route_name": record["name"],
+		"hash": hit["name"],
+	}
+
+
 def _get_recent(recent: dict):
 	results = []
 	for doctype, names in recent.items():
-		if doctype in SEARCH_TYPES and isinstance(names, list) and frappe.has_permission(doctype, "read"):
+		if isinstance(names, list) and _opens_for_user(doctype):
 			results.extend(_recent_doctype(doctype, names[:5]))
 	return results
 
@@ -154,16 +318,27 @@ def _get_recent(recent: dict):
 def _recent_doctype(doctype: str, names: list[str]):
 	if not names:
 		return []
-	route, title_field, _search_fields = SEARCH_TYPES[doctype]
-	rows = frappe.get_list(doctype, fields=["name", title_field], filters={"name": ["in", names]})
+	title_field = _title_field(doctype)
+	fields = list(dict.fromkeys(["name", title_field]))
+	rows = frappe.get_list(doctype, fields=fields, filters={"name": ["in", names]})
 	by_name = {row.name: row for row in rows}
-	return [_record(by_name[name], doctype, route, title_field) for name in names if name in by_name]
+	return [_record(by_name[name], doctype, title_field) for name in names if name in by_name]
 
 
-def _record(row, doctype: str, route: str, title_field: str):
+def _opens_for_user(doctype: str) -> bool:
+	return bool(get_doctype_slug(doctype)) and frappe.has_permission(doctype, "read")
+
+
+def _title_field(doctype: str) -> str:
+	if doctype in SEARCH_TYPES:
+		return SEARCH_TYPES[doctype][1]
+	return frappe.get_meta(doctype).title_field or "name"
+
+
+def _record(row, doctype: str, title_field: str):
 	return {
 		"doctype": doctype,
 		"name": row.name,
 		"title": row.get(title_field) or row.name,
-		"route": route,
+		"route": SEARCH_TYPES[doctype][0] if doctype in SEARCH_TYPES else None,
 	}

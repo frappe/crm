@@ -302,9 +302,12 @@ class TestCRMCallLog(IntegrationTestCase):
 				"lead_owner": "Administrator",
 			}
 		).insert()
-		call = create_test_call_log(reference_doctype="CRM Lead", reference_docname=lead.name)
+		sales_user = create_sales_user()
+		call = create_test_call_log(
+			caller=sales_user, reference_doctype="CRM Lead", reference_docname=lead.name
+		)
 
-		frappe.set_user(create_sales_user())
+		frappe.set_user(sales_user)
 		try:
 			result = get_call_log(call.name)
 		finally:
@@ -385,15 +388,16 @@ class TestCRMCallLog(IntegrationTestCase):
 	def test_call_log_hides_referenced_lead_name_user_cannot_read(self):
 		referenced = create_test_lead("Referenced Lead", "+919876500004")
 		create_test_lead("Other Lead", "+919876500004")
+		sales_user = create_sales_user()
 		call = create_test_call_log(
 			type="Outgoing",
-			caller="Administrator",
+			caller=sales_user,
 			to="+919876500004",
 			reference_doctype="CRM Lead",
 			reference_docname=referenced.name,
 		)
 
-		frappe.set_user(create_sales_user())
+		frappe.set_user(sales_user)
 		try:
 			result = get_call_log(call.name)
 		finally:
@@ -614,6 +618,52 @@ class TestCRMCallLog(IntegrationTestCase):
 		settings.get_password.return_value = "exotel_token"
 		with patch("crm.integrations.api.frappe.get_single", return_value=settings):
 			self.assertEqual(_get_recording_credentials("Exotel"), ("exotel_key", "exotel_token"))
+
+	def test_recording_proxy_auth_for_edited_url(self):
+		sales_user = create_sales_user()
+		call = create_test_call_log(
+			caller=sales_user,
+			telephony_medium="Twilio",
+			recording_url="https://api.twilio.com/2010-04-01/Accounts/AC1/Recordings/RE1",
+		)
+		frappe.set_user(sales_user)
+		try:
+			doc = frappe.get_doc("CRM Call Log", call.name)
+			doc.recording_url = "http://example.com/recording.mp3"
+			doc.save()
+			self.assertIsNone(_proxy_recording_auth(call.name))
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_recording_proxy_auth_for_provider_url(self):
+		urls = {
+			"Twilio": "https://api.twilio.com/2010-04-01/Accounts/AC1/Recordings/RE1",
+			"Exotel": "https://recordings.exotel.com/exotelrecordings/acme/abc.mp3",
+		}
+		for medium, url in urls.items():
+			call = create_test_call_log(telephony_medium=medium, recording_url=url)
+			self.assertEqual(_proxy_recording_auth(call.name), ("key", "secret"))
+
+	def test_recording_proxy_auth_for_http_url(self):
+		call = create_test_call_log(
+			telephony_medium="Twilio",
+			recording_url="http://api.twilio.com/2010-04-01/Accounts/AC1/Recordings/RE1",
+		)
+		self.assertIsNone(_proxy_recording_auth(call.name))
+
+
+def _proxy_recording_auth(call_log_name):
+	from crm.integrations.api import get_recording_url
+
+	upstream = MagicMock(status_code=200, headers={})
+	upstream.iter_content.return_value = iter([])
+	with (
+		patch("crm.integrations.api._get_recording_credentials", return_value=("key", "secret")),
+		patch("crm.integrations.api._fetch_recording", return_value=upstream) as fetch,
+		patch("crm.integrations.api.frappe.get_request_header", return_value=None),
+	):
+		get_recording_url(call_log_name)
+	return fetch.call_args.args[1]
 
 
 def create_sales_user():

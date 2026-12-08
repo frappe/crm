@@ -29,7 +29,7 @@
             <span v-if="lostReason == 'Other'" class="text-ink-red-4">*</span>
           </div>
           <FormControl
-            class="form-control flex-1 truncate"
+            class="form-control flex-1"
             type="textarea"
             :value="lostNotes"
             @change="(e) => (lostNotes = e.target.value)"
@@ -51,6 +51,7 @@
 <script setup>
 import Link from '@/components/Controls/Link.vue'
 import { createDocument } from '@/composables/document'
+import { getLostReasonError } from '@/utils/lostReason'
 import { Dialog } from 'frappe-ui'
 import { ref } from 'vue'
 
@@ -81,16 +82,8 @@ function cancel() {
 }
 
 function save() {
-  if (!lostReason.value) {
-    error.value = __('Lost Reason is required')
-    return
-  }
-  if (lostReason.value === 'Other' && !lostNotes.value) {
-    error.value = __('Lost Notes are required when Lost Reason is "Other"')
-    return
-  }
-
-  error.value = ''
+  error.value = getLostReasonError(lostReason.value, lostNotes.value)
+  if (error.value) return
   show.value = false
 
   if (doc) {

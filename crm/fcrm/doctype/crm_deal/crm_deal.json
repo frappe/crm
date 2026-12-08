@@ -66,6 +66,9 @@
   "column_break_pfvq",
   "sla_status",
   "communication_status",
+  "communication_status_source",
+  "communication_status_set_by",
+  "communication_status_set_on",
   "response_details_section",
   "response_by",
   "column_break_hpvj",
@@ -77,6 +80,11 @@
   "last_response_time",
   "column_break_evzj",
   "last_responded_on",
+  "interactions_section",
+  "last_inbound_at",
+  "last_outbound_at",
+  "column_break_interactions",
+  "awaiting_reply_since",
   "log_tab",
   "status_change_log",
   "lost_details_tab",
@@ -125,7 +133,8 @@
    "fieldname": "deal_owner",
    "fieldtype": "Link",
    "label": "Deal Owner",
-   "options": "User"
+   "options": "User",
+   "search_index": 1
   },
   {
    "default": "CRM-DEAL-.YYYY.-",
@@ -235,6 +244,32 @@
    "fieldtype": "Link",
    "label": "Communication Status",
    "options": "CRM Communication Status"
+  },
+  {
+   "fieldname": "communication_status_source",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Communication Status Source",
+   "no_copy": 1,
+   "options": "\nEmail\nWhatsApp\nCall\nManual",
+   "read_only": 1
+  },
+  {
+   "fieldname": "communication_status_set_by",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Communication Status Set By",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "communication_status_set_on",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Communication Status Set On",
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "fetch_from": ".territory",
@@ -477,16 +512,48 @@
    "read_only": 1
   },
   {
+   "fieldname": "interactions_section",
+   "fieldtype": "Section Break",
+   "label": "Interactions"
+  },
+  {
+   "fieldname": "last_inbound_at",
+   "fieldtype": "Datetime",
+   "label": "Last Inbound At",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "last_outbound_at",
+   "fieldtype": "Datetime",
+   "label": "Last Outbound At",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_interactions",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "awaiting_reply_since",
+   "fieldtype": "Datetime",
+   "label": "Awaiting Reply Since",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
    "fieldname": "lost_details_tab",
    "fieldtype": "Tab Break",
    "label": "Lost Details"
   },
   {
+   "description": "The organization's logo, or a company logo discovered by Domain Enrichment.",
+   "fetch_from": "organization.organization_logo",
+   "fetch_if_empty": 1,
    "fieldname": "organization_logo",
    "fieldtype": "Attach Image",
    "label": "Organization Logo",
-   "no_copy": 1,
-   "description": "Company logo discovered by Domain Enrichment."
+   "no_copy": 1
   },
   {
    "fieldname": "company_description",
@@ -518,9 +585,10 @@
   }
  ],
  "grid_page_length": 50,
+ "image_field": "organization_logo",
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-04-04 12:34:10.808282",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM Deal",
@@ -544,6 +612,7 @@
    "delete": 1,
    "email": 1,
    "export": 1,
+   "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,
@@ -556,6 +625,7 @@
    "delete": 1,
    "email": 1,
    "export": 1,
+   "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,
@@ -565,11 +635,12 @@
   }
  ],
  "row_format": "Dynamic",
- "show_title_field_in_link": 1,
+ "show_title_field_in_link": 0,
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
  "title_field": "organization",
  "track_changes": 1,
- "track_seen": 1
+ "track_seen": 1,
+ "track_views": 1
 }

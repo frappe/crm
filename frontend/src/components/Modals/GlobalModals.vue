@@ -16,22 +16,29 @@
     v-model="showChangePasswordModal"
   />
   <AboutModal v-model="showAboutModal" />
+  <TrialFeedbackModal
+    v-if="showTrialFeedbackModal"
+    v-model="showTrialFeedbackModal"
+  />
   <NoteViewModal v-if="showNoteView" />
   <MentionHoverCard />
   <FieldLayoutDialogContainer />
+  <ComponentDialogs />
   <CommandPalette />
-  <SetupFeedback />
+  <FloatingEmailWriter />
 </template>
 <script setup>
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
+import FloatingEmailWriter from '@/components/FloatingEmailWriter.vue'
 import FieldLayoutDialogContainer from '@/components/Modals/FieldLayoutDialogContainer.vue'
+import ComponentDialogs from '@/components/Modals/ComponentDialogs.vue'
 import ChangePasswordModal from '@/components/Modals/ChangePasswordModal.vue'
 import CreateDocumentModal from '@/components/Modals/CreateDocumentModal.vue'
 import QuickEntryModal from '@/components/Modals/QuickEntryModal.vue'
 import AboutModal from '@/components/Modals/AboutModal.vue'
+import TrialFeedbackModal from '@/components/Modals/TrialFeedbackModal.vue'
 import NoteViewModal from '@/components/Modals/NoteViewModal.vue'
 import MentionHoverCard from '@/components/MentionHoverCard.vue'
-import SetupFeedback from '@/components/Setup/SetupFeedback.vue'
 import { useNoteView } from '@/composables/noteView'
 import {
   showCreateDocumentModal,
@@ -44,6 +51,7 @@ import {
   quickEntryProps,
   showAboutModal,
   showChangePasswordModal,
+  showTrialFeedbackModal,
 } from '@/composables/modals'
 
 const { show: showNoteView } = useNoteView()

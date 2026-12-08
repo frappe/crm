@@ -160,6 +160,10 @@
           />
         </div>
       </div>
+      <template v-if="isInsightsInstalled">
+        <div class="h-px border-t mx-2 border-outline-elevation-2" />
+        <InsightsDashboardList />
+      </template>
     </div>
     <div v-if="errorMessage" class="px-3">
       <ErrorMessage :message="__(errorMessage)" />
@@ -167,20 +171,17 @@
   </div>
 </template>
 <script setup>
+import InsightsDashboardList from '@/components/Settings/InsightsDashboardList.vue'
 import { getSettings } from '@/stores/settings'
 import { globalStore } from '@/stores/global'
-import { useBroadcast } from '@/composables/useBroadcast'
 import { ErrorMessage, FormControl, Switch, toast } from 'frappe-ui'
-import { useRoute } from 'vue-router'
 import { ref, computed } from 'vue'
-
-const route = useRoute()
 
 const { _settings: settings } = getSettings()
 const { $dialog } = globalStore()
-const { send } = useBroadcast()
 
 const errorMessage = ref('')
+const isInsightsInstalled = Boolean(window.is_insights_installed)
 
 const PROVIDERS_REQUIRING_KEY = ['exchangerate.host', 'exchangerate-api']
 
@@ -220,10 +221,6 @@ function updateSettings() {
     },
     onSuccess: () => {
       toast.success(__('Dashboard settings updated successfully'))
-
-      if (route.name === 'Deal') {
-        send('reload-deal-sections')
-      }
     },
   })
 }

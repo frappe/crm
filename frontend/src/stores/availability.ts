@@ -40,7 +40,7 @@ const dotColors: Record<string, string> = {
 
 export const availabilityStore = defineStore('crm-availability', () => {
   const session = sessionStore()
-  const { users, getUser } = usersStore()
+  const { users, getUser, isCrmUser } = usersStore()
   const { $socket } = globalStore()
 
   const statuses = createListResource({
@@ -77,6 +77,12 @@ export const availabilityStore = defineStore('crm-availability', () => {
     return dotColors[status?.color || ''] || 'bg-surface-gray-6'
   }
 
+  // contacts and other non-CRM emails also get avatars, they have no status
+  function crmUserStatus(user?: string): AvailabilityStatus | undefined {
+    if (user && !isCrmUser(getUser(user).name)) return undefined
+    return userStatus(user)
+  }
+
   const myStatus = computed(() => userStatus()?.name || '')
 
   const setAvailability = createResource({ url: 'frappe.client.set_value' })
@@ -103,8 +109,12 @@ export const availabilityStore = defineStore('crm-availability', () => {
     )
   }
 
-  // statuses can be renamed, recategorised or disabled while a tab is open
-  $socket.on('crm_availability_statuses_updated', () => statuses.reload())
+  // statuses can be renamed, recategorised or disabled while a tab is open;
+  // a rename also changes users' crm_availability
+  $socket.on('crm_availability_statuses_updated', () => {
+    statuses.reload()
+    users.reload()
+  })
 
   // events sent while the tab was offline are lost, so refetch after reconnecting
   $socket.io.on('reconnect', () => {
@@ -132,6 +142,7 @@ export const availabilityStore = defineStore('crm-availability', () => {
     myStatus,
     getStatus,
     userStatus,
+    crmUserStatus,
     dotColor,
     setMyStatus,
   }
