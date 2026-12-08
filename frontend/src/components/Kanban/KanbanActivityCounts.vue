@@ -36,17 +36,25 @@ const props = defineProps({
     type: Object,
     default: () => ({}),
   },
+  // the tabs to count, in this order
+  tabs: {
+    type: Array,
+    default: () => ['emails', 'notes', 'tasks', 'comments'],
+  },
 })
 
 const router = useRouter()
 
+const ITEMS = [
+  { tab: 'emails', icon: EmailAtIcon, label: __('Emails') },
+  { tab: 'notes', icon: NoteIcon, label: __('Notes') },
+  { tab: 'tasks', icon: TaskIcon, label: __('Tasks') },
+  { tab: 'comments', icon: CommentIcon, label: __('Comments') },
+]
+
 const items = computed(() =>
-  [
-    { tab: 'emails', icon: EmailAtIcon, label: __('Emails') },
-    { tab: 'notes', icon: NoteIcon, label: __('Notes') },
-    { tab: 'tasks', icon: TaskIcon, label: __('Tasks') },
-    { tab: 'comments', icon: CommentIcon, label: __('Comments') },
-  ].map((item) => {
+  props.tabs.map((tab) => {
+    const item = ITEMS.find((i) => i.tab === tab)
     let count = props.counts[item.tab] || 0
     return {
       ...item,

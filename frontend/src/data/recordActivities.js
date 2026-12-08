@@ -112,15 +112,21 @@ const ACTIVITY_FORMS = {
 
 /**
  * Open the form for a new note, task or call log (`key`) linked to the
- * record; its timeline reloads once one is created. False for another key.
+ * record; its timeline reloads, and `onCreated` runs, once one is created.
+ * False for another key.
  */
-export function openActivityForm(key, doctype, name) {
+export function openActivityForm(key, doctype, name, onCreated) {
   const form = ACTIVITY_FORMS[key]
   if (!form) return false
   useDoctypeModal().showModal({
     ...form,
     defaults: { reference_doctype: doctype, reference_docname: name },
-    callbacks: { afterInsert: () => reloadRecordActivities(doctype, name) },
+    callbacks: {
+      afterInsert: () => {
+        reloadRecordActivities(doctype, name)
+        onCreated?.()
+      },
+    },
   })
   return true
 }

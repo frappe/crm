@@ -37,6 +37,8 @@
               option.theme === 'red' ? 'text-ink-red-7' : 'text-ink-gray-8'
             "
             :disabled="option.disabled"
+            :role="option.switch ? 'switch' : undefined"
+            :aria-checked="option.switch ? !!option.switchValue : undefined"
             @click="pick(option, $event)"
           >
             <span
@@ -58,8 +60,16 @@
                 {{ option.description }}
               </span>
             </span>
+            <!-- the row is the switch's button; the switch only shows its state -->
+            <Switch
+              v-if="option.switch"
+              :modelValue="!!option.switchValue"
+              class="pointer-events-none"
+              tabindex="-1"
+              aria-hidden="true"
+            />
             <span
-              v-if="option.submenu"
+              v-else-if="option.submenu"
               class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4"
               aria-hidden="true"
             />
@@ -88,7 +98,7 @@
 <script setup>
 import Icon from '@/components/Icon.vue'
 import { isPhone, useBackClose } from '@/composables/phone'
-import { BottomSheet, Dropdown } from 'frappe-ui'
+import { BottomSheet, Dropdown, Switch } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 
 defineOptions({ inheritAttrs: false })
@@ -133,10 +143,11 @@ function toGroups(options) {
 }
 
 // An action that calls preventDefault keeps the sheet open, as in the Dropdown (a two-step delete).
+// A switch keeps it open too, as the Dropdown's menu stays open.
 function pick(option, event) {
   if (option.submenu) return void (submenu.value = option)
-  if (option.switch) option.onClick?.(!option.switchValue)
-  else option.onClick?.(event)
+  if (option.switch) return void option.onClick?.(!option.switchValue)
+  option.onClick?.(event)
   if (!event.defaultPrevented) open.value = false
 }
 </script>

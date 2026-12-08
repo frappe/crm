@@ -4,7 +4,9 @@ import {
   getColumnOverride,
   getRowActionOptions,
 } from '@/utils/pageExtensions'
+import { getSlaClock, getSlaTimeText } from '@/utils/slaClock'
 import { spriteIcon } from '@/utils/spriteIcon'
+import { dayjsLocal } from 'frappe-ui'
 
 const TIMESTAMP_KEYS = ['modified', 'creation']
 const STATUS_KEYS = ['status', 'workflow_state', 'docstatus']
@@ -65,13 +67,13 @@ export function getPhoneLine(
     .map(
       (column) =>
         getFormattedText(scriptColumns, column.key, record) ??
-        getCell(column, record, options).label,
+        getLineLabel(column, record, options),
     )
     .filter((label) => label !== '' && label != null)
     .join(' · ')
 }
 
-/** The status badge's label and theme, or null for a record with no status. */
+/** The status badge's label and theme (and `color`, a coloured Link status's), or null for a record with no status. */
 export function getPhoneStatus(
   record,
   column,
@@ -83,10 +85,23 @@ export function getPhoneStatus(
   const label =
     getFormattedText(scriptColumns, column.key, record) ?? cell.label
   if (!label) return null
+  // a coloured Link status keeps its colour, as the record page's status
+  if (cell.kind === 'statusDot') {
+    return { label: String(label), theme: 'gray', color: cell.color }
+  }
   return {
     label: String(label),
     theme: cell.theme || getStatusTheme(cell.label),
   }
+}
+
+// an SLA status reads as the list cell's words, as of now
+function getLineLabel(column, record, options) {
+  const cell = getCell(column, record, options)
+  if (cell.kind !== 'sla') return cell.label
+  const parse = (value) => dayjsLocal(value).toDate()
+  const clock = getSlaClock(record, new Date(), parse)
+  return clock ? getSlaTimeText(clock) : cell.label
 }
 
 /** A row's script actions as sheet options; an action whose condition throws is hidden. */

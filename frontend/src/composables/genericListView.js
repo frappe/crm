@@ -5,6 +5,7 @@ import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { getBuiltInPage } from '@/utils/doctypeRoutes'
 import { getOrderBy, getSort } from '@/utils/genericList'
+import { getKanbanExtraFields } from '@/utils/kanbanCard'
 import {
   getBareLikeCondition,
   getCrmColumns,
@@ -18,6 +19,7 @@ import {
   getSavedViewState,
   getStoredPageSize,
   getWireFilters,
+  isSameFilter,
   resolveCurrentUser,
   storePageSize,
 } from '@/utils/genericListView'
@@ -57,6 +59,9 @@ export function useGenericListView({
   meta,
   route,
   router,
+  extraFilters = computed(() => ({})),
+  extraFields = computed(() => []),
+  pageQueryKeys = [],
 }) {
   const isKanban = viewType === 'kanban'
   const { views, getView, reload: reloadViews } = viewsStore()
@@ -84,9 +89,15 @@ export function useGenericListView({
   const listModel = reactive({ data: null, reload: load })
 
   const fields = computed(() => meta.value?.fields || [])
-  const filters = computed(() =>
+  // the user's own filters: the chips, a standard view's URL, a saved view
+  const userFilters = computed(() =>
     getFilterDict(serializeFilters(conditions.value)),
   )
+  // what the server gets for the rows, counts, export and breakdown
+  const filters = computed(() => ({
+    ...extraFilters.value,
+    ...userFilters.value,
+  }))
   const orderBy = computed(() => getOrderBy(sort.value) || null)
   const savedView = computed(() =>
     viewName ? getView(viewName) : getView(null, viewType, doctype),
@@ -233,6 +244,7 @@ export function useGenericListView({
         title_field: settings.titleField,
         card_fields: settings.cardFields,
         kanban_columns: settings.kanbanColumns,
+        fields: [...getKanbanExtraFields(meta.value), ...extraFields.value],
       }
     }
     return {
@@ -243,7 +255,7 @@ export function useGenericListView({
       view_type: viewType,
       group_by_field: viewType === 'group_by' ? settings.groupByField : null,
       columns: settings.columns,
-      fields: getExtraFields(meta.value),
+      fields: [...getExtraFields(meta.value), ...extraFields.value],
     }
   }
 
@@ -257,10 +269,8 @@ export function useGenericListView({
 
   /** A standard view's URL filters, else the view's saved ones. */
   function getSeedFilters() {
-    const saved = getSavedViewState(savedView.value).filters || {}
-    if (viewName) return saved
-    const query = getQueryFilters(route.query)
-    return Object.keys(query).length ? query : saved
+    if (!viewName) return getQueryFilters(route.query, pageQueryKeys)
+    return getSavedViewState(savedView.value).filters || {}
   }
 
   function onResponse(response) {
@@ -373,12 +383,20 @@ export function useGenericListView({
     baseline.value = getViewKey()
   }
 
-  if (!viewName) syncFiltersWithRoute({ filters, setFilters, route, router })
+  if (!viewName) {
+    syncFiltersWithRoute({
+      filters: userFilters,
+      setFilters,
+      route,
+      router,
+      pageQueryKeys,
+    })
+  }
 
   /** A clicked cell narrows the list to its value; a clicked value again clears it. */
   function filterBy(fieldname, value) {
-    const dict = { ...filters.value }
-    if (value == null || value === '' || dict[fieldname] === value) {
+    const dict = { ...userFilters.value }
+    if (value == null || value === '' || isSameFilter(dict[fieldname], value)) {
       delete dict[fieldname]
     } else {
       dict[fieldname] = value
@@ -422,6 +440,7 @@ export function useGenericListView({
     sort,
     settings,
     filters,
+    userFilters,
     orderBy,
     pageSize,
     loading,

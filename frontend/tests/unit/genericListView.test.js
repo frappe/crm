@@ -18,6 +18,9 @@ import {
   mergeKanbanColumns,
   resolveCurrentUser,
   storePageSize,
+  getLikedFilter,
+  hasLikedFilter,
+  isSameFilter,
 } from '@/utils/genericListView'
 
 const fields = [
@@ -352,5 +355,26 @@ describe('generic quick filters', () => {
     expect(getQuickFilterFields(undefined, fields, 'Vendor Bill')).toBe(
       undefined,
     )
+  })
+})
+
+describe('generic list liked-by-me filter', () => {
+  it('is on while the filters hold it, in any operator case', () => {
+    const user = 'ann@x.com'
+    expect(getLikedFilter(user)).toEqual(['like', '%ann@x.com%'])
+    expect(hasLikedFilter({ _liked_by: ['LIKE', '%ann@x.com%'] }, user)).toBe(
+      true,
+    )
+    expect(hasLikedFilter({ _liked_by: ['like', '%bo@x.com%'] }, user)).toBe(
+      false,
+    )
+    expect(hasLikedFilter({}, user)).toBe(false)
+  })
+
+  it('compares conditions by operator, any case, and value', () => {
+    expect(isSameFilter(['LIKE', '%a%'], ['like', '%a%'])).toBe(true)
+    expect(isSameFilter(['like', '%a%'], ['not like', '%a%'])).toBe(false)
+    expect(isSameFilter('Open', 'Open')).toBe(true)
+    expect(isSameFilter(undefined, ['like', '%a%'])).toBe(false)
   })
 })

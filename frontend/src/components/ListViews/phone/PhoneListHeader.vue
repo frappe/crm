@@ -45,6 +45,8 @@ const props = defineProps({
   viewType: { type: String, required: true },
   // the page's own options (Open in Desk)
   pageOptions: { type: Array, default: () => [] },
+  // the list script's switches as menu items (utils/listSwitches)
+  switchOptions: { type: Array, default: () => [] },
   // a list script's custom list actions, as CustomActions takes them
   customActions: { type: Array, default: () => [] },
   // get_list_view's permissions: export and import
@@ -86,7 +88,10 @@ const options = computed(() => {
         }),
     })
   }
-  const groups = [{ group: '', hideLabel: true, options: list }]
+  const groups = [
+    { group: '', hideLabel: true, options: props.switchOptions },
+    { group: '', hideLabel: true, options: list },
+  ]
   groups.push(...getHeaderActionGroups(props.customActions))
   groups.push({ group: '', hideLabel: true, options: props.pageOptions })
   return groups.filter((group) => group.options.length)
