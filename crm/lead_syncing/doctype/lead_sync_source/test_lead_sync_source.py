@@ -134,6 +134,18 @@ class IntegrationTestLeadSyncSource(IntegrationTestCase):
 			frappe.db.exists("Failed Lead Sync Log", {"source": self.source.name, "type": "Duplicate"})
 		)
 
+	def test_rename_keeps_access_token_and_failure_logs(self):
+		frappe.get_doc(
+			{"doctype": "Failed Lead Sync Log", "source": self.source.name, "type": "Failure"}
+		).insert(ignore_links=True)
+
+		frappe.rename_doc("Lead Sync Source", self.source.name, "Renamed Meta Source")
+
+		renamed = frappe.get_doc("Lead Sync Source", "Renamed Meta Source")
+		self.assertEqual(renamed.get_password("access_token"), "test-token")
+		self.assertEqual(frappe.db.count("Failed Lead Sync Log", {"source": "Renamed Meta Source"}), 1)
+		self.assertFalse(frappe.db.exists("Lead Sync Source", "Test Meta Source"))
+
 
 def meta_lead(lead_id):
 	return {
