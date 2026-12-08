@@ -1,4 +1,5 @@
 import { getBilling } from '@frappe/cloud-sdk/api'
+import { useTelemetry } from '@framework/ui/telemetry'
 import { computed, ref, watch } from 'vue'
 import {
   cloudSettingsOpen,
@@ -6,9 +7,7 @@ import {
 } from '@/composables/cloudSettings'
 
 const CACHE_MS = 6 * 60 * 60 * 1000
-const DISMISS_MS = 24 * 60 * 60 * 1000
 const CACHE_KEY = 'crm-trial-card'
-const DISMISS_KEY = 'crm-trial-card-dismissed-at'
 
 function readCache() {
   try {
@@ -38,22 +37,11 @@ function fetchTrial() {
   return pending
 }
 
-function isDismissed() {
-  try {
-    return (
-      Date.now() - Number(localStorage.getItem(DISMISS_KEY) ?? 0) < DISMISS_MS
-    )
-  } catch {
-    return false
-  }
-}
-
 export function useTrialCard() {
   const enabled = isCloudSettingsAvailable()
   const cached = readCache()
   // A stale trial stays on screen if the refresh fails
   const trial = ref(cached?.trial ?? null)
-  const dismissed = ref(isDismissed())
 
   const refresh = () =>
     fetchTrial()
@@ -67,21 +55,16 @@ export function useTrialCard() {
     if (wasOpen && !open && enabled) refresh()
   })
 
-  function dismiss() {
-    try {
-      localStorage.setItem(DISMISS_KEY, String(Date.now()))
-    } catch {
-      // storage blocked, the card stays hidden until the next load
-    }
-    dismissed.value = true
-  }
+  const visibleTrial = computed(() => (enabled ? trial.value : null))
 
-  // An ended trial cannot be dismissed
-  const visibleTrial = computed(() => {
-    if (!enabled || !trial.value) return null
-    if (dismissed.value && trial.value.state !== 'Ended') return null
-    return trial.value
-  })
+  return { trial: visibleTrial }
+}
 
-  return { trial: visibleTrial, dismiss }
+/** True during a running trial; feedback is sent through Pulse, so it needs telemetry on. */
+export function useCanSendTrialFeedback() {
+  const { trial } = useTrialCard()
+  const telemetry = useTelemetry()
+  return computed(
+    () => !!trial.value && trial.value.state !== 'Ended' && telemetry.isEnabled,
+  )
 }

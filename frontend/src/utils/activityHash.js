@@ -1,5 +1,9 @@
+import { isLayerHash } from '@/utils/layerHash'
+
 // "#notes/<note>" opens the Notes tab at that note; "#<name>" is a tab or a timeline row.
+// A layer's hash ("#settings/<page>", "#search") names neither.
 export function parseActivityHash(hash) {
+  if (isLayerHash(hash)) return { tab: '', anchor: '' }
   const [tab, anchor = tab] = (hash || '').replace(/^#/, '').split('/')
   return { tab, anchor }
 }
@@ -8,4 +12,11 @@ export function activityHashFor(hit) {
   return hit.source_doctype === 'FCRM Note'
     ? `#notes/${hit.hash}`
     : `#${hit.hash}`
+}
+
+// The current page at `hash`. A spread route passes both its name and its
+// path; vue-router then fills the path from the decoded params, so a record
+// named "Grace PR2" got a new path, and the page key, which remounted the page.
+export function withHash(route, hash) {
+  return { path: route.path, query: route.query, hash }
 }

@@ -34,11 +34,13 @@
 import EditValueModal from '@/components/Modals/EditValueModal.vue'
 import AssignmentModal from '@/components/Modals/AssignmentModal.vue'
 import { setupListCustomizations } from '@/utils'
+import { warnOldListScripts } from '@/data/script'
 import { globalStore } from '@/stores/global'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { call, toast } from 'frappe-ui'
 import { createToast, scriptToast } from '@/utils/scriptToast'
-import { ref, onMounted } from 'vue'
+import { isPhone } from '@/composables/phone'
+import { ref, onMounted, readonly } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -49,9 +51,17 @@ const props = defineProps({
       hideEdit: false,
       hideDelete: false,
       hideAssign: false,
+      // a generic list page adds these from the user's permissions
+      showExport: false,
+      showSubmit: false,
+      showCancel: false,
     }),
   },
+  // a class list script's bulkActions, after the old setupList ones
+  scriptActions: { type: Array, default: () => [] },
 })
+
+const emit = defineEmits(['export'])
 
 const list = defineModel({ type: Object })
 
@@ -160,14 +170,64 @@ function clearAssignments(selections, unselectAll) {
   })
 }
 
+function submitOrCancel(action, selections, unselectAll) {
+  const count = selections.size
+  $dialog({
+    title: action === 'submit' ? __('Submit') : __('Cancel'),
+    message:
+      action === 'submit'
+        ? __('Submit {0} document(s)?', [count])
+        : __('Cancel {0} submitted document(s)?', [count]),
+    variant: 'solid',
+    theme: action === 'submit' ? 'blue' : 'red',
+    actions: [
+      {
+        label: action === 'submit' ? __('Submit') : __('Cancel'),
+        variant: 'solid',
+        theme: action === 'submit' ? 'blue' : 'red',
+        onClick: ({ close }) => {
+          call(
+            'frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs',
+            {
+              doctype: props.doctype,
+              docnames: Array.from(selections),
+              action,
+            },
+          )
+            .then((failed) => {
+              showSubmitOrCancelResult(action, failed, count)
+              reload(unselectAll)
+            })
+            .finally(close)
+        },
+      },
+    ],
+  })
+}
+
+// Frappe returns the names that failed, or nothing when it queued a large batch
+function showSubmitOrCancelResult(action, failed, count) {
+  if (failed == null) {
+    toast.info(__('{0} document(s) queued', [count]))
+  } else if (failed.length) {
+    toast.error(__('{0} of {1} document(s) failed', [failed.length, count]))
+  } else if (action === 'submit') {
+    toast.success(__('Submitted {0} document(s)', [count]))
+  } else {
+    toast.success(__('Cancelled {0} document(s)', [count]))
+  }
+}
+
 const customBulkActions = ref([])
 const customListActions = ref([])
 
+// each action's `key` names it apart from its translated label; a script's is 'script'
 function bulkActions(selections, unselectAll) {
   let actions = []
 
   if (!props.options.hideEdit) {
     actions.push({
+      key: 'edit',
       label: __('Edit'),
       onClick: () => editValues(selections, unselectAll),
     })
@@ -175,6 +235,7 @@ function bulkActions(selections, unselectAll) {
 
   if (!props.options.hideDelete) {
     actions.push({
+      key: 'delete',
       label: __('Delete'),
       onClick: () => deleteValues(selections, unselectAll),
     })
@@ -182,24 +243,52 @@ function bulkActions(selections, unselectAll) {
 
   if (!props.options.hideAssign) {
     actions.push({
+      key: 'assign',
       label: __('Assign To'),
       onClick: () => assignValues(selections, unselectAll),
     })
     actions.push({
+      key: 'clear_assignment',
       label: __('Clear Assignment'),
       onClick: () => clearAssignments(selections, unselectAll),
     })
   }
 
+  if (props.options.showExport) {
+    actions.push({
+      key: 'export',
+      label: __('Export'),
+      onClick: () => emit('export', selections),
+    })
+  }
+
+  if (props.options.showSubmit) {
+    actions.push({
+      key: 'submit',
+      label: __('Submit'),
+      onClick: () => submitOrCancel('submit', selections, unselectAll),
+    })
+  }
+
+  if (props.options.showCancel) {
+    actions.push({
+      key: 'cancel',
+      label: __('Cancel'),
+      onClick: () => submitOrCancel('cancel', selections, unselectAll),
+    })
+  }
+
   if (props.doctype === 'CRM Lead') {
     actions.push({
+      key: 'convert_to_deal',
       label: __('Convert to Deal'),
       onClick: () => convertToDeal(selections, unselectAll),
     })
   }
 
-  customBulkActions.value.forEach((action) => {
+  for (const action of [...customBulkActions.value, ...props.scriptActions]) {
     actions.push({
+      key: 'script',
       label: __(action.label),
       onClick: () =>
         action.onClick({
@@ -213,7 +302,7 @@ function bulkActions(selections, unselectAll) {
           router,
         }),
     })
-  })
+  }
   return actions
 }
 
@@ -231,12 +320,15 @@ function reload(unselectAll) {
 
 onMounted(async () => {
   if (!list.value?.data) return
+  warnOldListScripts(props.doctype, list.value.data.list_script)
   let customization = await setupListCustomizations(list.value.data, {
     list: list.value,
     call,
     $dialog,
     $socket,
     router,
+    // list.js reads the phone layout; it cannot change it
+    isPhone: readonly(isPhone),
   })
   customBulkActions.value =
     customization?.bulkActions || list.value?.data?.bulkActions || []

@@ -6,7 +6,13 @@ from frappe import _
 from frappe.desk.form.utils import add_comment as frappe_add_comment
 from frappe.utils import get_fullname
 
-from crm.fcrm.doctype.crm_notification.crm_notification import notify_user
+from crm.api.generic_pages import doctype_opens_in_crm
+from crm.fcrm.doctype.crm_notification.crm_notification import (
+	get_record_title,
+	highlight,
+	notify_user,
+	record_label,
+)
 
 
 def on_update(self, method):
@@ -14,34 +20,21 @@ def on_update(self, method):
 
 
 def notify_mentions(doc):
-	"""
-	Extract mentions from `content`, and notify.
+	"""Notify each user @mentioned in a comment on a record that opens in CRM.
+
 	`content` must have `HTML` content.
 	"""
-	if doc.reference_doctype not in ["CRM Lead", "CRM Deal"]:
-		return
 	content = getattr(doc, "content", None)
-	if not content:
+	# most comments are Desk's own (Info, Edit, Attachment); skip parsing those
+	if not content or "mention" not in content:
+		return
+	if not doctype_opens_in_crm(doc.reference_doctype):
 		return
 	mentions = extract_mentions(content)
-	reference_doc = frappe.get_doc(doc.reference_doctype, doc.reference_name)
+	if not mentions:
+		return
+	notification_text = get_mention_text(doc)
 	for mention in mentions:
-		owner = frappe.get_cached_value("User", doc.owner, "full_name")
-		doctype = doc.reference_doctype
-		if doctype.startswith("CRM "):
-			doctype = doctype[4:].lower()
-		name = (
-			reference_doc.lead_name
-			if doctype == "lead"
-			else reference_doc.organization or reference_doc.lead_name
-		)
-		notification_text = f"""
-            <div class="mb-2 leading-5 text-ink-gray-5">
-                <span class="font-medium text-ink-gray-9">{owner}</span>
-                <span>{_("mentioned you in {0}").format(doctype)}</span>
-                <span class="font-medium text-ink-gray-9">{name}</span>
-            </div>
-        """
 		notify_user(
 			{
 				"owner": doc.owner,
@@ -55,6 +48,19 @@ def notify_mentions(doc):
 				"redirect_to_docname": doc.reference_name,
 			}
 		)
+
+
+def get_mention_text(doc) -> str:
+	"""The text "{owner} mentioned you in {doctype} {title}"; the title from `get_record_title`."""
+	owner = frappe.get_cached_value("User", doc.owner, "full_name")
+	title = get_record_title(doc.reference_doctype, doc.reference_name)
+	return f"""
+            <div class="mb-2 leading-5 text-ink-gray-5">
+                {highlight(owner or doc.owner)}
+                <span>{_("mentioned you in {0}").format(record_label(doc.reference_doctype))}</span>
+                {highlight(title)}
+            </div>
+        """
 
 
 def extract_mentions(html):

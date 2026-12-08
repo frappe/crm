@@ -137,3 +137,12 @@ export function uploadFile(
     docname,
   })
 }
+
+/** Inline images in an email go out as public files so the recipient's mail client can load them without a Frappe session. */
+export function uploadEmailImage(
+  file: File,
+  doctype?: string,
+  docname?: string,
+) {
+  return uploadFile(file, doctype, docname, false)
+}

@@ -10,6 +10,7 @@ DEMO_TASKS_KEY = "crm_demo_tasks"
 DEMO_CALL_LOGS_KEY = "crm_demo_call_logs"
 DEMO_ACTIVITIES_KEY = "crm_demo_activities"
 DEMO_DEALS_KEY = "crm_demo_deals"
+DEMO_HOME_KEY = "crm_demo_home"
 
 
 def create_demo_data(_args: dict | None = None):
@@ -36,6 +37,11 @@ def create_demo_data(_args: dict | None = None):
 	rebackdate_demo_leads(lead_names, demo_users)
 
 	deal_data = create_demo_deals(lead_names, demo_users)
+
+	from crm.demo.home import clear_home_cache, create_home_signals
+
+	home_data = create_home_signals(lead_names, deal_data["deals"], demo_users)
+	frappe.db.set_default(DEMO_HOME_KEY, json.dumps(home_data))
 	frappe.db.set_default(DEMO_LEADS_KEY, json.dumps(lead_names))
 	frappe.db.set_default(DEMO_NOTES_KEY, json.dumps(note_names))
 	frappe.db.set_default(DEMO_TASKS_KEY, json.dumps(task_names))
@@ -43,6 +49,7 @@ def create_demo_data(_args: dict | None = None):
 	frappe.db.set_default(DEMO_ACTIVITIES_KEY, json.dumps(activity_data))
 	frappe.db.set_default(DEMO_DEALS_KEY, json.dumps(deal_data))
 	frappe.db.set_default(DEMO_STATE_KEY, "1")
+	clear_home_cache()
 
 	capture("demo_data_created", "crm")
 
@@ -57,6 +64,7 @@ def clear_demo_data():
 	from crm.demo.activities import delete_demo_activities
 	from crm.demo.call_logs import delete_demo_call_logs
 	from crm.demo.deals import delete_demo_deals
+	from crm.demo.home import clear_home_cache, delete_home_signals
 	from crm.demo.leads import delete_demo_leads
 	from crm.demo.notes import delete_demo_notes
 	from crm.demo.tasks import delete_demo_tasks
@@ -68,6 +76,7 @@ def clear_demo_data():
 	call_log_names = json.loads(frappe.db.get_default(DEMO_CALL_LOGS_KEY) or "[]")
 	activity_data = json.loads(frappe.db.get_default(DEMO_ACTIVITIES_KEY) or "{}")
 	deal_data = json.loads(frappe.db.get_default(DEMO_DEALS_KEY) or "{}")
+	delete_home_signals(json.loads(frappe.db.get_default(DEMO_HOME_KEY) or "{}"))
 	delete_demo_deals(deal_data, lead_names)
 	delete_demo_activities(activity_data)
 	delete_demo_notes(note_names)
@@ -81,7 +90,9 @@ def clear_demo_data():
 	frappe.db.set_default(DEMO_CALL_LOGS_KEY, None)
 	frappe.db.set_default(DEMO_ACTIVITIES_KEY, None)
 	frappe.db.set_default(DEMO_DEALS_KEY, None)
+	frappe.db.set_default(DEMO_HOME_KEY, None)
 	frappe.db.set_default(DEMO_STATE_KEY, None)
+	clear_home_cache()
 
 	capture("demo_data_cleared", "crm")
 

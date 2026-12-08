@@ -5,6 +5,8 @@ import { getMeta } from '@/stores/meta'
 import { gemoji } from 'gemoji'
 import DOMPurify from 'dompurify'
 import { createToast, scriptToast } from '@/utils/scriptToast'
+import { isPageScriptSource } from '@/pageScripts/core/source'
+import { isSiteScriptRow, warnOldFormat } from '@/pageScripts/problems'
 import { toast, dayjsLocal, dayjs, getConfig } from 'frappe-ui'
 import { h } from 'vue'
 
@@ -359,8 +361,11 @@ export function parseAssignees(assignees) {
   }))
 }
 
-async function getFormScript(script, obj) {
-  if (!script.includes('setupForm(')) return {}
+async function getFormScript(row, obj) {
+  const { name, script } = row
+  if (isPageScriptSource(script) || !script.includes('setupForm(')) return {}
+  if (isSiteScriptRow(row))
+    warnOldFormat(name || script.slice(0, 40), 'setupForm')
   let scriptFn = new Function(script + '\nreturn setupForm')()
   let formScript = await scriptFn(withScriptToast(obj))
   return formScript || {}
@@ -377,7 +382,7 @@ export async function setupCustomizations(scripts, obj) {
   let actions = []
   if (Array.isArray(scripts)) {
     for (let s of scripts) {
-      let _script = await getFormScript(s.script, obj)
+      let _script = await getFormScript(s, obj)
       actions = actions.concat(_script?.actions || [])
       statuses = statuses.concat(_script?.statuses || [])
     }
@@ -385,7 +390,13 @@ export async function setupCustomizations(scripts, obj) {
   return { statuses, actions }
 }
 
+/** Whether a List row's source is a setupList script; a class script runs through data/listScript.js. */
+export function isSetupListScript(script) {
+  return !isPageScriptSource(script) && /\bsetupList\b/.test(script)
+}
+
 async function getListScript(script, obj) {
+  if (!isSetupListScript(script)) return {}
   let scriptFn = new Function(script + '\nreturn setupList')()
   let listScript = await scriptFn(withScriptToast(obj))
   return listScript || {}
@@ -401,17 +412,22 @@ export async function setupListCustomizations(data, obj = {}) {
     for (let script of data.list_script) {
       let _script = await getListScript(script, obj)
       actions = actions.concat(_script?.actions || [])
-      bulkActions = bulkActions.concat(_script?.bulk_actions || [])
+      bulkActions = bulkActions.concat(getBulkActions(_script))
     }
   } else {
     let _script = await getListScript(data.list_script, obj)
     actions = _script?.actions || []
-    bulkActions = _script?.bulk_actions || []
+    bulkActions = getBulkActions(_script)
   }
 
   data.listActions = actions
   data.bulkActions = bulkActions
   return { actions, bulkActions }
+}
+
+// desk v2's name, or the old one
+function getBulkActions(listScript) {
+  return listScript?.bulkActions || listScript?.bulk_actions || []
 }
 
 export function copyToClipboard(text) {

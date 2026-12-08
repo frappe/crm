@@ -42,14 +42,6 @@
             :hideLabel="isMobileView"
             @update="updateGroupBy"
           />
-          <GroupSummaryButton
-            v-if="canGroup"
-            :modelValue="groupSummary"
-            :doctype="doctype"
-            :exclude="options.groupByExclude"
-            hideLabel
-            @update:modelValue="updateGroupSummary"
-          />
           <Filter
             v-model="list"
             :doctype="doctype"
@@ -57,7 +49,7 @@
             @update="updateFilter"
           />
           <SortBy
-            v-if="route.params.viewType !== 'kanban' && !groupSummary"
+            v-if="route.params.viewType !== 'kanban'"
             v-model="list"
             :doctype="doctype"
             :hideLabel="isMobileView"
@@ -76,6 +68,22 @@
             :hideLabel="isMobileView"
             @update="(isDefault) => updateColumns(isDefault)"
           />
+          <DropdownSheet
+            v-if="canGroup"
+            :title="__('Options')"
+            :options="[
+              {
+                group: '',
+                hideLabel: true,
+                options: [breakdownOption],
+              },
+            ]"
+          >
+            <Button
+              icon="lucide-more-horizontal"
+              :aria-label="__('More Options')"
+            />
+          </DropdownSheet>
         </div>
       </div>
       <div
@@ -202,22 +210,14 @@
           :doctype="doctype"
           @update="updateGroupBy"
         />
-        <GroupSummaryButton
-          v-if="canGroup"
-          :modelValue="groupSummary"
-          :doctype="doctype"
-          :exclude="options.groupByExclude"
-          @update:modelValue="updateGroupSummary"
-        />
         <Filter
           v-model="list"
           :doctype="doctype"
           :default_filters="defaultFilters"
           @update="updateFilter"
         />
-        <!-- a grouped list sorts from its column headers instead -->
         <SortBy
-          v-if="route.params.viewType !== 'kanban' && !groupSummary"
+          v-if="route.params.viewType !== 'kanban'"
           v-model="list"
           :doctype="doctype"
           @update="updateSort"
@@ -242,6 +242,7 @@
               group: __('Options'),
               hideLabel: true,
               options: [
+                { ...breakdownOption, condition: () => canGroup },
                 {
                   label: __('Import'),
                   icon: () => h(ImportIcon, { class: 'h-4 w-4' }),
@@ -333,7 +334,7 @@
         ]"
         :placeholder="__('Excel')"
       />
-      <div v-if="!groupSummary" class="mt-3">
+      <div class="mt-3">
         <FormControl
           v-model="export_all"
           type="checkbox"
@@ -342,6 +343,18 @@
       </div>
     </template>
   </Dialog>
+  <GroupSummaryDialog
+    v-if="canGroup"
+    :doctype="doctype"
+    :settings="groupSummary"
+    :filters="currentFilters"
+    :filterCount="listFilterCount"
+    :canClearFilters="paletteFilters.isFiltered()"
+    :exclude="options.groupByExclude"
+    @update:settings="updateGroupSummary"
+    @filter="(f) => updateFilter({ ...getListParams().filters, ...f })"
+    @clearFilters="paletteFilters.clear"
+  />
   <LostReasonModal
     v-if="showKanbanLostReasonModal"
     v-model="showKanbanLostReasonModal"
@@ -356,11 +369,11 @@ import ListIcon from '@/components/Icons/ListIcon.vue'
 import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
 import GroupByIcon from '@/components/Icons/GroupByIcon.vue'
 import QuickFilterField from '@/components/QuickFilterField.vue'
-import {
-  GroupBy as GroupSummaryButton,
-  parseGroupBy,
-  serializeGroupBy,
-} from '@framework/ui/components/GroupBy'
+import GroupSummaryDialog from '@/components/GroupSummaryDialog.vue'
+import DropdownSheet from '@/components/DropdownSheet.vue'
+import { getBreakdownOption } from '@/utils/groupSummary'
+import { openBreakdown } from '@/composables/breakdown'
+import { parseGroupBy } from '@framework/ui/components/GroupBy'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import DuplicateIcon from '@/components/Icons/DuplicateIcon.vue'
 import CheckIcon from '@/components/Icons/CheckIcon.vue'
@@ -404,17 +417,21 @@ import {
 } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { isMobileView } from '@/composables/settings'
+import { useCommandPaletteContext } from '@/composables/useCommandPalette'
 import {
-  commandPaletteOpen,
-  useCommandPaletteContext,
-} from '@/composables/useCommandPalette'
-import {
-  FILTERABLE_FIELDTYPES,
-  commandFilterOptions,
-} from '@/utils/commandPalette'
+  filterListCommand,
+  flatFilterCommands,
+  switchViewCommand,
+  useFlatFilterOptions,
+} from '@/components/CommandPalette/listCommands'
 import Draggable from 'vuedraggable'
 import _ from 'lodash'
 import { importListFilters, withoutImportQuery } from '@/utils/dataImport'
+import {
+  getListQueryFilters,
+  LIST_FILTERS_LABEL_QUERY,
+  LIST_FILTERS_QUERY,
+} from '@/utils/genericListView'
 import ImportIcon from '~icons/lucide/import'
 
 const props = defineProps({
@@ -455,11 +472,24 @@ const router = useRouter()
 const defaultFilters = computed(() => ({
   ...props.filters,
   ...importListFilters(route.query),
+  ...getListQueryFilters(route.query),
 }))
 
 const filterChip = computed(() => {
   if (props.filtersLabel) {
     return { label: props.filtersLabel, clear: () => emit('clearFilters') }
+  }
+  if (route.query[LIST_FILTERS_QUERY]) {
+    const query = { ...route.query }
+    const linkedTo = query[LIST_FILTERS_LABEL_QUERY]
+    delete query[LIST_FILTERS_QUERY]
+    delete query[LIST_FILTERS_LABEL_QUERY]
+    return {
+      label: linkedTo
+        ? __('Linked to {0}', [linkedTo])
+        : __('Linked to a record'),
+      clear: () => router.replace({ query }),
+    }
   }
   if (route.query.import) {
     return {
@@ -682,7 +712,14 @@ listResource = createResource({
 
 list.value = listResource
 
-// one summary row per group, like desk's report view; stored on the list params
+// the Breakdown dialog's grouping, saved with the view; the list itself is never grouped
+const breakdownOption = getBreakdownOption(openBreakdown)
+// filters the user sees on the list (its own and a linked record's), not the page's fixed ones
+const listFilterCount = computed(
+  () =>
+    Object.keys(currentFilters.value).filter((key) => !(key in props.filters))
+      .length,
+)
 const groupSummary = computed(() =>
   canGroup.value ? listResource.params?.view?.group_by_settings || null : null,
 )
@@ -797,26 +834,11 @@ const currentFilters = computed(() =>
 async function exportRows() {
   let filters = JSON.stringify(currentFilters.value)
 
-  // a grouped list exports what it shows: one row per group, every group
-  window.location.href = groupSummary.value
-    ? groupedExportUrl(filters)
-    : listExportUrl(filters)
+  window.location.href = listExportUrl(filters)
 
   showExportDialog.value = false
   export_all.value = false
   export_type.value = 'Excel'
-}
-
-function groupedExportUrl(filters) {
-  const grouped = serializeGroupBy(groupSummary.value)
-  return (
-    `/api/method/frappe.desk.reportview.export_query?file_format_type=${export_type.value}` +
-    `&title=${encodeURIComponent(props.doctype)}&doctype=${encodeURIComponent(props.doctype)}` +
-    `&fields=${encodeURIComponent(JSON.stringify(grouped.fields))}` +
-    `&filters=${encodeURIComponent(filters)}` +
-    `&group_by=${encodeURIComponent(grouped.group_by)}` +
-    `&order_by=${encodeURIComponent(grouped.order_by || '')}&view=Report`
-  )
 }
 
 function listExportUrl(filters) {
@@ -992,7 +1014,7 @@ function removeQuickFilter(f) {
 }
 
 const updateQuickFilters = createResource({
-  url: 'crm.api.doc.update_quick_filters',
+  url: 'crm.api.list_view.set_quick_filters',
   onSuccess() {
     customizeQuickFilter.value = false
 
@@ -1003,15 +1025,11 @@ const updateQuickFilters = createResource({
 })
 
 function saveQuickFilters() {
-  let new_filters =
-    newQuickFilters.value?.map((filter) => filter.fieldname) || []
-  let old_filters = quickFilters.data?.map((filter) => filter.fieldname) || []
-
   updateQuickFilters.update({
     params: {
-      quick_filters: JSON.stringify(new_filters),
-      old_filters: JSON.stringify(old_filters),
       doctype: props.doctype,
+      fieldnames:
+        newQuickFilters.value?.map((filter) => filter.fieldname) || [],
     },
   })
 
@@ -1073,7 +1091,8 @@ const quickFilterList = computed(() => {
 })
 
 const quickFilters = createResource({
-  url: 'crm.api.doc.get_quick_filters',
+  url: 'crm.api.list_view.get_quick_filters',
+  method: 'GET',
   params: { doctype: props.doctype },
   cache: ['Quick Filters', props.doctype],
   onSuccess(filters) {
@@ -1084,37 +1103,33 @@ const quickFilters = createResource({
 if (!quickFilters.data) quickFilters.fetch()
 
 const filterableFields = createResource({
-  url: 'crm.api.doc.get_filterable_fields',
+  url: 'crm.api.list_view.get_filter_fields',
+  method: 'GET',
   params: { doctype: props.doctype },
   cache: ['filterableFields', props.doctype],
 })
 
-const flatFilterOptions = ref({})
+// the palette's list rows read and set the filters as the quick filters do
+const paletteFilters = {
+  getQuick: () => quickFilterList.value,
+  loadOthers: async () => {
+    if (!filterableFields.data) await filterableFields.fetch()
+    return filterableFields.data || []
+  },
+  getValue: currentFilterValue,
+  apply: applyQuickFilter,
+  isFiltered: () =>
+    Boolean(Object.keys(list.value.params?.filters || {}).length),
+  clear: () => updateFilter({}),
+}
+const flatFilterOptions = useFlatFilterOptions(paletteFilters.getQuick)
 
 useCommandPaletteContext(() => listCommands())
 
-watch(commandPaletteOpen, (open) => {
-  if (open && !Object.keys(flatFilterOptions.value).length) {
-    loadFlatFilterOptions()
-  }
-})
-
 function listCommands() {
   return [
-    {
-      id: `list-views-${props.doctype}`,
-      title: 'Switch view',
-      group: 'List',
-      icon: 'panels-top-left',
-      children: async () => viewCommands(),
-    },
-    {
-      id: `list-filters-${props.doctype}`,
-      title: 'Filter list',
-      group: 'List',
-      icon: 'list-filter',
-      children: async () => filterCommands(),
-    },
+    switchViewCommand(props.doctype, 'List', viewsDropdownOptions.value),
+    filterListCommand(props.doctype, 'List', paletteFilters),
     {
       id: `list-refresh-${props.doctype}`,
       title: 'Refresh list',
@@ -1122,113 +1137,8 @@ function listCommands() {
       icon: 'refresh-cw',
       perform: reload,
     },
-    ...flatFilterCommands(),
+    ...flatFilterCommands('List', paletteFilters, flatFilterOptions.value),
   ]
-}
-
-// One row per quick filter value, so typing "qualified" applies it in one Enter.
-function flatFilterCommands() {
-  return quickFilterList.value
-    .filter(isFilterableField)
-    .flatMap((filter) =>
-      (flatFilterOptions.value[filter.fieldname] || []).map((option) =>
-        flatFilterCommand(filter, option),
-      ),
-    )
-}
-
-function flatFilterCommand(filter, option) {
-  return {
-    id: `list-filter-flat-${filter.fieldname}-${option.value}`,
-    title: `${filter.label}: ${option.label}`,
-    translate: false,
-    group: 'List',
-    icon: 'list-filter',
-    hideWhenEmpty: true,
-    keywords: option.label,
-    checked: currentFilterValue(filter) === option.value,
-    perform: () => applyQuickFilter(filter, option.value),
-  }
-}
-
-async function loadFlatFilterOptions() {
-  const filters = quickFilterList.value.filter(isFilterableField)
-  const entries = await Promise.all(
-    filters.map(async (filter) => [
-      filter.fieldname,
-      await commandFilterOptions(filter),
-    ]),
-  )
-  flatFilterOptions.value = Object.fromEntries(entries)
-}
-
-function viewCommands() {
-  return viewsDropdownOptions.value
-    .flatMap((group) => group.options || [])
-    .filter((item) => item.onClick && (!item.condition || item.condition()))
-    .map((item, index) => ({
-      id: `list-view-${index}-${item.name || item.label}`,
-      title: item.label,
-      icon: item.icon,
-      checked: item.selected,
-      perform: item.onClick,
-    }))
-}
-
-async function filterCommands() {
-  const quick = quickFilterList.value.filter(isFilterableField)
-  const configured = new Set(quick.map((filter) => filter.fieldname))
-  const commands = [
-    ...quick.map((filter) => filterFieldCommand(filter, 'Quick filters')),
-    ...(await otherFilterFields(configured)).map((field) =>
-      filterFieldCommand(field, 'All fields'),
-    ),
-  ]
-  if (Object.keys(list.value.params?.filters || {}).length) {
-    commands.unshift({
-      id: `list-filter-clear-${props.doctype}`,
-      title: 'Clear all filters',
-      icon: 'filter-x',
-      perform: () => updateFilter({}),
-    })
-  }
-  return commands
-}
-
-function isFilterableField(field) {
-  return (
-    FILTERABLE_FIELDTYPES.includes(field.fieldtype) &&
-    field.fieldname !== 'name'
-  )
-}
-
-async function otherFilterFields(configured) {
-  if (!filterableFields.data) await filterableFields.fetch()
-  return (filterableFields.data || []).filter(
-    (field) => isFilterableField(field) && !configured.has(field.fieldname),
-  )
-}
-
-function filterFieldCommand(filter, group) {
-  return {
-    id: `list-filter-${filter.fieldname}`,
-    title: filter.label,
-    group,
-    icon: 'list-filter',
-    children: async () => quickFilterOptionCommands(filter),
-  }
-}
-
-async function quickFilterOptionCommands(filter) {
-  const options = await commandFilterOptions(filter)
-  const current = currentFilterValue(filter)
-  return options.map((option) => ({
-    id: `list-filter-${filter.fieldname}-${option.value}`,
-    title: option.label,
-    translate: false,
-    checked: current === option.value,
-    perform: () => applyQuickFilter(filter, option.value),
-  }))
 }
 
 function currentFilterValue(filter) {
@@ -1854,9 +1764,7 @@ function likeDoc({ name, liked }) {
 }
 
 defineExpose({
-  groupSummary,
   currentFilters,
-  updateGroupSummary,
   applyFilter,
   applyLikeFilter,
   likeDoc,

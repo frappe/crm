@@ -28,6 +28,7 @@ def get_deal_contacts(name: str):
 			"name": contact.name,
 			"image": contact.image,
 			"full_name": contact.full_name,
+			"designation": contact.designation,
 			"email": contact.email_id,
 			"mobile_no": contact.mobile_no,
 			"is_primary": is_primary,

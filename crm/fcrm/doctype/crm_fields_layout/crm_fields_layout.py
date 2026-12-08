@@ -8,6 +8,9 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import random_string
 
+from crm.fcrm.doctype.crm_fields_layout.quick_entry_layout import get_quick_entry_layout
+from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel, get_side_panel_layout
+
 
 class CRMFieldsLayout(Document):
 	# begin: auto-generated types
@@ -37,7 +40,12 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 	if layout and layout.layout:
 		tabs = json.loads(layout.layout)
 
-	if not tabs and type != "Required Fields":
+	if not tabs and type == "Quick Entry":
+		tabs = get_quick_entry_layout(doctype)
+
+	if not tabs and type == "Side Panel":
+		tabs = get_default_side_panel(doctype)
+	elif not tabs and type != "Required Fields":
 		tabs = get_default_layout(doctype)
 
 	has_tabs = False
@@ -114,14 +122,7 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 
 @frappe.whitelist()
 def get_sidepanel_sections(doctype: str):
-	if not frappe.db.exists("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}):
-		return []
-	layout = frappe.get_doc("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}).layout
-
-	if not layout:
-		return []
-
-	layout = json.loads(layout)
+	layout = get_side_panel_layout(doctype)
 
 	not_allowed_fieldtypes = [
 		"Tab Break",
@@ -237,6 +238,7 @@ def get_default_layout(doctype: str):
 			tabs.append(
 				{
 					"name": "tab_" + str(random_string(4)),
+					"label": get_tab_label(field),
 					"sections": [
 						{
 							"name": "section_" + str(random_string(4)),
@@ -259,4 +261,23 @@ def get_default_layout(doctype: str):
 		else:
 			tabs[-1]["sections"][-1]["columns"][-1]["fields"].append(field.fieldname)
 
+	return label_default_tabs(tabs)
+
+
+def get_tab_label(field) -> str:
+	"""A Tab Break's label, else one made from its fieldname, else "Details". Untranslated: the page translates it."""
+	from_fieldname = (field.fieldname or "").replace("_", " ").strip().title()
+	return field.label or from_fieldname or "Details"
+
+
+def label_default_tabs(tabs: list[dict]) -> list[dict]:
+	"""Name each tab after its Tab Break, and the leading tab without one "Details", as Desk does.
+
+	Labels are untranslated: the page translates them. A lone tab stays unnamed, so a record page
+	draws no tab row for it.
+	"""
+	if len(tabs) == 1:
+		tabs[0].pop("label", None)
+	elif tabs and not tabs[0].get("label"):
+		tabs[0]["label"] = "Details"
 	return tabs

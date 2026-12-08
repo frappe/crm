@@ -66,6 +66,9 @@
   "column_break_pfvq",
   "sla_status",
   "communication_status",
+  "communication_status_source",
+  "communication_status_set_by",
+  "communication_status_set_on",
   "response_details_section",
   "response_by",
   "column_break_hpvj",
@@ -241,6 +244,32 @@
    "fieldtype": "Link",
    "label": "Communication Status",
    "options": "CRM Communication Status"
+  },
+  {
+   "fieldname": "communication_status_source",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Communication Status Source",
+   "no_copy": 1,
+   "options": "\nEmail\nWhatsApp\nCall\nManual",
+   "read_only": 1
+  },
+  {
+   "fieldname": "communication_status_set_by",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Communication Status Set By",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "communication_status_set_on",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Communication Status Set On",
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "fetch_from": ".territory",
@@ -518,11 +547,13 @@
    "label": "Lost Details"
   },
   {
+   "description": "The organization's logo, or a company logo discovered by Domain Enrichment.",
+   "fetch_from": "organization.organization_logo",
+   "fetch_if_empty": 1,
    "fieldname": "organization_logo",
    "fieldtype": "Attach Image",
    "label": "Organization Logo",
-   "no_copy": 1,
-   "description": "Company logo discovered by Domain Enrichment."
+   "no_copy": 1
   },
   {
    "fieldname": "company_description",
@@ -554,9 +585,10 @@
   }
  ],
  "grid_page_length": 50,
+ "image_field": "organization_logo",
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-25 14:53:55.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM Deal",

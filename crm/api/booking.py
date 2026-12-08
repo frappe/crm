@@ -33,6 +33,8 @@ from frappe.utils import (
 	validate_email_address,
 )
 
+from crm.api.generic_pages import get_url_to_page
+
 
 class SlotUnavailableError(frappe.ValidationError):
 	"""The visitor's time went to someone else; the page sends them back to pick again."""
@@ -464,7 +466,7 @@ def lock_hosts(hosts: list[str]):
 		# waited. Committing starts a fresh one without locking rows of tabEvent.
 		# Tests keep one transaction to roll back, so they skip it.
 		if not frappe.flags.in_test:
-			frappe.db.commit()
+			frappe.db.commit()  # nosemgrep
 		frappe.db.after_commit.add(lambda: release_locks(locks))
 		frappe.db.after_rollback.add(lambda: release_locks(locks))
 
@@ -560,7 +562,8 @@ def available_slots(page, start_utc, end_utc, hosts, booking=None) -> dict[datet
 	end_utc = min(end_utc, now + timedelta(days=cint(page.max_days_ahead) or 30))
 	if start_utc >= end_utc or not hosts:
 		return {}
-	slots = list(candidate_slots(page, start_utc, end_utc))
+	# hours rows can be in any order or overlap, but slots and the busy range need them sorted
+	slots = sorted(set(candidate_slots(page, start_utc, end_utc)))
 	if not slots:
 		return {}
 
@@ -633,7 +636,7 @@ def candidate_slots(page, start_utc, end_utc):
 	"""Slot starts from the page's weekly hours, minus holidays, in [start_utc, end_utc)."""
 	tz = ZoneInfo(page_timezone(page))
 	duration = timedelta(minutes=page.duration)
-	step = timedelta(minutes=cint(page.slot_interval) or page.duration)
+	step = timedelta(minutes=slot_step(page))
 	holidays = holiday_dates(page)
 	hours = {}
 	for row in page.availability:
@@ -652,6 +655,13 @@ def candidate_slots(page, start_utc, end_utc):
 						yield slot_utc
 					slot += step
 		day += timedelta(days=1)
+
+
+def slot_step(page) -> int:
+	"""Minutes between slot starts; meeting + buffer keeps one booking from blocking the next."""
+	if cint(page.slot_interval):
+		return cint(page.slot_interval)
+	return page.duration + (cint(page.buffer) if page.slot_includes_buffer else 0)
 
 
 def holiday_dates(page) -> set:
@@ -1099,8 +1109,7 @@ def send_booking_emails(page, booking, event, action: str, to_host: bool = True)
 	host_when = format_when(booking, host_tz or get_system_timezone())
 	record_url = ""
 	if booking.reference_doctype:
-		route = "leads" if booking.reference_doctype == "CRM Lead" else "deals"
-		record_url = get_url(f"/crm/{route}/{booking.reference_docname}")
+		record_url = get_url_to_page(booking.reference_doctype, booking.reference_docname) or ""
 	frappe.sendmail(
 		recipients=[host_email],
 		reply_to=booking.guest_email,

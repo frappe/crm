@@ -96,9 +96,10 @@
             </SidebarItem>
           </div>
 
+          <!-- Keyed on `opened` too, so a saved Starts closed applies at once. -->
           <CollapsibleSection
             v-for="section in allViews"
-            :key="section.name"
+            :key="`${section.key}:${section.opened}`"
             :label="section.name"
             :hideLabel="section.hideLabel"
             :opened="section.opened"
@@ -108,11 +109,12 @@
                 v-if="!hide"
                 divider
                 class="mb-1 mt-4 select-none"
-                :class="!isCollapsed && 'cursor-pointer'"
-                @click="toggle()"
+                :class="!isCollapsed && section.collapsible && 'cursor-pointer'"
+                @click="section.collapsible && toggle()"
               >
                 <span class="flex items-center gap-1.5">
                   <span
+                    v-if="section.collapsible"
                     class="lucide-chevron-right -ml-0.5 size-4 shrink-0 text-ink-gray-9 transition-transform duration-300 ease-in-out"
                     :class="{ 'rotate-90': opened }"
                     aria-hidden="true"
@@ -148,6 +150,15 @@
 
         <div class="mt-auto flex flex-col gap-2 pt-2">
           <SidebarNoticeStack v-if="!mobile" :isCollapsed="isCollapsed" />
+          <SidebarItem
+            v-if="canSendFeedback"
+            :label="__('Feedback')"
+            @click="openFeedback"
+          >
+            <template #prefix>
+              <LucideMessageSquare class="size-4 text-ink-gray-7" />
+            </template>
+          </SidebarItem>
           <UserMenu :isCollapsed="isCollapsed" />
         </div>
       </div>
@@ -162,24 +173,22 @@
 
   <template v-if="!mobile">
     <Settings />
+    <CustomizeSidebarDialog />
   </template>
 </template>
 
 <script setup>
 import CollapsibleSection from '@/components/CollapsibleSection.vue'
 import Icon from '@/components/Icon.vue'
-import PinIcon from '@/components/Icons/PinIcon.vue'
 import UserDropdown from '@/components/UserDropdown.vue'
-import { getNavigationItems } from '@/utils/navigation'
-import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
-import DealsIcon from '@/components/Icons/DealsIcon.vue'
-import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
-import NoteIcon from '@/components/Icons/NoteIcon.vue'
-import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
-import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
+import { doctypeLinkKey, getSidebarSections } from '@/utils/navigation'
+import { getDoctypeFromSlug } from '@/utils/doctypeRoutes'
+import { sidebarItems } from '@/stores/sidebar'
+import CustomizeSidebarDialog from '@/components/CustomizeSidebar/CustomizeSidebarDialog.vue'
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
 import Notifications from '@/components/Notifications.vue'
 import LucideSearch from '~icons/lucide/search'
+import LucideMessageSquare from '~icons/lucide/message-square'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import { hasFlowLauncher } from '@/utils/flowLauncher'
 import { openCommandPalette } from '@/composables/useCommandPalette'
@@ -199,6 +208,8 @@ import {
 } from 'frappe-ui'
 import UserMenu from '@/components/Layouts/UserMenu.vue'
 import SidebarNoticeStack from '@/components/Layouts/SidebarNoticeStack.vue'
+import { useCanSendTrialFeedback } from '@/composables/trialCard'
+import { showTrialFeedbackModal } from '@/composables/modals'
 import SidebarEdge from '@/components/Layouts/SidebarEdge.vue'
 import { useStorage } from '@vueuse/core'
 import { ref, computed, watch } from 'vue'
@@ -210,7 +221,7 @@ const props = defineProps({
 
 const route = useRoute()
 
-const { getPinnedViews, getPublicViews } = viewsStore()
+const views = viewsStore()
 const { toggle: toggleNotificationPanel } = notificationsStore()
 
 const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
@@ -218,81 +229,22 @@ const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
 // The mobile drawer pins the sidebar open, so it is never visually collapsed
 // even when the stored rail state says otherwise.
 const isCollapsed = computed(() => isSidebarCollapsed.value && !props.mobile)
+const canSendFeedback = useCanSendTrialFeedback()
+const openFeedback = () => (showTrialFeedbackModal.value = true)
 
-const links = getNavigationItems({ mobile: props.mobile })
 const showFlow = hasFlowLauncher()
 
-const allViews = computed(() => {
-  let _views = [
-    {
-      name: 'All Views',
-      hideLabel: true,
-      opened: true,
-      views: links.map((link) => ({
-        label: link.label,
-        icon: link.icon,
-        key: link.route,
-        to: { name: link.route },
-      })),
-    },
-  ]
-  if (getPublicViews().length) {
-    _views.push({
-      name: 'Public Views',
-      opened: true,
-      views: parseView(getPublicViews()),
-    })
-  }
+const allViews = computed(() =>
+  getSidebarSections(sidebarItems.value, views, { mobile: props.mobile }),
+)
 
-  if (getPinnedViews().length) {
-    _views.push({
-      name: 'Pinned Views',
-      opened: true,
-      views: parseView(getPinnedViews()),
-    })
-  }
-  return _views
-})
-
-function parseView(views) {
-  return views.map((view) => {
-    return {
-      label: view.label,
-      icon: getIcon(view.route_name, view.icon),
-      key: view.name,
-      to: {
-        name: view.route_name,
-        params: { viewType: view.type || 'list' },
-        query: { view: view.name },
-      },
-    }
-  })
-}
-
-function getIcon(routeName, icon) {
-  if (icon) return icon
-
-  switch (routeName) {
-    case 'Leads':
-      return LeadsIcon
-    case 'Deals':
-      return DealsIcon
-    case 'Contacts':
-      return ContactsIcon
-    case 'Organizations':
-      return OrganizationsIcon
-    case 'Notes':
-      return NoteIcon
-    case 'Call Logs':
-      return PhoneIcon
-    default:
-      return PinIcon
-  }
-}
-
-// A saved view's key is its name; a plain nav item's key is its route name.
+// A saved view's key is its name; a built-in page's its route name, and a
+// DocType row's the key `getSidebarLayout` gives it.
 function currentRouteKey() {
-  return route.query.view || route.name
+  if (route.query.view) return route.query.view
+  const doctype =
+    route.name === 'Generic List' && getDoctypeFromSlug(route.params.slug)
+  return doctype ? doctypeLinkKey(doctype) : route.name
 }
 
 // Set the highlight on click rather than waiting for the route, since route
@@ -320,7 +272,7 @@ function selectItem(event, key) {
 }
 
 watch(
-  () => [route.name, route.query.view],
+  () => [route.name, route.params.slug, route.query.view],
   () => (activeItem.value = currentRouteKey()),
 )
 

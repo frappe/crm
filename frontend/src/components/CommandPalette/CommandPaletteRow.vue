@@ -1,6 +1,8 @@
+<!-- A palette row: icon, title, a snippet under it, then its note (a disabled row's reason), badge, check or step. -->
 <template>
   <div
     class="flex w-full min-w-0 items-center rounded-4 px-2 text-sm"
+    :aria-disabled="command.disabled || undefined"
     :class="[
       command.snippet ? 'py-1.5' : 'h-9',
       active ? 'bg-surface-gray-2' : '',
@@ -15,7 +17,14 @@
       v-if="command.icon"
       :icon="command.icon"
       class="me-2.5 size-3.5 shrink-0"
-      :class="active ? 'text-ink-gray-7' : 'text-ink-gray-5'"
+      :class="[
+        command.disabled
+          ? 'text-ink-gray-3'
+          : active
+            ? 'text-ink-gray-7'
+            : 'text-ink-gray-5',
+        { 'animate-spin': command.spin },
+      ]"
     />
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
       <span class="overflow-hidden text-ellipsis whitespace-nowrap">
@@ -28,7 +37,10 @@
         <MarkedText :text="command.snippet" />
       </span>
     </div>
-    <span v-if="command.subtitle" class="ms-3 shrink-0 text-xs text-ink-gray-4">
+    <span
+      v-if="command.subtitle"
+      class="ms-3 max-w-[45%] shrink-0 truncate text-xs text-ink-gray-4"
+    >
       {{ command.subtitle }}
     </span>
     <span
