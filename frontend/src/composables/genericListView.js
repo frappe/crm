@@ -379,7 +379,8 @@ export function useGenericListView({
   /** A clicked cell narrows the list to its value; a clicked value again clears it. */
   function filterBy(fieldname, value) {
     const dict = { ...filters.value }
-    if (value == null || value === '' || dict[fieldname] === value) {
+    const isSet = JSON.stringify(dict[fieldname]) === JSON.stringify(value)
+    if (value == null || value === '' || isSet) {
       delete dict[fieldname]
     } else {
       dict[fieldname] = value

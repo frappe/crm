@@ -178,7 +178,8 @@ import { useRouter } from 'vue-router'
 
 const NOT_FILTERED_TYPES = ['Datetime', 'Time']
 // JSON lists: their raw value as a filter would match only that exact list
-const NOT_FILTERED_KEYS = ['_assign', '_user_tags', '_comments', '_liked_by']
+// (an assignee's cell filters by the person clicked)
+const NOT_FILTERED_KEYS = ['_user_tags', '_comments', '_liked_by']
 const UNSEEN_CLASS = '[&_.text-base]:font-medium [&_.text-base]:text-ink-gray-9'
 
 // The table is @framework/ui's List, as desk v2 draws its lists; CRM keeps the

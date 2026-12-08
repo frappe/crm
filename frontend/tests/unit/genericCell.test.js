@@ -19,6 +19,12 @@ vi.mock('@framework/ui/components/Fields', async (importOriginal) => {
 vi.mock('@/composables/useTimelinePreferences', () => ({
   timestampCell: () => ({}),
 }))
+vi.mock('@/stores/users', () => ({
+  usersStore: () => ({ getUser: (id) => ({ full_name: id.split('@')[0] }) }),
+}))
+vi.mock('@/stores/availability', () => ({
+  availabilityStore: () => ({ crmUserStatus: () => null, dotColor: () => '' }),
+}))
 vi.mock('@/stores/session', () => ({
   sessionStore: () => ({ user: 'ann@x.com' }),
 }))
@@ -115,6 +121,37 @@ describe('GenericCell status and website', () => {
     expect(opened).toEqual([])
     expect(open).toHaveBeenCalled()
     open.mockRestore()
+    unmount()
+  })
+})
+
+describe('GenericCell assignees', () => {
+  function renderAssign(users) {
+    const filters = []
+    const root = document.createElement('div')
+    const app = createApp({
+      render: () =>
+        h(GenericCell, {
+          column: { key: '_assign', type: 'Text' },
+          record: { name: 'L-1', _assign: JSON.stringify(users) },
+          onFilter: ({ value }) => filters.push(value),
+        }),
+    })
+    app.mount(root)
+    return { root, filters, unmount: () => app.unmount() }
+  }
+
+  it('filters by the person clicked', () => {
+    const { root, filters, unmount } = renderAssign(['ann@x.com', 'bo@x.com'])
+    root.querySelector('[data-user="bo@x.com"]').click()
+    expect(filters).toEqual([['like', '%bo@x.com%']])
+    unmount()
+  })
+
+  it('filters by the only assignee from their name', () => {
+    const { root, filters, unmount } = renderAssign(['ann@x.com'])
+    root.querySelector('span.truncate').click()
+    expect(filters).toEqual([['like', '%ann@x.com%']])
     unmount()
   })
 })

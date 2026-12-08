@@ -63,7 +63,7 @@
   <AvatarStackCell
     v-else-if="cell.kind === 'avatars'"
     :users="cell.users"
-    @click="filter"
+    @click="filterAssignee"
   />
   <TagsCell
     v-else-if="cell.kind === 'tags'"
@@ -161,5 +161,14 @@ const isLiked = computed(() =>
 
 function filter(event) {
   emit('filter', { event, value: cell.value.value })
+}
+
+// a click on an avatar lists that person's records; on one person's name, theirs
+function filterAssignee(event) {
+  const { users } = cell.value
+  const user =
+    event.target.closest?.('[data-user]')?.dataset.user ||
+    (users.length === 1 ? users[0] : null)
+  if (user) emit('filter', { event, value: ['like', `%${user}%`] })
 }
 </script>
