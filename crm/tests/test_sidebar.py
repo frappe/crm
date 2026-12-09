@@ -210,6 +210,27 @@ class TestCRMSidebar(IntegrationTestCase):
 		frappe.set_user(AGENT)
 		self.assertEqual(keys(get_sidebar()), TODAY)
 
+	def test_a_section_icon_saves_and_follows_the_layers(self):
+		def change(items):
+			by_key(items, "public_views")["icon"] = "megaphone"
+			items.append({**new_section("Sales ops"), "icon": "briefcase"})
+
+		state = self.edit_site(change)
+		section = state["items"][-1]["key"]
+		self.edit_user(AGENT, lambda items: by_key(items, section).update(icon="target"))
+
+		frappe.set_user(AGENT)
+		icons = {item["key"]: item["icon"] for item in get_sidebar()}
+		self.assertEqual(icons["public_views"], "megaphone")
+		self.assertEqual(icons[section], "target")
+
+		frappe.set_user(OTHER_AGENT)
+		self.assertEqual(by_key(get_sidebar(), section)["icon"], "briefcase")
+
+		self.edit_user(AGENT, lambda items: by_key(items, section).update(icon=""))
+		frappe.set_user(AGENT)
+		self.assertEqual(by_key(get_sidebar(), section)["icon"], "briefcase")
+
 	def test_only_editor_roles_reach_the_site_layer(self):
 		frappe.set_user(AGENT)
 		with self.assertRaises(frappe.PermissionError):
