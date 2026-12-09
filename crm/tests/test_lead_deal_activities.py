@@ -63,6 +63,15 @@ class TestLeadDealActivities(IntegrationTestCase):
 		self.assertIn(f"note:{linked_note.name}", rows)
 		self.assertEqual(rows[f"task:{task.name}"]["data"]["title"], "Send the quote")
 
+	def test_a_task_on_the_deal_and_on_its_call_shows_once(self):
+		deal = create_deal(create_lead())
+		task = add_reference("CRM Task", deal)
+		create_call(reference=deal, links=[task])
+
+		keys = [row["key"] for row in record.get_activities("CRM Deal", deal.name)["activities"]]
+
+		self.assertEqual(keys.count(f"task:{task.name}"), 1)
+
 	def test_leaves_out_calls_of_another_doctype_with_the_same_name(self):
 		lead = create_lead()
 		call = create_call(reference=lead)
