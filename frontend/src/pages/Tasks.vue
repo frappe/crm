@@ -225,7 +225,7 @@ import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
-import { formatDate, sanitizeHTML } from '@/utils'
+import { formatDate, getUserCell, sanitizeHTML } from '@/utils'
 import { formatTaskDue } from '@/utils/task'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { useTelemetry } from '@framework/ui/telemetry'
@@ -355,6 +355,8 @@ function parseRows(rows, columns = []) {
 
       if (['modified', 'creation'].includes(row)) {
         _rows[row] = timestampCell(task[row])
+      } else if (['owner', 'modified_by'].includes(row) && task[row]) {
+        _rows[row] = getUserCell(task[row])
       } else if (row == 'assigned_to') {
         _rows[row] = {
           label: task.assigned_to && getUser(task.assigned_to).full_name,
