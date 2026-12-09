@@ -11,9 +11,9 @@ from crm.fcrm.doctype.crm_notification.crm_notification import get_record_title
 NOTIFICATIONS_PAGE_LENGTH = 50
 
 
-@frappe.whitelist()
-def get_notifications():
-	"""The user's latest CRM notifications, newest first.
+@frappe.whitelist(methods=["GET"])
+def get_notifications() -> list[dict]:
+	"""The user's latest 50 CRM notifications, newest first.
 
 	Each row opens `document_type` / `document_name` in CRM: a task's reminder or assignment
 	opens the task. `reference_doctype` ("deal" or "lead") and `route_name` are deprecated.
@@ -121,17 +121,21 @@ def get_preview(notification) -> str:
 	return " ".join(unescape(strip_html_tags(text)).split())[:200]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_unread_count() -> int:
+	"""How many of the user's CRM notifications are unread."""
 	return frappe.db.count("CRM Notification", {"to_user": frappe.session.user, "read": 0})
 
 
-@frappe.whitelist()
-def mark_as_read(doc: str | None = None, docs: list[str] | None = None):
+@frappe.whitelist(methods=["POST"])
+def mark_as_read(doc: str | None = None, docs: list[str] | None = None) -> None:
 	"""Mark the user's unread notifications as read with a single update.
 
 	Saving them one by one sent a realtime event per notification, and every
-	open tab reloaded the list for each event.
+	open tab reloaded the list for each event. With neither argument, all of them.
+
+	doc: one comment or notification_type_doc whose notifications to mark.
+	docs: several of them.
 	"""
 	user = frappe.session.user
 	filters = {"to_user": user, "read": 0}

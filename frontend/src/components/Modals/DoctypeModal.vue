@@ -7,7 +7,6 @@
     v-if="isPhone"
     v-model:open="open"
     :title="heading"
-    :dismissible="doctype !== 'FCRM Note'"
     :closeOnBack="!routed"
     :submitLabel="editMode ? __('Update') : __('Create')"
     :loading="editMode ? document.save.loading : _create.loading"
@@ -46,7 +45,6 @@
     v-else
     v-model:open="open"
     :size="doctype === 'FCRM Note' ? '2xl' : 'xl'"
-    :dismissible="doctype !== 'FCRM Note'"
     bare
   >
     <template #default>
@@ -152,7 +150,11 @@ import { copyToClipboard, setupCustomizations } from '@/utils'
 import { confirmDiscard, createDialog } from '@/utils/dialogs'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { isDialogRecord } from '@/doctypes/views'
-import { announceRecordDialogWrite, openFullPage } from '@/utils/recordDialog'
+import {
+  announceRecordDialogWrite,
+  getOpenedRecord,
+  openFullPage,
+} from '@/utils/recordDialog'
 import { getRecordBodyProps } from '@/utils/recordBody'
 import { getRecordDialogActions } from '@/utils/recordDialogActions'
 import { Dialog, Dropdown, call, createResource, toast } from 'frappe-ui'
@@ -304,7 +306,29 @@ const actions = computed(() =>
 // closing with unsaved edits asks first; a routed dialog asks as its address is
 // left. The record stays cached, so discarded edits are reloaded away.
 let isLeaving = false
-const isDirty = () => editMode.value && Boolean(document.isDirty) && !isLeaving
+// a new record has edits once a field holds a value it did not open with
+let openedWith = {}
+const isDirty = () =>
+  !isLeaving && (editMode.value ? Boolean(document.isDirty) : hasNewValues())
+
+function hasNewValues() {
+  return Object.entries(document.doc || {}).some(
+    ([field, value]) =>
+      !field.startsWith('__') &&
+      hasContent(value) &&
+      value !== openedWith[field],
+  )
+}
+
+// an editor's empty paragraph, a 0 or a false is no content
+function hasContent(value) {
+  if (value == null || value === 0 || value === false) return false
+  return (
+    String(value)
+      .replace(/<[^>]*>/g, '')
+      .trim() !== ''
+  )
+}
 
 const open = computed({
   get: () => show.value,
@@ -320,17 +344,25 @@ function closeNow() {
   show.value = false
 }
 
+function isThisRecord(record) {
+  return (
+    record?.doctype === props.doctype &&
+    String(record.name) === String(props.docname)
+  )
+}
+
 async function mayLeave() {
   if (!isDirty()) return true
   if (!(await confirmDiscard(noun.value))) return false
   isLeaving = true
-  document.reload()
+  if (editMode.value) document.reload()
+  else document.doc = { __newDocument: true, doctype: props.doctype }
   return true
 }
 
 if (props.routed) {
-  const removeGuard = router.beforeEach((to, from) =>
-    to.path === from.path ? true : mayLeave(),
+  const removeGuard = router.beforeEach((to) =>
+    isThisRecord(getOpenedRecord(to)) ? true : mayLeave(),
   )
   onBeforeUnmount(removeGuard)
   // a record that is gone or not permitted has its toast; its dialog goes
@@ -490,5 +522,7 @@ onMounted(async () => {
     ...props.defaults,
   }
   await triggerOnRender()
+  // what the defaults and the script's onRender set is not an edit
+  openedWith = { ...document.doc }
 })
 </script>

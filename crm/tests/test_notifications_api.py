@@ -3,12 +3,14 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from crm.api import notifications
 from crm.api.notifications import (
 	NOTIFICATIONS_PAGE_LENGTH,
 	get_notifications,
 	get_unread_count,
 	mark_as_read,
 )
+from crm.tests.test_record_api import AgentApiRules
 
 USER1 = "crm.user1@example.com"
 USER2 = "crm.user2@example.com"
@@ -231,3 +233,9 @@ class TestNotificationsAPI(IntegrationTestCase):
 			opened,
 			[("CRM Deal", "CRM-DEAL-1", ""), ("CRM Task", "TASK-1", ""), ("CRM Task", "TASK-1", "")],
 		)
+
+
+class TestNotificationsApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = notifications
+	methods = frozenset({"get_notifications", "get_unread_count", "mark_as_read"})
+	reads = frozenset({"get_notifications", "get_unread_count"})
