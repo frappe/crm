@@ -116,6 +116,18 @@ export function mergePanelSections(
   return merged
 }
 
+/**
+ * The desktop panel's sections split for the people block: an SLA section that comes
+ * first, and no script hides, joins the people rows; the rest stay sections.
+ */
+export function splitLeadSla(sections, overrides = {}) {
+  const first = sections?.[0]
+  if (first?.name !== 'sla' || overrides?.sla?.hidden) {
+    return { leadSla: null, rest: sections }
+  }
+  return { leadSla: first, rest: sections.slice(1) }
+}
+
 /** The doctypes a script lists in a `linkedList` tab or panel section it shows. */
 export function getLinkedListDoctypes(tabs = [], panelSections = []) {
   const items = [...(tabs || []), ...(panelSections || [])].filter(

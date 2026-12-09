@@ -525,9 +525,6 @@ const slaSections = computed(() =>
           props: {
             modelValue: document.doc,
             onUpdateField: saveField,
-            // a desktop's panel section pads it and draws the line below;
-            // a phone's row keeps its own
-            class: isPhone.value ? '' : '!border-b-0 !p-0',
           },
         },
       ]
