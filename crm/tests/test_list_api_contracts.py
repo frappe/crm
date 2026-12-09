@@ -13,6 +13,7 @@ from crm.tests.test_generic_list_page import DOCTYPE, drop_test_doctype, make_te
 LIST_VIEW = {
 	"records": list,
 	"columns": list,
+	"default_column_widths": dict,
 	"total": int,
 	"total_capped": bool,
 	"link_titles": dict,
