@@ -281,6 +281,81 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 		self.assertEqual(set(old), GET_DATA_KEYS)
 
 
+class TestCardsView(IntegrationTestCase):
+	"""A cards view loads the fields its cards name, with the titles of its Link and Dynamic Link values."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.deal = create_test_deal(organization="Cards View Org")
+		self.lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Cards", "last_name": "Lead"}).insert()
+		self.notes = {
+			reference: frappe.get_doc(
+				{
+					"doctype": "FCRM Note",
+					"title": f"Cards view note {reference}",
+					"content": "<p>Body</p>",
+					"reference_doctype": doctype,
+					"reference_docname": name,
+				}
+			).insert()
+			for reference, doctype, name in (
+				("deal", "CRM Deal", self.deal.name),
+				("lead", "CRM Lead", self.lead.name),
+				("none", None, None),
+			)
+		}
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def get_cards(self, **kwargs):
+		return list_view.get_list_view(
+			"FCRM Note",
+			filters={"title": ["like", "Cards view note%"]},
+			view_type="cards",
+			fields=["title", "reference_doctype", "reference_docname", "owner"],
+			**kwargs,
+		)
+
+	def test_cards_have_their_fields_and_no_columns(self):
+		result = self.get_cards()
+		self.assertNotIn("columns", result)
+		self.assertNotIn("default_column_widths", result)
+		self.assertEqual(result["view"]["type"], "cards")
+		self.assertEqual(result["total"], 3)
+		for record in result["records"]:
+			self.assertNotIn("content", record)
+			self.assertLessEqual({"name", "title", "reference_doctype", "reference_docname"}, set(record))
+
+	def test_dynamic_link_values_get_titles(self):
+		titles = self.get_cards()["link_titles"]
+		self.assertEqual(titles[f"CRM Deal::{self.deal.name}"], self.deal.organization)
+		self.assertEqual(titles[f"CRM Lead::{self.lead.name}"], self.lead.lead_name)
+		self.assertEqual(titles["User::Administrator"], "Administrator")
+
+	def test_a_list_dynamic_link_column_loads_its_doctype(self):
+		result = list_view.get_list_view(
+			"FCRM Note",
+			filters={"title": ["like", "Cards view note%"]},
+			columns=[{"key": "reference_docname", "label": "Reference", "type": "Dynamic Link"}],
+		)
+		self.assertIn("reference_doctype", result["records"][0])
+		self.assertIn(f"CRM Deal::{self.deal.name}", result["link_titles"])
+
+	def test_note_list_has_default_columns(self):
+		result = list_view.get_list_view("FCRM Note", filters={}, view_type="list")
+		self.assertEqual(
+			[column["key"] for column in result["columns"]],
+			["title", "content", "reference_docname", "owner", "modified"],
+		)
+
+	def test_a_cards_view_saves(self):
+		from crm.fcrm.doctype.crm_view_settings import crm_view_settings
+
+		view = crm_view_settings.create_or_update_standard_view({"doctype": "FCRM Note", "type": "cards"})
+		self.assertEqual((view.type, view.label), ("cards", "Cards"))
+
+
 class TestListViewDefaults(IntegrationTestCase):
 	"""A doctype with no list hooks gets its list view from meta."""
 

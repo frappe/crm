@@ -93,7 +93,7 @@ class TestGetScriptContext(IntegrationTestCase):
 		context = scripts.get_script_context("CRM Deal", "Form")
 		self.assertEqual(
 			set(context),
-			{"rules", "keys", "properties", "handlers", "page", "doc", "script", "other_scripts"},
+			{"rules", "views", "keys", "properties", "handlers", "page", "doc", "script", "other_scripts"},
 		)
 		self.assertEqual(context["script"], {"name": "Site page script", "script": GOOD})
 		[other] = context["other_scripts"]
@@ -169,7 +169,7 @@ class TestGetScriptContext(IntegrationTestCase):
 		context = scripts.get_script_context("CRM Deal", "List")
 		self.assertEqual(
 			set(context),
-			{"rules", "keys", "properties", "handlers", "page", "row", "script", "other_scripts"},
+			{"rules", "views", "keys", "properties", "handlers", "page", "row", "script", "other_scripts"},
 		)
 		row = context["row"]
 		self.assertEqual(list(row)[:3], ["note", "loaded", "fetch"])
@@ -203,6 +203,32 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertNotIn("page", context)
 		self.assertIn("_note_count", context["row"]["loaded"].split(","))
 		self.assertIn("List page script", context["row"]["note"])
+
+	def test_a_context_says_how_the_doctypes_pages_show(self):
+		note = scripts.get_script_context("FCRM Note", "List")["views"]
+		self.assertEqual(note, {"record": "dialog", "views": ["list", "cards"], "default_view": "cards"})
+		deal = scripts.get_script_context("CRM Deal", "Form")["views"]
+		self.assertEqual(deal, {"views": ["list", "group_by", "kanban"], "default_view": "list"})
+
+	def test_cards_context_names_the_card_keys(self):
+		context = scripts.get_script_context("FCRM Note", "Cards")
+		keys = context["keys"]
+		self.assertEqual(list(keys), ["title", "subtitle", "body", "bodyLines", "footer", "columns"])
+		self.assertEqual(keys["bodyLines"]["type"], "number only")
+		self.assertIn("Text Editor", keys["body"]["note"])
+		self.assertNotIn("page", context)
+		self.assertIsNone(context["script"])
+		self.assertIn("cards.js", context["row"]["note"])
+		self.assertTrue(any("save_script does not take it" in rule for rule in context["rules"]))
+		self.assertNotIn("content", context["row"]["loaded"].split(","))
+
+	def test_a_cards_script_is_checked_not_saved(self):
+		result = scripts.check_script("FCRM Note", "Cards", "export default { bodyLines: 9 }")
+		self.assertEqual([p["code"] for p in result["problems"]], ["wrong_type"])
+		with self.assertRaises(frappe.FrappeTypeError):
+			frappe.call(
+				scripts.save_script, doctype="FCRM Note", view="Cards", script="export default {}"
+			)
 
 	def test_list_and_kanban_contexts_are_within_budget(self):
 		for doctype, view in (

@@ -11,6 +11,7 @@ import {
   isPageWord,
   setPageRoutes,
 } from '@/utils/doctypeRoutes'
+import { getDefaultViewType, getViewTypes } from '@/doctypes/views'
 import { withLayerHash } from '@/utils/layerHash'
 import {
   afterRecordDialogNavigation,
@@ -100,14 +101,18 @@ const routes = [
     component: () => import('@/pages/GenericRecord.vue'),
     props: (route) => ({ doctype: 'CRM Deal', name: route.params.dealId }),
   },
+  // the Notes list is the generic list page; it opens on Cards (views.json)
   {
     alias: '/notes',
     path: '/notes/view/:viewType?',
     name: 'Notes',
-    component: () => import('@/pages/Notes.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'FCRM Note' },
+    meta: { viewKey: getListViewKey },
   },
   ...dialogRecordRoutes('notes', 'Note', 'noteId', 'FCRM Note', {
-    component: () => import('@/pages/Notes.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'FCRM Note' },
   }),
   // the Tasks list is the generic list page, as Leads and Deals are
   {
@@ -332,7 +337,18 @@ export async function getListViewRedirect(to, doctype) {
     const standardDefault = STANDARD_VIEW_TYPES.find(
       (type) => standardViews.value?.[doctype + ' ' + type]?.is_default,
     )
-    return listRoute(standardDefault || defaultView?.type || 'list')
+    // the user's own default wins over the doctype's (its views.json)
+    return listRoute(
+      standardDefault || defaultView?.type || getDefaultViewType(doctype),
+    )
+  }
+
+  // a view type the doctype does not offer, such as cards on Leads
+  if (
+    STANDARD_VIEW_TYPES.includes(viewType) &&
+    !getViewTypes(doctype).includes(viewType)
+  ) {
+    return listRoute(getDefaultViewType(doctype))
   }
 
   if (!STANDARD_VIEW_TYPES.includes(viewType)) {

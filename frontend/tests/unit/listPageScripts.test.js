@@ -57,9 +57,8 @@ vi.mock('@/components/Modals/ContactModal.vue', () => ({
   default: { name: 'ContactModal' },
 }))
 
-const { useKanbanScript, useListCreate, useListScript } = await import(
-  '@/data/listScript'
-)
+const { useCardsScript, useKanbanScript, useListCreate, useListScript } =
+  await import('@/data/listScript')
 const { problemLog } = await import('@/pageScripts/problems')
 const { useDoctypeModal } = await import('@/composables/doctypeModal')
 const { getCellProperty, getColumnOverride, formatCell, getRowActionOptions } =
@@ -496,11 +495,33 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(context.cardActions).toEqual([])
   })
 
+  it('Notes: cards.js says what a card shows; a Cards view asks for no script rows', async () => {
+    const context = useCardsScript('FCRM Note', listModel())
+    await context.ready
+    expect(context.title).toBe('title')
+    expect(context.subtitle).toBe('reference_docname')
+    expect(context.body).toBe('content')
+    expect(context.bodyLines).toBe(3)
+    expect(context.footer).toEqual(['owner', 'modified'])
+    expect(context.columns).toEqual([])
+    expect(fetched).not.toContain('FCRM Note:Cards')
+  })
+
+  it('Notes: Create opens the note dialog and the empty state is its own', async () => {
+    const context = useListScript('FCRM Note', listModel())
+    await context.ready
+    expect(typeof context.create).toBe('function')
+    expect(context.emptyState.title).toBe('No notes yet')
+    expect(context.emptyState.docsLink).toBe('https://docs.frappe.io/crm/note')
+  })
+
   it('report no problems', async () => {
     await useKanbanScript('CRM Lead', listModel()).ready
     await useKanbanScript('CRM Task', listModel()).ready
     await useListScript('CRM Task', listModel()).ready
     await useListScript('CRM Call Log', listModel()).ready
+    await useListScript('FCRM Note', listModel()).ready
+    await useCardsScript('FCRM Note', listModel()).ready
     for (const name of [
       'doctypes/crm_lead/list',
       'doctypes/crm_deal/list',
@@ -511,6 +532,8 @@ describe("CRM's own list.js and kanban.js", () => {
       'doctypes/crm_task/list',
       'doctypes/crm_task/kanban',
       'doctypes/crm_call_log/list',
+      'doctypes/fcrm_note/list',
+      'doctypes/fcrm_note/cards',
     ]) {
       expect(problems(name), name).toEqual([])
     }
