@@ -347,8 +347,12 @@ doc_events = {
 scheduler_events = {
 	"hourly": [
 		"crm.automation.events.emit_overdue_tasks",
+<<<<<<< HEAD
 		"crm.api.digest.send_morning_digests",
 		"crm.integrations.trial_feedback.retry_pending_feedback",
+=======
+		"crm.api.dashboard.digest.send_morning_digests",
+>>>>>>> b021b11 (refactor: drop trial feedback retry now in framework)
 	],
 	"daily": [
 		"crm.fcrm.doctype.crm_invitation.crm_invitation.expire_invitations",
