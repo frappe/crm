@@ -10,6 +10,9 @@ NOT_SHOWN = "no tab or panel"
 NOTE = "Fields as name:type, grouped by where the page shows them; tabs.activate takes the tab name."
 TYPED_OPTIONS = ("Link", *table_fields)
 KANBAN_COUNTS = ("_email_count", "_comment_count", "_task_count", "_note_count")
+# a Select field with more options lists this many, then a marker
+LISTED_OPTIONS = 30
+OPTIONS_NOTE = "options: each Select field's values, the keys of a column's badge, icon or tooltip map."
 LIST_NOTE = (
 	"Row fields as name:type. A row has the loaded ones; add any other a function reads from row to fetch."
 )
@@ -110,17 +113,32 @@ class ListFields:
 			if df.fieldtype not in no_value_fields and df.fieldtype not in table_fields
 		]
 
+	@property
+	def listed_options(self) -> dict[str, list[str]]:
+		"""select_options for an agent: a long list ends with a "+N more" marker, which is no option."""
+		return {
+			fieldname: options[:LISTED_OPTIONS] + [f"+{len(options) - LISTED_OPTIONS} more"]
+			if len(options) > LISTED_OPTIONS
+			else options
+			for fieldname, options in self.select_options.items()
+		}
+
 	def get(self) -> dict:
-		"""The fields as name:type: those every row loads, then the others a script adds to `fetch`."""
+		"""The fields as name:type: those every row loads, then the others a script adds to `fetch`.
+
+		With Select fields, `options` maps each to its values.
+		"""
 		fields = {df.fieldname: describe_field(df) for df in self.value_fields}
 		default = self.default_names
 		other = [name for name in fields if name not in default]
 		note = LIST_NOTE if self.schema.view == "List" else KANBAN_NOTE
-		return {
-			"note": note,
+		options = self.listed_options
+		described = {
+			"note": f"{note} {OPTIONS_NOTE}" if options else note,
 			"loaded": ",".join(fields.get(name, name) for name in default),
 			"fetch": ",".join(fields[name] for name in other),
 		}
+		return {**described, "options": options} if options else described
 
 
 def unique(names: list[str]) -> list[str]:

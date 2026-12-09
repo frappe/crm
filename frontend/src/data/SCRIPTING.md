@@ -200,7 +200,7 @@ The generic list page lists its New, the header's buttons, Open in Desk, Switch 
 
 ## List page
 
-A doctype's list page runs `frontend/src/doctypes/<dt_slug>/list.js` (or `list.ts`), then its `CRM Form Script` rows with `view` = `List`. Each is a page script: one `export default { … }` with no imports. `crm.api.scripts.get_script_context` (`view: 'List'`) lists the keys, the properties and what `page` has; `check_script` and `save_script` check a script before it is saved.
+A doctype's list page runs `frontend/src/doctypes/<dt_slug>/list.js` (or `list.ts`), then its `CRM Form Script` rows with `view` = `List`. Each is a page script: one `export default { … }` with no imports. `crm.api.scripts.get_script_context` (`view: 'List'`) lists the keys, the properties, what `page` has, the fields a row loads and each Select field's options (`row.options`, the keys a column's `badge`, `icon` or `tooltip` map takes); `check_script` and `save_script` check a script before it is saved.
 
 Every key except `emptyState`, `create` and `fetch` holds items keyed by name. An item of the same name in a later script wins, property by property. Scripts only add: the page's own buttons and actions cannot be changed or hidden. A property is a value or a function, which the page calls again as what it reads changes.
 

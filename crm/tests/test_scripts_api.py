@@ -162,7 +162,7 @@ class TestGetScriptContext(IntegrationTestCase):
 			{"rules", "keys", "properties", "handlers", "page", "row", "script", "other_scripts"},
 		)
 		row = context["row"]
-		self.assertEqual(list(row), ["note", "loaded", "fetch"])
+		self.assertEqual(list(row)[:3], ["note", "loaded", "fetch"])
 		loaded, fetch = row["loaded"].split(","), row["fetch"].split(",")
 		self.assertIn("name", loaded)
 		self.assertIn("status:Link CRM Deal Status", loaded)
@@ -170,6 +170,18 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertNotIn("products:Table CRM Products", fetch)
 		self.assertTrue(any("fetch" in rule for rule in context["rules"]))
 		self.assertFalse(any("table rows" in rule for rule in context["rules"]))
+
+	def test_row_context_lists_each_select_fields_options(self):
+		for view in ("List", "Kanban"):
+			row = scripts.get_script_context("CRM Task", view)["row"]
+			self.assertEqual(row["options"]["priority"], ["Low", "Medium", "High"], view)
+			self.assertIn("Backlog", row["options"]["status"], view)
+			self.assertIn("icon or tooltip map", row["note"], view)
+
+	def test_a_long_option_list_is_cut_with_a_marker(self):
+		with patch("crm.page_scripts.fields.LISTED_OPTIONS", 2):
+			options = scripts.get_script_context("CRM Task", "List")["row"]["options"]
+		self.assertEqual(options["priority"], ["Low", "Medium", "+1 more"])
 
 	def test_kanban_context_names_counts_and_card_actions(self):
 		context = scripts.get_script_context("CRM Lead", "Kanban")
