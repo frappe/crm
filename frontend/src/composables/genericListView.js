@@ -148,12 +148,19 @@ export function useGenericListView({
   })
   watch(requestKey, (key) => seeded && key !== loadedKey && load())
 
-  async function init() {
-    // after a reload the cached rows come from IndexedDB a moment later
-    stopCached = watch([() => resource.data, savedView], showCached, {
-      immediate: true,
-    })
-    await Promise.allSettled([views.promise, scripts.promise])
+  /**
+   * Draw the cached rows, then load once `ready` (the list script) settles:
+   * its switches and fetch fields go in the first request.
+   */
+  async function init(ready) {
+    // after a reload the cached rows come from IndexedDB a moment later; a
+    // script's switch filters come later too
+    stopCached = watch(
+      [() => resource.data, savedView, () => JSON.stringify(filters.value)],
+      showCached,
+      { immediate: true },
+    )
+    await Promise.allSettled([views.promise, scripts.promise, ready])
     seed()
     // the drawn rows keep their columns until the refresh answers
     if (data.value) onResponse(data.value)
