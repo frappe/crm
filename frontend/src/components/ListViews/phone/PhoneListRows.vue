@@ -47,6 +47,7 @@
               :to="getDoctypeRoute(doctype, row.name)"
               class="flex min-h-15 min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-outline-gray-3"
               :class="{ 'pe-1': rowActions.length }"
+              @click="seedRecordBody(doctype, row)"
             >
               <PhoneListRow v-bind="rowProps(row)" />
             </RouterLink>
@@ -75,6 +76,7 @@
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import PhoneListRow from '@/components/ListViews/phone/PhoneListRow.vue'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { seedRecordBody } from '@/data/recordBodyData'
 import {
   getPhoneRowActions,
   getPhoneRowParts,

@@ -303,6 +303,7 @@ import RecordBodyOutlet, {
   RECORD_BODY_TARGET,
 } from '@/components/GenericRecord/RecordBodyOutlet.vue'
 import { getRecordFileBody } from '@/data/script'
+import { useRecordBodyData } from '@/data/recordBodyData'
 import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
@@ -476,11 +477,17 @@ const breadcrumbs = computed(() =>
     { label: title.value, route: getDoctypeRoute(doctype, name) },
   ].filter((item) => item.label),
 )
+const bodyData = useRecordBodyData(
+  doctype,
+  name,
+  () => document.body || getRecordFileBody(doctype),
+)
 const bodyProps = computed(() =>
   getRecordBodyProps(document.body, {
     doctype,
     name,
     doc: document.doc,
+    data: bodyData,
     edit: () => (activeTab.value = 'details'),
     setHeader: (header) => (bodyHeader.value = header || {}),
   }),

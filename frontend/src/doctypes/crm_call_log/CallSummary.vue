@@ -1,7 +1,8 @@
 <!-- The body of a call log's record dialog, and of its full page's Overview tab:
      who spoke to whom and for how long, the recording, and the lead or deal,
      notes and tasks of the call, as one list. The header gets the call's
-     actions (callActions.js) through setHeader. -->
+     actions (callActions.js) through setHeader. Its data is get_call_log's
+     (record.js `body.data`), else a list row's part of it. -->
 <template>
   <div v-if="log" class="flex flex-col gap-5 pb-1 text-base">
     <div
@@ -51,7 +52,9 @@
       </template>
     </div>
 
-    <div class="flex flex-col gap-2">
+    <!-- a list row's data draws the people first; the rest waits for the call -->
+    <CallSummarySkeleton v-if="isPartial" :doc="doc" part="rows" />
+    <div v-else class="flex flex-col gap-2">
       <RecordingPlayer
         v-if="log.recording_url_path"
         :src="log.recording_url_path"
@@ -121,8 +124,8 @@ import { TASK_COLUMNS } from '@/doctypes/crm_task/list'
 import { usersStore } from '@/stores/users'
 import { formatPhone, getCallStatusLabel, spoken } from '@/utils/callLog'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { Avatar, dayjs, dayjsLocal, frappeRequest } from 'frappe-ui'
-import { computed, onMounted, ref, watch } from 'vue'
+import { Avatar, dayjs, dayjsLocal } from 'frappe-ui'
+import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCallActions } from './callActions'
 import { getCallCommands } from './callCommands'
@@ -134,14 +137,20 @@ const props = defineProps({
   name: { type: String, required: true },
   doc: { type: Object, required: true },
   setHeader: { type: Function, default: () => {} },
+  // record.js `body.data`, which the dialog or the full page loads and caches
+  data: { type: Object, default: null },
+  isPartial: { type: Boolean, default: false },
+  failed: { type: Boolean, default: false },
+  reload: { type: Function, default: () => {} },
 })
 
 const router = useRouter()
 const { getUser } = usersStore()
 const { permissions } = useDocument(props.doctype, props.name)
 
-const log = ref(null)
-const failed = ref(false)
+// get_call_log's answer (record.js `body.data`), else a list row's part of it
+const log = computed(() => props.data)
+const isLoaded = computed(() => Boolean(log.value) && !props.isPartial)
 
 const isIncoming = computed(() => props.doc.type === 'Incoming')
 const isAnswered = computed(
@@ -181,7 +190,7 @@ function withNumber(party, number) {
 
 const rows = computed(() => [
   ...getReferenceRows(log.value.reference),
-  ...log.value.notes.map((note) => ({
+  ...(log.value.notes || []).map((note) => ({
     key: `note-${note.name}`,
     doctype: 'FCRM Note',
     name: note.name,
@@ -190,7 +199,7 @@ const rows = computed(() => [
     text: note.content,
     meta: __('Note'),
   })),
-  ...log.value.tasks.map((task) => ({
+  ...(log.value.tasks || []).map((task) => ({
     key: `task-${task.name}`,
     doctype: 'CRM Task',
     name: String(task.name),
@@ -231,7 +240,7 @@ const commands = computed(() =>
   getCallCommands({
     log: { ...log.value, ...props.doc },
     open: openRecord,
-    reload: load,
+    reload: props.reload,
   }),
 )
 
@@ -243,11 +252,11 @@ const actions = computed(() =>
       type: props.doc.type,
       status: props.doc.status,
       hasRecording: Boolean(
-        log.value ? log.value.recording_url_path : props.doc.recording_url,
+        isLoaded.value ? log.value.recording_url_path : props.doc.recording_url,
       ),
     },
     isLinked: Boolean(
-      log.value ? log.value.reference : props.doc.reference_docname,
+      isLoaded.value ? log.value.reference : props.doc.reference_docname,
     ),
     canCall: callEnabled.value,
     canWrite: Boolean(permissions.data?.permissions?.write),
@@ -274,24 +283,8 @@ watch(
       primary: actions.value.primary ? toButton(actions.value.primary) : null,
       buttons: actions.value.buttons.map(toButton),
       // a note or task made from ⋯ links to the call's lead or deal, once loaded
-      menu: log.value ? actions.value.menu.map(toButton) : [],
+      menu: isLoaded.value ? actions.value.menu.map(toButton) : [],
     }),
   { immediate: true },
 )
-
-onMounted(load)
-
-async function load() {
-  try {
-    log.value = await frappeRequest({
-      url: 'crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log',
-      method: 'GET',
-      params: { name: props.name },
-    })
-  } catch {
-    failed.value = true
-  }
-}
-
-defineExpose({ reload: load })
 </script>

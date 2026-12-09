@@ -1,21 +1,26 @@
 export const OVERVIEW_TAB = 'overview'
 
 /**
- * The props of a record script's `body: { component, skeleton, props }`: its
- * own props, then the record (`doctype`, `name`, `doc`), `edit()` to show the
- * fields and `setHeader(header)` to set the header (getBodyButtons). The
- * dialog draws the body in place of its form; the full page in its Overview
- * tab. `skeleton` draws while the body is on its way (getDialogContent).
+ * The props of a record script's `body: { component, skeleton, data, props }`:
+ * its own props, then the record (`doctype`, `name`, `doc`), its `data`
+ * (useRecordBodyData: `data`, `isPartial`, `failed`, `reload()`), `edit()` to
+ * show the fields and `setHeader(header)` to set the header (getBodyButtons).
+ * The dialog draws the body in place of its form; the full page in its
+ * Overview tab. `skeleton` draws while the body is on its way (getDialogContent).
  */
 export function getRecordBodyProps(
   body,
-  { doctype, name, doc, edit, setHeader },
+  { doctype, name, doc, edit, setHeader, data },
 ) {
   return {
     ...body?.props,
     doctype,
     name,
     doc,
+    data: data?.data.value ?? null,
+    isPartial: Boolean(data?.isPartial.value),
+    failed: Boolean(data?.failed.value),
+    reload: data?.reload || (() => {}),
     edit: edit || (() => {}),
     setHeader: setHeader || (() => {}),
   }

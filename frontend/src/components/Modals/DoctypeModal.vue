@@ -183,6 +183,7 @@ import {
 } from '@/utils/recordDialog'
 import RecordBodySkeleton from '@/components/GenericRecord/RecordBodySkeleton.vue'
 import { getRecordFileBody } from '@/data/script'
+import { useRecordBodyData } from '@/data/recordBodyData'
 import {
   getBodyButtons,
   getDialogContent,
@@ -296,11 +297,18 @@ const bodyButtons = computed(() =>
     ? getBodyButtons(bodyHeader.value, isPhone.value)
     : { header: [], phoneMain: null, menu: [] },
 )
+// the body's data loads with the dialog, from the cache when it opened before
+const bodyData = useRecordBodyData(
+  props.doctype,
+  props.docname,
+  () => body.value || fileBody.value,
+)
 const bodyProps = computed(() =>
   getRecordBodyProps(body.value, {
     doctype: props.doctype,
     name: props.docname,
     doc: doc.value,
+    data: bodyData,
     edit: startEdit,
     setHeader: (header) => (bodyHeader.value = header || {}),
   }),

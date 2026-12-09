@@ -9,6 +9,7 @@
     @pointerleave="cursor.hover(null)"
     @focusin="cursor.focus(rowNameAt($event.target))"
     @focusout="cursor.focus(rowNameAt($event.relatedTarget))"
+    @click.capture="seedOpenedRow($event)"
   >
     <GenericListSkeleton
       v-if="loading && !rows.length && !groups?.length"
@@ -175,6 +176,7 @@ import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { copyToClipboard } from '@/utils'
 import { layoutBulkActions } from '@/utils/bulkLayout'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { seedRecordBody } from '@/data/recordBodyData'
 import {
   getBulkActionOptions,
   getColumnField,
@@ -438,6 +440,13 @@ useResizeObserver(
   () => [pinnedViewport.value, pinnedViewport.value?.firstElementChild],
   measurePinned,
 )
+
+// a record opened from its row shows the row's part of its body at once
+function seedOpenedRow(event) {
+  const name = rowNameAt(event.target)
+  const row = name && shownRows.value.find((r) => r.name === name)
+  if (row) seedRecordBody(props.doctype, row)
+}
 
 function rowLink(row) {
   return getDoctypeRoute(props.doctype, row.name)

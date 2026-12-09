@@ -2,8 +2,13 @@
      them, the recording bar and the linked rows, at the summary's own sizes.
      The record, once loaded, says whether a recording and how many rows show. -->
 <template>
-  <div class="flex flex-col gap-5 pb-1" :aria-label="__('Loading')">
+  <div
+    class="flex flex-col gap-5"
+    :class="part === 'all' && 'pb-1'"
+    :aria-label="__('Loading')"
+  >
     <div
+      v-if="part === 'all'"
       class="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 gap-y-2.5 pt-1"
     >
       <div
@@ -62,6 +67,8 @@ import { getSummaryRowCount } from './callColumns'
 
 const props = defineProps({
   doc: { type: Object, default: null },
+  // 'rows': the recording and the rows only, under people a list row drew
+  part: { type: String, default: 'all' },
 })
 
 const WIDTHS = ['w-48', 'w-64', 'w-56']

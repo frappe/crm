@@ -83,7 +83,7 @@
 					"type": "object",
 					"appOnly": true,
 					"pages": { "generic": {} },
-					"note": "{component, skeleton, props}: a dialog record's body, drawn in place of the form until Edit, and the full page's first tab, Overview. skeleton draws while it loads. CRM's own files only."
+					"note": "{component, skeleton, data: {url, params(name), seed(row)}, props}: a dialog record's body, drawn in place of the form until Edit, and the full page's first tab, Overview. skeleton draws while it loads; data is a GET method the page loads and caches for it. CRM's own files only."
 				},
 				"order": {
 					"shape": "order",
