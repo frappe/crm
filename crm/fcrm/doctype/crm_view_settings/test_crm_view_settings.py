@@ -145,11 +145,17 @@ class TestRestoreStandardViewFilters(IntegrationTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 
-	def save_standard_view(self, doctype, filters):
+	def make_standard_view(self, doctype, filters):
 		create_or_update_standard_view({"doctype": doctype, "type": "list", "filters": filters})
 		return frappe.db.get_value(
 			"CRM View Settings", {"dt": doctype, "is_standard": 1, "user": "Administrator"}, "name"
 		)
+
+	def save_filters(self, name, filters):
+		# tests skip Versions by default; the patch reads them, as a site keeps them
+		view = frappe.get_doc("CRM View Settings", name)
+		view.filters = json.dumps(filters)
+		view.save(ignore_version=False)
 
 	def run_patch(self):
 		from crm.patches.v1_0.restore_standard_view_filters import execute
@@ -160,25 +166,25 @@ class TestRestoreStandardViewFilters(IntegrationTestCase):
 		return json.loads(frappe.db.get_value("CRM View Settings", name, "filters"))
 
 	def test_gives_back_filters_a_save_cleared(self):
-		name = self.save_standard_view("CRM Deal", {"deal_owner": "@me"})
-		self.save_standard_view("CRM Deal", {})
+		name = self.make_standard_view("CRM Deal", {"deal_owner": "@me"})
+		self.save_filters(name, {})
 
 		self.run_patch()
 
 		self.assertEqual(self.get_filters(name), {"deal_owner": "@me"})
 
 	def test_keeps_filters_the_user_set_since(self):
-		name = self.save_standard_view("CRM Lead", {"status": "New"})
-		self.save_standard_view("CRM Lead", {})
-		self.save_standard_view("CRM Lead", {"status": "Contacted"})
+		name = self.make_standard_view("CRM Lead", {"status": "New"})
+		self.save_filters(name, {})
+		self.save_filters(name, {"status": "Contacted"})
 
 		self.run_patch()
 
 		self.assertEqual(self.get_filters(name), {"status": "Contacted"})
 
 	def test_leaves_other_doctypes(self):
-		name = self.save_standard_view("Contact", {"first_name": "Ann"})
-		self.save_standard_view("Contact", {})
+		name = self.make_standard_view("Contact", {"first_name": "Ann"})
+		self.save_filters(name, {})
 
 		self.run_patch()
 
