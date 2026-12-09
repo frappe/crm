@@ -650,6 +650,21 @@ class TestRowReads(IntegrationTestCase):
 }"""
 		self.assertEqual(list_check(script).problems, [])
 
+	def test_a_column_map_names_options_of_its_select_field(self):
+		script = """export default {
+  columns: {
+    priority: { icon: { Low: 'crm-priority-low', Urgent: 'lucide-flame' }, tooltip: (value) => value },
+    status: { badge: { Done: 'green' }, tooltip: { Todo: 'Not started' } },
+  },
+}"""
+		for view in ("List", "Kanban"):
+			result = check(script, "CRM Task", view)
+			self.assertEqual(codes(result), [("unknown_option", "columns.priority.icon.Urgent")], view)
+			problem = problem_at(result, "columns.priority.icon.Urgent")
+			self.assertEqual(problem["level"], "warning")
+			self.assertIn('"Urgent" is not an option of priority: Low, Medium, High', problem["message"])
+			self.assertFalse(result.has_errors)
+
 	def test_every_row_parameter_is_checked(self):
 		script = """export default {
   columns: {

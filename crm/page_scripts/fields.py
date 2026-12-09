@@ -90,6 +90,15 @@ class ListFields:
 		return unique([name for name in (*rows, *extra, *self.count_names) if name])
 
 	@property
+	def select_options(self) -> dict[str, list[str]]:
+		"""Each Select field's options, which a column's map by value names."""
+		return {
+			df.fieldname: [option for option in (df.options or "").split("\n") if option]
+			for df in self.value_fields
+			if df.fieldtype == "Select"
+		}
+
+	@property
 	def count_names(self) -> list[str]:
 		return list(KANBAN_COUNTS) if self.schema.view == "Kanban" else []
 
