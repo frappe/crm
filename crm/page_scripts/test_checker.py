@@ -530,6 +530,7 @@ class TestListPage(IntegrationTestCase):
   panelSections: { next: { label: 'Next', render: (h) => h('div'), count: 2 } },
   fields: { organization: { create: (page) => (value) => value } },
   timelineRows: { visit: VisitRow },
+  body: { component: CallSummary },
 }"""
 		result = check(script)
 		self.assertEqual(
@@ -546,6 +547,7 @@ class TestListPage(IntegrationTestCase):
 				("app_only", "panelSections.next.count"),
 				("app_only", "fields.organization.create"),
 				("app_only", "timelineRows"),
+				("app_only", "body"),
 			],
 		)
 		self.assertIn("render: (h, { doc })", problem_at(result, "tabs.events.component")["message"])
@@ -556,6 +558,25 @@ class TestListPage(IntegrationTestCase):
   activityTabs: ['calls'],
 }"""
 		self.assertEqual(check(fixed).problems, [])
+
+	def test_tabs_and_panel_sections_of_a_dialog_record_get_a_full_page_note(self):
+		script = """export default {
+  tabs: { details: { hidden: true } },
+  panelSections: { connections: { hidden: true } },
+  header: { open: { label: 'Open', run() {} } },
+}"""
+		result = check(script, "CRM Task")
+		self.assertEqual(
+			[(p["level"], p["code"], p["path"]) for p in result.problems],
+			[("info", "full_page_only", "panelSections"), ("info", "full_page_only", "tabs")],
+		)
+		self.assertFalse(result.has_errors)
+		self.assertIn("show only on its full page", result.problems[0]["message"])
+		self.assertEqual(codes(check(script)), [])
+
+	def test_views_mode_gives_a_doctypes_views_json(self):
+		self.assertEqual(run_checker({"mode": "views", "doctype": "CRM Task"}), {"record": "dialog"})
+		self.assertEqual(run_checker({"mode": "views", "doctype": "CRM Deal"}), {})
 
 	def test_run_paths_send_what_their_key_sends(self):
 		ok = """export default {
@@ -763,6 +784,11 @@ class TestBundle(IntegrationTestCase):
 		checker_sources = os.path.join("frontend", "src", "pageScripts", "checker")
 		for name in os.listdir(os.path.join(REPOSITORY, checker_sources)):
 			self.assertIn(f"{checker_sources}/{name}", self.manifest["sources"], REBUILD)
+		# the bundle carries every doctype's views.json
+		doctypes = os.path.join("frontend", "src", "doctypes")
+		for name in os.listdir(os.path.join(REPOSITORY, doctypes)):
+			if os.path.exists(os.path.join(REPOSITORY, doctypes, name, "views.json")):
+				self.assertIn(f"{doctypes}/{name}/views.json", self.manifest["sources"], REBUILD)
 
 	def test_acorn_is_the_pinned_version(self):
 		if not os.path.isdir(os.path.join(REPOSITORY, "frontend", "src")):

@@ -1,6 +1,14 @@
-<!-- A create or edit form on a phone: a SheetDialog with the form, and its submit button over Cancel pinned at the foot, full width. The #actions slot replaces the submit button. -->
+<!-- A create or edit form on a phone: a SheetDialog with the form, and its submit button over Cancel pinned at the foot, full width. The #actions slot replaces the submit button; #title-end draws at the title row's end. -->
 <template>
-  <SheetDialog v-model:open="open" :title="title" :dismissible="dismissible">
+  <SheetDialog
+    v-model:open="open"
+    :title="title"
+    :dismissible="dismissible"
+    :closeOnBack="closeOnBack"
+  >
+    <template v-if="$slots['title-end']" #title-end>
+      <slot name="title-end" />
+    </template>
     <slot />
     <template #actions>
       <div class="flex flex-col gap-2">
@@ -13,7 +21,11 @@
             @click="emit('submit')"
           />
         </slot>
-        <Button size="lg" :label="__('Cancel')" @click="open = false" />
+        <Button
+          size="lg"
+          :label="__('Cancel')"
+          @click="cancel ? cancel() : (open = false)"
+        />
       </div>
     </template>
   </SheetDialog>
@@ -29,6 +41,10 @@ defineProps({
   loading: { type: Boolean, default: false },
   /** A swipe, a tap outside or Back may close it. */
   dismissible: { type: Boolean, default: true },
+  /** Back closes it through an entry of its own; off when the URL holds it open. */
+  closeOnBack: { type: Boolean, default: true },
+  /** What Cancel does; it closes the sheet by default. */
+  cancel: { type: Function, default: null },
 })
 
 const open = defineModel('open', { type: Boolean, default: false })

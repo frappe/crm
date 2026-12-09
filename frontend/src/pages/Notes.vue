@@ -32,7 +32,7 @@
         v-for="note in notes.data.data"
         :key="note.name"
         class="group flex h-56 cursor-pointer flex-col justify-between gap-2 rounded-6 border px-5 py-4 shadow-sm hover:bg-surface-sidebar"
-        @click="openNote(note, { edit: () => editNote(note.name) })"
+        @click="editNote(note.name)"
       >
         <div class="flex items-center justify-between gap-2">
           <div class="flex min-w-0 flex-col gap-1">
@@ -133,20 +133,23 @@ import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import ViewControls from '@/components/ViewControls.vue'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { useNoteView } from '@/composables/noteView'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { onRecordDialogWrite } from '@/utils/recordDialog'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { usersStore } from '@/stores/users'
 import { timeAgo, formatDate, sanitizeHTML, copyToClipboard } from '@/utils'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { call, Dropdown, Tooltip, ScrollArea } from 'frappe-ui'
 import { ListFooter } from 'frappe-ui/experimental'
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 const { getUser } = usersStore()
 const { capture } = useTelemetry()
 
 const { showModal } = useDoctypeModal()
-const { openNote, noteLink, loadLinkedTitles, linkedRoute, linkedLabel } =
-  useNoteView()
+const { noteLink, loadLinkedTitles, linkedRoute, linkedLabel } = useNoteView()
+const router = useRouter()
 
 const notes = ref({})
 const loadMore = ref(1)
@@ -175,11 +178,9 @@ const noteCallbacks = {
     notes.value.reload()
     capture('note_created')
   },
-  afterUpdate: () => {
-    notes.value.reload()
-    capture('note_updated')
-  },
 }
+
+onRecordDialogWrite('FCRM Note', () => notes.value.reload?.())
 
 function createNote() {
   showModal({
@@ -189,13 +190,9 @@ function createNote() {
   })
 }
 
+// a note opens in its dialog, over this page
 function editNote(noteName) {
-  showModal({
-    name: noteName,
-    doctype: 'FCRM Note',
-    title: 'Note',
-    callbacks: noteCallbacks,
-  })
+  router.push(getDoctypeRoute('FCRM Note', noteName))
 }
 
 async function deleteNote(name) {
@@ -205,14 +202,4 @@ async function deleteNote(name) {
   })
   notes.value.reload()
 }
-
-// open a shared note link, even when the note is not on the loaded page
-onMounted(() => {
-  const searchParams = new URLSearchParams(window.location.search)
-  const noteName = searchParams.get('open')
-  if (!noteName) return
-  openNote({ name: noteName }, { edit: () => editNote(noteName) })
-  searchParams.delete('open')
-  window.history.replaceState(null, '', window.location.pathname)
-})
 </script>

@@ -20,6 +20,11 @@ LIST_RUN_PATH = (
 CARD_PROPERTY = (
 	"A column's functions get (value, row); row has the loaded fields and the List page script's fetch."
 )
+DIALOG_NOTE = (
+	"dialog: a record opens in a dialog over the page, which draws fields, header (buttons in its footer, "
+	"items lists in its ... menu) and quickActions (in ...). Its full page (<record address>/page) draws "
+	"tabs and panelSections too."
+)
 KANBAN_FROM_LIST = "New, the header, row and bulk actions of a board come from the List page script."
 
 SCRIPT_RULES = [

@@ -7,6 +7,7 @@ import {
 import { subscribeToDoc } from '@framework/ui/socket'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { isDocumentDeleted } from '@/data/document'
+import { onRecordDialogWrite } from '@/utils/recordDialog'
 import { createResource, getCachedResource } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
 import { onBeforeUnmount, onMounted, shallowReactive } from 'vue'
@@ -60,6 +61,9 @@ export function useRecordActivities(doctype, name, socket) {
       refresh()
     }
   }
+
+  // a note, task or call log saved or deleted in its dialog over the record
+  onRecordDialogWrite(null, refresh)
 
   let leaveRoom = () => {}
   onMounted(() => {

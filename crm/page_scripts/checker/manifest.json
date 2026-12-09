@@ -1,9 +1,13 @@
 {
 	"about": "The inputs of checker.mjs. Rebuild with: cd frontend && yarn build:checker",
-	"bundle": "9e18dadc97d1391bb83674f3f59554fa6ada33bca9dc46085c3c1cf1914e3a41",
+	"bundle": "846e3ce2ad0a311d30cde8ca85f831e527de20cb33cae3619cef9626fc58379e",
 	"sources": {
+		"frontend/src/doctypes/crm_call_log/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
+		"frontend/src/doctypes/crm_task/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
+		"frontend/src/doctypes/fcrm_note/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
+		"frontend/src/doctypes/views.js": "9e6d51d367ef60528c0cc9e8820093bf57f4a08ed5ab7e8a30989925fe02b0ea",
 		"frontend/src/pageScripts/checker/access.js": "87d9835a7bd4493dbb9e84e51d55dac19869aa4f6a32497e2a2fc813c5e4e4bc",
-		"frontend/src/pageScripts/checker/check.js": "d97c6a00e22d15199fe5c43ee8500271466759c3985f675746be4f9a61a777df",
+		"frontend/src/pageScripts/checker/check.js": "a1d78adba34600716aebf8f072312ca176e29c9072bafd36015d1fec3c729a1f",
 		"frontend/src/pageScripts/checker/definition.js": "2bd9cab018b8fb91ec9d47c11dc8dc84310c7bbdff2d3004fd00c1eb67532797",
 		"frontend/src/pageScripts/checker/values.js": "ba5c5aa8a25e830e40590921a6345cd4e42e381592c36affd0718d8e635c2ca9",
 		"frontend/src/pageScripts/core/schema.js": "e8f3031e073e2bd7ccd1eef66fda0e5606f8541c03a48e7a32326a82f4145eef",

@@ -70,9 +70,15 @@ describe('getDoctypeRoute', () => {
     expect(router.resolve(getDoctypeRoute('CRM Lead', 'CRM-LEAD-1')).href).toBe(
       '/crm/leads/CRM-LEAD-1',
     )
-    // notes have no record page; a note opens from its list
+    // a note opens in a dialog at its own address under the list's word
     expect(router.resolve(getDoctypeRoute('FCRM Note', 'n1')).href).toBe(
-      '/crm/notes/view',
+      '/crm/notes/n1',
+    )
+    expect(router.resolve(getDoctypeRoute('CRM Task', 7)).href).toBe(
+      '/crm/tasks/7',
+    )
+    expect(router.resolve(getDoctypeRoute('CRM Call Log', 'CALL-1')).href).toBe(
+      '/crm/call-logs/CALL-1',
     )
   })
 

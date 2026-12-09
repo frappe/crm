@@ -129,11 +129,20 @@ class TestGetScriptContext(IntegrationTestCase):
 	def test_leaves_out_what_only_crm_files_set(self):
 		context = scripts.get_script_context("CRM Deal", "Form")
 		self.assertNotIn("timelineRows", context["keys"])
+		self.assertNotIn("body", context["keys"])
 		self.assertEqual(context["keys"]["activityTabs"]["names"], ["calls", "tasks", "notes"])
 		listed = {name for names in context["properties"]["tab"] for name in names.split(",")}
 		self.assertNotIn("component", listed)
 		self.assertEqual(context["properties"]["tab"]["label,icon"], "string")
 		self.assertEqual(context["handlers"]["afterSave"], "(page, changed)")
+
+	def test_a_dialog_record_says_so(self):
+		task = scripts.get_script_context("CRM Task", "Form")
+		self.assertIn("opens in a dialog", task["opensIn"])
+		self.assertIn("full page (<record address>/page) draws tabs and panelSections", task["opensIn"])
+		self.assertNotIn("body", task["keys"])
+		self.assertNotIn("opensIn", scripts.get_script_context("CRM Deal", "Form"))
+		self.assertNotIn("opensIn", scripts.get_script_context("CRM Task", "List"))
 
 	def test_list_view_has_its_own_keys_and_page(self):
 		context = scripts.get_script_context("CRM Deal", "List")

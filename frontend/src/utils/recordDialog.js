@@ -1,0 +1,162 @@
+// A record of a doctype whose views.json says `"record": "dialog"` opens in a
+// dialog over the page it was opened on. Over its own list its address is its
+// own, such as /tasks/<name>. Over any other page that page keeps its URL and
+// the dialog lives in its hash, "#tasks/<name>", so a reload reopens both.
+import pageRoutes from '../../../crm/api/page_routes.json'
+import {
+  BUILT_IN_PAGES,
+  getDoctypeRoute,
+  getFullPageRoute,
+  getRouteRecord,
+} from '@/utils/doctypeRoutes'
+import { isDialogRecord } from '@/doctypes/views'
+import { shallowRef, watch } from 'vue'
+import { START_LOCATION } from 'vue-router'
+
+/**
+ * The record open in the dialog: `{ doctype, name, path, under }`. `path` is
+ * the URL that holds it open; `under` is the list under a record address, and
+ * null for a hash, whose route is the page under it.
+ */
+export const recordDialog = shallowRef(null)
+
+/** The last record a dialog saved or deleted, as `{ doctype }`. */
+export const recordDialogWrite = shallowRef(null)
+
+// a direct load shows the list first; the record's address comes after it
+let pendingPath = null
+
+/** The dialog record a route opens, as `{ doctype, name }`, or null. */
+export function getDialogRecord(route) {
+  const record = getRouteRecord(route)
+  return record && isDialogRecord(record.doctype) ? record : null
+}
+
+/** The dialog record a hash such as "#tasks/<name>" opens, as `{ doctype, name }`, or null. */
+export function parseRecordDialogHash(hash) {
+  const [word, ...rest] = (hash || '').replace(/^#/, '').split('/')
+  const doctype = Object.keys(pageRoutes.built_in_pages).find(
+    (doctype) =>
+      pageRoutes.built_in_pages[doctype].form === word &&
+      isDialogRecord(doctype),
+  )
+  if (!doctype || !rest.length || !rest.join('/')) return null
+  try {
+    return { doctype, name: decodeURIComponent(rest.join('/')) }
+  } catch {
+    return null
+  }
+}
+
+/** The hash that opens a record's dialog over any page: its address's words. */
+export function getRecordDialogHash(doctype, name) {
+  const word = pageRoutes.built_in_pages[doctype].form
+  return `#${word}/${encodeURIComponent(name)}`
+}
+
+/** The dialog record a route holds open, by its address or its hash, or null. */
+export function getOpenedRecord(route) {
+  return getDialogRecord(route) || parseRecordDialogHash(route.hash)
+}
+
+/**
+ * The router's redirect, if any: an old `?open=<name>` list link goes to the
+ * record's address, and a direct load of that address to its list first. A
+ * record address opened over any page but its list becomes that page's hash.
+ */
+export function getRecordDialogRedirect(to, from) {
+  const opened = getOpenLinkRoute(to)
+  if (opened) return { ...opened, replace: true }
+  const record = getDialogRecord(to)
+  if (!record) return null
+  if (from === START_LOCATION) {
+    pendingPath = to.fullPath
+    return { ...getDoctypeRoute(record.doctype), replace: true }
+  }
+  const page = getDialogRecord(from) ? recordDialog.value?.under : from
+  if (!page || page.name === BUILT_IN_PAGES[record.doctype].list) return null
+  const hash = getRecordDialogHash(record.doctype, record.name)
+  return { path: page.path, query: page.query, hash }
+}
+
+function getOpenLinkRoute(route) {
+  const name = route.query?.open
+  const doctype = Object.keys(BUILT_IN_PAGES).find(
+    (doctype) => BUILT_IN_PAGES[doctype].list === route.name,
+  )
+  if (!name || !doctype || !isDialogRecord(doctype)) return null
+  return getDoctypeRoute(doctype, name)
+}
+
+/** After a navigation: open the dialog of a dialog record's address, or close it. */
+export function afterRecordDialogNavigation(router, to, from, failure) {
+  if (failure) return void (pendingPath = null)
+  if (pendingPath) {
+    const path = pendingPath
+    pendingPath = null
+    return void router.push(path)
+  }
+  const record = getDialogRecord(to)
+  if (record) {
+    const under = getDialogRecord(from)
+      ? recordDialog.value?.under ||
+        router.resolve(getDoctypeRoute(record.doctype))
+      : withoutDialogHash(router, from)
+    recordDialog.value = { ...record, path: to.fullPath, under }
+    return
+  }
+  const hashed = parseRecordDialogHash(to.hash)
+  recordDialog.value = hashed
+    ? { ...hashed, path: to.fullPath, under: null }
+    : null
+}
+
+function withoutDialogHash(router, route) {
+  if (!parseRecordDialogHash(route.hash)) return route
+  return router.resolve({ path: route.path, query: route.query })
+}
+
+/** Close `request`'s dialog: back to the page under it, by Back when that is the entry before. */
+export function closeRecordDialog(router, request) {
+  if (!request || recordDialog.value !== request) return
+  if (request.under) {
+    const { fullPath } = request.under
+    if (window.history.state?.back === fullPath) router.back()
+    else router.replace(fullPath)
+    return
+  }
+  const { path, query, fullPath } = router.currentRoute.value
+  const [backPath, backHash] = (window.history.state?.back || '').split('#')
+  const isPageBefore =
+    backPath === fullPath.split('#')[0] &&
+    !parseRecordDialogHash(backHash && `#${backHash}`)
+  if (isPageBefore) router.back()
+  else router.replace({ path, query, hash: '' })
+}
+
+/**
+ * Open a dialog record's full page; Cmd/Ctrl on the menu click opens it in a
+ * new tab. True when it went to the page in this tab.
+ */
+export function openFullPage(router, doctype, name, event) {
+  const route = getFullPageRoute(doctype, name)
+  // a menu item's select event carries the click
+  const click = event?.detail?.originalEvent || event
+  if (click?.metaKey || click?.ctrlKey) {
+    window.open(router.resolve(route).href, '_blank')
+    return false
+  }
+  router.push(route)
+  return true
+}
+
+export function announceRecordDialogWrite(doctype) {
+  recordDialogWrite.value = { doctype }
+}
+
+/** Run `reload` after a dialog saves or deletes a `doctype` record, or any record without one. */
+export function onRecordDialogWrite(doctype, reload) {
+  watch(recordDialogWrite, (write) => {
+    if (write && (!doctype || write.doctype === doctype)) reload()
+  })
+}

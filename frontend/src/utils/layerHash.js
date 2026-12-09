@@ -1,3 +1,4 @@
+import { parseRecordDialogHash } from '@/utils/recordDialog'
 import { isSettingsHash } from '@/utils/settingsHash'
 
 // Search lives in the URL hash of any route, over the page it opened on.
@@ -15,9 +16,13 @@ export function isLayerHash(hash) {
   return isSettingsHash(hash) || isSearchHash(hash) || hash === BREAKDOWN_HASH
 }
 
-/** A guard's redirect keeps a layer hash, so the layer opens on the page it lands on. */
+/**
+ * A guard's redirect keeps a layer hash, or a record dialog's ("#tasks/<name>"),
+ * so the layer opens on the page it lands on.
+ */
 export function withLayerHash(to, redirect) {
   if (!redirect || typeof redirect !== 'object' || redirect.hash)
     return redirect
-  return isLayerHash(to.hash) ? { ...redirect, hash: to.hash } : redirect
+  const keeps = isLayerHash(to.hash) || parseRecordDialogHash(to.hash)
+  return keeps ? { ...redirect, hash: to.hash } : redirect
 }

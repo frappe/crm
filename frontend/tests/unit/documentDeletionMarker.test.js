@@ -2,6 +2,8 @@
 // refetch the delete's doc_update causes is skipped, not only the first.
 import { describe, expect, it, vi } from 'vitest'
 const resourceOptions = vi.hoisted(() => ({}))
+const resources = vi.hoisted(() => ({}))
+const fetches = vi.hoisted(() => ({}))
 vi.mock('@/data/script', () => ({
   getScript: () => ({ setupScript: vi.fn(), scripts: {} }),
 }))
@@ -48,12 +50,22 @@ vi.mock('frappe-ui', async () => {
     createResource: () => ({}),
     createDocumentResource: (options) => {
       Object.assign(resourceOptions, options)
-      return reactive({ doc: null, get: { fetched: false }, save: {} })
+      // frappe-ui keeps one resource per record, as its own cache does
+      const key = `${options.doctype}:${options.name}`
+      fetches[key] ??= vi.fn(async () => 'fetched')
+      resources[key] ??= reactive({
+        doc: null,
+        get: { fetched: false, fetch: fetches[key] },
+        save: {},
+      })
+      return resources[key]
     },
   }
 })
 
+import { call } from 'frappe-ui'
 import {
+  deleteDocument,
   isDocumentDeleted,
   markDocumentAsDeleted,
   useDocument,
@@ -68,5 +80,35 @@ describe('useDocument for a record this tab deleted', () => {
 
     expect(error.value).toBe('')
     expect(isDocumentDeleted('GR Contract', 'GRC-deleted')).toBe(true)
+  })
+})
+
+describe('a record deleted from this tab', () => {
+  it('is never fetched again, so its doc stays for the page or dialog closing over it', async () => {
+    const { document } = useDocument('CRM Task', 'T-gone')
+    document.doc = { name: 'T-gone', title: 'Call back' }
+
+    await deleteDocument('CRM Task', 'T-gone')
+    // the doc_update Frappe sends for the delete, and any reload
+    expect(await document.get.fetch()).toEqual(document.doc)
+    expect(fetches['CRM Task:T-gone']).not.toHaveBeenCalled()
+    expect(document.doc.title).toBe('Call back')
+    expect(call).toHaveBeenCalledWith('frappe.client.delete', {
+      doctype: 'CRM Task',
+      name: 'T-gone',
+    })
+  })
+
+  it('is fetched again when a record of that name opens later', async () => {
+    vi.useFakeTimers()
+    useDocument('Contact', 'Jane Doe')
+    await deleteDocument('Contact', 'Jane Doe')
+    vi.advanceTimersByTime(10000)
+    vi.useRealTimers()
+
+    const { document } = useDocument('Contact', 'Jane Doe')
+    expect(document.deleted).toBe(false)
+    expect(await document.get.fetch()).toBe('fetched')
+    expect(fetches['Contact:Jane Doe']).toHaveBeenCalled()
   })
 })

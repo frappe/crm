@@ -9,6 +9,7 @@ import {
 } from './values'
 import { PageSchema } from '../core/schema'
 import { validateDefinition } from '../core/validate'
+import { getDoctypeViews, isDialogRecord } from '../../doctypes/views'
 
 // the runtime's own compile step (compilePageScript in ../core/source.js)
 const EXPORT_DEFAULT = /^[ \t]*export\s+default\b/m
@@ -21,15 +22,29 @@ const RESULT = '__pageScript__'
  * gives `{ problems, definition, methods }`. A List or Kanban request also
  * has `rowFields`, the fields every row loads, and `fetchSources`, the other
  * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
- * the classes and functions of old-format scripts.
+ * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
+ * the doctype's views.json, {} without one.
  */
 async function main() {
   const request = JSON.parse(await readStdin())
-  const result =
-    request.mode === 'outline'
-      ? request.sources.map(outlineOldScript)
-      : checkScript(request)
-  process.stdout.write(JSON.stringify(result))
+  process.stdout.write(JSON.stringify(answer(request)))
+}
+
+function answer(request) {
+  if (request.mode === 'outline') return request.sources.map(outlineOldScript)
+  if (request.mode === 'views') return getDoctypeViews(request.doctype)
+  return checkScript(request)
+}
+
+// a record that opens in a dialog draws its tabs and side panel on its full page only
+const FULL_PAGE_KEYS = ['panelSections', 'tabs']
+
+function checkDialogKeys(value, request, report) {
+  if (request.view !== 'Form' || !isDialogRecord(request.doctype)) return
+  for (const key of FULL_PAGE_KEYS.filter((key) => key in value)) {
+    const message = `${request.doctype} opens in a dialog: ${key} show only on its full page`
+    report({ path: key, code: 'full_page_only', message })
+  }
 }
 
 function checkScript(request) {
@@ -61,6 +76,7 @@ function checkScript(request) {
   })
   checkStoredSettings(value, request.knownNames.fields, reportAtPath)
   checkAppOnly(value, schema, reportAtPath)
+  checkDialogKeys(value, request, reportAtPath)
   const access = new AccessChecker({
     schema,
     doctype: request.doctype,

@@ -8,7 +8,7 @@ export const ownItems = new WeakSet()
 /**
  * A page script's description as the stores the record pages read: `actions`
  * (header), `quickActions`, `tabs`, `panelSections`, `statuses`,
- * `activityTabs`, `timelineRows`, `tabOrder`, `panelSectionOrder`, plus
+ * `activityTabs`, `timelineRows`, `body`, `tabOrder`, `panelSectionOrder`, plus
  * `order` for header and quick actions and `fields` for the field property
  * overrides. The properties only CRM's own files set pass through as set. Hidden items are left out, except a hidden
  * built-in, which is kept as `condition: false` so the page drops it.
@@ -39,6 +39,7 @@ export function toStores(description, { schema, page, report, doctype }) {
     statuses: description.statuses || [],
     activityTabs: description.activityTabs || [],
     timelineRows: description.timelineRows,
+    body: description.body,
     tabOrder: description.order?.tabs || [],
     panelSectionOrder: description.order?.panelSections || [],
     order: {
