@@ -46,11 +46,12 @@ export function getRecordTitle(doctype, name) {
   const key = `${doctype}::${name}`
   if (!requestedTitles.has(key)) {
     requestedTitles.add(key)
-    call('frappe.desk.search.get_link_title', { doctype, docname: name }).then(
-      (title) => {
+    call('frappe.desk.search.get_link_title', { doctype, docname: name })
+      .then((title) => {
         if (title && title !== name) recordTitles[key] = title
-      },
-    )
+      })
+      // no title then: the picker shows the name, as it did before
+      .catch(() => {})
   }
   return recordTitles[key] || ''
 }

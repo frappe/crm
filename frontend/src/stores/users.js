@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { createResource } from 'frappe-ui'
 import { sessionStore } from './session'
-import { setRecordTitles } from '@/data/linkTitles'
 import { computed, reactive } from 'vue'
 
 export const usersStore = defineStore('crm-users', () => {
@@ -27,7 +26,6 @@ export const usersStore = defineStore('crm-users', () => {
           usersByName[user.email] = user
         }
       }
-      setUserTitles(allUsers)
       return { allUsers, crmUsers }
     },
     onError(error) {
@@ -61,18 +59,9 @@ export const usersStore = defineStore('crm-users', () => {
           usersByName[user.name] = user
         }
       }
-      setUserTitles(allUsers)
       return { allUsers }
     },
   })
-
-  // Link pickers show these users' names without asking the server
-  function setUserTitles(users) {
-    setRecordTitles(
-      'User',
-      Object.fromEntries(users.map((user) => [user.name, user.full_name])),
-    )
-  }
 
   let backgroundFetchScheduled = false
   function scheduleBackgroundFetch() {
