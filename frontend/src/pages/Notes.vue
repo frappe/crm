@@ -23,7 +23,7 @@
       defaultViewName: __('Notes View'),
     }"
   />
-  <div class="flex-1 overflow-y-auto">
+  <ScrollArea class="min-h-0 flex-1">
     <div
       v-if="notes.data?.data?.length"
       class="grid grid-cols-1 gap-2 px-3 pb-2 sm:grid-cols-4 sm:gap-4 sm:px-5 sm:pb-3"
@@ -98,7 +98,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </ScrollArea>
   <ListFooter
     v-if="notes.data?.data?.length"
     v-model="notes.data.page_length_count"
@@ -137,7 +137,7 @@ import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { usersStore } from '@/stores/users'
 import { timeAgo, formatDate, sanitizeHTML, copyToClipboard } from '@/utils'
 import { useTelemetry } from '@framework/ui/telemetry'
-import { call, Dropdown, Tooltip } from 'frappe-ui'
+import { call, Dropdown, Tooltip, ScrollArea } from 'frappe-ui'
 import { ListFooter } from 'frappe-ui/experimental'
 import { ref, watch, onMounted } from 'vue'
 

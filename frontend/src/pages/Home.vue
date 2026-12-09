@@ -53,7 +53,10 @@
       </template>
     </LayoutHeader>
 
-    <div class="flex flex-1 flex-col overflow-y-auto">
+    <ScrollArea
+      class="min-h-0 flex-1"
+      viewportClass="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col"
+    >
       <div
         class="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-10 px-6 pb-12 pt-9"
       >
@@ -102,7 +105,7 @@
           "
         />
       </div>
-    </div>
+    </ScrollArea>
   </div>
 </template>
 
@@ -120,7 +123,7 @@ import { useAskFlow, useBrief } from '@/composables/homeWidget'
 import { useHomeLayout } from '@/composables/homeLayout'
 import { getSettings } from '@/stores/settings'
 import { usersStore } from '@/stores/users'
-import { Badge, usePageMeta } from 'frappe-ui'
+import { Badge, usePageMeta, ScrollArea } from 'frappe-ui'
 import { computed, nextTick, ref } from 'vue'
 
 const { brand } = getSettings()

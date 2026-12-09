@@ -11,9 +11,10 @@
     <template #default>
       <Dialog.Title class="sr-only">{{ __('Settings') }}</Dialog.Title>
       <div class="flex h-[calc(100vh_-_8rem)] bg-surface-gray-1">
-        <div
+        <ScrollArea
           ref="sidebarContainer"
-          class="flex flex-col m-1 rounded-l-6 w-56 shrink-0 bg-surface-gray-1 overflow-y-auto"
+          class="m-1 w-56 shrink-0 rounded-l-6 bg-surface-gray-1"
+          viewportClass="[&>div]:flex [&>div]:flex-col"
         >
           <template v-for="(tab, i) in tabs" :key="tab.label">
             <div v-if="!tab.hideLabel && i != 0" class="mx-1 mb-0.5 mt-[5px]" />
@@ -43,12 +44,14 @@
               </SidebarItem>
             </nav>
           </template>
-        </div>
-        <div
-          class="flex flex-col flex-1 overflow-y-auto bg-surface-elevation-2"
+        </ScrollArea>
+        <!-- each page fills the box and scrolls its own body -->
+        <ScrollArea
+          class="flex-1 bg-surface-elevation-2"
+          viewportClass="[&>div]:flex [&>div]:h-full [&>div]:flex-col"
         >
           <component :is="activeTab.component" v-if="activeTab" />
-        </div>
+        </ScrollArea>
       </div>
     </template>
   </Dialog>
@@ -67,7 +70,7 @@ import {
 } from '@/composables/settings'
 import { isPhone } from '@/composables/phone'
 import { isSettingsHash } from '@/utils/settingsHash'
-import { Dialog, SidebarItem } from 'frappe-ui'
+import { Dialog, ScrollArea, SidebarItem } from 'frappe-ui'
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -110,7 +113,7 @@ onBeforeUnmount(stopGuard)
 // deep-linked from onboarding, so the user sees where they landed).
 function scrollActiveIntoView() {
   nextTick(() => {
-    const el = sidebarContainer.value?.querySelector(
+    const el = sidebarContainer.value?.viewportElement?.querySelector(
       `[data-page="${activeTab.value?.key}"]`,
     )
     el?.scrollIntoView({ block: 'nearest' })
