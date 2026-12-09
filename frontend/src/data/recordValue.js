@@ -9,7 +9,8 @@ import { toRaw } from 'vue'
  * Set one field of a record from outside its page, as its page's header
  * picker does: the record scripts' hook for the field runs first and may stop
  * the change (a Lost status asks for a reason, and Cancel stops it), then the
- * record saves with what the hook added, through beforeSave and afterSave.
+ * record saves with what the hook added, through beforeSave and afterSave,
+ * with no success toast.
  * True when saved, false when a hook or the save stopped it.
  */
 export async function setRecordValue(doctype, name, fieldname, value) {
@@ -25,7 +26,8 @@ export async function setRecordValue(doctype, name, fieldname, value) {
   await loadWithScripts(document)
   const runHook = (next) => triggerOnChange(fieldname, next)
   if (await applyFieldChange(document.doc, fieldname, value, runHook)) {
-    await document.save.submit()
+    // quiet, as a drop always was: the card's move says it saved
+    await document.save.submit(null, { quiet: true })
     if (document.originalDoc?.[fieldname] === value) return true
   }
   // the cached record stays as saved, so its page shows it on the next visit

@@ -61,8 +61,8 @@ describe('setRecordValue', () => {
   it("saves through the record's save, with what the hook added, as a Lost reason", async () => {
     const document = useLead(async (doc) => (doc.lost_reason = 'Price'))
     expect(await setRecordValue('CRM Lead', 'L-1', 'status', 'Lost')).toBe(true)
-    // the record's save runs beforeSave and, once saved, afterSave
-    expect(document.save.submit).toHaveBeenCalled()
+    // the record's save runs beforeSave and, once saved, afterSave; no toast
+    expect(document.save.submit).toHaveBeenCalledWith(null, { quiet: true })
     expect(calls).toEqual([
       { method: 'save', args: { status: 'Lost', lost_reason: 'Price' } },
     ])

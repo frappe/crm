@@ -139,8 +139,7 @@ export function useDocument(
             }
           },
           setValue: {
-            onSuccess: () =>
-              onSaved(getSentFields(documentsCache[doctype][docname])),
+            onSuccess: () => onSentSaved(documentsCache[doctype][docname]),
             onError: (err) => {
               if (isRecipientChangeRefusal(err)) {
                 resaveWithRecipientConfirmation(err)
@@ -218,15 +217,27 @@ export function useDocument(
     documentsCache[doctype][docname].checkModified = true
   }
 
-  // `changed`: the fieldnames the save wrote, which afterSave gets
-  function onSaved(changed) {
+  // `changed`: the fieldnames the save wrote, which afterSave gets; a `quiet`
+  // save, as a Kanban drop's, shows no toast
+  function onSaved(changed, { quiet = false } = {}) {
     updateCachedRows(doctype, documentsCache[doctype][docname].doc)
     triggerOnSave(changed)
-    toast.success(__('Document updated successfully'))
+    if (!quiet) toast.success(__('Document updated successfully'))
     processPendingDeletions()
   }
 
-  async function saveWithModified({ onSuccess, onError } = {}) {
+  // a frappe-ui save or setValue succeeded; its onSuccess runs while it loads
+  function onSentSaved(resource) {
+    const sent = [
+      resource.save,
+      resource.setValue,
+      resource.setValueDebounced,
+    ].find((request) => request.loading)
+    const quiet = sent === resource.save && resource.save.submitOptions?.quiet
+    onSaved(Object.keys(sent?.params?.fieldname || {}), { quiet })
+  }
+
+  async function saveWithModified({ onSuccess, onError, quiet } = {}) {
     const resource = documentsCache[doctype][docname]
     const values = getWritableChanges(
       meta.doctypeMeta.value,
@@ -250,7 +261,7 @@ export function useDocument(
       })
       resource.conflict = null
       await resource.reload()
-      onSaved(Object.keys(values))
+      onSaved(Object.keys(values), { quiet })
       onSuccess?.(resource.doc)
       return resource.doc
     } catch (err) {
@@ -653,12 +664,6 @@ export function useDocument(
     triggerConvertToDeal,
     setFieldHtml,
   }
-}
-
-// what a frappe-ui save or setValue sent; its onSuccess runs while it loads
-function getSentFields(resource) {
-  const sent = [resource.save, resource.setValue, resource.setValueDebounced]
-  return Object.keys(sent.find((r) => r.loading)?.params?.fieldname || {})
 }
 
 /**
