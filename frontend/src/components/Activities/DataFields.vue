@@ -30,8 +30,8 @@
       </div>
     </div>
     <component
-      :is="flat ? 'div' : FadedScrollableDiv"
-      class="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      :is="flat ? ScrollArea : FadedScrollableDiv"
+      v-bind="scrollBox"
       :data-record-scroll="flat || undefined"
     >
       <!-- a flat page keeps a cached record on screen while it reloads -->
@@ -77,7 +77,7 @@ import EditIcon from '@/components/Icons/EditIcon.vue'
 import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
-import { Badge, createResource } from 'frappe-ui'
+import { Badge, ScrollArea, createResource } from 'frappe-ui'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
 import { usersStore } from '@/stores/users'
 import { useDocument } from '@/data/document'
@@ -91,6 +91,15 @@ const props = defineProps({
   /** The generic record page's Details: no heading, Save or card; its header saves. */
   flat: { type: Boolean, default: false },
 })
+
+const scrollBox = computed(() =>
+  props.flat
+    ? {
+        class: 'min-h-0 flex-1',
+        viewportClass: '[&>div]:flex [&>div]:min-h-full [&>div]:flex-col',
+      }
+    : { class: 'flex min-h-0 flex-1 flex-col overflow-y-auto' },
+)
 
 const emit = defineEmits(['beforeSave', 'afterSave'])
 const fieldLayoutTabName = defineModel('fieldLayoutTabName', {
