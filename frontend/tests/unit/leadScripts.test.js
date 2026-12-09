@@ -166,6 +166,53 @@ describe('CRM Lead record script', () => {
     expect(disabled.tooltip).toBe('Cannot convert a lost lead to deal')
   })
 
+  it('shows View deal on a converted lead, and opens its deal', async () => {
+    const call = vi.fn().mockResolvedValue({ name: 'DEAL-1' })
+    const { stores, host } = runRecordScript(lead, {
+      doctype: 'CRM Lead',
+      doc: { name: 'LEAD-1', status: 'New', converted: 1 },
+      call,
+    })
+    const viewDeal = stores.value.actions.find((item) => item.primary)
+    expect(viewDeal).toMatchObject({ label: 'View deal', disabled: false })
+
+    await viewDeal.onClick()
+    expect(call).toHaveBeenCalledWith('frappe.client.get_value', {
+      doctype: 'CRM Deal',
+      filters: { lead: 'LEAD-1' },
+      fieldname: 'name',
+    })
+    expect(host.open).toHaveBeenCalledWith('CRM Deal', 'DEAL-1')
+    expect(showComponentDialog).not.toHaveBeenCalled()
+  })
+
+  it('swaps Convert for View deal once the open lead is converted', () => {
+    const { stores, context } = open()
+    const label = () => stores.value.actions.find((item) => item.primary).label
+    expect(label()).toBe('Convert to deal')
+
+    context.doc = { ...context.doc, converted: 1 }
+    expect(label()).toBe('View deal')
+  })
+
+  it('keeps View deal on for a converted lead that was then lost', () => {
+    const { actions } = open({ status: 'Lost', converted: 1 }).stores.value
+    const viewDeal = actions.find((item) => item.primary)
+    expect(viewDeal).toMatchObject({ label: 'View deal', disabled: false })
+    expect(viewDeal.tooltip).toBeFalsy()
+  })
+
+  it('says so when a converted lead has no deal', async () => {
+    const { stores, host } = runRecordScript(lead, {
+      doctype: 'CRM Lead',
+      doc: { name: 'LEAD-1', status: 'New', converted: 1 },
+      call: vi.fn().mockResolvedValue(undefined),
+    })
+    await stores.value.actions.find((item) => item.primary).onClick()
+    expect(host.open).not.toHaveBeenCalled()
+    expect(host.toast.error).toHaveBeenCalledWith('No deal found for this lead')
+  })
+
   it('on a phone: no Enrich, Convert in a sheet, and SLA before the next step', async () => {
     const { stores } = open({}, { isPhone: true })
     expect(stores.value.actions).toMatchObject([
