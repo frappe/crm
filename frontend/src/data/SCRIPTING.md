@@ -199,7 +199,6 @@ export default {
 | `setupForm`'s `updateField(name, value)` | `updateField({ name: value })` | `updateField(name, value)` and `updateField([names])`, which clears each field, work as on the v16 Lead and Deal pages. `updateField({ name: value })` sets several fields. Each saves the record. After the save, the timeline and linked records reload. When the save fails, the fields get their old values back. A read-only field is not saved. A third argument is ignored, as on v16. |
 | The Lead and Deal pages' `data` tab | `details` | Lead and Deal open on the generic record page, whose Details tab is `details`. A link to `#data` opens Details. A script that names `data` in `tabs` or `tabOrder` names no tab. |
 | A class script's own `h`, `isPhone` or `crm` | The helpers of the same names | A script that declares one of these names with `const`, `let` or `class` keeps its own, and does not get that helper as a name. `this.h`, `this.isPhone` and `this.crm` still work. v16 did not give these helpers. |
-| The Lead and Deal pages' `data` tab | `details` | Lead and Deal open on the generic record page, whose Details tab is `details`; a script that names `data` names no tab. |
 
 ## CRM and desk v2
 
