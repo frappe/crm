@@ -6,15 +6,30 @@ import { rawComponent } from '@/utils/pageExtensions'
 import { computed, reactive } from 'vue'
 
 /**
- * Run a doctype's list controllers: the class in its bundled `list.{js,ts}`,
- * then the classes in its List CRM Form Scripts. Returns the page context they
- * set: `actions` (as `header`), `columns`, `rowActions`, `bulkActions` and
- * `create`. `list` is the list's data and reload, as `this.list`. `ready`
- * resolves once the controllers ran, or failed.
+ * Run a doctype's list scripts: its bundled `list.{js,ts}`, then its List CRM
+ * Form Scripts (classes first, page scripts last). Returns the page context
+ * they set: `actions` (as `header`), `columns`, `rowActions`, `bulkActions`,
+ * `switches`, `emptyState`, `create` and `fetch`. `list` is the list's data
+ * and reload, as `this.list`. `ready` resolves once the controllers ran, or
+ * failed.
  */
 export function useListScript(doctype, list) {
-  const context = reactive({ list, ...getInitialSettings() })
-  const { setupScript } = getScript(doctype, 'List')
+  return useViewScript(doctype, 'List', list)
+}
+
+/**
+ * Run a doctype's kanban controller: its bundled `kanban.{js,ts}`. Returns
+ * the context it sets for the cards: `columns`, `counts`, and `cardActions`
+ * (a page script) or `activityTabs` (an old class). `list` is the board's
+ * data and reload, as `this.list`.
+ */
+export function useKanbanScript(doctype, list) {
+  return useViewScript(doctype, 'Kanban', list)
+}
+
+function useViewScript(doctype, view, list) {
+  const context = reactive({ list, ...getInitialSettings(view) })
+  const { setupScript } = getScript(doctype, view)
 
   async function run() {
     const controllers = (await setupScript(context)) || []
@@ -22,7 +37,7 @@ export function useListScript(doctype, list) {
     await runSequentially(own.map((controller) => () => runHooks(controller)))
   }
   context.ready = run().catch((error) =>
-    console.error(`CRM Script: ${doctype} list script failed`, error),
+    console.error(`CRM Script: ${doctype} ${view} script failed`, error),
   )
 
   return context
@@ -65,9 +80,9 @@ async function runHooks(controller) {
     controller.refresh?.())
 }
 
-function getInitialSettings() {
+function getInitialSettings(view) {
   const settings = {}
-  for (const [store, initial] of Object.entries(getSettingStores('List'))) {
+  for (const [store, initial] of Object.entries(getSettingStores(view))) {
     settings[store] = initial()
   }
   return settings

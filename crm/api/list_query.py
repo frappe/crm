@@ -139,19 +139,25 @@ class KanbanQuery:
 		self.controller = get_controller(doctype)
 		self.defaults = MetaListDefaults(frappe.get_meta(doctype))
 
-	def run(self, kanban_columns=None, title_field=None, kanban_fields=None, rows=None):
-		"""Fetch each column's records; sets kanban_columns, title_field, kanban_fields, rows and columns."""
+	def run(self, kanban_columns=None, title_field=None, kanban_fields=None, rows=None, extra_fields=None):
+		"""Fetch each column's records; sets kanban_columns, title_field, kanban_fields, rows and columns.
+
+		Every card gets its email, comment, task and note counts.
+		"""
 		# get_list adds name only when no fields are given
 		self.rows = list(rows or self.default_rows or ["name"])
-		self.kanban_columns = kanban_columns or self.get_column_names()
+		self.kanban_columns = [
+			column for column in kanban_columns or self.get_column_names() if not self.is_guest_column(column)
+		]
 		self.title_field = title_field or self.kanban_settings.get("title_field") or self.defaults.title_field
 		self.kanban_fields = kanban_fields or self.default_kanban_fields
-		for field in [self.title_field, *self.kanban_fields]:
+		for field in [self.title_field, *self.kanban_fields, *(extra_fields or [])]:
 			if field not in self.rows:
 				self.rows.append(field)
 		add_task_all_day(self.doctype, self.rows)
 		list_hooks.add_name_field(self.doctype, self.rows)
 		self.columns = [self.get_column(kanban_column) for kanban_column in self.kanban_columns]
+		set_activity_counts(self.records, self.doctype)
 		list_hooks.add_additional_list_data(self.doctype, self.records)
 		return self
 
@@ -205,6 +211,11 @@ class KanbanQuery:
 			return get_link_column_names(self.doctype, field.options, field.fieldname)
 		return [{"name": option} for option in (field.options or "").split("\n") if option]
 
+	def is_guest_column(self, kanban_column):
+		"""Whether the column is Guest on a User field; a saved view made on the old board can hold one."""
+		field = self.defaults.meta.get_field(self.column_field) if self.column_field else None
+		return bool(field and field.options == "User" and kanban_column.get("name") == "Guest")
+
 	def get_column(self, kanban_column):
 		"""Fetch one column's records; adds count and all_count to the column."""
 		filters = convert_filter_to_tuple(self.doctype, self.filters) if self.filters else []
@@ -216,9 +227,6 @@ class KanbanQuery:
 		if not kanban_column.get("delete"):
 			kanban_column["all_count"] = get_count(self.doctype, filters)
 			kanban_column["count"] = len(records)
-			# only built-in pages draw email, comment, task and note counts on cards
-			if has_hand_built_page(self.doctype):
-				set_activity_counts(records, self.doctype)
 
 		if order:
 			records = sorted(
@@ -243,16 +251,51 @@ class KanbanQuery:
 def get_link_column_names(doctype, linked_doctype, fieldname):
 	"""One kanban column per record of `linked_doctype`, oldest first.
 
-	Built-in pages list every record, as they always have. A generic doctype lists at most
-	LINK_COLUMN_LIMIT records the user can read, or, with no access to `linked_doctype`,
-	the values its own records hold.
+	A User field gets get_user_column_names. Built-in pages list every record, as they
+	always have. A generic doctype lists at most LINK_COLUMN_LIMIT records the user can
+	read, or, with no access to `linked_doctype`, the values its own records hold.
 	"""
+	if linked_doctype == "User":
+		return get_user_column_names(doctype, fieldname)
 	if has_hand_built_page(doctype):
 		return frappe.get_all(linked_doctype, fields=["name"], order_by="modified asc")
 	if frappe.has_permission(linked_doctype, "select"):
 		return frappe.get_list(
 			linked_doctype, fields=["name"], order_by="modified asc", limit_page_length=LINK_COLUMN_LIMIT
 		)
+	return [{"name": name} for name in get_held_values(doctype, fieldname)]
+
+
+def get_user_column_names(doctype, fieldname):
+	"""One column per user who holds a record the user can read, by full name; never Guest.
+
+	Up to LINK_COLUMN_LIMIT other enabled system users come as hidden columns, so Add Column
+	can bring back an owner with no records to drop a card on. Filters do not change the columns.
+	"""
+	held = frappe.get_all(
+		"User",
+		filters=[["name", "in", get_held_values(doctype, fieldname) or [""]], ["name", "!=", "Guest"]],
+		order_by="full_name asc",
+		pluck="name",
+	)
+	others = []
+	if frappe.has_permission("User", "select"):
+		others = frappe.get_list(
+			"User",
+			filters={
+				"enabled": 1,
+				"user_type": "System User",
+				"name": ["not in", [*held, "Guest", "Administrator"]],
+			},
+			order_by="full_name asc",
+			limit_page_length=LINK_COLUMN_LIMIT,
+			pluck="name",
+		)
+	return [{"name": name} for name in held] + [{"name": name, "delete": True} for name in others]
+
+
+def get_held_values(doctype, fieldname):
+	"""The values of `fieldname` that the user's readable records hold, at most LINK_COLUMN_LIMIT."""
 	values = list_hooks.get_list(
 		doctype,
 		fields=[fieldname],
@@ -261,7 +304,7 @@ def get_link_column_names(doctype, linked_doctype, fieldname):
 		order_by=f"{fieldname} asc",
 		limit=LINK_COLUMN_LIMIT,
 	)
-	return [{"name": value[fieldname]} for value in values]
+	return [value[fieldname] for value in values]
 
 
 def prepare_filters(doctype, filters, default_filters=None):

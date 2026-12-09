@@ -7,9 +7,12 @@ export function isSearchHash(hash) {
   return hash === SEARCH_HASH
 }
 
-/** A hash that holds a layer over the page (Settings or Search), never a tab or a timeline row. */
+// A list's Breakdown dialog lives in the URL hash of the list.
+export const BREAKDOWN_HASH = '#breakdown'
+
+/** A hash that holds a layer over the page (Settings, Search or Breakdown), never a tab or a timeline row. */
 export function isLayerHash(hash) {
-  return isSettingsHash(hash) || isSearchHash(hash)
+  return isSettingsHash(hash) || isSearchHash(hash) || hash === BREAKDOWN_HASH
 }
 
 /** A guard's redirect keeps a layer hash, so the layer opens on the page it lands on. */

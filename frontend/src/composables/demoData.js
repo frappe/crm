@@ -1,6 +1,7 @@
 import { createResource } from 'frappe-ui'
 import { ref } from 'vue'
 import { globalStore } from '@/stores/global'
+import { refreshHome } from '@/composables/homeWidget'
 
 const isDemoDataCreated = ref(window.demo_data_created || false)
 
@@ -12,8 +13,21 @@ const _clearDemoData = createResource({
   },
 })
 
+let listening = false
+
+// demo data is created in the background while guided setup runs
+function listenForDemoData($socket) {
+  if (listening || !$socket) return
+  listening = true
+  $socket.on('crm_demo_data_ready', () => {
+    isDemoDataCreated.value = true
+    refreshHome()
+  })
+}
+
 export function useDemoData() {
-  const { $dialog } = globalStore()
+  const { $dialog, $socket } = globalStore()
+  listenForDemoData($socket)
 
   const clearDemoData = () => {
     $dialog({

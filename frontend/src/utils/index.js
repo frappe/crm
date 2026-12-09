@@ -447,6 +447,36 @@ export function copyToClipboard(text) {
   }
 }
 
+/**
+ * Downloads a whitelisted method's file response with a POST, as a POST-only method
+ * (like an export) cannot be a link. It fetches the file and saves it, so a page
+ * navigation (a sheet's Back) cannot cancel it as it would a form post.
+ */
+export async function postDownload(method, params) {
+  const response = await fetch(`/api/method/${method}`, {
+    method: 'POST',
+    headers: { 'X-Frappe-CSRF-Token': window.csrf_token },
+    body: new URLSearchParams(params),
+  })
+  if (!response.ok) {
+    toast.error(__('Could not download the file'))
+    return
+  }
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = getAttachmentName(response.headers.get('Content-Disposition'))
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** The file name in a Content-Disposition header: `filename*` (UTF-8) first. */
+export function getAttachmentName(disposition = '') {
+  const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i)
+  if (encoded) return decodeURIComponent(encoded[1])
+  return disposition?.match(/filename="?([^";]+)"?/i)?.[1] || 'download'
+}
+
 export const colors = [
   'gray',
   'blue',

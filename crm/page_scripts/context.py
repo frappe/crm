@@ -10,10 +10,10 @@ from crm.api.generic_pages import (
 	doctype_opens_in_crm,
 	get_openable_doctypes,
 )
-from crm.page_scripts.fields import DocFields
+from crm.page_scripts.fields import DocFields, ListFields
 from crm.page_scripts.names import SiteNames
 from crm.page_scripts.rows import ScriptRows
-from crm.page_scripts.rules import SCRIPT_RULES
+from crm.page_scripts.rules import VIEW_RULES
 from crm.page_scripts.schema import PageSchema, load_schema
 
 
@@ -25,7 +25,8 @@ def get_script_context(doctype: str, view: str) -> dict:
 	if not schema.is_supported:
 		return {**unsupported_context(view), **scripts}
 	writer = ContextWriter(schema)
-	return {"rules": SCRIPT_RULES, **writer.get(), "doc": DocFields(writer.names).get(), **scripts}
+	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
+	return {"rules": VIEW_RULES[view], **writer.get(), **fields, **scripts}
 
 
 def check_page_doctype(doctype: str):
@@ -63,21 +64,28 @@ class ContextWriter:
 		properties = {kind: group_by_text(self.describe_kind(kind)) for kind in self.kinds}
 		if any("linkedList" in described for described in properties.values()):
 			properties = {"linkedList": self.linked_list, **properties}
-		return {
+		described = {
 			"keys": keys,
 			"properties": properties,
 			"handlers": {name: describe_handler(spec) for name, spec in self.schema.handlers.items()},
-			"page": group_by_text(self.describe_page()),
 		}
+		# a Kanban script has no function that gets page
+		page = group_by_text(self.describe_page())
+		return {**described, "page": page} if page else described
 
 	def describe_key(self, name: str, key: dict) -> dict:
 		on_page = key["pages"][self.schema.page]
 		note = " ".join(text for text in (key.get("note"), on_page.get("note")) if text)
 		if key["shape"] == "list":
-			return {"shape": "list", "note": note}
+			names = {"names": key["names"]} if key.get("names") else {}
+			return {"shape": "list", **names, "note": note}
 		if key["shape"] == "order":
 			lists = [list_name for list_name, pages in key["lists"].items() if self.schema.page in pages]
 			return {"lists": lists, "note": note}
+		if key["shape"] == "value":
+			return {"type": describe_type(key), "note": note}
+		if key["shape"] == "object":
+			return {"kind": key["kind"], "note": note}
 		if name == "fields":
 			return {"kind": "field", "names": key["note"], "tables": self.get_tables()}
 		return {**self.describe_items(name, key, on_page), **({"note": note} if note else {})}
@@ -119,7 +127,7 @@ class ContextWriter:
 		return described
 
 	def describe_page(self) -> dict:
-		page = self.schema.json["page"]
+		page = self.schema.page_spec
 		signatures = page["signatures"]
 		reads = {name: signatures.get(name, "read") for name in page["reads"]}
 		return {**reads, **{name: signatures.get(name, "()") for name in page["commands"]}}
@@ -143,6 +151,8 @@ def describe_type(spec: dict) -> str:
 	if spec.get("handler"):
 		function = f"fn({', '.join(spec.get('args', ['page']))})"
 		types = ["path" if t == "string" else function if t == "function" else t for t in types]
+	elif spec.get("perRow"):
+		types = [t for t in types if t != "function"] + [f"fn({', '.join(spec['args'])})"]
 	elif spec.get("render"):
 		types = ["fn(h, props)"]
 	elif types == ["items"]:

@@ -7,6 +7,16 @@
     :fields="fields"
     :meta="cellOptions.meta"
   />
+  <!-- the filters a link brought (Brief, import, linked records) -->
+  <div v-if="pageFilter" class="flex shrink-0 px-4 pt-2">
+    <Button
+      size="sm"
+      class="max-w-full"
+      :label="pageFilter.label"
+      iconRight="lucide-x"
+      @click="pageFilter.clear"
+    />
+  </div>
   <SplitFieldPicker
     v-if="needsSplitField"
     class="px-4"
@@ -72,30 +82,31 @@
     >
       <div class="rounded-full bg-surface-gray-2 p-3 text-ink-gray-5">
         <span
-          :class="isFiltered ? 'lucide-filter-x' : 'lucide-file-text'"
-          class="block size-6"
+          v-if="isFiltered"
+          class="lucide-filter-x block size-6"
           aria-hidden="true"
         />
+        <Icon v-else :icon="emptyState.icon || 'file-text'" class="size-6" />
       </div>
       <p class="text-base-medium text-ink-gray-8">
         {{
           isFiltered
             ? __('No {0} match these filters', [__(view.doctype)])
-            : __('No {0} yet', [__(view.doctype)])
+            : emptyState.title
         }}
       </p>
       <p
-        v-if="!isFiltered && cellOptions.meta?.description"
+        v-if="!isFiltered && emptyState.description"
         class="text-p-sm text-ink-gray-5"
       >
-        {{ cellOptions.meta.description }}
+        {{ emptyState.description }}
       </p>
       <div class="mt-2 flex flex-wrap justify-center gap-2">
         <Button
           v-if="isFiltered"
           iconLeft="lucide-x"
           :label="__('Clear filters')"
-          @click="conditions = []"
+          @click="clearFilters"
         />
         <template v-else>
           <Button
@@ -113,6 +124,12 @@
               name: 'NewDataImport',
               params: { doctype: view.doctype },
             }"
+          />
+          <Button
+            v-if="emptyState.docsLink"
+            iconLeft="lucide-external-link"
+            :label="__('Documentation')"
+            :href="emptyState.docsLink"
           />
         </template>
       </div>
@@ -138,6 +155,7 @@
 </template>
 
 <script setup>
+import Icon from '@/components/Icon.vue'
 import SplitFieldPicker from '@/components/Kanban/SplitFieldPicker.vue'
 import PhoneKanban from '@/components/Kanban/phone/PhoneKanban.vue'
 import ListBulkActions from '@/components/ListBulkActions.vue'
@@ -174,6 +192,10 @@ const props = defineProps({
   permissions: { type: Object, default: () => ({}) },
   isLoaded: { type: Boolean, default: false },
   isFiltered: { type: Boolean, default: false },
+  // `{ label, clear }` for the filters a link to the page brought, or null
+  pageFilter: { type: Object, default: null },
+  // the empty list's title, description, docs link and icon (getEmptyState)
+  emptyState: { type: Object, default: () => ({}) },
   needsSplitField: { type: Boolean, default: false },
   // a list script's columns ({fieldname, format, component}), rowActions and bulkActions
   scriptColumns: { type: Array, default: () => [] },
@@ -193,6 +215,11 @@ const selection = ref([])
 const imageField = computed(() => props.cellOptions.meta?.image_field)
 
 watch(selecting, (on) => !on && (selection.value = []))
+
+function clearFilters() {
+  conditions.value = []
+  props.pageFilter?.clear()
+}
 // another filter or sort can hide picked rows, so the pick starts again; the
 // page is remade for another view
 watch(
@@ -235,6 +262,8 @@ defineExpose({
   customListActions: computed(() => bulkActions.value?.customListActions),
   // the palette's "N selected" group: the Select bar's actions, { key, label, onClick }
   selectionCount: computed(() => selection.value.length),
+  // the selected rows' names, a list page script's page.selection
+  selection: computed(() => selection.value),
   selectionActions: computed(() =>
     selection.value.length
       ? bulkActions.value?.bulkActions(

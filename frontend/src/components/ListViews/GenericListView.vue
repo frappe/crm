@@ -87,6 +87,27 @@
           />
         </div>
       </template>
+      <!-- the header-cell slot is new in frappe's List (feat/ui-list-header-cell-slot);
+           an older List leaves it out and shows the label -->
+      <template #header-cell="{ column }">
+        <span
+          v-if="column.fieldname === '_liked_by'"
+          role="button"
+          class="flex w-8 cursor-pointer items-center justify-center"
+          :aria-label="__('Liked by me')"
+          :aria-pressed="likeFiltered"
+          :title="__('Liked by me')"
+          @click.stop.prevent="emit('toggleLikeFilter')"
+        >
+          <HeartIcon
+            class="size-4"
+            :class="
+              likeFiltered ? 'fill-red-500 text-red-500' : 'text-ink-gray-8'
+            "
+          />
+        </span>
+        <template v-else>{{ column.label }}</template>
+      </template>
       <template v-if="$slots.empty" #empty>
         <slot name="empty" />
       </template>
@@ -178,8 +199,11 @@ import { useRouter } from 'vue-router'
 
 const NOT_FILTERED_TYPES = ['Datetime', 'Time']
 // JSON lists: their raw value as a filter would match only that exact list
-const NOT_FILTERED_KEYS = ['_assign', '_user_tags', '_comments', '_liked_by']
-const UNSEEN_CLASS = '[&_.text-base]:font-medium'
+// (an assignee's cell filters by the person clicked)
+const NOT_FILTERED_KEYS = ['_user_tags', '_comments', '_liked_by']
+// a row's first cell: dark and medium until the user opens it, then gray, as CRM's lists did
+const UNSEEN_CLASS = '[&_.text-base]:font-medium [&_.text-base]:text-ink-gray-9'
+const SEEN_CLASS = '[&_.text-base]:text-ink-gray-6'
 
 // The table is @framework/ui's List, as desk v2 draws its lists; CRM keeps the
 // cells and bulk actions. A Group by view draws its groups.
@@ -207,6 +231,8 @@ const props = defineProps({
   scriptBulkActions: { type: Array, default: () => [] },
   // a Group by group offers New, which opens the page's create with the group's value
   canCreate: { type: Boolean, default: false },
+  // the Like header's heart is on: the list shows only what the user liked
+  likeFiltered: { type: Boolean, default: false },
 })
 
 const emit = defineEmits([
@@ -219,6 +245,7 @@ const emit = defineEmits([
   'export',
   'count',
   'create',
+  'toggleLikeFilter',
 ])
 
 const sort = defineModel('sort', { type: Array, default: () => [] })
@@ -284,13 +311,14 @@ function cellAttrs(row, column) {
   return {
     'data-row-name': row.name,
     'data-row-tint': tinted ? '' : undefined,
-    class: isUnseen(row) ? UNSEEN_CLASS : undefined,
+    class: getSeenClass(row),
   }
 }
 
 // a doctype that does not track seen sends no `_seen`
-function isUnseen(row) {
-  return '_seen' in row && !isVisited(row._seen)
+function getSeenClass(row) {
+  if (!('_seen' in row)) return undefined
+  return isVisited(row._seen) ? SEEN_CLASS : UNSEEN_CLASS
 }
 
 function clearSelection() {
@@ -421,6 +449,8 @@ defineExpose({
   customListActions: computed(() => bulkActions.value?.customListActions),
   // the palette's "N selected" group: the bulk bar's actions, { key, label, onClick }
   selectionCount: computed(() => selection.value.length),
+  // the selected rows' names, a list page script's page.selection
+  selection: computed(() => selection.value),
   selectionActions: computed(() =>
     selection.value.length
       ? bulkActions.value?.bulkActions(selected.value, clearSelection) || []

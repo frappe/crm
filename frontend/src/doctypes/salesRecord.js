@@ -18,9 +18,6 @@ import { nextFollowUp } from '@/utils/task'
 import { getCachedResource } from 'frappe-ui'
 import { computed, markRaw } from 'vue'
 
-// CRMLead and CRMDeal.get_additional_activities add these rows to the timeline
-export const ACTIVITY_TABS = ['calls', 'tasks', 'notes']
-
 /**
  * What the Lead and Deal record scripts share. A subclass sets the static
  * `doctype`, `getStatuses()` (the statuses store's list of its statuses),
@@ -40,7 +37,7 @@ export class SalesRecord {
     this.isStatusChanged = true
     await this.getStatuses().list.promise
     if (!this.isLost(this.value) || hasLostReason(this.doc)) return
-    const reason = await askLostReason(this.recordDoctype)
+    const reason = await askLostReason()
     if (!reason) {
       this.doc.status = this.oldValue
       return
@@ -89,15 +86,16 @@ export class SalesRecord {
       },
       {
         key: 'scheduleEvent',
-        // one line in a phone's foot bar
-        label: this.isPhone.value ? 'Schedule' : 'Schedule event',
+        label: 'Schedule event',
+        shortLabel: 'Schedule',
         icon: 'lucide-calendar-plus',
         run: () => this.scheduleEvent(),
       },
     ]
   }
 
-  // its + schedules one, as the Schedule event quick action does
+  // its + schedules one, as the Schedule event quick action does; the palette
+  // shows the two once, as their labels match
   getEventsTab() {
     return {
       name: 'Events',

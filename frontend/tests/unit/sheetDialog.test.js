@@ -94,6 +94,18 @@ describe('SheetDialog', () => {
     const actions = root.querySelector('[data-sheet] .sticky.bottom-0')
     expect(actions.previousElementSibling.classList).toContain('pb-2')
   })
+
+  it('leaves Back to the URL hash when it holds the sheet open', async () => {
+    const { useBackClose } = await import('@/composables/phone')
+    host.isPhone.value = true
+    useBackClose.mockClear()
+    mount(() =>
+      h(SheetDialog, { open: true, title: 'Breakdown', closeOnBack: false }),
+    )
+    const [isOpen] = useBackClose.mock.calls[0]
+    expect(root.querySelector('[data-sheet="Breakdown"]')).not.toBeNull()
+    expect(isOpen()).toBe(false)
+  })
 })
 
 describe('createDialog on a phone', () => {

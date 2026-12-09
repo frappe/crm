@@ -5,7 +5,6 @@
       :image="cell.image"
       :label="cell.label || record.name"
       size="sm"
-      shape="square"
     />
     <span class="truncate text-base text-ink-gray-9">{{ cell.label }}</span>
   </div>
@@ -29,6 +28,30 @@
       :class="isLiked ? 'fill-red-500 text-red-500' : ''"
     />
   </Button>
+  <!-- a Link status with colours, as the record page draws it -->
+  <div
+    v-else-if="cell.kind === 'statusDot'"
+    class="flex min-w-0 items-center gap-1.5"
+    @click="filter"
+  >
+    <IndicatorIcon
+      class="shrink-0"
+      v-bind="getStatusDotProps(cell.color) || {}"
+    />
+    <span class="truncate text-base text-ink-gray-7">
+      {{ isTranslatable(column.options) ? __(cell.label) : cell.label }}
+    </span>
+  </div>
+  <SlaCell v-else-if="cell.kind === 'sla'" :record="record" @click="filter" />
+  <div
+    v-else-if="cell.kind === 'user'"
+    class="flex min-w-0 items-center gap-2"
+    @click="filter"
+  >
+    <UserAvatar class="shrink-0" :user="cell.value" size="sm" />
+    <span class="truncate text-base text-ink-gray-7">{{ cell.label }}</span>
+  </div>
+  <WebsiteCell v-else-if="cell.kind === 'url'" :value="cell.value" />
   <div v-else-if="cell.kind === 'status'" @click="filter">
     <Badge
       v-if="cell.label"
@@ -40,7 +63,7 @@
   <AvatarStackCell
     v-else-if="cell.kind === 'avatars'"
     :users="cell.users"
-    @click="filter"
+    @click="filterAssignee"
   />
   <TagsCell
     v-else-if="cell.kind === 'tags'"
@@ -83,6 +106,9 @@
     :disabled="true"
     @click="filter"
   />
+  <Tooltip v-else-if="cell.tooltip" :text="cell.tooltip" @click="filter">
+    <div class="truncate text-base text-ink-gray-7">{{ cell.label }}</div>
+  </Tooltip>
   <div
     v-else-if="cell.label !== ''"
     class="truncate text-base text-ink-gray-7"
@@ -94,9 +120,14 @@
 
 <script setup>
 import HeartIcon from '@/components/Icons/HeartIcon.vue'
+import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import AvatarStackCell from '@/components/ListViews/cells/AvatarStackCell.vue'
+import SlaCell from '@/components/ListViews/cells/SlaCell.vue'
 import TagsCell from '@/components/ListViews/cells/TagsCell.vue'
+import WebsiteCell from '@/components/ListViews/cells/WebsiteCell.vue'
 import RatingInput from '@/components/Controls/RatingInput.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
+import { getStatusDotProps } from '@/composables/useRecordStatus'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { sessionStore } from '@/stores/session'
 import { isTranslatable } from '@/utils'
@@ -130,5 +161,14 @@ const isLiked = computed(() =>
 
 function filter(event) {
   emit('filter', { event, value: cell.value.value })
+}
+
+// a click on an avatar lists that person's records; on one person's name, theirs
+function filterAssignee(event) {
+  const { users } = cell.value
+  const user =
+    event.target.closest?.('[data-user]')?.dataset.user ||
+    (users.length === 1 ? users[0] : null)
+  if (user) emit('filter', { event, value: ['like', `%${user}%`] })
 }
 </script>

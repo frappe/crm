@@ -136,7 +136,7 @@ class TestGenericPages(IntegrationTestCase):
 			lambda doctype: list_view.get_list_view(doctype, page_length=1),
 			lambda doctype: list_view.get_kanban_view(doctype),
 			lambda doctype: record.get_activities(doctype, doctype),
-			lambda doctype: record.update_record(doctype, doctype, {}, "2026-01-01"),
+			lambda doctype: record.update_record(doctype, doctype, {}, {}),
 		)
 		for call in calls:
 			with self.assertRaises(frappe.DoesNotExistError):

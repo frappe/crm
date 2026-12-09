@@ -162,14 +162,18 @@
             />
           </RecordTabBar>
           <TabPanel v-for="tab in tabs" :key="tab.value" :value="tab.value">
-            <!-- every tab sits in the centred column Details and the timelines
-                 keep themselves; `.activity` rows drop their own side padding there -->
+            <!-- a linked list spans the page as the list page does, with its own
+                 gutter; every other tab sits in the centred column Details and the
+                 timelines keep themselves; `.activity` rows drop their own side padding there -->
             <div
               v-if="
                 tab.component ||
                 ['attachments', 'connections'].includes(tab.value)
               "
-              class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-5 [&_.activity]:px-0"
+              class="flex min-h-0 w-full flex-1 flex-col"
+              :class="
+                !tab.linkedList && 'mx-auto max-w-3xl px-5 [&_.activity]:px-0'
+              "
             >
               <component
                 :is="tab.component"
@@ -315,6 +319,7 @@ import { getSlaStatusCommands } from '@/composables/slaStatus'
 import { useHidePhoneBar } from '@/composables/phoneShell'
 import { useRecordSave } from '@/composables/recordSave'
 import { useRecordView } from '@/composables/recordView'
+import { useSetupFormScripts } from '@/composables/setupFormScripts'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
 import { useScriptsReady } from '@/composables/useScriptsReady'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
@@ -328,11 +333,11 @@ import { subscribeToDoc } from '@framework/ui/socket'
 import { openActivityForm, useRecordActivities } from '@/data/recordActivities'
 import { hasCreatePermission } from '@/data/permission'
 import { useRecordLocks } from '@/data/recordLocks'
+import { getHeaderItems } from '@/data/scriptSettings'
 import { getSettings } from '@/stores/settings'
 import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
-import { setupCustomizations } from '@/utils'
 import {
   getDoctypeLabel,
   getDoctypeNoun,
@@ -357,6 +362,7 @@ import {
   addActivityMenu,
   canChangeImage as getCanChangeImage,
   canSetStatus as getCanSetStatus,
+  createUpdateField,
   getPanelQuickActions,
   getPrintViewUrl,
   getRecordTabs,
@@ -638,7 +644,7 @@ function getScriptProps(item, key) {
 // header items that draw a component (desktop only), the main action, and
 // buttons and menus
 const header = computed(() =>
-  splitHeaderItems([...(document._actions || []), ...(document.actions || [])]),
+  splitHeaderItems([...(document._actions || []), ...getHeaderItems(document)]),
 )
 const headerComponents = computed(() => header.value.components)
 const headerButtons = computed(() => header.value.buttons)
@@ -1059,32 +1065,18 @@ function share() {
 
 async function insertEmailTemplate(runAction) {
   runAction('email')
-  await openEmailTemplatePicker()
+  await openEmailTemplatePicker(doctype, name)
 }
 
 const router = useRouter()
 
-watch(
-  () => document.doc && scripts?.data,
-  async () => {
-    if (!scripts?.data?.length || document._actions) return
-    const customizations = await setupCustomizations(scripts.data, {
-      doc: document.doc,
-      $dialog,
-      $socket,
-      router,
-      // an old Lead or Deal script passes a name and a value
-      updateField: (values, value) => {
-        if (typeof values === 'string') values = { [values]: value }
-        Object.assign(document.doc, values)
-        return document.save.submit()
-      },
-      deleteDoc: () => (showDeleteModal.value = true),
-      call,
-      isPhone: readonly(isPhone),
-    })
-    document._actions = customizations.actions || []
-    document._statuses = customizations.statuses || []
-  },
-)
+useSetupFormScripts(document, scripts, () => ({
+  $dialog,
+  $socket,
+  router,
+  updateField: createUpdateField(document, refreshRelated),
+  deleteDoc: () => (showDeleteModal.value = true),
+  call,
+  isPhone: readonly(isPhone),
+}))
 </script>
