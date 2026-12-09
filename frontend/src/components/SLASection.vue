@@ -15,7 +15,11 @@
       </Tooltip>
       <Tooltip :text="statusTooltip" :disabled="isPhone">
         <div class="ms-auto flex sm:-my-1">
-          <DropdownSheet :options="statusOptions" :title="__('Status')">
+          <DropdownSheet
+            :options="statusOptions"
+            :title="__('Status')"
+            align="end"
+          >
             <template #default="{ open }">
               <Button
                 :label="data.communication_status"
