@@ -75,8 +75,8 @@ describe('usersStore.getUser by email', () => {
     const store = await freshStore()
     await server.resources.get_users.fetch()
 
-    // unknown ID -> stub, then batched get_user_info upgrades it
-    expect(store.getUser('ab12cd34ef').full_name).toBe('ab12cd34ef')
+    // unknown ID -> stub with no name, then batched get_user_info upgrades it
+    expect(store.getUser('ab12cd34ef').full_name).toBe('')
     await vi.waitFor(() =>
       expect(store.getUser('ab12cd34ef').full_name).toBe('Jane Doe'),
     )
@@ -93,5 +93,19 @@ describe('usersStore.getUser by email', () => {
     await server.resources.get_users.fetch()
 
     expect(store.getUser('bob@example.com').name).toBe('bob@example.com')
+  })
+
+  it('resolves an unknown user after the full list has loaded', async () => {
+    server.responses.get_users = [[], []]
+    server.responses.get_users_full = [[]]
+    server.responses.get_user_info = [jane]
+    const store = await freshStore()
+    await server.resources.get_users.fetch()
+    await server.resources.get_users_full.fetch()
+
+    store.getUser('ab12cd34ef')
+    await vi.waitFor(() =>
+      expect(store.getUser('ab12cd34ef').full_name).toBe('Jane Doe'),
+    )
   })
 })

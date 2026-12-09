@@ -197,7 +197,7 @@ import {
   Calendar,
   CalendarActiveEvent as activeEvent,
 } from 'frappe-ui/experimental'
-import { onMounted, ref, computed, provide, nextTick } from 'vue'
+import { onMounted, ref, computed, provide, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { openSettings } from '@/composables/settings'
 import {
@@ -303,6 +303,19 @@ function buildEventOrFilters() {
     ['Event Participants', 'email', '=', getUser(currentUser.value).email],
   ]
 }
+
+// emails come from the users store, which may load after the first fetch: fetch again
+// once they're known, or events you're only invited to stay hidden
+watch(
+  () => JSON.stringify(buildEventOrFilters()),
+  (orFilters) => {
+    // switching people refetches by itself
+    if (!activeRangeKey.value || orFilters === JSON.stringify(events.orFilters))
+      return
+    events.update({ orFilters: buildEventOrFilters() })
+    events.reload()
+  },
+)
 
 const events = createListResource({
   doctype: 'Event',
