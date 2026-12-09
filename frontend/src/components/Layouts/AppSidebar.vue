@@ -18,7 +18,6 @@
       <div class="flex h-full flex-col p-2">
         <UserDropdown :isCollapsed="isCollapsed" />
 
-        <!-- Search, Notifications and Flow stay in place; only the views scroll. -->
         <div class="mt-2 flex shrink-0 flex-col gap-1">
           <SidebarItem
             class="shrink-0"

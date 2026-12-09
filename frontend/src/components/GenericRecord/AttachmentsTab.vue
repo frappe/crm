@@ -1,7 +1,6 @@
 <template>
   <div class="flex flex-1 flex-col px-4 pb-5 sm:px-0">
-    <!-- Upload is the tab's action, at the end of the tab bar; the rows start
-         where a timeline's first row does -->
+    <!-- Upload is the tab's action, at the end of the tab bar -->
     <AttachmentArea
       v-if="files.data?.length"
       class="pt-4 sm:pt-5"
