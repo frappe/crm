@@ -728,6 +728,32 @@ class TestBooking(IntegrationTestCase):
 		invite = ics(self.page, booking, "Host", "host@example.com", "")
 		self.assertNotIn("\r\nATTENDEE:mailto:x@evil", invite)
 
+	def test_booking_titles_and_form_placeholders_are_translated(self):
+		field = {"fieldname": "size", "label": "Size", "fieldtype": "Select", "options": "S"}
+		german = {"Confirmed: {0}": "Bestätigt: {0}", "{0} with {1}": "{0} mit {1}", "Select…": "Auswählen…"}
+		with (
+			patch("frappe.translate.get_all_translations", return_value=german),
+			patch("frappe.sendmail") as sendmail,
+		):
+			self.book_as_guest(self.at(9))
+			form = frappe.render_template(
+				"crm/templates/includes/crm_form_fields.html",
+				{
+					"layout": [{"columns": [[field]]}],
+					"link_options": {},
+				},
+			)
+		subjects = [c.kwargs.get("subject", "") for c in sendmail.call_args_list]
+		invite = next(
+			c.kwargs["attachments"][0]["fcontent"]
+			for c in sendmail.call_args_list
+			if c.kwargs.get("attachments")
+		)
+		self.assertTrue(any(s.startswith("Bestätigt: Intro call mit Vera Visitor") for s in subjects))
+		self.assertIn("SUMMARY:Intro call mit Booking-Host-A", invite)
+		self.assertIn("Auswählen…", form)
+		self.assertNotIn(">Select…<", form)
+
 	def test_deleting_a_page_without_bookings_removes_its_form(self):
 		from crm.api.booking import list_pages
 

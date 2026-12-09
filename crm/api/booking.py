@@ -1158,7 +1158,8 @@ def send_booking_emails(page, booking, event, action: str, to_host: bool = True)
 	frappe.sendmail(
 		recipients=[host_email],
 		reply_to=booking.guest_email,
-		subject=subjects[action].format(f"{page.title} with {booking.guest_name}") + f" · {host_when}",
+		subject=subjects[action].format(_("{0} with {1}").format(page.title, booking.guest_name))
+		+ f" · {host_when}",
 		template="crm_booking",
 		# Frappe's card layout, with the business's own brand
 		with_container=True,
@@ -1374,7 +1375,7 @@ def ics(page, booking, host_name, host_email, link, action="confirmed") -> str:
 			f"DTSTAMP:{stamp(datetime.now(UTC))}",
 			f"DTSTART:{stamp(to_utc(booking.starts_on))}",
 			f"DTEND:{stamp(to_utc(booking.ends_on))}",
-			f"SUMMARY:{text(page.title + ' with ' + host_name)}",
+			f"SUMMARY:{text(_('{0} with {1}').format(page.title, host_name))}",
 			f"LOCATION:{text(location_text(page, link))}",
 			f"ORGANIZER;CN={name(host_name)}:mailto:{host_email}",
 			f"ATTENDEE;CN={name(booking.guest_name)};RSVP=FALSE:mailto:{booking.guest_email}",
