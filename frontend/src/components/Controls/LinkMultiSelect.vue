@@ -14,6 +14,7 @@
 import { MultiSelect, createResource } from 'frappe-ui'
 import { watchDebounced } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
+import { getRecordTitle } from '@/data/linkTitles'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -57,7 +58,10 @@ const options = computed(() => {
   const found = new Set(results.map((o) => o.value))
   const selected = values.value
     .filter((v) => !found.has(v))
-    .map((v) => ({ label: labels.value[v] || v, value: v }))
+    .map((v) => ({
+      label: labels.value[v] || getRecordTitle(props.doctype, v) || v,
+      value: v,
+    }))
   return [...selected, ...results]
 })
 </script>

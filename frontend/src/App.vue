@@ -18,12 +18,28 @@ import EventNotificationPopup from '@/components/EventNotificationPopup.vue'
 import DoctypeModals from '@/components/Modals/DoctypeModals.vue'
 import { Dialogs } from '@/utils/dialogs'
 import { sessionStore } from '@/stores/session'
+import { usersStore } from '@/stores/users'
+import { setRecordTitles } from '@/data/linkTitles'
 import { FrappeUIProvider, setConfig, useColorScheme } from 'frappe-ui'
 import { layoutFor } from '@/components/Layouts/layouts'
-import { computed, provide } from 'vue'
+import { computed, provide, watch } from 'vue'
 
 const session = sessionStore()
 provide('session', session)
+
+// Link pickers show these users' names without asking the server
+const users = usersStore()
+watch(
+  () => users.allUsers,
+  (allUsers) =>
+    setRecordTitles(
+      'User',
+      Object.fromEntries(
+        (allUsers || []).map((user) => [user.name, user.full_name]),
+      ),
+    ),
+  { immediate: true },
+)
 
 const { setColorScheme } = useColorScheme()
 if (!localStorage.getItem('theme')) {

@@ -102,6 +102,7 @@
 import Autocomplete from '@/components/frappe-ui/Autocomplete.vue'
 import SheetPicker from '@/components/Controls/SheetPicker.vue'
 import { usePhonePickers } from '@/composables/phone'
+import { getRecordTitle } from '@/data/linkTitles'
 import { isTranslatable } from '@/utils'
 import { watchDebounced } from '@vueuse/core'
 import { createResource } from 'frappe-ui'
@@ -233,8 +234,25 @@ const groupedOptions = createResource({
   transform: toOptions,
 })
 
+// The dropdown loads one page of results. A saved value missing from it would show its
+// name, a random ID for some doctypes, so it is added with its title, fetched alongside
+// the first search. A value with no title, like "@me" or a full name the caller shows,
+// is left as it is.
+const savedOption = computed(() => {
+  const v = value.value
+  if (!v || selectedOption.value) return null
+  const title = getRecordTitle(props.doctype, v)
+  if (!title) return null
+  const loaded = [...(options.data || []), ...(groupedOptions.data || [])]
+  if (loaded.some((option) => option.value === v)) return null
+  return { label: title, value: v }
+})
+
 const autocompleteOptions = computed(() => {
-  if (!isGrouped.value) return options.data
+  if (!isGrouped.value)
+    return savedOption.value
+      ? [savedOption.value, ...(options.data || [])]
+      : options.data
 
   let matching = groupedOptions.data || []
   const others = options.data || []
@@ -242,7 +260,7 @@ const autocompleteOptions = computed(() => {
   // retainSelectedOption's job for the grouped case: a selection that the
   // current search text filters out stays visible instead of looking cleared.
   // Neither group claims it, so it goes to the top of the first one.
-  const selected = selectedOption.value
+  const selected = selectedOption.value || savedOption.value
   if (
     selected &&
     !matching.some((option) => option.value === selected.value) &&
