@@ -11,6 +11,7 @@
         : 'border-outline-gray-2 hover:border-outline-gray-3'
     "
     :data-row-name="row.name"
+    @click="onCardClick"
   >
     <!-- covers the card, so a click anywhere opens it; links and buttons sit above it -->
     <RouterLink v-slot="{ href, navigate }" :to="link" custom>
@@ -33,7 +34,9 @@
       <RouterLink
         v-if="subtitle?.route"
         :to="subtitle.route"
-        class="pointer-events-auto flex w-max max-w-full items-center gap-1.5 text-ink-gray-6 hover:text-ink-gray-8 focus-visible:rounded-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+        class="flex w-max max-w-full items-center gap-1.5 text-ink-gray-6 hover:text-ink-gray-8 focus-visible:rounded-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+        :class="selecting ? 'pointer-events-none' : 'pointer-events-auto'"
+        :tabindex="selecting ? -1 : undefined"
         @click.stop
       >
         <component
@@ -128,6 +131,7 @@ import ScriptCell from '@/components/ListViews/ScriptCell.vue'
 import { isPhone } from '@/composables/phone'
 import { Button, Checkbox } from 'frappe-ui'
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -152,6 +156,7 @@ const props = defineProps({
 
 const emit = defineEmits(['toggle', 'open'])
 
+const router = useRouter()
 const menuOpen = ref(false)
 // a phone has no hover; a picked card shows every checkbox
 const alwaysShowsActions = computed(() => isPhone.value || props.selecting)
@@ -165,9 +170,19 @@ const clamp = computed(() => ({
   overflow: 'hidden',
 }))
 
+// a click on a hover target, such as the footer's time, lands outside the card's
+// link; it opens or picks the card as the link would
+function onCardClick(event) {
+  if (event.defaultPrevented || event.target.closest('a, button')) return
+  if (props.selecting) return emit('toggle')
+  emit('open')
+  router.push(props.link)
+}
+
 // a click picks while selecting; else it opens the record, and a
 // Cmd/Ctrl-click leaves the link to the browser (a new tab)
 function onClick(event, navigate) {
+  event.stopPropagation()
   if (props.selecting) {
     event.preventDefault()
     emit('toggle')
