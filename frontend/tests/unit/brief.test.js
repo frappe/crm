@@ -263,6 +263,9 @@ describe('briefTitle', () => {
 
   it('joins new leads into one line', () => {
     expect(briefTitle({ kind: 'new', count: 3 })).toBe('Contact 3 new leads')
+    expect(briefTitle({ kind: 'new', count: 2, doctype: 'CRM Deal' })).toBe(
+      'Contact 2 new deals',
+    )
     expect(briefTitle({ kind: 'new', count: 1, title: 'Lumen' })).toBe(
       'Contact Lumen',
     )
@@ -390,6 +393,9 @@ describe('routes and actions', () => {
 
   it('sends several new leads to the list', () => {
     expect(briefRoute({ kind: 'new', count: 3 })).toEqual({ name: 'Leads' })
+    expect(briefRoute({ kind: 'new', count: 3, doctype: 'CRM Deal' })).toEqual({
+      name: 'Deals',
+    })
   })
 
   it("opens a member's records past response time in their list", () => {
