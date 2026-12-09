@@ -1,4 +1,5 @@
-<!-- A kanban card at phone width: the title and status, one line of card fields, then the counts, time, "+" and Move to. -->
+<!-- A kanban card at phone width: the title and status, one line of card fields, then the counts, time, "+" and Move to.
+     With `cardMenu`, Move to sits in the ⋯ at the top right, after the record's actions. -->
 <template>
   <div
     class="relative flex flex-col rounded-6 border border-outline-gray-1 bg-surface-base px-3 pb-2 pt-2.5 text-base shadow-sm"
@@ -8,7 +9,10 @@
       class="flex flex-col gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
       draggable="false"
     >
-      <div class="flex min-w-0 items-center justify-between gap-2">
+      <div
+        class="flex min-w-0 items-center justify-between gap-2"
+        :class="{ 'pr-7': cardMenu }"
+      >
         <div class="flex min-w-0 flex-1">
           <GenericCell
             :column="getCardColumn(meta?.fields, titleField || 'name')"
@@ -28,6 +32,15 @@
         {{ line }}
       </span>
     </RouterLink>
+    <!-- the record's actions, then Move to, in one sheet -->
+    <div v-if="cardMenu" class="absolute right-2 top-2">
+      <KanbanCardMenu
+        :doctype="doctype"
+        :name="String(record.name)"
+        :title="title"
+        :groups="moveGroups"
+      />
+    </div>
     <KanbanCardFoot
       class="mt-1.5 text-sm"
       :record="record"
@@ -48,7 +61,11 @@
           {{ timestampCell(record.modified).timeAgo }}
         </span>
       </template>
-      <DropdownSheet :options="moveOptions" :title="__('Move to')">
+      <DropdownSheet
+        v-if="!cardMenu"
+        :options="moveOptions"
+        :title="__('Move to')"
+      >
         <Button
           size="sm"
           variant="ghost"
@@ -63,6 +80,7 @@
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import KanbanCardFoot from '@/components/Kanban/KanbanCardFoot.vue'
+import KanbanCardMenu from '@/components/Kanban/KanbanCardMenu.vue'
 import GenericCell from '@/components/ListViews/GenericCell.vue'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { getPhoneLine } from '@/utils/genericListPhone'
@@ -91,6 +109,8 @@ const props = defineProps({
   activityTabs: { type: Array, default: () => [] },
   // the field the board splits by: a card on a status board has no status dot
   columnField: { type: String, default: null },
+  // a ⋯ at the top right with the record's actions and Move to
+  cardMenu: { type: Boolean, default: false },
 })
 
 // a note or task was added from "+"
@@ -108,6 +128,11 @@ const line = computed(() =>
   ),
 )
 const meta = computed(() => props.cellOptions.meta)
+const moveGroups = computed(() =>
+  props.moveOptions.length
+    ? [{ group: __('Move to'), options: props.moveOptions }]
+    : [],
+)
 // the record page's status dot, for a Link status with colours
 const statusColumn = computed(() =>
   getCardStatusColumn(

@@ -92,9 +92,8 @@
             >
               <template #item="{ element: fields }">
                 <div
-                  class="relative pt-3 px-3.5 pb-2.5 rounded-6 border bg-surface-base text-base flex flex-col text-ink-gray-9"
+                  class="group relative pt-3 px-3.5 pb-2.5 rounded-6 border bg-surface-base text-base flex flex-col text-ink-gray-9"
                   :data-name="fields.name"
-                  @click="options.onClick && options.onClick(fields)"
                 >
                   <!-- covers the whole card so the actions row can hold its own buttons outside the link -->
                   <router-link
@@ -141,24 +140,38 @@
                       </slot>
                     </template>
                   </div>
-                  <div class="border-b h-px mt-2.5 mb-2" />
+                  <!-- the card's ⋯, over its top right corner: on hover, or always on touch -->
                   <div
-                    class="relative z-10 pointer-events-none [&_button]:pointer-events-auto"
+                    v-if="$slots.menu"
+                    class="absolute right-2 top-2 z-10 rounded bg-surface-base focus-within:opacity-100 group-hover:opacity-100 has-[[data-state=open]]:opacity-100"
+                    :class="{ 'opacity-0': !isTouchScreenDevice() }"
                   >
                     <slot
-                      name="actions"
+                      name="menu"
                       v-bind="{ fields, itemName: fields.name }"
-                    >
-                      <div class="flex gap-2 items-center justify-between">
-                        <div></div>
-                        <Button
-                          icon="lucide-plus"
-                          variant="ghost"
-                          @click.stop.prevent
-                        />
-                      </div>
-                    </slot>
+                    />
                   </div>
+                  <!-- a card with nothing to count or add has no foot -->
+                  <template v-if="options.hasFoot !== false">
+                    <div class="border-b h-px mt-2.5 mb-2" />
+                    <div
+                      class="relative z-10 pointer-events-none [&_button]:pointer-events-auto"
+                    >
+                      <slot
+                        name="actions"
+                        v-bind="{ fields, itemName: fields.name }"
+                      >
+                        <div class="flex gap-2 items-center justify-between">
+                          <div></div>
+                          <Button
+                            icon="lucide-plus"
+                            variant="ghost"
+                            @click.stop.prevent
+                          />
+                        </div>
+                      </slot>
+                    </div>
+                  </template>
                 </div>
               </template>
             </Draggable>
@@ -215,8 +228,9 @@ const props = defineProps({
     type: Object,
     default: () => ({
       getRoute: null,
-      onClick: null,
       onNewClick: null,
+      // false: a card has no foot (counts and actions)
+      hasFoot: true,
       // a Link column shows its record's title
       getColumnLabel: null,
       // (column, index) => a column's dot colour; without it, columns with

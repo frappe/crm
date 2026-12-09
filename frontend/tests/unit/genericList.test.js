@@ -31,6 +31,17 @@ function cell(column, record, options = { meta, linkTitles }) {
 }
 
 describe('generic list cells', () => {
+  it('shows a Text Editor value as plain text, running nothing in it', () => {
+    const html =
+      '<p>Pricing for <b>40</b> seats<img src=x onerror="window.hit=1"></p>'
+    const column = { key: 'description', type: 'Text Editor' }
+    expect(cell(column, { description: html })).toMatchObject({
+      kind: 'text',
+      label: 'Pricing for 40 seats',
+    })
+    expect(window.hit).toBeUndefined()
+  })
+
   it('shows the title field with the image as avatar', () => {
     const record = { contract_title: 'Paper', logo: '/files/paper.png' }
     expect(cell({ key: 'contract_title', type: 'Data' }, record)).toMatchObject(

@@ -76,6 +76,7 @@
       :scriptColumns="script.columns"
       :rowActions="script.rowActions"
       :scriptBulkActions="script.bulkActions"
+      :cardMenu="hasCardMenu"
       @create="create"
       @export="openExport"
     />
@@ -107,6 +108,7 @@
           :view="view"
           :fields="fields"
           :cellOptions="cellOptions"
+          :cardMenu="hasCardMenu"
           @create="create"
         />
       </template>
@@ -248,6 +250,7 @@ import { useCommandPaletteContext } from '@/composables/useCommandPalette'
 import { useStatusColors } from '@/composables/useRecordStatus'
 import { getSortOptions } from '@framework/ui/components/SortBy'
 import { useEnrichmentReload } from '@/composables/enrichmentReload'
+import { isDialogRecord } from '@/doctypes/views'
 import { onRecordDialogWrite } from '@/utils/recordDialog'
 import { onListCreateRequest } from '@/composables/listCreateRequest'
 import { useListCreate, useListScript } from '@/data/listScript'
@@ -517,6 +520,8 @@ const { create, dialog: createDialog } = useListCreate(
 useEnrichmentReload(doctype, () => view.load())
 // a record saved or deleted in its dialog over this list
 onRecordDialogWrite(doctype, () => view.load())
+// a card that opens a dialog, not a page, has the dialog's actions in its ⋯
+const hasCardMenu = isDialogRecord(doctype)
 
 // the palette's "Create lead" opens this page, then its create
 onListCreateRequest(doctype, () => create())

@@ -65,6 +65,7 @@
             :cardActions="script.cardActions"
             :activityTabs="script.activityTabs"
             :columnField="kanban.column_field"
+            :cardMenu="cardMenu"
             @created="view.load()"
           />
         </div>
@@ -124,6 +125,8 @@ const props = defineProps({
   // linkTitles, meta and formatters, as GenericCell takes them
   cellOptions: { type: Object, default: () => ({}) },
   canCreate: { type: Boolean, default: false },
+  // each card gets a ⋯ with its record's actions (GenericKanbanView's cardMenu)
+  cardMenu: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['create'])
