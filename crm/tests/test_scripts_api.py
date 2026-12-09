@@ -226,9 +226,7 @@ class TestGetScriptContext(IntegrationTestCase):
 		result = scripts.check_script("FCRM Note", "Cards", "export default { bodyLines: 9 }")
 		self.assertEqual([p["code"] for p in result["problems"]], ["wrong_type"])
 		with self.assertRaises(frappe.FrappeTypeError):
-			frappe.call(
-				scripts.save_script, doctype="FCRM Note", view="Cards", script="export default {}"
-			)
+			frappe.call(scripts.save_script, doctype="FCRM Note", view="Cards", script="export default {}")
 
 	def test_list_and_kanban_contexts_are_within_budget(self):
 		for doctype, view in (

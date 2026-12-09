@@ -287,7 +287,9 @@ class TestCardsView(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		self.deal = create_test_deal(organization="Cards View Org")
-		self.lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Cards", "last_name": "Lead"}).insert()
+		self.lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Cards", "last_name": "Lead"}
+		).insert()
 		self.notes = {
 			reference: frappe.get_doc(
 				{

@@ -21,7 +21,9 @@ LIST_VIEW = {
 	"view": dict,
 }
 # a cards view has no columns
-CARDS_VIEW = {key: types for key, types in LIST_VIEW.items() if key not in ("columns", "default_column_widths")}
+CARDS_VIEW = {
+	key: types for key, types in LIST_VIEW.items() if key not in ("columns", "default_column_widths")
+}
 LIST_VIEW_VIEW = {"name": (str, int, type(None)), "type": str, "filters": dict, "order_by": str}
 LEAN_COLUMN = {"key": str, "label": str, "type": str, "width": (str, type(None))}
 KANBAN_VIEW = {

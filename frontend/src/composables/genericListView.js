@@ -79,9 +79,7 @@ export function useGenericListView({
   // a Cards view offers fewer rows a page: a card's body is a long field
   const maxPageSize =
     viewType === 'cards' ? Math.max(...CARDS_PAGE_SIZES) : Infinity
-  const pageSize = ref(
-    Math.min(getStoredPageSize(doctype) || 20, maxPageSize),
-  )
+  const pageSize = ref(Math.min(getStoredPageSize(doctype) || 20, maxPageSize))
   const pageLength = ref(pageSize.value)
   // true from a load until the latest load ends; resource.loading turns false
   // as soon as any replaced load ends

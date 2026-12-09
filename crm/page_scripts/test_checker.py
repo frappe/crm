@@ -649,9 +649,12 @@ class TestCardsScript(IntegrationTestCase):
 		)
 
 	def test_unknown_fields_are_refused(self):
-		result = cards_check("export default { title: 'titel', subtitle: 'refrence', footer: ['owner', 'x'] }")
+		result = cards_check(
+			"export default { title: 'titel', subtitle: 'refrence', footer: ['owner', 'x'] }"
+		)
 		self.assertEqual(
-			codes(result), [("unknown_field", "title"), ("unknown_field", "subtitle"), ("unknown_field", "footer")]
+			codes(result),
+			[("unknown_field", "title"), ("unknown_field", "subtitle"), ("unknown_field", "footer")],
 		)
 		self.assertTrue(result.has_errors)
 
@@ -663,8 +666,12 @@ class TestCardsScript(IntegrationTestCase):
 			codes(result), [("wrong_type", "body"), ("wrong_type", "bodyLines"), ("wrong_shape", "footer")]
 		)
 		self.assertIn("title is Data", problem_at(result, "body")["message"])
-		self.assertEqual(codes(cards_check("export default { bodyLines: 1.5 }")), [("wrong_type", "bodyLines")])
-		self.assertEqual(codes(cards_check("export default { bodyLines: '3' }")), [("wrong_type", "bodyLines")])
+		self.assertEqual(
+			codes(cards_check("export default { bodyLines: 1.5 }")), [("wrong_type", "bodyLines")]
+		)
+		self.assertEqual(
+			codes(cards_check("export default { bodyLines: '3' }")), [("wrong_type", "bodyLines")]
+		)
 
 	def test_a_column_reads_the_card_fields(self):
 		script = """export default {
