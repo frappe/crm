@@ -1,6 +1,6 @@
 <!-- A section of the open sidebar: a quiet title, then its pages. A closed section keeps the page you are on. -->
 <template>
-  <div class="mt-1 flex flex-col gap-1">
+  <div class="mt-1 flex flex-col">
     <h3 class="text-sm text-ink-gray-5">
       <button
         v-if="section.collapsible"
@@ -27,27 +27,29 @@
         <span class="truncate">{{ __(section.name) }}</span>
       </span>
     </h3>
-    <nav
-      :id="bodyId"
-      class="flex flex-col gap-1"
-      :aria-label="__(section.name)"
-    >
+    <!-- Each row carries the gap above it, so the gap closes with the row and
+         the sections below move in one smooth step. -->
+    <nav :id="bodyId" class="flex flex-col" :aria-label="__(section.name)">
       <transition
         v-for="link in section.views"
         :key="link.key"
-        enter-active-class="duration-300 ease-in"
-        leave-active-class="duration-300 ease-[cubic-bezier(0,1,0.5,1)]"
-        enter-from-class="max-h-0 overflow-hidden"
-        enter-to-class="max-h-7 overflow-hidden"
-        leave-from-class="max-h-7 overflow-hidden"
-        leave-to-class="max-h-0 overflow-hidden"
+        enter-active-class="overflow-hidden transition-[max-height] duration-200 ease-out"
+        leave-active-class="overflow-hidden transition-[max-height] duration-200 ease-out"
+        enter-from-class="max-h-0"
+        enter-to-class="max-h-8"
+        leave-from-class="max-h-8"
+        leave-to-class="max-h-0"
       >
-        <AppSidebarLink
-          v-show="isShown(link)"
-          :link="link"
-          :active="activeItem === link.key"
-          @select="(event, key) => emit('select', event, key)"
-        />
+        <!-- The gap is on an inner box: padding on the clipped one would keep 4px at max-height 0. -->
+        <div v-show="isShown(link)">
+          <div class="pt-1">
+            <AppSidebarLink
+              :link="link"
+              :active="activeItem === link.key"
+              @select="(event, key) => emit('select', event, key)"
+            />
+          </div>
+        </div>
       </transition>
     </nav>
   </div>
