@@ -11,10 +11,19 @@ DEMO_CALL_LOGS_KEY = "crm_demo_call_logs"
 DEMO_ACTIVITIES_KEY = "crm_demo_activities"
 DEMO_DEALS_KEY = "crm_demo_deals"
 DEMO_HOME_KEY = "crm_demo_home"
+DEMO_DISCARDED_KEY = "crm_demo_data_discarded"
+DEMO_JOB_ID = "crm_demo_data"
+
+
+def queue_demo_data():
+	"""Create demo data in the background, unless it exists or the user replaced it with their own."""
+	if frappe.db.get_default(DEMO_STATE_KEY) or frappe.db.get_default(DEMO_DISCARDED_KEY):
+		return
+	frappe.enqueue(create_demo_data_in_background, queue="long", job_id=DEMO_JOB_ID, deduplicate=True)
 
 
 def create_demo_data(_args: dict | None = None):
-	if frappe.db.get_default(DEMO_STATE_KEY):
+	if frappe.db.get_default(DEMO_STATE_KEY) or frappe.db.get_default(DEMO_DISCARDED_KEY):
 		return
 
 	from crm.demo.activities import create_demo_activities
@@ -54,10 +63,38 @@ def create_demo_data(_args: dict | None = None):
 	capture("demo_data_created", "crm")
 
 
+def create_demo_data_in_background():
+	create_demo_data()
+	frappe.db.commit()  # discard_demo_data reads the state key from another request  # nosemgrep
+	# the user may have imported their own leads while this was running
+	if _get_committed_default(DEMO_DISCARDED_KEY):
+		_clear_demo_data()
+		return
+	frappe.publish_realtime("crm_demo_data_ready", user=frappe.session.user)
+
+
+@frappe.whitelist(methods=["POST"])
+def discard_demo_data():
+	"""Replace demo data with the user's own: clear it and keep it from being created again."""
+	frappe.only_for(["Sales Manager", "System Manager"], True)
+	frappe.db.set_default(DEMO_DISCARDED_KEY, "1")
+	frappe.db.commit()  # a running demo job checks this flag once it has committed  # nosemgrep
+	if _get_committed_default(DEMO_STATE_KEY):
+		_clear_demo_data()
+
+
+def _get_committed_default(key):
+	# defaults are cached, the cache can lag a commit from another process
+	return frappe.db.get_value("DefaultValue", {"parent": "__default", "defkey": key}, "defvalue")
+
+
 @frappe.whitelist()
 def clear_demo_data():
 	frappe.only_for(["Sales Manager", "System Manager"], True)
+	_clear_demo_data()
 
+
+def _clear_demo_data():
 	if not frappe.db.get_default(DEMO_STATE_KEY):
 		return
 
