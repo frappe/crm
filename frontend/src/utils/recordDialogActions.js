@@ -3,8 +3,9 @@
  *
  * - `footer`: the record script's header buttons, left of Update, on a computer.
  * - `menu`: ⋯ as option groups: `first` (Edit, for a body), the header buttons
- *   on a phone, each header menu, the quick actions a script adds, then each of
- *   `groups` (such as Edit fields layout, then Delete).
+ *   when there is no footer (a phone, or a kanban card's ⋯), each header menu,
+ *   the quick actions a script adds, then each of `groups` (such as Edit fields
+ *   layout, then Delete).
  *
  * `headerItems` are getHeaderItems' items: a button runs `onClick(close)`, a
  * menu has `items`. `quickActions` are the record script's own, with `run`.
@@ -13,6 +14,7 @@ export function getRecordDialogActions({
   headerItems = [],
   quickActions = [],
   isPhone = false,
+  hasFooter = !isPhone,
   close = () => {},
   first = [],
   groups = [],
@@ -27,7 +29,7 @@ export function getRecordDialogActions({
     onClick: () => item.onClick?.(close),
   })
   const menu = [
-    [...first, ...(isPhone ? buttons.filter(isPlain).map(toOption) : [])],
+    [...first, ...(hasFooter ? [] : buttons.filter(isPlain).map(toOption))],
     ...menus.map((item) => ({
       group: item.label,
       options: item.items.map(toOption),
@@ -36,7 +38,7 @@ export function getRecordDialogActions({
     ...groups,
   ]
   return {
-    footer: isPhone ? [] : buttons,
+    footer: hasFooter ? buttons : [],
     menu: menu.map(toGroup).filter((group) => group.options.length),
   }
 }

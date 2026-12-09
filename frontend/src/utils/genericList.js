@@ -142,9 +142,18 @@ function getTypedCell(column, value, linkTitles) {
       return { kind: 'text', label: formatDate(value) }
     case 'Duration':
       return { kind: 'text', label: formatDuration(value) }
+    case 'Text Editor':
+    case 'HTML Editor':
+      return { kind: 'text', label: getPlainText(value) }
     default:
       return {}
   }
+}
+
+// a parsed document runs no script and loads no image
+function getPlainText(html) {
+  if (!html) return ''
+  return new DOMParser().parseFromString(html, 'text/html').body.textContent
 }
 
 export function getDocstatus(docstatus) {

@@ -40,10 +40,10 @@ function getListViewKey(route) {
 
 // A note, task or call log opens in a dialog over the page it was opened on
 // (utils/recordDialog): its list renders only when nothing is under it. Its
-// full record page is <address>/page.
-function dialogRecordRoutes(word, name, param, doctype, listPage) {
+// full record page is <address>/page. `list` is the list route's component and props.
+function dialogRecordRoutes(word, name, param, doctype, list) {
   return [
-    { path: `/${word}/:${param}`, name, component: listPage },
+    { path: `/${word}/:${param}`, name, ...list },
     {
       path: `/${word}/:${param}/page`,
       name: `${name} Page`, // BUILT_IN_PAGES' fullPage
@@ -106,26 +106,22 @@ const routes = [
     name: 'Notes',
     component: () => import('@/pages/Notes.vue'),
   },
-  ...dialogRecordRoutes(
-    'notes',
-    'Note',
-    'noteId',
-    'FCRM Note',
-    () => import('@/pages/Notes.vue'),
-  ),
+  ...dialogRecordRoutes('notes', 'Note', 'noteId', 'FCRM Note', {
+    component: () => import('@/pages/Notes.vue'),
+  }),
+  // the Tasks list is the generic list page, as Leads and Deals are
   {
     alias: '/tasks',
     path: '/tasks/view/:viewType?',
     name: 'Tasks',
-    component: () => import('@/pages/Tasks.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'CRM Task' },
+    meta: { viewKey: getListViewKey },
   },
-  ...dialogRecordRoutes(
-    'tasks',
-    'Task',
-    'taskId',
-    'CRM Task',
-    () => import('@/pages/Tasks.vue'),
-  ),
+  ...dialogRecordRoutes('tasks', 'Task', 'taskId', 'CRM Task', {
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'CRM Task' },
+  }),
   // Contact and CRM Organization moved onto the generic pages; their routes keep
   // their names and paths, so saved views, landing pages and links still find them
   {
@@ -165,13 +161,9 @@ const routes = [
     name: 'Call Logs',
     component: () => import('@/pages/CallLogs.vue'),
   },
-  ...dialogRecordRoutes(
-    'call-logs',
-    'Call Log',
-    'callLogId',
-    'CRM Call Log',
-    () => import('@/pages/CallLogs.vue'),
-  ),
+  ...dialogRecordRoutes('call-logs', 'Call Log', 'callLogId', 'CRM Call Log', {
+    component: () => import('@/pages/CallLogs.vue'),
+  }),
   {
     alias: '/data-import',
     path: '/data-import/view/:viewType?',

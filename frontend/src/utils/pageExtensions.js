@@ -302,9 +302,9 @@ export function formatCell(column, row) {
 }
 
 /**
- * A cell's `badge` colour (frappe-ui's Badge theme) or `icon` class: a map by
- * value, a string, or a function of `(value, row)`; null when there is none
- * or it throws.
+ * A cell's `badge` colour (frappe-ui's Badge theme), `icon` class or `tooltip`
+ * text: a map by value, a string, or a function of `(value, row)`; null when
+ * there is none or it throws.
  */
 export function getCellProperty(column, property, row) {
   const setting = column[property]

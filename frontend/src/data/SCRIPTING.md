@@ -4,10 +4,10 @@ A doctype changes its generic list page (`/crm/<slug>`) and generic record page 
 
 ## Where a script lives
 
-| Source | Record page | List page | Kanban cards | Runs |
-| --- | --- | --- | --- | --- |
-| A file CRM bundles | `frontend/src/doctypes/<dt_slug>/record.js` or `record.ts` | `list.js` or `list.ts` in the same folder | `kanban.js` or `kanban.ts` | First |
-| A `CRM Form Script` row (`is_standard` for another app's rows) | `view` = `Form` | `view` = `List` | `view` = `Kanban` | After the bundled file, one row after the other |
+| Source                                                         | Record page                                                | List page                                 | Kanban cards               | Runs                                            |
+| -------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------- | -------------------------- | ----------------------------------------------- |
+| A file CRM bundles                                             | `frontend/src/doctypes/<dt_slug>/record.js` or `record.ts` | `list.js` or `list.ts` in the same folder | `kanban.js` or `kanban.ts` | First                                           |
+| A `CRM Form Script` row (`is_standard` for another app's rows) | `view` = `Form`                                            | `view` = `List`                           | `view` = `Kanban`          | After the bundled file, one row after the other |
 
 `<dt_slug>` is the doctype name in lower case with `_` for spaces, such as `crm_task`. The same folder may hold `views.json`, which says how the doctype's pages show in CRM: `{ "record": "dialog" }` opens its records in a dialog over the page the user is on (CRM Task, CRM Call Log and FCRM Note; see [Records in a dialog](#records-in-a-dialog)). The pages' addresses live in `crm/api/page_routes.json`, which the server reads to build links. So `page_routes.json` holds the addresses, `views.json` how a doctype's pages show, and `record.js`, `list.js` and `kanban.js` what each view draws. CRM's own files are page scripts: one `export default { … }` (see [Record page script](#record-page-script), [List page](#list-page) and [Kanban cards](#kanban-cards)). An old file or row exports one class per doctype, named after the doctype with no spaces (`class CRMTask`), and still runs; a row holds the class as text. Another app ships its scripts as standard `CRM Form Script` rows; it builds components with the `h` the controller gets.
 
@@ -17,17 +17,17 @@ The settings below are arrays (except `timelineRows`, an object, and `create`). 
 
 ## Record page
 
-| Setting | Item | What it does |
-| --- | --- | --- |
-| `header` | `{ label, icon, onClick, group, buttonLabel, items }`, `{ label, icon, onClick, primary: true, disabled, tooltip }`, or `{ name, component, props, commands }` | Buttons and menus in the page header. An item with a `component` draws it in the header instead; on a phone, in a row under the record's title. To keep a component off phones, leave it out while `this.isPhone.value` is true. Give a component `commands` to put its actions in the command palette (see [Command palette](#command-palette)). An item with `primary: true` is the record's main action: a solid button after Save, and on a phone at the end of the row under the title; its `tooltip` shows also while it is `disabled`, and the command palette shows it greyed while it is disabled, with the `tooltip` as the reason. |
-| `statuses` | A status name | The options of the `status` Select in the header, in this order. Only names the field has. |
-| `tabs` | `{ name, label, icon, component, props, condition, value, linkedList, action }` | Adds a tab, or patches a built-in tab of the same `name` (any case). A `condition` that is false hides it. `action` is the `+` at the end of the tab bar while the tab is open (see below). |
-| `tabOrder` | A tab name or value | Moves these tabs to the front, in this order. The other tabs keep their order. Unknown names are skipped. |
-| `panelSections` | `{ name, label, title, component, props, opened, condition, linkedList, phone, glance, row, icon, action, count, commands }` | A `name` of a Side Panel layout section replaces that section with the component, or with the `linkedList`'s records. Any other name adds a section after the layout's sections. A `condition` that is false drops the section of that `name`, `connections` and `sla` included. `phone`, `glance` and `row` place it on a phone, where `icon`, `action` and `count` serve its tab (see below). |
-| `panelSectionOrder` | A panel section name | Moves these side panel sections to the front, in this order: a Side Panel layout section's name, a script section's `name`, or `connections`. The other sections keep their order. Unknown names are skipped. |
-| `quickActions` | `{ key, label, shortLabel, icon, condition, run, component, props }` | Adds an action to the record's quick actions, after Email and before Comment: the side panel's row and its collapsed strip, and the phone's bar. `shortLabel` replaces `label` on the phone's bar, where one line fits; the More sheet, the side panel and the command palette show `label`. `icon` is a `lucide-*` class. A `condition` (a value, or a function the page reads again as the record changes) that is false hides it. A click calls `run`. A `component` draws the action itself in the side panel's row, such as a button that opens a popover; the collapsed strip, the row's `⋯`, the phone's bar and the command palette still call `run`. |
-| `activityTabs` | `calls`, `tasks` or `notes` | Shows these tabs before the record has such rows, to a user who may add one (Calls while calling is on), with their `+` and the side panel's New task and New note. Set it only when the doctype's controller adds those rows to its timeline (`get_additional_activities`), as CRM Lead and CRM Deal do; without it, the tabs show once the timeline has rows. |
-| `timelineRows` | `{ <type>: component }` or `{ <type>: { row, icon } }` | Draws the timeline's rows of that `type`, in place of CRM's renderer for it (`call`, `note`, `task`, `sla`). `row` gets the props `activity` (the row) and `tab` (the open tab's value), and may emit `changed` to refetch the timeline; `icon`, the gutter icon, gets `activity`. Wrap the components in `markRaw`. A type with no renderer that the timeline does not draw itself shows one line: its author, `data.text` or `data.title`, and its time. |
+| Setting             | Item                                                                                                                                                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `header`            | `{ label, icon, onClick, group, buttonLabel, items }`, `{ label, icon, onClick, primary: true, disabled, tooltip }`, or `{ name, component, props, commands }` | Buttons and menus in the page header. An item with a `component` draws it in the header instead; on a phone, in a row under the record's title. To keep a component off phones, leave it out while `this.isPhone.value` is true. Give a component `commands` to put its actions in the command palette (see [Command palette](#command-palette)). An item with `primary: true` is the record's main action: a solid button after Save, and on a phone at the end of the row under the title; its `tooltip` shows also while it is `disabled`, and the command palette shows it greyed while it is disabled, with the `tooltip` as the reason.                 |
+| `statuses`          | A status name                                                                                                                                                  | The options of the `status` Select in the header, in this order. Only names the field has.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `tabs`              | `{ name, label, icon, component, props, condition, value, linkedList, action }`                                                                                | Adds a tab, or patches a built-in tab of the same `name` (any case). A `condition` that is false hides it. `action` is the `+` at the end of the tab bar while the tab is open (see below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `tabOrder`          | A tab name or value                                                                                                                                            | Moves these tabs to the front, in this order. The other tabs keep their order. Unknown names are skipped.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `panelSections`     | `{ name, label, title, component, props, opened, condition, linkedList, phone, glance, row, icon, action, count, commands }`                                   | A `name` of a Side Panel layout section replaces that section with the component, or with the `linkedList`'s records. Any other name adds a section after the layout's sections. A `condition` that is false drops the section of that `name`, `connections` and `sla` included. `phone`, `glance` and `row` place it on a phone, where `icon`, `action` and `count` serve its tab (see below).                                                                                                                                                                                                                                                               |
+| `panelSectionOrder` | A panel section name                                                                                                                                           | Moves these side panel sections to the front, in this order: a Side Panel layout section's name, a script section's `name`, or `connections`. The other sections keep their order. Unknown names are skipped.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `quickActions`      | `{ key, label, shortLabel, icon, condition, run, component, props }`                                                                                           | Adds an action to the record's quick actions, after Email and before Comment: the side panel's row and its collapsed strip, and the phone's bar. `shortLabel` replaces `label` on the phone's bar, where one line fits; the More sheet, the side panel and the command palette show `label`. `icon` is a `lucide-*` class. A `condition` (a value, or a function the page reads again as the record changes) that is false hides it. A click calls `run`. A `component` draws the action itself in the side panel's row, such as a button that opens a popover; the collapsed strip, the row's `⋯`, the phone's bar and the command palette still call `run`. |
+| `activityTabs`      | `calls`, `tasks` or `notes`                                                                                                                                    | Shows these tabs before the record has such rows, to a user who may add one (Calls while calling is on), with their `+` and the side panel's New task and New note. Set it only when the doctype's controller adds those rows to its timeline (`get_additional_activities`), as CRM Lead and CRM Deal do; without it, the tabs show once the timeline has rows.                                                                                                                                                                                                                                                                                               |
+| `timelineRows`      | `{ <type>: component }` or `{ <type>: { row, icon } }`                                                                                                         | Draws the timeline's rows of that `type`, in place of CRM's renderer for it (`call`, `note`, `task`, `sla`). `row` gets the props `activity` (the row) and `tab` (the open tab's value), and may emit `changed` to refetch the timeline; `icon`, the gutter icon, gets `activity`. Wrap the components in `markRaw`. A type with no renderer that the timeline does not draw itself shows one line: its author, `data.text` or `data.title`, and its time.                                                                                                                                                                                                    |
 
 On a desktop the side panel shows a Connections section (`connections`) above the layout's sections, unless `panelSectionOrder` moves it: one row per doctype that links to the record, with its count, and a muted row for each doctype the user can create linked to it, after the rows with records. It shows 5 rows, then "Show N more", which shows the rest and becomes "Show less". A click on a row shows its 5 newest records, New and View all; the `+` on a row creates one with the link filled in, as a linkedList tab's New does. A doctype that a script's `linkedList` tab or panel section already lists is left out of the section and the Connections tab. The Connections tab shows only when the section does not: on a phone, or when a script turns the section off with `{ name: 'connections', condition: false }`. The section hides when it has no row.
 
@@ -37,7 +37,13 @@ On a phone, a panel section with a `component` is a tab named by its `title` or 
 
 ```js
 this.panelSections = [
-  { name: 'next_step', title: __('Next step'), component: NextStep, glance: NextStepRow, phone: 'glance' },
+  {
+    name: 'next_step',
+    title: __('Next step'),
+    component: NextStep,
+    glance: NextStepRow,
+    phone: 'glance',
+  },
 ]
 ```
 
@@ -59,16 +65,41 @@ A panel section takes the same `linkedList` in place of a `component`. Its heade
 class CRMOrganization {
   onRender() {
     this.header = [
-      { label: __('Enrich from website'), icon: 'lucide-sparkles', onClick: () => this.enrich() },
+      {
+        label: __('Enrich from website'),
+        icon: 'lucide-sparkles',
+        onClick: () => this.enrich(),
+      },
     ]
     this.tabs = [
-      { name: 'Deals', icon: 'lucide-handshake', linkedList: { doctype: 'CRM Deal', fieldname: 'organization' } },
+      {
+        name: 'Deals',
+        icon: 'lucide-handshake',
+        linkedList: { doctype: 'CRM Deal', fieldname: 'organization' },
+      },
       { name: 'Connections', condition: false },
     ]
     this.tabOrder = ['deals', 'contacts']
     this.panelSections = [
-      { name: 'contacts', label: __('Contacts'), linkedList: { doctype: 'Contact', fieldname: 'company_name', label: 'Contact', addExisting: true } },
-      { name: 'score', label: __('Score'), component: { props: ['doc'], setup: (props) => () => this.h('div', { class: 'px-3' }, props.doc.score) } },
+      {
+        name: 'contacts',
+        label: __('Contacts'),
+        linkedList: {
+          doctype: 'Contact',
+          fieldname: 'company_name',
+          label: 'Contact',
+          addExisting: true,
+        },
+      },
+      {
+        name: 'score',
+        label: __('Score'),
+        component: {
+          props: ['doc'],
+          setup: (props) => () =>
+            this.h('div', { class: 'px-3' }, props.doc.score),
+        },
+      },
     ]
   }
 }
@@ -78,11 +109,11 @@ class CRMOrganization {
 
 A record page runs `frontend/src/doctypes/<dt_slug>/record.js`, then its `CRM Form Script` rows with `view` = `Form`, as page scripts: one `export default { … }` each. `crm.api.scripts.get_script_context` (`view: 'Form'`) lists the keys, the properties and what `page` has; `check_script` and `save_script` check a script before it is saved. The settings above become keys: `header`, `quickActions`, `tabs`, `panelSections` and `fields` hold items keyed by name (a quick action's `key` is its name, `condition` is `hidden`, `setFieldProperties` is `fields.<fieldname>`), `statuses` and `activityTabs` are name lists, `tabOrder` and `panelSectionOrder` are `order.tabs` and `order.panelSections`, and `timelineRows` is a value. A property is a value or a function of `page`, which the page calls again as what it reads changes.
 
-| Hook | What it does |
-| --- | --- |
-| `onOpen(page)` | Runs once when the record opens; load data into `page.state` here. |
-| `beforeSave(page)` | Runs before each save. A thrown `Error`, or `page.fields.setError(…)`, stops the save and shows its message. |
-| `afterSave(page, changed)` | Runs after a save. `changed` holds the fieldnames the save wrote, such as `['status', 'lost_reason']`. |
+| Hook                                                 | What it does                                                                                                                                                                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onOpen(page)`                                       | Runs once when the record opens; load data into `page.state` here.                                                                                                                                         |
+| `beforeSave(page)`                                   | Runs before each save. A thrown `Error`, or `page.fields.setError(…)`, stops the save and shows its message.                                                                                               |
+| `afterSave(page, changed)`                           | Runs after a save. `changed` holds the fieldnames the save wrote, such as `['status', 'lost_reason']`.                                                                                                     |
 | `fields.<fieldname>.onChange(page, value, oldValue)` | Runs when the field changes: on the record page, from its status picker and the command palette, and on a Kanban drop. A table column's is `fields.<table>.<column>.onChange(page, row, value, oldValue)`. |
 
 An `onChange` stops its change by returning `false` (quietly) or by throwing an `Error` (its message shows as an error toast): the old value goes back, so nothing saves it. Setting the old value back yourself works too. A mistake such as a `TypeError` is reported, and the change goes on.
@@ -94,11 +125,19 @@ A New Lead, Deal or Contact dialog runs the script of the record it creates, so 
 ```js
 export default {
   header: {
-    convert: { label: __('Convert to deal'), primary: true, hidden: (page) => page.isNew, run: (page) => convert(page.doc) },
+    convert: {
+      label: __('Convert to deal'),
+      primary: true,
+      hidden: (page) => page.isNew,
+      run: (page) => convert(page.doc),
+    },
   },
   tabs: { connections: { hidden: true } },
   activityTabs: ['calls', 'tasks', 'notes'],
-  order: { panelSections: (page) => (page.isPhone ? ['sla', 'next_step'] : ['next_step', 'sla']) },
+  order: {
+    panelSections: (page) =>
+      page.isPhone ? ['sla', 'next_step'] : ['next_step', 'sla'],
+  },
   fields: {
     status: {
       async onChange(page, value) {
@@ -121,7 +160,7 @@ A site script has no `askLostReason`: it asks with `page.dialog.form({ title, fi
 
 A record of a doctype whose `views.json` has `"record": "dialog"` opens in a dialog over the page the user is on, and that page stays as it was. Over its own list it opens at its own address, such as `/crm/tasks/<name>`. Over any other page, that page keeps its URL and the dialog goes in its hash, such as `/crm/deals/<deal>#tasks/<name>`; on a record page the hash also opens the doctype's tab (Calls for a call log). A reload shows the page and the dialog again. A direct load of a record address shows the list first, then the dialog. Closing goes back to the page under it. Copy link, emails, the digest and notifications use the record address. Old `?open=<name>` list links go to the address. The full record page is `<address>/page`, such as `/crm/tasks/<name>/page`; the dialog's `⋯` has Open full page (Cmd or Ctrl for a new tab).
 
-The dialog is the doctype's Quick Entry form with its record script. The header's buttons show in its footer, left of Update, on a computer, and in `⋯` on a phone; the header's menus (`items`), the script's own `quickActions`, Copy link, Edit fields layout, Open full page and Delete show in `⋯`. It draws no tabs and no side panel: those show only on the full page, and the checker says so (`full_page_only`). Closing with unsaved changes, or a new record with typed values, asks "Discard changes?"; every dialog closes on an outside click or Escape. A save or delete reloads the list or the record timeline under the dialog. Creating a record from a list or a record tab stays where it is and shows a toast with Open.
+The dialog is the doctype's Quick Entry form with its record script. The header's buttons show in its footer, left of Update, on a computer, and in `⋯` on a phone; the header's menus (`items`), the script's own `quickActions`, Copy link, Edit fields layout, Open full page and Delete show in `⋯`. It draws no tabs and no side panel: those show only on the full page, and the checker says so (`full_page_only`). Closing with unsaved changes, or a new record with typed values, asks "Discard changes?"; every dialog closes on an outside click or Escape. A save or delete reloads the list or the record timeline under the dialog. Creating a record from a list or a record tab stays where it is and shows a toast with Open. The Create form shows each Select field's default (else its first option) as the server saves it. A kanban card of such a doctype has a `⋯` at its top right, on hover (always on a touch screen), with the dialog's `⋯` items, plus the header's buttons; on a phone it is a sheet that ends with Move to.
 
 CRM's own `record.js` may set `body: { component, props }`. The dialog then draws the component in place of its form, with an Edit `<doctype>` item first in `⋯` that shows the form; the full page draws it above the Details fields. The component gets its `props` and `doctype`, `name`, `doc`, `edit()` (show the form) and `setHeader({ primary: { label, icon, onClick } })`, which puts one main button in the dialog's header, left of `⋯`.
 
@@ -139,7 +178,11 @@ this.panelSections = [
     name: 'contacts_section',
     component: markRaw(DealContactsSection),
     commands: ({ docname, writeEmail }) => [
-      { label: __('Set primary contact'), icon: 'lucide-star', items: () => this.getContactItems() },
+      {
+        label: __('Set primary contact'),
+        icon: 'lucide-star',
+        items: () => this.getContactItems(),
+      },
     ],
   },
 ]
@@ -157,21 +200,21 @@ The generic list page lists its New, the header's buttons, Open in Desk, Switch 
 
 ## List page
 
-A doctype's list page runs `frontend/src/doctypes/<dt_slug>/list.js` (or `list.ts`), then its `CRM Form Script` rows with `view` = `List`. Each is a page script: one `export default { … }` with no imports. `crm.api.scripts.get_script_context` (`view: 'List'`) lists the keys, the properties and what `page` has; `check_script` and `save_script` check a script before it is saved.
+A doctype's list page runs `frontend/src/doctypes/<dt_slug>/list.js` (or `list.ts`), then its `CRM Form Script` rows with `view` = `List`. Each is a page script: one `export default { … }` with no imports. `crm.api.scripts.get_script_context` (`view: 'List'`) lists the keys, the properties, what `page` has, the fields a row loads and each Select field's options (`row.options`, the keys a column's `badge`, `icon` or `tooltip` map takes); `check_script` and `save_script` check a script before it is saved.
 
 Every key except `emptyState`, `create` and `fetch` holds items keyed by name. An item of the same name in a later script wins, property by property. Scripts only add: the page's own buttons and actions cannot be changed or hidden. A property is a value or a function, which the page calls again as what it reads changes.
 
-| Key | Item | What it does |
-| --- | --- | --- |
-| `header` | `{ label, icon, hidden, confirm, input, run, items }` | Buttons and menus in the page header. `hidden` is a value or `(page) => …`. |
-| `rowActions` | `{ label, icon, hidden(page, row), confirm, input, run(page, row, values) }` | A row's `⋯` and right-click menu, and the phone row's actions. A `hidden` that throws hides the action on that row. |
-| `bulkActions` | `{ label, icon, hidden, confirm, input, run(page, names, values) }` | Actions on the selected rows, after the built-in ones. `names` are the selected rows' names. |
-| `columns` | Keyed by fieldname: `{ format(value, row), badge, icon, render(h, { row, value }), component }` | How a shown column's cells draw. `format` returns the text. `badge` draws the text in a badge of a colour (`gray`, `blue`, `green`, `orange`, `red`): a map `{ <value>: colour }` or `(value, row) => colour`. `icon` puts a `lucide-*` icon before the text: a class, a map `{ <value>: class }` or `(value, row) => class`. `render` draws the cell with Vue's `h`. `component` (props `row`, `value`, `column`) works in CRM's own files only, which import it. A column never adds, hides or moves columns: the view settings do that. The phone list shows `format`'s text. |
-| `switches` | `{ label, icon, filters, default }` | A switch in the list's `⋯` menu (a phone's `⋯` sheet). While it is on, its `filters` (a filter dict on the doctype's fields, such as `{ converted: 0 }`) go to the server with the user's filters, for the list, kanban, count, Breakdown and export. They show no chip and are never saved in a view or put in the URL; a user's own filter on the same field wins. `default` is its state until the user flips it; each user's choice is kept in their Frappe user settings for the doctype (key `crm_list_switches`). |
-| `emptyState` | `{ title, description, docsLink, icon }` | The empty list's text, a Documentation button, and its icon (a `lucide-*` name; a component in CRM's own files). Without it the page shows "No <doctype> yet" and the doctype's description. |
-| `create` | `(page, values) => …`, or `{ component, props }` in CRM's own files | Replaces Quick Entry for the Create button, the empty state, the kanban `+` and the New of a record's `linkedList` tab that lists this doctype. `values` holds the defaults, such as the kanban column's value or the linked tab's link. The linked tab reloads its list when the function's promise resolves, or when the dialog closes. A component gets `v-model` (open) and `defaults`. The command palette's Create Lead and Create Deal open the list page, then its `create`. |
-| `fetch` | Fieldnames | Fields every row (and kanban card) loads besides its columns, for `row.<field>` reads. |
-| `onOpen(page)` | Handler | Runs once when the page opens, before the list first loads; load data into `page.state` here. |
+| Key            | Item                                                                                                     | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `header`       | `{ label, icon, hidden, confirm, input, run, items }`                                                    | Buttons and menus in the page header. `hidden` is a value or `(page) => …`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `rowActions`   | `{ label, icon, hidden(page, row), confirm, input, run(page, row, values) }`                             | A row's `⋯` and right-click menu, and the phone row's actions. A `hidden` that throws hides the action on that row.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `bulkActions`  | `{ label, icon, hidden, confirm, input, run(page, names, values) }`                                      | Actions on the selected rows, after the built-in ones. `names` are the selected rows' names.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `columns`      | Keyed by fieldname: `{ format(value, row), badge, icon, tooltip, render(h, { row, value }), component }` | How a shown column's cells draw. `format` returns the text. `badge` draws the text in a badge of a colour (`gray`, `blue`, `green`, `orange`, `red`): a map `{ <value>: colour }` or `(value, row) => colour`. `icon` puts an icon before the text: a `lucide-*` class or one of CRM's own icons (`crm-priority-low`, `crm-priority-medium`, `crm-priority-high`, `crm-task-backlog`, `crm-task-todo`, `crm-task-in-progress`, `crm-task-done`, `crm-task-canceled`), as one name, a map `{ <value>: name }` or `(value, row) => name`. `tooltip` is the text shown on hover, set the same three ways. The checker warns about a map key that is not an option of the column's Select field (`unknown_option`). `render` draws the cell with Vue's `h`. `component` (props `row`, `value`, `column`) works in CRM's own files only, which import it. A column never adds, hides or moves columns: the view settings do that. The phone list shows `format`'s text, and the status badge shows the status column's `icon`. |
+| `switches`     | `{ label, icon, filters, default }`                                                                      | A switch in the list's `⋯` menu (a phone's `⋯` sheet). While it is on, its `filters` (a filter dict on the doctype's fields, such as `{ converted: 0 }`) go to the server with the user's filters, for the list, kanban, count, Breakdown and export. They show no chip and are never saved in a view or put in the URL; a user's own filter on the same field wins. `default` is its state until the user flips it; each user's choice is kept in their Frappe user settings for the doctype (key `crm_list_switches`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `emptyState`   | `{ title, description, docsLink, icon }`                                                                 | The empty list's text, a Documentation button, and its icon (a `lucide-*` name; a component in CRM's own files). Without it the page shows "No <doctype> yet" and the doctype's description.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `create`       | `(page, values) => …`, or `{ component, props }` in CRM's own files                                      | Replaces Quick Entry for the Create button, the empty state, the kanban `+` and the New of a record's `linkedList` tab that lists this doctype. `values` holds the defaults, such as the kanban column's value or the linked tab's link. The linked tab reloads its list when the function's promise resolves, or when the dialog closes. A component gets `v-model` (open) and `defaults`. The command palette's Create Lead and Create Deal open the list page, then its `create`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `fetch`        | Fieldnames                                                                                               | Fields every row (and kanban card) loads besides its columns, for `row.<field>` reads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `onOpen(page)` | Handler                                                                                                  | Runs once when the page opens, before the list first loads; load data into `page.state` here.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 `run` is a function, or a whitelisted method path. A path is called with `{ doctype }` (`header`), `{ doctype, name }` (`rowActions`) or `{ doctype, names }` (`bulkActions`), plus the `input` values, and then the list reloads. With `confirm`, the user confirms first; with `input` (a list of fields), a dialog asks for the values first.
 
@@ -184,7 +227,11 @@ A link to the list page may bring filters of its own in the URL: Home's Brief re
 ```js
 export default {
   header: {
-    import_leads: { label: __('Import'), icon: 'lucide-upload', run: (page) => page.openUrl('/app/data-import/new') },
+    import_leads: {
+      label: __('Import'),
+      icon: 'lucide-upload',
+      run: (page) => page.openUrl('/app/data-import/new'),
+    },
   },
   rowActions: {
     open_website: {
@@ -195,21 +242,43 @@ export default {
     },
   },
   bulkActions: {
-    enrich: { label: __('Enrich'), confirm: __('Enrich the selected organizations?'), run: 'my_app.api.enrich' },
+    enrich: {
+      label: __('Enrich'),
+      confirm: __('Enrich the selected organizations?'),
+      run: 'my_app.api.enrich',
+    },
   },
   columns: {
     website: { format: (value) => (value ? new URL(value).host : '') },
     status: { badge: { Open: 'blue', Won: 'green', Lost: 'red' } },
   },
   switches: {
-    hide_closed: { label: __('Hide closed'), icon: 'lucide-eye-off', filters: { status: ['not in', ['Won', 'Lost']] }, default: true },
+    hide_closed: {
+      label: __('Hide closed'),
+      icon: 'lucide-eye-off',
+      filters: { status: ['not in', ['Won', 'Lost']] },
+      default: true,
+    },
   },
   fetch: ['website'],
   create: async (page, values) => {
-    const fields = [{ fieldname: 'organization_name', fieldtype: 'Data', label: __('Name'), reqd: 1 }]
-    const doc = await page.dialog.form({ title: __('New organization'), fields, defaults: values })
+    const fields = [
+      {
+        fieldname: 'organization_name',
+        fieldtype: 'Data',
+        label: __('Name'),
+        reqd: 1,
+      },
+    ]
+    const doc = await page.dialog.form({
+      title: __('New organization'),
+      fields,
+      defaults: values,
+    })
     if (!doc) return
-    await page.call('frappe.client.insert', { doc: { doctype: 'CRM Organization', ...doc } })
+    await page.call('frappe.client.insert', {
+      doc: { doctype: 'CRM Organization', ...doc },
+    })
     page.reload()
   },
 }
@@ -221,17 +290,19 @@ A card dropped on another kanban column runs as the record page's status picker 
 
 A doctype's kanban cards run `frontend/src/doctypes/<dt_slug>/kanban.js` (or `kanban.ts`), then its `CRM Form Script` rows with `view` = `Kanban`. A Kanban row must be a page script: saving a class or `setupList` there fails. The board's New, header and bulk actions, and `fetch`, come from the List page script; a List script's `columns` never change a card.
 
-| Key | Item | What it does |
-| --- | --- | --- |
-| `columns` | Keyed by fieldname: `{ format(value, row), badge, icon, render(h, { row, value }), component }` | How a card field draws, as the List page's `columns` draw a cell. |
-| `counts` | `'emails'`, `'comments'`, `'notes'`, `'tasks'` | The activity counts at the foot of a card, in this order. Without it, a card counts its emails (for a doctype that takes email) and its comments. |
-| `cardActions` | `'note'`, `'task'`, `'call'` | What a card's `+` adds, in this order: a note, a task, or a call (with calling on and a phone number on the card). Without it, a card has no `+`. |
+| Key           | Item                                                                                                     | What it does                                                                                                                                                                                 |
+| ------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `columns`     | Keyed by fieldname: `{ format(value, row), badge, icon, tooltip, render(h, { row, value }), component }` | How a card field draws, as the List page's `columns` draw a cell.                                                                                                                            |
+| `counts`      | `'emails'`, `'comments'`, `'notes'`, `'tasks'`                                                           | The activity counts at the foot of a card, in this order. Without it, a card counts its emails (for a doctype that takes email) and its comments.                                            |
+| `cardActions` | `'note'`, `'task'`, `'call'`                                                                             | What a card's `+` adds, in this order: a note, a task, or a call (with calling on and a phone number on the card). Without it, a card has no `+`. With `counts: []` too, a card has no foot. |
 
 A Kanban script has no handlers and no `page`: its functions get only `(value, row)`. A card's `row` has the list's default fields, the List page script's `fetch`, the title field, the card fields and the counts (`_email_count`, `_comment_count`, `_task_count`, `_note_count`). A card shows the record page's status dot, except on a board split by that status; there each column's dot takes the status's colour until the user picks one.
 
 ```js
 export default {
-  columns: { website: { format: (value) => (value ? new URL(value).host : '') } },
+  columns: {
+    website: { format: (value) => (value ? new URL(value).host : '') },
+  },
   counts: ['emails', 'comments', 'notes', 'tasks'],
   cardActions: ['note', 'task', 'call'],
 }
@@ -239,54 +310,54 @@ export default {
 
 ## Old names and old scripts
 
-| Old | New | What happens |
-| --- | --- | --- |
-| CRM's own `record.js` classes (`class CRMLead extends SalesRecord`, …) | `export default { … }` page scripts | CRM's files moved; `salesRecord.js` is a module the Lead and Deal files spread. A site's class or `setupForm` row still runs, after the bundled file, and logs a deprecation warning once per script. Its items and the bundled items show together. |
-| `this.actions` | `this.header` | Works, and logs a deprecation warning once per script. Its items show after the `header` items. It is a list of its own, which every controller of the page shares, as on v16: assigning it cannot remove the bundled header items, such as a lead's Convert to deal. |
-| `frontend/src/doctypes/<dt_slug>/form.js` | `record.js` | Renamed; the `CRM Form Script.view` value `Form` stays. |
-| `setupForm` returning `actions`, `statuses` | A class with `header`, `statuses` | Still runs on the generic record page, once each time the record opens, after the record loads. A class's `statuses` win over it. |
-| A class list script (`class <Doctype> { onRender() { this.columns = … } }`, with `header`, `columns`, `rowActions` (`condition`, `onClick`), `bulkActions` (`onClick`), `create`, `switches`, `emptyState`) | A List page script: `export default { … }` (see [List page](#list-page)) | Still runs on the generic list page, before the page scripts, and logs a deprecation warning once per script (not for CRM's own files or another app's standard rows). Its items and a page script's items show together. |
-| `setupList` returning `actions`, `bulk_actions` | A List page script's `header`, `bulkActions` | Still runs on the generic list page, and logs a deprecation warning once per script. It may return `bulkActions` too. |
-| A class `kanban.js` with `columns`, `counts`, `activityTabs` | A Kanban page script with `columns`, `counts`, `cardActions` | A bundled class file still runs; its `activityTabs` (`calls`, `tasks`, `notes`) picks the card's `+` actions when no page script sets `cardActions`. A `CRM Form Script` row with `view` = `Kanban` must be a page script. |
-| `setupForm`'s `updateField(name, value)` | `updateField({ name: value })` | `updateField(name, value)` and `updateField([names])`, which clears each field, work as on the v16 Lead and Deal pages. `updateField({ name: value })` sets several fields. Each saves the record. After the save, the timeline and linked records reload. When the save fails, the fields get their old values back. A read-only field is not saved. A third argument is ignored, as on v16. |
-| The Lead and Deal pages' `data` tab | `details` | Lead and Deal open on the generic record page, whose Details tab is `details`. A link to `#data` opens Details. A script that names `data` in `tabs` or `tabOrder` names no tab. |
-| A class script's own `h`, `isPhone` or `crm` | The helpers of the same names | A script that declares one of these names with `const`, `let` or `class` keeps its own, and does not get that helper as a name. `this.h`, `this.isPhone` and `this.crm` still work. v16 did not give these helpers. |
+| Old                                                                                                                                                                                                         | New                                                                      | What happens                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CRM's own `record.js` classes (`class CRMLead extends SalesRecord`, …)                                                                                                                                      | `export default { … }` page scripts                                      | CRM's files moved; `salesRecord.js` is a module the Lead and Deal files spread. A site's class or `setupForm` row still runs, after the bundled file, and logs a deprecation warning once per script. Its items and the bundled items show together.                                                                                                                                          |
+| `this.actions`                                                                                                                                                                                              | `this.header`                                                            | Works, and logs a deprecation warning once per script. Its items show after the `header` items. It is a list of its own, which every controller of the page shares, as on v16: assigning it cannot remove the bundled header items, such as a lead's Convert to deal.                                                                                                                         |
+| `frontend/src/doctypes/<dt_slug>/form.js`                                                                                                                                                                   | `record.js`                                                              | Renamed; the `CRM Form Script.view` value `Form` stays.                                                                                                                                                                                                                                                                                                                                       |
+| `setupForm` returning `actions`, `statuses`                                                                                                                                                                 | A class with `header`, `statuses`                                        | Still runs on the generic record page, once each time the record opens, after the record loads. A class's `statuses` win over it.                                                                                                                                                                                                                                                             |
+| A class list script (`class <Doctype> { onRender() { this.columns = … } }`, with `header`, `columns`, `rowActions` (`condition`, `onClick`), `bulkActions` (`onClick`), `create`, `switches`, `emptyState`) | A List page script: `export default { … }` (see [List page](#list-page)) | Still runs on the generic list page, before the page scripts, and logs a deprecation warning once per script (not for CRM's own files or another app's standard rows). Its items and a page script's items show together.                                                                                                                                                                     |
+| `setupList` returning `actions`, `bulk_actions`                                                                                                                                                             | A List page script's `header`, `bulkActions`                             | Still runs on the generic list page, and logs a deprecation warning once per script. It may return `bulkActions` too.                                                                                                                                                                                                                                                                         |
+| A class `kanban.js` with `columns`, `counts`, `activityTabs`                                                                                                                                                | A Kanban page script with `columns`, `counts`, `cardActions`             | A bundled class file still runs; its `activityTabs` (`calls`, `tasks`, `notes`) picks the card's `+` actions when no page script sets `cardActions`. A `CRM Form Script` row with `view` = `Kanban` must be a page script.                                                                                                                                                                    |
+| `setupForm`'s `updateField(name, value)`                                                                                                                                                                    | `updateField({ name: value })`                                           | `updateField(name, value)` and `updateField([names])`, which clears each field, work as on the v16 Lead and Deal pages. `updateField({ name: value })` sets several fields. Each saves the record. After the save, the timeline and linked records reload. When the save fails, the fields get their old values back. A read-only field is not saved. A third argument is ignored, as on v16. |
+| The Lead and Deal pages' `data` tab                                                                                                                                                                         | `details`                                                                | Lead and Deal open on the generic record page, whose Details tab is `details`. A link to `#data` opens Details. A script that names `data` in `tabs` or `tabOrder` names no tab.                                                                                                                                                                                                              |
+| A class script's own `h`, `isPhone` or `crm`                                                                                                                                                                | The helpers of the same names                                            | A script that declares one of these names with `const`, `let` or `class` keeps its own, and does not get that helper as a name. `this.h`, `this.isPhone` and `this.crm` still work. v16 did not give these helpers.                                                                                                                                                                           |
 
 ## CRM and desk v2
 
 A later move to desk v2 (`frappe/frontend/SCRIPTING.md` on `desk-v2`) maps one to one:
 
-| CRM | desk v2 |
-| --- | --- |
-| `class <Doctype> { onRender() { … } }` | `export default { onRefresh(page) { … } }` |
-| `this.header = [item]` | `page.header.add(item)`; a `component` item is the same in both |
-| `this.tabs.push(tab)` | `page.tabs.add(tab)`; a patch is `page.tabs.update(name, …)`; `condition: false` is `page.tabs.hide(name)` |
-| `this.tabOrder = names` | `page.tabs.order(names)` |
-| `this.panelSectionOrder = names` | `page.panelSections.order(names)` |
-| `this.panelSections = [section]` | `page.panelSections.add(section)`; a replacement is `page.panelSections.update(name, { component })` |
-| `this.quickActions = [action]` | `page.quickActions.add(action)` |
-| `linkedList: { doctype, fieldname, label, addExisting }` | No equivalent; a tab with its own `component` |
-| `columns: { <fieldname>: { format, render } }` | `page.columns.update(fieldname, …)` |
-| `rowActions: { <name>: { hidden, run } }` | `page.rowActions.add({ when, run })` |
-| `bulkActions: { <name>: { run } }` | `page.bulkActions.add({ run })` |
-| `create: (page, values) => …` | `page.header.update('new', { run })` |
-| `statuses` | No equivalent |
-| `record.js`, `list.js` in `frontend/src/doctypes/<dt_slug>/` | `<app>/<module>/doctype/<dt>/frontend/record.js`, `list.js` |
-| `views.json` `{ "record": "dialog" }` | `pages.json` `{ "record": { "page": "dialog" } }` |
-| `CRM Form Script` row | `Client Script` row with view `Record` or `List Page` |
+| CRM                                                          | desk v2                                                                                                    |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `class <Doctype> { onRender() { … } }`                       | `export default { onRefresh(page) { … } }`                                                                 |
+| `this.header = [item]`                                       | `page.header.add(item)`; a `component` item is the same in both                                            |
+| `this.tabs.push(tab)`                                        | `page.tabs.add(tab)`; a patch is `page.tabs.update(name, …)`; `condition: false` is `page.tabs.hide(name)` |
+| `this.tabOrder = names`                                      | `page.tabs.order(names)`                                                                                   |
+| `this.panelSectionOrder = names`                             | `page.panelSections.order(names)`                                                                          |
+| `this.panelSections = [section]`                             | `page.panelSections.add(section)`; a replacement is `page.panelSections.update(name, { component })`       |
+| `this.quickActions = [action]`                               | `page.quickActions.add(action)`                                                                            |
+| `linkedList: { doctype, fieldname, label, addExisting }`     | No equivalent; a tab with its own `component`                                                              |
+| `columns: { <fieldname>: { format, render } }`               | `page.columns.update(fieldname, …)`                                                                        |
+| `rowActions: { <name>: { hidden, run } }`                    | `page.rowActions.add({ when, run })`                                                                       |
+| `bulkActions: { <name>: { run } }`                           | `page.bulkActions.add({ run })`                                                                            |
+| `create: (page, values) => …`                                | `page.header.update('new', { run })`                                                                       |
+| `statuses`                                                   | No equivalent                                                                                              |
+| `record.js`, `list.js` in `frontend/src/doctypes/<dt_slug>/` | `<app>/<module>/doctype/<dt>/frontend/record.js`, `list.js`                                                |
+| `views.json` `{ "record": "dialog" }`                        | `pages.json` `{ "record": { "page": "dialog" } }`                                                          |
+| `CRM Form Script` row                                        | `Client Script` row with view `Record` or `List Page`                                                      |
 
 ## Backend list hooks
 
 Optional methods on a DocType controller, never whitelisted. `crm/api/list_hooks.py` calls them for `get_list_view`, `get_kanban_view` and the deprecated `crm.api.doc.get_data`. Another app adds them with `extend_doctype_class`. The rules for CRM's API are in [crm/api/CONVENTIONS.md](../../../crm/api/CONVENTIONS.md).
 
-| Hook | Kind | Returns | Where it runs | Notes |
-| --- | --- | --- | --- | --- |
-| `get_list(query)` | static | `None` (keep the query), or a QueryBuilder query | Every list read of the doctype: list and group by rows, kanban cards, saved card order, the total and per-column counts, and Link column values read from the doctype's own records | Frappe's REST v2 contract. The hook gets the permission-checked query. Add only `where` conditions: no new selected fields, no joins that duplicate rows, no side effects. A query built from scratch skips the permission checks. Any other return throws. Errors come back as `Error in <DocType>.get_list: …`. Frappe v16 and later, not on virtual doctypes |
-| `get_additional_list_data(records)` | static | `{name: {key: value}}` | List and group by rows, after `parse_list_data`; kanban cards, after the activity counts. One call per view | CRM always fetches `name`. Each entry merges into its row by name; names not on the page are ignored. A key the row already has (a field, `name` or an `_…_count` key) throws. It cannot drop, reorder or rename rows. Return `{}` to add nothing; any other value that is not a dict throws. Errors come back as `Error in <DocType>.get_additional_list_data: …` |
-| `parse_list_data(records)` | static | The records | List and group by rows | Deprecated: use `get_additional_list_data`. Kept for CRM Call Log |
-| `default_list_data()` | static | `{"columns": [...], "rows": [...]}` | List columns and fields when the client and the user's standard view send none | Columns are dicts with `key`, `label`, `type` and `width` |
-| `default_kanban_settings()` | static | `{"column_field", "title_field", "kanban_fields"}` | Kanban defaults when the view sets none | `kanban_fields` is a JSON list string |
-| `get_non_filterable_fields()` | static | Fieldnames | The filter picker leaves these out | CRM Lead uses it for `converted` |
+| Hook                                | Kind   | Returns                                            | Where it runs                                                                                                                                                                       | Notes                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------- | ------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `get_list(query)`                   | static | `None` (keep the query), or a QueryBuilder query   | Every list read of the doctype: list and group by rows, kanban cards, saved card order, the total and per-column counts, and Link column values read from the doctype's own records | Frappe's REST v2 contract. The hook gets the permission-checked query. Add only `where` conditions: no new selected fields, no joins that duplicate rows, no side effects. A query built from scratch skips the permission checks. Any other return throws. Errors come back as `Error in <DocType>.get_list: …`. Frappe v16 and later, not on virtual doctypes    |
+| `get_additional_list_data(records)` | static | `{name: {key: value}}`                             | List and group by rows, after `parse_list_data`; kanban cards, after the activity counts. One call per view                                                                         | CRM always fetches `name`. Each entry merges into its row by name; names not on the page are ignored. A key the row already has (a field, `name` or an `_…_count` key) throws. It cannot drop, reorder or rename rows. Return `{}` to add nothing; any other value that is not a dict throws. Errors come back as `Error in <DocType>.get_additional_list_data: …` |
+| `parse_list_data(records)`          | static | The records                                        | List and group by rows                                                                                                                                                              | Deprecated: use `get_additional_list_data`. Kept for CRM Call Log                                                                                                                                                                                                                                                                                                  |
+| `default_list_data()`               | static | `{"columns": [...], "rows": [...]}`                | List columns and fields when the client and the user's standard view send none                                                                                                      | Columns are dicts with `key`, `label`, `type` and `width`                                                                                                                                                                                                                                                                                                          |
+| `default_kanban_settings()`         | static | `{"column_field", "title_field", "kanban_fields"}` | Kanban defaults when the view sets none                                                                                                                                             | `kanban_fields` is a JSON list string                                                                                                                                                                                                                                                                                                                              |
+| `get_non_filterable_fields()`       | static | Fieldnames                                         | The filter picker leaves these out                                                                                                                                                  | CRM Lead uses it for `converted`                                                                                                                                                                                                                                                                                                                                   |
 
 ```python
 class Project(Document):

@@ -337,7 +337,8 @@
 			"properties": {
 				"format": { "type": "function", "perRow": true, "args": ["value", "row"], "note": "the cell's text" },
 				"badge": { "type": ["object", "function"], "perRow": true, "args": ["value", "row"], "note": "{value: color}, or a function that returns a color" },
-				"icon": { "type": ["string", "object", "function"], "perRow": true, "args": ["value", "row"], "note": "a lucide icon class before the text: one class, {value: class}, or a function that returns one" },
+				"icon": { "type": ["string", "object", "function"], "perRow": true, "args": ["value", "row"], "note": "an icon before the text, a lucide-* class or one of CRM's own crm-* icons: one name, {value: name}, or a function that returns one" },
+				"tooltip": { "type": ["string", "object", "function"], "perRow": true, "args": ["value", "row"], "note": "the text shown on hover: one text, {value: text}, or a function that returns one" },
 				"render": { "type": "function", "render": true, "note": "(h, {row, value})" },
 				"component": { "type": "object", "function": false, "appOnly": true, "note": "CRM's own files only" }
 			},
@@ -414,6 +415,7 @@
 		"checker_unavailable": "error",
 		"not_fetched": "error",
 		"app_only": "error",
-		"full_page_only": "info"
+		"full_page_only": "info",
+		"unknown_option": "warning"
 	}
 }

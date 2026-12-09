@@ -1,6 +1,7 @@
 import { getCell, getTitleKey } from '@/utils/genericList'
 import {
   formatCell,
+  getCellProperty,
   getColumnOverride,
   getRowActionOptions,
 } from '@/utils/pageExtensions'
@@ -73,7 +74,10 @@ export function getPhoneLine(
     .join(' · ')
 }
 
-/** The status badge's label and theme (and `color`, a coloured Link status's), or null for a record with no status. */
+/**
+ * The status badge's label and theme (and `color`, a coloured Link status's,
+ * or `icon`, the list script's), or null for a record with no status.
+ */
 export function getPhoneStatus(
   record,
   column,
@@ -89,9 +93,12 @@ export function getPhoneStatus(
   if (cell.kind === 'statusDot') {
     return { label: String(label), theme: 'gray', color: cell.color }
   }
+  const script = getColumnOverride(scriptColumns, column.key)
+  const icon = script && getCellProperty(script, 'icon', record)
   return {
     label: String(label),
     theme: cell.theme || getStatusTheme(cell.label),
+    ...(icon && { icon }),
   }
 }
 

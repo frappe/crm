@@ -39,6 +39,9 @@
           v-bind="getStatusDotProps(status.color)"
         />
       </template>
+      <template v-else-if="status.icon" #prefix>
+        <Icon :icon="status.icon" class="size-3 shrink-0" />
+      </template>
     </Badge>
     <span v-if="time" class="whitespace-nowrap text-xs text-ink-gray-5">
       {{ time }}
@@ -47,6 +50,7 @@
 </template>
 
 <script setup>
+import Icon from '@/components/Icon.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import { getStatusDotProps } from '@/composables/useRecordStatus'
 import { timestampCell } from '@/composables/useTimelinePreferences'
