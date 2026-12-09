@@ -31,13 +31,23 @@
       :record="skeletonRecord"
     />
     <template v-else>
+      <!-- the list row's values until the record loads; it takes no edits -->
       <FieldLayout
-        v-if="layout.data"
+        v-if="layout.data && rowValues"
+        :tabs="layout.data"
+        :data="rowValues"
+        :doctype="doctype"
+        :context="{}"
+        inert
+      />
+      <FieldLayout
+        v-else-if="hasForm"
         :tabs="layout.data"
         :data="doc"
         :doctype="doctype"
         :docname="docname"
       />
+      <RecordBodySkeleton v-else />
       <ErrorMessage v-if="error" :message="__(error)" />
     </template>
     <!-- a body's one main action is the footer's full-width button -->
@@ -122,12 +132,21 @@
         />
         <div v-else>
           <FieldLayout
-            v-if="layout.data"
+            v-if="layout.data && rowValues"
+            :tabs="layout.data"
+            :data="rowValues"
+            :doctype="doctype"
+            :context="{}"
+            inert
+          />
+          <FieldLayout
+            v-else-if="hasForm"
             :tabs="layout.data"
             :data="doc"
             :doctype="doctype"
             :docname="docname"
           />
+          <RecordBodySkeleton v-else />
           <ErrorMessage v-if="error" class="mt-4" :message="__(error)" />
         </div>
       </div>
@@ -171,6 +190,7 @@
 
 <script setup>
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
+import RecordBodySkeleton from '@/components/GenericRecord/RecordBodySkeleton.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import FormSheet from '@/components/FormSheet.vue'
 import { fieldsToFill, getSelectDefaults } from '@/utils/fieldTransforms'
@@ -190,6 +210,7 @@ import {
 import { getRecordFileBody } from '@/data/script'
 import { useRecordBodyData } from '@/data/recordBodyData'
 import { getQuickEntryLayout } from '@/data/quickEntryLayout'
+import { getMeta } from '@/stores/meta'
 import {
   getBodyButtons,
   getDialogContent,
@@ -221,6 +242,8 @@ const props = defineProps({
   defaults: { type: Object, default: () => ({}) },
   /** The record's address holds the dialog open; its host closes it by leaving that address. */
   routed: { type: Boolean, default: false },
+  /** The page was loaded at the record's address: the page under it draws its own skeleton. */
+  pageLoad: { type: Boolean, default: false },
 })
 
 const show = defineModel({ type: Boolean })
@@ -257,6 +280,7 @@ const title = computed(() => __(props.doctypeTitle || props.doctype))
 const noun = computed(() => title.value.toLowerCase())
 
 const layout = getQuickEntryLayout(props.doctype)
+const { doctypeMeta } = getMeta(props.doctype)
 
 const error = ref(null)
 // a record's dialog is Edit while its record loads
@@ -323,22 +347,31 @@ const keepsPhoneMain = computed(() =>
   }),
 )
 // The dialog shows once its first frame can have its final shape: the record
-// (else, for a body, the list row it was opened from), a form's Quick Entry layout, and,
+// (else the list row it was opened from), a form's Quick Entry layout and meta, and,
 // for a doctype with no skeleton of its own, its record.js, which says whether
 // a body or the form draws. On a page load the page under it draws its own
 // skeleton meanwhile; opened from another page, it shows after HOLD_MS at
 // most, so a click is never left without a skeleton.
 const HOLD_MS = 300
-const isPageLoad = !window.history.state?.back
 const isReady = computed(() => {
   if (editMode.value && !isRecordLoaded.value && !bodyData.row) return false
-  // a list row has no say in a form: the form draws the record's values
   if (content.value === 'form')
-    return Boolean(layout.data) && (!editMode.value || isRecordLoaded.value)
+    return Boolean(layout.data && doctypeMeta.value)
   return skeleton.isOwn || fileBody.value !== undefined
 })
+// the record's form, once its layout and the record are in; until then a
+// skeleton, if the dialog had to show first
+const hasForm = computed(
+  () => Boolean(layout.data) && (!editMode.value || isRecordLoaded.value),
+)
+// a form opened from a list row draws the row's values until the record loads
+const rowValues = computed(() =>
+  editMode.value && !isRecordLoaded.value && bodyData.row
+    ? { ...bodyData.row }
+    : null,
+)
 const isHeld = ref(!isReady.value)
-if (isHeld.value && !isPageLoad) {
+if (isHeld.value && !props.pageLoad) {
   setTimeout(() => (isHeld.value = false), HOLD_MS)
 }
 watch(isReady, (ready) => ready && (isHeld.value = false))

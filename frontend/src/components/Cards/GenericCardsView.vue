@@ -158,12 +158,12 @@ function openContextMenu(event) {
   const name = event.target.closest?.('[data-row-name]')?.dataset.rowName
   if (!name || keepsBrowserMenu(event)) return
   event.preventDefault()
-  const row = props.rows.find((r) => r.name === name)
+  const row = props.rows.find((r) => String(r.name) === name)
   if (!row) return
   contextMenu.value = {
-    name,
+    name: row.name,
     at: { x: event.clientX, y: event.clientY },
-    options: isSelectionMenu(name, selection.value)
+    options: isSelectionMenu(row.name, selection.value)
       ? getSelectionMenu()
       : grid.value.getMenu(row),
   }

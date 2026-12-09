@@ -16,9 +16,11 @@ import { shallowRef, watch } from 'vue'
 import { START_LOCATION } from 'vue-router'
 
 /**
- * The record open in the dialog: `{ doctype, name, path, under }`. `path` is
- * the URL that holds it open; `under` is the list under a record address, and
- * null for a hash, whose route is the page under it.
+ * The record open in the dialog: `{ doctype, name, path, under, pageLoad }`.
+ * `path` is the URL that holds it open; `under` is the list under a record
+ * address, and null for a hash, whose route is the page under it. `pageLoad`:
+ * the page was loaded at that URL, so the page under it shows its own
+ * skeleton while the dialog waits for its record.
  */
 export const recordDialog = shallowRef(null)
 
@@ -27,6 +29,7 @@ export const recordDialogWrite = shallowRef(null)
 
 // a direct load shows the list first; the record's address comes after it
 let pendingPath = null
+let isLoadingPath = false
 
 /** The dialog record a route opens, as `{ doctype, name }`, or null. */
 export function getDialogRecord(route) {
@@ -96,20 +99,23 @@ export function afterRecordDialogNavigation(router, to, from, failure) {
   if (pendingPath) {
     const path = pendingPath
     pendingPath = null
+    isLoadingPath = true
     return void router.push(path)
   }
+  const pageLoad = isLoadingPath || from === START_LOCATION
+  isLoadingPath = false
   const record = getDialogRecord(to)
   if (record) {
     const under = getDialogRecord(from)
       ? recordDialog.value?.under ||
         router.resolve(getDoctypeRoute(record.doctype))
       : withoutDialogHash(router, from)
-    recordDialog.value = { ...record, path: to.fullPath, under }
+    recordDialog.value = { ...record, path: to.fullPath, under, pageLoad }
     return
   }
   const hashed = parseRecordDialogHash(to.hash)
   recordDialog.value = hashed
-    ? { ...hashed, path: to.fullPath, under: null }
+    ? { ...hashed, path: to.fullPath, under: null, pageLoad }
     : null
 }
 
