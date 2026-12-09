@@ -6,6 +6,7 @@ import { spriteIcon } from '@/utils/spriteIcon'
 import { markRaw, toRaw } from 'vue'
 
 export const ROW_ACTIONS_FIELD = '_row_actions'
+export const FILLER_FIELD = '_filler'
 
 /** A component kept out of Vue's reactivity, as a script's settings are reactive. */
 export function rawComponent(component) {
@@ -261,21 +262,38 @@ export function splitHeaderItems(items = []) {
   return { components, primary, buttons }
 }
 
-// the ⋯ button and the gap before it; the column also takes the row's free
-// width, so ⋯ ends on the row's right lane and no blank column follows it
+// the ⋯ button and the gap before it
 export const ROW_ACTIONS_COLUMN = {
   fieldname: ROW_ACTIONS_FIELD,
   label: '',
-  width: 'minmax(2.25rem, 1fr)',
+  width: '2.5rem',
   align: 'right',
   sortable: false,
   resizable: false,
 }
 
-/** The shared List's columns, with the row actions column last when there are any. */
+// a blank column that takes the row's free width, so ⋯ ends on the right lane;
+// the List's own filler would come after ⋯
+export const FILLER_COLUMN = {
+  fieldname: FILLER_FIELD,
+  label: '',
+  width: 'minmax(0, 1fr)',
+  sortable: false,
+  resizable: false,
+}
+
+/**
+ * The shared List's columns, with the row actions column last when there are
+ * any, after a filler when no column takes the free width (the List gives a
+ * column with no width an fr track).
+ */
 export function addRowActionsColumn(columns, rowActions = []) {
   if (!rowActions.length) return columns
-  return [...columns, ROW_ACTIONS_COLUMN]
+  const takesFreeWidth = columns.some(
+    (c) => !c.width || String(c.width).includes('fr'),
+  )
+  if (takesFreeWidth) return [...columns, ROW_ACTIONS_COLUMN]
+  return [...columns, FILLER_COLUMN, ROW_ACTIONS_COLUMN]
 }
 
 /** A row's actions as Dropdown options; an action whose condition throws is hidden. */

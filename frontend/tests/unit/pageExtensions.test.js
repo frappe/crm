@@ -1,5 +1,6 @@
 import { isReactive } from 'vue'
 import {
+  FILLER_FIELD,
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
   addScriptQuickActions,
@@ -212,10 +213,40 @@ describe('list cells and row actions', () => {
     expect(addRowActionsColumn(columns, [])).toBe(columns)
     const actions = addRowActionsColumn(columns, [{ label: 'Copy' }]).at(-1)
     expect(actions.fieldname).toBe(ROW_ACTIONS_FIELD)
-    // no sort or resize on ⋯; it takes the row's free width (an fr track, so
-    // the List adds no blank column after it) and ⋯ ends on the right lane
+    // no sort or resize on ⋯, and a fixed track: it never takes free width
     expect(actions).toMatchObject({ sortable: false, resizable: false })
-    expect(actions.width).toBe('minmax(2.25rem, 1fr)')
+    expect(actions.width).toBe('2.5rem')
+  })
+
+  it('puts a blank filler before ⋯ only when no column takes free width', () => {
+    const copy = [{ label: 'Copy' }]
+    const fixed = [
+      { fieldname: 'a', width: '10rem' },
+      { fieldname: 'b', width: '120px' },
+    ]
+    const fieldnames = (columns) => columns.map((c) => c.fieldname)
+    expect(fieldnames(addRowActionsColumn(fixed, copy))).toEqual([
+      'a',
+      'b',
+      FILLER_FIELD,
+      ROW_ACTIONS_FIELD,
+    ])
+    const filler = addRowActionsColumn(fixed, copy).at(-2)
+    expect(filler).toMatchObject({
+      label: '',
+      sortable: false,
+      resizable: false,
+    })
+    expect(filler.width).toContain('1fr')
+    // a reset column (no width) or an fr width already takes the free width
+    for (const free of [{ fieldname: 'c' }, { fieldname: 'c', width: '2fr' }]) {
+      expect(fieldnames(addRowActionsColumn([...fixed, free], copy))).toEqual([
+        'a',
+        'b',
+        'c',
+        ROW_ACTIONS_FIELD,
+      ])
+    }
   })
 
   it('shows a row action when its condition holds, hides it when it throws', () => {

@@ -35,7 +35,11 @@
       @column-reset="({ fieldname }) => setColumnWidth(fieldname, undefined)"
     >
       <template #cell="{ row, column }">
-        <div class="contents" v-bind="cellAttrs(row, column)">
+        <div
+          v-if="column.fieldname !== FILLER_FIELD"
+          class="contents"
+          v-bind="cellAttrs(row, column)"
+        >
           <ScriptCell
             v-if="isScripted(column)"
             :column="column"
@@ -72,7 +76,11 @@
       @column-reset="({ fieldname }) => setColumnWidth(fieldname, undefined)"
     >
       <template #cell="{ row, column }">
-        <div class="contents" v-bind="cellAttrs(row, column)">
+        <div
+          v-if="column.fieldname !== FILLER_FIELD"
+          class="contents"
+          v-bind="cellAttrs(row, column)"
+        >
           <ScriptCell
             v-if="isScripted(column)"
             :column="column"
@@ -193,6 +201,7 @@ import {
   toggleName,
 } from '@/utils/genericListKeys'
 import {
+  FILLER_FIELD,
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
   getCellActionField,
@@ -499,9 +508,10 @@ defineExpose({
 }
 
 /* The row actions cell stays on the page's right lane (the list's gutter), where
-   the toolbar's ⋯ sits, at rest and scrolled. While columns pass under it, a
-   line marks its edge, as the sticky header's border does, and its background
-   also covers the gutter to its right, so no column shows past it. */
+   the toolbar's ⋯ sits, at rest and scrolled. The free width is in a blank
+   column before it. While columns pass under it, a line marks its edge, and
+   its background covers them and the gutter to its right, but not the row
+   divider (or the header border) on its edge pixel. */
 .generic-list {
   --row-actions-gutter: 1.25rem;
   --row-actions-background: var(--surface-base);
@@ -510,6 +520,7 @@ defineExpose({
 .generic-list :deep([data-slot='list-cell']:has(> [data-row-actions])),
 .generic-list[data-row-actions-column]
   :deep([data-slot='list-header'] > :nth-last-child(2)) {
+  --row-actions-anchor: bottom;
   position: sticky;
   right: var(--row-actions-gutter);
   z-index: 1;
@@ -517,7 +528,11 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  background-color: var(--row-actions-background);
+}
+
+.generic-list[data-row-actions-column]
+  :deep([data-slot='list-header'] > :nth-last-child(2)) {
+  --row-actions-anchor: top;
 }
 
 .generic-list
@@ -540,6 +555,11 @@ defineExpose({
   :deep([data-slot='list-cell']:has(> [data-row-actions])),
 .generic-list[data-pinned-stuck]
   :deep([data-slot='list-header'] > :nth-last-child(2)) {
+  background: linear-gradient(
+      var(--row-actions-background),
+      var(--row-actions-background)
+    )
+    0 var(--row-actions-anchor) / 100% calc(100% - 1px) no-repeat;
   box-shadow:
     inset 1px 0 0 var(--outline-gray-1),
     var(--row-actions-gutter) 0 0 var(--row-actions-background);
