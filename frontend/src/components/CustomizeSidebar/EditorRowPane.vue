@@ -64,6 +64,9 @@
             :placeholder="__('Default icon')"
             @update:model-value="(icon) => update({ icon: icon || '' })"
           />
+          <p v-if="isSection" class="text-p-sm text-ink-gray-5">
+            {{ __('Shown when the sidebar is collapsed.') }}
+          </p>
         </div>
         <Select
           v-if="!isSection"
