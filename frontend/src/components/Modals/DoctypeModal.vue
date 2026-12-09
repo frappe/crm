@@ -12,6 +12,7 @@
     :closeOnBack="!routed"
     :submitLabel="editMode ? __('Update') : __('Create')"
     :loading="editMode ? document.save.loading : _create.loading"
+    :disabled="isPending"
     :cancel="editing ? cancelEdit : null"
     @submit="submit"
   >
@@ -31,21 +32,16 @@
       :record="skeletonRecord"
     />
     <template v-else>
-      <!-- the list row's values until the record loads; it takes no edits -->
+      <!-- the list row's values until the record loads; they take no edits -->
       <FieldLayout
-        v-if="layout.data && rowValues"
-        :tabs="layout.data"
-        :data="rowValues"
-        :doctype="doctype"
-        :context="{}"
-        inert
-      />
-      <FieldLayout
-        v-else-if="hasForm"
+        v-if="hasForm"
         :tabs="layout.data"
         :data="doc"
+        :placeholder="rowValues"
         :doctype="doctype"
         :docname="docname"
+        :inert="isPending"
+        :class="{ 'record-pending': isPending }"
       />
       <RecordBodySkeleton v-else />
       <ErrorMessage v-if="error" :message="__(error)" />
@@ -132,19 +128,14 @@
         />
         <div v-else>
           <FieldLayout
-            v-if="layout.data && rowValues"
-            :tabs="layout.data"
-            :data="rowValues"
-            :doctype="doctype"
-            :context="{}"
-            inert
-          />
-          <FieldLayout
-            v-else-if="hasForm"
+            v-if="hasForm"
             :tabs="layout.data"
             :data="doc"
+            :placeholder="rowValues"
             :doctype="doctype"
             :docname="docname"
+            :inert="isPending"
+            :class="{ 'record-pending': isPending }"
           />
           <RecordBodySkeleton v-else />
           <ErrorMessage v-if="error" class="mt-4" :message="__(error)" />
@@ -165,7 +156,7 @@
             variant="ghost"
             :label="item.label"
             :iconRight="item.icon"
-            :disabled="Boolean(item.disabled)"
+            :disabled="Boolean(item.disabled) || isPending"
             @click="item.onClick(closeNow)"
           />
         </template>
@@ -181,6 +172,7 @@
           variant="solid"
           :label="editMode ? __('Update') : __('Create')"
           :loading="editMode ? document.save.loading : _create.loading"
+          :disabled="isPending"
           @click="submit"
         />
       </div>
@@ -197,6 +189,7 @@ import { fieldsToFill, getSelectDefaults } from '@/utils/fieldTransforms'
 import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
 import { useRecordActions } from '@/composables/recordActions'
+import { useTabTitle } from '@/composables/tabTitle'
 import { isPhone } from '@/composables/phone'
 import { setupCustomizations } from '@/utils'
 import { confirmDiscard } from '@/utils/dialogs'
@@ -210,6 +203,7 @@ import {
 import { getRecordFileBody } from '@/data/script'
 import { useRecordBodyData } from '@/data/recordBodyData'
 import { getQuickEntryLayout } from '@/data/quickEntryLayout'
+import { isFormKitReady } from '@/fieldKit/phone'
 import { getMeta } from '@/stores/meta'
 import {
   getBodyButtons,
@@ -292,6 +286,12 @@ const heading = computed(() => {
     ? __('Edit {0}', [title.value])
     : __('Create {0}', [title.value])
 })
+// the record's title field, as the list row showed it until the record loads
+const recordTitle = computed(() => {
+  const field = doctypeMeta.value?.title_field
+  const values = rowValues.value || doc.value
+  return (field && values[field]) || heading.value
+})
 const subtitle = computed(() =>
   showBody.value ? bodyHeader.value.subtitle || '' : '',
 )
@@ -355,19 +355,24 @@ const keepsPhoneMain = computed(() =>
 const HOLD_MS = 300
 const isReady = computed(() => {
   if (editMode.value && !isRecordLoaded.value && !bodyData.row) return false
-  if (content.value === 'form') return Boolean(layout.data && doctypeMeta.value)
+  if (content.value === 'form')
+    return Boolean(layout.data && doctypeMeta.value && isFormKitReady.value)
   return skeleton.isOwn || fileBody.value !== undefined
 })
-// the record's form, once its layout and the record are in; until then a
-// skeleton, if the dialog had to show first
-const hasForm = computed(
-  () => Boolean(layout.data) && (!editMode.value || isRecordLoaded.value),
-)
-// a form opened from a list row draws the row's values until the record loads
+// a form opened from a list row draws the row's values until the record loads;
+// they take no edits, so the fields and Update wait for the record
 const rowValues = computed(() =>
   editMode.value && !isRecordLoaded.value && bodyData.row
     ? { ...bodyData.row }
     : null,
+)
+const isPending = computed(() => editMode.value && !isRecordLoaded.value)
+// the record's form, once its layout and the record (or its row) are in; until
+// then a skeleton, if the dialog had to show first
+const hasForm = computed(
+  () =>
+    Boolean(layout.data && isFormKitReady.value) &&
+    (!isPending.value || Boolean(rowValues.value)),
 )
 const isHeld = ref(!isReady.value)
 if (isHeld.value && !props.pageLoad) {
@@ -483,6 +488,8 @@ if (props.routed) {
   onBeforeUnmount(removeGuard)
   // a record that is gone or not permitted has its toast; its dialog goes
   watch(loadError, (failed) => failed && closeNow())
+  // the browser tab names the record while its address holds it open
+  useTabTitle(recordTitle)
 }
 
 const _create = createResource({
@@ -568,7 +575,7 @@ function afterUpdate() {
 }
 
 async function submit() {
-  if (content.value !== 'form') return
+  if (content.value !== 'form' || isPending.value) return
   // editors save their text on blur, so blur first when saving from the keyboard
   window.document.activeElement?.blur()
   await nextTick()
@@ -615,3 +622,16 @@ watch(
   { immediate: true },
 )
 </script>
+
+<style scoped>
+/* fields that wait for their record dim only when the wait shows, so a quick
+   load does not blink */
+.record-pending {
+  animation: record-pending 150ms ease-out 300ms forwards;
+}
+@keyframes record-pending {
+  to {
+    opacity: 0.6;
+  }
+}
+</style>

@@ -38,6 +38,7 @@ const props = defineProps({
   docname: { type: String, default: '' },
   preview: { type: Boolean, default: false },
   context: { type: Object, default: null },
+  placeholder: { type: Object, default: null },
   flat: { type: Boolean, default: false },
 })
 
