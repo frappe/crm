@@ -9,7 +9,12 @@ ITEM_LABELS = {
 	"bulkActions": "bulk action",
 	"switches": "switch",
 }
-NAME_LISTS = {"fetch": "Loads fields", "counts": "Shows counts", "cardActions": "Card + adds"}
+NAME_LISTS = {
+	"fetch": "Loads fields",
+	"counts": "Shows counts",
+	"cardActions": "Card + adds",
+	"activityTabs": "Always shows tabs",
+}
 HANDLER_LABELS = {"onOpen": "on open", "beforeSave": "before save", "afterSave": "after save"}
 
 

@@ -138,6 +138,11 @@ const {
 
 // a closed sheet's required marks go with it
 watch(show, (open) => open || (document.missingRequired = null))
+// a header action that opens another page, as Open Deal, leaves the dialog
+watch(
+  () => router.currentRoute.value.path,
+  () => (show.value = false),
+)
 
 const doc = computed(() => document.doc || {})
 const headerItems = computed(() => getHeaderItems(document))

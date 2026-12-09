@@ -139,7 +139,7 @@ export function useDocument(
             }
           },
           setValue: {
-            onSuccess: onSaved,
+            onSuccess: () => onSentSaved(documentsCache[doctype][docname]),
             onError: (err) => {
               if (isRecipientChangeRefusal(err)) {
                 resaveWithRecipientConfirmation(err)
@@ -217,14 +217,27 @@ export function useDocument(
     documentsCache[doctype][docname].checkModified = true
   }
 
-  function onSaved() {
+  // `changed`: the fieldnames the save wrote, which afterSave gets; a `quiet`
+  // save, as a Kanban drop's, shows no toast
+  function onSaved(changed, { quiet = false } = {}) {
     updateCachedRows(doctype, documentsCache[doctype][docname].doc)
-    triggerOnSave()
-    toast.success(__('Document updated successfully'))
+    triggerOnSave(changed)
+    if (!quiet) toast.success(__('Document updated successfully'))
     processPendingDeletions()
   }
 
-  async function saveWithModified({ onSuccess, onError } = {}) {
+  // a frappe-ui save or setValue succeeded; its onSuccess runs while it loads
+  function onSentSaved(resource) {
+    const sent = [
+      resource.save,
+      resource.setValue,
+      resource.setValueDebounced,
+    ].find((request) => request.loading)
+    const quiet = sent === resource.save && resource.save.submitOptions?.quiet
+    onSaved(Object.keys(sent?.params?.fieldname || {}), { quiet })
+  }
+
+  async function saveWithModified({ onSuccess, onError, quiet } = {}) {
     const resource = documentsCache[doctype][docname]
     const values = getWritableChanges(
       meta.doctypeMeta.value,
@@ -248,7 +261,7 @@ export function useDocument(
       })
       resource.conflict = null
       await resource.reload()
-      onSaved()
+      onSaved(Object.keys(values), { quiet })
       onSuccess?.(resource.doc)
       return resource.doc
     } catch (err) {
@@ -288,7 +301,7 @@ export function useDocument(
         ...CONFIRM_RECIPIENT_CHANGE,
       })
       await resource.reload()
-      onSaved()
+      onSaved(Object.keys(failed.params.fieldname))
       failed.submitOptions?.onSuccess?.(saved)
     } catch (error) {
       toast.error(
@@ -456,9 +469,9 @@ export function useDocument(
     await trigger(handler)
   }
 
-  async function triggerOnSave() {
+  async function triggerOnSave(changed = []) {
     const handler = async function () {
-      await (this.onSave?.() || this.on_save?.())
+      await (this.onSave?.(changed) || this.on_save?.(changed))
     }
     await trigger(handler)
   }

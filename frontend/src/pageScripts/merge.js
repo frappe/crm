@@ -5,8 +5,8 @@ import { ownItems } from './items'
 const VIEW_STORES = {
   Form: {
     lists: ['actions', 'quickActions', 'tabs', 'panelSections'],
-    names: ['statuses', 'tabOrder', 'panelSectionOrder'],
-    values: [],
+    names: ['statuses', 'activityTabs', 'tabOrder', 'panelSectionOrder'],
+    values: ['timelineRows'],
     fields: true,
   },
   List: {
@@ -27,7 +27,7 @@ const mergers = new WeakMap()
  * context for a view. One merger per page writes every page script's items
  * into the stores the page reads, after the items other scripts put there,
  * and puts them back when a class script replaces a store. A single value
- * (`create`, `counts`) is the last page script's, until a class script sets
+ * (`create`, `timelineRows`) is the last page script's, until a class script sets
  * its own.
  */
 export function addStoreLayer(context, stores, view = 'Form') {

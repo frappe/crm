@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { reactive, ref } from 'vue'
+import { ref } from 'vue'
+import { itemNamed, runRecordScript } from '../fixtures/recordPageScript'
 
 const assignees = { reload: vi.fn() }
 vi.mock('@/data/document', () => ({
   useDocument: () => ({ assignees }),
 }))
-let tasks = []
+// a ref, as the page reads a timeline's tasks reactively
+const tasks = ref([])
 vi.mock('@/data/recordActivities', () => ({
-  getRecordTasks: () => tasks,
+  getRecordTasks: () => tasks.value,
   reloadRecordActivities: vi.fn(),
 }))
 const askLostReason = vi.fn()
@@ -39,10 +41,18 @@ vi.mock('@/stores/statuses', () => ({
 }))
 vi.mock('@/utils', () => ({ openWebsite: vi.fn() }))
 const sections = { reload: vi.fn() }
-vi.mock('frappe-ui', () => ({ getCachedResource: () => sections }))
+vi.mock('frappe-ui', () => ({
+  getCachedResource: () => sections,
+  call: vi.fn(),
+  toast: { error: vi.fn() },
+}))
 vi.mock('@/utils/dialogs', () => ({}))
 vi.mock('@/components/Activities/whatsAppTab', () => ({
-  getWhatsAppTab: () => ({ name: 'WhatsApp' }),
+  getWhatsAppTab: () => ({
+    label: 'WhatsApp',
+    component: {},
+    hidden: (page) => page.isNew,
+  }),
 }))
 vi.mock('@/components/Activities/EventsTab.vue', () => ({
   default: { name: 'Activities/EventsTab.vue' },
@@ -69,126 +79,101 @@ vi.mock('@/components/EnrichFromWebsite.vue', () => ({
   default: { name: 'EnrichFromWebsite.vue' },
 }))
 
-const { CRMLead } = await import('@/doctypes/crm_lead/record.js')
+const { default: lead } = await import('@/doctypes/crm_lead/record.js')
 
-function record(doc = {}, { isPhone = false } = {}) {
-  const controller = new CRMLead()
-  controller.doc = { name: 'LEAD-1', status: 'New', lead_name: 'Priya', ...doc }
-  controller.isPhone = ref(isPhone)
-  return controller
+function open(doc = {}, { isPhone = false } = {}) {
+  return runRecordScript(lead, {
+    doctype: 'CRM Lead',
+    doc: { name: 'LEAD-1', status: 'New', lead_name: 'Priya', ...doc },
+    isPhone,
+  })
 }
 
-function rendered(controller) {
-  // the settings land on the reactive page context, as the script runtime binds them
-  const context = reactive({})
-  for (const name of [
-    'header',
-    'quickActions',
-    'tabs',
-    'tabOrder',
-    'activityTabs',
-    'panelSections',
-    'panelSectionOrder',
-  ]) {
-    Object.defineProperty(controller, name, {
-      get: () => context[name],
-      set: (value) => (context[name] = value),
-    })
-  }
-  controller.onRender()
-  return context
-}
+const shownKeys = (items) =>
+  items.filter((item) => item.condition !== false).map((item) => item.key)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  tasks = []
+  tasks.value = []
 })
 
 describe('CRM Lead record script', () => {
+  it('is a page script with no problem', () => {
+    expect(open().problems).toEqual([])
+  })
+
   it('asks why on a Lost status and keeps the answer for the save', async () => {
-    const controller = record()
+    const record = open()
     askLostReason.mockResolvedValue({ lost_reason: 'Price', lost_notes: '' })
-    controller.value = 'Lost'
-    controller.oldValue = 'New'
-    controller.doc.status = 'Lost'
-    await controller.status()
+    await record.change('status', 'Lost')
 
     expect(askLostReason).toHaveBeenCalled()
-    expect(controller.doc).toMatchObject({
+    expect(record.context.doc).toMatchObject({
       status: 'Lost',
       lost_reason: 'Price',
     })
   })
 
   it('puts the old status back when the reason is cancelled', async () => {
-    const controller = record()
+    const record = open()
     askLostReason.mockResolvedValue(null)
-    controller.value = 'Lost'
-    controller.oldValue = 'New'
-    controller.doc.status = 'Lost'
-    await controller.status()
+    await record.change('status', 'Lost')
 
-    expect(controller.doc.status).toBe('New')
+    expect(record.context.doc.status).toBe('New')
   })
 
   it('asks nothing for another status, or a lead that says why it was lost', async () => {
-    const open = record()
-    open.value = 'New'
-    await open.status()
-    const explained = record({ lost_reason: 'Other', lost_notes: 'Too slow' })
-    explained.value = 'Lost'
-    await explained.status()
+    await open().change('status', 'New')
+    const explained = open({ lost_reason: 'Other', lost_notes: 'Too slow' })
+    await explained.change('status', 'Lost')
 
     expect(askLostReason).not.toHaveBeenCalled()
+    expect(explained.context.doc.status).toBe('Lost')
   })
 
-  it('reloads the assignees after a save that changed the owner', () => {
-    const controller = record()
-    controller.onSave()
+  it('reloads the assignees after a save that changed the owner', async () => {
+    const { controller } = open()
+    await controller.onSave(['lead_name'])
     expect(assignees.reload).not.toHaveBeenCalled()
 
-    controller.lead_owner()
-    controller.onSave()
-    controller.onSave()
+    await controller.onSave(['lead_owner'])
     expect(assignees.reload).toHaveBeenCalledTimes(1)
     expect(sections.reload).not.toHaveBeenCalled()
   })
 
   it('reloads the side panel sections after a save that changed the status', async () => {
-    const controller = record()
-    controller.value = 'New'
-    await controller.status()
-    controller.onSave()
-    controller.onSave()
+    const { controller } = open()
+    await controller.onSave(['status'])
     expect(sections.reload).toHaveBeenCalledTimes(1)
+    expect(assignees.reload).not.toHaveBeenCalled()
   })
 
-  it('ends the header with Convert to deal, off for a lost lead', () => {
-    const context = rendered(record())
-    const convert = context.header.find((item) => item?.primary)
+  it('ends the header with Convert to deal, off for a lost lead', async () => {
+    const { actions } = open().stores.value
+    const convert = actions.find((item) => item.primary)
     expect(convert).toMatchObject({ label: 'Convert to deal', disabled: false })
-    expect(context.header[0]).toMatchObject({ name: 'enrich' })
+    expect(actions[0]).toMatchObject({ name: 'enrich' })
 
-    convert.onClick()
+    await convert.onClick()
     expect(showComponentDialog).toHaveBeenCalledWith(
       { name: 'Modals/ConvertToDealModal.vue' },
       { lead: expect.objectContaining({ name: 'LEAD-1' }) },
     )
 
-    const lost = rendered(record({ status: 'Lost' }))
-    const disabled = lost.header.find((item) => item?.primary)
+    const lost = open({ status: 'Lost' }).stores.value.actions
+    const disabled = lost.find((item) => item.primary)
     expect(disabled.disabled).toBe(true)
     expect(disabled.tooltip).toBe('Cannot convert a lost lead to deal')
   })
 
-  it('on a phone: no Enrich, Convert in a sheet, and SLA before the next step', () => {
-    const context = rendered(record({}, { isPhone: true }))
-    expect(context.header.filter(Boolean)).toMatchObject([
+  it('on a phone: no Enrich, Convert in a sheet, and SLA before the next step', async () => {
+    const { stores } = open({}, { isPhone: true })
+    expect(stores.value.actions).toMatchObject([
       { primary: true, label: 'Convert' },
     ])
-    expect(context.panelSectionOrder).toEqual(['sla', 'next_step'])
+    expect(stores.value.panelSectionOrder).toEqual(['sla', 'next_step'])
 
-    context.header.find((item) => item?.primary).onClick()
+    await stores.value.actions[0].onClick()
     expect(showComponentDialog).toHaveBeenLastCalledWith(
       { name: 'Modals/ConvertToDealSheet.vue' },
       { lead: expect.objectContaining({ name: 'LEAD-1' }) },
@@ -196,10 +181,7 @@ describe('CRM Lead record script', () => {
   })
 
   it('offers Call with calling set up and a number, Website when set', () => {
-    const shown = (doc) =>
-      rendered(record(doc))
-        .quickActions.filter((action) => action.condition?.() ?? true)
-        .map((action) => action.key)
+    const shown = (doc) => shownKeys(open(doc).stores.value.quickActions)
 
     expect(shown({})).toEqual(['followUp', 'scheduleEvent'])
     expect(shown({ mobile_no: '+91 1', website: 'a.in' })).toEqual([
@@ -213,17 +195,16 @@ describe('CRM Lead record script', () => {
     callEnabled.value = true
   })
 
-  it("schedules an event in the Events tab's form, linked to the lead", () => {
-    const schedule = rendered(record()).quickActions.find(
-      (action) => action.key === 'scheduleEvent',
-    )
+  it("schedules an event in the Events tab's form, linked to the lead", async () => {
+    const { quickActions } = open().stores.value
+    const schedule = itemNamed(quickActions, 'scheduleEvent')
     // the phone's bar has room for one line
     expect(schedule).toMatchObject({
       label: 'Schedule event',
       shortLabel: 'Schedule',
       icon: 'lucide-calendar-plus',
     })
-    schedule.run()
+    await schedule.run()
     expect(showComponentDialog).toHaveBeenLastCalledWith(
       { name: 'Modals/EventModal.vue' },
       { doctype: 'CRM Lead', docname: 'LEAD-1' },
@@ -231,22 +212,26 @@ describe('CRM Lead record script', () => {
   })
 
   it('opens on Activity, with Events and WhatsApp tabs', () => {
-    const context = rendered(record())
-    expect(context.tabOrder[0]).toBe('activity')
-    expect(context.tabs.map((tab) => tab.name)).toEqual(['Events', 'WhatsApp'])
+    const { tabs, tabOrder } = open().stores.value
+    expect(tabOrder[0]).toBe('activity')
+    expect(tabs.map((tab) => tab.name)).toEqual(['events', 'whatsapp'])
+    expect(tabs.map((tab) => tab.label)).toEqual(['Events', 'WhatsApp'])
   })
 
   it('shows its Calls, Tasks and Notes tabs before they have rows', () => {
-    expect(rendered(record()).activityTabs).toEqual(['calls', 'tasks', 'notes'])
+    expect(open().stores.value.activityTabs).toEqual([
+      'calls',
+      'tasks',
+      'notes',
+    ])
   })
 
   it("puts Schedule event at the end of the Events tab's bar", () => {
-    const [events] = rendered(record()).tabs
+    const [events] = open().stores.value.tabs
     expect(events.action).toMatchObject({
       label: 'Schedule event',
       icon: 'lucide-calendar-plus',
     })
-    showComponentDialog.mockClear()
     events.action.run()
     expect(showComponentDialog).toHaveBeenCalledWith(
       { name: 'Modals/EventModal.vue' },
@@ -255,21 +240,21 @@ describe('CRM Lead record script', () => {
   })
 
   it('shows the next step on a desktop only while there is one', () => {
-    const desktop = rendered(record()).panelSections[0]
-    expect(desktop).toMatchObject({ name: 'next_step', phone: 'glance' })
-    expect(desktop.condition()).toBe(false)
-    tasks = [{ name: 'T1', status: 'Todo', due_date: '2026-12-08' }]
-    expect(desktop.condition()).toBe(true)
-    expect(desktop.props.followUpTitle).toBe('Follow up with Priya')
+    const { stores } = open()
+    const nextStep = () => itemNamed(stores.value.panelSections, 'next_step')
+    expect(nextStep()).toMatchObject({ phone: 'glance', condition: false })
+    tasks.value = [{ name: 'T1', status: 'Todo', due_date: '2026-12-08' }]
+    expect(nextStep().condition).toBe(true)
+    expect(nextStep().props.followUpTitle).toBe('Follow up with Priya')
 
-    tasks = []
-    const phone = rendered(record({}, { isPhone: true })).panelSections[0]
-    expect(phone.condition()).toBe(true)
+    tasks.value = []
+    const phone = open({}, { isPhone: true }).stores.value.panelSections[0]
+    expect(phone.condition).toBe(true)
   })
 
-  it('follows up in a sheet on a phone, in the task form on a desktop', () => {
-    const phone = rendered(record({}, { isPhone: true }))
-    phone.quickActions.find((action) => action.key === 'followUp').run()
+  it('follows up in a sheet on a phone, in the task form on a desktop', async () => {
+    const phone = open({}, { isPhone: true }).stores.value
+    await itemNamed(phone.quickActions, 'followUp').run()
     expect(openFollowUpSheet).toHaveBeenCalledWith(
       expect.objectContaining({
         doctype: 'CRM Lead',
@@ -278,10 +263,20 @@ describe('CRM Lead record script', () => {
       }),
     )
 
-    const desktop = rendered(record())
-    desktop.quickActions.find((action) => action.key === 'followUp').run()
+    const desktop = open().stores.value
+    await itemNamed(desktop.quickActions, 'followUp').run()
     expect(openFollowUpForm).toHaveBeenCalledWith(
       expect.objectContaining({ doctype: 'CRM Lead', docname: 'LEAD-1' }),
     )
+  })
+
+  it('shows nothing of its own in the New Lead dialog, which runs it too', () => {
+    const { actions, quickActions, tabs, panelSections } = open({
+      name: undefined,
+    }).stores.value
+    expect(actions).toEqual([])
+    expect(quickActions).toEqual([])
+    expect(tabs.every((tab) => tab.condition() === false)).toBe(true)
+    expect(panelSections.every((section) => !section.condition)).toBe(true)
   })
 })

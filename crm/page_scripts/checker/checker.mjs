@@ -5815,13 +5815,24 @@ function collectParams(item, kindName, context) {
 	}
 }
 var APP_ONLY_HINTS = {
-	component: "draw the cell with render: (h, { row, value }) => h('span', value)",
+	"column.component": "draw the cell with render: (h, { row, value }) => h('span', value)",
+	"tab.component": "draw it with render: (h, { doc }) => h('div', doc.name)",
+	"section.component": "draw it with render: (h, { doc }) => h('div', doc.name)",
+	"action.component": "give it a label and run",
+	"field.create": "leave it out; the field keeps its own Create New",
 	create: "make create a function of (page, values)",
-	icon: "name an icon, such as 'lucide-users'"
+	icon: "name an icon, such as 'lucide-users'",
+	props: "leave it out; render gets doctype, docname and doc",
+	tooltip: "leave it out; say it in description",
+	primary: "leave it out; script actions are plain buttons",
+	shortLabel: "leave it out; keep label short",
+	action: "add a header action with label and run",
+	menuItem: "add a header action with label and run"
 };
 /**
-* A component (`component`, or a `{ component }` object) works only in CRM's
-* own files, which import it; refuse it in a site script.
+* What only CRM's own files may set, which import components and app code
+* (`component`, a `{ component }` object, `commands`, `primary`, ...):
+* refuse it in a site script, with what to do instead.
 */
 function checkAppOnly(value, schema, report) {
 	if (!isPlainObject(value)) return;
@@ -5844,17 +5855,21 @@ function checkAppOnly(value, schema, report) {
 }
 function checkAppOnlyProperties(item, kindName, path, { schema, report }) {
 	if (!isPlainObject(item)) return;
-	for (const [property, value] of Object.entries(item)) if (isAppOnly(schema.getProperty(kindName, property), value)) reportAppOnly(`${path}.${property}`, property, report);
+	for (const [property, value] of Object.entries(item)) {
+		if (!isAppOnly(schema.getProperty(kindName, property), value)) continue;
+		const hint = `${kindName}.${property}`;
+		reportAppOnly(`${path}.${property}`, hint in APP_ONLY_HINTS ? hint : property, report);
+	}
 }
 function isAppOnly(spec, value) {
 	if (!spec?.appOnly || value == null) return false;
 	return spec.appOnly === true || isPlainObject(value);
 }
-function reportAppOnly(path, name, report) {
+function reportAppOnly(path, hint, report) {
 	report({
 		path,
 		code: "app_only",
-		message: `'${path}' takes a component, which only CRM's own files can import. In a site script, ${APP_ONLY_HINTS[name] || "leave it out"}.`
+		message: `'${path}' works only in CRM's own files, which can import components and app code. In a site script, ${APP_ONLY_HINTS[hint] || "leave it out"}.`
 	});
 }
 /**

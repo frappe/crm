@@ -60,7 +60,11 @@ class ContextWriter:
 		return sorted({key["kind"] for key in self.schema.keys.values() if key.get("kind")})
 
 	def get(self) -> dict:
-		keys = {name: self.describe_key(name, key) for name, key in self.schema.keys.items()}
+		keys = {
+			name: self.describe_key(name, key)
+			for name, key in self.schema.keys.items()
+			if key.get("appOnly") is not True
+		}
 		properties = {kind: group_by_text(self.describe_kind(kind)) for kind in self.kinds}
 		if any("linkedList" in described for described in properties.values()):
 			properties = {"linkedList": self.linked_list, **properties}
@@ -78,7 +82,7 @@ class ContextWriter:
 		note = " ".join(text for text in (key.get("note"), on_page.get("note")) if text)
 		if key["shape"] == "list":
 			names = {"names": key["names"]} if key.get("names") else {}
-			return {"shape": "list", **names, "note": note}
+			return {"shape": "list", **names, **({"note": note} if note else {})}
 		if key["shape"] == "order":
 			lists = [list_name for list_name, pages in key["lists"].items() if self.schema.page in pages]
 			return {"lists": lists, "note": note}
@@ -100,8 +104,11 @@ class ContextWriter:
 		not_here = on_page.get("skipProperties") or []
 		if not_here:
 			described["notHere"] = not_here
+		properties = self.schema.get_kind(key["kind"])["properties"]
 		add_with = [
-			names for names in self.schema.get_kind(key["kind"])["addsWith"] if not set(names) & set(not_here)
+			names
+			for names in self.schema.get_kind(key["kind"])["addsWith"]
+			if not set(names) & set(not_here) and not any(properties[n].get("appOnly") is True for n in names)
 		]
 		described["addWith"] = " or ".join("+".join(names) for names in add_with)
 		return described
@@ -120,8 +127,11 @@ class ContextWriter:
 		return "{" + ", ".join(self.schema.json["linkedList"]) + "}"
 
 	def describe_kind(self, kind: str) -> dict:
+		"""The properties a site script may set: those only CRM's own files set are left out."""
 		described = {}
 		for name, spec in self.schema.get_kind(kind)["properties"].items():
+			if spec.get("appOnly") is True:
+				continue
 			text = "linkedList" if name == "linkedList" else describe_type(spec)
 			described[name] = f"{text}; {spec['note']}" if spec.get("note") else text
 		return described
@@ -147,7 +157,9 @@ def describe_handler(spec: dict) -> str:
 
 
 def describe_type(spec: dict) -> str:
+	"""The types a site script may give; a type only CRM's own files give (appOnly) is left out."""
 	types = spec["type"] if isinstance(spec["type"], list) else [spec["type"]]
+	types = [t for t in types if t != spec.get("appOnly")]
 	if spec.get("handler"):
 		function = f"fn({', '.join(spec.get('args', ['page']))})"
 		types = ["path" if t == "string" else function if t == "function" else t for t in types]

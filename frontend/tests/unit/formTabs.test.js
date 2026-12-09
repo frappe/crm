@@ -49,6 +49,7 @@ describe('mergeFormTabs', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const result = mergeFormTabs(base, [
       { name: 'Connections', condition: false },
+      { name: 'Linked', condition: () => false },
     ])
     expect(result).toEqual(base)
     expect(warn).not.toHaveBeenCalled()

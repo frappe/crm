@@ -137,7 +137,8 @@ function setupPageScript({
     childClasses,
     page,
     report,
-    onSaveStopped: (error) => error?.message && host.toast.error(error.message),
+    scriptName: script.name,
+    onStopped: (error) => error?.message && host.toast.error(error.message),
   })
   effectScope(true).run(() => {
     const description = createDescription(definition, schema, page, report)
