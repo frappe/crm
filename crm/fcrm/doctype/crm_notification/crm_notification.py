@@ -89,4 +89,6 @@ def on_doctype_update():
 	# thousands of notifications the database skips that index and scans the whole
 	# table to count unread ones. Adding `read` lets the count come from the index
 	# alone. `read` is quoted because it is a reserved word in SQL.
-	frappe.db.add_index("CRM Notification", ["to_user", "`read`"], "to_user_read_index")
+	# MariaDB needs the backticks; Postgres rejects them (and does not need them)
+	read_column = "`read`" if frappe.db.db_type == "mariadb" else "read"
+	frappe.db.add_index("CRM Notification", ["to_user", read_column], "to_user_read_index")

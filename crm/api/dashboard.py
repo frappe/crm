@@ -14,6 +14,22 @@ from crm.utils import sales_user_only
 class TimestampDiff(Function):
 	def __init__(self, unit, start, end, **kwargs):
 		super().__init__("TIMESTAMPDIFF", unit, start, end, **kwargs)
+		self._start, self._end = start, end
+
+	def get_function_sql(self, **kwargs):
+		# Postgres has no TIMESTAMPDIFF; whole days between two timestamps
+		if frappe.db.db_type == "postgres":
+			kw = {**kwargs, "with_alias": False}
+			start, end = self._start.get_sql(**kw), self._end.get_sql(**kw)
+			return f"FLOOR(EXTRACT(EPOCH FROM (CAST({end} AS TIMESTAMP) - CAST({start} AS TIMESTAMP))) / 86400)"
+		return super().get_function_sql(**kwargs)
+
+
+def _df(mysql_fmt):
+	"""Date format string for the active DB (MariaDB strftime-style vs Postgres to_char)."""
+	if frappe.db.db_type == "postgres":
+		return mysql_fmt.replace("%Y", "YYYY").replace("%m", "MM").replace("%d", "DD")
+	return mysql_fmt
 
 
 @frappe.whitelist()
@@ -730,7 +746,7 @@ def get_sales_trend(from_date: str | None = None, to_date: str | None = None, us
 	daily = (
 		frappe.qb.from_(union_query)
 		.select(
-			DateFormat(union_query.date, "%Y-%m-%d").as_("date"),
+			DateFormat(union_query.date, _df("%Y-%m-%d")).as_("date"),
 			Sum(union_query.leads).as_("leads"),
 			Sum(union_query.deals).as_("deals"),
 			Sum(union_query.won_deals).as_("won_deals"),
@@ -812,13 +828,13 @@ def get_forecasted_revenue(from_date: str | None = None, to_date: str | None = N
 		.join(CRMDealStatus)
 		.on(CRMDeal.status == CRMDealStatus.name)
 		.select(
-			DateFormat(CRMDeal.expected_closure_date, "%Y-%m").as_("month"),
+			DateFormat(CRMDeal.expected_closure_date, _df("%Y-%m")).as_("month"),
 			Sum(forecasted_value).as_("forecasted"),
 			Sum(actual_value).as_("actual"),
 		)
 		.where(CRMDeal.expected_closure_date >= twelve_months_ago)
-		.groupby(DateFormat(CRMDeal.expected_closure_date, "%Y-%m"))
-		.orderby(DateFormat(CRMDeal.expected_closure_date, "%Y-%m"))
+		.groupby(DateFormat(CRMDeal.expected_closure_date, _df("%Y-%m")))
+		.orderby(DateFormat(CRMDeal.expected_closure_date, _df("%Y-%m")))
 	)
 
 	if user:
