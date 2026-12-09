@@ -1,5 +1,6 @@
 import { removeCachedRows, updateCachedRows } from '@/data/listCache'
 import { getScript } from '@/data/script'
+import { forgetRecordBody } from '@/data/recordBodyData'
 import { getMeta } from '@/stores/meta'
 import { useAttachments } from '@/composables/useAttachments'
 import { runSequentially, parseAssignees, sanitizeText } from '@/utils'
@@ -77,6 +78,7 @@ export async function deleteDocument(doctype, docname) {
   }
   expireDeletionMarker(doctype, docname)
   removeCachedRows(doctype, docname)
+  forgetRecordBody(doctype, docname)
   const resource = documentsCache[doctype]?.[docname]
   if (resource) resource.deleted = true
 }

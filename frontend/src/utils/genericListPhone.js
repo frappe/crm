@@ -51,8 +51,13 @@ export function getFormattedText(scriptColumns = [], fieldname, record) {
   return column?.format ? formatCell(column, record) : undefined
 }
 
-/** The row's title: its title field, else its name. */
-export function getPhoneTitle(record, parts, scriptColumns = []) {
+/**
+ * The row's title: the list script's `rowTitle(row)`, else its title field
+ * (as the script formats that column), else its name.
+ */
+export function getPhoneTitle(record, parts, scriptColumns = [], rowTitle) {
+  const title = rowTitle?.(record)
+  if (title != null && title !== '') return String(title)
   const text = getFormattedText(scriptColumns, parts.titleKey, record)
   return text ?? (record[parts.titleKey] || record.name)
 }
@@ -75,8 +80,9 @@ export function getPhoneLine(
 }
 
 /**
- * The status badge's label and theme (and `color`, a coloured Link status's,
- * or `icon`, the list script's), or null for a record with no status.
+ * The status badge's label and theme (the list script's `badge`, else the
+ * cell's; and `color`, a coloured Link status's, or `icon`, the list
+ * script's), or null for a record with no status.
  */
 export function getPhoneStatus(
   record,
@@ -95,9 +101,11 @@ export function getPhoneStatus(
   }
   const script = getColumnOverride(scriptColumns, column.key)
   const icon = script && getCellProperty(script, 'icon', record)
+  // the script's badge colour, as the list draws it
+  const badge = script && getCellProperty(script, 'badge', record)
   return {
     label: String(label),
-    theme: cell.theme || getStatusTheme(cell.label),
+    theme: badge || cell.theme || getStatusTheme(cell.label),
     ...(icon && { icon }),
   }
 }

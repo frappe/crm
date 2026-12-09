@@ -524,6 +524,11 @@ describe('bundled files', () => {
     expect(Object.keys(files).sort()).toEqual([
       '../../src/doctypes/contact/list.js',
       '../../src/doctypes/contact/record.js',
+      '../../src/doctypes/crm_call_log/callActions.js',
+      '../../src/doctypes/crm_call_log/callColumns.js',
+      '../../src/doctypes/crm_call_log/callCommands.js',
+      '../../src/doctypes/crm_call_log/list.js',
+      '../../src/doctypes/crm_call_log/record.js',
       '../../src/doctypes/crm_deal/kanban.js',
       '../../src/doctypes/crm_deal/list.js',
       '../../src/doctypes/crm_deal/record.js',

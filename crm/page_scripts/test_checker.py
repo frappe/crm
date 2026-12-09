@@ -665,6 +665,30 @@ class TestRowReads(IntegrationTestCase):
 			self.assertIn('"Urgent" is not an option of priority: Low, Medium, High', problem["message"])
 			self.assertFalse(result.has_errors)
 
+	def test_a_phone_column_hides_its_call_button_row_by_row(self):
+		script = """export default {
+  columns: {
+    to: { format: (value) => value, fieldActions: (value, row) => row.type === 'Outgoing' },
+    from: { fieldActions: false },
+    status: { badge: { Completed: 'green', 'No Answer': 'red' } },
+    type: { icon: { Incoming: 'lucide-phone-incoming', Outgoing: 'lucide-phone-outgoing' } },
+  },
+}"""
+		result = check(script, "CRM Call Log", "List")
+		self.assertEqual(codes(result), [])
+
+	def test_a_list_titles_its_rows(self):
+		script = """export default {
+  fetch: ['from'],
+  rowTitle: (row) => row.from,
+}"""
+		self.assertEqual(codes(check(script, "CRM Call Log", "List")), [])
+		# its row reads are checked like a column's, and it must be a function
+		unread = check("export default { rowTitle: (row) => row.end_time }", "CRM Call Log", "List")
+		self.assertEqual(codes(unread), [("not_fetched", "row.end_time")])
+		not_function = check("export default { rowTitle: 'id' }", "CRM Call Log", "List")
+		self.assertEqual(codes(not_function), [("wrong_type", "rowTitle")])
+
 	def test_every_row_parameter_is_checked(self):
 		script = """export default {
   columns: {

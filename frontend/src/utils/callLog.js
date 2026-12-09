@@ -1,87 +1,8 @@
-import { formatDate, getUserCell } from '@/utils'
-import { timestampCell } from '@/composables/useTimelinePreferences'
-import { getMeta } from '@/stores/meta'
+// How a call's number, length and status read. Safe to import from a list or
+// record script: nothing here translates or loads as the module loads.
 
-const { getFormattedPercent, getFormattedFloat, getFormattedCurrency } =
-  getMeta('CRM Call Log')
-
-export function getCallLogDetail(row, log, columns = []) {
-  let incoming = log.type === 'Incoming'
-
-  if (row === 'duration') {
-    return {
-      label: log._duration,
-      icon: 'clock',
-    }
-  } else if (row === 'caller') {
-    return {
-      name: log.caller,
-      label: log._caller?.label,
-      image: log._caller?.image,
-    }
-  } else if (row === 'receiver') {
-    return {
-      name: log.receiver,
-      label: log._receiver?.label,
-      image: log._receiver?.image,
-    }
-  } else if (row === 'type') {
-    return {
-      label: log.type,
-      icon: incoming ? 'phone-incoming' : 'phone-outgoing',
-    }
-  } else if (row === 'status') {
-    return {
-      label: getCallStatusLabel(log.status, log.type),
-      color: statusColorMap[log.status],
-    }
-  } else if (['modified', 'creation'].includes(row)) {
-    return timestampCell(log[row])
-  } else if (['owner', 'modified_by'].includes(row) && log[row]) {
-    return getUserCell(log[row])
-  }
-
-  let fieldType = columns?.find((col) => (col.key || col.value) == row)?.type
-
-  if (fieldType && ['Date', 'Datetime'].includes(fieldType)) {
-    return formatDate(log[row], '', true, fieldType == 'Datetime')
-  }
-
-  if (fieldType && fieldType == 'Currency') {
-    return getFormattedCurrency(row, log)
-  }
-
-  if (fieldType && fieldType == 'Float') {
-    return getFormattedFloat(row, log)
-  }
-
-  if (fieldType && fieldType == 'Percent') {
-    return getFormattedPercent(row, log)
-  }
-
-  return log[row]
-}
-
-export const statusLabelMap = {
-  Completed: __('Completed'),
-  Initiated: __('Initiated'),
-  Busy: __('Declined'),
-  Failed: __('Failed'),
-  Queued: __('Queued'),
-  Canceled: __('Canceled'),
-  Ringing: __('Ringing'),
-  'No Answer': __('No Answer'),
-  'In Progress': __('In Progress'),
-}
-
-// 'No Answer' only reads as "Missed Call" for incoming calls — an unanswered
-// outgoing call wasn't missed by the CRM user who placed it.
-export function getCallStatusLabel(status, type) {
-  if (status === 'No Answer' && type === 'Incoming') {
-    return __('Missed Call')
-  }
-  return statusLabelMap[status]
-}
+// the country codes whose numbers group as their owners write them
+const GROUPED_CODES = ['1', '44', '91']
 
 export const statusColorMap = {
   Completed: 'green',
@@ -93,4 +14,55 @@ export const statusColorMap = {
   Ringing: 'gray',
   'No Answer': 'red',
   'In Progress': 'blue',
+}
+
+// 'No Answer' only reads as "Missed Call" for incoming calls — an unanswered
+// outgoing call wasn't missed by the CRM user who placed it.
+export function getCallStatusLabel(status, type) {
+  if (status === 'No Answer' && type === 'Incoming') return __('Missed Call')
+  if (status === 'Busy') return __('Declined')
+  return status ? __(status) : status
+}
+
+/** "+14155550123" as "+1 415 555 0123"; another number is grouped by its last four digits. */
+export function formatPhone(value) {
+  if (!value) return ''
+  const digits = String(value).replace(/\D/g, '')
+  const code = String(value).startsWith('+')
+    ? GROUPED_CODES.find((c) => digits.startsWith(c))
+    : null
+  const number = code ? digits.slice(code.length) : digits
+  return [code && `+${code}`, ...groupDigits(number, code)]
+    .filter(Boolean)
+    .join(' ')
+}
+
+function groupDigits(number, code) {
+  if (number.length === 10 && code === '91') {
+    return [number.slice(0, 5), number.slice(5)]
+  }
+  if (number.length === 10) {
+    return [number.slice(0, 3), number.slice(3, 6), number.slice(6)]
+  }
+  if (number.length > 4) return [number.slice(0, -4), number.slice(-4)]
+  return [number]
+}
+
+/** A player's time, "12:34" or "1:02:03". */
+export function clock(seconds) {
+  const [h, m, s] = splitSeconds(seconds)
+  const pad = (n) => String(n).padStart(2, '0')
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
+}
+
+/** A length in words, "12m 34s", so it does not read as a time of day. */
+export function spoken(seconds) {
+  const [h, m, s] = splitSeconds(seconds)
+  if (h) return `${h}h ${m}m`
+  return m ? `${m}m ${s}s` : `${s}s`
+}
+
+function splitSeconds(seconds) {
+  const total = Math.max(0, Math.round(seconds || 0))
+  return [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60]
 }

@@ -27,6 +27,7 @@
           :class="alignClass(column)"
         >
           <ListHeaderCellSort
+            v-if="column.sortable !== false"
             class="min-w-0"
             :direction="directionFor(sort, column.fieldname)"
             :align="column.align === 'right' ? 'end' : 'start'"
@@ -34,7 +35,11 @@
           >
             {{ column.label }}
           </ListHeaderCellSort>
+          <ListHeaderCell v-else class="min-w-0">{{
+            column.label
+          }}</ListHeaderCell>
           <span
+            v-if="column.resizable !== false"
             class="absolute inset-y-0 -right-2 flex w-2 cursor-col-resize items-center justify-center"
             @pointerdown.stop.prevent="startResize(column, $event)"
             @dblclick.stop.prevent="resetColumn(column)"
@@ -164,6 +169,7 @@ import {
   ListCell,
   ListGroup,
   ListHeader,
+  ListHeaderCell,
   ListHeaderCellSort,
   ListRow,
 } from 'frappe-ui/list'

@@ -24,6 +24,7 @@
             :meta="meta"
             :doc="document.doc"
             :title="title"
+            :subtitle="subtitle"
             :name="name"
             :isReadOnly="isReadOnly"
             :actions="actions"
@@ -87,6 +88,8 @@ const props = defineProps({
   name: { type: String, required: true },
   meta: { type: Object, required: true },
   title: { type: String, required: true },
+  /** The line under the title in place of what the record is, such as a record body's. */
+  subtitle: { type: String, default: '' },
   isReadOnly: { type: Boolean, default: false },
   /** The quick actions, getPanelQuickActions's. */
   actions: { type: Array, required: true },

@@ -3,6 +3,7 @@
   <SheetDialog
     v-model:open="open"
     :title="title"
+    :subtitle="subtitle"
     :dismissible="dismissible"
     :closeOnBack="closeOnBack"
   >
@@ -36,6 +37,8 @@ import SheetDialog from '@/components/SheetDialog.vue'
 
 defineProps({
   title: { type: String, default: '' },
+  /** A line under the title. */
+  subtitle: { type: String, default: '' },
   /** The submit button's label, translated; Create by default. */
   submitLabel: { type: String, default: '' },
   loading: { type: Boolean, default: false },

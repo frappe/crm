@@ -47,13 +47,14 @@
               :to="getDoctypeRoute(doctype, row.name)"
               class="flex min-h-15 min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-outline-gray-3"
               :class="{ 'pe-1': rowActions.length }"
+              @click="seedRecordBody(doctype, row)"
             >
               <PhoneListRow v-bind="rowProps(row)" />
             </RouterLink>
             <DropdownSheet
               v-if="actionsOf(row).length"
               :options="actionsOf(row)"
-              :title="getPhoneTitle(row, parts, scriptColumns)"
+              :title="getPhoneTitle(row, parts, scriptColumns, rowTitle)"
             >
               <Button
                 class="me-2 shrink-0"
@@ -75,6 +76,7 @@
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import PhoneListRow from '@/components/ListViews/phone/PhoneListRow.vue'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { seedRecordBody } from '@/data/recordBodyData'
 import {
   getPhoneRowActions,
   getPhoneRowParts,
@@ -94,9 +96,11 @@ const props = defineProps({
   // the field the groups split by; its badge would repeat the header
   groupByField: { type: String, default: '' },
   selecting: { type: Boolean, default: false },
-  // a list script's columns ({fieldname, format, component}) and rowActions
+  // a list script's columns ({fieldname, format, component}), rowActions
+  // and (row) => title
   scriptColumns: { type: Array, default: () => [] },
   rowActions: { type: Array, default: () => [] },
+  rowTitle: { type: Function, default: null },
 })
 
 const selection = defineModel('selection', { type: Array, default: () => [] })
@@ -128,6 +132,7 @@ function rowProps(row) {
     cellOptions: props.cellOptions,
     groupByField: props.groupByField,
     scriptColumns: props.scriptColumns,
+    rowTitle: props.rowTitle,
   }
 }
 

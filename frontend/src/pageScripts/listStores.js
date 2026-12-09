@@ -6,8 +6,8 @@ import { h, markRaw } from 'vue'
  * A List page script's description as the stores the list page reads (the
  * class settings' stores, `data/scriptSettings.js`): `actions` (header),
  * `rowActions` (`condition(row)`, `onClick(row)`), `bulkActions`
- * (`onClick({ selections })`), `columns`, `switches`, `fetch`, `create` and
- * `emptyState`. `create` and `emptyState` stay undefined when the script
+ * (`onClick({ selections })`), `columns`, `switches`, `fetch`, `create`,
+ * `emptyState` and `rowTitle`. Those last three stay undefined when the script
  * leaves them out, so another script's value stays.
  */
 export function toListStores(description, { page, report, doctype }) {
@@ -33,6 +33,7 @@ export function toListStores(description, { page, report, doctype }) {
     fetch: description.fetch || [],
     create: toCreate(description.create, page, report),
     emptyState: toEmptyState(description.emptyState),
+    rowTitle: toRowTitle(description.rowTitle, report),
   }
 }
 
@@ -95,6 +96,7 @@ function toColumns(items = [], report) {
         badge: item.badge,
         icon: item.icon,
         tooltip: item.tooltip,
+        fieldActions: item.fieldActions,
         component:
           item.component ||
           getColumnRenderComponent(item.render, report, item.name),
@@ -143,6 +145,13 @@ function toSwitch(item) {
 }
 
 // a function gets `page` first; a `{ component }` dialog stays as it is
+// a row title that throws is reported, and the row keeps its own title
+function toRowTitle(rowTitle, report) {
+  if (typeof rowTitle !== 'function') return undefined
+  return (row) =>
+    runReported(() => rowTitle(row), { report, path: 'rowTitle' }) ?? undefined
+}
+
 function toCreate(create, page, report) {
   if (typeof create !== 'function') return create
   return (values = {}) => runHandler(create, 'create', [page, values], report)

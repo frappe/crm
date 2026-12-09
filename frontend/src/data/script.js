@@ -40,24 +40,47 @@ const FILE_NAMES = { Form: 'record', List: 'list', Kanban: 'kanban' }
 // the views a CRM Form Script row can name
 const ROW_VIEWS = ['Form', 'List', 'Kanban']
 
-async function loadFileScript(doctype, view) {
+const fileScriptLoads = {}
+
+function loadFileScript(doctype, view) {
   const key = `${doctype}:${view}`
-  if (key in fileScriptCache) return fileScriptCache[key]
+  if (key in fileScriptCache) return Promise.resolve(fileScriptCache[key])
+  fileScriptLoads[key] ||= importFileScript(doctype, view).then(
+    (module) => (fileScriptCache[key] = module),
+  )
+  return fileScriptLoads[key]
+}
 
+async function importFileScript(doctype, view) {
   const loader = getFileScriptLoader(fileScriptModules, doctype, view)
-  if (!loader) {
-    fileScriptCache[key] = null
-    return null
-  }
-
+  if (!loader) return null
   try {
-    fileScriptCache[key] = await loader()
+    return await loader()
   } catch (error) {
     console.error(`CRM Script: could not load ${doctype} ${view}`, error)
-    fileScriptCache[key] = null
+    return null
   }
+}
 
-  return fileScriptCache[key]
+/** Load a doctype's bundled record.js ahead of its record, such as when its list opens. */
+export function preloadRecordScript(doctype) {
+  return loadFileScript(doctype, 'Form')
+}
+
+/**
+ * The `body` (`{ component, skeleton, props }`) of a doctype's bundled
+ * record.js, null when it has none, or undefined while record.js loads (this
+ * starts the load). Reactive, so a dialog knows before the record's scripts
+ * run whether a body, not the form, will draw.
+ */
+export function getRecordFileBody(doctype) {
+  const key = `${doctype}:Form`
+  if (!(key in fileScriptCache)) {
+    loadFileScript(doctype, 'Form')
+    return undefined
+  }
+  const module = fileScriptCache[key]
+  return (isPageScriptModule(module) && module.default.body) || null
 }
 
 /** The bundled `<dt_slug>/record`, `list` or `kanban` file of a doctype, `.js` or `.ts`. */

@@ -83,6 +83,7 @@
     :name="name"
     :meta="meta"
     :title="title"
+    :subtitle="subtitle"
     :tabs="tabs"
     :areTabsReady="areTabsReady"
     :panelSections="panelSections"
@@ -191,18 +192,6 @@
               <ConnectionsTab v-else :groups="connections" />
             </div>
             <template v-else-if="tab.value === 'details'">
-              <!-- a record script's body, as its dialog draws it, above the fields -->
-              <component
-                :is="document.body.component"
-                v-if="document.body?.component"
-                v-bind="
-                  getRecordBodyProps(document.body, {
-                    doctype,
-                    name,
-                    doc: document.doc,
-                  })
-                "
-              />
               <DataFields flat :doctype="doctype" :docname="name" />
             </template>
             <RecordTimeline
@@ -241,6 +230,7 @@
         :name="name"
         :meta="meta"
         :title="title"
+        :subtitle="subtitle"
         :isReadOnly="Boolean(lockReason)"
         :actions="quickActions"
         :sections="sections.data ? savedPanelSections : null"
@@ -254,6 +244,13 @@
     </div>
   </div>
   <RecordPageSkeleton v-else-if="state === 'loading' && !isPhone" />
+  <!-- a record script's body stays mounted on every tab, so the header it sets
+       stays; it shows in the Overview tab (RecordBodyOutlet) -->
+  <div v-if="state === 'loaded' && document.body?.component" hidden>
+    <Teleport :to="bodyTarget" :disabled="!bodyTarget">
+      <component :is="document.body.component" v-bind="bodyProps" />
+    </Teleport>
+  </div>
   <AttachFilesModal
     v-model="showFilesUploader"
     :doctype="doctype"
@@ -297,7 +294,16 @@ import { genericRecordCommands } from '@/components/CommandPalette/genericRecord
 import CustomActions from '@/components/CustomActions.vue'
 import DataFields from '@/components/Activities/DataFields.vue'
 import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
-import { getRecordBodyProps } from '@/utils/recordBody'
+import {
+  getBodyButtons,
+  getOverviewTab,
+  getRecordBodyProps,
+} from '@/utils/recordBody'
+import RecordBodyOutlet, {
+  RECORD_BODY_TARGET,
+} from '@/components/GenericRecord/RecordBodyOutlet.vue'
+import { getRecordFileBody } from '@/data/script'
+import { useRecordBodyData } from '@/data/recordBodyData'
 import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
@@ -406,6 +412,7 @@ import {
   onBeforeUnmount,
   onMounted,
   provide,
+  shallowRef,
   readonly,
   ref,
   useTemplateRef,
@@ -449,11 +456,47 @@ const state = computed(() => {
 // a phone record page has its own actions at the foot, where the bottom bar was
 useHidePhoneBar(() => ['loading', 'loaded'].includes(state.value))
 
-const title = computed(() => getRecordTitle(meta.value, document.doc, name))
-const breadcrumbs = computed(() => [
-  { label: getDoctypeLabel(doctype), route: getDoctypeRoute(doctype) },
-  { label: title.value, route: getDoctypeRoute(doctype, name) },
-])
+// A record script's body (its Overview tab) sets the title and subtitle the
+// record's dialog shows, such as "Outgoing Call" and its time; until its
+// scripts ran, a record whose record.js has a body shows no title, not its name.
+const bodyHeader = shallowRef({})
+const bodyTarget = ref(null)
+provide(RECORD_BODY_TARGET, bodyTarget)
+const isBodyPending = computed(
+  () => Boolean(getRecordFileBody(doctype)) && !document.scriptsLoaded,
+)
+const title = computed(
+  () =>
+    bodyHeader.value.title ||
+    (isBodyPending.value ? '' : getRecordTitle(meta.value, document.doc, name)),
+)
+const subtitle = computed(() => bodyHeader.value.subtitle || '')
+const breadcrumbs = computed(() =>
+  [
+    { label: getDoctypeLabel(doctype), route: getDoctypeRoute(doctype) },
+    { label: title.value, route: getDoctypeRoute(doctype, name) },
+  ].filter((item) => item.label),
+)
+const bodyData = useRecordBodyData(
+  doctype,
+  name,
+  () => document.body || getRecordFileBody(doctype),
+)
+const bodyProps = computed(() =>
+  getRecordBodyProps(document.body, {
+    doctype,
+    name,
+    doc: document.doc,
+    data: bodyData,
+    edit: () => (activeTab.value = 'details'),
+    setHeader: (header) => (bodyHeader.value = header || {}),
+  }),
+)
+// the body's buttons: in the header on a computer; on a phone the main one
+// ends the card's row and the others go to ⋯, as in its dialog
+const bodyButtons = computed(() =>
+  getBodyButtons(bodyHeader.value, isPhone.value),
+)
 
 const { brand } = getSettings()
 usePageMeta(() => ({ title: title.value, icon: brand.favicon }))
@@ -582,6 +625,9 @@ const tabs = computed(() => {
     can: canAdd.value,
     activityTabs: document.activityTabs,
   }).map((tab) => ({ ...tab, name: tab.label }))
+  // a record script's body is the first tab, Overview
+  const overview = getOverviewTab(document.body, markRaw(RecordBodyOutlet))
+  if (overview) builtIn.unshift({ ...overview, name: overview.label })
   // a phone has no side panel: its linkedList sections, and its sections
   // with a component that are not glance rows, are tabs
   const panelTabs = isPhone.value
@@ -654,8 +700,14 @@ const header = computed(() =>
   splitHeaderItems([...(document._actions || []), ...getHeaderItems(document)]),
 )
 const headerComponents = computed(() => header.value.components)
-const headerButtons = computed(() => header.value.buttons)
-const primaryButtons = computed(() => header.value.primary)
+const headerButtons = computed(() => [
+  ...header.value.buttons,
+  ...bodyButtons.value.header,
+  ...(isPhone.value ? bodyButtons.value.menu : []),
+])
+const primaryButtons = computed(() =>
+  [...header.value.primary, bodyButtons.value.phoneMain].filter(Boolean),
+)
 // a class script's statuses win over an old setupForm script's
 const statuses = computed(() =>
   document.statuses?.length ? document.statuses : document._statuses || [],
@@ -778,6 +830,7 @@ const showSidePanelModal = ref(false)
 
 const moreActions = computed(() =>
   [
+    ...bodyButtons.value.menu,
     {
       label: __('Copy record URL'),
       icon: 'lucide-link',

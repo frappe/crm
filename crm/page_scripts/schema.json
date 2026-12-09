@@ -83,7 +83,7 @@
 					"type": "object",
 					"appOnly": true,
 					"pages": { "generic": {} },
-					"note": "{component, props}: a dialog record's body, drawn in place of the form until Edit. CRM's own files only."
+					"note": "{component, skeleton, data: {url, params(name), seed(row)}, props}: a dialog record's body, drawn in place of the form until Edit, and the full page's first tab, Overview. skeleton draws while it loads; data is a GET method the page loads and caches for it. CRM's own files only."
 				},
 				"order": {
 					"shape": "order",
@@ -188,6 +188,13 @@
 					"fieldnames": true,
 					"pages": { "generic": {} },
 					"note": "Fieldnames the rows also load, for row.<field> reads."
+				},
+				"rowTitle": {
+					"shape": "value",
+					"type": "function",
+					"args": ["row"],
+					"pages": { "generic": {} },
+					"note": "(row) => text: a row's title where the list shows one title per row, as a phone row does. Else the title field, else the name."
 				}
 			},
 			"handlers": {
@@ -339,6 +346,7 @@
 				"badge": { "type": ["object", "function"], "perRow": true, "args": ["value", "row"], "note": "{value: color}, or a function that returns a color" },
 				"icon": { "type": ["string", "object", "function"], "perRow": true, "args": ["value", "row"], "note": "an icon before the text, a lucide-* class or one of CRM's own crm-* icons: one name, {value: name}, or a function that returns one" },
 				"tooltip": { "type": ["string", "object", "function"], "perRow": true, "args": ["value", "row"], "note": "the text shown on hover: one text, {value: text}, or a function that returns one" },
+				"fieldActions": { "type": ["boolean", "function"], "perRow": true, "args": ["value", "row"], "note": "a Phone or Email cell's call or email button; false hides it on that row" },
 				"render": { "type": "function", "render": true, "note": "(h, {row, value})" },
 				"component": { "type": "object", "function": false, "appOnly": true, "note": "CRM's own files only" }
 			},

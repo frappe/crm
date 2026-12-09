@@ -69,7 +69,14 @@ const enabledIntegrations = computed(() =>
   ].filter(({ key }) => isEnabled(key)),
 )
 
-function makeCall(number) {
+// a call back names the call's medium, which wins over the default
+function makeCall(number, medium = null) {
+  if (medium && isEnabled(medium.toLowerCase())) {
+    callMedium.value = medium
+    mobileNumber.value = number
+    makeCallUsing()
+    return
+  }
   if (enabledIntegrations.value.length > 1 && !defaultCallingMedium.value) {
     mobileNumber.value = number
     show.value = true
