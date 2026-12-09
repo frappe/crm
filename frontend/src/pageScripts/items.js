@@ -7,9 +7,10 @@ export const ownItems = new WeakSet()
 
 /**
  * A page script's description as the stores the record pages read: `actions`
- * (header), `quickActions`, `tabs`, `panelSections`, `statuses`, `tabOrder`,
- * `panelSectionOrder`, plus `order` for header and quick actions and `fields`
- * for the field property overrides. Hidden items are left out, except a hidden
+ * (header), `quickActions`, `tabs`, `panelSections`, `statuses`,
+ * `activityTabs`, `timelineRows`, `tabOrder`, `panelSectionOrder`, plus
+ * `order` for header and quick actions and `fields` for the field property
+ * overrides. The properties only CRM's own files set pass through as set. Hidden items are left out, except a hidden
  * built-in, which is kept as `condition: false` so the page drops it.
  */
 export function toStores(description, { schema, page, report, doctype }) {
@@ -36,14 +37,41 @@ export function toStores(description, { schema, page, report, doctype }) {
       own(toSection(item, report)),
     ),
     statuses: description.statuses || [],
+    activityTabs: description.activityTabs || [],
+    timelineRows: description.timelineRows,
     tabOrder: description.order?.tabs || [],
     panelSectionOrder: description.order?.panelSections || [],
     order: {
       actions: description.order?.header || [],
       quickActions: description.order?.quickActions || [],
     },
-    fields: toFieldOverrides(description.fields || []),
+    fields: toFieldOverrides(description.fields || [], schema),
   }
+}
+
+// properties CRM's own files set, which the page reads as they are
+const APP_PROPERTIES = {
+  header: ['tooltip', 'primary', 'component', 'props', 'commands'],
+  quickAction: ['shortLabel', 'component', 'props'],
+  tab: ['component', 'props', 'action', 'menuItem'],
+  section: [
+    'title',
+    'component',
+    'props',
+    'phone',
+    'glance',
+    'count',
+    'action',
+    'commands',
+  ],
+}
+
+function pick(item, names) {
+  return Object.fromEntries(
+    names
+      .filter((name) => item[name] !== undefined)
+      .map((name) => [name, item[name]]),
+  )
 }
 
 export function toHeaderItem(item, action) {
@@ -52,6 +80,7 @@ export function toHeaderItem(item, action) {
     label: item.label,
     icon: item.icon,
     disabled: Boolean(item.disabled),
+    ...pick(item, APP_PROPERTIES.header),
   }
   if (!item.items?.length)
     return { ...base, onClick: action(item, `header.${item.name}.run`) }
@@ -78,6 +107,7 @@ function toQuickAction(item, action, builtinKey) {
     key: item.name,
     label: item.label,
     icon: item.icon,
+    ...pick(item, APP_PROPERTIES.quickAction),
     run: action(item, `quickActions.${item.name}.run`),
   }
 }
@@ -88,6 +118,7 @@ function toTab(item, report) {
     value: item.name,
     label: item.label,
     icon: item.icon,
+    ...pick(item, APP_PROPERTIES.tab),
   }
   // frappe-ui's Tabs calls a tab's condition, so it is a function
   if (item.hidden) tab.condition = () => false
@@ -108,6 +139,7 @@ function toSection(item, report) {
     label: item.label,
     icon: item.icon,
     opened: item.opened,
+    ...pick(item, APP_PROPERTIES.section),
   }
   if (item.hidden != null) section.condition = !item.hidden
   if (item.linkedList) section.linkedList = item.linkedList
@@ -123,12 +155,15 @@ function toSection(item, report) {
 
 const FIELD_PROPERTY_NAMES = { filters: 'link_filters' }
 
-function toFieldOverrides(items) {
+// a handler runs from the record's hooks; any other property, a function
+// such as an app file's create too, is the field's
+function toFieldOverrides(items, schema) {
   const overrides = {}
   for (const item of items) {
     const properties = {}
     for (const [property, value] of Object.entries(item)) {
-      if (property === 'name' || typeof value === 'function') continue
+      if (property === 'name' || schema.getProperty('field', property)?.handler)
+        continue
       properties[FIELD_PROPERTY_NAMES[property] || property] = value
     }
     overrides[item.name] = properties
