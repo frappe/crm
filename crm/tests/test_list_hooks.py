@@ -205,6 +205,13 @@ class TestCallLogListData(IntegrationTestCase):
 		self.assertEqual((rows[linked.name]["_note_count"], rows[linked.name]["_task_count"]), (2, 2))
 		self.assertEqual((rows[bare.name]["_note_count"], rows[bare.name]["_task_count"]), (0, 0))
 
+	def test_list_view_gives_the_default_column_widths(self):
+		result = get_list_view("CRM Call Log", filters={"name": "none"})
+
+		widths = result["default_column_widths"]
+		self.assertEqual((widths["type"], widths["status"], widths["duration"]), ("6rem", "7rem", "6.5rem"))
+		self.assertNotIn("name", widths)
+
 	def test_call_log_rows_read_the_reference_when_the_view_leaves_it_out(self):
 		lead = frappe.get_doc(
 			{"doctype": "CRM Lead", "first_name": "Ref Lead", "lead_owner": "Administrator"}

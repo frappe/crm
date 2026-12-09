@@ -150,6 +150,7 @@
         @count="countAll"
         @selectionsChanged="(selections) => (selectionCount = selections.size)"
         @columnResize="resizeColumn"
+        @columnReset="resetColumn"
         @applyFilter="({ fieldname, value }) => view.filterBy(fieldname, value)"
         @create="create"
         @likeDoc="likeDoc"
@@ -464,6 +465,12 @@ function resizeColumn({ fieldname, width }) {
   view.settings.columns = view.settings.columns.map((column) =>
     column.key === fieldname ? { ...column, width } : column,
   )
+}
+
+// a reset brings back the doctype's default width, or none (the free width) without one
+function resetColumn({ fieldname }) {
+  const width = response.value.default_column_widths?.[fieldname]
+  resizeColumn({ fieldname, width })
 }
 
 function likeDoc({ name, liked }) {

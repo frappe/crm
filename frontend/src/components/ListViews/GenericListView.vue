@@ -32,7 +32,7 @@
       @column-resize="
         ({ fieldname, width }) => setColumnWidth(fieldname, width)
       "
-      @column-reset="({ fieldname }) => setColumnWidth(fieldname, undefined)"
+      @column-reset="({ fieldname }) => emit('columnReset', { fieldname })"
     >
       <template #cell="{ row, column }">
         <div
@@ -73,7 +73,7 @@
       @column-resize="
         ({ fieldname, width }) => setColumnWidth(fieldname, width)
       "
-      @column-reset="({ fieldname }) => setColumnWidth(fieldname, undefined)"
+      @column-reset="({ fieldname }) => emit('columnReset', { fieldname })"
     >
       <template #cell="{ row, column }">
         <div
@@ -260,6 +260,7 @@ const emit = defineEmits([
   'loadMore',
   'pageSize',
   'columnResize',
+  'columnReset',
   'applyFilter',
   'likeDoc',
   'selectionsChanged',
@@ -476,7 +477,7 @@ function applyFilter({ event, value }, column) {
   emit('applyFilter', { fieldname: crmColumn.key, value })
 }
 
-// a resize, or a reset back to auto width, is saved with the view's columns
+// a resize is saved with the view's columns; a reset (double-click) is the page's
 function setColumnWidth(fieldname, width) {
   emit('columnResize', { fieldname, width })
 }
