@@ -42,6 +42,7 @@ function renderSheet(dialog) {
   return (
     <SheetDialog
       title={dialog.title}
+      closeOnBack={dialog.closeOnBack ?? true}
       open={dialog.show}
       onUpdate:open={(val) => setShown(dialog, val)}
     >
@@ -105,6 +106,8 @@ export function confirmDiscard(noun) {
       message: __('Your changes to this {0} are not saved.', [noun]),
       size: 'sm',
       cancelLabel: keep,
+      // it may ask while Back is moving the page: an entry of its own would undo that
+      closeOnBack: false,
       onClose: () => resolve(false),
       actions: [
         { label: keep, onClick: ({ close }) => close() },
