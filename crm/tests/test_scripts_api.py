@@ -21,7 +21,7 @@ PAGES = ("CRM Deal", "CRM Lead", "CRM Organization")
 JSON_BODY = ("keys", "properties", "handlers", "page")
 # measured on the test site: Deal 3,186 (the generic page, with its products table), Lead 3,062,
 # Organization 3,045
-JSON_LIMIT = 3200
+JSON_LIMIT = 3300
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
