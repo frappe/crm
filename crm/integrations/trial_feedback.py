@@ -113,8 +113,12 @@ def central_keys() -> list[dict]:
 
 def claim_once(jti: str) -> bool:
 	"""False when this token was already used, so a captured request cannot be replayed."""
-	key = frappe.cache.make_key(f"crm:trial_feedback_jti:{jti}")
-	return bool(frappe.cache.set(key, 1, nx=True, ex=REPLAY_TTL))
+	key = f"crm:trial_feedback_jti:{jti}"
+	with frappe.cache.lock(frappe.cache.make_key(f"{key}:lock"), timeout=5, blocking_timeout=5):
+		if frappe.cache.get_value(key):
+			return False
+		frappe.cache.set_value(key, 1, expires_in_sec=REPLAY_TTL)
+	return True
 
 
 def clean_feedback(email: str, full_name: str | None, reasons: list[str] | None, note: str | None) -> dict:
