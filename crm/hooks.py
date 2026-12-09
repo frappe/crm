@@ -384,7 +384,6 @@ scheduler_events = {
 		"crm.api.activity.event.trigger_hourly_event_notifications",
 		"crm.automation.events.emit_overdue_tasks",
 		"crm.api.dashboard.digest.send_morning_digests",
-		"crm.integrations.trial_feedback.retry_pending_feedback",
 	],
 	"daily": [
 		"crm.api.activity.event.trigger_daily_event_notifications",
