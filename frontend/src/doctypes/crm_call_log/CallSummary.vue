@@ -1,4 +1,4 @@
-<!-- The body of a call log's record dialog, and of its full page above the fields:
+<!-- The body of a call log's record dialog, and of its full page's Overview tab:
      who spoke to whom and for how long, the recording, and the lead or deal,
      notes and tasks of the call, as one list. The header gets the call's
      actions (callActions.js) through setHeader. -->
@@ -109,6 +109,7 @@
   <div v-else-if="failed" class="py-6 text-center text-base text-ink-gray-5">
     {{ __('The call could not be loaded.') }}
   </div>
+  <CallSummarySkeleton v-else :doc="doc" />
 </template>
 
 <script setup>
@@ -125,6 +126,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCallActions } from './callActions'
 import { getCallCommands } from './callCommands'
+import CallSummarySkeleton from './CallSummarySkeleton.vue'
 import RecordingPlayer from './RecordingPlayer.vue'
 
 const props = defineProps({
@@ -233,14 +235,20 @@ const commands = computed(() =>
   }),
 )
 
+// the record alone gives the buttons, so they draw with the skeleton; the
+// call's lead or deal, once loaded, has the last word on Create Lead
 const actions = computed(() =>
   getCallActions({
     call: {
       type: props.doc.type,
       status: props.doc.status,
-      hasRecording: Boolean(log.value?.recording_url_path),
+      hasRecording: Boolean(
+        log.value ? log.value.recording_url_path : props.doc.recording_url,
+      ),
     },
-    isLinked: Boolean(log.value?.reference),
+    isLinked: Boolean(
+      log.value ? log.value.reference : props.doc.reference_docname,
+    ),
     canCall: callEnabled.value,
     canWrite: Boolean(permissions.data?.permissions?.write),
   }),
@@ -263,11 +271,9 @@ watch(
     props.setHeader({
       title: isIncoming.value ? __('Incoming Call') : __('Outgoing Call'),
       subtitle: startedAt.value.format('ddd, MMM D, YYYY · h:mm A'),
-      primary:
-        log.value && actions.value.primary
-          ? toButton(actions.value.primary)
-          : null,
-      buttons: log.value ? actions.value.buttons.map(toButton) : [],
+      primary: actions.value.primary ? toButton(actions.value.primary) : null,
+      buttons: actions.value.buttons.map(toButton),
+      // a note or task made from ⋯ links to the call's lead or deal, once loaded
       menu: log.value ? actions.value.menu.map(toButton) : [],
     }),
   { immediate: true },

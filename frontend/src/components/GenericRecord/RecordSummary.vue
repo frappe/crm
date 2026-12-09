@@ -75,7 +75,7 @@
           </p>
         </Tooltip>
         <div class="mt-0.5 flex min-w-0 items-center gap-1.5">
-          <p class="truncate text-sm text-ink-gray-5">{{ subtitle }}</p>
+          <p class="truncate text-sm text-ink-gray-5">{{ subtitleText }}</p>
           <Badge
             v-if="isReadOnly"
             :label="__('Read only')"
@@ -108,6 +108,8 @@ const props = defineProps({
   meta: { type: Object, required: true },
   doc: { type: Object, required: true },
   title: { type: String, required: true },
+  /** The line under the title in place of what the record is, such as a record body's. */
+  subtitle: { type: String, default: '' },
   name: { type: String, required: true },
   isReadOnly: { type: Boolean, default: false },
   /** The quick actions, getPanelQuickActions's. */
@@ -146,11 +148,14 @@ const initials = computed(() =>
     .map((word) => word[0])
     .join(''),
 )
-// what the record is, and its name when the title is another field
-const subtitle = computed(() =>
-  props.title === props.name
-    ? __(props.meta.name)
-    : `${__(props.meta.name)} · ${props.name}`,
+// what the record is, and its name when the title is another field, unless
+// the page gives its own line
+const subtitleText = computed(
+  () =>
+    props.subtitle ||
+    (props.title === props.name
+      ? __(props.meta.name)
+      : `${__(props.meta.name)} · ${props.name}`),
 )
 
 function setImage(file) {

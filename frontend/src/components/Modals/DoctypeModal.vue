@@ -25,6 +25,11 @@
       </DropdownSheet>
     </template>
     <component :is="body.component" v-if="showBody" v-bind="bodyProps" />
+    <component
+      :is="bodySkeleton"
+      v-else-if="content === 'skeleton'"
+      :doc="document.doc || null"
+    />
     <template v-else>
       <FieldLayout
         v-if="layout.data"
@@ -36,7 +41,7 @@
       <ErrorMessage v-if="error" :message="__(error)" />
     </template>
     <!-- a body's one main action is the footer's full-width button -->
-    <template v-if="showBody" #actions>
+    <template v-if="content !== 'form'" #actions>
       <Button
         v-if="bodyButtons.phoneMain"
         size="lg"
@@ -63,10 +68,16 @@
         <div class="mb-5 flex items-start justify-between gap-2">
           <div class="flex min-w-0 flex-col gap-1.5">
             <Dialog.Title as-child>
-              <h3 class="text-3xl-semibold leading-7 text-ink-gray-9">
+              <h3
+                v-if="heading"
+                class="text-3xl-semibold leading-7 text-ink-gray-9"
+              >
                 {{ heading }}
               </h3>
+              <!-- a body names its heading, and the line under it, once it draws -->
+              <Skeleton v-else class="my-1 h-5 w-40 rounded" />
             </Dialog.Title>
+            <Skeleton v-if="!heading" class="my-1 h-3.5 w-52 rounded" />
             <p v-if="subtitle" class="text-p-base text-ink-gray-5">
               {{ subtitle }}
             </p>
@@ -99,6 +110,11 @@
           </div>
         </div>
         <component :is="body.component" v-if="showBody" v-bind="bodyProps" />
+        <component
+          :is="bodySkeleton"
+          v-else-if="content === 'skeleton'"
+          :doc="document.doc || null"
+        />
         <div v-else>
           <FieldLayout
             v-if="layout.data"
@@ -111,7 +127,7 @@
         </div>
       </div>
       <div
-        v-if="!showBody || actions.footer.length"
+        v-if="content === 'form' || actions.footer.length"
         class="flex items-center gap-2 px-4 pb-7 pt-4 sm:px-6"
       >
         <template v-for="item in actions.footer" :key="item.label">
@@ -136,7 +152,7 @@
           @click="cancelEdit"
         />
         <Button
-          v-if="!showBody"
+          v-if="content === 'form'"
           :class="{ 'ml-auto': !editing }"
           variant="solid"
           :label="editMode ? __('Update') : __('Create')"
@@ -165,8 +181,21 @@ import {
   announceRecordDialogWrite,
   getOpenedRecord,
 } from '@/utils/recordDialog'
-import { getBodyButtons, getRecordBodyProps } from '@/utils/recordBody'
-import { Dialog, Dropdown, call, createResource, toast } from 'frappe-ui'
+import RecordBodySkeleton from '@/components/GenericRecord/RecordBodySkeleton.vue'
+import { getRecordFileBody } from '@/data/script'
+import {
+  getBodyButtons,
+  getDialogContent,
+  getRecordBodyProps,
+} from '@/utils/recordBody'
+import {
+  Dialog,
+  Dropdown,
+  Skeleton,
+  call,
+  createResource,
+  toast,
+} from 'frappe-ui'
 import {
   ref,
   computed,
@@ -232,6 +261,7 @@ const error = ref(null)
 const editMode = computed(() => Boolean(props.docname || document.doc?.name))
 const heading = computed(() => {
   if (showBody.value && bodyHeader.value.title) return bodyHeader.value.title
+  if (content.value !== 'form') return ''
   return editMode.value
     ? __('Edit {0}', [title.value])
     : __('Create {0}', [title.value])
@@ -241,11 +271,23 @@ const subtitle = computed(() =>
 )
 
 // a record script's body draws in place of the form until Edit; it may give the
-// header one primary action through setHeader
+// header one primary action through setHeader. Until the scripts set it, a
+// doctype whose record.js has a body shows its skeleton, never the form.
 const body = computed(() => (editMode.value && document.body) || null)
+const fileBody = computed(() => getRecordFileBody(props.doctype))
 const editing = ref(false)
-const showBody = computed(
-  () => Boolean(body.value?.component) && !editing.value,
+const content = computed(() =>
+  getDialogContent({
+    isSaved: editMode.value,
+    editing: editing.value,
+    fileBody: fileBody.value,
+    body: body.value,
+    scriptsLoaded: Boolean(document.scriptsLoaded),
+  }),
+)
+const showBody = computed(() => content.value === 'body')
+const bodySkeleton = computed(
+  () => fileBody.value?.skeleton || RecordBodySkeleton,
 )
 const bodyHeader = shallowRef({})
 // where the body's buttons draw: in the header on a computer, the footer and ⋯ on a phone
@@ -447,7 +489,7 @@ function afterUpdate() {
 }
 
 async function submit() {
-  if (showBody.value) return
+  if (content.value !== 'form') return
   // editors save their text on blur, so blur first when saving from the keyboard
   window.document.activeElement?.blur()
   await nextTick()

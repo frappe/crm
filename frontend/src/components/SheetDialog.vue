@@ -15,12 +15,17 @@
     >
       <span />
       <div class="flex flex-col items-center gap-1">
-        <h2 class="text-center text-3xl-semibold text-ink-gray-9">
+        <h2 v-if="title" class="text-center text-3xl-semibold text-ink-gray-9">
           {{ title }}
         </h2>
         <p v-if="subtitle" class="text-center text-p-sm text-ink-gray-5">
           {{ subtitle }}
         </p>
+        <!-- a title still on its way, such as a record body's -->
+        <template v-if="!title">
+          <Skeleton class="my-1 h-5 w-40 rounded" />
+          <Skeleton class="my-0.5 h-3 w-48 rounded" />
+        </template>
       </div>
       <div class="flex items-center justify-end gap-2">
         <slot name="title-end" />
@@ -69,7 +74,7 @@
 
 <script setup>
 import { isPhone, useBackClose } from '@/composables/phone'
-import { BottomSheet, Dialog } from 'frappe-ui'
+import { BottomSheet, Dialog, Skeleton } from 'frappe-ui'
 import { computed, useSlots } from 'vue'
 
 const props = defineProps({

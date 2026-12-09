@@ -34,8 +34,6 @@
       v-bind="scrollBox"
       :data-record-scroll="flat || undefined"
     >
-      <!-- what scrolls with the fields, above them -->
-      <slot name="before" />
       <!-- a flat page keeps a cached record on screen while it reloads -->
       <div
         v-if="document.get.loading && !(flat && document.doc)"
