@@ -27,8 +27,22 @@ vi.mock('frappe-ui', () => ({
 vi.mock('@/stores/global', () => ({
   globalStore: () => ({ $dialog: vi.fn(), $socket: null, makeCall: vi.fn() }),
 }))
+// page scripts wait for the fields they may name
+const doctypesMeta = vi.hoisted(() => {
+  const fields = (...names) => ({
+    fields: names.map((fieldname) => ({ fieldname })),
+  })
+  return {
+    'CRM Deal': fields('status', 'deal_owner', 'organization', 'probability'),
+    'CRM Lead': fields('status', 'lead_owner'),
+    'CRM Organization': fields('organization_name', 'address', 'website'),
+    Contact: fields('email_id', 'mobile_no', 'company_name', 'address'),
+    'CRM Task': fields('all_day', 'due_date'),
+    'FCRM Note': fields('title'),
+  }
+})
 vi.mock('@/stores/meta', () => ({
-  getMeta: () => ({ doctypesMeta: {}, doctypeMeta: { value: { fields: [] } } }),
+  getMeta: () => ({ doctypesMeta, doctypeMeta: { value: { fields: [] } } }),
 }))
 vi.mock('@/router', () => ({
   default: { push: vi.fn(), beforeEach() {}, afterEach() {}, onError() {} },
@@ -42,7 +56,12 @@ vi.mock('@/composables/useAttachments', () => ({
 vi.mock('@/utils/dialogs', () => ({}))
 vi.mock('@/composables/doctypeModal', () => ({ useDoctypeModal: () => ({}) }))
 vi.mock('@/components/EnrichFromWebsite.vue', () => ({ default: {} }))
-vi.mock('@/stores/statuses', () => ({ statusesStore: () => ({}) }))
+vi.mock('@/stores/statuses', () => {
+  const statuses = { list: { promise: Promise.resolve() }, data: [] }
+  return {
+    statusesStore: () => ({ leadStatuses: statuses, dealStatuses: statuses }),
+  }
+})
 vi.mock('@/components/Modals/DealModal.vue', () => ({ default: {} }))
 vi.mock('@/components/Modals/ContactModal.vue', () => ({ default: {} }))
 // CRM Lead's record.js draws these; their imports are too slow for a test's 5s
@@ -55,6 +74,20 @@ vi.mock('@/components/FollowUp/NextStepGlance.vue', () => ({ default: {} }))
 vi.mock('@/components/FollowUp/NextStepSection.vue', () => ({ default: {} }))
 vi.mock('@/components/FollowUp/followUpSheet', () => ({}))
 vi.mock('@/composables/lostReason', () => ({}))
+// CRM Deal's and CRM Lead's tabs and sections; WhatsApp's needs its app
+vi.mock('@/components/Activities/WhatsAppTab.vue', () => ({ default: {} }))
+vi.mock('@/components/Activities/QuotationsList.vue', () => ({ default: {} }))
+vi.mock('@/components/Contacts/AddContactSheet.vue', () => ({ default: {} }))
+vi.mock('@/components/Contacts/DealContactsPhone.vue', () => ({ default: {} }))
+vi.mock('@/components/Contacts/DealContactsSection.vue', () => ({
+  default: {},
+}))
+vi.mock('@/components/Modals/ConvertToDealSheet.vue', () => ({ default: {} }))
+vi.mock('@/components/Modals/EventModal.vue', () => ({ default: {} }))
+vi.mock('@/composables/dealContacts', () => ({
+  getDealContactCommands: () => [],
+  useDealContacts: () => ({}),
+}))
 
 const documents = {
   'CRM Deal': {
@@ -319,14 +352,22 @@ describe('standard CRM Form Script rows', () => {
     )
   })
 
-  it('all three CRM Deal rows load as CRMDeal controllers', async () => {
+  it('all three CRM Deal rows load as CRMDeal controllers, after the bundled file', async () => {
     const deal = await openRecord('CRM Deal', 'D-all')
-    expect(classNames(deal)).toEqual(['CRMDeal', 'CRMDeal', 'CRMDeal'])
+    expect(classNames(deal)).toEqual([
+      'CRMDeal',
+      'CRMDeal',
+      'CRMDeal',
+      'CRMDeal',
+    ])
+    expect(deal.getControllers()[0]._scriptName).toBe(
+      'doctypes/crm_deal/record',
+    )
   })
 
   it('Product Details for CRM Lead loads', async () => {
     const lead = await openRecord('CRM Lead', 'L-products')
-    expect(classNames(lead)).toEqual(['CRMLead'])
+    expect(classNames(lead)).toEqual(['CRMLead', 'CRMLead'])
   })
 })
 
@@ -370,19 +411,37 @@ describe('a class script remove hook', () => {
 describe('bundled record scripts', () => {
   it('CRM Organization sets its header, tabs and panel sections', async () => {
     const org = await openRecord('CRM Organization', 'Acme')
-    expect(org.document.tabs.map((t) => t.name)).toEqual([
-      'Deals',
-      'Connections',
-    ])
+    expect(org.document.tabs.map((t) => t.label)).toEqual(['Deals', undefined])
+    expect(org.document.tabs[1].condition()).toBe(false)
     expect(org.document.tabOrder).toEqual(['deals', 'contacts'])
     expect(org.document.panelSections[0].name).toBe('contacts')
     expect(org.document.actions[0].name).toBe('enrich')
   })
 
   it('Contact sets its quick action and tabs', async () => {
+    documents.Contact.mobile_no = '+91 1'
+    const { setEnabled } = await import('@/composables/telephony')
+    setEnabled('twilio', true)
     const contact = await openRecord('Contact', 'Jane')
     expect(contact.document.quickActions[0].key).toBe('call')
     expect(contact.document.tabOrder).toEqual(['deals'])
+    setEnabled('twilio', false)
+  })
+
+  it('CRM Lead and CRM Deal set their header, tabs, activity tabs and sections', async () => {
+    const lead = await openRecord('CRM Lead', 'L-bundled')
+    expect(lead.document.actions.map((a) => a.name)).toEqual([
+      'enrich',
+      'convert',
+    ])
+    expect(lead.document.activityTabs).toEqual(['calls', 'tasks', 'notes'])
+    const deal = await openRecord('CRM Deal', 'D-bundled')
+    expect(deal.document.tabs.map((t) => t.name)).toEqual(
+      expect.arrayContaining(['events', 'whatsapp', 'quotations']),
+    )
+    expect(deal.document.panelSections.map((s) => s.name)).toContain(
+      'contacts_section',
+    )
   })
 
   it('CRM Task and FCRM Note add their Open action', async () => {
@@ -390,6 +449,29 @@ describe('bundled record scripts', () => {
     const note = await openRecord('FCRM Note', 'N-1')
     expect(task.document.actions[0].label).toBe('Open Deal')
     expect(note.document.actions[0].label).toBe('Open Lead')
+    // the route the class scripts pushed
+    const { default: router } = await import('@/router')
+    await task.document.actions[0].onClick()
+    expect(router.push).toHaveBeenLastCalledWith({
+      name: 'Deal',
+      params: { dealId: 'D-1' },
+    })
+    await note.document.actions[0].onClick()
+    expect(router.push).toHaveBeenLastCalledWith({
+      name: 'Lead',
+      params: { leadId: 'L-1' },
+    })
+  })
+  it('report no page script problem for any bundled record file', async () => {
+    const { problemLog } = await import('@/pageScripts/problems')
+    const doctypes = ['CRM Lead', 'CRM Deal', 'Contact', 'CRM Organization']
+    for (const doctype of [...doctypes, 'CRM Task', 'FCRM Note']) {
+      await openRecord(doctype, `${doctype}-problems`)
+    }
+    const bundled = problemLog
+      .list()
+      .filter((problem) => problem.script.startsWith('doctypes/'))
+    expect(bundled).toEqual([])
   })
 })
 
