@@ -77,9 +77,10 @@ export const TIMELINE_ROWS = {
   // ActivityTimeline draws the author's avatar on the axis for these two
   email: { row: markRaw(EmailRow) },
   comment: { row: markRaw(CommentRow) },
-  call: { row: CallRow, icon: CallIcon },
-  note: { row: markRaw(NoteRow), icon: iconOf(NoteIcon) },
-  task: { row: markRaw(TaskRow), icon: iconOf(TaskIcon) },
+  // a row of a dialog record names its doctype, whose dialog loads ahead
+  call: { row: CallRow, icon: CallIcon, doctype: 'CRM Call Log' },
+  note: { row: markRaw(NoteRow), icon: iconOf(NoteIcon), doctype: 'FCRM Note' },
+  task: { row: markRaw(TaskRow), icon: iconOf(TaskIcon), doctype: 'CRM Task' },
   sla: { row: markRaw(SlaRow), icon: SlaIcon },
   converted: { row: markRaw(RecordEventRow), icon: ConvertedIcon },
   record_created: { row: markRaw(RecordEventRow), icon: RecordCreatedIcon },

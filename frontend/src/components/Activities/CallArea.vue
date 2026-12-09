@@ -22,7 +22,7 @@
     </div>
     <div
       class="flex flex-col gap-2 border cursor-pointer border-outline-elevation-2 rounded-5 bg-surface-elevation-1 px-3 py-2.5 text-ink-gray-9"
-      @click="router.push(getDoctypeRoute('CRM Call Log', call.name))"
+      @click="openRecordDialog(router, 'CRM Call Log', call)"
     >
       <div class="flex items-center justify-between">
         <div class="inline-flex gap-2 items-center text-base-medium">
@@ -95,7 +95,7 @@ import AudioPlayer from '@/components/Activities/AudioPlayer.vue'
 import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
 import { getCallStatusLabel, statusColorMap } from '@/utils/callLog.js'
 import { formatDate } from '@/utils'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { openRecordDialog } from '@/utils/recordDialogOpen'
 import { Avatar, Badge } from 'frappe-ui'
 import { reactive } from 'vue'
 import { useRouter } from 'vue-router'
