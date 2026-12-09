@@ -20,6 +20,10 @@ def get_context():
 		frappe.throw(_("You do not have permission to access Frappe CRM"), frappe.PermissionError)
 
 	redirect_to_set_password()
+	if will_see_guided_setup():
+		from crm.demo.api import queue_demo_data
+
+		queue_demo_data()
 
 	frappe.db.commit()  # page renders are GET, not auto-committed  # nosemgrep
 	context = frappe._dict()

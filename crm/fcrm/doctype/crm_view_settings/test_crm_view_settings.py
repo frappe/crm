@@ -8,6 +8,7 @@ import frappe
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
 	create_or_update_standard_view,
+	fetch_and_update_kanban_columns,
 	set_as_default,
 	update,
 )
@@ -98,3 +99,28 @@ class TestCRMViewSettings(FrappeTestCase):
 
 		update({**view, "name": doc.name, "group_by_settings": None})
 		self.assertIsNone(stored_grouping(doc.name))
+
+	def test_reload_kanban_columns_drops_deleted_values_and_keeps_hidden_ones(self):
+		view = frappe.get_doc(
+			{
+				"doctype": "CRM View Settings",
+				"label": "Deals Kanban",
+				"dt": "CRM Deal",
+				"type": "kanban",
+				"user": "Administrator",
+				"column_field": "status",
+				"kanban_columns": json.dumps(
+					[
+						{"name": "Qualification"},
+						{"name": "Deleted Status"},
+						{"name": "Hidden Gone", "delete": True},
+					]
+				),
+			}
+		).insert()
+
+		names = [column["name"] for column in json.loads(fetch_and_update_kanban_columns(view.name))]
+
+		self.assertIn("Qualification", names)
+		self.assertIn("Hidden Gone", names)
+		self.assertNotIn("Deleted Status", names)

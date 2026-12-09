@@ -722,6 +722,70 @@ class TestGetDealContacts(FrappeTestCase):
 		self.assertNotIn("crm.user1@example.com", get_assigned_users("CRM Deal", deal.name))
 
 
+class TestCRMDealProductTotals(FrappeTestCase):
+	def tearDown(self) -> None:
+		frappe.db.rollback()
+
+	def test_totals_from_product_rows(self):
+		deal = create_test_deal(
+			products=[
+				{"product_name": "Widget", "qty": 2, "rate": 100},
+				{"product_name": "Gadget", "qty": 1, "rate": 50, "discount_percentage": 10},
+			]
+		)
+
+		widget, gadget = deal.products
+		self.assertEqual((widget.amount, widget.discount_amount, widget.net_amount), (200, 0, 200))
+		self.assertEqual((gadget.amount, gadget.discount_amount, gadget.net_amount), (50, 5, 45))
+		self.assertEqual((deal.total, deal.net_total), (250, 245))
+
+	def test_save_with_only_product_rows_stores_totals(self):
+		"""An API save that sends only product rows; the server sets total and net_total from them."""
+		deal = create_test_deal()
+
+		deal.update({"products": [{"product_name": "Widget", "qty": 1, "rate": 100}]})
+		deal.save()
+
+		stored = frappe.db.get_value("CRM Deal", deal.name, ["total", "net_total"], as_dict=True)
+		self.assertEqual((stored.total, stored.net_total), (100, 100))
+
+	def test_full_discount_leaves_net_total_zero(self):
+		deal = create_test_deal(
+			products=[{"product_name": "Widget", "qty": 1, "rate": 100, "discount_percentage": 100}]
+		)
+
+		self.assertEqual((deal.total, deal.net_total), (100, 0))
+
+	def test_removing_products_clears_totals(self):
+		deal = create_test_deal(products=[{"product_name": "Widget", "qty": 1, "rate": 100}])
+
+		deal.products = []
+		deal.save()
+
+		self.assertEqual((deal.total, deal.net_total), (0, 0))
+
+	def test_expected_deal_value_follows_net_total(self):
+		frappe.db.set_single_value("FCRM Settings", "auto_update_expected_deal_value", 1)
+		deal = create_test_deal(
+			expected_deal_value=1,
+			products=[{"product_name": "Widget", "qty": 3, "rate": 100, "discount_percentage": 10}],
+		)
+
+		self.assertEqual(deal.expected_deal_value, 270)
+
+	def test_expected_deal_value_filled_from_products(self):
+		frappe.db.set_single_value("FCRM Settings", "auto_update_expected_deal_value", 1)
+		deal = create_test_deal(products=[{"product_name": "Widget", "qty": 1, "rate": 100}])
+
+		self.assertEqual(deal.expected_deal_value, 100)
+
+	def test_expected_deal_value_kept_without_products(self):
+		frappe.db.set_single_value("FCRM Settings", "auto_update_expected_deal_value", 1)
+		deal = create_test_deal(expected_deal_value=500)
+
+		self.assertEqual(deal.expected_deal_value, 500)
+
+
 def create_test_user_with_role(email, doctype, create=0):
 	"""Create (or reuse) a user whose only custom role reads `doctype`, optionally with create"""
 	role = f"Test {doctype} Access"

@@ -45,3 +45,7 @@ crm.patches.v1_0.add_all_day_to_task_quick_entry
 crm.patches.v1_0.enable_morning_digest
 crm.patches.v1_0.give_sales_users_flow_role
 crm.patches.v1_0.add_user_email_subject_fields
+crm.patches.v1_0.stop_appending_email_to_lead
+crm.patches.v1_0.set_sla_min_call_seconds
+crm.patches.v1_0.credit_past_call_sla_responses
+crm.patches.v1_0.encrypt_exotel_webhook_verify_token

@@ -410,6 +410,7 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
+import { showActivitiesTab } from '@/utils/activitiesTab'
 import { useUnsavedChangesWarning } from '@/composables/useUnsavedChangesWarning'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 
@@ -591,6 +592,7 @@ function paletteContext() {
     group: 'Deal',
     assignees,
     tabs,
+    activeTab,
     changeTabTo,
     activities: () => activities.value,
     hasEmail: () => Boolean(doc.value?.email),
@@ -993,11 +995,12 @@ function deleteDeal() {
 
 const activities = ref(null)
 
-function openEmailBox() {
-  if (!['emails', 'comments', 'activities'].includes(activeTab.value)) {
-    activities.value.changeTabTo('emails')
-  }
-  nextTick(() => activities.value.emailBox?.openEmailBox())
+async function openEmailBox() {
+  const tab = ['emails', 'comments', 'activities'].includes(activeTab.value)
+    ? activeTab.value
+    : 'emails'
+  const shown = await showActivitiesTab(() => activities.value, activeTab, tab)
+  shown?.emailBox?.openEmailBox()
 }
 
 function statusLabel(status) {

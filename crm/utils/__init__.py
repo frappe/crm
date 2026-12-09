@@ -12,6 +12,42 @@ from frappe.utils import floor, now
 from phonenumbers import NumberParseException
 from phonenumbers import PhoneNumberFormat as PNF
 
+FALLBACK_REGION = "IN"
+
+
+def get_default_region() -> str:
+	"""ISO 3166 alpha-2 region used to parse numbers typed without a country code,
+	taken from the site's System Settings country."""
+	country = frappe.db.get_single_value("System Settings", "country")
+	if not country:
+		return FALLBACK_REGION
+	from frappe.geo.country_info import get_country_info
+
+	code = get_country_info(country).get("code")
+	return code.upper() if code else FALLBACK_REGION
+
+
+def normalize_phone(phone_number: str | None, region: str | None = None) -> str:
+	"""Canonical E.164 form of a phone number, so numbers typed in different formats
+	compare equal. A number that cannot be parsed as valid keeps its digits behind a
+	plus sign, which is still stable across spacing and punctuation."""
+	if not phone_number:
+		return ""
+	raw = phone_number.strip()
+	digits = re.sub(r"\D", "", raw)
+	if not digits:
+		return ""
+
+	region = region or get_default_region()
+	for candidate in (raw, f"+{digits}"):
+		try:
+			parsed = phonenumbers.parse(candidate, region)
+		except NumberParseException:
+			continue
+		if phonenumbers.is_valid_number(parsed):
+			return phonenumbers.format_number(parsed, PNF.E164)
+	return f"+{digits}"
+
 
 def parse_phone_number(phone_number: str, default_country: str = "IN"):
 	try:

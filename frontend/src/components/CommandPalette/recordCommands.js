@@ -2,6 +2,7 @@ import { call, toast } from 'frappe-ui'
 import { nextTick } from 'vue'
 import { copyToClipboard } from '@/utils'
 import { usersStore } from '@/stores/users'
+import { showActivitiesTab } from '@/utils/activitiesTab'
 
 export function recordCommands(context) {
   return [
@@ -101,17 +102,14 @@ function commentCommand(context) {
   }
 }
 
-function openCommentBox(context) {
-  const activities = context.activities()
-  if (!activities) return
-  activities.changeTabTo('comments')
-  // The box may still be mounting after the tab switch; retry until it's there.
-  const open = (attempt = 0) => {
-    const box = activities.emailBox
-    if (box?.openCommentBox) return box.openCommentBox()
-    if (attempt < 5) nextTick(() => open(attempt + 1))
-  }
-  nextTick(() => open())
+async function openCommentBox(context) {
+  if (!context.tabs.value?.some((tab) => tab.value === 'comments')) return
+  const shown = await showActivitiesTab(
+    context.activities,
+    context.activeTab,
+    'comments',
+  )
+  shown?.emailBox?.openCommentBox()
 }
 
 function templateCommand(context) {
@@ -129,7 +127,7 @@ function templateCommand(context) {
 }
 
 async function openEmailTemplates(context) {
-  context.openEmailBox()
+  await context.openEmailBox()
   await nextTick()
   context.activities()?.emailBox?.editor?.openTemplateSelector?.()
 }
