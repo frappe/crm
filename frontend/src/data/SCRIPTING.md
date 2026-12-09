@@ -9,7 +9,7 @@ A doctype changes its generic list page (`/crm/<slug>`) and generic record page 
 | A file CRM bundles | `frontend/src/doctypes/<dt_slug>/record.js` or `record.ts` | `list.js` or `list.ts` in the same folder | `kanban.js` or `kanban.ts` | First |
 | A `CRM Form Script` row (`is_standard` for another app's rows) | `view` = `Form` | `view` = `List` | `view` = `Kanban` | After the bundled file, one row after the other |
 
-`<dt_slug>` is the doctype name in lower case with `_` for spaces, such as `crm_task`. A file exports one class per doctype, named after the doctype with no spaces (`class CRMTask`). A row holds the same class as text. Another app ships its scripts as standard `CRM Form Script` rows; it builds components with the `h` the controller gets.
+`<dt_slug>` is the doctype name in lower case with `_` for spaces, such as `crm_task`. CRM's own files are page scripts: one `export default { … }` (see [Record page script](#record-page-script), [List page](#list-page) and [Kanban cards](#kanban-cards)). An old file or row exports one class per doctype, named after the doctype with no spaces (`class CRMTask`), and still runs; a row holds the class as text. Another app ships its scripts as standard `CRM Form Script` rows; it builds components with the `h` the controller gets.
 
 A controller gets these helpers on `this`: `call`, `toast`, `createDialog`, `formDialog`, `router`, `socket`, `h`, `throwError`, `getMeta`, and `crm.makePhoneCall` and `crm.openSettings`. A record controller also gets `this.doc`. An old class list controller also gets `this.list` (the list's last response as `data`, and `reload()`). Record and class list controllers also get `this.isPhone`, a read-only ref that is true below 640px, so one script can lay out for both widths.
 
@@ -74,6 +74,49 @@ class CRMOrganization {
 }
 ```
 
+## Record page script
+
+A record page runs `frontend/src/doctypes/<dt_slug>/record.js`, then its `CRM Form Script` rows with `view` = `Form`, as page scripts: one `export default { … }` each. `crm.api.scripts.get_script_context` (`view: 'Form'`) lists the keys, the properties and what `page` has; `check_script` and `save_script` check a script before it is saved. The settings above become keys: `header`, `quickActions`, `tabs`, `panelSections` and `fields` hold items keyed by name (a quick action's `key` is its name, `condition` is `hidden`, `setFieldProperties` is `fields.<fieldname>`), `statuses` and `activityTabs` are name lists, `tabOrder` and `panelSectionOrder` are `order.tabs` and `order.panelSections`, and `timelineRows` is a value. A property is a value or a function of `page`, which the page calls again as what it reads changes.
+
+| Hook | What it does |
+| --- | --- |
+| `onOpen(page)` | Runs once when the record opens; load data into `page.state` here. |
+| `beforeSave(page)` | Runs before each save. A thrown `Error`, or `page.fields.setError(…)`, stops the save and shows its message. |
+| `afterSave(page, changed)` | Runs after a save. `changed` holds the fieldnames the save wrote, such as `['status', 'lost_reason']`. |
+| `fields.<fieldname>.onChange(page, value, oldValue)` | Runs when the field changes: on the record page, from its status picker and the command palette, and on a Kanban drop. A table column's is `fields.<table>.<column>.onChange(page, row, value, oldValue)`. |
+
+An `onChange` stops its change by returning `false` (quietly) or by throwing an `Error` (its message shows as an error toast): the old value goes back, so nothing saves it. Setting the old value back yourself works too. A mistake such as a `TypeError` is reported, and the change goes on.
+
+CRM's own files may also set what imports components and app code: `component`, `props`, `commands`, `primary`, `tooltip` and `shortLabel` on header and quick actions; `component`, `props`, `action`, `menuItem` and a component `icon` on tabs; `title`, `component`, `props`, `phone`, `glance`, `count`, `action`, `commands` and a component `icon` on panel sections; `create`, `edit`, `validate`, `onCreate` and `itemPlaceholder` on fields; and `timelineRows`. They work as the settings above describe. The checker refuses them in a site script, which `get_script_context` does not tell about them. A field function is a function of `page` that returns the function the field calls: `create: (page) => (value, close) => …`.
+
+A New Lead, Deal or Contact dialog runs the script of the record it creates, so an item that has no place there sets `hidden: (page) => page.isNew`. CRM Lead's status hook asks for a Lost reason:
+
+```js
+export default {
+  header: {
+    convert: { label: __('Convert to deal'), primary: true, hidden: (page) => page.isNew, run: (page) => convert(page.doc) },
+  },
+  tabs: { connections: { hidden: true } },
+  activityTabs: ['calls', 'tasks', 'notes'],
+  order: { panelSections: (page) => (page.isPhone ? ['sla', 'next_step'] : ['next_step', 'sla']) },
+  fields: {
+    status: {
+      async onChange(page, value) {
+        if (value !== 'Lost') return
+        const reason = await askLostReason()
+        if (!reason) return false
+        Object.assign(page.doc, reason)
+      },
+    },
+  },
+  afterSave(page, changed) {
+    if (changed.includes('lead_owner')) reloadAssignees(page.doc.name)
+  },
+}
+```
+
+A site script has no `askLostReason`: it asks with `page.dialog.form({ title, fields })`, which resolves to `null` on Cancel.
+
 ## Command palette
 
 The command palette (⌘K) lists the actions of the open record page in one group named after the doctype, in the page's order: the status and the header, the quick actions and the image, the people, the side panel sections from top to bottom, the tab actions, Go to tab, and the `⋯` menu. An action that is off shows greyed, with the reason at the end of the row; it does not run.
@@ -100,7 +143,7 @@ A command is `{ label, icon, run }`, or `{ label, icon, items }` for a second st
 
 A command must call the same functions that the component calls, so it works also while the section is closed, scrolled away, or on a phone where its tab or sheet is not open. The page reads `commands` each time the palette shows, so it can read the component's data (such as a cached resource) at that time. A `commands` function that throws adds no commands, and logs the error.
 
-`commands` is a function, so only a record script (a bundled `record.js` or a class controller row) can set it. A page script (`export default { … }`) cannot.
+`commands` calls CRM's own code, so only CRM's own files (a bundled `record.js`) and class controller rows set it. The checker refuses it in a site page script.
 
 The generic list page lists its New, the header's buttons, Open in Desk, Switch view, the open view's actions, Save view and Discard (with unsaved changes), Filter list, Sort by, Group by or Kanban columns, Edit columns or Kanban settings, Refresh list, and the toolbar's `⋯` items, in a group named after the list. While rows are selected, the bulk bar's actions, `bulkActions` included, come first in a group of their own ("3 selected").
 
@@ -164,7 +207,7 @@ export default {
 }
 ```
 
-A card dropped on another kanban column runs the record scripts' hook for the column field (such as `status()`), as a change on the record page does, then saves the field with what the hook set. The hook may stop the change (a Lost status asks for a reason, and Cancel stops it), which puts the card back.
+A card dropped on another kanban column runs as the record page's status picker does: the record scripts' hook for the column field (`fields.<field>.onChange`, or a class's `<field>()`), then the record's save with what the hook set, through `beforeSave` and `afterSave`, with no success toast. A hook that stops the change (a Lost status asks for a reason, and Cancel stops it), a `beforeSave` that stops the save, or a failed save puts the card back.
 
 ## Kanban cards
 
@@ -190,6 +233,7 @@ export default {
 
 | Old | New | What happens |
 | --- | --- | --- |
+| CRM's own `record.js` classes (`class CRMLead extends SalesRecord`, …) | `export default { … }` page scripts | CRM's files moved; `salesRecord.js` is a module the Lead and Deal files spread. A site's class or `setupForm` row still runs, after the bundled file, and logs a deprecation warning once per script. Its items and the bundled items show together. |
 | `this.actions` | `this.header` | Works, and logs a deprecation warning once per script. Its items show after the `header` items. It is a list of its own, which every controller of the page shares, as on v16: assigning it cannot remove the bundled header items, such as a lead's Convert to deal. |
 | `frontend/src/doctypes/<dt_slug>/form.js` | `record.js` | Renamed; the `CRM Form Script.view` value `Form` stays. |
 | `setupForm` returning `actions`, `statuses` | A class with `header`, `statuses` | Still runs on the generic record page, once each time the record opens, after the record loads. A class's `statuses` win over it. |

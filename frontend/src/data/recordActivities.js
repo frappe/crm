@@ -9,10 +9,13 @@ import { useDoctypeModal } from '@/composables/doctypeModal'
 import { isDocumentDeleted } from '@/data/document'
 import { createResource, getCachedResource } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, shallowReactive } from 'vue'
 
 // one save sends several doc_updates: wait a moment, then fetch once
 const REFRESH_DEBOUNCE_MS = 300
+// the records whose timeline is made: frappe-ui's resource cache is not
+// reactive, so a computed reading a timeline's tasks runs again once it is
+const madeTimelines = shallowReactive(new Set())
 
 /**
  * A record's timeline from crm.api.record.get_activities, in the row shape
@@ -35,6 +38,7 @@ export function useRecordActivities(doctype, name, socket) {
     ],
     onSuccess: (response) => applyFirstPage(pagedSources, response),
   })
+  madeTimelines.add(`${doctype}:${name}`)
 
   let isMounted = false
   // Frappe sends a doc_update for a delete too: a refresh due after the page
@@ -97,6 +101,7 @@ export function getOlderPagedRows(rows, response) {
 
 /** The CRM Tasks of a record's open timeline, as its task rows carry them. */
 export function getRecordTasks(doctype, name) {
+  if (!madeTimelines.has(`${doctype}:${name}`)) return []
   const timeline = getCachedResource(getCacheKey(doctype, name))
   return (timeline?.data || [])
     .filter((row) => row.type === 'task')

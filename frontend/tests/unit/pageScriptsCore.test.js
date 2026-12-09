@@ -266,7 +266,7 @@ describe('beforeSave', () => {
         className: 'CRMDeal',
         page,
         report: (p) => problems.push(p),
-        onSaveStopped: stopped,
+        onStopped: stopped,
       },
     )
     return { parent, problems, stopped }

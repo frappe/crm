@@ -37,7 +37,7 @@
 							"builtinWhen": {
 								"emails": "has email field",
 								"comments": "phone only",
-								"calls,tasks,notes": "has any; Lead, Deal: always",
+								"calls,tasks,notes": "has any, or in activityTabs",
 								"connections": "has any, and phone or Connections section hidden"
 							},
 							"patchable": ["hidden", "label", "icon"],
@@ -66,6 +66,18 @@
 					"pages": { "generic": {} },
 					"note": "In order; only the status field's names."
 				},
+				"activityTabs": {
+					"shape": "list",
+					"names": ["calls", "tasks", "notes"],
+					"pages": { "generic": {} }
+				},
+				"timelineRows": {
+					"shape": "value",
+					"type": "object",
+					"appOnly": true,
+					"pages": { "generic": {} },
+					"note": "Timeline rows by type: {type: component | {row, icon}}. CRM's own files only."
+				},
 				"order": {
 					"shape": "order",
 					"lists": {
@@ -89,7 +101,7 @@
 			"handlers": {
 				"onOpen": { "args": ["page"], "note": "Once on open; load data into page.state." },
 				"beforeSave": { "args": ["page"], "note": "Throw page.fields.setError(…) or an Error to stop the save." },
-				"afterSave": { "args": ["page"], "note": "After a save." }
+				"afterSave": { "args": ["page", "changed"] }
 			},
 			"page": {
 				"reads": ["doc", "doctype", "isNew", "isDirty", "isPhone", "user", "state"],
@@ -226,30 +238,48 @@
 				"confirm": { "type": "string" },
 				"input": { "type": "array" },
 				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "values"] },
-				"items": { "type": "items", "kind": "action", "function": false }
+				"items": { "type": "items", "kind": "action", "function": false },
+				"tooltip": { "type": "string", "appOnly": true },
+				"primary": { "type": "boolean", "appOnly": true, "note": "header: a solid button after Save" },
+				"shortLabel": { "type": "string", "appOnly": true, "note": "quick action: the phone bar's label" },
+				"component": { "type": "object", "appOnly": true, "note": "drawn in place of a button" },
+				"props": { "type": "object", "appOnly": true, "note": "the component's props" },
+				"commands": { "type": "function", "function": false, "appOnly": true, "note": "header: (ctx) palette rows" }
 			},
-			"addsWith": [["label", "run"], ["label", "items"]]
+			"addsWith": [["label", "run"], ["label", "items"], ["component"]]
 		},
 		"tab": {
 			"properties": {
 				"label": { "type": "string" },
-				"icon": { "type": "string" },
+				"icon": { "type": ["string", "object"], "appOnly": "object" },
 				"hidden": { "type": "boolean" },
 				"linkedList": { "type": "object" },
-				"render": { "type": "function", "render": true }
+				"render": { "type": "function", "render": true },
+				"component": { "type": "object", "appOnly": true },
+				"props": { "type": "object", "appOnly": true },
+				"action": { "type": "object", "appOnly": true, "note": "{label, icon, run} or {label, items}: the tab's +" },
+				"menuItem": { "type": "object", "appOnly": true, "note": "{label, icon, run}: Activity's New entry" }
 			},
-			"addsWith": [["label", "linkedList"], ["label", "render"]]
+			"addsWith": [["label", "linkedList"], ["label", "render"], ["label", "component"]]
 		},
 		"section": {
 			"properties": {
 				"label": { "type": "string" },
-				"icon": { "type": "string" },
+				"icon": { "type": ["string", "object"], "appOnly": "object" },
 				"hidden": { "type": "boolean" },
 				"opened": { "type": "boolean" },
 				"linkedList": { "type": "object" },
-				"render": { "type": "function", "render": true }
+				"render": { "type": "function", "render": true },
+				"title": { "type": "string", "appOnly": true, "note": "the phone sheet's title" },
+				"component": { "type": "object", "appOnly": true },
+				"props": { "type": "object", "appOnly": true },
+				"phone": { "type": "string", "appOnly": true, "note": "'glance': a row under a phone's card" },
+				"glance": { "type": "object", "appOnly": true, "note": "the phone row's component" },
+				"count": { "type": "number", "appOnly": true, "note": "a phone tab's count" },
+				"action": { "type": "object", "appOnly": true, "note": "{label, icon, run}: a phone tab's +" },
+				"commands": { "type": "function", "function": false, "appOnly": true, "note": "(ctx) palette rows" }
 			},
-			"addsWith": [["label", "linkedList"], ["label", "render"]]
+			"addsWith": [["label", "linkedList"], ["label", "render"], ["label", "component"]]
 		},
 		"field": {
 			"properties": {
@@ -265,7 +295,12 @@
 				"onChange": { "type": "function", "handler": true, "args": ["page", "value", "oldValue"], "note": "child column: (page, row, value, oldValue)" },
 				"onRowAdd": { "type": "function", "handler": true, "args": ["page", "row"] },
 				"onRowRemove": { "type": "function", "handler": true, "args": ["page", "row"] },
-				"onClick": { "type": "function", "handler": true, "args": ["page"], "note": "Button field" }
+				"onClick": { "type": "function", "handler": true, "args": ["page"], "note": "Button field" },
+				"create": { "type": "function", "appOnly": true, "note": "fn(page) returning (value, close) => …: Create New of a Link" },
+				"edit": { "type": "function", "appOnly": true, "note": "fn(page) returning (value) => …: open the linked record" },
+				"validate": { "type": "function", "appOnly": true, "note": "Dropdown: fn(page) returning (value) => error text" },
+				"onCreate": { "type": "function", "appOnly": true, "note": "Dropdown: fn(page) returning (value) => promise of added" },
+				"itemPlaceholder": { "type": "string", "appOnly": true, "note": "Dropdown: a new row's placeholder" }
 			},
 			"addsWith": []
 		},
