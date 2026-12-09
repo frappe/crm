@@ -27,13 +27,20 @@
     >
       <slot name="header-bottom" />
     </div>
-    <div class="h-full overflow-y-auto p-8 pt-0 max-sm:p-4">
+    <!-- A child marked h-full fills the rest of the box. The inner div only has
+         a min height, so h-full alone would not resolve. -->
+    <ScrollArea
+      class="min-h-0 flex-1"
+      viewportClass="p-8 pt-0 max-sm:p-4 [&>div]:flex [&>div]:min-h-full [&>div]:flex-col [&>div>.h-full]:flex-1"
+    >
       <slot name="content" />
-    </div>
+    </ScrollArea>
   </div>
 </template>
 
 <script setup>
+import { ScrollArea } from 'frappe-ui'
+
 defineProps({
   title: { type: String, default: '' },
   description: { type: String, default: '' },

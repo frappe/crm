@@ -103,62 +103,68 @@
         </span>
       </button>
 
-      <ComboboxOptions
-        class="crm-command-palette-list overflow-y-auto py-2"
-        :class="isPhone ? 'min-h-0 flex-1' : 'max-h-[380px] min-h-[7rem]'"
-        static
-        :hold="true"
+      <!-- the height cap sits on the viewport: the root only clips, so a capped
+           root would leave its h-full viewport unscrolled -->
+      <ScrollArea
+        :class="{ 'min-h-0 flex-1': isPhone }"
+        :viewportClass="
+          isPhone
+            ? 'crm-command-palette-list py-2'
+            : 'crm-command-palette-list max-h-[380px] min-h-[7rem] py-2'
+        "
       >
-        <div
-          v-if="commandPaletteLoading || !listedItems.length"
-          class="flex flex-col items-center py-12 text-ink-gray-4"
-        >
-          <component
-            :is="emptyIcon"
-            class="mb-2.5 size-8 opacity-40"
-            :class="{ 'animate-spin': isBusy }"
-          />
-          <span class="text-base">{{ emptyMessage }}</span>
-          <button
-            v-if="askRow && !isBusy && !isPhone"
-            type="button"
-            class="mt-3 flex items-center gap-1.5 text-sm text-ink-gray-6 hover:text-ink-gray-8"
-            @mousedown.prevent
-            @click="runCommandPaletteItem(askRow)"
+        <ComboboxOptions static :hold="true">
+          <div
+            v-if="commandPaletteLoading || !listedItems.length"
+            class="flex flex-col items-center py-12 text-ink-gray-4"
           >
-            <kbd
-              class="rounded-1 bg-surface-gray-2 px-1 py-0.5 font-sans text-xs text-ink-gray-5"
+            <component
+              :is="emptyIcon"
+              class="mb-2.5 size-8 opacity-40"
+              :class="{ 'animate-spin': isBusy }"
+            />
+            <span class="text-base">{{ emptyMessage }}</span>
+            <button
+              v-if="askRow && !isBusy && !isPhone"
+              type="button"
+              class="mt-3 flex items-center gap-1.5 text-sm text-ink-gray-6 hover:text-ink-gray-8"
+              @mousedown.prevent
+              @click="runCommandPaletteItem(askRow)"
             >
-              Tab
-            </kbd>
-            {{ __('Ask Flow') }}
-          </button>
-        </div>
-        <template v-else>
-          <div v-for="group in shownGroups" :key="group.title">
-            <div
-              v-if="group.title"
-              class="px-4 pb-1 pt-2 text-xs font-medium text-ink-gray-4"
-            >
-              {{ __(group.title) }}
-            </div>
-            <ComboboxOption
-              v-for="(item, index) in group.items"
-              :key="item.id"
-              v-slot="{ active }"
-              :value="item"
-              class="scroll-my-10 px-2"
-              :class="[
-                item.disabled ? 'cursor-default' : 'cursor-pointer',
-                { 'scroll-mt-16': index === 0 },
-              ]"
-              :disabled="item.disabled"
-            >
-              <CommandPaletteRow :command="item" :active="active" />
-            </ComboboxOption>
+              <kbd
+                class="rounded-1 bg-surface-gray-2 px-1 py-0.5 font-sans text-xs text-ink-gray-5"
+              >
+                Tab
+              </kbd>
+              {{ __('Ask Flow') }}
+            </button>
           </div>
-        </template>
-      </ComboboxOptions>
+          <template v-else>
+            <div v-for="group in shownGroups" :key="group.title">
+              <div
+                v-if="group.title"
+                class="px-4 pb-1 pt-2 text-xs font-medium text-ink-gray-4"
+              >
+                {{ __(group.title) }}
+              </div>
+              <ComboboxOption
+                v-for="(item, index) in group.items"
+                :key="item.id"
+                v-slot="{ active }"
+                :value="item"
+                class="scroll-my-10 px-2"
+                :class="[
+                  item.disabled ? 'cursor-default' : 'cursor-pointer',
+                  { 'scroll-mt-16': index === 0 },
+                ]"
+                :disabled="item.disabled"
+              >
+                <CommandPaletteRow :command="item" :active="active" />
+              </ComboboxOption>
+            </div>
+          </template>
+        </ComboboxOptions>
+      </ScrollArea>
 
       <div
         v-if="!isPhone"
@@ -191,7 +197,7 @@ import {
   ComboboxOption,
   ComboboxOptions,
 } from '@headlessui/vue'
-import { Button } from 'frappe-ui'
+import { Button, ScrollArea } from 'frappe-ui'
 import { computed, nextTick, ref, watch } from 'vue'
 import LucideChevronRight from '~icons/lucide/chevron-right'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
