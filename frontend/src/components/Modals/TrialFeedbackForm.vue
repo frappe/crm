@@ -12,7 +12,7 @@
             {{ __('What would help you decide?') }}
           </h3>
           <p class="text-p-base text-ink-gray-6">
-            {{ __('Pick anything that applies before your trial ends.') }}
+            {{ __('Pick all that apply.') }}
           </p>
         </div>
         <Button
@@ -58,18 +58,18 @@
         <Textarea
           v-model="note"
           :rows="3"
-          :placeholder="__('Anything else? (optional)')"
+          :placeholder="__('Anything else?')"
         />
 
         <div class="flex flex-col">
           <Checkbox
             v-model="contact"
-            :label="__('Have someone from Frappe contact us about plans')"
+            :label="__('Ask Frappe to contact us about plans')"
           />
           <div class="expand" :class="{ 'is-open': contact }">
             <p class="overflow-hidden pl-6 text-p-sm text-ink-gray-5">
               <span class="block pt-1.5">
-                {{ __('We will reach out at {0}.', [userEmail]) }}
+                {{ __("We'll email your Frappe Cloud account address.") }}
               </span>
             </p>
           </div>
@@ -172,23 +172,20 @@ import {
 } from 'frappe-ui'
 import { useEventListener } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
-import { usersStore } from '@/stores/users'
 
 const REASONS = [
-  'A feature I need is missing',
-  'Setting it up is taking too long',
-  'I need to import my existing data',
-  'Pricing is not clear',
-  'I am still exploring',
+  'Missing a feature or integration',
+  "Can't connect email",
+  'Need to import existing leads and deals',
+  "Team isn't using it yet",
+  "Pricing isn't clear",
+  'Still comparing with other CRMs',
 ]
 
 const props = defineProps({
   submit: { type: Function, required: true },
 })
 const emit = defineEmits(['close'])
-
-const { getUser } = usersStore()
-const userEmail = computed(() => getUser().email)
 
 const picked = ref([])
 const note = ref('')
@@ -211,7 +208,7 @@ function toggle(reason) {
 
 useEventListener(window, 'keydown', onKey)
 
-// Mod+Enter sends; 1 to 5 toggle a reason, except while typing
+// Mod+Enter sends; 1 to 6 toggle a reason, except while typing
 function onKey(event) {
   if (sent.value || sending.value) return
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
