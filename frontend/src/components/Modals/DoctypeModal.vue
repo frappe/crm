@@ -355,8 +355,7 @@ const keepsPhoneMain = computed(() =>
 const HOLD_MS = 300
 const isReady = computed(() => {
   if (editMode.value && !isRecordLoaded.value && !bodyData.row) return false
-  if (content.value === 'form')
-    return Boolean(layout.data && doctypeMeta.value)
+  if (content.value === 'form') return Boolean(layout.data && doctypeMeta.value)
   return skeleton.isOwn || fileBody.value !== undefined
 })
 // the record's form, once its layout and the record are in; until then a
