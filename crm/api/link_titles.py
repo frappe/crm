@@ -1,5 +1,7 @@
 import frappe
 
+STANDARD_USER_FIELDS = ("owner", "modified_by")
+
 
 def get_link_titles(doctype: str, records: list[dict]) -> dict[str, str]:
 	"""Titles of the Link values in `records`, keyed "<linked doctype>::<name>".
@@ -25,12 +27,17 @@ def get_link_titles(doctype: str, records: list[dict]) -> dict[str, str]:
 
 
 def get_link_names(doctype, records):
-	"""The distinct values of each Link field in `records`, grouped by the doctype they link to."""
+	"""The distinct values of each Link field in `records`, grouped by the doctype they link to.
+
+	owner and modified_by count as Links to User, so they show the user's name, not the ID.
+	"""
+	links = [(field.fieldname, field.options) for field in frappe.get_meta(doctype).get_link_fields()]
+	links += [(fieldname, "User") for fieldname in STANDARD_USER_FIELDS]
 	names = {}
-	for field in frappe.get_meta(doctype).get_link_fields():
-		values = {record.get(field.fieldname) for record in records if record.get(field.fieldname)}
-		if values and field.options:
-			names.setdefault(field.options, set()).update(values)
+	for fieldname, linked_doctype in links:
+		values = {record.get(fieldname) for record in records if record.get(fieldname)}
+		if values and linked_doctype:
+			names.setdefault(linked_doctype, set()).update(values)
 	return names
 
 
