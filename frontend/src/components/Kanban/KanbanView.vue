@@ -1,5 +1,9 @@
 <template>
-  <div class="flex overflow-x-auto h-full">
+  <ScrollArea
+    orientation="horizontal"
+    class="h-full"
+    viewportClass="[&>div]:flex [&>div]:h-full"
+  >
     <Draggable
       v-if="columns"
       :list="columns"
@@ -73,7 +77,10 @@
               />
             </div>
           </div>
-          <div class="overflow-y-auto flex flex-col gap-2 h-full">
+          <ScrollArea
+            class="min-h-0 flex-1"
+            viewportClass="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col [&>div]:gap-2"
+          >
             <Draggable
               :list="column.data"
               group="fields"
@@ -164,7 +171,7 @@
                 @click="emit('loadMore', column.column.name)"
               />
             </div>
-          </div>
+          </ScrollArea>
         </div>
       </template>
     </Draggable>
@@ -192,7 +199,7 @@
         </template>
       </Combobox>
     </div>
-  </div>
+  </ScrollArea>
 </template>
 <script setup>
 import RefreshIcon from '@/components/Icons/RefreshIcon.vue'
@@ -200,7 +207,7 @@ import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import { getStatusDotProps } from '@/composables/useRecordStatus'
 import { isTouchScreenDevice, colors, parseColor } from '@/utils'
 import Draggable from 'vuedraggable'
-import { Combobox, Dropdown, Popover } from 'frappe-ui'
+import { Combobox, Dropdown, Popover, ScrollArea } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
