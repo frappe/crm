@@ -235,6 +235,16 @@ describe('a List page script', () => {
     expect(createDocument).not.toHaveBeenCalled()
   })
 
+  it("stores rowTitle; one that throws gives the row's own title", async () => {
+    const context = await runList(newDoctype(), [
+      `export default {
+        rowTitle: (row) => row.other ? row.other.toUpperCase() : row.missing.name,
+      }`,
+    ])
+    expect(context.rowTitle({ other: 'acme' })).toBe('ACME')
+    expect(context.rowTitle({})).toBeUndefined()
+  })
+
   it('runs onOpen with page; a record command is not on the list', async () => {
     const doctype = newDoctype()
     await runList(doctype, [
@@ -425,6 +435,55 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(createDocument).not.toHaveBeenCalled()
   })
 
+  it('Call Log list: cells, a right-click by the call, and Create stays on the list', async () => {
+    const context = useListScript('CRM Call Log', listModel())
+    await context.ready
+    expect(context.columns.map((c) => c.fieldname)).toEqual([
+      'caller',
+      'receiver',
+      'type',
+      'status',
+      'duration',
+      'from',
+      'to',
+    ])
+    const to = context.columns.find((c) => c.fieldname === 'to')
+    expect(to.fieldActions).toBeTypeOf('function')
+    expect(context.rowActions.map((a) => a.name)).toEqual([
+      'call_back',
+      'call_again',
+      'create_lead',
+    ])
+    // calling is not set up in the test, so only Create Lead shows, on an unknown number
+    const unknown = {
+      name: 'c1',
+      type: 'Incoming',
+      status: 'Completed',
+      _reference: null,
+    }
+    const shown = getRowActionOptions(context.rowActions, unknown)
+    expect(shown.map((o) => o.label)).toEqual(['Create Lead'])
+    const linked = {
+      ...unknown,
+      _reference: { doctype: 'CRM Lead', name: 'L1' },
+    }
+    expect(getRowActionOptions(context.rowActions, linked)).toEqual([])
+    expect(context.emptyState.title).toBe('No call logs yet')
+    // a phone row's title is the other party, through rowTitle
+    expect(
+      context.rowTitle({
+        type: 'Incoming',
+        from: '+12125550147',
+        _contact: { full_name: 'Acme Corp' },
+      }),
+    ).toBe('Acme Corp')
+
+    const modal = useDoctypeModal()
+    await useListCreate('CRM Call Log', context, vi.fn()).create({})
+    expect(modal.doctype.value).toBe('CRM Call Log')
+    expect(createDocument).not.toHaveBeenCalled()
+  })
+
   it('Task kanban: the list cells, with no counts and no "+"', async () => {
     const context = useKanbanScript('CRM Task', listModel())
     await context.ready
@@ -441,6 +500,7 @@ describe("CRM's own list.js and kanban.js", () => {
     await useKanbanScript('CRM Lead', listModel()).ready
     await useKanbanScript('CRM Task', listModel()).ready
     await useListScript('CRM Task', listModel()).ready
+    await useListScript('CRM Call Log', listModel()).ready
     for (const name of [
       'doctypes/crm_lead/list',
       'doctypes/crm_deal/list',
@@ -450,6 +510,7 @@ describe("CRM's own list.js and kanban.js", () => {
       'doctypes/crm_deal/kanban',
       'doctypes/crm_task/list',
       'doctypes/crm_task/kanban',
+      'doctypes/crm_call_log/list',
     ]) {
       expect(problems(name), name).toEqual([])
     }

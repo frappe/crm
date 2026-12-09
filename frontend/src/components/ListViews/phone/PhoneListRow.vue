@@ -6,12 +6,7 @@
   >
     <Checkbox :modelValue="selected" tabindex="-1" aria-hidden="true" />
   </span>
-  <Avatar
-    v-if="imageField"
-    :image="row[imageField]"
-    :label="getPhoneTitle(row, parts)"
-    size="xl"
-  />
+  <Avatar v-if="imageField" :image="row[imageField]" :label="title" size="xl" />
   <div class="flex min-w-0 flex-1 flex-col gap-1">
     <span class="truncate text-base-medium text-ink-gray-9">{{ title }}</span>
     <!-- the SLA words stay whole; the other values truncate -->
@@ -75,11 +70,13 @@ const props = defineProps({
   selected: { type: Boolean, default: null },
   // a list script's columns: a `format` changes the text a value shows
   scriptColumns: { type: Array, default: () => [] },
+  // a list script's (row) => title
+  rowTitle: { type: Function, default: null },
 })
 
 const imageField = computed(() => props.cellOptions.meta?.image_field)
 const title = computed(() =>
-  getPhoneTitle(props.row, props.parts, props.scriptColumns),
+  getPhoneTitle(props.row, props.parts, props.scriptColumns, props.rowTitle),
 )
 const lineColumns = computed(() =>
   props.parts.line.filter((c) => c.key !== props.groupByField),

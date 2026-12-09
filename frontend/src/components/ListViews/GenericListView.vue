@@ -9,6 +9,7 @@
     @pointerleave="cursor.hover(null)"
     @focusin="cursor.focus(rowNameAt($event.target))"
     @focusout="cursor.focus(rowNameAt($event.relatedTarget))"
+    @click.capture="seedOpenedRow($event)"
   >
     <GenericListSkeleton
       v-if="loading && !rows.length && !groups?.length"
@@ -19,7 +20,7 @@
       v-else-if="groups"
       ref="table"
       v-model:selection="selection"
-      v-model:sort="listSort"
+      v-model:sort="sort"
       :groups="groups"
       :columns="listColumns"
       :rowLink="rowLink"
@@ -31,16 +32,22 @@
       @column-resize="
         ({ fieldname, width }) => setColumnWidth(fieldname, width)
       "
-      @column-reset="({ fieldname }) => setColumnWidth(fieldname, undefined)"
+      @column-reset="({ fieldname }) => emit('columnReset', { fieldname })"
     >
       <template #cell="{ row, column }">
-        <div class="contents" v-bind="cellAttrs(row, column)">
+        <div
+          v-if="column.fieldname !== FILLER_FIELD"
+          class="contents"
+          v-bind="cellAttrs(row, column)"
+        >
           <ScriptCell
             v-if="isScripted(column)"
             :column="column"
             :row="row"
             :override="overrideOf(column)"
             :rowActions="rowActions"
+            :actionField="actionFieldOf(column, row)"
+            :doctype="doctype"
           />
           <GenericCell
             v-else
@@ -57,7 +64,7 @@
       v-else
       ref="table"
       v-model:selection="selection"
-      v-model:sort="listSort"
+      v-model:sort="sort"
       :columns="listColumns"
       :rows="rows"
       :loading="loading"
@@ -66,16 +73,22 @@
       @column-resize="
         ({ fieldname, width }) => setColumnWidth(fieldname, width)
       "
-      @column-reset="({ fieldname }) => setColumnWidth(fieldname, undefined)"
+      @column-reset="({ fieldname }) => emit('columnReset', { fieldname })"
     >
       <template #cell="{ row, column }">
-        <div class="contents" v-bind="cellAttrs(row, column)">
+        <div
+          v-if="column.fieldname !== FILLER_FIELD"
+          class="contents"
+          v-bind="cellAttrs(row, column)"
+        >
           <ScriptCell
             v-if="isScripted(column)"
             :column="column"
             :row="row"
             :override="overrideOf(column)"
             :rowActions="rowActions"
+            :actionField="actionFieldOf(column, row)"
+            :doctype="doctype"
           />
           <GenericCell
             v-else
@@ -171,7 +184,13 @@ import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { copyToClipboard } from '@/utils'
 import { layoutBulkActions } from '@/utils/bulkLayout'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { getBulkActionOptions, getListColumns } from '@/utils/genericList'
+import { seedRecordBody } from '@/data/recordBodyData'
+import {
+  getBulkActionOptions,
+  getColumnField,
+  getContactKind,
+  getListColumns,
+} from '@/utils/genericList'
 import {
   createRowCursor,
   extendSelection,
@@ -182,8 +201,10 @@ import {
   toggleName,
 } from '@/utils/genericListKeys'
 import {
+  FILLER_FIELD,
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
+  getCellActionField,
   getColumnOverride,
   getRowActionOptions,
 } from '@/utils/pageExtensions'
@@ -239,6 +260,7 @@ const emit = defineEmits([
   'loadMore',
   'pageSize',
   'columnResize',
+  'columnReset',
   'applyFilter',
   'likeDoc',
   'selectionsChanged',
@@ -249,12 +271,6 @@ const emit = defineEmits([
 ])
 
 const sort = defineModel('sort', { type: Array, default: () => [] })
-// the row actions column has a header like any other, but no field to sort by
-const listSort = computed({
-  get: () => sort.value,
-  set: (value) =>
-    (sort.value = value.filter((s) => s.fieldname !== ROW_ACTIONS_FIELD)),
-})
 
 const router = useRouter()
 const { isVisited } = useVisitedRecords(props.doctype)
@@ -272,11 +288,17 @@ const bulkActionOptions = computed(() =>
   getBulkActionOptions(props.list.data?.permissions),
 )
 
-const listColumns = computed(() =>
-  addRowActionsColumn(getListColumns(props.columns), props.rowActions),
-)
+// the ⋯ column shows only while a shown row has an action
 const hasRowActions = computed(() =>
-  listColumns.value.some((c) => c.fieldname === ROW_ACTIONS_FIELD),
+  shownRows.value.some(
+    (row) => getRowActionOptions(props.rowActions, row).length,
+  ),
+)
+const listColumns = computed(() =>
+  addRowActionsColumn(
+    getListColumns(props.columns),
+    hasRowActions.value ? props.rowActions : [],
+  ),
 )
 // the floating bars cover the last rows, so the table leaves room under them
 const hasRoom = computed(() => selection.value.length > 0 || props.saveBarOpen)
@@ -295,6 +317,14 @@ const bulkLayout = computed(() =>
 
 function overrideOf(column) {
   return getColumnOverride(props.scriptColumns, column.fieldname)
+}
+
+// a scripted Phone or Email cell keeps its button unless the script hides it
+function actionFieldOf(column, row) {
+  const override = overrideOf(column)
+  if (!override) return null
+  const field = getColumnField(crmColumnOf(column), props.cellOptions.meta)
+  return getContactKind(field) ? getCellActionField(override, row, field) : null
 }
 
 function isScripted(column) {
@@ -421,6 +451,13 @@ useResizeObserver(
   measurePinned,
 )
 
+// a record opened from its row shows the row's part of its body at once
+function seedOpenedRow(event) {
+  const name = rowNameAt(event.target)
+  const row = name && shownRows.value.find((r) => r.name === name)
+  if (row) seedRecordBody(props.doctype, row)
+}
+
 function rowLink(row) {
   return getDoctypeRoute(props.doctype, row.name)
 }
@@ -440,7 +477,7 @@ function applyFilter({ event, value }, column) {
   emit('applyFilter', { fieldname: crmColumn.key, value })
 }
 
-// a resize, or a reset back to auto width, is saved with the view's columns
+// a resize is saved with the view's columns; a reset (double-click) is the page's
 function setColumnWidth(fieldname, width) {
   emit('columnResize', { fieldname, width })
 }
@@ -471,14 +508,32 @@ defineExpose({
   background-color: var(--surface-gray-2);
 }
 
-/* The row actions cell stays at the row's right edge, on the row's own background. */
+/* The row actions cell stays on the page's right lane (the list's gutter), where
+   the toolbar's ⋯ sits, at rest and scrolled. The free width is in a blank
+   column before it. While columns pass under it, a line marks its edge, and
+   its background covers them and the gutter to its right, but not the row
+   divider (or the header border) on its edge pixel. */
+.generic-list {
+  --row-actions-gutter: 1.25rem;
+  --row-actions-background: var(--surface-base);
+}
+
 .generic-list :deep([data-slot='list-cell']:has(> [data-row-actions])),
 .generic-list[data-row-actions-column]
   :deep([data-slot='list-header'] > :nth-last-child(2)) {
+  --row-actions-anchor: bottom;
   position: sticky;
-  right: 0;
+  right: var(--row-actions-gutter);
   z-index: 1;
-  background-color: var(--surface-base);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.generic-list[data-row-actions-column]
+  :deep([data-slot='list-header'] > :nth-last-child(2)) {
+  --row-actions-anchor: top;
 }
 
 .generic-list
@@ -486,7 +541,7 @@ defineExpose({
     [data-slot='list-row']:hover
       > [data-slot='list-cell']:has(> [data-row-actions])
   ) {
-  background-color: var(--surface-gray-1);
+  --row-actions-background: var(--surface-gray-1);
 }
 
 .generic-list
@@ -494,13 +549,20 @@ defineExpose({
     [data-slot='list-row']:has([data-row-tint])
       > [data-slot='list-cell']:has(> [data-row-actions])
   ) {
-  background-color: var(--surface-gray-2);
+  --row-actions-background: var(--surface-gray-2);
 }
 
 .generic-list[data-pinned-stuck]
   :deep([data-slot='list-cell']:has(> [data-row-actions])),
 .generic-list[data-pinned-stuck]
   :deep([data-slot='list-header'] > :nth-last-child(2)) {
-  box-shadow: inset 1px 0 0 var(--outline-gray-2);
+  background: linear-gradient(
+      var(--row-actions-background),
+      var(--row-actions-background)
+    )
+    0 var(--row-actions-anchor) / 100% calc(100% - 1px) no-repeat;
+  box-shadow:
+    inset 1px 0 0 var(--outline-gray-1),
+    var(--row-actions-gutter) 0 0 var(--row-actions-background);
 }
 </style>

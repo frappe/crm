@@ -75,6 +75,7 @@
       :needsSplitField="needsSplitField"
       :scriptColumns="script.columns"
       :rowActions="script.rowActions"
+      :rowTitle="script.rowTitle"
       :scriptBulkActions="script.bulkActions"
       :cardMenu="hasCardMenu"
       @create="create"
@@ -149,6 +150,7 @@
         @count="countAll"
         @selectionsChanged="(selections) => (selectionCount = selections.size)"
         @columnResize="resizeColumn"
+        @columnReset="resetColumn"
         @applyFilter="({ fieldname, value }) => view.filterBy(fieldname, value)"
         @create="create"
         @likeDoc="likeDoc"
@@ -254,6 +256,7 @@ import { isDialogRecord } from '@/doctypes/views'
 import { onRecordDialogWrite } from '@/utils/recordDialog'
 import { onListCreateRequest } from '@/composables/listCreateRequest'
 import { useListCreate, useListScript } from '@/data/listScript'
+import { preloadRecordScript } from '@/data/script'
 import { getHeaderItems } from '@/data/scriptSettings'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
 import { isPhone } from '@/composables/phone'
@@ -464,6 +467,12 @@ function resizeColumn({ fieldname, width }) {
   )
 }
 
+// a reset brings back the doctype's default width, or none (the free width) without one
+function resetColumn({ fieldname }) {
+  const width = response.value.default_column_widths?.[fieldname]
+  resizeColumn({ fieldname, width })
+}
+
 function likeDoc({ name, liked }) {
   call('frappe.desk.like.toggle_like', {
     doctype,
@@ -522,6 +531,9 @@ useEnrichmentReload(doctype, () => view.load())
 onRecordDialogWrite(doctype, () => view.load())
 // a card that opens a dialog, not a page, has the dialog's actions in its ⋯
 const hasCardMenu = isDialogRecord(doctype)
+// a dialog record's record.js (and its body) loads with the list, so a click
+// opens the body at once, never the form first
+if (hasCardMenu) preloadRecordScript(doctype)
 
 // the palette's "Create lead" opens this page, then its create
 onListCreateRequest(doctype, () => create())

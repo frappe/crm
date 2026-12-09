@@ -1,25 +1,21 @@
 <!-- A record's Quick Entry form in a dialog (a bottom sheet on a phone): Create, or Edit.
      `routed`: the record's own address holds it open (utils/recordDialog). Its record
      script's header buttons sit in the footer, its menus, quick actions and Delete in ⋯
-     (utils/recordDialogActions). A script `body` draws in place of the form until Edit. -->
+     (utils/recordDialogActions). A script `body` draws in place of the form until Edit,
+     and may set the header (utils/recordBody). -->
 <template>
   <FormSheet
     v-if="isPhone"
     v-model:open="open"
     :title="heading"
+    :subtitle="subtitle"
     :closeOnBack="!routed"
     :submitLabel="editMode ? __('Update') : __('Create')"
     :loading="editMode ? document.save.loading : _create.loading"
     :cancel="editing ? cancelEdit : null"
     @submit="submit"
   >
-    <template v-if="bodyHeader.primary || actions.menu.length" #title-end>
-      <Button
-        v-if="bodyHeader.primary"
-        :label="bodyHeader.primary.label"
-        :iconLeft="bodyHeader.primary.icon"
-        @click="bodyHeader.primary.onClick"
-      />
+    <template v-if="actions.menu.length" #title-end>
       <DropdownSheet
         v-if="actions.menu.length"
         :options="actions.menu"
@@ -29,6 +25,11 @@
       </DropdownSheet>
     </template>
     <component :is="body.component" v-if="showBody" v-bind="bodyProps" />
+    <component
+      :is="skeleton.component"
+      v-else-if="content === 'skeleton'"
+      :record="skeletonRecord"
+    />
     <template v-else>
       <FieldLayout
         v-if="layout.data"
@@ -39,7 +40,23 @@
       />
       <ErrorMessage v-if="error" :message="__(error)" />
     </template>
-    <template v-if="showBody" #actions><span class="hidden" /></template>
+    <!-- a body's one main action is the footer's full-width button -->
+    <template v-if="content !== 'form'" #actions>
+      <Button
+        v-if="bodyButtons.phoneMain"
+        size="lg"
+        variant="solid"
+        :label="bodyButtons.phoneMain.label"
+        :iconLeft="bodyButtons.phoneMain.icon"
+        @click="bodyButtons.phoneMain.onClick"
+      />
+      <!-- the main button's place, while the body or its data is on its way -->
+      <Skeleton
+        v-else-if="isBodyLoading && keepsPhoneMain"
+        class="h-10 rounded-5"
+      />
+      <span v-else class="hidden" />
+    </template>
   </FormSheet>
   <Dialog
     v-else
@@ -53,18 +70,31 @@
         @keydown.meta.enter.capture.prevent.stop="submit"
         @keydown.ctrl.enter.capture.prevent.stop="submit"
       >
-        <div class="mb-5 flex items-center justify-between gap-2">
-          <Dialog.Title as-child>
-            <h3 class="text-3xl-semibold leading-6 text-ink-gray-9">
-              {{ heading }}
-            </h3>
-          </Dialog.Title>
+        <div class="mb-5 flex items-start justify-between gap-2">
+          <div class="flex min-w-0 flex-col gap-1.5">
+            <Dialog.Title as-child>
+              <h3
+                v-if="heading"
+                class="text-3xl-semibold leading-7 text-ink-gray-9"
+              >
+                {{ heading }}
+              </h3>
+              <!-- a body names its heading, and the line under it, once it draws -->
+              <Skeleton v-else class="my-1 h-5 w-40 rounded" />
+            </Dialog.Title>
+            <Skeleton v-if="!heading" class="my-[3.5px] h-3.5 w-52 rounded" />
+            <p v-if="subtitle" class="text-p-base text-ink-gray-5">
+              {{ subtitle }}
+            </p>
+          </div>
           <div class="flex flex-1 items-center justify-end gap-1">
             <Button
-              v-if="bodyHeader.primary"
-              :label="bodyHeader.primary.label"
-              :iconLeft="bodyHeader.primary.icon"
-              @click="bodyHeader.primary.onClick"
+              v-for="button in bodyButtons.header"
+              :key="button.name || button.label"
+              :variant="button.solid ? 'solid' : 'subtle'"
+              :label="button.label"
+              :iconLeft="button.icon"
+              @click="button.onClick"
             />
             <Dropdown v-if="actions.menu.length" :options="actions.menu">
               <Button
@@ -85,6 +115,11 @@
           </div>
         </div>
         <component :is="body.component" v-if="showBody" v-bind="bodyProps" />
+        <component
+          :is="skeleton.component"
+          v-else-if="content === 'skeleton'"
+          :record="skeletonRecord"
+        />
         <div v-else>
           <FieldLayout
             v-if="layout.data"
@@ -97,7 +132,7 @@
         </div>
       </div>
       <div
-        v-if="!showBody || actions.footer.length"
+        v-if="content === 'form' || actions.footer.length"
         class="flex items-center gap-2 px-4 pb-7 pt-4 sm:px-6"
       >
         <template v-for="item in actions.footer" :key="item.label">
@@ -122,7 +157,7 @@
           @click="cancelEdit"
         />
         <Button
-          v-if="!showBody"
+          v-if="content === 'form'"
           :class="{ 'ml-auto': !editing }"
           variant="solid"
           :label="editMode ? __('Update') : __('Create')"
@@ -147,12 +182,26 @@ import { setupCustomizations } from '@/utils'
 import { confirmDiscard } from '@/utils/dialogs'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { isDialogRecord } from '@/doctypes/views'
+import { getRecordBodySkeleton } from '@/doctypes/recordSkeletons'
 import {
   announceRecordDialogWrite,
   getOpenedRecord,
 } from '@/utils/recordDialog'
-import { getRecordBodyProps } from '@/utils/recordBody'
-import { Dialog, Dropdown, call, createResource, toast } from 'frappe-ui'
+import { getRecordFileBody } from '@/data/script'
+import { useRecordBodyData } from '@/data/recordBodyData'
+import {
+  getBodyButtons,
+  getDialogContent,
+  getRecordBodyProps,
+} from '@/utils/recordBody'
+import {
+  Dialog,
+  Dropdown,
+  Skeleton,
+  call,
+  createResource,
+  toast,
+} from 'frappe-ui'
 import {
   ref,
   computed,
@@ -216,25 +265,84 @@ const layout = createResource({
 const error = ref(null)
 // a record's dialog is Edit while its record loads
 const editMode = computed(() => Boolean(props.docname || document.doc?.name))
-const heading = computed(() =>
-  editMode.value
+const heading = computed(() => {
+  if (showBody.value && bodyHeader.value.title) return bodyHeader.value.title
+  if (content.value !== 'form') return ''
+  return editMode.value
     ? __('Edit {0}', [title.value])
-    : __('Create {0}', [title.value]),
+    : __('Create {0}', [title.value])
+})
+const subtitle = computed(() =>
+  showBody.value ? bodyHeader.value.subtitle || '' : '',
 )
 
 // a record script's body draws in place of the form until Edit; it may give the
-// header one primary action through setHeader
+// header one primary action through setHeader. Until the scripts set it, a
+// doctype whose record.js has a body shows its skeleton, never the form.
 const body = computed(() => (editMode.value && document.body) || null)
+const fileBody = computed(() => getRecordFileBody(props.doctype))
 const editing = ref(false)
-const showBody = computed(
-  () => Boolean(body.value?.component) && !editing.value,
+const content = computed(() =>
+  getDialogContent({
+    isSaved: editMode.value,
+    editing: editing.value,
+    fileBody: fileBody.value,
+    body: body.value,
+    scriptsLoaded: Boolean(document.scriptsLoaded),
+  }),
 )
+const showBody = computed(() => content.value === 'body')
+const skeleton = getRecordBodySkeleton(props.doctype)
 const bodyHeader = shallowRef({})
+// where the body's buttons draw: in the header on a computer, the footer and ⋯ on a phone
+const bodyButtons = computed(() =>
+  showBody.value
+    ? getBodyButtons(bodyHeader.value, isPhone.value)
+    : { header: [], phoneMain: null, menu: [] },
+)
+// the body's data loads with the dialog, from the cache when it opened before
+const bodyData = useRecordBodyData(
+  props.doctype,
+  props.docname,
+  () => body.value || fileBody.value,
+)
+// a body may set its main button only once its data is in
+const isBodyLoading = computed(
+  () =>
+    content.value === 'skeleton' ||
+    (showBody.value &&
+      Boolean(body.value.data) &&
+      !bodyData.failed.value &&
+      (!bodyData.data.value || bodyData.isPartial.value)),
+)
+// the skeleton has the body's shape from the record, else the list row it was
+// opened from; a phone sheet's footer keeps the place of the body's main button
+const isRecordLoaded = computed(() => Boolean(document.doc?.name))
+const skeletonRecord = computed(() =>
+  isRecordLoaded.value ? document.doc : bodyData.row,
+)
+const keepsPhoneMain = computed(() =>
+  skeleton.hasPhoneMain(skeletonRecord.value, {
+    canWrite: Boolean(permissions.data?.permissions?.write ?? true),
+  }),
+)
+// a record opened with no list row shows once it loads, so its first frame has
+// its shape. On a page load the page under it draws its own skeleton meanwhile;
+// opened from another page, it shows after HOLD_MS at most, so a click is
+// never left without a skeleton.
+const HOLD_MS = 300
+const isPageLoad = !window.history.state?.back
+const isHeld = ref(editMode.value && !isRecordLoaded.value && !bodyData.row)
+if (isHeld.value && !isPageLoad) {
+  setTimeout(() => (isHeld.value = false), HOLD_MS)
+}
+watch(isRecordLoaded, (loaded) => loaded && (isHeld.value = false))
 const bodyProps = computed(() =>
   getRecordBodyProps(body.value, {
     doctype: props.doctype,
     name: props.docname,
     doc: doc.value,
+    data: bodyData,
     edit: startEdit,
     setHeader: (header) => (bodyHeader.value = header || {}),
   }),
@@ -267,6 +375,7 @@ const actions = useRecordActions({
             icon: 'lucide-pencil',
             onClick: startEdit,
           },
+          ...bodyButtons.value.menu,
         ]
       : [],
   close: closeNow,
@@ -301,7 +410,7 @@ function hasContent(value) {
 }
 
 const open = computed({
-  get: () => show.value,
+  get: () => show.value && !isHeld.value,
   set: (value) => (value ? (show.value = true) : requestClose()),
 })
 
@@ -422,7 +531,7 @@ function afterUpdate() {
 }
 
 async function submit() {
-  if (showBody.value) return
+  if (content.value !== 'form') return
   // editors save their text on blur, so blur first when saving from the keyboard
   window.document.activeElement?.blur()
   await nextTick()

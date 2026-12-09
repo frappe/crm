@@ -38,7 +38,7 @@
         {{ title }}
       </div>
       <div class="flex min-w-0 items-center gap-2">
-        <span class="truncate text-sm text-ink-gray-5">{{ subtitle }}</span>
+        <span class="truncate text-sm text-ink-gray-5">{{ subtitleText }}</span>
         <Badge
           v-if="isReadOnly"
           :label="__('Read only')"
@@ -61,6 +61,8 @@ const props = defineProps({
   meta: { type: Object, required: true },
   doc: { type: Object, required: true },
   title: { type: String, required: true },
+  /** The line under the title in place of what the record is, such as a record body's. */
+  subtitle: { type: String, default: '' },
   name: { type: String, required: true },
   isReadOnly: { type: Boolean, default: false },
 })
@@ -73,11 +75,14 @@ const image = computed(() =>
 const canChangeImage = computed(() =>
   getCanChangeImage(props.meta, props.isReadOnly),
 )
-// what the record is, and its name when the title is another field
-const subtitle = computed(() =>
-  props.title === props.name
-    ? __(props.meta.name)
-    : `${__(props.meta.name)} · ${props.name}`,
+// what the record is, and its name when the title is another field, unless
+// the page gives its own line
+const subtitleText = computed(
+  () =>
+    props.subtitle ||
+    (props.title === props.name
+      ? __(props.meta.name)
+      : `${__(props.meta.name)} · ${props.name}`),
 )
 
 function getImageOptions(openFileSelector) {

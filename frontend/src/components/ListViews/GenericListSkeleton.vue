@@ -38,7 +38,10 @@
           <Skeleton class="h-3.5 w-3.5 rounded-1" />
         </ListCell>
         <ListCell v-for="column in shownColumns" :key="column.fieldname">
-          <Skeleton class="h-3 w-full rounded-1" />
+          <Skeleton
+            v-if="column.fieldname !== FILLER_FIELD"
+            class="h-3 w-full rounded-1"
+          />
         </ListCell>
       </ListRow>
     </FrappeList>
@@ -46,6 +49,7 @@
 </template>
 
 <script setup>
+import { FILLER_FIELD } from '@/utils/pageExtensions'
 import { columnTracks } from '@framework/ui/experimental/List'
 import { Skeleton } from 'frappe-ui'
 import {

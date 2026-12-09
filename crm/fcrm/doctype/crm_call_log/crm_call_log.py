@@ -4,10 +4,34 @@
 import frappe
 from frappe import _, generate_hash
 from frappe.model.document import Document
+from frappe.utils import strip_html_tags
 
 from crm.api.interactions import record
+from crm.fcrm.doctype.crm_notification.crm_notification import get_record_title
 from crm.integrations.api import get_contact_by_phone_number
 from crm.utils import seconds_to_duration
+
+CRM_REFERENCES = ("CRM Lead", "CRM Deal")
+# get_call_log's fields of the call itself
+CALL_LOG_FIELDS = (
+	"name",
+	"id",
+	"type",
+	"status",
+	"duration",
+	"from",
+	"to",
+	"caller",
+	"receiver",
+	"telephony_medium",
+	"start_time",
+	"end_time",
+	"creation",
+	"recording_url",
+)
+# get_call_log lists at most this many notes and tasks
+LINKED_LIMIT = 50
+NOTE_TEXT_LENGTH = 300
 
 
 class CRMCallLog(Document):
@@ -62,6 +86,7 @@ class CRMCallLog(Document):
 
 	@staticmethod
 	def default_list_data():
+		# the 8 columns and the row actions fit a 1440px window's list
 		columns = [
 			{
 				"label": "Caller",
@@ -81,19 +106,19 @@ class CRMCallLog(Document):
 				"label": "Type",
 				"type": "Select",
 				"key": "type",
-				"width": "9rem",
+				"width": "6rem",
 			},
 			{
 				"label": "Status",
 				"type": "Select",
 				"key": "status",
-				"width": "9rem",
+				"width": "7rem",
 			},
 			{
 				"label": "Duration",
 				"type": "Duration",
 				"key": "duration",
-				"width": "6rem",
+				"width": "6.5rem",
 			},
 			{
 				"label": "From (number)",
@@ -111,7 +136,7 @@ class CRMCallLog(Document):
 				"label": "Created On",
 				"type": "Datetime",
 				"key": "creation",
-				"width": "8rem",
+				"width": "7rem",
 			},
 		]
 		rows = [
@@ -127,12 +152,26 @@ class CRMCallLog(Document):
 			"recording_url",
 			"reference_doctype",
 			"reference_docname",
+			"telephony_medium",
 			"creation",
 		]
 		return {"columns": columns, "rows": rows}
 
-	def parse_list_data(calls):
-		return [parse_call_log(call) for call in calls] if calls else []
+	@staticmethod
+	def get_additional_list_data(calls):
+		"""Each row's other party (`_contact`), linked lead or deal (`_reference`), and how many notes
+		and tasks its summary lists (`_note_count`, `_task_count`, at most LINKED_LIMIT each).
+
+		A view's rows may leave out the fields this reads, so it reads them itself.
+		"""
+		names = [call["name"] for call in calls]
+		links = get_list_links(names)
+		rows = frappe.get_all(
+			"CRM Call Log",
+			filters={"name": ("in", names)},
+			fields=["name", "type", "from", "to", "note", "reference_doctype", "reference_docname"],
+		)
+		return {row.name: get_list_row_data(row, links.get(row.name, [])) for row in rows}
 
 	def has_link(self, doctype, name):
 		for link in self.links:
@@ -157,23 +196,22 @@ class CRMCallLog(Document):
 
 	def as_dict(self, *args, **kwargs):
 		d = super().as_dict(*args, **kwargs)
-		recording_url = d.get("recording_url")
-		if not recording_url:
-			return d
-
-		# a recording uploaded to this site is played straight from its file path,
-		# the proxy only fetches recordings hosted somewhere else
-		if recording_url.startswith(("/files/", "/private/files/")):
-			d["recording_url_path"] = recording_url
-		else:
-			d["recording_url_path"] = (
-				f"/api/method/crm.integrations.api.get_recording_url?call_log_name={d.get('name')}"
-			)
+		if d.get("recording_url"):
+			d["recording_url_path"] = get_recording_url_path(d.get("name"), d.get("recording_url"))
 		return d
+
+
+def get_recording_url_path(name, recording_url):
+	"""Where the browser plays a recording: a file on this site as is, any other through the proxy."""
+	if recording_url.startswith(("/files/", "/private/files/")):
+		return recording_url
+	return f"/api/method/crm.integrations.api.get_recording_url?call_log_name={name}"
 
 
 def parse_call_log(call):
 	call["show_recording"] = False
+	if call.get("recording_url"):
+		call["recording_url_path"] = get_recording_url_path(call.get("name"), call["recording_url"])
 	call["_duration"] = seconds_to_duration(call.get("duration"))
 	if call.get("type") == "Incoming":
 		call["activity_type"] = "incoming_call"
@@ -243,81 +281,149 @@ def get_reference_contact(doctype, name):
 	return deal_name and {"full_name": deal_name}
 
 
-@frappe.whitelist()
-def get_call_log(name: str):
-	"""Return a Call Log with its caller, receiver, linked Lead or Deal, notes and tasks."""
+def get_contact_summary(call) -> dict | None:
+	"""The other party's `full_name` and `image`, or None when the number matches no one the user can read."""
+	contact = get_call_contact(call, get_other_number(call))
+	if not contact.get("full_name"):
+		return None
+	return {"full_name": contact["full_name"], "image": contact.get("image")}
+
+
+def get_other_number(call) -> str | None:
+	"""The number of the party who is not a CRM user: the caller's on an incoming call."""
+	return call.get("from") if call.get("type") == "Incoming" else call.get("to")
+
+
+def get_list_links(names: list[str]) -> dict[str, list]:
+	"""Each call log's lead, deal, note and task links, in order, by call log name."""
+	if not names:
+		return {}
+	links = frappe.get_all(
+		"Dynamic Link",
+		filters={
+			"parenttype": "CRM Call Log",
+			"parent": ("in", names),
+			"link_doctype": ("in", (*CRM_REFERENCES, "FCRM Note", "CRM Task")),
+		},
+		fields=["parent", "link_doctype", "link_name"],
+		order_by="idx asc",
+	)
+	by_call = {}
+	for link in links:
+		by_call.setdefault(link.parent, []).append(link)
+	return by_call
+
+
+def get_list_row_data(call, links: list) -> dict:
+	"""A list row's `_contact`, `_reference`, `_note_count` and `_task_count`."""
+	note_names, task_names = get_linked_names(call.note, links)
+	return {
+		"_contact": get_contact_summary(call),
+		"_reference": get_list_reference(call, links),
+		"_note_count": min(len(note_names), LINKED_LIMIT),
+		"_task_count": min(len(task_names), LINKED_LIMIT),
+	}
+
+
+def get_list_reference(call, links: list) -> dict | None:
+	"""The call's own lead or deal, else the first one it links to."""
+	if call.get("reference_doctype") in CRM_REFERENCES and call.get("reference_docname"):
+		return {"doctype": call.get("reference_doctype"), "name": call.get("reference_docname")}
+	for link in links:
+		if link.link_doctype in CRM_REFERENCES:
+			return {"doctype": link.link_doctype, "name": link.link_name}
+	return None
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_call_log(name: str) -> dict:
+	"""A call log with its other party, lead or deal, notes and tasks.
+
+	name: the CRM Call Log's name.
+
+	Returns the call's fields (`type`, `status`, `duration` in seconds, `from`, `to`, `caller`,
+	`receiver`, `telephony_medium`, `start_time`, `end_time`, `creation`, `recording_url`, and
+	`recording_url_path`, where the browser plays the recording), and:
+	- `contact`: the other party's `full_name` and `image`, or null for an unknown number.
+	- `reference`: the lead or deal the call belongs to, as `doctype`, `name`, `title` and
+	  `status`, or null. Null too when the user cannot read it.
+	- `notes` and `tasks`: the call's first 50 notes (`name`, `title`, `content` as text cut to
+	  300 characters) and tasks (`name`, `title`, `status`, `priority`, `due_date`), with
+	  `note_count` and `task_count`, the totals.
+	"""
 	if not frappe.has_permission("CRM Call Log", "read", name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
-	doc = frappe.get_cached_doc(
-		"CRM Call Log",
-		name,
-		fields=[
-			"name",
-			"caller",
-			"receiver",
-			"duration",
-			"type",
-			"status",
-			"from",
-			"to",
-			"note",
-			"recording_url",
-			"recording_url_path",
-			"reference_doctype",
-			"reference_docname",
-			"creation",
-		],
-	)
-	call = parse_call_log(doc.as_dict())
-
-	note_names = [call["note"]] if call.get("note") else []
-	task_names = []
-	for link in call.get("links") or []:
-		link_doctype, link_name = link.get("link_doctype"), link.get("link_name")
-		if link_doctype == "CRM Task":
-			task_names.append(link_name)
-		elif link_doctype == "FCRM Note":
-			note_names.append(link_name)
-
-	references = doc.get_crm_references()
-
-	call["_notes"] = get_permitted_docs("FCRM Note", note_names)
-	call["_tasks"] = get_permitted_docs("CRM Task", task_names)
-
-	lead, deal = references.get("CRM Lead"), references.get("CRM Deal")
-	if lead and frappe.has_permission("CRM Lead", "read", lead):
-		call["_lead"] = lead
-	if deal and frappe.has_permission("CRM Deal", "read", deal):
-		call["_deal"] = deal
-
+	doc = frappe.get_doc("CRM Call Log", name)
+	call = {field: doc.get(field) for field in CALL_LOG_FIELDS}
+	if doc.recording_url:
+		call["recording_url_path"] = get_recording_url_path(doc.name, doc.recording_url)
+	call["contact"] = get_contact_summary(doc)
+	call["reference"] = get_reference_summary(doc.get_crm_references())
+	call.update(get_linked_records(doc))
 	return call
 
 
-def get_permitted_docs(doctype: str, names: list[str]) -> list[dict]:
+def get_reference_summary(references: dict[str, str]) -> dict | None:
+	"""The call's lead, else its deal, with its title and status; None when the user cannot read it."""
+	for doctype in CRM_REFERENCES:
+		name = references.get(doctype)
+		if name and frappe.has_permission(doctype, "read", name):
+			return {
+				"doctype": doctype,
+				"name": name,
+				"title": get_record_title(doctype, name),
+				"status": frappe.db.get_value(doctype, name, "status"),
+			}
+	return None
+
+
+def get_linked_records(doc) -> dict:
+	"""The notes and tasks the call links to (its `note` field first), as get_call_log returns them."""
+	note_names, task_names = get_linked_names(doc.note, doc.links)
+	notes = get_permitted_docs("FCRM Note", note_names, ["name", "title", "content"])
+	for note in notes:
+		note.content = (strip_html_tags(note.content or "").strip())[:NOTE_TEXT_LENGTH]
+	tasks = get_permitted_docs("CRM Task", task_names, ["name", "title", "status", "priority", "due_date"])
+	return {"notes": notes, "note_count": len(note_names), "tasks": tasks, "task_count": len(task_names)}
+
+
+def get_linked_names(note: str | None, links) -> tuple[list[str], list[str]]:
+	"""The call's note names (its `note` field first) and task names, from its links."""
+	note_names = [note] if note else []
+	task_names = []
+	for link in links:
+		if link.link_doctype == "CRM Task":
+			task_names.append(link.link_name)
+		elif link.link_doctype == "FCRM Note" and link.link_name not in note_names:
+			note_names.append(link.link_name)
+	return note_names, task_names
+
+
+def get_permitted_docs(doctype: str, names: list[str], fields: list[str]) -> list[dict]:
+	"""The first LINKED_LIMIT of `names` the user can read, in their order."""
+	names = names[:LINKED_LIMIT]
 	if not names or not frappe.has_permission(doctype, "read"):
 		return []
 
-	docs = frappe.get_list(doctype, filters={"name": ("in", names)}, fields=["*"], limit=len(names))
+	docs = frappe.get_list(doctype, filters={"name": ("in", names)}, fields=fields, limit=len(names))
 	return sorted(docs, key=lambda doc: names.index(str(doc.name)))
 
 
-@frappe.whitelist()
-def create_lead_from_call_log(call_log: str | dict, lead_details: str | dict | None = None):
-	"""Create a Lead from a Call Log and link the call to it. `lead_details` sets Lead fields."""
-	call_log_data = frappe.parse_json(call_log or {})
+@frappe.whitelist(methods=["POST"])
+def create_lead_from_call_log(call_log: str, lead_details: dict | None = None) -> str:
+	"""Create a lead from a call log and link the call to it.
 
-	if isinstance(call_log_data, str):
-		call_log_name = call_log_data
-	elif isinstance(call_log_data, dict):
-		call_log_name = call_log_data.get("name")
-	else:
-		call_log_name = None
+	call_log: the CRM Call Log's name.
+	lead_details: CRM Lead fields to set, such as `first_name`; other keys are ignored. The lead
+	  owner defaults to the user, the mobile number to the call's `from` number.
 
-	if not call_log_name:
+	Returns the new lead's name.
+	"""
+	if not call_log:
 		frappe.throw(_("A valid call log is required."), frappe.ValidationError)
-
-	call_doc = frappe.get_doc("CRM Call Log", call_log_name)
+	call_doc = frappe.get_doc("CRM Call Log", call_log)
 
 	if not call_doc.has_permission("write"):
 		frappe.throw(_("You are not permitted to update this call log."), frappe.PermissionError)
@@ -325,29 +431,15 @@ def create_lead_from_call_log(call_log: str | dict, lead_details: str | dict | N
 	if not frappe.has_permission("CRM Lead", "create"):
 		frappe.throw(_("You are not permitted to create leads."), frappe.PermissionError)
 
-	lead_details_data = frappe.parse_json(lead_details or {})
-	if lead_details_data and not isinstance(lead_details_data, dict):
-		frappe.throw(_("Invalid lead details supplied."), frappe.ValidationError)
-
 	lead = frappe.new_doc("CRM Lead")
-	meta = frappe.get_meta("CRM Lead")
-	valid_fieldnames = [df.fieldname for df in meta.fields]
+	valid_fieldnames = [df.fieldname for df in frappe.get_meta("CRM Lead").fields]
+	details = {key: value for key, value in (lead_details or {}).items() if key in valid_fieldnames}
+	details["lead_owner"] = details.get("lead_owner") or frappe.session.user
+	details["mobile_no"] = details.get("mobile_no") or call_doc.get("from") or ""
+	if not details.get("first_name"):
+		details["first_name"] = _("Lead from call {0}").format(details["mobile_no"] or call_doc.name)
 
-	sanitized_details = {
-		key: value for key, value in (lead_details_data or {}).items() if key in valid_fieldnames
-	}
-
-	if "lead_owner" in valid_fieldnames and not sanitized_details.get("lead_owner"):
-		sanitized_details["lead_owner"] = frappe.session.user
-
-	if "mobile_no" in valid_fieldnames and not sanitized_details.get("mobile_no"):
-		sanitized_details["mobile_no"] = call_doc.get("from") or ""
-
-	if "first_name" in valid_fieldnames and not sanitized_details.get("first_name"):
-		reference_label = sanitized_details.get("mobile_no") or call_doc.name
-		sanitized_details["first_name"] = _("Lead from call {0}").format(reference_label)
-
-	lead.update(sanitized_details)
+	lead.update(details)
 	lead.insert()
 
 	call_doc.link_with_reference_doc("CRM Lead", lead.name)

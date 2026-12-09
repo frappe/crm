@@ -6,6 +6,7 @@ import { spriteIcon } from '@/utils/spriteIcon'
 import { markRaw, toRaw } from 'vue'
 
 export const ROW_ACTIONS_FIELD = '_row_actions'
+export const FILLER_FIELD = '_filler'
 
 /** A component kept out of Vue's reactivity, as a script's settings are reactive. */
 export function rawComponent(component) {
@@ -261,13 +262,38 @@ export function splitHeaderItems(items = []) {
   return { components, primary, buttons }
 }
 
-/** The shared List's columns, with the row actions column last when there are any. */
+// the ⋯ button and the gap before it
+export const ROW_ACTIONS_COLUMN = {
+  fieldname: ROW_ACTIONS_FIELD,
+  label: '',
+  width: '2.5rem',
+  align: 'right',
+  sortable: false,
+  resizable: false,
+}
+
+// a blank column that takes the row's free width, so ⋯ ends on the right lane;
+// the List's own filler would come after ⋯
+export const FILLER_COLUMN = {
+  fieldname: FILLER_FIELD,
+  label: '',
+  width: 'minmax(0, 1fr)',
+  sortable: false,
+  resizable: false,
+}
+
+/**
+ * The shared List's columns, with the row actions column last when there are
+ * any, after a filler when no column takes the free width (the List gives a
+ * column with no width an fr track).
+ */
 export function addRowActionsColumn(columns, rowActions = []) {
   if (!rowActions.length) return columns
-  return [
-    ...columns,
-    { fieldname: ROW_ACTIONS_FIELD, label: '', width: '3rem', align: 'right' },
-  ]
+  const takesFreeWidth = columns.some(
+    (c) => !c.width || String(c.width).includes('fr'),
+  )
+  if (takesFreeWidth) return [...columns, ROW_ACTIONS_COLUMN]
+  return [...columns, FILLER_COLUMN, ROW_ACTIONS_COLUMN]
 }
 
 /** A row's actions as Dropdown options; an action whose condition throws is hidden. */
@@ -287,6 +313,17 @@ export function getColumnOverride(columns = [], fieldname) {
   return column?.format || column?.component || column?.badge || column?.icon
     ? column
     : null
+}
+
+/**
+ * The Phone or Email `field` whose call or email button a scripted cell keeps
+ * before its text, or null. A column's `fieldActions` (a value, or
+ * `(value, row) => …`) that is false hides the button on that row.
+ */
+export function getCellActionField(column, row, field) {
+  if (!field || !row[column.fieldname]) return null
+  if (!('fieldActions' in column)) return field
+  return getCellProperty(column, 'fieldActions', row) ? field : null
 }
 
 /** What an overridden cell shows as text; a format that throws, or none, shows the raw value. */

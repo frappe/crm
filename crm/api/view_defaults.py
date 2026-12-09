@@ -35,3 +35,9 @@ def get_default_list_columns(doctype: str) -> tuple[list, list]:
 		return data.get("columns"), data.get("rows")
 	defaults = MetaListDefaults(frappe.get_meta(doctype))
 	return defaults.columns, defaults.rows
+
+
+def get_default_column_widths(doctype: str) -> dict[str, str]:
+	"""Each default column's width by its key, for the columns that have one."""
+	columns, _rows = get_default_list_columns(doctype)
+	return {column["key"]: column["width"] for column in columns or [] if column.get("width")}

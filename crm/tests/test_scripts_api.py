@@ -148,7 +148,17 @@ class TestGetScriptContext(IntegrationTestCase):
 		context = scripts.get_script_context("CRM Deal", "List")
 		self.assertEqual(
 			list(context["keys"]),
-			["header", "rowActions", "bulkActions", "columns", "switches", "emptyState", "create", "fetch"],
+			[
+				"header",
+				"rowActions",
+				"bulkActions",
+				"columns",
+				"switches",
+				"emptyState",
+				"create",
+				"fetch",
+				"rowTitle",
+			],
 		)
 		self.assertIn("selection", context["page"])
 		self.assertNotIn("doc", context)

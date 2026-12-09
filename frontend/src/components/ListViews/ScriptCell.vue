@@ -1,6 +1,7 @@
 <!-- A generic list cell a list script draws: the row actions menu, or a
      column's `component`, or its `format` text in a `badge` or after an `icon`,
-     with its `tooltip` on hover. -->
+     with its `tooltip` on hover. A Phone or Email cell keeps its call or email
+     button before the text (`actionField`). -->
 <template>
   <template v-if="column.fieldname === ROW_ACTIONS_FIELD">
     <Dropdown v-if="rowOptions.length" :options="rowOptions" align="end">
@@ -25,6 +26,16 @@
     variant="subtle"
     :theme="badge"
   />
+  <div v-else-if="actionField" class="flex min-w-0 items-center gap-1.5">
+    <FieldActionButtons
+      :field="actionField"
+      :value="row[column.fieldname]"
+      :record="{ doctype, name: row.name, surface: 'list' }"
+    />
+    <span class="truncate text-base text-ink-gray-7">
+      {{ formatCell(override, row) }}
+    </span>
+  </div>
   <Tooltip v-else :text="tooltip" :disabled="!tooltip">
     <div
       v-if="icon"
@@ -48,6 +59,7 @@ import {
   getRowActionOptions,
   rawComponent,
 } from '@/utils/pageExtensions'
+import { FieldActionButtons } from '@framework/ui/components/Fields'
 import { Badge, Dropdown, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
@@ -58,6 +70,9 @@ const props = defineProps({
   // the script's column: { fieldname, format, badge, icon, tooltip, component }
   override: { type: Object, default: () => ({}) },
   rowActions: { type: Array, default: () => [] },
+  // the Phone or Email field whose button the cell keeps (getCellActionField)
+  actionField: { type: Object, default: null },
+  doctype: { type: String, default: '' },
 })
 
 const badge = computed(() =>

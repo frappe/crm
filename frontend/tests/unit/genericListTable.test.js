@@ -251,6 +251,31 @@ describe('generic list table', () => {
     expect(root.querySelector('[data-room]')).not.toBeNull()
   })
 
+  it('shows the ⋯ column only while a shown row has an action', async () => {
+    const copy = { label: 'Copy', condition: (row) => row.name === 'T-2' }
+    await mountList({ rowActions: [copy] })
+    expect(root.querySelectorAll('[data-row-actions]')).toHaveLength(3)
+    expect(root.querySelector('[data-row-actions-column]')).not.toBeNull()
+    app.unmount()
+
+    // calling is off: no row has Call back, so no column of empty cells
+    const none = { label: 'Call back', condition: () => false }
+    await mountList({ rowActions: [none] })
+    expect(root.querySelector('[data-row-actions]')).toBeNull()
+    expect(root.querySelector('[data-row-actions-column]')).toBeNull()
+  })
+
+  it('draws nothing in the blank column that keeps ⋯ on the right lane', async () => {
+    await mountList({
+      columns: [{ key: 'description', label: 'Description', width: '10rem' }],
+      rowActions: [{ label: 'Copy' }],
+    })
+    const cells = [...rowEl('T-1').querySelectorAll('[data-slot=list-cell]')]
+    expect(cells).toHaveLength(3)
+    expect(cells[1].innerHTML).toBe('<!--v-if-->')
+    expect(cells[2].querySelector('[data-row-actions]')).not.toBeNull()
+  })
+
   it('asks for the exact count from a capped total', async () => {
     await mountList({ totalCapped: true })
     const total = [...root.querySelectorAll('button')].find((b) =>

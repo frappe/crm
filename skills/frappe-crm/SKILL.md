@@ -38,7 +38,8 @@ Each tool result stays in the chat and goes to the model again at every later st
 - Add a comment: call `crm.api.comment.add_comment` with `reference_doctype`, `reference_name` and `content` (HTML).
 - Draft or send an email: load the `crm/crm-email` skill first. It finds the right template and keeps drafts short.
 - Assign an owner: set `lead_owner` or `deal_owner`. CRM then shares the document with that user and assigns it to them.
-- Create a lead from a call: call `crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log` with `call_log` and `lead_details`.
+- Read a call: GET `crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log` with `name`. It gives the call's fields, `contact` (the other party), `reference` (its lead or deal: `doctype`, `name`, `title`, `status`), and its `notes` and `tasks`.
+- Create a lead from a call: POST `crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log` with `call_log` (the call log's name) and `lead_details` (an object of CRM Lead fields, such as `{"first_name": "Asha"}`).
 
 ## 4. Traps
 
