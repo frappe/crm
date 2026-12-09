@@ -84,6 +84,6 @@ export default {
     panelSections: (page) =>
       page.isPhone ? ['sla', 'next_step'] : ['next_step', 'sla'],
   },
-  fields: { status: sales.statusField },
+  fields: sales.fields,
   afterSave: sales.afterSave,
 }

@@ -19,3 +19,18 @@ describe('canViewQuotations', () => {
     expect(createResource).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('canCreateQuotations', () => {
+  it('asks its own gate once, and is false until it answers', async () => {
+    createResource.mockClear()
+    const { canCreateQuotations } = await import('@/composables/erpnext')
+    expect(canCreateQuotations.value).toBe(false)
+    expect(canCreateQuotations.value).toBe(false)
+    expect(createResource).toHaveBeenCalledTimes(1)
+    const [[{ url, onSuccess }]] = createResource.mock.calls
+    expect(url).toMatch(/erpnext_crm_settings\.can_create_quotations$/)
+
+    onSuccess(true)
+    expect(canCreateQuotations.value).toBe(true)
+  })
+})
