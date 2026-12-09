@@ -13,12 +13,14 @@ from crm.integrations.trial_feedback import (
 
 
 @frappe.whitelist(methods=["POST"])
-def submit_trial_feedback(reasons: list[str] | None = None, note: str | None = None) -> None:
-	"""Ask Frappe to get in touch about plans. Sent in the background; returns nothing."""
+def submit_trial_feedback(
+	reasons: list[str] | None = None, note: str | None = None, contact_requested: bool = False
+) -> None:
+	"""Send trial feedback to Frappe, retried until it lands. Returns nothing."""
 	frappe.only_for("System Manager")
 	if not is_v2_site():
-		frappe.throw(_("Only a Frappe Cloud trial can ask Frappe to get in touch."), frappe.PermissionError)
-	queue_feedback(reasons or [], note or "")
+		frappe.throw(_("Only a Frappe Cloud trial can send feedback to Frappe."), frappe.PermissionError)
+	queue_feedback(reasons or [], note or "", contact_requested)
 
 
 # Guest, but only a Central-signed team token gets through, rate limited
@@ -30,9 +32,10 @@ def receive_trial_feedback(
 	full_name: str | None = None,
 	reasons: list[str] | None = None,
 	note: str | None = None,
+	contact_requested: bool = False,
 ) -> dict:
-	"""Record a trial's request to be contacted. Returns `{"request": <Integration Request name>}`."""
+	"""Record a trial's feedback. Returns `{"request": <Integration Request name>}`."""
 	if not is_intake_enabled():
 		raise frappe.PermissionError(_("This site does not take trial feedback."))
-	feedback = clean_feedback(email, full_name, reasons, note)
+	feedback = clean_feedback(email, full_name, reasons, note, contact_requested)
 	return {"request": record_feedback(verify_team_token(token), feedback)}
