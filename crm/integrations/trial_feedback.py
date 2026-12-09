@@ -6,6 +6,7 @@ an Integration Request.
 """
 
 import json
+import re
 
 import frappe
 import jwt
@@ -24,6 +25,8 @@ JWKS_TTL = 60 * 60
 REPLAY_TTL = 10 * 60
 OUTBOX_SERVICE = "Trial Feedback to Frappe"
 OUTBOX_HOURS = 24
+RETRY_AFTER_MINUTES = 10
+SUBMISSION_ID = re.compile(r"[a-z0-9]{20}")
 
 
 def crm_url() -> str:
@@ -32,52 +35,62 @@ def crm_url() -> str:
 
 
 def queue_feedback(reasons: list[str], note: str, contact_requested: bool) -> None:
+	"""Save the feedback in the outbox first, so a lost job never loses it, then send it."""
 	user = frappe.session.user
 	feedback = {
+		"submission_id": frappe.generate_hash(length=20),
 		"email": frappe.db.get_value("User", user, "email") or user,
 		"full_name": get_fullname(user),
 		"reasons": reasons,
 		"note": note,
 		"contact_requested": bool(contact_requested),
 	}
+	request = frappe.get_doc(
+		{
+			"doctype": "Integration Request",
+			"integration_request_service": OUTBOX_SERVICE,
+			"request_id": feedback["submission_id"],
+			"status": "Queued",
+			"data": json.dumps(feedback, indent=1),
+		}
+	).insert(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
 	frappe.enqueue(
 		"crm.integrations.trial_feedback.send_feedback",
 		queue="short",
 		enqueue_after_commit=True,
-		feedback=feedback,
+		request=request.name,
 	)
 
 
-def send_feedback(feedback: dict) -> None:
-	"""Deliver the feedback, or keep it as a Queued Integration Request for the hourly retry."""
-	if not deliver(feedback):
-		frappe.get_doc(
-			{
-				"doctype": "Integration Request",
-				"integration_request_service": OUTBOX_SERVICE,
-				"status": "Queued",
-				"data": json.dumps(feedback, indent=1),
-			}
-		).insert(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
+def send_feedback(request: str) -> None:
+	"""Deliver one queued submission. A failure stays Queued for the hourly retry."""
+	data = frappe.db.get_value("Integration Request", {"name": request, "status": "Queued"}, "data")
+	if data and deliver(json.loads(data)):
+		frappe.db.set_value("Integration Request", request, "status", "Completed")
 
 
 def retry_pending_feedback() -> None:
 	"""Hourly: resend undelivered feedback, giving up on what is over a day old."""
-	give_up_before = add_to_date(now_datetime(), hours=-OUTBOX_HOURS)
+	now = now_datetime()
 	pending = frappe.get_all(
 		"Integration Request",
-		filters={"integration_request_service": OUTBOX_SERVICE, "status": "Queued"},
+		filters={
+			"integration_request_service": OUTBOX_SERVICE,
+			"status": "Queued",
+			# Leaves the first send its own window
+			"creation": ["<", add_to_date(now, minutes=-RETRY_AFTER_MINUTES)],
+		},
 		fields=["name", "data", "creation"],
 	)
 	for request in pending:
-		if request.creation < give_up_before:
-			status = "Cancelled"
-		else:
-			status = "Completed" if deliver(json.loads(request.data)) else "Queued"
-		frappe.db.set_value("Integration Request", request.name, "status", status)
+		if request.creation < add_to_date(now, hours=-OUTBOX_HOURS):
+			frappe.db.set_value("Integration Request", request.name, "status", "Cancelled")
+		elif deliver(json.loads(request.data)):
+			frappe.db.set_value("Integration Request", request.name, "status", "Completed")
 
 
 def deliver(feedback: dict) -> bool:
+	"""True only when Frappe's CRM answered 200 with the request it recorded."""
 	from frappe.integrations.frappe_providers.cloud_settings import PilotClient
 
 	try:
@@ -89,7 +102,8 @@ def deliver(feedback: dict) -> bool:
 			timeout=15,
 			allow_redirects=False,
 		)
-		response.raise_for_status()
+		if response.status_code != 200 or not (response.json().get("message") or {}).get("request"):
+			raise ValueError(f"Unexpected answer {response.status_code} from {crm_url()}")
 		return True
 	except Exception:
 		frappe.log_error(title="Could not send trial feedback to Frappe")
@@ -98,9 +112,8 @@ def deliver(feedback: dict) -> bool:
 
 def is_intake_enabled() -> bool:
 	conf = frappe.conf
-	return bool(
-		conf.get("trial_feedback_intake") and conf.get("central_issuer") and conf.get("central_jwks_url")
-	)
+	keys = ("trial_feedback_intake", "trial_feedback_audience", "central_issuer", "central_jwks_url")
+	return all(conf.get(key) for key in keys)
 
 
 def verify_team_token(token: str) -> dict:
@@ -111,7 +124,7 @@ def verify_team_token(token: str) -> dict:
 			token,
 			key,
 			algorithms=[ALGORITHM],
-			audience=frappe.conf.get("trial_feedback_audience") or frappe.utils.get_url(),
+			audience=frappe.conf.get("trial_feedback_audience"),
 			issuer=frappe.conf.get("central_issuer"),
 			options={"require": ["exp", "iat", "jti", "aud", "iss", "sub", "scope"]},
 		)
@@ -155,18 +168,22 @@ def claim_once(jti: str) -> bool:
 
 
 def clean_feedback(
+	submission_id: str,
 	email: str,
 	full_name: str | None,
 	reasons: list[str] | None,
 	note: str | None,
 	contact_requested: bool = False,
 ) -> dict:
+	if not SUBMISSION_ID.fullmatch(cstr(submission_id)):
+		frappe.throw(_("A valid submission ID is required."), frappe.ValidationError)
 	if not validate_email_address(cstr(email).strip()):
 		frappe.throw(_("A valid email is required."), frappe.ValidationError)
 	if not isinstance(reasons or [], list):
 		frappe.throw(_("Reasons must be a list."), frappe.ValidationError)
 
 	return {
+		"submission_id": submission_id,
 		"email": cstr(email).strip(),
 		"full_name": cstr(full_name).strip()[:140],
 		"reasons": [cstr(reason).strip()[:200] for reason in (reasons or [])[:10]],
@@ -176,12 +193,18 @@ def clean_feedback(
 
 
 def record_feedback(claims: dict, feedback: dict) -> str:
+	"""The Integration Request for this submission, recorded once however often it is sent."""
+	request_id = f"{claims['sub']}:{feedback['submission_id']}"
+	filters = {"integration_request_service": SERVICE, "request_id": request_id}
+	if existing := frappe.db.get_value("Integration Request", filters):
+		return existing
+
 	data = {"team": claims["sub"], "team_name": claims.get("team_name"), "hosts": claims.get("hosts") or []}
 	request = frappe.get_doc(
 		{
 			"doctype": "Integration Request",
 			"integration_request_service": SERVICE,
-			"request_id": claims["jti"],
+			"request_id": request_id,
 			"status": "Queued",
 			"is_remote_request": 1,
 			"data": json.dumps({**data, **feedback}, indent=1),
