@@ -248,6 +248,7 @@ import { useCommandPaletteContext } from '@/composables/useCommandPalette'
 import { useStatusColors } from '@/composables/useRecordStatus'
 import { getSortOptions } from '@framework/ui/components/SortBy'
 import { useEnrichmentReload } from '@/composables/enrichmentReload'
+import { onRecordDialogWrite } from '@/utils/recordDialog'
 import { onListCreateRequest } from '@/composables/listCreateRequest'
 import { useListCreate, useListScript } from '@/data/listScript'
 import { getHeaderItems } from '@/data/scriptSettings'
@@ -514,6 +515,8 @@ const { create, dialog: createDialog } = useListCreate(
 
 // a deal's logo shows as soon as its enrichment fills it
 useEnrichmentReload(doctype, () => view.load())
+// a record saved or deleted in its dialog over this list
+onRecordDialogWrite(doctype, () => view.load())
 
 // the palette's "Create lead" opens this page, then its create
 onListCreateRequest(doctype, () => create())

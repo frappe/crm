@@ -149,6 +149,19 @@ describe('activityTabs and timelineRows', () => {
   })
 })
 
+describe('body', () => {
+  it("writes a dialog record's body to its store", async () => {
+    const { document } = await open(`
+      const Summary = { name: 'Summary' }
+      export default { body: { component: Summary, props: { compact: true } } }`)
+    expect(document.body).toEqual({
+      component: { name: 'Summary' },
+      props: { compact: true },
+    })
+    expect(codes()).toEqual([])
+  })
+})
+
 describe("properties only CRM's own files set", () => {
   it('reach the header, quick actions, tabs, sections and fields as set', async () => {
     const { document } = await open(`

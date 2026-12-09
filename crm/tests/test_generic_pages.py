@@ -211,9 +211,10 @@ class TestUrlToPage(IntegrationTestCase):
 		self.assertEqual(get_url_to_page("CRM Lead", ""), get_url("/crm/leads"))
 		self.assertEqual(get_url_to_page(READABLE, ""), get_url("/crm/todo"))
 
-	def test_built_in_page_without_a_record_page_opens_its_list(self):
-		self.assertEqual(get_url_to_page("CRM Task", "TASK-1"), get_url("/crm/tasks"))
-		self.assertEqual(get_url_to_page("FCRM Note", "NOTE-1"), get_url("/crm/notes"))
+	def test_dialog_record_has_an_address_under_its_list(self):
+		self.assertEqual(get_url_to_page("CRM Task", "TASK-1"), get_url("/crm/tasks/TASK-1"))
+		self.assertEqual(get_url_to_page("FCRM Note", "NOTE-1"), get_url("/crm/notes/NOTE-1"))
+		self.assertEqual(get_url_to_page("CRM Call Log", "CALL-1"), get_url("/crm/call-logs/CALL-1"))
 
 	def test_generic_page(self):
 		self.assertEqual(get_url_to_page(READABLE), get_url("/crm/todo"))

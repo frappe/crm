@@ -12,6 +12,10 @@ import {
   setPageRoutes,
 } from '@/utils/doctypeRoutes'
 import { withLayerHash } from '@/utils/layerHash'
+import {
+  afterRecordDialogNavigation,
+  getRecordDialogRedirect,
+} from '@/utils/recordDialog'
 
 let setupChecked = false
 
@@ -32,6 +36,21 @@ function getSetupRedirect(to) {
 // a standard view's filters live in the query; only the open view remounts a list
 function getListViewKey(route) {
   return `${route.path}?view=${route.query.view ?? ''}`
+}
+
+// A note, task or call log opens in a dialog over the page it was opened on
+// (utils/recordDialog): its list renders only when nothing is under it. Its
+// full record page is <address>/page.
+function dialogRecordRoutes(word, name, param, doctype, listPage) {
+  return [
+    { path: `/${word}/:${param}`, name, component: listPage },
+    {
+      path: `/${word}/:${param}/page`,
+      name: `${name} Page`, // BUILT_IN_PAGES' fullPage
+      component: () => import('@/pages/GenericRecord.vue'),
+      props: (route) => ({ doctype, name: route.params[param] }),
+    },
+  ]
 }
 
 const routes = [
@@ -87,12 +106,26 @@ const routes = [
     name: 'Notes',
     component: () => import('@/pages/Notes.vue'),
   },
+  ...dialogRecordRoutes(
+    'notes',
+    'Note',
+    'noteId',
+    'FCRM Note',
+    () => import('@/pages/Notes.vue'),
+  ),
   {
     alias: '/tasks',
     path: '/tasks/view/:viewType?',
     name: 'Tasks',
     component: () => import('@/pages/Tasks.vue'),
   },
+  ...dialogRecordRoutes(
+    'tasks',
+    'Task',
+    'taskId',
+    'CRM Task',
+    () => import('@/pages/Tasks.vue'),
+  ),
   // Contact and CRM Organization moved onto the generic pages; their routes keep
   // their names and paths, so saved views, landing pages and links still find them
   {
@@ -132,6 +165,13 @@ const routes = [
     name: 'Call Logs',
     component: () => import('@/pages/CallLogs.vue'),
   },
+  ...dialogRecordRoutes(
+    'call-logs',
+    'Call Log',
+    'callLogId',
+    'CRM Call Log',
+    () => import('@/pages/CallLogs.vue'),
+  ),
   {
     alias: '/data-import',
     path: '/data-import/view/:viewType?',
@@ -319,6 +359,7 @@ router.beforeEach(async (to, from, routerNext) => {
 
   const { isLoggedIn } = sessionStore()
   const { users, isCrmUser } = usersStore()
+  let dialogRedirect
 
   if (isLoggedIn) {
     const redirect = getSetupRedirect(to)
@@ -356,6 +397,8 @@ router.beforeEach(async (to, from, routerNext) => {
     window.location.href = '/login?redirect-to=/crm'
   } else if (to.matched.length === 0) {
     next({ name: 'Invalid Page' })
+  } else if ((dialogRedirect = getRecordDialogRedirect(to, from))) {
+    next(dialogRedirect)
   } else if (['Generic List', 'Generic Record'].includes(to.name)) {
     next(await getGenericRouteRedirect(to))
   } else if (
@@ -367,5 +410,9 @@ router.beforeEach(async (to, from, routerNext) => {
     next()
   }
 })
+
+router.afterEach((to, from, failure) =>
+  afterRecordDialogNavigation(router, to, from, failure),
+)
 
 export default router

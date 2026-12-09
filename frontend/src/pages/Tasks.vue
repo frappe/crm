@@ -223,6 +223,8 @@ import EmptyState from '@/components/ListViews/EmptyState.vue'
 import KanbanView from '@/components/Kanban/KanbanView.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import { useDoctypeModal } from '@/composables/doctypeModal'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { onRecordDialogWrite } from '@/utils/recordDialog'
 import { getMeta } from '@/stores/meta'
 import { usersStore } from '@/stores/users'
 import { formatDate, getUserCell, sanitizeHTML } from '@/utils'
@@ -278,7 +280,6 @@ const rows = computed(() => {
     return getKanbanRows(tasks.value.data.data, tasks.value.data.fields)
   }
 
-  openTaskFromURL()
   return parseRows(tasks.value?.data.data, tasks.value?.data.columns)
 })
 
@@ -376,20 +377,14 @@ const taskCallbacks = {
     completeStep('create_first_task')
     capture('task_created')
   },
-  afterUpdate: () => {
-    tasks.value.reload()
-    capture('task_updated')
-  },
 }
 
+// a task opens in its dialog, over this page
 function showTask(name) {
-  showModal({
-    name,
-    doctype: 'CRM Task',
-    title: 'Task',
-    callbacks: taskCallbacks,
-  })
+  router.push(getDoctypeRoute('CRM Task', name))
 }
+
+onRecordDialogWrite('CRM Task', () => tasks.value.reload?.())
 
 function createTask(column) {
   const defaults = { status: 'Backlog', priority: 'Low' }
@@ -435,16 +430,5 @@ function redirect(doctype, docname) {
     params = { dealId: docname }
   }
   router.push({ name: name, params: params })
-}
-
-const openTaskFromURL = () => {
-  const searchParams = new URLSearchParams(window.location.search)
-  const taskName = searchParams.get('open')
-
-  if (taskName && rows.value?.length) {
-    showTask(parseInt(taskName))
-    searchParams.delete('open')
-    window.history.replaceState(null, '', window.location.pathname)
-  }
 }
 </script>

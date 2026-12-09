@@ -32,6 +32,17 @@
                           },
                         ]
                       : []),
+                    {
+                      label: __('Open full page'),
+                      icon: 'lucide-maximize-2',
+                      onClick: (event) =>
+                        openFullPage(
+                          router,
+                          'CRM Call Log',
+                          callLog?.data?.name,
+                          event,
+                        ),
+                    },
                   ],
                 },
               ]"
@@ -209,6 +220,7 @@ import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
 import FollowUpPopover from '@/components/FollowUp/FollowUpPopover.vue'
 import Icon from '@/components/Icon.vue'
 import { getCallLogDetail } from '@/utils/callLog'
+import { openFullPage } from '@/utils/recordDialog'
 import { sanitizeHTML } from '@/utils'
 import { isMobileView } from '@/composables/settings'
 import { useDoctypeModal } from '@/composables/doctypeModal'

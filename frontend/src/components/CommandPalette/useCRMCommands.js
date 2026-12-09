@@ -17,6 +17,7 @@ import { getDoctypeIcon, getSidebarSections } from '@/utils/navigation'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { requestListCreate } from '@/composables/listCreateRequest'
 import { activityHashFor } from '@/utils/activityHash'
+import { isDialogRecord } from '@/doctypes/views'
 import { activityCommand } from './activityCommands'
 import { navigateCommands } from './navigateCommands'
 import { askFlowCommands } from './askFlowCommands'
@@ -305,7 +306,10 @@ function dueBadge(item) {
   return isOverdue(item) ? __('{0} overdue', [due]) : due
 }
 
+// a hit in a record that opens in a dialog, as a note, opens that record
 function openActivity(hit) {
+  if (isDialogRecord(hit.source_doctype))
+    return router.push(getDoctypeRoute(hit.source_doctype, hit.source_name))
   const route = getDoctypeRoute(hit.parent_doctype, hit.parent_name)
   router.push({ ...route, hash: activityHashFor(hit) })
 }

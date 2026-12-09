@@ -33,36 +33,21 @@
 
 <script setup>
 import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
-import { useDoctypeModal } from '@/composables/doctypeModal'
-import { useNoteView } from '@/composables/noteView'
 import { sanitizeHTML } from '@/utils'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 
 const props = defineProps({
   activity: { type: Object, required: true },
   tab: { type: String, default: 'activity' },
 })
 
-const emit = defineEmits(['changed'])
-
+const router = useRouter()
 const note = computed(() => props.activity.data)
-const { openNote } = useNoteView()
-const { showModal } = useDoctypeModal()
 
-// as the old Lead and Deal pages: view the note, with Edit in its dialog
+// the note opens in its dialog, over the record; a save there reloads the timeline
 function open() {
-  const { name } = note.value
-  openNote(
-    { name },
-    {
-      edit: () =>
-        showModal({
-          name,
-          doctype: 'FCRM Note',
-          title: 'Note',
-          callbacks: { afterUpdate: () => emit('changed') },
-        }),
-    },
-  )
+  router.push(getDoctypeRoute('FCRM Note', note.value.name))
 }
 </script>

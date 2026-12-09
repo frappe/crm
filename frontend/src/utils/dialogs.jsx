@@ -49,7 +49,7 @@ function renderSheet(dialog) {
         default: () => renderBody(dialog),
         actions: () => (
           <div class="flex flex-col gap-2">
-            {getSheetActions(dialog.actions).map((action) => (
+            {getSheetActions(dialog.actions, dialog.cancelLabel).map((action) => (
               <Button
                 size="lg"
                 label={action.label}
@@ -84,12 +84,42 @@ function setShown(dialog, show) {
   if (!show) dialog.onClose?.()
 }
 
-/** A phone sheet's buttons: the dialog's actions, then Cancel unless one already is. */
-export function getSheetActions(actions = []) {
+/**
+ * A phone sheet's buttons: the dialog's actions, then Cancel (or the dialog's
+ * `cancelLabel`) last, which closes it.
+ */
+export function getSheetActions(actions = [], cancelLabel = '') {
   const shown = (actions || []).filter(Boolean)
-  const cancel = __('Cancel')
-  if (shown.some((action) => action.label === cancel)) return shown
-  return [...shown, { label: cancel }]
+  const cancel = cancelLabel || __('Cancel')
+  const cancelAction = shown.find((action) => action.label === cancel)
+  const others = shown.filter((action) => action !== cancelAction)
+  return [...others, cancelAction || { label: cancel }]
+}
+
+/** Ask before unsaved changes to a record (`noun`, such as "task") are dropped; true to drop them. */
+export function confirmDiscard(noun) {
+  return new Promise((resolve) => {
+    const keep = __('Keep editing')
+    createDialog({
+      title: __('Discard changes?'),
+      message: __('Your changes to this {0} are not saved.', [noun]),
+      size: 'sm',
+      cancelLabel: keep,
+      onClose: () => resolve(false),
+      actions: [
+        { label: keep, onClick: ({ close }) => close() },
+        {
+          label: __('Discard'),
+          variant: 'solid',
+          theme: 'red',
+          onClick: ({ close }) => {
+            resolve(true)
+            close()
+          },
+        },
+      ],
+    })
+  })
 }
 
 export function createDialog(dialogOptions) {
