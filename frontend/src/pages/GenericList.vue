@@ -354,15 +354,15 @@ const customizingQuickFilter = ref(false)
 const exportModal = reactive({ show: false, selection: [] })
 
 // the filters and columns read the meta's fields, so seed the view after it
-// loads; the list script's switches and a Brief's records add filters first
+// loads; a Brief's records add filters first, and the list script's switches
+// before the first load
 let started = false
 watch(
   [doctypeMeta, pageFilter.ready],
-  async ([value, ready]) => {
+  ([value, ready]) => {
     if (!value || !ready || started) return
     started = true
-    await script.ready
-    view.init()
+    view.init(script.ready)
   },
   { immediate: true },
 )
