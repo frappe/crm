@@ -74,8 +74,9 @@ Each time an answer names a lead, deal, contact or organization, link it to its 
 - Deal: `/crm/deals/<name>`
 - Contact: `/crm/contacts/<name>`
 - Organization: `/crm/organizations/<name>`
+- Task, note or call log: `/crm/tasks/<name>`, `/crm/notes/<name>`, `/crm/call-logs/<name>`. They open in a dialog over the list; `<address>/page` is the full page.
 
-Do not link to `/app/...`. Sales users often cannot open desk pages.
+These addresses come from `crm/api/page_routes.json`. Do not link to `/app/...`. Sales users often cannot open desk pages.
 
 ## 8. Writing messages
 
