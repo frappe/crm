@@ -121,7 +121,8 @@ def get_reference_rows(doc, row_type: str, reference_doctype: str, fields: list[
 		filters={"reference_doctype": doc.doctype, "reference_docname": doc.name},
 		fields=fields,
 	)
-	if names := set(names) - {record.name for record in records}:
+	# a Dynamic Link holds an autoincrement name, such as a CRM Task's, as a string
+	if names := {str(name) for name in names} - {str(record.name) for record in records}:
 		records += frappe.get_list(reference_doctype, filters={"name": ["in", list(names)]}, fields=fields)
 	return get_rows(row_type, records)
 
