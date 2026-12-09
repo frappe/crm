@@ -61,3 +61,4 @@ crm.patches.v1_0.keep_communication_status_settings
 crm.patches.v1_0.set_deal_organization_logo
 crm.patches.v1_0.refresh_stale_deal_organization_logo
 crm.patches.v1_0.add_insights_roles
+crm.patches.v1_0.restore_standard_view_filters
