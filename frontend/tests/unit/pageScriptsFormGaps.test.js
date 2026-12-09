@@ -89,7 +89,11 @@ const doctypesMeta = vi.hoisted(
                   { fieldname: 'status' },
                   { fieldname: 'address' },
                   { fieldname: 'deal_owner' },
-                  { fieldname: 'items', fieldtype: 'Table', options: 'FG Item' },
+                  {
+                    fieldname: 'items',
+                    fieldtype: 'Table',
+                    options: 'FG Item',
+                  },
                 ],
               },
       },

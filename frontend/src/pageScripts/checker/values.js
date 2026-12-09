@@ -121,7 +121,11 @@ function checkAppOnlyProperties(item, kindName, path, { schema, report }) {
   for (const [property, value] of Object.entries(item)) {
     if (!isAppOnly(schema.getProperty(kindName, property), value)) continue
     const hint = `${kindName}.${property}`
-    reportAppOnly(`${path}.${property}`, hint in APP_ONLY_HINTS ? hint : property, report)
+    reportAppOnly(
+      `${path}.${property}`,
+      hint in APP_ONLY_HINTS ? hint : property,
+      report,
+    )
   }
 }
 
