@@ -9,10 +9,17 @@ import frappe
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_to_date, now_datetime
 
 from crm.api.trial_feedback import receive_trial_feedback, submit_trial_feedback
 from crm.integrations import trial_feedback
-from crm.integrations.trial_feedback import JWKS_CACHE_KEY, SERVICE, send_feedback
+from crm.integrations.trial_feedback import (
+	JWKS_CACHE_KEY,
+	OUTBOX_SERVICE,
+	SERVICE,
+	retry_pending_feedback,
+	send_feedback,
+)
 
 ISSUER = "https://central.example.test"
 AUDIENCE = "https://crm.example.test"
@@ -58,7 +65,7 @@ class TestReceiveTrialFeedback(IntegrationTestCase):
 
 	def receive(self, token: str) -> dict:
 		return receive_trial_feedback(
-			token, "owner@acme.test", "Ada Owner", ["Pricing is not clear"], "Call me"
+			token, "owner@acme.test", "Ada Owner", ["Pricing is not clear"], "Call me", True
 		)
 
 	def test_records_verified_feedback_as_a_queued_integration_request(self):
@@ -74,6 +81,7 @@ class TestReceiveTrialFeedback(IntegrationTestCase):
 			(data["email"], data["reasons"], data["note"]),
 			("owner@acme.test", ["Pricing is not clear"], "Call me"),
 		)
+		self.assertTrue(data["contact_requested"])
 
 	def test_refuses_when_the_site_does_not_take_trial_feedback(self):
 		with patch.dict(frappe.conf, {"trial_feedback_intake": 0}):
@@ -135,34 +143,106 @@ class TestSubmitTrialFeedback(IntegrationTestCase):
 	def test_queues_the_feedback_on_a_frappe_cloud_site(self):
 		conf = {"pilot_endpoint": "https://pilot.example.test", "pilot_auth_token": "t"}
 		with patch.dict(frappe.conf, conf), patch.object(trial_feedback.frappe, "enqueue") as enqueue:
-			submit_trial_feedback(["Pricing is not clear"], "Call me")
+			submit_trial_feedback(["Pricing is not clear"], "Call me", True)
 
-		kwargs = enqueue.call_args.kwargs
+		feedback = enqueue.call_args.kwargs["feedback"]
 		self.assertEqual(enqueue.call_args.args[0], "crm.integrations.trial_feedback.send_feedback")
-		self.assertEqual((kwargs["reasons"], kwargs["note"]), (["Pricing is not clear"], "Call me"))
-		self.assertEqual(kwargs["email"], frappe.db.get_value("User", "Administrator", "email"))
+		self.assertEqual((feedback["reasons"], feedback["note"]), (["Pricing is not clear"], "Call me"))
+		self.assertEqual(feedback["email"], frappe.db.get_value("User", "Administrator", "email"))
+		self.assertTrue(feedback["contact_requested"])
+
+
+def make_feedback(**overrides) -> dict:
+	return {
+		"email": "owner@acme.test",
+		"full_name": "Ada Owner",
+		"reasons": ["Pricing is not clear"],
+		"note": "Call me",
+		"contact_requested": True,
+		**overrides,
+	}
+
+
+def outbox() -> list:
+	return frappe.get_all(
+		"Integration Request",
+		filters={"integration_request_service": OUTBOX_SERVICE, "status": "Queued"},
+		fields=["name", "data"],
+	)
+
+
+def queue_in_outbox(feedback: dict) -> str:
+	request = frappe.get_doc(
+		{
+			"doctype": "Integration Request",
+			"integration_request_service": OUTBOX_SERVICE,
+			"status": "Queued",
+			"data": json.dumps(feedback),
+		}
+	).insert(ignore_permissions=True)
+	return request.name
 
 
 class TestSendFeedback(IntegrationTestCase):
-	def test_sends_central_token_and_feedback_to_frappe_crm(self):
-		client = MagicMock()
-		client.post.return_value = {"token": "signed"}
-		client.site_path.side_effect = lambda path: f"sites/acme/{path}"
-		cloud_settings = "frappe.integrations.frappe_providers.cloud_settings.PilotClient"
-		with (
-			patch(cloud_settings, return_value=client),
-			patch.object(trial_feedback.requests, "post") as post,
-		):
-			send_feedback("owner@acme.test", "Ada Owner", ["Pricing is not clear"], "Call me")
+	def setUp(self):
+		self.client = MagicMock()
+		self.client.post.return_value = {"token": "signed"}
+		self.client.site_path.side_effect = lambda path: f"sites/acme/{path}"
+		self.enterContext(
+			patch("frappe.integrations.frappe_providers.cloud_settings.PilotClient", return_value=self.client)
+		)
+		self.post = self.enterContext(patch.object(trial_feedback.requests, "post"))
 
-		client.post.assert_called_once_with(
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_sends_central_token_and_feedback_to_frappe_crm(self):
+		send_feedback(make_feedback())
+
+		self.client.post.assert_called_once_with(
 			"sites/acme/central/central.api.pilot.get_team_identity_token",
 			{"audience": "https://crm.frappe.io"},
 		)
-		url, body = post.call_args.args[0], post.call_args.kwargs["json"]
+		url, body = self.post.call_args.args[0], self.post.call_args.kwargs["json"]
 		self.assertEqual(
 			url, "https://crm.frappe.io/api/method/crm.api.trial_feedback.receive_trial_feedback"
 		)
 		self.assertEqual(
-			(body["token"], body["email"], body["note"]), ("signed", "owner@acme.test", "Call me")
+			(body["token"], body["email"], body["contact_requested"]), ("signed", "owner@acme.test", True)
 		)
+		self.assertEqual(outbox(), [])
+
+	def test_keeps_undelivered_feedback_for_the_hourly_retry(self):
+		self.post.side_effect = trial_feedback.requests.ConnectionError
+		send_feedback(make_feedback())
+
+		self.assertEqual([json.loads(r.data)["email"] for r in outbox()], ["owner@acme.test"])
+
+	def test_retry_delivers_pending_feedback_and_empties_the_outbox(self):
+		name = queue_in_outbox(make_feedback())
+		retry_pending_feedback()
+
+		self.assertEqual(self.post.call_count, 1)
+		self.assertEqual(frappe.db.get_value("Integration Request", name, "status"), "Completed")
+		self.assertEqual(outbox(), [])
+
+	def test_retry_keeps_feedback_that_fails_again(self):
+		queue_in_outbox(make_feedback())
+		self.post.side_effect = trial_feedback.requests.ConnectionError
+		retry_pending_feedback()
+
+		self.assertEqual(len(outbox()), 1)
+
+	def test_retry_gives_up_on_feedback_over_a_day_old(self):
+		name = queue_in_outbox(make_feedback())
+		frappe.db.set_value(
+			"Integration Request",
+			name,
+			"creation",
+			add_to_date(now_datetime(), hours=-25),
+			update_modified=False,
+		)
+		retry_pending_feedback()
+
+		self.post.assert_not_called()
+		self.assertEqual(frappe.db.get_value("Integration Request", name, "status"), "Cancelled")
