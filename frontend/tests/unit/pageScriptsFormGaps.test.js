@@ -81,13 +81,17 @@ const doctypesMeta = vi.hoisted(
     new Proxy(
       {},
       {
-        get: () => ({
-          fields: [
-            { fieldname: 'status' },
-            { fieldname: 'address' },
-            { fieldname: 'deal_owner' },
-          ],
-        }),
+        get: (_, doctype) =>
+          doctype === 'FG Item'
+            ? { fields: [{ fieldname: 'qty' }] }
+            : {
+                fields: [
+                  { fieldname: 'status' },
+                  { fieldname: 'address' },
+                  { fieldname: 'deal_owner' },
+                  { fieldname: 'items', fieldtype: 'Table', options: 'FG Item' },
+                ],
+              },
       },
     ),
 )
@@ -231,6 +235,21 @@ describe('a field onChange that stops its change', () => {
     expect(codes()).toEqual(['handler_failed'])
   })
 
+  it('puts the old value back in a table row on return false or a throw', async () => {
+    const record = await open(`export default { fields: { 'items.qty': {
+      onChange(page, row, value) { if (value < 0) return false; if (value > 9) throw new Error('Too many') },
+    } } }`)
+    const row = { idx: 1, name: 'r1', doctype: 'FG Item', qty: 1 }
+    record.document.doc.items = [row]
+    await record.triggerOnChange('qty', -1, row)
+    expect(row.qty).toBe(1)
+    await record.triggerOnChange('qty', 10, row)
+    expect(row.qty).toBe(1)
+    expect(toast.error).toHaveBeenCalledWith('Too many')
+    await record.triggerOnChange('qty', 3, row)
+    expect(row.qty).toBe(3)
+  })
+
   it('still lets a hook set the old value back itself', async () => {
     const record = await open(
       `export default { fields: { status: { onChange(page, value, oldValue) { page.doc.status = oldValue } } } }`,
@@ -251,6 +270,7 @@ describe('afterSave and a Kanban drop', () => {
     const { document } = await open(tracking)
     document.doc.deal_owner = 'x@b.com'
     await document.save.submit()
+    expect(toast.success).toHaveBeenCalledWith('Document updated successfully')
     await vi.waitFor(() =>
       expect(call).toHaveBeenCalledWith('after_save', {
         changed: ['deal_owner'],
@@ -270,6 +290,8 @@ describe('afterSave and a Kanban drop', () => {
         changed: ['status', 'deal_owner'],
       }),
     )
+    // quiet, as a drop always was
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
   it('puts the card back when beforeSave stops the drop', async () => {
