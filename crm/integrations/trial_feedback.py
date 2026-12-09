@@ -1,4 +1,4 @@
-"""A Frappe Cloud trial asks Frappe to get in touch about plans.
+"""Feedback from a Frappe Cloud trial, sent by the framework's trial feedback sender.
 
 The trial site proves its team with a team identity token that Central signs. The receiving CRM
 checks the token against Central's public keys and hands the feedback to a server script through
@@ -12,102 +12,15 @@ import frappe
 import jwt
 import requests
 from frappe import _
-from frappe.utils import add_to_date, cstr, get_fullname, now_datetime, validate_email_address
+from frappe.utils import cstr, validate_email_address
 
-CRM_URL = "https://crm.frappe.io"
-RECEIVE_METHOD = "crm.api.trial_feedback.receive_trial_feedback"
-TOKEN_METHOD = "central/central.api.pilot.get_team_identity_token"
 SERVICE = "Frappe Cloud Trial Feedback"
 TOKEN_SCOPE = "team-identity"
 ALGORITHM = "EdDSA"
 JWKS_CACHE_KEY = "crm:central_jwks"
 JWKS_TTL = 60 * 60
 REPLAY_TTL = 10 * 60
-OUTBOX_SERVICE = "Trial Feedback to Frappe"
-OUTBOX_HOURS = 24
-RETRY_AFTER_MINUTES = 10
 SUBMISSION_ID = re.compile(r"[a-z0-9]{20}")
-
-
-def crm_url() -> str:
-	"""`trial_feedback_crm_url` in site config points a test site elsewhere."""
-	return (frappe.conf.get("trial_feedback_crm_url") or CRM_URL).rstrip("/")
-
-
-def queue_feedback(reasons: list[str], note: str, contact_requested: bool) -> None:
-	"""Save the feedback in the outbox first, so a lost job never loses it, then send it."""
-	user = frappe.session.user
-	feedback = {
-		"submission_id": frappe.generate_hash(length=20),
-		"email": frappe.db.get_value("User", user, "email") or user,
-		"full_name": get_fullname(user),
-		"reasons": reasons,
-		"note": note,
-		"contact_requested": bool(contact_requested),
-	}
-	request = frappe.get_doc(
-		{
-			"doctype": "Integration Request",
-			"integration_request_service": OUTBOX_SERVICE,
-			"request_id": feedback["submission_id"],
-			"status": "Queued",
-			"data": json.dumps(feedback, indent=1),
-		}
-	).insert(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
-	frappe.enqueue(
-		"crm.integrations.trial_feedback.send_feedback",
-		queue="short",
-		enqueue_after_commit=True,
-		request=request.name,
-	)
-
-
-def send_feedback(request: str) -> None:
-	"""Deliver one queued submission. A failure stays Queued for the hourly retry."""
-	data = frappe.db.get_value("Integration Request", {"name": request, "status": "Queued"}, "data")
-	if data and deliver(json.loads(data)):
-		frappe.db.set_value("Integration Request", request, "status", "Completed")
-
-
-def retry_pending_feedback() -> None:
-	"""Hourly: resend undelivered feedback, giving up on what is over a day old."""
-	now = now_datetime()
-	pending = frappe.get_all(
-		"Integration Request",
-		filters={
-			"integration_request_service": OUTBOX_SERVICE,
-			"status": "Queued",
-			# Leaves the first send its own window
-			"creation": ["<", add_to_date(now, minutes=-RETRY_AFTER_MINUTES)],
-		},
-		fields=["name", "data", "creation"],
-	)
-	for request in pending:
-		if request.creation < add_to_date(now, hours=-OUTBOX_HOURS):
-			frappe.db.set_value("Integration Request", request.name, "status", "Cancelled")
-		elif deliver(json.loads(request.data)):
-			frappe.db.set_value("Integration Request", request.name, "status", "Completed")
-
-
-def deliver(feedback: dict) -> bool:
-	"""True only when Frappe's CRM answered 200 with the request it recorded."""
-	from frappe.integrations.frappe_providers.cloud_settings import PilotClient
-
-	try:
-		client = PilotClient()
-		identity = client.post(client.site_path(TOKEN_METHOD), {"audience": crm_url()})
-		response = requests.post(
-			f"{crm_url()}/api/method/{RECEIVE_METHOD}",
-			json={**feedback, "token": identity["token"]},
-			timeout=15,
-			allow_redirects=False,
-		)
-		if response.status_code != 200 or not (response.json().get("message") or {}).get("request"):
-			raise ValueError(f"Unexpected answer {response.status_code} from {crm_url()}")
-		return True
-	except Exception:
-		frappe.log_error(title="Could not send trial feedback to Frappe")
-		return False
 
 
 def is_intake_enabled() -> bool:
@@ -174,6 +87,7 @@ def clean_feedback(
 	reasons: list[str] | None,
 	note: str | None,
 	contact_requested: bool = False,
+	app: str | None = None,
 ) -> dict:
 	if not SUBMISSION_ID.fullmatch(cstr(submission_id)):
 		frappe.throw(_("A valid submission ID is required."), frappe.ValidationError)
@@ -184,6 +98,7 @@ def clean_feedback(
 
 	return {
 		"submission_id": submission_id,
+		"app": cstr(app).strip()[:140],
 		"email": cstr(email).strip(),
 		"full_name": cstr(full_name).strip()[:140],
 		"reasons": [cstr(reason).strip()[:200] for reason in (reasons or [])[:10]],
