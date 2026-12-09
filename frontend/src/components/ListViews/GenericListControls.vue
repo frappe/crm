@@ -6,6 +6,7 @@
         v-model:fields="quickFilterFields"
         v-model:customizing="customizing"
         :doctype="doctype"
+        currentUserOption
         @done="saveQuickFilters"
       />
     </div>
@@ -21,7 +22,7 @@
       <Dropdown v-if="viewType !== 'list'" :options="splitOptions">
         <Button :label="splitLabel" iconRight="lucide-chevron-down" />
       </Dropdown>
-      <Filter v-model="conditions" :doctype="doctype" />
+      <Filter v-model="conditions" :doctype="doctype" currentUserOption />
       <!-- Sort and Columns live in More. Their popovers open from an
            invisible copy of each control, placed beside the picked menu row
            (or under More, from the palette) just before it opens. -->
