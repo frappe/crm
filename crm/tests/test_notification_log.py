@@ -1,5 +1,3 @@
-from unittest.mock import patch
-
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import get_url
@@ -38,18 +36,8 @@ class TestNotificationLogLink(IntegrationTestCase):
 		self.assertIsNone(get_crm_link("FCRM Settings", "FCRM Settings"))
 		self.assertIsNone(get_crm_link("CRM Lead", None))
 
-	def test_task_links_to_its_parent_tasks_tab(self):
-		parent = frappe._dict(reference_doctype="CRM Deal", reference_docname="CRM-DEAL-0009")
-		with patch("frappe.db.get_value", return_value=parent):
-			self.assertEqual(get_crm_link("CRM Task", "task-1"), get_url("/crm/deals/CRM-DEAL-0009#tasks"))
-
-		parent = frappe._dict(reference_doctype="ToDo", reference_docname="td-1")
-		with patch("frappe.db.get_value", return_value=parent):
-			self.assertEqual(get_crm_link("CRM Task", "task-2"), get_url("/crm/todo/td-1#tasks"))
-
-	def test_task_without_parent_links_to_the_tasks_list(self):
-		with patch("frappe.db.get_value", return_value=None):
-			self.assertEqual(get_crm_link("CRM Task", "task-orphan"), get_url("/crm/tasks"))
+	def test_task_links_to_its_dialog_address(self):
+		self.assertEqual(get_crm_link("CRM Task", "task-1"), get_url("/crm/tasks/task-1"))
 
 	def test_before_insert_sets_crm_link_for_any_doctype(self):
 		for doctype, name, path in (

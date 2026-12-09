@@ -4,9 +4,23 @@
   <BottomSheet
     v-if="isPhone"
     v-model:open="open"
-    :title="title"
+    :title="$slots['title-end'] ? '' : title"
+    :aria-label="title"
     :dismissible="dismissible"
   >
+    <!-- #title-end puts buttons at the title row's end; the title stays centred -->
+    <div
+      v-if="$slots['title-end']"
+      class="sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-surface-base px-4 pb-3 pt-2"
+    >
+      <span />
+      <h2 class="text-center text-3xl-semibold text-ink-gray-9">
+        {{ title }}
+      </h2>
+      <div class="flex items-center justify-end gap-2">
+        <slot name="title-end" />
+      </div>
+    </div>
     <div
       class="flex flex-col"
       :class="{ 'min-h-[calc(90dvh-5rem)]': fullHeight }"

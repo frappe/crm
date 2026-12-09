@@ -11,9 +11,26 @@ export const BUILT_IN_PAGES = {
     form: 'Organization',
     param: 'organizationId',
   },
-  'FCRM Note': { list: 'Notes' },
-  'CRM Task': { list: 'Tasks' },
-  'CRM Call Log': { list: 'Call Logs' },
+  // their records open in a dialog over the page (their views.json); `fullPage`
+  // is the route of a record's full page
+  'FCRM Note': {
+    list: 'Notes',
+    form: 'Note',
+    param: 'noteId',
+    fullPage: 'Note Page',
+  },
+  'CRM Task': {
+    list: 'Tasks',
+    form: 'Task',
+    param: 'taskId',
+    fullPage: 'Task Page',
+  },
+  'CRM Call Log': {
+    list: 'Call Logs',
+    form: 'Call Log',
+    param: 'callLogId',
+    fullPage: 'Call Log Page',
+  },
   'Data Import': {
     list: 'Data Imports',
     form: 'DataImport',
@@ -31,9 +48,9 @@ export function getDoctypeLabel(doctype) {
   return __(getBuiltInPage(doctype)?.list || doctype)
 }
 
-/** One record's name for a doctype in a sentence, such as "Lead" for CRM Lead. */
+/** One record's name for a doctype in a sentence, such as "Lead" for CRM Lead or "Note" for FCRM Note. */
 export function getDoctypeNoun(doctype) {
-  return __(doctype.replace(/^CRM /, ''))
+  return __(doctype.replace(/^F?CRM /, ''))
 }
 
 export const STANDARD_VIEW_TYPES = ['list', 'kanban', 'group_by']
@@ -80,6 +97,13 @@ export function getDoctypeRoute(doctype, name = null, { viewType, view } = {}) {
   if (name != null) return { path: `${base}/${encodeURIComponent(name)}` }
   // with no view type, the router picks the user's default
   return { path: viewType ? `${base}/view/${viewType}` : base, query }
+}
+
+/** The route to a record's full page, for a doctype whose record opens in a dialog; else null. */
+export function getFullPageRoute(doctype, name) {
+  const page = getBuiltInPage(doctype)
+  if (!page?.fullPage) return null
+  return { name: page.fullPage, params: { [page.param]: name } }
 }
 
 export function getDoctypeFromSlug(slug) {

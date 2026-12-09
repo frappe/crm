@@ -42,6 +42,7 @@ async function settle() {
   for (let tick = 0; tick < 5; tick++) await nextTick()
 }
 
+const LEADS = { name: 'Leads', params: {} }
 describe('useRecordSave', () => {
   let scope
   beforeEach(() => {
@@ -83,17 +84,17 @@ describe('useRecordSave', () => {
   it('lets the reader leave a clean record, or one being saved', () => {
     const { document, scope: s } = setup()
     scope = s
-    expect(guards.leave()).toBe(true)
+    expect(guards.leave(LEADS)).toBe(true)
     document.isDirty = true
     document.save.loading = true
-    expect(guards.leave()).toBe(true)
+    expect(guards.leave(LEADS)).toBe(true)
     expect(dialogs.created).toHaveLength(0)
   })
 
   it('asks before leaving unsaved edits, and discards them on Discard', async () => {
     const { document, scope: s } = setup({ isDirty: true })
     scope = s
-    const leaving = guards.leave()
+    const leaving = guards.leave(LEADS)
     const [dialog] = dialogs.created
     dialog.actions[0].onClick({ close: () => dialog.onClose() })
     expect(await leaving).toBe(true)
@@ -104,10 +105,17 @@ describe('useRecordSave', () => {
   it('stays when the reader closes the prompt', async () => {
     const { document, scope: s } = setup({ isDirty: true })
     scope = s
-    const leaving = guards.leave()
+    const leaving = guards.leave(LEADS)
     dialogs.created[0].onClose()
     expect(await leaving).toBe(false)
     expect(document.isDirty).toBe(true)
+  })
+
+  it('keeps the edits, without asking, when a record dialog opens over the page', () => {
+    const { scope: s } = setup({ isDirty: true })
+    scope = s
+    expect(guards.leave({ name: 'Task', params: { taskId: '7' } })).toBe(true)
+    expect(dialogs.created).toHaveLength(0)
   })
 
   it('asks before opening another record on the same route, not on a hash change', () => {

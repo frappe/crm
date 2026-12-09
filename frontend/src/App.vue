@@ -4,10 +4,11 @@
     <router-view v-else-if="$route.name === 'Setup'" />
     <!-- no shell until the first route resolves, which may be the setup -->
     <Layout v-else-if="session.isLoggedIn && $route.name" class="isolate">
-      <router-view :key="getViewKey($route)" />
+      <router-view :key="getViewKey(pageRoute)" :route="pageRoute" />
     </Layout>
     <Dialogs />
     <DoctypeModals />
+    <RecordDialog />
     <EventNotificationPopup />
   </FrappeUIProvider>
 </template>
@@ -16,10 +17,12 @@
 import NotPermitted from '@/pages/NotPermitted.vue'
 import EventNotificationPopup from '@/components/EventNotificationPopup.vue'
 import DoctypeModals from '@/components/Modals/DoctypeModals.vue'
+import RecordDialog from '@/components/Modals/RecordDialog.vue'
 import { Dialogs } from '@/utils/dialogs'
 import { sessionStore } from '@/stores/session'
 import { FrappeUIProvider, setConfig, useColorScheme } from 'frappe-ui'
 import { layoutFor } from '@/components/Layouts/layouts'
+import { usePageRoute } from '@/composables/pageRoute'
 import { computed, provide } from 'vue'
 
 const session = sessionStore()
@@ -31,6 +34,7 @@ if (!localStorage.getItem('theme')) {
 }
 
 const Layout = computed(() => layoutFor(window.innerWidth))
+const pageRoute = usePageRoute()
 
 setConfig('systemTimezone', window.timezone?.system || null)
 setConfig('localTimezone', window.timezone?.user || null)

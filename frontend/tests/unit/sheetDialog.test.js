@@ -133,6 +133,14 @@ describe('createDialog on a phone', () => {
     expect(dialog.show).toBe(false)
   })
 
+  it("ends with the dialog's own cancel label, as Discard changes? does", () => {
+    globalThis.__ = (text) => text
+    const actions = [{ label: 'Keep editing' }, { label: 'Discard' }]
+    expect(
+      getSheetActions(actions, 'Keep editing').map((a) => a.label),
+    ).toEqual(['Discard', 'Keep editing'])
+  })
+
   it('keeps a Cancel the dialog already has', () => {
     globalThis.__ = (text) => text
     const actions = [{ label: 'Delete' }, { label: 'Cancel' }]

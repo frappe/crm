@@ -62,10 +62,6 @@
     docsLink="https://docs.frappe.io/crm/call-log"
     @create="createCallLog()"
   />
-  <CallLogDetailModal
-    v-model="showCallLogDetailModal"
-    v-model:callLog="callLog"
-  />
 </template>
 
 <script setup>
@@ -76,12 +72,13 @@ import LayoutHeader from '@/components/LayoutHeader.vue'
 import ViewControls from '@/components/ViewControls.vue'
 import CallLogsListView from '@/components/ListViews/CallLogsListView.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
-import CallLogDetailModal from '@/components/Modals/CallLogDetailModal.vue'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { getCallLogDetail } from '@/utils/callLog'
 import { useTelemetry } from '@framework/ui/telemetry'
-import { createResource } from 'frappe-ui'
-import { computed, ref, onMounted } from 'vue'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { onRecordDialogWrite } from '@/utils/recordDialog'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 const callLogsListView = ref(null)
 
@@ -123,18 +120,14 @@ const columns = computed(() => {
   return _columns
 })
 
-const showCallLogDetailModal = ref(false)
-const callLog = ref({})
+const router = useRouter()
 
+// a call log opens in its dialog, over this page
 function showCallLog(name) {
-  showCallLogDetailModal.value = true
-  callLog.value = createResource({
-    url: 'crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log',
-    params: { name },
-    cache: ['call_log', name],
-    auto: true,
-  })
+  router.push(getDoctypeRoute('CRM Call Log', name))
 }
+
+onRecordDialogWrite('CRM Call Log', () => callLogs.value.reload?.())
 
 const { showModal } = useDoctypeModal()
 const { capture } = useTelemetry()
@@ -151,19 +144,4 @@ function createCallLog() {
     },
   })
 }
-
-const openCallLogFromURL = () => {
-  const searchParams = new URLSearchParams(window.location.search)
-  const callLogName = searchParams.get('open')
-
-  if (callLogName) {
-    showCallLog(callLogName)
-    searchParams.delete('open')
-    window.history.replaceState(null, '', window.location.pathname)
-  }
-}
-
-onMounted(() => {
-  openCallLogFromURL()
-})
 </script>

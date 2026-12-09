@@ -190,12 +190,21 @@
               />
               <ConnectionsTab v-else :groups="connections" />
             </div>
-            <DataFields
-              v-else-if="tab.value === 'details'"
-              flat
-              :doctype="doctype"
-              :docname="name"
-            />
+            <template v-else-if="tab.value === 'details'">
+              <!-- a record script's body, as its dialog draws it, above the fields -->
+              <component
+                :is="document.body.component"
+                v-if="document.body?.component"
+                v-bind="
+                  getRecordBodyProps(document.body, {
+                    doctype,
+                    name,
+                    doc: document.doc,
+                  })
+                "
+              />
+              <DataFields flat :doctype="doctype" :docname="name" />
+            </template>
             <RecordTimeline
               v-else
               :doctype="doctype"
@@ -288,6 +297,7 @@ import { genericRecordCommands } from '@/components/CommandPalette/genericRecord
 import CustomActions from '@/components/CustomActions.vue'
 import DataFields from '@/components/Activities/DataFields.vue'
 import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
+import { getRecordBodyProps } from '@/utils/recordBody'
 import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'

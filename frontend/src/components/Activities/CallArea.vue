@@ -22,7 +22,7 @@
     </div>
     <div
       class="flex flex-col gap-2 border cursor-pointer border-outline-elevation-2 rounded-5 bg-surface-elevation-1 px-3 py-2.5 text-ink-gray-9"
-      @click="showCallLogDetailModal = true"
+      @click="router.push(getDoctypeRoute('CRM Call Log', call.name))"
     >
       <div class="flex items-center justify-between">
         <div class="inline-flex gap-2 items-center text-base-medium">
@@ -88,10 +88,6 @@
         <AudioPlayer :src="callLog.data.recording_url_path" />
       </div>
     </div>
-    <CallLogDetailModal
-      v-model="showCallLogDetailModal"
-      v-model:callLog="callLog"
-    />
   </div>
 </template>
 <script setup>
@@ -100,12 +96,13 @@ import CalendarIcon from '@/components/Icons/CalendarIcon.vue'
 import DurationIcon from '@/components/Icons/DurationIcon.vue'
 import MultipleAvatar from '@/components/MultipleAvatar.vue'
 import AudioPlayer from '@/components/Activities/AudioPlayer.vue'
-import CallLogDetailModal from '@/components/Modals/CallLogDetailModal.vue'
 import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
 import { getCallStatusLabel, statusColorMap } from '@/utils/callLog.js'
 import { formatDate } from '@/utils'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { Avatar, Badge, createResource } from 'frappe-ui'
-import { reactive, ref } from 'vue'
+import { reactive } from 'vue'
+import { useRouter } from 'vue-router'
 
 const props = defineProps({
   activity: { type: Object, default: () => ({}) },
@@ -119,5 +116,5 @@ const callLog = createResource({
   cache: ['call_log', call.name],
   auto: true,
 })
-const showCallLogDetailModal = ref(false)
+const router = useRouter()
 </script>

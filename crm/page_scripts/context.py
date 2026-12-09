@@ -10,10 +10,11 @@ from crm.api.generic_pages import (
 	doctype_opens_in_crm,
 	get_openable_doctypes,
 )
+from crm.page_scripts.checker import CheckerUnavailable, run_checker
 from crm.page_scripts.fields import DocFields, ListFields
 from crm.page_scripts.names import SiteNames
 from crm.page_scripts.rows import ScriptRows
-from crm.page_scripts.rules import VIEW_RULES
+from crm.page_scripts.rules import DIALOG_NOTE, VIEW_RULES
 from crm.page_scripts.schema import PageSchema, load_schema
 
 
@@ -26,7 +27,17 @@ def get_script_context(doctype: str, view: str) -> dict:
 		return {**unsupported_context(view), **scripts}
 	writer = ContextWriter(schema)
 	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
-	return {"rules": VIEW_RULES[view], **writer.get(), **fields, **scripts}
+	dialog = {"opensIn": DIALOG_NOTE} if view == "Form" and opens_in_dialog(doctype) else {}
+	return {"rules": VIEW_RULES[view], **dialog, **writer.get(), **fields, **scripts}
+
+
+def opens_in_dialog(doctype: str) -> bool:
+	"""Whether `doctype`'s record opens in a dialog: its views.json, which the checker bundle carries."""
+	try:
+		return run_checker({"mode": "views", "doctype": doctype}).get("record") == "dialog"
+	except CheckerUnavailable:
+		# the context still helps; check_script reports the checker itself
+		return False
 
 
 def check_page_doctype(doctype: str):
