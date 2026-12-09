@@ -91,8 +91,14 @@
 
         <!-- ScrollArea clips its content, which would slice the active row's
              shadow. Widen it to the sidebar edges and pad the viewport back in
-             so the shadow has room. -->
-        <ScrollArea class="-mx-2 mt-2 min-h-0 flex-1" viewportClass="px-2 pt-2">
+             so the shadow has room. While views scroll under the rows above,
+             a soft shadow (as on a pinned side panel header) marks the edge. -->
+        <ScrollArea
+          ref="viewsScrollArea"
+          class="-mx-2 mt-2 min-h-0 flex-1 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-[1] before:h-2 before:bg-gradient-to-b before:from-black/[0.06] before:to-transparent dark:before:from-black/40 before:opacity-0 before:transition-opacity before:duration-150 data-[scrolled]:before:opacity-100"
+          viewportClass="px-2 pt-2"
+          :data-scrolled="viewsScrolled || undefined"
+        >
           <div class="flex flex-col gap-1">
             <!-- Keyed on `opened` too, so a saved Starts closed applies at once. -->
             <CollapsibleSection
@@ -213,7 +219,7 @@ import SidebarNoticeStack from '@/components/Layouts/SidebarNoticeStack.vue'
 import { useCanSendTrialFeedback } from '@/composables/trialCard'
 import { showTrialFeedbackModal } from '@/composables/modals'
 import SidebarEdge from '@/components/Layouts/SidebarEdge.vue'
-import { useStorage } from '@vueuse/core'
+import { useScroll, useStorage } from '@vueuse/core'
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -235,6 +241,12 @@ const canSendFeedback = useCanSendTrialFeedback()
 const openFeedback = () => (showTrialFeedbackModal.value = true)
 
 const showFlow = hasFlowLauncher()
+
+const viewsScrollArea = ref(null)
+const { y: viewsScrollTop } = useScroll(
+  computed(() => viewsScrollArea.value?.viewportElement),
+)
+const viewsScrolled = computed(() => viewsScrollTop.value > 0)
 
 const allViews = computed(() =>
   getSidebarSections(sidebarItems.value, views, { mobile: props.mobile }),
