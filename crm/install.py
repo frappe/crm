@@ -9,7 +9,6 @@ from frappe.permissions import add_permission, update_permission_property
 
 from crm.domain_enrichment.install import seed_default_rules_and_mappings
 from crm.fcrm.doctype.crm_dashboard.crm_dashboard import create_default_manager_dashboard
-from crm.fcrm.doctype.crm_products.crm_products import create_product_details_script
 from crm.permissions.data_import import CRM_IMPORT_DOCTYPES
 
 
@@ -69,7 +68,6 @@ def after_install(force=False):
 	add_user_email_subject_fields()
 	add_default_availability_statuses()
 	add_availability_user_fields()
-	add_default_scripts()
 	create_default_manager_dashboard(force)
 	create_assignment_rule_custom_fields()
 	add_assignment_rule_property_setters()
@@ -649,14 +647,6 @@ def add_availability_user_fields():
 	click.secho("* Installing Custom Fields in User")
 	create_custom_fields({"User": fields})
 	frappe.clear_cache(doctype="User")
-
-
-def add_default_scripts():
-	from crm.fcrm.doctype.fcrm_settings.fcrm_settings import create_forecasting_script
-
-	for doctype in ["CRM Lead", "CRM Deal"]:
-		create_product_details_script(doctype)
-	create_forecasting_script()
 
 
 def add_assignment_index():

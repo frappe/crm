@@ -1,8 +1,6 @@
 // Every script CRM ships, loaded and run through the record and list runtime:
-// the bundled files in src/doctypes and the standard CRM Form Script rows whose
-// source lives in Python. Existing sites run these, so they must keep working.
-import fs from 'node:fs'
-import path from 'node:path'
+// the bundled files in src/doctypes. CRM ships no CRM Form Script rows; their
+// work (products, forecasting, Create Quotation) is in the Lead and Deal files.
 import { reactive } from 'vue'
 
 const listResources = {}
@@ -32,9 +30,25 @@ const doctypesMeta = vi.hoisted(() => {
   const fields = (...names) => ({
     fields: names.map((fieldname) => ({ fieldname })),
   })
+  const products = {
+    fieldname: 'products',
+    fieldtype: 'Table',
+    options: 'CRM Products',
+  }
+  const withProducts = (meta) => ({ fields: [...meta.fields, products] })
   return {
-    'CRM Deal': fields('status', 'deal_owner', 'organization', 'probability'),
-    'CRM Lead': fields('status', 'lead_owner'),
+    'CRM Deal': withProducts(
+      fields('status', 'deal_owner', 'organization', 'probability', 'total'),
+    ),
+    'CRM Lead': withProducts(fields('status', 'lead_owner', 'total')),
+    'CRM Products': fields(
+      'product_code',
+      'product_name',
+      'qty',
+      'rate',
+      'discount_percentage',
+      'amount',
+    ),
     'CRM Organization': fields('organization_name', 'address', 'website'),
     Contact: fields('email_id', 'mobile_no', 'company_name', 'address'),
     'CRM Task': fields('all_day', 'due_date'),
@@ -88,6 +102,15 @@ vi.mock('@/composables/dealContacts', () => ({
   getDealContactCommands: () => [],
   useDealContacts: () => ({}),
 }))
+const forecasting = vi.hoisted(() => ({ doc: { enable_forecasting: 0 } }))
+vi.mock('@/stores/settings', () => ({
+  getSettings: () => ({ _settings: forecasting, settings: { value: {} } }),
+}))
+const canCreateQuotations = vi.hoisted(() => ({ value: false }))
+vi.mock('@/composables/erpnext', () => ({
+  canViewQuotations: { value: false },
+  canCreateQuotations,
+}))
 
 const documents = {
   'CRM Deal': {
@@ -131,44 +154,6 @@ const { useDocument } = await import('@/data/document')
 const { useListScript } = await import('@/data/listScript')
 const { getHeaderItems } = await import('@/data/scriptSettings')
 
-const DOCTYPE_FOLDER = path.resolve(
-  import.meta.dirname,
-  '../../../crm/fcrm/doctype',
-)
-
-/** The first triple-quoted string inside `def <name>` of a Python file. */
-function readPythonScript(file, name) {
-  const source = fs.readFileSync(path.join(DOCTYPE_FOLDER, file), 'utf8')
-  const body = source.slice(source.indexOf(`def ${name}(`))
-  const match = body.match(/"""([\s\S]*?)"""/)
-  if (!match) throw new Error(`No script in ${file} ${name}`)
-  return match[1]
-}
-
-// get_product_details_script prefixes the class of the doctype it is for
-function productDetailsScript(doctype) {
-  const body = readPythonScript(
-    'crm_products/crm_products.py',
-    'get_product_details_script',
-  )
-  return `class ${doctype.replace(/ /g, '')} {${body}`
-}
-
-const STANDARD_ROWS = {
-  'CRM Deal': [
-    productDetailsScript('CRM Deal'),
-    readPythonScript(
-      'fcrm_settings/fcrm_settings.py',
-      'get_forecasting_script',
-    ),
-    readPythonScript(
-      'erpnext_crm_settings/erpnext_crm_settings.py',
-      'get_crm_form_script',
-    ),
-  ],
-  'CRM Lead': [productDetailsScript('CRM Lead')],
-}
-
 // `isStandard` null: a row cached before the list read `is_standard`
 function loadRows(doctype, view, scripts = [], isStandard = 1) {
   listResources[`${doctype}:${view}`]?.onSuccess(
@@ -182,15 +167,15 @@ function loadRows(doctype, view, scripts = [], isStandard = 1) {
   )
 }
 
-async function openRecord(doctype, name, isStandard = 1) {
+// a class script row as an app or a site may still have one
+const classRow = (doctype) =>
+  `class ${doctype.replace(/ /g, '')} { onLoad() {} }`
+
+async function openRecord(doctype, name, rows = [], isStandard = 1) {
   const record = useDocument(doctype, name)
-  loadRows(doctype, 'Form', STANDARD_ROWS[doctype], isStandard)
+  loadRows(doctype, 'Form', rows, isStandard)
   await record.setupFormScript()
   return record
-}
-
-function classNames(record) {
-  return Object.values(record.getControllers()).map((c) => c._className)
 }
 
 // as a grid deletes rows: its selection may be cleared before the hook runs
@@ -225,9 +210,9 @@ describe('deprecation warning for old-format scripts', () => {
     await context.ready
   }
 
-  it('is not logged for the standard rows CRM ships', async () => {
-    await openRecord('CRM Deal', 'D-standard-warning')
-    await openRecord('CRM Lead', 'L-standard-warning')
+  it('is not logged for a standard class row', async () => {
+    await openRecord('CRM Deal', 'D-standard-warning', [classRow('CRM Deal')])
+    await openRecord('CRM Lead', 'L-standard-warning', [classRow('CRM Lead')])
     expect(deprecations()).toEqual([])
   })
 
@@ -243,14 +228,25 @@ describe('deprecation warning for old-format scripts', () => {
 
   // runs before the site row test, which warns for the same row names
   it('is not logged for a class row cached without is_standard', async () => {
-    await openRecord('CRM Deal', 'D-cached-warning', null)
-    await openRecord('CRM Lead', 'L-cached-warning', null)
+    await openRecord(
+      'CRM Deal',
+      'D-cached-warning',
+      [classRow('CRM Deal')],
+      null,
+    )
+    await openRecord(
+      'CRM Lead',
+      'L-cached-warning',
+      [classRow('CRM Lead')],
+      null,
+    )
     expect(deprecations()).toEqual([])
   })
 
   it('is logged once for a class script row of the site', async () => {
-    await openRecord('CRM Lead', 'L-site-warning-1', 0)
-    await openRecord('CRM Lead', 'L-site-warning-2', 0)
+    const rows = [classRow('CRM Lead')]
+    await openRecord('CRM Lead', 'L-site-warning-1', rows, 0)
+    await openRecord('CRM Lead', 'L-site-warning-2', rows, 0)
     expect(deprecations()).toEqual([
       expect.stringContaining('"CRM Lead-Form-0" is a class script'),
     ])
@@ -315,8 +311,13 @@ describe('deprecation warning for old-format scripts', () => {
   })
 })
 
-describe('standard CRM Form Script rows', () => {
-  it('Product Details for CRM Deal keeps row amounts and the total right', async () => {
+describe('CRM Deal and CRM Lead files, in place of the old standard rows', () => {
+  afterEach(() => {
+    forecasting.doc.enable_forecasting = 0
+    canCreateQuotations.value = false
+  })
+
+  it('keep row amounts and the total right on CRM Deal', async () => {
     const deal = await openRecord('CRM Deal', 'D-products')
     const row = deal.document.doc.products[0]
     await deal.triggerOnChange('qty', 3, row)
@@ -324,50 +325,59 @@ describe('standard CRM Form Script rows', () => {
     expect(deal.document.doc.total).toBe(30)
   })
 
-  it('Product Details for CRM Deal sets the total to 0 when the last row goes', async () => {
+  it('set the total to 0 when the last product row goes', async () => {
     const deal = await openRecord('CRM Deal', 'D-remove')
     deal.document.doc.total = 20
     await deleteRows(deal, 'products', ['P-1'])
     expect(deal.document.doc.total).toBe(0)
   })
 
-  it('Forecasting sets the probability of the new status', async () => {
+  it("set the new status's probability with forecasting on", async () => {
+    forecasting.doc.enable_forecasting = 1
     call.mockResolvedValue({ probability: 70 })
     const deal = await openRecord('CRM Deal', 'D-forecast')
     await deal.triggerOnChange('status', 'Negotiation')
     expect(deal.document.doc.probability).toBe(70)
   })
 
-  it('Create Quotation adds its header action when ERPNext allows it', async () => {
+  it('leave the probability alone with forecasting off', async () => {
+    call.mockResolvedValue({ probability: 70 })
+    const deal = await openRecord('CRM Deal', 'D-no-forecast')
+    deal.document.doc.probability = 10
+    await deal.triggerOnChange('status', 'Proposal')
+    expect(deal.document.doc.probability).toBe(10)
+  })
+
+  it('add Create Quotation and View Customer to the deal header', async () => {
+    canCreateQuotations.value = true
     call.mockImplementation(async (method) => {
       if (method === 'frappe.client.get_single_value') return 1
-      if (String(method).endsWith('can_create_quotations')) return true
+      if (String(method).endsWith('get_customer_link')) return 'https://e/c'
       return null
     })
     const deal = await openRecord('CRM Deal', 'D-quote')
     await vi.waitFor(() =>
-      expect(getHeaderItems(deal.document).map((a) => a.label)).toContain(
-        'Create Quotation',
+      expect(getHeaderItems(deal.document).map((a) => a.label)).toEqual(
+        expect.arrayContaining(['Create Quotation', 'View Customer']),
       ),
     )
   })
 
-  it('all three CRM Deal rows load as CRMDeal controllers, after the bundled file', async () => {
+  it('load a record and a products controller each, from the file first', async () => {
+    const fromFile = (record, slug) =>
+      [
+        ...record.getControllers(),
+        ...record.getControllers({ doctype: 'CRM Products' }),
+      ]
+        .filter((c) => c._scriptName === `doctypes/${slug}/record`)
+        .map((c) => c._className)
     const deal = await openRecord('CRM Deal', 'D-all')
-    expect(classNames(deal)).toEqual([
-      'CRMDeal',
-      'CRMDeal',
-      'CRMDeal',
-      'CRMDeal',
-    ])
+    expect(fromFile(deal, 'crm_deal')).toEqual(['CRMDeal', 'CRMProducts'])
     expect(deal.getControllers()[0]._scriptName).toBe(
       'doctypes/crm_deal/record',
     )
-  })
-
-  it('Product Details for CRM Lead loads', async () => {
     const lead = await openRecord('CRM Lead', 'L-products')
-    expect(classNames(lead)).toEqual(['CRMLead', 'CRMLead'])
+    expect(fromFile(lead, 'crm_lead')).toEqual(['CRMLead', 'CRMProducts'])
   })
 })
 

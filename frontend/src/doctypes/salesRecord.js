@@ -21,16 +21,21 @@ import { markRaw } from 'vue'
 /**
  * What the Lead and Deal record scripts share, as page-script parts their
  * `export default` spreads. `record` is `{ doctype, ownerField,
- * getStatuses(), getFollowUpTitle(doc) }`: the statuses store's list of the
- * doctype's statuses, and the follow-up task's title. A New Lead or Deal
- * dialog runs the script of the record it creates, so its items hide there.
+ * getStatuses(), getFollowUpTitle(doc), onStatusChange?(page, status) }`:
+ * the statuses store's list of the doctype's statuses, the follow-up task's
+ * title, and what a status change does once it is not cancelled. A New Lead
+ * or Deal dialog runs the script of the record it creates, so its items hide
+ * there.
  */
 export function getSalesRecordScript(record) {
   return {
     quickActions: getQuickActions(record),
     eventsTab: getEventsTab(record),
     nextStepSection: getNextStepSection(record),
-    statusField: { onChange: (page, value) => askWhyLost(record, page, value) },
+    fields: {
+      status: { onChange: (page, value) => changeStatus(record, page, value) },
+      ...getProductFields(record),
+    },
     afterSave: (page, changed) => reloadAfterSave(record, page, changed),
   }
 }
@@ -45,6 +50,11 @@ export function isNew(page) {
   return page.isNew
 }
 
+async function changeStatus(record, page, status) {
+  if ((await askWhyLost(record, page, status)) === false) return false
+  await record.onStatusChange?.(page, status)
+}
+
 // A Lost status needs a reason, asked here and saved with the status; Cancel
 // stops the change. The statuses load on the store's first use.
 async function askWhyLost(record, page, status) {
@@ -53,6 +63,59 @@ async function askWhyLost(record, page, status) {
   const reason = await askLostReason()
   if (!reason) return false
   Object.assign(page.doc, reason)
+}
+
+// Product amounts and totals while the products are edited, by the rule the
+// server applies on save (crm_products.py set_amounts, set_product_totals),
+// and a picked product's name and rate.
+function getProductFields(record) {
+  return {
+    products: {
+      onRowAdd: setRowAndTotals,
+      onRowRemove: (page) => setProductTotals(page),
+    },
+    'products.qty': { onChange: setRowAndTotals },
+    'products.rate': { onChange: setRowAndTotals },
+    'products.discount_percentage': { onChange: setRowAndTotals },
+    'products.product_code': {
+      onChange: (page, row, productCode) =>
+        setProductRate(record, page, row, productCode),
+    },
+  }
+}
+
+async function setProductRate(record, page, row, productCode) {
+  const details = await page.call(
+    'crm.fcrm.doctype.crm_products.crm_products.get_product_rate_details',
+    {
+      product_code: productCode,
+      deal: record.doctype === 'CRM Deal' ? page.doc.name : null,
+    },
+  )
+  // a later pick replaced this product while the call ran
+  if (!details || !row || row.product_code !== productCode) return
+  row.product_name = details.product_name
+  row.rate = details.rate ?? 0
+  setRowAndTotals(page, row)
+}
+
+function setRowAndTotals(page, row) {
+  if (row) setProductAmounts(row)
+  setProductTotals(page)
+}
+
+function setProductAmounts(row) {
+  row.amount = (row.qty || 0) * (row.rate || 0)
+  row.discount_amount = ((row.discount_percentage || 0) / 100) * row.amount
+  row.net_amount = row.amount - row.discount_amount
+}
+
+function setProductTotals(page) {
+  const rows = page.rows('products')
+  const sum = (field) =>
+    rows.reduce((total, row) => total + (row[field] || 0), 0)
+  page.doc.total = sum('amount')
+  page.doc.net_total = sum('net_amount')
 }
 
 // the server assigns the new owner on save, and adds or drops the side
