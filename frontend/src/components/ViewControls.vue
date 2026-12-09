@@ -42,14 +42,6 @@
             :hideLabel="isMobileView"
             @update="updateGroupBy"
           />
-          <GroupSummaryButton
-            v-if="canGroup"
-            :modelValue="groupSummary"
-            :doctype="doctype"
-            :exclude="options.groupByExclude"
-            hideLabel
-            @update:modelValue="updateGroupSummary"
-          />
           <Filter
             v-model="list"
             :doctype="doctype"
@@ -57,7 +49,7 @@
             @update="updateFilter"
           />
           <SortBy
-            v-if="route.params.viewType !== 'kanban' && !groupSummary"
+            v-if="route.params.viewType !== 'kanban'"
             v-model="list"
             :doctype="doctype"
             :hideLabel="isMobileView"
@@ -202,22 +194,14 @@
           :doctype="doctype"
           @update="updateGroupBy"
         />
-        <GroupSummaryButton
-          v-if="canGroup"
-          :modelValue="groupSummary"
-          :doctype="doctype"
-          :exclude="options.groupByExclude"
-          @update:modelValue="updateGroupSummary"
-        />
         <Filter
           v-model="list"
           :doctype="doctype"
           :default_filters="defaultFilters"
           @update="updateFilter"
         />
-        <!-- a grouped list sorts from its column headers instead -->
         <SortBy
-          v-if="route.params.viewType !== 'kanban' && !groupSummary"
+          v-if="route.params.viewType !== 'kanban'"
           v-model="list"
           :doctype="doctype"
           @update="updateSort"
@@ -333,7 +317,7 @@
         ]"
         :placeholder="__('Excel')"
       />
-      <div v-if="!groupSummary" class="mt-3">
+      <div class="mt-3">
         <FormControl
           v-model="export_all"
           type="checkbox"
@@ -342,13 +326,6 @@
       </div>
     </template>
   </Dialog>
-  <LostReasonModal
-    v-if="showKanbanLostReasonModal"
-    v-model="showKanbanLostReasonModal"
-    :doctype="props.doctype"
-    @save="confirmKanbanLostReason"
-    @cancel="cancelKanbanLostReason"
-  />
 </template>
 <script setup>
 import Icon from '@/components/Icon.vue'
@@ -356,11 +333,7 @@ import ListIcon from '@/components/Icons/ListIcon.vue'
 import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
 import GroupByIcon from '@/components/Icons/GroupByIcon.vue'
 import QuickFilterField from '@/components/QuickFilterField.vue'
-import {
-  GroupBy as GroupSummaryButton,
-  parseGroupBy,
-  serializeGroupBy,
-} from '@framework/ui/components/GroupBy'
+import { parseGroupBy } from '@framework/ui/components/GroupBy'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import DuplicateIcon from '@/components/Icons/DuplicateIcon.vue'
 import CheckIcon from '@/components/Icons/CheckIcon.vue'
@@ -375,13 +348,10 @@ import GroupBy from '@/components/GroupBy.vue'
 import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
 import ColumnSettings from '@/components/ColumnSettings.vue'
 import KanbanSettings from '@/components/Kanban/KanbanSettings.vue'
-import LostReasonModal from '@/components/Modals/LostReasonModal.vue'
 import { getSettings } from '@/stores/settings'
 import { globalStore } from '@/stores/global'
 import { viewsStore } from '@/stores/views'
 import { usersStore } from '@/stores/users'
-import { organizationsStore } from '@/stores/organizations'
-import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { isEmoji } from '@/utils'
 import {
@@ -393,28 +363,25 @@ import {
   call,
   usePageMeta,
 } from 'frappe-ui'
-import {
-  computed,
-  ref,
-  onMounted,
-  onBeforeUnmount,
-  watch,
-  h,
-  markRaw,
-} from 'vue'
+import { computed, ref, watch, h, markRaw } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { isMobileView } from '@/composables/settings'
+import { useCommandPaletteContext } from '@/composables/useCommandPalette'
 import {
-  commandPaletteOpen,
-  useCommandPaletteContext,
-} from '@/composables/useCommandPalette'
-import {
-  FILTERABLE_FIELDTYPES,
-  commandFilterOptions,
-} from '@/utils/commandPalette'
+  filterListCommand,
+  flatFilterCommands,
+  switchViewCommand,
+  useFlatFilterOptions,
+} from '@/components/CommandPalette/listCommands'
 import Draggable from 'vuedraggable'
 import _ from 'lodash'
 import { importListFilters, withoutImportQuery } from '@/utils/dataImport'
+import {
+  exportList,
+  getListQueryFilters,
+  LIST_FILTERS_LABEL_QUERY,
+  LIST_FILTERS_QUERY,
+} from '@/utils/genericListView'
 import ImportIcon from '~icons/lucide/import'
 
 const props = defineProps({
@@ -435,14 +402,9 @@ const props = defineProps({
 const emit = defineEmits(['clearFilters'])
 
 const { brand } = getSettings()
-const { $dialog, $socket } = globalStore()
+const { $dialog } = globalStore()
 const { reload: reloadView, getDefaultView, getView } = viewsStore()
 const { isManager, getUser } = usersStore()
-const { organizations } = organizationsStore()
-const { getLeadStatus, getDealStatus } = statusesStore()
-
-const showKanbanLostReasonModal = ref(false)
-const pendingKanbanMove = ref(null)
 
 const list = defineModel({ type: Object, default: () => ({}) })
 const loadMore = defineModel('loadMore', { type: Boolean })
@@ -455,11 +417,24 @@ const router = useRouter()
 const defaultFilters = computed(() => ({
   ...props.filters,
   ...importListFilters(route.query),
+  ...getListQueryFilters(route.query),
 }))
 
 const filterChip = computed(() => {
   if (props.filtersLabel) {
     return { label: props.filtersLabel, clear: () => emit('clearFilters') }
+  }
+  if (route.query[LIST_FILTERS_QUERY]) {
+    const query = { ...route.query }
+    const linkedTo = query[LIST_FILTERS_LABEL_QUERY]
+    delete query[LIST_FILTERS_QUERY]
+    delete query[LIST_FILTERS_LABEL_QUERY]
+    return {
+      label: linkedTo
+        ? __('Linked to {0}', [linkedTo])
+        : __('Linked to a record'),
+      clear: () => router.replace({ query }),
+    }
   }
   if (route.query.import) {
     return {
@@ -526,15 +501,6 @@ usePageMeta(() => {
 function viewTypeOf(_view) {
   return _view?.type || route.params.viewType || 'list'
 }
-
-// only list views of a host that renders the grouped table can be grouped
-const canGroup = computed(
-  () =>
-    Boolean(props.options?.groupSummary) &&
-    viewTypeOf(
-      getView(route.query.view, route.params.viewType, props.doctype),
-    ) === 'list',
-)
 
 const view = ref({
   name: '',
@@ -682,11 +648,6 @@ listResource = createResource({
 
 list.value = listResource
 
-// one summary row per group, like desk's report view; stored on the list params
-const groupSummary = computed(() =>
-  canGroup.value ? listResource.params?.view?.group_by_settings || null : null,
-)
-
 // Keep an unsaved view change on cached re-entry; don't reset to the saved view (frappe/crm#2833).
 // kanban_columns is excluded: pagination (load more) mutates it without being a user edit.
 const dirtySignature = (p) =>
@@ -707,28 +668,6 @@ if (!listResource.params) {
 ) {
   viewUpdated.value = true
 }
-
-// Refresh the list when a Domain Enrichment enrichment finishes for this
-// doctype, so newly-filled fields (logo, etc.) show without a manual reload.
-function onEnrichmentDone(data) {
-  if (data?.status !== 'completed') return
-  if (data.reference_doctype === props.doctype) reload()
-  // The Deals list logo comes from the cached organizations store
-  // (getOrganization → organization_logo), not the deal row. Refresh that store so a
-  // newly enriched org's logo appears without a hard refresh; `rows` is a
-  // computed reading the store, so it re-renders reactively.
-  if (props.doctype === 'CRM Deal') {
-    organizations.reload()
-  }
-}
-
-onMounted(() => {
-  $socket?.on('domain_enrichment_progress', onEnrichmentDone)
-})
-
-onBeforeUnmount(() => {
-  $socket?.off('domain_enrichment_progress', onEnrichmentDone)
-})
 
 const isLoading = computed(() => list.value?.loading)
 
@@ -794,47 +733,23 @@ const currentFilters = computed(() =>
   }),
 )
 
-async function exportRows() {
-  let filters = JSON.stringify(currentFilters.value)
-
-  // a grouped list exports what it shows: one row per group, every group
-  window.location.href = groupSummary.value
-    ? groupedExportUrl(filters)
-    : listExportUrl(filters)
-
+function exportRows() {
+  const exportAll = export_all.value
+  const args = {
+    doctype: props.doctype,
+    fileType: export_type.value,
+    columns: list.value.data.columns,
+    filters: currentFilters.value,
+    orderBy: list.value.params.order_by,
+    pageLength: exportAll
+      ? list.value.data.total_count
+      : list.value.params.page_length,
+    selection: exportAll ? [] : selectedRows.value,
+  }
   showExportDialog.value = false
   export_all.value = false
   export_type.value = 'Excel'
-}
-
-function groupedExportUrl(filters) {
-  const grouped = serializeGroupBy(groupSummary.value)
-  return (
-    `/api/method/frappe.desk.reportview.export_query?file_format_type=${export_type.value}` +
-    `&title=${encodeURIComponent(props.doctype)}&doctype=${encodeURIComponent(props.doctype)}` +
-    `&fields=${encodeURIComponent(JSON.stringify(grouped.fields))}` +
-    `&filters=${encodeURIComponent(filters)}` +
-    `&group_by=${encodeURIComponent(grouped.group_by)}` +
-    `&order_by=${encodeURIComponent(grouped.order_by || '')}&view=Report`
-  )
-}
-
-function listExportUrl(filters) {
-  let fields = JSON.stringify(list.value.data.columns.map((f) => f.key))
-
-  let order_by = list.value.params.order_by
-  let page_length = list.value.params.page_length
-  if (export_all.value) {
-    page_length = list.value.data.total_count
-  }
-
-  let url = `/api/method/frappe.desk.reportview.export_query?file_format_type=${export_type.value}&title=${props.doctype}&doctype=${props.doctype}&fields=${fields}&filters=${encodeURIComponent(filters)}&order_by=${order_by}&page_length=${page_length}&start=0&view=Report&with_comment_count=1`
-
-  // Add selected items parameter if rows are selected
-  if (selectedRows.value?.length && !export_all.value) {
-    url += `&selected_items=${JSON.stringify(selectedRows.value)}`
-  }
-  return url
+  return exportList(args)
 }
 
 let standardViews = []
@@ -1087,32 +1002,27 @@ const filterableFields = createResource({
   cache: ['filterableFields', props.doctype],
 })
 
-const flatFilterOptions = ref({})
+// the palette's list rows read and set the filters as the quick filters do
+const paletteFilters = {
+  getQuick: () => quickFilterList.value,
+  loadOthers: async () => {
+    if (!filterableFields.data) await filterableFields.fetch()
+    return filterableFields.data || []
+  },
+  getValue: currentFilterValue,
+  apply: applyQuickFilter,
+  isFiltered: () =>
+    Boolean(Object.keys(list.value.params?.filters || {}).length),
+  clear: () => updateFilter({}),
+}
+const flatFilterOptions = useFlatFilterOptions(paletteFilters.getQuick)
 
 useCommandPaletteContext(() => listCommands())
 
-watch(commandPaletteOpen, (open) => {
-  if (open && !Object.keys(flatFilterOptions.value).length) {
-    loadFlatFilterOptions()
-  }
-})
-
 function listCommands() {
   return [
-    {
-      id: `list-views-${props.doctype}`,
-      title: 'Switch view',
-      group: 'List',
-      icon: 'panels-top-left',
-      children: async () => viewCommands(),
-    },
-    {
-      id: `list-filters-${props.doctype}`,
-      title: 'Filter list',
-      group: 'List',
-      icon: 'list-filter',
-      children: async () => filterCommands(),
-    },
+    switchViewCommand(props.doctype, 'List', viewsDropdownOptions.value),
+    filterListCommand(props.doctype, 'List', paletteFilters),
     {
       id: `list-refresh-${props.doctype}`,
       title: 'Refresh list',
@@ -1120,113 +1030,8 @@ function listCommands() {
       icon: 'refresh-cw',
       perform: reload,
     },
-    ...flatFilterCommands(),
+    ...flatFilterCommands('List', paletteFilters, flatFilterOptions.value),
   ]
-}
-
-// One row per quick filter value, so typing "qualified" applies it in one Enter.
-function flatFilterCommands() {
-  return quickFilterList.value
-    .filter(isFilterableField)
-    .flatMap((filter) =>
-      (flatFilterOptions.value[filter.fieldname] || []).map((option) =>
-        flatFilterCommand(filter, option),
-      ),
-    )
-}
-
-function flatFilterCommand(filter, option) {
-  return {
-    id: `list-filter-flat-${filter.fieldname}-${option.value}`,
-    title: `${filter.label}: ${option.label}`,
-    translate: false,
-    group: 'List',
-    icon: 'list-filter',
-    hideWhenEmpty: true,
-    keywords: option.label,
-    checked: currentFilterValue(filter) === option.value,
-    perform: () => applyQuickFilter(filter, option.value),
-  }
-}
-
-async function loadFlatFilterOptions() {
-  const filters = quickFilterList.value.filter(isFilterableField)
-  const entries = await Promise.all(
-    filters.map(async (filter) => [
-      filter.fieldname,
-      await commandFilterOptions(filter),
-    ]),
-  )
-  flatFilterOptions.value = Object.fromEntries(entries)
-}
-
-function viewCommands() {
-  return viewsDropdownOptions.value
-    .flatMap((group) => group.options || [])
-    .filter((item) => item.onClick && (!item.condition || item.condition()))
-    .map((item, index) => ({
-      id: `list-view-${index}-${item.name || item.label}`,
-      title: item.label,
-      icon: item.icon,
-      checked: item.selected,
-      perform: item.onClick,
-    }))
-}
-
-async function filterCommands() {
-  const quick = quickFilterList.value.filter(isFilterableField)
-  const configured = new Set(quick.map((filter) => filter.fieldname))
-  const commands = [
-    ...quick.map((filter) => filterFieldCommand(filter, 'Quick filters')),
-    ...(await otherFilterFields(configured)).map((field) =>
-      filterFieldCommand(field, 'All fields'),
-    ),
-  ]
-  if (Object.keys(list.value.params?.filters || {}).length) {
-    commands.unshift({
-      id: `list-filter-clear-${props.doctype}`,
-      title: 'Clear all filters',
-      icon: 'filter-x',
-      perform: () => updateFilter({}),
-    })
-  }
-  return commands
-}
-
-function isFilterableField(field) {
-  return (
-    FILTERABLE_FIELDTYPES.includes(field.fieldtype) &&
-    field.fieldname !== 'name'
-  )
-}
-
-async function otherFilterFields(configured) {
-  if (!filterableFields.data) await filterableFields.fetch()
-  return (filterableFields.data || []).filter(
-    (field) => isFilterableField(field) && !configured.has(field.fieldname),
-  )
-}
-
-function filterFieldCommand(filter, group) {
-  return {
-    id: `list-filter-${filter.fieldname}`,
-    title: filter.label,
-    group,
-    icon: 'list-filter',
-    children: async () => quickFilterOptionCommands(filter),
-  }
-}
-
-async function quickFilterOptionCommands(filter) {
-  const options = await commandFilterOptions(filter)
-  const current = currentFilterValue(filter)
-  return options.map((option) => ({
-    id: `list-filter-${filter.fieldname}-${option.value}`,
-    title: option.label,
-    translate: false,
-    checked: current === option.value,
-    perform: () => applyQuickFilter(filter, option.value),
-  }))
 }
 
 function currentFilterValue(filter) {
@@ -1286,20 +1091,6 @@ function updateSort(order_by) {
   list.value.params.order_by = order_by
   view.value.order_by = order_by
   list.value.reload()
-
-  if (!route.query.view) {
-    createOrUpdateStandardView()
-  }
-}
-
-function updateGroupSummary(settings) {
-  viewUpdated.value = true
-  if (!defaultParams.value) {
-    defaultParams.value = getParams()
-  }
-  // set in place: swapping the params object makes the grouped table refetch
-  defaultParams.value.view.group_by_settings = settings
-  getListParams().view.group_by_settings = settings
 
   if (!route.query.view) {
     createOrUpdateStandardView()
@@ -1372,12 +1163,6 @@ function persistCustomView() {
   })
 }
 
-function getKanbanStatusType(status) {
-  if (props.doctype === 'CRM Lead') return getLeadStatus(status)?.type
-  if (props.doctype === 'CRM Deal') return getDealStatus(status)?.type
-  return null
-}
-
 function revertKanbanCardMove(data) {
   let columns = list.value?.data?.data
   if (!data?.from || !columns) return
@@ -1423,30 +1208,8 @@ function moveKanbanCard(data, fields) {
     })
 }
 
-function confirmKanbanLostReason(payload) {
-  let data = pendingKanbanMove.value
-  pendingKanbanMove.value = null
-  if (!data) return
-  moveKanbanCard(data, { [view.value.column_field]: data.to, ...payload })
-}
-
-function cancelKanbanLostReason() {
-  let data = pendingKanbanMove.value
-  pendingKanbanMove.value = null
-  toast.info(__('Move cancelled: a lost reason is required for this status.'))
-  revertKanbanCardMove(data)
-}
-
 function updateKanbanSettings(data) {
   if (data.item && data.to) {
-    if (
-      view.value.column_field === 'status' &&
-      getKanbanStatusType(data.to) === 'Lost'
-    ) {
-      pendingKanbanMove.value = data
-      showKanbanLostReasonModal.value = true
-      return
-    }
     moveKanbanCard(data, { [view.value.column_field]: data.to })
     return
   }
@@ -1852,9 +1615,7 @@ function likeDoc({ name, liked }) {
 }
 
 defineExpose({
-  groupSummary,
   currentFilters,
-  updateGroupSummary,
   applyFilter,
   applyLikeFilter,
   likeDoc,

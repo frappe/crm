@@ -3,6 +3,7 @@
 
 import frappe
 from frappe.model.document import Document
+from frappe.utils import flt
 
 
 class CRMProducts(Document):
@@ -27,7 +28,21 @@ class CRMProducts(Document):
 		rate: DF.Currency
 	# end: auto-generated types
 
-	pass
+	def set_amounts(self):
+		"""Amount, discount and net amount from qty, rate and discount percentage."""
+		self.amount = flt(flt(self.qty) * flt(self.rate), self.precision("amount"))
+		self.discount_amount = flt(
+			flt(self.discount_percentage) / 100 * self.amount, self.precision("discount_amount")
+		)
+		self.net_amount = flt(self.amount - self.discount_amount, self.precision("net_amount"))
+
+
+def set_product_totals(doc: Document):
+	"""Set each product row's amounts and the parent's `total` and `net_total` from them."""
+	for row in doc.products:
+		row.set_amounts()
+	doc.total = flt(sum(row.amount for row in doc.products), doc.precision("total"))
+	doc.net_total = flt(sum(row.net_amount for row in doc.products), doc.precision("net_total"))
 
 
 @frappe.whitelist()

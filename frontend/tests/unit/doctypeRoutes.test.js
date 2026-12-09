@@ -2,8 +2,11 @@ import router from '@/router'
 import { landingRoute, viewRoute } from '@/utils/landingPage'
 import {
   getDoctypeFromSlug,
+  getDoctypeLabel,
   getDoctypeRoute,
   getDoctypeSlug,
+  getLinkedRecordRoute,
+  getRouteRecord,
 } from '@/utils/doctypeRoutes'
 
 // the boot's slug map: the server keeps the first-created doctype for a shared slug
@@ -132,5 +135,155 @@ describe('generic views and landing pages', () => {
     expect(landingRoute('app/site-visit', [], () => false)).toEqual({
       path: '/app/site-visit',
     })
+  })
+})
+
+describe('getRouteRecord', () => {
+  it('reads the record of a built-in or a generic record page', () => {
+    expect(getRouteRecord(router.resolve('/leads/L-1'))).toEqual({
+      doctype: 'CRM Lead',
+      name: 'L-1',
+    })
+    expect(getRouteRecord(router.resolve('/site-visit/a%2Fb%20c'))).toEqual({
+      doctype: 'Site Visit',
+      name: 'a/b c',
+    })
+  })
+
+  it('gives null for a list, a page or an unknown slug', () => {
+    for (const path of ['/leads', '/site-visit', '/calendar', '/nope/x']) {
+      expect(getRouteRecord(router.resolve(path))).toBeNull()
+    }
+  })
+})
+
+describe('getLinkedRecordRoute', () => {
+  const href = (field, doc) =>
+    router.resolve(getLinkedRecordRoute(field, doc)).href
+
+  it('opens a Link value on its doctype page', () => {
+    const field = {
+      fieldname: 'visit',
+      fieldtype: 'Link',
+      options: 'Site Visit',
+    }
+    expect(href(field, { visit: 'SV #1' })).toBe('/crm/site-visit/SV%20%231')
+    const lead = { fieldname: 'lead', fieldtype: 'Link', options: 'CRM Lead' }
+    expect(href(lead, { lead: 'L-1' })).toBe('/crm/leads/L-1')
+  })
+
+  it("opens a Dynamic Link value on the doctype in its options' field", () => {
+    const field = {
+      fieldname: 'reference_name',
+      fieldtype: 'Dynamic Link',
+      options: 'reference_doctype',
+    }
+    const doc = { reference_doctype: 'Dashboard', reference_name: 'Sales' }
+    expect(href(field, doc)).toBe('/crm/app/dashboard/Sales')
+    expect(getLinkedRecordRoute(field, { reference_name: 'Sales' })).toBeNull()
+  })
+
+  it('gives null for an empty value, another fieldtype or a doctype that does not open', () => {
+    const field = { fieldname: 'x', fieldtype: 'Link', options: 'Site Visit' }
+    expect(getLinkedRecordRoute(field, { x: '' })).toBeNull()
+    expect(
+      getLinkedRecordRoute({ ...field, fieldtype: 'Data' }, { x: 'SV-1' }),
+    ).toBeNull()
+    expect(
+      getLinkedRecordRoute({ ...field, options: 'FCRM Settings' }, { x: 'a' }),
+    ).toBeNull()
+  })
+})
+
+describe('CRM Organization on the generic pages', () => {
+  it('keeps its old URLs and route names, on the generic pages', () => {
+    const list = router.resolve('/organizations')
+    expect(list.name).toBe('Organizations')
+    expect(list.matched[0].props.default).toEqual({
+      doctype: 'CRM Organization',
+    })
+    expect(router.resolve('/organizations/view/kanban').name).toBe(
+      'Organizations',
+    )
+
+    const record = router.resolve('/organizations/Acme%20Inc')
+    expect(record.name).toBe('Organization')
+    expect(record.matched[0].props.default(record)).toEqual({
+      doctype: 'CRM Organization',
+      name: 'Acme Inc',
+    })
+  })
+
+  it('links to it by its old route names', () => {
+    expect(router.resolve(getDoctypeRoute('CRM Organization')).href).toBe(
+      '/crm/organizations/view',
+    )
+    expect(
+      router.resolve(getDoctypeRoute('CRM Organization', 'Acme Inc')).href,
+    ).toBe('/crm/organizations/Acme%20Inc')
+  })
+
+  it('opens saved views and landing pages stored with route_name Organizations', () => {
+    const view = {
+      name: 'v2',
+      dt: 'CRM Organization',
+      route_name: 'Organizations',
+      type: 'kanban',
+    }
+    expect(router.resolve(viewRoute(view)).href).toBe(
+      '/crm/organizations/view/kanban?view=v2',
+    )
+    expect(
+      landingRoute('Organizations', [], (name) => router.hasRoute(name)),
+    ).toEqual({ name: 'Organizations' })
+  })
+
+  it('names its pages Organizations', () => {
+    expect(getDoctypeLabel('CRM Organization')).toBe('Organizations')
+    expect(getDoctypeLabel('Site Visit')).toBe('Site Visit')
+  })
+})
+
+describe('Contact on the generic pages', () => {
+  it('keeps its old URLs and route names, on the generic pages at every width', () => {
+    const list = router.resolve('/contacts')
+    expect(list.name).toBe('Contacts')
+    expect(list.matched[0].props.default).toEqual({ doctype: 'Contact' })
+    expect(router.resolve('/contacts/view/group_by').name).toBe('Contacts')
+
+    const record = router.resolve('/contacts/Jane%20Doe')
+    expect(record.name).toBe('Contact')
+    expect(record.matched[0].props.default(record)).toEqual({
+      doctype: 'Contact',
+      name: 'Jane Doe',
+    })
+    expect(record.matched[0].components.default.toString()).toContain(
+      'GenericRecord',
+    )
+  })
+
+  it('links to it by its old route names', () => {
+    expect(router.resolve(getDoctypeRoute('Contact')).href).toBe(
+      '/crm/contacts/view',
+    )
+    expect(router.resolve(getDoctypeRoute('Contact', 'Jane Doe')).href).toBe(
+      '/crm/contacts/Jane%20Doe',
+    )
+  })
+
+  it('opens saved views and landing pages stored with route_name Contacts', () => {
+    const view = {
+      name: 'v3',
+      dt: 'Contact',
+      route_name: 'Contacts',
+      type: 'list',
+    }
+    expect(router.resolve(viewRoute(view)).href).toBe(
+      '/crm/contacts/view/list?view=v3',
+    )
+    expect(
+      landingRoute('Contacts', [], (name) => router.hasRoute(name)),
+    ).toEqual({ name: 'Contacts' })
+    expect(getDoctypeLabel('Contact')).toBe('Contacts')
   })
 })

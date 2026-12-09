@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import json
+from typing import ClassVar
 
 import frappe
 from frappe import _
@@ -9,13 +10,16 @@ from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 from frappe.utils import get_email_address, validate_email_address
 
+from crm.api.additional_activities import SLA_TRACKING_FIELDS, get_call_note_and_task_rows, get_sla_rows
 from crm.api.whatsapp import guard_doc_recipient_change
 from crm.automation.events import emit_lead_converted
+from crm.fcrm.doctype.crm_products.crm_products import set_product_totals
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
 from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import (
 	add_status_change_log,
 )
 from crm.fcrm.doctype.utils import add_or_remove_lost_reason_section_in_sidepanel
+from crm.integrations.sla import STATUS_SOURCE_FIELDS, set_status_source_by_hand
 
 LEAD_DEAL_FIELD_MAP = {"lead_owner": "deal_owner"}
 
@@ -38,6 +42,9 @@ class CRMLead(Document):
 		annual_revenue: DF.Currency
 		awaiting_reply_since: DF.Datetime | None
 		communication_status: DF.Link | None
+		communication_status_set_by: DF.Link | None
+		communication_status_set_on: DF.Datetime | None
+		communication_status_source: DF.Literal["", "Email", "WhatsApp", "Call", "Manual"]
 		converted: DF.Check
 		email: DF.Data | None
 		facebook_form_id: DF.Data | None
@@ -82,6 +89,16 @@ class CRMLead(Document):
 		website: DF.Data | None
 	# end: auto-generated types
 
+	# SLA rows replace the SLA field changes; `converted` shows as the deal's conversion
+	timeline_config: ClassVar[dict] = {
+		"hide": ["view"],
+		"hide_fields": [*SLA_TRACKING_FIELDS, *STATUS_SOURCE_FIELDS, "converted"],
+	}
+
+	def get_additional_activities(self) -> list[dict]:
+		"""The lead's calls, notes, tasks and SLA events."""
+		return get_call_note_and_task_rows(self) + get_sla_rows(self)
+
 	def before_insert(self):
 		# apply CRM enrichment (source/contact) when created via a web form
 		from crm.api.form import enrich_form_submission
@@ -99,7 +116,9 @@ class CRMLead(Document):
 		self.validate_email()
 		self.validate_unique_fields()
 		self.validate_lost_reason()
+		set_product_totals(self)
 		guard_doc_recipient_change(self)
+		set_status_source_by_hand(self)
 		if not self.is_new() and self.has_value_changed("lead_owner") and self.lead_owner:
 			self.share_with_agent(self.lead_owner)
 			self.assign_agent(self.lead_owner)
@@ -384,6 +403,7 @@ class CRMLead(Document):
 			"first_response_time",
 			"first_responded_on",
 			"communication_status",
+			*STATUS_SOURCE_FIELDS,
 			"sla_creation",
 			"status_change_log",
 		]
@@ -416,6 +436,7 @@ class CRMLead(Document):
 					"response_by": self.response_by,
 					"sla_status": self.sla_status,
 					"communication_status": self.communication_status,
+					**{field: self.get(field) for field in STATUS_SOURCE_FIELDS},
 					"first_response_time": self.first_response_time,
 					"first_responded_on": self.first_responded_on,
 				}
@@ -429,12 +450,6 @@ class CRMLead(Document):
 		for user in self.get_assigned_users():
 			if user and user != new_deal.deal_owner:
 				new_deal.assign_agent(user)
-
-		# Each co-assignee ToDo makes its user the owner (newest owns), so restore the lead's owner.
-		if new_deal.deal_owner:
-			frappe.db.set_value(
-				"CRM Deal", new_deal.name, "deal_owner", new_deal.deal_owner, update_modified=False
-			)
 
 		return new_deal.name
 

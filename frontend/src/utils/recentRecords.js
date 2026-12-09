@@ -1,12 +1,11 @@
-const RECENT_TYPES = { Lead: 'CRM Lead', Deal: 'CRM Deal' }
+import { getRouteRecord } from '@/utils/doctypeRoutes'
+
 export const RECENT_LIMIT = 5
 
 export function rememberRoute(route, user) {
-  const doctype = RECENT_TYPES[route.name]
-  if (!doctype) return
-  const param = `${route.name.toLowerCase()}Id`
-  const name = route.params[param]
-  if (!name) return
+  const record = getRouteRecord(route)
+  if (!record) return
+  const { doctype, name } = record
   const recent = [
     { doctype, name },
     ...readRecent(user).filter(

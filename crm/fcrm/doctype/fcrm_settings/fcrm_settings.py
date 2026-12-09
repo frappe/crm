@@ -8,7 +8,7 @@ from frappe import _
 from frappe.custom.doctype.property_setter.property_setter import delete_property_setter, make_property_setter
 from frappe.model.document import Document
 
-from crm.demo.api import create_demo_data
+from crm.demo.api import DEMO_DISCARDED_KEY, create_demo_data
 from crm.install import after_install
 
 
@@ -44,6 +44,7 @@ class FCRMSettings(Document):
 		service_provider: DF.Literal[
 			"frankfurter.app", "fawazahmed-exchange-api", "exchangerate.host", "exchangerate-api"
 		]
+		sla_min_call_seconds: DF.Int
 		update_timestamp_on_new_communication: DF.Check
 	# end: auto-generated types
 
@@ -53,6 +54,7 @@ class FCRMSettings(Document):
 
 	@frappe.whitelist()
 	def restore_demo_data(self):
+		frappe.db.set_default(DEMO_DISCARDED_KEY, None)
 		create_demo_data()
 
 	def validate(self):

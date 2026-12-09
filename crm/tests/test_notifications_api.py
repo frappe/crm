@@ -135,6 +135,53 @@ class TestNotificationsAPI(IntegrationTestCase):
 		self.assertEqual(row["sender"], "Asha Rao")
 		self.assertEqual(row["preview"], "Re: Pricing & seats")
 
+	def test_row_names_its_record_for_any_doctype(self):
+		todo = frappe.get_doc({"doctype": "ToDo", "description": "Call Ada"}).insert()
+		make_notification(USER1, reference_doctype="ToDo", reference_name=todo.name)
+
+		frappe.set_user(USER1)
+		row = get_notifications()[0]
+
+		# the client opens it with its URL helper, on the record's CRM page
+		self.assertEqual((row["document_type"], row["document_name"]), ("ToDo", todo.name))
+		self.assertEqual(row["title"], "Call Ada")
+
+	def test_response_contract(self):
+		"""Keys and types of crm.api.notifications.get_notifications."""
+		make_notification(USER1, reference_doctype="CRM Deal", reference_name="CRM-DEAL-1")
+
+		frappe.set_user(USER1)
+		row = get_notifications()[0]
+
+		self.assertEqual(
+			set(row),
+			{
+				"creation",
+				"from_user",
+				"type",
+				"to_user",
+				"read",
+				"hash",
+				"notification_text",
+				"notification_type_doctype",
+				"notification_type_doc",
+				"reference_doctype",
+				"reference_name",
+				"title",
+				"sender",
+				"preview",
+				"route_name",
+				"document_type",
+				"document_name",
+			},
+		)
+		self.assertEqual(set(row["from_user"]), {"name", "full_name"})
+		for key in ("type", "to_user", "hash", "title", "preview", "document_type", "document_name"):
+			self.assertIsInstance(row[key], str, key)
+		# deprecated keys keep their old values
+		self.assertEqual((row["reference_doctype"], row["route_name"]), ("deal", "Deal"))
+		self.assertEqual((row["document_type"], row["document_name"]), ("CRM Deal", "CRM-DEAL-1"))
+
 	def test_preview_falls_back_to_notification_text(self):
 		make_notification(
 			USER1,

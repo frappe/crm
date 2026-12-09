@@ -3,7 +3,8 @@ from frappe import _
 from frappe.model.document import get_controller
 from frappe.utils import make_filter_tuple
 
-from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
+from crm.api import list_hooks
+from crm.api.generic_pages import has_hand_built_page
 from crm.api.list_defaults import MODIFIED_COLUMN, NAME_COLUMN, MetaListDefaults
 from crm.utils import is_frappe_version
 
@@ -40,19 +41,29 @@ class ListQuery:
 		self.columns = self.get_visible_columns(columns, rows)
 		self.rows = rows
 		self.add_extra_rows(extra_fields or [])
-		records = frappe.get_list(
+		records = list_hooks.get_list(
 			self.doctype,
 			fields=self.rows,
 			filters=self.filters,
 			order_by=self.order_by,
-			page_length=self.page_length,
+			limit=self.page_length,
+			# get_list leaves `_comments` out; this gives `_comment_count` instead
+			with_comment_count="_comments" in self.rows,
 		)
-		self.records = parse_list_data(records or [], self.doctype)
+		records = parse_list_data(records or [], self.doctype)
+		self.records = list_hooks.add_additional_list_data(self.doctype, records)
 		return self
 
 	@property
 	def total(self):
 		return get_count(self.doctype, self.filters)
+
+	def get_total(self, count_limit=0):
+		"""The record count and whether it stopped at count_limit; 0 counts every record."""
+		if count_limit < 1:
+			return self.total, False
+		count = get_capped_count(self.doctype, self.filters, count_limit)
+		return min(count, count_limit), count > count_limit
 
 	@property
 	def link_values(self):
@@ -69,7 +80,7 @@ class ListQuery:
 			return frappe.parse_json(settings.columns), frappe.parse_json(settings.rows)
 
 		if default_list_data := self.default_list_data:
-			return default_list_data.get("columns"), default_list_data.get("rows")
+			return default_list_data.get("columns"), list(default_list_data.get("rows") or [])
 
 		defaults = MetaListDefaults(self.meta)
 		return defaults.columns, defaults.rows
@@ -110,6 +121,7 @@ class ListQuery:
 		if self.meta.track_seen and "_seen" not in self.rows:
 			self.rows.append("_seen")
 		add_task_all_day(self.doctype, self.rows)
+		list_hooks.add_name_field(self.doctype, self.rows)
 
 
 class KanbanQuery:
@@ -127,18 +139,26 @@ class KanbanQuery:
 		self.controller = get_controller(doctype)
 		self.defaults = MetaListDefaults(frappe.get_meta(doctype))
 
-	def run(self, kanban_columns=None, title_field=None, kanban_fields=None, rows=None):
-		"""Fetch each column's records; sets kanban_columns, title_field, kanban_fields, rows and columns."""
+	def run(self, kanban_columns=None, title_field=None, kanban_fields=None, rows=None, extra_fields=None):
+		"""Fetch each column's records; sets kanban_columns, title_field, kanban_fields, rows and columns.
+
+		Every card gets its email, comment, task and note counts.
+		"""
 		# get_list adds name only when no fields are given
-		self.rows = rows or self.default_rows or ["name"]
-		self.kanban_columns = kanban_columns or self.get_column_names()
+		self.rows = list(rows or self.default_rows or ["name"])
+		self.kanban_columns = [
+			column for column in kanban_columns or self.get_column_names() if not self.is_guest_column(column)
+		]
 		self.title_field = title_field or self.kanban_settings.get("title_field") or self.defaults.title_field
 		self.kanban_fields = kanban_fields or self.default_kanban_fields
-		for field in [self.title_field, *self.kanban_fields]:
+		for field in [self.title_field, *self.kanban_fields, *(extra_fields or [])]:
 			if field not in self.rows:
 				self.rows.append(field)
 		add_task_all_day(self.doctype, self.rows)
+		list_hooks.add_name_field(self.doctype, self.rows)
 		self.columns = [self.get_column(kanban_column) for kanban_column in self.kanban_columns]
+		set_activity_counts(self.records, self.doctype)
+		list_hooks.add_additional_list_data(self.doctype, self.records)
 		return self
 
 	@property
@@ -191,6 +211,11 @@ class KanbanQuery:
 			return get_link_column_names(self.doctype, field.options, field.fieldname)
 		return [{"name": option} for option in (field.options or "").split("\n") if option]
 
+	def is_guest_column(self, kanban_column):
+		"""Whether the column is Guest on a User field; a saved view made on the old board can hold one."""
+		field = self.defaults.meta.get_field(self.column_field) if self.column_field else None
+		return bool(field and field.options == "User" and kanban_column.get("name") == "Guest")
+
 	def get_column(self, kanban_column):
 		"""Fetch one column's records; adds count and all_count to the column."""
 		filters = convert_filter_to_tuple(self.doctype, self.filters) if self.filters else []
@@ -202,9 +227,6 @@ class KanbanQuery:
 		if not kanban_column.get("delete"):
 			kanban_column["all_count"] = get_count(self.doctype, filters)
 			kanban_column["count"] = len(records)
-			# only built-in pages draw email, comment, task and note counts on cards
-			if self.doctype in BUILT_IN_PAGE_DOCTYPES:
-				set_activity_counts(records, self.doctype)
 
 		if order:
 			records = sorted(
@@ -217,37 +239,72 @@ class KanbanQuery:
 		page_length = kanban_column.get("page_length", 20)
 		if order := kanban_column.get("order"):
 			return get_records_based_on_order(self.doctype, self.rows, filters, page_length, order)
-		return frappe.get_list(
+		return list_hooks.get_list(
 			self.doctype,
 			fields=self.rows,
 			filters=filters,
 			order_by=self.order_by,
-			page_length=page_length,
+			limit=page_length,
 		)
 
 
 def get_link_column_names(doctype, linked_doctype, fieldname):
 	"""One kanban column per record of `linked_doctype`, oldest first.
 
-	Built-in pages list every record, as they always have. A generic doctype lists at most
-	LINK_COLUMN_LIMIT records the user can read, or, with no access to `linked_doctype`,
-	the values its own records hold.
+	A User field gets get_user_column_names. Built-in pages list every record, as they
+	always have. A generic doctype lists at most LINK_COLUMN_LIMIT records the user can
+	read, or, with no access to `linked_doctype`, the values its own records hold.
 	"""
-	if doctype in BUILT_IN_PAGE_DOCTYPES:
+	if linked_doctype == "User":
+		return get_user_column_names(doctype, fieldname)
+	if has_hand_built_page(doctype):
 		return frappe.get_all(linked_doctype, fields=["name"], order_by="modified asc")
 	if frappe.has_permission(linked_doctype, "select"):
 		return frappe.get_list(
 			linked_doctype, fields=["name"], order_by="modified asc", limit_page_length=LINK_COLUMN_LIMIT
 		)
-	values = frappe.get_list(
+	return [{"name": name} for name in get_held_values(doctype, fieldname)]
+
+
+def get_user_column_names(doctype, fieldname):
+	"""One column per user who holds a record the user can read, by full name; never Guest.
+
+	Up to LINK_COLUMN_LIMIT other enabled system users come as hidden columns, so Add Column
+	can bring back an owner with no records to drop a card on. Filters do not change the columns.
+	"""
+	held = frappe.get_all(
+		"User",
+		filters=[["name", "in", get_held_values(doctype, fieldname) or [""]], ["name", "!=", "Guest"]],
+		order_by="full_name asc",
+		pluck="name",
+	)
+	others = []
+	if frappe.has_permission("User", "select"):
+		others = frappe.get_list(
+			"User",
+			filters={
+				"enabled": 1,
+				"user_type": "System User",
+				"name": ["not in", [*held, "Guest", "Administrator"]],
+			},
+			order_by="full_name asc",
+			limit_page_length=LINK_COLUMN_LIMIT,
+			pluck="name",
+		)
+	return [{"name": name} for name in held] + [{"name": name, "delete": True} for name in others]
+
+
+def get_held_values(doctype, fieldname):
+	"""The values of `fieldname` that the user's readable records hold, at most LINK_COLUMN_LIMIT."""
+	values = list_hooks.get_list(
 		doctype,
 		fields=[fieldname],
 		filters={fieldname: ["is", "set"]},
 		group_by=fieldname,
 		order_by=f"{fieldname} asc",
-		limit_page_length=LINK_COLUMN_LIMIT,
+		limit=LINK_COLUMN_LIMIT,
 	)
-	return [{"name": value[fieldname]} for value in values]
+	return [value[fieldname] for value in values]
 
 
 def prepare_filters(doctype, filters, default_filters=None):
@@ -269,6 +326,34 @@ def prepare_filters(doctype, filters, default_filters=None):
 
 	apply_comments_filter(doctype, filters)
 	return filters
+
+
+def add_child_filter(doctype, filters, child_filter):
+	"""Narrow `filters` to the records of `doctype` with a row of a child table whose field holds a value.
+
+	child_filter: {"doctype": the child table, "fieldname": its field, "value": the value}. The rows
+	are read with the user's permission on `doctype`, and a record with two such rows counts once.
+	"""
+	child_doctype, fieldname = child_filter.get("doctype"), child_filter.get("fieldname")
+	if child_doctype not in {field.options for field in frappe.get_meta(doctype).get_table_fields()}:
+		frappe.throw(_("{0} is not a child table of {1}").format(child_doctype, doctype))
+	if not frappe.get_meta(child_doctype).has_field(fieldname):
+		frappe.throw(_("{0} has no field {1}").format(child_doctype, fieldname))
+	if "name" in filters:
+		frappe.throw(_("A child table filter cannot be combined with a name filter"))
+
+	filters["name"] = [
+		"in",
+		frappe.get_list(
+			child_doctype,
+			filters={fieldname: child_filter.get("value"), "parenttype": doctype},
+			fields=["parent"],
+			parent_doctype=doctype,
+			distinct=True,
+			pluck="parent",
+			limit_page_length=0,
+		),
+	]
 
 
 def apply_comments_filter(doctype, filters):
@@ -307,7 +392,16 @@ def apply_comments_filter(doctype, filters):
 
 
 def get_count(doctype, filters):
-	return frappe.get_list(doctype, filters=filters, fields=[COUNT_NAME])[0].total_count
+	return list_hooks.get_list(doctype, filters=filters, fields=[COUNT_NAME])[0].total_count
+
+
+def get_capped_count(doctype, filters, limit):
+	"""Count the records the user can read, up to limit + 1, so a count over limit means more match.
+
+	Reads at most limit + 1 names; a COUNT over a get_list(run=False) subquery fails on Frappe 15,
+	where run=False gives SQL text.
+	"""
+	return len(list_hooks.get_list(doctype, filters=filters, fields=["name"], order_by=None, limit=limit + 1))
 
 
 def add_task_all_day(doctype, rows):
@@ -331,23 +425,23 @@ def convert_filter_to_tuple(doctype, filters):
 def get_records_based_on_order(doctype, rows, filters, page_length, order):
 	filters = convert_filter_to_tuple(doctype, filters)
 	in_filters = [*filters, [doctype, "name", "in", order[:page_length]]]
-	records = frappe.get_list(
+	records = list_hooks.get_list(
 		doctype,
 		fields=rows,
 		filters=in_filters,
 		order_by="creation desc",
-		page_length=page_length,
+		limit=page_length,
 	)
 
 	if len(records) < page_length:
 		not_in_filters = [*filters, [doctype, "name", "not in", order]]
 		records.extend(
-			frappe.get_list(
+			list_hooks.get_list(
 				doctype,
 				fields=rows,
 				filters=not_in_filters,
 				order_by="creation desc",
-				page_length=page_length - len(records),
+				limit=page_length - len(records),
 			)
 		)
 	return records

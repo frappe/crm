@@ -50,8 +50,9 @@ export class GenericRecordPage {
 		await field.blur()
 	}
 
+	/** Save sits in the page header, beside the status. */
 	async saveDetails() {
-		await this.detailsTab.getByRole('button', { name: 'Save', exact: true }).click()
+		await this.page.getByRole('button', { name: 'Save', exact: true }).click()
 	}
 
 	async addComment(text: string) {

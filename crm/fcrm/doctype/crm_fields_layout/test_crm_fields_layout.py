@@ -8,6 +8,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import (
+	get_default_layout,
 	get_fields_layout,
 	get_sidepanel_sections,
 )
@@ -57,6 +58,28 @@ class TestCRMFieldsLayout(IntegrationTestCase):
 		fieldnames = [field["fieldname"] for field in sections[0]["columns"][0]["fields"]]
 		self.assertEqual(fieldnames, ["status", "priority", "color", "date", "allocated_to"])
 
+	def test_sidepanel_from_meta_is_marked_default(self):
+		"""The generic desktop record page shows only a saved layout, so it must tell the two apart."""
+		self.assertTrue(all(section["is_default"] for section in get_sidepanel_sections("ToDo")))
+
+		self._save_layout(
+			"ToDo",
+			"Side Panel",
+			[
+				{
+					"label": "Details",
+					"name": "details_section",
+					"columns": [{"name": "c", "fields": ["status"]}],
+				}
+			],
+		)
+		self.assertNotIn("is_default", get_sidepanel_sections("ToDo")[0])
+
+	def test_sidepanel_editor_layout_is_not_marked_default(self):
+		"""What the editor saves must never carry the fallback mark."""
+		section = get_fields_layout("ToDo", "Side Panel")[0]["sections"][0]
+		self.assertNotIn("is_default", section)
+
 	def test_sidepanel_with_an_empty_layout_also_comes_from_meta(self):
 		self._save_layout("ToDo", "Side Panel", [])
 
@@ -102,6 +125,35 @@ class TestCRMFieldsLayout(IntegrationTestCase):
 		)
 		with patch("frappe.get_meta", return_value=meta):
 			self.assertEqual(get_default_side_panel("Any"), [])
+
+	def test_default_layout_names_tabs_after_their_tab_breaks(self):
+		meta = frappe._dict(
+			fields=[
+				frappe._dict(fieldname="title", fieldtype="Data"),
+				frappe._dict(fieldname="billing_tab", fieldtype="Tab Break", label="Billing"),
+				frappe._dict(fieldname="amount", fieldtype="Currency"),
+				frappe._dict(fieldname="more_info", fieldtype="Tab Break"),
+				frappe._dict(fieldname="notes", fieldtype="Data"),
+			]
+		)
+		with patch("frappe.get_meta", return_value=meta):
+			tabs = get_default_layout("Any")
+
+		# untranslated: the page translates labels; an unlabelled Tab Break is named from its fieldname
+		self.assertEqual([tab.get("label") for tab in tabs], ["Details", "Billing", "More Info"])
+
+	def test_default_layout_leaves_a_lone_tab_unnamed(self):
+		meta = frappe._dict(
+			fields=[
+				frappe._dict(fieldname="main_tab", fieldtype="Tab Break", label="Main"),
+				frappe._dict(fieldname="title", fieldtype="Data"),
+			]
+		)
+		with patch("frappe.get_meta", return_value=meta):
+			tabs = get_default_layout("Any")
+
+		self.assertEqual(len(tabs), 1)
+		self.assertNotIn("label", tabs[0])
 
 	def test_fields_layout_drops_unresolved_fieldnames(self):
 		self._save_layout(

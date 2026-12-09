@@ -1,14 +1,20 @@
 <template>
-  <div class="flex min-h-0 flex-1 flex-col px-3 sm:px-5">
-    <!-- CRM's lists have a grey header bar; frappe-ui's list exposes data-slot hooks to style it -->
+  <!-- a phone's column widths are sized against this box (cqw) -->
+  <div
+    class="flex min-h-0 flex-1 flex-col px-3 max-sm:[container-type:inline-size] sm:px-5"
+    @click="tableHasRowClick ? undefined : onClick($event)"
+  >
+    <!-- CRM's lists have a grey header bar; frappe-ui's list exposes data-slot hooks to style it.
+         Group rows take the list's row hover, as a click opens their records. -->
     <GroupByTable
-      class="[&_[data-slot=list-header-border]]:hidden [&_[data-slot=list-header]]:mb-2 [&_[data-slot=list-header]]:rounded-4 [&_[data-slot=list-header]]:bg-surface-gray-2"
+      class="[&_[data-slot=list-header-border]]:hidden [&_[data-slot=list-header]]:mb-2 [&_[data-slot=list-header]]:rounded-4 [&_[data-slot=list-header]]:bg-surface-gray-2 [&_[data-slot=list-row]:has([data-group-index])]:cursor-pointer [&_[data-slot=list-row]:has([data-group-index]):hover]:bg-surface-gray-1 sm:[&_[data-slot=list-row]:has([data-group-index])]:rounded-[10px]"
       :doctype="doctype"
-      :groupBy="settings"
+      :groupBy="shownSettings"
       :rows="groups.rows.value"
       :totals="groups.totals.value"
       :loading="groups.loading.value"
-      @update:groupBy="(settings) => emit('update:settings', settings)"
+      @update:groupBy="save"
+      @rowClick="(row) => emit('rowClick', row)"
     >
       <template #cell="{ row, column, value, total }">
         <div
@@ -17,14 +23,17 @@
             column.align === 'right' ? 'tabular-nums' : '',
             total ? 'font-medium text-ink-gray-9' : 'text-ink-gray-8',
           ]"
+          :data-group-index="total ? undefined : groups.rows.value.indexOf(row)"
         >
           <UserAvatar
             v-if="column.options === 'User' && row[column.key]"
             :user="row[column.key]"
             size="sm"
+            class="shrink-0"
           />
           <IndicatorIcon
             v-else-if="statusColor(column, row[column.key])"
+            class="shrink-0"
             :class="statusColor(column, row[column.key])"
           />
           <span class="truncate">{{
@@ -59,8 +68,11 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import { statusesStore } from '@/stores/statuses'
 import { usersStore } from '@/stores/users'
+import { isPhone } from '@/composables/phone'
+import { getPhoneColumnWidths } from '@/utils/groupSummary'
 import { formatCurrency } from '@/utils/numberFormat.js'
-import { GroupByTable, useGroupByData } from '@framework/ui/components/GroupBy'
+import { useBreakdownData } from '@/composables/breakdownData'
+import { GroupByTable } from '@framework/ui/components/GroupBy'
 import type {
   GroupByColumn,
   GroupBySettings,
@@ -77,7 +89,24 @@ const props = defineProps<{
 }>()
 
 // a column resize changes the grouping's saved widths, so the view saves it
-const emit = defineEmits<{ 'update:settings': [settings: GroupBySettings] }>()
+const emit = defineEmits<{
+  'update:settings': [settings: GroupBySettings]
+  rowClick: [row: Record<string, unknown>]
+}>()
+
+// a phone keeps every value on screen with its own widths, which the view never saves
+const shownSettings = computed(() =>
+  isPhone.value
+    ? { ...props.settings, widths: getPhoneColumnWidths(props.settings) }
+    : props.settings,
+)
+
+function save(settings: GroupBySettings) {
+  if (!isPhone.value) return emit('update:settings', settings)
+  const next = { ...settings, widths: props.settings.widths }
+  if (!next.widths) delete next.widths
+  emit('update:settings', next)
+}
 
 const { getUser } = usersStore()
 const { getDealStatus, getLeadStatus } = statusesStore()
@@ -90,11 +119,24 @@ function statusColor(column: GroupByColumn, value: unknown): string {
   return ''
 }
 
-const groups = useGroupByData(
+// get_breakdown, the API an agent calls too
+const groups = useBreakdownData(
   () => props.doctype,
   () => props.settings,
   () => props.filters,
 )
+
+// frappe before frappe/frappe#49137 has no rowClick on GroupByTable: a cell marks its
+// row's index, and a click on the table finds it
+const tableHasRowClick =
+  'onRowClick' in ((GroupByTable as { props?: object }).props ?? {})
+
+function onClick(event: MouseEvent) {
+  const row = (event.target as HTMLElement).closest('[data-slot=list-row]')
+  const cell = row?.querySelector<HTMLElement>('[data-group-index]')
+  const index = Number(cell?.dataset.groupIndex ?? -1)
+  if (index >= 0) emit('rowClick', groups.rows.value[index])
+}
 
 const totalLabel = computed(() =>
   groups.totalCapped.value

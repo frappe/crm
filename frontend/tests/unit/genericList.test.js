@@ -2,11 +2,19 @@ import {
   getAllowedViews,
   getBulkActionOptions,
   getCell,
+  getCommentCount,
+  getTitleKey,
   getGroupedRows,
+  getJsonList,
+  getColumnField,
+  getContactKind,
+  getColumnWidth,
   getListColumns,
   getOrderBy,
   getSort,
   getSplitFields,
+  getTags,
+  getEmptyState,
 } from '@/utils/genericList'
 
 // a submittable doctype with no CRM code: title and image fields, no status field
@@ -49,6 +57,28 @@ describe('generic list cells', () => {
     })
   })
 
+  it('shows the field a name is made from as the title, with the logo', () => {
+    const meta = {
+      name: 'CRM Organization',
+      autoname: 'field:organization_name',
+      image_field: 'organization_logo',
+    }
+    const record = {
+      name: 'Acme',
+      organization_name: 'Acme',
+      organization_logo: '/files/acme.png',
+    }
+    const column = { key: 'organization_name', type: 'Data' }
+    expect(cell(column, record, { meta })).toMatchObject({
+      kind: 'title',
+      label: 'Acme',
+      image: '/files/acme.png',
+      showAvatar: true,
+    })
+    expect(getTitleKey({ ...meta, title_field: 'website' })).toBe('website')
+    expect(getTitleKey({ autoname: 'hash' })).toBe('name')
+  })
+
   it('shows a Link as its title, and keeps its name for click-to-filter', () => {
     const column = { key: 'supplier', type: 'Link', options: 'Supplier' }
     expect(cell(column, { supplier: 'SUP-0001' })).toMatchObject({
@@ -89,6 +119,181 @@ describe('generic list cells', () => {
       label: 'Paid',
       theme: 'blue',
     })
+  })
+
+  it("colours a plain doctype's Select status and workflow state from meta", () => {
+    const options = {
+      meta: {
+        name: 'Site Visit',
+        fields: [
+          { fieldname: 'status', fieldtype: 'Select' },
+          { fieldname: 'approval', fieldtype: 'Link' },
+        ],
+        __workflow_docs: [
+          { doctype: 'Workflow', workflow_state_field: 'approval' },
+          { doctype: 'Workflow State', name: 'Approved', style: 'Success' },
+        ],
+      },
+    }
+    const status = { key: 'status', type: 'Select' }
+    const approval = { key: 'approval', type: 'Link' }
+    expect(cell(status, { status: 'Completed' }, options)).toMatchObject({
+      kind: 'status',
+      label: 'Completed',
+      theme: 'green',
+    })
+    expect(cell(approval, { approval: 'Approved' }, options)).toMatchObject({
+      kind: 'status',
+      label: 'Approved',
+      theme: 'green',
+    })
+    expect(cell(status, { status: '' }, options).kind).toBe('text')
+  })
+
+  it('keeps a Link status as text', () => {
+    const options = {
+      meta: { fields: [{ fieldname: 'status', fieldtype: 'Link' }] },
+    }
+    const column = { key: 'status', type: 'Link', options: 'Visit Status' }
+    expect(cell(column, { status: 'Open' }, options).kind).toBe('text')
+  })
+
+  it('draws a Link status with coloured statuses as a dot and its label', () => {
+    const options = { statusColors: { Open: 'red', New: '#ff0000' } }
+    const column = { key: 'status', type: 'Link', options: 'Lead Status' }
+    expect(cell(column, { status: 'Open' }, options)).toMatchObject({
+      kind: 'statusDot',
+      color: 'red',
+      label: 'Open',
+      value: 'Open',
+    })
+    // a status with no colour still draws its dot, in the text colour
+    expect(cell(column, { status: 'Lost' }, options)).toMatchObject({
+      kind: 'statusDot',
+      color: null,
+    })
+    expect(cell(column, { status: '' }, options).kind).toBe('text')
+  })
+
+  it("draws a doctype's SLA fields as the record page does", () => {
+    const slaMeta = {
+      fields: [
+        { fieldname: 'sla_status', fieldtype: 'Select' },
+        { fieldname: 'response_by', fieldtype: 'Datetime' },
+      ],
+    }
+    const record = {
+      sla_status: 'Fulfilled',
+      response_by: '2026-12-07 11:00:00',
+      first_response_time: 5400,
+      first_responded_on: '2026-12-07 10:30:00',
+    }
+    const draw = (key, type, options = { meta: slaMeta }) =>
+      cell({ key, type }, record, options)
+    expect(draw('sla_status', 'Select').kind).toBe('sla')
+    expect(draw('response_by', 'Datetime').kind).toBe('timestamp')
+    expect(draw('first_responded_on', 'Datetime').kind).toBe('timestamp')
+    expect(draw('first_response_time', 'Duration')).toMatchObject({
+      label: '1h 30m',
+      tooltip: expect.stringContaining('2026'),
+    })
+    expect(cell({ key: 'sla_status' }, {}, { meta: slaMeta }).kind).toBe('text')
+    // without the SLA fields they are plain fields
+    expect(draw('sla_status', 'Select', { meta }).kind).toBe('text')
+    expect(draw('response_by', 'Datetime', { meta }).kind).toBe('text')
+  })
+
+  it('draws a User link with its avatar and a URL as its host', () => {
+    const titles = { 'User::ann@x.com': 'Ann Lee' }
+    const user = { key: 'owner_user', type: 'Link', options: 'User' }
+    expect(
+      cell(user, { owner_user: 'ann@x.com' }, { linkTitles: titles }),
+    ).toMatchObject({ kind: 'user', label: 'Ann Lee', value: 'ann@x.com' })
+    expect(cell(user, { owner_user: '' }).kind).toBe('text')
+    const url = { key: 'site', type: 'Data', options: 'URL' }
+    expect(cell(url, { site: 'https://www.acme.com/' })).toMatchObject({
+      kind: 'url',
+      label: 'acme.com/',
+    })
+  })
+
+  it('draws assignees, tags and the comment count', () => {
+    const assign = cell(
+      { key: '_assign', type: 'Text' },
+      {
+        _assign: '["a@x.com", "b@x.com"]',
+      },
+    )
+    expect(assign).toMatchObject({
+      kind: 'avatars',
+      users: ['a@x.com', 'b@x.com'],
+      value: '["a@x.com", "b@x.com"]',
+    })
+    const tags = cell(
+      { key: '_user_tags', type: 'Data' },
+      {
+        _user_tags: ',vip, hot',
+      },
+    )
+    expect(tags).toMatchObject({ kind: 'tags', tags: ['vip', 'hot'] })
+    const comments = (value) =>
+      cell({ key: '_comments', type: 'Text' }, { _comments: value }).label
+    expect(comments('[{"name": "c1"}, {"name": "c2"}]')).toBe('2')
+    expect(comments(JSON.stringify(Array(100).fill({})))).toBe('99+')
+    expect(comments(null)).toBe('')
+    const counted = cell(
+      { key: '_comments', type: 'Text' },
+      { _comment_count: 3 },
+    )
+    expect(counted).toMatchObject({ kind: 'comments', label: '3' })
+  })
+
+  it('reads broken JSON lists as empty', () => {
+    expect(getJsonList('not json')).toEqual([])
+    expect(getJsonList('{"a": 1}')).toEqual([])
+    expect(getJsonList('["a@x.com", 3, ""]')).toEqual(['a@x.com'])
+    expect(getCommentCount('[')).toBe('')
+    expect(getTags(null)).toEqual([])
+  })
+
+  it('draws Email and Phone values as text with their field, never as links', () => {
+    const fields = [
+      { fieldname: 'email', fieldtype: 'Data', options: 'Email' },
+      { fieldname: 'mobile', fieldtype: 'Data', options: 'Phone' },
+      { fieldname: 'phone', fieldtype: 'Phone' },
+    ]
+    const options = { meta: { fields } }
+    const cellOf = (key, value) =>
+      cell({ key, type: 'Data' }, { [key]: value }, options)
+    expect(cellOf('email', 'a@x.com')).toEqual({
+      kind: 'email',
+      value: 'a@x.com',
+      label: 'a@x.com',
+      field: fields[0],
+    })
+    expect(cellOf('mobile', '+91 98765 43210')).toMatchObject({
+      kind: 'phone',
+      label: '+91 98765 43210',
+      field: fields[1],
+    })
+    expect(cellOf('phone', '123').kind).toBe('phone')
+    expect(cellOf('email', '').kind).toBe('text')
+    expect(cellOf('email', 'a@x.com')).not.toHaveProperty('href')
+    expect(cellOf('phone', '123')).not.toHaveProperty('href')
+  })
+
+  it('makes the field from the column when meta has no field', () => {
+    const column = { key: 'e', type: 'Data', options: 'Email', label: 'E' }
+    expect(getColumnField(column, null)).toEqual({
+      fieldname: 'e',
+      fieldtype: 'Data',
+      options: 'Email',
+      label: 'E',
+    })
+    const kindOf = (column) => getContactKind(getColumnField(column, null))
+    expect(kindOf(column)).toBe('email')
+    expect(kindOf({ key: 'p', type: 'Phone' })).toBe('phone')
+    expect(kindOf({ key: 'n', type: 'Data' })).toBeNull()
   })
 
   it('has Check, Rating, like and timestamp cells', () => {
@@ -199,6 +404,20 @@ describe('shared List adapters', () => {
     ])
   })
 
+  it('draws the Like column at one width, with no sort or resize', () => {
+    const [like, modified] = getListColumns([
+      { key: '_liked_by', label: 'Like', width: '120px' },
+      { key: 'modified', label: 'Last Modified' },
+    ])
+    expect(like).toMatchObject({
+      sortable: false,
+      resizable: false,
+      width: '32px',
+    })
+    expect(modified).not.toHaveProperty('sortable')
+    expect(modified).not.toHaveProperty('resizable')
+  })
+
   it('turns an order_by into a sort and back', () => {
     expect(getSort('modified desc')).toEqual([
       { fieldname: 'modified', direction: 'desc' },
@@ -211,5 +430,36 @@ describe('shared List adapters', () => {
     expect(getOrderBy([{ fieldname: 'title', direction: 'asc' }])).toBe(
       'title asc',
     )
+  })
+})
+
+describe('generic list column widths', () => {
+  it('widens a view width to fit its header, and keeps a dragged one', () => {
+    // 19 letters: 0.45rem each plus 2.5rem, rounded up to half a rem
+    expect(getColumnWidth('9rem', 'First Response Time')).toBe('11.5rem')
+    expect(getColumnWidth('12rem', 'First Response Time')).toBe('12rem')
+    expect(getColumnWidth('80px', 'First Response Time')).toBe('80px')
+    expect(getColumnWidth(undefined, 'Status')).toBeUndefined()
+  })
+})
+
+describe('generic list empty state', () => {
+  it("takes the list script's text, docs link and icon", () => {
+    const own = {
+      title: 'No leads yet',
+      description: 'A lead is someone who might buy from you.',
+      docsLink: 'https://docs.frappe.io/crm/lead',
+      icon: 'users',
+    }
+    expect(getEmptyState('CRM Lead', { description: 'x' }, own)).toEqual(own)
+  })
+
+  it("falls back to the doctype's description", () => {
+    expect(getEmptyState('Site Visit', { description: 'Visits.' })).toEqual({
+      title: 'No Site Visit yet',
+      description: 'Visits.',
+      docsLink: '',
+      icon: 'file-text',
+    })
   })
 })

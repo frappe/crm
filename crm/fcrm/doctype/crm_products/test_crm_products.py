@@ -2,14 +2,14 @@ import unittest
 from importlib.util import find_spec
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import UnitTestCase
 
 # These exercise ERPNext's pricing API; skip when erpnext isn't importable.
 ERPNEXT_INSTALLED = find_spec("erpnext") is not None
 
 
 @unittest.skipUnless(ERPNEXT_INSTALLED, "erpnext not installed")
-class TestGetDealProductRate(FrappeTestCase):
+class TestGetDealProductRate(UnitTestCase):
 	def _fake_get_item_price(self, captured, result):
 		from erpnext.stock import get_item_details
 
@@ -82,7 +82,7 @@ class TestGetDealProductRate(FrappeTestCase):
 
 
 @unittest.skipUnless(ERPNEXT_INSTALLED, "erpnext not installed")
-class TestGetProductRateDetails(FrappeTestCase):
+class TestGetProductRateDetails(UnitTestCase):
 	def _fake_contextual_rate(self, value):
 		from crm.fcrm.doctype.crm_products import crm_products
 

@@ -20,7 +20,7 @@ vi.mock('@/utils', () => ({
   parseAssignees: (d) => d,
   sanitizeText: (t) => t,
 }))
-vi.mock('@/utils/fieldTransforms', () => ({ findMissingMandatory: () => [] }))
+vi.mock('@/utils/fieldTransforms', () => ({ findMissingRequired: () => [] }))
 vi.mock('@/utils/fetchFrom', () => ({
   getFetchSource: vi.fn(),
   getFieldsToFetch: vi.fn(),

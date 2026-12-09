@@ -42,6 +42,8 @@ class TestRecordActivities(IntegrationTestCase):
 		self.assertEqual(by_key[f"note:{note.name}"]["data"]["title"], note.title)
 		self.assertEqual(by_key[f"task:{task.name}"]["type"], "task")
 		self.assertEqual(by_key[f"task:{task.name}"]["author"], by_key["creation"]["author"])
+		# the next step reads a task's due day by all_day
+		self.assertIn("all_day", by_key[f"task:{task.name}"]["data"])
 		self.assertEqual(rows, sorted(rows, key=lambda row: (row["timestamp"], row["key"])))
 
 	@patch.object(ToDo, "get_additional_activities", notes_and_tasks, create=True)

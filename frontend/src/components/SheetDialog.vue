@@ -1,14 +1,44 @@
-<!-- A Dialog on a computer and a BottomSheet on a phone, with the same title, body and #actions. -->
+<!-- A Dialog on a computer and a BottomSheet on a phone, with the same title, body and #actions.
+     On a phone the actions stay pinned at the sheet's foot while a long body scrolls. -->
 <template>
-  <BottomSheet v-if="isPhone" v-model:open="open" :title="title">
-    <div class="flex flex-col gap-4 px-4 pb-8">
-      <slot />
-      <div v-if="$slots.actions" class="pt-2">
+  <BottomSheet
+    v-if="isPhone"
+    v-model:open="open"
+    :title="title"
+    :dismissible="dismissible"
+  >
+    <div
+      class="flex flex-col"
+      :class="{ 'min-h-[calc(90dvh-5rem)]': fullHeight }"
+    >
+      <!-- with actions, the body keeps 8px of the 24px gap above them: the
+           sheet's 90dvh cap leaves its scroller a fractional height, the
+           browser stops a full scroll short of the last fraction of a
+           pixel, and the pinned actions then cover the last field's edge -->
+      <div
+        class="flex flex-1 flex-col gap-4 px-4"
+        :class="$slots.actions ? 'pb-2' : 'pb-8'"
+      >
+        <slot />
+      </div>
+      <div
+        v-if="$slots.actions"
+        class="sticky bottom-0 bg-surface-base px-4 pb-8 pt-4"
+      >
         <slot name="actions" />
       </div>
     </div>
   </BottomSheet>
-  <Dialog v-else v-model:open="open" :title="title" :size="size">
+  <Dialog
+    v-else
+    v-model:open="open"
+    :title="title"
+    :size="size"
+    :showCloseButton="showCloseButton"
+  >
+    <template v-if="$slots.title" #title>
+      <slot name="title" />
+    </template>
     <template #default>
       <slot />
     </template>
@@ -22,15 +52,23 @@
 import { isPhone, useBackClose } from '@/composables/phone'
 import { BottomSheet, Dialog } from 'frappe-ui'
 
-defineProps({
+const props = defineProps({
   title: { type: String, default: '' },
   size: { type: String, default: 'lg' },
+  /** Phone: the sheet keeps its full height, as a form with pickers or a keyboard needs. */
+  fullHeight: { type: Boolean, default: false },
+  /** Phone: a swipe, a tap outside or Back may close it. */
+  dismissible: { type: Boolean, default: true },
+  /** Computer: the Dialog's ✕; a #title of its own may draw one. */
+  showCloseButton: { type: Boolean, default: true },
+  /** Phone: Back closes it through an entry of its own; off when the URL hash holds it open. */
+  closeOnBack: { type: Boolean, default: true },
 })
 
 const open = defineModel('open', { type: Boolean, default: false })
 
 useBackClose(
-  () => isPhone.value && open.value,
+  () => props.closeOnBack && isPhone.value && open.value,
   () => (open.value = false),
 )
 </script>

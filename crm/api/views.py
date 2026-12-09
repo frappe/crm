@@ -1,16 +1,14 @@
 import frappe
-from pypika import Criterion
+
+from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
 
 
 @frappe.whitelist()
 def get_views(doctype: str):
-	View = frappe.qb.DocType("CRM View Settings")
-	query = (
-		frappe.qb.from_(View)
-		.select("*")
-		.where(Criterion.any([View.user == "", View.user == frappe.session.user]))
+	query = frappe.qb.get_query(
+		"CRM View Settings",
+		fields=["*"],
+		filters={"dt": doctype} if doctype else None,
+		or_filters=get_visibility_filters(frappe.session.user),
 	)
-	if doctype:
-		query = query.where(View.dt == doctype)
-	views = query.run(as_dict=True)
-	return views
+	return query.run(as_dict=True)

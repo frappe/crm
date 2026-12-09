@@ -1,9 +1,12 @@
+import hmac
+
 import frappe
 import requests
 from frappe import _
 from frappe.integrations.utils import create_request_log
 
 from crm.integrations.api import find_contact_by_phone_number
+from crm.integrations.exotel.sla import enqueue_call_response
 from crm.utils import sales_user_only
 
 # Endpoints for webhook
@@ -47,7 +50,9 @@ def handle_request(**kwargs):
 			return
 
 		if call_log := get_call_log(call_payload):
-			update_call_log(call_payload, call_log=call_log)
+			updated = update_call_log(call_payload, call_log=call_log)
+			if updated and updated.status == "Completed":
+				enqueue_call_response(updated.name)
 		elif call_payload.get("Direction") == "incoming":
 			create_call_log(
 				call_id=call_payload.get("CallSid"),
@@ -170,7 +175,7 @@ def get_all_exophones():
 def get_status_updater_url():
 	from frappe.utils.data import get_url
 
-	webhook_verify_token = frappe.db.get_single_value("CRM Exotel Settings", "webhook_verify_token")
+	webhook_verify_token = get_exotel_settings().get_password("webhook_verify_token", raise_exception=False)
 	return get_url(
 		f"api/method/crm.integrations.exotel.handler.handle_request"
 		f"?key={webhook_verify_token}&agent={frappe.session.user}"
@@ -184,9 +189,11 @@ def get_exotel_settings():
 def validate_request():
 	# workaround security since exotel does not support request signature
 	# /api/method/<exotel-integration-method>?key=<exotel-webhook=verify-token>
-	webhook_verify_token = frappe.db.get_single_value("CRM Exotel Settings", "webhook_verify_token")
+	webhook_verify_token = get_exotel_settings().get_password("webhook_verify_token", raise_exception=False)
 	key = frappe.request.args.get("key")
-	is_valid = key and key == webhook_verify_token
+	is_valid = (
+		key and webhook_verify_token and hmac.compare_digest(key.encode(), webhook_verify_token.encode())
+	)
 
 	if not is_valid:
 		frappe.throw(_("Unauthorized request"), exc=frappe.PermissionError)

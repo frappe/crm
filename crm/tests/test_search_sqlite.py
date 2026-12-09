@@ -4,8 +4,10 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.search_sqlite import CRMSearch
+from crm.fcrm import sidebar
+from crm.search_sqlite import CRMSearch, clear_parent_doctypes_cache, find_parent_doctypes
 from crm.tests import load_crm_user_test_records
+from crm.tests.test_sidebar import new_doctype_row, new_section
 
 SALES_USER = "crm.user1@example.com"
 OTHER_SALES_USER = "crm.user2@example.com"
@@ -21,6 +23,7 @@ class TestCRMSearch(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		load_crm_user_test_records()
+		set_site_sidebar_doctypes("ToDo")
 		cls.own_lead = make_lead(SALES_USER)
 		cls.source_lead = make_lead(OTHER_SALES_USER)
 		cls.other_lead = make_lead(OTHER_SALES_USER)
@@ -41,11 +44,13 @@ class TestCRMSearch(IntegrationTestCase):
 		add_email(
 			"CRM Lead",
 			cls.own_lead,
-			"Sounds good\n\nOn Mon, Jan 5, 2026 at 10:00 AM Ada <ada@example.com> wrote:\n"
-			"> plainquotemarker",
+			"Sounds good\n\nOn Mon, Jan 5, 2026 at 10:00 AM Ada <ada@example.com> wrote:\n> plainquotemarker",
 		)
 
-		todo = frappe.get_doc({"doctype": "ToDo", "description": "Unrelated"}).insert()
+		cls.own_todo = make_todo(SALES_USER)
+		cls.todo_comment = add_comment("ToDo", cls.own_todo, "owntodomarker")
+		cls.other_todo = make_todo("Administrator")
+		add_comment("ToDo", cls.other_todo, "othertodomarker")
 		cls.excluded = [
 			("Comment", add_comment("CRM Lead", cls.own_lead, "excludedmarker", comment_type="Info")),
 			(
@@ -58,9 +63,9 @@ class TestCRMSearch(IntegrationTestCase):
 			),
 		]
 		cls.other_doctype_rows = [
-			("Comment", add_comment("ToDo", todo.name, "otherdoctypemarker")),
-			("FCRM Note", add_note("ToDo", todo.name, "otherdoctypemarker")),
-			("Communication", add_email("ToDo", todo.name, "otherdoctypemarker")),
+			("Comment", add_comment("User", "Administrator", "otherdoctypemarker")),
+			("FCRM Note", add_note("User", "Administrator", "otherdoctypemarker")),
+			("Communication", add_email("User", "Administrator", "otherdoctypemarker")),
 		]
 
 		cls.search = CRMSearchForTest()
@@ -71,6 +76,7 @@ class TestCRMSearch(IntegrationTestCase):
 	def tearDownClass(cls):
 		cls.search.drop_index()
 		super().tearDownClass()
+		clear_parent_doctypes_cache()
 
 	def setUp(self):
 		frappe.set_user(SALES_USER)
@@ -101,6 +107,52 @@ class TestCRMSearch(IntegrationTestCase):
 		self.assertEqual(self.hit_ids("excludedmarker"), [])
 		self.assert_rejected_when_queued(self.excluded)
 
+	def test_comment_on_a_doctype_in_the_sidebar_is_found(self):
+		self.assertEqual(self.hit_ids("owntodomarker"), [f"Comment:{self.todo_comment}"])
+
+	def test_comment_on_a_sidebar_record_the_user_cannot_read_is_hidden(self):
+		self.assertEqual(self.hit_ids("othertodomarker"), [])
+		self.assertNotIn(f"ToDo:{self.other_todo}", self.search.get_search_filters()["parent"])
+
+		frappe.set_user("Administrator")
+		self.assertEqual(len(self.hit_ids("othertodomarker")), 1)
+
+	def test_a_doctype_leaves_the_index_with_the_sidebar_and_comes_back_with_it(self):
+		frappe.set_user("Administrator")
+		self.addCleanup(set_site_sidebar_doctypes, "ToDo")
+
+		set_site_sidebar_doctypes()
+		search = CRMSearchForTest()
+		search.sync_parent_doctypes()
+		self.assertNotIn("ToDo", search.parent_doctypes)
+		self.assertEqual(self.hit_ids("owntodomarker"), [])
+		self.assertEqual(self.hit_ids("commentmarker"), [f"Comment:{self.comment}"])
+
+		set_site_sidebar_doctypes("ToDo")
+		CRMSearchForTest().sync_parent_doctypes()
+		self.assertEqual(self.hit_ids("owntodomarker"), [f"Comment:{self.todo_comment}"])
+
+	def test_parents_are_lead_deal_and_every_doctype_the_site_sidebar_opens(self):
+		parents = find_parent_doctypes()
+
+		for doctype in ("CRM Lead", "CRM Deal", "Contact", "CRM Organization", "ToDo"):
+			self.assertIn(doctype, parents)
+		self.assertNotIn("User", parents)
+
+	def test_a_site_layer_change_syncs_the_index_and_a_user_layer_change_does_not(self):
+		frappe.set_user("Administrator")
+		with patch("crm.search_sqlite.frappe.enqueue") as enqueue:
+			set_site_sidebar_doctypes("ToDo", "Note")
+			enqueue.assert_called_once()
+			self.assertEqual(enqueue.call_args.args, ("crm.search_sqlite.sync_parent_doctypes",))
+
+			enqueue.reset_mock()
+			state = sidebar.get_layer("user")
+			sidebar.save(
+				"user", [*state["items"], new_section("Mine")], state["modified"], state["site_modified"]
+			)
+			enqueue.assert_not_called()
+
 	def test_rows_on_other_doctypes_are_not_indexed(self):
 		frappe.set_user("Administrator")
 
@@ -112,12 +164,13 @@ class TestCRMSearch(IntegrationTestCase):
 		for doctype, name in rows:
 			self.assertIsNone(self.search.prepare_document(frappe.get_doc(doctype, name)))
 
-	def test_search_filters_are_the_readable_leads_and_deals(self):
+	def test_search_filters_are_the_readable_records_of_parent_doctypes(self):
 		parents = self.search.get_search_filters()["parent"]
 
 		self.assertFalse(self.search.is_post_filter_required)
 		self.assertIn(f"CRM Lead:{self.own_lead}", parents)
 		self.assertIn(f"CRM Deal:{self.deal}", parents)
+		self.assertIn(f"ToDo:{self.own_todo}", parents)
 		self.assertNotIn(f"CRM Lead:{self.other_lead}", parents)
 		self.assertEqual(self.hit_ids("otherleadmarker"), [])
 
@@ -146,6 +199,26 @@ class TestCRMSearch(IntegrationTestCase):
 			self.search.remove_doc("Comment", name)
 
 		self.assertTrue(frappe.db.exists("Comment", name))
+
+
+def set_site_sidebar_doctypes(*doctypes):
+	"""Save the site layer of CRM's sidebar as one section of `doctypes` over the shipped rows."""
+	state = sidebar.get_layer("site")
+	rows = [new_section("Search"), *(new_doctype_row(doctype) for doctype in doctypes)] if doctypes else []
+	sidebar.save("site", [*state["below"], *rows], state["modified"], None)
+	clear_parent_doctypes_cache()
+
+
+def make_todo(allocated_to):
+	doc = frappe.get_doc(
+		{
+			"doctype": "ToDo",
+			"description": "Search todo",
+			"allocated_to": allocated_to,
+			"assigned_by": allocated_to,
+		}
+	)
+	return doc.insert(ignore_permissions=True).name
 
 
 def make_lead(owner):

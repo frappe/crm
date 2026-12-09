@@ -7,7 +7,7 @@ import frappe
 from frappe.cache_manager import clear_defaults_cache
 from frappe.desk.form.assign_to import add as assign
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, add_to_date, get_system_timezone, now_datetime
+from frappe.utils import add_days, add_to_date, get_system_timezone, get_url, now_datetime
 
 from crm.api.digest import (
 	LAST_RUN_KEY,
@@ -15,11 +15,13 @@ from crm.api.digest import (
 	MorningDigest,
 	due_label,
 	has_outgoing_email_account,
+	record_url,
 	send_morning_digests,
 )
 from crm.api.home import set_morning_digest
 from crm.fcrm.doctype.crm_dashboard.brief import DOCTYPE_KEY as BRIEF_DOCTYPE_KEY
 from crm.fcrm.doctype.crm_task.rules import TaskDue
+from crm.tests import make_default_outgoing_email_account
 from crm.tests.test_home import AGENT, MANAGER, make_task
 from crm.tests.test_home_widgets import HomeWidgetTestCase
 
@@ -100,8 +102,7 @@ class TestDigestSending(DigestTestCase):
 	def setUp(self):
 		super().setUp()
 		frappe.db.set_single_value("FCRM Settings", "enable_morning_digest", 1)
-		if not frappe.db.exists("Email Account", {"default_outgoing": 1}):
-			make_outgoing_email_account()
+		make_default_outgoing_email_account("_Test Digest Outgoing", "digest.outgoing@example.com")
 
 	def run_job(self, users=(AGENT,)):
 		with (
@@ -249,20 +250,6 @@ class TestDigestSections(DigestTestCase):
 		self.assertEqual(self.titles(self.sections()["Newly assigned to you"]), ["After"])
 
 
-def make_outgoing_email_account():
-	frappe.get_doc(
-		{
-			"doctype": "Email Account",
-			"email_account_name": "_Test Digest Outgoing",
-			"email_id": "digest.outgoing@example.com",
-			"enable_outgoing": 1,
-			"default_outgoing": 1,
-			"smtp_server": "localhost",
-			"no_smtp_authentication": 1,
-		}
-	).insert(ignore_permissions=True)
-
-
 class TestDigestMeetings(DigestTestCase):
 	def at(self, hour, minute=0):
 		"""System time for the agent's clock showing hour:minute today."""
@@ -327,3 +314,12 @@ class TestDigestMeetings(DigestTestCase):
 		self.meeting(self.at(10), self.at(11), owner=MANAGER)
 		_digest, _sections, by_kind = self.digest_at_nine()
 		self.assertEqual(by_kind["meetings"].total, 0)
+
+
+class TestDigestRecordUrl(IntegrationTestCase):
+	def test_record_of_any_doctype_opens_in_crm(self):
+		self.assertEqual(record_url("CRM Lead", "L-1", "emails"), get_url("/crm/leads/L-1#emails"))
+		self.assertEqual(record_url("ToDo", "td 1", "tasks"), get_url("/crm/todo/td%201#tasks"))
+
+	def test_record_that_does_not_open_links_to_crm(self):
+		self.assertEqual(record_url("FCRM Settings", "FCRM Settings"), get_url("/crm"))

@@ -1,5 +1,5 @@
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from crm.api.doc import get_data, get_filterable_fields
 
@@ -15,7 +15,7 @@ def make_territory(name, parent=None, is_group=0):
 	).insert(ignore_permissions=True)
 
 
-class TestListTreeFilter(FrappeTestCase):
+class TestListTreeFilter(IntegrationTestCase):
 	"""Filtering leads by a parent territory must also match its child
 	territories (#2209)."""
 

@@ -1,3 +1,5 @@
+import { NO_VALUE } from '@framework/ui/FormLayout'
+
 export const standardFieldsMeta = [
   {
     fieldname: 'name',
@@ -30,12 +32,5 @@ export const standardFieldsMeta = [
   { label: 'Like', fieldtype: 'Data', fieldname: '_liked_by' },
 ]
 
-export const noValueFieldTypes = [
-  'Section Break',
-  'Column Break',
-  'Tab Break',
-  'Table',
-  'Table MultiSelect',
-  'Button',
-  'Image',
-]
+// the kit's fieldtypes with no value, and the tables, which have no column of their own
+export const noValueFieldTypes = [...NO_VALUE, 'Table', 'Table MultiSelect']

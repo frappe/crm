@@ -1,47 +1,56 @@
 <template>
-  <div class="flex flex-col px-3 pb-5 sm:px-10">
-    <div class="flex h-8 items-center justify-between pb-4 pt-8">
-      <div class="text-2xl-semibold text-ink-gray-8">
-        {{ __('Attachments') }}
+  <div class="flex flex-1 flex-col px-4 pb-5 sm:px-0">
+    <!-- Upload is the tab's action, at the end of the tab bar -->
+    <div v-if="isPhone && files.data?.length" class="pt-4">
+      <AttachmentArea :attachments="files.data" @reload="files.reload()" />
+    </div>
+    <template v-else-if="files.data?.length">
+      <div class="flex h-14 shrink-0 items-center justify-between">
+        <span class="text-base-medium text-ink-gray-8">
+          {{
+            files.data.length === 1
+              ? __('1 attachment')
+              : __('{0} attachments', [files.data.length])
+          }}
+        </span>
       </div>
-      <Button
-        v-if="canUpload"
-        variant="solid"
-        :label="__('Upload Attachment')"
-        iconLeft="lucide-plus"
-        @click="showFilesUploader = true"
-      />
-    </div>
-    <div class="pt-4">
-      <AttachmentArea
-        v-if="files.data?.length"
-        :attachments="files.data"
-        @reload="files.reload()"
-      />
-      <EmptyState v-else-if="!files.loading" :name="__('Attachments')" />
-    </div>
+      <AttachmentArea :attachments="files.data" @reload="files.reload()" />
+    </template>
+    <EmptyState v-else-if="!files.loading" v-bind="emptyState">
+      <template v-if="action" #actions>
+        <Button
+          variant="outline"
+          :label="__(action.label)"
+          iconLeft="lucide-plus"
+          @click="emit('runAction', action)"
+        />
+      </template>
+    </EmptyState>
   </div>
-  <FilesUploader
-    v-model="showFilesUploader"
-    :doctype="doctype"
-    :docname="docname"
-    @after="files.reload()"
-  />
 </template>
 
 <script setup>
 import AttachmentArea from '@/components/Activities/AttachmentArea.vue'
-import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
-import { createListResource } from 'frappe-ui'
-import { ref } from 'vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
+import { isPhone } from '@/composables/phone'
+import { Button, createListResource } from 'frappe-ui'
 
 const props = defineProps({
   doctype: { type: String, required: true },
   docname: { type: String, required: true },
-  canUpload: { type: Boolean, default: false },
+  /** The tab's action, Upload, which its empty state offers. */
+  action: { type: Object, default: null },
 })
 
-const showFilesUploader = ref(false)
+const emit = defineEmits(['runAction'])
+
+const emptyState = {
+  inline: true,
+  name: __('Attachments'),
+  title: __('No attachments yet'),
+  description: __('Files attached to this record show up here.'),
+  icon: 'lucide-paperclip',
+}
 
 const files = createListResource({
   doctype: 'File',
