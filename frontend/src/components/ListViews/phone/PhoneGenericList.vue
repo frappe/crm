@@ -49,6 +49,7 @@
       :fields="fields"
       :cellOptions="cellOptions"
       :canCreate="!!permissions.create"
+      :cardMenu="cardMenu"
       @create="(values) => emit('create', values)"
     />
     <template v-else-if="records.length">
@@ -201,6 +202,8 @@ const props = defineProps({
   scriptColumns: { type: Array, default: () => [] },
   rowActions: { type: Array, default: () => [] },
   scriptBulkActions: { type: Array, default: () => [] },
+  // each kanban card gets a ⋯ with its record's actions
+  cardMenu: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['create', 'export'])

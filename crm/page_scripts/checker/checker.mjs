@@ -6030,6 +6030,31 @@ function checkDialogKeys(value, request, report) {
 		message: `${request.doctype} opens in a dialog: ${key} show only on its full page`
 	});
 }
+var MAP_PROPERTIES = [
+	"badge",
+	"icon",
+	"tooltip"
+];
+/** Warn about a column map's key that is not an option of its Select field. */
+function checkOptionMaps(value, selectOptions = {}, report) {
+	const columns = value?.columns;
+	if (!columns || typeof columns !== "object") return;
+	for (const [fieldname, options] of Object.entries(selectOptions)) {
+		const column = columns[fieldname];
+		for (const property of MAP_PROPERTIES) {
+			const map = column?.[property];
+			if (!map || typeof map !== "object" || Array.isArray(map)) continue;
+			for (const key of Object.keys(map).filter((k) => !options.includes(k))) {
+				const message = `"${key}" is not an option of ${fieldname}: ${options.join(", ")}`;
+				report({
+					path: `columns.${fieldname}.${property}.${key}`,
+					code: "unknown_option",
+					message
+				});
+			}
+		}
+	}
+}
 function checkScript(request) {
 	const problems = [];
 	const report = (problem) => problems.push(withoutEmpty(problem));
@@ -6071,6 +6096,7 @@ function checkScript(request) {
 	checkStoredSettings(value, request.knownNames.fields, reportAtPath);
 	checkAppOnly(value, schema, reportAtPath);
 	checkDialogKeys(value, request, reportAtPath);
+	checkOptionMaps(value, request.selectOptions, reportAtPath);
 	const access = new AccessChecker({
 		schema,
 		doctype: request.doctype,

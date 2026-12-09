@@ -8,6 +8,7 @@ import {
   getColumnStatusColors,
   getKanbanExtraFields,
   getRecordPhone,
+  hasCardFoot,
 } from '@/utils/kanbanCard'
 
 const ALL_TABS = ['calls', 'tasks', 'notes']
@@ -193,5 +194,16 @@ describe('kanban card fields', () => {
       options: 'Email',
     })
     expect(getCardColumn(leadMeta.fields, 'name')).toEqual({ key: 'name' })
+  })
+})
+
+describe('kanban card foot', () => {
+  it('is left out when kanban.js names no counts and no card actions', () => {
+    expect(hasCardFoot({ counts: [], cardActions: [] })).toBe(false)
+    expect(hasCardFoot({ counts: [], cardActions: ['note'] })).toBe(true)
+    expect(hasCardFoot({ counts: ['emails'], cardActions: [] })).toBe(true)
+    // without a kanban.js a card counts emails and comments
+    expect(hasCardFoot({ counts: null, cardActions: null })).toBe(true)
+    expect(hasCardFoot()).toBe(true)
   })
 })

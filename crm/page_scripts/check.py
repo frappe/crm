@@ -78,6 +78,7 @@ class ScriptCheck:
 			**request,
 			"knownNames": {"fields": fields.names},
 			"rowFields": fields.default_names,
+			"selectOptions": fields.select_options,
 			"fetchSources": self.get_fetch_sources(),
 		}
 

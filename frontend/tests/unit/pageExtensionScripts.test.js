@@ -532,6 +532,8 @@ describe('bundled files', () => {
       '../../src/doctypes/crm_lead/record.js',
       '../../src/doctypes/crm_organization/list.js',
       '../../src/doctypes/crm_organization/record.js',
+      '../../src/doctypes/crm_task/kanban.js',
+      '../../src/doctypes/crm_task/list.js',
       '../../src/doctypes/crm_task/record.js',
       '../../src/doctypes/fcrm_note/record.js',
     ])

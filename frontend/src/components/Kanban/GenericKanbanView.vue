@@ -22,6 +22,9 @@
     <template #fields="{ fields: record, fieldName }">
       <CardCell :fieldname="fieldName" :record="record" />
     </template>
+    <template v-if="cardMenu" #menu="{ fields: record }">
+      <KanbanCardMenu :doctype="doctype" :name="String(record.name)" />
+    </template>
     <template #actions="{ fields: record }">
       <KanbanCardFoot
         :record="record"
@@ -39,6 +42,7 @@
 
 <script setup>
 import KanbanCardFoot from '@/components/Kanban/KanbanCardFoot.vue'
+import KanbanCardMenu from '@/components/Kanban/KanbanCardMenu.vue'
 import KanbanView from '@/components/Kanban/KanbanView.vue'
 import GenericCell from '@/components/ListViews/GenericCell.vue'
 import ScriptCell from '@/components/ListViews/ScriptCell.vue'
@@ -52,6 +56,7 @@ import {
   getCardStatusColumn,
   getColumnDotColor,
   getColumnStatusColors,
+  hasCardFoot,
 } from '@/utils/kanbanCard'
 import { computed, h } from 'vue'
 
@@ -62,6 +67,8 @@ const props = defineProps({
   fields: { type: Array, default: () => [] },
   // linkTitles, meta and formatters, as GenericCell takes them
   cellOptions: { type: Object, default: () => ({}) },
+  // each card gets a ⋯ with its record's actions, as the record dialog's ⋯
+  cardMenu: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['create'])
@@ -73,6 +80,9 @@ const script = useKanbanScript(doctype, props.view.listModel)
 
 const options = {
   getRoute: (record) => getDoctypeRoute(doctype, record.name),
+  get hasFoot() {
+    return hasCardFoot(script)
+  },
   onNewClick: (column) =>
     emit('create', { [settings.columnField]: column.column.name }),
   getColumnLabel: (name) => getColumnLabel(name),

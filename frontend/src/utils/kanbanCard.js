@@ -75,6 +75,14 @@ export function getCardCountTabs(meta, counts = null) {
   return counts ?? [hasEmail(meta) && 'emails', 'comments'].filter(Boolean)
 }
 
+/**
+ * Whether a card has a foot: none when its kanban.js names no counts and no
+ * card actions, so it has nothing to show there.
+ */
+export function hasCardFoot({ counts = null, cardActions = null } = {}) {
+  return !(counts?.length === 0 && cardActions?.length === 0)
+}
+
 /** A card's counts by tab, from the `_<activity>_count` fields get_kanban_view adds. */
 export function getActivityCounts(record) {
   return {

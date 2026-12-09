@@ -94,6 +94,7 @@ function toColumns(items = [], report) {
         format: item.format,
         badge: item.badge,
         icon: item.icon,
+        tooltip: item.tooltip,
         component:
           item.component ||
           getColumnRenderComponent(item.render, report, item.name),

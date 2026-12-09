@@ -40,6 +40,16 @@ describe('getRecordDialogActions', () => {
     expect(openDeal.onClick).toHaveBeenCalledWith(close)
   })
 
+  it('puts header buttons in ⋯ when the host has no footer, as a kanban card', () => {
+    const { footer, menu } = getRecordDialogActions({
+      headerItems: [openDeal],
+      hasFooter: false,
+      groups: [[remove]],
+    })
+    expect(footer).toEqual([])
+    expect(labels(menu)).toEqual([['Open Deal'], ['Delete']])
+  })
+
   it("adds the record script's own quick actions, and drops empty groups", () => {
     const run = vi.fn()
     const { menu } = getRecordDialogActions({

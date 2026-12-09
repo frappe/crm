@@ -54,6 +54,7 @@ const { useKanbanScript, useListCreate, useListScript } = await import(
   '@/data/listScript'
 )
 const { problemLog } = await import('@/pageScripts/problems')
+const { useDoctypeModal } = await import('@/composables/doctypeModal')
 const { getCellProperty, getColumnOverride, formatCell, getRowActionOptions } =
   await import('@/utils/pageExtensions')
 
@@ -384,8 +385,48 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(context.cardActions).toEqual(['note', 'task', 'call'])
   })
 
+  it('Tasks: status, priority and due date cells (taskColumns.test.js), Create in the task dialog', async () => {
+    const context = useListScript('CRM Task', listModel())
+    await context.ready
+    expect(context.columns.map((c) => c.fieldname)).toEqual([
+      'status',
+      'priority',
+      'due_date',
+    ])
+    const [status, priority, due] = context.columns
+    expect(getCellProperty(status, 'icon', { status: 'Done' })).toBe(
+      'crm-task-done',
+    )
+    expect(getCellProperty(priority, 'icon', { priority: 'Low' })).toBe(
+      'crm-priority-low',
+    )
+    expect(due.tooltip).toBeTypeOf('function')
+    expect(context.emptyState.title).toBe('No tasks yet')
+
+    const modal = useDoctypeModal()
+    await useListCreate('CRM Task', context, vi.fn()).create({ status: 'Todo' })
+    expect(modal.show.value).toBe(true)
+    expect(modal.doctype.value).toBe('CRM Task')
+    expect(modal.defaults.value).toEqual({ status: 'Todo' })
+    expect(createDocument).not.toHaveBeenCalled()
+  })
+
+  it('Task kanban: the list cells, with no counts and no "+"', async () => {
+    const context = useKanbanScript('CRM Task', listModel())
+    await context.ready
+    expect(context.columns.map((c) => c.fieldname)).toEqual([
+      'status',
+      'priority',
+      'due_date',
+    ])
+    expect(context.counts).toEqual([])
+    expect(context.cardActions).toEqual([])
+  })
+
   it('report no problems', async () => {
     await useKanbanScript('CRM Lead', listModel()).ready
+    await useKanbanScript('CRM Task', listModel()).ready
+    await useListScript('CRM Task', listModel()).ready
     for (const name of [
       'doctypes/crm_lead/list',
       'doctypes/crm_deal/list',
@@ -393,6 +434,8 @@ describe("CRM's own list.js and kanban.js", () => {
       'doctypes/crm_organization/list',
       'doctypes/crm_lead/kanban',
       'doctypes/crm_deal/kanban',
+      'doctypes/crm_task/list',
+      'doctypes/crm_task/kanban',
     ]) {
       expect(problems(name), name).toEqual([])
     }

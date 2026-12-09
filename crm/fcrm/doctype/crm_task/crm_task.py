@@ -126,7 +126,7 @@ class CRMTask(Document):
 		return {
 			"column_field": "status",
 			"title_field": "title",
-			"kanban_fields": '["description", "priority", "creation"]',
+			"kanban_fields": '["priority", "due_date", "assigned_to"]',
 		}
 
 

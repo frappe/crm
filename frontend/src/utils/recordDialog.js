@@ -2,9 +2,11 @@
 // dialog over the page it was opened on. Over its own list its address is its
 // own, such as /tasks/<name>. Over any other page that page keeps its URL and
 // the dialog lives in its hash, "#tasks/<name>", so a reload reopens both.
+import { useDoctypeModal } from '@/composables/doctypeModal'
 import pageRoutes from '../../../crm/api/page_routes.json'
 import {
   BUILT_IN_PAGES,
+  getDoctypeNoun,
   getDoctypeRoute,
   getFullPageRoute,
   getRouteRecord,
@@ -148,6 +150,20 @@ export function openFullPage(router, doctype, name, event) {
   }
   router.push(route)
   return true
+}
+
+/**
+ * Create a `doctype` record in its dialog over the page, with `defaults`
+ * filled. The page stays; the dialog's toast opens the new record.
+ * `afterInsert(doc)` runs once it is saved.
+ */
+export function createInDialog(doctype, defaults = {}, afterInsert = null) {
+  useDoctypeModal().showModal({
+    doctype,
+    title: getDoctypeNoun(doctype),
+    defaults,
+    callbacks: afterInsert ? { afterInsert } : {},
+  })
 }
 
 export function announceRecordDialogWrite(doctype) {

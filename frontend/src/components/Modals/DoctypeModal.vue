@@ -138,25 +138,20 @@
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import FormSheet from '@/components/FormSheet.vue'
-import { fieldsToFill } from '@/utils/fieldTransforms'
-import { deleteDocument, useDocument } from '@/data/document'
-import { getHeaderItems } from '@/data/scriptSettings'
+import { fieldsToFill, getSelectDefaults } from '@/utils/fieldTransforms'
+import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
-import { usersStore } from '@/stores/users'
-import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
-import { isMobileView } from '@/composables/settings'
+import { useRecordActions } from '@/composables/recordActions'
 import { isPhone } from '@/composables/phone'
-import { copyToClipboard, setupCustomizations } from '@/utils'
-import { confirmDiscard, createDialog } from '@/utils/dialogs'
+import { setupCustomizations } from '@/utils'
+import { confirmDiscard } from '@/utils/dialogs'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { isDialogRecord } from '@/doctypes/views'
 import {
   announceRecordDialogWrite,
   getOpenedRecord,
-  openFullPage,
 } from '@/utils/recordDialog'
 import { getRecordBodyProps } from '@/utils/recordBody'
-import { getRecordDialogActions } from '@/utils/recordDialogActions'
 import { Dialog, Dropdown, call, createResource, toast } from 'frappe-ui'
 import {
   ref,
@@ -184,7 +179,6 @@ const emit = defineEmits(['afterInsert', 'afterUpdate'])
 
 const router = useRouter()
 
-const { isManager } = usersStore()
 const { $dialog, $socket } = globalStore()
 
 const {
@@ -256,13 +250,17 @@ async function cancelEdit() {
   editing.value = false
 }
 
-const actions = computed(() =>
-  getRecordDialogActions({
-    headerItems: getHeaderItems(document),
-    quickActions: editMode.value ? document.quickActions || [] : [],
-    isPhone: isPhone.value,
-    close: closeNow,
-    first: showBody.value
+const actions = useRecordActions({
+  doctype: props.doctype,
+  name: () => props.docname,
+  title,
+  document,
+  permissions,
+  isSaved: editMode,
+  hasFullPage: props.routed,
+  closesByBack: true,
+  first: () =>
+    showBody.value
       ? [
           {
             label: __('Edit {0}', [title.value]),
@@ -271,37 +269,9 @@ const actions = computed(() =>
           },
         ]
       : [],
-    groups: [
-      [
-        editMode.value && {
-          label: __('Copy link'),
-          icon: 'lucide-link',
-          onClick: copyLink,
-        },
-        isManager() &&
-          !isMobileView.value && {
-            label: __('Edit fields layout'),
-            icon: 'lucide-layout-panel-top',
-            onClick: openQuickEntryModal,
-          },
-        props.routed && {
-          label: __('Open full page'),
-          icon: 'lucide-maximize-2',
-          onClick: showFullPage,
-        },
-      ],
-      [
-        editMode.value &&
-          permissions.data?.permissions?.delete && {
-            label: __('Delete'),
-            icon: 'lucide-trash-2',
-            theme: 'red',
-            onClick: confirmDelete,
-          },
-      ],
-    ],
-  }),
-)
+  close: closeNow,
+  onLeave: () => (isLeaving = true),
+})
 
 // closing with unsaved edits asks first; a routed dialog asks as its address is
 // left. The record stays cached, so discarded edits are reloaded away.
@@ -369,44 +339,6 @@ if (props.routed) {
   watch(loadError, (failed) => failed && closeNow())
 }
 
-// the full page takes the record with any unsaved edits, so nothing is asked
-function showFullPage(event) {
-  // the guard runs after this tick, so the flag is set before it asks
-  if (openFullPage(router, props.doctype, props.docname, event))
-    isLeaving = true
-}
-
-function copyLink() {
-  const { href } = router.resolve(getDoctypeRoute(props.doctype, props.docname))
-  copyToClipboard(new URL(href, window.location.origin).href)
-}
-
-function confirmDelete() {
-  createDialog({
-    title: __('Delete this {0}?', [noun.value]),
-    message: __('This cannot be undone.'),
-    size: 'sm',
-    // the delete closes the dialog by Back; an entry of the sheet's own would take that Back
-    closeOnBack: false,
-    actions: [
-      { label: __('Cancel'), onClick: ({ close }) => close() },
-      {
-        label: __('Delete'),
-        variant: 'solid',
-        theme: 'red',
-        onClick: async ({ close }) => {
-          await deleteDocument(props.doctype, props.docname)
-          close()
-          toast.success(__('{0} deleted', [title.value]))
-          announceRecordDialogWrite(props.doctype)
-          isLeaving = true
-          closeNow()
-        },
-      },
-    ],
-  })
-}
-
 const _create = createResource({
   url: 'frappe.client.insert',
   onSuccess: (d) => {
@@ -430,9 +362,11 @@ const _create = createResource({
   },
 })
 
-// a record that opens in a dialog is created from where the user is: Open shows it
+// a record that opens in a dialog is created from where the user is: the page
+// under it reloads, and Open shows it
 function showCreated(created) {
   if (!isDialogRecord(props.doctype) || !created?.name) return
+  announceRecordDialogWrite(props.doctype)
   toast.success(__('{0} created', [title.value]), {
     action: {
       label: __('Open'),
@@ -496,12 +430,6 @@ async function submit() {
   else create()
 }
 
-function openQuickEntryModal() {
-  showQuickEntryModal.value = true
-  quickEntryProps.value = { doctype: props.doctype }
-  nextTick(closeNow)
-}
-
 watch(
   () => document.doc,
   async (_doc) => {
@@ -527,4 +455,17 @@ onMounted(async () => {
   // what the defaults and the script's onRender set is not an edit
   openedWith = { ...document.doc }
 })
+
+// a new record shows the Select values the server saves, so none looks unset;
+// they are not edits, so closing asks nothing for them
+watch(
+  () => !editMode.value && layout.data,
+  (tabs) => {
+    if (!tabs) return
+    const defaults = getSelectDefaults(tabs, doc.value)
+    openedWith = { ...defaults, ...openedWith }
+    document.doc = { ...defaults, ...doc.value }
+  },
+  { immediate: true },
+)
 </script>

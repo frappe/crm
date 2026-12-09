@@ -14,7 +14,8 @@ def get_script_context(doctype: str, view: Literal["Form", "List", "Kanban"] = "
 
 	Returns {rules, keys, properties, handlers, page, doc or row, script, other_scripts}. doc
 	(Form) is the doctype's fields as name:type, grouped by the tab or side panel that shows
-	them; row (List, Kanban) is the fields a row loads and those a script adds to fetch. script
+	them; row (List, Kanban) is the fields a row loads, those a script adds to fetch, and
+	options: each Select field's values, the keys a column's badge, icon or tooltip map takes. script
 	is the site's script {name, script} or null; other_scripts are the others, with a summary.
 	Kanban has no page: no card function gets one.
 	doctype: the doctype whose page the script is for, such as CRM Deal.
