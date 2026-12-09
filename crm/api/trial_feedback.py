@@ -28,14 +28,15 @@ def submit_trial_feedback(
 @rate_limit(limit=10, seconds=60 * 60)
 def receive_trial_feedback(
 	token: str,
+	submission_id: str,
 	email: str,
 	full_name: str | None = None,
 	reasons: list[str] | None = None,
 	note: str | None = None,
 	contact_requested: bool = False,
 ) -> dict:
-	"""Record a trial's feedback. Returns `{"request": <Integration Request name>}`."""
+	"""Record a trial's feedback once per submission. Returns `{"request": <Integration Request name>}`."""
 	if not is_intake_enabled():
 		raise frappe.PermissionError(_("This site does not take trial feedback."))
-	feedback = clean_feedback(email, full_name, reasons, note, contact_requested)
+	feedback = clean_feedback(submission_id, email, full_name, reasons, note, contact_requested)
 	return {"request": record_feedback(verify_team_token(token), feedback)}
