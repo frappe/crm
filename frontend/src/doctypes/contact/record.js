@@ -17,7 +17,8 @@ export default {
     call: {
       label: 'Call',
       icon: 'lucide-phone',
-      hidden: (page) => page.isNew || !(callEnabled.value && page.doc.mobile_no),
+      hidden: (page) =>
+        page.isNew || !(callEnabled.value && page.doc.mobile_no),
       run: (page) => globalStore().makeCall(page.doc.mobile_no),
     },
   },

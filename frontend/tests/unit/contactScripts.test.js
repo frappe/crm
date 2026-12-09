@@ -110,7 +110,8 @@ describe('Contact record script', () => {
   })
 
   it('leaves a New Contact dialog, which shares the new record, alone', () => {
-    const { fields, quickActions, tabs } = open({ name: undefined }).stores.value
+    const { fields, quickActions, tabs } = open({ name: undefined }).stores
+      .value
     for (const properties of Object.values(fields)) {
       expect(Object.values(properties).filter((v) => v !== undefined)).toEqual(
         [],
@@ -160,7 +161,8 @@ describe('Contact record script', () => {
   })
 
   it('names a new organization when none exists by the company name', async () => {
-    const defaults = (record) => record.stores.value.tabs[0].linkedList.defaults()
+    const defaults = (record) =>
+      record.stores.value.tabs[0].linkedList.defaults()
     expect(await defaults(open({}, vi.fn().mockResolvedValue(0)))).toEqual({
       contact: 'Jane',
       organization_name: 'Acme',

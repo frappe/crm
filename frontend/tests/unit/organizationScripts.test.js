@@ -36,7 +36,10 @@ describe('CRM Organization record script', () => {
     })
     // the save after the hook has nothing left to send
     expect(record.context.doc.organization_name).toBe('Acme')
-    expect(record.host.open).toHaveBeenCalledWith('CRM Organization', 'Acme Inc')
+    expect(record.host.open).toHaveBeenCalledWith(
+      'CRM Organization',
+      'Acme Inc',
+    )
     // page.open's route, as the class script pushed it
     expect(getDoctypeRoute('CRM Organization', 'Acme Inc')).toEqual({
       name: 'Organization',

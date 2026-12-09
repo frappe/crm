@@ -157,7 +157,10 @@ describe("properties only CRM's own files set", () => {
         fields: { address: { create: (page) => (value) => page.doc.name + value } },
       }`)
     const [enrich, convert] = document.actions
-    expect(enrich).toMatchObject({ name: 'enrich', component: { name: 'Card' } })
+    expect(enrich).toMatchObject({
+      name: 'enrich',
+      component: { name: 'Card' },
+    })
     expect(enrich.commands()).toEqual([{ label: 'Go' }])
     expect(convert).toMatchObject({ primary: true, tooltip: 'For Open' })
     expect(document.quickActions[0]).toMatchObject({
