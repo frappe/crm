@@ -14,7 +14,7 @@
           size="sm"
         />
       </span>
-      <span class="truncate text-sm text-ink-gray-5">{{ person.user }}</span>
+      <span class="truncate text-sm text-ink-gray-5">{{ user.email }}</span>
     </span>
     <DropdownSheet :options="options" :title="user.full_name">
       <Button

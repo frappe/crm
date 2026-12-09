@@ -361,6 +361,11 @@ export function parseAssignees(assignees) {
   }))
 }
 
+/** An owner or modified_by cell in the older lists: the user's name, filtering on the ID. */
+export function getUserCell(user) {
+  return { name: user, label: usersStore().getUser(user).full_name }
+}
+
 async function getFormScript(row, obj) {
   const { name, script } = row
   if (isPageScriptSource(script) || !script.includes('setupForm(')) return {}
