@@ -10,6 +10,7 @@ from frappe.model.document import Document
 
 from crm.demo.api import DEMO_DISCARDED_KEY, create_demo_data
 from crm.install import after_install
+from crm.page_scripts.standard import StandardRow
 
 
 class FCRMSettings(Document):
@@ -253,33 +254,5 @@ def sync_table(key, hook):
 
 
 def create_forecasting_script():
-	if not frappe.db.exists("CRM Form Script", "Forecasting Script"):
-		script = get_forecasting_script()
-		frappe.get_doc(
-			{
-				"doctype": "CRM Form Script",
-				"name": "Forecasting Script",
-				"dt": "CRM Deal",
-				"view": "Form",
-				"script": script,
-				"enabled": 1,
-				"is_standard": 1,
-			}
-		).insert()
-
-
-def get_forecasting_script():
-	return """class CRMDeal {
-    async status() {
-        await this.doc.trigger('updateProbability')
-    }
-    async updateProbability() {
-        let status = await call("frappe.client.get_value", {
-            doctype: "CRM Deal Status",
-            fieldname: "probability",
-            filters: { name: this.doc.status },
-        })
-
-        this.doc.probability = status.probability
-    }
-}"""
+	"""Create or update the standard Forecasting Script row."""
+	StandardRow("Forecasting Script", "CRM Deal", "forecasting.js").sync()

@@ -12,6 +12,10 @@ from frappe.frappeclient import FrappeClient
 from frappe.model.document import Document
 from frappe.utils import get_url_to_form, get_url_to_list
 
+from crm.page_scripts.standard import StandardRow
+
+CREATE_QUOTATION_ROW = StandardRow("Create Quotation from CRM Deal", "CRM Deal", "create_quotation.js")
+
 
 def _is_erpnext_installed():
 	return "erpnext" in frappe.get_installed_apps()
@@ -183,31 +187,14 @@ class ERPNextCRMSettings(Document):
 				update_permission_property("Item", role, 0, prop, 1)
 
 	def create_crm_form_script(self):
-		if not frappe.db.exists("CRM Form Script", "Create Quotation from CRM Deal"):
-			script = get_crm_form_script()
-			frappe.get_doc(
-				{
-					"doctype": "CRM Form Script",
-					"name": "Create Quotation from CRM Deal",
-					"dt": "CRM Deal",
-					"view": "Form",
-					"script": script,
-					"enabled": 1,
-					"is_standard": 1,
-				}
-			).insert()
+		CREATE_QUOTATION_ROW.sync()
 
 	@frappe.whitelist()
 	def reset_erpnext_form_script(self):
-		try:
-			if frappe.db.exists("CRM Form Script", "Create Quotation from CRM Deal"):
-				script = get_crm_form_script()
-				frappe.db.set_value("CRM Form Script", "Create Quotation from CRM Deal", "script", script)
-				return True
-			return False
-		except Exception:
-			frappe.log_error(frappe.get_traceback(), "Error while resetting form script")
-			return False
+		"""Write the shipped text to the standard Create Quotation row. Returns whether the row holds it."""
+		CREATE_QUOTATION_ROW.sync(create=False)
+		script = frappe.db.get_value("CRM Form Script", CREATE_QUOTATION_ROW.name, "script")
+		return script == CREATE_QUOTATION_ROW.script
 
 	@frappe.whitelist()
 	def get_external_companies(self):
@@ -745,58 +732,4 @@ def create_customer_from_deal(doc, erpnext_crm_settings):
 
 @frappe.whitelist()
 def get_crm_form_script():
-	return """class CRMDeal {
-	onLoad() {
-		if (this.doc.__newDocument) return
-		call(
-			"frappe.client.get_single_value",
-			{
-				doctype: "ERPNext CRM Settings",
-				field: "enabled"
-			}
-		).then((enabled) => {
-			if (enabled) this.doc.trigger('setActions')
-		})
-	}
-	setActions() {
-		// Create Quotation button, only for users who can create ERPNext Quotations
-		call("crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.can_create_quotations").then((canCreate) => {
-			if (!canCreate) return
-			this.actions.push({
-				label: __("Create Quotation"),
-				onClick: () => {
-					call(
-						"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.get_quotation_url",
-						{
-							crm_deal: this.doc.name,
-							organization: this.doc.organization
-						}
-					).then((quotation_url) => {
-						if (quotation_url) {
-							window.open(quotation_url, '_blank');
-						} else {
-							toast.error("Error while creating quotation in ERPNext");
-						}
-					}).catch((e) => {
-						toast.error(e.messages[0] || "Error while creating quotation in ERPNext. Check error log in ERPNext for more details");
-					});
-				}
-			})
-		})
-
-		// Add View Customer Button
-		call("crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.get_customer_link", {
-			crm_deal: this.doc.name
-		}).then((customer_url) => {
-			if (customer_url) {
-				this.actions.push({
-					label: __("View Customer"),
-					onClick: () => window.open(customer_url, '_blank')
-				});
-			}
-		}).catch((e) => {
-			toast.error(e.messages[0] || "Error while fetching customer link from ERPNext. Check error log in ERPNext for more details");
-		});
-	}
-}
-"""
+	return CREATE_QUOTATION_ROW.script

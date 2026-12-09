@@ -652,11 +652,14 @@ def add_availability_user_fields():
 
 
 def add_default_scripts():
+	from crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings import CREATE_QUOTATION_ROW
 	from crm.fcrm.doctype.fcrm_settings.fcrm_settings import create_forecasting_script
 
 	for doctype in ["CRM Lead", "CRM Deal"]:
 		create_product_details_script(doctype)
 	create_forecasting_script()
+	# created only when the ERPNext integration is turned on
+	CREATE_QUOTATION_ROW.sync(create=False)
 
 
 def add_assignment_index():
