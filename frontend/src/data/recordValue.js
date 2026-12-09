@@ -1,39 +1,36 @@
 import { useDocument } from '@/data/document'
 import { getScript } from '@/data/script'
-import { getMeta } from '@/stores/meta'
 import { applyFieldChange } from '@/utils/recordStatus'
-import { getWritableChanges } from '@/utils/recordPage'
 import { until } from '@vueuse/core'
 import { call } from 'frappe-ui'
 import { toRaw } from 'vue'
 
 /**
- * Set one field of a record from outside its page, as its page would: the
- * record scripts' hook for the field runs first and may stop the change (a
- * Lost status asks for a reason, and Cancel stops it). Saves the field with
- * what the hook added. True when saved, false when the hook stopped it.
+ * Set one field of a record from outside its page, as its page's header
+ * picker does: the record scripts' hook for the field runs first and may stop
+ * the change (a Lost status asks for a reason, and Cancel stops it), then the
+ * record saves with what the hook added, through beforeSave and afterSave.
+ * True when saved, false when a hook or the save stopped it.
  */
 export async function setRecordValue(doctype, name, fieldname, value) {
   if (!(await hasRecordScripts(doctype))) {
-    await saveValues(doctype, name, { [fieldname]: value })
+    await call('frappe.client.set_value', {
+      doctype,
+      name,
+      fieldname: { [fieldname]: value },
+    })
     return true
   }
   const { document, triggerOnChange } = useDocument(doctype, name)
   await loadWithScripts(document)
   const runHook = (next) => triggerOnChange(fieldname, next)
-  if (!(await applyFieldChange(document.doc, fieldname, value, runHook))) {
-    // the cached record stays as saved, so its page reloads it on the next visit
-    document.setDoc(structuredClone(toRaw(document.originalDoc)))
-    return false
+  if (await applyFieldChange(document.doc, fieldname, value, runHook)) {
+    await document.save.submit()
+    if (document.originalDoc?.[fieldname] === value) return true
   }
-  const meta = getMeta(doctype).doctypeMeta.value
-  const values = getWritableChanges(meta, document.doc, document.originalDoc)
-  try {
-    await saveValues(doctype, name, { ...values, [fieldname]: value })
-  } finally {
-    await document.reload()
-  }
-  return true
+  // the cached record stays as saved, so its page shows it on the next visit
+  document.setDoc(structuredClone(toRaw(document.originalDoc)))
+  return false
 }
 
 async function hasRecordScripts(doctype) {
@@ -48,8 +45,4 @@ async function loadWithScripts(document) {
   else await document.reload()
   if (document.get.error) throw document.get.error
   await until(() => document.scriptsLoaded).toBeTruthy()
-}
-
-function saveValues(doctype, name, values) {
-  return call('frappe.client.set_value', { doctype, name, fieldname: values })
 }
