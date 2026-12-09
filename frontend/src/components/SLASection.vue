@@ -3,13 +3,7 @@
   <div class="flex flex-col gap-2">
     <PeopleRow v-if="sla.clock" :label="sla.label">
       <template #icon>
-        <span
-          v-if="icon"
-          class="size-4 shrink-0"
-          :class="[icon, sla.tone.text]"
-          aria-hidden="true"
-        />
-        <SLARing v-else :fraction="sla.clock.fraction" :class="sla.tone.text" />
+        <SLAIcon :state="sla.clock.state" :fraction="sla.clock.fraction" />
       </template>
       <Tooltip :text="clockTooltip">
         <span
@@ -47,7 +41,7 @@
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import PeopleRow from '@/components/GenericRecord/people/PeopleRow.vue'
-import SLARing from '@/components/SLARing.vue'
+import SLAIcon from '@/components/SLAIcon.vue'
 import SLASourceMark from '@/components/SLASourceMark.vue'
 import { isPhone } from '@/composables/phone'
 import { useSlaStatus } from '@/composables/slaStatus'
@@ -60,14 +54,6 @@ const emit = defineEmits(['updateField'])
 const sla = useSlaStatus(data, (status) =>
   emit('updateField', 'communication_status', status),
 )
-
-/** A check once we replied, an alert while overdue; the ring while the clock runs. */
-const icon = computed(() => {
-  const state = sla.clock?.state
-  if (state === 'met' || state === 'late') return 'lucide-circle-check'
-  if (state === 'overdue') return 'lucide-clock-alert'
-  return ''
-})
 
 /** What the bar's captions said: what started the clock, then its deadline or reply. */
 const clockTooltip = computed(() => `${sla.startText} · ${sla.endText}`)
