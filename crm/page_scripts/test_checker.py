@@ -522,6 +522,41 @@ class TestListPage(IntegrationTestCase):
 }"""
 		self.assertEqual(list_check(fixed).problems, [])
 
+	def test_what_only_crm_files_set_is_refused_in_a_record_script(self):
+		script = """export default {
+  header: { enrich: { component: EnrichAction, commands: (ctx) => [] }, convert: { label: 'Convert', primary: true, tooltip: 'Why', run() {} } },
+  quickActions: { follow: { label: 'Follow', shortLabel: 'F', run() {} } },
+  tabs: { events: { label: 'Events', icon: { render: () => null }, component: EventsTab, action: { label: 'Add', run() {} } } },
+  panelSections: { next: { label: 'Next', render: (h) => h('div'), count: 2 } },
+  fields: { organization: { create: (page) => (value) => value } },
+  timelineRows: { visit: VisitRow },
+}"""
+		result = check(script)
+		self.assertEqual(
+			codes(result),
+			[
+				("app_only", "header.enrich.component"),
+				("app_only", "header.enrich.commands"),
+				("app_only", "header.convert.primary"),
+				("app_only", "header.convert.tooltip"),
+				("app_only", "quickActions.follow.shortLabel"),
+				("app_only", "tabs.events.icon"),
+				("app_only", "tabs.events.component"),
+				("app_only", "tabs.events.action"),
+				("app_only", "panelSections.next.count"),
+				("app_only", "fields.organization.create"),
+				("app_only", "timelineRows"),
+			],
+		)
+		self.assertIn("render: (h, { doc })", problem_at(result, "tabs.events.component")["message"])
+		self.assertIn("label and run", problem_at(result, "header.enrich.component")["message"])
+		fixed = """export default {
+  header: { convert: { label: 'Convert', description: 'Why', run() {} } },
+  tabs: { events: { label: 'Events', icon: 'lucide-calendar', render: (h, { doc }) => h('div', doc.name) } },
+  activityTabs: ['calls'],
+}"""
+		self.assertEqual(check(fixed).problems, [])
+
 	def test_run_paths_send_what_their_key_sends(self):
 		ok = """export default {
   header: { h: { label: 'H', run: 'crm.page_scripts.test_checker.take_anything' } },

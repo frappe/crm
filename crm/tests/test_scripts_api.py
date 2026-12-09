@@ -19,8 +19,8 @@ SETUP_FORM = "function setupForm({ doc }) {\n  return { actions: [] }\n}"
 NON_ADMIN = "page-scripts-test-user@example.com"
 PAGES = ("CRM Deal", "CRM Lead", "CRM Organization")
 JSON_BODY = ("keys", "properties", "handlers", "page")
-# measured on the test site: Deal 3,125 (the generic page, with its products table), Lead 3,001,
-# Organization 2,984
+# measured on the test site: Deal 3,186 (the generic page, with its products table), Lead 3,062,
+# Organization 3,045
 JSON_LIMIT = 3200
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
@@ -126,6 +126,15 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertNotIn("notHere", keys["quickActions"])
 		self.assertEqual(keys["quickActions"]["addWith"], "label+run or label+items")
 		self.assertEqual(keys["tabs"]["addWith"], "label+linkedList or label+render")
+
+	def test_leaves_out_what_only_crm_files_set(self):
+		context = scripts.get_script_context("CRM Deal", "Form")
+		self.assertNotIn("timelineRows", context["keys"])
+		self.assertEqual(context["keys"]["activityTabs"]["names"], ["calls", "tasks", "notes"])
+		listed = {name for names in context["properties"]["tab"] for name in names.split(",")}
+		self.assertNotIn("component", listed)
+		self.assertEqual(context["properties"]["tab"]["label,icon"], "string")
+		self.assertEqual(context["handlers"]["afterSave"], "(page, changed)")
 
 	def test_list_view_has_its_own_keys_and_page(self):
 		context = scripts.get_script_context("CRM Deal", "List")

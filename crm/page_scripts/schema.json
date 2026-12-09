@@ -37,7 +37,7 @@
 							"builtinWhen": {
 								"emails": "has email field",
 								"comments": "phone only",
-								"calls,tasks,notes": "has any; Lead, Deal: always",
+								"calls,tasks,notes": "has any, or in activityTabs",
 								"connections": "has any, and phone or Connections section hidden"
 							},
 							"patchable": ["hidden", "label", "icon"],
@@ -69,8 +69,7 @@
 				"activityTabs": {
 					"shape": "list",
 					"names": ["calls", "tasks", "notes"],
-					"pages": { "generic": {} },
-					"note": "Activity tabs shown even when empty, with their New."
+					"pages": { "generic": {} }
 				},
 				"timelineRows": {
 					"shape": "value",
@@ -102,7 +101,7 @@
 			"handlers": {
 				"onOpen": { "args": ["page"], "note": "Once on open; load data into page.state." },
 				"beforeSave": { "args": ["page"], "note": "Throw page.fields.setError(…) or an Error to stop the save." },
-				"afterSave": { "args": ["page", "changed"], "note": "After a save; changed: the fieldnames it wrote." }
+				"afterSave": { "args": ["page", "changed"] }
 			},
 			"page": {
 				"reads": ["doc", "doctype", "isNew", "isDirty", "isPhone", "user", "state"],
@@ -252,7 +251,7 @@
 		"tab": {
 			"properties": {
 				"label": { "type": "string" },
-				"icon": { "type": ["string", "object"], "appOnly": "object", "note": "an icon name; a component in CRM's own files" },
+				"icon": { "type": ["string", "object"], "appOnly": "object" },
 				"hidden": { "type": "boolean" },
 				"linkedList": { "type": "object" },
 				"render": { "type": "function", "render": true },
@@ -266,7 +265,7 @@
 		"section": {
 			"properties": {
 				"label": { "type": "string" },
-				"icon": { "type": ["string", "object"], "appOnly": "object", "note": "an icon name; a component in CRM's own files" },
+				"icon": { "type": ["string", "object"], "appOnly": "object" },
 				"hidden": { "type": "boolean" },
 				"opened": { "type": "boolean" },
 				"linkedList": { "type": "object" },
