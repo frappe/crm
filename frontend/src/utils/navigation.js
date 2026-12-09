@@ -231,7 +231,7 @@ function savedViewLinks(views) {
     .map((view) => ({
       label: view.label,
       icon: savedViewIcon(view.route_name, view.icon),
-      key: view.name,
+      key: String(view.name),
       to: viewRoute(view),
     }))
 }

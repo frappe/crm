@@ -1,6 +1,7 @@
 import {
   getDoctypeIcon,
   getNavigationItems,
+  getSidebarSections,
   isNewTabClick,
   navigationItems,
   sectionIcon,
@@ -70,5 +71,22 @@ describe('isNewTabClick', () => {
     expect(isNewTabClick({ metaKey: true })).toBe(true)
     expect(isNewTabClick({ ctrlKey: true })).toBe(true)
     expect(isNewTabClick({ button: 1 })).toBe(true)
+  })
+})
+
+describe('getSidebarSections', () => {
+  it('keys a saved view as a string, as the route holds it in ?view=', () => {
+    const items = [
+      { type: 'View Section', key: 'public_views', label: 'Public Views' },
+    ]
+    const views = {
+      getView: () => null,
+      getPublicViews: () => [
+        { name: 12, label: 'Hot leads', route_name: 'Leads', type: 'list' },
+      ],
+      getPinnedViews: () => [],
+    }
+    const [section] = getSidebarSections(items, views)
+    expect(section.views[0].key).toBe('12')
   })
 })
