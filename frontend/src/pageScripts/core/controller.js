@@ -11,9 +11,9 @@ const BUG_ERRORS = [TypeError, ReferenceError, SyntaxError, RangeError]
  * a child controller per table runs column changes and row adds and removes.
  * `childClasses` maps a Table fieldname to its child doctype's class name.
  * A handler that throws is reported; only a deliberate throw in `beforeSave`
- * (not a bug error) throws on, to stop the save. A field's `onChange` stops
- * its change by returning false, or by a deliberate throw, which `onStopped`
- * shows. Each controller carries `scriptName`.
+ * (not a bug error) throws on, to stop the save. A field's or a column's
+ * `onChange` stops its change by returning false, or by a deliberate throw,
+ * which `onStopped` shows. Each controller carries `scriptName`.
  */
 export function buildControllers(definition, options) {
   const { className, childClasses = {}, report, scriptName } = options
@@ -33,14 +33,7 @@ export function buildControllers(definition, options) {
     if (!isPlainObject(item)) continue
     const [table, column] = name.split('.')
     if (column) {
-      addColumnHandler(
-        getChild(children, table),
-        table,
-        column,
-        item,
-        options,
-        run,
-      )
+      addColumnHandler(getChild(children, table), table, column, item, options)
     } else {
       addFieldHandlers(parent, name, item, options, run)
       if (item.onRowAdd || item.onRowRemove) {
@@ -69,38 +62,44 @@ function addFieldHandlers(parent, name, item, options, run) {
   const { onChange, onClick } = item
   if (!onChange && !onClick) return
   parent[name] = async function () {
-    if (onClick) await run(onClick, `fields.${name}.onClick`, [options.page])
-    if (onChange) await runOnChange(onChange, name, this, options)
+    const { page } = options
+    if (onClick) await run(onClick, `fields.${name}.onClick`, [page])
+    if (!onChange) return
+    const { value, oldValue } = this
+    await runOnChange(onChange, `fields.${name}`, [page, value, oldValue], {
+      ...options,
+      undo: () => (page.doc[name] = oldValue),
+    })
   }
 }
 
 // a stopped change puts the old value back, so the record is not saved with it
-async function runOnChange(onChange, name, { value, oldValue }, options) {
-  const { page, report, onStopped } = options
+async function runOnChange(onChange, path, args, { report, onStopped, undo }) {
   try {
-    if ((await onChange(page, value, oldValue)) !== false) return
+    if ((await onChange(...args)) !== false) return
   } catch (error) {
     if (isBugError(error)) {
-      reportFailure(report, `fields.${name}.onChange`, error)
+      reportFailure(report, `${path}.onChange`, error)
       return
     }
     onStopped?.(error)
   }
-  page.doc[name] = oldValue
+  undo()
 }
 
-function addColumnHandler(child, table, column, item, { page }, run) {
+function addColumnHandler(child, table, column, item, options) {
   if (!child || !item.onChange) return
   child[column] = async function () {
+    const { page } = options
     const row = (page.doc?.[table] || []).find(
       (r) => r.idx === this.currentRowIdx,
     )
-    await run(item.onChange, `fields.${table}.${column}.onChange`, [
-      page,
-      row,
-      this.value,
-      this.oldValue,
-    ])
+    const { value, oldValue } = this
+    const args = [page, row, value, oldValue]
+    await runOnChange(item.onChange, `fields.${table}.${column}`, args, {
+      ...options,
+      undo: () => row && (row[column] = oldValue),
+    })
   }
 }
 
