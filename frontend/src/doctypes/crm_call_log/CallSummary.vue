@@ -53,7 +53,7 @@
     </div>
 
     <!-- a list row's data draws the people first; the rest waits for the call -->
-    <CallSummarySkeleton v-if="isPartial" :doc="doc" part="rows" />
+    <RecordBodySkeleton v-if="isPartial" :doc="doc" part="rows" />
     <div v-else class="flex flex-col gap-2">
       <RecordingPlayer
         v-if="log.recording_url_path"
@@ -112,7 +112,7 @@
   <div v-else-if="failed" class="py-6 text-center text-base text-ink-gray-5">
     {{ __('The call could not be loaded.') }}
   </div>
-  <CallSummarySkeleton v-else :doc="doc" />
+  <RecordBodySkeleton v-else :doc="doc" />
 </template>
 
 <script setup>
@@ -129,7 +129,7 @@ import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCallActions } from './callActions'
 import { getCallCommands } from './callCommands'
-import CallSummarySkeleton from './CallSummarySkeleton.vue'
+import RecordBodySkeleton from './RecordBodySkeleton.vue'
 import RecordingPlayer from './RecordingPlayer.vue'
 
 const props = defineProps({

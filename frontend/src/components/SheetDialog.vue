@@ -21,10 +21,10 @@
         <p v-if="subtitle" class="text-center text-p-sm text-ink-gray-5">
           {{ subtitle }}
         </p>
-        <!-- a title still on its way, such as a record body's -->
+        <!-- a title still on its way, such as a record body's, at the lines' heights -->
         <template v-if="!title">
-          <Skeleton class="my-1 h-5 w-40 rounded" />
-          <Skeleton class="my-0.5 h-3 w-48 rounded" />
+          <Skeleton class="my-[3.5px] h-5 w-40 rounded" />
+          <Skeleton class="my-1 h-3 w-48 rounded" />
         </template>
       </div>
       <div class="flex items-center justify-end gap-2">

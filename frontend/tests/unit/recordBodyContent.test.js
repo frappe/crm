@@ -1,6 +1,13 @@
 // What a record dialog draws (getDialogContent) and the full page's Overview tab
 // (getOverviewTab), for a record script's body.
-import { getDialogContent, getOverviewTab } from '@/utils/recordBody'
+import {
+  expectsPhoneMain,
+  getDialogContent,
+  getOverviewTab,
+  notePhoneMain,
+} from '@/utils/recordBody'
+import { getRecordBodySkeleton } from '@/doctypes/recordSkeletons'
+import CallSkeleton from '@/doctypes/crm_call_log/RecordBodySkeleton.vue'
 import { getSummaryRowCount } from '@/doctypes/crm_call_log/callColumns'
 
 const body = { component: {} }
@@ -26,6 +33,22 @@ describe('getDialogContent', () => {
     expect(
       getDialogContent({ ...saved, fileBody: body, scriptsLoaded: true }),
     ).toBe('form')
+  })
+})
+
+describe("a dialog's first skeleton", () => {
+  it("is the doctype folder's own, before record.js loads", () => {
+    expect(getRecordBodySkeleton('CRM Call Log')).toBe(CallSkeleton)
+    expect(getRecordBodySkeleton('CRM Task')).toBeNull()
+    expect(getRecordBodySkeleton('')).toBeNull()
+  })
+
+  it("keeps a phone sheet's main button place as the last body had it", () => {
+    expect(expectsPhoneMain('Test Doctype')).toBe(true)
+    notePhoneMain('Test Doctype', null)
+    expect(expectsPhoneMain('Test Doctype')).toBe(false)
+    notePhoneMain('Test Doctype', { label: 'Call back' })
+    expect(expectsPhoneMain('Test Doctype')).toBe(true)
   })
 })
 

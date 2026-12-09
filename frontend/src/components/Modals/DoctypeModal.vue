@@ -50,6 +50,11 @@
         :iconLeft="bodyButtons.phoneMain.icon"
         @click="bodyButtons.phoneMain.onClick"
       />
+      <!-- the main button's place, while the body or its data is on its way -->
+      <Skeleton
+        v-else-if="isBodyLoading && expectsPhoneMain(doctype)"
+        class="h-10 rounded-5"
+      />
       <span v-else class="hidden" />
     </template>
   </FormSheet>
@@ -77,7 +82,7 @@
               <!-- a body names its heading, and the line under it, once it draws -->
               <Skeleton v-else class="my-1 h-5 w-40 rounded" />
             </Dialog.Title>
-            <Skeleton v-if="!heading" class="my-1 h-3.5 w-52 rounded" />
+            <Skeleton v-if="!heading" class="my-[3.5px] h-3.5 w-52 rounded" />
             <p v-if="subtitle" class="text-p-base text-ink-gray-5">
               {{ subtitle }}
             </p>
@@ -177,6 +182,7 @@ import { setupCustomizations } from '@/utils'
 import { confirmDiscard } from '@/utils/dialogs'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { isDialogRecord } from '@/doctypes/views'
+import { getRecordBodySkeleton } from '@/doctypes/recordSkeletons'
 import {
   announceRecordDialogWrite,
   getOpenedRecord,
@@ -185,9 +191,11 @@ import RecordBodySkeleton from '@/components/GenericRecord/RecordBodySkeleton.vu
 import { getRecordFileBody } from '@/data/script'
 import { useRecordBodyData } from '@/data/recordBodyData'
 import {
+  expectsPhoneMain,
   getBodyButtons,
   getDialogContent,
   getRecordBodyProps,
+  notePhoneMain,
 } from '@/utils/recordBody'
 import {
   Dialog,
@@ -287,9 +295,7 @@ const content = computed(() =>
   }),
 )
 const showBody = computed(() => content.value === 'body')
-const bodySkeleton = computed(
-  () => fileBody.value?.skeleton || RecordBodySkeleton,
-)
+const bodySkeleton = getRecordBodySkeleton(props.doctype) || RecordBodySkeleton
 const bodyHeader = shallowRef({})
 // where the body's buttons draw: in the header on a computer, the footer and ⋯ on a phone
 const bodyButtons = computed(() =>
@@ -302,6 +308,23 @@ const bodyData = useRecordBodyData(
   props.doctype,
   props.docname,
   () => body.value || fileBody.value,
+)
+// a body may set its main button only once its data is in
+const isBodyLoading = computed(
+  () =>
+    content.value === 'skeleton' ||
+    (showBody.value &&
+      Boolean(body.value.data) &&
+      !bodyData.failed.value &&
+      (!bodyData.data.value || bodyData.isPartial.value)),
+)
+// once the body is in, the next sheet knows whether to keep the place
+watch(
+  () =>
+    showBody.value && isPhone.value && !isBodyLoading.value
+      ? Boolean(bodyButtons.value.phoneMain)
+      : null,
+  (main) => main === null || notePhoneMain(props.doctype, main),
 )
 const bodyProps = computed(() =>
   getRecordBodyProps(body.value, {

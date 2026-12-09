@@ -1,12 +1,13 @@
 export const OVERVIEW_TAB = 'overview'
 
 /**
- * The props of a record script's `body: { component, skeleton, data, props }`:
+ * The props of a record script's `body: { component, data, props }`:
  * its own props, then the record (`doctype`, `name`, `doc`), its `data`
  * (useRecordBodyData: `data`, `isPartial`, `failed`, `reload()`), `edit()` to
  * show the fields and `setHeader(header)` to set the header (getBodyButtons).
  * The dialog draws the body in place of its form; the full page in its
- * Overview tab. `skeleton` draws while the body is on its way (getDialogContent).
+ * Overview tab. While the body is on its way (getDialogContent) the dialog
+ * draws the doctype folder's RecordBodySkeleton.vue (doctypes/recordSkeletons).
  */
 export function getRecordBodyProps(
   body,
@@ -51,6 +52,19 @@ export function getBodyButtons(header = {}, isPhone = false) {
     phoneMain,
     menu: [...menu, ...buttons.filter((button) => button !== phoneMain)],
   }
+}
+
+// whether a doctype's last body had a main button: a phone sheet keeps its
+// place while the next one loads, so the footer does not grow when it draws
+const phoneMainShown = new Map()
+
+/** Whether a phone sheet's skeleton keeps a place for the body's main button. */
+export function expectsPhoneMain(doctype) {
+  return phoneMainShown.get(doctype) ?? true
+}
+
+export function notePhoneMain(doctype, shown) {
+  phoneMainShown.set(doctype, Boolean(shown))
 }
 
 /**
