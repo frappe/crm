@@ -386,6 +386,8 @@ function confirmDelete() {
     title: __('Delete this {0}?', [noun.value]),
     message: __('This cannot be undone.'),
     size: 'sm',
+    // the delete closes the dialog by Back; an entry of the sheet's own would take that Back
+    closeOnBack: false,
     actions: [
       { label: __('Cancel'), onClick: ({ close }) => close() },
       {

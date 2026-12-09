@@ -77,6 +77,38 @@ export async function deleteDocument(doctype, docname) {
   }
   expireDeletionMarker(doctype, docname)
   removeCachedRows(doctype, docname)
+  const resource = documentsCache[doctype]?.[docname]
+  if (resource) resource.deleted = true
+}
+
+/**
+ * A deleted record is never fetched again. Frappe's doc_update for the delete
+ * would refetch it, fail, and empty its doc under the page or dialog still
+ * showing it, whose record script then reads a null doc.
+ */
+function skipFetchOnceDeleted(resource, doctype, docname) {
+  // a resource with no get (a test's stand-in) never fetches
+  if (!resource.get || resource.get.skipsDeleted) return
+  const fetch = resource.get.fetch
+  resource.get.fetch = (...args) =>
+    resource.deleted || isDocumentDeleted(doctype, docname)
+      ? Promise.resolve(resource.doc)
+      : fetch.apply(resource.get, args)
+  resource.get.skipsDeleted = true
+}
+
+// a record opened again after its delete, as one made again with its name, starts afresh
+function forgetDocument(doctype, docname) {
+  // frappe-ui keeps the resource and refetches it as it is made again
+  documentsCache[doctype][docname].deleted = false
+  for (const cache of [
+    documentsCache,
+    controllersCache,
+    assigneesCache,
+    permissionsCache,
+  ]) {
+    delete cache[doctype]?.[docname]
+  }
 }
 
 /**
@@ -105,6 +137,8 @@ export function useDocument(
 
   const vm = getCurrentInstance()?.proxy
   documentsCache[doctype] = documentsCache[doctype] || {}
+  if (docname && documentsCache[doctype][docname]?.deleted)
+    forgetDocument(doctype, docname)
 
   const error = ref('')
 
@@ -175,6 +209,7 @@ export function useDocument(
         vm,
       )
       keepCachedDocClean(documentsCache[doctype][docname])
+      skipFetchOnceDeleted(documentsCache[doctype][docname], doctype, docname)
       if (!documentsCache[doctype][docname].fieldHtmlMap) {
         documentsCache[doctype][docname].fieldHtmlMap = {}
       }
