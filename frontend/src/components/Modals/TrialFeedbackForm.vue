@@ -3,7 +3,7 @@
     <section
       class="feedback-form col-start-1 row-start-1 px-4 pb-6 pt-5 sm:px-6"
       :class="{ 'is-leaving': sent }"
-      :inert="sent"
+      :inert="sent || sending"
       :aria-hidden="sent"
     >
       <header class="mb-5 flex items-start justify-between gap-2">
@@ -93,7 +93,7 @@
     </section>
 
     <section
-      v-if="sent"
+      v-if="submitted"
       class="feedback-done col-start-1 row-start-1 flex flex-col items-center justify-center gap-5 px-6 py-8 text-center"
       role="status"
       @mouseenter="paused = true"
@@ -123,7 +123,7 @@
         </h3>
         <p class="text-p-base text-ink-gray-6">
           {{
-            contact
+            submitted.contact_requested
               ? __('Someone from Frappe will reach out about plans.')
               : __('The CRM team reads every note.')
           }}
@@ -131,11 +131,11 @@
       </div>
 
       <div
-        v-if="picked.length"
+        v-if="submitted.reasons.length"
         class="flex max-w-sm flex-wrap justify-center gap-1.5"
       >
         <Badge
-          v-for="(reason, i) in picked"
+          v-for="(reason, i) in submitted.reasons"
           :key="reason"
           class="rise"
           :style="{ '--d': i + 1 }"
@@ -147,7 +147,7 @@
 
       <Button
         class="rise"
-        :style="{ '--d': picked.length + 1 }"
+        :style="{ '--d': submitted.reasons.length + 1 }"
         :label="__('Done')"
         @click="emit('close')"
       />
@@ -194,7 +194,8 @@ const picked = ref([])
 const note = ref('')
 const contact = ref(false)
 const sending = ref(false)
-const sent = ref(false)
+const submitted = ref(null)
+const sent = computed(() => !!submitted.value)
 const paused = ref(false)
 const root = ref(null)
 
@@ -212,7 +213,7 @@ useEventListener(window, 'keydown', onKey)
 
 // Mod+Enter sends; 1 to 5 toggle a reason, except while typing
 function onKey(event) {
-  if (sent.value) return
+  if (sent.value || sending.value) return
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
     event.preventDefault()
     return send()
@@ -226,13 +227,14 @@ function onKey(event) {
 
 async function send() {
   if (!canSend.value || sent.value || sending.value) return
+  const feedback = {
+    reasons: [...picked.value],
+    note: note.value.trim(),
+    contact_requested: contact.value,
+  }
   sending.value = true
   try {
-    await props.submit({
-      reasons: picked.value,
-      note: note.value.trim(),
-      contact_requested: contact.value,
-    })
+    await props.submit(feedback)
   } catch (error) {
     toast.error(
       error?.messages?.[0] ||
@@ -243,7 +245,7 @@ async function send() {
     sending.value = false
   }
   const from = root.value.offsetHeight
-  sent.value = true
+  submitted.value = feedback
   await nextTick()
   morphHeight(from)
 }
