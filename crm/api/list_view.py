@@ -29,7 +29,7 @@ def get_list_view(
 	order_by: str | None = None,
 	page_length: int = 20,
 	view_name: str | int | None = None,
-	view_type: Literal["list", "group_by"] | None = None,
+	view_type: Literal["list", "group_by", "cards"] | None = None,
 	group_by_field: str | None = None,
 	columns: list[dict] | None = None,
 	fields: list[str] | None = None,
@@ -43,9 +43,10 @@ def get_list_view(
 	has a width to it, such as {"status": "7rem"}, the width a column's reset brings back.
 	total is the number of matching records, at most count_limit when it is set, and
 	total_capped is True when the count stopped at count_limit and more records may match.
-	link_titles maps "<linked doctype>::<name>" to the title of each Link value shown, and
-	permissions maps create, write, delete, submit, cancel, export and import to whether the
-	user may.
+	link_titles maps "<linked doctype>::<name>" to the title of each Link and Dynamic Link value
+	shown, and permissions maps create, write, delete, submit, cancel, export and import to
+	whether the user may. A cards view has no columns: its records have name and fields, and
+	the answer leaves out columns and default_column_widths.
 
 	Arguments left out come from the saved view, then the user's standard view,
 	then the doctype's defaults. Send filters, columns or fields with POST.
@@ -54,7 +55,8 @@ def get_list_view(
 	order_by: the sort, such as "modified desc".
 	page_length: the number of records to return.
 	view_name: a saved CRM View Settings to use.
-	view_type: "list", or "group_by" to group the records by group_by_field.
+	view_type: "list", "group_by" to group the records by group_by_field, or "cards" for
+		records with only name and fields.
 	group_by_field: the field to group by; defaults to a Select field.
 	columns: the columns to show, each a dict with key, label, type and width.
 	fields: extra fields to fetch for each record.
@@ -65,7 +67,7 @@ def get_list_view(
 	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
 	view_type = view_type or view.type or "list"
-	if view_type not in ("list", "group_by"):
+	if view_type not in ("list", "group_by", "cards"):
 		frappe.throw(_("Use get_kanban_view for a kanban view"))
 
 	defaults = MetaListDefaults(frappe.get_meta(doctype))
@@ -86,10 +88,17 @@ def get_list_view(
 		group_by_field,
 	).run(copy.deepcopy(columns) or view.columns, view.rows, fields)
 	total, total_capped = query.get_total(count_limit)
+	columns = (
+		{}
+		if view_type == "cards"
+		else {
+			"columns": [{key: column.get(key) for key in LEAN_COLUMN_KEYS} for column in query.columns],
+			"default_column_widths": get_default_column_widths(doctype),
+		}
+	)
 	return {
 		"records": query.records,
-		"columns": [{key: column.get(key) for key in LEAN_COLUMN_KEYS} for column in query.columns],
-		"default_column_widths": get_default_column_widths(doctype),
+		**columns,
 		"total": total,
 		"total_capped": total_capped,
 		"link_titles": get_link_titles(doctype, query.records),

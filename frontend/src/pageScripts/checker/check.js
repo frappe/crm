@@ -9,7 +9,12 @@ import {
 } from './values'
 import { PageSchema } from '../core/schema'
 import { validateDefinition } from '../core/validate'
-import { getDoctypeViews, isDialogRecord } from '../../doctypes/views'
+import {
+  getDoctypeViews,
+  getViewsProblems,
+  isDialogRecord,
+} from '../../doctypes/views'
+import { checkCardKeys } from '../cardRules'
 
 // the runtime's own compile step (compilePageScript in ../core/source.js)
 const EXPORT_DEFAULT = /^[ \t]*export\s+default\b/m
@@ -23,7 +28,8 @@ const RESULT = '__pageScript__'
  * has `rowFields`, the fields every row loads, and `fetchSources`, the other
  * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
  * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
- * the doctype's views.json, {} without one.
+ * the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+ * A Cards request also has `fieldTypes`, each row field's type.
  */
 async function main() {
   const request = JSON.parse(await readStdin())
@@ -32,7 +38,10 @@ async function main() {
 
 function answer(request) {
   if (request.mode === 'outline') return request.sources.map(outlineOldScript)
-  if (request.mode === 'views') return getDoctypeViews(request.doctype)
+  if (request.mode === 'views') {
+    const views = getDoctypeViews(request.doctype)
+    return { ...views, problems: getViewsProblems(views) }
+  }
   return checkScript(request)
 }
 
@@ -102,6 +111,8 @@ function checkScript(request) {
   checkAppOnly(value, schema, reportAtPath)
   checkDialogKeys(value, request, reportAtPath)
   checkOptionMaps(value, request.selectOptions, reportAtPath)
+  if (request.view === 'Cards')
+    checkCardKeys(value, request.fieldTypes, reportAtPath)
   const access = new AccessChecker({
     schema,
     doctype: request.doctype,
@@ -155,7 +166,19 @@ function getRowFields(request, value) {
   })
   const fetches = [getFetch(value), ...others]
   if (fetches.includes(null)) return null
-  return [...request.rowFields, ...fetches.flat()]
+  const cardFields = request.view === 'Cards' ? getCardFieldnames(value) : []
+  return [...request.rowFields, ...cardFields, ...fetches.flat()]
+}
+
+// the fields a card loads because cards.js names them
+function getCardFieldnames(definition) {
+  const { title, subtitle, body, footer } = definition || {}
+  return [
+    title,
+    subtitle,
+    body,
+    ...(Array.isArray(footer) ? footer : []),
+  ].filter((name) => typeof name === 'string')
 }
 
 function getFetch(definition) {

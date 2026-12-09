@@ -36,8 +36,13 @@ const V16_HELPERS = new Set([
 const fileScriptModules = import.meta.glob('../doctypes/*/*.{js,ts}')
 const fileScriptCache = shallowReactive({})
 // the bundled file each script view runs, as desk v2 names them
-const FILE_NAMES = { Form: 'record', List: 'list', Kanban: 'kanban' }
-// the views a CRM Form Script row can name
+const FILE_NAMES = {
+  Form: 'record',
+  List: 'list',
+  Kanban: 'kanban',
+  Cards: 'cards',
+}
+// the views a CRM Form Script row can name; a Cards script is CRM's own cards.js only
 const ROW_VIEWS = ['Form', 'List', 'Kanban']
 
 const fileScriptLoads = {}
@@ -83,7 +88,7 @@ export function getRecordFileBody(doctype) {
   return (isPageScriptModule(module) && module.default.body) || null
 }
 
-/** The bundled `<dt_slug>/record`, `list` or `kanban` file of a doctype, `.js` or `.ts`. */
+/** The bundled `<dt_slug>/record`, `list`, `kanban` or `cards` file of a doctype, `.js` or `.ts`. */
 export function getFileScriptLoader(modules, doctype, view) {
   const slug = doctype.toLowerCase().replaceAll(' ', '_')
   const base = `../doctypes/${slug}/${FILE_NAMES[view]}`

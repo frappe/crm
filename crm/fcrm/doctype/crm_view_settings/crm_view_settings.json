@@ -131,7 +131,7 @@
    "fieldname": "type",
    "fieldtype": "Select",
    "label": "Type",
-   "options": "list\ngroup_by\nkanban"
+   "options": "list\ngroup_by\nkanban\ncards"
   },
   {
    "fieldname": "group_by_tab",
@@ -196,7 +196,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-02-23 12:29:29.007129",
+ "modified": "2026-12-09 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM View Settings",

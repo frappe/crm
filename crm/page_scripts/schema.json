@@ -239,6 +239,55 @@
 			},
 			"handlers": {},
 			"page": { "reads": [], "commands": [] }
+		},
+		"Cards": {
+			"keys": {
+				"title": {
+					"shape": "value",
+					"type": "string",
+					"function": false,
+					"fieldname": true,
+					"pages": { "generic": {} },
+					"note": "The field of a card's first line. Default: the title field, else the name."
+				},
+				"subtitle": {
+					"shape": "value",
+					"type": "string",
+					"function": false,
+					"fieldname": true,
+					"pages": { "generic": {} },
+					"note": "The field of the line under the title, left out when empty. A Link or Dynamic Link shows the linked record's title with its doctype's icon, as a link to it."
+				},
+				"body": {
+					"shape": "value",
+					"type": "string",
+					"function": false,
+					"fieldname": true,
+					"pages": { "generic": {} },
+					"note": "A Text Editor, Text, Small Text or Long Text field, shown as plain lines: list bullets and numbers stay, bold and headings do not."
+				},
+				"bodyLines": {
+					"shape": "value",
+					"type": "number",
+					"function": false,
+					"pages": { "generic": {} },
+					"note": "The body's lines before an ellipsis, 1 to 6. Default 3."
+				},
+				"footer": {
+					"shape": "list",
+					"fieldnames": true,
+					"pages": { "generic": {} },
+					"note": "Up to 2 fields on the card's bottom line, left and right, drawn as the list draws them: a user as avatar and name, a date as time ago with the exact time on hover."
+				},
+				"columns": {
+					"shape": "items",
+					"kind": "column",
+					"pages": { "generic": { "dynamic": { "source": "meta" } } },
+					"note": "Keyed by fieldname: how the title, subtitle or a footer field draws."
+				}
+			},
+			"handlers": {},
+			"page": { "reads": [], "commands": [] }
 		}
 	},
 	"kinds": {

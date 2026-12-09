@@ -19,6 +19,11 @@ const VIEW_STORES = {
     names: [],
     values: ['counts', 'cardActions'],
   },
+  Cards: {
+    lists: ['columns'],
+    names: [],
+    values: ['title', 'subtitle', 'body', 'bodyLines', 'footer'],
+  },
 }
 const mergers = new WeakMap()
 

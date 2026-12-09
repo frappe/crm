@@ -19,7 +19,7 @@
         :tooltip="__('Show all records')"
         @click="pageFilter.clear"
       />
-      <Dropdown v-if="viewType !== 'list'" :options="splitOptions">
+      <Dropdown v-if="isSplit" :options="splitOptions">
         <Button :label="splitLabel" iconRight="lucide-chevron-down" />
       </Dropdown>
       <Filter v-model="conditions" :doctype="doctype" currentUserOption />
@@ -39,10 +39,7 @@
           <div ref="sortControl" class="absolute inset-y-0 right-0 flex">
             <SortBy v-model="sort" :doctype="doctype" />
           </div>
-          <div
-            v-if="viewType !== 'kanban'"
-            class="absolute inset-y-0 right-0 flex"
-          >
+          <div v-if="hasColumns" class="absolute inset-y-0 right-0 flex">
             <ColumnSettings
               ref="columnSettings"
               v-model="columns"
@@ -103,6 +100,9 @@ const router = useRouter()
 const { isManager } = usersStore()
 const { doctype, conditions, sort, settings } = props.view
 const isKanban = props.viewType === 'kanban'
+// Kanban and Group by split the records by a field; a card has no columns
+const isSplit = ['kanban', 'group_by'].includes(props.viewType)
+const hasColumns = !['kanban', 'cards'].includes(props.viewType)
 const { setSettings: setKanbanSettings } = useGenericKanbanActions(props.view)
 
 // columns CRM draws itself, offered beside the meta fields
@@ -216,16 +216,17 @@ const besideRow = (name, label, icon) => ({
   },
 })
 
-const viewOptions = computed(() => [
-  besideRow('sort', __('Sort'), 'lucide-arrow-up-down'),
-  isKanban
-    ? {
-        label: __('Kanban settings'),
-        icon: 'lucide-settings-2',
-        onClick: () => openControl('kanban'),
-      }
-    : besideRow('columns', __('Columns'), 'lucide-columns-3'),
-])
+const viewOptions = computed(() =>
+  [
+    besideRow('sort', __('Sort'), 'lucide-arrow-up-down'),
+    isKanban && {
+      label: __('Kanban settings'),
+      icon: 'lucide-settings-2',
+      onClick: () => openControl('kanban'),
+    },
+    hasColumns && besideRow('columns', __('Columns'), 'lucide-columns-3'),
+  ].filter(Boolean),
+)
 
 const customizeOptions = computed(() =>
   isManager()

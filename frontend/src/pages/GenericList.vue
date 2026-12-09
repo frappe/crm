@@ -78,6 +78,8 @@
       :rowTitle="script.rowTitle"
       :scriptBulkActions="script.bulkActions"
       :cardMenu="hasCardMenu"
+      :cardLayout="cardLayout"
+      :cardColumns="cards.columns"
       @create="create"
       @export="openExport"
     />
@@ -123,6 +125,47 @@
         :importDoctype="permissions.import ? doctype : ''"
         :onCreate="permissions.create ? () => create() : null"
       />
+      <GenericCardsView
+        v-else-if="viewType === 'cards'"
+        ref="listView"
+        :doctype="doctype"
+        :rows="records"
+        :layout="cardLayout"
+        :list="view.listModel"
+        :loading="view.loading.value || (!isLoaded && !view.error.value)"
+        :cellOptions="cellOptions"
+        :scriptColumns="cards.columns"
+        :rowActions="script.rowActions"
+        :scriptBulkActions="script.bulkActions"
+        :pageSize="view.pageSize.value"
+        :totalCount="totalCount"
+        :totalCapped="isTotalCapped"
+        @loadMore="view.loadMore"
+        @pageSize="view.setPageSize"
+        @count="countAll"
+        @selectionsChanged="(selections) => (selectionCount = selections.size)"
+        @export="openExport"
+      >
+        <template #empty>
+          <div class="h-64">
+            <EmptyState
+              :name="doctype"
+              icon="funnel-x"
+              top="2.5rem"
+              :title="__('No matching records')"
+              :description="__('Change or clear the filters to see more.')"
+            >
+              <template #actions>
+                <Button
+                  :label="__('Clear filters')"
+                  iconLeft="lucide-x"
+                  @click="clearFilters"
+                />
+              </template>
+            </EmptyState>
+          </div>
+        </template>
+      </GenericCardsView>
       <GenericListView
         v-else
         ref="listView"
@@ -229,6 +272,7 @@
 <script setup>
 import CustomActions from '@/components/CustomActions.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
+import GenericCardsView from '@/components/Cards/GenericCardsView.vue'
 import GenericKanbanView from '@/components/Kanban/GenericKanbanView.vue'
 import SplitFieldPicker from '@/components/Kanban/SplitFieldPicker.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
@@ -255,8 +299,9 @@ import { useEnrichmentReload } from '@/composables/enrichmentReload'
 import { isDialogRecord } from '@/doctypes/views'
 import { onRecordDialogWrite } from '@/utils/recordDialog'
 import { onListCreateRequest } from '@/composables/listCreateRequest'
-import { useListCreate, useListScript } from '@/data/listScript'
+import { useCardsScript, useListCreate, useListScript } from '@/data/listScript'
 import { preloadRecordScript } from '@/data/script'
+import { getQuickEntryLayout } from '@/data/quickEntryLayout'
 import { getHeaderItems } from '@/data/scriptSettings'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
 import { isPhone } from '@/composables/phone'
@@ -269,6 +314,7 @@ import {
   getDoctypeNoun,
   getDoctypeRoute,
 } from '@/utils/doctypeRoutes'
+import { getCardFields, getCardLayout } from '@/utils/cards'
 import {
   getAllowedViews,
   getEmptyState,
@@ -332,15 +378,27 @@ const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
   viewType,
   viewName,
   view,
-  allowedViews: computed(() => getAllowedViews(fields.value)),
+  allowedViews: computed(() => getAllowedViews(fields.value, doctype)),
 })
 
 const listView = ref(null)
 // the doctype's list controllers: header, columns, rowActions, bulkActions,
 // create, switches, emptyState and fetch
 const script = doctype ? useListScript(doctype, view.listModel) : {}
+// a Cards view's cards.js: what a card shows, and so the fields its rows load
+const cards =
+  doctype && viewType === 'cards' ? useCardsScript(doctype, view.listModel) : {}
+const cardLayout = computed(() => getCardLayout(cards, doctypeMeta.value))
 switches.use(script)
-watchEffect(() => (fetchFields.value = script.fetch || []))
+watchEffect(
+  () =>
+    (fetchFields.value = [
+      ...(script.fetch || []),
+      ...(viewType === 'cards'
+        ? getCardFields(cardLayout.value, doctypeMeta.value)
+        : []),
+    ]),
+)
 const phoneList = ref(null)
 // a list page script's page.selection
 script.selection = computed(
@@ -365,7 +423,7 @@ watch(
   ([value, ready]) => {
     if (!value || !ready || started) return
     started = true
-    view.init(script.ready)
+    view.init(Promise.all([script.ready, cards.ready]))
   },
   { immediate: true },
 )
@@ -531,9 +589,12 @@ useEnrichmentReload(doctype, () => view.load())
 onRecordDialogWrite(doctype, () => view.load())
 // a card that opens a dialog, not a page, has the dialog's actions in its ⋯
 const hasCardMenu = isDialogRecord(doctype)
-// a dialog record's record.js (and its body) loads with the list, so a click
-// opens the body at once, never the form first
-if (hasCardMenu) preloadRecordScript(doctype)
+// a dialog record's record.js (and its body) and its Quick Entry layout load
+// with the list, so a click opens the body or the form at once, in its shape
+if (hasCardMenu) {
+  preloadRecordScript(doctype)
+  getQuickEntryLayout(doctype)
+}
 
 // the palette's "Create lead" opens this page, then its create
 onListCreateRequest(doctype, () => create())
@@ -640,6 +701,7 @@ function getPaletteSplit() {
 // a phone draws no toolbar
 function getPaletteControls() {
   if (!controls.value || customizingQuickFilter.value) return []
+  if (viewType === 'cards') return []
   return viewType === 'kanban'
     ? [['kanban', 'Kanban settings', 'settings-2']]
     : [['columns', 'Edit columns', 'columns-3']]

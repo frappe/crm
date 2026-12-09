@@ -5600,8 +5600,9 @@ function validateObject(context, key, value) {
 }
 function validateValue(context, key, value) {
 	const spec = context.schema.getKey(key);
-	if (context.isUnknown(value) || hasType(spec, value)) return;
-	problem(context, key, "wrong_type", `'${key}' must be ${describeType(spec)}`);
+	if (context.isUnknown(value)) return;
+	if (!hasType(spec, value)) problem(context, key, "wrong_type", `'${key}' must be ${describeType(spec)}`);
+	else if (spec.fieldname && typeof value === "string") validateFieldnames(context, key, [value]);
 }
 function validateItems(context, path, kindName, items) {
 	if (context.isUnknown(items)) return;
@@ -5987,11 +5988,28 @@ var PageSchema = class {
 		return Object.keys(lists).filter((list) => lists[list].includes(this.page));
 	}
 };
-var VIEWS = Object.fromEntries(Object.entries(/* @__PURE__ */ Object.assign({
+var files = /* #__PURE__ */ Object.assign({
 	"./crm_call_log/views.json": { record: "dialog" },
 	"./crm_task/views.json": { record: "dialog" },
-	"./fcrm_note/views.json": { record: "dialog" }
-})).map(([path, views]) => [path.split("/")[1], views]));
+	"./fcrm_note/views.json": {
+		record: "dialog",
+		views: ["list", "cards"],
+		default_view: "cards"
+	}
+});
+/** The list page's view types. Cards shows only where a views.json lists it. */
+var VIEW_TYPES = [
+	"list",
+	"kanban",
+	"group_by",
+	"cards"
+];
+var DEFAULT_VIEWS = [
+	"list",
+	"group_by",
+	"kanban"
+];
+var VIEWS = Object.fromEntries(Object.entries(files).map(([path, views]) => [path.split("/")[1], views]));
 /** How `doctype`'s pages show, from its views.json; {} without one. */
 function getDoctypeViews(doctype) {
 	const folder = (doctype || "").toLowerCase().replaceAll(" ", "_");
@@ -6000,6 +6018,66 @@ function getDoctypeViews(doctype) {
 /** Whether `doctype`'s record opens in a dialog over the page. */
 function isDialogRecord(doctype) {
 	return getDoctypeViews(doctype).record === "dialog";
+}
+/**
+* What a views.json gets wrong, as checker problems: a view type CRM does not
+* know, or a `default_view` that is not in its `views`.
+*/
+function getViewsProblems(views = {}) {
+	const problems = [];
+	const report = (path, message) => problems.push({
+		path,
+		code: "unknown_item",
+		message,
+		level: "error"
+	});
+	const listed = views.views || DEFAULT_VIEWS;
+	if (views.views !== void 0 && !Array.isArray(views.views)) {
+		report("views", "\"views\" must be a list of view types");
+		return problems;
+	}
+	for (const type of listed.filter((type) => !VIEW_TYPES.includes(type))) report("views", `Unknown view type "${type}": ${VIEW_TYPES.join(", ")}`);
+	const defaultView = views.default_view;
+	if (defaultView !== void 0 && !listed.includes(defaultView)) report("default_view", `"${defaultView}" is not in views: ${listed.join(", ")}`);
+	return problems;
+}
+/** The field types a card's `body` may be. */
+var CARD_BODY_TYPES = [
+	"Text Editor",
+	"Text",
+	"Small Text",
+	"Long Text"
+];
+var BODY_LINES = {
+	min: 1,
+	max: 6,
+	default: 3
+};
+/**
+* Report a cards.js `body` that is not a text field, `bodyLines` outside 1 to
+* 6, and a `footer` of more than 2 fields. `fieldTypes` maps each field the
+* rows may load to its type.
+*/
+function checkCardKeys(value, fieldTypes = {}, report) {
+	const type = fieldTypes[value?.body];
+	if (type && !CARD_BODY_TYPES.includes(type)) report({
+		path: "body",
+		code: "wrong_type",
+		message: `body must be a ${CARD_BODY_TYPES.join(", ")} field; ${value.body} is ${type}`
+	});
+	if (typeof value?.bodyLines === "number" && !isBodyLines(value.bodyLines)) report({
+		path: "bodyLines",
+		code: "wrong_type",
+		message: `bodyLines must be a whole number from ${BODY_LINES.min} to ${BODY_LINES.max}`
+	});
+	if (Array.isArray(value?.footer) && value.footer.length > 2) report({
+		path: "footer",
+		code: "wrong_shape",
+		message: `footer has at most 2 fields`
+	});
+}
+function isBodyLines(lines) {
+	return Number.isInteger(lines) && lines >= BODY_LINES.min && lines <= BODY_LINES.max;
 }
 var EXPORT_DEFAULT = /^[ \t]*export\s+default\b/m;
 var RESULT = "__pageScript__";
@@ -6011,7 +6089,8 @@ var RESULT = "__pageScript__";
 * has `rowFields`, the fields every row loads, and `fetchSources`, the other
 * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
 * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
-* the doctype's views.json, {} without one.
+* the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+* A Cards request also has `fieldTypes`, each row field's type.
 */
 async function main() {
 	const request = JSON.parse(await readStdin());
@@ -6019,7 +6098,13 @@ async function main() {
 }
 function answer(request) {
 	if (request.mode === "outline") return request.sources.map(outlineOldScript);
-	if (request.mode === "views") return getDoctypeViews(request.doctype);
+	if (request.mode === "views") {
+		const views = getDoctypeViews(request.doctype);
+		return {
+			...views,
+			problems: getViewsProblems(views)
+		};
+	}
 	return checkScript(request);
 }
 var FULL_PAGE_KEYS = ["panelSections", "tabs"];
@@ -6098,6 +6183,7 @@ function checkScript(request) {
 	checkAppOnly(value, schema, reportAtPath);
 	checkDialogKeys(value, request, reportAtPath);
 	checkOptionMaps(value, request.selectOptions, reportAtPath);
+	if (request.view === "Cards") checkCardKeys(value, request.fieldTypes, reportAtPath);
 	const access = new AccessChecker({
 		schema,
 		doctype: request.doctype,
@@ -6147,7 +6233,21 @@ function getRowFields(request, value) {
 	});
 	const fetches = [getFetch(value), ...others];
 	if (fetches.includes(null)) return null;
-	return [...request.rowFields, ...fetches.flat()];
+	const cardFields = request.view === "Cards" ? getCardFieldnames(value) : [];
+	return [
+		...request.rowFields,
+		...cardFields,
+		...fetches.flat()
+	];
+}
+function getCardFieldnames(definition) {
+	const { title, subtitle, body, footer } = definition || {};
+	return [
+		title,
+		subtitle,
+		body,
+		...Array.isArray(footer) ? footer : []
+	].filter((name) => typeof name === "string");
 }
 function getFetch(definition) {
 	const fetch = definition?.fetch;

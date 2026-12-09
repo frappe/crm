@@ -17,6 +17,9 @@ from crm.page_scripts.rows import ScriptRows
 from crm.page_scripts.rules import DIALOG_NOTE, VIEW_RULES
 from crm.page_scripts.schema import PageSchema, load_schema
 
+VIEWS_KEYS = ("record", "views", "default_view")
+DEFAULT_VIEWS = ["list", "group_by", "kanban"]
+
 
 def get_script_context(doctype: str, view: str) -> dict:
 	"""The rules, what a page script can use on this doctype's page, and the scripts the page has."""
@@ -27,17 +30,23 @@ def get_script_context(doctype: str, view: str) -> dict:
 		return {**unsupported_context(view), **scripts}
 	writer = ContextWriter(schema)
 	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
-	dialog = {"opensIn": DIALOG_NOTE} if view == "Form" and opens_in_dialog(doctype) else {}
-	return {"rules": VIEW_RULES[view], **dialog, **writer.get(), **fields, **scripts}
+	pages = get_doctype_views(doctype)
+	dialog = {"opensIn": DIALOG_NOTE} if view == "Form" and pages.get("record") == "dialog" else {}
+	views = {"views": {key: pages[key] for key in VIEWS_KEYS if key in pages}}
+	return {"rules": VIEW_RULES[view], **dialog, **views, **writer.get(), **fields, **scripts}
 
 
-def opens_in_dialog(doctype: str) -> bool:
-	"""Whether `doctype`'s record opens in a dialog: its views.json, which the checker bundle carries."""
+def get_doctype_views(doctype: str) -> dict:
+	"""`doctype`'s views.json, which the checker bundle carries: record, views and default_view.
+
+	A list page with no `views` offers list, group_by and kanban, and opens on list.
+	"""
 	try:
-		return run_checker({"mode": "views", "doctype": doctype}).get("record") == "dialog"
+		views = run_checker({"mode": "views", "doctype": doctype})
 	except CheckerUnavailable:
 		# the context still helps; check_script reports the checker itself
-		return False
+		views = {}
+	return {"views": DEFAULT_VIEWS, "default_view": "list", **views}
 
 
 def check_page_doctype(doctype: str):

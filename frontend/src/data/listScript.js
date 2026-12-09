@@ -27,6 +27,15 @@ export function useKanbanScript(doctype, list) {
   return useViewScript(doctype, 'Kanban', list)
 }
 
+/**
+ * Run a doctype's cards.js, what a card of its Cards view shows. Returns the
+ * context it sets: `title`, `subtitle`, `body`, `bodyLines`, `footer` and
+ * `columns` (utils/cards.js reads them).
+ */
+export function useCardsScript(doctype, list) {
+  return useViewScript(doctype, 'Cards', list)
+}
+
 function useViewScript(doctype, view, list) {
   const context = reactive({ list, ...getInitialSettings(view) })
   const { setupScript } = getScript(doctype, view)

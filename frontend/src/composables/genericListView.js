@@ -3,6 +3,7 @@ import { isPhone } from '@/composables/phone'
 import { trackCachedList } from '@/data/listCache'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
+import { CARDS_PAGE_SIZES } from '@/utils/cards'
 import { getBuiltInPage } from '@/utils/doctypeRoutes'
 import { getOrderBy, getSort } from '@/utils/genericList'
 import { getKanbanExtraFields } from '@/utils/kanbanCard'
@@ -75,7 +76,12 @@ export function useGenericListView({
   const settings = reactive(
     Object.fromEntries(SETTING_KEYS.map((k) => [k, null])),
   )
-  const pageSize = ref(getStoredPageSize(doctype) || 20)
+  // a Cards view offers fewer rows a page: a card's body is a long field
+  const maxPageSize =
+    viewType === 'cards' ? Math.max(...CARDS_PAGE_SIZES) : Infinity
+  const pageSize = ref(
+    Math.min(getStoredPageSize(doctype) || 20, maxPageSize),
+  )
   const pageLength = ref(pageSize.value)
   // true from a load until the latest load ends; resource.loading turns false
   // as soon as any replaced load ends
@@ -265,7 +271,8 @@ export function useGenericListView({
       count_limit: isPhone.value ? 0 : Math.max(COUNT_LIMIT, pageLength.value),
       view_type: viewType,
       group_by_field: viewType === 'group_by' ? settings.groupByField : null,
-      columns: settings.columns,
+      // a card shows the fields its cards.js names (fetchFields), not columns
+      columns: viewType === 'cards' ? null : settings.columns,
       fields: [...getExtraFields(meta.value), ...fetchFields.value],
     }
   }

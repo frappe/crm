@@ -14,6 +14,42 @@ import { computed, nextTick, toValue } from 'vue'
 import { useRouter } from 'vue-router'
 
 /**
+ * Ask "Delete this <label>?", then delete the record, toast and announce the
+ * write (the lists under it reload), then run `onDeleted`. `label` is one
+ * record's name, such as "Note". `closesByBack`: the host closes by Back, so
+ * the confirm takes no history entry.
+ */
+export function confirmRecordDelete({
+  doctype,
+  name,
+  label,
+  closesByBack = false,
+  onDeleted = () => {},
+}) {
+  createDialog({
+    title: __('Delete this {0}?', [label.toLowerCase()]),
+    message: __('This cannot be undone.'),
+    size: 'sm',
+    closeOnBack: !closesByBack,
+    actions: [
+      { label: __('Cancel'), onClick: ({ close }) => close() },
+      {
+        label: __('Delete'),
+        variant: 'solid',
+        theme: 'red',
+        onClick: async ({ close }) => {
+          await deleteDocument(doctype, name)
+          close()
+          toast.success(__('{0} deleted', [label]))
+          announceRecordDialogWrite(doctype)
+          onDeleted()
+        },
+      },
+    ],
+  })
+}
+
+/**
  * A record's actions as its dialog draws them: `{ footer, menu }`
  * (getRecordDialogActions). The record dialog and a kanban card's ⋯ both read
  * them, so the two never differ.
@@ -60,28 +96,15 @@ export function useRecordActions({
   }
 
   function confirmDelete() {
-    const label = toValue(title)
-    createDialog({
-      title: __('Delete this {0}?', [label.toLowerCase()]),
-      message: __('This cannot be undone.'),
-      size: 'sm',
-      closeOnBack: !closesByBack,
-      actions: [
-        { label: __('Cancel'), onClick: ({ close }) => close() },
-        {
-          label: __('Delete'),
-          variant: 'solid',
-          theme: 'red',
-          onClick: async ({ close: closeConfirm }) => {
-            await deleteDocument(doctype, toValue(name))
-            closeConfirm()
-            toast.success(__('{0} deleted', [label]))
-            announceRecordDialogWrite(doctype)
-            onLeave()
-            close()
-          },
-        },
-      ],
+    confirmRecordDelete({
+      doctype,
+      name: toValue(name),
+      label: toValue(title),
+      closesByBack,
+      onDeleted: () => {
+        onLeave()
+        close()
+      },
     })
   }
 

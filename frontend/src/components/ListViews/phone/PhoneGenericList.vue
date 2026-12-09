@@ -26,8 +26,22 @@
     @pick="view.setSplitField"
   />
   <PullToRefresh v-else :onRefresh="refresh" class="min-h-0 flex-1">
+    <CardGrid
+      v-if="viewType === 'cards' && (!isLoaded || records.length)"
+      v-model:selection="selection"
+      class="px-4 pb-1 pt-2"
+      :doctype="view.doctype"
+      :rows="records"
+      :layout="cardLayout"
+      :cellOptions="cellOptions"
+      :scriptColumns="cardColumns"
+      :rowActions="rowActions"
+      :permissions="permissions"
+      :loading="!isLoaded"
+      :selecting="selecting"
+    />
     <div
-      v-if="!isLoaded"
+      v-if="!isLoaded && viewType !== 'cards'"
       class="flex flex-col divide-y divide-outline-gray-1"
       :aria-label="__('Loading')"
     >
@@ -43,6 +57,7 @@
         <Skeleton class="h-5 w-16 rounded-full" />
       </div>
     </div>
+    <template v-else-if="!isLoaded" />
     <PhoneKanban
       v-else-if="viewType === 'kanban'"
       :view="view"
@@ -54,6 +69,7 @@
     />
     <template v-else-if="records.length">
       <PhoneListRows
+        v-if="viewType !== 'cards'"
         v-model:selection="selection"
         :doctype="view.doctype"
         :rows="records"
@@ -93,7 +109,7 @@
       <p class="text-base-medium text-ink-gray-8">
         {{
           isFiltered
-            ? __('No {0} match these filters', [__(view.doctype)])
+            ? __('No {0} match these filters', [getDoctypeLabel(view.doctype)])
             : emptyState.title
         }}
       </p>
@@ -157,6 +173,7 @@
 </template>
 
 <script setup>
+import CardGrid from '@/components/Cards/CardGrid.vue'
 import Icon from '@/components/Icon.vue'
 import SplitFieldPicker from '@/components/Kanban/SplitFieldPicker.vue'
 import PhoneKanban from '@/components/Kanban/phone/PhoneKanban.vue'
@@ -165,6 +182,7 @@ import PhoneListControls from '@/components/ListViews/phone/PhoneListControls.vu
 import PhoneListRows from '@/components/ListViews/phone/PhoneListRows.vue'
 import PhoneSelectionBar from '@/components/ListViews/phone/PhoneSelectionBar.vue'
 import PullToRefresh from '@/components/PullToRefresh.vue'
+import { getDoctypeLabel } from '@/utils/doctypeRoutes'
 import { getBulkActionOptions } from '@/utils/genericList'
 import { Skeleton } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
@@ -207,6 +225,9 @@ const props = defineProps({
   scriptBulkActions: { type: Array, default: () => [] },
   // each kanban card gets a ⋯ with its record's actions
   cardMenu: { type: Boolean, default: false },
+  // a Cards view's card (utils/cards getCardLayout) and cards.js's columns
+  cardLayout: { type: Object, default: null },
+  cardColumns: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['create', 'export'])
