@@ -15,7 +15,7 @@ const SKELETONS = Object.fromEntries(
  * opened from, else null. `hasPhoneMain(record, { canWrite })` says whether
  * the body will have a main button, so a phone sheet's footer keeps its place;
  * the file's own `hasPhoneMain` export, else never. Without a file of its own,
- * the default skeleton.
+ * the default skeleton, and `isOwn` is false.
  */
 export function getRecordBodySkeleton(doctype) {
   // the folder name, as data/script.js finds record.js
@@ -24,5 +24,6 @@ export function getRecordBodySkeleton(doctype) {
   return {
     component: module?.default || RecordBodySkeleton,
     hasPhoneMain: module?.hasPhoneMain || (() => false),
+    isOwn: Boolean(module),
   }
 }

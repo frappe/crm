@@ -189,6 +189,7 @@ import {
 } from '@/utils/recordDialog'
 import { getRecordFileBody } from '@/data/script'
 import { useRecordBodyData } from '@/data/recordBodyData'
+import { getQuickEntryLayout } from '@/data/quickEntryLayout'
 import {
   getBodyButtons,
   getDialogContent,
@@ -255,12 +256,7 @@ const doc = computed(() => document.doc || {})
 const title = computed(() => __(props.doctypeTitle || props.doctype))
 const noun = computed(() => title.value.toLowerCase())
 
-const layout = createResource({
-  url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
-  cache: ['Quick Entry', props.doctype],
-  params: { doctype: props.doctype, type: 'Quick Entry' },
-  auto: true,
-})
+const layout = getQuickEntryLayout(props.doctype)
 
 const error = ref(null)
 // a record's dialog is Edit while its record loads
@@ -326,17 +322,26 @@ const keepsPhoneMain = computed(() =>
     canWrite: Boolean(permissions.data?.permissions?.write ?? true),
   }),
 )
-// a record opened with no list row shows once it loads, so its first frame has
-// its shape. On a page load the page under it draws its own skeleton meanwhile;
-// opened from another page, it shows after HOLD_MS at most, so a click is
-// never left without a skeleton.
+// The dialog shows once its first frame can have its final shape: the record
+// (else, for a body, the list row it was opened from), a form's Quick Entry layout, and,
+// for a doctype with no skeleton of its own, its record.js, which says whether
+// a body or the form draws. On a page load the page under it draws its own
+// skeleton meanwhile; opened from another page, it shows after HOLD_MS at
+// most, so a click is never left without a skeleton.
 const HOLD_MS = 300
 const isPageLoad = !window.history.state?.back
-const isHeld = ref(editMode.value && !isRecordLoaded.value && !bodyData.row)
+const isReady = computed(() => {
+  if (editMode.value && !isRecordLoaded.value && !bodyData.row) return false
+  // a list row has no say in a form: the form draws the record's values
+  if (content.value === 'form')
+    return Boolean(layout.data) && (!editMode.value || isRecordLoaded.value)
+  return skeleton.isOwn || fileBody.value !== undefined
+})
+const isHeld = ref(!isReady.value)
 if (isHeld.value && !isPageLoad) {
   setTimeout(() => (isHeld.value = false), HOLD_MS)
 }
-watch(isRecordLoaded, (loaded) => loaded && (isHeld.value = false))
+watch(isReady, (ready) => ready && (isHeld.value = false))
 const bodyProps = computed(() =>
   getRecordBodyProps(body.value, {
     doctype: props.doctype,
