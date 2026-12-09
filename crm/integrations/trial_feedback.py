@@ -11,7 +11,7 @@ import frappe
 import jwt
 import requests
 from frappe import _
-from frappe.utils import cstr, get_fullname, validate_email_address
+from frappe.utils import add_to_date, cstr, get_fullname, now_datetime, validate_email_address
 
 CRM_URL = "https://crm.frappe.io"
 RECEIVE_METHOD = "crm.api.trial_feedback.receive_trial_feedback"
@@ -22,6 +22,8 @@ ALGORITHM = "EdDSA"
 JWKS_CACHE_KEY = "crm:central_jwks"
 JWKS_TTL = 60 * 60
 REPLAY_TTL = 10 * 60
+OUTBOX_SERVICE = "Trial Feedback to Frappe"
+OUTBOX_HOURS = 24
 
 
 def crm_url() -> str:
@@ -29,38 +31,69 @@ def crm_url() -> str:
 	return (frappe.conf.get("trial_feedback_crm_url") or CRM_URL).rstrip("/")
 
 
-def queue_feedback(reasons: list[str], note: str) -> None:
+def queue_feedback(reasons: list[str], note: str, contact_requested: bool) -> None:
 	user = frappe.session.user
+	feedback = {
+		"email": frappe.db.get_value("User", user, "email") or user,
+		"full_name": get_fullname(user),
+		"reasons": reasons,
+		"note": note,
+		"contact_requested": bool(contact_requested),
+	}
 	frappe.enqueue(
 		"crm.integrations.trial_feedback.send_feedback",
 		queue="short",
 		enqueue_after_commit=True,
-		email=frappe.db.get_value("User", user, "email") or user,
-		full_name=get_fullname(user),
-		reasons=reasons,
-		note=note,
+		feedback=feedback,
 	)
 
 
-def send_feedback(email: str, full_name: str, reasons: list[str], note: str) -> None:
+def send_feedback(feedback: dict) -> None:
+	"""Deliver the feedback, or keep it as a Queued Integration Request for the hourly retry."""
+	if not deliver(feedback):
+		frappe.get_doc(
+			{
+				"doctype": "Integration Request",
+				"integration_request_service": OUTBOX_SERVICE,
+				"status": "Queued",
+				"data": json.dumps(feedback, indent=1),
+			}
+		).insert(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
+
+
+def retry_pending_feedback() -> None:
+	"""Hourly: resend undelivered feedback, giving up on what is over a day old."""
+	give_up_before = add_to_date(now_datetime(), hours=-OUTBOX_HOURS)
+	pending = frappe.get_all(
+		"Integration Request",
+		filters={"integration_request_service": OUTBOX_SERVICE, "status": "Queued"},
+		fields=["name", "data", "creation"],
+	)
+	for request in pending:
+		if request.creation < give_up_before:
+			status = "Cancelled"
+		else:
+			status = "Completed" if deliver(json.loads(request.data)) else "Queued"
+		frappe.db.set_value("Integration Request", request.name, "status", status)
+
+
+def deliver(feedback: dict) -> bool:
 	from frappe.integrations.frappe_providers.cloud_settings import PilotClient
 
 	try:
 		client = PilotClient()
 		identity = client.post(client.site_path(TOKEN_METHOD), {"audience": crm_url()})
-		body = {
-			"token": identity["token"],
-			"email": email,
-			"full_name": full_name,
-			"reasons": reasons,
-			"note": note,
-		}
 		response = requests.post(
-			f"{crm_url()}/api/method/{RECEIVE_METHOD}", json=body, timeout=15, allow_redirects=False
+			f"{crm_url()}/api/method/{RECEIVE_METHOD}",
+			json={**feedback, "token": identity["token"]},
+			timeout=15,
+			allow_redirects=False,
 		)
 		response.raise_for_status()
+		return True
 	except Exception:
 		frappe.log_error(title="Could not send trial feedback to Frappe")
+		return False
 
 
 def is_intake_enabled() -> bool:
@@ -121,7 +154,13 @@ def claim_once(jti: str) -> bool:
 	return True
 
 
-def clean_feedback(email: str, full_name: str | None, reasons: list[str] | None, note: str | None) -> dict:
+def clean_feedback(
+	email: str,
+	full_name: str | None,
+	reasons: list[str] | None,
+	note: str | None,
+	contact_requested: bool = False,
+) -> dict:
 	if not validate_email_address(cstr(email).strip()):
 		frappe.throw(_("A valid email is required."), frappe.ValidationError)
 	if not isinstance(reasons or [], list):
@@ -132,6 +171,7 @@ def clean_feedback(email: str, full_name: str | None, reasons: list[str] | None,
 		"full_name": cstr(full_name).strip()[:140],
 		"reasons": [cstr(reason).strip()[:200] for reason in (reasons or [])[:10]],
 		"note": cstr(note).strip()[:2000],
+		"contact_requested": bool(contact_requested),
 	}
 
 
