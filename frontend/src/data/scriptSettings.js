@@ -55,6 +55,12 @@ const SETTINGS = {
     create: { store: 'create', initial: () => null, check: isCreateFlow },
     // filters the user turns on or off from the list's ⋯ menu (utils/listSwitches)
     switches: { store: 'switches', initial: emptyList, check: isList },
+    // (row) => a phone row's title, in place of the title field's value
+    rowTitle: {
+      store: 'rowTitle',
+      initial: () => null,
+      check: (value) => value == null || typeof value === 'function',
+    },
     // the empty list's title, description and docs link
     emptyState: {
       store: 'emptyState',

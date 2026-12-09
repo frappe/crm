@@ -51,8 +51,13 @@ export function getFormattedText(scriptColumns = [], fieldname, record) {
   return column?.format ? formatCell(column, record) : undefined
 }
 
-/** The row's title: its title field, else its name. */
-export function getPhoneTitle(record, parts, scriptColumns = []) {
+/**
+ * The row's title: the list script's `rowTitle(row)`, else its title field
+ * (as the script formats that column), else its name.
+ */
+export function getPhoneTitle(record, parts, scriptColumns = [], rowTitle) {
+  const title = rowTitle?.(record)
+  if (title != null && title !== '') return String(title)
   const text = getFormattedText(scriptColumns, parts.titleKey, record)
   return text ?? (record[parts.titleKey] || record.name)
 }

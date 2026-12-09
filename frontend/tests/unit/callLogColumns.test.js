@@ -5,7 +5,7 @@ vi.mock('@/stores/users', () => ({
   }),
 }))
 
-import { CALL_COLUMNS } from '@/doctypes/crm_call_log/list'
+import callList, { CALL_COLUMNS } from '@/doctypes/crm_call_log/list'
 import { getPhoneRowParts, getPhoneTitle } from '@/utils/genericListPhone'
 import { formatCell, getCellProperty } from '@/utils/pageExtensions'
 import callLogMeta from '../../../crm/fcrm/doctype/crm_call_log/crm_call_log.json'
@@ -82,19 +82,22 @@ describe('Call Log columns', () => {
   })
 
   it('title a phone row by the other party, else their number', () => {
-    expect(formatCell(cell('id'), outgoing)).toBe('Daniel Brooks')
-    expect(formatCell(cell('id'), incomingUnknown)).toBe('+1 212 555 0147')
+    expect(callList.rowTitle(outgoing)).toBe('Daniel Brooks')
+    expect(callList.rowTitle(incomingUnknown)).toBe('+1 212 555 0147')
   })
 
-  it('title a phone row through the field Call Log is named by', () => {
+  it('title a phone row through rowTitle, and leave the ID column its ID', () => {
     const parts = getPhoneRowParts([], callLogMeta)
     const scriptColumns = Object.entries(CALL_COLUMNS).map(
       ([fieldname, column]) => ({ fieldname, ...column }),
     )
+    const row = { ...outgoing, id: 'CA1f2e' }
     expect(parts.titleKey).toBe('id')
-    expect(getPhoneTitle({ ...outgoing, id: 'c1' }, parts, scriptColumns)).toBe(
+    expect(CALL_COLUMNS.id).toBeUndefined()
+    expect(getPhoneTitle(row, parts, scriptColumns, callList.rowTitle)).toBe(
       'Daniel Brooks',
     )
+    expect(getPhoneTitle(row, parts, scriptColumns)).toBe('CA1f2e')
   })
 
   it('read a phone row line as type, then the user', () => {

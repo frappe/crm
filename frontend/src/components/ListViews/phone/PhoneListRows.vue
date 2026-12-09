@@ -53,7 +53,7 @@
             <DropdownSheet
               v-if="actionsOf(row).length"
               :options="actionsOf(row)"
-              :title="getPhoneTitle(row, parts, scriptColumns)"
+              :title="getPhoneTitle(row, parts, scriptColumns, rowTitle)"
             >
               <Button
                 class="me-2 shrink-0"
@@ -94,9 +94,11 @@ const props = defineProps({
   // the field the groups split by; its badge would repeat the header
   groupByField: { type: String, default: '' },
   selecting: { type: Boolean, default: false },
-  // a list script's columns ({fieldname, format, component}) and rowActions
+  // a list script's columns ({fieldname, format, component}), rowActions
+  // and (row) => title
   scriptColumns: { type: Array, default: () => [] },
   rowActions: { type: Array, default: () => [] },
+  rowTitle: { type: Function, default: null },
 })
 
 const selection = defineModel('selection', { type: Array, default: () => [] })
@@ -128,6 +130,7 @@ function rowProps(row) {
     cellOptions: props.cellOptions,
     groupByField: props.groupByField,
     scriptColumns: props.scriptColumns,
+    rowTitle: props.rowTitle,
   }
 }
 

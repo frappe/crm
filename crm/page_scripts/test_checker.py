@@ -677,6 +677,18 @@ class TestRowReads(IntegrationTestCase):
 		result = check(script, "CRM Call Log", "List")
 		self.assertEqual(codes(result), [])
 
+	def test_a_list_titles_its_rows(self):
+		script = """export default {
+  fetch: ['from'],
+  rowTitle: (row) => row.from,
+}"""
+		self.assertEqual(codes(check(script, "CRM Call Log", "List")), [])
+		# its row reads are checked like a column's, and it must be a function
+		unread = check("export default { rowTitle: (row) => row.end_time }", "CRM Call Log", "List")
+		self.assertEqual(codes(unread), [("not_fetched", "row.end_time")])
+		not_function = check("export default { rowTitle: 'id' }", "CRM Call Log", "List")
+		self.assertEqual(codes(not_function), [("wrong_type", "rowTitle")])
+
 	def test_every_row_parameter_is_checked(self):
 		script = """export default {
   columns: {

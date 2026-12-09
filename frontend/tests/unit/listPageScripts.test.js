@@ -235,6 +235,16 @@ describe('a List page script', () => {
     expect(createDocument).not.toHaveBeenCalled()
   })
 
+  it("stores rowTitle; one that throws gives the row's own title", async () => {
+    const context = await runList(newDoctype(), [
+      `export default {
+        rowTitle: (row) => row.other ? row.other.toUpperCase() : row.missing.name,
+      }`,
+    ])
+    expect(context.rowTitle({ other: 'acme' })).toBe('ACME')
+    expect(context.rowTitle({})).toBeUndefined()
+  })
+
   it('runs onOpen with page; a record command is not on the list', async () => {
     const doctype = newDoctype()
     await runList(doctype, [
@@ -429,7 +439,6 @@ describe("CRM's own list.js and kanban.js", () => {
     const context = useListScript('CRM Call Log', listModel())
     await context.ready
     expect(context.columns.map((c) => c.fieldname)).toEqual([
-      'id',
       'caller',
       'receiver',
       'type',
@@ -460,6 +469,14 @@ describe("CRM's own list.js and kanban.js", () => {
     }
     expect(getRowActionOptions(context.rowActions, linked)).toEqual([])
     expect(context.emptyState.title).toBe('No call logs yet')
+    // a phone row's title is the other party, through rowTitle
+    expect(
+      context.rowTitle({
+        type: 'Incoming',
+        from: '+12125550147',
+        _contact: { full_name: 'Acme Corp' },
+      }),
+    ).toBe('Acme Corp')
 
     const modal = useDoctypeModal()
     await useListCreate('CRM Call Log', context, vi.fn()).create({})

@@ -30,8 +30,6 @@ const number = (fieldname) => ({
 
 // How a call log's cells draw, in the list and on a phone row
 export const CALL_COLUMNS = {
-  // a phone row's title (Call Log is named by `id`): the other party's name, else their number
-  id: { format: (value, row) => getCallTitle(row) },
   caller: {
     ...party('caller'),
     // a phone row's line reads "Outgoing · Priya Shah"
@@ -103,6 +101,8 @@ export default {
   // what the cells and a call back read, whatever columns the user shows
   fetch: ['type', 'from', 'to', 'caller', 'receiver', 'telephony_medium'],
   rowActions: CALL_ROW_ACTIONS,
+  // a phone row's title: the other party's name, else their number, not the call's ID
+  rowTitle: (row) => getCallTitle(row),
   create: (page, values) =>
     createInDialog('CRM Call Log', values, () =>
       useTelemetry().capture('call_log_created'),

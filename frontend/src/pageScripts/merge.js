@@ -12,7 +12,7 @@ const VIEW_STORES = {
   List: {
     lists: ['actions', 'rowActions', 'bulkActions', 'columns', 'switches'],
     names: ['fetch'],
-    values: ['create', 'emptyState'],
+    values: ['create', 'emptyState', 'rowTitle'],
   },
   Kanban: {
     lists: ['columns'],

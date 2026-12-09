@@ -143,6 +143,11 @@ describe('list script columns on a phone row', () => {
 
   it('formats the title, the line and the status label', () => {
     expect(getPhoneTitle(record, parts, scriptColumns)).toBe('ACME')
+    // a list script's rowTitle wins; an empty one leaves the title field's
+    expect(
+      getPhoneTitle(record, parts, scriptColumns, (row) => `#${row.name}`),
+    ).toBe(`#${record.name}`)
+    expect(getPhoneTitle(record, parts, scriptColumns, () => '')).toBe('ACME')
     expect(getPhoneLine(record, columns, {}, scriptColumns)).toBe(
       'O-1: a@acme.in',
     )

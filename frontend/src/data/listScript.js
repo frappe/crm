@@ -9,7 +9,7 @@ import { computed, reactive } from 'vue'
  * Run a doctype's list scripts: its bundled `list.{js,ts}`, then its List CRM
  * Form Scripts (classes first, page scripts last). Returns the page context
  * they set: `actions` (as `header`), `columns`, `rowActions`, `bulkActions`,
- * `switches`, `emptyState`, `create` and `fetch`. `list` is the list's data
+ * `switches`, `emptyState`, `create`, `fetch` and `rowTitle`. `list` is the list's data
  * and reload, as `this.list`. `ready` resolves once the controllers ran, or
  * failed.
  */
