@@ -102,13 +102,6 @@ const statusOptions = computed(() => {
         ]),
       ),
     { group: 'status', hideLabel: true, options: statuses },
-    textRow(sla.footerText, () =>
-      h(
-        'p',
-        { class: 'whitespace-nowrap px-2 py-1.5 text-p-base text-ink-gray-5' },
-        sla.footerText,
-      ),
-    ),
   ].filter(Boolean)
 })
 </script>
