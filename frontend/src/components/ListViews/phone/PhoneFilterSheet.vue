@@ -144,7 +144,8 @@ function setOperator(index, operator) {
   }
 }
 
-// a User link offers @me, which the list query reads as the session user
+// frappe without frappe/frappe#49194 gives no extraOptions: offer @me on a User link here
+// (the list query reads it as the session user); drop once CRM's frappe pin has it
 const CURRENT_USER = [{ label: '@me', value: '@me' }]
 
 function controlOf(condition) {
@@ -159,7 +160,9 @@ function valuePicker(condition) {
   }
   if (control === 'link') {
     const doctype = condition.field.options
-    return { doctype, extraOptions: doctype === 'User' ? CURRENT_USER : [] }
+    const extraOptions =
+      controlProps.extraOptions ?? (doctype === 'User' ? CURRENT_USER : [])
+    return { doctype, extraOptions }
   }
   if (control === 'select' && condition.field.fieldtype !== 'Check') {
     return { options: (condition.field.options || '').split('\n') }
