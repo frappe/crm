@@ -6,10 +6,9 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api import scripts
-from crm.fcrm.doctype.crm_products.crm_products import create_product_details_script
-from crm.fcrm.doctype.fcrm_settings.fcrm_settings import create_forecasting_script
 from crm.page_scripts.names import SiteNames
 from crm.page_scripts.test_checker import require_node
+from crm.patches.v1_0 import delete_standard_form_scripts
 from crm.tests.test_record_api import AgentApiRules
 
 GOOD = "export default {\n  tabs: { emails: { hidden: (page) => page.doc.status === 'Lost' } },\n}"
@@ -388,22 +387,25 @@ class TestOldScriptsUntouched(IntegrationTestCase):
 			row.save()
 			self.assertEqual(frappe.db.get_value("CRM Form Script", name, ["enabled", "summary"]), (1, None))
 
-	def test_standard_rows_sync(self):
-		clear_rows()
-		clear_rows("CRM Lead")
-		create_product_details_script("CRM Deal")
-		create_product_details_script("CRM Lead")
-		create_forecasting_script()
-		frappe.get_single("ERPNext CRM Settings").create_crm_form_script()
-		for name in (
-			"Product Details Script for CRM Deal",
-			"Product Details Script for CRM Lead",
-			"Forecasting Script",
-			"Create Quotation from CRM Deal",
-		):
-			row = frappe.get_doc("CRM Form Script", name)
-			self.assertEqual((row.is_standard, row.enabled, row.summary), (1, 1, None), name)
-		create_product_details_script("CRM Deal")
+	def test_patch_deletes_the_standard_rows_and_keeps_copies(self):
+		for name in delete_standard_form_scripts.STANDARD_ROWS:
+			frappe.db.delete("CRM Form Script", name)
+			insert_row(name, CLASS_SCRIPT, is_standard=1)
+		insert_row("Forecasting Script copy", CLASS_SCRIPT)
+		frappe.db.set_value("CRM Form Script", "Forecasting Script", "is_standard", 0)
+
+		delete_standard_form_scripts.execute()
+		delete_standard_form_scripts.execute()
+
+		left = frappe.get_all(
+			"CRM Form Script",
+			filters={
+				"name": ("in", (*delete_standard_form_scripts.STANDARD_ROWS, "Forecasting Script copy"))
+			},
+			pluck="name",
+			order_by="name",
+		)
+		self.assertEqual(left, ["Forecasting Script", "Forecasting Script copy"])
 
 
 @contextmanager

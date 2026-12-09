@@ -12,14 +12,12 @@ crm.patches.v1_0.create_default_sidebar_fields_layout
 crm.patches.v1_0.update_deal_quick_entry_layout
 crm.patches.v1_0.update_layouts_to_new_format
 crm.patches.v1_0.move_twilio_agent_to_telephony_agent
-crm.patches.v1_0.create_default_scripts # 13-06-2025
 crm.patches.v1_0.update_deal_status_probabilities
 crm.patches.v1_0.update_deal_status_type
 crm.patches.v1_0.create_default_lost_reasons
 crm.patches.v1_0.add_fields_in_assignment_rule
 crm.patches.v1_0.add_fb_lead_source
 crm.patches.v1_0.update_lead_status_type
-crm.patches.v1_0.reset_erpnext_form_script #04-03-2026
 crm.patches.v1_0.create_custom_fields_for_erpnext_in_crm
 execute:frappe.db.set_single_value("FCRM Settings", "update_timestamp_on_new_communication", 1)
 crm.patches.v1_0.add_email_in_default_lead_sources
@@ -62,3 +60,4 @@ crm.patches.v1_0.set_deal_organization_logo
 crm.patches.v1_0.refresh_stale_deal_organization_logo
 crm.patches.v1_0.add_insights_roles
 crm.patches.v1_0.restore_standard_view_filters
+crm.patches.v1_0.delete_standard_form_scripts
