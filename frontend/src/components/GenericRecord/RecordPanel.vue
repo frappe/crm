@@ -48,9 +48,7 @@
           />
         </div>
         <!-- the sections, Connections among them, in one scroll so their headers stick -->
-        <div
-          class="flex min-h-0 flex-1 flex-col overflow-y-auto [&>.sections]:shrink-0 [&>.sections]:overflow-visible"
-        >
+        <ScrollArea class="min-h-0 flex-1">
           <SidePanelLayout
             v-if="sections"
             :sections="restSections"
@@ -67,7 +65,7 @@
               />
             </template>
           </SidePanelLayout>
-        </div>
+        </ScrollArea>
       </div>
     </template>
   </Resizer>
@@ -81,6 +79,7 @@ import Resizer from '@/components/Resizer.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import { useDocument } from '@/data/document'
 import { splitLeadSla } from '@/utils/pageExtensions'
+import { ScrollArea } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({

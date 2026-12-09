@@ -89,65 +89,65 @@
           </SidebarItem>
         </div>
 
-        <!-- overflow-y-auto forces overflow-x to clip too, which would slice the
-             active row's shadow. Widen the scroll box to the sidebar edges and
-             pad the content back in so the shadow has room.
-             Its rows are shrink-0: once the views overflow the box, flex would
-             otherwise squeeze them below their h-7. -->
-        <div
-          class="-mx-2 mt-2 flex flex-1 flex-col gap-1 overflow-y-auto px-2 pt-2"
-        >
-          <!-- Keyed on `opened` too, so a saved Starts closed applies at once. -->
-          <CollapsibleSection
-            v-for="section in allViews"
-            :key="`${section.key}:${section.opened}`"
-            :label="section.name"
-            :hideLabel="section.hideLabel"
-            :opened="section.opened"
-          >
-            <template #header="{ opened, hide, toggle }">
-              <SidebarLabel
-                v-if="!hide"
-                divider
-                class="mb-1 mt-4 select-none"
-                :class="!isCollapsed && section.collapsible && 'cursor-pointer'"
-                @click="section.collapsible && toggle()"
-              >
-                <span class="flex items-center gap-1.5">
-                  <span
-                    v-if="section.collapsible"
-                    class="lucide-chevron-right -ml-0.5 size-4 shrink-0 text-ink-gray-9 transition-transform duration-300 ease-in-out"
-                    :class="{ 'rotate-90': opened }"
-                    aria-hidden="true"
-                  />
-                  <span class="truncate">{{ __(section.name) }}</span>
-                </span>
-              </SidebarLabel>
-            </template>
-            <nav class="flex flex-col gap-1">
-              <SidebarItem
-                v-for="link in section.views"
-                :key="link.key"
-                :route="link.to"
-                :label="__(link.label)"
-                :active="activeItem === link.key"
-                @click="selectItem($event, link.key)"
-              >
-                <template #prefix>
-                  <Icon :icon="link.icon" class="size-4 text-ink-gray-7" />
-                </template>
-                <Tooltip
-                  :text="__(link.label)"
-                  side="right"
-                  :hoverDelay="1500"
-                  :disabled="isCollapsed"
+        <!-- ScrollArea clips its content, which would slice the active row's
+             shadow. Widen it to the sidebar edges and pad the viewport back in
+             so the shadow has room. -->
+        <ScrollArea class="-mx-2 mt-2 min-h-0 flex-1" viewportClass="px-2 pt-2">
+          <div class="flex flex-col gap-1">
+            <!-- Keyed on `opened` too, so a saved Starts closed applies at once. -->
+            <CollapsibleSection
+              v-for="section in allViews"
+              :key="`${section.key}:${section.opened}`"
+              :label="section.name"
+              :hideLabel="section.hideLabel"
+              :opened="section.opened"
+            >
+              <template #header="{ opened, hide, toggle }">
+                <SidebarLabel
+                  v-if="!hide"
+                  divider
+                  class="mb-1 mt-4 select-none"
+                  :class="
+                    !isCollapsed && section.collapsible && 'cursor-pointer'
+                  "
+                  @click="section.collapsible && toggle()"
                 >
-                  <span class="truncate text-sm">{{ __(link.label) }}</span>
-                </Tooltip>
-              </SidebarItem>
-            </nav>
-          </CollapsibleSection>
-        </div>
+                  <span class="flex items-center gap-1.5">
+                    <span
+                      v-if="section.collapsible"
+                      class="lucide-chevron-right -ml-0.5 size-4 shrink-0 text-ink-gray-9 transition-transform duration-300 ease-in-out"
+                      :class="{ 'rotate-90': opened }"
+                      aria-hidden="true"
+                    />
+                    <span class="truncate">{{ __(section.name) }}</span>
+                  </span>
+                </SidebarLabel>
+              </template>
+              <nav class="flex flex-col gap-1">
+                <SidebarItem
+                  v-for="link in section.views"
+                  :key="link.key"
+                  :route="link.to"
+                  :label="__(link.label)"
+                  :active="activeItem === link.key"
+                  @click="selectItem($event, link.key)"
+                >
+                  <template #prefix>
+                    <Icon :icon="link.icon" class="size-4 text-ink-gray-7" />
+                  </template>
+                  <Tooltip
+                    :text="__(link.label)"
+                    side="right"
+                    :hoverDelay="1500"
+                    :disabled="isCollapsed"
+                  >
+                    <span class="truncate text-sm">{{ __(link.label) }}</span>
+                  </Tooltip>
+                </SidebarItem>
+              </nav>
+            </CollapsibleSection>
+          </div>
+        </ScrollArea>
 
         <div class="mt-auto flex flex-col gap-2 pt-2">
           <SidebarNoticeStack v-if="!mobile" :isCollapsed="isCollapsed" />
@@ -202,6 +202,7 @@ import {
 import { mobileSidebarOpened, closeMobileSidebar } from '@/composables/settings'
 import {
   KeyboardShortcut,
+  ScrollArea,
   Sidebar,
   SidebarItem,
   SidebarLabel,
