@@ -69,9 +69,7 @@
           <div class="expand" :class="{ 'is-open': contact }">
             <p class="overflow-hidden pl-6 text-p-sm text-ink-gray-5">
               <span class="block pt-1.5">
-                {{
-                  __('We will reach out to your Frappe Cloud account email.')
-                }}
+                {{ __('We will reach out at {0}.', [userEmail]) }}
               </span>
             </p>
           </div>
@@ -87,6 +85,7 @@
           class="send"
           variant="solid"
           :label="__('Send feedback')"
+          :loading="sending"
           :disabled="!canSend"
           @click="send"
         />
@@ -163,9 +162,17 @@
 </template>
 
 <script setup>
-import { Badge, Button, Checkbox, KeyboardShortcut, Textarea } from 'frappe-ui'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  KeyboardShortcut,
+  Textarea,
+  toast,
+} from 'frappe-ui'
 import { useEventListener } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
+import { usersStore } from '@/stores/users'
 
 const REASONS = [
   'A feature I need is missing',
@@ -175,11 +182,18 @@ const REASONS = [
   'I am still exploring',
 ]
 
-const emit = defineEmits(['submit', 'close'])
+const props = defineProps({
+  submit: { type: Function, required: true },
+})
+const emit = defineEmits(['close'])
+
+const { getUser } = usersStore()
+const userEmail = computed(() => getUser().email)
 
 const picked = ref([])
 const note = ref('')
 const contact = ref(false)
+const sending = ref(false)
 const sent = ref(false)
 const paused = ref(false)
 const root = ref(null)
@@ -211,12 +225,23 @@ function onKey(event) {
 }
 
 async function send() {
-  if (!canSend.value || sent.value) return
-  emit('submit', {
-    reasons: picked.value,
-    note: note.value.trim(),
-    contact_requested: contact.value,
-  })
+  if (!canSend.value || sent.value || sending.value) return
+  sending.value = true
+  try {
+    await props.submit({
+      reasons: picked.value,
+      note: note.value.trim(),
+      contact_requested: contact.value,
+    })
+  } catch (error) {
+    toast.error(
+      error?.messages?.[0] ||
+        __('Could not send your feedback. Please try again.'),
+    )
+    return
+  } finally {
+    sending.value = false
+  }
   const from = root.value.offsetHeight
   sent.value = true
   await nextTick()
