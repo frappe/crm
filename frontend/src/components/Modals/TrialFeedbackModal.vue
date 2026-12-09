@@ -1,17 +1,20 @@
 <template>
   <Dialog v-model:open="show" bare>
-    <TrialFeedbackForm
-      @submit="capture('trial_feedback', $event)"
-      @close="show = false"
-    />
+    <TrialFeedbackForm :submit="submit" @close="show = false" />
   </Dialog>
 </template>
 
 <script setup>
 import TrialFeedbackForm from '@/components/Modals/TrialFeedbackForm.vue'
 import { useTelemetry } from '@framework/ui/telemetry'
-import { Dialog } from 'frappe-ui'
+import { Dialog, call } from 'frappe-ui'
 
 const show = defineModel({ type: Boolean })
 const { capture } = useTelemetry()
+
+// Reaches Frappe even with telemetry off; Pulse only gets a copy
+function submit(feedback) {
+  capture('trial_feedback', feedback)
+  return call('crm.api.trial_feedback.submit_trial_feedback', feedback)
+}
 </script>
