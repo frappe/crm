@@ -8,9 +8,10 @@ import {
   getDealContactCommands,
   useDealContacts,
 } from '@/composables/dealContacts'
-import { canViewQuotations } from '@/composables/erpnext'
+import { canCreateQuotations, canViewQuotations } from '@/composables/erpnext'
 import { ACTIVITY_TABS } from '@/doctypes/salesActivities'
 import { getSalesRecordScript, isNew } from '@/doctypes/salesRecord'
+import { getSettings } from '@/stores/settings'
 import { statusesStore } from '@/stores/statuses'
 import { showComponentDialog } from '@/utils/componentDialogs'
 import { dealContactGroups } from '@/utils/fieldTransforms'
@@ -32,6 +33,8 @@ const TAB_ORDER = [
   'quotations',
 ]
 
+const ERPNEXT_API = 'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings'
+
 const DEAL = {
   doctype: 'CRM Deal',
   ownerField: 'deal_owner',
@@ -43,6 +46,7 @@ const DEAL = {
       organization || primary?.full_name || name,
     ])
   },
+  onStatusChange: setProbability,
 }
 
 const sales = getSalesRecordScript(DEAL)
@@ -53,6 +57,16 @@ export default {
       component: EnrichAction,
       commands: getEnrichCommands,
       hidden: (page) => page.isNew || page.isPhone,
+    },
+    create_quotation: {
+      label: () => __('Create Quotation'),
+      hidden: (page) => page.isNew || !canCreateQuotations.value,
+      run: createQuotation,
+    },
+    view_customer: {
+      label: () => __('View Customer'),
+      hidden: (page) => page.isNew || !page.state.customerUrl,
+      run: (page) => page.openUrl(page.state.customerUrl),
     },
   },
   quickActions: sales.quickActions,
@@ -97,8 +111,61 @@ export default {
         ? ['sla', 'next_step']
         : ['next_step', 'sla', 'contacts_section'],
   },
-  fields: { status: sales.statusField },
+  fields: sales.fields,
+  onOpen: setCustomerUrl,
   afterSave: sales.afterSave,
+}
+
+// with forecasting on, a new status brings its probability
+async function setProbability(page, status) {
+  if (!getSettings()._settings.doc?.enable_forecasting) return
+  const dealStatus = await page.call('frappe.client.get_value', {
+    doctype: 'CRM Deal Status',
+    fieldname: 'probability',
+    filters: { name: status },
+  })
+  if (dealStatus) page.doc.probability = dealStatus.probability ?? 0
+}
+
+// the ERPNext customer made from the deal, for View Customer
+async function setCustomerUrl(page) {
+  if (page.isNew) return
+  const enabled = await page.call('frappe.client.get_single_value', {
+    doctype: 'ERPNext CRM Settings',
+    field: 'enabled',
+  })
+  if (!enabled) return
+  try {
+    page.state.customerUrl = await page.call(
+      `${ERPNEXT_API}.get_customer_link`,
+      { crm_deal: page.doc.name },
+    )
+  } catch (error) {
+    page.toast.error(
+      error?.messages?.[0] ||
+        __(
+          'Error while fetching customer link from ERPNext. Check error log in ERPNext for more details',
+        ),
+    )
+  }
+}
+
+async function createQuotation(page) {
+  try {
+    const url = await page.call(`${ERPNEXT_API}.get_quotation_url`, {
+      crm_deal: page.doc.name,
+      organization: page.doc.organization,
+    })
+    if (url) page.openUrl(url)
+    else page.toast.error(__('Error while creating quotation in ERPNext'))
+  } catch (error) {
+    page.toast.error(
+      error?.messages?.[0] ||
+        __(
+          'Error while creating quotation in ERPNext. Check error log in ERPNext for more details',
+        ),
+    )
+  }
 }
 
 function addContact(page) {

@@ -81,11 +81,13 @@ vi.mock('@/components/EnrichFromWebsite.vue', () => ({
 
 const { default: lead } = await import('@/doctypes/crm_lead/record.js')
 
-function open(doc = {}, { isPhone = false } = {}) {
+function open(doc = {}, { isPhone = false, call } = {}) {
   return runRecordScript(lead, {
     doctype: 'CRM Lead',
+    childClasses: { products: 'CRMProducts' },
     doc: { name: 'LEAD-1', status: 'New', lead_name: 'Priya', ...doc },
     isPhone,
+    call,
   })
 }
 
@@ -325,5 +327,37 @@ describe('CRM Lead record script', () => {
     expect(quickActions).toEqual([])
     expect(tabs.every((tab) => tab.condition() === false)).toBe(true)
     expect(panelSections.every((section) => !section.condition)).toBe(true)
+  })
+})
+
+describe('CRM Lead products', () => {
+  it("fills a picked product's name and rate, with no deal to price for", async () => {
+    const call = vi.fn(async () => ({ product_name: 'Widget', rate: 25 }))
+    const record = open({ products: [{ idx: 1, qty: 2 }] }, { call })
+    const [row] = record.context.doc.products
+    await record.changeRow('products', row, 'product_code', 'W-1')
+    expect(call).toHaveBeenCalledWith(
+      'crm.fcrm.doctype.crm_products.crm_products.get_product_rate_details',
+      { product_code: 'W-1', deal: null },
+    )
+    expect(row).toMatchObject({ product_name: 'Widget', rate: 25, amount: 50 })
+  })
+
+  it('keeps amounts and totals as rows change, come and go', async () => {
+    const record = open({ products: [] })
+    await record.addRow('products', { idx: 1, qty: 4, rate: 10 })
+    const [row] = record.context.doc.products
+    await record.changeRow('products', row, 'discount_percentage', 25)
+    expect(row).toMatchObject({ discount_amount: 10, net_amount: 30 })
+    expect(record.context.doc).toMatchObject({ total: 40, net_total: 30 })
+
+    await record.removeRow('products', row)
+    expect(record.context.doc).toMatchObject({ total: 0, net_total: 0 })
+  })
+
+  it('asks the server nothing on a status change', async () => {
+    const call = vi.fn()
+    await open({}, { call }).change('status', 'New')
+    expect(call).not.toHaveBeenCalled()
   })
 })
