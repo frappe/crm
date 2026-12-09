@@ -244,6 +244,7 @@ import { useFlatFilterOptions } from '@/components/CommandPalette/listCommands'
 import { useGenericListView } from '@/composables/genericListView'
 import { useListSwitches } from '@/composables/listSwitches'
 import { usePageFilter } from '@/composables/pageFilter'
+import { useListCellSave } from '@/composables/listCellSave'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
 import { useStatusColors } from '@/composables/useRecordStatus'
 import { getSortOptions } from '@framework/ui/components/SortBy'
@@ -272,6 +273,7 @@ import {
   getGroupByField,
   getLikedFilter,
   hasLikedFilter,
+  isInlineEditing,
   resolveCurrentUser,
 } from '@/utils/genericListView'
 import { sessionStore } from '@/stores/session'
@@ -452,6 +454,21 @@ const groups = computed(() => {
 const needsSplitField = computed(() => {
   if (viewType === 'kanban') return !view.settings.columnField
   return viewType === 'group_by' && !view.settings.groupByField
+})
+
+// a list view's cells edit in place while the view keeps Inline editing on
+// and the user may write the doctype; a phone keeps its read-only cards
+const isEditing = computed(
+  () =>
+    viewType === 'list' &&
+    !isPhone.value &&
+    !!permissions.value.write &&
+    isInlineEditing(view.settings),
+)
+const cellSave = useListCellSave({
+  doctype,
+  meta: doctypeMeta,
+  refreshRow: view.refreshRow,
 })
 
 function resizeColumn({ fieldname, width }) {

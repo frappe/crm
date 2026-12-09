@@ -4,6 +4,7 @@
     v-model="showEditModal"
     :doctype="doctype"
     :selectedValues="selectedValues"
+    :fieldname="editFieldname"
     @reload="reload"
   />
   <AssignmentModal
@@ -63,6 +64,9 @@ const props = defineProps({
 
 const emit = defineEmits(['export'])
 
+const BULK_UPDATE =
+  'frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs'
+
 const list = defineModel({ type: Object })
 
 const router = useRouter()
@@ -78,10 +82,45 @@ const showDeleteDocModal = ref({
   showDeleteModal: false,
   docname: null,
 })
-function editValues(selections, unselectAll) {
+// the field to edit, picked when a cell menu's "Set <field> for N" opens it
+const editFieldname = ref('')
+
+function editValues(selections, unselectAll, fieldname = '') {
   selectedValues.value = selections
+  editFieldname.value = fieldname
   showEditModal.value = true
   unselectAllAction.value = unselectAll
+}
+
+// a cell menu's "Clear <field> for N": the bulk edit's update, with no value
+async function clearValues(selections, unselectAll, fieldname) {
+  unselectAllAction.value = unselectAll
+  try {
+    const failed = await call(BULK_UPDATE, {
+      doctype: props.doctype,
+      docnames: Array.from(selections),
+      action: 'update',
+      data: { [fieldname]: null },
+    })
+    // the names that failed, or none when the update runs in the background
+    if (failed?.length) {
+      toast.error(
+        __('Could not clear {0} record(s): {1}', [
+          failed.length,
+          failed.join(', '),
+        ]),
+      )
+    } else if (!Array.isArray(failed)) {
+      toast.info(
+        __(
+          'Bulk operation is enqueued in background. Failures, if any, are recorded in Error Log.',
+        ),
+      )
+    }
+  } catch (error) {
+    toast.error(error.messages?.[0] || __('Could not clear the values'))
+  }
+  reload()
 }
 
 function convertToDeal(selections, unselectAll) {
@@ -350,6 +389,8 @@ async function setupOldListScript() {
 
 defineExpose({
   bulkActions,
+  editValues,
+  clearValues,
   customListActions,
 })
 </script>

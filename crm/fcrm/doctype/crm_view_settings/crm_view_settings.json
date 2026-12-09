@@ -26,6 +26,8 @@
   "columns",
   "rows",
   "group_by_settings",
+  "inline_editing",
+  "calculations",
   "group_by_tab",
   "group_by_field",
   "kanban_tab",
@@ -57,6 +59,20 @@
    "fieldname": "group_by_settings",
    "fieldtype": "Code",
    "label": "Group By Settings",
+   "options": "JSON"
+  },
+  {
+   "default": "1",
+   "description": "Edit cells in place in the list",
+   "fieldname": "inline_editing",
+   "fieldtype": "Check",
+   "label": "Inline Editing"
+  },
+  {
+   "description": "The footer calculation of each column, as {fieldname: calculation}",
+   "fieldname": "calculations",
+   "fieldtype": "Code",
+   "label": "Calculations",
    "options": "JSON"
   },
   {
@@ -196,7 +212,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-02-23 12:29:29.007129",
+ "modified": "2026-12-07 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM View Settings",

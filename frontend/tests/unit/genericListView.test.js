@@ -3,6 +3,7 @@ import {
   getCrmColumns,
   getExtraFields,
   getFilterDict,
+  getListSettingsPayload,
   getFilterQuery,
   getGroupByField,
   getKanbanData,
@@ -15,6 +16,7 @@ import {
   getSettingsColumns,
   getStoredPageSize,
   getWireFilters,
+  isInlineEditing,
   mergeKanbanColumns,
   resolveCurrentUser,
   storePageSize,
@@ -119,6 +121,7 @@ describe('generic list view state', () => {
       cardFields: null,
       kanbanColumns: [{ name: 'Small' }],
       groupBySettings: null,
+      inlineEditing: null,
     })
     expect(getSavedViewState(null)).toEqual({})
   })
@@ -127,6 +130,26 @@ describe('generic list view state', () => {
     const grouping = { fields: ['kind'], aggregates: [{ function: 'count' }] }
     const saved = { group_by_settings: JSON.stringify(grouping) }
     expect(getSavedViewState(saved).groupBySettings).toEqual(grouping)
+  })
+
+  it('reads Inline editing of a saved view', () => {
+    expect(getSavedViewState({ inline_editing: 0 }).inlineEditing).toBe(0)
+  })
+
+  it('saves Inline editing only once it is known', () => {
+    expect(getListSettingsPayload({})).toEqual({})
+    expect(getListSettingsPayload({ inlineEditing: 0 })).toEqual({
+      inline_editing: 0,
+    })
+    expect(getListSettingsPayload({ inlineEditing: true })).toEqual({
+      inline_editing: 1,
+    })
+  })
+
+  it('edits inline unless the view turned it off', () => {
+    expect(isInlineEditing({ inlineEditing: null })).toBe(true)
+    expect(isInlineEditing({ inlineEditing: 1 })).toBe(true)
+    expect(isInlineEditing({ inlineEditing: 0 })).toBe(false)
   })
 
   it('ignores saved columns when the view loads the default ones', () => {

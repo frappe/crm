@@ -1,7 +1,7 @@
 <!-- The menu at a generic list row's right-click; getRowContextMenu builds its options. -->
 <template>
   <ContextMenu
-    :options="options"
+    :options="menuOptions"
     @update:open="(open) => open || emit('close')"
   >
     <div
@@ -13,8 +13,8 @@
 </template>
 
 <script setup>
-import { ContextMenu } from 'frappe-ui'
-import { nextTick, ref, watch } from 'vue'
+import { ContextMenu, KeyboardShortcut } from 'frappe-ui'
+import { computed, h, nextTick, ref, watch } from 'vue'
 
 const props = defineProps({
   // where it opens: {x, y} in the viewport
@@ -23,6 +23,21 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close'])
+
+// an option's `shortcut` ('Mod+C') shows at the end of its row
+const menuOptions = computed(() =>
+  props.options.map((group) => ({
+    ...group,
+    options: group.options.map(withShortcut),
+  })),
+)
+
+function withShortcut({ shortcut, ...option }) {
+  if (!shortcut) return option
+  const suffix = () =>
+    h(KeyboardShortcut, { combo: shortcut, class: 'text-ink-gray-5' })
+  return { ...option, slots: { suffix } }
+}
 
 const anchor = ref(null)
 

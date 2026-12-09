@@ -1,13 +1,24 @@
 import GenericListView from '@/components/ListViews/GenericListView.vue'
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 
-// the shared List as rows of links whose cells come from the `cell` slot
+// the shared List as rows of links whose cells come from the `cell` slot;
+// a right-click on a cell emits `cell-menu`, as the List does
+const lists = vi.hoisted(() => [])
 vi.mock('@framework/ui/experimental/List', async () => {
-  const { defineComponent, h } = await import('vue')
+  const { defineComponent, getCurrentInstance, h } = await import('vue')
   const List = defineComponent({
-    props: ['rows', 'columns'],
-    setup(props, { slots, expose }) {
+    props: ['rows', 'columns', 'saveCell', 'canEditCell', 'stickyFirstColumn'],
+    emits: ['cell-menu'],
+    setup(props, { slots, expose, emit }) {
+      lists.push(props)
       expose({ viewportElement: null })
+      const instance = getCurrentInstance()
+      // as the List, which takes the right-click only while the host listens
+      const onMenu = (row, column) => (event) => {
+        if (event.shiftKey || !instance.vnode.props?.onCellMenu) return
+        event.preventDefault()
+        emit('cell-menu', { row, column, event })
+      }
       return () =>
         h(
           'div',
@@ -17,9 +28,15 @@ vi.mock('@framework/ui/experimental/List', async () => {
               'a',
               { 'data-slot': 'list-row', href: `/todo/${row.name}` },
               props.columns.map((column) =>
-                h('div', { 'data-slot': 'list-cell' }, [
-                  slots.cell?.({ row, column }),
-                ]),
+                h(
+                  'div',
+                  {
+                    'data-slot': 'list-cell',
+                    'data-list-cell': `${column.fieldname}:${row.name}`,
+                    onContextmenu: onMenu(row, column),
+                  },
+                  [slots.cell?.({ row, column })],
+                ),
               ),
             ),
           ),
@@ -136,6 +153,7 @@ const key = (init) => window.dispatchEvent(new KeyboardEvent('keydown', init))
 
 afterEach(() => {
   app?.unmount()
+  lists.length = 0
   menus.length = 0
   bulkCalls.length = 0
 })
@@ -259,5 +277,65 @@ describe('generic list table', () => {
     total.click()
     expect(events.count).toBe(1)
     expect(root.textContent).toContain('3 of')
+  })
+})
+
+describe('generic list table, editable', () => {
+  const meta = {
+    fields: [
+      { fieldname: 'description', fieldtype: 'Data', label: 'Description' },
+    ],
+  }
+  const editing = {
+    saveCell: vi.fn(),
+    canEditCell: () => true,
+    isCellRequired: () => false,
+  }
+  const rightClick = (target) =>
+    target.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+    )
+
+  it("hands the List the save, the sticky column and each column's field", async () => {
+    await mountList({ editing, cellOptions: { meta } })
+    const list = lists.at(-1)
+    expect(list.saveCell).toBe(editing.saveCell)
+    expect(list.stickyFirstColumn).toBe(true)
+    expect(list.columns[0]).toMatchObject({
+      fieldname: 'description',
+      editable: true,
+      opensRow: true,
+      field: meta.fields[0],
+    })
+  })
+
+  it('stays a plain list while the view does not edit', async () => {
+    await mountList({ cellOptions: { meta } })
+    const list = lists.at(-1)
+    expect(list.saveCell).toBeUndefined()
+    expect(list.stickyFirstColumn).toBe(false)
+    expect(list.columns[0].editable).toBeUndefined()
+  })
+
+  it("puts the right-clicked cell's own group before the row menu", async () => {
+    await mountList({ editing, cellOptions: { meta } })
+    rightClick(root.querySelector('[data-list-cell="description:T-2"]'))
+    await nextTick()
+    const groups = menus.at(-1).options
+    expect(groups[0].options.map((o) => o.label)).toEqual([
+      'Edit Description',
+      'Copy',
+      'Paste',
+      'Clear',
+      'Filter by “Unseen”',
+    ])
+    expect(groups[1].options[0].label).toBe('Open')
+  })
+
+  it('opens the row menu alone on a list that does not edit', async () => {
+    await mountList({ cellOptions: { meta } })
+    rightClick(root.querySelector('[data-list-cell="description:T-2"]'))
+    await nextTick()
+    expect(menus.at(-1).options[0].options[0].label).toBe('Open')
   })
 })
