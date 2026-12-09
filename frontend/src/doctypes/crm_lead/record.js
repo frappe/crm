@@ -31,6 +31,31 @@ const LEAD = {
 
 const sales = getSalesRecordScript(LEAD)
 
+function convertLabel(page) {
+  if (page.doc.converted) return __('View deal')
+  return page.isPhone ? __('Convert') : __('Convert to deal')
+}
+
+function isConvertBlocked(page) {
+  return !page.doc.converted && isLost(LEAD, page.doc.status)
+}
+
+function showConvertDialog(page) {
+  showComponentDialog(page.isPhone ? ConvertToDealSheet : ConvertToDealModal, {
+    lead: page.doc,
+  })
+}
+
+async function openConvertedDeal(page) {
+  const deal = await page.call('frappe.client.get_value', {
+    doctype: 'CRM Deal',
+    filters: { lead: page.doc.name },
+    fieldname: 'name',
+  })
+  if (!deal?.name) return page.toast.error(__('No deal found for this lead'))
+  page.open('CRM Deal', deal.name)
+}
+
 export default {
   header: {
     enrich: {
@@ -40,18 +65,13 @@ export default {
     },
     convert: {
       primary: true,
-      label: (page) => (page.isPhone ? __('Convert') : __('Convert to deal')),
-      disabled: (page) => isLost(LEAD, page.doc.status),
+      label: convertLabel,
+      disabled: isConvertBlocked,
       tooltip: (page) =>
-        isLost(LEAD, page.doc.status)
-          ? __('Cannot convert a lost lead to deal')
-          : '',
+        isConvertBlocked(page) ? __('Cannot convert a lost lead to deal') : '',
       hidden: isNew,
       run: (page) =>
-        showComponentDialog(
-          page.isPhone ? ConvertToDealSheet : ConvertToDealModal,
-          { lead: page.doc },
-        ),
+        page.doc.converted ? openConvertedDeal(page) : showConvertDialog(page),
     },
   },
   quickActions: sales.quickActions,
