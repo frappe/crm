@@ -161,8 +161,8 @@ def _insert_event(subject, starts_on, minutes, reference, emails):
 
 
 def _participant(email):
-	if frappe.db.exists("User", email):
-		return {"email": email, "reference_doctype": "User", "reference_docname": email}
+	if user := frappe.utils.get_user_by_email(email):
+		return {"email": email, "reference_doctype": "User", "reference_docname": user}
 	contact = frappe.db.get_value("Contact", {"email_id": email})
 	return {"email": email, "reference_doctype": "Contact", "reference_docname": contact}
 

@@ -452,7 +452,7 @@ def high_value_deal_watch() -> dict:
 				6,
 				"alert_desk",
 				"System",
-				[HOT_LEAD_OWNER],
+				[_user(HOT_LEAD_OWNER)],
 				"High value deal moved: {{ doc.organization or doc.name }}",
 				"<p>{{ doc.organization or doc.name }} is at {{ doc.expected_deal_value }} "
 				+ "and {{ doc.probability }}% confidence, closing {{ doc.expected_closure_date }}.</p>",
@@ -463,7 +463,7 @@ def high_value_deal_watch() -> dict:
 				9,
 				"escalate",
 				"Email",
-				[HOT_LEAD_OWNER],
+				[_user(HOT_LEAD_OWNER)],
 				"No contact in {0} days: {{{{ doc.organization or doc.name }}}}".format(QUIET_DAYS),
 				"<p>Nothing has come back on a deal worth {{ doc.expected_deal_value }}. "
 				+ "It is worth a call before the close date.</p>",

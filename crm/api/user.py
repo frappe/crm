@@ -73,6 +73,9 @@ def add_existing_users(users: str | list, role: str = "Sales User"):
 
 	# the picker sends emails
 	users = frappe.parse_json(users)
+	if not isinstance(users, list) or not all(isinstance(user, str) for user in users):
+		frappe.throw(_("Users must be a list of emails or user IDs"))
+
 	users = frappe.get_all(
 		"User",
 		or_filters={"name": ("in", users), "email": ("in", [user.strip().lower() for user in users])},
