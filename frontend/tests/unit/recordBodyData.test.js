@@ -87,6 +87,8 @@ describe('useRecordBodyData', () => {
     )
     expect(data.data.value).toEqual({ contact: { full_name: 'Acme' } })
     expect(data.isPartial.value).toBe(true)
+    // the row itself, which the record's skeleton draws from
+    expect(data.row).toMatchObject({ name: 'c4' })
     scope.stop()
   })
 })

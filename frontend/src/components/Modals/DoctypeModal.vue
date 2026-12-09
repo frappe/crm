@@ -26,9 +26,9 @@
     </template>
     <component :is="body.component" v-if="showBody" v-bind="bodyProps" />
     <component
-      :is="bodySkeleton"
+      :is="skeleton.component"
       v-else-if="content === 'skeleton'"
-      :doc="document.doc || null"
+      :record="skeletonRecord"
     />
     <template v-else>
       <FieldLayout
@@ -52,7 +52,7 @@
       />
       <!-- the main button's place, while the body or its data is on its way -->
       <Skeleton
-        v-else-if="isBodyLoading && expectsPhoneMain(doctype)"
+        v-else-if="isBodyLoading && keepsPhoneMain"
         class="h-10 rounded-5"
       />
       <span v-else class="hidden" />
@@ -116,9 +116,9 @@
         </div>
         <component :is="body.component" v-if="showBody" v-bind="bodyProps" />
         <component
-          :is="bodySkeleton"
+          :is="skeleton.component"
           v-else-if="content === 'skeleton'"
-          :doc="document.doc || null"
+          :record="skeletonRecord"
         />
         <div v-else>
           <FieldLayout
@@ -187,15 +187,12 @@ import {
   announceRecordDialogWrite,
   getOpenedRecord,
 } from '@/utils/recordDialog'
-import RecordBodySkeleton from '@/components/GenericRecord/RecordBodySkeleton.vue'
 import { getRecordFileBody } from '@/data/script'
 import { useRecordBodyData } from '@/data/recordBodyData'
 import {
-  expectsPhoneMain,
   getBodyButtons,
   getDialogContent,
   getRecordBodyProps,
-  notePhoneMain,
 } from '@/utils/recordBody'
 import {
   Dialog,
@@ -295,7 +292,7 @@ const content = computed(() =>
   }),
 )
 const showBody = computed(() => content.value === 'body')
-const bodySkeleton = getRecordBodySkeleton(props.doctype) || RecordBodySkeleton
+const skeleton = getRecordBodySkeleton(props.doctype)
 const bodyHeader = shallowRef({})
 // where the body's buttons draw: in the header on a computer, the footer and ⋯ on a phone
 const bodyButtons = computed(() =>
@@ -318,14 +315,28 @@ const isBodyLoading = computed(
       !bodyData.failed.value &&
       (!bodyData.data.value || bodyData.isPartial.value)),
 )
-// once the body is in, the next sheet knows whether to keep the place
-watch(
-  () =>
-    showBody.value && isPhone.value && !isBodyLoading.value
-      ? Boolean(bodyButtons.value.phoneMain)
-      : null,
-  (main) => main === null || notePhoneMain(props.doctype, main),
+// the skeleton has the body's shape from the record, else the list row it was
+// opened from; a phone sheet's footer keeps the place of the body's main button
+const isRecordLoaded = computed(() => Boolean(document.doc?.name))
+const skeletonRecord = computed(() =>
+  isRecordLoaded.value ? document.doc : bodyData.row,
 )
+const keepsPhoneMain = computed(() =>
+  skeleton.hasPhoneMain(skeletonRecord.value, {
+    canWrite: Boolean(permissions.data?.permissions?.write ?? true),
+  }),
+)
+// a record opened with no list row shows once it loads, so its first frame has
+// its shape. On a page load the page under it draws its own skeleton meanwhile;
+// opened from another page, it shows after HOLD_MS at most, so a click is
+// never left without a skeleton.
+const HOLD_MS = 300
+const isPageLoad = !window.history.state?.back
+const isHeld = ref(editMode.value && !isRecordLoaded.value && !bodyData.row)
+if (isHeld.value && !isPageLoad) {
+  setTimeout(() => (isHeld.value = false), HOLD_MS)
+}
+watch(isRecordLoaded, (loaded) => loaded && (isHeld.value = false))
 const bodyProps = computed(() =>
   getRecordBodyProps(body.value, {
     doctype: props.doctype,
@@ -399,7 +410,7 @@ function hasContent(value) {
 }
 
 const open = computed({
-  get: () => show.value,
+  get: () => show.value && !isHeld.value,
   set: (value) => (value ? (show.value = true) : requestClose()),
 })
 

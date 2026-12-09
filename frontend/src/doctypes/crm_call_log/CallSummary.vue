@@ -53,7 +53,7 @@
     </div>
 
     <!-- a list row's data draws the people first; the rest waits for the call -->
-    <RecordBodySkeleton v-if="isPartial" :doc="doc" part="rows" />
+    <RecordBodySkeleton v-if="isPartial" :record="doc" part="rows" />
     <div v-else class="flex flex-col gap-2">
       <RecordingPlayer
         v-if="log.recording_url_path"
@@ -112,7 +112,7 @@
   <div v-else-if="failed" class="py-6 text-center text-base text-ink-gray-5">
     {{ __('The call could not be loaded.') }}
   </div>
-  <RecordBodySkeleton v-else :doc="doc" />
+  <RecordBodySkeleton v-else :record="doc" />
 </template>
 
 <script setup>
@@ -129,6 +129,7 @@ import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCallActions } from './callActions'
 import { getCallCommands } from './callCommands'
+import { getSummaryShape } from './callColumns'
 import RecordBodySkeleton from './RecordBodySkeleton.vue'
 import RecordingPlayer from './RecordingPlayer.vue'
 
@@ -255,9 +256,9 @@ const actions = computed(() =>
         isLoaded.value ? log.value.recording_url_path : props.doc.recording_url,
       ),
     },
-    isLinked: Boolean(
-      isLoaded.value ? log.value.reference : props.doc.reference_docname,
-    ),
+    isLinked: isLoaded.value
+      ? Boolean(log.value.reference)
+      : getSummaryShape(props.doc).isLinked,
     canCall: callEnabled.value,
     canWrite: Boolean(permissions.data?.permissions?.write),
   }),

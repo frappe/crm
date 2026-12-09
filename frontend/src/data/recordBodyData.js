@@ -29,7 +29,8 @@ export function forgetRecordBody(doctype, name) {
  * reloads it. `getBody()` gives the body, or null.
  *
  * Returns `data` (the method's answer, else the seed, else null), `isPartial`
- * (only the seed so far), `failed` and `reload`.
+ * (only the seed so far), `failed`, `reload`, and `row`, the list row the
+ * record was opened from (or null), which its skeleton draws from.
  */
 export function useRecordBodyData(doctype, name, getBody) {
   const spec = computed(() => (name && getBody()?.data) || null)
@@ -46,6 +47,7 @@ export function useRecordBodyData(doctype, name, getBody) {
   onRecordDialogWrite(null, reload)
 
   return {
+    row: seeds.get(keyOf(doctype, name)) || null,
     data: computed(() => resource.value?.data ?? seed.value),
     isPartial: computed(() => !resource.value?.data && Boolean(seed.value)),
     failed: computed(

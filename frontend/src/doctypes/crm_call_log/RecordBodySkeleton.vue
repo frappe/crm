@@ -1,6 +1,7 @@
 <!-- CallSummary while its call loads: the two parties with the length between
-     them, the recording bar and the linked rows, at the summary's own sizes.
-     The record, once loaded, says whether a recording and how many rows show. -->
+     them, the recording bar and the summary's rows, at the summary's own sizes.
+     `record` is the call's list row or its record (getSummaryShape): either
+     says whether a recording, a lead or deal, and how many notes and tasks show. -->
 <template>
   <div
     class="flex flex-col gap-5"
@@ -37,21 +38,22 @@
       </template>
     </div>
     <div class="flex flex-col gap-2">
-      <Skeleton v-if="doc?.recording_url" class="h-9 rounded-4" />
+      <Skeleton v-if="shape.hasRecording" class="h-9 rounded-4" />
       <div
         class="divide-y divide-outline-gray-1 rounded-4 border border-outline-gray-2"
       >
-        <!-- a phone row wraps to two lines, as the summary's do -->
+        <!-- a phone row wraps to two lines, as the summary's do; the
+             "not linked" row stays on one -->
         <div
-          v-for="(width, i) in rowWidths"
-          :key="i"
+          v-for="row in rows"
+          :key="row.key"
           class="flex gap-2.5 px-3"
-          :class="isPhone ? 'items-start py-2.5' : 'h-11 items-center'"
+          :class="row.wraps ? 'items-start py-2.5' : 'h-11 items-center'"
         >
           <Skeleton class="size-4 shrink-0 rounded" />
           <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <Skeleton class="my-1 h-3.5 rounded" :class="width" />
-            <Skeleton v-if="isPhone" class="my-1 h-3.5 w-32 rounded" />
+            <Skeleton class="my-1 h-3.5 rounded" :class="row.width" />
+            <Skeleton v-if="row.wraps" class="my-1 h-3.5 w-32 rounded" />
           </div>
         </div>
       </div>
@@ -59,23 +61,52 @@
   </div>
 </template>
 
+<script>
+import { loadTelephony } from '@/composables/telephony'
+import { getCallActions } from './callActions'
+import { getSummaryShape } from './callColumns'
+
+/**
+ * Whether the call's body will have a main button (a phone sheet's footer
+ * button), from its list row or record: Call again or back when a call
+ * integration is on, else Create Lead for a call with no lead or deal.
+ * Until the integrations load (a direct load), a call back is likely.
+ */
+export function hasPhoneMain(record, { canWrite = true } = {}) {
+  const { primary, buttons } = getCallActions({
+    call: { type: record?.type, status: record?.status },
+    isLinked: getSummaryShape(record).isLinked,
+    canCall: isCallOn(),
+    canWrite,
+  })
+  return Boolean(primary || buttons.length)
+}
+
+function isCallOn() {
+  const data = loadTelephony().data
+  return data ? Object.values(data.integrations || {}).some(Boolean) : true
+}
+</script>
+
 <script setup>
 import { isPhone } from '@/composables/phone'
 import { Skeleton } from 'frappe-ui'
 import { computed } from 'vue'
-import { getSummaryRowCount } from './callColumns'
 
 const props = defineProps({
-  doc: { type: Object, default: null },
+  record: { type: Object, default: null },
   // 'rows': the recording and the rows only, under people a list row drew
   part: { type: String, default: 'all' },
 })
 
 const WIDTHS = ['w-48', 'w-64', 'w-56']
-const rowWidths = computed(() =>
-  Array.from(
-    { length: getSummaryRowCount(props.doc) },
-    (_, i) => WIDTHS[i % WIDTHS.length],
-  ),
-)
+const shape = computed(() => getSummaryShape(props.record))
+const rows = computed(() => {
+  const { isLinked, linkedCount } = shape.value
+  return Array.from({ length: 1 + linkedCount }, (_, i) => ({
+    key: i,
+    width: WIDTHS[i % WIDTHS.length],
+    wraps: isPhone.value && (i > 0 || isLinked),
+  }))
+})
 </script>

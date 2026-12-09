@@ -6,6 +6,7 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api.doc import get_data
 from crm.api.list_view import get_kanban_view, get_list_view
+from crm.fcrm.doctype.crm_call_log import crm_call_log
 from crm.fcrm.doctype.crm_call_log.test_crm_call_log import create_test_call_log
 
 # ToDo has no CRM code, so the tests patch the hooks onto its controller
@@ -179,6 +180,30 @@ class TestCallLogListData(IntegrationTestCase):
 		self.assertIsNone(rows[unknown.name]["_contact"])
 		self.assertEqual(rows[unknown.name]["telephony_medium"], "Manual")
 		self.assertNotIn("_caller", rows[linked.name])
+
+	def test_call_log_rows_count_the_notes_and_tasks_their_summary_lists(self):
+		note = frappe.get_doc({"doctype": "FCRM Note", "title": "Row note"}).insert()
+		other = frappe.get_doc({"doctype": "FCRM Note", "title": "Other note"}).insert()
+		linked = create_test_call_log(note=note.name)
+		for doctype, name in [("FCRM Note", note.name), ("FCRM Note", other.name)]:
+			linked.link_with_reference_doc(doctype, name)
+		with patch.object(crm_call_log, "LINKED_LIMIT", 2):
+			for i in range(3):
+				task = frappe.get_doc({"doctype": "CRM Task", "title": f"Row task {i}"}).insert()
+				linked.link_with_reference_doc("CRM Task", task.name)
+			linked.save()
+			bare = create_test_call_log()
+
+			result = get_list_view(
+				"CRM Call Log",
+				filters={"name": ("in", [linked.name, bare.name])},
+				columns=[{"key": "status", "label": "Status", "type": "Select"}],
+			)
+
+		rows = {record["name"]: record for record in result["records"]}
+		# the note field and its link are one note; three tasks are capped at the limit
+		self.assertEqual((rows[linked.name]["_note_count"], rows[linked.name]["_task_count"]), (2, 2))
+		self.assertEqual((rows[bare.name]["_note_count"], rows[bare.name]["_task_count"]), (0, 0))
 
 	def test_call_log_rows_read_the_reference_when_the_view_leaves_it_out(self):
 		lead = frappe.get_doc(

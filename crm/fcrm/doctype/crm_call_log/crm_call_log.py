@@ -159,24 +159,19 @@ class CRMCallLog(Document):
 
 	@staticmethod
 	def get_additional_list_data(calls):
-		"""Each row's other party (`_contact`) and linked lead or deal (`_reference`).
+		"""Each row's other party (`_contact`), linked lead or deal (`_reference`), and how many notes
+		and tasks its summary lists (`_note_count`, `_task_count`, at most LINKED_LIMIT each).
 
 		A view's rows may leave out the fields this reads, so it reads them itself.
 		"""
 		names = [call["name"] for call in calls]
-		links = get_crm_links(names)
+		links = get_list_links(names)
 		rows = frappe.get_all(
 			"CRM Call Log",
 			filters={"name": ("in", names)},
-			fields=["name", "type", "from", "to", "reference_doctype", "reference_docname"],
+			fields=["name", "type", "from", "to", "note", "reference_doctype", "reference_docname"],
 		)
-		return {
-			row.name: {
-				"_contact": get_contact_summary(row),
-				"_reference": get_list_reference(row, links.get(row.name)),
-			}
-			for row in rows
-		}
+		return {row.name: get_list_row_data(row, links.get(row.name, [])) for row in rows}
 
 	def has_link(self, doctype, name):
 		for link in self.links:
@@ -299,8 +294,8 @@ def get_other_number(call) -> str | None:
 	return call.get("from") if call.get("type") == "Incoming" else call.get("to")
 
 
-def get_crm_links(names: list[str]) -> dict[str, dict]:
-	"""The first lead or deal each call log links to, by call log name."""
+def get_list_links(names: list[str]) -> dict[str, list]:
+	"""Each call log's lead, deal, note and task links, in order, by call log name."""
 	if not names:
 		return {}
 	links = frappe.get_all(
@@ -308,22 +303,36 @@ def get_crm_links(names: list[str]) -> dict[str, dict]:
 		filters={
 			"parenttype": "CRM Call Log",
 			"parent": ("in", names),
-			"link_doctype": ("in", CRM_REFERENCES),
+			"link_doctype": ("in", (*CRM_REFERENCES, "FCRM Note", "CRM Task")),
 		},
 		fields=["parent", "link_doctype", "link_name"],
 		order_by="idx asc",
 	)
-	first = {}
+	by_call = {}
 	for link in links:
-		first.setdefault(link.parent, {"doctype": link.link_doctype, "name": link.link_name})
-	return first
+		by_call.setdefault(link.parent, []).append(link)
+	return by_call
 
 
-def get_list_reference(call, link: dict | None) -> dict | None:
+def get_list_row_data(call, links: list) -> dict:
+	"""A list row's `_contact`, `_reference`, `_note_count` and `_task_count`."""
+	note_names, task_names = get_linked_names(call.note, links)
+	return {
+		"_contact": get_contact_summary(call),
+		"_reference": get_list_reference(call, links),
+		"_note_count": min(len(note_names), LINKED_LIMIT),
+		"_task_count": min(len(task_names), LINKED_LIMIT),
+	}
+
+
+def get_list_reference(call, links: list) -> dict | None:
 	"""The call's own lead or deal, else the first one it links to."""
 	if call.get("reference_doctype") in CRM_REFERENCES and call.get("reference_docname"):
 		return {"doctype": call.get("reference_doctype"), "name": call.get("reference_docname")}
-	return link
+	for link in links:
+		if link.link_doctype in CRM_REFERENCES:
+			return {"doctype": link.link_doctype, "name": link.link_name}
+	return None
 
 
 @frappe.whitelist(methods=["GET"])
@@ -372,19 +381,24 @@ def get_reference_summary(references: dict[str, str]) -> dict | None:
 
 def get_linked_records(doc) -> dict:
 	"""The notes and tasks the call links to (its `note` field first), as get_call_log returns them."""
-	note_names = [doc.note] if doc.note else []
-	task_names = []
-	for link in doc.links:
-		if link.link_doctype == "CRM Task":
-			task_names.append(link.link_name)
-		elif link.link_doctype == "FCRM Note" and link.link_name not in note_names:
-			note_names.append(link.link_name)
-
+	note_names, task_names = get_linked_names(doc.note, doc.links)
 	notes = get_permitted_docs("FCRM Note", note_names, ["name", "title", "content"])
 	for note in notes:
 		note.content = (strip_html_tags(note.content or "").strip())[:NOTE_TEXT_LENGTH]
 	tasks = get_permitted_docs("CRM Task", task_names, ["name", "title", "status", "priority", "due_date"])
 	return {"notes": notes, "note_count": len(note_names), "tasks": tasks, "task_count": len(task_names)}
+
+
+def get_linked_names(note: str | None, links) -> tuple[list[str], list[str]]:
+	"""The call's note names (its `note` field first) and task names, from its links."""
+	note_names = [note] if note else []
+	task_names = []
+	for link in links:
+		if link.link_doctype == "CRM Task":
+			task_names.append(link.link_name)
+		elif link.link_doctype == "FCRM Note" and link.link_name not in note_names:
+			note_names.append(link.link_name)
+	return note_names, task_names
 
 
 def get_permitted_docs(doctype: str, names: list[str], fields: list[str]) -> list[dict]:

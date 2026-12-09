@@ -11,4 +11,7 @@
 
 <script setup>
 import { Skeleton } from 'frappe-ui'
+
+// the record or its list row; this skeleton's shape does not depend on it
+defineProps({ record: { type: Object, default: null } })
 </script>

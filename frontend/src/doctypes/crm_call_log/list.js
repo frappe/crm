@@ -98,8 +98,18 @@ export function getRowActionNames(row) {
 // A call log opens in its dialog over the list (views.json); Create stays on the list
 export default {
   columns: CALL_COLUMNS,
-  // what the cells and a call back read, whatever columns the user shows
-  fetch: ['type', 'from', 'to', 'caller', 'receiver', 'telephony_medium'],
+  // what the cells, a call back and the record's skeleton (its summary's
+  // shape) read, whatever columns the user shows
+  fetch: [
+    'type',
+    'status',
+    'from',
+    'to',
+    'caller',
+    'receiver',
+    'telephony_medium',
+    'recording_url',
+  ],
   rowActions: CALL_ROW_ACTIONS,
   // a phone row's title: the other party's name, else their number, not the call's ID
   rowTitle: (row) => getCallTitle(row),

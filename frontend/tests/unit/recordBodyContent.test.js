@@ -1,14 +1,11 @@
 // What a record dialog draws (getDialogContent) and the full page's Overview tab
 // (getOverviewTab), for a record script's body.
-import {
-  expectsPhoneMain,
-  getDialogContent,
-  getOverviewTab,
-  notePhoneMain,
-} from '@/utils/recordBody'
+import { getDialogContent, getOverviewTab } from '@/utils/recordBody'
 import { getRecordBodySkeleton } from '@/doctypes/recordSkeletons'
-import CallSkeleton from '@/doctypes/crm_call_log/RecordBodySkeleton.vue'
-import { getSummaryRowCount } from '@/doctypes/crm_call_log/callColumns'
+import CallSkeleton, {
+  hasPhoneMain,
+} from '@/doctypes/crm_call_log/RecordBodySkeleton.vue'
+import DefaultSkeleton from '@/components/GenericRecord/RecordBodySkeleton.vue'
 
 const body = { component: {} }
 const saved = { isSaved: true, editing: false }
@@ -38,17 +35,18 @@ describe('getDialogContent', () => {
 
 describe("a dialog's first skeleton", () => {
   it("is the doctype folder's own, before record.js loads", () => {
-    expect(getRecordBodySkeleton('CRM Call Log')).toBe(CallSkeleton)
-    expect(getRecordBodySkeleton('CRM Task')).toBeNull()
-    expect(getRecordBodySkeleton('')).toBeNull()
+    expect(getRecordBodySkeleton('CRM Call Log')).toEqual({
+      component: CallSkeleton,
+      hasPhoneMain,
+    })
   })
 
-  it("keeps a phone sheet's main button place as the last body had it", () => {
-    expect(expectsPhoneMain('Test Doctype')).toBe(true)
-    notePhoneMain('Test Doctype', null)
-    expect(expectsPhoneMain('Test Doctype')).toBe(false)
-    notePhoneMain('Test Doctype', { label: 'Call back' })
-    expect(expectsPhoneMain('Test Doctype')).toBe(true)
+  it('is the default one, with no main button, without a file of its own', () => {
+    for (const doctype of ['CRM Task', '']) {
+      const skeleton = getRecordBodySkeleton(doctype)
+      expect(skeleton.component).toBe(DefaultSkeleton)
+      expect(skeleton.hasPhoneMain({ name: 'x' })).toBe(false)
+    }
   })
 })
 
@@ -62,22 +60,5 @@ describe('getOverviewTab', () => {
     })
     expect(getOverviewTab(null, outlet)).toBeNull()
     expect(getOverviewTab({}, outlet)).toBeNull()
-  })
-})
-
-describe("a call summary skeleton's rows", () => {
-  it('counts the lead or deal row, then each note and task once', () => {
-    expect(getSummaryRowCount(null)).toBe(1)
-    expect(
-      getSummaryRowCount({
-        note: 'N1',
-        links: [
-          { link_doctype: 'FCRM Note', link_name: 'N1' },
-          { link_doctype: 'FCRM Note', link_name: 'N2' },
-          { link_doctype: 'CRM Task', link_name: '7' },
-          { link_doctype: 'Contact', link_name: 'C1' },
-        ],
-      }),
-    ).toBe(4)
   })
 })
