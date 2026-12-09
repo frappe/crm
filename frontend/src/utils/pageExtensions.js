@@ -261,13 +261,21 @@ export function splitHeaderItems(items = []) {
   return { components, primary, buttons }
 }
 
+// the ⋯ button and the gap before it; the column also takes the row's free
+// width, so ⋯ ends on the row's right lane and no blank column follows it
+export const ROW_ACTIONS_COLUMN = {
+  fieldname: ROW_ACTIONS_FIELD,
+  label: '',
+  width: 'minmax(2.25rem, 1fr)',
+  align: 'right',
+  sortable: false,
+  resizable: false,
+}
+
 /** The shared List's columns, with the row actions column last when there are any. */
 export function addRowActionsColumn(columns, rowActions = []) {
   if (!rowActions.length) return columns
-  return [
-    ...columns,
-    { fieldname: ROW_ACTIONS_FIELD, label: '', width: '3rem', align: 'right' },
-  ]
+  return [...columns, ROW_ACTIONS_COLUMN]
 }
 
 /** A row's actions as Dropdown options; an action whose condition throws is hidden. */

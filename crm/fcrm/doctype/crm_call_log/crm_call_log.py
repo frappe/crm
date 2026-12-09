@@ -86,6 +86,7 @@ class CRMCallLog(Document):
 
 	@staticmethod
 	def default_list_data():
+		# the 8 columns and the row actions fit a 1440px window's list
 		columns = [
 			{
 				"label": "Caller",
@@ -105,19 +106,19 @@ class CRMCallLog(Document):
 				"label": "Type",
 				"type": "Select",
 				"key": "type",
-				"width": "9rem",
+				"width": "6rem",
 			},
 			{
 				"label": "Status",
 				"type": "Select",
 				"key": "status",
-				"width": "9rem",
+				"width": "7rem",
 			},
 			{
 				"label": "Duration",
 				"type": "Duration",
 				"key": "duration",
-				"width": "6rem",
+				"width": "6.5rem",
 			},
 			{
 				"label": "From (number)",
@@ -135,7 +136,7 @@ class CRMCallLog(Document):
 				"label": "Created On",
 				"type": "Datetime",
 				"key": "creation",
-				"width": "8rem",
+				"width": "7rem",
 			},
 		]
 		rows = [

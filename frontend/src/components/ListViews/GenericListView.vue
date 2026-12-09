@@ -19,7 +19,7 @@
       v-else-if="groups"
       ref="table"
       v-model:selection="selection"
-      v-model:sort="listSort"
+      v-model:sort="sort"
       :groups="groups"
       :columns="listColumns"
       :rowLink="rowLink"
@@ -59,7 +59,7 @@
       v-else
       ref="table"
       v-model:selection="selection"
-      v-model:sort="listSort"
+      v-model:sort="sort"
       :columns="listColumns"
       :rows="rows"
       :loading="loading"
@@ -259,12 +259,6 @@ const emit = defineEmits([
 ])
 
 const sort = defineModel('sort', { type: Array, default: () => [] })
-// the row actions column has a header like any other, but no field to sort by
-const listSort = computed({
-  get: () => sort.value,
-  set: (value) =>
-    (sort.value = value.filter((s) => s.fieldname !== ROW_ACTIONS_FIELD)),
-})
 
 const router = useRouter()
 const { isVisited } = useVisitedRecords(props.doctype)
@@ -282,11 +276,17 @@ const bulkActionOptions = computed(() =>
   getBulkActionOptions(props.list.data?.permissions),
 )
 
-const listColumns = computed(() =>
-  addRowActionsColumn(getListColumns(props.columns), props.rowActions),
-)
+// the ⋯ column shows only while a shown row has an action
 const hasRowActions = computed(() =>
-  listColumns.value.some((c) => c.fieldname === ROW_ACTIONS_FIELD),
+  shownRows.value.some(
+    (row) => getRowActionOptions(props.rowActions, row).length,
+  ),
+)
+const listColumns = computed(() =>
+  addRowActionsColumn(
+    getListColumns(props.columns),
+    hasRowActions.value ? props.rowActions : [],
+  ),
 )
 // the floating bars cover the last rows, so the table leaves room under them
 const hasRoom = computed(() => selection.value.length > 0 || props.saveBarOpen)
@@ -489,14 +489,26 @@ defineExpose({
   background-color: var(--surface-gray-2);
 }
 
-/* The row actions cell stays at the row's right edge, on the row's own background. */
+/* The row actions cell stays on the page's right lane (the list's gutter), where
+   the toolbar's ⋯ sits, at rest and scrolled. While columns pass under it, a
+   line marks its edge, as the sticky header's border does, and its background
+   also covers the gutter to its right, so no column shows past it. */
+.generic-list {
+  --row-actions-gutter: 1.25rem;
+  --row-actions-background: var(--surface-base);
+}
+
 .generic-list :deep([data-slot='list-cell']:has(> [data-row-actions])),
 .generic-list[data-row-actions-column]
   :deep([data-slot='list-header'] > :nth-last-child(2)) {
   position: sticky;
-  right: 0;
+  right: var(--row-actions-gutter);
   z-index: 1;
-  background-color: var(--surface-base);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  background-color: var(--row-actions-background);
 }
 
 .generic-list
@@ -504,7 +516,7 @@ defineExpose({
     [data-slot='list-row']:hover
       > [data-slot='list-cell']:has(> [data-row-actions])
   ) {
-  background-color: var(--surface-gray-1);
+  --row-actions-background: var(--surface-gray-1);
 }
 
 .generic-list
@@ -512,13 +524,15 @@ defineExpose({
     [data-slot='list-row']:has([data-row-tint])
       > [data-slot='list-cell']:has(> [data-row-actions])
   ) {
-  background-color: var(--surface-gray-2);
+  --row-actions-background: var(--surface-gray-2);
 }
 
 .generic-list[data-pinned-stuck]
   :deep([data-slot='list-cell']:has(> [data-row-actions])),
 .generic-list[data-pinned-stuck]
   :deep([data-slot='list-header'] > :nth-last-child(2)) {
-  box-shadow: inset 1px 0 0 var(--outline-gray-2);
+  box-shadow:
+    inset 1px 0 0 var(--outline-gray-1),
+    var(--row-actions-gutter) 0 0 var(--row-actions-background);
 }
 </style>

@@ -210,9 +210,12 @@ describe('list cells and row actions', () => {
   it('adds the row actions column only when there are actions', () => {
     const columns = [{ fieldname: 'title' }]
     expect(addRowActionsColumn(columns, [])).toBe(columns)
-    expect(
-      addRowActionsColumn(columns, [{ label: 'Copy' }]).at(-1).fieldname,
-    ).toBe(ROW_ACTIONS_FIELD)
+    const actions = addRowActionsColumn(columns, [{ label: 'Copy' }]).at(-1)
+    expect(actions.fieldname).toBe(ROW_ACTIONS_FIELD)
+    // no sort or resize on ⋯; it takes the row's free width (an fr track, so
+    // the List adds no blank column after it) and ⋯ ends on the right lane
+    expect(actions).toMatchObject({ sortable: false, resizable: false })
+    expect(actions.width).toBe('minmax(2.25rem, 1fr)')
   })
 
   it('shows a row action when its condition holds, hides it when it throws', () => {
