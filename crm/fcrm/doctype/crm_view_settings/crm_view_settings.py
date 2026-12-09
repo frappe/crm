@@ -169,6 +169,15 @@ def check_permission(doc):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
+def get_visibility_filters(user: str | None) -> dict:
+	"""The `or_filters` that pick the saved views `user` may see: every public view and the user's
+	own. Only `public` makes a view public: a public view's `user` does not narrow it, and a view
+	that is not public and has no user is no one's. With no user, public views only."""
+	if not user:
+		return {"public": 1}
+	return {"public": 1, "user": user}
+
+
 def remove_duplicates(l):
 	return list(dict.fromkeys(l))
 

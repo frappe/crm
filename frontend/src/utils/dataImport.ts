@@ -77,7 +77,8 @@ export function getDataImportRow(row: string, dataImport: DataImportRow) {
   return dataImport[row]
 }
 
-const importQueryKeys: (keyof ImportListQuery)[] = [
+// the URL keys of a list filtered to one import's records
+export const importQueryKeys: (keyof ImportListQuery)[] = [
   'import',
   'import_field',
   'import_user',

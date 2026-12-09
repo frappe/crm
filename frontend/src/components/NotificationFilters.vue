@@ -1,18 +1,23 @@
 <template>
   <div class="flex items-center justify-between gap-2 px-4 pb-2">
     <TabButtons v-model="read" :options="readOptions" />
-    <Dropdown :options="categoryOptions" align="end">
+    <DropdownSheet
+      :options="categoryOptions"
+      :title="__('Category')"
+      align="end"
+    >
       <Button
         :label="current.label"
         icon-left="lucide-list"
         icon-right="lucide-chevron-down"
       />
-    </Dropdown>
+    </DropdownSheet>
   </div>
 </template>
 <script setup lang="ts">
 import type { NotificationCategory } from '@/utils/notifications'
-import { Button, Dropdown, TabButtons } from 'frappe-ui'
+import DropdownSheet from '@/components/DropdownSheet.vue'
+import { Button, TabButtons } from 'frappe-ui'
 import { computed } from 'vue'
 
 const read = defineModel<'all' | 'unread'>('read', { required: true })

@@ -11,9 +11,11 @@ import {
   isPageWord,
   setPageRoutes,
 } from '@/utils/doctypeRoutes'
-import { withSettingsHash } from '@/utils/settingsHash'
+import { withLayerHash } from '@/utils/layerHash'
 
 let setupChecked = false
+
+const isMobileView = () => window.innerWidth < 768
 
 // sent with the page boot, so the redirect needs no request and nothing renders first
 function needsSetup() {
@@ -25,6 +27,11 @@ function getSetupRedirect(to) {
   if (setupChecked) return null
   setupChecked = true
   return needsSetup() ? { name: 'Setup' } : null
+}
+
+// a standard view's filters live in the query; only the open view remounts a list
+function getListViewKey(route) {
+  return `${route.path}?view=${route.query.view ?? ''}`
 }
 
 const routes = [
@@ -43,29 +50,36 @@ const routes = [
     name: 'Dashboard',
     component: () => import('@/pages/Dashboard.vue'),
   },
+  // the Leads and Deals lists are the generic list page; the routes keep their
+  // names and paths, so saved views, landing pages and links still find them
   {
     alias: '/leads',
     path: '/leads/view/:viewType?',
     name: 'Leads',
-    component: () => import('@/pages/Leads.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'CRM Lead' },
+    meta: { viewKey: getListViewKey },
   },
+  // the Lead and Deal record pages are the generic one; the routes keep their names and paths
   {
     path: '/leads/:leadId',
     name: 'Lead',
-    component: () => import(`@/pages/${handleMobileView('Lead')}.vue`),
-    props: true,
+    component: () => import('@/pages/GenericRecord.vue'),
+    props: (route) => ({ doctype: 'CRM Lead', name: route.params.leadId }),
   },
   {
     alias: '/deals',
     path: '/deals/view/:viewType?',
     name: 'Deals',
-    component: () => import('@/pages/Deals.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'CRM Deal' },
+    meta: { viewKey: getListViewKey },
   },
   {
     path: '/deals/:dealId',
     name: 'Deal',
-    component: () => import(`@/pages/${handleMobileView('Deal')}.vue`),
-    props: true,
+    component: () => import('@/pages/GenericRecord.vue'),
+    props: (route) => ({ doctype: 'CRM Deal', name: route.params.dealId }),
   },
   {
     alias: '/notes',
@@ -79,29 +93,38 @@ const routes = [
     name: 'Tasks',
     component: () => import('@/pages/Tasks.vue'),
   },
+  // Contact and CRM Organization moved onto the generic pages; their routes keep
+  // their names and paths, so saved views, landing pages and links still find them
   {
     alias: '/contacts',
     path: '/contacts/view/:viewType?',
     name: 'Contacts',
-    component: () => import('@/pages/Contacts.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'Contact' },
+    meta: { viewKey: getListViewKey },
   },
   {
     path: '/contacts/:contactId',
     name: 'Contact',
-    component: () => import(`@/pages/${handleMobileView('Contact')}.vue`),
-    props: true,
+    component: () => import('@/pages/GenericRecord.vue'),
+    props: (route) => ({ doctype: 'Contact', name: route.params.contactId }),
   },
   {
     alias: '/organizations',
     path: '/organizations/view/:viewType?',
     name: 'Organizations',
-    component: () => import('@/pages/Organizations.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'CRM Organization' },
+    meta: { viewKey: getListViewKey },
   },
   {
     path: '/organizations/:organizationId',
     name: 'Organization',
-    component: () => import(`@/pages/${handleMobileView('Organization')}.vue`),
-    props: true,
+    component: () => import('@/pages/GenericRecord.vue'),
+    props: (route) => ({
+      doctype: 'CRM Organization',
+      name: route.params.organizationId,
+    }),
   },
   {
     alias: '/call-logs',
@@ -142,10 +165,7 @@ const routes = [
     name: 'Generic List',
     component: () => import('@/pages/GenericList.vue'),
     props: (route) => ({ slug: route.params.slug }),
-    // a standard view's filters live in the query; only the open view remounts it
-    meta: {
-      viewKey: (route) => `${route.path}?view=${route.query.view ?? ''}`,
-    },
+    meta: { viewKey: getListViewKey },
   },
   {
     alias: '/app/:slug/:name',
@@ -177,12 +197,6 @@ const routes = [
 ]
 
 setPageRoutes(routes)
-
-const isMobileView = () => window.innerWidth < 768
-
-const handleMobileView = (componentName) => {
-  return isMobileView() ? `Mobile${componentName}` : componentName
-}
 
 async function mobileHomeRoute() {
   const { views, getDefaultView } = viewsStore()
@@ -300,7 +314,7 @@ let router = createRouter({
 })
 
 router.beforeEach(async (to, from, routerNext) => {
-  const next = (redirect) => routerNext(withSettingsHash(to, redirect))
+  const next = (redirect) => routerNext(withLayerHash(to, redirect))
   router.previousRoute = from
 
   const { isLoggedIn } = sessionStore()
@@ -326,7 +340,13 @@ router.beforeEach(async (to, from, routerNext) => {
     next({ name: 'Not Permitted' })
   } else if (to.name === 'Not Permitted' && isLoggedIn && isCrmUser()) {
     next({ name: 'Home' })
-  } else if (to.name === 'Home' && isLoggedIn && isMobileView()) {
+  } else if (
+    to.name === 'Home' &&
+    isLoggedIn &&
+    isMobileView() &&
+    from === START_LOCATION
+  ) {
+    // a phone opens on its default view; Home is a page in its Menu
     next(await mobileHomeRoute())
   } else if (to.name === 'Home' && isLoggedIn && from === START_LOCATION) {
     const landing = await landingPageRoute()
@@ -336,11 +356,6 @@ router.beforeEach(async (to, from, routerNext) => {
     window.location.href = '/login?redirect-to=/crm'
   } else if (to.matched.length === 0) {
     next({ name: 'Invalid Page' })
-  } else if (['Deal', 'Lead'].includes(to.name) && !to.hash) {
-    let storageKey = to.name === 'Deal' ? 'lastDealTab' : 'lastLeadTab'
-    const activeTab = localStorage.getItem(storageKey) || 'activity'
-    const hash = '#' + activeTab
-    next({ ...to, hash })
   } else if (['Generic List', 'Generic Record'].includes(to.name)) {
     next(await getGenericRouteRedirect(to))
   } else if (

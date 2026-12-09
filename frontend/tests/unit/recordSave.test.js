@@ -1,5 +1,5 @@
 // useDocument's checkModified save: values go to crm.api.record.update_record
-// with the loaded `modified`, and a refused stale save is kept as `conflict`.
+// with their loaded values, and a refused stale save is kept as `conflict`.
 vi.mock('@/data/script', () => ({
   getScript: () => ({ setupScript: vi.fn(), scripts: {} }),
 }))
@@ -31,7 +31,7 @@ vi.mock('@/utils', () => ({
   parseAssignees: (d) => d,
   sanitizeText: (t) => t,
 }))
-vi.mock('@/utils/fieldTransforms', () => ({ findMissingMandatory: () => [] }))
+vi.mock('@/utils/fieldTransforms', () => ({ findMissingRequired: () => [] }))
 vi.mock('@/utils/whatsappRecipient', () => ({
   CONFIRM_RECIPIENT_CHANGE: {},
   confirmRecipientChange: vi.fn(),
@@ -68,7 +68,7 @@ function openRecord(name, checkModified = true) {
 beforeEach(() => vi.clearAllMocks())
 
 describe('useDocument with checkModified', () => {
-  it('saves the writable changes with the loaded modified, then reloads', async () => {
+  it('saves the writable changes with their loaded values, then reloads', async () => {
     const document = openRecord('GRC-1')
     call.mockResolvedValue('m2')
 
@@ -78,10 +78,20 @@ describe('useDocument with checkModified', () => {
       doctype: 'GR Contract',
       name: 'GRC-1',
       values: { party: 'Globex' },
-      modified: 'm1',
+      original: { party: 'Acme' },
     })
     expect(document.reload).toHaveBeenCalled()
     expect(document.conflict).toBe(null)
+  })
+
+  it('sends null as the loaded value of a field the loaded record lacked', async () => {
+    const document = openRecord('GRC-3')
+    delete document.originalDoc.party
+    call.mockResolvedValue('m2')
+
+    await document.save.submit()
+
+    expect(call.mock.calls[0][1].original).toStrictEqual({ party: null })
   })
 
   it('keeps a refused stale save as a conflict, with the edit', async () => {

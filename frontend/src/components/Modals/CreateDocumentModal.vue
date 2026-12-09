@@ -1,5 +1,25 @@
 <template>
-  <Dialog v-model:open="show" :size="dialogOptions.size" bare>
+  <FormSheet
+    v-if="isPhone"
+    v-model:open="show"
+    :title="__(dialogOptions.title) || __('Untitled')"
+  >
+    <div v-if="tabs.data">
+      <FieldLayout :tabs="tabs.data" :data="_data.doc" :doctype="doctype" />
+      <ErrorMessage class="mt-2" :message="error" />
+    </div>
+    <template #actions>
+      <Button
+        v-for="action in dialogOptions.actions"
+        :key="action.label"
+        size="lg"
+        v-bind="action"
+        :label="__(action.label)"
+        :loading="loading"
+      />
+    </template>
+  </FormSheet>
+  <Dialog v-else v-model:open="show" :size="dialogOptions.size" bare>
     <template #default>
       <div class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6">
         <div class="mb-5 flex items-center justify-between">
@@ -49,11 +69,14 @@
 <script setup>
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import EditIcon from '@/components/Icons/EditIcon.vue'
+import { fieldsToFill } from '@/utils/fieldTransforms'
 import { usersStore } from '@/stores/users'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
 import { isMobileView } from '@/composables/settings'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
+import FormSheet from '@/components/FormSheet.vue'
+import { isPhone } from '@/composables/phone'
 import { createResource, ErrorMessage, call } from 'frappe-ui'
 import { ref, nextTick, watch, computed } from 'vue'
 
@@ -71,7 +94,14 @@ const show = defineModel({ type: Boolean })
 const loading = ref(false)
 const error = ref(null)
 
-const { document: _data, triggerOnBeforeCreate } = useDocument(props.doctype)
+const {
+  document: _data,
+  triggerOnBeforeCreate,
+  markMissingRequired,
+} = useDocument(props.doctype)
+
+// a closed sheet's required marks go with it; its values stay for the next open
+watch(show, (open) => open || (_data.missingRequired = null))
 const { doctypeMeta } = getMeta(props.doctype)
 
 const dialogOptions = computed(() => {
@@ -133,6 +163,13 @@ async function create() {
   error.value = null
 
   await triggerOnBeforeCreate?.()
+
+  const missing = markMissingRequired(fieldsToFill(tabs.data || [], _data.doc))
+  if (missing.length) {
+    loading.value = false
+    error.value = __('Mandatory fields required: {0}', [missing.join(', ')])
+    return
+  }
 
   let doc = await call(
     'frappe.client.insert',

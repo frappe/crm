@@ -14,6 +14,7 @@ from crm.api.booking import (
 	to_iso,
 	to_system,
 )
+from crm.tests import make_default_outgoing_email_account
 
 HOSTS = ["booking-host-a@example.com", "booking-host-b@example.com"]
 
@@ -28,18 +29,7 @@ def next_monday() -> datetime:
 class TestBooking(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
-		if not frappe.db.exists("Email Account", {"default_outgoing": 1}):
-			frappe.get_doc(
-				{
-					"doctype": "Email Account",
-					"email_account_name": "_Test Booking",
-					"email_id": "booking@example.com",
-					"enable_outgoing": 1,
-					"default_outgoing": 1,
-					"no_smtp_authentication": 1,
-					"smtp_server": "localhost",
-				}
-			).insert(ignore_permissions=True)
+		make_default_outgoing_email_account("_Test Booking", "booking@example.com")
 		for email in HOSTS:
 			if not frappe.db.exists("User", email):
 				frappe.get_doc(
@@ -134,6 +124,19 @@ class TestBooking(IntegrationTestCase):
 		slots = self.slots_on_monday()
 		self.assertEqual(slots, [to_iso(self.at(9, m)) for m in (0, 30, 60, 90, 120, 150)])
 
+	def test_slots_sorted_when_hours_rows_are_not(self):
+		page = self.make_page(
+			[HOSTS[0]],
+			availability=[
+				{"workday": "Monday", "start_time": "14:00:00", "end_time": "15:00:00"},
+				{"workday": "Monday", "start_time": "09:00:00", "end_time": "10:00:00"},
+			],
+		)
+		# a meeting in the afternoon still blocks its slot when the morning row comes last
+		self.add_event(HOSTS[0], self.at(14, 30), self.at(15))
+		slots = self.slots_on_monday(page)
+		self.assertEqual(slots, [to_iso(self.at(9)), to_iso(self.at(9, 30)), to_iso(self.at(14))])
+
 	def test_events_and_buffer_block_slots(self):
 		self.add_event(HOSTS[0], self.at(10), self.at(10, 30))
 		self.assertNotIn(to_iso(self.at(10)), self.slots_on_monday())
@@ -144,6 +147,30 @@ class TestBooking(IntegrationTestCase):
 		for blocked in (self.at(9, 30), self.at(10), self.at(10, 30)):
 			self.assertNotIn(to_iso(blocked), slots)
 		self.assertIn(to_iso(self.at(9)), slots)
+
+	def test_slots_can_step_by_meeting_plus_buffer(self):
+		# 10:00-13:00 with 60-minute meetings and buffer fits two meetings, not one at 11:00
+		page = self.make_page(
+			[HOSTS[0]],
+			duration=60,
+			buffer=60,
+			slot_includes_buffer=1,
+			availability=[{"workday": "Monday", "start_time": "10:00:00", "end_time": "13:00:00"}],
+		)
+		self.assertEqual(self.slots_on_monday(page), [to_iso(self.at(h)) for h in (10, 12)])
+		self.book_as_guest(self.at(10), page=page)
+		self.assertEqual(self.slots_on_monday(page), [to_iso(self.at(12))])
+
+	def test_a_set_interval_wins_over_meeting_plus_buffer(self):
+		page = self.make_page(
+			[HOSTS[0]],
+			duration=60,
+			buffer=60,
+			slot_interval=60,
+			slot_includes_buffer=1,
+			availability=[{"workday": "Monday", "start_time": "10:00:00", "end_time": "13:00:00"}],
+		)
+		self.assertEqual(self.slots_on_monday(page), [to_iso(self.at(h)) for h in (10, 11, 12)])
 
 	def test_weekly_repeating_event_blocks_slots(self):
 		week_before = self.at(11, days=-7)
@@ -267,6 +294,46 @@ class TestBooking(IntegrationTestCase):
 		booking = frappe.get_doc("CRM Booking", {"token": result["token"]})
 		self.assertEqual(booking.reference_doctype, "CRM Deal")
 		self.assertEqual(frappe.db.get_value("CRM Deal", booking.reference_docname, "deal_owner"), HOSTS[0])
+
+	def book_with_phone(self, page, email, mobile_no):
+		form = frappe.get_doc("Web Form", page.web_form)
+		form.append("web_form_fields", {"fieldname": "mobile_no", "fieldtype": "Data", "label": "Phone"})
+		form.save(ignore_permissions=True)
+		result = self.book_as_guest(self.at(9), email=email, page=page, values={"mobile_no": mobile_no})
+		return frappe.db.get_value("CRM Booking", {"token": result["token"]}, "reference_docname")
+
+	def deal_with_phone(self, phone):
+		contact = frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": "Asha",
+				"phone_nos": [{"phone": phone, "is_primary_mobile_no": 1}],
+			}
+		).insert(ignore_permissions=True)
+		return frappe.get_doc({"doctype": "CRM Deal", "contacts": [{"contact": contact.name}]}).insert(
+			ignore_permissions=True
+		)
+
+	def test_a_deal_is_found_by_phone_when_the_email_is_new(self):
+		deal = self.deal_with_phone("+91-98765 43210")
+		page = self.make_page([HOSTS[0]], document_type="CRM Deal")
+		self.assertEqual(self.book_with_phone(page, "other@example.com", "098765-43210"), deal.name)
+
+	def test_a_different_phone_still_creates_a_deal(self):
+		deal = self.deal_with_phone("+91-9876543210")
+		page = self.make_page([HOSTS[0]], document_type="CRM Deal")
+		self.assertNotEqual(self.book_with_phone(page, "other@example.com", "9876543211"), deal.name)
+
+	def test_a_lead_is_found_by_phone_when_the_email_is_new(self):
+		lead = frappe.get_doc(
+			{
+				"doctype": "CRM Lead",
+				"first_name": "Ravi",
+				"email": "old@example.com",
+				"mobile_no": "9123456780",
+			}
+		).insert(ignore_permissions=True)
+		self.assertEqual(self.book_with_phone(self.page, "new@example.com", "+91 91234 56780"), lead.name)
 
 	def test_form_answers_go_to_a_new_lead(self):
 		self.add_fields()

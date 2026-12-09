@@ -12,6 +12,7 @@
   "enabled",
   "is_standard",
   "section_break_xeox",
+  "summary",
   "script"
  ],
  "fields": [
@@ -52,8 +53,16 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Apply To",
-   "options": "Form\nList",
+   "options": "Form\nList\nKanban",
    "set_only_once": 1
+  },
+  {
+   "description": "What a page script does, from the checker. Old-format scripts have none.",
+   "fieldname": "summary",
+   "fieldtype": "Small Text",
+   "label": "Summary",
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "default": "0",
@@ -65,7 +74,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-02-23 12:31:42.629014",
+ "modified": "2026-12-08 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM Form Script",

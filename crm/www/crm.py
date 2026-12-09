@@ -20,6 +20,10 @@ def get_context():
 		frappe.throw(_("You do not have permission to access Frappe CRM"), frappe.PermissionError)
 
 	redirect_to_set_password()
+	if will_see_guided_setup():
+		from crm.demo.api import queue_demo_data
+
+		queue_demo_data()
 
 	frappe.db.commit()  # page renders are GET, not auto-committed  # nosemgrep
 	context = frappe._dict()
@@ -75,6 +79,8 @@ def get_context_for_dev():
 def get_boot():
 	from frappe.core.doctype.user.user import needs_password_setup
 
+	from crm.fcrm.sidebar import get_items_for_boot
+
 	return frappe._dict(
 		{
 			"frappe_version": frappe.__version__,
@@ -101,6 +107,7 @@ def get_boot():
 			"state_options": get_state_options(),
 			"is_insights_installed": is_insights_installed(),
 			"doctype_slugs": get_doctype_slugs() if frappe.session.user != "Guest" else {},
+			"crm_sidebar": get_items_for_boot(),
 		}
 	)
 

@@ -1,4 +1,5 @@
 import inspect
+from unittest.mock import patch
 
 import frappe
 from frappe.model.document import get_controller
@@ -9,7 +10,9 @@ from crm.api import doc, list_view
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.views import get_views
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
+from crm.tests import load_crm_user_test_records
 from crm.tests.test_record_api import AgentApiRules
+from crm.tests.test_search_sqlite import SALES_USER
 
 REPLACED = {
 	"get_data": "get_list_view",
@@ -21,6 +24,7 @@ REPLACED = {
 }
 BUILT_IN = ("CRM Lead", "CRM Deal", "CRM Organization", "Contact", "CRM Task", "FCRM Note", "CRM Call Log")
 KANBAN = ("CRM Lead", "CRM Deal", "CRM Task")
+COUNT_LIMIT_FILTERS = {"description": ["like", "Count limit test%"]}
 READS_WITH_POST = frozenset({"get_list_view", "get_kanban_view"})
 READS = frozenset(
 	{
@@ -37,8 +41,9 @@ READS = frozenset(
 
 class TestListViewApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = list_view
-	methods = READS | READS_WITH_POST | {"set_quick_filters"}
-	reads = READS
+	methods = READS | READS_WITH_POST | {"set_quick_filters", "get_breakdown"}
+	# get_breakdown needs group_by, so test_reads_do_not_write leaves it to test_breakdown
+	reads = READS | {"get_breakdown"}
 	reads_with_post = READS_WITH_POST
 
 	def test_reads_do_not_write(self):
@@ -91,6 +96,71 @@ class TestDeprecatedListMethods(IntegrationTestCase):
 		frappe.set_user("crm.user1@example.com")
 		with self.assertRaises(frappe.PermissionError):
 			list_view.set_quick_filters("CRM Deal", ["status"])
+
+
+class TestListViewCountLimit(IntegrationTestCase):
+	"""count_limit stops the total at the limit and says so in total_capped."""
+
+	def setUp(self):
+		load_crm_user_test_records()
+		frappe.set_user("Administrator")
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.names = [
+			frappe.get_doc(doctype="ToDo", description=f"Count limit test {i}").insert().name
+			for i in range(3)
+		]
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def get_total(self, count_limit):
+		result = list_view.get_list_view("ToDo", filters=COUNT_LIMIT_FILTERS, count_limit=count_limit)
+		return result["total"], result["total_capped"]
+
+	def test_count_stops_at_the_limit(self):
+		self.assertEqual(self.get_total(2), (2, True))
+
+	def test_count_under_or_at_the_limit_is_exact(self):
+		self.assertEqual(self.get_total(3), (3, False))
+		self.assertEqual(self.get_total(1000), (3, False))
+
+	def test_no_limit_counts_every_record(self):
+		self.assertEqual(self.get_total(0), (3, False))
+		self.assertEqual(list_view.get_list_view("ToDo", filters=COUNT_LIMIT_FILTERS)["total"], 3)
+
+	def test_capped_count_skips_records_the_user_cannot_read(self):
+		frappe.set_user(SALES_USER)
+		frappe.get_doc(doctype="ToDo", description="Count limit test own").insert()
+
+		self.assertEqual(self.get_total(1), (1, False))
+
+	def test_capped_count_goes_through_the_get_list_hook(self):
+		def keep_two(query):
+			return query.where(frappe.qb.DocType("ToDo").name.isin(self.names[:2]))
+
+		with patch.object(get_controller("ToDo"), "get_list", staticmethod(keep_two), create=True):
+			self.assertEqual(self.get_total(2), (2, False))
+
+
+class TestListViewCommentCount(IntegrationTestCase):
+	"""A Comments column gives each record its comment count."""
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_comments_column_gives_comment_count(self):
+		todo = frappe.get_doc(doctype="ToDo", description="Comment count test").insert()
+		todo.add_comment("Comment", "first")
+		todo.add_comment("Comment", "second")
+		result = list_view.get_list_view(
+			"ToDo",
+			filters={"name": todo.name},
+			columns=[
+				{"key": "description", "label": "Description"},
+				{"key": "_comments", "label": "Comments"},
+			],
+		)
+		self.assertEqual(result["records"][0]["_comment_count"], 2)
 
 
 class TestBuiltInDoctypes(IntegrationTestCase):
@@ -333,6 +403,39 @@ class TestMetaListDefaults(IntegrationTestCase):
 		defaults = meta_defaults([series, field("city", in_list_view=1)])
 		self.assertIsNone(defaults.select_field)
 		self.assertEqual(keys(defaults), ["name", "city", "modified"])
+
+
+class TestVirtualFieldsAreNotQueryable(IntegrationTestCase):
+	"""Virtual fields have no column, so the query builder refuses to sort, filter or group by them."""
+
+	def setUp(self):
+		meta = Meta(
+			frappe.get_doc(
+				{
+					"doctype": "DocType",
+					"name": "Virtual Field Test",
+					"module": "FCRM",
+					"fields": [field("city"), field("message_count", "Int", is_virtual=1)],
+				}
+			)
+		)
+		patcher = patch("frappe.get_meta", return_value=meta)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def test_sort_fields_skip_virtual_fields(self):
+		self.assert_offers_only_city(list_view.get_sort_fields("ToDo"))
+
+	def test_filter_fields_skip_virtual_fields(self):
+		self.assert_offers_only_city(list_view.get_filter_fields("ToDo"))
+
+	def test_group_by_fields_skip_virtual_fields(self):
+		self.assert_offers_only_city(list_view.get_group_by_fields("ToDo"))
+
+	def assert_offers_only_city(self, fields):
+		fieldnames = {f["fieldname"] for f in fields}
+		self.assertIn("city", fieldnames)
+		self.assertNotIn("message_count", fieldnames)
 
 
 GET_DATA_KEYS = {

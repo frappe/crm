@@ -5,7 +5,9 @@ import {
   isPagedRow,
 } from '@framework/ui/components/ActivityTimeline/pagination'
 import { subscribeToDoc } from '@framework/ui/socket'
-import { createResource } from 'frappe-ui'
+import { useDoctypeModal } from '@/composables/doctypeModal'
+import { isDocumentDeleted } from '@/data/document'
+import { createResource, getCachedResource } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
 import { onBeforeUnmount, onMounted } from 'vue'
 
@@ -24,20 +26,22 @@ export function useRecordActivities(doctype, name, socket) {
     url: 'crm.api.record.get_activities',
     method: 'GET',
     params: { doctype, name },
-    cache: ['RecordActivities', doctype, name],
+    cache: getCacheKey(doctype, name),
     auto: true,
     // a reload keeps the older pages already loaded
-    transform: (response) => {
-      const keys = new Set(response.activities.map((row) => row.key))
-      const olderRows = (timeline.data || []).filter(
-        (row) => isPagedRow(row) && !keys.has(row.key),
-      )
-      return [...response.activities, ...olderRows]
-    },
+    transform: (response) => [
+      ...response.activities,
+      ...getOlderPagedRows(timeline.data, response),
+    ],
     onSuccess: (response) => applyFirstPage(pagedSources, response),
   })
 
-  const refresh = useDebounceFn(() => timeline.reload(), REFRESH_DEBOUNCE_MS)
+  let isMounted = false
+  // Frappe sends a doc_update for a delete too: a refresh due after the page
+  // closed, or for a record this tab deleted, would fetch a record that is gone
+  const refresh = useDebounceFn(() => {
+    if (isMounted && !isDocumentDeleted(doctype, name)) timeline.reload()
+  }, REFRESH_DEBOUNCE_MS)
   const onDocUpdate = (data) => {
     if (data?.doctype === doctype && String(data.name) === String(name)) {
       refresh()
@@ -55,12 +59,14 @@ export function useRecordActivities(doctype, name, socket) {
 
   let leaveRoom = () => {}
   onMounted(() => {
+    isMounted = true
     if (!socket) return
     leaveRoom = subscribeToDoc(socket, doctype, name)
     socket.on('doc_update', onDocUpdate)
     socket.on('docinfo_update', onDocinfoUpdate)
   })
   onBeforeUnmount(() => {
+    isMounted = false
     leaveRoom()
     socket?.off('doc_update', onDocUpdate)
     socket?.off('docinfo_update', onDocinfoUpdate)
@@ -70,4 +76,66 @@ export function useRecordActivities(doctype, name, socket) {
     timeline,
     paginate: createHistoryPagination(doctype, name, timeline, pagedSources),
   }
+}
+
+/**
+ * The rows of older pages a reload keeps: paged rows the new first page does not cover. An email
+ * as new as the first page's oldest one would be on it, so one missing from it was deleted.
+ */
+export function getOlderPagedRows(rows, response) {
+  const keys = new Set(response.activities.map((row) => row.key))
+  const oldestEmail = response.activities
+    .filter((row) => row.type === 'email' && isPagedRow(row))
+    .map((row) => row.timestamp)
+    .sort()[0]
+  return (rows || []).filter((row) => {
+    if (!isPagedRow(row) || keys.has(row.key)) return false
+    if (row.type !== 'email') return true
+    return Boolean(response.has_more_emails && row.timestamp < oldestEmail)
+  })
+}
+
+/** The CRM Tasks of a record's open timeline, as its task rows carry them. */
+export function getRecordTasks(doctype, name) {
+  const timeline = getCachedResource(getCacheKey(doctype, name))
+  return (timeline?.data || [])
+    .filter((row) => row.type === 'task')
+    .map((row) => row.data)
+}
+
+// CRM's own forms for what a record's tabs add, by quick action key
+const ACTIVITY_FORMS = {
+  note: { doctype: 'FCRM Note', title: 'Note' },
+  task: { doctype: 'CRM Task', title: 'Task' },
+  logCall: { doctype: 'CRM Call Log', title: 'Call Log' },
+}
+
+/**
+ * Open the form for a new note, task or call log (`key`) linked to the
+ * record; its timeline reloads, and `onCreated` runs, once one is created.
+ * False for another key.
+ */
+export function openActivityForm(key, doctype, name, onCreated) {
+  const form = ACTIVITY_FORMS[key]
+  if (!form) return false
+  useDoctypeModal().showModal({
+    ...form,
+    defaults: { reference_doctype: doctype, reference_docname: name },
+    callbacks: {
+      afterInsert: () => {
+        reloadRecordActivities(doctype, name)
+        onCreated?.()
+      },
+    },
+  })
+  return true
+}
+
+/** Refetch a record's open timeline, for a change no realtime event reports, such as a note edit. */
+export function reloadRecordActivities(doctype, name) {
+  getCachedResource(getCacheKey(doctype, name))?.reload()
+}
+
+function getCacheKey(doctype, name) {
+  return ['RecordActivities', doctype, name]
 }

@@ -1,5 +1,5 @@
 <template>
-  <Dialog v-model:open="show" :title="__('WhatsApp Templates')" :size="'4xl'">
+  <SheetDialog v-model:open="show" :title="__('WhatsApp Templates')" size="4xl">
     <template #default>
       <div class="w-full flex items-center gap-2">
         <TextInput
@@ -99,17 +99,19 @@
         />
       </div>
     </template>
-  </Dialog>
+  </SheetDialog>
 </template>
 
 <script setup>
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
+import SheetDialog from '@/components/SheetDialog.vue'
 import { openSettings } from '@/composables/settings'
 import { useBroadcast } from '@/composables/useBroadcast'
 import { usersStore } from '@/stores/users'
 import { TemplateContent, useTemplates } from '@whatsapp/ui'
 import { Badge, ErrorMessage, toast } from 'frappe-ui'
+import { useEventListener } from '@vueuse/core'
 import { ref, computed, nextTick, watch } from 'vue'
 
 const props = defineProps({
@@ -117,6 +119,8 @@ const props = defineProps({
   docname: { type: String, default: '' },
   doc: { type: Object, default: () => ({}) },
   to: { type: String, default: '' },
+  // the WhatsApp account the conversation sends from; templates belong to one account
+  account: { type: String, default: '' },
 })
 
 const show = defineModel({ type: Boolean })
@@ -135,6 +139,7 @@ const templates = useTemplates({
   referenceDoctype: () => props.doctype,
   referenceDocname: () => props.docname,
   to: () => props.to,
+  account: () => props.account || undefined,
 })
 
 const missingRecipientError = computed(() =>
@@ -172,6 +177,13 @@ function fill(template, text) {
     name in fields ? String(props.doc[fields[name]] ?? '') : match,
   )
 }
+
+useEventListener(window, 'keydown', (event) => {
+  if (!show.value || event.key !== 'Enter' || !(event.metaKey || event.ctrlKey))
+    return
+  event.preventDefault()
+  if (selected.value && props.to && !sending.value) send()
+})
 
 async function send() {
   sending.value = true

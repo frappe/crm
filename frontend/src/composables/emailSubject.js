@@ -68,3 +68,8 @@ export function getEmailSubject(doctype, doc) {
   const template = userEmailSubjects.data?.[emailSubjectFields[doctype]]
   return renderEmailSubject(template, doc)
 }
+
+/** The floating writer's subject: "" for a doctype without a CRM format, so the writer uses the record's title. */
+export function getWriterSubject(doctype, doc) {
+  return doctype in emailSubjectFields ? getEmailSubject(doctype, doc) : ''
+}

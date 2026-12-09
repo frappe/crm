@@ -1,7 +1,7 @@
 import frappe
 from frappe.model.document import get_controller
 
-from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
+from crm.api.generic_pages import has_hand_built_page
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.list_query import KanbanQuery
 
@@ -11,10 +11,10 @@ BUILT_IN_VIEW_DEFAULTS = {"order_by": "modified desc", "group_by_field": "owner"
 def get_standard_view_defaults(doctype: str) -> dict:
 	"""The sort, group by and kanban field a standard view saves when the client sends none.
 
-	Built-in pages keep CRM's fixed defaults. Any other doctype gets the defaults get_list_view
+	Hand-built pages keep CRM's fixed defaults. Any other doctype gets the defaults get_list_view
 	and get_kanban_view pick: the meta sort and a Select field, or None when it has no Select.
 	"""
-	if doctype in BUILT_IN_PAGE_DOCTYPES:
+	if has_hand_built_page(doctype):
 		return dict(BUILT_IN_VIEW_DEFAULTS)
 	defaults = MetaListDefaults(frappe.get_meta(doctype))
 	return {

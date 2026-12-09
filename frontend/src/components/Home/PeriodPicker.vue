@@ -1,5 +1,5 @@
 <template>
-  <Dropdown :options="options">
+  <DropdownSheet :options="options" :title="title || __('Period')">
     <Button
       v-if="button"
       variant="outline"
@@ -9,20 +9,23 @@
     <button
       v-else
       type="button"
-      class="flex items-center gap-0.5 text-ink-gray-7 hover:text-ink-gray-9"
+      class="flex items-center gap-0.5 whitespace-nowrap text-ink-gray-7 hover:text-ink-gray-9"
     >
       {{ labels[current] }}
       <span class="lucide-chevron-down size-3" aria-hidden="true" />
     </button>
-  </Dropdown>
+  </DropdownSheet>
 </template>
 <script setup>
-import { Button, Dropdown } from 'frappe-ui'
+import DropdownSheet from '@/components/DropdownSheet.vue'
+import { Button } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
   period: { type: String, default: 'last_month' },
   labels: { type: Object, default: null },
+  /** The sheet's title on a phone; Period when not given. */
+  title: { type: String, default: '' },
   // A picker on its own in a widget header is a button; one inside a sentence stays text
   button: { type: Boolean, default: false },
 })

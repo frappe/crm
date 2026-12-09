@@ -8,7 +8,7 @@
       class="flex sm:mx-2.5 mx-2 pb-3.5"
       @end="updateColumn"
     >
-      <template #item="{ element: column }">
+      <template #item="{ element: column, index }">
         <div
           v-if="!column.column.delete"
           class="flex flex-col gap-2.5 min-w-72 w-72 hover:bg-surface-gray-2 rounded-6 p-2.5"
@@ -22,7 +22,7 @@
                     size="sm"
                     class="hover:!bg-surface-gray-2"
                   >
-                    <IndicatorIcon :class="parseColor(column.column.color)" />
+                    <IndicatorIcon v-bind="getDotProps(column, index)" />
                   </Button>
                 </template>
                 <template #default>
@@ -138,7 +138,10 @@
                   <div
                     class="relative z-10 pointer-events-none [&_button]:pointer-events-auto"
                   >
-                    <slot name="actions" v-bind="{ itemName: fields.name }">
+                    <slot
+                      name="actions"
+                      v-bind="{ fields, itemName: fields.name }"
+                    >
                       <div class="flex gap-2 items-center justify-between">
                         <div></div>
                         <Button
@@ -194,12 +197,13 @@
 <script setup>
 import RefreshIcon from '@/components/Icons/RefreshIcon.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+import { getStatusDotProps } from '@/composables/useRecordStatus'
 import { isTouchScreenDevice, colors, parseColor } from '@/utils'
 import Draggable from 'vuedraggable'
 import { Combobox, Dropdown, Popover } from 'frappe-ui'
 import { computed } from 'vue'
 
-defineProps({
+const props = defineProps({
   options: {
     type: Object,
     default: () => ({
@@ -208,6 +212,9 @@ defineProps({
       onNewClick: null,
       // a Link column shows its record's title
       getColumnLabel: null,
+      // (column, index) => a column's dot colour; without it, columns with
+      // no colour get one in turn
+      getColumnColor: null,
     }),
   },
 })
@@ -226,7 +233,7 @@ const columns = computed(() => {
   let _columns = kanban.value.data.data
 
   let has_color = _columns.some((column) => column.column?.color)
-  if (!has_color) {
+  if (!has_color && !props.options.getColumnColor) {
     _columns.forEach((column, i) => {
       column.column['color'] = colors[i % colors.length]
     })
@@ -239,9 +246,17 @@ const deletedColumns = computed(() => {
   return _columns
     ?.filter((col) => col['delete'])
     .map((col) => {
-      return { label: col.name, value: col.name }
+      const label = props.options.getColumnLabel?.(col.name) ?? col.name
+      return { label, value: col.name }
     })
 })
+
+function getDotProps(column, index) {
+  const color = props.options.getColumnColor
+    ? props.options.getColumnColor(column.column, index)
+    : column.column.color
+  return getStatusDotProps(color) || {}
+}
 
 function actions(column) {
   return [

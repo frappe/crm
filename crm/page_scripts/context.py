@@ -1,0 +1,162 @@
+from difflib import get_close_matches
+
+import frappe
+from frappe import _
+from frappe.model import no_value_fields
+from frappe.utils import escape_html
+
+from crm.api.generic_pages import (
+	GENERIC_RECORD_PAGE_DOCTYPES,
+	doctype_opens_in_crm,
+	get_openable_doctypes,
+)
+from crm.page_scripts.fields import DocFields, ListFields
+from crm.page_scripts.names import SiteNames
+from crm.page_scripts.rows import ScriptRows
+from crm.page_scripts.rules import VIEW_RULES
+from crm.page_scripts.schema import PageSchema, load_schema
+
+
+def get_script_context(doctype: str, view: str) -> dict:
+	"""The rules, what a page script can use on this doctype's page, and the scripts the page has."""
+	schema = PageSchema(doctype, view)
+	rows = ScriptRows(doctype, view)
+	scripts = {"script": rows.site_script, "other_scripts": rows.get_other_scripts()}
+	if not schema.is_supported:
+		return {**unsupported_context(view), **scripts}
+	writer = ContextWriter(schema)
+	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
+	return {"rules": VIEW_RULES[view], **writer.get(), **fields, **scripts}
+
+
+def check_page_doctype(doctype: str):
+	"""Raise DoesNotExistError unless `doctype` has a record page in CRM; the error names the doctypes that do."""
+	if doctype_opens_in_crm(doctype):
+		return
+	pages = [name for name in load_schema()["pageOf"] if name != "*"] + list(GENERIC_RECORD_PAGE_DOCTYPES)
+	message = _("'{0}' has no record page in CRM.").format(escape_html(doctype))
+	if close := get_close_matches(doctype, get_openable_doctypes(), n=3, cutoff=0.6):
+		message += " " + _("Did you mean {0}?").format(", ".join(close))
+	message += " " + _(
+		"Record pages: {0}, and any other doctype that opens in CRM (not a child table or a single)."
+	).format(", ".join(pages))
+	frappe.throw(message, frappe.DoesNotExistError)
+
+
+def unsupported_context(view: str) -> dict:
+	note = f"{view} page scripts are not supported yet: check_script and save_script refuse them."
+	return {"keys": {}, "properties": {}, "handlers": {}, "page": {}, "note": note}
+
+
+class ContextWriter:
+	"""The schema of one page, written compactly for an agent."""
+
+	def __init__(self, schema: PageSchema):
+		self.schema = schema
+		self.names = SiteNames(schema)
+
+	@property
+	def kinds(self) -> list[str]:
+		return sorted({key["kind"] for key in self.schema.keys.values() if key.get("kind")})
+
+	def get(self) -> dict:
+		keys = {name: self.describe_key(name, key) for name, key in self.schema.keys.items()}
+		properties = {kind: group_by_text(self.describe_kind(kind)) for kind in self.kinds}
+		if any("linkedList" in described for described in properties.values()):
+			properties = {"linkedList": self.linked_list, **properties}
+		described = {
+			"keys": keys,
+			"properties": properties,
+			"handlers": {name: describe_handler(spec) for name, spec in self.schema.handlers.items()},
+		}
+		# a Kanban script has no function that gets page
+		page = group_by_text(self.describe_page())
+		return {**described, "page": page} if page else described
+
+	def describe_key(self, name: str, key: dict) -> dict:
+		on_page = key["pages"][self.schema.page]
+		note = " ".join(text for text in (key.get("note"), on_page.get("note")) if text)
+		if key["shape"] == "list":
+			names = {"names": key["names"]} if key.get("names") else {}
+			return {"shape": "list", **names, "note": note}
+		if key["shape"] == "order":
+			lists = [list_name for list_name, pages in key["lists"].items() if self.schema.page in pages]
+			return {"lists": lists, "note": note}
+		if key["shape"] == "value":
+			return {"type": describe_type(key), "note": note}
+		if key["shape"] == "object":
+			return {"kind": key["kind"], "note": note}
+		if name == "fields":
+			return {"kind": "field", "names": key["note"], "tables": self.get_tables()}
+		return {**self.describe_items(name, key, on_page), **({"note": note} if note else {})}
+
+	def describe_items(self, name: str, key: dict, on_page: dict) -> dict:
+		builtin = self.names.get_builtin_names(name)
+		described = {"kind": key["kind"], "builtin": builtin}
+		if on_page.get("builtinWhen"):
+			described["when"] = on_page["builtinWhen"]
+		if builtin and on_page.get("patchable"):
+			described["builtinTakes"] = on_page["patchable"]
+		not_here = on_page.get("skipProperties") or []
+		if not_here:
+			described["notHere"] = not_here
+		add_with = [
+			names for names in self.schema.get_kind(key["kind"])["addsWith"] if not set(names) & set(not_here)
+		]
+		described["addWith"] = " or ".join("+".join(names) for names in add_with)
+		return described
+
+	def get_tables(self) -> dict[str, list[str]]:
+		"""The columns of each child table a user edits on the page."""
+		return {
+			table: [
+				df.fieldname for df in frappe.get_meta(child).fields if df.fieldtype not in no_value_fields
+			]
+			for table, child in self.names.page_tables.items()
+		}
+
+	@property
+	def linked_list(self) -> str:
+		return "{" + ", ".join(self.schema.json["linkedList"]) + "}"
+
+	def describe_kind(self, kind: str) -> dict:
+		described = {}
+		for name, spec in self.schema.get_kind(kind)["properties"].items():
+			text = "linkedList" if name == "linkedList" else describe_type(spec)
+			described[name] = f"{text}; {spec['note']}" if spec.get("note") else text
+		return described
+
+	def describe_page(self) -> dict:
+		page = self.schema.page_spec
+		signatures = page["signatures"]
+		reads = {name: signatures.get(name, "read") for name in page["reads"]}
+		return {**reads, **{name: signatures.get(name, "()") for name in page["commands"]}}
+
+
+def group_by_text(described: dict) -> dict:
+	"""Names that share a text, joined by commas, so each text appears once."""
+	names_by_text = {}
+	for name, text in described.items():
+		names_by_text.setdefault(text, []).append(name)
+	return {",".join(names): text for text, names in names_by_text.items()}
+
+
+def describe_handler(spec: dict) -> str:
+	text = f"({', '.join(spec['args'])})"
+	return f"{text} {spec['note']}" if spec.get("note") else text
+
+
+def describe_type(spec: dict) -> str:
+	types = spec["type"] if isinstance(spec["type"], list) else [spec["type"]]
+	if spec.get("handler"):
+		function = f"fn({', '.join(spec.get('args', ['page']))})"
+		types = ["path" if t == "string" else function if t == "function" else t for t in types]
+	elif spec.get("perRow"):
+		types = [t for t in types if t != "function"] + [f"fn({', '.join(spec['args'])})"]
+	elif spec.get("render"):
+		types = ["fn(h, props)"]
+	elif types == ["items"]:
+		types = [f"{{name: {spec['kind']}}}"]
+	elif spec.get("function") is False:
+		types = [*types[:-1], f"{types[-1]} only"]
+	return "|".join(types)

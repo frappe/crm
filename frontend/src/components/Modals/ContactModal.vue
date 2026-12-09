@@ -1,5 +1,20 @@
 <template>
-  <Dialog v-model:open="show" :size="'xl'" bare>
+  <FormSheet
+    v-if="isPhone"
+    v-model:open="show"
+    :title="__('New Contact')"
+    :loading="insertContact.loading"
+    @submit="createContact"
+  >
+    <FieldLayout
+      v-if="tabs.data?.length"
+      :tabs="tabs.data"
+      :data="_contact.doc"
+      doctype="Contact"
+    />
+    <ErrorMessage v-if="error" :message="__(error)" />
+  </FormSheet>
+  <Dialog v-else v-model:open="show" :size="'xl'" bare>
     <template #default>
       <div class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6">
         <div class="mb-5 flex items-center justify-between">
@@ -62,16 +77,20 @@ import { useDocument } from '@/data/document'
 import { evaluateDependsOnValue } from '@/utils'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { useTelemetry } from '@framework/ui/telemetry'
+import FormSheet from '@/components/FormSheet.vue'
+import { isPhone } from '@/composables/phone'
 import { Dialog, createResource } from 'frappe-ui'
 import { ref, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
-  contact: { type: Object, default: () => {} },
+  contact: { type: Object, default: () => ({}) },
   options: {
     type: Object,
     default: () => ({ redirect: true, afterInsert: () => {} }),
   },
+  // the values a list script's create starts from, such as a linked tab's link
+  defaults: { type: Object, default: () => ({}) },
 })
 
 const { isManager } = usersStore()
@@ -171,7 +190,9 @@ async function createContact() {
 
 function handleContactUpdate(doc) {
   props.contact?.reload?.()
-  if (doc.name && props.options.redirect) {
+  // a create from a record's linked list, with its link as defaults, stays there
+  const isLinkedCreate = Object.keys(props.defaults).length > 0
+  if (doc.name && props.options.redirect && !isLinkedCreate) {
     router.push({
       name: 'Contact',
       params: { contactId: doc.name },
@@ -217,7 +238,11 @@ const tabs = createResource({
 
 onMounted(() => {
   _contact.doc = {}
-  Object.assign(_contact.doc, props.contact.data || props.contact)
+  Object.assign(
+    _contact.doc,
+    props.contact.data || props.contact,
+    props.defaults,
+  )
 })
 
 function openQuickEntryModal() {

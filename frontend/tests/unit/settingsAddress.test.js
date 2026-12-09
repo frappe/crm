@@ -76,9 +76,8 @@ vi.mock('@/utils/dialogs', () => ({
   Dialogs: {},
 }))
 const page = { default: { render: () => null } }
-vi.mock('@/pages/Leads.vue', () => page)
-vi.mock('@/pages/Lead.vue', () => page)
 vi.mock('@/pages/GenericPageShell.vue', () => page)
+vi.mock('@/pages/GenericRecord.vue', () => page)
 vi.mock('@/pages/GenericList.vue', () => page)
 
 const { default: router } = await import('@/router')
@@ -86,9 +85,7 @@ const settings = await import('@/composables/settings')
 const { useSettingsTabs } = await import('@/components/Settings/settingsTabs')
 const { readFileSync } = await import('node:fs')
 const { default: Settings } = await import('@/components/Settings/Settings.vue')
-const { parseSettingsHash, withSettingsHash } = await import(
-  '@/utils/settingsHash'
-)
+const { parseSettingsHash } = await import('@/utils/settingsHash')
 
 // each test starts on its own list URL, so no entry from an earlier test matches
 let list = ''
@@ -122,19 +119,6 @@ describe('settings hash', () => {
     expect(parseSettingsHash('#emails')).toBe(null)
     expect(parseSettingsHash('#settingsx')).toBe(null)
     expect(parseSettingsHash('')).toBe(null)
-  })
-
-  it('keeps a settings hash on a guard redirect only', () => {
-    const to = { hash: '#settings/brand' }
-    expect(withSettingsHash(to, { name: 'Leads' })).toEqual({
-      name: 'Leads',
-      hash: '#settings/brand',
-    })
-    expect(withSettingsHash({ hash: '#emails' }, { name: 'Leads' })).toEqual({
-      name: 'Leads',
-    })
-    expect(withSettingsHash(to, undefined)).toBe(undefined)
-    expect(withSettingsHash(to, false)).toBe(false)
   })
 })
 

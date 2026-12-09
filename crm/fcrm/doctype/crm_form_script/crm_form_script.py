@@ -4,6 +4,14 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import escape_html
+
+from crm.page_scripts.check import ScriptCheck
+from crm.page_scripts.source import is_page_script
+
+# install, migrate, patches and fixture sync write these rows; a missing checker must never stop them.
+# A Data Import sets only in_import, so it is checked like a form save.
+SYSTEM_WRITE_FLAGS = ("in_install", "in_migrate", "in_patch", "in_fixtures")
 
 
 class CRMFormScript(Document):
@@ -19,7 +27,8 @@ class CRMFormScript(Document):
 		enabled: DF.Check
 		is_standard: DF.Check
 		script: DF.Code | None
-		view: DF.Literal["Form", "List"]
+		summary: DF.SmallText | None
+		view: DF.Literal["Form", "List", "Kanban"]
 	# end: auto-generated types
 
 	def validate(self):
@@ -37,6 +46,28 @@ class CRMFormScript(Document):
 				self.enabled = enabled_value
 			else:
 				frappe.throw(_("You need to be in developer mode to edit a Standard Form Script"))
+		self.check_page_script()
+
+	def check_page_script(self):
+		"""Run the checker on a new or changed page script; an old-format script never reaches it."""
+		is_changed = self.is_new() or any(self.has_value_changed(f) for f in ("script", "dt", "view"))
+		is_system_write = any(frappe.flags.get(flag) for flag in SYSTEM_WRITE_FLAGS)
+		if not is_page_script(self.script):
+			self.summary = None
+			if self.view == "Kanban" and is_changed and not is_system_write:
+				frappe.throw(_("A Kanban script must be a page script: export default { ... }"))
+			return
+		if not is_changed:
+			return
+		if is_system_write:
+			# the summary would describe the old script
+			self.summary = None
+			return
+		check = self.flags.page_script_check or ScriptCheck(self.dt, self.view, self.script).run()
+		if check.has_errors:
+			messages = "<br>".join(escape_html(message) for message in check.error_messages)
+			frappe.throw(messages, title=_("This page script has problems"))
+		self.summary = check.summary
 
 
 def get_form_script(dt, view="Form"):

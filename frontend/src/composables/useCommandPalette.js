@@ -1,8 +1,16 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { createHashLayer } from '@/composables/hashLayer'
 import { checkedFirst, groupCommands } from '@/utils/commandPalette'
+import { SEARCH_HASH } from '@/utils/layerHash'
 import { toast } from 'frappe-ui'
 
-export const commandPaletteOpen = ref(false)
+const searchLayer = createHashLayer(SEARCH_HASH)
+
+/** True while the URL hash is "#search"; setting it opens or closes the palette. */
+export const commandPaletteOpen = computed({
+  get: () => searchLayer.isOpen.value,
+  set: (open) => (open ? openCommandPalette() : closeCommandPalette()),
+})
 export const commandPaletteQuery = ref('')
 
 const commandProvider = shallowRef(() => [])
@@ -54,15 +62,21 @@ export function useCommandPaletteContext(provider) {
   })
 }
 
-export function openCommandPalette() {
-  previousFocus = document.activeElement
+/** Opens the palette over the current route; resolves once "#search" is in the URL. */
+export async function openCommandPalette() {
   stack.value = []
   commandPaletteQuery.value = ''
-  commandPaletteOpen.value = true
+  if (commandPaletteOpen.value) return
+  previousFocus = document.activeElement
+  await searchLayer.open()
 }
 
+/**
+ * Closes the palette; the route under it stays as it is. Resolves once the
+ * URL has left "#search", so a command that navigates or reads the URL runs after.
+ */
 export function closeCommandPalette() {
-  commandPaletteOpen.value = false
+  return searchLayer.close()
 }
 
 export function restoreCommandPaletteFocus() {
@@ -82,9 +96,9 @@ export function backCommandPalette() {
 export async function runCommandPaletteItem(command) {
   if (!command || command.disabled || commandPaletteLoading.value) return
   // Closing blurs the input, and headlessui re-emits the active option on blur.
-  if (!commandPaletteOpen.value) return
+  if (!commandPaletteOpen.value || searchLayer.isClosing()) return
   if (command.children) return openChildren(command)
-  if (!command.keepOpen) closeCommandPalette()
+  if (!command.keepOpen) await closeCommandPalette()
   try {
     await command.perform?.()
   } catch (error) {

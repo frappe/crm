@@ -1,0 +1,38 @@
+{
+	"about": "detection: whether a source is a page script, as isPageScriptSource and is_page_script tell (repeat puts a text that many times before the source). cases: scripts with the problem codes both the runtime (frontend/tests/unit/pageScriptsParity.test.js) and the checker (crm/page_scripts/test_checker.py) must give. Each case runs on a page of CRM Deal, in its view (Form when not given), with these names; the runtime also runs onOpen with a page.",
+	"knownNames": { "fields": ["status", "website", "products", "products.qty"] },
+	"docFields": ["name", "status", "website", "products"],
+	"tables": ["products"],
+	"detection": [
+		{ "name": "a top-level export", "source": "const a = 1\nexport default { a }", "isPageScript": true },
+		{ "name": "an export in a block comment", "source": "/* export default {} */ class CRMDeal {}", "isPageScript": false },
+		{ "name": "an export in a line comment", "source": "// export default {}\nclass CRMDeal {}", "isPageScript": false },
+		{ "name": "an export after an unclosed block comment", "source": "/* note\nexport default {}", "isPageScript": true },
+		{ "name": "200 KB of unclosed block comments", "repeat": ["/*a\n", 50000], "source": "export default {}", "isPageScript": true },
+		{ "name": "200 KB of unclosed block comments, no export", "repeat": ["/*a\n", 50000], "source": "class CRMDeal {}", "isPageScript": false }
+	],
+	"cases": [
+		{
+			"name": "a correct script",
+			"page": "generic",
+			"script": "export default {\n  header: { visit: { label: 'Visit', hidden: (page) => !page.doc.website, run: (page) => page.openUrl(page.doc.website) } },\n  tabs: { emails: { hidden: true }, deals: { label: 'Deals', linkedList: { doctype: 'CRM Deal', fieldname: 'organization' } } },\n  quickActions: { email: { hidden: true } },\n  statuses: ['Open'],\n  order: { tabs: ['deals'] },\n  fields: { status: { reqd: (page) => !page.isNew, onChange(page) { page.toast.info(page.doc.status) } }, 'products.qty': { onChange() {} } },\n  onOpen(page) { page.state.ready = true },\n}",
+			"codes": []
+		},
+		{ "name": "unknown key", "page": "generic", "script": "export default { heading: {} }", "codes": [["unknown_key", "heading"]] },
+		{ "name": "unknown item", "page": "generic", "script": "export default { tabs: { email: { hidden: true } } }", "codes": [["unknown_item", "tabs.email"]] },
+		{ "name": "unknown property", "page": "generic", "script": "export default { header: { a: { label: 'A', run() {}, onClick() {} } } }", "codes": [["unknown_property", "header.a.onClick"]] },
+		{ "name": "wrong type", "page": "generic", "script": "export default { header: { a: { label: 'A', run: 5 } }, onOpen: 'x' }", "codes": [["wrong_type", "header.a.run"], ["wrong_type", "onOpen"]] },
+		{ "name": "wrong shape", "page": "generic", "script": "export default { tabs: [] }", "codes": [["wrong_shape", "tabs"]] },
+		{ "name": "unknown field", "page": "generic", "script": "export default { fields: { lost_reasn: { reqd: true } } }", "codes": [["unknown_field", "fields.lost_reasn"]] },
+		{ "name": "a layout section name", "page": "generic", "script": "export default { fields: { details_section: { hidden: true } } }", "codes": [] },
+		{ "name": "property a built-in ignores", "page": "generic", "script": "export default { tabs: { emails: { render: () => null } } }", "codes": [["not_patchable", "tabs.emails.render"]] },
+		{ "name": "unknown page command", "page": "generic", "script": "export default { onOpen(page) { page.goto('x') } }", "codes": [["unknown_command", "page.goto"]] },
+		{ "name": "unknown command in a group", "page": "generic", "script": "export default { onOpen(page) { page.toast.warn('x') } }", "codes": [["unknown_command", "page.toast.warn"]] },
+		{ "name": "a page property set", "page": "generic", "script": "export default { onOpen(page) { page.ready = true } }", "codes": [["unknown_command", "page.ready"]] },
+		{ "name": "syntax error", "page": "generic", "script": "export default {", "codes": [["syntax", ""]] },
+		{ "name": "list: unknown column field", "view": "List", "page": "generic", "script": "export default { columns: { website: { format: (value, row) => value }, nope: { badge: { Open: 'green' } } } }", "codes": [["unknown_field", "columns.nope"]] },
+		{ "name": "list: unknown fetch and switch filter fields", "view": "List", "page": "generic", "script": "export default { fetch: ['status', 'nope'], switches: { open: { label: 'Open', filters: { status: 'Open', stage: 'x' } } } }", "codes": [["unknown_field", "fetch"], ["unknown_field", "switches.open.filters"]] },
+		{ "name": "list: another view's page read and group command", "view": "List", "page": "generic", "script": "export default { onOpen(page) { page.state.x = page.doc; page.tabs.activate('notes') } }", "codes": [["not_on_page", "page.doc"], ["not_on_page", "page.tabs.activate"]] },
+		{ "name": "kanban: unknown counts and cardActions names", "view": "Kanban", "page": "generic", "script": "export default { counts: ['emails', 'likes'], cardActions: ['email'] }", "codes": [["unknown_item", "counts"], ["unknown_item", "cardActions"]] }
+	]
+}

@@ -24,7 +24,16 @@ vi.mock('@/stores/meta', () => ({
   getMeta: () => ({ doctypesMeta: {} }),
 }))
 
-vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
+vi.mock('@/router', () => ({
+  default: {
+    push: vi.fn(),
+    beforeEach: vi.fn(),
+    afterEach: vi.fn(),
+    onError: vi.fn(),
+  },
+}))
+
+vi.mock('@/composables/settings', () => ({ openSettings: vi.fn() }))
 
 vi.mock('@/utils/renderFieldLayoutDialog', () => ({
   renderFieldLayoutDialog: vi.fn(),

@@ -1,126 +1,97 @@
 <template>
-  <div class="flex flex-col gap-1.5 border-b sm:px-6 py-3 px-4">
-    <div
-      v-for="s in slaSection"
-      :key="s.label"
-      class="flex items-center gap-2 text-base leading-5"
-    >
-      <div class="sm:w-[106px] w-36 text-sm text-ink-gray-5">
-        {{ __(s.label) }}
-      </div>
-      <div class="grid min-h-[28px] items-center">
-        <Tooltip v-if="s.tooltipText" :text="__(s.tooltipText)">
-          <div class="ml-2 cursor-pointer">
-            <Badge
-              v-if="s.type == 'Badge'"
-              class="-ml-1"
-              :label="s.value"
-              variant="subtle"
-              :theme="s.color"
-            />
-            <div v-else>{{ s.value }}</div>
-          </div>
-        </Tooltip>
-        <Dropdown v-if="s.type == 'Select'" :options="s.options">
-          <template #default="{ open }">
-            <Button
-              class="form-control bg-surface-base hover:bg-surface-base"
-              :label="s.value"
-              :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
-            />
-          </template>
-        </Dropdown>
-      </div>
+  <div class="flex flex-col gap-2 border-b px-4 pb-4 pt-3 sm:px-6 sm:pb-3.5">
+    <!-- as tall as the time's line, so the bar sits as far below it as the
+         dates do below the bar; the button overhangs the row -->
+    <div class="flex items-center justify-between gap-3 max-sm:min-h-11">
+      <!-- the time leads; the status is a filled button on the right, so it
+           never reads as the section's title -->
+      <Tooltip v-if="sla.clock" :text="sla.dueText">
+        <span
+          class="cursor-default whitespace-nowrap text-base font-medium"
+          :class="sla.tone.text"
+        >
+          {{ sla.timeText }}
+        </span>
+      </Tooltip>
+      <Tooltip :text="statusTooltip" :disabled="isPhone">
+        <div class="ms-auto flex sm:-my-1">
+          <DropdownSheet :options="statusOptions" :title="__('Status')">
+            <template #default="{ open }">
+              <Button
+                :label="data.communication_status"
+                :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+              >
+                <template v-if="sla.source" #prefix>
+                  <SLASourceMark :source="sla.source" />
+                </template>
+              </Button>
+            </template>
+          </DropdownSheet>
+        </div>
+      </Tooltip>
     </div>
+    <SLATimeBar v-if="sla.clock" :sla="sla" />
   </div>
 </template>
 <script setup>
-import { Dropdown, Tooltip } from 'frappe-ui'
-import { timeAgo, formatDate, formatTime } from '@/utils'
-import { statusesStore } from '@/stores/statuses'
-import { useTelemetry } from '@framework/ui/telemetry'
-import { computed } from 'vue'
+import DropdownSheet from '@/components/DropdownSheet.vue'
+import SLASourceMark from '@/components/SLASourceMark.vue'
+import SLATimeBar from '@/components/SLATimeBar.vue'
+import { isPhone } from '@/composables/phone'
+import { useSlaStatus } from '@/composables/slaStatus'
+import { Tooltip } from 'frappe-ui'
+import { computed, h } from 'vue'
 
 const data = defineModel({ type: Object, default: () => ({}) })
 const emit = defineEmits(['updateField'])
 
-const { communicationStatuses } = statusesStore()
-const { capture } = useTelemetry()
+const sla = useSlaStatus(data, (status) =>
+  emit('updateField', 'communication_status', status),
+)
 
-let slaSection = computed(() => {
-  let sections = []
-  let status = data.value.sla_status
-  let tooltipText = status
-  let color =
-    data.value.sla_status == 'Failed'
-      ? 'red'
-      : data.value.sla_status == 'Fulfilled'
-        ? 'green'
-        : 'amber'
-  let respondedOn =
-    data.value.last_responded_on || data.value.first_responded_on
-  let responseTime =
-    data.value.last_response_time || data.value.first_response_time
+const statusTooltip = computed(() =>
+  sla.setLine ? `${sla.setLine.title}: ${sla.setLine.detail}` : '',
+)
 
-  if (status == 'First Response Due' || status == 'Rolling Response Due') {
-    status = timeAgo(data.value.response_by)
-    if (status == 'just now') {
-      status = 'In less than a minute'
-    }
-    tooltipText = formatDate(data.value.response_by)
-    if (new Date(data.value.response_by) < new Date()) {
-      color = 'red'
-      if (status == __('In less than a minute')) {
-        status = 'less than a minute ago'
-      }
-    }
-  } else if (['Fulfilled', 'Failed'].includes(status)) {
-    status = __(status) + ' in ' + formatTime(responseTime)
-    tooltipText = formatDate(respondedOn)
-  }
+/** A menu row that is text, not an action. */
+const textRow = (label, render) => ({
+  group: label,
+  hideLabel: true,
+  options: [{ label, disabled: true, slots: { item: render } }],
+})
 
-  let responseType = 'First Response'
-
-  if (
-    Boolean(data.value.first_responded_on) &&
-    Boolean(data.value.last_responded_on) &&
-    (data.value.sla_status != 'Fulfilled' ||
-      data.value.first_responded_on != data.value.last_responded_on)
-  ) {
-    responseType = 'Rolling Response'
-  }
-
-  sections.push(
-    ...[
-      {
-        label: responseType,
-        type: 'Badge',
-        value: __(status),
-        tooltipText: tooltipText,
-        color: color,
-      },
-      {
-        label: 'Status',
-        value: data.value.communication_status,
-        type: 'Select',
-        options: communicationStatuses.data?.map((status) => ({
-          label: status.name,
-          value: status.name,
-          onClick: () => {
-            capture('sla_status_change')
-            emit('updateField', 'communication_status', status.name)
-          },
-        })),
-      },
-    ],
-  )
-  return sections
+const statusOptions = computed(() => {
+  const statuses = sla.picks.map((pick) => ({
+    ...pick,
+    slots: {
+      suffix: ({ selected }) =>
+        selected &&
+        h('span', {
+          class: 'lucide-check size-4 shrink-0 text-ink-gray-7',
+          'aria-hidden': 'true',
+        }),
+    },
+  }))
+  const setLine = sla.setLine
+  return [
+    setLine &&
+      textRow(setLine.title, () =>
+        h('div', { class: 'flex items-start gap-2 px-2 py-1.5 text-p-base' }, [
+          h(SLASourceMark, { source: sla.source, class: 'mt-[3px]' }),
+          h('div', { class: 'flex min-w-0 flex-col' }, [
+            h('span', { class: 'text-ink-gray-8' }, setLine.title),
+            h('span', { class: 'text-ink-gray-5' }, setLine.detail),
+          ]),
+        ]),
+      ),
+    { group: 'status', hideLabel: true, options: statuses },
+    textRow(sla.footerText, () =>
+      h(
+        'p',
+        { class: 'whitespace-nowrap px-2 py-1.5 text-p-base text-ink-gray-5' },
+        sla.footerText,
+      ),
+    ),
+  ].filter(Boolean)
 })
 </script>
-
-<style scoped>
-:deep(.form-control button) {
-  border-color: transparent;
-  background: transparent;
-}
-</style>

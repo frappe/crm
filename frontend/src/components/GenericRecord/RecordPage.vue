@@ -1,27 +1,65 @@
 <template>
-  <LayoutHeader>
+  <LayoutHeader v-if="!isPhone">
     <template #left-header>
       <Breadcrumbs :items="breadcrumbs" />
+      <Badge
+        v-if="statusBadge"
+        :label="__(statusBadge.label)"
+        :theme="statusBadge.theme"
+        variant="subtle"
+      />
     </template>
     <template v-if="state === 'loaded'" #right-header>
-      <CustomActions
-        v-if="document._actions?.length"
-        :actions="document._actions"
+      <!-- one ⋯: a script's menus and buttons that do not fit, then the page's own.
+           It takes the header's free space, so components after it stay on the right -->
+      <CustomActions :actions="headerButtons" :menuActions="moreActions" />
+      <component
+        :is="item.component"
+        v-for="item in headerComponents"
+        :key="item.name || item.label"
+        v-bind="getScriptProps(item, 'action')"
+        @reload="reloadRecord"
       />
+      <!-- the status picker sits at Save's left hand -->
       <RecordStatus
-        :meta="meta"
-        :doc="document.doc"
-        :permissions="permissions.data?.permissions || {}"
-        :isDirty="document.isDirty"
-        :isLocked="Boolean(lockReason)"
-        @setStatus="(status) => saveField('status', status)"
+        ref="statusControl"
+        v-bind="statusProps"
+        part="picker"
+        @setStatus="setStatus"
         @changed="document.reload()"
       />
-      <Dropdown :options="moreActions" align="end">
-        <Button icon="lucide-ellipsis" :label="__('More actions')" />
-      </Dropdown>
+      <!-- always here, as in desk v2; Submit waits for it -->
+      <Button
+        :label="__('Save')"
+        iconLeft="lucide-save"
+        :disabled="!document.isDirty || document.enriching"
+        :loading="document.save.loading"
+        :tooltip="
+          document.isDirty
+            ? __('Save ({0})', [isMac ? '⌘S' : 'Ctrl+S'])
+            : __('No changes to save')
+        "
+        @click="save"
+      />
+      <RecordStatus
+        v-bind="statusProps"
+        part="primary"
+        @changed="document.reload()"
+      />
+      <!-- a script's main action ends the header -->
+      <PrimaryAction
+        v-for="action in primaryButtons"
+        :key="action.name || action.label"
+        :action="action"
+      />
+    </template>
+    <template v-else-if="state === 'loading'" #right-header>
+      <Skeleton class="h-7 w-7 rounded" />
+      <Skeleton class="h-7 w-16 rounded" />
     </template>
   </LayoutHeader>
+  <!-- while a phone record loads, its header already leads back to the list -->
+  <RecordHeaderPhone v-if="isPhone && state === 'loading'" :doctype="doctype" />
   <ErrorPage
     v-if="state === 'not-permitted'"
     :errorTitle="__('Not permitted')"
@@ -37,6 +75,56 @@
     :errorTitle="__('Error occurred')"
     :errorMessage="document.get.error?.messages?.[0] || __('An error occurred')"
   />
+  <RecordPagePhone
+    v-else-if="state === 'loaded' && isPhone"
+    ref="phonePage"
+    v-model:activeTab="activeTab"
+    :doctype="doctype"
+    :name="name"
+    :meta="meta"
+    :title="title"
+    :tabs="tabs"
+    :areTabsReady="areTabsReady"
+    :panelSections="panelSections"
+    :glanceSections="phoneSections.glances"
+    :lockReason="lockReason"
+    :canEmail="hasEmail(meta)"
+    :canDuplicate="Boolean(permissions.data?.permissions?.create)"
+    :canDelete="canDelete"
+    :headerActions="headerButtons"
+    :headerComponents="headerComponents"
+    :primaryActions="primaryButtons"
+    :getScriptProps="getScriptProps"
+    :timeline="timeline"
+    :paginate="paginate"
+    :getTabActivities="getTabActivities"
+    :connections="connections"
+    :attachmentsVersion="attachmentsVersion"
+    :onRefresh="refreshRelated"
+    @setImage="(url) => saveField(meta.image_field, url)"
+    @attached="showAttachments"
+    @duplicate="duplicate"
+    @openDesk="openInDesk"
+    @delete="confirmDelete"
+    @reload="reloadRecord"
+  >
+    <template #status>
+      <RecordStatus
+        ref="statusControl"
+        v-bind="statusProps"
+        @setStatus="setStatus"
+        @changed="document.reload()"
+      />
+    </template>
+    <template #banner>
+      <ConflictBanner
+        v-if="document.conflict"
+        :meta="meta"
+        :doctype="doctype"
+        :name="name"
+      />
+    </template>
+  </RecordPagePhone>
   <div v-else-if="state === 'loaded'" class="flex h-full min-h-0 flex-col">
     <ConflictBanner
       v-if="document.conflict"
@@ -45,91 +133,145 @@
       :name="name"
     />
     <div class="flex min-h-0 flex-1">
-      <Tabs
-        v-model="activeTab"
-        as="div"
-        :tabs="tabs"
-        class="flex flex-1 flex-col overflow-hidden [&_[role='tablist']]:gap-7.5 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
-      >
-        <template #tab-label="{ tab }">{{ __(tab.label) }}</template>
-        <template #tab-suffix="{ tab, active }">
-          <Badge
-            v-if="tab.count"
-            :class="[active ? 'bg-surface-gray-10' : 'bg-gray-600']"
-            variant="solid"
-            theme="gray"
-            size="sm"
-          >
-            {{ tab.count }}
-          </Badge>
-        </template>
-        <template #tab-panel="{ tab }">
-          <div
-            v-if="tab.value === 'details'"
-            class="flex h-full min-h-0 flex-col px-3 sm:px-10"
-          >
-            <DataFields :doctype="doctype" :docname="name" />
-          </div>
-          <AttachmentsTab
-            v-else-if="tab.value === 'attachments'"
-            :key="attachmentsVersion"
-            :doctype="doctype"
-            :docname="name"
-            :canUpload="!lockReason"
-          />
-          <ConnectionsTab
-            v-else-if="tab.value === 'connections'"
-            :groups="connections"
-          />
-          <RecordTimeline
-            v-else
-            v-model:doc="document.doc"
-            :doctype="doctype"
-            :activities="getTabActivities(tab)"
-            :loading="timeline.loading"
-            :paginate="tab.value === 'activity' ? paginate : null"
-            :composer="['activity', 'emails', 'comments'].includes(tab.value)"
-            :canEmail="hasEmail(meta)"
-            :emptyLabel="tab.label"
-            @reload="timeline.reload()"
-          />
-        </template>
-      </Tabs>
-      <Resizer
-        side="right"
-        :defaultWidth="380"
-        class="flex h-full flex-col overflow-hidden border-l"
-      >
-        <div class="border-b">
-          <RecordSummary
-            :meta="meta"
-            :doc="document.doc"
-            :title="title"
-            :name="name"
-            :isReadOnly="Boolean(lockReason)"
-            @setImage="(url) => saveField(meta.image_field, url)"
-            @attach="showFilesUploader = true"
-          />
+      <!-- the composer band floats over the foot of the tab panel -->
+      <div class="relative flex min-w-0 flex-1 flex-col">
+        <!-- held until the scripts ran, so their tabs and tabOrder never make the tabs jump -->
+        <div v-if="!areTabsReady" class="flex-1">
+          <div class="h-[45px] border-b" />
         </div>
-        <div
-          v-if="sections.data"
-          class="flex flex-1 flex-col justify-between overflow-hidden"
+        <Tabs
+          v-else
+          ref="tabsRef"
+          v-model="activeTab"
+          as="div"
+          class="flex flex-1 flex-col overflow-hidden [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
+          @scroll.capture="(event) => onScroll(event, activeTab)"
         >
-          <SidePanelLayout
-            :sections="sections.data"
-            :doctype="doctype"
-            :docname="name"
-            @reload="sections.reload"
-          />
-        </div>
-      </Resizer>
+          <RecordTabBar :tabs="tabs" :activeTab="activeTab">
+            <RecordTabAction
+              v-if="openTab"
+              :tab="openTab"
+              :name="name"
+              :linkedList="
+                openTab.linkedList
+                  ? getLinkedList(openTab.linkedList, name)
+                  : null
+              "
+              @run="runTabAction"
+              @linked="refreshRelated"
+            />
+          </RecordTabBar>
+          <TabPanel v-for="tab in tabs" :key="tab.value" :value="tab.value">
+            <!-- a linked list spans the page as the list page does, with its own
+                 gutter; every other tab sits in the centred column Details and the
+                 timelines keep themselves; `.activity` rows drop their own side padding there -->
+            <div
+              v-if="
+                tab.component ||
+                ['attachments', 'connections'].includes(tab.value)
+              "
+              class="flex min-h-0 w-full flex-1 flex-col"
+              :class="
+                !tab.linkedList && 'mx-auto max-w-3xl px-5 [&_.activity]:px-0'
+              "
+            >
+              <component
+                :is="tab.component"
+                v-if="tab.component"
+                v-bind="getScriptProps(tab, 'tab')"
+              />
+              <AttachmentsTab
+                v-else-if="tab.value === 'attachments'"
+                :key="attachmentsVersion"
+                :doctype="doctype"
+                :docname="name"
+                :action="tab.action"
+                @runAction="runTabAction"
+              />
+              <ConnectionsTab v-else :groups="connections" />
+            </div>
+            <DataFields
+              v-else-if="tab.value === 'details'"
+              flat
+              :doctype="doctype"
+              :docname="name"
+            />
+            <RecordTimeline
+              v-else
+              :doctype="doctype"
+              :name="name"
+              :timelineRows="document.timelineRows"
+              :activities="getTabActivities(tab)"
+              :allActivities="sortedActivities"
+              :loading="timeline.loading"
+              :paginate="tab.value === 'activity' ? paginate : null"
+              :tab="tab.value"
+              :label="tab.label"
+              :icon="tab.iconLeft"
+              :action="tab.action"
+              :bottomInset="
+                COMPOSER_TABS.includes(tab.value) ? composerInset : 0
+              "
+              @runAction="runTabAction"
+            />
+          </TabPanel>
+        </Tabs>
+        <RecordComposer
+          ref="composer"
+          v-model:doc="document.doc"
+          v-model:inset="composerInset"
+          :doctype="doctype"
+          :title="title"
+          :canEmail="hasEmail(meta)"
+          :shown="isComposerTab"
+          @sent="timeline.reload()"
+        />
+      </div>
+      <RecordPanel
+        :doctype="doctype"
+        :name="name"
+        :meta="meta"
+        :title="title"
+        :isReadOnly="Boolean(lockReason)"
+        :actions="quickActions"
+        :sections="sections.data ? savedPanelSections : null"
+        :getScriptProps="getScriptProps"
+        @run="runQuickAction"
+        @setImage="(url) => saveField(meta.image_field, url)"
+        @reloadSections="sections.reload()"
+        @peopleChanged="timeline.reload()"
+      >
+      </RecordPanel>
     </div>
   </div>
-  <FilesUploader
+  <RecordPageSkeleton v-else-if="state === 'loading' && !isPhone" />
+  <AttachFilesModal
     v-model="showFilesUploader"
     :doctype="doctype"
     :docname="name"
-    @after="showAttachments"
+    @committed="showAttachments"
+  />
+  <ConfirmSheet
+    v-if="isPhone"
+    v-model:open="showDeleteSheet"
+    :title="__('Delete {0}?', [title])"
+    :message="__('This cannot be undone.')"
+    :confirmLabel="__('Delete')"
+    theme="red"
+    :loading="deleting"
+    @confirm="deleteRecord"
+  />
+  <DataFieldsModal
+    v-if="showDataFieldsModal"
+    v-model="showDataFieldsModal"
+    :doctype="doctype"
+    @reload="onDetailsLayoutSaved"
+  />
+  <SidePanelModal
+    v-if="showSidePanelModal"
+    v-model="showSidePanelModal"
+    :doctype="doctype"
+    @reload="sections.reload()"
   />
   <DeleteLinkedDocModal
     v-if="showDeleteModal"
@@ -142,45 +284,123 @@
 </template>
 
 <script setup>
+import { genericRecordCommands } from '@/components/CommandPalette/genericRecordCommands'
 import CustomActions from '@/components/CustomActions.vue'
 import DataFields from '@/components/Activities/DataFields.vue'
+import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
+import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
-import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
+import AttachFilesModal from '@/components/Modals/AttachFilesModal.vue'
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
 import ConnectionsTab from '@/components/GenericRecord/ConnectionsTab.vue'
+import ConnectionsSection from '@/components/GenericRecord/connections/ConnectionsSection.vue'
+import LinkedListPanel from '@/components/GenericRecord/LinkedListPanel.vue'
+import LinkedListTab from '@/components/GenericRecord/LinkedListTab.vue'
+import PrimaryAction from '@/components/GenericRecord/PrimaryAction.vue'
+import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
+import RecordHeaderPhone from '@/components/GenericRecord/phone/RecordHeaderPhone.vue'
+import { openShareDialog } from '@/components/GenericRecord/people/shareDialog'
+import RecordPagePhone from '@/components/GenericRecord/phone/RecordPagePhone.vue'
+import RecordPageSkeleton from '@/components/GenericRecord/RecordPageSkeleton.vue'
+import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
+import RecordPanel from '@/components/GenericRecord/RecordPanel.vue'
 import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
-import RecordSummary from '@/components/GenericRecord/RecordSummary.vue'
+import RecordTabAction from '@/components/GenericRecord/RecordTabAction.vue'
+import RecordTabBar from '@/components/GenericRecord/RecordTabBar.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
+import SLAGlanceRow from '@/components/SLAGlanceRow.vue'
+import SLASection from '@/components/SLASection.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
-import Resizer from '@/components/Resizer.vue'
-import SidePanelLayout from '@/components/SidePanelLayout.vue'
-import { useDocument } from '@/data/document'
+import { createDocument } from '@/composables/document'
+import { isPhone } from '@/composables/phone'
+import { getSlaStatusCommands } from '@/composables/slaStatus'
+import { useHidePhoneBar } from '@/composables/phoneShell'
+import { useRecordSave } from '@/composables/recordSave'
+import { useRecordView } from '@/composables/recordView'
+import { useSetupFormScripts } from '@/composables/setupFormScripts'
+import { useActiveTabManager } from '@/composables/useActiveTabManager'
+import { useScriptsReady } from '@/composables/useScriptsReady'
+import { useCommandPaletteContext } from '@/composables/useCommandPalette'
+import { openEmailTemplatePicker } from '@/composables/recordEmail'
+import { useRecordStatus } from '@/composables/useRecordStatus'
+import { callEnabled } from '@/composables/telephony'
+import { useVisitedRecords } from '@/composables/useVisitedRecords'
+import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
+import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
-import { useRecordActivities } from '@/data/recordActivities'
+import { openActivityForm, useRecordActivities } from '@/data/recordActivities'
+import { hasCreatePermission } from '@/data/permission'
 import { useRecordLocks } from '@/data/recordLocks'
+import { getHeaderItems } from '@/data/scriptSettings'
 import { getSettings } from '@/stores/settings'
 import { globalStore } from '@/stores/global'
 import { getMeta } from '@/stores/meta'
-import { setupCustomizations } from '@/utils'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { usersStore } from '@/stores/users'
 import {
+  getDoctypeLabel,
+  getDoctypeNoun,
+  getDoctypeRoute,
+} from '@/utils/doctypeRoutes'
+import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
+import { isConnectionsSectionShown } from '@/utils/connections'
+import { mergeFormTabs } from '@/utils/formTabs'
+import {
+  addScriptQuickActions,
+  getLinkedListDoctypes,
+  getPanelLinkedListTabs,
+  isPanelSectionOn,
+  mergePanelSections,
+  orderByName,
+  runScriptQuickAction,
+  splitHeaderItems,
+  toLinkedListTab,
+} from '@/utils/pageExtensions'
+import { pickImage } from '@/utils/pickImage'
+import {
+  addActivityMenu,
+  canChangeImage as getCanChangeImage,
+  canSetStatus as getCanSetStatus,
+  createUpdateField,
+  getPanelQuickActions,
+  getPrintViewUrl,
   getRecordTabs,
+  getTabActivities as getRecordTabActivities,
   getRecordTitle,
+  getStatusBadge,
   groupConnections,
   hasEmail,
 } from '@/utils/recordPage'
 import {
+  canCreateRecord,
+  getDuplicateValues,
+  splitPhoneSections,
+} from '@/utils/recordPagePhone'
+import { applyStatusChange } from '@/utils/recordStatus'
+import {
   Badge,
   Breadcrumbs,
-  Dropdown,
+  Skeleton,
+  TabPanel,
   Tabs,
   call,
   createResource,
+  getCachedResource,
+  toast,
   usePageMeta,
 } from 'frappe-ui'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  markRaw,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  readonly,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -192,8 +412,17 @@ const props = defineProps({
 const { doctype, name } = props
 
 const { doctypeMeta: meta } = getMeta(doctype)
-const { document, permissions, scripts } = useDocument(doctype, name, {
+// the error page says what went wrong; a toast would repeat it
+const {
+  document,
+  assignees,
+  permissions,
+  scripts,
+  hasNoScripts,
+  triggerOnChange,
+} = useDocument(doctype, name, {
   checkModified: true,
+  toastLoadErrors: false,
 })
 // a record cached from an earlier visit missed saves made since
 if (document.doc && !document.isDirty) document.reload()
@@ -207,9 +436,12 @@ const state = computed(() => {
   return document.doc && meta.value ? 'loaded' : 'loading'
 })
 
+// a phone record page has its own actions at the foot, where the bottom bar was
+useHidePhoneBar(() => ['loading', 'loaded'].includes(state.value))
+
 const title = computed(() => getRecordTitle(meta.value, document.doc, name))
 const breadcrumbs = computed(() => [
-  { label: __(doctype), route: getDoctypeRoute(doctype) },
+  { label: getDoctypeLabel(doctype), route: getDoctypeRoute(doctype) },
   { label: title.value, route: getDoctypeRoute(doctype, name) },
 ])
 
@@ -227,37 +459,275 @@ const { $dialog, $socket } = globalStore()
 const { timeline, paginate } = useRecordActivities(doctype, name, $socket)
 
 const linkedRecords = createResource({
-  url: 'crm.api.record.get_linked_records',
+  url: 'crm.api.record.get_connections',
   method: 'GET',
   params: { doctype, name },
-  cache: ['LinkedRecords', doctype, name],
+  cache: ['Connections', doctype, name],
   auto: true,
 })
 
+// a doctype a linkedList already lists, such as a contact's deals, shows once
+const linkedListDoctypes = computed(() =>
+  getLinkedListDoctypes(document.tabs, document.panelSections),
+)
 const connections = computed(() =>
-  groupConnections(linkedRecords.data || [], getDoctypeRoute),
+  groupConnections(linkedRecords.data || [], getDoctypeRoute).filter(
+    (group) => !linkedListDoctypes.value.includes(group.doctype),
+  ),
+)
+// null while the linked records load; a failed load counts as none
+const connectionGroups = computed(() => {
+  if (linkedRecords.data) return connections.value
+  return linkedRecords.error ? [] : null
+})
+// a desktop shows connections in the side panel once records link here,
+// unless a script turned it off
+const hasConnectionsSection = computed(
+  () =>
+    !isPhone.value &&
+    isPanelSectionOn(document.panelSections, 'connections') &&
+    isConnectionsSectionShown(connectionGroups.value),
 )
 
-const activeTab = ref('activity')
+// with no script to add or move a tab, a cached record opens its tabs at once
+const areTabsReady = useScriptsReady(document, hasNoScripts)
+// the first tab, Details on a desktop unless a script's tabOrder moved another
+// ahead, until the user picks one; a desktop comes back to the tab it left
+const tabsRef = useTemplateRef('tabsRef')
+const tabsElement = computed(() => tabsRef.value?.$el)
+const { pickedTab, pickTab, onScroll, restoreScroll } = useRecordView(
+  doctype,
+  name,
+  tabsElement,
+)
+if (isPhone.value) pickedTab.value = null
 const sortedActivities = computed(() =>
   [...(timeline.data || [])].sort((a, b) =>
     (a.timestamp || '').localeCompare(b.timestamp || ''),
   ),
 )
-const tabs = computed(() =>
-  getRecordTabs({
+// a record with an SLA shows it at the top of the side panel, as the Lead
+// and Deal pages did, and as a glance row on a phone
+const slaSections = computed(() =>
+  document.doc?.sla_status
+    ? [
+        {
+          name: 'sla',
+          label: '',
+          title: 'SLA',
+          phone: 'glance',
+          component: markRaw(SLASection),
+          row: markRaw(SLAGlanceRow),
+          commands: () =>
+            getSlaStatusCommands(document.doc.communication_status, (status) =>
+              saveField('communication_status', status),
+            ),
+          props: {
+            modelValue: document.doc,
+            onUpdateField: saveField,
+            // a desktop's panel section pads it and draws the line below;
+            // a phone's row keeps its own
+            class: isPhone.value ? '' : '!border-b-0 !p-0',
+          },
+        },
+      ]
+    : [],
+)
+
+// A phone's side panel sections: field sections go in its Details sheet, the
+// others under the card or in tabs (splitPhoneSections); a script's
+// linkedList sections are tabs (getPanelLinkedListTabs).
+const panelSections = computed(() =>
+  orderByName(
+    mergePanelSections(
+      [...slaSections.value, ...(sections.data || [])],
+      (document.panelSections || []).filter((s) => !s?.linkedList),
+    ),
+    document.panelSectionOrder,
+  ),
+)
+const phoneSections = computed(() => splitPhoneSections(panelSections.value))
+
+// what the user may add from the tabs' actions: notes, tasks and call logs
+// only to a record they may edit
+const canAdd = computed(() => {
+  const canEdit = lockReason.value !== 'read-only'
+  const can = (doctype) =>
+    canEdit && canCreateRecord(hasCreatePermission(doctype))
+  return {
+    task: can('CRM Task'),
+    note: can('FCRM Note'),
+    logCall: can('CRM Call Log'),
+    calling: callEnabled.value,
+    upload: !lockReason.value,
+  }
+})
+
+// the page's tabs with the scripts' tabs and tab order applied, then
+// Activity's New menu made from the other tabs' actions
+const tabs = computed(() => {
+  const builtIn = getRecordTabs({
     meta: meta.value,
     activities: sortedActivities.value,
     connections: connections.value,
-  }).map((tab) => ({
+    isPhone: isPhone.value,
+    hasConnectionsSection: hasConnectionsSection.value,
+    can: canAdd.value,
+    activityTabs: document.activityTabs,
+  }).map((tab) => ({ ...tab, name: tab.label }))
+  // a phone has no side panel: its linkedList sections, and its sections
+  // with a component that are not glance rows, are tabs
+  const panelTabs = isPhone.value
+    ? [
+        ...getPanelLinkedListTabs(document.panelSections, document.tabs),
+        ...phoneSections.value.tabs,
+      ]
+    : []
+  const scriptTabs = [...(document.tabs || []), ...panelTabs].map((tab) =>
+    toLinkedListTab(tab, LinkedListTab, name),
+  )
+  const merged = mergeFormTabs(builtIn, scriptTabs)
+  const ordered = orderByName(merged, document.tabOrder)
+  return addActivityMenu(ordered, { isPhone: isPhone.value }).map((tab) => ({
     ...tab,
-    count: tab.type && getTabActivities(tab).length,
-  })),
+    count: getTabCount(tab),
+  }))
+})
+
+// New task and New note join the quick actions where their tab can add one
+const hasTabAction = (value) =>
+  tabs.value.some((tab) => tab.value === value && tab.action)
+
+// the open tab, whose action ends the tab bar
+const openTab = computed(() =>
+  tabs.value.find((tab) => tab.value === activeTab.value),
+)
+
+// a linkedList tab's records load once per visit, for its count and its body
+const { getLinkedList, reloadLinkedLists } = useLinkedLists()
+
+// the tab in the URL hash, else the remembered one if still shown (a phone's
+// Comments or a script's tab may be gone), else the first. Set up after
+// `tabs` and the linked lists it counts: its hash watcher reads them at once.
+const { activeTab } = useActiveTabManager(
+  tabs,
+  computed({ get: () => pickedTab.value, set: pickTab }),
+)
+watch(
+  () => tabsElement.value && activeTab.value,
+  (tab) => tab && restoreScroll(tab),
+  { flush: 'post' },
+)
+
+function getTabCount(tab) {
+  if (tab.count != null) return tab.count
+  if (tab.linkedList) {
+    return getLinkedList(tab.linkedList, name).resource.data?.total
+  }
+  return tab.type && getTabActivities(tab).length
+}
+
+// a script's component gets what Lead and Deal give a script tab, then its own props
+function getScriptProps(item, key) {
+  if (item.linkedList) {
+    return { ...item.props, linkedList: getLinkedList(item.linkedList, name) }
+  }
+  return {
+    doctype,
+    docname: name,
+    doc: document.doc,
+    [key]: item,
+    ...item.props,
+  }
+}
+
+// header items that draw a component (desktop only), the main action, and
+// buttons and menus
+const header = computed(() =>
+  splitHeaderItems([...(document._actions || []), ...getHeaderItems(document)]),
+)
+const headerComponents = computed(() => header.value.components)
+const headerButtons = computed(() => header.value.buttons)
+const primaryButtons = computed(() => header.value.primary)
+// a class script's statuses win over an old setupForm script's
+const statuses = computed(() =>
+  document.statuses?.length ? document.statuses : document._statuses || [],
+)
+const recordStatus = useRecordStatus(meta, statuses)
+// a desktop shows fields only from a saved Side Panel layout; a phone's
+// Details sheet still leads with the default ones. SLA, then Connections,
+// come first unless a script's panelSectionOrder moves them.
+const savedPanelSections = computed(() =>
+  orderByName(
+    mergePanelSections(
+      [
+        ...slaSections.value,
+        ...(hasConnectionsSection.value ? [connectionsSection.value] : []),
+        ...(sections.data || []).filter((section) => !section.is_default),
+      ],
+      document.panelSections,
+      { linkedListComponent: LinkedListPanel, docname: name },
+    ).map(toLinkedListPanel),
+    document.panelSectionOrder,
+  ),
+)
+
+// ConnectionsSection draws its own header, as a linkedList section does
+const connectionsSection = computed(() => ({
+  name: 'connections',
+  label: '',
+  component: markRaw(ConnectionsSection),
+  props: {
+    name,
+    title: title.value,
+    groups: connectionGroups.value,
+    hiddenDoctypes: linkedListDoctypes.value,
+    onChanged: refreshRelated,
+  },
+}))
+
+// a linkedList section draws its own header, with its count and +; contact
+// rows need fields a Contact list view may not show
+function toLinkedListPanel(section) {
+  if (section.component !== LinkedListPanel) return section
+  const { linkedList } = section
+  const fields = linkedList.doctype === 'Contact' ? CONTACT_ROW_FIELDS : null
+  return {
+    ...section,
+    label: '',
+    linkedList: { ...linkedList, fields: linkedList.fields || fields },
+    props: {
+      ...section.props,
+      title: __(section.label || section.name),
+      recordDoctype: doctype,
+      canEmail: hasEmail(meta.value),
+      onEmail: (email) => runQuickAction('email', email),
+    },
+  }
+}
+
+// the header's status picker and its Submit share these
+const statusProps = computed(() => ({
+  meta: meta.value,
+  doc: document.doc,
+  permissions: permissions.data?.permissions || {},
+  isDirty: Boolean(document.isDirty),
+  isLocked: Boolean(lockReason.value),
+  statusKind: recordStatus.kind.value,
+  statusOptions: recordStatus.options.value,
+}))
+
+const statusBadge = computed(() =>
+  state.value === 'loaded'
+    ? getStatusBadge(meta.value, document.doc, {
+        isLocked: Boolean(lockReason.value),
+        statusMeta: recordStatus.statusMeta.value,
+      })
+    : null,
 )
 
 function getTabActivities(tab) {
-  if (!tab.type) return sortedActivities.value
-  return sortedActivities.value.filter((row) => row.type === tab.type)
+  return getRecordTabActivities(sortedActivities.value, tab)
 }
 
 // The document does not reload itself (see useDocument's checkModified):
@@ -292,17 +762,50 @@ const canDelete = computed(
     Boolean(permissions.data?.permissions?.delete) &&
     document.doc?.docstatus !== 1,
 )
+const canDuplicate = computed(() =>
+  Boolean(permissions.data?.permissions?.create),
+)
+const { isManager } = usersStore()
+const showDataFieldsModal = ref(false)
+const showSidePanelModal = ref(false)
+
 const moreActions = computed(() =>
   [
     {
+      label: __('Copy record URL'),
+      icon: 'lucide-link',
+      onClick: copyRecordUrl,
+    },
+    {
+      label: __('Copy record ID'),
+      icon: 'lucide-copy',
+      onClick: () => copyText(name, __('Record ID copied')),
+    },
+    canDuplicate.value && {
+      label: __('Duplicate'),
+      icon: 'lucide-copy-plus',
+      onClick: duplicate,
+    },
+    isManager() && {
+      label: __('Edit layout'),
+      icon: 'lucide-layout-panel-left',
+      submenu: [
+        {
+          label: __('Details'),
+          icon: 'lucide-file-text',
+          onClick: () => (showDataFieldsModal.value = true),
+        },
+        {
+          label: __('Side panel'),
+          icon: 'lucide-panel-right',
+          onClick: () => (showSidePanelModal.value = true),
+        },
+      ],
+    },
+    {
       label: __('Open in Desk'),
       icon: 'lucide-external-link',
-      onClick: () =>
-        window.open(
-          // Desk's own slug rule
-          `/app/${doctype.toLowerCase().replace(/ /g, '-')}/${encodeURIComponent(name)}`,
-          '_blank',
-        ),
+      onClick: openInDesk,
     },
     canDelete.value && {
       label: __('Delete'),
@@ -313,30 +816,267 @@ const moreActions = computed(() =>
   ].filter(Boolean),
 )
 
+// the Details tab reads its layout from this shared, cached resource
+function onDetailsLayoutSaved() {
+  getCachedResource(['DataFields', doctype])?.reload()
+  document.reload()
+}
+
+const quickActions = computed(() =>
+  addScriptQuickActions(
+    getPanelQuickActions({
+      canAttach: !lockReason.value,
+      canPrint: Boolean(permissions.data?.permissions?.print),
+      canTask: hasTabAction('tasks'),
+      canNote: hasTabAction('notes'),
+    }),
+    document.quickActions,
+  ),
+)
+// the composer's pill shows at the foot of Activity and Emails
+const COMPOSER_TABS = ['activity', 'emails']
+const isComposerTab = computed(() => COMPOSER_TABS.includes(activeTab.value))
+const composer = useTemplateRef('composer')
+const composerInset = ref(0)
+
+// a script tab's action runs itself; a built-in one is a quick action's key
+function runTabAction(action) {
+  if (typeof action.run === 'function') action.run()
+  else runQuickAction(action.key)
+}
+
+// a script's component writes to an address from the composer, as a phone's does
+provide('writeRecordEmail', (address) => runQuickAction('email', address))
+
+// `to` is an email's recipient, as when a contact's email is sent from the panel
+function runQuickAction(key, to) {
+  if (runScriptQuickAction(document.quickActions, key)) return
+  if (openActivityForm(key, doctype, name)) return
+  if (key === 'email' || key === 'comment') {
+    if (!isComposerTab.value) activeTab.value = 'activity'
+    composer.value.open(key, to)
+  }
+  if (key === 'attach') showFilesUploader.value = true
+  if (key === 'print') window.open(getPrintViewUrl(doctype, name), '_blank')
+  if (key === 'copyLink') copyRecordUrl()
+}
+
+function copyRecordUrl() {
+  copyText(window.location.href.split('#')[0], __('Link copied'))
+}
+
+async function copyText(text, message) {
+  await navigator.clipboard.writeText(text)
+  toast.success(message)
+}
+
+function openInDesk() {
+  window.open(
+    // Desk's own slug rule
+    `/app/${doctype.toLowerCase().replace(/ /g, '-')}/${encodeURIComponent(name)}`,
+    '_blank',
+  )
+}
+
+// Quick Entry starts from this record's values; the copy opens once created
+function duplicate() {
+  const values = getDuplicateValues(
+    meta.value,
+    document.doc,
+    (childDoctype) => getMeta(childDoctype).doctypeMeta.value,
+  )
+  createDocument(doctype, values, null, (created) => {
+    if (created?.name) router.push(getDoctypeRoute(doctype, created.name))
+  })
+}
+
+// A phone confirms in a sheet; records that others link to still need the
+// unlink choices of the delete dialog.
+const showDeleteSheet = ref(false)
+const deleting = ref(false)
+
+// links from a cache or a load still running may be out of date
+async function confirmDelete() {
+  if (linkedRecords.loading || !linkedRecords.fetched) {
+    await linkedRecords.reload()
+  }
+  if (linkedRecords.data?.length) showDeleteModal.value = true
+  else showDeleteSheet.value = true
+}
+
+async function deleteRecord() {
+  deleting.value = true
+  try {
+    await deleteDocument(doctype, name)
+  } catch (error) {
+    toast.error(error.messages?.[0] || __('Could not delete this record'))
+    return
+  } finally {
+    deleting.value = false
+  }
+  showDeleteSheet.value = false
+  toast.success(__('{0} deleted successfully', [title.value]))
+  router.push(getDoctypeRoute(doctype))
+}
+
+function refreshRelated() {
+  return Promise.allSettled([
+    timeline.reload(),
+    linkedRecords.reload(),
+    ...reloadLinkedLists(),
+  ])
+}
+
+// a header component emits `reload` when it changed the record or what links
+// to it; the record reloads only while nothing is unsaved, as on doc_update
+function reloadRecord() {
+  const reloads = [refreshRelated()]
+  if (!document.isDirty) reloads.push(document.reload())
+  return Promise.allSettled(reloads)
+}
+
+const isMac = navigator.userAgent.includes('Mac')
+
+// a phone saves from its own Discard / Save bar
+const { save } = useRecordSave(document, {
+  // a deleted record has nothing left to save
+  isActive: () =>
+    !isPhone.value &&
+    state.value === 'loaded' &&
+    !isDocumentDeleted(doctype, name),
+  getTitle: () => title.value,
+})
+
 function saveField(fieldname, value) {
   document.doc[fieldname] = value
   document.save.submit()
 }
 
+// a script's status hook runs first, as on a Details change, and may stop it
+async function setStatus(status) {
+  const runHook = (value) => triggerOnChange('status', value)
+  if (await applyStatusChange(document.doc, status, runHook)) {
+    document.save.submit()
+  }
+}
+
+// as the Lead and Deal pages do: the list shows the record as read
+const { markVisited } = useVisitedRecords(doctype)
+const isLoaded = computed(() => state.value === 'loaded')
+watch(
+  isLoaded,
+  (loaded) => {
+    const { track_seen, track_views } = meta.value || {}
+    if (loaded && (track_seen || track_views)) markVisited(name)
+  },
+  { immediate: true },
+)
+
+// the palette names a tab by `name` and shows its label as is; a phone opens
+// Details from its quick actions, as a sheet
+const paletteTabs = computed(() =>
+  tabs.value
+    .filter((tab) => !(isPhone.value && tab.value === 'details'))
+    .map((tab) => ({ ...tab, name: tab.value, label: __(tab.label) })),
+)
+const statusControl = useTemplateRef('statusControl')
+const phonePage = useTemplateRef('phonePage')
+
+useCommandPaletteContext(() =>
+  state.value === 'loaded' ? genericRecordCommands(paletteContext()) : [],
+)
+
+// a phone has its own quick actions and composer
+function paletteContext() {
+  const phone = isPhone.value ? phonePage.value : null
+  const runAction = phone?.runQuickAction || runQuickAction
+  const canEmail = hasEmail(meta.value)
+  return {
+    group: getDoctypeNoun(doctype),
+    doctype,
+    docname: name,
+    scriptContext: {
+      doctype,
+      docname: name,
+      doc: document.doc,
+      isPhone: isPhone.value,
+      writeEmail: canEmail ? (to) => runAction('email', to) : null,
+      reload: reloadRecord,
+    },
+    status: {
+      options: recordStatus.options.value,
+      current: document.doc.status,
+      canSet:
+        recordStatus.kind.value === 'status' &&
+        getCanSetStatus(meta.value, Boolean(lockReason.value)),
+      set: setStatus,
+    },
+    nextActions: statusControl.value?.nextActions || [],
+    save: document.isDirty && !lockReason.value ? saveFromPalette : null,
+    headerButtons: [...primaryButtons.value, ...headerButtons.value],
+    headerComponents: headerComponents.value,
+    quickActions: phone?.quickActions || quickActions.value,
+    runQuickAction: runAction,
+    image: getPaletteImage(),
+    assignees,
+    canAssign: Boolean(permissions.data?.permissions?.write),
+    share: permissions.data?.permissions?.share ? share : null,
+    sections: isPhone.value ? panelSections.value : savedPanelSections.value,
+    getLinkedList: (linkedList) => getLinkedList(linkedList, name),
+    onLinked: refreshRelated,
+    tabs: paletteTabs,
+    changeTabTo: (tab) => (activeTab.value = tab),
+    runTabAction: phone?.runTabAction || runTabAction,
+    logCall:
+      canAdd.value.logCall && document.activityTabs?.includes('calls')
+        ? () => openActivityForm('logCall', doctype, name)
+        : null,
+    insertEmailTemplate: canEmail ? () => insertEmailTemplate(runAction) : null,
+    menuActions: moreActions.value,
+  }
+}
+
+function saveFromPalette() {
+  return isPhone.value ? document.save.submit() : save()
+}
+
+function getPaletteImage() {
+  if (!getCanChangeImage(meta.value, Boolean(lockReason.value))) return null
+  const fieldname = meta.value.image_field
+  return {
+    hasImage: Boolean(document.doc[fieldname]),
+    change: async () => {
+      const url = await pickImage()
+      if (url) saveField(fieldname, url)
+    },
+    remove: () => saveField(fieldname, null),
+  }
+}
+
+function share() {
+  openShareDialog({
+    doctype,
+    name,
+    meta: meta.value,
+    title: title.value,
+    onChange: () => timeline.reload(),
+  })
+}
+
+async function insertEmailTemplate(runAction) {
+  runAction('email')
+  await openEmailTemplatePicker(doctype, name)
+}
+
 const router = useRouter()
 
-watch(
-  () => document.doc && scripts?.data,
-  async () => {
-    if (!scripts?.data?.length || document._actions) return
-    const customizations = await setupCustomizations(scripts.data, {
-      doc: document.doc,
-      $dialog,
-      $socket,
-      router,
-      updateField: (values) => {
-        Object.assign(document.doc, values)
-        return document.save.submit()
-      },
-      deleteDoc: () => (showDeleteModal.value = true),
-      call,
-    })
-    document._actions = customizations.actions || []
-  },
-)
+useSetupFormScripts(document, scripts, () => ({
+  $dialog,
+  $socket,
+  router,
+  updateField: createUpdateField(document, refreshRelated),
+  deleteDoc: () => (showDeleteModal.value = true),
+  call,
+  isPhone: readonly(isPhone),
+}))
 </script>
