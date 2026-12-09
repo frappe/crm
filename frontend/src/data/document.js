@@ -7,6 +7,7 @@ import { runSequentially, parseAssignees, sanitizeText } from '@/utils'
 import { landOn } from '@/fieldKit/landing'
 import { findMissingRequired } from '@/utils/fieldTransforms'
 import { getWritableChanges } from '@/utils/recordPage'
+import { getDoctypeNoun } from '@/utils/doctypeRoutes'
 import {
   CONFIRM_RECIPIENT_CHANGE,
   confirmRecipientChange,
@@ -163,7 +164,8 @@ export function useDocument(
             error.value = err
             if (!toastLoadErrors) return
             if (err.exc_type === 'DoesNotExistError') {
-              toast.error(__(err.messages[0] || 'Document does not exist'))
+              // the server's message names the doctype and the record's ID
+              toast.error(__('{0} not found', [getDoctypeNoun(doctype)]))
             }
             if (err.exc_type === 'PermissionError') {
               toast.error(

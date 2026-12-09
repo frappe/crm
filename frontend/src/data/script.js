@@ -147,7 +147,8 @@ export function getScript(doctype, view = 'Form') {
   })
 
   const hasRows = ROW_VIEWS.includes(view)
-  if (hasRows && !doctypeScripts[scriptsKey] && !scripts.loading) {
+  // a list resource's request is its `list`: a second caller while it runs waits for it
+  if (hasRows && !doctypeScripts[scriptsKey] && !scripts.list.loading) {
     scripts.fetch()
   }
 
