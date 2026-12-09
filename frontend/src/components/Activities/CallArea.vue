@@ -77,15 +77,11 @@
         />
       </div>
       <div
-        v-if="
-          call.show_recording &&
-          call.recording_url &&
-          callLog?.data?.recording_url_path
-        "
+        v-if="call.show_recording && call.recording_url_path"
         class="flex flex-col items-center justify-between"
         @click.stop
       >
-        <AudioPlayer :src="callLog.data.recording_url_path" />
+        <AudioPlayer :src="call.recording_url_path" />
       </div>
     </div>
   </div>
@@ -100,7 +96,7 @@ import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
 import { getCallStatusLabel, statusColorMap } from '@/utils/callLog.js'
 import { formatDate } from '@/utils'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { Avatar, Badge, createResource } from 'frappe-ui'
+import { Avatar, Badge } from 'frappe-ui'
 import { reactive } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -109,12 +105,5 @@ const props = defineProps({
 })
 
 const call = reactive(props.activity)
-
-const callLog = createResource({
-  url: 'crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log',
-  params: { name: call.name },
-  cache: ['call_log', call.name],
-  auto: true,
-})
 const router = useRouter()
 </script>

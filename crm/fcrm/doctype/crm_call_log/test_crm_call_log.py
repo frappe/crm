@@ -6,12 +6,14 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from crm.fcrm.doctype.crm_call_log import crm_call_log
 from crm.fcrm.doctype.crm_call_log.crm_call_log import (
 	create_lead_from_call_log,
 	get_call_log,
 	parse_call_log,
 )
 from crm.integrations.api import _get_recording_credentials
+from crm.tests.test_record_api import AgentApiRules
 
 
 class TestCRMCallLog(IntegrationTestCase):
@@ -269,9 +271,11 @@ class TestCRMCallLog(IntegrationTestCase):
 		self.assertEqual(result["name"], call.name)
 		self.assertEqual(result["type"], "Outgoing")
 		self.assertEqual(result["status"], "Completed")
-		self.assertIn("_duration", result)
-		self.assertIn("_tasks", result)
-		self.assertIn("_notes", result)
+		self.assertEqual(result["duration"], 60)
+		self.assertEqual(result["tasks"], [])
+		self.assertEqual(result["notes"], [])
+		for key in ("_duration", "_caller", "_receiver", "_lead", "_deal"):
+			self.assertNotIn(key, result)
 
 	def test_get_call_log_denies_user_without_read_access(self):
 		"""A logged in user with no call log access must not be able to read one"""
@@ -314,7 +318,7 @@ class TestCRMCallLog(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 		self.assertEqual(result["name"], call.name)
-		self.assertNotIn("_lead", result)
+		self.assertIsNone(result["reference"])
 
 	def test_get_call_log_with_reference_lead(self):
 		"""Test get_call_log API with reference to CRM Lead"""
@@ -333,8 +337,10 @@ class TestCRMCallLog(IntegrationTestCase):
 
 		result = get_call_log(call.name)
 
-		# Verify lead reference
-		self.assertEqual(result.get("_lead"), lead.name)
+		self.assertEqual(
+			result["reference"],
+			{"doctype": "CRM Lead", "name": lead.name, "title": "Test Lead", "status": lead.status},
+		)
 
 	def test_get_call_log_with_reference_deal(self):
 		"""Test get_call_log API with reference to CRM Deal"""
@@ -360,8 +366,10 @@ class TestCRMCallLog(IntegrationTestCase):
 
 		result = get_call_log(call.name)
 
-		# Verify deal reference
-		self.assertEqual(result.get("_deal"), deal.name)
+		self.assertEqual(result["reference"]["doctype"], "CRM Deal")
+		self.assertEqual(result["reference"]["name"], deal.name)
+		self.assertEqual(result["reference"]["title"], org.name)
+		self.assertEqual(result["reference"]["status"], deal.status)
 
 	def test_call_log_shows_referenced_lead_when_number_is_shared(self):
 		referenced = create_test_lead("Referenced Lead", "+919876500001")
@@ -376,14 +384,14 @@ class TestCRMCallLog(IntegrationTestCase):
 			reference_docname=referenced.name,
 		)
 
-		self.assertEqual(get_call_log(call.name)["_receiver"]["label"], "Referenced Lead")
+		self.assertEqual(get_call_log(call.name)["contact"]["full_name"], "Referenced Lead")
 
 	def test_call_log_without_reference_falls_back_to_number(self):
 		create_test_lead("Number Lead", "+919876500002")
 
 		call = create_test_call_log(type="Outgoing", caller="Administrator", to="+919876500002")
 
-		self.assertEqual(get_call_log(call.name)["_receiver"]["label"], "Number Lead")
+		self.assertEqual(get_call_log(call.name)["contact"]["full_name"], "Number Lead")
 
 	def test_call_log_hides_referenced_lead_name_user_cannot_read(self):
 		referenced = create_test_lead("Referenced Lead", "+919876500004")
@@ -403,7 +411,7 @@ class TestCRMCallLog(IntegrationTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
-		self.assertEqual(result["_receiver"]["label"], "Unknown")
+		self.assertIsNone(result["contact"])
 
 	def test_call_log_names_deal_without_contacts_from_the_deal(self):
 		org = frappe.get_doc({"doctype": "CRM Organization", "organization_name": "Referenced Org"}).insert()
@@ -419,14 +427,14 @@ class TestCRMCallLog(IntegrationTestCase):
 			reference_docname=deal.name,
 		)
 
-		self.assertEqual(get_call_log(call.name)["_receiver"]["label"], "Referenced Org")
+		self.assertEqual(get_call_log(call.name)["contact"]["full_name"], "Referenced Org")
 
 	def test_call_log_names_deal_from_typed_organization_name(self):
 		deal = frappe.get_doc({"doctype": "CRM Deal", "deal_owner": "Administrator"}).insert()
 		deal.db_set("organization_name", "Typed Org")
 		call = create_test_call_log(reference_doctype="CRM Deal", reference_docname=deal.name)
 
-		self.assertEqual(get_call_log(call.name)["_caller"]["label"], "Typed Org")
+		self.assertEqual(get_call_log(call.name)["contact"]["full_name"], "Typed Org")
 
 	def test_get_call_log_prefers_reference_over_linked_lead(self):
 		referenced = create_test_lead("Referenced Lead", "+919876500003")
@@ -436,7 +444,7 @@ class TestCRMCallLog(IntegrationTestCase):
 		call.link_with_reference_doc("CRM Lead", other.name)
 		call.save()
 
-		self.assertEqual(get_call_log(call.name)["_lead"], referenced.name)
+		self.assertEqual(get_call_log(call.name)["reference"]["name"], referenced.name)
 
 	def test_get_call_log_with_linked_task(self):
 		"""Test get_call_log API with linked CRM Task"""
@@ -457,8 +465,9 @@ class TestCRMCallLog(IntegrationTestCase):
 		result = get_call_log(call.name)
 
 		# Verify task is in results
-		self.assertEqual(len(result["_tasks"]), 1)
-		self.assertEqual(result["_tasks"][0]["name"], task.name)
+		self.assertEqual(len(result["tasks"]), 1)
+		self.assertEqual(result["tasks"][0]["name"], task.name)
+		self.assertEqual(result["tasks"][0]["title"], "Follow up call")
 
 	def test_get_call_log_returns_all_linked_tasks_beyond_default_page_length(self):
 		"""Linked records must not be cut off by the framework's default list page length"""
@@ -478,7 +487,8 @@ class TestCRMCallLog(IntegrationTestCase):
 
 		result = get_call_log(call.name)
 
-		self.assertEqual(len(result["_tasks"]), task_count)
+		self.assertEqual(len(result["tasks"]), task_count)
+		self.assertEqual(result["task_count"], task_count)
 
 	def test_create_lead_from_call_log_basic(self):
 		"""Test creating a lead from call log"""
@@ -489,8 +499,8 @@ class TestCRMCallLog(IntegrationTestCase):
 
 		# Create lead from call log
 		lead_name = create_lead_from_call_log(
-			call_log=frappe.as_json({"name": call.name}),
-			lead_details=frappe.as_json({"first_name": "John", "last_name": "Doe"}),
+			call_log=call.name,
+			lead_details={"first_name": "John", "last_name": "Doe"},
 		)
 
 		# Verify lead was created
@@ -512,8 +522,8 @@ class TestCRMCallLog(IntegrationTestCase):
 		)
 
 		lead_name = create_lead_from_call_log(
-			call_log=frappe.as_json({"name": call.name}),
-			lead_details=frappe.as_json({"first_name": "Jane", "lead_owner": "Administrator"}),
+			call_log=call.name,
+			lead_details={"first_name": "Jane", "lead_owner": "Administrator"},
 		)
 
 		lead = frappe.get_doc("CRM Lead", lead_name)
@@ -526,7 +536,7 @@ class TestCRMCallLog(IntegrationTestCase):
 			from_number="+1112223333",
 		)
 
-		lead_name = create_lead_from_call_log(call_log=frappe.as_json({"name": call.name}))
+		lead_name = create_lead_from_call_log(call_log=call.name)
 
 		# Verify lead was created with default name
 		lead = frappe.get_doc("CRM Lead", lead_name)
@@ -536,7 +546,7 @@ class TestCRMCallLog(IntegrationTestCase):
 	def test_create_lead_from_call_log_invalid_call_log(self):
 		"""Test that invalid call log throws error"""
 		with self.assertRaises(frappe.DoesNotExistError):
-			create_lead_from_call_log(call_log=frappe.as_json({"name": "invalid_name"}))
+			create_lead_from_call_log(call_log="invalid_name")
 
 	def test_create_lead_from_call_log_permission_check(self):
 		"""Test that permission is checked when creating lead from call log"""
@@ -544,7 +554,7 @@ class TestCRMCallLog(IntegrationTestCase):
 
 		# Verify that empty call log throws error
 		with self.assertRaises(frappe.ValidationError):
-			create_lead_from_call_log(call_log=frappe.as_json({}))
+			create_lead_from_call_log(call_log="")
 
 	def test_call_log_status_filtering(self):
 		"""Test that call logs can be filtered by status"""
@@ -650,6 +660,64 @@ class TestCRMCallLog(IntegrationTestCase):
 			recording_url="http://api.twilio.com/2010-04-01/Accounts/AC1/Recordings/RE1",
 		)
 		self.assertIsNone(_proxy_recording_auth(call.name))
+
+
+class TestCallLogApi(IntegrationTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_get_call_log_names_the_other_party(self):
+		create_test_lead("Number Lead", "+919876500010")
+		call = create_test_call_log(type="Incoming", receiver="Administrator", from_number="+919876500010")
+
+		result = get_call_log(call.name)
+
+		self.assertEqual(result["contact"], {"full_name": "Number Lead", "image": None})
+		self.assertEqual(result["from"], "+919876500010")
+		self.assertEqual(result["receiver"], "Administrator")
+		self.assertEqual(result["telephony_medium"], "Manual")
+
+	def test_get_call_log_gives_a_note_as_short_text(self):
+		call = create_test_call_log()
+		note = frappe.get_doc(
+			{"doctype": "FCRM Note", "title": "Call note", "content": f"<p>{'word ' * 100}</p>"}
+		).insert()
+		call.db_set("note", note.name)
+		call.reload()
+		call.link_with_reference_doc("FCRM Note", note.name)
+		call.save()
+
+		result = get_call_log(call.name)
+
+		self.assertEqual([n["name"] for n in result["notes"]], [note.name])
+		self.assertEqual(result["note_count"], 1)
+		self.assertTrue(result["notes"][0]["content"].startswith("word word"))
+		self.assertEqual(len(result["notes"][0]["content"]), crm_call_log.NOTE_TEXT_LENGTH)
+
+	def test_get_call_log_lists_at_most_the_limit(self):
+		call = create_test_call_log()
+		with patch.object(crm_call_log, "LINKED_LIMIT", 2):
+			for i in range(3):
+				task = frappe.get_doc({"doctype": "CRM Task", "title": f"Task {i}"}).insert()
+				call.link_with_reference_doc("CRM Task", task.name)
+			call.save()
+			result = get_call_log(call.name)
+
+		self.assertEqual([t["title"] for t in result["tasks"]], ["Task 0", "Task 1"])
+		self.assertEqual(result["task_count"], 3)
+
+	def test_get_call_log_plays_a_site_file_as_is(self):
+		call = create_test_call_log(recording_url="/files/call.mp3")
+		self.assertEqual(get_call_log(call.name)["recording_url_path"], "/files/call.mp3")
+
+		remote = create_test_call_log(recording_url="https://api.twilio.com/rec/RE1")
+		self.assertIn("get_recording_url?call_log_name=", get_call_log(remote.name)["recording_url_path"])
+
+
+class TestCallLogApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = crm_call_log
+	methods = frozenset({"get_call_log", "create_lead_from_call_log"})
+	reads = frozenset({"get_call_log"})
 
 
 def _proxy_recording_auth(call_log_name):

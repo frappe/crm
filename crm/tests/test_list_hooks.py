@@ -146,19 +146,52 @@ class TestListHooks(IntegrationTestCase):
 				get_list_view(DOCTYPE, filters={})
 
 
-class TestCallLogParseListData(IntegrationTestCase):
+class TestCallLogListData(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 
 	def tearDown(self):
 		frappe.db.rollback()
 
-	def test_list_rows_keep_parse_list_data(self):
-		call = create_test_call_log(type="Outgoing", caller="Administrator", duration=65)
+	def test_list_rows_parse_with_a_controller_hook(self):
+		def parse(records):
+			return [{**record, "parsed": True} for record in records]
 
-		result = get_list_view("CRM Call Log", filters={"name": call.name})
+		with patch_hook("parse_list_data", parse):
+			result = get_list_view(DOCTYPE, filters={})
+
+		self.assertTrue(all(record["parsed"] for record in result["records"]))
+
+	def test_call_log_rows_name_the_other_party_and_the_reference(self):
+		lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Row Lead", "lead_owner": "Administrator"}
+		).insert()
+		linked = create_test_call_log(type="Outgoing", caller="Administrator", duration=65)
+		linked.link_with_reference_doc("CRM Lead", lead.name)
+		linked.save()
+		unknown = create_test_call_log(type="Incoming", from_number="+15550000999")
+
+		result = get_list_view("CRM Call Log", filters={"name": ("in", [linked.name, unknown.name])})
+
+		rows = {record["name"]: record for record in result["records"]}
+		self.assertEqual(rows[linked.name]["_reference"], {"doctype": "CRM Lead", "name": lead.name})
+		self.assertIsNone(rows[unknown.name]["_reference"])
+		self.assertIsNone(rows[unknown.name]["_contact"])
+		self.assertEqual(rows[unknown.name]["telephony_medium"], "Manual")
+		self.assertNotIn("_caller", rows[linked.name])
+
+	def test_call_log_rows_read_the_reference_when_the_view_leaves_it_out(self):
+		lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Ref Lead", "lead_owner": "Administrator"}
+		).insert()
+		call = create_test_call_log(reference_doctype="CRM Lead", reference_docname=lead.name)
+
+		result = get_list_view(
+			"CRM Call Log",
+			filters={"name": call.name},
+			columns=[{"key": "status", "label": "Status", "type": "Select"}],
+		)
 
 		record = result["records"][0]
-		self.assertEqual(record["activity_type"], "outgoing_call")
-		self.assertIn("_duration", record)
-		self.assertIn("_caller", record)
+		self.assertEqual(record["_reference"], {"doctype": "CRM Lead", "name": lead.name})
+		self.assertEqual(record["_contact"]["full_name"], "Ref Lead")

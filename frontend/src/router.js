@@ -155,14 +155,18 @@ const routes = [
       name: route.params.organizationId,
     }),
   },
+  // the Call Logs list is the generic list page
   {
     alias: '/call-logs',
     path: '/call-logs/view/:viewType?',
     name: 'Call Logs',
-    component: () => import('@/pages/CallLogs.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'CRM Call Log' },
+    meta: { viewKey: getListViewKey },
   },
   ...dialogRecordRoutes('call-logs', 'Call Log', 'callLogId', 'CRM Call Log', {
-    component: () => import('@/pages/CallLogs.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'CRM Call Log' },
   }),
   {
     alias: '/data-import',
