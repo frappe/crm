@@ -1,4 +1,4 @@
-// A record of a doctype whose pages.json says `"record": "dialog"` opens in a
+// A record of a doctype whose views.json says `"record": "dialog"` opens in a
 // dialog over the page it was opened on. Its address is its own, such as
 // /tasks/<name>; the page under it keeps its route and stays mounted.
 import {
