@@ -79,15 +79,23 @@ useMutationObserver(
   { childList: true, subtree: true, attributes: true },
 )
 
-// the editor keeps a list item's text in a paragraph, which has its own margins
+// the blocks as the editor lays them out: a list item's text sits in a
+// paragraph, which has its own margins, and a last block that is not a
+// paragraph (a list, a heading, a quote) gets an empty one after it
 function toEditorBlocks(value) {
-  if (!value.includes('<li')) return value
+  if (!value.trim()) return value
   const doc = new DOMParser().parseFromString(value, 'text/html')
   for (const item of doc.querySelectorAll('li')) {
     if (item.firstElementChild?.tagName === 'P') continue
     const paragraph = doc.createElement('p')
     paragraph.append(...[...item.childNodes].filter((n) => !isList(n)))
     item.prepend(paragraph)
+  }
+  const last = doc.body.lastElementChild
+  if (last && last.tagName !== 'P') {
+    const trailing = doc.createElement('p')
+    trailing.append(doc.createElement('br'))
+    doc.body.append(trailing)
   }
   return doc.body.innerHTML
 }
