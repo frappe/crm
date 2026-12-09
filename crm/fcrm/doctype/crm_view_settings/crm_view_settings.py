@@ -5,9 +5,10 @@ import json
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import parse_json
+from frappe.utils import cint, parse_json
 
 from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
+from crm.api.list_calculations import get_valid_calculations
 from crm.api.list_query import get_link_column_names
 from crm.api.view_defaults import get_default_list_columns, get_standard_view_defaults
 
@@ -21,6 +22,7 @@ class CRMViewSettings(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		calculations: DF.Code | None
 		column_field: DF.Data | None
 		columns: DF.Code | None
 		dt: DF.Link | None
@@ -28,6 +30,7 @@ class CRMViewSettings(Document):
 		group_by_field: DF.Data | None
 		group_by_settings: DF.Code | None
 		icon: DF.Data | None
+		inline_editing: DF.Check
 		is_default: DF.Check
 		is_standard: DF.Check
 		kanban_columns: DF.Code | None
@@ -57,6 +60,7 @@ def create(view: dict):
 	view.rows = parse_json(view.rows or "[]")
 	view.kanban_columns = parse_json(view.kanban_columns or "[]")
 	view.kanban_fields = parse_json(view.kanban_fields or "[]")
+	sent_columns = view.columns
 
 	default_rows = sync_default_rows(view.doctype)
 	view.rows = view.rows + default_rows if default_rows else view.rows
@@ -86,6 +90,7 @@ def create(view: dict):
 	doc.kanban_fields = json.dumps(view.kanban_fields)
 	doc.columns = json.dumps(view.columns)
 	doc.rows = json.dumps(view.rows)
+	set_list_settings(doc, view, sent_columns)
 	doc.insert()
 	return doc
 
@@ -122,6 +127,7 @@ def update(view: dict):
 	doc.kanban_fields = json.dumps(kanban_fields)
 	doc.columns = json.dumps(columns)
 	doc.rows = json.dumps(rows)
+	set_list_settings(doc, view, parse_json(view.columns or "[]"))
 	doc.save()
 	return doc
 
@@ -223,6 +229,32 @@ def dump_group_by_settings(value):
 	return json.dumps(parse_json(value)) if value else None
 
 
+def set_list_settings(doc, view, sent_columns=None):
+	"""Set inline_editing and calculations from the view; a key it leaves out keeps the saved value.
+
+	The calculations keep only valid entries, and only on `sent_columns` when the client sent its
+	columns: a removed column drops its calculation and a stale entry never stops a save.
+	"""
+	if view.get("inline_editing") is not None:
+		doc.inline_editing = cint(view.inline_editing)
+	calculations = view.calculations if "calculations" in view else doc.calculations
+	doc.calculations = dump_calculations(doc.dt, calculations, get_column_keys(sent_columns))
+
+
+def dump_calculations(doctype, value, column_keys=None):
+	"""The valid {fieldname: key} calculations as JSON text, on `column_keys` when given; none stores nothing."""
+	calculations = parse_json(value) if isinstance(value, str) else value
+	valid = get_valid_calculations(doctype, calculations)
+	if column_keys:
+		valid = {fieldname: key for fieldname, key in valid.items() if fieldname in column_keys}
+	return json.dumps(valid) if valid else None
+
+
+def get_column_keys(columns):
+	"""The keys of the columns a client sent, as a set; empty when it sent none."""
+	return {column.get("key") for column in columns or [] if isinstance(column, dict)}
+
+
 @frappe.whitelist()
 def create_or_update_standard_view(view: dict):
 	view = frappe._dict(view)
@@ -264,6 +296,7 @@ def create_or_update_standard_view(view: dict):
 		doc.kanban_fields = json.dumps(kanban_fields)
 		doc.columns = json.dumps(columns)
 		doc.rows = json.dumps(rows)
+		set_list_settings(doc, view, parse_json(view.columns or "[]"))
 		# Only set_as_default changes the default; routine view saves leave it as is
 		if view.is_default:
 			doc.is_default = 1
@@ -296,6 +329,7 @@ def create_or_update_standard_view(view: dict):
 		doc.rows = json.dumps(rows)
 		doc.is_standard = True
 		doc.is_default = view.is_default or False
+		set_list_settings(doc, view, parse_json(view.columns or "[]"))
 		doc.insert()
 
 	return doc

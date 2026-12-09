@@ -25,7 +25,7 @@ REPLACED = {
 BUILT_IN = ("CRM Lead", "CRM Deal", "CRM Organization", "Contact", "CRM Task", "FCRM Note", "CRM Call Log")
 KANBAN = ("CRM Lead", "CRM Deal", "CRM Task")
 COUNT_LIMIT_FILTERS = {"description": ["like", "Count limit test%"]}
-READS_WITH_POST = frozenset({"get_list_view", "get_kanban_view"})
+READS_WITH_POST = frozenset({"get_list_view", "get_kanban_view", "get_list_calculations"})
 READS = frozenset(
 	{
 		"get_sort_fields",
