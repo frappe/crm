@@ -4,19 +4,24 @@
   <BottomSheet
     v-if="isPhone"
     v-model:open="open"
-    :title="$slots['title-end'] ? '' : title"
+    :title="hasOwnTitle ? '' : title"
     :aria-label="title"
     :dismissible="dismissible"
   >
     <!-- #title-end puts buttons at the title row's end; the title stays centred -->
     <div
-      v-if="$slots['title-end']"
+      v-if="hasOwnTitle"
       class="sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-surface-base px-4 pb-3 pt-2"
     >
       <span />
-      <h2 class="text-center text-3xl-semibold text-ink-gray-9">
-        {{ title }}
-      </h2>
+      <div class="flex flex-col items-center gap-1">
+        <h2 class="text-center text-3xl-semibold text-ink-gray-9">
+          {{ title }}
+        </h2>
+        <p v-if="subtitle" class="text-center text-p-sm text-ink-gray-5">
+          {{ subtitle }}
+        </p>
+      </div>
       <div class="flex items-center justify-end gap-2">
         <slot name="title-end" />
       </div>
@@ -65,9 +70,12 @@
 <script setup>
 import { isPhone, useBackClose } from '@/composables/phone'
 import { BottomSheet, Dialog } from 'frappe-ui'
+import { computed, useSlots } from 'vue'
 
 const props = defineProps({
   title: { type: String, default: '' },
+  /** Phone: a line under the title. */
+  subtitle: { type: String, default: '' },
   size: { type: String, default: 'lg' },
   /** Phone: the sheet keeps its full height, as a form with pickers or a keyboard needs. */
   fullHeight: { type: Boolean, default: false },
@@ -80,6 +88,12 @@ const props = defineProps({
 })
 
 const open = defineModel('open', { type: Boolean, default: false })
+
+const slots = useSlots()
+// buttons at the title row's end, or a subtitle, need the sheet's own title row
+const hasOwnTitle = computed(() =>
+  Boolean(slots['title-end'] || props.subtitle),
+)
 
 useBackClose(
   () => props.closeOnBack && isPhone.value && open.value,

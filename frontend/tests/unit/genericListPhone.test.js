@@ -163,6 +163,18 @@ describe('list script columns on a phone row', () => {
     ).toEqual({ label: 'Open', theme: 'blue', icon: 'crm-task-todo' })
   })
 
+  it("colours the badge as the status column's badge does", () => {
+    const badges = [{ fieldname: 'status', badge: { 'No Answer': 'red' } }]
+    expect(
+      getPhoneStatus(
+        { status: 'No Answer' },
+        { key: 'status', type: 'Select' },
+        {},
+        badges,
+      ),
+    ).toEqual({ label: 'No Answer', theme: 'red' })
+  })
+
   it('shows the plain value for a component column or a failing format', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(getFormattedText(scriptColumns, 'website', record)).toBeUndefined()

@@ -1,25 +1,21 @@
 <!-- A record's Quick Entry form in a dialog (a bottom sheet on a phone): Create, or Edit.
      `routed`: the record's own address holds it open (utils/recordDialog). Its record
      script's header buttons sit in the footer, its menus, quick actions and Delete in ⋯
-     (utils/recordDialogActions). A script `body` draws in place of the form until Edit. -->
+     (utils/recordDialogActions). A script `body` draws in place of the form until Edit,
+     and may set the header (utils/recordBody). -->
 <template>
   <FormSheet
     v-if="isPhone"
     v-model:open="open"
     :title="heading"
+    :subtitle="subtitle"
     :closeOnBack="!routed"
     :submitLabel="editMode ? __('Update') : __('Create')"
     :loading="editMode ? document.save.loading : _create.loading"
     :cancel="editing ? cancelEdit : null"
     @submit="submit"
   >
-    <template v-if="bodyHeader.primary || actions.menu.length" #title-end>
-      <Button
-        v-if="bodyHeader.primary"
-        :label="bodyHeader.primary.label"
-        :iconLeft="bodyHeader.primary.icon"
-        @click="bodyHeader.primary.onClick"
-      />
+    <template v-if="actions.menu.length" #title-end>
       <DropdownSheet
         v-if="actions.menu.length"
         :options="actions.menu"
@@ -39,7 +35,18 @@
       />
       <ErrorMessage v-if="error" :message="__(error)" />
     </template>
-    <template v-if="showBody" #actions><span class="hidden" /></template>
+    <!-- a body's one main action is the footer's full-width button -->
+    <template v-if="showBody" #actions>
+      <Button
+        v-if="bodyButtons.phoneMain"
+        size="lg"
+        variant="solid"
+        :label="bodyButtons.phoneMain.label"
+        :iconLeft="bodyButtons.phoneMain.icon"
+        @click="bodyButtons.phoneMain.onClick"
+      />
+      <span v-else class="hidden" />
+    </template>
   </FormSheet>
   <Dialog
     v-else
@@ -53,18 +60,25 @@
         @keydown.meta.enter.capture.prevent.stop="submit"
         @keydown.ctrl.enter.capture.prevent.stop="submit"
       >
-        <div class="mb-5 flex items-center justify-between gap-2">
-          <Dialog.Title as-child>
-            <h3 class="text-3xl-semibold leading-6 text-ink-gray-9">
-              {{ heading }}
-            </h3>
-          </Dialog.Title>
+        <div class="mb-5 flex items-start justify-between gap-2">
+          <div class="flex min-w-0 flex-col gap-1.5">
+            <Dialog.Title as-child>
+              <h3 class="text-3xl-semibold leading-7 text-ink-gray-9">
+                {{ heading }}
+              </h3>
+            </Dialog.Title>
+            <p v-if="subtitle" class="text-p-base text-ink-gray-5">
+              {{ subtitle }}
+            </p>
+          </div>
           <div class="flex flex-1 items-center justify-end gap-1">
             <Button
-              v-if="bodyHeader.primary"
-              :label="bodyHeader.primary.label"
-              :iconLeft="bodyHeader.primary.icon"
-              @click="bodyHeader.primary.onClick"
+              v-for="button in bodyButtons.header"
+              :key="button.name || button.label"
+              :variant="button.solid ? 'solid' : 'subtle'"
+              :label="button.label"
+              :iconLeft="button.icon"
+              @click="button.onClick"
             />
             <Dropdown v-if="actions.menu.length" :options="actions.menu">
               <Button
@@ -151,7 +165,7 @@ import {
   announceRecordDialogWrite,
   getOpenedRecord,
 } from '@/utils/recordDialog'
-import { getRecordBodyProps } from '@/utils/recordBody'
+import { getBodyButtons, getRecordBodyProps } from '@/utils/recordBody'
 import { Dialog, Dropdown, call, createResource, toast } from 'frappe-ui'
 import {
   ref,
@@ -216,10 +230,14 @@ const layout = createResource({
 const error = ref(null)
 // a record's dialog is Edit while its record loads
 const editMode = computed(() => Boolean(props.docname || document.doc?.name))
-const heading = computed(() =>
-  editMode.value
+const heading = computed(() => {
+  if (showBody.value && bodyHeader.value.title) return bodyHeader.value.title
+  return editMode.value
     ? __('Edit {0}', [title.value])
-    : __('Create {0}', [title.value]),
+    : __('Create {0}', [title.value])
+})
+const subtitle = computed(() =>
+  showBody.value ? bodyHeader.value.subtitle || '' : '',
 )
 
 // a record script's body draws in place of the form until Edit; it may give the
@@ -230,6 +248,12 @@ const showBody = computed(
   () => Boolean(body.value?.component) && !editing.value,
 )
 const bodyHeader = shallowRef({})
+// where the body's buttons draw: in the header on a computer, the footer and ⋯ on a phone
+const bodyButtons = computed(() =>
+  showBody.value
+    ? getBodyButtons(bodyHeader.value, isPhone.value)
+    : { header: [], phoneMain: null, menu: [] },
+)
 const bodyProps = computed(() =>
   getRecordBodyProps(body.value, {
     doctype: props.doctype,
@@ -267,6 +291,7 @@ const actions = useRecordActions({
             icon: 'lucide-pencil',
             onClick: startEdit,
           },
+          ...bodyButtons.value.menu,
         ]
       : [],
   close: closeNow,

@@ -191,19 +191,23 @@
               <ConnectionsTab v-else :groups="connections" />
             </div>
             <template v-else-if="tab.value === 'details'">
-              <!-- a record script's body, as its dialog draws it, above the fields -->
-              <component
-                :is="document.body.component"
-                v-if="document.body?.component"
-                v-bind="
-                  getRecordBodyProps(document.body, {
-                    doctype,
-                    name,
-                    doc: document.doc,
-                  })
-                "
-              />
-              <DataFields flat :doctype="doctype" :docname="name" />
+              <DataFields flat :doctype="doctype" :docname="name">
+                <!-- a record script's body, as its dialog draws it, above the fields -->
+                <template v-if="document.body?.component" #before>
+                  <div class="mx-auto w-full max-w-3xl px-5 pt-6">
+                    <component
+                      :is="document.body.component"
+                      v-bind="
+                        getRecordBodyProps(document.body, {
+                          doctype,
+                          name,
+                          doc: document.doc,
+                        })
+                      "
+                    />
+                  </div>
+                </template>
+              </DataFields>
             </template>
             <RecordTimeline
               v-else

@@ -75,8 +75,9 @@ export function getPhoneLine(
 }
 
 /**
- * The status badge's label and theme (and `color`, a coloured Link status's,
- * or `icon`, the list script's), or null for a record with no status.
+ * The status badge's label and theme (the list script's `badge`, else the
+ * cell's; and `color`, a coloured Link status's, or `icon`, the list
+ * script's), or null for a record with no status.
  */
 export function getPhoneStatus(
   record,
@@ -95,9 +96,11 @@ export function getPhoneStatus(
   }
   const script = getColumnOverride(scriptColumns, column.key)
   const icon = script && getCellProperty(script, 'icon', record)
+  // the script's badge colour, as the list draws it
+  const badge = script && getCellProperty(script, 'badge', record)
   return {
     label: String(label),
-    theme: cell.theme || getStatusTheme(cell.label),
+    theme: badge || cell.theme || getStatusTheme(cell.label),
     ...(icon && { icon }),
   }
 }

@@ -41,6 +41,8 @@
             :row="row"
             :override="overrideOf(column)"
             :rowActions="rowActions"
+            :actionField="actionFieldOf(column, row)"
+            :doctype="doctype"
           />
           <GenericCell
             v-else
@@ -76,6 +78,8 @@
             :row="row"
             :override="overrideOf(column)"
             :rowActions="rowActions"
+            :actionField="actionFieldOf(column, row)"
+            :doctype="doctype"
           />
           <GenericCell
             v-else
@@ -171,7 +175,12 @@ import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { copyToClipboard } from '@/utils'
 import { layoutBulkActions } from '@/utils/bulkLayout'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { getBulkActionOptions, getListColumns } from '@/utils/genericList'
+import {
+  getBulkActionOptions,
+  getColumnField,
+  getContactKind,
+  getListColumns,
+} from '@/utils/genericList'
 import {
   createRowCursor,
   extendSelection,
@@ -184,6 +193,7 @@ import {
 import {
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
+  getCellActionField,
   getColumnOverride,
   getRowActionOptions,
 } from '@/utils/pageExtensions'
@@ -295,6 +305,14 @@ const bulkLayout = computed(() =>
 
 function overrideOf(column) {
   return getColumnOverride(props.scriptColumns, column.fieldname)
+}
+
+// a scripted Phone or Email cell keeps its button unless the script hides it
+function actionFieldOf(column, row) {
+  const override = overrideOf(column)
+  if (!override) return null
+  const field = getColumnField(crmColumnOf(column), props.cellOptions.meta)
+  return getContactKind(field) ? getCellActionField(override, row, field) : null
 }
 
 function isScripted(column) {

@@ -289,6 +289,17 @@ export function getColumnOverride(columns = [], fieldname) {
     : null
 }
 
+/**
+ * The Phone or Email `field` whose call or email button a scripted cell keeps
+ * before its text, or null. A column's `fieldActions` (a value, or
+ * `(value, row) => …`) that is false hides the button on that row.
+ */
+export function getCellActionField(column, row, field) {
+  if (!field || !row[column.fieldname]) return null
+  if (!('fieldActions' in column)) return field
+  return getCellProperty(column, 'fieldActions', row) ? field : null
+}
+
 /** What an overridden cell shows as text; a format that throws, or none, shows the raw value. */
 export function formatCell(column, row) {
   const value = row[column.fieldname]
