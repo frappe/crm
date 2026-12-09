@@ -39,6 +39,24 @@
           :error="editor.opensRefusal"
           @update:model-value="changeDoctype"
         />
+        <template v-else-if="own && isUrl(row)">
+          <FormControl
+            type="text"
+            :model-value="row.url"
+            :label="__('Opens')"
+            :description="
+              __('A web address (https://…) or a path on this site (/…).')
+            "
+            @update:model-value="(url) => update({ url: url.trim() })"
+          />
+          <Checkbox
+            :model-value="Boolean(row.open_in_new_tab)"
+            :label="__('Open in a new tab')"
+            @update:model-value="
+              (value) => update({ open_in_new_tab: value ? 1 : 0 })
+            "
+          />
+        </template>
         <FormControl
           v-else-if="!isSection"
           :model-value="opens"
@@ -51,7 +69,9 @@
           :model-value="row.label"
           :label="__('Label')"
           :placeholder="
-            isView(row) ? titleOf(row) : belowRow?.label || row.link_to
+            isView(row)
+              ? titleOf(row)
+              : belowRow?.label || row.link_to || row.url
           "
           :description="defaultNote"
           @update:model-value="(label) => update({ label })"
@@ -153,6 +173,7 @@ import {
   isCustomSection,
   isOwn,
   isSection as isSectionRow,
+  isUrl,
   isView,
 } from './rows'
 import { viewsStore } from '@/stores/views'
@@ -190,6 +211,7 @@ const opens = computed(() => {
     const list = __(BUILT_IN_DOCTYPES[view.dt] || view.dt)
     return __('Saved view · {0} in {1}', [__(view.label), list])
   }
+  if (isUrl(row.value)) return __('Link · {0}', [row.value.url])
   return __('Page · {0}', [__(row.value.link_to)])
 })
 
