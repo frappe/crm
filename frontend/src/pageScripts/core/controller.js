@@ -1,6 +1,6 @@
 import { isPlainObject } from './validate'
 
-// errors a script makes by mistake; in beforeSave they are reported and the save goes on
+// errors a script makes by mistake; in beforeSave and onChange they are reported and the save or change goes on
 const BUG_ERRORS = [TypeError, ReferenceError, SyntaxError, RangeError]
 
 /**
@@ -11,16 +11,21 @@ const BUG_ERRORS = [TypeError, ReferenceError, SyntaxError, RangeError]
  * a child controller per table runs column changes and row adds and removes.
  * `childClasses` maps a Table fieldname to its child doctype's class name.
  * A handler that throws is reported; only a deliberate throw in `beforeSave`
- * (not a bug error) throws on, to stop the save.
+ * (not a bug error) throws on, to stop the save. A field's `onChange` stops
+ * its change by returning false, or by a deliberate throw, which `onStopped`
+ * shows. Each controller carries `scriptName`.
  */
 export function buildControllers(definition, options) {
-  const { className, childClasses = {}, report } = options
+  const { className, childClasses = {}, report, scriptName } = options
   const run = (handler, path, args) => runHandler(handler, path, args, report)
-  const parent = newController(className, false)
+  const newOwnController = (name, isChild) =>
+    Object.assign(newController(name, isChild), { _scriptName: scriptName })
+  const parent = newOwnController(className, false)
   parent.onLoad = () => run(definition.onOpen, 'onOpen', [options.page])
   parent.onValidate = () => runBeforeSave(definition.beforeSave, options)
   parent.onBeforeCreate = parent.onValidate
-  parent.onSave = () => run(definition.afterSave, 'afterSave', [options.page])
+  parent.onSave = (changed = []) =>
+    run(definition.afterSave, 'afterSave', [options.page, changed])
 
   const children = {}
   const fields = isPlainObject(definition.fields) ? definition.fields : {}
@@ -55,23 +60,33 @@ export function buildControllers(definition, options) {
       })
       return null
     }
-    all[childClass] ||= newController(childClass, true)
+    all[childClass] ||= newOwnController(childClass, true)
     return all[childClass]
   }
 }
 
-function addFieldHandlers(parent, name, item, { page }, run) {
+function addFieldHandlers(parent, name, item, options, run) {
   const { onChange, onClick } = item
   if (!onChange && !onClick) return
   parent[name] = async function () {
-    if (onClick) await run(onClick, `fields.${name}.onClick`, [page])
-    if (onChange)
-      await run(onChange, `fields.${name}.onChange`, [
-        page,
-        this.value,
-        this.oldValue,
-      ])
+    if (onClick) await run(onClick, `fields.${name}.onClick`, [options.page])
+    if (onChange) await runOnChange(onChange, name, this, options)
   }
+}
+
+// a stopped change puts the old value back, so the record is not saved with it
+async function runOnChange(onChange, name, { value, oldValue }, options) {
+  const { page, report, onStopped } = options
+  try {
+    if ((await onChange(page, value, oldValue)) !== false) return
+  } catch (error) {
+    if (isBugError(error)) {
+      reportFailure(report, `fields.${name}.onChange`, error)
+      return
+    }
+    onStopped?.(error)
+  }
+  page.doc[name] = oldValue
 }
 
 function addColumnHandler(child, table, column, item, { page }, run) {
@@ -105,21 +120,16 @@ function addRowHandlers(child, table, item, { page }, run) {
   }
 }
 
-async function runBeforeSave(beforeSave, { page, report, onSaveStopped }) {
+async function runBeforeSave(beforeSave, { page, report, onStopped }) {
   if (typeof beforeSave !== 'function') return
   try {
     await beforeSave(page)
   } catch (error) {
-    if (BUG_ERRORS.some((type) => error instanceof type)) {
-      report({
-        path: 'beforeSave',
-        code: 'handler_failed',
-        message: `failed: ${error.message}`,
-        error,
-      })
+    if (isBugError(error)) {
+      reportFailure(report, 'beforeSave', error)
       return
     }
-    onSaveStopped?.(error)
+    onStopped?.(error)
     throw error
   }
 }
@@ -130,14 +140,22 @@ export async function runHandler(handler, path, args, report) {
   try {
     return await handler(...args)
   } catch (error) {
-    report({
-      path,
-      code: 'handler_failed',
-      message: `failed: ${error?.message || error}`,
-      error,
-    })
+    reportFailure(report, path, error)
     return undefined
   }
+}
+
+function isBugError(error) {
+  return BUG_ERRORS.some((type) => error instanceof type)
+}
+
+function reportFailure(report, path, error) {
+  report({
+    path,
+    code: 'handler_failed',
+    message: `failed: ${error?.message || error}`,
+    error,
+  })
 }
 
 function newController(className, isChild) {

@@ -176,16 +176,27 @@ export function getScript(doctype, view = 'Form') {
       document,
       pageScripts,
     )
-    return [...controllers, ...pageControllers]
+    // the bundled file's hooks run first, as they did when it was a class
+    const isFile = (controller) =>
+      controller._scriptName === getFileScriptName()
+    return [
+      ...pageControllers.filter(isFile),
+      ...controllers,
+      ...pageControllers.filter((controller) => !isFile(controller)),
+    ]
+  }
+
+  function getFileScriptName() {
+    const slug = doctype.toLowerCase().replaceAll(' ', '_')
+    return `doctypes/${slug}/${FILE_NAMES[view]}`
   }
 
   function splitScripts(fileModule, scriptDefs = {}) {
     const classScripts = {}
     const pageScripts = []
     if (isPageScriptModule(fileModule)) {
-      const slug = doctype.toLowerCase().replaceAll(' ', '_')
       pageScripts.push({
-        name: `doctypes/${slug}/${FILE_NAMES[view]}`,
+        name: getFileScriptName(),
         definition: fileModule.default,
       })
     }

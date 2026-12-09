@@ -139,7 +139,8 @@ export function useDocument(
             }
           },
           setValue: {
-            onSuccess: onSaved,
+            onSuccess: () =>
+              onSaved(getSentFields(documentsCache[doctype][docname])),
             onError: (err) => {
               if (isRecipientChangeRefusal(err)) {
                 resaveWithRecipientConfirmation(err)
@@ -217,9 +218,10 @@ export function useDocument(
     documentsCache[doctype][docname].checkModified = true
   }
 
-  function onSaved() {
+  // `changed`: the fieldnames the save wrote, which afterSave gets
+  function onSaved(changed) {
     updateCachedRows(doctype, documentsCache[doctype][docname].doc)
-    triggerOnSave()
+    triggerOnSave(changed)
     toast.success(__('Document updated successfully'))
     processPendingDeletions()
   }
@@ -248,7 +250,7 @@ export function useDocument(
       })
       resource.conflict = null
       await resource.reload()
-      onSaved()
+      onSaved(Object.keys(values))
       onSuccess?.(resource.doc)
       return resource.doc
     } catch (err) {
@@ -288,7 +290,7 @@ export function useDocument(
         ...CONFIRM_RECIPIENT_CHANGE,
       })
       await resource.reload()
-      onSaved()
+      onSaved(Object.keys(failed.params.fieldname))
       failed.submitOptions?.onSuccess?.(saved)
     } catch (error) {
       toast.error(
@@ -456,9 +458,9 @@ export function useDocument(
     await trigger(handler)
   }
 
-  async function triggerOnSave() {
+  async function triggerOnSave(changed = []) {
     const handler = async function () {
-      await (this.onSave?.() || this.on_save?.())
+      await (this.onSave?.(changed) || this.on_save?.(changed))
     }
     await trigger(handler)
   }
@@ -651,6 +653,12 @@ export function useDocument(
     triggerConvertToDeal,
     setFieldHtml,
   }
+}
+
+// what a frappe-ui save or setValue sent; its onSuccess runs while it loads
+function getSentFields(resource) {
+  const sent = [resource.save, resource.setValue, resource.setValueDebounced]
+  return Object.keys(sent.find((r) => r.loading)?.params?.fieldname || {})
 }
 
 /**
