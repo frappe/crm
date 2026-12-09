@@ -1,21 +1,13 @@
 <template>
   <div class="flex flex-1 flex-col px-4 pb-5 sm:px-0">
-    <!-- Upload is the tab's action, at the end of the tab bar -->
-    <div v-if="isPhone && files.data?.length" class="pt-4">
-      <AttachmentArea :attachments="files.data" @reload="files.reload()" />
-    </div>
-    <template v-else-if="files.data?.length">
-      <div class="flex h-14 shrink-0 items-center justify-between">
-        <span class="text-base-medium text-ink-gray-8">
-          {{
-            files.data.length === 1
-              ? __('1 attachment')
-              : __('{0} attachments', [files.data.length])
-          }}
-        </span>
-      </div>
-      <AttachmentArea :attachments="files.data" @reload="files.reload()" />
-    </template>
+    <!-- Upload is the tab's action, at the end of the tab bar; the rows start
+         where a timeline's first row does -->
+    <AttachmentArea
+      v-if="files.data?.length"
+      class="pt-4 sm:pt-5"
+      :attachments="files.data"
+      @reload="files.reload()"
+    />
     <EmptyState v-else-if="!files.loading" v-bind="emptyState">
       <template v-if="action" #actions>
         <Button
@@ -32,7 +24,6 @@
 <script setup>
 import AttachmentArea from '@/components/Activities/AttachmentArea.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
-import { isPhone } from '@/composables/phone'
 import { Button, createListResource } from 'frappe-ui'
 
 const props = defineProps({
