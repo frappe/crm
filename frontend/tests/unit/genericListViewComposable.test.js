@@ -45,10 +45,12 @@ vi.mock('@framework/ui/components/Filter', () => ({
       value,
     ]),
 }))
+// the user's saved standard view, if a test gives one
+let standardView = null
 vi.mock('@/stores/views', () => ({
   viewsStore: () => ({
     views: { promise: Promise.resolve(), data: [] },
-    getView: () => null,
+    getView: () => standardView,
     reload: () => Promise.resolve(),
   }),
 }))
@@ -75,14 +77,17 @@ function getResponse(records = [], filters = {}) {
 }
 
 function createView({ doctype, fields = [STATUS_FIELD], query = {} } = {}) {
-  return useGenericListView({
+  const route = reactive({ path: '/crm/site-visit/view/list', query })
+  const router = { replace: vi.fn(({ query }) => (route.query = query)) }
+  const view = useGenericListView({
     doctype: doctype || `Site Visit ${++opened}`,
     viewType: 'list',
     viewName: null,
     meta: ref({ fields }),
-    route: reactive({ path: '/crm/site-visit/view/list', query }),
-    router: { replace: vi.fn() },
+    route,
+    router,
   })
+  return Object.assign(view, { route, router })
 }
 
 async function openStandardList(options) {
@@ -100,6 +105,7 @@ async function typeStatus(view, value) {
 }
 
 beforeEach(() => {
+  standardView = null
   requests.length = 0
   calls.length = 0
   toast.error.mockClear()
@@ -299,8 +305,44 @@ describe('useGenericListView', () => {
 
   it("creates a view from a standard view with the URL's filters", async () => {
     const view = await openStandardList({ query: { status: 'Won' } })
-    expect(view.getNewViewPayload().filters).toEqual({ status: 'Won' })
-    // a standard view's own save leaves them in the URL
-    expect(view.getViewPayload().filters).toEqual({})
+    expect(view.getViewPayload().filters).toEqual({ status: 'Won' })
+  })
+
+  it("opens a standard view with no URL filters on the user's saved ones", async () => {
+    standardView = { filters: JSON.stringify({ status: 'Won' }) }
+    const view = await openStandardList()
+    expect(requests[0].params.filters).toEqual({ status: 'Won' })
+    expect(view.route.query).toEqual({ status: 'Won' })
+  })
+
+  it("opens a standard view on the URL's filters over the saved ones", async () => {
+    standardView = { filters: JSON.stringify({ status: 'Won' }) }
+    await openStandardList({ query: { status: 'Open' } })
+    expect(requests[0].params.filters).toEqual({ status: 'Open' })
+  })
+
+  it("saves a standard view's filters for the user", async () => {
+    const view = await openStandardList()
+    await typeStatus(view, 'Won')
+    await flush()
+    expect(calls).toHaveLength(1)
+    expect(calls[0].args.view.filters).toEqual({ status: 'Won' })
+  })
+
+  it('keeps the filters when a link opens the list with none', async () => {
+    const view = await openStandardList({ query: { status: 'Won' } })
+    view.route.query = {}
+    await nextTick()
+    expect(view.filters.value).toEqual({ status: 'Won' })
+    expect(view.route.query).toEqual({ status: 'Won' })
+  })
+
+  it('clears the URL with the filters', async () => {
+    const view = await openStandardList({ query: { status: 'Won' } })
+    view.clearFilters()
+    await nextTick()
+    await nextTick()
+    expect(view.route.query).toEqual({})
+    expect(view.filters.value).toEqual({})
   })
 })

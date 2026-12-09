@@ -48,7 +48,9 @@ const scrollTops = new Map()
 /**
  * The generic list page's view: filters, sort and settings seeded from the open
  * view, sent to get_list_view / get_kanban_view on every change.
- * A standard view keeps its filters in the URL; a saved view holds them until saved.
+ * A standard view saves its filters for the user at once and shows them in the
+ * URL; a URL with no filters opens it with the saved ones. A saved view holds
+ * its filters until saved.
  * `extraFilters` (a page filter, the list's switches) go to the server with the
  * user's filters but are never shown, saved or put in the URL; the page
  * filter's own URL keys are `pageQueryKeys`. `fetchFields` are fields the
@@ -269,10 +271,12 @@ export function useGenericListView({
     baseline.value = null
   }
 
-  /** A saved view's own filters; a standard view's are in the URL. */
+  /** A standard view's URL filters, else the view's saved ones. */
   function getSeedFilters() {
-    if (!viewName) return getQueryFilters(route.query, pageQueryKeys)
-    return getSavedViewState(savedView.value).filters || {}
+    const saved = getSavedViewState(savedView.value).filters || {}
+    if (viewName) return saved
+    const query = getQueryFilters(route.query, pageQueryKeys)
+    return Object.keys(query).length ? query : saved
   }
 
   function onResponse(response) {
@@ -314,7 +318,7 @@ export function useGenericListView({
     )
   }
 
-  /** The saved settings as one string; a standard view's filters are not part of it. */
+  /** The saved settings as one string. */
   function getSettingsKey() {
     return JSON.stringify([
       orderBy.value,
@@ -326,7 +330,7 @@ export function useGenericListView({
   }
 
   function getViewKey() {
-    return JSON.stringify([viewName ? userFilters.value : {}, getSettingsKey()])
+    return JSON.stringify([userFilters.value, getSettingsKey()])
   }
 
   function getViewPayload() {
@@ -341,7 +345,7 @@ export function useGenericListView({
       type: viewType,
       // a moved built-in page's route name, so its old views keep matching
       route_name: getBuiltInPage(doctype)?.list || '',
-      filters: viewName ? userFilters.value : {},
+      filters: userFilters.value,
       order_by: orderBy.value,
       group_by_field: settings.groupByField,
       column_field: settings.columnField,
@@ -355,15 +359,10 @@ export function useGenericListView({
     }
   }
 
-  /** What Create View saves: the open view as shown, a standard view's URL filters too. */
-  function getNewViewPayload() {
-    return { ...getViewPayload(), filters: userFilters.value }
-  }
-
-  // a standard view saves each change of its settings at once, one save after
-  // another, so two quick changes never create two standard views
+  // a standard view saves each change of its filters and settings at once, one
+  // save after another, so two quick changes never create two standard views
   let standardSave = Promise.resolve()
-  watch(getSettingsKey, () => {
+  watch(getViewKey, () => {
     if (viewName || !baseline.value || baseline.value === getViewKey()) return
     baseline.value = getViewKey()
     standardSave = standardSave.then(saveStandardView)
@@ -459,7 +458,6 @@ export function useGenericListView({
     seed,
     saveView,
     getViewPayload,
-    getNewViewPayload,
     filterBy,
     setFilters,
     clearFilters,
