@@ -19,6 +19,12 @@ from crm.page_scripts.source import is_page_script
 HERE = os.path.dirname(__file__)
 FIXTURES = os.path.join(HERE, "test_fixtures")
 TASK_DOCTYPES = {8: "CRM Organization"}
+STANDARD_ROWS = (
+	("CRM Deal", "forecasting.js"),
+	("CRM Deal", "product_details.js"),
+	("CRM Lead", "product_details.js"),
+	("CRM Deal", "create_quotation.js"),
+)
 HERE_MODULE = "crm.page_scripts.test_checker"
 REPOSITORY = os.path.dirname(os.path.dirname(HERE))
 NODE_MISSING = "these tests need node on PATH: the page script checker runs with node"
@@ -131,6 +137,12 @@ class TestFixtures(IntegrationTestCase):
 
 	def test_class_script_is_old_format(self):
 		self.assertFalse(is_page_script(read(FIXTURES, "demo", "crm_deal_class.js")))
+
+	def test_standard_rows_are_clean(self):
+		for doctype, file in STANDARD_ROWS:
+			result = check(read(HERE, "standard_rows", file), doctype)
+			self.assertEqual(result.problems, [], f"{doctype} {file}")
+			self.assertTrue(result.summary, file)
 
 	def test_tasks_one_to_ten_pass(self):
 		for number in range(1, 11):

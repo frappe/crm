@@ -125,10 +125,10 @@ class TestGetProductRateDetails(UnitTestCase):
 
 class TestProductDetailsScript(unittest.TestCase):
 	def test_product_change_replaces_existing_rate(self):
-		from crm.fcrm.doctype.crm_products.crm_products import get_product_details_script
+		from crm.page_scripts.standard import StandardRow
 
-		script = get_product_details_script("CRM Deal")
+		script = StandardRow("Product Details Script for CRM Deal", "CRM Deal", "product_details.js").script
 
-		self.assertIn("row.rate = a.rate ?? 0", script)
+		self.assertIn("row.rate = details.rate ?? 0", script)
 		self.assertNotIn("!row.rate", script)
 		self.assertIn("row.product_code !== productCode", script)

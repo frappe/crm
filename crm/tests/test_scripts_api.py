@@ -7,8 +7,12 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api import scripts
 from crm.fcrm.doctype.crm_products.crm_products import create_product_details_script
+from crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings import get_crm_form_script
 from crm.fcrm.doctype.fcrm_settings.fcrm_settings import create_forecasting_script
+from crm.install import add_default_scripts
+from crm.page_scripts.check import ScriptCheck
 from crm.page_scripts.names import SiteNames
+from crm.page_scripts.source import is_page_script
 from crm.page_scripts.test_checker import require_node
 from crm.tests.test_record_api import AgentApiRules
 
@@ -388,23 +392,6 @@ class TestOldScriptsUntouched(IntegrationTestCase):
 			row.save()
 			self.assertEqual(frappe.db.get_value("CRM Form Script", name, ["enabled", "summary"]), (1, None))
 
-	def test_standard_rows_sync(self):
-		clear_rows()
-		clear_rows("CRM Lead")
-		create_product_details_script("CRM Deal")
-		create_product_details_script("CRM Lead")
-		create_forecasting_script()
-		frappe.get_single("ERPNext CRM Settings").create_crm_form_script()
-		for name in (
-			"Product Details Script for CRM Deal",
-			"Product Details Script for CRM Lead",
-			"Forecasting Script",
-			"Create Quotation from CRM Deal",
-		):
-			row = frappe.get_doc("CRM Form Script", name)
-			self.assertEqual((row.is_standard, row.enabled, row.summary), (1, 1, None), name)
-		create_product_details_script("CRM Deal")
-
 
 @contextmanager
 def no_node():
@@ -465,3 +452,82 @@ class TestExistingSites(IntegrationTestCase):
 			row.script = GOOD.replace("Lost", "Won")
 			row.save()
 		self.assertIsNone(row.summary)
+
+
+STANDARD_ROWS = {
+	"Product Details Script for CRM Deal": "CRM Deal",
+	"Product Details Script for CRM Lead": "CRM Lead",
+	"Forecasting Script": "CRM Deal",
+	"Create Quotation from CRM Deal": "CRM Deal",
+}
+
+
+def sync_standard_rows():
+	"""What install and migrate run, plus the ERPNext CRM Settings save that creates Create Quotation."""
+	create_product_details_script("CRM Deal")
+	create_product_details_script("CRM Lead")
+	create_forecasting_script()
+	frappe.get_single("ERPNext CRM Settings").create_crm_form_script()
+
+
+class TestStandardRows(IntegrationTestCase):
+	def setUp(self):
+		clear_rows()
+		clear_rows("CRM Lead")
+
+	def test_standard_rows_are_clean_page_scripts_with_a_summary(self):
+		sync_standard_rows()
+		for name, doctype in STANDARD_ROWS.items():
+			row = frappe.get_doc("CRM Form Script", name)
+			self.assertEqual((row.dt, row.view, row.is_standard, row.enabled), (doctype, "Form", 1, 1), name)
+			self.assertTrue(is_page_script(row.script), name)
+			check = ScriptCheck(doctype, "Form", row.script).run()
+			self.assertEqual(check.problems, [], name)
+			self.assertEqual(row.summary, check.summary, name)
+		others = {row["name"]: row for row in scripts.get_script_context("CRM Deal")["other_scripts"]}
+		self.assertEqual(others["Forecasting Script"]["format"], "page")
+		self.assertTrue(others["Forecasting Script"]["summary"])
+
+	def test_an_old_standard_row_gets_the_new_text_and_keeps_enabled(self):
+		for name, doctype in STANDARD_ROWS.items():
+			insert_row(name, CLASS_SCRIPT, dt=doctype, is_standard=1, enabled=0)
+		sync_standard_rows()
+		modified = {}
+		for name in STANDARD_ROWS:
+			row = frappe.get_doc("CRM Form Script", name)
+			self.assertEqual((is_page_script(row.script), row.enabled), (True, 0), name)
+			modified[name] = row.modified
+		sync_standard_rows()
+		for name in STANDARD_ROWS:
+			self.assertEqual(frappe.db.get_value("CRM Form Script", name, "modified"), modified[name], name)
+
+	def test_a_site_row_is_left_alone(self):
+		insert_row("Forecasting Script", CLASS_SCRIPT)
+		insert_row("Forecasting Script copy", CLASS_SCRIPT, enabled=0)
+		sync_standard_rows()
+		for name in ("Forecasting Script", "Forecasting Script copy"):
+			row = frappe.get_doc("CRM Form Script", name)
+			self.assertEqual((row.script, row.is_standard), (CLASS_SCRIPT, 0), name)
+
+	def test_migrate_updates_create_quotation_only_when_the_row_exists(self):
+		add_default_scripts()
+		self.assertFalse(frappe.db.exists("CRM Form Script", "Create Quotation from CRM Deal"))
+		insert_row("Create Quotation from CRM Deal", CLASS_SCRIPT, is_standard=1)
+		add_default_scripts()
+		script = frappe.db.get_value("CRM Form Script", "Create Quotation from CRM Deal", "script")
+		self.assertEqual(script, get_crm_form_script())
+
+	def test_reset_writes_the_new_create_quotation_text(self):
+		settings = frappe.get_single("ERPNext CRM Settings")
+		self.assertFalse(settings.reset_erpnext_form_script())
+		insert_row("Create Quotation from CRM Deal", CLASS_SCRIPT, is_standard=1)
+		self.assertTrue(settings.reset_erpnext_form_script())
+		self.assertTrue(is_page_script(get_crm_form_script()))
+
+	def test_standard_rows_are_written_without_node(self):
+		with no_node() as run:
+			sync_standard_rows()
+		run.assert_not_called()
+		for name in STANDARD_ROWS:
+			row = frappe.get_doc("CRM Form Script", name)
+			self.assertEqual((is_page_script(row.script), row.summary), (True, None), name)
