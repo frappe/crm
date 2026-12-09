@@ -104,10 +104,9 @@ export function getScript(doctype, view = 'Form') {
     fields: ['name', 'dt', 'view', 'script', 'is_standard'],
     filters: { view, dt: doctype, enabled: 1 },
     onSuccess: (_scripts) => {
+      // an empty answer is kept too, so it is not asked again on each visit
+      doctypeScripts[scriptsKey] ||= {}
       for (let script of _scripts) {
-        if (!doctypeScripts[scriptsKey]) {
-          doctypeScripts[scriptsKey] = {}
-        }
         doctypeScripts[scriptsKey][script.name] = script || {}
       }
     },

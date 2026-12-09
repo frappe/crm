@@ -76,7 +76,12 @@ function getResponse(records = [], filters = {}) {
   return { records, columns: COLUMNS, view }
 }
 
-function createView({ doctype, fields = [STATUS_FIELD], query = {} } = {}) {
+function createView({
+  doctype,
+  fields = [STATUS_FIELD],
+  query = {},
+  extraFilters = ref({}),
+} = {}) {
   const route = reactive({ path: '/crm/site-visit/view/list', query })
   const router = { replace: vi.fn(({ query }) => (route.query = query)) }
   const view = useGenericListView({
@@ -86,6 +91,7 @@ function createView({ doctype, fields = [STATUS_FIELD], query = {} } = {}) {
     meta: ref({ fields }),
     route,
     router,
+    extraFilters,
   })
   return Object.assign(view, { route, router })
 }
@@ -245,6 +251,49 @@ describe('useGenericListView', () => {
     await nextTick()
     expect(view.data.value.records).toEqual([{ name: 'cached' }])
     expect(view.settings.columns).toHaveLength(1)
+  })
+
+  it('draws the cached rows before the list script is ready, and loads after', async () => {
+    const doctype = 'Site Visit script late'
+    await openStandardList({ doctype })
+    requests.length = 0
+    let scriptReady
+    const again = createView({ doctype })
+    const init = again.init(new Promise((resolve) => (scriptReady = resolve)))
+    await flush()
+    expect(again.data.value.records).toEqual([])
+    expect(requests).toHaveLength(0)
+
+    scriptReady()
+    await init
+    expect(requests).toHaveLength(1)
+  })
+
+  it("draws a cached answer once the script's switch makes its filters match", async () => {
+    const doctype = 'Site Visit switch'
+    const switchOn = ref({ converted: 0 })
+    const first = createView({ doctype, extraFilters: switchOn })
+    await first.init()
+    requests.at(-1).resolve(getResponse([{ name: 'open' }], { converted: 0 }))
+    await flush()
+    requests.length = 0
+
+    // the switch's filter comes with the script, after the page opened
+    const extraFilters = ref({})
+    let scriptReady
+    const again = createView({ doctype, extraFilters })
+    const init = again.init(new Promise((resolve) => (scriptReady = resolve)))
+    await flush()
+    expect(again.data.value).toBe(null)
+
+    extraFilters.value = { converted: 0 }
+    await nextTick()
+    expect(again.data.value.records).toEqual([{ name: 'open' }])
+    expect(requests).toHaveLength(0)
+
+    scriptReady()
+    await init
+    expect(requests.at(-1).params.filters).toEqual({ converted: 0 })
   })
 
   it('draws no cached answer for other filters', async () => {

@@ -4,6 +4,8 @@
 import { createApp, h, nextTick, reactive } from 'vue'
 
 const listResources = {}
+// the doctype:view of each script rows request
+const fetched = []
 const call = vi.hoisted(() => vi.fn(async () => null))
 const toast = vi.hoisted(() => ({
   error: vi.fn(),
@@ -17,7 +19,12 @@ const statusesStore = vi.hoisted(() => vi.fn())
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
     listResources[`${options.filters.dt}:${options.filters.view}`] = options
-    return { loading: false, list: { promise: Promise.resolve() }, fetch() {} }
+    const key = `${options.filters.dt}:${options.filters.view}`
+    return {
+      loading: false,
+      list: { promise: Promise.resolve() },
+      fetch: () => fetched.push(key),
+    }
   },
   createResource: vi.fn(),
   call: (...args) => call(...args),
@@ -165,6 +172,13 @@ describe('a List page script', () => {
     await context.bulkActions[0].onClick({ selections: new Set(['L2']) })
     expect(seen).toEqual({ row: [doctype, 'L1', 'Spam'], names: ['L2'] })
     delete globalThis.__seen
+  })
+
+  it("asks for a doctype's rows once, even when it has none", async () => {
+    const doctype = newDoctype()
+    await runList(doctype, [])
+    await useListScript(doctype, listModel()).ready
+    expect(fetched.filter((key) => key === `${doctype}:List`)).toHaveLength(1)
   })
 
   it('stores columns, switches, fetch, create and emptyState', async () => {
