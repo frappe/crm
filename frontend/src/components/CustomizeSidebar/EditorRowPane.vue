@@ -3,7 +3,7 @@
   <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5">
     <template v-if="row">
       <EditorPaneHeading
-        :icon="isSection ? 'folder-open' : iconOf(row)"
+        :icon="iconOf(row)"
         :title="titleOf(row)"
         :origin="originOf(row)"
       />
@@ -56,7 +56,7 @@
           :description="defaultNote"
           @update:model-value="(label) => update({ label })"
         />
-        <div v-if="!isSection" class="flex flex-col gap-1.5">
+        <div class="flex flex-col gap-1.5">
           <span class="text-sm text-ink-gray-6">{{ __('Icon') }}</span>
           <IconPicker
             :model-value="row.icon || null"
@@ -171,10 +171,9 @@ const belowRow = computed(() => find(editor.below, row.value.key))
 const inheritedNote = computed(() => {
   if (fillsItself(row.value)) {
     return __(
-      'It fills itself from saved views. You can rename it, hide it, move it or keep it closed. Nothing can be added to it.',
+      'It fills itself from saved views. You can rename it, change its icon, hide it, move it or keep it closed. Nothing can be added to it.',
     )
   }
-  if (isSection.value) return __('You can rename it, hide it or move it.')
   return __('You can rename it, change its icon, hide it or move it.')
 })
 
