@@ -121,10 +121,10 @@ export function useSlaStatus(data, onPick) {
     }
   })
 
-  const label = computed(() => {
-    if (isReplied.value) return __('Replied')
-    return clock.value?.isRolling ? __('Reply') : __('First response')
-  })
+  /** The clock's name, kept after the reply: "Met in 42m" and the check say it is done. */
+  const label = computed(() =>
+    clock.value?.isRolling ? __('Next reply') : __('First response'),
+  )
 
   const timeText = computed(() => getSlaTimeText(clock.value))
   const dueText = computed(() => getSlaDueText(clock.value))
