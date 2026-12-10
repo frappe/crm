@@ -1,11 +1,19 @@
 <template>
   <LayoutHeader v-if="!isPhone">
     <template #left-header>
-      <Breadcrumbs :items="breadcrumbs">
-        <template #prefix="{ item }">
-          <Icon v-if="item.icon" :icon="item.icon" class="mr-1.5 h-4" />
-        </template>
-      </Breadcrumbs>
+      <ViewBreadcrumbs
+        :label="getDoctypeLabel(doctype)"
+        :route="getDoctypeRoute(doctype)"
+        :view="viewCrumb"
+      >
+        <span
+          v-if="title"
+          class="min-w-0 truncate px-0.5 py-1 text-lg-medium text-ink-gray-9"
+          :title="title"
+        >
+          {{ title }}
+        </span>
+      </ViewBreadcrumbs>
       <Badge
         v-if="statusBadge"
         :label="__(statusBadge.label)"
@@ -296,7 +304,7 @@
 <script setup>
 import { genericRecordCommands } from '@/components/CommandPalette/genericRecordCommands'
 import CustomActions from '@/components/CustomActions.vue'
-import Icon from '@/components/Icon.vue'
+import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { getViewCrumb } from '@/composables/genericViewMenu'
 import { getListViewOrigin } from '@/composables/listRecordRoute'
 import DataFields from '@/components/Activities/DataFields.vue'
@@ -404,7 +412,6 @@ import {
 import { applyStatusChange } from '@/utils/recordStatus'
 import {
   Badge,
-  Breadcrumbs,
   Skeleton,
   TabPanel,
   Tabs,
@@ -483,12 +490,8 @@ const title = computed(
 const subtitle = computed(() => bodyHeader.value.subtitle || '')
 // a record opened from a list view leads back to it
 const listView = getListViewOrigin(useRoute().query)
-const breadcrumbs = computed(() =>
-  [
-    { label: getDoctypeLabel(doctype), route: getDoctypeRoute(doctype) },
-    listView.viewType && getViewCrumb(doctype, listView),
-    { label: title.value, route: getDoctypeRoute(doctype, name, listView) },
-  ].filter((item) => item?.label),
+const viewCrumb = computed(
+  () => listView.viewType && getViewCrumb(doctype, listView),
 )
 const bodyData = useRecordBodyData(
   doctype,
