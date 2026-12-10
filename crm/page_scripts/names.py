@@ -59,14 +59,28 @@ class SiteNames:
 		"""The names `page.doc` has: the doctype's fields and Frappe's own."""
 		return [df.fieldname for df in self.meta.fields] + list(default_fields) + list(optional_fields)
 
-	@cached_property
+	@property
 	def panel_sections(self) -> list[str] | None:
 		"""The Side Panel layout's section names, on a page whose sections come from it."""
+		labels = self.panel_section_labels
+		return None if labels is None else list(labels)
+
+	@cached_property
+	def panel_section_labels(self) -> dict[str, str] | None:
+		"""Each Side Panel layout section's label by its name, on a page whose sections come from it."""
 		dynamic = self.schema.get_dynamic("panelSections")
 		if not dynamic:
 			return None
 		sections = frappe.get_attr(dynamic["source"])(self.schema.doctype)
-		return [section[dynamic["take"]] for section in sections if section.get(dynamic["take"])]
+		take = dynamic["take"]
+		return {section[take]: section.get("label") or "" for section in sections if section.get(take)}
+
+	def get_labels(self, key: str) -> dict[str, str]:
+		"""The labels of `key`'s items whose name does not say it, such as a Side Panel section's."""
+		if key != "panelSections":
+			return {}
+		labels = self.panel_section_labels or {}
+		return {name: label for name, label in labels.items() if label and not is_named_by(name, label)}
 
 	@cached_property
 	def app_items(self) -> dict[str, list[str]]:
@@ -94,6 +108,11 @@ class SiteNames:
 			names = names + (self.panel_sections or [])
 		names = names + self.app_items.get(key, [])
 		return list(dict.fromkeys(names))
+
+
+def is_named_by(name: str, label: str) -> bool:
+	"""Whether `name` reads as `label`, as `next_step` reads as "Next step"."""
+	return re.sub(r"[^a-z0-9]", "", name.lower()) == re.sub(r"[^a-z0-9]", "", label.lower())
 
 
 def get_record_file_path(doctype: str) -> str | None:

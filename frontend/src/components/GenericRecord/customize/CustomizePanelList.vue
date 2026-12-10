@@ -1,6 +1,10 @@
 <!-- The side panel's sections in Arrange page mode: each is one outlined card, one line high and never the section's body, so the list keeps its shape before, during and after a drag; gaps, not lines, part the cards. Drag the card to move the section (a grab cursor says so, unless a script sets the order). A card is the title on the page's section-title lane, then muted on the right a field section's count and "Starts collapsed" when set ("6 fields · Starts collapsed"), and ⋯, muted until the card is hovered (Move up, Move down, Starts collapsed, Edit fields… on a field section, Hide; a right-click opens it too). A section this record does not show is a dashed card with no fill that says when it shows. "+ Add section" ends the list. -->
 <template>
-  <div class="flex flex-col">
+  <div
+    class="flex flex-col"
+    :class="list.isLocked && '[&_[data-no-drag]]:opacity-40'"
+    :inert="list.isLocked || undefined"
+  >
     <Draggable
       :modelValue="list.placed"
       itemKey="name"
@@ -15,12 +19,14 @@
         <!-- the title's 7px inset and the border put it on the 16px lane -->
         <div
           data-drag-handle
-          class="customize-card group flex h-9 min-w-0 items-center gap-1.5 rounded-4 border pl-[7px] pr-0.5"
+          class="customize-card group flex h-9 min-w-0 items-center gap-1.5 rounded-4 border pl-[7px] pr-0.5 transition-colors duration-500"
           :class="[
             list.isConditional(item.name)
               ? 'border-dashed border-outline-gray-3'
               : 'border-outline-gray-2 bg-surface-base hover:border-outline-gray-3',
             !list.isOrderCode && 'cursor-grab',
+            // a section Flow just changed lights up on its card
+            list.lit.includes(item.name) && '!bg-surface-blue-2',
           ]"
           :data-section="item.name"
           @contextmenu.prevent="menuFor = item.name"

@@ -136,6 +136,8 @@ class ContextWriter:
 			builtin = list(dict.fromkeys(builtin + list(self.app_tabs)))
 			when = {**when, **{tab: spec["when"] for tab, spec in self.app_tabs.items() if spec.get("when")}}
 		described = {"kind": key["kind"], "builtin": builtin}
+		if labels := self.names.get_labels(name):
+			described["labels"] = labels
 		if when:
 			described["when"] = when
 		if builtin and on_page.get("patchable"):
