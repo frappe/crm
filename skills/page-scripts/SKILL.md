@@ -24,7 +24,7 @@ The message says it comes from CRM's Page scripts dialog, and it holds the curre
 
 ## Move, hide or collapse tabs, sections and quick actions
 
-- **Use the layout keys:** `order.tabs`, `order.panelSections`, `order.quickActions`, `tabs.<name>.hidden`, `panelSections.<name>.hidden`, `quickActions.<name>.hidden` and `panelSections.<name>.collapsed` (`true` starts the section collapsed, `false` open). Change them in the context's `script`, the one CRM's Arrange page also edits (a new script when it is empty), and keep the rest of it as it is.
+- **Use the layout keys:** `order.tabs`, `order.panelSections`, `order.quickActions`, `tabs.<name>.hidden`, `panelSections.<name>.hidden`, `quickActions.<name>.hidden` and `panelSections.<name>.collapsed` (`true` starts the section collapsed, `false` open).
 - **Use the real names.** The context's `keys.tabs`, `keys.panelSections` and `keys.quickActions` list them in `builtin`, with `labels` for the names that do not say their label, and the script adds its own. Match the user's words to a label. An `order` list puts its names first, in that order: to put Notes after Activity, list `["activity", "notes"]`.
 
 ## From anywhere else
