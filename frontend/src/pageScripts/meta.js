@@ -1,5 +1,5 @@
 import { getMeta } from '@/stores/meta'
-import { call } from 'frappe-ui'
+import { frappeRequest } from 'frappe-ui'
 import { watch } from 'vue'
 
 const META_WAIT_MS = 10000
@@ -52,11 +52,18 @@ function isTable(field) {
   )
 }
 
-/** The names of the doctype's Side Panel layout sections, where the schema says they come from. */
+/**
+ * The names of the doctype's Side Panel layout sections, where the schema says
+ * they come from. The source is a read, so it is a GET: its API takes no POST.
+ */
 export async function getDynamicNames(schema, key, doctype) {
   const dynamic = schema.getKeyOnPage(key)?.dynamic
   if (!dynamic?.source || dynamic.source === 'meta') return null
-  const sections = await call(dynamic.source, { doctype })
+  const sections = await frappeRequest({
+    url: `/api/method/${dynamic.source}`,
+    method: 'GET',
+    params: { doctype },
+  })
   return (sections || [])
     .map((section) => section[dynamic.take])
     .filter(Boolean)
