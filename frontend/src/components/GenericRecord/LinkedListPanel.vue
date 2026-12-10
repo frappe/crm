@@ -118,11 +118,14 @@ const props = defineProps({
   recordDoctype: { type: String, default: '' },
   /** The record takes email, so a contact's email opens its composer. */
   canEmail: { type: Boolean, default: false },
+  /** Whether the section starts open; a page script's `collapsed` closes it. */
+  startsOpen: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['email'])
 
-const open = ref(true)
+// open or closed for this visit only
+const open = ref(props.startsOpen)
 const response = computed(() => props.linkedList.resource.data || {})
 const records = computed(() => response.value.records || [])
 const total = computed(() => response.value.total)

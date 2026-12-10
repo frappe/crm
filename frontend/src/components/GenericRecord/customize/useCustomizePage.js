@@ -10,16 +10,19 @@ import {
 import { computed, reactive } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { LayoutList } from './layoutList'
+
+const LISTS = ['tabs', 'panelSections', 'quickActions']
 import { getFootnote, getNotices } from './notices'
 
 const API = 'crm.api.scripts'
 
 /**
- * The Customize page's edit mode on a doctype's record page: it reads the
- * site's Form page script, edits its tab and side panel layout keys, and saves
- * them with save_script, the API an agent uses. The source editor (acorn)
- * loads only when edit mode opens. `getItems()` gives `{ tabs, panelSections }`,
- * the page's items (customize/pageItems.js); `label` names the page in toasts.
+ * The Arrange page's edit mode on a doctype's record page: it reads the
+ * site's Form page script, edits its tab, side panel and quick action layout
+ * keys, and saves them with save_script, the API an agent uses. The source
+ * editor (acorn) loads only when edit mode opens. `getItems()` gives `{ tabs,
+ * panelSections, quickActions }`, the page's items (customize/pageItems.js);
+ * `label` names the page, such as "Deal".
  */
 export function useCustomizePage({ doctype, document, getItems, label }) {
   const state = reactive({
@@ -32,11 +35,13 @@ export function useCustomizePage({ doctype, document, getItems, label }) {
     script: null,
     tabs: null,
     panelSections: null,
+    quickActions: null,
     problems: [],
   })
-  const isDirty = computed(() =>
-    Boolean(state.tabs?.isDirty || state.panelSections?.isDirty),
+  const changeCount = computed(() =>
+    LISTS.reduce((count, list) => count + (state[list]?.changeCount || 0), 0),
   )
+  const isDirty = computed(() => changeCount.value > 0)
   const notices = computed(() => getNotices(state, label))
   const footnote = computed(() => getFootnote(state))
 
@@ -52,15 +57,16 @@ export function useCustomizePage({ doctype, document, getItems, label }) {
       const items = getItems()
       Object.assign(state, {
         isCode: read.isCode,
-        hasSiteLayout: [read.tabs, read.panelSections].some(
-          (list) => list.order || list.hidden.length,
+        hasSiteLayout: LISTS.some(
+          (list) => read[list].order || Object.keys(read[list].items).length,
         ),
         hasOldScript: context.other_scripts.some(
           (row) => row.format === 'old' && row.enabled,
         ),
         script: context.script,
-        tabs: new LayoutList(items.tabs, read.tabs),
-        panelSections: new LayoutList(items.panelSections, read.panelSections),
+        ...Object.fromEntries(
+          LISTS.map((list) => [list, new LayoutList(items[list], read[list])]),
+        ),
         problems: [],
         isOpen: true,
       })
@@ -72,7 +78,10 @@ export function useCustomizePage({ doctype, document, getItems, label }) {
   }
 
   function close() {
-    Object.assign(state, { isOpen: false, tabs: null, panelSections: null })
+    Object.assign(state, {
+      isOpen: false,
+      ...Object.fromEntries(LISTS.map((list) => [list, null])),
+    })
   }
 
   function cancel() {
@@ -81,10 +90,9 @@ export function useCustomizePage({ doctype, document, getItems, label }) {
   }
 
   function save() {
-    const changes = {
-      tabs: state.tabs.changes,
-      panelSections: state.panelSections.changes,
-    }
+    const changes = Object.fromEntries(
+      LISTS.map((list) => [list, state[list].changes]),
+    )
     return write((source, editor) => editor.patchLayout(source, changes))
   }
 
@@ -108,23 +116,20 @@ export function useCustomizePage({ doctype, document, getItems, label }) {
       }
       close()
       await showScript(result.name, next)
-      toast.success(
-        __('{0} page saved. Everyone sees it on their next open.', [label]),
-        {
-          duration: 8000,
-          action: {
-            label: __('Undo'),
-            onClick: () =>
-              undo(result.name, previous ?? editor.resetLayout(next)),
-          },
+      toast.success(__('{0} page saved for everyone', [label]), {
+        duration: 8000,
+        action: {
+          label: __('Undo'),
+          onClick: () =>
+            undo(result.name, previous ?? editor.resetLayout(next)),
         },
-      )
+      })
     } catch (error) {
       if (error?.name === 'LayoutCodeError')
         state.problems = [
           {
             message: __(
-              'The script changed in the meantime. Cancel and open Customize page again.',
+              'The script changed in the meantime. Cancel and open Arrange page again.',
             ),
           },
         ]
@@ -164,6 +169,25 @@ export function useCustomizePage({ doctype, document, getItems, label }) {
     return call(`${API}.save_script`, { doctype, view: 'Form', script })
   }
 
+  // asks before the changes are lost: "Your 3 changes to the Deal page will be lost."
+  function confirmDiscard(onConfirm, onCancel = () => {}) {
+    dialog.confirm({
+      title: __('Discard changes?'),
+      message:
+        changeCount.value === 1
+          ? __('Your change to the {0} page will be lost.', [label])
+          : __('Your {0} changes to the {1} page will be lost.', [
+              changeCount.value,
+              label,
+            ]),
+      confirmLabel: __('Discard'),
+      cancelLabel: __('Keep editing'),
+      theme: 'red',
+      onConfirm,
+      onCancel,
+    })
+  }
+
   useEventListener(window, 'beforeunload', (event) => {
     if (state.isOpen && isDirty.value) event.preventDefault()
   })
@@ -177,23 +201,21 @@ export function useCustomizePage({ doctype, document, getItems, label }) {
     )
   })
 
-  return { state, isDirty, notices, footnote, open, cancel, save, reset }
+  return {
+    state,
+    isDirty,
+    changeCount,
+    notices,
+    footnote,
+    open,
+    cancel,
+    save,
+    reset,
+  }
 }
 
 function loadSourceEditor() {
   return import('@/pageScripts/layoutSource')
-}
-
-function confirmDiscard(onConfirm, onCancel = () => {}) {
-  dialog.confirm({
-    title: __('Discard your changes?'),
-    message: __('The page layout you changed is not saved.'),
-    confirmLabel: __('Discard'),
-    cancelLabel: __('Keep editing'),
-    theme: 'red',
-    onConfirm,
-    onCancel,
-  })
 }
 
 function getMessage(error, fallback) {

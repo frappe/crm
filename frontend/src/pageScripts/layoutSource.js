@@ -2,20 +2,23 @@ import { parse } from 'acorn'
 
 /**
  * Reads and edits the page layout keys of a site's Form page script as
- * source: `order.tabs`, `order.panelSections`, `tabs.<name>.hidden` and
- * `panelSections.<name>.hidden`. Every other byte of the script stays as it
- * is. A list is "in code" when the script sets it with anything but a literal
- * (a function, a variable, a spread), so it cannot be changed here.
+ * source: `order.<list>` and `<list>.<name>.hidden` for the tabs, side panel
+ * sections and quick actions, and `panelSections.<name>.collapsed`. Every
+ * other byte of the script stays as it is. A key is "in code" when the script
+ * sets it with anything but a literal (a function, a variable, a spread), so
+ * it cannot be changed here.
  */
-export const LAYOUT_LISTS = ['tabs', 'panelSections']
+export const LAYOUT_LISTS = ['tabs', 'panelSections', 'quickActions']
+export const ITEM_KEYS = ['hidden', 'collapsed']
 
 const LINE_WIDTH = 80
 
 /**
- * What the script says of each layout list: `{ isCode, tabs, panelSections }`,
- * each list `{ order, isOrderCode, hidden, isHiddenCode, codeHidden }`:
- * `order` the literal order or null, `hidden` the names a literal `hidden:
- * true` hides, `codeHidden` the names whose `hidden` (or item) is code.
+ * What the script says of each layout list: `{ isCode, tabs, panelSections,
+ * quickActions }`, each list `{ order, isOrderCode, items, isItemsCode,
+ * codeItems }`: `order` the literal order or null; `items` each named item's
+ * literal `hidden` and `collapsed`, as `{ hidden: true, collapsed: false }`;
+ * `codeItems` the names whose item, `hidden` or `collapsed` is code.
  * `isCode` is true when the default export is not an object literal, or the
  * script does not parse.
  */
@@ -28,31 +31,36 @@ export function readLayout(source) {
 }
 
 /**
- * The script with each list's `order` written in full and the `hide` and
- * `show` names changed: `changes` is `{ tabs: { order, hide, show },
- * panelSections: {...} }`, any part left out. No source makes a new script.
+ * The script with each list's changes: `changes` is `{ <list>: { order, set
+ * } }`, any part left out; `order` is written in full, `set` is `[{ name,
+ * key, value }]`, `key` one of ITEM_KEYS and a null `value` removing the key.
+ * No source makes a new script.
  */
 export function patchLayout(source, changes) {
   let text = source || 'export default {}\n'
   for (const list of LAYOUT_LISTS) {
-    const { order, hide = [], show = [] } = changes[list] || {}
+    const { order, set = [] } = changes[list] || {}
     if (order) text = setPath(text, ['order', list], renderList(order))
-    for (const name of hide)
-      text = setPath(text, [list, name, 'hidden'], 'true')
-    for (const name of show) text = removeHidden(text, list, name)
+    for (const { name, key, value } of set) {
+      const path = [list, name, key]
+      text =
+        value == null ? removePath(text, path) : setPath(text, path, `${value}`)
+    }
   }
   return text
 }
 
-/** The script without the four layout keys, so the page shows its default layout. */
+/** The script without its layout keys, so the page shows its default layout. */
 export function resetLayout(source) {
   if (!source) return source
   let text = source
   for (const list of LAYOUT_LISTS) {
     text = removePath(text, ['order', list])
-    const items = findPath(getRoot(text), [list])
-    for (const name of items ? getKeys(items) : []) {
-      text = removeHidden(text, list, name)
+    for (const [name, values] of Object.entries(
+      readList(getRoot(text), list).items,
+    )) {
+      for (const key of Object.keys(values))
+        text = removePath(text, [list, name, key])
     }
   }
   return text
@@ -62,46 +70,49 @@ function readList(root, list) {
   const read = {
     order: null,
     isOrderCode: false,
-    hidden: [],
-    isHiddenCode: false,
-    codeHidden: [],
+    items: {},
+    isItemsCode: false,
+    codeItems: [],
   }
   if (!root) return read
-  if (hasSpread(root)) return { ...read, isOrderCode: true, isHiddenCode: true }
+  if (hasSpread(root)) return { ...read, isOrderCode: true, isItemsCode: true }
   const order = getValue(root, 'order')
   const orderList = isObject(order) ? getValue(order, list) : null
   if (order && (!isObject(order) || hasSpread(order))) read.isOrderCode = true
   else if (orderList && !isStringArray(orderList)) read.isOrderCode = true
   else if (orderList) read.order = orderList.elements.map((node) => node.value)
   const items = getValue(root, list)
-  if (items && (!isObject(items) || hasSpread(items))) read.isHiddenCode = true
+  if (items && (!isObject(items) || hasSpread(items))) read.isItemsCode = true
   for (const property of isObject(items) ? getProperties(items) : []) {
-    const name = getKeyName(property)
-    const hidden = isObject(property.value)
-      ? getValue(property.value, 'hidden')
-      : property.value
-    if (!hidden) continue
-    if (hidden.type === 'Literal' && typeof hidden.value === 'boolean') {
-      if (hidden.value) read.hidden.push(name)
-    } else read.codeHidden.push(name)
+    readItem(read, getKeyName(property), property.value)
   }
   return read
+}
+
+// an item's literal `hidden` and `collapsed`; any of them in code marks the item
+function readItem(read, name, node) {
+  if (!isObject(node) || hasSpread(node)) {
+    read.codeItems.push(name)
+    return
+  }
+  for (const key of ITEM_KEYS) {
+    const value = getValue(node, key)
+    if (!value) continue
+    if (value.type === 'Literal' && typeof value.value === 'boolean')
+      (read.items[name] ||= {})[key] = value.value
+    else if (!read.codeItems.includes(name)) read.codeItems.push(name)
+  }
 }
 
 function emptyLists(isCode) {
   const list = {
     order: null,
     isOrderCode: isCode,
-    hidden: [],
-    isHiddenCode: isCode,
-    codeHidden: [],
+    items: {},
+    isItemsCode: isCode,
+    codeItems: [],
   }
-  return { tabs: { ...list }, panelSections: { ...list } }
-}
-
-// drops `hidden`, then the item and the list when that left them empty
-function removeHidden(source, list, name) {
-  return removePath(source, [list, name, 'hidden'])
+  return Object.fromEntries(LAYOUT_LISTS.map((name) => [name, { ...list }]))
 }
 
 // sets the value at `keys`, adding the objects on the way that are missing
@@ -315,10 +326,6 @@ function getProperties(object) {
   return object.properties.filter(
     (property) => property.type === 'Property' && getKeyName(property) != null,
   )
-}
-
-function getKeys(object) {
-  return isObject(object) ? getProperties(object).map(getKeyName) : []
 }
 
 function getKeyName(property) {

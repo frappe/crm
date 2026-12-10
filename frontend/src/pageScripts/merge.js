@@ -5,7 +5,13 @@ import { ownItems } from './items'
 const VIEW_STORES = {
   Form: {
     lists: ['actions', 'quickActions', 'tabs', 'panelSections'],
-    names: ['statuses', 'activityTabs', 'tabOrder', 'panelSectionOrder'],
+    names: [
+      'statuses',
+      'activityTabs',
+      'tabOrder',
+      'panelSectionOrder',
+      'quickActionOrder',
+    ],
     values: ['timelineRows', 'body'],
     fields: true,
   },
@@ -26,7 +32,7 @@ const VIEW_STORES = {
   },
 }
 // name lists where a later layer's names come first
-const ORDER_STORES = ['tabOrder', 'panelSectionOrder']
+const ORDER_STORES = ['tabOrder', 'panelSectionOrder', 'quickActionOrder']
 const mergers = new WeakMap()
 
 /**

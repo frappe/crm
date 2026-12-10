@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  getQuickActionItems,
   getSectionItems,
   getTabItems,
 } from '@/components/GenericRecord/customize/pageItems'
@@ -14,16 +15,19 @@ describe('getTabItems', () => {
     { value: 'emails', label: 'Emails', isShown: false },
     { value: 'quotes', label: 'Quotes', isShown: false },
     { value: 'probe', label: 'Probe' },
+    { value: 'comments', label: 'Comments', defaultHidden: true },
   ]
 
   it('says why a tab shows only sometimes', () => {
     const items = getTabItems(tabs, { builtinNames: ['activity', 'emails'] })
+    expect(items.at(-1).defaultHidden).toBe(true)
     expect(items.map((item) => [item.name, item.isShown, item.reason])).toEqual(
       [
-        ['activity', true, ''],
-        ['emails', false, 'When the record takes email'],
+        ['activity', true, 'Not shown on this record'],
+        ['emails', false, 'Shows when the record takes email'],
         ['quotes', false, 'Not shown on this record'],
-        ['probe', true, ''],
+        ['probe', true, 'Not shown on this record'],
+        ['comments', true, 'Off by default on a desktop'],
       ],
     )
   })
@@ -40,38 +44,58 @@ describe('getTabItems', () => {
 })
 
 describe('getSectionItems', () => {
-  it('counts a field section and says when SLA and Connections show', () => {
-    const field = (name) => ({ name })
+  it('says when SLA and Connections show, and which sections can start collapsed', () => {
     const items = getSectionItems(
       [
         { name: 'sla' },
-        {
-          name: 'details',
-          label: 'Details',
-          columns: [{ fields: [field('a'), field('b')] }],
-        },
-        {
-          name: 'person',
-          label: 'Person',
-          columns: [{ fields: [field('c')] }],
-        },
+        { name: 'details', label: 'Details', columns: [], opened: false },
+        { name: 'contacts', label: 'Contacts', linkedList: {} },
         { name: 'connections', isShown: false },
       ],
       { noun: 'lead' },
     )
     expect(
-      items.map((item) => [item.label, item.reason, item.isShown]),
+      items.map((item) => [
+        item.label,
+        item.isShown,
+        item.canCollapse,
+        item.startsCollapsed,
+      ]),
     ).toEqual([
-      ['SLA', 'When the lead has one', true],
-      ['Details', '2 fields', true],
-      ['Person', '1 field', true],
-      ['Connections', 'When it has any', false],
+      ['SLA', true, false, false],
+      ['Details', true, true, true],
+      ['Contacts', true, true, false],
+      ['Connections', false, false, false],
+    ])
+    expect(items[0].reason).toBe('Shows when the lead has an SLA')
+  })
+})
+
+describe('getQuickActionItems', () => {
+  it('names an action as a script does and leaves out one no script can name', () => {
+    const items = getQuickActionItems(
+      [
+        { key: 'call', label: 'Call', isShown: false },
+        { key: 'comment', label: 'Comment', isShown: true },
+        { key: 'copyLink', label: 'Copy link', isShown: true },
+        { key: 'task', label: 'New task', isShown: true },
+      ],
+      {
+        builtinNames: ['comment', 'copy_link'],
+        getKey: (name) => (name === 'copy_link' ? 'copyLink' : name),
+        scriptNames: ['call'],
+      },
+    )
+    expect(items.map((item) => [item.name, item.key, item.isShown])).toEqual([
+      ['call', 'call', false],
+      ['comment', 'comment', true],
+      ['copy_link', 'copyLink', true],
     ])
   })
 })
 
 describe('getNotices', () => {
-  const plain = { isOrderCode: false, isHiddenCode: false }
+  const plain = { isOrderCode: false, isItemsCode: false }
   const state = (changes = {}) => ({
     script: { name: 'Lead script' },
     problems: [],
@@ -79,12 +103,12 @@ describe('getNotices', () => {
     hasOldScript: false,
     tabs: plain,
     panelSections: plain,
+    quickActions: plain,
     ...changes,
   })
 
-  it('shows how to use the page when nothing is in the way', () => {
-    const notices = getNotices(state(), 'Lead')
-    expect(notices.map((notice) => notice.theme)).toEqual(['gray'])
+  it('says nothing when nothing is in the way', () => {
+    expect(getNotices(state(), 'Lead')).toEqual([])
   })
 
   it('lists each problem by line when Save was refused', () => {
@@ -101,12 +125,13 @@ describe('getNotices', () => {
 
   it('names the list whose order the script works out in code', () => {
     const notices = getNotices(
-      state({ tabs: { isOrderCode: true, isHiddenCode: false } }),
+      state({ tabs: { isOrderCode: true, isItemsCode: false } }),
       'Lead',
     )
     expect(notices.map((notice) => notice.title)).toEqual([
-      "Tabs can't be dragged here",
+      'Tab order is set in the page script. You can still hide and add tabs.',
     ])
+    expect(notices[0].action.label).toBe('Open script')
   })
 
   it('says only that the script is code when it is not a plain object', () => {
@@ -115,7 +140,7 @@ describe('getNotices', () => {
       'Lead',
     )
     expect(notices).toHaveLength(1)
-    expect(notices[0].title).toBe("This page can't change the site's script")
+    expect(notices[0].theme).toBe('amber')
   })
 
   it('has no Open script button without a site script', () => {

@@ -332,7 +332,7 @@ describe('CRM Lead record script', () => {
       name: undefined,
     }).stores.value
     expect(actions).toEqual([])
-    expect(quickActions).toEqual([])
+    expect(shownKeys(quickActions)).toEqual([])
     expect(tabs.every((tab) => tab.condition() === false)).toBe(true)
     expect(panelSections.every((section) => !section.condition)).toBe(true)
   })

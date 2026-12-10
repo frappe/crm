@@ -172,7 +172,7 @@ function describe({ doctype, view, schema, page, report, definition }) {
 
 /**
  * Draw a record's page with a site page script's new `source` in place of the
- * one of that `name`, as after the Customize page saves it. Only what the
+ * one of that `name`, as after the Arrange page saves it. Only what the
  * script describes changes; its handlers stay those the page opened with.
  */
 export async function replacePageScript(doctype, context, { name, source }) {
@@ -245,14 +245,15 @@ function withClearedErrors(definition, host) {
   }
 }
 
-// names the site gives a key: the fields, the tabs and panel sections any
-// script adds (record.js's, which a site script may hide or order), and the
+// names the site gives a key: the fields, the tabs, panel sections and quick
+// actions any script adds (record.js's, which a site script may hide or order), and the
 // Side Panel sections when a script names a section none of these list
 async function getKnownNames(schema, doctype, fields, definitions, report) {
   const knownNames = fields ? { fields: fields.names } : {}
   const added = {
     tabs: getAddedNames(schema, definitions, 'tabs'),
     panelSections: getAddedNames(schema, definitions, 'panelSections'),
+    quickActions: getAddedNames(schema, definitions, 'quickActions'),
   }
   knownNames.added = added
   if (!namesUnlistedSection(schema, definitions, added.panelSections))
@@ -284,7 +285,7 @@ function namesUnlistedSection(schema, definitions, added) {
 
 // the names of the items the scripts add to a key: those that can add one
 function getAddedNames(schema, definitions, key) {
-  const kind = key === 'tabs' ? 'tab' : 'section'
+  const kind = { tabs: 'tab', panelSections: 'section' }[key] || 'action'
   const names = definitions.flatMap((definition) =>
     Object.entries(isPlainObject(definition[key]) ? definition[key] : {})
       .filter(([, item]) => isPlainObject(item) && schema.canAdd(kind, item))

@@ -8,10 +8,12 @@ export const ownItems = new WeakSet()
 /**
  * A page script's description as the stores the record pages read: `actions`
  * (header), `quickActions`, `tabs`, `panelSections`, `statuses`,
- * `activityTabs`, `timelineRows`, `body`, `tabOrder`, `panelSectionOrder`, plus
+ * `activityTabs`, `timelineRows`, `body`, `tabOrder`, `panelSectionOrder`,
+ * `quickActionOrder` (built-in actions too, by their page key), plus
  * `order` for header and quick actions and `fields` for the field property
- * overrides. The properties only CRM's own files set pass through as set. Hidden items are left out, except a hidden
- * built-in, which is kept as `condition: false` so the page drops it.
+ * overrides. The properties only CRM's own files set pass through as set. A
+ * hidden quick action is kept as `condition: false`, so the page drops it and
+ * the Arrange page still lists it.
  */
 export function toStores(description, { schema, page, report, doctype }) {
   const action = (item, path) =>
@@ -25,13 +27,9 @@ export function toStores(description, { schema, page, report, doctype }) {
     actions: (description.header || [])
       .filter(isShown)
       .map((item) => own(toHeaderItem(item, action))),
-    quickActions: (description.quickActions || [])
-      .filter(
-        (item) => isShown(item) || builtins('quickActions').includes(item.name),
-      )
-      .map((item) =>
-        own(toQuickAction(item, action, builtinKey('quickActions', item.name))),
-      ),
+    quickActions: (description.quickActions || []).map((item) =>
+      own(toQuickAction(item, action, builtinKey('quickActions', item.name))),
+    ),
     tabs: (description.tabs || []).map((item) => own(toTab(item, report))),
     panelSections: (description.panelSections || []).map((item) =>
       own(toSection(item, report)),
@@ -42,6 +40,9 @@ export function toStores(description, { schema, page, report, doctype }) {
     body: description.body,
     tabOrder: description.order?.tabs || [],
     panelSectionOrder: description.order?.panelSections || [],
+    quickActionOrder: (description.order?.quickActions || []).map(
+      (name) => builtinKey('quickActions', name) || name,
+    ),
     order: {
       actions: description.order?.header || [],
       quickActions: description.order?.quickActions || [],
@@ -104,13 +105,15 @@ function toQuickAction(item, action, builtinKey) {
       icon: item.icon,
     }
   }
-  return {
+  // an item may only hide or show an earlier script's action of its name
+  return withoutEmpty({
     key: item.name,
     label: item.label,
     icon: item.icon,
+    condition: item.hidden === undefined ? undefined : isShown(item),
     ...pick(item, APP_PROPERTIES.quickAction),
-    run: action(item, `quickActions.${item.name}.run`),
-  }
+    run: item.run ? action(item, `quickActions.${item.name}.run`) : undefined,
+  })
 }
 
 function toTab(item, report) {
@@ -123,6 +126,8 @@ function toTab(item, report) {
   }
   // frappe-ui's Tabs calls a tab's condition, so it is a function
   if (item.hidden) tab.condition = () => false
+  // shows a built-in tab that is off by default, as a desktop's Comments
+  if (item.hidden === false) tab.show = true
   if (item.linkedList) tab.linkedList = item.linkedList
   if (item.render)
     tab.component = getRenderComponent(
@@ -140,6 +145,7 @@ function toSection(item, report) {
     label: item.label,
     icon: item.icon,
     opened: item.opened,
+    collapsed: item.collapsed,
     ...pick(item, APP_PROPERTIES.section),
   }
   if (item.hidden != null) section.condition = !item.hidden

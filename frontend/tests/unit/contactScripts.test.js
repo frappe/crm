@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createApp, h, reactive } from 'vue'
-import { itemNamed, runRecordScript } from '../fixtures/recordPageScript'
+import {
+  isShownAction,
+  itemNamed,
+  runRecordScript,
+} from '../fixtures/recordPageScript'
 
 // renders a component into a detached element
 function mount(component, { props }) {
@@ -117,7 +121,7 @@ describe('Contact record script', () => {
         [],
       )
     }
-    expect(quickActions).toEqual([])
+    expect(quickActions.filter(isShownAction)).toEqual([])
     expect(itemNamed(tabs, 'deals').condition()).toBe(false)
   })
 
@@ -189,7 +193,11 @@ describe('Contact record script', () => {
     it('shows only while calling is set up and the contact has a mobile no', () => {
       setEnabled('twilio', true)
       const record = open({ mobile_no: '' })
-      const call = () => itemNamed(record.stores.value.quickActions, 'call')
+      const call = () =>
+        itemNamed(
+          record.stores.value.quickActions.filter(isShownAction),
+          'call',
+        )
       expect(call()).toBeUndefined()
       // it reads the record each time, so it follows a mobile no edit
       record.context.doc.mobile_no = '+91 2'

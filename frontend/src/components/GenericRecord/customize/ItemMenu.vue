@@ -1,0 +1,83 @@
+<!-- The ⋯ menu of one item in Arrange page mode: move it a place (left and right in a row, up and down in the side panel), make a section start collapsed, or hide it. The trigger slot replaces the ⋯ button; the parent opens the menu with v-model:open, as on a right-click. -->
+<template>
+  <Dropdown v-model:open="open" :options="options" :align="align">
+    <template #default="{ setOpen }">
+      <slot :open="open" :setOpen="setOpen">
+        <Button
+          variant="ghost"
+          size="sm"
+          icon="lucide-ellipsis"
+          :label="__('{0} options', [item.label])"
+          :tooltip="__('Options')"
+          :class="open ? 'opacity-100' : buttonClass"
+          @click.stop
+        />
+      </slot>
+    </template>
+  </Dropdown>
+</template>
+
+<script setup>
+import { Button, Dropdown } from 'frappe-ui'
+import { computed } from 'vue'
+
+const props = defineProps({
+  /** The LayoutList the item is in. */
+  list: { type: Object, required: true },
+  /** The item: `{ name, label }` and the list's own fields. */
+  item: { type: Object, required: true },
+  /** 'row' moves left and right, 'column' up and down. */
+  direction: { type: String, default: 'row' },
+  align: { type: String, default: 'end' },
+  /** The default ⋯ button's class while its menu is closed. */
+  buttonClass: { type: String, default: '' },
+})
+
+const open = defineModel('open', { type: Boolean, default: false })
+
+const options = computed(() => {
+  const { list, item } = props
+  const isRow = props.direction === 'row'
+  const canChange = list.canChange(item.name)
+  return [
+    {
+      group: 'move',
+      hideLabel: true,
+      options: [
+        {
+          label: isRow ? __('Move left') : __('Move up'),
+          icon: isRow ? 'lucide-arrow-left' : 'lucide-arrow-up',
+          disabled: !list.canMove(item.name, -1),
+          onClick: () => list.moveBy(item.name, -1),
+        },
+        {
+          label: isRow ? __('Move right') : __('Move down'),
+          icon: isRow ? 'lucide-arrow-right' : 'lucide-arrow-down',
+          disabled: !list.canMove(item.name, 1),
+          onClick: () => list.moveBy(item.name, 1),
+        },
+      ],
+    },
+    {
+      group: 'show',
+      hideLabel: true,
+      options: [
+        item.name in list.collapsed && {
+          label: __('Starts collapsed'),
+          icon: 'lucide-fold-vertical',
+          switch: true,
+          switchValue: list.collapsed[item.name],
+          disabled: !canChange,
+          onClick: (value) => list.setCollapsed(item.name, value),
+        },
+        {
+          label: __('Hide'),
+          icon: 'lucide-eye-off',
+          disabled: !canChange,
+          onClick: () => list.hide(item.name),
+        },
+      ].filter(Boolean),
+    },
+  ]
+})
+</script>

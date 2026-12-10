@@ -1,12 +1,12 @@
 <template>
   <LayoutHeader v-if="!isPhone">
     <template #left-header>
-      <div v-if="isCustomizing" class="flex min-w-0 items-baseline gap-2.5">
+      <div v-if="isCustomizing" class="flex min-w-0 items-baseline gap-3">
         <span class="truncate text-lg font-medium text-ink-gray-9">
-          {{ __('Customize the {0} page', [getDoctypeNoun(doctype)]) }}
+          {{ __('Arrange {0} page', [getDoctypeNoun(doctype)]) }}
         </span>
         <span class="truncate text-base text-ink-gray-5">
-          {{ __('Changes show for everyone on this site') }}
+          {{ customizeStatus }}
         </span>
       </div>
       <template v-else>
@@ -186,13 +186,17 @@
         <Tabs
           v-else
           ref="tabsRef"
-          v-model="activeTab"
+          v-model="shownTab"
           as="div"
           class="flex flex-1 flex-col overflow-hidden [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
           @scroll.capture="(event) => onScroll(event, activeTab)"
         >
           <template v-if="isCustomizing">
-            <CustomizeTabBar :list="customize.state.tabs" />
+            <CustomizeTabBar
+              :list="customize.state.tabs"
+              :previewTab="previewTab"
+              @preview="setPreviewTab"
+            />
             <CustomizeNotices
               :notices="customize.notices.value"
               :footnote="customize.footnote.value"
@@ -212,12 +216,11 @@
               @linked="refreshRelated"
             />
           </RecordTabBar>
-          <!-- while the page is customized, the open tab is faded and inert -->
+          <!-- while the page is customized, the tab it previews is inert -->
           <TabPanel
-            v-for="tab in tabs"
+            v-for="tab in bodyTabs"
             :key="tab.value"
             :value="tab.value"
-            :class="isCustomizing && 'opacity-40'"
             :inert="isCustomizing || undefined"
           >
             <!-- a linked list spans the page as the list page does, with its own
@@ -271,6 +274,13 @@
             />
           </TabPanel>
         </Tabs>
+        <p
+          v-if="isCustomizing && previewLabel"
+          class="flex h-14 shrink-0 items-center justify-center gap-2 text-base text-ink-gray-5"
+        >
+          <span class="lucide-lock size-4" aria-hidden="true" />
+          {{ __('Preview of {0}. Click a tab to preview it.', [previewLabel]) }}
+        </p>
         <RecordComposer
           ref="composer"
           v-model:doc="document.doc"
@@ -278,6 +288,7 @@
           :doctype="doctype"
           :title="title"
           :canEmail="hasEmail(meta)"
+          :commentOnly="activeTab === 'comments'"
           :shown="isComposerTab && !isCustomizing"
           @sent="timeline.reload()"
         />
@@ -298,8 +309,17 @@
         @reloadSections="sections.reload()"
         @peopleChanged="timeline.reload()"
       >
+        <template #customizeActions>
+          <CustomizeQuickActions :list="customize.state.quickActions" />
+        </template>
         <template #customize>
-          <CustomizePanelList :list="customize.state.panelSections" />
+          <CustomizePanelList
+            :list="customize.state.panelSections"
+            :sections="customizeSections"
+            :doctype="doctype"
+            :docname="name"
+            :getScriptProps="getScriptProps"
+          />
         </template>
       </RecordPanel>
     </div>
@@ -354,8 +374,10 @@
 import { genericRecordCommands } from '@/components/CommandPalette/genericRecordCommands'
 import CustomizeNotices from '@/components/GenericRecord/customize/CustomizeNotices.vue'
 import CustomizePanelList from '@/components/GenericRecord/customize/CustomizePanelList.vue'
+import CustomizeQuickActions from '@/components/GenericRecord/customize/CustomizeQuickActions.vue'
 import CustomizeTabBar from '@/components/GenericRecord/customize/CustomizeTabBar.vue'
 import {
+  getQuickActionItems,
   getSectionItems,
   getTabItems,
 } from '@/components/GenericRecord/customize/pageItems'
@@ -693,7 +715,7 @@ const canAdd = computed(() => {
 })
 
 // every tab with the scripts' tabs and tab order applied, those this record
-// does not show too (`isShown: false`), as the Customize page lists them
+// does not show too (`isShown: false`), as the Arrange page lists them
 const allTabs = computed(() => {
   const builtIn = getRecordTabs({
     meta: meta.value,
@@ -800,7 +822,7 @@ const recordStatus = useRecordStatus(meta, statuses)
 // a desktop shows fields only from a saved Side Panel layout; a phone's
 // Details sheet still leads with the default ones. SLA, then Connections,
 // come first unless a script's panelSectionOrder moves them. Those this
-// record does not show stay with `isShown: false`, as the Customize page lists them.
+// record does not show stay with `isShown: false`, as the Arrange page lists them.
 const allPanelSections = computed(() =>
   orderByName(
     mergePanelSections(
@@ -857,6 +879,7 @@ function toLinkedListPanel(section) {
       title: __(section.label || section.name),
       recordDoctype: doctype,
       canEmail: hasEmail(meta.value),
+      startsOpen: section.opened !== false,
       onEmail: (email) => runQuickAction('email', email),
     },
   }
@@ -943,8 +966,15 @@ const moreActions = computed(() =>
       icon: 'lucide-copy-plus',
       onClick: duplicate,
     },
+    // a System Manager arranges the page for the whole site, on a computer
+    isAdmin() &&
+      !isPhone.value && {
+        label: __('Arrange page'),
+        icon: 'lucide-panels-top-left',
+        onClick: customize.open,
+      },
     isManager() && {
-      label: __('Edit layout'),
+      label: __('Edit fields'),
       icon: 'lucide-layout-panel-left',
       submenu: [
         {
@@ -959,13 +989,6 @@ const moreActions = computed(() =>
         },
       ],
     },
-    // a System Manager arranges the page for the whole site, on a computer
-    isAdmin() &&
-      !isPhone.value && {
-        label: __('Customize page'),
-        icon: 'lucide-panels-top-left',
-        onClick: customize.open,
-      },
     {
       label: __('Open in Desk'),
       icon: 'lucide-external-link',
@@ -980,23 +1003,96 @@ const moreActions = computed(() =>
   ].filter(Boolean),
 )
 
-// the Customize page's edit mode: the full tab and side panel lists, before
-// the site hides any, are what it arranges
+// the Arrange page's edit mode: the full tab, side panel and quick action
+// lists, before the site hides any, are what it arranges
 const customize = useCustomizePage({
   doctype,
   document,
   label: getDoctypeNoun(doctype),
-  getItems: () => ({
-    tabs: getTabItems(allTabs.value, {
-      builtinNames: getPageSchema(doctype).getBuiltinNames('tabs'),
-      scriptNames: (document.tabs || []).map((tab) => tab.name),
-    }),
-    panelSections: getSectionItems(allPanelSections.value, {
-      noun: getDoctypeNoun(doctype).toLowerCase(),
-    }),
-  }),
+  getItems: () => {
+    const schema = getPageSchema(doctype)
+    return {
+      tabs: getTabItems(allTabs.value, {
+        builtinNames: schema.getBuiltinNames('tabs'),
+        scriptNames: (document.tabs || []).map((tab) => tab.name),
+      }),
+      panelSections: getSectionItems(allPanelSections.value, {
+        noun: getDoctypeNoun(doctype).toLowerCase(),
+      }),
+      quickActions: getQuickActionItems(allQuickActions.value, {
+        builtinNames: schema.getBuiltinNames('quickActions'),
+        getKey: (name) => schema.getBuiltinKey('quickActions', name),
+        scriptNames: (document.quickActions || [])
+          .filter((action) => !action.patch)
+          .map((action) => action.key),
+      }),
+    }
+  },
 })
 const isCustomizing = computed(() => customize.state.isOpen)
+const customizeStatus = computed(() => {
+  const count = customize.changeCount.value
+  if (!count) return __('Everyone on this site sees this layout')
+  return count === 1
+    ? __('1 unsaved change')
+    : __('{0} unsaved changes', [count])
+})
+
+// In edit mode the tab bar previews a tab: one the page shows, or one the
+// admin shows again; not one that shows only on other records.
+const previewTab = ref('')
+const previewTabs = computed(() => {
+  const list = customize.state.tabs
+  if (!list) return []
+  const placed = list.placed
+    .filter((item) => !list.isConditional(item.name))
+    .map((item) => item.name)
+  return allTabs.value.filter((tab) => placed.includes(tab.value))
+})
+const bodyTabs = computed(() =>
+  isCustomizing.value ? previewTabs.value : tabs.value,
+)
+const shownTab = computed({
+  get: () => (isCustomizing.value ? previewTab.value : activeTab.value),
+  set: (tab) => {
+    if (isCustomizing.value) previewTab.value = tab
+    else activeTab.value = tab
+  },
+})
+const previewLabel = computed(() => {
+  const tab = previewTabs.value.find((tab) => tab.value === previewTab.value)
+  return tab ? __(tab.label) : ''
+})
+watch(isCustomizing, (isOpen) => {
+  if (isOpen) setPreviewTab(activeTab.value)
+})
+// a tab the admin hides gives the preview to the first one left
+watch(previewTabs, (tabs) => {
+  if (
+    isCustomizing.value &&
+    !tabs.some((tab) => tab.value === previewTab.value)
+  )
+    previewTab.value = tabs[0]?.value || ''
+})
+
+function setPreviewTab(name) {
+  const tabs = previewTabs.value
+  previewTab.value = tabs.some((tab) => tab.value === name)
+    ? name
+    : previewTab.value || tabs[0]?.value || ''
+}
+
+// the sections the edit mode draws as the panel does: those this record
+// shows, and those the site hid, which it would
+const customizeSections = computed(() => {
+  const list = customize.state.panelSections
+  if (!list) return {}
+  return Object.fromEntries(
+    allPanelSections.value
+      .filter((section) => !list.isConditional(section.name))
+      .map((section) => [section.name, toLinkedListPanel(section)]),
+  )
+})
 
 // the Details tab reads its layout from this shared, cached resource
 function onDetailsLayoutSaved() {
@@ -1004,19 +1100,27 @@ function onDetailsLayoutSaved() {
   document.reload()
 }
 
-const quickActions = computed(() =>
-  addScriptQuickActions(
-    getPanelQuickActions({
-      canAttach: !lockReason.value,
-      canPrint: Boolean(permissions.data?.permissions?.print),
-      canTask: hasTabAction('tasks'),
-      canNote: hasTabAction('notes'),
-    }),
-    document.quickActions,
+// every quick action, those this record does not show too, in the scripts' order
+const allQuickActions = computed(() =>
+  orderByName(
+    addScriptQuickActions(
+      getPanelQuickActions({
+        canAttach: !lockReason.value,
+        canPrint: Boolean(permissions.data?.permissions?.print),
+        canTask: hasTabAction('tasks'),
+        canNote: hasTabAction('notes'),
+      }),
+      document.quickActions,
+      { withHidden: true },
+    ),
+    document.quickActionOrder,
   ),
 )
-// the composer's pill shows at the foot of Activity and Emails
-const COMPOSER_TABS = ['activity', 'emails']
+const quickActions = computed(() =>
+  allQuickActions.value.filter((action) => action.isShown),
+)
+// the composer's pill shows at the foot of Activity, Emails and Comments
+const COMPOSER_TABS = ['activity', 'emails', 'comments']
 const isComposerTab = computed(() => COMPOSER_TABS.includes(activeTab.value))
 const composer = useTemplateRef('composer')
 const composerInset = ref(0)

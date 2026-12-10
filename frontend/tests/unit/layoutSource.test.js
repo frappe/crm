@@ -6,6 +6,12 @@ import {
   resetLayout,
 } from '@/pageScripts/layoutSource'
 
+// the `set` entries that hide or show items again
+const hide = (names) =>
+  names.map((name) => ({ name, key: 'hidden', value: true }))
+const show = (names) =>
+  names.map((name) => ({ name, key: 'hidden', value: null }))
+
 const SCRIPT = `// the sales team's lead page
 export default {
   header: {
@@ -22,8 +28,11 @@ export default {
 describe('patchLayout', () => {
   it('makes a script with only the layout keys when the site has none', () => {
     const source = patchLayout(null, {
-      tabs: { order: ['activity', 'details'], hide: ['emails'] },
-      panelSections: { order: ['sla', 'next_step'], hide: ['Lead Details'] },
+      tabs: { order: ['activity', 'details'], set: hide(['emails']) },
+      panelSections: {
+        order: ['sla', 'next_step'],
+        set: hide(['Lead Details']),
+      },
     })
     expect(source).toBe(`export default {
   order: { tabs: ['activity', 'details'], panelSections: ['sla', 'next_step'] },
@@ -39,7 +48,7 @@ describe('patchLayout', () => {
 
   it('keeps every other byte of a script, its comments too', () => {
     const source = patchLayout(SCRIPT, {
-      tabs: { order: ['details', 'activity'], hide: ['emails', 'notes'] },
+      tabs: { order: ['details', 'activity'], set: hide(['emails', 'notes']) },
     })
     expect(source).toBe(`// the sales team's lead page
 export default {
@@ -87,26 +96,105 @@ export default {
   })
 
   it('shows an item again by dropping its hidden, and an item it left empty', () => {
-    const hidden = patchLayout(SCRIPT, { tabs: { hide: ['emails', 'notes'] } })
-    expect(patchLayout(hidden, { tabs: { show: ['emails', 'notes'] } })).toBe(
-      SCRIPT,
-    )
+    const hidden = patchLayout(SCRIPT, {
+      tabs: { set: hide(['emails', 'notes']) },
+    })
+    expect(
+      patchLayout(hidden, { tabs: { set: show(['emails', 'notes']) } }),
+    ).toBe(SCRIPT)
   })
 
   it('drops the list once its last item shows', () => {
-    const source = patchLayout(null, { tabs: { hide: ['emails'] } })
-    expect(patchLayout(source, { tabs: { show: ['emails'] } })).toBe(
+    const source = patchLayout(null, { tabs: { set: hide(['emails']) } })
+    expect(patchLayout(source, { tabs: { set: show(['emails']) } })).toBe(
       'export default {}\n',
     )
   })
 
   it('is the same script when patched twice', () => {
     const changes = {
-      tabs: { order: ['details', 'activity'], hide: ['notes'] },
-      panelSections: { order: ['sla'], show: ['sla'] },
+      tabs: { order: ['details', 'activity'], set: hide(['notes']) },
+      panelSections: { order: ['sla'], set: show(['sla']) },
     }
     const once = patchLayout(SCRIPT, changes)
     expect(patchLayout(once, changes)).toBe(once)
+  })
+
+  it('orders quick actions, sets a section collapsed and shows an item that is off by default', () => {
+    const source = patchLayout(SCRIPT, {
+      quickActions: {
+        order: ['call', 'comment', 'attach'],
+        set: hide(['print']),
+      },
+      panelSections: {
+        set: [
+          { name: 'Deal Details', key: 'collapsed', value: true },
+          { name: 'contacts', key: 'collapsed', value: false },
+        ],
+      },
+      tabs: { set: [{ name: 'comments', key: 'hidden', value: false }] },
+    })
+    expect(source).toBe(`// the sales team's lead page
+export default {
+  header: {
+    // asks first
+    call_back: { label: 'Call back', run: (page) => page.call('x') },
+  },
+  tabs: {
+    emails: { label: 'Mail' },
+    comments: { hidden: false },
+  },
+  order: { header: ['call_back'], quickActions: ['call', 'comment', 'attach'] },
+  panelSections: {
+    'Deal Details': { collapsed: true },
+    contacts: { collapsed: false },
+  },
+  quickActions: {
+    print: { hidden: true },
+  },
+}
+`)
+    const layout = readLayout(source)
+    expect(layout.quickActions).toMatchObject({
+      order: ['call', 'comment', 'attach'],
+      items: { print: { hidden: true } },
+    })
+    expect(layout.panelSections.items).toEqual({
+      'Deal Details': { collapsed: true },
+      contacts: { collapsed: false },
+    })
+    expect(resetLayout(source)).toBe(SCRIPT)
+  })
+
+  it('changes a collapsed in place, next to the hidden of the same item', () => {
+    const source = `export default {
+  panelSections: { sla: { hidden: true, collapsed: true } },
+}
+`
+    expect(
+      patchLayout(source, {
+        panelSections: {
+          set: [
+            { name: 'sla', key: 'collapsed', value: false },
+            { name: 'sla', key: 'hidden', value: null },
+          ],
+        },
+      }),
+    ).toBe(`export default {
+  panelSections: { sla: { collapsed: false } },
+}
+`)
+  })
+
+  it('refuses an item whose hidden or collapsed the script sets in code', () => {
+    const source = `export default {
+  quickActions: { call: { hidden: (page) => !page.doc.mobile_no } },
+  panelSections: { sla: { collapsed: isBusy } },
+}
+`
+    const layout = readLayout(source)
+    expect(layout.quickActions.codeItems).toEqual(['call'])
+    expect(layout.panelSections.codeItems).toEqual(['sla'])
   })
 
   it('refuses an order the script works out in code', () => {
@@ -124,7 +212,9 @@ export default { order: { tabs: (page) => ORDER } }
   it('refuses a script whose default export is not an object literal', () => {
     expect(readLayout('export default makeScript()\n').isCode).toBe(true)
     expect(() =>
-      patchLayout('export default makeScript()\n', { tabs: { hide: ['x'] } }),
+      patchLayout('export default makeScript()\n', {
+        tabs: { set: hide(['x']) },
+      }),
     ).toThrow(LayoutCodeError)
   })
 })
@@ -142,10 +232,13 @@ describe('readLayout', () => {
     expect(layout.tabs).toMatchObject({
       order: ['notes', 'activity'],
       isOrderCode: false,
-      hidden: ['emails'],
-      codeHidden: ['calls'],
+      items: { emails: { hidden: true }, notes: { hidden: false } },
+      codeItems: ['calls'],
     })
-    expect(layout.panelSections).toMatchObject({ order: null, hidden: ['sla'] })
+    expect(layout.panelSections).toMatchObject({
+      order: null,
+      items: { sla: { hidden: true } },
+    })
   })
 
   it('calls an order made with a variable or a spread code', () => {
@@ -157,24 +250,37 @@ describe('readLayout', () => {
     const spread = readLayout(`export default { order: { tabs: [...T, 'b'] } }`)
     expect(spread.tabs.isOrderCode).toBe(true)
     const listSpread = readLayout(`export default { tabs: { ...T } }`)
-    expect(listSpread.tabs.isHiddenCode).toBe(true)
+    expect(listSpread.tabs.isItemsCode).toBe(true)
   })
 
   it('reads no script as an empty layout', () => {
     expect(readLayout(null)).toMatchObject({
       isCode: false,
-      tabs: { order: null, hidden: [] },
+      tabs: { order: null, items: {} },
+      quickActions: { order: null, items: {} },
     })
   })
 })
 
 describe('resetLayout', () => {
-  it('removes only the four layout keys', () => {
+  it('removes only the layout keys', () => {
     const source = patchLayout(SCRIPT, {
-      tabs: { order: ['details'], hide: ['emails', 'notes'] },
-      panelSections: { order: ['sla'], hide: ['sla'] },
+      tabs: { order: ['details'], set: hide(['emails', 'notes']) },
+      panelSections: { order: ['sla'], set: hide(['sla']) },
     })
     expect(resetLayout(source)).toBe(SCRIPT)
+  })
+
+  it('leaves a hidden or collapsed set in code', () => {
+    const source = `export default {
+  tabs: { notes: { hidden: (page) => page.isNew } },
+  panelSections: { sla: { collapsed: true } },
+}
+`
+    expect(resetLayout(source)).toBe(`export default {
+  tabs: { notes: { hidden: (page) => page.isNew } },
+}
+`)
   })
 
   it('leaves a script without layout keys as it is', () => {

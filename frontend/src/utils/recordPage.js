@@ -178,8 +178,9 @@ const COMMENTS_TAB = {
 
 /**
  * The record page's tabs. Details leads on a desktop, where Activity also
- * holds the comments; a phone opens Details as a sheet and keeps its Comments
- * tab. Emails only for a doctype that takes email; Calls, Tasks and Notes
+ * holds the comments and the Comments tab is `defaultHidden` (a page script's
+ * `hidden: false` shows it, see mergeFormTabs); a phone opens Details as a
+ * sheet and keeps its Comments tab. Emails only for a doctype that takes email; Calls, Tasks and Notes
  * when the timeline has those rows (Activity leaves tasks out), and also
  * before it has any when the doctype's timeline holds them (its script's
  * `activityTabs`) and the user may add one (`can.task`, `can.note`; Calls
@@ -187,7 +188,7 @@ const COMMENTS_TAB = {
  * open in CRM link here and the side panel has no Connections section. A tab
  * the user may add to has an `action`: Attachments with `can.upload`.
  * `withHidden` keeps the others too, with `condition: false`, as the
- * Customize page lists them.
+ * Arrange page lists them.
  */
 export function getRecordTabs({
   meta,
@@ -232,7 +233,13 @@ export function getRecordTabs({
       ),
       hasEmail(meta),
     ],
-    [withAction(COMMENTS_TAB, true), isPhone],
+    // a desktop's Comments tab is off until a page script shows it
+    [
+      isPhone
+        ? withAction(COMMENTS_TAB, true)
+        : { ...withAction(COMMENTS_TAB, true), defaultHidden: true },
+      true,
+    ],
     isPhone && [details, true],
     [
       withAction(
@@ -305,15 +312,16 @@ function withAction(tab, canAdd) {
 /**
  * The tabs with Activity's `+ New` menu: every other tab's action that is
  * one action, not a menu, in tab order, by its `menuLabel`, or the
- * `menuItem` a tab names for the menu instead. A desktop has no
- * Comments tab, as Activity holds the comments, so Comment follows Email.
+ * `menuItem` a tab names for the menu instead. On a desktop with no
+ * Comments tab, as Activity holds the comments, Comment follows Email.
  */
 export function addActivityMenu(tabs, { isPhone = false } = {}) {
   const actions = tabs
     .filter((tab) => tab.value !== 'activity')
     .map((tab) => tab.menuItem || (isOneAction(tab.action) && tab.action))
     .filter(Boolean)
-  if (!isPhone) {
+  const hasComments = tabs.some((tab) => tab.value === 'comments')
+  if (!isPhone && !hasComments) {
     const email = actions.findIndex((action) => action.key === 'email')
     actions.splice(email + 1, 0, withAction(COMMENTS_TAB, true).action)
   }

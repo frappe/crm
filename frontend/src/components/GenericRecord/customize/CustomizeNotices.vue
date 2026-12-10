@@ -1,4 +1,4 @@
-<!-- What the Customize page says under the tab bar: how to use it, or why part of it can't change and where to change that, or why Save was refused. -->
+<!-- What the Arrange page says under the tab bar: how to use it, or why part of it can't change and where to change that, or why Save was refused. -->
 <template>
   <div class="flex flex-col gap-2 px-5 pt-4">
     <Alert

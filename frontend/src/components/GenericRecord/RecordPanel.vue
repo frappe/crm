@@ -20,12 +20,8 @@
         />
       </div>
       <div v-else class="flex h-full min-h-0 flex-col overflow-hidden">
-        <!-- while the page is customized, the card and people rows are faded and inert -->
-        <div
-          class="border-b"
-          :class="isCustomizing && 'opacity-40'"
-          :inert="isCustomizing || undefined"
-        >
+        <!-- while the page is customized, the `customizeActions` slot takes the quick actions' place -->
+        <div class="border-b">
           <RecordSummary
             :meta="meta"
             :doc="document.doc"
@@ -36,12 +32,16 @@
             :getScriptProps="getScriptProps"
             @setImage="(url) => emit('setImage', url)"
             @run="(key) => emit('run', key)"
-          />
+          >
+            <template v-if="isCustomizing" #actions>
+              <slot name="customizeActions" />
+            </template>
+          </RecordSummary>
         </div>
-        <!-- an SLA that leads the sections joins the people rows -->
+        <!-- an SLA that leads the sections joins the people rows; while the
+             page is customized the rows are inert and the SLA is a section -->
         <div
           class="flex flex-col gap-2 border-b px-4 py-3"
-          :class="isCustomizing && 'opacity-40'"
           :inert="isCustomizing || undefined"
         >
           <RecordPeople
@@ -107,7 +107,7 @@ const props = defineProps({
   sections: { type: Array, default: null },
   /** The props a script's panel section or quick action component gets. */
   getScriptProps: { type: Function, required: true },
-  /** While the page is customized, the `customize` slot takes the sections' place. */
+  /** While the page is customized, the `customize` slot takes the sections' place and `customizeActions` the quick actions'. */
   isCustomizing: { type: Boolean, default: false },
 })
 

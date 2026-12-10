@@ -2,7 +2,7 @@ import { onBeforeUnmount } from 'vue'
 import './drag.css'
 
 /**
- * Drag options for a Draggable list of the Customize page: the items slide
+ * Drag options for a Draggable list of the Arrange page: the items slide
  * apart while one moves (no drop line), a drag starts after 4px, the dragged
  * item floats under the pointer and its slot stays empty, and Esc drops it
  * back where it was. `onMove(names)` gets the new order of the item names.

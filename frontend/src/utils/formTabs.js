@@ -4,8 +4,8 @@ import { markRaw, toRaw } from 'vue'
  * Merge a form script's `this.tabs` into a page's built-in tabs, without
  * mutating either, and return the visible ones. A script tab named like a
  * built-in one (ignoring case) patches it in place; any other tab with a
- * `component` is appended. `withHidden` returns every tab, each with
- * `isShown`.
+ * `component` is appended. A `defaultHidden` tab shows only when a script
+ * tab sets `show`. `withHidden` returns every tab, each with `isShown`.
  */
 export function mergeFormTabs(
   baseTabs,
@@ -69,6 +69,7 @@ export function mergeFormTabs(
 }
 
 function isTabShown(tab) {
+  if (tab.defaultHidden && !tab.show) return false
   // a broken script guard hides its own tab, not the whole tab bar
   try {
     return tab.condition == null || isMet(tab.condition)
