@@ -35,7 +35,11 @@
       <Button
         variant="ghost"
         :label="__('Reset to default')"
-        :disabled="!customize.state.hasSiteLayout || customize.state.isSaving"
+        :disabled="
+          !customize.state.hasSiteLayout ||
+          customize.state.isSaving ||
+          customize.state.isLocked
+        "
         :tooltip="
           customize.state.hasSiteLayout
             ? ''
@@ -47,7 +51,7 @@
       <Button
         variant="solid"
         :label="__('Save')"
-        :disabled="!customize.isDirty.value"
+        :disabled="!customize.isDirty.value || customize.state.isLocked"
         :loading="customize.state.isSaving"
         @click="customize.save"
       />
@@ -275,12 +279,31 @@
           </TabPanel>
         </Tabs>
         <p
-          v-if="isCustomizing && previewLabel"
+          v-if="isCustomizing && (previewLabel || customize.state.isLocked)"
           class="flex h-14 shrink-0 items-center justify-center gap-2 text-base text-ink-gray-5"
         >
           <span class="lucide-lock size-4" aria-hidden="true" />
-          {{ __('Preview of {0}. Click a tab to preview it.', [previewLabel]) }}
+          {{
+            customize.state.isLocked
+              ? __('Locked while Flow works')
+              : __('Preview of {0}. Click a tab to preview it.', [previewLabel])
+          }}
         </p>
+        <!-- Ask Flow docks under the centre, on its lanes; it covers nothing else -->
+        <div
+          v-if="isCustomizing && canAskFlow"
+          class="mx-auto w-full max-w-3xl shrink-0 px-5 pb-4"
+        >
+          <ArrangeFlowBox
+            :doctype="doctype"
+            :label="getDoctypeNoun(doctype)"
+            :customize="customize"
+            @open-page-scripts="
+              customize.leave(() => (showPageScripts = true))
+            "
+            @open-edit-fields="openEditFields"
+          />
+        </div>
         <RecordComposer
           ref="composer"
           v-model:doc="document.doc"
@@ -387,6 +410,10 @@ import {
   getTabItems,
 } from '@/components/GenericRecord/customize/pageItems'
 import { useCustomizePage } from '@/components/GenericRecord/customize/useCustomizePage'
+import {
+  canAskFlow,
+  loadAskFlowAvailability,
+} from '@/components/FlowChat/askFlow'
 import { getPageSchema } from '@/pageScripts/schema'
 import CustomActions from '@/components/CustomActions.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
@@ -958,6 +985,26 @@ const showPageScripts = ref(false)
 const PageScriptsDialog = defineAsyncComponent(
   () => import('@/components/PageScripts/PageScriptsDialog.vue'),
 )
+// Arrange page's Ask Flow box loads as the mode opens, with its source editor
+const loadArrangeFlowBox = () =>
+  import('@/components/GenericRecord/customize/ArrangeFlowBox.vue')
+const ArrangeFlowBox = defineAsyncComponent(loadArrangeFlowBox)
+
+// whether Flow is on for the user is read as the mode opens, with the mode's own reads
+async function openArrangePage() {
+  const box = loadAskFlowAvailability().then(
+    () => canAskFlow.value && loadArrangeFlowBox(),
+  )
+  await Promise.all([customize.open(), box])
+}
+
+// Ask Flow's link to Edit fields leaves Arrange page first
+function openEditFields(which) {
+  customize.leave(() => {
+    if (which === 'details') showDataFieldsModal.value = true
+    else showSidePanelModal.value = true
+  })
+}
 
 // Arrange page, Edit fields and Page scripts share the ⋯ menu's Customize section; each
 // keeps its own permission, and the section goes when none is allowed
@@ -968,7 +1015,7 @@ const customizeMenu = computed(() => {
       !isPhone.value && {
         label: __('Arrange page'),
         icon: 'lucide-panels-top-left',
-        onClick: customize.open,
+        onClick: openArrangePage,
       },
     isManager() && {
       label: __('Edit fields'),

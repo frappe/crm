@@ -1,6 +1,10 @@
 <!-- The side panel's sections in Arrange page mode, as the page draws them: each moved in by its grip's width and dragged by the grip. A click on the grip, the ⋯ on hover or a right-click opens its menu (Move up, Move down, Starts collapsed, Hide). A section that starts collapsed draws closed and says so. A section keeps its height while one drags. A section this record does not show is its title alone, in a dashed outline on the section lanes that says when it shows. "+ Add section" ends the list. -->
 <template>
-  <div class="flex flex-col">
+  <div
+    class="flex flex-col"
+    :class="list.isLocked && '[&_[data-drag-handle]]:opacity-40'"
+    :inert="list.isLocked || undefined"
+  >
     <Draggable
       :modelValue="list.placed"
       itemKey="name"
@@ -12,7 +16,8 @@
     >
       <template #item="{ element: item }">
         <div
-          class="group relative border-t first:border-t-0"
+          class="group relative isolate border-t first:border-t-0 before:absolute before:inset-x-1.5 before:top-[5px] before:-z-10 before:h-8 before:rounded-4 before:transition-colors before:duration-500 before:content-['']"
+          :class="list.lit.includes(item.name) && 'before:bg-surface-blue-2'"
           :data-section="item.name"
           @contextmenu.prevent="menuFor = item.name"
         >

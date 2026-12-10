@@ -147,12 +147,28 @@ export function getDiffNote({ added, removed }) {
   return `${addedNote}, ${removedNote}`
 }
 
+// the script steps that worked, then what Flow does now; its searches and retries stay out
+const SCRIPT_STEPS = ['get_script_context', 'check_script']
+
+/** The steps a Flow box shows while Flow works: each script step once, as its latest call, then the current one. */
+export function getShownSteps(steps) {
+  const shown = new Map()
+  for (const step of steps)
+    if (step.done && !step.failed && SCRIPT_STEPS.includes(step.method))
+      shown.set(step.method, step)
+  const current = steps.at(-1)
+  const now = current && !current.done ? current : { id: 'working' }
+  shown.delete(now.method)
+  return [...shown.values(), now]
+}
+
 /**
  * A Flow chat for one script, on the chat Home and the command palette use: `ask` sends
  * a request with the script, `chat.state` is the chat as the palette shows it, and `turn`
- * is what the dialog reads from Flow's log (steps, the draft, a save).
+ * is what the dialog reads from Flow's log (steps, the draft, a save). `getMessage`
+ * writes what Flow gets from the request and the script; Arrange page has its own.
  */
-export function useFlowDraft(doctype) {
+export function useFlowDraft(doctype, { getMessage = getFlowMessage } = {}) {
   const rows = shallowRef([])
   const chat = createFlowChat({
     onRow: (row) => {
@@ -173,7 +189,7 @@ export function useFlowDraft(doctype) {
     rows.value = []
     return chat.ask(request, {
       followUp: Boolean(chat.state.session),
-      message: getFlowMessage({ doctype, request, ...script }),
+      message: getMessage({ doctype, request, ...script }),
     })
   }
 

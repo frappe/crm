@@ -1,6 +1,10 @@
 <!-- The quick actions in Arrange page mode: every action's icon on one line beside the title that scrolls sideways, as the tab bar does, dragged by the icon. A click or a right-click on it opens its menu (Move left, Move right, Hide). An action this record does not show has a dashed outline and says why. The + outside the scrolling part lists the hidden ones. On the page, the actions that do not fit still go under ⋯, so nothing here sets that. -->
 <template>
-  <div class="flex min-w-0 items-center gap-1">
+  <div
+    class="flex min-w-0 items-center gap-1"
+    :class="list.isLocked && 'opacity-60'"
+    :inert="list.isLocked || undefined"
+  >
     <div class="relative min-w-0">
       <!-- each action's div is its item's root: Draggable marks the root it drags -->
       <Draggable
@@ -29,11 +33,12 @@
               "
               :label="action.label"
               :tooltip="getTooltip(action)"
-              class="cursor-grab"
-              :class="
+              class="cursor-grab transition-colors duration-500"
+              :class="[
                 list.isConditional(action.name) &&
-                'border border-dashed border-outline-gray-3'
-              "
+                  'border border-dashed border-outline-gray-3',
+                list.lit.includes(action.name) && '!bg-surface-blue-3',
+              ]"
               @click="menuFor = action.name"
             />
             <!-- anchors the menu; the icon opens it, so this takes no pointer -->
