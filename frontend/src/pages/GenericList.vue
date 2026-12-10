@@ -307,7 +307,7 @@ import { preloadRecordScript } from '@/data/script'
 import { getQuickEntryLayout } from '@/data/quickEntryLayout'
 import { getHeaderItems } from '@/data/scriptSettings'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
-import { provideListView } from '@/composables/listRecordRoute'
+import { provideListView, useReturnMark } from '@/composables/listRecordRoute'
 import { isPhone } from '@/composables/phone'
 import InvalidPage from '@/pages/InvalidPage.vue'
 import { getMeta } from '@/stores/meta'
@@ -317,6 +317,7 @@ import {
   getDoctypeLabel,
   getDoctypeNoun,
   getDoctypeRoute,
+  getRouteRecord,
 } from '@/utils/doctypeRoutes'
 import { getCardFields, getCardLayout } from '@/utils/cards'
 import {
@@ -561,8 +562,7 @@ function countAll() {
 
 // a record opened from here comes back to the same rows, scrolled as they were
 onBeforeRouteLeave((to) => {
-  const isOwnRecord =
-    to.name === 'Generic Record' && to.params.slug === props.slug
+  const isOwnRecord = getRouteRecord(to)?.doctype === doctype
   const viewport = listView.value?.viewportElement
   view.saveScrollTop(isOwnRecord && viewport ? viewport.scrollTop : null)
 })
@@ -578,6 +578,9 @@ const stopScrollRestore = watch(
     viewport.scrollTop = scrollTop
   },
 )
+
+// the row of the record just left is marked on the way back
+useReturnMark(doctype, isLoaded)
 
 // a list script's `create` replaces Quick Entry: a function, or a dialog component
 const { create, dialog: createDialog } = useListCreate(

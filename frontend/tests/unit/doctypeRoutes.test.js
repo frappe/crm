@@ -1,5 +1,8 @@
 import router from '@/router'
-import { getListViewOrigin } from '@/composables/listRecordRoute'
+import {
+  getListViewOrigin,
+  getReturnedRecord,
+} from '@/composables/listRecordRoute'
 import { landingRoute, viewRoute } from '@/utils/landingPage'
 import {
   getDoctypeFromSlug,
@@ -312,5 +315,28 @@ describe('Contact on the generic pages', () => {
       landingRoute('Contacts', [], (name) => router.hasRoute(name)),
     ).toEqual({ name: 'Contacts' })
     expect(getDoctypeLabel('Contact')).toBe('Contacts')
+  })
+})
+
+describe('getReturnedRecord', () => {
+  it('names the record a list came straight back from', () => {
+    // a crumb pushes past the record; Back leaves it as the entry ahead
+    expect(
+      getReturnedRecord(router, 'CRM Deal', { back: '/deals/D-1?view=5' }),
+    ).toBe('D-1')
+    expect(
+      getReturnedRecord(router, 'Site Visit', {
+        back: '/deals/D-1',
+        forward: '/site-visit/SV-1',
+      }),
+    ).toBe('SV-1')
+    // another doctype's record, a list, or no history
+    expect(
+      getReturnedRecord(router, 'CRM Deal', { back: '/contacts/C-1' }),
+    ).toBeNull()
+    expect(
+      getReturnedRecord(router, 'CRM Deal', { back: '/deals/view/list' }),
+    ).toBeNull()
+    expect(getReturnedRecord(router, 'CRM Deal', null)).toBeNull()
   })
 })

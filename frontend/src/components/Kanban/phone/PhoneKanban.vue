@@ -52,6 +52,7 @@
           @contextmenu.prevent
         >
           <PhoneKanbanCard
+            :data-row-name="record.name"
             :doctype="doctype"
             :record="record"
             :route="getRecordRoute(doctype, record.name)"
