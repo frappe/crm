@@ -100,13 +100,6 @@ export function getHiddenNote(item) {
   return item.defaultHidden ? __('Off by default') : __('Hidden')
 }
 
-/** What a grip says on hover: it drags, unless a script sets the order. */
-export function getGripTooltip(list) {
-  return list.isOrderCode
-    ? __('Click for options')
-    : __('Drag to move, click for options')
-}
-
 /**
  * The quick actions the page shows with the list's order and hiding as they
  * are now: the row behind the Arrange page's quick-action editor. `actions`

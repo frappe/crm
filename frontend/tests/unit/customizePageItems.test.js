@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { LayoutList } from '@/components/GenericRecord/customize/layoutList'
 import {
   getFieldCounts,
-  getGripTooltip,
   getShownActions,
   getQuickActionItems,
   getSectionItems,
@@ -103,15 +102,6 @@ describe('getQuickActionItems', () => {
       { builtinNames: ['email'] },
     )
     expect(email).toMatchObject({ name: 'email', defaultHidden: true })
-  })
-})
-
-describe('getGripTooltip', () => {
-  it('says the grip drags, unless a script sets the order', () => {
-    expect(getGripTooltip({ isOrderCode: false })).toBe(
-      'Drag to move, click for options',
-    )
-    expect(getGripTooltip({ isOrderCode: true })).toBe('Click for options')
   })
 })
 

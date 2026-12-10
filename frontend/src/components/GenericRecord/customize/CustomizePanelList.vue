@@ -1,8 +1,8 @@
-<!-- The side panel's sections in Arrange page mode: each is one row the height of a section's header, never its body, so the list keeps its shape before, during and after a drag. A row is the grip (drag it to move, click it for the menu), the title on the section label's lane, then muted on the right a field section's count and "Starts collapsed" when set ("6 fields · Starts collapsed"), and ⋯ on hover (Move up, Move down, Starts collapsed, Edit fields… on a field section, Hide; a right-click opens it too). A section this record does not show has a dashed outline that says when it shows. "+ Add section" ends the list. -->
+<!-- The side panel's sections in Arrange page mode: each is one row the height of a section's header, never its body, so the list keeps its shape before, during and after a drag. Drag the row to move the section (a grab cursor says so, unless a script sets the order). A row is the title on the page's section-title lane, then muted on the right a field section's count and "Starts collapsed" when set ("6 fields · Starts collapsed"), and ⋯ on hover or focus (Move up, Move down, Starts collapsed, Edit fields… on a field section, Hide; a right-click opens it too). A section this record does not show has a dashed outline that says when it shows. "+ Add section" ends the list. -->
 <template>
   <div
     class="flex flex-col"
-    :class="list.isLocked && '[&_[data-drag-handle]]:opacity-40'"
+    :class="list.isLocked && '[&_[data-no-drag]]:opacity-40'"
     :inert="list.isLocked || undefined"
   >
     <Draggable
@@ -16,23 +16,14 @@
     >
       <template #item="{ element: item }">
         <div
-          class="group relative flex h-[42px] items-center border-t first:border-t-0"
+          data-drag-handle
+          class="group flex h-[42px] items-center border-t first:border-t-0"
+          :class="!list.isOrderCode && 'cursor-grab'"
           :data-section="item.name"
           @contextmenu.prevent="menuFor = item.name"
         >
-          <!-- the grip's icon sits 6px in; the title starts on the 28px lane -->
-          <Button
-            data-drag-handle
-            variant="ghost"
-            size="xs"
-            icon="lucide-grip-vertical"
-            class="absolute left-0.5 top-[9px] cursor-grab"
-            :label="__('{0}: drag to move, click for options', [item.label])"
-            :tooltip="getGripTooltip(list)"
-            @click="menuFor = item.name"
-          />
           <div
-            class="ml-[21px] mr-4 flex h-[30px] min-w-0 flex-1 items-center gap-1.5 rounded-4 border pl-1.5 pr-0.5 transition-colors duration-500"
+            class="ml-[9px] mr-4 flex h-[30px] min-w-0 flex-1 items-center gap-1.5 rounded-4 border pl-1.5 pr-0.5 transition-colors duration-500"
             :class="[
               list.isConditional(item.name)
                 ? 'border-dashed border-outline-gray-3'
@@ -90,9 +81,8 @@
 <script setup>
 import HiddenItemsMenu from '@/components/GenericRecord/customize/HiddenItemsMenu.vue'
 import ItemMenu from '@/components/GenericRecord/customize/ItemMenu.vue'
-import { getGripTooltip } from '@/components/GenericRecord/customize/pageItems'
 import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
-import { Button, Tooltip } from 'frappe-ui'
+import { Tooltip } from 'frappe-ui'
 import { ref } from 'vue'
 import Draggable from 'vuedraggable'
 

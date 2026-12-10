@@ -1,8 +1,8 @@
-<!-- The tab bar in Arrange page mode, one line as the page's own: each tab is a chip with a grip and its label. Drag the grip to move the tab; a click on the grip (Enter from the keyboard) or a right-click on the chip opens its menu (Move left, Move right, Hide); a plain click on the chip does nothing, since the mode shows no tab's content. A tab this record does not show has a dashed outline and says when it shows. "+ Add tab" sits outside the part that scrolls. -->
+<!-- The tab bar in Arrange page mode, one line as the page's own: each tab is a chip with its label and ⋮. Drag the chip to move the tab (a grab cursor says so, unless a script sets the order); ⋮ or a right-click opens its menu (Move left, Move right, Hide); a click on the label does nothing, since the mode shows no tab's content. A tab this record does not show has a dashed outline and says when it shows. "+ Add tab" sits outside the part that scrolls. -->
 <template>
   <div
     class="flex shrink-0 items-center gap-1 border-b pr-5"
-    :class="list.isLocked && '[&_[data-drag-handle]]:opacity-40'"
+    :class="list.isLocked && '[&_[data-no-drag]]:opacity-40'"
     :inert="list.isLocked || undefined"
   >
     <div class="relative min-w-0 flex-1">
@@ -21,46 +21,33 @@
       >
         <template #item="{ element: tab }">
           <div
-            class="relative flex h-7.5 shrink-0 select-none items-center gap-0.5 rounded-4 border pl-px pr-2 text-base transition-colors duration-500"
+            data-drag-handle
+            class="flex h-7.5 shrink-0 select-none items-center gap-0.5 rounded-4 border pl-1.5 pr-0.5 text-base transition-colors duration-500"
             :class="[
               list.isConditional(tab.name)
                 ? 'border-dashed border-outline-gray-3 text-ink-gray-5'
                 : 'border-transparent text-ink-gray-7',
+              !list.isOrderCode && 'cursor-grab',
               // a tab Flow just changed lights up on its own shape
               list.lit.includes(tab.name) && 'bg-surface-blue-2',
             ]"
             :data-tab="tab.name"
             @contextmenu.prevent="menuFor = tab.name"
           >
-            <Button
-              data-drag-handle
-              variant="ghost"
-              size="xs"
-              icon="lucide-grip-vertical"
-              class="cursor-grab"
-              :label="__('{0}: drag to move, click for options', [tab.label])"
-              :tooltip="getGripTooltip(list)"
-              @click.stop="menuFor = tab.name"
-            />
             <Tooltip
               :text="tab.reason"
               :disabled="!list.isConditional(tab.name)"
             >
               <span class="whitespace-nowrap">{{ tab.label }}</span>
             </Tooltip>
-            <!-- anchors the menu under the chip; the grip opens it -->
             <ItemMenu
               :list="list"
               :item="tab"
-              align="start"
+              icon="lucide-ellipsis-vertical"
+              size="xs"
               :open="menuFor === tab.name"
               @update:open="(open) => (menuFor = open ? tab.name : null)"
-            >
-              <span
-                class="pointer-events-none absolute inset-0"
-                aria-hidden="true"
-              />
-            </ItemMenu>
+            />
           </div>
         </template>
       </Draggable>
@@ -84,7 +71,6 @@
 
 <script setup>
 import ScrollFades from '@/components/GenericRecord/ScrollFades.vue'
-import { getGripTooltip } from '@/components/GenericRecord/customize/pageItems'
 import HiddenItemsMenu from '@/components/GenericRecord/customize/HiddenItemsMenu.vue'
 import ItemMenu from '@/components/GenericRecord/customize/ItemMenu.vue'
 import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'

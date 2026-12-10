@@ -14,3 +14,9 @@
 .customize-dragging :disabled {
   pointer-events: none;
 }
+
+/* the pointer grabs wherever it is until the drop */
+.customize-dragging,
+.customize-dragging * {
+  cursor: grabbing !important;
+}
