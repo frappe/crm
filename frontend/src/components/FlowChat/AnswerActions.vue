@@ -4,6 +4,13 @@
       <!-- a screen's own actions on the answer, such as Undo, lead the row -->
       <slot />
       <Button
+        v-if="reload"
+        class="me-1.5 ms-1.5"
+        icon-left="lucide-rotate-cw"
+        :label="__('Reload page')"
+        @click="reloadPage"
+      />
+      <Button
         variant="ghost"
         size="xs"
         :icon="copied ? 'lucide-check' : 'lucide-copy'"
@@ -74,6 +81,8 @@ import { askFlow, rate } from './askFlow'
 const props = defineProps({
   // a chat from createFlowChat; Home and the palette share theirs
   chat: { type: Object, default: null },
+  // the page changed under the chat, such as by a page script Flow saved
+  reload: { type: Boolean, default: false },
 })
 const emit = defineEmits(['send'])
 
@@ -82,6 +91,10 @@ const state = computed(() => props.chat?.state || askFlow)
 const copied = ref(false)
 const busy = ref(false)
 const picked = ref([])
+
+function reloadPage() {
+  window.location.reload()
+}
 
 async function copyAnswer() {
   await navigator.clipboard.writeText(state.value.answer)
