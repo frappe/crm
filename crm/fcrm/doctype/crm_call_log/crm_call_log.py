@@ -316,9 +316,13 @@ def get_list_links(names: list[str]) -> dict[str, list]:
 
 def get_list_row_data(call, links: list) -> dict:
 	"""A list row's `_contact`, `_reference`, `_note_count` and `_task_count`."""
-	note_names, task_names = get_linked_names(call.note, links)
+	return {"_contact": get_contact_summary(call), **get_summary_shape(call, links)}
+
+
+def get_summary_shape(call, links: list) -> dict:
+	"""What a call's summary skeleton draws from: `_reference`, `_note_count` and `_task_count`."""
+	note_names, task_names = get_linked_names(call.get("note"), links)
 	return {
-		"_contact": get_contact_summary(call),
 		"_reference": get_list_reference(call, links),
 		"_note_count": min(len(note_names), LINKED_LIMIT),
 		"_task_count": min(len(task_names), LINKED_LIMIT),
