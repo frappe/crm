@@ -30,6 +30,7 @@ const EMPTY_CHAT = {
   multiSelect: false,
   rating: null,
   approval: null, // { seq, calls, answers } while a run waits on the user
+  savedPageScript: null, // the doctype whose page script this turn saved
   context: null,
   useContext: true,
 }
@@ -97,6 +98,8 @@ export function createFlowChat({ onRow = null } = {}) {
     poll: null,
     // reads left after a run ends: Flow suggests replies a second or two later
     tail: 0,
+    // calls waiting for approval, by id, to read their results
+    waiting: {},
   }
 
   /** Clears the chat, for a new question. */
@@ -240,6 +243,7 @@ export function createFlowChat({ onRow = null } = {}) {
       seconds: 0,
       replies: [],
       rating: null,
+      savedPageScript: null,
     })
     stream.partial = ''
     stream.echo = question
@@ -265,6 +269,7 @@ export function createFlowChat({ onRow = null } = {}) {
       echo: null,
       poll: null,
       subscribed: false,
+      waiting: {},
     })
   }
 

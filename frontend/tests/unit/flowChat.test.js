@@ -523,3 +523,57 @@ describe('approvals', () => {
     expect(state.approval).toBeNull()
   })
 })
+
+describe('page script saves', () => {
+  const SAVE = {
+    id: 'C-9',
+    name: 'call_api',
+    args: {
+      method: 'crm.api.scripts.save_script',
+      args: { doctype: 'CRM Lead', view: 'Form', script: 'export default {}' },
+    },
+  }
+
+  it('sums up a page script save with its args, through call_api or run_action', () => {
+    expect(summarizeCall(SAVE).pageScript).toEqual(SAVE.args.args)
+    const action = {
+      name: 'run_action',
+      args: { action: 'crm.api.scripts.save_script', args: SAVE.args.args },
+    }
+    expect(summarizeCall(action).pageScript).toEqual(SAVE.args.args)
+    expect(summarizeCall(NOTE_CALL).pageScript).toBeUndefined()
+  })
+
+  function saveResult(result, isError = false) {
+    return {
+      type: 'tool_result',
+      tool_call_id: 'C-9',
+      is_error: isError,
+      content: JSON.stringify({ result }),
+    }
+  }
+
+  it('remembers the page a saved script is for, once approved and saved', () => {
+    const state = fold([
+      { type: 'approval_required', seq: 4, calls: [SAVE] },
+      { type: 'run_ended', reason: 'paused' },
+      { type: 'run_started' },
+      saveResult({ saved: true, name: 'Hide notes' }),
+      { type: 'run_ended', reason: 'done' },
+    ])
+    expect(state.savedPageScript).toBe('CRM Lead')
+  })
+
+  it('a save that failed or saved nothing is not remembered', () => {
+    const refused = fold([
+      { type: 'approval_required', seq: 4, calls: [SAVE] },
+      saveResult({ saved: false, problems: [{ level: 'error' }] }),
+    ])
+    expect(refused.savedPageScript).toBeUndefined()
+    const failed = fold([
+      { type: 'approval_required', seq: 4, calls: [SAVE] },
+      saveResult(null, true),
+    ])
+    expect(failed.savedPageScript).toBeUndefined()
+  })
+})

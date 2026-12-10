@@ -1,7 +1,11 @@
 <!-- Flow's draft against the script, line by line, in the code editor's box. -->
 <template>
   <div
-    class="script-diff overflow-auto rounded-4 bg-surface-gray-2 py-1.5 font-mono text-[13px] leading-[1.6]"
+    class="overflow-auto rounded-4 bg-surface-gray-2 py-1.5 font-mono text-[13px] leading-[1.6]"
+    :class="{ 'script-diff': !maxLines }"
+    :style="
+      maxLines ? { maxHeight: `calc(${maxLines} * 1.6 * 13px + 12px)` } : null
+    "
     role="region"
     :aria-label="__('Flow\'s draft, as changes to the script')"
   >
@@ -39,6 +43,8 @@
 defineProps({
   // getLineDiff's lines: { kind: same | added | removed, text, number }
   lines: { type: Array, required: true },
+  // a short box that scrolls past this many lines; the editor's box size without it
+  maxLines: { type: Number, default: 0 },
 })
 
 const marks = { same: '', added: '+', removed: '−' }
