@@ -5552,6 +5552,8 @@ var KIND_LABELS = {
 * or properties this page does not have. `knownNames` holds the names the site
 * knows for a key, such as `fields` from the doctype's meta; a key without an
 * entry is not checked for unknown items when its names are dynamic.
+* `knownNames.added` holds, by key, the items an earlier script adds, which a
+* later one may change as it likes.
 * `addedNames` holds the items an earlier layer adds, such as the tabs of the
 * doctype's record.js: a script patches one by name, and every property it
 * sets merges over the item's.
@@ -5629,6 +5631,7 @@ function validateItemName(context, path, kindName, name, item) {
 	const { schema, knownNames, addedNames, doctype } = context;
 	const key = path.split(".")[0];
 	if (!!path.includes(".")) return;
+	if (knownNames.added?.[key]?.includes(name)) return;
 	const builtin = [...schema.getBuiltinNames(key), ...knownNames[key] || []];
 	if (builtin.includes(name)) return validatePatch(context, key, name, item);
 	const added = addedNames[key] || [];
@@ -6113,6 +6116,8 @@ var RESULT = "__pageScript__";
 * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
 * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
 * the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+* `{ mode: 'appItems', source }` gives the names of the tabs, panel sections and
+* quick actions a CRM record.js adds, by key, so a site script may hide or order them.
 * A Cards request also has `fieldTypes`, each row field's type.
 */
 async function main() {
@@ -6128,7 +6133,25 @@ function answer(request) {
 			problems: getViewsProblems(views)
 		};
 	}
+	if (request.mode === "appItems") return getAppItemNames(request.source);
 	return checkScript(request);
+}
+var APP_ITEM_KEYS = [
+	"tabs",
+	"panelSections",
+	"quickActions"
+];
+function getAppItemNames(source) {
+	const program = parse(source, {
+		ecmaVersion: "latest",
+		sourceType: "module",
+		locations: true
+	});
+	const exported = program.body.find((statement) => statement.type === "ExportDefaultDeclaration")?.declaration;
+	if (exported?.type !== "ObjectExpression") return {};
+	const value = new Definition(program).build(exported);
+	const names = APP_ITEM_KEYS.filter((key) => isPlainObject(value[key])).map((key) => [key, Object.keys(value[key])]);
+	return Object.fromEntries(names);
 }
 var FULL_PAGE_KEYS = ["panelSections", "tabs"];
 function checkDialogKeys(value, request, report) {
