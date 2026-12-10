@@ -73,6 +73,7 @@ export function getQuickActionItems(
       label: __(action.label),
       icon: action.icon,
       isShown: action.isShown !== false,
+      defaultHidden: Boolean(action.defaultHidden),
       reason: __('Not shown on this record'),
       canHide: true,
     }))

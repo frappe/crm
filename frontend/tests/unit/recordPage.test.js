@@ -656,6 +656,15 @@ describe('getPanelQuickActions', () => {
     expect(actions.filter((action) => !action.iconOnly)).toHaveLength(1)
   })
 
+  it('puts Email first, labelled and off by default, where the doctype takes email', () => {
+    const [email, comment] = getPanelQuickActions({ canEmail: true })
+    expect(email).toEqual(
+      expect.objectContaining({ key: 'email', defaultHidden: true }),
+    )
+    expect(email.iconOnly).toBeUndefined()
+    expect(comment.key).toBe('comment')
+  })
+
   it('leaves out Attach and Print where they do not apply', () => {
     expect(keys({})).toEqual(['comment', 'copyLink'])
   })

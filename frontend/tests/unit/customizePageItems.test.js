@@ -96,6 +96,14 @@ describe('getQuickActionItems', () => {
       ['copy_link', 'copyLink', true],
     ])
   })
+
+  it('carries an action that is off by default, as Email', () => {
+    const [email] = getQuickActionItems(
+      [{ key: 'email', label: 'Email', isShown: false, defaultHidden: true }],
+      { builtinNames: ['email'] },
+    )
+    expect(email).toMatchObject({ name: 'email', defaultHidden: true })
+  })
 })
 
 describe('getGripTooltip', () => {

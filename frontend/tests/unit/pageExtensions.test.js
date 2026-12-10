@@ -666,6 +666,23 @@ describe('script quick actions', () => {
     ])
   })
 
+  it('show a defaultHidden action only when a patch shows it', () => {
+    const actions = [
+      { key: 'email', label: 'Email', defaultHidden: true },
+      { key: 'comment', label: 'Comment' },
+    ]
+    const keys = (patches) =>
+      addScriptQuickActions(actions, patches).map((action) => action.key)
+    expect(keys([])).toEqual(['comment'])
+    expect(keys([{ key: 'email', patch: true, label: 'Mail' }])).toEqual([
+      'comment',
+    ])
+    expect(keys([{ key: 'email', patch: true, condition: true }])).toEqual([
+      'email',
+      'comment',
+    ])
+  })
+
   it("run a script action's run, and leave other keys to the page", () => {
     const run = vi.fn()
     expect(runScriptQuickAction([{ key: 'call', run }], 'call')).toBe(true)

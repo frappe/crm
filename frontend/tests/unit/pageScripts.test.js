@@ -232,6 +232,17 @@ describe('header and quick actions', () => {
       condition: false,
     })
   })
+
+  it('keeps a built-in quick action as it is when the patch says nothing of hidden', async () => {
+    const { document } = await open(
+      `export default { quickActions: { email: { label: 'Mail' } } }`,
+    )
+    expect(document.quickActions[0]).toMatchObject({
+      key: 'email',
+      label: 'Mail',
+    })
+    expect(document.quickActions[0].condition).toBeUndefined()
+  })
 })
 
 describe('tabs, panel sections, statuses and order', () => {
