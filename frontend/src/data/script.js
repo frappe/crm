@@ -123,13 +123,29 @@ function declaresName(script, name) {
   return new RegExp(pattern).test(script)
 }
 
+// a row that runs later wins: a higher priority, then a newer row
+function byLayerOrder(a, b) {
+  return (
+    (a?.priority || 0) - (b?.priority || 0) ||
+    String(a?.creation || '').localeCompare(String(b?.creation || ''))
+  )
+}
+
 export function getScript(doctype, view = 'Form') {
   // Form and List rows of one doctype are separate scripts
   const scriptsKey = `${doctype}:${view}`
   const scripts = createListResource({
     doctype: 'CRM Form Script',
     cache: ['Form Scripts', doctype, view],
-    fields: ['name', 'dt', 'view', 'script', 'is_standard'],
+    fields: [
+      'name',
+      'dt',
+      'view',
+      'script',
+      'is_standard',
+      'priority',
+      'creation',
+    ],
     filters: { view, dt: doctype, enabled: 1 },
     onSuccess: (_scripts) => {
       // an empty answer is kept too, so it is not asked again on each visit
@@ -228,7 +244,10 @@ export function getScript(doctype, view = 'Form') {
         definition: fileModule.default,
       })
     }
-    for (const [name, row] of Object.entries(scriptDefs)) {
+    const rows = Object.entries(scriptDefs).sort(([, a], [, b]) =>
+      byLayerOrder(a, b),
+    )
+    for (const [name, row] of rows) {
       if (isPageScriptSource(row?.script)) {
         pageScripts.push({ name, source: row.script })
       } else if (view === 'Kanban') {
