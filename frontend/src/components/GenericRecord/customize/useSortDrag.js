@@ -6,7 +6,8 @@ import './drag.css'
  * 4px; the dragged item stays in the list, faded, and moves through it as the
  * pointer moves (nothing changes size), with its image under the pointer; a
  * scrolling parent scrolls near its edges; Esc drops it back where it was;
- * a release over a disabled control still drops it.
+ * a release over a disabled control still drops it. A press on
+ * `[data-no-drag]` (an item's options button) never starts a drag.
  * `onMove(names)` gets the new order of the item names.
  */
 export function useSortDrag(onMove) {
@@ -38,6 +39,8 @@ export function useSortDrag(onMove) {
       scrollSpeed: 12,
       bubbleScroll: true,
       handle: '[data-drag-handle]',
+      filter: '[data-no-drag]',
+      preventOnFilter: false,
       ghostClass: 'customize-drag-slot',
       fallbackClass: 'customize-drag-item',
       chosenClass: 'customize-drag-chosen',
