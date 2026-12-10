@@ -211,10 +211,12 @@ describe('useGenericListView', () => {
     view.loadMore()
     view.loadMore()
     await flush()
-    expect(requests.at(-1).params).toMatchObject({
-      page_length: 1500,
-      count_limit: 1500,
-    })
+    // 1500 rows load as three pages of 500, each counting up to 1500
+    expect(requests.slice(-3).map(({ params }) => params)).toMatchObject([
+      { start: 0, page_length: 500, count_limit: 1500 },
+      { start: 500, page_length: 500, count_limit: 1500 },
+      { start: 1000, page_length: 500, count_limit: 1500 },
+    ])
   })
 
   it('draws the last answer at once when the page comes back, then refreshes', async () => {
