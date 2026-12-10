@@ -5,6 +5,7 @@ import {
   flowPath,
   hasChatPage,
   isChatListStale,
+  newChatLink,
   withTitle,
 } from '@/utils/chat'
 
@@ -12,12 +13,11 @@ describe('hasChatPage', () => {
   afterEach(() => document.head.replaceChildren())
 
   it('needs the Flow launcher Frappe adds to the page', () => {
-    expect(hasChatPage(false)).toBe(false)
+    expect(hasChatPage()).toBe(false)
     const script = document.createElement('script')
     script.src = '/assets/frappe/dist/js/flow_launcher.bundle.ABC.js'
     document.head.append(script)
-    expect(hasChatPage(false)).toBe(true)
-    expect(hasChatPage(true)).toBe(false)
+    expect(hasChatPage()).toBe(true)
   })
 })
 
@@ -75,9 +75,9 @@ describe('chatRows', () => {
     { name: 'c3', title: null },
   ]
 
-  it('starts with New chat, which opens a fresh chat', () => {
-    const [first] = chatRows([])
-    expect(first).toMatchObject({
+  it('leaves New chat to the title of the section', () => {
+    expect(chatRows([])).toEqual([])
+    expect(newChatLink()).toMatchObject({
       label: 'New chat',
       key: chatKey(undefined),
       to: { name: 'Chat' },
@@ -85,7 +85,7 @@ describe('chatRows', () => {
   })
 
   it('opens each chat under its own key', () => {
-    const row = chatRows(chats)[1]
+    const row = chatRows(chats)[0]
     expect(row).toMatchObject({
       label: 'Stalled deals',
       key: chatKey('a1'),
@@ -96,24 +96,19 @@ describe('chatRows', () => {
 
   it('names untitled chats', () => {
     const labels = chatRows(chats).map((row) => row.label)
-    expect(labels).toEqual([
-      'New chat',
-      'Stalled deals',
-      'Untitled chat',
-      'Untitled chat',
-    ])
+    expect(labels).toEqual(['Stalled deals', 'Untitled chat', 'Untitled chat'])
   })
 
   it('shows a title as the user wrote it, not as a string of the app', () => {
-    const [newChat, titled, untitled] = chatRows(chats)
-    expect(newChat.verbatim).toBeUndefined()
+    const [titled, untitled] = chatRows(chats)
+    expect(newChatLink().verbatim).toBeUndefined()
     expect(titled.verbatim).toBe(true)
     expect(untitled.verbatim).toBe(true)
   })
 
   it('shows at most five chats', () => {
     const many = Array.from({ length: 8 }, (_, i) => ({ name: `s${i}` }))
-    expect(chatRows(many)).toHaveLength(6)
+    expect(chatRows(many)).toHaveLength(5)
   })
 })
 

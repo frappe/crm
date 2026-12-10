@@ -1,7 +1,9 @@
 <!-- A section of the open sidebar: a quiet title, then its pages. A closed section keeps the page you are on. -->
 <template>
   <div class="mt-1 flex flex-col">
-    <h3 class="text-sm text-ink-gray-5">
+    <!-- A section with an action shows it where the chevron is. On hover or focus the chevron
+         comes back and the action moves aside for it. -->
+    <h3 class="group/head relative text-sm text-ink-gray-5">
       <button
         v-if="section.collapsible"
         type="button"
@@ -10,22 +12,37 @@
         :aria-controls="bodyId"
         @click="opened = !opened"
       >
-        <span class="flex-1 truncate">{{ __(section.name) }}</span>
-        <span v-if="!opened" class="text-ink-gray-4">
+        <span class="flex-1 truncate" :class="section.action && 'pe-12'">
+          {{ __(section.name) }}
+        </span>
+        <span v-if="!opened && !section.action" class="text-ink-gray-4">
           {{ section.views.length }}
         </span>
         <span
-          class="lucide-chevron-right size-4 shrink-0 transition-transform duration-300 ease-in-out"
-          :class="
-            opened &&
-            'rotate-90 opacity-0 group-hover/title:opacity-100 group-focus-visible/title:opacity-100'
-          "
+          class="lucide-chevron-right size-4 shrink-0 transition-[opacity,transform] duration-300 ease-in-out"
+          :class="[
+            opened && 'rotate-90',
+            (opened || section.action) &&
+              'opacity-0 group-focus-within/head:opacity-100 group-hover/head:opacity-100',
+          ]"
           aria-hidden="true"
         />
       </button>
       <span v-else class="flex h-7 select-none items-center ps-2">
         <span class="truncate">{{ __(section.name) }}</span>
       </span>
+      <Tooltip v-if="section.action" :text="section.action.label">
+        <RouterLink
+          :to="section.action.to"
+          :aria-label="section.action.label"
+          class="absolute end-0.5 top-0 flex size-7 items-center justify-center rounded-4 text-ink-gray-5 transition duration-300 ease-in-out hover:text-ink-gray-8 focus-visible:ring-0 focus-visible:focus-ring group-focus-within/head:-translate-x-6 group-hover/head:-translate-x-6 rtl:group-focus-within/head:translate-x-6 rtl:group-hover/head:translate-x-6"
+          @click="emit('select', $event, section.action.key)"
+          @pointerenter="section.action.warm?.()"
+          @focus="section.action.warm?.()"
+        >
+          <component :is="section.action.icon" class="size-4" />
+        </RouterLink>
+      </Tooltip>
     </h3>
     <!-- Each row carries the gap above it, so the gap closes with the row and
          the sections below move in one smooth step. -->
@@ -58,6 +75,7 @@
 <script setup>
 import AppSidebarLink from '@/components/Layouts/AppSidebarLink.vue'
 import { shownLinks } from '@/utils/navigation'
+import { Tooltip } from 'frappe-ui'
 import { computed, ref, useId } from 'vue'
 
 const props = defineProps({

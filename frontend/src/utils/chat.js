@@ -1,15 +1,15 @@
 import { hasFlowLauncher } from '@/utils/flowLauncher'
 import LucideMessagesSquare from '~icons/lucide/messages-square'
-import LucideSquarePen from '~icons/lucide/square-pen'
+import LucidePlus from '~icons/lucide/plus'
 
 export const RECENT_CHATS_LIMIT = 5
 
 const SESSION_PATH = /^\/s\/([^/?#]+)(?:[?#]|$)/
 const NEW_CHAT_PATH = /^\/(?:[?#]|$)/
 
-// The Chat page is for a desktop for now; a phone keeps Flow's panel.
-export function hasChatPage(phone) {
-  return hasFlowLauncher() && !phone
+// CRM shows Flow on its Chat page, on a computer and on a phone, not in the launcher's panel.
+export function hasChatPage() {
+  return hasFlowLauncher()
 }
 
 export function flowPath(session) {
@@ -42,25 +42,25 @@ export function chatKey(session) {
   return session ? `chat:${session}` : 'Chat'
 }
 
-export function chatRows(chats) {
-  const newChat = {
+export function newChatLink() {
+  return {
     label: __('New chat'),
-    icon: LucideSquarePen,
+    icon: LucidePlus,
     key: chatKey(),
     to: { name: 'Chat' },
     warm: warmFlowChat,
   }
-  return [
-    newChat,
-    ...chats.slice(0, RECENT_CHATS_LIMIT).map((chat) => ({
-      label: chat.title || __('Untitled chat'),
-      verbatim: true,
-      icon: LucideMessagesSquare,
-      key: chatKey(chat.name),
-      to: { name: 'Chat', params: { session: chat.name } },
-      warm: warmFlowChat,
-    })),
-  ]
+}
+
+export function chatRows(chats) {
+  return chats.slice(0, RECENT_CHATS_LIMIT).map((chat) => ({
+    label: chat.title || __('Untitled chat'),
+    verbatim: true,
+    icon: LucideMessagesSquare,
+    key: chatKey(chat.name),
+    to: { name: 'Chat', params: { session: chat.name } },
+    warm: warmFlowChat,
+  }))
 }
 
 export function isChatListStale(chats, session) {
