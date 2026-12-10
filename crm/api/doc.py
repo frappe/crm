@@ -869,6 +869,13 @@ def delete_bulk_docs(doctype: str, items: str | list, delete_linked: bool = Fals
 	if not isinstance(items, list):
 		frappe.throw(_("Items must be a list"))
 
+	# Preflight all root delete permissions before unlinking related records.
+	for doc in items:
+		if not frappe.db.exists(doctype, doc):
+			continue
+		if not frappe.has_permission(doctype, "delete", doc):
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
+
 	for doc in items:
 		try:
 			if not frappe.db.exists(doctype, doc):

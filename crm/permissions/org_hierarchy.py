@@ -21,7 +21,16 @@ def _permission_query_conditions(user: str | None, doctype: str):
 	if user == "Administrator":
 		return ""
 
-	roles = frappe.get_roles(user)
+	roles = set(frappe.get_roles(user))
+	# Admissions record scope is enforced by the LNBTI CRM app.
+	admissions_roles = {
+		"Admissions Officer",
+		"Admissions Reviewer",
+		"Technical Administrator",
+	}
+	if roles.intersection(admissions_roles):
+		return ""
+
 	if "System Manager" in roles:
 		return ""
 
