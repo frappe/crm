@@ -9,7 +9,7 @@ A page script changes one CRM record page for everyone: tabs, fields, header but
 
 ## Steps
 
-1. **Read the page once per chat.** `call_api` with method `crm.api.scripts.get_script_context` and args `{"doctype": "<doctype>", "view": "Form"}`. Its `rules` give the format. Its `doc` lists the fields, and it lists the tabs, sections and header keys you can use. `script` and `other_scripts` are the page's scripts. Use only the keys it lists.
+1. **Read the page once per chat.** `call_api` with method `crm.api.scripts.get_script_context` and args `{"doctype": "<doctype>", "view": "Form"}`. Copy the doctype exactly as the message gives it, such as `CRM Lead` or `CRM Deal`: `Lead` and `Deal` are other apps' doctypes, with other pages and no CRM scripts. If the context has a `doctypeNote`, follow it. Its `rules` give the format. Its `doc` lists the fields, and it lists the tabs, sections and header keys you can use. `script` and `other_scripts` are the page's scripts. Use only the keys it lists.
 2. **Write the whole script.** The script you change is the one the message holds, or the one the user names. Keep what it does, unless the request changes it. A new script starts empty: do not copy the context's `script`, which is only the page's first site script.
 3. **Check it.** `call_api` with method `crm.api.scripts.check_script` and args `{"doctype", "view": "Form", "script", "name", "new_name"}`:
    - `name`: the script's row name, when you change an existing script. Leave it out for a new one.
@@ -28,5 +28,6 @@ Save after the check passes: `call_api` with method `crm.api.scripts.save_script
 ## Traps
 
 - **Ask instead of guessing.** If the request is unclear, or the page has no such tab or field, ask. Do not check a guess while you ask: the dialog would offer your last check as the draft.
+- **A named script you cannot find.** If the user names a script that is not the context's `script` or in its `other_scripts`, check the doctype first. Do not tell the user it does not exist.
 - **Standard scripts are read-only.** A script with `is_standard` comes with CRM. To change it, write a new script.
 - **One script per change.** Unless the user names a script to change, write a new one with `new_name`, so each change can be switched off on its own. First look in `other_scripts`: if a script already does what the user asks, say so instead of writing another.

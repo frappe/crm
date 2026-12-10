@@ -73,7 +73,7 @@ export function recordContext(route, pageTitle = '') {
 export function messageWithContext(question, context) {
   if (!context) return question
   const title = context.title ? ` (${context.title})` : ''
-  return `Context: I am looking at ${context.doctype} ${context.name}${title}.\n\n${question}`
+  return `Context: I am looking at ${context.doctype} ${context.name}${title}, doctype "${context.doctype}".\n\n${question}`
 }
 
 /** The user's Flow chats, newest first, as Flow's own history lists them. */

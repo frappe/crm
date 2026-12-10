@@ -324,6 +324,12 @@ class TestDoctypeWithoutPage(IntegrationTestCase):
 			self.assertIn("'Organization' has no record page in CRM. Did you mean CRM Organization", message)
 			self.assertIn("Record pages: CRM Organization, Contact, CRM Lead, CRM Deal,", message)
 
+	def test_a_name_crm_also_has_points_to_crm_page(self):
+		note = scripts.get_script_context("Dashboard", "Form")["doctypeNote"]
+		self.assertIn("CRM's Dashboard page is CRM Dashboard", note)
+		self.assertNotIn("doctypeNote", scripts.get_script_context("CRM Lead", "Form"))
+		self.assertNotIn("doctypeNote", scripts.get_script_context("Contact", "Form"))
+
 	def test_the_doctype_is_escaped_in_the_message(self):
 		with self.assertRaises(frappe.DoesNotExistError) as raised:
 			scripts.check_script("<img src=x onerror=alert(1)>", "Form", GOOD)
