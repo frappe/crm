@@ -1,6 +1,7 @@
 import { call, frappeRequest } from 'frappe-ui'
 import { reactive, ref } from 'vue'
 import { openFlowSession } from '@/utils/brief'
+import { isChatListStale, withTitle } from '@/utils/chat'
 import { hasFlowLauncher } from '@/utils/flowLauncher'
 import { foldFlowEvent, keepEarlierTurn } from './flowEvents'
 
@@ -15,6 +16,9 @@ const RECORD_ROUTES = {
 }
 
 export const canAskFlow = ref(false)
+
+// The newest chats, for the sidebar. The card and the Chat page keep them current.
+export const recentChats = ref([])
 
 const EMPTY_CHAT = {
   session: null,
@@ -73,12 +77,22 @@ export function recordContext(route, pageTitle = '') {
 export function messageWithContext(question, context) {
   if (!context) return question
   const title = context.title ? ` (${context.title})` : ''
-  return `Context: I am looking at ${context.doctype} ${context.name}${title}.\n\n${question}`
+  return `Context: I am looking at ${context.doctype} ${context.name}${title}, doctype "${context.doctype}".\n\n${question}`
 }
 
 /** The user's Flow chats, newest first, as Flow's own history lists them. */
 export function listChats(query = '') {
   return call('frappe.flow.api.list_sessions', { query, limit: 20 })
+}
+
+export async function loadRecentChats() {
+  recentChats.value = await listChats().catch(() => recentChats.value)
+}
+
+/** A chat's page knows its title before Flow's list does. */
+export function noteChatTitle(session, title) {
+  if (isChatListStale(recentChats.value, session)) return loadRecentChats()
+  recentChats.value = withTitle(recentChats.value, session, title)
 }
 
 /**
@@ -141,6 +155,7 @@ export function createFlowChat({ onRow = null } = {}) {
       } else {
         const result = await call('crm.api.home.ask_flow', { message: sent })
         state.session = result.session
+        loadRecentChats()
         await follow(result.session)
       }
       startPolling()

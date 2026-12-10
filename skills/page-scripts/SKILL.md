@@ -5,17 +5,18 @@ description: Write or change a page script for a CRM record page, such as the Le
 
 # CRM page scripts
 
-A page script changes one CRM record page for everyone: tabs, fields, header buttons and dialogs. It is a CRM Form Script row with one `export default { ... }`. You need two APIs only, through `call_api`. Do not use find_apis, describe_api, grep or read: everything you need is below and in the context.
+A page script changes one CRM record page for everyone: tabs, fields, header buttons and dialogs. It is a CRM Form Script row with one `export default { ... }`. You need the scripts APIs below only, through `call_api`. Do not use read_screen, find_apis, describe_api, find_doctypes, describe, read_records, grep or read: everything you need is below and in the context.
 
 ## Steps
 
-1. **Read the page once per chat.** `call_api` with method `crm.api.scripts.get_script_context` and args `{"doctype": "<doctype>", "view": "Form"}`. Its `rules` give the format. Its `doc` lists the fields, and it lists the tabs, sections and header keys you can use. `script` and `other_scripts` are the page's scripts. Use only the keys it lists.
-2. **Write the whole script.** The script you change is the one the message holds, or the one the user names. Keep what it does, unless the request changes it. A new script starts empty: do not copy the context's `script`, which is only the page's first site script.
-3. **Check it.** `call_api` with method `crm.api.scripts.check_script` and args `{"doctype", "view": "Form", "script", "name", "new_name"}`:
+1. **Read the page once per chat.** `call_api` with method `crm.api.scripts.get_script_context` and args `{"doctype": "<doctype>", "view": "Form"}`. Copy the doctype exactly as the message gives it, such as `CRM Lead` or `CRM Deal`: `Lead` and `Deal` are other apps' doctypes, with other pages and no CRM scripts. If the context has a `doctypeNote`, follow it. Its `rules` give the format. Its `doc` lists the fields, and it lists the tabs, sections and header keys you can use. `script` and `other_scripts` are the page's scripts. Use only the keys it lists.
+2. **Read the script you change.** It is the one the message holds, or the one the user names. The context's `script` holds the source of the page's first site script only. For a script in `other_scripts`, `call_api` with method `crm.api.scripts.get_scripts` and args `{"doctype", "view": "Form", "with_script": true}`, and take that row's `script`.
+3. **Write the whole script.** Keep what the script does, unless the request changes it. A new script starts empty: do not copy the context's `script`.
+4. **Check it.** `call_api` with method `crm.api.scripts.check_script` and args `{"doctype", "view": "Form", "script", "name", "new_name"}`:
    - `name`: the script's row name, when you change an existing script. Leave it out for a new one.
    - `new_name`: for a new script, a short name of 2 to 5 words that says what it does, such as "Lost reason required". For an existing script, only when the user asks to rename it.
-4. **Fix every error and check again.** Warnings do not block a save.
-5. **Answer in one or two short sentences:** what changed, and the name if you set one. Do not repeat the script.
+5. **Fix every error and check again.** Warnings do not block a save.
+6. **Answer in one or two short sentences:** what changed, and the name if you set one. Do not repeat the script.
 
 ## From the Page scripts dialog
 
@@ -39,5 +40,6 @@ Save after the check passes: `call_api` with method `crm.api.scripts.save_script
 ## Traps
 
 - **Ask instead of guessing.** If the request is unclear, or the page has no such tab or field, ask. Do not check a guess while you ask: the dialog would offer your last check as the draft.
+- **A named script you cannot find.** If the user names a script that is not the context's `script` or in its `other_scripts`, check the doctype first. Do not tell the user it does not exist.
 - **Standard scripts are read-only.** A script with `is_standard` comes with CRM. To change it, write a new script.
 - **One script per change.** Unless the user names a script to change, write a new one with `new_name`, so each change can be switched off on its own. First look in `other_scripts`: if a script already does what the user asks, say so instead of writing another.

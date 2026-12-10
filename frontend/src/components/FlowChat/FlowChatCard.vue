@@ -38,7 +38,7 @@
           v-if="askFlow.session"
           variant="ghost"
           icon-right="lucide-arrow-up-right"
-          :label="__('Open in Flow')"
+          :label="chatPage ? __('Open in Chat') : __('Open in Flow')"
           @click="handOff"
         />
       </div>
@@ -181,6 +181,8 @@ import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import LucideSparkles from '~icons/lucide/sparkles'
 import LucideX from '~icons/lucide/x'
 import { isPhone } from '@/composables/phone'
+import { hasChatPage } from '@/utils/chat'
+import { useRouter } from 'vue-router'
 import {
   closeCommandPalette,
   commandPaletteQuery,
@@ -210,6 +212,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['new-chat'])
+const router = useRouter()
 
 const inPalette = props.surface === 'palette'
 // on a phone the palette is a full-screen layer, and the answer fills it
@@ -234,6 +237,10 @@ watch(
 
 const earlierLabel = computed(() => {
   const count = askFlow.earlier.length
+  if (showEarlier.value)
+    return count === 1
+      ? __('Hide earlier message')
+      : __('Hide earlier messages')
   return count === 1
     ? __('1 earlier message')
     : __('{0} earlier messages', [count])
@@ -268,8 +275,15 @@ function capitalize(text) {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
 }
 
+// To the Chat page, which draws approvals and tool screens; a phone has Flow's panel for them.
+const chatPage = computed(() => hasChatPage(isPhone.value))
+
 function handOff() {
-  if (openInFlow()) closeCommandPalette()
+  if (!askFlow.session) return
+  if (chatPage.value) {
+    router.push({ name: 'Chat', params: { session: askFlow.session } })
+  } else openInFlow()
+  closeCommandPalette()
 }
 
 // In the palette a new question is typed in its search; on Home, in the empty box.

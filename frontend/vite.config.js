@@ -4,6 +4,7 @@ import vueJsx from '@vitejs/plugin-vue-jsx'
 import path from 'path'
 import { VitePWA } from 'vite-plugin-pwa'
 import frappeui from 'frappe-ui/vite'
+import frameworkUI from '../../frappe/ui/vite/index.js'
 import { whatsappUISource } from './whatsapp-ui.js'
 import {
   absentCodePackAliases,
@@ -14,6 +15,8 @@ import {
 export default defineConfig(() => {
   const config = {
     plugins: [
+      // resolves what Flow's chat (@framework/ui/FlowChat) imports against this app
+      ...frameworkUI(),
       vue(),
       vueJsx(),
       VitePWA({
