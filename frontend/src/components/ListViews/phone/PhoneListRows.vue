@@ -50,7 +50,7 @@
             :data-row-name="row.name"
           >
             <RouterLink
-              :to="getDoctypeRoute(doctype, row.name)"
+              :to="getRecordRoute(doctype, row.name)"
               class="flex min-h-15 min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-outline-gray-3"
               :class="{ 'pe-1': rowActions.length }"
               @click="seedRecordBody(doctype, row)"
@@ -88,7 +88,7 @@
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import PhoneListRow from '@/components/ListViews/phone/PhoneListRow.vue'
 import { useLongPress } from '@/composables/useLongPress'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { useRecordRoute } from '@/composables/listRecordRoute'
 import { seedRecordBody } from '@/data/recordBodyData'
 import {
   getPhoneRowActions,
@@ -122,6 +122,7 @@ const props = defineProps({
 
 // `filter` keeps or hides a group's value ({ fieldname, value }); `create` opens a new record in a group
 const emit = defineEmits(['filter', 'create'])
+const getRecordRoute = useRecordRoute()
 
 const selection = defineModel('selection', { type: Array, default: () => [] })
 // Select mode: rows pick instead of opening

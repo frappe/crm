@@ -13,6 +13,7 @@ import {
 } from '@/utils/doctypeRoutes'
 import { getDefaultViewType, getViewTypes } from '@/doctypes/views'
 import { withLayerHash } from '@/utils/layerHash'
+import { hasChatPage } from '@/utils/chat'
 import {
   afterRecordDialogNavigation,
   getRecordDialogRedirect,
@@ -197,6 +198,13 @@ const routes = [
     name: 'DataImport',
     component: () => import('@/pages/DataImport.vue'),
     meta: { viewKey: 'data-import' },
+  },
+  // one page across chats, so Flow's chat stays mounted when the chat changes
+  {
+    path: '/chat/:session?',
+    name: 'Chat',
+    component: () => import('@/pages/Chat.vue'),
+    meta: { viewKey: 'chat' },
   },
   {
     // Pages win their words; a doctype whose slug is one also opens under
@@ -407,6 +415,9 @@ router.beforeEach(async (to, from, routerNext) => {
     else next()
   } else if (!isLoggedIn) {
     window.location.href = '/login?redirect-to=/crm'
+  } else if (to.name === 'Chat' && !hasChatPage(window.innerWidth < 640)) {
+    // 640 is where the phone layout starts (layouts.js), not isMobileView's 768
+    next({ name: 'Home' })
   } else if (to.matched.length === 0) {
     next({ name: 'Invalid Page' })
   } else if ((dialogRedirect = getRecordDialogRedirect(to, from))) {

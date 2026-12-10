@@ -288,6 +288,14 @@ describe('CRM Lead record script', () => {
     )
   })
 
+  it('puts the SLA above the next step, on a desktop and a phone', () => {
+    expect(open().stores.value.panelSectionOrder).toEqual(['sla', 'next_step'])
+    expect(open({}, { isPhone: true }).stores.value.panelSectionOrder).toEqual([
+      'sla',
+      'next_step',
+    ])
+  })
+
   it('shows the next step on a desktop only while there is one', () => {
     const { stores } = open()
     const nextStep = () => itemNamed(stores.value.panelSections, 'next_step')

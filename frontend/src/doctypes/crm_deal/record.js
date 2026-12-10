@@ -105,11 +105,11 @@ export default {
   },
   order: {
     tabs: TAB_ORDER,
-    // a phone's SLA row comes first, and its contacts are a tab
+    // the SLA leads the side panel; a phone's contacts are a tab
     panelSections: (page) =>
       page.isPhone
         ? ['sla', 'next_step']
-        : ['next_step', 'sla', 'contacts_section'],
+        : ['sla', 'next_step', 'contacts_section'],
   },
   fields: sales.fields,
   onOpen: setCustomerUrl,
