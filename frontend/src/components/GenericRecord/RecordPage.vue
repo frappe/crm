@@ -861,12 +861,6 @@ const moreActions = computed(() =>
       icon: 'lucide-copy-plus',
       onClick: duplicate,
     },
-    isAdmin() &&
-      !isPhone.value && {
-        label: __('Page scripts'),
-        icon: 'lucide-code',
-        onClick: () => (showPageScripts.value = true),
-      },
     isManager() && {
       label: __('Edit layout'),
       icon: 'lucide-layout-panel-left',
@@ -883,6 +877,13 @@ const moreActions = computed(() =>
         },
       ],
     },
+    // System Managers, on a computer
+    isAdmin() &&
+      !isPhone.value && {
+        label: __('Page scripts'),
+        icon: 'lucide-code',
+        onClick: () => (showPageScripts.value = true),
+      },
     {
       label: __('Open in Desk'),
       icon: 'lucide-external-link',
