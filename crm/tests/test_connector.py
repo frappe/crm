@@ -41,7 +41,7 @@ class TestConnector(IntegrationTestCase):
 		client = frappe.get_doc("OAuth Client", CLIENT_ID)
 		self.assertEqual(client.redirect_uris, f"{GATEWAY}/site/callback")
 		self.assertEqual(client.token_endpoint_auth_method, "None")
-		self.assertFalse(client.skip_authorization)
+		self.assertTrue(client.skip_authorization)
 
 	def test_gateway_client_follows_a_new_gateway_address(self):
 		ensure_gateway_client()
@@ -50,3 +50,11 @@ class TestConnector(IntegrationTestCase):
 
 		redirect = frappe.db.get_value("OAuth Client", CLIENT_ID, "redirect_uris")
 		self.assertEqual(redirect, "https://other.example.test/site/callback")
+
+	def test_an_existing_gateway_client_picks_up_changed_settings(self):
+		ensure_gateway_client()
+		frappe.db.set_value("OAuth Client", CLIENT_ID, "skip_authorization", 0)
+
+		ensure_gateway_client()
+
+		self.assertEqual(frappe.db.get_value("OAuth Client", CLIENT_ID, "skip_authorization"), 1)

@@ -80,9 +80,8 @@ export default {
   panelSections: { next_step: sales.nextStepSection },
   order: {
     tabs: TAB_ORDER,
-    // the next step leads a desktop's side panel; a phone's SLA row comes first
-    panelSections: (page) =>
-      page.isPhone ? ['sla', 'next_step'] : ['next_step', 'sla'],
+    // the SLA leads the side panel, and a phone's glance rows
+    panelSections: ['sla', 'next_step'],
   },
   fields: sales.fields,
   afterSave: sales.afterSave,

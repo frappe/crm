@@ -1,7 +1,19 @@
 <template>
   <LayoutHeader v-if="!isPhone">
     <template #left-header>
-      <Breadcrumbs :items="breadcrumbs" />
+      <ViewBreadcrumbs
+        :label="getDoctypeLabel(doctype)"
+        :route="getDoctypeRoute(doctype)"
+        :view="viewCrumb"
+      >
+        <span
+          v-if="title"
+          class="min-w-0 truncate px-1 py-1 text-lg-medium text-ink-gray-9"
+          :title="title"
+        >
+          {{ title }}
+        </span>
+      </ViewBreadcrumbs>
       <Badge
         v-if="statusBadge"
         :label="__(statusBadge.label)"
@@ -290,13 +302,16 @@
     :doctype="doctype"
     :docname="name"
     :title="title !== name ? title : null"
-    :route="getDoctypeRoute(doctype)"
+    :route="getDoctypeRoute(doctype, null, listView)"
   />
 </template>
 
 <script setup>
 import { genericRecordCommands } from '@/components/CommandPalette/genericRecordCommands'
 import CustomActions from '@/components/CustomActions.vue'
+import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+import { getViewCrumb } from '@/composables/genericViewMenu'
+import { getListViewOrigin } from '@/composables/listRecordRoute'
 import DataFields from '@/components/Activities/DataFields.vue'
 import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
 import {
@@ -402,7 +417,6 @@ import {
 import { applyStatusChange } from '@/utils/recordStatus'
 import {
   Badge,
-  Breadcrumbs,
   Skeleton,
   TabPanel,
   Tabs,
@@ -425,7 +439,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -480,11 +494,10 @@ const title = computed(
     (isBodyPending.value ? '' : getRecordTitle(meta.value, document.doc, name)),
 )
 const subtitle = computed(() => bodyHeader.value.subtitle || '')
-const breadcrumbs = computed(() =>
-  [
-    { label: getDoctypeLabel(doctype), route: getDoctypeRoute(doctype) },
-    { label: title.value, route: getDoctypeRoute(doctype, name) },
-  ].filter((item) => item.label),
+// a record opened from a list view leads back to it
+const listView = getListViewOrigin(useRoute().query)
+const viewCrumb = computed(
+  () => listView.viewType && getViewCrumb(doctype, listView),
 )
 const bodyData = useRecordBodyData(
   doctype,
@@ -998,7 +1011,7 @@ async function deleteRecord() {
   }
   showDeleteSheet.value = false
   toast.success(__('{0} deleted successfully', [title.value]))
-  router.push(getDoctypeRoute(doctype))
+  router.push(getDoctypeRoute(doctype, null, listView))
 }
 
 function refreshRelated() {

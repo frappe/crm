@@ -167,10 +167,10 @@ describe('CRM Deal record script', () => {
     expect(title({ organization: '' })).toBe('Follow up with DEAL-1')
   })
 
-  it('orders the side panel: next step, SLA, then contacts; a phone leads with SLA', () => {
+  it('orders the side panel: SLA, next step, then contacts', () => {
     expect(open().stores.value.panelSectionOrder).toEqual([
-      'next_step',
       'sla',
+      'next_step',
       'contacts_section',
     ])
     expect(open({}, { isPhone: true }).stores.value.panelSectionOrder).toEqual([

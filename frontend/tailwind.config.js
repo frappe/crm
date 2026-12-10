@@ -12,6 +12,9 @@ export default {
     './.cache/whatsapp/*/ui/src/**/*.{vue,js,ts,jsx,tsx}',
     // linked @framework/ui source, for the Grid and Link the account form uses
     '../../frappe/ui/src/**/*.{vue,js,ts,jsx,tsx}',
+    // Flow's chat source, which the Chat page imports
+    '../../frappe/flow/frontend/src/**/*.{vue,js}',
+    '../../frappe/flow/harness/ui/core/src/**/*.{vue,js}',
   ],
   safelist: [
     '!text-gray-700',
