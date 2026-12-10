@@ -8,7 +8,7 @@ import {
   getValueFunctions,
 } from './values'
 import { PageSchema } from '../core/schema'
-import { validateDefinition } from '../core/validate'
+import { isPlainObject, validateDefinition } from '../core/validate'
 import {
   getDoctypeViews,
   getViewsProblems,
@@ -29,6 +29,8 @@ const RESULT = '__pageScript__'
  * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
  * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
  * the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+ * `{ mode: 'appItems', source }` gives the names of the tabs and panel sections
+ * a CRM record.js adds, `{ tabs, panelSections }`, so a site script may hide or order them.
  * A Cards request also has `fieldTypes`, each row field's type.
  */
 async function main() {
@@ -42,7 +44,27 @@ function answer(request) {
     const views = getDoctypeViews(request.doctype)
     return { ...views, problems: getViewsProblems(views) }
   }
+  if (request.mode === 'appItems') return getAppItemNames(request.source)
   return checkScript(request)
+}
+
+const APP_ITEM_KEYS = ['tabs', 'panelSections']
+
+function getAppItemNames(source) {
+  const program = parse(source, {
+    ecmaVersion: 'latest',
+    sourceType: 'module',
+    locations: true,
+  })
+  const exported = program.body.find(
+    (statement) => statement.type === 'ExportDefaultDeclaration',
+  )?.declaration
+  if (exported?.type !== 'ObjectExpression') return {}
+  const value = new Definition(program).build(exported)
+  const names = APP_ITEM_KEYS.filter((key) => isPlainObject(value[key])).map(
+    (key) => [key, Object.keys(value[key])],
+  )
+  return Object.fromEntries(names)
 }
 
 // a record that opens in a dialog draws its tabs and side panel on its full page only

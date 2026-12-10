@@ -186,6 +186,8 @@ const COMMENTS_TAB = {
  * while calling is on, `can.calling`); Connections only when records that
  * open in CRM link here and the side panel has no Connections section. A tab
  * the user may add to has an `action`: Attachments with `can.upload`.
+ * `withHidden` keeps the others too, with `condition: false`, as the
+ * Customize page lists them.
  */
 export function getRecordTabs({
   meta,
@@ -195,6 +197,7 @@ export function getRecordTabs({
   hasConnectionsSection = false,
   can = {},
   activityTabs = [],
+  withHidden = false,
 }) {
   const has = (type) => activities.some((row) => row.type === type)
   const canLogCall = Boolean(can.calling && can.logCall)
@@ -206,15 +209,18 @@ export function getRecordTabs({
     label: 'Details',
     iconLeft: 'lucide-file-text',
   }
-  return [
-    !isPhone && details,
-    {
-      value: 'activity',
-      label: 'Activity',
-      iconLeft: 'lucide-activity',
-      hiddenTypes: ['task'],
-    },
-    hasEmail(meta) &&
+  const tabs = [
+    !isPhone && [details, true],
+    [
+      {
+        value: 'activity',
+        label: 'Activity',
+        iconLeft: 'lucide-activity',
+        hiddenTypes: ['task'],
+      },
+      true,
+    ],
+    [
       withAction(
         {
           value: 'emails',
@@ -224,9 +230,11 @@ export function getRecordTabs({
         },
         true,
       ),
-    isPhone && withAction(COMMENTS_TAB, true),
-    isPhone && details,
-    (has('call') || isAlwaysShown('calls', canLogCall)) &&
+      hasEmail(meta),
+    ],
+    [withAction(COMMENTS_TAB, true), isPhone],
+    isPhone && [details, true],
+    [
       withAction(
         {
           value: 'calls',
@@ -236,7 +244,9 @@ export function getRecordTabs({
         },
         canLogCall,
       ),
-    (has('task') || isAlwaysShown('tasks', can.task)) &&
+      has('call') || isAlwaysShown('calls', canLogCall),
+    ],
+    [
       withAction(
         {
           value: 'tasks',
@@ -246,7 +256,9 @@ export function getRecordTabs({
         },
         can.task,
       ),
-    (has('note') || isAlwaysShown('notes', can.note)) &&
+      has('task') || isAlwaysShown('tasks', can.task),
+    ],
+    [
       withAction(
         {
           value: 'notes',
@@ -256,21 +268,32 @@ export function getRecordTabs({
         },
         can.note,
       ),
-    withAction(
+      has('note') || isAlwaysShown('notes', can.note),
+    ],
+    [
+      withAction(
+        {
+          value: 'attachments',
+          label: 'Attachments',
+          iconLeft: 'lucide-paperclip',
+        },
+        can.upload,
+      ),
+      true,
+    ],
+    [
       {
-        value: 'attachments',
-        label: 'Attachments',
-        iconLeft: 'lucide-paperclip',
-      },
-      can.upload,
-    ),
-    connections.length &&
-      !hasConnectionsSection && {
         value: 'connections',
         label: 'Connections',
         iconLeft: 'lucide-link',
       },
+      Boolean(connections.length) && !hasConnectionsSection,
+    ],
   ].filter(Boolean)
+  // `withHidden` keeps the tabs this record does not show, as `condition: false`
+  return tabs
+    .filter(([, isShown]) => isShown || withHidden)
+    .map(([tab, isShown]) => (isShown ? tab : { ...tab, condition: false }))
 }
 
 // the action's icon is its tab's, which Activity's New menu shows

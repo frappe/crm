@@ -10,7 +10,7 @@ import { isPlainObject, validateDefinition } from './core/validate'
 import { createListHost, createRecordHost } from './host'
 import { toStores } from './items'
 import { toCardsStores, toKanbanStores, toListStores } from './listStores'
-import { addStoreLayer } from './merge'
+import { addStoreLayer, replaceStoreLayer } from './merge'
 import { reporterFor } from './problems'
 import { getPageSchema, schemaJson } from './schema'
 import { getDoctypeFields, getDynamicNames } from './meta'
@@ -144,18 +144,61 @@ function setupPageScript({
     scriptName: script.name,
     onStopped: (error) => error?.message && host.toast.error(error.message),
   })
-  effectScope(true).run(() => {
+  addStoreLayer(
+    context,
+    describe({ doctype, view, schema, page, report, definition }),
+    view,
+    script.name,
+  )
+  return controllers
+}
+
+// each layer's scope, stopped when a newer source replaces the layer
+const layerScopes = new WeakMap()
+
+// the stores a script's description writes while the session lasts
+function describe({ doctype, view, schema, page, report, definition }) {
+  const scope = effectScope(true)
+  const stores = scope.run(() => {
     const description = createDescription(definition, schema, page, report)
     const toViewStores = VIEW_STORES[view] || toStores
-    addStoreLayer(
-      context,
-      computed(() =>
-        toViewStores(description.value, { schema, page, report, doctype }),
-      ),
-      view,
+    return computed(() =>
+      toViewStores(description.value, { schema, page, report, doctype }),
     )
   })
-  return controllers
+  layerScopes.set(stores, scope)
+  return stores
+}
+
+/**
+ * Draw a record's page with a site page script's new `source` in place of the
+ * one of that `name`, as after the Customize page saves it. Only what the
+ * script describes changes; its handlers stay those the page opened with.
+ */
+export async function replacePageScript(doctype, context, { name, source }) {
+  const script = { name, source }
+  const definition = getDefinition(script)
+  if (!definition) return
+  const report = reporterFor(name)
+  const schema = getPageSchema(doctype, 'Form')
+  const fields = await getDoctypeFields(doctype).catch(() => null)
+  const host = createRecordHost(
+    doctype,
+    context,
+    fields?.childDoctypes || {},
+    report,
+  )
+  const page = createPage(host, schema, report)
+  const stores = describe({
+    doctype,
+    view: 'Form',
+    schema,
+    page,
+    report,
+    definition,
+  })
+  const replaced = replaceStoreLayer(context, name, stores)
+  if (replaced) layerScopes.get(replaced)?.stop()
 }
 
 const NOT_LOADED = Symbol('not loaded')
@@ -202,11 +245,18 @@ function withClearedErrors(definition, host) {
   }
 }
 
-// names the site gives a key: the fields, and the Side Panel sections when a
-// script names a section the schema does not list
+// names the site gives a key: the fields, the tabs and panel sections any
+// script adds (record.js's, which a site script may hide or order), and the
+// Side Panel sections when a script names a section none of these list
 async function getKnownNames(schema, doctype, fields, definitions, report) {
   const knownNames = fields ? { fields: fields.names } : {}
-  if (!namesUnlistedSection(schema, definitions)) return knownNames
+  const added = {
+    tabs: getAddedNames(schema, definitions, 'tabs'),
+    panelSections: getAddedNames(schema, definitions, 'panelSections'),
+  }
+  knownNames.added = added
+  if (!namesUnlistedSection(schema, definitions, added.panelSections))
+    return knownNames
   try {
     const sections = await getDynamicNames(schema, 'panelSections', doctype)
     if (sections) knownNames.panelSections = sections
@@ -221,13 +271,24 @@ async function getKnownNames(schema, doctype, fields, definitions, report) {
   return knownNames
 }
 
-function namesUnlistedSection(schema, definitions) {
+function namesUnlistedSection(schema, definitions, added) {
   if (!schema.hasDynamicNames('panelSections')) return false
-  const builtin = schema.getBuiltinNames('panelSections')
+  const known = [...schema.getBuiltinNames('panelSections'), ...added]
   return definitions.some((definition) =>
     Object.entries(definition.panelSections || {}).some(
       ([name, item]) =>
-        !builtin.includes(name) && !schema.canAdd('section', item || {}),
+        !known.includes(name) && !schema.canAdd('section', item || {}),
     ),
   )
+}
+
+// the names of the items the scripts add to a key: those that can add one
+function getAddedNames(schema, definitions, key) {
+  const kind = key === 'tabs' ? 'tab' : 'section'
+  const names = definitions.flatMap((definition) =>
+    Object.entries(isPlainObject(definition[key]) ? definition[key] : {})
+      .filter(([, item]) => isPlainObject(item) && schema.canAdd(kind, item))
+      .map(([name]) => name),
+  )
+  return [...new Set(names)]
 }

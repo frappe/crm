@@ -142,6 +142,18 @@ describe('mergePanelSections', () => {
     expect(merged.map((s) => s.name)).toEqual(['details'])
   })
 
+  it('keeps a hidden section, not shown, with withHidden', () => {
+    const merged = mergePanelSections(
+      sections,
+      [{ name: 'contact', condition: false }],
+      { withHidden: true },
+    )
+    expect(merged.map((s) => [s.name, s.isShown])).toEqual([
+      ['details', undefined],
+      ['contact', false],
+    ])
+  })
+
   it('draws a linkedList item with the linked list component', () => {
     const linkedList = {
       doctype: 'Contact',

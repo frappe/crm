@@ -1,27 +1,58 @@
 <template>
   <LayoutHeader v-if="!isPhone">
     <template #left-header>
-      <ViewBreadcrumbs
-        :label="getDoctypeLabel(doctype)"
-        :route="getDoctypeRoute(doctype)"
-        :view="viewCrumb"
-      >
-        <span
-          v-if="title"
-          class="min-w-0 truncate px-1 py-1 text-lg-medium text-ink-gray-9"
-          :title="title"
-        >
-          {{ title }}
+      <div v-if="isCustomizing" class="flex min-w-0 items-baseline gap-2.5">
+        <span class="truncate text-lg font-medium text-ink-gray-9">
+          {{ __('Customize the {0} page', [getDoctypeNoun(doctype)]) }}
         </span>
-      </ViewBreadcrumbs>
-      <Badge
-        v-if="statusBadge"
-        :label="__(statusBadge.label)"
-        :theme="statusBadge.theme"
-        variant="subtle"
+        <span class="truncate text-base text-ink-gray-5">
+          {{ __('Changes show for everyone on this site') }}
+        </span>
+      </div>
+      <template v-else>
+        <ViewBreadcrumbs
+          :label="getDoctypeLabel(doctype)"
+          :route="getDoctypeRoute(doctype)"
+          :view="viewCrumb"
+        >
+          <span
+            v-if="title"
+            class="min-w-0 truncate px-1 py-1 text-lg-medium text-ink-gray-9"
+            :title="title"
+          >
+            {{ title }}
+          </span>
+        </ViewBreadcrumbs>
+        <Badge
+          v-if="statusBadge"
+          :label="__(statusBadge.label)"
+          :theme="statusBadge.theme"
+          variant="subtle"
+        />
+      </template>
+    </template>
+    <template v-if="isCustomizing" #right-header>
+      <Button
+        variant="ghost"
+        :label="__('Reset to default')"
+        :disabled="!customize.state.hasSiteLayout || customize.state.isSaving"
+        :tooltip="
+          customize.state.hasSiteLayout
+            ? ''
+            : __('The page shows its default layout')
+        "
+        @click="customize.reset"
+      />
+      <Button :label="__('Cancel')" @click="customize.cancel" />
+      <Button
+        variant="solid"
+        :label="__('Save')"
+        :disabled="!customize.isDirty.value"
+        :loading="customize.state.isSaving"
+        @click="customize.save"
       />
     </template>
-    <template v-if="state === 'loaded'" #right-header>
+    <template v-else-if="state === 'loaded'" #right-header>
       <!-- one ⋯: a script's menus and buttons that do not fit, then the page's own.
            It takes the header's free space, so components after it stay on the right -->
       <CustomActions :actions="headerButtons" :menuActions="moreActions" />
@@ -160,7 +191,14 @@
           class="flex flex-1 flex-col overflow-hidden [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
           @scroll.capture="(event) => onScroll(event, activeTab)"
         >
-          <RecordTabBar :tabs="tabs" :activeTab="activeTab">
+          <template v-if="isCustomizing">
+            <CustomizeTabBar :list="customize.state.tabs" />
+            <CustomizeNotices
+              :notices="customize.notices.value"
+              :footnote="customize.footnote.value"
+            />
+          </template>
+          <RecordTabBar v-else :tabs="tabs" :activeTab="activeTab">
             <RecordTabAction
               v-if="openTab"
               :tab="openTab"
@@ -174,7 +212,14 @@
               @linked="refreshRelated"
             />
           </RecordTabBar>
-          <TabPanel v-for="tab in tabs" :key="tab.value" :value="tab.value">
+          <!-- while the page is customized, the open tab is faded and inert -->
+          <TabPanel
+            v-for="tab in tabs"
+            :key="tab.value"
+            :value="tab.value"
+            :class="isCustomizing && 'opacity-40'"
+            :inert="isCustomizing || undefined"
+          >
             <!-- a linked list spans the page as the list page does, with its own
                  gutter; every other tab sits in the centred column Details and the
                  timelines keep themselves; `.activity` rows drop their own side padding there -->
@@ -233,7 +278,7 @@
           :doctype="doctype"
           :title="title"
           :canEmail="hasEmail(meta)"
-          :shown="isComposerTab"
+          :shown="isComposerTab && !isCustomizing"
           @sent="timeline.reload()"
         />
       </div>
@@ -247,11 +292,15 @@
         :actions="quickActions"
         :sections="sections.data ? savedPanelSections : null"
         :getScriptProps="getScriptProps"
+        :isCustomizing="isCustomizing"
         @run="runQuickAction"
         @setImage="(url) => saveField(meta.image_field, url)"
         @reloadSections="sections.reload()"
         @peopleChanged="timeline.reload()"
       >
+        <template #customize>
+          <CustomizePanelList :list="customize.state.panelSections" />
+        </template>
       </RecordPanel>
     </div>
   </div>
@@ -303,6 +352,15 @@
 
 <script setup>
 import { genericRecordCommands } from '@/components/CommandPalette/genericRecordCommands'
+import CustomizeNotices from '@/components/GenericRecord/customize/CustomizeNotices.vue'
+import CustomizePanelList from '@/components/GenericRecord/customize/CustomizePanelList.vue'
+import CustomizeTabBar from '@/components/GenericRecord/customize/CustomizeTabBar.vue'
+import {
+  getSectionItems,
+  getTabItems,
+} from '@/components/GenericRecord/customize/pageItems'
+import { useCustomizePage } from '@/components/GenericRecord/customize/useCustomizePage'
+import { getPageSchema } from '@/pageScripts/schema'
 import CustomActions from '@/components/CustomActions.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { getViewCrumb } from '@/composables/genericViewMenu'
@@ -412,6 +470,7 @@ import {
 import { applyStatusChange } from '@/utils/recordStatus'
 import {
   Badge,
+  Button,
   Skeleton,
   TabPanel,
   Tabs,
@@ -578,27 +637,30 @@ const sortedActivities = computed(() =>
 )
 // a record with an SLA shows it at the top of the side panel, as the Lead
 // and Deal pages did, and as a glance row on a phone
+const slaSection = computed(() => ({
+  name: 'sla',
+  label: '',
+  title: 'SLA',
+  phone: 'glance',
+  component: markRaw(SLASection),
+  row: markRaw(SLAGlanceRow),
+  commands: () =>
+    getSlaStatusCommands(document.doc.communication_status, (status) =>
+      saveField('communication_status', status),
+    ),
+  props: {
+    modelValue: document.doc,
+    onUpdateField: saveField,
+  },
+}))
+// a doctype with an SLA field may show the SLA section
+const hasSla = computed(() =>
+  Boolean(
+    meta.value?.fields?.some((field) => field.fieldname === 'sla_status'),
+  ),
+)
 const slaSections = computed(() =>
-  document.doc?.sla_status
-    ? [
-        {
-          name: 'sla',
-          label: '',
-          title: 'SLA',
-          phone: 'glance',
-          component: markRaw(SLASection),
-          row: markRaw(SLAGlanceRow),
-          commands: () =>
-            getSlaStatusCommands(document.doc.communication_status, (status) =>
-              saveField('communication_status', status),
-            ),
-          props: {
-            modelValue: document.doc,
-            onUpdateField: saveField,
-          },
-        },
-      ]
-    : [],
+  document.doc?.sla_status ? [slaSection.value] : [],
 )
 
 // A phone's side panel sections: field sections go in its Details sheet, the
@@ -630,9 +692,9 @@ const canAdd = computed(() => {
   }
 })
 
-// the page's tabs with the scripts' tabs and tab order applied, then
-// Activity's New menu made from the other tabs' actions
-const tabs = computed(() => {
+// every tab with the scripts' tabs and tab order applied, those this record
+// does not show too (`isShown: false`), as the Customize page lists them
+const allTabs = computed(() => {
   const builtIn = getRecordTabs({
     meta: meta.value,
     activities: sortedActivities.value,
@@ -641,6 +703,7 @@ const tabs = computed(() => {
     hasConnectionsSection: hasConnectionsSection.value,
     can: canAdd.value,
     activityTabs: document.activityTabs,
+    withHidden: true,
   }).map((tab) => ({ ...tab, name: tab.label }))
   // a record script's body is the first tab, Overview
   const overview = getOverviewTab(document.body, markRaw(RecordBodyOutlet))
@@ -656,13 +719,17 @@ const tabs = computed(() => {
   const scriptTabs = [...(document.tabs || []), ...panelTabs].map((tab) =>
     toLinkedListTab(tab, LinkedListTab, name),
   )
-  const merged = mergeFormTabs(builtIn, scriptTabs)
-  const ordered = orderByName(merged, document.tabOrder)
-  return addActivityMenu(ordered, { isPhone: isPhone.value }).map((tab) => ({
-    ...tab,
-    count: getTabCount(tab),
-  }))
+  const merged = mergeFormTabs(builtIn, scriptTabs, { withHidden: true })
+  return orderByName(merged, document.tabOrder)
 })
+
+// the tabs the page shows, then Activity's New menu made from the other tabs' actions
+const tabs = computed(() =>
+  addActivityMenu(
+    allTabs.value.filter((tab) => tab.isShown),
+    { isPhone: isPhone.value },
+  ).map((tab) => ({ ...tab, count: getTabCount(tab) })),
+)
 
 // New task and New note join the quick actions where their tab can add one
 const hasTabAction = (value) =>
@@ -732,20 +799,33 @@ const statuses = computed(() =>
 const recordStatus = useRecordStatus(meta, statuses)
 // a desktop shows fields only from a saved Side Panel layout; a phone's
 // Details sheet still leads with the default ones. SLA, then Connections,
-// come first unless a script's panelSectionOrder moves them.
-const savedPanelSections = computed(() =>
+// come first unless a script's panelSectionOrder moves them. Those this
+// record does not show stay with `isShown: false`, as the Customize page lists them.
+const allPanelSections = computed(() =>
   orderByName(
     mergePanelSections(
       [
-        ...slaSections.value,
-        ...(hasConnectionsSection.value ? [connectionsSection.value] : []),
+        ...(hasSla.value
+          ? [
+              {
+                ...slaSection.value,
+                isShown: Boolean(document.doc?.sla_status),
+              },
+            ]
+          : []),
+        { ...connectionsSection.value, isShown: hasConnectionsSection.value },
         ...(sections.data || []).filter((section) => !section.is_default),
       ],
       document.panelSections,
-      { linkedListComponent: LinkedListPanel, docname: name },
-    ).map(toLinkedListPanel),
+      { linkedListComponent: LinkedListPanel, docname: name, withHidden: true },
+    ),
     document.panelSectionOrder,
   ),
+)
+const savedPanelSections = computed(() =>
+  allPanelSections.value
+    .filter((section) => section.isShown !== false)
+    .map(toLinkedListPanel),
 )
 
 // ConnectionsSection draws its own header, as a linkedList section does
@@ -841,7 +921,7 @@ const canDelete = computed(
 const canDuplicate = computed(() =>
   Boolean(permissions.data?.permissions?.create),
 )
-const { isManager } = usersStore()
+const { isAdmin, isManager } = usersStore()
 const showDataFieldsModal = ref(false)
 const showSidePanelModal = ref(false)
 
@@ -879,6 +959,13 @@ const moreActions = computed(() =>
         },
       ],
     },
+    // a System Manager arranges the page for the whole site, on a computer
+    isAdmin() &&
+      !isPhone.value && {
+        label: __('Customize page'),
+        icon: 'lucide-panels-top-left',
+        onClick: customize.open,
+      },
     {
       label: __('Open in Desk'),
       icon: 'lucide-external-link',
@@ -892,6 +979,24 @@ const moreActions = computed(() =>
     },
   ].filter(Boolean),
 )
+
+// the Customize page's edit mode: the full tab and side panel lists, before
+// the site hides any, are what it arranges
+const customize = useCustomizePage({
+  doctype,
+  document,
+  label: getDoctypeNoun(doctype),
+  getItems: () => ({
+    tabs: getTabItems(allTabs.value, {
+      builtinNames: getPageSchema(doctype).getBuiltinNames('tabs'),
+      scriptNames: (document.tabs || []).map((tab) => tab.name),
+    }),
+    panelSections: getSectionItems(allPanelSections.value, {
+      noun: getDoctypeNoun(doctype).toLowerCase(),
+    }),
+  }),
+})
+const isCustomizing = computed(() => customize.state.isOpen)
 
 // the Details tab reads its layout from this shared, cached resource
 function onDetailsLayoutSaved() {
@@ -1020,6 +1125,7 @@ const { save } = useRecordSave(document, {
   isActive: () =>
     !isPhone.value &&
     state.value === 'loaded' &&
+    !isCustomizing.value &&
     !isDocumentDeleted(doctype, name),
   getTitle: () => title.value,
 })

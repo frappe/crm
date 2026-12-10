@@ -87,32 +87,40 @@ export function toLinkedListTab(tab, component, docname) {
  * `phone: 'glance'`: then it is a row under the record's card, drawn by its
  * `glance` component (with the same props; a button in it stops the click),
  * and a tap opens `component` in a sheet headed `title` (else `label`).
+ *
+ * `withHidden` keeps a section a script hides, with `isShown: false`, as the
+ * Customize page lists them.
  */
 export function mergePanelSections(
   sections = [],
   panelSections = [],
-  { linkedListComponent = null, docname = '' } = {},
+  { linkedListComponent = null, docname = '', withHidden = false } = {},
 ) {
   let merged = [...sections]
+  const put = (section) => {
+    const index = merged.findIndex((s) => s.name === section.name)
+    if (index === -1) merged.push(section)
+    else merged[index] = section
+  }
   for (const item of panelSections) {
     if (!item?.name) {
       console.warn('CRM Script: a panel section needs a name')
       continue
     }
+    const section = toPanelSection(item, linkedListComponent, docname)
     if (!isPanelSectionOn([item], item.name)) {
-      merged = merged.filter((s) => s.name !== item.name)
+      const base = section || merged.find((s) => s.name === item.name)
+      if (withHidden && base) put({ ...base, isShown: false })
+      else merged = merged.filter((s) => s.name !== item.name)
       continue
     }
-    const section = toPanelSection(item, linkedListComponent, docname)
     if (!section) {
       console.warn(
         'CRM Script: a panel section needs a component or a linkedList',
       )
       continue
     }
-    const index = merged.findIndex((s) => s.name === item.name)
-    if (index === -1) merged.push(section)
-    else merged[index] = section
+    put(section)
   }
   return merged
 }

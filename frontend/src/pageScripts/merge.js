@@ -37,11 +37,22 @@ const mergers = new WeakMap()
  * (`create`, `timelineRows`, `body`) is the last page script's, until a class script sets
  * its own.
  */
-export function addStoreLayer(context, stores, view = 'Form') {
+export function addStoreLayer(context, stores, view = 'Form', name = null) {
   const raw = toRaw(context)
   if (!mergers.has(raw))
     mergers.set(raw, new StoreMerger(context, VIEW_STORES[view]))
-  mergers.get(raw).add(stores)
+  mergers.get(raw).add(stores, name)
+}
+
+/**
+ * Put `stores` in place of the layer of the page script `name`, or last when
+ * the page has none of that name, as a script saved while the page is open.
+ * Returns the layer it replaced.
+ */
+export function replaceStoreLayer(context, name, stores, view = 'Form') {
+  const merger = mergers.get(toRaw(context))
+  if (!merger) return addStoreLayer(context, stores, view, name)
+  return merger.replace(name, stores)
 }
 
 class StoreMerger {
@@ -49,14 +60,24 @@ class StoreMerger {
     this.context = context
     this.storeNames = storeNames
     this.layers = shallowReactive([])
+    this.names = []
     this.lastNames = {}
     this.lastFields = {}
     this.lastValues = {}
     effectScope(true).run(() => watchEffect(() => this.merge()))
   }
 
-  add(stores) {
+  add(stores, name) {
     this.layers.push(stores)
+    this.names.push(name)
+  }
+
+  replace(name, stores) {
+    const index = this.names.indexOf(name)
+    if (index === -1) return this.add(stores, name)
+    const replaced = this.layers[index]
+    this.layers[index] = stores
+    return replaced
   }
 
   merge() {

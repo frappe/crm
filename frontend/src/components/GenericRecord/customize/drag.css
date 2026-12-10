@@ -1,0 +1,10 @@
+/* the slot of the item that drags stays empty while the others slide */
+.customize-drag-slot {
+  @apply opacity-0;
+}
+
+/* the dragged item floats under the pointer */
+.customize-drag-item {
+  @apply cursor-grabbing rounded-6 bg-surface-elevation-2 shadow-xl;
+  opacity: 1 !important;
+}

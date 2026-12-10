@@ -13,6 +13,7 @@ from frappe.tests.utils import whitelist_for_tests
 
 from crm.page_scripts.check import MAX_SCRIPT_LENGTH, ScriptCheck
 from crm.page_scripts.checker import CHECKER_PATH, CHECKER_TIMEOUT, run_checker
+from crm.page_scripts.names import get_record_file_path
 from crm.page_scripts.schema import load_schema
 from crm.page_scripts.source import is_page_script
 
@@ -239,6 +240,20 @@ class TestTabNames(IntegrationTestCase):
 	def test_details_is_a_desktop_tab_on_the_generic_page(self):
 		script = "export default { onOpen(page) { page.tabs.activate('details') } }"
 		self.assertEqual(check(script, "CRM Organization").problems, [])
+
+
+class TestAppItems(IntegrationTestCase):
+	def test_a_site_script_may_hide_and_order_what_the_app_adds(self):
+		script = """export default {
+  order: { tabs: ['quotations', 'activity'], panelSections: ['contacts_section', 'sla'] },
+  tabs: { quotations: { hidden: true }, whatsapp: { hidden: true } },
+  panelSections: { next_step: { hidden: true }, connections: { hidden: true } },
+}"""
+		self.assertEqual(check(script).problems, [])
+
+	def test_a_doctype_name_never_reaches_outside_the_doctypes_folder(self):
+		self.assertIsNone(get_record_file_path("../../../etc/passwd"))
+		self.assertTrue(get_record_file_path("CRM Deal").endswith("/crm_deal/record.js"))
 
 
 class TestPromiseInValue(IntegrationTestCase):

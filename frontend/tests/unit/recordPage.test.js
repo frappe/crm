@@ -113,6 +113,15 @@ describe('getRecordTabs', () => {
     ])
   })
 
+  it('keeps the tabs it leaves out with withHidden, not shown', () => {
+    const tabs = getRecordTabs({ meta: vendor, withHidden: true })
+    const comments = tabs.find((tab) => tab.value === 'comments')
+    expect(comments.condition).toBe(false)
+    expect(names(tabs)).toEqual(
+      expect.arrayContaining(['details', 'activity', 'attachments', 'emails']),
+    )
+  })
+
   it('adds Emails for a doctype that takes email', () => {
     const meta = {
       fields: [{ fieldname: 'email', fieldtype: 'Data', options: 'Email' }],

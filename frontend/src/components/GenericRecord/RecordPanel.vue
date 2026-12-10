@@ -2,6 +2,7 @@
      640, and collapsed to a 48px strip of quick-action icons by a click on its edge. -->
 <template>
   <Resizer
+    ref="resizer"
     side="right"
     :defaultWidth="380"
     :minWidth="320"
@@ -19,7 +20,12 @@
         />
       </div>
       <div v-else class="flex h-full min-h-0 flex-col overflow-hidden">
-        <div class="border-b">
+        <!-- while the page is customized, the card and people rows are faded and inert -->
+        <div
+          class="border-b"
+          :class="isCustomizing && 'opacity-40'"
+          :inert="isCustomizing || undefined"
+        >
           <RecordSummary
             :meta="meta"
             :doc="document.doc"
@@ -33,7 +39,11 @@
           />
         </div>
         <!-- an SLA that leads the sections joins the people rows -->
-        <div class="flex flex-col gap-2 border-b px-4 py-3">
+        <div
+          class="flex flex-col gap-2 border-b px-4 py-3"
+          :class="isCustomizing && 'opacity-40'"
+          :inert="isCustomizing || undefined"
+        >
           <RecordPeople
             :doctype="doctype"
             :name="name"
@@ -43,14 +53,15 @@
           />
           <component
             :is="leadSla.component"
-            v-if="leadSla"
+            v-if="leadSla && !isCustomizing"
             v-bind="getScriptProps(leadSla, 'section')"
           />
         </div>
         <!-- the sections, Connections among them, in one scroll so their headers stick -->
         <ScrollArea class="min-h-0 flex-1">
+          <slot v-if="isCustomizing" name="customize" />
           <SidePanelLayout
-            v-if="sections"
+            v-else-if="sections"
             :sections="restSections"
             :doctype="doctype"
             :docname="name"
@@ -80,7 +91,7 @@ import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import { useDocument } from '@/data/document'
 import { splitLeadSla } from '@/utils/pageExtensions'
 import { ScrollArea } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -96,11 +107,22 @@ const props = defineProps({
   sections: { type: Array, default: null },
   /** The props a script's panel section or quick action component gets. */
   getScriptProps: { type: Function, required: true },
+  /** While the page is customized, the `customize` slot takes the sections' place. */
+  isCustomizing: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['run', 'setImage', 'reloadSections', 'peopleChanged'])
 
 const { document } = useDocument(props.doctype, props.name)
+
+// the sections to customize need the panel open
+const resizer = useTemplateRef('resizer')
+watch(
+  () => props.isCustomizing,
+  (isCustomizing) => {
+    if (isCustomizing && resizer.value?.collapsed) resizer.value.toggle()
+  },
+)
 
 const split = computed(() =>
   splitLeadSla(props.sections, document.fieldPropertyOverrides),
