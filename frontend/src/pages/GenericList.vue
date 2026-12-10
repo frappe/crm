@@ -188,6 +188,7 @@
         :saveBarOpen="isSaveBarOpen"
         :canCreate="!!permissions.create"
         :likeFiltered="hasLikedFilter(view.userFilters.value, user)"
+        :columnMenu="columnMenu"
         @toggleLikeFilter="view.filterBy('_liked_by', getLikedFilter(user))"
         @loadMore="view.loadMore"
         @pageSize="view.setPageSize"
@@ -291,6 +292,7 @@ import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { genericListCommands } from '@/components/CommandPalette/genericListCommands'
 import { useFlatFilterOptions } from '@/components/CommandPalette/listCommands'
 import { useGenericListView } from '@/composables/genericListView'
+import { useListColumnMenu } from '@/composables/listColumnMenu'
 import { useListSwitches } from '@/composables/listSwitches'
 import { usePageFilter } from '@/composables/pageFilter'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
@@ -618,6 +620,14 @@ function openInDesk() {
 }
 
 const controls = ref(null)
+// the header's right-click menu edits the view's columns, filters and Group by
+const columnMenu = useListColumnMenu({
+  view,
+  viewType,
+  fields,
+  router,
+  openFilter: (fieldname) => controls.value?.openFilter(fieldname),
+})
 // the palette reads and sets the filters as the toolbar does
 const paletteFilters = {
   getQuick: () => controls.value?.quickFilterFields || [],

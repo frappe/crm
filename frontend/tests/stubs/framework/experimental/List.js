@@ -9,3 +9,11 @@ export const ListBulkBar = stub('ListBulkBar')
 export const columnTracks = () => []
 export const directionFor = () => null
 export const nextSort = (sort) => sort
+// frappe#49238's header menu
+export const headerMenuGroups = () => []
+export const ListColumnPicker = stub('ListColumnPicker')
+export const ListColumnDragLayer = stub('ListColumnDragLayer')
+export const useColumnDrag = () => ({
+  drag: { value: null },
+  startDrag: () => {},
+})

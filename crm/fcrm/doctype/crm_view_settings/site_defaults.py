@@ -1,6 +1,8 @@
 import json
 
 import frappe
+from frappe import _
+from frappe.model import default_fields, optional_fields
 
 
 def column(key, label, type, **extra):
@@ -105,5 +107,50 @@ def create_site_default_views():
 
 
 def has_site_default_view(doctype):
-	filters = {"dt": doctype, "type": "list", "is_standard": 1, "user": ["is", "not set"]}
-	return bool(frappe.get_all("CRM View Settings", filters=filters, limit=1))
+	return bool(get_site_default_view(doctype))
+
+
+def get_site_default_view(doctype, view_type="list"):
+	filters = {"dt": doctype, "type": view_type, "is_standard": 1, "user": ["is", "not set"]}
+	views = frappe.get_all(
+		"CRM View Settings", filters=filters, order_by="creation asc", limit=1, pluck="name"
+	)
+	return views[0] if views else None
+
+
+# what a site default keeps of a column: which field, its label and width, and how it draws
+SITE_DEFAULT_COLUMN_KEYS = ("key", "label", "type", "options", "width")
+
+
+def save_site_default_columns(doctype, view_type, columns):
+	"""Set the columns, their order and widths of a view type's site-default row; create it if missing."""
+	columns = [get_site_default_column(doctype, column) for column in columns]
+	rows = list(dict.fromkeys(["name", *(column["key"] for column in columns)]))
+	name = get_site_default_view(doctype, view_type)
+	doc = frappe.get_doc("CRM View Settings", name) if name else new_site_default_view(doctype, view_type)
+	doc.columns = json.dumps(columns)
+	doc.rows = json.dumps(rows)
+	doc.save(ignore_permissions=True)
+	return doc
+
+
+def new_site_default_view(doctype, view_type):
+	label = "Group By" if view_type == "group_by" else "List"
+	return frappe.get_doc(
+		{"doctype": "CRM View Settings", "label": label, "type": view_type, "dt": doctype, "is_standard": 1}
+	)
+
+
+def get_site_default_column(doctype, column):
+	"""The column's stored keys; its key must name a field of `doctype`, and each value is text."""
+	key = column.get("key")
+	if not isinstance(key, str) or not is_column_field(doctype, key):
+		frappe.throw(_("{0} is not a field of {1}").format(key, doctype))
+	for name in SITE_DEFAULT_COLUMN_KEYS:
+		if column.get(name) is not None and not isinstance(column[name], str):
+			frappe.throw(_("The column {0} has a {1} that is not text").format(key, name))
+	return {name: column[name] for name in SITE_DEFAULT_COLUMN_KEYS if column.get(name)}
+
+
+def is_column_field(doctype, key):
+	return key in default_fields or key in optional_fields or frappe.get_meta(doctype).has_field(key)

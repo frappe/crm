@@ -1,4 +1,5 @@
 import { syncFiltersWithRoute } from '@/composables/genericListRoute'
+import { takeGroupByRequest } from '@/composables/groupByRequest'
 import { isPhone } from '@/composables/phone'
 import { trackCachedList } from '@/data/listCache'
 import { sessionStore } from '@/stores/session'
@@ -282,6 +283,18 @@ export function useGenericListView({
     sort.value = state.orderBy ? getSort(state.orderBy) : []
     for (const key of SETTING_KEYS) settings[key] = state[key] ?? null
     baseline.value = null
+    takeGroupBy()
+  }
+
+  // the list view's header menu opened this standard Group by view for a field:
+  // it groups by it at once, and saves it once the view has loaded
+  let groupByToSave = false
+  function takeGroupBy() {
+    if (viewType !== 'group_by' || viewName) return
+    const fieldname = takeGroupByRequest(doctype)
+    if (!fieldname) return
+    settings.groupByField = fieldname
+    groupByToSave = true
   }
 
   /** A standard view's URL filters, else the view's saved ones. */
@@ -298,7 +311,13 @@ export function useGenericListView({
     if (fillFromResponse(getResponseState(response))) {
       loadedKey = requestKey.value
     }
-    if (!baseline.value) baseline.value = getViewKey()
+    if (!baseline.value) {
+      baseline.value = getViewKey()
+      if (groupByToSave) {
+        groupByToSave = false
+        standardSave = standardSave.then(saveStandardView)
+      }
+    }
     if (isKanban) {
       const columns = settings.kanbanColumns || []
       kanban.value = { data: getKanbanData(response, columns) }

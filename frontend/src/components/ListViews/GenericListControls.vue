@@ -22,7 +22,9 @@
       <Dropdown v-if="isSplit" :options="splitOptions">
         <Button :label="splitLabel" iconRight="lucide-chevron-down" />
       </Dropdown>
-      <Filter v-model="conditions" :doctype="doctype" currentUserOption />
+      <div ref="filterControl" class="contents">
+        <Filter v-model="conditions" :doctype="doctype" currentUserOption />
+      </div>
       <!-- Sort and Columns live in More. Their popovers open from an
            invisible copy of each control, placed beside the picked menu row
            (or under More, from the palette) just before it opens. -->
@@ -64,6 +66,9 @@
 <script setup>
 import KanbanSettings from '@/components/Kanban/KanbanSettings.vue'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
+import { SYNTHETIC_COLUMNS } from '@/utils/columnMenu'
+import { createDialog } from '@/utils/dialogs'
+import { getDoctypeLabel } from '@/utils/doctypeRoutes'
 import { getSplitFields } from '@/utils/genericList'
 import { usersStore } from '@/stores/users'
 import { getBreakdownOption } from '@/utils/groupSummary'
@@ -74,7 +79,12 @@ import {
   getSettingsColumns,
 } from '@/utils/genericListView'
 import { ColumnSettings } from '@framework/ui/components/ColumnSettings'
-import { Filter } from '@framework/ui/components/Filter'
+import {
+  Filter,
+  getDefaultOperator,
+  getDefaultValue,
+  getFilterableFields,
+} from '@framework/ui/components/Filter'
 import { QuickFilter } from '@framework/ui/components/QuickFilter'
 import { SortBy } from '@framework/ui/components/SortBy'
 import { Dropdown, call, createResource, toast } from 'frappe-ui'
@@ -108,12 +118,10 @@ const hasColumns = !['kanban', 'cards'].includes(props.viewType)
 const { setSettings: setKanbanSettings } = useGenericKanbanActions(props.view)
 
 // columns CRM draws itself, offered beside the meta fields
-const syntheticColumns = [
-  { key: '_liked_by', label: __('Like') },
-  { key: '_assign', label: __('Assigned To') },
-  { key: '_user_tags', label: __('Tags') },
-  { key: '_comments', label: __('Comments') },
-]
+const syntheticColumns = SYNTHETIC_COLUMNS.map((column) => ({
+  ...column,
+  label: __(column.label),
+}))
 
 const columns = computed({
   get: () => getSettingsColumns(settings.columns || []),
@@ -230,17 +238,63 @@ const viewOptions = computed(() =>
   ].filter(Boolean),
 )
 
-const customizeOptions = computed(() =>
-  isManager()
-    ? [
-        {
-          label: __('Customize Quick Filter'),
-          icon: 'lucide-sliders-horizontal',
-          onClick: () => (customizing.value = true),
+const customizeOptions = computed(() => {
+  if (!isManager()) return []
+  const options = [
+    {
+      label: __('Customize Quick Filter'),
+      icon: 'lucide-sliders-horizontal',
+      onClick: () => (customizing.value = true),
+    },
+  ]
+  if (hasColumns) {
+    options.push({
+      label: __('Save as default for everyone'),
+      icon: 'lucide-users',
+      onClick: confirmSaveAsDefault,
+    })
+  }
+  return options
+})
+
+function confirmSaveAsDefault() {
+  const count = (settings.columns || []).length
+  createDialog({
+    title: __('Save as default for everyone?'),
+    message: __(
+      'New users, and users who have not changed the {0} {1}, will see these {2} columns in this order and width. Filters and sort are not saved.',
+      [getDoctypeLabel(doctype), viewNoun(), count],
+    ),
+    size: 'sm',
+    actions: [
+      {
+        label: __('Save'),
+        variant: 'solid',
+        onClick: ({ close }) => {
+          close()
+          saveAsDefault()
         },
-      ]
-    : [],
-)
+      },
+    ],
+  })
+}
+
+function viewNoun() {
+  return props.viewType === 'group_by' ? __('Group By view') : __('list')
+}
+
+async function saveAsDefault() {
+  try {
+    await call('crm.api.list_view.set_default_columns', {
+      doctype,
+      view_type: props.viewType,
+      columns: settings.columns || [],
+    })
+    toast.success(__('Saved as the default for everyone'))
+  } catch (error) {
+    toast.error(error.messages?.[0] || __('Could not save the default'))
+  }
+}
 
 const dataOptions = computed(() => {
   const options = []
@@ -267,6 +321,7 @@ const dataOptions = computed(() => {
 })
 
 const kanbanSettingsControl = useTemplateRef('kanbanSettingsControl')
+const filterControl = useTemplateRef('filterControl')
 const columnSettings = useTemplateRef('columnSettings')
 const sortControl = useTemplateRef('sortControl')
 const hiddenControls = useTemplateRef('hiddenControls')
@@ -311,9 +366,55 @@ function clickControl(name) {
   hiddenControls.value?.querySelector('button[aria-label="Columns"]')?.click()
 }
 
+/** Open Filter with a new row for `fieldname`, its value focused; Filter alone for a field it cannot filter. */
+async function openFilter(fieldname) {
+  const field = getFilterableFields(props.fields, doctype).find(
+    (f) => f.fieldname === fieldname,
+  )
+  if (field) conditions.value = [...conditions.value, getCondition(field)]
+  await nextTick()
+  filterControl.value?.querySelector('button')?.click()
+  if (field) focusNewFilterValue()
+}
+
+// as Filter's own Add filter makes it
+function getCondition(field) {
+  return {
+    field,
+    fieldname: field.fieldname,
+    operator: getDefaultOperator(field.fieldtype),
+    value: getDefaultValue(field),
+  }
+}
+
+// the popover focuses its first field as it opens; the new row's value takes it after
+async function focusNewFilterValue() {
+  const rows = await waitFor(() =>
+    document.querySelector(
+      '[role="dialog"] .grid:has(button[aria-label="Remove filter"])',
+    ),
+  )
+  // each row is five cells: Where, field, operator, value, ×
+  const value = rows?.children[rows.children.length - 2]
+  requestAnimationFrame(() =>
+    value?.querySelector('input, textarea, button, [tabindex="0"]')?.focus(),
+  )
+}
+
+// an element that shows within a few frames, or null
+async function waitFor(find, frames = 10) {
+  for (let frame = 0; frame < frames; frame++) {
+    const found = find()
+    if (found) return found
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
+  return null
+}
+
 // the page's palette offers what the toolbar does; it lists Sort and Columns itself
 defineExpose({
   openControl,
+  openFilter,
   quickFilterFields,
   moreOptions: computed(() =>
     moreOptions.value

@@ -17,6 +17,7 @@ from crm.api.list_permissions import get_list_permissions
 from crm.api.list_query import KanbanQuery, ListQuery, add_child_filter, prepare_filters
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
+from crm.fcrm.doctype.crm_view_settings.site_defaults import save_site_default_columns
 
 LEAN_COLUMN_KEYS = ("key", "label", "type", "width")
 # the List view's largest page size; a longer window loads as several pages
@@ -347,6 +348,22 @@ def set_quick_filters(doctype: str, fieldnames: list[str]) -> None:
 		if fieldname not in old_fieldnames:
 			set_in_standard_filter(doctype, fieldname, 1)
 	frappe.clear_cache(doctype=doctype)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_default_columns(
+	doctype: str, columns: list[dict], view_type: Literal["list", "group_by"] = "list"
+) -> dict:
+	"""Set a list's columns, order and widths for everyone who has not changed it.
+
+	doctype: the DocType.
+	columns: the columns in order, each {"key", "label", "width"?}; "type" and "options" are kept too.
+	view_type: "list" or "group_by"; a view type with no default of its own uses the list's.
+	"""
+	frappe.only_for(("System Manager", "Sales Manager"))
+	check_doctype_opens(doctype)
+	view = save_site_default_columns(doctype, view_type, columns)
+	return {"name": view.name, "columns": frappe.parse_json(view.columns)}
 
 
 @frappe.whitelist(methods=["GET"])
