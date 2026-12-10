@@ -22,6 +22,7 @@ RETURN_TO = f"{GATEWAY}/connect/return?flow=abc"
 class TestConnector(IntegrationTestCase):
 	def setUp(self):
 		self.enterContext(patch.dict(frappe.conf, {"mcp_gateway_url": GATEWAY}))
+		self.enterContext(patch("crm.www.crm.will_see_guided_setup", return_value=False))
 		set_request(method="GET", path="/", base_url="https://acme.example.test")
 
 	def tearDown(self):
