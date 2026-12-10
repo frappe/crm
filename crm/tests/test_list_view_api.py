@@ -10,6 +10,7 @@ from crm.api import doc, list_view
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.views import get_views
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
+from crm.fcrm.doctype.crm_view_settings.site_defaults import SITE_DEFAULT_COLUMNS, create_site_default_views
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_record_api import AgentApiRules
 from crm.tests.test_search_sqlite import SALES_USER
@@ -169,6 +170,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		frappe.db.delete("CRM View Settings", {"is_standard": 1, "user": "Administrator"})
+		create_site_default_views()
 		create_test_deal(organization="List View API Org")
 
 	def test_list_view_matches_get_data(self):
@@ -176,7 +178,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 			old = get_data(doctype, "list")
 			new = list_view.get_list_view(doctype, filters={}, order_by="modified desc")
 
-			default_keys = [c["key"] for c in get_controller(doctype).default_list_data()["columns"]]
+			default_keys = [c["key"] for c in SITE_DEFAULT_COLUMNS[doctype]]
 			self.assertEqual([c["key"] for c in old["columns"]], default_keys, doctype)
 			self.assertEqual(new["columns"], [lean(c) for c in old["columns"]], doctype)
 			self.assertEqual(new["records"], old["data"], doctype)
@@ -202,7 +204,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 			self.assertEqual([c["name"] for c in new["columns"]], [c["column"]["name"] for c in old["data"]])
 			self.assertEqual([c["records"] for c in new["columns"]], [c["data"] for c in old["data"]])
 
-	def test_standard_view_row_comes_before_the_controller(self):
+	def test_standard_view_row_comes_before_the_site_default(self):
 		frappe.get_doc(
 			doctype="CRM View Settings",
 			label="My deals",
@@ -265,7 +267,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 	def test_list_view_adds_extra_fields_to_the_defaults(self):
 		result = list_view.get_list_view("CRM Deal", fields=["probability"])
 
-		default_keys = [c["key"] for c in get_controller("CRM Deal").default_list_data()["columns"]]
+		default_keys = [c["key"] for c in SITE_DEFAULT_COLUMNS["CRM Deal"]]
 		self.assertEqual([c["key"] for c in result["columns"]], default_keys)
 		self.assertIn("probability", result["records"][0])
 		self.assertIn("organization", result["records"][0])
@@ -322,7 +324,6 @@ class TestCardsView(IntegrationTestCase):
 	def test_cards_have_their_fields_and_no_columns(self):
 		result = self.get_cards()
 		self.assertNotIn("columns", result)
-		self.assertNotIn("default_column_widths", result)
 		self.assertEqual(result["view"]["type"], "cards")
 		self.assertEqual(result["total"], 3)
 		for record in result["records"]:

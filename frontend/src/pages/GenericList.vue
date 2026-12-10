@@ -172,7 +172,7 @@
         v-model:sort="view.sort.value"
         :doctype="doctype"
         :list="view.listModel"
-        :columns="listColumns"
+        :columns="view.settings.columns || []"
         :rows="viewType === 'group_by' ? [] : records"
         :groups="groups"
         :loading="view.loading.value || (!isLoaded && !view.error.value)"
@@ -317,7 +317,6 @@ import {
 import { getCardFields, getCardLayout } from '@/utils/cards'
 import {
   getAllowedViews,
-  getColumnsWithDefaultWidths,
   getEmptyState,
   getGroupedRows,
   getSplitFields,
@@ -437,12 +436,6 @@ usePageMeta(() => ({
 const response = computed(() => view.data.value || {})
 const records = computed(() => response.value.records || [])
 const permissions = computed(() => response.value.permissions || {})
-const listColumns = computed(() =>
-  getColumnsWithDefaultWidths(
-    view.settings.columns || [],
-    response.value.default_column_widths,
-  ),
-)
 const isLoaded = computed(() => !!view.data.value)
 // the view loads only after the meta, so a failed meta load shows here
 const metaError = computed(() => meta?.meta.error)
@@ -532,10 +525,9 @@ function resizeColumn({ fieldname, width }) {
   )
 }
 
-// a reset brings back the doctype's default width, or none (the free width) without one
+// a reset drops the width, so the column shares the list's width again
 function resetColumn({ fieldname }) {
-  const width = response.value.default_column_widths?.[fieldname]
-  resizeColumn({ fieldname, width })
+  resizeColumn({ fieldname, width: undefined })
 }
 
 function likeDoc({ name, liked }) {

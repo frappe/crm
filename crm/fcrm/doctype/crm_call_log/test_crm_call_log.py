@@ -158,47 +158,6 @@ class TestCRMCallLog(IntegrationTestCase):
 		# Should only have one link
 		self.assertEqual(len(call.links), 1)
 
-	def test_default_list_data_returns_actual_logs(self):
-		"""Test default_list_data returns actual call log data"""
-		from crm.fcrm.doctype.crm_call_log.crm_call_log import CRMCallLog
-
-		# Create test call logs with valid users
-		create_test_call_log(
-			type="Incoming",
-			caller=None,
-			receiver="Administrator",
-			status="Completed",
-		)
-		create_test_call_log(
-			type="Outgoing",
-			caller="Administrator",
-			receiver=None,
-			status="Failed",
-		)
-
-		data = CRMCallLog.default_list_data()
-
-		# Verify structure
-		self.assertIn("columns", data)
-		self.assertIn("rows", data)
-		self.assertIsInstance(data["columns"], list)
-		self.assertIsInstance(data["rows"], list)
-
-		# Verify columns contain required fields
-		self.assertTrue(len(data["columns"]) > 0)
-		column_keys = [col["key"] for col in data["columns"]]
-		self.assertIn("caller", column_keys)
-		self.assertIn("receiver", column_keys)
-		self.assertIn("type", column_keys)
-		self.assertIn("status", column_keys)
-
-		# Verify rows contain data fields
-		self.assertIn("name", data["rows"])
-		self.assertIn("caller", data["rows"])
-		self.assertIn("receiver", data["rows"])
-		self.assertIn("type", data["rows"])
-		self.assertIn("status", data["rows"])
-
 	def test_parse_call_log_incoming(self):
 		"""Test parse_call_log function with incoming call"""
 		# Create a user for testing

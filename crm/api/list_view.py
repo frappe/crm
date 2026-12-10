@@ -15,7 +15,6 @@ from crm.api.link_titles import get_link_titles
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.list_permissions import get_list_permissions
 from crm.api.list_query import KanbanQuery, ListQuery, add_child_filter, prepare_filters
-from crm.api.view_defaults import get_default_column_widths
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
 
@@ -38,15 +37,13 @@ def get_list_view(
 ) -> dict:
 	"""Return a page of records with their columns, total count and the view used.
 
-	Returns {records, columns, default_column_widths, total, total_capped, link_titles,
-	permissions, view}: default_column_widths maps each of the doctype's default columns that
-	has a width to it, such as {"status": "7rem"}, the width a column's reset brings back.
-	total is the number of matching records, at most count_limit when it is set, and
-	total_capped is True when the count stopped at count_limit and more records may match.
-	link_titles maps "<linked doctype>::<name>" to the title of each Link and Dynamic Link value
-	shown, and permissions maps create, write, delete, submit, cancel, export and import to
-	whether the user may. A cards view has no columns: its records have name and fields, and
-	the answer leaves out columns and default_column_widths.
+	Returns {records, columns, total, total_capped, link_titles, permissions, view}: total is
+	the number of matching records, at most count_limit when it is set, and total_capped is
+	True when the count stopped at count_limit and more records may match. link_titles maps
+	"<linked doctype>::<name>" to the title of each Link and Dynamic Link value shown, and
+	permissions maps create, write, delete, submit, cancel, export and import to whether the
+	user may. A cards view has no columns: its records have name and fields, and the answer
+	leaves out columns.
 
 	Arguments left out come from the saved view, then the user's standard view,
 	then the doctype's defaults. Send filters, columns or fields with POST.
@@ -91,10 +88,7 @@ def get_list_view(
 	columns = (
 		{}
 		if view_type == "cards"
-		else {
-			"columns": [{key: column.get(key) for key in LEAN_COLUMN_KEYS} for column in query.columns],
-			"default_column_widths": get_default_column_widths(doctype),
-		}
+		else {"columns": [{key: column.get(key) for key in LEAN_COLUMN_KEYS} for column in query.columns]}
 	)
 	return {
 		"records": query.records,

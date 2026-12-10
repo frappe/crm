@@ -9,6 +9,7 @@ from frappe.permissions import add_permission, update_permission_property
 
 from crm.domain_enrichment.install import seed_default_rules_and_mappings
 from crm.fcrm.doctype.crm_dashboard.crm_dashboard import create_default_manager_dashboard
+from crm.fcrm.doctype.crm_view_settings.site_defaults import create_site_default_views
 from crm.permissions.data_import import CRM_IMPORT_DOCTYPES
 
 
@@ -75,6 +76,7 @@ def after_install(force=False):
 	add_automation_flow_permissions()
 	seed_default_rules_and_mappings()
 	add_assignment_index()
+	create_site_default_views()
 	frappe.db.commit()  # persist seeded defaults, also run from restore_defaults  # nosemgrep
 
 

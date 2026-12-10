@@ -7,7 +7,7 @@ from crm.api.list_defaults import MetaListDefaults
 
 # ToDo's controller has none of the optional list hooks that CRM doctypes define
 DOCTYPE = "ToDo"
-LIST_HOOKS = ("default_list_data", "default_kanban_settings", "parse_list_data")
+LIST_HOOKS = ("default_kanban_settings", "parse_list_data")
 
 
 def todo_view(view_type, group_by_field=None, **kwargs):

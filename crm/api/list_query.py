@@ -5,10 +5,15 @@ from frappe.utils import make_filter_tuple
 
 from crm.api import list_hooks
 from crm.api.generic_pages import has_hand_built_page
-from crm.api.list_defaults import MODIFIED_COLUMN, NAME_COLUMN, MetaListDefaults
+from crm.api.list_defaults import MODIFIED_COLUMN, NAME_COLUMN, ListDefaults, MetaListDefaults
 from crm.utils import is_frappe_version
 
 LINK_COLUMN_LIMIT = 50
+# a cell that reads a second field of its row: the field it needs beside it
+CELL_FIELDS = {
+	"CRM Task": {"due_date": "all_day"},
+	"Data Import": {"import_file": "google_sheets_url"},
+}
 
 COUNT_NAME = (
 	{"COUNT": "name", "as": "total_count"}
@@ -20,9 +25,9 @@ COUNT_NAME = (
 class ListQuery:
 	"""One page of a doctype's list, group by or cards view, with the columns and fields it shows.
 
-	Columns come from the client, then the user's standard CRM View Settings row,
-	then the controller's default_list_data, then meta. A cards view has no columns:
-	its rows are the name and the extra fields.
+	Columns come from the client, then the user's standard CRM View Settings row, then
+	ListDefaults: the site-default row, then meta. A cards view has no columns: its rows
+	are the name and the extra fields.
 	"""
 
 	def __init__(self, doctype, filters, order_by, page_length=20, view_type="list", group_by_field=None):
@@ -32,8 +37,8 @@ class ListQuery:
 		self.page_length = page_length
 		self.view_type = view_type or "list"
 		self.group_by_field = group_by_field
-		self.controller = get_controller(doctype)
 		self.meta = frappe.get_meta(doctype)
+		self.defaults = ListDefaults(doctype, self.view_type)
 		self.is_default = True
 
 	def run(self, columns=None, rows=None, extra_fields=None):
@@ -83,11 +88,7 @@ class ListQuery:
 			self.is_default = False
 			return frappe.parse_json(settings.columns), frappe.parse_json(settings.rows)
 
-		if default_list_data := self.default_list_data:
-			return default_list_data.get("columns"), list(default_list_data.get("rows") or [])
-
-		defaults = MetaListDefaults(self.meta)
-		return defaults.columns, defaults.rows
+		return self.defaults.get_columns_and_rows()
 
 	@property
 	def standard_view_settings(self):
@@ -95,14 +96,9 @@ class ListQuery:
 		if frappe.db.exists("CRM View Settings", filters):
 			return frappe.get_doc("CRM View Settings", filters)
 
-	@property
-	def default_list_data(self):
-		if hasattr(self.controller, "default_list_data"):
-			return self.controller.default_list_data()
-
 	def get_visible_columns(self, columns, rows):
-		"""Drop hidden fields the controller did not choose, and fetch every column's field."""
-		default_keys = [column.get("key") for column in (self.default_list_data or {}).get("columns", [])]
+		"""Drop hidden fields the site-default row does not show, and fetch every column's field."""
+		default_keys = self.defaults.site_default_keys
 		visible = []
 		for column in columns:
 			key = column.get("key")
@@ -112,9 +108,6 @@ class ListQuery:
 
 			if key not in rows:
 				rows.append(key)
-			# a Dynamic Link's value is a name; its title needs the doctype beside it
-			if field and field.fieldtype == "Dynamic Link" and field.options not in rows:
-				rows.append(field.options)
 			column["label"] = _(column.get("label"))
 			if key == "_liked_by" and column.get("width") == "10rem":
 				column["width"] = "50px"
@@ -122,12 +115,13 @@ class ListQuery:
 		return visible
 
 	def add_extra_rows(self, extra_fields):
-		for field in [*extra_fields, self.group_by_field]:
+		# the image field draws the title's avatar, in a linked list too
+		for field in [*extra_fields, self.group_by_field, self.meta.image_field]:
 			if field and field not in self.rows:
 				self.rows.append(field)
 		if self.meta.track_seen and "_seen" not in self.rows:
 			self.rows.append("_seen")
-		add_task_all_day(self.doctype, self.rows)
+		add_cell_fields(self.meta, self.rows)
 		list_hooks.add_name_field(self.doctype, self.rows)
 
 
@@ -135,7 +129,7 @@ class KanbanQuery:
 	"""The columns of a doctype's kanban view, each with a page of records.
 
 	The title and card fields come from the client, then the controller's
-	default_kanban_settings, then meta.
+	default_kanban_settings, then meta. The rows come from the client, then ListDefaults.
 	"""
 
 	def __init__(self, doctype, filters, order_by, column_field=None):
@@ -161,7 +155,7 @@ class KanbanQuery:
 		for field in [self.title_field, *self.kanban_fields, *(extra_fields or [])]:
 			if field not in self.rows:
 				self.rows.append(field)
-		add_task_all_day(self.doctype, self.rows)
+		add_cell_fields(frappe.get_meta(self.doctype), self.rows)
 		list_hooks.add_name_field(self.doctype, self.rows)
 		self.columns = [self.get_column(kanban_column) for kanban_column in self.kanban_columns]
 		set_activity_counts(self.records, self.doctype)
@@ -195,9 +189,7 @@ class KanbanQuery:
 
 	@property
 	def default_rows(self):
-		if hasattr(self.controller, "default_list_data"):
-			return self.controller.default_list_data().get("rows")
-		return []
+		return ListDefaults(self.doctype, "kanban").get_columns_and_rows()[1]
 
 	@property
 	def default_kanban_fields(self):
@@ -411,9 +403,23 @@ def get_capped_count(doctype, filters, limit):
 	return len(list_hooks.get_list(doctype, filters=filters, fields=["name"], order_by=None, limit=limit + 1))
 
 
-def add_task_all_day(doctype, rows):
-	if doctype == "CRM Task" and "due_date" in rows and "all_day" not in rows:
-		rows.append("all_day")
+def add_cell_fields(meta, rows):
+	"""Add the other fields a row's cells read, whatever the columns: a Dynamic Link's doctype
+	field, a Currency field's currency field, and CELL_FIELDS."""
+	for key in list(rows):
+		for fieldname in get_cell_fields(meta, key):
+			if fieldname not in rows:
+				rows.append(fieldname)
+
+
+def get_cell_fields(meta, key):
+	field = meta.get_field(key)
+	fields = [CELL_FIELDS.get(meta.name, {}).get(key)]
+	if field and field.fieldtype == "Dynamic Link":
+		fields.append(field.options)
+	if field and field.fieldtype == "Currency" and field.options and meta.has_field(field.options):
+		fields.append(field.options)
+	return [fieldname for fieldname in fields if fieldname]
 
 
 def parse_list_data(data, doctype):

@@ -709,15 +709,23 @@ class TestRowReads(IntegrationTestCase):
 			[],
 		)
 
-	def test_default_fields_and_a_columns_own_field_are_loaded(self):
+	def test_default_fields_fetch_and_a_columns_own_field_are_loaded(self):
 		script = """export default {
+  fetch: ['status', 'organization', 'email', '_assign', 'currency'],
   rowActions: { a: { label: 'A', hidden: (page, { status, organization }) => status === 'Lost' || !organization, run: (page, row) => page.open('CRM Deal', row.name) } },
   columns: {
     website: { format: (value, row) => row.website || row.email, badge: (value, row) => row._assign ? 'blue' : 'gray' },
-    annual_revenue: { render: (h, { row, value }) => h('span', row.currency + value) },
+    annual_revenue: { render: (h, { row, value }) => h('span', row.currency + value + row.organization_logo) },
   },
 }"""
 		self.assertEqual(list_check(script).problems, [])
+
+	def test_the_site_default_columns_are_not_loaded_fields(self):
+		# an admin can change the site-default row, so its columns may not be on the row
+		script = "export default { rowTitle: (row) => row.status + row.sla_status }"
+		self.assertEqual(
+			codes(list_check(script)), [("not_fetched", "row.status"), ("not_fetched", "row.sla_status")]
+		)
 
 	def test_a_column_map_names_options_of_its_select_field(self):
 		script = """export default {
@@ -736,6 +744,7 @@ class TestRowReads(IntegrationTestCase):
 
 	def test_a_phone_column_hides_its_call_button_row_by_row(self):
 		script = """export default {
+  fetch: ['type'],
   columns: {
     to: { format: (value) => value, fieldActions: (value, row) => row.type === 'Outgoing' },
     from: { fieldActions: false },
