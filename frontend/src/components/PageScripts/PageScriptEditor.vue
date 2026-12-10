@@ -1,16 +1,11 @@
 <template>
   <!-- on this element, so it runs before the record page's own Cmd+S -->
   <div class="flex flex-col gap-4" @keydown="saveOnModS">
-    <div
+    <Alert
       v-if="isOldFormat"
-      class="rounded-lg bg-surface-amber-2 px-3 py-2 text-p-base text-ink-amber-7"
-    >
-      {{
-        __(
-          'This script uses the old format. It still runs, but it is not checked.',
-        )
-      }}
-    </div>
+      theme="amber"
+      :title="__('Old format: it still runs, but it is not checked.')"
+    />
     <div class="flex items-end gap-4">
       <TextInput
         v-model="name"
@@ -107,7 +102,7 @@ import {
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { EditorView } from '@codemirror/view'
 import { useDebounceFn } from '@vueuse/core'
-import { Button, Switch, TextInput, call, toast } from 'frappe-ui'
+import { Alert, Button, Switch, TextInput, call, toast } from 'frappe-ui'
 import {
   CodeEditor,
   CodeEditorContent,
@@ -220,10 +215,8 @@ const hasErrors = computed(() =>
 const status = computed(() => {
   if (props.builtIn)
     return { text: __('CRM runs this file before every script on the page.') }
-  if (isOldFormat.value) {
-    const text = __('Old format: this script is not checked.')
-    return { text: summary.value ? `${text} ${summary.value}` : text }
-  }
+  // the alert above says it is not checked
+  if (isOldFormat.value) return summary.value ? { text: summary.value } : null
   if (checking.value && checkedSource === null) return { text: __('Checking…') }
   if (hasErrors.value)
     return { text: getProblemNote(problems.value), error: true }
