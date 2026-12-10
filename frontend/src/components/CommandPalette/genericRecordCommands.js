@@ -235,9 +235,13 @@ function activityCommands(context) {
     .map((command) => ({ ...command, group: context.group }))
 }
 
-// the ⋯ menu's items, labels already translated; a submenu is a second step
+// the ⋯ menu's items, labels already translated, a section's items among
+// them; a submenu is a second step
 function menuCommands(context) {
-  return context.menuActions.map((action) => ({
+  const actions = context.menuActions.flatMap((action) =>
+    action.group ? action.options : [action],
+  )
+  return actions.map((action) => ({
     id: id(context, `menu-${action.label}`),
     title: action.label,
     translate: false,

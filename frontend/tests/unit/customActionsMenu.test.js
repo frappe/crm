@@ -55,4 +55,25 @@ describe('CustomActions ⋯ with the page menu', () => {
     const options = await menusFor({ actions: [], menuActions: pageItems })
     expect(labels(options)).toEqual([['Copy record URL', 'Delete']])
   })
+
+  it('keeps a labelled section of the page items in its place', async () => {
+    const customize = {
+      group: 'Customize',
+      options: [{ label: 'Arrange page', onClick: () => {} }],
+    }
+    const options = await menusFor({
+      actions: [],
+      menuActions: [pageItems[0], customize, pageItems[1]],
+    })
+    expect(labels(options)).toEqual([
+      ['Copy record URL'],
+      ['Arrange page'],
+      ['Delete'],
+    ])
+    expect(options.map((group) => Boolean(group.hideLabel))).toEqual([
+      true,
+      false,
+      true,
+    ])
+  })
 })

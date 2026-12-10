@@ -948,24 +948,10 @@ const { isAdmin, isManager } = usersStore()
 const showDataFieldsModal = ref(false)
 const showSidePanelModal = ref(false)
 
-const moreActions = computed(() =>
-  [
-    ...bodyButtons.value.menu,
-    {
-      label: __('Copy record URL'),
-      icon: 'lucide-link',
-      onClick: copyRecordUrl,
-    },
-    {
-      label: __('Copy record ID'),
-      icon: 'lucide-copy',
-      onClick: () => copyText(name, __('Record ID copied')),
-    },
-    canDuplicate.value && {
-      label: __('Duplicate'),
-      icon: 'lucide-copy-plus',
-      onClick: duplicate,
-    },
+// Arrange page and Edit fields share the ⋯ menu's Customize section; each
+// keeps its own permission, and the section goes when neither is allowed
+const customizeMenu = computed(() => {
+  const options = [
     // a System Manager arranges the page for the whole site, on a computer
     isAdmin() &&
       !isPhone.value && {
@@ -989,6 +975,29 @@ const moreActions = computed(() =>
         },
       ],
     },
+  ].filter(Boolean)
+  return options.length > 0 && { group: __('Customize'), options }
+})
+
+const moreActions = computed(() =>
+  [
+    ...bodyButtons.value.menu,
+    {
+      label: __('Copy record URL'),
+      icon: 'lucide-link',
+      onClick: copyRecordUrl,
+    },
+    {
+      label: __('Copy record ID'),
+      icon: 'lucide-copy',
+      onClick: () => copyText(name, __('Record ID copied')),
+    },
+    canDuplicate.value && {
+      label: __('Duplicate'),
+      icon: 'lucide-copy-plus',
+      onClick: duplicate,
+    },
+    customizeMenu.value,
     {
       label: __('Open in Desk'),
       icon: 'lucide-external-link',
