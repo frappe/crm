@@ -19,7 +19,7 @@
 						"generic": {
 							"builtin": ["email", "comment", "attach", "print", "copy_link"],
 							"builtinWhen": {
-								"email": "has email field",
+								"email": "has email field, and hidden: false",
 								"attach": "user may edit",
 								"print": "user may print"
 							},

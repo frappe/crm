@@ -240,12 +240,15 @@ function withoutIsShown(action) {
 }
 
 // a page script's `patch` item changes the built-in action of its key: hides
-// it, or sets its label or icon
+// or shows it, or sets its label or icon; a `defaultHidden` one, as Email,
+// shows only when a patch shows it
 function patchQuickAction(action, patches) {
   const patch = patches.find((item) => item.key === action.key)
-  if (!patch) return { ...action, isShown: true }
+  const isShown =
+    patch?.condition == null ? !action.defaultHidden : isConditionMet(patch)
+  if (!patch) return { ...action, isShown }
   const { label = action.label, icon = action.icon } = patch
-  return { ...action, label, icon, isShown: isConditionMet(patch) }
+  return { ...action, label, icon, isShown }
 }
 
 /** Run the script quick action of `key`; false when no script action has it. */

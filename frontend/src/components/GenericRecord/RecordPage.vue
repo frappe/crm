@@ -1093,6 +1093,7 @@ const allQuickActions = computed(() =>
   orderByName(
     addScriptQuickActions(
       getPanelQuickActions({
+        canEmail: hasEmail(meta.value),
         canAttach: !lockReason.value,
         canPrint: Boolean(permissions.data?.permissions?.print),
         canTask: hasTabAction('tasks'),

@@ -100,7 +100,7 @@ function toQuickAction(item, action, builtinKey) {
     return {
       key: builtinKey,
       patch: true,
-      condition: isShown(item),
+      condition: item.hidden === undefined ? undefined : isShown(item),
       label: item.label,
       icon: item.icon,
     }
