@@ -51,18 +51,13 @@
     v-if="canResetLayout"
     v-model:open="isResetAsked"
     :title="__('Reset to team layout?')"
-    :message="
-      __('Your own layout of the {0} page will be removed.', [
-        getDoctypeNoun(doctype),
-      ])
-    "
+    :message="__('Your own layout of this page will be removed.')"
     :confirmLabel="__('Reset to team layout')"
     @confirm="resetLayout"
   />
 </template>
 
 <script setup>
-import { getDoctypeNoun } from '@/utils/doctypeRoutes'
 import { getHeaderActionGroups } from '@/utils/pageExtensions'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'

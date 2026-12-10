@@ -2,13 +2,14 @@
   <LayoutHeader v-if="!isPhone">
     <template #left-header>
       <div v-if="isCustomizing" class="flex min-w-0 items-center gap-3">
-        <span class="truncate text-lg font-medium text-ink-gray-9">
-          {{
-            customize.canChooseScope()
-              ? __('Arrange {0} page', [getDoctypeNoun(doctype)])
-              : __('Arrange my {0} page', [getDoctypeNoun(doctype)])
-          }}
-        </span>
+        <ViewBreadcrumbs
+          :label="getDoctypeLabel(doctype)"
+          :route="getDoctypeRoute(doctype)"
+        >
+          <span class="truncate px-1 py-1 text-lg-medium text-ink-gray-9">
+            {{ __('Arrange page') }}
+          </span>
+        </ViewBreadcrumbs>
         <ArrangeScopeSwitch
           v-if="customize.canChooseScope()"
           :scope="customize.state.scope"
@@ -1096,7 +1097,6 @@ const moreActions = computed(() =>
 const customize = useCustomizePage({
   doctype,
   document,
-  label: getDoctypeNoun(doctype),
   canOpen: () => !isPhone.value,
   canChooseScope: () => isAdmin(),
   // the Connections card is dashed only once this record's connections are known
@@ -1113,9 +1113,7 @@ const customize = useCustomizePage({
         builtinNames: schema.getBuiltinNames('tabs'),
         scriptNames: (document.tabs || []).map((tab) => tab.name),
       }),
-      panelSections: getSectionItems(allPanelSections.value, {
-        noun: getDoctypeNoun(doctype).toLowerCase(),
-      }),
+      panelSections: getSectionItems(allPanelSections.value),
       quickActions: getQuickActionItems(allQuickActions.value, {
         builtinNames: schema.getBuiltinNames('quickActions'),
         getKey: (name) => schema.getBuiltinKey('quickActions', name),
@@ -1146,8 +1144,7 @@ function confirmResetOwnLayout() {
   dialog.confirm({
     title: __('Reset to team layout?'),
     message: __(
-      'Your own layout of the {0} page will be removed. The page will show the team layout.',
-      [getDoctypeNoun(doctype)],
+      'Your own layout of this page will be removed. The page will show the team layout.',
     ),
     confirmLabel: __('Reset'),
     onConfirm: customize.resetOwn,

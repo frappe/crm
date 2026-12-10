@@ -40,12 +40,12 @@ export function getTabItems(tabs, { builtinNames = [], scriptNames = [] }) {
  * has a chevron, so it can start collapsed; `opened: false` says it does now.
  * Any section can be kept at the top; `isSticky` says whether it is now.
  */
-export function getSectionItems(sections, { noun }) {
+export function getSectionItems(sections) {
   return sections.map((section) => ({
     name: section.name,
     label: getSectionLabel(section),
     isShown: section.isShown !== false,
-    reason: getSectionReason(section, noun),
+    reason: getSectionReason(section),
     canHide: true,
     canCollapse: Boolean(section.columns || section.linkedList),
     startsCollapsed: section.opened === false,
@@ -92,8 +92,8 @@ function getSectionLabel(section) {
   return __(label || section.name)
 }
 
-function getSectionReason(section, noun) {
-  if (section.name === 'sla') return __('Shows when the {0} has an SLA', [noun])
+function getSectionReason(section) {
+  if (section.name === 'sla') return __('Shows when this record has an SLA')
   if (section.name === 'connections') return __('Shows when records link here')
   return __('Not shown on this record')
 }

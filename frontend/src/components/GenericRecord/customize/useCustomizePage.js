@@ -40,7 +40,7 @@ const API = 'crm.api.scripts'
  * on top of the team's; in 'everyone' it shows the team's alone while the
  * mode is open. The source editor (acorn) loads only when edit mode opens.
  * `getItems()` gives `{ tabs, panelSections, quickActions }`, the page's
- * items (customize/pageItems.js); `label` names the page, such as "Deal".
+ * items (customize/pageItems.js).
  * The mode is in the URL as `?mode=arrange` (arrangeModeUrl.js): `canOpen()`
  * says whether this user may open it here, and `isReady()` whether the page
  * has what `getItems` reads. `requestOpen()`, the menu's, opens it once
@@ -50,7 +50,6 @@ export function useCustomizePage({
   doctype,
   document,
   getItems,
-  label,
   canOpen = () => true,
   canChooseScope = () => false,
   isReady = () => true,
@@ -75,7 +74,7 @@ export function useCustomizePage({
   )
   const isDirty = computed(() => changeCount.value > 0)
   const hasOwnLayout = computed(() => hasUserLayout(userLayout.data))
-  const notices = computed(() => getNotices(state, label))
+  const notices = computed(() => getNotices(state))
   const footnote = computed(() => getFootnote(state))
 
   async function open() {
@@ -197,7 +196,7 @@ export function useCustomizePage({
       const saved = await saveUserLayout(doctype, layout)
       close()
       showOwnLayout(true, saved)
-      toast.success(__('{0} page saved for you', [label]), {
+      toast.success(__('Page saved for you'), {
         duration: 8000,
         action: { label: __('Undo'), onClick: () => restoreOwn(previous) },
       })
@@ -216,7 +215,7 @@ export function useCustomizePage({
       await resetUserLayout(doctype)
       close()
       showOwnLayout(true, {})
-      toast.success(__('{0} page shows the team layout', [label]), {
+      toast.success(__('Page shows the team layout'), {
         duration: 8000,
         action: { label: __('Undo'), onClick: () => restoreOwn(previous) },
       })
@@ -231,7 +230,7 @@ export function useCustomizePage({
     try {
       const saved = await saveUserLayout(doctype, layout)
       showOwnLayout(true, saved)
-      toast.success(__('{0} page is back as it was', [label]))
+      toast.success(__('Page is back as it was'))
     } catch (error) {
       toast.error(getMessage(error, __('Could not undo the change')))
     }
@@ -277,7 +276,7 @@ export function useCustomizePage({
     await showScript(name, next)
     const message = hasOwnLayout.value
       ? __('Saved for everyone. You see your own layout.')
-      : __('{0} page saved for everyone', [label])
+      : __('Page saved for everyone')
     toast.success(message, {
       duration: 8000,
       action: {
@@ -293,7 +292,7 @@ export function useCustomizePage({
       const result = await saveScript(source)
       if (!result.saved) throw new Error(result.problems[0]?.message)
       await showScript(result.name, source)
-      toast.success(__('{0} page is back as it was', [label]))
+      toast.success(__('Page is back as it was'))
     } catch (error) {
       toast.error(getMessage(error, __('Could not undo the change')))
     }
@@ -317,16 +316,15 @@ export function useCustomizePage({
     return call(`${API}.save_script`, { doctype, view: 'Form', script })
   }
 
-  // asks before the changes are lost: "Your 3 changes to the Deal page will be lost."
+  // asks before the changes are lost: "Your 3 changes to this page will be lost."
   function confirmDiscard(onConfirm, onCancel = () => {}) {
     dialog.confirm({
       title: __('Discard changes?'),
       message:
         changeCount.value === 1
-          ? __('Your change to the {0} page will be lost.', [label])
-          : __('Your {0} changes to the {1} page will be lost.', [
+          ? __('Your change to this page will be lost.')
+          : __('Your {0} changes to this page will be lost.', [
               changeCount.value,
-              label,
             ]),
       confirmLabel: __('Discard'),
       cancelLabel: __('Keep editing'),
