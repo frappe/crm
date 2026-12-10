@@ -7,7 +7,13 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import set_request
 
-from crm.api.connector import CLIENT_ID, ensure_gateway_client, return_to_connector
+from crm.api.connector import (
+	CLIENT_ID,
+	continue_to_connector,
+	ensure_gateway_client,
+	has_pending_return,
+	return_to_connector,
+)
 
 GATEWAY = "https://gateway.example.test"
 RETURN_TO = f"{GATEWAY}/connect/return?flow=abc"
@@ -19,6 +25,7 @@ class TestConnector(IntegrationTestCase):
 		set_request(method="GET", path="/", base_url="https://acme.example.test")
 
 	def tearDown(self):
+		frappe.cache.delete_value(f"crm_connector_return:{frappe.session.user}")
 		frappe.local.response.pop("type", None)
 		frappe.local.response.pop("location", None)
 		frappe.db.rollback()
@@ -28,6 +35,23 @@ class TestConnector(IntegrationTestCase):
 
 		self.assertEqual(frappe.local.response["type"], "redirect")
 		self.assertEqual(frappe.local.response["location"], f"{RETURN_TO}&site=acme.example.test")
+
+	def test_a_site_in_guided_setup_returns_to_the_gateway_after_it(self):
+		with patch("crm.www.crm.will_see_guided_setup", return_value=True):
+			return_to_connector(RETURN_TO)
+
+		self.assertEqual(frappe.local.response["location"], "/crm/setup")
+		self.assertTrue(has_pending_return())
+
+		continue_to_connector()
+
+		self.assertEqual(frappe.local.response["location"], f"{RETURN_TO}&site=acme.example.test")
+		self.assertFalse(has_pending_return())
+
+	def test_continuing_without_a_pending_return_opens_the_crm(self):
+		continue_to_connector()
+
+		self.assertEqual(frappe.local.response["location"], "/crm")
 
 	def test_refuses_anything_but_the_gateway(self):
 		for url in ("https://evil.example.test/connect/return", "http://gateway.example.test/connect/return"):
