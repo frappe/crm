@@ -192,20 +192,23 @@
         >
           <template v-if="isCustomizing">
             <CustomizeTabBar :list="customize.state.tabs" />
-            <CustomizeNotices
-              :notices="customize.notices.value"
-              :footnote="customize.footnote.value"
-            />
-            <!-- no tab's content while the page is arranged -->
-            <p
-              class="flex flex-1 items-center justify-center px-5 text-center text-base text-ink-gray-5"
+            <CustomizeNotices :notices="customize.notices.value" />
+            <!-- no tab's content while the page is arranged: the hint, and the
+                 footnote under it as a quieter line -->
+            <div
+              class="flex flex-1 flex-col items-center justify-center gap-1 px-5 text-center text-ink-gray-5"
             >
-              {{
-                __(
-                  'Drag tabs, quick actions and side panel sections to arrange the page',
-                )
-              }}
-            </p>
+              <p class="text-base">
+                {{
+                  __(
+                    'Drag tabs, quick actions and side panel sections to arrange the page',
+                  )
+                }}
+              </p>
+              <p v-if="customize.footnote.value" class="text-p-sm">
+                {{ customize.footnote.value }}
+              </p>
+            </div>
           </template>
           <RecordTabBar v-else :tabs="tabs" :activeTab="activeTab">
             <RecordTabAction
