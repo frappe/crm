@@ -352,17 +352,30 @@ export function getPagedListFetcher(fetcher) {
   }
 }
 
-/** A saved quick filter set as QuickFilter's fields; undefined leaves QuickFilter's own default. */
-export function getQuickFilterFields(json, fields = [], doctype) {
-  const fieldnames = parseJson(json)
-  if (!Array.isArray(fieldnames)) return undefined
-  const byName = new Map(fields.map((field) => [field.fieldname, field]))
+/**
+ * The quick filters a list shows: the saved set, else the doctype's
+ * `in_standard_filter` fields, led by Name only where the name means something
+ * (see `isNameReadable`). Undefined until the meta loads.
+ */
+export function getQuickFilterFields(json, meta) {
+  if (!meta) return undefined
+  const doctype = meta.name
+  const byName = new Map(meta.fields.map((field) => [field.fieldname, field]))
   byName.set('name', {
     label: 'Name',
     fieldname: 'name',
     fieldtype: 'Link',
     options: doctype,
   })
+  const saved = parseJson(json)
+  const fieldnames = Array.isArray(saved)
+    ? saved
+    : [
+        ...(isNameReadable(meta) ? ['name'] : []),
+        ...meta.fields
+          .filter((field) => field.in_standard_filter)
+          .map((field) => field.fieldname),
+      ]
   return fieldnames
     .map((fieldname) => byName.get(fieldname))
     .filter(Boolean)
@@ -373,6 +386,15 @@ export function getQuickFilterFields(json, fields = [], doctype) {
       fieldtype,
       options,
     }))
+}
+
+/**
+ * Whether a doctype's records are known by their name: false when a title
+ * field names them or the name is a random hash (Frappe's default).
+ */
+export function isNameReadable(meta) {
+  if (meta.title_field && meta.title_field !== 'name') return false
+  return !['', 'hash', 'uuid'].includes((meta.autoname || '').toLowerCase())
 }
 
 function getWireOperator(operator = '') {

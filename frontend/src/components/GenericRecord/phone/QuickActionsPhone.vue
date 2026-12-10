@@ -120,6 +120,11 @@ function getMoreOptions(openFileSelector) {
       hideLabel: true,
       options: [
         { label: __('Copy link'), icon: 'lucide-link', onClick: copyLink },
+        {
+          label: __('Copy record ID'),
+          icon: 'lucide-copy',
+          onClick: () => copyText(props.name, __('Record ID copied')),
+        },
         props.canDuplicate && {
           label: __('Duplicate'),
           icon: 'lucide-copy',
@@ -148,9 +153,13 @@ function getMoreOptions(openFileSelector) {
   ].filter(Boolean)
 }
 
-async function copyLink() {
-  await navigator.clipboard.writeText(window.location.href.split('#')[0])
-  toast.success(__('Link copied'))
+function copyLink() {
+  return copyText(window.location.href.split('#')[0], __('Link copied'))
+}
+
+async function copyText(text, message) {
+  await navigator.clipboard.writeText(text)
+  toast.success(message)
 }
 </script>
 

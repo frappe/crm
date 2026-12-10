@@ -25,7 +25,6 @@
             :doc="document.doc"
             :title="title"
             :subtitle="subtitle"
-            :name="name"
             :isReadOnly="isReadOnly"
             :actions="actions"
             :getScriptProps="getScriptProps"

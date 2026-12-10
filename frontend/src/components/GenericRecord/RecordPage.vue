@@ -345,6 +345,7 @@ import { callEnabled } from '@/composables/telephony'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
+import { shareLinkTitles } from '@/data/linkTitles'
 import { subscribeToDoc } from '@framework/ui/socket'
 import { openActivityForm, useRecordActivities } from '@/data/recordActivities'
 import { hasCreatePermission } from '@/data/permission'
@@ -444,6 +445,8 @@ const {
 // a record cached from an earlier visit missed saves made since
 if (document.doc && !document.isDirty) document.reload()
 const { lockReason } = useRecordLocks(document, meta, permissions)
+// the side panel and Details form show the same links' titles
+shareLinkTitles(doctype, name)
 
 const state = computed(() => {
   const errorType = document.get.error?.exc_type

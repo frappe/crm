@@ -87,6 +87,8 @@ const props = defineProps({
   view: { type: Object, required: true },
   viewType: { type: String, required: true },
   fields: { type: Array, default: () => [] },
+  // the doctype's meta, null while it loads
+  meta: { type: Object, default: null },
   permissions: { type: Object, default: () => ({}) },
   // `{ label, clear }` for the filters a link to the page brought, or null
   pageFilter: { type: Object, default: null },
@@ -146,7 +148,7 @@ const splitOptions = computed(() =>
   })),
 )
 
-// the quick filters a manager saved for every user; none saved leaves QuickFilter's default
+// the quick filters a manager saved for every user; none saved shows the default set
 const savedQuickFilters = createResource({
   url: 'frappe.client.get_value',
   method: 'GET',
@@ -170,7 +172,7 @@ const editedQuickFilters = ref(null)
 const quickFilterFields = computed({
   get: () =>
     editedQuickFilters.value ??
-    getQuickFilterFields(savedQuickFilters.data?.json, props.fields, doctype),
+    getQuickFilterFields(savedQuickFilters.data?.json, props.meta),
   set: (value) => (editedQuickFilters.value = value),
 })
 

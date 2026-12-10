@@ -90,8 +90,8 @@ export async function deleteDocument(doctype, docname) {
  * showing it, whose record script then reads a null doc.
  */
 function skipFetchOnceDeleted(resource, doctype, docname) {
-  // a resource with no get (a test's stand-in) never fetches
-  if (!resource.get || resource.get.skipsDeleted) return
+  // a resource with no get fetch (a test's stand-in) never fetches
+  if (!resource.get?.fetch || resource.get.skipsDeleted) return
   const fetch = resource.get.fetch
   resource.get.fetch = (...args) =>
     resource.deleted || isDocumentDeleted(doctype, docname)
@@ -100,9 +100,17 @@ function skipFetchOnceDeleted(resource, doctype, docname) {
   resource.get.skipsDeleted = true
 }
 
+// frappe-ui rethrows a failed load after its onError ran; a missing record's
+// load already says so (toast or error page), so it must not also surface as
+// an uncaught error. A test's stand-in may have no fetch, or one with no promise.
+function fetchQuietly(resource) {
+  if (!resource?.fetch) return
+  Promise.resolve(resource.fetch()).catch(() => {})
+}
+
 // a record opened again after its delete, as one made again with its name, starts afresh
 function forgetDocument(doctype, docname) {
-  // frappe-ui keeps the resource and refetches it as it is made again
+  // frappe-ui keeps the resource; useDocument fetches it again as it is made again
   documentsCache[doctype][docname].deleted = false
   for (const cache of [
     documentsCache,
@@ -152,6 +160,8 @@ export function useDocument(
           realtime: Boolean(vm?.$socket) && !checkModified,
           doctype: doctype,
           name: docname,
+          // fetched below, where onError has already said what a failed load means
+          auto: false,
           onSuccess: async () => await setupFormScript(),
           onError: (err) => {
             // kept until it expires: the timeline checks it after this refetch
@@ -214,6 +224,7 @@ export function useDocument(
       )
       keepCachedDocClean(documentsCache[doctype][docname])
       skipFetchOnceDeleted(documentsCache[doctype][docname], doctype, docname)
+      fetchQuietly(documentsCache[doctype][docname].get)
       if (!documentsCache[doctype][docname].fieldHtmlMap) {
         documentsCache[doctype][docname].fieldHtmlMap = {}
       }
@@ -365,13 +376,13 @@ export function useDocument(
       url: 'crm.api.record.get_assignees',
       method: 'GET',
       cache: `assignees:${doctype}:${docname}`,
-      auto: docname ? true : false,
       params: {
         doctype: doctype,
         name: docname,
       },
       transform: (data) => parseAssignees(data),
     })
+    if (docname) fetchQuietly(assigneesCache[doctype][docname])
   }
 
   permissionsCache[doctype] = permissionsCache[doctype] || {}
