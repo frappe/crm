@@ -5552,9 +5552,10 @@ var KIND_LABELS = {
 * or properties this page does not have. `knownNames` holds the names the site
 * knows for a key, such as `fields` from the doctype's meta; a key without an
 * entry is not checked for unknown items when its names are dynamic.
-* `addedNames` holds the items an earlier layer adds, such as the tabs of the
-* doctype's record.js: a script patches one by name, and every property it
-* sets merges over the item's.
+* `addedNames` holds the items an earlier layer adds, such as the tabs and
+* panel sections of the doctype's record.js: a script patches one by name, and
+* every property it sets merges over the item's, also where the item takes the
+* place of a built-in of the same name.
 * `isUnknown` marks a value the caller could not work out, as the server's
 * checker does for an expression it does not run: it passes every check.
 */
@@ -5629,10 +5630,10 @@ function validateItemName(context, path, kindName, name, item) {
 	const { schema, knownNames, addedNames, doctype } = context;
 	const key = path.split(".")[0];
 	if (!!path.includes(".")) return;
-	const builtin = [...schema.getBuiltinNames(key), ...knownNames[key] || []];
-	if (builtin.includes(name)) return validatePatch(context, key, name, item);
 	const added = addedNames[key] || [];
 	if (added.includes(name)) return;
+	const builtin = [...schema.getBuiltinNames(key), ...knownNames[key] || []];
+	if (builtin.includes(name)) return validatePatch(context, key, name, item);
 	if (kindName === "column") return validateFieldnames(context, `${path}.${name}`, [name]);
 	if (kindName === "field") {
 		if (knownNames.fields && !isLayoutPatch(item)) {
@@ -5645,7 +5646,7 @@ function validateItemName(context, path, kindName, name, item) {
 	if (schema.canAdd(kindName, item)) return;
 	const needs = (schema.getKind(kindName).addsWith || []).map((set) => set.join(" and ")).join(", or ");
 	const message = `No ${KIND_LABELS[kindName]} named '${name}' on ${doctype}, and the item has no ${needs} to add one`;
-	problem(context, `${path}.${name}`, "unknown_item", message, [...builtin, ...added]);
+	problem(context, `${path}.${name}`, "unknown_item", message, [.../* @__PURE__ */ new Set([...builtin, ...added])]);
 }
 function validatePatch(context, key, name, item) {
 	const patchable = context.schema.getPatchable(key);
@@ -5997,16 +5998,28 @@ var PageSchema = class {
 var files = /* #__PURE__ */ Object.assign({
 	"./contact/views.json": { tabs: { "deals": { "when": "saved record" } } },
 	"./crm_call_log/views.json": { record: "dialog" },
-	"./crm_deal/views.json": { tabs: {
-		"events": { "when": "saved record" },
-		"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" },
-		"quotations": { "when": "saved record, user may read Quotations" }
-	} },
-	"./crm_lead/views.json": { tabs: {
-		"events": { "when": "saved record" },
-		"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" }
-	} },
-	"./crm_organization/views.json": { tabs: { "deals": {} } },
+	"./crm_deal/views.json": {
+		tabs: {
+			"events": { "when": "saved record" },
+			"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" },
+			"quotations": { "when": "saved record, user may read Quotations" }
+		},
+		panelSections: {
+			"next_step": { "when": "saved record, has a next step or on a phone" },
+			"contacts_section": { "when": "saved record" }
+		}
+	},
+	"./crm_lead/views.json": {
+		tabs: {
+			"events": { "when": "saved record" },
+			"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" }
+		},
+		panelSections: { "next_step": { "when": "saved record, has a next step or on a phone" } }
+	},
+	"./crm_organization/views.json": {
+		tabs: { "deals": {} },
+		panelSections: { "contacts": {} }
+	},
 	"./crm_task/views.json": { record: "dialog" },
 	"./fcrm_note/views.json": {
 		record: "dialog",
@@ -6036,9 +6049,11 @@ function getDoctypeViews(doctype) {
 function isDialogRecord(doctype) {
 	return getDoctypeViews(doctype).record === "dialog";
 }
-/** The tabs `doctype`'s record.js adds, each `{ when }`; {} without any. */
-function getAppTabs(doctype) {
-	return getDoctypeViews(doctype).tabs || {};
+var APP_ITEM_KEYS = ["tabs", "panelSections"];
+/** The names of the tabs and panel sections `doctype`'s record.js adds, by key. */
+function getAppItemNames(doctype) {
+	const views = getDoctypeViews(doctype);
+	return Object.fromEntries(APP_ITEM_KEYS.map((key) => [key, Object.keys(views[key] || {})]));
 }
 /**
 * What a views.json gets wrong, as checker problems: a view type CRM does not
@@ -6106,9 +6121,9 @@ var RESULT = "__pageScript__";
 * Reads one JSON request on stdin and writes the result on stdout. It parses
 * scripts and never runs them.
 * `{ mode: 'check', source, schema, doctype, view, page, knownNames, docFields, tables }`
-* gives `{ problems, definition, methods, appTabs }`, where `appTabs` are the
-* tabs the doctype's record.js adds, which the script may patch as built-in
-* tabs. A List or Kanban request also
+* gives `{ problems, definition, methods, appItems }`, where `appItems` holds
+* the names of the tabs and panel sections the doctype's record.js adds, by
+* key, which the script may patch as built-in ones. A List or Kanban request also
 * has `rowFields`, the fields every row loads, and `fetchSources`, the other
 * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
 * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
@@ -6190,7 +6205,7 @@ function checkScript(request) {
 		view: request.view,
 		page: request.page
 	});
-	const appTabs = request.view === "Form" ? Object.keys(getAppTabs(request.doctype)) : [];
+	const appItems = request.view === "Form" ? getAppItemNames(request.doctype) : {};
 	const definition = new Definition(program);
 	const value = definition.build(exported);
 	const reportAtPath = (problem) => report({
@@ -6200,7 +6215,7 @@ function checkScript(request) {
 	validateDefinition(value, schema, {
 		doctype: request.doctype,
 		knownNames: request.knownNames,
-		addedNames: { tabs: appTabs },
+		addedNames: appItems,
 		isUnknown: Definition.isUnknown,
 		report: reportAtPath
 	});
@@ -6214,7 +6229,7 @@ function checkScript(request) {
 		doctype: request.doctype,
 		docFields: request.docFields,
 		tables: request.tables,
-		tabs: getTabs(schema, value, appTabs),
+		tabs: getTabs(schema, value, appItems.tabs || []),
 		functionParams: getFunctionParams(value, schema, definition.functions),
 		valueFunctions: getValueFunctions(value, schema, definition.functions),
 		rowFields: getRowFields(request, value),
@@ -6226,7 +6241,7 @@ function checkScript(request) {
 		problems: unique(problems),
 		definition: toOutline(value),
 		methods,
-		appTabs
+		appItems
 	};
 }
 function getTabs(schema, value, appTabs) {

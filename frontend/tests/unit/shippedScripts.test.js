@@ -484,19 +484,21 @@ describe('bundled record scripts', () => {
     })
   })
 
-  it('list each tab they add in their views.json, which the checker reads', async () => {
-    const { getAppTabs } = await import('@/doctypes/views')
+  it('list each tab and panel section they add in their views.json, which the checker reads', async () => {
+    const { APP_ITEM_KEYS, getAppItemNames } = await import('@/doctypes/views')
     const { getPageSchema } = await import('@/pageScripts/schema')
     const files = import.meta.glob('../../src/doctypes/*/record.js')
     for (const [path, load] of Object.entries(files)) {
       const folder = path.split('/').at(-2)
       const doctype = doctypeOf(folder)
-      const builtin = getPageSchema(doctype).getBuiltinNames('tabs')
       const { default: record } = await load()
-      const added = Object.keys(record.tabs || {}).filter(
-        (name) => !builtin.includes(name),
-      )
-      expect(Object.keys(getAppTabs(doctype)), folder).toEqual(added)
+      for (const key of APP_ITEM_KEYS) {
+        const builtin = getPageSchema(doctype).getBuiltinNames(key)
+        const added = Object.keys(record[key] || {}).filter(
+          (name) => !builtin.includes(name),
+        )
+        expect(getAppItemNames(doctype)[key], `${folder} ${key}`).toEqual(added)
+      }
     }
   })
 
@@ -521,6 +523,56 @@ describe('bundled record scripts', () => {
       expect(tabOrder[0]).toBe('events')
       expect(problemLog.list(`${doctype}-Form-0`)).toEqual([])
     }
+  })
+
+  it('let a site script hide and move the panel sections they add', async () => {
+    const { problemLog } = await import('@/pageScripts/problems')
+    // the Side Panel layout's sections, which a script naming a section the
+    // schema does not list makes the page read
+    call.mockImplementation(async (method) =>
+      String(method).endsWith('get_sidepanel_sections')
+        ? [{ name: 'contacts_section' }, { name: 'organization_section' }]
+        : null,
+    )
+    const pages = {
+      'CRM Lead': `export default {
+        panelSections: { next_step: { hidden: true } },
+        order: { panelSections: ['next_step'] },
+      }`,
+      'CRM Deal': `export default {
+        panelSections: {
+          next_step: { hidden: true },
+          contacts_section: { opened: false },
+        },
+        order: { panelSections: ['contacts_section'] },
+      }`,
+    }
+    for (const [doctype, script] of Object.entries(pages)) {
+      const record = await openRecord(
+        doctype,
+        `${doctype}-app-sections`,
+        [script],
+        0,
+      )
+      const { panelSections, panelSectionOrder } = record.document
+      const section = (name) => panelSections.find((s) => s.name === name)
+      expect(section('next_step').condition).toBe(false)
+      expect(section('next_step').component).toBeDefined()
+      expect(panelSectionOrder[0]).toBe(
+        doctype === 'CRM Lead' ? 'next_step' : 'contacts_section',
+      )
+      expect(problemLog.list(`${doctype}-Form-0`)).toEqual([])
+    }
+    const deal = await openRecord('CRM Deal', 'CRM Deal-app-sections')
+    const contacts = deal.document.panelSections.find(
+      (s) => s.name === 'contacts_section',
+    )
+    expect(contacts.opened).toBe(false)
+    expect(contacts.component).toBeDefined()
+    const bundled = problemLog
+      .list()
+      .filter((problem) => problem.script.startsWith('doctypes/'))
+    expect(bundled).toEqual([])
   })
 
   it('report no page script problem for any bundled record file', async () => {

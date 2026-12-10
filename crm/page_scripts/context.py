@@ -18,6 +18,8 @@ from crm.page_scripts.rules import DIALOG_NOTE, VIEW_RULES
 from crm.page_scripts.schema import PageSchema, load_schema
 
 VIEWS_KEYS = ("record", "views", "default_view")
+# the keys whose items a doctype's record.js adds, as its views.json lists them
+APP_ITEM_KEYS = ("tabs", "panelSections")
 DEFAULT_VIEWS = ["list", "group_by", "kanban"]
 
 
@@ -30,7 +32,8 @@ def get_script_context(doctype: str, view: str) -> dict:
 	if not schema.is_supported:
 		return {**note, **unsupported_context(view), **scripts}
 	pages = get_doctype_views(doctype)
-	writer = ContextWriter(schema, pages.get("tabs", {}) if view == "Form" else {})
+	app_items = {key: pages.get(key, {}) for key in APP_ITEM_KEYS} if view == "Form" else {}
+	writer = ContextWriter(schema, app_items)
 	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
 	dialog = {"opensIn": DIALOG_NOTE} if view == "Form" and pages.get("record") == "dialog" else {}
 	views = {"views": {key: pages[key] for key in VIEWS_KEYS if key in pages}}
@@ -81,14 +84,14 @@ def unsupported_context(view: str) -> dict:
 class ContextWriter:
 	"""The schema of one page, written compactly for an agent.
 
-	app_tabs: the tabs the doctype's record.js adds, each {when}, from its views.json; a script
-	patches them as built-in tabs.
+	app_items: the tabs and panel sections the doctype's record.js adds, by key, each {when},
+	from its views.json; a script patches them as built-in ones.
 	"""
 
-	def __init__(self, schema: PageSchema, app_tabs: dict | None = None):
+	def __init__(self, schema: PageSchema, app_items: dict | None = None):
 		self.schema = schema
 		self.names = SiteNames(schema)
-		self.app_tabs = app_tabs or {}
+		self.app_items = app_items or {}
 
 	@property
 	def kinds(self) -> list[str]:
@@ -132,9 +135,9 @@ class ContextWriter:
 	def describe_items(self, name: str, key: dict, on_page: dict) -> dict:
 		builtin = self.names.get_builtin_names(name)
 		when = on_page.get("builtinWhen") or {}
-		if name == "tabs":
-			builtin = builtin + list(self.app_tabs)
-			when = {**when, **{tab: spec["when"] for tab, spec in self.app_tabs.items() if spec.get("when")}}
+		if added := self.app_items.get(name):
+			builtin = list(dict.fromkeys(builtin + list(added)))
+			when = {**when, **{item: spec["when"] for item, spec in added.items() if spec.get("when")}}
 		described = {"kind": key["kind"], "builtin": builtin}
 		if when:
 			described["when"] = when

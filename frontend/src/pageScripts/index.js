@@ -14,6 +14,7 @@ import { addStoreLayer } from './merge'
 import { reporterFor } from './problems'
 import { getPageSchema, schemaJson } from './schema'
 import { getDoctypeFields, getDynamicNames } from './meta'
+import { getAppItemNames } from '../doctypes/views'
 import { computed, effectScope } from 'vue'
 
 export { isPageScriptModule, isPageScriptSource }
@@ -59,8 +60,9 @@ export async function setupPageScripts(doctype, view, context, scripts) {
     report,
   )
   const controllers = []
-  // a tab an earlier script adds, as record.js's Events, a later one may patch
-  const addedTabs = []
+  // the tabs and panel sections record.js adds, as its views.json lists them,
+  // and the items an earlier script adds: a later script may patch them
+  const addedNames = getAppItemNames(doctype)
   for (const { script, definition } of loaded) {
     controllers.push(
       ...setupPageScript({
@@ -70,14 +72,19 @@ export async function setupPageScripts(doctype, view, context, scripts) {
         host,
         context,
         knownNames,
-        addedNames: { tabs: [...addedTabs] },
+        addedNames: {
+          tabs: [...addedNames.tabs],
+          panelSections: [...addedNames.panelSections],
+        },
         childClasses: fields?.childClasses || {},
         script,
         definition,
       }),
     )
-    if (isPlainObject(definition.tabs))
-      addedTabs.push(...Object.keys(definition.tabs))
+    for (const [key, names] of Object.entries(addedNames)) {
+      if (isPlainObject(definition[key]))
+        names.push(...Object.keys(definition[key]))
+    }
   }
   return controllers
 }

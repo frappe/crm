@@ -10,7 +10,7 @@ import {
 import { PageSchema } from '../core/schema'
 import { validateDefinition } from '../core/validate'
 import {
-  getAppTabs,
+  getAppItemNames,
   getDoctypeViews,
   getViewsProblems,
   isDialogRecord,
@@ -25,9 +25,9 @@ const RESULT = '__pageScript__'
  * Reads one JSON request on stdin and writes the result on stdout. It parses
  * scripts and never runs them.
  * `{ mode: 'check', source, schema, doctype, view, page, knownNames, docFields, tables }`
- * gives `{ problems, definition, methods, appTabs }`, where `appTabs` are the
- * tabs the doctype's record.js adds, which the script may patch as built-in
- * tabs. A List or Kanban request also
+ * gives `{ problems, definition, methods, appItems }`, where `appItems` holds
+ * the names of the tabs and panel sections the doctype's record.js adds, by
+ * key, which the script may patch as built-in ones. A List or Kanban request also
  * has `rowFields`, the fields every row loads, and `fetchSources`, the other
  * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
  * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
@@ -100,8 +100,8 @@ function checkScript(request) {
     view: request.view,
     page: request.page,
   })
-  const appTabs =
-    request.view === 'Form' ? Object.keys(getAppTabs(request.doctype)) : []
+  const appItems =
+    request.view === 'Form' ? getAppItemNames(request.doctype) : {}
   const definition = new Definition(program)
   const value = definition.build(exported)
   const reportAtPath = (problem) =>
@@ -109,7 +109,7 @@ function checkScript(request) {
   validateDefinition(value, schema, {
     doctype: request.doctype,
     knownNames: request.knownNames,
-    addedNames: { tabs: appTabs },
+    addedNames: appItems,
     isUnknown: Definition.isUnknown,
     report: reportAtPath,
   })
@@ -124,7 +124,7 @@ function checkScript(request) {
     doctype: request.doctype,
     docFields: request.docFields,
     tables: request.tables,
-    tabs: getTabs(schema, value, appTabs),
+    tabs: getTabs(schema, value, appItems.tabs || []),
     functionParams: getFunctionParams(value, schema, definition.functions),
     valueFunctions: getValueFunctions(value, schema, definition.functions),
     rowFields: getRowFields(request, value),
@@ -139,7 +139,7 @@ function checkScript(request) {
     problems: unique(problems),
     definition: toOutline(value),
     methods,
-    appTabs,
+    appItems,
   }
 }
 

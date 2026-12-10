@@ -50,7 +50,8 @@
 					"kind": "section",
 					"pages": {
 						"generic": {
-							"builtin": ["connections"],
+							"builtin": ["sla", "connections"],
+							"builtinWhen": { "sla": "has an SLA" },
 							"patchable": ["hidden"],
 							"dynamic": {
 								"source": "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections",
