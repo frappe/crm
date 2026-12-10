@@ -5,7 +5,8 @@ import json
 import frappe
 from frappe import _
 from frappe.model.document import Document, get_controller
-from frappe.utils import parse_json
+from frappe.utils import cint, parse_json
+from pypika import Criterion
 
 
 class CRMViewSettings(Document):
@@ -41,7 +42,16 @@ class CRMViewSettings(Document):
 		user: DF.Link | None
 	# end: auto-generated types
 
-	pass
+	def on_trash(self):
+		"""A deleted view stops being anyone's default, so the next default in line applies."""
+		if not self.dt:
+			return
+		key = get_default_view_key(self.dt)
+		parents = frappe.get_all(
+			"DefaultValue", filters={"defkey": key, "defvalue": str(self.name)}, pluck="parent"
+		)
+		for parent in parents:
+			frappe.defaults.clear_default(key, parent=parent)
 
 
 @frappe.whitelist()
@@ -200,21 +210,57 @@ def sync_default_columns(view):
 	return columns
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def set_as_default(name: str | int | None = None, type: str | None = None, doctype: str | None = None):
-	if name:
-		frappe.db.set_value("CRM View Settings", name, "is_default", 1)
-		doctype = doctype or frappe.db.get_value("CRM View Settings", name, "dt")
-	else:
-		doc = create_or_update_standard_view({"type": type, "doctype": doctype, "is_default": 1})
-		name = doc.name
+	"""Make a view the caller's default view of its DocType; no one else's default changes.
 
-	# remove default from other views of same user and same doctype
-	frappe.db.set_value(
-		"CRM View Settings",
-		{"name": ("!=", name), "user": frappe.session.user, "is_default": 1, "dt": doctype},
-		"is_default",
-		0,
+	name: a saved view the caller can see. Leave empty to use the caller's standard view.
+	type: the standard view's type (list, group_by or kanban) when no name is given.
+	doctype: the standard view's DocType when no name is given.
+	"""
+	if name:
+		doctype = get_visible_view_doctype(name)
+	elif not doctype:
+		frappe.throw(_("Give a view name or a DocType"))
+	else:
+		name = get_standard_view_name(doctype, type or "list")
+	frappe.defaults.set_user_default(get_default_view_key(doctype), name)
+
+
+def get_default_view_key(doctype: str) -> str:
+	"""The frappe.defaults key that holds a user's default view of `doctype`."""
+	return f"crm_default_view:{doctype}"
+
+
+def get_default_view_name(doctype: str, user: str | None = None) -> str | None:
+	"""The user's default view of `doctype`; a global default (set on upgrade) applies to users without one."""
+	return frappe.defaults.get_user_default(get_default_view_key(doctype), user)
+
+
+def get_visible_views_query(user: str):
+	"""Saved views `user` can see: every view with an empty user, and the user's own."""
+	View = frappe.qb.DocType("CRM View Settings")
+	return frappe.qb.from_(View).where(Criterion.any([View.user == "", View.user == user]))
+
+
+def get_visible_view_doctype(name: str | int) -> str:
+	"""The DocType of a saved view the caller can see; a PermissionError for any other view."""
+	View = frappe.qb.DocType("CRM View Settings")
+	query = get_visible_views_query(frappe.session.user).select(View.dt).where(View.name == cint(name))
+	doctypes = query.limit(1).run(pluck=True)
+	if not doctypes:
+		frappe.throw(_("You cannot see view {0}").format(name), frappe.PermissionError)
+	if not doctypes[0]:
+		frappe.throw(_("View {0} has no DocType").format(name))
+	return doctypes[0]
+
+
+def get_standard_view_name(doctype: str, view_type: str) -> str | int:
+	"""The caller's standard view of this type; made with the doctype's defaults when it does not exist."""
+	filters = {"dt": doctype, "type": view_type, "is_standard": 1, "user": frappe.session.user}
+	return (
+		frappe.db.exists("CRM View Settings", filters)
+		or create_or_update_standard_view({"type": view_type, "doctype": doctype}).name
 	)
 
 
@@ -263,9 +309,6 @@ def create_or_update_standard_view(view: dict):
 		doc.kanban_fields = json.dumps(kanban_fields)
 		doc.columns = json.dumps(columns)
 		doc.rows = json.dumps(rows)
-		# Only set_as_default changes the default; routine view saves leave it as is
-		if view.is_default:
-			doc.is_default = 1
 		doc.save()
 	else:
 		doc = frappe.new_doc("CRM View Settings")
@@ -294,7 +337,6 @@ def create_or_update_standard_view(view: dict):
 		doc.columns = json.dumps(columns)
 		doc.rows = json.dumps(rows)
 		doc.is_standard = True
-		doc.is_default = view.is_default or False
 		doc.insert()
 
 	return doc
