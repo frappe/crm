@@ -234,7 +234,8 @@ const allViews = computed(() => {
     key: 'chats',
     name: __('Chats'),
     opened: false,
-    collapsible: true,
+    // with no chats there is nothing to open
+    collapsible: chats.length > 0,
     // the open sidebar has New chat in the title of the section; the rail has no title
     action: newChat,
     views: isCollapsed.value ? [newChat, ...chats] : chats,
