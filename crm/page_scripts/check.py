@@ -45,7 +45,7 @@ class ScriptCheck:
 		if result["definition"] is not None:
 			builtin = {key: names.get_builtin_names(key) for key in ITEM_LABELS if key in self.schema.keys}
 			if "tabs" in builtin:
-				builtin["tabs"] = builtin["tabs"] + result.get("appTabs", [])
+				builtin["tabs"] = list(dict.fromkeys(builtin["tabs"] + result.get("appTabs", [])))
 			self.summary = get_summary(result["definition"], builtin)
 		return self
 
