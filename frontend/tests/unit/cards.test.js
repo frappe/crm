@@ -156,6 +156,11 @@ describe('getCardBody', () => {
     expect(body('<ol><li>Confirm seats</li><li>Book kickoff</li></ol>')).toBe(
       '1. Confirm seats\n2. Book kickoff',
     )
+    expect(
+      body(
+        '<p>Needs</p><ul><li><p>250+ staff</p></li><li><p>SSO</p></li></ul>',
+      ),
+    ).toBe('Needs\n• 250+ staff\n• SSO')
   })
 
   it('drops bold and headings to plain lines', () => {
