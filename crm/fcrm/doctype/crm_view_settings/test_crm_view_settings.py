@@ -33,7 +33,7 @@ def make_user(email, role):
 
 
 def make_view(label, dt="CRM Lead", user=None, public=0, is_standard=0):
-	"""A saved view. `user=""` is everyone's view; `user=None` is no one's (like the site default)."""
+	"""A saved view. `user=""` is everyone's view; `user=None` is no one's."""
 	return frappe.get_doc(
 		{
 			"doctype": "CRM View Settings",
@@ -127,7 +127,7 @@ class TestDefaultView(FrappeTestCase):
 		self.team_view = make_view("Team leads", user="", public=1)
 		self.own_view = make_view("Own leads", user=AGENT)
 		self.other_view = make_view("Other leads", user=OTHER_AGENT)
-		self.site_default = make_view("List", is_standard=1)
+		self.no_one_view = make_view("List", is_standard=1)
 		frappe.set_user(AGENT)
 
 	def tearDown(self):
@@ -137,7 +137,7 @@ class TestDefaultView(FrappeTestCase):
 	def test_get_views_lists_shared_and_own_views(self):
 		names = {view.name for view in get_views("CRM Lead")}
 		self.assertTrue({self.team_view.name, self.own_view.name} <= names)
-		self.assertFalse({self.other_view.name, self.site_default.name} & names)
+		self.assertFalse({self.other_view.name, self.no_one_view.name} & names)
 
 	def test_shared_view_is_default_for_the_caller_only(self):
 		set_as_default(name=self.team_view.name)
@@ -157,7 +157,7 @@ class TestDefaultView(FrappeTestCase):
 		self.assertEqual(default_view_names(), {self.team_view.name})
 
 	def test_view_the_caller_cannot_see_is_refused(self):
-		for view in (self.other_view, self.site_default):
+		for view in (self.other_view, self.no_one_view):
 			with self.assertRaises(frappe.PermissionError):
 				set_as_default(name=view.name)
 		self.assertIsNone(frappe.defaults.get_user_default(get_default_view_key("CRM Lead")))

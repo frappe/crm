@@ -17,7 +17,7 @@ def execute():
 		"CRM View Settings",
 		filters={"is_default": 1, "dt": ("is", "set")},
 		fields=["name", "dt", "user"],
-		order_by="modified asc",
+		order_by="modified asc, name asc",
 	)
 	defaults = {}
 	for view in views:

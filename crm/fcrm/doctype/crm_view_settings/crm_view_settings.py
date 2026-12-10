@@ -5,7 +5,7 @@ import json
 import frappe
 from frappe import _
 from frappe.model.document import Document, get_controller
-from frappe.utils import parse_json
+from frappe.utils import cint, parse_json
 from pypika import Criterion
 
 
@@ -246,7 +246,7 @@ def get_visible_views_query(user: str):
 def get_visible_view_doctype(name: str | int) -> str:
 	"""The DocType of a saved view the caller can see; a PermissionError for any other view."""
 	View = frappe.qb.DocType("CRM View Settings")
-	query = get_visible_views_query(frappe.session.user).select(View.dt).where(View.name == name)
+	query = get_visible_views_query(frappe.session.user).select(View.dt).where(View.name == cint(name))
 	doctypes = query.limit(1).run(pluck=True)
 	if not doctypes:
 		frappe.throw(_("You cannot see view {0}").format(name), frappe.PermissionError)
