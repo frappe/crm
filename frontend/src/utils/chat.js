@@ -34,6 +34,9 @@ export function chatRoute(path, session) {
 export const loadFlowChat = () =>
   import('@framework/ui/FlowChat').then((flow) => flow.FlowChat)
 
+// A download that fails here is not an error yet: the Chat page shows it, with Try again.
+const warmFlowChat = () => loadFlowChat().catch(() => {})
+
 // Prefixed so a chat's id cannot match a route or saved view name in the sidebar.
 export function chatKey(session) {
   return session ? `chat:${session}` : 'Chat'
@@ -45,7 +48,7 @@ export function chatRows(chats) {
     icon: LucideSquarePen,
     key: chatKey(),
     to: { name: 'Chat' },
-    warm: loadFlowChat,
+    warm: warmFlowChat,
   }
   return [
     newChat,
@@ -55,7 +58,7 @@ export function chatRows(chats) {
       icon: LucideMessagesSquare,
       key: chatKey(chat.name),
       to: { name: 'Chat', params: { session: chat.name } },
-      warm: loadFlowChat,
+      warm: warmFlowChat,
     })),
   ]
 }
