@@ -297,6 +297,7 @@ class TestGetLinkTitles(IntegrationTestCase):
 		self.assertEqual(titles, {f"CRM Lead::{lead.name}": "Barry Miles"})
 
 	def test_a_dynamic_link_to_a_deal_gets_its_organization(self):
+		# CRM Deal shows its title field, organization, in Link fields
 		deal = create_test_deal(organization="Link Titles Note Org")
 		note = frappe.get_doc(
 			{
