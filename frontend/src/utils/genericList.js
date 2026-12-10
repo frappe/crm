@@ -322,6 +322,18 @@ export function getListColumns(columns = []) {
 }
 
 /**
+ * A view's columns, where one with no width takes the doctype's default
+ * (`default_column_widths`), as in a view saved before columns had widths.
+ */
+export function getColumnsWithDefaultWidths(columns = [], defaultWidths = {}) {
+  return columns.map((column) =>
+    column.width || !defaultWidths[column.key]
+      ? column
+      : { ...column, width: defaultWidths[column.key] },
+  )
+}
+
+/**
  * A view's or a doctype's width (in rem) is never narrower than the header's
  * label and sort arrow; a width the user dragged (in px) stays as it is.
  */

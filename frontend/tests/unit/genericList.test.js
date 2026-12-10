@@ -9,6 +9,7 @@ import {
   getColumnField,
   getContactKind,
   getColumnWidth,
+  getColumnsWithDefaultWidths,
   getListColumns,
   getOrderBy,
   getSort,
@@ -451,6 +452,27 @@ describe('generic list column widths', () => {
     expect(getColumnWidth('12rem', 'First Response Time')).toBe('12rem')
     expect(getColumnWidth('80px', 'First Response Time')).toBe('80px')
     expect(getColumnWidth(undefined, 'Status')).toBeUndefined()
+  })
+
+  it("gives a saved column with no width the doctype's default", () => {
+    const columns = getColumnsWithDefaultWidths(
+      [
+        { key: 'status', label: 'Status', width: '' },
+        { key: 'type', label: 'Type' },
+        { key: 'duration', label: 'Duration', width: '90px' },
+        { key: 'note', label: 'Note' },
+      ],
+      { status: '7rem', type: '6rem', duration: '6.5rem' },
+    )
+    expect(columns.map((c) => c.width)).toEqual([
+      '7rem',
+      '6rem',
+      '90px',
+      undefined,
+    ])
+    expect(getColumnsWithDefaultWidths([{ key: 'status' }])).toEqual([
+      { key: 'status' },
+    ])
   })
 })
 

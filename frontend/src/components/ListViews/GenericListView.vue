@@ -568,6 +568,20 @@ defineExpose({
     0 var(--row-actions-anchor) / 100% calc(100% - 1px) no-repeat;
   box-shadow:
     inset 1px 0 0 var(--outline-gray-1),
-    var(--row-actions-gutter) 0 0 var(--row-actions-background);
+    var(--row-actions-gutter) 0 0 var(--surface-base);
+}
+
+/* A hovered or selected row ends past the cell, by the row's end padding and
+   rounded, as it does at the scroll end. */
+.generic-list[data-pinned-stuck]
+  :deep([data-slot='list-cell']:has(> [data-row-actions])::after) {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 100%;
+  width: var(--_list-row-pad, 0px);
+  border-start-end-radius: 10px;
+  border-end-end-radius: 10px;
+  background: var(--row-actions-background);
 }
 </style>
