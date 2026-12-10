@@ -99,7 +99,7 @@
         {{ footerNote }}
       </span>
       <div v-if="draft" class="flex gap-2">
-        <Button variant="subtle" :label="__('Discard')" @click="draft = null" />
+        <Button variant="subtle" :label="__('Discard')" @click="discardDraft" />
         <Button variant="solid" :label="__('Keep draft')" @click="keepDraft" />
       </div>
       <Button
@@ -213,9 +213,19 @@ watch(flow.status, (status) => {
   draft.value = {
     ...found,
     name: renames ? found.name : null,
+    // the Name field shows the draft's name until it is kept or dropped
+    previousName: name.value,
     diff: getLineDiff(source.value, found.script),
   }
+  if (renames) name.value = found.name
 })
+
+function discardDraft() {
+  const { name: draftName, previousName } = draft.value || {}
+  // a name typed over the draft's stays
+  if (draftName && name.value === draftName) name.value = previousName
+  draft.value = null
+}
 
 function takeFlowSave({ rowName, script, enabled: isEnabled }) {
   const view = editor.value?.editor
@@ -232,7 +242,7 @@ function takeFlowSave({ rowName, script, enabled: isEnabled }) {
 }
 
 function askFlow(request) {
-  draft.value = null
+  discardDraft()
   flow.ask(request, {
     name: name.value,
     script: source.value,
@@ -247,7 +257,6 @@ function keepDraft() {
     changes: { from: 0, to: view.state.doc.length, insert: draft.value.script },
     userEvent: 'input.flow',
   })
-  if (draft.value.name) name.value = draft.value.name
   draft.value = null
   view.focus()
   saveNow()
@@ -333,12 +342,7 @@ const shownProblems = computed(() =>
   draft.value ? draft.value.problems : problems.value,
 )
 const scriptNote = computed(() => {
-  if (draft.value) {
-    const note = getDiffNote(draft.value.diff)
-    return draft.value.name
-      ? `${__('Name: {0}', [draft.value.name])} · ${note}`
-      : note
-  }
+  if (draft.value) return getDiffNote(draft.value.diff)
   return flowWorking.value ? __('Locked while Flow works') : ''
 })
 const status = computed(() => {
