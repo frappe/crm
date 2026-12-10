@@ -17,6 +17,31 @@ def before_install():
 	pass
 
 
+def after_app_install(app_name: str) -> None:
+	if app_name == "insights":
+		add_insights_roles()
+
+
+def add_insights_roles() -> None:
+	"""The CRM dashboard reads Insights doctypes: System Managers get Insights Admin, other desk users
+	Insights User. A Role Profile decides its users' roles, so those users are left alone."""
+	from frappe.utils.user import get_system_managers
+
+	admins = {"Administrator", *get_system_managers(only_name=True)}
+	users = frappe.get_all(
+		"User",
+		filters={"enabled": 1, "user_type": "System User", "name": ["!=", "Guest"]},
+		pluck="name",
+	)
+	for name in users:
+		user = frappe.get_doc("User", name)
+		if user.get("role_profiles") or user.get("role_profile_name"):
+			continue
+		role = "Insights Admin" if name in admins else "Insights User"
+		if role not in [row.role for row in user.roles]:
+			user.add_roles(role)
+
+
 def after_install(force=False):
 	add_default_lead_statuses()
 	add_default_deal_statuses()
