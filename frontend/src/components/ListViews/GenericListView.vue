@@ -419,14 +419,19 @@ function contextMenuOptions(name) {
     ? clearSelection
     : () => (selection.value = selection.value.filter((n) => n !== name))
   const row = findRow(name) ?? { name }
-  const href = router.resolve(rowLink(row)).href
+  // href has the router's base (/crm), so Open pushes the route, not the href
+  const route = rowLink(row)
+  const href = router.resolve(route).href
   return getRowContextMenu({
     selectionCount: onSelection ? names.length : 0,
     rowOptions: getRowActionOptions(props.rowActions, row),
     bulk: layoutBulkActions(
       bulkActions.value?.bulkActions(new Set(names), unselect),
     ),
-    open: () => router.push(href),
+    open: () => {
+      seedRecordBody(props.doctype, row)
+      router.push(route)
+    },
     openInNewTab: () => window.open(href, '_blank', 'noopener'),
     copyLink: () => copyToClipboard(new URL(href, window.location.origin).href),
   })
