@@ -415,7 +415,8 @@ router.beforeEach(async (to, from, routerNext) => {
     else next()
   } else if (!isLoggedIn) {
     window.location.href = '/login?redirect-to=/crm'
-  } else if (to.name === 'Chat' && !hasChatPage(isMobileView())) {
+  } else if (to.name === 'Chat' && !hasChatPage(window.innerWidth < 640)) {
+    // 640 is where the phone layout starts (layouts.js), not isMobileView's 768
     next({ name: 'Home' })
   } else if (to.matched.length === 0) {
     next({ name: 'Invalid Page' })
