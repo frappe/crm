@@ -1,97 +1,124 @@
-<!-- The quick actions in Arrange page mode: every action's icon on one line beside the title that scrolls sideways, as the tab bar does, dragged by the icon. A click or a right-click on it opens its menu (Move left, Move right, Hide). An action this record does not show has a dashed outline and says why. The + outside the scrolling part lists the hidden ones. On the page, the actions that do not fit still go under ⋯, so nothing here sets that. -->
+<!-- The quick actions in Arrange page mode: the row the page shows, as it shows it (not draggable, nothing to click), then "Edit", which opens the "Quick actions" list. Each row there is the grip (drag it to set the order), the action's icon and label, and an eye that hides or shows it. A hidden action keeps its place, muted; one this record does not show says when it shows in a tooltip. The row behind follows each change. -->
 <template>
   <div class="flex min-w-0 items-center gap-1">
-    <div class="relative min-w-0">
-      <!-- each action's div is its item's root: Draggable marks the root it drags -->
-      <Draggable
-        ref="row"
-        :modelValue="list.placed"
-        itemKey="name"
-        :disabled="list.isOrderCode"
-        class="-m-0.5 flex items-center gap-1 overflow-x-auto p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:h-0"
-        v-bind="drag.options"
-        @start="drag.onStart"
-        @end="drag.onEnd"
-        @update:modelValue="drag.onUpdate"
-        @scroll.passive="measure"
-      >
-        <template #item="{ element: action }">
-          <div
-            class="relative shrink-0"
-            :data-action="action.name"
-            @contextmenu.prevent="menuFor = action.name"
-          >
-            <Button
-              data-drag-handle
-              :variant="list.isConditional(action.name) ? 'ghost' : 'subtle'"
-              :icon="
-                typeof action.icon === 'string' ? action.icon : 'lucide-zap'
-              "
-              :label="action.label"
-              :tooltip="getTooltip(action)"
-              class="cursor-grab"
-              :class="
-                list.isConditional(action.name) &&
-                'border border-dashed border-outline-gray-3'
-              "
-              @click="menuFor = action.name"
-            />
-            <!-- anchors the menu; the icon opens it, so this takes no pointer -->
-            <ItemMenu
-              :list="list"
-              :item="action"
-              align="start"
-              :open="menuFor === action.name"
-              @update:open="(open) => (menuFor = open ? action.name : null)"
-            >
-              <span
-                class="pointer-events-none absolute inset-0"
-                aria-hidden="true"
-              />
-            </ItemMenu>
-          </div>
-        </template>
-      </Draggable>
-      <ScrollFades :hidden="hidden" />
+    <!-- fitted again on each change: the row measures only when it resizes -->
+    <div class="min-w-0 flex-1 overflow-hidden" inert>
+      <RecordQuickActions
+        :key="shownActions.map((action) => action.key).join()"
+        :actions="shownActions"
+      />
     </div>
-    <HiddenItemsMenu
-      :list="list"
-      align="end"
-      :ariaLabel="__('Add a quick action')"
-      :emptyTooltip="__('No quick action is hidden')"
-    />
+    <Popover align="end">
+      <template #trigger>
+        <Button variant="subtle" size="sm" :label="__('Edit')" />
+      </template>
+      <template #default>
+        <div class="w-64 p-1.5">
+          <p
+            class="flex h-7 items-center px-2 text-sm font-medium text-ink-gray-4"
+          >
+            {{ __('Quick actions') }}
+          </p>
+          <Draggable
+            :modelValue="rows"
+            itemKey="name"
+            :disabled="list.isOrderCode"
+            class="flex flex-col gap-px"
+            v-bind="drag.options"
+            @start="drag.onStart"
+            @end="drag.onEnd"
+            @update:modelValue="drag.onUpdate"
+          >
+            <template #item="{ element: action }">
+              <div
+                class="flex h-8 items-center gap-1.5 pr-0.5"
+                :class="isMuted(action) ? 'text-ink-gray-5' : 'text-ink-gray-8'"
+                :data-action="action.name"
+              >
+                <Button
+                  data-drag-handle
+                  variant="ghost"
+                  size="xs"
+                  icon="lucide-grip-vertical"
+                  class="cursor-grab"
+                  :label="__('{0}: drag to move', [action.label])"
+                  :tooltip="list.isOrderCode ? null : __('Drag to move')"
+                  :disabled="list.isOrderCode"
+                />
+                <component
+                  :is="action.icon"
+                  v-if="action.icon && typeof action.icon !== 'string'"
+                  class="size-4 shrink-0"
+                />
+                <span
+                  v-else
+                  class="size-4 shrink-0"
+                  :class="action.icon || 'lucide-zap'"
+                  aria-hidden="true"
+                />
+                <Tooltip
+                  :text="action.reason"
+                  :disabled="!list.isConditional(action.name)"
+                  placement="left"
+                >
+                  <span class="min-w-0 flex-1 truncate text-base">
+                    {{ action.label }}
+                  </span>
+                </Tooltip>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  :icon="isHidden(action) ? 'lucide-eye-off' : 'lucide-eye'"
+                  :label="
+                    isHidden(action)
+                      ? __('Show {0}', [action.label])
+                      : __('Hide {0}', [action.label])
+                  "
+                  :tooltip="isHidden(action) ? __('Show') : __('Hide')"
+                  :disabled="!list.canChange(action.name)"
+                  @click="toggle(action)"
+                />
+              </div>
+            </template>
+          </Draggable>
+        </div>
+      </template>
+    </Popover>
   </div>
 </template>
 
 <script setup>
-import HiddenItemsMenu from '@/components/GenericRecord/customize/HiddenItemsMenu.vue'
-import ItemMenu from '@/components/GenericRecord/customize/ItemMenu.vue'
+import RecordQuickActions from '@/components/GenericRecord/RecordQuickActions.vue'
+import { getShownActions } from '@/components/GenericRecord/customize/pageItems'
 import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
-import ScrollFades from '@/components/GenericRecord/ScrollFades.vue'
-import { useScrollEnds } from '@/composables/scrollEnds'
-import { Button } from 'frappe-ui'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { Button, Popover, Tooltip } from 'frappe-ui'
+import { computed } from 'vue'
 import Draggable from 'vuedraggable'
 
 const props = defineProps({
   /** The quick actions, a LayoutList. */
   list: { type: Object, required: true },
+  /** The page's quick actions, those it does not show too (getPanelQuickActions). */
+  actions: { type: Array, required: true },
 })
 
 const drag = useSortDrag((names) => props.list.move(names))
-const menuFor = ref(null)
 
-const row = useTemplateRef('row')
-const { hidden, measure } = useScrollEnds(computed(() => row.value?.$el))
-watch(
-  () => props.list.placed.map((action) => action.name).join(),
-  () => nextTick(measure),
-  { immediate: true },
+const rows = computed(() =>
+  props.list.order.map((name) => props.list.items[name]),
 )
+const shownActions = computed(() => getShownActions(props.actions, props.list))
 
-function getTooltip(action) {
-  return props.list.isConditional(action.name)
-    ? `${action.label} · ${action.reason}`
-    : action.label
+function isHidden(action) {
+  return props.list.hidden.includes(action.name)
+}
+
+function isMuted(action) {
+  return isHidden(action) || props.list.isConditional(action.name)
+}
+
+function toggle(action) {
+  if (isHidden(action)) props.list.show(action.name)
+  else props.list.hide(action.name)
 }
 </script>

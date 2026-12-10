@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { LayoutList } from '@/components/GenericRecord/customize/layoutList'
 import {
+  getFieldCounts,
   getGripTooltip,
+  getShownActions,
   getQuickActionItems,
   getSectionItems,
   getTabItems,
@@ -161,5 +164,49 @@ describe('getNotices', () => {
   it('notes an older script only when one is enabled', () => {
     expect(getFootnote(state())).toBe('')
     expect(getFootnote(state({ hasOldScript: true }))).toMatch(/older script/)
+  })
+})
+
+describe('getShownActions', () => {
+  const actions = [
+    { key: 'call', label: 'Call', isShown: true },
+    { key: 'email', label: 'Email', isShown: false },
+    { key: 'copyLink', label: 'Copy link', isShown: true },
+    { key: 'newTask', label: 'New task', isShown: true, menuOnly: true },
+    { key: 'print', label: 'Print', isShown: true },
+  ]
+  const getList = () =>
+    new LayoutList(
+      getQuickActionItems(actions, {
+        builtinNames: ['call', 'email', 'copy_link', 'print'],
+        getKey: (name) => (name === 'copy_link' ? 'copyLink' : name),
+      }),
+      { items: {}, codeItems: [] },
+    )
+  const keys = (list) => getShownActions(actions, list).map((a) => a.key)
+
+  it('draws the row the page shows: none this record leaves out', () => {
+    expect(keys(getList())).toEqual(['call', 'copyLink', 'newTask', 'print'])
+  })
+
+  it('follows the order and hiding as they change, one it does not hold keeps its place', () => {
+    const list = getList()
+    list.move(['print', 'email', 'copy_link', 'call'])
+    list.hide('copy_link')
+    expect(keys(list)).toEqual(['print', 'newTask', 'call'])
+  })
+})
+
+describe('getFieldCounts', () => {
+  it('counts the fields of field sections only', () => {
+    const sections = [
+      { name: 'sla' },
+      {
+        name: 'details',
+        columns: [{ fields: ['a', 'b'] }, { fields: ['c'] }],
+      },
+      { name: 'empty', columns: [{}] },
+    ]
+    expect(getFieldCounts(sections)).toEqual({ details: 3, empty: 0 })
   })
 })

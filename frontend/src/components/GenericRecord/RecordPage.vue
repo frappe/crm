@@ -43,7 +43,7 @@
         "
         @click="customize.reset"
       />
-      <Button :label="__('Cancel')" @click="customize.cancel" />
+      <Button :label="__('Cancel')" @click="customize.cancel()" />
       <Button
         variant="solid"
         :label="__('Save')"
@@ -310,10 +310,17 @@
         @peopleChanged="timeline.reload()"
       >
         <template #customizeActions>
-          <CustomizeQuickActions :list="customize.state.quickActions" />
+          <CustomizeQuickActions
+            :list="customize.state.quickActions"
+            :actions="allQuickActions"
+          />
         </template>
         <template #customize>
-          <CustomizePanelList :list="customize.state.panelSections" />
+          <CustomizePanelList
+            :list="customize.state.panelSections"
+            :fieldCounts="fieldCounts"
+            @editFields="editSectionFields"
+          />
         </template>
       </RecordPanel>
     </div>
@@ -352,6 +359,7 @@
     v-if="showSidePanelModal"
     v-model="showSidePanelModal"
     :doctype="doctype"
+    :openSection="editedSection"
     @reload="sections.reload()"
   />
   <DeleteLinkedDocModal
@@ -371,6 +379,7 @@ import CustomizePanelList from '@/components/GenericRecord/customize/CustomizePa
 import CustomizeQuickActions from '@/components/GenericRecord/customize/CustomizeQuickActions.vue'
 import CustomizeTabBar from '@/components/GenericRecord/customize/CustomizeTabBar.vue'
 import {
+  getFieldCounts,
   getQuickActionItems,
   getSectionItems,
   getTabItems,
@@ -938,9 +947,17 @@ const canDelete = computed(
 const canDuplicate = computed(() =>
   Boolean(permissions.data?.permissions?.create),
 )
-const { isAdmin, isManager } = usersStore()
+const { users, isAdmin, isManager } = usersStore()
 const showDataFieldsModal = ref(false)
 const showSidePanelModal = ref(false)
+// the section the side panel's fields editor opens on, from Arrange page
+const editedSection = ref(null)
+watch(showSidePanelModal, (isShown) => isShown || (editedSection.value = null))
+
+function editSectionFields(name) {
+  editedSection.value = name
+  showSidePanelModal.value = true
+}
 
 // Arrange page and Edit fields share the ⋯ menu's Customize section; each
 // keeps its own permission, and the section goes when neither is allowed
@@ -1012,6 +1029,12 @@ const customize = useCustomizePage({
   doctype,
   document,
   label: getDoctypeNoun(doctype),
+  canOpen: () => isAdmin() && !isPhone.value,
+  isReady: () =>
+    state.value === 'loaded' &&
+    Boolean(sections.data) &&
+    areTabsReady.value &&
+    Boolean(users.data?.allUsers),
   getItems: () => {
     const schema = getPageSchema(doctype)
     return {
@@ -1033,6 +1056,7 @@ const customize = useCustomizePage({
   },
 })
 const isCustomizing = computed(() => customize.state.isOpen)
+const fieldCounts = computed(() => getFieldCounts(allPanelSections.value))
 const customizeStatus = computed(() => {
   const count = customize.changeCount.value
   if (!count) return __('Everyone on this site sees this layout')
