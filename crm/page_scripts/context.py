@@ -117,6 +117,8 @@ class ContextWriter:
 	def describe_items(self, name: str, key: dict, on_page: dict) -> dict:
 		builtin = self.names.get_builtin_names(name)
 		described = {"kind": key["kind"], "builtin": builtin}
+		if labels := self.names.get_labels(name):
+			described["labels"] = labels
 		if on_page.get("builtinWhen"):
 			described["when"] = on_page["builtinWhen"]
 		if builtin and on_page.get("patchable"):

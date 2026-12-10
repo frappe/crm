@@ -123,6 +123,23 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertIn("connections", deal["keys"]["panelSections"]["builtin"])
 		self.assertIn("products", deal["keys"]["fields"]["tables"])
 
+	def test_every_tab_action_and_section_is_named_with_the_app_s_own(self):
+		keys = scripts.get_script_context("CRM Deal", "Form")["keys"]
+		# CRM's record.js adds these: a site script may hide or order them
+		for tab in ("events", "whatsapp", "quotations"):
+			self.assertIn(tab, keys["tabs"]["builtin"])
+		for action in ("call", "followUp", "scheduleEvent"):
+			self.assertIn(action, keys["quickActions"]["builtin"])
+		for section in ("sla", "next_step", "contacts_section"):
+			self.assertIn(section, keys["panelSections"]["builtin"])
+
+	def test_a_side_panel_section_whose_name_does_not_say_it_gets_its_label(self):
+		labels = {"section_jHhQ": "Budget", "next_step": "Next step", "organization_section": "Organization"}
+		with patch.object(SiteNames, "panel_section_labels", labels):
+			sections = scripts.get_script_context("CRM Deal", "Form")["keys"]["panelSections"]
+		self.assertIn("section_jHhQ", sections["builtin"])
+		self.assertEqual(sections["labels"], {"section_jHhQ": "Budget", "organization_section": "Organization"})
+
 	def test_only_tables_the_page_draws(self):
 		tables = scripts.get_script_context("CRM Deal", "Form")["keys"]["fields"]["tables"]
 		self.assertIn("products", tables)
