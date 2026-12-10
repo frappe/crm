@@ -47,18 +47,32 @@
       </nav>
     </template>
   </FileUploader>
+  <ConfirmSheet
+    v-if="canResetLayout"
+    v-model:open="isResetAsked"
+    :title="__('Reset to team layout?')"
+    :message="
+      __('Your own layout of the {0} page will be removed.', [
+        getDoctypeNoun(doctype),
+      ])
+    "
+    :confirmLabel="__('Reset to team layout')"
+    @confirm="resetLayout"
+  />
 </template>
 
 <script setup>
+import { getDoctypeNoun } from '@/utils/doctypeRoutes'
 import { getHeaderActionGroups } from '@/utils/pageExtensions'
 import DropdownSheet from '@/components/DropdownSheet.vue'
+import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
 import {
   SHOWN_QUICK_ACTIONS,
   getAttachError,
   getAttachOptions,
 } from '@/utils/recordPagePhone'
 import { FileUploader, toast, useCall } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -71,9 +85,25 @@ const props = defineProps({
   canDelete: { type: Boolean, default: false },
   /** The page's header actions, as the desktop header shows them. */
   headerActions: { type: Array, default: () => [] },
+  /** Whether the user has their own layout of the page: More offers Reset to team layout. */
+  canResetLayout: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['run', 'attached', 'duplicate', 'openDesk', 'delete'])
+const emit = defineEmits([
+  'run',
+  'attached',
+  'duplicate',
+  'openDesk',
+  'resetLayout',
+  'delete',
+])
+
+const isResetAsked = ref(false)
+
+function resetLayout() {
+  isResetAsked.value = false
+  emit('resetLayout')
+}
 
 const BUTTON_CLASS =
   'flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-ink-gray-7 active:bg-surface-gray-2'
@@ -129,6 +159,11 @@ function getMoreOptions(openFileSelector) {
           label: __('Duplicate'),
           icon: 'lucide-copy',
           onClick: () => emit('duplicate'),
+        },
+        props.canResetLayout && {
+          label: __('Reset to team layout'),
+          icon: 'lucide-rotate-ccw',
+          onClick: () => (isResetAsked.value = true),
         },
         {
           label: __('Open in Desk'),

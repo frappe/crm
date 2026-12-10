@@ -46,7 +46,7 @@ const options = computed(() =>
       suffix: () =>
         h(
           'span',
-          { class: 'text-sm text-ink-gray-5' },
+          { class: 'ml-auto pl-6 text-sm text-ink-gray-5' },
           getHiddenNote(props.list, item.name),
         ),
     },

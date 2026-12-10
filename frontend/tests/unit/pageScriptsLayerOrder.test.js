@@ -72,3 +72,30 @@ describe('page script layers', () => {
     expect(context.tabOrder).toEqual(['notes', 'activity', 'emails'])
   })
 })
+
+describe("the user's own layout layer", () => {
+  it('stays the last layer when a script layer is added after it', async () => {
+    const context = reactive({})
+    addStoreLayer(context, layer({ tabOrder: ['activity', 'emails', 'notes'] }))
+    addStoreLayer(context, layer({ tabOrder: ['emails'] }), 'Form', 'user', {
+      isLast: true,
+    })
+    addStoreLayer(context, layer({ tabOrder: ['notes'] }), 'Form', 'Site')
+    await nextTick()
+    expect(context.tabOrder).toEqual(['emails', 'notes', 'activity'])
+  })
+
+  it('is swapped in place and stays last', async () => {
+    const context = reactive({})
+    addStoreLayer(context, layer({ tabOrder: ['activity', 'notes'] }))
+    replaceStoreLayer(context, 'user', layer({ tabOrder: ['notes'] }), 'Form', {
+      isLast: true,
+    })
+    addStoreLayer(context, layer({ tabOrder: ['activity'] }), 'Form', 'Site')
+    await nextTick()
+    expect(context.tabOrder).toEqual(['notes', 'activity'])
+    replaceStoreLayer(context, 'user', layer({}), 'Form', { isLast: true })
+    await nextTick()
+    expect(context.tabOrder).toEqual(['activity', 'notes'])
+  })
+})

@@ -14,7 +14,8 @@ import { addStoreLayer, replaceStoreLayer } from './merge'
 import { reporterFor } from './problems'
 import { getPageSchema, schemaJson } from './schema'
 import { getDoctypeFields, getDynamicNames } from './meta'
-import { computed, effectScope } from 'vue'
+import { USER_LAYOUT } from '@/data/userLayout'
+import { computed, effectScope, toRaw } from 'vue'
 
 export { isPageScriptModule, isPageScriptSource }
 
@@ -45,6 +46,16 @@ export async function setupPageScripts(doctype, view, context, scripts) {
     .map((script) => ({ script, definition: getDefinition(script) }))
     .filter(({ definition }) => definition)
   const definitions = loaded.map(({ definition }) => definition)
+  const scriptDefinitions = new Map(
+    loaded
+      .filter(({ script }) => script.name !== USER_LAYOUT)
+      .map(({ script, definition }) => [script.name, definition]),
+  )
+  pageDefinitions.set(toRaw(context), scriptDefinitions)
+  for (const item of loaded) {
+    if (item.script.name === USER_LAYOUT)
+      item.definition = keepConditions(item.definition, scriptDefinitions)
+  }
   const knownNames = await getKnownNames(
     schema,
     doctype,
@@ -156,6 +167,7 @@ function setupPageScript({
     describe({ doctype, view, schema, page, report, definition }),
     view,
     script.name,
+    { isLast: script.name === USER_LAYOUT },
   )
   return controllers
 }
@@ -206,6 +218,69 @@ export async function replacePageScript(doctype, context, { name, source }) {
   })
   const replaced = replaceStoreLayer(context, name, stores)
   if (replaced) layerScopes.get(replaced)?.stop()
+  pageDefinitions.get(toRaw(context))?.set(name, definition)
+}
+
+// each record context's page script definitions by name, the user's layout left out
+const pageDefinitions = new WeakMap()
+
+/**
+ * Draw a record's page with the user's own `layout` (data/userLayout.js) as
+ * its last layer, in place of the one it has, as after Arrange page saves it.
+ * `{}` draws the page without it.
+ */
+export function replaceUserLayout(doctype, context, layout) {
+  const definitions = pageDefinitions.get(toRaw(context)) || new Map()
+  const definition = keepConditions(layout || {}, definitions)
+  const report = reporterFor(USER_LAYOUT)
+  const schema = getPageSchema(doctype, 'Form')
+  const host = createRecordHost(doctype, context, {}, report)
+  const page = createPage(host, schema, report)
+  const stores = describe({
+    doctype,
+    view: 'Form',
+    schema,
+    page,
+    report,
+    definition,
+  })
+  const replaced = replaceStoreLayer(context, USER_LAYOUT, stores, 'Form', {
+    isLast: true,
+  })
+  if (replaced) layerScopes.get(replaced)?.stop()
+}
+
+/**
+ * The user's layout without the `hidden: false` that would show an item a
+ * script hides with a function: an item that shows only sometimes stays out
+ * when it does not show.
+ */
+export function keepConditions(layout, definitions) {
+  const kept = { ...layout }
+  for (const list of ['tabs', 'panelSections', 'quickActions']) {
+    if (!isPlainObject(layout[list])) continue
+    kept[list] = Object.fromEntries(
+      Object.entries(layout[list]).map(([name, item]) => [
+        name,
+        item?.hidden === false && isHiddenInCode(definitions, list, name)
+          ? withoutHidden(item)
+          : item,
+      ]),
+    )
+  }
+  return kept
+}
+
+function isHiddenInCode(definitions, list, name) {
+  return [...definitions.values()].some(
+    (definition) => typeof definition?.[list]?.[name]?.hidden === 'function',
+  )
+}
+
+function withoutHidden(item) {
+  const copy = { ...item }
+  delete copy.hidden
+  return copy
 }
 
 const NOT_LOADED = Symbol('not loaded')

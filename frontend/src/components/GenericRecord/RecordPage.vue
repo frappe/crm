@@ -1,11 +1,21 @@
 <template>
   <LayoutHeader v-if="!isPhone">
     <template #left-header>
-      <div v-if="isCustomizing" class="flex min-w-0 items-baseline gap-3">
+      <div v-if="isCustomizing" class="flex min-w-0 items-center gap-3">
         <span class="truncate text-lg font-medium text-ink-gray-9">
-          {{ __('Arrange {0} page', [getDoctypeNoun(doctype)]) }}
+          {{
+            customize.canChooseScope()
+              ? __('Arrange {0} page', [getDoctypeNoun(doctype)])
+              : __('Arrange my {0} page', [getDoctypeNoun(doctype)])
+          }}
         </span>
-        <span class="truncate text-base text-ink-gray-5">
+        <ArrangeScopeSwitch
+          v-if="customize.canChooseScope()"
+          :scope="customize.state.scope"
+          :disabled="customize.state.isLoading || customize.state.isSaving"
+          @update:scope="customize.setScope"
+        />
+        <span v-if="customizeStatus" class="truncate text-base text-ink-gray-5">
           {{ customizeStatus }}
         </span>
       </div>
@@ -33,13 +43,14 @@
     </template>
     <template v-if="isCustomizing" #right-header>
       <Button
-        :label="__('Reset to default')"
-        :disabled="!customize.state.hasSiteLayout || customize.state.isSaving"
-        :tooltip="
-          customize.state.hasSiteLayout
-            ? ''
-            : __('The page shows its default layout')
+        variant="subtle"
+        :label="
+          customize.state.scope === 'me'
+            ? __('Reset to team layout')
+            : __('Reset to default')
         "
+        :disabled="!customize.state.hasLayout || customize.state.isSaving"
+        :tooltip="resetTooltip"
         @click="customize.reset"
       />
       <Button :label="__('Cancel')" @click="customize.cancel()" />
@@ -131,6 +142,7 @@
     :panelSections="panelSections"
     :glanceSections="phoneSections.glances"
     :showPeople="isPanelSectionOn(document.panelSections, 'people')"
+    :canResetLayout="customize.hasOwnLayout.value"
     :lockReason="lockReason"
     :canEmail="hasEmail(meta)"
     :canDuplicate="Boolean(permissions.data?.permissions?.create)"
@@ -149,6 +161,7 @@
     @attached="showAttachments"
     @duplicate="duplicate"
     @openDesk="openInDesk"
+    @resetLayout="customize.resetOwn"
     @delete="confirmDelete"
     @reload="reloadRecord"
   >
@@ -382,6 +395,7 @@
 
 <script setup>
 import { genericRecordCommands } from '@/components/CommandPalette/genericRecordCommands'
+import ArrangeScopeSwitch from '@/components/GenericRecord/customize/ArrangeScopeSwitch.vue'
 import CustomizeNotices from '@/components/GenericRecord/customize/CustomizeNotices.vue'
 import CustomizePanelList from '@/components/GenericRecord/customize/CustomizePanelList.vue'
 import CustomizeQuickActions from '@/components/GenericRecord/customize/CustomizeQuickActions.vue'
@@ -512,6 +526,7 @@ import {
   Tabs,
   call,
   createResource,
+  dialog,
   getCachedResource,
   toast,
   usePageMeta,
@@ -999,13 +1014,18 @@ function editSectionFields(name) {
 // keeps its own permission, and the section goes when none is allowed
 const customizeMenu = computed(() => {
   const options = [
-    // a System Manager arranges the page for the whole site, on a computer
-    isAdmin() &&
-      !isPhone.value && {
-        label: __('Arrange page'),
-        icon: 'lucide-panels-top-left',
-        onClick: customize.requestOpen,
-      },
+    // every user arranges the page for themselves, on a computer; a System
+    // Manager for the whole site too
+    !isPhone.value && {
+      label: __('Arrange page'),
+      icon: 'lucide-panels-top-left',
+      onClick: customize.requestOpen,
+    },
+    customize.hasOwnLayout.value && {
+      label: __('Reset to team layout'),
+      icon: 'lucide-rotate-ccw',
+      onClick: confirmResetOwnLayout,
+    },
     isManager() && {
       label: __('Edit fields'),
       icon: 'lucide-layout-panel-left',
@@ -1077,7 +1097,8 @@ const customize = useCustomizePage({
   doctype,
   document,
   label: getDoctypeNoun(doctype),
-  canOpen: () => isAdmin() && !isPhone.value,
+  canOpen: () => !isPhone.value,
+  canChooseScope: () => isAdmin(),
   // the Connections card is dashed only once this record's connections are known
   isReady: () =>
     state.value === 'loaded' &&
@@ -1109,11 +1130,29 @@ const isCustomizing = computed(() => customize.state.isOpen)
 const fieldCounts = computed(() => getFieldCounts(allPanelSections.value))
 const customizeStatus = computed(() => {
   const count = customize.changeCount.value
-  if (!count) return __('Everyone on this site sees this layout')
+  if (!count) return ''
   return count === 1
     ? __('1 unsaved change')
     : __('{0} unsaved changes', [count])
 })
+const resetTooltip = computed(() => {
+  if (customize.state.hasLayout) return ''
+  return customize.state.scope === 'me'
+    ? __('The page shows the team layout')
+    : __('The page shows its default layout')
+})
+
+function confirmResetOwnLayout() {
+  dialog.confirm({
+    title: __('Reset to team layout?'),
+    message: __(
+      'Your own layout of the {0} page will be removed. The page will show the team layout.',
+      [getDoctypeNoun(doctype)],
+    ),
+    confirmLabel: __('Reset'),
+    onConfirm: customize.resetOwn,
+  })
+}
 
 // the Details tab reads its layout from this shared, cached resource
 function onDetailsLayoutSaved() {

@@ -3,6 +3,15 @@ import { nextTick, reactive } from 'vue'
 // one list resource per getScript call, keyed by view, as CRM Form Script rows load
 const listResources = {}
 
+vi.mock('@/data/userLayout', () => ({
+  USER_LAYOUT: 'user-layout',
+  getUserLayout: () => ({
+    data: {},
+    fetched: true,
+    promise: Promise.resolve(),
+  }),
+  hasUserLayout: (layout) => Boolean(layout) && Object.keys(layout).length > 0,
+}))
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
     listResources[options.filters.view] = options

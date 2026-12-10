@@ -6,6 +6,15 @@ import { reactive } from 'vue'
 const listResources = {}
 const call = vi.fn(async () => null)
 
+vi.mock('@/data/userLayout', () => ({
+  USER_LAYOUT: 'user-layout',
+  getUserLayout: () => ({
+    data: {},
+    fetched: true,
+    promise: Promise.resolve(),
+  }),
+  hasUserLayout: (layout) => Boolean(layout) && Object.keys(layout).length > 0,
+}))
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
     listResources[`${options.filters.dt}:${options.filters.view}`] = options

@@ -6,6 +6,8 @@ import { defineSettings, getSettingStores } from '@/data/scriptSettings'
 import { getClassNames, createDocProxy } from '@/utils/scriptHelpers'
 import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
 import { scriptToast } from '@/utils/scriptToast'
+import { getUserLayout, hasUserLayout, USER_LAYOUT } from '@/data/userLayout'
+import { byLayerOrder } from '@/data/scriptOrder'
 import { isSetupListScript } from '@/utils'
 import {
   isPageScriptModule,
@@ -123,12 +125,14 @@ function declaresName(script, name) {
   return new RegExp(pattern).test(script)
 }
 
-// a row that runs later wins: a higher priority, then a newer row
-function byLayerOrder(a, b) {
-  return (
-    (a?.priority || 0) - (b?.priority || 0) ||
-    String(a?.creation || '').localeCompare(String(b?.creation || ''))
-  )
+// the user's own layout once loaded; a layout that fails to load is left out
+async function loadUserLayout(resource) {
+  try {
+    await resource.promise
+  } catch (error) {
+    console.error('CRM: could not load your page layout', error)
+  }
+  return resource.data
 }
 
 export function getScript(doctype, view = 'Form') {
@@ -167,17 +171,21 @@ export function getScript(doctype, view = 'Form') {
   if (hasRows && !doctypeScripts[scriptsKey] && !scripts.list.loading) {
     scripts.fetch()
   }
+  // the user's own layout of a record page is its last layer
+  const userLayout = view === 'Form' ? getUserLayout(doctype) : null
 
   // known as soon as the list is read from IndexedDB, before it refreshes
   const hasNoScripts = computed(
     () =>
       !getFileScriptLoader(fileScriptModules, doctype, view) &&
-      (!hasRows || (Array.isArray(scripts.data) && !scripts.data.length)),
+      (!hasRows || (Array.isArray(scripts.data) && !scripts.data.length)) &&
+      (!userLayout || (userLayout.data && !hasUserLayout(userLayout.data))),
   )
 
   async function setupScript(document, helpers = {}) {
-    const [fileModule] = await Promise.all([
+    const [fileModule, layout] = await Promise.all([
       loadFileScript(doctype, view),
+      userLayout && loadUserLayout(userLayout),
       hasRows && scripts.list.promise,
     ])
 
@@ -204,10 +212,12 @@ export function getScript(doctype, view = 'Form') {
     const hasFileScript = fileModule != null
     const hasDbScripts = scriptDefs && Object.keys(scriptDefs).length > 0
 
-    if (!hasFileScript && !hasDbScripts) return null
+    if (!hasFileScript && !hasDbScripts && !hasUserLayout(layout)) return null
 
     // a page script never runs as a class, nor a class as a page script
     const { classScripts, pageScripts } = splitScripts(fileModule, scriptDefs)
+    if (hasUserLayout(layout))
+      pageScripts.push({ name: USER_LAYOUT, definition: layout })
     const controllers = setupMultipleFormControllers(
       fileModule,
       classScripts,

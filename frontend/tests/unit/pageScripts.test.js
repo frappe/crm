@@ -24,6 +24,15 @@ const toast = vi.hoisted(() => ({
 // the resource a getScript call made, by `<doctype>:<view>`
 const listData = {}
 
+vi.mock('@/data/userLayout', () => ({
+  USER_LAYOUT: 'user-layout',
+  getUserLayout: () => ({
+    data: {},
+    fetched: true,
+    promise: Promise.resolve(),
+  }),
+  hasUserLayout: (layout) => Boolean(layout) && Object.keys(layout).length > 0,
+}))
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
     const key = `${options.filters.dt}:${options.filters.view}`
