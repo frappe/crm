@@ -13,8 +13,8 @@
     </div>
     <div v-if="loading" class="-mx-3 flex flex-col">
       <div v-for="i in 3" :key="i" class="flex h-10 items-center gap-3 px-3">
-        <Skeleton class="size-4 rounded" />
-        <Skeleton class="h-3.5 w-48 rounded" />
+        <Skeleton class="size-4 rounded-4" />
+        <Skeleton class="h-3.5 w-48 rounded-4" />
       </div>
     </div>
     <EmptyState
@@ -42,7 +42,7 @@
       >
         <template #item="{ element: row }">
           <div
-            class="group flex h-10 cursor-pointer items-center gap-3 rounded-lg px-3 hover:bg-surface-gray-1"
+            class="group flex h-10 cursor-pointer items-center gap-3 rounded-4 px-3 hover:bg-surface-gray-1"
             @click="emit('open', row)"
             @contextmenu="menuRow = row"
           >

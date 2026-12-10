@@ -47,7 +47,7 @@
         v-for="(problem, index) in problems"
         :key="index"
         type="button"
-        class="flex items-start gap-2 rounded text-left text-p-base hover:bg-surface-gray-1"
+        class="flex items-start gap-2 rounded-4 text-left text-p-base hover:bg-surface-gray-1"
         @click="goToLine(problem.line)"
       >
         <span
