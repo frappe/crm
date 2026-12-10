@@ -26,6 +26,15 @@
           class="pt-2"
           :text="answer"
         />
+        <ApprovalCards
+          v-else-if="status === 'needs_you' && approval"
+          class="!pt-3"
+          :approval="approval"
+          :answer="answerApproval"
+          :approveAll="approveAll"
+          @ask-changes="askForChanges"
+          @review="emit('open-in-flow')"
+        />
         <div v-else class="flex items-center gap-2 pt-2">
           <span
             class="flex-1 text-base"
@@ -98,15 +107,16 @@
       </div>
     </div>
     <span v-if="!question" class="text-p-sm text-ink-gray-5">
-      {{ __('Flow changes nothing until you keep its draft.') }}
+      {{ __('Flow changes nothing until you keep its draft or approve.') }}
     </span>
   </div>
 </template>
 
 <script setup>
+import ApprovalCards from '@/components/FlowChat/ApprovalCards.vue'
 import FlowAnswer from '@/components/FlowChat/FlowAnswer.vue'
 import { toolLabel } from '@/components/FlowChat/flowEvents'
-import { Button, LoadingIndicator } from 'frappe-ui'
+import { Button, LoadingIndicator, toast } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
 
 const props = defineProps({
@@ -121,11 +131,17 @@ const props = defineProps({
   // Flow's draft still has errors
   draftHasErrors: { type: Boolean, default: false },
   autofocus: { type: Boolean, default: false },
+  // a save Flow waits on, with how to answer it: the palette's approval card
+  approval: { type: Object, default: null },
+  answerApproval: { type: Function, default: null },
+  approveAll: { type: Function, default: null },
 })
 const emit = defineEmits(['ask', 'stop', 'open-in-flow'])
 
 const request = ref('')
 const input = ref(null)
+// "Ask for changes" on an approval: the next line is the answer to that call
+const changeFor = ref(null)
 
 const ideas = [
   __('Make a field required for a status'),
@@ -134,6 +150,7 @@ const ideas = [
 ]
 
 const placeholder = computed(() => {
+  if (changeFor.value) return __('What should Flow do instead?')
   if (!props.question)
     return props.isNew
       ? __('Describe what the {0} page should do', [props.noun])
@@ -187,11 +204,26 @@ function useIdea(idea) {
   input.value?.focus()
 }
 
-function send() {
+async function send() {
   const text = request.value.trim()
   if (!text || props.status === 'working') return
-  emit('ask', text)
   request.value = ''
+  if (!changeFor.value || !props.approval) return emit('ask', text)
+  const callId = changeFor.value
+  changeFor.value = null
+  try {
+    await props.answerApproval(callId, text)
+  } catch (error) {
+    request.value = text
+    toast.error(
+      error?.messages?.[0] || __('Could not send your answer to Flow'),
+    )
+  }
+}
+
+function askForChanges(callId) {
+  changeFor.value = callId
+  input.value?.focus()
 }
 
 onMounted(() => {

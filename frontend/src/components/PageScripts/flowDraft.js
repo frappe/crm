@@ -1,24 +1,30 @@
+import {
+  fillApprovalAnswers,
+  recordApprovalAnswer,
+  sendApprovalAnswers,
+} from '@/components/FlowChat/askFlow'
 import { call } from 'frappe-ui'
 import { computed, reactive } from 'vue'
 
-const CONTEXT = 'crm.api.scripts.get_script_context'
+const SKILL = 'crm/page-scripts'
 const CHECK = 'crm.api.scripts.check_script'
+const SAVE = 'crm.api.scripts.save_script'
 const POLL_INTERVAL = 1500
 // a run ends with one of these; "paused" waits on the user's approval
 const ENDED = { done: 'answered', aborted: 'stopped', error: 'error' }
 
-/** What the dialog sends Flow: the page, the script, the request, and how the draft comes back. */
+/** What the dialog sends Flow: the page, the script, the request; the skill holds the steps. */
 export function getFlowMessage({ doctype, name, script, isNew, request }) {
   const which = isNew
-    ? `a new script for the ${doctype} page`
-    : `the ${doctype} page script "${name}"`
+    ? `a new script for the ${doctype} page (doctype "${doctype}")`
+    : `the ${doctype} page script with row name "${name}" (doctype "${doctype}")`
   return [
-    `In CRM's Page scripts dialog I am editing ${which}. The script now:`,
+    `From CRM's Page scripts dialog: I am editing ${which}. Follow the ${SKILL} skill (load it once per chat): draft and check; save only when I say so.`,
+    'The script now:',
     '```js',
     script.trimEnd(),
     '```',
     request.trim(),
-    `Write the whole script in the page script format. Use the call_api tool for both APIs. First call ${CONTEXT} with doctype "${doctype}" and view "Form". Check each draft with ${CHECK} (doctype "${doctype}", view "Form", script). The dialog takes the script from your last ${CHECK} call, so check the final draft last. Do not save it: I review the draft and save it myself. Then say what changed in one or two short sentences, without the script: the dialog shows it. If the request is unclear, ask me instead of drafting.`,
   ].join('\n\n')
 }
 
@@ -28,6 +34,8 @@ export function readFlowTurn(entries, doctype) {
     steps: [],
     answer: '',
     draft: null,
+    // the row Flow saved after the user approved it
+    saved: null,
     replies: [],
     status: 'working',
     error: '',
@@ -54,6 +62,9 @@ function readEntry(turn, entry, results, doctype) {
     }
   } else if (entry.type === 'replies_suggested') {
     turn.replies = entry.replies || []
+  } else if (entry.type === 'run_started') {
+    // a run goes on after an approval
+    turn.status = 'working'
   } else if (entry.type === 'run_error') {
     Object.assign(turn, { status: 'error', error: entry.message || '' })
   } else if (entry.type === 'run_ended' && turn.status !== 'error') {
@@ -77,8 +88,17 @@ function readStep(turn, block, result, doctype) {
   if (path === CHECK && args.doctype === doctype && args.script) {
     turn.draft = {
       script: args.script,
+      // the name it saves under: a new script's first name, or a rename
+      name: args.new_name?.trim() || null,
       problems: output?.problems || [],
       summary: output?.summary || '',
+    }
+  }
+  if (path === SAVE && args.doctype === doctype && output?.saved) {
+    turn.saved = {
+      rowName: output.name,
+      script: args.script,
+      enabled: args.enabled ?? null,
     }
   }
   return step
@@ -146,6 +166,9 @@ export function useFlowDraft(doctype) {
     entries: [],
     sending: false,
     error: '',
+    // the batch of changes Flow waits on: { seq, calls, answers }, as in the palette
+    approval: null,
+    resuming: false,
   })
   let cursor = 0
   let timer = null
@@ -153,7 +176,7 @@ export function useFlowDraft(doctype) {
   const turn = computed(() => readFlowTurn(state.entries, doctype))
   const status = computed(() => {
     if (state.error) return 'error'
-    if (state.sending) return 'working'
+    if (state.sending || state.resuming) return 'working'
     return state.question ? turn.value.status : 'idle'
   })
 
@@ -164,6 +187,7 @@ export function useFlowDraft(doctype) {
       entries: [],
       sending: true,
       error: '',
+      approval: null,
     })
     try {
       if (state.session) {
@@ -190,11 +214,49 @@ export function useFlowDraft(doctype) {
     for (const entry of data?.entries || []) {
       if (entry.seq <= cursor) continue
       cursor = entry.seq
-      // a follow-up's log starts with the earlier run's rows the cursor has not passed
-      if (entry.type === 'run_started') state.entries = []
-      state.entries.push(entry)
+      readLogEntry(entry)
     }
-    if (turn.value.status === 'working') timer = setTimeout(poll, POLL_INTERVAL)
+    if (turn.value.status === 'working' || state.resuming)
+      timer = setTimeout(poll, POLL_INTERVAL)
+  }
+
+  function readLogEntry(entry) {
+    if (entry.type === 'run_started') {
+      // a follow-up's log starts with the earlier run's rows the cursor has not passed;
+      // a run that goes on after an approval keeps its turn
+      if (!state.resuming) state.entries = []
+      state.resuming = false
+    } else if (entry.type === 'approval_required') {
+      state.approval = { seq: entry.seq, calls: entry.calls || [], answers: {} }
+    } else if (entry.type === 'run_ended' && entry.reason !== 'paused') {
+      state.approval = null
+    }
+    state.entries.push(entry)
+  }
+
+  /** Answers one call of the waiting batch; the batch goes to Flow once all are answered. */
+  async function answerApproval(callId, answer) {
+    const approval = state.approval
+    if (approval && recordApprovalAnswer(approval, callId, answer))
+      await resume(approval)
+  }
+
+  function approveAll() {
+    if (!state.approval) return
+    fillApprovalAnswers(state.approval, 'Approve')
+    return resume(state.approval)
+  }
+
+  async function resume(approval) {
+    state.resuming = true
+    try {
+      await sendApprovalAnswers(state.session, approval)
+      state.approval = null
+      poll()
+    } catch (error) {
+      state.resuming = false
+      throw error
+    }
   }
 
   function stop() {
@@ -210,5 +272,14 @@ export function useFlowDraft(doctype) {
     stop()
   }
 
-  return { state, turn, status, ask, stop, dispose }
+  return {
+    state,
+    turn,
+    status,
+    ask,
+    stop,
+    dispose,
+    answerApproval,
+    approveAll,
+  }
 }

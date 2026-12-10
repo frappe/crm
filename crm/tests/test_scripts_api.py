@@ -356,7 +356,7 @@ class TestCheckAndSave(IntegrationTestCase):
 		self.assertEqual((result["saved"], result["name"]), (False, None))
 		[problem] = result["problems"]
 		self.assertEqual((problem["code"], problem["level"]), ("method_arguments", "error"))
-		self.assertEqual(problem["known"], ["doctype", "view", "script"])
+		self.assertEqual(problem["known"], ["doctype", "view", "script", "name", "new_name"])
 		self.assertIn("'crm.api.scripts.check_script' takes (doctype: str, view: ", problem["message"])
 		self.assertIn("Missing: doctype, view, script. Not taken: deal.", problem["message"])
 		self.assertFalse(frappe.db.exists("CRM Form Script", {"dt": "CRM Deal"}))
@@ -400,6 +400,18 @@ class TestScriptsDialog(IntegrationTestCase):
 
 	def get_names(self) -> list[str]:
 		return [row["name"] for row in scripts.get_scripts("CRM Deal", "Form")]
+
+	def test_check_script_checks_the_name_a_draft_saves_under(self):
+		insert_row("Taken", GOOD)
+		codes = lambda **names: [  # noqa: E731
+			p["code"] for p in scripts.check_script("CRM Deal", "Form", GOOD, **names)["problems"]
+		]
+		self.assertEqual(codes(), [])
+		self.assertEqual(codes(new_name="Fresh name"), [])
+		self.assertEqual(codes(new_name="Taken"), ["name_taken"])
+		# its own name is not taken from itself
+		self.assertEqual(codes(name="Taken", new_name="Taken"), [])
+		self.assertEqual(codes(new_name="  "), ["name_missing"])
 
 	def test_get_scripts_contract_and_winning_order(self):
 		insert_row("Low", GOOD, priority=10)

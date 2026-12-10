@@ -1,11 +1,18 @@
-import {
-  getDiffNote,
-  getFlowMessage,
-  getLineDiff,
-  readFlowTurn,
-} from '@/components/PageScripts/flowDraft'
+import { describe, expect, it, vi } from 'vitest'
+
+const call = vi.fn()
+
+vi.mock('frappe-ui', () => ({
+  call: (...args) => call(...args),
+  frappeRequest: vi.fn(),
+}))
+
+const { getDiffNote, getFlowMessage, getLineDiff, readFlowTurn, useFlowDraft } =
+  await import('@/components/PageScripts/flowDraft')
 
 const CHECK = 'crm.api.scripts.check_script'
+const SAVE = 'crm.api.scripts.save_script'
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve))
 
 function toolCall(id, method, args = {}, name = 'call_api') {
   return {
@@ -40,9 +47,8 @@ describe('Page scripts Flow: the message', () => {
     expect(message).toContain('"Lost reason"')
     expect(message).toContain('export default {}')
     expect(message).toContain('Hide the Calls tab')
-    expect(message).toContain(CHECK)
-    expect(message).toContain('crm.api.scripts.get_script_context')
-    expect(message).toMatch(/do not save/i)
+    expect(message).toContain('crm/page-scripts')
+    expect(message).toMatch(/save only when I say so/i)
   })
 
   it('says a new script is new', () => {
@@ -73,6 +79,7 @@ describe('Page scripts Flow: reading a turn', () => {
     )
     expect(turn.draft).toEqual({
       script: 'second',
+      name: null,
       problems: [],
       summary: 'Hides tab calls.',
     })
@@ -111,6 +118,20 @@ describe('Page scripts Flow: reading a turn', () => {
     expect(turn.steps[0].done).toBe(false)
   })
 
+  it("takes the draft's name from new_name", () => {
+    const turn = readFlowTurn(
+      [
+        toolCall('1', CHECK, {
+          doctype: 'CRM Lead',
+          script: 's',
+          new_name: ' Hide calls ',
+        }),
+      ],
+      'CRM Lead',
+    )
+    expect(turn.draft.name).toBe('Hide calls')
+  })
+
   it('leaves out a check of another page', () => {
     const turn = readFlowTurn(
       [toolCall('1', CHECK, { doctype: 'CRM Deal', script: 'deal' })],
@@ -144,6 +165,76 @@ describe('Page scripts Flow: reading a turn', () => {
       'CRM Lead',
     )
     expect(paused.status).toBe('needs_you')
+  })
+})
+
+describe('Page scripts Flow: a save Flow asks for', () => {
+  const SCRIPT = 'export default { tabs: { calls: { hidden: true } } }'
+  const SAVE_ARGS = {
+    doctype: 'CRM Lead',
+    view: 'Form',
+    script: SCRIPT,
+    new_name: 'Hide calls',
+  }
+  const beforeApproval = [
+    { seq: 1, type: 'run_started' },
+    {
+      seq: 2,
+      ...toolCall('C-1', CHECK, { doctype: 'CRM Lead', script: SCRIPT }),
+    },
+    { seq: 3, ...toolResult('C-1', { problems: [] }) },
+    { seq: 4, ...toolCall('S-1', SAVE, SAVE_ARGS) },
+    {
+      seq: 5,
+      type: 'approval_required',
+      calls: [{ id: 'S-1', name: 'call_api', args: {} }],
+    },
+    { seq: 6, type: 'run_ended', reason: 'paused' },
+  ]
+  const afterApproval = [
+    { seq: 7, type: 'run_started' },
+    { seq: 8, ...toolResult('S-1', { saved: true, name: 'Hide calls' }) },
+    { seq: 9, ...said('Saved as Hide calls.') },
+    { seq: 10, type: 'run_ended', reason: 'done' },
+  ]
+
+  it('reads the row Flow saved', () => {
+    const turn = readFlowTurn([...beforeApproval, ...afterApproval], 'CRM Lead')
+    expect(turn.status).toBe('answered')
+    expect(turn.saved).toEqual({
+      rowName: 'Hide calls',
+      script: SCRIPT,
+      enabled: null,
+    })
+  })
+
+  it('waits on the approval card, then keeps the turn as the run goes on', async () => {
+    const served = [beforeApproval, afterApproval]
+    call.mockReset()
+    call.mockImplementation(async (method) => {
+      if (method === 'crm.api.home.ask_flow') return { session: 'S-A' }
+      if (method === 'frappe.flow.api.entries')
+        return { entries: served.shift() || [] }
+      return {}
+    })
+    const flow = useFlowDraft('CRM Lead')
+    await flow.ask('Hide calls and save it', { script: '', isNew: true })
+    await flushPromises()
+    expect(flow.status.value).toBe('needs_you')
+    expect(flow.state.approval).toMatchObject({ seq: 5, answers: {} })
+
+    await flow.answerApproval('S-1', 'Approve')
+    await flushPromises()
+    expect(call).toHaveBeenCalledWith('frappe.flow.api.resume', {
+      session: 'S-A',
+      answers: { 'S-1': 'Approve' },
+      approval_seq: 5,
+    })
+    expect(flow.status.value).toBe('answered')
+    expect(flow.state.approval).toBe(null)
+    // the check before the pause still counts
+    expect(flow.turn.value.draft.script).toBe(SCRIPT)
+    expect(flow.turn.value.saved.rowName).toBe('Hide calls')
   })
 })
 

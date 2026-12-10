@@ -34,6 +34,9 @@
       :replies="flow.turn.value.replies"
       :draftHasErrors="draftHasErrors"
       :autofocus="askFlowFirst"
+      :approval="flow.state.approval"
+      :answerApproval="flow.answerApproval"
+      :approveAll="flow.approveAll"
       @ask="askFlow"
       @stop="flow.stop"
       @open-in-flow="openFlowSession(flow.state.session)"
@@ -189,7 +192,8 @@ const isDirty = computed(
     source.value !== saved.value.script,
 )
 
-// Flow writes a draft; only Keep draft puts it in the script, which then saves
+// Flow writes a draft; Keep draft puts it in the script, which then saves. A save Flow
+// asks for waits on the palette's approval card, then the editor takes what it saved.
 const flow = useFlowDraft(props.doctype)
 const flowOn = computed(() => canAskFlow.value && !readOnly)
 const flowWorking = computed(() => flow.status.value === 'working')
@@ -200,10 +204,32 @@ const draftHasErrors = computed(() =>
 onBeforeUnmount(flow.dispose)
 
 watch(flow.status, (status) => {
+  if (status !== 'answered') return
+  if (flow.turn.value.saved) takeFlowSave(flow.turn.value.saved)
   const found = flow.turn.value.draft
-  if (status !== 'answered' || !found || found.script === source.value) return
-  draft.value = { ...found, diff: getLineDiff(source.value, found.script) }
+  if (!found) return
+  const renames = Boolean(found.name) && found.name !== name.value.trim()
+  if (found.script === source.value && !renames) return
+  draft.value = {
+    ...found,
+    name: renames ? found.name : null,
+    diff: getLineDiff(source.value, found.script),
+  }
 })
+
+function takeFlowSave({ rowName, script, enabled: isEnabled }) {
+  const view = editor.value?.editor
+  if (view && script !== source.value)
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: script },
+      userEvent: 'input.flow',
+    })
+  else source.value = script
+  name.value = rowName
+  if (isEnabled !== null) enabled.value = Boolean(isEnabled)
+  saved.value = { rowName, name: rowName, enabled: enabled.value, script }
+  emit('saved', rowName)
+}
 
 function askFlow(request) {
   draft.value = null
@@ -221,6 +247,7 @@ function keepDraft() {
     changes: { from: 0, to: view.state.doc.length, insert: draft.value.script },
     userEvent: 'input.flow',
   })
+  if (draft.value.name) name.value = draft.value.name
   draft.value = null
   view.focus()
   saveNow()
@@ -306,7 +333,12 @@ const shownProblems = computed(() =>
   draft.value ? draft.value.problems : problems.value,
 )
 const scriptNote = computed(() => {
-  if (draft.value) return getDiffNote(draft.value.diff)
+  if (draft.value) {
+    const note = getDiffNote(draft.value.diff)
+    return draft.value.name
+      ? `${__('Name: {0}', [draft.value.name])} · ${note}`
+      : note
+  }
   return flowWorking.value ? __('Locked while Flow works') : ''
 })
 const status = computed(() => {
@@ -356,7 +388,8 @@ watch([source, name, enabled, canSave], () => {
 })
 
 const saveStatus = computed(() => {
-  if (readOnly || draft.value) return null
+  // a draft, or a save Flow waits on, speaks for itself
+  if (readOnly || draft.value || flow.state.approval) return null
   return getSaveStatus({
     saving: saving.value,
     pending: hasChanges.value,

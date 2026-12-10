@@ -157,41 +157,54 @@ export function retry() {
 }
 
 /**
- * Answers one call of the waiting batch with "Approve", "Deny" or what to change, as
- * Flow's panel does. A deny stops the run, so it denies the calls still undecided. The
- * batch goes to Flow once every call has an answer.
+ * Puts one answer ("Approve", "Deny" or what to change) on a waiting batch, as Flow's
+ * panel does: a deny stops the run, so it denies the calls still undecided. True once
+ * every call has an answer and the batch can go to Flow.
  */
+export function recordApprovalAnswer(approval, callId, answer) {
+  approval.answers[callId] = answer
+  if (answer === 'Deny') fillApprovalAnswers(approval, 'Deny')
+  return approval.calls.every((call) => call.id in approval.answers)
+}
+
+export function fillApprovalAnswers(approval, answer) {
+  for (const call of approval.calls)
+    if (!(call.id in approval.answers)) approval.answers[call.id] = answer
+}
+
+/** Sends a fully answered batch to Flow; a failed send reopens it, as Flow's panel does. */
+export async function sendApprovalAnswers(session, approval) {
+  try {
+    await call('frappe.flow.api.resume', {
+      session,
+      answers: { ...approval.answers },
+      approval_seq: approval.seq,
+    })
+  } catch (error) {
+    approval.answers = {}
+    throw error
+  }
+}
+
+/** Answers one call of the chat's waiting batch; the batch goes once all are answered. */
 export async function answerApproval(callId, answer) {
   const approval = askFlow.approval
-  if (!approval) return
-  approval.answers[callId] = answer
-  if (answer === 'Deny') {
-    for (const call of approval.calls)
-      if (!(call.id in approval.answers)) approval.answers[call.id] = 'Deny'
-  }
-  if (approval.calls.some((call) => !(call.id in approval.answers))) return
+  if (!approval || !recordApprovalAnswer(approval, callId, answer)) return
   await sendApproval(approval)
 }
 
 export function approveAll() {
   const approval = askFlow.approval
   if (!approval) return
-  for (const call of approval.calls)
-    if (!(call.id in approval.answers)) approval.answers[call.id] = 'Approve'
+  fillApprovalAnswers(approval, 'Approve')
   return sendApproval(approval)
 }
 
 async function sendApproval(approval) {
   Object.assign(askFlow, { status: 'working', label: __('Working') })
   try {
-    await call('frappe.flow.api.resume', {
-      session: askFlow.session,
-      answers: { ...approval.answers },
-      approval_seq: approval.seq,
-    })
+    await sendApprovalAnswers(askFlow.session, approval)
   } catch (error) {
-    // the batch reopens, as Flow's panel does after a failed resume
-    approval.answers = {}
     Object.assign(askFlow, { status: 'needs_you', label: '' })
     throw error
   }
