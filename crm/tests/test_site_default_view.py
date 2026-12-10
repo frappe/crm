@@ -254,7 +254,18 @@ class TestSaveAsDefault(IntegrationTestCase):
 		frappe.set_user(self.SALES_USER)
 		self.assertEqual(column_keys(get_list_view(DOCTYPE)), ["description"])
 
-	def test_an_unknown_field_is_refused(self):
+	def test_an_unknown_field_or_a_value_that_is_not_text_is_refused(self):
 		frappe.set_user(self.MANAGER)
-		with self.assertRaises(frappe.ValidationError):
-			set_default_columns(DOCTYPE, [column("no_such_field")])
+		for columns in (
+			[column("no_such_field")],
+			[{"key": ["priority"], "label": "Priority"}],
+			[{**column("priority"), "label": {"text": "Priority"}}],
+		):
+			with self.assertRaises(frappe.ValidationError):
+				set_default_columns(DOCTYPE, columns)
+		self.assertIsNone(get_site_default_view(DOCTYPE))
+
+	def test_a_doctype_that_does_not_open_in_crm_is_refused(self):
+		frappe.set_user("Administrator")
+		with self.assertRaises(frappe.DoesNotExistError):
+			set_default_columns("Has Role", [column("role")])

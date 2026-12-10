@@ -119,7 +119,7 @@ def get_site_default_view(doctype, view_type="list"):
 
 
 # what a site default keeps of a column: which field, its label and width, and how it draws
-SITE_DEFAULT_COLUMN_KEYS = ("key", "label", "type", "options", "align", "width")
+SITE_DEFAULT_COLUMN_KEYS = ("key", "label", "type", "options", "width")
 
 
 def save_site_default_columns(doctype, view_type, columns):
@@ -142,8 +142,15 @@ def new_site_default_view(doctype, view_type):
 
 
 def get_site_default_column(doctype, column):
+	"""The column's stored keys; its key must name a field of `doctype`, and each value is text."""
 	key = column.get("key")
-	is_field = key in default_fields or key in optional_fields or frappe.get_meta(doctype).has_field(key)
-	if not key or not is_field:
+	if not isinstance(key, str) or not is_column_field(doctype, key):
 		frappe.throw(_("{0} is not a field of {1}").format(key, doctype))
+	for name in SITE_DEFAULT_COLUMN_KEYS:
+		if column.get(name) is not None and not isinstance(column[name], str):
+			frappe.throw(_("The column {0} has a {1} that is not text").format(key, name))
 	return {name: column[name] for name in SITE_DEFAULT_COLUMN_KEYS if column.get(name)}
+
+
+def is_column_field(doctype, key):
+	return key in default_fields or key in optional_fields or frappe.get_meta(doctype).has_field(key)

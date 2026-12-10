@@ -39,7 +39,7 @@ function setup(viewType = 'list') {
     }),
     setSplitField: vi.fn(),
   }
-  const router = { push: vi.fn() }
+  const router = { push: vi.fn(() => Promise.resolve()) }
   const openFilter = vi.fn()
   const menu = useListColumnMenu({ view, viewType, fields, router, openFilter })
   return { view, router, openFilter, menu }
@@ -116,11 +116,18 @@ describe('the list header menu', () => {
     expect(openFilter).toHaveBeenCalledWith('status')
   })
 
-  test('Group by in the list view opens the Group by view for the field', () => {
+  test('Group by in the list view opens the Group by view for the field', async () => {
     const { menu, router } = setup()
-    menu.value.onColumnGroupBy({ fieldname: 'status' })
+    await menu.value.onColumnGroupBy({ fieldname: 'status' })
     expect(router.push).toHaveBeenCalled()
     expect(takeGroupByRequest('CRM Lead')).toBe('status')
+    expect(takeGroupByRequest('CRM Lead')).toBe(null)
+  })
+
+  test('a Group by whose navigation does not happen is dropped', async () => {
+    const { menu, router } = setup()
+    router.push.mockResolvedValue({ type: 4 })
+    await menu.value.onColumnGroupBy({ fieldname: 'status' })
     expect(takeGroupByRequest('CRM Lead')).toBe(null)
   })
 

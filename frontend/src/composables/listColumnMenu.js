@@ -1,4 +1,7 @@
-import { requestGroupBy } from '@/composables/groupByRequest'
+import {
+  requestGroupBy,
+  takeGroupByRequest,
+} from '@/composables/groupByRequest'
 import {
   getInsertableColumns,
   hideColumn,
@@ -62,11 +65,14 @@ export function useListColumnMenu({
     })
   }
 
-  // the list view opens the Group by view, which groups by the field and saves it
-  function groupBy({ fieldname }) {
+  // the list view opens the Group by view, which groups by the field and saves it;
+  // a navigation that does not happen drops the request
+  async function groupBy({ fieldname }) {
     if (viewType === 'group_by') return view.setSplitField(fieldname)
     requestGroupBy(doctype, fieldname)
-    router.push(getDoctypeRoute(doctype, null, { viewType: 'group_by' }))
+    const route = getDoctypeRoute(doctype, null, { viewType: 'group_by' })
+    const failure = await router.push(route).catch((error) => error)
+    if (failure) takeGroupByRequest(doctype)
   }
 
   return computed(() => ({

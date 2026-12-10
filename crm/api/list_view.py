@@ -361,6 +361,7 @@ def set_default_columns(
 	view_type: "list" or "group_by"; a view type with no default of its own uses the list's.
 	"""
 	frappe.only_for(("System Manager", "Sales Manager"))
+	check_doctype_opens(doctype)
 	view = save_site_default_columns(doctype, view_type, columns)
 	return {"name": view.name, "columns": frappe.parse_json(view.columns)}
 
