@@ -259,7 +259,7 @@ const allViews = computed(() => {
     ...sections,
     {
       key: 'chats',
-      name: 'Chats',
+      name: __('Chats'),
       opened: true,
       collapsible: true,
       views: chatRows(recentChats.value),

@@ -104,6 +104,13 @@ describe('chatRows', () => {
     ])
   })
 
+  it('shows a title as the user wrote it, not as a string of the app', () => {
+    const [newChat, titled, untitled] = chatRows(chats)
+    expect(newChat.verbatim).toBeUndefined()
+    expect(titled.verbatim).toBe(true)
+    expect(untitled.verbatim).toBe(true)
+  })
+
   it('shows at most five chats', () => {
     const many = Array.from({ length: 8 }, (_, i) => ({ name: `s${i}` }))
     expect(chatRows(many)).toHaveLength(6)

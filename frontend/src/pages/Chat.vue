@@ -10,7 +10,10 @@
     </LayoutHeader>
 
     <div class="min-h-0 flex-1">
-      <ErrorMessage v-if="error" class="p-5" :message="error" />
+      <div v-if="error" class="flex flex-col items-start gap-3 p-5">
+        <ErrorMessage :message="error" />
+        <Button :label="__('Try again')" @click="retry" />
+      </div>
       <FlowChat
         v-else
         :path="flowPath(session)"
@@ -29,7 +32,7 @@ import LayoutHeader from '@/components/LayoutHeader.vue'
 import { loadRecentChats, noteChatTitle } from '@/components/FlowChat/askFlow'
 import { getSettings } from '@/stores/settings'
 import { chatRoute, flowPath, loadFlowChat } from '@/utils/chat'
-import { Breadcrumbs, ErrorMessage, usePageMeta } from 'frappe-ui'
+import { Breadcrumbs, Button, ErrorMessage, usePageMeta } from 'frappe-ui'
 import { computed, defineAsyncComponent, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -43,13 +46,21 @@ const error = ref('')
 
 const session = computed(() => route.params.session || undefined)
 
+// A failed download waits here, so Try again loads the chat without a reload of the page.
+let loadAgain = null
+
 const FlowChat = defineAsyncComponent({
   loader: loadFlowChat,
-  onError(failure, retry, fail) {
+  onError(failure, retry) {
     error.value = failure.message
-    fail()
+    loadAgain = retry
   },
 })
+
+function retry() {
+  error.value = ''
+  loadAgain?.()
+}
 
 const breadcrumbs = computed(() =>
   [

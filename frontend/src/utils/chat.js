@@ -29,6 +29,8 @@ export function chatRoute(path, session) {
 
 // Flow's chat, in a chunk of its own: a hover or focus on a chat's row downloads it before
 // the Chat page mounts it.
+// The build needs a frappe that has it (frappe/frappe#49214): on an older one, such as
+// version-16 today, this import does not resolve and the build of CRM fails.
 export const loadFlowChat = () =>
   import('@framework/ui/FlowChat').then((flow) => flow.FlowChat)
 
@@ -49,6 +51,7 @@ export function chatRows(chats) {
     newChat,
     ...chats.slice(0, RECENT_CHATS_LIMIT).map((chat) => ({
       label: chat.title || __('Untitled chat'),
+      verbatim: true,
       icon: LucideMessagesSquare,
       key: chatKey(chat.name),
       to: { name: 'Chat', params: { session: chat.name } },

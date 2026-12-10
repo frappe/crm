@@ -13,7 +13,7 @@ import {
 } from '@/utils/doctypeRoutes'
 import { getDefaultViewType, getViewTypes } from '@/doctypes/views'
 import { withLayerHash } from '@/utils/layerHash'
-import { hasFlowLauncher } from '@/utils/flowLauncher'
+import { hasChatPage } from '@/utils/chat'
 import {
   afterRecordDialogNavigation,
   getRecordDialogRedirect,
@@ -415,7 +415,7 @@ router.beforeEach(async (to, from, routerNext) => {
     else next()
   } else if (!isLoggedIn) {
     window.location.href = '/login?redirect-to=/crm'
-  } else if (to.name === 'Chat' && !hasFlowLauncher()) {
+  } else if (to.name === 'Chat' && !hasChatPage(isMobileView())) {
     next({ name: 'Home' })
   } else if (to.matched.length === 0) {
     next({ name: 'Invalid Page' })
