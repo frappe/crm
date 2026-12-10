@@ -150,6 +150,17 @@ const documents = {
   },
 }
 
+// a doctype folder's doctype, as crm_call_log is CRM Call Log
+const doctypeOf = (folder) =>
+  folder
+    .split('_')
+    .map((word) =>
+      ['crm', 'fcrm'].includes(word)
+        ? word.toUpperCase()
+        : word[0].toUpperCase() + word.slice(1),
+    )
+    .join(' ')
+
 const { useDocument } = await import('@/data/document')
 const { useListScript } = await import('@/data/listScript')
 const { getHeaderItems } = await import('@/data/scriptSettings')
@@ -472,6 +483,46 @@ describe('bundled record scripts', () => {
       params: { leadId: 'L-1' },
     })
   })
+
+  it('list each tab they add in their views.json, which the checker reads', async () => {
+    const { getAppTabs } = await import('@/doctypes/views')
+    const { getPageSchema } = await import('@/pageScripts/schema')
+    const files = import.meta.glob('../../src/doctypes/*/record.js')
+    for (const [path, load] of Object.entries(files)) {
+      const folder = path.split('/').at(-2)
+      const doctype = doctypeOf(folder)
+      const builtin = getPageSchema(doctype).getBuiltinNames('tabs')
+      const { default: record } = await load()
+      const added = Object.keys(record.tabs || {}).filter(
+        (name) => !builtin.includes(name),
+      )
+      expect(Object.keys(getAppTabs(doctype)), folder).toEqual(added)
+    }
+  })
+
+  it('let a site script hide, relabel and move the tabs they add', async () => {
+    const { problemLog } = await import('@/pageScripts/problems')
+    const script = `export default {
+      tabs: { whatsapp: { hidden: true }, events: { label: 'Meetings' } },
+      order: { tabs: ['events'] },
+    }`
+    for (const doctype of ['CRM Lead', 'CRM Deal']) {
+      const record = await openRecord(
+        doctype,
+        `${doctype}-app-tabs`,
+        [script],
+        0,
+      )
+      const { tabs, tabOrder } = record.document
+      const tab = (name) => tabs.find((t) => t.name === name)
+      expect(tab('events').label).toBe('Meetings')
+      expect(tab('events').component).toBeDefined()
+      expect(tab('whatsapp').condition()).toBe(false)
+      expect(tabOrder[0]).toBe('events')
+      expect(problemLog.list(`${doctype}-Form-0`)).toEqual([])
+    }
+  })
+
   it('report no page script problem for any bundled record file', async () => {
     const { problemLog } = await import('@/pageScripts/problems')
     const doctypes = ['CRM Lead', 'CRM Deal', 'Contact', 'CRM Organization']

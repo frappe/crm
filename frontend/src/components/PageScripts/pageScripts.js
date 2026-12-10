@@ -76,6 +76,19 @@ export function getProblemNote(problems) {
     : fix
 }
 
+/**
+ * The editor's save line: it saves on its own, so it says where that stands. `pending` is
+ * a change that will save once its check is done; `failed` is the last save's error.
+ */
+export function getSaveStatus({ saving, pending, failed, hasName, hasErrors }) {
+  if (failed) return { text: __('Not saved: {0}', [failed]), error: true }
+  if (hasErrors) return { text: __('Not saved: fix the errors'), error: true }
+  // a new script starts with no name: that is a next step, not an error
+  if (!hasName) return { text: __('Not saved: add a name') }
+  if (saving || pending) return { text: __('Saving…') }
+  return { text: __('Saved') }
+}
+
 /** CodeMirror diagnostics for the problems that name a line of `doc`. */
 export function getDiagnostics(doc, problems) {
   return problems

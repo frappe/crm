@@ -16,6 +16,9 @@ const KIND_LABELS = {
  * entry is not checked for unknown items when its names are dynamic.
  * `knownNames.added` holds, by key, the items an earlier script adds, which a
  * later one may change as it likes.
+ * `addedNames` holds the items an earlier layer adds, such as the tabs of the
+ * doctype's record.js: a script patches one by name, and every property it
+ * sets merges over the item's.
  * `isUnknown` marks a value the caller could not work out, as the server's
  * checker does for an expression it does not run: it passes every check.
  */
@@ -23,6 +26,7 @@ export function validateDefinition(definition, schema, options) {
   const context = {
     schema,
     knownNames: {},
+    addedNames: {},
     doctype: '',
     isUnknown: () => false,
     ...options,
@@ -125,7 +129,7 @@ function validateItems(context, path, kindName, items) {
 }
 
 function validateItemName(context, path, kindName, name, item) {
-  const { schema, knownNames, doctype } = context
+  const { schema, knownNames, addedNames, doctype } = context
   const key = path.split('.')[0]
   const isTopLevel = !path.includes('.')
   if (!isTopLevel) return
@@ -133,6 +137,8 @@ function validateItemName(context, path, kindName, name, item) {
   if (knownNames.added?.[key]?.includes(name)) return
   const builtin = [...schema.getBuiltinNames(key), ...(knownNames[key] || [])]
   if (builtin.includes(name)) return validatePatch(context, key, name, item)
+  const added = addedNames[key] || []
+  if (added.includes(name)) return
   if (kindName === 'column')
     return validateFieldnames(context, `${path}.${name}`, [name])
   if (kindName === 'field') {
@@ -149,7 +155,10 @@ function validateItemName(context, path, kindName, name, item) {
     .map((set) => set.join(' and '))
     .join(', or ')
   const message = `No ${KIND_LABELS[kindName]} named '${name}' on ${doctype}, and the item has no ${needs} to add one`
-  problem(context, `${path}.${name}`, 'unknown_item', message, builtin)
+  problem(context, `${path}.${name}`, 'unknown_item', message, [
+    ...builtin,
+    ...added,
+  ])
 }
 
 function validatePatch(context, key, name, item) {

@@ -26,14 +26,24 @@ def get_script_context(doctype: str, view: str) -> dict:
 	schema = PageSchema(doctype, view)
 	rows = ScriptRows(doctype, view)
 	scripts = {"script": rows.site_script, "other_scripts": rows.get_other_scripts()}
+	note = get_crm_doctype_note(doctype)
 	if not schema.is_supported:
-		return {**unsupported_context(view), **scripts}
-	writer = ContextWriter(schema)
-	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
+		return {**note, **unsupported_context(view), **scripts}
 	pages = get_doctype_views(doctype)
+	writer = ContextWriter(schema, pages.get("tabs", {}) if view == "Form" else {})
+	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
 	dialog = {"opensIn": DIALOG_NOTE} if view == "Form" and pages.get("record") == "dialog" else {}
 	views = {"views": {key: pages[key] for key in VIEWS_KEYS if key in pages}}
-	return {"rules": VIEW_RULES[view], **dialog, **views, **writer.get(), **fields, **scripts}
+	return {**note, "rules": VIEW_RULES[view], **dialog, **views, **writer.get(), **fields, **scripts}
+
+
+def get_crm_doctype_note(doctype: str) -> dict:
+	"""A note when CRM has its own page for the same name: an agent asked for Lead means CRM Lead."""
+	crm_doctype = f"CRM {doctype}"
+	if not doctype_opens_in_crm(crm_doctype):
+		return {}
+	note = f"This is the {doctype} page, not CRM's: CRM's {doctype} page is {crm_doctype}. Use {crm_doctype} unless the user named {doctype}."
+	return {"doctypeNote": note}
 
 
 def get_doctype_views(doctype: str) -> dict:
@@ -69,11 +79,16 @@ def unsupported_context(view: str) -> dict:
 
 
 class ContextWriter:
-	"""The schema of one page, written compactly for an agent."""
+	"""The schema of one page, written compactly for an agent.
 
-	def __init__(self, schema: PageSchema):
+	app_tabs: the tabs the doctype's record.js adds, each {when}, from its views.json; a script
+	patches them as built-in tabs.
+	"""
+
+	def __init__(self, schema: PageSchema, app_tabs: dict | None = None):
 		self.schema = schema
 		self.names = SiteNames(schema)
+		self.app_tabs = app_tabs or {}
 
 	@property
 	def kinds(self) -> list[str]:
@@ -116,9 +131,13 @@ class ContextWriter:
 
 	def describe_items(self, name: str, key: dict, on_page: dict) -> dict:
 		builtin = self.names.get_builtin_names(name)
+		when = on_page.get("builtinWhen") or {}
+		if name == "tabs":
+			builtin = builtin + list(self.app_tabs)
+			when = {**when, **{tab: spec["when"] for tab, spec in self.app_tabs.items() if spec.get("when")}}
 		described = {"kind": key["kind"], "builtin": builtin}
-		if on_page.get("builtinWhen"):
-			described["when"] = on_page["builtinWhen"]
+		if when:
+			described["when"] = when
 		if builtin and on_page.get("patchable"):
 			described["builtinTakes"] = on_page["patchable"]
 		not_here = on_page.get("skipProperties") or []

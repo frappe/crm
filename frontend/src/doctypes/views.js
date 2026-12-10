@@ -1,8 +1,10 @@
 // views.json beside a doctype's record.js and list.js says how its pages show in
 // CRM: `"record": "dialog"` opens its records in a dialog over the page;
 // `"views"` lists the list page's view types and `"default_view"` the one it
-// opens on until the user sets a default of their own. The page script checker
-// bundles these files too (pageScripts/checker).
+// opens on until the user sets a default of their own; `"tabs"` names the tabs
+// its record.js adds to the record page, each with `when` it shows, which a
+// page script may hide, relabel, re-icon and order as it does a built-in tab.
+// The page script checker bundles these files too (pageScripts/checker).
 const files = import.meta.glob('./*/views.json', {
   eager: true,
   import: 'default',
@@ -27,6 +29,11 @@ export function getDoctypeViews(doctype) {
 /** Whether `doctype`'s record opens in a dialog over the page. */
 export function isDialogRecord(doctype) {
   return getDoctypeViews(doctype).record === 'dialog'
+}
+
+/** The tabs `doctype`'s record.js adds, each `{ when }`; {} without any. */
+export function getAppTabs(doctype) {
+  return getDoctypeViews(doctype).tabs || {}
 }
 
 /** The view types `doctype`'s list page offers, in its views.json's order. */

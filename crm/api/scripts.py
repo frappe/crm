@@ -34,7 +34,13 @@ def get_script_context(doctype: str, view: Literal["Form", "List", "Kanban", "Ca
 
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
-def check_script(doctype: str, view: Literal["Form", "List", "Kanban", "Cards"], script: str) -> dict:
+def check_script(
+	doctype: str,
+	view: Literal["Form", "List", "Kanban", "Cards"],
+	script: str,
+	name: str | None = None,
+	new_name: str | None = None,
+) -> dict:
 	"""Return the problems of a page script and a one-line summary of what it does.
 
 	Returns {problems, summary}: each problem is {level, path, code, message, known?, line?}.
@@ -43,11 +49,15 @@ def check_script(doctype: str, view: Literal["Form", "List", "Kanban", "Cards"],
 	view: Form (the record page), List (the list page), Kanban (the kanban board's cards) or Cards
 		(a cards.js).
 	script: the script's source, a module with one `export default { ... }`.
+	name: the script row the draft changes, as save_script takes it; none for a new script.
+	new_name: the name the draft saves under; an error when blank or another script has it.
 	"""
 	frappe.only_for("System Manager")
 	context.check_page_doctype(doctype)
 	check = ScriptCheck(doctype, view, script).run()
-	return {"problems": check.problems, "summary": check.summary}
+	name_problem = script_save.get_name_problem(name, new_name)
+	problems = [*check.problems, name_problem] if name_problem else check.problems
+	return {"problems": problems, "summary": check.summary}
 
 
 @frappe.whitelist(methods=["GET"])

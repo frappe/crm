@@ -1,6 +1,7 @@
 import { toolLabel } from './flowEvents'
 
 const CODE_TOOLS = new Set(['execute'])
+export const PAGE_SCRIPT_SAVE = 'crm.api.scripts.save_script'
 
 /**
  * What one call waiting for approval will do, as rows of label and value: the fields
@@ -12,7 +13,16 @@ export function summarizeCall(call) {
   const title = String(call.prompt || '').split('\n')[0] || toolLabel(call)
   if (CODE_TOOLS.has(call.name))
     return { title, code: true, description: args.description || '', rows: [] }
+  const pageScript = getPageScriptSave(args)
+  if (pageScript)
+    return { title, code: false, description: '', rows: [], pageScript }
   return { title, code: false, description: '', rows: rowsFor(call.name, args) }
+}
+
+/** save_script's args when a call saves a page script, through call_api or run_action. */
+export function getPageScriptSave(args) {
+  const path = args.method || args.action
+  return path === PAGE_SCRIPT_SAVE && args.args?.doctype ? args.args : null
 }
 
 function rowsFor(name, args) {

@@ -59,6 +59,8 @@ export async function setupPageScripts(doctype, view, context, scripts) {
     report,
   )
   const controllers = []
+  // a tab an earlier script adds, as record.js's Events, a later one may patch
+  const addedTabs = []
   for (const { script, definition } of loaded) {
     controllers.push(
       ...setupPageScript({
@@ -68,11 +70,14 @@ export async function setupPageScripts(doctype, view, context, scripts) {
         host,
         context,
         knownNames,
+        addedNames: { tabs: [...addedTabs] },
         childClasses: fields?.childClasses || {},
         script,
         definition,
       }),
     )
+    if (isPlainObject(definition.tabs))
+      addedTabs.push(...Object.keys(definition.tabs))
   }
   return controllers
 }
@@ -125,6 +130,7 @@ function setupPageScript({
   host,
   context,
   knownNames,
+  addedNames = {},
   childClasses,
   script,
   definition,
@@ -135,6 +141,7 @@ function setupPageScript({
     report,
     doctype,
     knownNames,
+    addedNames,
   })
   const controllers = buildControllers(withClearedErrors(definition, host), {
     className: doctype.replace(/\s+/g, ''),

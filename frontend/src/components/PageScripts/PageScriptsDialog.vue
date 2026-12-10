@@ -23,8 +23,11 @@
         ref="editorRef"
         :key="editing.key"
         :doctype="doctype"
+        :noun="noun"
         :row="editing.row"
         :builtIn="editing.builtIn"
+        :askFlowFirst="editing.askFlowFirst"
+        :paletteSave="editing.paletteSave"
         @saved="onSaved"
         @duplicate="startCopy"
         @back="leaveEditor"
@@ -41,6 +44,7 @@
         @undo="undoOrder"
         @open="openRow"
         @new="startNew"
+        @new-with-flow="startNew({ askFlowFirst: true })"
         @toggle="toggle"
         @reorder="reorder"
         @move="(row, to) => reorder(moveName(names, row.name, to))"
@@ -53,8 +57,13 @@
 </template>
 
 <script setup>
+import { loadAskFlowAvailability } from '@/components/FlowChat/askFlow'
 import PageScriptEditor from '@/components/PageScripts/PageScriptEditor.vue'
 import PageScriptsList from '@/components/PageScripts/PageScriptsList.vue'
+import {
+  paletteSaveToOpen,
+  takeSaveToOpen,
+} from '@/components/PageScripts/paletteSave'
 import {
   NEW_SCRIPT,
   getCopyName,
@@ -74,9 +83,11 @@ const props = defineProps({
 const shown = defineModel({ type: Boolean, default: false })
 
 const noun = getDoctypeNoun(props.doctype)
+// "Write with Flow" and the editor's Ask Flow row show only when Flow is on for the user
+loadAskFlowAvailability()
 const recordSource = getRecordSourceLoader(props.doctype)
 
-// the editor step: { key, row, builtIn }
+// the editor step: { key, row, builtIn, askFlowFirst, paletteSave }
 const editing = shallowRef(null)
 const editorRef = ref(null)
 let editorKey = 0
@@ -108,10 +119,11 @@ watch(
   (isShown) => {
     if (!isShown) return
     editing.value = null
-    scripts.reload()
+    openPaletteSave(scripts.reload())
   },
   { immediate: true },
 )
+watch(paletteSaveToOpen, () => shown.value && openPaletteSave())
 watch(rows, () => {
   loadErrors.value = Object.fromEntries(
     rows.value
@@ -127,16 +139,33 @@ const title = computed(() => {
   return editing.value.row.name || __('New script')
 })
 
-function edit(row, builtIn = false) {
-  editing.value = { key: ++editorKey, row, builtIn }
+function edit(
+  row,
+  builtIn = false,
+  { askFlowFirst = false, paletteSave = null } = {},
+) {
+  editing.value = { key: ++editorKey, row, builtIn, askFlowFirst, paletteSave }
+}
+
+// A save Flow waits on in the palette opens on its script, as Flow's draft: from the
+// cached rows at once, else once `loading` (the open's reload) brings them.
+async function openPaletteSave(loading = null) {
+  const sent = takeSaveToOpen(props.doctype)
+  if (!sent) return
+  const { name } = sent.save
+  if (!name) return startNew({ paletteSave: sent })
+  const findRow = () => scripts.data?.find((row) => row.name === name)
+  if (!findRow()) await (loading || scripts.reload()).catch(() => null)
+  if (findRow()) return edit(findRow(), false, { paletteSave: sent })
+  toast.error(__('Could not find the script “{0}”', [name]))
 }
 
 function openRow(row) {
   edit(row)
 }
 
-function startNew() {
-  edit({ script: NEW_SCRIPT, enabled: true, format: 'page' })
+function startNew(options) {
+  edit({ script: NEW_SCRIPT, enabled: true, format: 'page' }, false, options)
 }
 
 // a copy is a new row: Save never changes the row it came from
@@ -168,8 +197,9 @@ function leaveEditor() {
   whenDiscarded(() => (editing.value = null))
 }
 
-// unsaved edits are dropped only after the user says so
-function whenDiscarded(next) {
+// the editor saves what it can first; anything left is dropped only after the user says so
+async function whenDiscarded(next) {
+  await editorRef.value?.saveNow?.()
   if (!editorRef.value?.isDirty) return next()
   dialog.confirm({
     title: __('Discard changes?'),
@@ -180,11 +210,14 @@ function whenDiscarded(next) {
   })
 }
 
-async function onSaved(name) {
+// the editor stays open: it saves as you type, and a first save names the row
+function onSaved(name) {
   changed.value = true
-  session.saved.push(name)
-  editing.value = null
-  await scripts.reload()
+  if (!session.saved.includes(name)) session.saved.push(name)
+  const { row } = editing.value
+  if (row.name !== name)
+    editing.value = { ...editing.value, row: { ...row, name } }
+  scripts.reload()
 }
 
 async function toggle(row, enabled) {

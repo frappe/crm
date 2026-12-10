@@ -112,13 +112,19 @@
       <FlowAnswer v-if="askFlow.answer" :text="askFlow.answer" class="pt-4" />
       <AnswerActions
         v-if="askFlow.status === 'answered' && askFlow.answer"
+        :reload="showsSavedPageScript"
         @send="(reply) => ask(reply, { followUp: true })"
       />
 
       <ApprovalCards
         v-if="askFlow.status === 'needs_you' && askFlow.approval"
+        :approval="askFlow.approval"
+        :answer="answerApproval"
+        :approveAll="approveAll"
+        :recordDoctype="pageScriptsDoctype"
         @ask-changes="askForChanges"
         @review="handOff"
+        @open-page-script="openInPageScripts"
       />
 
       <div
@@ -171,6 +177,7 @@
 <script setup>
 import { Button, toast } from 'frappe-ui'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import LucideChevronDown from '~icons/lucide/chevron-down'
 import LucideChevronUp from '~icons/lucide/chevron-up'
 import LucideCornerDownRight from '~icons/lucide/corner-down-right'
@@ -184,17 +191,21 @@ import {
   closeCommandPalette,
   commandPaletteQuery,
 } from '@/composables/useCommandPalette'
+import { openInDialog } from '@/components/PageScripts/paletteSave'
+import { usersStore } from '@/stores/users'
 import AnswerActions from './AnswerActions.vue'
 import ApprovalCards from './ApprovalCards.vue'
 import ChatHistory from './ChatHistory.vue'
 import FlowAnswer from './FlowAnswer.vue'
 import {
   answerApproval,
+  approveAll,
   ask,
   askFlow,
   hideAskFlow,
   newChat,
   openInFlow,
+  recordContext,
   retry,
   stop,
 } from './askFlow'
@@ -230,6 +241,28 @@ watch(
     if (!approval) changeFor.value = null
   },
 )
+
+// a page script Flow saved shows after a reload, so the record page it is for offers one
+const route = useRoute()
+const { isAdmin } = usersStore()
+const showsSavedPageScript = computed(
+  () =>
+    Boolean(askFlow.savedPageScript) &&
+    recordContext(route)?.doctype === askFlow.savedPageScript.doctype,
+)
+
+// the record page's Page scripts dialog: System Managers, on a computer, as its menu item
+const pageScriptsDoctype = computed(() =>
+  inPalette && isAdmin() && !isPhone.value
+    ? recordContext(route)?.doctype || ''
+    : '',
+)
+
+// the dialog takes the save once the palette is gone, and answers the approval there
+async function openInPageScripts(callId, save) {
+  await closeCommandPalette()
+  openInDialog(callId, save)
+}
 
 const earlierLabel = computed(() => {
   const count = askFlow.earlier.length
