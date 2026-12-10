@@ -6,6 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 from crm.page_scripts.test_checker import require_node
 
 CLASS_SCRIPT = "class CRMDeal {\n  onRender() {}\n}"
@@ -17,9 +18,9 @@ def setUpModule():
 	require_node()
 
 
-def insert_row(name: str, view: str, script: str):
+def insert_row(name: str, view: str, script: str, **values):
 	row = {"doctype": "CRM Form Script", "name": name, "dt": "CRM Deal", "view": view, "script": script}
-	return frappe.get_doc({**row, "enabled": 1}).insert()
+	return frappe.get_doc({**row, "enabled": 1, **values}).insert()
 
 
 class TestCRMFormScript(IntegrationTestCase):
@@ -53,3 +54,13 @@ class TestCRMFormScript(IntegrationTestCase):
 		self.assertIsNone(row.summary)
 		row.enabled = 0
 		row.save()
+
+	def test_rows_come_by_priority_then_oldest_first(self):
+		scripts = [f"function setupList() {{ return {{ actions: [{{ label: '{n}' }}] }} }}" for n in "ABC"]
+		for name, script, priority, day in (
+			("High", scripts[0], 1, 1),
+			("Newer", scripts[1], 0, 3),
+			("Older", scripts[2], 0, 2),
+		):
+			insert_row(name, "List", script, priority=priority).db_set("creation", f"2026-12-0{day} 10:00:00")
+		self.assertEqual(get_form_script("CRM Deal", "List"), [scripts[2], scripts[1], scripts[0]])

@@ -129,16 +129,22 @@ let opened = 0
 // opens a record of a new 'GR Deal <n>' doctype with these CRM Form Script
 // sources; a function source gets the doctype's class name
 async function open(...scripts) {
+  return openRows(scripts.map((script) => ({ script })))
+}
+
+// rows in the order the server lists them, each `{ script, priority?, creation? }`
+async function openRows(rows) {
   const doctype = `GR Deal ${++opened}`
   const className = doctype.replace(/\s+/g, '')
   const record = useDocument(doctype, 'GRD-1')
   listResources[`${doctype}:Form`].onSuccess(
-    scripts.map((script, i) => ({
+    rows.map(({ script, ...row }, i) => ({
       name: `${doctype} script ${i}`,
       dt: doctype,
       view: 'Form',
       script: typeof script === 'function' ? script(className) : script,
       is_standard: 0,
+      ...row,
     })),
   )
   await record.setupFormScript()
@@ -257,6 +263,37 @@ describe('tabs, panel sections, statuses and order', () => {
     document.doc.status = 'Lost'
     await nextTick()
     expect(document.tabs[0].condition()).toBe(false)
+  })
+
+  it('lets the newer row win, whatever order the rows come in', async () => {
+    const { document } = await openRows([
+      {
+        script: `export default { tabs: { emails: { label: 'New' } }, order: { tabs: ['notes'] } }`,
+        creation: '2026-12-02 10:00:00',
+      },
+      {
+        script: `export default { tabs: { emails: { label: 'Old' } }, order: { tabs: ['deals', 'notes'] } }`,
+        creation: '2026-12-01 10:00:00',
+      },
+    ])
+    expect(document.tabs.map((t) => t.label)).toEqual(['New'])
+    expect(document.tabOrder).toEqual(['notes', 'deals'])
+  })
+
+  it('lets a higher priority win over a newer row', async () => {
+    const { document } = await openRows([
+      {
+        script: `export default { tabs: { emails: { label: 'Old' } }, order: { tabs: ['deals', 'notes'] } }`,
+        creation: '2026-12-01 10:00:00',
+        priority: 1,
+      },
+      {
+        script: `export default { tabs: { emails: { label: 'New' } }, order: { tabs: ['notes'] } }`,
+        creation: '2026-12-02 10:00:00',
+      },
+    ])
+    expect(document.tabs.map((t) => t.label)).toEqual(['Old'])
+    expect(document.tabOrder).toEqual(['deals', 'notes'])
   })
 
   it('orders header and quick actions', async () => {
