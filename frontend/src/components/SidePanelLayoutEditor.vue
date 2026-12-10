@@ -2,7 +2,7 @@
   <div>
     <Draggable :list="sections" item-key="name" class="flex flex-col gap-5.5">
       <template #item="{ element: section }">
-        <div class="flex flex-col gap-3">
+        <div class="flex flex-col gap-3" :data-layout-section="section.name">
           <div
             class="flex items-center justify-between rounded-4 px-2.5 py-2 bg-surface-gray-2"
           >

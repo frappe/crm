@@ -24,32 +24,24 @@
           </template>
         </TabTrigger>
       </TabList>
-      <div
-        v-if="hidden.start"
-        class="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-l from-transparent to-surface-base"
-        aria-hidden="true"
-      />
-      <div
-        v-if="hidden.end"
-        class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-r from-transparent to-surface-base"
-        aria-hidden="true"
-      />
+      <ScrollFades :hidden="hidden" />
     </div>
     <Button
       v-if="hidden.start || hidden.end"
       variant="ghost"
       :icon="hidden.end ? 'lucide-chevron-right' : 'lucide-chevron-left'"
       :label="hidden.end ? __('More tabs') : __('Earlier tabs')"
-      @click="scrollTabs"
+      @click="scrollOn"
     />
     <slot />
   </div>
 </template>
 
 <script setup>
-import { useResizeObserver } from '@vueuse/core'
+import ScrollFades from '@/components/GenericRecord/ScrollFades.vue'
+import { useScrollEnds } from '@/composables/scrollEnds'
 import { TabList, TabTrigger } from 'frappe-ui'
-import { computed, nextTick, reactive, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
 const props = defineProps({
   /** The page's tabs: `{ value, label, iconLeft, count }`. */
@@ -61,24 +53,8 @@ const props = defineProps({
 const list = useTemplateRef('list')
 const listElement = computed(() => list.value?.$el)
 // which ends of the tab list are scrolled out of view
-const hidden = reactive({ start: false, end: false })
+const { hidden, measure, scrollOn } = useScrollEnds(listElement)
 
-function measure() {
-  const element = listElement.value
-  if (!element) return
-  const { scrollLeft, clientWidth, scrollWidth } = element
-  hidden.start = scrollLeft > 1
-  hidden.end = scrollLeft + clientWidth < scrollWidth - 1
-}
-
-// the tabs out of view on the right, else back to the first
-function scrollTabs() {
-  const element = listElement.value
-  const left = hidden.end ? element.scrollLeft + element.clientWidth * 0.8 : 0
-  element.scrollTo({ left, behavior: 'smooth' })
-}
-
-useResizeObserver(listElement, measure)
 watch(
   () => listElement.value && props.activeTab,
   () =>

@@ -18,9 +18,9 @@ SETUP_FORM = "function setupForm({ doc }) {\n  return { actions: [] }\n}"
 NON_ADMIN = "page-scripts-test-user@example.com"
 PAGES = ("CRM Deal", "CRM Lead", "CRM Organization")
 JSON_BODY = ("keys", "properties", "handlers", "page")
-# measured on the test site: Deal 3,349 (the generic page, with its products table and the tabs its
-# record.js adds), Lead 3,158, Organization 3,053
-JSON_LIMIT = 3450
+# measured on the test site: Deal 3,451 (the generic page, with its products table, the tabs its
+# record.js adds and the quick actions Lead and Deal add); Lead and Organization are smaller
+JSON_LIMIT = 3500
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
@@ -425,15 +425,21 @@ class TestCheckAndSave(IntegrationTestCase):
 				str(unchanged.modified),
 			)
 
-	def test_several_custom_rows_pick_enabled_then_oldest(self):
+	def test_several_custom_rows_pick_the_row_that_wins_on_the_page(self):
 		clear_rows()
-		insert_row("A disabled", GOOD, enabled=0)
+		insert_row("A disabled", GOOD, enabled=0, priority=9)
 		insert_row("B enabled", GOOD)
 		insert_row("C enabled", GOOD)
 		context = scripts.get_script_context("CRM Deal", "Form")
-		self.assertEqual(context["script"]["name"], "B enabled")
-		self.assertEqual({o["name"] for o in context["other_scripts"]}, {"A disabled", "C enabled"})
-		self.assertEqual(scripts.save_script("CRM Deal", "Form", GOOD)["name"], "B enabled")
+		self.assertEqual(context["script"]["name"], "C enabled")
+		self.assertEqual({o["name"] for o in context["other_scripts"]}, {"A disabled", "B enabled"})
+		self.assertEqual(scripts.save_script("CRM Deal", "Form", GOOD)["name"], "C enabled")
+
+	def test_a_higher_priority_beats_a_newer_row(self):
+		clear_rows()
+		insert_row("A high", GOOD, priority=1)
+		insert_row("B newer", GOOD)
+		self.assertEqual(scripts.get_script_context("CRM Deal", "Form")["script"]["name"], "A high")
 
 
 class TestScriptsDialog(IntegrationTestCase):

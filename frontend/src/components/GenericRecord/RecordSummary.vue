@@ -84,11 +84,14 @@
           />
         </div>
       </div>
-      <RecordQuickActions
-        :actions="actions"
-        :getScriptProps="getScriptProps"
-        @run="(key) => emit('run', key)"
-      />
+      <!-- the Arrange page puts its own row here -->
+      <slot name="actions">
+        <RecordQuickActions
+          :actions="actions"
+          :getScriptProps="getScriptProps"
+          @run="(key) => emit('run', key)"
+        />
+      </slot>
     </div>
   </div>
 </template>

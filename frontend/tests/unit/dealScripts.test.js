@@ -151,8 +151,9 @@ describe('CRM Deal record script', () => {
     await call.run()
     expect(makeCall).toHaveBeenCalledWith('+91 1')
 
+    // a hidden action stays in the store, off, so the Arrange page lists it
     const quickActions = open().stores.value.quickActions
-    expect(itemNamed(quickActions, 'call')).toBeUndefined()
+    expect(itemNamed(quickActions, 'call').condition).toBe(false)
   })
 
   it('follows up with the organization, else the primary contact, else the deal', () => {

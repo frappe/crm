@@ -60,8 +60,14 @@ function context(overrides = {}) {
     menuActions: [
       { label: 'Copy record URL', icon: 'lucide-link', onClick: vi.fn() },
       {
-        label: 'Edit layout',
-        submenu: [{ label: 'Details', onClick: vi.fn() }],
+        group: 'Customize',
+        options: [
+          { label: 'Arrange page', onClick: vi.fn() },
+          {
+            label: 'Edit fields',
+            submenu: [{ label: 'Details', onClick: vi.fn() }],
+          },
+        ],
       },
       { label: 'Delete', icon: 'lucide-trash-2', onClick: vi.fn() },
     ],
@@ -115,11 +121,13 @@ describe('genericRecordCommands', () => {
     expect(ctx.runQuickAction).toHaveBeenCalledWith('details')
   })
 
-  it("adds the … menu's items, a submenu as a second step", async () => {
+  it("adds the … menu's items, a section's among them, a submenu as a second step", async () => {
     const commands = genericRecordCommands(context())
     expect(titles(commands)).toContain('Copy record URL')
+    expect(titles(commands)).toContain('Arrange page')
+    expect(titles(commands)).not.toContain('Customize')
     expect(titles(commands)).toContain('Delete')
-    const layout = find(commands, 'Edit layout')
+    const layout = find(commands, 'Edit fields')
     expect(titles(await layout.children())).toEqual(['Details'])
   })
 

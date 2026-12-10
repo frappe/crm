@@ -139,13 +139,27 @@ const groupedActions = computed(() => {
       _actions.push(action)
     })
 
-  if (props.menuActions.length) {
-    _actions.push({
-      group: 'More',
-      hideLabel: true,
-      options: props.menuActions,
-    })
-  }
+  _actions.push(...getMenuGroups(props.menuActions))
   return _actions
 })
+
+// ⋯'s own items: a run of plain items is a group without a heading, and an
+// item with `group` and `options` is a labelled section in its place
+function getMenuGroups(items) {
+  const groups = []
+  let run = null
+  for (const item of items) {
+    if (item.group) {
+      groups.push(item)
+      run = null
+      continue
+    }
+    if (!run) {
+      run = { group: `More ${groups.length + 1}`, hideLabel: true, options: [] }
+      groups.push(run)
+    }
+    run.options.push(item)
+  }
+  return groups
+}
 </script>

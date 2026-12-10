@@ -1,9 +1,12 @@
+import os
+import re
 from functools import cached_property
 
 import frappe
 from frappe.model import default_fields, optional_fields, table_fields
 
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
+from crm.page_scripts.checker import CheckerUnavailable, run_checker
 from crm.page_scripts.schema import PageSchema
 
 PAGE_LAYOUTS = ("Data Fields", "Side Panel", "Quick Entry")
@@ -65,9 +68,22 @@ class SiteNames:
 		sections = frappe.get_attr(dynamic["source"])(self.schema.doctype)
 		return [section[dynamic["take"]] for section in sections if section.get(dynamic["take"])]
 
+	@cached_property
+	def app_items(self) -> dict[str, list[str]]:
+		"""The tabs, panel sections and quick actions CRM's own record.js adds, by name: a site script may hide or order them."""
+		path = get_record_file_path(self.schema.doctype)
+		if self.schema.view != "Form" or not path or not os.path.exists(path):
+			return {}
+		with open(path, encoding="utf-8") as file:  # nosemgrep: frappe-security-file-traversal
+			source = file.read()
+		try:
+			return run_checker({"mode": "appItems", "source": source})
+		except CheckerUnavailable:
+			return {}
+
 	def get_known_names(self) -> dict:
 		"""The names the checker merges with the schema's built-in names, as the runtime does."""
-		known = {"fields": self.fields}
+		known = {"fields": self.fields, "added": self.app_items}
 		if (sections := self.panel_sections) is not None:
 			known["panelSections"] = sections
 		return known
@@ -75,8 +91,17 @@ class SiteNames:
 	def get_builtin_names(self, key: str) -> list[str]:
 		names = self.schema.get_builtin_names(key)
 		if key == "panelSections":
-			names = names + [name for name in self.panel_sections or [] if name not in names]
-		return names
+			names = names + (self.panel_sections or [])
+		names = names + self.app_items.get(key, [])
+		return list(dict.fromkeys(names))
+
+
+def get_record_file_path(doctype: str) -> str | None:
+	"""CRM's own record.js for `doctype`, as the frontend finds it (data/script.js)."""
+	folder = doctype.lower().replace(" ", "_")
+	if not re.fullmatch(r"\w+", folder):
+		return None
+	return frappe.get_app_path("crm", "..", "frontend", "src", "doctypes", folder, "record.js")
 
 
 def get_layout_fieldnames(doctype: str, layout: str) -> set[str]:

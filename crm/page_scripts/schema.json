@@ -19,7 +19,7 @@
 						"generic": {
 							"builtin": ["email", "comment", "attach", "print", "copy_link"],
 							"builtinWhen": {
-								"email": "has email field",
+								"email": "has email field, and hidden: false",
 								"attach": "user may edit",
 								"print": "user may print"
 							},
@@ -36,7 +36,7 @@
 							"builtin": ["details", "activity", "emails", "comments", "calls", "tasks", "notes", "attachments", "connections"],
 							"builtinWhen": {
 								"emails": "has email field",
-								"comments": "phone only",
+								"comments": "phone, or hidden: false",
 								"calls,tasks,notes": "has any, or in activityTabs",
 								"connections": "has any, and phone or Connections section hidden"
 							},
@@ -50,8 +50,8 @@
 					"kind": "section",
 					"pages": {
 						"generic": {
-							"builtin": ["connections"],
-							"patchable": ["hidden"],
+							"builtin": ["sla", "connections"],
+							"patchable": ["hidden", "collapsed"],
 							"dynamic": {
 								"source": "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections",
 								"args": { "doctype": "<doctype>" },
@@ -94,7 +94,7 @@
 						"header": ["generic"]
 					},
 					"pages": { "generic": {} },
-					"note": "{list: [names]}: these first, in order. quickActions, header: script items only."
+					"note": "{list: [names]}: these first, in order. header: script items only."
 				},
 				"fields": {
 					"shape": "items",
@@ -331,6 +331,7 @@
 				"icon": { "type": ["string", "object"], "appOnly": "object" },
 				"hidden": { "type": "boolean" },
 				"opened": { "type": "boolean" },
+				"collapsed": { "type": "boolean" },
 				"linkedList": { "type": "object" },
 				"render": { "type": "function", "render": true },
 				"title": { "type": "string", "appOnly": true, "note": "the phone sheet's title" },

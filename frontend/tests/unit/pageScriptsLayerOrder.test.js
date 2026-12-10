@@ -1,6 +1,6 @@
 // Which page script wins: a later layer, so a site's script over the app's record.js
 import { computed, nextTick, reactive } from 'vue'
-import { addStoreLayer } from '@/pageScripts/merge'
+import { addStoreLayer, replaceStoreLayer } from '@/pageScripts/merge'
 
 const layer = (stores) =>
   computed(() => ({
@@ -53,5 +53,22 @@ describe('page script layers', () => {
     addStoreLayer(context, layer({ statuses: ['Lost', 'Open'] }))
     await nextTick()
     expect(context.statuses).toEqual(['Open', 'Won', 'Lost'])
+  })
+
+  it('swaps a named layer in its place, so its order still wins', async () => {
+    const context = reactive({})
+    addStoreLayer(context, layer({ tabOrder: ['activity', 'emails', 'notes'] }))
+    const site = layer({ tabOrder: ['emails'] })
+    addStoreLayer(context, site, 'Form', 'Site script')
+    await nextTick()
+    expect(context.tabOrder).toEqual(['emails', 'activity', 'notes'])
+    const replaced = replaceStoreLayer(
+      context,
+      'Site script',
+      layer({ tabOrder: ['notes'] }),
+    )
+    await nextTick()
+    expect(replaced).toBe(site)
+    expect(context.tabOrder).toEqual(['notes', 'activity', 'emails'])
   })
 })
