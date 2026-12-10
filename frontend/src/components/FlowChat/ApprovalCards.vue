@@ -89,6 +89,16 @@
           :disabled="busy"
           @click="emit('ask-changes', item.call.id)"
         />
+        <Button
+          v-if="canOpenInDialog(item.summary.pageScript, recordDoctype)"
+          variant="ghost"
+          class="ms-auto"
+          :label="__('Open in Page scripts')"
+          :disabled="busy"
+          @click="
+            emit('open-page-script', item.call.id, item.summary.pageScript)
+          "
+        />
       </div>
     </div>
 
@@ -110,6 +120,7 @@
 import { Button, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import PageScriptApproval from '@/components/PageScripts/PageScriptApproval.vue'
+import { canOpenInDialog } from '@/components/PageScripts/paletteSave'
 import { summarizeCall } from './approvalSummary'
 
 const props = defineProps({
@@ -118,8 +129,10 @@ const props = defineProps({
   // (callId, answer) => Promise; answer is "Approve", "Deny" or what to change
   answer: { type: Function, required: true },
   approveAll: { type: Function, required: true },
+  // the doctype whose Page scripts dialog this page can open a save in
+  recordDoctype: { type: String, default: '' },
 })
-const emit = defineEmits(['ask-changes', 'review'])
+const emit = defineEmits(['ask-changes', 'review', 'open-page-script'])
 
 const busy = ref(false)
 
