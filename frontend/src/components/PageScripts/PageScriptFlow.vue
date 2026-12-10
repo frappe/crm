@@ -13,109 +13,129 @@
         @click="emit('stop')"
       />
     </div>
-    <template v-if="question">
-      <div class="flex items-start gap-3">
-        <span class="w-12 shrink-0 text-p-base leading-7 text-ink-gray-5">
-          {{ __('You') }}
-        </span>
-        <span class="flex-1 py-1 text-p-base text-ink-gray-8">
-          {{ question }}
-        </span>
-      </div>
-      <template v-if="status === 'working'">
-        <div
-          v-for="step in shownSteps"
-          :key="step.id"
-          class="flex h-8 items-center gap-3"
-        >
-          <span class="flex w-12 shrink-0">
-            <LoadingIndicator v-if="!step.done" class="size-4" />
-            <span v-else class="lucide-circle-check size-4 text-ink-gray-5" />
-          </span>
-          <span class="flex-1 truncate text-p-base text-ink-gray-8">
-            {{ getStepLabel(step) }}
-          </span>
-          <span v-if="step.method" class="font-mono text-p-sm text-ink-gray-5">
-            {{ step.method }}
-          </span>
-        </div>
-      </template>
-      <div v-else class="flex items-start gap-3">
-        <span class="w-12 shrink-0 text-p-base leading-7 text-ink-gray-5">
-          {{ __('Flow') }}
-        </span>
-        <div class="flex min-w-0 flex-1 items-center gap-2 py-1">
-          <FlowAnswer
-            v-if="status === 'answered' && answer"
-            class="min-w-0 flex-1 text-p-base"
-            :text="answer"
-          />
-          <span
-            v-else
-            class="flex-1 text-p-base"
-            :class="status === 'error' ? 'text-ink-red-6' : 'text-ink-gray-6'"
-          >
-            {{ endNote }}
-          </span>
-          <Button
-            v-if="status === 'error'"
-            variant="subtle"
-            :label="__('Try again')"
-            @click="emit('ask', question)"
-          />
-          <Button
-            v-else-if="status === 'needs_you'"
-            variant="subtle"
-            :label="__('Open in Flow')"
-            @click="emit('open-in-flow')"
-          />
-        </div>
-      </div>
+    <!-- one bordered box, as a chat composer: the turn above, the request field below -->
+    <div
+      class="flex flex-col gap-1 rounded-lg border border-outline-gray-2 p-1.5 focus-within:border-outline-gray-4"
+    >
       <div
-        v-if="status === 'answered' && replies.length"
-        class="flex flex-wrap gap-2 ps-[60px]"
+        v-if="question || isNew"
+        class="flex flex-col gap-1 px-1.5 pt-0.5"
+        :class="{ 'pb-1': status === 'working' }"
       >
-        <Button
-          v-for="reply in replies"
-          :key="reply"
-          variant="subtle"
-          :label="reply"
-          @click="emit('ask', reply)"
-        />
-      </div>
-    </template>
-    <div v-else-if="isNew" class="flex flex-wrap gap-2">
-      <Button
-        v-for="idea in ideas"
-        :key="idea"
-        variant="subtle"
-        :label="idea"
-        @click="request = idea"
-      />
-    </div>
-    <!-- hidden, not removed: a removed field blurs and writes its old text back -->
-    <div v-show="status !== 'working'">
-      <TextInput
-        ref="input"
-        v-model="request"
-        :placeholder="placeholder"
-        :aria-label="__('Ask Flow')"
-        @keydown.enter.prevent="send"
-      >
-        <template #prefix>
-          <span class="lucide-sparkles size-4 text-ink-gray-5" />
+        <template v-if="question">
+          <div class="flex items-start gap-3">
+            <span class="w-12 shrink-0 text-p-base leading-7 text-ink-gray-5">
+              {{ __('You') }}
+            </span>
+            <span class="flex-1 py-1 text-p-base text-ink-gray-8">
+              {{ question }}
+            </span>
+          </div>
+          <template v-if="status === 'working'">
+            <div
+              v-for="step in shownSteps"
+              :key="step.id"
+              class="flex h-8 items-center gap-3"
+            >
+              <span class="flex w-12 shrink-0">
+                <LoadingIndicator v-if="!step.done" class="size-4" />
+                <span
+                  v-else
+                  class="lucide-circle-check size-4 text-ink-gray-5"
+                />
+              </span>
+              <span class="flex-1 truncate text-p-base text-ink-gray-8">
+                {{ getStepLabel(step) }}
+              </span>
+              <span
+                v-if="step.method"
+                class="font-mono text-p-sm text-ink-gray-5"
+              >
+                {{ step.method }}
+              </span>
+            </div>
+          </template>
+          <div v-else class="flex items-start gap-3">
+            <span class="w-12 shrink-0 text-p-base leading-7 text-ink-gray-5">
+              {{ __('Flow') }}
+            </span>
+            <div class="flex min-w-0 flex-1 items-center gap-2 py-1">
+              <FlowAnswer
+                v-if="status === 'answered' && answer"
+                class="min-w-0 flex-1 text-p-base"
+                :text="answer"
+              />
+              <span
+                v-else
+                class="flex-1 text-p-base"
+                :class="
+                  status === 'error' ? 'text-ink-red-6' : 'text-ink-gray-6'
+                "
+              >
+                {{ endNote }}
+              </span>
+              <Button
+                v-if="status === 'error'"
+                variant="subtle"
+                :label="__('Try again')"
+                @click="emit('ask', question)"
+              />
+              <Button
+                v-else-if="status === 'needs_you'"
+                variant="subtle"
+                :label="__('Open in Flow')"
+                @click="emit('open-in-flow')"
+              />
+            </div>
+          </div>
+          <div
+            v-if="status === 'answered' && replies.length"
+            class="flex flex-wrap gap-2 ps-[60px]"
+          >
+            <Button
+              v-for="reply in replies"
+              :key="reply"
+              variant="subtle"
+              :label="reply"
+              @click="emit('ask', reply)"
+            />
+          </div>
         </template>
-        <template #suffix>
+        <div v-else class="flex flex-wrap gap-2">
           <Button
-            variant="ghost"
-            size="sm"
-            icon="lucide-arrow-up"
-            :aria-label="__('Send to Flow')"
-            :disabled="!request.trim()"
-            @click="send"
+            v-for="idea in ideas"
+            :key="idea"
+            variant="subtle"
+            :label="idea"
+            @click="request = idea"
           />
-        </template>
-      </TextInput>
+        </div>
+      </div>
+      <!-- hidden, not removed: a removed field blurs and writes its old text back -->
+      <div v-show="status !== 'working'">
+        <TextInput
+          ref="input"
+          v-model="request"
+          variant="ghost"
+          :placeholder="placeholder"
+          :aria-label="__('Ask Flow')"
+          @keydown.enter.prevent="send"
+        >
+          <template #prefix>
+            <span class="lucide-sparkles size-4 text-ink-gray-5" />
+          </template>
+          <template #suffix>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="lucide-arrow-up"
+              :aria-label="__('Send to Flow')"
+              :disabled="!request.trim()"
+              @click="send"
+            />
+          </template>
+        </TextInput>
+      </div>
     </div>
     <span v-if="!question" class="text-p-sm text-ink-gray-5">
       {{ __('Flow changes nothing until you keep its draft.') }}
@@ -179,12 +199,15 @@ const endNote = computed(
 // the script steps that worked, then what Flow does now; its searches and retries stay out
 const SCRIPT_STEPS = ['get_script_context', 'check_script']
 const shownSteps = computed(() => {
-  const done = props.steps.filter(
-    (step) => step.done && !step.failed && SCRIPT_STEPS.includes(step.method),
-  )
+  // each script step once, as its latest call: Flow may read the context twice
+  const shown = new Map()
+  for (const step of props.steps)
+    if (step.done && !step.failed && SCRIPT_STEPS.includes(step.method))
+      shown.set(step.method, step)
   const current = props.steps.at(-1)
   const now = current && !current.done ? current : { id: 'working' }
-  return [...done, now]
+  shown.delete(now.method)
+  return [...shown.values(), now]
 })
 
 function getStepLabel(step) {
