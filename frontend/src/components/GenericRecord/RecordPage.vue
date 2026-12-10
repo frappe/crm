@@ -33,7 +33,6 @@
     </template>
     <template v-if="isCustomizing" #right-header>
       <Button
-        variant="ghost"
         :label="__('Reset to default')"
         :disabled="!customize.state.hasSiteLayout || customize.state.isSaving"
         :tooltip="
