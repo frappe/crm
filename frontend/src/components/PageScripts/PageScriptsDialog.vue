@@ -1,5 +1,6 @@
 <template>
-  <Dialog v-model:open="open" :size="editing ? '4xl' : '2xl'">
+  <!-- one width and a fixed top edge, so going to a script and back does not move the dialog -->
+  <Dialog v-model:open="open" size="3xl" position="top">
     <template #title>
       <div class="flex min-w-0 items-center gap-2">
         <Button

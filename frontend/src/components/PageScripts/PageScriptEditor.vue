@@ -1,5 +1,6 @@
 <template>
-  <div class="flex flex-col gap-4">
+  <!-- on this element, so it runs before the record page's own Cmd+S -->
+  <div class="flex flex-col gap-4" @keydown="saveOnModS">
     <div
       v-if="isOldFormat"
       class="rounded-lg bg-surface-amber-2 px-3 py-2 text-p-base text-ink-amber-7"
@@ -270,6 +271,17 @@ async function save() {
   } finally {
     saving.value = false
   }
+}
+
+// Cmd+S right after typing waits for that text's check
+async function saveOnModS(event) {
+  const isModS =
+    (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's'
+  if (!isModS) return
+  event.preventDefault()
+  if (readOnly || saving.value) return
+  if (checking.value && !isOldFormat.value) await check()
+  if (canSave.value) save()
 }
 
 function toProblem(error) {

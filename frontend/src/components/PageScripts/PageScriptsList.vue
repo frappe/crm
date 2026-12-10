@@ -3,7 +3,7 @@
     <p class="text-p-base text-ink-gray-6">
       {{
         __(
-          'Scripts change the {0} page for everyone. When two scripts set the same thing, the higher one in this list wins.',
+          'Scripts change the {0} page for everyone. When two clash, the top one wins.',
           [noun],
         )
       }}
@@ -30,65 +30,68 @@
         )
       "
     />
-    <Draggable
-      v-else
-      :list="rows"
-      item-key="name"
-      handle=".drag-handle"
-      class="-mx-3 flex flex-col"
-      ghost-class="opacity-50"
-      @end="onDragEnd"
-    >
-      <template #item="{ element: row }">
-        <div
-          class="group flex h-10 cursor-pointer items-center gap-3 rounded-lg px-3 hover:bg-surface-gray-1"
-          @click="emit('open', row)"
-        >
-          <span
-            class="drag-handle lucide-grip-vertical size-4 shrink-0 cursor-grab text-ink-gray-4"
-            :aria-label="__('Drag to reorder')"
-            @click.stop
-          />
-          <div class="flex min-w-0 flex-1 items-center gap-2">
-            <Tooltip :text="row.summary" :disabled="!row.summary">
-              <span
-                class="truncate text-p-base"
-                :class="row.enabled ? 'text-ink-gray-8' : 'text-ink-gray-5'"
-              >
-                {{ row.name }}
-              </span>
-            </Tooltip>
-            <Tooltip
-              v-for="badge in getBadges(row)"
-              :key="badge.label"
-              :text="badge.tooltip"
-              :disabled="!badge.tooltip"
-            >
-              <Badge
-                :label="badge.label"
-                :theme="badge.theme"
-                variant="subtle"
-                class="shrink-0"
-              />
-            </Tooltip>
-          </div>
-          <Switch
-            :modelValue="row.enabled"
-            :aria-label="__('Enabled')"
-            @click.stop
-            @update:modelValue="emit('toggle', row, $event)"
-          />
-          <Dropdown :options="getMenu(row)" align="end">
-            <Button
-              variant="ghost"
-              icon="lucide-more-horizontal"
-              :aria-label="__('More')"
+    <!-- one menu for the list: a row's right-click picks its items before it opens -->
+    <ContextMenu v-else :options="menuRow ? getMenu(menuRow) : []">
+      <Draggable
+        :list="rows"
+        item-key="name"
+        handle=".drag-handle"
+        class="-mx-3 flex flex-col"
+        ghost-class="opacity-50"
+        @end="onDragEnd"
+      >
+        <template #item="{ element: row }">
+          <div
+            class="group flex h-10 cursor-pointer items-center gap-3 rounded-lg px-3 hover:bg-surface-gray-1"
+            @click="emit('open', row)"
+            @contextmenu="menuRow = row"
+          >
+            <span
+              class="drag-handle lucide-grip-vertical size-4 shrink-0 cursor-grab text-ink-gray-4"
+              :aria-label="__('Drag to reorder')"
               @click.stop
             />
-          </Dropdown>
-        </div>
-      </template>
-    </Draggable>
+            <div class="flex min-w-0 flex-1 items-center gap-2">
+              <Tooltip :text="row.summary" :disabled="!row.summary">
+                <span
+                  class="truncate text-p-base"
+                  :class="row.enabled ? 'text-ink-gray-8' : 'text-ink-gray-5'"
+                >
+                  {{ row.name }}
+                </span>
+              </Tooltip>
+              <Tooltip
+                v-for="badge in getBadges(row)"
+                :key="badge.label"
+                :text="badge.tooltip"
+                :disabled="!badge.tooltip"
+              >
+                <Badge
+                  :label="badge.label"
+                  :theme="badge.theme"
+                  variant="subtle"
+                  class="shrink-0"
+                />
+              </Tooltip>
+            </div>
+            <Switch
+              :modelValue="row.enabled"
+              :aria-label="__('Enabled')"
+              @click.stop
+              @update:modelValue="emit('toggle', row, $event)"
+            />
+            <Dropdown :options="getMenu(row)" align="end">
+              <Button
+                variant="ghost"
+                icon="lucide-more-horizontal"
+                :aria-label="__('More')"
+                @click.stop
+              />
+            </Dropdown>
+          </div>
+        </template>
+      </Draggable>
+    </ContextMenu>
     <template v-if="hasRecordFile">
       <div class="mt-3 mb-1 text-p-base-medium text-ink-gray-5">
         {{ __('Built into CRM') }}
@@ -137,7 +140,16 @@
 
 <script setup>
 import EmptyState from '@/components/ListViews/EmptyState.vue'
-import { Badge, Button, Dropdown, Skeleton, Switch, Tooltip } from 'frappe-ui'
+import {
+  Badge,
+  Button,
+  ContextMenu,
+  Dropdown,
+  Skeleton,
+  Switch,
+  Tooltip,
+} from 'frappe-ui'
+import { shallowRef } from 'vue'
 import Draggable from 'vuedraggable'
 
 const props = defineProps({
@@ -160,6 +172,8 @@ const emit = defineEmits([
   'view-file',
   'undo',
 ])
+
+const menuRow = shallowRef(null)
 
 function onDragEnd({ oldIndex, newIndex }) {
   if (oldIndex !== newIndex)
