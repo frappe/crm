@@ -159,9 +159,11 @@ describe('getNotices', () => {
     expect(notices[0].action).toBeFalsy()
   })
 
-  it('notes an older script only when one is enabled', () => {
+  it('notes other page settings only when an old script is enabled', () => {
     expect(getFootnote(state())).toBe('')
-    expect(getFootnote(state({ hasOldScript: true }))).toMatch(/older script/)
+    expect(getFootnote(state({ hasOldScript: true }))).toBe(
+      'Other page settings can also move or hide items here.',
+    )
   })
 })
 

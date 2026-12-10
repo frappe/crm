@@ -37,10 +37,14 @@ export function getNotices(state, label) {
   return notices
 }
 
-/** The quiet line under the Arrange page hint, in the middle of the tab area. */
+/**
+ * The quiet line under the Arrange page hint, when an enabled old-format
+ * script can also change the layout. It does not say "script": a user who
+ * arranges only their own page may not know about scripts.
+ */
 export function getFootnote(state) {
   return state.hasOldScript
-    ? __('An older script also changes this page and may override the order.')
+    ? __('Other page settings can also move or hide items here.')
     : ''
 }
 

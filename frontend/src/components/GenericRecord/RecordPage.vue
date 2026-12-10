@@ -205,8 +205,17 @@
                   )
                 }}
               </p>
-              <p v-if="customize.footnote.value" class="text-p-sm">
+              <p
+                v-if="customize.footnote.value"
+                class="flex items-center gap-1 text-p-sm"
+              >
                 {{ customize.footnote.value }}
+                <Button
+                  v-if="canOpenPageScripts"
+                  variant="ghost"
+                  :label="__('Review')"
+                  @click="customize.leave(() => (showPageScripts = true))"
+                />
               </p>
             </div>
           </template>
@@ -970,6 +979,10 @@ function editSectionFields(name) {
   showSidePanelModal.value = true
 }
 
+// a System Manager opens the page's scripts, on a computer: from the ⋯ menu
+// and from Arrange page's footnote
+const canOpenPageScripts = computed(() => isAdmin() && !isPhone.value)
+
 // Arrange page, Edit fields and Page scripts share the ⋯ menu's Customize section; each
 // keeps its own permission, and the section goes when none is allowed
 const customizeMenu = computed(() => {
@@ -997,12 +1010,11 @@ const customizeMenu = computed(() => {
         },
       ],
     },
-    isAdmin() &&
-      !isPhone.value && {
-        label: __('Page scripts'),
-        icon: 'lucide-code',
-        onClick: () => (showPageScripts.value = true),
-      },
+    canOpenPageScripts.value && {
+      label: __('Page scripts'),
+      icon: 'lucide-code',
+      onClick: () => (showPageScripts.value = true),
+    },
   ].filter(Boolean)
   return options.length > 0 && { group: __('Customize'), options }
 })
