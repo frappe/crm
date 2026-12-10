@@ -19,12 +19,21 @@ import DoctypeModals from '@/components/Modals/DoctypeModals.vue'
 import { Dialogs } from '@/utils/dialogs'
 import { sessionStore } from '@/stores/session'
 import { FrappeUIProvider, setConfig } from 'frappe-ui'
+<<<<<<< HEAD
+=======
+import { initColorScheme } from '@/utils/colorScheme'
+>>>>>>> 23b6279 (fix: open in light theme when no theme is saved)
 import { layoutFor } from '@/components/Layouts/layouts'
 import { computed, provide } from 'vue'
 
 const session = sessionStore()
 provide('session', session)
 
+<<<<<<< HEAD
+=======
+initColorScheme()
+
+>>>>>>> 23b6279 (fix: open in light theme when no theme is saved)
 const Layout = computed(() => layoutFor(window.innerWidth))
 
 setConfig('systemTimezone', window.timezone?.system || null)
