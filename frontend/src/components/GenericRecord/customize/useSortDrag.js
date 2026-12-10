@@ -2,10 +2,12 @@ import { onBeforeUnmount } from 'vue'
 import './drag.css'
 
 /**
- * Drag options for a Draggable list of the Arrange page: the items slide
- * apart while one moves (no drop line), a drag starts after 4px, the dragged
- * item floats under the pointer and its slot stays empty, and Esc drops it
- * back where it was. `onMove(names)` gets the new order of the item names.
+ * Drag options for a Draggable list of the Arrange page: a drag starts after
+ * 4px; the dragged item stays in the list, faded, and moves through it as the
+ * pointer moves (nothing changes size), with its image under the pointer; a
+ * scrolling parent scrolls near its edges; Esc drops it back where it was;
+ * a release over a disabled control still drops it.
+ * `onMove(names)` gets the new order of the item names.
  */
 export function useSortDrag(onMove) {
   let isCancelled = false
@@ -22,6 +24,7 @@ export function useSortDrag(onMove) {
 
   function stop() {
     window.removeEventListener('keydown', cancelOnEscape, true)
+    document.body.classList.remove('customize-dragging')
   }
   onBeforeUnmount(stop)
 
@@ -31,6 +34,9 @@ export function useSortDrag(onMove) {
       forceFallback: true,
       fallbackTolerance: 4,
       fallbackOnBody: true,
+      scrollSensitivity: 48,
+      scrollSpeed: 12,
+      bubbleScroll: true,
       handle: '[data-drag-handle]',
       ghostClass: 'customize-drag-slot',
       fallbackClass: 'customize-drag-item',
@@ -39,6 +45,8 @@ export function useSortDrag(onMove) {
     onStart() {
       isCancelled = false
       window.addEventListener('keydown', cancelOnEscape, true)
+      // a disabled button under the pointer would swallow the release
+      document.body.classList.add('customize-dragging')
     },
     onEnd: stop,
     onUpdate(items) {

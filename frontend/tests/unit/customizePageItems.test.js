@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  getGripTooltip,
   getQuickActionItems,
   getSectionItems,
   getTabItems,
@@ -91,6 +92,15 @@ describe('getQuickActionItems', () => {
       ['comment', 'comment', true],
       ['copy_link', 'copyLink', true],
     ])
+  })
+})
+
+describe('getGripTooltip', () => {
+  it('says the grip drags, unless a script sets the order', () => {
+    expect(getGripTooltip({ isOrderCode: false })).toBe(
+      'Drag to move, click for options',
+    )
+    expect(getGripTooltip({ isOrderCode: true })).toBe('Click for options')
   })
 })
 

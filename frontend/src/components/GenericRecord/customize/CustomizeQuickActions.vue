@@ -32,7 +32,7 @@
               class="cursor-grab"
               :class="
                 list.isConditional(action.name) &&
-                'outline-dashed outline-1 -outline-offset-1 outline-outline-gray-3'
+                'border border-dashed border-outline-gray-3'
               "
               @click="menuFor = action.name"
             />

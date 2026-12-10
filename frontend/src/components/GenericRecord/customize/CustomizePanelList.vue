@@ -1,4 +1,4 @@
-<!-- The side panel's sections in Arrange page mode, as the page draws them: each moved in by its grip's width, dragged by the grip, with ⋯ on hover (Move up, Move down, Starts collapsed, Hide; a right-click opens it too). A section that starts collapsed draws closed and says so. While one drags, every section folds to its header. A section this record does not show is its title alone, in a dashed outline that says when it shows. "+ Add section" ends the list. -->
+<!-- The side panel's sections in Arrange page mode, as the page draws them: each moved in by its grip's width and dragged by the grip. A click on the grip, the ⋯ on hover or a right-click opens its menu (Move up, Move down, Starts collapsed, Hide). A section that starts collapsed draws closed and says so. A section keeps its height while one drags. A section this record does not show is its title alone, in a dashed outline on the section lanes that says when it shows. "+ Add section" ends the list. -->
 <template>
   <div class="flex flex-col">
     <Draggable
@@ -6,8 +6,6 @@
       itemKey="name"
       :disabled="list.isOrderCode"
       v-bind="drag.options"
-      @choose="isFolded = true"
-      @unchoose="isFolded = false"
       @start="drag.onStart"
       @end="drag.onEnd"
       @update:modelValue="drag.onUpdate"
@@ -15,15 +13,19 @@
       <template #item="{ element: item }">
         <div
           class="group relative border-t first:border-t-0"
-          :class="isFolded && 'max-h-[42px] overflow-hidden'"
           :data-section="item.name"
           @contextmenu.prevent="menuFor = item.name"
         >
-          <span
-            v-if="!list.isOrderCode"
+          <!-- the grip's icon sits where a plain grip would, 6px in -->
+          <Button
             data-drag-handle
-            class="lucide-grip-vertical absolute left-1.5 top-[13px] z-[2] size-4 cursor-grab text-ink-gray-4 group-hover:text-ink-gray-7"
-            :aria-label="__('Drag {0}', [item.label])"
+            variant="ghost"
+            size="xs"
+            icon="lucide-grip-vertical"
+            class="absolute left-0.5 top-[9px] z-[2] cursor-grab"
+            :label="__('{0}: drag to move, click for options', [item.label])"
+            :tooltip="getGripTooltip(list)"
+            @click="menuFor = item.name"
           />
           <div class="absolute right-3 top-[9px] z-[2] flex items-center gap-2">
             <span
@@ -47,7 +49,7 @@
             placement="left"
           >
             <div
-              class="m-1.5 flex h-[30px] items-center rounded-lg pl-[22px] text-base text-ink-gray-5 outline-dashed outline-1 -outline-offset-1 outline-outline-gray-3"
+              class="my-1.5 ml-[21px] mr-4 flex h-[30px] items-center rounded-4 border border-dashed border-outline-gray-3 pl-1.5 text-base text-ink-gray-5"
             >
               {{ item.label }}
             </div>
@@ -94,7 +96,8 @@ import HiddenItemsMenu from '@/components/GenericRecord/customize/HiddenItemsMen
 import ItemMenu from '@/components/GenericRecord/customize/ItemMenu.vue'
 import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
-import { Tooltip } from 'frappe-ui'
+import { getGripTooltip } from '@/components/GenericRecord/customize/pageItems'
+import { Button, Tooltip } from 'frappe-ui'
 import { ref } from 'vue'
 import Draggable from 'vuedraggable'
 
@@ -111,7 +114,6 @@ const props = defineProps({
 
 const drag = useSortDrag((names) => props.list.move(names))
 const menuFor = ref(null)
-const isFolded = ref(false)
 
 // a section draws open or closed as it would start
 function getSection(item) {

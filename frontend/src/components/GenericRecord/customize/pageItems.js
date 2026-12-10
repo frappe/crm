@@ -97,3 +97,10 @@ function getSectionReason(section, noun) {
 export function getHiddenNote(item) {
   return item.defaultHidden ? __('Off by default') : __('Hidden')
 }
+
+/** What a grip says on hover: it drags, unless a script sets the order. */
+export function getGripTooltip(list) {
+  return list.isOrderCode
+    ? __('Click for options')
+    : __('Drag to move, click for options')
+}

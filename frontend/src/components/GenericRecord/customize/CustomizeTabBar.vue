@@ -1,4 +1,4 @@
-<!-- The tab bar in Arrange page mode, one line as the page's own: each tab is a chip with a grip to drag it, its label to preview it, and ⋯ on hover (Move left, Move right, Hide; a right-click opens it too). A tab this record does not show has a dashed outline and says when it shows. "+ Add tab" sits outside the part that scrolls. -->
+<!-- The tab bar in Arrange page mode, one line as the page's own: each tab is a chip with a grip and its label. Drag the grip to move the tab; a click on the grip (Enter from the keyboard) or a right-click on the chip opens its menu (Move left, Move right, Hide); a click on the label previews the tab. A tab this record does not show has a dashed outline and says when it shows. "+ Add tab" sits outside the part that scrolls. -->
 <template>
   <div class="flex shrink-0 items-center gap-1 border-b pr-5">
     <div class="relative min-w-0 flex-1">
@@ -17,7 +17,7 @@
       >
         <template #item="{ element: tab }">
           <div
-            class="group relative flex h-7.5 shrink-0 cursor-pointer select-none items-center gap-1 rounded-lg pl-1.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+            class="relative flex h-7.5 shrink-0 cursor-pointer select-none items-center gap-0.5 rounded-4 border border-transparent pl-px pr-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
             :class="getChipClass(tab)"
             :data-tab="tab.name"
             role="tab"
@@ -27,17 +27,15 @@
             @keydown.enter.self="emit('preview', tab.name)"
             @contextmenu.prevent="menuFor = tab.name"
           >
-            <span
-              v-if="!list.isOrderCode"
+            <Button
               data-drag-handle
-              class="lucide-grip-vertical size-4 shrink-0 cursor-grab text-ink-gray-4 group-hover:text-ink-gray-7"
-              :aria-label="__('Drag {0}', [tab.label])"
-            />
-            <span
-              v-else-if="typeof tab.icon === 'string'"
-              class="size-4 shrink-0 text-ink-gray-6"
-              :class="tab.icon"
-              aria-hidden="true"
+              variant="ghost"
+              size="xs"
+              icon="lucide-grip-vertical"
+              class="cursor-grab"
+              :label="__('{0}: drag to move, click for options', [tab.label])"
+              :tooltip="getGripTooltip(list)"
+              @click.stop="menuFor = tab.name"
             />
             <Tooltip
               :text="tab.reason"
@@ -45,13 +43,19 @@
             >
               <span class="whitespace-nowrap">{{ tab.label }}</span>
             </Tooltip>
+            <!-- anchors the menu under the chip; the grip opens it -->
             <ItemMenu
               :list="list"
               :item="tab"
-              buttonClass="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+              align="start"
               :open="menuFor === tab.name"
               @update:open="(open) => (menuFor = open ? tab.name : null)"
-            />
+            >
+              <span
+                class="pointer-events-none absolute inset-0"
+                aria-hidden="true"
+              />
+            </ItemMenu>
           </div>
         </template>
       </Draggable>
@@ -75,6 +79,7 @@
 
 <script setup>
 import ScrollFades from '@/components/GenericRecord/ScrollFades.vue'
+import { getGripTooltip } from '@/components/GenericRecord/customize/pageItems'
 import HiddenItemsMenu from '@/components/GenericRecord/customize/HiddenItemsMenu.vue'
 import ItemMenu from '@/components/GenericRecord/customize/ItemMenu.vue'
 import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
@@ -108,10 +113,10 @@ function getChipClass(tab) {
   const isPreview = tab.name === props.previewTab
   return [
     isPreview
-      ? 'font-medium text-ink-gray-9 after:absolute after:inset-x-1.5 after:-bottom-[7px] after:h-px after:bg-ink-gray-9'
+      ? 'font-medium text-ink-gray-9 after:absolute after:inset-x-1.5 after:-bottom-[8px] after:h-px after:bg-ink-gray-9'
       : 'text-ink-gray-7',
     props.list.isConditional(tab.name) &&
-      'text-ink-gray-5 outline-dashed outline-1 -outline-offset-1 outline-outline-gray-3',
+      'border-dashed !border-outline-gray-3 text-ink-gray-5',
   ]
 }
 </script>
