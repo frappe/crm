@@ -9,6 +9,7 @@ import {
   isPageScriptSource,
 } from '@/pageScripts/core/source'
 import { validateDefinition } from '@/pageScripts/core/validate'
+import { getAppTabs } from '@/doctypes/views'
 
 function runtimeCodes({ script, page, view = 'Form' }) {
   const problems = []
@@ -25,6 +26,10 @@ function runtimeCodes({ script, page, view = 'Form' }) {
     report,
     doctype: 'CRM Deal',
     knownNames: parity.knownNames,
+    // as on the page, where CRM Deal's record.js adds these tabs first
+    addedNames: {
+      tabs: view === 'Form' ? Object.keys(getAppTabs('CRM Deal')) : [],
+    },
   })
   if (typeof definition.onOpen === 'function') {
     const doc = { status: 'Open', website: 'example.com' }

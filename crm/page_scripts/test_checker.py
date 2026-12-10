@@ -578,7 +578,14 @@ class TestListPage(IntegrationTestCase):
 		self.assertEqual(
 			run_checker({"mode": "views", "doctype": "CRM Task"}), {"record": "dialog", "problems": []}
 		)
-		self.assertEqual(run_checker({"mode": "views", "doctype": "CRM Deal"}), {"problems": []})
+		self.assertEqual(
+			run_checker({"mode": "views", "doctype": "CRM Lead"})["tabs"],
+			{
+				"events": {"when": "saved record"},
+				"whatsapp": {"when": "saved record, WhatsApp enabled for CRM"},
+			},
+		)
+		self.assertEqual(run_checker({"mode": "views", "doctype": "CRM Lost Reason"}), {"problems": []})
 		self.assertEqual(
 			run_checker({"mode": "views", "doctype": "FCRM Note"}),
 			{"record": "dialog", "views": ["list", "cards"], "default_view": "cards", "problems": []},
