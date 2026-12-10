@@ -35,11 +35,7 @@
       <Button
         variant="ghost"
         :label="__('Reset to default')"
-        :disabled="
-          !customize.state.hasSiteLayout ||
-          customize.state.isSaving ||
-          customize.state.isLocked
-        "
+        :disabled="!customize.state.hasSiteLayout || customize.state.isSaving"
         :tooltip="
           customize.state.hasSiteLayout
             ? ''
@@ -51,7 +47,7 @@
       <Button
         variant="solid"
         :label="__('Save')"
-        :disabled="!customize.isDirty.value || customize.state.isLocked"
+        :disabled="!customize.isDirty.value"
         :loading="customize.state.isSaving"
         @click="customize.save"
       />
@@ -201,40 +197,16 @@
               :notices="customize.notices.value"
               :footnote="customize.footnote.value"
             />
-            <!-- no tab's content while the page is arranged; a column, so more
-                 can sit under the hint -->
-            <div class="flex min-h-0 flex-1 flex-col">
-              <p
-                class="flex flex-1 items-center justify-center gap-2 px-5 text-center text-base text-ink-gray-5"
-              >
-                <template v-if="customize.state.isLocked">
-                  <span class="lucide-lock size-4" aria-hidden="true" />
-                  {{ __('Locked while Flow works') }}
-                </template>
-                <template v-else>
-                  {{
-                    __(
-                      'Drag tabs, quick actions and side panel sections to arrange the page',
-                    )
-                  }}
-                </template>
-              </p>
-              <!-- Ask Flow docks under the hint, on the centre's lanes; it covers nothing else -->
-              <div
-                v-if="canAskFlow"
-                class="mx-auto w-full max-w-3xl shrink-0 px-5 pb-4"
-              >
-                <ArrangeFlowBox
-                  :doctype="doctype"
-                  :label="getDoctypeNoun(doctype)"
-                  :customize="customize"
-                  @open-page-scripts="
-                    customize.leave(() => (showPageScripts = true))
-                  "
-                  @open-edit-fields="openEditFields"
-                />
-              </div>
-            </div>
+            <!-- no tab's content while the page is arranged -->
+            <p
+              class="flex flex-1 items-center justify-center px-5 text-center text-base text-ink-gray-5"
+            >
+              {{
+                __(
+                  'Drag tabs, quick actions and side panel sections to arrange the page',
+                )
+              }}
+            </p>
           </template>
           <RecordTabBar v-else :tabs="tabs" :activeTab="activeTab">
             <RecordTabAction
@@ -415,10 +387,6 @@ import {
   getTabItems,
 } from '@/components/GenericRecord/customize/pageItems'
 import { useCustomizePage } from '@/components/GenericRecord/customize/useCustomizePage'
-import {
-  canAskFlow,
-  loadAskFlowAvailability,
-} from '@/components/FlowChat/askFlow'
 import { getPageSchema } from '@/pageScripts/schema'
 import CustomActions from '@/components/CustomActions.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
@@ -991,10 +959,6 @@ const showPageScripts = ref(false)
 const PageScriptsDialog = defineAsyncComponent(
   () => import('@/components/PageScripts/PageScriptsDialog.vue'),
 )
-// Arrange page's Ask Flow box loads as the mode opens, with its source editor
-const loadArrangeFlowBox = () =>
-  import('@/components/GenericRecord/customize/ArrangeFlowBox.vue')
-const ArrangeFlowBox = defineAsyncComponent(loadArrangeFlowBox)
 // the section the side panel's fields editor opens on, from Arrange page
 const editedSection = ref(null)
 watch(showSidePanelModal, (isShown) => isShown || (editedSection.value = null))
@@ -1002,14 +966,6 @@ watch(showSidePanelModal, (isShown) => isShown || (editedSection.value = null))
 function editSectionFields(name) {
   editedSection.value = name
   showSidePanelModal.value = true
-}
-
-// Ask Flow's link to Edit fields leaves Arrange page first
-function openEditFields(which) {
-  customize.leave(() => {
-    if (which === 'details') showDataFieldsModal.value = true
-    else showSidePanelModal.value = true
-  })
 }
 
 // Arrange page, Edit fields and Page scripts share the ⋯ menu's Customize section; each
@@ -1122,17 +1078,6 @@ const customize = useCustomizePage({
     }
   },
 })
-
-// whether Flow is on for the user is read as the mode opens (from the menu or
-// a ?mode=arrange link), beside the mode's own reads
-watch(
-  () => customize.state.isLoading,
-  (isLoading) =>
-    isLoading &&
-    loadAskFlowAvailability().then(
-      () => canAskFlow.value && loadArrangeFlowBox(),
-    ),
-)
 const isCustomizing = computed(() => customize.state.isOpen)
 const fieldCounts = computed(() => getFieldCounts(allPanelSections.value))
 const customizeStatus = computed(() => {

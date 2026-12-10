@@ -151,7 +151,7 @@ export function getDiffNote({ added, removed }) {
 // the script steps that worked, then what Flow does now; its searches and retries stay out
 const SCRIPT_STEPS = ['get_script_context', 'check_script']
 
-/** The steps a Flow box shows while Flow works: each script step once, as its latest call, then the current one. */
+/** The steps the Page scripts Flow box shows while Flow works: each script step once, as its latest call, then the current one. */
 export function getShownSteps(steps) {
   const shown = new Map()
   for (const step of steps)
@@ -166,10 +166,9 @@ export function getShownSteps(steps) {
 /**
  * A Flow chat for one script, on the chat Home and the command palette use: `ask` sends
  * a request with the script, `chat.state` is the chat as the palette shows it, and `turn`
- * is what the dialog reads from Flow's log (steps, the draft, a save). `getMessage`
- * writes what Flow gets from the request and the script; Arrange page has its own.
+ * is what the dialog reads from Flow's log (steps, the draft, a save).
  */
-export function useFlowDraft(doctype, { getMessage = getFlowMessage } = {}) {
+export function useFlowDraft(doctype) {
   const rows = shallowRef([])
   const chat = createFlowChat({
     onRow: (row) => {
@@ -190,7 +189,7 @@ export function useFlowDraft(doctype, { getMessage = getFlowMessage } = {}) {
     rows.value = []
     return chat.ask(request, {
       followUp: Boolean(chat.state.session),
-      message: getMessage({ doctype, request, ...script }),
+      message: getFlowMessage({ doctype, request, ...script }),
     })
   }
 

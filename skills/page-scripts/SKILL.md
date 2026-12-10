@@ -1,6 +1,6 @@
 ---
 name: page-scripts
-description: Write or change a page script for a CRM record page, such as the Lead or Deal page, when the site runs the CRM app. Use to hide or move tabs, make fields required or read-only, add header buttons or dialogs, or for any request from CRM's Page scripts dialog or Arrange page.
+description: Write or change a page script for a CRM record page, such as the Lead or Deal page, when the site runs the CRM app. Use to hide or move tabs, make fields required or read-only, add header buttons or dialogs, or for any request from CRM's Page scripts dialog.
 ---
 
 # CRM page scripts
@@ -22,16 +22,10 @@ A page script changes one CRM record page for everyone: tabs, fields, header but
 
 The message says it comes from CRM's Page scripts dialog, and it holds the current script. The dialog takes your draft and its name from your **last** `check_script` call. So check the final draft last. Do not save: the user keeps the draft and the dialog saves it. When the user asks for a name, put it in `new_name` of the check, so they can keep it. Save with `save_script` (see below) only when the user tells you to save; the dialog then shows your save for approval.
 
-## From Arrange page
+## Move, hide or collapse tabs, sections and quick actions
 
-The message says it comes from CRM's Arrange page. It holds the site's script as Save would write it now, with the user's unsaved changes. Arrange page only moves, hides, shows and collapses what is already on the page.
-
-- **Change only the layout keys:** `order.tabs`, `order.panelSections`, `order.quickActions`, `tabs.<name>.hidden`, `panelSections.<name>.hidden`, `quickActions.<name>.hidden` and `panelSections.<name>.collapsed` (`true` starts the section collapsed, `false` open). Keep every other byte of the script as it is. A draft that changes anything else is not applied.
+- **Use the layout keys:** `order.tabs`, `order.panelSections`, `order.quickActions`, `tabs.<name>.hidden`, `panelSections.<name>.hidden`, `quickActions.<name>.hidden` and `panelSections.<name>.collapsed` (`true` starts the section collapsed, `false` open). Change them in the context's `script`, the one CRM's Arrange page also edits (a new script when it is empty), and keep the rest of it as it is.
 - **Use the real names.** The context's `keys.tabs`, `keys.panelSections` and `keys.quickActions` list them in `builtin`, with `labels` for the names that do not say their label, and the script adds its own. Match the user's words to a label. An `order` list puts its names first, in that order: to put Notes after Activity, list `["activity", "notes"]`.
-- **Check once, with the whole script** and without `name` or `new_name`. The page applies your last check as unsaved changes and lists them itself. Answer in one short sentence. Do not list the changes, and do not say they are applied or saved: the page decides.
-- **Save only when the user says so** ("… and save"): `save_script` with `{"doctype", "view": "Form", "script"}` and no `name`, after the check. The user approves it on the page.
-- **Not an arrangement?** A new field, a field's place in a section, or a field rule belongs in **Edit fields**; a new button, tab, section or any behaviour belongs in **Page scripts**. Do not draft or check. Say in one sentence that Arrange page cannot do it, and name "Edit fields" or "Page scripts": the page shows a link.
-- **Unclear?** When the ask does not name the item or the place ("move it up", "hide that"), ask one short question with two or three choices, such as which tab or where it goes, and check nothing. Never guess.
 
 ## From anywhere else
 

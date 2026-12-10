@@ -6,14 +6,9 @@
  * page order; `read` is the site script's list as `readLayout` reads it. A
  * hidden item keeps its place in the order, so showing it puts it back where
  * it was. An item that is `defaultHidden`, as a desktop's Comments tab, is
- * hidden until the script shows it with `hidden: false`. While `isLocked`,
- * as while Flow works, nothing changes it by hand; `lit` names the items the
- * page lights up, those Flow just changed.
+ * hidden until the script shows it with `hidden: false`.
  */
 export class LayoutList {
-  isLocked = false
-  lit = []
-
   constructor(items, read) {
     this.items = Object.fromEntries(items.map((item) => [item.name, item]))
     this.order = items.map((item) => item.name)
@@ -75,7 +70,7 @@ export class LayoutList {
 
   /** Puts `names`, some of the items, in this order; the others keep their places. */
   move(names) {
-    if (this.isOrderCode || this.isLocked) return
+    if (this.isOrderCode) return
     this.order = reorderSubset(this.order, names)
   }
 
@@ -88,17 +83,17 @@ export class LayoutList {
   }
 
   hide(name) {
-    if (!this.isLocked && this.canChange(name) && !this.hidden.includes(name))
+    if (this.canChange(name) && !this.hidden.includes(name))
       this.hidden = [...this.hidden, name]
   }
 
   show(name) {
-    if (!this.isLocked && this.canChange(name))
+    if (this.canChange(name))
       this.hidden = this.hidden.filter((hidden) => hidden !== name)
   }
 
   setCollapsed(name, isCollapsed) {
-    if (!this.isLocked && this.canChange(name) && name in this.collapsed)
+    if (this.canChange(name) && name in this.collapsed)
       this.collapsed = { ...this.collapsed, [name]: isCollapsed }
   }
 

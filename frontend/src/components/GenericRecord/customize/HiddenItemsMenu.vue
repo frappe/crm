@@ -11,11 +11,7 @@
         >
           {{ label }}
           <template v-if="items.length" #suffix>
-            <!-- blue while it holds an item Flow just hid -->
-            <Badge
-              :label="String(items.length)"
-              :theme="isLit ? 'blue' : 'gray'"
-            />
+            <Badge :label="String(items.length)" />
           </template>
         </Button>
       </slot>
@@ -39,10 +35,6 @@ const props = defineProps({
 
 const items = computed(() =>
   props.list.hiddenItems.filter((item) => props.list.canChange(item.name)),
-)
-
-const isLit = computed(() =>
-  items.value.some((item) => props.list.lit.includes(item.name)),
 )
 
 const options = computed(() =>
