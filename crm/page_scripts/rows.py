@@ -60,7 +60,8 @@ class ScriptRows:
 		"""Write the script to the row called `name`, else to a new row called `new_name`, else to the site's row.
 
 		The site's row and a new row are saved enabled unless `enabled` says otherwise; a named row keeps
-		its state. `new_name` renames a named row. Returns the row's name.
+		its state. A new row goes on top: its priority is 10 above the highest. `new_name` renames a named
+		row. Returns the row's name.
 		"""
 		row = self.get_row(name) if name else None if new_name else self.site_row
 		if new_name and new_name != (row and row.name) and frappe.db.exists(DOCTYPE, new_name):
@@ -70,7 +71,10 @@ class ScriptRows:
 			)
 		doc = frappe.get_doc(DOCTYPE, row.name) if row else frappe.new_doc(DOCTYPE)
 		if not row:
-			doc.update({"name": new_name or self.get_new_name(), "dt": self.doctype, "view": self.view})
+			# a new row wins, as the newest row does while every priority is equal
+			priority = max((row.priority or 0 for row in self.rows), default=0) + PRIORITY_STEP
+			row_name = new_name or self.get_new_name()
+			doc.update({"name": row_name, "dt": self.doctype, "view": self.view, "priority": priority})
 		if enabled is None:
 			enabled = doc.enabled if name else True
 		doc.update({"script": script, "enabled": int(enabled)})

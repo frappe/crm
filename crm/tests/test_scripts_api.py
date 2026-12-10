@@ -462,6 +462,14 @@ class TestScriptsDialog(IntegrationTestCase):
 		)
 		self.assertRaises(frappe.ValidationError, scripts.save_script, "CRM Deal", "Form", new_name="Third")
 
+	def test_a_new_row_goes_on_top(self):
+		insert_row("A", GOOD)
+		insert_row("B", GOOD)
+		scripts.reorder_scripts("CRM Deal", "Form", ["A", "B"])
+		scripts.save_script("CRM Deal", "Form", GOOD, new_name="New")
+		self.assertEqual(self.get_names(), ["New", "A", "B"])
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "New", "priority"), 30)
+
 	def test_new_name_renames_a_named_row(self):
 		insert_row("Site", GOOD)
 		result = scripts.save_script("CRM Deal", "Form", GOOD, name="Site", new_name="Renamed")
