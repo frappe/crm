@@ -219,9 +219,7 @@ const draftNote = computed(
       unknown: __(
         'Flow’s draft names an item this page cannot change, so the page did not change.',
       ),
-      has_errors: __(
-        'Flow’s draft has errors, so the page did not change.',
-      ),
+      has_errors: __('Flow’s draft has errors, so the page did not change.'),
     })[outcome.value?.kind] || '',
 )
 

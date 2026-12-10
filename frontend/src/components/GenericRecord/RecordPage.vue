@@ -298,9 +298,7 @@
             :doctype="doctype"
             :label="getDoctypeNoun(doctype)"
             :customize="customize"
-            @open-page-scripts="
-              customize.leave(() => (showPageScripts = true))
-            "
+            @open-page-scripts="customize.leave(() => (showPageScripts = true))"
             @open-edit-fields="openEditFields"
           />
         </div>

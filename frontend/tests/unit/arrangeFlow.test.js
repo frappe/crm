@@ -120,7 +120,9 @@ describe('readDraft', () => {
 
   it('refuses a draft that changes a key other than the layout', () => {
     const lists = getLists()
-    const draft = withLayout(`  tabs: { calls: { hidden: true, label: 'Phone' } },`)
+    const draft = withLayout(
+      `  tabs: { calls: { hidden: true, label: 'Phone' } },`,
+    )
     expect(readDraft(lists, SENT, draft)).toEqual({
       status: 'not_layout',
       changes: [],
@@ -147,7 +149,13 @@ describe('readDraft', () => {
     )
     const read = readDraft(lists, sent, draft)
     expect(read.changes).toEqual([
-      { list: 'tabs', name: 'calls', key: 'hidden', before: false, after: true },
+      {
+        list: 'tabs',
+        name: 'calls',
+        key: 'hidden',
+        before: false,
+        after: true,
+      },
     ])
   })
 
@@ -166,7 +174,8 @@ describe('readDraft', () => {
 describe('one ask is one undo step', () => {
   it('puts every change of the ask back, and on again for redo', () => {
     const lists = getLists()
-    const draft = withLayout(`  order: { tabs: ['activity', 'notes'], quickActions: ['print'] },
+    const draft =
+      withLayout(`  order: { tabs: ['activity', 'notes'], quickActions: ['print'] },
   tabs: { calls: { hidden: true } },`)
     const { changes } = readDraft(lists, SENT, draft)
     applyChanges(lists, changes)
@@ -202,7 +211,13 @@ describe('the lock while Flow works', () => {
     lists.tabs.move(['notes', 'activity'])
     expect(lists.tabs.isDirty).toBe(false)
     applyChanges(lists, [
-      { list: 'tabs', name: 'calls', key: 'hidden', before: false, after: true },
+      {
+        list: 'tabs',
+        name: 'calls',
+        key: 'hidden',
+        before: false,
+        after: true,
+      },
     ])
     expect(lists.tabs.hidden).toEqual(['calls'])
   })

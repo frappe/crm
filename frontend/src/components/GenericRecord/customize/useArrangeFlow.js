@@ -49,7 +49,8 @@ export function useArrangeFlow({ doctype, customize }) {
     customize.setLocked(status === 'working')
     if (status !== 'answered' && status !== 'needs_you') return
     const turn = flow.turn.value
-    if (turn.saved) return customize.takeSave(turn.saved.rowName, turn.saved.script)
+    if (turn.saved)
+      return customize.takeSave(turn.saved.rowName, turn.saved.script)
     if (!isRead) takeDraft(turn.draft)
   })
 

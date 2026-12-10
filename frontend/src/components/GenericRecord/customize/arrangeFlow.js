@@ -78,7 +78,10 @@ function getListChanges(list, listName, sent, draft) {
   const order = getOrderChange(list, sent.order, draft.order)
   if (order === null) return null
   if (order) changes.push({ list: listName, name: null, ...order })
-  const names = new Set([...Object.keys(sent.items), ...Object.keys(draft.items)])
+  const names = new Set([
+    ...Object.keys(sent.items),
+    ...Object.keys(draft.items),
+  ])
   for (const name of names) {
     for (const key of ['hidden', 'collapsed']) {
       const was = sent.items[name]?.[key]
@@ -96,7 +99,10 @@ function getListChanges(list, listName, sent, draft) {
 function getOrderChange(list, sent, draft) {
   if (isSameList(sent || [], draft || []) || !draft) return undefined
   if (list.isOrderCode || draft.some((name) => !list.items[name])) return null
-  const after = [...draft, ...list.order.filter((name) => !draft.includes(name))]
+  const after = [
+    ...draft,
+    ...list.order.filter((name) => !draft.includes(name)),
+  ]
   if (isSameList(after, list.order)) return undefined
   return { key: 'order', before: [...list.order], after }
 }
@@ -247,9 +253,7 @@ export function getIdeas(lists) {
   const tabs = lists.tabs?.placed.filter((tab) => tab.isShown) || []
   const ideas = []
   if (tabs.length > 2)
-    ideas.push(
-      __('Put {0} after {1}', [tabs.at(-1).label, tabs[0].label]),
-    )
+    ideas.push(__('Put {0} after {1}', [tabs.at(-1).label, tabs[0].label]))
   const hideable = tabs
     .slice(1, -1)
     .findLast((tab) => lists.tabs.canChange(tab.name))

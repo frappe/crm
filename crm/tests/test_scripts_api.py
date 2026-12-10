@@ -138,7 +138,9 @@ class TestGetScriptContext(IntegrationTestCase):
 		with patch.object(SiteNames, "panel_section_labels", labels):
 			sections = scripts.get_script_context("CRM Deal", "Form")["keys"]["panelSections"]
 		self.assertIn("section_jHhQ", sections["builtin"])
-		self.assertEqual(sections["labels"], {"section_jHhQ": "Budget", "organization_section": "Organization"})
+		self.assertEqual(
+			sections["labels"], {"section_jHhQ": "Budget", "organization_section": "Organization"}
+		)
 
 	def test_only_tables_the_page_draws(self):
 		tables = scripts.get_script_context("CRM Deal", "Form")["keys"]["fields"]["tables"]
