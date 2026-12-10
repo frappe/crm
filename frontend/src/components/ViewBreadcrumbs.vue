@@ -1,10 +1,10 @@
-<!-- Each crumb has the view menu button's 8px padding, so every slash has the
-     same gap on both sides; the first is pulled back onto the page's edge. -->
+<!-- Each crumb has the view menu button's 4px padding, so every slash has the
+     same 6px gap on both sides; the first is pulled back onto the page's edge. -->
 <template>
   <div class="flex min-w-0 items-center">
     <router-link
       :to="route || { name: routeName }"
-      class="-ms-1.5 shrink-0 rounded px-2 py-1 text-lg-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+      class="-ms-0.5 shrink-0 rounded px-1 py-1 text-lg-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
       :class="[
         hasMenu || view || $slots.default
           ? 'text-ink-gray-5 hover:text-ink-gray-7'
@@ -25,7 +25,7 @@
     <Button
       v-if="view && !hasMenu"
       variant="ghost"
-      class="shrink-0 text-lg-medium text-nowrap"
+      class="shrink-0 !px-1 text-lg-medium text-nowrap"
       :label="view.label"
       :route="view.route"
     >
@@ -43,7 +43,7 @@
       <template #default="{ open }">
         <Button
           variant="ghost"
-          class="text-lg-medium text-nowrap"
+          class="!px-1 text-lg-medium text-nowrap"
           :label="__(viewControls.currentView?.label)"
           :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
         >
