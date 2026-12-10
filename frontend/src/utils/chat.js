@@ -30,7 +30,7 @@ export function chatRoute(path, session) {
 // Flow's chat, in a chunk of its own: a hover or focus on a chat's row downloads it before
 // the Chat page mounts it.
 export const loadFlowChat = () =>
-  import('@/components/FlowChat/EmbeddedChat.vue')
+  import('@framework/ui/FlowChat').then((flow) => flow.FlowChat)
 
 // Prefixed so a chat's id cannot match a route or saved view name in the sidebar.
 export function chatKey(session) {
