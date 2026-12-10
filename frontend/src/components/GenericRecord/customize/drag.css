@@ -10,13 +10,6 @@
   opacity: 1 !important;
 }
 
-/* a section's image is its header row; its full height stays in the list */
-.customize-drag-item[data-section] {
-  height: auto !important;
-  max-height: 42px;
-  overflow: hidden;
-}
-
 /* while one drags, a disabled control lets the pointer's release through */
 .customize-dragging :disabled {
   pointer-events: none;

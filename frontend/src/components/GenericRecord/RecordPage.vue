@@ -190,21 +190,51 @@
         <Tabs
           v-else
           ref="tabsRef"
-          v-model="shownTab"
+          v-model="activeTab"
           as="div"
           class="flex flex-1 flex-col overflow-hidden [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
           @scroll.capture="(event) => onScroll(event, activeTab)"
         >
           <template v-if="isCustomizing">
-            <CustomizeTabBar
-              :list="customize.state.tabs"
-              :previewTab="previewTab"
-              @preview="setPreviewTab"
-            />
+            <CustomizeTabBar :list="customize.state.tabs" />
             <CustomizeNotices
               :notices="customize.notices.value"
               :footnote="customize.footnote.value"
             />
+            <!-- no tab's content while the page is arranged; a column, so more
+                 can sit under the hint -->
+            <div class="flex min-h-0 flex-1 flex-col">
+              <p
+                class="flex flex-1 items-center justify-center gap-2 px-5 text-center text-base text-ink-gray-5"
+              >
+                <template v-if="customize.state.isLocked">
+                  <span class="lucide-lock size-4" aria-hidden="true" />
+                  {{ __('Locked while Flow works') }}
+                </template>
+                <template v-else>
+                  {{
+                    __(
+                      'Drag tabs, quick actions and side panel sections to arrange the page',
+                    )
+                  }}
+                </template>
+              </p>
+              <!-- Ask Flow docks under the hint, on the centre's lanes; it covers nothing else -->
+              <div
+                v-if="canAskFlow"
+                class="mx-auto w-full max-w-3xl shrink-0 px-5 pb-4"
+              >
+                <ArrangeFlowBox
+                  :doctype="doctype"
+                  :label="getDoctypeNoun(doctype)"
+                  :customize="customize"
+                  @open-page-scripts="
+                    customize.leave(() => (showPageScripts = true))
+                  "
+                  @open-edit-fields="openEditFields"
+                />
+              </div>
+            </div>
           </template>
           <RecordTabBar v-else :tabs="tabs" :activeTab="activeTab">
             <RecordTabAction
@@ -220,12 +250,10 @@
               @linked="refreshRelated"
             />
           </RecordTabBar>
-          <!-- while the page is customized, the tab it previews is inert -->
           <TabPanel
-            v-for="tab in bodyTabs"
+            v-for="tab in isCustomizing ? [] : tabs"
             :key="tab.value"
             :value="tab.value"
-            :inert="isCustomizing || undefined"
           >
             <!-- a linked list spans the page as the list page does, with its own
                  gutter; every other tab sits in the centred column Details and the
@@ -278,30 +306,6 @@
             />
           </TabPanel>
         </Tabs>
-        <p
-          v-if="isCustomizing && (previewLabel || customize.state.isLocked)"
-          class="flex h-14 shrink-0 items-center justify-center gap-2 text-base text-ink-gray-5"
-        >
-          <span class="lucide-lock size-4" aria-hidden="true" />
-          {{
-            customize.state.isLocked
-              ? __('Locked while Flow works')
-              : __('Preview of {0}. Click a tab to preview it.', [previewLabel])
-          }}
-        </p>
-        <!-- Ask Flow docks under the centre, on its lanes; it covers nothing else -->
-        <div
-          v-if="isCustomizing && canAskFlow"
-          class="mx-auto w-full max-w-3xl shrink-0 px-5 pb-4"
-        >
-          <ArrangeFlowBox
-            :doctype="doctype"
-            :label="getDoctypeNoun(doctype)"
-            :customize="customize"
-            @open-page-scripts="customize.leave(() => (showPageScripts = true))"
-            @open-edit-fields="openEditFields"
-          />
-        </div>
         <RecordComposer
           ref="composer"
           v-model:doc="document.doc"
@@ -334,13 +338,7 @@
           <CustomizeQuickActions :list="customize.state.quickActions" />
         </template>
         <template #customize>
-          <CustomizePanelList
-            :list="customize.state.panelSections"
-            :sections="customizeSections"
-            :doctype="doctype"
-            :docname="name"
-            :getScriptProps="getScriptProps"
-          />
+          <CustomizePanelList :list="customize.state.panelSections" />
         </template>
       </RecordPanel>
     </div>
@@ -1107,62 +1105,6 @@ const customizeStatus = computed(() => {
   return count === 1
     ? __('1 unsaved change')
     : __('{0} unsaved changes', [count])
-})
-
-// In edit mode the tab bar previews a tab: one the page shows, or one the
-// admin shows again; not one that shows only on other records.
-const previewTab = ref('')
-const previewTabs = computed(() => {
-  const list = customize.state.tabs
-  if (!list) return []
-  const placed = list.placed
-    .filter((item) => !list.isConditional(item.name))
-    .map((item) => item.name)
-  return allTabs.value.filter((tab) => placed.includes(tab.value))
-})
-const bodyTabs = computed(() =>
-  isCustomizing.value ? previewTabs.value : tabs.value,
-)
-const shownTab = computed({
-  get: () => (isCustomizing.value ? previewTab.value : activeTab.value),
-  set: (tab) => {
-    if (isCustomizing.value) previewTab.value = tab
-    else activeTab.value = tab
-  },
-})
-const previewLabel = computed(() => {
-  const tab = previewTabs.value.find((tab) => tab.value === previewTab.value)
-  return tab ? __(tab.label) : ''
-})
-watch(isCustomizing, (isOpen) => {
-  if (isOpen) setPreviewTab(activeTab.value)
-})
-// a tab the admin hides gives the preview to the first one left
-watch(previewTabs, (tabs) => {
-  if (
-    isCustomizing.value &&
-    !tabs.some((tab) => tab.value === previewTab.value)
-  )
-    previewTab.value = tabs[0]?.value || ''
-})
-
-function setPreviewTab(name) {
-  const tabs = previewTabs.value
-  previewTab.value = tabs.some((tab) => tab.value === name)
-    ? name
-    : previewTab.value || tabs[0]?.value || ''
-}
-
-// the sections the edit mode draws as the panel does: those this record
-// shows, and those the site hid, which it would
-const customizeSections = computed(() => {
-  const list = customize.state.panelSections
-  if (!list) return {}
-  return Object.fromEntries(
-    allPanelSections.value
-      .filter((section) => !list.isConditional(section.name))
-      .map((section) => [section.name, toLinkedListPanel(section)]),
-  )
 })
 
 // the Details tab reads its layout from this shared, cached resource
