@@ -10,14 +10,14 @@ if TYPE_CHECKING:
 	from crm.page_scripts.check import ScriptCheck
 
 DOCTYPE = "CRM Form Script"
-FIELDS = ("name", "script", "enabled", "is_standard", "summary", "creation")
+FIELDS = ("name", "script", "enabled", "is_standard", "summary", "priority", "creation")
 
 
 class ScriptRows:
 	"""The CRM Form Script rows of one doctype and view.
 
-	The site's script is the custom page script row: enabled before disabled, then the
-	oldest. Every other row (standard, old-format, or another custom page script) is listed
+	The site's script is the custom page script row that wins on the page: enabled before
+	disabled, then the highest priority, then the newest. Every other row (standard, old-format, or another custom page script) is listed
 	in `other_scripts`, and no method here changes it.
 	"""
 
@@ -34,7 +34,7 @@ class ScriptRows:
 	@property
 	def site_row(self) -> dict | None:
 		custom = [row for row in self.rows if not row.is_standard and is_page_script(row.script)]
-		return min(custom, key=lambda row: not row.enabled) if custom else None
+		return max(custom, key=lambda row: (row.enabled, row.priority or 0, row.creation)) if custom else None
 
 	@property
 	def site_script(self) -> dict | None:
