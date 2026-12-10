@@ -87,7 +87,7 @@
     v-else
     v-bind="$attrs"
     :options="options"
-    @update:open="emit('update:open', $event)"
+    @update:open="(value) => (open = value)"
   >
     <template v-for="(_, name) in $slots" #[name]="slotProps">
       <slot :name="name" v-bind="slotProps || {}" />
@@ -109,9 +109,8 @@ const props = defineProps({
   title: { type: String, default: '' },
 })
 
-const emit = defineEmits(['update:open'])
-
-const open = ref(false)
+// on a phone, a parent can open the sheet without its trigger (a long-press)
+const open = defineModel('open', { type: Boolean, default: false })
 const submenu = ref(null)
 
 useBackClose(
@@ -119,10 +118,7 @@ useBackClose(
   () => (open.value = false),
 )
 
-watch(open, (isOpen) => {
-  if (!isOpen) submenu.value = null
-  emit('update:open', isOpen)
-})
+watch(open, (isOpen) => !isOpen && (submenu.value = null))
 
 const shownGroups = computed(() =>
   toGroups(submenu.value ? submenu.value.submenu : props.options),

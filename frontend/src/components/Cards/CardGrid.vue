@@ -1,7 +1,8 @@
 <!-- The Cards view's cards: an even grid of columns at least 16rem wide at a
      computer, one column of bordered cards on a phone. Each card's ⋯ holds
      Open, Open full page, Copy link, the list script's row actions and Delete;
-     a right-click asks the page (`contextmenu`). -->
+     a right-click asks the page (`contextmenu`). On a phone a long-press turns
+     Select on with that card picked. -->
 <template>
   <div
     v-if="loading"
@@ -12,7 +13,7 @@
   >
     <CardSkeleton v-for="i in isPhone ? 4 : 8" :key="i" :index="i" />
   </div>
-  <div v-else :class="gridClass" :style="gridStyle">
+  <div v-else ref="grid" :class="gridClass" :style="gridStyle">
     <CardItem
       v-for="card in cards"
       :key="card.row.name"
@@ -35,6 +36,7 @@ import CardItem from '@/components/Cards/CardItem.vue'
 import CardSkeleton from '@/components/Cards/CardSkeleton.vue'
 import { confirmRecordDelete } from '@/composables/recordActions'
 import { isPhone } from '@/composables/phone'
+import { useLongPress } from '@/composables/useLongPress'
 import { seedRecordBody } from '@/data/recordBodyData'
 import { isDialogRecord } from '@/doctypes/views'
 import { copyToClipboard } from '@/utils'
@@ -45,11 +47,13 @@ import {
   getCardTitle,
 } from '@/utils/cards'
 import { getDoctypeNoun, getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { toggleName } from '@/utils/genericListKeys'
 import { getCrmColumns } from '@/utils/genericListView'
 import { getDoctypeIcon } from '@/utils/navigation'
 import { getColumnOverride, getRowActionOptions } from '@/utils/pageExtensions'
+import { pickOnLongPress } from '@/utils/phoneSelection'
 import { openFullPage } from '@/utils/recordDialog'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -65,13 +69,13 @@ const props = defineProps({
   // the list's permissions: Delete shows with delete
   permissions: { type: Object, default: () => ({}) },
   loading: { type: Boolean, default: false },
-  // a phone's Select is on: a tap picks a card
-  selecting: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['contextmenu'])
 
 const selection = defineModel('selection', { type: Array, default: () => [] })
+// a phone's Select is on: a tap picks a card
+const selecting = defineModel('selecting', { type: Boolean, default: false })
 
 const router = useRouter()
 
@@ -150,9 +154,27 @@ function remove(row) {
 }
 
 function toggle(name) {
-  selection.value = selection.value.includes(name)
-    ? selection.value.filter((selected) => selected !== name)
-    : [...selection.value, name]
+  selection.value = toggleName(selection.value, name)
+}
+
+// on a phone; a card's ⋯ and checkbox keep their pointerdown (CardItem)
+const grid = ref(null)
+useLongPress(
+  () => (isPhone.value ? grid.value : null),
+  (event) => {
+    const name = event.target.closest('[data-row-name]')?.dataset.rowName
+    const row = props.rows.find((r) => String(r.name) === name)
+    if (row) pick(row.name)
+  },
+)
+
+function pick(name) {
+  const next = pickOnLongPress(
+    { selecting: selecting.value, selection: selection.value },
+    name,
+  )
+  selection.value = next.selection
+  selecting.value = next.selecting
 }
 
 defineExpose({ getMenu })

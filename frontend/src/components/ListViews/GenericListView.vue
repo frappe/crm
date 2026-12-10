@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="root"
     class="generic-list relative flex min-h-0 flex-1 flex-col"
     :data-room="hasRoom || undefined"
     :data-row-actions-column="hasRowActions || undefined"
@@ -182,6 +183,7 @@ import GenericListFooter from '@/components/ListViews/GenericListFooter.vue'
 import GenericRowContextMenu from '@/components/ListViews/GenericRowContextMenu.vue'
 import ScriptCell from '@/components/ListViews/ScriptCell.vue'
 import ListBulkActions from '@/components/ListBulkActions.vue'
+import { useLongPress } from '@/composables/useLongPress'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { copyToClipboard } from '@/utils'
 import { layoutBulkActions } from '@/utils/bulkLayout'
@@ -399,9 +401,27 @@ useEventListener(window, 'keydown', (event) => {
   KEY_ACTIONS[action](name)
 })
 
+// On a touch screen a long-press on a row ticks it, as a phone's Select does,
+// and the right-click menu stays for a mouse. Only the rows listen: the header
+// keeps its own touch menu. A Group by view's rows listen in GenericGroupedList.
+const root = ref(null)
+useLongPress(
+  () => {
+    if (props.groups || !shownRows.value.length) return null
+    return root.value?.querySelector('[data-slot="list-row"]')?.parentElement
+  },
+  (event) => toggleRow(rowNameAt(event.target)),
+)
+
+function toggleRow(name) {
+  const row = name && findRow(name)
+  if (row) selection.value = toggleName(selection.value, row.name)
+}
+
+// a long-press blocks the browser's menu (useLongPress); it ticks instead
 function openContextMenu(event) {
   const name = rowNameAt(event.target)
-  if (!name || keepsBrowserMenu(event)) return
+  if (!name || event.defaultPrevented || keepsBrowserMenu(event)) return
   event.preventDefault()
   contextMenu.value = {
     name,

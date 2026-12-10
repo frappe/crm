@@ -49,7 +49,6 @@
           class="select-none [-webkit-touch-callout:none]"
           :class="{ 'opacity-40': drag?.record.name === record.name }"
           @pointerdown="(event) => press(event, record)"
-          @click.capture="swallowClick"
           @contextmenu.prevent
         >
           <PhoneKanbanCard
@@ -158,8 +157,9 @@ const cardColumns = computed(() =>
     }),
 )
 
-const { drag, overStage, press, swallowClick } = useCardDrag({
+const { drag, overStage, press } = useCardDrag({
   root,
+  pager,
   getPage: () => page.value,
   goTo,
   stageIndex: (name) => stages.value.findIndex((s) => s.column.name === name),
