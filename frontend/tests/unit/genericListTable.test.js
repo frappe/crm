@@ -86,6 +86,11 @@ vi.mock('@/composables/useVisitedRecords', () => ({
 }))
 
 vi.mock('@/router', () => ({ default: {} }))
+// the Group by header's right-click menu reads it, and it reads the router
+vi.mock('@/composables/phone', async () => {
+  const { ref } = await import('vue')
+  return { isPhone: ref(false) }
+})
 const routerPush = vi.hoisted(() => vi.fn())
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal()),

@@ -7,7 +7,7 @@
       :style="{ '--list-row-padding-x': ROW_PADDING_X, paddingInline }"
       class="flex w-max min-w-full flex-col"
     >
-      <ListHeader class="group sticky top-0 z-20 bg-surface-base">
+      <ListHeader ref="header" class="group sticky top-0 z-20 bg-surface-base">
         <div
           class="flex items-center ps-[calc(0.5rem+1px)]"
           role="columnheader"
@@ -19,37 +19,65 @@
             @update:modelValue="toggleSelectAll"
           />
         </div>
-        <!-- sort and drag-resize as @framework/ui's List has them -->
-        <div
-          v-for="column in columns"
+        <!-- sort, drag-resize and the right-click menu as @framework/ui's List has them -->
+        <ActionContextMenu
+          v-for="(column, index) in columns"
           :key="column.fieldname"
-          class="relative flex min-w-0"
-          :class="alignClass(column)"
+          v-slot="{ close }"
+          :groups="headerMenus[index]"
+          @update:open="
+            (isOpen) => (menuFieldname = isOpen ? column.fieldname : null)
+          "
         >
-          <ListHeaderCellSort
-            v-if="column.sortable !== false"
-            class="min-w-0"
-            :direction="directionFor(sort, column.fieldname)"
-            :align="column.align === 'right' ? 'end' : 'start'"
-            @click="sort = nextSort(sort, column.fieldname)"
+          <!-- a right-click leaves focus where it was, so closing the menu opens no
+               sort tooltip; a press that moves drags the column -->
+          <div
+            class="relative flex min-w-0 grow"
+            :class="[
+              alignClass(column),
+              menuFieldname === column.fieldname && OPEN_CELL,
+              isDraggable(column) && 'touch-none select-none',
+              drag?.fieldname === column.fieldname && 'opacity-40',
+            ]"
+            :data-drag-column="
+              isDraggable(column) ? column.fieldname : undefined
+            "
+            @mousedown="(event) => event.button === 2 && event.preventDefault()"
+            @pointerdown="isDraggable(column) && startDrag(column, $event)"
+            @contextmenu="closeMenu = close"
           >
-            {{ column.label }}
-          </ListHeaderCellSort>
-          <ListHeaderCell v-else class="min-w-0">{{
-            column.label
-          }}</ListHeaderCell>
-          <span
-            v-if="column.resizable !== false"
-            class="absolute inset-y-0 -right-2 flex w-2 cursor-col-resize items-center justify-center"
-            @pointerdown.stop.prevent="startResize(column, $event)"
-            @dblclick.stop.prevent="resetColumn(column)"
-          >
+            <ListHeaderCellSort
+              v-if="column.sortable !== false"
+              class="min-w-0"
+              :direction="directionFor(sort, column.fieldname)"
+              :align="column.align === 'right' ? 'end' : 'start'"
+              @click="sort = nextSort(sort, column.fieldname)"
+            >
+              {{ column.label }}
+            </ListHeaderCellSort>
+            <ListHeaderCell v-else class="min-w-0">{{
+              column.label
+            }}</ListHeaderCell>
+            <!-- the line keeps the column gap from the next label; after a right-aligned label it sits mid-gap -->
             <span
-              class="h-4 border-l border-outline-gray-2 opacity-0 transition-opacity group-hover:opacity-100"
-              :class="{ 'opacity-100': resizingFieldname === column.fieldname }"
-            />
-          </span>
-        </div>
+              v-if="column.resizable !== false"
+              class="absolute inset-y-0 -right-2 flex w-2 cursor-col-resize items-center"
+              :class="
+                column.align === 'right' ? 'justify-center' : 'justify-start'
+              "
+              @pointerdown.stop.prevent="startResize(column, $event)"
+              @dblclick.stop.prevent="resetColumn(column)"
+            >
+              <span
+                class="h-4 border-l border-outline-gray-2 opacity-0 transition-opacity group-hover:opacity-100"
+                :class="{
+                  '-ms-px': column.align !== 'right',
+                  'opacity-100': resizingFieldname === column.fieldname,
+                }"
+              />
+            </span>
+          </div>
+        </ActionContextMenu>
       </ListHeader>
       <ListGroup
         v-for="(group, index) in groups"
@@ -136,13 +164,28 @@
           <ListCell
             v-for="column in columns"
             :key="column.fieldname"
-            :class="alignClass(column)"
+            :class="[
+              alignClass(column),
+              drag?.fieldname === column.fieldname && 'opacity-40',
+            ]"
           >
             <slot name="cell" :row="row" :column="column" />
           </ListCell>
         </ListRow>
       </ListGroup>
     </FrappeList>
+    <component
+      :is="ListColumnDragLayer"
+      v-if="ListColumnDragLayer"
+      :drag="drag"
+    />
+    <component
+      :is="ListColumnPicker"
+      v-if="ListColumnPicker && listensTo('column-insert')"
+      ref="columnPicker"
+      :columns="insertableColumns"
+      @pick="insertColumn"
+    />
     <GenericRowContextMenu
       v-if="contextMenu"
       :key="contextMenu.key"
@@ -154,13 +197,11 @@
 </template>
 
 <script setup>
-import {
-  columnTracks,
-  directionFor,
-  nextSort,
-} from '@framework/ui/experimental/List'
+import * as ListKit from '@framework/ui/experimental/List'
 import { useColumnResize } from '@framework/ui/experimental/List/useColumnResize'
 import { useRowSelection } from '@framework/ui/experimental/List/useRowSelection'
+import ActionContextMenu from '@/components/GenericRecord/timeline/ActionContextMenu.vue'
+import { isPhone } from '@/composables/phone'
 import GenericRowContextMenu from '@/components/ListViews/GenericRowContextMenu.vue'
 import { getGroupFilter, getGroupMenu } from '@/utils/groupMenu'
 import { Button, Checkbox, Dropdown, ScrollArea } from 'frappe-ui'
@@ -173,7 +214,17 @@ import {
   ListHeaderCellSort,
   ListRow,
 } from 'frappe-ui/list'
-import { computed, ref } from 'vue'
+import { camelize, computed, getCurrentInstance, ref, toHandlerKey } from 'vue'
+
+const { columnTracks, directionFor, nextSort } = ListKit
+// frappe#49238's header menu and drag: without them a right-click keeps the
+// browser's menu and a header does not drag
+const {
+  headerMenuGroups,
+  ListColumnPicker,
+  ListColumnDragLayer,
+  useColumnDrag,
+} = ListKit
 
 // The Group by view: @framework/ui's List draws flat rows only, so this lays
 // out the same frappe-ui list molecule with a ListGroup per group value.
@@ -184,10 +235,26 @@ const props = defineProps({
   gutter: { type: String, default: '' },
   doctype: { type: String, required: true },
   canCreate: { type: Boolean, default: false },
+  // the header menu's fields, as @framework/ui's List takes them
+  insertableColumns: { type: Array, default: () => [] },
+  groupByFieldnames: { type: Array, default: () => [] },
+  filterableFieldnames: { type: Array, default: null },
+  groupedFieldname: { type: String, default: null },
 })
 
-// `filter` narrows the list by a group's value; `create` opens a new record in a group
-const emit = defineEmits(['filter', 'create', 'column-resize', 'column-reset'])
+// `filter` narrows the list by a group's value; `create` opens a new record in a
+// group; the column events are the header menu's, as @framework/ui's List emits them
+const emit = defineEmits([
+  'filter',
+  'create',
+  'column-resize',
+  'column-reset',
+  'column-filter',
+  'column-group-by',
+  'column-insert',
+  'column-move',
+  'column-hide',
+])
 
 const selection = defineModel('selection', { type: Array, default: () => [] })
 // the server sorts the records, so a sort orders the rows inside each group
@@ -286,6 +353,71 @@ function openMenu(event, group) {
     at: { x: event.clientX, y: event.clientY },
     options: menuFor(group),
   }
+}
+
+// an open menu's header cell keeps its hover look with no box: a darker label, its sort glyph shown
+const OPEN_CELL =
+  'text-ink-gray-8 [&_button]:text-ink-gray-8 [&_button_span]:opacity-100'
+
+const instance = getCurrentInstance()
+const menuFieldname = ref(null)
+let closeMenu
+const columnPicker = ref(null)
+let insertAt = null
+
+// a menu row shows only when the page listens to its event, as in the List
+function listensTo(event) {
+  return Boolean(instance?.vnode.props?.[toHandlerKey(camelize(event))])
+}
+
+const headerMenus = computed(() => {
+  if (!headerMenuGroups) return props.columns.map(() => [])
+  const host = {
+    sort,
+    isSortable: true,
+    fieldnames: props.columns
+      .filter((column) => column.menu !== false)
+      .map((column) => column.fieldname),
+    canFilter: (fieldname) =>
+      props.filterableFieldnames?.includes(fieldname) ?? true,
+    canGroup: (fieldname) => props.groupByFieldnames.includes(fieldname),
+    groupedFieldname: props.groupedFieldname,
+    hasInsertableColumns: props.insertableColumns.length > 0,
+    listensTo,
+    emit,
+    resetColumn,
+    openPicker,
+  }
+  return props.columns.map((column) => headerMenuGroups(column, host))
+})
+
+const header = ref(null)
+const { drag, startDrag } = useColumnDrag
+  ? useColumnDrag({
+      header: () => header.value?.$el ?? null,
+      viewport: () => scroller.value?.viewportElement ?? null,
+      onDrop: (fieldname, before) => emit('column-move', { fieldname, before }),
+    })
+  : { drag: ref(null), startDrag: () => {} }
+
+function isDraggable(column) {
+  return (
+    Boolean(useColumnDrag) &&
+    !isPhone.value &&
+    column.menu !== false &&
+    listensTo('column-move')
+  )
+}
+
+function openPicker(column, side) {
+  insertAt = { fieldname: column.fieldname, side }
+  columnPicker.value?.openBesideFocusedRow()
+}
+
+function insertColumn(field) {
+  if (!insertAt) return
+  emit('column-insert', { ...insertAt, field })
+  closeMenu?.()
 }
 
 function alignClass(column) {

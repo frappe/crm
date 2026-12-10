@@ -270,6 +270,8 @@ export const ROW_ACTIONS_COLUMN = {
   align: 'right',
   sortable: false,
   resizable: false,
+  // no header menu (frappe#49238)
+  menu: false,
 }
 
 // a blank column that takes the row's free width, so ⋯ ends on the right lane;
@@ -280,6 +282,7 @@ export const FILLER_COLUMN = {
   width: 'minmax(0, 1fr)',
   sortable: false,
   resizable: false,
+  menu: false,
 }
 
 /**

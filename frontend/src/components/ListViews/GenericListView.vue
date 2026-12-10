@@ -27,6 +27,7 @@
       :doctype="doctype"
       :canCreate="canCreate"
       gutter="1.25rem"
+      v-bind="columnMenu ?? {}"
       @filter="(filter) => emit('applyFilter', filter)"
       @create="(values) => emit('create', values)"
       @column-resize="
@@ -70,6 +71,7 @@
       :loading="loading"
       :rowLink="rowLink"
       gutter="1.25rem"
+      v-bind="listColumnMenu"
       @column-resize="
         ({ fieldname, width }) => setColumnWidth(fieldname, width)
       "
@@ -183,6 +185,7 @@ import ListBulkActions from '@/components/ListBulkActions.vue'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { copyToClipboard } from '@/utils'
 import { layoutBulkActions } from '@/utils/bulkLayout'
+import { getSupportedBindings } from '@/utils/columnMenu'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { seedRecordBody } from '@/data/recordBodyData'
 import {
@@ -254,6 +257,8 @@ const props = defineProps({
   canCreate: { type: Boolean, default: false },
   // the Like header's heart is on: the list shows only what the user liked
   likeFiltered: { type: Boolean, default: false },
+  // the header's right-click menu: its props and on<Event> listeners (useListColumnMenu)
+  columnMenu: { type: Object, default: null },
 })
 
 const emit = defineEmits([
@@ -299,6 +304,10 @@ const listColumns = computed(() =>
     getListColumns(props.columns),
     hasRowActions.value ? props.rowActions : [],
   ),
+)
+// frappe without frappe#49238 has no header menu: its List gets none of these
+const listColumnMenu = computed(() =>
+  getSupportedBindings(List, props.columnMenu),
 )
 // the floating bars cover the last rows, so the table leaves room under them
 const hasRoom = computed(() => selection.value.length > 0 || props.saveBarOpen)

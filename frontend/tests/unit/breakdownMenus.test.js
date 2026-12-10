@@ -34,6 +34,8 @@ vi.mock('@/stores/users', () => ({
 vi.mock('@/components/Kanban/KanbanSettings.vue', () => ({
   default: { render: () => null },
 }))
+// Save as default for everyone asks in a dialog
+vi.mock('@/utils/dialogs', () => ({ createDialog: () => {} }))
 vi.mock('@/composables/genericKanbanView', () => ({
   useGenericKanbanActions: () => ({ setSettings: () => {} }),
 }))
