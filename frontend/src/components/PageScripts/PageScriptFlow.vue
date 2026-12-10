@@ -1,140 +1,100 @@
 <!-- The editor's Ask Flow row: the request, Flow's steps while it works, and its answer. -->
 <template>
   <div class="flex flex-col gap-1.5">
-    <div class="flex h-5 items-center justify-between">
-      <span class="text-p-sm text-ink-gray-5">
-        {{ question ? __('Flow') : __('Ask Flow') }}
-      </span>
-      <Button
-        v-if="status === 'working'"
-        variant="ghost"
-        size="sm"
-        :label="__('Stop')"
-        @click="emit('stop')"
-      />
-    </div>
-    <!-- one bordered box, as a chat composer: the turn above, the request field below -->
+    <span class="text-p-sm text-ink-gray-5">{{ __('Ask Flow') }}</span>
+    <!-- the Flow card of Home and the chat card: the turn, then the request row under a hairline -->
     <div
-      class="flex flex-col gap-1 rounded-lg border border-outline-gray-2 p-1.5 focus-within:border-outline-gray-4"
+      class="flex flex-col rounded-4 border border-outline-gray-2 bg-surface-elevation-2"
     >
-      <div
-        v-if="question || isNew"
-        class="flex flex-col gap-1 px-1.5 pt-0.5"
-        :class="{ 'pb-1': status === 'working' }"
-      >
-        <template v-if="question">
-          <div class="flex items-start gap-3">
-            <span class="w-12 shrink-0 text-p-base leading-7 text-ink-gray-5">
-              {{ __('You') }}
-            </span>
-            <span class="flex-1 py-1 text-p-base text-ink-gray-8">
-              {{ question }}
-            </span>
-          </div>
-          <template v-if="status === 'working'">
-            <div
-              v-for="step in shownSteps"
-              :key="step.id"
-              class="flex h-8 items-center gap-3"
-            >
-              <span class="flex w-12 shrink-0">
-                <LoadingIndicator v-if="!step.done" class="size-4" />
-                <span
-                  v-else
-                  class="lucide-circle-check size-4 text-ink-gray-5"
-                />
-              </span>
-              <span class="flex-1 truncate text-p-base text-ink-gray-8">
-                {{ getStepLabel(step) }}
-              </span>
-              <span
-                v-if="step.method"
-                class="font-mono text-p-sm text-ink-gray-5"
-              >
-                {{ step.method }}
-              </span>
-            </div>
-          </template>
-          <div v-else class="flex items-start gap-3">
-            <span class="w-12 shrink-0 text-p-base leading-7 text-ink-gray-5">
-              {{ __('Flow') }}
-            </span>
-            <div class="flex min-w-0 flex-1 items-center gap-2 py-1">
-              <FlowAnswer
-                v-if="status === 'answered' && answer"
-                class="min-w-0 flex-1 text-p-base"
-                :text="answer"
-              />
-              <span
-                v-else
-                class="flex-1 text-p-base"
-                :class="
-                  status === 'error' ? 'text-ink-red-6' : 'text-ink-gray-6'
-                "
-              >
-                {{ endNote }}
-              </span>
-              <Button
-                v-if="status === 'error'"
-                variant="subtle"
-                :label="__('Try again')"
-                @click="emit('ask', question)"
-              />
-              <Button
-                v-else-if="status === 'needs_you'"
-                variant="subtle"
-                :label="__('Open in Flow')"
-                @click="emit('open-in-flow')"
-              />
-            </div>
-          </div>
+      <div v-if="question" class="flex flex-col px-4 pt-3 pb-3">
+        <div class="text-base font-medium text-ink-gray-9">
+          {{ question }}
+        </div>
+        <template v-if="status === 'working'">
           <div
-            v-if="status === 'answered' && replies.length"
-            class="flex flex-wrap gap-2 ps-[60px]"
+            v-for="step in shownSteps"
+            :key="step.id"
+            class="flex items-center gap-2 pt-2 text-base text-ink-gray-5"
           >
-            <Button
-              v-for="reply in replies"
-              :key="reply"
-              variant="subtle"
-              :label="reply"
-              @click="emit('ask', reply)"
-            />
+            <LoadingIndicator v-if="!step.done" class="size-4 shrink-0" />
+            <span v-else class="lucide-check size-4 shrink-0" />
+            <span class="truncate">{{ getStepLabel(step) }}</span>
           </div>
         </template>
-        <div v-else class="flex flex-wrap gap-2">
+        <FlowAnswer
+          v-else-if="status === 'answered' && answer"
+          class="pt-2"
+          :text="answer"
+        />
+        <div v-else class="flex items-center gap-2 pt-2">
+          <span
+            class="flex-1 text-base"
+            :class="status === 'error' ? 'text-ink-red-6' : 'text-ink-gray-5'"
+          >
+            {{ endNote }}
+          </span>
           <Button
-            v-for="idea in ideas"
-            :key="idea"
-            variant="subtle"
-            :label="idea"
-            @click="request = idea"
+            v-if="status === 'error'"
+            :label="__('Try again')"
+            @click="emit('ask', question)"
+          />
+          <Button
+            v-else-if="status === 'needs_you'"
+            :label="__('Open in Flow')"
+            @click="emit('open-in-flow')"
+          />
+        </div>
+        <div
+          v-if="status === 'answered' && replies.length"
+          class="flex flex-wrap gap-2 pt-3"
+        >
+          <Button
+            v-for="reply in replies"
+            :key="reply"
+            :label="reply"
+            @click="emit('ask', reply)"
           />
         </div>
       </div>
-      <!-- hidden, not removed: a removed field blurs and writes its old text back -->
-      <div v-show="status !== 'working'">
-        <TextInput
+      <div v-else-if="isNew" class="flex flex-wrap gap-2 px-3 pt-3">
+        <Button
+          v-for="idea in ideas"
+          :key="idea"
+          :label="idea"
+          iconLeft="lucide-sparkles"
+          @click="useIdea(idea)"
+        />
+      </div>
+      <div
+        class="flex items-center gap-2 py-2 pe-2 ps-4"
+        :class="{ 'border-t border-outline-gray-1': question }"
+      >
+        <span
+          class="size-4 shrink-0 text-ink-gray-4"
+          :class="question ? 'lucide-corner-down-right' : 'lucide-sparkles'"
+        />
+        <input
           ref="input"
           v-model="request"
-          variant="ghost"
+          class="min-w-0 flex-1 border-none bg-transparent px-1 py-1.5 text-base text-ink-gray-8 placeholder-ink-gray-4 focus:ring-0 focus:outline-none focus-visible:ring-0 focus-visible:outline-none"
+          autocomplete="off"
           :placeholder="placeholder"
           :aria-label="__('Ask Flow')"
           @keydown.enter.prevent="send"
-        >
-          <template #prefix>
-            <span class="lucide-sparkles size-4 text-ink-gray-5" />
-          </template>
-          <template #suffix>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="lucide-arrow-up"
-              :aria-label="__('Send to Flow')"
-              :disabled="!request.trim()"
-              @click="send"
-            />
-          </template>
-        </TextInput>
+        />
+        <Button
+          v-if="status === 'working'"
+          :label="__('Stop')"
+          @click="emit('stop')"
+        />
+        <Button
+          v-else
+          variant="solid"
+          icon="lucide-arrow-up"
+          :aria-label="__('Send to Flow')"
+          :disabled="!request.trim()"
+          @click="send"
+        />
       </div>
     </div>
     <span v-if="!question" class="text-p-sm text-ink-gray-5">
@@ -146,7 +106,7 @@
 <script setup>
 import FlowAnswer from '@/components/FlowChat/FlowAnswer.vue'
 import { toolLabel } from '@/components/FlowChat/flowEvents'
-import { Button, LoadingIndicator, TextInput } from 'frappe-ui'
+import { Button, LoadingIndicator } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
 
 const props = defineProps({
@@ -222,9 +182,14 @@ function getStepLabel(step) {
     : __('Checked a draft: no problems')
 }
 
+function useIdea(idea) {
+  request.value = idea
+  input.value?.focus()
+}
+
 function send() {
   const text = request.value.trim()
-  if (!text) return
+  if (!text || props.status === 'working') return
   emit('ask', text)
   request.value = ''
 }
