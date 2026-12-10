@@ -15,6 +15,7 @@ import {
   getKanbanData,
   getKanbanSettingsColumns,
   getLatestOnlyFetcher,
+  getPagedListFetcher,
   getQueryFilters,
   getResponseState,
   getSavedViewState,
@@ -130,7 +131,7 @@ export function useGenericListView({
       : 'crm.api.list_view.get_list_view',
     cache: listKey,
     // only the latest request's answer counts, success or error
-    resourceFetcher: getLatestOnlyFetcher(frappeRequest),
+    resourceFetcher: getLatestOnlyFetcher(getPagedListFetcher(frappeRequest)),
   })
   trackCachedList(doctype, listKey)
 

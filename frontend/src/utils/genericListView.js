@@ -325,6 +325,30 @@ export function getLatestOnlyFetcher(fetcher) {
   }
 }
 
+/**
+ * Wraps a get_list_view fetcher so a page_length over the server's cap (the
+ * largest page size) loads as pages of at most that many rows, joined into one
+ * answer: Load more past 500 rows keeps working.
+ */
+export function getPagedListFetcher(fetcher) {
+  const maxLength = Math.max(...PAGE_SIZES)
+  return (options) => {
+    const { page_length: length, start = 0, ...params } = options.params || {}
+    if (!(length > maxLength)) return fetcher(options)
+    const pages = []
+    for (let offset = 0; offset < length; offset += maxLength) {
+      const page_length = Math.min(maxLength, length - offset)
+      const pageParams = { ...params, start: start + offset, page_length }
+      pages.push(fetcher({ ...options, params: pageParams }))
+    }
+    return Promise.all(pages).then(([first, ...rest]) => ({
+      ...first,
+      records: [first, ...rest].flatMap((page) => page.records),
+      link_titles: Object.assign({}, ...[first, ...rest].map((page) => page.link_titles)),
+    }))
+  }
+}
+
 /** A saved quick filter set as QuickFilter's fields; undefined leaves QuickFilter's own default. */
 export function getQuickFilterFields(json, fields = [], doctype) {
   const fieldnames = parseJson(json)
