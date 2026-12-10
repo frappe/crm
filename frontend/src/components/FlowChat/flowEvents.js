@@ -94,7 +94,8 @@ function startLoggedTurn(state, turn, question) {
   turn.partial = ''
 }
 
-// A page script the user approved and Flow saved: the page shows it after a reload.
+// A page script the user approved and Flow saved: the page shows it after a reload, and
+// a Page scripts dialog that waits on the call takes the row.
 function readSavedPageScript(state, turn, event) {
   const call = turn.waiting?.[event.tool_call_id]
   if (!call) return
@@ -102,8 +103,13 @@ function readSavedPageScript(state, turn, event) {
   const save = getPageScriptSave(call.args || call.arguments || {})
   if (!save || event.is_error) return
   try {
-    if (JSON.parse(event.content).result?.saved)
-      state.savedPageScript = save.doctype
+    const result = JSON.parse(event.content).result
+    if (result?.saved)
+      state.savedPageScript = {
+        doctype: save.doctype,
+        callId: call.id,
+        rowName: result.name,
+      }
   } catch {
     // a result that is not JSON saved nothing we can tell
   }

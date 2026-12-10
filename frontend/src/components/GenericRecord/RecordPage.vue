@@ -439,6 +439,7 @@ import { useRecordBodyData } from '@/data/recordBodyData'
 import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
+import { paletteSaveToOpen } from '@/components/PageScripts/paletteSave'
 import AttachFilesModal from '@/components/Modals/AttachFilesModal.vue'
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
@@ -1047,6 +1048,12 @@ const customizeMenu = computed(() => {
   ].filter(Boolean)
   return options.length > 0 && { group: __('Customize'), options }
 })
+
+// "Open in Page scripts" on Flow's approval card in the palette
+watch(
+  () => paletteSaveToOpen.value?.doctype === props.doctype,
+  (isForThisPage) => isForThisPage && (showPageScripts.value = true),
+)
 
 const moreActions = computed(() =>
   [

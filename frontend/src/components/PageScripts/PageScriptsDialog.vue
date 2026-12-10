@@ -27,6 +27,7 @@
         :row="editing.row"
         :builtIn="editing.builtIn"
         :askFlowFirst="editing.askFlowFirst"
+        :paletteSave="editing.paletteSave"
         @saved="onSaved"
         @duplicate="startCopy"
         @back="leaveEditor"
@@ -60,6 +61,10 @@ import { loadAskFlowAvailability } from '@/components/FlowChat/askFlow'
 import PageScriptEditor from '@/components/PageScripts/PageScriptEditor.vue'
 import PageScriptsList from '@/components/PageScripts/PageScriptsList.vue'
 import {
+  paletteSaveToOpen,
+  takeSaveToOpen,
+} from '@/components/PageScripts/paletteSave'
+import {
   NEW_SCRIPT,
   getCopyName,
   getSessionChanges,
@@ -82,7 +87,7 @@ const noun = getDoctypeNoun(props.doctype)
 loadAskFlowAvailability()
 const recordSource = getRecordSourceLoader(props.doctype)
 
-// the editor step: { key, row, builtIn, askFlowFirst }
+// the editor step: { key, row, builtIn, askFlowFirst, paletteSave }
 const editing = shallowRef(null)
 const editorRef = ref(null)
 let editorKey = 0
@@ -114,10 +119,11 @@ watch(
   (isShown) => {
     if (!isShown) return
     editing.value = null
-    scripts.reload()
+    openPaletteSave(scripts.reload())
   },
   { immediate: true },
 )
+watch(paletteSaveToOpen, () => shown.value && openPaletteSave())
 watch(rows, () => {
   loadErrors.value = Object.fromEntries(
     rows.value
@@ -133,8 +139,25 @@ const title = computed(() => {
   return editing.value.row.name || __('New script')
 })
 
-function edit(row, builtIn = false, { askFlowFirst = false } = {}) {
-  editing.value = { key: ++editorKey, row, builtIn, askFlowFirst }
+function edit(
+  row,
+  builtIn = false,
+  { askFlowFirst = false, paletteSave = null } = {},
+) {
+  editing.value = { key: ++editorKey, row, builtIn, askFlowFirst, paletteSave }
+}
+
+// A save Flow waits on in the palette opens on its script, as Flow's draft: from the
+// cached rows at once, else once `loading` (the open's reload) brings them.
+async function openPaletteSave(loading = null) {
+  const sent = takeSaveToOpen(props.doctype)
+  if (!sent) return
+  const { name } = sent.save
+  if (!name) return startNew({ paletteSave: sent })
+  const findRow = () => scripts.data?.find((row) => row.name === name)
+  if (!findRow()) await (loading || scripts.reload()).catch(() => null)
+  if (findRow()) return edit(findRow(), false, { paletteSave: sent })
+  toast.error(__('Could not find the script “{0}”', [name]))
 }
 
 function openRow(row) {

@@ -18,9 +18,9 @@ SETUP_FORM = "function setupForm({ doc }) {\n  return { actions: [] }\n}"
 NON_ADMIN = "page-scripts-test-user@example.com"
 PAGES = ("CRM Deal", "CRM Lead", "CRM Organization")
 JSON_BODY = ("keys", "properties", "handlers", "page")
-# measured on the test site: Deal 3,338 (the generic page, with its products table and the
-# quick actions Lead and Deal add), Lead 3,200, Organization 3,091
-JSON_LIMIT = 3450
+# measured on the test site: Deal 3,451 (the generic page, with its products table, the tabs its
+# record.js adds and the quick actions Lead and Deal add); Lead and Organization are smaller
+JSON_LIMIT = 3500
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
@@ -33,6 +33,11 @@ LIST_SCRIPT = """export default {
   fetch: ['website'],
 }"""
 KANBAN_SCRIPT = "export default { counts: ['notes', 'tasks'], cardActions: ['note'] }"
+APP_TABS_SCRIPT = """export default {
+  tabs: { whatsapp: { hidden: true }, events: { label: 'Meetings', icon: 'lucide-calendar-days' } },
+  order: { tabs: ['events'] },
+  onOpen(page) { page.tabs.activate('events') },
+}"""
 # measured on the test site: Deal List 5,132, Lead Kanban 3,287
 LIST_LIMIT = 6000
 
@@ -141,6 +146,19 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertEqual(
 			sections["labels"], {"section_jHhQ": "Budget", "organization_section": "Organization"}
 		)
+
+	def test_lists_the_tabs_crm_files_add_with_when_they_show(self):
+		lead = scripts.get_script_context("CRM Lead", "Form")["keys"]["tabs"]
+		self.assertEqual(lead["builtin"][-2:], ["events", "whatsapp"])
+		self.assertEqual(lead["when"]["events"], "saved record")
+		self.assertIn("WhatsApp enabled", lead["when"]["whatsapp"])
+		self.assertEqual(lead["when"]["emails"], "has email field")
+		deal = scripts.get_script_context("CRM Deal", "Form")["keys"]["tabs"]
+		self.assertEqual(deal["builtin"][-3:], ["events", "whatsapp", "quotations"])
+		organization = scripts.get_script_context("CRM Organization", "Form")["keys"]["tabs"]
+		self.assertEqual(organization["builtin"][-1], "deals")
+		self.assertNotIn("deals", organization["when"])
+		self.assertNotIn("whatsapp", organization["builtin"])
 
 	def test_only_tables_the_page_draws(self):
 		tables = scripts.get_script_context("CRM Deal", "Form")["keys"]["fields"]["tables"]
@@ -367,6 +385,26 @@ class TestCheckAndSave(IntegrationTestCase):
 		[problem] = result["problems"]
 		self.assertLessEqual({"level", "path", "code", "message", "known"}, set(problem))
 		self.assertIsInstance(result["summary"], str)
+
+	def test_a_script_patches_and_orders_the_tabs_crm_files_add(self):
+		for doctype in ("CRM Lead", "CRM Deal"):
+			result = scripts.check_script(doctype, "Form", APP_TABS_SCRIPT)
+			self.assertEqual(result["problems"], [], doctype)
+			self.assertEqual(
+				result["summary"],
+				"Hides tab 'whatsapp'. Changes tab 'events'. Moves tabs 'events' first. Runs on open.",
+			)
+		# the patch merges over the record.js tab, so any property takes effect
+		render = "export default { tabs: { whatsapp: { render: () => null } } }"
+		self.assertEqual(scripts.check_script("CRM Deal", "Form", render)["problems"], [])
+
+	def test_another_doctype_has_no_such_tabs(self):
+		problems = scripts.check_script("CRM Organization", "Form", APP_TABS_SCRIPT)["problems"]
+		self.assertEqual(
+			[(p["code"], p["path"]) for p in problems],
+			[("unknown_item", "tabs.whatsapp"), ("unknown_item", "tabs.events")],
+		)
+		self.assertIn("deals", problems[0]["known"])
 
 	def test_save_refuses_errors(self):
 		clear_rows()

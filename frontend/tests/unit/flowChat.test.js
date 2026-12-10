@@ -597,7 +597,11 @@ describe('page script saves', () => {
       saveResult({ saved: true, name: 'Hide notes' }),
       { type: 'run_ended', reason: 'done' },
     ])
-    expect(state.savedPageScript).toBe('CRM Lead')
+    expect(state.savedPageScript).toEqual({
+      doctype: 'CRM Lead',
+      callId: 'C-9',
+      rowName: 'Hide notes',
+    })
   })
 
   it('a save that failed or saved nothing is not remembered', () => {
