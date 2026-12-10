@@ -8,7 +8,7 @@ from frappe import _
 from frappe.custom.doctype.property_setter.property_setter import delete_property_setter, make_property_setter
 from frappe.model.document import Document
 
-from crm.demo.api import create_demo_data
+from crm.demo.api import DEMO_DISCARDED_KEY, create_demo_data
 from crm.install import after_install
 
 
@@ -54,6 +54,7 @@ class FCRMSettings(Document):
 
 	@frappe.whitelist()
 	def restore_demo_data(self):
+		frappe.db.set_default(DEMO_DISCARDED_KEY, None)
 		create_demo_data()
 
 	def validate(self):
@@ -249,36 +250,3 @@ def sync_table(key, hook):
 	crm_settings.set(key, items)
 
 	crm_settings.save()
-
-
-def create_forecasting_script():
-	if not frappe.db.exists("CRM Form Script", "Forecasting Script"):
-		script = get_forecasting_script()
-		frappe.get_doc(
-			{
-				"doctype": "CRM Form Script",
-				"name": "Forecasting Script",
-				"dt": "CRM Deal",
-				"view": "Form",
-				"script": script,
-				"enabled": 1,
-				"is_standard": 1,
-			}
-		).insert()
-
-
-def get_forecasting_script():
-	return """class CRMDeal {
-    async status() {
-        await this.doc.trigger('updateProbability')
-    }
-    async updateProbability() {
-        let status = await call("frappe.client.get_value", {
-            doctype: "CRM Deal Status",
-            fieldname: "probability",
-            filters: { name: this.doc.status },
-        })
-
-        this.doc.probability = status.probability
-    }
-}"""

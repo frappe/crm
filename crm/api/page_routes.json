@@ -22,9 +22,9 @@
     "CRM Deal": { "list": "deals", "form": "deals" },
     "Contact": { "list": "contacts", "form": "contacts" },
     "CRM Organization": { "list": "organizations", "form": "organizations" },
-    "FCRM Note": { "list": "notes" },
-    "CRM Task": { "list": "tasks" },
-    "CRM Call Log": { "list": "call-logs" },
+    "FCRM Note": { "list": "notes", "form": "notes" },
+    "CRM Task": { "list": "tasks", "form": "tasks" },
+    "CRM Call Log": { "list": "call-logs", "form": "call-logs" },
     "Data Import": { "list": "data-import", "form": "data-import" }
   }
 }

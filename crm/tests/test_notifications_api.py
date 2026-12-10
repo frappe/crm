@@ -3,12 +3,14 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from crm.api import notifications
 from crm.api.notifications import (
 	NOTIFICATIONS_PAGE_LENGTH,
 	get_notifications,
 	get_unread_count,
 	mark_as_read,
 )
+from crm.tests.test_record_api import AgentApiRules
 
 USER1 = "crm.user1@example.com"
 USER2 = "crm.user2@example.com"
@@ -216,3 +218,24 @@ class TestNotificationsAPI(IntegrationTestCase):
 		hashes = {n["notification_type_doc"]: n["hash"] for n in get_notifications()}
 
 		self.assertEqual(hashes, {"COMMENT-1": "#comments/COMMENT-1", "NOTE-1": "#notes/NOTE-1"})
+
+	def test_task_reminder_and_assignment_open_the_task(self):
+		parent = {"reference_doctype": "CRM Deal", "reference_name": "CRM-DEAL-1"}
+		task = {"notification_type_doctype": "CRM Task", "notification_type_doc": "TASK-1"}
+		make_notification(USER1, type="Reminder", message="due soon", **parent, **task)
+		make_notification(USER1, type="Assignment", message="assigned you", **parent, **task)
+		make_notification(USER1, type="Assignment", message="has been removed by Ada", **parent, **task)
+
+		frappe.set_user(USER1)
+		opened = sorted((n["document_type"], n["document_name"], n["hash"]) for n in get_notifications())
+
+		self.assertEqual(
+			opened,
+			[("CRM Deal", "CRM-DEAL-1", ""), ("CRM Task", "TASK-1", ""), ("CRM Task", "TASK-1", "")],
+		)
+
+
+class TestNotificationsApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = notifications
+	methods = frozenset({"get_notifications", "get_unread_count", "mark_as_read"})
+	reads = frozenset({"get_notifications", "get_unread_count"})

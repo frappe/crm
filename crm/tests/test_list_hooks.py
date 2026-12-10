@@ -4,8 +4,10 @@ import frappe
 from frappe.model.document import get_controller
 from frappe.tests import IntegrationTestCase
 
+from crm.api.additional_activities import get_call_note_and_task_rows
 from crm.api.doc import get_data
 from crm.api.list_view import get_kanban_view, get_list_view
+from crm.fcrm.doctype.crm_call_log import crm_call_log
 from crm.fcrm.doctype.crm_call_log.test_crm_call_log import create_test_call_log
 
 # ToDo has no CRM code, so the tests patch the hooks onto its controller
@@ -146,19 +148,116 @@ class TestListHooks(IntegrationTestCase):
 				get_list_view(DOCTYPE, filters={})
 
 
-class TestCallLogParseListData(IntegrationTestCase):
+class TestCallLogListData(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 
 	def tearDown(self):
 		frappe.db.rollback()
 
-	def test_list_rows_keep_parse_list_data(self):
-		call = create_test_call_log(type="Outgoing", caller="Administrator", duration=65)
+	def test_list_rows_parse_with_a_controller_hook(self):
+		def parse(records):
+			return [{**record, "parsed": True} for record in records]
 
-		result = get_list_view("CRM Call Log", filters={"name": call.name})
+		with patch_hook("parse_list_data", parse):
+			result = get_list_view(DOCTYPE, filters={})
+
+		self.assertTrue(all(record["parsed"] for record in result["records"]))
+
+	def test_call_log_rows_name_the_other_party_and_the_reference(self):
+		lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Row Lead", "lead_owner": "Administrator"}
+		).insert()
+		linked = create_test_call_log(type="Outgoing", caller="Administrator", duration=65)
+		linked.link_with_reference_doc("CRM Lead", lead.name)
+		linked.save()
+		unknown = create_test_call_log(type="Incoming", from_number="+15550000999")
+
+		# the Call Logs list.js fetches telephony_medium
+		result = get_list_view(
+			"CRM Call Log",
+			filters={"name": ("in", [linked.name, unknown.name])},
+			fields=["telephony_medium"],
+		)
+
+		rows = {record["name"]: record for record in result["records"]}
+		self.assertEqual(rows[linked.name]["_reference"], {"doctype": "CRM Lead", "name": lead.name})
+		self.assertIsNone(rows[unknown.name]["_reference"])
+		self.assertIsNone(rows[unknown.name]["_contact"])
+		self.assertEqual(rows[unknown.name]["telephony_medium"], "Manual")
+		self.assertNotIn("_caller", rows[linked.name])
+
+	def test_call_log_rows_count_the_notes_and_tasks_their_summary_lists(self):
+		note = frappe.get_doc({"doctype": "FCRM Note", "title": "Row note"}).insert()
+		other = frappe.get_doc({"doctype": "FCRM Note", "title": "Other note"}).insert()
+		linked = create_test_call_log(note=note.name)
+		for doctype, name in [("FCRM Note", note.name), ("FCRM Note", other.name)]:
+			linked.link_with_reference_doc(doctype, name)
+		with patch.object(crm_call_log, "LINKED_LIMIT", 2):
+			for i in range(3):
+				task = frappe.get_doc({"doctype": "CRM Task", "title": f"Row task {i}"}).insert()
+				linked.link_with_reference_doc("CRM Task", task.name)
+			linked.save()
+			bare = create_test_call_log()
+
+			result = get_list_view(
+				"CRM Call Log",
+				filters={"name": ("in", [linked.name, bare.name])},
+				columns=[{"key": "status", "label": "Status", "type": "Select"}],
+			)
+
+		rows = {record["name"]: record for record in result["records"]}
+		# the note field and its link are one note; three tasks are capped at the limit
+		self.assertEqual((rows[linked.name]["_note_count"], rows[linked.name]["_task_count"]), (2, 2))
+		self.assertEqual((rows[bare.name]["_note_count"], rows[bare.name]["_task_count"]), (0, 0))
+
+	def test_timeline_call_rows_have_the_list_rows_summary_shape(self):
+		lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Timeline Lead", "lead_owner": "Administrator"}
+		).insert()
+		note = frappe.get_doc({"doctype": "FCRM Note", "title": "Call note"}).insert()
+		call = create_test_call_log(note=note.name, reference_doctype="CRM Lead", reference_docname=lead.name)
+		call.link_with_reference_doc("FCRM Note", note.name)
+		tasks = [
+			frappe.get_doc({"doctype": "CRM Task", "title": f"Call task {i}"}).insert() for i in range(2)
+		]
+		for task in tasks:
+			call.link_with_reference_doc("CRM Task", task.name)
+		call.save()
+
+		rows = get_call_note_and_task_rows(lead)
+
+		timeline_call = next(row["data"] for row in rows if row["type"] == "call")
+		list_call = get_list_view("CRM Call Log", filters={"name": call.name})["records"][0]
+		shape = ("_reference", "_note_count", "_task_count")
+		self.assertEqual([timeline_call[key] for key in shape], [list_call[key] for key in shape])
+		self.assertEqual((timeline_call["_note_count"], timeline_call["_task_count"]), (1, 2))
+		# the call's note and tasks still show as the lead's own rows
+		self.assertEqual(
+			{row["key"] for row in rows if row["type"] != "call"},
+			{f"note:{note.name}", *(f"task:{task.name}" for task in tasks)},
+		)
+
+	def test_default_columns_have_no_width(self):
+		# a column reset drops the width, so the column takes its share of the list again
+		frappe.db.delete("CRM View Settings", {"dt": "CRM Call Log", "user": "Administrator"})
+		result = get_list_view("CRM Call Log", filters={"name": "none"})
+
+		self.assertNotIn("default_column_widths", result)
+		self.assertEqual({column["width"] for column in result["columns"]}, {None})
+
+	def test_call_log_rows_read_the_reference_when_the_view_leaves_it_out(self):
+		lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Ref Lead", "lead_owner": "Administrator"}
+		).insert()
+		call = create_test_call_log(reference_doctype="CRM Lead", reference_docname=lead.name)
+
+		result = get_list_view(
+			"CRM Call Log",
+			filters={"name": call.name},
+			columns=[{"key": "status", "label": "Status", "type": "Select"}],
+		)
 
 		record = result["records"][0]
-		self.assertEqual(record["activity_type"], "outgoing_call")
-		self.assertIn("_duration", record)
-		self.assertIn("_caller", record)
+		self.assertEqual(record["_reference"], {"doctype": "CRM Lead", "name": lead.name})
+		self.assertEqual(record["_contact"]["full_name"], "Ref Lead")

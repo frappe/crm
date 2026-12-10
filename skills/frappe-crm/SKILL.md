@@ -32,13 +32,16 @@ Each tool result stays in the chat and goes to the model again at every later st
 
 ## 3. Operations
 
-- Convert a lead: call `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal` with `lead`. It makes the deal, contact and organization and marks the lead converted. It returns the deal name. Pass `if_converted: "Return Existing"` to get the existing deal on a retry instead of a second deal.
+- Convert a lead: call `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal` with `lead`. It makes the deal, contact and organization and marks the lead converted. It returns the deal name. It refuses a lead that is already converted; pass `if_converted: "Return Existing"` to get that lead's deal instead.
 - Read a timeline: call `crm.api.activities.get_activities` with `name` (a lead or deal). It returns field changes, emails, comments, calls, notes, tasks and attachments.
 - Change deal contacts: call `add_contact`, `remove_contact` or `set_primary_contact` in `crm.fcrm.doctype.crm_deal.crm_deal`, each with `deal` and `contact`.
 - Add a comment: call `crm.api.comment.add_comment` with `reference_doctype`, `reference_name` and `content` (HTML).
 - Draft or send an email: load the `crm/crm-email` skill first. It finds the right template and keeps drafts short.
 - Assign an owner: set `lead_owner` or `deal_owner`. CRM then shares the document with that user and assigns it to them.
-- Create a lead from a call: call `crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log` with `call_log` and `lead_details`.
+- List notes as the Notes page does: POST `crm.api.list_view.get_list_view` with `doctype: "FCRM Note"`, `view_type: "cards"` and the `fields` you need, such as `["title", "reference_doctype", "reference_docname", "owner", "modified"]`. A cards answer has `records` with only those fields and no `columns`. `link_titles` maps `"<doctype>::<name>"` to the title of each linked lead, deal and user.
+- See how a doctype's pages show: GET `crm.api.scripts.get_script_context` with `doctype` (System Manager). Its `views` is the doctype's `views.json`: `views` (the list page's view types, such as `["list", "cards"]` for notes), `default_view` (the one it opens on until the user sets a default) and `record` (`"dialog"` when a record opens in a dialog). With `view: "Cards"` its `keys` are what a `cards.js` can set: `title`, `subtitle`, `body`, `bodyLines` (1 to 6), `footer` (up to 2 fields) and `columns`. A `cards.js` is CRM's own file: check a draft with `check_script`; `save_script` does not take it.
+- Read a call: GET `crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log` with `name`. It gives the call's fields, `contact` (the other party), `reference` (its lead or deal: `doctype`, `name`, `title`, `status`), and its `notes` and `tasks`.
+- Create a lead from a call: POST `crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log` with `call_log` (the call log's name) and `lead_details` (an object of CRM Lead fields, such as `{"first_name": "Asha"}`).
 
 ## 4. Traps
 
@@ -74,8 +77,9 @@ Each time an answer names a lead, deal, contact or organization, link it to its 
 - Deal: `/crm/deals/<name>`
 - Contact: `/crm/contacts/<name>`
 - Organization: `/crm/organizations/<name>`
+- Task, note or call log: `/crm/tasks/<name>`, `/crm/notes/<name>`, `/crm/call-logs/<name>`. They open in a dialog over the list; `<address>/page` is the full page.
 
-Do not link to `/app/...`. Sales users often cannot open desk pages.
+These addresses come from `crm/api/page_routes.json`. Do not link to `/app/...`. Sales users often cannot open desk pages.
 
 ## 8. Writing messages
 

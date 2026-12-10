@@ -28,19 +28,6 @@ class FCRMNote(Document):
 		title: DF.Data
 	# end: auto-generated types
 
-	@staticmethod
-	def default_list_data():
-		rows = [
-			"name",
-			"title",
-			"content",
-			"reference_doctype",
-			"reference_docname",
-			"owner",
-			"modified",
-		]
-		return {"columns": [], "rows": rows}
-
 	def on_update(self):
 		self.notify_mentions()
 
@@ -102,9 +89,14 @@ class FCRMNote(Document):
 			)
 
 
-@frappe.whitelist()
-def set_pinned(name: str, pinned: bool):
-	"""Pin or unpin a note without changing when it was last edited."""
+@frappe.whitelist(methods=["POST"])
+def set_pinned(name: str, pinned: bool) -> None:
+	"""Pin or unpin a note without changing when it was last edited.
+
+	Sets pinned, pinned_by and pinned_on, and adds a Version for the lead or deal timeline.
+	name: the FCRM Note to pin or unpin.
+	pinned: True to pin, False to unpin.
+	"""
 	note = frappe.get_doc("FCRM Note", name)
 	note.check_permission("write")
 	if bool(note.pinned) == bool(pinned):

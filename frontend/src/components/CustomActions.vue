@@ -19,6 +19,7 @@
         v-for="action in normalActions.slice(0, visible)"
         :key="action.label"
         :label="action.label"
+        :variant="action.solid ? 'solid' : 'subtle'"
         :disabled="Boolean(action.disabled)"
         @click="action.onClick(close)"
       >

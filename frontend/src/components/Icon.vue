@@ -2,6 +2,12 @@
   <div v-if="isEmoji(icon)" v-bind="$attrs">
     {{ icon }}
   </div>
+  <!-- one of CRM's own icons, named as a lucide icon is -->
+  <component
+    :is="APP_ICONS[icon].component"
+    v-else-if="Object.hasOwn(APP_ICONS, icon)"
+    v-bind="{ ...$attrs, ...APP_ICONS[icon].props }"
+  />
   <!-- lucide icon from the sprite the IconPicker reads (lucide is a superset of
        feather, so legacy names still resolve). No width/height attrs so size
        classes like `h-4` control it. -->
@@ -21,6 +27,7 @@
   <component :is="icon" v-else v-bind="$attrs" />
 </template>
 <script setup>
+import { APP_ICONS } from '@/components/Icons/appIcons'
 import { isEmoji } from '@/utils'
 
 defineProps({ icon: { type: [String, Object, Function], required: true } })

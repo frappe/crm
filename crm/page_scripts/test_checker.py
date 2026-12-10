@@ -46,6 +46,11 @@ def close_record(doctype: str, name: str, reason: str):
 
 
 @whitelist_for_tests()
+def update_records(doctype: str, names: list[str]):
+	pass
+
+
+@whitelist_for_tests()
 def take_anything(doctype: str, **kwargs):
 	pass
 
@@ -92,7 +97,7 @@ class TestParityWithRuntime(IntegrationTestCase):
 					"source": case["script"],
 					"schema": load_schema(),
 					"doctype": "CRM Deal",
-					"view": "Form",
+					"view": case.get("view", "Form"),
 					"page": case["page"],
 					"knownNames": parity["knownNames"],
 					"docFields": parity["docFields"],
@@ -150,9 +155,17 @@ class TestCheckerOnlyCodes(IntegrationTestCase):
 		script = "export default {}\n" + "//" + "x" * MAX_SCRIPT_LENGTH
 		self.assertEqual(codes(check(script)), [("too_long", "")])
 
-	def test_list_view_is_refused(self):
-		[problem] = check("export default {}", view="List").problems
-		self.assertEqual((problem["code"], problem["level"]), ("not_on_page", "error"))
+	def test_list_and_kanban_views_are_checked(self):
+		script = """export default {
+  rowActions: { copy: { label: 'Copy', hidden: (page, row) => !row.name, run: (page, row) => page.open('CRM Deal', row.name) } },
+  switches: { open: { label: 'Open only', filters: { status: 'Open' }, default: true } },
+  fetch: ['status'],
+}"""
+		self.assertEqual(check(script, view="List").problems, [])
+		self.assertEqual(
+			codes(check("export default { counts: ['likes'], tabs: {} }", view="Kanban")),
+			[("unknown_item", "counts"), ("unknown_key", "tabs")],
+		)
 
 	def test_doc_fields(self):
 		script = """export default {
@@ -423,6 +436,397 @@ class TestSummary(IntegrationTestCase):
 		)
 
 
+def list_check(script: str, view: str = "List") -> ScriptCheck:
+	return check(script, view=view)
+
+
+def problem_at(result: ScriptCheck, path: str) -> dict:
+	[problem] = [p for p in result.problems if p["path"] == path]
+	return problem
+
+
+class TestListPage(IntegrationTestCase):
+	def setUp(self):
+		frappe.db.delete("CRM Form Script", {"dt": "CRM Deal"})
+
+	def test_another_views_page_names_are_refused(self):
+		script = """export default {
+  rowActions: { a: { label: 'A', run: (page, row) => { page.doc.status = 'Lost'; page.save(); page.tabs.activate('notes') } } },
+  bulkActions: { b: { label: 'B', run: ({ doc }, names) => doc } },
+}"""
+		result = list_check(script)
+		self.assertEqual(
+			codes(result),
+			[
+				("not_on_page", "page.doc"),
+				("not_on_page", "page.save"),
+				("not_on_page", "page.tabs.activate"),
+			],
+		)
+		self.assertTrue(all(p["level"] == "error" for p in result.problems))
+		self.assertEqual(problem_at(result, "page.save")["message"], "'page.save' is not on a List page")
+		self.assertIn("selection", problem_at(result, "page.save")["known"])
+
+	def test_unknown_fieldnames_are_refused(self):
+		script = """export default {
+  columns: { website: { format: (value) => value }, websit: { icon: 'lucide-globe' } },
+  switches: { open: { label: 'Open', filters: { status: 'Open', stat: 'x' } } },
+  fetch: ['probability', 'probabilty'],
+}"""
+		result = list_check(script)
+		self.assertEqual(
+			codes(result),
+			[
+				("unknown_field", "columns.websit"),
+				("unknown_field", "switches.open.filters"),
+				("unknown_field", "fetch"),
+			],
+		)
+		self.assertTrue(all(p["level"] == "error" for p in result.problems))
+		self.assertEqual(problem_at(result, "fetch")["message"], "CRM Deal has no field 'probabilty'")
+
+	def test_kanban_names_are_checked(self):
+		self.assertEqual(
+			list_check(
+				"export default { counts: ['notes'], cardActions: ['task', 'call'] }", "Kanban"
+			).problems,
+			[],
+		)
+		self.assertEqual(
+			codes(list_check("export default { cardActions: ['email'], rowActions: {} }", "Kanban")),
+			[("unknown_item", "cardActions"), ("unknown_key", "rowActions")],
+		)
+
+	def test_a_component_is_refused_in_a_site_script(self):
+		script = """export default {
+  columns: { website: { component: WebsiteCell } },
+  create: { component: DealModal },
+  emptyState: { title: 'No deals', icon: { render: () => null } },
+}"""
+		result = list_check(script)
+		self.assertEqual(
+			codes(result),
+			[
+				("app_only", "columns.website.component"),
+				("app_only", "create"),
+				("app_only", "emptyState.icon"),
+			],
+		)
+		self.assertIn(
+			"render: (h, { row, value })", problem_at(result, "columns.website.component")["message"]
+		)
+		fixed = """export default {
+  columns: { website: { render: (h, { value }) => h('a', { href: value }, value) } },
+  create: async (page, values) => page.create('CRM Deal', values),
+  emptyState: { title: 'No deals', icon: 'lucide-handshake' },
+}"""
+		self.assertEqual(list_check(fixed).problems, [])
+
+	def test_what_only_crm_files_set_is_refused_in_a_record_script(self):
+		script = """export default {
+  header: { enrich: { component: EnrichAction, commands: (ctx) => [] }, convert: { label: 'Convert', primary: true, tooltip: 'Why', run() {} } },
+  quickActions: { follow: { label: 'Follow', shortLabel: 'F', run() {} } },
+  tabs: { events: { label: 'Events', icon: { render: () => null }, component: EventsTab, action: { label: 'Add', run() {} } } },
+  panelSections: { next: { label: 'Next', render: (h) => h('div'), count: 2 } },
+  fields: { organization: { create: (page) => (value) => value } },
+  timelineRows: { visit: VisitRow },
+  body: { component: CallSummary },
+}"""
+		result = check(script)
+		self.assertEqual(
+			codes(result),
+			[
+				("app_only", "header.enrich.component"),
+				("app_only", "header.enrich.commands"),
+				("app_only", "header.convert.primary"),
+				("app_only", "header.convert.tooltip"),
+				("app_only", "quickActions.follow.shortLabel"),
+				("app_only", "tabs.events.icon"),
+				("app_only", "tabs.events.component"),
+				("app_only", "tabs.events.action"),
+				("app_only", "panelSections.next.count"),
+				("app_only", "fields.organization.create"),
+				("app_only", "timelineRows"),
+				("app_only", "body"),
+			],
+		)
+		self.assertIn("render: (h, { doc })", problem_at(result, "tabs.events.component")["message"])
+		self.assertIn("label and run", problem_at(result, "header.enrich.component")["message"])
+		fixed = """export default {
+  header: { convert: { label: 'Convert', description: 'Why', run() {} } },
+  tabs: { events: { label: 'Events', icon: 'lucide-calendar', render: (h, { doc }) => h('div', doc.name) } },
+  activityTabs: ['calls'],
+}"""
+		self.assertEqual(check(fixed).problems, [])
+
+	def test_tabs_and_panel_sections_of_a_dialog_record_get_a_full_page_note(self):
+		script = """export default {
+  tabs: { details: { hidden: true } },
+  panelSections: { connections: { hidden: true } },
+  header: { open: { label: 'Open', run() {} } },
+}"""
+		result = check(script, "CRM Task")
+		self.assertEqual(
+			[(p["level"], p["code"], p["path"]) for p in result.problems],
+			[("info", "full_page_only", "panelSections"), ("info", "full_page_only", "tabs")],
+		)
+		self.assertFalse(result.has_errors)
+		self.assertIn("show only on its full page", result.problems[0]["message"])
+		self.assertEqual(codes(check(script)), [])
+
+	def test_views_mode_gives_a_doctypes_views_json(self):
+		self.assertEqual(
+			run_checker({"mode": "views", "doctype": "CRM Task"}), {"record": "dialog", "problems": []}
+		)
+		self.assertEqual(run_checker({"mode": "views", "doctype": "CRM Deal"}), {"problems": []})
+		self.assertEqual(
+			run_checker({"mode": "views", "doctype": "FCRM Note"}),
+			{"record": "dialog", "views": ["list", "cards"], "default_view": "cards", "problems": []},
+		)
+
+	def test_every_views_json_is_valid(self):
+		folder = os.path.join(REPOSITORY, "frontend", "src", "doctypes")
+		for name in sorted(os.listdir(folder)):
+			if not os.path.exists(os.path.join(folder, name, "views.json")):
+				continue
+			doctype = frappe.unscrub(name).replace("Crm ", "CRM ").replace("Fcrm ", "FCRM ")
+			self.assertEqual(run_checker({"mode": "views", "doctype": doctype})["problems"], [], name)
+
+	def test_run_paths_send_what_their_key_sends(self):
+		ok = """export default {
+  header: { h: { label: 'H', run: 'crm.page_scripts.test_checker.take_anything' } },
+  rowActions: { r: { label: 'R', run: 'crm.page_scripts.test_checker.update_record' } },
+  bulkActions: { b: { label: 'B', run: 'crm.page_scripts.test_checker.update_records' } },
+}"""
+		self.assertEqual(list_check(ok).problems, [])
+		wrong = """export default {
+  header: { h: { label: 'H', run: 'crm.page_scripts.test_checker.update_record' } },
+  bulkActions: { b: { label: 'B', run: 'crm.page_scripts.test_checker.update_record' } },
+}"""
+		result = list_check(wrong)
+		self.assertEqual(
+			codes(result), [("method_arguments", "header.h.run"), ("method_arguments", "bulkActions.b.run")]
+		)
+		self.assertIn("Missing: name.", problem_at(result, "header.h.run")["message"])
+		self.assertIn("sends {doctype, names}", problem_at(result, "bulkActions.b.run")["message"])
+
+	def test_summary(self):
+		script = """export default {
+  rowActions: { copy: { label: 'Copy link', run: (page, row) => page.openUrl(row.name) } },
+  bulkActions: { close: { label: 'Close', run: 'crm.page_scripts.test_checker.update_records' } },
+  switches: { open: { label: 'Open only', filters: { status: 'Open' } } },
+  columns: { website: { format: (value) => value } },
+  emptyState: { title: 'No deals' },
+  create: (page, values) => page.create('CRM Deal', values),
+  fetch: ['probability'],
+}"""
+		self.assertEqual(
+			list_check(script).summary,
+			"Adds row action 'Copy link'. Adds bulk action 'Close' (calls crm.page_scripts.test_checker.update_records). "
+			"Adds switch 'Open only'. Changes columns website. Replaces New. Sets the empty list's text. "
+			"Loads fields probability.",
+		)
+		self.assertEqual(
+			list_check("export default { counts: ['notes'], cardActions: ['task'] }", "Kanban").summary,
+			"Shows counts notes. Card + adds task.",
+		)
+
+
+def cards_check(script: str) -> ScriptCheck:
+	return check(script, doctype="FCRM Note", view="Cards")
+
+
+class TestCardsScript(IntegrationTestCase):
+	"""cards.js: fieldnames of the doctype, a text body, 1 to 6 body lines, at most 2 footer fields."""
+
+	def test_the_note_cards_js_is_clean(self):
+		source = read(REPOSITORY, "frontend", "src", "doctypes", "fcrm_note", "cards.js")
+		result = cards_check(source)
+		self.assertEqual(result.problems, [])
+		self.assertEqual(
+			result.summary,
+			"Card shows title title; subtitle reference_docname; body content (3 lines); footer owner, modified.",
+		)
+
+	def test_unknown_fields_are_refused(self):
+		result = cards_check(
+			"export default { title: 'titel', subtitle: 'refrence', footer: ['owner', 'x'] }"
+		)
+		self.assertEqual(
+			codes(result),
+			[("unknown_field", "title"), ("unknown_field", "subtitle"), ("unknown_field", "footer")],
+		)
+		self.assertTrue(result.has_errors)
+
+	def test_body_lines_and_footer_are_checked(self):
+		result = cards_check(
+			"export default { body: 'title', bodyLines: 7, footer: ['owner', 'modified', 'creation'] }"
+		)
+		self.assertEqual(
+			codes(result), [("wrong_type", "body"), ("wrong_type", "bodyLines"), ("wrong_shape", "footer")]
+		)
+		self.assertIn("title is Data", problem_at(result, "body")["message"])
+		self.assertEqual(
+			codes(cards_check("export default { bodyLines: 1.5 }")), [("wrong_type", "bodyLines")]
+		)
+		self.assertEqual(
+			codes(cards_check("export default { bodyLines: '3' }")), [("wrong_type", "bodyLines")]
+		)
+
+	def test_a_column_reads_the_card_fields(self):
+		script = """export default {
+  subtitle: 'reference_docname',
+  columns: { reference_docname: { format: (value, row) => row.reference_docname + row.pinned } },
+}"""
+		self.assertEqual(codes(cards_check(script)), [("not_fetched", "row.pinned")])
+
+	def test_another_views_keys_are_refused(self):
+		self.assertEqual(
+			codes(cards_check("export default { rowActions: {}, counts: [] }")),
+			[("unknown_key", "rowActions"), ("unknown_key", "counts")],
+		)
+
+
+class TestRowReads(IntegrationTestCase):
+	"""A row has the list's default fields, `fetch` and a column's own field; any other row.<field> read is refused."""
+
+	def setUp(self):
+		frappe.db.delete("CRM Form Script", {"dt": "CRM Deal"})
+
+	def test_a_field_the_rows_do_not_load_names_fetch(self):
+		script = """export default {
+  rowActions: { visit: { label: 'Visit', hidden: (page, row) => !row.website, run: (page, row) => page.openUrl(row.website) } },
+}"""
+		result = list_check(script)
+		self.assertEqual(codes(result), [("not_fetched", "row.website")])
+		problem = result.problems[0]
+		self.assertEqual(problem["level"], "error")
+		self.assertIn("Add 'website' to fetch: fetch: ['website']", problem["message"])
+		self.assertEqual(
+			list_check(
+				script.replace("export default {", "export default {\n  fetch: ['website'],")
+			).problems,
+			[],
+		)
+
+	def test_default_fields_fetch_and_a_columns_own_field_are_loaded(self):
+		script = """export default {
+  fetch: ['status', 'organization', 'email', '_assign', 'currency'],
+  rowActions: { a: { label: 'A', hidden: (page, { status, organization }) => status === 'Lost' || !organization, run: (page, row) => page.open('CRM Deal', row.name) } },
+  columns: {
+    website: { format: (value, row) => row.website || row.email, badge: (value, row) => row._assign ? 'blue' : 'gray' },
+    annual_revenue: { render: (h, { row, value }) => h('span', row.currency + value + row.organization_logo) },
+  },
+}"""
+		self.assertEqual(list_check(script).problems, [])
+
+	def test_the_site_default_columns_are_not_loaded_fields(self):
+		# an admin can change the site-default row, so its columns may not be on the row
+		script = "export default { rowTitle: (row) => row.status + row.sla_status }"
+		self.assertEqual(
+			codes(list_check(script)), [("not_fetched", "row.status"), ("not_fetched", "row.sla_status")]
+		)
+
+	def test_a_column_map_names_options_of_its_select_field(self):
+		script = """export default {
+  columns: {
+    priority: { icon: { Low: 'crm-priority-low', Urgent: 'lucide-flame' }, tooltip: (value) => value },
+    status: { badge: { Done: 'green' }, tooltip: { Todo: 'Not started' } },
+  },
+}"""
+		for view in ("List", "Kanban"):
+			result = check(script, "CRM Task", view)
+			self.assertEqual(codes(result), [("unknown_option", "columns.priority.icon.Urgent")], view)
+			problem = problem_at(result, "columns.priority.icon.Urgent")
+			self.assertEqual(problem["level"], "warning")
+			self.assertIn('"Urgent" is not an option of priority: Low, Medium, High', problem["message"])
+			self.assertFalse(result.has_errors)
+
+	def test_a_phone_column_hides_its_call_button_row_by_row(self):
+		script = """export default {
+  fetch: ['type'],
+  columns: {
+    to: { format: (value) => value, fieldActions: (value, row) => row.type === 'Outgoing' },
+    from: { fieldActions: false },
+    status: { badge: { Completed: 'green', 'No Answer': 'red' } },
+    type: { icon: { Incoming: 'lucide-phone-incoming', Outgoing: 'lucide-phone-outgoing' } },
+  },
+}"""
+		result = check(script, "CRM Call Log", "List")
+		self.assertEqual(codes(result), [])
+
+	def test_a_list_titles_its_rows(self):
+		script = """export default {
+  fetch: ['from'],
+  rowTitle: (row) => row.from,
+}"""
+		self.assertEqual(codes(check(script, "CRM Call Log", "List")), [])
+		# its row reads are checked like a column's, and it must be a function
+		unread = check("export default { rowTitle: (row) => row.end_time }", "CRM Call Log", "List")
+		self.assertEqual(codes(unread), [("not_fetched", "row.end_time")])
+		not_function = check("export default { rowTitle: 'id' }", "CRM Call Log", "List")
+		self.assertEqual(codes(not_function), [("wrong_type", "rowTitle")])
+
+	def test_every_row_parameter_is_checked(self):
+		script = """export default {
+  columns: {
+    status: { format: (value, row) => { const { probability } = row; const r = row; return r.next_step + probability } },
+    annual_revenue: { render: (h, props) => h('span', props.row.lost_reason) },
+    email: { icon: (value, { website }) => website && 'lucide-globe' },
+  },
+  rowActions: { a: { label: 'A', run: (page, row) => row.nope } },
+}"""
+		self.assertEqual(
+			codes(list_check(script)),
+			[
+				("not_fetched", "row.probability"),
+				("not_fetched", "row.next_step"),
+				("not_fetched", "row.lost_reason"),
+				("not_fetched", "row.website"),
+				("unknown_field", "row.nope"),
+			],
+		)
+
+	def test_a_value_parameter_is_not_page(self):
+		script = "export default { columns: { status: { format: (value) => value.toUpperCase() } } }"
+		self.assertEqual(list_check(script).problems, [])
+		self.assertEqual(
+			codes(list_check("export default { columns: { status: { format: async (value) => value } } }")),
+			[("promise_in_value", "columns.status.format")],
+		)
+
+	def test_a_fetch_that_is_not_a_literal_list_is_not_guessed(self):
+		script = (
+			"export default { fetch: FIELDS, columns: { status: { format: (value, row) => row.website } } }"
+		)
+		self.assertEqual(list_check(script).problems, [])
+
+	def test_the_other_list_scripts_fetch_is_loaded(self):
+		other = "export default { fetch: ['website'] }"
+		frappe.get_doc(
+			{
+				"doctype": "CRM Form Script",
+				"name": "Deal list fetch",
+				"dt": "CRM Deal",
+				"view": "List",
+				"script": other,
+				"enabled": 1,
+			}
+		).insert()
+		card = "export default { columns: { status: { format: (value, row) => row.website + row.lost_reason } } }"
+		result = list_check(card, "Kanban")
+		self.assertEqual(codes(result), [("not_fetched", "row.lost_reason")])
+		self.assertIn("CRM Deal List page script", result.problems[0]["message"])
+		# on a List page the site's own row is the one being replaced
+		self.assertEqual(
+			codes(list_check(card.replace("lost_reason", "website"))), [("not_fetched", "row.website")]
+		)
+
+	def test_a_form_has_no_row_check(self):
+		script = "export default { fields: { products: { onRowAdd: (page, row) => row.anything } } }"
+		self.assertEqual(check(script).problems, [])
+
+
 class TestCheckerUnavailable(IntegrationTestCase):
 	"""Without a working `node`, a page script check is refused with checker_unavailable."""
 
@@ -497,6 +901,11 @@ class TestBundle(IntegrationTestCase):
 		checker_sources = os.path.join("frontend", "src", "pageScripts", "checker")
 		for name in os.listdir(os.path.join(REPOSITORY, checker_sources)):
 			self.assertIn(f"{checker_sources}/{name}", self.manifest["sources"], REBUILD)
+		# the bundle carries every doctype's views.json
+		doctypes = os.path.join("frontend", "src", "doctypes")
+		for name in os.listdir(os.path.join(REPOSITORY, doctypes)):
+			if os.path.exists(os.path.join(REPOSITORY, doctypes, name, "views.json")):
+				self.assertIn(f"{doctypes}/{name}/views.json", self.manifest["sources"], REBUILD)
 
 	def test_acorn_is_the_pinned_version(self):
 		if not os.path.isdir(os.path.join(REPOSITORY, "frontend", "src")):

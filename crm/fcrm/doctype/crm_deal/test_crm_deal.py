@@ -816,7 +816,7 @@ class TestCRMDealProductTotals(IntegrationTestCase):
 			"CRM Deal",
 			deal.name,
 			{"products": [{"product_name": "Widget", "qty": 1, "rate": 100}]},
-			str(deal.modified),
+			{"products": []},
 		)
 
 		stored = frappe.db.get_value("CRM Deal", deal.name, ["total", "net_total"], as_dict=True)

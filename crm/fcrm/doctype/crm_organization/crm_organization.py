@@ -5,6 +5,7 @@ import frappe
 from frappe.model.document import Document
 
 from crm.api.exchange_rate import get_exchange_rate
+from crm.utils.fetched_values import update_fetched_copies
 
 
 class CRMOrganization(Document):
@@ -31,6 +32,9 @@ class CRMOrganization(Document):
 	def validate(self):
 		self.update_exchange_rate()
 
+	def on_update(self):
+		update_fetched_copies(self, ["organization_logo"])
+
 	def after_insert(self):
 		# Auto-enrich a new Organization from its website (best-effort, background job).
 		from crm.domain_enrichment.tasks import auto_enrich_on_create
@@ -45,50 +49,3 @@ class CRMOrganization(Document):
 				exchange_rate = get_exchange_rate(self.currency, system_currency)
 
 			self.db_set("exchange_rate", exchange_rate)
-
-	@staticmethod
-	def default_list_data():
-		columns = [
-			{
-				"label": "Organization",
-				"type": "Data",
-				"key": "organization_name",
-				"width": "16rem",
-			},
-			{
-				"label": "Website",
-				"type": "Data",
-				"key": "website",
-				"width": "14rem",
-			},
-			{
-				"label": "Industry",
-				"type": "Link",
-				"key": "industry",
-				"options": "CRM Industry",
-				"width": "14rem",
-			},
-			{
-				"label": "Annual Revenue",
-				"type": "Currency",
-				"key": "annual_revenue",
-				"width": "14rem",
-			},
-			{
-				"label": "Last Modified",
-				"type": "Datetime",
-				"key": "modified",
-				"width": "8rem",
-			},
-		]
-		rows = [
-			"name",
-			"organization_name",
-			"organization_logo",
-			"website",
-			"industry",
-			"currency",
-			"annual_revenue",
-			"modified",
-		]
-		return {"columns": columns, "rows": rows}

@@ -15,10 +15,7 @@
       @click="emit('selectAll')"
     />
     <div class="flex-1" />
-    <DropdownSheet
-      :options="actions"
-      :title="__('{0} selected', [selection.length])"
-    >
+    <DropdownSheet :options="actions" :title="title">
       <Button
         variant="solid"
         :label="__('Actions')"
@@ -40,8 +37,10 @@ import DropdownSheet from '@/components/DropdownSheet.vue'
 import { useHidePhoneBar } from '@/composables/phoneShell'
 
 defineProps({
-  // [{label, icon, theme, onClick}], ListBulkActions' bulk actions
+  // the Actions sheet's options: the bulk actions, or one record's groups
   actions: { type: Array, default: () => [] },
+  // the sheet's title: "N selected", or the one picked record's name
+  title: { type: String, default: '' },
   // the rows loaded on the page, which Select all picks
   total: { type: Number, default: 0 },
 })

@@ -41,8 +41,13 @@ vi.mock('@/utils/renderFieldLayoutDialog', () => ({
 const { getScript, getFileScriptLoader, getHelperNames } = await import(
   '@/data/script'
 )
-const { getHeaderItems } = await import('@/data/scriptSettings')
-const { useListCreate, useListScript } = await import('@/data/listScript')
+const { defineSettings, getHeaderItems, getSettingStores } = await import(
+  '@/data/scriptSettings'
+)
+const { useKanbanScript, useListCreate, useListScript } = await import(
+  '@/data/listScript'
+)
+const { getCardActions } = await import('@/utils/kanbanCard')
 const { getLinkFilters, getNewValues, useLinkedListCreate } = await import(
   '@/data/linkedList'
 )
@@ -179,6 +184,66 @@ describe('list controller on a generic doctype', () => {
     expect(context.create({ a: 1 })).toEqual({ a: 1 })
     context.bulkActions[0].onClick()
     expect(list.reload).toHaveBeenCalled()
+  })
+})
+
+describe('kanban controller', () => {
+  const list = reactive({ data: null, reload: vi.fn() })
+  const can = { note: true, task: true, call: true }
+
+  it('runs the bundled kanban.js: its card columns, counts and card actions', async () => {
+    const context = useKanbanScript('CRM Lead', list)
+    await context.ready
+    expect(context.columns.map((c) => c.fieldname)).toEqual(['website'])
+    expect(context.counts).toEqual(['emails', 'comments', 'notes', 'tasks'])
+    expect(context.cardActions).toEqual(['note', 'task', 'call'])
+    // the old class setting stays for old kanban classes
+    expect(context.activityTabs).toEqual([])
+    const { cardActions } = context
+    expect(
+      getCardActions({ cardActions, can, phone: '1' }).map((a) => a.key),
+    ).toEqual(['note', 'task', 'call'])
+  })
+
+  it('gives a card with no kanban.js no note, task or call', async () => {
+    const context = useKanbanScript(DOCTYPE, list)
+    await context.ready
+    expect(context.columns).toEqual([])
+    expect(context.counts).toBeNull()
+    expect(context.activityTabs).toEqual([])
+    const activityTabs = context.activityTabs
+    expect(getCardActions({ activityTabs, can, phone: '1' })).toEqual([])
+  })
+
+  it('keeps activityTabs a Kanban setting, checked as a list', () => {
+    expect(Object.keys(getSettingStores('Kanban'))).toEqual([
+      'columns',
+      'counts',
+      'activityTabs',
+    ])
+    expect(getSettingStores('List')).not.toHaveProperty('activityTabs')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    class Card {}
+    defineSettings(Card, 'Kanban')
+    const card = new Card()
+    card._originalDocumentContext = { activityTabs: [] }
+    card.activityTabs = 'notes'
+    expect(card.activityTabs).toEqual([])
+    card.activityTabs = ['notes']
+    expect(card.activityTabs).toEqual(['notes'])
+    warn.mockRestore()
+  })
+
+  it('drops the counts it does not know, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    class Card {}
+    defineSettings(Card, 'Kanban')
+    const card = new Card()
+    card._originalDocumentContext = { counts: null }
+    card.counts = ['notes', 'likes', 'emails']
+    expect(card.counts).toEqual(['notes', 'emails'])
+    expect(warn.mock.calls[0][0]).toContain('"counts" has unknown names')
+    warn.mockRestore()
   })
 })
 
@@ -434,7 +499,7 @@ describe('old function-style scripts', () => {
 })
 
 describe('bundled files', () => {
-  it('finds record and list files in .js or .ts', () => {
+  it('finds record, list and kanban files in .js or .ts', () => {
     const modules = {
       '../doctypes/project_brief/record.ts': 'record-ts',
       '../doctypes/project_brief/list.js': 'list-js',
@@ -443,6 +508,8 @@ describe('bundled files', () => {
     expect(getFileScriptLoader(modules, DOCTYPE, 'Form')).toBe('record-ts')
     expect(getFileScriptLoader(modules, DOCTYPE, 'List')).toBe('list-js')
     expect(getFileScriptLoader(modules, 'CRM Task', 'Form')).toBe('task')
+    const kanban = { '../doctypes/project_brief/kanban.js': 'kanban-js' }
+    expect(getFileScriptLoader(kanban, DOCTYPE, 'Kanban')).toBe('kanban-js')
     expect(getFileScriptLoader(modules, 'CRM Lead', 'Form')).toBeNull()
   })
 
@@ -452,17 +519,29 @@ describe('bundled files', () => {
     expect(new module.ProjectBrief().greeting('Acme')).toBe('Hello Acme')
   })
 
-  it('ship as record.js and list.js files', async () => {
+  it('ship as record.js, list.js, kanban.js and cards.js files', async () => {
     const files = import.meta.glob('../../src/doctypes/*/*.{js,ts}')
     expect(Object.keys(files).sort()).toEqual([
       '../../src/doctypes/contact/list.js',
       '../../src/doctypes/contact/record.js',
+      '../../src/doctypes/crm_call_log/callActions.js',
+      '../../src/doctypes/crm_call_log/callColumns.js',
+      '../../src/doctypes/crm_call_log/callCommands.js',
+      '../../src/doctypes/crm_call_log/list.js',
+      '../../src/doctypes/crm_call_log/record.js',
+      '../../src/doctypes/crm_deal/kanban.js',
       '../../src/doctypes/crm_deal/list.js',
       '../../src/doctypes/crm_deal/record.js',
+      '../../src/doctypes/crm_lead/kanban.js',
+      '../../src/doctypes/crm_lead/list.js',
       '../../src/doctypes/crm_lead/record.js',
       '../../src/doctypes/crm_organization/list.js',
       '../../src/doctypes/crm_organization/record.js',
+      '../../src/doctypes/crm_task/kanban.js',
+      '../../src/doctypes/crm_task/list.js',
       '../../src/doctypes/crm_task/record.js',
+      '../../src/doctypes/fcrm_note/cards.js',
+      '../../src/doctypes/fcrm_note/list.js',
       '../../src/doctypes/fcrm_note/record.js',
     ])
   })

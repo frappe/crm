@@ -89,8 +89,9 @@ import {
 } from '@/components/GenericRecord/timeline/rows'
 import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
 import { reloadRecordActivities } from '@/data/recordActivities'
+import { preloadRecordDialog } from '@/utils/recordDialogOpen'
 import { Button } from 'frappe-ui'
-import { computed, provide } from 'vue'
+import { computed, provide, watchEffect } from 'vue'
 
 const props = defineProps({
   /** The record whose feed this is. */
@@ -130,6 +131,11 @@ const rows = computed(() => getTimelineRows(props.timelineRows))
 const rowIcons = computed(() =>
   Object.fromEntries(Object.entries(rows.value).filter(([, r]) => r.icon)),
 )
+// a row that opens a dialog record finds its form loaded
+watchEffect(() => {
+  for (const type of new Set(feed.value.map((activity) => activity.type)))
+    preloadRecordDialog(rows.value[type]?.doctype)
+})
 const isEmpty = computed(() => !props.loading && !feed.value.length)
 const plainTypes = computed(() => getPlainRowTypes(feed.value, rows.value))
 

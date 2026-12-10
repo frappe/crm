@@ -1,6 +1,8 @@
 from crm.page_scripts.checker import CheckerUnavailable, run_checker
+from crm.page_scripts.fields import ListFields
 from crm.page_scripts.methods import MethodCall
 from crm.page_scripts.names import SiteNames
+from crm.page_scripts.rows import ScriptRows
 from crm.page_scripts.schema import PageSchema
 from crm.page_scripts.source import is_page_script
 from crm.page_scripts.summary import ITEM_LABELS, get_summary
@@ -58,7 +60,7 @@ class ScriptCheck:
 		return None
 
 	def get_request(self, names: SiteNames) -> dict:
-		return {
+		request = {
 			"mode": "check",
 			"source": self.script,
 			"schema": self.schema.json,
@@ -69,6 +71,27 @@ class ScriptCheck:
 			"docFields": names.doc_fields,
 			"tables": list(names.tables),
 		}
+		if self.schema.view == "Form":
+			return request
+		fields = ListFields(self.schema)
+		return {
+			**request,
+			"knownNames": {"fields": fields.names},
+			"rowFields": fields.default_names,
+			"selectOptions": fields.select_options,
+			"fetchSources": self.get_fetch_sources(),
+			**({"fieldTypes": fields.field_types} if self.schema.view == "Cards" else {}),
+		}
+
+	def get_fetch_sources(self) -> list[str]:
+		"""The doctype's other enabled List page scripts: the rows load their `fetch` too."""
+		rows = ScriptRows(self.schema.doctype, "List")
+		replaced = rows.site_row if self.schema.view == "List" else None
+		return [
+			row.script
+			for row in rows.rows
+			if row.enabled and row is not replaced and is_page_script(row.script)
+		]
 
 	def check_method(self, method: dict):
 		if problem := MethodCall(method["method"], method.get("arguments")).get_problem():

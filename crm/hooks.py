@@ -1,5 +1,3 @@
-import frappe
-
 app_name = "crm"
 app_title = "Frappe CRM"
 app_publisher = "Frappe Technologies Pvt. Ltd."
@@ -161,6 +159,7 @@ has_permission = {
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.has_permission",
 	"CRM Booking Page": "crm.fcrm.doctype.crm_booking_page.crm_booking_page.has_permission",
 	"Automation Run": "crm.permissions.automation_flow.has_run_permission",
+	"CRM View Settings": "crm.permissions.view_settings.has_permission",
 }
 
 # Automation Engine
@@ -242,22 +241,11 @@ automation_events = [
 
 # DocType Class
 # ---------------
-# Override standard doctype classes
-
-override_doctype_class = {
-	"Contact": "crm.overrides.contact.CustomContact",
-	"Email Template": "crm.overrides.email_template.CustomEmailTemplate",
-}
-
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
+
 extend_doctype_class = {
-	"Data Import": ["crm.overrides.data_import.DataImportListView"],
 	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
 }
-
-# Frappe v15, still supported on main-hotfix, has no extend_doctype_class
-if int(frappe.__version__.split(".")[0]) < 16:
-	override_doctype_class["Data Import"] = "crm.overrides.data_import.DataImportV15"
 
 # Document Events
 # ---------------
@@ -387,6 +375,7 @@ scheduler_events = {
 		"crm.api.event.trigger_hourly_event_notifications",
 		"crm.automation.events.emit_overdue_tasks",
 		"crm.api.digest.send_morning_digests",
+		"crm.integrations.trial_feedback.retry_pending_feedback",
 	],
 	"daily": [
 		"crm.api.event.trigger_daily_event_notifications",
@@ -413,6 +402,8 @@ scheduler_events = {
 # -------
 
 before_tests = "crm.tests.before_tests"
+# CRM tests still find users by email; Frappe 17 gives new users random IDs
+email_as_user_id_in_tests = True
 
 # Overriding Methods
 # ------------------------------
@@ -487,7 +478,6 @@ after_migrate = [
 	"crm.api.connector.ensure_gateway_client",
 	"crm.api.whatsapp.add_roles",
 	"crm.domain_enrichment.install.seed_default_rules_and_mappings",
-	"crm.install.add_default_scripts",
 	"crm.install.add_web_form_custom_fields",
 	"crm.install.add_assignment_index",
 	"crm.search_sqlite.refresh_parent_doctypes",

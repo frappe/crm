@@ -1,6 +1,11 @@
 // A copy of @framework/ui's ActionMenu/menuOptions until CRM's frappe ships it.
+import { h } from 'vue'
 
-/** The groups ({ label?, items: [{ label, icon?, theme?, onClick }] }) as frappe-ui menu options. */
+/**
+ * The groups ({ label?, items: [{ label, icon?, theme?, checked?, keepOpen?, onClick }] })
+ * as frappe-ui menu options. `checked` draws a check at the row's end; `keepOpen`
+ * keeps the menu open after the pick (frappe#49238).
+ */
 export function menuOptions(groups) {
   return groups
     .filter((group) => group.items.length)
@@ -12,9 +17,20 @@ export function menuOptions(groups) {
         icon: item.icon,
         disabled: item.disabled,
         theme: item.theme,
-        onClick: item.onClick,
+        onClick: (event) => {
+          if (item.keepOpen) event?.preventDefault()
+          item.onClick()
+        },
+        slots: item.checked ? { suffix: checkMark } : undefined,
       })),
     }))
+}
+
+function checkMark() {
+  return h('span', {
+    class: 'lucide-check size-4 text-ink-gray-7',
+    'aria-label': 'Selected',
+  })
 }
 
 const NATIVE_MENU_TARGETS =

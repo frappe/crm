@@ -1,5 +1,6 @@
 import { useListCreate, useListScript } from '@/data/listScript'
-import { call, createResource, toast } from 'frappe-ui'
+import { getPagedListFetcher } from '@/utils/genericListView'
+import { call, createResource, frappeRequest, toast } from 'frappe-ui'
 import { computed, reactive, ref, watch } from 'vue'
 
 /**
@@ -145,6 +146,7 @@ function createLinkedList(linkedList, value) {
   const list = reactive({ pageLength: 20 })
   list.resource = createResource({
     url: 'crm.api.list_view.get_list_view',
+    resourceFetcher: getPagedListFetcher(frappeRequest),
     makeParams: () => ({
       doctype,
       ...getLinkFilters(linkedList, value),

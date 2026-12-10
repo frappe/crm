@@ -10,6 +10,7 @@ from crm.api import doc, list_view
 from crm.api.list_defaults import MetaListDefaults
 from crm.api.views import get_views
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
+from crm.fcrm.doctype.crm_view_settings.site_defaults import SITE_DEFAULT_COLUMNS, create_site_default_views
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_record_api import AgentApiRules
 from crm.tests.test_search_sqlite import SALES_USER
@@ -41,8 +42,9 @@ READS = frozenset(
 
 class TestListViewApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = list_view
-	methods = READS | READS_WITH_POST | {"set_quick_filters"}
-	reads = READS
+	methods = READS | READS_WITH_POST | {"set_quick_filters", "set_default_columns", "get_breakdown"}
+	# get_breakdown needs group_by, so test_reads_do_not_write leaves it to test_breakdown
+	reads = READS | {"get_breakdown"}
 	reads_with_post = READS_WITH_POST
 
 	def test_reads_do_not_write(self):
@@ -168,6 +170,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		frappe.db.delete("CRM View Settings", {"is_standard": 1, "user": "Administrator"})
+		create_site_default_views()
 		create_test_deal(organization="List View API Org")
 
 	def test_list_view_matches_get_data(self):
@@ -175,7 +178,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 			old = get_data(doctype, "list")
 			new = list_view.get_list_view(doctype, filters={}, order_by="modified desc")
 
-			default_keys = [c["key"] for c in get_controller(doctype).default_list_data()["columns"]]
+			default_keys = [c["key"] for c in SITE_DEFAULT_COLUMNS[doctype]]
 			self.assertEqual([c["key"] for c in old["columns"]], default_keys, doctype)
 			self.assertEqual(new["columns"], [lean(c) for c in old["columns"]], doctype)
 			self.assertEqual(new["records"], old["data"], doctype)
@@ -201,7 +204,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 			self.assertEqual([c["name"] for c in new["columns"]], [c["column"]["name"] for c in old["data"]])
 			self.assertEqual([c["records"] for c in new["columns"]], [c["data"] for c in old["data"]])
 
-	def test_standard_view_row_comes_before_the_controller(self):
+	def test_standard_view_row_comes_before_the_site_default(self):
 		frappe.get_doc(
 			doctype="CRM View Settings",
 			label="My deals",
@@ -264,7 +267,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 	def test_list_view_adds_extra_fields_to_the_defaults(self):
 		result = list_view.get_list_view("CRM Deal", fields=["probability"])
 
-		default_keys = [c["key"] for c in get_controller("CRM Deal").default_list_data()["columns"]]
+		default_keys = [c["key"] for c in SITE_DEFAULT_COLUMNS["CRM Deal"]]
 		self.assertEqual([c["key"] for c in result["columns"]], default_keys)
 		self.assertIn("probability", result["records"][0])
 		self.assertIn("organization", result["records"][0])
@@ -278,6 +281,82 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 		self.assertEqual(old["form_script"], scripts["form_script"])
 		self.assertEqual(old["list_script"], scripts["list_script"])
 		self.assertEqual(set(old), GET_DATA_KEYS)
+
+
+class TestCardsView(IntegrationTestCase):
+	"""A cards view loads the fields its cards name, with the titles of its Link and Dynamic Link values."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.deal = create_test_deal(organization="Cards View Org")
+		self.lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Cards", "last_name": "Lead"}
+		).insert()
+		self.notes = {
+			reference: frappe.get_doc(
+				{
+					"doctype": "FCRM Note",
+					"title": f"Cards view note {reference}",
+					"content": "<p>Body</p>",
+					"reference_doctype": doctype,
+					"reference_docname": name,
+				}
+			).insert()
+			for reference, doctype, name in (
+				("deal", "CRM Deal", self.deal.name),
+				("lead", "CRM Lead", self.lead.name),
+				("none", None, None),
+			)
+		}
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def get_cards(self, **kwargs):
+		return list_view.get_list_view(
+			"FCRM Note",
+			filters={"title": ["like", "Cards view note%"]},
+			view_type="cards",
+			fields=["title", "reference_doctype", "reference_docname", "owner"],
+			**kwargs,
+		)
+
+	def test_cards_have_their_fields_and_no_columns(self):
+		result = self.get_cards()
+		self.assertNotIn("columns", result)
+		self.assertEqual(result["view"]["type"], "cards")
+		self.assertEqual(result["total"], 3)
+		for record in result["records"]:
+			self.assertNotIn("content", record)
+			self.assertLessEqual({"name", "title", "reference_doctype", "reference_docname"}, set(record))
+
+	def test_dynamic_link_values_get_titles(self):
+		titles = self.get_cards()["link_titles"]
+		self.assertEqual(titles[f"CRM Deal::{self.deal.name}"], self.deal.organization)
+		self.assertEqual(titles[f"CRM Lead::{self.lead.name}"], self.lead.lead_name)
+		self.assertEqual(titles["User::Administrator"], "Administrator")
+
+	def test_a_list_dynamic_link_column_loads_its_doctype(self):
+		result = list_view.get_list_view(
+			"FCRM Note",
+			filters={"title": ["like", "Cards view note%"]},
+			columns=[{"key": "reference_docname", "label": "Reference", "type": "Dynamic Link"}],
+		)
+		self.assertIn("reference_doctype", result["records"][0])
+		self.assertIn(f"CRM Deal::{self.deal.name}", result["link_titles"])
+
+	def test_note_list_has_default_columns(self):
+		result = list_view.get_list_view("FCRM Note", filters={}, view_type="list")
+		self.assertEqual(
+			[column["key"] for column in result["columns"]],
+			["title", "content", "reference_docname", "owner", "modified"],
+		)
+
+	def test_a_cards_view_saves(self):
+		from crm.fcrm.doctype.crm_view_settings import crm_view_settings
+
+		view = crm_view_settings.create_or_update_standard_view({"doctype": "FCRM Note", "type": "cards"})
+		self.assertEqual((view.type, view.label), ("cards", "Cards"))
 
 
 class TestListViewDefaults(IntegrationTestCase):
@@ -485,3 +564,30 @@ def meta_defaults(fields, **properties):
 
 def keys(defaults):
 	return [column["key"] for column in defaults.columns]
+
+
+class TestListViewPaging(IntegrationTestCase):
+	"""page_length is capped, and start reaches the records past a page."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		for i in range(3):
+			frappe.get_doc(doctype="ToDo", description=f"Count limit test {i}").insert()
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def get_names(self, **kwargs):
+		result = list_view.get_list_view(
+			"ToDo", filters=COUNT_LIMIT_FILTERS, order_by="description asc", **kwargs
+		)
+		return [record["name"] for record in result["records"]]
+
+	def test_page_length_is_bounded(self):
+		with patch.object(list_view, "MAX_PAGE_LENGTH", 2):
+			self.assertEqual(len(self.get_names(page_length=100_000)), 2)
+		self.assertEqual(len(self.get_names(page_length=0)), 1)
+
+	def test_start_skips_records_for_the_next_page(self):
+		every = self.get_names(page_length=3)
+		self.assertEqual(self.get_names(page_length=2) + self.get_names(page_length=2, start=2), every)

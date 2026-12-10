@@ -11,12 +11,12 @@ from crm.fcrm.doctype.crm_notification.crm_notification import get_record_title
 NOTIFICATIONS_PAGE_LENGTH = 50
 
 
-@frappe.whitelist()
-def get_notifications():
-	"""The user's latest CRM notifications, newest first.
+@frappe.whitelist(methods=["GET"])
+def get_notifications() -> list[dict]:
+	"""The user's latest 50 CRM notifications, newest first.
 
-	Each row opens `document_type` / `document_name` in CRM; `reference_doctype`
-	("deal" or "lead") and `route_name` are deprecated.
+	Each row opens `document_type` / `document_name` in CRM: a task's reminder or assignment
+	opens the task. `reference_doctype` ("deal" or "lead") and `route_name` are deprecated.
 	"""
 	Notification = frappe.qb.DocType("CRM Notification")
 	notifications = (
@@ -52,6 +52,7 @@ def get_notifications():
 	_notifications = []
 	for notification in notifications:
 		record = (notification.reference_doctype, notification.reference_name)
+		task = get_task(notification)
 		if notification.reference_name and record not in titles:
 			titles[record] = get_record_title(*record)
 		_notifications.append(
@@ -76,8 +77,8 @@ def get_notifications():
 				or None,
 				"preview": get_preview(notification),
 				"route_name": ("Deal" if notification.reference_doctype == "CRM Deal" else "Lead"),
-				"document_type": notification.reference_doctype,
-				"document_name": notification.reference_name,
+				"document_type": "CRM Task" if task else notification.reference_doctype,
+				"document_name": task or notification.reference_name,
 			}
 		)
 
@@ -120,17 +121,21 @@ def get_preview(notification) -> str:
 	return " ".join(unescape(strip_html_tags(text)).split())[:200]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_unread_count() -> int:
+	"""How many of the user's CRM notifications are unread."""
 	return frappe.db.count("CRM Notification", {"to_user": frappe.session.user, "read": 0})
 
 
-@frappe.whitelist()
-def mark_as_read(doc: str | None = None, docs: list[str] | None = None):
+@frappe.whitelist(methods=["POST"])
+def mark_as_read(doc: str | None = None, docs: list[str] | None = None) -> None:
 	"""Mark the user's unread notifications as read with a single update.
 
 	Saving them one by one sent a realtime event per notification, and every
-	open tab reloaded the list for each event.
+	open tab reloaded the list for each event. With neither argument, all of them.
+
+	doc: one comment or notification_type_doc whose notifications to mark.
+	docs: several of them.
 	"""
 	user = frappe.session.user
 	filters = {"to_user": user, "read": 0}
@@ -168,11 +173,15 @@ def get_hash(notification):
 	if notification.type == "Reply" and notification.notification_type_doctype == "Communication":
 		_hash = "#emails"
 
-	if notification.type == "Reminder":
-		_hash = "#tasks"
-
-	if notification.type == "Assignment" and notification.notification_type_doctype == "CRM Task":
-		_hash = "#tasks"
-		if "has been removed by" in notification.message:
-			_hash = ""
 	return _hash
+
+
+def get_task(notification) -> str | None:
+	"""The task a reminder or a task assignment is about; it opens in its dialog. None for any other."""
+	if notification.notification_type_doctype != "CRM Task" or not notification.notification_type_doc:
+		return None
+	if notification.type == "Reminder":
+		return notification.notification_type_doc
+	if notification.type == "Assignment" and "has been removed by" not in (notification.message or ""):
+		return notification.notification_type_doc
+	return None

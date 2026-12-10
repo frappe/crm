@@ -332,78 +332,11 @@ class CRMDeal(Document):
 			self.db_set("exchange_rate", exchange_rate)
 
 	@staticmethod
-	def default_list_data():
-		columns = [
-			{
-				"label": "Organization",
-				"type": "Link",
-				"key": "organization",
-				"options": "CRM Organization",
-				"width": "11rem",
-			},
-			{
-				"label": "Annual Revenue",
-				"type": "Currency",
-				"key": "annual_revenue",
-				"align": "right",
-				"width": "9rem",
-			},
-			{
-				"label": "Status",
-				"type": "Link",
-				"options": "CRM Deal Status",
-				"key": "status",
-				"width": "10rem",
-			},
-			{
-				"label": "Email",
-				"type": "Data",
-				"key": "email",
-				"width": "12rem",
-			},
-			{
-				"label": "Mobile No.",
-				"type": "Data",
-				"key": "mobile_no",
-				"width": "11rem",
-			},
-			{
-				"label": "Assigned To",
-				"type": "Text",
-				"key": "_assign",
-				"width": "10rem",
-			},
-			{
-				"label": "Last Modified",
-				"type": "Datetime",
-				"key": "modified",
-				"width": "8rem",
-			},
-		]
-		rows = [
-			"name",
-			"organization",
-			"annual_revenue",
-			"status",
-			"email",
-			"currency",
-			"mobile_no",
-			"deal_owner",
-			"sla_status",
-			"response_by",
-			"first_response_time",
-			"first_responded_on",
-			"modified",
-			"_assign",
-		]
-		return {"columns": columns, "rows": rows}
-
-	@staticmethod
 	def default_kanban_settings():
 		return {
 			"column_field": "status",
 			"title_field": "organization",
-			"kanban_fields": '["annual_revenue", "email", "mobile_no", "_assign", "modified"]',
+			"kanban_fields": '["deal_value", "email", "mobile_no", "_assign", "modified"]',
 		}
 
 

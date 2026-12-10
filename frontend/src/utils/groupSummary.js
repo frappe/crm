@@ -1,6 +1,11 @@
 // The Breakdown dialog's pure parts: its ⋯ menu item, its title, its Show menu, its
-// phone summary and column widths, and the list filters a clicked group row turns into.
-import { columnId } from '@framework/ui/components/GroupBy'
+// phone summary and column widths, the list filters a clicked group row turns into,
+// and its export link.
+import {
+  columnId,
+  groupsByAssignee,
+  serializeGroupBy,
+} from '@framework/ui/components/GroupBy'
 
 /** The ⋯ menu item that opens the Breakdown dialog, the same on every list menu. */
 export function getBreakdownOption(onClick) {
@@ -106,4 +111,48 @@ function getGroupFilter(fieldname, value) {
   }
   if (LIST_COLUMNS.includes(fieldname)) return ['like', `%${value}%`]
   return value
+}
+
+/**
+ * Whether Export can download the groups as the table shows them. Groups by assignee
+ * come from their own API, and a report export would group the raw assignee lists.
+ */
+export function canExportGroups(settings) {
+  return Boolean(settings?.fields?.length) && !groupsByAssignee(settings)
+}
+
+/**
+ * The report export's arguments for the Breakdown table: one row per group, every
+ * group, with the shown values and sort, under the given filters (@me already
+ * resolved), and its Total row when shown (left out with an Average, which the
+ * export cannot total). `fileType` is "Excel" or "CSV"; the file takes the title.
+ */
+export function getGroupSummaryExportParams({
+  doctype,
+  title,
+  settings,
+  filters,
+  fileType,
+}) {
+  const grouped = serializeGroupBy(settings)
+  const params = {
+    file_format_type: fileType,
+    title: title || doctype,
+    doctype,
+    fields: JSON.stringify(grouped.fields),
+    filters: JSON.stringify(filters),
+    group_by: grouped.group_by,
+    order_by: grouped.order_by,
+    view: 'Report',
+  }
+  if (hasExportTotals(settings)) params.add_totals_row = 1
+  return params
+}
+
+// the export totals the group rows; an average of averages would be wrong
+function hasExportTotals(settings) {
+  return (
+    Boolean(settings.showTotals) &&
+    !settings.aggregates.some((aggregate) => aggregate.function === 'avg')
+  )
 }

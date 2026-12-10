@@ -9,6 +9,7 @@
       :viewType="viewType"
       :canCreate="!!permissions.create"
       :pageOptions="headerOptions"
+      :switchOptions="switches.options.value"
       :customActions="headerActions"
       :permissions="permissions"
       @create="create()"
@@ -69,10 +70,16 @@
       :permissions="permissions"
       :isLoaded="isLoaded"
       :isFiltered="isFiltered"
+      :pageFilter="pageFilterChip"
+      :emptyState="emptyState"
       :needsSplitField="needsSplitField"
       :scriptColumns="script.columns"
       :rowActions="script.rowActions"
+      :rowTitle="script.rowTitle"
       :scriptBulkActions="script.bulkActions"
+      :cardMenu="hasCardMenu"
+      :cardLayout="cardLayout"
+      :cardColumns="cards.columns"
       @create="create"
       @export="openExport"
     />
@@ -84,7 +91,10 @@
         :view="view"
         :viewType="viewType"
         :fields="fields"
+        :meta="doctypeMeta"
         :permissions="permissions"
+        :pageFilter="pageFilterChip"
+        :switchOptions="switches.options.value"
         @export="openExport([])"
         @breakdown="openBreakdown"
       />
@@ -102,17 +112,61 @@
           :view="view"
           :fields="fields"
           :cellOptions="cellOptions"
+          :cardMenu="hasCardMenu"
           @create="create"
         />
       </template>
       <EmptyState
         v-else-if="isEmpty && !isFiltered"
         :name="doctype"
-        :title="__('No {0} yet', [__(doctype)])"
-        :description="doctypeMeta?.description || ''"
+        :icon="emptyState.icon"
+        :title="emptyState.title"
+        :description="emptyState.description"
+        :docsLink="emptyState.docsLink"
         :importDoctype="permissions.import ? doctype : ''"
         :onCreate="permissions.create ? () => create() : null"
       />
+      <GenericCardsView
+        v-else-if="viewType === 'cards'"
+        ref="listView"
+        :doctype="doctype"
+        :rows="records"
+        :layout="cardLayout"
+        :list="view.listModel"
+        :loading="view.loading.value || (!isLoaded && !view.error.value)"
+        :cellOptions="cellOptions"
+        :scriptColumns="cards.columns"
+        :rowActions="script.rowActions"
+        :scriptBulkActions="script.bulkActions"
+        :pageSize="view.pageSize.value"
+        :totalCount="totalCount"
+        :totalCapped="isTotalCapped"
+        @loadMore="view.loadMore"
+        @pageSize="view.setPageSize"
+        @count="countAll"
+        @selectionsChanged="(selections) => (selectionCount = selections.size)"
+        @export="openExport"
+      >
+        <template #empty>
+          <div class="h-64">
+            <EmptyState
+              :name="doctype"
+              icon="funnel-x"
+              top="2.5rem"
+              :title="__('No matching records')"
+              :description="__('Change or clear the filters to see more.')"
+            >
+              <template #actions>
+                <Button
+                  :label="__('Clear filters')"
+                  iconLeft="lucide-x"
+                  @click="clearFilters"
+                />
+              </template>
+            </EmptyState>
+          </div>
+        </template>
+      </GenericCardsView>
       <GenericListView
         v-else
         ref="listView"
@@ -133,11 +187,15 @@
         :totalCapped="isTotalCapped"
         :saveBarOpen="isSaveBarOpen"
         :canCreate="!!permissions.create"
+        :likeFiltered="hasLikedFilter(view.userFilters.value, user)"
+        :columnMenu="columnMenu"
+        @toggleLikeFilter="view.filterBy('_liked_by', getLikedFilter(user))"
         @loadMore="view.loadMore"
         @pageSize="view.setPageSize"
         @count="countAll"
         @selectionsChanged="(selections) => (selectionCount = selections.size)"
         @columnResize="resizeColumn"
+        @columnReset="resetColumn"
         @applyFilter="({ fieldname, value }) => view.filterBy(fieldname, value)"
         @create="create"
         @likeDoc="likeDoc"
@@ -156,7 +214,7 @@
                 <Button
                   :label="__('Clear filters')"
                   iconLeft="lucide-x"
-                  @click="view.clearFilters"
+                  @click="clearFilters"
                 />
               </template>
             </EmptyState>
@@ -169,10 +227,11 @@
       :doctype="doctype"
       :settings="view.settings.groupBySettings"
       :filters="resolveCurrentUser(view.filters.value, user)"
-      :filterCount="Object.keys(view.filters.value).length"
-      :canClearFilters="Boolean(Object.keys(view.filters.value).length)"
+      :filterCount="Object.keys(view.userFilters.value).length"
+      :canClearFilters="Boolean(Object.keys(view.userFilters.value).length)"
+      :canExport="Boolean(permissions.export)"
       @update:settings="(s) => (view.settings.groupBySettings = s)"
-      @filter="(f) => view.setFilters({ ...view.filters.value, ...f })"
+      @filter="(f) => view.setFilters({ ...view.userFilters.value, ...f })"
       @clearFilters="view.clearFilters"
     />
     <GenericViewSaveBar
@@ -215,6 +274,7 @@
 <script setup>
 import CustomActions from '@/components/CustomActions.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
+import GenericCardsView from '@/components/Cards/GenericCardsView.vue'
 import GenericKanbanView from '@/components/Kanban/GenericKanbanView.vue'
 import SplitFieldPicker from '@/components/Kanban/SplitFieldPicker.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
@@ -232,11 +292,22 @@ import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { genericListCommands } from '@/components/CommandPalette/genericListCommands'
 import { useFlatFilterOptions } from '@/components/CommandPalette/listCommands'
 import { useGenericListView } from '@/composables/genericListView'
+import { useListColumnMenu } from '@/composables/listColumnMenu'
+import { useListSwitches } from '@/composables/listSwitches'
+import { usePageFilter } from '@/composables/pageFilter'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
+import { useStatusColors } from '@/composables/useRecordStatus'
 import { getSortOptions } from '@framework/ui/components/SortBy'
-import { useListCreate, useListScript } from '@/data/listScript'
+import { useEnrichmentReload } from '@/composables/enrichmentReload'
+import { isDialogRecord } from '@/doctypes/views'
+import { onRecordDialogWrite } from '@/utils/recordDialog'
+import { onListCreateRequest } from '@/composables/listCreateRequest'
+import { useCardsScript, useListCreate, useListScript } from '@/data/listScript'
+import { preloadRecordScript } from '@/data/script'
+import { getQuickEntryLayout } from '@/data/quickEntryLayout'
 import { getHeaderItems } from '@/data/scriptSettings'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
+import { provideListView, useReturnMark } from '@/composables/listRecordRoute'
 import { isPhone } from '@/composables/phone'
 import InvalidPage from '@/pages/InvalidPage.vue'
 import { getMeta } from '@/stores/meta'
@@ -246,16 +317,24 @@ import {
   getDoctypeLabel,
   getDoctypeNoun,
   getDoctypeRoute,
+  getRouteRecord,
 } from '@/utils/doctypeRoutes'
+import { getCardFields, getCardLayout } from '@/utils/cards'
 import {
   getAllowedViews,
+  getEmptyState,
   getGroupedRows,
   getSplitFields,
 } from '@/utils/genericList'
-import { getGroupByField, resolveCurrentUser } from '@/utils/genericListView'
+import {
+  getGroupByField,
+  getLikedFilter,
+  hasLikedFilter,
+  resolveCurrentUser,
+} from '@/utils/genericListView'
 import { sessionStore } from '@/stores/session'
 import { call, toast, usePageMeta } from 'frappe-ui'
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch, watchEffect } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -276,10 +355,17 @@ const { user } = sessionStore()
 const doctype = props.doctype || getDoctypeFromSlug(props.slug)
 const viewType = route.params.viewType || 'list'
 const viewName = route.query.view || null
+// the records this list opens lead back to this view
+provideListView(viewType, viewName)
 const meta = doctype ? getMeta(doctype) : null
 const doctypeMeta = computed(() => meta?.doctypeMeta.value)
 const fields = computed(() => doctypeMeta.value?.fields || [])
 
+// a link's own filters (Brief, import, linked records) and the list's switches
+const pageFilter = usePageFilter()
+const switches = useListSwitches(doctype)
+// the list script's fetch; the script needs the view, so it fills this later
+const fetchFields = ref([])
 const view = useGenericListView({
   doctype,
   viewType,
@@ -287,19 +373,44 @@ const view = useGenericListView({
   meta: doctypeMeta,
   route,
   router,
+  extraFilters: computed(() => ({
+    ...switches.filters.value,
+    ...pageFilter.filters.value,
+  })),
+  fetchFields,
+  pageQueryKeys: pageFilter.queryKeys,
 })
 const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
   doctype,
   viewType,
   viewName,
   view,
-  allowedViews: computed(() => getAllowedViews(fields.value)),
+  allowedViews: computed(() => getAllowedViews(fields.value, doctype)),
 })
 
 const listView = ref(null)
-// the doctype's list controllers: header, columns, rowActions, bulkActions, create
+// the doctype's list controllers: header, columns, rowActions, bulkActions,
+// create, switches, emptyState and fetch
 const script = doctype ? useListScript(doctype, view.listModel) : {}
+// a Cards view's cards.js: what a card shows, and so the fields its rows load
+const cards =
+  doctype && viewType === 'cards' ? useCardsScript(doctype, view.listModel) : {}
+const cardLayout = computed(() => getCardLayout(cards, doctypeMeta.value))
+switches.use(script)
+watchEffect(
+  () =>
+    (fetchFields.value = [
+      ...(script.fetch || []),
+      ...(viewType === 'cards'
+        ? getCardFields(cardLayout.value, doctypeMeta.value)
+        : []),
+    ]),
+)
 const phoneList = ref(null)
+// a list page script's page.selection
+script.selection = computed(
+  () => (listView.value || phoneList.value)?.selection || [],
+)
 // old setupList actions come from whichever list view is mounted
 const headerActions = computed(() => [
   ...((listView.value || phoneList.value)?.customListActions || []),
@@ -310,14 +421,16 @@ const selecting = ref(false)
 const customizingQuickFilter = ref(false)
 const exportModal = reactive({ show: false, selection: [] })
 
-// the filters and columns read the meta's fields, so seed the view after it loads
+// the filters and columns read the meta's fields, so seed the view after it
+// loads; a Brief's records add filters first, and the list script's switches
+// before the first load
 let started = false
 watch(
-  doctypeMeta,
-  (value) => {
-    if (!value || started) return
+  [doctypeMeta, pageFilter.ready],
+  ([value, ready]) => {
+    if (!value || !ready || started) return
     started = true
-    view.init()
+    view.init(Promise.all([script.ready, cards.ready]))
   },
   { immediate: true },
 )
@@ -338,7 +451,22 @@ const isNotPermitted = computed(() =>
     (error) => error?.exc_type === 'PermissionError',
   ),
 )
-const isFiltered = computed(() => !!Object.keys(view.filters.value).length)
+const isFiltered = computed(
+  () =>
+    !!Object.keys(view.userFilters.value).length || !!pageFilter.label.value,
+)
+
+// the chip that names a link's own filters, with × to clear them
+const pageFilterChip = computed(() =>
+  pageFilter.label.value
+    ? { label: pageFilter.label.value, clear: pageFilter.clear }
+    : null,
+)
+
+function clearFilters() {
+  view.clearFilters()
+  if (pageFilter.label.value) pageFilter.clear()
+}
 // no records in the latest answer; while a load runs the list draws skeleton rows
 const isEmpty = computed(
   () => isLoaded.value && !view.loading.value && !records.value.length,
@@ -361,9 +489,17 @@ const isSaveBarOpen = computed(
   () => view.isModified.value && !selectionCount.value,
 )
 
+const emptyState = computed(() =>
+  getEmptyState(doctype, doctypeMeta.value, script.emptyState),
+)
+
+// a Link status with coloured statuses draws as the record page's status
+const statusColors = useStatusColors(doctypeMeta)
+
 const cellOptions = computed(() => ({
   linkTitles: response.value.link_titles || {},
   meta: doctypeMeta.value,
+  statusColors: statusColors.value,
   formatters: {
     Currency: meta.getFormattedCurrency,
     Float: meta.getFormattedFloat,
@@ -396,6 +532,11 @@ function resizeColumn({ fieldname, width }) {
   )
 }
 
+// a reset drops the width, so the column shares the list's width again
+function resetColumn({ fieldname }) {
+  resizeColumn({ fieldname, width: undefined })
+}
+
 function likeDoc({ name, liked }) {
   call('frappe.desk.like.toggle_like', {
     doctype,
@@ -421,8 +562,7 @@ function countAll() {
 
 // a record opened from here comes back to the same rows, scrolled as they were
 onBeforeRouteLeave((to) => {
-  const isOwnRecord =
-    to.name === 'Generic Record' && to.params.slug === props.slug
+  const isOwnRecord = getRouteRecord(to)?.doctype === doctype
   const viewport = listView.value?.viewportElement
   view.saveScrollTop(isOwnRecord && viewport ? viewport.scrollTop : null)
 })
@@ -439,14 +579,37 @@ const stopScrollRestore = watch(
   },
 )
 
+// the row of the record just left is marked on the way back
+useReturnMark(doctype, isLoaded)
+
 // a list script's `create` replaces Quick Entry: a function, or a dialog component
 const { create, dialog: createDialog } = useListCreate(
   doctype,
   script,
   (doc) => {
-    if (doc?.name) router.push(getDoctypeRoute(doctype, doc.name))
+    if (doc?.name) {
+      router.push(
+        getDoctypeRoute(doctype, doc.name, { viewType, view: viewName }),
+      )
+    }
   },
 )
+
+// a deal's logo shows as soon as its enrichment fills it
+useEnrichmentReload(doctype, () => view.load())
+// a record saved or deleted in its dialog over this list
+onRecordDialogWrite(doctype, () => view.load())
+// a card that opens a dialog, not a page, has the dialog's actions in its ⋯
+const hasCardMenu = isDialogRecord(doctype)
+// a dialog record's record.js (and its body) and its Quick Entry layout load
+// with the list, so a click opens the body or the form at once, in its shape
+if (hasCardMenu) {
+  preloadRecordScript(doctype)
+  getQuickEntryLayout(doctype)
+}
+
+// the palette's "Create lead" opens this page, then its create
+onListCreateRequest(doctype, () => create())
 
 // the phone header keeps it in its ⋯ menu
 const headerOptions = computed(() =>
@@ -467,17 +630,25 @@ function openInDesk() {
 }
 
 const controls = ref(null)
+// the header's right-click menu edits the view's columns, filters and Group by
+const columnMenu = useListColumnMenu({
+  view,
+  viewType,
+  fields,
+  router,
+  openFilter: (fieldname) => controls.value?.openFilter(fieldname),
+})
 // the palette reads and sets the filters as the toolbar does
 const paletteFilters = {
   getQuick: () => controls.value?.quickFilterFields || [],
   loadOthers: async () => fields.value,
   getValue: (field) => {
-    const value = view.filters.value[field.fieldname]
+    const value = view.userFilters.value[field.fieldname]
     return Array.isArray(value) ? String(value[1] ?? '') : value
   },
   apply: (field, value) => view.filterBy(field.fieldname, value),
   isFiltered: () => isFiltered.value,
-  clear: view.clearFilters,
+  clear: clearFilters,
 }
 const flatFilterOptions = useFlatFilterOptions(paletteFilters.getQuick)
 
@@ -550,6 +721,7 @@ function getPaletteSplit() {
 // a phone draws no toolbar
 function getPaletteControls() {
   if (!controls.value || customizingQuickFilter.value) return []
+  if (viewType === 'cards') return []
   return viewType === 'kanban'
     ? [['kanban', 'Kanban settings', 'settings-2']]
     : [['columns', 'Edit columns', 'columns-3']]

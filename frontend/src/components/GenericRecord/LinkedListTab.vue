@@ -35,6 +35,7 @@
 <script setup>
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import GenericListView from '@/components/ListViews/GenericListView.vue'
+import { useStatusColors } from '@/composables/useRecordStatus'
 import { getMeta } from '@/stores/meta'
 import { computed, reactive } from 'vue'
 
@@ -68,9 +69,12 @@ const listModel = reactive({
   reload: () => linkedList.resource.reload(),
 })
 
+const statusColors = useStatusColors(meta.doctypeMeta)
+
 const cellOptions = computed(() => ({
   linkTitles: response.value.link_titles || {},
   meta: meta.doctypeMeta.value,
+  statusColors: statusColors.value,
   formatters: {
     Currency: meta.getFormattedCurrency,
     Float: meta.getFormattedFloat,

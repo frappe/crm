@@ -1,9 +1,13 @@
+from typing import TYPE_CHECKING
+
 import frappe
 
-from crm.page_scripts.check import ScriptCheck
 from crm.page_scripts.checker import CheckerUnavailable, run_checker
 from crm.page_scripts.source import is_page_script
 from crm.page_scripts.summary import get_old_summary
+
+if TYPE_CHECKING:
+	from crm.page_scripts.check import ScriptCheck
 
 DOCTYPE = "CRM Form Script"
 FIELDS = ("name", "script", "enabled", "is_standard", "summary", "creation")
@@ -54,7 +58,7 @@ class ScriptRows:
 			for row in others
 		]
 
-	def save(self, script: str, check: ScriptCheck) -> str:
+	def save(self, script: str, check: "ScriptCheck") -> str:
 		"""Write the script to the site's row, or to a new row; enabled either way. Returns the row's name."""
 		row = self.site_row
 		doc = frappe.get_doc(DOCTYPE, row.name) if row else frappe.new_doc(DOCTYPE)

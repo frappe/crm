@@ -7,12 +7,14 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from crm.fcrm.doctype.crm_fields_layout import crm_fields_layout
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import (
 	get_default_layout,
 	get_fields_layout,
 	get_sidepanel_sections,
 )
 from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel
+from crm.tests.test_record_api import AgentApiRules
 
 
 class TestCRMFieldsLayout(IntegrationTestCase):
@@ -250,3 +252,9 @@ class TestCRMFieldsLayout(IntegrationTestCase):
 
 		stored = self._get_stored_layout("CRM Deal", "Data Fields")
 		self.assertEqual(stored[0]["sections"][0]["columns"][0]["fields"], ["website", "territory"])
+
+
+class TestFieldsLayoutApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = crm_fields_layout
+	methods = frozenset({"get_fields_layout", "get_sidepanel_sections", "save_fields_layout"})
+	reads = frozenset({"get_fields_layout", "get_sidepanel_sections"})

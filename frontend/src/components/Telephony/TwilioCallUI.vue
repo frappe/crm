@@ -210,6 +210,7 @@ watch(phoneNumber, (value) => {
 
 const getContact = createResource({
   url: 'crm.integrations.api.get_contact_by_phone_number',
+  method: 'GET',
   makeParams() {
     return {
       phone_number: phoneNumber.value,

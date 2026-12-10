@@ -40,7 +40,7 @@
       @click="sheet = 'sort'"
     />
     <DropdownSheet
-      v-if="viewType !== 'list'"
+      v-if="viewType === 'kanban' || viewType === 'group_by'"
       :options="splitOptions"
       :title="isKanban ? __('Kanban columns') : __('Group by')"
     >
@@ -52,7 +52,7 @@
       />
     </DropdownSheet>
     <Button
-      v-else
+      v-else-if="viewType === 'list'"
       size="sm"
       variant="ghost"
       iconLeft="lucide-columns-3"

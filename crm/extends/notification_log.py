@@ -34,18 +34,6 @@ def links_to_crm(user: str | None, doctype: str | None) -> bool:
 def get_crm_link(doctype: str, name: str | None) -> str | None:
 	"""The record's CRM URL, or None when it does not open in CRM.
 
-	A task opens its parent record on the Tasks tab, as in-app notifications do.
+	A task opens in its dialog, over the Tasks list.
 	"""
-	if not name:
-		return None
-
-	tab = ""
-	if doctype == "CRM Task":
-		parent = frappe.db.get_value(
-			"CRM Task", name, ["reference_doctype", "reference_docname"], as_dict=True
-		)
-		if parent and parent.reference_docname:
-			doctype, name, tab = parent.reference_doctype, parent.reference_docname, "#tasks"
-
-	url = get_url_to_page(doctype, name)
-	return url and url + tab
+	return get_url_to_page(doctype, name) if name else None

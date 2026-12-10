@@ -40,10 +40,15 @@
               </Dialog.Close>
             </div>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6">
+          <!-- the modal only has a max height, so the viewport's h-full would not
+               resolve: the root lays it out as a flex item instead -->
+          <ScrollArea
+            class="flex min-h-0 flex-1 flex-col"
+            viewportClass="min-h-0 flex-1 px-4 pb-6 sm:px-6"
+          >
             <FieldLayout v-if="tabs.data" :tabs="tabs.data" :data="lead.doc" />
             <ErrorMessage v-if="error" class="mt-4" :message="__(error)" />
-          </div>
+          </ScrollArea>
         </div>
         <div class="px-4 pb-7 pt-4 sm:px-6">
           <div class="flex flex-row-reverse gap-2">
@@ -72,7 +77,7 @@ import { useTelemetry } from '@framework/ui/telemetry'
 import { useCrmOnboarding } from '@/composables/onboarding'
 import FormSheet from '@/components/FormSheet.vue'
 import { isPhone } from '@/composables/phone'
-import { Dialog, createResource } from 'frappe-ui'
+import { Dialog, createResource, ScrollArea } from 'frappe-ui'
 import { useDocument } from '@/data/document'
 import { computed, onMounted, ref, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
@@ -99,6 +104,7 @@ const leadStatuses = computed(() => statusOptions('lead'))
 
 const tabs = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+  method: 'GET',
   cache: ['QuickEntry', 'CRM Lead'],
   params: { doctype: 'CRM Lead', type: 'Quick Entry' },
   auto: true,

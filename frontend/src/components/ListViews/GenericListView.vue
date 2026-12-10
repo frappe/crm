@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="root"
     class="generic-list relative flex min-h-0 flex-1 flex-col"
     :data-room="hasRoom || undefined"
     :data-row-actions-column="hasRowActions || undefined"
@@ -9,6 +10,7 @@
     @pointerleave="cursor.hover(null)"
     @focusin="cursor.focus(rowNameAt($event.target))"
     @focusout="cursor.focus(rowNameAt($event.relatedTarget))"
+    @click.capture="seedOpenedRow($event)"
   >
     <GenericListSkeleton
       v-if="loading && !rows.length && !groups?.length"
@@ -19,28 +21,35 @@
       v-else-if="groups"
       ref="table"
       v-model:selection="selection"
-      v-model:sort="listSort"
+      v-model:sort="sort"
       :groups="groups"
       :columns="listColumns"
       :rowLink="rowLink"
       :doctype="doctype"
       :canCreate="canCreate"
       gutter="1.25rem"
+      v-bind="columnMenu ?? {}"
       @filter="(filter) => emit('applyFilter', filter)"
       @create="(values) => emit('create', values)"
       @column-resize="
         ({ fieldname, width }) => setColumnWidth(fieldname, width)
       "
-      @column-reset="({ fieldname }) => setColumnWidth(fieldname, undefined)"
+      @column-reset="({ fieldname }) => emit('columnReset', { fieldname })"
     >
       <template #cell="{ row, column }">
-        <div class="contents" v-bind="cellAttrs(row, column)">
+        <div
+          v-if="column.fieldname !== FILLER_FIELD"
+          class="contents"
+          v-bind="cellAttrs(row, column)"
+        >
           <ScriptCell
             v-if="isScripted(column)"
             :column="column"
             :row="row"
             :override="overrideOf(column)"
             :rowActions="rowActions"
+            :actionField="actionFieldOf(column, row)"
+            :doctype="doctype"
           />
           <GenericCell
             v-else
@@ -57,25 +66,32 @@
       v-else
       ref="table"
       v-model:selection="selection"
-      v-model:sort="listSort"
+      v-model:sort="sort"
       :columns="listColumns"
       :rows="rows"
       :loading="loading"
       :rowLink="rowLink"
       gutter="1.25rem"
+      v-bind="listColumnMenu"
       @column-resize="
         ({ fieldname, width }) => setColumnWidth(fieldname, width)
       "
-      @column-reset="({ fieldname }) => setColumnWidth(fieldname, undefined)"
+      @column-reset="({ fieldname }) => emit('columnReset', { fieldname })"
     >
       <template #cell="{ row, column }">
-        <div class="contents" v-bind="cellAttrs(row, column)">
+        <div
+          v-if="column.fieldname !== FILLER_FIELD"
+          class="contents"
+          v-bind="cellAttrs(row, column)"
+        >
           <ScriptCell
             v-if="isScripted(column)"
             :column="column"
             :row="row"
             :override="overrideOf(column)"
             :rowActions="rowActions"
+            :actionField="actionFieldOf(column, row)"
+            :doctype="doctype"
           />
           <GenericCell
             v-else
@@ -86,6 +102,27 @@
             @like="(data) => emit('likeDoc', data)"
           />
         </div>
+      </template>
+      <!-- the header-cell slot is new in frappe's List (feat/ui-list-header-cell-slot);
+           an older List leaves it out and shows the label -->
+      <template #header-cell="{ column }">
+        <span
+          v-if="column.fieldname === '_liked_by'"
+          role="button"
+          class="flex w-8 cursor-pointer items-center justify-center"
+          :aria-label="__('Liked by me')"
+          :aria-pressed="likeFiltered"
+          :title="__('Liked by me')"
+          @click.stop.prevent="emit('toggleLikeFilter')"
+        >
+          <HeartIcon
+            class="size-4"
+            :class="
+              likeFiltered ? 'fill-red-500 text-red-500' : 'text-ink-gray-8'
+            "
+          />
+        </span>
+        <template v-else>{{ column.label }}</template>
       </template>
       <template v-if="$slots.empty" #empty>
         <slot name="empty" />
@@ -146,11 +183,19 @@ import GenericListFooter from '@/components/ListViews/GenericListFooter.vue'
 import GenericRowContextMenu from '@/components/ListViews/GenericRowContextMenu.vue'
 import ScriptCell from '@/components/ListViews/ScriptCell.vue'
 import ListBulkActions from '@/components/ListBulkActions.vue'
+import { useLongPress } from '@/composables/useLongPress'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { copyToClipboard } from '@/utils'
 import { layoutBulkActions } from '@/utils/bulkLayout'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { getBulkActionOptions, getListColumns } from '@/utils/genericList'
+import { getSupportedBindings } from '@/utils/columnMenu'
+import { useRecordRoute } from '@/composables/listRecordRoute'
+import { seedRecordBody } from '@/data/recordBodyData'
+import {
+  getBulkActionOptions,
+  getColumnField,
+  getContactKind,
+  getListColumns,
+} from '@/utils/genericList'
 import {
   createRowCursor,
   extendSelection,
@@ -161,8 +206,10 @@ import {
   toggleName,
 } from '@/utils/genericListKeys'
 import {
+  FILLER_FIELD,
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
+  getCellActionField,
   getColumnOverride,
   getRowActionOptions,
 } from '@/utils/pageExtensions'
@@ -178,8 +225,11 @@ import { useRouter } from 'vue-router'
 
 const NOT_FILTERED_TYPES = ['Datetime', 'Time']
 // JSON lists: their raw value as a filter would match only that exact list
-const NOT_FILTERED_KEYS = ['_assign', '_user_tags', '_comments', '_liked_by']
-const UNSEEN_CLASS = '[&_.text-base]:font-medium'
+// (an assignee's cell filters by the person clicked)
+const NOT_FILTERED_KEYS = ['_user_tags', '_comments', '_liked_by']
+// a row's first cell: dark and medium until the user opens it, then gray, as CRM's lists did
+const UNSEEN_CLASS = '[&_.text-base]:font-medium [&_.text-base]:text-ink-gray-9'
+const SEEN_CLASS = '[&_.text-base]:text-ink-gray-6'
 
 // The table is @framework/ui's List, as desk v2 draws its lists; CRM keeps the
 // cells and bulk actions. A Group by view draws its groups.
@@ -207,29 +257,30 @@ const props = defineProps({
   scriptBulkActions: { type: Array, default: () => [] },
   // a Group by group offers New, which opens the page's create with the group's value
   canCreate: { type: Boolean, default: false },
+  // the Like header's heart is on: the list shows only what the user liked
+  likeFiltered: { type: Boolean, default: false },
+  // the header's right-click menu: its props and on<Event> listeners (useListColumnMenu)
+  columnMenu: { type: Object, default: null },
 })
 
 const emit = defineEmits([
   'loadMore',
   'pageSize',
   'columnResize',
+  'columnReset',
   'applyFilter',
   'likeDoc',
   'selectionsChanged',
   'export',
   'count',
   'create',
+  'toggleLikeFilter',
 ])
 
 const sort = defineModel('sort', { type: Array, default: () => [] })
-// the row actions column has a header like any other, but no field to sort by
-const listSort = computed({
-  get: () => sort.value,
-  set: (value) =>
-    (sort.value = value.filter((s) => s.fieldname !== ROW_ACTIONS_FIELD)),
-})
 
 const router = useRouter()
+const getRecordRoute = useRecordRoute()
 const { isVisited } = useVisitedRecords(props.doctype)
 
 const table = ref(null)
@@ -245,11 +296,21 @@ const bulkActionOptions = computed(() =>
   getBulkActionOptions(props.list.data?.permissions),
 )
 
-const listColumns = computed(() =>
-  addRowActionsColumn(getListColumns(props.columns), props.rowActions),
-)
+// the ⋯ column shows only while a shown row has an action
 const hasRowActions = computed(() =>
-  listColumns.value.some((c) => c.fieldname === ROW_ACTIONS_FIELD),
+  shownRows.value.some(
+    (row) => getRowActionOptions(props.rowActions, row).length,
+  ),
+)
+const listColumns = computed(() =>
+  addRowActionsColumn(
+    getListColumns(props.columns),
+    hasRowActions.value ? props.rowActions : [],
+  ),
+)
+// frappe without frappe#49238 has no header menu: its List gets none of these
+const listColumnMenu = computed(() =>
+  getSupportedBindings(List, props.columnMenu),
 )
 // the floating bars cover the last rows, so the table leaves room under them
 const hasRoom = computed(() => selection.value.length > 0 || props.saveBarOpen)
@@ -270,6 +331,14 @@ function overrideOf(column) {
   return getColumnOverride(props.scriptColumns, column.fieldname)
 }
 
+// a scripted Phone or Email cell keeps its button unless the script hides it
+function actionFieldOf(column, row) {
+  const override = overrideOf(column)
+  if (!override) return null
+  const field = getColumnField(crmColumnOf(column), props.cellOptions.meta)
+  return getContactKind(field) ? getCellActionField(override, row, field) : null
+}
+
 function isScripted(column) {
   return column.fieldname === ROW_ACTIONS_FIELD || Boolean(overrideOf(column))
 }
@@ -284,13 +353,14 @@ function cellAttrs(row, column) {
   return {
     'data-row-name': row.name,
     'data-row-tint': tinted ? '' : undefined,
-    class: isUnseen(row) ? UNSEEN_CLASS : undefined,
+    class: getSeenClass(row),
   }
 }
 
 // a doctype that does not track seen sends no `_seen`
-function isUnseen(row) {
-  return '_seen' in row && !isVisited(row._seen)
+function getSeenClass(row) {
+  if (!('_seen' in row)) return undefined
+  return isVisited(row._seen) ? SEEN_CLASS : UNSEEN_CLASS
 }
 
 function clearSelection() {
@@ -332,9 +402,27 @@ useEventListener(window, 'keydown', (event) => {
   KEY_ACTIONS[action](name)
 })
 
+// On a touch screen a long-press on a row ticks it, as a phone's Select does,
+// and the right-click menu stays for a mouse. Only the rows listen: the header
+// keeps its own touch menu. A Group by view's rows listen in GenericGroupedList.
+const root = ref(null)
+useLongPress(
+  () => {
+    if (props.groups || !shownRows.value.length) return null
+    return root.value?.querySelector('[data-slot="list-row"]')?.parentElement
+  },
+  (event) => toggleRow(rowNameAt(event.target)),
+)
+
+function toggleRow(name) {
+  const row = name && findRow(name)
+  if (row) selection.value = toggleName(selection.value, row.name)
+}
+
+// a long-press blocks the browser's menu (useLongPress); it ticks instead
 function openContextMenu(event) {
   const name = rowNameAt(event.target)
-  if (!name || keepsBrowserMenu(event)) return
+  if (!name || event.defaultPrevented || keepsBrowserMenu(event)) return
   event.preventDefault()
   contextMenu.value = {
     name,
@@ -360,15 +448,20 @@ function contextMenuOptions(name) {
   const unselect = onSelection
     ? clearSelection
     : () => (selection.value = selection.value.filter((n) => n !== name))
-  const row = shownRows.value.find((r) => r.name === name) ?? { name }
-  const href = router.resolve(rowLink(row)).href
+  const row = findRow(name) ?? { name }
+  // href has the router's base (/crm), so Open pushes the route, not the href
+  const route = rowLink(row)
+  const href = router.resolve(route).href
   return getRowContextMenu({
     selectionCount: onSelection ? names.length : 0,
     rowOptions: getRowActionOptions(props.rowActions, row),
     bulk: layoutBulkActions(
       bulkActions.value?.bulkActions(new Set(names), unselect),
     ),
-    open: () => router.push(href),
+    open: () => {
+      seedRecordBody(props.doctype, row)
+      router.push(route)
+    },
     openInNewTab: () => window.open(href, '_blank', 'noopener'),
     copyLink: () => copyToClipboard(new URL(href, window.location.origin).href),
   })
@@ -393,8 +486,20 @@ useResizeObserver(
   measurePinned,
 )
 
+// a record opened from its row shows the row's part of its body at once
+function seedOpenedRow(event) {
+  const name = rowNameAt(event.target)
+  const row = name && findRow(name)
+  if (row) seedRecordBody(props.doctype, row)
+}
+
+// a row's name from the page is text; a numbered doctype's rows hold numbers
+function findRow(name) {
+  return shownRows.value.find((row) => String(row.name) === name)
+}
+
 function rowLink(row) {
-  return getDoctypeRoute(props.doctype, row.name)
+  return getRecordRoute(props.doctype, row.name)
 }
 
 function crmColumnOf(column) {
@@ -412,7 +517,7 @@ function applyFilter({ event, value }, column) {
   emit('applyFilter', { fieldname: crmColumn.key, value })
 }
 
-// a resize, or a reset back to auto width, is saved with the view's columns
+// a resize is saved with the view's columns; a reset (double-click) is the page's
 function setColumnWidth(fieldname, width) {
   emit('columnResize', { fieldname, width })
 }
@@ -421,6 +526,8 @@ defineExpose({
   customListActions: computed(() => bulkActions.value?.customListActions),
   // the palette's "N selected" group: the bulk bar's actions, { key, label, onClick }
   selectionCount: computed(() => selection.value.length),
+  // the selected rows' names, a list page script's page.selection
+  selection: computed(() => selection.value),
   selectionActions: computed(() =>
     selection.value.length
       ? bulkActions.value?.bulkActions(selected.value, clearSelection) || []
@@ -441,14 +548,32 @@ defineExpose({
   background-color: var(--surface-gray-2);
 }
 
-/* The row actions cell stays at the row's right edge, on the row's own background. */
+/* The row actions cell stays on the page's right lane (the list's gutter), where
+   the toolbar's ⋯ sits, at rest and scrolled. The free width is in a blank
+   column before it. While columns pass under it, a line marks its edge, and
+   its background covers them and the gutter to its right, but not the row
+   divider (or the header border) on its edge pixel. */
+.generic-list {
+  --row-actions-gutter: 1.25rem;
+  --row-actions-background: var(--surface-base);
+}
+
 .generic-list :deep([data-slot='list-cell']:has(> [data-row-actions])),
 .generic-list[data-row-actions-column]
   :deep([data-slot='list-header'] > :nth-last-child(2)) {
+  --row-actions-anchor: bottom;
   position: sticky;
-  right: 0;
+  right: var(--row-actions-gutter);
   z-index: 1;
-  background-color: var(--surface-base);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.generic-list[data-row-actions-column]
+  :deep([data-slot='list-header'] > :nth-last-child(2)) {
+  --row-actions-anchor: top;
 }
 
 .generic-list
@@ -456,7 +581,7 @@ defineExpose({
     [data-slot='list-row']:hover
       > [data-slot='list-cell']:has(> [data-row-actions])
   ) {
-  background-color: var(--surface-gray-1);
+  --row-actions-background: var(--surface-gray-1);
 }
 
 .generic-list
@@ -464,13 +589,34 @@ defineExpose({
     [data-slot='list-row']:has([data-row-tint])
       > [data-slot='list-cell']:has(> [data-row-actions])
   ) {
-  background-color: var(--surface-gray-2);
+  --row-actions-background: var(--surface-gray-2);
 }
 
 .generic-list[data-pinned-stuck]
   :deep([data-slot='list-cell']:has(> [data-row-actions])),
 .generic-list[data-pinned-stuck]
   :deep([data-slot='list-header'] > :nth-last-child(2)) {
-  box-shadow: inset 1px 0 0 var(--outline-gray-2);
+  background: linear-gradient(
+      var(--row-actions-background),
+      var(--row-actions-background)
+    )
+    0 var(--row-actions-anchor) / 100% calc(100% - 1px) no-repeat;
+  box-shadow:
+    inset 1px 0 0 var(--outline-gray-1),
+    var(--row-actions-gutter) 0 0 var(--surface-base);
+}
+
+/* A hovered or selected row ends past the cell, by the row's end padding and
+   rounded, as it does at the scroll end. */
+.generic-list[data-pinned-stuck]
+  :deep([data-slot='list-cell']:has(> [data-row-actions])::after) {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 100%;
+  width: var(--_list-row-pad, 0px);
+  border-start-end-radius: 10px;
+  border-end-end-radius: 10px;
+  background: var(--row-actions-background);
 }
 </style>
