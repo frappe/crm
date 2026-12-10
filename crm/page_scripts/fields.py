@@ -1,7 +1,7 @@
 import frappe
 from frappe.model import default_fields, no_value_fields, optional_fields, table_fields
 
-from crm.api.view_defaults import get_default_list_columns
+from crm.api.list_defaults import MetaListDefaults
 from crm.page_scripts.names import SiteNames
 
 LAYOUT_BREAKS = ("Section Break", "Column Break", "Tab Break", "Fold", "Heading")
@@ -82,9 +82,9 @@ class ListFields:
 	"""The fields a List, Kanban or Cards page's rows may have, and those every row loads.
 
 	Every row loads the title and image fields and `docstatus` on a submittable doctype; a list
-	row also the doctype's default list rows (its controller's `default_list_data`, else the
-	meta's), and a board card the activity counts. A card loads the fields cards.js names. A
-	List script's `fetch` loads any other field.
+	row also the meta's default list rows, and a board card the activity counts. A card loads the
+	fields cards.js names. A List script's `fetch` loads any other field. The site-default row's
+	columns do not count: an admin can change them.
 	"""
 
 	def __init__(self, schema):
@@ -103,7 +103,7 @@ class ListFields:
 		"""The fields every row loads, whatever the user's columns."""
 		meta = self.meta
 		extra = ["name", meta.title_field, meta.image_field, "docstatus" if meta.is_submittable else None]
-		rows = [] if self.schema.view == "Cards" else get_default_list_columns(self.schema.doctype)[1] or []
+		rows = [] if self.schema.view == "Cards" else MetaListDefaults(meta).rows
 		return unique([name for name in (*rows, *extra, *self.count_names) if name])
 
 	@property

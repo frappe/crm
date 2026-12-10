@@ -175,7 +175,9 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertEqual(list(row)[:3], ["note", "loaded", "fetch"])
 		loaded, fetch = row["loaded"].split(","), row["fetch"].split(",")
 		self.assertIn("name", loaded)
-		self.assertIn("status:Link CRM Deal Status", loaded)
+		# the site-default columns can change, so a script fetches them
+		self.assertNotIn("status:Link CRM Deal Status", loaded)
+		self.assertIn("status:Link CRM Deal Status", fetch)
 		self.assertIn("website:Data", fetch)
 		self.assertNotIn("products:Table CRM Products", fetch)
 		self.assertTrue(any("fetch" in rule for rule in context["rules"]))

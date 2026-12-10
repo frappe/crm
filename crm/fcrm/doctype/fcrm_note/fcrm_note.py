@@ -28,26 +28,6 @@ class FCRMNote(Document):
 		title: DF.Data
 	# end: auto-generated types
 
-	@staticmethod
-	def default_list_data():
-		columns = [
-			{"label": "Title", "type": "Data", "key": "title", "width": "14rem"},
-			{"label": "Content", "type": "Text Editor", "key": "content", "width": "24rem"},
-			{"label": "Reference", "type": "Dynamic Link", "key": "reference_docname", "width": "12rem"},
-			{"label": "Created By", "type": "Link", "key": "owner", "width": "10rem"},
-			{"label": "Last Modified", "type": "Datetime", "key": "modified", "width": "8rem"},
-		]
-		rows = [
-			"name",
-			"title",
-			"content",
-			"reference_doctype",
-			"reference_docname",
-			"owner",
-			"modified",
-		]
-		return {"columns": columns, "rows": rows}
-
 	def on_update(self):
 		self.notify_mentions()
 

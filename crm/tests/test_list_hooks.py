@@ -173,7 +173,12 @@ class TestCallLogListData(IntegrationTestCase):
 		linked.save()
 		unknown = create_test_call_log(type="Incoming", from_number="+15550000999")
 
-		result = get_list_view("CRM Call Log", filters={"name": ("in", [linked.name, unknown.name])})
+		# the Call Logs list.js fetches telephony_medium
+		result = get_list_view(
+			"CRM Call Log",
+			filters={"name": ("in", [linked.name, unknown.name])},
+			fields=["telephony_medium"],
+		)
 
 		rows = {record["name"]: record for record in result["records"]}
 		self.assertEqual(rows[linked.name]["_reference"], {"doctype": "CRM Lead", "name": lead.name})
@@ -233,12 +238,13 @@ class TestCallLogListData(IntegrationTestCase):
 			{f"note:{note.name}", *(f"task:{task.name}" for task in tasks)},
 		)
 
-	def test_list_view_gives_the_default_column_widths(self):
+	def test_default_columns_have_no_width(self):
+		# a column reset drops the width, so the column takes its share of the list again
+		frappe.db.delete("CRM View Settings", {"dt": "CRM Call Log", "user": "Administrator"})
 		result = get_list_view("CRM Call Log", filters={"name": "none"})
 
-		widths = result["default_column_widths"]
-		self.assertEqual((widths["type"], widths["status"], widths["duration"]), ("6rem", "7rem", "6.5rem"))
-		self.assertNotIn("name", widths)
+		self.assertNotIn("default_column_widths", result)
+		self.assertEqual({column["width"] for column in result["columns"]}, {None})
 
 	def test_call_log_rows_read_the_reference_when_the_view_leaves_it_out(self):
 		lead = frappe.get_doc(

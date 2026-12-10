@@ -13,7 +13,6 @@ from crm.tests.test_generic_list_page import DOCTYPE, drop_test_doctype, make_te
 LIST_VIEW = {
 	"records": list,
 	"columns": list,
-	"default_column_widths": dict,
 	"total": int,
 	"total_capped": bool,
 	"link_titles": dict,
@@ -21,9 +20,7 @@ LIST_VIEW = {
 	"view": dict,
 }
 # a cards view has no columns
-CARDS_VIEW = {
-	key: types for key, types in LIST_VIEW.items() if key not in ("columns", "default_column_widths")
-}
+CARDS_VIEW = {key: types for key, types in LIST_VIEW.items() if key != "columns"}
 LIST_VIEW_VIEW = {"name": (str, int, type(None)), "type": str, "filters": dict, "order_by": str}
 LEAN_COLUMN = {"key": str, "label": str, "type": str, "width": (str, type(None))}
 KANBAN_VIEW = {

@@ -8,8 +8,9 @@ from frappe.model.document import Document
 from frappe.utils import parse_json
 
 from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
+from crm.api.list_defaults import get_default_list_columns
 from crm.api.list_query import get_link_column_names
-from crm.api.view_defaults import get_default_list_columns, get_standard_view_defaults
+from crm.api.view_defaults import get_standard_view_defaults
 
 
 class CRMViewSettings(Document):
@@ -183,13 +184,13 @@ def remove_duplicates(l):
 
 
 def sync_default_rows(doctype, type="list"):
-	return get_default_list_columns(doctype)[1] or []
+	return get_default_list_columns(doctype, type)[1] or []
 
 
 def sync_default_columns(view):
 	doctype = view.dt or view.doctype
 	if view.type != "kanban":
-		return get_default_list_columns(doctype)[0] or []
+		return get_default_list_columns(doctype, view.type)[0] or []
 	field = frappe.get_meta(doctype).get_field(view.column_field) if view.column_field else None
 	if not field:
 		return []
