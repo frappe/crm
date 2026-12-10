@@ -174,8 +174,9 @@ function leaveEditor() {
   whenDiscarded(() => (editing.value = null))
 }
 
-// unsaved edits are dropped only after the user says so
-function whenDiscarded(next) {
+// the editor saves what it can first; anything left is dropped only after the user says so
+async function whenDiscarded(next) {
+  await editorRef.value?.saveNow?.()
   if (!editorRef.value?.isDirty) return next()
   dialog.confirm({
     title: __('Discard changes?'),
@@ -186,11 +187,14 @@ function whenDiscarded(next) {
   })
 }
 
-async function onSaved(name) {
+// the editor stays open: it saves as you type, and a first save names the row
+function onSaved(name) {
   changed.value = true
-  session.saved.push(name)
-  editing.value = null
-  await scripts.reload()
+  if (!session.saved.includes(name)) session.saved.push(name)
+  const { row } = editing.value
+  if (row.name !== name)
+    editing.value = { ...editing.value, row: { ...row, name } }
+  scripts.reload()
 }
 
 async function toggle(row, enabled) {

@@ -5,6 +5,7 @@ import {
   getLoadError,
   getProblemNote,
   getRecordSourceLoader,
+  getSaveStatus,
   moveName,
   withPriorities,
 } from '@/components/PageScripts/pageScripts'
@@ -103,5 +104,36 @@ describe('Page scripts dialog: editor', () => {
     const sources = { '../../doctypes/crm_lead/record.js': loader }
     expect(getRecordSourceLoader('CRM Lead', sources)).toBe(loader)
     expect(getRecordSourceLoader('CRM Task', sources)).toBeNull()
+  })
+})
+
+describe('Page scripts dialog: saving on its own', () => {
+  const state = (values) => ({
+    saving: false,
+    pending: false,
+    failed: '',
+    hasName: true,
+    hasErrors: false,
+    ...values,
+  })
+
+  it('says Saved when nothing waits, and Saving… while a change waits or goes', () => {
+    expect(getSaveStatus(state())).toEqual({ text: 'Saved' })
+    expect(getSaveStatus(state({ pending: true }))).toEqual({ text: 'Saving…' })
+    expect(getSaveStatus(state({ saving: true }))).toEqual({ text: 'Saving…' })
+  })
+
+  it('says why a change does not save: errors, no name, or the server refused', () => {
+    expect(getSaveStatus(state({ pending: true, hasErrors: true }))).toEqual({
+      text: 'Not saved: fix the errors',
+      error: true,
+    })
+    expect(getSaveStatus(state({ pending: true, hasName: false }))).toEqual({
+      text: 'Not saved: add a name',
+    })
+    expect(getSaveStatus(state({ failed: 'Name taken' }))).toEqual({
+      text: 'Not saved: Name taken',
+      error: true,
+    })
   })
 })

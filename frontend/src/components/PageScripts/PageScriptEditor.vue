@@ -112,14 +112,14 @@
         iconLeft="lucide-copy-plus"
         @click="emit('duplicate', { name, script: source })"
       />
-      <Button
-        v-else
-        variant="solid"
-        :label="saving ? __('Saving…') : __('Save')"
-        :loading="saving"
-        :disabled="!canSave"
-        @click="save"
-      />
+      <span
+        v-else-if="saveStatus"
+        class="text-p-sm"
+        :class="saveStatus.error ? 'text-ink-red-6' : 'text-ink-gray-5'"
+        role="status"
+      >
+        {{ saveStatus.text }}
+      </span>
     </div>
   </div>
 </template>
@@ -136,13 +136,14 @@ import {
 import {
   getDiagnostics,
   getProblemNote,
+  getSaveStatus,
 } from '@/components/PageScripts/pageScripts'
 import { isPageScriptSource } from '@/pageScripts'
 import { openFlowSession } from '@/utils/brief'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { EditorView } from '@codemirror/view'
 import { useDebounceFn } from '@vueuse/core'
-import { Alert, Button, Switch, TextInput, call, toast } from 'frappe-ui'
+import { Alert, Button, Switch, TextInput, call } from 'frappe-ui'
 import {
   CodeEditor,
   CodeEditorContent,
@@ -164,16 +165,17 @@ const props = defineProps({
 })
 const emit = defineEmits(['saved', 'duplicate', 'back'])
 
-// a new script, or a copy, has no name yet: Save makes a row
-const isNew = !props.row.name
-const initial = {
+// what the row holds now; a new script, or a copy, has no row until its first save
+const saved = ref({
+  rowName: props.row.name || null,
   name: props.row.name || props.row.suggestedName || '',
   enabled: props.row.enabled ?? true,
   script: props.row.script || '',
-}
-const name = ref(initial.name)
-const enabled = ref(initial.enabled)
-const source = ref(initial.script)
+})
+const isNew = computed(() => !saved.value.rowName)
+const name = ref(saved.value.name)
+const enabled = ref(saved.value.enabled)
+const source = ref(saved.value.script)
 const isStandard = Boolean(props.row.is_standard)
 const readOnly = isStandard || props.builtIn
 const isOldFormat = computed(
@@ -182,12 +184,12 @@ const isOldFormat = computed(
 
 const isDirty = computed(
   () =>
-    name.value !== initial.name ||
-    enabled.value !== initial.enabled ||
-    source.value !== initial.script,
+    name.value.trim() !== saved.value.name ||
+    enabled.value !== saved.value.enabled ||
+    source.value !== saved.value.script,
 )
 
-// Flow writes a draft; only Keep draft puts it in the script, and only Save saves it
+// Flow writes a draft; only Keep draft puts it in the script, which then saves
 const flow = useFlowDraft(props.doctype)
 const flowOn = computed(() => canAskFlow.value && !readOnly)
 const flowWorking = computed(() => flow.status.value === 'working')
@@ -205,7 +207,11 @@ watch(flow.status, (status) => {
 
 function askFlow(request) {
   draft.value = null
-  flow.ask(request, { name: name.value, script: source.value, isNew })
+  flow.ask(request, {
+    name: name.value,
+    script: source.value,
+    isNew: isNew.value,
+  })
 }
 
 function keepDraft() {
@@ -217,10 +223,12 @@ function keepDraft() {
   })
   draft.value = null
   view.focus()
+  saveNow()
 }
 
 defineExpose({
-  // the dialog asks before it drops edits, a draft, or a run
+  // the dialog saves what it can before it leaves, then asks about the rest
+  saveNow: () => saveNow(),
   isDirty: computed(
     () => isDirty.value || Boolean(draft.value) || flowWorking.value,
   ),
@@ -319,8 +327,7 @@ const status = computed(() => {
   return null
 })
 const footerNote = computed(() => {
-  if (draft.value)
-    return __('Nothing is saved until you keep the draft and press Save')
+  if (draft.value) return __('Nothing changes until you keep the draft')
   if (flowWorking.value) return __('Flow has not changed your script')
   if (readOnly)
     return isStandard ? __('Comes with CRM: duplicate it to change it.') : ''
@@ -328,52 +335,86 @@ const footerNote = computed(() => {
   return checking.value ? __('Checking…') : __('Checked as you type')
 })
 
+// it saves on its own: a second after the last change, once the check passes and it has a name
+const SAVE_DELAY = 1000
 const saving = ref(false)
+const saveError = ref('')
+const hasChanges = computed(() => isNew.value || isDirty.value)
 const canSave = computed(
   () =>
-    name.value.trim() &&
-    (isNew || isDirty.value) &&
+    Boolean(name.value.trim()) &&
+    hasChanges.value &&
     !hasErrors.value &&
     !(checking.value && !isOldFormat.value) &&
     !draft.value &&
     !flowWorking.value,
 )
+const saveSoon = useDebounceFn(() => canSave.value && save(), SAVE_DELAY)
+watch([source, name, enabled], () => (saveError.value = ''))
+watch([source, name, enabled, canSave], () => {
+  if (canSave.value && !readOnly) saveSoon()
+})
+
+const saveStatus = computed(() => {
+  if (readOnly || draft.value) return null
+  return getSaveStatus({
+    saving: saving.value,
+    pending: hasChanges.value,
+    failed: saveError.value,
+    hasName: Boolean(name.value.trim()),
+    hasErrors: hasErrors.value,
+  })
+})
 
 async function save() {
+  if (saving.value) return
   saving.value = true
-  const newName = name.value.trim()
+  const values = {
+    name: name.value.trim(),
+    enabled: enabled.value,
+    script: source.value,
+  }
+  const { rowName } = saved.value
+  let isSaved = false
   try {
     const result = await call('crm.api.scripts.save_script', {
       doctype: props.doctype,
       view: 'Form',
-      script: source.value,
-      name: props.row.name || null,
-      new_name: newName !== initial.name || isNew ? newName : null,
-      enabled: enabled.value,
+      script: values.script,
+      name: rowName,
+      new_name: values.name !== rowName ? values.name : null,
+      enabled: values.enabled,
     })
     if (!result.saved) {
       problems.value = result.problems
       markLines()
       return
     }
-    toast.success(__('Script saved'))
+    saved.value = { ...values, rowName: result.name }
+    isSaved = true
     emit('saved', result.name)
   } catch (error) {
-    toast.error(toProblem(error).message)
+    saveError.value = toProblem(error).message
   } finally {
     saving.value = false
+    // a change made while this save was on its way
+    if (isSaved && canSave.value) saveSoon()
   }
 }
 
-// Cmd+S right after typing waits for that text's check
+// Cmd+S, Keep draft and leaving the editor save at once, after the check of the latest text
+async function saveNow() {
+  if (readOnly || saving.value) return
+  if (checking.value && !isOldFormat.value) await check()
+  if (canSave.value) await save()
+}
+
 async function saveOnModS(event) {
   const isModS =
     (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's'
   if (!isModS) return
   event.preventDefault()
-  if (readOnly || saving.value) return
-  if (checking.value && !isOldFormat.value) await check()
-  if (canSave.value) save()
+  saveNow()
 }
 
 function toProblem(error) {
