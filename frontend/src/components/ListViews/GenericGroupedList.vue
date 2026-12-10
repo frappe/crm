@@ -39,6 +39,7 @@
               isDraggable(column) && 'touch-none select-none',
               drag?.fieldname === column.fieldname && 'opacity-40',
             ]"
+            :style="columnStyle(column.fieldname)"
             :data-drag-column="
               isDraggable(column) ? column.fieldname : undefined
             "
@@ -62,9 +63,10 @@
             <span
               v-if="column.resizable !== false"
               class="absolute inset-y-0 -right-2 flex w-2 cursor-col-resize items-center"
-              :class="
-                column.align === 'right' ? 'justify-center' : 'justify-start'
-              "
+              :class="[
+                column.align === 'right' ? 'justify-center' : 'justify-start',
+                drag && 'invisible',
+              ]"
               @pointerdown.stop.prevent="startResize(column, $event)"
               @dblclick.stop.prevent="resetColumn(column)"
             >
@@ -169,6 +171,7 @@
                 alignClass(column),
                 drag?.fieldname === column.fieldname && 'opacity-40',
               ]"
+              :style="columnStyle(column.fieldname)"
             >
               <slot name="cell" :row="row" :column="column" />
             </ListCell>
@@ -401,7 +404,13 @@ const headerMenus = computed(() => {
 })
 
 const header = ref(null)
-const { drag, startDrag } = useColumnDrag
+// frappe#49238's live slide: a header and its cells take `columnStyle`; an older
+// kit has none and draws a drop line instead
+const {
+  drag,
+  startDrag,
+  columnStyle = () => undefined,
+} = useColumnDrag
   ? useColumnDrag({
       header: () => header.value?.$el ?? null,
       viewport: () => scroller.value?.viewportElement ?? null,

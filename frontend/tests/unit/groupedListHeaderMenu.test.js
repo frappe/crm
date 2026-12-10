@@ -1,7 +1,10 @@
 import { createApp, h, nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
-// the List kit with frappe#49238's header menu; each call's host is kept
+// the List kit with frappe#49238's header menu; each call's host is kept. A
+// kit with the live slide also returns `columnStyle`; an older one does not
 const hosts = []
+let columnStyle = undefined
 vi.mock('@framework/ui/experimental/List', async () => {
   const { defineComponent, h } = await import('vue')
   const stub = (name) => defineComponent({ name, render: () => h('div') })
@@ -18,6 +21,7 @@ vi.mock('@framework/ui/experimental/List', async () => {
     useColumnDrag: ({ onDrop }) => ({
       drag: { value: null },
       startDrag: (column) => onDrop(column.fieldname, null),
+      ...(columnStyle && { columnStyle }),
     }),
   }
 })
@@ -39,8 +43,20 @@ const columns = [
   { fieldname: '_row_actions', label: '', menu: false },
 ]
 
+const groups = [
+  {
+    group: 'Open',
+    value: 'Open',
+    fieldname: 'status',
+    rows: [{ name: 'CRM-LEAD-1', lead_name: 'Ada Lovelace', status: 'Open' }],
+  },
+]
+
 let app = null
-afterEach(() => app?.unmount())
+afterEach(() => {
+  app?.unmount()
+  columnStyle = undefined
+})
 
 function draw(listeners = {}) {
   hosts.length = 0
@@ -49,7 +65,7 @@ function draw(listeners = {}) {
   app = createApp({
     render: () =>
       h(GenericGroupedList, {
-        groups: [],
+        groups,
         columns,
         rowLink: () => '/',
         doctype: 'CRM Lead',
@@ -59,6 +75,13 @@ function draw(listeners = {}) {
       }),
   })
   app.config.globalProperties.__ = __
+  // rows are links
+  app.use(
+    createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:path(.*)*', component: { render: () => null } }],
+    }),
+  )
   app.config.warnHandler = () => {}
   app.mount(root)
   return root
@@ -106,5 +129,28 @@ describe('the Group by view header menu', () => {
     const root = draw()
     await nextTick()
     expect(root.querySelectorAll('[data-drag-column]').length).toBe(0)
+  })
+
+  it("slides a header and its row cells by the kit's columnStyle", async () => {
+    // happy-dom drops `translate`, so the stub's style is a custom property
+    columnStyle = (fieldname) =>
+      fieldname === '_row_actions' ? undefined : { '--shift': fieldname }
+    const root = draw({ onColumnMove: () => {} })
+    await nextTick()
+    const shift = (element) => element.style.getPropertyValue('--shift')
+    expect(shift(root.querySelector('[data-drag-column="status"]'))).toBe(
+      'status',
+    )
+    const cells = root.querySelectorAll(
+      '[data-slot="list-row"] [data-slot="list-cell"]',
+    )
+    expect([...cells].map(shift)).toEqual(['', 'lead_name', 'status', ''])
+  })
+
+  it('draws no shift with a kit that has no columnStyle', async () => {
+    const root = draw({ onColumnMove: () => {} })
+    await nextTick()
+    const header = root.querySelector('[data-drag-column="status"]')
+    expect(header.getAttribute('style')).toBeNull()
   })
 })
