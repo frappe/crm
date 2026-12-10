@@ -1,6 +1,6 @@
 <!-- A copy of @framework/ui's RecordEmailItem until CRM's frappe ships it: EmailItem with Reply and Reply all, which open the record's email writer, then the row's `menu` in a ⋯; a scheduled email has Send now, Edit and Delete there instead of the replies. Right-click opens all of them. Emits `changed` after a scheduled-email action. -->
 <template>
-  <ActionContextMenu :groups="contextGroups">
+  <ActionContextMenu :groups="contextGroups" :title="__('Email')">
     <EmailItem :email="email" :hide-subject="hideSubject">
       <template
         v-if="replyable || menuGroups.length || $slots.actions"

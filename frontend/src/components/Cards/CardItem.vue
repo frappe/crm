@@ -90,6 +90,7 @@
           ? 'opacity-100'
           : 'opacity-0 focus-within:opacity-100 group-hover:opacity-100'
       "
+      @pointerdown="(event) => isPhone && event.stopPropagation()"
     >
       <button
         v-if="!isPhone || selecting"

@@ -29,6 +29,7 @@
     <CardGrid
       v-if="viewType === 'cards' && (!isLoaded || records.length)"
       v-model:selection="selection"
+      v-model:selecting="selecting"
       class="px-4 pb-1 pt-2"
       :doctype="view.doctype"
       :rows="records"
@@ -38,7 +39,6 @@
       :rowActions="rowActions"
       :permissions="permissions"
       :loading="!isLoaded"
-      :selecting="selecting"
     />
     <div
       v-if="!isLoaded && viewType !== 'cards'"
@@ -71,16 +71,19 @@
       <PhoneListRows
         v-if="viewType !== 'cards'"
         v-model:selection="selection"
+        v-model:selecting="selecting"
         :doctype="view.doctype"
         :rows="records"
         :groups="groups"
         :columns="view.settings.columns || []"
         :cellOptions="cellOptions"
         :groupByField="groups ? view.settings.groupByField : ''"
-        :selecting="selecting"
+        :canCreate="!!permissions.create"
         :scriptColumns="scriptColumns"
         :rowActions="rowActions"
         :rowTitle="rowTitle"
+        @filter="({ fieldname, value }) => view.filterBy(fieldname, value)"
+        @create="(values) => emit('create', values)"
       />
       <div class="flex items-center justify-between gap-2 px-4 py-4">
         <span class="text-sm tabular-nums text-ink-gray-5">
@@ -156,7 +159,8 @@
   <PhoneSelectionBar
     v-if="selecting"
     v-model:selection="selection"
-    :actions="selectionActions"
+    :actions="sheetActions"
+    :title="sheetTitle"
     :total="records.length"
     @selectAll="selection = records.map((record) => record.name)"
     @done="stopSelecting"
@@ -182,10 +186,20 @@ import PhoneListControls from '@/components/ListViews/phone/PhoneListControls.vu
 import PhoneListRows from '@/components/ListViews/phone/PhoneListRows.vue'
 import PhoneSelectionBar from '@/components/ListViews/phone/PhoneSelectionBar.vue'
 import PullToRefresh from '@/components/PullToRefresh.vue'
-import { getDoctypeLabel } from '@/utils/doctypeRoutes'
+import { useBackClose } from '@/composables/phone'
+import { copyToClipboard } from '@/utils'
+import { getCardTitle } from '@/utils/cards'
+import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getBulkActionOptions } from '@/utils/genericList'
+import {
+  getPhoneRowActions,
+  getPhoneRowParts,
+  getPhoneTitle,
+} from '@/utils/genericListPhone'
+import { endsSelect, getOneRecordSheet } from '@/utils/phoneSelection'
 import { Skeleton } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 const BULK_ICONS = {
   Edit: 'lucide-pencil',
@@ -237,11 +251,17 @@ const { conditions } = props.view
 // on while the header's Select is on; rows then pick instead of opening
 const selecting = defineModel('selecting', { type: Boolean, default: false })
 
+const router = useRouter()
 const bulkActions = ref(null)
 const selection = ref([])
 const imageField = computed(() => props.cellOptions.meta?.image_field)
 
 watch(selecting, (on) => !on && (selection.value = []))
+// unpicking the last row ends Select, as does Back
+watch(selection, (now, before) => {
+  if (selecting.value && endsSelect(before, now)) stopSelecting()
+})
+useBackClose(() => selecting.value, stopSelecting)
 
 function clearFilters() {
   conditions.value = []
@@ -275,6 +295,53 @@ const selectionActions = computed(() => {
   // Delete goes last, away from the thumb's first tap
   return options.sort((a, b) => (a.theme === 'red') - (b.theme === 'red'))
 })
+
+// one picked record: the sheet is its menu, titled with its name
+const picked = computed(() =>
+  selection.value.length === 1
+    ? props.records.find((record) => record.name === selection.value[0])
+    : null,
+)
+const sheetTitle = computed(() =>
+  picked.value
+    ? getRecordTitle(picked.value)
+    : __('{0} selected', [selection.value.length]),
+)
+const sheetActions = computed(() => {
+  const record = picked.value
+  if (!record) return selectionActions.value
+  // Copy link and row actions end Select, as the bulk actions do
+  const thenStop = (option) => ({
+    ...option,
+    onClick: (...args) => {
+      option.onClick?.(...args)
+      stopSelecting()
+    },
+  })
+  return getOneRecordSheet({
+    copyLink: () => copyLink(record),
+    rowOptions: getPhoneRowActions(props.rowActions, record),
+    bulkOptions: selectionActions.value,
+  }).map((group, index) =>
+    index === 0 ? { ...group, options: group.options.map(thenStop) } : group,
+  )
+})
+
+function getRecordTitle(record) {
+  if (props.viewType === 'cards' && props.cardLayout) {
+    return getCardTitle(record, props.cardLayout, props.cardColumns)
+  }
+  const parts = getPhoneRowParts(
+    props.view.settings.columns || [],
+    props.cellOptions.meta,
+  )
+  return getPhoneTitle(record, parts, props.scriptColumns, props.rowTitle)
+}
+
+function copyLink(record) {
+  const route = router.resolve(getDoctypeRoute(props.view.doctype, record.name))
+  copyToClipboard(new URL(route.href, window.location.origin).href)
+}
 
 function stopSelecting() {
   selecting.value = false

@@ -137,41 +137,43 @@
             </div>
           </div>
         </template>
-        <ListRow
-          v-for="row in isCollapsed(group) ? [] : group.rows"
-          :key="row.name"
-          :value="row.name"
-          :route="rowLink(row)"
-        >
-          <ListCell class="ps-[calc(0.5rem+1px)]">
-            <div
-              role="checkbox"
-              :aria-checked="isSelected(row.name)"
-              :aria-label="__('Select {0}', [row.name])"
-              tabindex="0"
-              @click.stop.prevent="toggle(row.name)"
-              @keydown.enter.stop.prevent="toggle(row.name)"
-              @keydown.space.stop.prevent="toggle(row.name)"
-            >
-              <Checkbox
-                :modelValue="isSelected(row.name)"
-                class="pointer-events-none"
-                tabindex="-1"
-                aria-hidden="true"
-              />
-            </div>
-          </ListCell>
-          <ListCell
-            v-for="column in columns"
-            :key="column.fieldname"
-            :class="[
-              alignClass(column),
-              drag?.fieldname === column.fieldname && 'opacity-40',
-            ]"
+        <LongPressRows @press="toggleRowAt">
+          <ListRow
+            v-for="row in isCollapsed(group) ? [] : group.rows"
+            :key="row.name"
+            :value="row.name"
+            :route="rowLink(row)"
           >
-            <slot name="cell" :row="row" :column="column" />
-          </ListCell>
-        </ListRow>
+            <ListCell class="ps-[calc(0.5rem+1px)]">
+              <div
+                role="checkbox"
+                :aria-checked="isSelected(row.name)"
+                :aria-label="__('Select {0}', [row.name])"
+                tabindex="0"
+                @click.stop.prevent="toggle(row.name)"
+                @keydown.enter.stop.prevent="toggle(row.name)"
+                @keydown.space.stop.prevent="toggle(row.name)"
+              >
+                <Checkbox
+                  :modelValue="isSelected(row.name)"
+                  class="pointer-events-none"
+                  tabindex="-1"
+                  aria-hidden="true"
+                />
+              </div>
+            </ListCell>
+            <ListCell
+              v-for="column in columns"
+              :key="column.fieldname"
+              :class="[
+                alignClass(column),
+                drag?.fieldname === column.fieldname && 'opacity-40',
+              ]"
+            >
+              <slot name="cell" :row="row" :column="column" />
+            </ListCell>
+          </ListRow>
+        </LongPressRows>
       </ListGroup>
     </FrappeList>
     <component
@@ -203,6 +205,7 @@ import { useRowSelection } from '@framework/ui/experimental/List/useRowSelection
 import ActionContextMenu from '@/components/GenericRecord/timeline/ActionContextMenu.vue'
 import { isPhone } from '@/composables/phone'
 import GenericRowContextMenu from '@/components/ListViews/GenericRowContextMenu.vue'
+import LongPressRows from '@/components/ListViews/LongPressRows.vue'
 import { getGroupFilter, getGroupMenu } from '@/utils/groupMenu'
 import { Button, Checkbox, Dropdown, ScrollArea } from 'frappe-ui'
 import {
@@ -310,6 +313,12 @@ function collapseOthers(group) {
 
 function create(group) {
   emit('create', { [group.fieldname]: group.value })
+}
+
+// a touch long-press on a row ticks it; the page holds the name as text
+function toggleRowAt(name) {
+  const row = rows.value.find((r) => String(r.name) === name)
+  if (row) toggle(row.name)
 }
 
 function toggleGroupSelection(group) {
