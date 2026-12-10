@@ -312,7 +312,9 @@ export function openWebsite(url) {
 }
 
 export function website(url) {
-  return url && url.replace(/^(?:https?:\/\/)?(?:www\.)?/i, '')
+  return (
+    url && url.replace(/^(?:https?:\/\/)?(?:www\.)?/i, '').replace(/\/$/, '')
+  )
 }
 
 export function htmlToText(html) {
