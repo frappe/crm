@@ -1,3 +1,5 @@
+from collections.abc import Iterable
+
 import frappe
 
 STANDARD_USER_FIELDS = ("owner", "modified_by")
@@ -6,16 +8,16 @@ STANDARD_USER_FIELDS = ("owner", "modified_by")
 RECORD_TITLE_FIELDS = {"CRM Deal": ("organization", "lead_name")}
 
 
-def get_link_titles(doctype: str, records: list[dict]) -> dict[str, str]:
+def get_link_titles(doctype: str, records: list[dict], only: Iterable[str] | None = None) -> dict[str, str]:
 	"""Titles of the Link and Dynamic Link values in `records`, keyed "<linked doctype>::<name>".
 
 	Only linked doctypes that set show_title_field_in_link, have a title field and that the
 	user can read get titles, and CRM Deal (its organization, else its lead's name); a value
-	with no title is left out.
+	with no title is left out. `only` limits the linked doctypes looked up.
 	"""
 	titles = {}
 	for linked_doctype, names in get_link_names(doctype, records).items():
-		title_fields = get_link_title_fields(linked_doctype)
+		title_fields = (only is None or linked_doctype in only) and get_link_title_fields(linked_doctype)
 		if not title_fields:
 			continue
 		rows = frappe.get_list(

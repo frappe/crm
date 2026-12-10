@@ -8,6 +8,8 @@ from frappe.utils.data import cast, flt
 
 from crm.api import connections as connections_api
 from crm.api.generic_pages import check_doctype_opens
+from crm.api.link_titles import RECORD_TITLE_FIELDS
+from crm.api.link_titles import get_link_titles as get_crm_link_titles
 from crm.api.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
 from crm.api.timeline import apply_timeline_config
 
@@ -352,11 +354,15 @@ def unlink_records_linked_to(doctype, name, delete_linked):
 
 
 def get_record_link_titles(doc) -> dict[str, str]:
-	"""Titles of the records `doc`'s own Link and Dynamic Link fields point to, child rows left out."""
+	"""Titles of the records `doc`'s own Link and Dynamic Link fields point to, child rows left out.
+
+	A deal gets CRM's title (its organization, else its lead's name), as in lists.
+	"""
 	if get_doc_link_titles:
 		titles = get_doc_link_titles(doc, with_children=False)
 	else:
 		titles = get_title_values_for_link_and_dynamic_link_fields(doc)
+	titles.update(get_crm_link_titles(doc.doctype, [doc], only=RECORD_TITLE_FIELDS))
 	return {key: title for key, title in titles.items() if title}
 
 
