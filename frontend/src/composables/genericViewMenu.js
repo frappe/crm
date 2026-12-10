@@ -266,6 +266,20 @@ export function useGenericViewMenu({
   return { menu, viewModal, modalOptions, createView }
 }
 
+/**
+ * The crumb of a list view a record was opened from, labelled as the list's
+ * own crumb is; null for a view of another doctype or one the user cannot see.
+ */
+export function getViewCrumb(doctype, { viewType, view }) {
+  const saved = view ? viewsStore().getView(view) : null
+  if ((view && saved?.dt !== doctype) || !VIEW_TYPES[viewType]) return null
+  return {
+    label: __(saved?.label || VIEW_TYPES[viewType].label),
+    icon: saved ? getIcon(saved) : VIEW_TYPES[viewType].icon,
+    route: getDoctypeRoute(doctype, null, { viewType, view }),
+  }
+}
+
 function getIcon(v) {
   if (isEmoji(v.icon)) return () => h('div', v.icon)
   if (v.icon) return () => h(Icon, { icon: v.icon, class: 'h-4 w-4' })

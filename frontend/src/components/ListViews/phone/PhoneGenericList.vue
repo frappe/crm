@@ -189,7 +189,8 @@ import PullToRefresh from '@/components/PullToRefresh.vue'
 import { useBackClose } from '@/composables/phone'
 import { copyToClipboard } from '@/utils'
 import { getCardTitle } from '@/utils/cards'
-import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { getDoctypeLabel } from '@/utils/doctypeRoutes'
+import { useRecordRoute } from '@/composables/listRecordRoute'
 import { getBulkActionOptions } from '@/utils/genericList'
 import {
   getPhoneRowActions,
@@ -252,6 +253,7 @@ const { conditions } = props.view
 const selecting = defineModel('selecting', { type: Boolean, default: false })
 
 const router = useRouter()
+const getRecordRoute = useRecordRoute()
 const bulkActions = ref(null)
 const selection = ref([])
 const imageField = computed(() => props.cellOptions.meta?.image_field)
@@ -339,7 +341,7 @@ function getRecordTitle(record) {
 }
 
 function copyLink(record) {
-  const route = router.resolve(getDoctypeRoute(props.view.doctype, record.name))
+  const route = router.resolve(getRecordRoute(props.view.doctype, record.name))
   copyToClipboard(new URL(route.href, window.location.origin).href)
 }
 
