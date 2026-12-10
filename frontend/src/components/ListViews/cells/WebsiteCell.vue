@@ -1,17 +1,21 @@
-<!-- A website in a list cell: the host, which opens the site, and the open icon at the end. -->
+<!-- A website in a list cell: a globe and the host, which open the site. -->
 <template>
-  <div
+  <button
     v-if="value"
-    class="flex w-full min-w-0 items-center gap-2 text-ink-gray-7"
+    type="button"
+    class="group flex max-w-full min-w-0 items-center gap-1.5 rounded-4 bg-transparent p-0 text-left text-base text-ink-gray-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4 focus-visible:ring-offset-1"
+    @click.stop.prevent="openWebsite(value)"
   >
-    <WebsiteLink :url="value" :label="website(value)" />
-    <WebsiteLink :url="value" variant="icon" />
-  </div>
+    <span
+      class="lucide-globe size-3.5 shrink-0 text-ink-gray-5"
+      aria-hidden="true"
+    />
+    <span class="truncate group-hover:underline">{{ website(value) }}</span>
+  </button>
 </template>
 
 <script setup>
-import WebsiteLink from '@/components/ListViews/WebsiteLink.vue'
-import { website } from '@/utils'
+import { openWebsite, website } from '@/utils'
 
 // as a list script's column component it gets `row` and `column` too
 defineProps({
