@@ -129,7 +129,8 @@ export function useArrangeFlow({ doctype, customize }) {
     if (key !== 'z' && !isRedo) return
     if (!(isRedo ? redoSteps : undoSteps).length) return
     event.preventDefault()
-    isRedo ? redo() : undo()
+    if (isRedo) redo()
+    else undo()
   })
 
   onBeforeUnmount(() => {
