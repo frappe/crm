@@ -1,4 +1,4 @@
-<!-- The Arrange page's "+ Add tab" and "+ Add section" buttons: a menu of the hidden items, each one line with "Hidden" or "Off by default" on its right; picking one shows it again in its place. -->
+<!-- The Arrange page's "+ Add tab" and "+ Add section" buttons: a menu of the hidden items, each one line with who hid it on its right ("Hidden by you", "Hidden by team" or "Off by default"); picking one shows it again in its place. -->
 <template>
   <Dropdown :options="options" :align="align">
     <template #default="{ open }">
@@ -44,7 +44,11 @@ const options = computed(() =>
     onClick: () => props.list.show(item.name),
     slots: {
       suffix: () =>
-        h('span', { class: 'text-sm text-ink-gray-5' }, getHiddenNote(item)),
+        h(
+          'span',
+          { class: 'text-sm text-ink-gray-5' },
+          getHiddenNote(props.list, item.name),
+        ),
     },
   })),
 )

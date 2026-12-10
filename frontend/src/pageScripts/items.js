@@ -152,6 +152,7 @@ function toSection(item, report) {
     icon: item.icon,
     opened: item.opened,
     collapsed: item.collapsed,
+    sticky: item.sticky,
     ...pick(item, APP_PROPERTIES.section),
   }
   if (item.hidden != null) section.condition = !item.hidden

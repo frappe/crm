@@ -21,6 +21,7 @@
            row goes -->
       <div class="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden">
         <RecordPeoplePhone
+          v-if="showPeople"
           :doctype="doctype"
           :name="name"
           :meta="meta"
@@ -141,6 +142,8 @@ const props = defineProps({
   areTabsReady: { type: Boolean, default: true },
   /** The side panel's field sections, for the Details sheet. */
   panelSections: { type: Array, default: () => [] },
+  /** Whether the people pills show: a page setting may hide the People section. */
+  showPeople: { type: Boolean, default: true },
   /** The panel sections drawn as glance rows under the card (splitPhoneSections). */
   glanceSections: { type: Array, default: () => [] },
   lockReason: { type: String, default: null },

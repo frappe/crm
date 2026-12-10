@@ -38,6 +38,7 @@ export function getTabItems(tabs, { builtinNames = [], scriptNames = [] }) {
 /**
  * The side panel sections in page order. A field section, or a linked list's,
  * has a chevron, so it can start collapsed; `opened: false` says it does now.
+ * Any section can be kept at the top; `isSticky` says whether it is now.
  */
 export function getSectionItems(sections, { noun }) {
   return sections.map((section) => ({
@@ -48,6 +49,7 @@ export function getSectionItems(sections, { noun }) {
     canHide: true,
     canCollapse: Boolean(section.columns || section.linkedList),
     startsCollapsed: section.opened === false,
+    isSticky: Boolean(section.sticky),
   }))
 }
 
@@ -81,6 +83,7 @@ export function getQuickActionItems(
 }
 
 function getSectionLabel(section) {
+  if (section.name === 'people') return __('People')
   if (section.name === 'sla') return __('SLA')
   if (section.name === 'connections') return __('Connections')
   const label = [section.label, section.title].find(
@@ -95,9 +98,13 @@ function getSectionReason(section, noun) {
   return __('Not shown on this record')
 }
 
-/** What a hidden item's row in the "+ Add" menu says on its right. */
-export function getHiddenNote(item) {
-  return item.defaultHidden ? __('Off by default') : __('Hidden')
+/** What a hidden item's row says on its right, in the "+ Add" menu and the quick actions list. */
+export function getHiddenNote(list, name) {
+  return {
+    you: __('Hidden by you'),
+    team: __('Hidden by team'),
+    default: __('Off by default'),
+  }[list.getHiddenBy(name)]
 }
 
 /**

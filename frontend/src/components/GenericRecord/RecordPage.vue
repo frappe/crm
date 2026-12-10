@@ -130,6 +130,7 @@
     :areTabsReady="areTabsReady"
     :panelSections="panelSections"
     :glanceSections="phoneSections.glances"
+    :showPeople="isPanelSectionOn(document.panelSections, 'people')"
     :lockReason="lockReason"
     :canEmail="hasEmail(meta)"
     :canDuplicate="Boolean(permissions.data?.permissions?.create)"
@@ -300,13 +301,16 @@
         :subtitle="subtitle"
         :isReadOnly="Boolean(lockReason)"
         :actions="quickActions"
-        :sections="sections.data ? savedPanelSections : null"
+        :sections="
+          sections.data
+            ? savedPanelSections
+            : savedPanelSections.filter((section) => section.sticky)
+        "
         :getScriptProps="getScriptProps"
         :isCustomizing="isCustomizing"
         @run="runQuickAction"
         @setImage="(url) => saveField(meta.image_field, url)"
         @reloadSections="sections.reload()"
-        @peopleChanged="timeline.reload()"
       >
         <template #customizeActions>
           <CustomizeQuickActions
@@ -429,6 +433,7 @@ import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
 import RecordTabAction from '@/components/GenericRecord/RecordTabAction.vue'
 import RecordTabBar from '@/components/GenericRecord/RecordTabBar.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
+import RecordPeople from '@/components/GenericRecord/people/RecordPeople.vue'
 import SLAGlanceRow from '@/components/SLAGlanceRow.vue'
 import SLASection from '@/components/SLASection.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
@@ -476,6 +481,7 @@ import {
   runScriptQuickAction,
   splitHeaderItems,
   toLinkedListTab,
+  withNameFirst,
 } from '@/utils/pageExtensions'
 import { pickImage } from '@/utils/pickImage'
 import {
@@ -666,13 +672,30 @@ const sortedActivities = computed(() =>
     (a.timestamp || '').localeCompare(b.timestamp || ''),
   ),
 )
-// a record with an SLA shows it at the top of the side panel, as the Lead
-// and Deal pages did, and as a glance row on a phone
+// Assigned to and Shared with: a desktop's first side panel section, kept at
+// the top; a phone draws them under its card (RecordPeoplePhone)
+const peopleSection = computed(() => ({
+  name: 'people',
+  label: '',
+  rows: true,
+  sticky: true,
+  component: markRaw(RecordPeople),
+  props: {
+    name,
+    meta: meta.value,
+    title: title.value,
+    onChanged: () => timeline.reload(),
+  },
+}))
+// a record with an SLA shows it at the top of the side panel, under People,
+// as the Lead and Deal pages did, and as a glance row on a phone
 const slaSection = computed(() => ({
   name: 'sla',
   label: '',
   title: 'SLA',
   phone: 'glance',
+  rows: true,
+  sticky: true,
   component: markRaw(SLASection),
   row: markRaw(SLAGlanceRow),
   commands: () =>
@@ -829,13 +852,15 @@ const statuses = computed(() =>
 )
 const recordStatus = useRecordStatus(meta, statuses)
 // a desktop shows fields only from a saved Side Panel layout; a phone's
-// Details sheet still leads with the default ones. SLA, then Connections,
-// come first unless a script's panelSectionOrder moves them. Those this
-// record does not show stay with `isShown: false`, as the Arrange page lists them.
+// Details sheet still leads with the default ones. People, SLA, then
+// Connections, come first unless a script's panelSectionOrder moves them;
+// People stays first until an order names it. Those this record does not
+// show stay with `isShown: false`, as the Arrange page lists them.
 const allPanelSections = computed(() =>
   orderByName(
     mergePanelSections(
       [
+        peopleSection.value,
         ...(hasSla.value
           ? [
               {
@@ -850,7 +875,7 @@ const allPanelSections = computed(() =>
       document.panelSections,
       { linkedListComponent: LinkedListPanel, docname: name, withHidden: true },
     ),
-    document.panelSectionOrder,
+    withNameFirst(document.panelSectionOrder, 'people'),
   ),
 )
 const savedPanelSections = computed(() =>

@@ -24,7 +24,7 @@ The message says it comes from CRM's Page scripts dialog, and it holds the curre
 
 ## Move, hide or collapse tabs, sections and quick actions
 
-- **Use the layout keys:** `order.tabs`, `order.panelSections`, `order.quickActions`, `tabs.<name>.hidden`, `panelSections.<name>.hidden`, `quickActions.<name>.hidden` and `panelSections.<name>.collapsed` (`true` starts the section collapsed, `false` open).
+- **Use the layout keys:** `order.tabs`, `order.panelSections`, `order.quickActions`, `tabs.<name>.hidden`, `panelSections.<name>.hidden`, `quickActions.<name>.hidden`, `panelSections.<name>.collapsed` (`true` starts the section collapsed, `false` open) and `panelSections.<name>.sticky` (`true` keeps the section at the top of the side panel while the rest scrolls; `people` and `sla` are kept there by default).
 - **Use the real names.** The context's `keys.tabs`, `keys.panelSections` and `keys.quickActions` list them in `builtin`, with `labels` for the names that do not say their label, and the script adds its own. Match the user's words to a label. An `order` list puts its names first, in that order: to put Notes after Activity, list `["activity", "notes"]`.
 
 ## From anywhere else

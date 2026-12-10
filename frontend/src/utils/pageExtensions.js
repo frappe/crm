@@ -116,8 +116,8 @@ export function mergePanelSections(
       continue
     }
     const base = merged.find((s) => s.name === item.name)
-    if (!section && base && item.collapsed != null) {
-      put({ ...base, opened: !item.collapsed })
+    if (!section && base && (item.collapsed != null || item.sticky != null)) {
+      put(withLayoutKeys(base, item))
       continue
     }
     if (!section) {
@@ -131,16 +131,33 @@ export function mergePanelSections(
   return merged
 }
 
+// a script item's `collapsed` and `sticky` on a section it does not draw
+function withLayoutKeys(base, { collapsed, sticky }) {
+  const section = { ...base }
+  if (collapsed != null) section.opened = !collapsed
+  if (sticky != null) section.sticky = sticky
+  return section
+}
+
 /**
- * The desktop panel's sections split for the people block: an SLA section that comes
- * first, and no script hides, joins the people rows; the rest stay sections.
+ * The desktop panel's sections split in two, each in order: `top`, those
+ * kept at the top (`sticky`), and `rest`, which scroll under them.
  */
-export function splitLeadSla(sections, overrides = {}) {
-  const first = sections?.[0]
-  if (first?.name !== 'sla' || overrides?.sla?.hidden) {
-    return { leadSla: null, rest: sections }
+export function splitStickySections(sections = []) {
+  return {
+    top: sections.filter((section) => section.sticky),
+    rest: sections.filter((section) => !section.sticky),
   }
-  return { leadSla: first, rest: sections.slice(1) }
+}
+
+/** Whether a side panel section draws the Side Panel layout's fields. */
+export function isFieldSection(section) {
+  return Boolean(section.columns) && !section.component
+}
+
+/** `order` with `name` first unless it names it, so an item keeps its first place. */
+export function withNameFirst(order = [], name) {
+  return order.includes(name) ? order : [name, ...order]
 }
 
 /** The doctypes a script lists in a `linkedList` tab or panel section it shows. */

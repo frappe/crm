@@ -50,9 +50,9 @@
 					"kind": "section",
 					"pages": {
 						"generic": {
-							"builtin": ["sla", "connections"],
+							"builtin": ["people", "sla", "connections"],
 							"builtinWhen": { "sla": "has an SLA" },
-							"patchable": ["hidden", "collapsed"],
+							"patchable": ["hidden", "collapsed", "sticky"],
 							"dynamic": {
 								"source": "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections",
 								"args": { "doctype": "<doctype>" },
@@ -333,6 +333,7 @@
 				"hidden": { "type": "boolean" },
 				"opened": { "type": "boolean" },
 				"collapsed": { "type": "boolean" },
+				"sticky": { "type": "boolean", "note": "stays at the panel top; people, sla by default" },
 				"linkedList": { "type": "object" },
 				"render": { "type": "function", "render": true },
 				"title": { "type": "string", "appOnly": true, "note": "the phone sheet's title" },
