@@ -14,8 +14,9 @@ SYNC_DOCTYPES = ("Item", "User Permission", "DocShare")
 
 class TestSyncHookWiring(UnitTestCase):
 	def test_sync_doctypes_not_class_overridden(self):
-		from crm.hooks import override_doctype_class
+		from crm import hooks
 
+		override_doctype_class = getattr(hooks, "override_doctype_class", {})
 		for doctype in SYNC_DOCTYPES:
 			self.assertNotIn(doctype, override_doctype_class)
 
