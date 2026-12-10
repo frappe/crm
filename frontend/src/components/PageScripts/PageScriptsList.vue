@@ -128,17 +128,27 @@
         <Button variant="ghost" :label="__('Reload')" @click="reloadPage" />
       </div>
       <span v-else />
-      <Button
-        variant="solid"
-        iconLeft="lucide-plus"
-        :label="__('New script')"
-        @click="emit('new')"
-      />
+      <div class="flex gap-2">
+        <Button
+          v-if="canAskFlow"
+          variant="subtle"
+          iconLeft="lucide-sparkles"
+          :label="__('Write with Flow')"
+          @click="emit('new-with-flow')"
+        />
+        <Button
+          variant="solid"
+          iconLeft="lucide-plus"
+          :label="__('New script')"
+          @click="emit('new')"
+        />
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { canAskFlow } from '@/components/FlowChat/askFlow'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import {
   Badge,
@@ -164,6 +174,7 @@ const props = defineProps({
 const emit = defineEmits([
   'open',
   'new',
+  'new-with-flow',
   'toggle',
   'reorder',
   'move',

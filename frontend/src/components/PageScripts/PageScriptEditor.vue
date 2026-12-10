@@ -23,17 +23,43 @@
         :disabled="isStandard"
       />
     </div>
+    <PageScriptFlow
+      v-if="flowOn"
+      :noun="noun"
+      :isNew="isNew"
+      :question="flow.state.question"
+      :status="flow.status.value"
+      :steps="flow.turn.value.steps"
+      :answer="flow.turn.value.answer"
+      :replies="flow.turn.value.replies"
+      :draftHasErrors="draftHasErrors"
+      :autofocus="askFlowFirst"
+      @ask="askFlow"
+      @stop="flow.stop"
+      @open-in-flow="openFlowSession(flow.state.session)"
+    />
     <div class="flex flex-col gap-1.5">
-      <span class="text-p-sm text-ink-gray-5">{{ __('Script') }}</span>
-      <CodeEditor
-        ref="editor"
-        v-model="source"
-        :extensions="extensions"
-        :editable="!readOnly"
-        :autofocus="!readOnly"
-      >
-        <CodeEditorContent class="script-code" />
-      </CodeEditor>
+      <div class="flex items-center justify-between gap-3">
+        <span class="text-p-sm text-ink-gray-5">
+          {{ draft ? __("Script · Flow's draft") : __('Script') }}
+        </span>
+        <span v-if="scriptNote" class="text-p-sm text-ink-gray-5">
+          {{ scriptNote }}
+        </span>
+      </div>
+      <PageScriptDiff v-if="draft" :lines="draft.diff.lines" />
+      <!-- kept while a draft shows, so Keep draft is one more edit Ctrl+Z can undo -->
+      <div v-show="!draft" :class="{ 'opacity-60': flowWorking }">
+        <CodeEditor
+          ref="editor"
+          v-model="source"
+          :extensions="extensions"
+          :editable="!readOnly && !flowWorking"
+          :autofocus="!readOnly && !askFlowFirst"
+        >
+          <CodeEditorContent class="script-code" />
+        </CodeEditor>
+      </div>
     </div>
     <div class="flex min-h-5 flex-col gap-1.5">
       <p
@@ -44,10 +70,11 @@
         {{ status.text }}
       </p>
       <button
-        v-for="(problem, index) in problems"
+        v-for="(problem, index) in shownProblems"
         :key="index"
         type="button"
         class="flex items-start gap-2 rounded-4 text-left text-p-base hover:bg-surface-gray-1"
+        :disabled="Boolean(draft)"
         @click="goToLine(problem.line)"
       >
         <span
@@ -68,8 +95,12 @@
       <span class="text-p-sm text-ink-gray-5">
         {{ footerNote }}
       </span>
+      <div v-if="draft" class="flex gap-2">
+        <Button variant="subtle" :label="__('Discard')" @click="draft = null" />
+        <Button variant="solid" :label="__('Keep draft')" @click="keepDraft" />
+      </div>
       <Button
-        v-if="builtIn"
+        v-else-if="builtIn"
         variant="subtle"
         :label="__('Back to all scripts')"
         @click="emit('back')"
@@ -94,11 +125,20 @@
 </template>
 
 <script setup>
-import { isPageScriptSource } from '@/pageScripts'
+import { canAskFlow } from '@/components/FlowChat/askFlow'
+import PageScriptDiff from '@/components/PageScripts/PageScriptDiff.vue'
+import PageScriptFlow from '@/components/PageScripts/PageScriptFlow.vue'
+import {
+  getDiffNote,
+  getLineDiff,
+  useFlowDraft,
+} from '@/components/PageScripts/flowDraft'
 import {
   getDiagnostics,
   getProblemNote,
 } from '@/components/PageScripts/pageScripts'
+import { isPageScriptSource } from '@/pageScripts'
+import { openFlowSession } from '@/utils/brief'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { EditorView } from '@codemirror/view'
 import { useDebounceFn } from '@vueuse/core'
@@ -109,14 +149,18 @@ import {
   CodeKit,
   loadLanguage,
 } from 'frappe-ui/code-editor'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
+  // "Lead", for the page's name in text
+  noun: { type: String, required: true },
   // a row from get_scripts with its script; a new script has no name
   row: { type: Object, required: true },
   // CRM's own record file: read only, and it has no row
   builtIn: { type: Boolean, default: false },
+  // opened from "Write with Flow": the request field takes the focus
+  askFlowFirst: { type: Boolean, default: false },
 })
 const emit = defineEmits(['saved', 'duplicate', 'back'])
 
@@ -142,7 +186,45 @@ const isDirty = computed(
     enabled.value !== initial.enabled ||
     source.value !== initial.script,
 )
-defineExpose({ isDirty })
+
+// Flow writes a draft; only Keep draft puts it in the script, and only Save saves it
+const flow = useFlowDraft(props.doctype)
+const flowOn = computed(() => canAskFlow.value && !readOnly)
+const flowWorking = computed(() => flow.status.value === 'working')
+const draft = shallowRef(null)
+const draftHasErrors = computed(() =>
+  Boolean(draft.value?.problems.some((problem) => problem.level === 'error')),
+)
+onBeforeUnmount(flow.dispose)
+
+watch(flow.status, (status) => {
+  const found = flow.turn.value.draft
+  if (status !== 'answered' || !found || found.script === source.value) return
+  draft.value = { ...found, diff: getLineDiff(source.value, found.script) }
+})
+
+function askFlow(request) {
+  draft.value = null
+  flow.ask(request, { name: name.value, script: source.value, isNew })
+}
+
+function keepDraft() {
+  const view = editor.value?.editor
+  if (!view || !draft.value) return
+  view.dispatch({
+    changes: { from: 0, to: view.state.doc.length, insert: draft.value.script },
+    userEvent: 'input.flow',
+  })
+  draft.value = null
+  view.focus()
+}
+
+defineExpose({
+  // the dialog asks before it drops edits, a draft, or a run
+  isDirty: computed(
+    () => isDirty.value || Boolean(draft.value) || flowWorking.value,
+  ),
+})
 
 const language = shallowRef([])
 loadLanguage('javascript')
@@ -212,7 +294,19 @@ function goToLine(line) {
 const hasErrors = computed(() =>
   problems.value.some((problem) => problem.level === 'error'),
 )
+const shownProblems = computed(() =>
+  draft.value ? draft.value.problems : problems.value,
+)
+const scriptNote = computed(() => {
+  if (draft.value) return getDiffNote(draft.value.diff)
+  return flowWorking.value ? __('Locked while Flow works') : ''
+})
 const status = computed(() => {
+  if (draft.value) {
+    if (draftHasErrors.value)
+      return { text: getProblemNote(draft.value.problems), error: true }
+    return { text: [__('No problems.'), draft.value.summary].join(' ').trim() }
+  }
   if (props.builtIn)
     return { text: __('CRM runs this file before every script on the page.') }
   // the alert above says it is not checked
@@ -225,6 +319,9 @@ const status = computed(() => {
   return null
 })
 const footerNote = computed(() => {
+  if (draft.value)
+    return __('Nothing is saved until you keep the draft and press Save')
+  if (flowWorking.value) return __('Flow has not changed your script')
   if (readOnly)
     return isStandard ? __('Comes with CRM: duplicate it to change it.') : ''
   if (isOldFormat.value) return ''
@@ -237,7 +334,9 @@ const canSave = computed(
     name.value.trim() &&
     (isNew || isDirty.value) &&
     !hasErrors.value &&
-    !(checking.value && !isOldFormat.value),
+    !(checking.value && !isOldFormat.value) &&
+    !draft.value &&
+    !flowWorking.value,
 )
 
 async function save() {

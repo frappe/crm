@@ -23,8 +23,10 @@
         ref="editorRef"
         :key="editing.key"
         :doctype="doctype"
+        :noun="noun"
         :row="editing.row"
         :builtIn="editing.builtIn"
+        :askFlowFirst="editing.askFlowFirst"
         @saved="onSaved"
         @duplicate="startCopy"
         @back="leaveEditor"
@@ -41,6 +43,7 @@
         @undo="undoOrder"
         @open="openRow"
         @new="startNew"
+        @new-with-flow="startNew({ askFlowFirst: true })"
         @toggle="toggle"
         @reorder="reorder"
         @move="(row, to) => reorder(moveName(names, row.name, to))"
@@ -53,6 +56,7 @@
 </template>
 
 <script setup>
+import { loadAskFlowAvailability } from '@/components/FlowChat/askFlow'
 import PageScriptEditor from '@/components/PageScripts/PageScriptEditor.vue'
 import PageScriptsList from '@/components/PageScripts/PageScriptsList.vue'
 import {
@@ -74,9 +78,11 @@ const props = defineProps({
 const shown = defineModel({ type: Boolean, default: false })
 
 const noun = getDoctypeNoun(props.doctype)
+// "Write with Flow" and the editor's Ask Flow row show only when Flow is on for the user
+loadAskFlowAvailability()
 const recordSource = getRecordSourceLoader(props.doctype)
 
-// the editor step: { key, row, builtIn }
+// the editor step: { key, row, builtIn, askFlowFirst }
 const editing = shallowRef(null)
 const editorRef = ref(null)
 let editorKey = 0
@@ -127,16 +133,16 @@ const title = computed(() => {
   return editing.value.row.name || __('New script')
 })
 
-function edit(row, builtIn = false) {
-  editing.value = { key: ++editorKey, row, builtIn }
+function edit(row, builtIn = false, { askFlowFirst = false } = {}) {
+  editing.value = { key: ++editorKey, row, builtIn, askFlowFirst }
 }
 
 function openRow(row) {
   edit(row)
 }
 
-function startNew() {
-  edit({ script: NEW_SCRIPT, enabled: true, format: 'page' })
+function startNew(options) {
+  edit({ script: NEW_SCRIPT, enabled: true, format: 'page' }, false, options)
 }
 
 // a copy is a new row: Save never changes the row it came from
