@@ -4,6 +4,7 @@
 import json
 
 import frappe
+from frappe.cache_manager import clear_defaults_cache
 from frappe.tests import IntegrationTestCase
 
 from crm.api import list_view
@@ -11,11 +12,12 @@ from crm.api.views import get_views
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
 	create_or_update_standard_view,
+	get_default_view_key,
 	get_visibility_filters,
 	set_as_default,
 	update,
 )
-from crm.tests.test_sidebar import AGENT, OTHER_AGENT, make_user
+from crm.tests.test_sidebar import AGENT, MANAGER, OTHER_AGENT, make_user
 from crm.tests.test_sidebar_views import make_view
 
 GROUPING = {"fields": ["status"], "aggregates": [{"function": "count"}], "showTotals": True}
@@ -33,50 +35,6 @@ class TestCRMViewSettings(IntegrationTestCase):
 
 	def tearDown(self):
 		frappe.db.rollback()
-
-	def make_view(self, label, doctype, is_default=0):
-		return frappe.get_doc(
-			{
-				"doctype": "CRM View Settings",
-				"name": label,
-				"label": label,
-				"dt": doctype,
-				"type": "list",
-				"user": "Administrator",
-				"is_default": is_default,
-			}
-		).insert()
-
-	def test_name_only_call_clears_previous_default_of_same_doctype(self):
-		old = self.make_view("Old Leads", "CRM Lead", is_default=1)
-		new = self.make_view("New Leads", "CRM Lead")
-
-		set_as_default(name=new.name)
-
-		self.assertEqual(frappe.db.get_value("CRM View Settings", new.name, "is_default"), 1)
-		self.assertEqual(frappe.db.get_value("CRM View Settings", old.name, "is_default"), 0)
-
-	def test_name_only_call_keeps_default_of_other_doctype(self):
-		deals = self.make_view("My Deals", "CRM Deal", is_default=1)
-		leads = self.make_view("My Leads", "CRM Lead")
-
-		set_as_default(name=leads.name)
-
-		self.assertEqual(frappe.db.get_value("CRM View Settings", deals.name, "is_default"), 1)
-
-	def test_saving_standard_view_keeps_it_default(self):
-		set_as_default(type="kanban", doctype="CRM Lead")
-		kanban = create_or_update_standard_view({"type": "kanban", "doctype": "CRM Lead"})
-
-		self.assertEqual(frappe.db.get_value("CRM View Settings", kanban.name, "is_default"), 1)
-
-	def test_saving_another_standard_view_keeps_chosen_default(self):
-		set_as_default(type="kanban", doctype="CRM Lead")
-		kanban = create_or_update_standard_view({"type": "kanban", "doctype": "CRM Lead"})
-		list_view = create_or_update_standard_view({"type": "list", "doctype": "CRM Lead"})
-
-		self.assertEqual(frappe.db.get_value("CRM View Settings", kanban.name, "is_default"), 1)
-		self.assertEqual(frappe.db.get_value("CRM View Settings", list_view.name, "is_default"), 0)
 
 	def test_standard_view_saves_and_clears_grouping(self):
 		view = {"type": "list", "doctype": "CRM Lead", "group_by_settings": GROUPING}
@@ -135,6 +93,158 @@ class TestViewVisibility(IntegrationTestCase):
 	def test_no_user_sees_public_views_only(self):
 		for user in ("", None):
 			self.assertEqual(get_visibility_filters(user), {"public": 1})
+
+
+def default_view_names(doctype="CRM Lead"):
+	"""The caller's default views as `get_views` reports them."""
+	return {view.name for view in get_views(doctype) if view.is_default}
+
+
+class TestDefaultView(IntegrationTestCase):
+	""" "Set As Default" is the caller's own choice: it never changes what another user opens."""
+
+	def setUp(self):
+		make_user(AGENT, "Sales User")
+		make_user(OTHER_AGENT, "Sales User")
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.team_view = make_view("Team leads", public=1)
+		self.own_view = make_view("Own leads", user=AGENT)
+		self.other_view = make_view("Other leads", user=OTHER_AGENT)
+		self.site_default = make_view("List", is_standard=1)
+		frappe.set_user(AGENT)
+
+	def tearDown(self):
+		frappe.db.rollback()
+		clear_defaults_cache()
+
+	def test_public_view_is_default_for_the_caller_only(self):
+		set_as_default(name=self.team_view.name)
+
+		self.assertEqual(default_view_names(), {self.team_view.name})
+		self.assertEqual(frappe.db.get_value("CRM View Settings", self.team_view.name, "is_default"), 0)
+		frappe.set_user(OTHER_AGENT)
+		self.assertEqual(default_view_names(), set())
+
+	def test_two_users_keep_their_own_defaults(self):
+		set_as_default(name=self.team_view.name)
+		frappe.set_user(OTHER_AGENT)
+		set_as_default(name=self.other_view.name)
+
+		self.assertEqual(default_view_names(), {self.other_view.name})
+		frappe.set_user(AGENT)
+		self.assertEqual(default_view_names(), {self.team_view.name})
+
+	def test_view_the_caller_cannot_see_is_refused(self):
+		for view in (self.other_view, self.site_default):
+			with self.assertRaises(frappe.PermissionError):
+				set_as_default(name=view.name)
+		self.assertIsNone(frappe.defaults.get_user_default(get_default_view_key("CRM Lead")))
+
+	def test_name_or_doctype_is_required(self):
+		with self.assertRaises(frappe.ValidationError):
+			set_as_default()
+
+	def test_deleted_view_stops_being_default(self):
+		set_as_default(name=self.own_view.name)
+		frappe.delete_doc("CRM View Settings", self.own_view.name)
+
+		self.assertIsNone(frappe.defaults.get_user_default(get_default_view_key("CRM Lead")))
+
+	def test_new_default_replaces_the_old_one_of_the_same_doctype(self):
+		deals = make_view("Own deals", dt="CRM Deal", user=AGENT)
+		set_as_default(name=deals.name)
+		set_as_default(name=self.team_view.name)
+		set_as_default(name=self.own_view.name)
+
+		self.assertEqual(default_view_names(), {self.own_view.name})
+		self.assertEqual(default_view_names("CRM Deal"), {deals.name})
+
+	def test_standard_view_is_made_and_stays_default_on_save(self):
+		set_as_default(type="kanban", doctype="CRM Lead")
+		kanban = create_or_update_standard_view({"type": "kanban", "doctype": "CRM Lead"})
+		create_or_update_standard_view({"type": "list", "doctype": "CRM Lead"})
+
+		self.assertEqual(default_view_names(), {kanban.name})
+
+	def test_standard_view_keeps_filters_when_set_as_default(self):
+		saved = create_or_update_standard_view(
+			{"type": "list", "doctype": "CRM Lead", "filters": {"status": "New"}}
+		)
+		set_as_default(type="list", doctype="CRM Lead")
+
+		self.assertEqual(
+			json.loads(frappe.db.get_value("CRM View Settings", saved.name, "filters")), {"status": "New"}
+		)
+		self.assertEqual(default_view_names(), {saved.name})
+
+
+class TestMoveDefaultViewsPatch(IntegrationTestCase):
+	"""The patch moves today's `is_default` flags to frappe.defaults so no user's opening view changes."""
+
+	def setUp(self):
+		make_user(AGENT, "Sales User")
+		make_user(OTHER_AGENT, "Sales User")
+		make_user(MANAGER, "Sales Manager")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def tearDown(self):
+		frappe.db.rollback()
+		clear_defaults_cache()
+
+	def flag(self, view):
+		frappe.db.set_value("CRM View Settings", view.name, "is_default", 1)
+		return view
+
+	def run_patch(self):
+		from crm.patches.v1_0.move_default_views_to_user_defaults import execute
+
+		execute()
+
+	def test_moves_flags_and_clears_rows(self):
+		own = self.flag(make_view("Own leads", user=AGENT))
+		team = self.flag(make_view("Team leads", public=1))
+
+		self.run_patch()
+
+		self.assertFalse(frappe.db.exists("CRM View Settings", {"is_default": 1}))
+		frappe.set_user(AGENT)
+		self.assertEqual(default_view_names(), {own.name})
+		for user in (OTHER_AGENT, MANAGER):
+			frappe.set_user(user)
+			self.assertEqual(default_view_names(), {team.name})
+
+	def test_newest_flag_wins_and_unowned_rows_are_dropped(self):
+		older = self.flag(make_view("Older leads", user=AGENT))
+		newer = self.flag(make_view("Newer leads", user=AGENT))
+		frappe.db.set_value("CRM View Settings", older.name, "modified", "2020-01-01", update_modified=False)
+		self.flag(make_view("No one's leads"))
+		gone = self.flag(make_view("Gone user's leads"))
+		frappe.db.set_value("CRM View Settings", gone.name, "user", "gone.user@example.com")
+
+		self.run_patch()
+
+		frappe.set_user(AGENT)
+		self.assertEqual(default_view_names(), {newer.name})
+		frappe.set_user(OTHER_AGENT)
+		self.assertEqual(default_view_names(), set())
+		self.assertFalse(frappe.db.exists("DefaultValue", {"parent": "gone.user@example.com"}))
+
+	def test_deleted_global_default_falls_back(self):
+		team = self.flag(make_view("Team leads", public=1))
+		self.run_patch()
+		frappe.delete_doc("CRM View Settings", team.name, ignore_permissions=True)
+
+		frappe.set_user(OTHER_AGENT)
+		self.assertEqual(default_view_names(), set())
+		self.assertIsNone(frappe.defaults.get_user_default(get_default_view_key("CRM Lead")))
+
+	def test_own_standard_view_stays_default(self):
+		frappe.set_user(AGENT)
+		kanban = self.flag(create_or_update_standard_view({"type": "kanban", "doctype": "CRM Deal"}))
+
+		self.run_patch()
+
+		self.assertEqual(default_view_names("CRM Deal"), {kanban.name})
 
 
 class TestRestoreStandardViewFilters(IntegrationTestCase):
