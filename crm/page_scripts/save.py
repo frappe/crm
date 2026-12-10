@@ -41,6 +41,20 @@ def save_script(
 	return {**result, "saved": True, "name": saved}
 
 
+def get_name_problem(name: str | None, new_name: str | None) -> dict | None:
+	"""An error when `new_name` is blank or another script has it; `name` is the row it renames."""
+	if new_name is None:
+		return None
+	new_name = new_name.strip()
+	if not new_name:
+		message, code = _("A script needs a name."), "name_missing"
+	elif new_name != name and frappe.db.exists("CRM Form Script", new_name):
+		message, code = _("Another script is named '{0}'.").format(escape_html(new_name)), "name_taken"
+	else:
+		return None
+	return {"level": "error", "path": "name", "code": code, "message": message}
+
+
 def get_check(doctype: str, view: str, script: str, row: dict | None) -> ScriptCheck | None:
 	"""The check a save needs: none when the script is unchanged or an old-format row stays old-format."""
 	if row and script == (row.script or ""):

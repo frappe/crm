@@ -117,6 +117,9 @@
 
       <ApprovalCards
         v-if="askFlow.status === 'needs_you' && askFlow.approval"
+        :approval="askFlow.approval"
+        :answer="answerApproval"
+        :approveAll="approveAll"
         @ask-changes="askForChanges"
         @review="handOff"
       />
@@ -190,6 +193,7 @@ import ChatHistory from './ChatHistory.vue'
 import FlowAnswer from './FlowAnswer.vue'
 import {
   answerApproval,
+  approveAll,
   ask,
   askFlow,
   hideAskFlow,

@@ -9,7 +9,7 @@
         variant="solid"
         :label="__('Approve all')"
         :disabled="busy"
-        @click="act(approveAll)"
+        @click="act(props.approveAll)"
       />
     </div>
 
@@ -60,12 +60,12 @@
           variant="solid"
           :label="__('Approve')"
           :disabled="busy"
-          @click="act(() => answerApproval(item.call.id, 'Approve'))"
+          @click="act(() => answer(item.call.id, 'Approve'))"
         />
         <Button
           :label="__('Deny')"
           :disabled="busy"
-          @click="act(() => answerApproval(item.call.id, 'Deny'))"
+          @click="act(() => answer(item.call.id, 'Deny'))"
         />
         <Button
           variant="ghost"
@@ -93,14 +93,20 @@
 <script setup>
 import { Button, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
-import { answerApproval, approveAll, askFlow } from './askFlow'
 import { summarizeCall } from './approvalSummary'
 
+const props = defineProps({
+  // the waiting batch: { seq, calls, answers }
+  approval: { type: Object, required: true },
+  // (callId, answer) => Promise; answer is "Approve", "Deny" or what to change
+  answer: { type: Function, required: true },
+  approveAll: { type: Function, required: true },
+})
 const emit = defineEmits(['ask-changes', 'review'])
 
 const busy = ref(false)
 
-const approval = computed(() => askFlow.approval)
+const approval = computed(() => props.approval)
 const calls = computed(() =>
   approval.value.calls.map((call) => ({ call, summary: summarizeCall(call) })),
 )
