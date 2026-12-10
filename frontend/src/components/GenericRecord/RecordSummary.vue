@@ -48,7 +48,7 @@
             </div>
             <!-- a fetched image changes on the record it comes from -->
             <router-link
-              v-else-if="imageSourceRoute"
+              v-else-if="imageSourceRoute && !isImageLocked"
               :to="imageSourceRoute"
               class="absolute inset-0 grid place-items-center rounded-[10px] bg-black/50 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
               :aria-label="imageLockText"
@@ -114,6 +114,8 @@ const props = defineProps({
   /** The line under the title in place of what the record is, such as a record body's. */
   subtitle: { type: String, default: '' },
   isReadOnly: { type: Boolean, default: false },
+  /** The image shows only, with no upload, remove or link to its source, as while the page is arranged. */
+  isImageLocked: { type: Boolean, default: false },
   /** The quick actions, getPanelQuickActions's. */
   actions: { type: Array, required: true },
   /** The props a script's quick action component gets. */
@@ -126,13 +128,13 @@ const image = computed(() =>
   props.meta.image_field ? props.doc[props.meta.image_field] : null,
 )
 const canChangeImage = computed(() =>
-  getCanChangeImage(props.meta, props.isReadOnly),
+  getCanChangeImage(props.meta, props.isReadOnly || props.isImageLocked),
 )
 const imageSource = computed(() => getImageSource(props.meta, props.doc))
 // why the image takes no upload here, as desk v2 says it
 const imageLockText = computed(() => {
   const source = imageSource.value
-  if (!source || props.isReadOnly) return ''
+  if (!source || props.isReadOnly || props.isImageLocked) return ''
   return source.name
     ? __('This image comes from {0}, open it to change', [source.name])
     : __('This image is fetched from the record linked in {0}', [

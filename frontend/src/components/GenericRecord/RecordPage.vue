@@ -1323,7 +1323,8 @@ function saveFromPalette() {
 }
 
 function getPaletteImage() {
-  if (!getCanChangeImage(meta.value, Boolean(lockReason.value))) return null
+  const isLocked = Boolean(lockReason.value) || isCustomizing.value
+  if (!getCanChangeImage(meta.value, isLocked)) return null
   const fieldname = meta.value.image_field
   return {
     hasImage: Boolean(document.doc[fieldname]),
