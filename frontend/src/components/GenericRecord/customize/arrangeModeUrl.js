@@ -18,7 +18,8 @@ export function getModeQuery(query, isOn) {
  * mode writes the param when it opens and takes it out when it closes, with
  * `router.replace`, so neither adds a history entry. A URL that loses the
  * param while the mode is open (Back) calls `leave(onKeep)`; `onKeep` puts
- * the param back when the user keeps editing.
+ * the param back when the user keeps editing. `requestOpen()` writes the
+ * param, so the mode opens as a link would, once the page is ready.
  */
 export function useArrangeModeUrl({ isOpen, canOpen, isReady, open, leave }) {
   const route = useRoute()
@@ -43,4 +44,6 @@ export function useArrangeModeUrl({ isOpen, canOpen, isReady, open, leave }) {
   watch(isAsked, (asked) => {
     if (!asked && isOpen()) leave(() => setMode(true))
   })
+
+  return { requestOpen: () => setMode(true) }
 }

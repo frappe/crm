@@ -1021,7 +1021,7 @@ const customizeMenu = computed(() => {
       !isPhone.value && {
         label: __('Arrange page'),
         icon: 'lucide-panels-top-left',
-        onClick: customize.open,
+        onClick: customize.requestOpen,
       },
     isManager() && {
       label: __('Edit fields'),
@@ -1095,9 +1095,11 @@ const customize = useCustomizePage({
   document,
   label: getDoctypeNoun(doctype),
   canOpen: () => isAdmin() && !isPhone.value,
+  // the Connections card is dashed only once this record's connections are known
   isReady: () =>
     state.value === 'loaded' &&
     Boolean(sections.data) &&
+    connectionGroups.value !== null &&
     areTabsReady.value &&
     Boolean(users.data?.allUsers),
   getItems: () => {
