@@ -212,6 +212,7 @@ const endNote = computed(
 const draftNote = computed(
   () =>
     ({
+      same: __('Flow’s draft leaves the page as it is.'),
       not_layout: __(
         'Flow’s draft changes more than the layout, so the page did not change.',
       ),
