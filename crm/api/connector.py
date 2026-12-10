@@ -5,6 +5,8 @@ from frappe import _
 
 GATEWAY_URL = "https://mcp.bom.frappe.cloud"
 CLIENT_ID = "mcp-gateway"
+# The gateway keeps a sign in open for 30 minutes.
+PENDING_TTL = 1800
 
 
 @frappe.whitelist(methods=["GET"])
@@ -13,11 +15,36 @@ def return_to_connector(return_to: str):
 	if not is_gateway(return_to):
 		frappe.throw(_("This app cannot connect to your CRM."), frappe.PermissionError)
 
+	from crm.www.crm import will_see_guided_setup
+
 	site = frappe.local.request.host
+	location = f"{return_to}{'&' if '?' in return_to else '?'}{urlencode({'site': site})}"
+	if will_see_guided_setup():
+		# A new site finishes its guided setup first, which then sends the user on.
+		frappe.cache.set_value(pending_key(), location, expires_in_sec=PENDING_TTL)
+		location = "/crm/setup"
+	redirect(location)
+
+
+@frappe.whitelist(methods=["GET"])
+def continue_to_connector():
+	"""After the guided setup, back to the AI app the user signed in from, else to the CRM."""
+	location = frappe.cache.get_value(pending_key()) or "/crm"
+	frappe.cache.delete_value(pending_key())
+	redirect(location)
+
+
+def has_pending_return() -> bool:
+	return bool(frappe.cache.get_value(pending_key()))
+
+
+def pending_key() -> str:
+	return f"crm_connector_return:{frappe.session.user}"
+
+
+def redirect(location: str):
 	frappe.local.response["type"] = "redirect"
-	frappe.local.response["location"] = (
-		f"{return_to}{'&' if '?' in return_to else '?'}{urlencode({'site': site})}"
-	)
+	frappe.local.response["location"] = location
 
 
 def gateway_url() -> str:
