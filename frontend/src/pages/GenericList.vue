@@ -129,7 +129,7 @@
         v-model:sort="view.sort.value"
         :doctype="doctype"
         :list="view.listModel"
-        :columns="view.settings.columns || []"
+        :columns="listColumns"
         :rows="viewType === 'group_by' ? [] : records"
         :groups="groups"
         :loading="view.loading.value || (!isLoaded && !view.error.value)"
@@ -271,6 +271,7 @@ import {
 } from '@/utils/doctypeRoutes'
 import {
   getAllowedViews,
+  getColumnsWithDefaultWidths,
   getEmptyState,
   getGroupedRows,
   getViewSplitFields,
@@ -380,6 +381,12 @@ usePageMeta(() => ({
 const response = computed(() => view.data.value || {})
 const records = computed(() => response.value.records || [])
 const permissions = computed(() => response.value.permissions || {})
+const listColumns = computed(() =>
+  getColumnsWithDefaultWidths(
+    view.settings.columns || [],
+    response.value.default_column_widths,
+  ),
+)
 const isLoaded = computed(() => !!view.data.value)
 // the view loads only after the meta, so a failed meta load shows here
 const metaError = computed(() => meta?.meta.error)

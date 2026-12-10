@@ -4,6 +4,7 @@ import frappe
 from frappe.model.document import get_controller
 from frappe.tests import IntegrationTestCase
 
+from crm.api.additional_activities import get_call_note_and_task_rows
 from crm.api.doc import get_data
 from crm.api.list_view import get_kanban_view, get_list_view
 from crm.fcrm.doctype.crm_call_log import crm_call_log
@@ -204,6 +205,33 @@ class TestCallLogListData(IntegrationTestCase):
 		# the note field and its link are one note; three tasks are capped at the limit
 		self.assertEqual((rows[linked.name]["_note_count"], rows[linked.name]["_task_count"]), (2, 2))
 		self.assertEqual((rows[bare.name]["_note_count"], rows[bare.name]["_task_count"]), (0, 0))
+
+	def test_timeline_call_rows_have_the_list_rows_summary_shape(self):
+		lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Timeline Lead", "lead_owner": "Administrator"}
+		).insert()
+		note = frappe.get_doc({"doctype": "FCRM Note", "title": "Call note"}).insert()
+		call = create_test_call_log(note=note.name, reference_doctype="CRM Lead", reference_docname=lead.name)
+		call.link_with_reference_doc("FCRM Note", note.name)
+		tasks = [
+			frappe.get_doc({"doctype": "CRM Task", "title": f"Call task {i}"}).insert() for i in range(2)
+		]
+		for task in tasks:
+			call.link_with_reference_doc("CRM Task", task.name)
+		call.save()
+
+		rows = get_call_note_and_task_rows(lead)
+
+		timeline_call = next(row["data"] for row in rows if row["type"] == "call")
+		list_call = get_list_view("CRM Call Log", filters={"name": call.name})["records"][0]
+		shape = ("_reference", "_note_count", "_task_count")
+		self.assertEqual([timeline_call[key] for key in shape], [list_call[key] for key in shape])
+		self.assertEqual((timeline_call["_note_count"], timeline_call["_task_count"]), (1, 2))
+		# the call's note and tasks still show as the lead's own rows
+		self.assertEqual(
+			{row["key"] for row in rows if row["type"] != "call"},
+			{f"note:{note.name}", *(f"task:{task.name}" for task in tasks)},
+		)
 
 	def test_list_view_gives_the_default_column_widths(self):
 		result = get_list_view("CRM Call Log", filters={"name": "none"})
