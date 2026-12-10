@@ -45,8 +45,6 @@ SITE_DEFAULT_COLUMNS = {
 		column("type", "Type", "Select"),
 		column("status", "Status", "Select"),
 		column("duration", "Duration", "Duration"),
-		column("from", "From (number)", "Data"),
-		column("to", "To (number)", "Data"),
 		column("creation", "Created On", "Datetime"),
 	],
 	"FCRM Note": [
