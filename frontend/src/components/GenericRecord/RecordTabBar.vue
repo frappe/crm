@@ -24,16 +24,7 @@
           </template>
         </TabTrigger>
       </TabList>
-      <div
-        v-if="hidden.start"
-        class="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-l from-transparent to-surface-base"
-        aria-hidden="true"
-      />
-      <div
-        v-if="hidden.end"
-        class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-r from-transparent to-surface-base"
-        aria-hidden="true"
-      />
+      <ScrollFades :hidden="hidden" />
     </div>
     <Button
       v-if="hidden.start || hidden.end"
@@ -47,6 +38,7 @@
 </template>
 
 <script setup>
+import ScrollFades from '@/components/GenericRecord/ScrollFades.vue'
 import { useScrollEnds } from '@/composables/scrollEnds'
 import { TabList, TabTrigger } from 'frappe-ui'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'

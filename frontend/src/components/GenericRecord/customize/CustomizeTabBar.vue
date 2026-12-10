@@ -2,6 +2,7 @@
 <template>
   <div class="flex shrink-0 items-center gap-1 border-b pr-5">
     <div class="relative min-w-0 flex-1">
+      <!-- each chip is its item's root: Draggable marks the root it drags -->
       <Draggable
         ref="row"
         :modelValue="list.placed"
@@ -15,52 +16,46 @@
         @scroll.passive="measure"
       >
         <template #item="{ element: tab }">
-          <Tooltip :text="tab.reason" :disabled="!list.isConditional(tab.name)">
-            <div
-              class="group relative flex h-7.5 shrink-0 cursor-pointer select-none items-center gap-1 rounded-lg pl-1.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
-              :class="getChipClass(tab)"
-              :data-tab="tab.name"
-              role="tab"
-              tabindex="0"
-              :aria-selected="tab.name === previewTab"
-              @click="emit('preview', tab.name)"
-              @keydown.enter.self="emit('preview', tab.name)"
-              @contextmenu.prevent="menuFor = tab.name"
+          <div
+            class="group relative flex h-7.5 shrink-0 cursor-pointer select-none items-center gap-1 rounded-lg pl-1.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+            :class="getChipClass(tab)"
+            :data-tab="tab.name"
+            role="tab"
+            tabindex="0"
+            :aria-selected="tab.name === previewTab"
+            @click="emit('preview', tab.name)"
+            @keydown.enter.self="emit('preview', tab.name)"
+            @contextmenu.prevent="menuFor = tab.name"
+          >
+            <span
+              v-if="!list.isOrderCode"
+              data-drag-handle
+              class="lucide-grip-vertical size-4 shrink-0 cursor-grab text-ink-gray-4 group-hover:text-ink-gray-7"
+              :aria-label="__('Drag {0}', [tab.label])"
+            />
+            <span
+              v-else-if="typeof tab.icon === 'string'"
+              class="size-4 shrink-0 text-ink-gray-6"
+              :class="tab.icon"
+              aria-hidden="true"
+            />
+            <Tooltip
+              :text="tab.reason"
+              :disabled="!list.isConditional(tab.name)"
             >
-              <span
-                v-if="!list.isOrderCode"
-                data-drag-handle
-                class="lucide-grip-vertical size-4 shrink-0 cursor-grab text-ink-gray-4 group-hover:text-ink-gray-7"
-                :aria-label="__('Drag {0}', [tab.label])"
-              />
-              <span
-                v-else-if="typeof tab.icon === 'string'"
-                class="size-4 shrink-0 text-ink-gray-6"
-                :class="tab.icon"
-                aria-hidden="true"
-              />
               <span class="whitespace-nowrap">{{ tab.label }}</span>
-              <ItemMenu
-                :list="list"
-                :item="tab"
-                buttonClass="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                :open="menuFor === tab.name"
-                @update:open="(open) => (menuFor = open ? tab.name : null)"
-              />
-            </div>
-          </Tooltip>
+            </Tooltip>
+            <ItemMenu
+              :list="list"
+              :item="tab"
+              buttonClass="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+              :open="menuFor === tab.name"
+              @update:open="(open) => (menuFor = open ? tab.name : null)"
+            />
+          </div>
         </template>
       </Draggable>
-      <div
-        v-if="hidden.start"
-        class="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-l from-transparent to-surface-base"
-        aria-hidden="true"
-      />
-      <div
-        v-if="hidden.end"
-        class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-r from-transparent to-surface-base"
-        aria-hidden="true"
-      />
+      <ScrollFades :hidden="hidden" />
     </div>
     <Button
       v-if="hidden.start || hidden.end"
@@ -79,6 +74,7 @@
 </template>
 
 <script setup>
+import ScrollFades from '@/components/GenericRecord/ScrollFades.vue'
 import HiddenItemsMenu from '@/components/GenericRecord/customize/HiddenItemsMenu.vue'
 import ItemMenu from '@/components/GenericRecord/customize/ItemMenu.vue'
 import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
