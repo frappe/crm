@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createApp, defineComponent, h } from 'vue'
 
-vi.mock('frappe-ui', () => ({ createResource: vi.fn() }))
+vi.mock('frappe-ui', () => ({
+  createResource: vi.fn((options) => ({ options })),
+}))
 
-import { getLinkTitle } from '@/data/linkTitles'
+import { createResource } from 'frappe-ui'
+import { getLinkTitle, shareLinkTitles, useLinkTitles } from '@/data/linkTitles'
 
 describe('getLinkTitle', () => {
   const titles = { 'CRM Lead::CRM-LEAD-2026-00112': 'Barry Miles' }
@@ -35,5 +39,53 @@ describe('getLinkTitle', () => {
     }
     expect(getLinkTitle(titles, field, { territory: 'USA' })).toBe('USA')
     expect(getLinkTitle(undefined, field, { territory: 'USA' })).toBe('USA')
+  })
+})
+
+describe('link titles a record page shares', () => {
+  // a page that shares a record's titles, with children that each ask for titles
+  function mountPage(asks) {
+    const used = []
+    const Child = defineComponent({
+      props: ['doctype', 'name'],
+      setup(props) {
+        used.push(useLinkTitles(props.doctype, props.name))
+        return () => null
+      },
+    })
+    const app = createApp({
+      setup() {
+        shareLinkTitles('FCRM Note', 'n1')
+        return () => asks.map(([doctype, name]) => h(Child, { doctype, name }))
+      },
+    })
+    app.mount(document.createElement('div'))
+    app.unmount()
+    return used
+  }
+
+  it('makes one request for the side panel and the Details form', () => {
+    createResource.mockClear()
+    const [panel, form] = mountPage([
+      ['FCRM Note', 'n1'],
+      ['FCRM Note', 'n1'],
+    ])
+    expect(createResource).toHaveBeenCalledTimes(1)
+    expect(form).toBe(panel)
+  })
+
+  it("asks again for another record's titles", () => {
+    createResource.mockClear()
+    mountPage([
+      ['FCRM Note', 'n1'],
+      ['CRM Deal', 'd1'],
+    ])
+    expect(createResource).toHaveBeenCalledTimes(2)
+  })
+
+  it('makes no request while nothing under the page asks', () => {
+    createResource.mockClear()
+    mountPage([])
+    expect(createResource).not.toHaveBeenCalled()
   })
 })

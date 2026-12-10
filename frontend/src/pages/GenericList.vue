@@ -89,6 +89,7 @@
         :view="view"
         :viewType="viewType"
         :fields="fields"
+        :meta="doctypeMeta"
         :permissions="permissions"
         :pageFilter="pageFilterChip"
         :switchOptions="switches.options.value"

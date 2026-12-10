@@ -1,4 +1,5 @@
 import GenericListView from '@/components/ListViews/GenericListView.vue'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 
 // the shared List as rows of links whose cells come from the `cell` slot
@@ -85,11 +86,12 @@ vi.mock('@/composables/useVisitedRecords', () => ({
 }))
 
 vi.mock('@/router', () => ({ default: {} }))
+const routerPush = vi.hoisted(() => vi.fn())
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal()),
   useRouter: () => ({
     resolve: () => ({ href: '/crm/todo/T-2' }),
-    push: vi.fn(),
+    push: routerPush,
   }),
 }))
 
@@ -211,7 +213,11 @@ describe('generic list table', () => {
     expect(events.selections.at(-1)).toEqual(['T-1'])
     expect(menus.at(-1).at).toEqual({ x: 40, y: 60 })
     expect(bulkCalls.at(-1)).toEqual(['T-2'])
-    expect(menus.at(-1).options[0].options[0].label).toBe('Open')
+    const open = menus.at(-1).options[0].options[0]
+    expect(open.label).toBe('Open')
+    // the route, not the href with the router's base, which would open /crm/crm/…
+    open.onClick()
+    expect(routerPush).toHaveBeenLastCalledWith(getDoctypeRoute('ToDo', 'T-2'))
     expect(rowEl('T-2').querySelector('[data-row-tint]')).not.toBeNull()
     // the bar leaves through its transition
     await new Promise((resolve) => setTimeout(resolve, 50))

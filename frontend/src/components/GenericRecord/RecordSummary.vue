@@ -96,7 +96,7 @@
 <script setup>
 import RecordQuickActions from '@/components/GenericRecord/RecordQuickActions.vue'
 import { validateIsImageFile } from '@/utils'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { getDoctypeNoun, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import {
   canChangeImage as getCanChangeImage,
   getImageSource,
@@ -110,7 +110,6 @@ const props = defineProps({
   title: { type: String, required: true },
   /** The line under the title in place of what the record is, such as a record body's. */
   subtitle: { type: String, default: '' },
-  name: { type: String, required: true },
   isReadOnly: { type: Boolean, default: false },
   /** The quick actions, getPanelQuickActions's. */
   actions: { type: Array, required: true },
@@ -148,14 +147,10 @@ const initials = computed(() =>
     .map((word) => word[0])
     .join(''),
 )
-// what the record is, and its name when the title is another field, unless
-// the page gives its own line
+// what the record is, such as "Note", unless the page gives its own line; the
+// record's ID stays in ⋯ (Copy record ID), not here
 const subtitleText = computed(
-  () =>
-    props.subtitle ||
-    (props.title === props.name
-      ? __(props.meta.name)
-      : `${__(props.meta.name)} · ${props.name}`),
+  () => props.subtitle || getDoctypeNoun(props.meta.name),
 )
 
 function setImage(file) {

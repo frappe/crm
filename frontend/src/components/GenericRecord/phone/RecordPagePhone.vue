@@ -13,7 +13,6 @@
         :doc="document.doc"
         :title="title"
         :subtitle="subtitle"
-        :name="name"
         :isReadOnly="Boolean(lockReason)"
         @setImage="(url) => emit('setImage', url)"
       />
