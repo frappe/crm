@@ -576,6 +576,45 @@ describe('bundled record scripts', () => {
     expect(bundled).toEqual([])
   })
 
+  it('let a site script hide, relabel and move the header and quick actions they add', async () => {
+    const { problemLog } = await import('@/pageScripts/problems')
+    const { getHeaderItems } = await import('@/data/scriptSettings')
+    const lead = await openRecord(
+      'CRM Lead',
+      'CRM Lead-app-actions',
+      [
+        `export default {
+          header: { convert: { label: 'Make deal' }, enrich: { hidden: true } },
+          quickActions: { website: { hidden: true } },
+          order: { quickActions: ['followUp'], header: ['convert'] },
+        }`,
+      ],
+      0,
+    )
+    const leadHeader = getHeaderItems(lead.document)
+    const convert = leadHeader.find((item) => item.name === 'convert')
+    // the label merges over record.js's Convert, which keeps its run
+    expect(convert).toMatchObject({ label: 'Make deal', primary: true })
+    expect(convert.onClick).toBeTypeOf('function')
+    expect(leadHeader.map((item) => item.name)).toEqual(['convert'])
+    const website = lead.document.quickActions.find((a) => a.key === 'website')
+    expect(website.condition).toBe(false)
+    expect(lead.document.quickActions[0].key).toBe('followUp')
+    expect(problemLog.list('CRM Lead-Form-0')).toEqual([])
+    const plain = await openRecord('CRM Deal', 'CRM Deal-no-script')
+    expect(getHeaderItems(plain.document).map((item) => item.name)).toEqual([
+      'enrich',
+    ])
+    const deal = await openRecord(
+      'CRM Deal',
+      'CRM Deal-app-actions',
+      [`export default { header: { enrich: { hidden: true } } }`],
+      0,
+    )
+    expect(getHeaderItems(deal.document).map((item) => item.name)).toEqual([])
+    expect(problemLog.list('CRM Deal-Form-0')).toEqual([])
+  })
+
   it('report no page script problem for any bundled record file', async () => {
     const { problemLog } = await import('@/pageScripts/problems')
     const doctypes = ['CRM Lead', 'CRM Deal', 'Contact', 'CRM Organization']

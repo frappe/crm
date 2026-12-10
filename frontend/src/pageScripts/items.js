@@ -13,7 +13,9 @@ export const ownItems = new WeakSet()
  * `order` for header and quick actions and `fields` for the field property
  * overrides. The properties only CRM's own files set pass through as set. A
  * hidden quick action is kept as `condition: false`, so the page drops it and
- * the Arrange page still lists it.
+ * the Arrange page still lists it. A hidden header action is kept as
+ * `condition: false` too, so it hides an earlier script's action of its name;
+ * the merge leaves it out.
  */
 export function toStores(description, { schema, page, report, doctype }) {
   const action = (item, path) =>
@@ -24,9 +26,9 @@ export function toStores(description, { schema, page, report, doctype }) {
   const builtinKey = (key, name) =>
     builtins(key).includes(name) && schema.getBuiltinKey(key, name)
   return {
-    actions: (description.header || [])
-      .filter(isShown)
-      .map((item) => own(toHeaderItem(item, action))),
+    actions: (description.header || []).map((item) =>
+      own(toHeaderItem(item, action)),
+    ),
     quickActions: (description.quickActions || []).map((item) =>
       own(toQuickAction(item, action, builtinKey('quickActions', item.name))),
     ),
@@ -76,14 +78,18 @@ function pick(item, names) {
   )
 }
 
+// an item with no run or items patches an earlier script's action of its name
+// (record.js's Convert), so it sets only what it has
 export function toHeaderItem(item, action) {
-  const base = {
+  const base = withoutEmpty({
     name: item.name,
     label: item.label,
     icon: item.icon,
-    disabled: Boolean(item.disabled),
+    disabled: item.disabled === undefined ? undefined : Boolean(item.disabled),
+    condition: item.hidden === undefined ? undefined : isShown(item),
     ...pick(item, APP_PROPERTIES.header),
-  }
+  })
+  if (!item.items?.length && !item.run) return base
   if (!item.items?.length)
     return { ...base, onClick: action(item, `header.${item.name}.run`) }
   const items = item.items.filter(isShown).map((sub) => ({

@@ -81,6 +81,10 @@ vi.mock('@/components/EnrichFromWebsite.vue', () => ({
 
 const { default: lead } = await import('@/doctypes/crm_lead/record.js')
 
+// the header actions the page shows: a hidden one stays in the layer as
+// `condition: false`, which the merge leaves out
+const shown = (actions) => actions.filter((a) => a.condition !== false)
+
 function open(doc = {}, { isPhone = false, call } = {}) {
   return runRecordScript(lead, {
     doctype: 'CRM Lead',
@@ -217,12 +221,11 @@ describe('CRM Lead record script', () => {
 
   it('on a phone: no Enrich, Convert in a sheet, and SLA before the next step', async () => {
     const { stores } = open({}, { isPhone: true })
-    expect(stores.value.actions).toMatchObject([
-      { primary: true, label: 'Convert' },
-    ])
+    const actions = shown(stores.value.actions)
+    expect(actions).toMatchObject([{ primary: true, label: 'Convert' }])
     expect(stores.value.panelSectionOrder).toEqual(['sla', 'next_step'])
 
-    await stores.value.actions[0].onClick()
+    await actions[0].onClick()
     expect(showComponentDialog).toHaveBeenLastCalledWith(
       { name: 'Modals/ConvertToDealSheet.vue' },
       { lead: expect.objectContaining({ name: 'LEAD-1' }) },
@@ -331,7 +334,7 @@ describe('CRM Lead record script', () => {
     const { actions, quickActions, tabs, panelSections } = open({
       name: undefined,
     }).stores.value
-    expect(actions).toEqual([])
+    expect(shown(actions)).toEqual([])
     expect(shownKeys(quickActions)).toEqual([])
     expect(tabs.every((tab) => tab.condition() === false)).toBe(true)
     expect(panelSections.every((section) => !section.condition)).toBe(true)

@@ -453,7 +453,7 @@ class TestMethodArguments(IntegrationTestCase):
 class TestSummary(IntegrationTestCase):
 	def test_reference_example(self):
 		script = """export default {
-  header: { create_quotation: { label: 'Create quotation', hidden: (page) => page.doc.status !== 'Won', run: 'frappe.client.get' } },
+  header: { request_quote: { label: 'Create quotation', hidden: (page) => page.doc.status !== 'Won', run: 'frappe.client.get' } },
   tabs: { emails: { hidden: (page) => page.doc.status === 'Lost' } },
   fields: { lost_reason: { reqd: (page) => page.doc.status === 'Lost' }, probability: { onChange() {} } },
   beforeSave(page) {},

@@ -31,6 +31,8 @@ const VIEW_STORES = {
     values: ['title', 'subtitle', 'body', 'bodyLines', 'footer'],
   },
 }
+// item lists whose merged items with `condition: false` the page never shows
+const HIDDEN_DROPPED = ['actions']
 // name lists where a later layer's names come first
 const ORDER_STORES = ['tabOrder', 'panelSectionOrder', 'quickActionOrder']
 const mergers = new WeakMap()
@@ -105,6 +107,8 @@ class StoreMerger {
         store,
       ),
     ]
+    if (HIDDEN_DROPPED.includes(store))
+      next = next.filter((item) => item?.condition !== false)
     // a later layer's order wins: the site's scripts over the app's record.js
     const order = stores.toReversed().flatMap((s) => s.order?.[store] || [])
     if (order.length) next = moveToFront(next, order, store)

@@ -252,15 +252,17 @@ function withClearedErrors(definition, host) {
   }
 }
 
-// names the site gives a key: the fields, the tabs, panel sections and quick
-// actions any script adds (record.js's, which a site script may hide or order), and the
-// Side Panel sections when a script names a section none of these list
+// names the site gives a key: the fields, the tabs, panel sections, quick
+// actions and header actions any script adds (record.js's, which a site script
+// may hide or order), and the Side Panel sections when a script names a
+// section none of these list
 async function getKnownNames(schema, doctype, fields, definitions, report) {
   const knownNames = fields ? { fields: fields.names } : {}
   const added = {
     tabs: getAddedNames(schema, definitions, 'tabs'),
     panelSections: getAddedNames(schema, definitions, 'panelSections'),
     quickActions: getAddedNames(schema, definitions, 'quickActions'),
+    header: getAddedNames(schema, definitions, 'header'),
   }
   knownNames.added = added
   if (!namesUnlistedSection(schema, definitions, added.panelSections))
