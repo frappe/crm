@@ -73,7 +73,7 @@
           </SidebarItem>
 
           <SidebarItem
-            v-if="showFlow"
+            v-if="showFlow && !showChats"
             class="shrink-0"
             :label="__('Flow')"
             @click="onFlowClick"
@@ -193,6 +193,8 @@ import {
   isNewTabClick,
 } from '@/utils/navigation'
 import { getDoctypeFromSlug } from '@/utils/doctypeRoutes'
+import { chatKey, chatRows, hasChatPage } from '@/utils/chat'
+import { loadRecentChats, recentChats } from '@/components/FlowChat/askFlow'
 import { sidebarItems } from '@/stores/sidebar'
 import CustomizeSidebarDialog from '@/components/CustomizeSidebar/CustomizeSidebarDialog.vue'
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
@@ -244,9 +246,26 @@ const { y: viewsScrollTop } = useScroll(
 )
 const viewsScrolled = computed(() => viewsScrollTop.value > 0)
 
-const allViews = computed(() =>
-  getSidebarSections(sidebarItems.value, views, { mobile: props.mobile }),
-)
+// With the Chat page, its chats replace the row that opens Flow's panel.
+const showChats = hasChatPage(props.mobile)
+if (showChats) loadRecentChats()
+
+const allViews = computed(() => {
+  const sections = getSidebarSections(sidebarItems.value, views, {
+    mobile: props.mobile,
+  })
+  if (!showChats) return sections
+  return [
+    ...sections,
+    {
+      key: 'chats',
+      name: __('Chats'),
+      opened: true,
+      collapsible: true,
+      views: chatRows(recentChats.value),
+    },
+  ]
+})
 const mainLinks = computed(
   () => allViews.value.find((section) => section.key === 'main')?.views || [],
 )
@@ -257,6 +276,7 @@ const sections = computed(() =>
 // A saved view's key is its name; a built-in page's its route name, and a
 // DocType row's the key `getSidebarLayout` gives it.
 function currentRouteKey() {
+  if (route.name === 'Chat') return chatKey(route.params.session)
   if (route.query.view) return route.query.view
   const doctype =
     route.name === 'Generic List' && getDoctypeFromSlug(route.params.slug)
@@ -280,7 +300,7 @@ function selectItem(event, key) {
 }
 
 watch(
-  () => [route.name, route.params.slug, route.query.view],
+  () => [route.name, route.params.slug, route.params.session, route.query.view],
   () => (activeItem.value = currentRouteKey()),
 )
 
