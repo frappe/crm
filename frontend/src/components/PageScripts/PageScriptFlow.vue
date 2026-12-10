@@ -113,6 +113,7 @@ import AnswerActions from '@/components/FlowChat/AnswerActions.vue'
 import ApprovalCards from '@/components/FlowChat/ApprovalCards.vue'
 import FlowAnswer from '@/components/FlowChat/FlowAnswer.vue'
 import { toolLabel } from '@/components/FlowChat/flowEvents'
+import { getShownSteps } from '@/components/PageScripts/flowDraft'
 import { Button, LoadingIndicator, toast } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
 
@@ -166,19 +167,7 @@ const endNote = computed(
     })[props.status] || '',
 )
 
-// the script steps that worked, then what Flow does now; its searches and retries stay out
-const SCRIPT_STEPS = ['get_script_context', 'check_script']
-const shownSteps = computed(() => {
-  // each script step once, as its latest call: Flow may read the context twice
-  const shown = new Map()
-  for (const step of props.steps)
-    if (step.done && !step.failed && SCRIPT_STEPS.includes(step.method))
-      shown.set(step.method, step)
-  const current = props.steps.at(-1)
-  const now = current && !current.done ? current : { id: 'working' }
-  shown.delete(now.method)
-  return [...shown.values(), now]
-})
+const shownSteps = computed(() => getShownSteps(props.steps))
 
 function getStepLabel(step) {
   if (!step.tool) return __('Working…')

@@ -123,7 +123,11 @@
 </template>
 
 <script setup>
-import { canAskFlow } from '@/components/FlowChat/askFlow'
+import {
+  answerApproval,
+  askFlow as paletteChat,
+  canAskFlow,
+} from '@/components/FlowChat/askFlow'
 import PageScriptDiff from '@/components/PageScripts/PageScriptDiff.vue'
 import PageScriptFlow from '@/components/PageScripts/PageScriptFlow.vue'
 import {
@@ -136,11 +140,17 @@ import {
   getProblemNote,
   getSaveStatus,
 } from '@/components/PageScripts/pageScripts'
+import {
+  getApprovalAnswer,
+  getProposed,
+  isEdited,
+  isWaitingOn,
+} from '@/components/PageScripts/paletteSave'
 import { isPageScriptSource } from '@/pageScripts'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { EditorView } from '@codemirror/view'
 import { useDebounceFn } from '@vueuse/core'
-import { Alert, Button, Switch, TextInput, call } from 'frappe-ui'
+import { Alert, Button, Switch, TextInput, call, toast } from 'frappe-ui'
 import {
   CodeEditor,
   CodeEditorContent,
@@ -159,6 +169,8 @@ const props = defineProps({
   builtIn: { type: Boolean, default: false },
   // opened from "Write with Flow": the request field takes the focus
   askFlowFirst: { type: Boolean, default: false },
+  // a save Flow waits on in the palette, { callId, save }: it shows as Flow's draft
+  paletteSave: { type: Object, default: null },
 })
 const emit = defineEmits(['saved', 'duplicate', 'back'])
 
@@ -190,7 +202,11 @@ const isDirty = computed(
 // asks for waits on the palette's approval card, then the editor takes what it saved.
 const flow = useFlowDraft(props.doctype)
 const flowOn = computed(() => canAskFlow.value && !readOnly)
-const flowWorking = computed(() => flow.status.value === 'working')
+// the palette's call whose save Flow runs after Keep draft approved it
+const flowSaving = ref(null)
+const flowWorking = computed(
+  () => flow.status.value === 'working' || Boolean(flowSaving.value),
+)
 const draft = shallowRef(null)
 const draftHasErrors = computed(() =>
   Boolean(draft.value?.problems.some((problem) => problem.level === 'error')),
@@ -215,10 +231,80 @@ watch(flow.status, (status) => {
 })
 
 function discardDraft() {
-  const { name: draftName, previousName } = draft.value || {}
+  const { approval } = draft.value || {}
+  dropDraft()
+  if (approval) answerPalette(approval.callId, getApprovalAnswer('discard'))
+}
+
+// the Name field and the switch go back to the script's own, unless the user changed them
+function dropDraft() {
+  const {
+    name: draftName,
+    previousName,
+    previousEnabled,
+    approval,
+  } = draft.value || {}
   // a name typed over the draft's stays
   if (draftName && name.value === draftName) name.value = previousName
+  if (approval && enabled.value === approval.proposed.enabled)
+    enabled.value = previousEnabled
   draft.value = null
+}
+
+// Flow's save from the palette, as a draft: Keep draft and Discard answer its approval
+function showPaletteDraft({ callId, save }) {
+  if (!isWaitingOn(callId)) return
+  const script = save.script ?? source.value
+  const proposed = getProposed(save, {
+    name: name.value.trim(),
+    enabled: enabled.value,
+  })
+  draft.value = {
+    script,
+    name: proposed.name !== name.value.trim() ? proposed.name : null,
+    previousName: name.value,
+    previousEnabled: enabled.value,
+    problems: [],
+    summary: '',
+    checking: true,
+    diff: getLineDiff(source.value, script),
+    approval: { callId, proposed, save },
+  }
+  name.value = proposed.name
+  enabled.value = proposed.enabled
+  checkPaletteDraft(draft.value)
+}
+if (props.paletteSave) showPaletteDraft(props.paletteSave)
+
+async function checkPaletteDraft(shown) {
+  const { save } = shown.approval
+  const result = await call('crm.api.scripts.check_script', {
+    doctype: props.doctype,
+    view: 'Form',
+    script: shown.script,
+    name: save.name || null,
+    new_name: save.new_name || null,
+  }).catch((error) => ({ problems: [toProblem(error)], summary: '' }))
+  if (draft.value !== shown) return
+  draft.value = { ...shown, ...result, checking: false }
+}
+
+// answered elsewhere, such as Flow's panel: the draft has nothing left to answer
+watch(
+  () => draft.value?.approval && isWaitingOn(draft.value.approval.callId),
+  (waiting) => waiting === false && dropDraft(),
+)
+
+async function answerPalette(callId, answer) {
+  try {
+    await answerApproval(callId, answer)
+    return true
+  } catch (error) {
+    toast.error(
+      error?.messages?.[0] || __('Could not send your answer to Flow'),
+    )
+    return false
+  }
 }
 
 function takeFlowSave({ rowName, script, enabled: isEnabled }) {
@@ -244,24 +330,74 @@ function askFlow(request) {
   })
 }
 
-function keepDraft() {
+async function keepDraft() {
   const view = editor.value?.editor
   if (!view || !draft.value) return
+  const { approval, script } = draft.value
   view.dispatch({
-    changes: { from: 0, to: view.state.doc.length, insert: draft.value.script },
+    changes: { from: 0, to: view.state.doc.length, insert: script },
     userEvent: 'input.flow',
   })
   draft.value = null
   view.focus()
+  if (approval) return keepPaletteDraft(approval)
   saveNow()
 }
+
+// As Flow wrote it, Flow saves it once approved; with the user's changes the editor saves
+// it, and Flow is told so in place of its save.
+async function keepPaletteDraft({ callId, proposed }) {
+  const edited = isEdited(proposed, {
+    name: name.value,
+    enabled: enabled.value,
+  })
+  if (edited) {
+    await answerPalette(callId, getApprovalAnswer('keep', true))
+    return saveNow()
+  }
+  flowSaving.value = callId
+  if (!(await answerPalette(callId, getApprovalAnswer('keep')))) {
+    // the approval still waits in the palette; the kept script saves here as any edit
+    flowSaving.value = null
+  }
+}
+
+watch(
+  () => paletteChat.savedPageScript,
+  (savedScript) => {
+    if (!flowSaving.value || savedScript?.callId !== flowSaving.value) return
+    flowSaving.value = null
+    takeFlowSave({
+      rowName: savedScript.rowName,
+      script: source.value,
+      enabled: enabled.value,
+    })
+  },
+)
+// a run that ended without the save (the check failed, a gate refused it) leaves the
+// kept script in the editor, where it saves as any edit once it can
+watch(
+  () => paletteChat.status,
+  (status) => {
+    if (flowSaving.value && status !== 'working') flowSaving.value = null
+  },
+)
 
 defineExpose({
   // the dialog saves what it can before it leaves, then asks about the rest
   saveNow: () => saveNow(),
-  isDirty: computed(
-    () => isDirty.value || Boolean(draft.value) || flowWorking.value,
-  ),
+  isDirty: computed(() => {
+    // Flow saves it, open or not
+    if (flowSaving.value) return false
+    // the draft still waits in the palette; only the user's own changes are lost
+    const approval = draft.value?.approval
+    if (approval)
+      return isEdited(approval.proposed, {
+        name: name.value,
+        enabled: enabled.value,
+      })
+    return isDirty.value || Boolean(draft.value) || flowWorking.value
+  }),
 })
 
 const language = shallowRef([])
@@ -341,6 +477,7 @@ const scriptNote = computed(() => {
 })
 const status = computed(() => {
   if (draft.value) {
+    if (draft.value.checking) return { text: __('Checking…') }
     if (draftHasErrors.value)
       return { text: getProblemNote(draft.value.problems), error: true }
     return { text: [__('No problems.'), draft.value.summary].join(' ').trim() }
@@ -358,6 +495,7 @@ const status = computed(() => {
 })
 const footerNote = computed(() => {
   if (draft.value) return __('Nothing changes until you keep the draft')
+  if (flowSaving.value) return __('Approved: Flow saves the script')
   if (flowWorking.value) return __('Flow has not changed your script')
   if (readOnly)
     return isStandard ? __('Comes with CRM: duplicate it to change it.') : ''

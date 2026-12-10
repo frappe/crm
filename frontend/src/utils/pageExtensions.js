@@ -14,12 +14,12 @@ export function rawComponent(component) {
 }
 
 /**
- * Move the tabs or panel sections named in `order` (an item's value or name,
- * any case) to the front, in that order; the rest keep theirs. Unknown names
+ * Move the tabs, panel sections or quick actions named in `order` (an item's
+ * value, name or key, any case) to the front, in that order; the rest keep theirs. Unknown names
  * are skipped. As desk v2's `order(names)`.
  */
 export function orderByName(items, order = []) {
-  const keyOf = (item) => [item.value, item.name].map(lower)
+  const keyOf = (item) => [item.value, item.name, item.key].map(lower)
   const first = []
   for (const name of order) {
     const item = items.find((i) => keyOf(i).includes(lower(name)))
@@ -87,32 +87,46 @@ export function toLinkedListTab(tab, component, docname) {
  * `phone: 'glance'`: then it is a row under the record's card, drawn by its
  * `glance` component (with the same props; a button in it stops the click),
  * and a tap opens `component` in a sheet headed `title` (else `label`).
+ *
+ * An item's `collapsed` sets whether the section starts closed, over the
+ * layout's `opened`. `withHidden` keeps a section a script hides, with
+ * `isShown: false`, as the Arrange page lists them.
  */
 export function mergePanelSections(
   sections = [],
   panelSections = [],
-  { linkedListComponent = null, docname = '' } = {},
+  { linkedListComponent = null, docname = '', withHidden = false } = {},
 ) {
   let merged = [...sections]
+  const put = (section) => {
+    const index = merged.findIndex((s) => s.name === section.name)
+    if (index === -1) merged.push(section)
+    else merged[index] = section
+  }
   for (const item of panelSections) {
     if (!item?.name) {
       console.warn('CRM Script: a panel section needs a name')
       continue
     }
+    const section = toPanelSection(item, linkedListComponent, docname)
     if (!isPanelSectionOn([item], item.name)) {
-      merged = merged.filter((s) => s.name !== item.name)
+      const base = section || merged.find((s) => s.name === item.name)
+      if (withHidden && base) put({ ...base, isShown: false })
+      else merged = merged.filter((s) => s.name !== item.name)
       continue
     }
-    const section = toPanelSection(item, linkedListComponent, docname)
+    const base = merged.find((s) => s.name === item.name)
+    if (!section && base && item.collapsed != null) {
+      put({ ...base, opened: !item.collapsed })
+      continue
+    }
     if (!section) {
       console.warn(
         'CRM Script: a panel section needs a component or a linkedList',
       )
       continue
     }
-    const index = merged.findIndex((s) => s.name === item.name)
-    if (index === -1) merged.push(section)
-    else merged[index] = section
+    put(section)
   }
   return merged
 }
@@ -177,6 +191,7 @@ function toPanelSection(item, linkedListComponent, docname) {
   const component = item.component || (item.linkedList && linkedListComponent)
   if (!component) return null
   const section = { opened: true, ...item, component: rawComponent(component) }
+  if (item.collapsed != null) section.opened = !item.collapsed
   if (!item.component && item.linkedList) {
     const { doctype, fieldname, childDoctype, label } = item.linkedList
     section.props = {
@@ -197,27 +212,43 @@ function toPanelSection(item, linkedListComponent, docname) {
  * shortLabel, icon, condition, run }`) after Email, before Comment. An action shows while
  * its `condition` (a value, or a function) holds; one that throws is hidden.
  * An item with `patch` changes the built-in action of its key instead.
+ * `withHidden` keeps those that do not show too, each with `isShown`, as the
+ * Arrange page lists them.
  */
-export function addScriptQuickActions(actions, scriptActions = []) {
+export function addScriptQuickActions(
+  actions,
+  scriptActions = [],
+  { withHidden = false } = {},
+) {
   const all = (scriptActions || []).filter((action) => action?.key)
   const patches = all.filter((action) => action.patch)
-  const builtIn = actions
-    .map((action) => patchQuickAction(action, patches))
-    .filter(Boolean)
-  const shown = all.filter((action) => !action.patch && isConditionMet(action))
+  const builtIn = actions.map((action) => patchQuickAction(action, patches))
+  const added = all
+    .filter((action) => !action.patch)
+    .map((action) => ({ ...action, isShown: isConditionMet(action) }))
   const comment = builtIn.findIndex((action) => action.key === 'comment')
   const at = comment === -1 ? builtIn.length : comment
-  return [...builtIn.slice(0, at), ...shown, ...builtIn.slice(at)]
+  const merged = [...builtIn.slice(0, at), ...added, ...builtIn.slice(at)]
+  if (withHidden) return merged
+  return merged.filter((action) => action.isShown).map(withoutIsShown)
+}
+
+function withoutIsShown(action) {
+  const copy = { ...action }
+  delete copy.isShown
+  return copy
 }
 
 // a page script's `patch` item changes the built-in action of its key: hides
-// it, or sets its label or icon
+// or shows it, or sets its label or icon; a `defaultHidden` one, as Email,
+// shows only when a patch shows it
 function patchQuickAction(action, patches) {
   const patch = patches.find((item) => item.key === action.key)
-  if (!patch) return action
-  if (!isConditionMet(patch)) return null
+  const isShown =
+    patch?.condition == null ? !action.defaultHidden : isConditionMet(patch)
+  if (!patch) return { ...action, isShown }
   const { label = action.label, icon = action.icon } = patch
-  return { ...action, label, icon }
+  return { ...action, label, icon, isShown }
 }
 
 /** Run the script quick action of `key`; false when no script action has it. */

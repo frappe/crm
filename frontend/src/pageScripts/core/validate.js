@@ -14,10 +14,11 @@ const KIND_LABELS = {
  * or properties this page does not have. `knownNames` holds the names the site
  * knows for a key, such as `fields` from the doctype's meta; a key without an
  * entry is not checked for unknown items when its names are dynamic.
- * `addedNames` holds the items an earlier layer adds, such as the tabs and
- * panel sections of the doctype's record.js: a script patches one by name, and
- * every property it sets merges over the item's, also where the item takes the
- * place of a built-in of the same name.
+ * `knownNames.added` holds, by key, the items an earlier script adds, which a
+ * later one may change as it likes.
+ * `addedNames` holds the items an earlier layer adds, such as the tabs of the
+ * doctype's record.js: a script patches one by name, and every property it
+ * sets merges over the item's.
  * `isUnknown` marks a value the caller could not work out, as the server's
  * checker does for an expression it does not run: it passes every check.
  */
@@ -132,10 +133,12 @@ function validateItemName(context, path, kindName, name, item) {
   const key = path.split('.')[0]
   const isTopLevel = !path.includes('.')
   if (!isTopLevel) return
-  const added = addedNames[key] || []
-  if (added.includes(name)) return
+  // an item an earlier script adds (CRM's record.js) takes what a new one does
+  if (knownNames.added?.[key]?.includes(name)) return
   const builtin = [...schema.getBuiltinNames(key), ...(knownNames[key] || [])]
   if (builtin.includes(name)) return validatePatch(context, key, name, item)
+  const added = addedNames[key] || []
+  if (added.includes(name)) return
   if (kindName === 'column')
     return validateFieldnames(context, `${path}.${name}`, [name])
   if (kindName === 'field') {
@@ -153,7 +156,8 @@ function validateItemName(context, path, kindName, name, item) {
     .join(', or ')
   const message = `No ${KIND_LABELS[kindName]} named '${name}' on ${doctype}, and the item has no ${needs} to add one`
   problem(context, `${path}.${name}`, 'unknown_item', message, [
-    ...new Set([...builtin, ...added]),
+    ...builtin,
+    ...added,
   ])
 }
 

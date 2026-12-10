@@ -74,7 +74,14 @@ export default {
         page.doc.converted ? openConvertedDeal(page) : showConvertDialog(page),
     },
   },
-  quickActions: sales.quickActions,
+  // named one by one, so the server's checker knows them and a site script may
+  // hide or order them
+  quickActions: {
+    call: sales.quickActions.call,
+    website: sales.quickActions.website,
+    followUp: sales.quickActions.followUp,
+    scheduleEvent: sales.quickActions.scheduleEvent,
+  },
   tabs: { events: sales.eventsTab, whatsapp: getWhatsAppTab() },
   activityTabs: ACTIVITY_TABS,
   panelSections: { next_step: sales.nextStepSection },

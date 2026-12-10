@@ -1,0 +1,27 @@
+/* the dragged item keeps its place in the list, faded, and moves through it */
+.customize-drag-slot {
+  @apply opacity-40;
+}
+
+/* the image under the pointer is the item as the page draws it, on the
+   page's own ground */
+.customize-drag-item {
+  @apply cursor-grabbing bg-surface-base;
+  opacity: 1 !important;
+}
+
+/* a card lifts off the page */
+.customize-drag-item.customize-card {
+  @apply border-outline-gray-3 shadow-md;
+}
+
+/* while one drags, a disabled control lets the pointer's release through */
+.customize-dragging :disabled {
+  pointer-events: none;
+}
+
+/* the pointer grabs wherever it is until the drop */
+.customize-dragging,
+.customize-dragging * {
+  cursor: grabbing !important;
+}

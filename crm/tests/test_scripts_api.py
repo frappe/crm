@@ -18,9 +18,11 @@ SETUP_FORM = "function setupForm({ doc }) {\n  return { actions: [] }\n}"
 NON_ADMIN = "page-scripts-test-user@example.com"
 PAGES = ("CRM Deal", "CRM Lead", "CRM Organization")
 JSON_BODY = ("keys", "properties", "handlers", "page")
-# measured on the test site: Deal 3,487 (the generic page, with its products table and the tabs and
-# panel sections its record.js adds), Lead 3,262, Organization 3,098
-JSON_LIMIT = 3590
+# measured on the test site: Deal 3,574 (the generic page, with its products table, the tabs its
+# record.js adds, the quick actions Lead and Deal add and the labels of the Side Panel sections
+# whose names do not say them); Lead and Organization are smaller. The `when` of the side panel
+# sections (SLA and the record.js ones) adds 120 on Deal (3,538 to 3,658 on a bench site), 86 on Lead
+JSON_LIMIT = 3720
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
@@ -131,6 +133,25 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertIn("details", deal["keys"]["tabs"]["builtin"])
 		self.assertIn("connections", deal["keys"]["panelSections"]["builtin"])
 		self.assertIn("products", deal["keys"]["fields"]["tables"])
+
+	def test_every_tab_action_and_section_is_named_with_the_app_s_own(self):
+		keys = scripts.get_script_context("CRM Deal", "Form")["keys"]
+		# CRM's record.js adds these: a site script may hide or order them
+		for tab in ("events", "whatsapp", "quotations"):
+			self.assertIn(tab, keys["tabs"]["builtin"])
+		for action in ("call", "followUp", "scheduleEvent"):
+			self.assertIn(action, keys["quickActions"]["builtin"])
+		for section in ("sla", "next_step", "contacts_section"):
+			self.assertIn(section, keys["panelSections"]["builtin"])
+
+	def test_a_side_panel_section_whose_name_does_not_say_it_gets_its_label(self):
+		labels = {"section_jHhQ": "Budget", "next_step": "Next step", "organization_section": "Organization"}
+		with patch.object(SiteNames, "panel_section_labels", labels):
+			sections = scripts.get_script_context("CRM Deal", "Form")["keys"]["panelSections"]
+		self.assertIn("section_jHhQ", sections["builtin"])
+		self.assertEqual(
+			sections["labels"], {"section_jHhQ": "Budget", "organization_section": "Organization"}
+		)
 
 	def test_lists_the_tabs_crm_files_add_with_when_they_show(self):
 		lead = scripts.get_script_context("CRM Lead", "Form")["keys"]["tabs"]
@@ -425,7 +446,6 @@ class TestCheckAndSave(IntegrationTestCase):
 		self.assertEqual(
 			[(p["code"], p["path"]) for p in problems], [("unknown_item", "panelSections.next_step")]
 		)
-		self.assertIn("contacts", problems[0]["known"])
 
 	def test_save_refuses_errors(self):
 		clear_rows()
@@ -465,15 +485,21 @@ class TestCheckAndSave(IntegrationTestCase):
 				str(unchanged.modified),
 			)
 
-	def test_several_custom_rows_pick_enabled_then_oldest(self):
+	def test_several_custom_rows_pick_the_row_that_wins_on_the_page(self):
 		clear_rows()
-		insert_row("A disabled", GOOD, enabled=0)
+		insert_row("A disabled", GOOD, enabled=0, priority=9)
 		insert_row("B enabled", GOOD)
 		insert_row("C enabled", GOOD)
 		context = scripts.get_script_context("CRM Deal", "Form")
-		self.assertEqual(context["script"]["name"], "B enabled")
-		self.assertEqual({o["name"] for o in context["other_scripts"]}, {"A disabled", "C enabled"})
-		self.assertEqual(scripts.save_script("CRM Deal", "Form", GOOD)["name"], "B enabled")
+		self.assertEqual(context["script"]["name"], "C enabled")
+		self.assertEqual({o["name"] for o in context["other_scripts"]}, {"A disabled", "B enabled"})
+		self.assertEqual(scripts.save_script("CRM Deal", "Form", GOOD)["name"], "C enabled")
+
+	def test_a_higher_priority_beats_a_newer_row(self):
+		clear_rows()
+		insert_row("A high", GOOD, priority=1)
+		insert_row("B newer", GOOD)
+		self.assertEqual(scripts.get_script_context("CRM Deal", "Form")["script"]["name"], "A high")
 
 
 class TestScriptsDialog(IntegrationTestCase):

@@ -5552,10 +5552,11 @@ var KIND_LABELS = {
 * or properties this page does not have. `knownNames` holds the names the site
 * knows for a key, such as `fields` from the doctype's meta; a key without an
 * entry is not checked for unknown items when its names are dynamic.
-* `addedNames` holds the items an earlier layer adds, such as the tabs and
-* panel sections of the doctype's record.js: a script patches one by name, and
-* every property it sets merges over the item's, also where the item takes the
-* place of a built-in of the same name.
+* `knownNames.added` holds, by key, the items an earlier script adds, which a
+* later one may change as it likes.
+* `addedNames` holds the items an earlier layer adds, such as the tabs of the
+* doctype's record.js: a script patches one by name, and every property it
+* sets merges over the item's.
 * `isUnknown` marks a value the caller could not work out, as the server's
 * checker does for an expression it does not run: it passes every check.
 */
@@ -5630,10 +5631,11 @@ function validateItemName(context, path, kindName, name, item) {
 	const { schema, knownNames, addedNames, doctype } = context;
 	const key = path.split(".")[0];
 	if (!!path.includes(".")) return;
-	const added = addedNames[key] || [];
-	if (added.includes(name)) return;
+	if (knownNames.added?.[key]?.includes(name)) return;
 	const builtin = [...schema.getBuiltinNames(key), ...knownNames[key] || []];
 	if (builtin.includes(name)) return validatePatch(context, key, name, item);
+	const added = addedNames[key] || [];
+	if (added.includes(name)) return;
 	if (kindName === "column") return validateFieldnames(context, `${path}.${name}`, [name]);
 	if (kindName === "field") {
 		if (knownNames.fields && !isLayoutPatch(item)) {
@@ -5646,7 +5648,7 @@ function validateItemName(context, path, kindName, name, item) {
 	if (schema.canAdd(kindName, item)) return;
 	const needs = (schema.getKind(kindName).addsWith || []).map((set) => set.join(" and ")).join(", or ");
 	const message = `No ${KIND_LABELS[kindName]} named '${name}' on ${doctype}, and the item has no ${needs} to add one`;
-	problem(context, `${path}.${name}`, "unknown_item", message, [.../* @__PURE__ */ new Set([...builtin, ...added])]);
+	problem(context, `${path}.${name}`, "unknown_item", message, [...builtin, ...added]);
 }
 function validatePatch(context, key, name, item) {
 	const patchable = context.schema.getPatchable(key);
@@ -6049,11 +6051,9 @@ function getDoctypeViews(doctype) {
 function isDialogRecord(doctype) {
 	return getDoctypeViews(doctype).record === "dialog";
 }
-var APP_ITEM_KEYS = ["tabs", "panelSections"];
-/** The names of the tabs and panel sections `doctype`'s record.js adds, by key. */
-function getAppItemNames(doctype) {
-	const views = getDoctypeViews(doctype);
-	return Object.fromEntries(APP_ITEM_KEYS.map((key) => [key, Object.keys(views[key] || {})]));
+/** The tabs `doctype`'s record.js adds, each `{ when }`; {} without any. */
+function getAppTabs(doctype) {
+	return getDoctypeViews(doctype).tabs || {};
 }
 /**
 * What a views.json gets wrong, as checker problems: a view type CRM does not
@@ -6121,13 +6121,15 @@ var RESULT = "__pageScript__";
 * Reads one JSON request on stdin and writes the result on stdout. It parses
 * scripts and never runs them.
 * `{ mode: 'check', source, schema, doctype, view, page, knownNames, docFields, tables }`
-* gives `{ problems, definition, methods, appItems }`, where `appItems` holds
-* the names of the tabs and panel sections the doctype's record.js adds, by
-* key, which the script may patch as built-in ones. A List or Kanban request also
+* gives `{ problems, definition, methods, appTabs }`, where `appTabs` are the
+* tabs the doctype's record.js adds, which the script may patch as built-in
+* tabs. A List or Kanban request also
 * has `rowFields`, the fields every row loads, and `fetchSources`, the other
 * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
 * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
 * the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+* `{ mode: 'appItems', source }` gives the names of the tabs, panel sections and
+* quick actions a CRM record.js adds, by key, so a site script may hide or order them.
 * A Cards request also has `fieldTypes`, each row field's type.
 */
 async function main() {
@@ -6143,7 +6145,25 @@ function answer(request) {
 			problems: getViewsProblems(views)
 		};
 	}
+	if (request.mode === "appItems") return getAppItemNames(request.source);
 	return checkScript(request);
+}
+var APP_ITEM_KEYS = [
+	"tabs",
+	"panelSections",
+	"quickActions"
+];
+function getAppItemNames(source) {
+	const program = parse(source, {
+		ecmaVersion: "latest",
+		sourceType: "module",
+		locations: true
+	});
+	const exported = program.body.find((statement) => statement.type === "ExportDefaultDeclaration")?.declaration;
+	if (exported?.type !== "ObjectExpression") return {};
+	const value = new Definition(program).build(exported);
+	const names = APP_ITEM_KEYS.filter((key) => isPlainObject(value[key])).map((key) => [key, Object.keys(value[key])]);
+	return Object.fromEntries(names);
 }
 var FULL_PAGE_KEYS = ["panelSections", "tabs"];
 function checkDialogKeys(value, request, report) {
@@ -6205,7 +6225,7 @@ function checkScript(request) {
 		view: request.view,
 		page: request.page
 	});
-	const appItems = request.view === "Form" ? getAppItemNames(request.doctype) : {};
+	const appTabs = request.view === "Form" ? Object.keys(getAppTabs(request.doctype)) : [];
 	const definition = new Definition(program);
 	const value = definition.build(exported);
 	const reportAtPath = (problem) => report({
@@ -6215,7 +6235,7 @@ function checkScript(request) {
 	validateDefinition(value, schema, {
 		doctype: request.doctype,
 		knownNames: request.knownNames,
-		addedNames: appItems,
+		addedNames: { tabs: appTabs },
 		isUnknown: Definition.isUnknown,
 		report: reportAtPath
 	});
@@ -6229,7 +6249,7 @@ function checkScript(request) {
 		doctype: request.doctype,
 		docFields: request.docFields,
 		tables: request.tables,
-		tabs: getTabs(schema, value, appItems.tabs || []),
+		tabs: getTabs(schema, value, appTabs),
 		functionParams: getFunctionParams(value, schema, definition.functions),
 		valueFunctions: getValueFunctions(value, schema, definition.functions),
 		rowFields: getRowFields(request, value),
@@ -6241,7 +6261,7 @@ function checkScript(request) {
 		problems: unique(problems),
 		definition: toOutline(value),
 		methods,
-		appItems
+		appTabs
 	};
 }
 function getTabs(schema, value, appTabs) {

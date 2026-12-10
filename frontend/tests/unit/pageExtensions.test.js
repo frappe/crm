@@ -128,6 +128,14 @@ describe('orderByName for panel sections', () => {
   })
 })
 
+describe('orderByName for quick actions', () => {
+  it('moves the named actions to the front by key', () => {
+    const actions = [{ key: 'comment' }, { key: 'attach' }, { key: 'call' }]
+    const order = orderByName(actions, ['call', 'attach'])
+    expect(order.map((a) => a.key)).toEqual(['call', 'attach', 'comment'])
+  })
+})
+
 describe('mergePanelSections', () => {
   const sections = [
     { name: 'details', label: 'Details' },
@@ -140,6 +148,35 @@ describe('mergePanelSections', () => {
       { name: 'score', component: Panel, condition: () => false },
     ])
     expect(merged.map((s) => s.name)).toEqual(['details'])
+  })
+
+  it('keeps a hidden section, not shown, with withHidden', () => {
+    const merged = mergePanelSections(
+      sections,
+      [{ name: 'contact', condition: false }],
+      { withHidden: true },
+    )
+    expect(merged.map((s) => [s.name, s.isShown])).toEqual([
+      ['details', undefined],
+      ['contact', false],
+    ])
+  })
+
+  it("sets whether a section starts open from an item's collapsed", () => {
+    const merged = mergePanelSections(
+      [{ name: 'deal', label: 'Deal', opened: false }, ...sections],
+      [
+        { name: 'deal', collapsed: false },
+        { name: 'contact', collapsed: true },
+        { name: 'score', component: Panel, collapsed: true },
+      ],
+    )
+    expect(merged.map((s) => [s.name, s.opened])).toEqual([
+      ['deal', true],
+      ['details', undefined],
+      ['contact', false],
+      ['score', false],
+    ])
   })
 
   it('draws a linkedList item with the linked list component', () => {
@@ -609,6 +646,40 @@ describe('script quick actions', () => {
     expect(actions).toEqual([
       { key: 'comment', label: 'Comment' },
       { key: 'attach', label: 'Upload', icon: 'upload' },
+    ])
+  })
+
+  it('keep the actions that do not show with withHidden, each with isShown', () => {
+    const actions = addScriptQuickActions(
+      builtIn,
+      [
+        { key: 'email', patch: true, condition: false },
+        { key: 'call', label: 'Call', condition: false },
+      ],
+      { withHidden: true },
+    )
+    expect(actions.map(({ key, isShown }) => [key, isShown])).toEqual([
+      ['email', false],
+      ['call', false],
+      ['comment', true],
+      ['attach', true],
+    ])
+  })
+
+  it('show a defaultHidden action only when a patch shows it', () => {
+    const actions = [
+      { key: 'email', label: 'Email', defaultHidden: true },
+      { key: 'comment', label: 'Comment' },
+    ]
+    const keys = (patches) =>
+      addScriptQuickActions(actions, patches).map((action) => action.key)
+    expect(keys([])).toEqual(['comment'])
+    expect(keys([{ key: 'email', patch: true, label: 'Mail' }])).toEqual([
+      'comment',
+    ])
+    expect(keys([{ key: 'email', patch: true, condition: true }])).toEqual([
+      'email',
+      'comment',
     ])
   })
 

@@ -1,8 +1,9 @@
 {
-	"about": "detection: whether a source is a page script, as isPageScriptSource and is_page_script tell (repeat puts a text that many times before the source). cases: scripts with the problem codes both the runtime (frontend/tests/unit/pageScriptsParity.test.js) and the checker (crm/page_scripts/test_checker.py) must give. Each case runs on a page of CRM Deal, in its view (Form when not given), with these names and the tabs and panel sections CRM Deal's record.js adds (its views.json); the runtime also runs onOpen with a page.",
+	"about": "detection: whether a source is a page script, as isPageScriptSource and is_page_script tell (repeat puts a text that many times before the source). cases: scripts with the problem codes both the runtime (frontend/tests/unit/pageScriptsParity.test.js) and the checker (crm/page_scripts/test_checker.py) must give. Each case runs on a page of CRM Deal, in its view (Form when not given), with these names (added: the panel sections CRM Deal's record.js adds, as the server reads them) and the tabs CRM Deal's record.js adds (its views.json); the runtime also runs onOpen with a page.",
 	"knownNames": {
 		"fields": ["status", "website", "products", "products.qty"],
-		"panelSections": ["contacts_section", "organization_section"]
+		"panelSections": ["contacts_section", "organization_section"],
+		"added": { "panelSections": ["next_step", "contacts_section"] }
 	},
 	"docFields": ["name", "status", "website", "products"],
 	"tables": ["products"],

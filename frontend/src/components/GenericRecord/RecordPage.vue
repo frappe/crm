@@ -1,27 +1,62 @@
 <template>
   <LayoutHeader v-if="!isPhone">
     <template #left-header>
-      <ViewBreadcrumbs
-        :label="getDoctypeLabel(doctype)"
-        :route="getDoctypeRoute(doctype)"
-        :view="viewCrumb"
-      >
-        <span
-          v-if="title"
-          class="min-w-0 truncate px-1 py-1 text-lg-medium text-ink-gray-9"
-          :title="title"
-        >
-          {{ title }}
+      <div v-if="isCustomizing" class="flex min-w-0 items-baseline gap-3">
+        <span class="truncate text-lg font-medium text-ink-gray-9">
+          {{ __('Arrange {0} page', [getDoctypeNoun(doctype)]) }}
         </span>
-      </ViewBreadcrumbs>
-      <Badge
-        v-if="statusBadge"
-        :label="__(statusBadge.label)"
-        :theme="statusBadge.theme"
-        variant="subtle"
+        <span class="truncate text-base text-ink-gray-5">
+          {{ customizeStatus }}
+        </span>
+      </div>
+      <template v-else>
+        <ViewBreadcrumbs
+          :label="getDoctypeLabel(doctype)"
+          :route="getDoctypeRoute(doctype)"
+          :view="viewCrumb"
+        >
+          <span
+            v-if="title"
+            class="min-w-0 truncate px-1 py-1 text-lg-medium text-ink-gray-9"
+            :title="title"
+          >
+            {{ title }}
+          </span>
+        </ViewBreadcrumbs>
+        <Badge
+          v-if="statusBadge"
+          :label="__(statusBadge.label)"
+          :theme="statusBadge.theme"
+          variant="subtle"
+        />
+      </template>
+    </template>
+    <template v-if="isCustomizing" #right-header>
+      <Button
+        variant="ghost"
+        :label="__('Reset to default')"
+        :disabled="
+          !customize.state.hasSiteLayout ||
+          customize.state.isSaving ||
+          customize.state.isLocked
+        "
+        :tooltip="
+          customize.state.hasSiteLayout
+            ? ''
+            : __('The page shows its default layout')
+        "
+        @click="customize.reset"
+      />
+      <Button :label="__('Cancel')" @click="customize.cancel()" />
+      <Button
+        variant="solid"
+        :label="__('Save')"
+        :disabled="!customize.isDirty.value || customize.state.isLocked"
+        :loading="customize.state.isSaving"
+        @click="customize.save"
       />
     </template>
-    <template v-if="state === 'loaded'" #right-header>
+    <template v-else-if="state === 'loaded'" #right-header>
       <!-- one ⋯: a script's menus and buttons that do not fit, then the page's own.
            It takes the header's free space, so components after it stay on the right -->
       <CustomActions :actions="headerButtons" :menuActions="moreActions" />
@@ -160,7 +195,48 @@
           class="flex flex-1 flex-col overflow-hidden [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
           @scroll.capture="(event) => onScroll(event, activeTab)"
         >
-          <RecordTabBar :tabs="tabs" :activeTab="activeTab">
+          <template v-if="isCustomizing">
+            <CustomizeTabBar :list="customize.state.tabs" />
+            <CustomizeNotices
+              :notices="customize.notices.value"
+              :footnote="customize.footnote.value"
+            />
+            <!-- no tab's content while the page is arranged; a column, so more
+                 can sit under the hint -->
+            <div class="flex min-h-0 flex-1 flex-col">
+              <p
+                class="flex flex-1 items-center justify-center gap-2 px-5 text-center text-base text-ink-gray-5"
+              >
+                <template v-if="customize.state.isLocked">
+                  <span class="lucide-lock size-4" aria-hidden="true" />
+                  {{ __('Locked while Flow works') }}
+                </template>
+                <template v-else>
+                  {{
+                    __(
+                      'Drag tabs, quick actions and side panel sections to arrange the page',
+                    )
+                  }}
+                </template>
+              </p>
+              <!-- Ask Flow docks under the hint, on the centre's lanes; it covers nothing else -->
+              <div
+                v-if="canAskFlow"
+                class="mx-auto w-full max-w-3xl shrink-0 px-5 pb-4"
+              >
+                <ArrangeFlowBox
+                  :doctype="doctype"
+                  :label="getDoctypeNoun(doctype)"
+                  :customize="customize"
+                  @open-page-scripts="
+                    customize.leave(() => (showPageScripts = true))
+                  "
+                  @open-edit-fields="openEditFields"
+                />
+              </div>
+            </div>
+          </template>
+          <RecordTabBar v-else :tabs="tabs" :activeTab="activeTab">
             <RecordTabAction
               v-if="openTab"
               :tab="openTab"
@@ -174,7 +250,11 @@
               @linked="refreshRelated"
             />
           </RecordTabBar>
-          <TabPanel v-for="tab in tabs" :key="tab.value" :value="tab.value">
+          <TabPanel
+            v-for="tab in isCustomizing ? [] : tabs"
+            :key="tab.value"
+            :value="tab.value"
+          >
             <!-- a linked list spans the page as the list page does, with its own
                  gutter; every other tab sits in the centred column Details and the
                  timelines keep themselves; `.activity` rows drop their own side padding there -->
@@ -233,7 +313,8 @@
           :doctype="doctype"
           :title="title"
           :canEmail="hasEmail(meta)"
-          :shown="isComposerTab"
+          :commentOnly="activeTab === 'comments'"
+          :shown="isComposerTab && !isCustomizing"
           @sent="timeline.reload()"
         />
       </div>
@@ -247,11 +328,25 @@
         :actions="quickActions"
         :sections="sections.data ? savedPanelSections : null"
         :getScriptProps="getScriptProps"
+        :isCustomizing="isCustomizing"
         @run="runQuickAction"
         @setImage="(url) => saveField(meta.image_field, url)"
         @reloadSections="sections.reload()"
         @peopleChanged="timeline.reload()"
       >
+        <template #customizeActions>
+          <CustomizeQuickActions
+            :list="customize.state.quickActions"
+            :actions="allQuickActions"
+          />
+        </template>
+        <template #customize>
+          <CustomizePanelList
+            :list="customize.state.panelSections"
+            :fieldCounts="fieldCounts"
+            @editFields="editSectionFields"
+          />
+        </template>
       </RecordPanel>
     </div>
   </div>
@@ -289,6 +384,7 @@
     v-if="showSidePanelModal"
     v-model="showSidePanelModal"
     :doctype="doctype"
+    :openSection="editedSection"
     @reload="sections.reload()"
   />
   <PageScriptsDialog
@@ -308,6 +404,22 @@
 
 <script setup>
 import { genericRecordCommands } from '@/components/CommandPalette/genericRecordCommands'
+import CustomizeNotices from '@/components/GenericRecord/customize/CustomizeNotices.vue'
+import CustomizePanelList from '@/components/GenericRecord/customize/CustomizePanelList.vue'
+import CustomizeQuickActions from '@/components/GenericRecord/customize/CustomizeQuickActions.vue'
+import CustomizeTabBar from '@/components/GenericRecord/customize/CustomizeTabBar.vue'
+import {
+  getFieldCounts,
+  getQuickActionItems,
+  getSectionItems,
+  getTabItems,
+} from '@/components/GenericRecord/customize/pageItems'
+import { useCustomizePage } from '@/components/GenericRecord/customize/useCustomizePage'
+import {
+  canAskFlow,
+  loadAskFlowAvailability,
+} from '@/components/FlowChat/askFlow'
+import { getPageSchema } from '@/pageScripts/schema'
 import CustomActions from '@/components/CustomActions.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { getViewCrumb } from '@/composables/genericViewMenu'
@@ -327,6 +439,7 @@ import { useRecordBodyData } from '@/data/recordBodyData'
 import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
+import { paletteSaveToOpen } from '@/components/PageScripts/paletteSave'
 import AttachFilesModal from '@/components/Modals/AttachFilesModal.vue'
 import AttachmentsTab from '@/components/GenericRecord/AttachmentsTab.vue'
 import ConflictBanner from '@/components/GenericRecord/ConflictBanner.vue'
@@ -417,6 +530,7 @@ import {
 import { applyStatusChange } from '@/utils/recordStatus'
 import {
   Badge,
+  Button,
   Skeleton,
   TabPanel,
   Tabs,
@@ -584,27 +698,30 @@ const sortedActivities = computed(() =>
 )
 // a record with an SLA shows it at the top of the side panel, as the Lead
 // and Deal pages did, and as a glance row on a phone
+const slaSection = computed(() => ({
+  name: 'sla',
+  label: '',
+  title: 'SLA',
+  phone: 'glance',
+  component: markRaw(SLASection),
+  row: markRaw(SLAGlanceRow),
+  commands: () =>
+    getSlaStatusCommands(document.doc.communication_status, (status) =>
+      saveField('communication_status', status),
+    ),
+  props: {
+    modelValue: document.doc,
+    onUpdateField: saveField,
+  },
+}))
+// a doctype with an SLA field may show the SLA section
+const hasSla = computed(() =>
+  Boolean(
+    meta.value?.fields?.some((field) => field.fieldname === 'sla_status'),
+  ),
+)
 const slaSections = computed(() =>
-  document.doc?.sla_status
-    ? [
-        {
-          name: 'sla',
-          label: '',
-          title: 'SLA',
-          phone: 'glance',
-          component: markRaw(SLASection),
-          row: markRaw(SLAGlanceRow),
-          commands: () =>
-            getSlaStatusCommands(document.doc.communication_status, (status) =>
-              saveField('communication_status', status),
-            ),
-          props: {
-            modelValue: document.doc,
-            onUpdateField: saveField,
-          },
-        },
-      ]
-    : [],
+  document.doc?.sla_status ? [slaSection.value] : [],
 )
 
 // A phone's side panel sections: field sections go in its Details sheet, the
@@ -636,9 +753,9 @@ const canAdd = computed(() => {
   }
 })
 
-// the page's tabs with the scripts' tabs and tab order applied, then
-// Activity's New menu made from the other tabs' actions
-const tabs = computed(() => {
+// every tab with the scripts' tabs and tab order applied, those this record
+// does not show too (`isShown: false`), as the Arrange page lists them
+const allTabs = computed(() => {
   const builtIn = getRecordTabs({
     meta: meta.value,
     activities: sortedActivities.value,
@@ -647,6 +764,7 @@ const tabs = computed(() => {
     hasConnectionsSection: hasConnectionsSection.value,
     can: canAdd.value,
     activityTabs: document.activityTabs,
+    withHidden: true,
   }).map((tab) => ({ ...tab, name: tab.label }))
   // a record script's body is the first tab, Overview
   const overview = getOverviewTab(document.body, markRaw(RecordBodyOutlet))
@@ -662,13 +780,17 @@ const tabs = computed(() => {
   const scriptTabs = [...(document.tabs || []), ...panelTabs].map((tab) =>
     toLinkedListTab(tab, LinkedListTab, name),
   )
-  const merged = mergeFormTabs(builtIn, scriptTabs)
-  const ordered = orderByName(merged, document.tabOrder)
-  return addActivityMenu(ordered, { isPhone: isPhone.value }).map((tab) => ({
-    ...tab,
-    count: getTabCount(tab),
-  }))
+  const merged = mergeFormTabs(builtIn, scriptTabs, { withHidden: true })
+  return orderByName(merged, document.tabOrder)
 })
+
+// the tabs the page shows, then Activity's New menu made from the other tabs' actions
+const tabs = computed(() =>
+  addActivityMenu(
+    allTabs.value.filter((tab) => tab.isShown),
+    { isPhone: isPhone.value },
+  ).map((tab) => ({ ...tab, count: getTabCount(tab) })),
+)
 
 // New task and New note join the quick actions where their tab can add one
 const hasTabAction = (value) =>
@@ -738,20 +860,33 @@ const statuses = computed(() =>
 const recordStatus = useRecordStatus(meta, statuses)
 // a desktop shows fields only from a saved Side Panel layout; a phone's
 // Details sheet still leads with the default ones. SLA, then Connections,
-// come first unless a script's panelSectionOrder moves them.
-const savedPanelSections = computed(() =>
+// come first unless a script's panelSectionOrder moves them. Those this
+// record does not show stay with `isShown: false`, as the Arrange page lists them.
+const allPanelSections = computed(() =>
   orderByName(
     mergePanelSections(
       [
-        ...slaSections.value,
-        ...(hasConnectionsSection.value ? [connectionsSection.value] : []),
+        ...(hasSla.value
+          ? [
+              {
+                ...slaSection.value,
+                isShown: Boolean(document.doc?.sla_status),
+              },
+            ]
+          : []),
+        { ...connectionsSection.value, isShown: hasConnectionsSection.value },
         ...(sections.data || []).filter((section) => !section.is_default),
       ],
       document.panelSections,
-      { linkedListComponent: LinkedListPanel, docname: name },
-    ).map(toLinkedListPanel),
+      { linkedListComponent: LinkedListPanel, docname: name, withHidden: true },
+    ),
     document.panelSectionOrder,
   ),
+)
+const savedPanelSections = computed(() =>
+  allPanelSections.value
+    .filter((section) => section.isShown !== false)
+    .map(toLinkedListPanel),
 )
 
 // ConnectionsSection draws its own header, as a linkedList section does
@@ -783,6 +918,7 @@ function toLinkedListPanel(section) {
       title: __(section.label || section.name),
       recordDoctype: doctype,
       canEmail: hasEmail(meta.value),
+      startsOpen: section.opened !== false,
       onEmail: (email) => runQuickAction('email', email),
     },
   }
@@ -847,13 +983,76 @@ const canDelete = computed(
 const canDuplicate = computed(() =>
   Boolean(permissions.data?.permissions?.create),
 )
-const { isAdmin, isManager } = usersStore()
+const { users, isAdmin, isManager } = usersStore()
 const showDataFieldsModal = ref(false)
 const showSidePanelModal = ref(false)
 const showPageScripts = ref(false)
 // the code editor loads only when the dialog opens
 const PageScriptsDialog = defineAsyncComponent(
   () => import('@/components/PageScripts/PageScriptsDialog.vue'),
+)
+// Arrange page's Ask Flow box loads as the mode opens, with its source editor
+const loadArrangeFlowBox = () =>
+  import('@/components/GenericRecord/customize/ArrangeFlowBox.vue')
+const ArrangeFlowBox = defineAsyncComponent(loadArrangeFlowBox)
+// the section the side panel's fields editor opens on, from Arrange page
+const editedSection = ref(null)
+watch(showSidePanelModal, (isShown) => isShown || (editedSection.value = null))
+
+function editSectionFields(name) {
+  editedSection.value = name
+  showSidePanelModal.value = true
+}
+
+// Ask Flow's link to Edit fields leaves Arrange page first
+function openEditFields(which) {
+  customize.leave(() => {
+    if (which === 'details') showDataFieldsModal.value = true
+    else showSidePanelModal.value = true
+  })
+}
+
+// Arrange page, Edit fields and Page scripts share the ⋯ menu's Customize section; each
+// keeps its own permission, and the section goes when none is allowed
+const customizeMenu = computed(() => {
+  const options = [
+    // a System Manager arranges the page for the whole site, on a computer
+    isAdmin() &&
+      !isPhone.value && {
+        label: __('Arrange page'),
+        icon: 'lucide-panels-top-left',
+        onClick: customize.open,
+      },
+    isManager() && {
+      label: __('Edit fields'),
+      icon: 'lucide-layout-panel-left',
+      submenu: [
+        {
+          label: __('Details'),
+          icon: 'lucide-file-text',
+          onClick: () => (showDataFieldsModal.value = true),
+        },
+        {
+          label: __('Side panel'),
+          icon: 'lucide-panel-right',
+          onClick: () => (showSidePanelModal.value = true),
+        },
+      ],
+    },
+    isAdmin() &&
+      !isPhone.value && {
+        label: __('Page scripts'),
+        icon: 'lucide-code',
+        onClick: () => (showPageScripts.value = true),
+      },
+  ].filter(Boolean)
+  return options.length > 0 && { group: __('Customize'), options }
+})
+
+// "Open in Page scripts" on Flow's approval card in the palette
+watch(
+  () => paletteSaveToOpen.value?.doctype === props.doctype,
+  (isForThisPage) => isForThisPage && (showPageScripts.value = true),
 )
 
 const moreActions = computed(() =>
@@ -874,29 +1073,7 @@ const moreActions = computed(() =>
       icon: 'lucide-copy-plus',
       onClick: duplicate,
     },
-    isManager() && {
-      label: __('Edit layout'),
-      icon: 'lucide-layout-panel-left',
-      submenu: [
-        {
-          label: __('Details'),
-          icon: 'lucide-file-text',
-          onClick: () => (showDataFieldsModal.value = true),
-        },
-        {
-          label: __('Side panel'),
-          icon: 'lucide-panel-right',
-          onClick: () => (showSidePanelModal.value = true),
-        },
-      ],
-    },
-    // System Managers, on a computer
-    isAdmin() &&
-      !isPhone.value && {
-        label: __('Page scripts'),
-        icon: 'lucide-code',
-        onClick: () => (showPageScripts.value = true),
-      },
+    customizeMenu.value,
     {
       label: __('Open in Desk'),
       icon: 'lucide-external-link',
@@ -911,25 +1088,87 @@ const moreActions = computed(() =>
   ].filter(Boolean),
 )
 
+// the Arrange page's edit mode: the full tab, side panel and quick action
+// lists, before the site hides any, are what it arranges
+const customize = useCustomizePage({
+  doctype,
+  document,
+  label: getDoctypeNoun(doctype),
+  canOpen: () => isAdmin() && !isPhone.value,
+  isReady: () =>
+    state.value === 'loaded' &&
+    Boolean(sections.data) &&
+    areTabsReady.value &&
+    Boolean(users.data?.allUsers),
+  getItems: () => {
+    const schema = getPageSchema(doctype)
+    return {
+      tabs: getTabItems(allTabs.value, {
+        builtinNames: schema.getBuiltinNames('tabs'),
+        scriptNames: (document.tabs || []).map((tab) => tab.name),
+      }),
+      panelSections: getSectionItems(allPanelSections.value, {
+        noun: getDoctypeNoun(doctype).toLowerCase(),
+      }),
+      quickActions: getQuickActionItems(allQuickActions.value, {
+        builtinNames: schema.getBuiltinNames('quickActions'),
+        getKey: (name) => schema.getBuiltinKey('quickActions', name),
+        scriptNames: (document.quickActions || [])
+          .filter((action) => !action.patch)
+          .map((action) => action.key),
+      }),
+    }
+  },
+})
+
+// whether Flow is on for the user is read as the mode opens (from the menu or
+// a ?mode=arrange link), beside the mode's own reads
+watch(
+  () => customize.state.isLoading,
+  (isLoading) =>
+    isLoading &&
+    loadAskFlowAvailability().then(
+      () => canAskFlow.value && loadArrangeFlowBox(),
+    ),
+)
+const isCustomizing = computed(() => customize.state.isOpen)
+const fieldCounts = computed(() => getFieldCounts(allPanelSections.value))
+const customizeStatus = computed(() => {
+  const count = customize.changeCount.value
+  if (!count) return __('Everyone on this site sees this layout')
+  return count === 1
+    ? __('1 unsaved change')
+    : __('{0} unsaved changes', [count])
+})
+
 // the Details tab reads its layout from this shared, cached resource
 function onDetailsLayoutSaved() {
   getCachedResource(['DataFields', doctype])?.reload()
   document.reload()
 }
 
-const quickActions = computed(() =>
-  addScriptQuickActions(
-    getPanelQuickActions({
-      canAttach: !lockReason.value,
-      canPrint: Boolean(permissions.data?.permissions?.print),
-      canTask: hasTabAction('tasks'),
-      canNote: hasTabAction('notes'),
-    }),
-    document.quickActions,
+// every quick action, those this record does not show too, in the scripts' order
+const allQuickActions = computed(() =>
+  orderByName(
+    addScriptQuickActions(
+      getPanelQuickActions({
+        canEmail: hasEmail(meta.value),
+        canAttach: !lockReason.value,
+        canPrint: Boolean(permissions.data?.permissions?.print),
+        canTask: hasTabAction('tasks'),
+        canNote: hasTabAction('notes'),
+      }),
+      document.quickActions,
+      { withHidden: true },
+    ),
+    document.quickActionOrder,
   ),
 )
-// the composer's pill shows at the foot of Activity and Emails
-const COMPOSER_TABS = ['activity', 'emails']
+const quickActions = computed(() =>
+  allQuickActions.value.filter((action) => action.isShown),
+)
+// the composer's pill shows at the foot of Activity, Emails and Comments
+const COMPOSER_TABS = ['activity', 'emails', 'comments']
 const isComposerTab = computed(() => COMPOSER_TABS.includes(activeTab.value))
 const composer = useTemplateRef('composer')
 const composerInset = ref(0)
@@ -1038,6 +1277,7 @@ const { save } = useRecordSave(document, {
   isActive: () =>
     !isPhone.value &&
     state.value === 'loaded' &&
+    !isCustomizing.value &&
     !isDocumentDeleted(doctype, name),
   getTitle: () => title.value,
 })

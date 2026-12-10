@@ -73,6 +73,8 @@ import { ref, watch, onMounted, nextTick } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, default: 'CRM Lead' },
+  /** The section to scroll to when the layout loads, by its name. */
+  openSection: { type: String, default: null },
 })
 
 const emit = defineEmits(['reload'])
@@ -109,6 +111,21 @@ watch(
 )
 
 onMounted(() => useDebounceFn(reload, 100)())
+
+// Arrange page opens the editor on the section it was asked from
+let isScrolled = false
+watch(
+  () => tabs.data?.[0]?.sections,
+  async (sections) => {
+    if (isScrolled || !props.openSection || !sections) return
+    isScrolled = true
+    await nextTick()
+    document
+      .querySelector(`[data-layout-section="${CSS.escape(props.openSection)}"]`)
+      ?.scrollIntoView({ block: 'start' })
+  },
+  { immediate: true },
+)
 
 function reload() {
   nextTick(() => {

@@ -34,7 +34,7 @@ const EMPTY_CHAT = {
   multiSelect: false,
   rating: null,
   approval: null, // { seq, calls, answers } while a run waits on the user
-  savedPageScript: null, // the doctype whose page script this turn saved
+  savedPageScript: null, // { doctype, callId, rowName } of a page script this turn saved
   context: null,
   useContext: true,
 }

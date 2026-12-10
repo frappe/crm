@@ -1,6 +1,6 @@
 {
 	"about": "The inputs of checker.mjs. Rebuild with: cd frontend && yarn build:checker",
-	"bundle": "e2063d86582d008210870f98b41c07fc4178dc32cd62c0d46f4cbc067ef53b5f",
+	"bundle": "8f59d367b34a73e5dfeaebe8a925bb18cee8660d63722f2f47e4600a065e59cb",
 	"sources": {
 		"frontend/src/doctypes/contact/views.json": "ee7283686bb4608ac7d45ca23ae62b82846c2f6c0f146becd6835056bac9cb0e",
 		"frontend/src/doctypes/crm_call_log/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
@@ -9,14 +9,14 @@
 		"frontend/src/doctypes/crm_organization/views.json": "8bca2a951e233389f9670179079c362da8bfc28957abbce74b7fb7ae0dd33bbf",
 		"frontend/src/doctypes/crm_task/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
 		"frontend/src/doctypes/fcrm_note/views.json": "877f827915242999282ddb30767ff6eb9c2862083b355d07b3c9f28840e7eb14",
-		"frontend/src/doctypes/views.js": "0623f9d70141f1563d66ad3fa39673f678d5ba991b7d80cfcbd53b5dcddf8670",
+		"frontend/src/doctypes/views.js": "d926e016b2f9b89a522af6d6926bb6a6605adb0f4452655e82024c2b48df4167",
 		"frontend/src/pageScripts/cardRules.js": "a935b6e12cd2d52c211d012c19a818ada5f2db9aa0be3ee696041b0b9a955e22",
 		"frontend/src/pageScripts/checker/access.js": "87d9835a7bd4493dbb9e84e51d55dac19869aa4f6a32497e2a2fc813c5e4e4bc",
-		"frontend/src/pageScripts/checker/check.js": "c95be5e84118f3547db0a9591d167efb2de7f941140fd7ff8cd74b70ff634849",
+		"frontend/src/pageScripts/checker/check.js": "e9d21255616c33ffb6084b93dbef9ede0391393a116e409f0e7c58fd2343a13f",
 		"frontend/src/pageScripts/checker/definition.js": "2bd9cab018b8fb91ec9d47c11dc8dc84310c7bbdff2d3004fd00c1eb67532797",
 		"frontend/src/pageScripts/checker/values.js": "e46fe7d2e778c15b956af739a65b353428e801bdc4c7689a23f68f876901a369",
 		"frontend/src/pageScripts/core/schema.js": "e8f3031e073e2bd7ccd1eef66fda0e5606f8541c03a48e7a32326a82f4145eef",
-		"frontend/src/pageScripts/core/validate.js": "98f277372a0c5544697133441198fa96b77368a2ee45ec360f1d795c71f4639a"
+		"frontend/src/pageScripts/core/validate.js": "acacedbeb87ee4f4fa08d3646d5c59232ed38dd92560d3a78974190035e7d0a2"
 	},
 	"packages": {
 		"acorn": "8.16.0"

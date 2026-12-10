@@ -8,9 +8,9 @@ import {
   getValueFunctions,
 } from './values'
 import { PageSchema } from '../core/schema'
-import { validateDefinition } from '../core/validate'
+import { isPlainObject, validateDefinition } from '../core/validate'
 import {
-  getAppItemNames,
+  getAppTabs,
   getDoctypeViews,
   getViewsProblems,
   isDialogRecord,
@@ -25,13 +25,15 @@ const RESULT = '__pageScript__'
  * Reads one JSON request on stdin and writes the result on stdout. It parses
  * scripts and never runs them.
  * `{ mode: 'check', source, schema, doctype, view, page, knownNames, docFields, tables }`
- * gives `{ problems, definition, methods, appItems }`, where `appItems` holds
- * the names of the tabs and panel sections the doctype's record.js adds, by
- * key, which the script may patch as built-in ones. A List or Kanban request also
+ * gives `{ problems, definition, methods, appTabs }`, where `appTabs` are the
+ * tabs the doctype's record.js adds, which the script may patch as built-in
+ * tabs. A List or Kanban request also
  * has `rowFields`, the fields every row loads, and `fetchSources`, the other
  * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
  * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
  * the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+ * `{ mode: 'appItems', source }` gives the names of the tabs, panel sections and
+ * quick actions a CRM record.js adds, by key, so a site script may hide or order them.
  * A Cards request also has `fieldTypes`, each row field's type.
  */
 async function main() {
@@ -45,7 +47,27 @@ function answer(request) {
     const views = getDoctypeViews(request.doctype)
     return { ...views, problems: getViewsProblems(views) }
   }
+  if (request.mode === 'appItems') return getAppItemNames(request.source)
   return checkScript(request)
+}
+
+const APP_ITEM_KEYS = ['tabs', 'panelSections', 'quickActions']
+
+function getAppItemNames(source) {
+  const program = parse(source, {
+    ecmaVersion: 'latest',
+    sourceType: 'module',
+    locations: true,
+  })
+  const exported = program.body.find(
+    (statement) => statement.type === 'ExportDefaultDeclaration',
+  )?.declaration
+  if (exported?.type !== 'ObjectExpression') return {}
+  const value = new Definition(program).build(exported)
+  const names = APP_ITEM_KEYS.filter((key) => isPlainObject(value[key])).map(
+    (key) => [key, Object.keys(value[key])],
+  )
+  return Object.fromEntries(names)
 }
 
 // a record that opens in a dialog draws its tabs and side panel on its full page only
@@ -100,8 +122,8 @@ function checkScript(request) {
     view: request.view,
     page: request.page,
   })
-  const appItems =
-    request.view === 'Form' ? getAppItemNames(request.doctype) : {}
+  const appTabs =
+    request.view === 'Form' ? Object.keys(getAppTabs(request.doctype)) : []
   const definition = new Definition(program)
   const value = definition.build(exported)
   const reportAtPath = (problem) =>
@@ -109,7 +131,7 @@ function checkScript(request) {
   validateDefinition(value, schema, {
     doctype: request.doctype,
     knownNames: request.knownNames,
-    addedNames: appItems,
+    addedNames: { tabs: appTabs },
     isUnknown: Definition.isUnknown,
     report: reportAtPath,
   })
@@ -124,7 +146,7 @@ function checkScript(request) {
     doctype: request.doctype,
     docFields: request.docFields,
     tables: request.tables,
-    tabs: getTabs(schema, value, appItems.tabs || []),
+    tabs: getTabs(schema, value, appTabs),
     functionParams: getFunctionParams(value, schema, definition.functions),
     valueFunctions: getValueFunctions(value, schema, definition.functions),
     rowFields: getRowFields(request, value),
@@ -139,7 +161,7 @@ function checkScript(request) {
     problems: unique(problems),
     definition: toOutline(value),
     methods,
-    appItems,
+    appTabs,
   }
 }
 

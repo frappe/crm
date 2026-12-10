@@ -1,5 +1,5 @@
 <!--
-  The composer band at the foot of Activity and Emails: the pill, or the open
+  The composer band at the foot of Activity, Emails and Comments: the pill, or the open
   email or comment writer docked in its place. The email writer is
   @framework/ui's, docked through RecordEmailDock. A popped-out writer floats
   over the page until the record closes, on any tab.
@@ -106,7 +106,7 @@
         v-if="isPillShown"
         class="pointer-events-auto"
         :title="title"
-        :canEmail="canEmail"
+        :canEmail="canEmail && !commentOnly"
         :draft="draft"
         :draftText="draftText"
         @open="open"
@@ -136,6 +136,8 @@ const props = defineProps({
   doctype: { type: String, required: true },
   title: { type: String, required: true },
   canEmail: { type: Boolean, default: false },
+  /** On the Comments tab the pill adds a comment, not an email. */
+  commentOnly: { type: Boolean, default: false },
   /** The band shows on the tabs that hold the feed. */
   shown: { type: Boolean, default: false },
 })

@@ -1,10 +1,11 @@
 // views.json beside a doctype's record.js and list.js says how its pages show in
 // CRM: `"record": "dialog"` opens its records in a dialog over the page;
 // `"views"` lists the list page's view types and `"default_view"` the one it
-// opens on until the user sets a default of their own; `"tabs"` and
-// `"panelSections"` name the tabs and side panel sections its record.js adds
-// to the record page, each with `when` it shows, which a page script may patch
-// and order as it does a built-in one.
+// opens on until the user sets a default of their own; `"tabs"` names the tabs
+// its record.js adds to the record page, each with `when` it shows, which a
+// page script may hide, relabel, re-icon and order as it does a built-in tab;
+// `"panelSections"` names the side panel sections it adds, each with `when`
+// it shows, for get_script_context.
 // The page script checker bundles these files too (pageScripts/checker).
 const files = import.meta.glob('./*/views.json', {
   eager: true,
@@ -32,15 +33,9 @@ export function isDialogRecord(doctype) {
   return getDoctypeViews(doctype).record === 'dialog'
 }
 
-// the record page keys whose items a record.js adds, as its views.json lists them
-export const APP_ITEM_KEYS = ['tabs', 'panelSections']
-
-/** The names of the tabs and panel sections `doctype`'s record.js adds, by key. */
-export function getAppItemNames(doctype) {
-  const views = getDoctypeViews(doctype)
-  return Object.fromEntries(
-    APP_ITEM_KEYS.map((key) => [key, Object.keys(views[key] || {})]),
-  )
+/** The tabs `doctype`'s record.js adds, each `{ when }`; {} without any. */
+export function getAppTabs(doctype) {
+  return getDoctypeViews(doctype).tabs || {}
 }
 
 /** The view types `doctype`'s list page offers, in its views.json's order. */

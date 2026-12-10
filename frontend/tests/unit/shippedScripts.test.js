@@ -484,20 +484,21 @@ describe('bundled record scripts', () => {
     })
   })
 
-  it('list each tab and panel section they add in their views.json, which the checker reads', async () => {
-    const { APP_ITEM_KEYS, getAppItemNames } = await import('@/doctypes/views')
+  it('list each tab and panel section they add in their views.json, which the context reads', async () => {
+    const { getDoctypeViews } = await import('@/doctypes/views')
     const { getPageSchema } = await import('@/pageScripts/schema')
     const files = import.meta.glob('../../src/doctypes/*/record.js')
     for (const [path, load] of Object.entries(files)) {
       const folder = path.split('/').at(-2)
       const doctype = doctypeOf(folder)
       const { default: record } = await load()
-      for (const key of APP_ITEM_KEYS) {
+      for (const key of ['tabs', 'panelSections']) {
         const builtin = getPageSchema(doctype).getBuiltinNames(key)
         const added = Object.keys(record[key] || {}).filter(
           (name) => !builtin.includes(name),
         )
-        expect(getAppItemNames(doctype)[key], `${folder} ${key}`).toEqual(added)
+        const listed = Object.keys(getDoctypeViews(doctype)[key] || {})
+        expect(listed, `${folder} ${key}`).toEqual(added)
       }
     }
   })

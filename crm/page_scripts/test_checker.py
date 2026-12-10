@@ -13,6 +13,7 @@ from frappe.tests.utils import whitelist_for_tests
 
 from crm.page_scripts.check import MAX_SCRIPT_LENGTH, ScriptCheck
 from crm.page_scripts.checker import CHECKER_PATH, CHECKER_TIMEOUT, run_checker
+from crm.page_scripts.names import get_record_file_path
 from crm.page_scripts.schema import load_schema
 from crm.page_scripts.source import is_page_script
 
@@ -214,16 +215,15 @@ export default { header: { a: { label, run: someFunction } }, tabs: makeTabs() }
 
 
 class TestTabNames(IntegrationTestCase):
-	def test_unknown_and_phone_only_tabs_are_refused_with_the_desktop_tabs(self):
+	def test_unknown_tabs_are_refused_and_comments_is_a_desktop_tab(self):
 		script = "export default { beforeSave(page) { page.tabs.activate('comments'); page.tabs.activate('dta') } }"
 		problems = check(script).problems
-		self.assertEqual([(p["code"], p["level"]) for p in problems], [("unknown_tab", "error")] * 2)
-		self.assertIn("'comments' is a tab on a phone only", problems[0]["message"])
-		self.assertIn("No tab 'dta' on the CRM Deal page", problems[1]["message"])
+		self.assertEqual([(p["code"], p["level"]) for p in problems], [("unknown_tab", "error")])
+		self.assertIn("No tab 'dta' on the CRM Deal page", problems[0]["message"])
 		for problem in problems:
 			self.assertIn("Tabs: details, activity, emails,", problem["message"])
 			self.assertIn("details", problem["known"])
-			self.assertNotIn("comments", problem["known"])
+			self.assertIn("comments", problem["known"])
 
 	def test_desktop_script_and_phone_guarded_tabs_pass(self):
 		script = """export default {
@@ -239,6 +239,35 @@ class TestTabNames(IntegrationTestCase):
 	def test_details_is_a_desktop_tab_on_the_generic_page(self):
 		script = "export default { onOpen(page) { page.tabs.activate('details') } }"
 		self.assertEqual(check(script, "CRM Organization").problems, [])
+
+
+class TestAppItems(IntegrationTestCase):
+	def test_a_site_script_may_hide_and_order_what_the_app_adds(self):
+		script = """export default {
+  order: { tabs: ['quotations', 'activity'], panelSections: ['contacts_section', 'sla'] },
+  tabs: { quotations: { hidden: true }, whatsapp: { hidden: true } },
+  panelSections: { next_step: { hidden: true }, connections: { hidden: true } },
+}"""
+		self.assertEqual(check(script).problems, [])
+
+	def test_what_customize_page_writes_passes(self):
+		script = """export default {
+  order: { quickActions: ['print', 'email', 'call'], panelSections: ['contacts_section'] },
+  tabs: { comments: { hidden: false } },
+  quickActions: { copy_link: { hidden: true }, website: { hidden: true }, followUp: { hidden: true } },
+  panelSections: { contacts_section: { collapsed: true }, sla: { hidden: true } },
+}"""
+		self.assertEqual(check(script).problems, [])
+		self.assertEqual(
+			codes(check("export default { panelSections: { contacts_section: { collapsed: 'yes' } } }"))[0][
+				1
+			],
+			"panelSections.contacts_section.collapsed",
+		)
+
+	def test_a_doctype_name_never_reaches_outside_the_doctypes_folder(self):
+		self.assertIsNone(get_record_file_path("../../../etc/passwd"))
+		self.assertTrue(get_record_file_path("CRM Deal").endswith("/crm_deal/record.js"))
 
 
 class TestPromiseInValue(IntegrationTestCase):
