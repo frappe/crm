@@ -8,7 +8,7 @@
       >
         <span
           v-if="title"
-          class="min-w-0 truncate px-0.5 py-1 text-lg-medium text-ink-gray-9"
+          class="min-w-0 truncate px-2 py-1 text-lg-medium text-ink-gray-9"
           :title="title"
         >
           {{ title }}
