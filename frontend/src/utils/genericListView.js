@@ -344,7 +344,10 @@ export function getPagedListFetcher(fetcher) {
     return Promise.all(pages).then(([first, ...rest]) => ({
       ...first,
       records: [first, ...rest].flatMap((page) => page.records),
-      link_titles: Object.assign({}, ...[first, ...rest].map((page) => page.link_titles)),
+      link_titles: Object.assign(
+        {},
+        ...[first, ...rest].map((page) => page.link_titles),
+      ),
     }))
   }
 }

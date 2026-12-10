@@ -403,7 +403,9 @@ describe('getPagedListFetcher', () => {
   }
 
   it('sends a page of 500 rows or fewer as it is', async () => {
-    const fetcher = vi.fn((options) => pageAnswer({ start: 0, ...options.params }))
+    const fetcher = vi.fn((options) =>
+      pageAnswer({ start: 0, ...options.params }),
+    )
     const answer = await getPagedListFetcher(fetcher)({
       url: 'list',
       params: { doctype: 'CRM Lead', page_length: 500 },
@@ -428,12 +430,9 @@ describe('getPagedListFetcher', () => {
       { doctype: 'CRM Lead', start: 1000, page_length: 20 },
     ])
     expect(fetcher.mock.calls[0][0].url).toBe('list')
-    expect(answer.records.map((record) => record.name).slice(498, 502)).toEqual([
-      'R498',
-      'R499',
-      'R500',
-      'R501',
-    ])
+    expect(answer.records.map((record) => record.name).slice(498, 502)).toEqual(
+      ['R498', 'R499', 'R500', 'R501'],
+    )
     expect(answer.records).toHaveLength(1020)
     expect(answer.total).toBe(1200)
     expect(Object.keys(answer.link_titles)).toEqual([

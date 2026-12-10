@@ -391,8 +391,9 @@ def _fetch_recording(url: str, auth, headers: dict):
 
 @frappe.whitelist(methods=["GET"])
 def get_recording_url(call_log_name: str) -> Response:
-	"""Proxy a call recording (authenticating with the provider) so it plays in the browser.
+	"""Stream a call log's recording from its provider, so it plays in the browser.
 
+	Authenticates with the provider when the recording is on its own domain.
 	Forwards the browser's Range request to the provider and passes the response back with
 	Accept-Ranges/Content-Length set. Without range support the HTML <audio> element can't
 	read the recording's duration (shows 0:00) or seek within it.

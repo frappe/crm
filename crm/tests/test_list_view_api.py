@@ -563,3 +563,30 @@ def meta_defaults(fields, **properties):
 
 def keys(defaults):
 	return [column["key"] for column in defaults.columns]
+
+
+class TestListViewPaging(IntegrationTestCase):
+	"""page_length is capped, and start reaches the records past a page."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		for i in range(3):
+			frappe.get_doc(doctype="ToDo", description=f"Count limit test {i}").insert()
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def get_names(self, **kwargs):
+		result = list_view.get_list_view(
+			"ToDo", filters=COUNT_LIMIT_FILTERS, order_by="description asc", **kwargs
+		)
+		return [record["name"] for record in result["records"]]
+
+	def test_page_length_is_bounded(self):
+		with patch.object(list_view, "MAX_PAGE_LENGTH", 2):
+			self.assertEqual(len(self.get_names(page_length=100_000)), 2)
+		self.assertEqual(len(self.get_names(page_length=0)), 1)
+
+	def test_start_skips_records_for_the_next_page(self):
+		every = self.get_names(page_length=3)
+		self.assertEqual(self.get_names(page_length=2) + self.get_names(page_length=2, start=2), every)
