@@ -54,7 +54,7 @@
           <PhoneKanbanCard
             :doctype="doctype"
             :record="record"
-            :route="getDoctypeRoute(doctype, record.name)"
+            :route="getRecordRoute(doctype, record.name)"
             :titleField="kanban.title_field"
             :fields="cardColumns"
             :cellOptions="cellOptions"
@@ -110,9 +110,9 @@ import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import PhoneKanbanCard from '@/components/Kanban/phone/PhoneKanbanCard.vue'
 import { useCardDrag } from '@/components/Kanban/phone/useCardDrag'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
+import { useRecordRoute } from '@/composables/listRecordRoute'
 import { useKanbanScript } from '@/data/listScript'
 import { getStatusDotProps } from '@/composables/useRecordStatus'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getLinkTitle } from '@/utils/genericList'
 import { moveKanbanCard } from '@/utils/genericListPhone'
 import { getColumnDotColor, getColumnStatusColors } from '@/utils/kanbanCard'
@@ -131,6 +131,7 @@ const props = defineProps({
 const emit = defineEmits(['create'])
 
 const { doctype } = props.view
+const getRecordRoute = useRecordRoute()
 const actions = useGenericKanbanActions(props.view)
 // the card cells' overrides and the record page's tabs the cards count
 const script = useKanbanScript(doctype, props.view.listModel)

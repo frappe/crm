@@ -307,6 +307,7 @@ import { preloadRecordScript } from '@/data/script'
 import { getQuickEntryLayout } from '@/data/quickEntryLayout'
 import { getHeaderItems } from '@/data/scriptSettings'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
+import { provideListView } from '@/composables/listRecordRoute'
 import { isPhone } from '@/composables/phone'
 import InvalidPage from '@/pages/InvalidPage.vue'
 import { getMeta } from '@/stores/meta'
@@ -353,6 +354,8 @@ const { user } = sessionStore()
 const doctype = props.doctype || getDoctypeFromSlug(props.slug)
 const viewType = route.params.viewType || 'list'
 const viewName = route.query.view || null
+// the records this list opens lead back to this view
+provideListView(viewType, viewName)
 const meta = doctype ? getMeta(doctype) : null
 const doctypeMeta = computed(() => meta?.doctypeMeta.value)
 const fields = computed(() => doctypeMeta.value?.fields || [])
@@ -581,7 +584,11 @@ const { create, dialog: createDialog } = useListCreate(
   doctype,
   script,
   (doc) => {
-    if (doc?.name) router.push(getDoctypeRoute(doctype, doc.name))
+    if (doc?.name) {
+      router.push(
+        getDoctypeRoute(doctype, doc.name, { viewType, view: viewName }),
+      )
+    }
   },
 )
 

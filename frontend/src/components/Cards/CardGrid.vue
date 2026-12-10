@@ -47,6 +47,7 @@ import {
   getCardTitle,
 } from '@/utils/cards'
 import { getDoctypeNoun, getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { useRecordRoute } from '@/composables/listRecordRoute'
 import { toggleName } from '@/utils/genericListKeys'
 import { getCrmColumns } from '@/utils/genericListView'
 import { getDoctypeIcon } from '@/utils/navigation'
@@ -78,6 +79,7 @@ const selection = defineModel('selection', { type: Array, default: () => [] })
 const selecting = defineModel('selecting', { type: Boolean, default: false })
 
 const router = useRouter()
+const getRecordRoute = useRecordRoute()
 
 const gridClass = computed(() =>
   isPhone.value ? 'flex flex-col gap-3' : 'grid gap-4',
@@ -103,7 +105,7 @@ const footer = computed(() =>
 const cards = computed(() =>
   props.rows.map((row) => ({
     row,
-    link: getDoctypeRoute(props.doctype, row.name),
+    link: getRecordRoute(props.doctype, row.name),
     title: getCardTitle(row, props.layout, props.scriptColumns),
     subtitle: getSubtitle(row),
     body: getCardBody(row, props.layout, meta.value),
@@ -127,11 +129,11 @@ function getSubtitle(row) {
 
 /** A card's menu, as its ⋯ and its right-click show it. */
 function getMenu(row) {
-  const href = () => router.resolve(getDoctypeRoute(props.doctype, row.name))
+  const href = () => router.resolve(getRecordRoute(props.doctype, row.name))
   return getCardMenu({
     open: () => {
       seedRecordBody(props.doctype, row)
-      router.push(getDoctypeRoute(props.doctype, row.name))
+      router.push(getRecordRoute(props.doctype, row.name))
     },
     openFullPage: isDialogRecord(props.doctype)
       ? (event) => openFullPage(router, props.doctype, row.name, event)
