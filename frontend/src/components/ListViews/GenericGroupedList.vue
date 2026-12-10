@@ -361,7 +361,7 @@ const OPEN_CELL =
 
 const instance = getCurrentInstance()
 const menuFieldname = ref(null)
-let closeMenu
+let closeMenu = null
 const columnPicker = ref(null)
 let insertAt = null
 
