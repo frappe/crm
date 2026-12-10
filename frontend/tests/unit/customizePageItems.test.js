@@ -48,15 +48,12 @@ describe('getTabItems', () => {
 
 describe('getSectionItems', () => {
   it('says when SLA and Connections show, and which sections can start collapsed', () => {
-    const items = getSectionItems(
-      [
-        { name: 'sla' },
-        { name: 'details', label: 'Details', columns: [], opened: false },
-        { name: 'contacts', label: 'Contacts', linkedList: {} },
-        { name: 'connections', isShown: false },
-      ],
-      { noun: 'lead' },
-    )
+    const items = getSectionItems([
+      { name: 'sla' },
+      { name: 'details', label: 'Details', columns: [], opened: false },
+      { name: 'contacts', label: 'Contacts', linkedList: {} },
+      { name: 'connections', isShown: false },
+    ])
     expect(
       items.map((item) => [
         item.label,
@@ -70,7 +67,7 @@ describe('getSectionItems', () => {
       ['Contacts', true, true, false],
       ['Connections', false, false, false],
     ])
-    expect(items[0].reason).toBe('Shows when the lead has an SLA')
+    expect(items[0].reason).toBe('Shows when this record has an SLA')
   })
 })
 
@@ -119,7 +116,7 @@ describe('getNotices', () => {
   })
 
   it('says nothing when nothing is in the way', () => {
-    expect(getNotices(state(), 'Lead')).toEqual([])
+    expect(getNotices(state())).toEqual([])
   })
 
   it('lists each problem by line when Save was refused', () => {
@@ -127,7 +124,6 @@ describe('getNotices', () => {
       state({
         problems: [{ line: 4, message: 'Bad key' }, { message: 'Oops' }],
       }),
-      'Lead',
     )
     expect(notices[0].theme).toBe('red')
     expect(notices[0].lines).toEqual(['Line 4: Bad key', 'Oops'])
@@ -137,7 +133,6 @@ describe('getNotices', () => {
   it('names the list whose order the script works out in code', () => {
     const notices = getNotices(
       state({ tabs: { isOrderCode: true, isItemsCode: false } }),
-      'Lead',
     )
     expect(notices.map((notice) => notice.title)).toEqual([
       'Tab order is set in the page script. You can still hide and add tabs.',
@@ -148,14 +143,13 @@ describe('getNotices', () => {
   it('says only that the script is code when it is not a plain object', () => {
     const notices = getNotices(
       state({ isCode: true, tabs: { isOrderCode: true } }),
-      'Lead',
     )
     expect(notices).toHaveLength(1)
     expect(notices[0].theme).toBe('amber')
   })
 
   it('has no Open script button without a site script', () => {
-    const notices = getNotices(state({ script: null, isCode: true }), 'Lead')
+    const notices = getNotices(state({ script: null, isCode: true }))
     expect(notices[0].action).toBeFalsy()
   })
 

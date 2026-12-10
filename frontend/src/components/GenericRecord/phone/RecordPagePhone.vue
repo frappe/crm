@@ -21,6 +21,7 @@
            row goes -->
       <div class="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden">
         <RecordPeoplePhone
+          v-if="showPeople"
           :doctype="doctype"
           :name="name"
           :meta="meta"
@@ -81,10 +82,12 @@
       :canDuplicate="canDuplicate"
       :canDelete="canDelete"
       :headerActions="headerActions"
+      :canResetLayout="canResetLayout"
       @run="runQuickAction"
       @attached="emit('attached')"
       @duplicate="emit('duplicate')"
       @openDesk="emit('openDesk')"
+      @resetLayout="emit('resetLayout')"
       @delete="emit('delete')"
     />
   </div>
@@ -141,6 +144,10 @@ const props = defineProps({
   areTabsReady: { type: Boolean, default: true },
   /** The side panel's field sections, for the Details sheet. */
   panelSections: { type: Array, default: () => [] },
+  /** Whether the user has their own layout, so More offers Reset to team layout. */
+  canResetLayout: { type: Boolean, default: false },
+  /** Whether the people pills show: a page setting may hide the People section. */
+  showPeople: { type: Boolean, default: true },
   /** The panel sections drawn as glance rows under the card (splitPhoneSections). */
   glanceSections: { type: Array, default: () => [] },
   lockReason: { type: String, default: null },
@@ -171,6 +178,7 @@ const emit = defineEmits([
   'attached',
   'duplicate',
   'openDesk',
+  'resetLayout',
   'delete',
   'reload',
 ])

@@ -1,9 +1,11 @@
 /**
  * What the Arrange page says above the tab it previews (CustomizeNotices):
- * why Save was refused, and which parts the site's script sets in code.
- * `state` is useCustomizePage's; `label` is the doctype's, such as "Lead".
+ * why Save was refused, and which parts the site's script sets in code. A
+ * user who arranges their own page (`scope` 'me') reads of the team layout,
+ * never of scripts.
+ * `state` is useCustomizePage's.
  */
-export function getNotices(state, label) {
+export function getNotices(state) {
   const openScript = state.script && {
     label: __('Open script'),
     onClick: () => openFormScript(state.script.name),
@@ -12,9 +14,7 @@ export function getNotices(state, label) {
   if (state.problems.length) {
     notices.push({
       theme: 'red',
-      title: __("The site's {0} script has errors, so nothing was saved", [
-        label,
-      ]),
+      title: __("The site's page script has errors, so nothing was saved"),
       lines: state.problems.map(getProblemLine),
       action: openScript,
     })
@@ -23,18 +23,50 @@ export function getNotices(state, label) {
     notices.push({
       theme: 'amber',
       title: __(
-        "The site's {0} script is not a plain object this page can read. Change the layout in the script.",
-        [label],
+        "The site's page script is not a plain object this page can read. Change the layout in the script.",
       ),
       action: openScript,
     })
     return notices
   }
   for (const list of ['tabs', 'panelSections', 'quickActions']) {
-    const title = getCodeNotice(list, state[list])
+    const title =
+      state.scope === 'me'
+        ? getTeamNotice(list, state[list])
+        : getCodeNotice(list, state[list])
     if (title) notices.push({ theme: 'gray', title, action: openScript })
   }
   return notices
+}
+
+// what the team layout fixes, told to a user who arranges their own page
+function getTeamNotice(list, layout) {
+  if (!layout?.isOrderCode && !layout?.isItemsCode) return ''
+  if (layout.isOrderCode && layout.isItemsCode)
+    return __('The team layout fixes this list.')
+  const texts = {
+    tabs: [
+      __(
+        'The team layout fixes the tab order. You can still hide and add tabs.',
+      ),
+      __('The team layout fixes which tabs hide. You can still move them.'),
+    ],
+    panelSections: [
+      __(
+        'The team layout fixes the side panel order. You can still hide and add sections.',
+      ),
+      __('The team layout fixes which sections hide. You can still move them.'),
+    ],
+    quickActions: [
+      __(
+        'The team layout fixes the quick action order. You can still hide and add them.',
+      ),
+      __(
+        'The team layout fixes which quick actions hide. You can still move them.',
+      ),
+    ],
+  }[list]
+  return layout.isOrderCode ? texts[0] : texts[1]
 }
 
 /**

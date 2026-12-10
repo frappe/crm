@@ -3,13 +3,14 @@ import { parse } from 'acorn'
 /**
  * Reads and edits the page layout keys of a site's Form page script as
  * source: `order.<list>` and `<list>.<name>.hidden` for the tabs, side panel
- * sections and quick actions, and `panelSections.<name>.collapsed`. Every
- * other byte of the script stays as it is. A key is "in code" when the script
+ * sections and quick actions, and `panelSections.<name>.collapsed` and
+ * `.sticky`. Every other byte of the script stays as it is. A key is "in
+ * code" when the script
  * sets it with anything but a literal (a function, a variable, a spread), so
  * it cannot be changed here.
  */
 export const LAYOUT_LISTS = ['tabs', 'panelSections', 'quickActions']
-export const ITEM_KEYS = ['hidden', 'collapsed']
+export const ITEM_KEYS = ['hidden', 'collapsed', 'sticky']
 
 const LINE_WIDTH = 80
 
@@ -17,8 +18,8 @@ const LINE_WIDTH = 80
  * What the script says of each layout list: `{ isCode, tabs, panelSections,
  * quickActions }`, each list `{ order, isOrderCode, items, isItemsCode,
  * codeItems }`: `order` the literal order or null; `items` each named item's
- * literal `hidden` and `collapsed`, as `{ hidden: true, collapsed: false }`;
- * `codeItems` the names whose item, `hidden` or `collapsed` is code.
+ * literal `hidden`, `collapsed` and `sticky`, as `{ hidden: true, collapsed:
+ * false }`; `codeItems` the names whose item or one of those keys is code.
  * `isCode` is true when the default export is not an object literal, or the
  * script does not parse.
  */
@@ -89,7 +90,7 @@ function readList(root, list) {
   return read
 }
 
-// an item's literal `hidden` and `collapsed`; any of them in code marks the item
+// an item's literal ITEM_KEYS; any of them in code marks the item
 function readItem(read, name, node) {
   if (!isObject(node) || hasSpread(node)) {
     read.codeItems.push(name)

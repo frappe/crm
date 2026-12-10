@@ -1,4 +1,4 @@
-<!-- The options menu of one item in Arrange page mode, its button muted until the item (a `group`) is hovered or the button is focused or open: move it a place (left and right in a row, up and down in the side panel), make a section start collapsed, open a field section's fields (`editFields`), or hide it. The trigger slot replaces the options button; the parent opens the menu with v-model:open, as on a right-click. -->
+<!-- The options menu of one item in Arrange page mode, its button muted until the item (a `group`) is hovered or the button is focused or open: move it a place (left and right in a row, up and down in the side panel), keep a section at the top of the side panel, make it start collapsed, open a field section's fields (`editFields`), or hide it. The trigger slot replaces the options button; the parent opens the menu with v-model:open, as on a right-click. -->
 <template>
   <Dropdown v-model:open="open" :options="options" :align="align">
     <template #default="{ setOpen }">
@@ -67,6 +67,14 @@ const options = computed(() => {
       group: 'show',
       hideLabel: true,
       options: [
+        item.name in list.sticky && {
+          label: __('Keep at top'),
+          icon: 'lucide-arrow-up-to-line',
+          switch: true,
+          switchValue: list.sticky[item.name],
+          disabled: !canChange,
+          onClick: (value) => list.setSticky(item.name, value),
+        },
         item.name in list.collapsed && {
           label: __('Starts collapsed'),
           icon: 'lucide-fold-vertical',

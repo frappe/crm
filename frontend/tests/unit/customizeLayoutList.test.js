@@ -160,3 +160,99 @@ describe('LayoutList', () => {
     expect(list.changes.set).toEqual([])
   })
 })
+
+function getSections(read = { ...READ, items: {} }, beneath = null) {
+  return new LayoutList(
+    [
+      { name: 'people', label: 'People', isShown: true, isSticky: true },
+      { name: 'sla', label: 'SLA', isShown: true, isSticky: true },
+      { name: 'next_step', label: 'Next step', isShown: true, isSticky: false },
+      { name: 'contacts', label: 'Contacts', isShown: true, isSticky: false },
+    ],
+    read,
+    beneath,
+  )
+}
+
+describe('LayoutList: kept at the top', () => {
+  it('splits the shown sections by sticky, each in order', () => {
+    const list = getSections()
+    expect(names(list.getPlacedBySticky(true))).toEqual(['people', 'sla'])
+    expect(names(list.getPlacedBySticky(false))).toEqual([
+      'next_step',
+      'contacts',
+    ])
+  })
+
+  it('keeps a section dragged across the line at the top, or no longer', () => {
+    const list = getSections()
+    list.arrange(['people', 'contacts', 'sla'], ['next_step'])
+    expect(list.sticky.contacts).toBe(true)
+    expect(list.order).toEqual(['people', 'contacts', 'sla', 'next_step'])
+    list.arrange(['contacts', 'sla'], ['people', 'next_step'])
+    expect(list.changes).toEqual({
+      order: ['contacts', 'sla', 'people', 'next_step'],
+      set: [
+        { name: 'people', key: 'sticky', value: false },
+        { name: 'contacts', key: 'sticky', value: true },
+      ],
+    })
+  })
+
+  it('moves a section up or down within its own group', () => {
+    const list = getSections()
+    expect(list.canMove('next_step', -1)).toBe(false)
+    expect(list.canMove('sla', 1)).toBe(false)
+    list.moveBy('sla', -1)
+    expect(list.order.slice(0, 2)).toEqual(['sla', 'people'])
+  })
+
+  it('reads sticky from the layer, then its default', () => {
+    const list = getSections({
+      ...READ,
+      items: { people: { sticky: false }, contacts: { sticky: true } },
+    })
+    expect(list.sticky).toEqual({
+      people: false,
+      sla: true,
+      next_step: false,
+      contacts: true,
+    })
+  })
+})
+
+describe('LayoutList: a layer over the team layout', () => {
+  const team = { ...READ, items: { notes: { hidden: true } } }
+
+  it('starts from the team layout under the user’s own', () => {
+    const own = { ...READ, items: { activity: { hidden: true } } }
+    const layered = new LayoutList(Object.values(getList().items), own, team)
+    expect(layered.hidden).toEqual(['activity', 'notes', 'comments'])
+    expect(layered.getHiddenBy('activity')).toBe('you')
+    expect(layered.getHiddenBy('notes')).toBe('team')
+    expect(layered.getHiddenBy('comments')).toBe('default')
+    expect(layered.getHiddenBy('details')).toBe(null)
+  })
+
+  it('writes hidden: false to show what the team hid, and drops a key back to the team', () => {
+    const own = { ...READ, items: {} }
+    const items = Object.values(getList().items)
+    const list = new LayoutList(items, own, team)
+    list.show('notes')
+    list.show('comments')
+    list.hide('details')
+    expect(list.getHiddenBy('details')).toBe('you')
+    expect(list.changes.set).toEqual([
+      { name: 'details', key: 'hidden', value: true },
+      { name: 'notes', key: 'hidden', value: false },
+      { name: 'comments', key: 'hidden', value: false },
+    ])
+  })
+
+  it('says the team hid an item when the team layout is the one edited', () => {
+    const list = new LayoutList(Object.values(getList().items), team)
+    expect(list.getHiddenBy('notes')).toBe('team')
+    list.hide('details')
+    expect(list.getHiddenBy('details')).toBe('team')
+  })
+})

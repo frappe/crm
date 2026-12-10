@@ -24,8 +24,12 @@ The message says it comes from CRM's Page scripts dialog, and it holds the curre
 
 ## Move, hide or collapse tabs, sections and quick actions
 
-- **Use the layout keys:** `order.tabs`, `order.panelSections`, `order.quickActions`, `tabs.<name>.hidden`, `panelSections.<name>.hidden`, `quickActions.<name>.hidden` and `panelSections.<name>.collapsed` (`true` starts the section collapsed, `false` open).
+- **Use the layout keys:** `order.tabs`, `order.panelSections`, `order.quickActions`, `tabs.<name>.hidden`, `panelSections.<name>.hidden`, `quickActions.<name>.hidden`, `panelSections.<name>.collapsed` (`true` starts the section collapsed, `false` open) and `panelSections.<name>.sticky` (`true` keeps the section at the top of the side panel while the rest scrolls; `people` and `sla` are kept there by default).
 - **Use the real names.** The context's `keys.tabs`, `keys.panelSections` and `keys.quickActions` list them in `builtin`, with `labels` for the names that do not say their label, and the script adds its own. Match the user's words to a label. An `order` list puts its names first, in that order: to put Notes after Activity, list `["activity", "notes"]`.
+
+## Only for me
+
+A layout change "for me" (my page, only I see it) is the user's own layout, not a script. Any user with read on the doctype has one per doctype; it is the last layer, over every script. Read it with `crm.api.page_layout.get_my_page_layout` (GET, `{"doctype"}`), save it with `crm.api.page_layout.save_my_page_layout` (POST, `{"doctype", "layout"}`), and remove it with `crm.api.page_layout.reset_my_page_layout` (POST, `{"doctype"}`). `layout` is JSON with the layout keys only: `order.tabs`, `order.panelSections`, `order.quickActions`, and `hidden`, `collapsed`, `sticky` on items of `tabs`, `panelSections` and `quickActions` (`collapsed` and `sticky` on sections only). Save sends the whole layout: read it first and change it. A change for the whole team, or anything other than layout keys, is a script with `save_script`. A team save never changes a user's own layout.
 
 ## From anywhere else
 

@@ -8,7 +8,8 @@ import './drag.css'
  * scrolling parent scrolls near its edges; Esc drops it back where it was;
  * a release over a disabled control still drops it. A press on
  * `[data-no-drag]` (an item's options button) never starts a drag.
- * `onMove(names)` gets the new order of the item names.
+ * `onMove(names, ...args)` gets the new order of the item names, and the
+ * arguments after the items `onUpdate` got, such as which of two lists.
  */
 export function useSortDrag(onMove) {
   let isCancelled = false
@@ -52,8 +53,12 @@ export function useSortDrag(onMove) {
       document.body.classList.add('customize-dragging')
     },
     onEnd: stop,
-    onUpdate(items) {
-      if (!isCancelled) onMove(items.map((item) => item.name))
+    onUpdate(items, ...args) {
+      if (!isCancelled)
+        onMove(
+          items.map((item) => item.name),
+          ...args,
+        )
     },
   }
 }

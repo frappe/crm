@@ -286,4 +286,29 @@ describe('resetLayout', () => {
   it('leaves a script without layout keys as it is', () => {
     expect(resetLayout(SCRIPT)).toBe(SCRIPT)
   })
+
+  it('keeps People out of the kept-at-top group, and reads it back', () => {
+    const source = patchLayout('export default {}\n', {
+      panelSections: {
+        order: ['sla', 'people'],
+        set: [
+          { name: 'people', key: 'sticky', value: false },
+          { name: 'contacts', key: 'sticky', value: true },
+        ],
+      },
+    })
+    expect(source).toBe(`export default {
+  order: { panelSections: ['sla', 'people'] },
+  panelSections: {
+    people: { sticky: false },
+    contacts: { sticky: true },
+  },
+}
+`)
+    expect(readLayout(source).panelSections.items).toEqual({
+      people: { sticky: false },
+      contacts: { sticky: true },
+    })
+    expect(resetLayout(source)).toBe('export default {}\n')
+  })
 })

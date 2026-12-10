@@ -22,8 +22,9 @@ JSON_BODY = ("keys", "properties", "handlers", "page")
 # record.js adds, the quick actions Lead and Deal add and the labels of the Side Panel sections
 # whose names do not say them); Lead and Organization are smaller. The `when` of the side panel
 # sections (SLA and the record.js ones) adds 120 on Deal (3,538 to 3,658 on a bench site), 86 on Lead;
-# the header actions the record.js adds 43 more on Deal (3,701), 18 on Lead
-JSON_LIMIT = 3763
+# the header actions the record.js adds 43 more on Deal (3,701), 18 on Lead; the people section and
+# the sections' sticky add 59 more on Deal (3,822 on a bench site)
+JSON_LIMIT = 3885
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
@@ -175,7 +176,8 @@ class TestGetScriptContext(IntegrationTestCase):
 
 	def test_lists_the_panel_sections_crm_files_add_with_when_they_show(self):
 		lead = scripts.get_script_context("CRM Lead", "Form")["keys"]["panelSections"]
-		self.assertEqual(lead["builtin"][:2], ["sla", "connections"])
+		self.assertEqual(lead["builtin"][:3], ["people", "sla", "connections"])
+		self.assertIn("sticky", lead["builtinTakes"])
 		self.assertEqual(lead["builtin"][-1], "next_step")
 		self.assertEqual(lead["when"]["sla"], "has an SLA")
 		self.assertIn("next step", lead["when"]["next_step"])

@@ -1,4 +1,4 @@
-<!-- The quick actions in Arrange page mode: one card around the row the page shows, as it shows it (the row is inert, so its buttons do nothing), drawn with a small bleed so the buttons stay where the page has them. "Edit" at its end opens the "Quick actions" list, and its click area covers the card, so a click anywhere on it opens the list too. The list takes focus as it opens, with no tooltip, so one Esc closes it and focus goes back to Edit. Each row there is the grip (drag it to set the order), the action's icon and label, and an eye that hides or shows it. A hidden action keeps its place, muted; one this record does not show says when it shows in a tooltip. The row behind follows each change. -->
+<!-- The quick actions in Arrange page mode: one card around the row the page shows, as it shows it (the row is inert, so its buttons do nothing), drawn with a small bleed so the buttons stay where the page has them. "Edit" at its end opens the "Quick actions" list, and its click area covers the card, so a click anywhere on it opens the list too. The list takes focus as it opens, with no tooltip, so one Esc closes it and focus goes back to Edit. Each row there is the grip (drag it to set the order), the action's icon and label, and an eye that hides or shows it. A hidden action keeps its place, muted, with who hid it before the eye; one this record does not show says when it shows in a tooltip. The row behind follows each change. -->
 <template>
   <div
     data-quick-actions-card
@@ -28,7 +28,7 @@
           tabindex="-1"
           role="group"
           :aria-label="__('Quick actions')"
-          class="w-64 p-1.5 outline-none"
+          class="w-72 p-1.5 outline-none"
         >
           <p
             class="flex h-7 items-center px-2 text-sm font-medium text-ink-gray-4"
@@ -80,6 +80,12 @@
                     {{ action.label }}
                   </span>
                 </Tooltip>
+                <span
+                  v-if="isHidden(action)"
+                  class="shrink-0 whitespace-nowrap text-sm text-ink-gray-5"
+                >
+                  {{ getHiddenNote(list, action.name) }}
+                </span>
                 <Button
                   variant="ghost"
                   size="xs"
@@ -104,7 +110,10 @@
 
 <script setup>
 import RecordQuickActions from '@/components/GenericRecord/RecordQuickActions.vue'
-import { getShownActions } from '@/components/GenericRecord/customize/pageItems'
+import {
+  getHiddenNote,
+  getShownActions,
+} from '@/components/GenericRecord/customize/pageItems'
 import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import { Button, Popover, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'

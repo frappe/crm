@@ -19,7 +19,11 @@
           @run="(key) => emit('run', key)"
         />
       </div>
-      <div v-else class="flex h-full min-h-0 flex-col overflow-hidden">
+      <div
+        v-else
+        ref="panelBody"
+        class="flex h-full min-h-0 flex-col overflow-hidden"
+      >
         <!-- while the page is customized, the `customizeActions` slot takes the quick actions' place
              and the image does not change -->
         <div class="border-b">
@@ -40,58 +44,47 @@
             </template>
           </RecordSummary>
         </div>
-        <!-- an SLA that leads the sections joins the people rows; while the
-             page is customized the rows are inert and the SLA is a section -->
-        <div
-          class="flex flex-col gap-2 border-b px-4 py-3"
-          :inert="isCustomizing || undefined"
-        >
-          <RecordPeople
-            :doctype="doctype"
-            :name="name"
-            :meta="meta"
-            :title="title"
-            @changed="emit('peopleChanged')"
-          />
-          <component
-            :is="leadSla.component"
-            v-if="leadSla && !isCustomizing"
-            v-bind="getScriptProps(leadSla, 'section')"
-          />
-        </div>
-        <!-- the sections, Connections among them, in one scroll so their headers stick -->
-        <ScrollArea class="min-h-0 flex-1">
-          <slot v-if="isCustomizing" name="customize" />
-          <SidePanelLayout
-            v-else-if="sections"
-            :sections="restSections"
-            :doctype="doctype"
-            :docname="name"
-            detailsTab="details"
-            @reload="emit('reloadSections')"
-          >
-            <template #default="{ section }">
-              <component
-                :is="section.component"
-                v-if="section.component"
-                v-bind="getScriptProps(section, 'section')"
-              />
-            </template>
-          </SidePanelLayout>
+        <ScrollArea v-if="isCustomizing" class="min-h-0 flex-1">
+          <slot name="customize" />
         </ScrollArea>
+        <template v-else-if="sections">
+          <!-- the kept-at-top sections stay above the scroll, unless they
+               would take more than half the panel -->
+          <div
+            v-if="top.length && !isTopScrolled"
+            ref="topGroup"
+            class="border-b"
+          >
+            <RecordPanelSections v-bind="sectionsProps" :sections="top" />
+          </div>
+          <ScrollArea class="min-h-0 flex-1">
+            <div
+              v-if="top.length && isTopScrolled"
+              ref="topGroup"
+              class="border-b"
+            >
+              <RecordPanelSections v-bind="sectionsProps" :sections="top" />
+            </div>
+            <RecordPanelSections
+              v-bind="sectionsProps"
+              :sections="rest"
+              :editButton="!top.some(isFieldSection)"
+            />
+          </ScrollArea>
+        </template>
       </div>
     </template>
   </Resizer>
 </template>
 
 <script setup>
-import RecordPeople from '@/components/GenericRecord/people/RecordPeople.vue'
+import RecordPanelSections from '@/components/GenericRecord/RecordPanelSections.vue'
 import RecordQuickActions from '@/components/GenericRecord/RecordQuickActions.vue'
 import RecordSummary from '@/components/GenericRecord/RecordSummary.vue'
 import Resizer from '@/components/Resizer.vue'
-import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import { useDocument } from '@/data/document'
-import { splitLeadSla } from '@/utils/pageExtensions'
+import { isFieldSection, splitStickySections } from '@/utils/pageExtensions'
+import { useElementSize } from '@vueuse/core'
 import { ScrollArea } from 'frappe-ui'
 import { computed, useTemplateRef, watch } from 'vue'
 
@@ -105,7 +98,7 @@ const props = defineProps({
   isReadOnly: { type: Boolean, default: false },
   /** The quick actions, getPanelQuickActions's. */
   actions: { type: Array, required: true },
-  /** The saved Side Panel layout's sections with a script's; null while they load. */
+  /** The sections the panel shows, People and SLA too, in order; null while they load. A `sticky` one is kept at the top. */
   sections: { type: Array, default: null },
   /** The props a script's panel section or quick action component gets. */
   getScriptProps: { type: Function, required: true },
@@ -113,7 +106,7 @@ const props = defineProps({
   isCustomizing: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['run', 'setImage', 'reloadSections', 'peopleChanged'])
+const emit = defineEmits(['run', 'setImage', 'reloadSections'])
 
 const { document } = useDocument(props.doctype, props.name)
 
@@ -126,9 +119,21 @@ watch(
   },
 )
 
-const split = computed(() =>
-  splitLeadSla(props.sections, document.fieldPropertyOverrides),
+const split = computed(() => splitStickySections(props.sections || []))
+const top = computed(() => split.value.top)
+const rest = computed(() => split.value.rest)
+
+const sectionsProps = computed(() => ({
+  doctype: props.doctype,
+  name: props.name,
+  getScriptProps: props.getScriptProps,
+  onReload: () => emit('reloadSections'),
+}))
+
+// a kept-at-top group taller than half the panel scrolls with the rest
+const { height: panelHeight } = useElementSize(useTemplateRef('panelBody'))
+const { height: topHeight } = useElementSize(useTemplateRef('topGroup'))
+const isTopScrolled = computed(
+  () => panelHeight.value > 0 && topHeight.value > panelHeight.value / 2,
 )
-const leadSla = computed(() => split.value.leadSla)
-const restSections = computed(() => split.value.rest)
 </script>

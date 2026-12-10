@@ -43,24 +43,37 @@ const mergers = new WeakMap()
  * into the stores the page reads, after the items other scripts put there,
  * and puts them back when a class script replaces a store. A single value
  * (`create`, `timelineRows`, `body`) is the last page script's, until a class script sets
- * its own.
+ * its own. An `isLast` layer, the user's own layout, stays after every
+ * layer added later.
  */
-export function addStoreLayer(context, stores, view = 'Form', name = null) {
+export function addStoreLayer(
+  context,
+  stores,
+  view = 'Form',
+  name = null,
+  { isLast = false } = {},
+) {
   const raw = toRaw(context)
   if (!mergers.has(raw))
     mergers.set(raw, new StoreMerger(context, VIEW_STORES[view]))
-  mergers.get(raw).add(stores, name)
+  mergers.get(raw).add(stores, name, isLast)
 }
 
 /**
- * Put `stores` in place of the layer of the page script `name`, or last when
- * the page has none of that name, as a script saved while the page is open.
- * Returns the layer it replaced.
+ * Put `stores` in place of the layer of the page script `name`, or add it
+ * when the page has none of that name, as a script saved while the page is
+ * open. Returns the layer it replaced.
  */
-export function replaceStoreLayer(context, name, stores, view = 'Form') {
+export function replaceStoreLayer(
+  context,
+  name,
+  stores,
+  view = 'Form',
+  options = {},
+) {
   const merger = mergers.get(toRaw(context))
-  if (!merger) return addStoreLayer(context, stores, view, name)
-  return merger.replace(name, stores)
+  if (!merger) return addStoreLayer(context, stores, view, name, options)
+  return merger.replace(name, stores, options.isLast)
 }
 
 class StoreMerger {
@@ -69,20 +82,23 @@ class StoreMerger {
     this.storeNames = storeNames
     this.layers = shallowReactive([])
     this.names = []
+    this.hasLast = false
     this.lastNames = {}
     this.lastFields = {}
     this.lastValues = {}
     effectScope(true).run(() => watchEffect(() => this.merge()))
   }
 
-  add(stores, name) {
-    this.layers.push(stores)
-    this.names.push(name)
+  add(stores, name, isLast = false) {
+    const at = this.hasLast ? this.layers.length - 1 : this.layers.length
+    this.layers.splice(at, 0, stores)
+    this.names.splice(at, 0, name)
+    if (isLast) this.hasLast = true
   }
 
-  replace(name, stores) {
+  replace(name, stores, isLast = false) {
     const index = this.names.indexOf(name)
-    if (index === -1) return this.add(stores, name)
+    if (index === -1) return this.add(stores, name, isLast)
     const replaced = this.layers[index]
     this.layers[index] = stores
     return replaced

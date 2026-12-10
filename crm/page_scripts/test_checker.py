@@ -252,12 +252,20 @@ class TestAppItems(IntegrationTestCase):
 
 	def test_what_customize_page_writes_passes(self):
 		script = """export default {
-  order: { quickActions: ['print', 'email', 'call'], panelSections: ['contacts_section'] },
+  order: { quickActions: ['print', 'email', 'call'], panelSections: ['sla', 'people', 'contacts_section'] },
   tabs: { comments: { hidden: false } },
   quickActions: { copy_link: { hidden: true }, website: { hidden: true }, followUp: { hidden: true } },
-  panelSections: { contacts_section: { collapsed: true }, sla: { hidden: true } },
+  panelSections: {
+    contacts_section: { collapsed: true, sticky: true },
+    sla: { hidden: true },
+    people: { sticky: false },
+  },
 }"""
 		self.assertEqual(check(script).problems, [])
+		self.assertEqual(
+			codes(check("export default { panelSections: { people: { sticky: 1 } } }"))[0][1],
+			"panelSections.people.sticky",
+		)
 		self.assertEqual(
 			codes(check("export default { panelSections: { contacts_section: { collapsed: 'yes' } } }"))[0][
 				1
