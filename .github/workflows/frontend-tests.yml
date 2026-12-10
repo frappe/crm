@@ -32,12 +32,14 @@ jobs:
             # frontend/package.json links `@framework/ui` to a sibling frappe checkout
             # (link:../../frappe/ui); without it, anything importing from @framework/ui
             # fails to resolve. actions/checkout cannot place a repo outside the
-            # workspace, and only the `ui` package is needed.
+            # workspace. Only the `ui` package is needed, and the source of Flow's chat
+            # that its `FlowChat` compiles.
             - name: Clone frappe for @framework/ui
               run: |
                   git clone --depth 1 --branch develop --filter=blob:none --sparse \
                       https://github.com/frappe/frappe "$GITHUB_WORKSPACE/../frappe"
-                  git -C "$GITHUB_WORKSPACE/../frappe" sparse-checkout set ui frappe/geo frappe/public/js/frappe/utils
+                  git -C "$GITHUB_WORKSPACE/../frappe" sparse-checkout set ui frappe/geo frappe/public/js/frappe/utils \
+                      flow/frontend/src flow/harness/ui/core/src
 
             - uses: actions/setup-node@v4
               with:

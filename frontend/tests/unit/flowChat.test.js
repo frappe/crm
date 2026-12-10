@@ -18,6 +18,9 @@ const {
   openChat,
   answerApproval,
   approveAll,
+  recentChats,
+  loadRecentChats,
+  noteChatTitle,
 } = await import('@/components/FlowChat/askFlow')
 const { summarizeCall, plainValue } = await import(
   '@/components/FlowChat/approvalSummary'
@@ -521,5 +524,38 @@ describe('approvals', () => {
     expect(state).toMatchObject({ status: 'needs_you', approval: { seq: 36 } })
     foldFlowEvent(state, { partial: '', echo: null }, { type: 'run_started' })
     expect(state.approval).toBeNull()
+  })
+})
+
+describe('recent chats', () => {
+  const listed = [
+    { name: 'a', title: 'Pipeline' },
+    { name: 'b', title: null },
+  ]
+
+  beforeEach(async () => {
+    call.mockReset()
+    call.mockResolvedValue(listed)
+    await loadRecentChats()
+    call.mockClear()
+  })
+
+  it("lists Flow's chats, and keeps the list when Flow cannot be reached", async () => {
+    expect(recentChats.value).toEqual(listed)
+    call.mockRejectedValue(new Error('offline'))
+    await loadRecentChats()
+    expect(recentChats.value).toEqual(listed)
+  })
+
+  it('names a listed chat as its page reports it, without asking Flow', () => {
+    noteChatTitle('b', 'Follow-ups')
+    expect(recentChats.value[1]).toEqual({ name: 'b', title: 'Follow-ups' })
+    expect(call).not.toHaveBeenCalled()
+  })
+
+  it('lists again for a chat it does not know', async () => {
+    call.mockResolvedValue([{ name: 'c', title: 'New' }, ...listed])
+    await noteChatTitle('c', 'New')
+    expect(recentChats.value[0].name).toBe('c')
   })
 })

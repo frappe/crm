@@ -56,14 +56,24 @@ def compact_length(value) -> int:
 
 class TestScriptsApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = scripts
-	methods = frozenset({"get_script_context", "check_script", "save_script"})
-	reads = frozenset({"get_script_context"})
+	methods = frozenset(
+		{
+			"get_script_context",
+			"check_script",
+			"save_script",
+			"get_scripts",
+			"reorder_scripts",
+			"delete_script",
+		}
+	)
+	reads = frozenset({"get_script_context", "get_scripts"})
 	reads_with_post = frozenset({"check_script"})
 
 	def test_reads_do_not_write(self):
 		insert_row("Old class for reads", CLASS_SCRIPT)
 		writes = frappe.db.transaction_writes
 		scripts.get_script_context("CRM Deal", "Form")
+		scripts.get_scripts("CRM Deal", "Form", with_script=True)
 		scripts.check_script("CRM Deal", "Form", GOOD)
 		for view, script in (("List", LIST_SCRIPT), ("Kanban", KANBAN_SCRIPT)):
 			scripts.get_script_context("CRM Deal", view)
@@ -81,6 +91,9 @@ class TestPermission(IntegrationTestCase):
 				lambda: scripts.get_script_context("CRM Deal", "Form"),
 				lambda: scripts.check_script("CRM Deal", "Form", GOOD),
 				lambda: scripts.save_script("CRM Deal", "Form", GOOD),
+				lambda: scripts.get_scripts("CRM Deal", "Form"),
+				lambda: scripts.reorder_scripts("CRM Deal", "Form", []),
+				lambda: scripts.delete_script("Any script"),
 			):
 				self.assertRaises(frappe.PermissionError, call)
 
@@ -97,7 +110,7 @@ class TestGetScriptContext(IntegrationTestCase):
 		)
 		self.assertEqual(context["script"], {"name": "Site page script", "script": GOOD})
 		[other] = context["other_scripts"]
-		self.assertEqual(set(other), {"name", "format", "is_standard", "enabled", "summary"})
+		self.assertEqual(set(other), {"name", "format", "is_standard", "enabled", "priority", "summary"})
 		self.assertEqual(
 			(other["format"], other["summary"]), ("old", "Old-format script: Class CRMDeal (onRender).")
 		)
@@ -383,6 +396,128 @@ class TestCheckAndSave(IntegrationTestCase):
 		insert_row("A high", GOOD, priority=1)
 		insert_row("B newer", GOOD)
 		self.assertEqual(scripts.get_script_context("CRM Deal", "Form")["script"]["name"], "A high")
+
+
+class TestScriptsDialog(IntegrationTestCase):
+	"""get_scripts, reorder_scripts, delete_script and save_script by name: the record page's Page scripts dialog."""
+
+	def setUp(self):
+		clear_rows()
+
+	def get_names(self) -> list[str]:
+		return [row["name"] for row in scripts.get_scripts("CRM Deal", "Form")]
+
+	def test_get_scripts_contract_and_winning_order(self):
+		insert_row("Low", GOOD, priority=10)
+		insert_row("Old", CLASS_SCRIPT, priority=20, enabled=0)
+		insert_row("High", GOOD, priority=30)
+		insert_row("Newer low", GOOD, priority=10)
+		rows = scripts.get_scripts("CRM Deal", "Form")
+		self.assertEqual([row["name"] for row in rows], ["High", "Old", "Newer low", "Low"])
+		keys = {"name", "enabled", "priority", "format", "is_standard", "summary"}
+		self.assertEqual({frozenset(row) for row in rows}, {frozenset(keys)})
+		old = rows[1]
+		self.assertEqual((old["format"], old["enabled"], old["priority"]), ("old", False, 20))
+		self.assertTrue(old["summary"].startswith("Old-format script"))
+		self.assertEqual(rows[0]["summary"], "Hides tab 'emails' by condition.")
+		with_script = scripts.get_scripts("CRM Deal", "Form", with_script=True)
+		self.assertEqual(with_script[1]["script"], CLASS_SCRIPT)
+
+	def test_reorder_sets_priorities_in_steps_of_ten(self):
+		for name in ("A", "B", "C"):
+			insert_row(name, GOOD)
+		insert_row("Standard", CLASS_SCRIPT, is_standard=1)
+		rows = scripts.reorder_scripts("CRM Deal", "Form", ["B", "Standard", "C", "A"])
+		self.assertEqual(
+			[(row["name"], row["priority"]) for row in rows],
+			[("B", 40), ("Standard", 30), ("C", 20), ("A", 10)],
+		)
+		self.assertEqual(self.get_names(), ["B", "Standard", "C", "A"])
+
+	def test_reorder_needs_every_script_once(self):
+		insert_row("A", GOOD)
+		insert_row("B", GOOD)
+		for names in (["A"], ["A", "B", "B"], ["A", "B", "Unknown"]):
+			self.assertRaises(frappe.ValidationError, scripts.reorder_scripts, "CRM Deal", "Form", names)
+
+	def test_save_by_name_changes_that_row_only(self):
+		insert_row("Site", GOOD)
+		insert_row("Other", GOOD, enabled=0)
+		result = scripts.save_script("CRM Deal", "Form", GOOD.replace("Lost", "Won"), name="Other")
+		self.assertEqual((result["saved"], result["name"]), (True, "Other"))
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "Other", "enabled"), 0)
+		self.assertIn("Won", frappe.db.get_value("CRM Form Script", "Other", "script"))
+		self.assertNotIn("Won", frappe.db.get_value("CRM Form Script", "Site", "script"))
+
+	def test_save_switches_a_row_without_its_script(self):
+		insert_row("Site", GOOD)
+		result = scripts.save_script("CRM Deal", "Form", name="Site", enabled=False)
+		self.assertEqual((result["saved"], result["summary"]), (True, "Hides tab 'emails' by condition."))
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "Site", ["enabled", "script"]), (0, GOOD))
+
+	def test_new_name_creates_a_row_and_refuses_a_taken_name(self):
+		insert_row("Site", GOOD)
+		result = scripts.save_script("CRM Deal", "Form", GOOD, new_name="Second", enabled=False)
+		self.assertEqual(result["name"], "Second")
+		self.assertEqual(
+			frappe.db.get_value("CRM Form Script", "Second", ["dt", "view", "enabled"]),
+			("CRM Deal", "Form", 0),
+		)
+		self.assertRaises(
+			frappe.DuplicateEntryError, scripts.save_script, "CRM Deal", "Form", GOOD, new_name="Site"
+		)
+		self.assertRaises(frappe.ValidationError, scripts.save_script, "CRM Deal", "Form", new_name="Third")
+
+	def test_a_new_row_goes_on_top(self):
+		insert_row("A", GOOD)
+		insert_row("B", GOOD)
+		scripts.reorder_scripts("CRM Deal", "Form", ["A", "B"])
+		scripts.save_script("CRM Deal", "Form", GOOD, new_name="New")
+		self.assertEqual(self.get_names(), ["New", "A", "B"])
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "New", "priority"), 30)
+
+	def test_new_name_renames_a_named_row(self):
+		insert_row("Site", GOOD)
+		result = scripts.save_script("CRM Deal", "Form", GOOD, name="Site", new_name="Renamed")
+		self.assertEqual(result["name"], "Renamed")
+		self.assertEqual(self.get_names(), ["Renamed"])
+
+	def test_a_named_row_of_another_page_is_not_found(self):
+		insert_row("Site", GOOD)
+		self.assertRaises(
+			frappe.DoesNotExistError, scripts.save_script, "CRM Lead", "Form", GOOD, name="Site"
+		)
+
+	def test_errors_save_nothing(self):
+		insert_row("Site", GOOD)
+		result = scripts.save_script("CRM Deal", "Form", WRONG, name="Site")
+		self.assertEqual((result["saved"], result["name"]), (False, None))
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "Site", "script"), GOOD)
+
+	def test_an_old_format_row_saves_unchecked(self):
+		insert_row("Old", CLASS_SCRIPT)
+		changed = CLASS_SCRIPT.replace("onRender() {}", "onLoad() {}")
+		with patch("crm.page_scripts.save.ScriptCheck", side_effect=AssertionError("checked")):
+			result = scripts.save_script("CRM Deal", "Form", changed, name="Old")
+		self.assertEqual((result["saved"], result["problems"]), (True, []))
+		self.assertEqual(result["summary"], "Old-format script: Class CRMDeal (onLoad).")
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "Old", "script"), changed)
+
+	def test_a_standard_row_takes_enabled_and_order_only(self):
+		insert_row("Standard", CLASS_SCRIPT, is_standard=1)
+		scripts.save_script("CRM Deal", "Form", name="Standard", enabled=False)
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "Standard", "enabled"), 0)
+		changed = CLASS_SCRIPT.replace("onRender", "onLoad")
+		self.assertRaises(
+			frappe.ValidationError, scripts.save_script, "CRM Deal", "Form", changed, name="Standard"
+		)
+		self.assertRaises(frappe.ValidationError, scripts.delete_script, "Standard")
+
+	def test_delete(self):
+		insert_row("Site", GOOD)
+		self.assertEqual(scripts.delete_script("Site"), {"name": "Site", "deleted": True})
+		self.assertEqual(self.get_names(), [])
+		self.assertRaises(frappe.DoesNotExistError, scripts.delete_script, "Site")
 
 
 class TestListAndKanban(IntegrationTestCase):
