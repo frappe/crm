@@ -159,6 +159,7 @@ has_permission = {
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.has_permission",
 	"CRM Booking Page": "crm.fcrm.doctype.crm_booking_page.crm_booking_page.has_permission",
 	"Automation Run": "crm.permissions.automation_flow.has_run_permission",
+	"CRM View Settings": "crm.permissions.view_settings.has_permission",
 }
 
 # Automation Engine
