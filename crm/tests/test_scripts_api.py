@@ -18,9 +18,10 @@ SETUP_FORM = "function setupForm({ doc }) {\n  return { actions: [] }\n}"
 NON_ADMIN = "page-scripts-test-user@example.com"
 PAGES = ("CRM Deal", "CRM Lead", "CRM Organization")
 JSON_BODY = ("keys", "properties", "handlers", "page")
-# measured on the test site: Deal 3,451 (the generic page, with its products table, the tabs its
-# record.js adds and the quick actions Lead and Deal add); Lead and Organization are smaller
-JSON_LIMIT = 3500
+# measured on the test site: Deal 3,574 (the generic page, with its products table, the tabs its
+# record.js adds, the quick actions Lead and Deal add and the labels of the Side Panel sections
+# whose names do not say them); Lead and Organization are smaller
+JSON_LIMIT = 3600
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
