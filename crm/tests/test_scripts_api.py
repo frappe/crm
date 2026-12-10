@@ -21,8 +21,9 @@ JSON_BODY = ("keys", "properties", "handlers", "page")
 # measured on the test site: Deal 3,574 (the generic page, with its products table, the tabs its
 # record.js adds, the quick actions Lead and Deal add and the labels of the Side Panel sections
 # whose names do not say them); Lead and Organization are smaller. The `when` of the side panel
-# sections (SLA and the record.js ones) adds 120 on Deal (3,538 to 3,658 on a bench site), 86 on Lead
-JSON_LIMIT = 3720
+# sections (SLA and the record.js ones) adds 120 on Deal (3,538 to 3,658 on a bench site), 86 on Lead;
+# the header actions the record.js adds 43 more on Deal (3,701), 18 on Lead
+JSON_LIMIT = 3763
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
@@ -39,6 +40,11 @@ APP_TABS_SCRIPT = """export default {
   tabs: { whatsapp: { hidden: true }, events: { label: 'Meetings', icon: 'lucide-calendar-days' } },
   order: { tabs: ['events'] },
   onOpen(page) { page.tabs.activate('events') },
+}"""
+APP_ACTIONS_SCRIPT = """export default {
+  header: { convert: { label: 'Make deal' }, enrich: { hidden: true } },
+  quickActions: { website: { hidden: true } },
+  order: { header: ['convert'], quickActions: ['followUp'] },
 }"""
 APP_SECTIONS_SCRIPT = """export default {
   panelSections: { next_step: { hidden: true }, sla: { hidden: true } },
@@ -128,7 +134,8 @@ class TestGetScriptContext(IntegrationTestCase):
 
 	def test_the_deal_has_the_generic_page(self):
 		deal = scripts.get_script_context("CRM Deal", "Form")
-		self.assertEqual(deal["keys"]["header"]["builtin"], [])
+		# the page has no header action of its own: these are the Deal's record.js
+		self.assertEqual(deal["keys"]["header"]["builtin"], ["enrich", "create_quotation", "view_customer"])
 		self.assertEqual(deal["keys"]["tabs"]["builtinTakes"], ["hidden", "label", "icon"])
 		self.assertIn("details", deal["keys"]["tabs"]["builtin"])
 		self.assertIn("connections", deal["keys"]["panelSections"]["builtin"])
@@ -179,6 +186,13 @@ class TestGetScriptContext(IntegrationTestCase):
 		organization = scripts.get_script_context("CRM Organization", "Form")["keys"]["panelSections"]
 		self.assertEqual(organization["builtin"][-1], "contacts")
 		self.assertNotIn("next_step", organization["builtin"])
+
+	def test_lists_the_header_actions_crm_files_add(self):
+		header = lambda doctype: scripts.get_script_context(doctype, "Form")["keys"]["header"]["builtin"]  # noqa: E731
+		self.assertEqual(header("CRM Lead"), ["enrich", "convert"])
+		self.assertEqual(header("CRM Deal"), ["enrich", "create_quotation", "view_customer"])
+		self.assertEqual(header("CRM Organization"), ["enrich"])
+		self.assertEqual(header("Contact"), [])
 
 	def test_only_tables_the_page_draws(self):
 		tables = scripts.get_script_context("CRM Deal", "Form")["keys"]["fields"]["tables"]
@@ -440,6 +454,26 @@ class TestCheckAndSave(IntegrationTestCase):
 		# a layout section on a page whose record.js does not replace it takes hidden only
 		problems = scripts.check_script("CRM Lead", "Form", opened.replace("contacts", "person"))["problems"]
 		self.assertEqual([p["code"] for p in problems], ["not_patchable", "not_patchable"])
+
+	def test_a_script_patches_and_orders_the_header_actions_crm_files_add(self):
+		result = scripts.check_script("CRM Lead", "Form", APP_ACTIONS_SCRIPT)
+		self.assertEqual(result["problems"], [])
+		self.assertEqual(
+			result["summary"],
+			"Hides header action 'enrich'. Changes header action 'convert'. Hides quick action 'website'. "
+			"Moves header 'convert' first. Moves quickActions 'followUp' first.",
+		)
+		deal = "export default { header: { create_quotation: { hidden: true }, view_customer: { label: 'Customer' } } }"
+		self.assertEqual(scripts.check_script("CRM Deal", "Form", deal)["problems"], [])
+		task = "export default { header: { 'Redirect Action': { hidden: true } } }"
+		self.assertEqual(scripts.check_script("CRM Task", "Form", task)["problems"], [])
+
+	def test_another_doctype_has_no_such_header_actions(self):
+		problems = scripts.check_script("CRM Organization", "Form", APP_ACTIONS_SCRIPT)["problems"]
+		self.assertEqual(
+			[(p["code"], p["path"]) for p in problems],
+			[("unknown_item", "header.convert"), ("unknown_item", "quickActions.website")],
+		)
 
 	def test_another_doctype_has_no_such_panel_sections(self):
 		problems = scripts.check_script("CRM Organization", "Form", APP_SECTIONS_SCRIPT)["problems"]

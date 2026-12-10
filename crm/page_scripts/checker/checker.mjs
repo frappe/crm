@@ -6128,8 +6128,9 @@ var RESULT = "__pageScript__";
 * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
 * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
 * the doctype's views.json ({} without one) with `problems`, what it gets wrong.
-* `{ mode: 'appItems', source }` gives the names of the tabs, panel sections and
-* quick actions a CRM record.js adds, by key, so a site script may hide or order them.
+* `{ mode: 'appItems', source }` gives the names of the tabs, panel sections,
+* quick actions and header actions a CRM record.js adds, by key, so a site
+* script may hide or order them.
 * A Cards request also has `fieldTypes`, each row field's type.
 */
 async function main() {
@@ -6151,7 +6152,8 @@ function answer(request) {
 var APP_ITEM_KEYS = [
 	"tabs",
 	"panelSections",
-	"quickActions"
+	"quickActions",
+	"header"
 ];
 function getAppItemNames(source) {
 	const program = parse(source, {

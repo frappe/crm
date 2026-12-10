@@ -84,6 +84,12 @@ for (const file of [
 
 const { default: deal } = await import('@/doctypes/crm_deal/record.js')
 
+// the header actions the page shows: a hidden one stays in the layer as
+// `condition: false`, which the merge leaves out
+function shownActions(record) {
+  return record.stores.value.actions.filter((a) => a.condition !== false)
+}
+
 function open(doc = {}, { isPhone = false, call } = {}) {
   return runRecordScript(deal, {
     doctype: 'CRM Deal',
@@ -137,10 +143,10 @@ describe('CRM Deal record script', () => {
   })
 
   it('has Enrich in the header on a desktop only, and no main action', () => {
-    expect(open().stores.value.actions).toEqual([
+    expect(shownActions(open())).toEqual([
       expect.objectContaining({ name: 'enrich' }),
     ])
-    expect(open({}, { isPhone: true }).stores.value.actions).toEqual([])
+    expect(shownActions(open({}, { isPhone: true }))).toEqual([])
   })
 
   it("calls the primary contact's mobile, copied onto the deal", async () => {
@@ -258,7 +264,7 @@ function serverCall(answers) {
 }
 
 const headerLabels = (record) =>
-  record.stores.value.actions.map((action) => action.label)
+  shownActions(record).map((action) => action.label)
 
 describe('CRM Deal products', () => {
   const product = (values) => ({ idx: 1, qty: 1, rate: 0, ...values })

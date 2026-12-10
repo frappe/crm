@@ -84,7 +84,7 @@ class SiteNames:
 
 	@cached_property
 	def app_items(self) -> dict[str, list[str]]:
-		"""The tabs, panel sections and quick actions CRM's own record.js adds, by name: a site script may hide or order them."""
+		"""The tabs, panel sections, quick actions and header actions CRM's own record.js adds, by name: a site script may hide or order them."""
 		path = get_record_file_path(self.schema.doctype)
 		if self.schema.view != "Form" or not path or not os.path.exists(path):
 			return {}
