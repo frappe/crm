@@ -1,18 +1,22 @@
 {
 	"about": "The inputs of checker.mjs. Rebuild with: cd frontend && yarn build:checker",
-	"bundle": "31714dd8a50714847c4b442ff9ebe044414bb57c60c16c857cea318822db1d8b",
+	"bundle": "3fbc29ef7216f06ac2df9d2543a25f549e64bac74e4f2e80d3743662e7847039",
 	"sources": {
+		"frontend/src/doctypes/contact/views.json": "ee7283686bb4608ac7d45ca23ae62b82846c2f6c0f146becd6835056bac9cb0e",
 		"frontend/src/doctypes/crm_call_log/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
+		"frontend/src/doctypes/crm_deal/views.json": "9b86819aaa692c0261886dae933d432bcc42df8cb0f052be62e57679d04ae917",
+		"frontend/src/doctypes/crm_lead/views.json": "d2d06c55bf76c9d584e931b3b36de52f6c14bbe202bfad37adebb3cc94c595d0",
+		"frontend/src/doctypes/crm_organization/views.json": "06f3419c6c3d573d9be0c4b2fa5f39d13938764a696ad2f5e2b209761cba5046",
 		"frontend/src/doctypes/crm_task/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
 		"frontend/src/doctypes/fcrm_note/views.json": "877f827915242999282ddb30767ff6eb9c2862083b355d07b3c9f28840e7eb14",
-		"frontend/src/doctypes/views.js": "17c1cac0120041373b7825a6751bd2a28eaef9c7d8766c13295a442053dcd987",
+		"frontend/src/doctypes/views.js": "baeba4b1845db8dcba61183185b8ff3cd95df1d34f8ee5fa5ccb2dcd0bf4a2b0",
 		"frontend/src/pageScripts/cardRules.js": "a935b6e12cd2d52c211d012c19a818ada5f2db9aa0be3ee696041b0b9a955e22",
 		"frontend/src/pageScripts/checker/access.js": "87d9835a7bd4493dbb9e84e51d55dac19869aa4f6a32497e2a2fc813c5e4e4bc",
-		"frontend/src/pageScripts/checker/check.js": "d79bc00dfccffbe7fe57e11ce6c877ab5c2140c1a1e43eb65a61115c576dfab2",
+		"frontend/src/pageScripts/checker/check.js": "5e617c72df0afd3e389e33bbc40a810649ea42997d6bdfd96cd7afaf9da64f0e",
 		"frontend/src/pageScripts/checker/definition.js": "2bd9cab018b8fb91ec9d47c11dc8dc84310c7bbdff2d3004fd00c1eb67532797",
 		"frontend/src/pageScripts/checker/values.js": "e46fe7d2e778c15b956af739a65b353428e801bdc4c7689a23f68f876901a369",
 		"frontend/src/pageScripts/core/schema.js": "e8f3031e073e2bd7ccd1eef66fda0e5606f8541c03a48e7a32326a82f4145eef",
-		"frontend/src/pageScripts/core/validate.js": "35435891a1e89faaa15c289e21382a782125f0fafa9168c5a012d511658b53ad"
+		"frontend/src/pageScripts/core/validate.js": "0f8a167007c2a2bd6b2d572fa70e772c963101582308b92c581bdccbeb570ff2"
 	},
 	"packages": {
 		"acorn": "8.16.0"

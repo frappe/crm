@@ -1,0 +1,11 @@
+{
+  "tabs": {
+    "events": { "when": "saved record" },
+    "whatsapp": {
+      "when": "saved record, WhatsApp enabled for CRM"
+    },
+    "quotations": {
+      "when": "saved record, user may read Quotations"
+    }
+  }
+}
