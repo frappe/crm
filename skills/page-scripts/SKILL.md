@@ -10,7 +10,7 @@ A page script changes one CRM record page for everyone: tabs, fields, header but
 ## Steps
 
 1. **Read the page once per chat.** `call_api` with method `crm.api.scripts.get_script_context` and args `{"doctype": "<doctype>", "view": "Form"}`. Its `rules` give the format. Its `doc` lists the fields, and it lists the tabs, sections and header keys you can use. `script` and `other_scripts` are the page's scripts. Use only the keys it lists.
-2. **Write the whole script.** Keep what the current script does, unless the request changes it.
+2. **Write the whole script.** The script you change is the one the message holds, or the one the user names. Keep what it does, unless the request changes it. A new script starts empty: do not copy the context's `script`, which is only the page's first site script.
 3. **Check it.** `call_api` with method `crm.api.scripts.check_script` and args `{"doctype", "view": "Form", "script", "name", "new_name"}`:
    - `name`: the script's row name, when you change an existing script. Leave it out for a new one.
    - `new_name`: for a new script, a short name of 2 to 5 words that says what it does, such as "Lost reason required". For an existing script, only when the user asks to rename it.

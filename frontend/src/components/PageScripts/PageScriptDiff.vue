@@ -1,7 +1,7 @@
 <!-- Flow's draft against the script, line by line, in the code editor's box. -->
 <template>
   <div
-    class="script-diff overflow-auto rounded-lg bg-surface-gray-2 py-1.5 font-mono text-[13px] leading-[1.6]"
+    class="script-diff overflow-auto rounded-4 bg-surface-gray-2 py-1.5 font-mono text-[13px] leading-[1.6]"
     role="region"
     :aria-label="__('Flow\'s draft, as changes to the script')"
   >

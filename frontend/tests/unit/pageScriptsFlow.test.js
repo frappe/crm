@@ -238,6 +238,46 @@ describe('Page scripts Flow: a save Flow asks for', () => {
   })
 })
 
+describe('Page scripts Flow: suggested replies', () => {
+  it('reads on after the run ends until Flow suggests replies', async () => {
+    vi.useFakeTimers()
+    const served = [
+      [
+        { seq: 1, type: 'run_started' },
+        { seq: 2, ...said('Done.') },
+        { seq: 3, type: 'run_ended', reason: 'done' },
+      ],
+      [],
+      [{ seq: 4, type: 'replies_suggested', replies: ['Hide Calls too'] }],
+    ]
+    call.mockReset()
+    call.mockImplementation(async (method) => {
+      if (method === 'crm.api.home.ask_flow') return { session: 'S-B' }
+      if (method === 'frappe.flow.api.entries')
+        return { entries: served.shift() || [] }
+      return {}
+    })
+    const flow = useFlowDraft('CRM Lead')
+    await flow.ask('Hide Notes', { script: '', isNew: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(flow.status.value).toBe('answered')
+    expect(flow.turn.value.replies).toEqual([])
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(flow.turn.value.replies).toEqual(['Hide Calls too'])
+    const reads = call.mock.calls.filter(
+      ([method]) => method === 'frappe.flow.api.entries',
+    )
+    await vi.advanceTimersByTimeAsync(10000)
+    // it stops once the replies came
+    expect(
+      call.mock.calls.filter(
+        ([method]) => method === 'frappe.flow.api.entries',
+      ),
+    ).toHaveLength(reads.length)
+    vi.useRealTimers()
+  })
+})
+
 describe('Page scripts Flow: line diff', () => {
   it('marks removed and added lines and keeps the rest', () => {
     const diff = getLineDiff('a\nb\nc', 'a\nB\nc\nd')

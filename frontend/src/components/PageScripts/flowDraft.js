@@ -10,6 +10,8 @@ const SKILL = 'crm/page-scripts'
 const CHECK = 'crm.api.scripts.check_script'
 const SAVE = 'crm.api.scripts.save_script'
 const POLL_INTERVAL = 1500
+// Flow suggests replies a second or two after a run ends; the log is read this many more times
+const REPLY_POLLS = 3
 // a run ends with one of these; "paused" waits on the user's approval
 const ENDED = { done: 'answered', aborted: 'stopped', error: 'error' }
 
@@ -172,6 +174,7 @@ export function useFlowDraft(doctype) {
   })
   let cursor = 0
   let timer = null
+  let replyPolls = 0
 
   const turn = computed(() => readFlowTurn(state.entries, doctype))
   const status = computed(() => {
@@ -196,6 +199,7 @@ export function useFlowDraft(doctype) {
         const result = await call('crm.api.home.ask_flow', { message })
         state.session = result.session
       }
+      replyPolls = REPLY_POLLS
       poll()
     } catch (error) {
       state.error = error?.messages?.[0] || error?.message || 'failed'
@@ -216,8 +220,15 @@ export function useFlowDraft(doctype) {
       cursor = entry.seq
       readLogEntry(entry)
     }
-    if (turn.value.status === 'working' || state.resuming)
-      timer = setTimeout(poll, POLL_INTERVAL)
+    if (isLogOpen()) timer = setTimeout(poll, POLL_INTERVAL)
+  }
+
+  // read on while a run goes, and for a moment after it answers, until its replies come
+  function isLogOpen() {
+    if (turn.value.status === 'working' || state.resuming) return true
+    if (turn.value.status !== 'answered' || turn.value.replies.length)
+      return false
+    return replyPolls-- > 0
   }
 
   function readLogEntry(entry) {
@@ -252,6 +263,7 @@ export function useFlowDraft(doctype) {
     try {
       await sendApprovalAnswers(state.session, approval)
       state.approval = null
+      replyPolls = REPLY_POLLS
       poll()
     } catch (error) {
       state.resuming = false
