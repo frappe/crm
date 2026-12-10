@@ -4,12 +4,12 @@ A doctype changes its generic list page (`/crm/<slug>`) and generic record page 
 
 ## Where a script lives
 
-| Source                                                         | Record page                                                | List page                                 | Kanban cards               | Runs                                            |
-| -------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------- | -------------------------- | ----------------------------------------------- |
-| A file CRM bundles                                             | `frontend/src/doctypes/<dt_slug>/record.js` or `record.ts` | `list.js` or `list.ts` in the same folder | `kanban.js` or `kanban.ts` | First                                           |
-| A `CRM Form Script` row (`is_standard` for another app's rows) | `view` = `Form`                                            | `view` = `List`                           | `view` = `Kanban`          | After the bundled file, one row after the other |
+| Source                                                         | Record page                                                | List page                                 | Kanban cards               | Cards view               | Runs                                            |
+| -------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------- | -------------------------- | ------------------------ | ----------------------------------------------- |
+| A file CRM bundles                                             | `frontend/src/doctypes/<dt_slug>/record.js` or `record.ts` | `list.js` or `list.ts` in the same folder | `kanban.js` or `kanban.ts` | `cards.js` or `cards.ts` | First                                           |
+| A `CRM Form Script` row (`is_standard` for another app's rows) | `view` = `Form`                                            | `view` = `List`                           | `view` = `Kanban`          | None                     | After the bundled file, one row after the other |
 
-`<dt_slug>` is the doctype name in lower case with `_` for spaces, such as `crm_task`. The same folder may hold `views.json`, which says how the doctype's pages show in CRM: `{ "record": "dialog" }` opens its records in a dialog over the page the user is on (CRM Task, CRM Call Log and FCRM Note; see [Records in a dialog](#records-in-a-dialog)). The pages' addresses live in `crm/api/page_routes.json`, which the server reads to build links. So `page_routes.json` holds the addresses, `views.json` how a doctype's pages show, and `record.js`, `list.js` and `kanban.js` what each view draws. CRM's own files are page scripts: one `export default { … }` (see [Record page script](#record-page-script), [List page](#list-page) and [Kanban cards](#kanban-cards)). An old file or row exports one class per doctype, named after the doctype with no spaces (`class CRMTask`), and still runs; a row holds the class as text. Another app ships its scripts as standard `CRM Form Script` rows; it builds components with the `h` the controller gets.
+`<dt_slug>` is the doctype name in lower case with `_` for spaces, such as `crm_task`. The same folder may hold `views.json`, which says how the doctype's pages show in CRM: `"record": "dialog"` opens its records in a dialog over the page the user is on (CRM Task, CRM Call Log and FCRM Note; see [Records in a dialog](#records-in-a-dialog)); `"views"` lists the view types its list page offers, from `list`, `group_by`, `kanban` and `cards` (without it: `list`, `group_by` and `kanban`, which needs a Select or Link field); and `"default_view"` is the view type the list opens on until the user sets a default view of their own (without it: `list`). FCRM Note has `{ "record": "dialog", "views": ["list", "cards"], "default_view": "cards" }`. The checker refuses a view type CRM does not know and a `default_view` that is not in `views`. The pages' addresses live in `crm/api/page_routes.json`, which the server reads to build links. So `page_routes.json` holds the addresses, `views.json` how a doctype's pages show, and `record.js`, `list.js`, `kanban.js` and `cards.js` what each view draws. CRM's own files are page scripts: one `export default { … }` (see [Record page script](#record-page-script), [List page](#list-page), [Kanban cards](#kanban-cards) and [Cards view](#cards-view)). An old file or row exports one class per doctype, named after the doctype with no spaces (`class CRMTask`), and still runs; a row holds the class as text. Another app ships its scripts as standard `CRM Form Script` rows; it builds components with the `h` the controller gets.
 
 A controller gets these helpers on `this`: `call`, `toast`, `createDialog`, `formDialog`, `router`, `socket`, `h`, `throwError`, `getMeta`, and `crm.makePhoneCall` and `crm.openSettings`. A record controller also gets `this.doc`. An old class list controller also gets `this.list` (the list's last response as `data`, and `reload()`). Record and class list controllers also get `this.isPhone`, a read-only ref that is true below 640px, so one script can lay out for both widths.
 
@@ -306,6 +306,34 @@ export default {
   },
   counts: ['emails', 'comments', 'notes', 'tasks'],
   cardActions: ['note', 'task', 'call'],
+}
+```
+
+## Cards view
+
+A list page whose `views.json` lists `cards` has a Cards view: an even grid of cards, columns at least 16rem wide, each card as tall as its content; on a phone one column. `frontend/src/doctypes/<dt_slug>/cards.js` (or `cards.ts`) says what a card shows. It is CRM's own file: there is no `CRM Form Script` row and no setting per user. `crm.api.scripts.check_script` checks a draft with `view` = `Cards`; `save_script` does not take it.
+
+| Key         | Value                | What it does                                                                                                                                             |
+| ----------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`     | A fieldname          | The card's first line. Without it, the title field, else the name.                                                                                       |
+| `subtitle`  | A fieldname          | The line under the title, left out when empty. A Link or Dynamic Link shows the linked record's title with its doctype's icon, as a link to that record. |
+| `body`      | A fieldname          | A Text Editor, Text, Small Text or Long Text field, as plain lines: list bullets and numbers stay, bold and headings do not.                             |
+| `bodyLines` | A number from 1 to 6 | The body's lines before an ellipsis. Without it, 3.                                                                                                      |
+| `footer`    | Up to 2 fieldnames   | The bottom line, left and right, drawn as the list draws the field: a user as avatar and name, a date as "2 hours ago" with the exact time on hover.     |
+| `columns`   | Keyed by fieldname   | `{ format(value, row), badge, icon, tooltip }` for the title, subtitle or a footer field, as the List page's `columns` draw a cell.                      |
+
+There is no actions key. A card's `⋯` and its right-click menu have Open, Open full page (a record that opens in a dialog), Copy link, the List page script's `rowActions`, then Delete. A checkbox shows beside `⋯` on hover; with a card selected, a click on a card selects it, and the List view's bulk bar shows, with the List page script's `bulkActions`. On a phone `⋯` always shows, and Select is in the header's `⋯`. New, the header, the empty state and `fetch` come from the List page script. A Cards view offers page sizes 20, 50 and 100.
+
+The checker refuses a field the doctype does not have, a `body` that is not one of the text types, a `bodyLines` outside 1 to 6 and a `footer` of more than 2 fields. A card's `row` has the name, the title field and the fields cards.js names (a Dynamic Link's doctype field too), and the List page script's `fetch`. The rows come from `crm.api.list_view.get_list_view` with `view_type: "cards"` and `fields`; its `link_titles` has the titles of Link and Dynamic Link values.
+
+```js
+// frontend/src/doctypes/fcrm_note/cards.js
+export default {
+  title: 'title',
+  subtitle: 'reference_docname',
+  body: 'content',
+  bodyLines: 3,
+  footer: ['owner', 'modified'],
 }
 ```
 

@@ -19,6 +19,7 @@
             variant="solid"
             :label="submitLabel || __('Create')"
             :loading="loading"
+            :disabled="disabled"
             @click="emit('submit')"
           />
         </slot>
@@ -42,6 +43,8 @@ defineProps({
   /** The submit button's label, translated; Create by default. */
   submitLabel: { type: String, default: '' },
   loading: { type: Boolean, default: false },
+  /** The submit button waits, as for its record. */
+  disabled: { type: Boolean, default: false },
   /** A swipe, a tap outside or Back may close it. */
   dismissible: { type: Boolean, default: true },
   /** Back closes it through an entry of its own; off when the URL holds it open. */

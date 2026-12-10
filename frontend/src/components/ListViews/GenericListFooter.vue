@@ -36,11 +36,12 @@
 
 <script setup>
 import { Button, Skeleton, TabButtons, Tooltip } from 'frappe-ui'
+import { computed } from 'vue'
 
-const PAGE_SIZES = [20, 50, 100, 500]
-
-defineProps({
+const props = defineProps({
   pageSize: { type: Number, default: 20 },
+  // the page sizes offered; a Cards view stops at 100
+  pageSizes: { type: Array, default: () => [20, 50, 100, 500] },
   rowCount: { type: Number, default: 0 },
   totalCount: { type: Number, default: 0 },
   // the total is a floor: more records match than were counted
@@ -51,8 +52,7 @@ defineProps({
 
 const emit = defineEmits(['loadMore', 'pageSize', 'count'])
 
-const pageSizeTabs = PAGE_SIZES.map((size) => ({
-  label: String(size),
-  value: size,
-}))
+const pageSizeTabs = computed(() =>
+  props.pageSizes.map((size) => ({ label: String(size), value: size })),
+)
 </script>

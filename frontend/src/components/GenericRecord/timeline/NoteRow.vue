@@ -34,7 +34,7 @@
 <script setup>
 import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
 import { sanitizeHTML } from '@/utils'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { openRecordDialog } from '@/utils/recordDialogOpen'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -48,6 +48,6 @@ const note = computed(() => props.activity.data)
 
 // the note opens in its dialog, over the record; a save there reloads the timeline
 function open() {
-  router.push(getDoctypeRoute('FCRM Note', note.value.name))
+  openRecordDialog(router, 'FCRM Note', note.value)
 }
 </script>

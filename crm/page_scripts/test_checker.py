@@ -575,8 +575,22 @@ class TestListPage(IntegrationTestCase):
 		self.assertEqual(codes(check(script)), [])
 
 	def test_views_mode_gives_a_doctypes_views_json(self):
-		self.assertEqual(run_checker({"mode": "views", "doctype": "CRM Task"}), {"record": "dialog"})
-		self.assertEqual(run_checker({"mode": "views", "doctype": "CRM Deal"}), {})
+		self.assertEqual(
+			run_checker({"mode": "views", "doctype": "CRM Task"}), {"record": "dialog", "problems": []}
+		)
+		self.assertEqual(run_checker({"mode": "views", "doctype": "CRM Deal"}), {"problems": []})
+		self.assertEqual(
+			run_checker({"mode": "views", "doctype": "FCRM Note"}),
+			{"record": "dialog", "views": ["list", "cards"], "default_view": "cards", "problems": []},
+		)
+
+	def test_every_views_json_is_valid(self):
+		folder = os.path.join(REPOSITORY, "frontend", "src", "doctypes")
+		for name in sorted(os.listdir(folder)):
+			if not os.path.exists(os.path.join(folder, name, "views.json")):
+				continue
+			doctype = frappe.unscrub(name).replace("Crm ", "CRM ").replace("Fcrm ", "FCRM ")
+			self.assertEqual(run_checker({"mode": "views", "doctype": doctype})["problems"], [], name)
 
 	def test_run_paths_send_what_their_key_sends(self):
 		ok = """export default {
@@ -615,6 +629,61 @@ class TestListPage(IntegrationTestCase):
 		self.assertEqual(
 			list_check("export default { counts: ['notes'], cardActions: ['task'] }", "Kanban").summary,
 			"Shows counts notes. Card + adds task.",
+		)
+
+
+def cards_check(script: str) -> ScriptCheck:
+	return check(script, doctype="FCRM Note", view="Cards")
+
+
+class TestCardsScript(IntegrationTestCase):
+	"""cards.js: fieldnames of the doctype, a text body, 1 to 6 body lines, at most 2 footer fields."""
+
+	def test_the_note_cards_js_is_clean(self):
+		source = read(REPOSITORY, "frontend", "src", "doctypes", "fcrm_note", "cards.js")
+		result = cards_check(source)
+		self.assertEqual(result.problems, [])
+		self.assertEqual(
+			result.summary,
+			"Card shows title title; subtitle reference_docname; body content (3 lines); footer owner, modified.",
+		)
+
+	def test_unknown_fields_are_refused(self):
+		result = cards_check(
+			"export default { title: 'titel', subtitle: 'refrence', footer: ['owner', 'x'] }"
+		)
+		self.assertEqual(
+			codes(result),
+			[("unknown_field", "title"), ("unknown_field", "subtitle"), ("unknown_field", "footer")],
+		)
+		self.assertTrue(result.has_errors)
+
+	def test_body_lines_and_footer_are_checked(self):
+		result = cards_check(
+			"export default { body: 'title', bodyLines: 7, footer: ['owner', 'modified', 'creation'] }"
+		)
+		self.assertEqual(
+			codes(result), [("wrong_type", "body"), ("wrong_type", "bodyLines"), ("wrong_shape", "footer")]
+		)
+		self.assertIn("title is Data", problem_at(result, "body")["message"])
+		self.assertEqual(
+			codes(cards_check("export default { bodyLines: 1.5 }")), [("wrong_type", "bodyLines")]
+		)
+		self.assertEqual(
+			codes(cards_check("export default { bodyLines: '3' }")), [("wrong_type", "bodyLines")]
+		)
+
+	def test_a_column_reads_the_card_fields(self):
+		script = """export default {
+  subtitle: 'reference_docname',
+  columns: { reference_docname: { format: (value, row) => row.reference_docname + row.pinned } },
+}"""
+		self.assertEqual(codes(cards_check(script)), [("not_fetched", "row.pinned")])
+
+	def test_another_views_keys_are_refused(self):
+		self.assertEqual(
+			codes(cards_check("export default { rowActions: {}, counts: [] }")),
+			[("unknown_key", "rowActions"), ("unknown_key", "counts")],
 		)
 
 

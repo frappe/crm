@@ -1,3 +1,4 @@
+import { getViewTypes } from '@/doctypes/views'
 import { formatDate, formatDuration, website } from '@/utils'
 import {
   SLA_RESPONSE_TIMES,
@@ -13,6 +14,19 @@ const DOCSTATUS = [
   { label: 'Cancelled', theme: 'red' },
 ]
 const TIMESTAMP_KEYS = ['modified', 'creation']
+const BLOCKS = [
+  'P',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'DIV',
+  'BLOCKQUOTE',
+  'PRE',
+]
+const SKIPPED = ['SCRIPT', 'STYLE']
 const SPLIT_FIELDTYPES = ['Select', 'Link']
 const COMMENTS_SHOWN = 99
 // a header label's 13px text, and the room around it for the padding and sort arrow
@@ -71,7 +85,7 @@ export function getCell(column, record, options = {}) {
   if (formatters[column.type] && value != null && value !== '') {
     return { ...cell, label: formatters[column.type](column.key, record) }
   }
-  return { ...cell, ...getTypedCell(column, value, linkTitles) }
+  return { ...cell, ...getTypedCell(column, record, linkTitles) }
 }
 
 /** Cells drawn from the column's key or its meta field: status badges, people, tags, comments, links. */
@@ -121,12 +135,18 @@ function getSlaCell(column, record) {
   }
 }
 
-function getTypedCell(column, value, linkTitles) {
+function getTypedCell(column, record, linkTitles) {
+  const value = record[column.key]
   switch (column.type) {
     case 'Link':
       return {
         kind: column.options === 'User' && value ? 'user' : 'text',
         label: getLinkTitle(column.options, value, linkTitles),
+      }
+    // its doctype is the value of the field its options name
+    case 'Dynamic Link':
+      return {
+        label: getLinkTitle(record[column.options], value, linkTitles),
       }
     case 'Data':
       return column.options === 'URL' && value
@@ -150,10 +170,24 @@ function getTypedCell(column, value, linkTitles) {
   }
 }
 
-// a parsed document runs no script and loads no image
+// a list cell has one line: each block or list item a sentence of it
 function getPlainText(html) {
+  return getPlainLines(html).replaceAll('\n', ' ')
+}
+
+/**
+ * Rich text as plain lines: a list item keeps its bullet ("• ") or number
+ * ("1. "); headings, bold and links become plain text. A parsed document runs
+ * no script and loads no image.
+ */
+export function getPlainLines(html) {
   if (!html) return ''
-  return new DOMParser().parseFromString(html, 'text/html').body.textContent
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  return getText(doc.body)
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n')
 }
 
 export function getDocstatus(docstatus) {
@@ -244,11 +278,15 @@ export function getSplitFields(fields = []) {
   )
 }
 
-/** The view types a doctype offers; Kanban needs a Select or Link field. */
-export function getAllowedViews(fields) {
-  const views = ['list', 'group_by']
-  if (getSplitFields(fields).length) views.push('kanban')
-  return views
+/**
+ * The view types a doctype offers: its views.json's `views`, else list, group
+ * by and kanban. Kanban needs a Select or Link field.
+ */
+export function getAllowedViews(fields, doctype = null) {
+  const views = getViewTypes(doctype)
+  return getSplitFields(fields).length
+    ? views
+    : views.filter((type) => type !== 'kanban')
 }
 
 /** Bulk actions the user may run, from get_data's permissions. */
@@ -324,4 +362,24 @@ export function getEmptyState(doctype, meta, emptyState = null) {
     docsLink: own.docsLink || '',
     icon: own.icon || 'file-text',
   }
+}
+
+// a node's text, a block or list item ending its line, an item with its bullet or number
+function getText(node) {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent
+  if (node.nodeType !== Node.ELEMENT_NODE || SKIPPED.includes(node.tagName))
+    return ''
+  if (node.tagName === 'BR') return '\n'
+  const text = [...node.childNodes].map(getText).join('')
+  if (node.tagName === 'LI') return `\n${getListMarker(node)}${text}\n`
+  return BLOCKS.includes(node.tagName) ? `\n${text}\n` : text
+}
+
+function getListMarker(item) {
+  const list = item.parentElement
+  if (list?.tagName === 'OL') {
+    const items = [...list.children].filter((child) => child.tagName === 'LI')
+    return `${items.indexOf(item) + 1}. `
+  }
+  return list?.tagName === 'UL' ? '• ' : ''
 }

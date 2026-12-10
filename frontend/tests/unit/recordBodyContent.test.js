@@ -38,6 +38,7 @@ describe("a dialog's first skeleton", () => {
     expect(getRecordBodySkeleton('CRM Call Log')).toEqual({
       component: CallSkeleton,
       hasPhoneMain,
+      isOwn: true,
     })
   })
 
@@ -46,6 +47,7 @@ describe("a dialog's first skeleton", () => {
       const skeleton = getRecordBodySkeleton(doctype)
       expect(skeleton.component).toBe(DefaultSkeleton)
       expect(skeleton.hasPhoneMain({ name: 'x' })).toBe(false)
+      expect(skeleton.isOwn).toBe(false)
     }
   })
 })

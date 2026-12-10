@@ -1,3 +1,5 @@
+import { VIEW_TYPES } from '@/doctypes/views'
+
 // Doctypes with a hand-built page; they open there, and their generic URL redirects there.
 // The server reads their paths from crm/api/page_routes.json; tests pin it here.
 // Contact and CRM Organization have moved: their routes render the generic pages under
@@ -53,7 +55,8 @@ export function getDoctypeNoun(doctype) {
   return __(doctype.replace(/^F?CRM /, ''))
 }
 
-export const STANDARD_VIEW_TYPES = ['list', 'kanban', 'group_by']
+// the view types a list URL may name; cards shows only where a views.json lists it
+export const STANDARD_VIEW_TYPES = VIEW_TYPES
 
 // First path words of CRM's own routes, such as "dashboard". Pages keep these
 // words, so a doctype whose slug is one of them opens under /app/<slug>.

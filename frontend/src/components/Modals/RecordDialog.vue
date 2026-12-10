@@ -5,6 +5,7 @@
     :key="request.path"
     v-model="open"
     routed
+    :pageLoad="Boolean(request.pageLoad)"
     :doctype="request.doctype"
     :docname="request.name"
     :doctypeTitle="getDoctypeNoun(request.doctype)"

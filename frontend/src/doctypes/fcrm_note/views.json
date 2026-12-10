@@ -1,3 +1,5 @@
 {
-  "record": "dialog"
+  "record": "dialog",
+  "views": ["list", "cards"],
+  "default_view": "cards"
 }

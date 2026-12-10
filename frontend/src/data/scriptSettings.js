@@ -80,6 +80,19 @@ const SETTINGS = {
     // the record page's tabs the timeline holds; a card counts and adds to them
     activityTabs: { store: 'activityTabs', initial: emptyList, check: isList },
   },
+  // cards.js: what a card of the Cards view shows (utils/cards.js)
+  Cards: {
+    columns: { store: 'columns', initial: emptyList, check: isList },
+    title: cardValue('title'),
+    subtitle: cardValue('subtitle'),
+    body: cardValue('body'),
+    bodyLines: cardValue('bodyLines'),
+    footer: { store: 'footer', initial: () => null, check: isList },
+  },
+}
+
+function cardValue(store) {
+  return { store, initial: () => null, check: () => true }
 }
 
 // scripts already warned about an old name, per controller class

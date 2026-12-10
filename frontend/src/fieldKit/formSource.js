@@ -9,7 +9,7 @@ import { useLinkTitles } from '@/data/linkTitles'
  * `onChange` (with a grid cell's row), `onButton`, `onRowAdd`, `onRowRemove`,
  * `titles`, `record` (a saved record's address) and `enriched`. It is a
  * dialog's own values (`context`, or a layout preview), or a record's
- * (`useDocument`).
+ * (`useDocument`), drawn as `placeholder` until the record loads.
  */
 export function useFormSource(props) {
   if (props.context || props.preview) return valuesSource(props)
@@ -20,7 +20,8 @@ function recordSource(props) {
   // the explicit docname is known before the record loads; `data.name` is empty until then
   const docname = props.docname || props.data?.name || ''
   const record = useDocument(props.doctype, docname)
-  const { document, triggerOnChange, triggerButton } = record
+  const { triggerOnChange, triggerButton } = record
+  const document = withPlaceholder(record.document, props)
   const titles = docname ? useLinkTitles(props.doctype, docname) : null
   return {
     document,
@@ -57,4 +58,16 @@ function valuesSource(props) {
     },
     onButton: (field, row) => field.click?.(row || document.doc),
   }
+}
+
+// the record with `placeholder` as its doc until the record loads; the form
+// switches to the record in place, with no second mount
+function withPlaceholder(document, props) {
+  return new Proxy(document, {
+    get(target, key, receiver) {
+      if (key === 'doc' && props.placeholder && !target.doc?.name)
+        return props.placeholder
+      return Reflect.get(target, key, receiver)
+    },
+  })
 }

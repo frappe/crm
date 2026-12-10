@@ -20,6 +20,19 @@ KANBAN_NOTE = (
 	"Card fields as name:type. A card has the loaded ones and the List page script's fetch; add any other "
 	"a function reads from row to that fetch."
 )
+CARDS_NOTE = (
+	"Card fields as name:type. A card has the loaded ones, the fields cards.js names and the List page "
+	"script's fetch; add any other a function reads from row to that fetch."
+)
+NOTES = {"List": LIST_NOTE, "Kanban": KANBAN_NOTE, "Cards": CARDS_NOTE}
+# Frappe's own fields a row may load, by type
+STANDARD_FIELD_TYPES = {
+	"name": "Data",
+	"owner": "Link",
+	"modified_by": "Link",
+	"creation": "Datetime",
+	"modified": "Datetime",
+}
 
 
 class DocFields:
@@ -66,11 +79,12 @@ def describe_field(df) -> str:
 
 
 class ListFields:
-	"""The fields a List or Kanban page's rows may have, and those every row loads.
+	"""The fields a List, Kanban or Cards page's rows may have, and those every row loads.
 
-	Every row loads the doctype's default list rows (its controller's `default_list_data`, else
-	the meta's), the title and image fields, `docstatus` on a submittable doctype, and on a board
-	the activity counts. A script's `fetch` loads any other field.
+	Every row loads the title and image fields and `docstatus` on a submittable doctype; a list
+	row also the doctype's default list rows (its controller's `default_list_data`, else the
+	meta's), and a board card the activity counts. A card loads the fields cards.js names. A
+	List script's `fetch` loads any other field.
 	"""
 
 	def __init__(self, schema):
@@ -89,7 +103,7 @@ class ListFields:
 		"""The fields every row loads, whatever the user's columns."""
 		meta = self.meta
 		extra = ["name", meta.title_field, meta.image_field, "docstatus" if meta.is_submittable else None]
-		rows = get_default_list_columns(self.schema.doctype)[1] or []
+		rows = [] if self.schema.view == "Cards" else get_default_list_columns(self.schema.doctype)[1] or []
 		return unique([name for name in (*rows, *extra, *self.count_names) if name])
 
 	@property
@@ -100,6 +114,11 @@ class ListFields:
 			for df in self.value_fields
 			if df.fieldtype == "Select"
 		}
+
+	@property
+	def field_types(self) -> dict[str, str]:
+		"""Each field a row may load, with its type."""
+		return {**STANDARD_FIELD_TYPES, **{df.fieldname: df.fieldtype for df in self.value_fields}}
 
 	@property
 	def count_names(self) -> list[str]:
@@ -131,7 +150,7 @@ class ListFields:
 		fields = {df.fieldname: describe_field(df) for df in self.value_fields}
 		default = self.default_names
 		other = [name for name in fields if name not in default]
-		note = LIST_NOTE if self.schema.view == "List" else KANBAN_NOTE
+		note = NOTES[self.schema.view]
 		options = self.listed_options
 		described = {
 			"note": f"{note} {OPTIONS_NOTE}" if options else note,

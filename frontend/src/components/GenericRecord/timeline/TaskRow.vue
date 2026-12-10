@@ -3,7 +3,7 @@
   <button
     type="button"
     class="flex w-full items-center gap-2 rounded-5 border bg-surface-base p-3 text-start hover:bg-surface-gray-1"
-    @click="router.push(getDoctypeRoute('CRM Task', activity.data.name))"
+    @click="openRecordDialog(router, 'CRM Task', activity.data)"
   >
     <span class="text-base text-ink-gray-8">{{ activity.data.title }}</span>
     <Badge
@@ -16,7 +16,7 @@
 </template>
 
 <script setup>
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { openRecordDialog } from '@/utils/recordDialogOpen'
 import { Badge } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 

@@ -80,6 +80,7 @@ class ScriptCheck:
 			"rowFields": fields.default_names,
 			"selectOptions": fields.select_options,
 			"fetchSources": self.get_fetch_sources(),
+			**({"fieldTypes": fields.field_types} if self.schema.view == "Cards" else {}),
 		}
 
 	def get_fetch_sources(self) -> list[str]:

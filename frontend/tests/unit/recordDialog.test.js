@@ -71,6 +71,12 @@ describe('record dialog routes', () => {
     )
     expect(local.push).toHaveBeenCalledWith('/tasks/7')
     expect(recordDialog.value).toBeNull()
+    // the record's own navigation then says the page was loaded there
+    const list = resolve('/tasks/view/list')
+    afterRecordDialogNavigation(local, resolve('/tasks/7'), list)
+    expect(recordDialog.value).toMatchObject({ name: '7', pageLoad: true })
+    afterRecordDialogNavigation(local, resolve('/tasks/8'), list)
+    expect(recordDialog.value).toMatchObject({ name: '8', pageLoad: false })
   })
 
   it('keeps the address over its own list, and leaves a full page alone', () => {
@@ -143,6 +149,7 @@ describe('record dialog routes', () => {
       name: 'c/1',
       path: '/deals/D-1#call-logs/c%2F1',
       under: null,
+      pageLoad: true,
     })
     afterRecordDialogNavigation(local, resolve('/deals/D-1#tasks'), deal)
     expect(recordDialog.value).toBeNull()

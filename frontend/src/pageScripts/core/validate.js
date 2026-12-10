@@ -81,8 +81,17 @@ function validateObject(context, key, value) {
 
 function validateValue(context, key, value) {
   const spec = context.schema.getKey(key)
-  if (context.isUnknown(value) || hasType(spec, value)) return
-  problem(context, key, 'wrong_type', `'${key}' must be ${describeType(spec)}`)
+  if (context.isUnknown(value)) return
+  if (!hasType(spec, value)) {
+    problem(
+      context,
+      key,
+      'wrong_type',
+      `'${key}' must be ${describeType(spec)}`,
+    )
+  } else if (spec.fieldname && typeof value === 'string') {
+    validateFieldnames(context, key, [value])
+  }
 }
 
 function validateItems(context, path, kindName, items) {

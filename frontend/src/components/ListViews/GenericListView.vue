@@ -418,7 +418,7 @@ function contextMenuOptions(name) {
   const unselect = onSelection
     ? clearSelection
     : () => (selection.value = selection.value.filter((n) => n !== name))
-  const row = shownRows.value.find((r) => r.name === name) ?? { name }
+  const row = findRow(name) ?? { name }
   const href = router.resolve(rowLink(row)).href
   return getRowContextMenu({
     selectionCount: onSelection ? names.length : 0,
@@ -454,8 +454,13 @@ useResizeObserver(
 // a record opened from its row shows the row's part of its body at once
 function seedOpenedRow(event) {
   const name = rowNameAt(event.target)
-  const row = name && shownRows.value.find((r) => r.name === name)
+  const row = name && findRow(name)
   if (row) seedRecordBody(props.doctype, row)
+}
+
+// a row's name from the page is text; a numbered doctype's rows hold numbers
+function findRow(name) {
+  return shownRows.value.find((row) => String(row.name) === name)
 }
 
 function rowLink(row) {

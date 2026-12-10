@@ -519,7 +519,7 @@ describe('bundled files', () => {
     expect(new module.ProjectBrief().greeting('Acme')).toBe('Hello Acme')
   })
 
-  it('ship as record.js, list.js and kanban.js files', async () => {
+  it('ship as record.js, list.js, kanban.js and cards.js files', async () => {
     const files = import.meta.glob('../../src/doctypes/*/*.{js,ts}')
     expect(Object.keys(files).sort()).toEqual([
       '../../src/doctypes/contact/list.js',
@@ -540,6 +540,8 @@ describe('bundled files', () => {
       '../../src/doctypes/crm_task/kanban.js',
       '../../src/doctypes/crm_task/list.js',
       '../../src/doctypes/crm_task/record.js',
+      '../../src/doctypes/fcrm_note/cards.js',
+      '../../src/doctypes/fcrm_note/list.js',
       '../../src/doctypes/fcrm_note/record.js',
     ])
   })

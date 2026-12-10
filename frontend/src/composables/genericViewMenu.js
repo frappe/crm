@@ -7,6 +7,7 @@ import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
 import ListIcon from '@/components/Icons/ListIcon.vue'
 import PinIcon from '@/components/Icons/PinIcon.vue'
 import UnpinIcon from '@/components/Icons/UnpinIcon.vue'
+import { getDefaultViewType } from '@/doctypes/views'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { viewsStore } from '@/stores/views'
@@ -21,6 +22,10 @@ const VIEW_TYPES = {
   list: { label: 'List', icon: markRaw(ListIcon) },
   group_by: { label: 'Group By', icon: markRaw(GroupByIcon) },
   kanban: { label: 'Kanban', icon: markRaw(KanbanIcon) },
+  cards: {
+    label: 'Cards',
+    icon: () => h(Icon, { icon: 'lucide-layout-grid', class: 'h-4 w-4' }),
+  },
 }
 
 /**
@@ -103,10 +108,15 @@ export function useGenericViewMenu({
       .filter((group) => group.options.length)
   }
 
+  // with no default of the user's, the doctype's own (views.json), else List
   function isDefault(v, type) {
     const doctypeDefault = store.getDoctypeDefaultView(doctype)
     if (v?.is_default) return true
-    return type === 'list' && !doctypeDefault && !standardDefault()
+    return (
+      type === getDefaultViewType(doctype) &&
+      !doctypeDefault &&
+      !standardDefault()
+    )
   }
 
   function standardDefault() {

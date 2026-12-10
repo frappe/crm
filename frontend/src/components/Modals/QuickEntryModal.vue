@@ -44,6 +44,7 @@
   </Dialog>
 </template>
 <script setup>
+import { getQuickEntryLayout } from '@/data/quickEntryLayout'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import FieldLayoutEditor from '@/components/FieldLayoutEditor.vue'
 import { useDebounceFn } from '@vueuse/core'
@@ -119,6 +120,7 @@ function saveChanges() {
   ).then(() => {
     loading.value = false
     show.value = false
+    if (type === 'Quick Entry') getQuickEntryLayout(_doctype.value).reload()
     capture('quick_entry_layout_builder', { doctype: _doctype.value })
   })
 }

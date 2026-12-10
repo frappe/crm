@@ -26,6 +26,14 @@ DIALOG_NOTE = (
 	"tabs and panelSections too."
 )
 KANBAN_FROM_LIST = "New, the header, row and bulk actions of a board come from the List page script."
+CARDS_FILE = (
+	"A Cards script is CRM's own cards.js beside the doctype's list.js; save_script does not take it. "
+	"Every key is a fieldname or a number."
+)
+CARDS_FROM_LIST = (
+	"A card's menu and the bulk actions come from the List page script's rowActions and bulkActions; "
+	"the view types from views.json."
+)
 
 SCRIPT_RULES = [
 	STORED_SETTING,
@@ -51,4 +59,5 @@ VIEW_RULES = {
 		SAVE_ONCE,
 	],
 	"Kanban": [STORED_SETTING, ONE_EXPORT, CARD_PROPERTY, KANBAN_FROM_LIST, CHANGE_SCRIPT, SAVE_ONCE],
+	"Cards": [CARDS_FILE, ONE_EXPORT, CARD_PROPERTY, CARDS_FROM_LIST],
 }

@@ -12,6 +12,7 @@
     :closeOnBack="!routed"
     :submitLabel="editMode ? __('Update') : __('Create')"
     :loading="editMode ? document.save.loading : _create.loading"
+    :disabled="isPending"
     :cancel="editing ? cancelEdit : null"
     @submit="submit"
   >
@@ -31,13 +32,18 @@
       :record="skeletonRecord"
     />
     <template v-else>
+      <!-- the list row's values until the record loads; they take no edits -->
       <FieldLayout
-        v-if="layout.data"
+        v-if="hasForm"
         :tabs="layout.data"
         :data="doc"
+        :placeholder="rowValues"
         :doctype="doctype"
         :docname="docname"
+        :inert="isPending"
+        :class="{ 'record-pending': isPending }"
       />
+      <RecordBodySkeleton v-else />
       <ErrorMessage v-if="error" :message="__(error)" />
     </template>
     <!-- a body's one main action is the footer's full-width button -->
@@ -122,12 +128,16 @@
         />
         <div v-else>
           <FieldLayout
-            v-if="layout.data"
+            v-if="hasForm"
             :tabs="layout.data"
             :data="doc"
+            :placeholder="rowValues"
             :doctype="doctype"
             :docname="docname"
+            :inert="isPending"
+            :class="{ 'record-pending': isPending }"
           />
+          <RecordBodySkeleton v-else />
           <ErrorMessage v-if="error" class="mt-4" :message="__(error)" />
         </div>
       </div>
@@ -146,7 +156,7 @@
             variant="ghost"
             :label="item.label"
             :iconRight="item.icon"
-            :disabled="Boolean(item.disabled)"
+            :disabled="Boolean(item.disabled) || isPending"
             @click="item.onClick(closeNow)"
           />
         </template>
@@ -162,6 +172,7 @@
           variant="solid"
           :label="editMode ? __('Update') : __('Create')"
           :loading="editMode ? document.save.loading : _create.loading"
+          :disabled="isPending"
           @click="submit"
         />
       </div>
@@ -171,12 +182,14 @@
 
 <script setup>
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
+import RecordBodySkeleton from '@/components/GenericRecord/RecordBodySkeleton.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import FormSheet from '@/components/FormSheet.vue'
 import { fieldsToFill, getSelectDefaults } from '@/utils/fieldTransforms'
 import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
 import { useRecordActions } from '@/composables/recordActions'
+import { useTabTitle } from '@/composables/tabTitle'
 import { isPhone } from '@/composables/phone'
 import { setupCustomizations } from '@/utils'
 import { confirmDiscard } from '@/utils/dialogs'
@@ -189,6 +202,9 @@ import {
 } from '@/utils/recordDialog'
 import { getRecordFileBody } from '@/data/script'
 import { useRecordBodyData } from '@/data/recordBodyData'
+import { getQuickEntryLayout } from '@/data/quickEntryLayout'
+import { isFormKitReady } from '@/fieldKit/phone'
+import { getMeta } from '@/stores/meta'
 import {
   getBodyButtons,
   getDialogContent,
@@ -220,6 +236,8 @@ const props = defineProps({
   defaults: { type: Object, default: () => ({}) },
   /** The record's address holds the dialog open; its host closes it by leaving that address. */
   routed: { type: Boolean, default: false },
+  /** The page was loaded at the record's address: the page under it draws its own skeleton. */
+  pageLoad: { type: Boolean, default: false },
 })
 
 const show = defineModel({ type: Boolean })
@@ -255,12 +273,8 @@ const doc = computed(() => document.doc || {})
 const title = computed(() => __(props.doctypeTitle || props.doctype))
 const noun = computed(() => title.value.toLowerCase())
 
-const layout = createResource({
-  url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
-  cache: ['Quick Entry', props.doctype],
-  params: { doctype: props.doctype, type: 'Quick Entry' },
-  auto: true,
-})
+const layout = getQuickEntryLayout(props.doctype)
+const { doctypeMeta } = getMeta(props.doctype)
 
 const error = ref(null)
 // a record's dialog is Edit while its record loads
@@ -271,6 +285,12 @@ const heading = computed(() => {
   return editMode.value
     ? __('Edit {0}', [title.value])
     : __('Create {0}', [title.value])
+})
+// the record's title field, as the list row showed it until the record loads
+const recordTitle = computed(() => {
+  const field = doctypeMeta.value?.title_field
+  const values = rowValues.value || doc.value
+  return (field && values[field]) || heading.value
 })
 const subtitle = computed(() =>
   showBody.value ? bodyHeader.value.subtitle || '' : '',
@@ -326,17 +346,39 @@ const keepsPhoneMain = computed(() =>
     canWrite: Boolean(permissions.data?.permissions?.write ?? true),
   }),
 )
-// a record opened with no list row shows once it loads, so its first frame has
-// its shape. On a page load the page under it draws its own skeleton meanwhile;
-// opened from another page, it shows after HOLD_MS at most, so a click is
-// never left without a skeleton.
+// The dialog shows once its first frame can have its final shape: the record
+// (else the list row it was opened from), a form's Quick Entry layout and meta, and,
+// for a doctype with no skeleton of its own, its record.js, which says whether
+// a body or the form draws. On a page load the page under it draws its own
+// skeleton meanwhile; opened from another page, it shows after HOLD_MS at
+// most, so a click is never left without a skeleton.
 const HOLD_MS = 300
-const isPageLoad = !window.history.state?.back
-const isHeld = ref(editMode.value && !isRecordLoaded.value && !bodyData.row)
-if (isHeld.value && !isPageLoad) {
+const isReady = computed(() => {
+  if (editMode.value && !isRecordLoaded.value && !bodyData.row) return false
+  if (content.value === 'form')
+    return Boolean(layout.data && doctypeMeta.value && isFormKitReady.value)
+  return skeleton.isOwn || fileBody.value !== undefined
+})
+// a form opened from a list row draws the row's values until the record loads;
+// they take no edits, so the fields and Update wait for the record
+const rowValues = computed(() =>
+  editMode.value && !isRecordLoaded.value && bodyData.row
+    ? { ...bodyData.row }
+    : null,
+)
+const isPending = computed(() => editMode.value && !isRecordLoaded.value)
+// the record's form, once its layout and the record (or its row) are in; until
+// then a skeleton, if the dialog had to show first
+const hasForm = computed(
+  () =>
+    Boolean(layout.data && isFormKitReady.value) &&
+    (!isPending.value || Boolean(rowValues.value)),
+)
+const isHeld = ref(!isReady.value)
+if (isHeld.value && !props.pageLoad) {
   setTimeout(() => (isHeld.value = false), HOLD_MS)
 }
-watch(isRecordLoaded, (loaded) => loaded && (isHeld.value = false))
+watch(isReady, (ready) => ready && (isHeld.value = false))
 const bodyProps = computed(() =>
   getRecordBodyProps(body.value, {
     doctype: props.doctype,
@@ -446,6 +488,8 @@ if (props.routed) {
   onBeforeUnmount(removeGuard)
   // a record that is gone or not permitted has its toast; its dialog goes
   watch(loadError, (failed) => failed && closeNow())
+  // the browser tab names the record while its address holds it open
+  useTabTitle(recordTitle)
 }
 
 const _create = createResource({
@@ -531,7 +575,7 @@ function afterUpdate() {
 }
 
 async function submit() {
-  if (content.value !== 'form') return
+  if (content.value !== 'form' || isPending.value) return
   // editors save their text on blur, so blur first when saving from the keyboard
   window.document.activeElement?.blur()
   await nextTick()
@@ -578,3 +622,16 @@ watch(
   { immediate: true },
 )
 </script>
+
+<style scoped>
+/* fields that wait for their record dim only when the wait shows, so a quick
+   load does not blink */
+.record-pending {
+  animation: record-pending 150ms ease-out 300ms forwards;
+}
+@keyframes record-pending {
+  to {
+    opacity: 0.6;
+  }
+}
+</style>

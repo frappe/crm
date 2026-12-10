@@ -18,10 +18,11 @@ COUNT_NAME = (
 
 
 class ListQuery:
-	"""One page of a doctype's list or group by view, with the columns and fields it shows.
+	"""One page of a doctype's list, group by or cards view, with the columns and fields it shows.
 
 	Columns come from the client, then the user's standard CRM View Settings row,
-	then the controller's default_list_data, then meta.
+	then the controller's default_list_data, then meta. A cards view has no columns:
+	its rows are the name and the extra fields.
 	"""
 
 	def __init__(self, doctype, filters, order_by, page_length=20, view_type="list", group_by_field=None):
@@ -71,6 +72,9 @@ class ListQuery:
 		return self.records
 
 	def get_columns_and_rows(self, columns, rows):
+		# a card shows the fields it names, which come as extra fields
+		if self.view_type == "cards":
+			return [], ["name"]
 		if columns or rows:
 			self.is_default = False
 			return columns or [dict(NAME_COLUMN), dict(MODIFIED_COLUMN)], rows or ["name"]
@@ -108,6 +112,9 @@ class ListQuery:
 
 			if key not in rows:
 				rows.append(key)
+			# a Dynamic Link's value is a name; its title needs the doctype beside it
+			if field and field.fieldtype == "Dynamic Link" and field.options not in rows:
+				rows.append(field.options)
 			column["label"] = _(column.get("label"))
 			if key == "_liked_by" and column.get("width") == "10rem":
 				column["width"] = "50px"

@@ -61,8 +61,12 @@ describe('getTimelineRows', () => {
     })
     // a bare component is the row alone
     expect(rows.note).toEqual({ row: Row })
-    // an icon alone keeps CRM's row
-    expect(rows.call).toEqual({ row: TIMELINE_ROWS.call.row, icon: Icon })
+    // an icon alone keeps CRM's row and its doctype
+    expect(rows.call).toEqual({
+      row: TIMELINE_ROWS.call.row,
+      icon: Icon,
+      doctype: 'CRM Call Log',
+    })
     expect(rows.meeting).toEqual({ row: Row, icon: Icon })
     expect(rows.task).toBe(TIMELINE_ROWS.task)
   })

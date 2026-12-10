@@ -50,6 +50,23 @@ export function toKanbanStores(description, { schema, report }) {
   }
 }
 
+/**
+ * A Cards page script's description (cards.js) as the Cards view's stores:
+ * `columns`, and `title`, `subtitle`, `body`, `bodyLines` and `footer`, which
+ * stay undefined when the script leaves them out.
+ */
+export function toCardsStores(description, { report }) {
+  const { title, subtitle, body, bodyLines, footer } = description
+  return {
+    columns: toColumns(description.columns, report),
+    title,
+    subtitle,
+    body,
+    bodyLines,
+    footer,
+  }
+}
+
 function toRowAction(item, context) {
   const path = `rowActions.${item.name}`
   return {

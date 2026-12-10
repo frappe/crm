@@ -9,7 +9,7 @@ import {
 import { isPlainObject, validateDefinition } from './core/validate'
 import { createListHost, createRecordHost } from './host'
 import { toStores } from './items'
-import { toKanbanStores, toListStores } from './listStores'
+import { toCardsStores, toKanbanStores, toListStores } from './listStores'
 import { addStoreLayer } from './merge'
 import { reporterFor } from './problems'
 import { getPageSchema, schemaJson } from './schema'
@@ -77,7 +77,11 @@ export async function setupPageScripts(doctype, view, context, scripts) {
   return controllers
 }
 
-const VIEW_STORES = { List: toListStores, Kanban: toKanbanStores }
+const VIEW_STORES = {
+  List: toListStores,
+  Kanban: toKanbanStores,
+  Cards: toCardsStores,
+}
 
 /**
  * The page scripts of a list or a kanban board: each script's description
