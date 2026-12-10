@@ -371,7 +371,9 @@ function getText(node) {
     return ''
   if (node.tagName === 'BR') return '\n'
   const text = [...node.childNodes].map(getText).join('')
-  if (node.tagName === 'LI') return `\n${getListMarker(node)}${text}\n`
+  // the editor wraps an item's text in a <p>: its text starts on the marker's line
+  if (node.tagName === 'LI')
+    return `\n${getListMarker(node)}${text.replace(/^\s+/, '')}\n`
   return BLOCKS.includes(node.tagName) ? `\n${text}\n` : text
 }
 
