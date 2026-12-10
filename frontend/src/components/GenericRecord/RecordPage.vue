@@ -360,6 +360,11 @@
     :doctype="doctype"
     @reload="sections.reload()"
   />
+  <PageScriptsDialog
+    v-if="showPageScripts"
+    v-model="showPageScripts"
+    :doctype="doctype"
+  />
   <DeleteLinkedDocModal
     v-if="showDeleteModal"
     v-model="showDeleteModal"
@@ -504,6 +509,7 @@ import {
 } from 'frappe-ui'
 import {
   computed,
+  defineAsyncComponent,
   markRaw,
   onBeforeUnmount,
   onMounted,
@@ -947,9 +953,14 @@ const canDuplicate = computed(() =>
 const { isAdmin, isManager } = usersStore()
 const showDataFieldsModal = ref(false)
 const showSidePanelModal = ref(false)
+const showPageScripts = ref(false)
+// the code editor loads only when the dialog opens
+const PageScriptsDialog = defineAsyncComponent(
+  () => import('@/components/PageScripts/PageScriptsDialog.vue'),
+)
 
-// Arrange page and Edit fields share the ⋯ menu's Customize section; each
-// keeps its own permission, and the section goes when neither is allowed
+// Arrange page, Edit fields and Page scripts share the ⋯ menu's Customize section; each
+// keeps its own permission, and the section goes when none is allowed
 const customizeMenu = computed(() => {
   const options = [
     // a System Manager arranges the page for the whole site, on a computer
@@ -975,6 +986,12 @@ const customizeMenu = computed(() => {
         },
       ],
     },
+    isAdmin() &&
+      !isPhone.value && {
+        label: __('Page scripts'),
+        icon: 'lucide-code',
+        onClick: () => (showPageScripts.value = true),
+      },
   ].filter(Boolean)
   return options.length > 0 && { group: __('Customize'), options }
 })

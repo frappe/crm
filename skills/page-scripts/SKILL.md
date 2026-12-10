@@ -1,0 +1,32 @@
+---
+name: page-scripts
+description: Write or change a page script for a CRM record page, such as the Lead or Deal page, when the site runs the CRM app. Use to hide or move tabs, make fields required or read-only, add header buttons or dialogs, or for any request from CRM's Page scripts dialog.
+---
+
+# CRM page scripts
+
+A page script changes one CRM record page for everyone: tabs, fields, header buttons and dialogs. It is a CRM Form Script row with one `export default { ... }`. You need two APIs only, through `call_api`. Do not use find_apis, describe_api, grep or read: everything you need is below and in the context.
+
+## Steps
+
+1. **Read the page once per chat.** `call_api` with method `crm.api.scripts.get_script_context` and args `{"doctype": "<doctype>", "view": "Form"}`. Its `rules` give the format. Its `doc` lists the fields, and it lists the tabs, sections and header keys you can use. `script` and `other_scripts` are the page's scripts. Use only the keys it lists.
+2. **Write the whole script.** The script you change is the one the message holds, or the one the user names. Keep what it does, unless the request changes it. A new script starts empty: do not copy the context's `script`, which is only the page's first site script.
+3. **Check it.** `call_api` with method `crm.api.scripts.check_script` and args `{"doctype", "view": "Form", "script", "name", "new_name"}`:
+   - `name`: the script's row name, when you change an existing script. Leave it out for a new one.
+   - `new_name`: for a new script, a short name of 2 to 5 words that says what it does, such as "Lost reason required". For an existing script, only when the user asks to rename it.
+4. **Fix every error and check again.** Warnings do not block a save.
+5. **Answer in one or two short sentences:** what changed, and the name if you set one. Do not repeat the script.
+
+## From the Page scripts dialog
+
+The message says it comes from CRM's Page scripts dialog, and it holds the current script. The dialog takes your draft and its name from your **last** `check_script` call. So check the final draft last. Do not save: the user keeps the draft and the dialog saves it. When the user asks for a name, put it in `new_name` of the check, so they can keep it. Save with `save_script` (see below) only when the user tells you to save; the dialog then shows your save for approval.
+
+## From anywhere else
+
+Save after the check passes: `call_api` with method `crm.api.scripts.save_script` and args `{"doctype", "view": "Form", "script", "name", "new_name"}`, the same names as the check. The user approves the save. Then tell the user to reload the page to see the change.
+
+## Traps
+
+- **Ask instead of guessing.** If the request is unclear, or the page has no such tab or field, ask. Do not check a guess while you ask: the dialog would offer your last check as the draft.
+- **Standard scripts are read-only.** A script with `is_standard` comes with CRM. To change it, write a new script.
+- **One script per change.** Unless the user names a script to change, write a new one with `new_name`, so each change can be switched off on its own. First look in `other_scripts`: if a script already does what the user asks, say so instead of writing another.

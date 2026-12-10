@@ -13,38 +13,38 @@
         size="xs"
         icon="lucide-thumbs-up"
         :class="{
-          'bg-surface-gray-3 text-ink-gray-9': askFlow.rating === 'Up',
+          'bg-surface-gray-3 text-ink-gray-9': state.rating === 'Up',
         }"
         :tooltip="
-          askFlow.rating === 'Up' ? __('Undo rating') : __('Good response')
+          state.rating === 'Up' ? __('Undo rating') : __('Good response')
         "
         :disabled="busy"
-        @click="submit(askFlow.rating === 'Up' ? 'None' : 'Up')"
+        @click="submit(state.rating === 'Up' ? 'None' : 'Up')"
       />
       <Button
         variant="ghost"
         size="xs"
         icon="lucide-thumbs-down"
         :class="{
-          'bg-surface-gray-3 text-ink-gray-9': askFlow.rating === 'Down',
+          'bg-surface-gray-3 text-ink-gray-9': state.rating === 'Down',
         }"
         :tooltip="
-          askFlow.rating === 'Down' ? __('Undo rating') : __('Bad response')
+          state.rating === 'Down' ? __('Undo rating') : __('Bad response')
         "
         :disabled="busy"
-        @click="askFlow.rating === 'Down' ? submit('None') : askWhy()"
+        @click="state.rating === 'Down' ? submit('None') : askWhy()"
       />
     </div>
 
     <div
-      v-if="askFlow.replies.length"
+      v-if="state.replies.length"
       class="flex max-w-full flex-wrap items-center gap-1.5"
       :aria-label="
-        askFlow.multiSelect ? __('Pick answers') : __('Suggested replies')
+        state.multiSelect ? __('Pick answers') : __('Suggested replies')
       "
     >
       <Button
-        v-for="reply in askFlow.replies"
+        v-for="reply in state.replies"
         :key="reply"
         variant="outline"
         class="min-w-0 max-w-full"
@@ -54,7 +54,7 @@
         @click="tap(reply)"
       />
       <Button
-        v-if="askFlow.multiSelect && picked.length"
+        v-if="state.multiSelect && picked.length"
         variant="solid"
         icon-right="lucide-arrow-up"
         :label="__('Send')"
@@ -66,17 +66,23 @@
 
 <script setup>
 import { Button, dialog, toast } from 'frappe-ui'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { askFlow, rate } from './askFlow'
 
+const props = defineProps({
+  // a chat from createFlowChat; Home and the palette share theirs
+  chat: { type: Object, default: null },
+})
 const emit = defineEmits(['send'])
+
+const state = computed(() => props.chat?.state || askFlow)
 
 const copied = ref(false)
 const busy = ref(false)
 const picked = ref([])
 
 async function copyAnswer() {
-  await navigator.clipboard.writeText(askFlow.answer)
+  await navigator.clipboard.writeText(state.value.answer)
   copied.value = true
   setTimeout(() => (copied.value = false), 1500)
 }
@@ -102,7 +108,7 @@ async function submit(rating, comment = '') {
   if (busy.value) return
   busy.value = true
   try {
-    const result = await rate(rating, comment)
+    const result = await (props.chat?.rate || rate)(rating, comment)
     if (result?.memory)
       toast.success(__('Saved to memory: Flow uses it in your chats.'))
   } catch (error) {
@@ -113,19 +119,19 @@ async function submit(rating, comment = '') {
 }
 
 function pickIcon(reply) {
-  if (!askFlow.multiSelect) return undefined
+  if (!state.value.multiSelect) return undefined
   return picked.value.includes(reply) ? 'lucide-square-check' : 'lucide-square'
 }
 
 function tap(reply) {
-  if (!askFlow.multiSelect) return emit('send', reply)
+  if (!state.value.multiSelect) return emit('send', reply)
   picked.value = picked.value.includes(reply)
     ? picked.value.filter((item) => item !== reply)
     : [...picked.value, reply]
 }
 
 function sendPicked() {
-  const replies = askFlow.replies.filter((reply) =>
+  const replies = state.value.replies.filter((reply) =>
     picked.value.includes(reply),
   )
   picked.value = []
