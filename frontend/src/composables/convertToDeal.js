@@ -116,6 +116,7 @@ function useDealTabs(lead, deal) {
 
   const dealTabs = createResource({
     url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+    method: 'GET',
     cache: ['RequiredFields', 'CRM Deal'],
     params: { doctype: 'CRM Deal', type: 'Required Fields' },
     auto: true,

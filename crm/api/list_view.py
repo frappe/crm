@@ -20,6 +20,8 @@ from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
 
 LEAN_COLUMN_KEYS = ("key", "label", "type", "width")
+# the List view's largest page size; a longer window loads as several pages
+MAX_PAGE_LENGTH = 500
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -28,6 +30,7 @@ def get_list_view(
 	filters: dict | None = None,
 	order_by: str | None = None,
 	page_length: int = 20,
+	start: int = 0,
 	view_name: str | int | None = None,
 	view_type: Literal["list", "group_by", "cards"] | None = None,
 	group_by_field: str | None = None,
@@ -53,7 +56,8 @@ def get_list_view(
 	doctype: the DocType to list.
 	filters: field filters, such as {"status": "Open"}; "@me" is the current user.
 	order_by: the sort, such as "modified desc".
-	page_length: the number of records to return.
+	page_length: the number of records to return, at most 500.
+	start: the number of records to skip, for the next page.
 	view_name: a saved CRM View Settings to use.
 	view_type: "list", "group_by" to group the records by group_by_field, or "cards" for
 		records with only name and fields.
@@ -83,9 +87,10 @@ def get_list_view(
 		doctype,
 		query_filters,
 		order_by,
-		page_length,
+		min(max(page_length, 1), MAX_PAGE_LENGTH),
 		view_type,
 		group_by_field,
+		max(start, 0),
 	).run(copy.deepcopy(columns) or view.columns, view.rows, fields)
 	total, total_capped = query.get_total(count_limit)
 	columns = (

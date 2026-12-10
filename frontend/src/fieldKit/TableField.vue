@@ -42,6 +42,7 @@ const record = inject(DocKey, null)
 
 const rowTabs = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+  method: 'GET',
   cache: ['Grid Row', childDoctype, props.parentDoctype],
   params: {
     doctype: childDoctype,

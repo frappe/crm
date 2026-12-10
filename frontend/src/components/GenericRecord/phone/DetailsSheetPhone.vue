@@ -63,6 +63,7 @@ watch(open, (isOpen) => {
   if (!isOpen || layout.value) return
   layout.value = createResource({
     url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+    method: 'GET',
     cache: ['DataFields', props.doctype],
     params: { doctype: props.doctype, type: 'Data Fields' },
     auto: true,

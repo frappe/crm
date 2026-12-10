@@ -503,6 +503,7 @@ usePageMeta(() => ({ title: title.value, icon: brand.favicon }))
 
 const sections = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
+  method: 'GET',
   cache: ['sidePanelSections', doctype],
   params: { doctype },
   auto: true,

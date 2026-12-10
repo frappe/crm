@@ -25,11 +25,14 @@ class ListQuery:
 	its rows are the name and the extra fields.
 	"""
 
-	def __init__(self, doctype, filters, order_by, page_length=20, view_type="list", group_by_field=None):
+	def __init__(
+		self, doctype, filters, order_by, page_length=20, view_type="list", group_by_field=None, start=0
+	):
 		self.doctype = doctype
 		self.filters = filters
 		self.order_by = order_by
 		self.page_length = page_length
+		self.start = start
 		self.view_type = view_type or "list"
 		self.group_by_field = group_by_field
 		self.controller = get_controller(doctype)
@@ -47,6 +50,7 @@ class ListQuery:
 			fields=self.rows,
 			filters=self.filters,
 			order_by=self.order_by,
+			limit_start=self.start,
 			limit=self.page_length,
 			# get_list leaves `_comments` out; this gives `_comment_count` instead
 			with_comment_count="_comments" in self.rows,

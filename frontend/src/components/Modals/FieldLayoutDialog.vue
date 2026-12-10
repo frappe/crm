@@ -162,6 +162,7 @@ if (props.tabs || props.fields) {
   loading.value = true
   createResource({
     url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+    method: 'GET',
     params: { doctype: props.doctype, type: 'Quick Entry' },
     auto: true,
     onSuccess: (data) => {

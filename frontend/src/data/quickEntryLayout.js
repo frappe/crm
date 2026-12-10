@@ -14,6 +14,7 @@ export function getQuickEntryLayout(doctype) {
       doctype,
       createResource({
         url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+        method: 'GET',
         cache: ['Quick Entry', doctype],
         params: { doctype, type: 'Quick Entry' },
         auto: true,

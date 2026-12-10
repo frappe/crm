@@ -8,6 +8,7 @@ import {
   getKanbanData,
   getKanbanSettingsColumns,
   getLatestOnlyFetcher,
+  getPagedListFetcher,
   getQueryFilters,
   getQuickFilterFields,
   getResponseState,
@@ -388,5 +389,62 @@ describe('generic list liked-by-me filter', () => {
     expect(isSameFilter(['like', '%a%'], ['not like', '%a%'])).toBe(false)
     expect(isSameFilter('Open', 'Open')).toBe(true)
     expect(isSameFilter(undefined, ['like', '%a%'])).toBe(false)
+  })
+})
+
+describe('getPagedListFetcher', () => {
+  function pageAnswer({ start, page_length }) {
+    const names = Array.from({ length: page_length }, (_, i) => `R${start + i}`)
+    return Promise.resolve({
+      records: names.map((name) => ({ name })),
+      total: 1200,
+      link_titles: { [`User::${start}`]: `User ${start}` },
+    })
+  }
+
+  it('sends a page of 500 rows or fewer as it is', async () => {
+    const fetcher = vi.fn((options) =>
+      pageAnswer({ start: 0, ...options.params }),
+    )
+    const answer = await getPagedListFetcher(fetcher)({
+      url: 'list',
+      params: { doctype: 'CRM Lead', page_length: 500 },
+    })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher.mock.calls[0][0].params).toEqual({
+      doctype: 'CRM Lead',
+      page_length: 500,
+    })
+    expect(answer.records).toHaveLength(500)
+  })
+
+  it('loads a longer window as pages of 500 and joins them in order', async () => {
+    const fetcher = vi.fn((options) => pageAnswer(options.params))
+    const answer = await getPagedListFetcher(fetcher)({
+      url: 'list',
+      params: { doctype: 'CRM Lead', page_length: 1020 },
+    })
+    expect(fetcher.mock.calls.map(([options]) => options.params)).toEqual([
+      { doctype: 'CRM Lead', start: 0, page_length: 500 },
+      { doctype: 'CRM Lead', start: 500, page_length: 500 },
+      { doctype: 'CRM Lead', start: 1000, page_length: 20 },
+    ])
+    expect(fetcher.mock.calls[0][0].url).toBe('list')
+    expect(answer.records.map((record) => record.name).slice(498, 502)).toEqual(
+      ['R498', 'R499', 'R500', 'R501'],
+    )
+    expect(answer.records).toHaveLength(1020)
+    expect(answer.total).toBe(1200)
+    expect(Object.keys(answer.link_titles)).toEqual([
+      'User::0',
+      'User::500',
+      'User::1000',
+    ])
+  })
+
+  it('leaves a kanban request, which has no page_length, alone', async () => {
+    const fetcher = vi.fn(() => Promise.resolve({ columns: [] }))
+    await getPagedListFetcher(fetcher)({ params: { doctype: 'CRM Lead' } })
+    expect(fetcher).toHaveBeenCalledTimes(1)
   })
 })
