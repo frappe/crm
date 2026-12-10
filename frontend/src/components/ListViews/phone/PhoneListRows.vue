@@ -44,7 +44,7 @@
           </button>
           <div v-else class="flex items-center hover:bg-surface-gray-1">
             <RouterLink
-              :to="getDoctypeRoute(doctype, row.name)"
+              :to="getRecordRoute(doctype, row.name)"
               class="flex min-h-15 min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-outline-gray-3"
               :class="{ 'pe-1': rowActions.length }"
               @click="seedRecordBody(doctype, row)"
@@ -75,7 +75,7 @@
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import PhoneListRow from '@/components/ListViews/phone/PhoneListRow.vue'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { useRecordRoute } from '@/composables/listRecordRoute'
 import { seedRecordBody } from '@/data/recordBodyData'
 import {
   getPhoneRowActions,
@@ -102,6 +102,8 @@ const props = defineProps({
   rowActions: { type: Array, default: () => [] },
   rowTitle: { type: Function, default: null },
 })
+
+const getRecordRoute = useRecordRoute()
 
 const selection = defineModel('selection', { type: Array, default: () => [] })
 

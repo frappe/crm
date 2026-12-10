@@ -184,7 +184,7 @@ import ListBulkActions from '@/components/ListBulkActions.vue'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { copyToClipboard } from '@/utils'
 import { layoutBulkActions } from '@/utils/bulkLayout'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { useRecordRoute } from '@/composables/listRecordRoute'
 import { seedRecordBody } from '@/data/recordBodyData'
 import {
   getBulkActionOptions,
@@ -274,6 +274,7 @@ const emit = defineEmits([
 const sort = defineModel('sort', { type: Array, default: () => [] })
 
 const router = useRouter()
+const getRecordRoute = useRecordRoute()
 const { isVisited } = useVisitedRecords(props.doctype)
 
 const table = ref(null)
@@ -476,7 +477,7 @@ function seedOpenedRow(event) {
 }
 
 function rowLink(row) {
-  return getDoctypeRoute(props.doctype, row.name)
+  return getRecordRoute(props.doctype, row.name)
 }
 
 function crmColumnOf(column) {

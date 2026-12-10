@@ -94,6 +94,7 @@
                 <div
                   class="group relative pt-3 px-3.5 pb-2.5 rounded-6 border bg-surface-base text-base flex flex-col text-ink-gray-9"
                   :data-name="fields.name"
+                  :data-row-name="fields.name"
                 >
                   <!-- covers the whole card so the actions row can hold its own buttons outside the link -->
                   <router-link

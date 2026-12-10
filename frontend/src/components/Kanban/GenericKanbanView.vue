@@ -30,7 +30,7 @@
         :record="record"
         :doctype="doctype"
         :meta="cellOptions.meta"
-        :route="getDoctypeRoute(doctype, record.name)"
+        :route="getRecordRoute(doctype, record.name)"
         :counts="script.counts"
         :cardActions="script.cardActions"
         :activityTabs="script.activityTabs"
@@ -47,8 +47,8 @@ import KanbanView from '@/components/Kanban/KanbanView.vue'
 import GenericCell from '@/components/ListViews/GenericCell.vue'
 import ScriptCell from '@/components/ListViews/ScriptCell.vue'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
+import { useRecordRoute } from '@/composables/listRecordRoute'
 import { useKanbanScript } from '@/data/listScript'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getLinkTitle } from '@/utils/genericList'
 import { getColumnOverride } from '@/utils/pageExtensions'
 import {
@@ -74,12 +74,13 @@ const props = defineProps({
 const emit = defineEmits(['create'])
 
 const { doctype, settings } = props.view
+const getRecordRoute = useRecordRoute()
 const actions = useGenericKanbanActions(props.view)
 // the card cells' overrides and the record page's tabs the cards count
 const script = useKanbanScript(doctype, props.view.listModel)
 
 const options = {
-  getRoute: (record) => getDoctypeRoute(doctype, record.name),
+  getRoute: (record) => getRecordRoute(doctype, record.name),
   get hasFoot() {
     return hasCardFoot(script)
   },
