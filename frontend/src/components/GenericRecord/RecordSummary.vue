@@ -28,11 +28,11 @@
             </div>
             <div
               v-if="canChangeImage"
-              class="absolute inset-0 flex items-center justify-center gap-1 rounded-[10px] bg-black/40 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
+              class="absolute inset-0 flex items-center justify-center gap-1 rounded-[10px] bg-black/50 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
             >
               <Button
                 variant="ghost"
-                class="text-ink-white hover:bg-white/20"
+                class="!text-white hover:!bg-white/20 focus-visible:!bg-white/20"
                 icon="lucide-upload"
                 :tooltip="image ? __('Change image') : __('Upload image')"
                 @click="openFileSelector"
@@ -40,7 +40,7 @@
               <Button
                 v-if="image"
                 variant="ghost"
-                class="text-ink-white hover:bg-white/20"
+                class="!text-white hover:!bg-white/20 focus-visible:!bg-white/20"
                 icon="lucide-trash-2"
                 :tooltip="__('Remove image')"
                 @click="setImage(null)"
@@ -50,11 +50,11 @@
             <router-link
               v-else-if="imageSourceRoute"
               :to="imageSourceRoute"
-              class="absolute inset-0 grid place-items-center rounded-[10px] bg-black/40 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+              class="absolute inset-0 grid place-items-center rounded-[10px] bg-black/50 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
               :aria-label="imageLockText"
             >
               <span
-                class="lucide-arrow-up-right size-4 text-ink-white"
+                class="lucide-arrow-up-right size-4 text-white"
                 aria-hidden="true"
               />
             </router-link>
@@ -68,12 +68,14 @@
     >
       <div class="min-w-0">
         <Tooltip :text="title">
-          <p class="truncate text-lg font-semibold text-ink-gray-9">
+          <p
+            class="w-fit max-w-full truncate text-lg font-semibold text-ink-gray-9"
+          >
             {{ title }}
           </p>
         </Tooltip>
         <div class="mt-0.5 flex min-w-0 items-center gap-1.5">
-          <p class="truncate text-sm text-ink-gray-5">{{ subtitle }}</p>
+          <p class="truncate text-sm text-ink-gray-5">{{ subtitleText }}</p>
           <Badge
             v-if="isReadOnly"
             :label="__('Read only')"
@@ -94,7 +96,7 @@
 <script setup>
 import RecordQuickActions from '@/components/GenericRecord/RecordQuickActions.vue'
 import { validateIsImageFile } from '@/utils'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { getDoctypeNoun, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import {
   canChangeImage as getCanChangeImage,
   getImageSource,
@@ -106,7 +108,8 @@ const props = defineProps({
   meta: { type: Object, required: true },
   doc: { type: Object, required: true },
   title: { type: String, required: true },
-  name: { type: String, required: true },
+  /** The line under the title in place of what the record is, such as a record body's. */
+  subtitle: { type: String, default: '' },
   isReadOnly: { type: Boolean, default: false },
   /** The quick actions, getPanelQuickActions's. */
   actions: { type: Array, required: true },
@@ -144,11 +147,10 @@ const initials = computed(() =>
     .map((word) => word[0])
     .join(''),
 )
-// what the record is, and its name when the title is another field
-const subtitle = computed(() =>
-  props.title === props.name
-    ? __(props.meta.name)
-    : `${__(props.meta.name)} · ${props.name}`,
+// what the record is, such as "Note", unless the page gives its own line; the
+// record's ID stays in ⋯ (Copy record ID), not here
+const subtitleText = computed(
+  () => props.subtitle || getDoctypeNoun(props.meta.name),
 )
 
 function setImage(file) {

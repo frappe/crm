@@ -7,6 +7,7 @@ import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
 import ListIcon from '@/components/Icons/ListIcon.vue'
 import PinIcon from '@/components/Icons/PinIcon.vue'
 import UnpinIcon from '@/components/Icons/UnpinIcon.vue'
+import { getDefaultViewType } from '@/doctypes/views'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { viewsStore } from '@/stores/views'
@@ -21,6 +22,10 @@ const VIEW_TYPES = {
   list: { label: 'List', icon: markRaw(ListIcon) },
   group_by: { label: 'Group By', icon: markRaw(GroupByIcon) },
   kanban: { label: 'Kanban', icon: markRaw(KanbanIcon) },
+  cards: {
+    label: 'Cards',
+    icon: () => h(Icon, { icon: 'lucide-layout-grid', class: 'h-4 w-4' }),
+  },
 }
 
 /**
@@ -103,10 +108,15 @@ export function useGenericViewMenu({
       .filter((group) => group.options.length)
   }
 
+  // with no default of the user's, the doctype's own (views.json), else List
   function isDefault(v, type) {
     const doctypeDefault = store.getDoctypeDefaultView(doctype)
     if (v?.is_default) return true
-    return type === 'list' && !doctypeDefault && !standardDefault()
+    return (
+      type === getDefaultViewType(doctype) &&
+      !doctypeDefault &&
+      !standardDefault()
+    )
   }
 
   function standardDefault() {
@@ -228,7 +238,7 @@ export function useGenericViewMenu({
 
   function createView() {
     openModal(
-      { ...view.getNewViewPayload(), name: '', label: '', icon: '' },
+      { ...view.getViewPayload(), name: '', label: '', icon: '' },
       'create',
     )
   }
@@ -254,6 +264,20 @@ export function useGenericViewMenu({
   })
 
   return { menu, viewModal, modalOptions, createView }
+}
+
+/**
+ * The crumb of a list view a record was opened from, labelled as the list's
+ * own crumb is; null for a view of another doctype or one the user cannot see.
+ */
+export function getViewCrumb(doctype, { viewType, view }) {
+  const saved = view ? viewsStore().getView(view) : null
+  if ((view && saved?.dt !== doctype) || !VIEW_TYPES[viewType]) return null
+  return {
+    label: __(saved?.label || VIEW_TYPES[viewType].label),
+    icon: saved ? getIcon(saved) : VIEW_TYPES[viewType].icon,
+    route: getDoctypeRoute(doctype, null, { viewType, view }),
+  }
 }
 
 function getIcon(v) {

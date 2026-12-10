@@ -264,7 +264,11 @@ class TasksDueTodaySection(Section, TaskWidget):
 		return self.standalone() & self.due.due_by_today_within_condition(self.task, 0)
 
 	def item(self, row) -> dict:
-		return {"title": row.title, "detail": due_label(self.due, row), "url": get_url_to_page("CRM Task")}
+		return {
+			"title": row.title,
+			"detail": due_label(self.due, row),
+			"url": record_url("CRM Task", row.name),
+		}
 
 
 def capped(count: int) -> int | str:

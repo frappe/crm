@@ -24,6 +24,7 @@ FIELDS = [
 	},
 	# a Link to a doctype a Sales User cannot read
 	{"fieldname": "mailing_list", "label": "Mailing List", "fieldtype": "Link", "options": "Email Group"},
+	{"fieldname": "handler", "label": "Handler", "fieldtype": "Link", "options": "User"},
 	{"fieldname": "computed", "label": "Computed", "fieldtype": "Data", "reqd": 1, "read_only": 1},
 	{"fieldname": "details", "label": "Details", "fieldtype": "Small Text"},
 ]
@@ -102,14 +103,24 @@ class TestGenericListPage(IntegrationTestCase):
 		make_voucher("Child voucher", parent_voucher=parent)
 
 		for result in (generic_view("list"), list_view.get_list_view(DOCTYPE)):
-			self.assertEqual(result["link_titles"], {f"{DOCTYPE}::{parent}": "Parent voucher"})
+			self.assertEqual(voucher_titles(result), {f"{DOCTYPE}::{parent}": "Parent voucher"})
+
+	def test_owner_and_modified_by_get_the_users_full_name(self):
+		editor = make_user("voucher.editor@example.com")
+		name = make_voucher("Handed over voucher")
+		values = {"owner": SALES_USER, "modified_by": editor}
+		frappe.db.set_value(DOCTYPE, name, values, update_modified=False)
+
+		titles = list_view.get_list_view(DOCTYPE, fields=["owner", "modified_by"])["link_titles"]
+		for user in (SALES_USER, editor):
+			self.assertEqual(titles.get(f"User::{user}"), frappe.db.get_value("User", user, "full_name"))
 
 	def test_kanban_link_titles_cover_every_column(self):
 		parent = make_voucher("Parent voucher", kind="Large")
 		make_voucher("Child voucher", kind="Small", parent_voucher=parent)
 
 		result = list_view.get_kanban_view(DOCTYPE, card_fields=["parent_voucher"])
-		self.assertEqual(result["link_titles"], {f"{DOCTYPE}::{parent}": "Parent voucher"})
+		self.assertEqual(voucher_titles(result), {f"{DOCTYPE}::{parent}": "Parent voucher"})
 
 	def test_kanban_link_columns_get_titles_without_cards(self):
 		parent = make_voucher("Parent voucher")
@@ -134,11 +145,53 @@ class TestGenericListPage(IntegrationTestCase):
 			result = generic_view("kanban", column_field="parent_voucher")
 		self.assertEqual(len(result["columns"]), 2)
 
-	def test_generic_kanban_cards_carry_no_activity_counts(self):
-		make_voucher("Small voucher", kind="Small")
+	def test_kanban_user_columns_are_the_users_holding_records(self):
+		make_voucher("Handled", handler=SALES_USER)
+		make_voucher("Admin handled", handler="Administrator")
+		make_voucher("Guest handled", handler="Guest")
 
-		card = generic_view("kanban")["columns"][0]["records"][0]
-		self.assertNotIn("_email_count", card)
+		result = generic_view("kanban", column_field="handler")
+		self.assertEqual(column_names(result), users_by_full_name("Administrator", SALES_USER))
+		self.assertNotIn("Guest", result["hidden_columns"])
+
+	def test_kanban_user_columns_hide_other_enabled_system_users(self):
+		make_voucher("Handled", handler=SALES_USER)
+		idle = make_user("idle-handler@example.com")
+		disabled = make_user("disabled-handler@example.com", enabled=0)
+		website = make_user("website-handler@example.com", user_type="Website User")
+
+		hidden = generic_view("kanban", column_field="handler")["hidden_columns"]
+		self.assertIn(idle, hidden)
+		self.assertFalse({disabled, website, SALES_USER, "Administrator", "Guest"} & set(hidden))
+
+	def test_kanban_user_columns_ignore_the_filters(self):
+		make_voucher("Small handled", kind="Small", handler=SALES_USER)
+		make_voucher("Large handled", kind="Large", handler="Administrator")
+
+		result = list_view.get_kanban_view(DOCTYPE, filters={"kind": "Small"}, column_field="handler")
+		self.assertEqual(column_names(result), users_by_full_name("Administrator", SALES_USER))
+
+	def test_kanban_drops_a_saved_guest_column_and_keeps_the_rest(self):
+		columns = [{"name": "Guest"}, {"name": "Administrator"}, {"name": SALES_USER, "delete": True}]
+
+		result = generic_view("kanban", column_field="handler", kanban_columns=columns)
+		self.assertEqual(column_names(result), ["Administrator"])
+		self.assertEqual(result["hidden_columns"], [SALES_USER])
+
+	def test_generic_kanban_cards_carry_activity_counts(self):
+		name = make_voucher("Small voucher", kind="Small")
+		frappe.get_doc(
+			doctype="FCRM Note", title="Card note", reference_doctype=DOCTYPE, reference_docname=name
+		).insert()
+
+		card = next(card for card in kanban_cards() if card["name"] == name)
+		self.assertEqual(card["_note_count"], 1)
+		self.assertEqual((card["_email_count"], card["_task_count"], card["_comment_count"]), (0, 0, 0))
+
+	def test_generic_kanban_cards_carry_the_extra_fields(self):
+		make_voucher("Small voucher", kind="Small", details="Extra")
+
+		self.assertEqual({card["details"] for card in kanban_cards(fields=["details"])}, {"Extra"})
 
 	def test_submittable_doctype_offers_submit_and_cancel(self):
 		permissions = get_list_permissions(DOCTYPE)
@@ -166,6 +219,33 @@ def generic_view(view_type, **kwargs):
 	if view_type == "kanban":
 		return list_view.get_kanban_view(DOCTYPE, filters={}, **kwargs)
 	return list_view.get_list_view(DOCTYPE, filters={}, view_type=view_type, **kwargs)
+
+
+def column_names(result):
+	return [column["name"] for column in result["columns"]]
+
+
+def voucher_titles(result):
+	"""The link titles of voucher Links, leaving out the owner's and modifier's names."""
+	return {key: title for key, title in result["link_titles"].items() if key.startswith(f"{DOCTYPE}::")}
+
+
+def users_by_full_name(*users):
+	return sorted(users, key=lambda user: frappe.db.get_value("User", user, "full_name"))
+
+
+def make_user(email, enabled=1, user_type="System User"):
+	"""A user; a System User gets Sales User, since a user with no desk role is a Website User."""
+	roles = [{"role": "Sales User"}] if user_type == "System User" else []
+	user = frappe.get_doc(
+		doctype="User", email=email, first_name=email.split("@")[0], enabled=enabled, roles=roles
+	)
+	user.flags.no_welcome_mail = True
+	return user.insert().name
+
+
+def kanban_cards(**kwargs):
+	return [card for column in generic_view("kanban", **kwargs)["columns"] for card in column["records"]]
 
 
 def quick_entry_fieldnames(doctype=DOCTYPE):

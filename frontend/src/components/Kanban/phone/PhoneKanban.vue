@@ -17,7 +17,7 @@
           :class="tabClass(stage, index)"
           @click="goTo(index)"
         >
-          <IndicatorIcon :class="dotClass(stage, index)" />
+          <IndicatorIcon v-bind="getDotProps(stage)" />
           {{ labelOf(stage) }}
           <span
             class="text-sm tabular-nums"
@@ -49,16 +49,24 @@
           class="select-none [-webkit-touch-callout:none]"
           :class="{ 'opacity-40': drag?.record.name === record.name }"
           @pointerdown="(event) => press(event, record)"
-          @click.capture="swallowClick"
           @contextmenu.prevent
         >
           <PhoneKanbanCard
+            :data-row-name="record.name"
+            :doctype="doctype"
             :record="record"
-            :route="getDoctypeRoute(doctype, record.name)"
+            :route="getRecordRoute(doctype, record.name)"
             :titleField="kanban.title_field"
             :fields="cardColumns"
             :cellOptions="cellOptions"
             :moveOptions="moveOptions(record, stage)"
+            :scriptColumns="script.columns"
+            :counts="script.counts"
+            :cardActions="script.cardActions"
+            :activityTabs="script.activityTabs"
+            :columnField="kanban.column_field"
+            :cardMenu="cardMenu"
+            @created="view.load()"
           />
         </div>
         <p
@@ -103,10 +111,12 @@ import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import PhoneKanbanCard from '@/components/Kanban/phone/PhoneKanbanCard.vue'
 import { useCardDrag } from '@/components/Kanban/phone/useCardDrag'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
-import { colors, parseColor } from '@/utils'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { useRecordRoute } from '@/composables/listRecordRoute'
+import { useKanbanScript } from '@/data/listScript'
+import { getStatusDotProps } from '@/composables/useRecordStatus'
 import { getLinkTitle } from '@/utils/genericList'
 import { moveKanbanCard } from '@/utils/genericListPhone'
+import { getColumnDotColor, getColumnStatusColors } from '@/utils/kanbanCard'
 import { computed, nextTick, ref, triggerRef } from 'vue'
 
 const props = defineProps({
@@ -115,12 +125,17 @@ const props = defineProps({
   // linkTitles, meta and formatters, as GenericCell takes them
   cellOptions: { type: Object, default: () => ({}) },
   canCreate: { type: Boolean, default: false },
+  // each card gets a ⋯ with its record's actions (GenericKanbanView's cardMenu)
+  cardMenu: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['create'])
 
 const { doctype } = props.view
+const getRecordRoute = useRecordRoute()
 const actions = useGenericKanbanActions(props.view)
+// the card cells' overrides and the record page's tabs the cards count
+const script = useKanbanScript(doctype, props.view.listModel)
 const root = ref(null)
 const pager = ref(null)
 const tabs = ref([])
@@ -144,8 +159,9 @@ const cardColumns = computed(() =>
     }),
 )
 
-const { drag, overStage, press, swallowClick } = useCardDrag({
+const { drag, overStage, press } = useCardDrag({
   root,
+  pager,
   getPage: () => page.value,
   goTo,
   stageIndex: (name) => stages.value.findIndex((s) => s.column.name === name),
@@ -180,8 +196,16 @@ function tabClass(stage, index) {
   ]
 }
 
-function dotClass(stage, index) {
-  return parseColor(stage.column.color || colors[index % colors.length])
+// shown only: a colour is saved only when the user picks one. The colours
+// turn by the board's own order, hidden columns too, as on a desktop.
+function getDotProps(stage) {
+  const index = (kanban.value.data || []).indexOf(stage)
+  const statusColors = getColumnStatusColors(
+    props.cellOptions.meta,
+    props.cellOptions.statusColors,
+    kanban.value.column_field,
+  )
+  return getStatusDotProps(getColumnDotColor(stage.column, index, statusColors))
 }
 
 function onSwipe() {

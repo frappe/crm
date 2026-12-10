@@ -4,9 +4,11 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.permissions import add_permission
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date
 
+from crm.integrations import api as integrations_api
 from crm.integrations.api import (
 	add_note_to_call_log,
 	add_task_to_call_log,
@@ -24,6 +26,7 @@ from crm.integrations.exotel.handler import (
 	handle_request,
 	normalize_call_status,
 )
+from crm.tests.test_record_api import AgentApiRules
 
 
 class TestIntegrations(IntegrationTestCase):
@@ -665,6 +668,73 @@ def create_test_call_log(**kwargs):
 	call_log = frappe.get_doc(data)
 	call_log.insert()
 	return call_log
+
+
+class TestIntegrationsApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = integrations_api
+	methods = frozenset(
+		{
+			"is_call_integration_enabled",
+			"set_default_calling_medium",
+			"add_note_to_call_log",
+			"add_task_to_call_log",
+			"get_contact_lead_or_deal_from_number",
+			"get_contact_by_phone_number",
+			"get_recording_url",
+		}
+	)
+	reads = frozenset(
+		{
+			"is_call_integration_enabled",
+			"get_contact_lead_or_deal_from_number",
+			"get_contact_by_phone_number",
+			"get_recording_url",
+		}
+	)
+
+
+class TestAddTaskToCallLog(IntegrationTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def tearDown(self):
+		frappe.db.rollback()
+		frappe.clear_cache(doctype="CRM Call Log")
+
+	def test_changes_only_the_fields_given(self):
+		task = frappe.get_doc(
+			{"doctype": "CRM Task", "title": "Keep me", "description": "Keep this", "priority": "High"}
+		).insert()
+
+		add_task_to_call_log(create_test_call_log().name, {"name": task.name, "status": "Done"})
+
+		task.reload()
+		self.assertEqual((task.title, task.description, task.priority), ("Keep me", "Keep this", "High"))
+		self.assertEqual(task.status, "Done")
+
+	def test_changing_a_task_needs_write_on_it(self):
+		user = make_call_log_only_user()
+		call_log = create_test_call_log(caller=user)
+		task = frappe.get_doc({"doctype": "CRM Task", "title": "Not yours"}).insert()
+
+		frappe.set_user(user)
+		self.assertTrue(frappe.has_permission("CRM Call Log", "write", call_log.name))
+		with self.assertRaises(frappe.PermissionError):
+			add_task_to_call_log(call_log.name, {"name": task.name, "title": "Changed"})
+		self.assertEqual(frappe.db.get_value("CRM Task", task.name, "title"), "Not yours")
+
+
+def make_call_log_only_user():
+	"""A user who may write call logs but not tasks."""
+	role, email = "Call Log Only Test", "call-log-only@example.com"
+	if not frappe.db.exists("Role", role):
+		frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert()
+	add_permission("CRM Call Log", role, 0, "write")
+	if not frappe.db.exists("User", email):
+		frappe.get_doc({"doctype": "User", "email": email, "first_name": "Call Log Only"}).insert()
+	frappe.get_doc("User", email).add_roles(role)
+	return email
 
 
 class TestExotelRealtimeRouting(IntegrationTestCase):

@@ -19,9 +19,18 @@ LIST_VIEW = {
 	"permissions": dict,
 	"view": dict,
 }
+# a cards view has no columns
+CARDS_VIEW = {key: types for key, types in LIST_VIEW.items() if key != "columns"}
 LIST_VIEW_VIEW = {"name": (str, int, type(None)), "type": str, "filters": dict, "order_by": str}
 LEAN_COLUMN = {"key": str, "label": str, "type": str, "width": (str, type(None))}
-KANBAN_VIEW = {"columns": list, "total": int, "link_titles": dict, "permissions": dict, "view": dict}
+KANBAN_VIEW = {
+	"columns": list,
+	"hidden_columns": list,
+	"total": int,
+	"link_titles": dict,
+	"permissions": dict,
+	"view": dict,
+}
 KANBAN_COLUMN = {"name": str, "count": int, "total": int, "records": list}
 KANBAN_VIEW_VIEW = {
 	"name": (str, int, type(None)),
@@ -89,6 +98,15 @@ class TestListApiContracts(IntegrationTestCase):
 			for column in result["columns"]:
 				self.assertShape(column, LEAN_COLUMN, "column")
 			self.assertTitlesAndPermissions(result)
+
+	def test_get_list_view_cards(self):
+		result = list_view.get_list_view(DOCTYPE, view_type="cards", fields=["kind"])
+		self.assertShape(result, CARDS_VIEW, "get_list_view cards")
+		self.assertShape(result["view"], LIST_VIEW_VIEW | {"group_by_field": type(None)}, "view")
+		self.assertEqual(result["view"]["type"], "cards")
+		for record in result["records"]:
+			self.assertLessEqual({"name", "kind"}, set(record))
+		self.assertTitlesAndPermissions(result)
 
 	def test_get_kanban_view(self):
 		result = list_view.get_kanban_view(DOCTYPE)

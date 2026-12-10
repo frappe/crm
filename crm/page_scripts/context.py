@@ -10,11 +10,15 @@ from crm.api.generic_pages import (
 	doctype_opens_in_crm,
 	get_openable_doctypes,
 )
-from crm.page_scripts.fields import DocFields
+from crm.page_scripts.checker import CheckerUnavailable, run_checker
+from crm.page_scripts.fields import DocFields, ListFields
 from crm.page_scripts.names import SiteNames
 from crm.page_scripts.rows import ScriptRows
-from crm.page_scripts.rules import SCRIPT_RULES
+from crm.page_scripts.rules import DIALOG_NOTE, VIEW_RULES
 from crm.page_scripts.schema import PageSchema, load_schema
+
+VIEWS_KEYS = ("record", "views", "default_view")
+DEFAULT_VIEWS = ["list", "group_by", "kanban"]
 
 
 def get_script_context(doctype: str, view: str) -> dict:
@@ -25,7 +29,24 @@ def get_script_context(doctype: str, view: str) -> dict:
 	if not schema.is_supported:
 		return {**unsupported_context(view), **scripts}
 	writer = ContextWriter(schema)
-	return {"rules": SCRIPT_RULES, **writer.get(), "doc": DocFields(writer.names).get(), **scripts}
+	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
+	pages = get_doctype_views(doctype)
+	dialog = {"opensIn": DIALOG_NOTE} if view == "Form" and pages.get("record") == "dialog" else {}
+	views = {"views": {key: pages[key] for key in VIEWS_KEYS if key in pages}}
+	return {"rules": VIEW_RULES[view], **dialog, **views, **writer.get(), **fields, **scripts}
+
+
+def get_doctype_views(doctype: str) -> dict:
+	"""`doctype`'s views.json, which the checker bundle carries: record, views and default_view.
+
+	A list page with no `views` offers list, group_by and kanban, and opens on list.
+	"""
+	try:
+		views = run_checker({"mode": "views", "doctype": doctype})
+	except CheckerUnavailable:
+		# the context still helps; check_script reports the checker itself
+		views = {}
+	return {"views": DEFAULT_VIEWS, "default_view": "list", **views}
 
 
 def check_page_doctype(doctype: str):
@@ -59,25 +80,36 @@ class ContextWriter:
 		return sorted({key["kind"] for key in self.schema.keys.values() if key.get("kind")})
 
 	def get(self) -> dict:
-		keys = {name: self.describe_key(name, key) for name, key in self.schema.keys.items()}
+		keys = {
+			name: self.describe_key(name, key)
+			for name, key in self.schema.keys.items()
+			if key.get("appOnly") is not True
+		}
 		properties = {kind: group_by_text(self.describe_kind(kind)) for kind in self.kinds}
 		if any("linkedList" in described for described in properties.values()):
 			properties = {"linkedList": self.linked_list, **properties}
-		return {
+		described = {
 			"keys": keys,
 			"properties": properties,
 			"handlers": {name: describe_handler(spec) for name, spec in self.schema.handlers.items()},
-			"page": group_by_text(self.describe_page()),
 		}
+		# a Kanban script has no function that gets page
+		page = group_by_text(self.describe_page())
+		return {**described, "page": page} if page else described
 
 	def describe_key(self, name: str, key: dict) -> dict:
 		on_page = key["pages"][self.schema.page]
 		note = " ".join(text for text in (key.get("note"), on_page.get("note")) if text)
 		if key["shape"] == "list":
-			return {"shape": "list", "note": note}
+			names = {"names": key["names"]} if key.get("names") else {}
+			return {"shape": "list", **names, **({"note": note} if note else {})}
 		if key["shape"] == "order":
 			lists = [list_name for list_name, pages in key["lists"].items() if self.schema.page in pages]
 			return {"lists": lists, "note": note}
+		if key["shape"] == "value":
+			return {"type": describe_type(key), "note": note}
+		if key["shape"] == "object":
+			return {"kind": key["kind"], "note": note}
 		if name == "fields":
 			return {"kind": "field", "names": key["note"], "tables": self.get_tables()}
 		return {**self.describe_items(name, key, on_page), **({"note": note} if note else {})}
@@ -92,8 +124,11 @@ class ContextWriter:
 		not_here = on_page.get("skipProperties") or []
 		if not_here:
 			described["notHere"] = not_here
+		properties = self.schema.get_kind(key["kind"])["properties"]
 		add_with = [
-			names for names in self.schema.get_kind(key["kind"])["addsWith"] if not set(names) & set(not_here)
+			names
+			for names in self.schema.get_kind(key["kind"])["addsWith"]
+			if not set(names) & set(not_here) and not any(properties[n].get("appOnly") is True for n in names)
 		]
 		described["addWith"] = " or ".join("+".join(names) for names in add_with)
 		return described
@@ -112,14 +147,17 @@ class ContextWriter:
 		return "{" + ", ".join(self.schema.json["linkedList"]) + "}"
 
 	def describe_kind(self, kind: str) -> dict:
+		"""The properties a site script may set: those only CRM's own files set are left out."""
 		described = {}
 		for name, spec in self.schema.get_kind(kind)["properties"].items():
+			if spec.get("appOnly") is True:
+				continue
 			text = "linkedList" if name == "linkedList" else describe_type(spec)
 			described[name] = f"{text}; {spec['note']}" if spec.get("note") else text
 		return described
 
 	def describe_page(self) -> dict:
-		page = self.schema.json["page"]
+		page = self.schema.page_spec
 		signatures = page["signatures"]
 		reads = {name: signatures.get(name, "read") for name in page["reads"]}
 		return {**reads, **{name: signatures.get(name, "()") for name in page["commands"]}}
@@ -139,10 +177,14 @@ def describe_handler(spec: dict) -> str:
 
 
 def describe_type(spec: dict) -> str:
+	"""The types a site script may give; a type only CRM's own files give (appOnly) is left out."""
 	types = spec["type"] if isinstance(spec["type"], list) else [spec["type"]]
+	types = [t for t in types if t != spec.get("appOnly")]
 	if spec.get("handler"):
 		function = f"fn({', '.join(spec.get('args', ['page']))})"
 		types = ["path" if t == "string" else function if t == "function" else t for t in types]
+	elif spec.get("perRow"):
+		types = [t for t in types if t != "function"] + [f"fn({', '.join(spec['args'])})"]
 	elif spec.get("render"):
 		types = ["fn(h, props)"]
 	elif types == ["items"]:

@@ -12,7 +12,11 @@ import {
   isPageScriptSource,
   setupPageScripts,
 } from '@/pageScripts'
-import { isSiteScriptRow, warnOldFormat } from '@/pageScripts/problems'
+import {
+  isSiteScriptRow,
+  reporterFor,
+  warnOldFormat,
+} from '@/pageScripts/problems'
 import { call, createListResource, toast } from 'frappe-ui'
 import { computed, h, reactive, readonly, shallowReactive } from 'vue'
 import router from '@/router'
@@ -31,30 +35,60 @@ const V16_HELPERS = new Set([
 ])
 const fileScriptModules = import.meta.glob('../doctypes/*/*.{js,ts}')
 const fileScriptCache = shallowReactive({})
-// the bundled file each CRM Form Script view runs, as desk v2 names them
-const FILE_NAMES = { Form: 'record', List: 'list' }
+// the bundled file each script view runs, as desk v2 names them
+const FILE_NAMES = {
+  Form: 'record',
+  List: 'list',
+  Kanban: 'kanban',
+  Cards: 'cards',
+}
+// the views a CRM Form Script row can name; a Cards script is CRM's own cards.js only
+const ROW_VIEWS = ['Form', 'List', 'Kanban']
 
-async function loadFileScript(doctype, view) {
+const fileScriptLoads = {}
+
+function loadFileScript(doctype, view) {
   const key = `${doctype}:${view}`
-  if (key in fileScriptCache) return fileScriptCache[key]
-
-  const loader = getFileScriptLoader(fileScriptModules, doctype, view)
-  if (!loader) {
-    fileScriptCache[key] = null
-    return null
-  }
-
-  try {
-    fileScriptCache[key] = await loader()
-  } catch (error) {
-    console.error(`CRM Script: could not load ${doctype} ${view}`, error)
-    fileScriptCache[key] = null
-  }
-
-  return fileScriptCache[key]
+  if (key in fileScriptCache) return Promise.resolve(fileScriptCache[key])
+  fileScriptLoads[key] ||= importFileScript(doctype, view).then(
+    (module) => (fileScriptCache[key] = module),
+  )
+  return fileScriptLoads[key]
 }
 
-/** The bundled `<dt_slug>/record` or `list` file of a doctype, `.js` or `.ts`. */
+async function importFileScript(doctype, view) {
+  const loader = getFileScriptLoader(fileScriptModules, doctype, view)
+  if (!loader) return null
+  try {
+    return await loader()
+  } catch (error) {
+    console.error(`CRM Script: could not load ${doctype} ${view}`, error)
+    return null
+  }
+}
+
+/** Load a doctype's bundled record.js ahead of its record, such as when its list opens. */
+export function preloadRecordScript(doctype) {
+  return loadFileScript(doctype, 'Form')
+}
+
+/**
+ * The `body` (`{ component, skeleton, props }`) of a doctype's bundled
+ * record.js, null when it has none, or undefined while record.js loads (this
+ * starts the load). Reactive, so a dialog knows before the record's scripts
+ * run whether a body, not the form, will draw.
+ */
+export function getRecordFileBody(doctype) {
+  const key = `${doctype}:Form`
+  if (!(key in fileScriptCache)) {
+    loadFileScript(doctype, 'Form')
+    return undefined
+  }
+  const module = fileScriptCache[key]
+  return (isPageScriptModule(module) && module.default.body) || null
+}
+
+/** The bundled `<dt_slug>/record`, `list`, `kanban` or `cards` file of a doctype, `.js` or `.ts`. */
 export function getFileScriptLoader(modules, doctype, view) {
   const slug = doctype.toLowerCase().replaceAll(' ', '_')
   const base = `../doctypes/${slug}/${FILE_NAMES[view]}`
@@ -89,19 +123,34 @@ function declaresName(script, name) {
   return new RegExp(pattern).test(script)
 }
 
+// a row that runs later wins: a higher priority, then a newer row
+function byLayerOrder(a, b) {
+  return (
+    (a?.priority || 0) - (b?.priority || 0) ||
+    String(a?.creation || '').localeCompare(String(b?.creation || ''))
+  )
+}
+
 export function getScript(doctype, view = 'Form') {
   // Form and List rows of one doctype are separate scripts
   const scriptsKey = `${doctype}:${view}`
   const scripts = createListResource({
     doctype: 'CRM Form Script',
     cache: ['Form Scripts', doctype, view],
-    fields: ['name', 'dt', 'view', 'script', 'is_standard'],
+    fields: [
+      'name',
+      'dt',
+      'view',
+      'script',
+      'is_standard',
+      'priority',
+      'creation',
+    ],
     filters: { view, dt: doctype, enabled: 1 },
     onSuccess: (_scripts) => {
+      // an empty answer is kept too, so it is not asked again on each visit
+      doctypeScripts[scriptsKey] ||= {}
       for (let script of _scripts) {
-        if (!doctypeScripts[scriptsKey]) {
-          doctypeScripts[scriptsKey] = {}
-        }
         doctypeScripts[scriptsKey][script.name] = script || {}
       }
     },
@@ -113,7 +162,9 @@ export function getScript(doctype, view = 'Form') {
     },
   })
 
-  if (!doctypeScripts[scriptsKey] && !scripts.loading) {
+  const hasRows = ROW_VIEWS.includes(view)
+  // a list resource's request is its `list`: a second caller while it runs waits for it
+  if (hasRows && !doctypeScripts[scriptsKey] && !scripts.list.loading) {
     scripts.fetch()
   }
 
@@ -121,14 +172,13 @@ export function getScript(doctype, view = 'Form') {
   const hasNoScripts = computed(
     () =>
       !getFileScriptLoader(fileScriptModules, doctype, view) &&
-      Array.isArray(scripts.data) &&
-      !scripts.data.length,
+      (!hasRows || (Array.isArray(scripts.data) && !scripts.data.length)),
   )
 
   async function setupScript(document, helpers = {}) {
     const [fileModule] = await Promise.all([
       loadFileScript(doctype, view),
-      scripts.list.promise,
+      hasRows && scripts.list.promise,
     ])
 
     const { $dialog, $socket, makeCall } = globalStore()
@@ -170,22 +220,44 @@ export function getScript(doctype, view = 'Form') {
       document,
       pageScripts,
     )
-    return [...controllers, ...pageControllers]
+    // the bundled file's hooks run first, as they did when it was a class
+    const isFile = (controller) =>
+      controller._scriptName === getFileScriptName()
+    return [
+      ...pageControllers.filter(isFile),
+      ...controllers,
+      ...pageControllers.filter((controller) => !isFile(controller)),
+    ]
+  }
+
+  function getFileScriptName() {
+    const slug = doctype.toLowerCase().replaceAll(' ', '_')
+    return `doctypes/${slug}/${FILE_NAMES[view]}`
   }
 
   function splitScripts(fileModule, scriptDefs = {}) {
     const classScripts = {}
     const pageScripts = []
     if (isPageScriptModule(fileModule)) {
-      const slug = doctype.toLowerCase().replaceAll(' ', '_')
       pageScripts.push({
-        name: `doctypes/${slug}/${FILE_NAMES[view]}`,
+        name: getFileScriptName(),
         definition: fileModule.default,
       })
     }
-    for (const [name, row] of Object.entries(scriptDefs)) {
+    const rows = Object.entries(scriptDefs).sort(([, a], [, b]) =>
+      byLayerOrder(a, b),
+    )
+    for (const [name, row] of rows) {
       if (isPageScriptSource(row?.script)) {
         pageScripts.push({ name, source: row.script })
+      } else if (view === 'Kanban') {
+        // a Kanban row is a page script only; validate refuses a class
+        reporterFor(name)({
+          path: '',
+          code: 'wrong_shape',
+          message:
+            'A Kanban script must be a page script; the script was skipped',
+        })
       } else {
         classScripts[name] = row
       }

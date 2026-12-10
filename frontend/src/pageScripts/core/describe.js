@@ -5,8 +5,9 @@ import { isPlainObject } from './validate'
  * What a page script says the page shows, as a computed: for each key that
  * applies on this page, its items as `{ name, ...properties }` with each
  * function property called with `page`. A function property that reads the
- * record or `page.state` runs again when they change. Handlers and `render`
- * stay functions. Unknown keys and properties are left out.
+ * record or `page.state` runs again when they change. Handlers, `render` and
+ * properties of a row (`perRow`) stay functions; a `value` key stays as it is.
+ * Unknown keys and properties are left out.
  */
 export function createDescription(definition, schema, page, report) {
   return computed(() => describe(definition, schema, page, report))
@@ -28,6 +29,12 @@ function describe(definition, schema, page, report) {
       description[key] = toList(resolve(value, [page], key, report))
     } else if (spec.shape === 'order') {
       description[key] = describeOrder(value, schema, page, report)
+    } else if (spec.shape === 'object') {
+      description[key] = isPlainObject(value)
+        ? describeItem(key, value, key, spec.kind, { schema, page, report })
+        : null
+    } else if (spec.shape === 'value') {
+      description[key] = value
     }
   }
   return description
@@ -58,7 +65,12 @@ function describeItem(name, item, path, kindName, context) {
         spec.kind,
         context,
       )
-    } else if (spec.handler || spec.render || spec.function === false) {
+    } else if (
+      spec.handler ||
+      spec.render ||
+      spec.perRow ||
+      spec.function === false
+    ) {
       described[property] = value
     } else {
       described[property] = resolve(value, [page], propertyPath, report)

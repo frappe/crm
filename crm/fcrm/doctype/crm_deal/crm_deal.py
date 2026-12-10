@@ -16,6 +16,7 @@ from crm.api.additional_activities import (
 )
 from crm.api.exchange_rate import get_exchange_rate
 from crm.api.whatsapp import guard_doc_recipient_change
+from crm.fcrm.doctype.crm_products.crm_products import set_product_totals
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
 from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import add_status_change_log
 from crm.fcrm.doctype.utils import add_or_remove_lost_reason_section_in_sidepanel
@@ -130,6 +131,7 @@ class CRMDeal(Document):
 			add_status_change_log(self)
 			if frappe.db.get_value("CRM Deal Status", self.status, "type") == "Won":
 				self.closed_date = frappe.utils.nowdate()
+		set_product_totals(self)
 		self.validate_forecasting_fields()
 		self.validate_lost_reason()
 		self.update_exchange_rate()
@@ -293,10 +295,8 @@ class CRMDeal(Document):
 		"""
 		Update the expected deal value based on the net total or total.
 		"""
-		if (
-			frappe.db.get_single_value("FCRM Settings", "auto_update_expected_deal_value")
-			and (self.net_total or self.total)
-			and self.expected_deal_value
+		if frappe.db.get_single_value("FCRM Settings", "auto_update_expected_deal_value") and (
+			self.net_total or self.total
 		):
 			self.expected_deal_value = self.net_total or self.total
 
@@ -332,78 +332,11 @@ class CRMDeal(Document):
 			self.db_set("exchange_rate", exchange_rate)
 
 	@staticmethod
-	def default_list_data():
-		columns = [
-			{
-				"label": "Organization",
-				"type": "Link",
-				"key": "organization",
-				"options": "CRM Organization",
-				"width": "11rem",
-			},
-			{
-				"label": "Annual Revenue",
-				"type": "Currency",
-				"key": "annual_revenue",
-				"align": "right",
-				"width": "9rem",
-			},
-			{
-				"label": "Status",
-				"type": "Link",
-				"options": "CRM Deal Status",
-				"key": "status",
-				"width": "10rem",
-			},
-			{
-				"label": "Email",
-				"type": "Data",
-				"key": "email",
-				"width": "12rem",
-			},
-			{
-				"label": "Mobile No.",
-				"type": "Data",
-				"key": "mobile_no",
-				"width": "11rem",
-			},
-			{
-				"label": "Assigned To",
-				"type": "Text",
-				"key": "_assign",
-				"width": "10rem",
-			},
-			{
-				"label": "Last Modified",
-				"type": "Datetime",
-				"key": "modified",
-				"width": "8rem",
-			},
-		]
-		rows = [
-			"name",
-			"organization",
-			"annual_revenue",
-			"status",
-			"email",
-			"currency",
-			"mobile_no",
-			"deal_owner",
-			"sla_status",
-			"response_by",
-			"first_response_time",
-			"first_responded_on",
-			"modified",
-			"_assign",
-		]
-		return {"columns": columns, "rows": rows}
-
-	@staticmethod
 	def default_kanban_settings():
 		return {
 			"column_field": "status",
 			"title_field": "organization",
-			"kanban_fields": '["annual_revenue", "email", "mobile_no", "_assign", "modified"]',
+			"kanban_fields": '["deal_value", "email", "mobile_no", "_assign", "modified"]',
 		}
 
 

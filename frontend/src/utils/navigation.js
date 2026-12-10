@@ -55,6 +55,8 @@ export function getNavigationItems({ mobile = false } = {}) {
 
 export const DOCTYPE_ICON = 'table'
 export const VIEW_ICON = 'list-filter'
+export const SECTION_ICON = 'folder'
+const VIEW_SECTION_ICONS = { public_views: 'globe', pinned_views: 'pin' }
 
 /** DocTypes a built-in page already opens, with that page's label. A sidebar row cannot open them. */
 export const BUILT_IN_DOCTYPES = Object.fromEntries(
@@ -80,6 +82,29 @@ export function doctypeLinkKey(doctype) {
 export function viewIcon(view) {
   const page = navigationItems.find((entry) => entry.route === view?.route_name)
   return view?.icon || page?.icon || VIEW_ICON
+}
+
+/** The icon a section row draws: its own, else Public and Pinned Views' by key, else a folder. */
+export function sectionIcon(item) {
+  return item.icon || VIEW_SECTION_ICONS[item.key] || SECTION_ICON
+}
+
+/** A closed section keeps only the row of the page you are on. */
+export function shownLinks(section, opened, activeKey) {
+  return opened
+    ? section.views
+    : section.views.filter((link) => link.key === activeKey)
+}
+
+/** A click that opens a new tab or window and leaves this page where it is. */
+export function isNewTabClick(event) {
+  return (
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey ||
+    event.button === 1
+  )
 }
 
 /**
@@ -118,6 +143,7 @@ function sidebarSection(item) {
   return {
     key: item.key,
     label: item.label,
+    icon: sectionIcon(item),
     collapsible: Boolean(item.collapsible),
     opened: !(item.collapsible && item.keep_closed),
     fillsFrom: item.type === 'View Section' ? item.key : null,
@@ -189,6 +215,7 @@ export function getSidebarSections(items, views, { mobile = false } = {}) {
     ...sections.map((section) => ({
       key: section.key,
       name: section.label,
+      icon: section.icon,
       opened: section.opened,
       collapsible: section.collapsible,
       views: section.fillsFrom
@@ -204,7 +231,7 @@ function savedViewLinks(views) {
     .map((view) => ({
       label: view.label,
       icon: savedViewIcon(view.route_name, view.icon),
-      key: view.name,
+      key: String(view.name),
       to: viewRoute(view),
     }))
 }

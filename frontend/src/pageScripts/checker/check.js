@@ -1,9 +1,20 @@
 import { parse } from 'acorn'
 import { AccessChecker } from './access'
 import { Definition, toOutline } from './definition'
-import { checkStoredSettings, getValueFunctions } from './values'
+import {
+  checkAppOnly,
+  checkStoredSettings,
+  getFunctionParams,
+  getValueFunctions,
+} from './values'
 import { PageSchema } from '../core/schema'
 import { validateDefinition } from '../core/validate'
+import {
+  getDoctypeViews,
+  getViewsProblems,
+  isDialogRecord,
+} from '../../doctypes/views'
+import { checkCardKeys } from '../cardRules'
 
 // the runtime's own compile step (compilePageScript in ../core/source.js)
 const EXPORT_DEFAULT = /^[ \t]*export\s+default\b/m
@@ -13,16 +24,60 @@ const RESULT = '__pageScript__'
  * Reads one JSON request on stdin and writes the result on stdout. It parses
  * scripts and never runs them.
  * `{ mode: 'check', source, schema, doctype, view, page, knownNames, docFields, tables }`
- * gives `{ problems, definition, methods }`; `{ mode: 'outline', sources }` gives
- * the classes and functions of old-format scripts.
+ * gives `{ problems, definition, methods }`. A List or Kanban request also
+ * has `rowFields`, the fields every row loads, and `fetchSources`, the other
+ * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
+ * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
+ * the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+ * A Cards request also has `fieldTypes`, each row field's type.
  */
 async function main() {
   const request = JSON.parse(await readStdin())
-  const result =
-    request.mode === 'outline'
-      ? request.sources.map(outlineOldScript)
-      : checkScript(request)
-  process.stdout.write(JSON.stringify(result))
+  process.stdout.write(JSON.stringify(answer(request)))
+}
+
+function answer(request) {
+  if (request.mode === 'outline') return request.sources.map(outlineOldScript)
+  if (request.mode === 'views') {
+    const views = getDoctypeViews(request.doctype)
+    return { ...views, problems: getViewsProblems(views) }
+  }
+  return checkScript(request)
+}
+
+// a record that opens in a dialog draws its tabs and side panel on its full page only
+const FULL_PAGE_KEYS = ['panelSections', 'tabs']
+
+function checkDialogKeys(value, request, report) {
+  if (request.view !== 'Form' || !isDialogRecord(request.doctype)) return
+  for (const key of FULL_PAGE_KEYS.filter((key) => key in value)) {
+    const message = `${request.doctype} opens in a dialog: ${key} show only on its full page`
+    report({ path: key, code: 'full_page_only', message })
+  }
+}
+
+// a column's map by value, such as icon: { High: 'crm-priority-high' }
+const MAP_PROPERTIES = ['badge', 'icon', 'tooltip']
+
+/** Warn about a column map's key that is not an option of its Select field. */
+function checkOptionMaps(value, selectOptions = {}, report) {
+  const columns = value?.columns
+  if (!columns || typeof columns !== 'object') return
+  for (const [fieldname, options] of Object.entries(selectOptions)) {
+    const column = columns[fieldname]
+    for (const property of MAP_PROPERTIES) {
+      const map = column?.[property]
+      if (!map || typeof map !== 'object' || Array.isArray(map)) continue
+      for (const key of Object.keys(map).filter((k) => !options.includes(k))) {
+        const message = `"${key}" is not an option of ${fieldname}: ${options.join(', ')}`
+        report({
+          path: `columns.${fieldname}.${property}.${key}`,
+          code: 'unknown_option',
+          message,
+        })
+      }
+    }
+  }
 }
 
 function checkScript(request) {
@@ -53,17 +108,27 @@ function checkScript(request) {
     report: reportAtPath,
   })
   checkStoredSettings(value, request.knownNames.fields, reportAtPath)
+  checkAppOnly(value, schema, reportAtPath)
+  checkDialogKeys(value, request, reportAtPath)
+  checkOptionMaps(value, request.selectOptions, reportAtPath)
+  if (request.view === 'Cards')
+    checkCardKeys(value, request.fieldTypes, reportAtPath)
   const access = new AccessChecker({
-    schema: request.schema,
+    schema,
     doctype: request.doctype,
     docFields: request.docFields,
     tables: request.tables,
     tabs: getTabs(schema, value),
-    pageFunctions: new Set(definition.functions.values()),
+    functionParams: getFunctionParams(value, schema, definition.functions),
     valueFunctions: getValueFunctions(value, schema, definition.functions),
+    rowFields: getRowFields(request, value),
+    listFields: request.knownNames.fields,
     report,
   })
-  const methods = [...definition.methods, ...access.check(program)]
+  const methods = [
+    ...definition.methods.map((method) => withRunSends(method, schema)),
+    ...access.check(program),
+  ]
   return { problems: unique(problems), definition: toOutline(value), methods }
 }
 
@@ -81,6 +146,47 @@ function getTabs(schema, value) {
     ]),
   ]
   return { desktop, phoneOnly }
+}
+
+// a run path on a list gets what its key sends, such as {doctype, names} for a bulk action
+function withRunSends(method, schema) {
+  const sends = schema.getKey(method.path.split('.')[0])?.runSends
+  if (!sends || !method.arguments) return method
+  return { ...method, arguments: { ...method.arguments, engine: sends } }
+}
+
+// what a row has: the list's default fields and every List script's literal
+// `fetch`; null (no row check) when a fetch is not a literal list of names
+function getRowFields(request, value) {
+  if (!request.rowFields) return null
+  const others = (request.fetchSources || []).map((source) => {
+    const program = parseLikeRuntime(source, () => {})
+    const exported = program && findExport(program)
+    return exported ? getFetch(new Definition(program).build(exported)) : []
+  })
+  const fetches = [getFetch(value), ...others]
+  if (fetches.includes(null)) return null
+  const cardFields = request.view === 'Cards' ? getCardFieldnames(value) : []
+  return [...request.rowFields, ...cardFields, ...fetches.flat()]
+}
+
+// the fields a card loads because cards.js names them
+function getCardFieldnames(definition) {
+  const { title, subtitle, body, footer } = definition || {}
+  return [
+    title,
+    subtitle,
+    body,
+    ...(Array.isArray(footer) ? footer : []),
+  ].filter((name) => typeof name === 'string')
+}
+
+function getFetch(definition) {
+  const fetch = definition?.fetch
+  if (fetch === undefined) return []
+  const isNames =
+    Array.isArray(fetch) && fetch.every((name) => typeof name === 'string')
+  return isNames ? fetch : null
 }
 
 // as the runtime compiles it: a function body whose `export default` is a local

@@ -1,10 +1,12 @@
+<!-- Each crumb has the view menu button's 4px padding, so every slash has the
+     same 6px gap on both sides; the first is pulled back onto the page's edge. -->
 <template>
-  <div class="flex items-center">
+  <div class="flex min-w-0 items-center">
     <router-link
       :to="route || { name: routeName }"
-      class="px-0.5 py-1 text-lg-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+      class="-ms-0.5 shrink-0 rounded px-1 py-1 text-lg-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
       :class="[
-        viewControls && viewControls.viewsDropdownOptions
+        hasMenu || view || $slots.default
           ? 'text-ink-gray-5 hover:text-ink-gray-7'
           : 'text-ink-gray-7',
       ]"
@@ -12,20 +14,36 @@
       {{ label || __(routeName) }}
     </router-link>
     <span
-      v-if="viewControls && viewControls.viewsDropdownOptions"
+      v-if="hasMenu || view"
       class="mx-0.5 text-base text-ink-gray-4"
       aria-hidden="true"
     >
       /
     </span>
-    <Dropdown
-      v-if="viewControls && viewControls.viewsDropdownOptions"
-      :options="viewControls.viewsDropdownOptions"
+    <!-- a record page's crumb of the list view it came from, drawn as the
+         list's view menu so it keeps its place going back -->
+    <Button
+      v-if="view && !hasMenu"
+      variant="ghost"
+      class="shrink-0 !px-1 text-lg-medium text-nowrap"
+      :label="view.label"
+      :route="view.route"
     >
+      <template #prefix>
+        <Icon :icon="view.icon" class="h-4" />
+      </template>
+    </Button>
+    <template v-if="$slots.default">
+      <span class="mx-0.5 text-base text-ink-gray-4" aria-hidden="true">
+        /
+      </span>
+      <slot />
+    </template>
+    <Dropdown v-if="hasMenu" :options="viewControls.viewsDropdownOptions">
       <template #default="{ open }">
         <Button
           variant="ghost"
-          class="text-lg-medium text-nowrap"
+          class="!px-1 text-lg-medium text-nowrap"
           :label="__(viewControls.currentView?.label)"
           :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
         >
@@ -77,16 +95,22 @@
 </template>
 <script setup>
 import Icon from '@/components/Icon.vue'
-import { Dropdown } from 'frappe-ui'
+import { Button, Dropdown } from 'frappe-ui'
+import { computed } from 'vue'
 
 defineProps({
   routeName: { type: String, default: '' },
   // a generic page names its doctype and links to its list instead
   label: { type: String, default: '' },
   route: { type: Object, default: null },
+  // a record page's list view, as { label, icon, route } (getViewCrumb)
+  view: { type: Object, default: null },
 })
 
 const viewControls = defineModel({ type: Object, default: () => ({}) })
+const hasMenu = computed(() =>
+  Boolean(viewControls.value?.viewsDropdownOptions),
+)
 </script>
 
 <style scoped>

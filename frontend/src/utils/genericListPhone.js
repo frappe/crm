@@ -1,10 +1,13 @@
 import { getCell, getTitleKey } from '@/utils/genericList'
 import {
   formatCell,
+  getCellProperty,
   getColumnOverride,
   getRowActionOptions,
 } from '@/utils/pageExtensions'
+import { getSlaClock, getSlaTimeText } from '@/utils/slaClock'
 import { spriteIcon } from '@/utils/spriteIcon'
+import { dayjsLocal } from 'frappe-ui'
 
 const TIMESTAMP_KEYS = ['modified', 'creation']
 const STATUS_KEYS = ['status', 'workflow_state', 'docstatus']
@@ -48,8 +51,13 @@ export function getFormattedText(scriptColumns = [], fieldname, record) {
   return column?.format ? formatCell(column, record) : undefined
 }
 
-/** The row's title: its title field, else its name. */
-export function getPhoneTitle(record, parts, scriptColumns = []) {
+/**
+ * The row's title: the list script's `rowTitle(row)`, else its title field
+ * (as the script formats that column), else its name.
+ */
+export function getPhoneTitle(record, parts, scriptColumns = [], rowTitle) {
+  const title = rowTitle?.(record)
+  if (title != null && title !== '') return String(title)
   const text = getFormattedText(scriptColumns, parts.titleKey, record)
   return text ?? (record[parts.titleKey] || record.name)
 }
@@ -65,13 +73,17 @@ export function getPhoneLine(
     .map(
       (column) =>
         getFormattedText(scriptColumns, column.key, record) ??
-        getCell(column, record, options).label,
+        getLineLabel(column, record, options),
     )
     .filter((label) => label !== '' && label != null)
     .join(' · ')
 }
 
-/** The status badge's label and theme, or null for a record with no status. */
+/**
+ * The status badge's label and theme (the list script's `badge`, else the
+ * cell's; and `color`, a coloured Link status's, or `icon`, the list
+ * script's), or null for a record with no status.
+ */
 export function getPhoneStatus(
   record,
   column,
@@ -83,10 +95,28 @@ export function getPhoneStatus(
   const label =
     getFormattedText(scriptColumns, column.key, record) ?? cell.label
   if (!label) return null
+  // a coloured Link status keeps its colour, as the record page's status
+  if (cell.kind === 'statusDot') {
+    return { label: String(label), theme: 'gray', color: cell.color }
+  }
+  const script = getColumnOverride(scriptColumns, column.key)
+  const icon = script && getCellProperty(script, 'icon', record)
+  // the script's badge colour, as the list draws it
+  const badge = script && getCellProperty(script, 'badge', record)
   return {
     label: String(label),
-    theme: cell.theme || getStatusTheme(cell.label),
+    theme: badge || cell.theme || getStatusTheme(cell.label),
+    ...(icon && { icon }),
   }
+}
+
+// an SLA status reads as the list cell's words, as of now
+function getLineLabel(column, record, options) {
+  const cell = getCell(column, record, options)
+  if (cell.kind !== 'sla') return cell.label
+  const parse = (value) => dayjsLocal(value).toDate()
+  const clock = getSlaClock(record, new Date(), parse)
+  return clock ? getSlaTimeText(clock) : cell.label
 }
 
 /** A row's script actions as sheet options; an action whose condition throws is hidden. */

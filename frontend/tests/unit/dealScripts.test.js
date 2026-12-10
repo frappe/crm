@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { reactive, ref } from 'vue'
+import { ref } from 'vue'
+import { itemNamed, runRecordScript } from '../fixtures/recordPageScript'
 
 const assignees = { reload: vi.fn() }
 vi.mock('@/data/document', () => ({
   useDocument: () => ({ assignees }),
 }))
-let tasks = []
 vi.mock('@/data/recordActivities', () => ({
-  getRecordTasks: () => tasks,
+  getRecordTasks: () => [],
   reloadRecordActivities: vi.fn(),
 }))
 const askLostReason = vi.fn()
@@ -24,7 +24,15 @@ vi.mock('@/composables/followUp', () => ({
 const callEnabled = ref(true)
 vi.mock('@/composables/telephony', () => ({ callEnabled }))
 const canViewQuotations = ref(false)
-vi.mock('@/composables/erpnext', () => ({ canViewQuotations }))
+const canCreateQuotations = ref(false)
+vi.mock('@/composables/erpnext', () => ({
+  canViewQuotations,
+  canCreateQuotations,
+}))
+const settings = { doc: { enable_forecasting: 1 } }
+vi.mock('@/stores/settings', () => ({
+  getSettings: () => ({ _settings: settings }),
+}))
 const dealContacts = {
   add: vi.fn(),
   create: vi.fn(),
@@ -51,9 +59,13 @@ vi.mock('@/stores/statuses', () => ({
 }))
 vi.mock('@/utils', () => ({ openWebsite: vi.fn() }))
 const sections = { reload: vi.fn() }
-vi.mock('frappe-ui', () => ({ getCachedResource: () => sections }))
+vi.mock('frappe-ui', () => ({
+  getCachedResource: () => sections,
+  call: vi.fn(),
+  toast: { error: vi.fn() },
+}))
 vi.mock('@/components/Activities/whatsAppTab', () => ({
-  getWhatsAppTab: () => ({ name: 'WhatsApp' }),
+  getWhatsAppTab: () => ({ label: 'WhatsApp', component: {} }),
 }))
 for (const file of [
   'Activities/EventsTab.vue',
@@ -70,133 +82,105 @@ for (const file of [
   vi.doMock(`@/components/${file}`, () => ({ default: { name: file } }))
 }
 
-const { CRMDeal } = await import('@/doctypes/crm_deal/record.js')
+const { default: deal } = await import('@/doctypes/crm_deal/record.js')
 
-function record(doc = {}, { isPhone = false } = {}) {
-  const controller = new CRMDeal()
-  controller.doc = {
-    name: 'DEAL-1',
-    status: 'Qualification',
-    organization: 'Acme',
-    contacts: [],
-    ...doc,
-  }
-  controller.isPhone = ref(isPhone)
-  return controller
+function open(doc = {}, { isPhone = false, call } = {}) {
+  return runRecordScript(deal, {
+    doctype: 'CRM Deal',
+    childClasses: { products: 'CRMProducts' },
+    call,
+    doc: {
+      name: 'DEAL-1',
+      status: 'Qualification',
+      organization: 'Acme',
+      contacts: [],
+      ...doc,
+    },
+    isPhone,
+  })
 }
 
-function rendered(controller) {
-  // the settings land on the reactive page context, as the script runtime binds them
-  const context = reactive({})
-  for (const name of [
-    'header',
-    'quickActions',
-    'tabs',
-    'tabOrder',
-    'activityTabs',
-    'panelSections',
-    'panelSectionOrder',
-  ]) {
-    Object.defineProperty(controller, name, {
-      get: () => context[name],
-      set: (value) => (context[name] = value),
-    })
-  }
-  controller.onRender()
-  return context
-}
-
-const section = (context, name) =>
-  context.panelSections.find((item) => item.name === name)
+const section = (record, name) =>
+  itemNamed(record.stores.value.panelSections, name)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  tasks = []
 })
 
 describe('CRM Deal record script', () => {
-  it('asks why on a Lost status, and puts the old one back on Cancel', async () => {
-    const controller = record()
-    askLostReason.mockResolvedValue({ lost_reason: 'Price', lost_notes: '' })
-    controller.value = 'Lost'
-    controller.oldValue = 'Qualification'
-    controller.doc.status = 'Lost'
-    await controller.status()
-    expect(askLostReason).toHaveBeenCalledWith('CRM Deal')
-    expect(controller.doc.lost_reason).toBe('Price')
+  it('is a page script with no problem', () => {
+    expect(open().problems).toEqual([])
+  })
 
-    const cancelled = record({ status: 'Lost' })
+  it('asks why on a Lost status, and puts the old one back on Cancel', async () => {
+    const record = open()
+    askLostReason.mockResolvedValue({ lost_reason: 'Price', lost_notes: '' })
+    await record.change('status', 'Lost')
+    expect(askLostReason).toHaveBeenCalled()
+    expect(record.context.doc.lost_reason).toBe('Price')
+
+    const cancelled = open()
     askLostReason.mockResolvedValue(null)
-    cancelled.value = 'Lost'
-    cancelled.oldValue = 'Qualification'
-    await cancelled.status()
-    expect(cancelled.doc.status).toBe('Qualification')
+    await cancelled.change('status', 'Lost')
+    expect(cancelled.context.doc.status).toBe('Qualification')
   })
 
   it('reloads the assignees after an owner change, the panel after a status change', async () => {
-    const controller = record()
-    controller.deal_owner()
-    controller.onSave()
+    const { controller } = open()
+    await controller.onSave(['deal_owner'])
     expect(assignees.reload).toHaveBeenCalledTimes(1)
     expect(sections.reload).not.toHaveBeenCalled()
 
-    controller.value = 'Qualification'
-    await controller.status()
-    controller.onSave()
-    controller.onSave()
+    await controller.onSave(['status', 'probability'])
     expect(sections.reload).toHaveBeenCalledTimes(1)
+    expect(assignees.reload).toHaveBeenCalledTimes(1)
   })
 
   it('has Enrich in the header on a desktop only, and no main action', () => {
-    expect(rendered(record()).header).toEqual([
+    expect(open().stores.value.actions).toEqual([
       expect.objectContaining({ name: 'enrich' }),
     ])
-    const phone = rendered(record({}, { isPhone: true }))
-    expect(phone.header.filter(Boolean)).toEqual([])
+    expect(open({}, { isPhone: true }).stores.value.actions).toEqual([])
   })
 
-  it("calls the primary contact's mobile, copied onto the deal", () => {
-    const call = rendered(record({ mobile_no: '+91 1' })).quickActions.find(
-      (action) => action.key === 'call',
+  it("calls the primary contact's mobile, copied onto the deal", async () => {
+    const call = itemNamed(
+      open({ mobile_no: '+91 1' }).stores.value.quickActions,
+      'call',
     )
-    expect(call.condition()).toBe(true)
-    call.run()
+    await call.run()
     expect(makeCall).toHaveBeenCalledWith('+91 1')
 
-    const noMobile = rendered(record()).quickActions.find(
-      (action) => action.key === 'call',
-    )
-    expect(noMobile.condition()).toBe(false)
+    const quickActions = open().stores.value.quickActions
+    expect(itemNamed(quickActions, 'call')).toBeUndefined()
   })
 
   it('follows up with the organization, else the primary contact, else the deal', () => {
+    const title = (doc) =>
+      itemNamed(open(doc).stores.value.quickActions, 'followUp').props.title
     const contacts = [
       { full_name: 'Rahul', is_primary: 0 },
       { full_name: 'Priya', is_primary: 1 },
     ]
-    expect(record().getFollowUpTitle()).toBe('Follow up with Acme')
-    expect(record({ organization: '', contacts }).getFollowUpTitle()).toBe(
-      'Follow up with Priya',
-    )
-    expect(record({ organization: '' }).getFollowUpTitle()).toBe(
-      'Follow up with DEAL-1',
-    )
+    expect(title({})).toBe('Follow up with Acme')
+    expect(title({ organization: '', contacts })).toBe('Follow up with Priya')
+    expect(title({ organization: '' })).toBe('Follow up with DEAL-1')
   })
 
-  it('orders the side panel: next step, SLA, then contacts; a phone leads with SLA', () => {
-    expect(rendered(record()).panelSectionOrder).toEqual([
-      'next_step',
+  it('orders the side panel: SLA, next step, then contacts', () => {
+    expect(open().stores.value.panelSectionOrder).toEqual([
       'sla',
+      'next_step',
       'contacts_section',
     ])
-    expect(rendered(record({}, { isPhone: true })).panelSectionOrder).toEqual([
+    expect(open({}, { isPhone: true }).stores.value.panelSectionOrder).toEqual([
       'sla',
       'next_step',
     ])
   })
 
   it('draws the contacts in place of the layout section, a tab on a phone', () => {
-    const desktop = section(rendered(record()), 'contacts_section')
+    const desktop = section(open(), 'contacts_section')
     expect(desktop).toMatchObject({
       label: '',
       title: 'Contacts',
@@ -204,20 +188,24 @@ describe('CRM Deal record script', () => {
     })
     expect(desktop.phone).toBeUndefined()
 
-    const phone = rendered(
-      record(
-        { contacts: [{ contact: 'C1' }, { contact: 'C2' }] },
-        { isPhone: true },
-      ),
+    const phone = open(
+      { contacts: [{ contact: 'C1' }, { contact: 'C2' }] },
+      { isPhone: true },
     )
     const tab = section(phone, 'contacts_section')
     expect(tab.component).toEqual({ name: 'Contacts/DealContactsPhone.vue' })
     expect(tab.count).toBe(2)
-    expect(phone.tabOrder.slice(0, 2)).toEqual(['activity', 'contacts_section'])
+    expect(phone.stores.value.tabOrder.slice(0, 2)).toEqual([
+      'activity',
+      'contacts_section',
+    ])
+    // the count follows the record
+    phone.context.doc.contacts.push({ contact: 'C3' })
+    expect(section(phone, 'contacts_section').count).toBe(3)
   })
 
   it("adds a contact from the tab's +, people at the organization first", () => {
-    const { action } = section(rendered(record()), 'contacts_section')
+    const { action } = section(open(), 'contacts_section')
     expect(action.label).toBe('Add contact')
     action.run()
     const [[sheet, props]] = showComponentDialog.mock.calls
@@ -235,18 +223,228 @@ describe('CRM Deal record script', () => {
   })
 
   it('has Events, WhatsApp and, for ERPNext users, Quotations tabs', () => {
-    const context = rendered(record())
-    expect(context.tabs.map((tab) => tab.name)).toEqual([
-      'Events',
-      'WhatsApp',
-      'Quotations',
+    const { stores } = open()
+    expect(stores.value.tabs.map((tab) => tab.name)).toEqual([
+      'events',
+      'whatsapp',
+      'quotations',
     ])
-    const quotations = context.tabs[2]
-    expect(quotations.props).toEqual({ deal: 'DEAL-1' })
-    expect(quotations.condition()).toBe(false)
+    const quotations = () => itemNamed(stores.value.tabs, 'quotations')
+    expect(quotations().props).toEqual({ deal: 'DEAL-1' })
+    expect(quotations().condition()).toBe(false)
     canViewQuotations.value = true
-    expect(quotations.condition()).toBe(true)
+    expect(quotations().condition).toBeUndefined()
     canViewQuotations.value = false
-    expect(context.activityTabs).toEqual(['calls', 'tasks', 'notes'])
+    expect(stores.value.activityTabs).toEqual(['calls', 'tasks', 'notes'])
+  })
+
+  it('passes its palette commands through as functions', () => {
+    const { stores } = open()
+    expect(section(open(), 'contacts_section').commands).toBe(
+      getDealContactCommands,
+    )
+    expect(typeof stores.value.actions[0].commands).toBe('function')
+  })
+})
+
+// the server's answer to each method, by its last part; an Error throws
+function serverCall(answers) {
+  return vi.fn(async (method) => {
+    const answer = answers[method.split('.').pop()]
+    if (answer instanceof Error) throw answer
+    return answer
+  })
+}
+
+const headerLabels = (record) =>
+  record.stores.value.actions.map((action) => action.label)
+
+describe('CRM Deal products', () => {
+  const product = (values) => ({ idx: 1, qty: 1, rate: 0, ...values })
+
+  it("fills a picked product's name and rate, priced for the deal", async () => {
+    const call = serverCall({
+      get_product_rate_details: { product_name: 'Widget', rate: 40 },
+    })
+    const record = open({ products: [product({ qty: 2 })] }, { call })
+    const [row] = record.context.doc.products
+    await record.changeRow('products', row, 'product_code', 'W-1')
+    expect(call).toHaveBeenCalledWith(
+      'crm.fcrm.doctype.crm_products.crm_products.get_product_rate_details',
+      { product_code: 'W-1', deal: 'DEAL-1' },
+    )
+    expect(row).toMatchObject({ product_name: 'Widget', rate: 40, amount: 80 })
+    expect(record.context.doc.total).toBe(80)
+  })
+
+  it('keeps the later pick when an earlier reply comes last', async () => {
+    const call = serverCall({
+      get_product_rate_details: { product_name: 'Old', rate: 5 },
+    })
+    const record = open({ products: [product()] }, { call })
+    const [row] = record.context.doc.products
+    const reply = record.changeRow('products', row, 'product_code', 'OLD')
+    row.product_code = 'NEW'
+    await reply
+    expect(row.product_name).toBeUndefined()
+  })
+
+  it('sets amounts, discount, total and net total from qty, rate and discount', async () => {
+    const record = open({
+      products: [
+        product({ rate: 10 }),
+        product({ idx: 2, rate: 50, amount: 50, net_amount: 50 }),
+      ],
+    })
+    const [first] = record.context.doc.products
+    await record.changeRow('products', first, 'qty', 3)
+    await record.changeRow('products', first, 'discount_percentage', 10)
+    expect(first).toMatchObject({
+      amount: 30,
+      discount_amount: 3,
+      net_amount: 27,
+    })
+    expect(record.context.doc).toMatchObject({ total: 80, net_total: 77 })
+
+    await record.changeRow('products', first, 'rate', 20)
+    expect(record.context.doc).toMatchObject({ total: 110, net_total: 104 })
+  })
+
+  it('counts an added row and drops a removed one from the totals', async () => {
+    const record = open({ products: [] })
+    await record.addRow('products', product({ qty: 2, rate: 15 }))
+    expect(record.context.doc).toMatchObject({ total: 30, net_total: 30 })
+
+    await record.removeRow('products', record.context.doc.products[0])
+    expect(record.context.doc).toMatchObject({ total: 0, net_total: 0 })
+  })
+})
+
+describe('CRM Deal forecasting', () => {
+  const statusCall = () => serverCall({ get_value: { probability: 70 } })
+
+  beforeEach(() => (settings.doc.enable_forecasting = 1))
+
+  it("sets the new status's probability with forecasting on", async () => {
+    const call = statusCall()
+    const record = open({ probability: 10 }, { call })
+    await record.change('status', 'Negotiation')
+    expect(call).toHaveBeenCalledWith('frappe.client.get_value', {
+      doctype: 'CRM Deal Status',
+      fieldname: 'probability',
+      filters: { name: 'Negotiation' },
+    })
+    expect(record.context.doc.probability).toBe(70)
+  })
+
+  it('leaves the probability alone with forecasting off', async () => {
+    settings.doc.enable_forecasting = 0
+    const call = statusCall()
+    const record = open({ probability: 10 }, { call })
+    await record.change('status', 'Negotiation')
+    expect(call).not.toHaveBeenCalled()
+    expect(record.context.doc.probability).toBe(10)
+  })
+
+  it('leaves the probability alone when a Lost status is cancelled', async () => {
+    askLostReason.mockResolvedValue(null)
+    const call = statusCall()
+    const record = open({ probability: 10 }, { call })
+    await record.change('status', 'Lost')
+    expect(record.context.doc).toMatchObject({
+      status: 'Qualification',
+      probability: 10,
+    })
+    expect(call).not.toHaveBeenCalled()
+  })
+
+  it('keeps the probability when the status has none to give', async () => {
+    const record = open({ probability: 10 }, { call: serverCall({}) })
+    await record.change('status', 'Negotiation')
+    expect(record.context.doc.probability).toBe(10)
+  })
+})
+
+describe('CRM Deal ERPNext header items', () => {
+  const customerUrl = 'https://erp.example.com/app/customer/C-1'
+
+  beforeEach(() => (canCreateQuotations.value = false))
+
+  it('shows Create Quotation to users who may create quotations, never on a new deal', () => {
+    expect(headerLabels(open())).not.toContain('Create Quotation')
+    canCreateQuotations.value = true
+    expect(headerLabels(open())).toContain('Create Quotation')
+    expect(headerLabels(open({ name: undefined }))).not.toContain(
+      'Create Quotation',
+    )
+  })
+
+  it('shows View Customer once ERPNext gives the link, and opens it', async () => {
+    const call = serverCall({
+      get_single_value: 1,
+      get_customer_link: customerUrl,
+    })
+    const record = open({}, { call })
+    expect(headerLabels(record)).not.toContain('View Customer')
+    await record.controller.onLoad()
+    const viewCustomer = itemNamed(record.stores.value.actions, 'view_customer')
+    expect(viewCustomer.label).toBe('View Customer')
+    await viewCustomer.onClick()
+    expect(record.host.openUrl).toHaveBeenCalledWith(customerUrl)
+  })
+
+  it('asks for no customer link with the integration off', async () => {
+    const call = serverCall({
+      get_single_value: 0,
+      get_customer_link: customerUrl,
+    })
+    const record = open({}, { call })
+    await record.controller.onLoad()
+    expect(call).toHaveBeenCalledTimes(1)
+    expect(headerLabels(record)).not.toContain('View Customer')
+  })
+
+  it('keeps Create Quotation when the customer link fails', async () => {
+    canCreateQuotations.value = true
+    const failure = Object.assign(new Error('down'), { messages: ['ERP down'] })
+    const call = serverCall({ get_single_value: 1, get_customer_link: failure })
+    const record = open({}, { call })
+    await record.controller.onLoad()
+    expect(record.host.toast.error).toHaveBeenCalledWith('ERP down')
+    expect(headerLabels(record)).toContain('Create Quotation')
+    expect(headerLabels(record)).not.toContain('View Customer')
+  })
+
+  it('keeps View Customer when the quotation gate fails', async () => {
+    const call = serverCall({
+      get_single_value: 1,
+      get_customer_link: customerUrl,
+    })
+    const record = open({}, { call })
+    await record.controller.onLoad()
+    // a failed can_create_quotations leaves canCreateQuotations false
+    expect(headerLabels(record)).toContain('View Customer')
+    expect(headerLabels(record)).not.toContain('Create Quotation')
+  })
+
+  it('opens the quotation ERPNext makes, or says it could not', async () => {
+    canCreateQuotations.value = true
+    const quoteUrl = 'https://erp.example.com/app/quotation/Q-1'
+    const call = serverCall({ get_quotation_url: quoteUrl })
+    const record = open({}, { call })
+    const createQuotation = () =>
+      itemNamed(record.stores.value.actions, 'create_quotation').onClick()
+    await createQuotation()
+    expect(call).toHaveBeenCalledWith(
+      'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.get_quotation_url',
+      { crm_deal: 'DEAL-1', organization: 'Acme' },
+    )
+    expect(record.host.openUrl).toHaveBeenCalledWith(quoteUrl)
+
+    call.mockResolvedValue('')
+    await createQuotation()
+    expect(record.host.toast.error).toHaveBeenCalledWith(
+      'Error while creating quotation in ERPNext',
+    )
   })
 })

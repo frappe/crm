@@ -71,9 +71,14 @@
               </Dialog.Close>
             </div>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6">
+          <!-- the modal only has a max height, so the viewport's h-full would not
+               resolve: the root lays it out as a flex item instead -->
+          <ScrollArea
+            class="flex min-h-0 flex-1 flex-col"
+            viewportClass="min-h-0 flex-1 px-4 pb-6 sm:px-6"
+          >
             <ReuseBody />
-          </div>
+          </ScrollArea>
         </div>
         <div class="px-4 pb-7 pt-4 sm:px-6">
           <div class="flex flex-row-reverse gap-2">
@@ -102,7 +107,7 @@ import { useTelemetry } from '@framework/ui/telemetry'
 import FormSheet from '@/components/FormSheet.vue'
 import { isPhone } from '@/composables/phone'
 import { createReusableTemplate } from '@vueuse/core'
-import { Dialog, Switch, createResource } from 'frappe-ui'
+import { Dialog, Switch, createResource, ScrollArea } from 'frappe-ui'
 import { computed, ref, onMounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -131,6 +136,7 @@ const { capture } = useTelemetry()
 
 const tabs = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+  method: 'GET',
   cache: ['QuickEntry', 'CRM Deal'],
   params: { doctype: 'CRM Deal', type: 'Quick Entry' },
   auto: true,

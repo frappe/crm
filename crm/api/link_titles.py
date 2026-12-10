@@ -1,11 +1,13 @@
 import frappe
 
+STANDARD_USER_FIELDS = ("owner", "modified_by")
+
 
 def get_link_titles(doctype: str, records: list[dict]) -> dict[str, str]:
-	"""Titles of the Link values in `records`, keyed "<linked doctype>::<name>".
+	"""Titles of the Link and Dynamic Link values in `records`, keyed "<linked doctype>::<name>".
 
-	Only linked doctypes that set show_title_field_in_link, have a title field and
-	that the user can read get titles; a value with no title is left out.
+	Only linked doctypes that set show_title_field_in_link, have a title field and that the
+	user can read get titles; a value with no title is left out.
 	"""
 	titles = {}
 	for linked_doctype, names in get_link_names(doctype, records).items():
@@ -25,16 +27,31 @@ def get_link_titles(doctype: str, records: list[dict]) -> dict[str, str]:
 
 
 def get_link_names(doctype, records):
-	"""The distinct values of each Link field in `records`, grouped by the doctype they link to."""
+	"""The distinct values of each Link and Dynamic Link field in `records`, grouped by the doctype
+	they link to.
+
+	owner and modified_by count as Links to User, so they show the user's name, not the ID.
+	"""
+	meta = frappe.get_meta(doctype)
+	links = [(field.fieldname, field.options) for field in meta.get_link_fields()]
+	links += [(fieldname, "User") for fieldname in STANDARD_USER_FIELDS]
 	names = {}
-	for field in frappe.get_meta(doctype).get_link_fields():
-		values = {record.get(field.fieldname) for record in records if record.get(field.fieldname)}
-		if values and field.options:
-			names.setdefault(field.options, set()).update(values)
+	for fieldname, linked_doctype in links:
+		values = {record.get(fieldname) for record in records if record.get(fieldname)}
+		if values and linked_doctype:
+			names.setdefault(linked_doctype, set()).update(values)
+	for field in meta.get_dynamic_link_fields():
+		for record in records:
+			linked_doctype, value = record.get(field.options), record.get(field.fieldname)
+			if linked_doctype and value:
+				names.setdefault(linked_doctype, set()).add(value)
 	return names
 
 
-def get_link_title_field(doctype):
+def get_link_title_field(doctype) -> str | None:
+	"""The field that gives a linked record's title, as Frappe's Link fields show it; None when it gets no title."""
+	if not frappe.db.exists("DocType", doctype, cache=True):
+		return None
 	meta = frappe.get_meta(doctype)
 	title_field = (meta.title_field or "").strip()
 	if not meta.show_title_field_in_link or title_field in ("", "name"):

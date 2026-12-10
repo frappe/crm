@@ -1,6 +1,6 @@
 <!-- A copy of @framework/ui's RecordCommentItem until CRM's frappe ships it: CommentItem whose author can edit or delete it from a ⋯ menu or a right-click. Emits `changed` after a save or a delete. -->
 <template>
-  <ActionContextMenu :groups="editing ? [] : groups">
+  <ActionContextMenu :groups="editing ? [] : groups" :title="__('Comment')">
     <CommentItem
       :comment="comment"
       :editable="editing"

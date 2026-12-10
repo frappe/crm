@@ -29,8 +29,17 @@ class CRMFieldsLayout(Document):
 	pass
 
 
-@frappe.whitelist()
-def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None):
+@frappe.whitelist(methods=["GET"])
+def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None) -> list[dict]:
+	"""Return a doctype's fields layout as tabs of sections, columns and fields.
+
+	Each tab has name and sections; each section has columns, and each column has fields with
+	the DocField's own keys. A field the user may only read comes with read_only, and one the
+	user may not read with hidden. With no saved layout the doctype's default one is used.
+	doctype: the DocType whose layout to return.
+	type: "Quick Entry", "Side Panel", "Data Fields", "Grid Row" or "Required Fields".
+	parent_doctype: the parent DocType when doctype is a child table, for its permissions.
+	"""
 	tabs = []
 	layout = None
 
@@ -120,8 +129,14 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 	return tabs or []
 
 
-@frappe.whitelist()
-def get_sidepanel_sections(doctype: str):
+@frappe.whitelist(methods=["GET"])
+def get_sidepanel_sections(doctype: str) -> list[dict]:
+	"""Return the sections of a doctype's Side Panel layout, with their fields.
+
+	Each section has name, label and columns; each column has fields with the DocField's own
+	keys, read_only or hidden set by the user's permission levels.
+	doctype: the DocType whose side panel to return.
+	"""
 	layout = get_side_panel_layout(doctype)
 
 	not_allowed_fieldtypes = [
@@ -195,8 +210,15 @@ def get_field_obj(field):
 	return field
 
 
-@frappe.whitelist()
-def save_fields_layout(doctype: str, type: str, layout: str):
+@frappe.whitelist(methods=["POST"])
+def save_fields_layout(doctype: str, type: str, layout: str) -> str:
+	"""Save a doctype's fields layout of one type, for every user.
+
+	Returns the saved layout text. Needs write on CRM Fields Layout.
+	doctype: the DocType whose layout to save.
+	type: "Quick Entry", "Side Panel", "Data Fields", "Grid Row" or "Required Fields".
+	layout: the layout as JSON text: a list of tabs, each with name and sections.
+	"""
 	if not frappe.has_permission("CRM Fields Layout", "write"):
 		frappe.throw(_("Not permitted to modify fields layout"), frappe.PermissionError)
 

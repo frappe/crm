@@ -11,6 +11,8 @@ from werkzeug.wrappers import Response
 
 from crm.utils import normalize_phone, phone_search_digits
 
+TASK_FIELDS = ("title", "description", "assigned_to", "due_date", "status", "priority")
+
 
 def _get_recording_credentials(telephony_medium: str) -> tuple | None:
 	"""Return (api_key, secret) for the given telephony medium, or None when the
@@ -44,8 +46,13 @@ def _is_provider_url(telephony_medium: str, url: str) -> bool:
 	return parsed.scheme == "https" and any(host == d or host.endswith(f".{d}") for d in domains)
 
 
-@frappe.whitelist()
-def is_call_integration_enabled():
+@frappe.whitelist(methods=["GET"])
+def is_call_integration_enabled() -> dict:
+	"""Return which calling integrations are on and the user's default one.
+
+	Returns {integrations: {twilio, exotel}, default_calling_medium}; each integration is True
+	when enabled, and default_calling_medium is "Twilio", "Exotel" or None.
+	"""
 	return {
 		"integrations": {
 			"twilio": bool(frappe.db.get_single_value("CRM Twilio Settings", "enabled")),
@@ -67,8 +74,12 @@ def get_user_default_calling_medium():
 	return default_medium
 
 
-@frappe.whitelist()
-def set_default_calling_medium(medium: str):
+@frappe.whitelist(methods=["POST"])
+def set_default_calling_medium(medium: str) -> str | None:
+	"""Set the calling integration the current user calls with, and return it.
+
+	medium: "Twilio" or "Exotel".
+	"""
 	if not frappe.db.exists("CRM Telephony Agent", frappe.session.user):
 		frappe.get_doc(
 			{
@@ -83,9 +94,14 @@ def set_default_calling_medium(medium: str):
 	return get_user_default_calling_medium()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def add_note_to_call_log(call_sid: str, note: dict):
-	"""Add/Update note to call log based on call sid."""
+	"""Create or update a note and link it to a call log.
+
+	Returns the FCRM Note. Needs write on the call log, and on the note when it exists.
+	call_sid: the CRM Call Log's name.
+	note: {"title", "content"} for a new note, or {"name", "content"} to change one.
+	"""
 	if not frappe.has_permission("CRM Call Log", "write", call_sid):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
@@ -108,38 +124,26 @@ def add_note_to_call_log(call_sid: str, note: dict):
 	return _note
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def add_task_to_call_log(call_sid: str, task: dict):
-	"""Add/Update task to call log based on call sid."""
+	"""Create or update a task and link it to a call log.
+
+	Returns the CRM Task. Needs write on the call log, and on the task when it exists.
+	call_sid: the CRM Call Log's name.
+	task: the task's fields: title, description, assigned_to, due_date, status and priority;
+		with name, only the fields given change on that task.
+	"""
 	if not frappe.has_permission("CRM Call Log", "write", call_sid):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
-	_task = None
+	values = {key: task[key] for key in TASK_FIELDS if key in task}
 	if not task.get("name"):
-		_task = frappe.get_doc(
-			{
-				"doctype": "CRM Task",
-				"title": task.get("title"),
-				"description": task.get("description"),
-				"assigned_to": task.get("assigned_to"),
-				"due_date": task.get("due_date"),
-				"status": task.get("status"),
-				"priority": task.get("priority"),
-			}
-		).insert(ignore_permissions=True)
+		_task = frappe.get_doc({"doctype": "CRM Task", **values}).insert(ignore_permissions=True)
 	else:
 		_task = frappe.get_doc("CRM Task", task.get("name"))
-		_task.update(
-			{
-				"title": task.get("title"),
-				"description": task.get("description"),
-				"assigned_to": task.get("assigned_to"),
-				"due_date": task.get("due_date"),
-				"status": task.get("status"),
-				"priority": task.get("priority"),
-			}
-		)
-		_task.save(ignore_permissions=True)
+		_task.check_permission("write")
+		_task.update(values)
+		_task.save()
 
 	call_log = frappe.get_doc("CRM Call Log", call_sid)
 	call_log.link_with_reference_doc("CRM Task", _task.name)
@@ -148,9 +152,12 @@ def add_task_to_call_log(call_sid: str, task: dict):
 	return _task
 
 
-@frappe.whitelist()
-def get_contact_lead_or_deal_from_number(number: str):
-	"""Name and doctype of the best match the user can read, or (None, None)."""
+@frappe.whitelist(methods=["GET"])
+def get_contact_lead_or_deal_from_number(number: str) -> tuple:
+	"""Return [name, doctype] of the best match the user can read, or [None, None].
+
+	number: a phone number in any format.
+	"""
 	return _name_and_doctype(_first_match(number, readable_only=True))
 
 
@@ -160,10 +167,14 @@ def find_contact_lead_or_deal_from_number(number: str):
 	return _name_and_doctype(_first_match(number))
 
 
-@frappe.whitelist()
-def get_contact_by_phone_number(phone_number: str):
-	"""Contact-shaped dict for the best match the user can read, carrying `lead` or `deal`
-	when the match is one, so telephony callers can pick the record to link."""
+@frappe.whitelist(methods=["GET"])
+def get_contact_by_phone_number(phone_number: str) -> dict:
+	"""Return the Contact, Lead or Deal the user can read with this phone number.
+
+	Returns {name, full_name, image, mobile_no}, plus lead or deal when the match is one, so
+	telephony callers can pick the record to link; with no match, only mobile_no.
+	phone_number: a phone number in any format.
+	"""
 	return _contact_shape(_first_match(phone_number, readable_only=True), phone_number)
 
 
@@ -378,13 +389,15 @@ def _fetch_recording(url: str, auth, headers: dict):
 	frappe.throw(_("Too many redirects while fetching recording"), frappe.ValidationError)
 
 
-@frappe.whitelist()
-def get_recording_url(call_log_name: str):
-	"""Proxy a call recording (authenticating with the provider) so it plays in the browser.
+@frappe.whitelist(methods=["GET"])
+def get_recording_url(call_log_name: str) -> Response:
+	"""Stream a call log's recording from its provider, so it plays in the browser.
 
+	Authenticates with the provider when the recording is on its own domain.
 	Forwards the browser's Range request to the provider and passes the response back with
 	Accept-Ranges/Content-Length set. Without range support the HTML <audio> element can't
 	read the recording's duration (shows 0:00) or seek within it.
+	call_log_name: the CRM Call Log whose recording to play.
 	"""
 	if not call_log_name or not frappe.db.exists("CRM Call Log", call_log_name):
 		frappe.throw(_("Call log not found"), frappe.DoesNotExistError)

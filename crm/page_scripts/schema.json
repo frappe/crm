@@ -37,7 +37,7 @@
 							"builtinWhen": {
 								"emails": "has email field",
 								"comments": "phone only",
-								"calls,tasks,notes": "has any; Lead, Deal: always",
+								"calls,tasks,notes": "has any, or in activityTabs",
 								"connections": "has any, and phone or Connections section hidden"
 							},
 							"patchable": ["hidden", "label", "icon"],
@@ -66,6 +66,25 @@
 					"pages": { "generic": {} },
 					"note": "In order; only the status field's names."
 				},
+				"activityTabs": {
+					"shape": "list",
+					"names": ["calls", "tasks", "notes"],
+					"pages": { "generic": {} }
+				},
+				"timelineRows": {
+					"shape": "value",
+					"type": "object",
+					"appOnly": true,
+					"pages": { "generic": {} },
+					"note": "Timeline rows by type: {type: component | {row, icon}}. CRM's own files only."
+				},
+				"body": {
+					"shape": "value",
+					"type": "object",
+					"appOnly": true,
+					"pages": { "generic": {} },
+					"note": "{component, skeleton, data: {url, params(name), seed(row)}, props}: a dialog record's body, drawn in place of the form until Edit, and the full page's first tab, Overview. skeleton draws while it loads; data is a GET method the page loads and caches for it. CRM's own files only."
+				},
 				"order": {
 					"shape": "order",
 					"lists": {
@@ -89,8 +108,186 @@
 			"handlers": {
 				"onOpen": { "args": ["page"], "note": "Once on open; load data into page.state." },
 				"beforeSave": { "args": ["page"], "note": "Throw page.fields.setError(…) or an Error to stop the save." },
-				"afterSave": { "args": ["page"], "note": "After a save." }
+				"afterSave": { "args": ["page", "changed"] }
+			},
+			"page": {
+				"reads": ["doc", "doctype", "isNew", "isDirty", "isPhone", "user", "state"],
+				"commands": [
+					"rows",
+					"addRow",
+					"removeRow",
+					"call",
+					"toast.success",
+					"toast.error",
+					"toast.info",
+					"dialog.confirm",
+					"dialog.form",
+					"save",
+					"reload",
+					"open",
+					"create",
+					"openUrl",
+					"tabs.activate",
+					"fields.focus",
+					"fields.setError"
+				]
 			}
+		},
+		"List": {
+			"keys": {
+				"header": {
+					"shape": "items",
+					"kind": "action",
+					"runSends": ["doctype"],
+					"pages": { "generic": { "builtin": [] } },
+					"note": "Buttons over the list. A run path is called with {doctype} plus the input values."
+				},
+				"rowActions": {
+					"shape": "items",
+					"kind": "rowAction",
+					"runSends": ["doctype", "name"],
+					"pages": { "generic": { "builtin": [] } },
+					"note": "A row's ⋯ and right-click menu."
+				},
+				"bulkActions": {
+					"shape": "items",
+					"kind": "bulkAction",
+					"runSends": ["doctype", "names"],
+					"pages": { "generic": { "builtin": [] } },
+					"note": "The selection bar's menu, after the built-in actions."
+				},
+				"columns": {
+					"shape": "items",
+					"kind": "column",
+					"pages": { "generic": { "dynamic": { "source": "meta" } } },
+					"note": "Keyed by fieldname: how a shown column's cells draw. Columns are not added, hidden or moved."
+				},
+				"switches": {
+					"shape": "items",
+					"kind": "switch",
+					"pages": { "generic": { "builtin": [] } },
+					"note": "On/off filters in the list's ⋯ menu; each user's choice is saved."
+				},
+				"emptyState": {
+					"shape": "object",
+					"kind": "emptyState",
+					"pages": { "generic": {} },
+					"note": "What an empty list shows."
+				},
+				"create": {
+					"shape": "value",
+					"type": ["function", "object"],
+					"handler": true,
+					"args": ["page", "values"],
+					"appOnly": "object",
+					"pages": { "generic": {} },
+					"note": "What New does; values are the new record's defaults. {component, props} in CRM's own files only."
+				},
+				"fetch": {
+					"shape": "list",
+					"fieldnames": true,
+					"pages": { "generic": {} },
+					"note": "Fieldnames the rows also load, for row.<field> reads."
+				},
+				"rowTitle": {
+					"shape": "value",
+					"type": "function",
+					"args": ["row"],
+					"pages": { "generic": {} },
+					"note": "(row) => text: a row's title where the list shows one title per row, as a phone row does. Else the title field, else the name."
+				}
+			},
+			"handlers": {
+				"onOpen": { "args": ["page"], "note": "Once on open; load data into page.state." }
+			},
+			"page": {
+				"reads": ["selection", "doctype", "isPhone", "user", "state"],
+				"commands": [
+					"call",
+					"toast.success",
+					"toast.error",
+					"toast.info",
+					"dialog.confirm",
+					"dialog.form",
+					"reload",
+					"open",
+					"create",
+					"openUrl"
+				]
+			}
+		},
+		"Kanban": {
+			"keys": {
+				"columns": {
+					"shape": "items",
+					"kind": "column",
+					"pages": { "generic": { "dynamic": { "source": "meta" } } },
+					"note": "Keyed by fieldname: how a card field draws."
+				},
+				"counts": {
+					"shape": "list",
+					"names": ["emails", "comments", "notes", "tasks"],
+					"pages": { "generic": {} },
+					"note": "The activity counts a card shows, in order."
+				},
+				"cardActions": {
+					"shape": "list",
+					"names": ["note", "task", "call"],
+					"pages": { "generic": {} },
+					"note": "What a card's + adds, in menu order."
+				}
+			},
+			"handlers": {},
+			"page": { "reads": [], "commands": [] }
+		},
+		"Cards": {
+			"keys": {
+				"title": {
+					"shape": "value",
+					"type": "string",
+					"function": false,
+					"fieldname": true,
+					"pages": { "generic": {} },
+					"note": "The field of a card's first line. Default: the title field, else the name."
+				},
+				"subtitle": {
+					"shape": "value",
+					"type": "string",
+					"function": false,
+					"fieldname": true,
+					"pages": { "generic": {} },
+					"note": "The field of the line under the title, left out when empty. A Link or Dynamic Link shows the linked record's title with its doctype's icon, as a link to it."
+				},
+				"body": {
+					"shape": "value",
+					"type": "string",
+					"function": false,
+					"fieldname": true,
+					"pages": { "generic": {} },
+					"note": "A Text Editor, Text, Small Text or Long Text field, shown as plain lines: list bullets and numbers stay, bold and headings do not."
+				},
+				"bodyLines": {
+					"shape": "value",
+					"type": "number",
+					"function": false,
+					"pages": { "generic": {} },
+					"note": "The body's lines before an ellipsis, 1 to 6. Default 3."
+				},
+				"footer": {
+					"shape": "list",
+					"fieldnames": true,
+					"pages": { "generic": {} },
+					"note": "Up to 2 fields on the card's bottom line, left and right, drawn as the list draws them: a user as avatar and name, a date as time ago with the exact time on hover."
+				},
+				"columns": {
+					"shape": "items",
+					"kind": "column",
+					"pages": { "generic": { "dynamic": { "source": "meta" } } },
+					"note": "Keyed by fieldname: how the title, subtitle or a footer field draws."
+				}
+			},
+			"handlers": {},
+			"page": { "reads": [], "commands": [] }
 		}
 	},
 	"kinds": {
@@ -104,30 +301,48 @@
 				"confirm": { "type": "string" },
 				"input": { "type": "array" },
 				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "values"] },
-				"items": { "type": "items", "kind": "action", "function": false }
+				"items": { "type": "items", "kind": "action", "function": false },
+				"tooltip": { "type": "string", "appOnly": true },
+				"primary": { "type": "boolean", "appOnly": true, "note": "header: a solid button after Save" },
+				"shortLabel": { "type": "string", "appOnly": true, "note": "quick action: the phone bar's label" },
+				"component": { "type": "object", "appOnly": true, "note": "drawn in place of a button" },
+				"props": { "type": "object", "appOnly": true, "note": "the component's props" },
+				"commands": { "type": "function", "function": false, "appOnly": true, "note": "header: (ctx) palette rows" }
 			},
-			"addsWith": [["label", "run"], ["label", "items"]]
+			"addsWith": [["label", "run"], ["label", "items"], ["component"]]
 		},
 		"tab": {
 			"properties": {
 				"label": { "type": "string" },
-				"icon": { "type": "string" },
+				"icon": { "type": ["string", "object"], "appOnly": "object" },
 				"hidden": { "type": "boolean" },
 				"linkedList": { "type": "object" },
-				"render": { "type": "function", "render": true }
+				"render": { "type": "function", "render": true },
+				"component": { "type": "object", "appOnly": true },
+				"props": { "type": "object", "appOnly": true },
+				"action": { "type": "object", "appOnly": true, "note": "{label, icon, run} or {label, items}: the tab's +" },
+				"menuItem": { "type": "object", "appOnly": true, "note": "{label, icon, run}: Activity's New entry" }
 			},
-			"addsWith": [["label", "linkedList"], ["label", "render"]]
+			"addsWith": [["label", "linkedList"], ["label", "render"], ["label", "component"]]
 		},
 		"section": {
 			"properties": {
 				"label": { "type": "string" },
-				"icon": { "type": "string" },
+				"icon": { "type": ["string", "object"], "appOnly": "object" },
 				"hidden": { "type": "boolean" },
 				"opened": { "type": "boolean" },
 				"linkedList": { "type": "object" },
-				"render": { "type": "function", "render": true }
+				"render": { "type": "function", "render": true },
+				"title": { "type": "string", "appOnly": true, "note": "the phone sheet's title" },
+				"component": { "type": "object", "appOnly": true },
+				"props": { "type": "object", "appOnly": true },
+				"phone": { "type": "string", "appOnly": true, "note": "'glance': a row under a phone's card" },
+				"glance": { "type": "object", "appOnly": true, "note": "the phone row's component" },
+				"count": { "type": "number", "appOnly": true, "note": "a phone tab's count" },
+				"action": { "type": "object", "appOnly": true, "note": "{label, icon, run}: a phone tab's +" },
+				"commands": { "type": "function", "function": false, "appOnly": true, "note": "(ctx) palette rows" }
 			},
-			"addsWith": [["label", "linkedList"], ["label", "render"]]
+			"addsWith": [["label", "linkedList"], ["label", "render"], ["label", "component"]]
 		},
 		"field": {
 			"properties": {
@@ -143,35 +358,73 @@
 				"onChange": { "type": "function", "handler": true, "args": ["page", "value", "oldValue"], "note": "child column: (page, row, value, oldValue)" },
 				"onRowAdd": { "type": "function", "handler": true, "args": ["page", "row"] },
 				"onRowRemove": { "type": "function", "handler": true, "args": ["page", "row"] },
-				"onClick": { "type": "function", "handler": true, "args": ["page"], "note": "Button field" }
+				"onClick": { "type": "function", "handler": true, "args": ["page"], "note": "Button field" },
+				"create": { "type": "function", "appOnly": true, "note": "fn(page) returning (value, close) => …: Create New of a Link" },
+				"edit": { "type": "function", "appOnly": true, "note": "fn(page) returning (value) => …: open the linked record" },
+				"validate": { "type": "function", "appOnly": true, "note": "Dropdown: fn(page) returning (value) => error text" },
+				"onCreate": { "type": "function", "appOnly": true, "note": "Dropdown: fn(page) returning (value) => promise of added" },
+				"itemPlaceholder": { "type": "string", "appOnly": true, "note": "Dropdown: a new row's placeholder" }
+			},
+			"addsWith": []
+		},
+		"rowAction": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": "string" },
+				"hidden": { "type": "boolean", "perRow": true, "args": ["page", "row"] },
+				"confirm": { "type": "string" },
+				"input": { "type": "array" },
+				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "row", "values"], "note": "a path is called with {doctype, name}" }
+			},
+			"addsWith": [["label", "run"]]
+		},
+		"bulkAction": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": "string" },
+				"hidden": { "type": "boolean" },
+				"confirm": { "type": "string" },
+				"input": { "type": "array" },
+				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "names", "values"], "note": "a path is called with {doctype, names}" }
+			},
+			"addsWith": [["label", "run"]]
+		},
+		"column": {
+			"properties": {
+				"format": { "type": "function", "perRow": true, "args": ["value", "row"], "note": "the cell's text" },
+				"badge": { "type": ["object", "function"], "perRow": true, "args": ["value", "row"], "note": "{value: color}, or a function that returns a color" },
+				"icon": { "type": ["string", "object", "function"], "perRow": true, "args": ["value", "row"], "note": "an icon before the text, a lucide-* class or one of CRM's own crm-* icons: one name, {value: name}, or a function that returns one" },
+				"tooltip": { "type": ["string", "object", "function"], "perRow": true, "args": ["value", "row"], "note": "the text shown on hover: one text, {value: text}, or a function that returns one" },
+				"fieldActions": { "type": ["boolean", "function"], "perRow": true, "args": ["value", "row"], "note": "a Phone or Email cell's call or email button; false hides it on that row" },
+				"render": { "type": "function", "render": true, "note": "(h, {row, value})" },
+				"component": { "type": "object", "function": false, "appOnly": true, "note": "CRM's own files only" }
+			},
+			"addsWith": []
+		},
+		"switch": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": "string" },
+				"filters": { "type": "object", "function": false, "fieldnames": true },
+				"default": { "type": "boolean", "function": false, "note": "on until the user turns it off" }
+			},
+			"addsWith": [["label", "filters"]]
+		},
+		"emptyState": {
+			"properties": {
+				"title": { "type": "string" },
+				"description": { "type": "string" },
+				"docsLink": { "type": "string" },
+				"icon": { "type": ["string", "object"], "appOnly": "object", "note": "an icon name; a component in CRM's own files" }
 			},
 			"addsWith": []
 		}
 	},
 	"linkedList": ["doctype", "fieldname", "label", "addExisting", "defaults", "childDoctype"],
 	"page": {
-		"reads": ["doc", "doctype", "isNew", "isDirty", "isPhone", "user", "state"],
-		"commands": [
-			"rows",
-			"addRow",
-			"removeRow",
-			"call",
-			"toast.success",
-			"toast.error",
-			"toast.info",
-			"dialog.confirm",
-			"dialog.form",
-			"save",
-			"reload",
-			"open",
-			"create",
-			"openUrl",
-			"tabs.activate",
-			"fields.focus",
-			"fields.setError"
-		],
 		"signatures": {
 			"doc": "record; assign a field to change it",
+			"selection": "names of the selected rows",
 			"state": "{} kept while open; properties reading it update",
 			"user": "{name, roles}",
 			"rows": "(table) rows; assign a row field to change it",
@@ -216,6 +469,10 @@
 		"promise_in_value": "error",
 		"stored_setting": "error",
 		"too_long": "error",
-		"checker_unavailable": "error"
+		"checker_unavailable": "error",
+		"not_fetched": "error",
+		"app_only": "error",
+		"full_page_only": "info",
+		"unknown_option": "warning"
 	}
 }

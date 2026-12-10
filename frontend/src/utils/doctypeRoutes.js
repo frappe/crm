@@ -1,3 +1,5 @@
+import { VIEW_TYPES } from '@/doctypes/views'
+
 // Doctypes with a hand-built page; they open there, and their generic URL redirects there.
 // The server reads their paths from crm/api/page_routes.json; tests pin it here.
 // Contact and CRM Organization have moved: their routes render the generic pages under
@@ -11,9 +13,26 @@ export const BUILT_IN_PAGES = {
     form: 'Organization',
     param: 'organizationId',
   },
-  'FCRM Note': { list: 'Notes' },
-  'CRM Task': { list: 'Tasks' },
-  'CRM Call Log': { list: 'Call Logs' },
+  // their records open in a dialog over the page (their views.json); `fullPage`
+  // is the route of a record's full page
+  'FCRM Note': {
+    list: 'Notes',
+    form: 'Note',
+    param: 'noteId',
+    fullPage: 'Note Page',
+  },
+  'CRM Task': {
+    list: 'Tasks',
+    form: 'Task',
+    param: 'taskId',
+    fullPage: 'Task Page',
+  },
+  'CRM Call Log': {
+    list: 'Call Logs',
+    form: 'Call Log',
+    param: 'callLogId',
+    fullPage: 'Call Log Page',
+  },
   'Data Import': {
     list: 'Data Imports',
     form: 'DataImport',
@@ -31,12 +50,13 @@ export function getDoctypeLabel(doctype) {
   return __(getBuiltInPage(doctype)?.list || doctype)
 }
 
-/** One record's name for a doctype in a sentence, such as "Lead" for CRM Lead. */
+/** One record's name for a doctype in a sentence, such as "Lead" for CRM Lead or "Note" for FCRM Note. */
 export function getDoctypeNoun(doctype) {
-  return __(doctype.replace(/^CRM /, ''))
+  return __(doctype.replace(/^F?CRM /, ''))
 }
 
-export const STANDARD_VIEW_TYPES = ['list', 'kanban', 'group_by']
+// the view types a list URL may name; cards shows only where a views.json lists it
+export const STANDARD_VIEW_TYPES = VIEW_TYPES
 
 // First path words of CRM's own routes, such as "dashboard". Pages keep these
 // words, so a doctype whose slug is one of them opens under /app/<slug>.
@@ -64,22 +84,44 @@ export function isPageWord(slug) {
  * Returns null when the doctype does not open in CRM.
  */
 export function getDoctypeRoute(doctype, name = null, { viewType, view } = {}) {
+  if (name != null) return getRecordRoute(doctype, name, { viewType, view })
   const query = view ? { view } : {}
   const page = getBuiltInPage(doctype)
   if (page) {
-    if (name != null && page.form) {
-      return { name: page.form, params: { [page.param]: name } }
-    }
     const params = viewType ? { viewType } : {}
     return { name: page.list, params, query }
   }
-
-  const slug = getDoctypeSlug(doctype)
-  if (!slug) return null
-  const base = isPageWord(slug) ? `/app/${slug}` : `/${slug}`
-  if (name != null) return { path: `${base}/${encodeURIComponent(name)}` }
+  const base = getDoctypeBase(doctype)
+  if (!base) return null
   // with no view type, the router picks the user's default
   return { path: viewType ? `${base}/view/${viewType}` : base, query }
+}
+
+/**
+ * `viewType` and `view` name the list the record is opened from; its page's
+ * breadcrumbs lead back there. A dialog record opens over that list, so keeps none.
+ */
+function getRecordRoute(doctype, name, { viewType, view }) {
+  const page = getBuiltInPage(doctype)
+  const base = page ? null : getDoctypeBase(doctype)
+  const route = page
+    ? { name: page.form, params: { [page.param]: name } }
+    : base && { path: `${base}/${encodeURIComponent(name)}` }
+  if (!route || !viewType || page?.fullPage) return route
+  return { ...route, query: { viewType, ...(view && { view: String(view) }) } }
+}
+
+function getDoctypeBase(doctype) {
+  const slug = getDoctypeSlug(doctype)
+  if (!slug) return null
+  return isPageWord(slug) ? `/app/${slug}` : `/${slug}`
+}
+
+/** The route to a record's full page, for a doctype whose record opens in a dialog; else null. */
+export function getFullPageRoute(doctype, name) {
+  const page = getBuiltInPage(doctype)
+  if (!page?.fullPage) return null
+  return { name: page.fullPage, params: { [page.param]: name } }
 }
 
 export function getDoctypeFromSlug(slug) {

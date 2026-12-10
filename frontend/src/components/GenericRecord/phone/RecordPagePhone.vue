@@ -12,7 +12,7 @@
         :meta="meta"
         :doc="document.doc"
         :title="title"
-        :name="name"
+        :subtitle="subtitle"
         :isReadOnly="Boolean(lockReason)"
         @setImage="(url) => emit('setImage', url)"
       />
@@ -134,6 +134,8 @@ const props = defineProps({
   name: { type: String, required: true },
   meta: { type: Object, required: true },
   title: { type: String, required: true },
+  /** The line under the card's title, such as a record body's. */
+  subtitle: { type: String, default: '' },
   tabs: { type: Array, required: true },
   /** False until the record's scripts ran: the tab row waits for their tabs. */
   areTabsReady: { type: Boolean, default: true },

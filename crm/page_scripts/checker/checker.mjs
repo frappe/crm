@@ -5246,24 +5246,32 @@ var TABLE_COMMANDS = /* @__PURE__ */ new Set([
 ]);
 var FIELD_COMMANDS = /* @__PURE__ */ new Set(["setError", "focus"]);
 var VALUE_PATH = Symbol("value path");
+var COLUMN = Symbol("column");
 /**
 * Checks what handlers and properties do with `page`: unknown commands,
 * assignments to `page`, fieldnames read or written on `page.doc` that the
 * doctype lacks, the method paths of literal `page.call('a.b')` with the keys
 * of a literal argument object, literal tab names of `page.tabs.activate`,
-* and promises in a function that gives a property its value. `page` is the
-* first parameter of a function in the default export, or any parameter named
-* `page`; `const doc = page.doc` and `({ doc }) =>` follow.
+* and promises in a function that gives a property its value. A function's
+* parameters are as `functionParams` names them (`page` first unless the
+* schema says otherwise, such as `(value, row)` for a column's format), and
+* any parameter named `page` is `page`; `const doc = page.doc` and
+* `({ doc }) =>` follow. On a list, `page` names of another view are refused,
+* and with `rowFields` (what every row loads, plus `fetch`), a `row.<field>`
+* read of another field is refused: the row does not have it.
 */
 var AccessChecker = class {
-	constructor({ schema, doctype, docFields, tables, tabs, pageFunctions, valueFunctions, report }) {
-		this.page = schema.page;
+	constructor({ schema, doctype, docFields, tables, tabs, functionParams, valueFunctions, rowFields, listFields, report }) {
+		this.schema = schema;
+		this.page = schema.pageSpec;
 		this.doctype = doctype;
 		this.docFields = new Set(docFields);
 		this.tables = new Set(tables);
 		this.tabs = tabs;
-		this.pageFunctions = pageFunctions;
+		this.functionParams = functionParams;
 		this.valueFunctions = valueFunctions;
+		this.rowFields = rowFields && new Set(rowFields);
+		this.listFields = new Set(listFields);
 		this.report = report;
 		this.promiseCommands = new Set(Object.entries(this.page.signatures).filter(([, signature]) => signature.includes("promise")).map(([name]) => name));
 		this.methods = [];
@@ -5282,7 +5290,7 @@ var AccessChecker = class {
 		if (isFunction(node)) return this.walkFunction(node, scope);
 		if (node.type === "VariableDeclarator") return this.walkDeclarator(node, scope);
 		if (scope.has(VALUE_PATH)) this.checkPromise(node, scope);
-		if (node.type === "MemberExpression" && node.object.type === "Identifier") this.checkMember(node, scope.get(node.object.name));
+		if (node.type === "MemberExpression" && node.object.type === "Identifier") this.checkMember(node, scope.get(node.object.name), scope);
 		this.walkChildren(node, scope);
 	}
 	walkChildren(node, scope) {
@@ -5293,22 +5301,46 @@ var AccessChecker = class {
 	}
 	walkFunction(node, outer) {
 		const scope = new Map(outer);
+		const { args = [], column } = this.functionParams.get(node) || {};
 		node.params.forEach((param, index) => {
-			if (index === 0 && this.pageFunctions.has(node) || getName(param) === "page") this.bindPage(param, scope);
-			else bindOther(param, scope);
+			const role = getName(param) === "page" ? "page" : args[index];
+			this.bindParam(role, param, scope);
 		});
 		if (node.id) scope.set(node.id.name, "other");
-		const valuePath = this.valueFunctions.get(node);
-		if (valuePath && node.async) this.problem(valuePath, "promise_in_value", getPromiseMessage(valuePath, "an async function returns"), node);
-		else if (valuePath) scope.set(VALUE_PATH, valuePath);
+		if (column) scope.set(COLUMN, column);
+		const path = this.valueFunctions.get(node);
+		const value = path && {
+			path,
+			hasPage: args.includes("page")
+		};
+		if (value && node.async) this.problem(path, "promise_in_value", getPromiseMessage(value, "an async function returns"), node);
+		else if (value) scope.set(VALUE_PATH, value);
 		this.walk(node.body, node, scope);
 	}
+	bindParam(role, param, scope) {
+		if (role === "page") return this.bindPage(param, scope);
+		if (role === "row" && this.rowFields) return this.bindRow(param, scope);
+		if (role === "props" && this.rowFields) return this.bindProps(param, scope);
+		bindOther(param, scope);
+	}
+	bindRow(param, scope) {
+		const target = param.type === "AssignmentPattern" ? param.left : param;
+		if (target.type === "Identifier") return scope.set(target.name, "row");
+		if (target.type === "ObjectPattern") for (const property of target.properties) this.checkRowField(getKeyName(property), property, "error", scope);
+		bindOther(target, scope);
+	}
+	bindProps(param, scope) {
+		if (param.type === "Identifier") return scope.set(param.name, "props");
+		if (param.type !== "ObjectPattern") return bindOther(param, scope);
+		for (const property of param.properties) if (getKeyName(property) === "row" && property.value) this.bindRow(property.value, scope);
+		else bindOther(property.value || property, scope);
+	}
 	checkPromise(node, scope) {
-		const path = scope.get(VALUE_PATH);
-		if (node.type === "AwaitExpression") return this.problem(path, "promise_in_value", getPromiseMessage(path, "await waits on"), node);
+		const value = scope.get(VALUE_PATH);
+		if (node.type === "AwaitExpression") return this.problem(value.path, "promise_in_value", getPromiseMessage(value, "await waits on"), node);
 		if (node.type !== "CallExpression") return;
 		const command = this.getPageCommand(node.callee, scope);
-		if (this.promiseCommands.has(command)) this.problem(path, "promise_in_value", getPromiseMessage(path, `page.${command} returns`), node);
+		if (this.promiseCommands.has(command)) this.problem(value.path, "promise_in_value", getPromiseMessage(value, `page.${command} returns`), node);
 	}
 	getPageCommand(callee, scope) {
 		if (callee.type !== "MemberExpression") return null;
@@ -5322,6 +5354,7 @@ var AccessChecker = class {
 		if (node.init) this.walk(node.init, node, scope);
 		const source = this.getKind(node.init, scope);
 		if (source === "page") return this.bindPage(node.id, scope);
+		if (source === "row") return this.bindRow(node.id, scope);
 		if (source === "doc" && node.id.type === "ObjectPattern") for (const property of node.id.properties) this.checkField(getKeyName(property), property, "error");
 		if (source === "doc" && node.id.type === "Identifier") return scope.set(node.id.name, "doc");
 		bindOther(node.id, scope);
@@ -5332,9 +5365,9 @@ var AccessChecker = class {
 		if (target.type !== "ObjectPattern") return bindOther(target, scope);
 		for (const property of target.properties) {
 			const name = getKeyName(property);
-			if (name != null) this.checkPageName(name, property);
+			const isKnown = name != null && this.checkPageName(name, property);
 			const value = property.value?.type === "AssignmentPattern" ? property.value.left : property.value;
-			if (name === "doc" && value?.type === "Identifier") scope.set(value.name, "doc");
+			if (name === "doc" && isKnown && value?.type === "Identifier") scope.set(value.name, "doc");
 			else if (value) bindOther(value, scope);
 		}
 	}
@@ -5342,8 +5375,10 @@ var AccessChecker = class {
 		if (node?.type === "Identifier") return scope.get(node.name);
 		return node?.type === "MemberExpression" && getMemberName(node) === "doc" && this.getKind(node.object, scope) === "page" ? "doc" : void 0;
 	}
-	checkMember(node, kind) {
+	checkMember(node, kind, scope) {
 		if (kind === "doc") return this.checkField(getMemberName(node), node, accessLevel(node));
+		if (kind === "row") return this.checkRowField(getMemberName(node), node, accessLevel(node), scope);
+		if (kind === "props") return this.checkPropsRow(node, scope);
 		if (kind !== "page") return;
 		const name = getMemberName(node);
 		if (name == null) return;
@@ -5352,15 +5387,22 @@ var AccessChecker = class {
 			const message = `'page.${name}' cannot be set; keep data in page.state`;
 			return this.problem(`page.${name}`, "unknown_command", message, node);
 		}
-		if (!this.checkPageName(name, node)) return;
 		const next = parent.type === "MemberExpression" && parent.object === node ? parent : null;
+		if (!this.checkPageName(name, node, next)) return;
 		if (name === "doc" && next) return this.checkField(getMemberName(next), next, accessLevel(next));
 		if (this.page.groups[name] && next) return this.checkGroupCommand(name, next);
 		if (parent.type === "CallExpression" && parent.callee === node) this.checkCall(name, parent);
 	}
-	checkPageName(name, node) {
+	checkPageName(name, node, next = null) {
 		if (this.topNames.has(name)) return true;
 		const known = [...this.page.reads, ...this.page.commands];
+		if (this.schema.getOtherViewName(name)) {
+			const command = this.schema.json.page.groups[name] && next && getMemberName(next);
+			const path = command ? `page.${name}.${command}` : `page.${name}`;
+			const message = `'${path}' is not on a ${this.schema.view} page`;
+			this.problem(path, "not_on_page", message, node, known, "error");
+			return false;
+		}
 		this.problem(`page.${name}`, "unknown_command", `Unknown page command '${name}'`, node, known);
 		return false;
 	}
@@ -5405,6 +5447,20 @@ var AccessChecker = class {
 			this.problem(`page.${name}`, "unknown_field", message, call, [...this.tables], "error");
 		}
 	}
+	checkPropsRow(node, scope) {
+		const { parent } = node;
+		if (getMemberName(node) === "row" && parent.type === "MemberExpression" && parent.object === node) this.checkRowField(getMemberName(parent), parent, accessLevel(parent), scope);
+	}
+	checkRowField(name, node, level, scope) {
+		if (name == null || name.startsWith("__") || this.rowFields.has(name)) return;
+		if (scope.get(COLUMN) === name) return;
+		if (!this.listFields.has(name)) {
+			const message = `${this.doctype} has no field '${name}'`;
+			return this.problem(`row.${name}`, "unknown_field", message, node, void 0, level);
+		}
+		const message = `row.${name} is undefined: a row loads only the list's default fields and fetch. Add '${name}' ${this.schema.view === "Kanban" ? `to fetch in the ${this.doctype} List page script; the board loads the List script's fetch` : `to fetch: fetch: ['${name}']`}.`;
+		this.problem(`row.${name}`, "not_fetched", message, node, void 0, level);
+	}
 	checkField(name, node, level) {
 		if (name == null || this.docFields.has(name) || name.startsWith("__")) return;
 		const message = `${this.doctype} has no field '${name}'`;
@@ -5428,8 +5484,10 @@ function getCallArguments(node) {
 	};
 	return node.type === "ObjectExpression" ? getObjectKeys(node) : void 0;
 }
-function getPromiseMessage(path, what) {
-	return `'${path.split(".").pop()}' must return its value at once, but ${what} a promise, and a promise is always truthy. Load the data in onOpen (and in onChange of a field it depends on), keep it in page.state, and read page.state here, such as hidden: (page) => !page.state.allowed.`;
+function getPromiseMessage({ path, hasPage }, what) {
+	const property = path.split(".").pop();
+	const instead = hasPage ? "Load the data in onOpen (and in onChange of a field it depends on), keep it in page.state, and read page.state here, such as hidden: (page) => !page.state.allowed." : `Read the row instead, and add the fields it needs to fetch.`;
+	return `'${property}' must return its value at once, but ${what} a promise, and a promise is always truthy. ` + instead;
 }
 function isUnderPhoneTest(node) {
 	for (let child = node; child.parent && !isFunction(child); child = child.parent) {
@@ -5483,7 +5541,10 @@ var KIND_LABELS = {
 	action: "action",
 	tab: "tab",
 	section: "section",
-	field: "field"
+	field: "field",
+	rowAction: "row action",
+	bulkAction: "bulk action",
+	switch: "switch"
 };
 /**
 * Report what a page script's default export gets wrong against the schema:
@@ -5522,10 +5583,26 @@ function validateKey(context, key, value) {
 		problem(context, key, "not_on_page", `'${key}' does not apply on the ${context.doctype} page`);
 		return;
 	}
-	const shape = schema.getKey(key).shape;
-	if (shape === "list") return validateList(context, key, value);
-	if (shape === "order") return validateOrder(context, key, value);
-	validateItems(context, key, schema.getKey(key).kind, value);
+	const spec = schema.getKey(key);
+	if (spec.shape === "list") return validateList(context, key, value);
+	if (spec.shape === "order") return validateOrder(context, key, value);
+	if (spec.shape === "object") return validateObject(context, key, value);
+	if (spec.shape === "value") return validateValue(context, key, value);
+	validateItems(context, key, spec.kind, value);
+}
+function validateObject(context, key, value) {
+	if (context.isUnknown(value) || value == null) return;
+	if (!isPlainObject(value)) {
+		problem(context, key, "wrong_shape", `'${key}' must be an object`);
+		return;
+	}
+	validateProperties(context, key, context.schema.getKey(key).kind, key, value);
+}
+function validateValue(context, key, value) {
+	const spec = context.schema.getKey(key);
+	if (context.isUnknown(value)) return;
+	if (!hasType(spec, value)) problem(context, key, "wrong_type", `'${key}' must be ${describeType(spec)}`);
+	else if (spec.fieldname && typeof value === "string") validateFieldnames(context, key, [value]);
 }
 function validateItems(context, path, kindName, items) {
 	if (context.isUnknown(items)) return;
@@ -5550,6 +5627,7 @@ function validateItemName(context, path, kindName, name, item) {
 	if (!!path.includes(".")) return;
 	const builtin = [...schema.getBuiltinNames(key), ...knownNames[key] || []];
 	if (builtin.includes(name)) return validatePatch(context, key, name, item);
+	if (kindName === "column") return validateFieldnames(context, `${path}.${name}`, [name]);
 	if (kindName === "field") {
 		if (knownNames.fields && !isLayoutPatch(item)) {
 			const message = `${doctype} has no field '${name}'`;
@@ -5591,11 +5669,22 @@ function validateProperties(context, key, kindName, itemPath, item) {
 			continue;
 		}
 		if (!context.isUnknown(value) && !hasType(spec, value)) problem(context, path, "wrong_type", `'${property}' must be ${describeType(spec)}`);
+		else if (spec.fieldnames && isPlainObject(value)) validateFieldnames(context, path, Object.keys(value));
 	}
 }
 function validateList(context, key, value) {
-	if (Array.isArray(value) || typeof value === "function") return;
-	problem(context, key, "wrong_shape", `'${key}' must be a list of names`);
+	if (typeof value === "function") return;
+	if (!Array.isArray(value)) {
+		problem(context, key, "wrong_shape", `'${key}' must be a list of names`);
+		return;
+	}
+	const { names, fieldnames } = context.schema.getKey(key);
+	if (fieldnames) return validateFieldnames(context, key, value);
+	if (!names) return;
+	for (const name of value) {
+		if (names.includes(name) || context.isUnknown(name)) continue;
+		problem(context, key, "unknown_item", `Unknown ${key} name '${name}'`, names);
+	}
 }
 function validateOrder(context, key, value) {
 	if (context.isUnknown(value)) return;
@@ -5610,6 +5699,14 @@ function validateOrder(context, key, value) {
 		if (!lists.includes(list)) problem(context, path, "unknown_property", `Unknown order list '${list}'`, lists);
 		else if (!onPage.includes(list)) problem(context, path, "not_on_page", `'${path}' does not apply on the ${context.doctype} page`);
 		else if (!Array.isArray(names) && typeof names !== "function") problem(context, path, "wrong_shape", `'${path}' must be a list of names`);
+	}
+}
+function validateFieldnames(context, path, names) {
+	const fields = context.knownNames.fields;
+	if (!fields) return;
+	for (const name of names) {
+		if (fields.includes(name) || context.isUnknown(name)) continue;
+		problem(context, path, "unknown_field", `${context.doctype} has no field '${name}'`, void 0, "error");
 	}
 }
 function isLayoutPatch(item) {
@@ -5630,12 +5727,13 @@ function describeType(spec) {
 	if (spec.handler || types.includes("function")) return `a ${types}`;
 	return spec.function === false ? `a ${types}` : `a ${types}, or a function that returns one`;
 }
-function problem(context, path, code, message, known) {
+function problem(context, path, code, message, known, level) {
 	context.report({
 		path,
 		code,
 		message,
-		known
+		known,
+		level
 	});
 }
 function isPlainObject(value) {
@@ -5675,6 +5773,106 @@ function collectValueFunctions(items, kindName, path, context) {
 			else if (spec && !spec.handler && !spec.render && context.functions.has(value)) context.found.set(context.functions.get(value), propertyPath);
 		}
 	}
+}
+/**
+* What each function's parameters are, keyed by syntax node: `args` names
+* them as the schema does (`['page', 'row', 'values']`, `['value', 'row']`,
+* `['h', 'props']` for a render), and `column` is the fieldname of a
+* column's function. Any other function, such as a handler or one in an
+* `input` list, gets `page` first.
+*/
+function getFunctionParams(value, schema, functions) {
+	const found = new Map([...functions.values()].map((node) => [node, { args: ["page"] }]));
+	if (!isPlainObject(value)) return found;
+	for (const [key, items] of Object.entries(value)) {
+		const spec = schema.getKey(key);
+		if (spec?.shape === "value" && spec.args && functions.has(items)) found.set(functions.get(items), { args: spec.args });
+		if (spec?.shape !== "items" || !isPlainObject(items)) continue;
+		for (const [name, item] of Object.entries(items)) {
+			const column = key === "columns" ? name : void 0;
+			collectParams(item, spec.kind, {
+				schema,
+				functions,
+				found,
+				column
+			});
+		}
+	}
+	return found;
+}
+function collectParams(item, kindName, context) {
+	if (!isPlainObject(item)) return;
+	for (const [property, value] of Object.entries(item)) {
+		const spec = context.schema.getProperty(kindName, property);
+		if (spec?.type === "items" && isPlainObject(value)) for (const child of Object.values(value)) collectParams(child, spec.kind, {
+			...context,
+			column: void 0
+		});
+		if (!spec || !context.functions.has(value)) continue;
+		const params = {
+			args: spec.render ? ["h", "props"] : spec.args || ["page"],
+			column: context.column
+		};
+		context.found.set(context.functions.get(value), params);
+	}
+}
+var APP_ONLY_HINTS = {
+	"column.component": "draw the cell with render: (h, { row, value }) => h('span', value)",
+	"tab.component": "draw it with render: (h, { doc }) => h('div', doc.name)",
+	"section.component": "draw it with render: (h, { doc }) => h('div', doc.name)",
+	"action.component": "give it a label and run",
+	"field.create": "leave it out; the field keeps its own Create New",
+	create: "make create a function of (page, values)",
+	icon: "name an icon, such as 'lucide-users'",
+	props: "leave it out; render gets doctype, docname and doc",
+	tooltip: "leave it out; say it in description",
+	primary: "leave it out; script actions are plain buttons",
+	shortLabel: "leave it out; keep label short",
+	action: "add a header action with label and run",
+	menuItem: "add a header action with label and run"
+};
+/**
+* What only CRM's own files may set, which import components and app code
+* (`component`, a `{ component }` object, `commands`, `primary`, ...):
+* refuse it in a site script, with what to do instead.
+*/
+function checkAppOnly(value, schema, report) {
+	if (!isPlainObject(value)) return;
+	for (const [key, item] of Object.entries(value)) {
+		const spec = schema.getKey(key);
+		if (isAppOnly(spec, item)) reportAppOnly(key, key, report);
+		if (spec?.shape === "object") checkAppOnlyProperties(item, spec.kind, key, {
+			schema,
+			report
+		});
+		if (spec?.shape !== "items" || !isPlainObject(item)) continue;
+		for (const [name, properties] of Object.entries(item)) {
+			const path = `${key}.${name}`;
+			checkAppOnlyProperties(properties, spec.kind, path, {
+				schema,
+				report
+			});
+		}
+	}
+}
+function checkAppOnlyProperties(item, kindName, path, { schema, report }) {
+	if (!isPlainObject(item)) return;
+	for (const [property, value] of Object.entries(item)) {
+		if (!isAppOnly(schema.getProperty(kindName, property), value)) continue;
+		const hint = `${kindName}.${property}`;
+		reportAppOnly(`${path}.${property}`, hint in APP_ONLY_HINTS ? hint : property, report);
+	}
+}
+function isAppOnly(spec, value) {
+	if (!spec?.appOnly || value == null) return false;
+	return spec.appOnly === true || isPlainObject(value);
+}
+function reportAppOnly(path, hint, report) {
+	report({
+		path,
+		code: "app_only",
+		message: `'${path}' works only in CRM's own files, which can import components and app code. In a site script, ${APP_ONLY_HINTS[hint] || "leave it out"}.`
+	});
 }
 /**
 * A plain `reqd`, `hidden` or `read_only` on a field is a setting the field
@@ -5718,11 +5916,32 @@ var PageSchema = class {
 	get handlerNames() {
 		return Object.keys(this.viewSpec.handlers);
 	}
+	/**
+	* What `page` has in this view: `reads` and `commands`, the shared
+	* `signatures`, and the `groups` this view has a command of.
+	*/
+	get pageSpec() {
+		const { reads = [], commands = [] } = this.viewSpec.page || {};
+		const groups = Object.fromEntries(Object.entries(this.json.page.groups).filter(([group, names]) => names.some((name) => commands.includes(`${group}.${name}`))));
+		return {
+			...this.json.page,
+			reads,
+			commands,
+			groups
+		};
+	}
 	get commands() {
-		return [...this.json.page.reads, ...this.json.page.commands];
+		const { reads, commands } = this.pageSpec;
+		return [...reads, ...commands];
 	}
 	get commandGroups() {
-		return this.json.page.groups;
+		return this.pageSpec.groups;
+	}
+	/** `'read'` or `'command'` when `page.<name>` is one of another view, such as `doc` on a list; else null. */
+	getOtherViewName(name) {
+		const pages = Object.values(this.json.views).map((view) => view.page || {});
+		if (pages.some((page) => page.reads?.includes(name))) return "read";
+		return pages.some((page) => page.commands?.some((command) => command.split(".")[0] === name)) ? "command" : null;
 	}
 	getKey(name) {
 		return this.viewSpec.keys[name] || null;
@@ -5769,19 +5988,158 @@ var PageSchema = class {
 		return Object.keys(lists).filter((list) => lists[list].includes(this.page));
 	}
 };
+var files = /* #__PURE__ */ Object.assign({
+	"./crm_call_log/views.json": { record: "dialog" },
+	"./crm_task/views.json": { record: "dialog" },
+	"./fcrm_note/views.json": {
+		record: "dialog",
+		views: ["list", "cards"],
+		default_view: "cards"
+	}
+});
+/** The list page's view types. Cards shows only where a views.json lists it. */
+var VIEW_TYPES = [
+	"list",
+	"kanban",
+	"group_by",
+	"cards"
+];
+var DEFAULT_VIEWS = [
+	"list",
+	"group_by",
+	"kanban"
+];
+var VIEWS = Object.fromEntries(Object.entries(files).map(([path, views]) => [path.split("/")[1], views]));
+/** How `doctype`'s pages show, from its views.json; {} without one. */
+function getDoctypeViews(doctype) {
+	const folder = (doctype || "").toLowerCase().replaceAll(" ", "_");
+	return Object.hasOwn(VIEWS, folder) ? VIEWS[folder] : {};
+}
+/** Whether `doctype`'s record opens in a dialog over the page. */
+function isDialogRecord(doctype) {
+	return getDoctypeViews(doctype).record === "dialog";
+}
+/**
+* What a views.json gets wrong, as checker problems: a view type CRM does not
+* know, or a `default_view` that is not in its `views`.
+*/
+function getViewsProblems(views = {}) {
+	const problems = [];
+	const report = (path, message) => problems.push({
+		path,
+		code: "unknown_item",
+		message,
+		level: "error"
+	});
+	const listed = views.views || DEFAULT_VIEWS;
+	if (views.views !== void 0 && !Array.isArray(views.views)) {
+		report("views", "\"views\" must be a list of view types");
+		return problems;
+	}
+	for (const type of listed.filter((type) => !VIEW_TYPES.includes(type))) report("views", `Unknown view type "${type}": ${VIEW_TYPES.join(", ")}`);
+	const defaultView = views.default_view;
+	if (defaultView !== void 0 && !listed.includes(defaultView)) report("default_view", `"${defaultView}" is not in views: ${listed.join(", ")}`);
+	return problems;
+}
+/** The field types a card's `body` may be. */
+var CARD_BODY_TYPES = [
+	"Text Editor",
+	"Text",
+	"Small Text",
+	"Long Text"
+];
+var BODY_LINES = {
+	min: 1,
+	max: 6,
+	default: 3
+};
+/**
+* Report a cards.js `body` that is not a text field, `bodyLines` outside 1 to
+* 6, and a `footer` of more than 2 fields. `fieldTypes` maps each field the
+* rows may load to its type.
+*/
+function checkCardKeys(value, fieldTypes = {}, report) {
+	const type = fieldTypes[value?.body];
+	if (type && !CARD_BODY_TYPES.includes(type)) report({
+		path: "body",
+		code: "wrong_type",
+		message: `body must be a ${CARD_BODY_TYPES.join(", ")} field; ${value.body} is ${type}`
+	});
+	if (typeof value?.bodyLines === "number" && !isBodyLines(value.bodyLines)) report({
+		path: "bodyLines",
+		code: "wrong_type",
+		message: `bodyLines must be a whole number from ${BODY_LINES.min} to ${BODY_LINES.max}`
+	});
+	if (Array.isArray(value?.footer) && value.footer.length > 2) report({
+		path: "footer",
+		code: "wrong_shape",
+		message: `footer has at most 2 fields`
+	});
+}
+function isBodyLines(lines) {
+	return Number.isInteger(lines) && lines >= BODY_LINES.min && lines <= BODY_LINES.max;
+}
 var EXPORT_DEFAULT = /^[ \t]*export\s+default\b/m;
 var RESULT = "__pageScript__";
 /**
 * Reads one JSON request on stdin and writes the result on stdout. It parses
 * scripts and never runs them.
 * `{ mode: 'check', source, schema, doctype, view, page, knownNames, docFields, tables }`
-* gives `{ problems, definition, methods }`; `{ mode: 'outline', sources }` gives
-* the classes and functions of old-format scripts.
+* gives `{ problems, definition, methods }`. A List or Kanban request also
+* has `rowFields`, the fields every row loads, and `fetchSources`, the other
+* List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
+* the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
+* the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+* A Cards request also has `fieldTypes`, each row field's type.
 */
 async function main() {
 	const request = JSON.parse(await readStdin());
-	const result = request.mode === "outline" ? request.sources.map(outlineOldScript) : checkScript(request);
-	process.stdout.write(JSON.stringify(result));
+	process.stdout.write(JSON.stringify(answer(request)));
+}
+function answer(request) {
+	if (request.mode === "outline") return request.sources.map(outlineOldScript);
+	if (request.mode === "views") {
+		const views = getDoctypeViews(request.doctype);
+		return {
+			...views,
+			problems: getViewsProblems(views)
+		};
+	}
+	return checkScript(request);
+}
+var FULL_PAGE_KEYS = ["panelSections", "tabs"];
+function checkDialogKeys(value, request, report) {
+	if (request.view !== "Form" || !isDialogRecord(request.doctype)) return;
+	for (const key of FULL_PAGE_KEYS.filter((key) => key in value)) report({
+		path: key,
+		code: "full_page_only",
+		message: `${request.doctype} opens in a dialog: ${key} show only on its full page`
+	});
+}
+var MAP_PROPERTIES = [
+	"badge",
+	"icon",
+	"tooltip"
+];
+/** Warn about a column map's key that is not an option of its Select field. */
+function checkOptionMaps(value, selectOptions = {}, report) {
+	const columns = value?.columns;
+	if (!columns || typeof columns !== "object") return;
+	for (const [fieldname, options] of Object.entries(selectOptions)) {
+		const column = columns[fieldname];
+		for (const property of MAP_PROPERTIES) {
+			const map = column?.[property];
+			if (!map || typeof map !== "object" || Array.isArray(map)) continue;
+			for (const key of Object.keys(map).filter((k) => !options.includes(k))) {
+				const message = `"${key}" is not an option of ${fieldname}: ${options.join(", ")}`;
+				report({
+					path: `columns.${fieldname}.${property}.${key}`,
+					code: "unknown_option",
+					message
+				});
+			}
+		}
+	}
 }
 function checkScript(request) {
 	const problems = [];
@@ -5822,17 +6180,23 @@ function checkScript(request) {
 		report: reportAtPath
 	});
 	checkStoredSettings(value, request.knownNames.fields, reportAtPath);
+	checkAppOnly(value, schema, reportAtPath);
+	checkDialogKeys(value, request, reportAtPath);
+	checkOptionMaps(value, request.selectOptions, reportAtPath);
+	if (request.view === "Cards") checkCardKeys(value, request.fieldTypes, reportAtPath);
 	const access = new AccessChecker({
-		schema: request.schema,
+		schema,
 		doctype: request.doctype,
 		docFields: request.docFields,
 		tables: request.tables,
 		tabs: getTabs(schema, value),
-		pageFunctions: new Set(definition.functions.values()),
+		functionParams: getFunctionParams(value, schema, definition.functions),
 		valueFunctions: getValueFunctions(value, schema, definition.functions),
+		rowFields: getRowFields(request, value),
+		listFields: request.knownNames.fields,
 		report
 	});
-	const methods = [...definition.methods, ...access.check(program)];
+	const methods = [...definition.methods.map((method) => withRunSends(method, schema)), ...access.check(program)];
 	return {
 		problems: unique(problems),
 		definition: toOutline(value),
@@ -5848,6 +6212,47 @@ function getTabs(schema, value) {
 		desktop: [.../* @__PURE__ */ new Set([...builtin.filter((name) => !phoneOnly.includes(name)), ...added])],
 		phoneOnly
 	};
+}
+function withRunSends(method, schema) {
+	const sends = schema.getKey(method.path.split(".")[0])?.runSends;
+	if (!sends || !method.arguments) return method;
+	return {
+		...method,
+		arguments: {
+			...method.arguments,
+			engine: sends
+		}
+	};
+}
+function getRowFields(request, value) {
+	if (!request.rowFields) return null;
+	const others = (request.fetchSources || []).map((source) => {
+		const program = parseLikeRuntime(source, () => {});
+		const exported = program && findExport(program);
+		return exported ? getFetch(new Definition(program).build(exported)) : [];
+	});
+	const fetches = [getFetch(value), ...others];
+	if (fetches.includes(null)) return null;
+	const cardFields = request.view === "Cards" ? getCardFieldnames(value) : [];
+	return [
+		...request.rowFields,
+		...cardFields,
+		...fetches.flat()
+	];
+}
+function getCardFieldnames(definition) {
+	const { title, subtitle, body, footer } = definition || {};
+	return [
+		title,
+		subtitle,
+		body,
+		...Array.isArray(footer) ? footer : []
+	].filter((name) => typeof name === "string");
+}
+function getFetch(definition) {
+	const fetch = definition?.fetch;
+	if (fetch === void 0) return [];
+	return Array.isArray(fetch) && fetch.every((name) => typeof name === "string") ? fetch : null;
 }
 function parseLikeRuntime(source, report) {
 	if (!EXPORT_DEFAULT.test(source)) return null;

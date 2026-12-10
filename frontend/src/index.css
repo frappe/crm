@@ -39,3 +39,14 @@
 .mention[data-id] {
   cursor: default;
 }
+
+/* the row of the record the user came back from (useReturnMark): the row's
+   hover tint, fading out */
+.return-mark {
+  animation: return-mark 2s ease-out;
+}
+@keyframes return-mark {
+  from {
+    background-color: var(--surface-gray-2);
+  }
+}

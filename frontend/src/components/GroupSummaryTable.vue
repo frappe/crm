@@ -2,7 +2,7 @@
   <!-- a phone's column widths are sized against this box (cqw) -->
   <div
     class="flex min-h-0 flex-1 flex-col px-3 max-sm:[container-type:inline-size] sm:px-5"
-    @click="onClick"
+    @click="tableHasRowClick ? undefined : onClick($event)"
   >
     <!-- CRM's lists have a grey header bar; frappe-ui's list exposes data-slot hooks to style it.
          Group rows take the list's row hover, as a click opens their records. -->
@@ -14,6 +14,7 @@
       :totals="groups.totals.value"
       :loading="groups.loading.value"
       @update:groupBy="save"
+      @rowClick="(row) => emit('rowClick', row)"
     >
       <template #cell="{ row, column, value, total }">
         <div
@@ -70,7 +71,8 @@ import { usersStore } from '@/stores/users'
 import { isPhone } from '@/composables/phone'
 import { getPhoneColumnWidths } from '@/utils/groupSummary'
 import { formatCurrency } from '@/utils/numberFormat.js'
-import { GroupByTable, useGroupByData } from '@framework/ui/components/GroupBy'
+import { useBreakdownData } from '@/composables/breakdownData'
+import { GroupByTable } from '@framework/ui/components/GroupBy'
 import type {
   GroupByColumn,
   GroupBySettings,
@@ -117,13 +119,18 @@ function statusColor(column: GroupByColumn, value: unknown): string {
   return ''
 }
 
-const groups = useGroupByData(
+// get_breakdown, the API an agent calls too
+const groups = useBreakdownData(
   () => props.doctype,
   () => props.settings,
   () => props.filters,
 )
 
-// GroupByTable's rows take no click handler; a cell marks its row's index instead
+// frappe before frappe/frappe#49137 has no rowClick on GroupByTable: a cell marks its
+// row's index, and a click on the table finds it
+const tableHasRowClick =
+  'onRowClick' in ((GroupByTable as { props?: object }).props ?? {})
+
 function onClick(event: MouseEvent) {
   const row = (event.target as HTMLElement).closest('[data-slot=list-row]')
   const cell = row?.querySelector<HTMLElement>('[data-group-index]')

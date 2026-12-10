@@ -41,6 +41,44 @@ beforeEach(() => {
 })
 
 describe('getListViewRedirect', () => {
+  it("opens Notes on its views.json's default view, Cards", async () => {
+    const to = resolve('/notes')
+    expect(href(await getListViewRedirect(to, 'FCRM Note'))).toBe(
+      '/crm/notes/view/cards',
+    )
+  })
+
+  it("lets the user's own default view win over views.json's", async () => {
+    views = [
+      {
+        name: 's1',
+        dt: 'FCRM Note',
+        type: 'list',
+        is_standard: 1,
+        is_default: 1,
+        route_name: 'Notes',
+      },
+    ]
+    const to = resolve('/notes')
+    expect(href(await getListViewRedirect(to, 'FCRM Note'))).toBe(
+      '/crm/notes/view/list',
+    )
+  })
+
+  it('sends a view type the doctype does not offer to its default', async () => {
+    expect(
+      href(await getListViewRedirect(resolve('/leads/view/cards'), 'CRM Lead')),
+    ).toBe('/crm/leads/view/list')
+    expect(
+      href(
+        await getListViewRedirect(resolve('/notes/view/kanban'), 'FCRM Note'),
+      ),
+    ).toBe('/crm/notes/view/cards')
+    expect(
+      await getListViewRedirect(resolve('/notes/view/list'), 'FCRM Note'),
+    ).toBeUndefined()
+  })
+
   it('opens a built-in list on its standard default view type', async () => {
     views = [
       {

@@ -1,3 +1,6 @@
+from functools import cached_property
+
+import frappe
 from frappe.model import no_value_fields, table_fields
 
 MAX_COLUMNS = 7
@@ -10,6 +13,49 @@ TOP_UP_SKIPPED_FIELDTYPES = ("Text Editor", "Small Text", "Long Text", "Text", "
 NAME_COLUMN = {"label": "Name", "type": "Data", "key": "name", "width": None}
 MODIFIED_COLUMN = {"label": "Last Modified", "type": "Datetime", "key": "modified", "width": None}
 DOCSTATUS_COLUMN = {"label": "Status", "type": "Int", "key": "docstatus", "width": None}
+
+
+class ListDefaults:
+	"""The columns and rows a list shows when neither the client nor the user's standard view sets them.
+
+	The site-default row comes first: a standard CRM View Settings row with no user, for everyone. A
+	view type with no site-default row of its own, such as group_by, uses the list's. Then the meta.
+	"""
+
+	def __init__(self, doctype, view_type="list"):
+		self.doctype = doctype
+		self.view_type = view_type or "list"
+
+	@cached_property
+	def site_default(self):
+		for view_type in dict.fromkeys((self.view_type, "list")):
+			views = frappe.get_all(
+				"CRM View Settings",
+				filters={"dt": self.doctype, "type": view_type, "is_standard": 1, "user": ["is", "not set"]},
+				fields=["columns", "rows"],
+				order_by="creation asc",
+				limit=1,
+			)
+			if views and frappe.parse_json(views[0].columns):
+				return views[0]
+
+	@property
+	def site_default_keys(self):
+		columns = frappe.parse_json(self.site_default.columns) if self.site_default else []
+		return [column.get("key") for column in columns]
+
+	def get_columns_and_rows(self) -> tuple[list, list]:
+		"""New lists on each call, as a query changes them."""
+		if self.site_default:
+			rows = frappe.parse_json(self.site_default.rows or "null") or ["name"]
+			return frappe.parse_json(self.site_default.columns), rows
+		defaults = MetaListDefaults(frappe.get_meta(self.doctype))
+		return defaults.columns, defaults.rows
+
+
+def get_default_list_columns(doctype: str, view_type: str = "list") -> tuple[list, list]:
+	"""The columns and rows a view stores or shows when it has none of its own."""
+	return ListDefaults(doctype, view_type).get_columns_and_rows()
 
 
 class MetaListDefaults:

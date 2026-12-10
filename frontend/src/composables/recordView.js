@@ -7,7 +7,8 @@ const RESTORE_FRAMES = 20
 /**
  * The tab the reader picked on a record and how far each tab was scrolled,
  * kept for the session. `root` is the record's tabs element: a tab scrolls
- * its panel, or the element in it marked `data-record-scroll`.
+ * its panel, or the element in it marked `data-record-scroll` (a ScrollArea's
+ * viewport when the mark is on one).
  */
 export function useRecordView(doctype, name, root) {
   const pickedTab = ref(getRecordView(doctype, name).tab)
@@ -42,7 +43,12 @@ export function useRecordView(doctype, name, root) {
     const panel = root.value?.querySelector(
       ':scope > [data-slot=tab-panel][data-state=active]',
     )
-    return panel?.querySelector('[data-record-scroll]') || panel
+    const marked = panel?.querySelector('[data-record-scroll]')
+    // a marked ScrollArea scrolls its viewport, not its root
+    const viewport = marked?.querySelector(
+      ':scope > [data-reka-scroll-area-viewport]',
+    )
+    return viewport || marked || panel
   }
 
   return { pickedTab, pickTab, onScroll, restoreScroll }

@@ -185,7 +185,7 @@ class TestCommandPaletteOtherDoctypes(TestCase):
 			],
 		)
 
-	def test_upcoming_task_opens_its_parent_record_else_the_tasks_list(self):
+	def test_upcoming_task_opens_its_parent_record_else_its_own_dialog(self):
 		task = frappe._dict(
 			name="T-1",
 			title="Call",
@@ -206,7 +206,7 @@ class TestCommandPaletteOtherDoctypes(TestCase):
 
 		for parent in ({"reference_docname": None}, {"reference_doctype": "FCRM Settings"}):
 			row = _upcoming_task(frappe._dict(task, **parent))
-			self.assertEqual((row["reference_doctype"], row["reference_name"]), ("CRM Task", None))
+			self.assertEqual((row["reference_doctype"], row["reference_name"]), ("CRM Task", task.name))
 
 	@patch("crm.api.command_palette.global_search")
 	def test_global_search_waits_for_three_characters(self, global_search):

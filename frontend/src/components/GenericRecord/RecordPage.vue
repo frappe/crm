@@ -1,7 +1,19 @@
 <template>
   <LayoutHeader v-if="!isPhone">
     <template #left-header>
-      <Breadcrumbs :items="breadcrumbs" />
+      <ViewBreadcrumbs
+        :label="getDoctypeLabel(doctype)"
+        :route="getDoctypeRoute(doctype)"
+        :view="viewCrumb"
+      >
+        <span
+          v-if="title"
+          class="min-w-0 truncate px-1 py-1 text-lg-medium text-ink-gray-9"
+          :title="title"
+        >
+          {{ title }}
+        </span>
+      </ViewBreadcrumbs>
       <Badge
         v-if="statusBadge"
         :label="__(statusBadge.label)"
@@ -83,6 +95,7 @@
     :name="name"
     :meta="meta"
     :title="title"
+    :subtitle="subtitle"
     :tabs="tabs"
     :areTabsReady="areTabsReady"
     :panelSections="panelSections"
@@ -162,14 +175,18 @@
             />
           </RecordTabBar>
           <TabPanel v-for="tab in tabs" :key="tab.value" :value="tab.value">
-            <!-- every tab sits in the centred column Details and the timelines
-                 keep themselves; `.activity` rows drop their own side padding there -->
+            <!-- a linked list spans the page as the list page does, with its own
+                 gutter; every other tab sits in the centred column Details and the
+                 timelines keep themselves; `.activity` rows drop their own side padding there -->
             <div
               v-if="
                 tab.component ||
                 ['attachments', 'connections'].includes(tab.value)
               "
-              class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-5 [&_.activity]:px-0"
+              class="flex min-h-0 w-full flex-1 flex-col"
+              :class="
+                !tab.linkedList && 'mx-auto max-w-3xl px-5 [&_.activity]:px-0'
+              "
             >
               <component
                 :is="tab.component"
@@ -186,12 +203,9 @@
               />
               <ConnectionsTab v-else :groups="connections" />
             </div>
-            <DataFields
-              v-else-if="tab.value === 'details'"
-              flat
-              :doctype="doctype"
-              :docname="name"
-            />
+            <template v-else-if="tab.value === 'details'">
+              <DataFields flat :doctype="doctype" :docname="name" />
+            </template>
             <RecordTimeline
               v-else
               :doctype="doctype"
@@ -228,6 +242,7 @@
         :name="name"
         :meta="meta"
         :title="title"
+        :subtitle="subtitle"
         :isReadOnly="Boolean(lockReason)"
         :actions="quickActions"
         :sections="sections.data ? savedPanelSections : null"
@@ -241,6 +256,13 @@
     </div>
   </div>
   <RecordPageSkeleton v-else-if="state === 'loading' && !isPhone" />
+  <!-- a record script's body stays mounted on every tab, so the header it sets
+       stays; it shows in the Overview tab (RecordBodyOutlet) -->
+  <div v-if="state === 'loaded' && document.body?.component" hidden>
+    <Teleport :to="bodyTarget" :disabled="!bodyTarget">
+      <component :is="document.body.component" v-bind="bodyProps" />
+    </Teleport>
+  </div>
   <AttachFilesModal
     v-model="showFilesUploader"
     :doctype="doctype"
@@ -275,15 +297,28 @@
     :doctype="doctype"
     :docname="name"
     :title="title !== name ? title : null"
-    :route="getDoctypeRoute(doctype)"
+    :route="getDoctypeRoute(doctype, null, listView)"
   />
 </template>
 
 <script setup>
 import { genericRecordCommands } from '@/components/CommandPalette/genericRecordCommands'
 import CustomActions from '@/components/CustomActions.vue'
+import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+import { getViewCrumb } from '@/composables/genericViewMenu'
+import { getListViewOrigin } from '@/composables/listRecordRoute'
 import DataFields from '@/components/Activities/DataFields.vue'
 import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
+import {
+  getBodyButtons,
+  getOverviewTab,
+  getRecordBodyProps,
+} from '@/utils/recordBody'
+import RecordBodyOutlet, {
+  RECORD_BODY_TARGET,
+} from '@/components/GenericRecord/RecordBodyOutlet.vue'
+import { getRecordFileBody } from '@/data/script'
+import { useRecordBodyData } from '@/data/recordBodyData'
 import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
@@ -325,6 +360,7 @@ import { callEnabled } from '@/composables/telephony'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
+import { shareLinkTitles } from '@/data/linkTitles'
 import { subscribeToDoc } from '@framework/ui/socket'
 import { openActivityForm, useRecordActivities } from '@/data/recordActivities'
 import { hasCreatePermission } from '@/data/permission'
@@ -376,7 +412,6 @@ import {
 import { applyStatusChange } from '@/utils/recordStatus'
 import {
   Badge,
-  Breadcrumbs,
   Skeleton,
   TabPanel,
   Tabs,
@@ -392,12 +427,13 @@ import {
   onBeforeUnmount,
   onMounted,
   provide,
+  shallowRef,
   readonly,
   ref,
   useTemplateRef,
   watch,
 } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -423,6 +459,8 @@ const {
 // a record cached from an earlier visit missed saves made since
 if (document.doc && !document.isDirty) document.reload()
 const { lockReason } = useRecordLocks(document, meta, permissions)
+// the side panel and Details form show the same links' titles
+shareLinkTitles(doctype, name)
 
 const state = computed(() => {
   const errorType = document.get.error?.exc_type
@@ -435,17 +473,53 @@ const state = computed(() => {
 // a phone record page has its own actions at the foot, where the bottom bar was
 useHidePhoneBar(() => ['loading', 'loaded'].includes(state.value))
 
-const title = computed(() => getRecordTitle(meta.value, document.doc, name))
-const breadcrumbs = computed(() => [
-  { label: getDoctypeLabel(doctype), route: getDoctypeRoute(doctype) },
-  { label: title.value, route: getDoctypeRoute(doctype, name) },
-])
+// A record script's body (its Overview tab) sets the title and subtitle the
+// record's dialog shows, such as "Outgoing Call" and its time; until its
+// scripts ran, a record whose record.js has a body shows no title, not its name.
+const bodyHeader = shallowRef({})
+const bodyTarget = ref(null)
+provide(RECORD_BODY_TARGET, bodyTarget)
+const isBodyPending = computed(
+  () => Boolean(getRecordFileBody(doctype)) && !document.scriptsLoaded,
+)
+const title = computed(
+  () =>
+    bodyHeader.value.title ||
+    (isBodyPending.value ? '' : getRecordTitle(meta.value, document.doc, name)),
+)
+const subtitle = computed(() => bodyHeader.value.subtitle || '')
+// a record opened from a list view leads back to it
+const listView = getListViewOrigin(useRoute().query)
+const viewCrumb = computed(
+  () => listView.viewType && getViewCrumb(doctype, listView),
+)
+const bodyData = useRecordBodyData(
+  doctype,
+  name,
+  () => document.body || getRecordFileBody(doctype),
+)
+const bodyProps = computed(() =>
+  getRecordBodyProps(document.body, {
+    doctype,
+    name,
+    doc: document.doc,
+    data: bodyData,
+    edit: () => (activeTab.value = 'details'),
+    setHeader: (header) => (bodyHeader.value = header || {}),
+  }),
+)
+// the body's buttons: in the header on a computer; on a phone the main one
+// ends the card's row and the others go to ⋯, as in its dialog
+const bodyButtons = computed(() =>
+  getBodyButtons(bodyHeader.value, isPhone.value),
+)
 
 const { brand } = getSettings()
 usePageMeta(() => ({ title: title.value, icon: brand.favicon }))
 
 const sections = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
+  method: 'GET',
   cache: ['sidePanelSections', doctype],
   params: { doctype },
   auto: true,
@@ -521,9 +595,6 @@ const slaSections = computed(() =>
           props: {
             modelValue: document.doc,
             onUpdateField: saveField,
-            // a desktop's panel section pads it and draws the line below;
-            // a phone's row keeps its own
-            class: isPhone.value ? '' : '!border-b-0 !p-0',
           },
         },
       ]
@@ -571,6 +642,9 @@ const tabs = computed(() => {
     can: canAdd.value,
     activityTabs: document.activityTabs,
   }).map((tab) => ({ ...tab, name: tab.label }))
+  // a record script's body is the first tab, Overview
+  const overview = getOverviewTab(document.body, markRaw(RecordBodyOutlet))
+  if (overview) builtIn.unshift({ ...overview, name: overview.label })
   // a phone has no side panel: its linkedList sections, and its sections
   // with a component that are not glance rows, are tabs
   const panelTabs = isPhone.value
@@ -643,8 +717,14 @@ const header = computed(() =>
   splitHeaderItems([...(document._actions || []), ...getHeaderItems(document)]),
 )
 const headerComponents = computed(() => header.value.components)
-const headerButtons = computed(() => header.value.buttons)
-const primaryButtons = computed(() => header.value.primary)
+const headerButtons = computed(() => [
+  ...header.value.buttons,
+  ...bodyButtons.value.header,
+  ...(isPhone.value ? bodyButtons.value.menu : []),
+])
+const primaryButtons = computed(() =>
+  [...header.value.primary, bodyButtons.value.phoneMain].filter(Boolean),
+)
 // a class script's statuses win over an old setupForm script's
 const statuses = computed(() =>
   document.statuses?.length ? document.statuses : document._statuses || [],
@@ -767,6 +847,7 @@ const showSidePanelModal = ref(false)
 
 const moreActions = computed(() =>
   [
+    ...bodyButtons.value.menu,
     {
       label: __('Copy record URL'),
       icon: 'lucide-link',
@@ -912,7 +993,7 @@ async function deleteRecord() {
   }
   showDeleteSheet.value = false
   toast.success(__('{0} deleted successfully', [title.value]))
-  router.push(getDoctypeRoute(doctype))
+  router.push(getDoctypeRoute(doctype, null, listView))
 }
 
 function refreshRelated() {
@@ -1061,7 +1142,7 @@ function share() {
 
 async function insertEmailTemplate(runAction) {
   runAction('email')
-  await openEmailTemplatePicker()
+  await openEmailTemplatePicker(doctype, name)
 }
 
 const router = useRouter()

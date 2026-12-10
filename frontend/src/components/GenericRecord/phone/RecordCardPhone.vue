@@ -1,4 +1,4 @@
-<!-- Who the record is, at the top of a phone record page: image, title and name. A tap on the image changes it. -->
+<!-- Who the record is, at the top of a phone record page: image, title and what it is. A tap on the image changes it. -->
 <template>
   <div class="flex items-center gap-3 px-4 py-4">
     <FileUploader
@@ -38,7 +38,7 @@
         {{ title }}
       </div>
       <div class="flex min-w-0 items-center gap-2">
-        <span class="truncate text-sm text-ink-gray-5">{{ subtitle }}</span>
+        <span class="truncate text-sm text-ink-gray-5">{{ subtitleText }}</span>
         <Badge
           v-if="isReadOnly"
           :label="__('Read only')"
@@ -53,6 +53,7 @@
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import { validateIsImageFile } from '@/utils'
+import { getDoctypeNoun } from '@/utils/doctypeRoutes'
 import { canChangeImage as getCanChangeImage } from '@/utils/recordPage'
 import { Avatar, Badge, FileUploader } from 'frappe-ui'
 import { computed } from 'vue'
@@ -61,7 +62,8 @@ const props = defineProps({
   meta: { type: Object, required: true },
   doc: { type: Object, required: true },
   title: { type: String, required: true },
-  name: { type: String, required: true },
+  /** The line under the title in place of what the record is, such as a record body's. */
+  subtitle: { type: String, default: '' },
   isReadOnly: { type: Boolean, default: false },
 })
 
@@ -73,11 +75,10 @@ const image = computed(() =>
 const canChangeImage = computed(() =>
   getCanChangeImage(props.meta, props.isReadOnly),
 )
-// what the record is, and its name when the title is another field
-const subtitle = computed(() =>
-  props.title === props.name
-    ? __(props.meta.name)
-    : `${__(props.meta.name)} · ${props.name}`,
+// what the record is, such as "Note", unless the page gives its own line; the
+// record's ID stays in ⋯ (Copy record ID), not here
+const subtitleText = computed(
+  () => props.subtitle || getDoctypeNoun(props.meta.name),
 )
 
 function getImageOptions(openFileSelector) {

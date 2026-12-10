@@ -23,10 +23,23 @@ export const columnId = (column) =>
       : `${column.function}:${column.fieldname}`
 export const getGroupByFields = (fields) => fields
 export const getAggregateFields = () => []
-export const serializeGroupBy = () => ({
-  fields: [],
-  group_by: '',
-  order_by: '',
+export const groupsByAssignee = (settings) =>
+  settings.fields.includes('_assign')
+
+// the real one also sorts by a chosen column; this one by the first value, as its default
+export const serializeGroupBy = ({ fields, aggregates = [] }) => ({
+  fields: [
+    ...fields,
+    ...aggregates.map((a, i) => ({
+      [a.function.toUpperCase()]: a.function === 'count' ? 'name' : a.fieldname,
+      as: `_aggregate_${i}`,
+    })),
+  ],
+  group_by: fields.join(', '),
+  order_by: [
+    ...(aggregates.length ? ['_aggregate_0 desc'] : []),
+    ...fields.map((f) => `${f} asc`),
+  ].join(', '),
 })
 
 // the real one also checks each aggregate; a grouping with no fields reads as null
@@ -43,4 +56,21 @@ function safeParse(text) {
   } catch {
     return null
   }
+}
+
+// the row key GroupByTable reads an aggregate's value from
+export const aggregateKey = (index) => `_aggregate_${index}`
+
+// the chosen header sort while its column is shown, else the first aggregate, largest first
+export function effectiveSort({ fields, aggregates, sort }) {
+  const chosen = sort?.[0]
+  if (
+    chosen &&
+    [...fields, ...aggregates.map(columnId)].includes(chosen.fieldname)
+  ) {
+    return [chosen]
+  }
+  return aggregates.length
+    ? [{ fieldname: columnId(aggregates[0]), direction: 'desc' }]
+    : []
 }

@@ -27,17 +27,16 @@
       </div>
       <NotificationFilters v-model:read="read" v-model:category="category" />
       <div class="flex min-h-0 flex-1">
-        <div
-          v-if="shownGroups.length"
-          class="w-full divide-y divide-outline-elevation-2 overflow-auto text-base"
-        >
-          <NotificationRow
-            v-for="group in shownGroups"
-            :key="group.key"
-            :group="group"
-            @click="markAsRead(group.docs)"
-          />
-        </div>
+        <ScrollArea v-if="shownGroups.length" class="w-full">
+          <div class="divide-y divide-outline-elevation-2 text-base">
+            <NotificationRow
+              v-for="group in shownGroups"
+              :key="group.key"
+              :group="group"
+              @click="markAsRead(group.docs)"
+            />
+          </div>
+        </ScrollArea>
         <EmptyState
           v-else
           :title="
@@ -58,6 +57,7 @@
   </div>
 </template>
 <script setup>
+import { ScrollArea } from 'frappe-ui'
 import MarkAsDoneIcon from '@/components/Icons/MarkAsDoneIcon.vue'
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'

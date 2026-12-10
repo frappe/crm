@@ -3,7 +3,7 @@
     <section
       class="feedback-form col-start-1 row-start-1 px-4 pb-6 pt-5 sm:px-6"
       :class="{ 'is-leaving': sent }"
-      :inert="sent"
+      :inert="sent || sending"
       :aria-hidden="sent"
     >
       <header class="mb-5 flex items-start justify-between gap-2">
@@ -12,7 +12,7 @@
             {{ __('What would help you decide?') }}
           </h3>
           <p class="text-p-base text-ink-gray-6">
-            {{ __('Pick anything that applies before your trial ends.') }}
+            {{ __('Pick all that apply.') }}
           </p>
         </div>
         <Button
@@ -58,20 +58,18 @@
         <Textarea
           v-model="note"
           :rows="3"
-          :placeholder="__('Anything else? (optional)')"
+          :placeholder="__('Anything else?')"
         />
 
         <div class="flex flex-col">
           <Checkbox
             v-model="contact"
-            :label="__('Have someone from Frappe contact us about plans')"
+            :label="__('Ask Frappe to contact us about plans')"
           />
           <div class="expand" :class="{ 'is-open': contact }">
             <p class="overflow-hidden pl-6 text-p-sm text-ink-gray-5">
               <span class="block pt-1.5">
-                {{
-                  __('We will reach out to your Frappe Cloud account email.')
-                }}
+                {{ __("We'll email your Frappe Cloud account address.") }}
               </span>
             </p>
           </div>
@@ -87,6 +85,7 @@
           class="send"
           variant="solid"
           :label="__('Send feedback')"
+          :loading="sending"
           :disabled="!canSend"
           @click="send"
         />
@@ -94,7 +93,7 @@
     </section>
 
     <section
-      v-if="sent"
+      v-if="submitted"
       class="feedback-done col-start-1 row-start-1 flex flex-col items-center justify-center gap-5 px-6 py-8 text-center"
       role="status"
       @mouseenter="paused = true"
@@ -124,7 +123,7 @@
         </h3>
         <p class="text-p-base text-ink-gray-6">
           {{
-            contact
+            submitted.contact_requested
               ? __('Someone from Frappe will reach out about plans.')
               : __('The CRM team reads every note.')
           }}
@@ -132,11 +131,11 @@
       </div>
 
       <div
-        v-if="picked.length"
+        v-if="submitted.reasons.length"
         class="flex max-w-sm flex-wrap justify-center gap-1.5"
       >
         <Badge
-          v-for="(reason, i) in picked"
+          v-for="(reason, i) in submitted.reasons"
           :key="reason"
           class="rise"
           :style="{ '--d': i + 1 }"
@@ -148,7 +147,7 @@
 
       <Button
         class="rise"
-        :style="{ '--d': picked.length + 1 }"
+        :style="{ '--d': submitted.reasons.length + 1 }"
         :label="__('Done')"
         @click="emit('close')"
       />
@@ -163,24 +162,37 @@
 </template>
 
 <script setup>
-import { Badge, Button, Checkbox, KeyboardShortcut, Textarea } from 'frappe-ui'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  KeyboardShortcut,
+  Textarea,
+  toast,
+} from 'frappe-ui'
 import { useEventListener } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
 
 const REASONS = [
-  'A feature I need is missing',
-  'Setting it up is taking too long',
-  'I need to import my existing data',
-  'Pricing is not clear',
-  'I am still exploring',
+  'Missing a feature or integration',
+  "Can't connect email",
+  'Need to import existing leads and deals',
+  "Team isn't using it yet",
+  "Pricing isn't clear",
+  'Still comparing with other CRMs',
 ]
 
-const emit = defineEmits(['submit', 'close'])
+const props = defineProps({
+  submit: { type: Function, required: true },
+})
+const emit = defineEmits(['close'])
 
 const picked = ref([])
 const note = ref('')
 const contact = ref(false)
-const sent = ref(false)
+const sending = ref(false)
+const submitted = ref(null)
+const sent = computed(() => !!submitted.value)
 const paused = ref(false)
 const root = ref(null)
 
@@ -196,9 +208,9 @@ function toggle(reason) {
 
 useEventListener(window, 'keydown', onKey)
 
-// Mod+Enter sends; 1 to 5 toggle a reason, except while typing
+// Mod+Enter sends; 1 to 6 toggle a reason, except while typing
 function onKey(event) {
-  if (sent.value) return
+  if (sent.value || sending.value) return
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
     event.preventDefault()
     return send()
@@ -211,14 +223,26 @@ function onKey(event) {
 }
 
 async function send() {
-  if (!canSend.value || sent.value) return
-  emit('submit', {
-    reasons: picked.value,
+  if (!canSend.value || sent.value || sending.value) return
+  const feedback = {
+    reasons: [...picked.value],
     note: note.value.trim(),
     contact_requested: contact.value,
-  })
+  }
+  sending.value = true
+  try {
+    await props.submit(feedback)
+  } catch (error) {
+    toast.error(
+      error?.messages?.[0] ||
+        __('Could not send your feedback. Please try again.'),
+    )
+    return
+  } finally {
+    sending.value = false
+  }
   const from = root.value.offsetHeight
-  sent.value = true
+  submitted.value = feedback
   await nextTick()
   morphHeight(from)
 }

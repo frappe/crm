@@ -24,7 +24,7 @@
             :meta="meta"
             :doc="document.doc"
             :title="title"
-            :name="name"
+            :subtitle="subtitle"
             :isReadOnly="isReadOnly"
             :actions="actions"
             :getScriptProps="getScriptProps"
@@ -32,21 +32,26 @@
             @run="(key) => emit('run', key)"
           />
         </div>
-        <RecordPeople
-          class="border-b px-4 py-3"
-          :doctype="doctype"
-          :name="name"
-          :meta="meta"
-          :title="title"
-          @changed="emit('peopleChanged')"
-        />
+        <!-- an SLA that leads the sections joins the people rows -->
+        <div class="flex flex-col gap-2 border-b px-4 py-3">
+          <RecordPeople
+            :doctype="doctype"
+            :name="name"
+            :meta="meta"
+            :title="title"
+            @changed="emit('peopleChanged')"
+          />
+          <component
+            :is="leadSla.component"
+            v-if="leadSla"
+            v-bind="getScriptProps(leadSla, 'section')"
+          />
+        </div>
         <!-- the sections, Connections among them, in one scroll so their headers stick -->
-        <div
-          class="flex min-h-0 flex-1 flex-col overflow-y-auto [&>.sections]:shrink-0 [&>.sections]:overflow-visible"
-        >
+        <ScrollArea class="min-h-0 flex-1">
           <SidePanelLayout
             v-if="sections"
-            :sections="sections"
+            :sections="restSections"
             :doctype="doctype"
             :docname="name"
             detailsTab="details"
@@ -60,7 +65,7 @@
               />
             </template>
           </SidePanelLayout>
-        </div>
+        </ScrollArea>
       </div>
     </template>
   </Resizer>
@@ -73,12 +78,17 @@ import RecordSummary from '@/components/GenericRecord/RecordSummary.vue'
 import Resizer from '@/components/Resizer.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import { useDocument } from '@/data/document'
+import { splitLeadSla } from '@/utils/pageExtensions'
+import { ScrollArea } from 'frappe-ui'
+import { computed } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
   name: { type: String, required: true },
   meta: { type: Object, required: true },
   title: { type: String, required: true },
+  /** The line under the title in place of what the record is, such as a record body's. */
+  subtitle: { type: String, default: '' },
   isReadOnly: { type: Boolean, default: false },
   /** The quick actions, getPanelQuickActions's. */
   actions: { type: Array, required: true },
@@ -91,4 +101,10 @@ const props = defineProps({
 const emit = defineEmits(['run', 'setImage', 'reloadSections', 'peopleChanged'])
 
 const { document } = useDocument(props.doctype, props.name)
+
+const split = computed(() =>
+  splitLeadSla(props.sections, document.fieldPropertyOverrides),
+)
+const leadSla = computed(() => split.value.leadSla)
+const restSections = computed(() => split.value.rest)
 </script>

@@ -8,3 +8,5 @@ export const Filter = defineComponent({
 export const getFilterableFields = () => []
 export const parseFilters = () => []
 export const serializeFilters = () => []
+export const getDefaultOperator = () => 'equals'
+export const getDefaultValue = () => ''

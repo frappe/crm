@@ -1,6 +1,7 @@
 import { createDialog, isDialogOpen } from '@/utils/dialogs'
 import { useEventListener } from '@vueuse/core'
 import { nextTick } from 'vue'
+import { getDialogRecord } from '@/utils/recordDialog'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 
 /**
@@ -38,7 +39,11 @@ export function useRecordSave(document, { isActive, getTitle }) {
     if (hasUnsavedEdits()) event.preventDefault()
   })
 
-  onBeforeRouteLeave(() => !hasUnsavedEdits() || confirmDiscard())
+  // a record dialog opens over this page, which stays with its edits
+  onBeforeRouteLeave(
+    (to) =>
+      Boolean(getDialogRecord(to)) || !hasUnsavedEdits() || confirmDiscard(),
+  )
   // another record of the same doctype reuses this route
   onBeforeRouteUpdate(
     (to, from) =>

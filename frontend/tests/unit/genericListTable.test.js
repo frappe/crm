@@ -1,4 +1,5 @@
 import GenericListView from '@/components/ListViews/GenericListView.vue'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 
 // the shared List as rows of links whose cells come from the `cell` slot
@@ -85,11 +86,17 @@ vi.mock('@/composables/useVisitedRecords', () => ({
 }))
 
 vi.mock('@/router', () => ({ default: {} }))
+// the Group by header's right-click menu reads it, and it reads the router
+vi.mock('@/composables/phone', async () => {
+  const { ref } = await import('vue')
+  return { isPhone: ref(false) }
+})
+const routerPush = vi.hoisted(() => vi.fn())
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal()),
   useRouter: () => ({
     resolve: () => ({ href: '/crm/todo/T-2' }),
-    push: vi.fn(),
+    push: routerPush,
   }),
 }))
 
@@ -141,10 +148,12 @@ afterEach(() => {
 })
 
 describe('generic list table', () => {
-  it('marks unseen rows in medium weight in their first cell', async () => {
+  it('marks unseen rows dark and medium, seen ones gray, in their first cell', async () => {
     await mountList()
     const mark = (name) => root.querySelector(`[data-row-name="${name}"]`)
     expect(mark('T-1').className).not.toContain('font-medium')
+    expect(mark('T-1').className).toContain('[&_.text-base]:text-ink-gray-6')
+    expect(mark('T-2').className).toContain('[&_.text-base]:text-ink-gray-9')
     expect(mark('T-2').className).toContain('[&_.text-base]:font-medium')
     expect(mark('T-3').className).toContain('[&_.text-base]:font-medium')
   })
@@ -209,7 +218,11 @@ describe('generic list table', () => {
     expect(events.selections.at(-1)).toEqual(['T-1'])
     expect(menus.at(-1).at).toEqual({ x: 40, y: 60 })
     expect(bulkCalls.at(-1)).toEqual(['T-2'])
-    expect(menus.at(-1).options[0].options[0].label).toBe('Open')
+    const open = menus.at(-1).options[0].options[0]
+    expect(open.label).toBe('Open')
+    // the route, not the href with the router's base, which would open /crm/crm/…
+    open.onClick()
+    expect(routerPush).toHaveBeenLastCalledWith(getDoctypeRoute('ToDo', 'T-2'))
     expect(rowEl('T-2').querySelector('[data-row-tint]')).not.toBeNull()
     // the bar leaves through its transition
     await new Promise((resolve) => setTimeout(resolve, 50))
@@ -247,6 +260,31 @@ describe('generic list table', () => {
   it('leaves room under the rows while the save bar shows', async () => {
     await mountList({ saveBarOpen: true })
     expect(root.querySelector('[data-room]')).not.toBeNull()
+  })
+
+  it('shows the ⋯ column only while a shown row has an action', async () => {
+    const copy = { label: 'Copy', condition: (row) => row.name === 'T-2' }
+    await mountList({ rowActions: [copy] })
+    expect(root.querySelectorAll('[data-row-actions]')).toHaveLength(3)
+    expect(root.querySelector('[data-row-actions-column]')).not.toBeNull()
+    app.unmount()
+
+    // calling is off: no row has Call back, so no column of empty cells
+    const none = { label: 'Call back', condition: () => false }
+    await mountList({ rowActions: [none] })
+    expect(root.querySelector('[data-row-actions]')).toBeNull()
+    expect(root.querySelector('[data-row-actions-column]')).toBeNull()
+  })
+
+  it('draws nothing in the blank column that keeps ⋯ on the right lane', async () => {
+    await mountList({
+      columns: [{ key: 'description', label: 'Description', width: '10rem' }],
+      rowActions: [{ label: 'Copy' }],
+    })
+    const cells = [...rowEl('T-1').querySelectorAll('[data-slot=list-cell]')]
+    expect(cells).toHaveLength(3)
+    expect(cells[1].innerHTML).toBe('<!--v-if-->')
+    expect(cells[2].querySelector('[data-row-actions]')).not.toBeNull()
   })
 
   it('asks for the exact count from a capped total', async () => {

@@ -9,6 +9,7 @@ from frappe.model import no_value_fields
 from frappe.model.document import get_controller
 
 from crm.api import views
+from crm.api.breakdown import Breakdown
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.link_titles import get_link_titles
 from crm.api.list_defaults import MetaListDefaults
@@ -16,8 +17,11 @@ from crm.api.list_permissions import get_list_permissions
 from crm.api.list_query import KanbanQuery, ListQuery, add_child_filter, prepare_filters
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
+from crm.fcrm.doctype.crm_view_settings.site_defaults import save_site_default_columns
 
 LEAN_COLUMN_KEYS = ("key", "label", "type", "width")
+# the List view's largest page size; a longer window loads as several pages
+MAX_PAGE_LENGTH = 500
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -26,8 +30,9 @@ def get_list_view(
 	filters: dict | None = None,
 	order_by: str | None = None,
 	page_length: int = 20,
+	start: int = 0,
 	view_name: str | int | None = None,
-	view_type: Literal["list", "group_by"] | None = None,
+	view_type: Literal["list", "group_by", "cards"] | None = None,
 	group_by_field: str | None = None,
 	columns: list[dict] | None = None,
 	fields: list[str] | None = None,
@@ -39,17 +44,21 @@ def get_list_view(
 	Returns {records, columns, total, total_capped, link_titles, permissions, view}: total is
 	the number of matching records, at most count_limit when it is set, and total_capped is
 	True when the count stopped at count_limit and more records may match. link_titles maps
-	"<linked doctype>::<name>" to the title of each Link value shown, and permissions maps
-	create, write, delete, submit, cancel, export and import to whether the user may.
+	"<linked doctype>::<name>" to the title of each Link and Dynamic Link value shown, and
+	permissions maps create, write, delete, submit, cancel, export and import to whether the
+	user may. A cards view has no columns: its records have name and fields, and the answer
+	leaves out columns.
 
 	Arguments left out come from the saved view, then the user's standard view,
 	then the doctype's defaults. Send filters, columns or fields with POST.
 	doctype: the DocType to list.
 	filters: field filters, such as {"status": "Open"}; "@me" is the current user.
 	order_by: the sort, such as "modified desc".
-	page_length: the number of records to return.
+	page_length: the number of records to return, at most 500.
+	start: the number of records to skip, for the next page.
 	view_name: a saved CRM View Settings to use.
-	view_type: "list", or "group_by" to group the records by group_by_field.
+	view_type: "list", "group_by" to group the records by group_by_field, or "cards" for
+		records with only name and fields.
 	group_by_field: the field to group by; defaults to a Select field.
 	columns: the columns to show, each a dict with key, label, type and width.
 	fields: extra fields to fetch for each record.
@@ -60,7 +69,7 @@ def get_list_view(
 	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
 	view_type = view_type or view.type or "list"
-	if view_type not in ("list", "group_by"):
+	if view_type not in ("list", "group_by", "cards"):
 		frappe.throw(_("Use get_kanban_view for a kanban view"))
 
 	defaults = MetaListDefaults(frappe.get_meta(doctype))
@@ -76,14 +85,20 @@ def get_list_view(
 		doctype,
 		query_filters,
 		order_by,
-		page_length,
+		min(max(page_length, 1), MAX_PAGE_LENGTH),
 		view_type,
 		group_by_field,
+		max(start, 0),
 	).run(copy.deepcopy(columns) or view.columns, view.rows, fields)
 	total, total_capped = query.get_total(count_limit)
+	columns = (
+		{}
+		if view_type == "cards"
+		else {"columns": [{key: column.get(key) for key in LEAN_COLUMN_KEYS} for column in query.columns]}
+	)
 	return {
 		"records": query.records,
-		"columns": [{key: column.get(key) for key in LEAN_COLUMN_KEYS} for column in query.columns],
+		**columns,
 		"total": total,
 		"total_capped": total_capped,
 		"link_titles": get_link_titles(doctype, query.records),
@@ -108,15 +123,18 @@ def get_kanban_view(
 	title_field: str | None = None,
 	card_fields: list[str] | None = None,
 	kanban_columns: list[dict] | None = None,
+	fields: list[str] | None = None,
 ) -> dict:
 	"""Return the kanban columns of a doctype, each with a page of records.
 
-	Returns {columns, total, link_titles, permissions, view}, with link_titles and
-	permissions as get_list_view returns them.
+	Returns {columns, hidden_columns, total, link_titles, permissions, view}, with link_titles
+	and permissions as get_list_view returns them. Each record carries _email_count,
+	_comment_count, _task_count and _note_count. hidden_columns names the columns shown
+	only under Add Column: those the view hid, and on a User field the users with no records.
 
 	Arguments left out come from the saved view, then the doctype's defaults.
 	With no Select field to use, columns is empty and column_field is None.
-	Send filters, card_fields or kanban_columns with POST.
+	Send filters, card_fields, kanban_columns or fields with POST.
 	doctype: the DocType to show.
 	filters: field filters, such as {"status": "Open"}; "@me" is the current user.
 	order_by: the sort within each column, such as "modified desc".
@@ -125,6 +143,7 @@ def get_kanban_view(
 	title_field: the field shown as each card's title.
 	card_fields: the fields shown on each card.
 	kanban_columns: the columns, each a dict with name and optional page_length.
+	fields: extra fields to fetch for each card.
 	"""
 	check_doctype_opens(doctype)
 	view = get_saved_view(doctype, view_name)
@@ -140,11 +159,13 @@ def get_kanban_view(
 		kanban_columns or view.kanban_columns,
 		title_field or view.title_field,
 		card_fields or view.kanban_fields,
+		extra_fields=fields,
 	)
 	return {
 		"columns": [
 			get_lean_kanban_column(column) for column in query.columns if not column["column"].get("delete")
 		],
+		"hidden_columns": [column["name"] for column in query.kanban_columns if column.get("delete")],
 		"total": query.total,
 		"link_titles": get_link_titles(doctype, query.link_values),
 		"permissions": get_list_permissions(doctype),
@@ -158,6 +179,44 @@ def get_kanban_view(
 			"card_fields": query.kanban_fields,
 		},
 	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_breakdown(
+	doctype: str,
+	group_by: list[str],
+	aggregates: list[dict] | None = None,
+	filters: dict | None = None,
+	order_by: str | None = None,
+	start: int = 0,
+	page_length: int = 50,
+	with_totals: bool = False,
+) -> dict:
+	"""Return a doctype's records grouped by fields, with counts and sums per group.
+
+	Returns {rows, has_more, total_count, total_capped, totals}. Each row has the group fields'
+	values and one key per aggregate: "count", or the function and the field, such as
+	"sum_deal_value". Grouped by _assign, a record counts under each of its assignees.
+	total_count is the number of groups, at most 1000; total_capped is True when more groups match.
+	totals has the aggregates over every matching record, or None when with_totals is False.
+	Send group_by, aggregates and filters in a QUERY request body.
+	doctype: the DocType to break down.
+	group_by: 1 to 5 fields to group by, such as ["status"]; also _assign, owner, _user_tags.
+	aggregates: up to 10 values per group, each {"function": "count"} or {"function": "sum",
+		"fieldname": "deal_value"}, with sum, avg, min or max of a number field (min and max also
+		take dates); none gives the groups alone.
+	filters: field filters, such as {"status": "Open"}; "@me" is the current user.
+	order_by: a group field or an aggregate key, then asc or desc, such as "count desc";
+		defaults to the first aggregate, largest first.
+	start: the number of groups to skip, for the next page.
+	page_length: the number of groups to return, at most 500.
+	with_totals: also return the aggregates over every matching record.
+	"""
+	check_doctype_opens(doctype)
+	breakdown = Breakdown(
+		doctype, group_by, aggregates, prepare_filters(doctype, copy.deepcopy(filters)), order_by
+	)
+	return breakdown.get_page(start, page_length, with_totals)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -289,6 +348,22 @@ def set_quick_filters(doctype: str, fieldnames: list[str]) -> None:
 		if fieldname not in old_fieldnames:
 			set_in_standard_filter(doctype, fieldname, 1)
 	frappe.clear_cache(doctype=doctype)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_default_columns(
+	doctype: str, columns: list[dict], view_type: Literal["list", "group_by"] = "list"
+) -> dict:
+	"""Set a list's columns, order and widths for everyone who has not changed it.
+
+	doctype: the DocType.
+	columns: the columns in order, each {"key", "label", "width"?}; "type" and "options" are kept too.
+	view_type: "list" or "group_by"; a view type with no default of its own uses the list's.
+	"""
+	frappe.only_for(("System Manager", "Sales Manager"))
+	check_doctype_opens(doctype)
+	view = save_site_default_columns(doctype, view_type, columns)
+	return {"name": view.name, "columns": frappe.parse_json(view.columns)}
 
 
 @frappe.whitelist(methods=["GET"])

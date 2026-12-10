@@ -43,7 +43,7 @@ export function mergeFormTabs(baseTabs, scriptTabs = []) {
     }
 
     // hiding a tab this record does not show, such as an empty Connections, does nothing
-    if (!patch.component && patch.condition === false) continue
+    if (!patch.component && isHidden(patch.condition)) continue
 
     const value = patch.value ?? slugifyTabName(tab.name)
     if (!patch.component || !value || values.has(value)) {
@@ -72,6 +72,15 @@ export function mergeFormTabs(baseTabs, scriptTabs = []) {
 // a condition is a boolean or a function returning one
 export function isMet(condition) {
   return Boolean(typeof condition === 'function' ? condition() : condition)
+}
+
+// a page script's hidden tab comes as a condition function returning false
+function isHidden(condition) {
+  try {
+    return condition != null && !isMet(condition)
+  } catch {
+    return false
+  }
 }
 
 function both(a, b) {

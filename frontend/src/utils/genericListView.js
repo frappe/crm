@@ -1,7 +1,9 @@
 // The generic list page's view state as CRM stores and sends it.
 // Filters travel as CRM's dict: {fieldname: value} or {fieldname: [operator, value]}.
 
+import { postDownload } from '@/utils'
 import { getTitleKey } from '@/utils/genericList'
+import { getSlaFields } from '@/utils/slaClock'
 import { parseGroupBy } from '@framework/ui/components/GroupBy'
 
 const RESERVED_QUERY_KEYS = ['view']
@@ -70,10 +72,12 @@ export function getListQueryFilters(query = {}) {
   return filters && typeof filters === 'object' ? filters : {}
 }
 
-export function getQueryFilters(query = {}) {
+/** A standard view's filters from its URL; `ignoredKeys` carry other state. */
+export function getQueryFilters(query = {}, ignoredKeys = []) {
+  const ignored = [...RESERVED_QUERY_KEYS, ...ignoredKeys]
   const filters = {}
   for (const [key, raw] of Object.entries(query)) {
-    if (RESERVED_QUERY_KEYS.includes(key) || typeof raw !== 'string') continue
+    if (ignored.includes(key) || typeof raw !== 'string') continue
     filters[key] = raw.startsWith('[') ? parseJson(raw) ?? raw : raw
   }
   return filters
@@ -105,7 +109,7 @@ export function getResponseState(response) {
       columnField: view.column_field || null,
       titleField: view.title_field || null,
       cardFields: view.card_fields || null,
-      kanbanColumns: response.columns.map(({ name }) => ({ name })),
+      kanbanColumns: getResponseKanbanColumns(response),
     }
   }
   return {
@@ -115,16 +119,28 @@ export function getResponseState(response) {
   }
 }
 
+/** The server's default kanban columns; hidden ones come last, for Add Column. */
+export function getResponseKanbanColumns(response) {
+  return mergeKanbanColumns(
+    [],
+    response.columns.map(({ name }) => name),
+    response.hidden_columns,
+  )
+}
+
 /** The client's kanban columns reconciled with the server's: drop values it no longer lists, keep hidden ones, add new ones. */
-export function mergeKanbanColumns(own = [], names = []) {
-  const valid = new Set(names)
+export function mergeKanbanColumns(own = [], names = [], hiddenNames = []) {
+  const valid = new Set([...names, ...hiddenNames])
   // a column the user hid is kept so it can come back; one whose value was deleted is dropped
   const kept = own.filter((column) => valid.has(column.name) || column.delete)
   const known = new Set(kept.map((column) => column.name))
   const added = names
     .filter((name) => !known.has(name))
     .map((name) => ({ name }))
-  return [...kept, ...added]
+  const hidden = hiddenNames
+    .filter((name) => !known.has(name))
+    .map((name) => ({ name, delete: true }))
+  return [...kept, ...added, ...hidden]
 }
 
 /** The kanban settings to keep: no counts, and no page length a Load more raised. */
@@ -195,13 +211,35 @@ export function getGroupByField(records = [], field) {
   return { fieldname: field.fieldname, label: field.label, options: values }
 }
 
-/** The fields cells need beyond the columns: title, image and docstatus. */
+/** The fields cells need beyond the columns: title, image, docstatus and the SLA clock's. */
 export function getExtraFields(meta) {
   if (!meta) return []
   const titleKey = getTitleKey(meta)
   const fields = [titleKey !== 'name' && titleKey, meta.image_field]
   if (meta.is_submittable) fields.push('docstatus')
+  // the SLA cell draws its clock from these
+  fields.push(...getSlaFields(meta))
   return fields.filter(Boolean)
+}
+
+/** Whether two filter values are the same condition, whatever the operator's case. */
+export function isSameFilter(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return a === b
+  const [operatorA, ...restA] = a
+  const [operatorB, ...restB] = b
+  return (
+    String(operatorA).toLowerCase() === String(operatorB).toLowerCase() &&
+    JSON.stringify(restA) === JSON.stringify(restB)
+  )
+}
+
+/** The Like header's filter: records the user liked. */
+export function getLikedFilter(user) {
+  return ['like', `%${user}%`]
+}
+
+export function hasLikedFilter(filters = {}, user) {
+  return isSameFilter(filters._liked_by, getLikedFilter(user))
 }
 
 /** "@me" in a filter as the user, for requests the server does not resolve it in. */
@@ -214,6 +252,36 @@ export function resolveCurrentUser(filters = {}, user) {
       Array.isArray(value) ? value.map(resolve) : resolve(value),
     ]),
   )
+}
+
+/**
+ * Downloads a list as desk's report view exports it: the shown columns, the filters
+ * and sort, the selected rows or the first `pageLength` records (0: every record).
+ * export_query is POST-only, so a link cannot download it.
+ */
+export function exportList({
+  doctype,
+  fileType,
+  columns,
+  filters,
+  orderBy,
+  pageLength,
+  selection = [],
+}) {
+  const params = {
+    file_format_type: fileType,
+    title: doctype,
+    doctype,
+    fields: JSON.stringify(columns.map((column) => column.key)),
+    filters: JSON.stringify(filters),
+    order_by: orderBy,
+    page_length: pageLength,
+    start: 0,
+    view: 'Report',
+    with_comment_count: 1,
+  }
+  if (selection.length) params.selected_items = JSON.stringify(selection)
+  return postDownload('frappe.desk.reportview.export_query', params)
 }
 
 /** The page size this browser last chose for a doctype; null when none or storage is blocked. */
@@ -257,17 +325,57 @@ export function getLatestOnlyFetcher(fetcher) {
   }
 }
 
-/** A saved quick filter set as QuickFilter's fields; undefined leaves QuickFilter's own default. */
-export function getQuickFilterFields(json, fields = [], doctype) {
-  const fieldnames = parseJson(json)
-  if (!Array.isArray(fieldnames)) return undefined
-  const byName = new Map(fields.map((field) => [field.fieldname, field]))
+/**
+ * Wraps a get_list_view fetcher so a page_length over the server's cap (the
+ * largest page size) loads as pages of at most that many rows, joined into one
+ * answer: Load more past 500 rows keeps working.
+ */
+export function getPagedListFetcher(fetcher) {
+  const maxLength = Math.max(...PAGE_SIZES)
+  return (options) => {
+    const { page_length: length, start = 0, ...params } = options.params || {}
+    if (!(length > maxLength)) return fetcher(options)
+    const pages = []
+    for (let offset = 0; offset < length; offset += maxLength) {
+      const page_length = Math.min(maxLength, length - offset)
+      const pageParams = { ...params, start: start + offset, page_length }
+      pages.push(fetcher({ ...options, params: pageParams }))
+    }
+    return Promise.all(pages).then(([first, ...rest]) => ({
+      ...first,
+      records: [first, ...rest].flatMap((page) => page.records),
+      link_titles: Object.assign(
+        {},
+        ...[first, ...rest].map((page) => page.link_titles),
+      ),
+    }))
+  }
+}
+
+/**
+ * The quick filters a list shows: the saved set, else the doctype's
+ * `in_standard_filter` fields, led by Name only where the name means something
+ * (see `isNameReadable`). Undefined until the meta loads.
+ */
+export function getQuickFilterFields(json, meta) {
+  if (!meta) return undefined
+  const doctype = meta.name
+  const byName = new Map(meta.fields.map((field) => [field.fieldname, field]))
   byName.set('name', {
     label: 'Name',
     fieldname: 'name',
     fieldtype: 'Link',
     options: doctype,
   })
+  const saved = parseJson(json)
+  const fieldnames = Array.isArray(saved)
+    ? saved
+    : [
+        ...(isNameReadable(meta) ? ['name'] : []),
+        ...meta.fields
+          .filter((field) => field.in_standard_filter)
+          .map((field) => field.fieldname),
+      ]
   return fieldnames
     .map((fieldname) => byName.get(fieldname))
     .filter(Boolean)
@@ -278,6 +386,15 @@ export function getQuickFilterFields(json, fields = [], doctype) {
       fieldtype,
       options,
     }))
+}
+
+/**
+ * Whether a doctype's records are known by their name: false when a title
+ * field names them or the name is a random hash (Frappe's default).
+ */
+export function isNameReadable(meta) {
+  if (meta.title_field && meta.title_field !== 'name') return false
+  return !['', 'hash', 'uuid'].includes((meta.autoname || '').toLowerCase())
 }
 
 function getWireOperator(operator = '') {

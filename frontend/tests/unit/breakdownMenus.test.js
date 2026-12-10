@@ -34,6 +34,8 @@ vi.mock('@/stores/users', () => ({
 vi.mock('@/components/Kanban/KanbanSettings.vue', () => ({
   default: { render: () => null },
 }))
+// Save as default for everyone asks in a dialog
+vi.mock('@/utils/dialogs', () => ({ createDialog: () => {} }))
 vi.mock('@/composables/genericKanbanView', () => ({
   useGenericKanbanActions: () => ({ setSettings: () => {} }),
 }))
@@ -103,9 +105,9 @@ describe('Breakdown in the generic list More menu', () => {
       permissions: { export: true },
       onBreakdown,
     })
-    const options = dropdowns.at(-1)
-    expect(labels(options)).toEqual(['Breakdown', 'Export'])
-    options[0].options[0].onClick()
+    const data = dropdowns.at(-1).find((group) => group.group === 'data')
+    expect(labels([data])).toEqual(['Breakdown', 'Export'])
+    data.options[0].onClick()
     expect(onBreakdown).toHaveBeenCalled()
   })
 
