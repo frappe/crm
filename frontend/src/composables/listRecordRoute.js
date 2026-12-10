@@ -69,11 +69,34 @@ function markRow(name) {
   const cell = document.querySelector(`[data-row-name="${CSS.escape(name)}"]`)
   const row = cell?.closest("[data-slot='list-row']") || cell
   if (!row) return
-  row.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  scrollIntoList(row)
   row.classList.add('return-mark')
   row.addEventListener(
     'animationend',
     () => row.classList.remove('return-mark'),
     { once: true },
   )
+}
+
+/**
+ * Brings a row hidden above or below its list into the middle of it. Only the
+ * list's own up-down scroll moves; scrollIntoView would also scroll the list
+ * sideways and the page boxes around it.
+ */
+function scrollIntoList(row) {
+  const scroller = getVerticalScroller(row)
+  const box = scroller.getBoundingClientRect()
+  const rect = row.getBoundingClientRect()
+  if (rect.top >= box.top && rect.bottom <= box.bottom) return
+  scroller.scrollTop += rect.top - box.top - (box.height - rect.height) / 2
+}
+
+function getVerticalScroller(element) {
+  for (let el = element.parentElement; el; el = el.parentElement) {
+    const { overflowY } = getComputedStyle(el)
+    if (/auto|scroll/.test(overflowY) && el.scrollHeight > el.clientHeight) {
+      return el
+    }
+  }
+  return document.scrollingElement
 }
