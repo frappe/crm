@@ -101,16 +101,6 @@ export function useCustomizePage({
     confirmDiscard(close, onKeep)
   }
 
-  /** Leaves edit mode, asking first when there are changes, then runs `then`. */
-  function leave(then) {
-    const closeThen = () => {
-      close()
-      then()
-    }
-    if (!isDirty.value) return closeThen()
-    confirmDiscard(closeThen)
-  }
-
   function save() {
     const changes = Object.fromEntries(
       LISTS.map((list) => [list, state[list].changes]),
@@ -242,7 +232,6 @@ export function useCustomizePage({
     open,
     requestOpen,
     cancel,
-    leave,
     save,
     reset,
   }
