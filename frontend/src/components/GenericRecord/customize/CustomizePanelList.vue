@@ -1,4 +1,4 @@
-<!-- The side panel's sections in Arrange page mode: each is one row the height of a section's header, never its body, so the list keeps its shape before, during and after a drag. A row is the grip (drag it to move, click it for the menu), the title on the section label's lane, "Starts collapsed" when set, and ⋯ on hover (Move up, Move down, Starts collapsed, Hide; a right-click opens it too). A section this record does not show has a dashed outline that says when it shows. "+ Add section" ends the list. -->
+<!-- The side panel's sections in Arrange page mode: each is one row the height of a section's header, never its body, so the list keeps its shape before, during and after a drag. A row is the grip (drag it to move, click it for the menu), the title on the section label's lane, then muted on the right a field section's count and "Starts collapsed" when set ("6 fields · Starts collapsed"), and ⋯ on hover (Move up, Move down, Starts collapsed, Edit fields… on a field section, Hide; a right-click opens it too). A section this record does not show has a dashed outline that says when it shows. "+ Add section" ends the list. -->
 <template>
   <div
     class="flex flex-col"
@@ -57,16 +57,17 @@
                 {{ item.label }}
               </span>
             </Tooltip>
-            <Badge
-              v-if="list.collapsed[item.name]"
-              :label="__('Starts collapsed')"
-              theme="gray"
-              variant="subtle"
-            />
+            <span
+              v-if="getNote(item.name)"
+              class="shrink-0 whitespace-nowrap text-base text-ink-gray-5"
+            >
+              {{ getNote(item.name) }}
+            </span>
             <ItemMenu
               :list="list"
               :item="item"
               direction="column"
+              :editFields="item.name in fieldCounts ? onEditFields : null"
               :open="menuFor === item.name"
               buttonClass="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
               @update:open="(open) => (menuFor = open ? item.name : null)"
@@ -91,15 +92,35 @@ import HiddenItemsMenu from '@/components/GenericRecord/customize/HiddenItemsMen
 import ItemMenu from '@/components/GenericRecord/customize/ItemMenu.vue'
 import { getGripTooltip } from '@/components/GenericRecord/customize/pageItems'
 import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
-import { Badge, Button, Tooltip } from 'frappe-ui'
+import { Button, Tooltip } from 'frappe-ui'
 import { ref } from 'vue'
 import Draggable from 'vuedraggable'
 
 const props = defineProps({
   /** The side panel sections, a LayoutList. */
   list: { type: Object, required: true },
+  /** A field section's field count by its name, as the Side Panel layout has them now. */
+  fieldCounts: { type: Object, default: () => ({}) },
 })
+
+const emit = defineEmits(['editFields'])
 
 const drag = useSortDrag((names) => props.list.move(names))
 const menuFor = ref(null)
+
+function onEditFields(name) {
+  emit('editFields', name)
+}
+
+// "6 fields · Starts collapsed"
+function getNote(name) {
+  const count = props.fieldCounts[name]
+  return [
+    count !== undefined &&
+      (count === 1 ? __('1 field') : __('{0} fields', [count])),
+    props.list.collapsed[name] && __('Starts collapsed'),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 </script>

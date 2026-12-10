@@ -47,7 +47,7 @@
         "
         @click="customize.reset"
       />
-      <Button :label="__('Cancel')" @click="customize.cancel" />
+      <Button :label="__('Cancel')" @click="customize.cancel()" />
       <Button
         variant="solid"
         :label="__('Save')"
@@ -335,10 +335,17 @@
         @peopleChanged="timeline.reload()"
       >
         <template #customizeActions>
-          <CustomizeQuickActions :list="customize.state.quickActions" />
+          <CustomizeQuickActions
+            :list="customize.state.quickActions"
+            :actions="allQuickActions"
+          />
         </template>
         <template #customize>
-          <CustomizePanelList :list="customize.state.panelSections" />
+          <CustomizePanelList
+            :list="customize.state.panelSections"
+            :fieldCounts="fieldCounts"
+            @editFields="editSectionFields"
+          />
         </template>
       </RecordPanel>
     </div>
@@ -377,6 +384,7 @@
     v-if="showSidePanelModal"
     v-model="showSidePanelModal"
     :doctype="doctype"
+    :openSection="editedSection"
     @reload="sections.reload()"
   />
   <PageScriptsDialog
@@ -401,6 +409,7 @@ import CustomizePanelList from '@/components/GenericRecord/customize/CustomizePa
 import CustomizeQuickActions from '@/components/GenericRecord/customize/CustomizeQuickActions.vue'
 import CustomizeTabBar from '@/components/GenericRecord/customize/CustomizeTabBar.vue'
 import {
+  getFieldCounts,
   getQuickActionItems,
   getSectionItems,
   getTabItems,
@@ -973,7 +982,7 @@ const canDelete = computed(
 const canDuplicate = computed(() =>
   Boolean(permissions.data?.permissions?.create),
 )
-const { isAdmin, isManager } = usersStore()
+const { users, isAdmin, isManager } = usersStore()
 const showDataFieldsModal = ref(false)
 const showSidePanelModal = ref(false)
 const showPageScripts = ref(false)
@@ -985,13 +994,13 @@ const PageScriptsDialog = defineAsyncComponent(
 const loadArrangeFlowBox = () =>
   import('@/components/GenericRecord/customize/ArrangeFlowBox.vue')
 const ArrangeFlowBox = defineAsyncComponent(loadArrangeFlowBox)
+// the section the side panel's fields editor opens on, from Arrange page
+const editedSection = ref(null)
+watch(showSidePanelModal, (isShown) => isShown || (editedSection.value = null))
 
-// whether Flow is on for the user is read as the mode opens, with the mode's own reads
-async function openArrangePage() {
-  const box = loadAskFlowAvailability().then(
-    () => canAskFlow.value && loadArrangeFlowBox(),
-  )
-  await Promise.all([customize.open(), box])
+function editSectionFields(name) {
+  editedSection.value = name
+  showSidePanelModal.value = true
 }
 
 // Ask Flow's link to Edit fields leaves Arrange page first
@@ -1011,7 +1020,7 @@ const customizeMenu = computed(() => {
       !isPhone.value && {
         label: __('Arrange page'),
         icon: 'lucide-panels-top-left',
-        onClick: openArrangePage,
+        onClick: customize.open,
       },
     isManager() && {
       label: __('Edit fields'),
@@ -1078,6 +1087,12 @@ const customize = useCustomizePage({
   doctype,
   document,
   label: getDoctypeNoun(doctype),
+  canOpen: () => isAdmin() && !isPhone.value,
+  isReady: () =>
+    state.value === 'loaded' &&
+    Boolean(sections.data) &&
+    areTabsReady.value &&
+    Boolean(users.data?.allUsers),
   getItems: () => {
     const schema = getPageSchema(doctype)
     return {
@@ -1098,7 +1113,19 @@ const customize = useCustomizePage({
     }
   },
 })
+
+// whether Flow is on for the user is read as the mode opens (from the menu or
+// a ?mode=arrange link), beside the mode's own reads
+watch(
+  () => customize.state.isLoading,
+  (isLoading) =>
+    isLoading &&
+    loadAskFlowAvailability().then(
+      () => canAskFlow.value && loadArrangeFlowBox(),
+    ),
+)
 const isCustomizing = computed(() => customize.state.isOpen)
+const fieldCounts = computed(() => getFieldCounts(allPanelSections.value))
 const customizeStatus = computed(() => {
   const count = customize.changeCount.value
   if (!count) return __('Everyone on this site sees this layout')

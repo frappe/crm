@@ -9,10 +9,11 @@ import {
 } from 'frappe-ui'
 import { computed, reactive } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
+import { useArrangeModeUrl } from './arrangeModeUrl'
 import { LayoutList } from './layoutList'
+import { getFootnote, getNotices } from './notices'
 
 const LISTS = ['tabs', 'panelSections', 'quickActions']
-import { getFootnote, getNotices } from './notices'
 
 const API = 'crm.api.scripts'
 
@@ -22,9 +23,19 @@ const API = 'crm.api.scripts'
  * keys, and saves them with save_script, the API an agent uses. The source
  * editor (acorn) loads only when edit mode opens. `getItems()` gives `{ tabs,
  * panelSections, quickActions }`, the page's items (customize/pageItems.js);
- * `label` names the page, such as "Deal".
+ * `label` names the page, such as "Deal". The mode is in the URL as
+ * `?mode=arrange` (arrangeModeUrl.js): `canOpen()` says whether this user
+ * may open it here, and `isReady()` whether the page has what `getItems`
+ * reads.
  */
-export function useCustomizePage({ doctype, document, getItems, label }) {
+export function useCustomizePage({
+  doctype,
+  document,
+  getItems,
+  label,
+  canOpen = () => true,
+  isReady = () => true,
+}) {
   const state = reactive({
     isOpen: false,
     isLoading: false,
@@ -87,9 +98,9 @@ export function useCustomizePage({ doctype, document, getItems, label }) {
     })
   }
 
-  function cancel() {
+  function cancel(onKeep) {
     if (!isDirty.value) return close()
-    confirmDiscard(close)
+    confirmDiscard(close, onKeep)
   }
 
   /** Leaves edit mode, asking first when there are changes, then runs `then`. */
@@ -225,6 +236,13 @@ export function useCustomizePage({ doctype, document, getItems, label }) {
     })
   }
 
+  useArrangeModeUrl({
+    isOpen: () => state.isOpen,
+    canOpen,
+    isReady,
+    open,
+    leave: cancel,
+  })
   useEventListener(window, 'beforeunload', (event) => {
     if (state.isOpen && isDirty.value) event.preventDefault()
   })

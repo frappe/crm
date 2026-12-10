@@ -1,4 +1,4 @@
-<!-- The ⋯ menu of one item in Arrange page mode: move it a place (left and right in a row, up and down in the side panel), make a section start collapsed, or hide it. The trigger slot replaces the ⋯ button; the parent opens the menu with v-model:open, as on a right-click. -->
+<!-- The ⋯ menu of one item in Arrange page mode: move it a place (left and right in a row, up and down in the side panel), make a section start collapsed, open a field section's fields (`editFields`), or hide it. The trigger slot replaces the ⋯ button; the parent opens the menu with v-model:open, as on a right-click. -->
 <template>
   <Dropdown v-model:open="open" :options="options" :align="align">
     <template #default="{ setOpen }">
@@ -29,6 +29,8 @@ const props = defineProps({
   /** 'row' moves left and right, 'column' up and down. */
   direction: { type: String, default: 'row' },
   align: { type: String, default: 'end' },
+  /** Opens the item's fields editor; a field section's menu has "Edit fields…" when given. */
+  editFields: { type: Function, default: null },
   /** The default ⋯ button's class while its menu is closed. */
   buttonClass: { type: String, default: '' },
 })
@@ -69,6 +71,11 @@ const options = computed(() => {
           switchValue: list.collapsed[item.name],
           disabled: !canChange,
           onClick: (value) => list.setCollapsed(item.name, value),
+        },
+        props.editFields && {
+          label: __('Edit fields…'),
+          icon: 'lucide-list',
+          onClick: () => props.editFields(item.name),
         },
         {
           label: __('Hide'),

@@ -1,4 +1,4 @@
-<!-- The Arrange page's "+ Add tab" and "+ Add section" buttons, or the quick actions' +: a menu of the hidden items, each one line with "Hidden" or "Off by default" on its right; picking one shows it again in its place. -->
+<!-- The Arrange page's "+ Add tab" and "+ Add section" buttons: a menu of the hidden items, each one line with "Hidden" or "Off by default" on its right; picking one shows it again in its place. -->
 <template>
   <Dropdown :options="options" :align="align">
     <template #default="{ open }">
@@ -8,7 +8,6 @@
           iconLeft="lucide-plus"
           :disabled="!items.length"
           :tooltip="items.length ? '' : emptyTooltip"
-          :aria-label="ariaLabel || label"
         >
           {{ label }}
           <template v-if="items.length" #suffix>
@@ -35,8 +34,6 @@ const props = defineProps({
   /** The button's label, such as "Add tab". */
   label: { type: String, default: '' },
   emptyTooltip: { type: String, default: '' },
-  /** For a button without a label, such as the quick actions' +. */
-  ariaLabel: { type: String, default: '' },
   align: { type: String, default: 'end' },
 })
 

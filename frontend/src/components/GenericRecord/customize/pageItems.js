@@ -1,10 +1,11 @@
+import { reorderSubset } from './layoutList'
+
 /**
  * The Arrange page's items, `{ name, label, icon, isShown, reason, canHide }`
  * and more per list, from the record page's full tab, side panel and quick
  * action lists (those it does not show too). `reason` says when an item that
  * shows only sometimes shows; `name` is the one a page script uses.
  */
-
 // built-in tabs that show only sometimes, and when (getRecordTabs)
 const TAB_REASONS = {
   emails: () => __('Shows when the record takes email'),
@@ -103,4 +104,43 @@ export function getGripTooltip(list) {
   return list.isOrderCode
     ? __('Click for options')
     : __('Drag to move, click for options')
+}
+
+/**
+ * The quick actions the page shows with the list's order and hiding as they
+ * are now: the row behind the Arrange page's quick-action editor. `actions`
+ * are the page's, those it does not show too; one the list does not hold,
+ * as New task, keeps its place.
+ */
+export function getShownActions(actions, list) {
+  const names = Object.fromEntries(
+    list.order.map((name) => [list.items[name].key, name]),
+  )
+  const shown = actions.filter((action) => {
+    const name = names[action.key]
+    if (!name) return action.isShown !== false
+    return !list.hidden.includes(name) && !list.isConditional(name)
+  })
+  const keys = shown.map((action) => action.key)
+  const listed = list.order
+    .map((name) => list.items[name].key)
+    .filter((key) => keys.includes(key))
+  return reorderSubset(keys, listed).map((key) =>
+    shown.find((action) => action.key === key),
+  )
+}
+
+/** A field section's field count by its name, from the side panel's sections. */
+export function getFieldCounts(sections) {
+  return Object.fromEntries(
+    sections
+      .filter((section) => section.columns)
+      .map((section) => [
+        section.name,
+        section.columns.reduce(
+          (count, column) => count + (column.fields?.length || 0),
+          0,
+        ),
+      ]),
+  )
 }
