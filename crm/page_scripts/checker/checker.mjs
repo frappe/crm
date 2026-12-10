@@ -6000,16 +6000,28 @@ var PageSchema = class {
 var files = /* #__PURE__ */ Object.assign({
 	"./contact/views.json": { tabs: { "deals": { "when": "saved record" } } },
 	"./crm_call_log/views.json": { record: "dialog" },
-	"./crm_deal/views.json": { tabs: {
-		"events": { "when": "saved record" },
-		"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" },
-		"quotations": { "when": "saved record, user may read Quotations" }
-	} },
-	"./crm_lead/views.json": { tabs: {
-		"events": { "when": "saved record" },
-		"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" }
-	} },
-	"./crm_organization/views.json": { tabs: { "deals": {} } },
+	"./crm_deal/views.json": {
+		tabs: {
+			"events": { "when": "saved record" },
+			"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" },
+			"quotations": { "when": "saved record, user may read Quotations" }
+		},
+		panelSections: {
+			"next_step": { "when": "saved record, has a next step or on a phone" },
+			"contacts_section": { "when": "saved record" }
+		}
+	},
+	"./crm_lead/views.json": {
+		tabs: {
+			"events": { "when": "saved record" },
+			"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" }
+		},
+		panelSections: { "next_step": { "when": "saved record, has a next step or on a phone" } }
+	},
+	"./crm_organization/views.json": {
+		tabs: { "deals": {} },
+		panelSections: { "contacts": {} }
+	},
 	"./crm_task/views.json": { record: "dialog" },
 	"./fcrm_note/views.json": {
 		record: "dialog",

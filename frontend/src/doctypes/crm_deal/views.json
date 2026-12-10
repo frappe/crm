@@ -7,5 +7,11 @@
     "quotations": {
       "when": "saved record, user may read Quotations"
     }
+  },
+  "panelSections": {
+    "next_step": {
+      "when": "saved record, has a next step or on a phone"
+    },
+    "contacts_section": { "when": "saved record" }
   }
 }

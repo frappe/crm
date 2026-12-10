@@ -20,8 +20,9 @@ PAGES = ("CRM Deal", "CRM Lead", "CRM Organization")
 JSON_BODY = ("keys", "properties", "handlers", "page")
 # measured on the test site: Deal 3,574 (the generic page, with its products table, the tabs its
 # record.js adds, the quick actions Lead and Deal add and the labels of the Side Panel sections
-# whose names do not say them); Lead and Organization are smaller
-JSON_LIMIT = 3600
+# whose names do not say them); Lead and Organization are smaller. The `when` of the side panel
+# sections (SLA and the record.js ones) adds 120 on Deal (3,538 to 3,658 on a bench site), 86 on Lead
+JSON_LIMIT = 3720
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
@@ -38,6 +39,10 @@ APP_TABS_SCRIPT = """export default {
   tabs: { whatsapp: { hidden: true }, events: { label: 'Meetings', icon: 'lucide-calendar-days' } },
   order: { tabs: ['events'] },
   onOpen(page) { page.tabs.activate('events') },
+}"""
+APP_SECTIONS_SCRIPT = """export default {
+  panelSections: { next_step: { hidden: true }, sla: { hidden: true } },
+  order: { panelSections: ['connections', 'next_step'] },
 }"""
 # measured on the test site: Deal List 5,132, Lead Kanban 3,287
 LIST_LIMIT = 6000
@@ -160,6 +165,20 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertEqual(organization["builtin"][-1], "deals")
 		self.assertNotIn("deals", organization["when"])
 		self.assertNotIn("whatsapp", organization["builtin"])
+
+	def test_lists_the_panel_sections_crm_files_add_with_when_they_show(self):
+		lead = scripts.get_script_context("CRM Lead", "Form")["keys"]["panelSections"]
+		self.assertEqual(lead["builtin"][:2], ["sla", "connections"])
+		self.assertEqual(lead["builtin"][-1], "next_step")
+		self.assertEqual(lead["when"]["sla"], "has an SLA")
+		self.assertIn("next step", lead["when"]["next_step"])
+		deal = scripts.get_script_context("CRM Deal", "Form")["keys"]["panelSections"]
+		# the record.js section takes the place of the layout's, so it is listed once
+		self.assertEqual(deal["builtin"].count("contacts_section"), 1)
+		self.assertEqual(deal["when"]["contacts_section"], "saved record")
+		organization = scripts.get_script_context("CRM Organization", "Form")["keys"]["panelSections"]
+		self.assertEqual(organization["builtin"][-1], "contacts")
+		self.assertNotIn("next_step", organization["builtin"])
 
 	def test_only_tables_the_page_draws(self):
 		tables = scripts.get_script_context("CRM Deal", "Form")["keys"]["fields"]["tables"]
@@ -406,6 +425,27 @@ class TestCheckAndSave(IntegrationTestCase):
 			[("unknown_item", "tabs.whatsapp"), ("unknown_item", "tabs.events")],
 		)
 		self.assertIn("deals", problems[0]["known"])
+
+	def test_a_script_hides_and_orders_the_panel_sections_crm_files_add(self):
+		for doctype in ("CRM Lead", "CRM Deal"):
+			result = scripts.check_script(doctype, "Form", APP_SECTIONS_SCRIPT)
+			self.assertEqual(result["problems"], [], doctype)
+			self.assertEqual(
+				result["summary"],
+				"Hides side panel sections 'next_step', 'sla'. Moves panelSections 'connections', 'next_step' first.",
+			)
+		# the patch merges over the record.js section, so any property takes effect
+		opened = "export default { panelSections: { contacts_section: { opened: false, label: 'People' } } }"
+		self.assertEqual(scripts.check_script("CRM Deal", "Form", opened)["problems"], [])
+		# a layout section on a page whose record.js does not replace it takes hidden only
+		problems = scripts.check_script("CRM Lead", "Form", opened.replace("contacts", "person"))["problems"]
+		self.assertEqual([p["code"] for p in problems], ["not_patchable", "not_patchable"])
+
+	def test_another_doctype_has_no_such_panel_sections(self):
+		problems = scripts.check_script("CRM Organization", "Form", APP_SECTIONS_SCRIPT)["problems"]
+		self.assertEqual(
+			[(p["code"], p["path"]) for p in problems], [("unknown_item", "panelSections.next_step")]
+		)
 
 	def test_save_refuses_errors(self):
 		clear_rows()

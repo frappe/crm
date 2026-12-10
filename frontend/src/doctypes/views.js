@@ -3,7 +3,9 @@
 // `"views"` lists the list page's view types and `"default_view"` the one it
 // opens on until the user sets a default of their own; `"tabs"` names the tabs
 // its record.js adds to the record page, each with `when` it shows, which a
-// page script may hide, relabel, re-icon and order as it does a built-in tab.
+// page script may hide, relabel, re-icon and order as it does a built-in tab;
+// `"panelSections"` names the side panel sections it adds, each with `when`
+// it shows, for get_script_context.
 // The page script checker bundles these files too (pageScripts/checker).
 const files = import.meta.glob('./*/views.json', {
   eager: true,
