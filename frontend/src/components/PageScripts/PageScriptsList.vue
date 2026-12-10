@@ -12,12 +12,9 @@
       {{ __('Site scripts') }}
     </div>
     <div v-if="loading" class="-mx-3 flex flex-col">
-      <div v-for="i in 3" :key="i" class="flex h-15 items-center gap-3 px-3">
+      <div v-for="i in 3" :key="i" class="flex h-10 items-center gap-3 px-3">
         <Skeleton class="size-4 rounded" />
-        <div class="flex flex-1 flex-col gap-2">
-          <Skeleton class="h-3.5 w-40 rounded" />
-          <Skeleton class="h-3.5 w-64 rounded" />
-        </div>
+        <Skeleton class="h-3.5 w-48 rounded" />
       </div>
     </div>
     <EmptyState
@@ -44,7 +41,7 @@
     >
       <template #item="{ element: row }">
         <div
-          class="group flex h-15 cursor-pointer items-center gap-3 rounded-lg px-3 hover:bg-surface-gray-1"
+          class="group flex h-10 cursor-pointer items-center gap-3 rounded-lg px-3 hover:bg-surface-gray-1"
           @click="emit('open', row)"
         >
           <span
@@ -52,30 +49,28 @@
             :aria-label="__('Drag to reorder')"
             @click.stop
           />
-          <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <div class="flex min-w-0 items-center gap-2">
+          <div class="flex min-w-0 flex-1 items-center gap-2">
+            <Tooltip :text="row.summary" :disabled="!row.summary">
               <span
-                class="truncate text-p-base-medium"
-                :class="row.enabled ? 'text-ink-gray-9' : 'text-ink-gray-5'"
+                class="truncate text-p-base"
+                :class="row.enabled ? 'text-ink-gray-8' : 'text-ink-gray-5'"
               >
                 {{ row.name }}
               </span>
+            </Tooltip>
+            <Tooltip
+              v-for="badge in getBadges(row)"
+              :key="badge.label"
+              :text="badge.tooltip"
+              :disabled="!badge.tooltip"
+            >
               <Badge
-                v-for="badge in getBadges(row)"
-                :key="badge.label"
                 :label="badge.label"
                 :theme="badge.theme"
                 variant="subtle"
+                class="shrink-0"
               />
-            </div>
-            <span
-              class="truncate text-p-base"
-              :class="
-                loadErrors[row.name] ? 'text-ink-red-6' : 'text-ink-gray-5'
-              "
-            >
-              {{ getSubtitle(row) }}
-            </span>
+            </Tooltip>
           </div>
           <Switch
             :modelValue="row.enabled"
@@ -98,16 +93,14 @@
       <div class="mt-3 mb-1 text-p-base-medium text-ink-gray-5">
         {{ __('Built into CRM') }}
       </div>
-      <div class="-mx-3 flex h-15 items-center gap-3 px-3">
+      <div class="-mx-3 flex h-10 items-center gap-3 px-3">
         <span class="lucide-lock size-4 shrink-0 text-ink-gray-4" />
-        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="truncate text-p-base-medium text-ink-gray-7">
+        <Tooltip :text="__('Runs first, so every site script wins over it.')">
+          <span class="truncate text-p-base text-ink-gray-6">
             {{ __("CRM's own {0} page", [noun]) }}
           </span>
-          <span class="truncate text-p-base text-ink-gray-5">
-            {{ __('Runs first, so every site script wins over it.') }}
-          </span>
-        </div>
+        </Tooltip>
+        <span class="flex-1" />
         <Button
           variant="ghost"
           :label="__('View')"
@@ -144,7 +137,7 @@
 
 <script setup>
 import EmptyState from '@/components/ListViews/EmptyState.vue'
-import { Badge, Button, Dropdown, Skeleton, Switch } from 'frappe-ui'
+import { Badge, Button, Dropdown, Skeleton, Switch, Tooltip } from 'frappe-ui'
 import Draggable from 'vuedraggable'
 
 const props = defineProps({
@@ -178,19 +171,18 @@ function onDragEnd({ oldIndex, newIndex }) {
 
 function getBadges(row) {
   const badges = []
-  if (props.loadErrors[row.name])
-    badges.push({ label: __('Failed to load'), theme: 'red' })
+  const error = props.loadErrors[row.name]
+  if (error)
+    badges.push({
+      label: __('Failed to load'),
+      theme: 'red',
+      tooltip: __('{0}. The page skips this script.', [error]),
+    })
   if (row.is_standard) badges.push({ label: __('Standard'), theme: 'gray' })
   if (row.format === 'old')
     badges.push({ label: __('Old format'), theme: 'amber' })
   if (!row.enabled) badges.push({ label: __('Off'), theme: 'gray' })
   return badges
-}
-
-function getSubtitle(row) {
-  const error = props.loadErrors[row.name]
-  if (error) return __('{0}. The page skips this script.', [error])
-  return row.summary || __('Does nothing yet.')
 }
 
 function getMenu(row) {
