@@ -16,45 +16,61 @@
     <div
       v-for="item in calls"
       :key="item.call.id"
-      class="overflow-hidden rounded-4 border border-outline-gray-2"
+      :class="
+        item.summary.pageScript
+          ? 'flex flex-col gap-3'
+          : 'overflow-hidden rounded-4 border border-outline-gray-2'
+      "
     >
-      <div
-        class="flex items-center justify-between gap-3 px-3 py-2.5 text-base"
-      >
-        <span class="min-w-0 truncate font-medium text-ink-gray-9">
-          {{ item.summary.title }}
-        </span>
-        <span class="shrink-0 text-sm" :class="stateOf(item.call).class">
-          {{ stateOf(item.call).label }}
-        </span>
-      </div>
-
-      <p
-        v-if="item.summary.code"
-        class="border-t border-outline-gray-1 px-3 py-2 text-sm text-ink-gray-7"
-      >
-        {{ item.summary.description || __('Flow wants to run code.') }}
-      </p>
-      <table v-else class="w-full border-collapse text-sm">
-        <tr
-          v-for="(row, index) in item.summary.rows"
-          :key="index"
-          class="border-t border-outline-gray-1"
+      <!-- a page script shows its change as a diff; the diff box is its only box -->
+      <PageScriptApproval
+        v-if="item.summary.pageScript"
+        :save="item.summary.pageScript"
+        :state="stateOf(item.call)"
+        :maxLines="calls.length > 1 ? 5 : 8"
+      />
+      <template v-else>
+        <div
+          class="flex items-center justify-between gap-3 px-3 py-2.5 text-base"
         >
-          <td class="w-1/3 px-3 py-1.5 align-top text-ink-gray-5">
-            {{ row.label }}
-          </td>
-          <td
-            class="whitespace-pre-wrap break-words px-3 py-1.5 align-top text-ink-gray-8"
+          <span class="min-w-0 truncate font-medium text-ink-gray-9">
+            {{ item.summary.title }}
+          </span>
+          <span class="shrink-0 text-sm" :class="stateOf(item.call).class">
+            {{ stateOf(item.call).label }}
+          </span>
+        </div>
+
+        <p
+          v-if="item.summary.code"
+          class="border-t border-outline-gray-1 px-3 py-2 text-sm text-ink-gray-7"
+        >
+          {{ item.summary.description || __('Flow wants to run code.') }}
+        </p>
+        <table v-else class="w-full border-collapse text-sm">
+          <tr
+            v-for="(row, index) in item.summary.rows"
+            :key="index"
+            class="border-t border-outline-gray-1"
           >
-            <span class="line-clamp-4">{{ row.value }}</span>
-          </td>
-        </tr>
-      </table>
+            <td class="w-1/3 px-3 py-1.5 align-top text-ink-gray-5">
+              {{ row.label }}
+            </td>
+            <td
+              class="whitespace-pre-wrap break-words px-3 py-1.5 align-top text-ink-gray-8"
+            >
+              <span class="line-clamp-4">{{ row.value }}</span>
+            </td>
+          </tr>
+        </table>
+      </template>
 
       <div
         v-if="!hasCode && !(item.call.id in approval.answers)"
-        class="flex items-center gap-1.5 border-t border-outline-gray-1 px-3 py-2"
+        class="flex items-center gap-1.5"
+        :class="{
+          'border-t border-outline-gray-1 px-3 py-2': !item.summary.pageScript,
+        }"
       >
         <Button
           variant="solid"
@@ -93,6 +109,7 @@
 <script setup>
 import { Button, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
+import PageScriptApproval from '@/components/PageScripts/PageScriptApproval.vue'
 import { summarizeCall } from './approvalSummary'
 
 const props = defineProps({

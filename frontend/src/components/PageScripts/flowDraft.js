@@ -106,8 +106,9 @@ function parseResult(result) {
 
 /** A line diff of two scripts, numbered as the new one has them. */
 export function getLineDiff(before, after) {
-  const old = before.split('\n')
-  const next = after.split('\n')
+  // an empty script has no lines, not one blank one
+  const old = before ? before.split('\n') : []
+  const next = after ? after.split('\n') : []
   // lengths of the longest common tail from each pair of lines
   const common = Array.from({ length: old.length + 1 }, () =>
     new Array(next.length + 1).fill(0),

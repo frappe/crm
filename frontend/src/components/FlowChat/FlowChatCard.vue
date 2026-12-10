@@ -112,6 +112,7 @@
       <FlowAnswer v-if="askFlow.answer" :text="askFlow.answer" class="pt-4" />
       <AnswerActions
         v-if="askFlow.status === 'answered' && askFlow.answer"
+        :reload="showsSavedPageScript"
         @send="(reply) => ask(reply, { followUp: true })"
       />
 
@@ -174,6 +175,7 @@
 <script setup>
 import { Button, toast } from 'frappe-ui'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import LucideChevronDown from '~icons/lucide/chevron-down'
 import LucideChevronUp from '~icons/lucide/chevron-up'
 import LucideCornerDownRight from '~icons/lucide/corner-down-right'
@@ -199,6 +201,7 @@ import {
   hideAskFlow,
   newChat,
   openInFlow,
+  recordContext,
   retry,
   stop,
 } from './askFlow'
@@ -233,6 +236,14 @@ watch(
   (approval) => {
     if (!approval) changeFor.value = null
   },
+)
+
+// a page script Flow saved shows after a reload, so the record page it is for offers one
+const route = useRoute()
+const showsSavedPageScript = computed(
+  () =>
+    Boolean(askFlow.savedPageScript) &&
+    recordContext(route)?.doctype === askFlow.savedPageScript,
 )
 
 const earlierLabel = computed(() => {
