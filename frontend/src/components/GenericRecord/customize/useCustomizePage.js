@@ -26,7 +26,8 @@ const API = 'crm.api.scripts'
  * `label` names the page, such as "Deal". The mode is in the URL as
  * `?mode=arrange` (arrangeModeUrl.js): `canOpen()` says whether this user
  * may open it here, and `isReady()` whether the page has what `getItems`
- * reads.
+ * reads. `requestOpen()`, the menu's, opens it once `isReady()`; `open()`
+ * opens it at once.
  */
 export function useCustomizePage({
   doctype,
@@ -236,7 +237,7 @@ export function useCustomizePage({
     })
   }
 
-  useArrangeModeUrl({
+  const { requestOpen } = useArrangeModeUrl({
     isOpen: () => state.isOpen,
     canOpen,
     isReady,
@@ -263,6 +264,7 @@ export function useCustomizePage({
     notices,
     footnote,
     open,
+    requestOpen,
     cancel,
     leave,
     save,

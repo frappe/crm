@@ -22,6 +22,7 @@ describe('useArrangeModeUrl', () => {
   // a record page with the mode's state; `open` opens it as useCustomizePage does
   async function mount(url, { canOpen = true, isReady = true } = {}) {
     const page = reactive({ isOpen: false, isReady, kept: 0 })
+    let modeUrl
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/:path(.*)*', component: { render: () => null } }],
@@ -30,7 +31,7 @@ describe('useArrangeModeUrl', () => {
     const replace = vi.spyOn(router, 'replace')
     const Page = defineComponent({
       setup() {
-        useArrangeModeUrl({
+        modeUrl = useArrangeModeUrl({
           isOpen: () => page.isOpen,
           canOpen: () => canOpen,
           isReady: () => page.isReady,
@@ -47,7 +48,7 @@ describe('useArrangeModeUrl', () => {
     app.use(router)
     app.mount(document.createElement('div'))
     await flush()
-    return { page, router, replace }
+    return { page, router, replace, modeUrl }
   }
 
   async function flush() {
@@ -94,5 +95,20 @@ describe('useArrangeModeUrl', () => {
     await flush()
     expect(page.kept).toBe(1)
     expect(router.currentRoute.value.query.mode).toBe('arrange')
+  })
+
+  // the menu's way in: Arrange page opens only once what it lists is known, as
+  // the Connections card is dashed or not by this record's connections
+  it('opens from requestOpen only once the page is ready', async () => {
+    const { page, router, modeUrl } = await mount('/deals/D-1', {
+      isReady: false,
+    })
+    modeUrl.requestOpen()
+    await flush()
+    expect(router.currentRoute.value.query.mode).toBe('arrange')
+    expect(page.isOpen).toBe(false)
+    page.isReady = true
+    await flush()
+    expect(page.isOpen).toBe(true)
   })
 })

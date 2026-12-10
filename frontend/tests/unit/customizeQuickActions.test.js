@@ -45,23 +45,53 @@ async function click(element) {
 
 const isListOpen = () => document.body.textContent.includes('Quick actions')
 
+const getEdit = (root) =>
+  root.querySelector('[data-quick-actions-card] > button')
+
+async function flush() {
+  for (let i = 0; i < 4; i++) await nextTick()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+}
+
 describe('Arrange page quick actions card', () => {
-  it('opens the Quick actions list from a click anywhere on the card', async () => {
+  // a real browser sends a click anywhere on the card to Edit's ::after
+  it("stretches Edit's click area over the card", () => {
     const { root, unmount } = mount()
-    expect(isListOpen()).toBe(false)
-    await click(root.querySelector('[data-row]'))
-    expect(isListOpen()).toBe(true)
+    const card = root.querySelector('[data-quick-actions-card]')
+    expect(card.classList).toContain('relative')
+    expect(getEdit(root).className).toMatch(/after:absolute after:inset-0/)
     unmount()
   })
 
-  it('has one control, Edit, so nothing nests in a button', async () => {
+  it('has one control, Edit, the trigger, so nothing nests in a button', async () => {
     const { root, unmount } = mount()
     const card = root.querySelector('[data-quick-actions-card]')
     expect(card.tagName).toBe('DIV')
     const buttons = [...card.querySelectorAll('button')]
     expect(buttons.map((button) => button.textContent.trim())).toEqual(['Edit'])
+    expect(buttons[0].getAttribute('aria-haspopup')).toBe('dialog')
     await click(buttons[0])
     expect(isListOpen()).toBe(true)
+    unmount()
+  })
+
+  // the first row's grip took focus and opened its tooltip, so Esc took two presses
+  it('focuses the list, with no tooltip, and one Esc closes it back to Edit', async () => {
+    const { root, unmount } = mount()
+    const edit = getEdit(root)
+    edit.focus()
+    await click(edit)
+    await flush()
+    expect(document.activeElement.getAttribute('aria-label')).toBe(
+      'Quick actions',
+    )
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    await flush()
+    expect(isListOpen()).toBe(false)
+    expect(document.activeElement).toBe(edit)
     unmount()
   })
 })
