@@ -20,7 +20,8 @@
         />
       </div>
       <div v-else class="flex h-full min-h-0 flex-col overflow-hidden">
-        <!-- while the page is customized, the `customizeActions` slot takes the quick actions' place -->
+        <!-- while the page is customized, the `customizeActions` slot takes the quick actions' place
+             and the image does not change -->
         <div class="border-b">
           <RecordSummary
             :meta="meta"
@@ -28,6 +29,7 @@
             :title="title"
             :subtitle="subtitle"
             :isReadOnly="isReadOnly"
+            :isImageLocked="isCustomizing"
             :actions="actions"
             :getScriptProps="getScriptProps"
             @setImage="(url) => emit('setImage', url)"

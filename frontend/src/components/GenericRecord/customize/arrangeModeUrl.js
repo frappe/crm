@@ -4,6 +4,18 @@ import { useRoute, useRouter } from 'vue-router'
 /** The query value that opens a record page in Arrange page mode: `?mode=arrange`. */
 export const ARRANGE_MODE = 'arrange'
 
+/**
+ * A page URL as the app keys its view: `fullPath` without the hash and
+ * without `mode=arrange`, so opening or leaving Arrange page keeps the
+ * record page mounted, with its state, as useArrangeModeUrl expects.
+ */
+export function getViewPath(fullPath) {
+  const url = new URL(fullPath, 'http://page')
+  if (url.searchParams.get('mode') === ARRANGE_MODE)
+    url.searchParams.delete('mode')
+  return url.pathname + url.search
+}
+
 /** `query` with `mode=arrange` added or taken out; every other param stays. */
 export function getModeQuery(query, isOn) {
   const { mode, ...rest } = query

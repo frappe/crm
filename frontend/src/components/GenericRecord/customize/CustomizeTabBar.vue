@@ -1,10 +1,6 @@
 <!-- The tab bar in Arrange page mode, one line as the page's own: each tab is an outlined card with its label and ⋮ (muted until the card is hovered). Drag the chip to move the tab (a grab cursor says so, unless a script sets the order); ⋮ or a right-click opens its menu (Move left, Move right, Hide); a click on the label does nothing, since the mode shows no tab's content. A tab this record does not show is a dashed card with no fill and says when it shows. "+ Add tab" sits outside the part that scrolls. -->
 <template>
-  <div
-    class="flex shrink-0 items-center gap-1 border-b pr-5"
-    :class="list.isLocked && '[&_[data-no-drag]]:opacity-40'"
-    :inert="list.isLocked || undefined"
-  >
+  <div class="flex shrink-0 items-center gap-1 border-b pr-5">
     <div class="relative min-w-0 flex-1">
       <!-- each chip is its item's root: Draggable marks the root it drags -->
       <Draggable
@@ -22,14 +18,12 @@
         <template #item="{ element: tab }">
           <div
             data-drag-handle
-            class="customize-card group flex h-7.5 shrink-0 select-none items-center gap-0.5 rounded-4 border pl-2 pr-0.5 text-base transition-colors duration-500"
+            class="customize-card group flex h-7.5 shrink-0 select-none items-center gap-0.5 rounded-4 border pl-2 pr-0.5 text-base"
             :class="[
               list.isConditional(tab.name)
                 ? 'border-dashed border-outline-gray-3 text-ink-gray-5'
                 : 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:border-outline-gray-3',
               !list.isOrderCode && 'cursor-grab',
-              // a tab Flow just changed lights up on its own shape
-              list.lit.includes(tab.name) && '!bg-surface-blue-2',
             ]"
             :data-tab="tab.name"
             @contextmenu.prevent="menuFor = tab.name"

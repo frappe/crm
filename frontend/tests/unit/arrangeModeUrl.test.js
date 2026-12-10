@@ -3,8 +3,23 @@ import { createApp, defineComponent, nextTick, reactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   getModeQuery,
+  getViewPath,
   useArrangeModeUrl,
 } from '@/components/GenericRecord/customize/arrangeModeUrl'
+
+describe('getViewPath', () => {
+  it('keys a record page the same with and without Arrange page', () => {
+    expect(getViewPath('/deals/D-1?mode=arrange')).toBe('/deals/D-1')
+    expect(getViewPath('/deals/D-1?from=list&mode=arrange#notes')).toBe(
+      getViewPath('/deals/D-1?from=list'),
+    )
+  })
+
+  it('keeps every other param, and another mode', () => {
+    expect(getViewPath('/deals/D-1?from=list')).toBe('/deals/D-1?from=list')
+    expect(getViewPath('/calendar?mode=week')).toBe('/calendar?mode=week')
+  })
+})
 
 describe('getModeQuery', () => {
   it('adds and takes out mode=arrange and keeps the other params', () => {

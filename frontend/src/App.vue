@@ -23,6 +23,7 @@ import { sessionStore } from '@/stores/session'
 import { FrappeUIProvider, setConfig, useColorScheme } from 'frappe-ui'
 import { layoutFor } from '@/components/Layouts/layouts'
 import { usePageRoute } from '@/composables/pageRoute'
+import { getViewPath } from '@/components/GenericRecord/customize/arrangeModeUrl'
 import { computed, provide } from 'vue'
 
 const session = sessionStore()
@@ -44,6 +45,6 @@ setConfig('translatedMessages', window.translated_messages || {})
 function getViewKey(route) {
   const { viewKey } = route.meta
   if (typeof viewKey === 'function') return viewKey(route)
-  return viewKey || route.fullPath.split('#')[0]
+  return viewKey || getViewPath(route.fullPath)
 }
 </script>

@@ -42,8 +42,6 @@ export function useCustomizePage({
     isLoading: false,
     isSaving: false,
     isCode: false,
-    // while Flow works on the layout: no hand change, no Save
-    isLocked: false,
     hasSiteLayout: false,
     hasOldScript: false,
     script: null,
@@ -94,7 +92,6 @@ export function useCustomizePage({
   function close() {
     Object.assign(state, {
       isOpen: false,
-      isLocked: false,
       ...Object.fromEntries(LISTS.map((list) => [list, null])),
     })
   }
@@ -104,32 +101,10 @@ export function useCustomizePage({
     confirmDiscard(close, onKeep)
   }
 
-  /** Leaves edit mode, asking first when there are changes, then runs `then`. */
-  function leave(then) {
-    const closeThen = () => {
-      close()
-      then()
-    }
-    if (!isDirty.value) return closeThen()
-    confirmDiscard(closeThen)
-  }
-
-  function setLocked(isLocked) {
-    state.isLocked = isLocked
-    for (const list of LISTS) if (state[list]) state[list].isLocked = isLocked
-  }
-
-  /** The script as Save would write it now: the site's script with the changes. */
-  function getScript(editor) {
-    return editor.patchLayout(state.script?.script ?? null, getChanges())
-  }
-
-  function getChanges() {
-    return Object.fromEntries(LISTS.map((list) => [list, state[list].changes]))
-  }
-
   function save() {
-    const changes = getChanges()
+    const changes = Object.fromEntries(
+      LISTS.map((list) => [list, state[list].changes]),
+    )
     return write((source, editor) => editor.patchLayout(source, changes))
   }
 
@@ -177,15 +152,6 @@ export function useCustomizePage({
         onClick: () => undo(name, previous ?? editor.resetLayout(next)),
       },
     })
-  }
-
-  /**
-   * Ends edit mode after a save made elsewhere, as when Flow saved the
-   * script once the user approved: the page shows it, with Undo.
-   */
-  async function takeSave(name, script) {
-    const editor = await loadSourceEditor()
-    await finishSave(name, script, state.script?.script ?? null, editor)
   }
 
   // saves the source from before the save back, to the row the save wrote
@@ -266,12 +232,8 @@ export function useCustomizePage({
     open,
     requestOpen,
     cancel,
-    leave,
     save,
     reset,
-    setLocked,
-    getScript,
-    takeSave,
   }
 }
 

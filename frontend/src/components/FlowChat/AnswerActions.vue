@@ -1,8 +1,6 @@
 <template>
   <div class="flex flex-col items-start gap-3 pt-3">
     <div class="-ms-1.5 flex items-center gap-0.5">
-      <!-- a screen's own actions on the answer, such as Undo, lead the row -->
-      <slot />
       <Button
         v-if="reload"
         class="me-1.5 ms-1.5"

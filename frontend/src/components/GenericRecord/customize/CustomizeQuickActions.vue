@@ -2,13 +2,7 @@
 <template>
   <div
     data-quick-actions-card
-    class="relative -mb-1 -ml-1 -mr-2 -mt-1 flex min-w-0 cursor-pointer items-center gap-1 rounded-5 border border-outline-gray-2 bg-surface-base p-[3px] transition-colors duration-500 hover:border-outline-gray-3"
-    :class="[
-      list.isLocked && 'opacity-60',
-      // an action Flow just changed lights the card
-      hasLit && '!bg-surface-blue-2',
-    ]"
-    :inert="list.isLocked || undefined"
+    class="relative -mb-1 -ml-1 -mr-2 -mt-1 flex min-w-0 cursor-pointer items-center gap-1 rounded-5 border border-outline-gray-2 bg-surface-base p-[3px] hover:border-outline-gray-3"
   >
     <!-- fitted again on each change: the row measures only when it resizes -->
     <div class="min-w-0 flex-1 overflow-hidden" inert>
@@ -53,11 +47,8 @@
           >
             <template #item="{ element: action }">
               <div
-                class="flex h-8 items-center gap-1.5 rounded pr-0.5 transition-colors duration-500"
-                :class="[
-                  isMuted(action) ? 'text-ink-gray-5' : 'text-ink-gray-8',
-                  list.lit.includes(action.name) && 'bg-surface-blue-3',
-                ]"
+                class="flex h-8 items-center gap-1.5 pr-0.5"
+                :class="isMuted(action) ? 'text-ink-gray-5' : 'text-ink-gray-8'"
                 :data-action="action.name"
               >
                 <Button
@@ -136,10 +127,6 @@ const rows = computed(() =>
   props.list.order.map((name) => props.list.items[name]),
 )
 const shownActions = computed(() => getShownActions(props.actions, props.list))
-// a change Flow makes lights Edit too: the list is mostly closed
-const hasLit = computed(() =>
-  rows.value.some((action) => props.list.lit.includes(action.name)),
-)
 
 function isHidden(action) {
   return props.list.hidden.includes(action.name)
