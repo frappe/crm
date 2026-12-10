@@ -224,7 +224,7 @@ describe('generic list cells', () => {
     const url = { key: 'site', type: 'Data', options: 'URL' }
     expect(cell(url, { site: 'https://www.acme.com/' })).toMatchObject({
       kind: 'url',
-      label: 'acme.com/',
+      label: 'acme.com',
     })
   })
 
