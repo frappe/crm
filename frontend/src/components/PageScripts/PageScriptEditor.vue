@@ -286,7 +286,8 @@ function toProblem(error) {
 
 <style scoped>
 .script-code {
+  /* a short screen keeps the whole dialog in view */
   --code-max-height: min(50vh, 480px);
-  min-height: 240px;
+  min-height: min(240px, 25vh);
 }
 </style>

@@ -1,6 +1,7 @@
 <template>
-  <!-- one width and a fixed top edge, so going to a script and back does not move the dialog -->
-  <Dialog v-model:open="open" size="3xl" position="top">
+  <!-- one width and a fixed top edge, so going to a script and back does not move the dialog;
+    the edge sits high, as the editor is tall -->
+  <Dialog v-model:open="open" size="3xl" paddingTop="6vh">
     <template #title>
       <div class="flex min-w-0 items-center gap-2">
         <Button
