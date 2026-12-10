@@ -1158,7 +1158,8 @@ def send_booking_emails(page, booking, event, action: str, to_host: bool = True)
 	frappe.sendmail(
 		recipients=[host_email],
 		reply_to=booking.guest_email,
-		subject=subjects[action].format(f"{page.title} with {booking.guest_name}") + f" · {host_when}",
+		subject=subjects[action].format(_("{0} with {1}").format(page.title, booking.guest_name))
+		+ f" · {host_when}",
 		template="crm_booking",
 		# Frappe's card layout, with the business's own brand
 		with_container=True,
