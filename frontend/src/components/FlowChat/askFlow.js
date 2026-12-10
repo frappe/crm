@@ -6,6 +6,7 @@ import { foldFlowEvent, keepEarlierTurn } from './flowEvents'
 
 const SUBSCRIBE_TIMEOUT = 15_000
 const POLL_INTERVAL = 4_000
+const REPLY_POLLS = 3
 const RECORD_ROUTES = {
   Lead: ['CRM Lead', 'leadId'],
   Deal: ['CRM Deal', 'dealId'],
@@ -13,10 +14,9 @@ const RECORD_ROUTES = {
   Organization: ['CRM Organization', 'organizationId'],
 }
 
-// The one open chat, shared by Home and the command palette: its latest turn, and
-// the answered turns before it.
-export const askFlow = reactive({
-  open: false,
+export const canAskFlow = ref(false)
+
+const EMPTY_CHAT = {
   session: null,
   earlier: [],
   question: '',
@@ -32,45 +32,24 @@ export const askFlow = reactive({
   approval: null, // { seq, calls, answers } while a run waits on the user
   context: null,
   useContext: true,
-})
-
-export const canAskFlow = ref(false)
-
-const stream = {
-  socket: null,
-  session: null,
-  cursor: 0,
-  partial: '',
-  echo: null,
-  poll: null,
 }
 
-const EMPTY_CHAT = {
-  session: null,
-  earlier: [],
-  question: '',
-  answer: '',
-  status: 'idle',
-  label: '',
-  error: '',
-  seconds: 0,
-  replies: [],
-  rating: null,
-  approval: null,
-  context: null,
-  useContext: true,
-}
+// Flow's realtime socket, and the chats it feeds
+let socket = null
+const liveChats = new Set()
 
-export function setAskFlowSocket(socket) {
-  if (stream.socket === socket || !socket) return
-  stream.socket = socket
-  socket.on('flow:event', (event) => {
-    if (event?.session_id === stream.session) onLiveEvent(event)
+export function setAskFlowSocket(next) {
+  if (socket === next || !next) return
+  socket = next
+  next.on('flow:event', (event) => {
+    for (const chat of liveChats) chat.onLiveEvent(event)
   })
-  socket.on('flow:resync', (notice) => {
-    if (notice?.session === stream.session) fetchEntries()
+  next.on('flow:resync', (notice) => {
+    for (const chat of liveChats) chat.onResync(notice)
   })
-  socket.on('connect', () => stream.session && follow(stream.session))
+  next.on('connect', () => {
+    for (const chat of liveChats) chat.refollow()
+  })
 }
 
 export async function loadAskFlowAvailability() {
@@ -97,63 +76,273 @@ export function messageWithContext(question, context) {
   return `Context: I am looking at ${context.doctype} ${context.name}${title}.\n\n${question}`
 }
 
-export function showAskFlow() {
-  askFlow.open = true
-}
-
-export function hideAskFlow() {
-  askFlow.open = false
-}
-
-/** Clears the open chat, for a new question. */
-export function newChat() {
-  unfollow()
-  Object.assign(askFlow, structuredClone(EMPTY_CHAT))
-}
-
-/** Opens one of the user's earlier chats, from Flow's log. */
-export async function openChat(session) {
-  if (session === askFlow.session) return
-  newChat()
-  Object.assign(askFlow, { session, status: 'loading' })
-  await follow(session)
-  if (askFlow.session === session && askFlow.status === 'loading')
-    askFlow.status = 'idle'
-}
-
 /** The user's Flow chats, newest first, as Flow's own history lists them. */
 export function listChats(query = '') {
   return call('frappe.flow.api.list_sessions', { query, limit: 20 })
 }
 
-/** Starts a new chat, or continues the shown one when `followUp` is set. */
-export async function ask(question, { context = null, followUp = false } = {}) {
-  const text = question.trim()
-  if (!text || askFlow.status === 'working') return
-  if (!followUp) resetChat(context)
-  startTurn(text)
-  const message = messageWithContext(
-    text,
-    askFlow.useContext ? askFlow.context : null,
-  )
-  try {
-    if (followUp && askFlow.session) {
-      await call('frappe.flow.api.run', { session: askFlow.session, message })
-    } else {
-      const { session } = await call('crm.api.home.ask_flow', { message })
-      askFlow.session = session
-      await follow(session)
-    }
-  } catch (error) {
-    fail(error?.messages?.[0] || error?.message || __('Could not reach Flow'))
+/**
+ * One Flow chat: its `state` (the latest turn, and the answered turns before it) and
+ * what the user does in it. Home and the command palette share one; a screen with its
+ * own chat, such as the Page scripts editor, makes another and disposes it. `onRow`
+ * sees each row of Flow's log, for a screen that reads the tool calls.
+ */
+export function createFlowChat({ onRow = null } = {}) {
+  const state = reactive({ open: false, ...structuredClone(EMPTY_CHAT) })
+  const stream = {
+    session: null,
+    cursor: 0,
+    partial: '',
+    echo: null,
+    poll: null,
+    // reads left after a run ends: Flow suggests replies a second or two later
+    tail: 0,
   }
-}
 
-export function retry() {
-  const question = askFlow.question
-  // the failed turn is not kept among the earlier ones
-  Object.assign(askFlow, { status: 'idle', answer: '' })
-  return ask(question, { followUp: Boolean(askFlow.session) })
+  /** Clears the chat, for a new question. */
+  function newChat() {
+    unfollow()
+    Object.assign(state, structuredClone(EMPTY_CHAT))
+  }
+
+  /** Opens one of the user's earlier chats, from Flow's log. */
+  async function openChat(session) {
+    if (session === state.session) return
+    newChat()
+    Object.assign(state, { session, status: 'loading' })
+    await follow(session)
+    if (state.session !== session) return
+    if (state.status === 'loading') state.status = 'idle'
+    // a run still going there goes on here
+    if (state.status === 'working') startPolling()
+  }
+
+  /**
+   * Starts a new chat, or continues the shown one when `followUp` is set. `message`
+   * is what Flow gets when it is more than the question the chat shows.
+   */
+  async function ask(
+    question,
+    { context = null, followUp = false, message } = {},
+  ) {
+    const text = question.trim()
+    if (!text || state.status === 'working') return
+    if (!followUp) resetChat(context)
+    startTurn(text)
+    const sent =
+      message ||
+      messageWithContext(text, state.useContext ? state.context : null)
+    try {
+      if (followUp && state.session) {
+        await call('frappe.flow.api.run', {
+          session: state.session,
+          message: sent,
+        })
+      } else {
+        const result = await call('crm.api.home.ask_flow', { message: sent })
+        state.session = result.session
+        await follow(result.session)
+      }
+      startPolling()
+    } catch (error) {
+      fail(error?.messages?.[0] || error?.message || __('Could not reach Flow'))
+    }
+  }
+
+  function retry() {
+    const question = state.question
+    // the failed turn is not kept among the earlier ones
+    Object.assign(state, { status: 'idle', answer: '' })
+    return ask(question, { followUp: Boolean(state.session) })
+  }
+
+  /** Answers one call of the waiting batch; the batch goes once all are answered. */
+  async function answerApproval(callId, answer) {
+    const approval = state.approval
+    if (!approval || !recordApprovalAnswer(approval, callId, answer)) return
+    await sendApproval(approval)
+  }
+
+  function approveAll() {
+    const approval = state.approval
+    if (!approval) return
+    fillApprovalAnswers(approval, 'Approve')
+    return sendApproval(approval)
+  }
+
+  async function sendApproval(approval) {
+    Object.assign(state, { status: 'working', label: __('Working') })
+    try {
+      await call('frappe.flow.api.resume', {
+        session: state.session,
+        answers: { ...approval.answers },
+        approval_seq: approval.seq,
+      })
+      startPolling()
+    } catch (error) {
+      // the batch reopens, as Flow's panel does after a failed resume
+      approval.answers = {}
+      Object.assign(state, { status: 'needs_you', label: '' })
+      throw error
+    }
+  }
+
+  /** Rates the chat's latest run as Flow's own thumbs do; "None" clears the rating. */
+  async function rate(rating, comment = '') {
+    const { runs = [] } = await call('frappe.flow.api.session', {
+      session: state.session,
+    })
+    const run = runs.at(-1)
+    if (!run) return
+    const result = await call('frappe.flow.api.submit_feedback', {
+      run_name: run.name,
+      rating,
+      comment,
+    })
+    state.rating = result.rating || null
+    return result
+  }
+
+  async function stop() {
+    if (state.status !== 'working' || !state.session) return
+    await call('frappe.flow.api.abort', { session: state.session }).catch(
+      () => {},
+    )
+  }
+
+  /** Hands the chat to Flow's panel, where approvals and tool screens are drawn. */
+  function openInFlow() {
+    if (!state.session) return false
+    openFlowSession(state.session)
+    return true
+  }
+
+  /** Stops following the chat; a run still going is stopped. */
+  function dispose() {
+    stop()
+    unfollow()
+    liveChats.delete(feed)
+  }
+
+  function resetChat(context) {
+    newChat()
+    state.context = context
+  }
+
+  function startTurn(question) {
+    keepEarlierTurn(state)
+    Object.assign(state, {
+      question,
+      answer: '',
+      status: 'working',
+      label: __('Working'),
+      error: '',
+      seconds: 0,
+      replies: [],
+      rating: null,
+    })
+    stream.partial = ''
+    stream.echo = question
+  }
+
+  function fail(message) {
+    Object.assign(state, { status: 'error', error: message, label: '' })
+  }
+
+  async function follow(session) {
+    stream.session = session
+    stream.subscribed = await subscribe(session)
+    if (stream.session !== session) return
+    await fetchEntries()
+  }
+
+  function unfollow() {
+    if (stream.session) socket?.emit('flow:unsubscribe', stream.session)
+    clearInterval(stream.poll)
+    Object.assign(stream, {
+      session: null,
+      cursor: 0,
+      echo: null,
+      poll: null,
+      subscribed: false,
+    })
+  }
+
+  function subscribe(session) {
+    if (!socket?.connected) return Promise.resolve(false)
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), SUBSCRIBE_TIMEOUT)
+      socket.emit('flow:subscribe', session, (ack) => {
+        clearTimeout(timer)
+        resolve(ack?.subscribed === true)
+      })
+    })
+  }
+
+  // Without realtime (Vite's dev port, a refused subscribe) the log is read on a
+  // timer while a run goes, and a little after, for the replies Flow suggests.
+  function startPolling() {
+    if (stream.subscribed || !stream.session) return
+    clearInterval(stream.poll)
+    stream.tail = REPLY_POLLS
+    stream.poll = setInterval(() => {
+      if (state.status === 'working') return fetchEntries()
+      if (state.status !== 'answered' || state.replies.length || !stream.tail)
+        return clearInterval(stream.poll)
+      stream.tail--
+      fetchEntries()
+    }, POLL_INTERVAL)
+  }
+
+  async function fetchEntries() {
+    const session = stream.session
+    if (!session) return
+    const data = await call('frappe.flow.api.entries', {
+      session,
+      since: stream.cursor,
+      // a chat opened from history reads only its current branch
+      path: stream.cursor ? 'all' : 'active',
+    }).catch(() => null)
+    if (!data || stream.session !== session) return
+    for (const row of data.entries || []) applyDurable(row)
+  }
+
+  function onLiveEvent(event) {
+    if (event?.session_id !== stream.session) return
+    if (typeof event.seq !== 'number')
+      return foldFlowEvent(state, stream, event)
+    if (event.seq <= stream.cursor) return
+    if (event.seq > stream.cursor + 1) return fetchEntries()
+    applyDurable(event)
+  }
+
+  function applyDurable(row) {
+    if (typeof row.seq !== 'number' || row.seq <= stream.cursor) return
+    stream.cursor = row.seq
+    foldFlowEvent(state, stream, row)
+    onRow?.(row)
+  }
+
+  const feed = {
+    onLiveEvent,
+    onResync: (notice) => notice?.session === stream.session && fetchEntries(),
+    refollow: () => stream.session && follow(stream.session),
+  }
+  liveChats.add(feed)
+
+  return {
+    state,
+    ask,
+    retry,
+    newChat,
+    openChat,
+    answerApproval,
+    approveAll,
+    rate,
+    stop,
+    openInFlow,
+    dispose,
+  }
 }
 
 /**
@@ -161,166 +350,36 @@ export function retry() {
  * panel does: a deny stops the run, so it denies the calls still undecided. True once
  * every call has an answer and the batch can go to Flow.
  */
-export function recordApprovalAnswer(approval, callId, answer) {
+function recordApprovalAnswer(approval, callId, answer) {
   approval.answers[callId] = answer
   if (answer === 'Deny') fillApprovalAnswers(approval, 'Deny')
   return approval.calls.every((call) => call.id in approval.answers)
 }
 
-export function fillApprovalAnswers(approval, answer) {
+function fillApprovalAnswers(approval, answer) {
   for (const call of approval.calls)
     if (!(call.id in approval.answers)) approval.answers[call.id] = answer
 }
 
-/** Sends a fully answered batch to Flow; a failed send reopens it, as Flow's panel does. */
-export async function sendApprovalAnswers(session, approval) {
-  try {
-    await call('frappe.flow.api.resume', {
-      session,
-      answers: { ...approval.answers },
-      approval_seq: approval.seq,
-    })
-  } catch (error) {
-    approval.answers = {}
-    throw error
-  }
+// The one chat Home and the command palette share.
+const sharedChat = createFlowChat()
+export const askFlow = sharedChat.state
+export const {
+  ask,
+  retry,
+  newChat,
+  openChat,
+  answerApproval,
+  approveAll,
+  rate,
+  stop,
+  openInFlow,
+} = sharedChat
+
+export function showAskFlow() {
+  askFlow.open = true
 }
 
-/** Answers one call of the chat's waiting batch; the batch goes once all are answered. */
-export async function answerApproval(callId, answer) {
-  const approval = askFlow.approval
-  if (!approval || !recordApprovalAnswer(approval, callId, answer)) return
-  await sendApproval(approval)
-}
-
-export function approveAll() {
-  const approval = askFlow.approval
-  if (!approval) return
-  fillApprovalAnswers(approval, 'Approve')
-  return sendApproval(approval)
-}
-
-async function sendApproval(approval) {
-  Object.assign(askFlow, { status: 'working', label: __('Working') })
-  try {
-    await sendApprovalAnswers(askFlow.session, approval)
-  } catch (error) {
-    Object.assign(askFlow, { status: 'needs_you', label: '' })
-    throw error
-  }
-}
-
-/** Rates the chat's latest run as Flow's own thumbs do; "None" clears the rating. */
-export async function rate(rating, comment = '') {
-  const { runs = [] } = await call('frappe.flow.api.session', {
-    session: askFlow.session,
-  })
-  const run = runs.at(-1)
-  if (!run) return
-  const result = await call('frappe.flow.api.submit_feedback', {
-    run_name: run.name,
-    rating,
-    comment,
-  })
-  askFlow.rating = result.rating || null
-  return result
-}
-
-export async function stop() {
-  if (askFlow.status !== 'working' || !askFlow.session) return
-  await call('frappe.flow.api.abort', { session: askFlow.session }).catch(
-    () => {},
-  )
-}
-
-/** Hands the chat to Flow's panel, where approvals and tool screens are drawn. */
-export function openInFlow() {
-  if (!askFlow.session) return false
-  openFlowSession(askFlow.session)
-  return true
-}
-
-function resetChat(context) {
-  newChat()
-  askFlow.context = context
-}
-
-function startTurn(question) {
-  keepEarlierTurn(askFlow)
-  Object.assign(askFlow, {
-    question,
-    answer: '',
-    status: 'working',
-    label: __('Working'),
-    error: '',
-    seconds: 0,
-    replies: [],
-    rating: null,
-  })
-  stream.partial = ''
-  stream.echo = question
-}
-
-function fail(message) {
-  Object.assign(askFlow, { status: 'error', error: message, label: '' })
-}
-
-async function follow(session) {
-  stream.session = session
-  const subscribed = await subscribe(session)
-  if (stream.session !== session) return
-  await fetchEntries()
-  if (!subscribed) startPolling()
-}
-
-function unfollow() {
-  if (stream.session) stream.socket?.emit('flow:unsubscribe', stream.session)
-  clearInterval(stream.poll)
-  Object.assign(stream, { session: null, cursor: 0, echo: null, poll: null })
-}
-
-function subscribe(session) {
-  if (!stream.socket?.connected) return Promise.resolve(false)
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), SUBSCRIBE_TIMEOUT)
-    stream.socket.emit('flow:subscribe', session, (ack) => {
-      clearTimeout(timer)
-      resolve(ack?.subscribed === true)
-    })
-  })
-}
-
-// Without realtime (Vite's dev port, a refused subscribe) the log is read on a timer.
-function startPolling() {
-  clearInterval(stream.poll)
-  stream.poll = setInterval(() => {
-    if (askFlow.status === 'working') fetchEntries()
-  }, POLL_INTERVAL)
-}
-
-async function fetchEntries() {
-  const session = stream.session
-  if (!session) return
-  const data = await call('frappe.flow.api.entries', {
-    session,
-    since: stream.cursor,
-    // a chat opened from history reads only its current branch
-    path: stream.cursor ? 'all' : 'active',
-  }).catch(() => null)
-  if (!data || stream.session !== session) return
-  for (const row of data.entries || []) applyDurable(row)
-}
-
-function onLiveEvent(event) {
-  if (typeof event.seq !== 'number')
-    return foldFlowEvent(askFlow, stream, event)
-  if (event.seq <= stream.cursor) return
-  if (event.seq > stream.cursor + 1) return fetchEntries()
-  applyDurable(event)
-}
-
-function applyDurable(row) {
-  if (typeof row.seq !== 'number' || row.seq <= stream.cursor) return
-  stream.cursor = row.seq
-  foldFlowEvent(askFlow, stream, row)
+export function hideAskFlow() {
+  askFlow.open = false
 }

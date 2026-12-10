@@ -9,10 +9,21 @@ vi.mock('frappe-ui', () => ({
 
 const { getDiffNote, getFlowMessage, getLineDiff, readFlowTurn, useFlowDraft } =
   await import('@/components/PageScripts/flowDraft')
+const { askFlow } = await import('@/components/FlowChat/askFlow')
 
 const CHECK = 'crm.api.scripts.check_script'
 const SAVE = 'crm.api.scripts.save_script'
-const flushPromises = () => new Promise((resolve) => setTimeout(resolve))
+
+// Flow's log as `entries` serves it, one batch per read
+function serve(batches, session) {
+  call.mockReset()
+  call.mockImplementation(async (method) => {
+    if (method === 'crm.api.home.ask_flow') return { session }
+    if (method === 'frappe.flow.api.entries')
+      return { entries: batches.shift() || [] }
+    return {}
+  })
+}
 
 function toolCall(id, method, args = {}, name = 'call_api') {
   return {
@@ -83,7 +94,6 @@ describe('Page scripts Flow: reading a turn', () => {
       problems: [],
       summary: 'Hides tab calls.',
     })
-    expect(turn.answer).toBe('Done: the Calls tab is hidden.')
     expect(turn.status).toBe('answered')
     expect(turn.steps.map((step) => [step.method, step.done])).toEqual([
       ['get_script_context', true],
@@ -140,18 +150,18 @@ describe('Page scripts Flow: reading a turn', () => {
     expect(turn.draft).toBeNull()
   })
 
-  it('a question back has no draft, and keeps the suggested replies', () => {
+  it('starts at the last question: an earlier check is not the draft', () => {
     const turn = readFlowTurn(
       [
+        toolCall('1', CHECK, { doctype: 'CRM Lead', script: 'earlier' }),
+        { type: 'user_message', content: 'Which tab?' },
         said('Which tab should I hide?'),
-        { type: 'replies_suggested', replies: ['Calls', 'Tasks'] },
         { type: 'run_ended', reason: 'done' },
       ],
       'CRM Lead',
     )
     expect(turn.draft).toBeNull()
-    expect(turn.answer).toBe('Which tab should I hide?')
-    expect(turn.replies).toEqual(['Calls', 'Tasks'])
+    expect(turn.status).toBe('answered')
   })
 
   it('a run error or a paused run is not an answer', () => {
@@ -159,7 +169,7 @@ describe('Page scripts Flow: reading a turn', () => {
       [{ type: 'run_error', message: 'Model refused' }],
       'CRM Lead',
     )
-    expect(failed).toMatchObject({ status: 'error', error: 'Model refused' })
+    expect(failed.status).toBe('error')
     const paused = readFlowTurn(
       [{ type: 'run_ended', reason: 'paused' }],
       'CRM Lead',
@@ -209,72 +219,79 @@ describe('Page scripts Flow: a save Flow asks for', () => {
   })
 
   it('waits on the approval card, then keeps the turn as the run goes on', async () => {
+    vi.useFakeTimers()
     const served = [beforeApproval, afterApproval]
-    call.mockReset()
-    call.mockImplementation(async (method) => {
-      if (method === 'crm.api.home.ask_flow') return { session: 'S-A' }
-      if (method === 'frappe.flow.api.entries')
-        return { entries: served.shift() || [] }
-      return {}
-    })
+    serve(served, 'S-A')
     const flow = useFlowDraft('CRM Lead')
     await flow.ask('Hide calls and save it', { script: '', isNew: true })
-    await flushPromises()
     expect(flow.status.value).toBe('needs_you')
-    expect(flow.state.approval).toMatchObject({ seq: 5, answers: {} })
+    expect(flow.chat.state.approval).toMatchObject({ seq: 5, answers: {} })
 
-    await flow.answerApproval('S-1', 'Approve')
-    await flushPromises()
+    await flow.chat.answerApproval('S-1', 'Approve')
     expect(call).toHaveBeenCalledWith('frappe.flow.api.resume', {
       session: 'S-A',
       answers: { 'S-1': 'Approve' },
       approval_seq: 5,
     })
+    expect(flow.status.value).toBe('working')
+    await vi.advanceTimersByTimeAsync(4000)
     expect(flow.status.value).toBe('answered')
-    expect(flow.state.approval).toBe(null)
+    expect(flow.chat.state.approval).toBe(null)
+    expect(flow.chat.state.answer).toBe('Saved as Hide calls.')
     // the check before the pause still counts
     expect(flow.turn.value.draft.script).toBe(SCRIPT)
     expect(flow.turn.value.saved.rowName).toBe('Hide calls')
+    flow.chat.dispose()
+    vi.useRealTimers()
   })
 })
 
 describe('Page scripts Flow: suggested replies', () => {
   it('reads on after the run ends until Flow suggests replies', async () => {
     vi.useFakeTimers()
-    const served = [
+    serve(
       [
-        { seq: 1, type: 'run_started' },
-        { seq: 2, ...said('Done.') },
-        { seq: 3, type: 'run_ended', reason: 'done' },
+        [
+          { seq: 1, type: 'run_started' },
+          { seq: 2, ...said('Done.') },
+          { seq: 3, type: 'run_ended', reason: 'done' },
+        ],
+        [],
+        [{ seq: 4, type: 'replies_suggested', replies: ['Hide Calls too'] }],
       ],
-      [],
-      [{ seq: 4, type: 'replies_suggested', replies: ['Hide Calls too'] }],
-    ]
-    call.mockReset()
-    call.mockImplementation(async (method) => {
-      if (method === 'crm.api.home.ask_flow') return { session: 'S-B' }
-      if (method === 'frappe.flow.api.entries')
-        return { entries: served.shift() || [] }
-      return {}
-    })
+      'S-B',
+    )
     const flow = useFlowDraft('CRM Lead')
     await flow.ask('Hide Notes', { script: '', isNew: true })
-    await vi.advanceTimersByTimeAsync(0)
     expect(flow.status.value).toBe('answered')
-    expect(flow.turn.value.replies).toEqual([])
-    await vi.advanceTimersByTimeAsync(3000)
-    expect(flow.turn.value.replies).toEqual(['Hide Calls too'])
-    const reads = call.mock.calls.filter(
-      ([method]) => method === 'frappe.flow.api.entries',
-    )
-    await vi.advanceTimersByTimeAsync(10000)
+    expect(flow.chat.state.replies).toEqual([])
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(flow.chat.state.replies).toEqual(['Hide Calls too'])
+    const reads = () =>
+      call.mock.calls.filter(([method]) => method === 'frappe.flow.api.entries')
+    const count = reads().length
+    await vi.advanceTimersByTimeAsync(20000)
     // it stops once the replies came
-    expect(
-      call.mock.calls.filter(
-        ([method]) => method === 'frappe.flow.api.entries',
-      ),
-    ).toHaveLength(reads.length)
+    expect(reads()).toHaveLength(count)
+    flow.chat.dispose()
     vi.useRealTimers()
+  })
+
+  it("a follow-up stays in the dialog's own chat and sends the script with it", async () => {
+    serve([[{ seq: 1, type: 'run_ended', reason: 'done' }], []], 'S-C')
+    const flow = useFlowDraft('CRM Lead')
+    await flow.ask('Hide Notes', { script: 'one', isNew: true })
+    await flow.ask('Also Tasks', { script: 'two', isNew: true })
+    const run = call.mock.calls.find(
+      ([method]) => method === 'frappe.flow.api.run',
+    )
+    expect(run[1].session).toBe('S-C')
+    expect(run[1].message).toContain('two')
+    expect(flow.chat.state.question).toBe('Also Tasks')
+    // the chat Home and the palette share is not touched
+    expect(askFlow.question).toBe('')
+    expect(askFlow.session).toBe(null)
+    flow.chat.dispose()
   })
 })
 

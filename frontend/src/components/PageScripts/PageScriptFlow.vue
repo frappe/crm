@@ -6,9 +6,9 @@
     <div
       class="flex flex-col rounded-4 border border-outline-gray-2 bg-surface-elevation-2"
     >
-      <div v-if="question" class="flex flex-col px-4 pt-3 pb-3">
+      <div v-if="state.question" class="flex flex-col px-4 pt-3 pb-3">
         <div class="text-base font-medium text-ink-gray-9">
-          {{ question }}
+          {{ state.question }}
         </div>
         <template v-if="status === 'working'">
           <div
@@ -22,16 +22,16 @@
           </div>
         </template>
         <FlowAnswer
-          v-else-if="status === 'answered' && answer"
+          v-else-if="status === 'answered' && state.answer"
           class="pt-2"
-          :text="answer"
+          :text="state.answer"
         />
         <ApprovalCards
-          v-else-if="status === 'needs_you' && approval"
+          v-else-if="status === 'needs_you' && state.approval"
           class="!pt-3"
-          :approval="approval"
-          :answer="answerApproval"
-          :approveAll="approveAll"
+          :approval="state.approval"
+          :answer="chat.answerApproval"
+          :approveAll="chat.approveAll"
           @ask-changes="askForChanges"
           @review="emit('open-in-flow')"
         />
@@ -45,7 +45,7 @@
           <Button
             v-if="status === 'error'"
             :label="__('Try again')"
-            @click="emit('ask', question)"
+            @click="emit('ask', state.question)"
           />
           <Button
             v-else-if="status === 'needs_you'"
@@ -53,17 +53,11 @@
             @click="emit('open-in-flow')"
           />
         </div>
-        <div
-          v-if="status === 'answered' && replies.length"
-          class="flex flex-wrap gap-2 pt-3"
-        >
-          <Button
-            v-for="reply in replies"
-            :key="reply"
-            :label="reply"
-            @click="emit('ask', reply)"
-          />
-        </div>
+        <AnswerActions
+          v-if="status === 'answered' && state.answer"
+          :chat="chat"
+          @send="(reply) => emit('ask', reply)"
+        />
       </div>
       <div v-else-if="isNew" class="flex flex-wrap gap-2 px-3 pt-3">
         <Button
@@ -76,11 +70,13 @@
       </div>
       <div
         class="flex items-center gap-2 py-2 pe-2 ps-4"
-        :class="{ 'border-t border-outline-gray-1': question }"
+        :class="{ 'border-t border-outline-gray-1': state.question }"
       >
         <span
           class="size-4 shrink-0 text-ink-gray-4"
-          :class="question ? 'lucide-corner-down-right' : 'lucide-sparkles'"
+          :class="
+            state.question ? 'lucide-corner-down-right' : 'lucide-sparkles'
+          "
         />
         <input
           ref="input"
@@ -106,13 +102,14 @@
         />
       </div>
     </div>
-    <span v-if="!question" class="text-p-sm text-ink-gray-5">
+    <span v-if="!state.question" class="text-p-sm text-ink-gray-5">
       {{ __('Flow changes nothing until you keep its draft or approve.') }}
     </span>
   </div>
 </template>
 
 <script setup>
+import AnswerActions from '@/components/FlowChat/AnswerActions.vue'
 import ApprovalCards from '@/components/FlowChat/ApprovalCards.vue'
 import FlowAnswer from '@/components/FlowChat/FlowAnswer.vue'
 import { toolLabel } from '@/components/FlowChat/flowEvents'
@@ -122,22 +119,18 @@ import { computed, onMounted, ref } from 'vue'
 const props = defineProps({
   noun: { type: String, required: true },
   isNew: { type: Boolean, default: false },
-  question: { type: String, default: '' },
+  // a chat from createFlowChat: the question, the answer, replies and approvals
+  chat: { type: Object, required: true },
   // idle | working | answered | stopped | needs_you | error
   status: { type: String, required: true },
   steps: { type: Array, default: () => [] },
-  answer: { type: String, default: '' },
-  replies: { type: Array, default: () => [] },
   // Flow's draft still has errors
   draftHasErrors: { type: Boolean, default: false },
   autofocus: { type: Boolean, default: false },
-  // a save Flow waits on, with how to answer it: the palette's approval card
-  approval: { type: Object, default: null },
-  answerApproval: { type: Function, default: null },
-  approveAll: { type: Function, default: null },
 })
 const emit = defineEmits(['ask', 'stop', 'open-in-flow'])
 
+const state = computed(() => props.chat.state)
 const request = ref('')
 const input = ref(null)
 // "Ask for changes" on an approval: the next line is the answer to that call
@@ -151,12 +144,12 @@ const ideas = [
 
 const placeholder = computed(() => {
   if (changeFor.value) return __('What should Flow do instead?')
-  if (!props.question)
+  if (!state.value.question)
     return props.isNew
       ? __('Describe what the {0} page should do', [props.noun])
       : __('Ask Flow to change this script')
   if (props.draftHasErrors) return __('Tell Flow how to fix it')
-  return props.replies.length || props.status !== 'answered'
+  return state.value.replies.length || props.status !== 'answered'
     ? __('Reply to Flow')
     : __('Ask for another change')
 })
@@ -208,11 +201,11 @@ async function send() {
   const text = request.value.trim()
   if (!text || props.status === 'working') return
   request.value = ''
-  if (!changeFor.value || !props.approval) return emit('ask', text)
+  if (!changeFor.value || !state.value.approval) return emit('ask', text)
   const callId = changeFor.value
   changeFor.value = null
   try {
-    await props.answerApproval(callId, text)
+    await props.chat.answerApproval(callId, text)
   } catch (error) {
     request.value = text
     toast.error(

@@ -1,17 +1,9 @@
-import {
-  fillApprovalAnswers,
-  recordApprovalAnswer,
-  sendApprovalAnswers,
-} from '@/components/FlowChat/askFlow'
-import { call } from 'frappe-ui'
-import { computed, reactive } from 'vue'
+import { createFlowChat } from '@/components/FlowChat/askFlow'
+import { computed, shallowRef, triggerRef } from 'vue'
 
 const SKILL = 'crm/page-scripts'
 const CHECK = 'crm.api.scripts.check_script'
 const SAVE = 'crm.api.scripts.save_script'
-const POLL_INTERVAL = 1500
-// Flow suggests replies a second or two after a run ends; the log is read this many more times
-const REPLY_POLLS = 3
 // a run ends with one of these; "paused" waits on the user's approval
 const ENDED = { done: 'answered', aborted: 'stopped', error: 'error' }
 
@@ -30,17 +22,19 @@ export function getFlowMessage({ doctype, name, script, isNew, request }) {
   ].join('\n\n')
 }
 
-/** One Flow turn as the dialog shows it: steps, the answer, the draft and how the run ended. */
-export function readFlowTurn(entries, doctype) {
+/**
+ * The latest Flow turn as the dialog reads it from the log: the steps, the draft, the
+ * row Flow saved and how the run ended. The turn starts at the last question.
+ */
+export function readFlowTurn(rows, doctype) {
+  const start = rows.findLastIndex((row) => row.type === 'user_message')
+  const entries = start < 0 ? rows : rows.slice(start)
   const turn = {
     steps: [],
-    answer: '',
     draft: null,
     // the row Flow saved after the user approved it
     saved: null,
-    replies: [],
     status: 'working',
-    error: '',
   }
   const results = {}
   for (const entry of entries) {
@@ -57,18 +51,14 @@ export function readFlowTurn(entries, doctype) {
 
 function readEntry(turn, entry, results, doctype) {
   if (entry.type === 'assistant_message') {
-    for (const block of entry.content || []) {
-      if (block.type === 'text' && block.text) turn.answer = block.text
+    for (const block of entry.content || [])
       if (block.type === 'tool_call')
         turn.steps.push(readStep(turn, block, results[block.id], doctype))
-    }
-  } else if (entry.type === 'replies_suggested') {
-    turn.replies = entry.replies || []
   } else if (entry.type === 'run_started') {
     // a run goes on after an approval
     turn.status = 'working'
   } else if (entry.type === 'run_error') {
-    Object.assign(turn, { status: 'error', error: entry.message || '' })
+    turn.status = 'error'
   } else if (entry.type === 'run_ended' && turn.status !== 'error') {
     turn.status = ENDED[entry.reason] || 'needs_you'
   }
@@ -158,140 +148,34 @@ export function getDiffNote({ added, removed }) {
 }
 
 /**
- * A Flow chat for one script: `ask` sends a request with the script, and `turn` is the
- * latest run as it comes in. Flow's log is read on a timer only while a run goes on.
+ * A Flow chat for one script, on the chat Home and the command palette use: `ask` sends
+ * a request with the script, `chat.state` is the chat as the palette shows it, and `turn`
+ * is what the dialog reads from Flow's log (steps, the draft, a save).
  */
 export function useFlowDraft(doctype) {
-  const state = reactive({
-    session: null,
-    question: '',
-    entries: [],
-    sending: false,
-    error: '',
-    // the batch of changes Flow waits on: { seq, calls, answers }, as in the palette
-    approval: null,
-    resuming: false,
+  const rows = shallowRef([])
+  const chat = createFlowChat({
+    onRow: (row) => {
+      rows.value.push(row)
+      triggerRef(rows)
+    },
   })
-  let cursor = 0
-  let timer = null
-  let replyPolls = 0
-
-  const turn = computed(() => readFlowTurn(state.entries, doctype))
+  const turn = computed(() => readFlowTurn(rows.value, doctype))
   const status = computed(() => {
-    if (state.error) return 'error'
-    if (state.sending || state.resuming) return 'working'
-    return state.question ? turn.value.status : 'idle'
+    const shown = chat.state.status
+    if (shown === 'loading') return 'working'
+    if (shown === 'answered' && turn.value.status === 'stopped')
+      return 'stopped'
+    return shown
   })
 
-  async function ask(request, script) {
-    const message = getFlowMessage({ doctype, request, ...script })
-    Object.assign(state, {
-      question: request.trim(),
-      entries: [],
-      sending: true,
-      error: '',
-      approval: null,
+  function ask(request, script) {
+    rows.value = []
+    return chat.ask(request, {
+      followUp: Boolean(chat.state.session),
+      message: getFlowMessage({ doctype, request, ...script }),
     })
-    try {
-      if (state.session) {
-        await call('frappe.flow.api.run', { session: state.session, message })
-      } else {
-        const result = await call('crm.api.home.ask_flow', { message })
-        state.session = result.session
-      }
-      replyPolls = REPLY_POLLS
-      poll()
-    } catch (error) {
-      state.error = error?.messages?.[0] || error?.message || 'failed'
-    } finally {
-      state.sending = false
-    }
   }
 
-  async function poll() {
-    clearTimeout(timer)
-    const data = await call('frappe.flow.api.entries', {
-      session: state.session,
-      since: cursor,
-      path: 'all',
-    }).catch(() => null)
-    for (const entry of data?.entries || []) {
-      if (entry.seq <= cursor) continue
-      cursor = entry.seq
-      readLogEntry(entry)
-    }
-    if (isLogOpen()) timer = setTimeout(poll, POLL_INTERVAL)
-  }
-
-  // read on while a run goes, and for a moment after it answers, until its replies come
-  function isLogOpen() {
-    if (turn.value.status === 'working' || state.resuming) return true
-    if (turn.value.status !== 'answered' || turn.value.replies.length)
-      return false
-    return replyPolls-- > 0
-  }
-
-  function readLogEntry(entry) {
-    if (entry.type === 'run_started') {
-      // a follow-up's log starts with the earlier run's rows the cursor has not passed;
-      // a run that goes on after an approval keeps its turn
-      if (!state.resuming) state.entries = []
-      state.resuming = false
-    } else if (entry.type === 'approval_required') {
-      state.approval = { seq: entry.seq, calls: entry.calls || [], answers: {} }
-    } else if (entry.type === 'run_ended' && entry.reason !== 'paused') {
-      state.approval = null
-    }
-    state.entries.push(entry)
-  }
-
-  /** Answers one call of the waiting batch; the batch goes to Flow once all are answered. */
-  async function answerApproval(callId, answer) {
-    const approval = state.approval
-    if (approval && recordApprovalAnswer(approval, callId, answer))
-      await resume(approval)
-  }
-
-  function approveAll() {
-    if (!state.approval) return
-    fillApprovalAnswers(state.approval, 'Approve')
-    return resume(state.approval)
-  }
-
-  async function resume(approval) {
-    state.resuming = true
-    try {
-      await sendApprovalAnswers(state.session, approval)
-      state.approval = null
-      replyPolls = REPLY_POLLS
-      poll()
-    } catch (error) {
-      state.resuming = false
-      throw error
-    }
-  }
-
-  function stop() {
-    if (status.value !== 'working' || !state.session) return
-    return call('frappe.flow.api.abort', { session: state.session }).catch(
-      () => {},
-    )
-  }
-
-  // closing the editor stops the run, so Flow does not keep working for no one
-  function dispose() {
-    clearTimeout(timer)
-    stop()
-  }
-
-  return {
-    state,
-    turn,
-    status,
-    ask,
-    stop,
-    dispose,
-    answerApproval,
-    approveAll,
-  }
+  return { chat, state: chat.state, turn, status, ask }
 }

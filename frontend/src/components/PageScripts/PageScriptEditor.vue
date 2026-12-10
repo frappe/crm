@@ -27,19 +27,14 @@
       v-if="flowOn"
       :noun="noun"
       :isNew="isNew"
-      :question="flow.state.question"
+      :chat="flow.chat"
       :status="flow.status.value"
       :steps="flow.turn.value.steps"
-      :answer="flow.turn.value.answer"
-      :replies="flow.turn.value.replies"
       :draftHasErrors="draftHasErrors"
       :autofocus="askFlowFirst"
-      :approval="flow.state.approval"
-      :answerApproval="flow.answerApproval"
-      :approveAll="flow.approveAll"
       @ask="askFlow"
-      @stop="flow.stop"
-      @open-in-flow="openFlowSession(flow.state.session)"
+      @stop="flow.chat.stop"
+      @open-in-flow="flow.chat.openInFlow"
     />
     <div class="flex flex-col gap-1.5">
       <div class="flex items-center justify-between gap-3">
@@ -142,7 +137,6 @@ import {
   getSaveStatus,
 } from '@/components/PageScripts/pageScripts'
 import { isPageScriptSource } from '@/pageScripts'
-import { openFlowSession } from '@/utils/brief'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { EditorView } from '@codemirror/view'
 import { useDebounceFn } from '@vueuse/core'
@@ -201,7 +195,7 @@ const draft = shallowRef(null)
 const draftHasErrors = computed(() =>
   Boolean(draft.value?.problems.some((problem) => problem.level === 'error')),
 )
-onBeforeUnmount(flow.dispose)
+onBeforeUnmount(flow.chat.dispose)
 
 watch(flow.status, (status) => {
   if (status !== 'answered') return
