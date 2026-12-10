@@ -20,6 +20,8 @@ const VIEW_STORES = {
     values: ['counts', 'cardActions'],
   },
 }
+// name lists where a later layer's names come first
+const ORDER_STORES = ['tabOrder', 'panelSectionOrder']
 const mergers = new WeakMap()
 
 /**
@@ -71,13 +73,15 @@ class StoreMerger {
         store,
       ),
     ]
-    const order = stores.flatMap((s) => s.order?.[store] || [])
+    // a later layer's order wins: the site's scripts over the app's record.js
+    const order = stores.toReversed().flatMap((s) => s.order?.[store] || [])
     if (order.length) next = moveToFront(next, order, store)
     if (!isSameList(current, next)) this.context[store] = next
   }
 
   mergeNames(store, stores) {
-    const ours = [...new Set(stores.flatMap((s) => s[store]))]
+    const layers = ORDER_STORES.includes(store) ? stores.toReversed() : stores
+    const ours = [...new Set(layers.flatMap((s) => s[store]))]
     const previous = this.lastNames[store] || []
     const current = this.context[store] || []
     const others = current.filter(
