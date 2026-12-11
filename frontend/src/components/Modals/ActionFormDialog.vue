@@ -26,7 +26,7 @@
     :submitLabel="submitLabel"
     :loading="submitting"
     :disabled="!tabs"
-    @submit="submit"
+    @submit="submitForm"
   >
     <ReuseBody />
   </FormSheet>
@@ -70,7 +70,7 @@
           :label="submitLabel"
           :loading="submitting"
           :disabled="!tabs"
-          @click="submit"
+          @click="submitForm"
         />
       </div>
     </template>
@@ -303,10 +303,10 @@ function onEnter(event) {
   if (!isCommand && !isLine) return
   event.preventDefault()
   event.stopPropagation()
-  submit()
+  submitForm()
 }
 
-async function submit() {
+async function submitForm() {
   if (submitting.value || !tabs.value) return
   // editors save their text on blur, so blur first when saving from the keyboard
   window.document.activeElement?.blur()
