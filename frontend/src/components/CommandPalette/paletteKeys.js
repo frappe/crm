@@ -41,12 +41,12 @@ export function usePaletteKeys({ navigateRows, createRows, route }) {
   })
 }
 
-/** The Go to level: the sidebar's pages, Notifications and Settings, each with its letter. */
+/** The Go to level: the sidebar's pages top to bottom, then Notifications and Settings, each with its letter. */
 export function goToLevel(navigateRows) {
   // letters come from the titles as the reader sees them
   const rows = () =>
     withGoToLetters(
-      [notificationsRow(), ...navigateRows(), settingsRow()].map((row) => ({
+      [...navigateRows(), notificationsRow(), settingsRow()].map((row) => ({
         ...row,
         title: row.translate === false ? row.title : __(row.title),
         translate: false,

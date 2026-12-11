@@ -32,6 +32,7 @@
 </template>
 
 <script setup lang="ts">
+import { isPhone } from '@/composables/phoneLayout'
 import { Tooltip, KeyboardShortcut } from 'frappe-ui'
 import { computed } from 'vue'
 
@@ -84,9 +85,13 @@ function dedupeMacDeleteVariants(primary: string[], alts: string[]) {
   return { primary, alts }
 }
 
-// Base normalized lists
-const normalizedPrimary = computed(() => normalizeList(props.combo))
-const normalizedAlt = computed(() => props.altCombos.map(normalizeCombo))
+// a phone has no keyboard: the label alone
+const normalizedPrimary = computed(() =>
+  isPhone.value ? [] : normalizeList(props.combo),
+)
+const normalizedAlt = computed(() =>
+  isPhone.value ? [] : props.altCombos.map(normalizeCombo),
+)
 
 // Apply dedupe once to both arrays to avoid circular dependency
 const deduped = computed(() =>

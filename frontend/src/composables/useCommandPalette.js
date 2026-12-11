@@ -26,6 +26,8 @@ export const commandPaletteCorrection = ref(null)
 // true until the first answer for no text (Recent, Upcoming) has landed
 export const commandPaletteWarming = ref(false)
 let previousFocus = null
+// the scope and level a key opened the palette on (`/`, G): Esc closes from there
+let openedOn = { depth: 0, scope: null }
 
 export const commandPaletteDepth = computed(() => stack.value.length)
 export const commandPaletteBreadcrumbs = computed(() =>
@@ -100,6 +102,7 @@ export async function openCommandPaletteOn({ scope = null, command } = {}) {
   commandPaletteQuery.value = ''
   commandPaletteScope.value = scope
   if (command) openCommandPaletteLevel(command, commands)
+  openedOn = { depth: stack.value.length, scope }
   if (commandPaletteOpen.value) return
   previousFocus = document.activeElement
   await searchLayer.open()
@@ -118,6 +121,14 @@ export function setCommandPaletteScope(doctype) {
   stack.value = []
   commandPaletteScope.value = doctype
   commandPaletteQuery.value = ''
+}
+
+/** Whether the palette shows the scope and level it opened on, so Esc closes it. */
+export function isCommandPaletteAtStart() {
+  return (
+    stack.value.length <= openedOn.depth &&
+    commandPaletteScope.value === openedOn.scope
+  )
 }
 
 /** Leaves the scope; the typed text stays. Returns false when there was none. */

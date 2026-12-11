@@ -12,6 +12,7 @@ import {
   commandPaletteScope,
   commandPaletteSearching,
   getCommandPaletteJump,
+  isCommandPaletteAtStart,
   runCommandPaletteItem,
 } from '@/composables/useCommandPalette'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
@@ -116,10 +117,13 @@ export function usePaletteInput({ highlightFirst = false } = {}) {
   }
 
   // a drill-down level, then the scope, then the typed text, before the palette
-  // closes; headlessui would empty the input but keep the text's rows
+  // closes; headlessui would empty the input but keep the text's rows. The
+  // level or scope a key opened it on (`/`, G) is its start: Esc closes there.
   function onEscape(event) {
     const stepped =
-      backCommandPalette() || clearCommandPaletteScope() || clearTypedText()
+      (!isCommandPaletteAtStart() &&
+        (backCommandPalette() || clearCommandPaletteScope())) ||
+      clearTypedText()
     if (!stepped) return
     event.preventDefault()
     event.stopPropagation()

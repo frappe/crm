@@ -39,7 +39,8 @@ let isListening = false
  *   still counts until SEQUENCE_TIMEOUT, unless it lands in a field.
  *
  * A bare key never runs in a field, under a dialog, menu or popover, or with
- * ⌘, Ctrl or Alt held. Nothing runs on a phone.
+ * ⌘, Ctrl or Alt held. A phone keeps only the ⌘ / Ctrl combos: a narrow
+ * window or a tablet with a keyboard still has ⌘K and ⌘S.
  */
 export function addShortcut(binding) {
   bindings.push(binding)
@@ -82,7 +83,8 @@ export function isOverlayOpen(root = document) {
 
 /** The one keydown handler. Exported for tests. */
 export function handleKeydown(event) {
-  if (isPhone.value || event.defaultPrevented || event.isComposing) return
+  if (event.defaultPrevented || event.isComposing) return
+  if (isPhone.value && !isModCombo(event)) return
   if (pending && finishSequence(event)) return
   const binding = findBinding(event)
   if (!binding) return

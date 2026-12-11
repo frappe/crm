@@ -109,14 +109,21 @@ describe('a bare key', () => {
     expect(action).not.toHaveBeenCalled()
   })
 
-  it('runs nothing on a phone', () => {
+  it('keeps only ⌘ / Ctrl combos on a phone', () => {
+    vi.useFakeTimers()
     const action = bind({ shortcut: SHORTCUTS.create })
     const save = bind({ shortcut: SHORTCUTS.save, whileTyping: true })
+    const go = vi.fn()
+    bind({ shortcut: SHORTCUTS.goTo, then: () => go })
     state.phone = true
-    press('c')
-    press('s', { ctrlKey: true })
+    expect(press('c').defaultPrevented).toBe(false)
+    press('g')
+    press('l')
     expect(action).not.toHaveBeenCalled()
-    expect(save).not.toHaveBeenCalled()
+    expect(go).not.toHaveBeenCalled()
+    document.body.innerHTML = '<input id="input" />'
+    press('s', { ctrlKey: true }, document.getElementById('input'))
+    expect(save).toHaveBeenCalledOnce()
   })
 
   it('leaves a key a component already took', () => {
