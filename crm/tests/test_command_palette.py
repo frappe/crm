@@ -196,7 +196,33 @@ class TestCommandPaletteDoctypes(TestCase):
 		slugs.return_value = {"crm-lead": "CRM Lead", "crm-deal": "CRM Deal", "todo": "ToDo"}
 		readable.return_value = ["ToDo", "CRM Lead", "FCRM Settings"]
 
-		self.assertEqual(get_searchable_doctypes(), [{"doctype": "CRM Lead"}, {"doctype": "ToDo"}])
+		self.assertEqual([row["doctype"] for row in get_searchable_doctypes()], ["CRM Lead", "ToDo"])
+
+	@patch("crm.global_search.get_doctypes_for_global_search", return_value=["ToDo"])
+	@patch("crm.api.command_palette.get_cached_doctypes_with_read")
+	@patch("crm.api.command_palette.get_doctype_slugs")
+	def test_searchable_doctypes_say_which_record_search_finds(self, slugs, readable, _settings):
+		slugs.return_value = {"crm-lead": "CRM Lead", "todo": "ToDo", "note": "Note"}
+		readable.return_value = ["CRM Lead", "ToDo", "Note"]
+
+		rows = {row["doctype"]: row for row in get_searchable_doctypes()}
+		self.assertEqual(
+			{doctype: row["in_record_search"] for doctype, row in rows.items()},
+			{"CRM Lead": True, "ToDo": True, "Note": False},
+		)
+		self.assertEqual(rows["CRM Lead"]["title_field"], "lead_name")
+
+	@patch("crm.api.command_palette.get_cached_doctypes_with_read", return_value=["CRM Lead", "ToDo"])
+	@patch("crm.api.command_palette.get_doctype_slugs")
+	def test_searchable_doctypes_say_what_the_user_can_create(self, slugs, _readable):
+		slugs.return_value = {"crm-lead": "CRM Lead", "todo": "ToDo"}
+		perms = [
+			frappe._dict(parent="ToDo", create=1, permlevel=0),
+			frappe._dict(parent="CRM Lead", create=0, permlevel=0),
+		]
+		with patch("crm.api.command_palette.get_valid_perms", return_value=perms):
+			rows = {row["doctype"]: row["can_create"] for row in get_searchable_doctypes()}
+		self.assertEqual(rows, {"CRM Lead": False, "ToDo": True})
 
 
 class TestCommandPaletteOtherDoctypes(TestCase):
@@ -701,5 +727,9 @@ class TestCommandPaletteApiRules(AgentApiRules, IntegrationTestCase):
 
 	def test_searchable_doctypes_contract(self):
 		rows = get_searchable_doctypes()
-		self.assertIn({"doctype": "CRM Lead"}, rows)
-		self.assertTrue(all(set(row) == {"doctype"} for row in rows))
+		self.assertIn(
+			{"doctype": "CRM Lead", "title_field": "lead_name", "in_record_search": True, "can_create": True},
+			rows,
+		)
+		keys = {"doctype", "title_field", "in_record_search", "can_create"}
+		self.assertTrue(all(set(row) == keys for row in rows))

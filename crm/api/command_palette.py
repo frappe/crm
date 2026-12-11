@@ -3,7 +3,7 @@ from collections import defaultdict
 
 import frappe
 from frappe import _
-from frappe.permissions import get_cached_doctypes_with_read
+from frappe.permissions import get_cached_doctypes_with_read, get_valid_perms
 from frappe.search.sqlite_search import SQLiteSearchIndexMissingError
 from frappe.utils import add_days, add_to_date, cint, now_datetime
 
@@ -126,12 +126,40 @@ def search_activity(query: str) -> list[dict]:
 def get_searchable_doctypes() -> list[dict]:
 	"""List the doctypes the user can read that open in CRM, by name.
 
-	Returns one `{doctype}` row per doctype, at most one per doctype on the site. A client loads
-	it once and matches the query against `doctype` itself, then calls `search` with
-	`include_doctypes` false.
+	Returns one row per doctype, at most one per doctype on the site: `doctype`; `title_field`, the
+	field that names a record; `in_record_search`, true when `search_records` finds its records
+	(the sidebar doctypes, and the others in Global Search Settings); and `can_create`, true when
+	the user may create one. A client loads it once and matches the query against `doctype` itself,
+	then calls `search` with `include_doctypes` false.
 	"""
 	readable = set(get_cached_doctypes_with_read(frappe.session.user))
-	return [{"doctype": doctype} for doctype in sorted(set(get_doctype_slugs().values()) & readable)]
+	doctypes = sorted(set(get_doctype_slugs().values()) & readable)
+	searched = set(SEARCH_TYPES) | set(get_readable_global_search_doctypes(doctypes))
+	title_fields = _get_title_fields(doctypes)
+	creatable = _get_creatable_doctypes()
+	return [
+		{
+			"doctype": doctype,
+			"title_field": title_fields.get(doctype) or "name",
+			"in_record_search": doctype in searched,
+			"can_create": doctype in creatable,
+		}
+		for doctype in doctypes
+	]
+
+
+def _get_title_fields(doctypes: list[str]) -> dict[str, str]:
+	"""Each doctype's title field in one query, not one DocType meta each; the sidebar doctypes
+	use the field record search names them by."""
+	rows = frappe.get_all(
+		"DocType", filters={"name": ["in", doctypes]}, fields=["name", "title_field"], as_list=True
+	)
+	return {**dict(rows), **{doctype: config[1] for doctype, config in SEARCH_TYPES.items()}}
+
+
+def _get_creatable_doctypes() -> set[str]:
+	"""The doctypes the user's roles may create, from DocPerm and Custom DocPerm."""
+	return {perm.parent for perm in get_valid_perms() if perm.create and not perm.permlevel}
 
 
 def _get_upcoming():
