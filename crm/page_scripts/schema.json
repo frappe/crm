@@ -467,6 +467,7 @@
 		"unknown_field": "warning",
 		"not_patchable": "warning",
 		"unknown_method": "error",
+		"dynamic_method": "warning",
 		"method_arguments": "error",
 		"unknown_tab": "error",
 		"promise_in_value": "error",

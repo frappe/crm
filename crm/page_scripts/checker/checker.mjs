@@ -5105,13 +5105,15 @@ var MAX_DEPTH = 20;
 * and any other expression as an "unknown" stub that passes every check.
 * `functions` holds each stub's syntax node, `lines` the line of each path,
 * `methods` the method paths of `run` properties, with the argument names a
-* click sends when they can be read.
+* click sends when they can be read, and `dynamicMethods` the `run` values
+* built from parts, whose method name it cannot read.
 */
 var Definition = class {
 	constructor(program) {
 		this.functions = /* @__PURE__ */ new Map();
 		this.lines = /* @__PURE__ */ new Map();
 		this.methods = [];
+		this.dynamicMethods = [];
 		this.declarations = getTopLevelDeclarations(program);
 	}
 	static isUnknown(value) {
@@ -5124,7 +5126,7 @@ var Definition = class {
 			case "ObjectExpression": return this.buildObject(node, path, depth);
 			case "ArrayExpression": return node.elements.map((element, index) => element && element.type !== "SpreadElement" ? this.build(element, `${path}.${index}`, depth + 1) : unknown());
 			case "Literal": return node.regex ? unknown() : node.value;
-			case "TemplateLiteral": return node.quasis.map((quasi) => quasi.value.cooked).join("");
+			case "TemplateLiteral": return node.expressions.length ? unknown() : node.quasis[0].value.cooked;
 			case "FunctionExpression":
 			case "ArrowFunctionExpression":
 			case "FunctionDeclaration": return this.stub(node);
@@ -5154,12 +5156,21 @@ var Definition = class {
 				arguments: getRunArguments(object.input)
 			});
 		}
+		if (run && this.isBuiltString(run.value)) {
+			const runPath = path ? `${path}.run` : "run";
+			this.dynamicMethods.push(getDynamicMethodProblem(runPath, run));
+		}
 		return object;
 	}
 	buildIdentifier(node, path, depth) {
 		if (node.name === "undefined") return void 0;
 		const declaration = this.declarations.get(node.name);
 		return declaration ? this.build(declaration, path, depth + 1) : unknown();
+	}
+	isBuiltString(node) {
+		const value = node.type === "Identifier" ? this.declarations.get(node.name) : node;
+		if (value?.type === "TemplateLiteral") return value.expressions.length > 0;
+		return value?.type === "BinaryExpression" && value.operator === "+";
 	}
 	stub(node) {
 		const stub = () => {};
@@ -5227,6 +5238,15 @@ function translatedText(node) {
 	const [first] = node.arguments;
 	return node.callee.type === "Identifier" && node.callee.name === "__" && first?.type === "Literal" && typeof first.value === "string" ? first.value : null;
 }
+/** A warning for a method name built at run time, which the checker cannot look up. */
+function getDynamicMethodProblem(path, node) {
+	return {
+		path,
+		code: "dynamic_method",
+		message: `The method name of ${path} is built at run time, so it cannot be checked: use a string literal`,
+		line: node.loc.start.line
+	};
+}
 function unknown() {
 	const stub = () => {};
 	stub[UNKNOWN] = true;
@@ -5251,7 +5271,7 @@ var COLUMN = Symbol("column");
 * Checks what handlers and properties do with `page`: unknown commands,
 * assignments to `page`, fieldnames read or written on `page.doc` that the
 * doctype lacks, the method paths of literal `page.call('a.b')` with the keys
-* of a literal argument object, literal tab names of `page.tabs.activate`,
+* of a literal argument object (a warning when the path is not a literal), literal tab names of `page.tabs.activate`,
 * and promises in a function that gives a property its value. A function's
 * parameters are as `functionParams` names them (`page` first unless the
 * schema says otherwise, such as `(value, row)` for a column's format), and
@@ -5431,6 +5451,7 @@ var AccessChecker = class {
 	}
 	checkCall(name, call) {
 		const first = getLiteral(call.arguments[0]);
+		if (name === "call" && first == null && call.arguments[0]) this.report(getDynamicMethodProblem("page.call", call));
 		if (name === "call" && first) {
 			const method = {
 				method: first,
@@ -5525,6 +5546,7 @@ function getMemberName(node) {
 	return getLiteral(node.property);
 }
 function getLiteral(node) {
+	if (node?.type === "TemplateLiteral" && !node.expressions.length) return node.quasis[0].value.cooked;
 	return node?.type === "Literal" && typeof node.value === "string" ? node.value : null;
 }
 function accessLevel(node) {
@@ -6241,6 +6263,7 @@ function checkScript(request) {
 		isUnknown: Definition.isUnknown,
 		report: reportAtPath
 	});
+	definition.dynamicMethods.forEach(report);
 	checkStoredSettings(value, request.knownNames.fields, reportAtPath);
 	checkAppOnly(value, schema, reportAtPath);
 	checkDialogKeys(value, request, reportAtPath);

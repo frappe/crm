@@ -1,4 +1,8 @@
-import { getKeyName, getObjectKeys } from './definition'
+import {
+  getDynamicMethodProblem,
+  getKeyName,
+  getObjectKeys,
+} from './definition'
 
 const SKIPPED_KEYS = new Set(['parent', 'loc', 'start', 'end', 'type'])
 const TABLE_COMMANDS = new Set(['rows', 'addRow', 'removeRow'])
@@ -12,7 +16,7 @@ const COLUMN = Symbol('column')
  * Checks what handlers and properties do with `page`: unknown commands,
  * assignments to `page`, fieldnames read or written on `page.doc` that the
  * doctype lacks, the method paths of literal `page.call('a.b')` with the keys
- * of a literal argument object, literal tab names of `page.tabs.activate`,
+ * of a literal argument object (a warning when the path is not a literal), literal tab names of `page.tabs.activate`,
  * and promises in a function that gives a property its value. A function's
  * parameters are as `functionParams` names them (`page` first unless the
  * schema says otherwise, such as `(value, row)` for a column's format), and
@@ -308,6 +312,8 @@ export class AccessChecker {
 
   checkCall(name, call) {
     const first = getLiteral(call.arguments[0])
+    if (name === 'call' && first == null && call.arguments[0])
+      this.report(getDynamicMethodProblem('page.call', call))
     if (name === 'call' && first) {
       const method = {
         method: first,
@@ -480,7 +486,10 @@ function getMemberName(node) {
   return getLiteral(node.property)
 }
 
+// a string literal, or a template literal with no expressions
 function getLiteral(node) {
+  if (node?.type === 'TemplateLiteral' && !node.expressions.length)
+    return node.quasis[0].value.cooked
   return node?.type === 'Literal' && typeof node.value === 'string'
     ? node.value
     : null

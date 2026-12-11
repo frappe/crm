@@ -12,6 +12,7 @@ from crm.api.generic_pages import (
 )
 from crm.page_scripts.checker import CheckerUnavailable, run_checker
 from crm.page_scripts.fields import DocFields, ListFields
+from crm.page_scripts.methods import get_api_script_names
 from crm.page_scripts.names import SiteNames
 from crm.page_scripts.rows import ScriptRows
 from crm.page_scripts.rules import DIALOG_NOTE, VIEW_RULES
@@ -21,6 +22,9 @@ VIEWS_KEYS = ("record", "views", "default_view")
 # the keys whose items a doctype's record.js adds, as its views.json lists them
 APP_ITEM_KEYS = ("tabs", "panelSections")
 DEFAULT_VIEWS = ["list", "group_by", "kanban"]
+# the views whose scripts call the server, with page.call or a run path
+CALLING_VIEWS = ("Form", "List")
+MAX_SERVER_SCRIPTS = 50
 
 
 def get_script_context(doctype: str, view: str) -> dict:
@@ -37,7 +41,25 @@ def get_script_context(doctype: str, view: str) -> dict:
 	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
 	dialog = {"opensIn": DIALOG_NOTE} if view == "Form" and pages.get("record") == "dialog" else {}
 	views = {"views": {key: pages[key] for key in VIEWS_KEYS if key in pages}}
-	return {**note, "rules": VIEW_RULES[view], **dialog, **views, **writer.get(), **fields, **scripts}
+	server = {"apiServerScripts": get_api_server_scripts()} if view in CALLING_VIEWS else {}
+	return {
+		**note,
+		"rules": VIEW_RULES[view],
+		**dialog,
+		**views,
+		**writer.get(),
+		**fields,
+		**server,
+		**scripts,
+	}
+
+
+def get_api_server_scripts() -> dict:
+	"""{names, total?}: the first MAX_SERVER_SCRIPTS enabled API Server Script names; total when cut."""
+	names = get_api_script_names()
+	if len(names) <= MAX_SERVER_SCRIPTS:
+		return {"names": names}
+	return {"names": names[:MAX_SERVER_SCRIPTS], "total": len(names)}
 
 
 def get_crm_doctype_note(doctype: str) -> dict:

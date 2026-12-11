@@ -372,6 +372,101 @@ class TestMethodPaths(IntegrationTestCase):
 			self.assertIn("is not a whitelisted method", problem["message"])
 
 
+def insert_api_script(api_method: str, disabled: int = 0) -> str:
+	"""An API Server Script named `api_method`; the class's rollback removes it."""
+	frappe.db.delete("Server Script", {"api_method": api_method})
+	frappe.client_cache.delete_value("server_script_map")
+	script = frappe.get_doc(
+		doctype="Server Script",
+		name=f"Page script test {api_method}",
+		script_type="API",
+		api_method=api_method,
+		script="frappe.response['message'] = 'ok'",
+		disabled=disabled,
+	).insert()
+	return script.name
+
+
+class TestServerScriptNames(IntegrationTestCase):
+	def setUp(self):
+		# the rollback comes at the end of the class: drop the scripts an earlier test added
+		frappe.db.delete("Server Script", {"name": ["like", "Page script test %"]})
+		self.enterContext(self.enable_safe_exec())
+		self.addCleanup(frappe.client_cache.delete_value, "server_script_map")
+
+	def test_an_enabled_api_server_script_is_a_method(self):
+		insert_api_script("deal_score")
+		insert_api_script("crm.custom.score_deal")
+		script = """export default {
+  header: { a: { label: 'A', run: 'deal_score', input: [{ fieldname: 'x', fieldtype: 'Data' }] } },
+  async onOpen(page) { await page.call('crm.custom.score_deal', { anything: 1 }) },
+}"""
+		self.assertEqual(check(script).problems, [])
+
+	def test_a_disabled_or_unknown_name_is_unknown(self):
+		insert_api_script("old_score", disabled=1)
+		for name in ("old_score", "no_such_script"):
+			[problem] = check(f"export default {{ onOpen(page) {{ page.call('{name}') }} }}").problems
+			self.assertEqual((problem["code"], problem["path"]), ("unknown_method", "page.call"), name)
+			self.assertIn("nor an enabled API Server Script", problem["message"])
+		[problem] = check("export default { onOpen(page) { page.call('crm.api.no_such.method') } }").problems
+		self.assertIn("no enabled API Server Script of that name", problem["message"])
+
+	def test_a_script_is_unknown_while_server_scripts_are_off(self):
+		insert_api_script("deal_score")
+		with patch("crm.page_scripts.methods.is_safe_exec_enabled", return_value=False):
+			[problem] = check("export default { onOpen(page) { page.call('deal_score') } }").problems
+		self.assertEqual(problem["code"], "unknown_method")
+		self.assertIn("server scripts are off", problem["message"])
+
+	def test_a_whitelisted_path_still_has_its_signature_checked(self):
+		insert_api_script("deal_score")
+		[problem] = check(call_script("update_record", ", { deal: 1 }")).problems
+		self.assertEqual(problem["code"], "method_arguments")
+
+	def test_a_script_wins_over_a_python_method_of_the_same_path(self):
+		# frappe.handler.execute_cmd runs the script first: its arguments are not checked
+		insert_api_script(f"{HERE_MODULE}.update_record")
+		self.assertEqual(check(call_script("update_record", ", { deal: 1 }")).problems, [])
+
+
+class TestDynamicMethods(IntegrationTestCase):
+	def test_a_method_name_built_at_run_time_is_a_warning(self):
+		script = """const PATH = 'crm.api.' + 'x'
+export default {
+  header: { a: { label: 'A', run: `crm.api.${'x'}` }, b: { label: 'B', run: PATH } },
+}"""
+		problems = check(script).problems
+		self.assertEqual(
+			[(p["code"], p["path"], p["level"], p["line"]) for p in problems],
+			[
+				("dynamic_method", "header.a.run", "warning", 3),
+				("dynamic_method", "header.b.run", "warning", 3),
+			],
+		)
+		self.assertIn("cannot be checked: use a string literal", problems[0]["message"])
+		for method in ("`crm.api.${page.doctype}`", "'crm.api.' + page.doctype", "method"):
+			[problem] = check(f"export default {{ onOpen(page) {{ page.call({method}) }} }}").problems
+			self.assertEqual(
+				(problem["code"], problem["path"], problem["level"]),
+				("dynamic_method", "page.call", "warning"),
+			)
+
+	def test_a_template_literal_without_expressions_is_a_string(self):
+		script = f"""export default {{
+  header: {{ a: {{ label: 'A', run: `{HERE_MODULE}.update_record` }} }},
+  onOpen(page) {{ page.call(`{HERE_MODULE}.read_form_dict`) }},
+}}"""
+		self.assertEqual(check(script).problems, [])
+		[problem] = check("export default { onOpen(page) { page.call(`crm.api.missing.method`) } }").problems
+		self.assertEqual(problem["code"], "unknown_method")
+
+	def test_a_function_run_is_not_a_method_name(self):
+		for run in ("(page) => page.call('frappe.ping')", "someFunction", "makeRun('x')"):
+			script = f"export default {{ header: {{ a: {{ label: 'A', run: {run} }} }} }}"
+			self.assertEqual(check(script).problems, [], run)
+
+
 def call_script(method: str, arguments: str) -> str:
 	return (
 		f"export default {{ async onOpen(page) {{ await page.call('{HERE_MODULE}.{method}'{arguments}) }} }}"

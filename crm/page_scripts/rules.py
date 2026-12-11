@@ -7,6 +7,7 @@ TABLE_ROWS = "A value derived from table rows (a total) is kept in the table's o
 RUN_PATH = (
 	"run is a method path (called with {doctype, name} plus the input values, then reload) or a function."
 )
+SERVER_METHOD = "page.call and run take a whitelisted method path or the name of an enabled API Server Script (apiServerScripts)."
 CHANGE_SCRIPT = "Change script.script when the page has one, else write a new one. Leave standard and class scripts alone."
 SAVE_ONCE = "Call crm.api.scripts.save_script {doctype, view, script} once: it checks first and saves nothing when a problem has level error. Fix the problems and call it again."
 ROW_PROPERTY = (
@@ -43,6 +44,7 @@ SCRIPT_RULES = [
 	HANDLERS,
 	TABLE_ROWS,
 	RUN_PATH,
+	SERVER_METHOD,
 	CHANGE_SCRIPT,
 	SAVE_ONCE,
 ]
@@ -55,6 +57,7 @@ VIEW_RULES = {
 		ROW_PROPERTY,
 		HANDLERS,
 		LIST_RUN_PATH,
+		SERVER_METHOD,
 		CHANGE_SCRIPT,
 		SAVE_ONCE,
 	],
