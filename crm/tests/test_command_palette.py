@@ -1,3 +1,4 @@
+import time
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -17,6 +18,7 @@ from crm.api.command_palette import (
 	_search_other_doctypes,
 	_upcoming_task,
 	get_searchable_doctypes,
+	save_recent_items,
 	search,
 	search_activity,
 	search_records,
@@ -24,6 +26,7 @@ from crm.api.command_palette import (
 from crm.api.generic_pages import clear_doctype_slugs, get_doctype_slugs
 from crm.create_text_fields import get_cached_create_text_fields, get_create_text_fields
 from crm.global_search import get_readable_global_search_doctypes
+from crm.palette_recent import RECENT_KEY, RecentItems, merge
 from crm.search_sqlite import clear_parent_doctypes_cache
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_record_api import AgentApiRules
@@ -522,7 +525,9 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 	def test_search_response_contract(self):
 		"""Keys and types of crm.api.command_palette.search; route keys are deprecated."""
 		result = search("ownleadmarker")
-		self.assertEqual(set(result), {"matches", "doctypes", "activity", "recent", "upcoming"})
+		self.assertEqual(
+			set(result), {"matches", "doctypes", "activity", "recent", "recent_items", "upcoming"}
+		)
 		[row] = result["activity"]
 		self.assertEqual(set(row), ACTIVITY_KEYS)
 		self.assertTrue(all(isinstance(row[key], str) for key in ACTIVITY_KEYS - {"route_name"}))
@@ -776,7 +781,9 @@ def make_named_lead(owner, name, mobile_no):
 
 class TestCommandPaletteApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = command_palette
-	methods = frozenset({"search", "search_records", "search_activity", "get_searchable_doctypes"})
+	methods = frozenset(
+		{"search", "search_records", "search_activity", "get_searchable_doctypes", "save_recent_items"}
+	)
 	reads = frozenset({"search_activity", "get_searchable_doctypes"})
 	# the old client posts `search`; a list of doctypes does not fit a query string
 	reads_with_post = frozenset({"search", "search_records"})
@@ -806,3 +813,108 @@ class TestCommandPaletteApiRules(AgentApiRules, IntegrationTestCase):
 		)
 		keys = {"doctype", "title_field", "in_record_search", "can_create", "create_text_field"}
 		self.assertTrue(all(set(row) == keys for row in rows))
+
+
+NOW = int(time.time() * 1000)
+
+
+class TestRecentItemsMerge(TestCase):
+	def test_newest_first_each_item_once_five_in_all(self):
+		phone = [
+			{"command": "create-lead", "used_at": NOW - 1},
+			{"doctype": "CRM Lead", "name": "L-1", "used_at": NOW - 5},
+		]
+		laptop = [
+			{"doctype": "CRM Lead", "name": "L-1", "used_at": NOW - 2},
+			*({"command": f"c-{i}", "used_at": NOW - 10 - i} for i in range(5)),
+		]
+
+		merged = merge(phone, laptop)
+
+		self.assertEqual(
+			merged,
+			[
+				{"command": "create-lead", "used_at": NOW - 1},
+				{"doctype": "CRM Lead", "name": "L-1", "used_at": NOW - 2},
+				{"command": "c-0", "used_at": NOW - 10},
+				{"command": "c-1", "used_at": NOW - 11},
+				{"command": "c-2", "used_at": NOW - 12},
+			],
+		)
+
+	def test_items_are_checked_and_reduced_to_known_keys(self):
+		self.assertEqual(
+			RecentItems.clean({"command": "theme-dark", "used_at": NOW, "title": "<b>x</b>"}),
+			{"command": "theme-dark", "used_at": NOW},
+		)
+		bad = [
+			"not an object",
+			{"command": "x" * 141, "used_at": NOW},
+			{"command": "line\nbreak", "used_at": NOW},
+			{"command": "", "doctype": None, "used_at": NOW},
+			{"command": "x", "used_at": "soon"},
+			{"command": "x", "used_at": NOW + 2 * 24 * 60 * 60 * 1000},
+			{"doctype": "CRM Lead", "name": 5, "used_at": NOW},
+		]
+		for item in bad:
+			with self.subTest(item=item), self.assertRaises(frappe.ValidationError):
+				RecentItems.clean(item)
+		with self.assertRaises(frappe.ValidationError):
+			RecentItems.check_list([{"command": "x", "used_at": NOW}] * 6)
+
+
+class TestRecentItems(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		load_crm_user_test_records()
+		cls.lead = make_lead(SALES_USER)
+		cls.hidden = make_lead(OTHER_SALES_USER)
+
+	def setUp(self):
+		frappe.set_user(SALES_USER)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.defaults.clear_user_default(RECENT_KEY, SALES_USER)
+
+	def test_two_devices_keep_each_others_items(self):
+		save_recent_items([{"command": "create-lead", "used_at": NOW - 10}])
+		saved = save_recent_items(
+			[
+				{"doctype": "CRM Lead", "name": self.lead, "used_at": NOW - 5},
+				{"doctype": "No Such Doctype", "name": "x", "used_at": NOW - 1},
+			]
+		)
+
+		self.assertEqual(
+			saved,
+			[
+				{"doctype": "CRM Lead", "name": self.lead, "used_at": NOW - 5},
+				{"command": "create-lead", "used_at": NOW - 10},
+			],
+		)
+
+	def test_search_returns_saved_items_with_titles_and_drops_unreadable_records(self):
+		save_recent_items(
+			[
+				{"doctype": "CRM Lead", "name": self.hidden, "used_at": NOW - 1},
+				{"doctype": "CRM Lead", "name": self.lead, "used_at": NOW - 2},
+				{"command": "user-menu-theme-dark", "used_at": NOW - 3},
+			]
+		)
+
+		result = search("")
+
+		self.assertEqual(
+			result["recent_items"],
+			[
+				{"doctype": "CRM Lead", "name": self.lead, "used_at": NOW - 2},
+				{"command": "user-menu-theme-dark", "used_at": NOW - 3},
+			],
+		)
+		self.assertEqual([row["name"] for row in result["recent"]], [self.lead])
+		self.assertEqual(search("re")["recent_items"], [])
+
+	def test_saved_items_are_per_user(self):
+		save_recent_items([{"command": "create-deal", "used_at": NOW}])
+		frappe.set_user(OTHER_SALES_USER)
+		self.assertEqual(search("")["recent_items"], [])
