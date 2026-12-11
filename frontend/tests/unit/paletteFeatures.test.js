@@ -60,7 +60,14 @@ const ROWS = [
     title_field: 'description',
     in_record_search: false,
     can_create: true,
+    create_text_field: null,
   },
+]
+const OTHER_ROWS = [
+  { doctype: 'Item', can_create: true, create_text_field: 'item_name' },
+  { doctype: 'HD Ticket', can_create: true, create_text_field: 'subject' },
+  { doctype: 'Role', can_create: true, create_text_field: '__newname' },
+  { doctype: 'Item Price', can_create: false, create_text_field: 'item_code' },
 ]
 
 beforeEach(() => {
@@ -439,6 +446,140 @@ describe('create from typed text', () => {
       ['New deal "Acme"', 'New organization "Acme"'],
     )
     palette.backCommandPalette()
+  })
+})
+
+describe('create any type from typed text', () => {
+  const rows = [...ROWS, ...OTHER_ROWS]
+
+  it('creates a type whose form takes the text, and fills its field', () => {
+    expect(text.canCreateFromText('Item', rows)).toBe(true)
+    expect(text.canCreateFromText('Role', rows)).toBe(true)
+    expect(text.canCreateFromText('ToDo', rows)).toBe(false)
+    expect(text.canCreateFromText('Item Price', rows)).toBe(false)
+    expect(text.getCreateValues('Item', ' Bolt ', rows)).toEqual({
+      item_name: 'Bolt',
+    })
+    expect(text.getCreateValues('Role', 'Auditor', rows)).toEqual({
+      __newname: 'Auditor',
+    })
+    expect(text.getCreateValues('ToDo', 'Call', rows)).toEqual({})
+  })
+
+  it("uses the page's type, so an Item list offers a new item", () => {
+    const command = text.getCreateTextCommand({
+      text: 'Bolt',
+      records: [],
+      isSettled: true,
+      scope: null,
+      pageDoctype: 'Item',
+      rows,
+      create: vi.fn(),
+    })
+    expect(command.title).toBe('New item "Bolt"')
+  })
+
+  it('names a type as a noun in a sentence, keeping acronyms', () => {
+    expect(text.getSentenceNoun('HD Ticket')).toBe('HD ticket')
+    expect(text.getSentenceNoun('Item Group')).toBe('item group')
+    expect(text.getSentenceNoun('CRM Lead')).toBe('lead')
+    expect(text.getSentenceNoun('ToDo')).toBe('ToDo')
+  })
+
+  it("lists CRM's types first, then the others by name", () => {
+    expect(text.getOtherTypes('CRM Lead', rows)).toEqual([
+      'CRM Deal',
+      'CRM Organization',
+      'HD Ticket',
+      'Item',
+      'Role',
+    ])
+  })
+
+  it('Other types is a palette level that typing filters and caps', async () => {
+    const many = Array.from({ length: 100 }, (_, index) => ({
+      doctype: `Zone ${String(index).padStart(3, '0')}`,
+      can_create: true,
+      create_text_field: 'zone_name',
+    }))
+    const create = vi.fn()
+    const command = text.createTextCommand(
+      'Acme',
+      'CRM Lead',
+      [...rows, ...many],
+      create,
+    )
+    await command.tab.run()
+    const titles = () =>
+      palette.commandPaletteItems.value.map((item) => item.title)
+    expect(titles()).toHaveLength(2 + text.OTHER_TYPES_LIMIT + 1)
+    expect(titles().at(-1)).toBe(
+      `Type to find ${3 + 100 - text.OTHER_TYPES_LIMIT} more types`,
+    )
+    expect(titles().slice(0, 3)).toEqual([
+      'New deal "Acme"',
+      'New organization "Acme"',
+      'New HD ticket "Acme"',
+    ])
+    palette.commandPaletteQuery.value = 'item'
+    expect(titles()).toEqual(['New item "Acme"'])
+    palette.commandPaletteQuery.value = 'zone 09'
+    expect(titles()).toHaveLength(10)
+    palette.commandPaletteItems.value
+      .find((item) => item.title === 'New zone 090 "Acme"')
+      .perform()
+    expect(create).toHaveBeenCalledWith('Zone 090', { zone_name: 'Acme' })
+    palette.backCommandPalette()
+  })
+
+  it('names the doctype under rows whose noun another type shares', async () => {
+    const shared = [
+      ...rows,
+      { doctype: 'Territory', can_create: true, create_text_field: 'name1' },
+      {
+        doctype: 'CRM Territory',
+        can_create: true,
+        create_text_field: 'name2',
+      },
+      { doctype: 'Deal', can_create: true, create_text_field: 'name3' },
+    ]
+    expect([...text.getSharedNouns(shared)]).toEqual(['territory', 'deal'])
+    expect(
+      text
+        .createTypeCommands('create territ', shared)
+        .map((row) => [row.title, row.subtitle]),
+    ).toEqual([
+      ['Create Territory', 'Territory'],
+      ['Create Territory', 'CRM Territory'],
+    ])
+    await text.createTextCommand('Acme', 'CRM Lead', shared, vi.fn()).tab.run()
+    const rowsShown = palette.commandPaletteItems.value
+    expect(
+      rowsShown.find((row) => row.id === 'create-text-Item').subtitle,
+    ).toBe(undefined)
+    // CRM's own type is what the noun means
+    expect(
+      rowsShown.find((row) => row.id === 'create-text-CRM Deal').subtitle,
+    ).toBe(undefined)
+    expect(
+      rowsShown.find((row) => row.id === 'create-text-CRM Territory').subtitle,
+    ).toBe('CRM Territory')
+    palette.backCommandPalette()
+  })
+
+  it('"create item" offers Create rows for the types the user may create', () => {
+    const titles = (query) =>
+      text.createTypeCommands(query, rows).map((row) => row.title)
+    expect(titles('create item')).toEqual(['Create Item'])
+    expect(titles('new hd')).toEqual(['Create HD Ticket'])
+    expect(titles('add rol')).toEqual(['Create Role'])
+    // CRM's own types have their Create rows already
+    expect(titles('create deal')).toEqual([])
+    expect(titles('item')).toEqual([])
+    expect(titles('create i')).toEqual([])
+    const [row] = text.createTypeCommands('create item', rows)
+    expect(row).toMatchObject({ group: 'Create', doctype: 'Item' })
+    expect(row.rank).toBeLessThan(0.5)
   })
 })
 

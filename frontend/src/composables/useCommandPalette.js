@@ -28,8 +28,13 @@ export const commandPaletteBreadcrumbs = computed(() =>
   stack.value.map((level) => level.title),
 )
 
+// a level's `match(commands, query)` picks the rows to rank, so a long level draws only a few
 const currentCommands = computed(() => {
-  return stack.value.at(-1)?.commands || commandProvider.value()
+  const level = stack.value.at(-1)
+  if (!level) return commandProvider.value()
+  return level.match
+    ? level.match(level.commands, commandPaletteQuery.value)
+    : level.commands
 })
 
 export const commandPaletteGroups = computed(() => {
@@ -131,12 +136,16 @@ export async function runCommandPaletteItem(command) {
   }
 }
 
-/** Opens a drill-down level: `command` has a `title` and async `children()`. */
+/**
+ * Opens a drill-down level: `command` has a `title` and async `children()`,
+ * and may have `match(commands, query)`, the rows to rank for the text.
+ */
 export async function openChildren(command) {
   commandPaletteLoading.value = true
   try {
     const commands = checkedFirst(await command.children())
-    stack.value = [...stack.value, { title: command.title, commands }]
+    const level = { title: command.title, commands, match: command.match }
+    stack.value = [...stack.value, level]
     commandPaletteQuery.value = ''
   } catch (error) {
     showCommandError(error)

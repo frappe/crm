@@ -8,6 +8,7 @@ from frappe.search.sqlite_search import SQLiteSearchIndexMissingError
 from frappe.utils import add_days, add_to_date, cint, now_datetime
 
 from crm.api.generic_pages import get_doctype_slug, get_doctype_slugs
+from crm.create_text_fields import get_cached_create_text_fields
 from crm.fcrm.doctype.crm_task.rules import is_follow_up
 from crm.global_search import get_readable_global_search_doctypes, search_global_index
 from crm.record_search import RECORD_SEARCHES, SEARCH_TYPES, can_serve
@@ -128,21 +129,25 @@ def get_searchable_doctypes() -> list[dict]:
 
 	Returns one row per doctype, at most one per doctype on the site: `doctype`; `title_field`, the
 	field that names a record; `in_record_search`, true when `search_records` finds its records
-	(the sidebar doctypes, and the others in Global Search Settings); and `can_create`, true when
-	the user may create one. A client loads it once and matches the query against `doctype` itself,
-	then calls `search` with `include_doctypes` false.
+	(the sidebar doctypes, and the others in Global Search Settings); `can_create`, true when the
+	user may create one; and `create_text_field`, the field a new record's typed name fills:
+	`__newname` when the doctype is named by prompt, else its title field when that is plain text the
+	user can type into, else null. A client loads it once and matches the query against `doctype`
+	itself, then calls `search` with `include_doctypes` false.
 	"""
 	readable = set(get_cached_doctypes_with_read(frappe.session.user))
 	doctypes = sorted(set(get_doctype_slugs().values()) & readable)
 	searched = set(SEARCH_TYPES) | set(get_readable_global_search_doctypes(doctypes))
 	title_fields = _get_title_fields(doctypes)
 	creatable = _get_creatable_doctypes()
+	text_fields = get_cached_create_text_fields()
 	return [
 		{
 			"doctype": doctype,
 			"title_field": title_fields.get(doctype) or "name",
 			"in_record_search": doctype in searched,
 			"can_create": doctype in creatable,
+			"create_text_field": text_fields.get(doctype),
 		}
 		for doctype in doctypes
 	]
