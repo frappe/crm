@@ -21,11 +21,13 @@
             v-if="action.component && getScriptProps && !vertical"
             v-bind="getScriptProps(action, 'action')"
           />
-          <Tooltip
+          <!-- a labelled button's tooltip shows only its key -->
+          <ShortcutTooltip
             v-else
-            :text="__(action.label)"
-            :placement="vertical ? 'left' : 'top'"
-            :disabled="index < labelled"
+            :label="__(action.label)"
+            :combo="action.shortcut ? getShortcutCombo(action.shortcut) : ''"
+            :side="vertical ? 'left' : 'top'"
+            :disabled="index < labelled && !action.shortcut"
           >
             <Button
               :icon="index < labelled ? undefined : action.icon"
@@ -36,7 +38,7 @@
               :disabled="Boolean(action.disabled)"
               @click="emit('run', action.key)"
             />
-          </Tooltip>
+          </ShortcutTooltip>
         </slot>
       </template>
       <Dropdown v-if="overflow.length" :options="overflow" align="end">
@@ -51,12 +53,14 @@
 </template>
 
 <script setup>
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { useFittedActions } from '@/composables/fittedActions'
-import { Dropdown, Tooltip, TooltipProvider } from 'frappe-ui'
+import { getShortcutCombo } from '@/utils/shortcuts'
+import { Dropdown, TooltipProvider } from 'frappe-ui'
 import { computed, useTemplateRef } from 'vue'
 
 const props = defineProps({
-  /** `{ key, label, icon, iconOnly, menuOnly, theme, disabled }` in row order (getPanelQuickActions). */
+  /** `{ key, label, icon, iconOnly, menuOnly, theme, disabled, shortcut }` in row order (getPanelQuickActions). */
   actions: { type: Array, required: true },
   /** The collapsed strip: icons only, all of them. */
   vertical: { type: Boolean, default: false },

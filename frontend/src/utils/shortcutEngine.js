@@ -37,12 +37,16 @@ let isListening = false
  * - `then(event)`: a sequence; the action for the second key, or null.
  *   `onWait()` runs once the second key is `wait` ms late; the second key
  *   still counts until SEQUENCE_TIMEOUT, unless it lands in a field.
+ * - `within()`: the dialog the binding belongs to (an element in it, as the
+ *   record dialog's): its keys run while it is the only overlay open.
+ * - `last`: runs after every other listener of the key, and only when none
+ *   took it; the browser's default stays (⌘↵ in a dialog).
  *
- * A bare key never runs in a field, under a dialog, menu or popover, or with
- * ⌘, Ctrl or Alt held. A list's or a record's ⌘ combo (its shortcut's
- * `scope`) keeps out of overlays too, unless it works while typing (⌘S). A
- * phone keeps only the ⌘ / Ctrl combos: a narrow window or a tablet with a
- * keyboard still has ⌘K and ⌘S.
+ * A bare key never runs in a field, under a dialog, menu or popover (other
+ * than its own `within`), or with ⌘, Ctrl or Alt held. A list's or a
+ * record's ⌘ combo (its shortcut's `scope`) keeps out of overlays too, unless
+ * it works while typing (⌘S). A phone keeps only the ⌘ / Ctrl combos: a
+ * narrow window or a tablet with a keyboard still has ⌘K and ⌘S.
  */
 export function addShortcut(binding) {
   bindings.push(binding)
@@ -56,13 +60,14 @@ export function addShortcut(binding) {
 
 /** Whether a key may run now for `binding`: bare keys and ⌘ / Ctrl combos differ. */
 export function canRun(event, binding = {}) {
+  const own = binding.within?.() || null
   if (isModCombo(event)) {
     if (binding.whileTyping) return binding.inDialog || !isDialogOpen()
     if (isTypingTarget(event.target)) return false
-    if (isPageKey(binding)) return !isOverlayOpen()
+    if (isPageKey(binding)) return !isOverlayOpen(own)
     return binding.inDialog || !isDialogOpen()
   }
-  return isBareKey(event) && !isOverlayOpen()
+  return isBareKey(event) && !isOverlayOpen(own)
 }
 
 // a list's or a record's key acts on the page (or its own dialog) under it
@@ -85,9 +90,14 @@ export function isTypingTarget(target) {
   return Boolean(target?.closest?.(TYPING_SELECTOR))
 }
 
-/** Whether a dialog, a menu or a popover is open, whose keys come first. */
-export function isOverlayOpen(root = document) {
-  return isDialogOpen() || Boolean(root.querySelector(OVERLAY_SELECTOR))
+/**
+ * Whether a dialog, a menu or a popover is open, whose keys come first; the
+ * dialog that holds `own` (a binding's `within`) does not count.
+ */
+export function isOverlayOpen(own = null) {
+  if (isDialogOpen()) return true
+  const overlays = document.querySelectorAll(OVERLAY_SELECTOR)
+  return [...overlays].some((overlay) => !own || !overlay.contains(own))
 }
 
 /** The one keydown handler. Exported for tests. */
@@ -97,9 +107,15 @@ export function handleKeydown(event) {
   if (pending && finishSequence(event)) return
   const binding = findBinding(event)
   if (!binding) return
+  if (binding.last) return runLast(event, binding)
   event.preventDefault()
   if (binding.then) startSequence(binding)
   else binding.action(event)
+}
+
+// after the event has reached every listener: one that took it wins
+function runLast(event, binding) {
+  setTimeout(() => event.defaultPrevented || binding.action(event))
 }
 
 function findBinding(event) {

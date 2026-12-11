@@ -510,3 +510,36 @@ describe("a script command's row", () => {
     expect(row({ saveShortcut: false }).shortcut).toBeUndefined()
   })
 })
+
+describe('record rows with their keys', () => {
+  const on = (isOn) => ({ isOn: () => isOn, run: vi.fn() })
+  const keys = {
+    status: on(true),
+    assign: on(false),
+    assignToMe: on(false),
+    remove: on(true),
+    back: on(true),
+  }
+  const quickActions = [
+    { key: 'comment', label: 'Comment', shortcut: SHORTCUTS.comment },
+  ]
+  const menuActions = [
+    { label: 'Delete', shortcut: SHORTCUTS.deleteRecord, onClick: vi.fn() },
+  ]
+
+  it('shows the keys that work now', () => {
+    const commands = genericRecordCommands(
+      context({ keys, quickActions, menuActions }),
+    )
+    expect(find(commands, 'Change status').shortcut).toBe(SHORTCUTS.status)
+    expect(find(commands, 'Add comment').shortcut).toBe(SHORTCUTS.comment)
+    expect(find(commands, 'Delete').shortcut).toBe(SHORTCUTS.deleteRecord)
+  })
+
+  it('shows none where the keys are off (a phone, the Arrange page)', () => {
+    const commands = genericRecordCommands(
+      context({ keys: null, quickActions, menuActions }),
+    )
+    expect(commands.filter((command) => command.shortcut)).toEqual([])
+  })
+})

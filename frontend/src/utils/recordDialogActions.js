@@ -48,8 +48,14 @@ function isPlain(item) {
   return !item.component
 }
 
+// a script action keeps the key it names (`shortcut`)
 function toQuick(action) {
-  return { label: action.label, icon: action.icon, onClick: () => action.run() }
+  return {
+    label: action.label,
+    icon: action.icon,
+    shortcut: action.shortcut,
+    onClick: () => action.run(),
+  }
 }
 
 function toGroup(group) {

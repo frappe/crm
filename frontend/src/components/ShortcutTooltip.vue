@@ -1,5 +1,5 @@
 <template>
-  <Tooltip v-if="!disabled">
+  <Tooltip v-if="!disabled" :side="side">
     <!-- frappe-ui's bubble draws the surface -->
     <template #content>
       <span class="flex items-center gap-1">
@@ -41,12 +41,14 @@ interface Props {
   combo?: string | string[]
   altCombos?: string[]
   disabled?: boolean
+  side?: 'top' | 'right' | 'bottom' | 'left'
 }
 
 const props = withDefaults(defineProps<Props>(), {
   combo: '',
   altCombos: () => [],
   disabled: false,
+  side: 'top',
 })
 
 const isMac = computed(() => {

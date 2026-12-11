@@ -1,6 +1,7 @@
 <!-- The Assigned to editor on a computer: the avatars open a user search; each tick assigns, each untick unassigns. -->
 <template>
   <MultiSelect
+    v-model:open="open"
     :modelValue="assigned"
     :options="groups"
     :query="query"
@@ -13,20 +14,25 @@
     @update:query="(text) => (query = text)"
     @update:open="(open) => open && reset()"
   >
-    <template #trigger="{ open }">
-      <button
-        type="button"
-        class="flex w-fit min-w-0 max-w-full items-center gap-1 rounded-4 px-1.5 py-1 transition hover:bg-surface-gray-2 focus-visible:focus-ring"
-        :aria-label="summary"
+    <template #trigger="{ open: isOpen }">
+      <ShortcutTooltip
+        :label="__('Assign')"
+        :combo="getShortcutCombo(SHORTCUTS.assign)"
       >
-        <PeopleAvatars :people="people" :placeholder="__('Add people…')" />
-        <span
-          v-if="people.length"
-          class="lucide-chevron-down size-3.5 shrink-0 text-ink-gray-5 transition-transform"
-          :class="{ 'rotate-180': open }"
-          aria-hidden="true"
-        />
-      </button>
+        <button
+          type="button"
+          class="flex w-fit min-w-0 max-w-full items-center gap-1 rounded-4 px-1.5 py-1 transition hover:bg-surface-gray-2 focus-visible:focus-ring"
+          :aria-label="summary"
+        >
+          <PeopleAvatars :people="people" :placeholder="__('Add people…')" />
+          <span
+            v-if="people.length"
+            class="lucide-chevron-down size-3.5 shrink-0 text-ink-gray-5 transition-transform"
+            :class="{ 'rotate-180': isOpen }"
+            aria-hidden="true"
+          />
+        </button>
+      </ShortcutTooltip>
     </template>
     <!-- each pick writes at once, so no Select All or Clear All -->
     <template #footer />
@@ -42,9 +48,11 @@
 </template>
 
 <script setup>
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import PeopleAvatars from '@/components/GenericRecord/people/PeopleAvatars.vue'
-import { useUserSearch } from '@/composables/recordPeople'
+import { useAssignPickerOpen, useUserSearch } from '@/composables/recordPeople'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { MultiSelect } from 'frappe-ui'
 import { computed } from 'vue'
 
@@ -54,6 +62,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['assign', 'unassign'])
+
+// a record page's A key opens it too
+const open = useAssignPickerOpen()
 
 const assigned = computed(() => props.people.map((person) => person.id))
 const { query, options, loading, reset } = useUserSearch(() => assigned.value, {

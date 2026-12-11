@@ -33,6 +33,25 @@ export const SHORTCUTS = {
     mod: true,
     scope: 'list',
   },
+  // a digit 1 to 9 (getTabIndex); the key names the range for the list
+  openTab: { key: '1…9', scope: 'record' },
+  assign: { key: 'a', scope: 'record' },
+  assignToMe: { key: 'i', scope: 'record' },
+  status: { key: 's', scope: 'record' },
+  email: { key: 'e', scope: 'record' },
+  comment: { key: 'm', scope: 'record' },
+  note: { key: 'n', scope: 'record' },
+  task: { key: 't', scope: 'record' },
+  logCall: { key: 'l', scope: 'record' },
+  attach: { key: 'u', scope: 'record' },
+  deleteRecord: {
+    key: 'Backspace',
+    also: 'Delete',
+    mod: true,
+    scope: 'record',
+  },
+  backToList: { key: 'Escape', scope: 'record' },
+  submitDialog: { key: 'Enter', mod: true },
 }
 
 /** Where a key works, as the shortcuts list names the group. */
@@ -121,6 +140,12 @@ export function matchesShortcut(event, shortcut) {
 export function isAltGraph(event, mac = isMacPlatform()) {
   if (event.getModifierState?.('AltGraph')) return true
   return mac && Boolean(event.altKey) && !event.metaKey && !event.ctrlKey
+}
+
+/** The tab index a bare 1 to 9 opens (0 to 8), else -1. ⌘1 to ⌘9 stay the browser's. */
+export function getTabIndex(event) {
+  const isPlain = !event.metaKey && !event.ctrlKey && !event.altKey
+  return isPlain && /^[1-9]$/.test(event.key) ? Number(event.key) - 1 : -1
 }
 
 /** Whether two shortcuts are the same keys. */

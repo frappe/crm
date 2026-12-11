@@ -6,6 +6,7 @@ import {
   getStatusLinkDoctype,
   hasStatusColors,
 } from '@/utils/recordStatus'
+import { SHORTCUTS } from '@/utils/shortcuts'
 
 const BREAK_TYPES = ['Section Break', 'Column Break', 'Tab Break']
 const NO_VALUE_TYPES = [
@@ -159,14 +160,40 @@ export function hasEmail(meta) {
 }
 
 // What a built-in tab's `+` adds: a key the page runs as a quick action, the
-// button's label, and the shorter label Activity's New menu lists it by
+// button's label, the shorter label Activity's New menu lists it by, and the
+// keyboard key that runs it
 const TAB_ACTIONS = {
-  emails: { key: 'email', label: 'New email', menuLabel: 'Email' },
-  comments: { key: 'comment', label: 'New comment', menuLabel: 'Comment' },
-  calls: { key: 'logCall', label: 'Log a call' },
-  tasks: { key: 'task', label: 'New task', menuLabel: 'Task' },
-  notes: { key: 'note', label: 'New note', menuLabel: 'Note' },
-  attachments: { key: 'attach', label: 'Upload', menuLabel: 'Upload file' },
+  emails: {
+    key: 'email',
+    label: 'New email',
+    menuLabel: 'Email',
+    shortcut: SHORTCUTS.email,
+  },
+  comments: {
+    key: 'comment',
+    label: 'New comment',
+    menuLabel: 'Comment',
+    shortcut: SHORTCUTS.comment,
+  },
+  calls: { key: 'logCall', label: 'Log a call', shortcut: SHORTCUTS.logCall },
+  tasks: {
+    key: 'task',
+    label: 'New task',
+    menuLabel: 'Task',
+    shortcut: SHORTCUTS.task,
+  },
+  notes: {
+    key: 'note',
+    label: 'New note',
+    menuLabel: 'Note',
+    shortcut: SHORTCUTS.note,
+  },
+  attachments: {
+    key: 'attach',
+    label: 'Upload',
+    menuLabel: 'Upload file',
+    shortcut: SHORTCUTS.attach,
+  },
 }
 
 const COMMENTS_TAB = {
@@ -358,7 +385,8 @@ export function getTabActivities(activities, tab) {
  * shows once a page script sets `quickActions.email.hidden: false`. Attach
  * only on a record the user may change; Print only with print permission. New
  * task and New note, where the user may add one, stay in the ⋯ menu
- * (`menuOnly`): the Tasks and Notes tabs hold them too.
+ * (`menuOnly`): the Tasks and Notes tabs hold them too. Each names the key
+ * that runs it (`shortcut`).
  */
 export function getPanelQuickActions({
   canEmail,
@@ -373,13 +401,20 @@ export function getPanelQuickActions({
       label: 'Email',
       icon: 'lucide-mail',
       defaultHidden: true,
+      shortcut: SHORTCUTS.email,
     },
-    { key: 'comment', label: 'Comment', icon: 'lucide-message-square' },
+    {
+      key: 'comment',
+      label: 'Comment',
+      icon: 'lucide-message-square',
+      shortcut: SHORTCUTS.comment,
+    },
     canAttach && {
       key: 'attach',
       label: 'Attach a file',
       icon: 'lucide-paperclip',
       iconOnly: true,
+      shortcut: SHORTCUTS.attach,
     },
     canPrint && {
       key: 'print',
@@ -398,12 +433,14 @@ export function getPanelQuickActions({
       label: 'New task',
       icon: 'lucide-square-check',
       menuOnly: true,
+      shortcut: SHORTCUTS.task,
     },
     canNote && {
       key: 'note',
       label: 'New note',
       icon: 'lucide-notebook-pen',
       menuOnly: true,
+      shortcut: SHORTCUTS.note,
     },
   ].filter(Boolean)
 }

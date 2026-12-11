@@ -464,6 +464,11 @@ import { isPhone } from '@/composables/phone'
 import { getSlaStatusCommands } from '@/composables/slaStatus'
 import { useHidePhoneBar } from '@/composables/phoneShell'
 import { useRecordSave } from '@/composables/recordSave'
+import { useRecordKeys } from '@/composables/recordKeys'
+import {
+  provideAssignPicker,
+  useRecordPeople,
+} from '@/composables/recordPeople'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { createFromList } from '@/utils/createRecord'
 import { SHORTCUTS } from '@/utils/shortcuts'
@@ -1112,6 +1117,7 @@ const moreActions = computed(() =>
       label: __('Delete'),
       icon: 'lucide-trash-2',
       theme: 'red',
+      shortcut: SHORTCUTS.deleteRecord,
       onClick: () => (showDeleteModal.value = true),
     },
   ].filter(Boolean),
@@ -1331,6 +1337,57 @@ useShortcut({
   action: () => (moreMenuOpen.value = true),
 })
 
+// the record's own keys (1 to 9, A, I, S, the quick actions, ⌘⌫, Esc), each
+// running what the page offers; a phone has no keys
+const assignPickerOpen = provideAssignPicker()
+const people = useRecordPeople(doctype, name, {
+  onChange: () => timeline.reload(),
+})
+const me = () => usersStore().getUser('')?.name
+const canAssign = () => Boolean(permissions.data?.permissions?.write)
+const areRecordKeysOn = () =>
+  isLoaded.value && !isCustomizing.value && !isPhone.value
+// the palette's rows show the keys that work now
+const recordKeys = {
+  assign: {
+    isOn: () =>
+      canAssign() &&
+      savedPanelSections.value.some((section) => section.name === 'people'),
+    run: () => (assignPickerOpen.value = true),
+  },
+  assignToMe: {
+    isOn: () =>
+      canAssign() &&
+      Boolean(me()) &&
+      !assignees.data?.some((assignee) => assignee.name === me()),
+    run: () => people.assign(me()),
+  },
+  status: {
+    isOn: () => Boolean(statusControl.value?.hasPicker),
+    run: () => statusControl.value.openPicker(),
+  },
+  remove: {
+    isOn: () => canDelete.value,
+    run: () => (showDeleteModal.value = true),
+  },
+  // as the view crumb leads back; never past unsaved edits or a draft being written
+  back: {
+    isOn: () => !document.isDirty && !composer.value?.isWriting,
+    run: () => router.push(viewCrumb.value?.route || getDoctypeRoute(doctype)),
+  },
+}
+useRecordKeys({
+  ...recordKeys,
+  isActive: areRecordKeysOn,
+  tabs: () => tabs.value,
+  openTab: (tab) => (activeTab.value = tab.value),
+  actions: () => [
+    ...quickActions.value,
+    ...tabs.value.map((tab) => tab.action).filter(Boolean),
+  ],
+  runAction: runTabAction,
+})
+
 function saveField(fieldname, value) {
   document.doc[fieldname] = value
   document.save.submit()
@@ -1418,6 +1475,7 @@ function paletteContext() {
         : null,
     insertEmailTemplate: canEmail ? () => insertEmailTemplate(runAction) : null,
     menuActions: moreActions.value,
+    keys: areRecordKeysOn() ? recordKeys : null,
   }
 }
 

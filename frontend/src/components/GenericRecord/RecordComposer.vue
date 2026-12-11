@@ -215,7 +215,11 @@ function open(kind, to) {
   }
 }
 
-defineExpose({ open })
+defineExpose({
+  open,
+  // an email or a comment is being written: Esc does not leave the record
+  isWriting: computed(() => isCommentOpen.value || isEmailOpen.value),
+})
 </script>
 
 <style>

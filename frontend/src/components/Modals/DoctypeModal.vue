@@ -73,6 +73,7 @@
   >
     <template #default>
       <div
+        ref="dialogBody"
         class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6"
         @keydown.meta.enter.capture.prevent.stop="submit"
         @keydown.ctrl.enter.capture.prevent.stop="submit"
@@ -210,10 +211,13 @@ import {
   getRecordBodyProps,
   placeHeaderItems,
 } from '@/utils/recordBody'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { matchesShortcut } from '@/utils/shortcuts'
 import { Dialog, Dropdown, Skeleton, call, toast } from 'frappe-ui'
 import {
   ref,
   computed,
+  useTemplateRef,
   shallowRef,
   watch,
   nextTick,
@@ -420,6 +424,23 @@ const actions = useRecordActions({
       : [],
   close: closeNow,
   onLeave: () => (isLeaving = true),
+})
+
+// the record's keys, as on its page, from its ⋯ (⌘⌫ Delete, a script
+// action's own key): the dialog is their page while nothing opens over it
+const dialogBody = useTemplateRef('dialogBody')
+const findMenuAction = (event) =>
+  actions.value.menu
+    .flatMap((group) => group.options)
+    .find(
+      (option) => option.shortcut && matchesShortcut(event, option.shortcut),
+    )
+useShortcut({
+  match: findMenuAction,
+  scope: 'record',
+  within: () => dialogBody.value,
+  enabled: () => open.value && !isPending.value,
+  action: (event) => findMenuAction(event).onClick(),
 })
 
 // closing with unsaved edits asks first; a routed dialog asks as its address is

@@ -175,6 +175,7 @@ export function tabActionCommands(context) {
           keywords: tab.label,
           group: context.group,
           icon: item.icon || 'plus',
+          shortcut: context.keys ? item.shortcut : undefined,
           perform: () => runOnTab(context, tab, item),
         }))
     })

@@ -29,7 +29,8 @@ import { SHORTCUTS } from '@/utils/shortcuts'
  * `image` ({ hasImage, change, remove }), `assignees`, `canAssign`, `share`,
  * `sections`, `getLinkedList`, `onLinked`, `tabs` (a ref of `{ name, label,
  * iconLeft, value, action, linkedList }`), `changeTabTo`, `runTabAction`,
- * `logCall`, `insertEmailTemplate` and `menuActions`.
+ * `logCall`, `insertEmailTemplate`, `menuActions` and `keys` (the record keys
+ * as useRecordKeys takes them, while they work; their rows show them).
  */
 export function genericRecordCommands(context) {
   return withoutRepeats([
@@ -46,7 +47,12 @@ export function genericRecordCommands(context) {
     ...quickActionCommands(context),
     ...imageCommands(context),
     ...(context.canAssign
-      ? [assignCommand(context), ...assignToMeCommand(context)]
+      ? [
+          withKey(context, assignCommand(context), 'assign'),
+          ...assignToMeCommand(context).map((command) =>
+            withKey(context, command, 'assignToMe'),
+          ),
+        ]
       : []),
     ...shareCommands(context),
     ...context.sections.flatMap((section) => sectionCommands(context, section)),
@@ -60,6 +66,13 @@ export function genericRecordCommands(context) {
 
 function id(context, suffix) {
   return `${context.group.toLowerCase()}-${suffix}`
+}
+
+// a row shows the record key that runs it, where it works now (`context.keys`)
+function withKey(context, command, name) {
+  return context.keys?.[name]?.isOn()
+    ? { ...command, shortcut: SHORTCUTS[name] }
+    : command
 }
 
 // a tab's + and a quick action may add the same thing; flat rows only show typed
@@ -78,13 +91,17 @@ function statusCommands(context) {
   const { options, canSet } = context.status
   if (!canSet || !options.length) return []
   return [
-    {
-      id: id(context, 'status'),
-      title: 'Change status',
-      group: context.group,
-      icon: 'circle-dot',
-      children: async () => options.map((o) => statusRow(context, o)),
-    },
+    withKey(
+      context,
+      {
+        id: id(context, 'status'),
+        title: 'Change status',
+        group: context.group,
+        icon: 'circle-dot',
+        children: async () => options.map((o) => statusRow(context, o)),
+      },
+      'status',
+    ),
     // typing a status name sets it in one Enter, without drilling in
     ...options.map((option) => ({
       ...statusRow(context, option),
@@ -170,6 +187,7 @@ function quickActionCommands(context) {
       group: context.group,
       icon: action.icon,
       keywords: action.key === 'details' ? 'go to details fields' : undefined,
+      shortcut: context.keys ? action.shortcut : undefined,
       perform: () => context.runQuickAction(action.key),
     }))
 }
@@ -250,6 +268,7 @@ function menuCommands(context) {
     translate: false,
     group: context.group,
     icon: action.icon,
+    shortcut: context.keys ? action.shortcut : undefined,
     ...(action.submenu
       ? { children: async () => action.submenu.map(menuRow) }
       : { perform: action.onClick }),
