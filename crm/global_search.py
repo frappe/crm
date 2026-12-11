@@ -30,6 +30,7 @@ def search_global_index(text: str, doctypes: list[str], limit: int) -> list[frap
 
 	The query and order are those of `frappe.utils.global_search.search`, but a hit is not loaded:
 	one permission-checked `get_list` per doctype keeps the readable hits and reads their titles.
+	Only a doctype with a `has_permission` hook has its readable hits checked one by one.
 	Each hit has `doctype`, `name`, `title` and `content`.
 	"""
 	if not doctypes:
@@ -76,8 +77,20 @@ def get_readable_titles(hits: list[frappe._dict]) -> dict[tuple[str, str], str |
 			fields=list(dict.fromkeys(["name", title_field])),
 			limit=len(doctype_names),
 		)
+		if has_permission_hook(doctype):
+			rows = [row for row in rows if is_hit_readable(doctype, row.name)]
 		titles.update({(doctype, row.name): row.get(title_field) for row in rows})
 	return titles
+
+
+def is_hit_readable(doctype: str, name: str) -> bool:
+	return frappe.has_permission(doctype, "read", doc=name)
+
+
+def has_permission_hook(doctype: str) -> bool:
+	"""True when an app's `has_permission` hook can deny a document `get_list` returned."""
+	hooks = frappe.get_hooks("has_permission")
+	return bool(hooks.get(doctype) or hooks.get("*"))
 
 
 def get_title_column(doctype: str) -> str:

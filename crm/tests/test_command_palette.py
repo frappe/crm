@@ -288,6 +288,7 @@ class TestCommandPaletteGlobalSearch(IntegrationTestCase):
 	def test_hits_are_checked_with_one_query_per_doctype_without_loading_them(self):
 		frappe.set_user("Administrator")
 		with (
+			patch("crm.global_search.has_permission_hook", return_value=False),
 			patch("crm.global_search.frappe.get_list", wraps=frappe.get_list) as get_list,
 			patch("frappe.get_lazy_doc") as get_lazy_doc,
 		):
@@ -296,6 +297,16 @@ class TestCommandPaletteGlobalSearch(IntegrationTestCase):
 		self.assertEqual(names, {self.own, self.hidden})
 		self.assertEqual(get_list.call_count, 1)
 		get_lazy_doc.assert_not_called()
+
+	def test_a_has_permission_hook_can_hide_a_hit(self):
+		frappe.set_user("Administrator")
+		with (
+			patch("crm.global_search.has_permission_hook", return_value=True),
+			patch("crm.global_search.is_hit_readable", side_effect=lambda _doctype, name: name == self.own),
+		):
+			names = {row["name"] for row in _search_other_doctypes("palettemarker")}
+
+		self.assertEqual(names, {self.own})
 
 	@patch("crm.global_search.get_doctypes_for_global_search", return_value=["Error Log", "Note", "ToDo"])
 	def test_only_readable_doctypes_in_global_search_settings_are_searched(self, _settings):
