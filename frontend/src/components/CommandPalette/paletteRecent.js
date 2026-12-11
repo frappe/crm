@@ -81,6 +81,14 @@ function recordRow(item, titles, asked, titleOf) {
   return recordCommand({ ...item, title }, 'Recent')
 }
 
+// what a recent command is: a view, a page it opens, a setting, else a command
+function recentLabel(command) {
+  if (command.savedView) return __('View')
+  if (command.group === 'Navigate') return __('Page')
+  if (command.group === 'Settings') return __('Settings')
+  return __('Command')
+}
+
 // the command's own row under Recent: same icon, title and run; the type label
 // says what it is
 function commandRow(command) {
@@ -89,7 +97,7 @@ function commandRow(command) {
     ...command,
     id: `recent-${command.id}`,
     group: 'Recent',
-    subtitle: command.savedView ? __('View') : __('Command'),
+    subtitle: recentLabel(command),
     value: undefined,
     hideWhenEmpty: false,
     weight: undefined,
