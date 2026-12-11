@@ -143,9 +143,14 @@
             <div v-for="group in shownGroups" :key="group.title">
               <div
                 v-if="group.title"
-                class="px-4 pb-1 pt-2 text-xs font-medium text-ink-gray-4"
+                class="flex items-center gap-1.5 px-4 pb-1 pt-2 text-xs font-medium text-ink-gray-4"
               >
                 {{ __(group.title) }}
+                <LucideLoaderCircle
+                  v-if="isRefreshing(group)"
+                  class="size-3 animate-spin"
+                  :aria-label="__('Searching...')"
+                />
               </div>
               <ComboboxOption
                 v-for="(item, index) in group.items"
@@ -251,6 +256,15 @@ useBackClose(() => isPhone.value && askFlow.open, hideAskFlow)
 const isBusy = computed(
   () => commandPaletteLoading.value || commandPaletteSearching.value,
 )
+
+// Records shown while the typed text's own answer loads; a lone "Searching" row spins itself.
+function isRefreshing(group) {
+  return (
+    group.title === 'Records' &&
+    commandPaletteSearching.value &&
+    !group.items.some((item) => item.spin)
+  )
+}
 
 const emptyIcon = computed(() => {
   if (isBusy.value) return LucideLoaderCircle

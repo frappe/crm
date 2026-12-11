@@ -17,6 +17,7 @@ const commandProvider = shallowRef(() => [])
 const contextualProvider = shallowRef(() => [])
 const stack = shallowRef([])
 export const commandPaletteLoading = ref(false)
+// true while the Records rows shown are not yet the typed text's own
 export const commandPaletteSearching = ref(false)
 let previousFocus = null
 

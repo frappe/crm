@@ -7,7 +7,7 @@ const DOCTYPE_WEIGHT = 0.6
 
 /**
  * Navigate: every sidebar row as the sidebar draws it, then each found doctype's list.
- * `sections` is from getSidebarSections; `doctypes` the server's matches for the query.
+ * `sections` is from getSidebarSections; `doctypes` the doctypes matched for the query.
  * A doctype whose list a sidebar row already opens is left out. `resolve` turns a route
  * into its address.
  */

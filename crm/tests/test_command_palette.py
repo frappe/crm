@@ -3,7 +3,9 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils.global_search import sync_value
 
+from crm.api import command_palette
 from crm.api.command_palette import (
 	ACTIVITY_LIMIT,
 	DOCTYPE_LIMIT,
@@ -12,12 +14,15 @@ from crm.api.command_palette import (
 	_search_doctypes,
 	_search_other_doctypes,
 	_upcoming_task,
+	get_searchable_doctypes,
 	search,
 	search_activity,
 )
 from crm.api.generic_pages import clear_doctype_slugs, get_doctype_slugs
+from crm.global_search import get_readable_global_search_doctypes
 from crm.search_sqlite import clear_parent_doctypes_cache
 from crm.tests import load_crm_user_test_records
+from crm.tests.test_record_api import AgentApiRules
 from crm.tests.test_search_sqlite import (
 	OTHER_SALES_USER,
 	SALES_USER,
@@ -114,7 +119,7 @@ UPCOMING_KEYS = {
 class TestCommandPaletteDoctypes(TestCase):
 	"""Doctype rows open a list: readable doctypes that open in CRM, best match first."""
 
-	@patch("crm.api.command_palette.get_doctypes_with_read")
+	@patch("crm.api.command_palette.get_cached_doctypes_with_read")
 	@patch("crm.api.command_palette.get_doctype_slugs")
 	def test_lists_readable_doctypes_that_open_in_crm(self, slugs, readable):
 		slugs.return_value = {
@@ -129,14 +134,14 @@ class TestCommandPaletteDoctypes(TestCase):
 			[{"doctype": "Lead Source"}, {"doctype": "CRM Lead"}, {"doctype": "Misleading"}],
 		)
 
-	@patch("crm.api.command_palette.get_doctypes_with_read", return_value=["CRM Lead"])
+	@patch("crm.api.command_palette.get_cached_doctypes_with_read", return_value=["CRM Lead"])
 	@patch("crm.api.command_palette.get_doctype_slugs")
 	def test_leaves_out_doctypes_the_user_cannot_read(self, slugs, _readable):
 		slugs.return_value = {"crm-lead": "CRM Lead", "crm-deal": "CRM Deal"}
 
 		self.assertEqual(_search_doctypes("crm"), [{"doctype": "CRM Lead"}])
 
-	@patch("crm.api.command_palette.get_doctypes_with_read")
+	@patch("crm.api.command_palette.get_cached_doctypes_with_read")
 	@patch("crm.api.command_palette.get_doctype_slugs")
 	def test_caps_the_doctypes(self, slugs, readable):
 		names = [f"Item {index:02}" for index in range(DOCTYPE_LIMIT + 3)]
@@ -148,22 +153,45 @@ class TestCommandPaletteDoctypes(TestCase):
 	def test_waits_for_two_characters(self):
 		self.assertEqual(search("c")["doctypes"], [])
 
+	@patch("crm.api.command_palette.get_cached_doctypes_with_read")
+	def test_skips_the_permission_lookup_when_no_doctype_name_matches(self, readable):
+		self.assertEqual(_search_doctypes("zzqqxx"), [])
+		readable.assert_not_called()
+
+	@patch("crm.api.command_palette._search_doctypes")
+	def test_search_can_leave_doctypes_to_the_client(self, search_doctypes):
+		self.assertEqual(search("ab", include_activity=False, include_doctypes=False)["doctypes"], [])
+		search_doctypes.assert_not_called()
+
+	@patch("crm.api.command_palette.get_cached_doctypes_with_read")
+	@patch("crm.api.command_palette.get_doctype_slugs")
+	def test_searchable_doctypes_are_the_readable_ones_that_open_in_crm(self, slugs, readable):
+		slugs.return_value = {"crm-lead": "CRM Lead", "crm-deal": "CRM Deal", "todo": "ToDo"}
+		readable.return_value = ["ToDo", "CRM Lead", "FCRM Settings"]
+
+		self.assertEqual(get_searchable_doctypes(), [{"doctype": "CRM Lead"}, {"doctype": "ToDo"}])
+
 
 class TestCommandPaletteOtherDoctypes(TestCase):
 	"""Doctypes outside the sidebar come from Frappe's global search, and open in CRM."""
 
-	@patch("crm.api.command_palette.global_search")
-	def test_global_search_finds_records_of_doctypes_that_open_in_crm(self, global_search):
-		global_search.return_value = [
+	@patch("crm.global_search.get_doctypes_for_global_search", return_value=["ToDo", "Note", "Contact"])
+	@patch("crm.api.command_palette.get_doctype_slugs")
+	@patch("crm.api.command_palette.search_global_index")
+	def test_global_search_finds_records_of_doctypes_that_open_in_crm(
+		self, search_global_index, slugs, _settings
+	):
+		slugs.return_value = {"todo": "ToDo", "note": "Note", "contact": "Contact", "crm-lead": "CRM Lead"}
+		search_global_index.return_value = [
 			frappe._dict(doctype="ToDo", name="td1", title="Call Ada", content="Description : call ada"),
-			frappe._dict(doctype="Note", name="n1", content="Title : ada ||| Content : notes"),
-			# searched directly, so not twice
-			frappe._dict(doctype="CRM Lead", name="LEAD-1", content="Lead : ada"),
-			# a single does not open in CRM
-			frappe._dict(doctype="FCRM Settings", name="FCRM Settings", content="ada"),
+			frappe._dict(doctype="Note", name="n1", title=None, content="Title : ada ||| Content : notes"),
 		]
 
 		results = _search_other_doctypes("ada")
+		doctypes = search_global_index.call_args.args[1]
+		self.assertIn("ToDo", doctypes)
+		# searched directly, so not twice; a single does not open in CRM
+		self.assertFalse({"CRM Lead", "Contact", "FCRM Settings"} & set(doctypes))
 
 		self.assertEqual(
 			results,
@@ -208,10 +236,94 @@ class TestCommandPaletteOtherDoctypes(TestCase):
 			row = _upcoming_task(frappe._dict(task, **parent))
 			self.assertEqual((row["reference_doctype"], row["reference_name"]), ("CRM Task", task.name))
 
-	@patch("crm.api.command_palette.global_search")
-	def test_global_search_waits_for_three_characters(self, global_search):
+	@patch("crm.api.command_palette.search_global_index")
+	def test_global_search_waits_for_three_characters(self, search_global_index):
 		self.assertEqual(_search_other_doctypes("ad"), [])
-		global_search.assert_not_called()
+		search_global_index.assert_not_called()
+
+
+class TestCommandPaletteGlobalSearch(IntegrationTestCase):
+	"""Global search hits pass one permission-checked query per doctype, not a load per hit."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		load_crm_user_test_records()
+
+	def setUp(self):
+		# a site's Global Search Settings and openable doctypes vary
+		self.patch_value("crm.global_search.get_doctypes_for_global_search", ["ToDo"])
+		self.patch_value("crm.api.command_palette.get_doctype_slugs", {"todo": "ToDo"})
+		self.own = self.add_todo(SALES_USER, "palettemarker own")
+		self.hidden = self.add_todo("Administrator", "palettemarker hidden")
+		frappe.set_user(SALES_USER)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def patch_value(self, target, value):
+		patcher = patch(target, return_value=value)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def add_todo(self, allocated_to, description):
+		name = (
+			frappe.get_doc(
+				{
+					"doctype": "ToDo",
+					"description": description,
+					"allocated_to": allocated_to,
+					"assigned_by": allocated_to,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+		# __global_search is not transactional on MariaDB, so the row is written and removed here
+		sync_value(
+			{
+				"doctype": "ToDo",
+				"name": name,
+				"content": f"Description : {description}",
+				"published": 0,
+				"title": None,
+				"route": None,
+			}
+		)
+		self.addCleanup(frappe.db.delete, "__global_search", {"doctype": "ToDo", "name": name})
+		return name
+
+	def test_hits_the_user_cannot_read_are_left_out(self):
+		results = _search_other_doctypes("palettemarker")
+
+		self.assertEqual([(row["doctype"], row["name"]) for row in results], [("ToDo", self.own)])
+		self.assertEqual(results[0]["title"], "palettemarker own")
+		self.assertIn("palettemarker own", results[0]["keywords"])
+
+	def test_hits_are_checked_with_one_query_per_doctype_without_loading_them(self):
+		frappe.set_user("Administrator")
+		with (
+			patch("crm.global_search.has_permission_hook", return_value=False),
+			patch("crm.global_search.frappe.get_list", wraps=frappe.get_list) as get_list,
+			patch("frappe.get_lazy_doc") as get_lazy_doc,
+		):
+			names = {row["name"] for row in _search_other_doctypes("palettemarker")}
+
+		self.assertEqual(names, {self.own, self.hidden})
+		self.assertEqual(get_list.call_count, 1)
+		get_lazy_doc.assert_not_called()
+
+	def test_a_has_permission_hook_can_hide_a_hit(self):
+		frappe.set_user("Administrator")
+		with (
+			patch("crm.global_search.has_permission_hook", return_value=True),
+			patch("crm.global_search.is_hit_readable", side_effect=lambda _doctype, name: name == self.own),
+		):
+			names = {row["name"] for row in _search_other_doctypes("palettemarker")}
+
+		self.assertEqual(names, {self.own})
+
+	@patch("crm.global_search.get_doctypes_for_global_search", return_value=["Error Log", "Note", "ToDo"])
+	def test_only_readable_doctypes_in_global_search_settings_are_searched(self, _settings):
+		self.assertEqual(get_readable_global_search_doctypes(["ToDo", "Error Log", "Event"]), ["ToDo"])
 
 
 class TestCommandPaletteActivity(IntegrationTestCase):
@@ -380,6 +492,9 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		with patch("crm.api.command_palette.CRMSearch") as crm_search:
 			self.assertEqual(search("o")["activity"], [])
 			self.assertEqual(search("")["activity"], [])
+			# the index matches only whole words under 4 characters
+			self.assertEqual(search("ow")["activity"], [])
+			self.assertEqual(search_activity("ow"), [])
 
 		crm_search.assert_not_called()
 
@@ -395,3 +510,16 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 			self.assertEqual(search_activity("o"), [])
 
 		crm_search.assert_not_called()
+
+
+class TestCommandPaletteApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = command_palette
+	methods = frozenset({"search", "search_activity", "get_searchable_doctypes"})
+	reads = frozenset({"search_activity", "get_searchable_doctypes"})
+	# the old client posts `search`
+	reads_with_post = frozenset({"search"})
+
+	def test_searchable_doctypes_contract(self):
+		rows = get_searchable_doctypes()
+		self.assertIn({"doctype": "CRM Lead"}, rows)
+		self.assertTrue(all(set(row) == {"doctype"} for row in rows))

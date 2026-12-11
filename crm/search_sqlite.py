@@ -76,6 +76,7 @@ class CRMSearch(SQLiteSearch):
 
 	# search() can return before get_search_filters() runs, so it needs a resting value.
 	is_post_filter_required = False
+	scoring_pipeline = None
 
 	def __init__(self, db_name=None):
 		self.parent_doctypes = get_parent_doctypes()
@@ -98,8 +99,12 @@ class CRMSearch(SQLiteSearch):
 	def get_readable_parents(self) -> list[str] | None:
 		"""Return `parent` keys the user can read, or None when there are too many to pre-filter."""
 		parents = []
-		for doctype in self.get_readable_doctypes():
-			names = frappe.get_list(doctype, pluck="name", limit=PREFILTER_LIMIT + 1)
+		# Lead and Deal first: they are the largest, so an overflow stops the loop soonest.
+		doctypes = sorted(self.get_readable_doctypes(), key=lambda doctype: doctype not in BUILT_IN_PARENTS)
+		for doctype in doctypes:
+			# unordered: sorting by `modified` makes the database walk that index past every row
+			# the user cannot read
+			names = frappe.get_list(doctype, pluck="name", limit=PREFILTER_LIMIT + 1, order_by="")
 			if len(names) > PREFILTER_LIMIT:
 				return None
 			parents.extend(parent_key(doctype, name) for name in names)
@@ -108,6 +113,12 @@ class CRMSearch(SQLiteSearch):
 	def get_readable_doctypes(self) -> list[str]:
 		"""The parent DocTypes the user can read."""
 		return [doctype for doctype in self.parent_doctypes if frappe.has_permission(doctype, "read")]
+
+	def get_scoring_pipeline(self):
+		# The base class rebuilds the pipeline, walking dir(self), for every row it scores.
+		if self.scoring_pipeline is None:
+			self.scoring_pipeline = super().get_scoring_pipeline()
+		return self.scoring_pipeline
 
 	def build_index(self, *args, **kwargs):
 		super().build_index(*args, **kwargs)
