@@ -9,6 +9,8 @@ from crm.api import command_palette
 from crm.api.command_palette import (
 	ACTIVITY_LIMIT,
 	DOCTYPE_LIMIT,
+	MAX_RECORD_LIMIT,
+	_as_match,
 	_get_recent,
 	_search_all,
 	_search_doctypes,
@@ -17,6 +19,7 @@ from crm.api.command_palette import (
 	get_searchable_doctypes,
 	search,
 	search_activity,
+	search_records,
 )
 from crm.api.generic_pages import clear_doctype_slugs, get_doctype_slugs
 from crm.global_search import get_readable_global_search_doctypes
@@ -48,7 +51,7 @@ class TestCommandPalette(TestCase):
 
 	@patch("crm.api.command_palette.frappe.get_list")
 	@patch("crm.api.command_palette.frappe.has_permission", return_value=True)
-	def test_search_returns_matched_fields_as_keywords(self, _has_permission, get_list):
+	def test_search_returns_matched_fields_by_name_and_as_keywords(self, _has_permission, get_list):
 		get_list.side_effect = lambda doctype, **_kwargs: (
 			[frappe._dict(name="LEAD-1", lead_name="Jane", organization="Frappe", email=None)]
 			if doctype == "CRM Lead"
@@ -57,8 +60,28 @@ class TestCommandPalette(TestCase):
 
 		[result] = _search_all("frappe")
 
-		self.assertEqual(result["title"], "Jane")
-		self.assertEqual(result["keywords"], "LEAD-1 Jane Frappe")
+		self.assertEqual(
+			result,
+			{
+				"doctype": "CRM Lead",
+				"name": "LEAD-1",
+				"title": "Jane",
+				"lead_name": "Jane",
+				"organization": "Frappe",
+				"email": None,
+				"mobile_no": None,
+			},
+		)
+		self.assertEqual(
+			_as_match(result),
+			{
+				"doctype": "CRM Lead",
+				"name": "LEAD-1",
+				"title": "Jane",
+				"route": "Lead",
+				"keywords": "LEAD-1 Jane Frappe",
+			},
+		)
 
 	@patch("crm.api.command_palette.frappe.get_list")
 	@patch("crm.api.command_palette.frappe.has_permission")
@@ -200,21 +223,19 @@ class TestCommandPaletteOtherDoctypes(TestCase):
 		self.assertEqual(
 			results,
 			[
-				{
-					"doctype": "ToDo",
-					"name": "td1",
-					"title": "Call Ada",
-					"route": None,
-					"keywords": "Description : call ada",
-				},
-				{
-					"doctype": "Note",
-					"name": "n1",
-					"title": "n1",
-					"route": None,
-					"keywords": "Title : ada   Content : notes",
-				},
+				{"doctype": "ToDo", "name": "td1", "title": "Call Ada", "content": "Description : call ada"},
+				{"doctype": "Note", "name": "n1", "title": "n1", "content": "Title : ada   Content : notes"},
 			],
+		)
+		self.assertEqual(
+			_as_match(results[1]),
+			{
+				"doctype": "Note",
+				"name": "n1",
+				"title": "n1",
+				"route": None,
+				"keywords": "Title : ada   Content : notes",
+			},
 		)
 
 	def test_upcoming_task_opens_its_parent_record_else_its_own_dialog(self):
@@ -300,7 +321,7 @@ class TestCommandPaletteGlobalSearch(IntegrationTestCase):
 
 		self.assertEqual([(row["doctype"], row["name"]) for row in results], [("ToDo", self.own)])
 		self.assertEqual(results[0]["title"], "palettemarker own")
-		self.assertIn("palettemarker own", results[0]["keywords"])
+		self.assertIn("palettemarker own", results[0]["content"])
 
 	def test_hits_are_checked_with_one_query_per_doctype_without_loading_them(self):
 		frappe.set_user("Administrator")
@@ -516,12 +537,167 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		crm_search.assert_not_called()
 
 
+class TestSearchRecords(IntegrationTestCase):
+	"""search_records: the typed record search an agent and the palette share."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		load_crm_user_test_records()
+		# oldest first: rows come newest first
+		cls.own_leads = [
+			make_named_lead(SALES_USER, f"Zarvelquint Own{index}", f"+91 77341 0000{index}")
+			for index in range(3)
+		]
+		cls.other_lead = make_named_lead(OTHER_SALES_USER, "Zarvelquint Other", None)
+		cls.organization = (
+			frappe.get_doc({"doctype": "CRM Organization", "organization_name": "Zarvelquint Mills"})
+			.insert(ignore_permissions=True)
+			.name
+		)
+
+	def setUp(self):
+		# LIKE, not the site's record index; the global search index holds no test text
+		for target, value in [
+			("crm.api.command_palette._get_candidates", None),
+			("crm.api.command_palette.search_global_index", []),
+		]:
+			patcher = patch(target, return_value=value)
+			patcher.start()
+			self.addCleanup(patcher.stop)
+
+	def names(self, rows, doctype="CRM Lead"):
+		return [row["name"] for row in rows if row["doctype"] == doctype]
+
+	def test_rows_hold_the_searched_fields_by_field_name(self):
+		[lead] = search_records("zarvelquint own2")
+		self.assertEqual(
+			lead,
+			{
+				"doctype": "CRM Lead",
+				"name": self.own_leads[2],
+				"title": "Zarvelquint Own2",
+				"lead_name": "Zarvelquint Own2",
+				"organization": None,
+				"email": None,
+				"mobile_no": "+91 77341 00002",
+			},
+		)
+		[organization] = search_records("zarvelquint mills")
+		self.assertEqual(set(organization), {"doctype", "name", "title", "organization_name", "website"})
+
+	def test_a_phone_fragment_finds_the_lead(self):
+		self.assertEqual(self.names(search_records("77341 00001")), [self.own_leads[1]])
+
+	def test_doctypes_narrow_the_search(self):
+		self.assertEqual(
+			{row["doctype"] for row in search_records("zarvelquint")}, {"CRM Lead", "CRM Organization"}
+		)
+		rows = search_records("zarvelquint", doctypes=["CRM Organization"])
+		self.assertEqual([row["name"] for row in rows], [self.organization])
+
+	def test_a_doctype_that_does_not_open_in_crm_raises(self):
+		for doctype in ["No Such Doctype", "FCRM Settings"]:
+			with self.subTest(doctype=doctype), self.assertRaises(frappe.DoesNotExistError):
+				search_records("zarvelquint", doctypes=[doctype])
+
+	@patch("crm.api.command_palette.get_doctype_slug", return_value="error-log")
+	@patch("crm.api.command_palette.get_doctype_slugs", return_value={"error-log": "Error Log"})
+	@patch("crm.global_search.get_doctypes_for_global_search", return_value=["Error Log"])
+	def test_a_doctype_the_user_cannot_read_gives_no_rows(self, _settings, _slugs, _slug):
+		hit = frappe._dict(doctype="Error Log", name="e1", title="e1", content="zarvelquint")
+		with patch(
+			"crm.api.command_palette.search_global_index",
+			side_effect=lambda _text, doctypes, _limit: [hit] if "Error Log" in doctypes else [],
+		):
+			self.assertEqual(len(search_records("zarvelquint", doctypes=["Error Log"])), 1)
+			frappe.set_user(SALES_USER)
+			self.addCleanup(frappe.set_user, "Administrator")
+			self.assertEqual(search_records("zarvelquint", doctypes=["Error Log"]), [])
+
+	def test_limit_is_per_doctype_and_clamped(self):
+		rows = search_records("zarvelquint", limit=2)
+		self.assertEqual(self.names(rows), [self.other_lead, self.own_leads[2]])
+		self.assertEqual(self.names(rows, "CRM Organization"), [self.organization])
+		with patch("crm.api.command_palette.frappe.get_list", return_value=[]) as get_list:
+			search_records("zarvelquint", doctypes=["CRM Lead"], limit=500)
+			self.assertEqual(get_list.call_args.kwargs["limit_page_length"], MAX_RECORD_LIMIT)
+			search_records("zarvelquint", doctypes=["CRM Lead"], limit=0)
+			self.assertEqual(get_list.call_args.kwargs["limit_page_length"], 1)
+
+	def test_under_two_characters_returns_nothing(self):
+		self.assertEqual(search_records("z"), [])
+		self.assertEqual(search_records("  "), [])
+
+	def test_records_the_user_cannot_read_are_left_out(self):
+		frappe.set_user(SALES_USER)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.assertEqual(self.names(search_records("zarvelquint")), self.own_leads[::-1])
+
+	def test_search_matches_are_the_same_records(self):
+		for query in ["zarvelquint", "77341", "Own1"]:
+			with self.subTest(query=query):
+				matches = search(query, include_activity=False)["matches"]
+				rows = search_records(query)
+				self.assertEqual(
+					[(row["doctype"], row["name"], row["title"]) for row in matches],
+					[(row["doctype"], row["name"], row["title"]) for row in rows],
+				)
+				self.assertEqual(matches, [_as_match(row) for row in rows])
+
+	@patch("crm.api.command_palette.get_doctype_slug", return_value="todo")
+	@patch("crm.api.command_palette.get_doctype_slugs", return_value={"todo": "ToDo", "note": "Note"})
+	@patch("crm.global_search.get_doctypes_for_global_search", return_value=["ToDo", "Note"])
+	def test_other_doctype_rows_cut_their_content_around_the_match(self, _settings, _slugs, _slug):
+		content = "Description : " + "filler words " * 40 + "the zarvelquint renewal" + " tail" * 40
+		hit = frappe._dict(doctype="ToDo", name="td1", title="Renewal", content=content)
+		with patch("crm.api.command_palette.search_global_index", return_value=[hit]) as index:
+			[row] = search_records("zarvelquint", doctypes=["ToDo"])
+			self.assertEqual(index.call_args.args[1], ["ToDo"])
+
+		self.assertEqual(set(row), {"doctype", "name", "title", "content"})
+		self.assertLessEqual(len(row["content"]), 200)
+		self.assertIn("the zarvelquint renewal", row["content"])
+		# search keeps the whole text for older clients
+		with patch("crm.api.command_palette.search_global_index", return_value=[hit]):
+			[match] = search("zarvelquint", include_activity=False)["matches"][-1:]
+		self.assertEqual(match["keywords"], content)
+
+	def test_search_records_is_a_read_only_read(self):
+		self.assertTrue(search_records.read_only)
+
+
+def make_named_lead(owner, name, mobile_no):
+	first_name, _, last_name = name.partition(" ")
+	doc = frappe.get_doc(
+		{
+			"doctype": "CRM Lead",
+			"first_name": first_name,
+			"last_name": last_name,
+			"lead_owner": owner,
+			"mobile_no": mobile_no,
+		}
+	)
+	return doc.insert(ignore_permissions=True).name
+
+
 class TestCommandPaletteApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = command_palette
-	methods = frozenset({"search", "search_activity", "get_searchable_doctypes"})
+	methods = frozenset({"search", "search_records", "search_activity", "get_searchable_doctypes"})
 	reads = frozenset({"search_activity", "get_searchable_doctypes"})
-	# the old client posts `search`
-	reads_with_post = frozenset({"search"})
+	# the old client posts `search`; a list of doctypes does not fit a query string
+	reads_with_post = frozenset({"search", "search_records"})
+
+	def test_search_records_contract(self):
+		load_crm_user_test_records()
+		lead = make_named_lead(SALES_USER, "Quillotrine Contract", "+91 70000 11111")
+		with patch("crm.api.command_palette._get_candidates", return_value=None):
+			[row] = search_records("quillotrine contract", doctypes=["CRM Lead"])
+		self.assertEqual(
+			set(row), {"doctype", "name", "title", "lead_name", "organization", "email", "mobile_no"}
+		)
+		self.assertEqual((row["doctype"], row["name"]), ("CRM Lead", lead))
+		self.assertTrue(all(isinstance(row[key], str) for key in ["doctype", "name", "title", "mobile_no"]))
 
 	def test_searchable_doctypes_contract(self):
 		rows = get_searchable_doctypes()

@@ -2,9 +2,10 @@ import sqlite3
 from collections import defaultdict
 
 import frappe
+from frappe import _
 from frappe.permissions import get_cached_doctypes_with_read
 from frappe.search.sqlite_search import SQLiteSearchIndexMissingError
-from frappe.utils import add_days, add_to_date, now_datetime
+from frappe.utils import add_days, add_to_date, cint, now_datetime
 
 from crm.api.generic_pages import get_doctype_slug, get_doctype_slugs
 from crm.fcrm.doctype.crm_task.rules import is_follow_up
@@ -21,15 +22,21 @@ OVERDUE_GRACE_DAYS = 3
 SLA_DUE_STATUSES = ["First Response Due", "Rolling Response Due"]
 OPEN_TASK_STATUSES = ["Done", "Canceled"]
 
+RECORD_MIN_LENGTH = 2
+RECORD_LIMIT = 5
+MAX_RECORD_LIMIT = 20
 # one query on Frappe's global search index finds records of every other doctype
 GLOBAL_SEARCH_LIMIT = 10
+# a global search hit's indexed text, cut around the match
+CONTENT_LENGTH = 200
+CONTENT_LEAD = 40
 GLOBAL_SEARCH_MIN_LENGTH = 3
 DOCTYPE_LIMIT = 8
 # The activity index matches only whole words under 4 characters, so 2 find next to nothing.
 ACTIVITY_MIN_LENGTH = 3
 
 # The record index hands frappe.get_list a doctype's matches, newest first, in growing slices
-# until 5 rows are readable. Past the last slice the text is common: LIKE finds 5 rows sooner.
+# until `limit` rows are readable. Past the last slice the text is common: LIKE finds them sooner.
 CANDIDATE_SLICES = (50, 250, 1000)
 
 
@@ -51,6 +58,8 @@ def search(
 
 	Returns {matches, doctypes, activity, recent, upcoming}: 5 records per sidebar doctype and 10
 	others in `matches`, 8 `doctypes`, 5 `activity` and `upcoming`, 5 per doctype in `recent`.
+	Typed record search is `search_records`; `matches` holds its rows in the older shape, the
+	matched fields joined in `keywords`.
 	A record opens by its `doctype` and `name`, a doctype's list by its `doctype`, an activity hit
 	by `parent_doctype` and `parent_name`, an upcoming item by `reference_doctype` and
 	`reference_name` (no name: the doctype's list). `route` and `route_name` are deprecated: set
@@ -58,14 +67,45 @@ def search(
 	"""
 	query = (query or "").strip()
 	recent = _parse_recent(recent_names)
+	with_records = len(query) >= RECORD_MIN_LENGTH
 	with_activity = include_activity and len(query) >= ACTIVITY_MIN_LENGTH
 	return {
-		"matches": _search_all(query) + _search_other_doctypes(query) if len(query) >= 2 else [],
-		"doctypes": _search_doctypes(query) if include_doctypes and len(query) >= 2 else [],
+		"matches": [_as_match(row) for row in _find_records(query)] if with_records else [],
+		"doctypes": _search_doctypes(query) if include_doctypes and with_records else [],
 		"activity": _search_activity(query) if with_activity else [],
 		"recent": _get_recent(recent) if not query else [],
 		"upcoming": _get_upcoming() if not query else [],
 	}
+
+
+# POST too: a list of doctypes does not fit a query string
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
+def search_records(query: str, doctypes: list[str] | None = None, limit: int = RECORD_LIMIT) -> list[dict]:
+	"""Find the records the user can read whose fields hold the text, newest first.
+
+	query: the text to look for, such as a name, an email or a phone fragment; under 2 characters
+	returns nothing.
+	doctypes: search only these doctypes, such as ["CRM Deal"]; default every doctype that opens in
+	CRM. A doctype that does not exist or does not open in CRM raises DoesNotExistError; one the
+	user cannot read gives no rows.
+	limit: rows per doctype, 1 to 20; default 5. Other doctypes give at most twice `limit` in all.
+
+	Returns one row per record: `doctype`, `name` (opens it) and `title`. CRM Lead, CRM Deal,
+	Contact and CRM Organization rows add the fields searched, by field name: lead_name,
+	organization, email, mobile_no (CRM Lead); organization, email, mobile_no (CRM Deal);
+	full_name, email_id, mobile_no (Contact); organization_name, website (CRM Organization).
+	Rows of other doctypes come from Frappe's global search, from 3 characters and only for the
+	doctypes in Global Search Settings, and add `content`: the indexed text around the match, at
+	most 200 characters.
+	"""
+	query = (query or "").strip()
+	if doctypes is not None:
+		_check_searchable(doctypes)
+	limit = max(1, min(cint(limit), MAX_RECORD_LIMIT))
+	if len(query) < RECORD_MIN_LENGTH:
+		return []
+	return [_with_short_content(row, query) for row in _find_records(query, doctypes, limit)]
 
 
 @frappe.whitelist(methods=["GET"])
@@ -186,11 +226,25 @@ def _parse_recent(value: str | None):
 	return recent if isinstance(recent, dict) else {}
 
 
-def _search_all(query: str):
+def _check_searchable(doctypes: list[str]):
+	for doctype in doctypes:
+		# get_meta raises DoesNotExistError for an unknown doctype
+		frappe.get_meta(doctype)
+		if not get_doctype_slug(doctype):
+			raise frappe.DoesNotExistError(_("{0} does not open in CRM").format(doctype))
+
+
+def _find_records(query: str, doctypes: list[str] | None = None, limit: int = RECORD_LIMIT):
+	"""Rows of the sidebar doctypes, then of the other doctypes that open in CRM."""
+	return _search_all(query, doctypes, limit) + _search_other_doctypes(query, doctypes, 2 * limit)
+
+
+def _search_all(query: str, doctypes: list[str] | None = None, limit: int = RECORD_LIMIT):
 	results = []
 	for doctype, config in SEARCH_TYPES.items():
-		if frappe.has_permission(doctype, "read"):
-			results.extend(_search_doctype(doctype, config, query, _get_candidates(doctype, query)))
+		if (doctypes is None or doctype in doctypes) and frappe.has_permission(doctype, "read"):
+			candidates = _get_candidates(doctype, query)
+			results.extend(_search_doctype(doctype, config, query, candidates, limit))
 	return results
 
 
@@ -205,27 +259,39 @@ def _get_candidates(doctype: str, query: str) -> list[str] | None:
 		return None
 
 
-def _search_doctype(doctype: str, config: tuple, query: str, candidates: list[str] | None = None):
-	"""The 5 newest readable rows with the query in a search field; from `candidates` when given."""
+def _search_doctype(
+	doctype: str, config: tuple, query: str, candidates: list[str] | None = None, limit: int = RECORD_LIMIT
+):
+	"""The `limit` newest readable rows with the query in a search field; from `candidates` when given."""
 	_route, title_field, search_fields = config
 	if candidates is None:
-		rows = _get_rows(doctype, config, query)
+		rows = _get_rows(doctype, config, query, limit=limit)
 	else:
-		rows = _get_candidate_rows(doctype, config, query, candidates)
-	return [{**_record(row, doctype, title_field), "keywords": _keywords(row, search_fields)} for row in rows]
+		rows = _get_candidate_rows(doctype, config, query, candidates, limit)
+	return [
+		{
+			"doctype": doctype,
+			"name": row.name,
+			"title": row.get(title_field) or row.name,
+			**{field: row.get(field) for field in search_fields},
+		}
+		for row in rows
+	]
 
 
-def _get_candidate_rows(doctype: str, config: tuple, query: str, candidates: list[str]):
+def _get_candidate_rows(doctype: str, config: tuple, query: str, candidates: list[str], limit: int):
 	rows, start = [], 0
 	for end in CANDIDATE_SLICES:
-		if len(rows) >= 5 or start >= len(candidates):
+		if len(rows) >= limit or start >= len(candidates):
 			break
-		rows += _get_rows(doctype, config, query, candidates[start:end], limit=5 - len(rows))
+		rows += _get_rows(doctype, config, query, candidates[start:end], limit=limit - len(rows))
 		start = end
 	return rows
 
 
-def _get_rows(doctype: str, config: tuple, query: str, names: list[str] | None = None, limit: int = 5):
+def _get_rows(
+	doctype: str, config: tuple, query: str, names: list[str] | None = None, limit: int = RECORD_LIMIT
+):
 	_route, title_field, search_fields = config
 	return frappe.get_list(
 		doctype,
@@ -237,25 +303,51 @@ def _get_rows(doctype: str, config: tuple, query: str, names: list[str] | None =
 	)
 
 
-def _search_other_doctypes(query: str):
-	"""Records of the other doctypes that open in CRM, from Frappe's global search index.
+def _search_other_doctypes(query: str, doctypes: list[str] | None = None, limit: int = GLOBAL_SEARCH_LIMIT):
+	"""Records of the other doctypes that open in CRM, from Frappe's global search index, with
+	the whole indexed text in `content`.
 
 	The index holds only the doctypes and fields turned on in Global Search Settings.
 	"""
 	if len(query) < GLOBAL_SEARCH_MIN_LENGTH:
 		return []
-	opens = [doctype for doctype in get_doctype_slugs().values() if doctype not in SEARCH_TYPES]
-	doctypes = get_readable_global_search_doctypes(opens)
+	opens = [
+		doctype
+		for doctype in get_doctype_slugs().values()
+		if doctype not in SEARCH_TYPES and (doctypes is None or doctype in doctypes)
+	]
+	readable = get_readable_global_search_doctypes(opens)
 	return [
 		{
 			"doctype": hit.doctype,
 			"name": hit.name,
 			"title": hit.title or hit.name,
-			"route": None,
-			"keywords": hit.content.replace("|||", " "),
+			"content": hit.content.replace("|||", " "),
 		}
-		for hit in search_global_index(query, doctypes, GLOBAL_SEARCH_LIMIT)[:GLOBAL_SEARCH_LIMIT]
+		for hit in search_global_index(query, readable, limit)[:limit]
 	]
+
+
+def _with_short_content(row: dict, query: str):
+	"""The row with `content` cut to CONTENT_LENGTH characters, from a little before the match."""
+	content = row.get("content")
+	if content is None or len(content) <= CONTENT_LENGTH:
+		return row
+	start = max(content.lower().find(query.lower()) - CONTENT_LEAD, 0)
+	return {**row, "content": content[start : start + CONTENT_LENGTH]}
+
+
+def _as_match(row: dict):
+	"""A record row in `search`'s `matches` shape: other matched values in `keywords`, and the
+	deprecated `route`."""
+	config = SEARCH_TYPES.get(row["doctype"])
+	return {
+		"doctype": row["doctype"],
+		"name": row["name"],
+		"title": row["title"],
+		"route": config[0] if config else None,
+		"keywords": _keywords(row, config[2]) if config else row["content"],
+	}
 
 
 def _search_doctypes(query: str):

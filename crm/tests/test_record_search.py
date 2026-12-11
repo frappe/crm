@@ -62,6 +62,16 @@ class TestRecordSearch(IntegrationTestCase):
 			self.assertIsNone(_get_candidates("CRM Lead", "quorrin"))
 			self.assertEqual(found("quorrin", "CRM Lead"), [self.own_lead])
 
+	def test_candidate_slices_fill_the_limit(self):
+		# 7 quorrin leads: newest first, across the slices
+		with patch.object(command_palette, "CANDIDATE_SLICES", (2, 4, 8)):
+			candidates = _get_candidates("CRM Lead", "quorrin")
+			for limit in [1, 3, 5, 7]:
+				with self.subTest(limit=limit):
+					rows = _search_doctype("CRM Lead", SEARCH_TYPES["CRM Lead"], "quorrin", candidates, limit)
+					self.assertEqual([row["name"] for row in rows], candidates[:limit])
+		self.assertEqual(found("quorrin", "CRM Lead"), candidates[:5])
+
 	def test_index_finds_what_like_finds(self):
 		# text only the test records hold: LIKE reads the whole site
 		queries = ["quorrin", "Quorrin Other", "QUORRIN ORCH", "q.vexley", "@ambermail", "nothing here"]
