@@ -5,7 +5,7 @@ from datetime import datetime
 
 import frappe
 from frappe.model.document import Document
-from frappe.utils import add_to_date, get_datetime
+from frappe.utils import add_to_date, get_datetime, now_datetime
 
 
 class CRMStatusChangeLog(Document):
@@ -52,7 +52,7 @@ def add_status_change_log(doc):
 			frappe.db.get_value(status_doctype, previous_status, "type") if previous_status else None
 		)
 		if not doc.status_change_log and previous_status:
-			now_minus_one_minute = add_to_date(datetime.now(), minutes=-1)
+			now_minus_one_minute = add_to_date(now_datetime(), minutes=-1)
 			doc.append(
 				"status_change_log",
 				{
@@ -68,7 +68,7 @@ def add_status_change_log(doc):
 		last_status_change = doc.status_change_log[-1]
 		last_status_change.to = doc.status
 		last_status_change.to_type = to_status_type or ""
-		last_status_change.to_date = datetime.now()
+		last_status_change.to_date = now_datetime()
 		last_status_change.log_owner = frappe.session.user
 		last_status_change.duration = get_duration(last_status_change.from_date, last_status_change.to_date)
 
@@ -79,7 +79,7 @@ def add_status_change_log(doc):
 			"from_type": to_status_type or "",
 			"to": "",
 			"to_type": "",
-			"from_date": datetime.now(),
+			"from_date": now_datetime(),
 			"to_date": "",
 			"log_owner": frappe.session.user,
 		},
