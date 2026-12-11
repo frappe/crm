@@ -1,4 +1,13 @@
-import { nextTick, onBeforeUnmount, watch, watchEffect } from 'vue'
+import {
+  getCurrentScope,
+  nextTick,
+  onBeforeUnmount,
+  shallowRef,
+  watch,
+  watchEffect,
+} from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { toast } from 'frappe-ui'
 import { useRoute } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry'
 import router from '@/router'
@@ -26,7 +35,10 @@ import { activityCommand } from './activityCommands'
 import { navigateCommands, pageViewCommands } from './navigateCommands'
 import { getRecentItem, recentRows, recordRecent } from './paletteRecent'
 import { askFlowCommands } from './askFlowCommands'
+import { findShortcutRow, getAppPaletteCommands } from './appCommands'
 import { shortcutsCommand } from './shortcutsList'
+import { getCommands } from '@/pageFiles/apps'
+import { isDialogOpen } from '@/utils/dialogs'
 import { flatPageCommand, getSettingsCommands } from './settingsCommands'
 import { userMenuCommands } from './userMenuCommands'
 import { createPaletteSearch } from './paletteSearch'
@@ -69,6 +81,7 @@ const GROUP_ORDER = {
   Create: 250,
   Navigate: 200,
   Account: 150,
+  Commands: 120,
   Help: 100,
 }
 
@@ -85,9 +98,12 @@ export function useCRMCommands() {
     userMenu: useUserMenu(),
     search: createPaletteSearch(user),
     route: useRoute(),
+    // other apps' commands, from their crm_pages/commands.js
+    appCommands: shallowRef([]),
   }
   setCommandPaletteProvider(() => buildCommands(context))
   installWatchers(context)
+  loadAppCommands(context, getCurrentScope())
 }
 
 function buildCommands(context) {
@@ -124,6 +140,7 @@ function allCommands(context, tracked) {
   const createTypes = createTypeRows(query, tracked)
   const settings = settingsCommands(context, tracked)
   const account = accountCommands(context, tracked)
+  const apps = appRows(context, tracked)
   return [
     ...(typed ? [] : upcomingCommands(search.upcoming(), tracked)),
     ...pageViewRows(context, tracked, typed),
@@ -135,7 +152,8 @@ function allCommands(context, tracked) {
     ...createTypes,
     ...settings,
     ...account,
-    ...helpCommands(tracked),
+    ...apps,
+    ...helpCommands(context, tracked),
     ...(search.hasRecordError(query) ? [searchErrorCommand()] : []),
     // the rows a recent command can be: they run the same from any page
     ...(typed
@@ -145,6 +163,7 @@ function allCommands(context, tracked) {
           ...create,
           ...settings,
           ...account,
+          ...apps,
         ])),
     ...recordRowCommands(records, query, tracked),
     ...personCommands(query, tracked),
@@ -322,7 +341,10 @@ function ordered(commands) {
   return commands.map((command) =>
     command.rank != null
       ? command
-      : { ...command, rank: GROUP_ORDER[command.group] ?? 0 },
+      : {
+          ...command,
+          rank: GROUP_ORDER[command.group] ?? command.groupRank ?? 0,
+        },
   )
 }
 
@@ -343,9 +365,55 @@ function trackWith(context, scope) {
   })
 }
 
-function helpCommands(tracked) {
-  const command = shortcutsCommand({ phone: isPhone.value })
+// another app's commands run the same from any page; a group of its own sits with Commands
+function appRows(context, tracked) {
+  return context.appCommands.value.map((command) =>
+    tracked({ ...command, groupRank: GROUP_ORDER.Commands }, 'app'),
+  )
+}
+
+function helpCommands(context, tracked) {
+  const command = shortcutsCommand({
+    phone: isPhone.value,
+    extra: context.appCommands.value,
+  })
   return command ? [tracked(command, 'help')] : []
+}
+
+/**
+ * Loads the installed apps' palette commands once; while one has a shortcut,
+ * one window listener runs it, unless a dialog (the palette too) is open.
+ */
+async function loadAppCommands(context, scope) {
+  try {
+    context.appCommands.value = getAppPaletteCommands(await getCommands())
+  } catch (error) {
+    console.error("CRM: could not load the apps' palette commands", error)
+  }
+  const rows = context.appCommands.value
+  if (!rows.some((row) => row.shortcut)) return
+  scope?.run(() =>
+    useEventListener(window, 'keydown', (event) => {
+      if (commandPaletteOpen.value || isDialogOpen()) return
+      const row = findShortcutRow(event, rows)
+      if (!row) return
+      event.preventDefault()
+      runAppCommand(context, row)
+    }),
+  )
+}
+
+async function runAppCommand(context, row) {
+  context.capture('command_palette_command_selected', {
+    id: row.id,
+    type: 'app-shortcut',
+  })
+  try {
+    await row.perform()
+  } catch (error) {
+    console.error(`CRM: ${row.id} failed`, error)
+    toast.error(__('Unable to run command'))
+  }
 }
 
 function installWatchers(context) {

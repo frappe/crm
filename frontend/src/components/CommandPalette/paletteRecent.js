@@ -18,6 +18,7 @@ const RECORDED_TYPES = new Set([
   'create',
   'settings',
   'account',
+  'app',
 ])
 const NOT_RECORDED = new Set(['user-menu-log-out'])
 
