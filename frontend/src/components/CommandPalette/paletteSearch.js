@@ -1,8 +1,10 @@
 import { frappeRequest } from 'frappe-ui'
 import {
+  mergeRecent,
   readRecent,
   recentNamesByDoctype,
-  sortByRecency,
+  recordTitleKey,
+  writeRecent,
 } from '@/utils/recentRecords'
 import { stripMarks } from '@/utils/markedText'
 import { createSearchChannel } from './searchChannel'
@@ -83,10 +85,16 @@ export function createPaletteSearch(user) {
     records: (text, scope = null) => recordRows(records, text, scope),
     activity: (text) =>
       rowsFor(activity, searchKey(text), (answer) => answer, hitContains),
-    recent: (scope = null) =>
-      (records.best('')?.answer.recent || []).filter(
-        (row) => !scope || row.doctype === scope,
-      ),
+    // null before the first answer for no text; then this browser's list, which
+    // holds the server's, with the titles of the last answer
+    recent: (scope = null) => {
+      const answer = records.best('')?.answer
+      if (!answer) return null
+      const items = readRecent(user).filter(
+        (item) => !scope || item.doctype === scope,
+      )
+      return { items, titles: answer.titles, asked: answer.asked }
+    },
     upcoming: () => records.best('')?.answer.upcoming || [],
     doctypes: (text) => matchDoctypes(searchableDoctypes.value, text),
     isSearchingRecords: (text, scope = null) =>
@@ -146,7 +154,7 @@ export function hitContains(hit, query) {
 }
 
 // typed text: search_records (a scope's list of doctypes goes by POST); no text:
-// search for recent and upcoming
+// search for recent and upcoming, whose recent items join this browser's list
 async function fetchRecords({ scope, query }, user) {
   if (query) {
     const rows = await frappeRequest(
@@ -163,7 +171,7 @@ async function fetchRecords({ scope, query }, user) {
           },
     )
     const matches = (rows || []).slice(0, scope ? SCOPE_LIMIT : undefined)
-    return { matches, recent: [], upcoming: [] }
+    return { matches, upcoming: [] }
   }
   const recent = readRecent(user)
   const data = await frappeRequest({
@@ -176,9 +184,15 @@ async function fetchRecords({ scope, query }, user) {
       recent_names: JSON.stringify(recentNamesByDoctype(recent)),
     },
   })
+  const saved = data.recent_items || []
+  writeRecent(user, mergeRecent(readRecent(user), saved))
+  const records = [...recent, ...saved].filter((item) => !item.command)
   return {
     matches: [],
-    recent: sortByRecency(data.recent || [], recent),
+    titles: new Map(
+      (data.recent || []).map((row) => [recordTitleKey(row), row.title]),
+    ),
+    asked: new Set(records.map(recordTitleKey)),
     upcoming: data.upcoming || [],
   }
 }

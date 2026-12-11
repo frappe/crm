@@ -13,6 +13,9 @@ const { groupCommands } = await import('@/utils/commandPalette')
 const { createPaletteSearch, recordContains, recordKeywords } = await import(
   '@/components/CommandPalette/paletteSearch'
 )
+const { readRecent, recordTitleKey, rememberRecent } = await import(
+  '@/utils/recentRecords'
+)
 const { matchDoctypes, refreshSearchableDoctypes } = await import(
   '@/components/CommandPalette/searchableDoctypes'
 )
@@ -94,18 +97,48 @@ describe('createPaletteSearch', () => {
   })
 
   it('draws recent from the last answer on reopen and asks once again', async () => {
-    const search = createPaletteSearch('a@b.c')
+    const search = createPaletteSearch('reopen@b.c')
     search.open()
     search.search('')
-    await answer(SEARCH, '', { matches: [], recent: [record('Old')] })
+    expect(search.recent()).toBe(null)
+    const old = { ...record('Old'), used_at: 1 }
+    await answer(SEARCH, '', { recent: [record('Old')], recent_items: [old] })
     search.close()
 
     search.open()
     search.search('')
-    expect(search.recent().map((row) => row.title)).toEqual(['Old'])
+    const titleOf = (item) => search.recent().titles.get(recordTitleKey(item))
+    expect(search.recent().items.map(titleOf)).toEqual(['Old'])
     expect(sent(SEARCH)).toHaveLength(2)
-    await answer(SEARCH, '', { matches: [], recent: [record('New')] })
-    expect(search.recent().map((row) => row.title)).toEqual(['New'])
+    expect(JSON.parse(sent(SEARCH)[1].params.recent_names)).toEqual({
+      'CRM Lead': ['Old'],
+    })
+    const renamed = { ...record('Old'), title: 'Renamed' }
+    const fresh = { ...record('New'), used_at: 2 }
+    await answer(SEARCH, '', {
+      recent: [renamed, record('New')],
+      recent_items: [fresh, old],
+    })
+    expect(search.recent().items.map(titleOf)).toEqual(['New', 'Renamed'])
+  })
+
+  it("joins the server's recent items to this browser's, newest first", async () => {
+    const user = 'join@b.c'
+    rememberRecent(user, { command: 'create-lead' })
+    const search = createPaletteSearch(user)
+    search.search('')
+    await answer(SEARCH, '', {
+      recent: [],
+      recent_items: [
+        { command: 'create-deal', used_at: 1 },
+        { command: 'create-lead', used_at: 2 },
+      ],
+    })
+    expect(search.recent().items.map((item) => item.command)).toEqual([
+      'create-lead',
+      'create-deal',
+    ])
+    expect(readRecent(user)).toHaveLength(2)
   })
 
   it('is loading Recent only until the first answer for no text', async () => {

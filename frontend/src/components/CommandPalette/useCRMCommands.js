@@ -23,7 +23,8 @@ import { requestListCreate } from '@/composables/listCreateRequest'
 import { activityHashFor } from '@/utils/activityHash'
 import { isDialogRecord } from '@/pageFiles/views'
 import { activityCommand } from './activityCommands'
-import { navigateCommands } from './navigateCommands'
+import { navigateCommands, pageViewCommands } from './navigateCommands'
+import { getRecentItem, recentRows, recordRecent } from './paletteRecent'
 import { askFlowCommands } from './askFlowCommands'
 import { flatPageCommand, getSettingsCommands } from './settingsCommands'
 import { userMenuCommands } from './userMenuCommands'
@@ -38,7 +39,7 @@ import {
   scopeTab,
   typedScopeCommand,
 } from './paletteScope'
-import { recordCommand, recordCommands } from './recordRows'
+import { recordCommands } from './recordRows'
 import {
   createTypeCommands,
   findCommand,
@@ -49,6 +50,7 @@ import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import { prettyDate } from '@/utils'
 import { rememberRoute } from '@/utils/recentRecords'
+import { getLoadedDocument } from '@/data/document'
 import { formatTaskDue, isTaskOverdue } from '@/utils/task'
 import { sessionStore } from '@/stores/session'
 import { sidebarItems } from '@/stores/sidebar'
@@ -85,7 +87,7 @@ export function useCRMCommands() {
 
 function buildCommands(context) {
   const scope = commandPaletteScope.value
-  const tracked = trackWith(context.capture, scope)
+  const tracked = trackWith(context, scope)
   const commands = scope
     ? scopedCommands(context, tracked, scope)
     : allCommands(context, tracked)
@@ -107,23 +109,37 @@ function allCommands(context, tracked) {
   const query = commandPaletteQuery.value
   const typed = Boolean(query.trim())
   const records = search.records(query)
-  const navigate = navigationCommands(tracked, views, search.doctypes(query))
+  const navigate = navigationCommands(
+    tracked,
+    views,
+    typed ? search.doctypes(query) : recentDoctypes(search),
+  )
   const scopeRows = typedScopeCommands(navigate, query, tracked)
+  const create = createCommands(tracked)
   const createTypes = createTypeRows(query, tracked)
+  const settings = settingsCommands(context, tracked)
+  const account = accountCommands(context, tracked)
   return [
     ...(typed ? [] : upcomingCommands(search.upcoming(), tracked)),
+    ...pageViewRows(context, tracked, typed),
     ...pageScopeCommands(context, tracked, typed),
     ...contextualCommands(tracked),
     ...navigate,
     ...scopeRows,
-    ...createCommands(tracked),
+    ...create,
     ...createTypes,
-    ...settingsCommands(context, tracked),
-    ...accountCommands(context, tracked),
+    ...settings,
+    ...account,
     ...(search.hasRecordError(query) ? [searchErrorCommand()] : []),
-    ...(typed ? [] : search.recent()).map((row) =>
-      tracked(linked(recordCommand(row, 'Recent')), 'record'),
-    ),
+    // the rows a recent command can be: they run the same from any page
+    ...(typed
+      ? []
+      : recentCommands(context, tracked, [
+          ...navigate,
+          ...create,
+          ...settings,
+          ...account,
+        ])),
     ...recordRowCommands(records, query, tracked),
     ...(!records.length && search.isSearchingRecords(query)
       ? [searchingCommand('records', 'Searching records…', 'Records')]
@@ -149,12 +165,8 @@ function scopedCommands(context, tracked, scope) {
   const { search } = context
   const query = commandPaletteQuery.value
   if (!query.trim()) {
-    const recent = search.recent(scope)
-    return recent.length
-      ? recent.map((row) =>
-          tracked(linked(recordCommand(row, 'Recent')), 'record'),
-        )
-      : [scopeHintCommand(scope)]
+    const recent = recentCommands(context, tracked, [], scope)
+    return recent.length ? recent : [scopeHintCommand(scope)]
   }
   const records = search.records(query, scope)
   return [
@@ -174,6 +186,54 @@ function recordRowCommands(rows, query, tracked) {
   return recordCommands(rows, query).map((command) =>
     tracked(linked(command), 'record'),
   )
+}
+
+/**
+ * Recent: the records and commands last run or opened, newest first. A record row
+ * records itself again; a command's row is the live row, already tracked.
+ */
+function recentCommands(context, tracked, commands, scope = null) {
+  const recent = context.search.recent(scope)
+  if (!recent) return []
+  return recentRows(recent.items, {
+    ...recent,
+    commands,
+    titleOf: loadedTitle,
+  }).map((row) => (row.record ? tracked(linked(row), 'record') : row))
+}
+
+// a list opened from a typed doctype name has no row before any text; Recent's needs one
+function recentDoctypes(search) {
+  const prefix = 'navigate-doctype-'
+  const recent = search.recent()?.items || []
+  return recent
+    .filter((item) => item.command?.startsWith(prefix))
+    .map((item) => ({ doctype: item.command.slice(prefix.length) }))
+    .filter(({ doctype }) =>
+      searchableDoctypes.value.some((row) => row.doctype === doctype),
+    )
+}
+
+// the title of a record a page in this tab has loaded, by the field search names it by
+function loadedTitle({ doctype, name }) {
+  const field = searchableDoctypes.value.find(
+    (row) => row.doctype === doctype,
+  )?.title_field
+  return (field && getLoadedDocument(doctype, name)?.[field]) || null
+}
+
+// On a list page, its pinned views first, above Search in.
+function pageViewRows(context, tracked, typed) {
+  const doctype = getListRouteDoctype(context.route)
+  if (typed || !doctype) return []
+  const resolve = (to) => router.resolve(to).fullPath
+  return pageViewCommands(context.views.views.data || [], {
+    doctype,
+    current: context.route.query.view,
+    group: getCommandPaletteContext()[0]?.group || getDoctypeLabel(doctype),
+    rank: CONTEXT_RANK + 2,
+    resolve,
+  }).map((command) => tracked(linked(command), 'navigation'))
 }
 
 // a row with a route opens it; the palette draws it as a link
@@ -240,16 +300,19 @@ function ordered(commands) {
   )
 }
 
-function trackWith(capture, scope) {
+// each run is counted; one that can run again from anywhere joins Recent after it ran
+function trackWith(context, scope) {
   return (command, type) => ({
     ...command,
     perform: async () => {
-      capture('command_palette_command_selected', {
+      context.capture('command_palette_command_selected', {
         id: command.id,
         type,
         ...(scope && { scope }),
       })
       await command.perform?.()
+      const item = getRecentItem(command, type)
+      if (item) recordRecent(context.user, item)
     },
   })
 }
@@ -368,17 +431,22 @@ function navigationCommands(tracked, views, doctypes) {
   const sections = getSidebarSections(sidebarItems.value, views)
   const resolve = (to) => router.resolve(to).fullPath
   const doctypeOf = (to) => getListRouteDoctype(router.resolve(to))
-  return navigateCommands(sections, doctypes, resolve, doctypeOf).map(
-    (command) =>
-      tracked(
-        {
-          ...linked(command),
-          ...(canScope(searchableDoctypes.value, command.doctype) && {
-            tab: scopeTab(command.doctype),
-          }),
-        },
-        command.id.startsWith('navigate-doctype-') ? 'doctype' : 'navigation',
-      ),
+  return navigateCommands(
+    sections,
+    doctypes,
+    resolve,
+    doctypeOf,
+    views.views.data || [],
+  ).map((command) =>
+    tracked(
+      {
+        ...linked(command),
+        ...(canScope(searchableDoctypes.value, command.doctype) && {
+          tab: scopeTab(command.doctype),
+        }),
+      },
+      command.id.startsWith('navigate-doctype-') ? 'doctype' : 'navigation',
+    ),
   )
 }
 
