@@ -21,6 +21,8 @@ const stack = shallowRef([])
 export const commandPaletteLoading = ref(false)
 // true while the Records rows shown are not yet the typed text's own
 export const commandPaletteSearching = ref(false)
+// the close spelling the Records rows hold when the typed text found none, else null
+export const commandPaletteCorrection = ref(null)
 // true until the first answer for no text (Recent, Upcoming) has landed
 export const commandPaletteWarming = ref(false)
 let previousFocus = null

@@ -19,6 +19,7 @@ from crm.api.command_palette import (
 	_search_other_doctypes,
 	_upcoming_task,
 	get_record_actions,
+	get_related_records,
 	get_searchable_doctypes,
 	save_recent_items,
 	search,
@@ -29,6 +30,7 @@ from crm.api.generic_pages import clear_doctype_slugs, get_doctype_slugs
 from crm.create_text_fields import get_cached_create_text_fields, get_create_text_fields
 from crm.global_search import get_readable_global_search_doctypes
 from crm.palette_recent import RECENT_KEY, RecentItems, merge
+from crm.record_search import SEARCH_TYPES
 from crm.search_sqlite import clear_parent_doctypes_cache
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_record_api import AgentApiRules
@@ -791,9 +793,12 @@ class TestCommandPaletteApiRules(AgentApiRules, IntegrationTestCase):
 			"get_searchable_doctypes",
 			"save_recent_items",
 			"get_record_actions",
+			"get_related_records",
 		}
 	)
-	reads = frozenset({"search_activity", "get_searchable_doctypes", "get_record_actions"})
+	reads = frozenset(
+		{"search_activity", "get_searchable_doctypes", "get_record_actions", "get_related_records"}
+	)
 	# the old client posts `search`; a list of doctypes does not fit a query string
 	reads_with_post = frozenset({"search", "search_records"})
 
@@ -880,6 +885,92 @@ class TestCommandPaletteApiRules(AgentApiRules, IntegrationTestCase):
 
 
 NOW = int(time.time() * 1000)
+
+
+class TestRelatedRecords(IntegrationTestCase):
+	"""get_related_records: the records a record page ranks first in the palette."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		load_crm_user_test_records()
+		cls.organization = (
+			frappe.get_doc({"doctype": "CRM Organization", "organization_name": "Pellucid Looms"})
+			.insert(ignore_permissions=True)
+			.name
+		)
+		cls.contact = make_contact("Rahul", "Pellucid", cls.organization)
+		cls.other_contact = make_contact("Rahul", "Elsewhere", None)
+		cls.lead = make_named_lead(SALES_USER, "Pellucid Lead", None)
+		cls.deal = make_related_deal(SALES_USER, cls.organization, cls.lead, [cls.contact])
+		cls.other_deal = make_related_deal(OTHER_SALES_USER, cls.organization, None, [])
+
+	def related(self, doctype, name):
+		return {(row["doctype"], row["name"]) for row in get_related_records(doctype, name)}
+
+	def test_a_deal_lists_its_contacts_organization_and_lead(self):
+		self.assertEqual(
+			self.related("CRM Deal", self.deal),
+			{("Contact", self.contact), ("CRM Organization", self.organization), ("CRM Lead", self.lead)},
+		)
+		self.assertEqual(self.related("CRM Deal", self.other_deal), {("CRM Organization", self.organization)})
+
+	def test_the_other_record_pages_list_their_ties(self):
+		self.assertEqual(self.related("CRM Lead", self.lead), {("CRM Deal", self.deal)})
+		self.assertEqual(
+			self.related("Contact", self.contact),
+			{("CRM Deal", self.deal), ("CRM Organization", self.organization)},
+		)
+		self.assertEqual(
+			self.related("CRM Organization", self.organization),
+			{("Contact", self.contact), ("CRM Deal", self.deal), ("CRM Deal", self.other_deal)},
+		)
+		self.assertEqual(get_related_records("FCRM Note", "anything"), [])
+
+	def test_rows_have_the_search_records_shape(self):
+		rows = {row["doctype"]: row for row in get_related_records("CRM Deal", self.deal)}
+		for doctype, row in rows.items():
+			with self.subTest(doctype=doctype):
+				self.assertEqual(set(row), {"doctype", "name", "title", *SEARCH_TYPES[doctype][2]})
+		self.assertEqual(rows["Contact"]["title"], "Rahul Pellucid")
+
+	def test_only_readable_records_are_listed(self):
+		frappe.set_user(SALES_USER)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.assertNotIn(("CRM Deal", self.other_deal), self.related("CRM Organization", self.organization))
+		with self.assertRaises(frappe.DoesNotExistError):
+			get_related_records("CRM Deal", self.other_deal)
+
+	def test_is_a_get_read(self):
+		self.assertEqual(
+			frappe.allowed_http_methods_for_whitelisted_func[get_related_records], ("GET", "QUERY")
+		)
+
+
+def make_contact(first_name, last_name, organization):
+	doc = frappe.get_doc(
+		{
+			"doctype": "Contact",
+			"first_name": first_name,
+			"last_name": last_name,
+			"company_name": organization,
+		}
+	)
+	return doc.insert(ignore_permissions=True).name
+
+
+def make_related_deal(owner, organization, lead, contacts):
+	doc = frappe.get_doc(
+		{
+			"doctype": "CRM Deal",
+			"deal_owner": owner,
+			"organization": organization,
+			"lead": lead,
+			"contacts": [{"contact": contact} for contact in contacts],
+		}
+	)
+	doc.flags.ignore_mandatory = True
+	return doc.insert(ignore_permissions=True).name
 
 
 class TestRecentItemsMerge(TestCase):

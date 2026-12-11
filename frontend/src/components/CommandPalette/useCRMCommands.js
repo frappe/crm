@@ -16,6 +16,7 @@ import { isPhone } from '@/composables/phone'
 import { useUserMenu } from '@/composables/userMenu'
 import { useSettingsTabs } from '@/components/Settings/settingsTabs'
 import {
+  commandPaletteCorrection,
   commandPaletteDepth,
   commandPaletteOpen,
   commandPaletteQuery,
@@ -27,7 +28,11 @@ import {
 } from '@/composables/useCommandPalette'
 import { createFromList } from '@/utils/createRecord'
 import { getSidebarSections } from '@/utils/navigation'
-import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
+import {
+  getDoctypeLabel,
+  getDoctypeRoute,
+  getRouteRecord,
+} from '@/utils/doctypeRoutes'
 import { requestListCreate } from '@/composables/listCreateRequest'
 import { activityHashFor } from '@/utils/activityHash'
 import { isDialogRecord } from '@/pageFiles/views'
@@ -42,6 +47,7 @@ import { isDialogOpen } from '@/utils/dialogs'
 import { flatPageCommand, getSettingsCommands } from './settingsCommands'
 import { userMenuCommands } from './userMenuCommands'
 import { createPaletteSearch } from './paletteSearch'
+import { createRelatedRecords } from './relatedRecords'
 import { searchableDoctypes } from './searchableDoctypes'
 import {
   canScope,
@@ -60,6 +66,7 @@ import {
   createTypeCommands,
   findCommand,
   getCreateTextCommand,
+  getSentenceNoun,
   getTextDoctype,
 } from './typedTextCommands'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
@@ -97,6 +104,7 @@ export function useCRMCommands() {
     settingsTabs: useSettingsTabs(),
     userMenu: useUserMenu(),
     search: createPaletteSearch(user),
+    related: createRelatedRecords(),
     route: useRoute(),
     // other apps' commands, from their crm_pages/commands.js
     appCommands: shallowRef([]),
@@ -165,7 +173,7 @@ function allCommands(context, tracked) {
           ...account,
           ...apps,
         ])),
-    ...recordRowCommands(records, query, tracked),
+    ...recordRowCommands(records, query, tracked, recordOptions(context)),
     ...personCommands(query, tracked),
     ...(!records.length && search.isSearchingRecords(query)
       ? [searchingCommand('records', 'Searching records…', 'Records')]
@@ -197,7 +205,12 @@ function scopedCommands(context, tracked, scope) {
   const records = search.records(query, scope)
   return [
     ...(search.hasRecordError(query, scope) ? [searchErrorCommand()] : []),
-    ...recordRowCommands(records, query, tracked),
+    ...recordRowCommands(
+      records,
+      query,
+      tracked,
+      recordOptions(context, scope),
+    ),
     ...(!records.length && search.isSearchingRecords(query, scope)
       ? [searchingCommand('records', 'Searching records…', 'Records')]
       : []),
@@ -208,10 +221,22 @@ function scopedCommands(context, tracked, scope) {
   ]
 }
 
-function recordRowCommands(rows, query, tracked) {
-  return recordCommands(rows, query).map((command) =>
+function recordRowCommands(rows, query, tracked, options) {
+  return recordCommands(rows, query, options).map((command) =>
     recordRow(command, tracked),
   )
+}
+
+// on a record page its ties rank first, as "This deal"; a close spelling's rows rank by it
+function recordOptions(context, scope = null) {
+  const record = getRouteRecord(context.route)
+  return {
+    related: context.related
+      .rows(record)
+      .filter((row) => !scope || row.doctype === scope),
+    note: record ? __('This {0}', [getSentenceNoun(record.doctype)]) : '',
+    correction: context.search.correction(commandPaletteQuery.value, scope),
+  }
 }
 
 /**
@@ -435,6 +460,11 @@ function installWatchers(context) {
       )
   })
   watchEffect(() => {
+    commandPaletteCorrection.value = commandPaletteDepth.value
+      ? null
+      : search.correction(commandPaletteQuery.value, commandPaletteScope.value)
+  })
+  watchEffect(() => {
     commandPaletteWarming.value =
       commandPaletteOpen.value && search.isLoadingRecent()
   })
@@ -447,6 +477,7 @@ function onVisibility(open, context) {
   context.capture('command_palette_opened')
   context.search.open()
   context.search.search(commandPaletteQuery.value, commandPaletteScope.value)
+  context.related.load(getRouteRecord(context.route))
 }
 
 function searchingCommand(id, title, group) {

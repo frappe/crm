@@ -48,7 +48,7 @@ describe('createPaletteSearch', () => {
       {
         url: SEARCH_RECORDS,
         method: 'GET',
-        params: { query: 'sharma' },
+        params: { query: 'sharma', suggest: true },
       },
     ])
     expect(sent(SEARCH)).toHaveLength(0)

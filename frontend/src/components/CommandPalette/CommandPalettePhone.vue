@@ -109,6 +109,12 @@
           </div>
           <template v-if="!isHeld">
             <div v-for="group in shownGroups" :key="group.title">
+              <CommandPaletteRow
+                v-if="noteRow && group.name === 'Records'"
+                :command="noteRow"
+                :active="false"
+                touch
+              />
               <div
                 v-if="group.title"
                 class="flex items-center gap-1.5 px-4 pb-1.5 pt-5 text-sm font-medium text-ink-gray-5"
@@ -170,6 +176,7 @@ import {
   backCommandPalette,
   clearCommandPaletteScope,
   closeCommandPalette,
+  commandPaletteCorrection,
   commandPaletteDepth,
   commandPaletteGroups,
   commandPaletteLevel as level,
@@ -187,6 +194,7 @@ import CurrentFlowChat from './CurrentFlowChat.vue'
 import CommandPalettePhoneSheet from './CommandPalettePhoneSheet.vue'
 import CommandPaletteRow from './CommandPaletteRow.vue'
 import { scopePlaceholder } from './paletteScope'
+import { correctionNote } from './recordRows'
 import {
   getClearTarget,
   getPhoneEmptyGroups,
@@ -215,6 +223,8 @@ useBackClose(
   () => commandPaletteOpen.value && commandPaletteDepth.value > 0,
   backCommandPalette,
 )
+
+const noteRow = computed(() => correctionNote(commandPaletteCorrection.value))
 
 const placeholder = computed(() => {
   if (level.value) return __(level.value.placeholder || 'Search')

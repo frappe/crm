@@ -87,6 +87,9 @@
           </div>
           <template v-else>
             <div v-for="group in commandPaletteGroups" :key="group.title">
+              <div v-if="noteRow && group.title === 'Records'" class="px-2">
+                <CommandPaletteRow :command="noteRow" :active="false" />
+              </div>
               <div
                 v-if="group.title"
                 class="flex items-center gap-1.5 px-4 pb-1 pt-2 text-xs font-medium text-ink-gray-4"
@@ -176,6 +179,7 @@ import {
 import { Badge, ScrollArea } from 'frappe-ui'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'
 import { getPaletteHints, isCaretAtEnd } from './paletteHints'
+import { correctionNote } from './recordRows'
 import { scopePlaceholder } from './paletteScope'
 import { hrefOf, isRefreshing, usePaletteInput } from './usePaletteInput'
 import { computed } from 'vue'
@@ -190,6 +194,7 @@ import { askFlow, showAskFlow } from '@/components/FlowChat/askFlow'
 import {
   backCommandPalette,
   commandPaletteBreadcrumbs,
+  commandPaletteCorrection,
   commandPaletteDepth,
   commandPaletteGroups,
   commandPaletteItems,
@@ -213,6 +218,8 @@ const {
   onBackspace,
   onEscape,
 } = usePaletteInput({ highlightFirst: true })
+
+const noteRow = computed(() => correctionNote(commandPaletteCorrection.value))
 
 const currentStep = computed(() => commandPaletteBreadcrumbs.value.at(-1))
 

@@ -1,4 +1,4 @@
-<!-- A palette row: icon, title, a snippet under it, then why it matched (else its value, such as a view's list), note (a disabled row's reason), badge, check, its keys or step. A row with an address is a link, so Ctrl or middle click opens a new tab. On a phone (`touch`) it is one 48 px line: the snippet joins the value lane, and the type gives way to a value or a badge. -->
+<!-- A palette row: icon, title, a snippet under it, then its note (such as "This deal"), else why it matched (else its value, such as a view's list), note (a disabled row's reason), badge, check, its keys or step. A row with an address is a link, so Ctrl or middle click opens a new tab. On a phone (`touch`) it is one 48 px line: the snippet joins the value lane, and the type gives way to a value or a badge. -->
 <template>
   <component
     :is="href ? 'a' : 'div'"
@@ -32,7 +32,7 @@
       <span class="overflow-hidden text-ellipsis whitespace-nowrap">
         <MarkedText
           v-if="touch && command.markTitle"
-          :parts="markQuery(title, query)"
+          :parts="markQuery(title, markText)"
         />
         <template v-else>{{ title }}</template>
       </span>
@@ -48,7 +48,7 @@
       class="ms-3 min-w-0 truncate text-ink-gray-5"
       :class="touch ? 'flex-1 text-end text-base' : 'max-w-[40%] text-xs'"
     >
-      <MarkedText :parts="markQuery(laneValue, query)" />
+      <MarkedText :parts="markQuery(laneValue, markText)" />
     </span>
     <span
       v-else-if="touch && command.snippet"
@@ -64,7 +64,10 @@
       {{ command.value }}
     </span>
     <span
-      v-if="command.subtitle && !(touch && (matched || command.badge))"
+      v-if="
+        command.subtitle &&
+        !(touch && (matched || command.note || command.badge))
+      "
       class="ms-3 shrink-0 truncate text-ink-gray-4"
       :class="touch ? 'max-w-[40%] text-base' : 'max-w-[45%] text-xs'"
     >
@@ -164,7 +167,9 @@ const deskClass = computed(() => [
     ? 'text-ink-gray-4'
     : props.active
       ? 'text-ink-gray-9'
-      : 'text-ink-gray-6',
+      : props.command.quiet
+        ? 'text-ink-gray-5'
+        : 'text-ink-gray-6',
 ])
 
 // no highlight for the active row: a finger presses one instead
@@ -209,15 +214,19 @@ function onDrill() {
   else drill.value.run()
 }
 
-const matched = computed(() => matchedAlias(props.command, props.query))
+// the text the row holds: the typed one, or the close spelling found instead
+const markText = computed(() => props.command.markText || props.query)
 
-// why the row matched, else its own value (a status, a role, a view's list)
-const laneValue = computed(() => matched.value || props.command.value)
+const matched = computed(() => matchedAlias(props.command, markText.value))
 
-// a phone's value lane: why the row matched, else its snippet or value
-const laneText = computed(
-  () => matched.value || props.command.snippet || props.command.value,
+// its note (the open record's tie), else why the row matched, else its own
+// value (a status, a role, a view's list)
+const laneValue = computed(
+  () => props.command.note || matched.value || props.command.value,
 )
+
+// a phone's value lane: the same, else its snippet
+const laneText = computed(() => laneValue.value || props.command.snippet)
 
 const isNewTab = (event) => event.ctrlKey || event.metaKey || event.shiftKey
 
