@@ -32,8 +32,8 @@ def is_gateway(url: str) -> bool:
 
 def ensure_gateway_client():
 	"""The public OAuth client the gateway signs users in with. Its only redirect is the gateway,
-	so no other app can receive its codes. It skips the site's consent screen: the person already
-	allowed the AI app on the gateway's own page."""
+	so no other app can receive its codes. The site asks for consent itself, because it cannot know
+	that the person who signs in is the one who started the flow on the gateway."""
 	redirect_uri = f"{gateway_url()}/site/callback"
 	values = {
 		"app_name": "ChatGPT and Claude",
@@ -43,7 +43,7 @@ def ensure_gateway_client():
 		"response_type": "Code",
 		"token_endpoint_auth_method": "None",
 		"scopes": "all",
-		"skip_authorization": 1,
+		"skip_authorization": 0,
 	}
 	current = frappe.db.get_value("OAuth Client", CLIENT_ID, list(values), as_dict=True)
 	if current and all(current[key] == value for key, value in values.items()):
