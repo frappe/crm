@@ -9,10 +9,17 @@ const DOCTYPE_WEIGHT = 0.6
  * Navigate: every sidebar row as the sidebar draws it, then each found doctype's list.
  * `sections` is from getSidebarSections; `doctypes` the doctypes matched for the query.
  * A doctype whose list a sidebar row already opens is left out. `resolve` turns a route
- * into its address.
+ * into its address; `doctypeOf` names the doctype whose list a route opens, or null.
+ * A row that opens a doctype's own list (not a saved view) carries `doctype`, with the
+ * doctype's name in `aliases`, so "crm lead" finds Leads and says why.
  */
-export function navigateCommands(sections, doctypes, resolve) {
-  const sidebar = sidebarCommands(sections, resolve)
+export function navigateCommands(
+  sections,
+  doctypes,
+  resolve,
+  doctypeOf = () => null,
+) {
+  const sidebar = sidebarCommands(sections, resolve, doctypeOf)
   const opened = new Set(sidebar.map((command) => command.href))
   const lists = doctypes
     .map(({ doctype }) => doctypeCommand(doctype, resolve))
@@ -20,20 +27,22 @@ export function navigateCommands(sections, doctypes, resolve) {
   return [...sidebar, ...lists]
 }
 
-function sidebarCommands(sections, resolve) {
+function sidebarCommands(sections, resolve, doctypeOf) {
   const commands = new Map()
   for (const section of sections) {
     for (const link of section.views) {
       const href = resolve(link.to)
       if (commands.has(href)) continue
-      commands.set(href, sidebarCommand(link, section, href))
+      const doctype = link.to?.query?.view ? null : doctypeOf(link.to)
+      commands.set(href, sidebarCommand(link, section, href, doctype))
     }
   }
   return [...commands.values()]
 }
 
-function sidebarCommand(link, section, href) {
+function sidebarCommand(link, section, href, doctype) {
   return {
+    ...(doctype && { doctype, aliases: [doctype] }),
     id: `navigate-${href}`,
     title: link.label,
     // The main list's rows need no section name; a view's tells where it sits.
@@ -55,11 +64,12 @@ function doctypeCommand(doctype, resolve) {
     id: `navigate-doctype-${doctype}`,
     title,
     translate: false,
-    subtitle: title === doctype ? '' : doctype,
     group: 'Navigate',
     icon: DOCTYPE_ICON,
     weight: DOCTYPE_WEIGHT,
-    keywords: `go open list ${doctype}`,
+    keywords: 'go open list',
+    aliases: [doctype],
+    doctype,
     href: resolve(to),
     to,
   }
