@@ -1,14 +1,16 @@
 <!-- Search: open while the URL hash is "#search". A dialog on a computer, a full-screen layer on a phone. -->
 <template>
   <Teleport v-if="isPhone" to="body">
+    <!-- as tall as the visible screen: the keyboard never covers the last rows -->
     <div
       v-if="commandPaletteOpen"
-      class="fixed inset-0 z-40 flex flex-col bg-surface-base pb-[env(safe-area-inset-bottom,0px)]"
+      class="fixed inset-x-0 top-0 z-40 flex h-dvh flex-col bg-surface-base pb-[env(safe-area-inset-bottom,0px)]"
+      :style="visibleBox"
       role="dialog"
       aria-modal="true"
       :aria-label="__('Search')"
     >
-      <CommandPaletteBody />
+      <CommandPalettePhone />
     </div>
   </Teleport>
   <Dialog
@@ -27,6 +29,8 @@
 import { Dialog, toast } from 'frappe-ui'
 import { watch } from 'vue'
 import CommandPaletteBody from './CommandPaletteBody.vue'
+import CommandPalettePhone from './CommandPalettePhone.vue'
+import { useVisibleBox } from './useVisibleBox'
 import {
   askFlow,
   hideAskFlow,
@@ -46,6 +50,9 @@ import {
 import { useCRMCommands } from './useCRMCommands'
 
 useCRMCommands()
+const visibleBox = useVisibleBox(
+  () => isPhone.value && commandPaletteOpen.value,
+)
 setAskFlowSocket(globalStore().$socket)
 
 function togglePalette() {

@@ -21,6 +21,7 @@ export function askCommand(question, route) {
   return {
     id: 'ask-flow',
     title: __('Ask Flow: {0}', [question]),
+    question,
     translate: false,
     subtitle: context ? __('About {0}', [context.title || context.name]) : '',
     group: 'Ask',

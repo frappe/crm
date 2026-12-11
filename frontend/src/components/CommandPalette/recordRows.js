@@ -30,6 +30,8 @@ export function recordCommand(row, group) {
     keywords: found ? recordKeywords(row) : undefined,
     aliases: found ? recordAliases(row) : undefined,
     translate: false,
+    // a phone marks the typed text in a found record's name
+    markTitle: found,
     subtitle: row.doctype.replace('CRM ', ''),
     group,
     icon: found ? getDoctypeIcon(row.doctype) || 'file-text' : 'clock',

@@ -1,42 +1,43 @@
-<!-- A palette row: icon, title, a snippet under it, then why it matched, its keys, note (a disabled row's reason), badge, check or step. A row with an address is a link, so Ctrl or middle click opens a new tab. -->
+<!-- A palette row: icon, title, a snippet under it, then why it matched, its keys, note (a disabled row's reason), badge, check or step. A row with an address is a link, so Ctrl or middle click opens a new tab. On a phone (`touch`) it is one 48 px line: the snippet joins the value lane, and the type gives way to a value or a badge. -->
 <template>
   <component
     :is="href ? 'a' : 'div'"
     :href="href || undefined"
     :tabindex="href ? -1 : undefined"
-    class="flex w-full min-w-0 items-center rounded-4 px-2 text-sm"
+    class="flex w-full min-w-0 items-center"
     :aria-disabled="command.disabled || undefined"
-    :class="[
-      command.snippet ? 'py-1.5' : 'h-9',
-      active ? 'bg-surface-gray-2' : '',
-      command.disabled
-        ? 'text-ink-gray-4'
-        : active
-          ? 'text-ink-gray-9'
-          : 'text-ink-gray-6',
-    ]"
+    :class="[touch ? touchClass : deskClass]"
     @mousedown="onMousedown"
     @click="onClick"
   >
     <Icon
       v-if="command.icon"
       :icon="command.icon"
-      class="me-2.5 size-3.5 shrink-0"
+      class="shrink-0"
       :class="[
+        touch ? 'me-3.5 size-[18px]' : 'me-2.5 size-3.5',
         command.disabled
           ? 'text-ink-gray-3'
-          : active
+          : active && !touch
             ? 'text-ink-gray-7'
             : 'text-ink-gray-5',
         { 'animate-spin': command.spin },
       ]"
     />
-    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+    <!-- beside a value on a phone the title keeps its width; the value gives way -->
+    <div
+      class="flex min-w-0 flex-col gap-0.5"
+      :class="touch && laneText ? 'max-w-[65%] flex-none' : 'flex-1'"
+    >
       <span class="overflow-hidden text-ellipsis whitespace-nowrap">
-        {{ command.translate === false ? command.title : __(command.title) }}
+        <MarkedText
+          v-if="touch && command.markTitle"
+          :parts="markQuery(title, query)"
+        />
+        <template v-else>{{ title }}</template>
       </span>
       <span
-        v-if="command.snippet"
+        v-if="command.snippet && !touch"
         class="overflow-hidden text-ellipsis whitespace-nowrap text-xs text-ink-gray-5"
       >
         <MarkedText :text="command.snippet" />
@@ -44,9 +45,16 @@
     </div>
     <span
       v-if="matched"
-      class="ms-3 min-w-0 max-w-[40%] truncate text-xs text-ink-gray-5"
+      class="ms-3 min-w-0 truncate text-ink-gray-5"
+      :class="touch ? 'flex-1 text-end text-base' : 'max-w-[40%] text-xs'"
     >
       <MarkedText :parts="markQuery(matched, query)" />
+    </span>
+    <span
+      v-else-if="touch && command.snippet"
+      class="ms-3 min-w-0 flex-1 truncate text-end text-base text-ink-gray-5"
+    >
+      <MarkedText :text="command.snippet" />
     </span>
     <template v-if="command.keys && !touch">
       <kbd
@@ -59,35 +67,45 @@
       </kbd>
     </template>
     <span
-      v-if="command.subtitle"
-      class="ms-3 max-w-[45%] shrink-0 truncate text-xs text-ink-gray-4"
+      v-if="command.subtitle && !(touch && (matched || command.badge))"
+      class="ms-3 shrink-0 truncate text-ink-gray-4"
+      :class="touch ? 'max-w-[40%] text-base' : 'max-w-[45%] text-xs'"
     >
       {{ command.subtitle }}
     </span>
+    <!-- a phone draws no pill: the note's color is enough -->
     <span
       v-if="command.badge"
-      class="ms-2 shrink-0 rounded-4 bg-surface-gray-2 px-1.5 py-0.5 text-xs"
-      :class="command.badgeClass || 'text-ink-gray-5'"
+      class="shrink-0"
+      :class="[
+        touch
+          ? 'ms-3 text-base'
+          : 'ms-2 rounded-4 bg-surface-gray-2 px-1.5 py-0.5 text-xs',
+        command.badgeClass || 'text-ink-gray-5',
+      ]"
     >
       {{ command.badge }}
     </span>
     <LucideCheck
       v-if="command.checked"
-      class="ms-3 size-3.5 shrink-0 text-ink-gray-7"
+      class="ms-3 shrink-0 text-ink-gray-7"
+      :class="touch ? 'size-4' : 'size-3.5'"
     />
     <LucideChevronRight
-      v-if="command.children"
-      class="ms-2 size-3.5 shrink-0 text-ink-gray-4"
+      v-if="command.children || command.chevron"
+      class="ms-2 shrink-0 text-ink-gray-4"
+      :class="touch ? 'size-4' : 'size-3.5'"
     />
     <Button
       v-if="command.tab?.drill"
-      class="-me-1 ms-1 shrink-0"
+      class="shrink-0"
+      :class="touch ? '-me-2 ms-2' : '-me-1 ms-1'"
       variant="ghost"
-      size="sm"
+      :size="touch ? 'md' : 'sm'"
       icon="lucide-chevron-right"
       :aria-label="command.tab.label"
       @mousedown.prevent.stop
-      @click.prevent.stop="command.tab.run()"
+      @click.prevent.stop="onDrill"
     />
   </component>
 </template>
@@ -108,11 +126,49 @@ const props = defineProps({
   query: { type: String, default: '' },
   // the row's address, when it opens one
   href: { type: String, default: '' },
-  // a phone: no key hints
+  // a phone: 48 px rows, no key hints
   touch: { type: Boolean, default: false },
 })
 
+const emit = defineEmits(['drill'])
+
+const title = computed(() =>
+  props.command.translate === false
+    ? props.command.title
+    : __(props.command.title),
+)
+
+const deskClass = computed(() => [
+  'rounded-4 px-2 text-sm',
+  props.command.snippet ? 'py-1.5' : 'h-9',
+  props.active ? 'bg-surface-gray-2' : '',
+  props.command.disabled
+    ? 'text-ink-gray-4'
+    : props.active
+      ? 'text-ink-gray-9'
+      : 'text-ink-gray-6',
+])
+
+// no highlight for the active row: a finger presses one instead
+const touchClass = computed(() => [
+  'h-12 px-4 text-lg',
+  props.command.disabled
+    ? 'text-ink-gray-4'
+    : props.command.quiet
+      ? 'text-ink-gray-5 active:bg-surface-gray-2'
+      : 'text-ink-gray-8 active:bg-surface-gray-2',
+])
+
+// a phone opens the step itself (a sheet or a level); a computer runs the row's own Tab
+function onDrill() {
+  if (props.touch) emit('drill', props.command.tab)
+  else props.command.tab.run()
+}
+
 const matched = computed(() => matchedAlias(props.command, props.query))
+
+// a phone's value lane: why the row matched, else its snippet
+const laneText = computed(() => matched.value || props.command.snippet)
 
 const isNewTab = (event) => event.ctrlKey || event.metaKey || event.shiftKey
 
