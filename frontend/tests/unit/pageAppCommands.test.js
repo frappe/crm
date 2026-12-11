@@ -10,7 +10,20 @@ const opened = []
 const makeCall = vi.fn()
 
 vi.mock('virtual:app-pages', () => ({
-  views: { whatsapp: { wa_message: { record: 'dialog' } } },
+  views: {
+    whatsapp: {
+      wa_message: { record: 'dialog', views: ['list', 'cards'] },
+      crm_lead: {
+        tabs: { events: { when: 'never' }, chat: { when: 'always' } },
+      },
+    },
+    telephony: {
+      wa_message: { views: ['list'] },
+      crm_lead: { tabs: { chat: { when: 'calls' } }, default_view: 'kanban' },
+    },
+    // on the bench, not installed on the site
+    helpdesk: { crm_lead: { record: 'dialog' } },
+  },
   default: {
     telephony: {
       'commands.js': async () => ({
@@ -100,11 +113,10 @@ const BOOT = {
 }
 window.page_apps = BOOT
 
-const { getLayerApps, getPageApps, loadCommands } = await import(
-  '@/pageFiles/apps'
-)
+const { loadCommands } = await import('@/pageFiles/apps')
+const { getLayerApps, getPageApps } = await import('@/pageFiles/layers')
 const { getScript } = await import('@/data/script')
-const { getDoctypeViews } = await import('@/pageFiles/views')
+const { getDoctypeViews, mergeViews } = await import('@/pageFiles/views')
 
 describe('installed apps', () => {
   it('counts the installed apps only, in installed order', () => {
@@ -126,10 +138,47 @@ describe('installed apps', () => {
     ])
   })
 
-  it("reads the owner's views.json for a doctype another app owns", () => {
+  it("layers views.json on the owner's, in installed order", () => {
     const boot = { ...BOOT, owners: { wa_message: 'whatsapp' } }
-    expect(getDoctypeViews('WA Message', boot)).toEqual({ record: 'dialog' })
+    expect(getDoctypeViews('WA Message', boot)).toEqual({
+      record: 'dialog',
+      views: ['list'],
+    })
     expect(getDoctypeViews('WA Message', {})).toEqual({})
+  })
+
+  it("layers another app's views.json on a CRM doctype after CRM's", () => {
+    const boot = { ...BOOT, owners: { crm_lead: 'crm' } }
+    const views = getDoctypeViews('CRM Lead', boot)
+    expect(views.tabs).toEqual({
+      events: { when: 'never' },
+      whatsapp: { when: 'saved record, WhatsApp enabled for CRM' },
+      chat: { when: 'calls' },
+    })
+    expect(Object.keys(views.panelSections)).toEqual(['next_step'])
+    expect(views.default_view).toBe('kanban')
+    // helpdesk is on the bench but not installed
+    expect(views.record).toBeUndefined()
+    expect(getDoctypeViews('CRM Lead', {}).tabs.events).toEqual({
+      when: 'saved record',
+    })
+  })
+
+  it('replaces keys and merges tabs and panelSections by name', () => {
+    expect(
+      mergeViews([
+        { record: 'dialog', views: ['list'], tabs: { a: 1, b: 2 } },
+        { views: ['list', 'cards'], tabs: { b: 3, c: 4 } },
+        {},
+        { panelSections: { s: 5 }, default_view: 'cards' },
+      ]),
+    ).toEqual({
+      record: 'dialog',
+      views: ['list', 'cards'],
+      default_view: 'cards',
+      tabs: { a: 1, b: 3, c: 4 },
+      panelSections: { s: 5 },
+    })
   })
 })
 

@@ -6105,6 +6105,29 @@ var views_default = {
 	default_view: "cards"
 };
 var views = {};
+/**
+* The apps whose `crm_pages` folder counts on this site, in installed order:
+* the boot's `page_apps.apps` (crm/www/crm.py), CRM alone without it. An app
+* on the bench that is not installed is left out.
+*/
+function getPageApps(boot = globalThis.page_apps) {
+	return boot?.apps?.length ? boot.apps : ["crm"];
+}
+/** The folder name of `doctype`'s page files, as `crm_lead` for CRM Lead. */
+function getDoctypeFolder(doctype) {
+	return (doctype || "").toLowerCase().replaceAll(" ", "_");
+}
+/**
+* The apps whose page files layer `doctype`'s pages, in order: the app that
+* owns the doctype, then the others in installed order. The boot names the
+* owner (`page_apps.owners`) where more than one app has the doctype's folder.
+*/
+function getLayerApps(doctype, boot = globalThis.page_apps) {
+	const apps = getPageApps(boot);
+	const owner = boot?.owners?.[getDoctypeFolder(doctype)];
+	if (!owner || !apps.includes(owner)) return apps;
+	return [owner, ...apps.filter((app) => app !== owner)];
+}
 var files = /* #__PURE__ */ Object.assign({
 	"../../../crm/crm_pages/doctypes/contact/views.json": views_default$6,
 	"../../../crm/crm_pages/doctypes/crm_call_log/views.json": views_default$5,
@@ -6127,12 +6150,35 @@ var DEFAULT_VIEWS = [
 	"kanban"
 ];
 var VIEWS = Object.fromEntries(Object.entries(files).map(([path, views]) => [path.split("/").at(-2), views]));
-/** How `doctype`'s pages show, from its views.json; {} without one. */
+var NAMED_KEYS = ["tabs", "panelSections"];
+/**
+* One views.json from layers, earliest first: a later layer's key replaces
+* the earlier one, but `tabs` and `panelSections` merge by name.
+* crm/page_scripts/apps.py merge_views does the same.
+*/
+function mergeViews(layers) {
+	return layers.reduce((merged, layer) => {
+		const next = {
+			...merged,
+			...layer
+		};
+		for (const key of NAMED_KEYS) if (isNamed(merged[key]) && isNamed(layer[key])) next[key] = {
+			...merged[key],
+			...layer[key]
+		};
+		return next;
+	}, {});
+}
+function isNamed(value) {
+	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+/**
+* How `doctype`'s pages show: the views.json of each installed app with a
+* folder for it, in layer order (getLayerApps), merged; {} without one.
+*/
 function getDoctypeViews(doctype, boot = globalThis.page_apps) {
-	const folder = (doctype || "").toLowerCase().replaceAll(" ", "_");
-	const owner = boot?.owners?.[folder];
-	const views$2 = owner && owner !== "crm" ? views[owner] || {} : VIEWS;
-	return Object.hasOwn(views$2, folder) ? views$2[folder] : {};
+	const folder = getDoctypeFolder(doctype);
+	return mergeViews(getLayerApps(doctype, boot).map((app) => app === "crm" ? VIEWS : views[app] || {}).filter((views) => Object.hasOwn(views, folder)).map((views) => views[folder]));
 }
 /** Whether `doctype`'s record opens in a dialog over the page. */
 function isDialogRecord(doctype) {
@@ -6213,15 +6259,16 @@ var RESULT = "__pageScript__";
 * tabs. A List or Kanban request also
 * has `rowFields`, the fields every row loads, and `fetchSources`, the other
 * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
-* the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
-* the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+* the classes and functions of old-format scripts. `{ mode: 'views', doctype, views? }` gives
+* `views`, or else the doctype's views.json in the bundle ({} without one), with
+* `problems`, what it gets wrong.
 * `{ mode: 'appItems', source }` gives the names of the tabs, panel sections,
 * quick actions and header actions a CRM record.js adds, by key, so a site
 * script may hide or order them. `{ mode: 'commands', source }` gives the
 * declarations of an app's commands.js, `{ <name>: { args, doc, views? } }`.
 * A check request may have `commands`, the installed apps' declarations by
 * app, `otherApps`, the bench's apps that are not installed, and `views`,
-* the views.json of a doctype another app owns.
+* the doctype's views.json merged from the installed apps' layers.
 * A Cards request also has `fieldTypes`, each row field's type.
 */
 async function main() {
@@ -6231,7 +6278,7 @@ async function main() {
 function answer(request) {
 	if (request.mode === "outline") return request.sources.map(outlineOldScript);
 	if (request.mode === "views") {
-		const views = getDoctypeViews(request.doctype);
+		const views = request.views || getDoctypeViews(request.doctype);
 		return {
 			...views,
 			problems: getViewsProblems(views)

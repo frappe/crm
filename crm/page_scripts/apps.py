@@ -12,6 +12,8 @@ from crm.page_scripts.checker import CheckerUnavailable, run_checker
 FOLDER = "crm_pages"
 # the context lists at most this many app commands
 MAX_COMMANDS = 20
+# views.json keys whose items are named: a later layer adds names and replaces a name it repeats
+NAMED_VIEWS_KEYS = ("tabs", "panelSections")
 # each commands.js's declarations, by path, with the modified time they were read at
 _declarations = {}
 
@@ -76,16 +78,38 @@ class PageApps:
 				commands[app] = declared
 		return commands
 
-	def get_views(self, doctype: str) -> dict | None:
-		"""The views.json of `doctype` when another app owns it ({} without one); None for CRM's own, which the checker bundles."""
-		owner = self.get_owner(doctype)
-		if not owner or owner == "crm" or owner not in self.apps:
-			return None
-		path = get_path(owner, "doctypes", get_doctype_folder(doctype), "views.json")
-		if not os.path.exists(path):
-			return {}
-		with open(path, encoding="utf-8") as file:  # nosemgrep: frappe-security-file-traversal
-			return json.load(file)
+	def get_views(self, doctype: str) -> dict:
+		"""`doctype`'s views.json, merged from each layer app's file in layer order ({} without one)."""
+		folder = get_doctype_folder(doctype)
+		return merge_views(
+			[
+				read_views(get_path(app, "doctypes", folder, "views.json"))
+				for app in self.get_layer_apps(doctype)
+			]
+		)
+
+
+def merge_views(layers: list[dict]) -> dict:
+	"""One views.json from layers, earliest first: a later layer's key replaces the earlier one,
+	but `tabs` and `panelSections` merge by name. frontend/src/pageFiles/views.js mergeViews does the same.
+	"""
+	merged = {}
+	for layer in layers:
+		named = {
+			key: {**merged[key], **layer[key]}
+			for key in NAMED_VIEWS_KEYS
+			if isinstance(merged.get(key), dict) and isinstance(layer.get(key), dict)
+		}
+		merged = {**merged, **layer, **named}
+	return merged
+
+
+def read_views(path: str) -> dict:
+	"""A views.json file, {} without one."""
+	if not os.path.exists(path):
+		return {}
+	with open(path, encoding="utf-8") as file:  # nosemgrep: frappe-security-file-traversal
+		return json.load(file)
 
 
 def describe_commands(commands: dict[str, dict]) -> tuple[dict[str, str], int]:

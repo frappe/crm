@@ -30,15 +30,16 @@ const RESULT = '__pageScript__'
  * tabs. A List or Kanban request also
  * has `rowFields`, the fields every row loads, and `fetchSources`, the other
  * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
- * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
- * the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+ * the classes and functions of old-format scripts. `{ mode: 'views', doctype, views? }` gives
+ * `views`, or else the doctype's views.json in the bundle ({} without one), with
+ * `problems`, what it gets wrong.
  * `{ mode: 'appItems', source }` gives the names of the tabs, panel sections,
  * quick actions and header actions a CRM record.js adds, by key, so a site
  * script may hide or order them. `{ mode: 'commands', source }` gives the
  * declarations of an app's commands.js, `{ <name>: { args, doc, views? } }`.
  * A check request may have `commands`, the installed apps' declarations by
  * app, `otherApps`, the bench's apps that are not installed, and `views`,
- * the views.json of a doctype another app owns.
+ * the doctype's views.json merged from the installed apps' layers.
  * A Cards request also has `fieldTypes`, each row field's type.
  */
 async function main() {
@@ -49,7 +50,7 @@ async function main() {
 function answer(request) {
   if (request.mode === 'outline') return request.sources.map(outlineOldScript)
   if (request.mode === 'views') {
-    const views = getDoctypeViews(request.doctype)
+    const views = request.views || getDoctypeViews(request.doctype)
     return { ...views, problems: getViewsProblems(views) }
   }
   if (request.mode === 'appItems') return getAppItemNames(request.source)

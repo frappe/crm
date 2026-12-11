@@ -1,4 +1,5 @@
 import { views as appViews } from 'virtual:app-pages'
+import { getDoctypeFolder, getLayerApps } from './layers'
 
 // views.json beside a doctype's record.js and list.js says how its pages show in
 // CRM: `"record": "dialog"` opens its records in a dialog over the page;
@@ -8,8 +9,8 @@ import { views as appViews } from 'virtual:app-pages'
 // page script may hide, relabel, re-icon and order as it does a built-in tab;
 // `"panelSections"` names the side panel sections it adds, each with `when`
 // it shows, for get_script_context.
-// The page script checker bundles these files too (pageScripts/checker).
-// A doctype another app owns reads that app's views.json (virtual:app-pages).
+// The page script checker bundles CRM's files too (pageScripts/checker).
+// Other apps' files layer on, in record.js's order (mergeViews).
 const files = import.meta.glob('../../../crm/crm_pages/doctypes/*/views.json', {
   eager: true,
   import: 'default',
@@ -24,13 +25,40 @@ const VIEWS = Object.fromEntries(
   Object.entries(files).map(([path, views]) => [path.split('/').at(-2), views]),
 )
 
-/** How `doctype`'s pages show, from its views.json; {} without one. */
+// views.json keys whose items are named: a later layer adds names and replaces a name it repeats
+const NAMED_KEYS = ['tabs', 'panelSections']
+
+/**
+ * One views.json from layers, earliest first: a later layer's key replaces
+ * the earlier one, but `tabs` and `panelSections` merge by name.
+ * crm/page_scripts/apps.py merge_views does the same.
+ */
+export function mergeViews(layers) {
+  return layers.reduce((merged, layer) => {
+    const next = { ...merged, ...layer }
+    for (const key of NAMED_KEYS) {
+      if (isNamed(merged[key]) && isNamed(layer[key]))
+        next[key] = { ...merged[key], ...layer[key] }
+    }
+    return next
+  }, {})
+}
+
+function isNamed(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
+ * How `doctype`'s pages show: the views.json of each installed app with a
+ * folder for it, in layer order (getLayerApps), merged; {} without one.
+ */
 export function getDoctypeViews(doctype, boot = globalThis.page_apps) {
-  // the folder name, as data/script.js finds record.js
-  const folder = (doctype || '').toLowerCase().replaceAll(' ', '_')
-  const owner = boot?.owners?.[folder]
-  const views = owner && owner !== 'crm' ? appViews[owner] || {} : VIEWS
-  return Object.hasOwn(views, folder) ? views[folder] : {}
+  const folder = getDoctypeFolder(doctype)
+  const layers = getLayerApps(doctype, boot)
+    .map((app) => (app === 'crm' ? VIEWS : appViews[app] || {}))
+    .filter((views) => Object.hasOwn(views, folder))
+    .map((views) => views[folder])
+  return mergeViews(layers)
 }
 
 /** Whether `doctype`'s record opens in a dialog over the page. */

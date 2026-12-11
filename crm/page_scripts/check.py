@@ -88,11 +88,13 @@ class ScriptCheck:
 		}
 
 	def get_app_request(self) -> dict:
-		"""The installed apps' commands, the bench's other apps, and the views.json of a doctype another app owns."""
+		"""The installed apps' commands, the bench's other apps, and the doctype's views.json merged from its layers."""
 		apps = PageApps()
-		request = {"commands": apps.get_commands(), "otherApps": apps.other_apps}
-		views = apps.get_views(self.schema.doctype)
-		return {**request, "views": views} if views is not None else request
+		return {
+			"commands": apps.get_commands(),
+			"otherApps": apps.other_apps,
+			"views": apps.get_views(self.schema.doctype),
+		}
 
 	def get_fetch_sources(self) -> list[str]:
 		"""The doctype's other enabled List page scripts: the rows load their `fetch` too."""

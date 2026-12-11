@@ -11,7 +11,6 @@ from crm.api.generic_pages import (
 	get_openable_doctypes,
 )
 from crm.page_scripts.apps import PageApps, describe_commands
-from crm.page_scripts.checker import CheckerUnavailable, run_checker
 from crm.page_scripts.fields import DocFields, ListFields
 from crm.page_scripts.methods import get_api_script_names
 from crm.page_scripts.names import SiteNames
@@ -82,18 +81,11 @@ def get_crm_doctype_note(doctype: str) -> dict:
 
 
 def get_doctype_views(doctype: str) -> dict:
-	"""`doctype`'s views.json, which the checker bundle carries for CRM's own: record, views and default_view.
+	"""`doctype`'s views.json, merged from the installed apps' layers (PageApps.get_views).
 
-	A doctype another app owns reads that app's file. A list page with no `views` offers list,
-	group_by and kanban, and opens on list.
+	A list page with no `views` offers list, group_by and kanban, and opens on list.
 	"""
-	views = PageApps().get_views(doctype)
-	try:
-		views = run_checker({"mode": "views", "doctype": doctype}) if views is None else views
-	except CheckerUnavailable:
-		# the context still helps; check_script reports the checker itself
-		views = {}
-	return {"views": DEFAULT_VIEWS, "default_view": "list", **views}
+	return {"views": DEFAULT_VIEWS, "default_view": "list", **PageApps().get_views(doctype)}
 
 
 def check_page_doctype(doctype: str):

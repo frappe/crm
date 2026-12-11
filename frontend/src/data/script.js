@@ -8,11 +8,8 @@ import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
 import { scriptToast } from '@/utils/scriptToast'
 import { getUserLayout, hasUserLayout, USER_LAYOUT } from '@/data/userLayout'
 import { byLayerOrder } from '@/data/scriptOrder'
-import {
-  getAppFileLoader,
-  getDoctypeFolder,
-  getLayerApps,
-} from '@/pageFiles/apps'
+import { getAppFileLoader } from '@/pageFiles/apps'
+import { getDoctypeFolder, getLayerApps } from '@/pageFiles/layers'
 import { isSetupListScript } from '@/utils'
 import {
   isPageScriptModule,
