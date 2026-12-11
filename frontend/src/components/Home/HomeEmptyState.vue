@@ -14,6 +14,12 @@
         <slot>{{ text }}</slot>
       </span>
     </div>
+    <div
+      v-if="$slots.actions"
+      class="mt-2 flex flex-wrap items-center justify-center gap-2"
+    >
+      <slot name="actions" />
+    </div>
   </div>
 </template>
 <script setup>

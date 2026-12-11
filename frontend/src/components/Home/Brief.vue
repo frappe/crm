@@ -21,51 +21,46 @@
         :tabs="tabs"
         :counts="shownCounts"
       />
+      <Skeleton v-else-if="isManager()" class="h-7 w-36 rounded" />
     </div>
 
+    <!-- the loaded row's grid and line heights, so nothing moves when it loads -->
     <ol
       v-if="!loaded"
       :aria-label="__('Loading')"
+      aria-busy="true"
       class="divide-y divide-outline-elevation-2 rounded-4 border border-outline-gray-2 bg-surface-elevation-2"
     >
       <li
         v-for="row in PLACEHOLDER_ROWS"
         :key="row"
-        class="flex h-[60px] animate-pulse items-center gap-3 px-4"
+        class="grid h-[60px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4"
       >
-        <span class="size-8 shrink-0 rounded-4 bg-surface-gray-2" />
-        <div class="flex flex-1 flex-col gap-2">
-          <span class="h-3 w-1/3 rounded bg-surface-gray-2" />
-          <span class="h-2.5 w-1/2 rounded bg-surface-gray-2" />
+        <Skeleton class="size-8 rounded-full" />
+        <div class="flex min-w-0 flex-col gap-0.5">
+          <div class="flex h-[19px] items-center">
+            <Skeleton class="h-3.5 w-1/3 rounded" />
+          </div>
+          <div class="flex h-[17.5px] items-center">
+            <Skeleton class="h-3 w-1/2 rounded" />
+          </div>
         </div>
+        <Skeleton class="h-7 w-24 rounded" />
       </li>
     </ol>
     <div
       v-else-if="!items.length"
-      class="flex min-h-[180px] flex-col items-center justify-center gap-3 rounded-4 border border-outline-gray-2 bg-surface-elevation-2 p-6 text-center"
+      class="flex min-h-[180px] flex-col justify-center rounded-4 border border-outline-gray-2 bg-surface-elevation-2 p-6"
     >
-      <span
-        aria-hidden="true"
-        class="flex size-8 items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-7"
+      <HomeEmptyState
+        icon="lucide-check-check"
+        :title="__('You\'re all caught up')"
+        :text="emptyLine.text"
       >
-        <span class="lucide-check-check size-4" />
-      </span>
-      <div class="flex flex-col items-center gap-1">
-        <span class="text-base-medium text-ink-gray-9">
-          {{ __("You're all caught up") }}
-        </span>
-        <span class="text-p-sm text-ink-gray-6">
-          {{ emptyLine.text }}
-          <button
-            v-if="emptyLine.team"
-            type="button"
-            class="text-ink-gray-8 underline underline-offset-2 hover:text-ink-gray-9"
-            @click="tab = 'team'"
-          >
-            {{ __('View team') }}
-          </button>
-        </span>
-      </div>
+        <template v-if="emptyLine.team" #actions>
+          <Button :label="__('View team')" @click="tab = 'team'" />
+        </template>
+      </HomeEmptyState>
     </div>
     <ol
       v-else
@@ -139,6 +134,7 @@
 </template>
 <script setup>
 import BriefAction from '@/components/Home/BriefAction.vue'
+import HomeEmptyState from '@/components/Home/HomeEmptyState.vue'
 import HomeTabs from '@/components/Home/HomeTabs.vue'
 import PeriodPicker from '@/components/Home/PeriodPicker.vue'
 import { usersStore } from '@/stores/users'
@@ -158,7 +154,7 @@ import {
 import { formatDate } from '@/utils'
 import { RECORD_LABELS } from '@/utils/home'
 import { formatTaskDue } from '@/utils/task'
-import { Avatar, Badge } from 'frappe-ui'
+import { Avatar, Badge, Button, Skeleton } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
