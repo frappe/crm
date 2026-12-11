@@ -1,4 +1,4 @@
-<!-- A palette row: icon, title, a snippet under it, then why it matched, its keys, note (a disabled row's reason), badge, check or step. A row with an address is a link, so Ctrl or middle click opens a new tab. On a phone (`touch`) it is one 48 px line: the snippet joins the value lane, and the type gives way to a value or a badge. -->
+<!-- A palette row: icon, title, a snippet under it, then why it matched (else its value, such as a view's list), its keys, note (a disabled row's reason), badge, check or step. A row with an address is a link, so Ctrl or middle click opens a new tab. On a phone (`touch`) it is one 48 px line: the snippet joins the value lane, and the type gives way to a value or a badge. -->
 <template>
   <component
     :is="href ? 'a' : 'div'"
@@ -55,6 +55,13 @@
       class="ms-3 min-w-0 flex-1 truncate text-end text-base text-ink-gray-5"
     >
       <MarkedText :text="command.snippet" />
+    </span>
+    <span
+      v-else-if="command.value"
+      class="ms-3 min-w-0 truncate text-ink-gray-5"
+      :class="touch ? 'flex-1 text-end text-base' : 'max-w-[40%] text-xs'"
+    >
+      {{ command.value }}
     </span>
     <template v-if="command.keys && !touch">
       <kbd
@@ -167,8 +174,10 @@ function onDrill() {
 
 const matched = computed(() => matchedAlias(props.command, props.query))
 
-// a phone's value lane: why the row matched, else its snippet
-const laneText = computed(() => matched.value || props.command.snippet)
+// a phone's value lane: why the row matched, else its snippet or value
+const laneText = computed(
+  () => matched.value || props.command.snippet || props.command.value,
+)
 
 const isNewTab = (event) => event.ctrlKey || event.metaKey || event.shiftKey
 

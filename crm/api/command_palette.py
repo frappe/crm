@@ -11,6 +11,7 @@ from crm.api.generic_pages import get_doctype_slug, get_doctype_slugs
 from crm.create_text_fields import get_cached_create_text_fields
 from crm.fcrm.doctype.crm_task.rules import is_follow_up
 from crm.global_search import get_readable_global_search_doctypes, search_global_index
+from crm.palette_recent import RECENT_LIMIT, RecentItems
 from crm.record_search import RECORD_SEARCHES, SEARCH_TYPES, can_serve
 from crm.search_sqlite import CRMSearch
 
@@ -57,8 +58,11 @@ def search(
 	include_doctypes: false leaves `doctypes` empty, for a client that matches the rows of
 	`get_searchable_doctypes` itself.
 
-	Returns {matches, doctypes, activity, recent, upcoming}: 5 records per sidebar doctype and 10
-	others in `matches`, 8 `doctypes`, 5 `activity` and `upcoming`, 5 per doctype in `recent`.
+	Returns {matches, doctypes, activity, recent, recent_items, upcoming}: 5 records per sidebar
+	doctype and 10 others in `matches`, 8 `doctypes`, 5 `activity` and `upcoming`. With no query,
+	`recent` holds the readable records of `recent_names` and of the user's saved recent items, 10
+	per doctype, with their titles; `recent_items` the saved items (see `save_recent_items`),
+	newest first, a record only while the user can read it.
 	Typed record search is `search_records`; `matches` holds its rows in the older shape, the
 	matched fields joined in `keywords`.
 	A record opens by its `doctype` and `name`, a doctype's list by its `doctype`, an activity hit
@@ -67,16 +71,33 @@ def search(
 	for the sidebar doctypes only.
 	"""
 	query = (query or "").strip()
-	recent = _parse_recent(recent_names)
 	with_records = len(query) >= RECORD_MIN_LENGTH
 	with_activity = include_activity and len(query) >= ACTIVITY_MIN_LENGTH
+	recent, recent_items = _get_recent_with_items(_parse_recent(recent_names)) if not query else ([], [])
 	return {
 		"matches": [_as_match(row) for row in _find_records(query)] if with_records else [],
 		"doctypes": _search_doctypes(query) if include_doctypes and with_records else [],
 		"activity": _search_activity(query) if with_activity else [],
-		"recent": _get_recent(recent) if not query else [],
+		"recent": recent,
+		"recent_items": recent_items,
 		"upcoming": _get_upcoming() if not query else [],
 	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_recent_items(items: list[dict]) -> list[dict]:
+	"""Add one device's recent palette items to the user's; return the newest 5.
+
+	items: this device's recent items, newest first, at most 5. A record is {doctype, name,
+	used_at}, a palette command {command, used_at}: `command` is a palette row's id, matched against
+	the palette's own rows, never run as a route; `used_at` is milliseconds since the epoch. Texts are
+	1 to 140 printable characters; a record of a doctype that does not open in CRM is dropped.
+
+	Returns the merged items in the same shape: the newest `used_at` first, each record or command
+	once, 5 in all, so two devices that save in turn both keep their items. `search` returns them,
+	as `recent_items`, with no query.
+	"""
+	return RecentItems().add(items)
 
 
 # POST too: a list of doctypes does not fit a query string
@@ -485,11 +506,25 @@ def _activity_row(hit: dict, record: dict):
 	}
 
 
+def _get_recent_with_items(recent: dict) -> tuple[list[dict], list[dict]]:
+	"""The titled records of `recent` and of the saved items, then the saved items still readable."""
+	items = RecentItems().get()
+	names = {doctype: list(values) for doctype, values in recent.items() if isinstance(values, list)}
+	for item in items:
+		if item.get("doctype") and item.get("name"):
+			names.setdefault(item["doctype"], []).append(item["name"])
+	rows = _get_recent({doctype: list(dict.fromkeys(values)) for doctype, values in names.items()})
+	readable = {(row["doctype"], row["name"]) for row in rows}
+	return rows, [
+		item for item in items if item.get("command") or (item.get("doctype"), item.get("name")) in readable
+	]
+
+
 def _get_recent(recent: dict):
 	results = []
 	for doctype, names in recent.items():
 		if isinstance(names, list) and _opens_for_user(doctype):
-			results.extend(_recent_doctype(doctype, names[:5]))
+			results.extend(_recent_doctype(doctype, names[: 2 * RECENT_LIMIT]))
 	return results
 
 

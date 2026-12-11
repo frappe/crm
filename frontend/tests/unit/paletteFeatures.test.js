@@ -208,11 +208,18 @@ describe('scoped record search', () => {
         { doctype: 'CRM Lead', name: 'L-1', title: 'A' },
         { doctype: 'CRM Deal', name: 'D-1', title: 'B' },
       ],
+      recent_items: [
+        { doctype: 'CRM Lead', name: 'L-1', used_at: 2 },
+        { doctype: 'CRM Deal', name: 'D-1', used_at: 1 },
+        { command: 'create-deal', used_at: 3 },
+      ],
       upcoming: [],
     })
     await flush()
     requests.length = 0
-    expect(search.recent('CRM Deal').map((row) => row.name)).toEqual(['D-1'])
+    expect(search.recent('CRM Deal').items.map((row) => row.name)).toEqual([
+      'D-1',
+    ])
     search.search('', 'CRM Deal')
     expect(requests).toEqual([])
   })
