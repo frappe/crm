@@ -203,10 +203,12 @@ import { useRecordBodyData } from '@/data/recordBodyData'
 import { getQuickEntryLayout } from '@/data/quickEntryLayout'
 import { isFormKitReady } from '@/fieldKit/phone'
 import { getMeta } from '@/stores/meta'
+import { getHeaderItems } from '@/data/scriptSettings'
 import {
   getBodyButtons,
   getDialogContent,
   getRecordBodyProps,
+  placeHeaderItems,
 } from '@/utils/recordBody'
 import { Dialog, Dropdown, Skeleton, call, toast } from 'frappe-ui'
 import {
@@ -301,10 +303,19 @@ const content = computed(() =>
 const showBody = computed(() => content.value === 'body')
 const skeleton = getRecordBodySkeleton(props.doctype)
 const bodyHeader = shallowRef({})
-// where the body's buttons draw: in the header on a computer, the footer and ⋯ on a phone
+// where the body's buttons draw: in the header on a computer, the footer and ⋯
+// on a phone; with them the header items its record.js places (body.header)
 const bodyButtons = computed(() =>
   showBody.value
-    ? getBodyButtons(bodyHeader.value, isPhone.value)
+    ? getBodyButtons(
+        placeHeaderItems(
+          bodyHeader.value,
+          getHeaderItems(document),
+          body.value.header,
+          { hasData: !isBodyLoading.value },
+        ),
+        isPhone.value,
+      )
     : { header: [], phoneMain: null, menu: [] },
 )
 // the body's data loads with the dialog, from the cache when it opened before

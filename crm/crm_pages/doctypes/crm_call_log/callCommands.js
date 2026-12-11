@@ -1,32 +1,26 @@
 import { openFollowUpForm } from '@/composables/followUp'
 import { useCrmOnboarding } from '@/composables/onboarding'
-import { defaultCallingMedium, useTelephony } from '@/composables/telephony'
+import {
+  callEnabled,
+  defaultCallingMedium,
+  useTelephony,
+} from '@/composables/telephony'
 import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
 import { formatPhone } from '@/utils/callLog'
 import { createInDialog } from '@/utils/recordDialog'
 import { useTelemetry } from '@framework/ui/telemetry'
-import { call, toast } from 'frappe-ui'
-import { getCallMedium, getOtherNumber } from './callActions'
+import { call } from 'frappe-ui'
+import { getCallMedium, getCallRowActions, getOtherNumber } from './callActions'
 
-const CALL_LOG = 'crm.fcrm.doctype.crm_call_log.crm_call_log'
-
-/**
- * The call actions of callActions.js by name, for one call log: `log` is the
- * call as get_call_log returns it (or a list row, which has the same fields),
- * `open(doctype, name)` shows a record; `reload` runs once a note, task or lead
- * is linked to it.
- */
-export function getCallCommands({ log, open, reload = () => {} }) {
-  return {
-    call_back: () => callBack(log),
-    call_again: () => callBack(log),
-    create_lead: () => createLead(log, open, reload),
-    add_note: () => addLinked(log, 'FCRM Note', reload),
-    add_task: () => addLinked(log, 'CRM Task', reload),
-    add_follow_up: () => addFollowUp(log, reload),
-    download_recording: () => downloadRecording(log),
-  }
+/** Whether a list row's right-click offers action `name` (callActions.getCallRowActions). */
+export function isRowAction(row, name) {
+  return getCallRowActions({
+    call: { type: row.type, status: row.status },
+    isLinked: Boolean(row._reference),
+    canCall: callEnabled.value,
+    canWrite: true,
+  }).some((action) => action.name === name)
 }
 
 /** Call the other party, through the call's own medium while it is set up (callActions.getCallMedium). */
@@ -40,23 +34,43 @@ export function callBack(log) {
   globalStore().makeCall(getOtherNumber(log), medium)
 }
 
-/** Create a lead from the call, link it, then open the lead. A Form Script's `onCreateLead` runs first. */
-export async function createLead(log, open, reload = () => {}) {
-  const details = {}
+/**
+ * Run old-format CRM Call Log scripts' `onCreateLead(log, details, close)`,
+ * which may change `details`, the new lead's values; each such script warns
+ * once that the hook is deprecated.
+ */
+export async function runOnCreateLead(log, details) {
   const record = useDocument('CRM Call Log', log.name)
-  await record.triggerOnCreateLead?.(log, details, () => {})
-  try {
-    const lead = await call(`${CALL_LOG}.create_lead_from_call_log`, {
-      call_log: log.name,
-      lead_details: details,
-    })
-    reload()
-    open('CRM Lead', lead)
-  } catch (error) {
-    toast.error(
-      __('Error creating lead: {0}', [error.messages?.[0] || error.message]),
+  const controllers = record
+    .getControllers()
+    .filter(
+      (controller) => controller.onCreateLead || controller.on_create_lead,
     )
-  }
+  if (!controllers.length) return
+  controllers.forEach(warnOnCreateLead)
+  await record.triggerOnCreateLead(log, details, () => {})
+}
+
+// one warning per script per session
+const warned = new Set()
+
+function warnOnCreateLead(controller) {
+  const script = controller._scriptName || controller.constructor?.name
+  if (warned.has(script)) return
+  warned.add(script)
+  console.warn(
+    `CRM Script: "${script}" uses onCreateLead(log, details, close), which is deprecated. It keeps working; set header.create_lead's defaults or beforeRun in a CRM Call Log page script instead.`,
+  )
+}
+
+/** Make a note from the call, linked to the call and its lead or deal. */
+export function addNote(log, reload = () => {}) {
+  addLinked(log, 'FCRM Note', reload)
+}
+
+/** Make a task from the call, linked to the call and its lead or deal. */
+export function addTask(log, reload = () => {}) {
+  addLinked(log, 'CRM Task', reload)
 }
 
 // a note or task made from a call belongs to the call's lead or deal, and to the call
@@ -69,7 +83,8 @@ function addLinked(log, doctype, reload) {
   })
 }
 
-function addFollowUp(log, reload) {
+/** Make a follow-up task for an unanswered call, linked to the call. */
+export function addFollowUp(log, reload = () => {}) {
   const reference = getReferenceDefaults(log)
   openFollowUpForm({
     doctype: reference.reference_doctype,

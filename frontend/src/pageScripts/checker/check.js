@@ -72,8 +72,16 @@ function getAppActions(source) {
   const actions = Object.fromEntries(
     Object.entries(header).map(([name, item]) => [name, describeAction(item)]),
   )
+  const rowActions = isPlainObject(value.rowActions)
+    ? Object.fromEntries(
+        Object.entries(value.rowActions).map(([name, item]) => [
+          name,
+          describeAction(item),
+        ]),
+      )
+    : {}
   const create = value.create && describeAction(value.create)
-  return { header: actions, ...(create ? { create } : {}) }
+  return { header: actions, rowActions, ...(create ? { create } : {}) }
 }
 
 function describeAction(item) {
@@ -86,7 +94,13 @@ function describeAction(item) {
   return withoutEmpty({ form, calls })
 }
 
-const APP_ITEM_KEYS = ['tabs', 'panelSections', 'quickActions', 'header']
+const APP_ITEM_KEYS = [
+  'tabs',
+  'panelSections',
+  'quickActions',
+  'header',
+  'rowActions',
+]
 
 function getAppItemNames(source) {
   const value = buildModuleExport(source)

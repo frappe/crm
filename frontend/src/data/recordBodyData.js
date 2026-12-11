@@ -20,6 +20,16 @@ export function forgetRecordBody(doctype, name) {
   seeds.delete(keyOf(doctype, name))
 }
 
+/** A record's body data once loaded (useRecordBodyData), else null: what its record.js actions read. */
+export function getRecordBodyData(doctype, name) {
+  return resources.get(keyOf(doctype, name))?.data ?? null
+}
+
+/** Load a record's body data again, as after an action changed what it shows. */
+export function reloadRecordBody(doctype, name) {
+  return resources.get(keyOf(doctype, name))?.reload()
+}
+
 /**
  * The data a record script's body declares, `body.data`: `{ url, params(name),
  * seed(row) }`, a GET method, its arguments, and the part of a list row it can

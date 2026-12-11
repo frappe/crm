@@ -947,6 +947,54 @@ class TestListPage(IntegrationTestCase):
 			codes(check(on_page, "CRM Organization")), [("unknown_field", "page.doc.deal_owner")]
 		)
 
+	def test_a_site_script_hooks_the_call_logs_create_lead(self):
+		script = """export default {
+  header: {
+    add_task: { hidden: true },
+    call_back: { label: 'Ring back' },
+    create_lead: {
+      defaults: (page) => ({ source: 'Phone Call' }),
+      beforeRun(page, values) { if (!values.first_name) throw page.fields.setError('first_name', 'Pick one') },
+      afterRun(page, lead) { page.open('CRM Lead', lead) },
+    },
+  },
+  order: { header: ['add_follow_up'] },
+}"""
+		# the patch has CRM's form (CRM Lead): its setError is not checked against CRM Call Log
+		self.assertEqual(check(script, "CRM Call Log").problems, [])
+		refused = "export default { header: { create_lead: { run: 'x.y', form: { doctype: 'CRM Deal' } } } }"
+		refusals = [code for code in codes(check(refused, "CRM Call Log")) if code[0] == "not_patchable"]
+		self.assertEqual(
+			sorted(refusals),
+			[("not_patchable", "header.create_lead.form"), ("not_patchable", "header.create_lead.run")],
+		)
+
+	def test_a_list_script_hooks_the_call_logs_row_create_lead(self):
+		script = """export default {
+  rowActions: {
+    call_again: { hidden: true },
+    create_lead: {
+      defaults: (page, row) => ({ source: 'Phone Call' }),
+      beforeRun(page, row, values) { if (!values.first_name) throw new Error('Pick one') },
+      afterRun(page, row, lead) {},
+    },
+  },
+}"""
+		# CRM's list.js row actions are known names, patched as CRM's header actions are
+		self.assertEqual(check(script, "CRM Call Log", "List").problems, [])
+		refused = "export default { rowActions: { create_lead: { run: 'x.y', args: () => ({}), form: { doctype: 'CRM Deal' } }, copy: { label: 'Copy', run() {} } } }"
+		self.assertEqual(
+			sorted(
+				code for code in codes(check(refused, "CRM Call Log", "List")) if code[0] == "not_patchable"
+			),
+			[
+				("not_patchable", "rowActions.create_lead.args"),
+				("not_patchable", "rowActions.create_lead.form"),
+				("not_patchable", "rowActions.create_lead.run"),
+			],
+		)
+		self.assertTrue(check(refused, "CRM Call Log", "List").has_errors)
+
 	def test_tabs_and_panel_sections_of_a_dialog_record_get_a_full_page_note(self):
 		script = """export default {
   tabs: { details: { hidden: true } },

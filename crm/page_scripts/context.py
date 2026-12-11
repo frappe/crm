@@ -172,7 +172,7 @@ class ContextWriter:
 			described["when"] = when
 		if builtin and on_page.get("patchable"):
 			described["builtinTakes"] = on_page["patchable"]
-		if name == "header" and (actions := self.names.app_actions.get("header")):
+		if name in ("header", "rowActions") and (actions := self.names.app_actions.get(name)):
 			# a function or component says nothing more than the name: only a form or a path is described
 			described["actions"] = {
 				item: describe_action(action)

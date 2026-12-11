@@ -5570,7 +5570,8 @@ function isInFormHook(node) {
 	for (let child = node; child.parent; child = child.parent) {
 		const item = child.parent;
 		if (child.type !== "Property" || item.type !== "ObjectExpression") continue;
-		if (item.properties.some((p) => p.key?.name === "form") && ["beforeRun", "defaults"].includes(child.key?.name)) return true;
+		const has = (name) => item.properties.some((p) => p.key?.name === name);
+		if ((has("form") || !has("run")) && ["beforeRun", "defaults"].includes(child.key?.name)) return true;
 	}
 	return false;
 }
@@ -5623,7 +5624,7 @@ function isFunction(node) {
 		"ArrowFunctionExpression"
 	].includes(node.type);
 }
-var ACTION_KEYS = ["header"];
+var ACTION_KEYS = ["header", "rowActions"];
 var ACTION_REPLACES = [
 	"run",
 	"args",
@@ -6334,9 +6335,11 @@ function getAppActions(source) {
 	const value = buildModuleExport(source) || {};
 	const header = isPlainObject(value.header) ? value.header : {};
 	const actions = Object.fromEntries(Object.entries(header).map(([name, item]) => [name, describeAction(item)]));
+	const rowActions = isPlainObject(value.rowActions) ? Object.fromEntries(Object.entries(value.rowActions).map(([name, item]) => [name, describeAction(item)])) : {};
 	const create = value.create && describeAction(value.create);
 	return {
 		header: actions,
+		rowActions,
 		...create ? { create } : {}
 	};
 }
@@ -6354,7 +6357,8 @@ var APP_ITEM_KEYS = [
 	"tabs",
 	"panelSections",
 	"quickActions",
-	"header"
+	"header",
+	"rowActions"
 ];
 function getAppItemNames(source) {
 	const value = buildModuleExport(source);
