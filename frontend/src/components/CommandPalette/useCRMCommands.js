@@ -147,12 +147,13 @@ function allCommands(context, tracked) {
   const typed = Boolean(query.trim())
   const records = search.records(query)
   const navigate = navigationCommands(tracked, views, search.doctypes(query))
+  const scopeRows = typedScopeCommands(navigate, query, tracked)
   return [
     ...(typed ? [] : upcomingCommands(search.upcoming(), tracked)),
     ...pageScopeCommands(context, tracked, typed),
     ...contextualCommands(tracked),
     ...navigate,
-    ...typedScopeCommands(navigate, query, tracked),
+    ...scopeRows,
     ...createCommands(tracked),
     ...settingsCommands(tracked, isManager, whatsappInstalled.value),
     ...(search.hasRecordError(query) ? [searchErrorCommand()] : []),
@@ -169,7 +170,10 @@ function allCommands(context, tracked) {
     ...(search.isSearchingActivity(query)
       ? [searchingCommand('activity', 'Searching activity…', 'In activity')]
       : []),
-    ...createTextCommands(context, tracked, null, records),
+    // text that names a record type asks for its list, not a record of that name
+    ...(scopeRows.length
+      ? []
+      : createTextCommands(context, tracked, null, records)),
     ...askFlowCommands(query, context.route).map((command) =>
       tracked(command, 'ask-flow'),
     ),
@@ -416,7 +420,6 @@ function createCommands(tracked) {
     group: 'Create',
     icon: 'plus',
     keywords: `new add ${id}`,
-    aliases: [doctype],
     perform: () => createInDialog(doctype),
   }))
   return [...custom, ...generic].map((item) => tracked(item, 'create'))
@@ -430,7 +433,6 @@ function createRouteCommand(id, title, doctype) {
     group: 'Create',
     icon: 'plus',
     keywords: `new add ${id}`,
-    aliases: [doctype],
     async perform() {
       await router.push(getDoctypeRoute(doctype))
       // the page shown before unmounts first, so it never takes the ask
