@@ -22,6 +22,7 @@ from crm.api.command_palette import (
 	search_records,
 )
 from crm.api.generic_pages import clear_doctype_slugs, get_doctype_slugs
+from crm.create_text_fields import get_cached_create_text_fields, get_create_text_fields
 from crm.global_search import get_readable_global_search_doctypes
 from crm.search_sqlite import clear_parent_doctypes_cache
 from crm.tests import load_crm_user_test_records
@@ -223,6 +224,72 @@ class TestCommandPaletteDoctypes(TestCase):
 		with patch("crm.api.command_palette.get_valid_perms", return_value=perms):
 			rows = {row["doctype"]: row["can_create"] for row in get_searchable_doctypes()}
 		self.assertEqual(rows, {"CRM Lead": False, "ToDo": True})
+
+
+class TestCreateTextFields(IntegrationTestCase):
+	"""The field a name typed in the palette fills on a new record of any doctype."""
+
+	def setUp(self):
+		# each test's Property Setters go with it; the class rollback comes only at its end
+		frappe.db.savepoint("create_text_fields")
+		self.addCleanup(frappe.db.rollback, save_point="create_text_fields")
+
+	def test_a_plain_text_title_field_takes_the_text(self):
+		self.assertEqual(get_create_text_fields(["Note"]), {"Note": "title"})
+
+	def test_a_link_title_field_takes_nothing(self):
+		self.assertEqual(get_create_text_fields(["CRM Deal"]), {"CRM Deal": None})
+
+	def test_the_field_the_name_is_made_from_comes_before_the_title_field(self):
+		self.assertEqual(get_create_text_fields(["Role"]), {"Role": "role_name"})
+		self.make_property_setter("Role", None, "DocType", "title_field", "home_page")
+		self.assertEqual(get_create_text_fields(["Role"]), {"Role": "role_name"})
+		self.make_property_setter("Role", "role_name", "DocField", "read_only", "1")
+		self.assertEqual(get_create_text_fields(["Role"]), {"Role": "home_page"})
+
+	def test_a_doctype_named_by_prompt_takes_the_name(self):
+		self.assertEqual(get_create_text_fields(["User Group"]), {"User Group": "__newname"})
+
+	def test_a_custom_field_set_as_title_takes_the_text(self):
+		# db_insert, not insert: a Custom Field's insert alters the table, which commits
+		frappe.get_doc(
+			{"doctype": "Custom Field", "dt": "ToDo", "fieldname": "palette_headline", "fieldtype": "Data"}
+		).db_insert()
+		self.make_property_setter("ToDo", None, "DocType", "title_field", "palette_headline")
+
+		self.assertEqual(get_create_text_fields(["ToDo"]), {"ToDo": "palette_headline"})
+
+	def test_a_title_field_made_read_only_takes_nothing(self):
+		self.make_property_setter("Note", "title", "DocField", "read_only", "1")
+
+		self.assertEqual(get_create_text_fields(["Note"]), {"Note": None})
+
+	def test_reads_all_doctypes_in_four_queries(self):
+		doctypes = sorted(set(get_doctype_slugs().values()))
+		with self.assertQueryCount(4):
+			get_create_text_fields(doctypes)
+
+	def test_the_cached_fields_follow_the_metadata_version(self):
+		# the rollback drops the Property Setter, not the cache built from it
+		self.addCleanup(frappe.reset_metadata_version)
+		self.assertEqual(get_cached_create_text_fields()["Note"], "title")
+		self.make_property_setter("Note", "title", "DocField", "read_only", "1")
+		self.assertEqual(get_cached_create_text_fields()["Note"], "title")
+
+		frappe.reset_metadata_version()
+		self.assertIsNone(get_cached_create_text_fields()["Note"])
+
+	def make_property_setter(self, doctype, fieldname, doctype_or_field, prop, value):
+		frappe.get_doc(
+			{
+				"doctype": "Property Setter",
+				"doc_type": doctype,
+				"field_name": fieldname,
+				"doctype_or_field": doctype_or_field,
+				"property": prop,
+				"value": value,
+			}
+		).db_insert()
 
 
 class TestCommandPaletteOtherDoctypes(TestCase):
@@ -728,8 +795,14 @@ class TestCommandPaletteApiRules(AgentApiRules, IntegrationTestCase):
 	def test_searchable_doctypes_contract(self):
 		rows = get_searchable_doctypes()
 		self.assertIn(
-			{"doctype": "CRM Lead", "title_field": "lead_name", "in_record_search": True, "can_create": True},
+			{
+				"doctype": "CRM Lead",
+				"title_field": "lead_name",
+				"in_record_search": True,
+				"can_create": True,
+				"create_text_field": "lead_name",
+			},
 			rows,
 		)
-		keys = {"doctype", "title_field", "in_record_search", "can_create"}
+		keys = {"doctype", "title_field", "in_record_search", "can_create", "create_text_field"}
 		self.assertTrue(all(set(row) == keys for row in rows))
