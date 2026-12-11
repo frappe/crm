@@ -99,6 +99,7 @@ import Link from '@/components/Controls/Link.vue'
 import { useSettingsSaveBar } from '@/components/Settings/settingsPhone'
 import { isPhone } from '@/composables/phone'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
 import { getSettings } from '@/stores/settings'
 import {
   Combobox,
@@ -159,7 +160,7 @@ useKeyboardShortcuts({
   ignoreTyping: false,
   shortcuts: [
     {
-      match: (e) => (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's',
+      match: (e) => matchesShortcut(e, SHORTCUTS.save),
       action: () => {
         if (isDirty.value) {
           save()

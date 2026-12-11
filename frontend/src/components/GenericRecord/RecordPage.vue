@@ -1298,14 +1298,14 @@ function reloadRecord() {
 
 const isMac = navigator.userAgent.includes('Mac')
 
-// a phone saves from its own Discard / Save bar
+// a phone saves from its own Discard / Save bar; a deleted record has nothing left to save
+const isSaveKeyOn = () =>
+  !isPhone.value &&
+  state.value === 'loaded' &&
+  !isCustomizing.value &&
+  !isDocumentDeleted(doctype, name)
 const { save } = useRecordSave(document, {
-  // a deleted record has nothing left to save
-  isActive: () =>
-    !isPhone.value &&
-    state.value === 'loaded' &&
-    !isCustomizing.value &&
-    !isDocumentDeleted(doctype, name),
+  isActive: isSaveKeyOn,
   getTitle: () => title.value,
 })
 
@@ -1375,6 +1375,7 @@ function paletteContext() {
     },
     nextActions: statusControl.value?.nextActions || [],
     save: document.isDirty && !lockReason.value ? saveFromPalette : null,
+    saveShortcut: isSaveKeyOn(),
     headerButtons: [...primaryButtons.value, ...headerButtons.value],
     headerComponents: headerComponents.value,
     quickActions: phone?.quickActions || quickActions.value,

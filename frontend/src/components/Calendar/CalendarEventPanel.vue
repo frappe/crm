@@ -624,6 +624,7 @@ import {
   spanFrom,
 } from '@/composables/event'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
 import {
   TextInput,
   Switch,
@@ -1140,10 +1141,7 @@ useKeyboardShortcuts({
     {
       match: (e) =>
         ['details', 'edit'].includes(props.mode) &&
-        (e.metaKey || e.ctrlKey) &&
-        !e.shiftKey &&
-        !e.altKey &&
-        e.key.toLowerCase() === 'd',
+        matchesShortcut(e, SHORTCUTS.duplicateEvent),
       action: () => duplicateEvent(),
     },
   ],

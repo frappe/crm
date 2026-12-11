@@ -130,6 +130,7 @@
 </template>
 <script setup>
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
 import RichTextField from '@/components/RichTextField.vue'
 import EmailSubjectSettings from '@/components/Settings/Profile/EmailSubjectSettings.vue'
 import { userEmailSubjects } from '@/composables/emailSubject'
@@ -224,7 +225,7 @@ useKeyboardShortcuts({
   ignoreTyping: false,
   shortcuts: [
     {
-      match: (e) => (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's',
+      match: (e) => matchesShortcut(e, SHORTCUTS.save),
       action: () => {
         if (isDirty.value) {
           update()

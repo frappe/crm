@@ -26,6 +26,7 @@ import { activityCommand } from './activityCommands'
 import { navigateCommands, pageViewCommands } from './navigateCommands'
 import { getRecentItem, recentRows, recordRecent } from './paletteRecent'
 import { askFlowCommands } from './askFlowCommands'
+import { shortcutsCommand } from './shortcutsList'
 import { flatPageCommand, getSettingsCommands } from './settingsCommands'
 import { userMenuCommands } from './userMenuCommands'
 import { createPaletteSearch } from './paletteSearch'
@@ -68,6 +69,7 @@ const GROUP_ORDER = {
   Create: 250,
   Navigate: 200,
   Account: 150,
+  Help: 100,
 }
 
 export function useCRMCommands() {
@@ -133,6 +135,7 @@ function allCommands(context, tracked) {
     ...createTypes,
     ...settings,
     ...account,
+    ...helpCommands(tracked),
     ...(search.hasRecordError(query) ? [searchErrorCommand()] : []),
     // the rows a recent command can be: they run the same from any page
     ...(typed
@@ -338,6 +341,11 @@ function trackWith(context, scope) {
       if (item) recordRecent(context.user, item)
     },
   })
+}
+
+function helpCommands(tracked) {
+  const command = shortcutsCommand({ phone: isPhone.value })
+  return command ? [tracked(command, 'help')] : []
 }
 
 function installWatchers(context) {

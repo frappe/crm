@@ -4,6 +4,7 @@ import {
   getDoctypeRoute,
 } from '@/utils/doctypeRoutes'
 import { openChildren } from '@/composables/useCommandPalette'
+import { SHORTCUTS } from '@/utils/shortcuts'
 import { getDoctypeRow } from './paletteScope'
 import { getExactIdRow } from './recordRows'
 import { matchDoctypes } from './searchableDoctypes'
@@ -79,7 +80,7 @@ export function findCommand(text, doctype, rows) {
     translate: false,
     icon: 'list',
     pinned: true,
-    keys: ['Shift', '↵'],
+    shortcut: SHORTCUTS.findInList,
     to: {
       ...route,
       query: {

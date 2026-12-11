@@ -179,6 +179,7 @@ import { getPaletteHints, isCaretAtEnd } from './paletteHints'
 import { scopePlaceholder } from './paletteScope'
 import { hrefOf, isRefreshing, usePaletteInput } from './usePaletteInput'
 import { computed } from 'vue'
+import { SHORTCUTS, getModKey, matchesShortcut } from '@/utils/shortcuts'
 import LucideChevronRight from '~icons/lucide/chevron-right'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import LucideSearch from '~icons/lucide/search'
@@ -222,9 +223,7 @@ const placeholder = computed(() => {
     : __('Search records or type a command...')
 })
 
-const NEW_TAB_KEY = /Mac|iPhone|iPad/.test(navigator.platform || '')
-  ? '⌘'
-  : 'Ctrl'
+const NEW_TAB_KEY = getModKey()
 
 function hintsFor(active) {
   return getPaletteHints({
@@ -257,7 +256,9 @@ function onSelection(command) {
 // link in a new tab and keeps the palette as it is. With nothing to pick,
 // headlessui's Enter would clear the typed text.
 function onEnter(event, active) {
-  const find = event.shiftKey && commandPalettePinned.value[0]
+  const find =
+    matchesShortcut(event, SHORTCUTS.findInList) &&
+    commandPalettePinned.value[0]
   const href = (event.ctrlKey || event.metaKey) && active && hrefOf(active)
   if (find) runCommandPaletteItem(find)
   else if (href) window.open(href, '_blank', 'noopener')

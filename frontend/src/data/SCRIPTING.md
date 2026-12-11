@@ -202,6 +202,8 @@ A command must call the same functions that the component calls, so it works als
 
 `commands` calls CRM's own code, so only CRM's own files (a bundled `record.js`) and class controller rows set it. The checker refuses it in a site page script.
 
+A row whose action has a keyboard shortcut shows its keys at the end (⌘ on a Mac, Ctrl elsewhere; none on a phone), only on a page where the keys work: Save on a record page shows ⌘S. A palette command takes `shortcut: { key, mod, shift, alt }` from `frontend/src/utils/shortcuts.js`, the declaration its key handler reads too. Help › Keyboard shortcuts lists every shortcut by area; `components/CommandPalette/shortcutsList.js` holds the list.
+
 The generic list page lists its New, the header's buttons, Open in Desk, Switch view, the open view's actions, Save view and Discard (with unsaved changes), Filter list, Sort by, Group by or Kanban columns, Edit columns or Kanban settings, Refresh list, and the toolbar's `⋯` items, in a group named after the list. While rows are selected, the bulk bar's actions, `bulkActions` included, come first in a group of their own ("3 selected").
 
 ## List page

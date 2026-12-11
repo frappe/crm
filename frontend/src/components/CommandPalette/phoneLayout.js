@@ -162,7 +162,7 @@ export function phoneFindCommand(find) {
     ...find,
     title: __('See all in {0}', [getDoctypeLabel(find.doctype)]),
     pinned: false,
-    keys: undefined,
+    shortcut: undefined,
     quiet: true,
     chevron: true,
   }
