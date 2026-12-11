@@ -12,6 +12,7 @@ import {
   commandPaletteQuery,
   commandPaletteScope,
   commandPaletteSearching,
+  commandPaletteWarming,
   getCommandPaletteContext,
   setCommandPaletteProvider,
 } from '@/composables/useCommandPalette'
@@ -270,6 +271,10 @@ function installWatchers(context) {
         commandPaletteQuery.value,
         commandPaletteScope.value,
       )
+  })
+  watchEffect(() => {
+    commandPaletteWarming.value =
+      commandPaletteOpen.value && search.isLoadingRecent()
   })
   watch(route, () => rememberRoute(route, context.user), { immediate: true })
   onBeforeUnmount(() => search.close())

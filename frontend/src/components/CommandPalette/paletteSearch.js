@@ -91,6 +91,8 @@ export function createPaletteSearch(user) {
     doctypes: (text) => matchDoctypes(searchableDoctypes.value, text),
     isSearchingRecords: (text, scope = null) =>
       Boolean(searchKey(text)) && records.isPending(recordKey(text, scope)),
+    // no answer for no text yet: the first open on a page
+    isLoadingRecent: () => records.isPending(''),
     isSearchingActivity: (text) => activity.isPending(searchKey(text)),
     hasRecordError: (text, scope = null) =>
       records.hasFailed(recordKey(text, scope)),

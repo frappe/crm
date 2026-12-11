@@ -87,6 +87,7 @@ function createCommands(context) {
       title: __('New {0}', [context.noun]),
       translate: false,
       icon: 'plus',
+      primary: true,
       keywords: 'create add',
       perform: context.create,
     }),
@@ -162,6 +163,7 @@ function sortCommands(context) {
     row(context, 'sort', {
       title: 'Sort by',
       icon: 'arrow-down-up',
+      primary: true,
       keywords: 'order',
       children: async () =>
         options.map((option) => ({

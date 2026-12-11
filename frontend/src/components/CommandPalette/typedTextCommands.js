@@ -74,6 +74,7 @@ export function findCommand(text, doctype, rows) {
   if (!route) return null
   return {
     id: 'find-in-list',
+    doctype,
     title: __('Find "{0}" in {1}', [query, getDoctypeLabel(doctype)]),
     translate: false,
     icon: 'list',
@@ -202,6 +203,17 @@ export function createTextCommand(text, doctype, rows, create) {
   const hasOthers = rows.some(
     (row) => row.doctype !== doctype && isTextCreatable(row),
   )
+  const otherTypes = {
+    title: __('New "{0}"', [query]),
+    // a sheet on a phone while the list is short, else a level that typing filters
+    children: async () => {
+      const shared = getSharedNouns(rows)
+      return getOtherTypes(doctype, rows).map((other) =>
+        createRow(query, other, rows, create, shared),
+      )
+    },
+    match: matchOtherTypes,
+  }
   return {
     ...createRow(query, doctype, rows, create),
     group: 'Create',
@@ -211,17 +223,8 @@ export function createTextCommand(text, doctype, rows, create) {
       ? {
           label: __('Other types'),
           drill: true,
-          run: () =>
-            openChildren({
-              title: __('New "{0}"', [query]),
-              children: async () => {
-                const shared = getSharedNouns(rows)
-                return getOtherTypes(doctype, rows).map((other) =>
-                  createRow(query, other, rows, create, shared),
-                )
-              },
-              match: matchOtherTypes,
-            }),
+          command: otherTypes,
+          run: () => openChildren(otherTypes),
         }
       : undefined,
   }
@@ -233,6 +236,8 @@ function createRow(text, doctype, rows, create, shared = new Set()) {
     id: `create-text-${doctype}`,
     title: __('New {0} "{1}"', [noun, text]),
     subtitle: sharedNounSubtitle(doctype, shared),
+    // a sheet of types names only the type
+    shortTitle: getDoctypeNoun(doctype),
     translate: false,
     icon: 'plus',
     aliases: [doctype],

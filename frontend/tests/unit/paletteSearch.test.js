@@ -108,6 +108,20 @@ describe('createPaletteSearch', () => {
     expect(search.recent().map((row) => row.title)).toEqual(['New'])
   })
 
+  it('is loading Recent only until the first answer for no text', async () => {
+    const search = createPaletteSearch('a@b.c')
+    search.open()
+    search.search('')
+    expect(search.isLoadingRecent()).toBe(true)
+    await answer(SEARCH, '', { matches: [], recent: [record('Old')] })
+    expect(search.isLoadingRecent()).toBe(false)
+    search.close()
+
+    search.open()
+    search.search('')
+    expect(search.isLoadingRecent()).toBe(false)
+  })
+
   it('asks for activity from 3 characters, after typing pauses', async () => {
     vi.useFakeTimers()
     try {

@@ -21,12 +21,16 @@ const stack = shallowRef([])
 export const commandPaletteLoading = ref(false)
 // true while the Records rows shown are not yet the typed text's own
 export const commandPaletteSearching = ref(false)
+// true until the first answer for no text (Recent, Upcoming) has landed
+export const commandPaletteWarming = ref(false)
 let previousFocus = null
 
 export const commandPaletteDepth = computed(() => stack.value.length)
 export const commandPaletteBreadcrumbs = computed(() =>
   stack.value.map((level) => level.title),
 )
+/** The open drill-down level (`title`, `commands`, `placeholder`), or null. */
+export const commandPaletteLevel = computed(() => stack.value.at(-1) || null)
 
 // a level's `match(commands, query)` picks the rows to rank, so a long level draws only a few
 const currentCommands = computed(() => {
@@ -139,19 +143,24 @@ export async function runCommandPaletteItem(command) {
 /**
  * Opens a drill-down level: `command` has a `title` and async `children()`,
  * and may have `match(commands, query)`, the rows to rank for the text.
+ * `open(command, children)` shows the loaded rows; a level by default.
  */
-export async function openChildren(command) {
+export async function openChildren(command, open = openCommandPaletteLevel) {
   commandPaletteLoading.value = true
   try {
-    const commands = checkedFirst(await command.children())
-    const level = { title: command.title, commands, match: command.match }
-    stack.value = [...stack.value, level]
-    commandPaletteQuery.value = ''
+    open(command, checkedFirst(await command.children()))
   } catch (error) {
     showCommandError(error)
   } finally {
     commandPaletteLoading.value = false
   }
+}
+
+/** Shows `commands` as a level titled after `command`, its text empty. */
+export function openCommandPaletteLevel(command, commands) {
+  const { title, placeholder, match } = command
+  stack.value = [...stack.value, { title, placeholder, commands, match }]
+  commandPaletteQuery.value = ''
 }
 
 function showCommandError(error) {
