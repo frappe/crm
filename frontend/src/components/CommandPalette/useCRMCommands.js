@@ -1,5 +1,4 @@
-import { call, frappeRequest } from 'frappe-ui'
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry'
 import router from '@/router'
@@ -7,6 +6,7 @@ import { openSettings } from '@/composables/settings'
 import { createInDialog } from '@/utils/recordDialog'
 import { isWhatsAppInstalled } from '@/composables/whatsapp'
 import {
+  commandPaletteDepth,
   commandPaletteOpen,
   commandPaletteQuery,
   commandPaletteSearching,
@@ -21,15 +21,11 @@ import { isDialogRecord } from '@/pageFiles/views'
 import { activityCommand } from './activityCommands'
 import { navigateCommands } from './navigateCommands'
 import { askFlowCommands } from './askFlowCommands'
+import { createPaletteSearch } from './paletteSearch'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import { prettyDate } from '@/utils'
-import {
-  readRecent,
-  recentNamesByDoctype,
-  rememberRoute,
-  sortByRecency,
-} from '@/utils/recentRecords'
+import { rememberRoute } from '@/utils/recentRecords'
 import { formatTaskDue, isTaskOverdue } from '@/utils/task'
 import { sessionStore } from '@/stores/session'
 import { sidebarItems } from '@/stores/sidebar'
@@ -95,56 +91,47 @@ export function useCRMCommands() {
   const { capture } = useTelemetry()
   const { user } = sessionStore()
   const { isManager } = usersStore()
-  const state = createSearchState()
   const context = {
     capture,
     user,
     isManager,
     views: viewsStore(),
     whatsappInstalled: isWhatsAppInstalled,
-    state,
+    search: createPaletteSearch(user),
     route: useRoute(),
   }
   setCommandPaletteProvider(() => buildCommands(context))
   installWatchers(context)
 }
 
-function createSearchState() {
-  return {
-    records: ref([]),
-    doctypes: ref([]),
-    activity: ref([]),
-    activitySearching: ref(false),
-    recent: ref([]),
-    upcoming: ref([]),
-    error: ref(false),
-    requestId: 0,
-    timer: null,
-  }
-}
-
 function buildCommands(context) {
-  const { capture, isManager, whatsappInstalled, state, views } = context
+  const { capture, isManager, whatsappInstalled, search, views } = context
   const tracked = trackWith(capture)
+  const query = commandPaletteQuery.value
+  const typed = Boolean(query.trim())
+  const records = search.records(query)
   return ordered([
-    ...(commandPaletteQuery.value.trim()
-      ? []
-      : upcomingCommands(state.upcoming.value, tracked)),
+    ...(typed ? [] : upcomingCommands(search.upcoming(), tracked)),
     ...contextualCommands(tracked),
-    ...navigationCommands(tracked, views, state.doctypes.value),
+    ...navigationCommands(tracked, views, search.doctypes(query)),
     ...createCommands(tracked),
     ...settingsCommands(tracked, isManager, whatsappInstalled.value),
-    ...(state.error.value ? [searchErrorCommand()] : []),
-    ...state.recent.value.map((item) => recordCommand(item, 'Recent', tracked)),
-    ...state.records.value.map((item) =>
-      recordCommand(item, 'Records', tracked),
+    ...(search.hasRecordError(query) ? [searchErrorCommand()] : []),
+    ...(typed ? [] : search.recent()).map((item) =>
+      recordCommand(item, 'Recent', tracked),
     ),
-    ...state.activity.value.map((hit) =>
-      tracked(activityCommand(hit, openActivity), 'activity'),
-    ),
-    ...(state.activitySearching.value ? [activitySearchingCommand()] : []),
-    ...askFlowCommands(commandPaletteQuery.value, context.route).map(
-      (command) => tracked(command, 'ask-flow'),
+    ...records.map((item) => recordCommand(item, 'Records', tracked)),
+    ...(!records.length && search.isSearchingRecords(query)
+      ? [searchingCommand('records', 'Searching records…', 'Records')]
+      : []),
+    ...search
+      .activity(query)
+      .map((hit) => tracked(activityCommand(hit, openActivity), 'activity')),
+    ...(search.isSearchingActivity(query)
+      ? [searchingCommand('activity', 'Searching activity…', 'In activity')]
+      : []),
+    ...askFlowCommands(query, context.route).map((command) =>
+      tracked(command, 'ask-flow'),
     ),
   ])
 }
@@ -170,88 +157,36 @@ function trackWith(capture) {
 }
 
 function installWatchers(context) {
-  const { route } = context
-  watch(commandPaletteOpen, (open) => onVisibility(open, context))
-  watch(commandPaletteQuery, (query) => scheduleSearch(query, context))
+  const { route, search } = context
+  watch(commandPaletteOpen, (open) => onVisibility(open, context), {
+    immediate: true,
+  })
+  // a drill-down level lists its own commands, so it needs no search
+  watch(commandPaletteQuery, (query) => {
+    if (commandPaletteOpen.value && !commandPaletteDepth.value)
+      search.search(query)
+  })
+  watchEffect(() => {
+    commandPaletteSearching.value =
+      !commandPaletteDepth.value &&
+      search.isSearchingRecords(commandPaletteQuery.value)
+  })
   watch(route, () => rememberRoute(route, context.user), { immediate: true })
-  onBeforeUnmount(() => clearTimeout(context.state.timer))
+  onBeforeUnmount(() => search.close())
 }
 
 function onVisibility(open, context) {
-  if (!open) return
+  if (!open) return context.search.close()
   context.capture('command_palette_opened')
-  fetchRecords(commandPaletteQuery.value, context)
+  context.search.open()
+  context.search.search(commandPaletteQuery.value)
 }
 
-function scheduleSearch(query, context) {
-  clearTimeout(context.state.timer)
-  context.state.requestId++
-  commandPaletteSearching.value = query.trim().length >= 2
-  if (!query.trim()) return fetchRecords('', context)
-  if (query.trim().length < 2) return clearMatches(context.state)
-  context.state.timer = setTimeout(() => fetchRecords(query, context), 180)
-}
-
-// Records come first; the activity index is slower, so its hits follow on their own.
-async function fetchRecords(query, context) {
-  const currentRequest = ++context.state.requestId
-  const isCurrent = () => currentRequest === context.state.requestId
-  const recent = readRecent(context.user)
-  fetchActivity(query, context.state, isCurrent)
-  try {
-    const data = await call('crm.api.command_palette.search', {
-      query,
-      recent_names: JSON.stringify(recentNamesByDoctype(recent)),
-      include_activity: false,
-    })
-    if (!isCurrent()) return
-    commandPaletteSearching.value = false
-    context.state.error.value = false
-    context.state.records.value = data.matches || []
-    context.state.doctypes.value = data.doctypes || []
-    context.state.recent.value = sortByRecency(data.recent || [], recent)
-    context.state.upcoming.value = data.upcoming || []
-  } catch (error) {
-    if (currentRequest !== context.state.requestId) return
-    commandPaletteSearching.value = false
-    context.state.error.value = true
-    clearMatches(context.state)
-    console.error('Command palette record search failed', error)
-  }
-}
-
-async function fetchActivity(query, state, isCurrent) {
-  state.activity.value = []
-  state.activitySearching.value = query.trim().length >= 2
-  if (!state.activitySearching.value) return
-  try {
-    const hits = await frappeRequest({
-      url: 'crm.api.command_palette.search_activity',
-      method: 'GET',
-      params: { query },
-    })
-    if (isCurrent()) state.activity.value = hits || []
-  } catch (error) {
-    // the records still show; only the activity group is missing
-    if (isCurrent())
-      console.error('Command palette activity search failed', error)
-  } finally {
-    if (isCurrent()) state.activitySearching.value = false
-  }
-}
-
-function clearMatches(state) {
-  state.records.value = []
-  state.doctypes.value = []
-  state.activity.value = []
-  state.activitySearching.value = false
-}
-
-function activitySearchingCommand() {
+function searchingCommand(id, title, group) {
   return {
-    id: 'activity-searching',
-    title: 'Searching activity…',
-    group: 'In activity',
+    id: `${id}-searching`,
+    title,
+    group,
     icon: LucideLoaderCircle,
     spin: true,
     rank: 0,
