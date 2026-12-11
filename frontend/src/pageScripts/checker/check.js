@@ -136,6 +136,7 @@ function checkScript(request) {
     isUnknown: Definition.isUnknown,
     report: reportAtPath,
   })
+  definition.dynamicMethods.forEach(report)
   checkStoredSettings(value, request.knownNames.fields, reportAtPath)
   checkAppOnly(value, schema, reportAtPath)
   checkDialogKeys(value, request, reportAtPath)

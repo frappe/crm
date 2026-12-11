@@ -15,7 +15,7 @@ from crm.page_scripts.rows import ScriptRows
 def get_script_context(doctype: str, view: Literal["Form", "List", "Kanban", "Cards"] = "Form") -> dict:
 	"""Return the rules for a page script and what it can use on a doctype's page.
 
-	Returns {rules, views, keys, properties, handlers, page, doc or row, script, other_scripts}.
+	Returns {rules, views, keys, properties, handlers, page, doc or row, apiServerScripts, script, other_scripts}.
 	views is the doctype's views.json: views, the list page's view types, default_view, the one it
 	opens on until the user sets their own default, and record: "dialog" when a record opens in a
 	dialog. doc (Form) is the doctype's fields as name:type, grouped by the tab or side panel that
@@ -23,6 +23,8 @@ def get_script_context(doctype: str, view: Literal["Form", "List", "Kanban", "Ca
 	and options: each Select field's values, the keys a column's badge, icon or tooltip map takes.
 	script is the site's script {name, script}, the row that wins on the page, or null; other_scripts are the others, with a summary.
 	Kanban and Cards have no page: no card function gets one.
+	apiServerScripts (Form, List) is {names, total?}: the enabled API Server Scripts page.call and run
+	may name, sorted, at most 50; total is the count when the list is cut.
 	doctype: the doctype whose page the script is for, such as CRM Deal.
 	view: Form (the record page), List (the list page), Kanban (the kanban board's cards) or Cards
 		(the Cards view's cards: CRM's own cards.js, which save_script does not take).

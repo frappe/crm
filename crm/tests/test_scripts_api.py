@@ -7,7 +7,7 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api import scripts
 from crm.page_scripts.names import SiteNames
-from crm.page_scripts.test_checker import require_node
+from crm.page_scripts.test_checker import insert_api_script, require_node
 from crm.patches.v1_0 import delete_standard_form_scripts
 from crm.tests.test_record_api import AgentApiRules
 
@@ -51,8 +51,8 @@ APP_SECTIONS_SCRIPT = """export default {
   panelSections: { next_step: { hidden: true }, sla: { hidden: true } },
   order: { panelSections: ['connections', 'next_step'] },
 }"""
-# measured on the test site: Deal List 5,132, Lead Kanban 3,287
-LIST_LIMIT = 6000
+# measured on the test site: Deal List 5,132, Lead Kanban 3,287; the API Server Script rule adds 114
+LIST_LIMIT = 6100
 
 
 def setUpModule():
@@ -124,7 +124,18 @@ class TestGetScriptContext(IntegrationTestCase):
 		context = scripts.get_script_context("CRM Deal", "Form")
 		self.assertEqual(
 			set(context),
-			{"rules", "views", "keys", "properties", "handlers", "page", "doc", "script", "other_scripts"},
+			{
+				"rules",
+				"views",
+				"keys",
+				"properties",
+				"handlers",
+				"page",
+				"doc",
+				"apiServerScripts",
+				"script",
+				"other_scripts",
+			},
 		)
 		self.assertEqual(context["script"], {"name": "Site page script", "script": GOOD})
 		[other] = context["other_scripts"]
@@ -255,7 +266,18 @@ class TestGetScriptContext(IntegrationTestCase):
 		context = scripts.get_script_context("CRM Deal", "List")
 		self.assertEqual(
 			set(context),
-			{"rules", "views", "keys", "properties", "handlers", "page", "row", "script", "other_scripts"},
+			{
+				"rules",
+				"views",
+				"keys",
+				"properties",
+				"handlers",
+				"page",
+				"row",
+				"apiServerScripts",
+				"script",
+				"other_scripts",
+			},
 		)
 		row = context["row"]
 		self.assertEqual(list(row)[:3], ["note", "loaded", "fetch"])
@@ -328,12 +350,41 @@ class TestGetScriptContext(IntegrationTestCase):
 			self.assertLessEqual(compact_length(body), LIST_LIMIT, (doctype, view))
 
 
+class TestContextServerScripts(IntegrationTestCase):
+	def setUp(self):
+		self.enterContext(self.enable_safe_exec())
+		self.addCleanup(frappe.client_cache.delete_value, "server_script_map")
+
+	def test_lists_the_enabled_api_server_scripts(self):
+		insert_api_script("zz_page_score")
+		insert_api_script("aa_page_score")
+		insert_api_script("mm_page_old", disabled=1)
+		for view in ("Form", "List"):
+			names = scripts.get_script_context("CRM Deal", view)["apiServerScripts"]["names"]
+			self.assertEqual([n for n in names if "_page_" in n], ["aa_page_score", "zz_page_score"], view)
+		self.assertNotIn("apiServerScripts", scripts.get_script_context("CRM Deal", "Kanban"))
+		rules = scripts.get_script_context("CRM Deal", "Form")["rules"]
+		self.assertTrue(any("API Server Script" in rule for rule in rules))
+
+	def test_a_long_list_is_cut_with_the_total(self):
+		frappe.db.set_value("Server Script", {"script_type": "API"}, "disabled", 1)
+		for name in ("page_a", "page_b", "page_c"):
+			insert_api_script(name)
+		with patch("crm.page_scripts.context.MAX_SERVER_SCRIPTS", 2):
+			listed = scripts.get_script_context("CRM Deal", "Form")["apiServerScripts"]
+		self.assertEqual(listed, {"names": ["page_a", "page_b"], "total": 3})
+		with patch("crm.page_scripts.context.MAX_SERVER_SCRIPTS", 3):
+			listed = scripts.get_script_context("CRM Deal", "Form")["apiServerScripts"]
+		self.assertEqual(listed, {"names": ["page_a", "page_b", "page_c"]})
+
+
 class TestContextForms(IntegrationTestCase):
 	def test_rules_come_first_and_are_short(self):
 		context = scripts.get_script_context("CRM Deal", "Form")
 		self.assertEqual(next(iter(context)), "rules")
 		self.assertTrue(all(isinstance(rule, str) for rule in context["rules"]))
-		self.assertLessEqual(len(json.dumps(context["rules"])), 1000)
+		# 999 before the API Server Script rule (114)
+		self.assertLessEqual(len(json.dumps(context["rules"])), 1120)
 		self.assertTrue(any("save_script" in rule for rule in context["rules"]))
 
 	def test_a_rule_keeps_values_from_table_rows_on_row_add_and_remove(self):

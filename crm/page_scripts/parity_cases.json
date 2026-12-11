@@ -48,6 +48,7 @@
 		{ "name": "list: another view's page read and group command", "view": "List", "page": "generic", "script": "export default { onOpen(page) { page.state.x = page.doc; page.tabs.activate('notes') } }", "codes": [["not_on_page", "page.doc"], ["not_on_page", "page.tabs.activate"]] },
 		{ "name": "activity tabs, and a field onChange that stops its change", "page": "generic", "script": "export default {\n  activityTabs: ['calls', 'notes'],\n  fields: { status: { onChange: (page, value) => value !== 'Lost' } },\n  afterSave(page, changed) { if (changed.includes('status')) page.toast.info('Saved') },\n}", "codes": [] },
 		{ "name": "unknown activity tab name", "page": "generic", "script": "export default { activityTabs: ['calls', 'emails'] }", "codes": [["unknown_item", "activityTabs"]] },
-		{ "name": "kanban: unknown counts and cardActions names", "view": "Kanban", "page": "generic", "script": "export default { counts: ['emails', 'likes'], cardActions: ['email'] }", "codes": [["unknown_item", "counts"], ["unknown_item", "cardActions"]] }
+		{ "name": "kanban: unknown counts and cardActions names", "view": "Kanban", "page": "generic", "script": "export default { counts: ['emails', 'likes'], cardActions: ['email'] }", "codes": [["unknown_item", "counts"], ["unknown_item", "cardActions"]] },
+		{ "name": "a run path in a template literal with no expressions", "page": "generic", "script": "export default { header: { a: { label: 'A', run: `frappe.client.get` } } }", "codes": [] }
 	]
 }
