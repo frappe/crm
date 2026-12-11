@@ -84,9 +84,19 @@ function rowsFor(channel, text, rowsOf, contains) {
     : rows.filter((row) => contains(row, query))
 }
 
-// `keywords` holds the other fields the server matched on
+// search_records rows: doctype, name, title, then the fields the server searched
+const NOT_KEYWORDS = new Set(['doctype', 'title'])
+
+/** The row's other matched values, so a title match can rank above them. */
+export function recordKeywords(row) {
+  return Object.entries(row)
+    .filter(([key, value]) => !NOT_KEYWORDS.has(key) && value)
+    .map(([, value]) => value)
+    .join(' ')
+}
+
 export function recordContains(row, query) {
-  return searchKey(`${row.title} ${row.keywords || ''}`).includes(query)
+  return searchKey(`${row.title} ${recordKeywords(row)}`).includes(query)
 }
 
 export function hitContains(hit, query) {
@@ -94,17 +104,29 @@ export function hitContains(hit, query) {
   return searchKey(stripMarks(text)).includes(query)
 }
 
+// typed text: search_records; no text: search for recent and upcoming
 async function fetchRecords(query, user) {
+  if (query) {
+    const rows = await frappeRequest({
+      url: 'crm.api.command_palette.search_records',
+      method: 'GET',
+      params: { query },
+    })
+    return { matches: rows || [], recent: [], upcoming: [] }
+  }
   const recent = readRecent(user)
-  const params = { query, include_activity: false, include_doctypes: false }
-  if (!query) params.recent_names = JSON.stringify(recentNamesByDoctype(recent))
   const data = await frappeRequest({
     url: 'crm.api.command_palette.search',
     method: 'GET',
-    params,
+    params: {
+      query,
+      include_activity: false,
+      include_doctypes: false,
+      recent_names: JSON.stringify(recentNamesByDoctype(recent)),
+    },
   })
   return {
-    matches: data.matches || [],
+    matches: [],
     recent: sortByRecency(data.recent || [], recent),
     upcoming: data.upcoming || [],
   }
