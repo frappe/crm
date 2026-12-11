@@ -34,6 +34,11 @@ class TestConnector(IntegrationTestCase):
 			with self.assertRaises(frappe.PermissionError):
 				return_to_connector(url)
 
+	def test_refuses_the_gateway_when_it_is_turned_off(self):
+		with patch.dict(frappe.conf, {"disable_mcp_gateway": 1}):
+			with self.assertRaises(frappe.PermissionError):
+				return_to_connector(RETURN_TO)
+
 	def test_gateway_client_is_public_and_redirects_only_to_the_gateway(self):
 		frappe.delete_doc_if_exists("OAuth Client", CLIENT_ID)
 		ensure_gateway_client()
@@ -58,3 +63,30 @@ class TestConnector(IntegrationTestCase):
 		ensure_gateway_client()
 
 		self.assertEqual(frappe.db.get_value("OAuth Client", CLIENT_ID, "skip_authorization"), 1)
+
+	def test_turning_the_gateway_off_removes_the_client_and_its_tokens(self):
+		ensure_gateway_client()
+		token = frappe.get_doc(
+			{
+				"doctype": "OAuth Bearer Token",
+				"client": CLIENT_ID,
+				"user": "Administrator",
+				"scopes": "all",
+				"access_token": frappe.generate_hash(),
+				"refresh_token": frappe.generate_hash(),
+				"expires_in": 3600,
+			}
+		).insert(ignore_permissions=True)
+
+		with patch.dict(frappe.conf, {"disable_mcp_gateway": 1}):
+			ensure_gateway_client()
+
+		self.assertFalse(frappe.db.exists("OAuth Client", CLIENT_ID))
+		self.assertFalse(frappe.db.exists("OAuth Bearer Token", token.name))
+
+	def test_a_turned_off_gateway_creates_no_client(self):
+		frappe.delete_doc_if_exists("OAuth Client", CLIENT_ID)
+		with patch.dict(frappe.conf, {"disable_mcp_gateway": 1}):
+			ensure_gateway_client()
+
+		self.assertFalse(frappe.db.exists("OAuth Client", CLIENT_ID))
