@@ -145,6 +145,15 @@ export function isRefreshing(group) {
   )
 }
 
+/**
+ * Listen in the capture phase on the Combobox: headlessui runs the highlighted
+ * row when its input loses focus, as on a switch to another tab or window.
+ * A row runs only on Enter or a click.
+ */
+export function keepRowOnBlur(event) {
+  event.stopPropagation()
+}
+
 /** A row with a route is a link to it. */
 export function hrefOf(command) {
   return command.to ? router.resolve(command.to).href : ''
