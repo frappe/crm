@@ -12,6 +12,7 @@ from crm.create_text_fields import get_cached_create_text_fields
 from crm.fcrm.doctype.crm_task.rules import is_follow_up
 from crm.global_search import get_readable_global_search_doctypes, search_global_index
 from crm.palette_recent import RECENT_LIMIT, RecentItems
+from crm.record_actions import get_actions
 from crm.record_search import RECORD_SEARCHES, SEARCH_TYPES, can_serve
 from crm.search_sqlite import CRMSearch
 
@@ -172,6 +173,23 @@ def get_searchable_doctypes() -> list[dict]:
 		}
 		for doctype in doctypes
 	]
+
+
+@frappe.whitelist(methods=["GET"])
+def get_record_actions(doctype: str, name: str) -> dict:
+	"""Return what the palette needs to act on one record, such as a found lead.
+
+	doctype: the record's doctype, such as "CRM Lead".
+	name: the record's name; a record the user cannot read raises DoesNotExistError.
+
+	Returns `status` (the record's status, or null when the doctype has none); `statuses`, the
+	statuses the user may set, each {name, color}, in the doctype's order, at most 50, empty when
+	the user may not write the record or the status is a workflow's, a submittable doctype's or
+	read only; `emails` and `phones`, the record's Email and Phone field values that are set, by
+	field name; `_assign`, the users the record is assigned to; `can_write`, true when the user may
+	change it or its assignees; `can_email`, true when the user may send email from it.
+	"""
+	return get_actions(doctype, name)
 
 
 def _get_title_fields(doctypes: list[str]) -> dict[str, str]:

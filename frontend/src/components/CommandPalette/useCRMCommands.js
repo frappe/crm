@@ -40,6 +40,9 @@ import {
   typedScopeCommand,
 } from './paletteScope'
 import { recordCommands } from './recordRows'
+import { recordActionsTab } from './recordActionsLevel'
+import { peopleRows } from './peopleCommands'
+import { personLevel } from './personLevel'
 import {
   createTypeCommands,
   findCommand,
@@ -141,6 +144,7 @@ function allCommands(context, tracked) {
           ...account,
         ])),
     ...recordRowCommands(records, query, tracked),
+    ...personCommands(query, tracked),
     ...(!records.length && search.isSearchingRecords(query)
       ? [searchingCommand('records', 'Searching records…', 'Records')]
       : []),
@@ -184,7 +188,7 @@ function scopedCommands(context, tracked, scope) {
 
 function recordRowCommands(rows, query, tracked) {
   return recordCommands(rows, query).map((command) =>
-    tracked(linked(command), 'record'),
+    recordRow(command, tracked),
   )
 }
 
@@ -199,7 +203,7 @@ function recentCommands(context, tracked, commands, scope = null) {
     ...recent,
     commands,
     titleOf: loadedTitle,
-  }).map((row) => (row.record ? tracked(linked(row), 'record') : row))
+  }).map((row) => (row.record ? recordRow(row, tracked) : row))
 }
 
 // a list opened from a typed doctype name has no row before any text; Recent's needs one
@@ -234,6 +238,25 @@ function pageViewRows(context, tracked, typed) {
     rank: CONTEXT_RANK + 2,
     resolve,
   }).map((command) => tracked(linked(command), 'navigation'))
+}
+
+// a record row opens it; Right arrow (a phone's chevron) opens its actions
+function recordRow(command, tracked) {
+  const actions = recordActionsTab(command.record, command.to, {
+    phone: isPhone.value,
+    track: tracked,
+  })
+  return tracked(linked({ ...command, actions }), 'record')
+}
+
+// the CRM's people whose name holds the text, from the users already loaded
+function personCommands(query, tracked) {
+  const { users } = usersStore()
+  const canRead = (doctype) =>
+    searchableDoctypes.value.some((row) => row.doctype === doctype)
+  return peopleRows(users.data?.crmUsers || [], query, ({ user }) =>
+    personLevel(user, { canRead, track: tracked }),
+  ).map((command) => tracked(command, 'person'))
 }
 
 // a row with a route opens it; the palette draws it as a link

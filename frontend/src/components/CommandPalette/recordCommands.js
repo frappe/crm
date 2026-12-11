@@ -4,6 +4,7 @@ import { copyToClipboard } from '@/utils'
 import { usersStore } from '@/stores/users'
 import { showActivitiesTab } from '@/utils/activitiesTab'
 import { composerTab } from '@/utils/formTabs'
+import { getFullName, personIcon } from './peopleCommands'
 
 export function recordCommands(context) {
   return [
@@ -23,6 +24,11 @@ function id(context, suffix) {
   return `${context.group.toLowerCase()}-${suffix}`
 }
 
+/**
+ * Assign to: the CRM's people, the assigned ones checked; a pick adds or
+ * removes one. `assignee` lets another row (a person's "Assign this deal")
+ * do the same for one person on this record.
+ */
 export function assignCommand(context) {
   return {
     id: id(context, 'assign'),
@@ -30,17 +36,26 @@ export function assignCommand(context) {
     group: context.group,
     icon: 'user-plus',
     keywords: 'assignee owner delegate',
+    placeholder: 'Search people',
     children: async () => assigneeChildren(context),
+    assignee: {
+      doctype: context.doctype,
+      isAssigned: (user) => isAssigned(context, user),
+      toggle: (user) => toggleAssignee(context, user),
+    },
   }
 }
 
 function assigneeChildren(context) {
   const { users } = usersStore()
+  // the name, the role in gray and the avatar; the email still finds them
   return (users.data?.crmUsers || []).map((user) => ({
     id: `assign-${user.name}`,
-    title: user.full_name || user.name,
+    title: getFullName(user) || user.email,
     translate: false,
-    subtitle: user.name,
+    icon: personIcon(user),
+    value: user.role && __(user.role),
+    aliases: [user.email],
     checked: isAssigned(context, user.name),
     perform: () => toggleAssignee(context, user.name),
   }))
@@ -66,11 +81,13 @@ function isAssigned(context, user) {
   return Boolean(context.assignees.data?.some((a) => a.name === user))
 }
 
+// `onAssigneesChanged(user, assigned)` tells a caller that shows no assignees, as the palette
 async function toggleAssignee(context, user) {
   const assigned = isAssigned(context, user)
   try {
     await (assigned ? removeAssignee : addAssignee)(context, user)
     context.assignees.reload()
+    context.onAssigneesChanged?.(user, !assigned)
   } catch (error) {
     toast.error(error?.messages?.[0] || __('Unable to update assignment'))
   }

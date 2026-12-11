@@ -16,8 +16,12 @@ import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import LucideSearch from '~icons/lucide/search'
 import LucideSearchX from '~icons/lucide/search-x'
 
-/** The search field and list state the desktop dialog and the phone layer share. */
-export function usePaletteInput() {
+/**
+ * The search field and list state the desktop dialog and the phone layer
+ * share. `highlightFirst`: a level or scope opens on its first row highlighted,
+ * for the keyboard; a phone has none, as a blur would pick it.
+ */
+export function usePaletteInput({ highlightFirst = false } = {}) {
   const inputRef = ref(null)
   const listArea = ref(null)
   // the pinned row is first to pick while the records load: Enter runs it only
@@ -35,6 +39,7 @@ export function usePaletteInput() {
     () =>
       nextTick(() => {
         focusInput()
+        if (highlightFirst) highlightFirstRow()
         // a new level's list starts at its top, not where the last one was scrolled
         if (!askFlow.open)
           listArea.value?.viewportElement?.scrollTo?.({ top: 0 })
@@ -47,6 +52,16 @@ export function usePaletteInput() {
     if (!input || askFlow.open) return
     input.value = commandPaletteQuery.value
     input.focus()
+  }
+
+  // Enter on a row closes headlessui's list, so a level or scope it opened
+  // would show no highlighted row: Down opens the list again on its first row
+  function highlightFirstRow() {
+    const input = inputRef.value?.$el
+    const state = input?.closest('.crm-command-palette')?.dataset
+      .headlessuiState
+    if (askFlow.open || state == null || state.includes('open')) return
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
   }
 
   const isBusy = computed(

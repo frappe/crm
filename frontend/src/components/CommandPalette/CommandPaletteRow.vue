@@ -44,11 +44,11 @@
       </span>
     </div>
     <span
-      v-if="matched"
+      v-if="laneValue"
       class="ms-3 min-w-0 truncate text-ink-gray-5"
       :class="touch ? 'flex-1 text-end text-base' : 'max-w-[40%] text-xs'"
     >
-      <MarkedText :parts="markQuery(matched, query)" />
+      <MarkedText :parts="markQuery(laneValue, query)" />
     </span>
     <span
       v-else-if="touch && command.snippet"
@@ -98,19 +98,21 @@
       class="ms-3 shrink-0 text-ink-gray-7"
       :class="touch ? 'size-4' : 'size-3.5'"
     />
+    <!-- a record's actions open with Right arrow: its lane shows the chevron while highlighted;
+         a `chevronLane` row keeps the lane empty, so values line up with its neighbours' -->
     <LucideChevronRight
-      v-if="command.children || command.chevron"
+      v-if="hasChevronLane"
       class="ms-2 shrink-0 text-ink-gray-4"
-      :class="touch ? 'size-4' : 'size-3.5'"
+      :class="[touch ? 'size-4' : 'size-3.5', { invisible: !isChevronShown }]"
     />
     <Button
-      v-if="command.tab?.drill"
+      v-if="drill"
       class="shrink-0"
       :class="touch ? '-me-2 ms-2' : '-me-1 ms-1'"
       variant="ghost"
       :size="touch ? 'md' : 'sm'"
       icon="lucide-chevron-right"
-      :aria-label="command.tab.label"
+      :aria-label="drill.label"
       @mousedown.prevent.stop
       @click.prevent.stop="onDrill"
     />
@@ -166,13 +168,42 @@ const touchClass = computed(() => [
       : 'text-ink-gray-8 active:bg-surface-gray-2',
 ])
 
+// a record's actions, as a row whose tap opens the record cannot show them on a phone
+const hasActions = computed(() => Boolean(props.command.actions))
+
+const hasChevronLane = computed(
+  () =>
+    props.command.children ||
+    props.command.chevron ||
+    props.command.chevronLane ||
+    (hasActions.value && !props.touch),
+)
+
+const isChevronShown = computed(
+  () =>
+    props.command.children ||
+    props.command.chevron ||
+    (hasActions.value && props.active && !props.touch),
+)
+
+// the chevron button: the row's own Tab step, or on a phone a record's actions
+const drill = computed(() => {
+  if (props.command.tab?.drill) return props.command.tab
+  if (props.touch && hasActions.value && !props.command.children)
+    return props.command.actions
+  return null
+})
+
 // a phone opens the step itself (a sheet or a level); a computer runs the row's own Tab
 function onDrill() {
-  if (props.touch) emit('drill', props.command.tab)
-  else props.command.tab.run()
+  if (props.touch) emit('drill', drill.value)
+  else drill.value.run()
 }
 
 const matched = computed(() => matchedAlias(props.command, props.query))
+
+// why the row matched, else its own value (a status, a role, a view's list)
+const laneValue = computed(() => matched.value || props.command.value)
 
 // a phone's value lane: why the row matched, else its snippet or value
 const laneText = computed(

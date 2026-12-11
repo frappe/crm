@@ -16,6 +16,7 @@ const PALETTE_GROUPS = new Set([
   'Settings',
   'Records',
   'Go to',
+  'People',
   'Ask',
   'In activity',
 ])

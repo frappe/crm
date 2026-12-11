@@ -5,7 +5,18 @@ export function getTabLabel(active, canAsk) {
 }
 
 /**
- * The footer's keys, following the highlighted row `active`: its Tab action,
+ * Whether Right arrow in the field opens the highlighted row's actions: only
+ * with the caret at the end of the text, so it still moves the caret inside it.
+ * `field` is the input, or its `{ value, selectionStart, selectionEnd }`.
+ */
+export function isCaretAtEnd(field) {
+  const end = String(field?.value ?? '').length
+  return field?.selectionStart === end && field?.selectionEnd === end
+}
+
+/**
+ * The footer's keys, following the highlighted row `active`: → Actions when it
+ * has them, its Tab action,
  * New tab when it is a link, and Backspace and Esc stepping out of a level
  * (`step`), the `scope` or the typed text. `query` is the typed text; `newTabKey` Ctrl or ⌘.
  */
@@ -22,6 +33,7 @@ export function getPaletteHints({
   return [
     { keys: ['↑', '↓'], label: 'Navigate' },
     { keys: ['↵'], label: 'Select' },
+    ...(active?.actions ? [{ keys: ['→'], label: 'Actions' }] : []),
     ...(tab ? [{ keys: ['Tab'], label: tab }] : []),
     ...(active?.to ? [{ keys: [newTabKey, '↵'], label: 'New tab' }] : []),
     ...(backspace ? [{ keys: ['⌫'], label: backspace }] : []),
