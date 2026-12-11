@@ -39,6 +39,7 @@ import {
 } from './paletteScope'
 import { recordCommand, recordCommands } from './recordRows'
 import {
+  createTypeCommands,
   findCommand,
   getCreateTextCommand,
   getTextDoctype,
@@ -107,6 +108,7 @@ function allCommands(context, tracked) {
   const records = search.records(query)
   const navigate = navigationCommands(tracked, views, search.doctypes(query))
   const scopeRows = typedScopeCommands(navigate, query, tracked)
+  const createTypes = createTypeRows(query, tracked)
   return [
     ...(typed ? [] : upcomingCommands(search.upcoming(), tracked)),
     ...pageScopeCommands(context, tracked, typed),
@@ -114,6 +116,7 @@ function allCommands(context, tracked) {
     ...navigate,
     ...scopeRows,
     ...createCommands(tracked),
+    ...createTypes,
     ...settingsCommands(context, tracked),
     ...accountCommands(context, tracked),
     ...(search.hasRecordError(query) ? [searchErrorCommand()] : []),
@@ -130,8 +133,8 @@ function allCommands(context, tracked) {
     ...(search.isSearchingActivity(query)
       ? [searchingCommand('activity', 'Searching activity…', 'In activity')]
       : []),
-    // text that names a record type asks for its list, not a record of that name
-    ...(scopeRows.length
+    // text that names a record type asks for its list or a new one, not a record of that name
+    ...(scopeRows.length || createTypes.length
       ? []
       : createTextCommands(context, tracked, null, records)),
     ...askFlowCommands(query, context.route).map((command) =>
@@ -190,6 +193,16 @@ function pageScopeCommands(context, tracked, typed) {
 function typedScopeCommands(navigate, query, tracked) {
   const command = typedScopeCommand(navigate, query)
   return command ? [tracked(command, 'scope')] : []
+}
+
+// "create item": Create rows for any type the user may create
+function createTypeRows(query, tracked) {
+  return createTypeCommands(query, searchableDoctypes.value).map((command) =>
+    tracked(
+      { ...command, perform: () => createFromList(command.doctype) },
+      'create-type',
+    ),
+  )
 }
 
 function createTextCommands(context, tracked, scope, records) {
