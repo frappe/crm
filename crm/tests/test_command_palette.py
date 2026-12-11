@@ -175,8 +175,13 @@ class TestCommandPaletteDoctypes(TestCase):
 class TestCommandPaletteOtherDoctypes(TestCase):
 	"""Doctypes outside the sidebar come from Frappe's global search, and open in CRM."""
 
+	@patch("crm.global_search.get_doctypes_for_global_search", return_value=["ToDo", "Note", "Contact"])
+	@patch("crm.api.command_palette.get_doctype_slugs")
 	@patch("crm.api.command_palette.search_global_index")
-	def test_global_search_finds_records_of_doctypes_that_open_in_crm(self, search_global_index):
+	def test_global_search_finds_records_of_doctypes_that_open_in_crm(
+		self, search_global_index, slugs, _settings
+	):
+		slugs.return_value = {"todo": "ToDo", "note": "Note", "contact": "Contact", "crm-lead": "CRM Lead"}
 		search_global_index.return_value = [
 			frappe._dict(doctype="ToDo", name="td1", title="Call Ada", content="Description : call ada"),
 			frappe._dict(doctype="Note", name="n1", title=None, content="Title : ada ||| Content : notes"),
@@ -246,10 +251,18 @@ class TestCommandPaletteGlobalSearch(IntegrationTestCase):
 		load_crm_user_test_records()
 
 	def setUp(self):
+		# a site's Global Search Settings and openable doctypes vary
+		self.patch_value("crm.global_search.get_doctypes_for_global_search", ["ToDo"])
+		self.patch_value("crm.api.command_palette.get_doctype_slugs", {"todo": "ToDo"})
 		self.own = self.add_todo(SALES_USER, "palettemarker own")
 		self.hidden = self.add_todo("Administrator", "palettemarker hidden")
 		frappe.set_user(SALES_USER)
 		self.addCleanup(frappe.set_user, "Administrator")
+
+	def patch_value(self, target, value):
+		patcher = patch(target, return_value=value)
+		patcher.start()
+		self.addCleanup(patcher.stop)
 
 	def add_todo(self, allocated_to, description):
 		name = (
