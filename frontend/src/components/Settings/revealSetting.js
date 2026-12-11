@@ -6,6 +6,8 @@ const CONTROL =
 // a page loads its data first; past this the setting is not on it
 const WAIT_MS = 5000
 const MARK_MS = 1800
+// the radius Espresso rows use
+const RADIUS = 'var(--radius-4)'
 
 /**
  * Brings the setting asked for by `openSettings(page, { setting })` into view
@@ -86,12 +88,12 @@ function revealRow(row) {
   const mark = {
     backgroundColor: color,
     boxShadow: `0 0 0 4px ${color}`,
-    borderRadius: '6px',
+    borderRadius: RADIUS,
   }
   const clear = {
     backgroundColor: 'transparent',
     boxShadow: '0 0 0 4px transparent',
-    borderRadius: '6px',
+    borderRadius: RADIUS,
   }
   row.animate([mark, { ...mark, offset: 0.5 }, clear], {
     duration: MARK_MS,
