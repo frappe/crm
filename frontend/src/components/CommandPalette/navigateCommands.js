@@ -26,7 +26,7 @@ export function navigateCommands(
   views = [],
 ) {
   const saved = new Map(
-    savedViews(views).map((view) => {
+    savedViews(views, resolve).map((view) => {
       const command = savedViewCommand(view, resolve)
       return [command.href, command]
     }),
@@ -57,7 +57,7 @@ export function pageViewCommands(
   views,
   { doctype, current, group, rank, resolve },
 ) {
-  return savedViews(views)
+  return savedViews(views, resolve)
     .filter((view) => view.pinned && view.dt === doctype)
     .filter((view) => String(view.name) !== String(current || ''))
     .slice(0, PAGE_VIEW_LIMIT)
@@ -79,8 +79,21 @@ export function pageViewCommands(
 }
 
 // the user's own and the public views that open a list; not the standard ones
-function savedViews(views) {
-  return views.filter((view) => !view.is_standard && viewRoute(view))
+function savedViews(views, resolve) {
+  return views.filter((view) => !view.is_standard && viewHref(view, resolve))
+}
+
+// null for a view the router cannot open (a route name from an older version):
+// one such view must not take every row down with it
+function viewHref(view, resolve) {
+  const to = viewRoute(view)
+  if (!to) return null
+  try {
+    return resolve(to)
+  } catch (error) {
+    console.warn(`Command palette: view ${view.name} has no route`, error)
+    return null
+  }
 }
 
 function savedViewCommand(view, resolve) {

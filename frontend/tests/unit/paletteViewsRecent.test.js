@@ -108,6 +108,37 @@ describe('saved views as Navigate rows', () => {
       withPinned.filter((row) => row.title === 'My open leads'),
     ).toHaveLength(1)
   })
+
+  it('leaves out a view the router cannot open, and keeps the other rows', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    // as vue-router does for a route name it does not have
+    const strict = (to) => {
+      if (to.name === 'Email Templates') throw new Error('No match')
+      return resolve(to)
+    }
+    const stale = view('old', 'Old templates', {
+      dt: '',
+      route_name: 'Email Templates',
+      pinned: 1,
+    })
+    const rows = navigateCommands([leadsSection], [], strict, undefined, [
+      ...VIEWS,
+      stale,
+    ])
+    const rowTitles = rows.map((row) => row.title)
+    expect(rowTitles).toContain('My open leads')
+    expect(rowTitles).not.toContain('Old templates')
+    expect(
+      pageViewCommands([stale], {
+        doctype: '',
+        group: 'Leads',
+        rank: 352,
+        resolve: strict,
+      }),
+    ).toEqual([])
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
 })
 
 describe("a list page's pinned views", () => {
