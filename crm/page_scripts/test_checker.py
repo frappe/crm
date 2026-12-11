@@ -947,6 +947,28 @@ class TestListPage(IntegrationTestCase):
 			codes(check(on_page, "CRM Organization")), [("unknown_field", "page.doc.deal_owner")]
 		)
 
+	def test_a_site_script_hooks_the_call_logs_create_lead(self):
+		script = """export default {
+  header: {
+    add_task: { hidden: true },
+    call_back: { label: 'Ring back' },
+    create_lead: {
+      defaults: (page) => ({ source: 'Phone Call' }),
+      beforeRun(page, values) { if (!values.first_name) throw page.fields.setError('first_name', 'Pick one') },
+      afterRun(page, lead) { page.open('CRM Lead', lead) },
+    },
+  },
+  order: { header: ['add_follow_up'] },
+}"""
+		# the patch has CRM's form (CRM Lead): its setError is not checked against CRM Call Log
+		self.assertEqual(check(script, "CRM Call Log").problems, [])
+		refused = "export default { header: { create_lead: { run: 'x.y', form: { doctype: 'CRM Deal' } } } }"
+		refusals = [code for code in codes(check(refused, "CRM Call Log")) if code[0] == "not_patchable"]
+		self.assertEqual(
+			sorted(refusals),
+			[("not_patchable", "header.create_lead.form"), ("not_patchable", "header.create_lead.run")],
+		)
+
 	def test_tabs_and_panel_sections_of_a_dialog_record_get_a_full_page_note(self):
 		script = """export default {
   tabs: { details: { hidden: true } },

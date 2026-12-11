@@ -5570,7 +5570,8 @@ function isInFormHook(node) {
 	for (let child = node; child.parent; child = child.parent) {
 		const item = child.parent;
 		if (child.type !== "Property" || item.type !== "ObjectExpression") continue;
-		if (item.properties.some((p) => p.key?.name === "form") && ["beforeRun", "defaults"].includes(child.key?.name)) return true;
+		const has = (name) => item.properties.some((p) => p.key?.name === name);
+		if ((has("form") || !has("run")) && ["beforeRun", "defaults"].includes(child.key?.name)) return true;
 	}
 	return false;
 }

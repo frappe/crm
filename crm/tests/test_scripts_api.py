@@ -231,6 +231,33 @@ class TestGetScriptContext(IntegrationTestCase):
 		# its actions run functions: nothing more to say than their names
 		self.assertNotIn("actions", header)
 
+	def test_describes_the_call_log_actions(self):
+		context = scripts.get_script_context("CRM Call Log", "Form")
+		header = context["keys"]["header"]
+		self.assertEqual(
+			header["builtin"],
+			[
+				"call_back",
+				"call_again",
+				"create_lead",
+				"add_note",
+				"add_task",
+				"add_follow_up",
+				"download_recording",
+			],
+		)
+		# only Create Lead has a form and a method; the others run functions
+		self.assertEqual(
+			header["actions"],
+			{
+				"create_lead": {
+					"form": "CRM Lead · Quick Entry",
+					"calls": "crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log",
+				}
+			},
+		)
+		self.assertLessEqual(len(json.dumps({key: context[key] for key in JSON_BODY})), JSON_LIMIT)
+
 	def test_describes_what_new_does_on_a_list(self):
 		create = scripts.get_script_context("CRM Organization", "List")["keys"]["create"]
 		self.assertEqual(create["takes"], ["defaults", "beforeRun", "afterRun"])

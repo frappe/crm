@@ -495,13 +495,16 @@ function getPromiseMessage({ path, hasPage }, what) {
 }
 
 // inside an action's hook when the action has a form: page.fields are the
-// form's, of form.doctype, not the page's
+// form's, of form.doctype, not the page's. A patch of an earlier action (no
+// run of its own, as a site script's on CRM's Create Lead) may have its form
+// there, so its hooks are not checked against the page's fields either.
 function isInFormHook(node) {
   for (let child = node; child.parent; child = child.parent) {
     const item = child.parent
     if (child.type !== 'Property' || item.type !== 'ObjectExpression') continue
-    const hasForm = item.properties.some((p) => p.key?.name === 'form')
-    if (hasForm && ['beforeRun', 'defaults'].includes(child.key?.name))
+    const has = (name) => item.properties.some((p) => p.key?.name === name)
+    const mayHaveForm = has('form') || !has('run')
+    if (mayHaveForm && ['beforeRun', 'defaults'].includes(child.key?.name))
       return true
   }
   return false

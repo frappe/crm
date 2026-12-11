@@ -419,6 +419,8 @@ import {
   getBodyButtons,
   getOverviewTab,
   getRecordBodyProps,
+  placeHeaderItems,
+  withoutPlacedItems,
 } from '@/utils/recordBody'
 import RecordBodyOutlet, {
   RECORD_BODY_TARGET,
@@ -623,7 +625,17 @@ const bodyProps = computed(() =>
 // the body's buttons: in the header on a computer; on a phone the main one
 // ends the card's row and the others go to ⋯, as in its dialog
 const bodyButtons = computed(() =>
-  getBodyButtons(bodyHeader.value, isPhone.value),
+  getBodyButtons(
+    placeHeaderItems(
+      bodyHeader.value,
+      getHeaderItems(document),
+      document.body?.header,
+      {
+        hasData: Boolean(bodyData.data.value) && !bodyData.isPartial.value,
+      },
+    ),
+    isPhone.value,
+  ),
 )
 
 const { brand } = getSettings()
@@ -851,7 +863,12 @@ function getScriptProps(item, key) {
 // header items that draw a component (desktop only), the main action, and
 // buttons and menus
 const header = computed(() =>
-  splitHeaderItems([...(document._actions || []), ...getHeaderItems(document)]),
+  splitHeaderItems(
+    withoutPlacedItems(
+      [...(document._actions || []), ...getHeaderItems(document)],
+      document.body?.header,
+    ),
+  ),
 )
 const headerComponents = computed(() => header.value.components)
 const headerButtons = computed(() => [

@@ -9,21 +9,22 @@ import { useTelemetry } from '@framework/ui/telemetry'
 import { call, toast } from 'frappe-ui'
 import { getCallMedium, getOtherNumber } from './callActions'
 
-const CALL_LOG = 'crm.fcrm.doctype.crm_call_log.crm_call_log'
+export const CREATE_LEAD =
+  'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log'
 
 /**
- * The call actions of callActions.js by name, for one call log: `log` is the
- * call as get_call_log returns it (or a list row, which has the same fields),
- * `open(doctype, name)` shows a record; `reload` runs once a note, task or lead
- * is linked to it.
+ * The call actions of callActions.js by name, for a list row's right-click:
+ * `log` is the row, `open(doctype, name)` shows a record; `reload` runs once
+ * a note, task or lead is linked to it. The record's header has the same
+ * actions as named items (record.js).
  */
 export function getCallCommands({ log, open, reload = () => {} }) {
   return {
     call_back: () => callBack(log),
     call_again: () => callBack(log),
     create_lead: () => createLead(log, open, reload),
-    add_note: () => addLinked(log, 'FCRM Note', reload),
-    add_task: () => addLinked(log, 'CRM Task', reload),
+    add_note: () => addNote(log, reload),
+    add_task: () => addTask(log, reload),
     add_follow_up: () => addFollowUp(log, reload),
     download_recording: () => downloadRecording(log),
   }
@@ -40,13 +41,15 @@ export function callBack(log) {
   globalStore().makeCall(getOtherNumber(log), medium)
 }
 
-/** Create a lead from the call, link it, then open the lead. A Form Script's `onCreateLead` runs first. */
+/**
+ * Create a lead from the call with no form, link it, then open the lead (a
+ * list row's Create Lead). An old-format script's `onCreateLead` runs first.
+ */
 export async function createLead(log, open, reload = () => {}) {
   const details = {}
-  const record = useDocument('CRM Call Log', log.name)
-  await record.triggerOnCreateLead?.(log, details, () => {})
+  await runOnCreateLead(log, details)
   try {
-    const lead = await call(`${CALL_LOG}.create_lead_from_call_log`, {
+    const lead = await call(CREATE_LEAD, {
       call_log: log.name,
       lead_details: details,
     })
@@ -59,6 +62,45 @@ export async function createLead(log, open, reload = () => {}) {
   }
 }
 
+/**
+ * Run old-format CRM Call Log scripts' `onCreateLead(log, details, close)`,
+ * which may change `details`, the new lead's values; each such script warns
+ * once that the hook is deprecated.
+ */
+export async function runOnCreateLead(log, details) {
+  const record = useDocument('CRM Call Log', log.name)
+  const controllers = record
+    .getControllers()
+    .filter(
+      (controller) => controller.onCreateLead || controller.on_create_lead,
+    )
+  if (!controllers.length) return
+  controllers.forEach(warnOnCreateLead)
+  await record.triggerOnCreateLead(log, details, () => {})
+}
+
+// one warning per script per session
+const warned = new Set()
+
+function warnOnCreateLead(controller) {
+  const script = controller._scriptName || controller.constructor?.name
+  if (warned.has(script)) return
+  warned.add(script)
+  console.warn(
+    `CRM Script: "${script}" uses onCreateLead(log, details, close), which is deprecated. It keeps working; set header.create_lead's defaults or beforeRun in a CRM Call Log page script instead.`,
+  )
+}
+
+/** Make a note from the call, linked to the call and its lead or deal. */
+export function addNote(log, reload = () => {}) {
+  addLinked(log, 'FCRM Note', reload)
+}
+
+/** Make a task from the call, linked to the call and its lead or deal. */
+export function addTask(log, reload = () => {}) {
+  addLinked(log, 'CRM Task', reload)
+}
+
 // a note or task made from a call belongs to the call's lead or deal, and to the call
 function addLinked(log, doctype, reload) {
   const isNote = doctype === 'FCRM Note'
@@ -69,7 +111,8 @@ function addLinked(log, doctype, reload) {
   })
 }
 
-function addFollowUp(log, reload) {
+/** Make a follow-up task for an unanswered call, linked to the call. */
+export function addFollowUp(log, reload = () => {}) {
   const reference = getReferenceDefaults(log)
   openFollowUpForm({
     doctype: reference.reference_doctype,

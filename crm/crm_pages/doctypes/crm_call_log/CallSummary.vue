@@ -1,7 +1,7 @@
 <!-- The body of a call log's record dialog, and of its full page's Overview tab:
      who spoke to whom and for how long, the recording, and the lead or deal,
-     notes and tasks of the call, as one list. The header gets the call's
-     actions (callActions.js) through setHeader. Its data is get_call_log's
+     notes and tasks of the call, as one list. It sets the header's title and
+     time; the call's actions are record.js's named header items. Its data is get_call_log's
      (record.js `body.data`), else a list row's part of it. -->
 <template>
   <div v-if="log" class="flex flex-col gap-5 pb-1 text-base">
@@ -117,9 +117,7 @@
 
 <script setup>
 import Icon from '@/components/Icon.vue'
-import { callEnabled } from '@/composables/telephony'
 import { isPhone } from '@/composables/phone'
-import { useDocument } from '@/data/document'
 import { TASK_COLUMNS } from '@pages/doctypes/crm_task/list'
 import { usersStore } from '@/stores/users'
 import { formatPhone, getCallStatusLabel, spoken } from '@/utils/callLog'
@@ -127,9 +125,6 @@ import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { Avatar, dayjs, dayjsLocal } from 'frappe-ui'
 import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getCallActions } from './callActions'
-import { getCallCommands } from './callCommands'
-import { getSummaryShape } from './callColumns'
 import RecordBodySkeleton from './RecordBodySkeleton.vue'
 import RecordingPlayer from './RecordingPlayer.vue'
 
@@ -147,11 +142,9 @@ const props = defineProps({
 
 const router = useRouter()
 const { getUser } = usersStore()
-const { permissions } = useDocument(props.doctype, props.name)
 
 // get_call_log's answer (record.js `body.data`), else a list row's part of it
 const log = computed(() => props.data)
-const isLoaded = computed(() => Boolean(log.value) && !props.isPartial)
 
 const isIncoming = computed(() => props.doc.type === 'Incoming')
 const isAnswered = computed(
@@ -237,37 +230,6 @@ function openRecord(doctype, name) {
   router.push(getDoctypeRoute(doctype, name))
 }
 
-const commands = computed(() =>
-  getCallCommands({
-    log: { ...log.value, ...props.doc },
-    open: openRecord,
-    reload: props.reload,
-  }),
-)
-
-// the record alone gives the buttons, so they draw with the skeleton; the
-// call's lead or deal, once loaded, has the last word on Create Lead
-const actions = computed(() =>
-  getCallActions({
-    call: {
-      type: props.doc.type,
-      status: props.doc.status,
-      hasRecording: Boolean(
-        isLoaded.value ? log.value.recording_url_path : props.doc.recording_url,
-      ),
-    },
-    isLinked: isLoaded.value
-      ? Boolean(log.value.reference)
-      : getSummaryShape(props.doc).isLinked,
-    canCall: callEnabled.value,
-    canWrite: Boolean(permissions.data?.permissions?.write),
-  }),
-)
-
-function toButton(item) {
-  return { ...item, onClick: (event) => commands.value[item.name](event) }
-}
-
 // the call's start, on the user's clock: the start time, else its end less its length
 const startedAt = computed(() => {
   const { start_time, end_time, creation, duration } = props.doc
@@ -276,15 +238,11 @@ const startedAt = computed(() => {
 })
 
 watch(
-  [log, actions, startedAt],
+  startedAt,
   () =>
     props.setHeader({
       title: isIncoming.value ? __('Incoming Call') : __('Outgoing Call'),
       subtitle: startedAt.value.format('ddd, MMM D, YYYY · h:mm A'),
-      primary: actions.value.primary ? toButton(actions.value.primary) : null,
-      buttons: actions.value.buttons.map(toButton),
-      // a note or task made from ⋯ links to the call's lead or deal, once loaded
-      menu: isLoaded.value ? actions.value.menu.map(toButton) : [],
     }),
   { immediate: true },
 )
