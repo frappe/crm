@@ -123,6 +123,7 @@
       <!-- the height cap sits on the viewport: the root only clips, so a capped
            root would leave its h-full viewport unscrolled -->
       <ScrollArea
+        ref="listArea"
         :class="{ 'min-h-0 flex-1': isPhone }"
         :viewportClass="
           isPhone
@@ -286,10 +287,12 @@ import {
 } from '@/composables/useCommandPalette'
 
 const inputRef = ref(null)
+const listArea = ref(null)
 
 const currentStep = computed(() => commandPaletteBreadcrumbs.value.at(-1))
 
 // Never re-key the Combobox: headlessui selects the active option on blur.
+// A new level's list starts at its top, not where the last one was scrolled.
 watch(
   [commandPaletteOpen, commandPaletteDepth, scope, () => askFlow.open],
   () =>
@@ -298,6 +301,7 @@ watch(
       if (!input || askFlow.open) return
       input.value = commandPaletteQuery.value
       input.focus()
+      listArea.value?.viewportElement?.scrollTo?.({ top: 0 })
     }),
   { immediate: true },
 )
