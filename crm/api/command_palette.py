@@ -1,3 +1,4 @@
+import sqlite3
 from collections import defaultdict
 
 import frappe
@@ -8,6 +9,7 @@ from frappe.utils import add_days, add_to_date, now_datetime
 from crm.api.generic_pages import get_doctype_slug, get_doctype_slugs
 from crm.fcrm.doctype.crm_task.rules import is_follow_up
 from crm.global_search import get_readable_global_search_doctypes, search_global_index
+from crm.record_search import RECORD_SEARCHES, SEARCH_TYPES, can_serve
 from crm.search_sqlite import CRMSearch
 
 UPCOMING_LIMIT = 5
@@ -26,14 +28,9 @@ DOCTYPE_LIMIT = 8
 # The activity index matches only whole words under 4 characters, so 2 find next to nothing.
 ACTIVITY_MIN_LENGTH = 3
 
-# Searched directly: the doctypes in CRM's sidebar, as (route, title field, search fields).
-# `route` only fills the deprecated `route` keys; clients open records by doctype and name.
-SEARCH_TYPES = {
-	"CRM Lead": ("Lead", "lead_name", ["lead_name", "organization", "email", "mobile_no"]),
-	"CRM Deal": ("Deal", "organization", ["organization", "email", "mobile_no"]),
-	"Contact": ("Contact", "full_name", ["full_name", "email_id", "mobile_no"]),
-	"CRM Organization": ("Organization", "organization_name", ["organization_name", "website"]),
-}
+# The record index hands frappe.get_list a doctype's matches, newest first, in growing slices
+# until 5 rows are readable. Past the last slice the text is common: LIKE finds 5 rows sooner.
+CANDIDATE_SLICES = (50, 250, 1000)
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -193,21 +190,51 @@ def _search_all(query: str):
 	results = []
 	for doctype, config in SEARCH_TYPES.items():
 		if frappe.has_permission(doctype, "read"):
-			results.extend(_search_doctype(doctype, config, query))
+			results.extend(_search_doctype(doctype, config, query, _get_candidates(doctype, query)))
 	return results
 
 
-def _search_doctype(doctype: str, config: tuple, query: str):
+def _get_candidates(doctype: str, query: str) -> list[str] | None:
+	"""The doctype's names the record index matches, newest first; None means search with LIKE."""
+	if not can_serve(query):
+		return None
+	try:
+		return RECORD_SEARCHES[doctype]().get_candidates(query, CANDIDATE_SLICES[-1])
+	except (sqlite3.Error, SQLiteSearchIndexMissingError):
+		frappe.log_error(title=f"CRM record search failed for {doctype}")
+		return None
+
+
+def _search_doctype(doctype: str, config: tuple, query: str, candidates: list[str] | None = None):
+	"""The 5 newest readable rows with the query in a search field; from `candidates` when given."""
 	_route, title_field, search_fields = config
-	fields = ["name", title_field, *search_fields]
-	rows = frappe.get_list(
+	if candidates is None:
+		rows = _get_rows(doctype, config, query)
+	else:
+		rows = _get_candidate_rows(doctype, config, query, candidates)
+	return [{**_record(row, doctype, title_field), "keywords": _keywords(row, search_fields)} for row in rows]
+
+
+def _get_candidate_rows(doctype: str, config: tuple, query: str, candidates: list[str]):
+	rows, start = [], 0
+	for end in CANDIDATE_SLICES:
+		if len(rows) >= 5 or start >= len(candidates):
+			break
+		rows += _get_rows(doctype, config, query, candidates[start:end], limit=5 - len(rows))
+		start = end
+	return rows
+
+
+def _get_rows(doctype: str, config: tuple, query: str, names: list[str] | None = None, limit: int = 5):
+	_route, title_field, search_fields = config
+	return frappe.get_list(
 		doctype,
-		fields=list(dict.fromkeys(fields)),
+		fields=list(dict.fromkeys(["name", title_field, *search_fields])),
+		filters={"name": ("in", names)} if names is not None else None,
 		or_filters=[[field, "like", f"%{query}%"] for field in ["name", *search_fields]],
 		order_by="modified desc",
-		limit_page_length=5,
+		limit_page_length=limit,
 	)
-	return [{**_record(row, doctype, title_field), "keywords": _keywords(row, search_fields)} for row in rows]
 
 
 def _search_other_doctypes(query: str):
