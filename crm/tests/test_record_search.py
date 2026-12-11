@@ -75,6 +75,11 @@ class TestRecordSearch(IntegrationTestCase):
 						by_index = _search_doctype(doctype, config, query, candidates)
 						self.assertEqual(by_index, _search_doctype(doctype, config, query))
 
+	def test_accents_and_case_do_not_matter(self):
+		lead = make_lead(SALES_USER, "Zoë Brontésen", None, None)
+		for query in ["brontesen", "BRONTÉS", "zoe br"]:
+			self.assertEqual(_get_candidates("CRM Lead", query), [lead])
+
 	def test_a_new_record_is_searchable_at_once(self):
 		lead = make_lead(SALES_USER, "Brandolin Xu", None, None)
 		self.assertEqual(_get_candidates("CRM Lead", "brandolin"), [lead])

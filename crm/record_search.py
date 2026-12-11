@@ -3,6 +3,7 @@
 
 import os
 import sqlite3
+import unicodedata
 from typing import ClassVar
 
 import frappe
@@ -24,8 +25,8 @@ MIN_QUERY_LENGTH = 3
 LIKE_SPECIAL_CHARACTERS = ("%", "_", "\\")
 # Typed text never holds a line break, so no match spans two fields.
 FIELD_SEPARATOR = "\n"
-# `remove_diacritics` on the trigram tokenizer, which MariaDB's collation matches without accents.
-MIN_SQLITE_VERSION = (3, 45, 0)
+# The trigram tokenizer came with this version.
+MIN_SQLITE_VERSION = (3, 34, 0)
 
 
 def get_indexable_doctypes(doctype: str) -> dict:
@@ -44,7 +45,7 @@ class CRMRecordSearch(SQLiteSearch):
 	INDEX_SCHEMA: ClassVar = {
 		"text_fields": ["content"],
 		"metadata_fields": ["modified"],
-		"tokenizer": "trigram remove_diacritics 1",
+		"tokenizer": "trigram",
 	}
 	BUILD_VOCABULARY = False
 
@@ -66,7 +67,7 @@ class CRMRecordSearch(SQLiteSearch):
 		# connecting to a missing file would create it
 		if not (self.is_search_enabled() and os.path.exists(self.db_path)):
 			return None
-		phrase = as_phrase(query)
+		phrase = as_phrase(fold(query))
 		return self._with_connection(
 			lambda cursor: self.read_candidates(cursor, phrase, limit), read_only=True
 		)
@@ -98,7 +99,7 @@ class CRMRecordSearch(SQLiteSearch):
 			"id": f"{doc.doctype}:{doc.name}",
 			"doctype": doc.doctype,
 			"name": doc.name,
-			"content": FIELD_SEPARATOR.join(str(value) for value in values if value),
+			"content": fold(FIELD_SEPARATOR.join(str(value) for value in values if value)),
 			"modified": get_datetime(doc.modified).timestamp(),
 		}
 
@@ -155,6 +156,13 @@ RECORD_SEARCHES: dict[str, type[CRMRecordSearch]] = {
 def can_serve(query: str) -> bool:
 	"""Whether an index match equals a LIKE '%query%' match for this text."""
 	return len(query) >= MIN_QUERY_LENGTH and not any(char in query for char in LIKE_SPECIAL_CHARACTERS)
+
+
+def fold(text: str) -> str:
+	"""Text without case or accents, as the database's collation compares it: the index must
+	find every row LIKE would, and LIKE checks the candidates again."""
+	decomposed = unicodedata.normalize("NFKD", text.casefold())
+	return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
 def as_phrase(query: str) -> str:
