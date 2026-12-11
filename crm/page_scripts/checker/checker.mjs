@@ -5151,9 +5151,10 @@ var Definition = class {
 				path: path ? `${path}.run` : "run",
 				line: run.loc.start.line
 			};
+			const args = object.args !== void 0 || object.form !== void 0 ? null : getRunArguments(object.input);
 			this.methods.push({
 				...method,
-				arguments: getRunArguments(object.input)
+				arguments: args
 			});
 		}
 		if (run && this.isBuiltString(run.value)) {
@@ -5480,7 +5481,7 @@ var AccessChecker = class {
 		}
 		const call = node.parent;
 		if (call.type !== "CallExpression" || call.callee !== node) return;
-		if (group === "fields" && FIELD_COMMANDS.has(name)) this.checkField(getLiteral(call.arguments[0]), call, "error");
+		if (group === "fields" && FIELD_COMMANDS.has(name) && !isInFormHook(call)) this.checkField(getLiteral(call.arguments[0]), call, "error");
 		if (group === "tabs" && name === "activate") this.checkTab(getLiteral(call.arguments[0]), call);
 	}
 	checkTab(name, call) {
@@ -5565,6 +5566,14 @@ function getPromiseMessage({ path, hasPage }, what) {
 	const instead = hasPage ? "Load the data in onOpen (and in onChange of a field it depends on), keep it in page.state, and read page.state here, such as hidden: (page) => !page.state.allowed." : `Read the row instead, and add the fields it needs to fetch.`;
 	return `'${property}' must return its value at once, but ${what} a promise, and a promise is always truthy. ` + instead;
 }
+function isInFormHook(node) {
+	for (let child = node; child.parent; child = child.parent) {
+		const item = child.parent;
+		if (child.type !== "Property" || item.type !== "ObjectExpression") continue;
+		if (item.properties.some((p) => p.key?.name === "form") && ["beforeRun", "defaults"].includes(child.key?.name)) return true;
+	}
+	return false;
+}
 function isUnderPhoneTest(node) {
 	for (let child = node; child.parent && !isFunction(child); child = child.parent) {
 		const parent = child.parent;
@@ -5614,6 +5623,12 @@ function isFunction(node) {
 		"ArrowFunctionExpression"
 	].includes(node.type);
 }
+var ACTION_KEYS = ["header"];
+var ACTION_REPLACES = [
+	"run",
+	"args",
+	"form"
+];
 var KIND_LABELS = {
 	action: "action",
 	tab: "tab",
@@ -5708,7 +5723,10 @@ function validateItemName(context, path, kindName, name, item) {
 	const { schema, knownNames, addedNames, doctype } = context;
 	const key = path.split(".")[0];
 	if (!!path.includes(".")) return;
-	if (knownNames.added?.[key]?.includes(name)) return;
+	if (knownNames.added?.[key]?.includes(name)) {
+		if (ACTION_KEYS.includes(key)) validatePatch(context, key, name, item);
+		return;
+	}
 	const builtin = [...schema.getBuiltinNames(key), ...knownNames[key] || []];
 	if (builtin.includes(name)) return validatePatch(context, key, name, item);
 	const added = addedNames[key] || [];
@@ -5730,10 +5748,12 @@ function validateItemName(context, path, kindName, name, item) {
 function validatePatch(context, key, name, item) {
 	const patchable = context.schema.getPatchable(key);
 	if (!patchable) return;
+	const isAction = ACTION_KEYS.includes(key);
 	for (const property of Object.keys(item)) {
 		if (patchable.includes(property)) continue;
-		const message = `'${property}' has no effect on the built-in '${name}'`;
-		problem(context, `${key}.${name}.${property}`, "not_patchable", message, patchable);
+		if (isAction && !ACTION_REPLACES.includes(property)) continue;
+		const message = isAction ? `'${name}' is CRM's action: a site script sets ${patchable.join(", ")}, not '${property}'` : `'${property}' has no effect on the built-in '${name}'`;
+		problem(context, `${key}.${name}.${property}`, "not_patchable", message, patchable, isAction ? "error" : void 0);
 	}
 }
 function validateProperties(context, key, kindName, itemPath, item) {
@@ -5926,7 +5946,9 @@ function checkAppOnly(value, schema, report) {
 	if (!isPlainObject(value)) return;
 	for (const [key, item] of Object.entries(value)) {
 		const spec = schema.getKey(key);
-		if (isAppOnly(spec, item)) reportAppOnly(key, key, report);
+		const patchable = spec?.shape === "value" && schema.getPatchable(key);
+		if (patchable && isPlainObject(item) && !item.component) checkActionPatch(key, item, patchable, report);
+		else if (isAppOnly(spec, item)) reportAppOnly(key, key, report);
 		if (spec?.shape === "object") checkAppOnlyProperties(item, spec.kind, key, {
 			schema,
 			report
@@ -5952,6 +5974,18 @@ function checkAppOnlyProperties(item, kindName, path, { schema, report }) {
 function isAppOnly(spec, value) {
 	if (!spec?.appOnly || value == null) return false;
 	return spec.appOnly === true || isPlainObject(value);
+}
+function checkActionPatch(key, item, patchable, report) {
+	for (const property of Object.keys(item)) {
+		if (patchable.includes(property)) continue;
+		report({
+			path: `${key}.${property}`,
+			code: "not_patchable",
+			message: `'${key}' is CRM's action: a site script sets ${patchable.join(", ")}, not '${property}'. A function replaces the whole action.`,
+			known: patchable,
+			level: "error"
+		});
+	}
 }
 function reportAppOnly(path, hint, report) {
 	report({
@@ -6264,7 +6298,9 @@ var RESULT = "__pageScript__";
 * `problems`, what it gets wrong.
 * `{ mode: 'appItems', source }` gives the names of the tabs, panel sections,
 * quick actions and header actions a CRM record.js adds, by key, so a site
-* script may hide or order them. `{ mode: 'commands', source }` gives the
+* script may hide or order them. `{ mode: 'appActions', source }` gives the
+* header actions and List `create` of a CRM record.js or list.js (getAppActions).
+* `{ mode: 'commands', source }` gives the
 * declarations of an app's commands.js, `{ <name>: { args, doc, views? } }`.
 * A check request may have `commands`, the installed apps' declarations by
 * app, `otherApps`, the bench's apps that are not installed, and `views`,
@@ -6285,8 +6321,34 @@ function answer(request) {
 		};
 	}
 	if (request.mode === "appItems") return getAppItemNames(request.source);
+	if (request.mode === "appActions") return getAppActions(request.source);
 	if (request.mode === "commands") return getCommandDeclarations(request.source);
 	return checkScript(request);
+}
+/**
+* What a site script needs to know of each action a CRM record.js or list.js
+* gives (`header` items, List `create`): its `form` as written, and `calls`,
+* the run path, 'a function' or 'a component'.
+*/
+function getAppActions(source) {
+	const value = buildModuleExport(source) || {};
+	const header = isPlainObject(value.header) ? value.header : {};
+	const actions = Object.fromEntries(Object.entries(header).map(([name, item]) => [name, describeAction(item)]));
+	const create = value.create && describeAction(value.create);
+	return {
+		header: actions,
+		...create ? { create } : {}
+	};
+}
+function describeAction(item) {
+	if (typeof item === "function") return { calls: "a function" };
+	if (!isPlainObject(item)) return {};
+	if (item.component) return { calls: "a component" };
+	const calls = typeof item.run === "string" ? item.run : item.run && "a function";
+	return withoutEmpty({
+		form: isPlainObject(item.form) ? toOutline(item.form) : void 0,
+		calls
+	});
 }
 var APP_ITEM_KEYS = [
 	"tabs",

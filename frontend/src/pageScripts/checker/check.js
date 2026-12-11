@@ -35,7 +35,9 @@ const RESULT = '__pageScript__'
  * `problems`, what it gets wrong.
  * `{ mode: 'appItems', source }` gives the names of the tabs, panel sections,
  * quick actions and header actions a CRM record.js adds, by key, so a site
- * script may hide or order them. `{ mode: 'commands', source }` gives the
+ * script may hide or order them. `{ mode: 'appActions', source }` gives the
+ * header actions and List `create` of a CRM record.js or list.js (getAppActions).
+ * `{ mode: 'commands', source }` gives the
  * declarations of an app's commands.js, `{ <name>: { args, doc, views? } }`.
  * A check request may have `commands`, the installed apps' declarations by
  * app, `otherApps`, the bench's apps that are not installed, and `views`,
@@ -54,8 +56,34 @@ function answer(request) {
     return { ...views, problems: getViewsProblems(views) }
   }
   if (request.mode === 'appItems') return getAppItemNames(request.source)
+  if (request.mode === 'appActions') return getAppActions(request.source)
   if (request.mode === 'commands') return getCommandDeclarations(request.source)
   return checkScript(request)
+}
+
+/**
+ * What a site script needs to know of each action a CRM record.js or list.js
+ * gives (`header` items, List `create`): its `form` as written, and `calls`,
+ * the run path, 'a function' or 'a component'.
+ */
+function getAppActions(source) {
+  const value = buildModuleExport(source) || {}
+  const header = isPlainObject(value.header) ? value.header : {}
+  const actions = Object.fromEntries(
+    Object.entries(header).map(([name, item]) => [name, describeAction(item)]),
+  )
+  const create = value.create && describeAction(value.create)
+  return { header: actions, ...(create ? { create } : {}) }
+}
+
+function describeAction(item) {
+  if (typeof item === 'function') return { calls: 'a function' }
+  if (!isPlainObject(item)) return {}
+  if (item.component) return { calls: 'a component' }
+  const calls =
+    typeof item.run === 'string' ? item.run : item.run && 'a function'
+  const form = isPlainObject(item.form) ? toOutline(item.form) : undefined
+  return withoutEmpty({ form, calls })
 }
 
 const APP_ITEM_KEYS = ['tabs', 'panelSections', 'quickActions', 'header']

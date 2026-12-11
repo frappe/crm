@@ -1,3 +1,9 @@
+// keys whose built-in items are CRM's actions, which a site script patches
+// only as the key's `patchable` says
+const ACTION_KEYS = ['header']
+// what makes CRM's action do something else; a site script may not set it
+const ACTION_REPLACES = ['run', 'args', 'form']
+
 const KIND_LABELS = {
   action: 'action',
   tab: 'tab',
@@ -133,8 +139,12 @@ function validateItemName(context, path, kindName, name, item) {
   const key = path.split('.')[0]
   const isTopLevel = !path.includes('.')
   if (!isTopLevel) return
-  // an item an earlier script adds (CRM's record.js) takes what a new one does
-  if (knownNames.added?.[key]?.includes(name)) return
+  // an item an earlier script adds (CRM's record.js) takes what a new one
+  // does; a header action CRM's file adds is CRM's action (validatePatch)
+  if (knownNames.added?.[key]?.includes(name)) {
+    if (ACTION_KEYS.includes(key)) validatePatch(context, key, name, item)
+    return
+  }
   const builtin = [...schema.getBuiltinNames(key), ...(knownNames[key] || [])]
   if (builtin.includes(name)) return validatePatch(context, key, name, item)
   const added = addedNames[key] || []
@@ -161,18 +171,25 @@ function validateItemName(context, path, kindName, name, item) {
   ])
 }
 
+// run, args or form on CRM's action is an error: it would change what the
+// action does; a property on another built-in item only has no effect
 function validatePatch(context, key, name, item) {
   const patchable = context.schema.getPatchable(key)
   if (!patchable) return
+  const isAction = ACTION_KEYS.includes(key)
   for (const property of Object.keys(item)) {
     if (patchable.includes(property)) continue
-    const message = `'${property}' has no effect on the built-in '${name}'`
+    if (isAction && !ACTION_REPLACES.includes(property)) continue
+    const message = isAction
+      ? `'${name}' is CRM's action: a site script sets ${patchable.join(', ')}, not '${property}'`
+      : `'${property}' has no effect on the built-in '${name}'`
     problem(
       context,
       `${key}.${name}.${property}`,
       'not_patchable',
       message,
       patchable,
+      isAction ? 'error' : undefined,
     )
   }
 }

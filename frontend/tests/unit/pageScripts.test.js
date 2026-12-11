@@ -214,6 +214,7 @@ describe('header and quick actions', () => {
     expect(formDialog).toHaveBeenCalledWith({
       title: 'Mark as lost',
       fields: expect.any(Array),
+      defaults: {},
     })
     expect(call).toHaveBeenCalledWith('crm.api.mark_lost', {
       doctype: document.doc.doctype,

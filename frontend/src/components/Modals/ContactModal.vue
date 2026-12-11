@@ -76,6 +76,7 @@ import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { useDocument } from '@/data/document'
 import { evaluateDependsOnValue } from '@/utils'
 import { useDoctypeModal } from '@/composables/doctypeModal'
+import { createInDialog } from '@/utils/recordDialog'
 import { useTelemetry } from '@framework/ui/telemetry'
 import FormSheet from '@/components/FormSheet.vue'
 import { isPhone } from '@/composables/phone'
@@ -255,15 +256,10 @@ function openQuickEntryModal() {
 const { showModal } = useDoctypeModal()
 
 function showAddressModal(_address) {
-  showModal({
-    name: _address || null,
-    doctype: 'Address',
-    callbacks: {
-      afterInsert: (d) => {
-        capture('address_created')
-        _contact.doc.address = d.name
-      },
-    },
+  if (_address) return showModal({ name: _address, doctype: 'Address' })
+  createInDialog('Address', {}, (d) => {
+    capture('address_created')
+    _contact.doc.address = d.name
   })
 }
 </script>

@@ -348,7 +348,7 @@ export class AccessChecker {
     }
     const call = node.parent
     if (call.type !== 'CallExpression' || call.callee !== node) return
-    if (group === 'fields' && FIELD_COMMANDS.has(name))
+    if (group === 'fields' && FIELD_COMMANDS.has(name) && !isInFormHook(call))
       this.checkField(getLiteral(call.arguments[0]), call, 'error')
     if (group === 'tabs' && name === 'activate')
       this.checkTab(getLiteral(call.arguments[0]), call)
@@ -492,6 +492,19 @@ function getPromiseMessage({ path, hasPage }, what) {
     `'${property}' must return its value at once, but ${what} a promise, and a promise is always truthy. ` +
     instead
   )
+}
+
+// inside an action's hook when the action has a form: page.fields are the
+// form's, of form.doctype, not the page's
+function isInFormHook(node) {
+  for (let child = node; child.parent; child = child.parent) {
+    const item = child.parent
+    if (child.type !== 'Property' || item.type !== 'ObjectExpression') continue
+    const hasForm = item.properties.some((p) => p.key?.name === 'form')
+    if (hasForm && ['beforeRun', 'defaults'].includes(child.key?.name))
+      return true
+  }
+  return false
 }
 
 // inside `if (page.isPhone)`, `page.isPhone ? … : …` or `page.isPhone && …`

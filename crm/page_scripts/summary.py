@@ -94,7 +94,10 @@ def get_list_sentences(definition: dict) -> list[str]:
 	sentences = get_card_sentences(definition)
 	if isinstance(definition.get("columns"), dict) and definition["columns"]:
 		sentences.append("Changes columns " + ", ".join(definition["columns"]) + ".")
-	if definition.get("create") is not None:
+	create = definition.get("create")
+	if isinstance(create, dict) and "component" not in create:
+		sentences.append("Changes New: " + ", ".join(create) + ".")
+	elif create is not None:
 		sentences.append("Replaces New.")
 	if isinstance(definition.get("emptyState"), dict):
 		sentences.append("Sets the empty list's text.")

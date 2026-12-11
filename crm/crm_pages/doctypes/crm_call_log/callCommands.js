@@ -1,10 +1,10 @@
-import { useDoctypeModal } from '@/composables/doctypeModal'
 import { openFollowUpForm } from '@/composables/followUp'
 import { useCrmOnboarding } from '@/composables/onboarding'
 import { defaultCallingMedium, useTelephony } from '@/composables/telephony'
 import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
 import { formatPhone } from '@/utils/callLog'
+import { createInDialog } from '@/utils/recordDialog'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { call, toast } from 'frappe-ui'
 import { getCallMedium, getOtherNumber } from './callActions'
@@ -62,17 +62,10 @@ export async function createLead(log, open, reload = () => {}) {
 // a note or task made from a call belongs to the call's lead or deal, and to the call
 function addLinked(log, doctype, reload) {
   const isNote = doctype === 'FCRM Note'
-  useDoctypeModal().showModal({
-    doctype,
-    title: isNote ? 'Note' : 'Task',
-    defaults: getReferenceDefaults(log),
-    callbacks: {
-      afterInsert: async (doc) => {
-        await linkToCall(log, doctype, doc)
-        recordCreated(isNote ? 'note_created' : 'task_created', !isNote)
-        reload()
-      },
-    },
+  createInDialog(doctype, getReferenceDefaults(log), async (doc) => {
+    await linkToCall(log, doctype, doc)
+    recordCreated(isNote ? 'note_created' : 'task_created', !isNote)
+    reload()
   })
 }
 

@@ -68,7 +68,10 @@ export class Definition {
         path: path ? `${path}.run` : 'run',
         line: run.loc.start.line,
       }
-      this.methods.push({ ...method, arguments: getRunArguments(object.input) })
+      // `args` or a form's layout give arguments the checker cannot read
+      const isUnread = object.args !== undefined || object.form !== undefined
+      const args = isUnread ? null : getRunArguments(object.input)
+      this.methods.push({ ...method, arguments: args })
     }
     if (run && this.isBuiltString(run.value)) {
       const runPath = path ? `${path}.run` : 'run'

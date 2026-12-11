@@ -9,7 +9,7 @@
 					"shape": "items",
 					"kind": "action",
 					"pages": {
-						"generic": { "builtin": [] }
+						"generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "defaults", "beforeRun", "afterRun"] }
 					}
 				},
 				"quickActions": {
@@ -140,7 +140,7 @@
 					"shape": "items",
 					"kind": "action",
 					"runSends": ["doctype"],
-					"pages": { "generic": { "builtin": [] } },
+					"pages": { "generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "defaults", "beforeRun", "afterRun"] } },
 					"note": "Buttons over the list. A run path is called with {doctype} plus the input values."
 				},
 				"rowActions": {
@@ -181,8 +181,8 @@
 					"handler": true,
 					"args": ["page", "values"],
 					"appOnly": "object",
-					"pages": { "generic": {} },
-					"note": "What New does; values are the new record's defaults. {component, props} in CRM's own files only."
+					"pages": { "generic": { "patchable": ["defaults", "beforeRun", "afterRun"] } },
+					"note": "What New does (action); values: where New was pressed, as a column's {status}. An object sets takes; a function replaces it. {component, props}: CRM files only."
 				},
 				"fetch": {
 					"shape": "list",
@@ -213,7 +213,8 @@
 					"reload",
 					"open",
 					"create",
-					"openUrl"
+					"openUrl",
+					"fields.setError"
 				]
 			}
 		},
@@ -302,6 +303,11 @@
 				"confirm": { "type": "string" },
 				"input": { "type": "array" },
 				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "values"] },
+				"form": { "type": "object", "function": false, "note": "{doctype, layout, title, submitLabel, existing}: a Fields Layout dialog for run's values" },
+				"defaults": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"beforeRun": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"args": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"afterRun": { "type": "function", "handler": true, "args": ["page", "result"] },
 				"items": { "type": "items", "kind": "action", "function": false },
 				"tooltip": { "type": "string", "appOnly": true },
 				"primary": { "type": "boolean", "appOnly": true, "note": "header: a solid button after Save" },
@@ -377,7 +383,12 @@
 				"hidden": { "type": "boolean", "perRow": true, "args": ["page", "row"] },
 				"confirm": { "type": "string" },
 				"input": { "type": "array" },
-				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "row", "values"], "note": "a path is called with {doctype, name}" }
+				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "row", "values"], "note": "a path is called with {doctype, name}" },
+				"form": { "type": "object", "function": false },
+				"defaults": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"beforeRun": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"args": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
+				"afterRun": { "type": "function", "handler": true, "args": ["page", "result"] }
 			},
 			"addsWith": [["label", "run"]]
 		},
@@ -444,7 +455,7 @@
 			"openUrl": "(url) new tab",
 			"tabs.activate": "(name)",
 			"fields.focus": "(fieldname)",
-			"fields.setError": "(fieldname, message) marks field, returns error to throw"
+			"fields.setError": "(fieldname, message) marks field (record or action form), returns error to throw"
 		},
 		"groups": {
 			"toast": ["success", "error", "info"],

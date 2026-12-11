@@ -108,7 +108,10 @@ export function checkAppOnly(value, schema, report) {
   if (!isPlainObject(value)) return
   for (const [key, item] of Object.entries(value)) {
     const spec = schema.getKey(key)
-    if (isAppOnly(spec, item)) reportAppOnly(key, key, report)
+    const patchable = spec?.shape === 'value' && schema.getPatchable(key)
+    if (patchable && isPlainObject(item) && !item.component)
+      checkActionPatch(key, item, patchable, report)
+    else if (isAppOnly(spec, item)) reportAppOnly(key, key, report)
     if (spec?.shape === 'object')
       checkAppOnlyProperties(item, spec.kind, key, { schema, report })
     if (spec?.shape !== 'items' || !isPlainObject(item)) continue
@@ -135,6 +138,20 @@ function checkAppOnlyProperties(item, kindName, path, { schema, report }) {
 function isAppOnly(spec, value) {
   if (!spec?.appOnly || value == null) return false
   return spec.appOnly === true || isPlainObject(value)
+}
+
+// a site script's object on CRM's action (List create) sets only its hooks
+function checkActionPatch(key, item, patchable, report) {
+  for (const property of Object.keys(item)) {
+    if (patchable.includes(property)) continue
+    report({
+      path: `${key}.${property}`,
+      code: 'not_patchable',
+      message: `'${key}' is CRM's action: a site script sets ${patchable.join(', ')}, not '${property}'. A function replaces the whole action.`,
+      known: patchable,
+      level: 'error',
+    })
+  }
 }
 
 function reportAppOnly(path, hint, report) {

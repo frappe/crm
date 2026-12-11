@@ -188,8 +188,8 @@ const TABS = vi.hoisted(() => [
 // the Data Fields layout, and the Grid Row layout the row sheet draws
 const LAYOUTS = vi.hoisted(() => ({
   DataFields: TABS,
-  // a create sheet's fields: one required, one required with a default the server fills
-  QuickEntry: [
+  // an action form's fields: one required, one required with a default the server fills
+  'Quick Entry': [
     {
       name: 'qe',
       sections: [
@@ -616,16 +616,17 @@ describe('required fields on a failed save', () => {
   })
 })
 
-describe('required fields in a create sheet', () => {
+describe('required fields in an action form', () => {
   it('marks a missing field and lands on it before any insert', async () => {
-    const CreateDocumentModal = (
-      await import('@/components/Modals/CreateDocumentModal.vue')
+    const ActionFormDialog = (
+      await import('@/components/Modals/ActionFormDialog.vue')
     ).default
+    const submit = vi.fn()
     host = document.createElement('div')
     document.body.appendChild(host)
     app = createApp({
       render: () =>
-        h(CreateDocumentModal, { modelValue: true, doctype: 'GR Ticket' }),
+        h(ActionFormDialog, { form: { doctype: 'GR Ticket' }, submit }),
     })
     app.config.globalProperties.__ = globalThis.__
     app.component('Button', Button)
@@ -634,11 +635,7 @@ describe('required fields in a create sheet', () => {
     sheetButton('Create').click()
     await settle()
     await settle()
-    expect(call).not.toHaveBeenCalledWith(
-      'frappe.client.insert',
-      expect.anything(),
-      expect.anything(),
-    )
+    expect(submit).not.toHaveBeenCalled()
     expect(field('title').textContent).toContain('Title is required')
     expect(field('title').contains(document.activeElement)).toBe(true)
     // a default, a read-only field and one its depends_on hides are not asked for

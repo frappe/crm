@@ -151,7 +151,8 @@ class ContextWriter:
 			lists = [list_name for list_name, pages in key["lists"].items() if self.schema.page in pages]
 			return {"lists": lists, "note": note}
 		if key["shape"] == "value":
-			return {"type": describe_type(key), "note": note}
+			takes = {"takes": on_page["patchable"], "action": self.create_action} if name == "create" else {}
+			return {"type": describe_type(key), **takes, "note": note}
 		if key["shape"] == "object":
 			return {"kind": key["kind"], "note": note}
 		if name == "fields":
@@ -171,6 +172,15 @@ class ContextWriter:
 			described["when"] = when
 		if builtin and on_page.get("patchable"):
 			described["builtinTakes"] = on_page["patchable"]
+		if name == "header" and (actions := self.names.app_actions.get("header")):
+			# a function or component says nothing more than the name: only a form or a path is described
+			described["actions"] = {
+				item: describe_action(action)
+				for item, action in actions.items()
+				if action.get("form") or is_path(action)
+			}
+			if not described["actions"]:
+				del described["actions"]
 		not_here = on_page.get("skipProperties") or []
 		if not_here:
 			described["notHere"] = not_here
@@ -182,6 +192,18 @@ class ContextWriter:
 		]
 		described["addWith"] = " or ".join("+".join(names) for names in add_with)
 		return described
+
+	@property
+	def create_action(self) -> dict:
+		"""What New does on this list: CRM's list.js create, else Quick Entry then insert."""
+		if action := self.names.app_actions.get("create"):
+			return describe_action(action)
+		return describe_action(
+			{
+				"form": {"doctype": self.schema.doctype, "layout": "Quick Entry"},
+				"calls": "frappe.client.insert(doc)",
+			}
+		)
 
 	def get_tables(self) -> dict[str, list[str]]:
 		"""The columns of each child table a user edits on the page."""
@@ -211,6 +233,22 @@ class ContextWriter:
 		signatures = page["signatures"]
 		reads = {name: signatures.get(name, "read") for name in page["reads"]}
 		return {**reads, **{name: signatures.get(name, "()") for name in page["commands"]}}
+
+
+def is_path(action: dict) -> bool:
+	return action.get("calls") not in (None, "a function", "a component")
+
+
+def describe_action(action: dict) -> dict:
+	"""A CRM action's form as one line (doctype · layout · existing) and what it calls."""
+	described = {"calls": action["calls"]} if action.get("calls") else {}
+	if form := action.get("form"):
+		existing = form.get("existing") or []
+		parts = [form.get("doctype"), form.get("layout")]
+		if existing:
+			parts.append("existing: " + ", ".join(existing))
+		described = {"form": " · ".join(str(part) for part in parts if part), **described}
+	return described
 
 
 def group_by_text(described: dict) -> dict:

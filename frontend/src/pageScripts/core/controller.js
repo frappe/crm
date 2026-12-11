@@ -144,7 +144,7 @@ export async function runHandler(handler, path, args, report) {
   }
 }
 
-function isBugError(error) {
+export function isBugError(error) {
   return BUG_ERRORS.some((type) => error instanceof type)
 }
 

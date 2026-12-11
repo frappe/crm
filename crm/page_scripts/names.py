@@ -94,6 +94,21 @@ class SiteNames:
 				items[key] = list(dict.fromkeys(items.get(key, []) + names))
 		return items
 
+	@cached_property
+	def app_actions(self) -> dict:
+		"""Each action CRM's own record.js (header) or list.js (create) gives: its form and what it calls."""
+		path = get_page_file_path(
+			self.schema.doctype, "record.js" if self.schema.view == "Form" else "list.js"
+		)
+		if self.schema.view not in ("Form", "List") or not path or not os.path.exists(path):
+			return {}
+		with open(path, encoding="utf-8") as file:  # nosemgrep: frappe-security-file-traversal
+			source = file.read()
+		try:
+			return run_checker({"mode": "appActions", "source": source})
+		except CheckerUnavailable:
+			return {}
+
 	def get_known_names(self) -> dict:
 		"""The names the checker merges with the schema's built-in names, as the runtime does."""
 		known = {"fields": self.fields, "added": self.app_items}
@@ -130,6 +145,12 @@ def read_app_items(path: str) -> dict[str, list[str]]:
 		return run_checker({"mode": "appItems", "source": source})
 	except CheckerUnavailable:
 		return {}
+
+
+def get_page_file_path(doctype: str, file: str) -> str | None:
+	"""CRM's own page `file` (record.js, list.js) for `doctype`, as the frontend finds it (data/script.js)."""
+	folder = get_doctype_folder(doctype)
+	return get_path("crm", "doctypes", folder, file) if folder else None
 
 
 def get_layout_fieldnames(doctype: str, layout: str) -> set[str]:

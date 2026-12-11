@@ -1,4 +1,5 @@
 import { useDoctypeModal } from '@/composables/doctypeModal'
+import { createInDialog } from '@/utils/recordDialog'
 import { sessionStore } from '@/stores/session'
 import { useCrmOnboarding } from '@/composables/onboarding'
 import { useTelemetry } from '@framework/ui/telemetry'
@@ -87,13 +88,8 @@ export function openTaskForm(task, afterUpdate) {
 }
 
 export function openFollowUpForm({ doctype, docname, title, afterInsert }) {
-  const { showModal } = useDoctypeModal()
-  showModal({
-    doctype: 'CRM Task',
-    title: 'Task',
-    defaults: followUpDefaults({ doctype, docname, title }),
-    callbacks: { afterInsert },
-  })
+  const defaults = followUpDefaults({ doctype, docname, title })
+  createInDialog('CRM Task', defaults, afterInsert)
 }
 
 function followUpDefaults({ doctype, docname, title }) {

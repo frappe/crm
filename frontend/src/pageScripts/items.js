@@ -1,5 +1,15 @@
+import {
+  HOOKS,
+  getDefaults,
+  hasRun,
+  isStop,
+  mergeAction,
+  runAfterRun,
+  submitAction,
+} from './actions'
 import { runHandler } from './core/controller'
-import { call, toast } from 'frappe-ui'
+import { openActionForm } from '@/utils/actionForm'
+import { toast } from 'frappe-ui'
 import { h, markRaw } from 'vue'
 
 // store items the page scripts made, so a merge keeps every other script's items
@@ -79,7 +89,8 @@ function pick(item, names) {
 }
 
 // an item with no run or items patches an earlier script's action of its name
-// (record.js's Convert), so it sets only what it has
+// (record.js's Convert), so it sets only what it has; its hooks join the
+// action's (joinClicks)
 export function toHeaderItem(item, action) {
   const base = withoutEmpty({
     name: item.name,
@@ -89,7 +100,10 @@ export function toHeaderItem(item, action) {
     condition: item.hidden === undefined ? undefined : isShown(item),
     ...pick(item, APP_PROPERTIES.header),
   })
-  if (!item.items?.length && !item.run) return base
+  if (!item.items?.length && !item.run) {
+    if (!HOOKS.some((hook) => item[hook])) return base
+    return { ...base, onClick: action(item, `header.${item.name}.run`) }
+  }
   if (!item.items?.length)
     return { ...base, onClick: action(item, `header.${item.name}.run`) }
   const items = item.items.filter(isShown).map((sub) => ({
@@ -186,55 +200,112 @@ function toFieldOverrides(items, schema) {
 }
 
 /**
- * The click of an action: confirm, then the input dialog, then `run`.
+ * The click of an action: confirm, the starting values (`defaults`), the
+ * form (`form`) or the input dialog, `beforeRun`, `run`, then `afterRun`.
  * `getTarget(...clickArgs)` says what the action runs on: `args` go to a
- * `run` function between `page` and the input values (a list row), and
- * `callArgs` to a path with the doctype and the input values (the record's
- * name). A path then reloads the page. A throw anywhere on the way is reported.
+ * `run` function between `page` and the values (a list row), and
+ * `callArgs` to a path with the doctype and the values (the record's
+ * name). A path then reloads the page. A throw anywhere on the way is
+ * reported. The click keeps its layers: a later script's item of the same
+ * name joins them (joinClicks), so each layer's hooks run.
  */
 export function toAction(item, path, context, getTarget) {
-  return async (...clickArgs) => {
-    if (item.disabled) return
-    const target = getTarget(...clickArgs)
-    const click = () => runAction(item, path, context, target)
-    await runHandler(click, path, [], context.report)
-  }
+  const { page, report } = context
+  const layer = { item, path: path.replace(/\.run$/, ''), page, report }
+  return toLayeredClick([layer], getTarget)
 }
 
-async function runAction(
-  item,
-  path,
-  { page, report, doctype },
-  { args = [], callArgs = {} },
+function toLayeredClick(layers, getTarget) {
+  const click = async (...clickArgs) => {
+    const action = mergeAction(layers)
+    if (action.disabled || !hasRun(layers)) return
+    const run = () => runPageAction(action, { target: getTarget(...clickArgs) })
+    await runHandler(run, `${action.path}.run`, [], action.report)
+  }
+  click.layers = layers
+  click.getTarget = getTarget
+  return click
+}
+
+/** One click from an earlier and a later layer's click of the same action. */
+export function joinClicks(earlier, later) {
+  if (!earlier?.layers || !later?.layers) return later || earlier
+  return toLayeredClick([...earlier.layers, ...later.layers], later.getTarget)
+}
+
+/**
+ * Run a merged action (see mergeAction). `values` are where it was opened,
+ * such as a kanban column's `{ status }`; `reload: false` keeps the page as
+ * it is after a path `run`, as a create that opens its record does.
+ */
+export async function runPageAction(
+  action,
+  { values = {}, target = {}, reload = true } = {},
 ) {
+  const { page } = action
   if (
-    item.confirm &&
-    !(await page.dialog.confirm({ title: item.label, message: item.confirm }))
+    action.confirm &&
+    !(await page.dialog.confirm({
+      title: action.label,
+      message: action.confirm,
+    }))
   )
     return
-  let values = {}
-  if (item.input?.length) {
-    values = await page.dialog.form({ title: item.label, fields: item.input })
-    if (!values) return
-  }
-  if (typeof item.run !== 'string')
-    return runHandler(item.run, path, [page, ...args, values], report)
-  try {
-    await call(item.run, { doctype, ...callArgs, ...values })
-  } catch (error) {
-    toast.error(
-      error?.messages?.[0] ||
-        __('Could not run {0}', [item.label || item.name]),
-    )
-    report({
-      path,
-      code: 'handler_failed',
-      message: `failed: ${error?.messages?.[0] || error}`,
-      error,
+  let defaults = getDefaults(action, values)
+  let result
+  if (action.form) {
+    const done = await openActionForm({
+      form: action.form,
+      values: defaults,
+      title: typeof action.label === 'string' ? action.label : '',
+      submit: (formValues, fields) =>
+        submitAction(action, formValues, { fields, target }).catch((error) => {
+          // the form shows it; a run function's throw is reported too
+          if (!isStop(error) && typeof action.run === 'function')
+            reportFailure(action, error)
+          throw error
+        }),
     })
-    return
+    if (!done) return
+    result = done.result
+  } else {
+    if (action.input?.length) {
+      defaults = await page.dialog.form({
+        title: action.label,
+        fields: action.input,
+        defaults,
+      })
+      if (!defaults) return
+    }
+    try {
+      result = await submitAction(action, defaults, { target })
+    } catch (error) {
+      return reportStopped(action, error)
+    }
   }
-  await page.reload()
+  if (typeof action.run === 'string' && reload) await page.reload()
+  await runAfterRun(action, result)
+}
+
+// a beforeRun's stop shows its message; a failed path shows and is reported;
+// a run function's throw is reported, as any handler's
+function reportStopped(action, error) {
+  const message = error?.messages?.[0] || error?.message
+  if (isStop(error)) return toast.error(message || String(error))
+  if (typeof action.run === 'string')
+    toast.error(
+      message || __('Could not run {0}', [action.label || action.path]),
+    )
+  reportFailure(action, error)
+}
+
+function reportFailure(action, error) {
+  action.report({
+    path: `${action.path}.run`,
+    code: 'handler_failed',
+    message: `failed: ${error?.messages?.[0] || error?.message || error}`,
+    error,
+  })
 }
 
 // one component per render function, so a re-evaluation never remounts it
