@@ -41,6 +41,10 @@ class TestCommandPalette(TestCase):
 		# cached slug map now, or a test builds it from the mock and later tests read that.
 		clear_doctype_slugs()
 		get_doctype_slugs()
+		# the mocked get_list stands in for LIKE; the site's record index must not answer instead
+		patcher = patch("crm.api.command_palette._get_candidates", return_value=None)
+		patcher.start()
+		self.addCleanup(patcher.stop)
 
 	@patch("crm.api.command_palette.frappe.get_list")
 	@patch("crm.api.command_palette.frappe.has_permission", return_value=True)

@@ -268,6 +268,7 @@ doc_events = {
 	},
 	"Contact": {
 		"validate": ["crm.api.contact.validate"],
+		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"Notification Log": {
 		"before_insert": ["crm.extends.notification_log.before_insert"],
@@ -302,9 +303,14 @@ doc_events = {
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.create_customer_in_erpnext",
 			"crm.automation.events.on_deal_update",
 		],
+		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"CRM Lead": {
 		"on_update": ["crm.automation.events.on_lead_update"],
+		"after_rename": ["crm.record_search.on_rename"],
+	},
+	"CRM Organization": {
+		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"Sales Order": {
 		"before_validate": [
@@ -483,7 +489,13 @@ after_migrate = [
 	"crm.search_sqlite.refresh_parent_doctypes",
 ]
 
-sqlite_search = ["crm.search_sqlite.CRMSearch"]
+sqlite_search = [
+	"crm.search_sqlite.CRMSearch",
+	"crm.record_search.CRMLeadSearch",
+	"crm.record_search.CRMDealSearch",
+	"crm.record_search.CRMContactSearch",
+	"crm.record_search.CRMOrganizationSearch",
+]
 
 standard_dropdown_items = [
 	{
