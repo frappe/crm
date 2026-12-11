@@ -120,7 +120,7 @@ def get_record_file_path(doctype: str) -> str | None:
 	folder = doctype.lower().replace(" ", "_")
 	if not re.fullmatch(r"\w+", folder):
 		return None
-	return frappe.get_app_path("crm", "..", "frontend", "src", "doctypes", folder, "record.js")
+	return frappe.get_app_path("crm", "crm_pages", "doctypes", folder, "record.js")
 
 
 def get_layout_fieldnames(doctype: str, layout: str) -> set[str]:

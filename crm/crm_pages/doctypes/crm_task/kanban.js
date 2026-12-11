@@ -1,4 +1,4 @@
-import { TASK_COLUMNS } from '@/doctypes/crm_task/list'
+import { TASK_COLUMNS } from '@pages/doctypes/crm_task/list'
 
 // A task card shows its cells as the list does, with no counts and no "+":
 // its ⋯ holds the task dialog's actions

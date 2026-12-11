@@ -5998,9 +5998,9 @@ var PageSchema = class {
 	}
 };
 var files = /* #__PURE__ */ Object.assign({
-	"./contact/views.json": { tabs: { "deals": { "when": "saved record" } } },
-	"./crm_call_log/views.json": { record: "dialog" },
-	"./crm_deal/views.json": {
+	"../../../crm/crm_pages/doctypes/contact/views.json": { tabs: { "deals": { "when": "saved record" } } },
+	"../../../crm/crm_pages/doctypes/crm_call_log/views.json": { record: "dialog" },
+	"../../../crm/crm_pages/doctypes/crm_deal/views.json": {
 		tabs: {
 			"events": { "when": "saved record" },
 			"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" },
@@ -6011,19 +6011,19 @@ var files = /* #__PURE__ */ Object.assign({
 			"contacts_section": { "when": "saved record" }
 		}
 	},
-	"./crm_lead/views.json": {
+	"../../../crm/crm_pages/doctypes/crm_lead/views.json": {
 		tabs: {
 			"events": { "when": "saved record" },
 			"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" }
 		},
 		panelSections: { "next_step": { "when": "saved record, has a next step or on a phone" } }
 	},
-	"./crm_organization/views.json": {
+	"../../../crm/crm_pages/doctypes/crm_organization/views.json": {
 		tabs: { "deals": {} },
 		panelSections: { "contacts": {} }
 	},
-	"./crm_task/views.json": { record: "dialog" },
-	"./fcrm_note/views.json": {
+	"../../../crm/crm_pages/doctypes/crm_task/views.json": { record: "dialog" },
+	"../../../crm/crm_pages/doctypes/fcrm_note/views.json": {
 		record: "dialog",
 		views: ["list", "cards"],
 		default_view: "cards"
@@ -6041,7 +6041,7 @@ var DEFAULT_VIEWS = [
 	"group_by",
 	"kanban"
 ];
-var VIEWS = Object.fromEntries(Object.entries(files).map(([path, views]) => [path.split("/")[1], views]));
+var VIEWS = Object.fromEntries(Object.entries(files).map(([path, views]) => [path.split("/").at(-2), views]));
 /** How `doctype`'s pages show, from its views.json; {} without one. */
 function getDoctypeViews(doctype) {
 	const folder = (doctype || "").toLowerCase().replaceAll(" ", "_");

@@ -1,6 +1,6 @@
 import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
 import LeadModal from '@/components/Modals/LeadModal.vue'
-import { WEBSITE_COLUMN } from '@/doctypes/listColumns'
+import { WEBSITE_COLUMN } from '@pages/doctypes/listColumns'
 import { statusesStore } from '@/stores/statuses'
 import { markRaw } from 'vue'
 

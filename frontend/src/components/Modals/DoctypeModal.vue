@@ -194,8 +194,8 @@ import { isPhone } from '@/composables/phone'
 import { setupCustomizations } from '@/utils'
 import { confirmDiscard } from '@/utils/dialogs'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { isDialogRecord } from '@/doctypes/views'
-import { getRecordBodySkeleton } from '@/doctypes/recordSkeletons'
+import { isDialogRecord } from '@/pageFiles/views'
+import { getRecordBodySkeleton } from '@/pageFiles/recordSkeletons'
 import {
   announceRecordDialogWrite,
   getOpenedRecord,

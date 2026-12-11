@@ -1,5 +1,5 @@
 // Every script CRM ships, loaded and run through the record and list runtime:
-// the bundled files in src/doctypes. CRM ships no CRM Form Script rows; their
+// the bundled files in crm/crm_pages/doctypes. CRM ships no CRM Form Script rows; their
 // work (products, forecasting, Create Quotation) is in the Lead and Deal files.
 import { reactive } from 'vue'
 
@@ -494,9 +494,11 @@ describe('bundled record scripts', () => {
   })
 
   it('list each tab and panel section they add in their views.json, which the context reads', async () => {
-    const { getDoctypeViews } = await import('@/doctypes/views')
+    const { getDoctypeViews } = await import('@/pageFiles/views')
     const { getPageSchema } = await import('@/pageScripts/schema')
-    const files = import.meta.glob('../../src/doctypes/*/record.js')
+    const files = import.meta.glob(
+      '../../../crm/crm_pages/doctypes/*/record.js',
+    )
     for (const [path, load] of Object.entries(files)) {
       const folder = path.split('/').at(-2)
       const doctype = doctypeOf(folder)

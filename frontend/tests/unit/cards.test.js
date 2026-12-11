@@ -1,11 +1,11 @@
 // The Cards view's card (utils/cards.js), the view types a doctype offers
-// (doctypes/views.js) and the cards.js rules the checker adds (pageScripts/cardRules.js).
+// (pageFiles/views.js) and the cards.js rules the checker adds (pageScripts/cardRules.js).
 import { checkCardKeys } from '@/pageScripts/cardRules'
 import {
   getDefaultViewType,
   getViewTypes,
   getViewsProblems,
-} from '@/doctypes/views'
+} from '@/pageFiles/views'
 import {
   getCardBody,
   getCardFields,

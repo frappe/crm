@@ -3,10 +3,16 @@ import RecordBodySkeleton from '@/components/GenericRecord/RecordBodySkeleton.vu
 // A doctype folder's RecordBodySkeleton.vue is its record body's skeleton. It
 // ships with the record dialog, not with record.js, so the dialog's first frame
 // already has the body's shape while record.js and the record load.
-const modules = import.meta.glob('./*/RecordBodySkeleton.vue', { eager: true })
+const modules = import.meta.glob(
+  '../../../crm/crm_pages/doctypes/*/RecordBodySkeleton.vue',
+  { eager: true },
+)
 
 const SKELETONS = Object.fromEntries(
-  Object.entries(modules).map(([path, module]) => [path.split('/')[1], module]),
+  Object.entries(modules).map(([path, module]) => [
+    path.split('/').at(-2),
+    module,
+  ]),
 )
 
 /**

@@ -16,8 +16,8 @@ const callsOn = (on) =>
 
 import CallSkeleton, {
   hasPhoneMain,
-} from '@/doctypes/crm_call_log/RecordBodySkeleton.vue'
-import { getSummaryShape } from '@/doctypes/crm_call_log/callColumns'
+} from '@pages/doctypes/crm_call_log/RecordBodySkeleton.vue'
+import { getSummaryShape } from '@pages/doctypes/crm_call_log/callColumns'
 
 // get_additional_list_data's row, and the same call's record
 const row = {

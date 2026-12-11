@@ -66,6 +66,11 @@ export default defineConfig(() => {
     resolve: {
       alias: [
         { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+        // the page files (record.js, list.js, views.json) live in the Python package
+        {
+          find: '@pages',
+          replacement: path.resolve(import.meta.dirname, '../crm/crm_pages'),
+        },
         // ahead of '@framework/ui': the exact subpaths its package.json exports
         ...frameworkUIExportAliases(),
         ...absentCodePackAliases(),

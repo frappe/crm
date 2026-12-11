@@ -2,8 +2,12 @@ import { getWhatsAppTab } from '@/components/Activities/whatsAppTab'
 import { EnrichAction, getEnrichCommands } from '@/components/enrichAction'
 import ConvertToDealModal from '@/components/Modals/ConvertToDealModal.vue'
 import ConvertToDealSheet from '@/components/Modals/ConvertToDealSheet.vue'
-import { ACTIVITY_TABS } from '@/doctypes/salesActivities'
-import { getSalesRecordScript, isLost, isNew } from '@/doctypes/salesRecord'
+import { ACTIVITY_TABS } from '@pages/doctypes/salesActivities'
+import {
+  getSalesRecordScript,
+  isLost,
+  isNew,
+} from '@pages/doctypes/salesRecord'
 import { statusesStore } from '@/stores/statuses'
 import { showComponentDialog } from '@/utils/componentDialogs'
 

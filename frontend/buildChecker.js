@@ -14,6 +14,8 @@ const FRONTEND = import.meta.dirname
 const REPO = path.resolve(FRONTEND, '..')
 const OUT_DIR = path.join(REPO, 'crm/page_scripts/checker')
 const ENTRY = path.join(FRONTEND, 'src/pageScripts/checker/check.js')
+// the folders the bundle's own modules may come from
+const SOURCE_FOLDERS = ['frontend/src/', 'crm/crm_pages/']
 const BUNDLE = 'checker.mjs'
 const MANIFEST = 'manifest.json'
 const ACORN = path.join(FRONTEND, 'node_modules/acorn')
@@ -58,7 +60,7 @@ function writeManifest() {
           continue
         }
         const file = path.relative(REPO, id)
-        if (!file.startsWith('frontend/src/'))
+        if (!SOURCE_FOLDERS.some((folder) => file.startsWith(folder)))
           throw new Error(`Unexpected module in the checker bundle: ${id}`)
         sources[file] = sha256(readFileSync(id))
       }

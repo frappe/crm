@@ -1,4 +1,4 @@
-import { getReferenceAction } from '@/doctypes/referenceAction'
+import { getReferenceAction } from '@pages/doctypes/referenceAction'
 import { fromAllDayDueDate, toAllDayDueDate } from '@/utils/task'
 
 export default {

@@ -510,14 +510,16 @@ describe('old function-style scripts', () => {
 describe('bundled files', () => {
   it('finds record, list and kanban files in .js or .ts', () => {
     const modules = {
-      '../doctypes/project_brief/record.ts': 'record-ts',
-      '../doctypes/project_brief/list.js': 'list-js',
-      '../doctypes/crm_task/record.js': 'task',
+      '../../../crm/crm_pages/doctypes/project_brief/record.ts': 'record-ts',
+      '../../../crm/crm_pages/doctypes/project_brief/list.js': 'list-js',
+      '../../../crm/crm_pages/doctypes/crm_task/record.js': 'task',
     }
     expect(getFileScriptLoader(modules, DOCTYPE, 'Form')).toBe('record-ts')
     expect(getFileScriptLoader(modules, DOCTYPE, 'List')).toBe('list-js')
     expect(getFileScriptLoader(modules, 'CRM Task', 'Form')).toBe('task')
-    const kanban = { '../doctypes/project_brief/kanban.js': 'kanban-js' }
+    const kanban = {
+      '../../../crm/crm_pages/doctypes/project_brief/kanban.js': 'kanban-js',
+    }
     expect(getFileScriptLoader(kanban, DOCTYPE, 'Kanban')).toBe('kanban-js')
     expect(getFileScriptLoader(modules, 'CRM Lead', 'Form')).toBeNull()
   })
@@ -529,29 +531,31 @@ describe('bundled files', () => {
   })
 
   it('ship as record.js, list.js, kanban.js and cards.js files', async () => {
-    const files = import.meta.glob('../../src/doctypes/*/*.{js,ts}')
+    const files = import.meta.glob(
+      '../../../crm/crm_pages/doctypes/*/*.{js,ts}',
+    )
     expect(Object.keys(files).sort()).toEqual([
-      '../../src/doctypes/contact/list.js',
-      '../../src/doctypes/contact/record.js',
-      '../../src/doctypes/crm_call_log/callActions.js',
-      '../../src/doctypes/crm_call_log/callColumns.js',
-      '../../src/doctypes/crm_call_log/callCommands.js',
-      '../../src/doctypes/crm_call_log/list.js',
-      '../../src/doctypes/crm_call_log/record.js',
-      '../../src/doctypes/crm_deal/kanban.js',
-      '../../src/doctypes/crm_deal/list.js',
-      '../../src/doctypes/crm_deal/record.js',
-      '../../src/doctypes/crm_lead/kanban.js',
-      '../../src/doctypes/crm_lead/list.js',
-      '../../src/doctypes/crm_lead/record.js',
-      '../../src/doctypes/crm_organization/list.js',
-      '../../src/doctypes/crm_organization/record.js',
-      '../../src/doctypes/crm_task/kanban.js',
-      '../../src/doctypes/crm_task/list.js',
-      '../../src/doctypes/crm_task/record.js',
-      '../../src/doctypes/fcrm_note/cards.js',
-      '../../src/doctypes/fcrm_note/list.js',
-      '../../src/doctypes/fcrm_note/record.js',
+      '../../../crm/crm_pages/doctypes/contact/list.js',
+      '../../../crm/crm_pages/doctypes/contact/record.js',
+      '../../../crm/crm_pages/doctypes/crm_call_log/callActions.js',
+      '../../../crm/crm_pages/doctypes/crm_call_log/callColumns.js',
+      '../../../crm/crm_pages/doctypes/crm_call_log/callCommands.js',
+      '../../../crm/crm_pages/doctypes/crm_call_log/list.js',
+      '../../../crm/crm_pages/doctypes/crm_call_log/record.js',
+      '../../../crm/crm_pages/doctypes/crm_deal/kanban.js',
+      '../../../crm/crm_pages/doctypes/crm_deal/list.js',
+      '../../../crm/crm_pages/doctypes/crm_deal/record.js',
+      '../../../crm/crm_pages/doctypes/crm_lead/kanban.js',
+      '../../../crm/crm_pages/doctypes/crm_lead/list.js',
+      '../../../crm/crm_pages/doctypes/crm_lead/record.js',
+      '../../../crm/crm_pages/doctypes/crm_organization/list.js',
+      '../../../crm/crm_pages/doctypes/crm_organization/record.js',
+      '../../../crm/crm_pages/doctypes/crm_task/kanban.js',
+      '../../../crm/crm_pages/doctypes/crm_task/list.js',
+      '../../../crm/crm_pages/doctypes/crm_task/record.js',
+      '../../../crm/crm_pages/doctypes/fcrm_note/cards.js',
+      '../../../crm/crm_pages/doctypes/fcrm_note/list.js',
+      '../../../crm/crm_pages/doctypes/fcrm_note/record.js',
     ])
   })
 })

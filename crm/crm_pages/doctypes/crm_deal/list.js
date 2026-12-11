@@ -1,6 +1,6 @@
 import DealsIcon from '@/components/Icons/DealsIcon.vue'
 import DealModal from '@/components/Modals/DealModal.vue'
-import { WEBSITE_COLUMN } from '@/doctypes/listColumns'
+import { WEBSITE_COLUMN } from '@pages/doctypes/listColumns'
 import { statusesStore } from '@/stores/statuses'
 import { markRaw } from 'vue'
 

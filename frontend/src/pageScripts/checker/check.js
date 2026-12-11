@@ -14,7 +14,7 @@ import {
   getDoctypeViews,
   getViewsProblems,
   isDialogRecord,
-} from '../../doctypes/views'
+} from '../../pageFiles/views'
 import { checkCardKeys } from '../cardRules'
 
 // the runtime's own compile step (compilePageScript in ../core/source.js)

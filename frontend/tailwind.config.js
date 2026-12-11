@@ -5,6 +5,7 @@ export default {
   content: [
     './index.html',
     './src/**/*.{vue,js,ts,jsx,tsx}',
+    '../crm/crm_pages/**/*.{vue,js,ts,jsx,tsx}',
     ...frappeUIContent,
     // @whatsapp/ui source, beside CRM or the pinned release whatsapp-ui.js clones — its icons
     // are `lucide-*` utility classes, and unscanned source fails silently as blank icons
