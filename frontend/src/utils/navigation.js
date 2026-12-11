@@ -19,6 +19,7 @@ export const navigationItems = [
     label: 'Home',
     icon: LucideHouse,
     route: 'Home',
+    goTo: 'H',
   },
   {
     key: 'dashboard',
@@ -26,17 +27,24 @@ export const navigationItems = [
     icon: LucideLayoutDashboard,
     route: 'Dashboard',
   },
-  { key: 'leads', label: 'Leads', icon: LeadsIcon, route: 'Leads' },
-  { key: 'deals', label: 'Deals', icon: DealsIcon, route: 'Deals' },
-  { key: 'contacts', label: 'Contacts', icon: ContactsIcon, route: 'Contacts' },
+  { key: 'leads', label: 'Leads', icon: LeadsIcon, route: 'Leads', goTo: 'L' },
+  { key: 'deals', label: 'Deals', icon: DealsIcon, route: 'Deals', goTo: 'D' },
+  {
+    key: 'contacts',
+    label: 'Contacts',
+    icon: ContactsIcon,
+    route: 'Contacts',
+    goTo: 'C',
+  },
   {
     key: 'organizations',
     label: 'Organizations',
     icon: OrganizationsIcon,
     route: 'Organizations',
+    goTo: 'O',
   },
-  { key: 'notes', label: 'Notes', icon: NoteIcon, route: 'Notes' },
-  { key: 'tasks', label: 'Tasks', icon: TaskIcon, route: 'Tasks' },
+  { key: 'notes', label: 'Notes', icon: NoteIcon, route: 'Notes', goTo: 'N' },
+  { key: 'tasks', label: 'Tasks', icon: TaskIcon, route: 'Tasks', goTo: 'T' },
   {
     key: 'calendar',
     label: 'Calendar',
@@ -160,6 +168,7 @@ function sidebarLink(item, mobile) {
     label: item.label || item.link_to,
     icon: item.icon || DOCTYPE_ICON,
     to,
+    ...goToOf(item),
   }
 }
 
@@ -174,6 +183,7 @@ function viewLink(item, getView) {
     label: item.label || view.label,
     icon: item.icon || viewIcon(view),
     to,
+    ...goToOf(item),
   }
 }
 
@@ -187,7 +197,14 @@ function pageLink(item, mobile) {
     label: item.label || page?.label || item.link_to,
     icon: item.icon || page?.icon,
     to: { name: item.link_to },
+    ...goToOf(item, page),
   }
+}
+
+// the Go to letter a row names, else its page's (G then L opens Leads)
+function goToOf(item, page) {
+  const goTo = item.goTo || page?.goTo
+  return goTo ? { goTo } : {}
 }
 
 /**

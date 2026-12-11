@@ -11,7 +11,6 @@ import {
   shortcutRows,
   shortcutsCommand,
 } from '@/components/CommandPalette/shortcutsList'
-import { getListKeyAction } from '@/utils/genericListKeys'
 
 const { default: CommandPaletteRow } = await import(
   '@/components/CommandPalette/CommandPaletteRow.vue'
@@ -111,31 +110,20 @@ describe('a row with a shortcut', () => {
   })
 })
 
-describe('the handlers read the declarations', () => {
-  it("is the list's selection keys", () => {
-    const state = { hasCursor: true, hasSelection: true, overlayOpen: false }
-    expect(getListKeyAction(keydown(SHORTCUTS.selectRow), state)).toBe('toggle')
-    expect(getListKeyAction(keydown(SHORTCUTS.selectRange), state)).toBe(
-      'extend',
-    )
-    expect(getListKeyAction(keydown(SHORTCUTS.bulkMenu), state)).toBe('menu')
-  })
-})
-
 describe('the shortcuts list', () => {
   it('lists every shortcut with its keys, in a group per area', () => {
     const rows = shortcutRows([], false)
     expect(rows).toHaveLength(SHORTCUT_LIST.length)
     expect(rows[0]).toMatchObject({
       title: 'Open search',
-      group: 'General',
+      group: 'Anywhere',
       keys: ['Ctrl', 'K'],
     })
     expect([...new Set(rows.map((row) => row.group))]).toEqual([
-      'General',
-      'Search',
-      'Records',
+      'Anywhere',
       'Lists',
+      'Records',
+      'Search',
       'Writing',
       'Calendar',
       'Settings',

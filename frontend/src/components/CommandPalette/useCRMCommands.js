@@ -6,7 +6,6 @@ import {
   watch,
   watchEffect,
 } from 'vue'
-import { useEventListener } from '@vueuse/core'
 import { toast } from 'frappe-ui'
 import { useRoute } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry'
@@ -28,8 +27,8 @@ import {
   openCommandPalette,
   setCommandPaletteProvider,
 } from '@/composables/useCommandPalette'
-import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
-import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS } from '@/utils/shortcuts'
 import { createFromList } from '@/utils/createRecord'
 import { getSidebarSections } from '@/utils/navigation'
 import {
@@ -44,10 +43,10 @@ import { activityCommand } from './activityCommands'
 import { navigateCommands, pageViewCommands } from './navigateCommands'
 import { getRecentItem, recentRows, recordRecent } from './paletteRecent'
 import { askFlowCommands } from './askFlowCommands'
-import { findShortcutRow, getAppPaletteCommands } from './appCommands'
+import { getAppPaletteCommands } from './appCommands'
 import { shortcutsCommand } from './shortcutsList'
+import { usePaletteKeys } from './paletteKeys'
 import { getCommands } from '@/pageFiles/apps'
-import { isDialogOpen } from '@/utils/dialogs'
 import { flatPageCommand, getSettingsCommands } from './settingsCommands'
 import { userMenuCommands } from './userMenuCommands'
 import { createPaletteSearch } from './paletteSearch'
@@ -117,6 +116,14 @@ export function useCRMCommands() {
   useShortcutsKey(context)
   installWatchers(context)
   loadAppCommands(context, getCurrentScope())
+  usePaletteKeys({
+    navigateRows: () =>
+      navigationCommands(trackWith(context, null), context.views, []).filter(
+        (command) => !command.hideWhenEmpty,
+      ),
+    createRows: () => createCommands(trackWith(context, null)),
+    route: context.route,
+  })
 }
 
 function buildCommands(context) {
@@ -321,9 +328,14 @@ function pageScopeCommands(context, tracked, typed) {
   const doctype = getPageDoctype(context.route)
   if (typed || !canScope(searchableDoctypes.value, doctype)) return []
   const group = getCommandPaletteContext()[0]?.group || getDoctypeLabel(doctype)
-  return [
-    tracked(scopeCommand(doctype, { group, rank: CONTEXT_RANK + 1 }), 'scope'),
-  ]
+  // `/` searches in the list it is pressed on
+  const shortcut = getListRouteDoctype(context.route) && SHORTCUTS.searchList
+  const fields = {
+    group,
+    rank: CONTEXT_RANK + 1,
+    ...(shortcut && { shortcut }),
+  }
+  return [tracked(scopeCommand(doctype, fields), 'scope')]
 }
 
 function typedScopeCommands(navigate, query, tracked) {
@@ -416,24 +428,20 @@ function getShortcutsCommand(context) {
 
 // "?" opens the palette on the shortcuts list, unless the user is typing or a dialog is open
 function useShortcutsKey(context) {
-  useKeyboardShortcuts({
-    shortcuts: [
-      {
-        match: (event) => matchesShortcut(event, SHORTCUTS.showShortcuts),
-        action: async () => {
-          const command = getShortcutsCommand(context)
-          if (!command) return
-          await openCommandPalette()
-          openChildren(command)
-        },
-      },
-    ],
+  useShortcut({
+    shortcut: SHORTCUTS.showShortcuts,
+    action: async () => {
+      const command = getShortcutsCommand(context)
+      if (!command) return
+      await openCommandPalette()
+      openChildren(command)
+    },
   })
 }
 
 /**
- * Loads the installed apps' palette commands once; while one has a shortcut,
- * one window listener runs it, unless a dialog (the palette too) is open.
+ * Loads the installed apps' palette commands once; a command's shortcut runs
+ * it, unless a dialog (the palette too) is open.
  */
 async function loadAppCommands(context, scope) {
   try {
@@ -441,16 +449,16 @@ async function loadAppCommands(context, scope) {
   } catch (error) {
     console.error("CRM: could not load the apps' palette commands", error)
   }
-  const rows = context.appCommands.value
-  if (!rows.some((row) => row.shortcut)) return
+  const rows = context.appCommands.value.filter((row) => row.shortcut)
   scope?.run(() =>
-    useEventListener(window, 'keydown', (event) => {
-      if (commandPaletteOpen.value || isDialogOpen()) return
-      const row = findShortcutRow(event, rows)
-      if (!row) return
-      event.preventDefault()
-      runAppCommand(context, row)
-    }),
+    rows.forEach((row) =>
+      useShortcut({
+        shortcut: row.shortcut,
+        enabled: () => !commandPaletteOpen.value,
+        whileTyping: true,
+        action: () => runAppCommand(context, row),
+      }),
+    ),
   )
 }
 

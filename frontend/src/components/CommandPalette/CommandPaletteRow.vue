@@ -101,6 +101,12 @@
       >
         {{ key }}
       </kbd>
+      <span
+        v-if="command.keysNote"
+        class="ms-1 shrink-0 text-xs text-ink-gray-5"
+      >
+        {{ __(command.keysNote) }}
+      </span>
     </template>
     <!-- a record's actions open with Right arrow: its lane shows the chevron while highlighted;
          a `chevronLane` row keeps the lane empty, so values line up with its neighbours' -->

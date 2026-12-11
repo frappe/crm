@@ -11,6 +11,8 @@ import {
   commandPaletteQuery,
   commandPaletteScope,
   commandPaletteSearching,
+  getCommandPaletteJump,
+  runCommandPaletteItem,
 } from '@/composables/useCommandPalette'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import LucideSearch from '~icons/lucide/search'
@@ -85,8 +87,11 @@ export function usePaletteInput({ highlightFirst = false } = {}) {
     commandPaletteItems.value.find((item) => item.id === 'ask-flow'),
   )
 
+  // a level's letter (Go to's) runs its row at once
   function onInput(event) {
     navigated.value = false
+    const jump = getCommandPaletteJump(event.target.value)
+    if (jump) return runCommandPaletteItem(jump)
     commandPaletteQuery.value = event.target.value
   }
 

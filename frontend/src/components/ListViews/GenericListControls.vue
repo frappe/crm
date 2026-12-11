@@ -29,8 +29,13 @@
            invisible copy of each control, placed beside the picked menu row
            (or under More, from the palette) just before it opens. -->
       <div ref="more">
-        <Dropdown :options="moreOptions">
-          <Button icon="lucide-ellipsis" :label="__('More')" />
+        <Dropdown v-model:open="moreOpen" :options="moreOptions">
+          <ShortcutTooltip
+            :label="__('More')"
+            :combo="getShortcutCombo(SHORTCUTS.moreMenu)"
+          >
+            <Button icon="lucide-ellipsis" :label="__('More')" />
+          </ShortcutTooltip>
         </Dropdown>
         <div
           ref="hiddenControls"
@@ -88,6 +93,8 @@ import {
 import { QuickFilter } from '@framework/ui/components/QuickFilter'
 import { SortBy } from '@framework/ui/components/SortBy'
 import { Dropdown, call, createResource, toast } from 'frappe-ui'
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { computed, h, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -107,6 +114,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['export', 'breakdown'])
+
+// the `.` key opens it too
+const moreOpen = ref(false)
 
 const router = useRouter()
 const { isManager } = usersStore()
@@ -413,6 +423,7 @@ async function waitFor(find, frames = 10) {
 
 // the page's palette offers what the toolbar does; it lists Sort and Columns itself
 defineExpose({
+  openMore: () => (moreOpen.value = true),
   openControl,
   openFilter,
   quickFilterFields,

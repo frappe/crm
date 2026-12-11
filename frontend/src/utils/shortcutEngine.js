@@ -1,0 +1,152 @@
+import { isPhone } from '@/composables/phone'
+import { isDialogOpen } from '@/utils/dialogs'
+import { isAltGraph, matchesShortcut } from '@/utils/shortcuts'
+
+// a checkbox takes no text: Esc after the select-all box still clears
+const TYPING_SELECTOR = [
+  'input:not([type="checkbox"]):not([type="radio"])',
+  'textarea',
+  'select',
+  '[contenteditable]:not([contenteditable="false"])',
+].join(', ')
+// a popover (Filter's) has no role: reka's floating wrapper marks it; a tooltip's leaves keys on
+const OVERLAY_SELECTOR = [
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="menu"]',
+  '[data-reka-popper-content-wrapper]:not(:has([role="tooltip"]))',
+].join(', ')
+
+/** How long a sequence's second key may take, in ms. */
+export const SEQUENCE_TIMEOUT = 1500
+
+const bindings = []
+let pending = null
+let isListening = false
+
+/**
+ * Adds a key binding to the one keydown listener; returns its remover.
+ *
+ * - `shortcut` (from SHORTCUTS) or `match(event)` names the key.
+ * - `action(event)` runs it. The live binding added last wins.
+ * - `enabled(event)`: false leaves the key to an earlier binding.
+ * - `fallback`: runs only when no other binding takes the key (an app-wide
+ *   default a page replaces).
+ * - `whileTyping`: a ⌘ / Ctrl combo also runs in a field.
+ * - `inDialog`: a ⌘ / Ctrl combo also runs while a CRM dialog is open.
+ * - `then(event)`: a sequence; the action for the second key, or null.
+ *   `onWait()` runs once the second key is `wait` ms late; the second key
+ *   still counts until SEQUENCE_TIMEOUT, unless it lands in a field.
+ *
+ * A bare key never runs in a field, under a dialog, menu or popover, or with
+ * ⌘, Ctrl or Alt held. Nothing runs on a phone.
+ */
+export function addShortcut(binding) {
+  bindings.push(binding)
+  listen()
+  return () => {
+    const index = bindings.indexOf(binding)
+    if (index >= 0) bindings.splice(index, 1)
+    if (pending?.binding === binding) dropSequence()
+  }
+}
+
+/** Whether a key may run now for `binding`: bare keys and ⌘ / Ctrl combos differ. */
+export function canRun(event, binding = {}) {
+  if (isModCombo(event)) {
+    if (!binding.whileTyping && isTypingTarget(event.target)) return false
+    return binding.inDialog || !isDialogOpen()
+  }
+  return isBareKey(event) && !isOverlayOpen()
+}
+
+/** A key typed with no ⌘, Ctrl or Alt (AltGr aside), outside a field. */
+export function isBareKey(event) {
+  if (isModCombo(event) || (event.altKey && !isAltGraph(event))) return false
+  return !isTypingTarget(event.target)
+}
+
+/** Whether `event` holds ⌘ or Ctrl, AltGr's Ctrl aside. */
+export function isModCombo(event) {
+  return Boolean(event.metaKey || (event.ctrlKey && !isAltGraph(event)))
+}
+
+export function isTypingTarget(target) {
+  return Boolean(target?.closest?.(TYPING_SELECTOR))
+}
+
+/** Whether a dialog, a menu or a popover is open, whose keys come first. */
+export function isOverlayOpen(root = document) {
+  return isDialogOpen() || Boolean(root.querySelector(OVERLAY_SELECTOR))
+}
+
+/** The one keydown handler. Exported for tests. */
+export function handleKeydown(event) {
+  if (isPhone.value || event.defaultPrevented || event.isComposing) return
+  if (pending && finishSequence(event)) return
+  const binding = findBinding(event)
+  if (!binding) return
+  event.preventDefault()
+  if (binding.then) startSequence(binding)
+  else binding.action(event)
+}
+
+function findBinding(event) {
+  const live = bindings.filter(
+    (binding) =>
+      isMatch(event, binding) &&
+      (!binding.enabled || binding.enabled(event)) &&
+      canRun(event, binding),
+  )
+  return live.findLast((binding) => !binding.fallback) || live.at(-1) || null
+}
+
+function isMatch(event, binding) {
+  return binding.match
+    ? Boolean(binding.match(event))
+    : matchesShortcut(event, binding.shortcut)
+}
+
+function startSequence(binding) {
+  dropSequence()
+  const wait = binding.onWait
+    ? setTimeout(() => binding.onWait(), binding.wait)
+    : null
+  pending = {
+    binding,
+    timers: [wait, setTimeout(dropSequence, SEQUENCE_TIMEOUT)],
+  }
+}
+
+// the second key ends the sequence: true when it ran, else the key goes on as usual
+function finishSequence(event) {
+  if (MODIFIER_KEYS.has(event.key)) return true
+  const { binding } = pending
+  dropSequence()
+  // what onWait opened may be on screen, before it holds the focus
+  const action = isBareKey(event) ? binding.then(event) : null
+  if (!action) return false
+  event.preventDefault()
+  action()
+  return true
+}
+
+function dropSequence() {
+  pending?.timers.forEach(clearTimeout)
+  pending = null
+}
+
+function listen() {
+  if (isListening || typeof window === 'undefined') return
+  window.addEventListener('keydown', handleKeydown)
+  isListening = true
+}
+
+const MODIFIER_KEYS = new Set([
+  'Shift',
+  'Control',
+  'Alt',
+  'Meta',
+  'AltGraph',
+  'CapsLock',
+])

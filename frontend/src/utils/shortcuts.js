@@ -1,18 +1,33 @@
-// A shortcut is `{ key, mod, shift, alt }`: `key` as KeyboardEvent.key gives it
+// A shortcut is `{ key, mod, shift, alt, scope }`: `key` as KeyboardEvent.key gives it
 // ('k', 'Enter', '.'), `mod` is ⌘ on a Mac and Ctrl elsewhere (either works on
-// both). `shift: 'any'` is for a symbol some keyboards type with Shift ('?'). Declared once here, read by the handler and by the palette row.
+// both). `shift: 'any'` is for a symbol some keyboards type with Shift or AltGr
+// ('.', '/', '['). `sequence` waits for a second key ('G' then a letter). `scope`
+// is where the key works: anywhere, on a list or on a record. Declared once here,
+// read by the handler, the palette row, the tooltip and the shortcuts list.
 
 /** The shortcuts a handler and a palette row share. */
 export const SHORTCUTS = {
-  openSearch: { key: 'k', mod: true },
-  save: { key: 's', mod: true },
+  openSearch: { key: 'k', mod: true, scope: 'anywhere' },
+  create: { key: 'c', scope: 'anywhere' },
+  searchList: { key: '/', shift: 'any', scope: 'anywhere' },
+  goTo: { key: 'g', sequence: true, scope: 'anywhere' },
+  moreMenu: { key: '.', shift: 'any', scope: 'anywhere' },
+  toggleSidebar: { key: '[', shift: 'any', scope: 'anywhere' },
+  stepBack: { key: 'Escape', scope: 'anywhere' },
+  save: { key: 's', mod: true, scope: 'record' },
   findInList: { key: 'Enter', shift: true },
   newEvent: { key: 'e', mod: true },
   duplicateEvent: { key: 'd', mod: true },
-  selectRow: { key: 'x' },
-  selectRange: { key: 'x', shift: true },
-  bulkMenu: { key: '.' },
-  showShortcuts: { key: '?', shift: 'any' },
+  selectRow: { key: 'x', scope: 'list' },
+  selectRange: { key: 'x', shift: true, scope: 'list' },
+  showShortcuts: { key: '?', shift: 'any', scope: 'anywhere' },
+}
+
+/** Where a key works, as the shortcuts list names the group. */
+export const SCOPE_GROUPS = {
+  anywhere: 'Anywhere',
+  list: 'Lists',
+  record: 'Records',
 }
 
 const MODIFIER_LABELS = {
@@ -29,6 +44,14 @@ const KEY_LABELS = {
   ArrowDown: '↓',
   ArrowLeft: '←',
   ArrowRight: '→',
+}
+
+// frappe-ui's KeyboardShortcut names a symbol by its key on a US keyboard
+const COMBO_KEY_NAMES = {
+  '/': 'Slash',
+  '.': 'Period',
+  '[': 'BracketLeft',
+  Escape: 'Esc',
 }
 
 /** Whether the browser runs on a Mac, an iPhone or an iPad: ⌘ in place of Ctrl. */
@@ -51,9 +74,23 @@ export function getShortcutKeys(shortcut, mac = isMacPlatform()) {
   return [...modifiers.map((name) => labels[name]), keyLabel(shortcut.key)]
 }
 
+/** A shortcut as frappe-ui's KeyboardShortcut and CRM's ShortcutTooltip write it: `Mod+K`, `C`, `Period`. */
+export function getShortcutCombo(shortcut) {
+  const modifiers = [
+    shortcut.mod === true && 'Mod',
+    shortcut.alt === true && 'Alt',
+    shortcut.shift === true && 'Shift',
+  ].filter(Boolean)
+  const key = COMBO_KEY_NAMES[shortcut.key] || keyLabel(shortcut.key)
+  return [...modifiers, key].join('+')
+}
+
 /** Whether `event` is `shortcut`: its key, and exactly its modifiers (⌘ or Ctrl for `mod`). */
 export function matchesShortcut(event, shortcut) {
   if (!event?.key || !shortcut?.key) return false
+  if (shortcut.shift === 'any' && isAltGraph(event)) {
+    return isTypedSymbol(event, shortcut)
+  }
   return (
     event.key.toLowerCase() === shortcut.key.toLowerCase() &&
     Boolean(event.metaKey || event.ctrlKey) === Boolean(shortcut.mod) &&
@@ -61,6 +98,16 @@ export function matchesShortcut(event, shortcut) {
       Boolean(event.shiftKey) === Boolean(shortcut.shift)) &&
     Boolean(event.altKey) === Boolean(shortcut.alt)
   )
+}
+
+/**
+ * Whether the layout needed AltGr for the typed character: German and French
+ * keyboards type `[` with it. Windows reports AltGr as Ctrl+Alt, a Mac's
+ * Option types the same characters.
+ */
+export function isAltGraph(event, mac = isMacPlatform()) {
+  if (event.getModifierState?.('AltGraph')) return true
+  return mac && Boolean(event.altKey) && !event.metaKey && !event.ctrlKey
 }
 
 /** Whether two shortcuts are the same keys. */
@@ -74,6 +121,11 @@ export function isSameShortcut(one, other) {
     },
     other,
   )
+}
+
+// AltGr typed the symbol: it counts as the character, with no ⌘ held
+function isTypedSymbol(event, shortcut) {
+  return event.key === shortcut.key && !event.metaKey && !shortcut.mod
 }
 
 function keyLabel(key) {

@@ -1,14 +1,21 @@
-import { SHORTCUTS, getShortcutKeys } from '@/utils/shortcuts'
+import { SCOPE_GROUPS, SHORTCUTS, getShortcutKeys } from '@/utils/shortcuts'
 
 // CRM's shortcuts by area, in the order the level lists them. A row with
-// `shortcut` reads the declaration its handler reads; `keys` are fixed chips.
+// `shortcut` reads the declaration its handler reads, and lists under where
+// the key works (its scope); `keys` are fixed chips.
 const ENTER = { key: 'Enter' }
 const MOD_ENTER = { key: 'Enter', mod: true }
 const ESCAPE = { key: 'Escape' }
 
 export const SHORTCUT_LIST = [
   ['General', 'Open search', 'search', SHORTCUTS.openSearch],
-  ['General', 'Show keyboard shortcuts', 'keyboard', SHORTCUTS.showShortcuts],
+  ['Anywhere', 'Create', 'plus', SHORTCUTS.create],
+  ['Anywhere', 'Search in this list', 'text-search', SHORTCUTS.searchList],
+  ['Anywhere', 'Go to…', 'arrow-right', SHORTCUTS.goTo],
+  ['Anywhere', 'More menu', 'ellipsis', SHORTCUTS.moreMenu],
+  ['Anywhere', 'Collapse sidebar', 'panel-left', SHORTCUTS.toggleSidebar],
+  ['Anywhere', 'Step back', 'undo-2', SHORTCUTS.stepBack],
+  ['Anywhere', 'Show keyboard shortcuts', 'keyboard', SHORTCUTS.showShortcuts],
   ['Search', 'Move between results', 'arrow-up-down', null, ['↑', '↓']],
   ['Search', 'Run the highlighted row', 'corner-down-left', ENTER],
   ['Search', 'Open in new tab', 'external-link', MOD_ENTER],
@@ -25,8 +32,6 @@ export const SHORTCUT_LIST = [
     SHORTCUTS.selectRow,
   ],
   ['Lists', 'Select up to that row', 'list-checks', SHORTCUTS.selectRange],
-  ['Lists', 'More actions for the selection', 'ellipsis', SHORTCUTS.bulkMenu],
-  ['Lists', 'Clear the selection', 'x', ESCAPE],
   ['Writing', 'Send the email or comment', 'send', MOD_ENTER],
   ['Writing', 'Create from a dialog', 'plus', MOD_ENTER],
   ['Calendar', 'New event', 'calendar-plus', SHORTCUTS.newEvent],
@@ -36,12 +41,23 @@ export const SHORTCUT_LIST = [
   ['Calendar', 'Close the event', 'x', ESCAPE],
   ['Settings', 'Save', 'save', SHORTCUTS.save],
 ].map(([area, title, icon, shortcut, keys]) => ({
-  area,
+  area: getArea(area, shortcut),
   title,
   icon,
   shortcut,
   keys,
 }))
+
+// the groups in the order the level lists them; an app's own come after
+const AREA_ORDER = [
+  'Anywhere',
+  'Lists',
+  'Records',
+  'Search',
+  'Writing',
+  'Calendar',
+  'Settings',
+]
 
 /**
  * The level's rows: each shortcut with its keys, in a group per area. `extra`
@@ -54,7 +70,7 @@ export function shortcutRows(extra = [], mac) {
       .filter((command) => command.shortcut)
       .map((command) => ({ ...command, area: command.group })),
   ]
-  return rows.map((row, index) => {
+  return sortByArea(rows).map((row, index) => {
     const keys = row.keys || getShortcutKeys(row.shortcut, mac)
     return {
       id: `shortcut-${index}`,
@@ -62,10 +78,26 @@ export function shortcutRows(extra = [], mac) {
       group: row.area,
       icon: row.icon,
       keys,
+      ...(row.shortcut?.sequence && { keysNote: 'then a letter' }),
       keywords: [row.area, ...keys].join(' '),
       keepOpen: true,
     }
   })
+}
+
+// Settings' Save is the same keys as a record's, so it keeps its own area;
+// 'General' is the area rows named before scopes, listed under Anywhere
+function getArea(area, shortcut) {
+  if (area === 'General') return SCOPE_GROUPS.anywhere
+  return area === 'Settings' ? area : SCOPE_GROUPS[shortcut?.scope] || area
+}
+
+function sortByArea(rows) {
+  const rank = (row) => {
+    const index = AREA_ORDER.indexOf(row.area)
+    return index < 0 ? AREA_ORDER.length : index
+  }
+  return rows.toSorted((one, other) => rank(one) - rank(other))
 }
 
 /**

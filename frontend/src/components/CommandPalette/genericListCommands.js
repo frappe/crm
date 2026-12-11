@@ -5,6 +5,7 @@ import {
   switchViewCommand,
 } from '@/components/CommandPalette/listCommands'
 import { BULK_ICONS } from '@/utils/bulkLayout'
+import { SHORTCUTS } from '@/utils/shortcuts'
 
 // what a bulk action does to "3 deals"; a script's or another keeps its label
 const BULK_TITLES = {
@@ -89,6 +90,7 @@ function createCommands(context) {
       icon: 'plus',
       primary: true,
       keywords: 'create add',
+      shortcut: SHORTCUTS.create,
       perform: context.create,
     }),
   ]

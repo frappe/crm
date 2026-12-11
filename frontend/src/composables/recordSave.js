@@ -1,7 +1,8 @@
-import { createDialog, isDialogOpen } from '@/utils/dialogs'
+import { createDialog } from '@/utils/dialogs'
 import { useEventListener } from '@vueuse/core'
 import { nextTick } from 'vue'
-import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS } from '@/utils/shortcuts'
 import { getDialogRecord } from '@/utils/recordDialog'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 
@@ -21,14 +22,12 @@ export function useRecordSave(document, { isActive, getTitle }) {
     document.save.submit()
   }
 
-  useEventListener(window, 'keydown', (event) => {
-    const isModS = matchesShortcut(event, SHORTCUTS.save)
-    // a dialog's own keys come first, as for every other page shortcut
-    if (!isModS || event.defaultPrevented || isDialogOpen() || !isActive()) {
-      return
-    }
-    event.preventDefault()
-    save()
+  // a dialog's own keys come first, as for every other page shortcut
+  useShortcut({
+    shortcut: SHORTCUTS.save,
+    whileTyping: true,
+    enabled: isActive,
+    action: save,
   })
 
   // a save on its way is not a reason to stop the reader

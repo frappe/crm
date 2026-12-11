@@ -30,10 +30,17 @@
     </template>
     <DropdownSheet
       v-if="groupedActions.length"
+      v-model:open="menuOpen"
       :options="groupedActions"
       :title="__('Actions')"
     >
-      <Button icon="lucide-ellipsis" :label="__('More actions')" />
+      <ShortcutTooltip
+        :label="__('More actions')"
+        :combo="getShortcutCombo(SHORTCUTS.moreMenu)"
+        :disabled="isMobileView"
+      >
+        <Button icon="lucide-ellipsis" :label="__('More actions')" />
+      </ShortcutTooltip>
     </DropdownSheet>
   </div>
   <template v-if="groupedWithLabelActions.length && !isMobileView">
@@ -52,6 +59,8 @@
 import { computed, useTemplateRef } from 'vue'
 import { Dropdown } from 'frappe-ui'
 import DropdownSheet from '@/components/DropdownSheet.vue'
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import Icon from '@/components/Icon.vue'
 import { useFittedActions } from '@/composables/fittedActions'
 import { isMobileView } from '@/composables/settings'
@@ -64,6 +73,10 @@ const props = defineProps({
   // the page's own ⋯ items, after the script's: one ⋯ for both
   menuActions: { type: Array, default: () => [] },
 })
+
+// the page opens ⋯ from the `.` key; false when there is none
+const menuOpen = defineModel('menuOpen', { type: Boolean, default: false })
+defineExpose({ hasMenu: computed(() => groupedActions.value.length > 0) })
 
 const normalActions = computed(() => {
   return props.actions.filter((action) => !action.group)

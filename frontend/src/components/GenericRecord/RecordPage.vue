@@ -66,7 +66,12 @@
     <template v-else-if="state === 'loaded'" #right-header>
       <!-- one ⋯: a script's menus and buttons that do not fit, then the page's own.
            It takes the header's free space, so components after it stay on the right -->
-      <CustomActions :actions="headerButtons" :menuActions="moreActions" />
+      <CustomActions
+        ref="headerActions"
+        v-model:menuOpen="moreMenuOpen"
+        :actions="headerButtons"
+        :menuActions="moreActions"
+      />
       <component
         :is="item.component"
         v-for="item in headerComponents"
@@ -459,6 +464,9 @@ import { isPhone } from '@/composables/phone'
 import { getSlaStatusCommands } from '@/composables/slaStatus'
 import { useHidePhoneBar } from '@/composables/phoneShell'
 import { useRecordSave } from '@/composables/recordSave'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { createFromList } from '@/utils/createRecord'
+import { SHORTCUTS } from '@/utils/shortcuts'
 import { useRecordView } from '@/composables/recordView'
 import { useSetupFormScripts } from '@/composables/setupFormScripts'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
@@ -1307,6 +1315,20 @@ const isSaveKeyOn = () =>
 const { save } = useRecordSave(document, {
   isActive: isSaveKeyOn,
   getTitle: () => title.value,
+})
+
+// C makes another record of this type, as its list's Create does; `.` opens ⋯
+useShortcut({
+  shortcut: SHORTCUTS.create,
+  enabled: () => isLoaded.value && canDuplicate.value,
+  action: () => createFromList(doctype),
+})
+const moreMenuOpen = ref(false)
+const headerActions = useTemplateRef('headerActions')
+useShortcut({
+  shortcut: SHORTCUTS.moreMenu,
+  enabled: () => Boolean(headerActions.value?.hasMenu),
+  action: () => (moreMenuOpen.value = true),
 })
 
 function saveField(fieldname, value) {

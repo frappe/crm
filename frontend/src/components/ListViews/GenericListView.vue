@@ -199,9 +199,7 @@ import {
 import {
   createRowCursor,
   extendSelection,
-  getListKeyAction,
   getNextAnchor,
-  isOverlayOpen,
   rowNameAt,
   toggleName,
 } from '@/utils/genericListKeys'
@@ -220,6 +218,8 @@ import {
 } from '@/utils/rowContextMenu'
 import { List } from '@framework/ui/experimental/List'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS } from '@/utils/shortcuts'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -375,9 +375,20 @@ watch(selection, (value, previous) => {
 
 const cursor = createRowCursor()
 
-const KEY_ACTIONS = {
-  toggle: (name) => (selection.value = toggleName(selection.value, name)),
-  extend: (name) => {
+const cursorRow = () =>
+  rowNames.value.includes(cursor.current) ? cursor.current : null
+const hasSelection = () => selection.value.length > 0
+
+useShortcut({
+  shortcut: SHORTCUTS.selectRow,
+  enabled: cursorRow,
+  action: () => (selection.value = toggleName(selection.value, cursorRow())),
+})
+useShortcut({
+  shortcut: SHORTCUTS.selectRange,
+  enabled: cursorRow,
+  action: () => {
+    const name = cursorRow()
     selection.value = extendSelection(
       selection.value,
       rowNames.value,
@@ -386,20 +397,17 @@ const KEY_ACTIONS = {
     )
     anchor = name
   },
-  menu: () => (bulkMenuOpen.value = bulkLayout.value.menu.length > 0),
-  clear: clearSelection,
-}
-
-useEventListener(window, 'keydown', (event) => {
-  const name = rowNames.value.includes(cursor.current) ? cursor.current : null
-  const action = getListKeyAction(event, {
-    hasCursor: Boolean(name),
-    hasSelection: selection.value.length > 0,
-    overlayOpen: isOverlayOpen(),
-  })
-  if (!action) return
-  event.preventDefault()
-  KEY_ACTIONS[action](name)
+})
+// the selection's More, ahead of the page's own ⋯
+useShortcut({
+  shortcut: SHORTCUTS.moreMenu,
+  enabled: () => hasSelection() && bulkLayout.value.menu.length > 0,
+  action: () => (bulkMenuOpen.value = true),
+})
+useShortcut({
+  shortcut: SHORTCUTS.stepBack,
+  enabled: hasSelection,
+  action: clearSelection,
 })
 
 // On a touch screen a long-press on a row ticks it, as a phone's Select does,

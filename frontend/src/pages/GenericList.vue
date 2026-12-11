@@ -34,13 +34,18 @@
           iconLeft="lucide-external-link"
           @click="openInDesk"
         />
-        <Button
+        <ShortcutTooltip
           v-if="permissions.create"
-          variant="solid"
           :label="__('Create')"
-          iconLeft="lucide-plus"
-          @click="create()"
-        />
+          :combo="getShortcutCombo(SHORTCUTS.create)"
+        >
+          <Button
+            variant="solid"
+            :label="__('Create')"
+            iconLeft="lucide-plus"
+            @click="create()"
+          />
+        </ShortcutTooltip>
       </template>
     </LayoutHeader>
     <ErrorPage
@@ -296,6 +301,9 @@ import { useListColumnMenu } from '@/composables/listColumnMenu'
 import { useListSwitches } from '@/composables/listSwitches'
 import { usePageFilter } from '@/composables/pageFilter'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { useStatusColors } from '@/composables/useRecordStatus'
 import { getSortOptions } from '@framework/ui/components/SortBy'
 import { useEnrichmentReload } from '@/composables/enrichmentReload'
@@ -610,6 +618,18 @@ if (hasCardMenu) {
 
 // the palette's "Create lead" opens this page, then its create
 onListCreateRequest(doctype, () => create())
+
+useShortcut({
+  shortcut: SHORTCUTS.create,
+  enabled: () => Boolean(doctype && permissions.value.create),
+  action: () => create(),
+})
+// the toolbar's ⋯; a selection's More comes first (GenericListView)
+useShortcut({
+  shortcut: SHORTCUTS.moreMenu,
+  enabled: () => Boolean(controls.value),
+  action: () => controls.value.openMore(),
+})
 
 // the phone header keeps it in its ⋯ menu
 const headerOptions = computed(() =>

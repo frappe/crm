@@ -1,5 +1,5 @@
 import { SHORTCUT_LIST } from './shortcutsList'
-import { isSameShortcut, matchesShortcut } from '@/utils/shortcuts'
+import { isSameShortcut } from '@/utils/shortcuts'
 
 // what one app may add to the palette; the rest of its commands are left out
 export const MAX_APP_COMMANDS = 10
@@ -84,16 +84,6 @@ function getShortcutProblem(shortcut, taken) {
   if (taken.some((other) => isSameShortcut(shortcut, other)))
     return 'palette.shortcut is already in use'
   return null
-}
-
-/** The app row whose shortcut `event` is, or null. */
-export function findShortcutRow(event, rows) {
-  if (event.defaultPrevented) return null
-  return (
-    rows.find(
-      (command) => command.shortcut && matchesShortcut(event, command.shortcut),
-    ) || null
-  )
 }
 
 function isText(value, max) {

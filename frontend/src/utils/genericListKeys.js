@@ -1,38 +1,6 @@
-// The generic list's selection keys: `x` toggles the row under the pointer or
-// with focus, Shift+X selects from the last toggled row up to it, `.` opens
-// the bulk bar's More and Esc clears the selection.
-import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
-
-// a checkbox takes no text: Esc after the select-all box still clears
-const TYPING_SELECTOR = [
-  'input:not([type="checkbox"]):not([type="radio"])',
-  'textarea',
-  'select',
-  '[contenteditable]:not([contenteditable="false"])',
-].join(', ')
-const OVERLAY_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"]'
-
-/**
- * What a keydown asks of the list: 'toggle', 'extend', 'menu', 'clear' or
- * null. Nothing while typing, with Ctrl, Alt or Meta, or under an overlay.
- */
-export function getListKeyAction(event, state) {
-  if (event.ctrlKey || event.metaKey || event.altKey) return null
-  if (isTypingTarget(event.target) || state.overlayOpen) return null
-  const action = actionOf(event)
-  const needsCursor = action === 'toggle' || action === 'extend'
-  if (needsCursor ? !state.hasCursor : !state.hasSelection) return null
-  return action
-}
-
-/** Whether a dialog or a menu is open, whose keys come first. */
-export function isOverlayOpen(root = document) {
-  return Boolean(root.querySelector(OVERLAY_SELECTOR))
-}
-
-export function isTypingTarget(target) {
-  return Boolean(target?.closest?.(TYPING_SELECTOR))
-}
+// The generic list's selection helpers: `x` toggles the row under the pointer
+// or with focus, Shift+X selects from the last toggled row up to it. The keys
+// themselves are bindings on the shortcut engine (GenericListView).
 
 /** The name of the list row an element sits in, as its first cell marks it. */
 export function rowNameAt(target) {
@@ -95,12 +63,4 @@ export function getNextAnchor(before, after, anchor) {
     ...before.filter((name) => !after.includes(name)),
   ]
   return changed.length === 1 ? changed[0] : anchor
-}
-
-function actionOf(event) {
-  if (matchesShortcut(event, SHORTCUTS.selectRow)) return 'toggle'
-  if (matchesShortcut(event, SHORTCUTS.selectRange)) return 'extend'
-  if (matchesShortcut(event, SHORTCUTS.bulkMenu)) return 'menu'
-  if (event.key === 'Escape') return 'clear'
-  return null
 }
