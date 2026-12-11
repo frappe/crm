@@ -20,7 +20,7 @@ import DoctypeModals from '@/components/Modals/DoctypeModals.vue'
 import RecordDialog from '@/components/Modals/RecordDialog.vue'
 import { Dialogs } from '@/utils/dialogs'
 import { sessionStore } from '@/stores/session'
-import { FrappeUIProvider, setConfig, useColorScheme } from 'frappe-ui'
+import { FrappeUIProvider, setConfig } from 'frappe-ui'
 import { layoutFor } from '@/components/Layouts/layouts'
 import { usePageRoute } from '@/composables/pageRoute'
 import { getViewPath } from '@/components/GenericRecord/customize/arrangeModeUrl'
@@ -28,11 +28,6 @@ import { computed, provide } from 'vue'
 
 const session = sessionStore()
 provide('session', session)
-
-const { setColorScheme } = useColorScheme()
-if (!localStorage.getItem('theme')) {
-  setColorScheme('light')
-}
 
 const Layout = computed(() => layoutFor(window.innerWidth))
 const pageRoute = usePageRoute()
