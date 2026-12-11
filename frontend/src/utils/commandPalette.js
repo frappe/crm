@@ -47,13 +47,18 @@ export function fuzzyScore(value, query) {
   return gap < 0 ? -1 : SCORE.subsequence - gap
 }
 
+// `substringOnly` rows (long texts, many of them) skip scattered-letter matches
 export function scoreCommand(command, query) {
   if (command.rank != null) return command.rank
-  const titleScore = fuzzyScore(command.title, query)
-  const keywordScore = fuzzyScore(command.keywords, query) * 0.75
+  const score = (text) =>
+    command.substringOnly && !normalize(text).includes(normalize(query))
+      ? -1
+      : fuzzyScore(text, query)
+  const titleScore = score(command.title)
+  const keywordScore = score(command.keywords) * 0.75
   const aliasScore = Math.max(
     -1,
-    ...(command.aliases || []).map((alias) => fuzzyScore(alias, query) * 0.9),
+    ...(command.aliases || []).map((alias) => score(alias) * 0.9),
   )
   return Math.max(titleScore, keywordScore, aliasScore) * (command.weight ?? 1)
 }

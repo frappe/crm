@@ -2,9 +2,10 @@ import { nextTick, onBeforeUnmount, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry'
 import router from '@/router'
-import { openSettings } from '@/composables/settings'
 import { createInDialog } from '@/utils/recordDialog'
-import { isWhatsAppInstalled } from '@/composables/whatsapp'
+import { isPhone } from '@/composables/phone'
+import { useUserMenu } from '@/composables/userMenu'
+import { useSettingsTabs } from '@/components/Settings/settingsTabs'
 import {
   commandPaletteDepth,
   commandPaletteOpen,
@@ -23,6 +24,8 @@ import { isDialogRecord } from '@/pageFiles/views'
 import { activityCommand } from './activityCommands'
 import { navigateCommands } from './navigateCommands'
 import { askFlowCommands } from './askFlowCommands'
+import { flatPageCommand, getSettingsCommands } from './settingsCommands'
+import { userMenuCommands } from './userMenuCommands'
 import { createPaletteSearch } from './paletteSearch'
 import { searchableDoctypes } from './searchableDoctypes'
 import {
@@ -60,51 +63,6 @@ const GROUP_ORDER = {
   Account: 150,
 }
 
-const SETTINGS_SECTIONS = [
-  {
-    title: 'My settings',
-    pages: [
-      ['Profile', 'circle-user'],
-      ['Preferences', 'sliders-horizontal'],
-      ['Templates', 'notepad-text'],
-      ['Telephony', 'phone'],
-    ],
-  },
-  {
-    title: 'Workspace',
-    manager: true,
-    pages: [
-      ['General', 'settings'],
-      ['Brand', 'palette'],
-      ['Dashboard', 'layout-dashboard'],
-      ['Defaults', 'list-checks'],
-      ['App menu', 'menu', 'customize dropdown logo links'],
-    ],
-  },
-  {
-    title: 'Team',
-    manager: true,
-    pages: [
-      ['Users', 'users'],
-      ['Invite User', 'user-plus'],
-      ['Sales Hierarchy', 'network'],
-      ['Workflow Automations', 'workflow'],
-      ['Assignment Rules', 'git-branch'],
-    ],
-  },
-  {
-    title: 'Integrations',
-    manager: true,
-    pages: [
-      ['SLA Policies', 'timer'],
-      ['Business Holidays', 'briefcase'],
-      ['Accounts', 'at-sign'],
-      ['ERPNext', 'blocks'],
-      ['Lead Syncing', 'refresh-cw'],
-    ],
-  },
-]
-
 export function useCRMCommands() {
   const { capture } = useTelemetry()
   const { user } = sessionStore()
@@ -114,7 +72,8 @@ export function useCRMCommands() {
     user,
     isManager,
     views: viewsStore(),
-    whatsappInstalled: isWhatsAppInstalled,
+    settingsTabs: useSettingsTabs(),
+    userMenu: useUserMenu(),
     search: createPaletteSearch(user),
     route: useRoute(),
   }
@@ -142,7 +101,7 @@ function buildCommands(context) {
 }
 
 function allCommands(context, tracked) {
-  const { isManager, whatsappInstalled, search, views } = context
+  const { search, views } = context
   const query = commandPaletteQuery.value
   const typed = Boolean(query.trim())
   const records = search.records(query)
@@ -155,7 +114,8 @@ function allCommands(context, tracked) {
     ...navigate,
     ...scopeRows,
     ...createCommands(tracked),
-    ...settingsCommands(tracked, isManager, whatsappInstalled.value),
+    ...settingsCommands(context, tracked),
+    ...accountCommands(context, tracked),
     ...(search.hasRecordError(query) ? [searchErrorCommand()] : []),
     ...(typed ? [] : search.recent()).map((row) =>
       tracked(linked(recordCommand(row, 'Recent')), 'record'),
@@ -442,62 +402,35 @@ function createRouteCommand(id, title, doctype) {
   }
 }
 
-function settingsCommands(tracked, isManager, whatsappInstalled) {
+function settingsCommands(context, tracked) {
+  const { pages, settings } = getSettingsCommands(
+    context.settingsTabs.tabs.value,
+    { isManager: context.isManager(), phone: isPhone.value },
+  )
+  const track = (command) => tracked(command, 'settings')
   return [
-    tracked(
-      {
-        id: 'settings',
-        title: 'Settings',
-        group: 'Account',
-        icon: 'settings',
-        keywords: 'configure preferences',
-        children: () =>
-          settingsChildren(tracked, isManager(), whatsappInstalled),
-      },
-      'settings',
-    ),
-    ...flatSettingsCommands(tracked, isManager(), whatsappInstalled),
+    track({
+      id: 'settings',
+      title: 'Settings',
+      group: 'Account',
+      icon: 'settings',
+      keywords: 'configure preferences',
+      children: () => [...pages, ...settings].map(track),
+    }),
+    ...pages.map((command) => track(flatPageCommand(command))),
+    ...settings.map(track),
   ]
 }
 
-// One row per settings page, so typing "brand" opens it in one Enter.
-function flatSettingsCommands(tracked, isManager, whatsappInstalled) {
-  return settingsChildren(tracked, isManager, whatsappInstalled).map(
-    (command) => ({
-      ...command,
-      id: `${command.id}-flat`,
-      subtitle: __(command.group),
-      group: 'Settings',
-      hideWhenEmpty: true,
-      weight: 0.7,
-    }),
-  )
-}
-
-function settingsChildren(tracked, isManager, whatsappInstalled) {
-  const sections = SETTINGS_SECTIONS.filter(
-    (section) => isManager || !section.manager,
-  )
-  const commands = sections.flatMap((section) =>
-    section.pages.map(([page, icon, keywords]) =>
-      settingsChild(page, icon, section.title, keywords),
-    ),
-  )
-  if (isManager && whatsappInstalled) {
-    commands.push(settingsChild('WhatsApp', 'message-circle', 'Integrations'))
-  }
-  return commands.map((command) => tracked(command, 'settings'))
-}
-
-function settingsChild(page, icon, group, keywords = '') {
-  return {
-    id: `settings-${page}`,
-    title: page,
-    group,
-    icon,
-    keywords: `configure settings ${page} ${keywords}`.trim(),
-    // the page's own other words, each shown when it is what matched
-    aliases: keywords ? keywords.split(' ') : undefined,
-    perform: () => openSettings(page),
-  }
+// the avatar menu's rows; a drill-down's options are tracked as they open
+function accountCommands(context, tracked) {
+  const { account, logout } = context.userMenu
+  const track = (command) =>
+    tracked(
+      command.children
+        ? { ...command, children: () => command.children().map(track) }
+        : command,
+      'account',
+    )
+  return userMenuCommands([...account.value, logout]).map(track)
 }

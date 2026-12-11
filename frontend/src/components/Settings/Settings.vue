@@ -47,6 +47,7 @@
         </ScrollArea>
         <!-- each page fills the box and scrolls its own body -->
         <ScrollArea
+          ref="pageContainer"
           class="flex-1 bg-surface-elevation-2"
           viewportClass="[&>div]:flex [&>div]:h-full [&>div]:flex-col"
         >
@@ -60,6 +61,7 @@
 import SettingsPhone from '@/components/Settings/SettingsPhone.vue'
 import Icon from '@/components/Icon.vue'
 import { useSettingsTabs } from '@/components/Settings/settingsTabs'
+import { useSettingReveal } from '@/components/Settings/revealSetting'
 import {
   showSettings,
   activeSettingsPage,
@@ -77,6 +79,8 @@ import { useRouter } from 'vue-router'
 const { tabs, pages, findPage, getVisiblePage } = useSettingsTabs()
 
 const sidebarContainer = ref(null)
+const pageContainer = ref(null)
+useSettingReveal(() => pageContainer.value?.viewportElement)
 
 // An unknown key opens the first page.
 const activeTab = computed(
