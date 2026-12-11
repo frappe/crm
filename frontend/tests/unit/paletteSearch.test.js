@@ -9,7 +9,8 @@ vi.mock('frappe-ui', () => ({
   }),
 }))
 
-const { createPaletteSearch } = await import(
+const { groupCommands } = await import('@/utils/commandPalette')
+const { createPaletteSearch, recordContains, recordKeywords } = await import(
   '@/components/CommandPalette/paletteSearch'
 )
 const { matchDoctypes, refreshSearchableDoctypes } = await import(
@@ -17,11 +18,12 @@ const { matchDoctypes, refreshSearchableDoctypes } = await import(
 )
 
 const SEARCH = 'crm.api.command_palette.search'
+const SEARCH_RECORDS = 'crm.api.command_palette.search_records'
 const ACTIVITY = 'crm.api.command_palette.search_activity'
 const flush = () => new Promise((resolve) => setTimeout(resolve))
 
-function record(title, keywords = '') {
-  return { doctype: 'CRM Lead', name: title, title, keywords }
+function record(title, email = null) {
+  return { doctype: 'CRM Lead', name: title, title, lead_name: title, email }
 }
 
 function answer(url, query, value) {
@@ -36,34 +38,45 @@ describe('createPaletteSearch', () => {
     requests.length = 0
   })
 
-  it('asks for records with GET, without doctypes or activity', () => {
+  it('asks search_records with GET for typed text', () => {
     const search = createPaletteSearch('a@b.c')
     search.search('Sharma ')
+    expect(sent(SEARCH_RECORDS)).toEqual([
+      {
+        url: SEARCH_RECORDS,
+        method: 'GET',
+        params: { query: 'sharma' },
+      },
+    ])
+    expect(sent(SEARCH)).toHaveLength(0)
+  })
+
+  it('asks search for recent and upcoming, without doctypes or activity', () => {
+    const search = createPaletteSearch('a@b.c')
+    search.search('')
     expect(sent(SEARCH)[0]).toMatchObject({
       method: 'GET',
-      params: { query: 'sharma', include_doctypes: false },
+      params: { query: '', include_doctypes: false, include_activity: false },
     })
-    expect(sent(SEARCH)[0].params.include_activity).toBe(false)
+    expect(sent(SEARCH_RECORDS)).toHaveLength(0)
   })
 
   it("re-filters an earlier text's rows against the current text", async () => {
     const search = createPaletteSearch('a@b.c')
     search.search('sh')
     search.search('sharma')
-    await answer(SEARCH, 'sh', {
-      matches: [
-        record('Olga Sharma'),
-        record('Shaun Pike'),
-        record('Kim Lee', 'kim@sharma.in'),
-      ],
-    })
+    await answer(SEARCH_RECORDS, 'sh', [
+      record('Olga Sharma'),
+      record('Shaun Pike'),
+      record('Kim Lee', 'kim@sharma.in'),
+    ])
     expect(search.records('sharma').map((row) => row.title)).toEqual([
       'Olga Sharma',
       'Kim Lee',
     ])
     expect(search.isSearchingRecords('sharma')).toBe(true)
 
-    await answer(SEARCH, 'sharma', { matches: [record('Ravi Sharma')] })
+    await answer(SEARCH_RECORDS, 'sharma', [record('Ravi Sharma')])
     expect(search.records('sharma').map((row) => row.title)).toEqual([
       'Ravi Sharma',
     ])
@@ -77,6 +90,7 @@ describe('createPaletteSearch', () => {
     expect(search.records('')).toEqual([])
     expect(search.isSearchingRecords('')).toBe(false)
     expect(sent(SEARCH)).toHaveLength(0)
+    expect(sent(SEARCH_RECORDS)).toHaveLength(0)
   })
 
   it('draws recent from the last answer on reopen and asks once again', async () => {
@@ -114,6 +128,54 @@ describe('createPaletteSearch', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('record rows', () => {
+  const lead = {
+    doctype: 'CRM Lead',
+    name: 'CRM-LEAD-0001',
+    title: 'Jane',
+    lead_name: 'Jane',
+    organization: 'Frappe',
+    email: null,
+    mobile_no: '+91 98450 12345',
+  }
+
+  it('keeps the matched values but the doctype and title as keywords', () => {
+    expect(recordKeywords(lead)).toBe(
+      'CRM-LEAD-0001 Jane Frappe +91 98450 12345',
+    )
+    const hit = {
+      doctype: 'ToDo',
+      name: 't1',
+      title: 'Call',
+      content: 'Description : call back',
+    }
+    expect(recordKeywords(hit)).toBe('t1 Description : call back')
+  })
+
+  it('ranks a phone match below a title match, and keeps it', () => {
+    const byTitle = { doctype: 'CRM Lead', name: 'L2', title: '98450 Traders' }
+    const [records] = groupCommands(
+      [lead, byTitle].map((row) => ({
+        id: row.name,
+        title: row.title,
+        keywords: recordKeywords(row),
+        group: 'Records',
+      })),
+      '98450',
+    )
+    expect(records.items.map((command) => command.id)).toEqual([
+      'L2',
+      'CRM-LEAD-0001',
+    ])
+  })
+
+  it('finds the text in the title or another matched field', () => {
+    expect(recordContains(lead, 'jane')).toBe(true)
+    expect(recordContains(lead, '98450')).toBe(true)
+    expect(recordContains(lead, 'crm lead')).toBe(false)
   })
 })
 

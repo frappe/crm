@@ -21,7 +21,7 @@ import { isDialogRecord } from '@/pageFiles/views'
 import { activityCommand } from './activityCommands'
 import { navigateCommands } from './navigateCommands'
 import { askFlowCommands } from './askFlowCommands'
-import { createPaletteSearch } from './paletteSearch'
+import { createPaletteSearch, recordKeywords } from './paletteSearch'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import { prettyDate } from '@/utils'
@@ -372,7 +372,7 @@ function recordCommand(record, group, tracked) {
       id: `record-${record.doctype}-${record.name}`,
       title: record.title,
       // The server matched these on fields the title may not contain.
-      keywords: record.keywords,
+      keywords: group === 'Records' ? recordKeywords(record) : undefined,
       translate: false,
       subtitle: record.doctype.replace('CRM ', ''),
       group,
