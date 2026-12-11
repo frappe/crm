@@ -1,7 +1,8 @@
 // A call log's actions as named header items (crm_call_log/record.js): when
 // each shows and what it runs, Create Lead on the action engine, a site
 // script's hooks and limits on it, where the record dialog draws them
-// (utils/recordBody), and old-format scripts' onCreateLead.
+// (utils/recordBody), and old-format scripts' onCreateLead. The list row's
+// Create Lead (list.js) is the same declaration, run with the row.
 const call = vi.hoisted(() => vi.fn())
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('frappe-ui', async (importOriginal) => ({
@@ -56,9 +57,15 @@ vi.mock('@/composables/followUp', () => ({
 vi.mock('@pages/doctypes/crm_call_log/CallSummary.vue', () => ({
   default: {},
 }))
+vi.mock('@/stores/users', () => ({
+  usersStore: () => ({ getUser: () => ({}) }),
+}))
 
 const { default: recordFile } = await import(
   '@pages/doctypes/crm_call_log/record.js'
+)
+const { default: listFile } = await import(
+  '@pages/doctypes/crm_call_log/list.js'
 )
 const { runOnCreateLead } = await import(
   '@pages/doctypes/crm_call_log/callCommands'
@@ -106,6 +113,7 @@ beforeEach(() => {
   record.write = true
   record.controllers = []
   body.data = null
+  body.reload.mockReset()
   call.mockReset()
   openActionForm.mockReset()
   Object.values(commands).forEach((fn) => fn.mockReset())
@@ -280,6 +288,110 @@ describe('Create Lead', () => {
   })
 })
 
+describe("a list row's Create Lead", () => {
+  const ROW = {
+    name: 'CALL-7',
+    type: 'Incoming',
+    status: 'No Answer',
+    from: '+917',
+    to: '+911',
+  }
+  const listPage = () => ({ ...makePage(), doc: undefined })
+  const layer = (item, page) => ({
+    item,
+    page,
+    report: vi.fn(),
+    path: 'rowActions.create_lead',
+  })
+  const target = (row) => ({ args: [row], callArgs: { name: row.name } })
+
+  it("is the record's own action, not a copy", () => {
+    expect(listFile.rowActions.create_lead).toBe(header.create_lead)
+  })
+
+  it('shows on a row whose number belongs to no lead or deal', () => {
+    const { hidden } = listFile.rowActions.create_lead
+    expect(hidden(listPage(), ROW)).toBe(false)
+    expect(hidden(listPage(), { ...ROW, _reference: 'CRM-LEAD-2' })).toBe(true)
+  })
+
+  it('fills the form from the row, sends it with the row, then opens the lead', async () => {
+    const page = listPage()
+    submitForm({ first_name: 'Sanjay' })
+    await runPageAction(
+      mergeAction([layer(listFile.rowActions.create_lead, page)]),
+      { target: target(ROW) },
+    )
+    const [{ form, values }] = openActionForm.mock.calls[0]
+    expect(form).toEqual({ doctype: 'CRM Lead', layout: 'Quick Entry' })
+    expect(values).toEqual({
+      mobile_no: '+917',
+      lead_owner: 'ann@example.com',
+      status: 'New',
+    })
+    expect(page.call).toHaveBeenCalledWith(
+      'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log',
+      { call_log: 'CALL-7', lead_details: { ...values, first_name: 'Sanjay' } },
+    )
+    // the list reloads its rows; no record summary is open to reload
+    expect(page.reload).toHaveBeenCalled()
+    expect(body.reload).not.toHaveBeenCalled()
+    expect(page.open).toHaveBeenCalledWith('CRM Lead', 'CRM-LEAD-1')
+  })
+
+  it("runs a List site script's hooks with the row, after CRM's", async () => {
+    const page = listPage()
+    const order = []
+    const site = layer(
+      {
+        defaults: (_, row) => ({ first_name: `Caller ${row.from}` }),
+        beforeRun: (_, row, values) =>
+          order.push(`before ${row.name} ${values.first_name}`),
+        afterRun: (_, row, lead) => order.push(`after ${row.name} ${lead}`),
+      },
+      page,
+    )
+    submitForm()
+    await runPageAction(
+      mergeAction([layer(listFile.rowActions.create_lead, page), site]),
+      { target: target(ROW) },
+    )
+    expect(openActionForm.mock.calls[0][0].values).toMatchObject({
+      mobile_no: '+917',
+      first_name: 'Caller +917',
+    })
+    expect(order).toEqual([
+      'before CALL-7 Caller +917',
+      'after CALL-7 CRM-LEAD-1',
+    ])
+  })
+
+  it("runs an old-format onCreateLead with the row's call", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    class CRMCallLogRow {
+      onCreateLead(log, details) {
+        details.last_name = `from ${log.name}`
+      }
+    }
+    record.controllers = [new CRMCallLogRow()]
+    const page = listPage()
+    submitForm({ first_name: 'S' })
+    await runPageAction(
+      mergeAction([layer(listFile.rowActions.create_lead, page)]),
+      { target: target(ROW) },
+    )
+    expect(page.call.mock.calls[0][1].lead_details.last_name).toBe(
+      'from CALL-7',
+    )
+    warn.mockRestore()
+  })
+
+  it('calls back from the row', () => {
+    listFile.rowActions.call_back.run(listPage(), ROW)
+    expect(commands.makeCall).toHaveBeenCalledWith('+917', null)
+  })
+})
+
 describe("an old-format script's onCreateLead", () => {
   it('still runs, may change the values, and warns once', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -408,6 +520,34 @@ describe('the checker on a site script for the call log', async () => {
         order: { header: ['add_follow_up'] },
       }),
     ).toEqual([])
+  })
+
+  it('sets no patch limits on a List row action, as the schema has none', () => {
+    const list = new PageSchema(schemaJson, { view: 'List' })
+    const problems = []
+    validateDefinition(
+      {
+        rowActions: {
+          create_lead: {
+            label: 'Make lead',
+            defaults: () => ({}),
+            beforeRun: () => {},
+            afterRun: () => {},
+            run: 'x.y',
+          },
+        },
+      },
+      list,
+      {
+        report: (p) => problems.push(p),
+        doctype: 'CRM Call Log',
+        knownNames: {
+          fields: ['type', 'from'],
+          added: { rowActions: ['call_back', 'call_again', 'create_lead'] },
+        },
+      },
+    )
+    expect(problems).toEqual([])
   })
 
   it('refuses run, args and form on Create Lead', () => {

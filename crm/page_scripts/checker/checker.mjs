@@ -6335,9 +6335,11 @@ function getAppActions(source) {
 	const value = buildModuleExport(source) || {};
 	const header = isPlainObject(value.header) ? value.header : {};
 	const actions = Object.fromEntries(Object.entries(header).map(([name, item]) => [name, describeAction(item)]));
+	const rowActions = isPlainObject(value.rowActions) ? Object.fromEntries(Object.entries(value.rowActions).map(([name, item]) => [name, describeAction(item)])) : {};
 	const create = value.create && describeAction(value.create);
 	return {
 		header: actions,
+		rowActions,
 		...create ? { create } : {}
 	};
 }
@@ -6355,7 +6357,8 @@ var APP_ITEM_KEYS = [
 	"tabs",
 	"panelSections",
 	"quickActions",
-	"header"
+	"header",
+	"rowActions"
 ];
 function getAppItemNames(source) {
 	const value = buildModuleExport(source);

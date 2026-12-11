@@ -11,11 +11,51 @@ import {
   addTask,
   callBack,
   downloadRecording,
+  isRowAction,
   runOnCreateLead,
 } from './callCommands'
 import { getSummaryShape } from './callColumns'
 
 const CALL_LOG = 'CRM Call Log'
+
+// Create Lead from a call, on the record's header and a list row (list.js):
+// one declaration, so both open the same form. A hook gets (page, values) on
+// the record and (page, row, values) on a row; the call is the row or page.doc.
+const CREATE_LEAD = {
+  label: () => __('Create Lead'),
+  icon: 'lucide-user-plus',
+  hidden: (page, ...args) => {
+    // the lead statuses load with the action, for the form's first status
+    statusesStore()
+    return args.length
+      ? !isRowAction(args[0], 'create_lead')
+      : !isShown(page, 'create_lead')
+  },
+  // its heading is the label: a form's title is read once, before translations load
+  form: { doctype: 'CRM Lead', layout: 'Quick Entry' },
+  // the first lead status, as Create Lead's own dialog sets
+  defaults: (page, ...args) => ({
+    mobile_no: getOtherNumber(getCall(page, args)),
+    lead_owner: page.user.name,
+    status: statusesStore().leadStatuses.data?.[0]?.name,
+  }),
+  // an old-format script's onCreateLead(log, details, close) still runs
+  beforeRun: (page, ...args) =>
+    runOnCreateLead(getLog(page, args), args.at(-1)),
+  // a literal, so the checker and the script context read the method
+  run: 'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log',
+  args: (page, ...args) => ({
+    call_log: getCall(page, args).name,
+    lead_details: args.at(-1),
+  }),
+  // a list reloads itself after the run; a record's summary shows the new link
+  afterRun: (page, ...args) => {
+    if (args.length === 1) reloadRecordBody(CALL_LOG, page.doc.name)
+    page.open('CRM Lead', args.at(-1))
+  },
+}
+
+export { CREATE_LEAD }
 
 // A call log opens on its summary: who spoke, the recording and what the call
 // led to. Its header holds the call's actions, named so a site script may
@@ -37,35 +77,7 @@ export default {
       hidden: (page) => !isShown(page, 'call_again'),
       run: (page) => callBack(page.doc),
     },
-    create_lead: {
-      label: () => __('Create Lead'),
-      icon: 'lucide-user-plus',
-      hidden: (page) => {
-        // the lead statuses load with the button, for the form's first status
-        statusesStore()
-        return !isShown(page, 'create_lead')
-      },
-      // its heading is the label: a form's title is read once, before translations load
-      form: { doctype: 'CRM Lead', layout: 'Quick Entry' },
-      // the first lead status, as Create Lead's own dialog sets
-      defaults: (page) => ({
-        mobile_no: getOtherNumber(page.doc),
-        lead_owner: page.user.name,
-        status: statusesStore().leadStatuses.data?.[0]?.name,
-      }),
-      // an old-format script's onCreateLead(log, details, close) still runs
-      beforeRun: (page, values) => runOnCreateLead(getLog(page), values),
-      // a literal, so the checker and the script context read the method
-      run: 'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log',
-      args: (page, values) => ({
-        call_log: page.doc.name,
-        lead_details: values,
-      }),
-      afterRun: (page, lead) => {
-        reloadRecordBody(CALL_LOG, page.doc.name)
-        page.open('CRM Lead', lead)
-      },
-    },
+    create_lead: CREATE_LEAD,
     add_note: {
       label: () => __('Add Note'),
       icon: 'lucide-notebook-pen',
@@ -128,8 +140,15 @@ function isShown(page, name) {
   return [primary, ...buttons, ...menu].some((action) => action?.name === name)
 }
 
-// get_call_log's answer with the record: the other party, its lead or deal, the recording
-function getLog(page) {
+// a hook's call: a row action's row, else the record
+function getCall(page, args) {
+  return args.length > 1 ? args[0] : page.doc
+}
+
+// get_call_log's answer with the record: the other party, its lead or deal,
+// the recording; a row is the list's call as it is
+function getLog(page, args = []) {
+  if (args.length > 1) return args[0]
   return { ...getRecordBodyData(CALL_LOG, page.doc.name), ...page.doc }
 }
 

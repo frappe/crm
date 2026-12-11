@@ -69,7 +69,8 @@ export function toCardsStores(description, { report }) {
 
 function toRowAction(item, context) {
   const path = `rowActions.${item.name}`
-  return {
+  // a patch of an earlier script's action (CRM's list.js) keeps what it leaves out
+  return withoutEmpty({
     name: item.name,
     label: item.label,
     icon: item.icon,
@@ -78,7 +79,7 @@ function toRowAction(item, context) {
       args: [row],
       callArgs: { name: row?.name },
     })),
-  }
+  })
 }
 
 // a row's `hidden(page, row)` as the list's `condition(row)`; a throw hides the action

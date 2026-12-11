@@ -142,20 +142,25 @@ async function setupViewScripts(doctype, view, context, scripts) {
   const schema = getPageSchema(doctype, view)
   const host = createListHost(doctype, context, reporterFor(doctype))
   host.commands = await getCommands()
+  // a row action CRM's list.js adds, a later script patches as its own
+  const appRowActions = []
   return scripts.flatMap((script) => {
     const definition = getDefinition(script)
     if (!definition) return []
-    return setupPageScript({
+    const controllers = setupPageScript({
       doctype,
       view,
       schema,
       host,
       context,
-      knownNames: {},
+      knownNames: { added: { rowActions: [...appRowActions] } },
       childClasses: {},
       script,
       definition,
     })
+    if (script.definition !== undefined && isPlainObject(definition.rowActions))
+      appRowActions.push(...Object.keys(definition.rowActions))
+    return controllers
   })
 }
 

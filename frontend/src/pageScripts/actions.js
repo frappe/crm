@@ -35,14 +35,15 @@ export function hasRun(layers) {
 /**
  * The form's starting values: `values` (where the action was opened, such as
  * a kanban column's `{ status }`), then what each layer's `defaults` adds.
- * A default whose field the layout lacks is still sent.
+ * A default whose field the layout lacks is still sent. `args` go to each
+ * hook between `page` and the values, as to `run`: a row action's row.
  */
-export function getDefaults(action, values = {}) {
+export function getDefaults(action, values = {}, args = []) {
   let defaults = { ...values }
   for (const hook of action.hooks.defaults) {
     let added
     try {
-      added = hook.fn(hook.page, { ...defaults })
+      added = hook.fn(hook.page, ...args, { ...defaults })
     } catch (error) {
       reportHook(hook, 'defaults', error)
       continue
@@ -63,7 +64,11 @@ export function getDefaults(action, values = {}) {
 export async function submitAction(action, values, { fields, target = {} }) {
   for (const hook of action.hooks.beforeRun) {
     try {
-      await hook.fn(withFields(hook.page, fields), values)
+      await hook.fn(
+        withFields(hook.page, fields),
+        ...(target.args || []),
+        values,
+      )
     } catch (error) {
       if (isBugError(error)) {
         reportHook(hook, 'beforeRun', error)
@@ -94,13 +99,13 @@ function runAction(action, values, { args = [], callArgs = {} }) {
   return page.call(run, params)
 }
 
-/** Run every layer's `afterRun` with what `run` returned; a throw is reported. */
-export async function runAfterRun(action, result) {
+/** Run every layer's `afterRun` with `args` (a row action's row) and what `run` returned; a throw is reported. */
+export async function runAfterRun(action, result, args = []) {
   for (const hook of action.hooks.afterRun) {
     await runHandler(
       hook.fn,
       `${hook.path}.afterRun`,
-      [hook.page, result],
+      [hook.page, ...args, result],
       hook.report,
     )
   }

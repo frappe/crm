@@ -969,6 +969,20 @@ class TestListPage(IntegrationTestCase):
 			[("not_patchable", "header.create_lead.form"), ("not_patchable", "header.create_lead.run")],
 		)
 
+	def test_a_list_script_hooks_the_call_logs_row_create_lead(self):
+		script = """export default {
+  rowActions: {
+    call_again: { hidden: true },
+    create_lead: {
+      defaults: (page, row) => ({ source: 'Phone Call' }),
+      beforeRun(page, row, values) { if (!values.first_name) throw new Error('Pick one') },
+      afterRun(page, row, lead) {},
+    },
+  },
+}"""
+		# CRM's list.js row actions are known names; a row action has no patch limits in the schema
+		self.assertEqual(check(script, "CRM Call Log", "List").problems, [])
+
 	def test_tabs_and_panel_sections_of_a_dialog_record_get_a_full_page_note(self):
 		script = """export default {
   tabs: { details: { hidden: true } },

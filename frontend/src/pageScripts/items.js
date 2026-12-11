@@ -251,7 +251,7 @@ export async function runPageAction(
     }))
   )
     return
-  let defaults = getDefaults(action, values)
+  let defaults = getDefaults(action, values, target.args)
   let result
   if (action.form) {
     const done = await openActionForm({
@@ -284,7 +284,7 @@ export async function runPageAction(
     }
   }
   if (typeof action.run === 'string' && reload) await page.reload()
-  await runAfterRun(action, result)
+  await runAfterRun(action, result, target.args)
 }
 
 // a beforeRun's stop shows its message; a failed path shows and is reported;

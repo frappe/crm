@@ -80,7 +80,7 @@ class ScriptCheck:
 		fields = ListFields(self.schema)
 		return {
 			**request,
-			"knownNames": {"fields": fields.names},
+			"knownNames": {"fields": fields.names, "added": names.app_items},
 			"rowFields": fields.default_names,
 			"selectOptions": fields.select_options,
 			"fetchSources": self.get_fetch_sources(),

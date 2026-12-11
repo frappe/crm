@@ -11,6 +11,8 @@ from crm.page_scripts.checker import CheckerUnavailable, run_checker
 from crm.page_scripts.schema import PageSchema
 
 PAGE_LAYOUTS = ("Data Fields", "Side Panel", "Quick Entry")
+# the page file whose items a site script may patch, by view
+PAGE_FILES = {"Form": "record.js", "List": "list.js"}
 
 
 class SiteNames:
@@ -85,18 +87,25 @@ class SiteNames:
 
 	@cached_property
 	def app_items(self) -> dict[str, list[str]]:
-		"""The tabs, panel sections, quick actions and header actions the apps' record.js add, by name: a site script may hide or order them."""
-		if self.schema.view != "Form":
+		"""The items the apps' page files add, by name: a site script may hide, order or patch them.
+
+		On a record: the tabs, panel sections, quick actions and header actions of record.js. On a list:
+		the row actions of list.js, as the runtime knows them (pageScripts/index.js).
+		"""
+		file = PAGE_FILES.get(self.schema.view)
+		if not file:
 			return {}
 		items = {}
-		for path in get_record_file_paths(self.schema.doctype):
+		for path in get_record_file_paths(self.schema.doctype, file):
 			for key, names in read_app_items(path).items():
 				items[key] = list(dict.fromkeys(items.get(key, []) + names))
+		if self.schema.view == "List":
+			return {"rowActions": items["rowActions"]} if items.get("rowActions") else {}
 		return items
 
 	@cached_property
 	def app_actions(self) -> dict:
-		"""Each action CRM's own record.js (header) or list.js (create) gives: its form and what it calls."""
+		"""Each action CRM's own record.js (header) or list.js (create, rowActions) gives: its form and what it calls."""
 		path = get_page_file_path(
 			self.schema.doctype, "record.js" if self.schema.view == "Form" else "list.js"
 		)
@@ -129,12 +138,12 @@ def is_named_by(name: str, label: str) -> bool:
 	return re.sub(r"[^a-z0-9]", "", name.lower()) == re.sub(r"[^a-z0-9]", "", label.lower())
 
 
-def get_record_file_paths(doctype: str) -> list[str]:
-	"""The installed apps' record.js for `doctype`, in layer order, as the frontend finds them (data/script.js)."""
+def get_record_file_paths(doctype: str, file: str = "record.js") -> list[str]:
+	"""The installed apps' record.js (or another page `file`) for `doctype`, in layer order, as the frontend finds them (data/script.js)."""
 	folder = get_doctype_folder(doctype)
 	if not folder:
 		return []
-	paths = [get_path(app, "doctypes", folder, "record.js") for app in PageApps().get_layer_apps(doctype)]
+	paths = [get_path(app, "doctypes", folder, file) for app in PageApps().get_layer_apps(doctype)]
 	return [path for path in paths if os.path.exists(path)]
 
 

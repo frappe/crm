@@ -385,10 +385,10 @@
 				"input": { "type": "array" },
 				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "row", "values"], "note": "a path is called with {doctype, name}" },
 				"form": { "type": "object", "function": false },
-				"defaults": { "type": "function", "handler": true, "args": ["page", "values"] },
-				"beforeRun": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"defaults": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
+				"beforeRun": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
 				"args": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
-				"afterRun": { "type": "function", "handler": true, "args": ["page", "result"] }
+				"afterRun": { "type": "function", "handler": true, "args": ["page", "row", "result"] }
 			},
 			"addsWith": [["label", "run"]]
 		},

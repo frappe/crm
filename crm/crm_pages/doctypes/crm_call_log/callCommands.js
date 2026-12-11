@@ -1,33 +1,26 @@
 import { openFollowUpForm } from '@/composables/followUp'
 import { useCrmOnboarding } from '@/composables/onboarding'
-import { defaultCallingMedium, useTelephony } from '@/composables/telephony'
+import {
+  callEnabled,
+  defaultCallingMedium,
+  useTelephony,
+} from '@/composables/telephony'
 import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
 import { formatPhone } from '@/utils/callLog'
 import { createInDialog } from '@/utils/recordDialog'
 import { useTelemetry } from '@framework/ui/telemetry'
-import { call, toast } from 'frappe-ui'
-import { getCallMedium, getOtherNumber } from './callActions'
+import { call } from 'frappe-ui'
+import { getCallMedium, getCallRowActions, getOtherNumber } from './callActions'
 
-export const CREATE_LEAD =
-  'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log'
-
-/**
- * The call actions of callActions.js by name, for a list row's right-click:
- * `log` is the row, `open(doctype, name)` shows a record; `reload` runs once
- * a note, task or lead is linked to it. The record's header has the same
- * actions as named items (record.js).
- */
-export function getCallCommands({ log, open, reload = () => {} }) {
-  return {
-    call_back: () => callBack(log),
-    call_again: () => callBack(log),
-    create_lead: () => createLead(log, open, reload),
-    add_note: () => addNote(log, reload),
-    add_task: () => addTask(log, reload),
-    add_follow_up: () => addFollowUp(log, reload),
-    download_recording: () => downloadRecording(log),
-  }
+/** Whether a list row's right-click offers action `name` (callActions.getCallRowActions). */
+export function isRowAction(row, name) {
+  return getCallRowActions({
+    call: { type: row.type, status: row.status },
+    isLinked: Boolean(row._reference),
+    canCall: callEnabled.value,
+    canWrite: true,
+  }).some((action) => action.name === name)
 }
 
 /** Call the other party, through the call's own medium while it is set up (callActions.getCallMedium). */
@@ -39,27 +32,6 @@ export function callBack(log) {
     defaultCallingMedium.value,
   )
   globalStore().makeCall(getOtherNumber(log), medium)
-}
-
-/**
- * Create a lead from the call with no form, link it, then open the lead (a
- * list row's Create Lead). An old-format script's `onCreateLead` runs first.
- */
-export async function createLead(log, open, reload = () => {}) {
-  const details = {}
-  await runOnCreateLead(log, details)
-  try {
-    const lead = await call(CREATE_LEAD, {
-      call_log: log.name,
-      lead_details: details,
-    })
-    reload()
-    open('CRM Lead', lead)
-  } catch (error) {
-    toast.error(
-      __('Error creating lead: {0}', [error.messages?.[0] || error.message]),
-    )
-  }
 }
 
 /**
