@@ -2,7 +2,7 @@
 // dialog over the page it was opened on. Over its own list its address is its
 // own, such as /tasks/<name>. Over any other page that page keeps its URL and
 // the dialog lives in its hash, "#tasks/<name>", so a reload reopens both.
-import { useDoctypeModal } from '@/composables/doctypeModal'
+import { toast } from 'frappe-ui'
 import pageRoutes from '../../../crm/api/page_routes.json'
 import {
   BUILT_IN_PAGES,
@@ -159,16 +159,36 @@ export function openFullPage(router, doctype, name, event) {
 }
 
 /**
- * Create a `doctype` record in its dialog over the page, with `defaults`
- * filled. The page stays; the dialog's toast opens the new record.
- * `afterInsert(doc)` runs once it is saved.
+ * Create a `doctype` record in its create form over the page, with
+ * `defaults` filled. The page stays; for a dialog record a toast opens the
+ * new record. `afterInsert(doc)` runs once it is saved.
  */
-export function createInDialog(doctype, defaults = {}, afterInsert = null) {
-  useDoctypeModal().showModal({
-    doctype,
-    title: getDoctypeNoun(doctype),
-    defaults,
-    callbacks: afterInsert ? { afterInsert } : {},
+export async function createInDialog(
+  doctype,
+  defaults = {},
+  afterInsert = null,
+) {
+  // loaded on use: the page script engine imports the router, which imports this
+  const { createRecord } = await import('@/utils/createRecord')
+  return createRecord(doctype, defaults, (created) => {
+    showCreated(doctype, created)
+    afterInsert?.(created)
+  })
+}
+
+// a record that opens in a dialog is created from where the user is: the page
+// under it reloads, and Open shows it
+function showCreated(doctype, created) {
+  if (!isDialogRecord(doctype) || !created?.name) return
+  announceRecordDialogWrite(doctype)
+  toast.success(__('{0} created', [getDoctypeNoun(doctype)]), {
+    action: {
+      label: __('Open'),
+      onClick: async () => {
+        const { default: router } = await import('@/router')
+        router.push(getDoctypeRoute(doctype, created.name))
+      },
+    },
   })
 }
 

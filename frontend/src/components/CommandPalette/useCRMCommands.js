@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry'
 import router from '@/router'
 import { openSettings } from '@/composables/settings'
-import { useDoctypeModal } from '@/composables/doctypeModal'
+import { createInDialog } from '@/utils/recordDialog'
 import { isWhatsAppInstalled } from '@/composables/whatsapp'
 import {
   commandPaletteOpen,
@@ -93,13 +93,11 @@ const SETTINGS_SECTIONS = [
 
 export function useCRMCommands() {
   const { capture } = useTelemetry()
-  const { showModal } = useDoctypeModal()
   const { user } = sessionStore()
   const { isManager } = usersStore()
   const state = createSearchState()
   const context = {
     capture,
-    showModal,
     user,
     isManager,
     views: viewsStore(),
@@ -126,8 +124,7 @@ function createSearchState() {
 }
 
 function buildCommands(context) {
-  const { capture, showModal, isManager, whatsappInstalled, state, views } =
-    context
+  const { capture, isManager, whatsappInstalled, state, views } = context
   const tracked = trackWith(capture)
   return ordered([
     ...(commandPaletteQuery.value.trim()
@@ -135,7 +132,7 @@ function buildCommands(context) {
       : upcomingCommands(state.upcoming.value, tracked)),
     ...contextualCommands(tracked),
     ...navigationCommands(tracked, views, state.doctypes.value),
-    ...createCommands(tracked, showModal),
+    ...createCommands(tracked),
     ...settingsCommands(tracked, isManager, whatsappInstalled.value),
     ...(state.error.value ? [searchErrorCommand()] : []),
     ...state.recent.value.map((item) => recordCommand(item, 'Recent', tracked)),
@@ -338,7 +335,7 @@ function navigationCommands(tracked, views, doctypes) {
   )
 }
 
-function createCommands(tracked, showModal) {
+function createCommands(tracked) {
   const custom = [
     createRouteCommand('lead', 'Lead', 'CRM Lead'),
     createRouteCommand('deal', 'Deal', 'CRM Deal'),
@@ -354,7 +351,7 @@ function createCommands(tracked, showModal) {
     group: 'Create',
     icon: 'plus',
     keywords: `new add ${id}`,
-    perform: () => showModal({ doctype, title }),
+    perform: () => createInDialog(doctype),
   }))
   return [...custom, ...generic].map((item) => tracked(item, 'create'))
 }

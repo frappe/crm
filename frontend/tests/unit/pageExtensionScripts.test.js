@@ -46,6 +46,11 @@ vi.mock('@/router', () => ({
 vi.mock('@/utils/renderFieldLayoutDialog', () => ({
   renderFieldLayoutDialog: vi.fn(),
 }))
+// the default create's form: submit as the dialog does, with the values shown
+const openActionForm = vi.fn(async ({ values, submit }) => ({
+  result: await submit(values, {}),
+}))
+vi.mock('@/utils/actionForm', () => ({ openActionForm }))
 
 const { getScript, getFileScriptLoader, getHelperNames } = await import(
   '@/data/script'
@@ -352,18 +357,24 @@ describe('a list create', () => {
 
   it('opens Quick Entry when the scripts set no create', async () => {
     const onCreated = vi.fn()
+    const { call } = await import('frappe-ui')
+    call.mockResolvedValueOnce({ name: 'PB-1' })
     const { create } = useListCreate(
       DOCTYPE,
       reactive({ create: null }),
       onCreated,
     )
     await create({ status: 'Lost' })
-    expect(createDocument).toHaveBeenCalledWith(
-      DOCTYPE,
-      { status: 'Lost' },
-      null,
-      onCreated,
+    expect(openActionForm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        form: { doctype: DOCTYPE, layout: 'Quick Entry' },
+        values: { status: 'Lost' },
+      }),
     )
+    expect(call).toHaveBeenCalledWith('frappe.client.insert', {
+      doc: { doctype: DOCTYPE, status: 'Lost' },
+    })
+    expect(onCreated).toHaveBeenCalledWith({ name: 'PB-1' })
   })
 })
 
@@ -394,10 +405,14 @@ describe("a linkedList tab's create", () => {
     // rows stay loaded per doctype, so one with none of its own
     const { create } = useLinkedListCreate('Plain Brief', list)
     listResources.List.onSuccess([])
+    const { call } = await import('frappe-ui')
+    call.mockResolvedValueOnce({ name: 'PB-2' })
     await create()
-    const [doctype, values, , onCreated] = createDocument.mock.calls[0]
-    expect([doctype, values]).toEqual(['Plain Brief', { organization: 'Acme' }])
-    onCreated({ name: 'PB-2' })
+    const [{ form, values }] = openActionForm.mock.calls.at(-1)
+    expect([form.doctype, values]).toEqual([
+      'Plain Brief',
+      { organization: 'Acme' },
+    ])
     expect(list.resource.reload).toHaveBeenCalledOnce()
   })
 

@@ -829,6 +829,22 @@ class TestListPage(IntegrationTestCase):
 			[("unknown_item", "cardActions"), ("unknown_key", "rowActions")],
 		)
 
+	def test_a_site_script_patches_the_create_action_and_does_not_replace_it(self):
+		hooks = "export default { create: { defaults: () => ({ territory: 'India' }), beforeRun() {}, afterRun() {} } }"
+		result = check(hooks, "CRM Organization", "List")
+		self.assertEqual(result.problems, [])
+		self.assertEqual(result.summary, "Changes New: defaults, beforeRun, afterRun.")
+		replace = "export default { create: { run: 'frappe.client.insert', form: { doctype: 'CRM Organization' } } }"
+		result = check(replace, "CRM Organization", "List")
+		self.assertEqual(
+			[(p["code"], p["path"], p["level"]) for p in result.problems],
+			[("not_patchable", "create.run", "error"), ("not_patchable", "create.form", "error")],
+		)
+		function = (
+			"export default { create: async (page, values) => page.create('CRM Organization', values) }"
+		)
+		self.assertEqual(check(function, "CRM Organization", "List").problems, [])
+
 	def test_a_component_is_refused_in_a_site_script(self):
 		script = """export default {
   columns: { website: { component: WebsiteCell } },
@@ -890,6 +906,46 @@ class TestListPage(IntegrationTestCase):
   activityTabs: ['calls'],
 }"""
 		self.assertEqual(check(fixed).problems, [])
+
+	def test_a_site_script_patches_crm_s_header_action_and_does_not_replace_it(self):
+		hooks = """export default {
+  header: { create_quotation: { label: 'Quote', defaults: () => ({}), beforeRun() {}, afterRun() {} } },
+}"""
+		self.assertEqual(check(hooks).problems, [])
+		replace = """export default {
+  header: { create_quotation: { run: 'frappe.client.insert', args: (page) => ({}), form: { doctype: 'CRM Deal' } } },
+}"""
+		result = check(replace)
+		self.assertEqual(
+			[(p["code"], p["path"], p["level"]) for p in result.problems],
+			[
+				("not_patchable", "header.create_quotation.run", "error"),
+				("not_patchable", "header.create_quotation.args", "error"),
+				("not_patchable", "header.create_quotation.form", "error"),
+			],
+		)
+		self.assertIn(
+			"defaults, beforeRun, afterRun", problem_at(result, "header.create_quotation.run")["message"]
+		)
+
+	def test_a_site_script_adds_an_action_with_a_form(self):
+		script = """export default {
+  header: { make_quote: {
+    label: 'Make quote',
+    form: { doctype: 'CRM Deal', layout: 'Quick Entry', title: 'Quote', submitLabel: 'Make', existing: { organization: 'Organization' } },
+    defaults: (page, values) => ({ status: 'Qualification' }),
+    beforeRun(page, values) { if (!values.deal_owner) throw page.fields.setError('deal_owner', 'Pick one') },
+    args: (page, values) => ({ doc: { doctype: 'CRM Deal', ...values } }),
+    run: 'frappe.client.insert',
+    afterRun(page, result) { page.open(result.name) },
+  } },
+}"""
+		# setError names a field of the form (CRM Deal), not of the page (CRM Organization)
+		self.assertEqual(check(script, "CRM Organization").problems, [])
+		on_page = "export default { beforeSave(page) { throw page.fields.setError('deal_owner', 'x') } }"
+		self.assertEqual(
+			codes(check(on_page, "CRM Organization")), [("unknown_field", "page.doc.deal_owner")]
+		)
 
 	def test_tabs_and_panel_sections_of_a_dialog_record_get_a_full_page_note(self):
 		script = """export default {

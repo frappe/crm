@@ -5,8 +5,6 @@
     :doctypeTitle="doctypeModal.title.value"
     :doctype="doctypeModal.doctype.value"
     :docname="doctypeModal.name.value"
-    :defaults="doctypeModal.defaults.value"
-    @afterInsert="(d) => doctypeModal.triggerCallback('afterInsert', d)"
     @afterUpdate="(d) => doctypeModal.triggerCallback('afterUpdate', d)"
   />
 </template>

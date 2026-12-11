@@ -5,10 +5,12 @@ PAGE_PROPERTY = "A property is a value or a function of page: hidden: (page) => 
 HANDLERS = "Behaviour goes in handlers. A condition goes on the item, not in a handler."
 TABLE_ROWS = "A value derived from table rows (a total) is kept in the table's onRowAdd and onRowRemove as well as in a column's onChange."
 RUN_PATH = (
-	"run is a method path (called with {doctype, name} plus the input values, then reload) or a function."
+	"run is a method path (called with args(page, values), else {doctype, name} plus the input or form values, "
+	"then reload) or a function."
 )
 SERVER_METHOD = "page.call and run take a whitelisted method path or the name of an enabled API Server Script (apiServerScripts)."
 APP_COMMANDS = "page.<app>.<name>({args}) is an installed app's frontend command, not a backend API."
+UI_ONLY = "defaults, beforeRun, afterRun run in the browser only; a rule for every caller goes in a DocType Event Server Script."
 CHANGE_SCRIPT = "Change script.script when the page has one, else write a new one. Leave standard and class scripts alone."
 SAVE_ONCE = "Call crm.api.scripts.save_script {doctype, view, script} once: it checks first and saves nothing when a problem has level error. Fix the problems and call it again."
 ROW_PROPERTY = (
@@ -17,7 +19,7 @@ ROW_PROPERTY = (
 )
 LIST_RUN_PATH = (
 	"run is a method path (header: {doctype}; rowActions: {doctype, name}; bulkActions: {doctype, names}; "
-	"plus the input values, then the list reloads) or a function."
+	"plus the input or form values, or args(page, values), then the list reloads) or a function."
 )
 CARD_PROPERTY = (
 	"A column's functions get (value, row); row has the loaded fields and the List page script's fetch."
@@ -47,6 +49,7 @@ SCRIPT_RULES = [
 	RUN_PATH,
 	SERVER_METHOD,
 	APP_COMMANDS,
+	UI_ONLY,
 	CHANGE_SCRIPT,
 	SAVE_ONCE,
 ]
@@ -61,6 +64,7 @@ VIEW_RULES = {
 		LIST_RUN_PATH,
 		SERVER_METHOD,
 		APP_COMMANDS,
+		UI_ONLY,
 		CHANGE_SCRIPT,
 		SAVE_ONCE,
 	],

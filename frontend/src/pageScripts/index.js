@@ -72,9 +72,14 @@ export async function setupPageScripts(doctype, view, context, scripts) {
   )
   host.commands = await getCommands()
   const controllers = []
-  // a tab an earlier script adds, as record.js's Events, a later one may patch
+  // a tab an earlier script adds, as record.js's Events, a later one may patch;
+  // a header action an earlier CRM file adds is CRM's, which a site script
+  // patches only as the schema says, and one a site script adds is its own
   const addedTabs = []
+  const appHeader = []
+  const addedHeader = []
   for (const { script, definition } of loaded) {
+    const added = { ...knownNames.added, header: [...appHeader] }
     controllers.push(
       ...setupPageScript({
         doctype,
@@ -82,8 +87,8 @@ export async function setupPageScripts(doctype, view, context, scripts) {
         schema,
         host,
         context,
-        knownNames,
-        addedNames: { tabs: [...addedTabs] },
+        knownNames: { ...knownNames, added },
+        addedNames: { tabs: [...addedTabs], header: [...addedHeader] },
         childClasses: fields?.childClasses || {},
         script,
         definition,
@@ -91,8 +96,25 @@ export async function setupPageScripts(doctype, view, context, scripts) {
     )
     if (isPlainObject(definition.tabs))
       addedTabs.push(...Object.keys(definition.tabs))
+    if (isPlainObject(definition.header)) {
+      const isAppFile =
+        script.definition !== undefined && script.name !== USER_LAYOUT
+      ;(isAppFile ? appHeader : addedHeader).push(
+        ...Object.keys(definition.header),
+      )
+    }
   }
   return controllers
+}
+
+/**
+ * The `page` of `doctype`'s list for an action no script gives, as the
+ * default create; `context` is the list's script context, else none.
+ */
+export function getListPage(doctype, context = {}) {
+  const report = reporterFor(doctype)
+  const host = createListHost(doctype, context, report)
+  return createPage(host, getPageSchema(doctype, 'List'), report)
 }
 
 const VIEW_STORES = {

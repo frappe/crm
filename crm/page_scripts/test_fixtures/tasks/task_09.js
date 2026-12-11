@@ -5,7 +5,6 @@ export default {
       label: 'Create quotation',
       description: 'Shown only to users who may create quotations',
       hidden: (page) => !page.state.canQuote,
-      run: (page) => page.toast.info('A quotation would be created here'),
     },
   },
   async onOpen(page) {

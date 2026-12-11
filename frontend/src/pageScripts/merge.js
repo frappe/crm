@@ -1,5 +1,5 @@
 import { effectScope, shallowReactive, toRaw, watchEffect } from 'vue'
-import { ownItems } from './items'
+import { joinClicks, ownItems } from './items'
 
 // per view: item lists merged by name, name lists, single values, field overrides
 const VIEW_STORES = {
@@ -86,6 +86,7 @@ class StoreMerger {
     this.lastNames = {}
     this.lastFields = {}
     this.lastValues = {}
+    this.lastInputs = {}
     effectScope(true).run(() => watchEffect(() => this.merge()))
   }
 
@@ -150,9 +151,21 @@ class StoreMerger {
     if (store in this.lastValues && current !== this.lastValues[store]) return
     const defined = stores.map((s) => s[store]).filter((v) => v !== undefined)
     if (!defined.length) return
-    this.lastValues[store] = toRaw(defined.at(-1))
+    this.lastValues[store] = this.getValue(store, defined)
     if (current !== this.lastValues[store])
       this.context[store] = this.lastValues[store]
+  }
+
+  // the last layer's value; `create` joins its action layers (mergeCreate),
+  // and stays the same object while its layers do
+  getValue(store, defined) {
+    const raw = defined.map((value) => toRaw(value))
+    if (store !== 'create') return raw.at(-1)
+    const last = this.lastInputs[store]
+    if (last && isSameList(last.inputs, raw)) return last.value
+    const value = mergeCreate(raw)
+    this.lastInputs[store] = { inputs: raw, value }
+    return value
   }
 
   // each property a page script set is its own; other scripts' properties stay
@@ -176,17 +189,47 @@ class StoreMerger {
   }
 }
 
-// a later page script's item of the same name patches an earlier one's
+// a later page script's item of the same name patches an earlier one's; an
+// action's click keeps both layers, so each one's hooks run
 function mergeByName(items, store) {
   const byName = new Map()
   for (const item of items) {
     const name = keyOf(item, store)
-    byName.set(
-      name,
-      byName.has(name) ? ownCopy({ ...byName.get(name), ...item }) : item,
-    )
+    const earlier = byName.get(name)
+    if (!earlier) {
+      byName.set(name, item)
+      continue
+    }
+    const merged = { ...earlier, ...item }
+    if (earlier.onClick || item.onClick)
+      merged.onClick = joinClicks(earlier.onClick, item.onClick)
+    byName.set(name, ownCopy(merged))
   }
   return [...byName.values()]
+}
+
+/**
+ * List `create` from every layer's: an action's layers join, so each one's
+ * hooks run; a function or `{ component }` replaces what came before, and a
+ * later layer's hooks run on a component's dialog values (`defaults`) only.
+ * Hooks after a function do nothing: it replaces the whole action.
+ */
+export function mergeCreate(values) {
+  let merged
+  for (const value of values) {
+    const layers = value?.actionLayers
+    if (!layers || !merged || hasOwnRun(layers)) merged = value
+    else if (typeof merged === 'object')
+      merged = {
+        ...merged,
+        actionLayers: [...(merged.actionLayers || []), ...layers],
+      }
+  }
+  return merged
+}
+
+function hasOwnRun(layers) {
+  return layers.some(({ item }) => item.run !== undefined || item.form)
 }
 
 function moveToFront(items, order, store) {

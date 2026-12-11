@@ -1,4 +1,5 @@
-<!-- A record's Quick Entry form in a dialog (a bottom sheet on a phone): Create, or Edit.
+<!-- A record's Quick Entry form in a dialog (a bottom sheet on a phone), to Edit; a new
+     record is created in its create form (utils/createRecord).
      `routed`: the record's own address holds it open (utils/recordDialog). Its record
      script's header buttons sit in the footer, its menus, quick actions and Delete in ⋯
      (utils/recordDialogActions). A script `body` draws in place of the form until Edit,
@@ -10,8 +11,8 @@
     :title="heading"
     :subtitle="subtitle"
     :closeOnBack="!routed"
-    :submitLabel="editMode ? __('Update') : __('Create')"
-    :loading="editMode ? document.save.loading : _create.loading"
+    :submitLabel="__('Update')"
+    :loading="document.save.loading"
     :disabled="isPending"
     :cancel="editing ? cancelEdit : null"
     @submit="submit"
@@ -170,8 +171,8 @@
           v-if="content === 'form'"
           :class="{ 'ml-auto': !editing }"
           variant="solid"
-          :label="editMode ? __('Update') : __('Create')"
-          :loading="editMode ? document.save.loading : _create.loading"
+          :label="__('Update')"
+          :loading="document.save.loading"
           :disabled="isPending"
           @click="submit"
         />
@@ -185,7 +186,6 @@ import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import RecordBodySkeleton from '@/components/GenericRecord/RecordBodySkeleton.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import FormSheet from '@/components/FormSheet.vue'
-import { fieldsToFill, getSelectDefaults } from '@/utils/fieldTransforms'
 import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
 import { useRecordActions } from '@/composables/recordActions'
@@ -193,8 +193,6 @@ import { useTabTitle } from '@/composables/tabTitle'
 import { isPhone } from '@/composables/phone'
 import { setupCustomizations } from '@/utils'
 import { confirmDiscard } from '@/utils/dialogs'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { isDialogRecord } from '@/pageFiles/views'
 import { getRecordBodySkeleton } from '@/pageFiles/recordSkeletons'
 import {
   announceRecordDialogWrite,
@@ -210,14 +208,7 @@ import {
   getDialogContent,
   getRecordBodyProps,
 } from '@/utils/recordBody'
-import {
-  Dialog,
-  Dropdown,
-  Skeleton,
-  call,
-  createResource,
-  toast,
-} from 'frappe-ui'
+import { Dialog, Dropdown, Skeleton, call, toast } from 'frappe-ui'
 import {
   ref,
   computed,
@@ -233,7 +224,6 @@ const props = defineProps({
   doctypeTitle: { type: String, default: '' },
   doctype: { type: String, default: '' },
   docname: { type: String, default: '' },
-  defaults: { type: Object, default: () => ({}) },
   /** The record's address holds the dialog open; its host closes it by leaving that address. */
   routed: { type: Boolean, default: false },
   /** The page was loaded at the record's address: the page under it draws its own skeleton. */
@@ -242,7 +232,7 @@ const props = defineProps({
 
 const show = defineModel({ type: Boolean })
 
-const emit = defineEmits(['afterInsert', 'afterUpdate'])
+const emit = defineEmits(['afterUpdate'])
 
 const router = useRouter()
 
@@ -253,8 +243,6 @@ const {
   permissions,
   scripts,
   triggerOnRender,
-  triggerOnBeforeCreate,
-  markMissingRequired,
   error: loadError,
 } = useDocument(props.doctype, props.docname || null)
 
@@ -278,13 +266,12 @@ const { doctypeMeta } = getMeta(props.doctype)
 
 const error = ref(null)
 // a record's dialog is Edit while its record loads
+// (a new record is created in its create form: utils/createRecord)
 const editMode = computed(() => Boolean(props.docname || document.doc?.name))
 const heading = computed(() => {
   if (showBody.value && bodyHeader.value.title) return bodyHeader.value.title
   if (content.value !== 'form') return ''
-  return editMode.value
-    ? __('Edit {0}', [title.value])
-    : __('Create {0}', [title.value])
+  return __('Edit {0}', [title.value])
 })
 // the record's title field, as the list row showed it until the record loads
 const recordTitle = computed(() => {
@@ -427,29 +414,7 @@ const actions = useRecordActions({
 // closing with unsaved edits asks first; a routed dialog asks as its address is
 // left. The record stays cached, so discarded edits are reloaded away.
 let isLeaving = false
-// a new record has edits once a field holds a value it did not open with
-let openedWith = {}
-const isDirty = () =>
-  !isLeaving && (editMode.value ? Boolean(document.isDirty) : hasNewValues())
-
-function hasNewValues() {
-  return Object.entries(document.doc || {}).some(
-    ([field, value]) =>
-      !field.startsWith('__') &&
-      hasContent(value) &&
-      value !== openedWith[field],
-  )
-}
-
-// an editor's empty paragraph, a 0 or a false is no content
-function hasContent(value) {
-  if (value == null || value === 0 || value === false) return false
-  return (
-    String(value)
-      .replace(/<[^>]*>/g, '')
-      .trim() !== ''
-  )
-}
+const isDirty = () => !isLeaving && Boolean(document.isDirty)
 
 const open = computed({
   get: () => show.value && !isHeld.value,
@@ -476,8 +441,7 @@ async function mayLeave() {
   if (!isDirty()) return true
   if (!(await confirmDiscard(noun.value))) return false
   isLeaving = true
-  if (editMode.value) document.reload()
-  else document.doc = { __newDocument: true, doctype: props.doctype }
+  document.reload()
   return true
 }
 
@@ -490,63 +454,6 @@ if (props.routed) {
   watch(loadError, (failed) => failed && closeNow())
   // the browser tab names the record while its address holds it open
   useTabTitle(recordTitle)
-}
-
-const _create = createResource({
-  url: 'frappe.client.insert',
-  onSuccess: (d) => {
-    document.doc = {}
-    emit('afterInsert', d)
-    showCreated(d)
-    show.value = false
-  },
-  onError: (err) => {
-    if (err.exc_type == 'MandatoryError') {
-      const fieldName = err.messages
-        .map((msg) => {
-          let arr = msg.split(': ')
-          return arr[arr.length - 1].trim()
-        })
-        .join(', ')
-      error.value = __('Mandatory field error: {0}', [fieldName])
-      return
-    }
-    error.value = err.messages?.[0] || __('Could not create document')
-  },
-})
-
-// a record that opens in a dialog is created from where the user is: the page
-// under it reloads, and Open shows it
-function showCreated(created) {
-  if (!isDialogRecord(props.doctype) || !created?.name) return
-  announceRecordDialogWrite(props.doctype)
-  toast.success(__('{0} created', [title.value]), {
-    action: {
-      label: __('Open'),
-      onClick: () => router.push(getDoctypeRoute(props.doctype, created.name)),
-    },
-  })
-}
-
-async function create() {
-  await triggerOnBeforeCreate?.()
-  if (hasMissingRequired()) return
-
-  _create.submit({
-    doc: {
-      doctype: props.doctype,
-      ...document.doc,
-    },
-  })
-}
-
-function hasMissingRequired() {
-  const missing = markMissingRequired(
-    fieldsToFill(layout.data || [], doc.value),
-  )
-  if (missing.length)
-    error.value = __('Mandatory fields required: {0}', [missing.join(', ')])
-  return missing.length > 0
 }
 
 function update() {
@@ -579,8 +486,7 @@ async function submit() {
   // editors save their text on blur, so blur first when saving from the keyboard
   window.document.activeElement?.blur()
   await nextTick()
-  if (editMode.value) update()
-  else create()
+  update()
 }
 
 watch(
@@ -599,28 +505,7 @@ watch(
   { once: true },
 )
 
-onMounted(async () => {
-  document.doc = {
-    ...document.doc,
-    ...props.defaults,
-  }
-  await triggerOnRender()
-  // what the defaults and the script's onRender set is not an edit
-  openedWith = { ...document.doc }
-})
-
-// a new record shows the Select values the server saves, so none looks unset;
-// they are not edits, so closing asks nothing for them
-watch(
-  () => !editMode.value && layout.data,
-  (tabs) => {
-    if (!tabs) return
-    const defaults = getSelectDefaults(tabs, doc.value)
-    openedWith = { ...defaults, ...openedWith }
-    document.doc = { ...defaults, ...doc.value }
-  },
-  { immediate: true },
-)
+onMounted(() => triggerOnRender())
 </script>
 
 <style scoped>

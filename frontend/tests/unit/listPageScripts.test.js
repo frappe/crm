@@ -47,6 +47,9 @@ vi.mock('@/utils/renderFieldLayoutDialog', () => ({
   renderFieldLayoutDialog: formDialog,
 }))
 vi.mock('@/stores/statuses', () => ({ statusesStore }))
+// an action's form (ActionFormDialog), closed without a submit
+const openActionForm = vi.hoisted(() => vi.fn(async () => null))
+vi.mock('@/utils/actionForm', () => ({ openActionForm }))
 vi.mock('@/components/Modals/LeadModal.vue', () => ({
   default: { name: 'LeadModal' },
 }))
@@ -60,7 +63,6 @@ vi.mock('@/components/Modals/ContactModal.vue', () => ({
 const { useCardsScript, useKanbanScript, useListCreate, useListScript } =
   await import('@/data/listScript')
 const { problemLog } = await import('@/pageScripts/problems')
-const { useDoctypeModal } = await import('@/composables/doctypeModal')
 const { getCellProperty, getColumnOverride, formatCell, getRowActionOptions } =
   await import('@/utils/pageExtensions')
 
@@ -426,11 +428,13 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(due.tooltip).toBeTypeOf('function')
     expect(context.emptyState.title).toBe('No tasks yet')
 
-    const modal = useDoctypeModal()
     await useListCreate('CRM Task', context, vi.fn()).create({ status: 'Todo' })
-    expect(modal.show.value).toBe(true)
-    expect(modal.doctype.value).toBe('CRM Task')
-    expect(modal.defaults.value).toEqual({ status: 'Todo' })
+    expect(openActionForm).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        form: { doctype: 'CRM Task', layout: 'Quick Entry' },
+        values: { status: 'Todo' },
+      }),
+    )
     expect(createDocument).not.toHaveBeenCalled()
   })
 
@@ -477,9 +481,10 @@ describe("CRM's own list.js and kanban.js", () => {
       }),
     ).toBe('Acme Corp')
 
-    const modal = useDoctypeModal()
     await useListCreate('CRM Call Log', context, vi.fn()).create({})
-    expect(modal.doctype.value).toBe('CRM Call Log')
+    expect(openActionForm.mock.calls.at(-1)[0].form.doctype).toBe(
+      'CRM Call Log',
+    )
     expect(createDocument).not.toHaveBeenCalled()
   })
 
