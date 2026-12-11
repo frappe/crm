@@ -8,6 +8,7 @@ const ESCAPE = { key: 'Escape' }
 
 export const SHORTCUT_LIST = [
   ['General', 'Open search', 'search', SHORTCUTS.openSearch],
+  ['General', 'Show keyboard shortcuts', 'keyboard', SHORTCUTS.showShortcuts],
   ['Search', 'Move between results', 'arrow-up-down', null, ['↑', '↓']],
   ['Search', 'Run the highlighted row', 'corner-down-left', ENTER],
   ['Search', 'Open in new tab', 'external-link', MOD_ENTER],
@@ -79,6 +80,7 @@ export function shortcutsCommand({ phone, extra = [] }) {
     group: 'Help',
     icon: 'keyboard',
     keywords: 'keys hotkeys help',
+    shortcut: SHORTCUTS.showShortcuts,
     placeholder: 'Search shortcuts',
     children: () => shortcutRows(extra),
   }

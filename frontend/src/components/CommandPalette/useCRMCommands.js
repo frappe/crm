@@ -24,8 +24,12 @@ import {
   commandPaletteSearching,
   commandPaletteWarming,
   getCommandPaletteContext,
+  openChildren,
+  openCommandPalette,
   setCommandPaletteProvider,
 } from '@/composables/useCommandPalette'
+import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
 import { createFromList } from '@/utils/createRecord'
 import { getSidebarSections } from '@/utils/navigation'
 import {
@@ -110,6 +114,7 @@ export function useCRMCommands() {
     appCommands: shallowRef([]),
   }
   setCommandPaletteProvider(() => buildCommands(context))
+  useShortcutsKey(context)
   installWatchers(context)
   loadAppCommands(context, getCurrentScope())
 }
@@ -398,11 +403,32 @@ function appRows(context, tracked) {
 }
 
 function helpCommands(context, tracked) {
-  const command = shortcutsCommand({
+  const command = getShortcutsCommand(context)
+  return command ? [tracked(command, 'help')] : []
+}
+
+function getShortcutsCommand(context) {
+  return shortcutsCommand({
     phone: isPhone.value,
     extra: context.appCommands.value,
   })
-  return command ? [tracked(command, 'help')] : []
+}
+
+// "?" opens the palette on the shortcuts list, unless the user is typing or a dialog is open
+function useShortcutsKey(context) {
+  useKeyboardShortcuts({
+    shortcuts: [
+      {
+        match: (event) => matchesShortcut(event, SHORTCUTS.showShortcuts),
+        action: async () => {
+          const command = getShortcutsCommand(context)
+          if (!command) return
+          await openCommandPalette()
+          openChildren(command)
+        },
+      },
+    ],
+  })
 }
 
 /**
