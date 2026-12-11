@@ -1,35 +1,30 @@
 <template>
   <Tooltip v-if="!disabled">
-    <template #body>
-      <div
-        class="rounded-4 bg-surface-gray-10 py-1.5 px-2 text-xs text-ink-base shadow-xl"
-      >
-        <span class="flex items-center gap-1">
-          <span>{{ label }}</span>
-          <!-- Primary combos (one or many) -->
-          <template
-            v-for="(_combo, idx) in primaryCombosDisplay"
-            :key="'prim-' + idx + _combo"
-          >
-            <KeyboardShortcut
-              bg
-              class="!bg-surface-gray-8 !text-ink-gray-2 px-1"
-              :combo="_combo"
-            />
-          </template>
-          <!-- Alternate combos / equivalents -->
-          <template
-            v-for="(alt, idx) in altCombosDisplay"
-            :key="'alt-' + idx + alt"
-          >
-            <KeyboardShortcut
-              bg
-              class="!bg-surface-gray-8 !text-ink-gray-2 px-1"
-              :combo="alt"
-            />
-          </template>
-        </span>
-      </div>
+    <!-- frappe-ui's bubble draws the surface -->
+    <template #content>
+      <span class="flex items-center gap-1">
+        <span>{{ label }}</span>
+        <!-- Primary combos (one or many) -->
+        <template
+          v-for="(_combo, idx) in primaryCombosDisplay"
+          :key="'prim-' + idx + _combo"
+        >
+          <KeyboardShortcut
+            class="ms-1 !text-xs !text-ink-gray-4"
+            :combo="_combo"
+          />
+        </template>
+        <!-- Alternate combos / equivalents -->
+        <template
+          v-for="(alt, idx) in altCombosDisplay"
+          :key="'alt-' + idx + alt"
+        >
+          <KeyboardShortcut
+            class="ms-1 !text-xs !text-ink-gray-4"
+            :combo="alt"
+          />
+        </template>
+      </span>
     </template>
     <slot />
   </Tooltip>
