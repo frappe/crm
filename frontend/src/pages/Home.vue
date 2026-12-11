@@ -6,7 +6,7 @@
         <Badge
           v-if="target !== 'mine'"
           :label="defaultLabels[target]"
-          theme="orange"
+          theme="amber"
           variant="subtle"
         />
       </template>
