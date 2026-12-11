@@ -1,3 +1,5 @@
+import { views as appViews } from 'virtual:app-pages'
+
 // views.json beside a doctype's record.js and list.js says how its pages show in
 // CRM: `"record": "dialog"` opens its records in a dialog over the page;
 // `"views"` lists the list page's view types and `"default_view"` the one it
@@ -7,6 +9,7 @@
 // `"panelSections"` names the side panel sections it adds, each with `when`
 // it shows, for get_script_context.
 // The page script checker bundles these files too (pageScripts/checker).
+// A doctype another app owns reads that app's views.json (virtual:app-pages).
 const files = import.meta.glob('../../../crm/crm_pages/doctypes/*/views.json', {
   eager: true,
   import: 'default',
@@ -22,10 +25,12 @@ const VIEWS = Object.fromEntries(
 )
 
 /** How `doctype`'s pages show, from its views.json; {} without one. */
-export function getDoctypeViews(doctype) {
+export function getDoctypeViews(doctype, boot = globalThis.page_apps) {
   // the folder name, as data/script.js finds record.js
   const folder = (doctype || '').toLowerCase().replaceAll(' ', '_')
-  return Object.hasOwn(VIEWS, folder) ? VIEWS[folder] : {}
+  const owner = boot?.owners?.[folder]
+  const views = owner && owner !== 'crm' ? appViews[owner] || {} : VIEWS
+  return Object.hasOwn(views, folder) ? views[folder] : {}
 }
 
 /** Whether `doctype`'s record opens in a dialog over the page. */

@@ -35,6 +35,10 @@ A layout change "for me" (my page, only I see it) is the user's own layout, not 
 
 Save after the check passes: `call_api` with method `crm.api.scripts.save_script` and args `{"doctype", "view": "Form", "script", "name", "new_name"}`, the same names as the check. The user approves the save. Then tell the user to reload the page to see the change.
 
+## Commands of other apps
+
+The context's `page` lists each installed app's frontend commands as `<app>.<name>`, with their arguments and one line, such as `telephony.makeCall: ({number}) Start a call in the call bar.` Call one with one object of named arguments: `run: (page) => page.telephony.makeCall({ number: page.doc.mobile_no })`. Use only the commands the context lists: an app that is not installed has none, and `check_script` refuses them. A backend API is not a command: call it with `page.call` and its real method path.
+
 ## Traps
 
 - **Ask instead of guessing.** If the request is unclear, or the page has no such tab or field, ask. Do not check a guess while you ask: the dialog would offer your last check as the draft.

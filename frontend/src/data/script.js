@@ -8,6 +8,11 @@ import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
 import { scriptToast } from '@/utils/scriptToast'
 import { getUserLayout, hasUserLayout, USER_LAYOUT } from '@/data/userLayout'
 import { byLayerOrder } from '@/data/scriptOrder'
+import {
+  getAppFileLoader,
+  getDoctypeFolder,
+  getLayerApps,
+} from '@/pageFiles/apps'
 import { isSetupListScript } from '@/utils'
 import {
   isPageScriptModule,
@@ -69,6 +74,53 @@ async function importFileScript(doctype, view) {
     console.error(`CRM Script: could not load ${doctype} ${view}`, error)
     return null
   }
+}
+
+// the views another app's folder may layer: its record.js and list.js
+const LAYER_VIEWS = ['Form', 'List']
+
+/** The loader of `app`'s `record` or `list` file for the doctype, `.js` or `.ts`, or null. */
+export function getAppLayerLoader(app, doctype, view, loaders) {
+  if (!LAYER_VIEWS.includes(view)) return null
+  const base = `doctypes/${getDoctypeFolder(doctype)}/${FILE_NAMES[view]}`
+  return (
+    getAppFileLoader(app, `${base}.js`, loaders) ||
+    getAppFileLoader(app, `${base}.ts`, loaders)
+  )
+}
+
+/** The apps other than CRM with a page file for the doctype and view, in layer order. */
+export function getOtherLayerApps(doctype, view, loaders) {
+  return getLayerApps(doctype).filter(
+    (app) => app !== 'crm' && getAppLayerLoader(app, doctype, view, loaders),
+  )
+}
+
+/**
+ * The page files of the doctype and view, `{ app, module }`, in layer order:
+ * the app that owns the doctype, then the others in installed order. CRM's is
+ * `crmModule`; another app's that fails to load is reported and left out.
+ */
+async function loadLayerFiles(doctype, view, crmModule) {
+  const others = getOtherLayerApps(doctype, view)
+  if (!others.length) return [{ app: 'crm', module: crmModule }]
+  const apps = getLayerApps(doctype).filter(
+    (app) => app === 'crm' || others.includes(app),
+  )
+  return Promise.all(
+    apps.map(async (app) => {
+      if (app === 'crm') return { app, module: crmModule }
+      try {
+        return { app, module: await getAppLayerLoader(app, doctype, view)() }
+      } catch (error) {
+        console.error(
+          `CRM Script: could not load ${app}'s ${doctype} ${view}`,
+          error,
+        )
+        return { app, module: null }
+      }
+    }),
+  )
 }
 
 /** Load a doctype's bundled record.js ahead of its record, such as when its list opens. */
@@ -180,13 +232,16 @@ export function getScript(doctype, view = 'Form') {
   const hasNoScripts = computed(
     () =>
       !getFileScriptLoader(fileScriptModules, doctype, view) &&
+      !getOtherLayerApps(doctype, view).length &&
       (!hasRows || (Array.isArray(scripts.data) && !scripts.data.length)) &&
       (!userLayout || (userLayout.data && !hasUserLayout(userLayout.data))),
   )
 
   async function setupScript(document, helpers = {}) {
-    const [fileModule, layout] = await Promise.all([
-      loadFileScript(doctype, view),
+    const [layerFiles, layout] = await Promise.all([
+      loadFileScript(doctype, view).then((module) =>
+        loadLayerFiles(doctype, view, module),
+      ),
       userLayout && loadUserLayout(userLayout),
       hasRows && scripts.list.promise,
     ])
@@ -210,14 +265,15 @@ export function getScript(doctype, view = 'Form') {
       throw new Error(message || __('An error occurred'))
     }
 
+    const fileModule = layerFiles.find(({ app }) => app === 'crm')?.module
     let scriptDefs = doctypeScripts[scriptsKey]
-    const hasFileScript = fileModule != null
+    const hasFileScript = layerFiles.some(({ module }) => module != null)
     const hasDbScripts = scriptDefs && Object.keys(scriptDefs).length > 0
 
     if (!hasFileScript && !hasDbScripts && !hasUserLayout(layout)) return null
 
     // a page script never runs as a class, nor a class as a page script
-    const { classScripts, pageScripts } = splitScripts(fileModule, scriptDefs)
+    const { classScripts, pageScripts } = splitScripts(layerFiles, scriptDefs)
     if (hasUserLayout(layout))
       pageScripts.push({ name: USER_LAYOUT, definition: layout })
     const controllers = setupMultipleFormControllers(
@@ -232,9 +288,11 @@ export function getScript(doctype, view = 'Form') {
       document,
       pageScripts,
     )
-    // the bundled file's hooks run first, as they did when it was a class
-    const isFile = (controller) =>
-      controller._scriptName === getFileScriptName()
+    // the bundled files' hooks run first, as they did when CRM's was a class
+    const fileNames = new Set(
+      layerFiles.map(({ app }) => getFileScriptName(app)),
+    )
+    const isFile = (controller) => fileNames.has(controller._scriptName)
     return [
       ...pageControllers.filter(isFile),
       ...controllers,
@@ -242,18 +300,20 @@ export function getScript(doctype, view = 'Form') {
     ]
   }
 
-  function getFileScriptName() {
-    const slug = doctype.toLowerCase().replaceAll(' ', '_')
-    return `doctypes/${slug}/${FILE_NAMES[view]}`
+  // CRM's file keeps the name it had before other apps' folders: `doctypes/<folder>/record`
+  function getFileScriptName(app = 'crm') {
+    const name = `doctypes/${getDoctypeFolder(doctype)}/${FILE_NAMES[view]}`
+    return app === 'crm' ? name : `${app}/${name}`
   }
 
-  function splitScripts(fileModule, scriptDefs = {}) {
+  function splitScripts(layerFiles, scriptDefs = {}) {
     const classScripts = {}
     const pageScripts = []
-    if (isPageScriptModule(fileModule)) {
+    for (const { app, module } of layerFiles) {
+      if (!isPageScriptModule(module)) continue
       pageScripts.push({
-        name: getFileScriptName(),
-        definition: fileModule.default,
+        name: getFileScriptName(app),
+        definition: module.default,
       })
     }
     const rows = Object.entries(scriptDefs).sort(([, a], [, b]) =>

@@ -33,9 +33,25 @@ function runtimeCodes({ script, page, view = 'Form' }) {
   })
   if (typeof definition.onOpen === 'function') {
     const doc = { status: 'Open', website: 'example.com' }
-    definition.onOpen(createPage({ doc: () => doc }, schema, report))
+    const host = { doc: () => doc, commands: runtimeCommands() }
+    definition.onOpen(createPage(host, schema, report))
   }
   return problems
+}
+
+// the cases' app commands, each with a run that does nothing
+function runtimeCommands() {
+  return Object.fromEntries(
+    Object.entries(parity.commands).map(([app, commands]) => [
+      app,
+      Object.fromEntries(
+        Object.entries(commands).map(([name, command]) => [
+          name,
+          { ...command, run: () => {} },
+        ]),
+      ),
+    ]),
+  )
 }
 
 describe('runtime and checker parity', () => {

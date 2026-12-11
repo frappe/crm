@@ -10,6 +10,7 @@ from crm.api.generic_pages import (
 	doctype_opens_in_crm,
 	get_openable_doctypes,
 )
+from crm.page_scripts.apps import PageApps, describe_commands
 from crm.page_scripts.checker import CheckerUnavailable, run_checker
 from crm.page_scripts.fields import DocFields, ListFields
 from crm.page_scripts.methods import get_api_script_names
@@ -47,7 +48,7 @@ def get_script_context(doctype: str, view: str) -> dict:
 		"rules": VIEW_RULES[view],
 		**dialog,
 		**views,
-		**writer.get(),
+		**with_app_commands(writer.get(), view),
 		**fields,
 		**server,
 		**scripts,
@@ -62,6 +63,15 @@ def get_api_server_scripts() -> dict:
 	return {"names": names[:MAX_SERVER_SCRIPTS], "total": len(names)}
 
 
+def with_app_commands(described: dict, view: str) -> dict:
+	"""`page` with the installed apps' commands that work on `view`, as `<app>.<name>`, and their total when cut."""
+	if "page" not in described:
+		return described
+	commands, total = describe_commands(PageApps().get_commands(view))
+	described = {**described, "page": {**described["page"], **commands}}
+	return {**described, "commandsTotal": total} if total > len(commands) else described
+
+
 def get_crm_doctype_note(doctype: str) -> dict:
 	"""A note when CRM has its own page for the same name: an agent asked for Lead means CRM Lead."""
 	crm_doctype = f"CRM {doctype}"
@@ -72,12 +82,14 @@ def get_crm_doctype_note(doctype: str) -> dict:
 
 
 def get_doctype_views(doctype: str) -> dict:
-	"""`doctype`'s views.json, which the checker bundle carries: record, views and default_view.
+	"""`doctype`'s views.json, which the checker bundle carries for CRM's own: record, views and default_view.
 
-	A list page with no `views` offers list, group_by and kanban, and opens on list.
+	A doctype another app owns reads that app's file. A list page with no `views` offers list,
+	group_by and kanban, and opens on list.
 	"""
+	views = PageApps().get_views(doctype)
 	try:
-		views = run_checker({"mode": "views", "doctype": doctype})
+		views = run_checker({"mode": "views", "doctype": doctype}) if views is None else views
 	except CheckerUnavailable:
 		# the context still helps; check_script reports the checker itself
 		views = {}

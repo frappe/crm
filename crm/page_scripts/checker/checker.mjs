@@ -5278,10 +5278,13 @@ var COLUMN = Symbol("column");
 * any parameter named `page` is `page`; `const doc = page.doc` and
 * `({ doc }) =>` follow. On a list, `page` names of another view are refused,
 * and with `rowFields` (what every row loads, plus `fetch`), a `row.<field>`
-* read of another field is refused: the row does not have it.
+* read of another field is refused: the row does not have it. `commands` are
+* the installed apps' declarations by app: `page.<app>.<command>` must be one,
+* on a view it works on, with one object of the named arguments its `args`
+* lists. An app in `otherApps` is on the bench but not installed.
 */
 var AccessChecker = class {
-	constructor({ schema, doctype, docFields, tables, tabs, functionParams, valueFunctions, rowFields, listFields, report }) {
+	constructor({ schema, doctype, docFields, tables, tabs, functionParams, valueFunctions, rowFields, listFields, commands = {}, otherApps = [], report }) {
 		this.schema = schema;
 		this.page = schema.pageSpec;
 		this.doctype = doctype;
@@ -5292,13 +5295,16 @@ var AccessChecker = class {
 		this.valueFunctions = valueFunctions;
 		this.rowFields = rowFields && new Set(rowFields);
 		this.listFields = new Set(listFields);
+		this.commands = commands;
+		this.otherApps = otherApps;
 		this.report = report;
 		this.promiseCommands = new Set(Object.entries(this.page.signatures).filter(([, signature]) => signature.includes("promise")).map(([name]) => name));
 		this.methods = [];
 		this.topNames = /* @__PURE__ */ new Set([
 			...this.page.reads,
 			...Object.keys(this.page.groups),
-			...this.page.commands
+			...this.page.commands,
+			...Object.keys(commands)
 		]);
 	}
 	check(program) {
@@ -5411,6 +5417,7 @@ var AccessChecker = class {
 		if (!this.checkPageName(name, node, next)) return;
 		if (name === "doc" && next) return this.checkField(getMemberName(next), next, accessLevel(next));
 		if (this.page.groups[name] && next) return this.checkGroupCommand(name, next);
+		if (Object.hasOwn(this.commands, name) && next) return this.checkAppCommand(name, next);
 		if (parent.type === "CallExpression" && parent.callee === node) this.checkCall(name, parent);
 	}
 	checkPageName(name, node, next = null) {
@@ -5423,8 +5430,44 @@ var AccessChecker = class {
 			this.problem(path, "not_on_page", message, node, known, "error");
 			return false;
 		}
-		this.problem(`page.${name}`, "unknown_command", `Unknown page command '${name}'`, node, known);
+		const message = this.otherApps.includes(name) ? `page.${name}: the ${name} app is not installed on this site` : `Unknown page command '${name}'`;
+		this.problem(`page.${name}`, "unknown_command", message, node, [...known, ...Object.keys(this.commands)]);
 		return false;
+	}
+	checkAppCommand(app, node) {
+		const name = getMemberName(node);
+		if (name == null) return;
+		const commands = this.commands[app];
+		const path = `page.${app}.${name}`;
+		if (!Object.hasOwn(commands, name)) {
+			const names = Object.keys(commands);
+			const message = `${path} does not exist; page.${app} has ${names.join(", ") || "no commands"}`;
+			const known = names.map((command) => `${app}.${command}`);
+			return this.problem(path, "unknown_command", message, node, known);
+		}
+		const command = commands[name];
+		if (command.views && !command.views.includes(this.schema.view)) {
+			const message = `${path} works on ${command.views.join(", ")} pages only`;
+			return this.problem(path, "not_on_page", message, node, void 0, "error");
+		}
+		const call = node.parent;
+		if (call.type === "CallExpression" && call.callee === node) this.checkCommandArguments(path, command.args, call);
+	}
+	checkCommandArguments(path, args, call) {
+		const allowed = getArgumentNames(args);
+		const [first, ...rest] = call.arguments;
+		const isObject = first?.type === "ObjectExpression";
+		if (rest.length || first && !isObject && isCertainValue(first)) {
+			const message = `${path} takes one object of named arguments: ${args}`;
+			return this.problem(path, "method_arguments", message, call);
+		}
+		if (!isObject || !allowed) return;
+		for (const property of first.properties) {
+			const key = getKeyName(property);
+			if (key == null || allowed.includes(key)) continue;
+			const message = `${path}() has no argument '${key}'; it takes ${args}`;
+			this.problem(path, "method_arguments", message, property, allowed);
+		}
 	}
 	checkGroupCommand(group, node) {
 		const name = getMemberName(node);
@@ -5498,6 +5541,18 @@ var AccessChecker = class {
 		});
 	}
 };
+function getArgumentNames(args) {
+	const match = typeof args === "string" && args.match(/^\(\s*(?:\{([^}]*)\})?\s*\)$/);
+	if (!match) return null;
+	return (match[1] || "").split(",").map((name) => name.trim().split(/[?=:\s]/)[0]).filter(Boolean);
+}
+function isCertainValue(node) {
+	return [
+		"Literal",
+		"TemplateLiteral",
+		"ArrayExpression"
+	].includes(node.type);
+}
 function getCallArguments(node) {
 	if (!node) return {
 		names: [],
@@ -6019,37 +6074,45 @@ var PageSchema = class {
 		return Object.keys(lists).filter((list) => lists[list].includes(this.page));
 	}
 };
-var files = /* #__PURE__ */ Object.assign({
-	"../../../crm/crm_pages/doctypes/contact/views.json": { tabs: { "deals": { "when": "saved record" } } },
-	"../../../crm/crm_pages/doctypes/crm_call_log/views.json": { record: "dialog" },
-	"../../../crm/crm_pages/doctypes/crm_deal/views.json": {
-		tabs: {
-			"events": { "when": "saved record" },
-			"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" },
-			"quotations": { "when": "saved record, user may read Quotations" }
-		},
-		panelSections: {
-			"next_step": { "when": "saved record, has a next step or on a phone" },
-			"contacts_section": { "when": "saved record" }
-		}
+var views_default$6 = { tabs: { "deals": { "when": "saved record" } } };
+var views_default$5 = { record: "dialog" };
+var views_default$4 = {
+	tabs: {
+		"events": { "when": "saved record" },
+		"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" },
+		"quotations": { "when": "saved record, user may read Quotations" }
 	},
-	"../../../crm/crm_pages/doctypes/crm_lead/views.json": {
-		tabs: {
-			"events": { "when": "saved record" },
-			"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" }
-		},
-		panelSections: { "next_step": { "when": "saved record, has a next step or on a phone" } }
-	},
-	"../../../crm/crm_pages/doctypes/crm_organization/views.json": {
-		tabs: { "deals": {} },
-		panelSections: { "contacts": {} }
-	},
-	"../../../crm/crm_pages/doctypes/crm_task/views.json": { record: "dialog" },
-	"../../../crm/crm_pages/doctypes/fcrm_note/views.json": {
-		record: "dialog",
-		views: ["list", "cards"],
-		default_view: "cards"
+	panelSections: {
+		"next_step": { "when": "saved record, has a next step or on a phone" },
+		"contacts_section": { "when": "saved record" }
 	}
+};
+var views_default$3 = {
+	tabs: {
+		"events": { "when": "saved record" },
+		"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" }
+	},
+	panelSections: { "next_step": { "when": "saved record, has a next step or on a phone" } }
+};
+var views_default$2 = {
+	tabs: { "deals": {} },
+	panelSections: { "contacts": {} }
+};
+var views_default$1 = { record: "dialog" };
+var views_default = {
+	record: "dialog",
+	views: ["list", "cards"],
+	default_view: "cards"
+};
+var views = {};
+var files = /* #__PURE__ */ Object.assign({
+	"../../../crm/crm_pages/doctypes/contact/views.json": views_default$6,
+	"../../../crm/crm_pages/doctypes/crm_call_log/views.json": views_default$5,
+	"../../../crm/crm_pages/doctypes/crm_deal/views.json": views_default$4,
+	"../../../crm/crm_pages/doctypes/crm_lead/views.json": views_default$3,
+	"../../../crm/crm_pages/doctypes/crm_organization/views.json": views_default$2,
+	"../../../crm/crm_pages/doctypes/crm_task/views.json": views_default$1,
+	"../../../crm/crm_pages/doctypes/fcrm_note/views.json": views_default
 });
 /** The list page's view types. Cards shows only where a views.json lists it. */
 var VIEW_TYPES = [
@@ -6065,9 +6128,11 @@ var DEFAULT_VIEWS = [
 ];
 var VIEWS = Object.fromEntries(Object.entries(files).map(([path, views]) => [path.split("/").at(-2), views]));
 /** How `doctype`'s pages show, from its views.json; {} without one. */
-function getDoctypeViews(doctype) {
+function getDoctypeViews(doctype, boot = globalThis.page_apps) {
 	const folder = (doctype || "").toLowerCase().replaceAll(" ", "_");
-	return Object.hasOwn(VIEWS, folder) ? VIEWS[folder] : {};
+	const owner = boot?.owners?.[folder];
+	const views$2 = owner && owner !== "crm" ? views[owner] || {} : VIEWS;
+	return Object.hasOwn(views$2, folder) ? views$2[folder] : {};
 }
 /** Whether `doctype`'s record opens in a dialog over the page. */
 function isDialogRecord(doctype) {
@@ -6152,7 +6217,11 @@ var RESULT = "__pageScript__";
 * the doctype's views.json ({} without one) with `problems`, what it gets wrong.
 * `{ mode: 'appItems', source }` gives the names of the tabs, panel sections,
 * quick actions and header actions a CRM record.js adds, by key, so a site
-* script may hide or order them.
+* script may hide or order them. `{ mode: 'commands', source }` gives the
+* declarations of an app's commands.js, `{ <name>: { args, doc, views? } }`.
+* A check request may have `commands`, the installed apps' declarations by
+* app, `otherApps`, the bench's apps that are not installed, and `views`,
+* the views.json of a doctype another app owns.
 * A Cards request also has `fieldTypes`, each row field's type.
 */
 async function main() {
@@ -6169,6 +6238,7 @@ function answer(request) {
 		};
 	}
 	if (request.mode === "appItems") return getAppItemNames(request.source);
+	if (request.mode === "commands") return getCommandDeclarations(request.source);
 	return checkScript(request);
 }
 var APP_ITEM_KEYS = [
@@ -6178,20 +6248,34 @@ var APP_ITEM_KEYS = [
 	"header"
 ];
 function getAppItemNames(source) {
+	const value = buildModuleExport(source);
+	if (!value) return {};
+	const names = APP_ITEM_KEYS.filter((key) => isPlainObject(value[key])).map((key) => [key, Object.keys(value[key])]);
+	return Object.fromEntries(names);
+}
+function getCommandDeclarations(source) {
+	const value = buildModuleExport(source) || {};
+	const declarations = Object.entries(value).filter(([, command]) => isPlainObject(command)).map(([name, { args, doc, views }]) => [name, {
+		args: typeof args === "string" ? args : "(args)",
+		doc: typeof doc === "string" ? doc : "",
+		...Array.isArray(views) ? { views } : {}
+	}]);
+	return Object.fromEntries(declarations);
+}
+function buildModuleExport(source) {
 	const program = parse(source, {
 		ecmaVersion: "latest",
 		sourceType: "module",
 		locations: true
 	});
 	const exported = program.body.find((statement) => statement.type === "ExportDefaultDeclaration")?.declaration;
-	if (exported?.type !== "ObjectExpression") return {};
-	const value = new Definition(program).build(exported);
-	const names = APP_ITEM_KEYS.filter((key) => isPlainObject(value[key])).map((key) => [key, Object.keys(value[key])]);
-	return Object.fromEntries(names);
+	if (exported?.type !== "ObjectExpression") return null;
+	return new Definition(program).build(exported);
 }
 var FULL_PAGE_KEYS = ["panelSections", "tabs"];
 function checkDialogKeys(value, request, report) {
-	if (request.view !== "Form" || !isDialogRecord(request.doctype)) return;
+	const isDialog = request.views ? request.views.record === "dialog" : isDialogRecord(request.doctype);
+	if (request.view !== "Form" || !isDialog) return;
 	for (const key of FULL_PAGE_KEYS.filter((key) => key in value)) report({
 		path: key,
 		code: "full_page_only",
@@ -6249,7 +6333,7 @@ function checkScript(request) {
 		view: request.view,
 		page: request.page
 	});
-	const appTabs = request.view === "Form" ? Object.keys(getAppTabs(request.doctype)) : [];
+	const appTabs = request.view === "Form" ? Object.keys(request.views ? request.views.tabs || {} : getAppTabs(request.doctype)) : [];
 	const definition = new Definition(program);
 	const value = definition.build(exported);
 	const reportAtPath = (problem) => report({
@@ -6279,6 +6363,8 @@ function checkScript(request) {
 		valueFunctions: getValueFunctions(value, schema, definition.functions),
 		rowFields: getRowFields(request, value),
 		listFields: request.knownNames.fields,
+		commands: request.commands,
+		otherApps: request.otherApps,
 		report
 	});
 	const methods = [...definition.methods.map((method) => withRunSends(method, schema)), ...access.check(program)];

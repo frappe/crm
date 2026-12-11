@@ -45,7 +45,7 @@ export default [
       ],
     },
     rules: {
-      'import-x/no-unresolved': ['error', { ignore: ['^~icons/', '^@framework/ui', '^@whatsapp/ui'] }],
+      'import-x/no-unresolved': ['error', { ignore: ['^~icons/', '^@framework/ui', '^@whatsapp/ui', '^virtual:app-pages$'] }],
       'vue/multi-word-component-names': 'off',
       'vue/prop-name-casing': 'off',
       'vue/attribute-hyphenation': 'off',

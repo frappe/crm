@@ -1,6 +1,6 @@
 {
 	"about": "The inputs of checker.mjs. Rebuild with: cd frontend && yarn build:checker",
-	"bundle": "a4188f29b9b00ffea25daabf2870062e73feaf7edf7a8e3d2d557053ab10dbe1",
+	"bundle": "e0f90fcec2b095eb73a37d3c553308b2fc3522e83ea4b561b4b5e256d19637ce",
 	"sources": {
 		"crm/crm_pages/doctypes/contact/views.json": "ee7283686bb4608ac7d45ca23ae62b82846c2f6c0f146becd6835056bac9cb0e",
 		"crm/crm_pages/doctypes/crm_call_log/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
@@ -9,10 +9,10 @@
 		"crm/crm_pages/doctypes/crm_organization/views.json": "8bca2a951e233389f9670179079c362da8bfc28957abbce74b7fb7ae0dd33bbf",
 		"crm/crm_pages/doctypes/crm_task/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
 		"crm/crm_pages/doctypes/fcrm_note/views.json": "877f827915242999282ddb30767ff6eb9c2862083b355d07b3c9f28840e7eb14",
-		"frontend/src/pageFiles/views.js": "262f46cd187c3b5d68af9798dffbc5620a49d8377db844386f38d99018e17171",
+		"frontend/src/pageFiles/views.js": "925e413327d530ed358f3ea65a61f3dca83b3032c6f16ad6c3d5f3d7725d1e4c",
 		"frontend/src/pageScripts/cardRules.js": "a935b6e12cd2d52c211d012c19a818ada5f2db9aa0be3ee696041b0b9a955e22",
-		"frontend/src/pageScripts/checker/access.js": "c2982721f5690e4a7910231596c8be919a8070bfbb67f8859e7b2e6507d52086",
-		"frontend/src/pageScripts/checker/check.js": "90d47515be7b6b763f501e73c8c33a47b2836d7ac543d77e5909b9e2224e3f97",
+		"frontend/src/pageScripts/checker/access.js": "5b9b8b4c8c30fc9042992c78882079293f3c1e0e6a72163541c563df0c01d21a",
+		"frontend/src/pageScripts/checker/check.js": "22bcc7ae368892de6d196d706fe9340408e4ec8e7d1113b8f0471ee301b7c044",
 		"frontend/src/pageScripts/checker/definition.js": "d83a1bf7eddfa2e32306d58129e9eb96b536ff87e4fc888dccd8d713241c6ef4",
 		"frontend/src/pageScripts/checker/values.js": "e46fe7d2e778c15b956af739a65b353428e801bdc4c7689a23f68f876901a369",
 		"frontend/src/pageScripts/core/schema.js": "e8f3031e073e2bd7ccd1eef66fda0e5606f8541c03a48e7a32326a82f4145eef",

@@ -1,5 +1,5 @@
 {
-	"about": "detection: whether a source is a page script, as isPageScriptSource and is_page_script tell (repeat puts a text that many times before the source). cases: scripts with the problem codes both the runtime (frontend/tests/unit/pageScriptsParity.test.js) and the checker (crm/page_scripts/test_checker.py) must give. Each case runs on a page of CRM Deal, in its view (Form when not given), with these names (added: the panel sections and header actions CRM Deal's record.js adds, as the server reads them) and the tabs CRM Deal's record.js adds (its views.json); the runtime also runs onOpen with a page.",
+	"about": "detection: whether a source is a page script, as isPageScriptSource and is_page_script tell (repeat puts a text that many times before the source). cases: scripts with the problem codes both the runtime (frontend/tests/unit/pageScriptsParity.test.js) and the checker (crm/page_scripts/test_checker.py) must give. Each case runs on a page of CRM Deal, in its view (Form when not given), with these names and app commands (added: the panel sections and header actions CRM Deal's record.js adds, as the server reads them) and the tabs CRM Deal's record.js adds (its views.json); the runtime also runs onOpen with a page.",
 	"knownNames": {
 		"fields": ["status", "website", "products", "products.qty"],
 		"panelSections": ["contacts_section", "organization_section"],
@@ -10,6 +10,7 @@
 	},
 	"docFields": ["name", "status", "website", "products"],
 	"tables": ["products"],
+	"commands": { "telephony": { "makeCall": { "args": "({number})", "doc": "Start a call in the call bar." } } },
 	"detection": [
 		{ "name": "a top-level export", "source": "const a = 1\nexport default { a }", "isPageScript": true },
 		{ "name": "an export in a block comment", "source": "/* export default {} */ class CRMDeal {}", "isPageScript": false },
@@ -49,6 +50,9 @@
 		{ "name": "activity tabs, and a field onChange that stops its change", "page": "generic", "script": "export default {\n  activityTabs: ['calls', 'notes'],\n  fields: { status: { onChange: (page, value) => value !== 'Lost' } },\n  afterSave(page, changed) { if (changed.includes('status')) page.toast.info('Saved') },\n}", "codes": [] },
 		{ "name": "unknown activity tab name", "page": "generic", "script": "export default { activityTabs: ['calls', 'emails'] }", "codes": [["unknown_item", "activityTabs"]] },
 		{ "name": "kanban: unknown counts and cardActions names", "view": "Kanban", "page": "generic", "script": "export default { counts: ['emails', 'likes'], cardActions: ['email'] }", "codes": [["unknown_item", "counts"], ["unknown_item", "cardActions"]] },
-		{ "name": "a run path in a template literal with no expressions", "page": "generic", "script": "export default { header: { a: { label: 'A', run: `frappe.client.get` } } }", "codes": [] }
+		{ "name": "a run path in a template literal with no expressions", "page": "generic", "script": "export default { header: { a: { label: 'A', run: `frappe.client.get` } } }", "codes": [] },
+		{ "name": "an app command with named arguments", "page": "generic", "script": "export default { onOpen(page) { page.telephony.makeCall({ number: page.doc.website }) } }", "codes": [] },
+		{ "name": "a command the app does not have", "page": "generic", "script": "export default { onOpen(page) { page.telephony.makeCal({ number: '1' }) } }", "codes": [["unknown_command", "page.telephony.makeCal"]] },
+		{ "name": "an app the site does not have", "page": "generic", "script": "export default { onOpen(page) { page.whatsapp.openChat() } }", "codes": [["unknown_command", "page.whatsapp"]] }
 	]
 }

@@ -1,3 +1,4 @@
+from crm.page_scripts.apps import PageApps
 from crm.page_scripts.checker import CheckerUnavailable, run_checker
 from crm.page_scripts.fields import ListFields
 from crm.page_scripts.methods import MethodCall
@@ -72,6 +73,7 @@ class ScriptCheck:
 			"knownNames": names.get_known_names(),
 			"docFields": names.doc_fields,
 			"tables": list(names.tables),
+			**self.get_app_request(),
 		}
 		if self.schema.view == "Form":
 			return request
@@ -84,6 +86,13 @@ class ScriptCheck:
 			"fetchSources": self.get_fetch_sources(),
 			**({"fieldTypes": fields.field_types} if self.schema.view == "Cards" else {}),
 		}
+
+	def get_app_request(self) -> dict:
+		"""The installed apps' commands, the bench's other apps, and the views.json of a doctype another app owns."""
+		apps = PageApps()
+		request = {"commands": apps.get_commands(), "otherApps": apps.other_apps}
+		views = apps.get_views(self.schema.doctype)
+		return {**request, "views": views} if views is not None else request
 
 	def get_fetch_sources(self) -> list[str]:
 		"""The doctype's other enabled List page scripts: the rows load their `fetch` too."""
