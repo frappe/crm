@@ -2,8 +2,9 @@ import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { SHORTCUTS } from '@/utils/shortcuts'
 
 const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"]'
-// frappe-ui's solid Button: its classes are the only mark it leaves on the page
-const SOLID_BUTTON = /\bbg-surface-(gray-10|blue-6|green-7|red-7)\b/
+// frappe-ui's solid Button: its classes are the only mark it leaves on the page;
+// a red one (Delete) is never pressed by a key, only by a click or its own Enter
+const SOLID_BUTTON = /\bbg-surface-(gray-10|blue-6|green-7)\b/
 
 /**
  * ⌘↵ (Ctrl+Enter) presses the primary button of the dialog on top, in a
@@ -31,7 +32,7 @@ export function getTopDialog(root = document) {
   return open.at(-1) || null
 }
 
-/** A dialog's one enabled solid button, else null (none, or more than one). */
+/** A dialog's one enabled solid button that is not red, else null (none, or more than one). */
 export function getPrimaryButton(dialog) {
   if (!dialog) return null
   const solid = [...dialog.querySelectorAll('button')].filter(

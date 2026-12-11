@@ -23,8 +23,7 @@ import {
   commandPaletteSearching,
   commandPaletteWarming,
   getCommandPaletteContext,
-  openChildren,
-  openCommandPalette,
+  openCommandPaletteOn,
   setCommandPaletteProvider,
 } from '@/composables/useCommandPalette'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
@@ -433,8 +432,7 @@ function useShortcutsKey(context) {
     action: async () => {
       const command = getShortcutsCommand(context)
       if (!command) return
-      await openCommandPalette()
-      openChildren(command)
+      openCommandPaletteOn({ command })
     },
   })
 }

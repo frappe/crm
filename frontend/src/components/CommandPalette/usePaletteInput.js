@@ -4,6 +4,7 @@ import { askFlow } from '@/components/FlowChat/askFlow'
 import {
   backCommandPalette,
   clearCommandPaletteScope,
+  closeCommandPalette,
   commandPaletteDepth,
   commandPaletteItems,
   commandPaletteLoading,
@@ -118,15 +119,17 @@ export function usePaletteInput({ highlightFirst = false } = {}) {
 
   // a drill-down level, then the scope, then the typed text, before the palette
   // closes; headlessui would empty the input but keep the text's rows. The
-  // level or scope a key opened it on (`/`, G) is its start: Esc closes there.
+  // level or scope a key opened it on (`/`, G, ?) is its start: Esc closes
+  // there. Closing is ours: headlessui prevents the Esc that closes its open
+  // list, so the dialog would take only a second Esc.
   function onEscape(event) {
     const stepped =
       (!isCommandPaletteAtStart() &&
         (backCommandPalette() || clearCommandPaletteScope())) ||
       clearTypedText()
-    if (!stepped) return
     event.preventDefault()
     event.stopPropagation()
+    if (!stepped) closeCommandPalette()
   }
 
   return {

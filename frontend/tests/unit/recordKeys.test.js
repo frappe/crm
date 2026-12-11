@@ -210,7 +210,7 @@ describe('⌘↵ in a dialog', () => {
       <div role="dialog"><button class="${SOLID}" id="under"></button></div>
       <div role="alertdialog">
         <button class="bg-surface-gray-2">Cancel</button>
-        <button class="text-ink-base bg-surface-red-7" id="top">Delete</button>
+        <button class="text-ink-base bg-surface-gray-10" id="top">Save</button>
       </div>`
     expect(getPrimaryButton(getTopDialog()).id).toBe('top')
   })
@@ -222,6 +222,16 @@ describe('⌘↵ in a dialog', () => {
     document.body.innerHTML = `
       <div role="dialog"><button class="${SOLID}"></button><button class="${SOLID}"></button></div>`
     expect(getPrimaryButton(getTopDialog())).toBeNull()
+  })
+
+  it('never presses a red (destructive) button', () => {
+    const red = 'bg-surface-red-7 hover:bg-surface-red-8'
+    document.body.innerHTML = `
+      <div role="alertdialog"><button id="delete" class="${red}"></button></div>`
+    expect(getPrimaryButton(getTopDialog())).toBeNull()
+    document.body.innerHTML = `
+      <div role="dialog"><button class="${red}"></button><button id="save" class="${SOLID}"></button></div>`
+    expect(getPrimaryButton(getTopDialog()).id).toBe('save')
   })
 
   it('a `last` binding runs only when no other listener took the key', async () => {

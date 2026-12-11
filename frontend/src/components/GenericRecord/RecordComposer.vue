@@ -11,6 +11,7 @@
     class="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex max-h-[calc(100%-4.5rem)] flex-col"
     :class="{ invisible: !shown }"
     data-record-composer
+    @keydown.esc.capture="onEscape"
   >
     <!-- docked, a tall writer scrolls inside the band rather than cover the tabs;
          a pill reaches 10px out so its avatar sits on the feed's icon line -->
@@ -213,6 +214,18 @@ function open(kind, to) {
     if (isEmailDocked.value) closeEmail()
     area.value.open()
   }
+}
+
+// Esc puts the docked writer away and gives the page its keys back; the draft
+// stays behind the pill. An editor popup (mentions, emoji) closes first; the
+// editor marks every Esc handled, so the check runs before it.
+function onEscape(event) {
+  if (document.querySelector('[data-editor-floating]')) return
+  if (isCommentOpen.value) area.value.collapse()
+  else if (isEmailOpen.value) closeEmail()
+  else return
+  event.preventDefault()
+  document.activeElement?.blur()
 }
 
 defineExpose({
