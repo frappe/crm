@@ -11,7 +11,7 @@ import {
   isPageWord,
   setPageRoutes,
 } from '@/utils/doctypeRoutes'
-import { getDefaultViewType, getViewTypes } from '@/doctypes/views'
+import { getDefaultViewType, getViewTypes } from '@/pageFiles/views'
 import { withLayerHash } from '@/utils/layerHash'
 import { hasChatPage } from '@/utils/chat'
 import {

@@ -8,10 +8,13 @@ export const NEW_SCRIPT = 'export default {\n}\n'
 const PRIORITY_STEP = 10
 // what the page reports when it skipped a row: it did not compile, or exported no object
 const LOAD_CODES = new Set(['syntax', 'wrong_shape'])
-const recordSources = import.meta.glob('../../doctypes/*/record.{js,ts}', {
-  query: '?raw',
-  import: 'default',
-})
+const recordSources = import.meta.glob(
+  '../../../../crm/crm_pages/doctypes/*/record.{js,ts}',
+  {
+    query: '?raw',
+    import: 'default',
+  },
+)
 
 /**
  * What this session changed, per doctype: `changed` until the page reloads (a
@@ -107,6 +110,6 @@ export function getDiagnostics(doc, problems) {
 /** A loader for the source of CRM's own record file of `doctype`, or null when it has none. */
 export function getRecordSourceLoader(doctype, sources = recordSources) {
   const slug = doctype.toLowerCase().replaceAll(' ', '_')
-  const base = `../../doctypes/${slug}/record`
+  const base = `../../../../crm/crm_pages/doctypes/${slug}/record`
   return sources[`${base}.js`] || sources[`${base}.ts`] || null
 }

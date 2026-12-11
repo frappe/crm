@@ -7,7 +7,7 @@ export const OVERVIEW_TAB = 'overview'
  * show the fields and `setHeader(header)` to set the header (getBodyButtons).
  * The dialog draws the body in place of its form; the full page in its
  * Overview tab. While the body is on its way (getDialogContent) the dialog
- * draws the doctype folder's RecordBodySkeleton.vue (doctypes/recordSkeletons),
+ * draws the doctype folder's RecordBodySkeleton.vue (pageFiles/recordSkeletons),
  * shaped by the record or the list row it was opened from.
  */
 export function getRecordBodyProps(

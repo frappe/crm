@@ -35,7 +35,9 @@ const V16_HELPERS = new Set([
   'formDialog',
   'throwError',
 ])
-const fileScriptModules = import.meta.glob('../doctypes/*/*.{js,ts}')
+const fileScriptModules = import.meta.glob(
+  '../../../crm/crm_pages/doctypes/*/*.{js,ts}',
+)
 const fileScriptCache = shallowReactive({})
 // the bundled file each script view runs, as desk v2 names them
 const FILE_NAMES = {
@@ -93,7 +95,7 @@ export function getRecordFileBody(doctype) {
 /** The bundled `<dt_slug>/record`, `list`, `kanban` or `cards` file of a doctype, `.js` or `.ts`. */
 export function getFileScriptLoader(modules, doctype, view) {
   const slug = doctype.toLowerCase().replaceAll(' ', '_')
-  const base = `../doctypes/${slug}/${FILE_NAMES[view]}`
+  const base = `../../../crm/crm_pages/doctypes/${slug}/${FILE_NAMES[view]}`
   return modules[`${base}.js`] || modules[`${base}.ts`] || null
 }
 

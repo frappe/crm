@@ -53,8 +53,10 @@ vi.mock('frappe-ui', () => ({
 }))
 
 const { setEnabled } = await import('@/composables/telephony')
-const { default: contactRecord } = await import('@/doctypes/contact/record.js')
-const { default: contactList } = await import('@/doctypes/contact/list.js')
+const { default: contactRecord } = await import(
+  '@pages/doctypes/contact/record.js'
+)
+const { default: contactList } = await import('@pages/doctypes/contact/list.js')
 
 function open(doc = {}, call = vi.fn()) {
   return runRecordScript(contactRecord, {

@@ -629,7 +629,7 @@ class TestListPage(IntegrationTestCase):
 		)
 
 	def test_every_views_json_is_valid(self):
-		folder = os.path.join(REPOSITORY, "frontend", "src", "doctypes")
+		folder = os.path.join(REPOSITORY, "crm", "crm_pages", "doctypes")
 		for name in sorted(os.listdir(folder)):
 			if not os.path.exists(os.path.join(folder, name, "views.json")):
 				continue
@@ -684,7 +684,7 @@ class TestCardsScript(IntegrationTestCase):
 	"""cards.js: fieldnames of the doctype, a text body, 1 to 6 body lines, at most 2 footer fields."""
 
 	def test_the_note_cards_js_is_clean(self):
-		source = read(REPOSITORY, "frontend", "src", "doctypes", "fcrm_note", "cards.js")
+		source = read(REPOSITORY, "crm", "crm_pages", "doctypes", "fcrm_note", "cards.js")
 		result = cards_check(source)
 		self.assertEqual(result.problems, [])
 		self.assertEqual(
@@ -946,7 +946,7 @@ class TestBundle(IntegrationTestCase):
 		for name in os.listdir(os.path.join(REPOSITORY, checker_sources)):
 			self.assertIn(f"{checker_sources}/{name}", self.manifest["sources"], REBUILD)
 		# the bundle carries every doctype's views.json
-		doctypes = os.path.join("frontend", "src", "doctypes")
+		doctypes = os.path.join("crm", "crm_pages", "doctypes")
 		for name in os.listdir(os.path.join(REPOSITORY, doctypes)):
 			if os.path.exists(os.path.join(REPOSITORY, doctypes, name, "views.json")):
 				self.assertIn(f"{doctypes}/{name}/views.json", self.manifest["sources"], REBUILD)

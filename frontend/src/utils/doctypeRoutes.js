@@ -1,4 +1,4 @@
-import { VIEW_TYPES } from '@/doctypes/views'
+import { VIEW_TYPES } from '@/pageFiles/views'
 
 // Doctypes with a hand-built page; they open there, and their generic URL redirects there.
 // The server reads their paths from crm/api/page_routes.json; tests pin it here.

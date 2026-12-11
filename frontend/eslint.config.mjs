@@ -36,7 +36,10 @@ export default [
     settings: {
       'import-x/resolver-next': [
         createNodeResolver({
-          alias: { '@': [path.resolve(import.meta.dirname, 'src')] },
+          alias: {
+            '@': [path.resolve(import.meta.dirname, 'src')],
+            '@pages': [path.resolve(import.meta.dirname, '../crm/crm_pages')],
+          },
           extensions: ['.js', '.ts', '.jsx', '.tsx', '.vue', '.json'],
         }),
       ],

@@ -101,7 +101,9 @@ describe('Page scripts dialog: editor', () => {
 
   it("finds CRM's own record file by doctype", () => {
     const loader = () => 'source'
-    const sources = { '../../doctypes/crm_lead/record.js': loader }
+    const sources = {
+      '../../../../crm/crm_pages/doctypes/crm_lead/record.js': loader,
+    }
     expect(getRecordSourceLoader('CRM Lead', sources)).toBe(loader)
     expect(getRecordSourceLoader('CRM Task', sources)).toBeNull()
   })

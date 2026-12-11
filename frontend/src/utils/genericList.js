@@ -1,4 +1,4 @@
-import { getViewTypes } from '@/doctypes/views'
+import { getViewTypes } from '@/pageFiles/views'
 import { formatDate, formatDuration, website } from '@/utils'
 import {
   SLA_RESPONSE_TIMES,

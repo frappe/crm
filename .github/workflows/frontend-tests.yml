@@ -68,7 +68,7 @@ jobs:
 
             - name: Oxlint
               if: success() || failure()
-              run: cd frontend && npx oxlint src
+              run: npx oxlint frontend/src crm/crm_pages
 
             - name: Build frontend
               if: success() || failure()

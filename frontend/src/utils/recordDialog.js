@@ -11,7 +11,7 @@ import {
   getFullPageRoute,
   getRouteRecord,
 } from '@/utils/doctypeRoutes'
-import { isDialogRecord } from '@/doctypes/views'
+import { isDialogRecord } from '@/pageFiles/views'
 import { shallowRef, watch } from 'vue'
 import { START_LOCATION } from 'vue-router'
 

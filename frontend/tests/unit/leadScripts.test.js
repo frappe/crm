@@ -79,7 +79,7 @@ vi.mock('@/components/EnrichFromWebsite.vue', () => ({
   default: { name: 'EnrichFromWebsite.vue' },
 }))
 
-const { default: lead } = await import('@/doctypes/crm_lead/record.js')
+const { default: lead } = await import('@pages/doctypes/crm_lead/record.js')
 
 // the header actions the page shows: a hidden one stays in the layer as
 // `condition: false`, which the merge leaves out

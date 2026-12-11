@@ -1,4 +1,4 @@
-import CallSummary from '@/doctypes/crm_call_log/CallSummary.vue'
+import CallSummary from '@pages/doctypes/crm_call_log/CallSummary.vue'
 import { markRaw } from 'vue'
 
 // A call log opens on its summary: who spoke, the recording and what the call led to.

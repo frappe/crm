@@ -1,5 +1,5 @@
 import router from '@/router'
-import { getDoctypeViews, isDialogRecord } from '@/doctypes/views'
+import { getDoctypeViews, isDialogRecord } from '@/pageFiles/views'
 import { getFullPageRoute } from '@/utils/doctypeRoutes'
 import { getRecordBodyProps } from '@/utils/recordBody'
 import {

@@ -76,6 +76,10 @@ export default defineConfig({
     ],
     alias: [
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+      {
+        find: '@pages',
+        replacement: path.resolve(import.meta.dirname, '../crm/crm_pages'),
+      },
       ...absentCodePackAliases(),
       {
         find: /^~icons\/.*/,

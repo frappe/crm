@@ -9,7 +9,7 @@ import {
   isPageScriptSource,
 } from '@/pageScripts/core/source'
 import { validateDefinition } from '@/pageScripts/core/validate'
-import { getAppTabs } from '@/doctypes/views'
+import { getAppTabs } from '@/pageFiles/views'
 
 function runtimeCodes({ script, page, view = 'Form' }) {
   const problems = []

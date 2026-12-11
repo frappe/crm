@@ -7,7 +7,7 @@
 // `"panelSections"` names the side panel sections it adds, each with `when`
 // it shows, for get_script_context.
 // The page script checker bundles these files too (pageScripts/checker).
-const files = import.meta.glob('./*/views.json', {
+const files = import.meta.glob('../../../crm/crm_pages/doctypes/*/views.json', {
   eager: true,
   import: 'default',
 })
@@ -18,7 +18,7 @@ export const VIEW_TYPES = ['list', 'kanban', 'group_by', 'cards']
 const DEFAULT_VIEWS = ['list', 'group_by', 'kanban']
 
 const VIEWS = Object.fromEntries(
-  Object.entries(files).map(([path, views]) => [path.split('/')[1], views]),
+  Object.entries(files).map(([path, views]) => [path.split('/').at(-2), views]),
 )
 
 /** How `doctype`'s pages show, from its views.json; {} without one. */

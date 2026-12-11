@@ -82,7 +82,7 @@ for (const file of [
   vi.doMock(`@/components/${file}`, () => ({ default: { name: file } }))
 }
 
-const { default: deal } = await import('@/doctypes/crm_deal/record.js')
+const { default: deal } = await import('@pages/doctypes/crm_deal/record.js')
 
 // the header actions the page shows: a hidden one stays in the layer as
 // `condition: false`, which the merge leaves out
