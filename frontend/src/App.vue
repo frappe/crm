@@ -23,10 +23,7 @@ import { computed, defineAsyncComponent, provide } from 'vue'
 const session = sessionStore()
 provide('session', session)
 
-const { setColorScheme } = useColorScheme()
-if (!localStorage.getItem('theme')) {
-  setColorScheme('light')
-}
+useColorScheme()
 
 const MobileLayout = defineAsyncComponent(
   () => import('./components/Layouts/MobileLayout.vue'),
