@@ -8,6 +8,7 @@
       as="div"
       class="crm-command-palette"
       nullable
+      @blur.capture="keepRowOnBlur"
       @update:model-value="onSelection"
     >
       <div class="flex items-center border-b border-outline-gray-1 px-1">
@@ -181,7 +182,12 @@ import { getDoctypeLabel } from '@/utils/doctypeRoutes'
 import { getPaletteHints, isCaretAtEnd } from './paletteHints'
 import { correctionNote } from './recordRows'
 import { scopePlaceholder } from './paletteScope'
-import { hrefOf, isRefreshing, usePaletteInput } from './usePaletteInput'
+import {
+  hrefOf,
+  isRefreshing,
+  keepRowOnBlur,
+  usePaletteInput,
+} from './usePaletteInput'
 import { computed } from 'vue'
 import { SHORTCUTS, getModKey, matchesShortcut } from '@/utils/shortcuts'
 import LucideChevronRight from '~icons/lucide/chevron-right'
@@ -250,9 +256,8 @@ const listedItems = computed(() =>
     : commandPaletteItems.value,
 )
 
-// headlessui also selects the active option when the input loses focus, as it
-// does when the Flow answer takes over, or a stale one after a drill-down level
-// replaced the rows: only a row still listed runs
+// Only a row still listed runs, and none under the Flow answer: a drill-down
+// level may have replaced the rows (blur never selects: keepRowOnBlur)
 function onSelection(command) {
   if (!command || askFlow.open) return
   if (commandPaletteItems.value.some((item) => item.id === command.id))

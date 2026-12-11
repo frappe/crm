@@ -7,6 +7,7 @@
       as="div"
       class="crm-command-palette flex min-h-0 flex-1 flex-col"
       nullable
+      @blur.capture="keepRowOnBlur"
       @update:model-value="onSelection"
     >
       <div
@@ -201,7 +202,12 @@ import {
   getPhoneResultGroups,
   isSheetList,
 } from './phoneLayout'
-import { hrefOf, isRefreshing, usePaletteInput } from './usePaletteInput'
+import {
+  hrefOf,
+  isRefreshing,
+  keepRowOnBlur,
+  usePaletteInput,
+} from './usePaletteInput'
 
 const {
   inputRef,
@@ -279,9 +285,8 @@ function onBack() {
   if (!clearCommandPaletteScope()) closeCommandPalette()
 }
 
-// headlessui also selects the active option when the input loses focus, as it
-// does when a sheet takes it or the Flow answer takes over: only a row still
-// listed runs, and none while a sheet is open
+// Only a row still listed runs, and none under a sheet or the Flow answer
+// (blur never selects: keepRowOnBlur)
 function onSelection(command) {
   if (!command || askFlow.open || sheetOpen.value) return
   if (shownItems.value.some((item) => item.id === command.id)) run(command)
