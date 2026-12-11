@@ -11,9 +11,11 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.tests.utils import whitelist_for_tests
 
+from crm.page_scripts.apps import MAX_COMMANDS, PageApps, describe_commands, merge_views
 from crm.page_scripts.check import MAX_SCRIPT_LENGTH, ScriptCheck
 from crm.page_scripts.checker import CHECKER_PATH, CHECKER_TIMEOUT, run_checker
-from crm.page_scripts.names import get_record_file_path
+from crm.page_scripts.context import get_doctype_views
+from crm.page_scripts.names import get_record_file_paths
 from crm.page_scripts.schema import load_schema
 from crm.page_scripts.source import is_page_script
 
@@ -103,6 +105,7 @@ class TestParityWithRuntime(IntegrationTestCase):
 					"knownNames": parity["knownNames"],
 					"docFields": parity["docFields"],
 					"tables": parity["tables"],
+					"commands": parity["commands"],
 				}
 			)
 			got = [[p["code"], p["path"]] for p in result["problems"]]
@@ -274,8 +277,205 @@ class TestAppItems(IntegrationTestCase):
 		)
 
 	def test_a_doctype_name_never_reaches_outside_the_doctypes_folder(self):
-		self.assertIsNone(get_record_file_path("../../../etc/passwd"))
-		self.assertTrue(get_record_file_path("CRM Deal").endswith("/crm_deal/record.js"))
+		self.assertEqual(get_record_file_paths("../../../etc/passwd"), [])
+		self.assertTrue(
+			get_record_file_paths("CRM Deal")[0].endswith("/crm/crm_pages/doctypes/crm_deal/record.js")
+		)
+
+
+class TestAppCommands(IntegrationTestCase):
+	"""page.<app>.<command>(args): commands from the installed apps' crm_pages/commands.js."""
+
+	def check_onopen(self, body: str, doctype: str = "CRM Lead") -> list[dict]:
+		return check(f"export default {{\n  onOpen(page) {{ {body} }},\n}}", doctype).problems
+
+	def test_crm_commands_are_known(self):
+		self.assertEqual(self.check_onopen("page.crm.openSettings({ page: 'telephony' })"), [])
+		self.assertEqual(self.check_onopen("page.crm.openSettings()"), [])
+
+	def test_a_command_the_app_does_not_have_names_the_app_s_commands(self):
+		[problem] = self.check_onopen("page.crm.openSetings()")
+		self.assertEqual((problem["code"], problem["path"]), ("unknown_command", "page.crm.openSetings"))
+		self.assertIn("page.crm has openSettings", problem["message"])
+		self.assertEqual(problem["known"], ["crm.openSettings"])
+
+	def test_a_wrong_argument_name(self):
+		[problem] = self.check_onopen("page.crm.openSettings({ pag: 'telephony' })")
+		self.assertEqual((problem["code"], problem["path"]), ("method_arguments", "page.crm.openSettings"))
+		self.assertIn("no argument 'pag'; it takes ({page?})", problem["message"])
+
+	def test_arguments_are_one_object_of_named_arguments(self):
+		[problem] = self.check_onopen("page.crm.openSettings('telephony')")
+		self.assertEqual(problem["code"], "method_arguments")
+		self.assertIn("one object of named arguments", problem["message"])
+		# a variable may hold the object: not checked
+		self.assertEqual(self.check_onopen("const args = {}; page.crm.openSettings(args)"), [])
+
+	def test_an_app_that_is_not_installed_is_unknown(self):
+		request = {
+			"mode": "check",
+			"source": "export default { onOpen(page) { page.telephony.makeCall({ number: '1' }) } }",
+			"schema": load_schema(),
+			"doctype": "CRM Lead",
+			"view": "Form",
+			"page": "generic",
+			"knownNames": {"fields": []},
+			"docFields": [],
+			"tables": [],
+			"commands": {"crm": {"openSettings": {"args": "({page?})", "doc": ""}}},
+		}
+		[problem] = run_checker(request)["problems"]
+		self.assertEqual((problem["code"], problem["path"]), ("unknown_command", "page.telephony"))
+		self.assertIn("crm", problem["known"])
+		[problem] = run_checker({**request, "otherApps": ["telephony"]})["problems"]
+		self.assertEqual(
+			problem["message"], "page.telephony: the telephony app is not installed on this site"
+		)
+
+	def test_a_command_of_another_view_is_not_on_this_page(self):
+		request = {
+			"mode": "check",
+			"source": "export default { onOpen(page) { page.whatsapp.openChat() } }",
+			"schema": load_schema(),
+			"doctype": "CRM Lead",
+			"view": "List",
+			"page": "generic",
+			"knownNames": {"fields": []},
+			"docFields": [],
+			"tables": [],
+			"rowFields": [],
+			"commands": {"whatsapp": {"openChat": {"args": "()", "doc": "", "views": ["Form"]}}},
+		}
+		[problem] = run_checker(request)["problems"]
+		self.assertEqual((problem["code"], problem["level"]), ("not_on_page", "error"))
+
+	def test_reads_installed_apps_only_in_installed_order(self):
+		apps = PageApps()
+		installed = frappe.get_installed_apps()
+		self.assertIn("crm", apps.apps)
+		self.assertEqual(apps.apps, [app for app in installed if app in apps.apps])
+		self.assertFalse(set(apps.other_apps) & set(installed))
+		commands = apps.get_commands()
+		self.assertEqual(
+			commands["crm"]["openSettings"], {"args": "({page?})", "doc": "Open CRM settings, at a page."}
+		)
+		self.assertTrue(set(commands) <= set(installed))
+
+	def test_reads_a_commands_file_without_running_it(self):
+		source = (
+			"import { x } from '@/y'\nexport default {\n"
+			"  go: { args: '({to, why?})', doc: 'Go.', views: ['Form'], run: (page, { to }) => x(to) },\n"
+			"  bare: { run() {} },\n  odd: 1,\n}"
+		)
+		self.assertEqual(
+			run_checker({"mode": "commands", "source": source}),
+			{
+				"go": {"args": "({to, why?})", "doc": "Go.", "views": ["Form"]},
+				"bare": {"args": "(args)", "doc": ""},
+			},
+		)
+
+	def test_the_context_lists_at_most_max_commands(self):
+		commands = {"app": {f"c{number}": {"args": "()", "doc": "Do."} for number in range(MAX_COMMANDS + 5)}}
+		described, total = describe_commands(commands)
+		self.assertEqual((len(described), total), (MAX_COMMANDS, MAX_COMMANDS + 5))
+		self.assertEqual(described["app.c0"], "() Do.")
+
+	def test_record_layers_put_the_doctype_s_owner_first(self):
+		self.assertEqual(PageApps().get_layer_apps("CRM Lead")[:1], ["crm"])
+		self.assertEqual(PageApps().get_layer_apps("No Such Doctype"), [])
+
+
+class TestLayeredViews(IntegrationTestCase):
+	"""views.json layers as record.js does: the doctype's owner, then the other installed apps in installed order."""
+
+	def setUp(self):
+		self.folder = tempfile.mkdtemp()
+		self.addCleanup(shutil.rmtree, self.folder)
+		real_path = frappe.get_app_path("crm", "crm_pages")
+
+		# CRM's own files stay real; the other apps' folders live in the temp folder, so use names no bench app has
+		def get_path(app, *parts):
+			return os.path.join(real_path if app == "crm" else os.path.join(self.folder, app), *parts)
+
+		for module in ("apps", "names"):
+			patcher = patch(f"crm.page_scripts.{module}.get_path", get_path)
+			patcher.start()
+			self.addCleanup(patcher.stop)
+
+	def write(self, app: str, folder: str, views: dict):
+		path = os.path.join(self.folder, app, "doctypes", folder)
+		os.makedirs(path)
+		with open(os.path.join(path, "views.json"), "w") as file:
+			json.dump(views, file)
+
+	def installed(self, *apps: str):
+		return patch.object(PageApps, "apps", list(apps))
+
+	def test_merge_replaces_keys_and_merges_named_items_by_name(self):
+		merged = merge_views(
+			[
+				{"record": "dialog", "views": ["list"], "tabs": {"a": {"when": "1"}, "b": {"when": "2"}}},
+				{"views": ["list", "cards"], "tabs": {"b": {"when": "3"}, "c": {"when": "4"}}},
+				{},
+				{"panelSections": {"s": {"when": "5"}}, "default_view": "cards"},
+			]
+		)
+		self.assertEqual(
+			merged,
+			{
+				"record": "dialog",
+				"views": ["list", "cards"],
+				"default_view": "cards",
+				"tabs": {"a": {"when": "1"}, "b": {"when": "3"}, "c": {"when": "4"}},
+				"panelSections": {"s": {"when": "5"}},
+			},
+		)
+
+	def test_another_app_layers_on_a_crm_doctype_after_crm(self):
+		self.write(
+			"first_app", "crm_lead", {"tabs": {"events": {"when": "never"}, "chat": {"when": "always"}}}
+		)
+		self.write("second_app", "crm_lead", {"tabs": {"chat": {"when": "calls"}}, "views": ["list"]})
+		with self.installed("first_app", "crm", "second_app"):
+			views = get_doctype_views("CRM Lead")
+		self.assertEqual(views["views"], ["list"])
+		self.assertEqual(
+			views["tabs"],
+			{
+				"events": {"when": "never"},
+				"whatsapp": {"when": "saved record, WhatsApp enabled for CRM"},
+				"chat": {"when": "calls"},
+			},
+		)
+		self.assertIn("next_step", views["panelSections"])
+
+	def test_an_uninstalled_app_does_not_count(self):
+		self.write("uninstalled_app", "crm_lead", {"record": "dialog"})
+		with self.installed("crm"):
+			self.assertNotIn("record", get_doctype_views("CRM Lead"))
+
+	def test_the_owner_is_the_base_of_a_doctype_another_app_owns(self):
+		self.write("frappe", "todo", {"record": "dialog", "views": ["list", "cards"]})
+		self.write("first_app", "todo", {"views": ["list"]})
+		with self.installed("first_app", "frappe"):
+			self.assertEqual(PageApps().get_layer_apps("ToDo"), ["frappe", "first_app"])
+			views = get_doctype_views("ToDo")
+		self.assertEqual((views["record"], views["views"]), ("dialog", ["list"]))
+
+	def test_the_check_reads_the_merged_tabs(self):
+		self.write("first_app", "crm_lead", {"tabs": {"chat": {"when": "always"}}})
+		script = "export default { onOpen(page) { page.tabs.activate('chat') } }"
+		with self.installed("crm", "first_app"):
+			self.assertNotIn("chat", str(check(script, "CRM Lead").problems))
+		self.assertIn("chat", str(check(script, "CRM Lead").problems))
+
+	def test_the_views_mode_checks_the_merged_result(self):
+		self.write("first_app", "crm_lead", {"views": ["list", "grid"]})
+		with self.installed("crm", "first_app"):
+			views = PageApps().get_views("CRM Lead")
+		[problem] = run_checker({"mode": "views", "doctype": "CRM Lead", "views": views})["problems"]
+		self.assertIn('Unknown view type "grid"', problem["message"])
 
 
 class TestPromiseInValue(IntegrationTestCase):
@@ -730,6 +930,10 @@ class TestListPage(IntegrationTestCase):
 				continue
 			doctype = frappe.unscrub(name).replace("Crm ", "CRM ").replace("Fcrm ", "FCRM ")
 			self.assertEqual(run_checker({"mode": "views", "doctype": doctype})["problems"], [], name)
+			# and merged with the installed apps' layers
+			views = PageApps().get_views(doctype)
+			request = {"mode": "views", "doctype": doctype, "views": views}
+			self.assertEqual(run_checker(request)["problems"], [], name)
 
 	def test_run_paths_send_what_their_key_sends(self):
 		ok = """export default {

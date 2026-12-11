@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { build } from 'vite'
+import { appPages } from './app-pages.js'
 
 /**
  * Bundles the page script checker (src/pageScripts/checker/check.js, the
@@ -28,7 +29,8 @@ await build({
   configFile: false,
   root: FRONTEND,
   logLevel: 'warn',
-  plugins: [writeManifest()],
+  // no other app's views.json in the committed bundle: Python sends an app's own
+  plugins: [appPages([]), writeManifest()],
   ssr: { noExternal: true, target: 'node' },
   build: {
     ssr: ENTRY,
@@ -55,6 +57,8 @@ function writeManifest() {
       const sources = {}
       const packages = {}
       for (const id of [...chunk.moduleIds].sort()) {
+        // virtual:app-pages, empty here
+        if (id.startsWith('\0')) continue
         if (id.includes('/node_modules/acorn/')) {
           packages.acorn = ACORN_VERSION
           continue

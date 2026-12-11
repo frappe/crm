@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"about": "The page script format: one source for the frontend engine, the checker and crm.api.scripts. Every record page is 'generic' (GenericRecord.vue).",
+	"about": "The page script format: one source for the frontend engine, the checker and crm.api.scripts. Every record page is 'generic' (GenericRecord.vue). An app's commands, page.<app>.*, come from its crm_pages/commands.js, not from this file.",
 	"pageOf": { "*": "generic" },
 	"views": {
 		"Form": {

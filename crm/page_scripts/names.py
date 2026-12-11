@@ -6,6 +6,7 @@ import frappe
 from frappe.model import default_fields, optional_fields, table_fields
 
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
+from crm.page_scripts.apps import PageApps, get_doctype_folder, get_path
 from crm.page_scripts.checker import CheckerUnavailable, run_checker
 from crm.page_scripts.schema import PageSchema
 
@@ -84,16 +85,14 @@ class SiteNames:
 
 	@cached_property
 	def app_items(self) -> dict[str, list[str]]:
-		"""The tabs, panel sections, quick actions and header actions CRM's own record.js adds, by name: a site script may hide or order them."""
-		path = get_record_file_path(self.schema.doctype)
-		if self.schema.view != "Form" or not path or not os.path.exists(path):
+		"""The tabs, panel sections, quick actions and header actions the apps' record.js add, by name: a site script may hide or order them."""
+		if self.schema.view != "Form":
 			return {}
-		with open(path, encoding="utf-8") as file:  # nosemgrep: frappe-security-file-traversal
-			source = file.read()
-		try:
-			return run_checker({"mode": "appItems", "source": source})
-		except CheckerUnavailable:
-			return {}
+		items = {}
+		for path in get_record_file_paths(self.schema.doctype):
+			for key, names in read_app_items(path).items():
+				items[key] = list(dict.fromkeys(items.get(key, []) + names))
+		return items
 
 	def get_known_names(self) -> dict:
 		"""The names the checker merges with the schema's built-in names, as the runtime does."""
@@ -115,12 +114,22 @@ def is_named_by(name: str, label: str) -> bool:
 	return re.sub(r"[^a-z0-9]", "", name.lower()) == re.sub(r"[^a-z0-9]", "", label.lower())
 
 
-def get_record_file_path(doctype: str) -> str | None:
-	"""CRM's own record.js for `doctype`, as the frontend finds it (data/script.js)."""
-	folder = doctype.lower().replace(" ", "_")
-	if not re.fullmatch(r"\w+", folder):
-		return None
-	return frappe.get_app_path("crm", "crm_pages", "doctypes", folder, "record.js")
+def get_record_file_paths(doctype: str) -> list[str]:
+	"""The installed apps' record.js for `doctype`, in layer order, as the frontend finds them (data/script.js)."""
+	folder = get_doctype_folder(doctype)
+	if not folder:
+		return []
+	paths = [get_path(app, "doctypes", folder, "record.js") for app in PageApps().get_layer_apps(doctype)]
+	return [path for path in paths if os.path.exists(path)]
+
+
+def read_app_items(path: str) -> dict[str, list[str]]:
+	with open(path, encoding="utf-8") as file:  # nosemgrep: frappe-security-file-traversal
+		source = file.read()
+	try:
+		return run_checker({"mode": "appItems", "source": source})
+	except CheckerUnavailable:
+		return {}
 
 
 def get_layout_fieldnames(doctype: str, layout: str) -> set[str]:

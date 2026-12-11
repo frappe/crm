@@ -23,8 +23,9 @@ JSON_BODY = ("keys", "properties", "handlers", "page")
 # whose names do not say them); Lead and Organization are smaller. The `when` of the side panel
 # sections (SLA and the record.js ones) adds 120 on Deal (3,538 to 3,658 on a bench site), 86 on Lead;
 # the header actions the record.js adds 43 more on Deal (3,701), 18 on Lead; the people section and
-# the sections' sticky add 59 more on Deal (3,822 on a bench site)
-JSON_LIMIT = 3885
+# the sections' sticky add 59 more on Deal (3,822 on a bench site); the installed apps' commands
+# (page.<app>.*, at most MAX_COMMANDS) add 111 with CRM and Telephony (3,996 on a bench site)
+JSON_LIMIT = 4050
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
@@ -51,8 +52,9 @@ APP_SECTIONS_SCRIPT = """export default {
   panelSections: { next_step: { hidden: true }, sla: { hidden: true } },
   order: { panelSections: ['connections', 'next_step'] },
 }"""
-# measured on the test site: Deal List 5,132, Lead Kanban 3,287; the API Server Script rule adds 114
-LIST_LIMIT = 6100
+# measured on the test site: Deal List 5,132, Lead Kanban 3,287; the API Server Script rule adds 114;
+# with CRM's and Telephony's commands and their rule, 6,210 on a bench site
+LIST_LIMIT = 6300
 
 
 def setUpModule():
@@ -206,6 +208,18 @@ class TestGetScriptContext(IntegrationTestCase):
 		self.assertEqual(header("CRM Deal"), ["enrich", "create_quotation", "view_customer"])
 		self.assertEqual(header("CRM Organization"), ["enrich"])
 		self.assertEqual(header("Contact"), [])
+
+	def test_lists_the_installed_apps_commands_with_their_rules(self):
+		context = scripts.get_script_context("CRM Lead", "Form")
+		self.assertEqual(context["page"]["crm.openSettings"], "({page?}) Open CRM settings, at a page.")
+		installed = frappe.get_installed_apps()
+		groups = {name.split(".")[0] for name in context["page"] if "." in name}
+		apps = groups - {"toast", "dialog", "tabs", "fields"}
+		self.assertTrue(apps <= set(installed), apps)
+		self.assertTrue(any(rule.startswith("page.<app>.<name>") for rule in context["rules"]))
+		self.assertNotIn("commandsTotal", context)
+		list_page = scripts.get_script_context("CRM Lead", "List")["page"]
+		self.assertIn("crm.openSettings", list_page)
 
 	def test_only_tables_the_page_draws(self):
 		tables = scripts.get_script_context("CRM Deal", "Form")["keys"]["fields"]["tables"]
@@ -383,8 +397,8 @@ class TestContextForms(IntegrationTestCase):
 		context = scripts.get_script_context("CRM Deal", "Form")
 		self.assertEqual(next(iter(context)), "rules")
 		self.assertTrue(all(isinstance(rule, str) for rule in context["rules"]))
-		# 999 before the API Server Script rule (114)
-		self.assertLessEqual(len(json.dumps(context["rules"])), 1120)
+		# 999 before the API Server Script rule (114) and the app commands rule (90)
+		self.assertLessEqual(len(json.dumps(context["rules"])), 1250)
 		self.assertTrue(any("save_script" in rule for rule in context["rules"]))
 
 	def test_a_rule_keeps_values_from_table_rows_on_row_add_and_remove(self):

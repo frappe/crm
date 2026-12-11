@@ -30,11 +30,16 @@ const RESULT = '__pageScript__'
  * tabs. A List or Kanban request also
  * has `rowFields`, the fields every row loads, and `fetchSources`, the other
  * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
- * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
- * the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+ * the classes and functions of old-format scripts. `{ mode: 'views', doctype, views? }` gives
+ * `views`, or else the doctype's views.json in the bundle ({} without one), with
+ * `problems`, what it gets wrong.
  * `{ mode: 'appItems', source }` gives the names of the tabs, panel sections,
  * quick actions and header actions a CRM record.js adds, by key, so a site
- * script may hide or order them.
+ * script may hide or order them. `{ mode: 'commands', source }` gives the
+ * declarations of an app's commands.js, `{ <name>: { args, doc, views? } }`.
+ * A check request may have `commands`, the installed apps' declarations by
+ * app, `otherApps`, the bench's apps that are not installed, and `views`,
+ * the doctype's views.json merged from the installed apps' layers.
  * A Cards request also has `fieldTypes`, each row field's type.
  */
 async function main() {
@@ -45,16 +50,43 @@ async function main() {
 function answer(request) {
   if (request.mode === 'outline') return request.sources.map(outlineOldScript)
   if (request.mode === 'views') {
-    const views = getDoctypeViews(request.doctype)
+    const views = request.views || getDoctypeViews(request.doctype)
     return { ...views, problems: getViewsProblems(views) }
   }
   if (request.mode === 'appItems') return getAppItemNames(request.source)
+  if (request.mode === 'commands') return getCommandDeclarations(request.source)
   return checkScript(request)
 }
 
 const APP_ITEM_KEYS = ['tabs', 'panelSections', 'quickActions', 'header']
 
 function getAppItemNames(source) {
+  const value = buildModuleExport(source)
+  if (!value) return {}
+  const names = APP_ITEM_KEYS.filter((key) => isPlainObject(value[key])).map(
+    (key) => [key, Object.keys(value[key])],
+  )
+  return Object.fromEntries(names)
+}
+
+// what a commands.js declares of each command: args, doc and views, when written as literals
+function getCommandDeclarations(source) {
+  const value = buildModuleExport(source) || {}
+  const declarations = Object.entries(value)
+    .filter(([, command]) => isPlainObject(command))
+    .map(([name, { args, doc, views }]) => [
+      name,
+      {
+        args: typeof args === 'string' ? args : '(args)',
+        doc: typeof doc === 'string' ? doc : '',
+        ...(Array.isArray(views) ? { views } : {}),
+      },
+    ])
+  return Object.fromEntries(declarations)
+}
+
+// the default export of a module (an app's own file), built without running it
+function buildModuleExport(source) {
   const program = parse(source, {
     ecmaVersion: 'latest',
     sourceType: 'module',
@@ -63,19 +95,18 @@ function getAppItemNames(source) {
   const exported = program.body.find(
     (statement) => statement.type === 'ExportDefaultDeclaration',
   )?.declaration
-  if (exported?.type !== 'ObjectExpression') return {}
-  const value = new Definition(program).build(exported)
-  const names = APP_ITEM_KEYS.filter((key) => isPlainObject(value[key])).map(
-    (key) => [key, Object.keys(value[key])],
-  )
-  return Object.fromEntries(names)
+  if (exported?.type !== 'ObjectExpression') return null
+  return new Definition(program).build(exported)
 }
 
 // a record that opens in a dialog draws its tabs and side panel on its full page only
 const FULL_PAGE_KEYS = ['panelSections', 'tabs']
 
 function checkDialogKeys(value, request, report) {
-  if (request.view !== 'Form' || !isDialogRecord(request.doctype)) return
+  const isDialog = request.views
+    ? request.views.record === 'dialog'
+    : isDialogRecord(request.doctype)
+  if (request.view !== 'Form' || !isDialog) return
   for (const key of FULL_PAGE_KEYS.filter((key) => key in value)) {
     const message = `${request.doctype} opens in a dialog: ${key} show only on its full page`
     report({ path: key, code: 'full_page_only', message })
@@ -124,7 +155,13 @@ function checkScript(request) {
     page: request.page,
   })
   const appTabs =
-    request.view === 'Form' ? Object.keys(getAppTabs(request.doctype)) : []
+    request.view === 'Form'
+      ? Object.keys(
+          request.views
+            ? request.views.tabs || {}
+            : getAppTabs(request.doctype),
+        )
+      : []
   const definition = new Definition(program)
   const value = definition.build(exported)
   const reportAtPath = (problem) =>
@@ -153,6 +190,8 @@ function checkScript(request) {
     valueFunctions: getValueFunctions(value, schema, definition.functions),
     rowFields: getRowFields(request, value),
     listFields: request.knownNames.fields,
+    commands: request.commands,
+    otherApps: request.otherApps,
     report,
   })
   const methods = [

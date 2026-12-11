@@ -15,6 +15,7 @@ import { reporterFor } from './problems'
 import { getPageSchema, schemaJson } from './schema'
 import { getDoctypeFields, getDynamicNames } from './meta'
 import { USER_LAYOUT } from '@/data/userLayout'
+import { getCommands } from '@/pageFiles/apps'
 import { computed, effectScope, toRaw } from 'vue'
 
 export { isPageScriptModule, isPageScriptSource }
@@ -69,6 +70,7 @@ export async function setupPageScripts(doctype, view, context, scripts) {
     fields?.childDoctypes || {},
     report,
   )
+  host.commands = await getCommands()
   const controllers = []
   // a tab an earlier script adds, as record.js's Events, a later one may patch
   const addedTabs = []
@@ -104,7 +106,7 @@ const VIEW_STORES = {
  * writes the view's stores, and its `onOpen` runs as the controller's
  * `onLoad`. A view the schema lacks skips its scripts.
  */
-function setupViewScripts(doctype, view, context, scripts) {
+async function setupViewScripts(doctype, view, context, scripts) {
   if (!schemaJson.views[view]) {
     for (const { name } of scripts) {
       reporterFor(name)({
@@ -117,6 +119,7 @@ function setupViewScripts(doctype, view, context, scripts) {
   }
   const schema = getPageSchema(doctype, view)
   const host = createListHost(doctype, context, reporterFor(doctype))
+  host.commands = await getCommands()
   return scripts.flatMap((script) => {
     const definition = getDefinition(script)
     if (!definition) return []
@@ -207,6 +210,7 @@ export async function replacePageScript(doctype, context, { name, source }) {
     fields?.childDoctypes || {},
     report,
   )
+  host.commands = await getCommands()
   const page = createPage(host, schema, report)
   const stores = describe({
     doctype,

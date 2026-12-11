@@ -6,6 +6,8 @@ export default {
     './index.html',
     './src/**/*.{vue,js,ts,jsx,tsx}',
     '../crm/crm_pages/**/*.{vue,js,ts,jsx,tsx}',
+    // other bench apps' crm_pages folders, which CRM's build collects (app-pages.js)
+    '../../*/*/crm_pages/**/*.{vue,js,ts,jsx,tsx}',
     ...frappeUIContent,
     // @whatsapp/ui source, beside CRM or the pinned release whatsapp-ui.js clones — its icons
     // are `lucide-*` utility classes, and unscanned source fails silently as blank icons

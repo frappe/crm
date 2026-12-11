@@ -6,10 +6,12 @@ import {
   absentCodePackAliases,
   frameworkUIExportAliases,
 } from './framework-ui.js'
+import { appPages } from './app-pages.js'
 
 export default defineConfig({
   // vueJsx: utils/dialogs.jsx draws createDialog's dialogs
-  plugins: [vue(), vueJsx()],
+  // appPages([]): no other app's folder, so tests do not depend on the bench
+  plugins: [vue(), vueJsx(), appPages([])],
   test: {
     globals: true,
     environment: 'happy-dom',
