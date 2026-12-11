@@ -3,12 +3,15 @@
   <div
     :class="
       inline
-        ? 'flex w-full flex-1 flex-col items-center px-4'
+        ? [
+            'flex w-full flex-1 flex-col items-center px-4',
+            { 'justify-center': centered },
+          ]
         : 'relative flex h-full w-full justify-center'
     "
   >
     <!-- a third of the way down the space the parent gives, at least 3rem -->
-    <div v-if="inline" class="min-h-12 grow" />
+    <div v-if="inline && !centered" class="min-h-12 grow" />
     <div
       class="flex w-full flex-col items-center gap-3 px-4"
       :class="[
@@ -19,7 +22,7 @@
     >
       <Icon :icon="icon" class="size-7.5 text-ink-gray-5" />
       <div class="flex flex-col items-center gap-1 text-balance text-center">
-        <span class="text-lg-medium text-ink-gray-8">
+        <span v-if="computedTitle" class="text-lg-medium text-ink-gray-8">
           {{ computedTitle }}
         </span>
         <span v-if="computedDescription" class="text-p-base text-ink-gray-6">
@@ -53,7 +56,7 @@
         />
       </div>
     </div>
-    <div v-if="inline" class="min-h-12 grow-[2]" />
+    <div v-if="inline && !centered" class="min-h-12 grow-[2]" />
   </div>
 </template>
 <script setup>
@@ -61,7 +64,7 @@ import Icon from '@/components/Icon.vue'
 import { computed } from 'vue'
 
 const props = defineProps({
-  name: { type: String, required: true },
+  name: { type: String, default: '' },
   title: { type: String, default: '' },
   description: { type: String, default: '' },
   icon: {
@@ -70,6 +73,8 @@ const props = defineProps({
   },
   top: { type: String, default: '35%' },
   inline: { type: Boolean, default: false },
+  // with `inline`: in the middle of the space instead of a third of the way down
+  centered: { type: Boolean, default: false },
   width: { type: String, default: 'md' },
   // true when the list is empty only because of the applied filters
   filtered: { type: Boolean, default: false },
@@ -81,7 +86,8 @@ const props = defineProps({
 
 const computedTitle = computed(() => {
   if (props.filtered) return __('No {0} Found', [__(props.name)])
-  return props.title ? props.title : __('No {0} Found', [__(props.name)])
+  if (props.title || !props.name) return props.title
+  return __('No {0} Found', [__(props.name)])
 })
 
 const computedDescription = computed(() => {
@@ -93,7 +99,7 @@ const computedDescription = computed(() => {
 const widthClass = computed(() => {
   switch (props.width) {
     case 'sm':
-      return 'max-w-64'
+      return 'max-w-80'
     case 'lg':
       return 'max-w-3xl'
     default:

@@ -1,21 +1,22 @@
 <template>
-  <HomeEmptyState
+  <EmptyState
     v-if="resource.data && !data.forecasting"
-    class="h-full rounded-4 border border-outline-elevation-2 bg-surface-elevation-2 p-4"
+    inline
+    centered
+    width="sm"
+    class="h-full rounded-4 border border-outline-elevation-2 bg-surface-elevation-2 !px-0 py-4"
     icon="lucide-trending-up"
+    :description="
+      __('{0} to see expected revenue.', [__('Turn on forecasting')])
+    "
   >
-    {{ beforeCta }}
-    <button
-      v-if="isAdmin()"
-      type="button"
-      class="text-ink-gray-8 underline underline-offset-2 hover:text-ink-gray-9"
-      @click="openForecastingSettings"
-    >
-      {{ __('Turn on forecasting') }}
-    </button>
-    <template v-else>{{ __('Turn on forecasting') }}</template>
-    {{ afterCta }}
-  </HomeEmptyState>
+    <template v-if="isAdmin()" #actions>
+      <Button
+        :label="__('Turn on forecasting')"
+        @click="openForecastingSettings"
+      />
+    </template>
+  </EmptyState>
   <NumberCard
     v-else
     :title="__('Expected revenue')"
@@ -49,14 +50,14 @@
   </NumberCard>
 </template>
 <script setup>
-import HomeEmptyState from '@/components/Home/HomeEmptyState.vue'
 import PeriodPicker from '@/components/Home/PeriodPicker.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { useHomeWidget } from '@/composables/homeWidget'
 import { openSettings } from '@/composables/settings'
 import { usersStore } from '@/stores/users'
 import { formatPercentChange } from '@/utils/home'
 import { formatCompactNumber } from '@/utils/numberFormat'
-import { Tooltip } from 'frappe-ui'
+import { Button, Tooltip } from 'frappe-ui'
 import { NumberCard } from 'frappe-ui/charts'
 import { computed } from 'vue'
 
@@ -82,10 +83,6 @@ const delta = computed(() => {
   if (delta != null) return delta
   return sparkline?.[0] === 0 && value > 0 ? Infinity : null
 })
-
-const [beforeCta, afterCta] = __('{0} to see expected revenue.', []).split(
-  '{0}',
-)
 
 function openForecastingSettings() {
   openSettings('dashboard')

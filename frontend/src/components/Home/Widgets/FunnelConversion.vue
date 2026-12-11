@@ -5,6 +5,7 @@
     :resource="resource"
     :emptyText="__('No leads or deals in this period.')"
     emptyIcon="lucide-filter"
+    skeleton="block"
   >
     <template #tabs>
       <PeriodPicker

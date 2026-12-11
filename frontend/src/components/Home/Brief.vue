@@ -52,15 +52,19 @@
       v-else-if="!items.length"
       class="flex min-h-[180px] flex-col justify-center rounded-4 border border-outline-gray-2 bg-surface-elevation-2 p-6"
     >
-      <HomeEmptyState
+      <EmptyState
+        inline
+        centered
+        width="sm"
+        class="!px-0"
         icon="lucide-check-check"
         :title="__('You\'re all caught up')"
-        :text="emptyLine.text"
+        :description="emptyLine.text"
       >
         <template v-if="emptyLine.team" #actions>
           <Button :label="__('View team')" @click="tab = 'team'" />
         </template>
-      </HomeEmptyState>
+      </EmptyState>
     </div>
     <ol
       v-else
@@ -134,9 +138,9 @@
 </template>
 <script setup>
 import BriefAction from '@/components/Home/BriefAction.vue'
-import HomeEmptyState from '@/components/Home/HomeEmptyState.vue'
 import HomeTabs from '@/components/Home/HomeTabs.vue'
 import PeriodPicker from '@/components/Home/PeriodPicker.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { usersStore } from '@/stores/users'
 import {
   briefAge,
