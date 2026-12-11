@@ -38,13 +38,34 @@
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-2">
-      <div v-if="loading" class="flex flex-1 items-center justify-center">
-        <LoadingIndicator class="size-4 text-ink-gray-5" />
+      <div
+        v-if="loading"
+        :aria-label="__('Loading')"
+        aria-busy="true"
+        class="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
+        <Skeleton
+          v-if="skeleton === 'block'"
+          class="mx-2 mb-3 flex-1 rounded-4"
+        />
+        <template v-else>
+          <div
+            v-for="row in SKELETON_ROWS"
+            :key="row"
+            class="flex h-10 shrink-0 items-center justify-between gap-4 px-2"
+          >
+            <Skeleton class="h-3.5 w-2/5 rounded" />
+            <Skeleton class="h-3.5 w-12 rounded" />
+          </div>
+        </template>
       </div>
-      <HomeEmptyState
+      <EmptyState
         v-else-if="!rows.length"
-        class="flex-1 px-4 pb-10"
-        :text="emptyText"
+        inline
+        centered
+        width="sm"
+        class="!px-0 pb-10"
+        :description="emptyText"
         :icon="emptyIcon"
       />
       <slot v-else :rows="rows" />
@@ -66,10 +87,10 @@
   </div>
 </template>
 <script setup>
-import HomeEmptyState from '@/components/Home/HomeEmptyState.vue'
-import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
 import PeriodPicker from '@/components/Home/PeriodPicker.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { RECORD_LABELS } from '@/utils/home'
+import { Skeleton } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -81,7 +102,12 @@ const props = defineProps({
   viewAll: { type: Object, default: null },
   emptyText: { type: String, required: true },
   emptyIcon: { type: String, default: 'lucide-check-circle-2' },
+  // 'rows' for lists and tables, 'block' for a chart
+  skeleton: { type: String, default: 'rows' },
 })
+
+// More than any widget's body fits; the body clips the rest
+const SKELETON_ROWS = 8
 
 const emit = defineEmits(['update:config'])
 

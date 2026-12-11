@@ -19,8 +19,8 @@
     </template>
     <template #tabs>
       <Button
+        variant="ghost"
         icon="lucide-plus"
-        class="rounded-full"
         :tooltip="__('New call')"
         @click="showNewMeeting = true"
       />
@@ -96,11 +96,6 @@
             @click.stop
           />
         </RouterLink>
-
-        <div
-          v-if="next(rows) && rest(rows).length"
-          class="mx-2 my-1.5 border-t border-outline-gray-2"
-        />
 
         <ItemListRow
           v-for="row in rest(rows)"

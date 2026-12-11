@@ -93,12 +93,15 @@
             </div>
           </template>
         </DashboardGrid>
-        <HomeEmptyState
+        <EmptyState
           v-else-if="!loading"
-          class="flex-1 p-5"
+          inline
+          centered
+          width="sm"
+          class="!px-1 py-5"
           icon="lucide-layout-dashboard"
           :title="__('Nothing on Home yet')"
-          :text="
+          :description="
             availableWidgets.length
               ? __('Add widgets to see what needs you next.')
               : __('Widgets will appear here once they are available.')
@@ -114,9 +117,9 @@ import DashboardGrid from '@/components/Dashboard/DashboardGrid.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import AskFlow from '@/components/Home/AskFlow.vue'
 import Brief from '@/components/Home/Brief.vue'
-import HomeEmptyState from '@/components/Home/HomeEmptyState.vue'
 import HomeHeader from '@/components/Home/HomeHeader.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { getWidget } from '@/components/Home/widgets'
 import { useAskFlow, useBrief } from '@/composables/homeWidget'

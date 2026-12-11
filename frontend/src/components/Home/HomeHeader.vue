@@ -4,6 +4,10 @@
       {{ greeting }}
     </h1>
     <p v-if="summary" class="text-p-base text-ink-gray-6">{{ summary }}</p>
+    <!-- one line of the summary: on a phone it can wrap to two, but a short one does not -->
+    <div v-else-if="count === null" class="flex h-[21px] items-center">
+      <Skeleton class="h-3.5 w-64 max-w-full rounded" />
+    </div>
   </div>
 </template>
 
@@ -11,6 +15,7 @@
 import { usersStore } from '@/stores/users'
 import { briefSummary } from '@/utils/brief'
 import { greetingFor } from '@/utils/home'
+import { Skeleton } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
