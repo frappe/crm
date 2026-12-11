@@ -16,15 +16,16 @@ def get_actions(doctype: str, name: str) -> dict:
 	if status_field:
 		fields.append("status")
 	row = _get_readable_row(doctype, name, fields)
-	can_write = bool(frappe.has_permission(doctype, "write", row.name))
+	can_write = frappe.has_permission(doctype, "write", row.name)
+	can_email = frappe.has_permission(doctype, "email", row.name)
 	return {
 		"status": row.get("status"),
 		"statuses": _get_statuses(meta, status_field) if can_write else [],
 		"emails": _values(row, email_fields),
 		"phones": _values(row, phone_fields),
 		"_assign": frappe.parse_json(row.get("_assign") or "[]"),
-		"can_write": can_write,
-		"can_email": bool(frappe.has_permission(doctype, "email", row.name)),
+		"can_write": bool(can_write),
+		"can_email": bool(can_email),
 	}
 
 

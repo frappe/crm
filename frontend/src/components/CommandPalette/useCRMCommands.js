@@ -238,6 +238,8 @@ function pageViewRows(context, tracked, typed) {
     rank: CONTEXT_RANK + 2,
     resolve,
   }).map((command) => tracked(linked(command), 'navigation'))
+}
+
 // a record row opens it; Right arrow (a phone's chevron) opens its actions
 function recordRow(command, tracked) {
   const actions = recordActionsTab(command.record, command.to, {
