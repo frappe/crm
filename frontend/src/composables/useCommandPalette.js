@@ -12,6 +12,8 @@ export const commandPaletteOpen = computed({
   set: (open) => (open ? openCommandPalette() : closeCommandPalette()),
 })
 export const commandPaletteQuery = ref('')
+// the doctype a search is narrowed to, held with the query
+export const commandPaletteScope = ref(null)
 
 const commandProvider = shallowRef(() => [])
 const contextualProvider = shallowRef(() => [])
@@ -31,12 +33,19 @@ const currentCommands = computed(() => {
 })
 
 export const commandPaletteGroups = computed(() => {
-  return groupCommands(currentCommands.value, commandPaletteQuery.value)
+  const listed = currentCommands.value.filter((command) => !command.pinned)
+  return groupCommands(listed, commandPaletteQuery.value)
 })
 
-export const commandPaletteItems = computed(() => {
-  return commandPaletteGroups.value.flatMap((group) => group.items)
-})
+/** Rows drawn under the scrolling list, in their own order. */
+export const commandPalettePinned = computed(() =>
+  currentCommands.value.filter((command) => command.pinned),
+)
+
+export const commandPaletteItems = computed(() => [
+  ...commandPaletteGroups.value.flatMap((group) => group.items),
+  ...commandPalettePinned.value,
+])
 
 export function setCommandPaletteProvider(provider) {
   commandProvider.value = provider
@@ -63,10 +72,11 @@ export function useCommandPaletteContext(provider) {
   })
 }
 
-/** Opens the palette over the current route; resolves once "#search" is in the URL. */
+/** Opens the palette over the current route, with no text or scope; resolves once "#search" is in the URL. */
 export async function openCommandPalette() {
   stack.value = []
   commandPaletteQuery.value = ''
+  commandPaletteScope.value = null
   if (commandPaletteOpen.value) return
   previousFocus = document.activeElement
   await searchLayer.open()
@@ -78,6 +88,20 @@ export async function openCommandPalette() {
  */
 export function closeCommandPalette() {
   return searchLayer.close()
+}
+
+/** Narrows the search to `doctype`'s records and starts its text afresh. */
+export function setCommandPaletteScope(doctype) {
+  stack.value = []
+  commandPaletteScope.value = doctype
+  commandPaletteQuery.value = ''
+}
+
+/** Leaves the scope; the typed text stays. Returns false when there was none. */
+export function clearCommandPaletteScope() {
+  if (!commandPaletteScope.value) return false
+  commandPaletteScope.value = null
+  return true
 }
 
 export function restoreCommandPaletteFocus() {
@@ -107,7 +131,8 @@ export async function runCommandPaletteItem(command) {
   }
 }
 
-async function openChildren(command) {
+/** Opens a drill-down level: `command` has a `title` and async `children()`. */
+export async function openChildren(command) {
   commandPaletteLoading.value = true
   try {
     const commands = checkedFirst(await command.children())

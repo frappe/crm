@@ -13,6 +13,10 @@ import {
 } from './searchableDoctypes'
 
 const RECORD_MIN_LENGTH = 2
+// rows of the one doctype a scoped search asks for
+export const SCOPE_LIMIT = 20
+// never typed, so a scoped key cannot be mistaken for typed text
+const SCOPE_SEPARATOR = '\u0001'
 // the server finds no activity under 3 characters
 const ACTIVITY_MIN_LENGTH = 3
 // activity is slower and less wanted than records: wait for typing to pause
@@ -24,15 +28,31 @@ export function searchKey(text) {
     .toLocaleLowerCase()
 }
 
+/** The records channel's key: the text, after its scope's doctype when there is one. */
+export function recordKey(text, scope = null) {
+  return scope
+    ? `${scope}${SCOPE_SEPARATOR}${searchKey(text)}`
+    : searchKey(text)
+}
+
+function parseRecordKey(key) {
+  const at = key.indexOf(SCOPE_SEPARATOR)
+  return at < 0
+    ? { scope: null, query: key }
+    : { scope: key.slice(0, at), query: key.slice(at + 1) }
+}
+
 /**
  * The palette's server search. Records (and, for no text, recent and upcoming) and
  * activity each send one request at a time and keep their answers while the palette is
- * open; doctypes are matched here. Every getter takes the current text.
+ * open; doctypes are matched here. Every getter takes the current text, and the record
+ * getters the scope: a doctype that narrows the records to its own, up to 20, with no
+ * activity searched.
  */
 export function createPaletteSearch(user) {
   const records = createSearchChannel({
-    fetch: (query) => fetchRecords(query, user),
-    accepts: (query) => !query || query.length >= RECORD_MIN_LENGTH,
+    fetch: (key) => fetchRecords(parseRecordKey(key), user),
+    accepts: (key) => acceptsRecordKey(parseRecordKey(key)),
     onError: (error) =>
       console.error('Command palette record search failed', error),
   })
@@ -55,33 +75,52 @@ export function createPaletteSearch(user) {
       records.clear('')
       activity.clear()
     },
-    search(text) {
-      records.search(searchKey(text))
-      activity.search(searchKey(text))
+    search(text, scope = null) {
+      records.search(recordKey(text, scope))
+      // a scoped search lists records only
+      activity.search(scope ? null : searchKey(text))
     },
-    records: (text) =>
-      rowsFor(records, text, (answer) => answer.matches, recordContains),
+    records: (text, scope = null) => recordRows(records, text, scope),
     activity: (text) =>
-      rowsFor(activity, text, (answer) => answer, hitContains),
-    recent: () => records.best('')?.answer.recent || [],
+      rowsFor(activity, searchKey(text), (answer) => answer, hitContains),
+    recent: (scope = null) =>
+      (records.best('')?.answer.recent || []).filter(
+        (row) => !scope || row.doctype === scope,
+      ),
     upcoming: () => records.best('')?.answer.upcoming || [],
     doctypes: (text) => matchDoctypes(searchableDoctypes.value, text),
-    isSearchingRecords: (text) =>
-      Boolean(searchKey(text)) && records.isPending(searchKey(text)),
+    isSearchingRecords: (text, scope = null) =>
+      Boolean(searchKey(text)) && records.isPending(recordKey(text, scope)),
     isSearchingActivity: (text) => activity.isPending(searchKey(text)),
-    hasRecordError: (text) => records.hasFailed(searchKey(text)),
+    hasRecordError: (text, scope = null) =>
+      records.hasFailed(recordKey(text, scope)),
   }
 }
 
-// Another text's answer shows only the rows that also contain this text.
-function rowsFor(channel, text, rowsOf, contains) {
+function acceptsRecordKey({ scope, query }) {
+  if (!query) return !scope
+  return query.length >= RECORD_MIN_LENGTH
+}
+
+// another scope's answer never stands in for this one's
+function recordRows(channel, text, scope) {
   const query = searchKey(text)
-  const found = query ? channel.best(query) : null
+  if (!query) return []
+  const rows = rowsFor(
+    channel,
+    recordKey(text, scope),
+    (answer) => answer.matches,
+    (row) => recordContains(row, query),
+  )
+  return rows.filter((row) => (scope ? row.doctype === scope : true))
+}
+
+// Another text's answer shows only the rows that also contain this text.
+function rowsFor(channel, key, rowsOf, contains) {
+  const found = key ? channel.best(key) : null
   if (!found) return []
   const rows = rowsOf(found.answer)
-  return found.query === query
-    ? rows
-    : rows.filter((row) => contains(row, query))
+  return found.query === key ? rows : rows.filter((row) => contains(row, key))
 }
 
 // search_records rows: doctype, name, title, then the fields the server searched
@@ -104,15 +143,25 @@ export function hitContains(hit, query) {
   return searchKey(stripMarks(text)).includes(query)
 }
 
-// typed text: search_records; no text: search for recent and upcoming
-async function fetchRecords(query, user) {
+// typed text: search_records (a scope's list of doctypes goes by POST); no text:
+// search for recent and upcoming
+async function fetchRecords({ scope, query }, user) {
   if (query) {
-    const rows = await frappeRequest({
-      url: 'crm.api.command_palette.search_records',
-      method: 'GET',
-      params: { query },
-    })
-    return { matches: rows || [], recent: [], upcoming: [] }
+    const rows = await frappeRequest(
+      scope
+        ? {
+            url: 'crm.api.command_palette.search_records',
+            method: 'POST',
+            params: { query, doctypes: [scope], limit: SCOPE_LIMIT },
+          }
+        : {
+            url: 'crm.api.command_palette.search_records',
+            method: 'GET',
+            params: { query },
+          },
+    )
+    const matches = (rows || []).slice(0, scope ? SCOPE_LIMIT : undefined)
+    return { matches, recent: [], upcoming: [] }
   }
   const recent = readRecent(user)
   const data = await frappeRequest({

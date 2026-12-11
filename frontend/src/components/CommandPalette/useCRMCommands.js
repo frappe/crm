@@ -9,19 +9,37 @@ import {
   commandPaletteDepth,
   commandPaletteOpen,
   commandPaletteQuery,
+  commandPaletteScope,
   commandPaletteSearching,
   getCommandPaletteContext,
   setCommandPaletteProvider,
 } from '@/composables/useCommandPalette'
-import { getDoctypeIcon, getSidebarSections } from '@/utils/navigation'
-import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { createFromList } from '@/utils/createRecord'
+import { getSidebarSections } from '@/utils/navigation'
+import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { requestListCreate } from '@/composables/listCreateRequest'
 import { activityHashFor } from '@/utils/activityHash'
 import { isDialogRecord } from '@/pageFiles/views'
 import { activityCommand } from './activityCommands'
 import { navigateCommands } from './navigateCommands'
 import { askFlowCommands } from './askFlowCommands'
-import { createPaletteSearch, recordKeywords } from './paletteSearch'
+import { createPaletteSearch } from './paletteSearch'
+import { searchableDoctypes } from './searchableDoctypes'
+import {
+  canScope,
+  getListRouteDoctype,
+  getPageDoctype,
+  scopeCommand,
+  scopeHintCommand,
+  scopeTab,
+  typedScopeCommand,
+} from './paletteScope'
+import { recordCommand, recordCommands } from './recordRows'
+import {
+  findCommand,
+  getCreateTextCommand,
+  getTextDoctype,
+} from './typedTextCommands'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import { prettyDate } from '@/utils'
@@ -105,22 +123,44 @@ export function useCRMCommands() {
 }
 
 function buildCommands(context) {
-  const { capture, isManager, whatsappInstalled, search, views } = context
-  const tracked = trackWith(capture)
+  const scope = commandPaletteScope.value
+  const tracked = trackWith(context.capture, scope)
+  const commands = scope
+    ? scopedCommands(context, tracked, scope)
+    : allCommands(context, tracked)
+  const find = findCommand(
+    commandPaletteQuery.value,
+    getTextDoctype(scope, getPageDoctype(context.route), (doctype) =>
+      Boolean(getDoctypeRoute(doctype)),
+    ),
+    searchableDoctypes.value,
+  )
+  return ordered([
+    ...commands,
+    ...(find ? [tracked(linked(find), 'find')] : []),
+  ])
+}
+
+function allCommands(context, tracked) {
+  const { isManager, whatsappInstalled, search, views } = context
   const query = commandPaletteQuery.value
   const typed = Boolean(query.trim())
   const records = search.records(query)
-  return ordered([
+  const navigate = navigationCommands(tracked, views, search.doctypes(query))
+  const scopeRows = typedScopeCommands(navigate, query, tracked)
+  return [
     ...(typed ? [] : upcomingCommands(search.upcoming(), tracked)),
+    ...pageScopeCommands(context, tracked, typed),
     ...contextualCommands(tracked),
-    ...navigationCommands(tracked, views, search.doctypes(query)),
+    ...navigate,
+    ...scopeRows,
     ...createCommands(tracked),
     ...settingsCommands(tracked, isManager, whatsappInstalled.value),
     ...(search.hasRecordError(query) ? [searchErrorCommand()] : []),
-    ...(typed ? [] : search.recent()).map((item) =>
-      recordCommand(item, 'Recent', tracked),
+    ...(typed ? [] : search.recent()).map((row) =>
+      tracked(linked(recordCommand(row, 'Recent')), 'record'),
     ),
-    ...records.map((item) => recordCommand(item, 'Records', tracked)),
+    ...recordRowCommands(records, query, tracked),
     ...(!records.length && search.isSearchingRecords(query)
       ? [searchingCommand('records', 'Searching records…', 'Records')]
       : []),
@@ -130,10 +170,90 @@ function buildCommands(context) {
     ...(search.isSearchingActivity(query)
       ? [searchingCommand('activity', 'Searching activity…', 'In activity')]
       : []),
+    // text that names a record type asks for its list, not a record of that name
+    ...(scopeRows.length
+      ? []
+      : createTextCommands(context, tracked, null, records)),
     ...askFlowCommands(query, context.route).map((command) =>
       tracked(command, 'ask-flow'),
     ),
-  ])
+  ]
+}
+
+// one doctype's records: its recent ones before any text, up to 20 found after
+function scopedCommands(context, tracked, scope) {
+  const { search } = context
+  const query = commandPaletteQuery.value
+  if (!query.trim()) {
+    const recent = search.recent(scope)
+    return recent.length
+      ? recent.map((row) =>
+          tracked(linked(recordCommand(row, 'Recent')), 'record'),
+        )
+      : [scopeHintCommand(scope)]
+  }
+  const records = search.records(query, scope)
+  return [
+    ...(search.hasRecordError(query, scope) ? [searchErrorCommand()] : []),
+    ...recordRowCommands(records, query, tracked),
+    ...(!records.length && search.isSearchingRecords(query, scope)
+      ? [searchingCommand('records', 'Searching records…', 'Records')]
+      : []),
+    ...createTextCommands(context, tracked, scope, records),
+    ...askFlowCommands(query, context.route).map((command) =>
+      tracked(command, 'ask-flow'),
+    ),
+  ]
+}
+
+function recordRowCommands(rows, query, tracked) {
+  return recordCommands(rows, query).map((command) =>
+    tracked(linked(command), 'record'),
+  )
+}
+
+// a row with a route opens it; the palette draws it as a link
+function linked(command) {
+  return { ...command, perform: () => router.push(command.to) }
+}
+
+// On a list or record page of a scopable doctype, the empty palette offers its search first.
+function pageScopeCommands(context, tracked, typed) {
+  const doctype = getPageDoctype(context.route)
+  if (typed || !canScope(searchableDoctypes.value, doctype)) return []
+  const group = getCommandPaletteContext()[0]?.group || getDoctypeLabel(doctype)
+  return [
+    tracked(scopeCommand(doctype, { group, rank: CONTEXT_RANK + 1 }), 'scope'),
+  ]
+}
+
+function typedScopeCommands(navigate, query, tracked) {
+  const command = typedScopeCommand(navigate, query)
+  return command ? [tracked(command, 'scope')] : []
+}
+
+function createTextCommands(context, tracked, scope, records) {
+  const text = commandPaletteQuery.value
+  const { search } = context
+  const create = (doctype, values) => {
+    context.capture('command_palette_command_selected', {
+      id: `create-text-${doctype}`,
+      type: 'create-text',
+    })
+    return createFromList(doctype, values)
+  }
+  const command = getCreateTextCommand({
+    text,
+    records,
+    isSettled:
+      !search.isSearchingRecords(text, scope) &&
+      !search.hasRecordError(text, scope),
+    scope,
+    pageDoctype: getPageDoctype(context.route),
+    rows: searchableDoctypes.value,
+    create,
+  })
+  return command ? [command] : []
 }
 
 // Only the untyped list is ranked; a rank bypasses matching.
@@ -146,11 +266,15 @@ function ordered(commands) {
   )
 }
 
-function trackWith(capture) {
+function trackWith(capture, scope) {
   return (command, type) => ({
     ...command,
     perform: async () => {
-      capture('command_palette_command_selected', { id: command.id, type })
+      capture('command_palette_command_selected', {
+        id: command.id,
+        type,
+        ...(scope && { scope }),
+      })
       await command.perform?.()
     },
   })
@@ -162,14 +286,17 @@ function installWatchers(context) {
     immediate: true,
   })
   // a drill-down level lists its own commands, so it needs no search
-  watch(commandPaletteQuery, (query) => {
+  watch([commandPaletteQuery, commandPaletteScope], ([query, scope]) => {
     if (commandPaletteOpen.value && !commandPaletteDepth.value)
-      search.search(query)
+      search.search(query, scope)
   })
   watchEffect(() => {
     commandPaletteSearching.value =
       !commandPaletteDepth.value &&
-      search.isSearchingRecords(commandPaletteQuery.value)
+      search.isSearchingRecords(
+        commandPaletteQuery.value,
+        commandPaletteScope.value,
+      )
   })
   watch(route, () => rememberRoute(route, context.user), { immediate: true })
   onBeforeUnmount(() => search.close())
@@ -179,7 +306,7 @@ function onVisibility(open, context) {
   if (!open) return context.search.close()
   context.capture('command_palette_opened')
   context.search.open()
-  context.search.search(commandPaletteQuery.value)
+  context.search.search(commandPaletteQuery.value, commandPaletteScope.value)
 }
 
 function searchingCommand(id, title, group) {
@@ -262,11 +389,18 @@ function contextualCommands(tracked) {
 function navigationCommands(tracked, views, doctypes) {
   const sections = getSidebarSections(sidebarItems.value, views)
   const resolve = (to) => router.resolve(to).fullPath
-  return navigateCommands(sections, doctypes, resolve).map((command) =>
-    tracked(
-      { ...command, perform: () => router.push(command.to) },
-      command.id.startsWith('navigate-doctype-') ? 'doctype' : 'navigation',
-    ),
+  const doctypeOf = (to) => getListRouteDoctype(router.resolve(to))
+  return navigateCommands(sections, doctypes, resolve, doctypeOf).map(
+    (command) =>
+      tracked(
+        {
+          ...linked(command),
+          ...(canScope(searchableDoctypes.value, command.doctype) && {
+            tab: scopeTab(command.doctype),
+          }),
+        },
+        command.id.startsWith('navigate-doctype-') ? 'doctype' : 'navigation',
+      ),
   )
 }
 
@@ -362,26 +496,8 @@ function settingsChild(page, icon, group, keywords = '') {
     group,
     icon,
     keywords: `configure settings ${page} ${keywords}`.trim(),
+    // the page's own other words, each shown when it is what matched
+    aliases: keywords ? keywords.split(' ') : undefined,
     perform: () => openSettings(page),
   }
-}
-
-function recordCommand(record, group, tracked) {
-  return tracked(
-    {
-      id: `record-${record.doctype}-${record.name}`,
-      title: record.title,
-      // The server matched these on fields the title may not contain.
-      keywords: group === 'Records' ? recordKeywords(record) : undefined,
-      translate: false,
-      subtitle: record.doctype.replace('CRM ', ''),
-      group,
-      icon:
-        group === 'Recent'
-          ? 'clock'
-          : getDoctypeIcon(record.doctype) || 'file-text',
-      perform: () => router.push(getDoctypeRoute(record.doctype, record.name)),
-    },
-    'record',
-  )
 }

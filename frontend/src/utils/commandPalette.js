@@ -51,7 +51,54 @@ export function scoreCommand(command, query) {
   if (command.rank != null) return command.rank
   const titleScore = fuzzyScore(command.title, query)
   const keywordScore = fuzzyScore(command.keywords, query) * 0.75
-  return Math.max(titleScore, keywordScore) * (command.weight ?? 1)
+  const aliasScore = Math.max(
+    -1,
+    ...(command.aliases || []).map((alias) => fuzzyScore(alias, query) * 0.9),
+  )
+  return Math.max(titleScore, keywordScore, aliasScore) * (command.weight ?? 1)
+}
+
+// a long alias is cut to start a little before the match, so the mark shows
+const ALIAS_LEAD = 24
+
+/**
+ * Why a row is listed when its title does not hold the typed text: the alias
+ * (another name, or a matched field's value) that holds it best, cut around the
+ * match. Null when the title holds it, or no alias does.
+ */
+export function matchedAlias(command, query) {
+  const term = normalize(query)
+  if (!term || !command.aliases?.length) return null
+  if (normalize(command.title).includes(term)) return null
+  const best = command.aliases
+    .map((alias) => String(alias ?? ''))
+    .filter((alias) => normalize(alias).includes(term))
+    .map((alias) => ({ alias, score: fuzzyScore(alias, term) }))
+    .sort((a, b) => b.score - a.score)[0]
+  return best ? cutAround(best.alias.replace(/\s+/g, ' ').trim(), term) : null
+}
+
+function cutAround(text, term) {
+  const start = text.toLocaleLowerCase().indexOf(term) - ALIAS_LEAD
+  return start > 0 ? `…${text.slice(start)}` : text
+}
+
+/** `text` as `{ text, marked }` parts, each case-insensitive hit of `query` marked. */
+export function markQuery(text, query) {
+  const term = normalize(query)
+  const value = String(text ?? '')
+  if (!term) return [{ text: value, marked: false }]
+  const parts = []
+  const lower = value.toLocaleLowerCase()
+  let from = 0
+  for (let at = lower.indexOf(term); at >= 0; at = lower.indexOf(term, from)) {
+    if (at > from) parts.push({ text: value.slice(from, at), marked: false })
+    parts.push({ text: value.slice(at, at + term.length), marked: true })
+    from = at + term.length
+  }
+  if (from < value.length)
+    parts.push({ text: value.slice(from), marked: false })
+  return parts
 }
 
 export function groupCommands(commands, query = '') {

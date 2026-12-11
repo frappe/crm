@@ -7,6 +7,7 @@
     :class="{ 'flex min-h-0 flex-1 flex-col': isPhone }"
   >
     <Combobox
+      v-slot="{ activeOption }"
       as="div"
       class="crm-command-palette"
       :class="{ 'flex min-h-0 flex-1 flex-col': isPhone }"
@@ -40,6 +41,25 @@
             class="size-4 shrink-0 text-ink-gray-4"
             :class="{ 'ms-3': !isPhone }"
           />
+          <!-- outline on a phone: its search box has the subtle fill already -->
+          <Badge
+            v-if="scope"
+            :label="getDoctypeLabel(scope)"
+            :variant="isPhone ? 'outline' : 'subtle'"
+            size="lg"
+            class="shrink-0"
+            :class="isPhone ? 'ms-2' : 'ms-3'"
+          />
+          <Button
+            v-if="isPhone && scope"
+            variant="ghost"
+            size="sm"
+            icon="lucide-x"
+            class="ms-0.5 shrink-0"
+            :aria-label="__('Search all records')"
+            @mousedown.prevent
+            @click="clearCommandPaletteScope"
+          />
           <button
             v-if="currentStep"
             type="button"
@@ -54,11 +74,7 @@
           <ComboboxInput
             ref="inputRef"
             :display-value="() => commandPaletteQuery"
-            :placeholder="
-              isPhone
-                ? __('Search records or ask')
-                : __('Search records or type a command...')
-            "
+            :placeholder="placeholder"
             class="w-full min-w-0 border-none bg-transparent text-ink-gray-8 placeholder-ink-gray-4 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
             :class="
               isPhone ? 'px-2 py-2 text-lg' : 'py-3.5 pe-4 ps-3 text-base'
@@ -69,9 +85,10 @@
             enterkeyhint="search"
             @input="onInput"
             @keydown.backspace="onBackspace"
+            @keydown.up.down="navigated = true"
             @keydown.esc="onEscape"
-            @keydown.tab="onTab"
-            @keydown.enter.capture="onEnter"
+            @keydown.tab.capture="onTab($event, activeOption)"
+            @keydown.enter.capture="onEnter($event, activeOption)"
           />
           <button
             v-if="isPhone && commandPaletteQuery"
@@ -164,19 +181,47 @@
                 ]"
                 :disabled="item.disabled"
               >
-                <CommandPaletteRow :command="item" :active="active" />
+                <CommandPaletteRow
+                  :command="item"
+                  :active="active"
+                  :query="commandPaletteQuery"
+                  :href="hrefOf(item)"
+                  :touch="isPhone"
+                />
               </ComboboxOption>
             </div>
           </template>
         </ComboboxOptions>
       </ScrollArea>
 
+      <!-- under the scrolling rows, on the footer's hairline; the arrows reach it last -->
+      <div
+        v-if="commandPalettePinned.length"
+        class="shrink-0 border-t border-outline-gray-1 py-1.5"
+        @pointermove="navigated = true"
+      >
+        <ComboboxOption
+          v-for="item in commandPalettePinned"
+          :key="item.id"
+          v-slot="{ active }"
+          :value="item"
+          class="cursor-pointer px-2"
+        >
+          <CommandPaletteRow
+            :command="item"
+            :active="active"
+            :href="hrefOf(item)"
+            :touch="isPhone"
+          />
+        </ComboboxOption>
+      </div>
+
       <div
         v-if="!isPhone"
         class="flex items-center gap-4 border-t border-outline-gray-1 px-4 py-2.5 text-xs text-ink-gray-4"
       >
         <span
-          v-for="(hint, index) in hints"
+          v-for="(hint, index) in hintsFor(activeOption)"
           :key="index"
           class="flex items-center gap-1.5"
           :class="{ 'ms-auto': hint.trailing }"
@@ -202,7 +247,11 @@ import {
   ComboboxOption,
   ComboboxOptions,
 } from '@headlessui/vue'
-import { Button, ScrollArea } from 'frappe-ui'
+import { Badge, Button, ScrollArea } from 'frappe-ui'
+import router from '@/router'
+import { getDoctypeLabel } from '@/utils/doctypeRoutes'
+import { getPaletteHints } from './paletteHints'
+import { scopePlaceholder } from './paletteScope'
 import { computed, nextTick, ref, watch } from 'vue'
 import LucideChevronRight from '~icons/lucide/chevron-right'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
@@ -221,6 +270,7 @@ import {
 import { isPhone, useBackClose } from '@/composables/phone'
 import {
   backCommandPalette,
+  clearCommandPaletteScope,
   closeCommandPalette,
   commandPaletteBreadcrumbs,
   commandPaletteDepth,
@@ -228,7 +278,9 @@ import {
   commandPaletteItems,
   commandPaletteLoading,
   commandPaletteOpen,
+  commandPalettePinned,
   commandPaletteQuery,
+  commandPaletteScope as scope,
   commandPaletteSearching,
   runCommandPaletteItem,
 } from '@/composables/useCommandPalette'
@@ -239,7 +291,7 @@ const currentStep = computed(() => commandPaletteBreadcrumbs.value.at(-1))
 
 // Never re-key the Combobox: headlessui selects the active option on blur.
 watch(
-  [commandPaletteOpen, commandPaletteDepth, () => askFlow.open],
+  [commandPaletteOpen, commandPaletteDepth, scope, () => askFlow.open],
   () =>
     nextTick(() => {
       const input = inputRef.value?.$el
@@ -271,17 +323,32 @@ const emptyIcon = computed(() => {
   return commandPaletteQuery.value ? LucideSearchX : LucideSearch
 })
 
-const hints = computed(() => [
-  { keys: ['↑', '↓'], label: 'Navigate' },
-  { keys: ['↵'], label: 'Select' },
-  ...(askRow.value ? [{ keys: ['Tab'], label: 'Ask Flow' }] : []),
-  ...(currentStep.value ? [{ keys: ['⌫'], label: 'Back' }] : []),
-  {
-    keys: ['esc'],
-    label: currentStep.value ? 'Back' : 'Close',
-    trailing: true,
-  },
-])
+const placeholder = computed(() => {
+  if (scope.value) return scopePlaceholder(scope.value)
+  return isPhone.value
+    ? __('Search records or ask')
+    : __('Search records or type a command...')
+})
+
+const NEW_TAB_KEY = /Mac|iPhone|iPad/.test(navigator.platform || '')
+  ? '⌘'
+  : 'Ctrl'
+
+function hintsFor(active) {
+  return getPaletteHints({
+    active,
+    canAsk: Boolean(askRow.value),
+    step: currentStep.value,
+    scope: scope.value,
+    query: commandPaletteQuery.value,
+    newTabKey: NEW_TAB_KEY,
+  })
+}
+
+// a row with a route is a link to it
+function hrefOf(command) {
+  return command.to ? router.resolve(command.to).href : ''
+}
 
 const askRow = computed(() =>
   commandPaletteItems.value.find((item) => item.id === 'ask-flow'),
@@ -315,7 +382,12 @@ const emptyMessage = computed(() => {
     : __('Type to search')
 })
 
+// the pinned row is first to pick while the records load: Enter runs it only
+// once the user went to it
+const navigated = ref(false)
+
 function onInput(event) {
+  navigated.value = false
   commandPaletteQuery.value = event.target.value
 }
 
@@ -325,47 +397,66 @@ function clearQuery() {
   if (input) input.value = ''
 }
 
+function clearTypedText() {
+  if (!commandPaletteQuery.value) return false
+  clearQuery()
+  return true
+}
+
 function onPhoneBack() {
-  if (!backCommandPalette()) closeCommandPalette()
+  if (!backCommandPalette() && !clearCommandPaletteScope())
+    closeCommandPalette()
 }
 
 // headlessui also selects the active option when the input loses focus, as it
-// does when the Flow answer takes over
+// does when the Flow answer takes over, or a stale one after a drill-down level
+// replaced the rows: only a row still listed runs
 function onSelection(command) {
-  if (command && !askFlow.open) runCommandPaletteItem(command)
+  if (!command || askFlow.open) return
+  if (commandPaletteItems.value.some((item) => item.id === command.id))
+    runCommandPaletteItem(command)
 }
 
-// With nothing to pick, headlessui's Enter would clear the typed text.
-function onEnter(event) {
-  if (listedItems.value.length) return
+// Shift+Enter runs the pinned Find row; Ctrl or ⌘+Enter opens the highlighted
+// link in a new tab and keeps the palette as it is. With nothing to pick,
+// headlessui's Enter would clear the typed text.
+function onEnter(event, active) {
+  const find = event.shiftKey && commandPalettePinned.value[0]
+  const href = (event.ctrlKey || event.metaKey) && active && hrefOf(active)
+  if (find) runCommandPaletteItem(find)
+  else if (href) window.open(href, '_blank', 'noopener')
+  else if (active?.pinned ? navigated.value : listedItems.value.length) return
   event.preventDefault()
   event.stopImmediatePropagation()
 }
 
+// on empty text: out of a drill-down level, else out of the scope
 function onBackspace(event) {
-  if (event.currentTarget.value || !commandPaletteDepth.value) return
+  if (event.currentTarget.value) return
+  if (commandPaletteDepth.value) backCommandPalette()
+  else if (!clearCommandPaletteScope()) return
   event.preventDefault()
-  backCommandPalette()
 }
 
+// a drill-down level, then the scope, then the typed text, before the palette
+// closes; headlessui would empty the input but keep the text's rows
 function onEscape(event) {
-  if (!commandPaletteDepth.value) return
+  const stepped =
+    backCommandPalette() || clearCommandPaletteScope() || clearTypedText()
+  if (!stepped) return
   event.preventDefault()
   event.stopPropagation()
-  backCommandPalette()
 }
 
+// A row's own Tab action wins (search a type, other types); else Tab asks Flow;
+// else it does nothing: headlessui would run the highlighted row on Tab.
 // Tab opens the Flow card at once, so the dialog's focus trap must not see this
 // Tab too: it would take the card's input for the last stop and wrap to the first.
-function onTab(event) {
-  if (askRow.value) {
-    event.preventDefault()
-    event.stopPropagation()
-    runCommandPaletteItem(askRow.value)
-  } else if (askFlow.session && !commandPaletteQuery.value.trim()) {
-    event.preventDefault()
-    event.stopPropagation()
-    showAskFlow()
-  }
+function onTab(event, active) {
+  event.preventDefault()
+  event.stopPropagation()
+  if (active?.tab) active.tab.run()
+  else if (askRow.value) runCommandPaletteItem(askRow.value)
+  else if (askFlow.session && !commandPaletteQuery.value.trim()) showAskFlow()
 }
 </script>
