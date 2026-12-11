@@ -175,7 +175,12 @@ describe('scoped record search', () => {
       {
         url: 'crm.api.command_palette.search_records',
         method: 'POST',
-        params: { query: 'sharma', doctypes: ['CRM Deal'], limit: 20 },
+        params: {
+          query: 'sharma',
+          doctypes: ['CRM Deal'],
+          limit: 20,
+          suggest: true,
+        },
       },
     ])
   })

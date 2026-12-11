@@ -13,7 +13,9 @@ from crm.fcrm.doctype.crm_task.rules import is_follow_up
 from crm.global_search import get_readable_global_search_doctypes, search_global_index
 from crm.palette_recent import RECENT_LIMIT, RecentItems
 from crm.record_actions import get_actions
+from crm.record_correction import get_correction
 from crm.record_search import RECORD_SEARCHES, SEARCH_TYPES, can_serve
+from crm.related_records import get_related_records as get_related
 from crm.search_sqlite import CRMSearch
 
 UPCOMING_LIMIT = 5
@@ -104,7 +106,9 @@ def save_recent_items(items: list[dict]) -> list[dict]:
 # POST too: a list of doctypes does not fit a query string
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
-def search_records(query: str, doctypes: list[str] | None = None, limit: int = RECORD_LIMIT) -> list[dict]:
+def search_records(
+	query: str, doctypes: list[str] | None = None, limit: int = RECORD_LIMIT, suggest: bool = False
+) -> list[dict]:
 	"""Find the records the user can read whose fields hold the text, newest first.
 
 	query: the text to look for, such as a name, an email or a phone fragment; under 2 characters
@@ -121,6 +125,9 @@ def search_records(query: str, doctypes: list[str] | None = None, limit: int = R
 	Rows of other doctypes come from Frappe's global search, from 3 characters and only for the
 	doctypes in Global Search Settings, and add `content`: the indexed text around the match, at
 	most 200 characters.
+	suggest: true to search a close spelling when the text finds no record, such as "sharma" for
+	"sharmma"; default false. Only words of letters are corrected, by one edit, never an ID, a number,
+	an email or a phone number. The rows found then each add `corrected_query`, the text they hold.
 	"""
 	query = (query or "").strip()
 	if doctypes is not None:
@@ -128,7 +135,10 @@ def search_records(query: str, doctypes: list[str] | None = None, limit: int = R
 	limit = max(1, min(cint(limit), MAX_RECORD_LIMIT))
 	if len(query) < RECORD_MIN_LENGTH:
 		return []
-	return [_with_short_content(row, query) for row in _find_records(query, doctypes, limit)]
+	rows = _find_records(query, doctypes, limit)
+	if not rows and suggest:
+		rows = _find_corrected_records(query, doctypes, limit)
+	return [_with_short_content(row, row.get("corrected_query") or query) for row in rows]
 
 
 @frappe.whitelist(methods=["GET"])
@@ -190,6 +200,22 @@ def get_record_actions(doctype: str, name: str) -> dict:
 	change it or its assignees; `can_email`, true when the user may send email from it.
 	"""
 	return get_actions(doctype, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_related_records(doctype: str, name: str) -> list[dict]:
+	"""List the records tied to one record, so its page's search can rank them first.
+
+	doctype: the open record's doctype: "CRM Deal", "CRM Lead", "Contact" or "CRM Organization";
+	any other gives no rows.
+	name: the open record's name; a record the user cannot read raises DoesNotExistError.
+
+	Returns rows in `search_records`' shape (`doctype`, `name`, `title` and the searched fields),
+	the newest first, at most 20 per relation, only those the user can read: a deal's contacts, its
+	organization and the lead it came from; a lead's deals; a contact's deals and organization (by
+	`company_name`); an organization's contacts (by `company_name`) and deals.
+	"""
+	return get_related(doctype, name)
 
 
 def _get_title_fields(doctypes: list[str]) -> dict[str, str]:
@@ -304,6 +330,20 @@ def _check_searchable(doctypes: list[str]):
 		frappe.get_meta(doctype)
 		if not get_doctype_slug(doctype):
 			raise frappe.DoesNotExistError(_("{0} does not open in CRM").format(doctype))
+
+
+def _find_corrected_records(query: str, doctypes: list[str] | None, limit: int):
+	"""The rows of the one close spelling the readable record indexes hold, each with
+	`corrected_query`; none when that spelling finds no row the user can read."""
+	readable = [
+		doctype
+		for doctype in SEARCH_TYPES
+		if (doctypes is None or doctype in doctypes) and frappe.has_permission(doctype, "read")
+	]
+	correction = get_correction(query, readable)
+	if not correction:
+		return []
+	return [{**row, "corrected_query": correction} for row in _find_records(correction, doctypes, limit)]
 
 
 def _find_records(query: str, doctypes: list[str] | None = None, limit: int = RECORD_LIMIT):

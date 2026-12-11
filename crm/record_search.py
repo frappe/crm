@@ -27,6 +27,9 @@ LIKE_SPECIAL_CHARACTERS = ("%", "_", "\\")
 FIELD_SEPARATOR = "\n"
 # The trigram tokenizer came with this version.
 MIN_SQLITE_VERSION = (3, 34, 0)
+# Listing an index's trigrams reads all of it (about 160 ms for 130,000 leads), so the list is
+# cached: a word first saved within this time may not be offered as a correction yet.
+TRIGRAMS_CACHE_SECONDS = 3600
 
 
 def get_indexable_doctypes(doctype: str) -> dict:
@@ -73,10 +76,7 @@ class CRMRecordSearch(SQLiteSearch):
 		)
 
 	def read_candidates(self, cursor, phrase: str, limit: int) -> list[str] | None:
-		unfinished = cursor.execute(
-			"SELECT count(*) FROM search_index_progress WHERE is_complete = 0 OR vocabulary_built = 0"
-		).fetchone()[0]
-		if unfinished:
+		if is_unfinished(cursor):
 			return None
 		# rowids come from the index alone; reading each row for `modified` costs more
 		count = cursor.execute(
@@ -89,6 +89,33 @@ class CRMRecordSearch(SQLiteSearch):
 			"SELECT name FROM search_fts WHERE search_fts MATCH ? ORDER BY modified DESC", (phrase,)
 		).fetchall()
 		return [row["name"] for row in rows]
+
+	def get_trigram_counts(self) -> dict[str, int] | None:
+		"""Each trigram the index holds, with the number of records that hold it; None when the
+		index is not built yet."""
+		if not (self.is_search_enabled() and os.path.exists(self.db_path)):
+			return None
+		counts = frappe.cache.get_value(self.trigrams_cache_key)
+		if counts is None:
+			# not read only: the vocabulary is a temp table, which a query_only connection cannot make
+			counts = self._with_connection(read_trigram_counts)
+			if counts is not None:
+				frappe.cache.set_value(self.trigrams_cache_key, counts, expires_in_sec=TRIGRAMS_CACHE_SECONDS)
+		return counts
+
+	@property
+	def trigrams_cache_key(self) -> str:
+		return f"crm_record_trigrams:{self.INDEX_NAME}"
+
+	def count_matches(self, texts: list[str], cap: int) -> dict[str, int]:
+		"""The number of records that hold each text, up to `cap`; texts no record holds are left out."""
+
+		def count(cursor):
+			query = "SELECT count(*) FROM (SELECT rowid FROM search_fts WHERE search_fts MATCH ? LIMIT ?)"
+			counts = {text: cursor.execute(query, (as_phrase(text), cap)).fetchone()[0] for text in texts}
+			return {text: number for text, number in counts.items() if number}
+
+		return self._with_connection(count, read_only=True)
 
 	def prepare_document(self, doc):
 		if doc.doctype not in self.doc_configs:
@@ -163,6 +190,21 @@ def fold(text: str) -> str:
 	find every row LIKE would, and LIKE checks the candidates again."""
 	decomposed = unicodedata.normalize("NFKD", text.casefold())
 	return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def is_unfinished(cursor) -> bool:
+	return bool(
+		cursor.execute(
+			"SELECT count(*) FROM search_index_progress WHERE is_complete = 0 OR vocabulary_built = 0"
+		).fetchone()[0]
+	)
+
+
+def read_trigram_counts(cursor) -> dict[str, int] | None:
+	if is_unfinished(cursor):
+		return None
+	cursor.execute("CREATE VIRTUAL TABLE IF NOT EXISTS temp.trigrams USING fts5vocab(main, search_fts, row)")
+	return {row[0]: row[1] for row in cursor.execute("SELECT term, doc FROM temp.trigrams")}
 
 
 def as_phrase(query: str) -> str:

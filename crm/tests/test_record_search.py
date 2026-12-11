@@ -5,7 +5,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api import command_palette
-from crm.api.command_palette import _get_candidates, _search_all, _search_doctype
+from crm.api.command_palette import _get_candidates, _search_all, _search_doctype, search_records
+from crm.record_correction import MAX_CORRECTABLE_LENGTH, is_correctable
 from crm.record_search import RECORD_SEARCHES, SEARCH_TYPES, can_serve
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import OTHER_SALES_USER, SALES_USER
@@ -31,6 +32,10 @@ class TestRecordSearch(IntegrationTestCase):
 			make_lead(OTHER_SALES_USER, f"Quorrin Other {index}", None, None) for index in range(6)
 		]
 		cls.organization = make_organization("Quorrin Orchards")
+		cls.mills = make_organization("Thimbleworth Mills")
+		# a past run's trigrams would miss this run's records
+		for search_class in RECORD_SEARCHES.values():
+			frappe.cache.delete_value(search_class().trigrams_cache_key)
 
 	@classmethod
 	def tearDownClass(cls):
@@ -127,6 +132,68 @@ class TestRecordSearch(IntegrationTestCase):
 		error = sqlite3.OperationalError("database disk image is malformed")
 		with patch.object(RECORD_SEARCHES["CRM Lead"], "get_candidates", side_effect=error):
 			self.assertIn(self.own_lead, found("vexley", "CRM Lead"))
+
+	def test_a_text_that_finds_nothing_gets_its_closest_spelling(self):
+		for query, correction in [("vexlee", "vexley"), ("quorin vexley", "quorrin vexley")]:
+			with self.subTest(query=query):
+				rows = search_records(query, doctypes=["CRM Lead"], suggest=True)
+				self.assertEqual(
+					[(row["name"], row["corrected_query"]) for row in rows], [(self.own_lead, correction)]
+				)
+
+	def test_no_correction_unless_asked_or_when_the_text_finds_rows(self):
+		self.assertEqual(search_records("vexlee"), [])
+		rows = search_records("vexley", suggest=True)
+		self.assertIn(self.own_lead, [row["name"] for row in rows])
+		self.assertFalse(any("corrected_query" in row for row in rows))
+
+	def test_ids_numbers_emails_and_phones_are_never_corrected(self):
+		for query in [
+			self.own_lead,
+			"98765 43219",
+			"+91 98765",
+			"q.vexley@ambermail.exampel",
+			"vexley_x",
+			"ve",
+		]:
+			with self.subTest(query=query):
+				self.assertFalse(is_correctable(query))
+		self.assertFalse(is_correctable("v" * (MAX_CORRECTABLE_LENGTH + 1)))
+		for query in ["vexlee", "quorin vexley", "o'brien", "jean-luc", "zoë"]:
+			with self.subTest(query=query):
+				self.assertTrue(is_correctable(query))
+		# one digit from the lead's phone number
+		self.assertEqual(search_records("98765 43219", suggest=True), [])
+
+	def test_a_correction_needs_a_row_the_user_can_read(self):
+		rows = search_records("quorrin othr", doctypes=["CRM Lead"], suggest=True)
+		self.assertEqual({row["corrected_query"] for row in rows}, {"quorrin other"})
+		self.assertEqual(len(rows), 5)
+		frappe.set_user(SALES_USER)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.assertEqual(search_records("quorrin othr", doctypes=["CRM Lead"], suggest=True), [])
+		# the user's own lead is still corrected
+		self.assertEqual([row["name"] for row in search_records("vexlee", suggest=True)], [self.own_lead])
+
+	def test_a_scope_corrects_within_its_doctypes(self):
+		rows = search_records("thimbelworth", doctypes=["CRM Organization"], suggest=True)
+		self.assertEqual(
+			[(row["name"], row["corrected_query"]) for row in rows], [(self.mills, "thimbleworth")]
+		)
+		self.assertEqual(search_records("thimbelworth", doctypes=["CRM Lead"], suggest=True), [])
+		self.assertEqual(search_records("vexlee", doctypes=["CRM Organization"], suggest=True), [])
+
+	def test_a_missing_or_unfinished_index_offers_no_correction(self):
+		with patch.object(RECORD_SEARCHES["CRM Lead"], "INDEX_NAME", "test_crm_records_missing.db"):
+			self.assertEqual(search_records("vexlee", doctypes=["CRM Lead"], suggest=True), [])
+		search = RECORD_SEARCHES["CRM Lead"]()
+		set_index_complete("CRM Lead", False)
+		try:
+			frappe.cache.delete_value(search.trigrams_cache_key)
+			self.assertEqual(search_records("vexlee", doctypes=["CRM Lead"], suggest=True), [])
+		finally:
+			set_index_complete("CRM Lead", True)
+			frappe.cache.delete_value(search.trigrams_cache_key)
 
 
 def build_empty_index(search_class):

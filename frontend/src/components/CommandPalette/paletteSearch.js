@@ -83,6 +83,12 @@ export function createPaletteSearch(user) {
       activity.search(scope ? null : searchKey(text))
     },
     records: (text, scope = null) => recordRows(records, text, scope),
+    // the close spelling the text's own answer holds instead of it, else null
+    correction: (text, scope = null) => {
+      const key = recordKey(text, scope)
+      const found = searchKey(text) ? records.best(key) : null
+      return found?.query === key ? found.answer.corrected || null : null
+    },
     activity: (text) =>
       rowsFor(activity, searchKey(text), (answer) => answer, hitContains),
     // null before the first answer for no text; then this browser's list, which
@@ -112,10 +118,13 @@ function acceptsRecordKey({ scope, query }) {
   return query.length >= RECORD_MIN_LENGTH
 }
 
-// another scope's answer never stands in for this one's
+// another scope's answer never stands in for this one's, nor another text's correction
 function recordRows(channel, text, scope) {
   const query = searchKey(text)
   if (!query) return []
+  const found = channel.best(recordKey(text, scope))
+  if (found?.answer.corrected && found.query !== recordKey(text, scope))
+    return []
   const rows = rowsFor(
     channel,
     recordKey(text, scope),
@@ -133,8 +142,9 @@ function rowsFor(channel, key, rowsOf, contains) {
   return found.query === key ? rows : rows.filter((row) => contains(row, key))
 }
 
-// search_records rows: doctype, name, title, then the fields the server searched
-const NOT_KEYWORDS = new Set(['doctype', 'title'])
+// search_records rows: doctype, name, title, then the fields the server searched,
+// and for a close spelling the text it found
+const NOT_KEYWORDS = new Set(['doctype', 'title', 'corrected_query'])
 
 /** The row's other matched values, so a title match can rank above them. */
 export function recordKeywords(row) {
@@ -153,8 +163,9 @@ export function hitContains(hit, query) {
   return searchKey(stripMarks(text)).includes(query)
 }
 
-// typed text: search_records (a scope's list of doctypes goes by POST); no text:
-// search for recent and upcoming, whose recent items join this browser's list
+// typed text: search_records (a scope's list of doctypes goes by POST), which searches
+// a close spelling when the text finds no record; no text: search for recent and
+// upcoming, whose recent items join this browser's list
 async function fetchRecords({ scope, query }, user) {
   if (query) {
     const rows = await frappeRequest(
@@ -162,16 +173,25 @@ async function fetchRecords({ scope, query }, user) {
         ? {
             url: 'crm.api.command_palette.search_records',
             method: 'POST',
-            params: { query, doctypes: [scope], limit: SCOPE_LIMIT },
+            params: {
+              query,
+              doctypes: [scope],
+              limit: SCOPE_LIMIT,
+              suggest: true,
+            },
           }
         : {
             url: 'crm.api.command_palette.search_records',
             method: 'GET',
-            params: { query },
+            params: { query, suggest: true },
           },
     )
     const matches = (rows || []).slice(0, scope ? SCOPE_LIMIT : undefined)
-    return { matches, upcoming: [] }
+    return {
+      matches,
+      upcoming: [],
+      corrected: matches[0]?.corrected_query || null,
+    }
   }
   const recent = readRecent(user)
   const data = await frappeRequest({
