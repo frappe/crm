@@ -151,17 +151,30 @@ describe('a ⌘ / Ctrl combo', () => {
   })
 
   it("keeps out of a CRM dialog unless it says so, and ignores menus' roles", () => {
-    const save = bind({ shortcut: SHORTCUTS.save })
+    const newEvent = bind({ shortcut: SHORTCUTS.newEvent })
     const search = bind({ shortcut: SHORTCUTS.openSearch, inDialog: true })
     state.dialog = true
-    press('s', { ctrlKey: true })
+    press('e', { ctrlKey: true })
     press('k', { ctrlKey: true })
-    expect(save).not.toHaveBeenCalled()
+    expect(newEvent).not.toHaveBeenCalled()
     expect(search).toHaveBeenCalledOnce()
     state.dialog = false
     document.body.innerHTML = '<div role="dialog"></div>'
-    press('s', { ctrlKey: true })
+    press('e', { ctrlKey: true })
+    expect(newEvent).toHaveBeenCalledOnce()
+  })
+
+  it("keeps a list's or a record's combo out of every overlay, unless it works while typing", () => {
+    const remove = bind({ shortcut: SHORTCUTS.deleteSelection })
+    const save = bind({ shortcut: SHORTCUTS.save, whileTyping: true })
+    document.body.innerHTML = '<div role="menu"></div>'
+    press('Backspace', { metaKey: true })
+    press('s', { metaKey: true })
+    expect(remove).not.toHaveBeenCalled()
     expect(save).toHaveBeenCalledOnce()
+    document.body.innerHTML = ''
+    press('Delete', { ctrlKey: true })
+    expect(remove).toHaveBeenCalledOnce()
   })
 })
 

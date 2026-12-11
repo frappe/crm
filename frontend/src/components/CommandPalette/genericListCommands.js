@@ -8,6 +8,12 @@ import { BULK_ICONS } from '@/utils/bulkLayout'
 import { SHORTCUTS } from '@/utils/shortcuts'
 
 // what a bulk action does to "3 deals"; a script's or another keeps its label
+// the keys the selection's Assign and Delete take (listSelectionKeys)
+const BULK_KEYS = {
+  assign: SHORTCUTS.assignSelection,
+  delete: SHORTCUTS.deleteSelection,
+}
+
 const BULK_TITLES = {
   edit: 'Edit {0}',
   assign: 'Assign {0}',
@@ -30,8 +36,9 @@ const BULK_TITLES = {
  * `filters` (as listCommands reads them), `flatFilterOptions`, `sort`
  * ({ options, current, set }), `split` ({ title, options, current, set }),
  * `controls` (the toolbar's popovers drawn, as `[name, title, icon]`) with
- * `openControl(name)`, `moreOptions`, `refresh` and `selection`
- * ({ count, actions }).
+ * `openControl(name)`, `moreOptions`, `refresh`, `hasFilterKey` (F opens
+ * the toolbar's Filter) and `selection` ({ count, actions }). A phone's
+ * palette shows no keys.
  */
 export function genericListCommands(context) {
   return [
@@ -39,10 +46,16 @@ export function genericListCommands(context) {
     ...createCommands(context),
     ...headerButtonCommands(context, context.headerActions),
     ...deskCommands(context),
-    switchViewCommand(context.doctype, context.group, context.viewGroups),
+    {
+      ...switchViewCommand(context.doctype, context.group, context.viewGroups),
+      shortcut: SHORTCUTS.switchView,
+    },
     ...viewActionCommands(context),
     ...unsavedViewCommands(context),
-    filterListCommand(context.doctype, context.group, context.filters),
+    {
+      ...filterListCommand(context.doctype, context.group, context.filters),
+      ...(context.hasFilterKey && { shortcut: SHORTCUTS.filter }),
+    },
     ...sortCommands(context),
     ...splitCommands(context),
     ...controlCommands(context),
@@ -77,6 +90,7 @@ function selectionCommands(context) {
     translate: false,
     group,
     icon: action.icon ?? BULK_ICONS[action.key] ?? 'zap',
+    shortcut: BULK_KEYS[action.key],
     perform: action.onClick,
   }))
 }
@@ -227,6 +241,7 @@ function refreshCommand(context) {
     title: 'Refresh list',
     icon: 'refresh-cw',
     keywords: 'reload',
+    shortcut: SHORTCUTS.refresh,
     perform: context.refresh,
   })
 }

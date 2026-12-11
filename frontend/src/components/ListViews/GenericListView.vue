@@ -219,6 +219,7 @@ import {
 import { List } from '@framework/ui/experimental/List'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { useListSelectionKeys } from '@/composables/listSelectionKeys'
 import { SHORTCUTS } from '@/utils/shortcuts'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -377,8 +378,6 @@ const cursor = createRowCursor()
 
 const cursorRow = () =>
   rowNames.value.includes(cursor.current) ? cursor.current : null
-const hasSelection = () => selection.value.length > 0
-
 useShortcut({
   shortcut: SHORTCUTS.selectRow,
   enabled: cursorRow,
@@ -398,16 +397,14 @@ useShortcut({
     anchor = name
   },
 })
-// the selection's More, ahead of the page's own ⋯
-useShortcut({
-  shortcut: SHORTCUTS.moreMenu,
-  enabled: () => hasSelection() && bulkLayout.value.menu.length > 0,
-  action: () => (bulkMenuOpen.value = true),
-})
-useShortcut({
-  shortcut: SHORTCUTS.stepBack,
-  enabled: hasSelection,
-  action: clearSelection,
+// the selection's More comes ahead of the page's own ⋯
+useListSelectionKeys({
+  selection,
+  rowNames: () => rowNames.value,
+  getActions: () =>
+    bulkActions.value?.bulkActions(selected.value, clearSelection),
+  hasMenu: () => bulkLayout.value.menu.length > 0,
+  openMenu: () => (bulkMenuOpen.value = true),
 })
 
 // On a touch screen a long-press on a row ticks it, as a phone's Select does,

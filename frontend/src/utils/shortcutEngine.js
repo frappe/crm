@@ -39,8 +39,10 @@ let isListening = false
  *   still counts until SEQUENCE_TIMEOUT, unless it lands in a field.
  *
  * A bare key never runs in a field, under a dialog, menu or popover, or with
- * ⌘, Ctrl or Alt held. A phone keeps only the ⌘ / Ctrl combos: a narrow
- * window or a tablet with a keyboard still has ⌘K and ⌘S.
+ * ⌘, Ctrl or Alt held. A list's or a record's ⌘ combo (its shortcut's
+ * `scope`) keeps out of overlays too, unless it works while typing (⌘S). A
+ * phone keeps only the ⌘ / Ctrl combos: a narrow window or a tablet with a
+ * keyboard still has ⌘K and ⌘S.
  */
 export function addShortcut(binding) {
   bindings.push(binding)
@@ -55,10 +57,17 @@ export function addShortcut(binding) {
 /** Whether a key may run now for `binding`: bare keys and ⌘ / Ctrl combos differ. */
 export function canRun(event, binding = {}) {
   if (isModCombo(event)) {
-    if (!binding.whileTyping && isTypingTarget(event.target)) return false
+    if (binding.whileTyping) return binding.inDialog || !isDialogOpen()
+    if (isTypingTarget(event.target)) return false
+    if (isPageKey(binding)) return !isOverlayOpen()
     return binding.inDialog || !isDialogOpen()
   }
   return isBareKey(event) && !isOverlayOpen()
+}
+
+// a list's or a record's key acts on the page (or its own dialog) under it
+function isPageKey(binding) {
+  return PAGE_SCOPES.includes(binding.scope || binding.shortcut?.scope)
 }
 
 /** A key typed with no ⌘, Ctrl or Alt (AltGr aside), outside a field. */
@@ -144,6 +153,7 @@ function listen() {
   isListening = true
 }
 
+const PAGE_SCOPES = ['list', 'record']
 const MODIFIER_KEYS = new Set([
   'Shift',
   'Control',

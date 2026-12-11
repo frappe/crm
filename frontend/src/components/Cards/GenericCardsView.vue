@@ -80,8 +80,7 @@ import ListBulkActions from '@/components/ListBulkActions.vue'
 import { CARDS_PAGE_SIZES as PAGE_SIZES } from '@/utils/cards'
 import { layoutBulkActions } from '@/utils/bulkLayout'
 import { getBulkActionOptions } from '@/utils/genericList'
-import { useShortcut } from '@/composables/useKeyboardShortcuts'
-import { SHORTCUTS } from '@/utils/shortcuts'
+import { useListSelectionKeys } from '@/composables/listSelectionKeys'
 import {
   getRowContextMenu,
   isSelectionMenu,
@@ -147,15 +146,12 @@ watch(
   },
 )
 
-useShortcut({
-  shortcut: SHORTCUTS.stepBack,
-  enabled: () => selection.value.length > 0,
-  action: clear,
-})
-useShortcut({
-  shortcut: SHORTCUTS.moreMenu,
-  enabled: () => selection.value.length > 0 && bulkLayout.value.menu.length > 0,
-  action: () => (bulkMenuOpen.value = true),
+useListSelectionKeys({
+  selection,
+  rowNames: () => props.rows.map((row) => row.name),
+  getActions: () => bulkActions.value?.bulkActions(selected.value, clear),
+  hasMenu: () => bulkLayout.value.menu.length > 0,
+  openMenu: () => (bulkMenuOpen.value = true),
 })
 
 function openContextMenu(event) {

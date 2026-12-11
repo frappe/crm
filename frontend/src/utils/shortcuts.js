@@ -1,5 +1,6 @@
 // A shortcut is `{ key, mod, shift, alt, scope }`: `key` as KeyboardEvent.key gives it
-// ('k', 'Enter', '.'), `mod` is ⌘ on a Mac and Ctrl elsewhere (either works on
+// ('k', 'Enter', '.'), `also` another key that does the same ('Delete' for
+// 'Backspace'), `mod` is ⌘ on a Mac and Ctrl elsewhere (either works on
 // both). `shift: 'any'` is for a symbol some keyboards type with Shift or AltGr
 // ('.', '/', '['). `sequence` waits for a second key ('G' then a letter). `scope`
 // is where the key works: anywhere, on a list or on a record. Declared once here,
@@ -21,6 +22,17 @@ export const SHORTCUTS = {
   selectRow: { key: 'x', scope: 'list' },
   selectRange: { key: 'x', shift: true, scope: 'list' },
   showShortcuts: { key: '?', shift: 'any', scope: 'anywhere' },
+  filter: { key: 'f', scope: 'list' },
+  switchView: { key: 'v', scope: 'list' },
+  refresh: { key: 'r', scope: 'list' },
+  selectAll: { key: 'a', mod: true, scope: 'list' },
+  assignSelection: { key: 'a', scope: 'list' },
+  deleteSelection: {
+    key: 'Backspace',
+    also: 'Delete',
+    mod: true,
+    scope: 'list',
+  },
 }
 
 /** Where a key works, as the shortcuts list names the group. */
@@ -91,8 +103,9 @@ export function matchesShortcut(event, shortcut) {
   if (shortcut.shift === 'any' && isAltGraph(event)) {
     return isTypedSymbol(event, shortcut)
   }
+  const keys = [shortcut.key, shortcut.also].filter(Boolean)
   return (
-    event.key.toLowerCase() === shortcut.key.toLowerCase() &&
+    keys.some((key) => event.key.toLowerCase() === key.toLowerCase()) &&
     Boolean(event.metaKey || event.ctrlKey) === Boolean(shortcut.mod) &&
     (shortcut.shift === 'any' ||
       Boolean(event.shiftKey) === Boolean(shortcut.shift)) &&

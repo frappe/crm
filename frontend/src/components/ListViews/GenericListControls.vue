@@ -22,8 +22,16 @@
       <Dropdown v-if="isSplit" :options="splitOptions">
         <Button :label="splitLabel" iconRight="lucide-chevron-down" />
       </Dropdown>
+      <!-- the tooltip's trigger takes the ref of what it wraps -->
       <div ref="filterControl" class="contents">
-        <Filter v-model="conditions" :doctype="doctype" currentUserOption />
+        <ShortcutTooltip
+          :label="__('Filter')"
+          :combo="getShortcutCombo(SHORTCUTS.filter)"
+        >
+          <div class="flex">
+            <Filter v-model="conditions" :doctype="doctype" currentUserOption />
+          </div>
+        </ShortcutTooltip>
       </div>
       <!-- Sort and Columns live in More. Their popovers open from an
            invisible copy of each control, placed beside the picked menu row

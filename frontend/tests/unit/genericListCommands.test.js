@@ -212,3 +212,34 @@ describe('genericListCommands', () => {
     expect(titles(commands)).not.toContain('New Contact')
   })
 })
+
+describe('list rows with their keys', () => {
+  it('shows V and R, and F only where the toolbar takes it', () => {
+    const keyOf = (commands, title) => find(commands, title).shortcut?.key
+    const plain = genericListCommands(context())
+    expect(keyOf(plain, 'Switch view')).toBe('v')
+    expect(keyOf(plain, 'Refresh list')).toBe('r')
+    expect(keyOf(plain, 'Filter list')).toBeUndefined()
+    const toolbar = genericListCommands(context({ hasFilterKey: true }))
+    expect(keyOf(toolbar, 'Filter list')).toBe('f')
+  })
+
+  it("gives the selection's Assign A and Delete ⌘⌫", () => {
+    const commands = genericListCommands(
+      context({
+        selection: {
+          count: 2,
+          actions: [
+            { key: 'assign', label: 'Assign To', onClick: vi.fn() },
+            { key: 'delete', label: 'Delete', onClick: vi.fn() },
+            { key: 'edit', label: 'Edit', onClick: vi.fn() },
+          ],
+        },
+      }),
+    )
+    const [assign, remove, edit] = commands
+    expect(assign.shortcut).toMatchObject({ key: 'a' })
+    expect(remove.shortcut).toMatchObject({ key: 'Backspace', mod: true })
+    expect(edit.shortcut).toBeUndefined()
+  })
+})
