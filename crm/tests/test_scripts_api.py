@@ -260,7 +260,11 @@ class TestGetScriptContext(IntegrationTestCase):
 
 	def test_describes_the_call_log_row_actions(self):
 		context = scripts.get_script_context("CRM Call Log", "List")
-		self.assertEqual(context["keys"]["rowActions"]["builtin"], ["call_back", "call_again", "create_lead"])
+		row_actions = context["keys"]["rowActions"]
+		self.assertEqual(row_actions["builtin"], ["call_back", "call_again", "create_lead"])
+		self.assertEqual(
+			row_actions["builtinTakes"], ["hidden", "label", "icon", "defaults", "beforeRun", "afterRun"]
+		)
 		body = {key: context.get(key) for key in ("rules", *JSON_BODY, "row")}
 		self.assertLessEqual(compact_length(body), LIST_LIMIT)
 

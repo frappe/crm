@@ -980,8 +980,20 @@ class TestListPage(IntegrationTestCase):
     },
   },
 }"""
-		# CRM's list.js row actions are known names; a row action has no patch limits in the schema
+		# CRM's list.js row actions are known names, patched as CRM's header actions are
 		self.assertEqual(check(script, "CRM Call Log", "List").problems, [])
+		refused = "export default { rowActions: { create_lead: { run: 'x.y', args: () => ({}), form: { doctype: 'CRM Deal' } }, copy: { label: 'Copy', run() {} } } }"
+		self.assertEqual(
+			sorted(
+				code for code in codes(check(refused, "CRM Call Log", "List")) if code[0] == "not_patchable"
+			),
+			[
+				("not_patchable", "rowActions.create_lead.args"),
+				("not_patchable", "rowActions.create_lead.form"),
+				("not_patchable", "rowActions.create_lead.run"),
+			],
+		)
+		self.assertTrue(check(refused, "CRM Call Log", "List").has_errors)
 
 	def test_tabs_and_panel_sections_of_a_dialog_record_get_a_full_page_note(self):
 		script = """export default {

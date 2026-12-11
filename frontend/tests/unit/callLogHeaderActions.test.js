@@ -2,7 +2,8 @@
 // each shows and what it runs, Create Lead on the action engine, a site
 // script's hooks and limits on it, where the record dialog draws them
 // (utils/recordBody), and old-format scripts' onCreateLead. The list row's
-// Create Lead (list.js) is the same declaration, run with the row.
+// Create Lead (list.js) is the same declaration, run with the row, with the
+// same limits.
 const call = vi.hoisted(() => vi.fn())
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('frappe-ui', async (importOriginal) => ({
@@ -522,7 +523,7 @@ describe('the checker on a site script for the call log', async () => {
     ).toEqual([])
   })
 
-  it('sets no patch limits on a List row action, as the schema has none', () => {
+  it("limits CRM's row actions as its header actions; a site's own row action is free", () => {
     const list = new PageSchema(schemaJson, { view: 'List' })
     const problems = []
     validateDefinition(
@@ -530,11 +531,15 @@ describe('the checker on a site script for the call log', async () => {
         rowActions: {
           create_lead: {
             label: 'Make lead',
+            hidden: () => false,
             defaults: () => ({}),
             beforeRun: () => {},
             afterRun: () => {},
             run: 'x.y',
+            args: () => ({}),
+            form: { doctype: 'CRM Deal' },
           },
+          copy_number: { label: 'Copy number', run: () => {} },
         },
       },
       list,
@@ -547,7 +552,11 @@ describe('the checker on a site script for the call log', async () => {
         },
       },
     )
-    expect(problems).toEqual([])
+    expect(problems.map((p) => [p.path, p.code, p.level])).toEqual([
+      ['rowActions.create_lead.run', 'not_patchable', 'error'],
+      ['rowActions.create_lead.args', 'not_patchable', 'error'],
+      ['rowActions.create_lead.form', 'not_patchable', 'error'],
+    ])
   })
 
   it('refuses run, args and form on Create Lead', () => {

@@ -147,7 +147,7 @@
 					"shape": "items",
 					"kind": "rowAction",
 					"runSends": ["doctype", "name"],
-					"pages": { "generic": { "builtin": [] } },
+					"pages": { "generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "defaults", "beforeRun", "afterRun"] } },
 					"note": "A row's ⋯ and right-click menu."
 				},
 				"bulkActions": {

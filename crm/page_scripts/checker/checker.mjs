@@ -5624,7 +5624,7 @@ function isFunction(node) {
 		"ArrowFunctionExpression"
 	].includes(node.type);
 }
-var ACTION_KEYS = ["header"];
+var ACTION_KEYS = ["header", "rowActions"];
 var ACTION_REPLACES = [
 	"run",
 	"args",

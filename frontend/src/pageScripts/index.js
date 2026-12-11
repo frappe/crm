@@ -6,7 +6,12 @@ import {
   isPageScriptModule,
   isPageScriptSource,
 } from './core/source'
-import { isPlainObject, validateDefinition } from './core/validate'
+import {
+  ACTION_KEYS,
+  ACTION_REPLACES,
+  isPlainObject,
+  validateDefinition,
+} from './core/validate'
 import { createListHost, createRecordHost } from './host'
 import { toStores } from './items'
 import { toCardsStores, toKanbanStores, toListStores } from './listStores'
@@ -192,14 +197,40 @@ function setupPageScript({
     scriptName: script.name,
     onStopped: (error) => error?.message && host.toast.error(error.message),
   })
+  // a site script's patch of CRM's action keeps CRM's run, args and form
+  const described =
+    script.definition === undefined
+      ? withoutActionReplaces(definition, knownNames.added)
+      : definition
   addStoreLayer(
     context,
-    describe({ doctype, view, schema, page, report, definition }),
+    describe({ doctype, view, schema, page, report, definition: described }),
     view,
     script.name,
     { isLast: script.name === USER_LAYOUT },
   )
   return controllers
+}
+
+/** `definition` without run, args or form on the actions an app file adds (`added`), as validate refuses them. */
+export function withoutActionReplaces(definition, added = {}) {
+  const patched = { ...definition }
+  for (const key of ACTION_KEYS) {
+    if (!isPlainObject(definition[key]) || !added[key]?.length) continue
+    patched[key] = Object.fromEntries(
+      Object.entries(definition[key]).map(([name, item]) => [
+        name,
+        added[key].includes(name) && isPlainObject(item)
+          ? Object.fromEntries(
+              Object.entries(item).filter(
+                ([property]) => !ACTION_REPLACES.includes(property),
+              ),
+            )
+          : item,
+      ]),
+    )
+  }
+  return patched
 }
 
 // each layer's scope, stopped when a newer source replaces the layer

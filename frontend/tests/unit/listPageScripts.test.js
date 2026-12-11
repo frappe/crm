@@ -544,3 +544,59 @@ describe("CRM's own list.js and kanban.js", () => {
     }
   })
 })
+
+// last: it gives the Call Log list a site script for the rest of the file
+describe("a site List script on CRM's row action", () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it("keeps the run of CRM's row action under a site script's patch, and refuses it", async () => {
+    statusesStore.mockReturnValue({ leadStatuses: { data: [] } })
+    const context = await runList('CRM Call Log', [
+      `export default { rowActions: { create_lead: { label: 'Make lead', run: () => { window.__siteRun = true } } } }`,
+    ])
+    const action = context.rowActions.find((a) => a.name === 'create_lead')
+    expect(action.label).toBe('Make lead')
+    // CRM's Create Lead opens its form and calls its method; the site's run never replaces it
+    openActionForm.mockImplementationOnce(async ({ values, submit }) => ({
+      result: await submit({ ...values, first_name: 'S' }, {}),
+    }))
+    await action.onClick({ name: 'c1', type: 'Incoming', status: 'Completed' })
+    expect(call).toHaveBeenCalledWith(
+      'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log',
+      expect.objectContaining({ call_log: 'c1' }),
+    )
+    expect(openActionForm).toHaveBeenCalled()
+    expect(openActionForm.mock.calls.at(-1)[0].form).toEqual({
+      doctype: 'CRM Lead',
+      layout: 'Quick Entry',
+    })
+    expect(window.__siteRun).toBeUndefined()
+    expect(problems('CRM Call Log 0')).toEqual([
+      ['not_patchable', 'rowActions.create_lead.run'],
+    ])
+  })
+
+  it('drops run, args and form only from the actions an app file adds', async () => {
+    const { withoutActionReplaces } = await import('@/pageScripts/index')
+    const run = () => {}
+    const definition = {
+      header: { convert: { label: 'Go', run, form: {} }, own: { run } },
+      rowActions: { create_lead: { beforeRun: run, args: run }, copy: { run } },
+      emptyState: { title: 'x' },
+    }
+    expect(
+      withoutActionReplaces(definition, {
+        header: ['convert'],
+        rowActions: ['create_lead'],
+      }),
+    ).toEqual({
+      header: { convert: { label: 'Go' }, own: { run } },
+      rowActions: { create_lead: { beforeRun: run }, copy: { run } },
+      emptyState: { title: 'x' },
+    })
+  })
+})

@@ -1,8 +1,8 @@
 // keys whose built-in items are CRM's actions, which a site script patches
 // only as the key's `patchable` says
-const ACTION_KEYS = ['header']
+export const ACTION_KEYS = ['header', 'rowActions']
 // what makes CRM's action do something else; a site script may not set it
-const ACTION_REPLACES = ['run', 'args', 'form']
+export const ACTION_REPLACES = ['run', 'args', 'form']
 
 const KIND_LABELS = {
   action: 'action',
@@ -140,7 +140,7 @@ function validateItemName(context, path, kindName, name, item) {
   const isTopLevel = !path.includes('.')
   if (!isTopLevel) return
   // an item an earlier script adds (CRM's record.js) takes what a new one
-  // does; a header action CRM's file adds is CRM's action (validatePatch)
+  // does; a header or row action CRM's file adds is CRM's action (validatePatch)
   if (knownNames.added?.[key]?.includes(name)) {
     if (ACTION_KEYS.includes(key)) validatePatch(context, key, name, item)
     return
