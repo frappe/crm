@@ -304,12 +304,12 @@ function capitalize(text) {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
 }
 
-// To the Chat page, which draws approvals and tool screens; a phone has Flow's panel for them.
-const chatPage = computed(() => hasChatPage(isPhone.value))
+// To the Chat page, which draws approvals and tool screens.
+const chatPage = hasChatPage()
 
 function handOff() {
   if (!askFlow.session) return
-  if (chatPage.value) {
+  if (chatPage) {
     router.push({ name: 'Chat', params: { session: askFlow.session } })
   } else openInFlow()
   closeCommandPalette()

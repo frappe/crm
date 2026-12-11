@@ -71,30 +71,6 @@
               variant="subtle"
             />
           </SidebarItem>
-
-          <SidebarItem
-            v-if="showFlow && !showChats"
-            class="shrink-0"
-            :label="__('Flow')"
-            @click="onFlowClick"
-          >
-            <template #prefix>
-              <FlowIcon class="size-4 text-ink-gray-7" />
-            </template>
-            <span class="flex-1 truncate text-sm leading-tighter">
-              {{ __('Flow') }}
-            </span>
-            <span
-              v-if="!mobile"
-              class="mr-2 rounded-1 bg-surface-gray-2 px-0.5 py-0 leading-none"
-            >
-              <KeyboardShortcut
-                combo="Mod+I"
-                show-plus
-                class="!text-2xs [&_.size-3]:!size-2.5"
-              />
-            </span>
-          </SidebarItem>
         </div>
 
         <!-- In the rail, a short line splits the rows above from the pages.
@@ -193,7 +169,7 @@ import {
   isNewTabClick,
 } from '@/utils/navigation'
 import { getDoctypeFromSlug } from '@/utils/doctypeRoutes'
-import { chatKey, chatRows, hasChatPage } from '@/utils/chat'
+import { chatKey, chatRows, hasChatPage, newChatLink } from '@/utils/chat'
 import { loadRecentChats, recentChats } from '@/components/FlowChat/askFlow'
 import { sidebarItems } from '@/stores/sidebar'
 import CustomizeSidebarDialog from '@/components/CustomizeSidebar/CustomizeSidebarDialog.vue'
@@ -201,8 +177,6 @@ import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
 import Notifications from '@/components/Notifications.vue'
 import LucideSearch from '~icons/lucide/search'
 import LucideMessageSquare from '~icons/lucide/message-square'
-import FlowIcon from '@/components/Icons/FlowIcon.vue'
-import { hasFlowLauncher } from '@/utils/flowLauncher'
 import { openCommandPalette } from '@/composables/useCommandPalette'
 import Settings from '@/components/Settings/Settings.vue'
 import { viewsStore } from '@/stores/views'
@@ -238,16 +212,13 @@ const isCollapsed = computed(() => isSidebarCollapsed.value && !props.mobile)
 const canSendFeedback = useCanSendTrialFeedback()
 const openFeedback = () => (showTrialFeedbackModal.value = true)
 
-const showFlow = hasFlowLauncher()
-
 const viewsScrollArea = ref(null)
 const { y: viewsScrollTop } = useScroll(
   computed(() => viewsScrollArea.value?.viewportElement),
 )
 const viewsScrolled = computed(() => viewsScrollTop.value > 0)
 
-// With the Chat page, its chats replace the row that opens Flow's panel.
-const showChats = hasChatPage(props.mobile)
+const showChats = hasChatPage()
 if (showChats) loadRecentChats()
 
 const allViews = computed(() => {
@@ -255,16 +226,20 @@ const allViews = computed(() => {
     mobile: props.mobile,
   })
   if (!showChats) return sections
-  return [
-    ...sections,
-    {
-      key: 'chats',
-      name: __('Chats'),
-      opened: true,
-      collapsible: true,
-      views: chatRows(recentChats.value),
-    },
-  ]
+  // below the main pages, above the sections of views
+  const newChat = newChatLink()
+  const chats = chatRows(recentChats.value)
+  const after = sections.findIndex((section) => section.key === 'main') + 1
+  return sections.toSpliced(after, 0, {
+    key: 'chats',
+    name: __('Chats'),
+    opened: false,
+    // with no chats there is nothing to open
+    collapsible: chats.length > 0,
+    // the open sidebar has New chat in the title of the section; the rail has no title
+    action: newChat,
+    views: isCollapsed.value ? [newChat, ...chats] : chats,
+  })
 })
 const mainLinks = computed(
   () => allViews.value.find((section) => section.key === 'main')?.views || [],
@@ -307,11 +282,6 @@ watch(
 function onSearchClick() {
   if (props.mobile) closeMobileSidebar(openCommandPalette)
   else openCommandPalette()
-}
-
-function onFlowClick() {
-  if (props.mobile) closeMobileSidebar(() => window.flow.toggle())
-  else window.flow.toggle()
 }
 
 function onNotificationsClick(event) {

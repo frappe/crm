@@ -25,11 +25,10 @@
               {{ tile.label }}
             </span>
           </RouterLink>
-          <button
-            v-if="!section.label && showFlow"
-            type="button"
+          <RouterLink
+            v-if="!section.label && showChat"
+            :to="{ name: 'Chat' }"
             :class="TILE_CELL"
-            @click="openFlow"
           >
             <span :class="[TILE, tileTone(false)]">
               <FlowIcon class="size-5" />
@@ -37,7 +36,7 @@
             <span :class="[TILE_LABEL, labelTone(false)]">
               {{ __('Flow') }}
             </span>
-          </button>
+          </RouterLink>
         </div>
       </section>
 
@@ -83,7 +82,7 @@ import { useApps } from '@/composables/appMenu'
 import { useBackClose } from '@/composables/phone'
 import { getSettings } from '@/stores/settings'
 import { viewsStore } from '@/stores/views'
-import { hasFlowLauncher } from '@/utils/flowLauncher'
+import { hasChatPage } from '@/utils/chat'
 import { currentMenuKey, getMenuSections } from './menuSections'
 import { useCloseOnNavigation } from './closeOnNavigation'
 import { BottomSheet } from 'frappe-ui'
@@ -101,7 +100,7 @@ const route = useRoute()
 const { settings, brand } = getSettings()
 const { getPinnedViews, getPublicViews } = viewsStore()
 const apps = useApps()
-const showFlow = hasFlowLauncher()
+const showChat = hasChatPage()
 
 const appName = computed(() => __(brand.name || 'CRM'))
 const currentKey = computed(() => currentMenuKey(route))
@@ -120,11 +119,6 @@ const showApps = computed(() =>
 
 useBackClose(open, () => (open.value = false))
 useCloseOnNavigation(() => (open.value = false))
-
-function openFlow() {
-  open.value = false
-  window.flow.toggle()
-}
 
 function tileTone(isCurrent) {
   return isCurrent

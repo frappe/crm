@@ -1,4 +1,5 @@
 import './index.css'
+import './flowShortcut'
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
