@@ -232,6 +232,9 @@ function validateProperties(context, key, kindName, itemPath, item) {
       )
     } else if (spec.fieldnames && isPlainObject(value)) {
       validateFieldnames(context, path, Object.keys(value))
+    } else if (spec.values && !spec.values.includes(value)) {
+      const message = `"${value}" is not a ${property}: ${spec.values.join(', ')}`
+      problem(context, path, 'unknown_option', message, spec.values)
     }
   }
 }

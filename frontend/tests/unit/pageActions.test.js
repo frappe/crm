@@ -367,7 +367,14 @@ describe('existing', () => {
       { contact: true },
       contactMeta,
     )
-    expect(objectForm[0].sections[1].hidden).toBe(false)
+    // the layout has the Link field: its own section shows, the named one hides
+    expect(objectForm[0].sections[0].hidden).toBe(false)
+    expect(objectForm[0].sections[0].columns[0].fields[0]).toMatchObject({
+      fieldname: 'contact',
+      reqd: 1,
+      hidden: 0,
+    })
+    expect(objectForm[0].sections[1].hidden).toBe(true)
   })
 
   it('sends the Link field or the swapped section, not both', () => {
@@ -638,5 +645,98 @@ describe('the checker on actions', async () => {
       addedNames: { header: ['convert'] },
     })
     expect(problems).toEqual([])
+  })
+})
+
+describe('dialogSize', async () => {
+  const { default: schemaJson } = await import(
+    '../../../crm/page_scripts/schema.json'
+  )
+  const { PageSchema } = await import('@/pageScripts/core/schema')
+  const { validateDefinition } = await import('@/pageScripts/core/validate')
+  const schema = new PageSchema(schemaJson, { page: 'generic' })
+  const check = (definition) => {
+    const problems = []
+    validateDefinition(definition, schema, {
+      report: (p) => problems.push(p),
+      doctype: 'CRM Lead',
+      knownNames: { fields: [], added: { header: ['convert'] } },
+    })
+    return problems.map((p) => [p.path, p.code])
+  }
+
+  it('opens the form at the action’s size, xl when it sets none', async () => {
+    openActionForm.mockResolvedValue(null)
+    const page = makePage()
+    await runPageAction(
+      mergeAction([
+        layer(
+          { form: { doctype: 'CRM Deal' }, run: 'a.b', dialogSize: '3xl' },
+          page,
+        ),
+      ]),
+    )
+    expect(openActionForm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ size: '3xl' }),
+    )
+    await runPageAction(
+      mergeAction([layer({ form: { doctype: 'CRM Deal' }, run: 'a.b' }, page)]),
+    )
+    expect(openActionForm.mock.lastCall[0].size).toBeUndefined()
+  })
+
+  it('opens the input dialog at the action’s size', async () => {
+    const page = makePage()
+    page.dialog.form.mockResolvedValue(null)
+    await runPageAction(
+      mergeAction([
+        layer(
+          { input: [{ fieldname: 'note' }], run: 'a.b', dialogSize: 'lg' },
+          page,
+        ),
+      ]),
+    )
+    expect(page.dialog.form).toHaveBeenCalledWith(
+      expect.objectContaining({ size: 'lg' }),
+    )
+  })
+
+  it("takes a site script's size on CRM's action, the last layer's winning", async () => {
+    const crmPage = makePage()
+    const items = [
+      {
+        name: 'convert',
+        label: 'Convert',
+        form: { doctype: 'CRM Deal' },
+        run: 'crm.convert',
+        dialogSize: 'xl',
+      },
+      { name: 'convert', dialogSize: '5xl' },
+    ].map((item) =>
+      toHeaderItem(item, (action, path) =>
+        toAction(action, path, { page: crmPage, report: vi.fn() }, () => ({})),
+      ),
+    )
+    openActionForm.mockResolvedValue(null)
+    // a size alone patches the click, as a hook does
+    expect(items[1].onClick).toBeTypeOf('function')
+    await joinClicks(items[0].onClick, items[1].onClick)()
+    expect(openActionForm.mock.lastCall[0].size).toBe('5xl')
+  })
+
+  it('takes a frappe-ui Dialog size, on a new action and on CRM’s', () => {
+    expect(check({ header: { convert: { dialogSize: '3xl' } } })).toEqual([])
+    expect(
+      check({
+        header: { quote: { label: 'Quote', run: 'a.b', dialogSize: 'huge' } },
+      }),
+    ).toEqual([['header.quote.dialogSize', 'unknown_option']])
+    expect(
+      check({
+        header: {
+          quote: { label: 'Quote', run: 'a.b', dialogSize: () => 'xl' },
+        },
+      }),
+    ).toEqual([['header.quote.dialogSize', 'wrong_type']])
   })
 })

@@ -25,8 +25,9 @@ JSON_BODY = ("keys", "properties", "handlers", "page")
 # the header actions the record.js adds 43 more on Deal (3,701), 18 on Lead; the people section and
 # the sections' sticky add 59 more on Deal (3,822 on a bench site); the installed apps' commands
 # (page.<app>.*, at most MAX_COMMANDS) add 111 with CRM and Telephony; an action's form, its hooks
-# and what a site sets on CRM's actions add 249 more on Deal
-JSON_LIMIT = 4350
+# and what a site sets on CRM's actions add 249 more on Deal; with dialogSize (Deal 4,331, Lead 4,286
+# with its Convert form)
+JSON_LIMIT = 4400
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
@@ -55,8 +56,9 @@ APP_SECTIONS_SCRIPT = """export default {
 }"""
 # measured on the test site: Deal List 5,132, Lead Kanban 3,287; the API Server Script rule adds 114;
 # with CRM's and Telephony's commands and their rule, the action form, its hooks on header and row
-# actions, what New does and the browser-only rule
-LIST_LIMIT = 7100
+# actions, what New does and the browser-only rule; dialogSize and New's form on Deal and Lead
+# (Deal List 7,203, Lead List 7,106)
+LIST_LIMIT = 7250
 
 
 def setUpModule():
@@ -206,7 +208,7 @@ class TestGetScriptContext(IntegrationTestCase):
 
 	def test_lists_the_header_actions_crm_files_add(self):
 		header = lambda doctype: scripts.get_script_context(doctype, "Form")["keys"]["header"]["builtin"]  # noqa: E731
-		self.assertEqual(header("CRM Lead"), ["enrich", "convert"])
+		self.assertEqual(header("CRM Lead"), ["enrich", "convert", "view_deal"])
 		self.assertEqual(header("CRM Deal"), ["enrich", "create_quotation", "view_customer"])
 		self.assertEqual(header("CRM Organization"), ["enrich"])
 		self.assertEqual(header("Contact"), [])
@@ -226,7 +228,8 @@ class TestGetScriptContext(IntegrationTestCase):
 	def test_describes_the_header_actions_crm_files_add_and_what_a_site_sets(self):
 		header = scripts.get_script_context("CRM Deal", "Form")["keys"]["header"]
 		self.assertEqual(
-			header["builtinTakes"], ["hidden", "label", "icon", "defaults", "beforeRun", "afterRun"]
+			header["builtinTakes"],
+			["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"],
 		)
 		# its actions run functions: nothing more to say than their names
 		self.assertNotIn("actions", header)
@@ -253,6 +256,7 @@ class TestGetScriptContext(IntegrationTestCase):
 				"create_lead": {
 					"form": "CRM Lead · Quick Entry",
 					"calls": "crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log",
+					"dialogSize": "3xl",
 				}
 			},
 		)
@@ -263,19 +267,39 @@ class TestGetScriptContext(IntegrationTestCase):
 		row_actions = context["keys"]["rowActions"]
 		self.assertEqual(row_actions["builtin"], ["call_back", "call_again", "create_lead"])
 		self.assertEqual(
-			row_actions["builtinTakes"], ["hidden", "label", "icon", "defaults", "beforeRun", "afterRun"]
+			row_actions["builtinTakes"],
+			["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"],
 		)
 		body = {key: context.get(key) for key in ("rules", *JSON_BODY, "row")}
 		self.assertLessEqual(compact_length(body), LIST_LIMIT)
 
+	def test_describes_crm_lead_s_convert(self):
+		header = scripts.get_script_context("CRM Lead", "Form")["keys"]["header"]
+		self.assertIn("dialogSize", header["builtinTakes"])
+		self.assertEqual(
+			header["actions"]["convert"],
+			{
+				"form": "CRM Deal · Required Fields · existing: organization, contact",
+				"calls": "crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal",
+				"dialogSize": "xl",
+			},
+		)
+
 	def test_describes_what_new_does_on_a_list(self):
 		create = scripts.get_script_context("CRM Organization", "List")["keys"]["create"]
-		self.assertEqual(create["takes"], ["defaults", "beforeRun", "afterRun"])
+		self.assertEqual(create["takes"], ["dialogSize", "defaults", "beforeRun", "afterRun"])
 		self.assertEqual(
 			create["action"], {"form": "CRM Organization · Quick Entry", "calls": "frappe.client.insert(doc)"}
 		)
 		deal = scripts.get_script_context("CRM Deal", "List")["keys"]["create"]
-		self.assertEqual(deal["action"], {"calls": "a component"})
+		self.assertEqual(
+			deal["action"],
+			{
+				"form": "CRM Deal · Quick Entry · existing: organization, contact",
+				"calls": "crm.fcrm.doctype.crm_deal.crm_deal.create_deal",
+				"dialogSize": "3xl",
+			},
+		)
 
 	def test_rules_say_action_hooks_run_only_in_the_browser(self):
 		for view in ("Form", "List"):

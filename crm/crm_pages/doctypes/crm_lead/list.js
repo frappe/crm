@@ -1,18 +1,37 @@
 import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
-import LeadModal from '@/components/Modals/LeadModal.vue'
 import { WEBSITE_COLUMN } from '@pages/doctypes/listColumns'
+import {
+  afterLeadCreated,
+  checkContactValues,
+  getSalesDefaults,
+  toServerValues,
+} from '@pages/doctypes/salesCreate'
 import { statusesStore } from '@/stores/statuses'
 import { markRaw } from 'vue'
 
-// The Leads page and a linked Leads tab create leads in CRM's own dialog. A
-// lead converted to a deal is hidden until the user turns the switch off.
+// New opens the lead's Quick Entry layout, then the lead. A lead converted
+// to a deal is hidden until the user turns the switch off.
 export default {
   onOpen() {
-    // LeadModal's Status options are read once from the loaded statuses
-    statusesStore()
+    // New waits for the list script, so its first status is loaded
+    return statusesStore().leadStatuses.list.promise
   },
   columns: { website: WEBSITE_COLUMN },
-  create: { component: markRaw(LeadModal) },
+  create: {
+    dialogSize: '3xl',
+    form: { doctype: 'CRM Lead', layout: 'Quick Entry' },
+    defaults: (page, values) =>
+      getSalesDefaults(page, values, {
+        ownerField: 'lead_owner',
+        statuses: 'leadStatuses',
+      }),
+    beforeRun: checkContactValues,
+    run: 'frappe.client.insert',
+    args: (page, values) => ({
+      doc: { doctype: 'CRM Lead', ...toServerValues(values) },
+    }),
+    afterRun: afterLeadCreated,
+  },
   switches: {
     hide_converted: {
       label: () => __('Hide converted leads'),

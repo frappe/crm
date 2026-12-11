@@ -1,15 +1,20 @@
 import { getWhatsAppTab } from '@/components/Activities/whatsAppTab'
 import { EnrichAction, getEnrichCommands } from '@/components/enrichAction'
-import ConvertToDealModal from '@/components/Modals/ConvertToDealModal.vue'
-import ConvertToDealSheet from '@/components/Modals/ConvertToDealSheet.vue'
 import { ACTIVITY_TABS } from '@pages/doctypes/salesActivities'
 import {
   getSalesRecordScript,
   isLost,
   isNew,
 } from '@pages/doctypes/salesRecord'
+import {
+  getDealValuesFromLead,
+  loadConvertLayout,
+  runOldConvertHook,
+} from '@/composables/convertToDeal'
+import { useCrmOnboarding } from '@/composables/onboarding'
+import { sessionStore } from '@/stores/session'
 import { statusesStore } from '@/stores/statuses'
-import { showComponentDialog } from '@/utils/componentDialogs'
+import { useTelemetry } from '@framework/ui/telemetry'
 
 // Activity first, then Emails and Details
 const TAB_ORDER = [
@@ -35,19 +40,18 @@ const LEAD = {
 
 const sales = getSalesRecordScript(LEAD)
 
-function convertLabel(page) {
-  if (page.doc.converted) return __('View deal')
-  return page.isPhone ? __('Convert') : __('Convert to deal')
-}
-
 function isConvertBlocked(page) {
-  return !page.doc.converted && isLost(LEAD, page.doc.status)
+  return isLost(LEAD, page.doc.status)
 }
 
-function showConvertDialog(page) {
-  showComponentDialog(page.isPhone ? ConvertToDealSheet : ConvertToDealModal, {
-    lead: page.doc,
+// the convert opens the deal it made; a lead's first convert is an onboarding step
+function afterConvert(page, deal) {
+  const { user } = sessionStore()
+  useCrmOnboarding().completeStep('convert_lead_to_deal', () => {
+    localStorage.setItem('firstDeal' + user, deal)
   })
+  useTelemetry().capture('convert_lead_to_deal')
+  page.open('CRM Deal', deal)
 }
 
 async function openConvertedDeal(page) {
@@ -61,21 +65,47 @@ async function openConvertedDeal(page) {
 }
 
 export default {
+  onOpen() {
+    loadConvertLayout()
+  },
   header: {
     enrich: {
       component: EnrichAction,
       commands: getEnrichCommands,
       hidden: (page) => page.isNew || page.isPhone,
     },
+    // a converted lead shows View deal in its place: the server refuses a second convert
     convert: {
       primary: true,
-      label: convertLabel,
+      label: (page) => (page.isPhone ? __('Convert') : __('Convert to deal')),
       disabled: isConvertBlocked,
       tooltip: (page) =>
         isConvertBlocked(page) ? __('Cannot convert a lost lead to deal') : '',
-      hidden: isNew,
-      run: (page) =>
-        page.doc.converted ? openConvertedDeal(page) : showConvertDialog(page),
+      hidden: (page) => isNew(page) || Boolean(page.doc.converted),
+      dialogSize: 'xl',
+      form: {
+        doctype: 'CRM Deal',
+        layout: 'Required Fields',
+        title: 'Convert to deal',
+        submitLabel: 'Convert',
+        existing: ['organization', 'contact'],
+      },
+      defaults: (page) => getDealValuesFromLead(page.doc),
+      beforeRun: (page, values) => runOldConvertHook(page.doc, values),
+      run: 'crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal',
+      args: (page, { organization, contact, ...deal }) => ({
+        lead: page.doc.name,
+        deal,
+        existing_organization: organization,
+        existing_contact: contact,
+      }),
+      afterRun: afterConvert,
+    },
+    view_deal: {
+      primary: true,
+      label: () => __('View deal'),
+      hidden: (page) => isNew(page) || !page.doc.converted,
+      run: openConvertedDeal,
     },
   },
   // named one by one, so the server's checker knows them and a site script may

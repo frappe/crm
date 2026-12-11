@@ -35,9 +35,12 @@ vi.mock('@/stores/organizations', () => ({
     getOrganization: (name) => organizations[name],
   }),
 }))
-vi.mock('@/components/Modals/ContactModal.vue', () => ({
-  default: { name: 'ContactModal' },
+const capture = vi.fn()
+vi.mock('@framework/ui/telemetry', () => ({
+  useTelemetry: () => ({ capture }),
 }))
+const createInDialog = vi.fn()
+vi.mock('@/utils/recordDialog', () => ({ createInDialog }))
 vi.mock('frappe-ui', () => ({
   Button: {
     props: ['label'],
@@ -115,10 +118,16 @@ describe('Contact record script', () => {
     expect(typeof stores.value.fields.address.create).toBe('function')
   })
 
-  it('leaves a New Contact dialog, which shares the new record, alone', () => {
+  it('lets the New Contact form type the email and mobile no, and asks for a first name', () => {
     const { fields, quickActions, tabs } = open({ name: undefined }).stores
       .value
-    for (const properties of Object.values(fields)) {
+    expect(fields.email_id.read_only).toBe(0)
+    expect(fields.mobile_no.read_only).toBe(0)
+    expect(fields.first_name.reqd).toBe(1)
+    expect(typeof fields.address.create).toBe('function')
+    // nothing else of the saved contact's fields
+    const { email_id, mobile_no, first_name, address, ...others } = fields
+    for (const properties of Object.values(others)) {
       expect(Object.values(properties).filter((v) => v !== undefined)).toEqual(
         [],
       )
@@ -211,7 +220,7 @@ describe('Contact record script', () => {
 })
 
 describe('Contact list script', () => {
-  it('shows the organization with its logo, and creates in ContactModal', () => {
+  it('shows the organization with its logo', () => {
     const column = contactList.columns.company_name
     const cell = mount(column.component, { props: { value: 'Acme' } })
     expect(cell.textContent).toBe('Acme')
@@ -221,6 +230,69 @@ describe('Contact list script', () => {
     expect(mount(column.component, { props: { value: '' } }).textContent).toBe(
       '',
     )
-    expect(contactList.create.component.name).toBe('ContactModal')
+  })
+
+  const { create } = contactList
+  const page = () => ({
+    open: vi.fn(),
+    fields: {
+      setError: (fieldname, message) =>
+        Object.assign(new Error(message), { fieldname }),
+    },
+  })
+
+  it('creates in the Quick Entry layout as New Contact, xl wide', () => {
+    expect(create.form).toEqual({
+      doctype: 'Contact',
+      layout: 'Quick Entry',
+      title: 'New Contact',
+    })
+    expect(create.dialogSize).toBe('xl')
+    expect(create.run).toBe('frappe.client.insert')
+  })
+
+  it('saves the email and mobile no as the first ones', () => {
+    expect(
+      create.args(page(), {
+        first_name: 'Jane',
+        email_id: 'jane@a.com',
+        mobile_no: '+91 1',
+      }),
+    ).toEqual({
+      doc: {
+        doctype: 'Contact',
+        first_name: 'Jane',
+        email_ids: [{ email_id: 'jane@a.com', is_primary: 1 }],
+        phone_nos: [{ phone: '+91 1', is_primary_mobile_no: 1 }],
+      },
+    })
+    expect(create.args(page(), { first_name: 'Jo' }).doc).toEqual({
+      doctype: 'Contact',
+      first_name: 'Jo',
+    })
+  })
+
+  it('stops at a field whose email or mobile no cannot be one', () => {
+    expect(() => create.beforeRun(page(), { email_id: 'jane' })).toThrow(
+      expect.objectContaining({ fieldname: 'email_id' }),
+    )
+    expect(() => create.beforeRun(page(), { mobile_no: 'abc' })).toThrow(
+      expect.objectContaining({ fieldname: 'mobile_no' }),
+    )
+    expect(() =>
+      create.beforeRun(page(), { email_id: 'j@a.com', mobile_no: '+91 (2)' }),
+    ).not.toThrow()
+  })
+
+  it('opens the contact from the Contacts page; a linked create stays', () => {
+    const fromList = page()
+    create.defaults(fromList, {})
+    create.afterRun(fromList, { name: 'Jane' })
+    expect(fromList.open).toHaveBeenCalledWith('Contact', 'Jane')
+    expect(capture).toHaveBeenCalledWith('contact_created')
+    const linked = page()
+    create.defaults(linked, { company_name: 'Acme' })
+    create.afterRun(linked, { name: 'Jo' })
+    expect(linked.open).not.toHaveBeenCalled()
   })
 })

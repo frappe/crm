@@ -3,14 +3,17 @@ import { getAddressFieldItem } from '@/composables/addressField'
 import { callEnabled } from '@/composables/telephony'
 import { useContactFields } from '@/composables/useContactFields'
 import { useDocument } from '@/data/document'
+import { createInDialog } from '@/utils/recordDialog'
+import { useTelemetry } from '@framework/ui/telemetry'
 import { globalStore } from '@/stores/global'
 import { markRaw } from 'vue'
 
 // what a change to the contact's emails or phones changes on the record
 const CONTACT_VALUES = ['email_ids', 'phone_nos', 'email_id', 'mobile_no']
 
-// A New Contact dialog runs the script of the record it creates, which has no
-// name yet; it draws its own fields, so they keep their own properties there.
+// The New Contact form (list.js create) runs the script of the record it
+// creates, which has no name yet: there the email and mobile no are typed in
+// (list.js saves them as the first ones), and a new address is the form's.
 export default {
   // after Email in the panel's quick actions and the phone's bar
   quickActions: {
@@ -52,11 +55,22 @@ export default {
       label: onRecord(() => 'Mobile Number'),
       placeholder: onRecord(() => __('Add Mobile Number...')),
     },
+    first_name: { reqd: (page) => (page.isNew ? 1 : undefined) },
     company_name: {
       label: onRecord(() => 'Organization'),
       placeholder: onRecord(() => __('Add Organization...')),
     },
-    address: forRecord(getAddressFieldItem('Contact')),
+    address: {
+      ...forRecord(getAddressFieldItem('Contact')),
+      create: (page) =>
+        page.isNew
+          ? () =>
+              createInDialog('Address', {}, (address) => {
+                useTelemetry().capture('address_created')
+                page.doc.address = address.name
+              })
+          : getAddressFieldItem('Contact').create(page),
+    },
   },
 }
 
@@ -76,7 +90,7 @@ function getContactField(fieldname) {
   const get = (property) =>
     onRecord((page) => getContactFields(page)({ fieldname })[property])
   return {
-    read_only: get('read_only'),
+    read_only: (page) => (page.isNew ? 0 : get('read_only')(page)),
     fieldtype: get('fieldtype'),
     itemPlaceholder: get('itemPlaceholder'),
     validate: get('validate'),

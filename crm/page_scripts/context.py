@@ -240,7 +240,7 @@ def is_path(action: dict) -> bool:
 
 
 def describe_action(action: dict) -> dict:
-	"""A CRM action's form as one line (doctype · layout · existing) and what it calls."""
+	"""A CRM action's form as one line (doctype · layout · existing), what it calls, and its dialogSize when set."""
 	described = {"calls": action["calls"]} if action.get("calls") else {}
 	if form := action.get("form"):
 		existing = form.get("existing") or []
@@ -248,6 +248,8 @@ def describe_action(action: dict) -> dict:
 		if existing:
 			parts.append("existing: " + ", ".join(existing))
 		described = {"form": " · ".join(str(part) for part in parts if part), **described}
+	if size := action.get("dialogSize"):
+		described["dialogSize"] = size
 	return described
 
 

@@ -59,7 +59,13 @@ const doctypesMeta = vi.hoisted(() => {
       'amount',
     ),
     'CRM Organization': fields('organization_name', 'address', 'website'),
-    Contact: fields('email_id', 'mobile_no', 'company_name', 'address'),
+    Contact: fields(
+      'first_name',
+      'email_id',
+      'mobile_no',
+      'company_name',
+      'address',
+    ),
     'CRM Task': fields('all_day', 'due_date'),
     'FCRM Note': fields('title'),
   }
@@ -85,10 +91,7 @@ vi.mock('@/stores/statuses', () => {
     statusesStore: () => ({ leadStatuses: statuses, dealStatuses: statuses }),
   }
 })
-vi.mock('@/components/Modals/DealModal.vue', () => ({ default: {} }))
-vi.mock('@/components/Modals/ContactModal.vue', () => ({ default: {} }))
 // CRM Lead's record.js draws these; their imports are too slow for a test's 5s
-vi.mock('@/components/Modals/ConvertToDealModal.vue', () => ({ default: {} }))
 vi.mock('@/components/Activities/EventsTab.vue', () => ({ default: {} }))
 vi.mock('@/components/FollowUp/FollowUpQuickAction.vue', () => ({
   default: {},
@@ -105,7 +108,6 @@ vi.mock('@/components/Contacts/DealContactsPhone.vue', () => ({ default: {} }))
 vi.mock('@/components/Contacts/DealContactsSection.vue', () => ({
   default: {},
 }))
-vi.mock('@/components/Modals/ConvertToDealSheet.vue', () => ({ default: {} }))
 vi.mock('@/components/Modals/EventModal.vue', () => ({ default: {} }))
 vi.mock('@/composables/dealContacts', () => ({
   getDealContactCommands: () => [],
@@ -647,8 +649,9 @@ describe('bundled list scripts', () => {
     return context
   }
 
-  it('CRM Deal sets its create dialog', async () => {
-    expect((await runList('CRM Deal')).create.component).toBeTruthy()
+  it('CRM Deal sets its create action', async () => {
+    const [layer] = (await runList('CRM Deal')).create.actionLayers
+    expect(layer.item.form).toMatchObject({ doctype: 'CRM Deal' })
   })
 
   it('CRM Organization formats its website column', async () => {
@@ -656,9 +659,9 @@ describe('bundled list scripts', () => {
     expect(context.columns[0].fieldname).toBe('website')
   })
 
-  it('Contact sets its column and create dialog', async () => {
+  it('Contact sets its column and create action', async () => {
     const context = await runList('Contact')
     expect(context.columns[0].fieldname).toBe('company_name')
-    expect(context.create.component).toBeTruthy()
+    expect(context.create.actionLayers[0].item.form.doctype).toBe('Contact')
   })
 })

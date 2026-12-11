@@ -5777,6 +5777,7 @@ function validateProperties(context, key, kindName, itemPath, item) {
 		}
 		if (!context.isUnknown(value) && !hasType(spec, value)) problem(context, path, "wrong_type", `'${property}' must be ${describeType(spec)}`);
 		else if (spec.fieldnames && isPlainObject(value)) validateFieldnames(context, path, Object.keys(value));
+		else if (spec.values && !spec.values.includes(value)) problem(context, path, "unknown_option", `"${value}" is not a ${property}: ${spec.values.join(", ")}`, spec.values);
 	}
 }
 function validateList(context, key, value) {
@@ -5948,7 +5949,11 @@ function checkAppOnly(value, schema, report) {
 	for (const [key, item] of Object.entries(value)) {
 		const spec = schema.getKey(key);
 		const patchable = spec?.shape === "value" && schema.getPatchable(key);
-		if (patchable && isPlainObject(item) && !item.component) checkActionPatch(key, item, patchable, report);
+		if (patchable && isPlainObject(item) && !item.component) checkActionPatch(key, item, {
+			patchable,
+			schema,
+			report
+		});
 		else if (isAppOnly(spec, item)) reportAppOnly(key, key, report);
 		if (spec?.shape === "object") checkAppOnlyProperties(item, spec.kind, key, {
 			schema,
@@ -5976,9 +5981,12 @@ function isAppOnly(spec, value) {
 	if (!spec?.appOnly || value == null) return false;
 	return spec.appOnly === true || isPlainObject(value);
 }
-function checkActionPatch(key, item, patchable, report) {
-	for (const property of Object.keys(item)) {
-		if (patchable.includes(property)) continue;
+function checkActionPatch(key, item, { patchable, schema, report }) {
+	for (const [property, value] of Object.entries(item)) {
+		if (patchable.includes(property)) {
+			checkOption(`${key}.${property}`, value, schema.getProperty("action", property), report);
+			continue;
+		}
 		report({
 			path: `${key}.${property}`,
 			code: "not_patchable",
@@ -5987,6 +5995,15 @@ function checkActionPatch(key, item, patchable, report) {
 			level: "error"
 		});
 	}
+}
+function checkOption(path, value, spec, report) {
+	if (!spec?.values || typeof value !== "string" || spec.values.includes(value)) return;
+	report({
+		path,
+		code: "unknown_option",
+		message: `"${value}" is not a ${path.split(".").pop()}: ${spec.values.join(", ")}`,
+		known: spec.values
+	});
 }
 function reportAppOnly(path, hint, report) {
 	report({
@@ -6328,8 +6345,8 @@ function answer(request) {
 }
 /**
 * What a site script needs to know of each action a CRM record.js or list.js
-* gives (`header` items, List `create`): its `form` as written, and `calls`,
-* the run path, 'a function' or 'a component'.
+* gives (`header` items, List `create`): its `form` as written, `calls`,
+* the run path, 'a function' or 'a component', and its `dialogSize` when set.
 */
 function getAppActions(source) {
 	const value = buildModuleExport(source) || {};
@@ -6350,7 +6367,8 @@ function describeAction(item) {
 	const calls = typeof item.run === "string" ? item.run : item.run && "a function";
 	return withoutEmpty({
 		form: isPlainObject(item.form) ? toOutline(item.form) : void 0,
-		calls
+		calls,
+		dialogSize: typeof item.dialogSize === "string" ? item.dialogSize : void 0
 	});
 }
 var APP_ITEM_KEYS = [

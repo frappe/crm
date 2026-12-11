@@ -1,20 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const resource = { data: null, loading: false, fetch: vi.fn() }
+const resource = { data: null, loading: false, fetch: vi.fn(), reload: vi.fn() }
 vi.mock('frappe-ui', () => ({
   call: vi.fn(),
   createResource: () => resource,
   toast: { error: vi.fn(), success: vi.fn() },
 }))
-vi.mock('@/components/Modals/ContactModal.vue', () => ({
-  default: { name: 'ContactModal' },
-}))
 vi.mock('@/data/document', () => ({ useDocument: vi.fn() }))
 vi.mock('@/utils/whatsappRecipient', () => ({
   withRecipientConfirmation: vi.fn(),
 }))
-const showComponentDialog = vi.fn()
-vi.mock('@/utils/componentDialogs', () => ({ showComponentDialog }))
+// the Contacts list's New, which resolves the contact it made
+const createFromList = vi.fn(async () => null)
+vi.mock('@/utils/createRecord', () => ({ createFromList }))
 const { callEnabled, makeCall } = await vi.hoisted(async () => {
   const { ref } = await import('vue')
   return { callEnabled: ref(true), makeCall: vi.fn() }
@@ -29,7 +27,7 @@ const { getDealContactCommands, useDealContacts } = await import(
 describe('useDealContacts', () => {
   beforeEach(() => {
     resource.data = null
-    showComponentDialog.mockClear()
+    createFromList.mockClear()
   })
 
   it('leaves contacts already on the deal out of the picker', () => {
@@ -41,12 +39,31 @@ describe('useDealContacts', () => {
 
   it('splits the typed name into first and last name', () => {
     useDealContacts('D1').create('  Divya  Rao Menon ', 'Acme')
-    const [[, props]] = showComponentDialog.mock.calls
-    expect(props.contact).toEqual({
+    expect(createFromList).toHaveBeenCalledWith('Contact', {
       first_name: 'Divya',
       last_name: 'Rao Menon',
       company_name: 'Acme',
     })
+  })
+
+  it('adds the contact the form made to the deal; a closed form adds nothing', async () => {
+    const { call } = await import('frappe-ui')
+    const { useDocument } = await import('@/data/document')
+    useDocument.mockReturnValue({ document: { isDirty: true } })
+    call.mockClear()
+    call.mockResolvedValue(true)
+    createFromList.mockResolvedValueOnce({ name: 'C9' })
+    await useDealContacts('D1').create('Lata', '')
+    await vi.waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        expect.stringContaining('add_contact'),
+        expect.objectContaining({ deal: 'D1', contact: 'C9' }),
+      ),
+    )
+    await vi.waitFor(() => expect(resource.reload).toHaveBeenCalled())
+    call.mockClear()
+    await useDealContacts('D1').create('Lata', '')
+    expect(call).not.toHaveBeenCalled()
   })
 })
 
@@ -122,10 +139,10 @@ describe('getDealContactCommands', () => {
       company_name: 'Acme',
     })
     expect(picks[2].alwaysShown).toBe(true)
-    showComponentDialog.mockClear()
+    createFromList.mockClear()
     picks[2].run('Lata Rao')
-    const [[, props]] = showComponentDialog.mock.calls
-    expect(props.contact).toMatchObject({
+    const [[, values]] = createFromList.mock.calls
+    expect(values).toMatchObject({
       first_name: 'Lata',
       last_name: 'Rao',
       company_name: 'Acme',

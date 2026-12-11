@@ -32,6 +32,8 @@ const CREATE_LEAD = {
       : !isShown(page, 'create_lead')
   },
   // its heading is the label: a form's title is read once, before translations load
+  // as wide as Leads' own New, so Quick Entry keeps its columns
+  dialogSize: '3xl',
   form: { doctype: 'CRM Lead', layout: 'Quick Entry' },
   // the first lead status, as Create Lead's own dialog sets
   defaults: (page, ...args) => ({

@@ -30,9 +30,42 @@ The message says it comes from CRM's Page scripts dialog, and it holds the curre
 ## Actions with a form
 
 - **A header action can open a form.** `form: { doctype, layout }` draws that Fields Layout (`Quick Entry` or `Required Fields`) in a dialog. `title` and `submitLabel` name the dialog and its button. `existing` adds a "Choose existing" switch per Link field: `{ organization: '<section>' }` swaps that layout section for the Link field, `['organization']` adds the Link field only.
+- **`dialogSize` sets the dialog's width:** a frappe-ui Dialog size (`xs` to `7xl`), for the form and for the `input` dialog. Leave it out for `xl`. A phone shows a sheet.
 - **The steps run in this order:** `defaults(page, values)` returns more starting values, `beforeRun(page, values)` throws to stop (`throw page.fields.setError('field', 'message')` marks the field), `run`, then `afterRun(page, result)`. `args(page, values)` gives the arguments of a `run` path when they are not the values.
-- **CRM's own actions are patched, not replaced.** The context's `keys.header.builtin` (on a list, also `keys.rowActions.builtin`) lists them, and `actions` gives the form and the method of those that have one. On one of them, and on the List `create` (`keys.create.action`), a site script sets what `builtinTakes` (or `takes`) lists. `run`, `args` and `form` give the error `not_patchable`. To do something else, add a new action and hide CRM's; an action or row action the site adds takes anything.
+- **CRM's own actions are patched, not replaced.** The context's `keys.header.builtin` (on a list, also `keys.rowActions.builtin`) lists them, and `actions` gives the form and the method of those that have one. On one of them, and on the List `create` (`keys.create.action`), a site script sets what `builtinTakes` (or `takes`) lists. `run`, `args` and `form` give the error `not_patchable`. To do something else, add a new action and hide CRM's; an action or row action the site adds takes anything. On the List, `create` as a function replaces CRM's New.
 - **A Call Log's actions keep their place.** On CRM Call Log, `call_back`, `call_again`, `create_lead`, `add_note`, `add_task`, `add_follow_up` and `download_recording` draw where the call's summary puts them (main button, buttons, ⋯). A site script hides, relabels or re-icons them; `order.header` orders them within their place. An old script's `onCreateLead(log, details, close)` still runs but is deprecated: set `create_lead`'s `defaults` or `beforeRun` instead. The Call Logs list's row action `rowActions.create_lead` is the same action: in a List script its hooks get the row, `(page, row, values)` and `(page, row, result)`.
+
+Patch CRM Lead's Convert:
+
+```js
+export default {
+  header: {
+    convert: {
+      dialogSize: '3xl',
+      beforeRun(page, values) {
+        if (!values.status) throw page.fields.setError('status', 'Pick a status')
+      },
+    },
+  },
+}
+```
+
+Hide it and add your own:
+
+```js
+export default {
+  header: {
+    convert: { hidden: true },
+    make_deal: {
+      label: 'Make deal',
+      form: { doctype: 'CRM Deal', layout: 'Quick Entry', existing: ['organization'] },
+      args: (page, values) => ({ doc: { ...values, lead: page.doc.name } }),
+      run: 'crm.fcrm.doctype.crm_deal.crm_deal.create_deal',
+      afterRun: (page, deal) => page.open('CRM Deal', deal),
+    },
+  },
+}
+```
 - **UI only.** `defaults`, `beforeRun` and `afterRun` run only for a user in the browser. An agent or an API client calls the method and skips them. A rule every caller must obey goes in a DocType Event Server Script, not in `beforeRun`.
 
 ## Only for me

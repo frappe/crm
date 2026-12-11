@@ -25,8 +25,8 @@ export function useConnectionCreate(onCreated) {
 
   async function create(doctype, values) {
     const { script, create } = getCreator(doctype)
-    await create(values)
-    if (typeof script.create === 'function') onCreated()
+    const done = await create(values)
+    if (typeof script.create === 'function' || done?.ownRun) onCreated()
   }
 
   const dialogs = computed(() =>
