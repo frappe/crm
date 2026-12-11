@@ -28,7 +28,11 @@ const NOT_RECORDED = new Set(['user-menu-log-out'])
  */
 export function getRecentItem(command, type) {
   if (type === 'record' && command.record)
-    return { ...command.record, title: command.title }
+    return {
+      doctype: command.record.doctype,
+      name: command.record.name,
+      title: command.title,
+    }
   const id = command.recentId || command.id
   if (!RECORDED_TYPES.has(type) || command.children || NOT_RECORDED.has(id))
     return null

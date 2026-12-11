@@ -19,13 +19,12 @@ export function recordAliases(row) {
 
 /**
  * A record row: opens the record; a link (`to`), so it can open in a new tab.
- * `group` is Recent, Records or Go to. `record` is what Recent keeps of it.
+ * `group` is Recent, Records or Go to.
  */
 export function recordCommand(row, group) {
   const found = group !== 'Recent'
   return {
     id: `record-${row.doctype}-${row.name}`,
-    record: { doctype: row.doctype, name: row.name },
     title: row.title,
     // The server matched these on fields the title may not contain.
     keywords: found ? recordKeywords(row) : undefined,
@@ -37,6 +36,8 @@ export function recordCommand(row, group) {
     group,
     icon: getDoctypeIcon(row.doctype) || 'file-text',
     to: getDoctypeRoute(row.doctype, row.name),
+    // the search row: Recent keeps its doctype and name, the actions read the rest
+    record: row,
   }
 }
 

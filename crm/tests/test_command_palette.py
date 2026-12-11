@@ -3,6 +3,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import frappe
+from frappe.desk.form import assign_to
 from frappe.tests import IntegrationTestCase
 from frappe.utils.global_search import sync_value
 
@@ -17,6 +18,7 @@ from crm.api.command_palette import (
 	_search_doctypes,
 	_search_other_doctypes,
 	_upcoming_task,
+	get_record_actions,
 	get_searchable_doctypes,
 	save_recent_items,
 	search,
@@ -782,9 +784,16 @@ def make_named_lead(owner, name, mobile_no):
 class TestCommandPaletteApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = command_palette
 	methods = frozenset(
-		{"search", "search_records", "search_activity", "get_searchable_doctypes", "save_recent_items"}
+		{
+			"search",
+			"search_records",
+			"search_activity",
+			"get_searchable_doctypes",
+			"save_recent_items",
+			"get_record_actions",
+		}
 	)
-	reads = frozenset({"search_activity", "get_searchable_doctypes"})
+	reads = frozenset({"search_activity", "get_searchable_doctypes", "get_record_actions"})
 	# the old client posts `search`; a list of doctypes does not fit a query string
 	reads_with_post = frozenset({"search", "search_records"})
 
@@ -798,6 +807,61 @@ class TestCommandPaletteApiRules(AgentApiRules, IntegrationTestCase):
 		)
 		self.assertEqual((row["doctype"], row["name"]), ("CRM Lead", lead))
 		self.assertTrue(all(isinstance(row[key], str) for key in ["doctype", "name", "title", "mobile_no"]))
+
+	def test_record_actions_contract(self):
+		load_crm_user_test_records()
+		lead = make_named_lead(SALES_USER, "Quillotrine Actions", "+91 70000 22222")
+		frappe.db.set_value("CRM Lead", lead, "email", "quillotrine@example.com")
+		assign_to.add({"assign_to": [SALES_USER], "doctype": "CRM Lead", "name": lead})
+
+		actions = get_record_actions("CRM Lead", lead)
+
+		self.assertEqual(
+			set(actions), {"status", "statuses", "emails", "phones", "_assign", "can_write", "can_email"}
+		)
+		self.assertEqual(actions["emails"], {"email": "quillotrine@example.com"})
+		self.assertEqual(actions["phones"], {"mobile_no": "+91 70000 22222"})
+		self.assertEqual(actions["_assign"], [SALES_USER])
+		self.assertTrue(actions["can_write"] and actions["can_email"])
+		names = [status["name"] for status in actions["statuses"]]
+		self.assertIn(actions["status"], names)
+		self.assertLessEqual(len(names), 50)
+		self.assertTrue(all(set(status) == {"name", "color"} for status in actions["statuses"]))
+
+	def test_record_actions_offer_no_status_to_a_user_who_may_not_write(self):
+		lead = make_named_lead("Administrator", "Quillotrine Reader", "+91 70000 33333")
+
+		def read_only(doctype, ptype="read", *args, **kwargs):
+			return ptype != "write"
+
+		with patch("crm.record_actions.frappe.has_permission", side_effect=read_only):
+			actions = get_record_actions("CRM Lead", lead)
+		self.assertEqual(actions["statuses"], [])
+		self.assertFalse(actions["can_write"])
+		self.assertEqual(actions["status"], frappe.db.get_value("CRM Lead", lead, "status"))
+
+	def test_record_actions_refuse_a_record_the_user_cannot_read(self):
+		with patch("crm.record_actions.frappe.get_list", return_value=[]):
+			with self.assertRaises(frappe.DoesNotExistError):
+				get_record_actions("CRM Lead", "no-such-lead")
+
+	def test_record_actions_list_a_select_status_and_none_for_a_read_only_one(self):
+		contact = frappe.get_doc({"doctype": "Contact", "first_name": "Quillotrine"}).insert(
+			ignore_permissions=True
+		)
+		actions = get_record_actions("Contact", contact.name)
+		options = frappe.get_meta("Contact").get_field("status").options.split("\n")
+		self.assertEqual([status["name"] for status in actions["statuses"]], options)
+		self.assertTrue(all(status["color"] is None for status in actions["statuses"]))
+		read_only = frappe._dict(fieldtype="Select", options="Open", read_only=1)
+		with patch("crm.record_actions.frappe.model.meta.Meta.get_field", return_value=read_only):
+			self.assertEqual(get_record_actions("Contact", contact.name)["statuses"], [])
+
+	def test_record_actions_is_a_read(self):
+		lead = make_named_lead("Administrator", "Quillotrine Write Check", "+91 70000 44444")
+		writes = frappe.db.transaction_writes
+		get_record_actions("CRM Lead", lead)
+		self.assertEqual(frappe.db.transaction_writes, writes)
 
 	def test_searchable_doctypes_contract(self):
 		rows = get_searchable_doctypes()

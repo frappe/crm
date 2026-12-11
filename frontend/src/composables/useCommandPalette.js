@@ -32,13 +32,15 @@ export const commandPaletteBreadcrumbs = computed(() =>
 /** The open drill-down level (`title`, `commands`, `placeholder`), or null. */
 export const commandPaletteLevel = computed(() => stack.value.at(-1) || null)
 
-// a level's `match(commands, query)` picks the rows to rank, so a long level draws only a few
+// a level's `match(commands, query)` picks the rows to rank, so a long level draws only a few;
+// a `live()` level's rows follow data that lands after it opened
 const currentCommands = computed(() => {
   const level = stack.value.at(-1)
   if (!level) return commandProvider.value()
+  const commands = level.live ? level.live() : level.commands
   return level.match
-    ? level.match(level.commands, commandPaletteQuery.value)
-    : level.commands
+    ? level.match(commands, commandPaletteQuery.value)
+    : commands
 })
 
 export const commandPaletteGroups = computed(() => {
@@ -120,10 +122,12 @@ export function restoreCommandPaletteFocus() {
   })
 }
 
+/** Leaves the open level; the text typed before it opened comes back with its rows. */
 export function backCommandPalette() {
-  if (!stack.value.length) return false
+  const level = stack.value.at(-1)
+  if (!level) return false
   stack.value = stack.value.slice(0, -1)
-  commandPaletteQuery.value = ''
+  commandPaletteQuery.value = level.parentQuery
   return true
 }
 
@@ -156,10 +160,17 @@ export async function openChildren(command, open = openCommandPaletteLevel) {
   }
 }
 
-/** Shows `commands` as a level titled after `command`, its text empty. */
+/**
+ * Shows `commands` as a level titled after `command`, its text empty. A
+ * `live()` command's rows are read from it as long as the level is open.
+ */
 export function openCommandPaletteLevel(command, commands) {
-  const { title, placeholder, match } = command
-  stack.value = [...stack.value, { title, placeholder, commands, match }]
+  const { title, placeholder, match, live } = command
+  const parentQuery = commandPaletteQuery.value
+  stack.value = [
+    ...stack.value,
+    { title, placeholder, commands, match, live, parentQuery },
+  ]
   commandPaletteQuery.value = ''
 }
 

@@ -42,6 +42,8 @@
           @keydown.backspace="onBackspace"
           @keydown.up.down="navigated = true"
           @keydown.esc="onEscape"
+          @keydown.right="onRight($event, activeOption)"
+          @keydown.left="onLeft"
           @keydown.tab.capture="onTab($event, activeOption)"
           @keydown.enter.capture="onEnter($event, activeOption)"
         />
@@ -173,7 +175,7 @@ import {
 } from '@headlessui/vue'
 import { Badge, ScrollArea } from 'frappe-ui'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'
-import { getPaletteHints } from './paletteHints'
+import { getPaletteHints, isCaretAtEnd } from './paletteHints'
 import { scopePlaceholder } from './paletteScope'
 import { hrefOf, isRefreshing, usePaletteInput } from './usePaletteInput'
 import { computed } from 'vue'
@@ -187,8 +189,10 @@ import { askFlow, showAskFlow } from '@/components/FlowChat/askFlow'
 import {
   backCommandPalette,
   commandPaletteBreadcrumbs,
+  commandPaletteDepth,
   commandPaletteGroups,
   commandPaletteItems,
+  commandPaletteLevel as level,
   commandPaletteLoading,
   commandPalettePinned,
   commandPaletteQuery,
@@ -207,15 +211,16 @@ const {
   onInput,
   onBackspace,
   onEscape,
-} = usePaletteInput()
+} = usePaletteInput({ highlightFirst: true })
 
 const currentStep = computed(() => commandPaletteBreadcrumbs.value.at(-1))
 
-const placeholder = computed(() =>
-  scope.value
+const placeholder = computed(() => {
+  if (level.value?.placeholder) return __(level.value.placeholder)
+  return scope.value
     ? scopePlaceholder(scope.value)
-    : __('Search records or type a command...'),
-)
+    : __('Search records or type a command...')
+})
 
 const NEW_TAB_KEY = /Mac|iPhone|iPad/.test(navigator.platform || '')
   ? '⌘'
@@ -259,6 +264,20 @@ function onEnter(event, active) {
   else if (active?.pinned ? navigated.value : listedItems.value.length) return
   event.preventDefault()
   event.stopImmediatePropagation()
+}
+
+// Right arrow opens a record's or a person's actions, once the caret is at the end of the text
+function onRight(event, active) {
+  if (!active?.actions || !isCaretAtEnd(event.currentTarget)) return
+  event.preventDefault()
+  active.actions.run()
+}
+
+// Left arrow on empty text leaves a level, as Backspace does
+function onLeft(event) {
+  if (event.currentTarget.value || !commandPaletteDepth.value) return
+  event.preventDefault()
+  backCommandPalette()
 }
 
 // A row's own Tab action wins (search a type, other types); else Tab asks Flow;
