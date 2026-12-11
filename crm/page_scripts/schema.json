@@ -182,7 +182,7 @@
 					"args": ["page", "values"],
 					"appOnly": "object",
 					"pages": { "generic": { "patchable": ["defaults", "beforeRun", "afterRun"] } },
-					"note": "What New does (action); values: where New was pressed, as a column's {status}. An object sets takes; a function replaces it. {component, props}: CRM files only."
+					"note": "What New does (action); values: where New was pressed, as a column's {status}. An object sets what takes lists; a function replaces it. {component, props}: CRM files only."
 				},
 				"fetch": {
 					"shape": "list",
