@@ -4,11 +4,17 @@
      open until the action ran; a stop or an error shows here, values kept. -->
 <template>
   <DefineBody>
-    <div v-if="switches.length" class="mb-5 flex flex-col gap-3">
+    <!-- a wide form keeps its switches on one line, each label beside its switch -->
+    <div
+      v-if="switches.length"
+      class="mb-5 flex flex-col gap-3"
+      :class="{ 'sm:flex-row sm:gap-x-10': isWide }"
+    >
       <Switch
         v-for="item in switches"
         :key="item.fieldname"
         v-model="picked[item.fieldname]"
+        :class="{ 'sm:w-fit': isWide }"
         :label="item.label"
       />
     </div>
@@ -30,13 +36,16 @@
   >
     <ReuseBody />
   </FormSheet>
-  <Dialog v-else v-model:open="open" size="xl" bare>
+  <Dialog v-else v-model:open="open" :size="size" bare>
     <template #default>
+      <!-- the dialog has only a max height: the root lays the body out as a flex item -->
       <div
-        class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6"
+        class="flex max-h-[calc(100dvh-6rem)] flex-col"
         @keydown.enter.capture="onEnter"
       >
-        <div class="mb-5 flex items-center justify-between gap-2">
+        <div
+          class="flex items-center justify-between gap-2 bg-surface-elevation-2 px-4 pb-5 pt-5 sm:px-6"
+        >
           <Dialog.Title as-child>
             <h3 class="text-3xl-semibold leading-7 text-ink-gray-9">
               {{ heading }}
@@ -62,16 +71,21 @@
             </Dialog.Close>
           </div>
         </div>
-        <ReuseBody />
-      </div>
-      <div class="flex items-center justify-end gap-2 px-4 pb-7 pt-4 sm:px-6">
-        <Button
-          variant="solid"
-          :label="submitLabel"
-          :loading="submitting"
-          :disabled="!tabs"
-          @click="submitForm"
-        />
+        <ScrollArea
+          class="flex min-h-0 flex-1 flex-col bg-surface-elevation-2"
+          viewportClass="min-h-0 flex-1 px-4 pb-6 sm:px-6"
+        >
+          <ReuseBody />
+        </ScrollArea>
+        <div class="flex items-center justify-end gap-2 px-4 pb-7 pt-4 sm:px-6">
+          <Button
+            variant="solid"
+            :label="submitLabel"
+            :loading="submitting"
+            :disabled="!tabs"
+            @click="submitForm"
+          />
+        </div>
       </div>
     </template>
   </Dialog>
@@ -94,13 +108,14 @@ import { usersStore } from '@/stores/users'
 import { confirmDiscard } from '@/utils/dialogs'
 import { getDoctypeNoun } from '@/utils/doctypeRoutes'
 import { getExistingTabs, getSectionFields } from '@/utils/existingSections'
+import { withStatusSelects } from '@/utils/statusFields'
 import {
   fieldsToFill,
   getSelectDefaults,
   layoutFieldsOf,
 } from '@/utils/fieldTransforms'
 import { createReusableTemplate } from '@vueuse/core'
-import { Dialog, ErrorMessage, Switch } from 'frappe-ui'
+import { Dialog, ErrorMessage, ScrollArea, Switch } from 'frappe-ui'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -109,6 +124,8 @@ const props = defineProps({
   values: { type: Object, default: () => ({}) },
   /** The action's label, the heading when the form has no title. */
   title: { type: String, default: '' },
+  /** The action's `dialogSize`, a frappe-ui Dialog size; a phone's sheet has none. */
+  size: { type: String, default: 'xl' },
   /** `(values, fields)`: runs the action; a throw keeps the dialog open. */
   submit: { type: Function, required: true },
 })
@@ -131,10 +148,12 @@ const fields = getFieldCommands(document)
 const { isManager } = usersStore()
 
 const noun = computed(() => getDoctypeNoun(props.form.doctype))
-const heading = computed(
-  () => props.form.title || props.title || __('Create {0}', [noun.value]),
+const heading = computed(() =>
+  props.form.title
+    ? __(props.form.title)
+    : props.title || __('Create {0}', [noun.value]),
 )
-const submitLabel = computed(() => props.form.submitLabel || __('Create'))
+const submitLabel = computed(() => __(props.form.submitLabel || 'Create'))
 const canEditLayout = computed(
   () =>
     isManager() &&
@@ -168,13 +187,18 @@ const isReady = computed(() =>
 )
 const tabs = computed(() => {
   if (!isReady.value) return null
-  return getExistingTabs(
+  const layoutTabs = getExistingTabs(
     withNewName(layout.data),
     existing,
     picked,
     doctypeMeta.value,
   )
+  return withStatusSelects(layoutTabs, document.doc)
 })
+
+// a wide dialog puts the switches on one line, set before the layout loads
+const WIDE_SIZES = ['3xl', '4xl', '5xl', '6xl', '7xl']
+const isWide = computed(() => WIDE_SIZES.includes(props.size))
 
 // a doctype named by the user (autoname: prompt) asks for the name first
 function withNewName(layoutTabs) {
@@ -327,11 +351,9 @@ async function submitForm() {
   }
 }
 
+// each empty required field shows its own error, and the form lands on the first
 function hasMissingRequired() {
-  const missing = markMissingRequired(fieldsToFill(tabs.value, document.doc))
-  if (missing.length)
-    error.value = __('Mandatory fields required: {0}', [missing.join(', ')])
-  return missing.length > 0
+  return markMissingRequired(fieldsToFill(tabs.value, document.doc)).length > 0
 }
 
 // the record's values, without what only the dialog keeps

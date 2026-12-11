@@ -6,6 +6,7 @@
     :form="entry.form"
     :values="entry.values"
     :title="entry.title"
+    :size="entry.size"
     :submit="entry.submit"
     @resolve="entry.resolve"
   />

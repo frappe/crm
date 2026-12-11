@@ -9,7 +9,7 @@
 					"shape": "items",
 					"kind": "action",
 					"pages": {
-						"generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "defaults", "beforeRun", "afterRun"] }
+						"generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"] }
 					}
 				},
 				"quickActions": {
@@ -140,14 +140,14 @@
 					"shape": "items",
 					"kind": "action",
 					"runSends": ["doctype"],
-					"pages": { "generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "defaults", "beforeRun", "afterRun"] } },
+					"pages": { "generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"] } },
 					"note": "Buttons over the list. A run path is called with {doctype} plus the input values."
 				},
 				"rowActions": {
 					"shape": "items",
 					"kind": "rowAction",
 					"runSends": ["doctype", "name"],
-					"pages": { "generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "defaults", "beforeRun", "afterRun"] } },
+					"pages": { "generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"] } },
 					"note": "A row's ⋯ and right-click menu."
 				},
 				"bulkActions": {
@@ -181,7 +181,7 @@
 					"handler": true,
 					"args": ["page", "values"],
 					"appOnly": "object",
-					"pages": { "generic": { "patchable": ["defaults", "beforeRun", "afterRun"] } },
+					"pages": { "generic": { "patchable": ["dialogSize", "defaults", "beforeRun", "afterRun"] } },
 					"note": "What New does (action); values: where New was pressed, as a column's {status}. An object sets what takes lists; a function replaces it. {component, props}: CRM files only."
 				},
 				"fetch": {
@@ -304,6 +304,7 @@
 				"input": { "type": "array" },
 				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "values"] },
 				"form": { "type": "object", "function": false, "note": "{doctype, layout, title, submitLabel, existing}: a Fields Layout dialog for run's values" },
+				"dialogSize": { "type": "string", "function": false, "values": ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl"], "note": "the width of the form or input dialog; xl by default, a sheet on a phone" },
 				"defaults": { "type": "function", "handler": true, "args": ["page", "values"] },
 				"beforeRun": { "type": "function", "handler": true, "args": ["page", "values"] },
 				"args": { "type": "function", "handler": true, "args": ["page", "values"] },
@@ -385,6 +386,7 @@
 				"input": { "type": "array" },
 				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "row", "values"], "note": "a path is called with {doctype, name}" },
 				"form": { "type": "object", "function": false },
+				"dialogSize": { "type": "string", "function": false, "values": ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl"], "note": "the width of the form or input dialog; xl by default, a sheet on a phone" },
 				"defaults": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
 				"beforeRun": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
 				"args": { "type": "function", "handler": true, "args": ["page", "row", "values"] },

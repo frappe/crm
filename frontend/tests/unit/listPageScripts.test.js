@@ -14,7 +14,11 @@ const toast = vi.hoisted(() => ({
 }))
 const formDialog = vi.hoisted(() => vi.fn())
 const createDocument = vi.hoisted(() => vi.fn())
-const statusesStore = vi.hoisted(() => vi.fn())
+// New's first status: onOpen waits for the statuses to load
+const statusesStore = vi.hoisted(() => {
+  const statuses = () => ({ data: [], list: { promise: Promise.resolve() } })
+  return vi.fn(() => ({ leadStatuses: statuses(), dealStatuses: statuses() }))
+})
 
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
@@ -50,15 +54,6 @@ vi.mock('@/stores/statuses', () => ({ statusesStore }))
 // an action's form (ActionFormDialog), closed without a submit
 const openActionForm = vi.hoisted(() => vi.fn(async () => null))
 vi.mock('@/utils/actionForm', () => ({ openActionForm }))
-vi.mock('@/components/Modals/LeadModal.vue', () => ({
-  default: { name: 'LeadModal' },
-}))
-vi.mock('@/components/Modals/DealModal.vue', () => ({
-  default: { name: 'DealModal' },
-}))
-vi.mock('@/components/Modals/ContactModal.vue', () => ({
-  default: { name: 'ContactModal' },
-}))
 
 const { useCardsScript, useKanbanScript, useListCreate, useListScript } =
   await import('@/data/listScript')
@@ -91,6 +86,11 @@ async function runList(doctype, scripts, list = listModel()) {
 
 function listModel() {
   return reactive({ data: { records: [] }, reload: vi.fn() })
+}
+
+// the form of CRM's own create action
+function createForm(context) {
+  return context.create.actionLayers[0].item.form
 }
 
 function problems(script) {
@@ -356,7 +356,7 @@ describe('a Kanban page script', () => {
 describe("CRM's own list.js and kanban.js", () => {
   beforeEach(() => statusesStore.mockClear())
 
-  it('Leads: website column, LeadModal, the converted switch and the empty state', async () => {
+  it('Leads: website column, the create action, the converted switch and the empty state', async () => {
     const context = useListScript('CRM Lead', listModel())
     await context.ready
     expect(statusesStore).toHaveBeenCalled()
@@ -364,7 +364,7 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(
       formatCell(context.columns[0], { website: 'https://www.acme.com' }),
     ).toBe('acme.com')
-    expect(context.create.component.name).toBe('LeadModal')
+    expect(createForm(context)).toMatchObject({ doctype: 'CRM Lead' })
     expect(context.switches).toEqual([
       {
         name: 'hide_converted',
@@ -381,12 +381,12 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(context.emptyState.icon).toBeTruthy()
   })
 
-  it('Deals: website column, DealModal and the empty state, no switches', async () => {
+  it('Deals: website column, the create action and the empty state, no switches', async () => {
     const context = useListScript('CRM Deal', listModel())
     await context.ready
     expect(statusesStore).toHaveBeenCalled()
     expect(context.columns.map((c) => c.fieldname)).toEqual(['website'])
-    expect(context.create.component.name).toBe('DealModal')
+    expect(createForm(context)).toMatchObject({ doctype: 'CRM Deal' })
     expect(context.switches).toEqual([])
     expect(context.emptyState.title).toBe('No deals yet')
   })
@@ -399,7 +399,7 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(organizations.create).toBeNull()
     expect(contacts.columns.map((c) => c.fieldname)).toEqual(['company_name'])
     expect(contacts.columns[0].component).toBeTruthy()
-    expect(contacts.create.component.name).toBe('ContactModal')
+    expect(createForm(contacts)).toMatchObject({ doctype: 'Contact' })
   })
 
   it('Deal kanban: website, four counts and note, task, call', async () => {

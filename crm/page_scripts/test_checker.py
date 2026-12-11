@@ -928,6 +928,53 @@ class TestListPage(IntegrationTestCase):
 			"defaults, beforeRun, afterRun", problem_at(result, "header.create_quotation.run")["message"]
 		)
 
+	def test_a_site_script_patches_crm_lead_s_convert_and_does_not_replace_it(self):
+		hooks = """export default {
+  header: { convert: {
+    label: 'Make deal',
+    dialogSize: '2xl',
+    defaults: (page) => ({ deal_owner: page.doc.lead_owner }),
+    beforeRun(page, values) { if (!values.status) throw page.fields.setError('status', 'Pick one') },
+    afterRun(page, deal) { page.toast.success('Made ' + deal) },
+  } },
+}"""
+		self.assertEqual(check(hooks, "CRM Lead").problems, [])
+		replace = """export default {
+  header: { convert: { run: 'frappe.client.insert', args: (page) => ({}), form: { doctype: 'CRM Deal' } } },
+}"""
+		self.assertEqual(
+			[(p["code"], p["path"], p["level"]) for p in check(replace, "CRM Lead").problems],
+			[
+				("not_patchable", "header.convert.run", "error"),
+				("not_patchable", "header.convert.args", "error"),
+				("not_patchable", "header.convert.form", "error"),
+			],
+		)
+
+	def test_a_site_script_hides_crm_lead_s_convert_and_adds_its_own(self):
+		script = """export default {
+  header: {
+    convert: { hidden: true },
+    make_deal: {
+      label: 'Make deal',
+      dialogSize: '3xl',
+      form: { doctype: 'CRM Deal', layout: 'Quick Entry', existing: { organization: 'organization_details_section' } },
+      args: (page, values) => ({ doc: { ...values, lead: page.doc.name } }),
+      run: 'crm.fcrm.doctype.crm_deal.crm_deal.create_deal',
+      afterRun: (page, deal) => page.open('CRM Deal', deal),
+    },
+  },
+}"""
+		self.assertEqual(check(script, "CRM Lead").problems, [])
+
+	def test_a_dialog_size_is_one_of_frappe_ui_s(self):
+		create = "export default { create: { dialogSize: '5xl', defaults: () => ({}) } }"
+		self.assertEqual(check(create, "CRM Deal", "List").problems, [])
+		self.assertEqual(
+			codes(check("export default { create: { dialogSize: 'full' } }", "CRM Deal", "List")),
+			[("unknown_option", "create.dialogSize")],
+		)
+
 	def test_a_site_script_adds_an_action_with_a_form(self):
 		script = """export default {
   header: { make_quote: {

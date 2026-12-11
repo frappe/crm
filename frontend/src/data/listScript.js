@@ -66,7 +66,9 @@ function useViewScript(doctype, view, list) {
  * or their dialog (mount `dialog.component` while `dialog.show`), else their
  * action (pageScripts/actions.js), on the default create when they set only
  * hooks or no `create`: Quick Entry, insert, then `onCreated(doc)`. `values`
- * are where New was pressed, such as a kanban column's `{ status }`.
+ * are where New was pressed, such as a kanban column's `{ status }`. An
+ * action resolves `{ result, ownRun }` once it ran (`ownRun`: the scripts'
+ * own `run`, whose `afterRun` says what follows, so `onCreated` did not run).
  */
 export function useListCreate(doctype, script, onCreated) {
   const dialog = reactive({
@@ -98,7 +100,8 @@ export function useListCreate(doctype, script, onCreated) {
         ]
     const action = mergeAction([...base, ...layers])
     const run = () => runPageAction(action, { values, reload: false })
-    return runHandler(run, 'create', [], action.report)
+    const done = await runHandler(run, 'create', [], action.report)
+    return done && { ...done, ownRun: !base.length }
   }
 
   return { create, dialog }

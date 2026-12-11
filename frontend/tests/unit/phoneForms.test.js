@@ -638,8 +638,45 @@ describe('required fields in an action form', () => {
     expect(submit).not.toHaveBeenCalled()
     expect(field('title').textContent).toContain('Title is required')
     expect(field('title').contains(document.activeElement)).toBe(true)
+    // one message: the field's, as the old create dialogs showed one
+    expect(document.body.textContent).not.toContain('Mandatory fields')
     // a default, a read-only field and one its depends_on hides are not asked for
     for (const fieldname of ['stage', 'code', 'reason'])
       expect(field(fieldname)?.textContent ?? '').not.toContain('is required')
+  })
+
+  it("runs an old-format script's onBeforeCreate before the required check", async () => {
+    const ActionFormDialog = (
+      await import('@/components/Modals/ActionFormDialog.vue')
+    ).default
+    const record = useDocument('GR Request')
+    listResources['GR Request:Form'].onSuccess([
+      {
+        name: 'old',
+        dt: 'GR Request',
+        view: 'Form',
+        script: `class GRRequest { onBeforeCreate() { this.doc.title = 'From the script' } }`,
+      },
+    ])
+    await record.setupFormScript()
+    const submit = vi.fn()
+    app?.unmount()
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({
+      render: () =>
+        h(ActionFormDialog, { form: { doctype: 'GR Request' }, submit }),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.component('Button', Button)
+    app.mount(host)
+    await settle()
+    sheetButton('Create').click()
+    await settle()
+    await settle()
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'From the script' }),
+      expect.anything(),
+    )
   })
 })

@@ -110,7 +110,7 @@ export function checkAppOnly(value, schema, report) {
     const spec = schema.getKey(key)
     const patchable = spec?.shape === 'value' && schema.getPatchable(key)
     if (patchable && isPlainObject(item) && !item.component)
-      checkActionPatch(key, item, patchable, report)
+      checkActionPatch(key, item, { patchable, schema, report })
     else if (isAppOnly(spec, item)) reportAppOnly(key, key, report)
     if (spec?.shape === 'object')
       checkAppOnlyProperties(item, spec.kind, key, { schema, report })
@@ -140,10 +140,18 @@ function isAppOnly(spec, value) {
   return spec.appOnly === true || isPlainObject(value)
 }
 
-// a site script's object on CRM's action (List create) sets only its hooks
-function checkActionPatch(key, item, patchable, report) {
-  for (const property of Object.keys(item)) {
-    if (patchable.includes(property)) continue
+// a site script's object on CRM's action (List create) sets only its hooks and dialogSize
+function checkActionPatch(key, item, { patchable, schema, report }) {
+  for (const [property, value] of Object.entries(item)) {
+    if (patchable.includes(property)) {
+      checkOption(
+        `${key}.${property}`,
+        value,
+        schema.getProperty('action', property),
+        report,
+      )
+      continue
+    }
     report({
       path: `${key}.${property}`,
       code: 'not_patchable',
@@ -152,6 +160,18 @@ function checkActionPatch(key, item, patchable, report) {
       level: 'error',
     })
   }
+}
+
+function checkOption(path, value, spec, report) {
+  if (!spec?.values || typeof value !== 'string' || spec.values.includes(value))
+    return
+  const property = path.split('.').pop()
+  report({
+    path,
+    code: 'unknown_option',
+    message: `"${value}" is not a ${property}: ${spec.values.join(', ')}`,
+    known: spec.values,
+  })
 }
 
 function reportAppOnly(path, hint, report) {

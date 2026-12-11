@@ -63,8 +63,8 @@ function answer(request) {
 
 /**
  * What a site script needs to know of each action a CRM record.js or list.js
- * gives (`header` items, List `create`): its `form` as written, and `calls`,
- * the run path, 'a function' or 'a component'.
+ * gives (`header` items, List `create`): its `form` as written, `calls`,
+ * the run path, 'a function' or 'a component', and its `dialogSize` when set.
  */
 function getAppActions(source) {
   const value = buildModuleExport(source) || {}
@@ -91,7 +91,9 @@ function describeAction(item) {
   const calls =
     typeof item.run === 'string' ? item.run : item.run && 'a function'
   const form = isPlainObject(item.form) ? toOutline(item.form) : undefined
-  return withoutEmpty({ form, calls })
+  const dialogSize =
+    typeof item.dialogSize === 'string' ? item.dialogSize : undefined
+  return withoutEmpty({ form, calls, dialogSize })
 }
 
 const APP_ITEM_KEYS = [

@@ -1,18 +1,43 @@
 import DealsIcon from '@/components/Icons/DealsIcon.vue'
-import DealModal from '@/components/Modals/DealModal.vue'
 import { WEBSITE_COLUMN } from '@pages/doctypes/listColumns'
+import {
+  afterDealCreated,
+  checkContactValues,
+  getSalesDefaults,
+  toServerValues,
+} from '@pages/doctypes/salesCreate'
 import { statusesStore } from '@/stores/statuses'
 import { markRaw } from 'vue'
 
-// The Deals page and a linked Deals tab, such as an Organization's, create
-// deals in CRM's own dialog
+// New opens the deal's Quick Entry layout, where an existing organization
+// or contact takes the place of its details section, then the deal. A
+// linked Deals tab, such as an Organization's, opens with that one chosen.
 export default {
   onOpen() {
-    // DealModal's Status options are read once from the loaded statuses
-    statusesStore()
+    // New waits for the list script, so its first status is loaded
+    return statusesStore().dealStatuses.list.promise
   },
   columns: { website: WEBSITE_COLUMN },
-  create: { component: markRaw(DealModal) },
+  create: {
+    dialogSize: '3xl',
+    form: {
+      doctype: 'CRM Deal',
+      layout: 'Quick Entry',
+      existing: {
+        organization: 'organization_details_section',
+        contact: 'contact_details_section',
+      },
+    },
+    defaults: (page, values) =>
+      getSalesDefaults(page, values, {
+        ownerField: 'deal_owner',
+        statuses: 'dealStatuses',
+      }),
+    beforeRun: checkContactValues,
+    run: 'crm.fcrm.doctype.crm_deal.crm_deal.create_deal',
+    args: (page, values) => ({ doc: toServerValues(values) }),
+    afterRun: afterDealCreated,
+  },
   emptyState: {
     title: () => __('No deals yet'),
     description: () =>

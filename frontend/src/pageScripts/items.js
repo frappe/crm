@@ -88,9 +88,12 @@ function pick(item, names) {
   )
 }
 
+// what a patch of an earlier script's action passes to its click, besides its hooks
+const CLICK_PATCHES = ['dialogSize']
+
 // an item with no run or items patches an earlier script's action of its name
-// (record.js's Convert), so it sets only what it has; its hooks join the
-// action's (joinClicks)
+// (record.js's Convert), so it sets only what it has; its hooks and
+// dialogSize join the action's (joinClicks)
 export function toHeaderItem(item, action) {
   const base = withoutEmpty({
     name: item.name,
@@ -101,7 +104,7 @@ export function toHeaderItem(item, action) {
     ...pick(item, APP_PROPERTIES.header),
   })
   if (!item.items?.length && !item.run) {
-    if (!HOOKS.some((hook) => item[hook])) return base
+    if (![...HOOKS, ...CLICK_PATCHES].some((key) => item[key])) return base
     return { ...base, onClick: action(item, `header.${item.name}.run`) }
   }
   if (!item.items?.length)
@@ -236,7 +239,8 @@ export function joinClicks(earlier, later) {
 /**
  * Run a merged action (see mergeAction). `values` are where it was opened,
  * such as a kanban column's `{ status }`; `reload: false` keeps the page as
- * it is after a path `run`, as a create that opens its record does.
+ * it is after a path `run`, as a create that opens its record does. Resolves
+ * `{ result }` once `run` ran, or nothing when the user closed or stopped it.
  */
 export async function runPageAction(
   action,
@@ -258,6 +262,7 @@ export async function runPageAction(
       form: action.form,
       values: defaults,
       title: typeof action.label === 'string' ? action.label : '',
+      size: action.dialogSize,
       submit: (formValues, fields) =>
         submitAction(action, formValues, { fields, target }).catch((error) => {
           // the form shows it; a run function's throw is reported too
@@ -274,17 +279,20 @@ export async function runPageAction(
         title: action.label,
         fields: action.input,
         defaults,
+        size: action.dialogSize,
       })
       if (!defaults) return
     }
     try {
       result = await submitAction(action, defaults, { target })
     } catch (error) {
-      return reportStopped(action, error)
+      reportStopped(action, error)
+      return
     }
   }
   if (typeof action.run === 'string' && reload) await page.reload()
   await runAfterRun(action, result, target.args)
+  return { result }
 }
 
 // a beforeRun's stop shows its message; a failed path shows and is reported;
