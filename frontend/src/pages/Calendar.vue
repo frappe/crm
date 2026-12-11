@@ -183,6 +183,7 @@ import { usersStore } from '@/stores/users'
 import { globalStore } from '@/stores/global'
 import { getSettings } from '@/stores/settings'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
 import {
   createListResource,
   dayjs,
@@ -565,11 +566,7 @@ onMounted(async () => {
 useKeyboardShortcuts({
   shortcuts: [
     {
-      match: (e) =>
-        (e.metaKey || e.ctrlKey) &&
-        !e.shiftKey &&
-        !e.altKey &&
-        e.key.toLowerCase() === 'e',
+      match: (e) => matchesShortcut(e, SHORTCUTS.newEvent),
       guard: () => !isCreateDisabled.value,
       action: () =>
         newEvent({

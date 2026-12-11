@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { SHORTCUTS } from '@/utils/shortcuts'
 
 const linkedListActions = vi.hoisted(() => ({
   createLinkedRecord: vi.fn(),
@@ -499,5 +500,13 @@ describe("a script command's row", () => {
     row.perform()
     expect(create).toHaveBeenCalledWith('Lata')
     commandPaletteQuery.value = ''
+  })
+
+  it('shows Save with its keys only where Mod+S saves', () => {
+    const save = vi.fn()
+    const row = (overrides) =>
+      find(genericRecordCommands(context({ save, ...overrides })), 'Save')
+    expect(row({ saveShortcut: true }).shortcut).toEqual(SHORTCUTS.save)
+    expect(row({ saveShortcut: false }).shortcut).toBeUndefined()
   })
 })

@@ -1,6 +1,7 @@
 import { createDialog, isDialogOpen } from '@/utils/dialogs'
 import { useEventListener } from '@vueuse/core'
 import { nextTick } from 'vue'
+import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
 import { getDialogRecord } from '@/utils/recordDialog'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 
@@ -21,8 +22,7 @@ export function useRecordSave(document, { isActive, getTitle }) {
   }
 
   useEventListener(window, 'keydown', (event) => {
-    const isModS =
-      (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's'
+    const isModS = matchesShortcut(event, SHORTCUTS.save)
     // a dialog's own keys come first, as for every other page shortcut
     if (!isModS || event.defaultPrevented || isDialogOpen() || !isActive()) {
       return

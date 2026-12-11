@@ -197,6 +197,7 @@ import LandingPageSelect from './LandingPageSelect.vue'
 import MorningDigestSwitch from './MorningDigestSwitch.vue'
 import AvailabilityDot from '@/components/AvailabilityDot.vue'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
 import { getSettings } from '@/stores/settings'
 import { validateIsImageFile } from '@/utils'
 import {
@@ -273,7 +274,7 @@ useKeyboardShortcuts({
   ignoreTyping: false,
   shortcuts: [
     {
-      match: (e) => (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's',
+      match: (e) => matchesShortcut(e, SHORTCUTS.save),
       action: () => {
         if (isDirty.value) {
           save()

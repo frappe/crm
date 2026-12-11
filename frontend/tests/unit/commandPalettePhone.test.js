@@ -154,7 +154,7 @@ describe('phone palette with text', () => {
     doctype: 'CRM Lead',
     to: { name: 'Leads', query: { lead_name: '["like","%sharma%"]' } },
     pinned: true,
-    keys: ['Shift', '↵'],
+    shortcut: { key: 'Enter', shift: true },
   })
   const groups = [
     { title: 'Records', items: [row('Olga Sharma'), row('Lucia Sharma')] },
@@ -171,7 +171,7 @@ describe('phone palette with text', () => {
       quiet: true,
       chevron: true,
       pinned: false,
-      keys: undefined,
+      shortcut: undefined,
       to: find.to,
     })
   })

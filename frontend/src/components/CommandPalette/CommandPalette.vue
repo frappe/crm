@@ -41,6 +41,7 @@ import {
 import { globalStore } from '@/stores/global'
 import { isPhone } from '@/composables/phone'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
 import {
   closeCommandPalette,
   commandPaletteOpen,
@@ -65,8 +66,7 @@ useKeyboardShortcuts({
   skipWhenDialogOpen: false,
   shortcuts: [
     {
-      match: (event) =>
-        (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k',
+      match: (event) => matchesShortcut(event, SHORTCUTS.openSearch),
       guard: (event) => !event.target?.closest?.('.ProseMirror'),
       action: togglePalette,
     },

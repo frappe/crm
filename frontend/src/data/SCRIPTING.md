@@ -202,7 +202,34 @@ A command must call the same functions that the component calls, so it works als
 
 `commands` calls CRM's own code, so only CRM's own files (a bundled `record.js`) and class controller rows set it. The checker refuses it in a site page script.
 
+A row whose action has a keyboard shortcut shows its keys at the end (⌘ on a Mac, Ctrl elsewhere; none on a phone), only on a page where the keys work: Save on a record page shows ⌘S. A palette command takes `shortcut: { key, mod, shift, alt }` from `frontend/src/utils/shortcuts.js`, the declaration its key handler reads too. Help › Keyboard shortcuts lists every shortcut by area; `components/CommandPalette/shortcutsList.js` holds the list.
+
 The generic list page lists its New, the header's buttons, Open in Desk, Switch view, the open view's actions, Save view and Discard (with unsaved changes), Filter list, Sort by, Group by or Kanban columns, Edit columns or Kanban settings, Refresh list, and the toolbar's `⋯` items, in a group named after the list. While rows are selected, the bulk bar's actions, `bulkActions` included, come first in a group of their own ("3 selected").
+
+### Commands from other apps
+
+Each installed app's `apps/<app>/<app>/crm_pages/commands.js` declares its commands, `page.<app>.<name>(args)` in a page script: `args` (the signature), one `doc` line, `views` (every view when left out) and `run(page, args)`. A command with a `palette` key is also a palette row on every page, on a computer and a phone:
+
+```js
+// apps/telephony/telephony/crm_pages/commands.js
+export default {
+  openDialer: {
+    args: '({number?})',
+    doc: 'Open the dialer.',
+    palette: {
+      title: 'Open dialer', // text, 1 to 80 characters; CRM translates it
+      group: 'Telephony', // default Commands
+      icon: 'phone', // a lucide icon name; default zap
+      keywords: 'call dial',
+      shortcut: { key: 'j', mod: true, shift: true }, // runs it on every page
+      args: { number: '' }, // what run gets; default {}
+    },
+    run: (page, { number }) => openDialer(number),
+  },
+}
+```
+
+From the palette or its shortcut, `run` gets `null` for `page` and `palette.args`. `views` does not limit a palette row. A shortcut needs `mod` and `shift` or `alt`, and none CRM or an earlier app uses; Help › Keyboard shortcuts lists it under its group. The palette shows the title and the group as text. One app adds at most 10 rows. A `palette` that breaks a rule leaves its command out of the palette and logs why to the console; a commands.js that fails to load leaves its app out. The rows load once per session, after CRM starts; a run joins Recent.
 
 ## List page
 

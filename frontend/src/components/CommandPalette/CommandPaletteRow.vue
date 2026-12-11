@@ -1,4 +1,4 @@
-<!-- A palette row: icon, title, a snippet under it, then why it matched (else its value, such as a view's list), its keys, note (a disabled row's reason), badge, check or step. A row with an address is a link, so Ctrl or middle click opens a new tab. On a phone (`touch`) it is one 48 px line: the snippet joins the value lane, and the type gives way to a value or a badge. -->
+<!-- A palette row: icon, title, a snippet under it, then why it matched (else its value, such as a view's list), note (a disabled row's reason), badge, check, its keys or step. A row with an address is a link, so Ctrl or middle click opens a new tab. On a phone (`touch`) it is one 48 px line: the snippet joins the value lane, and the type gives way to a value or a badge. -->
 <template>
   <component
     :is="href ? 'a' : 'div'"
@@ -63,16 +63,6 @@
     >
       {{ command.value }}
     </span>
-    <template v-if="command.keys && !touch">
-      <kbd
-        v-for="(key, index) in command.keys"
-        :key="key"
-        class="shrink-0 rounded-1 bg-surface-gray-2 px-1 py-0.5 font-sans text-xs text-ink-gray-5"
-        :class="index ? 'ms-1' : 'ms-3'"
-      >
-        {{ key }}
-      </kbd>
-    </template>
     <span
       v-if="command.subtitle && !(touch && (matched || command.badge))"
       class="ms-3 shrink-0 truncate text-ink-gray-4"
@@ -98,6 +88,17 @@
       class="ms-3 shrink-0 text-ink-gray-7"
       :class="touch ? 'size-4' : 'size-3.5'"
     />
+    <!-- the keys come last, so they line up at the row's end -->
+    <template v-if="keys && !touch">
+      <kbd
+        v-for="(key, index) in keys"
+        :key="key"
+        class="shrink-0 rounded-1 bg-surface-gray-2 px-1 py-0.5 font-sans text-xs text-ink-gray-5"
+        :class="index ? 'ms-1' : 'ms-3'"
+      >
+        {{ key }}
+      </kbd>
+    </template>
     <!-- a record's actions open with Right arrow: its lane shows the chevron while highlighted;
          a `chevronLane` row keeps the lane empty, so values line up with its neighbours' -->
     <LucideChevronRight
@@ -124,6 +125,7 @@ import { Button } from 'frappe-ui'
 import { computed } from 'vue'
 import Icon from '@/components/Icon.vue'
 import { markQuery, matchedAlias } from '@/utils/commandPalette'
+import { getShortcutKeys } from '@/utils/shortcuts'
 import LucideCheck from '~icons/lucide/check'
 import LucideChevronRight from '~icons/lucide/chevron-right'
 import MarkedText from './MarkedText.vue'
@@ -145,6 +147,13 @@ const title = computed(() =>
   props.command.translate === false
     ? props.command.title
     : __(props.command.title),
+)
+
+// fixed chips, else the declared shortcut's, as the platform names them
+const keys = computed(
+  () =>
+    props.command.keys ||
+    (props.command.shortcut && getShortcutKeys(props.command.shortcut)),
 )
 
 const deskClass = computed(() => [

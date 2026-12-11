@@ -13,6 +13,7 @@ import {
 import { getStatusIcon } from '@/composables/useRecordStatus'
 import { flattenCommandActions } from '@/utils/commandPalette'
 import { isConditionMet } from '@/utils/pageExtensions'
+import { SHORTCUTS } from '@/utils/shortcuts'
 
 /**
  * The generic record page's palette commands, in the page's order: status
@@ -23,6 +24,7 @@ import { isConditionMet } from '@/utils/pageExtensions'
  * `context`: `group`, `doctype`, `docname`, `scriptContext` (what a script's
  * `commands(ctx)` gets), `status` ({ options, current, canSet, set }),
  * `nextActions` (workflow or Submit, Cancel, Amend), `save` (while unsaved),
+ * `saveShortcut` (Mod+S saves on this page),
  * `headerButtons`, `headerComponents`, `quickActions`, `runQuickAction`,
  * `image` ({ hasImage, change, remove }), `assignees`, `canAssign`, `share`,
  * `sections`, `getLinkedList`, `onLinked`, `tabs` (a ref of `{ name, label,
@@ -130,6 +132,7 @@ function saveCommands(context) {
       group: context.group,
       icon: 'save',
       keywords: 'store changes',
+      ...(context.saveShortcut && { shortcut: SHORTCUTS.save }),
       perform: context.save,
     },
   ]

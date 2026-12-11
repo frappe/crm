@@ -1,6 +1,7 @@
 // The generic list's selection keys: `x` toggles the row under the pointer or
 // with focus, Shift+X selects from the last toggled row up to it, `.` opens
 // the bulk bar's More and Esc clears the selection.
+import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
 
 // a checkbox takes no text: Esc after the select-all box still clears
 const TYPING_SELECTOR = [
@@ -97,10 +98,9 @@ export function getNextAnchor(before, after, anchor) {
 }
 
 function actionOf(event) {
-  if (event.key?.toLowerCase() === 'x') {
-    return event.shiftKey ? 'extend' : 'toggle'
-  }
-  if (event.key === '.') return 'menu'
+  if (matchesShortcut(event, SHORTCUTS.selectRow)) return 'toggle'
+  if (matchesShortcut(event, SHORTCUTS.selectRange)) return 'extend'
+  if (matchesShortcut(event, SHORTCUTS.bulkMenu)) return 'menu'
   if (event.key === 'Escape') return 'clear'
   return null
 }

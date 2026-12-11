@@ -280,7 +280,7 @@ describe('Find row', () => {
     expect(command).toMatchObject({
       title: 'Find "sharma" in Deals',
       pinned: true,
-      keys: ['Shift', '↵'],
+      shortcut: { key: 'Enter', shift: true },
       to: {
         name: 'Deals',
         query: { organization: '["like","%sharma%"]' },
