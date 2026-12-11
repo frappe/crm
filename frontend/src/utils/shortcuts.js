@@ -1,6 +1,6 @@
 // A shortcut is `{ key, mod, shift, alt }`: `key` as KeyboardEvent.key gives it
 // ('k', 'Enter', '.'), `mod` is ⌘ on a Mac and Ctrl elsewhere (either works on
-// both). Declared once here, read by the handler and by the palette row.
+// both). `shift: 'any'` is for a symbol some keyboards type with Shift ('?'). Declared once here, read by the handler and by the palette row.
 
 /** The shortcuts a handler and a palette row share. */
 export const SHORTCUTS = {
@@ -12,6 +12,7 @@ export const SHORTCUTS = {
   selectRow: { key: 'x' },
   selectRange: { key: 'x', shift: true },
   bulkMenu: { key: '.' },
+  showShortcuts: { key: '?', shift: 'any' },
 }
 
 const MODIFIER_LABELS = {
@@ -44,7 +45,9 @@ export function getModKey(mac = isMacPlatform()) {
 /** A shortcut's key chips, modifiers first: `['⌘', 'K']` on a Mac, `['Ctrl', 'K']` elsewhere. */
 export function getShortcutKeys(shortcut, mac = isMacPlatform()) {
   const labels = MODIFIER_LABELS[mac ? 'mac' : 'other']
-  const modifiers = ['mod', 'shift', 'alt'].filter((name) => shortcut[name])
+  const modifiers = ['mod', 'shift', 'alt'].filter(
+    (name) => shortcut[name] === true,
+  )
   return [...modifiers.map((name) => labels[name]), keyLabel(shortcut.key)]
 }
 
@@ -54,7 +57,8 @@ export function matchesShortcut(event, shortcut) {
   return (
     event.key.toLowerCase() === shortcut.key.toLowerCase() &&
     Boolean(event.metaKey || event.ctrlKey) === Boolean(shortcut.mod) &&
-    Boolean(event.shiftKey) === Boolean(shortcut.shift) &&
+    (shortcut.shift === 'any' ||
+      Boolean(event.shiftKey) === Boolean(shortcut.shift)) &&
     Boolean(event.altKey) === Boolean(shortcut.alt)
   )
 }
