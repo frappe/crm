@@ -33,7 +33,7 @@ const CONTROL_SELECTOR = [
  */
 export const keyboardRowSupported = ref(false)
 
-// frappe/frappe#<keyboard-row PR>: the List's v-model:keyboard-row
+// frappe/frappe#49339: the List's v-model:keyboard-row
 export function hasKeyboardRow(List) {
   const props = List?.props ?? {}
   return Array.isArray(props)

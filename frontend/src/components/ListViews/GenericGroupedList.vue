@@ -323,7 +323,7 @@ function collapseOthers(group) {
   )
 }
 
-// frappe/frappe#<keyboard-row PR>'s useKeyboardRow over the rows of the open
+// frappe/frappe#49339's useKeyboardRow over the rows of the open
 // groups, all of them drawn; an older kit has none, so no keyboard row
 function useGroupedKeyboardRow() {
   if (!ListKit.useKeyboardRow) {

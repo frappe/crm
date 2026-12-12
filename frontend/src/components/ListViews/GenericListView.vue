@@ -384,7 +384,7 @@ watch(selection, (value, previous) => {
 
 const cursor = createRowCursor()
 
-// frappe/frappe#<keyboard-row PR>: an older List has no keyboard row, so J, K
+// frappe/frappe#49339: an older List has no keyboard row, so J, K
 // and ↵ pass through and the shortcuts list leaves them out
 keyboardRowSupported.value = hasKeyboardRow(List)
 

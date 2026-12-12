@@ -20,7 +20,7 @@ vi.mock('@framework/ui/experimental/List', async () => {
     },
     ListColumnPicker: stub('ListColumnPicker'),
     ListColumnDragLayer: stub('ListColumnDragLayer'),
-    // frappe/frappe#<keyboard-row PR>: the keyboard row over the rows it is given
+    // frappe/frappe#49339: the keyboard row over the rows it is given
     useKeyboardRow: (keyboardRow, options) => {
       keyboardRowOptions = options
       return {
