@@ -1,4 +1,6 @@
 <template>
+  <!-- frappe-ui's Tooltip drops the attributes a Dropdown or Popover trigger
+       hands down (its click, aria-haspopup), so Slot puts them on the button -->
   <Tooltip v-if="!disabled" :side="side">
     <!-- frappe-ui's bubble draws the surface -->
     <template #content>
@@ -26,9 +28,9 @@
         </template>
       </span>
     </template>
-    <slot />
+    <Slot v-bind="$attrs"><slot /></Slot>
   </Tooltip>
-  <slot v-else />
+  <Slot v-else v-bind="$attrs"><slot /></Slot>
 </template>
 
 <script setup lang="ts">
@@ -36,6 +38,7 @@ import { isPhone } from '@/composables/phoneLayout'
 import { singleKeysOn } from '@/composables/singleKeys'
 import { isSingleKeyCombo } from '@/utils/shortcuts'
 import { Tooltip, KeyboardShortcut } from 'frappe-ui'
+import { Slot } from 'reka-ui'
 import { computed } from 'vue'
 
 interface Props {
@@ -110,5 +113,5 @@ const deduped = computed(() =>
 const primaryCombosDisplay = computed(() => deduped.value.primary)
 const altCombosDisplay = computed(() => deduped.value.alts)
 
-defineOptions({ name: 'ShortcutTooltip' })
+defineOptions({ name: 'ShortcutTooltip', inheritAttrs: false })
 </script>
