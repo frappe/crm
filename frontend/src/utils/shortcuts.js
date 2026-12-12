@@ -21,6 +21,11 @@ export const SHORTCUTS = {
   duplicateEvent: { key: 'd', mod: true },
   selectRow: { key: 'x', scope: 'list' },
   selectRange: { key: 'x', shift: true, scope: 'list' },
+  // the keyboard row (frappe's List): J and K, or the arrows
+  moveDown: { key: 'j', also: 'ArrowDown', scope: 'list' },
+  moveUp: { key: 'k', also: 'ArrowUp', scope: 'list' },
+  openRow: { key: 'Enter', scope: 'list' },
+  openRowInNewTab: { key: 'Enter', mod: true, scope: 'list' },
   showShortcuts: { key: '?', shift: 'any', scope: 'anywhere' },
   filter: { key: 'f', scope: 'list' },
   switchView: { key: 'v', scope: 'list' },

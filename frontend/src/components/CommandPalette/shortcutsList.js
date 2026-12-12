@@ -1,4 +1,5 @@
 import { singleKeysOn } from '@/composables/singleKeys'
+import { keyboardRowSupported } from '@/utils/genericListKeys'
 import {
   SCOPE_GROUPS,
   SHORTCUTS,
@@ -12,6 +13,8 @@ import {
 const ENTER = { key: 'Enter' }
 const MOD_ENTER = { key: 'Enter', mod: true }
 const ESCAPE = { key: 'Escape' }
+// the keyboard row's keys work with frappe's keyboard row and single-key shortcuts on
+const hasKeyboardRow = () => keyboardRowSupported.value && singleKeysOn.value
 
 export const SHORTCUT_LIST = [
   ['General', 'Open search', 'search', SHORTCUTS.openSearch],
@@ -45,10 +48,29 @@ export const SHORTCUT_LIST = [
   ['Records', 'Back to the list', 'arrow-left', SHORTCUTS.backToList],
   [
     'Lists',
-    'Select the row under the pointer',
-    'square-check',
-    SHORTCUTS.selectRow,
+    'Move down / up',
+    'arrow-up-down',
+    SHORTCUTS.moveDown,
+    ['J', 'K'],
+    hasKeyboardRow,
   ],
+  [
+    'Lists',
+    'Open',
+    'corner-down-left',
+    SHORTCUTS.openRow,
+    null,
+    hasKeyboardRow,
+  ],
+  [
+    'Lists',
+    'Open in a new tab',
+    'external-link',
+    SHORTCUTS.openRowInNewTab,
+    null,
+    hasKeyboardRow,
+  ],
+  ['Lists', 'Select the row', 'square-check', SHORTCUTS.selectRow],
   ['Lists', 'Select up to that row', 'list-checks', SHORTCUTS.selectRange],
   ['Lists', 'Filter', 'list-filter', SHORTCUTS.filter],
   ['Lists', 'Switch view', 'panels-top-left', SHORTCUTS.switchView],
@@ -69,12 +91,13 @@ export const SHORTCUT_LIST = [
   ['Calendar', 'Delete the open event', 'trash-2', { key: 'Backspace' }],
   ['Calendar', 'Close the event', 'x', ESCAPE],
   ['Settings', 'Save', 'save', SHORTCUTS.save],
-].map(([area, title, icon, shortcut, keys]) => ({
+].map(([area, title, icon, shortcut, keys, when]) => ({
   area: getArea(area, shortcut),
   title,
   icon,
   shortcut,
   keys,
+  when,
 }))
 
 // the groups in the order the level lists them: this page's script keys
@@ -104,7 +127,10 @@ export function shortcutRows(extra = [], mac) {
       .map((command) => ({ ...command, area: command.group })),
   ].filter(
     (row) =>
-      singleKeysOn.value || !row.shortcut || !isSingleKeyShortcut(row.shortcut),
+      (!row.when || row.when()) &&
+      (singleKeysOn.value ||
+        !row.shortcut ||
+        !isSingleKeyShortcut(row.shortcut)),
   )
   return sortByArea(rows).map((row, index) => {
     const keys = row.keys || getShortcutKeys(row.shortcut, mac)
@@ -115,6 +141,7 @@ export function shortcutRows(extra = [], mac) {
       icon: row.icon,
       keys,
       ...(row.shortcut?.sequence && { keysNote: 'then a letter' }),
+      ...(row.shortcut === SHORTCUTS.moveDown && { keysNote: 'or ↓ ↑' }),
       keywords: [row.area, ...keys].join(' '),
       keepOpen: true,
     }

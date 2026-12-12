@@ -589,8 +589,11 @@ const stopScrollRestore = watch(
   },
 )
 
-// the row of the record just left is marked on the way back
-useReturnMark(doctype, isLoaded)
+// the row of the record just left is marked on the way back; a record the
+// keyboard row opened puts the keyboard row back on it
+useReturnMark(doctype, isLoaded, (name) =>
+  listView.value?.resumeKeyboardRow?.(name),
+)
 
 // a list script's `create` replaces Quick Entry: a function, or a dialog component
 const { create, dialog: createDialog } = useListCreate(

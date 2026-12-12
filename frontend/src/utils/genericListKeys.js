@@ -1,6 +1,64 @@
-// The generic list's selection helpers: `x` toggles the row under the pointer
-// or with focus, Shift+X selects from the last toggled row up to it. The keys
-// themselves are bindings on the shortcut engine (GenericListView).
+// The generic list's selection helpers: `x` toggles the row under the pointer,
+// else the keyboard row or the row with focus; Shift+X selects from the last
+// toggled row up to it. The keys themselves are bindings on the shortcut
+// engine (GenericListView).
+import { ref } from 'vue'
+
+// Enter keeps its own meaning on these
+const CONTROL_SELECTOR = [
+  'a[href]',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'summary',
+  '[contenteditable]:not([contenteditable="false"])',
+  ...[
+    'button',
+    'link',
+    'checkbox',
+    'radio',
+    'switch',
+    'tab',
+    'menuitem',
+    'option',
+    'combobox',
+  ].map((role) => `[role="${role}"]`),
+].join(', ')
+
+/**
+ * Whether frappe's List has the keyboard row (J, K, ↵). An older frappe has
+ * none: the keys pass through and the shortcuts list leaves them out. Set
+ * when a list loads (GenericListView).
+ */
+export const keyboardRowSupported = ref(false)
+
+// frappe/frappe#<keyboard-row PR>: the List's v-model:keyboard-row
+export function hasKeyboardRow(List) {
+  const props = List?.props ?? {}
+  return Array.isArray(props)
+    ? props.includes('keyboardRow')
+    : 'keyboardRow' in props
+}
+
+/** Whether `target` is a control that takes Enter itself: a button, a link, a checkbox… */
+export function isControlTarget(target) {
+  return Boolean(target?.closest?.(CONTROL_SELECTOR))
+}
+
+// the record the keyboard row opened, by doctype: the way back puts the row there again
+const openedByKeyboard = new Map()
+
+export function rememberKeyboardOpen(doctype, name) {
+  openedByKeyboard.set(doctype, String(name))
+}
+
+/** Whether the keyboard row opened `name` (and forget it): the list starts its keyboard row there. */
+export function takeKeyboardOpen(doctype, name) {
+  const isOpened = openedByKeyboard.get(doctype) === String(name)
+  openedByKeyboard.delete(doctype)
+  return isOpened
+}
 
 /** The name of the list row an element sits in, as its first cell marks it. */
 export function rowNameAt(target) {
@@ -9,28 +67,26 @@ export function rowNameAt(target) {
 }
 
 /**
- * The row the keys act on: the one under the pointer or holding focus, the
- * later of the two. Leaving a row hands it to the other one.
+ * The row the keys act on: the one under the pointer; else the later of the
+ * keyboard row and the row holding focus. Leaving a row hands it to the other.
  */
 export function createRowCursor() {
-  const rows = { hover: null, focus: null }
-  let current = null
+  const rows = { hover: null, focus: null, keyboard: null }
+  let latest = 'focus'
 
   function point(kind, name) {
-    const previous = rows[kind]
-    if (previous === name) return
-    rows[kind] = name
-    const other = rows[kind === 'hover' ? 'focus' : 'hover']
-    if (name) current = name
-    else if (current === previous) current = other
+    rows[kind] = name ?? null
+    if (name && kind !== 'hover') latest = kind
   }
 
   return {
     get current() {
-      return current
+      const other = latest === 'focus' ? 'keyboard' : 'focus'
+      return rows.hover ?? rows[latest] ?? rows[other]
     },
     hover: (name) => point('hover', name),
     focus: (name) => point('focus', name),
+    keyboard: (name) => point('keyboard', name),
   }
 }
 

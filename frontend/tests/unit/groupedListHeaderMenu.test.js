@@ -5,6 +5,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 // kit with the live slide also returns `columnStyle`; an older one does not
 const hosts = []
 let columnStyle = undefined
+let keyboardRowOptions = null
+const keyboardRowCalls = []
 vi.mock('@framework/ui/experimental/List', async () => {
   const { defineComponent, h } = await import('vue')
   const stub = (name) => defineComponent({ name, render: () => h('div') })
@@ -18,6 +20,15 @@ vi.mock('@framework/ui/experimental/List', async () => {
     },
     ListColumnPicker: stub('ListColumnPicker'),
     ListColumnDragLayer: stub('ListColumnDragLayer'),
+    // frappe/frappe#<keyboard-row PR>: the keyboard row over the rows it is given
+    useKeyboardRow: (keyboardRow, options) => {
+      keyboardRowOptions = options
+      return {
+        isKeyboardRow: (key) => options.enabled() && keyboardRow.value === key,
+        move: (delta) => keyboardRowCalls.push(['move', delta]),
+        open: (open) => keyboardRowCalls.push(['open', open]),
+      }
+    },
     useColumnDrag: ({ onDrop }) => ({
       drag: { value: null },
       startDrag: (column) => onDrop(column.fieldname, null),
@@ -152,5 +163,55 @@ describe('the Group by view header menu', () => {
     await nextTick()
     const header = root.querySelector('[data-drag-column="status"]')
     expect(header.getAttribute('style')).toBeNull()
+  })
+})
+
+describe('the Group by view keyboard row', () => {
+  const twoGroups = [
+    {
+      group: 'Open',
+      value: 'Open',
+      fieldname: 'status',
+      rows: [
+        { name: 'CRM-LEAD-1', lead_name: 'Ada', status: 'Open' },
+        { name: 'CRM-LEAD-2', lead_name: 'Alan', status: 'Open' },
+      ],
+    },
+    {
+      group: 'Lost',
+      value: 'Lost',
+      fieldname: 'status',
+      rows: [{ name: 'CRM-LEAD-3', lead_name: 'Grace', status: 'Lost' }],
+    },
+  ]
+
+  it('moves over the rows of open groups and marks the keyboard row', async () => {
+    let handle = null
+    const root = draw({
+      groups: twoGroups,
+      keyboardRow: 'CRM-LEAD-2',
+      ref: (instance) => (handle = instance),
+    })
+    await nextTick()
+    expect(keyboardRowOptions.keys()).toEqual([
+      'CRM-LEAD-1',
+      'CRM-LEAD-2',
+      'CRM-LEAD-3',
+    ])
+    const marked = root.querySelectorAll('[data-keyboard-row]')
+    expect(marked).toHaveLength(1)
+    expect(marked[0].getAttribute('href')).toBe('/')
+
+    handle.moveKeyboardRow(1)
+    handle.openKeyboardRow({ newTab: true })
+    expect(keyboardRowCalls.splice(0)).toEqual([
+      ['move', 1],
+      ['open', { newTab: true }],
+    ])
+
+    // collapse the first group: its rows leave the keys
+    root.querySelector('[aria-expanded]').click()
+    await nextTick()
+    expect(keyboardRowOptions.keys()).toEqual(['CRM-LEAD-3'])
   })
 })
