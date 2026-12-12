@@ -295,11 +295,13 @@ def get_group_by_fields(doctype: str) -> list[dict]:
 		{"label": "Like", "fieldname": "_liked_by"},
 		{"label": "Assigned To", "fieldname": "_assign"},
 		{"label": "Comments", "fieldname": "_comments"},
-		{"label": "Created On", "fieldname": "creation"},
-		{"label": "Modified On", "fieldname": "modified"},
 	]
+	labels = {field["label"] for field in fields}
 	for field in standard_fields:
-		fields.append({"label": _(field["label"]), "fieldname": field["fieldname"]})
+		label = _(field["label"])
+		if label in labels:
+			continue  # the doctype has its own field with this label, e.g. CRM Task's "Assigned To"
+		fields.append({"label": label, "fieldname": field["fieldname"]})
 	return fields
 
 
