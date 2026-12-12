@@ -376,5 +376,5 @@ def _email_reply(doc: Communication):
 		source_name=doc.name,
 		sender_name=doc.sender_full_name or sender_name or sender_email,
 		preview=doc.subject,
-		sender_user=sender_email and frappe.db.get_value("User", {"email": sender_email}),
+		sender_user=frappe.utils.get_user_by_email(sender_email, include_standard_users=True),
 	)

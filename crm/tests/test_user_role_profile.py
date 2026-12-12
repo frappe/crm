@@ -78,3 +78,8 @@ class TestUserRoleProfile(IntegrationTestCase):
 			frappe.get_doc(doctype="CRM Invitation", email=self.profiled.name, role="Sales Manager").insert(
 				ignore_permissions=True
 			)
+
+	def test_add_existing_users_rejects_values_that_are_not_a_list_of_strings(self):
+		for users in ('"role-profile@example.com"', [1]):
+			with self.assertRaises(frappe.ValidationError):
+				add_existing_users(users, "Sales User")

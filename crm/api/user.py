@@ -60,7 +60,7 @@ def validate_password_strength(password: str):
 def add_existing_users(users: str | list, role: str = "Sales User"):
 	"""
 	Add existing users to the CRM by assigning them a role (Sales User or Sales Manager).
-	:param users: List of user names to be added
+	:param users: List of user IDs or emails to be added
 	"""
 	frappe.only_for(["System Manager", "Sales Manager"], True)
 	is_system_manager = "System Manager" in frappe.get_roles()
@@ -71,7 +71,21 @@ def add_existing_users(users: str | list, role: str = "Sales User"):
 	if role == "Sales Manager" and not is_system_manager:
 		frappe.throw(_("Only System Managers can assign the Sales Manager role"), frappe.PermissionError)
 
+	# the picker sends emails
 	users = frappe.parse_json(users)
+	if not isinstance(users, list) or not all(isinstance(user, str) for user in users):
+		frappe.throw(_("Users must be a list of emails or user IDs"))
+
+	users = frappe.get_all(
+		"User",
+		or_filters={"name": ("in", users), "email": ("in", [user.strip().lower() for user in users])},
+		pluck="name",
+	)
+
+	if not users:
+		frappe.throw(_("No users found to add"))
+	if set(users) & set(frappe.STANDARD_USERS):
+		frappe.throw(_("Standard users can't be added"))
 
 	for user in users:
 		update_user_role(user, role)
@@ -164,7 +178,7 @@ def remove_crm_roles_from_user(user: str):
 	if node_name:
 		frappe.delete_doc("CRM Sales Hierarchy", node_name, ignore_permissions=True)
 
-	frappe.msgprint(_("User {0} has been removed from CRM roles.").format(user))
+	frappe.msgprint(_("User {0} has been removed from CRM roles.").format(user_doc.email))
 
 
 def validate_no_role_profile(user_doc):
@@ -176,7 +190,7 @@ def validate_no_role_profile(user_doc):
 	if user_doc.get("role_profiles") or user_doc.get("role_profile_name"):
 		frappe.throw(
 			_("Roles of user {0} are managed by a Role Profile. Update the Role Profile instead.").format(
-				frappe.bold(user_doc.name)
+				frappe.bold(user_doc.email)
 			),
 			title=_("Role Profile Assigned"),
 		)

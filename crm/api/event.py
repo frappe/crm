@@ -391,7 +391,8 @@ def _send_email_notification(notification, event_start, before_value, interval):
 		subject = f"Event Reminder: {notification.subject}"
 
 		if notification.owner and notification.owner != "Administrator":
-			recipients.add(notification.owner)
+			if owner_email := frappe.utils.get_email_address(notification.owner):
+				recipients.add(owner_email)
 
 		participant_emails = notification.get("event_participants") or []
 		if participant_emails:
@@ -464,9 +465,26 @@ def _format_time_remaining(before_value, interval):
 
 def _send_system_notification(notification, interval):
 	"""Send system notification for an event"""
-	recipients = {notification.get("owner"), *notification.get("event_participants", [])}
-	for user in _claim_new_recipients(notification, interval, sorted(recipients - {None})):
-		frappe.publish_realtime("event_notification", notification, user=user)
+	recipients = _get_notification_recipients(notification)
+
+	for recipient in _claim_new_recipients(notification, interval, sorted(recipients)):
+		frappe.publish_realtime("event_notification", notification, user=recipients[recipient])
+
+
+def _get_notification_recipients(notification):
+	"""
+	Return {email: user ID} for the event's owner and the participants who are users.
+
+	The log names each user by email (Administrator by name); the realtime room is the user ID.
+	"""
+	emails = [email.strip().lower() for email in notification.get("event_participants", []) if email]
+	users = frappe.get_all(
+		"User",
+		filters={"name": ("!=", "Guest")},
+		or_filters={"name": notification.get("owner"), "email": ("in", emails)},
+		fields=["name", "email"],
+	)
+	return {(user.name if user.name in frappe.STANDARD_USERS else user.email): user.name for user in users}
 
 
 # Seeing events. Frappe shows a private Event only to its owner and participants, so a

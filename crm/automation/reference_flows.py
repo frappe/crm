@@ -452,7 +452,7 @@ def high_value_deal_watch() -> dict:
 				6,
 				"alert_desk",
 				"System",
-				[HOT_LEAD_OWNER],
+				[_user(HOT_LEAD_OWNER)],
 				"High value deal moved: {{ doc.organization or doc.name }}",
 				"<p>{{ doc.organization or doc.name }} is at {{ doc.expected_deal_value }} "
 				+ "and {{ doc.probability }}% confidence, closing {{ doc.expected_closure_date }}.</p>",
@@ -463,7 +463,7 @@ def high_value_deal_watch() -> dict:
 				9,
 				"escalate",
 				"Email",
-				[HOT_LEAD_OWNER],
+				[_user(HOT_LEAD_OWNER)],
 				"No contact in {0} days: {{{{ doc.organization or doc.name }}}}".format(QUIET_DAYS),
 				"<p>Nothing has come back on a deal worth {{ doc.expected_deal_value }}. "
 				+ "It is worth a call before the close date.</p>",
@@ -553,8 +553,13 @@ def action(idx, key, action_type, params, target="trigger", **extra) -> dict:
 def email_step(idx, key, template, sender=None, **extra) -> dict:
 	params = {"email_template": template}
 	if sender:
-		params["sender"] = sender
+		params["sender"] = _user(sender)
 	return action(idx, key, "SendCRMEmail", params, **extra)
+
+
+def _user(email):
+	"""The flows name people by email; assignees and senders are user IDs."""
+	return frappe.utils.get_user_by_email(email) or email
 
 
 def assign_step(idx, key, user, description, target="trigger", **extra) -> dict:
@@ -562,7 +567,7 @@ def assign_step(idx, key, user, description, target="trigger", **extra) -> dict:
 		idx,
 		key,
 		"AssignToUser",
-		{"assign_to": [user], "description": description},
+		{"assign_to": [_user(user)], "description": description},
 		target=target,
 		**extra,
 	)

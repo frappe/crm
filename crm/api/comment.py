@@ -87,6 +87,8 @@ def add_comment(reference_doctype: str, reference_name: str, content: str, attac
 		reference_doctype,
 		reference_name,
 		content,
+		# frappe's add_comment requires these two but doesn't use them: the comment's
+		# author is the session user (frappe/frappe#49185)
 		comment_email=frappe.session.user,
 		comment_by=get_fullname(frappe.session.user),
 	)
