@@ -24,7 +24,9 @@ vi.mock('@framework/ui/experimental/List', async () => {
         moveKeyboardRow(delta) {
           const index = names().indexOf(props.keyboardRow)
           const next =
-            index < 0 ? 0 : Math.min(Math.max(index + delta, 0), names().length - 1)
+            index < 0
+              ? 0
+              : Math.min(Math.max(index + delta, 0), names().length - 1)
           emit('update:keyboardRow', names()[next])
         },
         openKeyboardRow: (options) => opened.push([props.keyboardRow, options]),
@@ -265,9 +267,9 @@ describe('the keyboard row keys', () => {
     singleKeysOn.value = true
     phone.value = true
     expect((await press({ key: 'ArrowDown' })).defaultPrevented).toBe(false)
-    expect((await press({ key: 'Enter', metaKey: true })).defaultPrevented).toBe(
-      false,
-    )
+    expect(
+      (await press({ key: 'Enter', metaKey: true })).defaultPrevented,
+    ).toBe(false)
     expect(keyboardRowName()).toBeNull()
   })
 

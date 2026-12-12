@@ -357,10 +357,16 @@ function useGroupedKeyboardRow() {
       const row = shownRows.value.find((r) => String(r.name) === key)
       if (!row) return
       if (newTab) {
-        window.open(router.resolve(props.rowLink(row)).href, '_blank', 'noopener')
+        window.open(
+          router.resolve(props.rowLink(row)).href,
+          '_blank',
+          'noopener',
+        )
         return
       }
-      viewport()?.querySelector('[data-slot="list-row"][data-keyboard-row]')?.click()
+      viewport()
+        ?.querySelector('[data-slot="list-row"][data-keyboard-row]')
+        ?.click()
     },
   })
   return { isKeyboardRow, moveKeyboardRow: move, openKeyboardRow: open }
