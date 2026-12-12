@@ -6363,6 +6363,25 @@ var SHORTCUTS = {
 		shift: true,
 		scope: "list"
 	},
+	moveDown: {
+		key: "j",
+		also: "ArrowDown",
+		scope: "list"
+	},
+	moveUp: {
+		key: "k",
+		also: "ArrowUp",
+		scope: "list"
+	},
+	openRow: {
+		key: "Enter",
+		scope: "list"
+	},
+	openRowInNewTab: {
+		key: "Enter",
+		mod: true,
+		scope: "list"
+	},
 	showShortcuts: {
 		key: "?",
 		shift: "any",

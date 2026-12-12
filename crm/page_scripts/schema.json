@@ -301,7 +301,7 @@
 				"description": { "type": "string", "function": false },
 				"disabled": { "type": "boolean" },
 				"confirm": { "type": "string" },
-				"shortcut": { "type": "string", "function": false, "note": "Shift and one letter, such as \"Shift+P\": the key runs the action on its page" },
+				"shortcut": { "type": "string", "function": false, "note": "\"Shift+\" and a letter" },
 				"input": { "type": "array" },
 				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "values"] },
 				"form": { "type": "object", "function": false, "note": "{doctype, layout, title, submitLabel, existing}: a Fields Layout dialog for run's values" },
