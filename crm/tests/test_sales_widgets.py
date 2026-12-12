@@ -103,6 +103,15 @@ class TestExpectedRevenue(SalesWidgetTestCase):
 		self.assertAlmostEqual(data["sparkline"][0], 1000 * self.probability)
 		self.assertAlmostEqual(data["delta"], 50)
 
+	def test_counts_a_deal_that_just_entered_its_stage_west_of_utc(self):
+		# freeze_time keeps the server clock in UTC, as on most servers, while the site runs 5 hours behind
+		with (
+			self.change_settings("System Settings", time_zone="America/New_York"),
+			self.freeze_time("2026-01-15 10:00:00"),
+		):
+			self.forecast(400)
+			self.assertAlmostEqual(self.widget("expected_revenue")["value"], 400 * self.probability)
+
 	def test_manager_counts_every_open_deal(self):
 		before = self.widget("expected_revenue", MANAGER)["value"]
 		self.forecast(400)
