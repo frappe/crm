@@ -518,6 +518,26 @@ class TestCRMLead(IntegrationTestCase):
 		# Verify existing organization is linked
 		self.assertEqual(deal.organization, existing_org.name)
 
+	def test_full_name_follows_existing_contact_on_conversion(self):
+		"""Converting with an existing Contact recomputes the Lead's Full Name"""
+		existing_contact = frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"salutation": "Mr",
+				"first_name": "Owen",
+				"last_name": "Bennett",
+				"email_ids": [{"email_id": "owen.bennett@example.com", "is_primary": 1}],
+			}
+		).insert()
+		lead = create_lead(first_name="Nora", last_name="Ellis", email="nora.ellis@example.com")
+		self.assertEqual(lead.lead_name, "Nora Ellis")
+
+		convert_to_deal(lead=lead.name, existing_contact=existing_contact.name)
+
+		lead.reload()
+		self.assertEqual((lead.first_name, lead.last_name), ("Owen", "Bennett"))
+		self.assertEqual(lead.lead_name, "Mr Owen Bennett")
+
 	def test_lead_fields_copied_to_deal(self):
 		"""Test that relevant lead fields are copied to deal during conversion"""
 		lead = create_lead(
