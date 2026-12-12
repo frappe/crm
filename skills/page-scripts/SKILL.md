@@ -1,6 +1,6 @@
 ---
 name: page-scripts
-description: Write or change a page script for a CRM record page, such as the Lead or Deal page, when the site runs the CRM app. Use to hide or move tabs, make fields required or read-only, add header buttons or dialogs, or for any request from CRM's Page scripts dialog.
+description: Write or change a CRM record page script (Lead, Deal) to hide or move tabs, set field rules, or add header buttons and dialogs, when the site runs the CRM app. Also for CRM's Page scripts dialog.
 ---
 
 # CRM page scripts

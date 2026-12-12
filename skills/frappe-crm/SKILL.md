@@ -1,6 +1,6 @@
 ---
 name: frappe-crm
-description: Work with sales data and the sales team in Frappe CRM on a Frappe site. Use for any question about agents, sales reps, salespeople or the sales team, their performance or workload, revenue, the pipeline, follow-ups or replies waiting, and to find, create or update leads, deals, contacts and organizations, convert a lead to a deal, read a lead's or deal's timeline, add notes, tasks or comments, send email from a lead or deal, or assign owners, when the site runs the CRM app.
+description: Work with Frappe CRM sales data and the sales team (agents, reps). Use for leads, deals, contacts, organizations, pipeline, revenue, follow-ups, notes, tasks, owners and team performance, when the site runs the CRM app.
 ---
 
 # Frappe CRM
