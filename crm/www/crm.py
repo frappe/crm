@@ -105,6 +105,7 @@ def get_boot():
 				or get_system_timezone(),
 			},
 			"state_options": get_state_options(),
+			"currency_info": get_currency_info(),
 			"is_insights_installed": is_insights_installed(),
 			"doctype_slugs": get_doctype_slugs() if frappe.session.user != "Guest" else {},
 			"crm_sidebar": get_items_for_boot(),
@@ -159,6 +160,36 @@ def get_state_options() -> dict[str, list[str]]:
 	except Exception:
 		# Degrade silently to free-text: this runs in boot, so the except branch
 		# must not do anything that can itself raise (e.g. logging to a missing dir).
+		return {}
+
+
+def get_currency_info() -> dict[str, dict]:
+	"""Currency -> ``{"symbol", "symbol_on_right", "number_format"}`` for every enabled Currency.
+
+	The frontend needs this to format money the way the desk does (``fmt_money``): the symbol
+	comes from the Currency record and moves behind the amount when ``symbol_on_right`` is set.
+	The Currency's ``number_format`` is only sent when the "Use Number Format from Currency"
+	system setting is on, as in the desk. It has to ship with the page boot because
+	``formatCurrency`` runs synchronously in render. Currency symbols are not sensitive, so
+	the lookup skips permission checks (guests get the boot too).
+
+	This runs inside ``get_boot``, so it must never raise; see ``get_state_options``.
+	"""
+	try:
+		use_number_format = cint(frappe.get_system_settings("use_number_format_from_currency"))
+		return {
+			row.name: {
+				"symbol": row.symbol or "",
+				"symbol_on_right": cint(row.symbol_on_right),
+				"number_format": (row.number_format or "") if use_number_format else "",
+			}
+			for row in frappe.get_all(
+				"Currency",
+				filters={"enabled": 1},
+				fields=["name", "symbol", "symbol_on_right", "number_format"],
+			)
+		}
+	except Exception:
 		return {}
 
 
