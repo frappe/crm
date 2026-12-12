@@ -733,6 +733,7 @@ function paletteContext() {
     moreOptions: controls.value?.moreOptions || [],
     refresh: view.load,
     hasFilterKey: hasToolbar(),
+    keys: !isPhone.value,
     selection: {
       count: list?.selectionCount || 0,
       actions: list?.selectionActions || [],

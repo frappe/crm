@@ -37,8 +37,8 @@ const BULK_TITLES = {
  * ({ options, current, set }), `split` ({ title, options, current, set }),
  * `controls` (the toolbar's popovers drawn, as `[name, title, icon]`) with
  * `openControl(name)`, `moreOptions`, `refresh`, `hasFilterKey` (F opens
- * the toolbar's Filter) and `selection` ({ count, actions }). A phone's
- * palette shows no keys.
+ * the toolbar's Filter), `selection` ({ count, actions }) and `keys` (a
+ * header action shows its own key; false on a phone, whose palette shows no keys).
  */
 export function genericListCommands(context) {
   return [

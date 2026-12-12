@@ -33,6 +33,8 @@
 
 <script setup lang="ts">
 import { isPhone } from '@/composables/phoneLayout'
+import { singleKeysOn } from '@/composables/singleKeys'
+import { isSingleKeyCombo } from '@/utils/shortcuts'
 import { Tooltip, KeyboardShortcut } from 'frappe-ui'
 import { computed } from 'vue'
 
@@ -69,9 +71,14 @@ function normalizeCombo(raw: string): string {
   return raw
 }
 
+// with single-key shortcuts off (Preferences), only ⌘ / Ctrl combos show
+function isShown(combo: string): boolean {
+  return singleKeysOn.value || !isSingleKeyCombo(combo)
+}
+
 function normalizeList(list: string | string[]): string[] {
   const arr = Array.isArray(list) ? list : list ? [list] : []
-  return arr.map(normalizeCombo)
+  return arr.filter(isShown).map(normalizeCombo)
 }
 
 // Dedupe Backspace/Delete (prefer Backspace) on macOS
@@ -92,7 +99,7 @@ const normalizedPrimary = computed(() =>
   isPhone.value ? [] : normalizeList(props.combo),
 )
 const normalizedAlt = computed(() =>
-  isPhone.value ? [] : props.altCombos.map(normalizeCombo),
+  isPhone.value ? [] : props.altCombos.filter(isShown).map(normalizeCombo),
 )
 
 // Apply dedupe once to both arrays to avoid circular dependency

@@ -12,6 +12,7 @@ import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
 import router from '@/router'
 import { BUILT_IN_PAGES, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { viewRoute } from '@/utils/landingPage'
+import { getDoctypeViews } from '@/pageFiles/views'
 
 export const navigationItems = [
   {
@@ -168,7 +169,7 @@ function sidebarLink(item, mobile) {
     label: item.label || item.link_to,
     icon: item.icon || DOCTYPE_ICON,
     to,
-    ...goToOf(item),
+    ...goToOf(item, getDoctypeViews(item.link_to)),
   }
 }
 
@@ -201,7 +202,9 @@ function pageLink(item, mobile) {
   }
 }
 
-// the Go to letter a row names, else its page's (G then L opens Leads)
+// the Go to letter a row names, else its page's (G then L opens Leads) or
+// its doctype's views.json `goTo`; a letter another row took falls back to
+// the first free letter of the label (getGoToLetters)
 function goToOf(item, page) {
   const goTo = item.goTo || page?.goTo
   return goTo ? { goTo } : {}

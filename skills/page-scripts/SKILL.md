@@ -68,6 +68,16 @@ export default {
 ```
 - **UI only.** `defaults`, `beforeRun` and `afterRun` run only for a user in the browser. An agent or an API client calls the method and skips them. A rule every caller must obey goes in a DocType Event Server Script, not in `beforeRun`.
 
+## A key for an action
+
+A header or quick action takes `shortcut: 'Shift+P'`: Shift and one letter. The key runs the action on its page. Do not use a bare letter, Shift+X, a ⌘ or Ctrl key, or one key for two actions: `check_script` refuses them.
+
+```js
+export default {
+  header: { quote: { label: 'Make quote', run: 'my_app.api.make_quote', shortcut: 'Shift+Q' } },
+}
+```
+
 ## Only for me
 
 A layout change "for me" (my page, only I see it) is the user's own layout, not a script. Any user with read on the doctype has one per doctype; it is the last layer, over every script. Read it with `crm.api.page_layout.get_my_page_layout` (GET, `{"doctype"}`), save it with `crm.api.page_layout.save_my_page_layout` (POST, `{"doctype", "layout"}`), and remove it with `crm.api.page_layout.reset_my_page_layout` (POST, `{"doctype"}`). `layout` is JSON with the layout keys only: `order.tabs`, `order.panelSections`, `order.quickActions`, and `hidden`, `collapsed`, `sticky` on items of `tabs`, `panelSections` and `quickActions` (`collapsed` and `sticky` on sections only). Save sends the whole layout: read it first and change it. A change for the whole team, or anything other than layout keys, is a script with `save_script`. A team save never changes a user's own layout.

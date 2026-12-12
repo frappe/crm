@@ -8,6 +8,7 @@ import {
   submitAction,
 } from './actions'
 import { runHandler } from './core/controller'
+import { getActionShortcut } from './shortcutRules'
 import { openActionForm } from '@/utils/actionForm'
 import { toast } from 'frappe-ui'
 import { h, markRaw } from 'vue'
@@ -101,6 +102,7 @@ export function toHeaderItem(item, action) {
     icon: item.icon,
     disabled: item.disabled === undefined ? undefined : Boolean(item.disabled),
     condition: item.hidden === undefined ? undefined : isShown(item),
+    shortcut: getActionShortcut(item.shortcut),
     ...pick(item, APP_PROPERTIES.header),
   })
   if (!item.items?.length && !item.run) {
@@ -113,6 +115,7 @@ export function toHeaderItem(item, action) {
     label: sub.label,
     icon: sub.icon,
     disabled: Boolean(sub.disabled),
+    shortcut: getActionShortcut(sub.shortcut),
     onClick: action(sub, `header.${item.name}.items.${sub.name}.run`),
   }))
   return { ...base, group: item.label, buttonLabel: item.label, items }
@@ -134,6 +137,7 @@ function toQuickAction(item, action, builtinKey) {
     label: item.label,
     icon: item.icon,
     condition: item.hidden === undefined ? undefined : isShown(item),
+    shortcut: getActionShortcut(item.shortcut),
     ...pick(item, APP_PROPERTIES.quickAction),
     run: item.run ? action(item, `quickActions.${item.name}.run`) : undefined,
   })

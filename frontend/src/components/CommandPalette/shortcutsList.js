@@ -1,4 +1,10 @@
-import { SCOPE_GROUPS, SHORTCUTS, getShortcutKeys } from '@/utils/shortcuts'
+import { singleKeysOn } from '@/composables/singleKeys'
+import {
+  SCOPE_GROUPS,
+  SHORTCUTS,
+  getShortcutKeys,
+  isSingleKeyShortcut,
+} from '@/utils/shortcuts'
 
 // CRM's shortcuts by area, in the order the level lists them. A row with
 // `shortcut` reads the declaration its handler reads, and lists under where
@@ -71,8 +77,10 @@ export const SHORTCUT_LIST = [
   keys,
 }))
 
-// the groups in the order the level lists them; an app's own come after
+// the groups in the order the level lists them: this page's script keys
+// first; an app's own come after
 const AREA_ORDER = [
+  SCOPE_GROUPS.page,
   'Anywhere',
   'Lists',
   'Records',
@@ -84,7 +92,9 @@ const AREA_ORDER = [
 
 /**
  * The level's rows: each shortcut with its keys, in a group per area. `extra`
- * adds other rows that have a shortcut (an app's commands), under their group.
+ * adds other rows that have a shortcut (an app's commands, this page's script
+ * actions), under their group. With single-key shortcuts off (Preferences),
+ * only the keys that still work are listed.
  */
 export function shortcutRows(extra = [], mac) {
   const rows = [
@@ -92,7 +102,10 @@ export function shortcutRows(extra = [], mac) {
     ...extra
       .filter((command) => command.shortcut)
       .map((command) => ({ ...command, area: command.group })),
-  ]
+  ].filter(
+    (row) =>
+      singleKeysOn.value || !row.shortcut || !isSingleKeyShortcut(row.shortcut),
+  )
   return sortByArea(rows).map((row, index) => {
     const keys = row.keys || getShortcutKeys(row.shortcut, mac)
     return {

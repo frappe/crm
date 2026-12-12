@@ -206,6 +206,20 @@ A row whose action has a keyboard shortcut shows its keys at the end (⌘ on a M
 
 The generic list page lists its New, the header's buttons, Open in Desk, Switch view, the open view's actions, Save view and Discard (with unsaved changes), Filter list, Sort by, Group by or Kanban columns, Edit columns or Kanban settings, Refresh list, and the toolbar's `⋯` items, in a group named after the list. While rows are selected, the bulk bar's actions, `bulkActions` included, come first in a group of their own ("3 selected").
 
+### Keyboard keys of actions and sidebar rows
+
+A header action or a quick action of a page script can have its own key: `shortcut: 'Shift+P'`, Shift and one letter. The key runs the action on the page where the action shows, as a click does. It does not run while the user types, while a dialog or a menu is open, on a phone, or when the user turns off Preferences › Single-key shortcuts. The key shows in the button's tooltip, in the action's palette row, and in Help › Keyboard shortcuts under "This page". The checker refuses a bare letter (CRM keeps letters for its own keys), Shift+X (range select), a key with ⌘ or Ctrl, and two actions of one script with the same key.
+
+```js
+export default {
+  header: {
+    quote: { label: 'Make quote', run: 'my_app.api.make_quote', shortcut: 'Shift+Q' },
+  },
+}
+```
+
+G then a letter opens a sidebar row. A built-in page has its letter (L for Leads). A DocType row takes `"goTo": "P"` from its doctype's `views.json`, so an app or a site that adds the row gets that letter. A row with no letter, or whose letter an earlier row has, takes the first free letter of its label.
+
 ### Commands from other apps
 
 Each installed app's `apps/<app>/<app>/crm_pages/commands.js` declares its commands, `page.<app>.<name>(args)` in a page script: `args` (the signature), one `doc` line, `views` (every view when left out) and `run(page, args)`. A command with a `palette` key is also a palette row on every page, on a computer and a phone:
@@ -229,7 +243,7 @@ export default {
 }
 ```
 
-From the palette or its shortcut, `run` gets `null` for `page` and `palette.args`. `views` does not limit a palette row. A shortcut needs `mod` and `shift` or `alt`, and none CRM or an earlier app uses; Help › Keyboard shortcuts lists it under its group. The palette shows the title and the group as text. One app adds at most 10 rows. A `palette` that breaks a rule leaves its command out of the palette and logs why to the console; a commands.js that fails to load leaves its app out. The rows load once per session, after CRM starts; a run joins Recent.
+From the palette or its shortcut, `run` gets `null` for `page` and `palette.args`. `views` does not limit a palette row. A shortcut is Shift and one letter (`{ key: 'p', shift: true }`), or Mod, Shift and one letter, and no key CRM or an earlier app uses. CRM keeps a bare letter for its own keys, and refuses Alt. Shift and a letter runs only when the user is not typing and no dialog or menu is open; Mod, Shift and a letter also runs while typing. Help › Keyboard shortcuts lists it under its group. The palette shows the title and the group as text. One app adds at most 10 rows. A `palette` that breaks a rule leaves its command out of the palette and logs why to the console; a commands.js that fails to load leaves its app out. The rows load once per session, after CRM starts; a run joins Recent.
 
 ## List page
 

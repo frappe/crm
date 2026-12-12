@@ -160,7 +160,8 @@ const primaryButtons = (context) =>
 const otherButtons = (context) =>
   context.headerButtons.filter((action) => !action.primary)
 
-// a script's buttons; one that is off shows greyed, its tooltip the reason
+// a script's buttons; one that is off shows greyed, its tooltip the reason;
+// one with its own key shows it where the page's keys work (`context.keys`)
 export function headerButtonCommands(context, buttons) {
   return flattenCommandActions(buttons)
     .filter(
@@ -173,6 +174,7 @@ export function headerButtonCommands(context, buttons) {
       icon: action.icon || 'zap',
       disabled: Boolean(action.disabled),
       subtitle: action.disabled ? action.tooltip || undefined : undefined,
+      shortcut: context.keys ? action.shortcut : undefined,
       perform: () => action.onClick(() => {}),
     }))
 }

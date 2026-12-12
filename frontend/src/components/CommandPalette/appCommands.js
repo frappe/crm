@@ -1,12 +1,12 @@
 import { SHORTCUT_LIST } from './shortcutsList'
-import { isSameShortcut } from '@/utils/shortcuts'
+import { getShortcutProblem as getKeyProblem } from '@/utils/shortcuts'
 
 // what one app may add to the palette; the rest of its commands are left out
 export const MAX_APP_COMMANDS = 10
 const MAX_TITLE = 80
 const MAX_TEXT = 200
 const ICON_NAME = /^[a-z0-9-]+$/
-const SHORTCUT_KEYS = new Set(['key', 'mod', 'shift', 'alt'])
+const SHORTCUT_KEYS = new Set(['key', 'mod', 'shift'])
 
 /**
  * The palette rows of the installed apps' commands (`{ <app>: { <name>:
@@ -74,16 +74,14 @@ export function getPaletteProblem(command, taken = []) {
   return null
 }
 
+// the same rule as a page script's key, with Mod + Shift too: never a bare letter
 function getShortcutProblem(shortcut, taken) {
   if (!isPlainObject(shortcut) || typeof shortcut.key !== 'string')
-    return 'palette.shortcut must be { key, mod, shift, alt }'
+    return 'palette.shortcut must be { key, mod, shift }'
   if (Object.keys(shortcut).some((key) => !SHORTCUT_KEYS.has(key)))
-    return 'palette.shortcut takes only key, mod, shift and alt'
-  if (!shortcut.mod || !(shortcut.shift || shortcut.alt))
-    return 'palette.shortcut needs mod and shift or alt, so it never takes a key the user types or edits with'
-  if (taken.some((other) => isSameShortcut(shortcut, other)))
-    return 'palette.shortcut is already in use'
-  return null
+    return 'palette.shortcut takes only key, mod and shift'
+  const problem = getKeyProblem(shortcut, { allowMod: true, taken })
+  return problem && `palette.shortcut ${problem}`
 }
 
 function isText(value, max) {

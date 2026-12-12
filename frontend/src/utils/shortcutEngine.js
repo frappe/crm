@@ -1,4 +1,5 @@
 import { isPhone } from '@/composables/phone'
+import { singleKeysOn } from '@/composables/singleKeys'
 import { isDialogOpen } from '@/utils/dialogs'
 import { isAltGraph, matchesShortcut } from '@/utils/shortcuts'
 
@@ -46,7 +47,9 @@ let isListening = false
  * than its own `within`), or with ⌘, Ctrl or Alt held. A list's or a
  * record's ⌘ combo (its shortcut's `scope`) keeps out of overlays too, unless
  * it works while typing (⌘S). A phone keeps only the ⌘ / Ctrl combos: a
- * narrow window or a tablet with a keyboard still has ⌘K and ⌘S.
+ * narrow window or a tablet with a keyboard still has ⌘K and ⌘S. With
+ * single-key shortcuts off (Preferences), a letter, digit or symbol runs
+ * nothing, so no sequence starts either.
  */
 export function addShortcut(binding) {
   bindings.push(binding)
@@ -81,6 +84,11 @@ export function isBareKey(event) {
   return !isTypingTarget(event.target)
 }
 
+/** A letter, digit or symbol with no ⌘ or Ctrl (Shift and AltGr allowed): Preferences turns these off. */
+export function isSingleKey(event) {
+  return !isModCombo(event) && event.key?.length === 1
+}
+
 /** Whether `event` holds ⌘ or Ctrl, AltGr's Ctrl aside. */
 export function isModCombo(event) {
   return Boolean(event.metaKey || (event.ctrlKey && !isAltGraph(event)))
@@ -104,6 +112,7 @@ export function isOverlayOpen(own = null) {
 export function handleKeydown(event) {
   if (event.defaultPrevented || event.isComposing) return
   if (isPhone.value && !isModCombo(event)) return
+  if (!singleKeysOn.value && isSingleKey(event)) return
   if (pending && finishSequence(event)) return
   const binding = findBinding(event)
   if (!binding) return

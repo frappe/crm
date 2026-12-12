@@ -27,7 +27,7 @@ import {
   setCommandPaletteProvider,
 } from '@/composables/useCommandPalette'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
-import { SHORTCUTS } from '@/utils/shortcuts'
+import { SCOPE_GROUPS, SHORTCUTS } from '@/utils/shortcuts'
 import { createFromList } from '@/utils/createRecord'
 import { getSidebarSections } from '@/utils/navigation'
 import {
@@ -421,8 +421,20 @@ function helpCommands(context, tracked) {
 function getShortcutsCommand(context) {
   return shortcutsCommand({
     phone: isPhone.value,
-    extra: context.appCommands.value,
+    extra: [...getPageKeyRows(), ...context.appCommands.value],
   })
+}
+
+// the open page's script actions that name their own key, under "This page"
+function getPageKeyRows() {
+  return getCommandPaletteContext()
+    .filter((row) => row.shortcut?.scope === 'page')
+    .map((row) => ({
+      title: row.title,
+      icon: row.icon,
+      shortcut: row.shortcut,
+      group: SCOPE_GROUPS.page,
+    }))
 }
 
 // "?" opens the palette on the shortcuts list, unless the user is typing or a dialog is open

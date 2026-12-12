@@ -8,7 +8,8 @@ import { getDoctypeFolder, getLayerApps } from './layers'
 // its record.js adds to the record page, each with `when` it shows, which a
 // page script may hide, relabel, re-icon and order as it does a built-in tab;
 // `"panelSections"` names the side panel sections it adds, each with `when`
-// it shows, for get_script_context.
+// it shows, for get_script_context; `"goTo"` is the letter G then that letter
+// opens its list with, from a sidebar row for the doctype (one letter A to Z).
 // The page script checker bundles CRM's files too (pageScripts/checker).
 // Other apps' files layer on, in record.js's order (mergeViews).
 const files = import.meta.glob('../../../crm/crm_pages/doctypes/*/views.json', {
@@ -83,7 +84,8 @@ export function getDefaultViewType(doctype) {
 
 /**
  * What a views.json gets wrong, as checker problems: a view type CRM does not
- * know, or a `default_view` that is not in its `views`.
+ * know, a `default_view` that is not in its `views`, or a `goTo` that is not
+ * one letter.
  */
 export function getViewsProblems(views = {}) {
   const problems = []
@@ -103,6 +105,9 @@ export function getViewsProblems(views = {}) {
       'default_view',
       `"${defaultView}" is not in views: ${listed.join(', ')}`,
     )
+  }
+  if (views.goTo !== undefined && !/^[a-z]$/i.test(views.goTo)) {
+    report('goTo', '"goTo" must be one letter, A to Z, such as "P"')
   }
   return problems
 }
