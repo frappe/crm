@@ -100,6 +100,28 @@ vi.mock('@/components/CommentBox.vue', async () => {
   }
 })
 
+// frappe-ui's Tooltip is not mocked; this names each tooltip and its key
+vi.mock('@/components/ShortcutTooltip.vue', async () => {
+  const { defineComponent, h } = await import('vue')
+  return {
+    default: defineComponent({
+      props: { label: String, combo: String, disabled: Boolean },
+      setup:
+        (props, { slots }) =>
+        () =>
+          h(
+            'span',
+            {
+              'data-tooltip': props.disabled
+                ? undefined
+                : `${props.label} ${props.combo}`,
+            },
+            slots.default?.(),
+          ),
+    }),
+  }
+})
+
 const { default: RecordComposer } = await import(
   '@/components/GenericRecord/RecordComposer.vue'
 )
@@ -197,6 +219,17 @@ describe('RecordComposer', () => {
     expect(root.querySelector('[data-email-dock]')).toBeNull()
     expect(pill().textContent).toContain('Add a comment...')
     expect(buttons().map((b) => b.textContent.trim())).not.toContain('Comment')
+  })
+
+  it('names the E and M keys in the pill tooltips', async () => {
+    const tooltips = () =>
+      [...root.querySelectorAll('[data-tooltip]')].map((t) => t.dataset.tooltip)
+    await mountComposer()
+    expect(tooltips()).toEqual(['Reply E', 'Comment M'])
+    app.unmount()
+    root.remove()
+    await mountComposer({ canEmail: false })
+    expect(tooltips()).toEqual(['Add a comment M'])
   })
 
   it('opens the record email writer from the pill and with a recipient', async () => {
