@@ -4,24 +4,31 @@
     class="flex items-center gap-1 rounded-6 bg-surface-elevation-2 py-1.5 pl-2 pr-1.5 shadow-md"
     data-composer-pill
   >
-    <!-- h-7, a button's height, so a pill with no buttons is as tall as one with them -->
-    <button
-      type="button"
-      class="flex h-7 min-w-0 flex-1 items-center gap-2 text-left text-base text-ink-gray-5"
-      @click="emit('open', draft || primary)"
+    <!-- h-7, a button's height, so a pill with no buttons is as tall as one with them;
+         the tooltip names the record key that opens the same writer -->
+    <ShortcutTooltip
+      :label="canEmail ? __('Reply') : __('Add a comment')"
+      :combo="getShortcutCombo(canEmail ? SHORTCUTS.email : SHORTCUTS.comment)"
+      :disabled="Boolean(draft)"
     >
-      <Avatar
-        :label="user.full_name || user.name"
-        :image="user.user_image"
-        size="sm"
-      />
-      <span v-if="draft" class="truncate text-ink-gray-7">
-        {{ draftPreview }}
-      </span>
-      <span v-else class="truncate">
-        {{ canEmail ? __('Reply to {0}', [title]) : __('Add a comment...') }}
-      </span>
-    </button>
+      <button
+        type="button"
+        class="flex h-7 min-w-0 flex-1 items-center gap-2 text-left text-base text-ink-gray-5"
+        @click="emit('open', draft || primary)"
+      >
+        <Avatar
+          :label="user.full_name || user.name"
+          :image="user.user_image"
+          size="sm"
+        />
+        <span v-if="draft" class="truncate text-ink-gray-7">
+          {{ draftPreview }}
+        </span>
+        <span v-else class="truncate">
+          {{ canEmail ? __('Reply to {0}', [title]) : __('Add a comment...') }}
+        </span>
+      </button>
+    </ShortcutTooltip>
     <Button
       v-if="draft"
       icon="lucide-maximize-2"
@@ -33,19 +40,26 @@
       @click="emit('open', draft)"
     />
     <!-- named and filled, so Comment reads as the second way to write -->
-    <Button
+    <ShortcutTooltip
       v-if="canEmail"
-      iconLeft="lucide-message-square"
-      size="sm"
-      class="shrink-0"
       :label="__('Comment')"
-      @click="emit('open', 'comment')"
-    />
+      :combo="getShortcutCombo(SHORTCUTS.comment)"
+    >
+      <Button
+        iconLeft="lucide-message-square"
+        size="sm"
+        class="shrink-0"
+        :label="__('Comment')"
+        @click="emit('open', 'comment')"
+      />
+    </ShortcutTooltip>
   </div>
 </template>
 
 <script setup>
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { usersStore } from '@/stores/users'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { Avatar } from 'frappe-ui'
 import { computed } from 'vue'
 
