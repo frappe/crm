@@ -22,9 +22,7 @@ export const usersStore = defineStore('crm-users', () => {
       crmUsers = normalizeUsers(crmUsers)
       for (let user of allUsers) {
         usersByName[user.name] = user
-        if (user.name === 'Administrator') {
-          usersByName[user.email] = user
-        }
+        indexByEmail(user)
       }
       return { allUsers, crmUsers }
     },
@@ -58,6 +56,7 @@ export const usersStore = defineStore('crm-users', () => {
         } else {
           usersByName[user.name] = user
         }
+        indexByEmail(usersByName[user.name])
       }
       return { allUsers }
     },
@@ -76,8 +75,7 @@ export const usersStore = defineStore('crm-users', () => {
   }
 
   // Coalesced on-demand resolver. Used when getUser(email) is called for
-  // an email that the fast fetch did not cover and the background full
-  // fetch has not yet landed.
+  // a user that neither the fast fetch nor the background full fetch has.
   const pendingResolves = new Set()
   let flushScheduled = false
 
@@ -102,9 +100,18 @@ export const usersStore = defineStore('crm-users', () => {
       const records = await r.fetch()
       for (const u of normalizeUsers(records || [])) {
         usersByName[u.name] = { ...usersByName[u.name], ...u }
+        indexByEmail(usersByName[u.name])
       }
     } catch (e) {
       // best-effort — the synthesized stub remains on failure
+    }
+  }
+
+  // A user ID is not always the email, but many places only have the email
+  // (participants, mail senders), so a user is found by either.
+  function indexByEmail(user) {
+    if (user.email && user.email !== user.name) {
+      usersByName[user.email] = user
     }
   }
 
@@ -113,20 +120,21 @@ export const usersStore = defineStore('crm-users', () => {
       email = session.user
     }
     if (!usersByName[email]) {
+      // a user ID is not an email, and shouldn't show as a name: leave both empty
+      // until the user loads
+      const name = email.includes('@') ? email.split('@')[0] : ''
       usersByName[email] = {
         name: email,
-        email: email,
-        full_name: email.split('@')[0],
-        first_name: email.split('@')[0],
+        email: email.includes('@') ? email : '',
+        full_name: name,
+        first_name: name,
         last_name: '',
         user_image: null,
         role: null,
       }
-      // Try to upgrade the stub via a batched fetch unless the full list
-      // has already arrived.
-      if (!usersFull.data) {
-        queueResolve(email)
-      }
+      // the full list may not have it either (a disabled or non-CRM user, or one
+      // made after the page loaded), so always ask
+      queueResolve(email)
     }
     return usersByName[email]
   }
