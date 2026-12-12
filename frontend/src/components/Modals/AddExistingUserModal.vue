@@ -27,10 +27,7 @@
           :placeholder="__('john@doe.com')"
           :validate="validateEmail"
           :fetchUsers="true"
-          :existingEmails="[
-            ...users.data.crmUsers.map((user) => user.name),
-            'admin@example.com',
-          ]"
+          :existingEmails="excludedEmails"
           :error-message="
             (value) => __('{0} is an invalid email address', [value])
           "
@@ -67,9 +64,20 @@ import SheetDialog from '@/components/SheetDialog.vue'
 import { validateEmail } from '@/utils'
 import { usersStore } from '@/stores/users'
 import { createResource, toast } from 'frappe-ui'
+import { storeToRefs } from 'pinia'
 import { ref, computed } from 'vue'
 
-const { users, isAdmin } = usersStore()
+const store = usersStore()
+const { users, isAdmin, isCrmUser } = store
+const { allUsers } = storeToRefs(store)
+
+// Hide users already in the CRM (Administrator always is) and Guest, which can't
+// hold roles. Matched by name, as Frappe does, since their emails differ.
+const excludedEmails = computed(() =>
+  (allUsers.value || [])
+    .filter((user) => isCrmUser(user.name) || user.name === 'Guest')
+    .map((user) => user.email || user.name),
+)
 
 const show = defineModel({ type: Boolean })
 
