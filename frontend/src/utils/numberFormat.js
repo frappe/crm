@@ -131,22 +131,17 @@ export function formatNumber(v, format, decimals) {
 
   if (groupPosition) {
     let integer = part[0]
-    let str = ''
-    for (let i = integer.length; i >= 0; i--) {
-      let l = replaceAll(str, info.groupSep, '').length
-      if (format == '#,##,###.##' && str.indexOf(',') != -1) {
-        // INR
-        groupPosition = 2
-        l += 1
-      }
-
-      str += integer.charAt(i)
-
-      if (l && !((l + 1) % groupPosition) && i != 0) {
-        str += info.groupSep
-      }
+    let groups = []
+    let position = groupPosition
+    let end = integer.length
+    while (end > 0) {
+      let start = Math.max(0, end - position)
+      groups.unshift(integer.slice(start, end))
+      end = start
+      // INR groups the rightmost three digits, then two at a time
+      if (format == '#,##,###.##') position = 2
     }
-    part[0] = str.split('').reverse().join('')
+    part[0] = groups.join(info.groupSep)
   }
   if (part[0] + '' == '') {
     part[0] = '0'
