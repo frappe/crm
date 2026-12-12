@@ -11,7 +11,8 @@ import {
   shortcutRows,
   shortcutsCommand,
 } from '@/components/CommandPalette/shortcutsList'
-import { getListKeyAction } from '@/utils/genericListKeys'
+import { singleKeysOn } from '@/composables/singleKeys'
+import { keyboardRowSupported } from '@/utils/genericListKeys'
 
 const { default: CommandPaletteRow } = await import(
   '@/components/CommandPalette/CommandPaletteRow.vue'
@@ -111,31 +112,26 @@ describe('a row with a shortcut', () => {
   })
 })
 
-describe('the handlers read the declarations', () => {
-  it("is the list's selection keys", () => {
-    const state = { hasCursor: true, hasSelection: true, overlayOpen: false }
-    expect(getListKeyAction(keydown(SHORTCUTS.selectRow), state)).toBe('toggle')
-    expect(getListKeyAction(keydown(SHORTCUTS.selectRange), state)).toBe(
-      'extend',
-    )
-    expect(getListKeyAction(keydown(SHORTCUTS.bulkMenu), state)).toBe('menu')
-  })
-})
-
 describe('the shortcuts list', () => {
+  beforeEach(() => (keyboardRowSupported.value = true))
+  afterEach(() => {
+    keyboardRowSupported.value = false
+    singleKeysOn.value = true
+  })
+
   it('lists every shortcut with its keys, in a group per area', () => {
     const rows = shortcutRows([], false)
     expect(rows).toHaveLength(SHORTCUT_LIST.length)
     expect(rows[0]).toMatchObject({
       title: 'Open search',
-      group: 'General',
+      group: 'Anywhere',
       keys: ['Ctrl', 'K'],
     })
     expect([...new Set(rows.map((row) => row.group))]).toEqual([
-      'General',
-      'Search',
-      'Records',
+      'Anywhere',
       'Lists',
+      'Records',
+      'Search',
       'Writing',
       'Calendar',
       'Settings',
@@ -180,5 +176,31 @@ describe('the shortcuts list', () => {
     })
     expect(command.children()).toHaveLength(SHORTCUT_LIST.length)
     expect(shortcutsCommand({ phone: true })).toBeNull()
+  })
+
+  const KEYBOARD_ROW_TITLES = ['Move down / up', 'Open', 'Open in a new tab']
+  const titlesIn = (rows) =>
+    rows.filter((row) => row.group === 'Lists').map((row) => row.title)
+
+  it('lists the keyboard row keys with the arrows noted', () => {
+    const rows = shortcutRows([], true)
+    expect(titlesIn(rows)).toEqual(expect.arrayContaining(KEYBOARD_ROW_TITLES))
+    expect(rows.find((row) => row.title === 'Move down / up')).toMatchObject({
+      keys: ['J', 'K'],
+      keysNote: 'or ↓ ↑',
+    })
+    expect(rows.find((row) => row.title === 'Open in a new tab').keys).toEqual([
+      '⌘',
+      '↵',
+    ])
+  })
+
+  it('leaves the keyboard row keys out on a frappe without it, or with single keys off', () => {
+    keyboardRowSupported.value = false
+    expect(titlesIn(shortcutRows([], false))).not.toContain('Open')
+    keyboardRowSupported.value = true
+    singleKeysOn.value = false
+    const titles = titlesIn(shortcutRows([], false))
+    KEYBOARD_ROW_TITLES.forEach((title) => expect(titles).not.toContain(title))
   })
 })

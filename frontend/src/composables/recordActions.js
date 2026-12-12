@@ -10,6 +10,7 @@ import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { announceRecordDialogWrite, openFullPage } from '@/utils/recordDialog'
 import { getRecordDialogActions } from '@/utils/recordDialogActions'
 import { withoutPlacedItems } from '@/utils/recordBody'
+import { SHORTCUTS } from '@/utils/shortcuts'
 import { toast } from 'frappe-ui'
 import { computed, nextTick, toValue } from 'vue'
 import { useRouter } from 'vue-router'
@@ -146,6 +147,7 @@ export function useRecordActions({
               label: __('Delete'),
               icon: 'lucide-trash-2',
               theme: 'red',
+              shortcut: SHORTCUTS.deleteRecord,
               onClick: confirmDelete,
             },
         ],

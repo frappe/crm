@@ -975,6 +975,45 @@ class TestListPage(IntegrationTestCase):
 			[("unknown_option", "create.dialogSize")],
 		)
 
+	def test_an_action_names_its_own_key(self):
+		script = """export default {
+  header: { quote: { label: 'Quote', run: 'frappe.client.get_count', shortcut: 'Shift+Q' } },
+  quickActions: { ping: { label: 'Ping', run: (page) => {}, shortcut: 'Shift+P' } },
+}"""
+		self.assertEqual(check(script, "CRM Deal").problems, [])
+		listed = (
+			"export default { header: { quote: { label: 'Quote', run: (page) => {}, shortcut: 'Shift+Q' } } }"
+		)
+		self.assertEqual(check(listed, "CRM Deal", "List").problems, [])
+
+	def test_a_key_crm_keeps_is_refused(self):
+		script = """export default {
+  header: {
+    one: { label: 'One', run: (page) => {}, shortcut: 'P' },
+    two: { label: 'Two', run: (page) => {}, shortcut: 'Shift+X' },
+    three: { label: 'Three', run: (page) => {}, shortcut: 'Mod+K' },
+  },
+}"""
+		result = check(script, "CRM Deal")
+		self.assertEqual(
+			codes(result),
+			[
+				("bad_shortcut", "header.one.shortcut"),
+				("bad_shortcut", "header.two.shortcut"),
+				("bad_shortcut", "header.three.shortcut"),
+			],
+		)
+		self.assertTrue(result.has_errors)
+		self.assertIn("bare letter", result.problems[0]["message"])
+		self.assertIn("a key CRM already uses", result.problems[1]["message"])
+
+	def test_two_actions_with_one_key_are_refused(self):
+		script = """export default {
+  header: { quote: { label: 'Quote', run: (page) => {}, shortcut: 'Shift+Q' } },
+  quickActions: { other: { label: 'Other', run: (page) => {}, shortcut: 'Shift+Q' } },
+}"""
+		self.assertEqual(codes(check(script, "CRM Deal")), [("same_shortcut", "quickActions.other.shortcut")])
+
 	def test_a_site_script_adds_an_action_with_a_form(self):
 		script = """export default {
   header: { make_quote: {

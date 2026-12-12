@@ -8,6 +8,8 @@ vi.mock('vue-router', () => ({
   onBeforeRouteLeave: (guard) => (guards.leave = guard),
   onBeforeRouteUpdate: (guard) => (guards.update = guard),
 }))
+// the shortcut engine reads it; the real one needs the router
+vi.mock('@/composables/phone', () => ({ isPhone: { value: false } }))
 vi.mock('@/utils/dialogs', () => ({
   isDialogOpen: () => dialogs.open,
   createDialog: (options) => dialogs.created.push(options),

@@ -145,6 +145,7 @@ function sidebarCommand(link, section, href, doctype) {
     keywords: `go open ${link.label}`,
     href,
     to: link.to,
+    ...(link.goTo && { goTo: link.goTo }),
   }
 }
 

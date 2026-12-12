@@ -3,6 +3,8 @@ import { inject, nextTick, provide, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 const LIST_VIEW = Symbol('listView')
+// how many frames the return mark waits for its row to be drawn
+const MARK_FRAMES = 10
 
 /** A list page names its view, so the records it opens lead back to it. */
 export function provideListView(viewType, view) {
@@ -45,9 +47,10 @@ export function getReturnedRecord(
 
 /**
  * Marks the row, card or kanban card of the record the user came back from
- * with a tint that fades (.return-mark), once `isReady` says the rows are drawn.
+ * with a tint that fades (.return-mark), once `isReady` says the rows are drawn;
+ * `onReturn(name)` runs first, as the list mounts.
  */
-export function useReturnMark(doctype, isReady) {
+export function useReturnMark(doctype, isReady, onReturn = () => {}) {
   const name = getReturnedRecord(useRouter(), doctype)
   if (!name) return
   let isDone = false
@@ -56,10 +59,14 @@ export function useReturnMark(doctype, isReady) {
     async (ready) => {
       if (!ready || isDone) return
       isDone = true
-      // after the rows are drawn and the list has put its scroll back
       await nextTick()
-      await new Promise(requestAnimationFrame)
-      markRow(name)
+      onReturn(name)
+      // after the rows are drawn and the list has put its scroll back: virtual
+      // rows below the first few mount a frame or two later
+      for (let frame = 0; frame < MARK_FRAMES; frame++) {
+        await new Promise(requestAnimationFrame)
+        if (markRow(name)) return
+      }
     },
     { immediate: true },
   )
@@ -68,7 +75,7 @@ export function useReturnMark(doctype, isReady) {
 function markRow(name) {
   const cell = document.querySelector(`[data-row-name="${CSS.escape(name)}"]`)
   const row = cell?.closest("[data-slot='list-row']") || cell
-  if (!row) return
+  if (!row) return false
   scrollIntoList(row)
   row.classList.add('return-mark')
   row.addEventListener(
@@ -76,6 +83,7 @@ function markRow(name) {
     () => row.classList.remove('return-mark'),
     { once: true },
   )
+  return true
 }
 
 /**

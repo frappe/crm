@@ -26,7 +26,7 @@ JSON_BODY = ("keys", "properties", "handlers", "page")
 # the sections' sticky add 59 more on Deal (3,822 on a bench site); the installed apps' commands
 # (page.<app>.*, at most MAX_COMMANDS) add 111 with CRM and Telephony; an action's form, its hooks
 # and what a site sets on CRM's actions add 249 more on Deal; with dialogSize (Deal 4,331, Lead 4,286
-# with its Convert form)
+# with its Convert form); an action's shortcut adds 22 (Deal 4,353)
 JSON_LIMIT = 4400
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
@@ -57,8 +57,9 @@ APP_SECTIONS_SCRIPT = """export default {
 # measured on the test site: Deal List 5,132, Lead Kanban 3,287; the API Server Script rule adds 114;
 # with CRM's and Telephony's commands and their rule, the action form, its hooks on header and row
 # actions, what New does and the browser-only rule; dialogSize and New's form on Deal and Lead
-# (Deal List 7,203, Lead List 7,106)
-LIST_LIMIT = 7250
+# (Deal List 7,203, Lead List 7,106); an action's shortcut adds 68 (Deal List 7,271 on the CI site,
+# 7,236 on a bench site)
+LIST_LIMIT = 7300
 
 
 def setUpModule():

@@ -1,5 +1,5 @@
 // Another app's palette commands: a `palette` key on a command in its crm_pages/commands.js
-import { getShortcutKeys } from '@/utils/shortcuts'
+import { getShortcutKeys, matchesShortcut } from '@/utils/shortcuts'
 
 const startCall = vi.fn()
 
@@ -47,8 +47,9 @@ vi.mock('virtual:app-pages', () => ({
 window.page_apps = { apps: ['crm', 'telephony', 'whatsapp'], owners: {} }
 
 const { loadCommands } = await import('@/pageFiles/apps')
-const { MAX_APP_COMMANDS, findShortcutRow, getAppPaletteCommands } =
-  await import('@/components/CommandPalette/appCommands')
+const { MAX_APP_COMMANDS, getAppPaletteCommands } = await import(
+  '@/components/CommandPalette/appCommands'
+)
 
 describe("another app's palette commands", () => {
   it('come from its commands.js, with their group, icon and keys', async () => {
@@ -78,9 +79,12 @@ describe("another app's palette commands", () => {
       defaultPrevented: false,
       ...overrides,
     })
-    expect(findShortcutRow(event(), rows)?.id).toBe('app-telephony-openDialer')
-    expect(findShortcutRow(event({ shiftKey: false }), rows)).toBeNull()
-    expect(findShortcutRow(event({ defaultPrevented: true }), rows)).toBeNull()
+    const [row] = rows
+    expect(row.id).toBe('app-telephony-openDialer')
+    expect(matchesShortcut(event(), row.shortcut)).toBe(true)
+    expect(matchesShortcut(event({ shiftKey: false }), row.shortcut)).toBe(
+      false,
+    )
   })
 
   it('default to the Commands group and a plain icon', () => {

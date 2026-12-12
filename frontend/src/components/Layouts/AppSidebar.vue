@@ -191,6 +191,8 @@ import SidebarNoticeStack from '@/components/Layouts/SidebarNoticeStack.vue'
 import { useCanSendTrialFeedback } from '@/composables/trialCard'
 import { showTrialFeedbackModal } from '@/composables/modals'
 import SidebarEdge from '@/components/Layouts/SidebarEdge.vue'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS } from '@/utils/shortcuts'
 import { useScroll, useStorage } from '@vueuse/core'
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -205,6 +207,12 @@ const views = viewsStore()
 const { toggle: toggleNotificationPanel } = notificationsStore()
 
 const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
+if (!props.mobile) {
+  useShortcut({
+    shortcut: SHORTCUTS.toggleSidebar,
+    action: () => (isSidebarCollapsed.value = !isSidebarCollapsed.value),
+  })
+}
 
 // The mobile drawer pins the sidebar open, so it is never visually collapsed
 // even when the stored rail state says otherwise.

@@ -31,6 +31,33 @@
             :name="brand.name || 'CRM'"
           />
         </div>
+        <!-- a phone has no keyboard; the switch applies at once and stays in
+             this browser, as the theme does -->
+        <template v-if="!isPhone">
+          <div class="flex items-center h-7 mb-6">
+            <div class="text-base-semibold text-ink-gray-9">
+              {{ __('Keyboard') }}
+            </div>
+          </div>
+          <div class="flex items-center justify-between mb-8">
+            <Tooltip
+              :text="
+                __(
+                  'Letters, digits and symbols run actions on the page. {0} keys and Esc work either way.',
+                  [getModKey()],
+                )
+              "
+            >
+              <span class="text-base-medium text-ink-gray-8">
+                {{ __('Single-key shortcuts') }}
+              </span>
+            </Tooltip>
+            <Switch
+              v-model="singleKeysOn"
+              :aria-label="__('Single-key shortcuts')"
+            />
+          </div>
+        </template>
         <div class="flex items-center justify-between">
           <div class="flex gap-2 items-center h-7">
             <div class="text-base-semibold text-ink-gray-9">
@@ -99,11 +126,14 @@ import Link from '@/components/Controls/Link.vue'
 import { useSettingsSaveBar } from '@/components/Settings/settingsPhone'
 import { isPhone } from '@/composables/phone'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
-import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
+import { SHORTCUTS, getModKey, matchesShortcut } from '@/utils/shortcuts'
 import { getSettings } from '@/stores/settings'
+import { singleKeysOn } from '@/composables/singleKeys'
 import {
   Combobox,
   Badge,
+  Switch,
+  Tooltip,
   toast,
   createResource,
   createDocumentResource,

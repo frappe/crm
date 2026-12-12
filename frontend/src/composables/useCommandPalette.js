@@ -26,6 +26,8 @@ export const commandPaletteCorrection = ref(null)
 // true until the first answer for no text (Recent, Upcoming) has landed
 export const commandPaletteWarming = ref(false)
 let previousFocus = null
+// the scope and level a key opened the palette on (`/`, G): Esc closes from there
+let openedOn = { depth: 0, scope: null }
 
 export const commandPaletteDepth = computed(() => stack.value.length)
 export const commandPaletteBreadcrumbs = computed(() =>
@@ -86,10 +88,21 @@ export function useCommandPaletteContext(provider) {
 }
 
 /** Opens the palette over the current route, with no text or scope; resolves once "#search" is in the URL. */
-export async function openCommandPalette() {
+export function openCommandPalette() {
+  return openCommandPaletteOn()
+}
+
+/**
+ * Opens the palette already narrowed to `scope`, or on the level `command`
+ * opens (as openChildren), so its first frame is that one.
+ */
+export async function openCommandPaletteOn({ scope = null, command } = {}) {
+  const commands = command ? checkedFirst(await command.children()) : null
   stack.value = []
   commandPaletteQuery.value = ''
-  commandPaletteScope.value = null
+  commandPaletteScope.value = scope
+  if (command) openCommandPaletteLevel(command, commands)
+  openedOn = { depth: stack.value.length, scope }
   if (commandPaletteOpen.value) return
   previousFocus = document.activeElement
   await searchLayer.open()
@@ -108,6 +121,14 @@ export function setCommandPaletteScope(doctype) {
   stack.value = []
   commandPaletteScope.value = doctype
   commandPaletteQuery.value = ''
+}
+
+/** Whether the palette shows the scope and level it opened on, so Esc closes it. */
+export function isCommandPaletteAtStart() {
+  return (
+    stack.value.length <= openedOn.depth &&
+    commandPaletteScope.value === openedOn.scope
+  )
 }
 
 /** Leaves the scope; the typed text stays. Returns false when there was none. */
@@ -165,15 +186,24 @@ export async function openChildren(command, open = openCommandPaletteLevel) {
 /**
  * Shows `commands` as a level titled after `command`, its text empty. A
  * `live()` command's rows are read from it as long as the level is open.
+ * `jump(commands, text)` names a row that runs at once for the first text
+ * typed (Go to's letters).
  */
 export function openCommandPaletteLevel(command, commands) {
-  const { title, placeholder, match, live } = command
+  const { title, placeholder, match, live, jump } = command
   const parentQuery = commandPaletteQuery.value
   stack.value = [
     ...stack.value,
-    { title, placeholder, commands, match, live, parentQuery },
+    { title, placeholder, commands, match, live, jump, parentQuery },
   ]
   commandPaletteQuery.value = ''
+}
+
+/** The row the open level runs at once for `text` typed into its empty field, or null. */
+export function getCommandPaletteJump(text) {
+  const level = stack.value.at(-1)
+  if (!level?.jump || commandPaletteQuery.value) return null
+  return level.jump(level.commands, text)
 }
 
 function showCommandError(error) {

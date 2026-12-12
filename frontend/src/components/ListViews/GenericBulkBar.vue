@@ -40,7 +40,8 @@
                 <span
                   class="flex items-center gap-2 [&_[data-slot=key]]:text-ink-gray-4"
                 >
-                  {{ __('More actions') }} <KeyboardShortcut combo="Period" />
+                  {{ __('More actions') }}
+                  <KeyboardShortcut v-if="singleKeysOn" combo="Period" />
                 </span>
               </template>
               <Button
@@ -87,6 +88,7 @@
 </template>
 
 <script setup>
+import { singleKeysOn } from '@/composables/singleKeys'
 import {
   Button,
   Checkbox,

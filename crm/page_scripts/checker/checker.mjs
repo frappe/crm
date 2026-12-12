@@ -5624,7 +5624,7 @@ function isFunction(node) {
 		"ArrowFunctionExpression"
 	].includes(node.type);
 }
-var ACTION_KEYS = ["header", "rowActions"];
+var ACTION_KEYS$1 = ["header", "rowActions"];
 var ACTION_REPLACES = [
 	"run",
 	"args",
@@ -5725,7 +5725,7 @@ function validateItemName(context, path, kindName, name, item) {
 	const key = path.split(".")[0];
 	if (!!path.includes(".")) return;
 	if (knownNames.added?.[key]?.includes(name)) {
-		if (ACTION_KEYS.includes(key)) validatePatch(context, key, name, item);
+		if (ACTION_KEYS$1.includes(key)) validatePatch(context, key, name, item);
 		return;
 	}
 	const builtin = [...schema.getBuiltinNames(key), ...knownNames[key] || []];
@@ -5749,7 +5749,7 @@ function validateItemName(context, path, kindName, name, item) {
 function validatePatch(context, key, name, item) {
 	const patchable = context.schema.getPatchable(key);
 	if (!patchable) return;
-	const isAction = ACTION_KEYS.includes(key);
+	const isAction = ACTION_KEYS$1.includes(key);
 	for (const property of Object.keys(item)) {
 		if (patchable.includes(property)) continue;
 		if (isAction && !ACTION_REPLACES.includes(property)) continue;
@@ -6242,7 +6242,8 @@ function getAppTabs(doctype) {
 }
 /**
 * What a views.json gets wrong, as checker problems: a view type CRM does not
-* know, or a `default_view` that is not in its `views`.
+* know, a `default_view` that is not in its `views`, or a `goTo` that is not
+* one letter.
 */
 function getViewsProblems(views = {}) {
 	const problems = [];
@@ -6260,6 +6261,7 @@ function getViewsProblems(views = {}) {
 	for (const type of listed.filter((type) => !VIEW_TYPES.includes(type))) report("views", `Unknown view type "${type}": ${VIEW_TYPES.join(", ")}`);
 	const defaultView = views.default_view;
 	if (defaultView !== void 0 && !listed.includes(defaultView)) report("default_view", `"${defaultView}" is not in views: ${listed.join(", ")}`);
+	if (views.goTo !== void 0 && !/^[a-z]$/i.test(views.goTo)) report("goTo", "\"goTo\" must be one letter, A to Z, such as \"P\"");
 	return problems;
 }
 /** The field types a card's `body` may be. */
@@ -6299,6 +6301,323 @@ function checkCardKeys(value, fieldTypes = {}, report) {
 }
 function isBodyLines(lines) {
 	return Number.isInteger(lines) && lines >= BODY_LINES.min && lines <= BODY_LINES.max;
+}
+/** The shortcuts a handler and a palette row share. */
+var SHORTCUTS = {
+	openSearch: {
+		key: "k",
+		mod: true,
+		scope: "anywhere"
+	},
+	create: {
+		key: "c",
+		scope: "anywhere"
+	},
+	searchList: {
+		key: "/",
+		shift: "any",
+		scope: "anywhere"
+	},
+	goTo: {
+		key: "g",
+		sequence: true,
+		scope: "anywhere"
+	},
+	moreMenu: {
+		key: ".",
+		shift: "any",
+		scope: "anywhere"
+	},
+	toggleSidebar: {
+		key: "[",
+		shift: "any",
+		scope: "anywhere"
+	},
+	stepBack: {
+		key: "Escape",
+		scope: "anywhere"
+	},
+	save: {
+		key: "s",
+		mod: true,
+		scope: "record"
+	},
+	findInList: {
+		key: "Enter",
+		shift: true
+	},
+	newEvent: {
+		key: "e",
+		mod: true
+	},
+	duplicateEvent: {
+		key: "d",
+		mod: true
+	},
+	selectRow: {
+		key: "x",
+		scope: "list"
+	},
+	selectRange: {
+		key: "x",
+		shift: true,
+		scope: "list"
+	},
+	moveDown: {
+		key: "j",
+		also: "ArrowDown",
+		scope: "list"
+	},
+	moveUp: {
+		key: "k",
+		also: "ArrowUp",
+		scope: "list"
+	},
+	openRow: {
+		key: "Enter",
+		scope: "list"
+	},
+	openRowInNewTab: {
+		key: "Enter",
+		mod: true,
+		scope: "list"
+	},
+	showShortcuts: {
+		key: "?",
+		shift: "any",
+		scope: "anywhere"
+	},
+	filter: {
+		key: "f",
+		scope: "list"
+	},
+	switchView: {
+		key: "v",
+		scope: "list"
+	},
+	refresh: {
+		key: "r",
+		scope: "list"
+	},
+	selectAll: {
+		key: "a",
+		mod: true,
+		scope: "list"
+	},
+	assignSelection: {
+		key: "a",
+		scope: "list"
+	},
+	deleteSelection: {
+		key: "Backspace",
+		also: "Delete",
+		mod: true,
+		scope: "list"
+	},
+	openTab: {
+		key: "1…9",
+		scope: "record"
+	},
+	assign: {
+		key: "a",
+		scope: "record"
+	},
+	assignToMe: {
+		key: "i",
+		scope: "record"
+	},
+	status: {
+		key: "s",
+		scope: "record"
+	},
+	email: {
+		key: "e",
+		scope: "record"
+	},
+	comment: {
+		key: "m",
+		scope: "record"
+	},
+	note: {
+		key: "n",
+		scope: "record"
+	},
+	task: {
+		key: "t",
+		scope: "record"
+	},
+	logCall: {
+		key: "l",
+		scope: "record"
+	},
+	attach: {
+		key: "u",
+		scope: "record"
+	},
+	deleteRecord: {
+		key: "Backspace",
+		also: "Delete",
+		mod: true,
+		scope: "record"
+	},
+	backToList: {
+		key: "Escape",
+		scope: "record"
+	},
+	submitDialog: {
+		key: "Enter",
+		mod: true
+	}
+};
+var LETTER = /^[a-z]$/i;
+var MODIFIER_NAMES = {
+	shift: "shift",
+	mod: "mod",
+	cmd: "mod",
+	ctrl: "mod"
+};
+var KEY_LABELS = {
+	Enter: "↵",
+	Escape: "esc",
+	Backspace: "⌫",
+	Delete: "Del",
+	ArrowUp: "↑",
+	ArrowDown: "↓",
+	ArrowLeft: "←",
+	ArrowRight: "→"
+};
+var COMBO_KEY_NAMES = {
+	"/": "Slash",
+	".": "Period",
+	"[": "BracketLeft",
+	Escape: "Esc"
+};
+/** Whether the browser runs on a Mac, an iPhone or an iPad: ⌘ in place of Ctrl. */
+function isMacPlatform(browser = globalThis.navigator) {
+	const platform = browser?.userAgentData?.platform || browser?.platform || "";
+	return /Mac|iPhone|iPad|iPod/i.test(platform);
+}
+/** A shortcut as frappe-ui's KeyboardShortcut and CRM's ShortcutTooltip write it: `Mod+K`, `C`, `Period`. */
+function getShortcutCombo(shortcut) {
+	const modifiers = [
+		shortcut.mod === true && "Mod",
+		shortcut.alt === true && "Alt",
+		shortcut.shift === true && "Shift"
+	].filter(Boolean);
+	const key = COMBO_KEY_NAMES[shortcut.key] || keyLabel(shortcut.key);
+	return [...modifiers, key].join("+");
+}
+/** Whether `event` is `shortcut`: its key, and exactly its modifiers (⌘ or Ctrl for `mod`). */
+function matchesShortcut(event, shortcut) {
+	if (!event?.key || !shortcut?.key) return false;
+	if (shortcut.shift === "any" && isAltGraph(event)) return isTypedSymbol(event, shortcut);
+	return [shortcut.key, shortcut.also].filter(Boolean).some((key) => event.key.toLowerCase() === key.toLowerCase()) && Boolean(event.metaKey || event.ctrlKey) === Boolean(shortcut.mod) && (shortcut.shift === "any" || Boolean(event.shiftKey) === Boolean(shortcut.shift)) && Boolean(event.altKey) === Boolean(shortcut.alt);
+}
+/**
+* Whether the layout needed AltGr for the typed character: German and French
+* keyboards type `[` with it. Windows reports AltGr as Ctrl+Alt, a Mac's
+* Option types the same characters.
+*/
+function isAltGraph(event, mac = isMacPlatform()) {
+	if (event.getModifierState?.("AltGraph")) return true;
+	return mac && Boolean(event.altKey) && !event.metaKey && !event.ctrlKey;
+}
+/** Whether two shortcuts are the same keys. */
+function isSameShortcut(one, other) {
+	return matchesShortcut({
+		key: one.key,
+		metaKey: one.mod,
+		shiftKey: one.shift,
+		altKey: one.alt
+	}, other);
+}
+/**
+* A key as a page script writes it, `'Shift+P'` or `'Mod+Shift+P'` (Mod is ⌘
+* on a Mac, Ctrl elsewhere; Cmd and Ctrl also name it), as a shortcut; null
+* when the text is no key. getShortcutProblem says whether CRM takes it.
+*/
+function parseShortcut(text) {
+	if (typeof text !== "string" || !text.trim()) return null;
+	const parts = text.split("+").map((part) => part.trim());
+	const key = parts.pop();
+	if (!key) return null;
+	const shortcut = { key: key.length === 1 ? key.toLowerCase() : key };
+	for (const part of parts) {
+		const name = MODIFIER_NAMES[part.toLowerCase()];
+		if (!name || shortcut[name]) return null;
+		shortcut[name] = true;
+	}
+	return shortcut;
+}
+/**
+* Why a page script's or another app's key cannot run, or null. A script
+* takes Shift + a letter; with `allowMod` (an app's command) also Mod + Shift
+* + a letter. A bare letter is CRM's own, ⌘ / Ctrl with a letter alone is the
+* browser's or the editor's, and a key in SHORTCUTS or in `taken` is in use.
+*/
+function getShortcutProblem(shortcut, { allowMod = false, taken = [] } = {}) {
+	const form = allowMod ? "Shift+P or Mod+Shift+P" : "Shift+P";
+	if (!shortcut || !LETTER.test(shortcut.key) || shortcut.alt) return `must be Shift and one letter, such as ${form}`;
+	const name = getShortcutCombo(shortcut);
+	if (!shortcut.shift && !shortcut.mod) return `${name} is a bare letter, which CRM keeps for its own keys: use Shift+${keyLabel(shortcut.key)}`;
+	if (shortcut.mod && !allowMod) return `${name} takes ⌘ or Ctrl, which the browser and the editors keep: use Shift+${keyLabel(shortcut.key)}`;
+	if (shortcut.mod && !shortcut.shift) return `${name} needs Shift too, so it never takes a key the user types or edits with`;
+	if (Object.values(SHORTCUTS).some((other) => isSameShortcut(shortcut, other))) return `${name} is a key CRM already uses`;
+	if (taken.some((other) => isSameShortcut(shortcut, other))) return `${name} is already in use`;
+	return null;
+}
+function isTypedSymbol(event, shortcut) {
+	return event.key === shortcut.key && !event.metaKey && !shortcut.mod;
+}
+function keyLabel(key) {
+	if (KEY_LABELS[key]) return KEY_LABELS[key];
+	return key.length === 1 ? key.toUpperCase() : key;
+}
+var ACTION_KEYS = ["header", "quickActions"];
+/**
+* Report a `shortcut` that is not Shift and one letter, that CRM already
+* uses (Shift+X selects a range), and a key two actions of the script share.
+*/
+function checkShortcutKeys(value, report) {
+	const taken = [];
+	for (const [path, text] of getDeclaredKeys(value)) {
+		const shortcut = parseShortcut(text);
+		const problem = getShortcutProblem(shortcut);
+		if (problem) {
+			report({
+				path,
+				code: "bad_shortcut",
+				message: `shortcut ${problem}`
+			});
+			continue;
+		}
+		const same = taken.find(([, key]) => isSameShortcut(key, shortcut));
+		if (same) {
+			report({
+				path,
+				code: "same_shortcut",
+				message: `${text} is also the key of ${same[0].replace(/\.shortcut$/, "")}: give each action its own key`
+			});
+			continue;
+		}
+		taken.push([path, shortcut]);
+	}
+}
+function getDeclaredKeys(value) {
+	const keys = [];
+	const walk = (items, path) => {
+		if (!isObject(items)) return;
+		for (const [name, item] of Object.entries(items)) {
+			if (!isObject(item)) continue;
+			if (typeof item.shortcut === "string") keys.push([`${path}.${name}.shortcut`, item.shortcut]);
+			walk(item.items, `${path}.${name}.items`);
+		}
+	};
+	ACTION_KEYS.forEach((key) => walk(value?.[key], key));
+	return keys;
+}
+function isObject(value) {
+	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 var EXPORT_DEFAULT = /^[ \t]*export\s+default\b/m;
 var RESULT = "__pageScript__";
@@ -6483,6 +6802,7 @@ function checkScript(request) {
 	checkAppOnly(value, schema, reportAtPath);
 	checkDialogKeys(value, request, reportAtPath);
 	checkOptionMaps(value, request.selectOptions, reportAtPath);
+	checkShortcutKeys(value, reportAtPath);
 	if (request.view === "Cards") checkCardKeys(value, request.fieldTypes, reportAtPath);
 	const access = new AccessChecker({
 		schema,

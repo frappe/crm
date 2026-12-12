@@ -301,6 +301,7 @@
 				"description": { "type": "string", "function": false },
 				"disabled": { "type": "boolean" },
 				"confirm": { "type": "string" },
+				"shortcut": { "type": "string", "function": false, "note": "\"Shift+\" and a letter" },
 				"input": { "type": "array" },
 				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "values"] },
 				"form": { "type": "object", "function": false, "note": "{doctype, layout, title, submitLabel, existing}: a Fields Layout dialog for run's values" },
@@ -490,6 +491,8 @@
 		"not_fetched": "error",
 		"app_only": "error",
 		"full_page_only": "info",
-		"unknown_option": "warning"
+		"unknown_option": "warning",
+		"bad_shortcut": "error",
+		"same_shortcut": "error"
 	}
 }

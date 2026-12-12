@@ -145,6 +145,7 @@
             :key="row.name"
             :value="row.name"
             :route="rowLink(row)"
+            :data-keyboard-row="isKeyboardRow(String(row.name)) || undefined"
           >
             <ListCell class="ps-[calc(0.5rem+1px)]">
               <div
@@ -221,6 +222,7 @@ import {
   ListRow,
 } from 'frappe-ui/list'
 import { camelize, computed, getCurrentInstance, ref, toHandlerKey } from 'vue'
+import { useRouter } from 'vue-router'
 
 const { columnTracks, directionFor, nextSort } = ListKit
 // frappe#49238's header menu and drag: without them a right-click keeps the
@@ -263,6 +265,8 @@ const emit = defineEmits([
 ])
 
 const selection = defineModel('selection', { type: Array, default: () => [] })
+// the row J and K move and ↵ opens, as @framework/ui's List keeps it
+const keyboardRow = defineModel('keyboardRow', { type: String, default: null })
 // the server sorts the records, so a sort orders the rows inside each group
 const sort = defineModel('sort', { type: Array, default: () => [] })
 
@@ -282,10 +286,15 @@ const { selectAllState, isSelected, toggle, toggleSelectAll } = useRowSelection(
   ref('name'),
 )
 
+const { isKeyboardRow, moveKeyboardRow, openKeyboardRow } =
+  useGroupedKeyboardRow()
+
 defineExpose({
   get viewportElement() {
     return scroller.value?.viewportElement ?? null
   },
+  moveKeyboardRow,
+  openKeyboardRow,
 })
 
 // the row's inset and height, as @framework/ui's List sets them: the inset goes
@@ -312,6 +321,55 @@ function collapseOthers(group) {
   collapsedGroups.value = new Set(
     props.groups.map((g) => g.group).filter((key) => key !== group.group),
   )
+}
+
+// frappe/frappe#49339's useKeyboardRow over the rows of the open
+// groups, all of them drawn; an older kit has none, so no keyboard row
+function useGroupedKeyboardRow() {
+  if (!ListKit.useKeyboardRow) {
+    return {
+      isKeyboardRow: () => false,
+      moveKeyboardRow: () => {},
+      openKeyboardRow: () => {},
+    }
+  }
+  const router = useRouter()
+  const viewport = () => scroller.value?.viewportElement ?? null
+  const shownRows = computed(() =>
+    props.groups.flatMap((group) => (isCollapsed(group) ? [] : group.rows)),
+  )
+  const { isKeyboardRow, move, open } = ListKit.useKeyboardRow(keyboardRow, {
+    keys: () => shownRows.value.map((row) => String(row.name)),
+    enabled: () => !isPhone.value,
+    viewport,
+    rowBox: (index) => {
+      const row = viewport()?.querySelectorAll('[data-slot="list-row"]')[index]
+      if (!row) return null
+      const top =
+        row.getBoundingClientRect().top -
+        viewport().getBoundingClientRect().top +
+        viewport().scrollTop
+      return { top, height: row.offsetHeight }
+    },
+    // the header and the group title stuck under it
+    stickyTop: () => (header.value?.$el.offsetHeight ?? 0) + ROW_HEIGHT,
+    open: (key, { newTab }) => {
+      const row = shownRows.value.find((r) => String(r.name) === key)
+      if (!row) return
+      if (newTab) {
+        window.open(
+          router.resolve(props.rowLink(row)).href,
+          '_blank',
+          'noopener',
+        )
+        return
+      }
+      viewport()
+        ?.querySelector('[data-slot="list-row"][data-keyboard-row]')
+        ?.click()
+    },
+  })
+  return { isKeyboardRow, moveKeyboardRow: move, openKeyboardRow: open }
 }
 
 function create(group) {

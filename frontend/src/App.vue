@@ -23,6 +23,7 @@ import { sessionStore } from '@/stores/session'
 import { FrappeUIProvider, setConfig } from 'frappe-ui'
 import { layoutFor } from '@/components/Layouts/layouts'
 import { usePageRoute } from '@/composables/pageRoute'
+import { useDialogSubmitKey } from '@/composables/dialogSubmitKey'
 import { getViewPath } from '@/components/GenericRecord/customize/arrangeModeUrl'
 import { computed, provide } from 'vue'
 
@@ -31,6 +32,8 @@ provide('session', session)
 
 const Layout = computed(() => layoutFor(window.innerWidth))
 const pageRoute = usePageRoute()
+// ⌘↵ presses the primary button of the dialog on top
+useDialogSubmitKey()
 
 setConfig('systemTimezone', window.timezone?.system || null)
 setConfig('localTimezone', window.timezone?.user || null)

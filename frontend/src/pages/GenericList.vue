@@ -20,9 +20,11 @@
     <LayoutHeader v-else>
       <template #left-header>
         <ViewBreadcrumbs
+          v-model:menuOpen="viewMenuOpen"
           :modelValue="menu"
           :label="getDoctypeLabel(doctype)"
           :route="getDoctypeRoute(doctype)"
+          :shortcut="SHORTCUTS.switchView"
         />
       </template>
       <!-- while the quick filter is customized, its Done is the one primary action -->
@@ -34,13 +36,18 @@
           iconLeft="lucide-external-link"
           @click="openInDesk"
         />
-        <Button
+        <ShortcutTooltip
           v-if="permissions.create"
-          variant="solid"
           :label="__('Create')"
-          iconLeft="lucide-plus"
-          @click="create()"
-        />
+          :combo="getShortcutCombo(SHORTCUTS.create)"
+        >
+          <Button
+            variant="solid"
+            :label="__('Create')"
+            iconLeft="lucide-plus"
+            @click="create()"
+          />
+        </ShortcutTooltip>
       </template>
     </LayoutHeader>
     <ErrorPage
@@ -296,6 +303,9 @@ import { useListColumnMenu } from '@/composables/listColumnMenu'
 import { useListSwitches } from '@/composables/listSwitches'
 import { usePageFilter } from '@/composables/pageFilter'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { useStatusColors } from '@/composables/useRecordStatus'
 import { getSortOptions } from '@framework/ui/components/SortBy'
 import { useEnrichmentReload } from '@/composables/enrichmentReload'
@@ -579,8 +589,11 @@ const stopScrollRestore = watch(
   },
 )
 
-// the row of the record just left is marked on the way back
-useReturnMark(doctype, isLoaded)
+// the row of the record just left is marked on the way back; a record the
+// keyboard row opened puts the keyboard row back on it
+useReturnMark(doctype, isLoaded, (name) =>
+  listView.value?.resumeKeyboardRow?.(name),
+)
 
 // a list script's `create` replaces Quick Entry: a function, or a dialog component
 const { create, dialog: createDialog } = useListCreate(
@@ -610,6 +623,37 @@ if (hasCardMenu) {
 
 // the palette's "Create lead" opens this page, then its create
 onListCreateRequest(doctype, () => create())
+
+useShortcut({
+  shortcut: SHORTCUTS.create,
+  enabled: () => Boolean(doctype && permissions.value.create),
+  action: () => create(),
+})
+// the toolbar's ⋯; a selection's More comes first (GenericListView)
+useShortcut({
+  shortcut: SHORTCUTS.moreMenu,
+  enabled: () => Boolean(controls.value),
+  action: () => controls.value.openMore(),
+})
+// F, V and R open the toolbar's Filter and the crumb's view menu, and reload
+const viewMenuOpen = ref(false)
+const hasToolbar = () =>
+  Boolean(controls.value) && !customizingQuickFilter.value
+useShortcut({
+  shortcut: SHORTCUTS.filter,
+  enabled: hasToolbar,
+  action: () => controls.value.openFilter(),
+})
+useShortcut({
+  shortcut: SHORTCUTS.switchView,
+  enabled: () => !isPhone.value,
+  action: () => (viewMenuOpen.value = true),
+})
+useShortcut({
+  shortcut: SHORTCUTS.refresh,
+  enabled: () => started,
+  action: () => view.load(),
+})
 
 // the phone header keeps it in its ⋯ menu
 const headerOptions = computed(() =>
@@ -691,6 +735,8 @@ function paletteContext() {
     openControl: (name) => controls.value?.openControl(name),
     moreOptions: controls.value?.moreOptions || [],
     refresh: view.load,
+    hasFilterKey: hasToolbar(),
+    keys: !isPhone.value,
     selection: {
       count: list?.selectionCount || 0,
       actions: list?.selectionActions || [],

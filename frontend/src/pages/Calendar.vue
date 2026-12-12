@@ -9,7 +9,11 @@
         icon-left="lucide-calendar-plus"
         @click="openBookingPages"
       />
-      <ShortcutTooltip :label="__('Create Event')" combo="Mod+E">
+      <ShortcutTooltip
+        :label="__('Create Event')"
+        :combo="getShortcutCombo(SHORTCUTS.create)"
+        :altCombos="[getShortcutCombo(SHORTCUTS.newEvent)]"
+      >
         <Button
           variant="solid"
           :label="__('Create')"
@@ -182,8 +186,8 @@ import { sessionStore } from '@/stores/session'
 import { usersStore } from '@/stores/users'
 import { globalStore } from '@/stores/global'
 import { getSettings } from '@/stores/settings'
-import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
-import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import {
   createListResource,
   dayjs,
@@ -562,21 +566,20 @@ onMounted(async () => {
   }
 })
 
-// Global shortcut: Cmd/Ctrl + E -> new event (when not already creating/editing)
-useKeyboardShortcuts({
-  shortcuts: [
-    {
-      match: (e) => matchesShortcut(e, SHORTCUTS.newEvent),
-      guard: () => !isCreateDisabled.value,
-      action: () =>
-        newEvent({
-          date: dayjsLocal().format('YYYY-MM-DD'),
-          time: dayjsLocal().format('HH:mm'),
-          isFullDay: false,
-        }),
-    },
-  ],
-})
+// Cmd/Ctrl + E or C: a new event now (when not already creating/editing)
+const newEventNow = () =>
+  newEvent({
+    date: dayjsLocal().format('YYYY-MM-DD'),
+    time: dayjsLocal().format('HH:mm'),
+    isFullDay: false,
+  })
+for (const shortcut of [SHORTCUTS.newEvent, SHORTCUTS.create]) {
+  useShortcut({
+    shortcut,
+    enabled: () => !isCreateDisabled.value,
+    action: newEventNow,
+  })
+}
 
 function showDetails(e, reloadEvent = false) {
   openEvent(e, 'details', reloadEvent)

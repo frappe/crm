@@ -7,22 +7,26 @@
         class="min-h-[45px] scroll-px-10 gap-7.5 overflow-x-auto !border-b-0 px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:h-0 [&_[data-slot=tab-indicator]]:translate-y-0"
         @scroll.passive="measure"
       >
-        <TabTrigger
-          v-for="tab in tabs"
+        <!-- the first nine open with their number -->
+        <ShortcutTooltip
+          v-for="(tab, index) in tabs"
           :key="tab.value"
-          :value="tab.value"
-          :iconLeft="tab.iconLeft"
+          :label="__(tab.label)"
+          :combo="String(index + 1)"
+          :disabled="index > 8"
         >
-          {{ __(tab.label) }}
-          <template v-if="tab.count" #suffix="{ active }">
-            <span
-              class="tabular-nums"
-              :class="active ? 'text-ink-gray-7' : 'text-ink-gray-5'"
-            >
-              {{ tab.count }}
-            </span>
-          </template>
-        </TabTrigger>
+          <TabTrigger :value="tab.value" :iconLeft="tab.iconLeft">
+            {{ __(tab.label) }}
+            <template v-if="tab.count" #suffix="{ active }">
+              <span
+                class="tabular-nums"
+                :class="active ? 'text-ink-gray-7' : 'text-ink-gray-5'"
+              >
+                {{ tab.count }}
+              </span>
+            </template>
+          </TabTrigger>
+        </ShortcutTooltip>
       </TabList>
       <ScrollFades :hidden="hidden" />
     </div>
@@ -39,6 +43,7 @@
 
 <script setup>
 import ScrollFades from '@/components/GenericRecord/ScrollFades.vue'
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { useScrollEnds } from '@/composables/scrollEnds'
 import { TabList, TabTrigger } from 'frappe-ui'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'

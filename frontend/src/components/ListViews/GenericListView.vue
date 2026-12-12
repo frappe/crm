@@ -22,6 +22,7 @@
       ref="table"
       v-model:selection="selection"
       v-model:sort="sort"
+      v-model:keyboardRow="keyboardRow"
       :groups="groups"
       :columns="listColumns"
       :rowLink="rowLink"
@@ -72,7 +73,7 @@
       :loading="loading"
       :rowLink="rowLink"
       gutter="1.25rem"
-      v-bind="listColumnMenu"
+      v-bind="{ ...listColumnMenu, ...keyboardRowModel }"
       @column-resize="
         ({ fieldname, width }) => setColumnWidth(fieldname, width)
       "
@@ -199,10 +200,13 @@ import {
 import {
   createRowCursor,
   extendSelection,
-  getListKeyAction,
   getNextAnchor,
-  isOverlayOpen,
+  hasKeyboardRow,
+  isControlTarget,
+  keyboardRowSupported,
+  rememberKeyboardOpen,
   rowNameAt,
+  takeKeyboardOpen,
   toggleName,
 } from '@/utils/genericListKeys'
 import {
@@ -220,6 +224,11 @@ import {
 } from '@/utils/rowContextMenu'
 import { List } from '@framework/ui/experimental/List'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { useListSelectionKeys } from '@/composables/listSelectionKeys'
+import { isPhone } from '@/composables/phone'
+import { singleKeysOn } from '@/composables/singleKeys'
+import { SHORTCUTS } from '@/utils/shortcuts'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -375,9 +384,33 @@ watch(selection, (value, previous) => {
 
 const cursor = createRowCursor()
 
-const KEY_ACTIONS = {
-  toggle: (name) => (selection.value = toggleName(selection.value, name)),
-  extend: (name) => {
+// frappe/frappe#49339: an older List has no keyboard row, so J, K
+// and ↵ pass through and the shortcuts list leaves them out
+keyboardRowSupported.value = hasKeyboardRow(List)
+
+// the row J and K move and ↵ opens, drawn by the List (or the Group by view)
+const keyboardRow = ref(null)
+const keyboardRowModel = computed(() =>
+  getSupportedBindings(List, {
+    keyboardRow: keyboardRow.value,
+    'onUpdate:keyboardRow': (name) => (keyboardRow.value = name),
+  }),
+)
+watch(keyboardRow, (name) => cursor.keyboard(name))
+useKeyboardRowKeys()
+
+const cursorRow = () =>
+  rowNames.value.includes(cursor.current) ? cursor.current : null
+useShortcut({
+  shortcut: SHORTCUTS.selectRow,
+  enabled: cursorRow,
+  action: () => (selection.value = toggleName(selection.value, cursorRow())),
+})
+useShortcut({
+  shortcut: SHORTCUTS.selectRange,
+  enabled: cursorRow,
+  action: () => {
+    const name = cursorRow()
     selection.value = extendSelection(
       selection.value,
       rowNames.value,
@@ -386,20 +419,15 @@ const KEY_ACTIONS = {
     )
     anchor = name
   },
-  menu: () => (bulkMenuOpen.value = bulkLayout.value.menu.length > 0),
-  clear: clearSelection,
-}
-
-useEventListener(window, 'keydown', (event) => {
-  const name = rowNames.value.includes(cursor.current) ? cursor.current : null
-  const action = getListKeyAction(event, {
-    hasCursor: Boolean(name),
-    hasSelection: selection.value.length > 0,
-    overlayOpen: isOverlayOpen(),
-  })
-  if (!action) return
-  event.preventDefault()
-  KEY_ACTIONS[action](name)
+})
+// the selection's More comes ahead of the page's own ⋯
+useListSelectionKeys({
+  selection,
+  rowNames: () => rowNames.value,
+  getActions: () =>
+    bulkActions.value?.bulkActions(selected.value, clearSelection),
+  hasMenu: () => bulkLayout.value.menu.length > 0,
+  openMenu: () => (bulkMenuOpen.value = true),
 })
 
 // On a touch screen a long-press on a row ticks it, as a phone's Select does,
@@ -522,7 +550,61 @@ function setColumnWidth(fieldname, width) {
   emit('columnResize', { fieldname, width })
 }
 
+// J, K (or ↓, ↑) move the keyboard row, ↵ opens it, ⌘↵ in a new tab, Esc
+// clears it (after the selection). Off with single-key shortcuts, so the
+// arrows scroll as usual then.
+function useKeyboardRowKeys() {
+  const isOn = () =>
+    keyboardRowSupported.value &&
+    singleKeysOn.value &&
+    !isPhone.value &&
+    shownRows.value.length > 0
+  const hasRow = () => isOn() && keyboardRow.value != null
+  const move = (delta) => {
+    // Enter now opens the row, not the button or checkbox last clicked
+    if (isControlTarget(document.activeElement)) document.activeElement.blur()
+    table.value?.moveKeyboardRow(delta)
+  }
+  useShortcut({
+    shortcut: SHORTCUTS.moveDown,
+    enabled: isOn,
+    action: () => move(1),
+  })
+  useShortcut({
+    shortcut: SHORTCUTS.moveUp,
+    enabled: isOn,
+    action: () => move(-1),
+  })
+  // on a button, a link or a checkbox Enter is its own
+  useShortcut({
+    shortcut: SHORTCUTS.openRow,
+    enabled: (event) => hasRow() && !isControlTarget(event.target),
+    action: () => {
+      rememberKeyboardOpen(props.doctype, keyboardRow.value)
+      table.value?.openKeyboardRow()
+    },
+  })
+  useShortcut({
+    shortcut: SHORTCUTS.openRowInNewTab,
+    enabled: (event) => hasRow() && !isControlTarget(event.target),
+    action: () => table.value?.openKeyboardRow({ newTab: true }),
+  })
+  useShortcut({
+    shortcut: SHORTCUTS.stepBack,
+    enabled: hasRow,
+    action: () => (keyboardRow.value = null),
+  })
+}
+
+/** Back from a record the keyboard row opened, the keyboard row starts on its row again. */
+function resumeKeyboardRow(name) {
+  if (keyboardRowSupported.value && takeKeyboardOpen(props.doctype, name)) {
+    keyboardRow.value = findRow(name) ? String(name) : null
+  }
+}
+
 defineExpose({
+  resumeKeyboardRow,
   customListActions: computed(() => bulkActions.value?.customListActions),
   // the palette's "N selected" group: the bulk bar's actions, { key, label, onClick }
   selectionCount: computed(() => selection.value.length),
@@ -542,6 +624,11 @@ defineExpose({
 <style scoped>
 .generic-list[data-room] :deep([data-slot='list']) {
   padding-bottom: 4.5rem;
+}
+
+/* the keyboard row stops short of the floating bars too */
+.generic-list[data-room] :deep([data-reka-scroll-area-viewport]) {
+  scroll-padding-bottom: 4.5rem;
 }
 
 .generic-list :deep([data-slot='list-row']:has([data-row-tint])) {
@@ -579,6 +666,14 @@ defineExpose({
 .generic-list
   :deep(
     [data-slot='list-row']:hover
+      > [data-slot='list-cell']:has(> [data-row-actions])
+  ) {
+  --row-actions-background: var(--surface-gray-1);
+}
+
+.generic-list
+  :deep(
+    [data-slot='list-row'][data-keyboard-row]
       > [data-slot='list-cell']:has(> [data-row-actions])
   ) {
   --row-actions-background: var(--surface-gray-1);

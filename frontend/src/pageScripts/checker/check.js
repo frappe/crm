@@ -16,6 +16,7 @@ import {
   isDialogRecord,
 } from '../../pageFiles/views'
 import { checkCardKeys } from '../cardRules'
+import { checkShortcutKeys } from '../shortcutRules'
 
 // the runtime's own compile step (compilePageScript in ../core/source.js)
 const EXPORT_DEFAULT = /^[ \t]*export\s+default\b/m
@@ -222,6 +223,7 @@ function checkScript(request) {
   checkAppOnly(value, schema, reportAtPath)
   checkDialogKeys(value, request, reportAtPath)
   checkOptionMaps(value, request.selectOptions, reportAtPath)
+  checkShortcutKeys(value, reportAtPath)
   if (request.view === 'Cards')
     checkCardKeys(value, request.fieldTypes, reportAtPath)
   const access = new AccessChecker({

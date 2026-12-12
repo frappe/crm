@@ -101,6 +101,12 @@
       >
         {{ key }}
       </kbd>
+      <span
+        v-if="command.keysNote"
+        class="ms-1 shrink-0 text-xs text-ink-gray-5"
+      >
+        {{ __(command.keysNote) }}
+      </span>
     </template>
     <!-- a record's actions open with Right arrow: its lane shows the chevron while highlighted;
          a `chevronLane` row keeps the lane empty, so values line up with its neighbours' -->
@@ -128,7 +134,8 @@ import { Button } from 'frappe-ui'
 import { computed } from 'vue'
 import Icon from '@/components/Icon.vue'
 import { markQuery, matchedAlias } from '@/utils/commandPalette'
-import { getShortcutKeys } from '@/utils/shortcuts'
+import { singleKeysOn } from '@/composables/singleKeys'
+import { getShortcutKeys, isSingleKeyShortcut } from '@/utils/shortcuts'
 import LucideCheck from '~icons/lucide/check'
 import LucideChevronRight from '~icons/lucide/chevron-right'
 import MarkedText from './MarkedText.vue'
@@ -152,12 +159,15 @@ const title = computed(() =>
     : __(props.command.title),
 )
 
-// fixed chips, else the declared shortcut's, as the platform names them
-const keys = computed(
-  () =>
-    props.command.keys ||
-    (props.command.shortcut && getShortcutKeys(props.command.shortcut)),
-)
+// fixed chips, else the declared shortcut's, as the platform names them;
+// none for a single key while Preferences turns those off
+const keys = computed(() => {
+  if (props.command.keys) return props.command.keys
+  const { shortcut } = props.command
+  if (!shortcut || (!singleKeysOn.value && isSingleKeyShortcut(shortcut)))
+    return null
+  return getShortcutKeys(shortcut)
+})
 
 const deskClass = computed(() => [
   'rounded-4 px-2 text-sm',

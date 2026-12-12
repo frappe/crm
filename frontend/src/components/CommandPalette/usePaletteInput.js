@@ -4,6 +4,7 @@ import { askFlow } from '@/components/FlowChat/askFlow'
 import {
   backCommandPalette,
   clearCommandPaletteScope,
+  closeCommandPalette,
   commandPaletteDepth,
   commandPaletteItems,
   commandPaletteLoading,
@@ -11,6 +12,9 @@ import {
   commandPaletteQuery,
   commandPaletteScope,
   commandPaletteSearching,
+  getCommandPaletteJump,
+  isCommandPaletteAtStart,
+  runCommandPaletteItem,
 } from '@/composables/useCommandPalette'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import LucideSearch from '~icons/lucide/search'
@@ -85,8 +89,11 @@ export function usePaletteInput({ highlightFirst = false } = {}) {
     commandPaletteItems.value.find((item) => item.id === 'ask-flow'),
   )
 
+  // a level's letter (Go to's) runs its row at once
   function onInput(event) {
     navigated.value = false
+    const jump = getCommandPaletteJump(event.target.value)
+    if (jump) return runCommandPaletteItem(jump)
     commandPaletteQuery.value = event.target.value
   }
 
@@ -111,13 +118,18 @@ export function usePaletteInput({ highlightFirst = false } = {}) {
   }
 
   // a drill-down level, then the scope, then the typed text, before the palette
-  // closes; headlessui would empty the input but keep the text's rows
+  // closes; headlessui would empty the input but keep the text's rows. The
+  // level or scope a key opened it on (`/`, G, ?) is its start: Esc closes
+  // there. Closing is ours: headlessui prevents the Esc that closes its open
+  // list, so the dialog would take only a second Esc.
   function onEscape(event) {
     const stepped =
-      backCommandPalette() || clearCommandPaletteScope() || clearTypedText()
-    if (!stepped) return
+      (!isCommandPaletteAtStart() &&
+        (backCommandPalette() || clearCommandPaletteScope())) ||
+      clearTypedText()
     event.preventDefault()
     event.stopPropagation()
+    if (!stepped) closeCommandPalette()
   }
 
   return {
