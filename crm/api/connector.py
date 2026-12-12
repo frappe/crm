@@ -10,7 +10,7 @@ CLIENT_ID = "mcp-gateway"
 @frappe.whitelist(methods=["GET"])
 def return_to_connector(return_to: str):
 	"""Send a user who signed in from an AI app back to the gateway, with this site's address."""
-	if not is_gateway(return_to):
+	if not gateway_enabled() or not is_gateway(return_to):
 		frappe.throw(_("This app cannot connect to your CRM."), frappe.PermissionError)
 
 	site = frappe.local.request.host
@@ -25,6 +25,11 @@ def gateway_url() -> str:
 	return (frappe.conf.get("mcp_gateway_url") or GATEWAY_URL).rstrip("/")
 
 
+def gateway_enabled() -> bool:
+	"""`disable_mcp_gateway` in site config turns the gateway off for sites that must not connect to it."""
+	return not frappe.conf.get("disable_mcp_gateway")
+
+
 def is_gateway(url: str) -> bool:
 	parts, gateway = urlsplit(url), urlsplit(gateway_url())
 	return (parts.scheme, parts.netloc) == (gateway.scheme, gateway.netloc)
@@ -34,6 +39,10 @@ def ensure_gateway_client():
 	"""The public OAuth client the gateway signs users in with. Its only redirect is the gateway,
 	so no other app can receive its codes. It skips the site's consent screen: the person already
 	allowed the AI app on the gateway's own page."""
+	if not gateway_enabled():
+		remove_gateway_client()
+		return
+
 	redirect_uri = f"{gateway_url()}/site/callback"
 	values = {
 		"app_name": "ChatGPT and Claude",
@@ -54,3 +63,12 @@ def ensure_gateway_client():
 		frappe.get_doc({"doctype": "OAuth Client", **values}).insert(
 			ignore_permissions=True, set_name=CLIENT_ID
 		)
+
+
+def remove_gateway_client():
+	"""Delete the client with its tokens and codes, so connected AI apps lose access too."""
+	if not frappe.db.exists("OAuth Client", CLIENT_ID):
+		return
+	frappe.db.delete("OAuth Bearer Token", {"client": CLIENT_ID})
+	frappe.db.delete("OAuth Authorization Code", {"client": CLIENT_ID})
+	frappe.delete_doc("OAuth Client", CLIENT_ID, ignore_permissions=True)
