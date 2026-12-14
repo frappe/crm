@@ -8,32 +8,26 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.global_search import sync_value
 
 from crm.api import command_palette
-from crm.api.command_palette import (
-	ACTIVITY_LIMIT,
-	DOCTYPE_LIMIT,
-	MAX_RECORD_LIMIT,
-	_as_match,
-	_get_recent,
-	_search_all,
-	_search_doctypes,
-	_search_other_doctypes,
-	_upcoming_task,
+from crm.api import search as search_api
+from crm.api.generic_pages import clear_doctype_slugs, get_doctype_slugs
+from crm.api.search import search_activity, search_records, ui
+from crm.api.search.activity import ACTIVITY_LIMIT
+from crm.api.search.palette import DOCTYPE_LIMIT, _get_recent, _upcoming_task, as_match, search_doctypes
+from crm.api.search.records import MAX_RECORD_LIMIT, _search_all, _search_other_doctypes
+from crm.api.search.ui import (
 	get_record_actions,
 	get_related_records,
 	get_searchable_doctypes,
 	save_recent_items,
 	search,
-	search_activity,
-	search_records,
 )
-from crm.api.generic_pages import clear_doctype_slugs, get_doctype_slugs
 from crm.create_text_fields import get_cached_create_text_fields, get_create_text_fields
 from crm.global_search import get_readable_global_search_doctypes
 from crm.palette_recent import RECENT_KEY, RecentItems, merge
 from crm.record_search import SEARCH_TYPES
 from crm.search_sqlite import clear_parent_doctypes_cache
 from crm.tests import load_crm_user_test_records
-from crm.tests.test_record_api import AgentApiRules
+from crm.tests.test_record_api import AgentApiRules, DeprecatedPathRules
 from crm.tests.test_search_sqlite import (
 	OTHER_SALES_USER,
 	SALES_USER,
@@ -53,12 +47,12 @@ class TestCommandPalette(TestCase):
 		clear_doctype_slugs()
 		get_doctype_slugs()
 		# the mocked get_list stands in for LIKE; the site's record index must not answer instead
-		patcher = patch("crm.api.command_palette._get_candidates", return_value=None)
+		patcher = patch("crm.api.search.records._get_candidates", return_value=None)
 		patcher.start()
 		self.addCleanup(patcher.stop)
 
-	@patch("crm.api.command_palette.frappe.get_list")
-	@patch("crm.api.command_palette.frappe.has_permission", return_value=True)
+	@patch("crm.api.search.records.frappe.get_list")
+	@patch("crm.api.search.records.frappe.has_permission", return_value=True)
 	def test_search_returns_matched_fields_by_name_and_as_keywords(self, _has_permission, get_list):
 		get_list.side_effect = lambda doctype, **_kwargs: (
 			[frappe._dict(name="LEAD-1", lead_name="Jane", organization="Frappe", email=None)]
@@ -81,7 +75,7 @@ class TestCommandPalette(TestCase):
 			},
 		)
 		self.assertEqual(
-			_as_match(result),
+			as_match(result),
 			{
 				"doctype": "CRM Lead",
 				"name": "LEAD-1",
@@ -91,8 +85,8 @@ class TestCommandPalette(TestCase):
 			},
 		)
 
-	@patch("crm.api.command_palette.frappe.get_list")
-	@patch("crm.api.command_palette.frappe.has_permission")
+	@patch("crm.api.search.records.frappe.get_list")
+	@patch("crm.api.search.records.frappe.has_permission")
 	def test_search_skips_doctypes_without_read_permission(self, has_permission, get_list):
 		has_permission.side_effect = lambda doctype, _permission: doctype == "CRM Lead"
 		get_list.return_value = [frappe._dict(name="LEAD-1", lead_name="Ada")]
@@ -102,8 +96,8 @@ class TestCommandPalette(TestCase):
 		self.assertEqual([result["doctype"] for result in results], ["CRM Lead"])
 		self.assertEqual(get_list.call_count, 1)
 
-	@patch("crm.api.command_palette.frappe.get_list")
-	@patch("crm.api.command_palette.frappe.has_permission", return_value=True)
+	@patch("crm.api.search.palette.frappe.get_list")
+	@patch("crm.api.search.palette.frappe.has_permission", return_value=True)
 	def test_recents_preserve_the_users_order(self, _has_permission, get_list):
 		get_list.return_value = [
 			frappe._dict(name="LEAD-1", lead_name="First"),
@@ -114,8 +108,8 @@ class TestCommandPalette(TestCase):
 
 		self.assertEqual([result["name"] for result in results], ["LEAD-2", "LEAD-1"])
 
-	@patch("crm.api.command_palette._get_recent")
-	@patch("crm.api.command_palette.frappe.parse_json", side_effect=ValueError)
+	@patch("crm.api.search.palette._get_recent")
+	@patch("crm.api.search.palette.frappe.parse_json", side_effect=ValueError)
 	def test_invalid_recent_payload_is_ignored(self, _parse_json, get_recent):
 		get_recent.return_value = []
 
@@ -154,8 +148,8 @@ UPCOMING_KEYS = {
 class TestCommandPaletteDoctypes(TestCase):
 	"""Doctype rows open a list: readable doctypes that open in CRM, best match first."""
 
-	@patch("crm.api.command_palette.get_cached_doctypes_with_read")
-	@patch("crm.api.command_palette.get_doctype_slugs")
+	@patch("crm.api.search.palette.get_cached_doctypes_with_read")
+	@patch("crm.api.search.palette.get_doctype_slugs")
 	def test_lists_readable_doctypes_that_open_in_crm(self, slugs, readable):
 		slugs.return_value = {
 			"crm-lead": "CRM Lead",
@@ -165,41 +159,41 @@ class TestCommandPaletteDoctypes(TestCase):
 		readable.return_value = ["CRM Lead", "Lead Source", "Misleading", "FCRM Settings"]
 
 		self.assertEqual(
-			_search_doctypes("Lead"),
+			search_doctypes("Lead"),
 			[{"doctype": "Lead Source"}, {"doctype": "CRM Lead"}, {"doctype": "Misleading"}],
 		)
 
-	@patch("crm.api.command_palette.get_cached_doctypes_with_read", return_value=["CRM Lead"])
-	@patch("crm.api.command_palette.get_doctype_slugs")
+	@patch("crm.api.search.palette.get_cached_doctypes_with_read", return_value=["CRM Lead"])
+	@patch("crm.api.search.palette.get_doctype_slugs")
 	def test_leaves_out_doctypes_the_user_cannot_read(self, slugs, _readable):
 		slugs.return_value = {"crm-lead": "CRM Lead", "crm-deal": "CRM Deal"}
 
-		self.assertEqual(_search_doctypes("crm"), [{"doctype": "CRM Lead"}])
+		self.assertEqual(search_doctypes("crm"), [{"doctype": "CRM Lead"}])
 
-	@patch("crm.api.command_palette.get_cached_doctypes_with_read")
-	@patch("crm.api.command_palette.get_doctype_slugs")
+	@patch("crm.api.search.palette.get_cached_doctypes_with_read")
+	@patch("crm.api.search.palette.get_doctype_slugs")
 	def test_caps_the_doctypes(self, slugs, readable):
 		names = [f"Item {index:02}" for index in range(DOCTYPE_LIMIT + 3)]
 		slugs.return_value = {name.lower(): name for name in names}
 		readable.return_value = names
 
-		self.assertEqual(len(_search_doctypes("item")), DOCTYPE_LIMIT)
+		self.assertEqual(len(search_doctypes("item")), DOCTYPE_LIMIT)
 
 	def test_waits_for_two_characters(self):
 		self.assertEqual(search("c")["doctypes"], [])
 
-	@patch("crm.api.command_palette.get_cached_doctypes_with_read")
+	@patch("crm.api.search.palette.get_cached_doctypes_with_read")
 	def test_skips_the_permission_lookup_when_no_doctype_name_matches(self, readable):
-		self.assertEqual(_search_doctypes("zzqqxx"), [])
+		self.assertEqual(search_doctypes("zzqqxx"), [])
 		readable.assert_not_called()
 
-	@patch("crm.api.command_palette._search_doctypes")
+	@patch("crm.api.search.palette.search_doctypes")
 	def test_search_can_leave_doctypes_to_the_client(self, search_doctypes):
 		self.assertEqual(search("ab", include_activity=False, include_doctypes=False)["doctypes"], [])
 		search_doctypes.assert_not_called()
 
-	@patch("crm.api.command_palette.get_cached_doctypes_with_read")
-	@patch("crm.api.command_palette.get_doctype_slugs")
+	@patch("crm.api.search.ui.get_cached_doctypes_with_read")
+	@patch("crm.api.search.ui.get_doctype_slugs")
 	def test_searchable_doctypes_are_the_readable_ones_that_open_in_crm(self, slugs, readable):
 		slugs.return_value = {"crm-lead": "CRM Lead", "crm-deal": "CRM Deal", "todo": "ToDo"}
 		readable.return_value = ["ToDo", "CRM Lead", "FCRM Settings"]
@@ -207,8 +201,8 @@ class TestCommandPaletteDoctypes(TestCase):
 		self.assertEqual([row["doctype"] for row in get_searchable_doctypes()], ["CRM Lead", "ToDo"])
 
 	@patch("crm.global_search.get_doctypes_for_global_search", return_value=["ToDo"])
-	@patch("crm.api.command_palette.get_cached_doctypes_with_read")
-	@patch("crm.api.command_palette.get_doctype_slugs")
+	@patch("crm.api.search.ui.get_cached_doctypes_with_read")
+	@patch("crm.api.search.ui.get_doctype_slugs")
 	def test_searchable_doctypes_say_which_record_search_finds(self, slugs, readable, _settings):
 		slugs.return_value = {"crm-lead": "CRM Lead", "todo": "ToDo", "note": "Note"}
 		readable.return_value = ["CRM Lead", "ToDo", "Note"]
@@ -220,15 +214,15 @@ class TestCommandPaletteDoctypes(TestCase):
 		)
 		self.assertEqual(rows["CRM Lead"]["title_field"], "lead_name")
 
-	@patch("crm.api.command_palette.get_cached_doctypes_with_read", return_value=["CRM Lead", "ToDo"])
-	@patch("crm.api.command_palette.get_doctype_slugs")
+	@patch("crm.api.search.ui.get_cached_doctypes_with_read", return_value=["CRM Lead", "ToDo"])
+	@patch("crm.api.search.ui.get_doctype_slugs")
 	def test_searchable_doctypes_say_what_the_user_can_create(self, slugs, _readable):
 		slugs.return_value = {"crm-lead": "CRM Lead", "todo": "ToDo"}
 		perms = [
 			frappe._dict(parent="ToDo", create=1, permlevel=0),
 			frappe._dict(parent="CRM Lead", create=0, permlevel=0),
 		]
-		with patch("crm.api.command_palette.get_valid_perms", return_value=perms):
+		with patch("crm.api.search.palette.get_valid_perms", return_value=perms):
 			rows = {row["doctype"]: row["can_create"] for row in get_searchable_doctypes()}
 		self.assertEqual(rows, {"CRM Lead": False, "ToDo": True})
 
@@ -303,8 +297,8 @@ class TestCommandPaletteOtherDoctypes(TestCase):
 	"""Doctypes outside the sidebar come from Frappe's global search, and open in CRM."""
 
 	@patch("crm.global_search.get_doctypes_for_global_search", return_value=["ToDo", "Note", "Contact"])
-	@patch("crm.api.command_palette.get_doctype_slugs")
-	@patch("crm.api.command_palette.search_global_index")
+	@patch("crm.api.search.records.get_doctype_slugs")
+	@patch("crm.api.search.records.search_global_index")
 	def test_global_search_finds_records_of_doctypes_that_open_in_crm(
 		self, search_global_index, slugs, _settings
 	):
@@ -328,7 +322,7 @@ class TestCommandPaletteOtherDoctypes(TestCase):
 			],
 		)
 		self.assertEqual(
-			_as_match(results[1]),
+			as_match(results[1]),
 			{
 				"doctype": "Note",
 				"name": "n1",
@@ -361,7 +355,7 @@ class TestCommandPaletteOtherDoctypes(TestCase):
 			row = _upcoming_task(frappe._dict(task, **parent))
 			self.assertEqual((row["reference_doctype"], row["reference_name"]), ("CRM Task", task.name))
 
-	@patch("crm.api.command_palette.search_global_index")
+	@patch("crm.api.search.records.search_global_index")
 	def test_global_search_waits_for_three_characters(self, search_global_index):
 		self.assertEqual(_search_other_doctypes("ad"), [])
 		search_global_index.assert_not_called()
@@ -378,7 +372,7 @@ class TestCommandPaletteGlobalSearch(IntegrationTestCase):
 	def setUp(self):
 		# a site's Global Search Settings and openable doctypes vary
 		self.patch_value("crm.global_search.get_doctypes_for_global_search", ["ToDo"])
-		self.patch_value("crm.api.command_palette.get_doctype_slugs", {"todo": "ToDo"})
+		self.patch_value("crm.api.search.records.get_doctype_slugs", {"todo": "ToDo"})
 		self.own = self.add_todo(SALES_USER, "palettemarker own")
 		self.hidden = self.add_todo("Administrator", "palettemarker hidden")
 		frappe.set_user(SALES_USER)
@@ -494,7 +488,7 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		clear_parent_doctypes_cache()
 
 	def setUp(self):
-		patcher = patch("crm.api.command_palette.CRMSearch", CRMSearchForTest)
+		patcher = patch("crm.api.search.activity.CRMSearch", CRMSearchForTest)
 		patcher.start()
 		self.addCleanup(patcher.stop)
 		frappe.set_user(SALES_USER)
@@ -527,7 +521,7 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		self.assertIn("<mark>ownleadmarker</mark>", row["snippet"])
 
 	def test_search_response_contract(self):
-		"""Keys and types of crm.api.command_palette.search; route keys are deprecated."""
+		"""Keys and types of crm.api.search.ui.search; route keys are deprecated."""
 		result = search("ownleadmarker")
 		self.assertEqual(
 			set(result), {"matches", "doctypes", "activity", "recent", "recent_items", "upcoming"}
@@ -616,7 +610,7 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		self.assertEqual(result["activity"], [])
 
 	def test_short_query_skips_the_index(self):
-		with patch("crm.api.command_palette.CRMSearch") as crm_search:
+		with patch("crm.api.search.activity.CRMSearch") as crm_search:
 			self.assertEqual(search("o")["activity"], [])
 			self.assertEqual(search("")["activity"], [])
 			# the index matches only whole words under 4 characters
@@ -632,7 +626,7 @@ class TestCommandPaletteActivity(IntegrationTestCase):
 		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[search_activity], ("GET", "QUERY"))
 
 	def test_records_can_skip_the_activity_index(self):
-		with patch("crm.api.command_palette.CRMSearch") as crm_search:
+		with patch("crm.api.search.activity.CRMSearch") as crm_search:
 			self.assertEqual(search("ownleadmarker", include_activity=False)["activity"], [])
 			self.assertEqual(search_activity("o"), [])
 
@@ -661,8 +655,8 @@ class TestSearchRecords(IntegrationTestCase):
 	def setUp(self):
 		# LIKE, not the site's record index; the global search index holds no test text
 		for target, value in [
-			("crm.api.command_palette._get_candidates", None),
-			("crm.api.command_palette.search_global_index", []),
+			("crm.api.search.records._get_candidates", None),
+			("crm.api.search.records.search_global_index", []),
 		]:
 			patcher = patch(target, return_value=value)
 			patcher.start()
@@ -703,13 +697,13 @@ class TestSearchRecords(IntegrationTestCase):
 			with self.subTest(doctype=doctype), self.assertRaises(frappe.DoesNotExistError):
 				search_records("zarvelquint", doctypes=[doctype])
 
-	@patch("crm.api.command_palette.get_doctype_slug", return_value="error-log")
-	@patch("crm.api.command_palette.get_doctype_slugs", return_value={"error-log": "Error Log"})
+	@patch("crm.api.search.records.get_doctype_slug", return_value="error-log")
+	@patch("crm.api.search.records.get_doctype_slugs", return_value={"error-log": "Error Log"})
 	@patch("crm.global_search.get_doctypes_for_global_search", return_value=["Error Log"])
 	def test_a_doctype_the_user_cannot_read_gives_no_rows(self, _settings, _slugs, _slug):
 		hit = frappe._dict(doctype="Error Log", name="e1", title="e1", content="zarvelquint")
 		with patch(
-			"crm.api.command_palette.search_global_index",
+			"crm.api.search.records.search_global_index",
 			side_effect=lambda _text, doctypes, _limit: [hit] if "Error Log" in doctypes else [],
 		):
 			self.assertEqual(len(search_records("zarvelquint", doctypes=["Error Log"])), 1)
@@ -721,7 +715,7 @@ class TestSearchRecords(IntegrationTestCase):
 		rows = search_records("zarvelquint", limit=2)
 		self.assertEqual(self.names(rows), [self.other_lead, self.own_leads[2]])
 		self.assertEqual(self.names(rows, "CRM Organization"), [self.organization])
-		with patch("crm.api.command_palette.frappe.get_list", return_value=[]) as get_list:
+		with patch("crm.api.search.records.frappe.get_list", return_value=[]) as get_list:
 			search_records("zarvelquint", doctypes=["CRM Lead"], limit=500)
 			self.assertEqual(get_list.call_args.kwargs["limit_page_length"], MAX_RECORD_LIMIT)
 			search_records("zarvelquint", doctypes=["CRM Lead"], limit=0)
@@ -745,15 +739,15 @@ class TestSearchRecords(IntegrationTestCase):
 					[(row["doctype"], row["name"], row["title"]) for row in matches],
 					[(row["doctype"], row["name"], row["title"]) for row in rows],
 				)
-				self.assertEqual(matches, [_as_match(row) for row in rows])
+				self.assertEqual(matches, [as_match(row) for row in rows])
 
-	@patch("crm.api.command_palette.get_doctype_slug", return_value="todo")
-	@patch("crm.api.command_palette.get_doctype_slugs", return_value={"todo": "ToDo", "note": "Note"})
+	@patch("crm.api.search.records.get_doctype_slug", return_value="todo")
+	@patch("crm.api.search.records.get_doctype_slugs", return_value={"todo": "ToDo", "note": "Note"})
 	@patch("crm.global_search.get_doctypes_for_global_search", return_value=["ToDo", "Note"])
 	def test_other_doctype_rows_cut_their_content_around_the_match(self, _settings, _slugs, _slug):
 		content = "Description : " + "filler words " * 40 + "the zarvelquint renewal" + " tail" * 40
 		hit = frappe._dict(doctype="ToDo", name="td1", title="Renewal", content=content)
-		with patch("crm.api.command_palette.search_global_index", return_value=[hit]) as index:
+		with patch("crm.api.search.records.search_global_index", return_value=[hit]) as index:
 			[row] = search_records("zarvelquint", doctypes=["ToDo"])
 			self.assertEqual(index.call_args.args[1], ["ToDo"])
 
@@ -761,7 +755,7 @@ class TestSearchRecords(IntegrationTestCase):
 		self.assertLessEqual(len(row["content"]), 200)
 		self.assertIn("the zarvelquint renewal", row["content"])
 		# search keeps the whole text for older clients
-		with patch("crm.api.command_palette.search_global_index", return_value=[hit]):
+		with patch("crm.api.search.records.search_global_index", return_value=[hit]):
 			[match] = search("zarvelquint", include_activity=False)["matches"][-1:]
 		self.assertEqual(match["keywords"], content)
 
@@ -783,35 +777,47 @@ def make_named_lead(owner, name, mobile_no):
 	return doc.insert(ignore_permissions=True).name
 
 
-class TestCommandPaletteApiRules(AgentApiRules, IntegrationTestCase):
-	api_module = command_palette
-	methods = frozenset(
-		{
-			"search",
-			"search_records",
-			"search_activity",
-			"get_searchable_doctypes",
-			"save_recent_items",
-			"get_record_actions",
-			"get_related_records",
-		}
-	)
-	reads = frozenset(
-		{"search_activity", "get_searchable_doctypes", "get_record_actions", "get_related_records"}
-	)
-	# the old client posts `search`; a list of doctypes does not fit a query string
-	reads_with_post = frozenset({"search", "search_records"})
+class TestSearchApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = search_api
+	methods = frozenset({"search_records", "search_activity"})
+	reads = frozenset({"search_activity"})
+	# a list of doctypes does not fit a query string
+	reads_with_post = frozenset({"search_records"})
 
 	def test_search_records_contract(self):
 		load_crm_user_test_records()
 		lead = make_named_lead(SALES_USER, "Quillotrine Contract", "+91 70000 11111")
-		with patch("crm.api.command_palette._get_candidates", return_value=None):
+		with patch("crm.api.search.records._get_candidates", return_value=None):
 			[row] = search_records("quillotrine contract", doctypes=["CRM Lead"])
 		self.assertEqual(
 			set(row), {"doctype", "name", "title", "lead_name", "organization", "email", "mobile_no"}
 		)
 		self.assertEqual((row["doctype"], row["name"]), ("CRM Lead", lead))
 		self.assertTrue(all(isinstance(row[key], str) for key in ["doctype", "name", "title", "mobile_no"]))
+
+
+class TestCommandPaletteDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
+	deprecated_module = command_palette
+	moved = frozenset({"search"})
+
+	def test_the_old_search_path_returns_the_same_response(self):
+		self.assertEqual(command_palette.search(""), search(""))
+
+
+class TestSearchUiRules(AgentApiRules, IntegrationTestCase):
+	api_module = ui
+	methods = frozenset(
+		{
+			"search",
+			"get_searchable_doctypes",
+			"save_recent_items",
+			"get_record_actions",
+			"get_related_records",
+		}
+	)
+	reads = frozenset({"get_searchable_doctypes", "get_record_actions", "get_related_records"})
+	# the released client posts `search`
+	reads_with_post = frozenset({"search"})
 
 	def test_record_actions_contract(self):
 		load_crm_user_test_records()
