@@ -1,4 +1,4 @@
-<!-- The Customize dialog: one part of a doctype's layouts (parts.js: Details, Side panel, Quick entry, Required fields, a table's row, or a dialog record's Record dialog) edited as it is drawn, picked in the title's grouped switcher, Quick entry and a Record dialog drawn inside their Create dialog's frame, with a right panel that is always there: Fields to add at rest, the selected field's, section's or column's properties otherwise. Nothing is stored until Save; closing with changes asks to discard them. It does not close on an outside click, and Esc clears the selection first. Alt+Arrow moves what is selected. -->
+<!-- The Customize dialog: one part of a doctype's layouts (parts.js: Details, Side panel, Quick entry, Required fields, a table's row, or a dialog record's Record dialog) edited as it is drawn, picked in the title's grouped switcher, Quick entry and a Record dialog drawn inside their Create dialog's frame, with a right panel that is always there: Fields to add at rest, the selected field's, section's, column's or tab's properties otherwise. Nothing is stored until Save; closing with changes asks to discard them. It does not close on an outside click, and Esc clears the selection first. Alt+Arrow moves what is selected. -->
 <template>
   <Dialog v-model:open="open" bare size="7xl" :dismissible="false">
     <div
@@ -119,6 +119,14 @@
             "
             @remove="editor.removeSection(editor.selectedSection.value)"
           />
+          <TabProperties
+            v-else-if="editor.tabs.selectedTab.value"
+            :tab="editor.tabs.selectedTab.value"
+            :menu="tabMenus.tabMenu(editor.tabs.selectedTab.value)"
+            :isOnly="editor.state.tabs.length < 2"
+            @back="editor.select.none()"
+            @remove="tabMenus.removeTab(editor.tabs.selectedTab.value)"
+          />
           <ColumnProperties
             v-else-if="editor.selectedColumn.value"
             :section="editor.selectedColumn.value.section"
@@ -191,6 +199,8 @@ import { findPart, getPartGroups, isFormPart, rowPart } from './parts'
 import SectionProperties from './SectionProperties.vue'
 import SidePanelEditor from './SidePanelEditor.vue'
 import { useAddField } from './useAddField'
+import { useTabMenus } from './tabMenus'
+import TabProperties from './TabProperties.vue'
 import { useLayoutEditor } from './useLayoutEditor'
 
 const props = defineProps({
@@ -251,6 +261,12 @@ const menus = computed(() =>
 // Quick entry and a Record dialog draw in a picture of the Create dialog they become
 const isCreateForm = computed(() => part.value.type === 'Quick Entry')
 const IN_FRAME = '!max-w-none !px-6 !pb-2 !pt-4'
+const tabMenus = computed(() =>
+  useTabMenus(editor.value, {
+    partLabel: partLabel.value,
+    doctypeLabel: fieldsOwner.value,
+  }),
+)
 const createActions = computed(() => menus.value.createActions(startNewField))
 provide(CREATE_ACTIONS, createActions)
 const saving = ref(false)
@@ -315,6 +331,7 @@ function onContext(event, kind, item) {
   event.customizeTarget = true
   menuTarget.value = { kind, item }
   if (kind === 'field') editor.value.select.field(item)
+  else if (kind === 'tab') editor.value.tabs.select(item)
   else if (kind === 'column')
     editor.value.select.column(item.section, item.index)
   else editor.value.select.section(item)
@@ -327,6 +344,7 @@ const contextOptions = computed(() => {
   const m = menus.value
   if (target?.kind === 'field') return m.fieldMenu(target.item)
   if (target?.kind === 'section') return m.sectionMenu(target.item)
+  if (target?.kind === 'tab') return tabMenus.value.tabMenu(target.item)
   if (target?.kind === 'column')
     return m.columnMenu(target.item.section, target.item.index)
   return createActions.value

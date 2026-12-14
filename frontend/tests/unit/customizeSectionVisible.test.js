@@ -73,8 +73,8 @@ describe('Customize dialog: the section menu’s Visible switch', () => {
   const section = reactive({ name: 's', label: 'Deal', columns: [] })
   const editor = {
     isForm: true,
-    state: { sections: [section], canChangeFields: false },
-    sectionIndex: () => 0,
+    state: { sections: [section], tabs: [], canChangeFields: false },
+    tabs: { siblingsOf: () => [section], openTab: { value: null } },
   }
   const visibleSwitch = () =>
     useEditorMenus(editor, 'Details')

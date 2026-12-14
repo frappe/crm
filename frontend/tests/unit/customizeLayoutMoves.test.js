@@ -6,7 +6,6 @@ import {
   appendField,
   canStepField,
   moveColumn,
-  moveSection,
   removeColumn,
   removeSection,
   setColumnCount,
@@ -158,12 +157,15 @@ describe('sections', () => {
     expect(sections[1].columns).toHaveLength(2)
   })
 
-  it('moves a section and gives back a removed one’s fields', () => {
+  it('adds a section on the tab it is given', () => {
+    const sections = [section('deal', ['a'])]
+    const index = addSection(sections, 0, { label: '', tab: 'more' })
+    expect(sections[index].tab).toBe('more')
+  })
+
+  it('gives back a removed section’s fields', () => {
     const sections = [section('deal', ['a']), section('org', ['b'], ['c'])]
-    expect(moveSection(sections, 0, 1)).toBe(1)
-    expect(sections.map((s) => s.name)).toEqual(['org', 'deal'])
-    expect(moveSection(sections, 0, -1)).toBe(0)
-    expect(removeSection(sections, 0)).toEqual(['b', 'c'])
+    expect(removeSection(sections, 1)).toEqual(['b', 'c'])
     expect(sections.map((s) => s.name)).toEqual(['deal'])
   })
 })

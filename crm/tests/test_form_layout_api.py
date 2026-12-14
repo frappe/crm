@@ -250,14 +250,99 @@ class TestFormLayoutApi(IntegrationTestCase):
 		hidden = [section["name"] for section in sections if section["hidden"]]
 		self.assertEqual(hidden, ["organization_section", "contact_section"])
 
-	def test_a_section_moved_back_onto_a_passed_tab_joins_the_tab_before_it(self):
+	def test_tabs_keep_the_order_given_not_the_sections_order(self):
 		layout = get_form_layout("CRM Deal", "Details")
 		first, second = layout["sections"]
+		tabs = list(reversed(layout["tabs"]))
 
-		save_form_layout("CRM Deal", "Details", sections=[second, first], tabs=layout["tabs"])
+		save_form_layout("CRM Deal", "Details", sections=[first, second], tabs=tabs)
 
 		stored = self.stored("Data Fields")
 		self.assertEqual([tab["name"] for tab in stored], ["second_tab", "first_tab"])
+		self.assertEqual([s["name"] for s in stored[0]["sections"]], ["more_section"])
+		self.assertEqual([s["name"] for s in stored[1]["sections"]], ["deal_section"])
+
+	def test_a_tab_with_no_sections_is_kept(self):
+		layout = get_form_layout("CRM Deal", "Details")
+		first, _second = layout["sections"]
+		tabs = [*layout["tabs"], {"name": "empty_tab", "label": "Later"}]
+
+		save_form_layout("CRM Deal", "Details", sections=[first], tabs=tabs)
+
+		self.assertEqual(
+			[(tab["name"], tab.get("label"), len(tab["sections"])) for tab in self.stored("Data Fields")],
+			[("first_tab", "Overview", 1), ("second_tab", "More", 0), ("empty_tab", "Later", 0)],
+		)
+		self.assertEqual(
+			get_form_layout("CRM Deal", "Details")["tabs"][1:],
+			[{"name": "second_tab", "label": "More"}, {"name": "empty_tab", "label": "Later"}],
+		)
+		self.assertEqual(
+			[tab["sections"] for tab in get_fields_layout("CRM Deal", "Data Fields")][1:], [[], []]
+		)
+
+	def test_a_renamed_tab_keeps_its_name_and_its_other_keys(self):
+		details = json.loads(json.dumps(DEAL_DETAILS))
+		details[1]["icon"] = "lucide-star"
+		self.store_layout("Data Fields", details)
+		layout = get_form_layout("CRM Deal", "Details")
+		layout["tabs"][1]["label"] = "Pricing"
+
+		save_form_layout("CRM Deal", "Details", sections=layout["sections"], tabs=layout["tabs"])
+
+		tab = self.stored("Data Fields")[1]
+		self.assertEqual((tab["name"], tab["label"], tab["icon"]), ("second_tab", "Pricing", "lucide-star"))
+
+	def test_a_section_lands_in_the_tab_it_names(self):
+		layout = get_form_layout("CRM Deal", "Details")
+		first, second = layout["sections"]
+		first["tab"] = "second_tab"
+		lost = {"name": "lost", "label": "", "tab": "no_such_tab", "columns": [{"name": "l", "fields": []}]}
+
+		save_form_layout("CRM Deal", "Details", sections=[second, first, lost], tabs=layout["tabs"])
+
+		stored = self.stored("Data Fields")
+		self.assertEqual(stored[0]["sections"], [])
+		self.assertEqual([s["name"] for s in stored[1]["sections"]], ["more_section", "deal_section", "lost"])
+
+	def test_sections_saved_without_tabs_keep_the_tabs_they_have(self):
+		layout = get_form_layout("CRM Deal", "Details")
+
+		save_form_layout("CRM Deal", "Details", sections=layout["sections"])
+
+		self.assertEqual(
+			[(tab["name"], tab["label"]) for tab in self.stored("Data Fields")],
+			[("first_tab", "Overview"), ("second_tab", "More")],
+		)
+
+	def test_two_tabs_with_one_name_are_refused(self):
+		layout = get_form_layout("CRM Deal", "Details")
+		tabs = [*layout["tabs"], {"name": "first_tab", "label": "Again"}]
+
+		with self.assertRaises(frappe.ValidationError):
+			save_form_layout("CRM Deal", "Details", sections=layout["sections"], tabs=tabs)
+
+	def test_quick_entry_saves_tabs_as_details_does(self):
+		FormLayoutStore("CRM Deal", "Quick Entry").write(json.dumps(DEAL_DETAILS))
+		layout = get_form_layout("CRM Deal", "Quick Entry")
+		first, second = layout["sections"]
+		second["tab"] = "first_tab"
+		tabs = [{"name": "new_tab", "label": "Extra"}, *layout["tabs"]]
+		tabs[1]["label"] = "Main"
+
+		save_form_layout("CRM Deal", "Quick Entry", sections=[first, second], tabs=tabs)
+
+		stored = json.loads(
+			frappe.db.get_value("CRM Fields Layout", {"dt": "CRM Deal", "type": "Quick Entry"}, "layout")
+		)
+		self.assertEqual(
+			[(tab["name"], tab.get("label"), [s["name"] for s in tab["sections"]]) for tab in stored],
+			[
+				("new_tab", "Extra", []),
+				("first_tab", "Main", ["deal_section", "more_section"]),
+				("second_tab", "More", []),
+			],
+		)
 
 	def test_field_changes_become_property_setters(self):
 		save_form_layout(

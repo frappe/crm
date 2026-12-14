@@ -14,3 +14,24 @@
 .customize-fields-list > .customize-panel-dragged > * {
   visibility: hidden;
 }
+
+/* a section held over a tab's name lands in that tab, not in the list: no
+   landing line, and only its title line in the hand, below the pointer so
+   the tab's ring shows */
+.customize-over-tab [data-section].customize-drag-slot {
+  visibility: hidden;
+}
+.customize-over-tab .customize-drag-item[data-section] {
+  @apply rounded-4 shadow-lg;
+  width: max-content !important;
+  height: auto !important;
+  translate: 0 2rem;
+}
+.customize-over-tab .customize-drag-item[data-section] > :not(:first-child) {
+  display: none;
+}
+
+/* a tab in the hand lifts off the row */
+.customize-drag-item[data-tab-name] {
+  @apply rounded-4 px-2 shadow-lg;
+}
