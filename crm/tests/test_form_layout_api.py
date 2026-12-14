@@ -237,6 +237,11 @@ class TestFormLayoutApi(IntegrationTestCase):
 		self.assertTrue(layout["is_default"])
 		self.assertFalse(frappe.db.exists("CRM Fields Layout", {"dt": "CRM Deal", "type": "Side Panel"}))
 
+	def test_the_side_panel_default_has_no_field_sections(self):
+		# the desktop record page hides the default field sections until a layout is saved
+		self.assertEqual(get_form_layout("CRM Deal", "Side Panel", default=True)["sections"], [])
+		self.assertTrue(get_form_layout("CRM Deal", "Details", default=True)["sections"])
+
 	def test_a_sales_manager_saves_the_layout_but_not_field_changes(self):
 		user = make_user("form-layout-manager@example.com", "Sales Manager")
 		frappe.set_user(user)

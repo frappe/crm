@@ -85,6 +85,7 @@
             :menu="menus.fieldMenu(editor.selectedField.value.fieldname)"
             :canChange="editor.state.canChangeFields"
             @back="editor.select.none()"
+            @change="(key, value) => (editor.selectedField.value[key] = value)"
           />
           <SectionProperties
             v-else-if="editor.selectedSection.value"
@@ -93,6 +94,7 @@
             :isDetails="isDetails"
             :focusLabel="Boolean(editor.selection.value?.focusLabel)"
             @back="editor.select.none()"
+            @change="(key, value) => (editor.selectedSection.value[key] = value)"
             @columns="(count) => editor.setColumnCount(editor.selectedSection.value, count)"
             @remove="editor.removeSection(editor.selectedSection.value)"
           />
@@ -127,10 +129,9 @@
             :doctypeLabel="noun"
             :partLabel="partLabel"
             :rowMenu="menus.addRowMenu"
-            :canCreate="editor.state.canChangeFields"
+            :actions="createActions"
+            :loading="!editor.loaded.value"
             @add="(fieldname) => editor.addField(fieldname)"
-            @newField="isCreating = true"
-            @newSection="editor.addSection()"
           />
         </aside>
       </div>
@@ -198,6 +199,7 @@ const isDetails = computed(() => part.value === 'Details')
 const partLabel = computed(() => PARTS.find((p) => p.value === part.value).label)
 const menus = computed(() => useEditorMenus(editor.value, partLabel.value))
 const isCreating = ref(false)
+const createActions = computed(() => menus.value.createActions(startNewField))
 const saving = ref(false)
 const newFieldTypes = computed(() => {
   const allowed = editorFieldTypes(isDetails.value ? 'details' : 'sidePanel')
@@ -267,7 +269,7 @@ const contextOptions = computed(() => {
   if (target?.kind === 'section') return m.sectionMenu(target.item)
   if (target?.kind === 'column')
     return m.columnMenu(target.item.section, target.item.index)
-  return m.emptySpaceMenu(startNewField)
+  return createActions.value
 })
 function startNewField() {
   editor.value.select.none()

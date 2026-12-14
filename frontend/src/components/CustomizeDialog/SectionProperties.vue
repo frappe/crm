@@ -9,10 +9,11 @@
     />
     <PropertyRow :label="__('Label')">
       <TextInput
-        v-model="section.label"
+        :modelValue="section.label"
         size="md"
         class="w-full"
         :placeholder="__('No label')"
+        @update:modelValue="(value) => emit('change', 'label', value)"
       />
     </PropertyRow>
     <PropertyRow v-if="isDetails" :label="__('Columns')">
@@ -23,7 +24,10 @@
       />
     </PropertyRow>
     <PropertyRow v-else :label="__('Starts collapsed')">
-      <Switch v-model="section.collapsed" />
+      <Switch
+        :modelValue="Boolean(section.collapsed)"
+        @update:modelValue="(value) => emit('change', 'collapsed', value)"
+      />
     </PropertyRow>
     <div class="-ml-2 mt-3">
       <Button
@@ -51,7 +55,7 @@ const props = defineProps({
   /** Rename and a new section put the cursor in Label. */
   focusLabel: { type: Boolean, default: false },
 })
-const emit = defineEmits(['back', 'columns', 'remove'])
+const emit = defineEmits(['back', 'change', 'columns', 'remove'])
 
 const counts = [1, 2, 3].map((count) => ({ label: String(count), value: count }))
 

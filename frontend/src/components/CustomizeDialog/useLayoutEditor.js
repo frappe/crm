@@ -184,6 +184,13 @@ export function useLayoutEditor(doctype, part) {
     select.section(state.sections[index], true)
   }
 
+  /** Puts the sections in the order of `names`, as a drag leaves them. */
+  function orderSections(names) {
+    state.sections = names.map((name) =>
+      state.sections.find((section) => section.name === name),
+    )
+  }
+
   function removeSection(section) {
     moves.removeSection(state.sections, sectionIndex(section))
     select.none()
@@ -277,6 +284,7 @@ export function useLayoutEditor(doctype, part) {
     createField,
     addSection,
     removeSection,
+    orderSections,
     moveSection,
     setColumnCount,
     addColumn,

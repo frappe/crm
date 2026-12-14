@@ -38,10 +38,16 @@ class FormLayoutStore:
 			return get_default_side_panel(self.doctype)
 		return get_default_layout(self.doctype)
 
+	@property
+	def shown_default(self) -> list:
+		"""The default as the desktop record page shows it: no Side Panel field sections until a layout
+		is saved (see get_side_panel_layout)."""
+		return [] if self.part == "Side Panel" else self.default
+
 	def get_layout(self, default: bool = False) -> dict:
 		"""`{tabs, sections, is_default}`: the saved layout, else the default one."""
 		saved = None if default else self.saved
-		stored = saved or self.default
+		stored = saved or self.shown_default
 		tabs = self.get_tabs(stored)
 		sections = [to_section(section, tab["name"]) for tab in tabs for section in tab.pop("sections")]
 		return {"tabs": tabs if self.part == "Details" else [], "sections": sections, "is_default": not saved}

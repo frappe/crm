@@ -12,21 +12,21 @@
     </p>
     <PropertyRow :label="__('Label')">
       <TextInput
-        v-model="field.label"
+        v-bind="bind('label')"
         size="md"
         class="w-full"
         :disabled="!canChange"
       />
     </PropertyRow>
     <PropertyRow :label="__('Required')">
-      <Switch v-model="reqd" :disabled="!canChange" />
+      <Switch v-bind="bindSwitch('reqd')" :disabled="!canChange" />
     </PropertyRow>
     <PropertyRow :label="__('Read-only')">
-      <Switch v-model="readOnly" :disabled="!canChange" />
+      <Switch v-bind="bindSwitch('read_only')" :disabled="!canChange" />
     </PropertyRow>
     <PropertyRow :label="__('Default')">
       <TextInput
-        v-model="field.default"
+        v-bind="bind('default')"
         size="md"
         class="w-full"
         :placeholder="__('None')"
@@ -35,7 +35,7 @@
     </PropertyRow>
     <PropertyRow :label="__('Help text')">
       <TextInput
-        v-model="field.description"
+        v-bind="bind('description')"
         size="md"
         class="w-full"
         :placeholder="__('Add help text')"
@@ -51,7 +51,7 @@
       :label="condition.label"
     >
       <TextInput
-        v-model="field[condition.key]"
+        v-bind="bind(condition.key)"
         size="md"
         class="w-full font-mono"
         :placeholder="condition.placeholder"
@@ -63,26 +63,26 @@
 
 <script setup>
 import { Switch, TextInput } from 'frappe-ui'
-import { computed } from 'vue'
 import PanelHeader from './PanelHeader.vue'
 import PropertyRow from './PropertyRow.vue'
 
 const props = defineProps({
-  /** The field's properties, edited in place. */
+  /** The field's properties; a change goes out as `change` (key, value). */
   field: { type: Object, required: true },
   /** The field's menu, as its right-click shows it. */
   menu: { type: Array, required: true },
   canChange: { type: Boolean, default: false },
 })
-const emit = defineEmits(['back'])
+const emit = defineEmits(['back', 'change'])
 
-const asSwitch = (key) =>
-  computed({
-    get: () => Boolean(props.field[key]),
-    set: (value) => (props.field[key] = value ? 1 : 0),
-  })
-const reqd = asSwitch('reqd')
-const readOnly = asSwitch('read_only')
+const bind = (key) => ({
+  modelValue: props.field[key],
+  'onUpdate:modelValue': (value) => emit('change', key, value),
+})
+const bindSwitch = (key) => ({
+  modelValue: Boolean(props.field[key]),
+  'onUpdate:modelValue': (value) => emit('change', key, value ? 1 : 0),
+})
 
 // Frappe's own condition text, such as eval:doc.status == "Won"
 const conditions = [

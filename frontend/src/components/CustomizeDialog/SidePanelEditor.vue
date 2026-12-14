@@ -9,7 +9,7 @@
     @end="drag.onEnd"
     @update:modelValue="
       (sections) =>
-        drag.onUpdate(sections, (names) => (editor.state.sections = byName(sections, names)))
+        drag.onUpdate(sections, editor.orderSections)
     "
   >
     <template #item="{ element: section }">
@@ -79,6 +79,14 @@
         </Draggable>
       </div>
     </template>
+    <template #footer>
+      <p
+        v-if="!editor.state.sections.length"
+        class="flex h-9 items-center text-base text-ink-gray-5"
+      >
+        {{ __('No sections. Add a field from the right to start one.') }}
+      </p>
+    </template>
   </Draggable>
 </template>
 
@@ -100,7 +108,5 @@ const emit = defineEmits(['context'])
 
 const record = inject(CUSTOMIZE_RECORD)
 const drag = useSortDrag((names, apply) => apply(names))
-const byName = (items, names) =>
-  names.map((name) => items.find((item) => item.name === name))
 const fieldOf = (element) => props.editor.state.fields[element.name]
 </script>

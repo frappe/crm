@@ -1,4 +1,4 @@
-<!-- The right panel at rest: a search line and this doctype's fields that are not in the part. A click adds a field (to the shortest column of the first section, selected); its ⋯ and a right-click add it to a chosen section. New field and New section end the list. -->
+<!-- The right panel at rest: a search line and this doctype's fields that are not in the part. A click adds a field (to the shortest column of the first section, selected); its ⋯ and a right-click add it to a chosen section. New field and New section sit under the list for now. -->
 <template>
   <div class="flex flex-col">
     <div class="flex h-12 items-center text-lg-semibold text-ink-gray-9">
@@ -13,7 +13,13 @@
         <span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
       </template>
     </TextInput>
-    <ContextMenu :options="menuField ? rowMenu(menuField) : []">
+    <div v-if="loading" class="mt-2 flex flex-col">
+      <div v-for="row in 6" :key="row" class="flex h-9 items-center gap-2">
+        <Skeleton class="h-3 w-32" />
+        <Skeleton class="ml-auto h-3 w-14" />
+      </div>
+    </div>
+    <ContextMenu v-else :options="menuField ? rowMenu(menuField) : []">
       <div class="mt-2 flex flex-col">
         <div
           v-for="field in shown"
@@ -53,26 +59,22 @@
         </div>
       </div>
     </ContextMenu>
-    <div class="-ml-2 mt-1 flex flex-col items-start">
+    <!-- a placeholder spot for New field and New section until their place is ruled -->
+    <div v-if="!loading" class="-ml-2 mt-1 flex flex-col items-start">
       <Button
-        v-if="canCreate"
+        v-for="action in actions"
+        :key="action.label"
         variant="ghost"
-        icon-left="lucide-plus"
-        :label="__('New field')"
-        @click="emit('newField')"
-      />
-      <Button
-        variant="ghost"
-        icon-left="lucide-plus"
-        :label="__('New section')"
-        @click="emit('newSection')"
+        :icon-left="action.icon"
+        :label="action.label"
+        @click="action.onClick"
       />
     </div>
   </div>
 </template>
 
 <script setup>
-import { Button, ContextMenu, Dropdown, TextInput } from 'frappe-ui'
+import { Button, ContextMenu, Dropdown, Skeleton, TextInput } from 'frappe-ui'
 import { computed, ref } from 'vue'
 
 const props = defineProps({
@@ -81,9 +83,12 @@ const props = defineProps({
   partLabel: { type: String, required: true },
   /** A row's menu, by fieldname: one Add item per section. */
   rowMenu: { type: Function, required: true },
-  canCreate: { type: Boolean, default: false },
+  /** The part's layout is loading: rows stand in for the list. */
+  loading: { type: Boolean, default: false },
+  /** New field and New section (useEditorMenus' createActions). */
+  actions: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['add', 'newField', 'newSection'])
+const emit = defineEmits(['add'])
 
 const query = ref('')
 const menuField = ref(null)

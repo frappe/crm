@@ -169,7 +169,12 @@ export function useEditorMenus(editor, partLabel) {
     }))
   }
 
-  function emptySpaceMenu(onNewField) {
+  /**
+   * New section and New field as plain actions: the empty-space menu and the
+   * panel's buttons both draw these, so a trigger moves without touching what
+   * the actions do. `onNewField` opens the New field form.
+   */
+  function createActions(onNewField) {
     return [
       {
         label: __('New section'),
@@ -184,7 +189,7 @@ export function useEditorMenus(editor, partLabel) {
     ].filter(Boolean)
   }
 
-  return { fieldMenu, sectionMenu, columnMenu, addRowMenu, emptySpaceMenu }
+  return { fieldMenu, sectionMenu, columnMenu, addRowMenu, createActions }
 }
 
 export function sectionLabel(section) {
