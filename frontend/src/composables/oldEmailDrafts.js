@@ -1,16 +1,15 @@
 import { getEmailDraft, setEmailDraft } from '@framework/ui/components/Composer'
 
-// Lead and Deal pages still write with CommunicationArea, which reads these keys.
-const OLD_WRITER_DOCTYPES = ['CRM Lead', 'CRM Deal']
 const MEDIA = 'img, video, iframe, embed, object'
 
 /**
  * Moves the user's unsent emails that CRM's old record page writer kept
  * (`emailBoxContent-<email>-<doctype>-<name>`) into the record email writer,
- * then removes the old keys.
+ * then removes the old keys. Version 15 and 16 still write these keys, so a
+ * site that upgrades brings them along.
  *
  * A key stays when it names none of `doctypes`, or more than one of them, as
- * "Follow-up-X" can, or names a Lead or a Deal. It also stays while the writer
+ * "Follow-up-X" can. It also stays while the writer
  * holds a draft for the record, so the next load imports it once that draft is
  * gone. `loadSignature` gives the user's signature: a body of only the
  * signature is no draft. It is read only when a key can move.
@@ -37,8 +36,7 @@ function oldDraftRecord(key, doctypes) {
     (doctype) =>
       key.startsWith(`${doctype}-`) && key.length > doctype.length + 1,
   )
-  if (matches.length !== 1 || OLD_WRITER_DOCTYPES.includes(matches[0]))
-    return null
+  if (matches.length !== 1) return null
   const [doctype] = matches
   return { key, doctype, name: key.slice(doctype.length + 1) }
 }
