@@ -7,7 +7,14 @@
   >
     <template #subtitle>
       <div class="flex min-w-0 items-center gap-1 text-base text-ink-gray-5">
-        <span class="truncate">{{ CREATED_IN[doctype] }}</span>
+        <PeriodPicker
+          class="h-5 shrink-0 text-base"
+          :period="doctype"
+          :labels="RECORD_LABELS"
+          :title="__('Show')"
+          @change="setDoctype"
+        />
+        <span class="truncate">{{ __('created in') }}</span>
         <PeriodPicker
           class="h-5 shrink-0 text-base"
           :period="config?.period"
@@ -18,23 +25,10 @@
     <template #tabs>
       <Filter
         :key="doctype"
-        variant="outline"
-        :modelValue="{ data: {}, params: { filters: config?.filters || {} } }"
-        :doctype="doctype === 'Lead' ? 'CRM Lead' : 'CRM Deal'"
-        :fields="doctype === 'Both' ? sharedFields : null"
-        @update="(filters) => emit('update:config', { ...config, filters })"
-      >
-        <template #header>
-          <div class="mb-3 flex items-center justify-between gap-4 px-2">
-            <span class="text-base text-ink-gray-5">{{ __('Show') }}</span>
-            <TabButtons
-              :modelValue="doctype"
-              :options="DOCTYPE_OPTIONS"
-              @update:modelValue="setDoctype"
-            />
-          </div>
-        </template>
-      </Filter>
+        v-model="conditions"
+        :doctype="filterDoctype"
+        :fields="doctype === 'Both' ? sharedFieldnames : undefined"
+      />
     </template>
     <template #default="{ rows }">
       <HomeTable v-model:sort="sort" :columns="columns" :rows="visible(rows)">
@@ -63,16 +57,27 @@
   </HomeWidget>
 </template>
 <script setup>
-import Filter from '@/components/Filter.vue'
 import HomeTable from '@/components/Home/HomeTable.vue'
 import HomeWidget from '@/components/Home/HomeWidget.vue'
 import PeriodPicker from '@/components/Home/PeriodPicker.vue'
 import { homeColumns } from '@/components/Home/columns'
 import { useHomeWidget } from '@/composables/homeWidget'
 import { usersStore } from '@/stores/users'
+import { getMeta } from '@/stores/meta'
 import { fieldsOnBoth, filtersFor, shortDuration, sortRows } from '@/utils/home'
-import { TabButtons, Tooltip, createResource } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import {
+  getBareLikeCondition,
+  getFilterDict,
+  getWireFilters,
+} from '@/utils/genericListView'
+import {
+  Filter,
+  getFilterableFields,
+  parseFilters,
+  serializeFilters,
+} from '@framework/ui/components/Filter'
+import { Tooltip } from 'frappe-ui'
+import { computed, ref, watch } from 'vue'
 
 const props = defineProps({ config: { type: Object, default: null } })
 
@@ -82,40 +87,68 @@ const { getUser } = usersStore()
 
 const doctype = computed(() => props.config?.doctype || 'Both')
 
-const CREATED_IN = {
-  Both: __('Leads and deals created in'),
-  Deal: __('Deals created in'),
-  Lead: __('Leads created in'),
+// the subtitle's sentence: "<Leads and deals> created in <Last month>"
+const RECORD_LABELS = {
+  Both: __('Leads and deals'),
+  Deal: __('Deals'),
+  Lead: __('Leads'),
 }
 
-const DOCTYPE_OPTIONS = [
-  { label: __('Both'), value: 'Both' },
-  { label: __('Deals'), value: 'Deal' },
-  { label: __('Leads'), value: 'Lead' },
-]
-
-const filterableFields = (doctype) =>
-  createResource({
-    url: 'crm.api.list_view.get_filter_fields',
-    method: 'GET',
-    cache: ['filterableFields', doctype],
-    params: { doctype },
-    auto: true,
-  })
-const fieldsByDoctype = {
-  Lead: filterableFields('CRM Lead'),
-  Deal: filterableFields('CRM Deal'),
+const DOCTYPES = { Lead: 'CRM Lead', Deal: 'CRM Deal' }
+const metas = { Lead: getMeta('CRM Lead'), Deal: getMeta('CRM Deal') }
+// the fields a doctype filters on, the standard ones (owner, _assign…) too
+function getFields(value) {
+  const fields = metas[value].doctypeMeta.value?.fields
+  return fields ? getFilterableFields(fields, DOCTYPES[value]) : []
 }
-
+// Both filters on the fields a lead and a deal share, from the lead's meta
 const sharedFields = computed(() =>
-  fieldsOnBoth(fieldsByDoctype.Lead.data, fieldsByDoctype.Deal.data),
+  fieldsOnBoth(getFields('Lead'), getFields('Deal')),
+)
+const sharedFieldnames = computed(() =>
+  sharedFields.value.map((field) => field.fieldname),
+)
+const getFilterKey = (value) => (value === 'Deal' ? 'Deal' : 'Lead')
+const filterDoctype = computed(() => DOCTYPES[getFilterKey(doctype.value)])
+const filterFields = computed(() => getFields(getFilterKey(doctype.value)))
+
+// the kit Filter's conditions; a half-made one stays here until it has a value
+const conditions = ref([])
+const getConditionFilters = () =>
+  getFilterDict(serializeFilters(conditions.value))
+const isSameFilters = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b)
+
+watch(filterFields, (fields) => setConditions(props.config?.filters, fields), {
+  immediate: true,
+})
+// a config set from outside (Cancel in edit mode, the server's layout)
+watch(
+  () => props.config?.filters,
+  (filters) => {
+    if (isSameFilters(filters, getConditionFilters())) return
+    setConditions(filters, filterFields.value)
+  },
+)
+watch(
+  conditions,
+  () => {
+    const filters = getConditionFilters()
+    if (isSameFilters(props.config?.filters, filters)) return
+    emit('update:config', { ...props.config, filters })
+  },
+  { deep: true },
 )
 
+function setConditions(filters, fields) {
+  const wire = getWireFilters(filters || {}, fields)
+  conditions.value = parseFilters(fields, wire).map(getBareLikeCondition)
+}
+
 function setDoctype(value) {
-  const fields =
-    value === 'Both' ? sharedFields.value : fieldsByDoctype[value].data || []
+  const fields = value === 'Both' ? sharedFields.value : getFields(value)
   const filters = filtersFor(props.config?.filters, fields)
   emit('update:config', { ...props.config, doctype: value, filters })
+  setConditions(filters, getFields(getFilterKey(value)))
 }
 
 // Stat columns are as wide as their short label, so Member keeps the rest of a half-width card.
