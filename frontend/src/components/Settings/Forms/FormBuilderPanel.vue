@@ -849,7 +849,11 @@ async function ensureLinkOptions(doctype) {
     const read = useCall({
       url: `/api/v2/document/${doctype}`,
       method: 'GET',
-      params: { fields: ['name'], order_by: 'name asc', limit: LINK_OPTIONS_LIMIT },
+      params: {
+        fields: ['name'],
+        order_by: 'name asc',
+        limit: LINK_OPTIONS_LIMIT,
+      },
       immediate: false,
     })
     linkOptions[doctype] = ((await read.submit()) || []).map((r) => r.name)
@@ -881,7 +885,9 @@ async function grantGuestSelect(doctype) {
   if (!doctype || grantingSelect[doctype]) return
   grantingSelect[doctype] = true
   try {
-    const res = await call('crm.api.settings.ui.grant_guest_link_access', { doctype })
+    const res = await call('crm.api.settings.ui.grant_guest_link_access', {
+      doctype,
+    })
     guestSelect[doctype] = !!res?.guest_can_select
     if (guestSelect[doctype]) {
       // records are now guest-visible — refresh the preview dropdown
