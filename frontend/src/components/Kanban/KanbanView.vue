@@ -16,8 +16,12 @@
         <div
           v-if="!column.column.delete"
           class="flex flex-col gap-2.5 min-w-72 w-72 hover:bg-surface-gray-2 rounded-6 p-2.5"
+          @contextmenu="openContextMenu($event, column)"
         >
-          <div class="flex gap-2 items-center group justify-between">
+          <div
+            class="flex gap-2 items-center group justify-between"
+            data-column-header
+          >
             <div class="flex items-center text-base">
               <Popover bare>
                 <template #trigger>
@@ -73,6 +77,7 @@
               <Button
                 icon="lucide-plus"
                 variant="ghost"
+                :aria-label="options.newLabel"
                 @click="options.onNewClick(column)"
               />
             </div>
@@ -214,15 +219,25 @@
       </Combobox>
     </div>
   </ScrollArea>
+  <GenericRowContextMenu
+    v-if="contextMenu"
+    :at="contextMenu.at"
+    :options="contextMenu.options"
+    @close="contextMenu = null"
+  />
 </template>
 <script setup>
+import { getKanbanColumnGroups } from '@/components/ContextMenu/listMenu'
+import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import RefreshIcon from '@/components/Icons/RefreshIcon.vue'
+import GenericRowContextMenu from '@/components/ListViews/GenericRowContextMenu.vue'
+import { keepsBrowserMenu } from '@/utils/rowContextMenu'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import { getStatusDotProps } from '@/composables/useRecordStatus'
 import { isTouchScreenDevice, colors, parseColor } from '@/utils'
 import Draggable from 'vuedraggable'
 import { Combobox, Dropdown, Popover, ScrollArea } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 
 const props = defineProps({
   options: {
@@ -237,6 +252,10 @@ const props = defineProps({
       // (column, index) => a column's dot colour; without it, columns with
       // no colour get one in turn
       getColumnColor: null,
+      // the column's + as a menu item, such as "New Deal"
+      newLabel: '',
+      // (record) => a card's right-click menu options, as a list row's
+      getCardMenu: null,
     }),
   },
 })
@@ -297,6 +316,36 @@ function actions(column) {
       ],
     },
   ]
+}
+
+// a card's or a column header's right-click menu at the pointer; anywhere
+// else the page's menu takes it
+const contextMenu = shallowRef(null)
+
+function openContextMenu(event, column) {
+  if (keepsBrowserMenu(event)) return
+  const options = getContextMenuOptions(event.target, column)
+  if (!options?.length) return
+  event.preventDefault()
+  contextMenu.value = { at: { x: event.clientX, y: event.clientY }, options }
+}
+
+function getContextMenuOptions(target, column) {
+  const name = target.closest('[data-row-name]')?.dataset.rowName
+  if (name) {
+    const record = column.data.find((row) => String(row.name) === name)
+    return record && props.options.getCardMenu?.(record)
+  }
+  if (!target.closest('[data-column-header]')) return null
+  return menuOptions(getColumnGroups(column))
+}
+
+function getColumnGroups(column) {
+  return getKanbanColumnGroups({
+    newLabel: props.options.newLabel,
+    onNew: props.options.onNewClick && (() => props.options.onNewClick(column)),
+    actions: actions(column),
+  })
 }
 
 function addColumn(e) {

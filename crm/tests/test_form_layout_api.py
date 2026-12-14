@@ -7,6 +7,7 @@ from crm.api import customize
 from crm.api.customize import get_form_layout, reset_form_layout, save_form_layout
 from crm.api.customize import ui as customize_ui
 from crm.api.customize.ui import get_link_targets
+from crm.api.record.fields_layout import get_fields_layout
 from crm.form_layout.store import FormLayoutStore
 from crm.tests.test_record_api import AgentApiRules
 
@@ -173,6 +174,83 @@ class TestFormLayoutApi(IntegrationTestCase):
 		self.assertEqual(stored[0]["sections"][0]["columns"][0]["label"], "Stage")
 		self.assertEqual(stored[0]["sections"][0]["columns"][1]["fields"], ["deal_owner", "website"])
 		self.assertFalse(stored[0]["sections"][1]["hideLabel"])
+
+	def test_a_section_comes_with_hidden_and_its_condition(self):
+		won = 'eval:doc.status == "Won"'
+		details = json.loads(json.dumps(DEAL_DETAILS))
+		details[0]["sections"][0]["depends_on"] = won
+		details[1]["sections"][0]["hidden"] = True
+		self.store_layout("Data Fields", details)
+
+		first, second = get_form_layout("CRM Deal", "Details")["sections"]
+
+		self.assertEqual((first["hidden"], first["depends_on"]), (False, won))
+		self.assertEqual((second["hidden"], second["depends_on"]), (True, ""))
+
+	def test_a_section_saves_hidden_and_its_condition_and_drops_them_when_cleared(self):
+		won = 'eval:doc.status == "Won"'
+		layout = get_form_layout("CRM Deal", "Details")
+		first, second = layout["sections"]
+		first["depends_on"] = won
+		second["hidden"] = True
+		tabs = layout["tabs"]
+
+		save_form_layout("CRM Deal", "Details", sections=[first, second], tabs=tabs)
+
+		stored = self.stored("Data Fields")
+		self.assertEqual(stored[0]["sections"][0]["depends_on"], won)
+		self.assertNotIn("hidden", stored[0]["sections"][0])
+		self.assertIs(stored[1]["sections"][0]["hidden"], True)
+		self.assertNotIn("depends_on", stored[1]["sections"][0])
+
+		first["depends_on"] = ""
+		second["hidden"] = False
+		save_form_layout("CRM Deal", "Details", sections=[first, second], tabs=tabs)
+
+		stored = self.stored("Data Fields")
+		self.assertNotIn("depends_on", stored[0]["sections"][0])
+		self.assertNotIn("hidden", stored[1]["sections"][0])
+
+	def test_a_section_sent_without_hidden_or_a_condition_keeps_them(self):
+		details = json.loads(json.dumps(DEAL_DETAILS))
+		details[0]["sections"][0].update(hidden=True, depends_on="eval:doc.probability > 50")
+		self.store_layout("Data Fields", details)
+		layout = get_form_layout("CRM Deal", "Details")
+		first, second = layout["sections"]
+		del first["hidden"], first["depends_on"]
+
+		save_form_layout("CRM Deal", "Details", sections=[first, second], tabs=layout["tabs"])
+
+		section = self.stored("Data Fields")[0]["sections"][0]
+		self.assertIs(section["hidden"], True)
+		self.assertEqual(section["depends_on"], "eval:doc.probability > 50")
+
+	def test_a_side_panel_section_saves_its_condition(self):
+		[section] = get_form_layout("CRM Deal", "Side Panel")["sections"]
+		section["depends_on"] = 'eval:doc.status == "Won"'
+
+		save_form_layout("CRM Deal", "Side Panel", sections=[section])
+
+		self.assertEqual(self.stored("Side Panel")[1]["depends_on"], 'eval:doc.status == "Won"')
+
+	def test_the_record_page_gets_the_section_condition(self):
+		won = 'eval:doc.status == "Won"'
+		layout = get_form_layout("CRM Deal", "Details")
+		first, second = layout["sections"]
+		first["depends_on"] = won
+		second["hidden"] = True
+		save_form_layout("CRM Deal", "Details", sections=[first, second], tabs=layout["tabs"])
+
+		tabs = get_fields_layout("CRM Deal", "Data Fields")
+
+		self.assertEqual(tabs[0]["sections"][0]["depends_on"], won)
+		self.assertIs(tabs[1]["sections"][0]["hidden"], True)
+
+	def test_deals_shipped_quick_entry_has_hidden_sections(self):
+		sections = get_form_layout("CRM Deal", "Quick Entry", default=True)["sections"]
+
+		hidden = [section["name"] for section in sections if section["hidden"]]
+		self.assertEqual(hidden, ["organization_section", "contact_section"])
 
 	def test_a_section_moved_back_onto_a_passed_tab_joins_the_tab_before_it(self):
 		layout = get_form_layout("CRM Deal", "Details")

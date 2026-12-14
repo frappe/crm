@@ -65,7 +65,6 @@ const WITHOUT_CONTROL = [
   'Attachment Gallery',
   'Barcode',
   'Fold',
-  'Icon',
   'Signature',
   'Vue Component',
 ]

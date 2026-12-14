@@ -107,17 +107,43 @@ export function getConditionKinds() {
   ]
 }
 
-/** The picker's values for "Always" and for no condition (Visible "Always", or "Never"). */
+/**
+ * A section's one condition: Always is no condition, Never turns `hidden` on
+ * and keeps the saved text, as Required's Always keeps it.
+ */
+export function getSectionVisibleKind() {
+  return {
+    key: 'visible',
+    title: __('Visible'),
+    empty: __('Always'),
+    textKey: 'depends_on',
+    switchKey: 'hidden',
+    switchPick: NEVER,
+    switchValues: [false, true],
+  }
+}
+
+/** The picker's values for "Always", "Never" and for no condition (Visible "Always", or "Never"). */
 export const ALWAYS = '@always'
+export const NEVER = '@never'
 export const EMPTY = '@empty'
 
+/** What turns a kind's switch on (Always, or a section's Never), and the switch's off and on values. */
+export function getSwitch(kind) {
+  const pick = kind.switchPick || ALWAYS
+  const [off, on] = kind.switchValues || [0, 1]
+  return { pick, label: pick === NEVER ? __('Never') : __('Always'), off, on }
+}
+
 /**
- * What a pick in a condition picker changes, as `[key, value]` pairs: Always
- * turns the switch on and keeps the saved text; no condition clears both; a
- * condition turns the switch off and sets the text.
+ * What a pick in a condition picker changes, as `[key, value]` pairs: the
+ * switch's pick turns it on and keeps the saved text; no condition clears
+ * both; a condition turns the switch off and sets the text.
  */
-export function getPickChanges({ switchKey, textKey }, isOn, picked) {
-  if (picked === ALWAYS) return [[switchKey, 1]]
-  const changes = switchKey && isOn ? [[switchKey, 0]] : []
+export function getPickChanges(kind, isOn, picked) {
+  const { switchKey, textKey } = kind
+  const { pick, off, on } = getSwitch(kind)
+  if (switchKey && picked === pick) return [[switchKey, on]]
+  const changes = switchKey && isOn ? [[switchKey, off]] : []
   return [...changes, [textKey, picked === EMPTY ? '' : picked]]
 }

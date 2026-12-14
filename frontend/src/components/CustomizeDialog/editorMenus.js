@@ -102,6 +102,16 @@ export function useEditorMenus(editor, partLabel) {
           },
         ].filter(Boolean),
       ),
+      // off is Never; on shows it again, by its saved condition if it has one
+      group('switches', [
+        {
+          label: __('Visible'),
+          icon: 'lucide-eye',
+          switch: true,
+          switchValue: !section.hidden,
+          onClick: (value) => (section.hidden = !value),
+        },
+      ]),
       group(
         'section',
         [

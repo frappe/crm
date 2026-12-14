@@ -85,6 +85,10 @@ function fromMenuOption(option) {
   }
   if (option.submenu)
     return { ...item, items: option.submenu.map(fromMenuOption) }
+  if (option.switch) {
+    const { switchValue, onClick } = option
+    return { ...item, switch: true, switchValue, onClick }
+  }
   return { ...item, onClick: () => option.onClick?.() }
 }
 
