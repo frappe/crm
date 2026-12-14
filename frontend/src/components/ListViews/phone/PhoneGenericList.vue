@@ -141,10 +141,7 @@
             v-if="permissions.import"
             iconLeft="lucide-upload"
             :label="__('Import')"
-            :route="{
-              name: 'NewDataImport',
-              params: { doctype: view.doctype },
-            }"
+            @click="openDataImport(view.doctype)"
           />
           <Button
             v-if="emptyState.docsLink"
@@ -187,6 +184,7 @@ import PhoneListRows from '@/components/ListViews/phone/PhoneListRows.vue'
 import PhoneSelectionBar from '@/components/ListViews/phone/PhoneSelectionBar.vue'
 import PullToRefresh from '@/components/PullToRefresh.vue'
 import { useBackClose } from '@/composables/phone'
+import { openDataImport } from '@/composables/dataImportDialog'
 import { copyToClipboard } from '@/utils'
 import { getCardTitle } from '@/utils/cards'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'

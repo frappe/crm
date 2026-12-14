@@ -7,6 +7,7 @@
   <div class="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col p-5">
     <DataImportWizard
       :dataImport="dataImport"
+      :frameless="frameless"
       @open-list="openList"
       @open-record="openRecord"
       @open-imports="openImports"
@@ -17,8 +18,11 @@
 
 <script setup lang="ts">
 import LayoutHeader from '@/components/LayoutHeader.vue'
-import { importListQuery } from '@/utils/dataImport'
-import { LIST_FILTERS_QUERY } from '@/utils/genericListView'
+import {
+  getImportListRoute,
+  getPendingImportsRoute,
+} from '@/utils/dataImportRoutes'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import {
   DataImportWizard,
   useDataImport,
@@ -27,32 +31,6 @@ import { getSettings } from '@/stores/settings'
 import { Breadcrumbs, usePageMeta, type BreadcrumbsProps } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-
-interface CrmPage {
-  title: string
-  list: string
-  page?: string
-  param?: string
-}
-
-const crmPages: Record<string, CrmPage> = {
-  'CRM Lead': { title: 'Leads', list: 'Leads', page: 'Lead', param: 'leadId' },
-  'CRM Deal': { title: 'Deals', list: 'Deals', page: 'Deal', param: 'dealId' },
-  Contact: {
-    title: 'Contacts',
-    list: 'Contacts',
-    page: 'Contact',
-    param: 'contactId',
-  },
-  'CRM Organization': {
-    title: 'Organizations',
-    list: 'Organizations',
-    page: 'Organization',
-    param: 'organizationId',
-  },
-  'CRM Task': { title: 'Tasks', list: 'Tasks' },
-  'CRM Call Log': { title: 'Call Logs', list: 'Call Logs' },
-}
 
 const route = useRoute()
 const router = useRouter()
@@ -81,42 +59,33 @@ watch(
   (importName) => (name.value = (importName as string) || null),
 )
 
+// older Frappe has no frameless wizard and keeps its card
+const frameless = 'frameless' in (DataImportWizard.props || {})
+
 const breadcrumbs = computed(() => {
-  const doctype =
-    dataImport.doc.value.reference_doctype || (route.params.doctype as string)
-  const page = crmPages[doctype]
-  const title = page?.title || doctype
+  const doc = dataImport.doc.value
+  const title =
+    doc.import_file?.split('/').pop() ||
+    doc.google_sheets_url ||
+    __('New import')
   return [
-    page && { label: __(page.title), route: { name: page.list } },
     { label: __('Data Imports'), route: { name: 'Data Imports' } },
-    title && { label: __('Importing {0}', [__(title)]) },
-  ].filter(Boolean) as BreadcrumbsProps['items']
+    { label: title },
+  ] as BreadcrumbsProps['items']
 })
 
-function openList(doctype: string) {
-  const page = crmPages[doctype]
-  if (page) {
-    router.push({
-      name: page.list,
-      query: importListQuery(dataImport.doc.value),
-    })
-  }
+function openList() {
+  const listRoute = getImportListRoute(dataImport.doc.value)
+  if (listRoute) router.push(listRoute)
 }
 
 function openRecord(doctype: string, docname: string) {
-  const page = crmPages[doctype]
-  if (page?.page && page.param) {
-    router.push({ name: page.page, params: { [page.param]: docname } })
-  }
+  const recordRoute = getDoctypeRoute(doctype, docname)
+  if (recordRoute) router.push(recordRoute)
 }
 
-// the list's chip reads "Pending · Leads" (data_import/list.js)
 function openImports(doctype: string) {
-  const filters = { reference_doctype: doctype, status: 'Pending' }
-  router.push({
-    name: 'Data Imports',
-    query: { [LIST_FILTERS_QUERY]: JSON.stringify(filters) },
-  })
+  router.push(getPendingImportsRoute(doctype))
 }
 
 function newImport(doctype: string) {
