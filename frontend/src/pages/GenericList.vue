@@ -89,7 +89,7 @@
       <SplitFieldPicker
         v-if="isLoaded && needsSplitField"
         :doctype="doctype"
-        :fields="fields"
+        :fields="splitFields"
         :viewLabel="viewType === 'kanban' ? __('Kanban') : __('Group By')"
         @pick="view.setSplitField"
       />
@@ -224,7 +224,12 @@ import {
   getDoctypeLabel,
   getDoctypeRoute,
 } from '@/utils/doctypeRoutes'
-import { getAllowedViews, getGroupedRows } from '@/utils/genericList'
+import {
+  getAllowedViews,
+  getGroupedRows,
+  getViewSplitFields,
+  withStandardUserFields,
+} from '@/utils/genericList'
 import { getGroupByField } from '@/utils/genericListView'
 import { call, toast, usePageMeta } from 'frappe-ui'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
@@ -250,6 +255,7 @@ const viewName = route.query.view || null
 const meta = doctype ? getMeta(doctype) : null
 const doctypeMeta = computed(() => meta?.doctypeMeta.value)
 const fields = computed(() => doctypeMeta.value?.fields || [])
+const splitFields = computed(() => getViewSplitFields(fields.value, viewType))
 
 const view = useGenericListView({
   doctype,
@@ -345,17 +351,19 @@ const cellOptions = computed(() => ({
 // a Group by view splits this page's records by the field's values
 const groups = computed(() => {
   if (viewType !== 'group_by') return null
+  // owner and modified_by are in no meta, and old views group by owner
+  const groupFields = withStandardUserFields(fields.value)
   const fieldname = view.settings.groupByField
-  const field = fields.value.find((f) => f.fieldname === fieldname)
+  const field = groupFields.find((f) => f.fieldname === fieldname)
   const groupByField = getGroupByField(records.value, field)
   if (!groupByField) return []
   return getGroupedRows(records.value, groupByField, {
-    fields: fields.value,
+    fields: groupFields,
     linkTitles: response.value.link_titles,
   })
 })
 
-// with no Select field the server picks none, and the user picks a Select or Link
+// a kanban with no Select field, or a Group by view saved with no field, asks for one
 const needsSplitField = computed(() => {
   if (viewType === 'kanban') return !view.settings.columnField
   return viewType === 'group_by' && !view.settings.groupByField

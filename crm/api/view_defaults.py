@@ -12,14 +12,15 @@ def get_standard_view_defaults(doctype: str) -> dict:
 	"""The sort, group by and kanban field a standard view saves when the client sends none.
 
 	Hand-built pages keep CRM's fixed defaults. Any other doctype gets the defaults get_list_view
-	and get_kanban_view pick: the meta sort and a Select field, or None when it has no Select.
+	and get_kanban_view pick: the meta sort, the Group by field (status, else owner) and the
+	kanban column field, None when it has no Select.
 	"""
 	if has_hand_built_page(doctype):
 		return dict(BUILT_IN_VIEW_DEFAULTS)
 	defaults = MetaListDefaults(frappe.get_meta(doctype))
 	return {
 		"order_by": defaults.order_by,
-		"group_by_field": defaults.select_field,
+		"group_by_field": defaults.group_by_field,
 		"column_field": KanbanQuery(doctype, {}, defaults.order_by).default_column_field,
 	}
 

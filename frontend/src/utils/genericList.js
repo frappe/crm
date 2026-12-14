@@ -1,4 +1,5 @@
 import { formatDate, formatDuration } from '@/utils'
+import { standardFieldsMeta } from '@/utils/model'
 import { getListStatusTheme, getStatusMeta } from '@/utils/statusTheme'
 
 const DOCSTATUS = [
@@ -8,6 +9,10 @@ const DOCSTATUS = [
 ]
 const TIMESTAMP_KEYS = ['modified', 'creation']
 const SPLIT_FIELDTYPES = ['Select', 'Link']
+// owner and modified_by: Links to User that every doctype has and no meta lists
+const STANDARD_USER_FIELDS = ['owner', 'modified_by'].map((fieldname) =>
+  standardFieldsMeta.find((field) => field.fieldname === fieldname),
+)
 const COMMENTS_SHOWN = 99
 
 /**
@@ -188,6 +193,24 @@ export function getSplitFields(fields = []) {
       field.fieldname &&
       !field.hidden,
   )
+}
+
+/**
+ * The fields a Kanban or Group by view splits records by. Group by also offers
+ * Owner and Modified By; Kanban does not, as a card cannot move to another owner.
+ */
+export function getViewSplitFields(fields = [], viewType) {
+  if (viewType === 'kanban') return getSplitFields(fields)
+  return getSplitFields(withStandardUserFields(fields))
+}
+
+/** The meta fields plus the standard User links, so a view grouped by owner finds its field. */
+export function withStandardUserFields(fields = []) {
+  const names = new Set(fields.map((field) => field.fieldname))
+  return [
+    ...fields,
+    ...STANDARD_USER_FIELDS.filter((field) => !names.has(field.fieldname)),
+  ]
 }
 
 /** The view types a doctype offers; Kanban needs a Select or Link field. */

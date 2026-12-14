@@ -39,7 +39,7 @@
 <script setup>
 import KanbanSettings from '@/components/Kanban/KanbanSettings.vue'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
-import { getSplitFields } from '@/utils/genericList'
+import { getViewSplitFields, withStandardUserFields } from '@/utils/genericList'
 import { usersStore } from '@/stores/users'
 import {
   getCrmColumns,
@@ -104,13 +104,15 @@ const splitFieldname = computed(() =>
 )
 
 const splitLabel = computed(() => {
-  const field = props.fields.find((f) => f.fieldname === splitFieldname.value)
+  const field = withStandardUserFields(props.fields).find(
+    (f) => f.fieldname === splitFieldname.value,
+  )
   const label = isKanban ? __('Columns by') : __('Group by')
   return field ? `${label}: ${__(field.label)}` : label
 })
 
 const splitOptions = computed(() =>
-  getSplitFields(props.fields).map((field) => ({
+  getViewSplitFields(props.fields, props.viewType).map((field) => ({
     label: __(field.label),
     onClick: () => props.view.setSplitField(field.fieldname),
   })),

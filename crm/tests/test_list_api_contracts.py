@@ -149,9 +149,9 @@ class TestGenericStandardViews(IntegrationTestCase):
 
 		self.assertTrue(list_view.get_list_view("Note", order_by=view.order_by)["columns"])
 
-	def test_saved_group_by_keeps_the_select_field(self):
+	def test_saved_group_by_with_no_status_groups_by_owner(self):
 		view = crm_view_settings.create_or_update_standard_view({"doctype": DOCTYPE, "type": "group_by"})
-		self.assertEqual(view.group_by_field, "kind")
+		self.assertEqual(view.group_by_field, "owner")
 
 	def test_saved_kanban_without_a_select_saves_no_column_field(self):
 		view = crm_view_settings.create_or_update_standard_view({"doctype": "Note", "type": "kanban"})
