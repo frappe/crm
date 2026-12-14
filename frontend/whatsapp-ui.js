@@ -3,7 +3,8 @@ import fs from 'fs'
 import path from 'path'
 
 // The whatsapp release that CRM builds @whatsapp/ui from when the app is not beside CRM,
-// as in the prebuilt assets. Bump it when CRM starts using code from a newer release.
+// as in the prebuilt assets. Bump it when CRM starts using code from a newer release, and
+// raise the whatsapp range in pyproject.toml to match: the server must have what this UI calls.
 const WHATSAPP_TAG = 'v1.6.0'
 
 const sibling = path.resolve(import.meta.dirname, '../../whatsapp')
