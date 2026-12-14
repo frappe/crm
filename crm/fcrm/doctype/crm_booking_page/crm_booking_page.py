@@ -99,7 +99,7 @@ class CRMBookingPage(Document):
 	def ensure_form(self):
 		"""Each page owns a CRM web form for its document type, created with the page.
 		Bookings need an email, so the form always asks for one."""
-		from crm.api.form import _save_form
+		from crm.api.settings.web_forms import save_crm_form
 
 		if not self.is_new() and self.has_value_changed("web_form"):
 			frappe.throw(_("A booking page's form can't be swapped for another"))
@@ -108,7 +108,7 @@ class CRMBookingPage(Document):
 		if not self.web_form:
 			# Web Forms are named after their title, so make it unique; it's never shown
 			key = frappe.generate_hash(length=10).lower()
-			self.web_form = _save_form(
+			self.web_form = save_crm_form(
 				None,
 				{
 					"title": f"{self.title} (booking {key})",

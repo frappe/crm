@@ -21,7 +21,7 @@ def get_context():
 
 	redirect_to_set_password()
 	if will_see_guided_setup():
-		from crm.demo.api import queue_demo_data
+		from crm.demo.data import queue_demo_data
 
 		queue_demo_data()
 

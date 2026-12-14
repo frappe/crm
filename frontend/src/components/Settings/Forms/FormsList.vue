@@ -178,7 +178,8 @@ const targetOptions = [
 const docLabel = (dt) => targetOptions.find((o) => o.value === dt)?.label || dt
 
 const forms = createResource({
-  url: 'crm.api.form.list_forms',
+  url: 'crm.api.settings.list_forms',
+  method: 'GET',
   auto: true,
 })
 
@@ -226,7 +227,7 @@ async function createForm() {
   }
   creating.value = true
   try {
-    const doc = await call('crm.api.form.save_form', {
+    const doc = await call('crm.api.settings.save_form', {
       name: null,
       form: { title: draft.title, route, document_type: draft.document_type },
     })
@@ -245,9 +246,9 @@ async function createForm() {
 
 async function togglePublished(form, value) {
   try {
-    await call('crm.api.form.set_published', {
+    await call('crm.api.settings.set_published', {
       name: form.name,
-      published: value ? 1 : 0,
+      published: !!value,
     })
     form.published = value ? 1 : 0
     if (value) capture('form_published', { source: 'list' })
@@ -263,7 +264,7 @@ function copyLink(form) {
 }
 
 async function deleteForm(form) {
-  await call('crm.api.form.delete_form', { name: form.name })
+  await call('crm.api.settings.delete_form', { name: form.name })
   forms.reload()
   toast.success(__('Form deleted'))
 }

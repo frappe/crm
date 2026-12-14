@@ -253,7 +253,7 @@
           // stamp the server-provided target doctype so accept() can resolve it
           var submitData = DRAFT ? values : Object.assign({}, values, { doctype: DOCTYPE });
           var payload = DRAFT
-            ? { name: WEB_FORM, values: JSON.stringify(submitData) }
+            ? { name: WEB_FORM, values: submitData }
             : { web_form: WEB_FORM, data: JSON.stringify(submitData) };
 
           fetch(endpoint, {

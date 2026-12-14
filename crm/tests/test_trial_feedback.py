@@ -11,7 +11,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 
-from crm.api.trial_feedback import receive_trial_feedback, submit_trial_feedback
+from crm.api.settings.ui import submit_trial_feedback
+from crm.api.trial_feedback import receive_trial_feedback
 from crm.integrations import trial_feedback
 from crm.integrations.trial_feedback import (
 	JWKS_CACHE_KEY,
