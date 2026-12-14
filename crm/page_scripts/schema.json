@@ -50,8 +50,8 @@
 					"kind": "section",
 					"pages": {
 						"generic": {
-							"builtin": ["people", "sla", "connections"],
-							"builtinWhen": { "sla": "has an SLA" },
+							"builtin": ["people", "sla", "connections", "fields"],
+							"builtinWhen": { "sla": "has an SLA", "fields": "Side Panel field sections as one block, in layout order" },
 							"patchable": ["hidden", "collapsed", "sticky"],
 							"dynamic": {
 								"source": "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections",
