@@ -1,0 +1,258 @@
+import json
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from crm.api import form_layout
+from crm.api.form_layout import get_form_layout, get_link_targets, reset_form_layout, save_form_layout
+from crm.form_layout.store import FormLayoutStore
+from crm.tests.test_record_api import AgentApiRules
+
+DEAL_SIDE_PANEL = [
+	{"label": "Contacts", "name": "contacts_section", "opened": True, "editable": False, "contacts": []},
+	{
+		"label": "Deal",
+		"name": "deal_section",
+		"opened": True,
+		"columns": [{"name": "deal_column", "fields": ["status", "deal_owner"]}],
+	},
+]
+DEAL_DETAILS = [
+	{
+		"name": "first_tab",
+		"label": "Overview",
+		"sections": [
+			{
+				"name": "deal_section",
+				"label": "Deal",
+				"collapsible": True,
+				"columns": [
+					{"name": "left", "fields": ["status"]},
+					{"name": "right", "fields": ["deal_owner"]},
+				],
+			}
+		],
+	},
+	{
+		"name": "second_tab",
+		"label": "More",
+		"sections": [
+			{"name": "more_section", "label": "More", "columns": [{"name": "c", "fields": ["website"]}]}
+		],
+	},
+]
+
+
+class TestFormLayoutApi(IntegrationTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.store_layout("Side Panel", DEAL_SIDE_PANEL)
+		self.store_layout("Data Fields", DEAL_DETAILS)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def store_layout(self, type, layout):
+		FormLayoutStore("CRM Deal", "Side Panel" if type == "Side Panel" else "Details").write(
+			json.dumps(layout)
+		)
+
+	def stored(self, type):
+		return json.loads(
+			frappe.db.get_value("CRM Fields Layout", {"dt": "CRM Deal", "type": type}, "layout")
+		)
+
+	def test_details_come_as_plain_sections_with_their_tab(self):
+		layout = get_form_layout("CRM Deal", "Details")
+
+		self.assertFalse(layout["is_default"])
+		self.assertEqual(
+			layout["tabs"],
+			[{"name": "first_tab", "label": "Overview"}, {"name": "second_tab", "label": "More"}],
+		)
+		self.assertEqual([s["tab"] for s in layout["sections"]], ["first_tab", "second_tab"])
+		self.assertEqual(
+			layout["sections"][0]["columns"],
+			[
+				{"name": "left", "label": "", "fields": ["status"]},
+				{"name": "right", "label": "", "fields": ["deal_owner"]},
+			],
+		)
+
+	def test_fields_carry_the_properties_the_dialog_edits(self):
+		fields = {field["fieldname"]: field for field in get_form_layout("CRM Deal", "Details")["fields"]}
+
+		self.assertNotIn("Section Break", {field["fieldtype"] for field in fields.values()})
+		self.assertEqual(
+			set(fields["status"]),
+			{
+				"fieldname",
+				"fieldtype",
+				"options",
+				"hidden",
+				"is_custom_field",
+				"label",
+				"reqd",
+				"read_only",
+				"default",
+				"description",
+				"depends_on",
+				"mandatory_depends_on",
+				"read_only_depends_on",
+			},
+		)
+
+	def test_side_panel_shows_only_field_sections_and_keeps_the_others_in_place(self):
+		layout = get_form_layout("CRM Deal", "Side Panel")
+		self.assertEqual([s["name"] for s in layout["sections"]], ["deal_section"])
+
+		section = layout["sections"][0]
+		section["collapsed"] = True
+		section["label"] = "The deal"
+		new = {
+			"name": "money",
+			"label": "Money",
+			"collapsed": False,
+			"columns": [{"name": "m", "fields": ["probability"]}],
+		}
+		save_form_layout("CRM Deal", "Side Panel", sections=[new, section])
+
+		stored = self.stored("Side Panel")
+		self.assertEqual([s["name"] for s in stored], ["contacts_section", "money", "deal_section"])
+		self.assertEqual(stored[0]["contacts"], [])
+		self.assertIs(stored[2]["opened"], False)
+		self.assertEqual(stored[2]["label"], "The deal")
+
+	def test_details_save_keeps_tabs_and_keys_it_does_not_edit(self):
+		layout = get_form_layout("CRM Deal", "Details")
+		first, second = layout["sections"]
+		first["columns"][0]["label"] = "Stage"
+		first["columns"][1]["fields"].append("website")
+		second["columns"][0]["fields"] = []
+		added = {
+			"name": "new_one",
+			"label": "New",
+			"tab": "first_tab",
+			"columns": [{"name": "n", "fields": []}],
+		}
+
+		save_form_layout("CRM Deal", "Details", sections=[first, added, second], tabs=layout["tabs"])
+
+		stored = self.stored("Data Fields")
+		self.assertEqual([tab["name"] for tab in stored], ["first_tab", "second_tab"])
+		self.assertEqual([s["name"] for s in stored[0]["sections"]], ["deal_section", "new_one"])
+		self.assertTrue(stored[0]["sections"][0]["collapsible"])
+		self.assertEqual(stored[0]["sections"][0]["columns"][0]["label"], "Stage")
+		self.assertEqual(stored[0]["sections"][0]["columns"][1]["fields"], ["deal_owner", "website"])
+		self.assertFalse(stored[0]["sections"][1]["hideLabel"])
+
+	def test_a_section_moved_back_onto_a_passed_tab_joins_the_tab_before_it(self):
+		layout = get_form_layout("CRM Deal", "Details")
+		first, second = layout["sections"]
+
+		save_form_layout("CRM Deal", "Details", sections=[second, first], tabs=layout["tabs"])
+
+		stored = self.stored("Data Fields")
+		self.assertEqual([tab["name"] for tab in stored], ["second_tab", "first_tab"])
+
+	def test_field_changes_become_property_setters(self):
+		save_form_layout(
+			"CRM Deal", "Details", fields={"website": {"reqd": 1, "label": "Web", "description": "Main site"}}
+		)
+
+		self.assertEqual(
+			frappe.db.get_value(
+				"Property Setter",
+				{"doc_type": "CRM Deal", "field_name": "website", "property": "reqd"},
+				"value",
+			),
+			"1",
+		)
+		field = frappe.get_meta("CRM Deal").get_field("website")
+		self.assertEqual((field.label, field.reqd, field.description), ("Web", 1, "Main site"))
+
+		save_form_layout("CRM Deal", "Details", fields={"website": {"reqd": 0}})
+		self.assertEqual(frappe.get_meta("CRM Deal").get_field("website").reqd, 0)
+
+	def test_a_new_field_is_a_custom_field_placed_where_the_sections_name_it(self):
+		layout = get_form_layout("CRM Deal", "Details")
+		layout["sections"][0]["columns"][0]["fields"].append("new:1")
+		new_field = {
+			"key": "new:1",
+			"label": "Renewal Type",
+			"fieldtype": "Select",
+			"options": "\nAuto\nManual",
+		}
+
+		saved = save_form_layout(
+			"CRM Deal", "Details", sections=layout["sections"], tabs=layout["tabs"], new_fields=[new_field]
+		)
+
+		self.assertEqual(saved["sections"][0]["columns"][0]["fields"], ["status", "custom_renewal_type"])
+		custom = frappe.get_doc("Custom Field", {"dt": "CRM Deal", "fieldname": "custom_renewal_type"})
+		self.assertEqual(custom.options, "\nAuto\nManual")
+
+		save_form_layout("CRM Deal", "Details", fields={"custom_renewal_type": {"reqd": 1}})
+		self.assertEqual(frappe.db.get_value("Custom Field", custom.name, "reqd"), 1)
+
+	def test_a_new_field_of_another_type_is_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			save_form_layout(
+				"CRM Deal", "Details", new_fields=[{"key": "k", "label": "Rows", "fieldtype": "Table"}]
+			)
+
+	def test_properties_outside_the_dialog_are_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			save_form_layout("CRM Deal", "Details", fields={"website": {"fieldtype": "Int"}})
+
+	def test_reset_removes_the_saved_layout(self):
+		self.assertFalse(get_form_layout("CRM Deal", "Side Panel")["is_default"])
+		self.assertTrue(get_form_layout("CRM Deal", "Side Panel", default=True)["is_default"])
+
+		layout = reset_form_layout("CRM Deal", "Side Panel")
+
+		self.assertTrue(layout["is_default"])
+		self.assertFalse(frappe.db.exists("CRM Fields Layout", {"dt": "CRM Deal", "type": "Side Panel"}))
+
+	def test_a_sales_manager_saves_the_layout_but_not_field_changes(self):
+		user = make_user("form-layout-manager@example.com", "Sales Manager")
+		frappe.set_user(user)
+		layout = get_form_layout("CRM Deal", "Side Panel")
+		self.assertFalse(layout["can_change_fields"])
+
+		save_form_layout("CRM Deal", "Side Panel", sections=layout["sections"])
+		with self.assertRaises(frappe.PermissionError):
+			save_form_layout("CRM Deal", "Side Panel", fields={"website": {"reqd": 1}})
+
+	def test_a_sales_user_cannot_save(self):
+		frappe.set_user(make_user("form-layout-user@example.com", "Sales User"))
+
+		with self.assertRaises(frappe.PermissionError):
+			save_form_layout("CRM Deal", "Side Panel", sections=[])
+
+	def test_link_targets_list_crm_types_first_by_label(self):
+		result = get_link_targets("", limit=200)
+		targets = result["targets"]
+
+		crm = [t for t in targets if t["is_crm"]]
+		self.assertEqual(targets[: len(crm)], crm)
+		self.assertIn({"name": "CRM Organization", "label": "Organization", "is_crm": True}, targets)
+		self.assertFalse(any(t["name"] == "CRM Products" for t in targets), "child tables are not targets")
+		self.assertTrue(get_link_targets("", limit=1)["has_more"])
+
+
+class TestFormLayoutApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = form_layout
+	methods = frozenset({"get_form_layout", "save_form_layout", "reset_form_layout", "get_link_targets"})
+	reads = frozenset({"get_form_layout", "get_link_targets"})
+
+
+def make_user(email, role):
+	if not frappe.db.exists("User", email):
+		frappe.get_doc(
+			{"doctype": "User", "email": email, "first_name": role, "send_welcome_email": 0}
+		).insert(ignore_permissions=True)
+	user = frappe.get_doc("User", email)
+	user.add_roles(role)
+	return email
