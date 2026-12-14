@@ -56,9 +56,19 @@ export function useEditorMenus(editor, partLabel) {
       step(__('Move up'), 'lucide-arrow-up', 'up', 'Alt ↑'),
       step(__('Move down'), 'lucide-arrow-down', 'down', 'Alt ↓'),
       isDetails &&
-        step(__('Move to the column before'), 'lucide-arrow-left', 'left', 'Alt ←'),
+        step(
+          __('Move to the column before'),
+          'lucide-arrow-left',
+          'left',
+          'Alt ←',
+        ),
       isDetails &&
-        step(__('Move to the column after'), 'lucide-arrow-right', 'right', 'Alt →'),
+        step(
+          __('Move to the column after'),
+          'lucide-arrow-right',
+          'right',
+          'Alt →',
+        ),
       others.length > 0 && {
         label: __('Move to section'),
         icon: 'lucide-corner-down-right',
@@ -74,7 +84,8 @@ export function useEditorMenus(editor, partLabel) {
     const index = editor.sectionIndex(section)
     const isFull = section.columns.length >= MAX_COLUMNS
     return [
-      group('move', 
+      group(
+        'move',
         [
           index > 0 && {
             label: __('Move up'),
@@ -90,7 +101,8 @@ export function useEditorMenus(editor, partLabel) {
           },
         ].filter(Boolean),
       ),
-      group('section', 
+      group(
+        'section',
         [
           {
             label: __('Rename'),

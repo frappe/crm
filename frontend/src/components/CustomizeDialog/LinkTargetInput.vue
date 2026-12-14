@@ -36,18 +36,28 @@ watch(query, load, { immediate: true })
 
 const options = computed(() => {
   const counts = {}
-  for (const { label } of targets.value) counts[label] = (counts[label] || 0) + 1
+  for (const { label } of targets.value)
+    counts[label] = (counts[label] || 0) + 1
   const option = ({ name, label }) => ({
     label: __(label),
     value: name,
     slots:
       counts[label] > 1
-        ? { suffix: () => h('span', { class: 'text-base text-ink-gray-5' }, name) }
+        ? {
+            suffix: () =>
+              h('span', { class: 'text-base text-ink-gray-5' }, name),
+          }
         : undefined,
   })
   return [
-    { group: __('CRM'), options: targets.value.filter((t) => t.is_crm).map(option) },
-    { group: __('Other'), options: targets.value.filter((t) => !t.is_crm).map(option) },
+    {
+      group: __('CRM'),
+      options: targets.value.filter((t) => t.is_crm).map(option),
+    },
+    {
+      group: __('Other'),
+      options: targets.value.filter((t) => !t.is_crm).map(option),
+    },
   ].filter((group) => group.options.length)
 })
 </script>

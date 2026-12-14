@@ -57,7 +57,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['back', 'change', 'columns', 'remove'])
 
-const counts = [1, 2, 3].map((count) => ({ label: String(count), value: count }))
+const counts = [1, 2, 3].map((count) => ({
+  label: String(count),
+  value: count,
+}))
 
 const root = ref(null)
 async function focus() {

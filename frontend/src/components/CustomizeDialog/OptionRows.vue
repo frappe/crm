@@ -20,9 +20,7 @@
           <span
             class="size-4"
             :class="
-              index === options.length
-                ? 'lucide-plus text-ink-gray-5'
-                : ''
+              index === options.length ? 'lucide-plus text-ink-gray-5' : ''
             "
             aria-hidden="true"
           />

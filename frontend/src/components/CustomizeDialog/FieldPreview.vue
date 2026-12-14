@@ -7,7 +7,11 @@
     :type="field.fieldtype === 'Check' ? 'checkbox' : 'text'"
     :label="field.label || field.fieldname"
     :required="Boolean(field.reqd)"
-    :modelValue="field.fieldtype === 'Check' ? Boolean(record.doc?.[field.fieldname]) : text"
+    :modelValue="
+      field.fieldtype === 'Check'
+        ? Boolean(record.doc?.[field.fieldname])
+        : text
+    "
     :placeholder="field.is_new ? __('New field') : ''"
     readonly
   />

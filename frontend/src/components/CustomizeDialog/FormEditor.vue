@@ -8,8 +8,7 @@
     @start="drag.onStart"
     @end="drag.onEnd"
     @update:modelValue="
-      (sections) =>
-        drag.onUpdate(sections, editor.orderSections)
+      (sections) => drag.onUpdate(sections, editor.orderSections)
     "
   >
     <template #item="{ element: section }">
@@ -31,7 +30,10 @@
           @end="drag.onEnd"
           @update:modelValue="
             (columns) =>
-              drag.onUpdate(columns, (names) => (section.columns = byName(columns, names)))
+              drag.onUpdate(
+                columns,
+                (names) => (section.columns = byName(columns, names)),
+              )
           "
         >
           <template #item="{ element: column, index }">
@@ -79,7 +81,8 @@
                 @start="drag.onStart"
                 @end="drag.onEnd"
                 @update:modelValue="
-                  (items) => drag.onUpdate(items, (names) => (column.fields = names))
+                  (items) =>
+                    drag.onUpdate(items, (names) => (column.fields = names))
                 "
               >
                 <template #item="{ element }">

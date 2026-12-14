@@ -68,8 +68,7 @@ export function useLayoutEditor(doctype, part) {
   const isLayoutChanged = computed(
     () =>
       state.isReset ||
-      JSON.stringify(state.sections) !==
-        JSON.stringify(loaded.value?.sections),
+      JSON.stringify(state.sections) !== JSON.stringify(loaded.value?.sections),
   )
   const isDirty = computed(
     () =>
@@ -87,7 +86,9 @@ export function useLayoutEditor(doctype, part) {
   )
 
   const placed = computed(() => new Set(moves.placedFieldnames(state.sections)))
-  const fieldtypes = editorFieldTypes(part === 'Details' ? 'details' : 'sidePanel')
+  const fieldtypes = editorFieldTypes(
+    part === 'Details' ? 'details' : 'sidePanel',
+  )
   /** Fields this part does not place yet, by label: the right panel's "Fields to add". */
   const fieldsToAdd = computed(() =>
     Object.values(state.fields)
@@ -295,7 +296,11 @@ export function useLayoutEditor(doctype, part) {
     canStepField: (fieldname, direction) =>
       moves.canStepField(state.sections, fieldname, direction),
     moveFieldToSection: (fieldname, section) =>
-      moves.moveFieldToSection(state.sections, fieldname, sectionIndex(section)),
+      moves.moveFieldToSection(
+        state.sections,
+        fieldname,
+        sectionIndex(section),
+      ),
     stepSelection,
     reset,
     save,

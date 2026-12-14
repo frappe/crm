@@ -23,7 +23,14 @@ export function getDefaultLayout(doctype, part) {
 }
 
 /** Saves a part; `sections` null keeps the layout and saves field changes only. */
-export function saveLayout({ doctype, part, sections, tabs, fields, newFields }) {
+export function saveLayout({
+  doctype,
+  part,
+  sections,
+  tabs,
+  fields,
+  newFields,
+}) {
   return call(`${API}.save_form_layout`, {
     doctype,
     part,
@@ -43,5 +50,7 @@ export function getLinkTargets(query) {
 }
 
 function get(method, params) {
-  return createResource({ url: `${API}.${method}`, method: 'GET' }).fetch(params)
+  return createResource({ url: `${API}.${method}`, method: 'GET' }).fetch(
+    params,
+  )
 }

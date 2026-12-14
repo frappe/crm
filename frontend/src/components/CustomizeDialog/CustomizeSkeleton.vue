@@ -9,7 +9,11 @@
         <Skeleton class="h-4 w-32" />
       </div>
       <div class="flex gap-6">
-        <div v-for="column in 3" :key="column" class="flex flex-1 flex-col gap-4 py-1.5">
+        <div
+          v-for="column in 3"
+          :key="column"
+          class="flex flex-1 flex-col gap-4 py-1.5"
+        >
           <div v-for="row in 3" :key="row" class="flex flex-col gap-1.5">
             <Skeleton class="h-3 w-20" />
             <Skeleton class="h-8 w-full" />

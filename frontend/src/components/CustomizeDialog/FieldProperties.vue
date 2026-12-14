@@ -87,7 +87,15 @@ const bindSwitch = (key) => ({
 // Frappe's own condition text, such as eval:doc.status == "Won"
 const conditions = [
   { key: 'depends_on', label: __('Visible if'), placeholder: __('Always') },
-  { key: 'mandatory_depends_on', label: __('Required if'), placeholder: __('Never') },
-  { key: 'read_only_depends_on', label: __('Read-only if'), placeholder: __('Never') },
+  {
+    key: 'mandatory_depends_on',
+    label: __('Required if'),
+    placeholder: __('Never'),
+  },
+  {
+    key: 'read_only_depends_on',
+    label: __('Read-only if'),
+    placeholder: __('Never'),
+  },
 ]
 </script>

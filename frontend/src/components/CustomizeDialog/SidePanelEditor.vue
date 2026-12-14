@@ -8,8 +8,7 @@
     @start="drag.onStart"
     @end="drag.onEnd"
     @update:modelValue="
-      (sections) =>
-        drag.onUpdate(sections, editor.orderSections)
+      (sections) => drag.onUpdate(sections, editor.orderSections)
     "
   >
     <template #item="{ element: section }">
@@ -32,7 +31,11 @@
           @start="drag.onStart"
           @end="drag.onEnd"
           @update:modelValue="
-            (items) => drag.onUpdate(items, (names) => (section.columns[0].fields = names))
+            (items) =>
+              drag.onUpdate(
+                items,
+                (names) => (section.columns[0].fields = names),
+              )
           "
         >
           <template #item="{ element }">
@@ -58,12 +61,22 @@
                 "
                 aria-hidden="true"
               />
-              <span class="w-[138px] shrink-0 truncate text-base text-ink-gray-6">
+              <span
+                class="w-[138px] shrink-0 truncate text-base text-ink-gray-6"
+              >
                 {{ fieldOf(element).label || element.name }}
-                <span v-if="fieldOf(element).reqd" class="text-ink-red-4">*</span>
+                <span v-if="fieldOf(element).reqd" class="text-ink-red-4"
+                  >*</span
+                >
               </span>
               <span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">
-                {{ getFieldText(fieldOf(element), record.doc, record.titles?.data) }}
+                {{
+                  getFieldText(
+                    fieldOf(element),
+                    record.doc,
+                    record.titles?.data,
+                  )
+                }}
               </span>
             </div>
             <span v-else hidden />

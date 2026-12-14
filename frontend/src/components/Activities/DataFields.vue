@@ -86,7 +86,6 @@ const fieldLayoutTabName = defineModel('fieldLayoutTabName', {
   default: '',
 })
 
-
 const instance = getCurrentInstance()
 const attrs = instance?.vnode?.props ?? {}
 

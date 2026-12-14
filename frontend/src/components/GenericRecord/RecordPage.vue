@@ -1074,21 +1074,21 @@ const customizeMenu = computed(() => {
     },
     isManager() &&
       !isPhone.value && {
-      label: __('Edit fields'),
-      icon: 'lucide-layout-panel-left',
-      submenu: [
-        {
-          label: __('Details'),
-          icon: 'lucide-file-text',
-          onClick: () => (customizing.value = { part: 'Details' }),
-        },
-        {
-          label: __('Side panel'),
-          icon: 'lucide-panel-right',
-          onClick: () => (customizing.value = { part: 'Side Panel' }),
-        },
-      ],
-    },
+        label: __('Edit fields'),
+        icon: 'lucide-layout-panel-left',
+        submenu: [
+          {
+            label: __('Details'),
+            icon: 'lucide-file-text',
+            onClick: () => (customizing.value = { part: 'Details' }),
+          },
+          {
+            label: __('Side panel'),
+            icon: 'lucide-panel-right',
+            onClick: () => (customizing.value = { part: 'Side Panel' }),
+          },
+        ],
+      },
     isAdmin() &&
       !isPhone.value && {
         label: __('Page scripts'),

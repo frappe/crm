@@ -93,8 +93,13 @@
             :isDetails="isDetails"
             :focusLabel="Boolean(editor.selection.value?.focusLabel)"
             @back="editor.select.none()"
-            @change="(key, value) => (editor.selectedSection.value[key] = value)"
-            @columns="(count) => editor.setColumnCount(editor.selectedSection.value, count)"
+            @change="
+              (key, value) => (editor.selectedSection.value[key] = value)
+            "
+            @columns="
+              (count) =>
+                editor.setColumnCount(editor.selectedSection.value, count)
+            "
             @remove="editor.removeSection(editor.selectedSection.value)"
           />
           <ColumnProperties
@@ -180,7 +185,16 @@ const PARTS = [
   { value: 'Details', label: __('Details'), icon: 'lucide-file-text' },
   { value: 'Side Panel', label: __('Side panel'), icon: 'lucide-panel-right' },
 ]
-const NEW_FIELD_TYPES = ['Data', 'Select', 'Link', 'Date', 'Currency', 'Int', 'Check', 'Small Text']
+const NEW_FIELD_TYPES = [
+  'Data',
+  'Select',
+  'Link',
+  'Date',
+  'Currency',
+  'Int',
+  'Check',
+  'Small Text',
+]
 
 const noun = getDoctypeNoun(props.doctype)
 provide(CUSTOMIZE_RECORD, {
@@ -193,7 +207,9 @@ provide(CUSTOMIZE_RECORD, {
 const part = ref(props.initialPart)
 const editor = shallowRef(useLayoutEditor(props.doctype, part.value))
 const isDetails = computed(() => part.value === 'Details')
-const partLabel = computed(() => PARTS.find((p) => p.value === part.value).label)
+const partLabel = computed(
+  () => PARTS.find((p) => p.value === part.value).label,
+)
 const menus = computed(() => useEditorMenus(editor.value, partLabel.value))
 const isCreating = ref(false)
 const createActions = computed(() => menus.value.createActions(startNewField))
@@ -235,7 +251,8 @@ function onContext(event, kind, item) {
   event.customizeTarget = true
   menuTarget.value = { kind, item }
   if (kind === 'field') editor.value.select.field(item)
-  else if (kind === 'column') editor.value.select.column(item.section, item.index)
+  else if (kind === 'column')
+    editor.value.select.column(item.section, item.index)
   else editor.value.select.section(item)
 }
 function onAreaContext(event) {
@@ -264,7 +281,8 @@ function createField(draft) {
 // a menu or a confirm over it keeps its own keys
 useEventListener(window, 'keydown', (event) => {
   const content = root.value?.closest('[role=dialog]')
-  const isOurs = content?.contains(event.target) || event.target === document.body
+  const isOurs =
+    content?.contains(event.target) || event.target === document.body
   if (!isOurs || event.defaultPrevented) return
   if (event.key === 'Escape') {
     event.preventDefault()
@@ -292,7 +310,9 @@ async function save() {
     toast.success(__('{0} saved', [partLabel.value]))
     emit('saved', part.value)
   } catch (error) {
-    toast.error(error?.messages?.[0] || __('Could not save {0}', [partLabel.value]))
+    toast.error(
+      error?.messages?.[0] || __('Could not save {0}', [partLabel.value]),
+    )
   } finally {
     saving.value = false
   }
