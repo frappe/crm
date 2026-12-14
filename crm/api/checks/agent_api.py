@@ -321,7 +321,7 @@ def get_file_violations(source: str, file: str) -> list[Violation]:
 	module = get_module(file)
 	violations = []
 	for node in get_module_functions(ast.parse(source, file)):
-		if any(map(is_whitelist, node.decorator_list)):
+		if any(is_whitelist(d) for d in node.decorator_list):
 			violations += WhitelistedMethod(node, module, file).get_violations()
 	return violations
 
