@@ -289,7 +289,7 @@ describe('ask', () => {
 
   it('starts a chat with the page record and reads its log', async () => {
     call.mockImplementation((method) =>
-      method === 'crm.api.home.ask_flow'
+      method === 'crm.api.home.ui.ask_flow'
         ? Promise.resolve({ session: 'S-2' })
         : Promise.resolve({
             entries: [
@@ -310,7 +310,7 @@ describe('ask', () => {
       title: '',
     }
     await ask('How many open deals?', { context })
-    expect(call).toHaveBeenCalledWith('crm.api.home.ask_flow', {
+    expect(call).toHaveBeenCalledWith('crm.api.home.ui.ask_flow', {
       message:
         'Context: I am looking at CRM Deal CRM-DEAL-2026-00008, doctype "CRM Deal".\n\nHow many open deals?',
     })

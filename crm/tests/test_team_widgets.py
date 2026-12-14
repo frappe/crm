@@ -1,7 +1,8 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import add_days, add_to_date, now_datetime, nowdate
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, add_to_date, get_datetime, get_fullname, now_datetime, nowdate
 
 from crm.api.home import get_tab_data, get_widget_data
 from crm.fcrm.doctype.crm_dashboard import team_widgets
@@ -63,6 +64,7 @@ class TestTeamRepliesWaiting(TeamWidgetTestCase):
 		older = self.deal(deal_owner=MANAGER, awaiting_reply_since=add_to_date(now_datetime(), hours=-3))
 		rows = self.team("team_replies_waiting")["rows"]
 		self.assertEqual([(row["name"], row["owner"]) for row in rows], [(older, MANAGER), (newer, AGENT)])
+		self.assertEqual(rows[1]["owner_full_name"], get_fullname(AGENT))
 
 	def test_assignee_stands_in_for_a_missing_owner(self):
 		lead = self.lead(awaiting_reply_since=now_datetime())
@@ -83,6 +85,7 @@ class TestTeamOverdueFollowUps(TeamWidgetTestCase):
 		self.assertEqual(
 			[(row["name"], row["assigned_to"]) for row in rows], [(reports, AGENT), (mine, MANAGER)]
 		)
+		self.assertEqual(rows[0]["assigned_to_full_name"], get_fullname(AGENT))
 
 	def test_manager_outside_the_hierarchy_sees_every_sales_user(self):
 		before = self.merged("overdue", BOSS)["total"]
@@ -160,6 +163,7 @@ class TestTeamOverview(TeamWidgetTestCase):
 			overview[AGENT],
 			{
 				"user": AGENT,
+				"full_name": get_fullname(AGENT),
 				"open": 3,
 				"replies_waiting": 1,
 				"no_next_step": 1,
@@ -209,6 +213,21 @@ class TestTeamOverview(TeamWidgetTestCase):
 	def test_a_member_with_nothing_to_show_is_left_out(self):
 		self.lead()
 		self.assertEqual(set(self.overview()), {AGENT})
+
+	def test_rows_name_each_member(self):
+		self.lead()
+		self.assertEqual(self.overview()[AGENT]["full_name"], get_fullname(AGENT))
+
+	def test_this_month_counts_records_created_since_the_first_of_the_month(self):
+		with IntegrationTestCase.freeze_time(get_datetime("2026-11-15 12:00:00")):
+			early = self.lead(awaiting_reply_since=now_datetime())
+			late = self.lead(awaiting_reply_since=now_datetime())
+			frappe.db.set_value("CRM Lead", early, "creation", "2026-10-31 23:30:00")
+			frappe.db.set_value("CRM Lead", late, "creation", "2026-11-01 00:30:00")
+			data = self.team("team_overview", period="this_month")
+
+		self.assertEqual({row["user"]: row["open"] for row in data["rows"]}, {AGENT: 1})
+		self.assertEqual((data["from_date"], data["to_date"]), ("2026-11-01", "2026-11-15"))
 
 	def test_a_member_with_only_a_response_time_is_kept(self):
 		responded = self.lead(lead_owner=MANAGER, status=self.closed_lead)

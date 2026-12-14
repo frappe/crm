@@ -28,20 +28,22 @@ class AgentApiRules:
 	"""Every whitelisted method in `api_module` follows the agent-first API rules.
 
 	Reads are GET only, writes POST only; `reads_with_post` are reads whose
-	arguments do not fit a query string, so they take POST too. `moved_to` wrappers of old
-	names in the same module are left to `DeprecatedPathRules`.
+	arguments do not fit a query string, so they take POST too. `moved_to` wrappers
+	(of old names in the same module too) are left to `DeprecatedPathRules`, and `not_checked`
+	to the build that moves them.
 	"""
 
 	api_module = None
 	methods = frozenset()
 	reads = frozenset()
 	reads_with_post = frozenset()
+	not_checked = frozenset()
 
 	def test_module_has_exactly_its_methods(self):
-		self.assertEqual({fn.__name__ for fn in api_functions(self.api_module)}, set(self.methods))
+		self.assertEqual({fn.__name__ for fn in self.get_checked_functions()}, set(self.methods))
 
 	def test_first_docstring_line_is_short_and_every_argument_has_a_line(self):
-		for fn in api_functions(self.api_module):
+		for fn in self.get_checked_functions():
 			docstring = inspect.getdoc(fn)
 			self.assertTrue(docstring, fn.__name__)
 			self.assertLess(len(docstring.splitlines()[0]), 80, fn.__name__)
@@ -50,13 +52,13 @@ class AgentApiRules:
 				self.assertTrue(any(line.startswith(f"{name}: ") for line in lines), f"{fn.__name__}({name})")
 
 	def test_arguments_have_real_types_not_json_text(self):
-		for fn in api_functions(self.api_module):
+		for fn in self.get_checked_functions():
 			for name, parameter in inspect.signature(fn).parameters.items():
 				self.assertIsNot(parameter.annotation, inspect.Parameter.empty, f"{fn.__name__}({name})")
 				self.assertFalse(is_json_text(parameter.annotation), f"{fn.__name__}({name})")
 
 	def test_reads_are_get_only_and_writes_are_post_only(self):
-		for fn in api_functions(self.api_module):
+		for fn in self.get_checked_functions():
 			methods = frappe.allowed_http_methods_for_whitelisted_func[fn]
 			if fn.__name__ in self.reads_with_post:
 				expected = ("GET", "POST", "QUERY")
@@ -65,6 +67,13 @@ class AgentApiRules:
 			else:
 				expected = ("POST",)
 			self.assertEqual(methods, expected, fn.__name__)
+
+	def get_checked_functions(self):
+		return [
+			fn
+			for fn in whitelisted_functions(self.api_module)
+			if not hasattr(fn, "replaced_by") and fn.__name__ not in self.not_checked
+		]
 
 
 class DeprecatedPathRules:
@@ -559,10 +568,6 @@ class TestUnlinkRecords(IntegrationTestCase):
 		)
 
 		self.assertEqual(unlinked, [{"doctype": "CRM Task", "docname": task.name}])
-
-
-def api_functions(module):
-	return [fn for fn in whitelisted_functions(module) if not hasattr(fn, "replaced_by")]
 
 
 def whitelisted_functions(module):

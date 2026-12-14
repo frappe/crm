@@ -69,6 +69,7 @@ const { isAdmin } = usersStore()
 
 // The value is today's pipeline; the period only sets the window the change covers.
 const comparisonLabels = {
+  this_month: __('this month'),
   last_week: __('in the last week'),
   last_month: __('in the last month'),
   last_3_months: __('in the last 3 months'),

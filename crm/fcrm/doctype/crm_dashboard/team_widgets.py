@@ -4,16 +4,15 @@
 import hashlib
 import json
 import operator
-from datetime import timedelta
 from functools import reduce
 from typing import ClassVar
 
 import frappe
 from frappe.query_builder import Case, Field
 from frappe.query_builder.functions import Coalesce, Count, Sum
-from frappe.utils import now_datetime
+from frappe.utils import get_fullname, now_datetime
 
-from crm.fcrm.doctype.crm_dashboard.home_layout import DEFAULT_PERIOD, period_days
+from crm.fcrm.doctype.crm_dashboard.home_layout import DEFAULT_PERIOD, get_period
 from crm.fcrm.doctype.crm_dashboard.home_widgets import (
 	RECORD_TYPES,
 	NewLeads,
@@ -39,6 +38,7 @@ class TeamRepliesWaiting(RepliesWaiting):
 
 	def decorate(self, rows: list) -> list:
 		set_owners(rows)
+		set_full_names(rows, "owner")
 		return super().decorate(rows)
 
 
@@ -47,6 +47,11 @@ class TeamOverdueFollowUps(TaskWidget):
 
 	def condition(self):
 		return self.linked() & self.due.overdue_within_condition(self.task, OVERDUE_DAYS)
+
+	def rows(self) -> list:
+		rows = super().rows()
+		set_full_names(rows, "assigned_to")
+		return rows
 
 
 class Unassigned(NewLeads):
@@ -68,7 +73,7 @@ class TeamOverview(Widget):
 
 	def __init__(self, doctypes: tuple, scope, period: str = DEFAULT_PERIOD, filters: dict | None = None):
 		super().__init__(doctypes, scope)
-		self.since = now_datetime() - timedelta(days=period_days(period))
+		self.since = get_period(period).since
 		self.period = period
 		self.filters = filters or {}
 		check_filters(doctypes, self.filters)
@@ -101,7 +106,12 @@ class TeamOverview(Widget):
 		responses = self.responses()
 		no_responses = {"first_response_time": None, "sla_met": 0, "sla_total": 0}
 		rows = [
-			{"user": member, **counts, **responses.get(member, no_responses)}
+			{
+				"user": member,
+				"full_name": get_fullname(member),
+				**counts,
+				**responses.get(member, no_responses),
+			}
 			for member, counts in stats.items()
 		]
 		return [row for row in rows if has_figures(row)]
@@ -212,3 +222,10 @@ def set_owners(rows: list):
 	for row in rows:
 		assigned = json.loads(row.pop("_assign") or "[]")
 		row["owner"] = row["owner"] or next(iter(assigned), None)
+
+
+def set_full_names(rows: list, user_field: str):
+	"""Name each row's user next to its ID, as `<user_field>_full_name`."""
+	for row in rows:
+		user = row.get(user_field)
+		row[f"{user_field}_full_name"] = get_fullname(user) if user else None

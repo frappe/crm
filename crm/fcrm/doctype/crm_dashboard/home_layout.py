@@ -3,9 +3,11 @@
 
 import json
 from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
 
 import frappe
 from frappe import _
+from frappe.utils import get_first_day, getdate
 
 from crm.fcrm.doctype.crm_dashboard.home_widgets import DOCTYPES, check_filters
 
@@ -14,6 +16,9 @@ MANAGER_ROLES = ("Sales Manager", "System Manager")
 DOCTYPE_OPTIONS = ("Lead", "Deal", "Both")
 # Rolling windows the sales cards compare against the window before them, as Helpdesk's cards do.
 PERIOD_DAYS = {"last_week": 7, "last_month": 30, "last_3_months": 90}
+# The calendar month so far, up to today.
+THIS_MONTH = "this_month"
+PERIODS = (THIS_MONTH, *PERIOD_DAYS)
 DEFAULT_PERIOD = "last_month"
 GRID_COLUMNS = 20
 
@@ -46,10 +51,37 @@ WIDGETS = {
 }
 
 
+@dataclass(frozen=True)
+class Period:
+	"""A widget's window: from_date up to to_date (today), both days counted."""
+
+	name: str
+	from_date: date
+	to_date: date
+
+	@property
+	def days(self) -> int:
+		return (self.to_date - self.from_date).days + 1
+
+	@property
+	def since(self) -> datetime:
+		return datetime.combine(self.from_date, time.min)
+
+	def as_dict(self) -> dict:
+		return {"period": self.name, "from_date": str(self.from_date), "to_date": str(self.to_date)}
+
+
+def get_period(name: str) -> Period:
+	today = getdate()
+	if name == THIS_MONTH:
+		return Period(name, get_first_day(today), today)
+	if name not in PERIOD_DAYS:
+		frappe.throw(_("Unknown period {0}").format(name))
+	return Period(name, today - timedelta(days=PERIOD_DAYS[name] - 1), today)
+
+
 def period_days(period: str) -> int:
-	if period not in PERIOD_DAYS:
-		frappe.throw(_("Unknown period {0}").format(period))
-	return PERIOD_DAYS[period]
+	return get_period(period).days
 
 
 def role_for(user: str) -> str:
@@ -193,8 +225,12 @@ def _config(name: str, config) -> dict:
 			frappe.throw(_("Home widget {0} can only be set to Lead, Deal or Both").format(name))
 		settings["doctype"] = config["doctype"]
 	if "period" in config:
-		if config["period"] not in PERIOD_DAYS:
-			frappe.throw(_("Home widget {0} can only compare last week, month or 3 months").format(name))
+		if config["period"] not in PERIODS:
+			frappe.throw(
+				_("Home widget {0} can only use this month, last week, last month or last 3 months").format(
+					name
+				)
+			)
 		settings["period"] = config["period"]
 	if config.get("filters"):
 		check_filters(DOCTYPES[settings.get("doctype", "Both")], config["filters"])

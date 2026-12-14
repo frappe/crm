@@ -147,6 +147,7 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import Link from '@/components/Controls/Link.vue'
+import { withoutEmpty } from '@/composables/homeWidget'
 import { providePhonePickers } from '@/composables/phone'
 import { usersStore } from '@/stores/users'
 import { getSettings } from '@/stores/settings'
@@ -257,13 +258,14 @@ const options = computed(() => [
 ])
 
 const dashboardItems = createResource({
-  url: 'crm.api.dashboard.get_dashboard',
+  url: 'crm.api.dashboard.ui.get_dashboard',
+  method: 'GET',
   makeParams() {
-    return {
+    return withoutEmpty({
       from_date: fromDate.value,
       to_date: toDate.value,
       user: filters.user,
-    }
+    })
   },
   auto: !isInsightsInstalled,
 })
@@ -315,7 +317,7 @@ function save() {
 
 function resetToDefault() {
   createResource({
-    url: 'crm.api.dashboard.reset_to_default',
+    url: 'crm.api.dashboard.ui.reset_to_default',
     auto: true,
     onSuccess: () => {
       dashboardItems.reload()
