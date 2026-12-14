@@ -117,7 +117,7 @@ import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { groupsOf } from '@/components/ContextMenu/recordMenu'
 import { prettyDate } from '@/utils'
 import { getCountLabel, getPeekRecords } from '@/utils/connections'
-import { getDoctypeLabel } from '@/utils/doctypeRoutes'
+import { getDoctypeLabel, getDoctypeNoun } from '@/utils/doctypeRoutes'
 import { Button, Popover, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
@@ -135,7 +135,9 @@ const label = computed(() => getDoctypeLabel(props.row.doctype))
 const count = computed(() => props.row.count)
 const countLabel = computed(() => getCountLabel(props.row))
 const canCreate = computed(() => Boolean(props.row.link))
-const newLabel = computed(() => __('New {0}', [__(props.row.doctype)]))
+const newLabel = computed(() =>
+  __('New {0}', [getDoctypeNoun(props.row.doctype)]),
+)
 const peekRecords = computed(() =>
   getPeekRecords(props.row.records, props.recordTitle),
 )
