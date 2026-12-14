@@ -63,7 +63,9 @@ class TestFormLayoutApi(IntegrationTestCase):
 
 	def undo_committed_changes(self):
 		"""A new Custom Field alters the table, which commits: put the site's field and layouts back."""
-		if name := frappe.db.exists("Custom Field", {"dt": "CRM Deal", "fieldname": "custom_renewal_type"}):
+		if name := frappe.db.exists(
+			"Custom Field", {"dt": "CRM Deal", "fieldname": "custom_form_layout_test_kind"}
+		):
 			frappe.delete_doc("Custom Field", name)
 		for type, layout in self.site_layouts.items():
 			filters = {"dt": "CRM Deal", "type": type}
@@ -202,7 +204,7 @@ class TestFormLayoutApi(IntegrationTestCase):
 		layout["sections"][0]["columns"][0]["fields"].append("new:1")
 		new_field = {
 			"key": "new:1",
-			"label": "Renewal Type",
+			"label": "Form Layout Test Kind",
 			"fieldtype": "Select",
 			"options": "\nAuto\nManual",
 		}
@@ -211,11 +213,15 @@ class TestFormLayoutApi(IntegrationTestCase):
 			"CRM Deal", "Details", sections=layout["sections"], tabs=layout["tabs"], new_fields=[new_field]
 		)
 
-		self.assertEqual(saved["sections"][0]["columns"][0]["fields"], ["status", "custom_renewal_type"])
-		custom = frappe.get_doc("Custom Field", {"dt": "CRM Deal", "fieldname": "custom_renewal_type"})
+		self.assertEqual(
+			saved["sections"][0]["columns"][0]["fields"], ["status", "custom_form_layout_test_kind"]
+		)
+		custom = frappe.get_doc(
+			"Custom Field", {"dt": "CRM Deal", "fieldname": "custom_form_layout_test_kind"}
+		)
 		self.assertEqual(custom.options, "\nAuto\nManual")
 
-		save_form_layout("CRM Deal", "Details", fields={"custom_renewal_type": {"reqd": 1}})
+		save_form_layout("CRM Deal", "Details", fields={"custom_form_layout_test_kind": {"reqd": 1}})
 		self.assertEqual(frappe.db.get_value("Custom Field", custom.name, "reqd"), 1)
 
 	def test_a_new_field_of_another_type_is_refused(self):
