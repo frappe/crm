@@ -62,6 +62,43 @@ class AgentApiRules:
 			self.assertEqual(methods, expected, fn.__name__)
 
 
+class DeprecatedPathRules:
+	"""Every moved method in `deprecated_module` is a `moved_to` wrapper that keeps its old path working.
+
+	It names a whitelisted replacement, accepts every HTTP method the replacement accepts,
+	and has the same `read_only`. `AgentApiRules` stays on the new module.
+	"""
+
+	deprecated_module = None
+	moved = frozenset()
+
+	def test_module_has_exactly_its_moved_methods(self):
+		names = {
+			fn.__name__ for fn in whitelisted_functions(self.deprecated_module) if hasattr(fn, "replaced_by")
+		}
+		self.assertEqual(names, set(self.moved))
+
+	def test_moved_methods_keep_the_old_path_and_name_a_whitelisted_replacement(self):
+		for fn, new_fn in self.get_moved_pairs():
+			self.assertEqual(fn.__module__, self.deprecated_module.__name__, fn.__name__)
+			self.assertIn(new_fn, frappe.whitelisted, fn.__name__)
+			self.assertEqual(inspect.getdoc(fn), f"Deprecated: use {fn.replaced_by}.", fn.__name__)
+
+	def test_moved_methods_keep_the_http_methods_and_read_only_of_the_replacement(self):
+		for fn, new_fn in self.get_moved_pairs():
+			old_methods = set(frappe.allowed_http_methods_for_whitelisted_func[fn])
+			new_methods = set(frappe.allowed_http_methods_for_whitelisted_func[new_fn])
+			self.assertLessEqual(new_methods, old_methods, fn.__name__)
+			self.assertEqual(
+				getattr(fn, "read_only", False), getattr(new_fn, "read_only", False), fn.__name__
+			)
+
+	def get_moved_pairs(self):
+		for name in sorted(self.moved):
+			fn = getattr(self.deprecated_module, name)
+			yield fn, frappe.get_attr(fn.replaced_by)
+
+
 class TestRecordApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = record
 	methods = frozenset(
@@ -339,6 +376,21 @@ class TestGetLinkTitles(IntegrationTestCase):
 		deal = create_test_deal(organization="Link Titles Private Org")
 		with self.set_user("Guest"), self.assertRaises(frappe.PermissionError):
 			record.get_link_titles("CRM Deal", deal.name)
+
+
+class TestDocDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
+	deprecated_module = doc
+	moved = frozenset(
+		{
+			*REPLACED,
+			"get_data",
+			"sort_options",
+			"get_filterable_fields",
+			"get_group_by_fields",
+			"get_quick_filters",
+			"update_quick_filters",
+		}
+	)
 
 
 class TestDeprecatedDocMethods(IntegrationTestCase):

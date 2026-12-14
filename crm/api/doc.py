@@ -2,22 +2,13 @@ import frappe
 
 from crm.api import list_view
 from crm.api import record as record_api
+from crm.api.deprecation import moved_to
 from crm.api.list_query import KanbanQuery, ListQuery, get_count, prepare_filters
 from crm.api.views import get_views
 
 
-def replaced_by(path):
-	"""Mark a whitelisted method as kept for old callers, naming the method that replaces it."""
-
-	def decorate(fn):
-		fn.replaced_by = path
-		return fn
-
-	return decorate
-
-
-@replaced_by("crm.api.list_view.get_list_view")
 @frappe.whitelist()
+@moved_to(list_view.get_list_view)
 def get_data(
 	doctype: str,
 	filters: dict,
@@ -33,7 +24,6 @@ def get_data(
 	view: str | dict | None = None,
 	default_filters: dict | None = None,
 ):
-	"""Deprecated: use crm.api.list_view.get_list_view."""
 	view = frappe.parse_json(view) or {}
 	view_type = view.get("view_type")
 	group_by_field = view.get("group_by_field")
@@ -128,38 +118,33 @@ def get_group_values(data, fieldname, order_by):
 	return values
 
 
-@replaced_by("crm.api.list_view.get_sort_fields")
 @frappe.whitelist()
+@moved_to(list_view.get_sort_fields)
 def sort_options(doctype: str):
-	"""Deprecated: use crm.api.list_view.get_sort_fields."""
 	return list_view.get_sort_fields(doctype)
 
 
-@replaced_by("crm.api.list_view.get_filter_fields")
 @frappe.whitelist()
+@moved_to(list_view.get_filter_fields)
 def get_filterable_fields(doctype: str):
-	"""Deprecated: use crm.api.list_view.get_filter_fields."""
 	return list_view.get_filter_fields(doctype)
 
 
-@replaced_by("crm.api.list_view.get_group_by_fields")
 @frappe.whitelist()
+@moved_to(list_view.get_group_by_fields)
 def get_group_by_fields(doctype: str):
-	"""Deprecated: use crm.api.list_view.get_group_by_fields."""
 	return list_view.get_group_by_fields(doctype)
 
 
-@replaced_by("crm.api.list_view.get_quick_filters")
 @frappe.whitelist()
+@moved_to(list_view.get_quick_filters)
 def get_quick_filters(doctype: str, cached: bool = True):
-	"""Deprecated: use crm.api.list_view.get_quick_filters."""
 	return list_view.get_quick_filters(doctype, cached)
 
 
-@replaced_by("crm.api.list_view.set_quick_filters")
 @frappe.whitelist(methods=["POST"])
+@moved_to(list_view.set_quick_filters)
 def update_quick_filters(quick_filters: str | list, old_filters: str | list, doctype: str):
-	"""Deprecated: use crm.api.list_view.set_quick_filters."""
 	list_view.set_quick_filters(doctype, frappe.parse_json(quick_filters) or [])
 
 
@@ -179,45 +164,39 @@ def get_fields(doctype: str, allow_all_fieldtypes: bool = False):
 	return _fields
 
 
-@replaced_by("crm.api.record.get_assignees")
 @frappe.whitelist()
+@moved_to(record_api.get_assignees)
 def get_assigned_users(doctype: str, name: str | int, default_assigned_to: str | None = None):
-	"""Deprecated: use crm.api.record.get_assignees."""
 	return record_api.get_assignees(doctype, name) or ([default_assigned_to] if default_assigned_to else [])
 
 
-@replaced_by("crm.api.record.remove_assignees")
 @frappe.whitelist()
+@moved_to(record_api.remove_assignees)
 def remove_assignments(doctype: str, name: str, assignees: str | list):
-	"""Deprecated: use crm.api.record.remove_assignees."""
 	record_api.remove_assignees(doctype, name, frappe.parse_json(assignees) or [])
 
 
-@replaced_by("crm.api.record.mark_as_seen")
 @frappe.whitelist()
+@moved_to(record_api.mark_as_seen)
 def add_seen(doctype: str, name: str):
-	"""Deprecated: use crm.api.record.mark_as_seen."""
 	record_api.mark_as_seen(doctype, name)
 
 
-@replaced_by("crm.api.record.get_linked_records")
 @frappe.whitelist()
+@moved_to(record_api.get_linked_records)
 def get_linked_docs_of_document(doctype: str, docname: str):
-	"""Deprecated: use crm.api.record.get_linked_records."""
 	return record_api.get_linked_records(doctype, docname)
 
 
-@replaced_by("crm.api.record.unlink_records")
 @frappe.whitelist()
+@moved_to(record_api.unlink_records)
 def remove_linked_doc_reference(items: str | list, remove_contact: bool = False, delete: bool = False):
-	"""Deprecated: use crm.api.record.unlink_records."""
 	record_api.unlink_records(frappe.parse_json(items), remove_contact, delete)
 	return "success"
 
 
-@replaced_by("crm.api.record.delete_records")
 @frappe.whitelist()
+@moved_to(record_api.delete_records)
 def delete_bulk_docs(doctype: str, items: str | list, delete_linked: bool = False):
-	"""Deprecated: use crm.api.record.delete_records."""
 	record_api.delete_records(doctype, frappe.parse_json(items) or [], delete_linked)
 	return "success"

@@ -8,7 +8,7 @@ These rules apply to the whitelisted methods in `crm/api` and to the controller 
 
 2. Use plain Frappe names and real type hints. Use `Literal` for enums. Write a docstring that names the return shape. Use `GET` for reads and `POST` for writes.
 
-3. Change a published method only by addition: new optional arguments or new response keys. To rename or remove a method, keep a thin wrapper. The method search skips the wrapper, and the wrapper logs a deprecation one time. Remove the wrapper only in a major version.
+3. Change a published method only by addition: new optional arguments or new response keys. To rename, move or remove a method, keep a thin wrapper at the old path: `@frappe.whitelist(...)` with the old HTTP methods, then `@moved_to(new_method)` from `crm/api/deprecation.py`. The wrapper keeps the old signature, and its body adapts old arguments and calls the new method. The helper copies `read_only`, sets `replaced_by` so that the method search skips the wrapper, and logs a deprecation once per site and process. Cover the old module with a `DeprecatedPathRules` test. Remove the wrapper only in a major version.
 
 4. Give each whitelisted method a contract test. The test checks the keys and the types of the response.
 
