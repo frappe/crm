@@ -960,7 +960,7 @@ class TestListPage(IntegrationTestCase):
       dialogSize: '3xl',
       form: { doctype: 'CRM Deal', layout: 'Quick Entry', existing: { organization: 'organization_details_section' } },
       args: (page, values) => ({ doc: { ...values, lead: page.doc.name } }),
-      run: 'crm.fcrm.doctype.crm_deal.crm_deal.create_deal',
+      run: 'crm.api.deal.create_deal',
       afterRun: (page, deal) => page.open('CRM Deal', deal),
     },
   },

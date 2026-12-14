@@ -6,7 +6,7 @@ import { getContactName } from '@/utils/contactList'
 import { withRecipientConfirmation } from '@/utils/whatsappRecipient'
 import { call, createResource, toast } from 'frappe-ui'
 
-const DEAL_API = 'crm.fcrm.doctype.crm_deal.crm_deal'
+const DEAL_API = 'crm.api.deal'
 
 /**
  * A deal's contacts, primary first (get_deal_contacts), and the changes to
@@ -15,7 +15,8 @@ const DEAL_API = 'crm.fcrm.doctype.crm_deal.crm_deal'
  */
 export function useDealContacts(dealId) {
   const contacts = createResource({
-    url: 'crm.fcrm.doctype.crm_deal.api.get_deal_contacts',
+    url: 'crm.api.deal.ui.get_deal_contacts',
+    method: 'GET',
     params: { name: dealId },
     cache: ['deal_contacts', dealId],
   })

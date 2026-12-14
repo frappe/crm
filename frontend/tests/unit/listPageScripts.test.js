@@ -654,7 +654,7 @@ describe("a site List script on CRM's row action", () => {
     }))
     await action.onClick({ name: 'c1', type: 'Incoming', status: 'Completed' })
     expect(call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log',
+      'crm.api.lead.create_lead_from_call_log',
       expect.objectContaining({ call_log: 'c1' }),
     )
     expect(openActionForm).toHaveBeenCalled()

@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import strip_html_tags
 
 from crm.api import activity
+from crm.api import lead as lead_api
 from crm.api.activity.interactions import record
 from crm.api.deprecation import moved_to
 from crm.fcrm.doctype.crm_notification.crm_notification import get_record_title
@@ -322,37 +323,16 @@ def get_permitted_docs(doctype: str, names: list[str], fields: list[str]) -> lis
 
 
 @frappe.whitelist(methods=["POST"])
-def create_lead_from_call_log(call_log: str, lead_details: dict | None = None) -> str:
-	"""Create a lead from a call log and link the call to it.
-
-	call_log: the CRM Call Log's name.
-	lead_details: CRM Lead fields to set, such as `first_name`; other keys are ignored. The lead
-	  owner defaults to the user, the mobile number to the call's `from` number.
-
-	Returns the new lead's name.
-	"""
+@moved_to(lead_api.create_lead_from_call_log)
+def create_lead_from_call_log(call_log: str | dict, lead_details: str | dict | None = None):
+	# released callers send the name, a call log dict, or either as JSON text
+	if isinstance(call_log, str) and call_log.lstrip().startswith(("{", '"')):
+		call_log = frappe.parse_json(call_log)
+	if isinstance(call_log, dict):
+		call_log = call_log.get("name")
 	if not call_log:
 		frappe.throw(_("A valid call log is required."), frappe.ValidationError)
-	call_doc = frappe.get_doc("CRM Call Log", call_log)
-
-	if not call_doc.has_permission("write"):
-		frappe.throw(_("You are not permitted to update this call log."), frappe.PermissionError)
-
-	if not frappe.has_permission("CRM Lead", "create"):
-		frappe.throw(_("You are not permitted to create leads."), frappe.PermissionError)
-
-	lead = frappe.new_doc("CRM Lead")
-	valid_fieldnames = [df.fieldname for df in frappe.get_meta("CRM Lead").fields]
-	details = {key: value for key, value in (lead_details or {}).items() if key in valid_fieldnames}
-	details["lead_owner"] = details.get("lead_owner") or frappe.session.user
-	details["mobile_no"] = details.get("mobile_no") or call_doc.get("from") or ""
-	if not details.get("first_name"):
-		details["first_name"] = _("Lead from call {0}").format(details["mobile_no"] or call_doc.name)
-
-	lead.update(details)
-	lead.insert()
-
-	call_doc.link_with_reference_doc("CRM Lead", lead.name)
-	call_doc.save()
-
-	return lead.name
+	lead_details = frappe.parse_json(lead_details or {})
+	if lead_details and not isinstance(lead_details, dict):
+		frappe.throw(_("Invalid lead details supplied."), frappe.ValidationError)
+	return lead_api.create_lead_from_call_log(call_log, lead_details)

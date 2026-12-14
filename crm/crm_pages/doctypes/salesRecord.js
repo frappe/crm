@@ -15,7 +15,7 @@ import { openWebsite } from '@/utils'
 import { showComponentDialog } from '@/utils/componentDialogs'
 import { hasLostReason } from '@/utils/lostReason'
 import { nextFollowUp } from '@/utils/task'
-import { getCachedResource } from 'frappe-ui'
+import { frappeRequest, getCachedResource } from 'frappe-ui'
 import { markRaw } from 'vue'
 
 /**
@@ -85,13 +85,14 @@ function getProductFields(record) {
 }
 
 async function setProductRate(record, page, row, productCode) {
-  const details = await page.call(
-    'crm.fcrm.doctype.crm_products.crm_products.get_product_rate_details',
-    {
+  const details = await frappeRequest({
+    url: '/api/method/crm.api.deal.get_product_rate_details',
+    method: 'GET',
+    params: {
       product_code: productCode,
-      deal: record.doctype === 'CRM Deal' ? page.doc.name : null,
+      ...(record.doctype === 'CRM Deal' && { deal: page.doc.name }),
     },
-  )
+  })
   // a later pick replaced this product while the call ran
   if (!details || !row || row.product_code !== productCode) return
   row.product_name = details.product_name

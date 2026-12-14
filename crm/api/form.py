@@ -652,7 +652,7 @@ def enrich_form_submission(doc):
 	if doc.doctype != "CRM Deal":
 		return
 
-	from crm.fcrm.doctype.crm_deal.crm_deal import create_contact, create_organization
+	from crm.api.deal.creation import create_contact, create_organization
 
 	# auto-create the linked Organization from the org name (as the CRM does for deals)
 	if doc.get("organization_name") and not doc.get("organization"):

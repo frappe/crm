@@ -8,7 +8,14 @@ from frappe import _
 from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 
-from crm.api.exchange_rate import get_exchange_rate
+from crm.api import deal as deal_api
+from crm.api.deal import exchange_rate
+from crm.api.deal.creation import (  # released import path
+	contact_exists,
+	create_contact,
+	create_organization,
+)
+from crm.api.deprecation import moved_to
 from crm.api.record.additional_activities import (
 	SLA_TRACKING_FIELDS,
 	get_call_note_and_task_rows,
@@ -325,11 +332,11 @@ class CRMDeal(Document):
 	def update_exchange_rate(self):
 		if self.has_value_changed("currency") or not self.exchange_rate:
 			system_currency = frappe.db.get_single_value("FCRM Settings", "currency") or "USD"
-			exchange_rate = 1
+			rate = 1
 			if self.currency and self.currency != system_currency:
-				exchange_rate = get_exchange_rate(self.currency, system_currency)
+				rate = exchange_rate.get_rate(self.currency, system_currency)
 
-			self.db_set("exchange_rate", exchange_rate)
+			self.db_set("exchange_rate", rate)
 
 	@staticmethod
 	def default_kanban_settings():
@@ -340,143 +347,25 @@ class CRMDeal(Document):
 		}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
+@moved_to(deal_api.add_contact)
 def add_contact(deal: str, contact: str):
-	"""Link an existing Contact to a Deal."""
-	if not frappe.has_permission("CRM Deal", "write", deal):
-		frappe.throw(_("Not allowed to add contact to Deal"), frappe.PermissionError)
-
-	deal = frappe.get_cached_doc("CRM Deal", deal)
-	deal.append("contacts", {"contact": contact})
-	deal.save()
-	return True
+	return deal_api.add_contact(deal, contact)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
+@moved_to(deal_api.remove_contact)
 def remove_contact(deal: str, contact: str):
-	"""Unlink a Contact from a Deal."""
-	if not frappe.has_permission("CRM Deal", "write", deal):
-		frappe.throw(_("Not allowed to remove contact from Deal"), frappe.PermissionError)
-
-	deal = frappe.get_cached_doc("CRM Deal", deal)
-	deal.contacts = [d for d in deal.contacts if d.contact != contact]
-	deal.save()
-	return True
+	return deal_api.remove_contact(deal, contact)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
+@moved_to(deal_api.set_primary_contact)
 def set_primary_contact(deal: str, contact: str):
-	"""Make one of a Deal's linked Contacts its primary contact."""
-	if not frappe.has_permission("CRM Deal", "write", deal):
-		frappe.throw(_("Not allowed to set primary contact for Deal"), frappe.PermissionError)
-
-	deal = frappe.get_cached_doc("CRM Deal", deal)
-	deal.set_primary_contact(contact)
-	deal.save()
-	return True
+	return deal_api.set_primary_contact(deal, contact)
 
 
-def create_organization(doc):
-	if not doc.get("organization_name"):
-		return
-
-	existing_organization = frappe.db.exists(
-		"CRM Organization", {"organization_name": doc.get("organization_name")}
-	)
-	if existing_organization:
-		return existing_organization
-
-	organization = frappe.new_doc("CRM Organization")
-	organization.update(
-		{
-			"organization_name": doc.get("organization_name"),
-			"website": doc.get("website"),
-			"territory": doc.get("territory"),
-			"industry": doc.get("industry"),
-			"annual_revenue": doc.get("annual_revenue"),
-			"no_of_employees": doc.get("no_of_employees"),
-		}
-	)
-	organization.insert(ignore_permissions=True)
-	return organization.name
-
-
-def contact_exists(doc):
-	email_exist = frappe.db.exists("Contact Email", {"email_id": doc.get("email")})
-	mobile_exist = frappe.db.exists("Contact Phone", {"phone": doc.get("mobile_no")})
-
-	doctype = "Contact Email" if email_exist else "Contact Phone"
-	name = email_exist or mobile_exist
-
-	if name:
-		return frappe.db.get_value(doctype, name, "parent")
-
-	return False
-
-
-def create_contact(doc):
-	existing_contact = contact_exists(doc)
-	if existing_contact:
-		return existing_contact
-
-	contact = frappe.new_doc("Contact")
-	contact.update(
-		{
-			"first_name": doc.get("first_name"),
-			"last_name": doc.get("last_name"),
-			"salutation": doc.get("salutation"),
-			"company_name": doc.get("organization") or doc.get("organization_name"),
-			"gender": doc.get("gender"),
-		}
-	)
-
-	if doc.get("email"):
-		contact.append("email_ids", {"email_id": doc.get("email"), "is_primary": 1})
-
-	if doc.get("mobile_no"):
-		contact.append("phone_nos", {"phone": doc.get("mobile_no"), "is_primary_mobile_no": 1})
-
-	contact.insert(ignore_permissions=True)
-	contact.reload()  # load changes by hooks on contact
-
-	return contact.name
-
-
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
+@moved_to(deal_api.create_deal)
 def create_deal(doc: dict):
-	"""Create a Deal from `doc`, creating its Contact and Organization from the given details when they do not exist."""
-
-	frappe.has_permission("CRM Deal", "create", throw=True)
-	deal = frappe.new_doc("CRM Deal")
-
-	contact = doc.get("contact")
-	if not contact and (
-		doc.get("first_name") or doc.get("last_name") or doc.get("email") or doc.get("mobile_no")
-	):
-		contact = contact_exists(doc)
-		if not contact:
-			frappe.has_permission("Contact", "create", throw=True)
-			contact = create_contact(doc)
-
-	organization = doc.get("organization")
-	if not organization and doc.get("organization_name"):
-		organization = frappe.db.exists(
-			"CRM Organization", {"organization_name": doc.get("organization_name")}
-		)
-		if not organization:
-			frappe.has_permission("CRM Organization", "create", throw=True)
-			organization = create_organization(doc)
-
-	deal.update(
-		{
-			"organization": organization,
-			"contacts": [{"contact": contact, "is_primary": 1}] if contact else [],
-		}
-	)
-
-	doc.pop("organization", None)
-
-	deal.update(doc)
-
-	deal.insert(ignore_permissions=True)
-	return deal.name
+	return deal_api.create_deal(doc)

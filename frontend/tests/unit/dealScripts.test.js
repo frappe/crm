@@ -59,8 +59,10 @@ vi.mock('@/stores/statuses', () => ({
 }))
 vi.mock('@/utils', () => ({ openWebsite: vi.fn() }))
 const sections = { reload: vi.fn() }
+const frappeRequest = vi.hoisted(() => vi.fn())
 vi.mock('frappe-ui', () => ({
   getCachedResource: () => sections,
+  frappeRequest,
   call: vi.fn(),
   toast: { error: vi.fn() },
 }))
@@ -270,25 +272,22 @@ describe('CRM Deal products', () => {
   const product = (values) => ({ idx: 1, qty: 1, rate: 0, ...values })
 
   it("fills a picked product's name and rate, priced for the deal", async () => {
-    const call = serverCall({
-      get_product_rate_details: { product_name: 'Widget', rate: 40 },
-    })
-    const record = open({ products: [product({ qty: 2 })] }, { call })
+    frappeRequest.mockResolvedValueOnce({ product_name: 'Widget', rate: 40 })
+    const record = open({ products: [product({ qty: 2 })] })
     const [row] = record.context.doc.products
     await record.changeRow('products', row, 'product_code', 'W-1')
-    expect(call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.crm_products.crm_products.get_product_rate_details',
-      { product_code: 'W-1', deal: 'DEAL-1' },
-    )
+    expect(frappeRequest).toHaveBeenCalledWith({
+      url: '/api/method/crm.api.deal.get_product_rate_details',
+      method: 'GET',
+      params: { product_code: 'W-1', deal: 'DEAL-1' },
+    })
     expect(row).toMatchObject({ product_name: 'Widget', rate: 40, amount: 80 })
     expect(record.context.doc.total).toBe(80)
   })
 
   it('keeps the later pick when an earlier reply comes last', async () => {
-    const call = serverCall({
-      get_product_rate_details: { product_name: 'Old', rate: 5 },
-    })
-    const record = open({ products: [product()] }, { call })
+    frappeRequest.mockResolvedValueOnce({ product_name: 'Old', rate: 5 })
+    const record = open({ products: [product()] })
     const [row] = record.context.doc.products
     const reply = record.changeRow('products', row, 'product_code', 'OLD')
     row.product_code = 'NEW'

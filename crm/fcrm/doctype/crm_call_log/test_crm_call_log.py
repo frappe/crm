@@ -672,7 +672,7 @@ class TestCallLogApi(IntegrationTestCase):
 
 class TestCallLogDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
 	deprecated_module = crm_call_log
-	moved = frozenset({"get_call_log"})
+	moved = frozenset({"get_call_log", "create_lead_from_call_log"})
 
 	def test_old_path_returns_the_call_log(self):
 		call = create_test_call_log()
