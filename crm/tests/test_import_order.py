@@ -8,6 +8,8 @@ FIRST_IMPORTS = (
 	"crm.api.record",
 	"crm.api.record.ui",
 	"crm.api.activities",
+	"crm.api.form_layout",
+	"crm.form_layout.store",
 	"crm.page_scripts.apps",
 	"crm.page_scripts.context",
 	"crm.page_scripts.names",
