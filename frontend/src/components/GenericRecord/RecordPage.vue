@@ -349,7 +349,7 @@
           <CustomizePanelList
             :list="customize.state.panelSections"
             :scope="customize.state.scope"
-            @editFields="editSectionFields(null)"
+            @editFields="openCustomizeDialog('Side Panel')"
           />
         </template>
       </RecordPanel>
@@ -386,7 +386,6 @@
     :docname="name"
     :doc="document.doc"
     :initialPart="customizing.part"
-    :initialSection="customizing.section"
     @update:modelValue="(isOpen) => isOpen || (customizing = null)"
     @saved="onFieldsSaved"
   />
@@ -1052,10 +1051,10 @@ const showPageScripts = ref(false)
 const PageScriptsDialog = defineAsyncComponent(
   () => import('@/components/PageScripts/PageScriptsDialog.vue'),
 )
-function editSectionFields(name) {
-  customizing.value = { part: 'Side Panel', section: name }
+function openCustomizeDialog(part) {
+  customizing.value = { part }
 }
-provide(OPEN_CUSTOMIZE_DIALOG, (part) => (customizing.value = { part }))
+provide(OPEN_CUSTOMIZE_DIALOG, openCustomizeDialog)
 
 // Arrange page, Edit fields and Page scripts share the ⋯ menu's Customize section; each
 // keeps its own permission, and the section goes when none is allowed

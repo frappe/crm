@@ -54,7 +54,6 @@
       <div class="flex min-h-0 flex-1">
         <ContextMenu :options="contextOptions">
           <div
-            ref="area"
             class="min-w-0 flex-1 select-none overflow-y-auto"
             @click="editor.select.none()"
             @contextmenu="onAreaContext"
@@ -153,7 +152,7 @@ import {
   dialog,
   toast,
 } from 'frappe-ui'
-import { computed, nextTick, provide, ref, shallowRef, watch } from 'vue'
+import { computed, provide, ref, shallowRef, watch } from 'vue'
 import ColumnProperties from './ColumnProperties.vue'
 import CustomizeSkeleton from './CustomizeSkeleton.vue'
 import { useEditorMenus } from './editorMenus'
@@ -173,8 +172,6 @@ const props = defineProps({
   doc: { type: Object, default: null },
   /** `Details` or `Side Panel`. */
   initialPart: { type: String, default: 'Details' },
-  /** A section to select when the part opens, by name, as Arrange page's Edit fields… asks. */
-  initialSection: { type: String, default: null },
 })
 const emit = defineEmits(['saved'])
 const open = defineModel({ type: Boolean, default: false })
@@ -206,25 +203,7 @@ const newFieldTypes = computed(() => {
   return NEW_FIELD_TYPES.filter((type) => allowed.includes(type))
 })
 
-// Arrange page's Edit fields… opens on a section: select it and bring it into view
 const root = ref(null)
-const area = ref(null)
-watch(
-  () => editor.value.loaded.value,
-  async (loaded) => {
-    if (!loaded || !props.initialSection) return
-    const section = editor.value.state.sections.find(
-      (s) => s.name === props.initialSection,
-    )
-    if (!section) return
-    editor.value.select.section(section)
-    await nextTick()
-    area.value
-      ?.querySelectorAll('[data-section]')
-      [editor.value.sectionIndex(section)]?.scrollIntoView({ block: 'start' })
-  },
-  { immediate: true },
-)
 watch(editor, () => (isCreating.value = false))
 
 function openPart(value) {
