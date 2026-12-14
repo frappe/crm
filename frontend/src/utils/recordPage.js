@@ -369,11 +369,16 @@ function isOneAction(action) {
 }
 
 /**
- * The rows a timeline tab shows: those of its `type`, else all but its
- * `hiddenTypes` (Activity leaves tasks to the Tasks tab).
+ * The rows a timeline tab shows: those of its `type`, pinned ones (such as a
+ * pinned note) first, else all but its `hiddenTypes` (Activity leaves tasks to
+ * the Tasks tab).
  */
 export function getTabActivities(activities, tab) {
-  if (tab.type) return activities.filter((row) => row.type === tab.type)
+  if (tab.type) {
+    const rows = activities.filter((row) => row.type === tab.type)
+    const isPinned = (row) => Boolean(row.data?.pinned)
+    return [...rows.filter(isPinned), ...rows.filter((row) => !isPinned(row))]
+  }
   const hidden = tab.hiddenTypes || []
   return activities.filter((row) => !hidden.includes(row.type))
 }

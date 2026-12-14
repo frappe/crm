@@ -1,3 +1,5 @@
+import json
+
 import frappe
 from frappe import _
 from frappe.desk.form.activity import get_author_info
@@ -64,11 +66,47 @@ def get_call_note_and_task_rows(doc) -> list[dict]:
 	for call in calls:
 		call.update(get_summary_shape(call, links.get(call.name, [])))
 	call_links = get_call_links(calls, links)
+	note_rows = get_note_rows(doc, call_links["FCRM Note"])
 	return [
 		*get_rows("call", calls),
-		*get_note_rows(doc, call_links["FCRM Note"]),
+		*note_rows,
+		*get_note_pin_rows(note_rows),
 		*get_task_rows(doc, call_links["CRM Task"]),
 	]
+
+
+def get_note_pin_rows(note_rows: list[dict]) -> list[dict]:
+	"""Rows of type "note_pin" for each time one of these notes was pinned or unpinned (the Versions pin_note adds)."""
+	titles = {row["data"].name: row["data"].title for row in note_rows}
+	if not titles:
+		return []
+	versions = frappe.get_all(
+		"Version",
+		filters={"ref_doctype": "FCRM Note", "docname": ["in", list(titles)], "data": ["like", '%"pinned"%']},
+		fields=["name", "docname", "owner", "creation", "data"],
+	)
+	user_info: dict = {}
+	frappe.utils.add_user_info({version.owner for version in versions}, user_info)
+	rows = []
+	for version in versions:
+		changed = json.loads(version.data).get("changed", [])
+		pinned = next((change[2] for change in changed if change[0] == "pinned"), None)
+		if pinned is None:
+			continue
+		rows.append(
+			{
+				"type": "note_pin",
+				"key": f"note_pin:{version.name}",
+				"timestamp": str(version.creation),
+				"author": get_author_info(version.owner, user_info),
+				"data": {
+					"name": version.docname,
+					"title": titles[version.docname],
+					"pinned": bool(int(pinned)),
+				},
+			}
+		)
+	return rows
 
 
 def get_calls(doc) -> list[dict]:

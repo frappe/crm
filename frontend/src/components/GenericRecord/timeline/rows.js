@@ -53,6 +53,17 @@ const SlaIcon = markRaw(({ activity }) =>
 )
 SlaIcon.props = ['activity']
 
+const NotePinIcon = markRaw(({ activity }) =>
+  h('span', {
+    class: [
+      activity.data.pinned ? 'lucide-pin' : 'lucide-pin-off',
+      'size-4 text-ink-gray-5',
+    ],
+    'aria-hidden': 'true',
+  }),
+)
+NotePinIcon.props = ['activity']
+
 const ConvertedIcon = markRaw(() =>
   h('span', {
     class: 'lucide-zap size-4 text-ink-gray-5',
@@ -80,6 +91,8 @@ export const TIMELINE_ROWS = {
   // a row of a dialog record names its doctype, whose dialog loads ahead
   call: { row: CallRow, icon: CallIcon, doctype: 'CRM Call Log' },
   note: { row: markRaw(NoteRow), icon: iconOf(NoteIcon), doctype: 'FCRM Note' },
+  // a note pinned or unpinned: one line, which the Notes tab leaves out
+  note_pin: { row: markRaw(NoteRow), icon: NotePinIcon },
   task: { row: markRaw(TaskRow), icon: iconOf(TaskIcon), doctype: 'CRM Task' },
   sla: { row: markRaw(SlaRow), icon: SlaIcon },
   converted: { row: markRaw(RecordEventRow), icon: ConvertedIcon },

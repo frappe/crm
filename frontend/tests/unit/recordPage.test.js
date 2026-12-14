@@ -381,6 +381,26 @@ describe('getTabActivities', () => {
     expect(types(getTabActivities(activities, calls))).toEqual(['call'])
   })
 
+  it('puts pinned rows first in a typed tab, each part in feed order', () => {
+    const note = (key, pinned = 0) => ({ key, type: 'note', data: { pinned } })
+    const feed = [
+      note('a'),
+      note('b', 1),
+      { type: 'call' },
+      note('c'),
+      note('d', 1),
+    ]
+    const notes = { value: 'notes', type: 'note' }
+    expect(getTabActivities(feed, notes).map((row) => row.key)).toEqual([
+      'b',
+      'd',
+      'a',
+      'c',
+    ])
+    // Activity keeps time order
+    expect(getTabActivities(feed, { value: 'activity' })).toEqual(feed)
+  })
+
   it('shows every row in a tab with no type or hidden types', () => {
     expect(getTabActivities(activities, { value: 'custom' })).toEqual(
       activities,
