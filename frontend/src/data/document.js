@@ -113,8 +113,11 @@ export function getLoadedDocument(doctype, docname) {
   return documentsCache[doctype]?.[docname]?.doc || null
 }
 
-// a record opened again after its delete, as one made again with its name, starts afresh
-function forgetDocument(doctype, docname) {
+/**
+ * Drop a record from this tab's caches, so the next caller loads it afresh: a
+ * record opened again after its delete, or one whose load failed.
+ */
+export function forgetDocument(doctype, docname) {
   // frappe-ui keeps the resource; useDocument fetches it again as it is made again
   documentsCache[doctype][docname].deleted = false
   for (const cache of [

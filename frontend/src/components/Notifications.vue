@@ -76,7 +76,7 @@ import { useTelemetry } from '@framework/ui/telemetry'
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 
 const { $socket } = globalStore()
-const { mark_as_read, toggle, mark_doc_as_read } = notificationsStore()
+const { toggle, mark_doc_as_read, markAllAsRead } = notificationsStore()
 const { handleEventNotification } = useEventNotificationAlert()
 const { capture } = useTelemetry()
 
@@ -117,11 +117,6 @@ onClickOutside(
 function markAsRead(docs) {
   capture('notification_mark_as_read')
   mark_doc_as_read(docs)
-}
-
-function markAllAsRead() {
-  capture('notification_mark_all_as_read')
-  mark_as_read.reload()
 }
 
 onBeforeUnmount(() => {

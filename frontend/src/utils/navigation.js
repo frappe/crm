@@ -245,6 +245,8 @@ function savedViewLinks(views) {
       icon: savedViewIcon(view.route_name, view.icon),
       key: String(view.name),
       to: viewRoute(view),
+      // its right-click menu has the view's own actions
+      isSavedView: true,
     }))
 }
 

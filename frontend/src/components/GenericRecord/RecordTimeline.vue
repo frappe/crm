@@ -40,8 +40,22 @@
           :key="type"
           #[`item-${type}`]="{ activity }"
         >
+          <!-- a task, note or call row has its dialog's menu -->
+          <RecordRowMenu
+            v-if="renderer.doctype && activity.data?.name"
+            :doctype="renderer.doctype"
+            :row="activity.data"
+          >
+            <component
+              :is="renderer.row"
+              :activity="activity"
+              :tab="tab"
+              @changed="reloadRecordActivities(doctype, name)"
+            />
+          </RecordRowMenu>
           <component
             :is="renderer.row"
+            v-else
             :activity="activity"
             :tab="tab"
             @changed="reloadRecordActivities(doctype, name)"
@@ -87,6 +101,7 @@ import {
   getPlainRowTypes,
   getTimelineRows,
 } from '@/components/GenericRecord/timeline/rows'
+import RecordRowMenu from '@/components/GenericRecord/timeline/RecordRowMenu.vue'
 import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
 import { reloadRecordActivities } from '@/data/recordActivities'
 import { movePinnedToEnd } from '@/utils/recordPage'

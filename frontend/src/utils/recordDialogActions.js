@@ -44,6 +44,19 @@ export function getRecordDialogActions({
   }
 }
 
+/** The header action a Task's or Note's record.js names for Open Deal or Open Lead (crm_pages referenceAction.js). */
+export const REFERENCE_ACTION = 'Redirect Action'
+
+/** `item` is the record's Open Deal or Open Lead, and it opens `record` ({ doctype, name }), the page already shown. */
+export function opensRecord(item, doc, record) {
+  return (
+    item?.name === REFERENCE_ACTION &&
+    Boolean(record) &&
+    doc?.reference_doctype === record.doctype &&
+    String(doc?.reference_docname) === String(record.name)
+  )
+}
+
 // a header item that draws its own component has no menu row
 function isPlain(item) {
   return !item.component
