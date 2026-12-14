@@ -9,10 +9,10 @@ const MEDIA = 'img, video, iframe, embed, object'
  * site that upgrades brings them along.
  *
  * A key stays when it names none of `doctypes`, or more than one of them, as
- * "Follow-up-X" can. It also stays while the writer
- * holds a draft for the record, so the next load imports it once that draft is
- * gone. `loadSignature` gives the user's signature: a body of only the
- * signature is no draft. It is read only when a key can move.
+ * "Follow-up-X" can. It also stays while the writer holds a draft for the
+ * record, so the next load imports it once that draft is gone. `loadSignature`
+ * gives the user's signature: a body of only the signature is no draft. It is
+ * read only when a key can move.
  */
 export async function importOldEmailDrafts(
   userEmail,
@@ -63,12 +63,20 @@ function hasOwnBody(content, signature) {
   return text ? text !== signature : Boolean(body.querySelector(MEDIA))
 }
 
-// The comment writer may hold files already; the old ones join them.
+// The comment writer may hold files already; the old ones join them. A comment
+// writer already open reads its list with useStorage, which hears a write in
+// this tab only through the event VueUse itself sends.
 function addCommentFiles(storage, key, files) {
   const kept = readFiles(storage, key)
   const names = new Set(kept.map((file) => file.name))
   const added = files.filter((file) => !names.has(file.name))
-  storage.setItem(key, JSON.stringify([...kept, ...added]))
+  const newValue = JSON.stringify([...kept, ...added])
+  storage.setItem(key, newValue)
+  if (storage instanceof Storage) {
+    window.dispatchEvent(
+      new StorageEvent('storage', { key, newValue, storageArea: storage }),
+    )
+  }
 }
 
 function readFiles(storage, key) {

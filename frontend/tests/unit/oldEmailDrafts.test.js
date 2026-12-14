@@ -166,6 +166,20 @@ describe('importOldEmailDrafts', () => {
     expect(commentFiles('Contact-Ada')).toEqual([quote])
   })
 
+  it('updates a comment writer that is already open', async () => {
+    const key = `commentAttachments-${USER}-CRM Lead-CRM-LEAD-0001`
+    const heard = vi.fn()
+    window.addEventListener('storage', heard)
+    oldDraft('CRM Lead-CRM-LEAD-0001', '', [quote])
+    await runImport()
+    window.removeEventListener('storage', heard)
+
+    const [event] = heard.mock.calls.at(-1)
+    expect(event.key).toBe(key)
+    expect(event.storageArea).toBe(localStorage)
+    expect(JSON.parse(event.newValue)).toEqual([quote])
+  })
+
   it("adds the files to the comment writer's list, empty or not", async () => {
     localStorage.setItem(`commentAttachments-${USER}-Contact-Ada`, '[]')
     localStorage.setItem(
