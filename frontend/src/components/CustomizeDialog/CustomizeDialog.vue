@@ -58,7 +58,7 @@
             @click="editor.select.none()"
             @contextmenu="onAreaContext"
           >
-            <CustomizeSkeleton v-if="!editor.loaded.value" :isForm="isForm" />
+            <CustomizeSkeleton v-if="isLoading" :isForm="isForm" />
             <FormEditor
               v-else-if="isForm"
               :editor="editor"
@@ -128,7 +128,7 @@
             :doctypeLabel="fieldsOwner"
             :partLabel="partLabel"
             :rowMenu="menus.addRowMenu"
-            :loading="!editor.loaded.value"
+            :loading="isLoading"
           />
         </aside>
       </div>
@@ -208,6 +208,12 @@ const shownPart = computed(
 )
 const editor = shallowRef(useLayoutEditor(part.value))
 const isForm = computed(() => isFormPart(part.value))
+// a row part draws with its shared-layout line, so nothing moves in after it
+const isLoading = computed(
+  () =>
+    !editor.value.loaded.value ||
+    (part.value.type === 'Grid Row' && !layoutParts.data),
+)
 const partLabel = computed(() => shownPart.value.title)
 /** Whose fields the panel lists: the table's, for a row part. */
 const fieldsOwner = computed(() =>
@@ -246,6 +252,8 @@ function getInitialPart() {
 function openPart(next) {
   if (next.key === part.value.key) return
   whenDiscarded(() => {
+    // the last right-click's target belongs to the part being left
+    menuTarget.value = null
     part.value = next
     editor.value = useLayoutEditor(next)
   })

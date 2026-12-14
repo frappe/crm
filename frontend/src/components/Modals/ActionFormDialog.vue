@@ -57,8 +57,8 @@
               variant="ghost"
               class="w-7"
               icon="lucide-pencil"
-              :tooltip="__('Edit fields layout')"
-              :aria-label="__('Edit fields layout')"
+              :tooltip="__('Edit fields')"
+              :aria-label="__('Edit fields')"
               @click="editLayout"
             />
             <Dialog.Close as-child>

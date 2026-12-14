@@ -14,6 +14,7 @@ from frappe.utils import random_string
 from crm.api.record.fields_layout import get_default_layout
 from crm.fcrm.doctype.crm_fields_layout.quick_entry_layout import get_quick_entry_layout
 from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel
+from crm.install import QUICK_ENTRY_LAYOUTS
 
 STORED_TYPES = {
 	"Details": "Data Fields",
@@ -47,10 +48,17 @@ class FormLayoutStore:
 		if self.part == "Side Panel":
 			return get_default_side_panel(self.doctype)
 		if self.part == "Quick Entry":
-			return get_quick_entry_layout(self.doctype) or get_default_layout(self.doctype)
+			return self.shipped or get_quick_entry_layout(self.doctype) or get_default_layout(self.doctype)
 		if self.part == "Required Fields":
 			return get_required_fields_layout(self.doctype)
 		return get_default_layout(self.doctype)
+
+	@property
+	def shipped(self) -> list | None:
+		"""The create form CRM ships for this doctype (install.py), which Reset puts back: without a saved
+		Quick Entry layout get_fields_layout would draw Desk's quick entry fields instead."""
+		layout = QUICK_ENTRY_LAYOUTS.get(f"{self.doctype}-Quick Entry") if self.part == "Quick Entry" else None
+		return json.loads(layout["layout"]) if layout else None
 
 	@property
 	def shown_default(self) -> list:
@@ -77,6 +85,9 @@ class FormLayoutStore:
 		self.write(json.dumps(layout))
 
 	def reset(self):
+		if shipped := self.shipped:
+			self.write(json.dumps(shipped))
+			return
 		if name := frappe.db.exists("CRM Fields Layout", {"dt": self.doctype, "type": self.type}):
 			frappe.delete_doc("CRM Fields Layout", name)
 

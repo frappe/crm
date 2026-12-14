@@ -143,3 +143,15 @@ class TestFormLayoutParts(IntegrationTestCase):
 
 		self.assertNotIn("Contact", links["used_by"])
 		self.assertNotIn("Address", links["used_by"])
+
+	def test_quick_entry_resets_to_the_create_form_crm_ships(self):
+		FormLayoutStore("CRM Deal", "Quick Entry").write(json.dumps(QUICK_ENTRY))
+
+		reset = reset_form_layout("CRM Deal", "Quick Entry")
+
+		names = [section["name"] for section in reset["sections"]]
+		self.assertIn("organization_section", names)
+		default = get_form_layout("CRM Deal", "Quick Entry", default=True)
+		self.assertEqual([section["name"] for section in default["sections"]], names)
+		# the create form keeps the shipped sections its Choose existing switches use
+		self.assertEqual(self.stored("CRM Deal", "Quick Entry")[0]["name"], "organization_section")
