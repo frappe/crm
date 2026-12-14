@@ -27,6 +27,7 @@
 </template>
 <script setup>
 import FollowUpDates from '@/components/FollowUp/FollowUpDates.vue'
+import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
 import { useFollowUpChange } from '@/composables/followUp'
 import { Popover } from 'frappe-ui'
 import { ref } from 'vue'
@@ -54,7 +55,8 @@ const items = {
   reschedule: {
     label: __('Reschedule'),
     icon: 'lucide-calendar-sync',
-    onClick: () => (rescheduling.value = true),
+    // a menu's item opens the dates once the menu has handed back the focus
+    onClick: () => afterMenuCloses(() => (rescheduling.value = true)),
   },
 }
 defineExpose({ items: Object.values(items) })

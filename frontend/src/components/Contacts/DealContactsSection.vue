@@ -82,6 +82,7 @@ import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { groupsOf, useRecordMenu } from '@/components/ContextMenu/recordMenu'
 import ContactList from '@/components/Contacts/ContactList.vue'
 import Link from '@/components/Controls/Link.vue'
+import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
 import { useDealContacts } from '@/composables/dealContacts'
 import { dealContactGroups } from '@/utils/fieldTransforms'
 import { Button, Skeleton } from 'frappe-ui'
@@ -114,7 +115,8 @@ const menuGroups = computed(() =>
           {
             label: addLabel,
             icon: 'lucide-plus',
-            onClick: () => addButton.value?.$el.click(),
+            // the picker opens once the menu has handed back the focus
+            onClick: () => afterMenuCloses(() => addButton.value?.$el.click()),
           },
         ],
         [menu.arrangeItem()],
