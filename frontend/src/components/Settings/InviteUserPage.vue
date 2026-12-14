@@ -176,7 +176,7 @@ const roleMap = {
 }
 
 const inviteByEmail = createResource({
-  url: 'crm.api.invite_by_email',
+  url: 'crm.api.team.invite_by_email',
   makeParams() {
     return {
       emails: convertArrayToString(invitees.value),

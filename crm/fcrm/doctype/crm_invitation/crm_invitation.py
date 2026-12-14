@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from crm.api.user import add_flow_role_on_joining, validate_no_role_profile
+from crm.api.team.roles import add_flow_role_on_joining, validate_no_role_profile
 
 
 class CRMInvitation(Document):

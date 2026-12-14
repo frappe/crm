@@ -13,7 +13,7 @@ The work has four parts, in this order: **agree the plan**, **set up**, **start 
 
 ## Before you start
 
-1. Call `frappe.auth.get_logged_user`, then `crm.api.session.get_users`: it returns every CRM user with their `role`. Find yourself in it. Without Sales Manager or System Manager, stop and say who can do the setup.
+1. Call `frappe.auth.get_logged_user`, then `crm.api.team.get_users`: it returns every CRM user with their `role`. Find yourself in it. Without Sales Manager or System Manager, stop and say who can do the setup.
 2. Look for a plan. List `Note` with `{"title": ["like", "CRM setup plan%"]}`. If one exists, read it and go to "Check where it stands". Do not start a second plan.
 3. Read what is already there: `CRM Lead Status`, `CRM Deal Status` (fields `name`, `type`, `position`), `CRM Lost Reason`, `CRM Lead Source`, `FCRM Settings`, and counts of `CRM Lead` and `CRM Deal`. A site with real leads and deals is not a fresh site. Every change to a status or setting then touches records people use.
 
