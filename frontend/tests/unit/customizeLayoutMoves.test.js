@@ -3,6 +3,7 @@ import {
   addColumn,
   addField,
   addSection,
+  appendField,
   canStepField,
   moveColumn,
   moveSection,
@@ -132,6 +133,19 @@ describe('sections', () => {
     expect(fieldsOf(sections)[0]).toEqual([
       ['a', 'b'],
       ['c', 'd'],
+    ])
+  })
+
+  it("lands a clicked field at the end of the section's last column", () => {
+    const sections = [
+      section('deal', ['a'], ['b', 'c']),
+      section('org', ['d'], []),
+    ]
+    appendField(sections, 'e', 1)
+    appendField(sections, 'f')
+    expect(fieldsOf(sections)).toEqual([
+      [['a'], ['b', 'c', 'f']],
+      [['d'], ['e']],
     ])
   })
 

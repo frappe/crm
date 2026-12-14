@@ -1,8 +1,9 @@
 """The one place that knows where a form part's layout is kept: CRM Fields Layout, for now.
 
 A part's layout goes in and out as plain sections, the same for every store:
-`{name, label, tab, collapsed, columns: [{name, label, fields: [fieldname]}]}`.
-`tab` names the Details tab a section is on; `collapsed` is the Side Panel's "Starts collapsed".
+`{name, label, tab, collapsed, collapsible, columns: [{name, label, fields: [fieldname]}]}`.
+`tab` names the Details tab a section is on; `collapsed` is the Side Panel's "Starts collapsed";
+`collapsible` is read only, for drawing; a section without the key is collapsible, as FormLayoutSection draws it.
 """
 
 import json
@@ -91,6 +92,7 @@ def to_section(section: dict, tab: str) -> dict:
 		"label": section.get("label") or "",
 		"tab": tab,
 		"collapsed": section.get("opened") is False,
+		"collapsible": section.get("collapsible") is not False,
 		"columns": [to_column(column) for column in section.get("columns") or []] or [new_column()],
 	}
 

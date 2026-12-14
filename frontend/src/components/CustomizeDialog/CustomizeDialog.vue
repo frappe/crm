@@ -83,19 +83,17 @@
             :field="editor.selectedField.value"
             :menu="menus.fieldMenu(editor.selectedField.value.fieldname)"
             :canChange="editor.state.canChangeFields"
+            :focusLabel="Boolean(editor.selection.value?.focusLabel)"
             @back="editor.select.none()"
-            @change="(key, value) => (editor.selectedField.value[key] = value)"
+            @change="(key, value, field) => (field[key] = value)"
           />
           <SectionProperties
             v-else-if="editor.selectedSection.value"
             :section="editor.selectedSection.value"
             :menu="menus.sectionMenu(editor.selectedSection.value)"
             :isDetails="isDetails"
-            :focusLabel="Boolean(editor.selection.value?.focusLabel)"
             @back="editor.select.none()"
-            @change="
-              (key, value) => (editor.selectedSection.value[key] = value)
-            "
+            @change="(key, value, section) => (section[key] = value)"
             @columns="
               (count) =>
                 editor.setColumnCount(editor.selectedSection.value, count)
@@ -120,22 +118,14 @@
               )
             "
           />
-          <NewFieldForm
-            v-else-if="isCreating"
-            :partLabel="partLabel"
-            :fieldtypes="newFieldTypes"
-            @back="isCreating = false"
-            @create="createField"
-          />
           <FieldsToAdd
             v-else
-            :fields="editor.fieldsToAdd.value"
+            ref="fieldsToAdd"
+            :editor="editor"
             :doctypeLabel="noun"
             :partLabel="partLabel"
             :rowMenu="menus.addRowMenu"
-            :actions="createActions"
             :loading="!editor.loaded.value"
-            @add="(fieldname) => editor.addField(fieldname)"
           />
         </aside>
       </div>
@@ -144,7 +134,6 @@
 </template>
 
 <script setup>
-import { editorFieldTypes } from '@/fieldKit/editorFieldTypes'
 import { useEventListener } from '@vueuse/core'
 import { useLinkTitles } from '@/data/linkTitles'
 import { getDoctypeNoun } from '@/utils/doctypeRoutes'
@@ -157,15 +146,21 @@ import {
   dialog,
   toast,
 } from 'frappe-ui'
-import { computed, provide, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  provide,
+  ref,
+  shallowRef,
+  useTemplateRef,
+} from 'vue'
 import ColumnProperties from './ColumnProperties.vue'
 import CustomizeSkeleton from './CustomizeSkeleton.vue'
 import { useEditorMenus } from './editorMenus'
 import FieldProperties from './FieldProperties.vue'
 import FieldsToAdd from './FieldsToAdd.vue'
 import FormEditor from './FormEditor.vue'
-import NewFieldForm from './NewFieldForm.vue'
-import { CUSTOMIZE_RECORD } from './keys'
+import { CREATE_ACTIONS, CUSTOMIZE_RECORD } from './keys'
 import SectionProperties from './SectionProperties.vue'
 import SidePanelEditor from './SidePanelEditor.vue'
 import { useLayoutEditor } from './useLayoutEditor'
@@ -185,16 +180,6 @@ const PARTS = [
   { value: 'Details', label: __('Details'), icon: 'lucide-file-text' },
   { value: 'Side Panel', label: __('Side panel'), icon: 'lucide-panel-right' },
 ]
-const NEW_FIELD_TYPES = [
-  'Data',
-  'Select',
-  'Link',
-  'Date',
-  'Currency',
-  'Int',
-  'Check',
-  'Small Text',
-]
 
 const noun = getDoctypeNoun(props.doctype)
 provide(CUSTOMIZE_RECORD, {
@@ -211,21 +196,12 @@ const partLabel = computed(
   () => PARTS.find((p) => p.value === part.value).label,
 )
 const menus = computed(() => useEditorMenus(editor.value, partLabel.value))
-const isCreating = ref(false)
 const createActions = computed(() => menus.value.createActions(startNewField))
+provide(CREATE_ACTIONS, createActions)
 const saving = ref(false)
-const newFieldTypes = computed(() => {
-  const allowed = editorFieldTypes(isDetails.value ? 'details' : 'sidePanel')
-  return NEW_FIELD_TYPES.filter((type) => allowed.includes(type))
-})
 
 const root = ref(null)
-watch(editor, () => (isCreating.value = false))
-// a selection takes the panel from the New field form; Esc then returns to the list
-watch(
-  () => editor.value.selection.value,
-  (selection) => selection && (isCreating.value = false),
-)
+const fieldsToAdd = useTemplateRef('fieldsToAdd')
 
 function openPart(value) {
   if (value === part.value) return
@@ -272,14 +248,11 @@ const contextOptions = computed(() => {
     return m.columnMenu(target.item.section, target.item.index)
   return createActions.value
 })
-function startNewField() {
+// New field from a menu: the panel at rest, its field types in view
+async function startNewField() {
   editor.value.select.none()
-  isCreating.value = true
-}
-
-function createField(draft) {
-  editor.value.createField(draft)
-  isCreating.value = false
+  await nextTick()
+  fieldsToAdd.value?.showTypes()
 }
 
 // keys reach the dialog wherever focus is in it, even after the focused row went away;
@@ -305,12 +278,21 @@ function onAltArrow(event) {
 
 function escape() {
   if (editor.value.selection.value) editor.value.select.none()
-  else if (isCreating.value) isCreating.value = false
   else close()
   root.value?.focus()
 }
 
 async function save() {
+  const unfinished = editor.value.unfinishedField.value
+  if (unfinished) {
+    editor.value.select.field(unfinished.fieldname)
+    toast.error(
+      unfinished.fieldtype === 'Link'
+        ? __('Pick what {0} links to', [unfinished.label])
+        : __('Add an option to {0}', [unfinished.label]),
+    )
+    return
+  }
   saving.value = true
   try {
     await editor.value.save()

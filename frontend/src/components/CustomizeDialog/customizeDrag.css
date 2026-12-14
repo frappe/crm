@@ -1,0 +1,16 @@
+/* a panel row in the hand: in the panel it stays, faded; over a column of
+   the editing area it is the 2px landing line, as the Arrange page's slot */
+.customize-panel-list > .customize-panel-dragged {
+  @apply opacity-40;
+}
+.customize-fields-list > .customize-panel-dragged {
+  @apply rounded-full border-0 bg-surface-gray-7 p-0;
+  height: 2px !important;
+  min-height: 0 !important;
+  margin-block: -1px;
+  overflow: hidden;
+  opacity: 1;
+}
+.customize-fields-list > .customize-panel-dragged > * {
+  visibility: hidden;
+}

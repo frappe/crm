@@ -1,3 +1,4 @@
+import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
 import { h } from 'vue'
 import { MAX_COLUMNS } from './layoutMoves'
 
@@ -107,7 +108,8 @@ export function useEditorMenus(editor, partLabel) {
           {
             label: __('Rename'),
             icon: 'lucide-pencil',
-            onClick: () => editor.select.section(section, true),
+            // the menu hands focus back to its button as it closes; rename after that
+            onClick: () => afterMenuCloses(() => editor.rename.start(section)),
           },
           isDetails && {
             label: __('Columns'),
@@ -189,11 +191,13 @@ export function useEditorMenus(editor, partLabel) {
   function createActions(onNewField) {
     return [
       {
+        key: 'newSection',
         label: __('New section'),
         icon: 'lucide-plus',
         onClick: () => editor.addSection(),
       },
       editor.state.canChangeFields && {
+        key: 'newField',
         label: __('New field'),
         icon: 'lucide-plus',
         onClick: onNewField,

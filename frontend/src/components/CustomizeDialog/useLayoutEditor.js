@@ -1,5 +1,6 @@
 import { editorFieldTypes } from '@/fieldKit/editorFieldTypes'
 import { computed, reactive, ref, watch } from 'vue'
+import { NEW_FIELD_TYPES, typeOf } from './fieldTypes'
 import * as moves from './layoutMoves'
 import {
   createLayoutResource,
@@ -124,29 +125,60 @@ export function useLayoutEditor(doctype, part) {
 
   const select = {
     none: () => (selection.value = null),
-    field: (fieldname) => (selection.value = { kind: 'field', fieldname }),
-    section: (section, focusLabel = false) =>
-      (selection.value = { kind: 'section', name: section.name, focusLabel }),
-    column: (section, index) =>
-      (selection.value = {
+    field: (fieldname) => {
+      aim(sectionOf(fieldname))
+      selection.value = { kind: 'field', fieldname }
+    },
+    section: (section) => {
+      aim(section)
+      selection.value = { kind: 'section', name: section.name }
+    },
+    column: (section, index) => {
+      aim(section)
+      selection.value = {
         kind: 'column',
         section: section.name,
         name: section.columns[index].name,
-      }),
+      }
+    },
   }
 
   const sectionIndex = (section) => state.sections.indexOf(section)
+  const sectionOf = (fieldname) =>
+    state.sections[moves.findField(state.sections, fieldname)?.sectionIndex]
 
-  function addField(fieldname, section = state.sections[0]) {
-    if (!section) {
-      moves.addSection(state.sections, null, {
-        label: '',
-        columns: 1,
-      })
-      section = state.sections[0]
-    }
-    moves.addField(state.sections, fieldname, sectionIndex(section))
+  // where a click in the panel lands a field: the end of the last column of
+  // the section last selected or changed, else the first section
+  const targetName = ref(null)
+  const targetSection = computed(
+    () =>
+      state.sections.find((section) => section.name === targetName.value) ||
+      state.sections[0],
+  )
+  const aim = (section) => section && (targetName.value = section.name)
+  /** A panel row is hovered: the editing area shows where a click lands it. */
+  const isPreviewing = ref(false)
+  /** The field just added, lit for a moment. */
+  const justAdded = ref(null)
+  let justAddedTimer = null
+  function flash(fieldname) {
+    justAdded.value = fieldname
+    clearTimeout(justAddedTimer)
+    justAddedTimer = setTimeout(() => (justAdded.value = null), 1000)
+  }
+
+  function ensureSection() {
+    if (state.sections.length) return
+    moves.addSection(state.sections, null, { label: '', columns: 1 })
+  }
+
+  function addField(fieldname, section = targetSection.value) {
+    ensureSection()
+    section ||= state.sections[0]
+    moves.appendField(state.sections, fieldname, sectionIndex(section))
+    aim(section)
     select.field(fieldname)
+    flash(fieldname)
   }
 
   function removeField(fieldname) {
@@ -154,26 +186,65 @@ export function useLayoutEditor(doctype, part) {
     select.none()
   }
 
-  /** Makes a field here; it becomes a Custom Field on Save. */
-  function createField(draft) {
+  const newFieldTypes = NEW_FIELD_TYPES.filter((name) =>
+    fieldtypes.includes(typeOf(name).fieldtype),
+  )
+
+  /** Makes a field of type `name` (not placed); it becomes a Custom Field on Save. */
+  function makeField(name) {
     const key = `new:${++newFieldCount}`
-    const field = {
+    const labels = new Set(Object.values(state.fields).map((f) => f.label))
+    let label = __('New field')
+    for (let n = 2; labels.has(label); n++) label = __('New field {0}', [n])
+    state.fields[key] = {
       fieldname: key,
-      label: draft.label,
-      fieldtype: draft.fieldtype,
-      options: draft.options || '',
+      ...typeOf(name),
       hidden: 0,
       is_custom_field: true,
       is_new: true,
-      ...Object.fromEntries(
-        FIELD_PROPERTIES.filter((k) => k !== 'label').map((k) => [k, '']),
-      ),
+      ...Object.fromEntries(FIELD_PROPERTIES.map((k) => [k, ''])),
+      label,
       reqd: 0,
       read_only: 0,
+      optionRows: [],
+      startsEmpty: true,
+      linksTo: '',
     }
-    state.fields[key] = field
     state.newFields.push(key)
+    return key
+  }
+
+  /** New field of type `name` at the landing spot, selected with its Label to type over. */
+  function createField(name) {
+    const key = makeField(name)
     addField(key)
+    selection.value = { kind: 'field', fieldname: key, focusLabel: true }
+  }
+
+  /**
+   * A column's fields as a drag left them: a type dragged in from the panel
+   * (`type:<name>`) becomes a new field there, selected.
+   */
+  function placeDropped(names, section) {
+    aim(section)
+    return names.map((name) => {
+      if (!name.startsWith('type:')) return name
+      const key = makeField(name.slice(5))
+      selection.value = { kind: 'field', fieldname: key, focusLabel: true }
+      flash(key)
+      return key
+    })
+  }
+
+  /** The section whose name is edited in place. */
+  const renaming = ref(null)
+  const rename = {
+    start: (section) => (renaming.value = section.name),
+    save: (section, label) => {
+      section.label = label
+      renaming.value = null
+    },
+    cancel: () => (renaming.value = null),
   }
 
   function addSection(afterSection) {
@@ -182,7 +253,8 @@ export function useLayoutEditor(doctype, part) {
       afterSection ? sectionIndex(afterSection) : null,
       { label: __('New section'), columns: part === 'Details' ? 2 : 1 },
     )
-    select.section(state.sections[index], true)
+    select.section(state.sections[index])
+    rename.start(state.sections[index])
   }
 
   /** Puts the sections in the order of `names`, as a drag leaves them. */
@@ -244,13 +316,25 @@ export function useLayoutEditor(doctype, part) {
     select.none()
   }
 
+  /** A new field Save cannot make yet: a Select with no options, a Link with no record type. */
+  const unfinishedField = computed(() =>
+    state.newFields
+      .map((key) => state.fields[key])
+      .find(
+        (field) =>
+          (field.fieldtype === 'Select' && !getOptions(field).trim()) ||
+          (field.fieldtype === 'Link' && !field.linksTo),
+      ),
+  )
+
   async function save() {
     const isResetOnly =
       state.isReset && JSON.stringify(state.sections) === defaultSections
     const fields = fieldChanges.value
     const newFields = state.newFields.map((key) => ({
       key,
-      ...pick(state.fields[key], ['fieldtype', 'options', ...FIELD_PROPERTIES]),
+      ...pick(state.fields[key], ['fieldtype', ...FIELD_PROPERTIES]),
+      options: getOptions(state.fields[key]),
     }))
     let saved = isResetOnly ? await resetLayout(doctype, part) : null
     if (!isResetOnly || Object.keys(fields).length)
@@ -278,6 +362,15 @@ export function useLayoutEditor(doctype, part) {
     selectedSection,
     selectedColumn,
     fieldsToAdd,
+    newFieldTypes,
+    targetSection,
+    isPreviewing,
+    preview: (isOn) => (isPreviewing.value = isOn),
+    justAdded,
+    renaming,
+    rename,
+    unfinishedField,
+    placeDropped,
     select,
     sectionIndex,
     addField,
@@ -305,6 +398,14 @@ export function useLayoutEditor(doctype, part) {
     reset,
     save,
   }
+}
+
+// Frappe gives a new record a Select's first option unless the options start with a blank line
+function getOptions(field) {
+  if (field.fieldtype === 'Link') return field.linksTo
+  if (field.fieldtype !== 'Select') return field.options || ''
+  const options = field.optionRows.map((o) => o.trim()).filter(Boolean)
+  return (field.startsEmpty ? ['', ...options] : options).join('\n')
 }
 
 function pick(object, keys) {

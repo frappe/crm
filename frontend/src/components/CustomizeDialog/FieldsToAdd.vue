@@ -1,104 +1,258 @@
-<!-- The right panel at rest: a search line and this doctype's fields that are not in the part. A click adds a field (to the shortest column of the first section, selected); its ⋯ and a right-click add it to a chosen section. New field and New section sit under the list for now. -->
+<!-- The right panel with nothing selected, after desk v2's rest panel: two groups that fold, with the real side panel's group titles. "Fields not on this layout": a search and the doctype's fields the part does not place, in a list that scrolls inside itself. "New field": a search and the common field types; the other types come through the search. A click adds the field (or a new one of the type) where the editing area's landing line shows on hover; a drag, from anywhere on the row, places it exactly. -->
 <template>
   <div class="flex flex-col">
-    <div class="flex h-12 items-center text-lg-semibold text-ink-gray-9">
-      {{ __('Fields to add') }}
-    </div>
-    <TextInput
-      v-model="query"
-      size="md"
-      :placeholder="__('Search {0} fields', [doctypeLabel])"
+    <button
+      type="button"
+      :class="TITLE"
+      :aria-expanded="isOpen.fields"
+      @click="isOpen.fields = !isOpen.fields"
     >
-      <template #prefix>
-        <span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
-      </template>
-    </TextInput>
-    <div v-if="loading" class="mt-2 flex flex-col">
-      <div v-for="row in 6" :key="row" class="flex h-9 items-center gap-2">
-        <Skeleton class="h-3 w-32" />
-        <Skeleton class="ml-auto h-3 w-14" />
-      </div>
-    </div>
-    <ContextMenu v-else :options="menuField ? rowMenu(menuField) : []">
-      <div class="mt-2 flex flex-col">
-        <div
-          v-for="field in shown"
-          :key="field.fieldname"
-          class="group/row -mx-2 flex h-9 cursor-pointer items-center gap-2 rounded-4 pl-2 pr-1 hover:bg-surface-gray-1"
-          @click="emit('add', field.fieldname)"
-          @contextmenu="menuField = field.fieldname"
-        >
-          <span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">
-            {{ field.label || field.fieldname }}
-          </span>
+      <span class="truncate text-base font-semibold text-ink-gray-8">
+        {{ __('Fields not on this layout') }}
+      </span>
+      <span :class="chevron(isOpen.fields)" aria-hidden="true" />
+      <span v-if="!loading" class="text-base text-ink-gray-5">
+        {{ editor.fieldsToAdd.value.length }}
+      </span>
+    </button>
+    <div v-show="isOpen.fields" class="flex flex-col pb-3">
+      <TextInput
+        v-model="query"
+        size="md"
+        :placeholder="__('Search {0} fields', [doctypeLabel])"
+      >
+        <template #prefix>
           <span
-            class="shrink-0 pr-1 text-base text-ink-gray-5 group-hover/row:hidden"
-          >
-            {{ field.fieldtype }}
-          </span>
-          <span class="hidden group-hover/row:block" @click.stop>
-            <Dropdown :options="rowMenu(field.fieldname)">
-              <Button
-                variant="ghost"
-                size="sm"
-                icon="lucide-ellipsis"
-                :aria-label="__('{0} menu', [field.label])"
-              />
-            </Dropdown>
-          </span>
-        </div>
-        <div
-          v-if="!shown.length"
-          class="flex h-9 items-center text-base text-ink-gray-5"
-        >
-          {{
-            query
-              ? __('No field matches “{0}”', [query])
-              : __('Every field is in {0}', [partLabel])
-          }}
+            class="lucide-search size-4 text-ink-gray-5"
+            aria-hidden="true"
+          />
+        </template>
+      </TextInput>
+      <div v-if="loading" class="mt-2 flex flex-col">
+        <div v-for="row in 6" :key="row" class="flex h-8 items-center gap-2">
+          <Skeleton class="size-4" />
+          <Skeleton class="h-3 w-32" />
+          <Skeleton class="ml-auto h-3 w-14" />
         </div>
       </div>
-    </ContextMenu>
-    <!-- a placeholder spot for New field and New section until their place is ruled -->
-    <div v-if="!loading" class="-ml-2 mt-1 flex flex-col items-start">
-      <Button
-        v-for="action in actions"
-        :key="action.label"
-        variant="ghost"
-        :icon-left="action.icon"
-        :label="action.label"
-        @click="action.onClick"
-      />
+      <ContextMenu v-else :options="menuField ? rowMenu(menuField) : []">
+        <Draggable
+          :modelValue="shownFields"
+          itemKey="name"
+          :group="PANEL_GROUP"
+          :sort="false"
+          class="customize-panel-list -mx-2 mt-2 flex max-h-60 select-none flex-col overflow-y-auto"
+          v-bind="panelDrag.options"
+          @start="panelDrag.onStart"
+          @clone="panelDrag.onClone"
+          @end="panelDrag.onEnd"
+        >
+          <template #item="{ element }">
+            <div
+              data-drag-handle
+              :class="ROW"
+              @click="editor.addField(element.name)"
+              @mouseenter="editor.preview(true)"
+              @mouseleave="editor.preview(false)"
+              @contextmenu="menuField = element.name"
+            >
+              <span
+                class="size-4 shrink-0 text-ink-gray-5"
+                :class="typeIcon(element.type)"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">
+                {{ element.label }}
+              </span>
+              <span
+                class="shrink-0 text-base text-ink-gray-5 group-hover/row:hidden"
+              >
+                {{ element.type }}
+              </span>
+              <span
+                data-no-drag
+                class="-mr-1 hidden group-hover/row:block"
+                @click.stop
+              >
+                <Dropdown :options="rowMenu(element.name)">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon="lucide-ellipsis"
+                    :aria-label="__('{0} menu', [element.label])"
+                  />
+                </Dropdown>
+              </span>
+            </div>
+          </template>
+          <template #footer>
+            <div
+              v-if="!shownFields.length"
+              class="flex h-8 items-center px-2 text-base text-ink-gray-5"
+            >
+              {{
+                query
+                  ? __('No field matches “{0}”', [query])
+                  : __('Every {0} field is on this layout', [doctypeLabel])
+              }}
+            </div>
+          </template>
+        </Draggable>
+      </ContextMenu>
     </div>
+
+    <template v-if="editor.state.canChangeFields">
+      <button
+        type="button"
+        :class="TITLE"
+        class="border-t border-outline-gray-1"
+        :aria-expanded="isOpen.types"
+        @click="isOpen.types = !isOpen.types"
+      >
+        <span class="truncate text-base font-semibold text-ink-gray-8">
+          {{ __('New field') }}
+        </span>
+        <span :class="chevron(isOpen.types)" aria-hidden="true" />
+      </button>
+      <div v-show="isOpen.types" ref="types" class="flex flex-col">
+        <TextInput
+          v-model="typeQuery"
+          size="md"
+          :placeholder="__('Search field types')"
+        >
+          <template #prefix>
+            <span
+              class="lucide-search size-4 text-ink-gray-5"
+              aria-hidden="true"
+            />
+          </template>
+        </TextInput>
+        <!-- two lanes, so the common types show without scrolling the panel -->
+        <Draggable
+          :modelValue="shownTypes"
+          itemKey="name"
+          :group="PANEL_GROUP"
+          :sort="false"
+          class="customize-panel-list -mx-2 mt-2 grid select-none grid-cols-2 gap-x-2"
+          v-bind="panelDrag.options"
+          @start="panelDrag.onStart"
+          @clone="panelDrag.onClone"
+          @end="panelDrag.onEnd"
+        >
+          <template #item="{ element }">
+            <div
+              data-drag-handle
+              :class="ROW"
+              @click="editor.createField(element.type)"
+              @mouseenter="editor.preview(true)"
+              @mouseleave="editor.preview(false)"
+            >
+              <span
+                class="size-4 shrink-0 text-ink-gray-5"
+                :class="typeIcon(element.type)"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">
+                {{ __(element.type) }}
+              </span>
+            </div>
+          </template>
+        </Draggable>
+        <div
+          v-if="!shownTypes.length"
+          class="flex h-8 items-center text-base text-ink-gray-5"
+        >
+          {{ __('No field type matches “{0}”', [typeQuery]) }}
+        </div>
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup>
+import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import { Button, ContextMenu, Dropdown, Skeleton, TextInput } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
+import Draggable from 'vuedraggable'
+import { COMMON_TYPES, typeIcon, typeName } from './fieldTypes'
+import './customizeDrag.css'
 
 const props = defineProps({
-  fields: { type: Array, required: true },
+  /** The part's useLayoutEditor. */
+  editor: { type: Object, required: true },
   doctypeLabel: { type: String, required: true },
   partLabel: { type: String, required: true },
   /** A row's menu, by fieldname: one Add item per section. */
   rowMenu: { type: Function, required: true },
   /** The part's layout is loading: rows stand in for the list. */
   loading: { type: Boolean, default: false },
-  /** New field and New section (useEditorMenus' createActions). */
-  actions: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['add'])
 
+const ROW =
+  'group/row flex h-8 shrink-0 cursor-grab items-center gap-2 rounded-4 px-2 hover:bg-surface-gray-1 active:cursor-grabbing'
+const TITLE =
+  'flex h-[42px] w-full shrink-0 select-none items-center gap-1.5 text-left'
+// a row is copied into a column; nothing drops back into the panel
+const PANEL_GROUP = { name: 'customize-fields', pull: 'clone', put: false }
+const chevron = (isOpen) => [
+  'size-4 shrink-0 text-ink-gray-5',
+  isOpen ? 'lucide-chevron-up' : 'lucide-chevron-down',
+]
+
+const isOpen = reactive({ fields: true, types: true })
 const query = ref('')
 const menuField = ref(null)
-const shown = computed(() => {
+const shownFields = computed(() => {
   const text = query.value.trim().toLowerCase()
-  return props.fields.filter(
-    (field) =>
-      !text ||
-      (field.label || '').toLowerCase().includes(text) ||
-      field.fieldname.includes(text),
-  )
+  return props.editor.fieldsToAdd.value
+    .filter(
+      (field) =>
+        !text ||
+        (field.label || '').toLowerCase().includes(text) ||
+        field.fieldname.includes(text),
+    )
+    .map((field) => ({
+      name: field.fieldname,
+      label: field.label || field.fieldname,
+      type: typeName(field),
+    }))
 })
+
+const typeQuery = ref('')
+const shownTypes = computed(() => {
+  const text = typeQuery.value.trim().toLowerCase()
+  const types = props.editor.newFieldTypes
+  return (
+    text
+      ? types.filter((type) => __(type).toLowerCase().includes(text))
+      : COMMON_TYPES.filter((type) => types.includes(type))
+  ).map((type) => ({ name: `type:${type}`, type }))
+})
+
+// a row keeps its place, faded, while its copy is in the hand
+const sortDrag = useSortDrag(() => {})
+const panelDrag = {
+  options: sortDrag.options,
+  onStart(event) {
+    props.editor.preview(false)
+    sortDrag.onStart()
+    event.item.classList.add('customize-panel-dragged')
+  },
+  onClone: (event) => event.clone.classList.add('customize-drag-origin'),
+  onEnd(event) {
+    event.item.classList.remove('customize-panel-dragged')
+    sortDrag.onEnd()
+  },
+}
+onBeforeUnmount(() => props.editor.preview(false))
+
+const types = ref(null)
+/** Opens the New field group and puts the cursor in its search. */
+async function showTypes() {
+  isOpen.types = true
+  await nextTick()
+  types.value?.scrollIntoView({ block: 'nearest' })
+  types.value?.querySelector('input')?.focus()
+}
+defineExpose({ showTypes })
 </script>

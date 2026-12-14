@@ -1,4 +1,4 @@
-<!-- The Details part as the page draws it: sections, each a row of columns of fields. A click selects a field, a section's title row, or a column (on the empty space around its fields: a ring on hover, a darker one when selected, drawn outside the column so nothing moves; hovering a field shows no ring). In a section with two or more columns the ringed column has a grip on its top edge to drag it with its fields. Fields drag by their box, across columns and sections; a right-click opens the target's menu. -->
+<!-- The Details part as the page draws it: sections, each a title line over a row of columns of fields. A click selects a field, a section, or a column (on the empty space around its fields). A selected section has a 1px ring around the whole of it; a column has one on hover (lighter) and when selected; both rings sit in negative margin plus padding, so nothing moves, and hovering a field shows no ring. Sections drag by their title line, fields from anywhere on them, across columns and sections; in a section with two or more columns the ringed column has a grip on its top edge to drag it with its fields. While a panel row is hovered, a 2px line shows where a click would land it. A right-click opens the target's menu. -->
 <template>
   <Draggable
     :modelValue="editor.state.sections"
@@ -6,20 +6,31 @@
     class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pb-10 pt-5"
     v-bind="{ ...drag.options, handle: '[data-section-handle]' }"
     @start="drag.onStart"
+    @unchoose="drag.onUnchoose"
     @end="drag.onEnd"
     @update:modelValue="
       (sections) => drag.onUpdate(sections, editor.orderSections)
     "
   >
     <template #item="{ element: section }">
-      <div data-section class="flex flex-col gap-2">
+      <div
+        data-section
+        class="group/section relative -mx-4 -my-3 flex cursor-pointer flex-col gap-3 rounded-5 px-4 py-3"
+        :class="editor.selectedSection.value === section && SELECTED_RING"
+        @click.stop="editor.select.section(section)"
+        @contextmenu="
+          (event) =>
+            event.customizeTarget || emit('context', event, 'section', section)
+        "
+      >
         <SectionHead
-          class="-mx-8"
           :section="section"
           :menu="menus.sectionMenu(section)"
           :isSelected="editor.selectedSection.value === section"
-          @select="editor.select.section(section)"
-          @context="(event) => emit('context', event, 'section', section)"
+          :isRenaming="editor.renaming.value === section.name"
+          @rename="editor.rename.start(section)"
+          @renameSave="(label) => editor.rename.save(section, label)"
+          @renameCancel="editor.rename.cancel()"
         />
         <Draggable
           :modelValue="section.columns"
@@ -27,6 +38,7 @@
           class="flex gap-6"
           v-bind="{ ...drag.options, handle: '[data-column-handle]' }"
           @start="drag.onStart"
+          @unchoose="drag.onUnchoose"
           @end="drag.onEnd"
           @update:modelValue="
             (columns) =>
@@ -39,10 +51,11 @@
           <template #item="{ element: column, index }">
             <div
               data-column
+              :data-column-ring="isColumnSelected(section, index) || undefined"
               class="group/column relative -mx-2.5 -my-1.5 flex min-w-0 flex-1 cursor-pointer flex-col gap-2 rounded-5 px-2.5 py-1.5"
               :class="
                 isColumnSelected(section, index)
-                  ? 'ring-1 ring-outline-gray-5'
+                  ? SELECTED_RING
                   : 'ring-outline-gray-3 hover:ring-1 [&:has([data-field]:hover)]:ring-0'
               "
               @click.stop="editor.select.column(section, index)"
@@ -76,13 +89,18 @@
                 itemKey="name"
                 group="customize-fields"
                 :emptyInsertThreshold="24"
-                class="flex min-h-9 flex-col gap-2"
+                class="customize-fields-list flex min-h-9 flex-col gap-2"
                 v-bind="drag.options"
                 @start="drag.onStart"
+                @unchoose="drag.onUnchoose"
                 @end="drag.onEnd"
                 @update:modelValue="
                   (items) =>
-                    drag.onUpdate(items, (names) => (column.fields = names))
+                    drag.onUpdate(
+                      items,
+                      (names) =>
+                        (column.fields = editor.placeDropped(names, section)),
+                    )
                 "
               >
                 <template #item="{ element }">
@@ -90,12 +108,15 @@
                     v-if="editor.state.fields[element.name]"
                     data-field
                     data-drag-handle
-                    class="group/field relative -mx-2 cursor-pointer rounded-5 border px-2 pb-2 pt-1.5"
-                    :class="
+                    :data-fieldname="element.name"
+                    class="relative -mx-2 cursor-grab rounded-5 border px-2 pb-2 pt-1.5 transition-colors duration-700 active:cursor-grabbing"
+                    :class="[
                       editor.selection.value?.fieldname === element.name
                         ? 'border-outline-gray-5'
-                        : 'border-transparent hover:border-outline-gray-3'
-                    "
+                        : 'border-transparent hover:border-outline-gray-3',
+                      editor.justAdded.value === element.name &&
+                        'bg-surface-gray-1',
+                    ]"
                     @click.stop="editor.select.field(element.name)"
                     @contextmenu="
                       (event) => {
@@ -105,19 +126,19 @@
                     "
                   >
                     <FieldPreview :field="editor.state.fields[element.name]" />
-                    <span
-                      class="lucide-grip-vertical absolute right-2 top-2 size-4 text-ink-gray-5"
-                      :class="
-                        editor.selection.value?.fieldname === element.name
-                          ? ''
-                          : 'invisible group-hover/field:visible'
-                      "
-                      aria-hidden="true"
-                    />
                   </div>
                   <span v-else hidden />
                 </template>
                 <template #footer>
+                  <div
+                    v-if="isLanding(section, index)"
+                    class="relative -mt-2 h-0"
+                    aria-hidden="true"
+                  >
+                    <span
+                      class="absolute inset-x-0 -top-px h-0.5 rounded-full bg-surface-gray-7"
+                    />
+                  </div>
                   <div
                     v-if="!column.fields.length"
                     class="flex h-9 items-center text-base text-ink-gray-4"
@@ -138,6 +159,7 @@
       >
         {{ __('No sections. Add a field from the right to start one.') }}
       </p>
+      <AddSectionButton />
     </template>
   </Draggable>
 </template>
@@ -145,8 +167,11 @@
 <script setup>
 import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import Draggable from 'vuedraggable'
+import AddSectionButton from './AddSectionButton.vue'
 import FieldPreview from './FieldPreview.vue'
 import SectionHead from './SectionHead.vue'
+import { useJustAddedInView } from './useJustAddedInView'
+import './customizeDrag.css'
 
 const props = defineProps({
   /** A useLayoutEditor for Details. */
@@ -155,6 +180,8 @@ const props = defineProps({
   menus: { type: Object, required: true },
 })
 const emit = defineEmits(['context'])
+
+const SELECTED_RING = 'ring-1 ring-outline-gray-5'
 
 // each list says how to apply its new order; Esc during a drag applies nothing
 const drag = useSortDrag((names, apply) => apply(names))
@@ -165,4 +192,15 @@ function isColumnSelected(section, index) {
   const column = props.editor.selectedColumn.value
   return column?.section === section && column.index === index
 }
+
+// a click in the panel lands at the end of the target section's last column
+function isLanding(section, index) {
+  return (
+    props.editor.isPreviewing.value &&
+    props.editor.targetSection.value === section &&
+    index === section.columns.length - 1
+  )
+}
+
+useJustAddedInView(props.editor)
 </script>

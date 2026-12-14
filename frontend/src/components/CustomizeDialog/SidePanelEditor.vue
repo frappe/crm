@@ -1,4 +1,4 @@
-<!-- The Side panel part as the panel draws it: field sections of one column, each row a label and the record's value. Sections and rows are selectable and drag, rows across sections; a right-click opens the target's menu. Other side panel sections (People, SLA, Contacts) are set in Arrange page. -->
+<!-- The Side panel part as the panel draws it: field sections of one column, each row a label and the record's value. A section is selected, renamed and moved as in Details: a ring around the whole section, its title line the drag handle, ⋯ on hover. Rows drag from anywhere on them, across sections; a right-click opens the target's menu. While a panel row is hovered, a 2px line shows where a click would land it. Other side panel sections (People, SLA, Contacts) are set in Arrange page. -->
 <template>
   <Draggable
     :modelValue="editor.state.sections"
@@ -6,35 +6,55 @@
     class="mx-auto flex w-[380px] flex-col gap-4 px-4 pb-10 pt-5"
     v-bind="{ ...drag.options, handle: '[data-section-handle]' }"
     @start="drag.onStart"
+    @unchoose="drag.onUnchoose"
     @end="drag.onEnd"
     @update:modelValue="
       (sections) => drag.onUpdate(sections, editor.orderSections)
     "
   >
     <template #item="{ element: section }">
-      <div data-section class="flex flex-col">
+      <div
+        data-section
+        class="group/section -mx-3 -my-1 flex cursor-pointer flex-col rounded-5 px-3 py-1"
+        :class="
+          editor.selectedSection.value === section &&
+          'ring-1 ring-outline-gray-5'
+        "
+        @click.stop="editor.select.section(section)"
+        @contextmenu="
+          (event) =>
+            event.customizeTarget || emit('context', event, 'section', section)
+        "
+      >
         <SectionHead
-          class="-mx-2"
+          look="panel"
           :section="section"
           :menu="menus.sectionMenu(section)"
           :isSelected="editor.selectedSection.value === section"
-          @select="editor.select.section(section)"
-          @context="(event) => emit('context', event, 'section', section)"
+          :isRenaming="editor.renaming.value === section.name"
+          @rename="editor.rename.start(section)"
+          @renameSave="(label) => editor.rename.save(section, label)"
+          @renameCancel="editor.rename.cancel()"
         />
         <Draggable
           :modelValue="section.columns[0].fields.map((name) => ({ name }))"
           itemKey="name"
           group="customize-fields"
           :emptyInsertThreshold="24"
-          class="flex min-h-9 flex-col"
+          class="customize-fields-list flex min-h-9 flex-col"
           v-bind="drag.options"
           @start="drag.onStart"
+          @unchoose="drag.onUnchoose"
           @end="drag.onEnd"
           @update:modelValue="
             (items) =>
               drag.onUpdate(
                 items,
-                (names) => (section.columns[0].fields = names),
+                (names) =>
+                  (section.columns[0].fields = editor.placeDropped(
+                    names,
+                    section,
+                  )),
               )
           "
         >
@@ -43,24 +63,17 @@
               v-if="editor.state.fields[element.name]"
               data-field
               data-drag-handle
-              class="group/row relative -mx-2 flex h-9 cursor-pointer items-center gap-2 rounded-4 border px-2"
-              :class="
+              :data-fieldname="element.name"
+              class="relative -mx-2 flex h-9 cursor-grab items-center gap-2 rounded-4 border px-2 transition-colors duration-700 active:cursor-grabbing"
+              :class="[
                 editor.selection.value?.fieldname === element.name
                   ? 'border-outline-gray-5'
-                  : 'border-transparent hover:bg-surface-gray-1'
-              "
+                  : 'border-transparent hover:bg-surface-gray-1',
+                editor.justAdded.value === element.name && 'bg-surface-gray-1',
+              ]"
               @click.stop="editor.select.field(element.name)"
               @contextmenu="emit('context', $event, 'field', element.name)"
             >
-              <span
-                class="lucide-grip-vertical absolute -left-5 size-4 text-ink-gray-4"
-                :class="
-                  editor.selection.value?.fieldname === element.name
-                    ? ''
-                    : 'invisible group-hover/row:visible'
-                "
-                aria-hidden="true"
-              />
               <span
                 class="w-[138px] shrink-0 truncate text-base text-ink-gray-6"
               >
@@ -83,6 +96,15 @@
           </template>
           <template #footer>
             <div
+              v-if="isLanding(section)"
+              class="relative h-0"
+              aria-hidden="true"
+            >
+              <span
+                class="absolute inset-x-0 -top-px h-0.5 rounded-full bg-surface-gray-7"
+              />
+            </div>
+            <div
               v-if="!section.columns[0].fields.length"
               class="flex h-9 items-center text-base text-ink-gray-4"
             >
@@ -99,6 +121,7 @@
       >
         {{ __('No sections. Add a field from the right to start one.') }}
       </p>
+      <AddSectionButton />
     </template>
   </Draggable>
 </template>
@@ -107,9 +130,12 @@
 import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import { inject } from 'vue'
 import Draggable from 'vuedraggable'
+import AddSectionButton from './AddSectionButton.vue'
 import { getFieldText } from './fieldValue'
 import { CUSTOMIZE_RECORD } from './keys'
 import SectionHead from './SectionHead.vue'
+import { useJustAddedInView } from './useJustAddedInView'
+import './customizeDrag.css'
 
 const props = defineProps({
   /** A useLayoutEditor for the Side Panel. */
@@ -122,4 +148,9 @@ const emit = defineEmits(['context'])
 const record = inject(CUSTOMIZE_RECORD)
 const drag = useSortDrag((names, apply) => apply(names))
 const fieldOf = (element) => props.editor.state.fields[element.name]
+const isLanding = (section) =>
+  props.editor.isPreviewing.value &&
+  props.editor.targetSection.value === section
+
+useJustAddedInView(props.editor)
 </script>

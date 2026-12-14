@@ -16,7 +16,30 @@ PROPERTIES = (
 	"mandatory_depends_on",
 	"read_only_depends_on",
 )
-NEW_FIELD_TYPES = ("Data", "Select", "Link", "Date", "Currency", "Int", "Check", "Small Text")
+NEW_FIELD_TYPES = (
+	"Data",
+	"Select",
+	"Link",
+	"Date",
+	"Datetime",
+	"Check",
+	"Currency",
+	"Int",
+	"Float",
+	"Text",
+	"Phone",
+	"Small Text",
+	"Long Text",
+	"Text Editor",
+	"Percent",
+	"Rating",
+	"Duration",
+	"Time",
+	"Color",
+	"Autocomplete",
+	"Attach",
+	"Attach Image",
+)
 LAYOUT_BREAKS = ("Section Break", "Column Break", "Tab Break")
 
 

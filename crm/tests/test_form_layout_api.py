@@ -95,6 +95,8 @@ class TestFormLayoutApi(IntegrationTestCase):
 			[{"name": "first_tab", "label": "Overview"}, {"name": "second_tab", "label": "More"}],
 		)
 		self.assertEqual([s["tab"] for s in layout["sections"]], ["first_tab", "second_tab"])
+		# no `collapsible` key draws collapsible, as the page's FormLayoutSection does
+		self.assertTrue(all(s["collapsible"] for s in layout["sections"]))
 		self.assertEqual(
 			layout["sections"][0]["columns"],
 			[

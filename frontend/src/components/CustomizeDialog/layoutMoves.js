@@ -76,6 +76,11 @@ export function addField(sections, fieldname, sectionIndex = 0) {
   shortest.fields.push(fieldname)
 }
 
+/** Puts a field at the end of a section's last column, where a click from the panel lands it. */
+export function appendField(sections, fieldname, sectionIndex = 0) {
+  sections[sectionIndex]?.columns.at(-1).fields.push(fieldname)
+}
+
 export function removeField(sections, fieldname) {
   const place = findField(sections, fieldname)
   if (!place) return
