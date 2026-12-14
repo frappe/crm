@@ -3,8 +3,10 @@ import json
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import form_layout
-from crm.api.form_layout import get_form_layout, get_link_targets, reset_form_layout, save_form_layout
+from crm.api import customize
+from crm.api.customize import get_form_layout, reset_form_layout, save_form_layout
+from crm.api.customize import ui as customize_ui
+from crm.api.customize.ui import get_link_targets
 from crm.form_layout.store import FormLayoutStore
 from crm.tests.test_record_api import AgentApiRules
 
@@ -278,9 +280,15 @@ class TestFormLayoutApi(IntegrationTestCase):
 
 
 class TestFormLayoutApiRules(AgentApiRules, IntegrationTestCase):
-	api_module = form_layout
-	methods = frozenset({"get_form_layout", "save_form_layout", "reset_form_layout", "get_link_targets"})
-	reads = frozenset({"get_form_layout", "get_link_targets"})
+	api_module = customize
+	methods = frozenset({"get_form_layout", "save_form_layout", "reset_form_layout"})
+	reads = frozenset({"get_form_layout"})
+
+
+class TestCustomizeUiApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = customize_ui
+	methods = frozenset({"get_link_targets"})
+	reads = frozenset({"get_link_targets"})
 
 
 def make_user(email, role):
