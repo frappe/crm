@@ -41,14 +41,18 @@ NEW_FIELD_TYPES = (
 	"Attach Image",
 )
 LAYOUT_BREAKS = ("Section Break", "Column Break", "Tab Break")
+# types whose empty value is 0, not null
+NUMBER_TYPES = ("Check", "Int", "Float", "Currency", "Percent", "Rating", "Duration")
 
 
 def get_fields(doctype: str) -> list[dict]:
 	"""Every field a layout can place, with the properties the dialog shows."""
 	fields = []
+	can_delete = can_delete_fields()
 	for field in frappe.get_meta(doctype).fields:
 		if field.fieldtype in LAYOUT_BREAKS:
 			continue
+		reason = get_delete_block(field, can_delete)
 		fields.append(
 			{
 				"fieldname": field.fieldname,
@@ -56,6 +60,8 @@ def get_fields(doctype: str) -> list[dict]:
 				"options": field.options or "",
 				"hidden": field.hidden,
 				"is_custom_field": bool(field.get("is_custom_field")),
+				"can_delete": not reason,
+				"cannot_delete_reason": reason,
 				**{
 					key: field.get(key) or ("" if docfield_properties[key] != "Check" else 0)
 					for key in PROPERTIES
@@ -73,6 +79,60 @@ def can_change_fields() -> bool:
 def check_can_change_fields():
 	if not can_change_fields():
 		frappe.throw(_("Not permitted to change fields"), frappe.PermissionError)
+
+
+def can_delete_fields() -> bool:
+	return can_change_fields() and bool(frappe.has_permission("Custom Field", "delete"))
+
+
+def get_delete_block(field, can_delete: bool) -> str:
+	"""Why the dialog cannot delete `field` (a DocField of the meta), or "" when it can, as Frappe rules it."""
+	if not field.get("is_custom_field"):
+		return _("Only a custom field can be deleted")
+	if field.get("is_system_generated"):
+		return _("Added by an app")
+	if field.get("owner") == "Administrator" and frappe.session.user != "Administrator":
+		return _("Only Administrator can delete it")
+	if not can_delete:
+		return _("Only a System Manager can delete fields")
+	return ""
+
+
+def get_field_usage(doctype: str, fieldname: str) -> dict:
+	"""Whether a field can be deleted here, and how many records have a value in it."""
+	field = get_layout_field(doctype, fieldname)
+	reason = get_delete_block(field, can_delete_fields())
+	return {
+		"fieldname": fieldname,
+		"label": field.label or fieldname,
+		"can_delete": not reason,
+		"cannot_delete_reason": reason,
+		"records_with_value": count_values(doctype, field),
+	}
+
+
+def count_values(doctype: str, field) -> int:
+	if field.get("is_virtual") or not frappe.db.has_column(doctype, field.fieldname):
+		return 0
+	is_set = ("!=", 0) if field.fieldtype in NUMBER_TYPES else ("is", "set")
+	return frappe.db.count(doctype, {field.fieldname: is_set})
+
+
+def delete_custom_field(doctype: str, fieldname: str):
+	"""Delete a custom field as Customize Form does: its column and values stay in the database."""
+	field = get_layout_field(doctype, fieldname)
+	if reason := get_delete_block(field, can_delete_fields()):
+		frappe.throw(reason, frappe.PermissionError)
+	frappe.delete_doc(
+		"Custom Field", frappe.db.get_value("Custom Field", {"dt": doctype, "fieldname": fieldname})
+	)
+
+
+def get_layout_field(doctype: str, fieldname: str):
+	field = frappe.get_meta(doctype).get_field(fieldname)
+	if not field or field.fieldtype in LAYOUT_BREAKS:
+		frappe.throw(_("{0} has no field {1}").format(doctype, fieldname), frappe.DoesNotExistError)
+	return field
 
 
 def create_field(doctype: str, field: dict) -> str:
@@ -98,9 +158,7 @@ def set_properties(doctype: str, fieldname: str, properties: dict):
 	unknown = set(properties) - set(PROPERTIES)
 	if unknown:
 		frappe.throw(_("Cannot change {0} here").format(", ".join(sorted(unknown))))
-	field = frappe.get_meta(doctype).get_field(fieldname)
-	if not field or field.fieldtype in LAYOUT_BREAKS:
-		frappe.throw(_("{0} has no field {1}").format(doctype, fieldname))
+	field = get_layout_field(doctype, fieldname)
 	if field.get("is_custom_field"):
 		custom_field = frappe.get_doc("Custom Field", {"dt": doctype, "fieldname": fieldname})
 		custom_field.update(properties)

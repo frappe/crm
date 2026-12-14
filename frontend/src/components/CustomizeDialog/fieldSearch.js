@@ -2,8 +2,8 @@ import { COMMON_TYPES, typeName } from './fieldTypes'
 
 /**
  * A part's fields to add (useLayoutEditor's `fieldsToAdd`) whose label or
- * fieldname has `query`, as rows `{ name, label, type }`: the right panel's
- * list and the Add field picker show the same ones.
+ * fieldname has `query`, as rows `{ name, label, type, is_custom_field }`:
+ * the right panel's list and the Add field picker show the same ones.
  */
 export function searchFieldsToAdd(fields, query) {
   const text = query.trim().toLowerCase()
@@ -18,6 +18,7 @@ export function searchFieldsToAdd(fields, query) {
       name: field.fieldname,
       label: field.label || field.fieldname,
       type: typeName(field),
+      is_custom_field: Boolean(field.is_custom_field),
     }))
 }
 

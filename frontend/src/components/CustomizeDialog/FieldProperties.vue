@@ -6,7 +6,9 @@
       :kind="typeName(field)"
       :menu="menu"
       @back="emit('back')"
-    />
+    >
+      <CustomFieldBadge :field="field" />
+    </PanelHeader>
     <p v-if="!canChange" class="pb-2 text-p-base text-ink-gray-5">
       {{ __('Only a System Manager can change fields.') }}
     </p>
@@ -74,6 +76,7 @@ import { nextTick, onMounted, useTemplateRef } from 'vue'
 import ConditionControl from './ConditionControl.vue'
 import { getConditionKinds, getStatusField } from './conditionPresets'
 import { useStatusValues } from './conditionValues'
+import CustomFieldBadge from './CustomFieldBadge.vue'
 import { typeName } from './fieldTypes'
 import LinkTargetInput from './LinkTargetInput.vue'
 import OptionRows from './OptionRows.vue'

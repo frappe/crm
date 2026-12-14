@@ -70,6 +70,7 @@
               <span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">
                 {{ element.label }}
               </span>
+              <CustomFieldBadge :field="element" />
               <span
                 v-if="openMenu !== element.name"
                 class="shrink-0 text-base text-ink-gray-5 group-hover/row:hidden"
@@ -197,6 +198,7 @@ import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import { Button, ContextMenu, Dropdown, Skeleton, TextInput } from 'frappe-ui'
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import Draggable from 'vuedraggable'
+import CustomFieldBadge from './CustomFieldBadge.vue'
 import { chipAttributes, newFieldChip } from './dragChip'
 import { searchFieldTypes, searchFieldsToAdd } from './fieldSearch'
 import { typeIcon } from './fieldTypes'

@@ -117,6 +117,7 @@
                       )
                     }}
                   </span>
+                  <CustomFieldBadge :field="fieldOf(element)" />
                   <ConditionMark
                     :field="fieldOf(element)"
                     :fields="editor.state.fields"
@@ -178,6 +179,7 @@ import Draggable from 'vuedraggable'
 import AddFieldPicker from './AddFieldPicker.vue'
 import AddSectionButton from './AddSectionButton.vue'
 import ConditionMark from './ConditionMark.vue'
+import CustomFieldBadge from './CustomFieldBadge.vue'
 import { fieldChip, sectionChip } from './dragChip'
 import { getFieldText } from './fieldValue'
 import { CUSTOMIZE_RECORD } from './keys'

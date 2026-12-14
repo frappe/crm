@@ -128,6 +128,39 @@ class FormLayoutStore:
 		return [{"name": "tab_" + random_string(4), "sections": list(stored)}]
 
 
+def remove_field_from_layouts(doctype: str, fieldname: str) -> list[str]:
+	"""Take a field off every CRM Fields Layout of a doctype; return the layout types it was on."""
+	types = []
+	for name, type, layout in frappe.get_all(
+		"CRM Fields Layout", filters={"dt": doctype}, fields=["name", "type", "layout"], as_list=True
+	):
+		stored = json.loads(layout or "[]")
+		if without_field(stored, fieldname):
+			doc = frappe.get_doc("CRM Fields Layout", name)
+			doc.layout = json.dumps(stored)
+			doc.save()
+			types.append(type)
+	return types
+
+
+def without_field(node, fieldname: str) -> bool:
+	"""Drop `fieldname` from every `fields` list in a stored layout, in place, whatever its shape; True when it was there."""
+	if isinstance(node, list):
+		return any([without_field(item, fieldname) for item in node])
+	if not isinstance(node, dict):
+		return False
+	found = False
+	if isinstance(node.get("fields"), list):
+		kept = [field for field in node["fields"] if field_name(field) != fieldname]
+		found = len(kept) != len(node["fields"])
+		node["fields"] = kept
+	return any([found, *(without_field(value, fieldname) for key, value in node.items() if key != "fields")])
+
+
+def field_name(field) -> str | None:
+	return field.get("fieldname") if isinstance(field, dict) else field
+
+
 def get_required_fields_layout(doctype: str) -> list[dict]:
 	"""What get_fields_layout asks with no saved Required Fields layout: each required field with no default."""
 	fieldnames = [

@@ -7,8 +7,12 @@ from crm.api.customize import ui as customize_ui
 from crm.tests.test_form_layout_api import make_user
 from crm.tests.test_record_api import AgentApiRules
 
-CUSTOMIZE_READS = frozenset({"get_form_layout", "get_layout_parts", "get_script_context", "get_scripts"})
-CUSTOMIZE_WRITES = frozenset({"save_form_layout", "reset_form_layout", "save_script", "delete_script"})
+CUSTOMIZE_READS = frozenset(
+	{"get_form_layout", "get_layout_parts", "get_custom_field_usage", "get_script_context", "get_scripts"}
+)
+CUSTOMIZE_WRITES = frozenset(
+	{"save_form_layout", "reset_form_layout", "delete_custom_field", "save_script", "delete_script"}
+)
 UI_READS = frozenset({"get_link_targets", "get_sidebar", "get_sidebar_layer", "search_sidebar_doctypes"})
 UI_WRITES = frozenset({"reorder_scripts", "save_sidebar_layer"})
 

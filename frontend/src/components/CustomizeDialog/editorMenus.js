@@ -1,4 +1,5 @@
 import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
+import { getDeleteFieldItem } from './deleteField'
 import { MAX_COLUMNS } from './layoutMoves'
 import { group, keyHint } from './menuItems'
 import { moveToTabItem } from './tabMenus'
@@ -53,7 +54,13 @@ export function useEditorMenus(editor, partLabel, picker) {
           onClick: () => editor.removeField(fieldname),
         },
       ]),
+      deleteGroup(fieldname),
     ].filter(Boolean)
+  }
+
+  function deleteGroup(fieldname) {
+    const item = getDeleteFieldItem(editor, fieldname)
+    return item && group('delete', [item])
   }
 
   function fieldMoves(fieldname) {
@@ -208,9 +215,9 @@ export function useEditorMenus(editor, partLabel, picker) {
     ].filter(Boolean)
   }
 
-  /** A "Fields to add" row: one Add item per section. */
+  /** A "Fields to add" row: one Add item per section, and Delete field… for a custom field. */
   function addRowMenu(fieldname) {
-    return sectionItems(
+    const items = sectionItems(
       () => true,
       (section) => ({
         label: __('Add to {0}', [sectionLabel(section)]),
@@ -218,6 +225,10 @@ export function useEditorMenus(editor, partLabel, picker) {
         onClick: () => editor.addField(fieldname, section),
       }),
     )
+    const remove = deleteGroup(fieldname)
+    if (!remove) return items
+    const isGrouped = editor.tabs.hasRow.value
+    return [...(isGrouped ? items : [group('add', items)]), remove]
   }
 
   /** The sections `isIn` keeps, as `item(section)` each; under their tab's name while the part has a tab row. */

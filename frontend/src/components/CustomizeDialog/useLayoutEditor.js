@@ -222,6 +222,26 @@ export function useLayoutEditor(part) {
     select.none()
   }
 
+  /**
+   * A field deleted for everyone leaves the editor and what it loaded, so the
+   * other unsaved changes stay as they are; with none, the part loads again.
+   */
+  function forgetField(fieldname) {
+    const sections = JSON.parse(JSON.stringify(loaded.value.sections))
+    moves.removeField(sections, fieldname)
+    loaded.value = {
+      ...loaded.value,
+      sections,
+      fields: loaded.value.fields.filter(
+        (field) => field.fieldname !== fieldname,
+      ),
+    }
+    moves.removeField(state.sections, fieldname)
+    delete state.fields[fieldname]
+    if (selection.value?.fieldname === fieldname) select.none()
+    resource.reload()
+  }
+
   const newFieldTypes = NEW_FIELD_TYPES.filter((name) =>
     fieldtypes.includes(typeOf(name).fieldtype),
   )
@@ -417,6 +437,7 @@ export function useLayoutEditor(part) {
     select,
     addField,
     removeField,
+    forgetField,
     createField,
     addSection,
     removeSection,

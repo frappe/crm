@@ -1,4 +1,4 @@
-<!-- The right panel's head while something is selected: back to Fields to add, the item's name and kind, and its ⋯ menu. -->
+<!-- The right panel's head while something is selected: back to Fields to add, the item's name and kind, what the default slot adds (such as a field's Custom badge), and its ⋯ menu. -->
 <template>
   <div class="flex h-12 items-center gap-2">
     <Button
@@ -13,6 +13,7 @@
       {{ title }}
     </span>
     <span class="shrink-0 truncate text-base text-ink-gray-5">{{ kind }}</span>
+    <slot />
     <span class="flex-1" />
     <Dropdown v-if="menu?.length" align="end" :options="menu">
       <Button

@@ -118,6 +118,8 @@ class TestFormLayoutApi(IntegrationTestCase):
 				"options",
 				"hidden",
 				"is_custom_field",
+				"can_delete",
+				"cannot_delete_reason",
 				"label",
 				"reqd",
 				"read_only",

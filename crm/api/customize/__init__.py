@@ -6,7 +6,7 @@ from frappe.utils import escape_html
 
 from crm.form_layout import fields as form_fields
 from crm.form_layout.parts import get_tables
-from crm.form_layout.store import FormLayoutStore
+from crm.form_layout.store import FormLayoutStore, remove_field_from_layouts
 from crm.page_scripts import context
 from crm.page_scripts import save as script_save
 from crm.page_scripts.check import ScriptCheck
@@ -26,8 +26,8 @@ def get_form_layout(
 	sections ([{name, label, tab, collapsed, hidden, depends_on, columns: [{name, label, fields: [fieldname]}]}];
 	hidden: never shown, depends_on: shown only while its condition holds, such as eval:doc.status == "Won")
 	and fields: every field but layout breaks, with fieldname, fieldtype, options, hidden,
-	is_custom_field, label, reqd, read_only, default, description, depends_on,
-	mandatory_depends_on and read_only_depends_on.
+	is_custom_field, can_delete and cannot_delete_reason (see delete_custom_field), label, reqd,
+	read_only, default, description, depends_on, mandatory_depends_on and read_only_depends_on.
 	doctype: the DocType whose layout to return; for "Grid Row", the table's child DocType.
 	part: "Details" (the record page's Details tab), "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
 	default: whether to return the layout Reset puts back (the one CRM ships, else the page's fallback) instead of the saved one.
@@ -105,6 +105,41 @@ def reset_form_layout(doctype: str, part: Part, parent_doctype: str | None = Non
 	check_layout_doctype(doctype, part, parent_doctype)
 	FormLayoutStore(doctype, part).reset()
 	return get_layout_response(doctype, part)
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_custom_field_usage(doctype: str, fieldname: str, parent_doctype: str | None = None) -> dict:
+	"""Return whether a custom field can be deleted and how many records have a value.
+
+	Returns {fieldname, label, can_delete, cannot_delete_reason, records_with_value}. cannot_delete_reason
+	says why not ("Added by an app", "Only Administrator can delete it", ...) and is empty when it can go.
+	records_with_value counts the records whose value is set (not 0 for a number or a check).
+	doctype: the DocType the field is on, such as CRM Deal; for a table's row, the child DocType.
+	fieldname: the field's name, such as custom_renewal_date.
+	parent_doctype: for a table's row, a DocType whose table uses doctype.
+	"""
+	frappe.has_permission(doctype, "read", parent_doctype=parent_doctype, throw=True)
+	context.check_page_doctype(doctype, parent_doctype)
+	return form_fields.get_field_usage(doctype, fieldname)
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_custom_field(doctype: str, fieldname: str, parent_doctype: str | None = None) -> dict:
+	"""Delete a custom field and take it off every CRM layout of its DocType.
+
+	Returns {fieldname, deleted, layouts}: layouts are the CRM Fields Layout types it was on, such as
+	["Data Fields", "Side Panel"]. As in Customize Form, the values stay in the database, hidden.
+	A field an app added cannot be deleted, nor one Administrator made, by another user
+	(see get_custom_field_usage).
+	doctype: the DocType the field is on, such as CRM Deal; for a table's row, the child DocType.
+	fieldname: the custom field's name, such as custom_renewal_date.
+	parent_doctype: for a table's row, a DocType whose table uses doctype.
+	"""
+	form_fields.check_can_change_fields()
+	context.check_page_doctype(doctype, parent_doctype)
+	form_fields.delete_custom_field(doctype, fieldname)
+	return {"fieldname": fieldname, "deleted": True, "layouts": remove_field_from_layouts(doctype, fieldname)}
 
 
 @frappe.whitelist(methods=["GET"])
