@@ -111,14 +111,11 @@ function saveChanges() {
   })
   loading.value = true
   let type = props.onlyRequired ? 'Required Fields' : 'Quick Entry'
-  call(
-    'crm.api.record.ui.save_fields_layout',
-    {
-      doctype: _doctype.value,
-      type: type,
-      layout: _tabs,
-    },
-  ).then(() => {
+  call('crm.api.record.ui.save_fields_layout', {
+    doctype: _doctype.value,
+    type: type,
+    layout: _tabs,
+  }).then(() => {
     loading.value = false
     show.value = false
     getFieldsLayout(_doctype.value, type).reload()

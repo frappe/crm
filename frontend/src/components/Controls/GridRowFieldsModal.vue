@@ -113,14 +113,11 @@ function saveChanges() {
     })
   })
   loading.value = true
-  call(
-    'crm.api.record.ui.save_fields_layout',
-    {
-      doctype: _doctype.value,
-      type: 'Grid Row',
-      layout: _tabs,
-    },
-  ).then(() => {
+  call('crm.api.record.ui.save_fields_layout', {
+    doctype: _doctype.value,
+    type: 'Grid Row',
+    layout: _tabs,
+  }).then(() => {
     loading.value = false
     show.value = false
     capture('data_fields_layout_builder', { doctype: _doctype.value })
