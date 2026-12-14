@@ -79,6 +79,24 @@ class TestGetLastActivity(IntegrationTestCase):
 		backdate("CRM Call Log", call.name, 3)
 		self.assertEqual(self.last(lead), ("call", days_ago(3)))
 
+	def test_a_whatsapp_message_counts_where_the_app_is_installed(self):
+		if not frappe.db.exists("DocType", "WA Message"):
+			self.skipTest("WhatsApp app not installed")
+		lead = self.lead()
+		message = frappe.get_doc(
+			{
+				"doctype": "WA Message",
+				"type": "Incoming",
+				"message": "Any update?",
+				"reference_doctype": "CRM Lead",
+				"reference_docname": lead,
+			}
+		)
+		message.flags.ignore_mandatory = True
+		message.db_insert()
+		backdate("WA Message", message.name, 4)
+		self.assertEqual(self.last(lead), ("whatsapp", days_ago(4)))
+
 	def test_the_newest_source_wins_and_rows_are_stalest_first(self):
 		busy, quiet, idle = self.lead(), self.lead(), self.lead()
 		self.add("FCRM Note", busy, 20, title="Old note")

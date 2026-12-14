@@ -42,14 +42,19 @@ class TestWon(SalesWidgetTestCase):
 		self.won_days_ago(100, 40)
 		self.won_days_ago(900, 70)
 
-		self.closed(200, self.won)
-
 		data = self.widget("won_this_month")
-		self.assertEqual(data["value"], 500)
-		self.assertEqual(data["count"], 2)
-		self.assertEqual(data["delta"], 400)
+		self.assertEqual(data["value"], 300)
+		self.assertEqual(data["delta"], 200)
 		self.assertEqual(len(data["sparkline"]), 30)
-		self.assertEqual(data["sparkline"][-1], 500)
+		self.assertEqual(data["sparkline"][-1], 300)
+
+	def test_count_is_the_deals_won_in_the_period(self):
+		self.closed(300, self.won)
+		self.closed(200, self.won)
+		self.closed(500, self.lost)
+		self.won_days_ago(100, 40)
+
+		self.assertEqual(self.widget("won_this_month")["count"], 2)
 
 	def test_period_sets_the_window(self):
 		self.closed(300, self.won)

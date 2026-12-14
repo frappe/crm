@@ -7,24 +7,34 @@ MAX_NAMES = 50
 EMAIL_TYPES = ("Communication", "Automated Message")
 # Comment types the timeline shows as these row types
 COMMENT_ROW_TYPES = {"Comment": "comment", "Attachment": "attachment_log"}
-# timeline rows CRM adds for records that point at a lead or deal, by reference_docname
-REFERENCE_ROW_TYPES = {"FCRM Note": "note", "CRM Task": "task", "CRM Call Log": "call"}
+# records that point at a lead or deal by reference_docname; WhatsApp only with its app
+REFERENCE_ROW_TYPES = {
+	"FCRM Note": "note",
+	"CRM Task": "task",
+	"CRM Call Log": "call",
+	"WA Message": "whatsapp",
+}
 
 
-def get_last_activities(doctype: str, names: list[str], limit: int) -> list[dict]:
-	"""The newest timeline row of each readable record, stalest record first."""
+def get_last_activities(doctype: str, names: list[str | int], limit: int) -> list[dict]:
+	"""The newest activity of each readable record, stalest record first."""
 	records = frappe.get_list(
 		doctype, filters={"name": ["in", names]}, fields=["name", "creation"], limit_page_length=len(names)
 	)
 	if not records:
 		return []
+	# sources hold an autoincrement name as a string
+	names_by_key = {str(record.name): record.name for record in records}
 	# a record's creation is its first timeline row, a "log"
 	latest = {str(record.name): (get_datetime(record.creation), "log") for record in records}
 	for row_type, name, timestamp in get_activity_times(doctype, list(latest)):
-		if timestamp and get_datetime(timestamp) > latest[str(name)][0]:
+		# MariaDB matches names without case, so a source may spell one differently
+		newest = latest.get(str(name))
+		if newest and timestamp and get_datetime(timestamp) > newest[0]:
 			latest[str(name)] = (get_datetime(timestamp), row_type)
 	rows = [
-		{"name": name, "last_activity": when, "type": row_type} for name, (when, row_type) in latest.items()
+		{"name": names_by_key[key], "last_activity": when, "type": row_type}
+		for key, (when, row_type) in latest.items()
 	]
 	return sorted(rows, key=lambda row: row["last_activity"])[:limit]
 
@@ -35,10 +45,12 @@ def get_activity_times(doctype: str, names: list[str]):
 	yield from get_comment_times(doctype, names)
 	yield from get_version_times(doctype, names)
 	for reference_doctype, row_type in REFERENCE_ROW_TYPES.items():
-		if frappe.has_permission(reference_doctype, "read"):
+		if frappe.db.exists("DocType", reference_doctype) and frappe.has_permission(
+			reference_doctype, "read"
+		):
 			yield from get_reference_times(reference_doctype, row_type, doctype, names)
-	if frappe.has_permission("CRM Call Log", "read"):
-		yield from get_linked_call_times(doctype, names)
+			if reference_doctype == "CRM Call Log":
+				yield from get_linked_call_times(doctype, names)
 
 
 # Emails, comments and versions belong to the record: the timeline shows them to whoever reads it.

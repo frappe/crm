@@ -70,15 +70,18 @@ def get_activities(
 # POST too: a list of names does not fit a query string
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
-def get_last_activity(doctype: str, names: list[str], limit: int = last_activity.MAX_NAMES) -> list[dict]:
+def get_last_activity(
+	doctype: str, names: list[str | int], limit: int = last_activity.MAX_NAMES
+) -> list[dict]:
 	"""Return when each record last had activity, to find stale or idle records.
 
-	A record's last activity is the newest row of its timeline (crm.api.record.get_activities):
-	an email, comment, attachment, note, task, call or field change, else its creation. Use it
-	for "no activity since" questions: read the records with read_records, then pass their names.
+	A record's last activity is its newest email, comment, attachment, note, task, call, WhatsApp
+	message or saved field change (any field, also ones its timeline hides), else its creation.
+	A deal does not count its source lead's activity. Use it for "no activity since" questions:
+	read the records with read_records, then pass their names.
 	Returns one row per record the user can read, stalest first: `name`, `last_activity`
-	(datetime) and `type`, the timeline row type: email, comment, attachment_log, note, task, call,
-	version (a field change) or log (created). Names the user cannot read are left out.
+	(datetime) and `type`: email, comment, attachment_log, note, task, call, whatsapp, version
+	(a field change) or log (created). Names the user cannot read are left out.
 	doctype: the records' DocType, such as "CRM Deal".
 	names: the records' names, at most 50.
 	limit: rows to return, 1 to 50; default 50.
