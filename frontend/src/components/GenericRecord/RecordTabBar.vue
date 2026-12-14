@@ -5,6 +5,7 @@
       <div
         class="relative min-w-0 flex-1"
         @pointerdown.capture="aim.onPointerdown"
+        @mousedown.capture="keepTab"
         @contextmenu.capture="aim.onContextmenu"
       >
         <TabList
@@ -72,6 +73,12 @@ const aim = useMenuAim((target) => {
   return props.tabs.find((tab) => tab.value === value) || null
 })
 const menuGroups = computed(() => props.getMenuGroups(aim.aimed.value))
+
+// a right-click opens the tab's menu without opening the tab: a tab opens on
+// focus, which the right button's mousedown gives
+function keepTab(event) {
+  if (event.button === 2) event.preventDefault()
+}
 
 const list = useTemplateRef('list')
 const listElement = computed(() => list.value?.$el)
