@@ -120,14 +120,11 @@ export function isNewTabClick(event) {
  * The merged sidebar as the main list and its sections. `items` come from
  * `crm.api.sidebar.get_sidebar`, already filtered for the user: a flat list where
  * a section's rows follow it with `child: 1`. Main list rows draw above every
- * section. A built-in page also needs its route and, on mobile, must not be
- * desktop only. `getView` finds a saved view by name for a View row; a view it
- * does not know, or one with no route, draws nothing.
+ * section. A built-in page also needs its route. `getView` finds a saved view
+ * by name for a View row; a view it does not know, or one with no route, draws
+ * nothing.
  */
-export function getSidebarLayout(
-  items,
-  { mobile = false, getView = () => null } = {},
-) {
+export function getSidebarLayout(items, { getView = () => null } = {}) {
   const main = []
   const sections = []
   for (const item of items) {
@@ -136,7 +133,7 @@ export function getSidebarLayout(
       continue
     }
     const link =
-      item.type === 'View' ? viewLink(item, getView) : sidebarLink(item, mobile)
+      item.type === 'View' ? viewLink(item, getView) : sidebarLink(item)
     if (!link) continue
     const list = item.child && sections.length ? sections.at(-1).links : main
     list.push(link)
@@ -160,8 +157,8 @@ function sidebarSection(item) {
   }
 }
 
-function sidebarLink(item, mobile) {
-  if (item.type === 'CRM Page') return pageLink(item, mobile)
+function sidebarLink(item) {
+  if (item.type === 'CRM Page') return pageLink(item)
   const to = item.link_type === 'DocType' && getDoctypeRoute(item.link_to)
   if (!to) return null
   return {
@@ -188,11 +185,9 @@ function viewLink(item, getView) {
   }
 }
 
-function pageLink(item, mobile) {
+function pageLink(item) {
+  if (!router.hasRoute(item.link_to)) return null
   const page = builtInPage(item)
-  if (!router.hasRoute(item.link_to) || (mobile && page?.desktopOnly)) {
-    return null
-  }
   return {
     key: item.link_to,
     label: item.label || page?.label || item.link_to,
@@ -214,11 +209,8 @@ function goToOf(item, page) {
  * The sidebar as it draws: the main list, then each section with something in it.
  * Public Views and Pinned Views fill themselves from saved views. `views` is the views store.
  */
-export function getSidebarSections(items, views, { mobile = false } = {}) {
-  const { main, sections } = getSidebarLayout(items, {
-    mobile,
-    getView: views.getView,
-  })
+export function getSidebarSections(items, views) {
+  const { main, sections } = getSidebarLayout(items, { getView: views.getView })
   const filledFrom = {
     public_views: () => savedViewLinks(views.getPublicViews()),
     pinned_views: () => savedViewLinks(views.getPinnedViews()),

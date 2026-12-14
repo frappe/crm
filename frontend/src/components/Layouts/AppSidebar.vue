@@ -10,9 +10,7 @@
        after `bg-surface-gray-1` in the utilities layer and would win. -->
   <div class="relative flex h-full bg-surface-gray-1">
     <Sidebar
-      v-model:collapsed="isSidebarCollapsed"
-      :collapsible="!mobile"
-      :width="mobile ? '260px' : undefined"
+      v-model:collapsed="isCollapsed"
       class="peer/sidebar border-r border-outline-gray-1"
     >
       <div class="flex h-full flex-col p-2">
@@ -22,7 +20,7 @@
           <SidebarItem
             class="shrink-0"
             :label="__('Search')"
-            @click="onSearchClick"
+            @click="openCommandPalette"
           >
             <template #prefix>
               <LucideSearch class="size-4 text-ink-gray-7" />
@@ -31,7 +29,6 @@
               {{ __('Search') }}
             </span>
             <span
-              v-if="!mobile"
               class="mr-2 rounded-1 bg-surface-gray-2 px-0.5 py-0 leading-none"
             >
               <KeyboardShortcut
@@ -46,9 +43,7 @@
             id="notifications-btn"
             class="shrink-0"
             :label="__('Notifications')"
-            :route="mobile ? { name: 'Notifications' } : undefined"
-            :active="mobile && activeItem === 'Notifications'"
-            @click="onNotificationsClick"
+            @click="toggleNotificationPanel"
           >
             <template #prefix>
               <span class="relative grid size-4 place-items-center">
@@ -130,7 +125,7 @@
         </ScrollArea>
 
         <div class="mt-auto flex flex-col gap-2 pt-2">
-          <SidebarNoticeStack v-if="!mobile" :isCollapsed="isCollapsed" />
+          <SidebarNoticeStack :isCollapsed="isCollapsed" />
           <SidebarItem
             v-if="canSendFeedback"
             :label="__('Feedback')"
@@ -145,17 +140,14 @@
       </div>
     </Sidebar>
     <SidebarEdge
-      v-if="!mobile"
       :collapsed="isCollapsed"
-      @toggle="isSidebarCollapsed = !isSidebarCollapsed"
+      @toggle="isCollapsed = !isCollapsed"
     />
-    <Notifications v-if="!mobile" />
+    <Notifications />
   </div>
 
-  <template v-if="!mobile">
-    <Settings />
-    <CustomizeSidebarDialog />
-  </template>
+  <Settings />
+  <CustomizeSidebarDialog />
 </template>
 
 <script setup>
@@ -184,7 +176,6 @@ import {
   unreadNotificationsCount,
   notificationsStore,
 } from '@/stores/notifications'
-import { mobileSidebarOpened, closeMobileSidebar } from '@/composables/settings'
 import { KeyboardShortcut, ScrollArea, Sidebar, SidebarItem } from 'frappe-ui'
 import UserMenu from '@/components/Layouts/UserMenu.vue'
 import SidebarNoticeStack from '@/components/Layouts/SidebarNoticeStack.vue'
@@ -197,26 +188,17 @@ import { useScroll, useStorage } from '@vueuse/core'
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-const props = defineProps({
-  mobile: { type: Boolean, default: false },
-})
-
 const route = useRoute()
 
 const views = viewsStore()
 const { toggle: toggleNotificationPanel } = notificationsStore()
 
-const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
-if (!props.mobile) {
-  useShortcut({
-    shortcut: SHORTCUTS.toggleSidebar,
-    action: () => (isSidebarCollapsed.value = !isSidebarCollapsed.value),
-  })
-}
+const isCollapsed = useStorage('isSidebarCollapsed', false)
+useShortcut({
+  shortcut: SHORTCUTS.toggleSidebar,
+  action: () => (isCollapsed.value = !isCollapsed.value),
+})
 
-// The mobile drawer pins the sidebar open, so it is never visually collapsed
-// even when the stored rail state says otherwise.
-const isCollapsed = computed(() => isSidebarCollapsed.value && !props.mobile)
 const canSendFeedback = useCanSendTrialFeedback()
 const openFeedback = () => (showTrialFeedbackModal.value = true)
 
@@ -230,9 +212,7 @@ const showChats = hasChatPage()
 if (showChats) loadRecentChats()
 
 const allViews = computed(() => {
-  const sections = getSidebarSections(sidebarItems.value, views, {
-    mobile: props.mobile,
-  })
+  const sections = getSidebarSections(sidebarItems.value, views)
   if (!showChats) return sections
   // below the main pages, above the sections of views
   const newChat = newChatLink()
@@ -275,28 +255,10 @@ const activeItem = ref(currentRouteKey())
 function selectItem(event, key) {
   if (isNewTabClick(event)) return
   activeItem.value = key
-  // Selecting the row for the route already open leaves the URL unchanged, so
-  // the drawer's navigation watcher never fires. Close it here too.
-  if (props.mobile) {
-    mobileSidebarOpened.value = false
-  }
 }
 
 watch(
   () => [route.name, route.params.slug, route.params.session, route.query.view],
   () => (activeItem.value = currentRouteKey()),
 )
-
-function onSearchClick() {
-  if (props.mobile) closeMobileSidebar(openCommandPalette)
-  else openCommandPalette()
-}
-
-function onNotificationsClick(event) {
-  if (props.mobile) {
-    selectItem(event, 'Notifications')
-  } else {
-    toggleNotificationPanel()
-  }
-}
 </script>
