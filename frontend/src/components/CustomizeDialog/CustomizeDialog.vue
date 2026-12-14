@@ -1,4 +1,4 @@
-<!-- The Customize dialog: one part of a record page's fields (Details or Side panel) edited as the page draws it, with a right panel that is always there: Fields to add at rest, the selected field's, section's or column's properties otherwise. Nothing is stored until Save; closing with changes asks to discard them. It does not close on an outside click, and Esc clears the selection first. Alt+Arrow moves what is selected. -->
+<!-- The Customize dialog: one part of a doctype's layouts (parts.js: Details, Side panel, Quick entry, Required fields, a table's row, or a dialog record's Record dialog) edited as it is drawn, picked in the title's grouped switcher, with a right panel that is always there: Fields to add at rest, the selected field's, section's or column's properties otherwise. Nothing is stored until Save; closing with changes asks to discard them. It does not close on an outside click, and Esc clears the selection first. Alt+Arrow moves what is selected. -->
 <template>
   <Dialog v-model:open="open" bare size="7xl" :dismissible="false">
     <div
@@ -58,13 +58,16 @@
             @click="editor.select.none()"
             @contextmenu="onAreaContext"
           >
-            <CustomizeSkeleton v-if="!editor.loaded.value" :part="part" />
+            <CustomizeSkeleton v-if="isLoading" :isForm="isForm" />
             <FormEditor
-              v-else-if="isDetails"
+              v-else-if="isForm"
               :editor="editor"
               :menus="menus"
+              :width="part.type === 'Grid Row' ? ROW_DIALOG_WIDTH : null"
               @context="onContext"
-            />
+            >
+              <PartIntro :part="shownPart" />
+            </FormEditor>
             <SidePanelEditor
               v-else
               :editor="editor"
@@ -91,7 +94,7 @@
             v-else-if="editor.selectedSection.value"
             :section="editor.selectedSection.value"
             :menu="menus.sectionMenu(editor.selectedSection.value)"
-            :isDetails="isDetails"
+            :isForm="isForm"
             @back="editor.select.none()"
             @change="(key, value, section) => (section[key] = value)"
             @columns="
@@ -122,10 +125,10 @@
             v-else
             ref="fieldsToAdd"
             :editor="editor"
-            :doctypeLabel="noun"
+            :doctypeLabel="fieldsOwner"
             :partLabel="partLabel"
             :rowMenu="menus.addRowMenu"
-            :loading="!editor.loaded.value"
+            :loading="isLoading"
           />
         </aside>
       </div>
@@ -136,6 +139,7 @@
 <script setup>
 import { useEventListener } from '@vueuse/core'
 import { useLinkTitles } from '@/data/linkTitles'
+import { isDialogRecord } from '@/pageFiles/views'
 import { getDoctypeNoun } from '@/utils/doctypeRoutes'
 import {
   Badge,
@@ -155,67 +159,115 @@ import {
   useTemplateRef,
 } from 'vue'
 import ColumnProperties from './ColumnProperties.vue'
+import { useLayoutSaved } from './customizeDialog'
 import CustomizeSkeleton from './CustomizeSkeleton.vue'
 import { useEditorMenus } from './editorMenus'
 import FieldProperties from './FieldProperties.vue'
 import FieldsToAdd from './FieldsToAdd.vue'
 import FormEditor from './FormEditor.vue'
 import { CREATE_ACTIONS, CUSTOMIZE_RECORD } from './keys'
+import { getLayoutParts } from './layoutStore'
+import PartIntro from './PartIntro.vue'
+import { findPart, getPartGroups, isFormPart, rowPart } from './parts'
 import SectionProperties from './SectionProperties.vue'
 import SidePanelEditor from './SidePanelEditor.vue'
 import { useLayoutEditor } from './useLayoutEditor'
 
 const props = defineProps({
   doctype: { type: String, required: true },
-  /** The record the dialog opened on: fields show its values. */
-  docname: { type: String, required: true },
+  /** The record the dialog opened on, if saved: fields show its values. */
+  docname: { type: String, default: '' },
   doc: { type: Object, default: null },
-  /** `Details` or `Side Panel`. */
-  initialPart: { type: String, default: 'Details' },
+  /** A part's key (parts.js); the doctype's first part when empty. */
+  initialPart: { type: String, default: '' },
+  /** For a row part: its Table field, `{ fieldname, label, doctype }`, until the parts load. */
+  table: { type: Object, default: null },
 })
-const emit = defineEmits(['saved'])
 const open = defineModel({ type: Boolean, default: false })
 
-const PARTS = [
-  { value: 'Details', label: __('Details'), icon: 'lucide-file-text' },
-  { value: 'Side Panel', label: __('Side panel'), icon: 'lucide-panel-right' },
-]
+// the content width of the row dialog @framework/ui's grid opens: a frappe-ui
+// Dialog of size 3xl (48rem) less its 1.5rem body padding on each side
+const ROW_DIALOG_WIDTH = '45rem'
 
 const noun = getDoctypeNoun(props.doctype)
-provide(CUSTOMIZE_RECORD, {
-  get doc() {
-    return props.doc
-  },
-  titles: useLinkTitles(props.doctype, props.docname),
-})
+const opensInDialog = isDialogRecord(props.doctype)
+const layoutParts = getLayoutParts(props.doctype)
 
-const part = ref(props.initialPart)
-const editor = shallowRef(useLayoutEditor(props.doctype, part.value))
-const isDetails = computed(() => part.value === 'Details')
-const partLabel = computed(
-  () => PARTS.find((p) => p.value === part.value).label,
+const part = shallowRef(getInitialPart())
+const groups = computed(() =>
+  getPartGroups({
+    doctype: props.doctype,
+    isDialogRecord: opensInDialog,
+    tables: layoutParts.data?.tables,
+    currentKey: part.value.key,
+  }),
+)
+// a row part opened from a gear learns who shares it once the parts load
+const shownPart = computed(
+  () => findPart(groups.value, part.value.key) || part.value,
+)
+const editor = shallowRef(useLayoutEditor(part.value))
+const isForm = computed(() => isFormPart(part.value))
+// a row part draws with its shared-layout line, so nothing moves in after it
+const isLoading = computed(
+  () =>
+    !editor.value.loaded.value ||
+    (part.value.type === 'Grid Row' && !layoutParts.data),
+)
+const partLabel = computed(() => shownPart.value.title)
+/** Whose fields the panel lists: the table's, for a row part. */
+const fieldsOwner = computed(() =>
+  part.value.type === 'Grid Row' ? shownPart.value.label : noun,
 )
 const menus = computed(() => useEditorMenus(editor.value, partLabel.value))
 const createActions = computed(() => menus.value.createActions(startNewField))
 provide(CREATE_ACTIONS, createActions)
 const saving = ref(false)
+const layoutSaved = useLayoutSaved()
+
+// fields show the record's values; a row part's, its table's first row
+provide(CUSTOMIZE_RECORD, {
+  get doc() {
+    const fieldname = shownPart.value.fieldname
+    return fieldname ? props.doc?.[fieldname]?.[0] || null : props.doc
+  },
+  // a new record (a create form's) links nothing yet
+  titles: props.docname ? useLinkTitles(props.doctype, props.docname) : null,
+})
 
 const root = ref(null)
 const fieldsToAdd = useTemplateRef('fieldsToAdd')
 
-function openPart(value) {
-  if (value === part.value) return
+function getInitialPart() {
+  const key = props.initialPart || (opensInDialog ? 'Quick Entry' : 'Details')
+  if (props.table?.doctype && key.startsWith('Grid Row'))
+    return rowPart(props.doctype, props.table)
+  const own = getPartGroups({
+    doctype: props.doctype,
+    isDialogRecord: opensInDialog,
+  })
+  return findPart(own, key) || own[0].parts[0]
+}
+
+function openPart(next) {
+  if (next.key === part.value.key) return
   whenDiscarded(() => {
-    part.value = value
-    editor.value = useLayoutEditor(props.doctype, value)
+    // the last right-click's target belongs to the part being left
+    menuTarget.value = null
+    part.value = next
+    editor.value = useLayoutEditor(next)
   })
 }
 const partOptions = computed(() =>
-  PARTS.map((p) => ({
-    label: p.label,
-    icon: p.icon,
-    selected: p.value === part.value,
-    onClick: () => openPart(p.value),
+  groups.value.map((group) => ({
+    group: group.group,
+    hideLabel: group.hideLabel,
+    options: group.parts.map((item) => ({
+      label: item.label,
+      icon: item.icon,
+      selected: item.key === part.value.key,
+      onClick: () => openPart(item),
+    })),
   })),
 )
 const headerMenu = computed(() => [
@@ -297,7 +349,7 @@ async function save() {
   try {
     await editor.value.save()
     toast.success(__('{0} saved', [partLabel.value]))
-    emit('saved', part.value)
+    layoutSaved.emit({ doctype: props.doctype, part: part.value })
   } catch (error) {
     toast.error(
       error?.messages?.[0] || __('Could not save {0}', [partLabel.value]),

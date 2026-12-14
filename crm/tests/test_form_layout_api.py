@@ -281,8 +281,8 @@ class TestFormLayoutApi(IntegrationTestCase):
 
 class TestFormLayoutApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = customize
-	methods = frozenset({"get_form_layout", "save_form_layout", "reset_form_layout"})
-	reads = frozenset({"get_form_layout"})
+	methods = frozenset({"get_form_layout", "get_layout_parts", "save_form_layout", "reset_form_layout"})
+	reads = frozenset({"get_form_layout", "get_layout_parts"})
 
 
 class TestCustomizeUiApiRules(AgentApiRules, IntegrationTestCase):

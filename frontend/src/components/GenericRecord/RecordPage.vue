@@ -379,16 +379,6 @@
     :loading="deleting"
     @confirm="deleteRecord"
   />
-  <CustomizeDialog
-    v-if="customizing"
-    :modelValue="true"
-    :doctype="doctype"
-    :docname="name"
-    :doc="document.doc"
-    :initialPart="customizing.part"
-    @update:modelValue="(isOpen) => isOpen || (customizing = null)"
-    @saved="onFieldsSaved"
-  />
   <PageScriptsDialog
     v-if="showPageScripts"
     v-model="showPageScripts"
@@ -418,6 +408,10 @@ import {
 } from '@/components/GenericRecord/customize/pageItems'
 import { useCustomizePage } from '@/components/GenericRecord/customize/useCustomizePage'
 import { getPageSchema } from '@/pageScripts/schema'
+import {
+  openCustomizeDialog as openCustomize,
+  useLayoutSaved,
+} from '@/components/CustomizeDialog/customizeDialog'
 import { OPEN_CUSTOMIZE_DIALOG } from '@/components/CustomizeDialog/keys'
 import CustomActions from '@/components/CustomActions.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
@@ -1041,20 +1035,26 @@ const canDuplicate = computed(() =>
   Boolean(permissions.data?.permissions?.create),
 )
 const { users, isAdmin, isManager } = usersStore()
-// the Customize dialog, on its part (Details or Side Panel) and a section to open on
-const customizing = ref(null)
-const CustomizeDialog = defineAsyncComponent(
-  () => import('@/components/CustomizeDialog/CustomizeDialog.vue'),
-)
 const showPageScripts = ref(false)
 // the code editor loads only when the dialog opens
 const PageScriptsDialog = defineAsyncComponent(
   () => import('@/components/PageScripts/PageScriptsDialog.vue'),
 )
+// the Customize dialog on this record, on a part (CustomizeDialog/parts.js)
 function openCustomizeDialog(part) {
-  customizing.value = { part }
+  openCustomize({
+    doctype: props.doctype,
+    docname: props.name,
+    doc: document.doc,
+    initialPart: part,
+  })
 }
 provide(OPEN_CUSTOMIZE_DIALOG, openCustomizeDialog)
+// a part of this doctype saved anywhere (a create form, a table's gear) shows here
+useLayoutSaved().on(
+  ({ doctype: saved, part }) =>
+    saved === props.doctype && part.type !== 'Grid Row' && onFieldsSaved(),
+)
 
 // Arrange page, Edit fields and Page scripts share the ⋯ menu's Customize section; each
 // keeps its own permission, and the section goes when none is allowed
@@ -1080,12 +1080,12 @@ const customizeMenu = computed(() => {
           {
             label: __('Details'),
             icon: 'lucide-file-text',
-            onClick: () => (customizing.value = { part: 'Details' }),
+            onClick: () => openCustomizeDialog('Details'),
           },
           {
             label: __('Side panel'),
             icon: 'lucide-panel-right',
-            onClick: () => (customizing.value = { part: 'Side Panel' }),
+            onClick: () => openCustomizeDialog('Side Panel'),
           },
         ],
       },

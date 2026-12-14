@@ -1,4 +1,4 @@
-import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
+import { openCustomizeDialog } from '@/components/CustomizeDialog/customizeDialog'
 import { isPhone } from '@/composables/phone'
 import { isMobileView } from '@/composables/settings'
 import { deleteDocument } from '@/data/document'
@@ -85,9 +85,14 @@ export function useRecordActions({
     copyToClipboard(new URL(router.resolve(route).href, location.origin).href)
   }
 
+  // the record dialog's Customize part: its Quick Entry layout
   function openLayout() {
-    showQuickEntryModal.value = true
-    quickEntryProps.value = { doctype }
+    openCustomizeDialog({
+      doctype,
+      docname: toValue(name),
+      doc: document.doc,
+      initialPart: 'Quick Entry',
+    })
     nextTick(close)
   }
 
@@ -131,8 +136,8 @@ export function useRecordActions({
           },
           isManager() &&
             !isMobileView.value && {
-              label: __('Edit fields layout'),
-              icon: 'lucide-layout-panel-top',
+              label: __('Edit fields'),
+              icon: 'lucide-layout-panel-left',
               onClick: openLayout,
             },
           hasFullPage && {

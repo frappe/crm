@@ -7,6 +7,8 @@ const BREAKS = ['Section Break', 'Column Break', 'Tab Break']
 const LEFT_OUT = {
   details: [],
   sidePanel: ['Table', 'Table MultiSelect', 'Image'],
+  // Frappe has no table in a table row
+  gridRow: ['Table', 'Table MultiSelect'],
   gridColumns: ['Table', 'Table MultiSelect', 'Image'],
 }
 
@@ -14,7 +16,7 @@ const LEFT_OUT = {
  * The fieldtypes a layout editor offers: the kit registry's (CRM's own
  * included), less what that editor leaves out. A type the kit has no control
  * for is not offered (owner, frappe/crm#3803). `editor` is `details` (Details,
- * Quick Entry and the Grid Row layout), `sidePanel` or `gridColumns`.
+ * Quick Entry, Required Fields), `gridRow`, `sidePanel` or `gridColumns`.
  */
 export function editorFieldTypes(editor) {
   return getFieldTypes().filter(

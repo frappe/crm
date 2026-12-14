@@ -2,6 +2,7 @@ import { editorFieldTypes } from '@/fieldKit/editorFieldTypes'
 import { computed, reactive, ref, watch } from 'vue'
 import { NEW_FIELD_TYPES, typeOf } from './fieldTypes'
 import * as moves from './layoutMoves'
+import { isFormPart } from './parts'
 import {
   createLayoutResource,
   getDefaultLayout,
@@ -22,12 +23,14 @@ export const FIELD_PROPERTIES = [
 ]
 
 /**
- * One part of the Customize dialog (`Details` or `Side Panel`) being edited:
- * its sections, its fields' properties, the fields made here, what is
- * selected, and Save. Nothing is stored until `save()`.
+ * One part of the Customize dialog (see parts.js) being edited: its sections,
+ * its fields' properties, the fields made here, what is selected, and Save.
+ * Nothing is stored until `save()`. Every part but Side Panel is a form part:
+ * it edits as Details does.
  */
-export function useLayoutEditor(doctype, part) {
-  const resource = createLayoutResource(doctype, part)
+export function useLayoutEditor(part) {
+  const isForm = isFormPart(part)
+  const resource = createLayoutResource(part)
   const state = reactive({
     sections: [],
     tabs: [],
@@ -88,7 +91,8 @@ export function useLayoutEditor(doctype, part) {
 
   const placed = computed(() => new Set(moves.placedFieldnames(state.sections)))
   const fieldtypes = editorFieldTypes(
-    part === 'Details' ? 'details' : 'sidePanel',
+    { 'Side Panel': 'sidePanel', 'Grid Row': 'gridRow' }[part.type] ||
+      'details',
   )
   /** Fields this part does not place yet, by label: the right panel's "Fields to add". */
   const fieldsToAdd = computed(() =>
@@ -251,7 +255,7 @@ export function useLayoutEditor(doctype, part) {
     const index = moves.addSection(
       state.sections,
       afterSection ? sectionIndex(afterSection) : null,
-      { label: __('New section'), columns: part === 'Details' ? 2 : 1 },
+      { label: __('New section'), columns: isForm ? 2 : 1 },
     )
     select.section(state.sections[index])
     rename.start(state.sections[index])
@@ -308,7 +312,7 @@ export function useLayoutEditor(doctype, part) {
 
   /** Puts the part's default layout in the editor; nothing is stored until Save. */
   async function reset() {
-    const data = await getDefaultLayout(doctype, part)
+    const data = await getDefaultLayout(part)
     state.sections = data.sections
     state.tabs = data.tabs
     state.isReset = true
@@ -336,11 +340,9 @@ export function useLayoutEditor(doctype, part) {
       ...pick(state.fields[key], ['fieldtype', ...FIELD_PROPERTIES]),
       options: getOptions(state.fields[key]),
     }))
-    let saved = isResetOnly ? await resetLayout(doctype, part) : null
+    let saved = isResetOnly ? await resetLayout(part) : null
     if (!isResetOnly || Object.keys(fields).length)
-      saved = await saveLayout({
-        doctype,
-        part,
+      saved = await saveLayout(part, {
         sections: isResetOnly ? null : state.sections,
         tabs: state.tabs,
         fields,
@@ -353,6 +355,7 @@ export function useLayoutEditor(doctype, part) {
 
   return {
     part,
+    isForm,
     resource,
     state,
     loaded,

@@ -1,7 +1,7 @@
 <!-- The editing area while a part's layout loads, in the part's own shape, so nothing jumps when it draws. -->
 <template>
   <div
-    v-if="part === 'Details'"
+    v-if="isForm"
     class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pb-10 pt-5"
   >
     <div v-for="section in 2" :key="section" class="flex flex-col gap-2">
@@ -39,6 +39,7 @@
 import { Skeleton } from 'frappe-ui'
 
 defineProps({
-  part: { type: String, required: true },
+  /** A form part (Details, Quick entry, …) or the Side panel. */
+  isForm: { type: Boolean, required: true },
 })
 </script>

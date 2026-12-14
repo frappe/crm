@@ -8,7 +8,7 @@ import { MAX_COLUMNS } from './layoutMoves'
  * useLayoutEditor; `partLabel` names the part in "Remove from …".
  */
 export function useEditorMenus(editor, partLabel) {
-  const isDetails = editor.part === 'Details'
+  const isForm = editor.isForm
 
   function fieldMenu(fieldname) {
     const field = editor.state.fields[fieldname]
@@ -56,14 +56,14 @@ export function useEditorMenus(editor, partLabel) {
     return [
       step(__('Move up'), 'lucide-arrow-up', 'up', 'Alt ↑'),
       step(__('Move down'), 'lucide-arrow-down', 'down', 'Alt ↓'),
-      isDetails &&
+      isForm &&
         step(
           __('Move to the column before'),
           'lucide-arrow-left',
           'left',
           'Alt ←',
         ),
-      isDetails &&
+      isForm &&
         step(
           __('Move to the column after'),
           'lucide-arrow-right',
@@ -111,7 +111,7 @@ export function useEditorMenus(editor, partLabel) {
             // the menu hands focus back to its button as it closes; rename after that
             onClick: () => afterMenuCloses(() => editor.rename.start(section)),
           },
-          isDetails && {
+          isForm && {
             label: __('Columns'),
             icon: 'lucide-columns-3',
             submenu: [1, 2, 3].map((count) => ({
@@ -120,7 +120,7 @@ export function useEditorMenus(editor, partLabel) {
               onClick: () => editor.setColumnCount(section, count),
             })),
           },
-          isDetails && {
+          isForm && {
             label: __('Add column'),
             icon: 'lucide-plus',
             disabled: isFull,

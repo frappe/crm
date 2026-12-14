@@ -12,13 +12,22 @@ import frappe
 from frappe.utils import random_string
 
 from crm.api.record.fields_layout import get_default_layout
+from crm.fcrm.doctype.crm_fields_layout.quick_entry_layout import get_quick_entry_layout
 from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel
+from crm.install import QUICK_ENTRY_LAYOUTS
 
-STORED_TYPES = {"Details": "Data Fields", "Side Panel": "Side Panel"}
+STORED_TYPES = {
+	"Details": "Data Fields",
+	"Side Panel": "Side Panel",
+	"Quick Entry": "Quick Entry",
+	"Required Fields": "Required Fields",
+	"Grid Row": "Grid Row",
+}
 
 
 class FormLayoutStore:
-	"""A doctype's layout of one part (Details or Side Panel)."""
+	"""A doctype's layout of one part: Details, Side Panel, Quick Entry, Required Fields, or a
+	child doctype's Grid Row (one layout for every record type whose table uses it)."""
 
 	def __init__(self, doctype: str, part: str):
 		self.doctype = doctype
@@ -35,9 +44,23 @@ class FormLayoutStore:
 
 	@property
 	def default(self) -> list:
+		"""The layout get_fields_layout falls back to when none is saved."""
 		if self.part == "Side Panel":
 			return get_default_side_panel(self.doctype)
+		if self.part == "Quick Entry":
+			return self.shipped or get_quick_entry_layout(self.doctype) or get_default_layout(self.doctype)
+		if self.part == "Required Fields":
+			return get_required_fields_layout(self.doctype)
 		return get_default_layout(self.doctype)
+
+	@property
+	def shipped(self) -> list | None:
+		"""The create form CRM ships for this doctype (install.py), which Reset puts back: without a saved
+		Quick Entry layout get_fields_layout would draw Desk's quick entry fields instead."""
+		layout = (
+			QUICK_ENTRY_LAYOUTS.get(f"{self.doctype}-Quick Entry") if self.part == "Quick Entry" else None
+		)
+		return json.loads(layout["layout"]) if layout else None
 
 	@property
 	def shown_default(self) -> list:
@@ -51,7 +74,11 @@ class FormLayoutStore:
 		stored = saved or self.shown_default
 		tabs = self.get_tabs(stored)
 		sections = [to_section(section, tab["name"]) for tab in tabs for section in tab.pop("sections")]
-		return {"tabs": tabs if self.part == "Details" else [], "sections": sections, "is_default": not saved}
+		return {
+			"tabs": tabs if self.part != "Side Panel" else [],
+			"sections": sections,
+			"is_default": not saved,
+		}
 
 	def save(self, sections: list[dict], tabs: list[dict] | None = None):
 		stored = self.saved or self.default
@@ -64,6 +91,9 @@ class FormLayoutStore:
 		self.write(json.dumps(layout))
 
 	def reset(self):
+		if shipped := self.shipped:
+			self.write(json.dumps(shipped))
+			return
 		if name := frappe.db.exists("CRM Fields Layout", {"dt": self.doctype, "type": self.type}):
 			frappe.delete_doc("CRM Fields Layout", name)
 
@@ -84,6 +114,21 @@ class FormLayoutStore:
 		if stored and "sections" in stored[0]:
 			return [{**tab, "sections": list(tab["sections"])} for tab in stored]
 		return [{"name": "tab_" + random_string(4), "sections": list(stored)}]
+
+
+def get_required_fields_layout(doctype: str) -> list[dict]:
+	"""What get_fields_layout asks with no saved Required Fields layout: each required field with no default."""
+	fieldnames = [
+		field.fieldname for field in frappe.get_meta(doctype).fields if field.reqd and not field.default
+	]
+	if not fieldnames:
+		return []
+	return [
+		{
+			"name": "required_fields_section",
+			"columns": [{"name": "required_fields_column", "fields": fieldnames}],
+		}
+	]
 
 
 def to_section(section: dict, tab: str) -> dict:
