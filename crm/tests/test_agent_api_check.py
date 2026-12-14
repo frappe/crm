@@ -45,6 +45,8 @@ class TestAgentApiRules(TestCase):
 			"@frappe.whitelist",
 			'@frappe.whitelist(methods=["GET", "POST"])',
 			'@frappe.whitelist(methods=["PUT"])',
+			'@frappe.whitelist(methods=["get"])',
+			"@frappe.whitelist(methods=[])",
 			"@frappe.whitelist(methods=METHODS)",
 		):
 			self.assertEqual(get_rules(method(decorator)), ["http-methods"], decorator)
@@ -62,6 +64,7 @@ class TestAgentApiRules(TestCase):
 	def test_typed_args(self):
 		decorator = '@frappe.whitelist(methods=["POST"])'
 		self.assertEqual(get_rules(method(decorator, "name: list[str] | None = None) -> dict")), [])
+		self.assertEqual(get_rules(method(decorator, "name: 'list[') -> dict")), [])
 		for signature in (
 			"name) -> dict",
 			"name: str | dict) -> dict",
@@ -95,6 +98,10 @@ class TestAgentApiRules(TestCase):
 		)
 		self.assertEqual(get_rules(outside, "crm/api/booking.py"), [])
 
+	def test_methods_defined_under_if_or_try_are_checked(self):
+		source = "try:\n\timport x\nexcept ImportError:\n\t@frappe.whitelist()\n\tdef f():\n\t\tpass\n"
+		self.assertIn("http-methods", get_rules(source))
+
 	def test_doctype_class_methods_are_skipped(self):
 		source = "class CRMDeal(Document):\n\t@frappe.whitelist()\n\tdef assign(self, users):\n\t\tpass\n"
 		self.assertEqual(get_rules(source, "crm/fcrm/doctype/crm_deal/crm_deal.py"), [])
@@ -105,11 +112,16 @@ class TestAgentApiRules(TestCase):
 		self.assertEqual(
 			get_rules(wrapper.replace("methods=['GET', 'POST']", ""), "crm/api/doc.py"), ["http-methods"]
 		)
+		self.assertEqual(
+			get_rules(wrapper.replace("methods=['GET', 'POST']", "methods=[]"), "crm/api/doc.py"),
+			["http-methods"],
+		)
 
 	def test_error_names_the_rule_path_line_and_fix(self):
 		(violation,) = agent_api.get_file_violations(textwrap.dedent(GOOD), "crm/api/deal.py")
 		self.assertTrue(str(violation).startswith("crm/api/deal.py:3: [location] crm.api.deal.get_deal: "))
-		self.assertIn("Put the method in a crm.api.<package> package", str(violation))
+		self.assertIn("move it to the package of its feature", str(violation))
+		self.assertIn("See crm/api/CONVENTIONS.md.", str(violation))
 
 
 class TestAgentApiBaseline(TestCase):
@@ -145,8 +157,24 @@ class TestAgentApiBaseline(TestCase):
 		(problem,) = agent_api.get_problems(root)
 		self.assertIn("`crm.api.deal.get_deal: location` no longer applies. Delete the line.", problem)
 
-	def test_tests_patches_and_demo_are_skipped(self):
-		files = {f"{folder}/deal.py": GOOD for folder in ("crm/tests", "crm/patches/v1_0", "crm/demo")}
+	def test_new_methods_outside_crm_api_fail_and_name_a_package(self):
+		root = self.make_app(
+			{
+				"crm/fcrm/doctype/crm_deal/crm_deal.py": GOOD,
+				"crm/utils/__init__.py": GOOD,
+				"crm/demo/api.py": GOOD,
+			}
+		)
+		demo, deal, utils = agent_api.get_problems(root)
+		self.assertIn("[location] crm.fcrm.doctype.crm_deal.crm_deal.get_deal", deal)
+		self.assertIn("move it to crm/api/deal/", deal)
+		self.assertIn("[location] crm.demo.api.get_deal", demo)
+		self.assertIn("[location] crm.utils.get_deal", utils)
+		self.assertIn("move it to the package of its feature: activity, contact,", utils)
+
+	def test_tests_and_patches_are_skipped(self):
+		files = {f"{folder}/deal.py": GOOD for folder in ("crm/tests", "crm/patches/v1_0")}
+		files["crm/fcrm/doctype/crm_deal/test_crm_deal.py"] = GOOD
 		self.assertEqual(agent_api.get_violations(self.make_app(files)), [])
 
 	def test_develop_matches_the_baseline(self):

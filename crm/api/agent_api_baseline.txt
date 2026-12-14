@@ -336,6 +336,17 @@ crm.api.whatsapp.is_whatsapp_installed: docstring
 crm.api.whatsapp.is_whatsapp_installed: http-methods
 crm.api.whatsapp.is_whatsapp_installed: location
 crm.api.whatsapp.is_whatsapp_installed: return-type
+crm.demo.api.clear_demo_data: docstring
+crm.demo.api.clear_demo_data: http-methods
+crm.demo.api.clear_demo_data: location
+crm.demo.api.clear_demo_data: return-type
+crm.demo.api.discard_demo_data: docstring
+crm.demo.api.discard_demo_data: location
+crm.demo.api.discard_demo_data: return-type
+crm.demo.api.get_demo_state: docstring
+crm.demo.api.get_demo_state: http-methods
+crm.demo.api.get_demo_state: location
+crm.demo.api.get_demo_state: return-type
 crm.domain_enrichment.api.enrich: docstring
 crm.domain_enrichment.api.enrich: http-methods
 crm.domain_enrichment.api.enrich: location

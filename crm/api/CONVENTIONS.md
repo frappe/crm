@@ -28,16 +28,16 @@ These rules apply to the whitelisted methods in `crm/api` and to the controller 
 
 ## Checked automatically
 
-A pre-commit hook, `crm/api/checks/agent_api.py`, checks every whitelisted method under `crm/` (not tests, patches or `crm/demo`). CI runs it in the Linters workflow. It reads the source and needs no site: `python crm/api/checks/agent_api.py`. Each error gives the rule id, the dotted path, `file:line` and the fix.
+A pre-commit hook, `crm/api/checks/agent_api.py`, checks every whitelisted method in every Python file under `crm/`, except tests and patches. CI runs it in the Linters workflow. It reads the source and needs no site: `python crm/api/checks/agent_api.py`. Each error gives the rule id, the dotted path, `file:line` and the fix.
 
 | Rule id | The method or module must |
 |---|---|
 | `http-methods` | Set `methods=` to `["GET"]` or `["POST"]`. `["GET", "POST"]` needs `@frappe.read_only()`: a read whose arguments do not fit a query string. |
-| `get-writes` | Not write in a GET method: no `insert`, `save`, `delete`, `delete_doc`, `set_value` or `db_set` call. A cache write is allowed. |
+| `get-writes` | Not write in a GET method: no `insert`, `save`, `delete`, `delete_doc`, `set_value`, `set_single_value`, `db_set` or `rename_doc` call. A cache write is allowed. This is a heuristic. |
 | `typed-args` | Give every argument a type hint, and take no JSON text such as `str \| dict`. |
 | `return-type` | Have a return type hint. |
 | `docstring` | Have a docstring with a first line under 80 characters and one `<argument>: ` line per argument. |
-| `location` | Live in a `crm.api.<package>` package. Paths that outside callers use (webhooks, guest pages, email links) are listed in `OUTSIDE_CALLED` in the checker. Methods on a DocType class are not checked. |
+| `location` | Live in a `crm/api/<package>/` package, wherever its feature lives: not in a DocType file, `crm/integrations`, `crm/utils` or a flat module in `crm/api`. The error names the package when the path tells it. Paths that outside callers use (webhooks, guest pages, email links) are listed in `OUTSIDE_CALLED` in the checker. Methods on a DocType class are not checked. |
 | `module-name` | Not have a module under `crm/api` with the name of a builtin, such as `list`. |
 
-A `moved_to` wrapper (rule 3) is checked only for an explicit `methods=`. The old violations on develop are in `crm/api/agent_api_baseline.txt`. Never add a line to it: fix the method. When you fix a method or move it into a package, delete its lines. The check fails on a line that no longer applies. Response contracts (rule 4) are not checked here: the `AgentApiRules` and `DeprecatedPathRules` tests and review cover them.
+A `moved_to` wrapper (rule 3) is checked only for an explicit `methods=`. The old violations on develop are in `crm/api/agent_api_baseline.txt`. Never add a line to it: fix the method. When you fix a method or move it into a package, delete its lines. The check fails on a line that no longer applies. A baseline line covers its whole rule for that method, so review still checks changes to a listed method. Response contracts (rule 4) are not checked here: the `AgentApiRules` and `DeprecatedPathRules` tests and review cover them.

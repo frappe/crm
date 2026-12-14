@@ -13,8 +13,17 @@ from pathlib import Path
 
 APP_ROOT = Path(__file__).resolve().parents[3]
 BASELINE = "crm/api/agent_api_baseline.txt"
-SKIPPED_FOLDERS = ("crm/patches/", "crm/demo/")
-WRITE_CALLS = {"insert", "save", "delete", "delete_doc", "set_value", "db_set"}
+SKIPPED_FOLDERS = ("crm/patches/",)
+WRITE_CALLS = {
+	"insert",
+	"save",
+	"delete",
+	"delete_doc",
+	"set_value",
+	"set_single_value",
+	"db_set",
+	"rename_doc",
+}
 
 # Paths that outside callers use never move (frappe/crm#4092, point 3).
 OUTSIDE_CALLED = {
@@ -37,6 +46,78 @@ OUTSIDE_CALLED = {
 	"crm.integrations.twilio.api.voice": "the Twilio webhook",
 }
 
+# The domain packages under crm/api (frappe/crm#4092, point 1).
+PACKAGES = (
+	"activity",
+	"contact",
+	"customize",
+	"dashboard",
+	"deal",
+	"home",
+	"integrations",
+	"lead",
+	"lists",
+	"me",
+	"record",
+	"search",
+	"settings",
+	"team",
+)
+
+# The package a module's methods move to, by a module, folder or DocType name in its path.
+PACKAGE_HINTS = {
+	"activities": "activity",
+	"comment": "activity",
+	"crm_call_log": "activity",
+	"crm_task": "activity",
+	"email": "activity",
+	"event": "activity",
+	"fcrm_note": "activity",
+	"interactions": "activity",
+	"reply_alerts": "activity",
+	"todo": "activity",
+	"contact": "contact",
+	"generic_pages": "customize",
+	"scripts": "customize",
+	"sidebar": "customize",
+	"crm_dashboard": "dashboard",
+	"dashboard": "dashboard",
+	"digest": "dashboard",
+	"crm_deal": "deal",
+	"crm_products": "deal",
+	"exchange_rate": "deal",
+	"home": "home",
+	"domain_enrichment": "integrations",
+	"erpnext_crm_settings": "integrations",
+	"integrations": "integrations",
+	"lead_syncing": "integrations",
+	"whatsapp": "integrations",
+	"crm_lead": "lead",
+	"crm_view_settings": "lists",
+	"views": "lists",
+	"notifications": "me",
+	"additional_activities": "record",
+	"connections": "record",
+	"crm_fields_layout": "record",
+	"doc": "record",
+	"link_titles": "record",
+	"linking_doctypes": "record",
+	"page_layout": "record",
+	"record": "record",
+	"timeline": "record",
+	"command_palette": "search",
+	"assignment_rule": "settings",
+	"automation": "settings",
+	"crm_holiday_list": "settings",
+	"fcrm_settings": "settings",
+	"onboarding": "settings",
+	"settings": "settings",
+	"availability": "team",
+	"crm_invitation": "team",
+	"session": "team",
+	"user": "team",
+}
+
 HOW_TO_FIX = {
 	"http-methods": 'Use methods=["GET"] for a read and methods=["POST"] for a write. '
 	'["GET", "POST"] needs @frappe.read_only(): a read whose arguments do not fit a query string.',
@@ -44,7 +125,7 @@ HOW_TO_FIX = {
 	"typed-args": "Give every argument a type hint. Take real lists and dicts, not JSON text like `str | dict`.",
 	"return-type": "Add a return type hint.",
 	"docstring": "Add a docstring: a first line under 80 characters, then one `<argument>: ` line per argument.",
-	"location": "Put the method in a crm.api.<package> package (its __init__.py, ui.py or another module).",
+	"location": "A rendering-only method goes in the package's ui.py. See crm/api/CONVENTIONS.md.",
 	"module-name": "Rename the module: an imported submodule becomes a global of its package and hides the builtin.",
 }
 
@@ -68,7 +149,7 @@ class Violation:
 class WhitelistedMethod:
 	"""A module-level function with a `@frappe.whitelist` decorator."""
 
-	def __init__(self, node: ast.FunctionDef, module: str, file: str):
+	def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, module: str, file: str):
 		self.node = node
 		self.path = f"{module}.{node.name}"
 		self.file = file
@@ -95,7 +176,7 @@ class WhitelistedMethod:
 			return None
 		if not all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in value.elts):
 			return None
-		return {e.value.upper() for e in value.elts}
+		return {e.value for e in value.elts}
 
 	@property
 	def arguments(self) -> list[ast.arg]:
@@ -108,19 +189,20 @@ class WhitelistedMethod:
 
 	def get_violations(self) -> list[Violation]:
 		if self.is_wrapper:
-			return [v for v in [self.check_http_methods()] if v]
-		checks = (
-			self.check_http_methods,
-			self.check_get_writes,
-			self.check_typed_args,
-			self.check_return_type,
-			self.check_docstring,
-			self.check_location,
-		)
+			checks = (self.check_http_methods,)
+		else:
+			checks = (
+				self.check_http_methods,
+				self.check_get_writes,
+				self.check_typed_args,
+				self.check_return_type,
+				self.check_docstring,
+				self.check_location,
+			)
 		return [v for v in (check() for check in checks) if v]
 
 	def check_http_methods(self) -> Violation | None:
-		if self.methods_argument is None:
+		if self.methods_argument is None or self.http_methods == set():
 			return self.violation("http-methods", "no methods=, so Frappe takes every HTTP method")
 		if self.is_wrapper:
 			return None
@@ -164,14 +246,22 @@ class WhitelistedMethod:
 			return self.violation("docstring", "first line is 80 characters or longer")
 		missing = [a.arg for a in self.arguments if not any(line.startswith(f"{a.arg}: ") for line in lines)]
 		if missing:
-			return self.violation("docstring", f"no line for {', '.join(missing)}")
+			return self.violation("docstring", f"no unindented line for {', '.join(missing)}")
 		return None
 
 	def check_location(self) -> Violation | None:
 		in_package = self.file.startswith("crm/api/") and self.file.count("/") >= 3
 		if in_package or self.path in OUTSIDE_CALLED:
 			return None
-		return self.violation("location", "not in a crm.api.<package> package")
+		return self.violation("location", f"outside crm/api/<package>/; {get_move_hint(self.path)}")
+
+
+def get_move_hint(path: str) -> str:
+	parts = path.split(".")[1:-1]
+	package = next((PACKAGE_HINTS[p] for p in reversed(parts) if p in PACKAGE_HINTS), None)
+	if package:
+		return f"move it to crm/api/{package}/"
+	return f"move it to the package of its feature: {', '.join(PACKAGES)}"
 
 
 def get_name(node: ast.expr) -> str | None:
@@ -197,7 +287,10 @@ def is_write(node: ast.AST) -> bool:
 def is_json_text(annotation: ast.expr) -> bool:
 	"""A `str` that may also hold a list or dict is JSON text, like `str | list` or `Union[str, dict]`."""
 	if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
-		annotation = ast.parse(annotation.value, mode="eval").body
+		try:
+			annotation = ast.parse(annotation.value, mode="eval").body
+		except SyntaxError:
+			return False
 	members = {
 		get_name(getattr(m, "value", m) if isinstance(m, ast.Subscript) else m)
 		for m in union_members(annotation)
@@ -223,12 +316,19 @@ def get_file_violations(source: str, file: str) -> list[Violation]:
 	"""The violations in one source file; `file` is its path from the app root."""
 	module = get_module(file)
 	violations = []
-	for node in ast.parse(source, file).body:
-		if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and any(
-			map(is_whitelist, node.decorator_list)
-		):
+	for node in get_module_functions(ast.parse(source, file)):
+		if any(map(is_whitelist, node.decorator_list)):
 			violations += WhitelistedMethod(node, module, file).get_violations()
 	return violations
+
+
+def get_module_functions(node: ast.AST):
+	"""Functions defined at module level, also inside `if` or `try`; not methods or nested functions."""
+	for child in ast.iter_child_nodes(node):
+		if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+			yield child
+		elif not isinstance(child, ast.ClassDef):
+			yield from get_module_functions(child)
 
 
 def get_module_name_violations(root: Path) -> list[Violation]:
