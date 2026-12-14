@@ -4,6 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api.doc import get_data, get_quick_filters
+from crm.fcrm.doctype.crm_view_settings.site_defaults import create_site_default_views
 from crm.install import add_default_quick_filters
 
 
@@ -56,7 +57,8 @@ class TestListViewColumns(IntegrationTestCase):
 
 	def test_data_import_list_uses_crm_defaults(self):
 		"""The Data Import page lists a framework doctype, so CRM gives it columns."""
-		frappe.db.delete("CRM View Settings", {"dt": "Data Import", "user": "Administrator"})
+		frappe.db.delete("CRM View Settings", {"dt": "Data Import"})
+		create_site_default_views()
 
 		result = get_data(
 			doctype="Data Import",
@@ -69,7 +71,7 @@ class TestListViewColumns(IntegrationTestCase):
 
 		self.assertTrue(result["is_default"])
 		self.assertEqual(
-			keys, ["name", "status", "reference_doctype", "import_type", "import_file", "modified"]
+			keys, ["import_file", "reference_doctype", "status", "import_type", "owner", "modified"]
 		)
 		self.assertIn("google_sheets_url", result["rows"])
 

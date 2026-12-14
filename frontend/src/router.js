@@ -174,11 +174,14 @@ const routes = [
     component: () => import('@/pages/GenericList.vue'),
     props: { doctype: 'CRM Call Log' },
   }),
+  // the Data Imports list is the generic list page; a row opens the wizard page
   {
     alias: '/data-import',
     path: '/data-import/view/:viewType?',
     name: 'Data Imports',
-    component: () => import('@/pages/DataImports.vue'),
+    component: () => import('@/pages/GenericList.vue'),
+    props: { doctype: 'Data Import' },
+    meta: { viewKey: getListViewKey },
   },
   {
     path: '/calendar',

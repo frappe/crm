@@ -63,3 +63,4 @@ crm.patches.v1_0.restore_standard_view_filters
 crm.patches.v1_0.delete_standard_form_scripts
 crm.patches.v1_0.create_site_default_list_views
 crm.patches.v1_0.move_default_views_to_user_defaults
+crm.patches.v1_0.set_data_import_list_defaults
