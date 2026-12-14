@@ -106,7 +106,7 @@ describe('importOldEmailDrafts', () => {
 
   it('reads the signature only when a key can move', async () => {
     await runImport()
-    oldDraft('CRM Lead-CRM-LEAD-0001', '<p>Lead</p>')
+    oldDraft('Unknown-X-1', '<p>Hi</p>')
     await runImport()
     expect(loadSignature).not.toHaveBeenCalled()
   })
@@ -119,13 +119,20 @@ describe('importOldEmailDrafts', () => {
     expect(localStorage.length).toBe(2)
   })
 
-  it('leaves Lead and Deal drafts to their old writer', async () => {
+  it('moves Lead and Deal drafts, which the generic record page now writes', async () => {
     oldDraft('CRM Lead-CRM-LEAD-0001', '<p>Lead</p>')
-    oldDraft('CRM Deal-CRM-DEAL-0001', '<p>Deal</p>')
+    oldDraft('CRM Deal-CRM-DEAL-0001', '<p>Deal</p>', [quote])
     await runImport()
 
-    expect(setEmailDraft).not.toHaveBeenCalled()
-    expect(localStorage.length).toBe(4)
+    expect(setEmailDraft).toHaveBeenCalledWith('CRM Lead', 'CRM-LEAD-0001', {
+      content: '<p>Lead</p>',
+      attachments: [],
+    })
+    expect(setEmailDraft).toHaveBeenCalledWith('CRM Deal', 'CRM-DEAL-0001', {
+      content: '<p>Deal</p>',
+      attachments: [quote],
+    })
+    expect(localStorage.length).toBe(0)
   })
 
   it("leaves another user's drafts alone", async () => {
@@ -157,6 +164,20 @@ describe('importOldEmailDrafts', () => {
 
     expect(setEmailDraft).not.toHaveBeenCalled()
     expect(commentFiles('Contact-Ada')).toEqual([quote])
+  })
+
+  it('updates a comment writer that is already open', async () => {
+    const key = `commentAttachments-${USER}-CRM Lead-CRM-LEAD-0001`
+    const heard = vi.fn()
+    window.addEventListener('storage', heard)
+    oldDraft('CRM Lead-CRM-LEAD-0001', '', [quote])
+    await runImport()
+    window.removeEventListener('storage', heard)
+
+    const [event] = heard.mock.calls.at(-1)
+    expect(event.key).toBe(key)
+    expect(event.storageArea).toBe(localStorage)
+    expect(JSON.parse(event.newValue)).toEqual([quote])
   })
 
   it("adds the files to the comment writer's list, empty or not", async () => {

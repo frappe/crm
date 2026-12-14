@@ -1,19 +1,18 @@
 import { getEmailDraft, setEmailDraft } from '@framework/ui/components/Composer'
 
-// Lead and Deal pages still write with CommunicationArea, which reads these keys.
-const OLD_WRITER_DOCTYPES = ['CRM Lead', 'CRM Deal']
 const MEDIA = 'img, video, iframe, embed, object'
 
 /**
  * Moves the user's unsent emails that CRM's old record page writer kept
  * (`emailBoxContent-<email>-<doctype>-<name>`) into the record email writer,
- * then removes the old keys.
+ * then removes the old keys. Version 15 and 16 still write these keys, so a
+ * site that upgrades brings them along.
  *
  * A key stays when it names none of `doctypes`, or more than one of them, as
- * "Follow-up-X" can, or names a Lead or a Deal. It also stays while the writer
- * holds a draft for the record, so the next load imports it once that draft is
- * gone. `loadSignature` gives the user's signature: a body of only the
- * signature is no draft. It is read only when a key can move.
+ * "Follow-up-X" can. It also stays while the writer holds a draft for the
+ * record, so the next load imports it once that draft is gone. `loadSignature`
+ * gives the user's signature: a body of only the signature is no draft. It is
+ * read only when a key can move.
  */
 export async function importOldEmailDrafts(
   userEmail,
@@ -37,8 +36,7 @@ function oldDraftRecord(key, doctypes) {
     (doctype) =>
       key.startsWith(`${doctype}-`) && key.length > doctype.length + 1,
   )
-  if (matches.length !== 1 || OLD_WRITER_DOCTYPES.includes(matches[0]))
-    return null
+  if (matches.length !== 1) return null
   const [doctype] = matches
   return { key, doctype, name: key.slice(doctype.length + 1) }
 }
@@ -65,12 +63,20 @@ function hasOwnBody(content, signature) {
   return text ? text !== signature : Boolean(body.querySelector(MEDIA))
 }
 
-// The comment writer may hold files already; the old ones join them.
+// The comment writer may hold files already; the old ones join them. A comment
+// writer already open reads its list with useStorage, which hears a write in
+// this tab only through the event VueUse itself sends.
 function addCommentFiles(storage, key, files) {
   const kept = readFiles(storage, key)
   const names = new Set(kept.map((file) => file.name))
   const added = files.filter((file) => !names.has(file.name))
-  storage.setItem(key, JSON.stringify([...kept, ...added]))
+  const newValue = JSON.stringify([...kept, ...added])
+  storage.setItem(key, newValue)
+  if (storage instanceof Storage) {
+    window.dispatchEvent(
+      new StorageEvent('storage', { key, newValue, storageArea: storage }),
+    )
+  }
 }
 
 function readFiles(storage, key) {
