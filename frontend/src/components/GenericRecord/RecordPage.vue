@@ -379,18 +379,16 @@
     :loading="deleting"
     @confirm="deleteRecord"
   />
-  <DataFieldsModal
-    v-if="showDataFieldsModal"
-    v-model="showDataFieldsModal"
+  <CustomizeDialog
+    v-if="customizing"
+    :modelValue="true"
     :doctype="doctype"
-    @reload="onDetailsLayoutSaved"
-  />
-  <SidePanelModal
-    v-if="showSidePanelModal"
-    v-model="showSidePanelModal"
-    :doctype="doctype"
-    :openSection="editedSection"
-    @reload="sections.reload()"
+    :docname="name"
+    :doc="document.doc"
+    :initialPart="customizing.part"
+    :initialSection="customizing.section"
+    @update:modelValue="(isOpen) => isOpen || (customizing = null)"
+    @saved="onFieldsSaved"
   />
   <PageScriptsDialog
     v-if="showPageScripts"
@@ -421,12 +419,12 @@ import {
 } from '@/components/GenericRecord/customize/pageItems'
 import { useCustomizePage } from '@/components/GenericRecord/customize/useCustomizePage'
 import { getPageSchema } from '@/pageScripts/schema'
+import { OPEN_CUSTOMIZE_DIALOG } from '@/components/CustomizeDialog/keys'
 import CustomActions from '@/components/CustomActions.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { getViewCrumb } from '@/composables/genericViewMenu'
 import { getListViewOrigin } from '@/composables/listRecordRoute'
 import DataFields from '@/components/Activities/DataFields.vue'
-import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
 import {
   getBodyButtons,
   getOverviewTab,
@@ -439,7 +437,6 @@ import RecordBodyOutlet, {
 } from '@/components/GenericRecord/RecordBodyOutlet.vue'
 import { getRecordFileBody } from '@/data/script'
 import { useRecordBodyData } from '@/data/recordBodyData'
-import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
 import { paletteSaveToOpen } from '@/components/PageScripts/paletteSave'
@@ -1045,21 +1042,20 @@ const canDuplicate = computed(() =>
   Boolean(permissions.data?.permissions?.create),
 )
 const { users, isAdmin, isManager } = usersStore()
-const showDataFieldsModal = ref(false)
-const showSidePanelModal = ref(false)
+// the Customize dialog, on its part (Details or Side Panel) and a section to open on
+const customizing = ref(null)
+const CustomizeDialog = defineAsyncComponent(
+  () => import('@/components/CustomizeDialog/CustomizeDialog.vue'),
+)
 const showPageScripts = ref(false)
 // the code editor loads only when the dialog opens
 const PageScriptsDialog = defineAsyncComponent(
   () => import('@/components/PageScripts/PageScriptsDialog.vue'),
 )
-// the section the side panel's fields editor opens on, from Arrange page
-const editedSection = ref(null)
-watch(showSidePanelModal, (isShown) => isShown || (editedSection.value = null))
-
 function editSectionFields(name) {
-  editedSection.value = name
-  showSidePanelModal.value = true
+  customizing.value = { part: 'Side Panel', section: name }
 }
+provide(OPEN_CUSTOMIZE_DIALOG, (part) => (customizing.value = { part }))
 
 // Arrange page, Edit fields and Page scripts share the ⋯ menu's Customize section; each
 // keeps its own permission, and the section goes when none is allowed
@@ -1077,19 +1073,20 @@ const customizeMenu = computed(() => {
       icon: 'lucide-rotate-ccw',
       onClick: confirmResetOwnLayout,
     },
-    isManager() && {
+    isManager() &&
+      !isPhone.value && {
       label: __('Edit fields'),
       icon: 'lucide-layout-panel-left',
       submenu: [
         {
           label: __('Details'),
           icon: 'lucide-file-text',
-          onClick: () => (showDataFieldsModal.value = true),
+          onClick: () => (customizing.value = { part: 'Details' }),
         },
         {
           label: __('Side panel'),
           icon: 'lucide-panel-right',
-          onClick: () => (showSidePanelModal.value = true),
+          onClick: () => (customizing.value = { part: 'Side Panel' }),
         },
       ],
     },
@@ -1204,9 +1201,12 @@ function confirmResetOwnLayout() {
   })
 }
 
-// the Details tab reads its layout from this shared, cached resource
-function onDetailsLayoutSaved() {
+// the page draws the saved fields at once: the Details tab's shared layout, the side
+// panel's sections and the doctype's meta (labels, required) load again
+function onFieldsSaved() {
   getCachedResource(['DataFields', doctype])?.reload()
+  getCachedResource(['Meta', doctype])?.reload()
+  sections.reload()
   document.reload()
 }
 
