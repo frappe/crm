@@ -47,11 +47,6 @@
             class="rounded-full"
             @click="toggleMute"
           />
-          <!-- <Button class="rounded-full">
-          <template #icon>
-            <DialpadIcon class="cursor-pointer rounded-full" />
-          </template>
-        </Button> -->
           <Button
             class="cursor-pointer rounded-full"
             :tooltip="__('Add a Note')"
