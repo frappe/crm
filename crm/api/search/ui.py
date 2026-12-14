@@ -82,12 +82,11 @@ def get_searchable_doctypes() -> list[dict]:
 
 	Returns one row per doctype, at most one per doctype on the site: `doctype`; `title_field`, the
 	field that names a record; `in_record_search`, true when `crm.api.search.search_records`
-	finds its records
-	(the sidebar doctypes, and the others in Global Search Settings); `can_create`, true when the
-	user may create one; and `create_text_field`, the field a new record's typed name fills:
-	`__newname` when the doctype is named by prompt, else its title field when that is plain text the
-	user can type into, else null. A client loads it once and matches the query against `doctype`
-	itself, then calls `search` with `include_doctypes` false.
+	finds its records (the sidebar doctypes, and the others in Global Search Settings);
+	`can_create`, true when the user may create one; and `create_text_field`, the field a new
+	record's typed name fills: `__newname` when the doctype is named by prompt, else its title field
+	when that is plain text the user can type into, else null. A client loads it once and matches
+	the query against `doctype` itself, then calls `search` with `include_doctypes` false.
 	"""
 	readable = set(get_cached_doctypes_with_read(frappe.session.user))
 	doctypes = sorted(set(get_doctype_slugs().values()) & readable)

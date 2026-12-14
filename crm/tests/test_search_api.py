@@ -96,7 +96,7 @@ class TestCommandPalette(TestCase):
 		self.assertEqual([result["doctype"] for result in results], ["CRM Lead"])
 		self.assertEqual(get_list.call_count, 1)
 
-	@patch("crm.api.search.palette.frappe.get_list")
+	@patch("crm.api.search.records.frappe.get_list")
 	@patch("crm.api.search.palette.frappe.has_permission", return_value=True)
 	def test_recents_preserve_the_users_order(self, _has_permission, get_list):
 		get_list.return_value = [
