@@ -510,6 +510,7 @@ FILTER_FIELDTYPES = (
 	"Dynamic Link",
 	"Link",
 	"Long Text",
+	"Phone",
 	"Select",
 	"Small Text",
 	"Text Editor",
@@ -522,6 +523,7 @@ FILTER_FIELDTYPES = (
 GROUP_BY_FIELDTYPES = (
 	"Check",
 	"Data",
+	"Phone",
 	"Float",
 	"Int",
 	"Currency",
