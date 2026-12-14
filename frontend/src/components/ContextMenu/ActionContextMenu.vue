@@ -1,4 +1,4 @@
-<!-- A copy of @framework/ui's ActionContextMenu until CRM's frappe ships it: right-click inside the default slot opens the groups' items at the cursor, on a computer. A phone, an empty menu, a link, an editable field or text selected before the click keep the browser's own menu. The slot gets `close`, for an item that keeps the menu open. On a phone (CRM's own), a long-press on the card's header opens the items in a sheet; the body keeps the phone's text selection. -->
+<!-- A copy of @framework/ui's ActionContextMenu until CRM's frappe ships it: right-click inside the default slot opens the groups' items at the cursor, on a computer. Shift, an empty menu, an editable field, text selected before the click or a link (unless `ownsLinks`) keep the browser's own menu. Menus nest: the innermost one under the pointer takes the right-click, and no menu around it opens. The slot gets `close`, for an item that keeps the menu open. On a phone (CRM's own), a long-press on a timeline card's header opens the items in a sheet; the body keeps the phone's text selection. -->
 <template>
   <!-- the trigger grows like the row it wraps, so a card keeps the full width -->
   <div v-if="isPhone" ref="item" class="flex min-w-0 grow">
@@ -6,7 +6,8 @@
     <DropdownSheet v-model:open="sheetOpen" :options="options" :title="title" />
   </div>
   <ContextMenu v-else v-slot="{ close }" v-model:open="open" :options="options">
-    <div class="flex min-w-0 grow">
+    <!-- the trigger keeps a right-click from the menus around it -->
+    <div class="flex min-w-0 grow" @contextmenu="stopAtTrigger">
       <!-- stops the right-click before the menu's trigger when the browser's menu fits better -->
       <div
         ref="area"
@@ -26,13 +27,15 @@ import { isPhone } from '@/composables/phone'
 import { useLongPress } from '@/composables/useLongPress'
 import { ContextMenu } from 'frappe-ui'
 import { computed, ref } from 'vue'
-import { hasSelectionIn, menuOptions, wantsNativeMenu } from './rowMenu'
+import { hasSelectionIn, menuOptions, wantsNativeMenu } from './actionMenu'
 
 const props = defineProps({
-  /** [{ label?, items: [{ label, icon?, theme?, checked?, keepOpen?, onClick }] }] */
+  /** [{ label?, items: [{ label, icon?, theme?, shortcut?, checked?, keepOpen?, items?, onClick }] }] */
   groups: { type: Array, required: true },
   /** The phone sheet's title, such as "Email". */
   title: { type: String, default: '' },
+  /** A link inside the slot gets this menu, not the browser's: a row or card that is a link. */
+  ownsLinks: { type: Boolean, default: false },
 })
 
 const open = defineModel('open', { type: Boolean, default: false })
@@ -56,8 +59,15 @@ function rememberSelection(event) {
 }
 
 function keepNativeMenu(event) {
-  if (!options.value.length || wantsNativeMenu(event, hadSelection))
+  if (
+    !options.value.length ||
+    wantsNativeMenu(event, hadSelection, props.ownsLinks)
+  )
     event.stopPropagation()
   hadSelection = false
+}
+
+function stopAtTrigger(event) {
+  event.stopPropagation()
 }
 </script>

@@ -206,7 +206,7 @@
 import * as ListKit from '@framework/ui/experimental/List'
 import { useColumnResize } from '@framework/ui/experimental/List/useColumnResize'
 import { useRowSelection } from '@framework/ui/experimental/List/useRowSelection'
-import ActionContextMenu from '@/components/GenericRecord/timeline/ActionContextMenu.vue'
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { isPhone } from '@/composables/phone'
 import GenericRowContextMenu from '@/components/ListViews/GenericRowContextMenu.vue'
 import LongPressRows from '@/components/ListViews/LongPressRows.vue'

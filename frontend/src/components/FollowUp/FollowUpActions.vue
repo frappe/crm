@@ -3,7 +3,7 @@
     <Button
       variant="ghost"
       icon="lucide-check"
-      :tooltip="__('Mark as done')"
+      :tooltip="items.done.label"
       :loading="saving"
       @click="markDone"
     />
@@ -13,7 +13,7 @@
           <Button
             variant="ghost"
             icon="lucide-calendar-sync"
-            :tooltip="__('Reschedule')"
+            :tooltip="items.reschedule.label"
           />
         </div>
       </template>
@@ -47,6 +47,17 @@ const {
 function markDone() {
   complete(props.task)
 }
+
+// the buttons' actions, which the Next step's right-click menu lists too
+const items = {
+  done: { label: __('Mark as done'), icon: 'lucide-check', onClick: markDone },
+  reschedule: {
+    label: __('Reschedule'),
+    icon: 'lucide-calendar-sync',
+    onClick: () => (rescheduling.value = true),
+  },
+}
+defineExpose({ items: Object.values(items) })
 
 function reschedule(dueDate) {
   moveDate(props.task, dueDate)
