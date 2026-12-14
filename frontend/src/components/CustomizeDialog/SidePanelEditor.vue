@@ -1,4 +1,4 @@
-<!-- The Side panel part as the panel draws it: field sections of one column, each row a label and the record's value. A section is selected, renamed and moved as in Details: a ring around the whole section, its title line the drag handle, ⋯ on hover. Rows drag from anywhere on them, across sections; a right-click opens the target's menu. While a panel row is hovered, a 2px line shows where a click would land it. Other side panel sections (People, SLA, Contacts) are set in Arrange page. -->
+<!-- The Side panel part as the panel draws it: field sections of one column, each row a label and the record's value. A section is selected, renamed and moved as in Details: a ring around the whole section, its title line the drag handle, ⋯ on hover. Rows drag from anywhere on them, across sections; a right-click opens the target's menu. A hidden section (Visible: Never) draws its rows muted. While a panel row is hovered, a 2px line shows where a click would land it. Other side panel sections (People, SLA, Contacts) are set in Arrange page. -->
 <template>
   <Draggable
     :modelValue="editor.state.sections"
@@ -31,6 +31,7 @@
           look="panel"
           :section="section"
           :menu="menus.sectionMenu(section)"
+          :fields="editor.state.fields"
           :isSelected="editor.selectedSection.value === section"
           :isRenaming="editor.renaming.value === section.name"
           @rename="editor.rename.start(section)"
@@ -43,6 +44,7 @@
           group="customize-fields"
           :emptyInsertThreshold="24"
           class="customize-fields-list flex min-h-9 flex-col"
+          :class="section.hidden && 'opacity-60'"
           v-bind="drag.options"
           @start="drag.onStart"
           @unchoose="drag.onUnchoose"
