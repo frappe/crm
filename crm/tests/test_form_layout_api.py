@@ -44,6 +44,14 @@ DEAL_DETAILS = [
 
 
 class TestFormLayoutApi(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.site_layouts = {
+			type: frappe.db.get_value("CRM Fields Layout", {"dt": "CRM Deal", "type": type}, "layout")
+			for type in ("Side Panel", "Data Fields")
+		}
+
 	def setUp(self):
 		frappe.set_user("Administrator")
 		self.store_layout("Side Panel", DEAL_SIDE_PANEL)
@@ -52,6 +60,19 @@ class TestFormLayoutApi(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
+
+	def undo_committed_changes(self):
+		"""A new Custom Field alters the table, which commits: put the site's field and layouts back."""
+		if name := frappe.db.exists("Custom Field", {"dt": "CRM Deal", "fieldname": "custom_renewal_type"}):
+			frappe.delete_doc("Custom Field", name)
+		for type, layout in self.site_layouts.items():
+			filters = {"dt": "CRM Deal", "type": type}
+			if layout is None:
+				frappe.db.delete("CRM Fields Layout", filters)
+			else:
+				frappe.db.set_value("CRM Fields Layout", filters, "layout", layout)
+		frappe.db.commit()  # nosemgrep
+		frappe.clear_cache(doctype="CRM Deal")
 
 	def store_layout(self, type, layout):
 		FormLayoutStore("CRM Deal", "Side Panel" if type == "Side Panel" else "Details").write(
@@ -176,6 +197,7 @@ class TestFormLayoutApi(IntegrationTestCase):
 		self.assertEqual(frappe.get_meta("CRM Deal").get_field("website").reqd, 0)
 
 	def test_a_new_field_is_a_custom_field_placed_where_the_sections_name_it(self):
+		self.addCleanup(self.undo_committed_changes)
 		layout = get_form_layout("CRM Deal", "Details")
 		layout["sections"][0]["columns"][0]["fields"].append("new:1")
 		new_field = {
