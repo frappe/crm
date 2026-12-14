@@ -202,7 +202,6 @@ def add_default_communication_statuses():
 		doc.insert()
 
 
-# the create form layouts CRM ships; the Customize dialog resets Quick entry to these
 QUICK_ENTRY_LAYOUTS = {
 	"CRM Lead-Quick Entry": {
 		"doctype": "CRM Lead",
@@ -239,77 +238,57 @@ QUICK_ENTRY_LAYOUTS = {
 }
 
 
+SIDE_PANEL_LAYOUTS = {
+	"CRM Lead-Side Panel": {
+		"doctype": "CRM Lead",
+		"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_kl92", "fields": ["organization", "company_description", "website", "territory", "industry", "no_of_employees", "job_title", "source", "lead_owner", "linkedin", "twitter", "facebook"]}]}, {"label": "Person", "name": "person_section", "opened": true, "columns": [{"name": "column_XmW2", "fields": ["salutation", "first_name", "last_name", "email", "mobile_no"]}]}]',
+	},
+	"CRM Deal-Side Panel": {
+		"doctype": "CRM Deal",
+		"layout": '[{"label": "Contacts", "name": "contacts_section", "opened": true, "editable": false, "contacts": []}, {"label": "Organization Details", "name": "organization_section", "opened": true, "columns": [{"name": "column_na2Q", "fields": ["organization", "company_description", "industry", "no_of_employees", "website", "territory", "annual_revenue", "closed_date", "probability", "next_step", "deal_owner", "linkedin", "twitter", "facebook"]}]}]',
+	},
+	"Contact-Side Panel": {
+		"doctype": "Contact",
+		"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_eIWl", "fields": ["salutation", "first_name", "last_name", "email_id", "mobile_no", "gender", "company_name", "designation", "address"]}]}]',
+	},
+	"CRM Organization-Side Panel": {
+		"doctype": "CRM Organization",
+		"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_IJOV", "fields": ["organization_name", "company_description", "website", "territory", "industry", "no_of_employees", "address", "linkedin", "twitter", "facebook"]}]}]',
+	},
+}
+
+DATA_FIELDS_LAYOUTS = {
+	"CRM Lead-Data Fields": {
+		"doctype": "CRM Lead",
+		"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_ZgLG", "fields": ["organization", "company_description", "industry", "no_of_employees"]}, {"name": "column_TbYq", "fields": ["website", "linkedin", "twitter", "facebook", "job_title"]}, {"name": "column_OKSX", "fields": ["territory", "source", "lead_owner"]}]}, {"label": "Person", "name": "person_section", "opened": true, "columns": [{"name": "column_6c5g", "fields": ["salutation", "email"]}, {"name": "column_1n7Q", "fields": ["first_name", "mobile_no"]}, {"name": "column_cT6C", "fields": ["last_name"]}]}]',
+	},
+	"CRM Deal-Data Fields": {
+		"doctype": "CRM Deal",
+		"layout": '[{"name":"first_tab","sections":[{"label":"Details","name":"details_section","opened":true,"columns":[{"name":"column_z9XL","fields":["organization","company_description","industry","no_of_employees","annual_revenue"]},{"name":"column_gM4w","fields":["website","linkedin","twitter","facebook","closed_date","next_step"]},{"name":"column_gWmE","fields":["territory","probability","deal_owner"]}]},{"label":"Products","name":"section_jHhQ","opened":true,"columns":[{"name":"column_xiNF","fields":["products"]}],"editingLabel":false,"hideLabel":true},{"label":"New Section","name":"section_WNOQ","opened":true,"columns":[{"name":"column_ziBW","fields":["total"]},{"label":"","name":"column_wuwA","fields":["net_total"]}],"hideBorder":true,"hideLabel":true}]}]',
+	},
+}
+
+# the layouts CRM ships, by CRM Fields Layout type; the Customize dialog's Reset puts these back
+SHIPPED_LAYOUTS = {
+	"Quick Entry": QUICK_ENTRY_LAYOUTS,
+	"Side Panel": SIDE_PANEL_LAYOUTS,
+	"Data Fields": DATA_FIELDS_LAYOUTS,
+}
+
+
 def add_default_fields_layout(force=False):
-	quick_entry_layouts = QUICK_ENTRY_LAYOUTS
+	for layout_type, layouts in SHIPPED_LAYOUTS.items():
+		for name, layout in layouts.items():
+			if frappe.db.exists("CRM Fields Layout", name):
+				if not force:
+					continue
+				frappe.delete_doc("CRM Fields Layout", name)
 
-	sidebar_fields_layouts = {
-		"CRM Lead-Side Panel": {
-			"doctype": "CRM Lead",
-			"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_kl92", "fields": ["organization", "company_description", "website", "territory", "industry", "no_of_employees", "job_title", "source", "lead_owner", "linkedin", "twitter", "facebook"]}]}, {"label": "Person", "name": "person_section", "opened": true, "columns": [{"name": "column_XmW2", "fields": ["salutation", "first_name", "last_name", "email", "mobile_no"]}]}]',
-		},
-		"CRM Deal-Side Panel": {
-			"doctype": "CRM Deal",
-			"layout": '[{"label": "Contacts", "name": "contacts_section", "opened": true, "editable": false, "contacts": []}, {"label": "Organization Details", "name": "organization_section", "opened": true, "columns": [{"name": "column_na2Q", "fields": ["organization", "company_description", "industry", "no_of_employees", "website", "territory", "annual_revenue", "closed_date", "probability", "next_step", "deal_owner", "linkedin", "twitter", "facebook"]}]}]',
-		},
-		"Contact-Side Panel": {
-			"doctype": "Contact",
-			"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_eIWl", "fields": ["salutation", "first_name", "last_name", "email_id", "mobile_no", "gender", "company_name", "designation", "address"]}]}]',
-		},
-		"CRM Organization-Side Panel": {
-			"doctype": "CRM Organization",
-			"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_IJOV", "fields": ["organization_name", "company_description", "website", "territory", "industry", "no_of_employees", "address", "linkedin", "twitter", "facebook"]}]}]',
-		},
-	}
-
-	data_fields_layouts = {
-		"CRM Lead-Data Fields": {
-			"doctype": "CRM Lead",
-			"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_ZgLG", "fields": ["organization", "company_description", "industry", "no_of_employees"]}, {"name": "column_TbYq", "fields": ["website", "linkedin", "twitter", "facebook", "job_title"]}, {"name": "column_OKSX", "fields": ["territory", "source", "lead_owner"]}]}, {"label": "Person", "name": "person_section", "opened": true, "columns": [{"name": "column_6c5g", "fields": ["salutation", "email"]}, {"name": "column_1n7Q", "fields": ["first_name", "mobile_no"]}, {"name": "column_cT6C", "fields": ["last_name"]}]}]',
-		},
-		"CRM Deal-Data Fields": {
-			"doctype": "CRM Deal",
-			"layout": '[{"name":"first_tab","sections":[{"label":"Details","name":"details_section","opened":true,"columns":[{"name":"column_z9XL","fields":["organization","company_description","industry","no_of_employees","annual_revenue"]},{"name":"column_gM4w","fields":["website","linkedin","twitter","facebook","closed_date","next_step"]},{"name":"column_gWmE","fields":["territory","probability","deal_owner"]}]},{"label":"Products","name":"section_jHhQ","opened":true,"columns":[{"name":"column_xiNF","fields":["products"]}],"editingLabel":false,"hideLabel":true},{"label":"New Section","name":"section_WNOQ","opened":true,"columns":[{"name":"column_ziBW","fields":["total"]},{"label":"","name":"column_wuwA","fields":["net_total"]}],"hideBorder":true,"hideLabel":true}]}]',
-		},
-	}
-
-	for layout in quick_entry_layouts:
-		if frappe.db.exists("CRM Fields Layout", layout):
-			if force:
-				frappe.delete_doc("CRM Fields Layout", layout)
-			else:
-				continue
-
-		doc = frappe.new_doc("CRM Fields Layout")
-		doc.type = "Quick Entry"
-		doc.dt = quick_entry_layouts[layout]["doctype"]
-		doc.layout = quick_entry_layouts[layout]["layout"]
-		doc.insert()
-
-	for layout in sidebar_fields_layouts:
-		if frappe.db.exists("CRM Fields Layout", layout):
-			if force:
-				frappe.delete_doc("CRM Fields Layout", layout)
-			else:
-				continue
-
-		doc = frappe.new_doc("CRM Fields Layout")
-		doc.type = "Side Panel"
-		doc.dt = sidebar_fields_layouts[layout]["doctype"]
-		doc.layout = sidebar_fields_layouts[layout]["layout"]
-		doc.insert()
-
-	for layout in data_fields_layouts:
-		if frappe.db.exists("CRM Fields Layout", layout):
-			if force:
-				frappe.delete_doc("CRM Fields Layout", layout)
-			else:
-				continue
-
-		doc = frappe.new_doc("CRM Fields Layout")
-		doc.type = "Data Fields"
-		doc.dt = data_fields_layouts[layout]["doctype"]
-		doc.layout = data_fields_layouts[layout]["layout"]
-		doc.insert()
+			doc = frappe.new_doc("CRM Fields Layout")
+			doc.type = layout_type
+			doc.dt = layout["doctype"]
+			doc.layout = layout["layout"]
+			doc.insert()
 
 
 def add_property_setter():

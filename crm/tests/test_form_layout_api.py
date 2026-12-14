@@ -9,6 +9,7 @@ from crm.api.customize import ui as customize_ui
 from crm.api.customize.ui import get_link_targets
 from crm.api.record.fields_layout import get_fields_layout
 from crm.form_layout.store import FormLayoutStore
+from crm.install import SHIPPED_LAYOUTS
 from crm.tests.test_record_api import AgentApiRules
 
 DEAL_SIDE_PANEL = [
@@ -316,19 +317,49 @@ class TestFormLayoutApi(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			save_form_layout("CRM Deal", "Details", fields={"website": {"fieldtype": "Int"}})
 
-	def test_reset_removes_the_saved_layout(self):
-		self.assertFalse(get_form_layout("CRM Deal", "Side Panel")["is_default"])
-		self.assertTrue(get_form_layout("CRM Deal", "Side Panel", default=True)["is_default"])
+	def test_reset_puts_back_the_layout_crm_ships(self):
+		for doctype in ("CRM Deal", "CRM Lead"):
+			for part, type in (("Details", "Data Fields"), ("Side Panel", "Side Panel")):
+				with self.subTest(doctype=doctype, part=part):
+					FormLayoutStore(doctype, part).write(json.dumps(DEAL_SIDE_PANEL))
+					shipped = json.loads(SHIPPED_LAYOUTS[type][f"{doctype}-{type}"]["layout"])
 
-		layout = reset_form_layout("CRM Deal", "Side Panel")
+					layout = reset_form_layout(doctype, part)
 
-		self.assertTrue(layout["is_default"])
-		self.assertFalse(frappe.db.exists("CRM Fields Layout", {"dt": "CRM Deal", "type": "Side Panel"}))
+					stored = frappe.db.get_value("CRM Fields Layout", {"dt": doctype, "type": type}, "layout")
+					self.assertEqual(json.loads(stored), shipped)
+					self.assertEqual(get_section_names(layout), get_section_names_of(shipped))
+					# Reset in the editor shows what Save then stores; a layout with no tabs gets a new tab name each time
+					default = get_form_layout(doctype, part, default=True)
+					self.assertEqual(without_tab(default), without_tab(layout))
 
-	def test_the_side_panel_default_has_no_field_sections(self):
-		# the desktop record page hides the default field sections until a layout is saved
-		self.assertEqual(get_form_layout("CRM Deal", "Side Panel", default=True)["sections"], [])
-		self.assertTrue(get_form_layout("CRM Deal", "Details", default=True)["sections"])
+	def test_deal_side_panel_reset_keeps_contacts(self):
+		reset_form_layout("CRM Deal", "Side Panel")
+
+		self.assertEqual(self.stored("Side Panel")[0]["name"], "contacts_section")
+		self.assertEqual(
+			get_section_names(get_form_layout("CRM Deal", "Side Panel")), ["organization_section"]
+		)
+
+	def test_reset_without_a_shipped_layout_removes_the_saved_one(self):
+		for part, type in (("Details", "Data Fields"), ("Side Panel", "Side Panel")):
+			with self.subTest(part=part):
+				FormLayoutStore("CRM Task", part).write(json.dumps(DEAL_SIDE_PANEL))
+				default = get_form_layout("CRM Task", part, default=True)
+
+				layout = reset_form_layout("CRM Task", part)
+
+				self.assertFalse(frappe.db.exists("CRM Fields Layout", {"dt": "CRM Task", "type": type}))
+				self.assertTrue(layout["is_default"])
+				# Details draws from the doctype's fields, under new section names each time
+				self.assertEqual(get_fieldnames(layout), get_fieldnames(default))
+
+	def test_with_nothing_saved_the_editor_shows_what_the_page_draws(self):
+		frappe.db.delete("CRM Fields Layout", {"dt": "CRM Task"})
+		# the desktop record page hides the default side panel field sections until a layout is saved
+		self.assertEqual(get_form_layout("CRM Task", "Side Panel", default=True)["sections"], [])
+		details = get_form_layout("CRM Task", "Details", default=True)
+		self.assertIn("title", get_fieldnames(details))
 
 	def test_a_sales_manager_saves_the_layout_but_not_field_changes(self):
 		user = make_user("form-layout-manager@example.com", "Sales Manager")
@@ -377,3 +408,23 @@ def make_user(email, role):
 	user = frappe.get_doc("User", email)
 	user.add_roles(role)
 	return email
+
+
+def get_section_names(layout: dict) -> list[str]:
+	return [section["name"] for section in layout["sections"]]
+
+
+def without_tab(layout: dict) -> list[dict]:
+	return [{**section, "tab": None} for section in layout["sections"]]
+
+
+def get_fieldnames(layout: dict) -> list[str]:
+	return [
+		name for section in layout["sections"] for column in section["columns"] for name in column["fields"]
+	]
+
+
+def get_section_names_of(stored: list[dict]) -> list[str]:
+	"""Field section names of a stored layout, tabs or not."""
+	sections = [s for tab in stored for s in tab["sections"]] if "sections" in stored[0] else stored
+	return [section["name"] for section in sections if "columns" in section]

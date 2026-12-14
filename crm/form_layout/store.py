@@ -16,7 +16,7 @@ from frappe.utils import random_string
 from crm.api.record.fields_layout import get_default_layout
 from crm.fcrm.doctype.crm_fields_layout.quick_entry_layout import get_quick_entry_layout
 from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel
-from crm.install import QUICK_ENTRY_LAYOUTS
+from crm.install import SHIPPED_LAYOUTS
 
 STORED_TYPES = {
 	"Details": "Data Fields",
@@ -57,11 +57,8 @@ class FormLayoutStore:
 
 	@property
 	def shipped(self) -> list | None:
-		"""The create form CRM ships for this doctype (install.py), which Reset puts back: without a saved
-		Quick Entry layout get_fields_layout would draw Desk's quick entry fields instead."""
-		layout = (
-			QUICK_ENTRY_LAYOUTS.get(f"{self.doctype}-Quick Entry") if self.part == "Quick Entry" else None
-		)
+		"""The layout CRM ships for this part (install.py), which Reset puts back, or None when it ships none."""
+		layout = SHIPPED_LAYOUTS.get(self.type, {}).get(f"{self.doctype}-{self.type}")
 		return json.loads(layout["layout"]) if layout else None
 
 	@property
@@ -70,10 +67,16 @@ class FormLayoutStore:
 		is saved (see get_side_panel_layout)."""
 		return [] if self.part == "Side Panel" else self.default
 
+	@property
+	def reset_layout(self) -> list:
+		"""What Reset puts back: the layout CRM ships, else what the page draws with no saved layout."""
+		return self.shipped or self.shown_default
+
 	def get_layout(self, default: bool = False) -> dict:
-		"""`{tabs, sections, is_default}`: the saved layout, else the default one."""
+		"""`{tabs, sections, is_default}`: the saved layout, else what the page draws with none saved;
+		with `default`, what Reset puts back."""
 		saved = None if default else self.saved
-		stored = saved or self.shown_default
+		stored = self.reset_layout if default else saved or self.shown_default
 		tabs = self.get_tabs(stored)
 		sections = [to_section(section, tab["name"]) for tab in tabs for section in tab.pop("sections")]
 		return {
@@ -83,7 +86,7 @@ class FormLayoutStore:
 		}
 
 	def save(self, sections: list[dict], tabs: list[dict] | None = None):
-		stored = self.saved or self.default
+		stored = self.saved or self.shipped or self.default
 		kept = {section.get("name"): section for tab in self.get_tabs(stored) for section in tab["sections"]}
 		merged = [from_section(section, kept.get(section.get("name")), self.part) for section in sections]
 		if self.part == "Side Panel":
