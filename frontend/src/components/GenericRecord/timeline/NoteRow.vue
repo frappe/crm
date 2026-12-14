@@ -70,8 +70,8 @@
 
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
-import ActionContextMenu from '@/components/GenericRecord/timeline/ActionContextMenu.vue'
-import { menuOptions } from '@/components/GenericRecord/timeline/rowMenu'
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
 import { usersStore } from '@/stores/users'
 import { sanitizeHTML, timeAgo } from '@/utils'

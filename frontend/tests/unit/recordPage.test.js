@@ -311,6 +311,15 @@ describe('addActivityMenu', () => {
       'Upload file',
       'Schedule event',
     ])
+    expect(action.items.map((item) => item.fullLabel)).toEqual([
+      'New email',
+      'New comment',
+      undefined,
+      'New task',
+      'New note',
+      'Upload',
+      undefined,
+    ])
     expect(action.items.map((item) => item.key)).toEqual([
       'email',
       'comment',

@@ -83,9 +83,13 @@ const props = defineProps({
   menuActions: { type: Array, default: () => [] },
 })
 
-// the page opens ⋯ from the `.` key; false when there is none
+// the page opens ⋯ from the `.` key; false when there is none; the header's
+// right-click lists ⋯'s options
 const menuOpen = defineModel('menuOpen', { type: Boolean, default: false })
-defineExpose({ hasMenu: computed(() => groupedActions.value.length > 0) })
+defineExpose({
+  hasMenu: computed(() => groupedActions.value.length > 0),
+  menuOptions: computed(() => groupedActions.value),
+})
 
 // a script action's own key (Shift + a letter) runs it, in ⋯ or a menu too
 const findKeyedAction = (event) =>

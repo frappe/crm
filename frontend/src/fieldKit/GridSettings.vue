@@ -9,7 +9,7 @@
     v-else
     variant="ghost"
     icon="lucide-settings"
-    :tooltip="__('Edit Grid Fields')"
+    :tooltip="editColumnsItem.label"
     @click="editColumns = true"
   />
   <GridFieldsEditorModal
@@ -22,13 +22,14 @@
 
 <script setup>
 import GridFieldsEditorModal from '@/components/Controls/GridFieldsEditorModal.vue'
+import { GRID_MENUS } from '@/components/ContextMenu/recordMenu'
 import { openCustomizeDialog } from '@/components/CustomizeDialog/customizeDialog'
 import { rowPartKey } from '@/components/CustomizeDialog/parts'
 import { isMobileView } from '@/composables/settings'
 import { usersStore } from '@/stores/users'
 import { DocKey } from '@framework/ui/fields'
 import { Button, Dropdown } from 'frappe-ui'
-import { computed, inject, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, ref } from 'vue'
 
 const props = defineProps({
   /** The Table field, as the kit's grid hands it. */
@@ -57,16 +58,26 @@ function editRowLayout() {
   })
 }
 
+const editColumnsItem = {
+  label: __('Edit Grid Fields'),
+  icon: 'lucide-columns-3',
+  onClick: () => (editColumns.value = true),
+}
 const options = [
-  {
-    label: __('Edit Grid Fields'),
-    icon: 'lucide-columns-3',
-    onClick: () => (editColumns.value = true),
-  },
+  editColumnsItem,
   {
     label: __('Edit Row Layout'),
     icon: 'lucide-square-pen',
     onClick: editRowLayout,
   },
 ]
+
+// its items are its header row's right-click menu too, in Details
+const gridMenus = inject(GRID_MENUS, null)
+if (gridMenus) {
+  gridMenus.set(props.field.fieldname, () => [
+    { items: canEditRowLayout.value ? options : [editColumnsItem] },
+  ])
+  onBeforeUnmount(() => gridMenus.delete(props.field.fieldname))
+}
 </script>

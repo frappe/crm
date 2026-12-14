@@ -18,6 +18,7 @@
       <template #item="{ element: section }">
         <div
           data-section
+          :data-section-name="section.name"
           class="group/section relative -mx-4 -my-3 flex cursor-pointer flex-col gap-3 rounded-5 px-4 py-3"
           :class="editor.selectedSection.value === section && SELECTED_RING"
           @click.stop="editor.select.section(section)"

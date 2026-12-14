@@ -1,5 +1,5 @@
 <template>
-  <LayoutHeader v-if="!isPhone">
+  <LayoutHeader v-if="!isPhone" :menuGroups="headerMenuGroups">
     <template #left-header>
       <div v-if="isCustomizing" class="flex min-w-0 items-center gap-3">
         <ViewBreadcrumbs
@@ -235,7 +235,12 @@
               {{ __('Not on this record') }}
             </p>
           </template>
-          <RecordTabBar v-else :tabs="tabs" :activeTab="activeTab">
+          <RecordTabBar
+            v-else
+            :tabs="tabs"
+            :activeTab="activeTab"
+            :getMenuGroups="getTabMenuGroups"
+          >
             <RecordTabAction
               v-if="openTab"
               :tab="openTab"
@@ -274,38 +279,55 @@
                 v-if="tab.component"
                 v-bind="getScriptProps(tab, 'tab')"
               />
-              <AttachmentsTab
+              <!-- empty space in the tab runs its action, Upload -->
+              <ActionContextMenu
                 v-else-if="tab.value === 'attachments'"
-                :key="attachmentsVersion"
-                :doctype="doctype"
-                :docname="name"
-                :action="tab.action"
-                @runAction="runTabAction"
-              />
+                :groups="getTabBodyMenuGroups(tab)"
+              >
+                <AttachmentsTab
+                  :key="attachmentsVersion"
+                  :doctype="doctype"
+                  :docname="name"
+                  :action="tab.action"
+                  @runAction="runTabAction"
+                />
+              </ActionContextMenu>
               <ConnectionsTab v-else :groups="connections" />
             </div>
-            <template v-else-if="tab.value === 'details'">
-              <DataFields flat :doctype="doctype" :docname="name" />
-            </template>
-            <RecordTimeline
-              v-else
-              :doctype="doctype"
-              :name="name"
-              :timelineRows="document.timelineRows"
-              :activities="getTabActivities(tab)"
-              :pinnedLast="tab.pinnedLast"
-              :allActivities="sortedActivities"
-              :loading="timeline.loading"
-              :paginate="tab.value === 'activity' ? paginate : null"
-              :tab="tab.value"
-              :label="tab.label"
-              :icon="tab.iconLeft"
-              :action="tab.action"
-              :bottomInset="
-                COMPOSER_TABS.includes(tab.value) ? composerInset : 0
-              "
-              @runAction="runTabAction"
-            />
+            <!-- space under the form: the Details tab's menu; its fields and
+                 sections have their own (CrmFormLayout) -->
+            <ActionContextMenu
+              v-else-if="tab.value === 'details'"
+              :groups="getTabMenuGroups(tab)"
+            >
+              <DataFields
+                flat
+                class="min-w-0 grow"
+                :doctype="doctype"
+                :docname="name"
+              />
+            </ActionContextMenu>
+            <!-- empty space between and below the rows: the tab's own actions -->
+            <ActionContextMenu v-else :groups="getTabBodyMenuGroups(tab)">
+              <RecordTimeline
+                :doctype="doctype"
+                :name="name"
+                :timelineRows="document.timelineRows"
+                :activities="getTabActivities(tab)"
+                :pinnedLast="tab.pinnedLast"
+                :allActivities="sortedActivities"
+                :loading="timeline.loading"
+                :paginate="tab.value === 'activity' ? paginate : null"
+                :tab="tab.value"
+                :label="tab.label"
+                :icon="tab.iconLeft"
+                :action="tab.action"
+                :bottomInset="
+                  COMPOSER_TABS.includes(tab.value) ? composerInset : 0
+                "
+                @runAction="runTabAction"
+              />
+            </ActionContextMenu>
           </TabPanel>
         </Tabs>
         <RecordComposer
@@ -415,6 +437,15 @@ import {
 } from '@/components/CustomizeDialog/customizeDialog'
 import { OPEN_CUSTOMIZE_DIALOG } from '@/components/CustomizeDialog/keys'
 import CustomActions from '@/components/CustomActions.vue'
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import {
+  RECORD_MENU,
+  fromMenuOptions,
+  getTabActionItems,
+  groupsOf,
+  getTabGroups,
+} from '@/components/ContextMenu/recordMenu'
+import { getLinkedListItems } from '@/components/GenericRecord/linkedListActions'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { getViewCrumb } from '@/composables/genericViewMenu'
 import { getListViewOrigin } from '@/composables/listRecordRoute'
@@ -502,6 +533,7 @@ import { applyFieldsBlock } from '@/utils/fieldsBlock'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
   addScriptQuickActions,
+  canAddExisting,
   getLinkedListDoctypes,
   getPanelLinkedListTabs,
   isFieldSection,
@@ -1041,13 +1073,15 @@ const showPageScripts = ref(false)
 const PageScriptsDialog = defineAsyncComponent(
   () => import('@/components/PageScripts/PageScriptsDialog.vue'),
 )
-// the Customize dialog on this record, on a part (CustomizeDialog/parts.js)
-function openCustomizeDialog(part) {
+// the Customize dialog on this record, on a part (CustomizeDialog/parts.js),
+// with a field or section of it selected: `{ fieldname }` or `{ section }`
+function openCustomizeDialog(part, selection = null) {
   openCustomize({
     doctype: props.doctype,
     docname: props.name,
     doc: document.doc,
     initialPart: part,
+    initialSelection: selection,
   })
 }
 provide(OPEN_CUSTOMIZE_DIALOG, openCustomizeDialog)
@@ -1057,39 +1091,61 @@ useLayoutSaved().on(
     saved === props.doctype && part.type !== 'Grid Row' && onFieldsSaved(),
 )
 
+// every user arranges the page for themselves, on a computer; a System
+// Manager for the whole site too
+function getArrangeItem() {
+  if (isPhone.value) return null
+  return {
+    label: __('Arrange page'),
+    icon: 'lucide-panels-top-left',
+    onClick: customize.requestOpen,
+  }
+}
+// a manager edits the fields on a computer, in the Customize dialog
+const canEditFields = () => isManager() && !isPhone.value
+
+// the right-click menus' share of the page: Arrange page, and an Edit item that
+// opens the Customize dialog on what was right-clicked; none while arranging
+const recordMenu = {
+  arrangeItem: getArrangeItem,
+  editItem: (label, part, selection) =>
+    canEditFields()
+      ? {
+          label,
+          icon: 'lucide-square-pen',
+          onClick: () => openCustomizeDialog(part, selection),
+        }
+      : null,
+  isOn: () => !isCustomizing.value,
+}
+provide(RECORD_MENU, recordMenu)
+
 // Arrange page, Edit fields and Page scripts share the ⋯ menu's Customize section; each
 // keeps its own permission, and the section goes when none is allowed
 const customizeMenu = computed(() => {
   const options = [
-    // every user arranges the page for themselves, on a computer; a System
-    // Manager for the whole site too
-    !isPhone.value && {
-      label: __('Arrange page'),
-      icon: 'lucide-panels-top-left',
-      onClick: customize.requestOpen,
-    },
+    getArrangeItem(),
     customize.hasOwnLayout.value && {
       label: __('Reset to team layout'),
       icon: 'lucide-rotate-ccw',
       onClick: confirmResetOwnLayout,
     },
-    isManager() &&
-      !isPhone.value && {
-        label: __('Edit fields'),
-        icon: 'lucide-layout-panel-left',
-        submenu: [
-          {
-            label: __('Details'),
-            icon: 'lucide-file-text',
-            onClick: () => openCustomizeDialog('Details'),
-          },
-          {
-            label: __('Side panel'),
-            icon: 'lucide-panel-right',
-            onClick: () => openCustomizeDialog('Side Panel'),
-          },
-        ],
-      },
+    canEditFields() && {
+      label: __('Edit fields'),
+      icon: 'lucide-layout-panel-left',
+      submenu: [
+        {
+          label: __('Details'),
+          icon: 'lucide-file-text',
+          onClick: () => openCustomizeDialog('Details'),
+        },
+        {
+          label: __('Side panel'),
+          icon: 'lucide-panel-right',
+          onClick: () => openCustomizeDialog('Side Panel'),
+        },
+      ],
+    },
     isAdmin() &&
       !isPhone.value && {
         label: __('Page scripts'),
@@ -1173,6 +1229,40 @@ const customize = useCustomizePage({
   },
 })
 const isCustomizing = computed(() => customize.state.isOpen)
+
+// a right-click on the header (breadcrumb, title, empty space) opens ⋯'s items
+const headerMenuGroups = computed(() =>
+  isCustomizing.value
+    ? []
+    : fromMenuOptions(headerActions.value?.menuOptions || []),
+)
+
+// a tab header's menu: its action (Details: Edit details), then Arrange page;
+// the tab bar's empty space, Arrange page
+function getTabMenuGroups(tab) {
+  if (isCustomizing.value) return []
+  if (!tab) return groupsOf([getArrangeItem()])
+  const linkedListItems = tab.linkedList
+    ? getLinkedListItems({
+        ...tab.linkedList,
+        value: name,
+        addExisting: canAddExisting(tab.linkedList),
+        linkedList: getLinkedList(tab.linkedList, name),
+        onLinked: refreshRelated,
+      })
+    : []
+  return getTabGroups(tab, {
+    runAction: runTabAction,
+    linkedListItems,
+    menu: recordMenu,
+  })
+}
+
+// empty space in a timeline tab or Attachments: the tab's own actions
+function getTabBodyMenuGroups(tab) {
+  const items = getTabActionItems(tab, runTabAction)
+  return items.length ? [{ items }] : []
+}
 // the tab Arrange page shows under its tab bar; it opens on the user's own
 const previewTab = ref(null)
 watch(isCustomizing, (isOpen) => isOpen && (previewTab.value = activeTab.value))

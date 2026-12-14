@@ -2,47 +2,69 @@
   <!-- relative: a field's sr-only description is placed against this box, inside the
        panel's scroll, and not against the page, which it would then stretch -->
   <div class="sections relative flex flex-col">
-    <template v-for="section in _sections" :key="section.name">
-      <SidePanelSection
-        v-if="section.visible"
-        class="section"
-        :label="section.label ? __(section.label) : ''"
-        :open="openSections[section.name] ?? section.opened ?? true"
-        @update:open="(open) => (openSections[section.name] = open)"
-      >
-        <template v-if="!preview" #actions>
-          <slot name="actions" v-bind="{ section }">
-            <Button
-              v-if="section.showEditButton"
-              :tooltip="__('Edit Fields Layout')"
-              variant="ghost"
-              :icon="EditIcon"
-              @click="openCustomizeDialog('Side Panel')"
-            />
-          </slot>
-        </template>
-        <slot v-bind="{ section }">
-          <template
-            v-for="field in section.columns?.[0].fields || []"
-            :key="field.fieldname"
-          >
-            <PanelFieldRow
-              v-if="field.visible"
-              :field="field"
-              :node="field.node"
-              :record="record"
-              :summaryOpensDetails="details.opens"
-              @expand="details.open"
-              @button="handleButtonClick"
-            />
+    <!-- a right-click on a field or a section's title opens its menu -->
+    <FieldsContextMenu
+      :doctype="doctype"
+      part="Side Panel"
+      fieldAttribute="panel-field"
+      :isOnValue="(target) => Boolean(target.closest('.field-box'))"
+      :getSection="
+        (target) => target.closest('[data-section]')?.dataset.section
+      "
+      :getSectionGroups="getSectionMenu"
+      :emptyGroups="emptyMenu"
+    >
+      <template v-for="section in _sections" :key="section.name">
+        <SidePanelSection
+          v-if="section.visible"
+          class="section"
+          :data-section="section.name"
+          :label="section.label ? __(section.label) : ''"
+          :open="openSections[section.name] ?? section.opened ?? true"
+          @update:open="(open) => (openSections[section.name] = open)"
+        >
+          <template v-if="!preview" #actions>
+            <slot name="actions" v-bind="{ section }">
+              <Button
+                v-if="section.showEditButton"
+                :tooltip="__('Edit Fields Layout')"
+                variant="ghost"
+                :icon="EditIcon"
+                @click="openCustomizeDialog('Side Panel')"
+              />
+            </slot>
           </template>
-        </slot>
-      </SidePanelSection>
-    </template>
+          <slot v-bind="{ section }">
+            <template
+              v-for="field in section.columns?.[0].fields || []"
+              :key="field.fieldname"
+            >
+              <PanelFieldRow
+                v-if="field.visible"
+                :data-panel-field="field.fieldname"
+                :field="field"
+                :node="field.node"
+                :record="record"
+                :summaryOpensDetails="details.opens"
+                @expand="details.open"
+                @button="handleButtonClick"
+              />
+            </template>
+          </slot>
+        </SidePanelSection>
+      </template>
+    </FieldsContextMenu>
   </div>
 </template>
 
 <script setup>
+import FieldsContextMenu from '@/components/ContextMenu/FieldsContextMenu.vue'
+import {
+  editSectionItem,
+  getSectionGroups,
+  groupsOf,
+  useRecordMenu,
+} from '@/components/ContextMenu/recordMenu'
 import PanelFieldRow from '@/components/SidePanel/PanelFieldRow.vue'
 import { OPEN_CUSTOMIZE_DIALOG } from '@/components/CustomizeDialog/keys'
 import EditIcon from '@/components/Icons/EditIcon.vue'
@@ -215,6 +237,26 @@ function parsedSection(section, fields, editButtonAdded) {
   }
 
   return section
+}
+
+const menu = useRecordMenu()
+const emptyMenu = computed(() =>
+  props.preview ? [] : groupsOf([menu.arrangeItem()]),
+)
+
+// a section's title: fold it, edit its fields (a field section), Arrange page
+function getSectionMenu(name) {
+  const section = _sections.value.find((s) => s.name === name)
+  if (!section || props.preview) return []
+  const isOpen = openSections[name] ?? section.opened ?? true
+  return getSectionGroups({
+    isOpen,
+    toggle: section.label ? () => (openSections[name] = !isOpen) : null,
+    editItem: section.component
+      ? null
+      : editSectionItem(menu, 'Side Panel', name),
+    arrangeItem: menu.arrangeItem(),
+  })
 }
 
 async function handleButtonClick(field) {

@@ -15,6 +15,7 @@
     <template #item="{ element: section }">
       <div
         data-section
+        :data-section-name="section.name"
         class="group/section -mx-3 -my-1 flex cursor-pointer flex-col rounded-5 px-3 py-1"
         :class="
           editor.selectedSection.value === section &&

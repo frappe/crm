@@ -158,6 +158,7 @@ import {
   ref,
   shallowRef,
   useTemplateRef,
+  watch,
 } from 'vue'
 import ColumnProperties from './ColumnProperties.vue'
 import { useLayoutSaved } from './customizeDialog'
@@ -166,6 +167,7 @@ import { useEditorMenus } from './editorMenus'
 import FieldProperties from './FieldProperties.vue'
 import FieldsToAdd from './FieldsToAdd.vue'
 import FormEditor from './FormEditor.vue'
+import { getInitialSelection } from './initialSelection'
 import { CREATE_ACTIONS, CUSTOMIZE_RECORD } from './keys'
 import { getLayoutParts } from './layoutStore'
 import PartIntro from './PartIntro.vue'
@@ -183,6 +185,8 @@ const props = defineProps({
   initialPart: { type: String, default: '' },
   /** For a row part: its Table field, `{ fieldname, label, doctype }`, until the parts load. */
   table: { type: Object, default: null },
+  /** What the dialog opens on in its first part, selected and scrolled into view: `{ fieldname }` or `{ section }` (a section's name). */
+  initialSelection: { type: Object, default: null },
 })
 const open = defineModel({ type: Boolean, default: false })
 
@@ -306,6 +310,30 @@ async function startNewField() {
   editor.value.select.none()
   await nextTick()
   fieldsToAdd.value?.showTypes()
+}
+
+// the field or section it opened on is selected once the first part loads
+let isSelectionPending = Boolean(props.initialSelection)
+watch(
+  () => editor.value.loaded.value,
+  (loaded) => {
+    if (!loaded || !isSelectionPending) return
+    isSelectionPending = false
+    selectInitial(props.initialSelection)
+  },
+  { immediate: true },
+)
+
+async function selectInitial(selection) {
+  const { state, select } = editor.value
+  const target = getInitialSelection(state, selection)
+  if (!target) return
+  if (target.fieldname) select.field(target.fieldname)
+  else select.section(target.section)
+  await nextTick()
+  root.value
+    ?.querySelector(target.selector)
+    ?.scrollIntoView({ block: 'center', behavior: 'instant' })
 }
 
 // keys reach the dialog wherever focus is in it, even after the focused row went away;
