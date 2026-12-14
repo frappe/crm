@@ -11,6 +11,7 @@ from crm.tests.test_record_api import AgentApiRules, DeprecatedPathRules
 from crm.tests.test_user_role_profile import make_user
 
 SALES_USER = "settings-api-sales@example.com"
+NO_CRM_ROLE_USER = "settings-api-no-role@example.com"
 RULE = "Settings API Rule"
 
 
@@ -166,7 +167,12 @@ class TestManagerChecks(IntegrationTestCase):
 		frappe.set_user(SALES_USER)
 		self.addCleanup(frappe.set_user, "Administrator")
 
-	def test_form_builder_lookups_need_a_manager(self):
+	def test_form_builder_lookups_need_a_manager_or_a_booking_page_editor(self):
+		# a Sales User edits their own booking page's form
+		self.assertTrue(settings_ui.get_form_fields("CRM Lead"))
+		if not frappe.db.exists("User", NO_CRM_ROLE_USER):
+			make_user(NO_CRM_ROLE_USER)
+		frappe.set_user(NO_CRM_ROLE_USER)
 		with self.assertRaises(frappe.PermissionError):
 			settings_ui.get_form_fields("CRM Lead")
 		with self.assertRaises(frappe.PermissionError):
