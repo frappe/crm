@@ -13,7 +13,8 @@ import {
   saveLayout,
 } from './layoutStore'
 
-// the field-wide properties the dialog edits, as the API names them
+// the field-wide properties the dialog edits, as the API names them; the
+// More group's come only where the site's Frappe has them (get_form_layout)
 export const FIELD_PROPERTIES = [
   'label',
   'reqd',
@@ -23,6 +24,29 @@ export const FIELD_PROPERTIES = [
   'depends_on',
   'mandatory_depends_on',
   'read_only_depends_on',
+]
+export const MORE_PROPERTIES = [
+  'placeholder',
+  'fetch_from',
+  'unique',
+  'set_only_once',
+  'no_copy',
+  'sort_options',
+  'precision',
+  'non_negative',
+  'min_value',
+  'max_value',
+  'length',
+  'hide_days',
+  'hide_seconds',
+  'make_attachment_public',
+]
+// what Save sends of an existing field: its properties, and its type and options from More
+const CHANGEABLE = [
+  ...FIELD_PROPERTIES,
+  ...MORE_PROPERTIES,
+  'fieldtype',
+  'options',
 ]
 
 /**
@@ -67,8 +91,8 @@ export function useLayoutEditor(part) {
     const changes = {}
     for (const field of loaded.value?.fields || []) {
       const edited = state.fields[field.fieldname]
-      const changed = FIELD_PROPERTIES.filter(
-        (key) => (edited[key] ?? '') !== (field[key] ?? ''),
+      const changed = CHANGEABLE.filter(
+        (key) => key in field && (edited[key] ?? '') !== (field[key] ?? ''),
       )
       if (changed.length)
         changes[field.fieldname] = Object.fromEntries(
@@ -252,13 +276,17 @@ export function useLayoutEditor(part) {
     const labels = new Set(Object.values(state.fields).map((f) => f.label))
     let label = __('New field')
     for (let n = 2; labels.has(label); n++) label = __('New field {0}', [n])
+    // the More group's rows are the ones this site's fields have
+    const more = MORE_PROPERTIES.filter(
+      (k) => k in (loaded.value?.fields[0] ?? {}),
+    )
     state.fields[key] = {
       fieldname: key,
       ...typeOf(name),
       hidden: 0,
       is_custom_field: true,
       is_new: true,
-      ...Object.fromEntries(FIELD_PROPERTIES.map((k) => [k, ''])),
+      ...Object.fromEntries([...FIELD_PROPERTIES, ...more].map((k) => [k, ''])),
       label,
       reqd: 0,
       read_only: 0,
@@ -396,7 +424,11 @@ export function useLayoutEditor(part) {
     const fields = fieldChanges.value
     const newFields = state.newFields.map((key) => ({
       key,
-      ...pick(state.fields[key], ['fieldtype', ...FIELD_PROPERTIES]),
+      ...pick(state.fields[key], [
+        'fieldtype',
+        ...FIELD_PROPERTIES,
+        ...MORE_PROPERTIES.filter((k) => k in state.fields[key]),
+      ]),
       options: getOptions(state.fields[key]),
     }))
     let saved = isResetOnly ? await resetLayout(part) : null

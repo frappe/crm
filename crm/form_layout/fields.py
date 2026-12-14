@@ -5,7 +5,14 @@ from frappe import _
 from frappe.custom.doctype.customize_form.customize_form import docfield_properties
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
-# what the dialog changes on a field; type, fetch and permissions stay on the DocType page
+from crm.form_layout.column_changes import (
+	COLUMN_PROPERTIES,
+	apply_column_changes,
+	check_column_changes,
+	get_allowed_fieldtypes,
+)
+
+# what the dialog changes on a field; fetch rules beyond fetch_from and permissions stay on the DocType page
 PROPERTIES = (
 	"label",
 	"reqd",
@@ -16,6 +23,30 @@ PROPERTIES = (
 	"mandatory_depends_on",
 	"read_only_depends_on",
 )
+# the panel's "More" group; a property this Frappe does not have (min_value, max_value and
+# make_attachment_public came after version 16) is left out
+MORE_PROPERTIES = tuple(
+	key
+	for key in (
+		"placeholder",
+		"fetch_from",
+		"unique",
+		"set_only_once",
+		"no_copy",
+		"sort_options",
+		"precision",
+		"non_negative",
+		"min_value",
+		"max_value",
+		"length",
+		"hide_days",
+		"hide_seconds",
+		"make_attachment_public",
+	)
+	if key in docfield_properties
+)
+# what a change can set: the properties, and an existing field's type and options
+CHANGEABLE = (*PROPERTIES, *MORE_PROPERTIES, "fieldtype", "options")
 NEW_FIELD_TYPES = (
 	"Data",
 	"Select",
@@ -62,9 +93,10 @@ def get_fields(doctype: str) -> list[dict]:
 				"is_custom_field": bool(field.get("is_custom_field")),
 				"can_delete": not reason,
 				"cannot_delete_reason": reason,
+				"allowed_fieldtypes": get_allowed_fieldtypes(field, NEW_FIELD_TYPES),
 				**{
 					key: field.get(key) or ("" if docfield_properties[key] != "Check" else 0)
-					for key in PROPERTIES
+					for key in (*PROPERTIES, *MORE_PROPERTIES)
 				},
 			}
 		)
@@ -146,7 +178,7 @@ def create_field(doctype: str, field: dict) -> str:
 			"fieldtype": field["fieldtype"],
 			"options": field.get("options") or "",
 			"insert_after": "append",
-			**{key: field[key] for key in PROPERTIES if key in field},
+			**{key: field[key] for key in (*PROPERTIES, *MORE_PROPERTIES) if key in field},
 		}
 	)
 	doc.insert()
@@ -154,18 +186,29 @@ def create_field(doctype: str, field: dict) -> str:
 
 
 def set_properties(doctype: str, fieldname: str, properties: dict):
-	"""Set field-wide properties: on the Custom Field itself, else through Property Setters."""
-	unknown = set(properties) - set(PROPERTIES)
+	"""Set field-wide properties: on the Custom Field itself, else through Property Setters.
+
+	A change that alters the column (type, length, precision, unique) is checked as Customize Form
+	checks it, and the table is updated as it updates it.
+	"""
+	unknown = set(properties) - set(CHANGEABLE)
 	if unknown:
 		frappe.throw(_("Cannot change {0} here").format(", ".join(sorted(unknown))))
 	field = get_layout_field(doctype, fieldname)
+	if properties.get("fieldtype") not in (None, *get_allowed_fieldtypes(field, NEW_FIELD_TYPES)):
+		frappe.throw(_("{0} cannot become a {1} field").format(field.label, properties["fieldtype"]))
 	if field.get("is_custom_field"):
+		# a custom field's options are its own; Custom Field's save updates the table
+		check_column_changes(doctype, field, properties, [k for k in COLUMN_PROPERTIES if k != "options"])
 		custom_field = frappe.get_doc("Custom Field", {"dt": doctype, "fieldname": fieldname})
 		custom_field.update(properties)
 		custom_field.save()
 		return
+	alters_column = check_column_changes(doctype, field, properties)
 	for key, value in properties.items():
 		set_property(doctype, fieldname, key, value)
+	if alters_column:
+		apply_column_changes(doctype)
 
 
 def set_property(doctype: str, fieldname: str, key: str, value):

@@ -26,8 +26,11 @@ def get_form_layout(
 	sections ([{name, label, tab, collapsed, hidden, depends_on, columns: [{name, label, fields: [fieldname]}]}];
 	hidden: never shown, depends_on: shown only while its condition holds, such as eval:doc.status == "Won")
 	and fields: every field but layout breaks, with fieldname, fieldtype, options, hidden,
-	is_custom_field, can_delete and cannot_delete_reason (see delete_custom_field), label, reqd,
-	read_only, default, description, depends_on, mandatory_depends_on and read_only_depends_on.
+	is_custom_field, can_delete and cannot_delete_reason (see delete_custom_field), allowed_fieldtypes
+	(the types it can change to, its own first), label, reqd, read_only, default, description,
+	depends_on, mandatory_depends_on, read_only_depends_on, and placeholder, fetch_from, unique,
+	set_only_once, no_copy, sort_options, precision, non_negative, length, hide_days, hide_seconds
+	(min_value, max_value and make_attachment_public too where Frappe has them).
 	doctype: the DocType whose layout to return; for "Grid Row", the table's child DocType.
 	part: "Details" (the record page's Details tab), "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
 	default: whether to return the layout Reset puts back (the one CRM ships, else the page's fallback) instead of the saved one.
@@ -72,7 +75,10 @@ def save_form_layout(
 		Each section's tab names the tab it is on.
 	tabs: the part's tabs in order, [{name, label}], as get_form_layout returns them; a tab with no
 		sections is kept, and a renamed tab keeps its name. Leave out to keep the tabs it has.
-	fields: field-wide changes by fieldname, such as {"status": {"reqd": 1, "label": "Stage"}}.
+	fields: field-wide changes by fieldname, such as {"status": {"reqd": 1, "label": "Stage"}}: any
+		property get_form_layout returns, and fieldtype (one of the field's allowed_fieldtypes) and a
+		custom field's options. A change to type, length, precision or unique is checked as Customize
+		Form checks it and updates the table.
 	new_fields: fields to make, each with key, label, fieldtype, options and any property.
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype.
 	"""

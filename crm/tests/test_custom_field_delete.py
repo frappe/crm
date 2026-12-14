@@ -33,8 +33,7 @@ class TestCustomFieldDelete(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 		for fieldname in (FIELD, APP_FIELD):
-			if name := frappe.db.exists("Custom Field", {"dt": "CRM Deal", "fieldname": fieldname}):
-				frappe.delete_doc("Custom Field", name)
+			drop_custom_field(fieldname)
 		for type, layout in self.site_layouts.items():
 			filters = {"dt": "CRM Deal", "type": type}
 			if layout is None:
@@ -141,3 +140,11 @@ def layout_with(fieldname: str) -> list[dict]:
 			"columns": [{"name": "delete_test_column", "fields": ["status", fieldname]}],
 		}
 	]
+
+
+def drop_custom_field(fieldname: str):
+	"""Delete a test's Custom Field of CRM Deal and its column, which Frappe keeps, so the next run starts clean."""
+	if name := frappe.db.exists("Custom Field", {"dt": "CRM Deal", "fieldname": fieldname}):
+		frappe.delete_doc("Custom Field", name)
+	if frappe.db.has_column("CRM Deal", fieldname):
+		frappe.db.sql_ddl(f"alter table `tabCRM Deal` drop column `{fieldname}`")  # nosemgrep

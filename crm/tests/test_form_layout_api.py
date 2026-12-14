@@ -6,6 +6,7 @@ from frappe.tests import IntegrationTestCase
 from crm.api.customize import get_form_layout, reset_form_layout, save_form_layout
 from crm.api.customize.ui import get_link_targets
 from crm.api.record.fields_layout import get_fields_layout
+from crm.form_layout import fields as form_fields
 from crm.form_layout.store import FormLayoutStore
 from crm.install import SHIPPED_LAYOUTS
 
@@ -120,6 +121,8 @@ class TestFormLayoutApi(IntegrationTestCase):
 				"is_custom_field",
 				"can_delete",
 				"cannot_delete_reason",
+				"allowed_fieldtypes",
+				*form_fields.MORE_PROPERTIES,
 				"label",
 				"reqd",
 				"read_only",

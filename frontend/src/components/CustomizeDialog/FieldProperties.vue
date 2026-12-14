@@ -1,4 +1,4 @@
-<!-- The right panel of a selected field: its field-wide properties, kept as Customize Form keeps them (for every layout). Type, fetch and permissions are the DocType page's. -->
+<!-- The right panel of a selected field: its field-wide properties, kept as Customize Form keeps them (for every layout), and a folded "More" group with the ones that fit its type (MoreProperties). Permissions and the rest are Customize Form's. -->
 <template>
   <div class="flex flex-col">
     <PanelHeader
@@ -67,6 +67,13 @@
         :disabled="!canChange"
       />
     </PropertyRow>
+    <MoreProperties
+      v-model:open="isMoreOpen"
+      :field="field"
+      :doctype="doctype"
+      :canChange="canChange"
+      @change="(key, value) => emit('change', key, value, field)"
+    />
   </div>
 </template>
 
@@ -79,6 +86,7 @@ import { useStatusValues } from './conditionValues'
 import CustomFieldBadge from './CustomFieldBadge.vue'
 import { typeName } from './fieldTypes'
 import LinkTargetInput from './LinkTargetInput.vue'
+import MoreProperties from './MoreProperties.vue'
 import OptionRows from './OptionRows.vue'
 import PanelHeader from './PanelHeader.vue'
 import PropertyRow from './PropertyRow.vue'
@@ -91,10 +99,14 @@ const props = defineProps({
   /** The doctype's fields by fieldname: what a condition can name. */
   fields: { type: Object, required: true },
   canChange: { type: Boolean, default: false },
+  /** The field's DocType, for "All properties". */
+  doctype: { type: String, required: true },
   /** A field just made from a type: its Label takes the focus, text selected. */
   focusLabel: { type: Boolean, default: false },
 })
 const emit = defineEmits(['back', 'change'])
+/** The More group is open; the dialog keeps it from one field to the next. */
+const isMoreOpen = defineModel('moreOpen', { type: Boolean, default: false })
 
 const bind = (key) => ({
   modelValue: props.field[key],

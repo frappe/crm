@@ -97,10 +97,12 @@
           <FieldProperties
             v-if="editor.selectedField.value"
             :key="editor.selectedField.value.fieldname"
+            v-model:moreOpen="isMoreOpen"
             :field="editor.selectedField.value"
             :menu="menus.fieldMenu(editor.selectedField.value.fieldname)"
             :fields="editor.state.fields"
             :canChange="editor.state.canChangeFields"
+            :doctype="part.doctype"
             :focusLabel="Boolean(editor.selection.value?.focusLabel)"
             @back="editor.select.none()"
             @change="(key, value, field) => (field[key] = value)"
@@ -271,6 +273,7 @@ const tabMenus = computed(() =>
 const createActions = computed(() => menus.value.createActions(startNewField))
 provide(CREATE_ACTIONS, createActions)
 const saving = ref(false)
+const isMoreOpen = ref(false)
 const layoutSaved = useLayoutSaved()
 
 // fields show the record's values; a row part's, its table's first row
