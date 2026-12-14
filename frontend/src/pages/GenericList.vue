@@ -84,6 +84,7 @@
       :rowActions="script.rowActions"
       :rowTitle="script.rowTitle"
       :scriptBulkActions="script.bulkActions"
+      :bulkEdit="script.bulkEdit !== false"
       :cardMenu="hasCardMenu"
       :cardLayout="cardLayout"
       :cardColumns="cards.columns"
@@ -145,6 +146,7 @@
         :scriptColumns="cards.columns"
         :rowActions="script.rowActions"
         :scriptBulkActions="script.bulkActions"
+        :bulkEdit="script.bulkEdit !== false"
         :pageSize="view.pageSize.value"
         :totalCount="totalCount"
         :totalCapped="isTotalCapped"
@@ -188,6 +190,7 @@
         :scriptColumns="script.columns"
         :rowActions="script.rowActions"
         :scriptBulkActions="script.bulkActions"
+        :bulkEdit="script.bulkEdit !== false"
         :pageSize="view.pageSize.value"
         :rowCount="records.length"
         :totalCount="totalCount"
@@ -300,6 +303,7 @@ import { genericListCommands } from '@/components/CommandPalette/genericListComm
 import { useFlatFilterOptions } from '@/components/CommandPalette/listCommands'
 import { useGenericListView } from '@/composables/genericListView'
 import { useListColumnMenu } from '@/composables/listColumnMenu'
+import { useListAutoReload } from '@/composables/listAutoReload'
 import { useListSwitches } from '@/composables/listSwitches'
 import { usePageFilter } from '@/composables/pageFilter'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
@@ -371,8 +375,9 @@ const meta = doctype ? getMeta(doctype) : null
 const doctypeMeta = computed(() => meta?.doctypeMeta.value)
 const fields = computed(() => doctypeMeta.value?.fields || [])
 
-// a link's own filters (Brief, import, linked records) and the list's switches
-const pageFilter = usePageFilter()
+// a link's own filters (Brief, import, linked records) and the list's switches;
+// the list script (set below, read at render) may name a link's filters on the chip
+const pageFilter = usePageFilter(() => script.pageFilterLabel)
 const switches = useListSwitches(doctype)
 // the list script's fetch; the script needs the view, so it fills this later
 const fetchFields = ref([])
@@ -452,7 +457,11 @@ usePageMeta(() => ({
 // the last response, of either view type: records or columns, totals, titles, permissions
 const response = computed(() => view.data.value || {})
 const records = computed(() => response.value.records || [])
-const permissions = computed(() => response.value.permissions || {})
+// a list script's `import: false` hides Import wherever the list offers it
+const permissions = computed(() => {
+  const allowed = response.value.permissions || {}
+  return script.import === false ? { ...allowed, import: false } : allowed
+})
 const isLoaded = computed(() => !!view.data.value)
 // the view loads only after the meta, so a failed meta load shows here
 const metaError = computed(() => meta?.meta.error)
@@ -608,6 +617,13 @@ const { create, dialog: createDialog } = useListCreate(
   },
 )
 
+// a list script's autoReload, such as Data Import's while an import runs
+useListAutoReload({
+  autoReload: () => script.autoReload,
+  rows: records,
+  isLoading: () => view.loading.value,
+  reload: () => view.load(),
+})
 // a deal's logo shows as soon as its enrichment fills it
 useEnrichmentReload(doctype, () => view.load())
 // a record saved or deleted in its dialog over this list

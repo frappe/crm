@@ -5895,6 +5895,11 @@ function getFunctionParams(value, schema, functions) {
 	for (const [key, items] of Object.entries(value)) {
 		const spec = schema.getKey(key);
 		if (spec?.shape === "value" && spec.args && functions.has(items)) found.set(functions.get(items), { args: spec.args });
+		if (spec?.shape === "object") collectParams(items, spec.kind, {
+			schema,
+			functions,
+			found
+		});
 		if (spec?.shape !== "items" || !isPlainObject(items)) continue;
 		for (const [name, item] of Object.entries(items)) {
 			const column = key === "columns" ? name : void 0;
@@ -6126,9 +6131,9 @@ var PageSchema = class {
 		return Object.keys(lists).filter((list) => lists[list].includes(this.page));
 	}
 };
-var views_default$6 = { tabs: { "deals": { "when": "saved record" } } };
-var views_default$5 = { record: "dialog" };
-var views_default$4 = {
+var views_default$7 = { tabs: { "deals": { "when": "saved record" } } };
+var views_default$6 = { record: "dialog" };
+var views_default$5 = {
 	tabs: {
 		"events": { "when": "saved record" },
 		"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" },
@@ -6139,18 +6144,19 @@ var views_default$4 = {
 		"contacts_section": { "when": "saved record" }
 	}
 };
-var views_default$3 = {
+var views_default$4 = {
 	tabs: {
 		"events": { "when": "saved record" },
 		"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" }
 	},
 	panelSections: { "next_step": { "when": "saved record, has a next step or on a phone" } }
 };
-var views_default$2 = {
+var views_default$3 = {
 	tabs: { "deals": {} },
 	panelSections: { "contacts": {} }
 };
-var views_default$1 = { record: "dialog" };
+var views_default$2 = { record: "dialog" };
+var views_default$1 = { views: ["list", "group_by"] };
 var views_default = {
 	record: "dialog",
 	views: ["list", "cards"],
@@ -6181,12 +6187,13 @@ function getLayerApps(doctype, boot = globalThis.page_apps) {
 	return [owner, ...apps.filter((app) => app !== owner)];
 }
 var files = /* #__PURE__ */ Object.assign({
-	"../../../crm/crm_pages/doctypes/contact/views.json": views_default$6,
-	"../../../crm/crm_pages/doctypes/crm_call_log/views.json": views_default$5,
-	"../../../crm/crm_pages/doctypes/crm_deal/views.json": views_default$4,
-	"../../../crm/crm_pages/doctypes/crm_lead/views.json": views_default$3,
-	"../../../crm/crm_pages/doctypes/crm_organization/views.json": views_default$2,
-	"../../../crm/crm_pages/doctypes/crm_task/views.json": views_default$1,
+	"../../../crm/crm_pages/doctypes/contact/views.json": views_default$7,
+	"../../../crm/crm_pages/doctypes/crm_call_log/views.json": views_default$6,
+	"../../../crm/crm_pages/doctypes/crm_deal/views.json": views_default$5,
+	"../../../crm/crm_pages/doctypes/crm_lead/views.json": views_default$4,
+	"../../../crm/crm_pages/doctypes/crm_organization/views.json": views_default$3,
+	"../../../crm/crm_pages/doctypes/crm_task/views.json": views_default$2,
+	"../../../crm/crm_pages/doctypes/data_import/views.json": views_default$1,
 	"../../../crm/crm_pages/doctypes/fcrm_note/views.json": views_default
 });
 /** The list page's view types. Cards shows only where a views.json lists it. */

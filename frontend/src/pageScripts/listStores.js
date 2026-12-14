@@ -6,9 +6,10 @@ import { h, markRaw } from 'vue'
  * A List page script's description as the stores the list page reads (the
  * class settings' stores, `data/scriptSettings.js`): `actions` (header),
  * `rowActions` (`condition(row)`, `onClick(row)`), `bulkActions`
- * (`onClick({ selections })`), `columns`, `switches`, `fetch`, `create`,
- * `emptyState` and `rowTitle`. Those last three stay undefined when the script
- * leaves them out, so another script's value stays.
+ * (`onClick({ selections })`), `columns`, `switches`, `fetch`, and the single
+ * values `create`, `emptyState`, `rowTitle`, `bulkEdit`, `import`,
+ * `pageFilterLabel` and `autoReload`. A single value stays undefined when the
+ * script leaves it out, so another script's value stays.
  */
 export function toListStores(description, { page, report, doctype }) {
   const context = { page, report, doctype }
@@ -34,6 +35,10 @@ export function toListStores(description, { page, report, doctype }) {
     create: toCreate(description.create, page, report),
     emptyState: toEmptyState(description.emptyState),
     rowTitle: toRowTitle(description.rowTitle, report),
+    bulkEdit: description.bulkEdit,
+    import: description.import,
+    pageFilterLabel: toPageFilterLabel(description.pageFilterLabel, report),
+    autoReload: toAutoReload(description.autoReload, report),
   }
 }
 
@@ -167,6 +172,28 @@ function toRowTitle(rowTitle, report) {
   if (typeof rowTitle !== 'function') return undefined
   return (row) =>
     runReported(() => rowTitle(row), { report, path: 'rowTitle' }) ?? undefined
+}
+
+// a label that throws is reported, and the chip keeps its own text
+function toPageFilterLabel(label, report) {
+  if (typeof label !== 'function') return undefined
+  return (filters) =>
+    runReported(() => label(filters), { report, path: 'pageFilterLabel' }) ||
+    undefined
+}
+
+// a `when` that throws is reported and counts as false
+function toAutoReload(autoReload, report) {
+  if (!autoReload) return undefined
+  const { seconds, when } = autoReload
+  if (typeof seconds !== 'number' || typeof when !== 'function')
+    return undefined
+  const path = 'autoReload.when'
+  return {
+    seconds,
+    when: (row) =>
+      Boolean(runReported(() => when(row), { report, path, fallback: false })),
+  }
 }
 
 // a function gets `page` first; a `{ component }` dialog stays as it is; an

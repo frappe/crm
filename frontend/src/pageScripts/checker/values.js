@@ -56,6 +56,9 @@ export function getFunctionParams(value, schema, functions) {
     // a value that is a function of its own args, such as rowTitle's (row)
     if (spec?.shape === 'value' && spec.args && functions.has(items))
       found.set(functions.get(items), { args: spec.args })
+    // one object's function properties, such as autoReload's when(row)
+    if (spec?.shape === 'object')
+      collectParams(items, spec.kind, { schema, functions, found })
     if (spec?.shape !== 'items' || !isPlainObject(items)) continue
     for (const [name, item] of Object.entries(items)) {
       const column = key === 'columns' ? name : undefined

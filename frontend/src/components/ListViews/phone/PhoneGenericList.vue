@@ -238,6 +238,8 @@ const props = defineProps({
   // a list script's (row) => title for each row
   rowTitle: { type: Function, default: null },
   scriptBulkActions: { type: Array, default: () => [] },
+  // false: no bulk Edit or Assign To (a list script's bulkEdit)
+  bulkEdit: { type: Boolean, default: true },
   // each kanban card gets a ⋯ with its record's actions
   cardMenu: { type: Boolean, default: false },
   // a Cards view's card (utils/cards getCardLayout) and cards.js's columns
@@ -277,7 +279,7 @@ watch(
 )
 
 const bulkActionOptions = computed(() =>
-  getBulkActionOptions(props.permissions),
+  getBulkActionOptions(props.permissions, props.bulkEdit),
 )
 
 const selectionActions = computed(() => {

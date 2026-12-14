@@ -568,6 +568,8 @@ describe('bundled files', () => {
       '../../../crm/crm_pages/doctypes/crm_task/kanban.js',
       '../../../crm/crm_pages/doctypes/crm_task/list.js',
       '../../../crm/crm_pages/doctypes/crm_task/record.js',
+      '../../../crm/crm_pages/doctypes/data_import/importColumns.js',
+      '../../../crm/crm_pages/doctypes/data_import/list.js',
       '../../../crm/crm_pages/doctypes/fcrm_note/cards.js',
       '../../../crm/crm_pages/doctypes/fcrm_note/list.js',
       '../../../crm/crm_pages/doctypes/fcrm_note/record.js',

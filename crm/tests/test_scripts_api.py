@@ -58,8 +58,9 @@ APP_SECTIONS_SCRIPT = """export default {
 # with CRM's and Telephony's commands and their rule, the action form, its hooks on header and row
 # actions, what New does and the browser-only rule; dialogSize and New's form on Deal and Lead
 # (Deal List 7,203, Lead List 7,106); an action's shortcut adds 68 (Deal List 7,271 on the CI site,
-# 7,236 on a bench site)
-LIST_LIMIT = 7300
+# 7,236 on a bench site); bulkEdit, import, pageFilterLabel and autoReload add about 395
+# (Deal List 7,662 on a bench site)
+LIST_LIMIT = 7750
 
 
 def setUpModule():
@@ -355,6 +356,10 @@ class TestGetScriptContext(IntegrationTestCase):
 				"create",
 				"fetch",
 				"rowTitle",
+				"bulkEdit",
+				"import",
+				"pageFilterLabel",
+				"autoReload",
 			],
 		)
 		self.assertIn("selection", context["page"])

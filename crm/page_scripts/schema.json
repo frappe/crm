@@ -196,6 +196,33 @@
 					"args": ["row"],
 					"pages": { "generic": {} },
 					"note": "(row) => text: a row's title where the list shows one title per row, as a phone row does. Else the title field, else the name."
+				},
+				"bulkEdit": {
+					"shape": "value",
+					"type": "boolean",
+					"function": false,
+					"pages": { "generic": {} },
+					"note": "false: no bulk Edit or Assign To."
+				},
+				"import": {
+					"shape": "value",
+					"type": "boolean",
+					"function": false,
+					"pages": { "generic": {} },
+					"note": "false: no Import."
+				},
+				"pageFilterLabel": {
+					"shape": "value",
+					"type": "function",
+					"args": ["filters"],
+					"pages": { "generic": {} },
+					"note": "(filters) => text: the chip for a link's filters."
+				},
+				"autoReload": {
+					"shape": "object",
+					"kind": "autoReload",
+					"pages": { "generic": {} },
+					"note": "Reload while a shown row passes when(row)."
 				}
 			},
 			"handlers": {
@@ -426,6 +453,13 @@
 				"default": { "type": "boolean", "function": false, "note": "on until the user turns it off" }
 			},
 			"addsWith": [["label", "filters"]]
+		},
+		"autoReload": {
+			"properties": {
+				"seconds": { "type": "number", "function": false, "note": "2 to 3600" },
+				"when": { "type": "function", "perRow": true, "args": ["row"] }
+			},
+			"addsWith": []
 		},
 		"emptyState": {
 			"properties": {
