@@ -15,7 +15,7 @@ from crm.fcrm.doctype.crm_call_log.crm_call_log import parse_call_log
 from crm.integrations.sla import STATUS_SOURCE_FIELDS
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @moved_to(record.get_activities)
 def get_activities(name: str):
 	"""Return the timeline of a Lead or Deal: field changes, emails, comments, calls, notes, tasks and attachments."""

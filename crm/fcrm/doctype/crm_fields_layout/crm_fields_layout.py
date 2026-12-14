@@ -27,20 +27,20 @@ class CRMFieldsLayout(Document):
 	pass
 
 
-# the released paths take every HTTP method, as on version 15 and 16
-@frappe.whitelist()
+# released frontends read these layouts with POST
+@frappe.whitelist(methods=["GET", "POST"])
 @moved_to(ui.get_fields_layout)
 def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None):
 	return ui.get_fields_layout(doctype, type, parent_doctype)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @moved_to(ui.get_sidepanel_sections)
 def get_sidepanel_sections(doctype: str):
 	return ui.get_sidepanel_sections(doctype)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @moved_to(ui.save_fields_layout)
 def save_fields_layout(doctype: str, type: str, layout: str):
 	return json.dumps(ui.save_fields_layout(doctype, type, frappe.parse_json(layout)))

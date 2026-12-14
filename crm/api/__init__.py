@@ -197,7 +197,7 @@ def delete_attachment(doctype: str, docname: str, file_url: str):
 	record.delete_attachment(doctype, docname, file_url)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @moved_to(record_ui.get_file_uploader_defaults)
 def get_file_uploader_defaults(doctype: str):
 	if doctype:

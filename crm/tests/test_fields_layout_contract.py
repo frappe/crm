@@ -37,7 +37,7 @@ class TestFieldsLayoutContract(IntegrationTestCase):
 		new_layout = frappe.call(FIELDS_LAYOUT, doctype="ToDo", type="Data Fields")
 		self.assertEqual(get_fieldnames(old_layout), get_fieldnames(new_layout))
 
-	def test_old_paths_take_every_http_method_as_released(self):
+	def test_old_paths_take_get_and_post_as_released_frontends_send(self):
 		for old in OLD_PATHS:
 			methods = frappe.allowed_http_methods_for_whitelisted_func[frappe.get_attr(old)]
 			self.assertIn("POST", methods, old)
