@@ -119,6 +119,9 @@ class TestRecordApiRules(AgentApiRules, IntegrationTestCase):
 	)
 	reads = frozenset({"get_assignees", "get_linked_records", "get_activities", "get_connections"})
 
+	def test_timeline_is_read_only(self):
+		self.assertTrue(getattr(record.get_activities, "read_only", False))
+
 	def test_reads_do_not_write(self):
 		deal = create_test_deal(organization="Record API Read Org")
 		assign_add({"assign_to": ["crm.user1@example.com"], "doctype": "CRM Deal", "name": deal.name})

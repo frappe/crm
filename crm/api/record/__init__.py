@@ -30,6 +30,7 @@ def get_assignees(doctype: str, name: str | int) -> list[str]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_activities(
 	doctype: str,
 	name: str | int,
