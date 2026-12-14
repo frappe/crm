@@ -5,7 +5,7 @@
     :linkField="linkField"
     @change="(rows) => emit('change', rows)"
   />
-  <div v-else>
+  <div v-else class="min-w-0">
     <div
       class="group flex flex-wrap gap-1 text-base text-ink-gray-8 w-full"
       :class="
@@ -19,15 +19,16 @@
         ref="valuesRef"
         :key="value"
         :label="value"
+        :title="value"
         theme="gray"
         variant="subtle"
-        class="rounded-4 bg-surface-base hover:!bg-surface-gray-1 focus-visible:ring-outline-gray-4"
+        class="!h-auto min-h-7 max-w-full py-1 text-left rounded-4 [&>span]:!whitespace-normal [&>span]:break-words [&>span]:!leading-5 bg-surface-base hover:!bg-surface-gray-1 focus-visible:ring-outline-gray-4"
         :class="{ 'border border-outline-gray-2': variant === 'ghost' }"
         @keydown.delete.capture.stop="removeLastValue"
       >
         <template #suffix>
           <span
-            class="lucide-x h-3.5"
+            class="lucide-x h-3.5 shrink-0"
             aria-hidden="true"
             @click.stop="removeValue(value)"
           />
