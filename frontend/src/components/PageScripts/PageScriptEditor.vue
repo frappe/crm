@@ -278,7 +278,7 @@ if (props.paletteSave) showPaletteDraft(props.paletteSave)
 
 async function checkPaletteDraft(shown) {
   const { save } = shown.approval
-  const result = await call('crm.api.scripts.check_script', {
+  const result = await call('crm.api.customize.check_script', {
     doctype: props.doctype,
     view: 'Form',
     script: shown.script,
@@ -421,7 +421,7 @@ async function check() {
   const script = source.value
   checking.value = true
   try {
-    const result = await call('crm.api.scripts.check_script', {
+    const result = await call('crm.api.customize.check_script', {
       doctype: props.doctype,
       view: 'Form',
       script,
@@ -546,7 +546,7 @@ async function save() {
   const { rowName } = saved.value
   let isSaved = false
   try {
-    const result = await call('crm.api.scripts.save_script', {
+    const result = await call('crm.api.customize.save_script', {
       doctype: props.doctype,
       view: 'Form',
       script: values.script,

@@ -123,7 +123,7 @@ describe('Page scripts from the palette: the card button', () => {
   const CALL = {
     id: 'C-1',
     name: 'call_api',
-    args: { method: 'crm.api.scripts.save_script', args: SAVE },
+    args: { method: 'crm.api.customize.save_script', args: SAVE },
   }
 
   async function mount(recordDoctype, onOpen = () => {}) {

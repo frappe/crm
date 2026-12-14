@@ -94,7 +94,7 @@ let editorKey = 0
 
 // cached, so a second open draws at once and refreshes behind
 const scripts = createResource({
-  url: 'crm.api.scripts.get_scripts',
+  url: 'crm.api.customize.get_scripts',
   method: 'GET',
   cache: ['Page scripts', props.doctype],
   params: { doctype: props.doctype, view: 'Form', with_script: true },
@@ -223,7 +223,7 @@ function onSaved(name) {
 async function toggle(row, enabled) {
   row.enabled = enabled
   try {
-    await call('crm.api.scripts.save_script', {
+    await call('crm.api.customize.save_script', {
       doctype: props.doctype,
       view: 'Form',
       name: row.name,
@@ -264,7 +264,7 @@ async function saveOrder(order, previous) {
   const byName = Object.fromEntries(rows.value.map((row) => [row.name, row]))
   rows.value = withPriorities(order.map((name) => byName[name]))
   try {
-    const saved = await call('crm.api.scripts.reorder_scripts', {
+    const saved = await call('crm.api.customize.ui.reorder_scripts', {
       doctype: props.doctype,
       view: 'Form',
       names: order,
@@ -286,7 +286,7 @@ function confirmDelete(row) {
       'The script is removed for everyone and cannot be restored. To keep it for later, turn it off instead.',
     ),
     onConfirm: async () => {
-      await call('crm.api.scripts.delete_script', { name: row.name })
+      await call('crm.api.customize.delete_script', { name: row.name })
       changed.value = true
       await scripts.reload()
     },

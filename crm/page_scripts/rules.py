@@ -12,7 +12,7 @@ SERVER_METHOD = "page.call and run take a whitelisted method path or the name of
 APP_COMMANDS = "page.<app>.<name>({args}) is an installed app's frontend command, not a backend API."
 UI_ONLY = "defaults, beforeRun, afterRun run in the browser only; a rule for every caller goes in a DocType Event Server Script."
 CHANGE_SCRIPT = "Change script.script when the page has one, else write a new one. Leave standard and class scripts alone."
-SAVE_ONCE = "Call crm.api.scripts.save_script {doctype, view, script} once: it checks first and saves nothing when a problem has level error. Fix the problems and call it again."
+SAVE_ONCE = "Call crm.api.customize.save_script {doctype, view, script} once: it checks first and saves nothing when a problem has level error. Fix the problems and call it again."
 ROW_PROPERTY = (
 	"A property is a value or a function: a row action's (page, row), a column's (value, row). row has only the "
 	"loaded fields and fetch: add each other field a function reads to fetch."

@@ -67,7 +67,7 @@ describe('PageScriptApproval', () => {
     ).toEqual(['Lead page', 'Changed'])
     expect(text).toContain('No problems. Hides the Notes and Emails tabs.')
     expect(text).toContain('1 line added, 1 removed')
-    expect(call).toHaveBeenCalledWith('crm.api.scripts.check_script', {
+    expect(call).toHaveBeenCalledWith('crm.api.customize.check_script', {
       doctype: 'CRM Lead',
       view: 'Form',
       script: NEW,

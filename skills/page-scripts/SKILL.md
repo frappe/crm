@@ -9,10 +9,10 @@ A page script changes one CRM record page for everyone: tabs, fields, header but
 
 ## Steps
 
-1. **Read the page once per chat.** `call_api` with method `crm.api.scripts.get_script_context` and args `{"doctype": "<doctype>", "view": "Form"}`. Copy the doctype exactly as the message gives it, such as `CRM Lead` or `CRM Deal`: `Lead` and `Deal` are other apps' doctypes, with other pages and no CRM scripts. If the context has a `doctypeNote`, follow it. Its `rules` give the format. Its `doc` lists the fields, and it lists the tabs, sections and header keys you can use. `script` and `other_scripts` are the page's scripts. Use only the keys it lists.
-2. **Read the script you change.** It is the one the message holds, or the one the user names. The context's `script` holds the source of the page's first site script only. For a script in `other_scripts`, `call_api` with method `crm.api.scripts.get_scripts` and args `{"doctype", "view": "Form", "with_script": true}`, and take that row's `script`.
+1. **Read the page once per chat.** `call_api` with method `crm.api.customize.get_script_context` and args `{"doctype": "<doctype>", "view": "Form"}`. Copy the doctype exactly as the message gives it, such as `CRM Lead` or `CRM Deal`: `Lead` and `Deal` are other apps' doctypes, with other pages and no CRM scripts. If the context has a `doctypeNote`, follow it. Its `rules` give the format. Its `doc` lists the fields, and it lists the tabs, sections and header keys you can use. `script` and `other_scripts` are the page's scripts. Use only the keys it lists.
+2. **Read the script you change.** It is the one the message holds, or the one the user names. The context's `script` holds the source of the page's first site script only. For a script in `other_scripts`, `call_api` with method `crm.api.customize.get_scripts` and args `{"doctype", "view": "Form", "with_script": true}`, and take that row's `script`.
 3. **Write the whole script.** Keep what the script does, unless the request changes it. A new script starts empty: do not copy the context's `script`.
-4. **Check it.** `call_api` with method `crm.api.scripts.check_script` and args `{"doctype", "view": "Form", "script", "name", "new_name"}`:
+4. **Check it.** `call_api` with method `crm.api.customize.check_script` and args `{"doctype", "view": "Form", "script", "name", "new_name"}`:
    - `name`: the script's row name, when you change an existing script. Leave it out for a new one.
    - `new_name`: for a new script, a short name of 2 to 5 words that says what it does, such as "Lost reason required". For an existing script, only when the user asks to rename it.
 5. **Fix every error and check again.** Warnings do not block a save.
@@ -84,7 +84,7 @@ A layout change "for me" (my page, only I see it) is the user's own layout, not 
 
 ## From anywhere else
 
-Save after the check passes: `call_api` with method `crm.api.scripts.save_script` and args `{"doctype", "view": "Form", "script", "name", "new_name"}`, the same names as the check. The user approves the save. Then tell the user to reload the page to see the change.
+Save after the check passes: `call_api` with method `crm.api.customize.save_script` and args `{"doctype", "view": "Form", "script", "name", "new_name"}`, the same names as the check. The user approves the save. Then tell the user to reload the page to see the change.
 
 ## Commands of other apps
 

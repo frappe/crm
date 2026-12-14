@@ -28,7 +28,7 @@ export const sidebarItems = ref(window.crm_sidebar || STANDARD_ITEMS)
 
 export async function reloadSidebar() {
   sidebarItems.value = await frappeRequest({
-    url: '/api/method/crm.api.sidebar.get_sidebar',
+    url: '/api/method/crm.api.customize.ui.get_sidebar',
     method: 'GET',
   })
 }

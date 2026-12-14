@@ -88,7 +88,9 @@ class TestFormLayoutParts(IntegrationTestCase):
 
 		section = layout["sections"][0]
 		section["columns"] = [{"name": "only", "label": "", "fields": ["product_code", "qty"]}]
-		save_form_layout("CRM Products", "Grid Row", sections=[section], tabs=layout["tabs"])
+		save_form_layout(
+			"CRM Products", "Grid Row", sections=[section], tabs=layout["tabs"], parent_doctype="CRM Deal"
+		)
 
 		# the Lead's Products table reads the same layout
 		for parent in ("CRM Deal", "CRM Lead"):
@@ -99,7 +101,8 @@ class TestFormLayoutParts(IntegrationTestCase):
 		frappe.set_user(make_user("form-layout-row-user@example.com", "Sales User"))
 
 		self.assertTrue(get_form_layout("CRM Products", "Grid Row", parent_doctype="CRM Deal")["sections"])
-		with self.assertRaises(frappe.PermissionError):
+		# a child doctype has no page of its own: only its parent's tables read it
+		with self.assertRaises(frappe.DoesNotExistError):
 			get_form_layout("CRM Products", "Grid Row")
 
 	def test_a_new_row_field_is_a_custom_field_of_the_child_doctype(self):
@@ -113,6 +116,7 @@ class TestFormLayoutParts(IntegrationTestCase):
 			sections=layout["sections"],
 			tabs=layout["tabs"],
 			new_fields=[{"key": "new:1", "label": "Form Layout Test Row Note", "fieldtype": "Data"}],
+			parent_doctype="CRM Deal",
 		)
 
 		self.assertIn(NEW_ROW_FIELD, saved["sections"][0]["columns"][0]["fields"])

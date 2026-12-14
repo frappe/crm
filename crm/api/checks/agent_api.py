@@ -79,8 +79,6 @@ PACKAGE_HINTS = {
 	"todo": "activity",
 	"contact": "contact",
 	"generic_pages": "customize",
-	"scripts": "customize",
-	"sidebar": "customize",
 	"crm_dashboard": "dashboard",
 	"dashboard": "dashboard",
 	"digest": "dashboard",

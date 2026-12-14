@@ -8,27 +8,30 @@ import { call, createResource } from 'frappe-ui'
  */
 const API = 'crm.api.customize'
 
-// the part's identity as the API takes it
-const partParams = (part) => ({ doctype: part.doctype, part: part.type })
-// a row part reads with its record's permissions
-const readParams = (part) =>
+// the part's identity as the API takes it; a row part names its record's
+// doctype, whose read permission and table the API checks
+const partParams = (part) =>
   part.parentDoctype
-    ? { ...partParams(part), parent_doctype: part.parentDoctype }
-    : partParams(part)
+    ? {
+        doctype: part.doctype,
+        part: part.type,
+        parent_doctype: part.parentDoctype,
+      }
+    : { doctype: part.doctype, part: part.type }
 
 /** The saved layout of a part, cached, so a reopened dialog draws at once. */
 export function createLayoutResource(part) {
   return createResource({
     url: `${API}.get_form_layout`,
     method: 'GET',
-    params: readParams(part),
+    params: partParams(part),
     cache: ['customizeFormLayout', part.doctype, part.type],
     auto: true,
   })
 }
 
 export function getDefaultLayout(part) {
-  return get('get_form_layout', { ...readParams(part), default: 1 })
+  return get('get_form_layout', { ...partParams(part), default: 1 })
 }
 
 const layoutParts = new Map()

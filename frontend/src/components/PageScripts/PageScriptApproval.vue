@@ -91,11 +91,11 @@ async function load() {
     isNew
       ? []
       : frappeRequest({
-          url: 'crm.api.scripts.get_scripts',
+          url: 'crm.api.customize.get_scripts',
           method: 'GET',
           params: { doctype, view, with_script: true },
         }).catch(() => null),
-    call('crm.api.scripts.check_script', {
+    call('crm.api.customize.check_script', {
       doctype,
       view,
       script: script || '',
