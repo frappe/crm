@@ -125,6 +125,7 @@
             :menu="tabMenus.tabMenu(editor.tabs.selectedTab.value)"
             :isOnly="editor.state.tabs.length < 2"
             @back="editor.select.none()"
+            @change="(key, value, tab) => (tab[key] = value)"
             @remove="tabMenus.removeTab(editor.tabs.selectedTab.value)"
           />
           <ColumnProperties

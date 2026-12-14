@@ -9,10 +9,11 @@
     />
     <PropertyRow :label="__('Label')">
       <TextInput
-        v-model="tab.label"
+        :modelValue="tab.label"
         size="md"
         class="w-full"
         :placeholder="__('Details')"
+        @update:modelValue="(value) => emit('change', 'label', value, tab)"
       />
     </PropertyRow>
     <div class="-ml-2 mt-3">
@@ -41,5 +42,5 @@ defineProps({
   /** The part has no other tab: Remove is off. */
   isOnly: { type: Boolean, default: false },
 })
-const emit = defineEmits(['back', 'remove'])
+const emit = defineEmits(['back', 'change', 'remove'])
 </script>
