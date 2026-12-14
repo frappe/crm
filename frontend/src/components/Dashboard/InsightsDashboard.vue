@@ -82,7 +82,8 @@ const isStandard = ref(false)
 const picked = ref('')
 
 const dashboards = createResource({
-  url: 'crm.api.dashboard.get_insights_dashboards',
+  url: 'crm.api.dashboard.ui.get_insights_dashboards',
+  method: 'GET',
   auto: true,
   onSuccess: (data) => (picked.value = data.picked || ''),
 })
@@ -105,7 +106,7 @@ const switchOptions = computed(() =>
 
 function pick(dashboard: string) {
   picked.value = dashboard
-  call('crm.api.dashboard.pick_insights_dashboard', { dashboard }).catch(
+  call('crm.api.dashboard.ui.pick_insights_dashboard', { dashboard }).catch(
     (err) => console.error('Could not save the picked dashboard', err),
   )
 }
@@ -151,9 +152,12 @@ const moreActions = computed(() => [
 
 async function customize() {
   try {
-    const copy = await call('crm.api.dashboard.customize_insights_dashboard', {
-      dashboard: current.value.dashboard,
-    })
+    const copy = await call(
+      'crm.api.dashboard.ui.customize_insights_dashboard',
+      {
+        dashboard: current.value.dashboard,
+      },
+    )
     pick(copy.dashboard)
     await dashboards.reload()
     toast.success(__('Dashboard copied. Use Edit to change it.'))
@@ -180,9 +184,12 @@ function confirmReset() {
 
 async function reset() {
   try {
-    const shipped = await call('crm.api.dashboard.reset_insights_dashboard', {
-      dashboard: current.value.dashboard,
-    })
+    const shipped = await call(
+      'crm.api.dashboard.ui.reset_insights_dashboard',
+      {
+        dashboard: current.value.dashboard,
+      },
+    )
     pick(shipped)
     await dashboards.reload()
   } catch (err) {

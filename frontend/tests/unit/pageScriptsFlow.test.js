@@ -18,7 +18,7 @@ const SAVE = 'crm.api.scripts.save_script'
 function serve(batches, session) {
   call.mockReset()
   call.mockImplementation(async (method) => {
-    if (method === 'crm.api.home.ask_flow') return { session }
+    if (method === 'crm.api.home.ui.ask_flow') return { session }
     if (method === 'frappe.flow.api.entries')
       return { entries: batches.shift() || [] }
     return {}

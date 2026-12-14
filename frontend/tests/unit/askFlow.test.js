@@ -69,7 +69,7 @@ describe('Ask Flow box', () => {
   ])('sends on %s', async (_, init) => {
     const event = await press(mountAskFlow(), init)
     expect(event.defaultPrevented).toBe(true)
-    expect(call).toHaveBeenCalledWith('crm.api.home.ask_flow', {
+    expect(call).toHaveBeenCalledWith('crm.api.home.ui.ask_flow', {
       message: 'Who is waiting on me?',
     })
   })

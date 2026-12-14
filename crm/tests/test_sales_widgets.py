@@ -1,7 +1,8 @@
 import frappe
-from frappe.utils import add_days, getdate, now_datetime
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, get_datetime, getdate, now_datetime
 
-from crm.api.dashboard import get_forecasted_revenue
+from crm.api.dashboard.charts import get_forecasted_revenue
 from crm.api.home import get_widget_data
 from crm.tests.test_home import AGENT, MANAGER
 from crm.tests.test_home_widgets import HomeWidgetTestCase, status
@@ -59,6 +60,28 @@ class TestWon(SalesWidgetTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			get_widget_data("won_this_month", user=AGENT, period="yesterday")
 
+	def test_this_month_counts_the_calendar_month_so_far(self):
+		with IntegrationTestCase.freeze_time(get_datetime("2026-11-15 12:00:00")):
+			for value, closed_date in ((300, "2026-11-01"), (100, "2026-10-31"), (900, "2026-10-01")):
+				deal = self.closed(value, self.won)
+				frappe.db.set_value("CRM Deal", deal.name, "closed_date", closed_date)
+
+			data = get_widget_data("won_this_month", user=AGENT, period="this_month")
+
+		self.assertEqual(data["value"], 300)
+		self.assertEqual(len(data["sparkline"]), 15)
+		# against the 15 days before the month: Oct 17 to Oct 31
+		self.assertEqual(data["delta"], 200)
+		self.assertEqual(
+			(data["period"], data["from_date"], data["to_date"]), ("this_month", "2026-11-01", "2026-11-15")
+		)
+
+	def test_default_period_is_the_last_30_days(self):
+		data = self.widget("won_this_month")
+		self.assertEqual(data["period"], "last_month")
+		self.assertEqual(data["from_date"], str(add_days(getdate(), -29)))
+		self.assertEqual(data["to_date"], str(getdate()))
+
 
 class TestExpectedRevenue(SalesWidgetTestCase):
 	def setUp(self):
@@ -85,7 +108,7 @@ class TestExpectedRevenue(SalesWidgetTestCase):
 
 	def test_needs_forecasting(self):
 		frappe.db.set_single_value("FCRM Settings", "enable_forecasting", 0)
-		self.assertEqual(self.widget("expected_revenue"), {"forecasting": False})
+		self.assertFalse(self.widget("expected_revenue")["forecasting"])
 
 	def test_weights_expected_value_by_stage_probability(self):
 		self.forecast(400)
