@@ -23,7 +23,11 @@
         theme="gray"
         variant="subtle"
         class="!h-auto min-h-7 max-w-full py-1 text-left rounded-4 [&>span]:!whitespace-normal [&>span]:break-words [&>span]:!leading-5 bg-surface-base hover:!bg-surface-gray-1 focus-visible:ring-outline-gray-4"
-        :class="{ 'border border-outline-gray-2': variant === 'ghost' }"
+        :class="
+          variant === 'ghost'
+            ? 'border border-outline-gray-2'
+            : '!bg-surface-base'
+        "
         @keydown.delete.capture.stop="removeLastValue"
       >
         <template #suffix>
