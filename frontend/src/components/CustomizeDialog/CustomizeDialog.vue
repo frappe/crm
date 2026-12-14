@@ -1,4 +1,4 @@
-<!-- The Customize dialog: one part of a doctype's layouts (parts.js: Details, Side panel, Quick entry, Required fields, a table's row, or a dialog record's Record dialog) edited as it is drawn, picked in the title's grouped switcher, with a right panel that is always there: Fields to add at rest, the selected field's, section's or column's properties otherwise. Nothing is stored until Save; closing with changes asks to discard them. It does not close on an outside click, and Esc clears the selection first. Alt+Arrow moves what is selected. -->
+<!-- The Customize dialog: one part of a doctype's layouts (parts.js: Details, Side panel, Quick entry, Required fields, a table's row, or a dialog record's Record dialog) edited as it is drawn, picked in the title's grouped switcher, Quick entry and a Record dialog drawn inside their Create dialog's frame, with a right panel that is always there: Fields to add at rest, the selected field's, section's or column's properties otherwise. Nothing is stored until Save; closing with changes asks to discard them. It does not close on an outside click, and Esc clears the selection first. Alt+Arrow moves what is selected. -->
 <template>
   <Dialog v-model:open="open" bare size="7xl" :dismissible="false">
     <div
@@ -58,24 +58,36 @@
             @click="editor.select.none()"
             @contextmenu="onAreaContext"
           >
-            <CustomizeSkeleton v-if="isLoading" :part="shownPart" :width>
-              <PartIntro :part="shownPart" />
-            </CustomizeSkeleton>
-            <FormEditor
-              v-else-if="isForm"
-              :editor="editor"
-              :menus="menus"
-              :width
-              @context="onContext"
-            >
-              <PartIntro :part="shownPart" />
-            </FormEditor>
-            <SidePanelEditor
-              v-else
-              :editor="editor"
-              :menus="menus"
-              @context="onContext"
-            />
+            <CreateDialogFrame :doctype="doctype" :isShown="isCreateForm">
+              <CustomizeSkeleton
+                v-if="isLoading"
+                :part="shownPart"
+                :width
+                :class="isCreateForm && IN_FRAME"
+              >
+                <PartIntro :part="shownPart" />
+              </CustomizeSkeleton>
+              <FormEditor
+                v-else-if="isForm"
+                :editor="editor"
+                :menus="menus"
+                :picker="picker"
+                :doctypeLabel="fieldsOwner"
+                :width
+                :class="isCreateForm && IN_FRAME"
+                @context="onContext"
+              >
+                <PartIntro :part="shownPart" />
+              </FormEditor>
+              <SidePanelEditor
+                v-else
+                :editor="editor"
+                :menus="menus"
+                :picker="picker"
+                :doctypeLabel="fieldsOwner"
+                @context="onContext"
+              />
+            </CreateDialogFrame>
           </div>
         </ContextMenu>
         <aside
@@ -164,6 +176,7 @@ import {
   watch,
 } from 'vue'
 import ColumnProperties from './ColumnProperties.vue'
+import CreateDialogFrame from './CreateDialogFrame.vue'
 import { useLayoutSaved } from './customizeDialog'
 import CustomizeSkeleton from './CustomizeSkeleton.vue'
 import { useEditorMenus } from './editorMenus'
@@ -177,6 +190,7 @@ import PartIntro from './PartIntro.vue'
 import { findPart, getPartGroups, isFormPart, rowPart } from './parts'
 import SectionProperties from './SectionProperties.vue'
 import SidePanelEditor from './SidePanelEditor.vue'
+import { useAddField } from './useAddField'
 import { useLayoutEditor } from './useLayoutEditor'
 
 const props = defineProps({
@@ -230,7 +244,13 @@ const partLabel = computed(() => shownPart.value.title)
 const fieldsOwner = computed(() =>
   part.value.type === 'Grid Row' ? shownPart.value.label : noun,
 )
-const menus = computed(() => useEditorMenus(editor.value, partLabel.value))
+const picker = computed(() => useAddField(editor.value))
+const menus = computed(() =>
+  useEditorMenus(editor.value, partLabel.value, picker.value),
+)
+// Quick entry and a Record dialog draw in a picture of the Create dialog they become
+const isCreateForm = computed(() => part.value.type === 'Quick Entry')
+const IN_FRAME = '!max-w-none !px-6 !pb-2 !pt-4'
 const createActions = computed(() => menus.value.createActions(startNewField))
 provide(CREATE_ACTIONS, createActions)
 const saving = ref(false)

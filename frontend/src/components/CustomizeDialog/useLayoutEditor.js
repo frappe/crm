@@ -1,5 +1,6 @@
 import { editorFieldTypes } from '@/fieldKit/editorFieldTypes'
 import { computed, reactive, ref, watch } from 'vue'
+import { insertFieldAt } from './addFieldSpot'
 import { NEW_FIELD_TYPES, typeOf } from './fieldTypes'
 import * as moves from './layoutMoves'
 import { isFormPart } from './parts'
@@ -176,10 +177,12 @@ export function useLayoutEditor(part) {
     moves.addSection(state.sections, null, { label: '', columns: 1 })
   }
 
-  function addField(fieldname, section = targetSection.value) {
+  /** Adds a field at the end of `section`'s last column, or at `spot` (addFieldSpot.js) in it. */
+  function addField(fieldname, section = targetSection.value, spot = null) {
     ensureSection()
     section ||= state.sections[0]
-    moves.appendField(state.sections, fieldname, sectionIndex(section))
+    if (spot) insertFieldAt(spot, fieldname)
+    else moves.appendField(state.sections, fieldname, sectionIndex(section))
     aim(section)
     select.field(fieldname)
     flash(fieldname)
@@ -218,10 +221,10 @@ export function useLayoutEditor(part) {
     return key
   }
 
-  /** New field of type `name` at the landing spot, selected with its Label to type over. */
-  function createField(name) {
+  /** New field of type `name` at the landing spot (or `spot`), selected with its Label to type over. */
+  function createField(name, spot = null) {
     const key = makeField(name)
-    addField(key)
+    addField(key, spot?.section, spot)
     selection.value = { kind: 'field', fieldname: key, focusLabel: true }
   }
 

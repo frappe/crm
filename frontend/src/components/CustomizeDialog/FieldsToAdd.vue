@@ -174,7 +174,8 @@ import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import { Button, ContextMenu, Dropdown, Skeleton, TextInput } from 'frappe-ui'
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import Draggable from 'vuedraggable'
-import { COMMON_TYPES, typeIcon, typeName } from './fieldTypes'
+import { searchFieldTypes, searchFieldsToAdd } from './fieldSearch'
+import { typeIcon } from './fieldTypes'
 import './customizeDrag.css'
 
 const props = defineProps({
@@ -202,32 +203,17 @@ const chevron = (isOpen) => [
 const isOpen = reactive({ fields: true, types: true })
 const query = ref('')
 const menuField = ref(null)
-const shownFields = computed(() => {
-  const text = query.value.trim().toLowerCase()
-  return props.editor.fieldsToAdd.value
-    .filter(
-      (field) =>
-        !text ||
-        (field.label || '').toLowerCase().includes(text) ||
-        field.fieldname.includes(text),
-    )
-    .map((field) => ({
-      name: field.fieldname,
-      label: field.label || field.fieldname,
-      type: typeName(field),
-    }))
-})
+const shownFields = computed(() =>
+  searchFieldsToAdd(props.editor.fieldsToAdd.value, query.value),
+)
 
 const typeQuery = ref('')
-const shownTypes = computed(() => {
-  const text = typeQuery.value.trim().toLowerCase()
-  const types = props.editor.newFieldTypes
-  return (
-    text
-      ? types.filter((type) => __(type).toLowerCase().includes(text))
-      : COMMON_TYPES.filter((type) => types.includes(type))
-  ).map((type) => ({ name: `type:${type}`, type }))
-})
+const shownTypes = computed(() =>
+  searchFieldTypes(props.editor.newFieldTypes, typeQuery.value).map((type) => ({
+    name: `type:${type}`,
+    type,
+  })),
+)
 
 // a row keeps its place, faded, while its copy is in the hand
 const sortDrag = useSortDrag(() => {})

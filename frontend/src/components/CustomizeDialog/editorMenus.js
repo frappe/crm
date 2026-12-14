@@ -5,15 +5,23 @@ import { MAX_COLUMNS } from './layoutMoves'
 /**
  * The Customize dialog's menus, one list per kind of target; the ⋯ button and
  * the right-click menu of a target show the same items. `editor` is a
- * useLayoutEditor; `partLabel` names the part in "Remove from …".
+ * useLayoutEditor; `partLabel` names the part in "Remove from …"; `picker`
+ * is the part's useAddField, which the Add field items open.
  */
-export function useEditorMenus(editor, partLabel) {
+export function useEditorMenus(editor, partLabel, picker) {
   const isForm = editor.isForm
+  // the menu hands focus back to its button as it closes; the picker opens after that
+  const addField = (label, from) => ({
+    label,
+    icon: 'lucide-plus',
+    onClick: () => afterMenuCloses(() => picker.open(from)),
+  })
 
   function fieldMenu(fieldname) {
     const field = editor.state.fields[fieldname]
     return [
       group('move', fieldMoves(fieldname)),
+      group('add', [addField(__('Add field below'), { fieldname })]),
       editor.state.canChangeFields &&
         group('switches', [
           {
@@ -130,6 +138,7 @@ export function useEditorMenus(editor, partLabel) {
               onClick: () => editor.setColumnCount(section, count),
             })),
           },
+          addField(__('Add field'), { section: section.name }),
           isForm && {
             label: __('Add column'),
             icon: 'lucide-plus',
@@ -171,6 +180,9 @@ export function useEditorMenus(editor, partLabel) {
           onClick: () => editor.moveColumn(section, index, 1),
           slots: keyHint('Alt →'),
         },
+      ]),
+      group('add', [
+        addField(__('Add field'), { section: section.name, column: index }),
       ]),
       last > 0 &&
         group('remove', [
