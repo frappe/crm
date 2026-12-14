@@ -293,7 +293,10 @@
 
 <script setup>
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
-import { getListPageGroups } from '@/components/ContextMenu/listMenu'
+import {
+  getListPageGroups,
+  hasOwnMenu,
+} from '@/components/ContextMenu/listMenu'
 import CustomActions from '@/components/CustomActions.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
 import GenericCardsView from '@/components/Cards/GenericCardsView.vue'
@@ -731,13 +734,11 @@ const pageMenu = computed(() =>
     : [],
 )
 
-// a right-click on a control with its own menu (a dropdown, a quick filter's
-// picker) keeps the browser's menu, not the page's
+// a right-click on a control with its own menu, or on the bulk bar, keeps
+// the browser's menu, not the page's
 function keepOwnMenus(event) {
-  if (event.target.closest?.(OWN_MENU_CONTROLS)) event.stopPropagation()
+  if (hasOwnMenu(event.target)) event.stopPropagation()
 }
-const OWN_MENU_CONTROLS =
-  '[aria-haspopup]:not([aria-haspopup="dialog"]), [role="combobox"]'
 // the header's right-click menu edits the view's columns, filters and Group by
 const columnMenu = useListColumnMenu({
   view,

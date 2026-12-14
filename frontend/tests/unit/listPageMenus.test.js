@@ -4,6 +4,7 @@ import {
   getKanbanColumnGroups,
   getListPageGroups,
   getViewCrumbGroups,
+  hasOwnMenu,
 } from '@/components/ContextMenu/listMenu'
 import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -226,5 +227,36 @@ describe('a Kanban column header menu (L-6)', () => {
     groups[1].items[0].onClick()
     expect(onNew).toHaveBeenCalled()
     expect(remove).toHaveBeenCalled()
+  })
+})
+
+describe('where the page menu does not open', () => {
+  function target(html) {
+    document.body.innerHTML = html
+    return document.querySelector('[data-target]')
+  }
+
+  it('leaves the bulk bar and controls with their own menu to the browser', () => {
+    const bulkBar = target(
+      '<div role="toolbar"><span>2 selected</span><button data-target>Edit</button></div>',
+    )
+    expect(hasOwnMenu(bulkBar)).toBe(true)
+    expect(
+      hasOwnMenu(target('<button aria-haspopup="menu" data-target>⋯</button>')),
+    ).toBe(true)
+    expect(hasOwnMenu(target('<input role="combobox" data-target />'))).toBe(
+      true,
+    )
+  })
+
+  it('opens on empty space and on buttons with no menu of their own, such as Filter', () => {
+    expect(hasOwnMenu(target('<div><span data-target></span></div>'))).toBe(
+      false,
+    )
+    expect(
+      hasOwnMenu(
+        target('<button aria-haspopup="dialog" data-target>Filter</button>'),
+      ),
+    ).toBe(false)
   })
 })
