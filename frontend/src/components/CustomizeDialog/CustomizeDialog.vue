@@ -85,6 +85,7 @@
             :key="editor.selectedField.value.fieldname"
             :field="editor.selectedField.value"
             :menu="menus.fieldMenu(editor.selectedField.value.fieldname)"
+            :fields="editor.state.fields"
             :canChange="editor.state.canChangeFields"
             :focusLabel="Boolean(editor.selection.value?.focusLabel)"
             @back="editor.select.none()"
@@ -315,12 +316,20 @@ useEventListener(window, 'keydown', (event) => {
     content?.contains(event.target) || event.target === document.body
   if (!isOurs || event.defaultPrevented) return
   if (event.key === 'Escape') {
-    // an open list (Links to, Type) takes this Esc for itself
+    // an open list (Links to, Type) or a layer over the dialog (a condition's editor) takes this Esc for itself,
+    // also when focus fell to the page as a list in it closed
     if (event.target.getAttribute?.('aria-expanded') === 'true') return
+    if (getTopLayer() !== content) return
     event.preventDefault()
     escape()
   } else if (event.altKey && event.key.startsWith('Arrow')) onAltArrow(event)
 })
+
+// reka marks every dismissable layer (dialog, popover, list) and portals each new one after the last
+function getTopLayer() {
+  const layers = document.querySelectorAll('[data-dismissable-layer]')
+  return layers[layers.length - 1]
+}
 
 function onAltArrow(event) {
   if (event.target.closest?.('input, textarea, [contenteditable]')) return
