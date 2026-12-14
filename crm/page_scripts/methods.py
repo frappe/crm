@@ -13,8 +13,13 @@ VARIABLE_KINDS = (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWOR
 
 
 def get_api_script_names() -> list[str]:
-	"""The names a page script may call as enabled API Server Scripts; none while server scripts are off."""
-	return sorted(get_server_script_map().get("_api", {})) if is_safe_exec_enabled() else []
+	"""The names a page script may call as enabled API Server Scripts; none while server scripts are off.
+
+	Frappe files every other non-DocType-Event script (a Scheduler Event) under `_api` too, with no name.
+	"""
+	if not is_safe_exec_enabled():
+		return []
+	return sorted(name for name in get_server_script_map().get("_api", {}) if name)
 
 
 class MethodCall:
