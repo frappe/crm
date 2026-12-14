@@ -257,7 +257,7 @@ class TestGetScriptContext(IntegrationTestCase):
 			{
 				"create_lead": {
 					"form": "CRM Lead · Quick Entry",
-					"calls": "crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log",
+					"calls": "crm.api.lead.create_lead_from_call_log",
 					"dialogSize": "3xl",
 				}
 			},
@@ -282,7 +282,7 @@ class TestGetScriptContext(IntegrationTestCase):
 			header["actions"]["convert"],
 			{
 				"form": "CRM Deal · Required Fields · existing: organization, contact",
-				"calls": "crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal",
+				"calls": "crm.api.lead.convert_to_deal",
 				"dialogSize": "xl",
 			},
 		)
@@ -298,7 +298,7 @@ class TestGetScriptContext(IntegrationTestCase):
 			deal["action"],
 			{
 				"form": "CRM Deal · Quick Entry · existing: organization, contact",
-				"calls": "crm.fcrm.doctype.crm_deal.crm_deal.create_deal",
+				"calls": "crm.api.deal.create_deal",
 				"dialogSize": "3xl",
 			},
 		)

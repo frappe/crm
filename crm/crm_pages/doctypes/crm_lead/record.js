@@ -92,7 +92,7 @@ export default {
       },
       defaults: (page) => getDealValuesFromLead(page.doc),
       beforeRun: (page, values) => runOldConvertHook(page.doc, values),
-      run: 'crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal',
+      run: 'crm.api.lead.convert_to_deal',
       args: (page, { organization, contact, ...deal }) => ({
         lead: page.doc.name,
         deal,

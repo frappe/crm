@@ -157,18 +157,15 @@ describe('New deal', () => {
       status: 'Qualification',
       organization: 'Acme',
     })
-    expect(page.call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.crm_deal.crm_deal.create_deal',
-      {
-        doc: {
-          no_of_employees: '1-10',
-          deal_owner: 'sam@a.com',
-          status: 'Qualification',
-          organization: 'Acme',
-          annual_revenue: '100000',
-        },
+    expect(page.call).toHaveBeenCalledWith('crm.api.deal.create_deal', {
+      doc: {
+        no_of_employees: '1-10',
+        deal_owner: 'sam@a.com',
+        status: 'Qualification',
+        organization: 'Acme',
+        annual_revenue: '100000',
       },
-    )
+    })
     expect(page.open).toHaveBeenCalledWith('CRM Deal', 'CRM-DEAL-9')
     expect(capture).toHaveBeenCalledWith('deal_created')
   })

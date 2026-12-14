@@ -94,7 +94,7 @@ def _create_lead(doc, account) -> str:
 def _create_deal(doc, account) -> str:
 	"""A deal's mobile number comes from its primary contact, so the sender becomes that
 	contact; an existing contact with the number is reused."""
-	from crm.fcrm.doctype.crm_deal.crm_deal import create_contact
+	from crm.api.deal.creation import create_contact
 
 	profile = frappe.get_cached_doc("WA Profile", doc.to)
 	contact = create_contact({"first_name": profile.profile_name, "mobile_no": profile.phone_number})

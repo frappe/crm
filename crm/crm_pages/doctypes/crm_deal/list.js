@@ -34,7 +34,7 @@ export default {
         statuses: 'dealStatuses',
       }),
     beforeRun: checkContactValues,
-    run: 'crm.fcrm.doctype.crm_deal.crm_deal.create_deal',
+    run: 'crm.api.deal.create_deal',
     args: (page, values) => ({ doc: toServerValues(values) }),
     afterRun: afterDealCreated,
   },

@@ -10,13 +10,22 @@ from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 from frappe.utils import validate_email_address
 
+from crm.api import lead as lead_api
+from crm.api.deprecation import moved_to
+from crm.api.lead import conversion
+from crm.api.lead.conversion import (  # released import path
+	existing_deal,
+	lock_lead,
+	mark_converted,
+	settle_converted,
+	validate_conversion_access,
+)
 from crm.api.record.additional_activities import (
 	SLA_TRACKING_FIELDS,
 	get_call_note_and_task_rows,
 	get_sla_rows,
 )
 from crm.api.whatsapp import guard_doc_recipient_change
-from crm.automation.events import emit_lead_converted
 from crm.fcrm.doctype.crm_products.crm_products import set_product_totals
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
 from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import (
@@ -482,7 +491,7 @@ class CRMLead(Document):
 			sla.apply(self)
 
 	def convert_to_deal(self, deal=None):
-		return convert_to_deal(lead=self.name, doc=self, deal=deal)
+		return conversion.convert(self.name, deal=deal, doc=self)
 
 	@staticmethod
 	def get_non_filterable_fields():
@@ -497,7 +506,8 @@ class CRMLead(Document):
 		}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
+@moved_to(lead_api.convert_to_deal)
 def convert_to_deal(
 	lead: str,
 	doc: Document | None = None,
@@ -506,58 +516,14 @@ def convert_to_deal(
 	existing_organization: str | None = None,
 	if_converted: str = "Fail",
 ):
-	"""Convert a Lead into a Deal.
-
-	`if_converted` decides what an already-converted Lead does: "Fail" (the default) refuses,
-	"Return Existing" replays the first one - which is what makes an automation retry
-	idempotent - and "Create" makes another Deal.
-	"""
-	validate_conversion_access(lead, doc)
-	lead = lock_lead(lead)
-	existing = existing_deal(lead.name)
-	if existing and if_converted != "Create":
-		return settle_converted(lead, existing, if_converted)
-	if frappe.get_cached_value("CRM Lead Status", lead.status, "type") == "Lost":
-		frappe.throw(_("Cannot convert a lead with status {0}").format(lead.status))
-
-	contact = lead.create_contact(existing_contact, False)
-	organization = lead.create_organization(existing_organization)
-	new_deal = lead.create_deal(contact, organization, deal)
-	mark_converted(lead)
-	emit_lead_converted(lead, new_deal, contact, organization)
-	return new_deal
-
-
-def validate_conversion_access(lead: str, doc: Document | None = None):
-	if doc and doc.flags.get("ignore_permissions"):
-		return
-	if not frappe.has_permission("CRM Lead", "write", lead):
-		frappe.throw(_("Not allowed to convert Lead to Deal"), frappe.PermissionError)
-
-
-def lock_lead(lead: str):
-	"""Serialize concurrent conversions of the same Lead before reading its state."""
-	table = frappe.qb.DocType("CRM Lead")
-	frappe.qb.from_(table).select(table.name).where(table.name == lead).for_update().run()
-	return frappe.get_doc("CRM Lead", lead)
-
-
-def existing_deal(lead: str) -> str | None:
-	return frappe.db.get_value("CRM Deal", {"lead": lead}, "name")
-
-
-def settle_converted(lead, deal: str, if_converted: str) -> str:
-	if if_converted == "Fail":
-		frappe.throw(_("Lead {0} is already converted to Deal {1}").format(lead.name, deal))
-	return deal
-
-
-def mark_converted(lead):
-	if frappe.db.exists("CRM Lead Status", "Qualified"):
-		lead.db_set("status", "Qualified")
-	lead.db_set("converted", 1)
-	if lead.sla and frappe.db.exists("CRM Communication Status", "Replied"):
-		lead.db_set("communication_status", "Replied")
+	return conversion.convert(
+		lead,
+		deal=frappe.parse_json(deal) if deal else None,
+		existing_contact=existing_contact,
+		existing_organization=existing_organization,
+		if_converted=if_converted,
+		doc=doc,
+	)
 
 
 def get_deal_fieldname(field, deal_meta):
