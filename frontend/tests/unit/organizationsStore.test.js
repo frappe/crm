@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
-const frappeRequest = vi.fn()
+const request = vi.fn()
 vi.mock('frappe-ui', () => ({
-  frappeRequest: (...args) => frappeRequest(...args),
+  useCall: (options) => ({ submit: () => request(options) }),
 }))
 
 import { organizationsStore } from '@/stores/organizations'
@@ -13,10 +13,10 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 60))
 describe('organizationsStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    frappeRequest.mockReset()
-    frappeRequest.mockImplementation(({ params }) =>
+    request.mockReset()
+    request.mockImplementation(({ params }) =>
       Promise.resolve(
-        JSON.parse(params.filters).name[1].map((name) => ({
+        params.filters.name[1].map((name) => ({
           name,
           organization_logo: `/files/${name}.png`,
         })),
@@ -31,15 +31,15 @@ describe('organizationsStore', () => {
     store.getOrganization('Acme')
     await flush()
 
-    expect(frappeRequest).toHaveBeenCalledTimes(1)
-    const { url, method, params } = frappeRequest.mock.calls[0][0]
-    expect(url).toBe('/api/method/frappe.client.get_list')
+    expect(request).toHaveBeenCalledTimes(1)
+    const { url, method, params } = request.mock.calls[0][0]
+    expect(url).toBe('/api/v2/document/CRM Organization')
     expect(method).toBe('GET')
-    expect(JSON.parse(params.fields)).toEqual(['name', 'organization_logo'])
-    expect(JSON.parse(params.filters)).toEqual({
-      name: ['in', ['Acme', 'Globex']],
+    expect(params).toEqual({
+      fields: ['name', 'organization_logo'],
+      filters: { name: ['in', ['Acme', 'Globex']] },
+      limit: 2,
     })
-    expect(params.limit_page_length).toBe(2)
     expect(store.getOrganization('Acme').organization_logo).toBe(
       '/files/Acme.png',
     )
@@ -51,8 +51,8 @@ describe('organizationsStore', () => {
       store.getOrganization(`Org ${index}`)
     await flush()
 
-    const sizes = frappeRequest.mock.calls.map(
-      ([{ params }]) => JSON.parse(params.filters).name[1].length,
+    const sizes = request.mock.calls.map(
+      ([{ params }]) => params.filters.name[1].length,
     )
     expect(sizes).toEqual([100, 100, 50])
     expect(store.getOrganization('Org 249').name).toBe('Org 249')
@@ -65,22 +65,22 @@ describe('organizationsStore', () => {
     store.getOrganization('Acme')
     store.getOrganization(null)
     await flush()
-    expect(frappeRequest).toHaveBeenCalledTimes(1)
+    expect(request).toHaveBeenCalledTimes(1)
 
     store.reload()
     expect(store.getOrganization('Acme')).toBeUndefined()
     await flush()
-    expect(frappeRequest).toHaveBeenCalledTimes(2)
+    expect(request).toHaveBeenCalledTimes(2)
   })
 
   it('asks again after a failed request', async () => {
-    frappeRequest.mockRejectedValueOnce(new Error('offline'))
+    request.mockRejectedValueOnce(new Error('offline'))
     const store = organizationsStore()
     store.getOrganization('Acme')
     await flush()
     store.getOrganization('Acme')
     await flush()
-    expect(frappeRequest).toHaveBeenCalledTimes(2)
+    expect(request).toHaveBeenCalledTimes(2)
     expect(store.getOrganization('Acme').name).toBe('Acme')
   })
 })

@@ -8,6 +8,7 @@ from frappe.tests import IntegrationTestCase
 
 import crm.api
 from crm.api import activities, doc, record
+from crm.api.deprecation import is_route
 from crm.api.record import connections
 from crm.api.record import ui as record_ui
 from crm.api.record.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
@@ -70,7 +71,8 @@ class DeprecatedPathRules:
 	"""Every moved method in `deprecated_module` is a `moved_to` wrapper that keeps its old path working.
 
 	It names a whitelisted replacement, accepts every HTTP method the replacement accepts,
-	and has the same `read_only`. `AgentApiRules` stays on the new module.
+	and has the same `read_only`. A method moved to a REST route only has to be in `moved`.
+	`AgentApiRules` stays on the new module.
 	"""
 
 	deprecated_module = None
@@ -100,7 +102,8 @@ class DeprecatedPathRules:
 	def get_moved_pairs(self):
 		for name in sorted(self.moved):
 			fn = getattr(self.deprecated_module, name)
-			yield fn, frappe.get_attr(fn.replaced_by)
+			if not is_route(fn.replaced_by):
+				yield fn, frappe.get_attr(fn.replaced_by)
 
 
 class TestRecordApiRules(AgentApiRules, IntegrationTestCase):

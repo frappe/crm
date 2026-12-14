@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { frappeRequest } from 'frappe-ui'
+import { useCall } from 'frappe-ui'
 import { reactive } from 'vue'
 
 // name → { name, organization_logo }, loaded only for the organizations a
@@ -33,19 +33,20 @@ export const organizationsStore = defineStore('crm-organizations', () => {
     }
   }
 
+  // one useCall per batch: a shared one aborts the request still in flight
   async function loadOrganizations(names) {
+    const read = useCall({
+      url: '/api/v2/document/CRM Organization',
+      method: 'GET',
+      params: {
+        fields: ['name', 'organization_logo'],
+        filters: { name: ['in', names] },
+        limit: names.length,
+      },
+      immediate: false,
+    })
     try {
-      const organizations = await frappeRequest({
-        url: '/api/method/frappe.client.get_list',
-        method: 'GET',
-        params: {
-          doctype: 'CRM Organization',
-          fields: JSON.stringify(['name', 'organization_logo']),
-          filters: JSON.stringify({ name: ['in', names] }),
-          limit_page_length: names.length,
-        },
-      })
-      for (const organization of organizations || []) {
+      for (const organization of (await read.submit()) || []) {
         organizationsByName[organization.name] = organization
       }
     } catch {

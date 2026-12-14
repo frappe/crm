@@ -55,3 +55,17 @@ class TestMovedTo(IntegrationTestCase):
 
 		with self.assertRaises(TypeError):
 			deprecation.moved_to(get_count)
+
+	def test_replacement_can_be_a_rest_route(self):
+		def get_count(doctype: str) -> int:
+			return 1
+
+		route = "GET /api/v2/document/CRM Organization"
+		old_fn = frappe.whitelist(methods=["GET"])(deprecation.moved_to(route)(get_count))
+
+		self.assertEqual(old_fn.replaced_by, route)
+		self.assertEqual(inspect.getdoc(old_fn), f"Deprecated: use {route}.")
+		self.assertFalse(getattr(old_fn, "read_only", False))
+		self.assertEqual(old_fn("CRM Lead"), 1)
+		with self.assertRaises(ValueError):
+			deprecation.moved_to("crm.api.session.get_organizations")

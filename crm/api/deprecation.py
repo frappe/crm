@@ -18,10 +18,16 @@ def moved_to(new_fn):
 	Put it under `@frappe.whitelist(...)`, which keeps the old path's own HTTP methods.
 	The old function keeps its signature; its body adapts old arguments and calls `new_fn`.
 	The wrapper copies `read_only` from `new_fn`, sets `replaced_by` and logs a deprecation.
+	`new_fn` can also be a REST route, such as "GET /api/v2/document/CRM Organization".
 	"""
-	if new_fn not in frappe.whitelisted:
+	if isinstance(new_fn, str):
+		if not is_route(new_fn):
+			raise ValueError(f"{new_fn} is not a REST route, such as 'GET /api/v2/document/<doctype>'")
+		new_path = new_fn
+	elif new_fn in frappe.whitelisted:
+		new_path = get_path(new_fn)
+	else:
 		raise TypeError(f"{get_path(new_fn)} is not whitelisted")
-	new_path = get_path(new_fn)
 
 	def decorate(old_fn):
 		old_path = get_path(old_fn)
@@ -55,6 +61,11 @@ def log_deprecated_call(old_path: str, new_path: str):
 	# Outside the dev server, Frappe loggers drop everything below ERROR.
 	logger.setLevel(logging.WARNING)
 	logger.warning(message)
+
+
+def is_route(path: str) -> bool:
+	method, _, url = path.partition(" ")
+	return method in ("GET", "POST", "PUT", "PATCH", "DELETE") and url.startswith("/api/")
 
 
 def get_path(fn) -> str:

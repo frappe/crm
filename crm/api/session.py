@@ -1,5 +1,4 @@
 import frappe
-import frappe.client
 
 from crm.api import team
 from crm.api.deprecation import moved_to
@@ -23,9 +22,8 @@ def get_user_info(users: str | list):
 
 
 @frappe.whitelist(methods=["GET", "POST"])
-@moved_to(frappe.client.get_list)
+@moved_to("GET /api/v2/document/CRM Organization")
 def get_organizations():
-	# the UI reads organizations through frappe.client.get_list, a page at a time
 	get_session_role_flags()
 
 	organizations = frappe.qb.get_query(
