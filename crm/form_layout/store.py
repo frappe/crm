@@ -11,6 +11,7 @@ A part's layout goes in and out as plain sections, the same for every store:
 import json
 
 import frappe
+from frappe import _
 from frappe.utils import random_string
 
 from crm.api.record.fields_layout import get_default_layout
@@ -86,13 +87,19 @@ class FormLayoutStore:
 		}
 
 	def save(self, sections: list[dict], tabs: list[dict] | None = None):
+		"""Store `sections`; a form part's go into `tabs` ([{name, label}], in that order), else into
+		the tabs it has. Keys this store does not edit stay as they were."""
 		stored = self.saved or self.shipped or self.default
-		kept = {section.get("name"): section for tab in self.get_tabs(stored) for section in tab["sections"]}
+		stored_tabs = self.get_tabs(stored)
+		kept = {section.get("name"): section for tab in stored_tabs for section in tab["sections"]}
 		merged = [from_section(section, kept.get(section.get("name")), self.part) for section in sections]
 		if self.part == "Side Panel":
 			layout = with_other_sections(merged, stored)
 		else:
-			layout = to_tabs([section.get("tab") for section in sections], merged, tabs or [])
+			kept_tabs = {tab["name"]: tab for tab in stored_tabs}
+			given = stored_tabs if tabs is None else tabs
+			tabs = [from_tab(tab, kept_tabs.get(tab.get("name"))) for tab in given]
+			layout = to_tabs([section.get("tab") for section in sections], merged, tabs)
 		self.write(json.dumps(layout))
 
 	def reset(self):
@@ -208,22 +215,33 @@ def from_column(column: dict, kept: dict | None) -> dict:
 	return stored
 
 
-def to_tabs(tab_names: list, sections: list[dict], tabs: list[dict]) -> list[dict]:
-	"""Sections back into their tabs, in the order given.
+def from_tab(tab: dict, kept: dict | None) -> dict:
+	"""A tab as CRM Fields Layout keeps it, without its sections; keys this store does not edit stay."""
+	stored = {key: value for key, value in (kept or {}).items() if key != "sections"}
+	stored["name"] = tab.get("name") or "tab_" + random_string(4)
+	if tab.get("label"):
+		stored["label"] = tab["label"]
+	else:
+		stored.pop("label", None)
+	return stored
 
-	A section on an unknown tab, or on a tab already passed, joins the tab before it.
+
+def to_tabs(tab_names: list, sections: list[dict], tabs: list[dict]) -> list[dict]:
+	"""Sections into their tabs, the tabs in the order given; a tab with no sections stays.
+
+	A section on an unknown tab joins the tab of the section before it, or the first tab.
 	"""
-	labels = {tab.get("name"): tab.get("label") for tab in tabs}
-	result = []
+	names = [tab["name"] for tab in tabs]
+	if len(set(names)) != len(names):
+		frappe.throw(_("Two tabs have the same name."), frappe.ValidationError)
+	result = [{**tab, "sections": []} for tab in tabs] or [
+		{"name": "tab_" + random_string(4), "sections": []}
+	]
+	by_name = {tab["name"]: tab for tab in result}
+	into = result[0]
 	for tab_name, section in zip(tab_names, sections, strict=True):
-		is_next_tab = tab_name in labels and tab_name not in [tab["name"] for tab in result]
-		if not result or is_next_tab:
-			name = tab_name if tab_name in labels else "tab_" + random_string(4)
-			result.append({"name": name, "label": labels.get(name), "sections": []})
-		result[-1]["sections"].append(section)
-	for tab in result:
-		if not tab["label"]:
-			tab.pop("label")
+		into = by_name.get(tab_name, into)
+		into["sections"].append(section)
 	return result
 
 

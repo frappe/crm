@@ -69,7 +69,9 @@ def save_form_layout(
 	doctype: the DocType whose layout to save; for "Grid Row", the table's child DocType.
 	part: "Details", "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
 	sections: the part's sections, as get_form_layout returns them; leave out to keep the layout.
-	tabs: the part's tabs, [{name, label}], as get_form_layout returns them.
+		Each section's tab names the tab it is on.
+	tabs: the part's tabs in order, [{name, label}], as get_form_layout returns them; a tab with no
+		sections is kept, and a renamed tab keeps its name. Leave out to keep the tabs it has.
 	fields: field-wide changes by fieldname, such as {"status": {"reqd": 1, "label": "Stage"}}.
 	new_fields: fields to make, each with key, label, fieldtype, options and any property.
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype.

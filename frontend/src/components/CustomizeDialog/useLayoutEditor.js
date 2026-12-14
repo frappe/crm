@@ -4,6 +4,8 @@ import { insertFieldAt } from './addFieldSpot'
 import { NEW_FIELD_TYPES, typeOf } from './fieldTypes'
 import * as moves from './layoutMoves'
 import { isFormPart } from './parts'
+import { moveSectionInTab, orderSectionsInTab } from './tabMoves'
+import { useLayoutTabs } from './useLayoutTabs'
 import {
   createLayoutResource,
   getDefaultLayout,
@@ -42,12 +44,17 @@ export function useLayoutEditor(part) {
   })
   const loaded = ref(null)
   const selection = ref(null)
+  const newSection = () => ({
+    label: __('New section'),
+    columns: isForm ? 2 : 1,
+  })
+  const tabs = useLayoutTabs(state, selection, newSection)
   let newFieldCount = 0
 
   function load(data) {
     loaded.value = data
     state.sections = JSON.parse(JSON.stringify(data.sections))
-    state.tabs = data.tabs
+    state.tabs = JSON.parse(JSON.stringify(data.tabs))
     state.fields = Object.fromEntries(
       data.fields.map((field) => [field.fieldname, { ...field }]),
     )
@@ -73,7 +80,8 @@ export function useLayoutEditor(part) {
   const isLayoutChanged = computed(
     () =>
       state.isReset ||
-      JSON.stringify(state.sections) !== JSON.stringify(loaded.value?.sections),
+      layoutKey(state) !==
+        layoutKey(loaded.value || { tabs: [], sections: [] }),
   )
   const isDirty = computed(
     () =>
@@ -132,14 +140,17 @@ export function useLayoutEditor(part) {
     none: () => (selection.value = null),
     field: (fieldname) => {
       aim(sectionOf(fieldname))
+      tabs.reveal(sectionOf(fieldname))
       selection.value = { kind: 'field', fieldname }
     },
     section: (section) => {
       aim(section)
+      tabs.reveal(section)
       selection.value = { kind: 'section', name: section.name }
     },
     column: (section, index) => {
       aim(section)
+      tabs.reveal(section)
       selection.value = {
         kind: 'column',
         section: section.name,
@@ -151,14 +162,19 @@ export function useLayoutEditor(part) {
   const sectionIndex = (section) => state.sections.indexOf(section)
   const sectionOf = (fieldname) =>
     state.sections[moves.findField(state.sections, fieldname)?.sectionIndex]
+  // a field steps up and down through its own tab's sections only
+  const fieldSiblings = (fieldname) => {
+    const section = sectionOf(fieldname)
+    return section ? tabs.siblingsOf(section) : []
+  }
 
   // where a click in the panel lands a field: the end of the last column of
-  // the section last selected or changed, else the first section
+  // the open tab's section last selected or changed, else its first section
   const targetName = ref(null)
   const targetSection = computed(
     () =>
-      state.sections.find((section) => section.name === targetName.value) ||
-      state.sections[0],
+      tabs.shown.value.find((section) => section.name === targetName.value) ||
+      tabs.shown.value[0],
   )
   const aim = (section) => section && (targetName.value = section.name)
   /** A panel row is hovered: the editing area shows where a click lands it. */
@@ -173,14 +189,18 @@ export function useLayoutEditor(part) {
   }
 
   function ensureSection() {
-    if (state.sections.length) return
-    moves.addSection(state.sections, null, { label: '', columns: 1 })
+    if (tabs.shown.value.length) return
+    moves.addSection(state.sections, null, {
+      label: '',
+      columns: 1,
+      tab: tabs.openTab.value?.name,
+    })
   }
 
   /** Adds a field at the end of `section`'s last column, or at `spot` (addFieldSpot.js) in it. */
   function addField(fieldname, section = targetSection.value, spot = null) {
     ensureSection()
-    section ||= state.sections[0]
+    section ||= tabs.shown.value[0]
     if (spot) insertFieldAt(spot, fieldname)
     else moves.appendField(state.sections, fieldname, sectionIndex(section))
     aim(section)
@@ -254,21 +274,26 @@ export function useLayoutEditor(part) {
     cancel: () => (renaming.value = null),
   }
 
+  // without `afterSection`, after the open tab's last section
   function addSection(afterSection) {
+    const after = afterSection || tabs.shown.value.at(-1)
     const index = moves.addSection(
       state.sections,
-      afterSection ? sectionIndex(afterSection) : null,
-      { label: __('New section'), columns: isForm ? 2 : 1 },
+      after ? sectionIndex(after) : null,
+      { ...newSection(), tab: tabs.openTab.value?.name },
     )
     select.section(state.sections[index])
     rename.start(state.sections[index])
   }
 
-  /** Puts the sections in the order of `names`, as a drag leaves them. */
+  /** Puts the open tab's sections in the order of `names`, as a drag leaves them. */
   function orderSections(names) {
-    state.sections = names.map((name) =>
-      state.sections.find((section) => section.name === name),
-    )
+    if (tabs.openTab.value)
+      orderSectionsInTab(state.sections, tabs.openTab.value.name, names)
+    else
+      state.sections = names.map((name) =>
+        state.sections.find((section) => section.name === name),
+      )
   }
 
   function removeSection(section) {
@@ -277,7 +302,7 @@ export function useLayoutEditor(part) {
   }
 
   function moveSection(section, by) {
-    moves.moveSection(state.sections, sectionIndex(section), by)
+    moveSectionInTab(state.sections, section, by)
   }
 
   function setColumnCount(section, count) {
@@ -302,8 +327,14 @@ export function useLayoutEditor(part) {
   function stepSelection(direction) {
     const by = direction === 'up' || direction === 'left' ? -1 : 1
     const vertical = direction === 'up' || direction === 'down'
-    if (selectedField.value)
-      moves.stepField(state.sections, selectedField.value.fieldname, direction)
+    if (tabs.selectedTab.value && !vertical)
+      tabs.move(tabs.selectedTab.value, by)
+    else if (selectedField.value)
+      moves.stepField(
+        fieldSiblings(selectedField.value.fieldname),
+        selectedField.value.fieldname,
+        direction,
+      )
     else if (selectedColumn.value && !vertical)
       moveColumn(selectedColumn.value.section, selectedColumn.value.index, by)
     else if (selectedSection.value && vertical)
@@ -311,7 +342,7 @@ export function useLayoutEditor(part) {
   }
 
   // the default layout Reset put in the editor; Save then removes the saved one
-  let defaultSections = null
+  let defaultLayout = null
 
   /** Puts the part's default layout in the editor; nothing is stored until Save. */
   async function reset() {
@@ -319,7 +350,7 @@ export function useLayoutEditor(part) {
     state.sections = data.sections
     state.tabs = data.tabs
     state.isReset = true
-    defaultSections = JSON.stringify(data.sections)
+    defaultLayout = layoutKey(data)
     select.none()
   }
 
@@ -335,8 +366,7 @@ export function useLayoutEditor(part) {
   )
 
   async function save() {
-    const isResetOnly =
-      state.isReset && JSON.stringify(state.sections) === defaultSections
+    const isResetOnly = state.isReset && layoutKey(state) === defaultLayout
     const fields = fieldChanges.value
     const newFields = state.newFields.map((key) => ({
       key,
@@ -375,10 +405,10 @@ export function useLayoutEditor(part) {
     justAdded,
     renaming,
     rename,
+    tabs,
     unfinishedField,
     placeDropped,
     select,
-    sectionIndex,
     addField,
     removeField,
     createField,
@@ -391,9 +421,9 @@ export function useLayoutEditor(part) {
     moveColumn,
     removeColumn,
     stepField: (fieldname, direction) =>
-      moves.stepField(state.sections, fieldname, direction),
+      moves.stepField(fieldSiblings(fieldname), fieldname, direction),
     canStepField: (fieldname, direction) =>
-      moves.canStepField(state.sections, fieldname, direction),
+      moves.canStepField(fieldSiblings(fieldname), fieldname, direction),
     moveFieldToSection: (fieldname, section) =>
       moves.moveFieldToSection(
         state.sections,
@@ -412,6 +442,11 @@ function getOptions(field) {
   if (field.fieldtype !== 'Select') return field.options || ''
   const options = field.optionRows.map((o) => o.trim()).filter(Boolean)
   return (field.startsEmpty ? ['', ...options] : options).join('\n')
+}
+
+// what Save stores of the layout, to compare
+function layoutKey({ tabs, sections }) {
+  return JSON.stringify([tabs, sections])
 }
 
 function pick(object, keys) {

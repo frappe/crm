@@ -1,6 +1,8 @@
 import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
-import { h } from 'vue'
 import { MAX_COLUMNS } from './layoutMoves'
+import { group, keyHint } from './menuItems'
+import { moveToTabItem } from './tabMenus'
+import { sectionsOf, tabLabel } from './tabMoves'
 
 /**
  * The Customize dialog's menus, one list per kind of target; the ⋯ button and
@@ -60,7 +62,13 @@ export function useEditorMenus(editor, partLabel, picker) {
     const place = editor.state.sections.find((section) =>
       section.columns.some((column) => column.fields.includes(fieldname)),
     )
-    const others = editor.state.sections.filter((section) => section !== place)
+    const others = sectionItems(
+      (section) => section !== place,
+      (section) => ({
+        label: sectionLabel(section),
+        onClick: () => editor.moveFieldToSection(fieldname, section),
+      }),
+    )
     return [
       step(__('Move up'), 'lucide-arrow-up', 'up', 'Alt ↑'),
       step(__('Move down'), 'lucide-arrow-down', 'down', 'Alt ↓'),
@@ -81,16 +89,14 @@ export function useEditorMenus(editor, partLabel, picker) {
       others.length > 0 && {
         label: __('Move to section'),
         icon: 'lucide-corner-down-right',
-        submenu: others.map((section) => ({
-          label: sectionLabel(section),
-          onClick: () => editor.moveFieldToSection(fieldname, section),
-        })),
+        submenu: others,
       },
     ].filter(Boolean)
   }
 
   function sectionMenu(section) {
-    const index = editor.sectionIndex(section)
+    const siblings = editor.tabs.siblingsOf(section)
+    const index = siblings.indexOf(section)
     const isFull = section.columns.length >= MAX_COLUMNS
     return [
       group(
@@ -102,12 +108,13 @@ export function useEditorMenus(editor, partLabel, picker) {
             onClick: () => editor.moveSection(section, -1),
             slots: keyHint('Alt ↑'),
           },
-          index < editor.state.sections.length - 1 && {
+          index < siblings.length - 1 && {
             label: __('Move down'),
             icon: 'lucide-arrow-down',
             onClick: () => editor.moveSection(section, 1),
             slots: keyHint('Alt ↓'),
           },
+          moveToTabItem(editor, section),
         ].filter(Boolean),
       ),
       // off is Never; on shows it again, by its saved condition if it has one
@@ -198,11 +205,26 @@ export function useEditorMenus(editor, partLabel, picker) {
 
   /** A "Fields to add" row: one Add item per section. */
   function addRowMenu(fieldname) {
-    return editor.state.sections.map((section) => ({
-      label: __('Add to {0}', [sectionLabel(section)]),
-      icon: 'lucide-plus',
-      onClick: () => editor.addField(fieldname, section),
-    }))
+    return sectionItems(
+      () => true,
+      (section) => ({
+        label: __('Add to {0}', [sectionLabel(section)]),
+        icon: 'lucide-plus',
+        onClick: () => editor.addField(fieldname, section),
+      }),
+    )
+  }
+
+  /** The sections `isIn` keeps, as `item(section)` each; under their tab's name while the part has a tab row. */
+  function sectionItems(isIn, item) {
+    const sections = editor.state.sections.filter(isIn)
+    if (!editor.tabs.hasRow.value) return sections.map(item)
+    return editor.state.tabs
+      .map((tab) => ({
+        group: tabLabel(tab),
+        options: sectionsOf(sections, tab.name).map(item),
+      }))
+      .filter((tabGroup) => tabGroup.options.length)
   }
 
   /**
@@ -232,15 +254,4 @@ export function useEditorMenus(editor, partLabel, picker) {
 
 export function sectionLabel(section) {
   return section.label || __('Untitled section')
-}
-
-function group(key, options) {
-  return { group: key, hideLabel: true, options }
-}
-
-function keyHint(keys) {
-  return {
-    suffix: () =>
-      h('span', { class: 'ml-auto pl-6 text-base text-ink-gray-5' }, keys),
-  }
 }

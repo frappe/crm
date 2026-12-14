@@ -127,25 +127,25 @@ export function removeColumn(section, index) {
   return true
 }
 
-export function moveSection(sections, index, by) {
-  const to = index + by
-  if (to < 0 || to >= sections.length) return index
-  sections.splice(to, 0, sections.splice(index, 1)[0])
-  return to
+/**
+ * Adds a section after `afterIndex` (at the end without one), on `tab` or else
+ * the same tab as the section before it; returns its index.
+ */
+export function addSection(sections, afterIndex, { label, columns = 1, tab }) {
+  const index = afterIndex ?? sections.length - 1
+  tab ??= sections[index]?.tab ?? sections[0]?.tab ?? ''
+  sections.splice(index + 1, 0, newSection({ label, columns, tab }))
+  return index + 1
 }
 
-/** Adds a section after `afterIndex` (at the end without one), on the same tab; returns its index. */
-export function addSection(sections, afterIndex, { label, columns = 1 }) {
-  const index = afterIndex ?? sections.length - 1
-  const tab = sections[index]?.tab ?? sections[0]?.tab ?? ''
-  sections.splice(index + 1, 0, {
+export function newSection({ label, columns = 1, tab = '' }) {
+  return {
     name: uniqueName('section'),
     label,
     tab,
     collapsed: false,
     columns: Array.from({ length: columns }, () => newColumn()),
-  })
-  return index + 1
+  }
 }
 
 /** Removes a section; returns its fieldnames, which go back to Fields to add. */
