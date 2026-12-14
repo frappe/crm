@@ -13,14 +13,9 @@ class TestContactLinkedDeals(CRMTestCase):
 		make_user("rep2-45892@example.com", roles=["Sales User"])
 
 	def setUp(self):
-		frappe.db.savepoint("test_contact_deals")
 		self.contact = frappe.get_doc({"doctype": "Contact", "first_name": "Contact Deals"}).insert(
 			ignore_permissions=True
 		)
-
-	def tearDown(self):
-		frappe.set_user("Administrator")
-		frappe.db.rollback(save_point="test_contact_deals")
 
 	def test_lists_the_deals_that_name_the_contact(self):
 		own = make_deal("rep1-45892@example.com", self.contact.name)
@@ -36,6 +31,7 @@ class TestContactLinkedDeals(CRMTestCase):
 		own = make_deal("rep1-45892@example.com", self.contact.name)
 		make_deal("rep2-45892@example.com", self.contact.name)
 
+		self.addCleanup(frappe.set_user, "Administrator")
 		frappe.set_user("rep1-45892@example.com")
 		deals = get_linked_deals(self.contact.name)
 

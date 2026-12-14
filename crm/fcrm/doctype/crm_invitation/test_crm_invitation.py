@@ -136,7 +136,7 @@ class TestCRMInvitation(FrappeTestCase):
 		frappe.set_user("desk-sales-manager@example.com")
 		self.addCleanup(frappe.set_user, "Administrator")
 
-		with self.assertRaises(frappe.PermissionError):
+		with patch.dict(frappe.local.flags, in_test=False), self.assertRaises(frappe.PermissionError):
 			invitation.accept_invitation()
 
 	def test_desk_accept_mails_new_user_a_set_password_link(self):
