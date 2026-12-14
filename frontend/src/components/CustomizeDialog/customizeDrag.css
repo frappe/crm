@@ -15,11 +15,17 @@
   visibility: hidden;
 }
 
-/* a section held over a tab's name lands in that tab, not in the list: no
-   landing line, and only its title line in the hand, below the pointer so
-   the tab's ring shows */
-.customize-over-tab [data-section].customize-drag-slot {
+/* a section or field held over a tab's name lands in that tab, not in the
+   list: no landing line; a section shows only its title line in the hand;
+   both sit below the pointer so the tab's ring shows */
+.customize-over-tab .customize-drag-slot:is([data-section], [data-field]) {
   visibility: hidden;
+}
+.customize-carried > .customize-drag-origin {
+  display: none;
+}
+.customize-over-tab .customize-drag-item[data-field] {
+  translate: 0 3rem;
 }
 .customize-over-tab .customize-drag-item[data-section] {
   @apply rounded-4 shadow-lg;

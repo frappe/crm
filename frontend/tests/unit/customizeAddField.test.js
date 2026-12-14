@@ -88,6 +88,19 @@ describe('Customize dialog: Add field', () => {
     ])
   })
 
+  it('from a column’s button: the end of that column, open under that button', () => {
+    const { editor, picker } = details
+    const deal = editor.state.sections[0]
+    picker.open({ section: 'deal', column: 0 })
+    expect(picker.isOpenIn(deal, 0)).toBe(true)
+    expect(picker.isOpenIn(deal, 1)).toBe(false)
+    picker.pickField('phone')
+    expect(fieldsOf(editor, 0)).toEqual([
+      ['status', 'owner', 'phone'],
+      ['amount'],
+    ])
+  })
+
   it('from a field’s menu: just below that field', () => {
     const { editor, menus } = details
     item(menus.fieldMenu('status'), 'Add field below').onClick()

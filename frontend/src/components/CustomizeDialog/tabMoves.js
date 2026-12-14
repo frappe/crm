@@ -1,4 +1,4 @@
-import { newSection } from './layoutMoves'
+import { findField, moveFieldToSection, newSection } from './layoutMoves'
 
 /**
  * Moves on a form part's tabs, as the Customize dialog makes them. A tab is
@@ -86,14 +86,18 @@ export function moveSectionInTab(sections, section, by) {
   return true
 }
 
-/** Puts a tab's sections in the order of `names`, as a drag leaves them; other tabs' sections keep their places. */
-export function orderSectionsInTab(sections, tabName, names) {
-  const places = sections
-    .map((section, index) => (section.tab === tabName ? index : -1))
-    .filter((index) => index !== -1)
-  const ordered = names.map((name) => sections.find((s) => s.name === name))
-  if (ordered.length !== places.length || ordered.includes(undefined)) return
-  places.forEach((place, index) => (sections[place] = ordered[index]))
+/**
+ * Moves a field to the end of another tab: into its last section, as Move to
+ * section places it, or into a new section made of `section` ({ label,
+ * columns }) when the tab has none.
+ */
+export function moveFieldToTab(sections, fieldname, tabName, section) {
+  const place = findField(sections, fieldname)
+  if (!place || sections[place.sectionIndex].tab === tabName) return
+  if (!sectionsOf(sections, tabName).length)
+    sections.push(newSection({ ...section, tab: tabName }))
+  const last = sectionsOf(sections, tabName).at(-1)
+  moveFieldToSection(sections, fieldname, sections.indexOf(last))
 }
 
 function uniqueName(tabs) {

@@ -1,6 +1,8 @@
 import { onBeforeUnmount } from 'vue'
 import './drag.css'
 
+const RELEASE_EVENTS = ['pointerup', 'mouseup', 'touchend']
+
 /**
  * Drag options for a Draggable list of the Arrange page: a drag starts after
  * 4px; the item's image, lifted with a shadow, follows the pointer; a faded
@@ -49,8 +51,18 @@ export function useSortDrag(onMove) {
       document.dispatchEvent(new MouseEvent(type, { bubbles: true }))
   }
 
+  // Sortable counts every sibling for the drop index, so the faded copy
+  // must be gone before its drop handler on the document runs: else a drop
+  // in place reads as a move one row down
+  function removeOriginOnRelease() {
+    for (const type of RELEASE_EVENTS)
+      window.addEventListener(type, removeOrigin, { capture: true, once: true })
+  }
+
   function stop() {
     removeOrigin()
+    for (const type of RELEASE_EVENTS)
+      window.removeEventListener(type, removeOrigin, { capture: true })
     window.removeEventListener('keydown', cancelOnEscape, true)
     document.body.classList.remove('customize-dragging')
   }
@@ -79,6 +91,7 @@ export function useSortDrag(onMove) {
     onStart(event) {
       isCancelled = false
       if (event?.item) leaveOrigin(event.item)
+      removeOriginOnRelease()
       window.addEventListener('keydown', cancelOnEscape, true)
       // a disabled button under the pointer would swallow the release
       document.body.classList.add('customize-dragging')

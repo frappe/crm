@@ -4,7 +4,7 @@ import { insertFieldAt } from './addFieldSpot'
 import { NEW_FIELD_TYPES, typeOf } from './fieldTypes'
 import * as moves from './layoutMoves'
 import { isFormPart } from './parts'
-import { moveSectionInTab, orderSectionsInTab } from './tabMoves'
+import { moveSectionInTab } from './tabMoves'
 import { useLayoutTabs } from './useLayoutTabs'
 import {
   createLayoutResource,
@@ -286,14 +286,11 @@ export function useLayoutEditor(part) {
     rename.start(state.sections[index])
   }
 
-  /** Puts the open tab's sections in the order of `names`, as a drag leaves them. */
+  /** Puts the sections, every tab's, in the order of `names`, as a drag leaves them. */
   function orderSections(names) {
-    if (tabs.openTab.value)
-      orderSectionsInTab(state.sections, tabs.openTab.value.name, names)
-    else
-      state.sections = names.map((name) =>
-        state.sections.find((section) => section.name === name),
-      )
+    state.sections = names.map((name) =>
+      state.sections.find((section) => section.name === name),
+    )
   }
 
   function removeSection(section) {

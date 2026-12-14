@@ -1,4 +1,4 @@
-<!-- A section's quiet "Add field" button and the picker it opens under it (frappe-ui Combobox, button mode): one search line, then "Not on this layout" (the part's fields to add, as the right panel lists them) and "New field" (the common types before typing, every match after; only for who can make fields). The section's, its columns' and its fields' menus open the same picker here (useAddField says where it lands). A field is added and the picker stays open for the next one; a type makes a new field and closes it. -->
+<!-- A column's quiet "Add field" button (a section's in the one-column side panel) and the picker it opens under it (frappe-ui Combobox, button mode): one search line, then "Not on this layout" (the part's fields to add, as the right panel lists them) and "New field" (the common types before typing, every match after; only for who can make fields). The section's, the column's and its fields' menus open the same picker here (useAddField says where it lands). A field is added and the picker stays open for the next one; a type makes a new field and closes it. -->
 <template>
   <span class="-ml-2 self-start" @click.stop>
     <Combobox
@@ -18,7 +18,7 @@
           variant="ghost"
           icon-left="lucide-plus"
           :label="__('Add field')"
-          :aria-label="__('Add field to {0}', [sectionLabel(section)])"
+          :aria-label="ariaLabel"
           class="!text-ink-gray-6"
         />
       </template>
@@ -48,6 +48,8 @@ const props = defineProps({
   /** Its useAddField. */
   picker: { type: Object, required: true },
   section: { type: Object, required: true },
+  /** The column it adds to: its index in the section; the last column without one. */
+  column: { type: Number, default: null },
   /** Whose fields it finds: the record type's, a table's for a row part. */
   doctypeLabel: { type: String, required: true },
 })
@@ -103,13 +105,24 @@ const options = computed(() => {
   ].filter(Boolean)
 })
 
-const isOpen = computed(() => props.picker.isOpenIn(props.section))
+const isOpen = computed(() =>
+  props.picker.isOpenIn(props.section, props.column),
+)
+const ariaLabel = computed(() =>
+  props.column !== null && props.section.columns.length > 1
+    ? __('Add field to column {0} of {1}', [
+        props.column + 1,
+        sectionLabel(props.section),
+      ])
+    : __('Add field to {0}', [sectionLabel(props.section)]),
+)
 // a menu opens it too: each open starts with an empty search
 watch(isOpen, (open) => open && (query.value = ''))
 
 function onOpen(open) {
   if (!open) props.picker.close()
-  else if (!isOpen.value) props.picker.open({ section: props.section.name })
+  else if (!isOpen.value)
+    props.picker.open({ section: props.section.name, column: props.column })
 }
 
 // a fixed lane, so the picker keeps its width while the search narrows the list
