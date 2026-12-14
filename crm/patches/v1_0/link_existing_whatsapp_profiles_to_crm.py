@@ -3,7 +3,7 @@
 
 import frappe
 
-from crm.integrations.api import find_by_phone
+from crm.integrations.phone_lookup import find_by_phone
 
 
 def execute():

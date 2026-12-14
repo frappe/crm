@@ -270,7 +270,7 @@ const contact = ref({
 })
 
 const getContact = createResource({
-  url: 'crm.integrations.api.get_contact_by_phone_number',
+  url: 'crm.api.integrations.telephony.get_contact_by_phone_number',
   method: 'GET',
   makeParams() {
     return {
@@ -312,7 +312,7 @@ function showNoteWindow() {
 
 function createUpdateNote() {
   createResource({
-    url: 'crm.integrations.api.add_note_to_call_log',
+    url: 'crm.api.integrations.telephony.add_note_to_call_log',
     params: {
       call_sid: callData.value.CallSid,
       note: note.value,
@@ -351,7 +351,7 @@ function showTaskWindow() {
 
 function createUpdateTask() {
   createResource({
-    url: 'crm.integrations.api.add_task_to_call_log',
+    url: 'crm.api.integrations.telephony.add_task_to_call_log',
     params: {
       call_sid: callData.value.CallSid,
       task: task.value,
@@ -386,7 +386,7 @@ function makeOutgoingCall(number) {
   phoneNumber.value = number
 
   createResource({
-    url: 'crm.integrations.exotel.handler.make_a_call',
+    url: 'crm.api.integrations.telephony.make_a_call',
     params: { to_number: phoneNumber.value },
     auto: true,
     onSuccess(callDetails) {

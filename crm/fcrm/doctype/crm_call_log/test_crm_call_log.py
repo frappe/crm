@@ -9,7 +9,7 @@ from frappe.tests import IntegrationTestCase
 from crm.api.activity import get_call_log
 from crm.fcrm.doctype.crm_call_log import crm_call_log
 from crm.fcrm.doctype.crm_call_log.crm_call_log import create_lead_from_call_log, parse_call_log
-from crm.integrations.api import _get_recording_credentials
+from crm.integrations.recording import _get_recording_credentials
 from crm.tests.test_record_api import DeprecatedPathRules
 
 
@@ -69,7 +69,7 @@ class TestCRMCallLog(IntegrationTestCase):
 
 		self.assertEqual(
 			call.as_dict()["recording_url_path"],
-			f"/api/method/crm.integrations.api.get_recording_url?call_log_name={call.name}",
+			f"/api/method/crm.api.integrations.ui.get_recording_url?call_log_name={call.name}",
 		)
 
 	def test_uploaded_file_recording_plays_directly(self):
@@ -566,7 +566,7 @@ class TestCRMCallLog(IntegrationTestCase):
 		settings = MagicMock()
 		settings.api_key = "ACxxxxxxxx"
 		settings.get_password.return_value = None
-		with patch("crm.integrations.api.frappe.get_single", return_value=settings):
+		with patch("crm.integrations.recording.frappe.get_single", return_value=settings):
 			self.assertIsNone(_get_recording_credentials("Twilio"))
 
 	def test_recording_credentials_twilio_configured_returns_tuple(self):
@@ -574,7 +574,7 @@ class TestCRMCallLog(IntegrationTestCase):
 		settings = MagicMock()
 		settings.api_key = "ACxxxxxxxx"
 		settings.get_password.return_value = "twilio_secret"
-		with patch("crm.integrations.api.frappe.get_single", return_value=settings):
+		with patch("crm.integrations.recording.frappe.get_single", return_value=settings):
 			self.assertEqual(_get_recording_credentials("Twilio"), ("ACxxxxxxxx", "twilio_secret"))
 
 	def test_recording_credentials_exotel_configured_returns_tuple(self):
@@ -582,7 +582,7 @@ class TestCRMCallLog(IntegrationTestCase):
 		settings = MagicMock()
 		settings.api_key = "exotel_key"
 		settings.get_password.return_value = "exotel_token"
-		with patch("crm.integrations.api.frappe.get_single", return_value=settings):
+		with patch("crm.integrations.recording.frappe.get_single", return_value=settings):
 			self.assertEqual(_get_recording_credentials("Exotel"), ("exotel_key", "exotel_token"))
 
 	def test_recording_proxy_auth_for_edited_url(self):
@@ -680,16 +680,16 @@ class TestCallLogDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
 
 
 def _proxy_recording_auth(call_log_name):
-	from crm.integrations.api import get_recording_url
+	from crm.integrations.recording import stream_recording
 
 	upstream = MagicMock(status_code=200, headers={})
 	upstream.iter_content.return_value = iter([])
 	with (
-		patch("crm.integrations.api._get_recording_credentials", return_value=("key", "secret")),
-		patch("crm.integrations.api._fetch_recording", return_value=upstream) as fetch,
-		patch("crm.integrations.api.frappe.get_request_header", return_value=None),
+		patch("crm.integrations.recording._get_recording_credentials", return_value=("key", "secret")),
+		patch("crm.integrations.recording._fetch_recording", return_value=upstream) as fetch,
+		patch("crm.integrations.recording.frappe.get_request_header", return_value=None),
 	):
-		get_recording_url(call_log_name)
+		stream_recording(call_log_name)
 	return fetch.call_args.args[1]
 
 

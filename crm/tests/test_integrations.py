@@ -4,29 +4,33 @@
 from unittest.mock import patch
 
 import frappe
+import requests
 from frappe.permissions import add_permission
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date
 
-from crm.integrations import api as integrations_api
-from crm.integrations.api import (
+from crm.api.integrations.telephony import (
 	add_note_to_call_log,
 	add_task_to_call_log,
-	find_contact_by_phone_number,
-	find_contact_lead_or_deal_from_number,
 	get_contact_by_phone_number,
-	get_contact_lead_or_deal_from_number,
+)
+from crm.api.integrations.ui import (
 	get_user_default_calling_medium,
 	is_call_integration_enabled,
 	set_default_calling_medium,
 )
 from crm.integrations.exotel.handler import (
 	EXOTEL_CALL_STATUSES,
+	EXOTEL_TIMEOUT,
 	get_call_log_status,
 	handle_request,
 	normalize_call_status,
 )
-from crm.tests.test_record_api import AgentApiRules
+from crm.integrations.phone_lookup import (
+	find_by_phone,
+	find_contact_by_phone_number,
+	find_contact_lead_or_deal_from_number,
+)
 
 
 class TestIntegrations(IntegrationTestCase):
@@ -406,8 +410,8 @@ class TestIntegrations(IntegrationTestCase):
 		self.assertEqual(note_links[0].link_name, note.name)
 		self.assertEqual(task_links[0].link_name, str(task.name))
 
-	def test_get_contact_lead_or_deal_from_number_returns_contact(self):
-		"""Test get_contact_lead_or_deal_from_number returns contact when no lead/deal"""
+	def test_find_contact_lead_or_deal_from_number_returns_contact(self):
+		"""Test find_contact_lead_or_deal_from_number returns contact when no lead/deal"""
 		# Create a standalone contact
 		contact = frappe.get_doc(
 			{
@@ -418,15 +422,15 @@ class TestIntegrations(IntegrationTestCase):
 			}
 		).insert()
 
-		docname, doctype = get_contact_lead_or_deal_from_number("4155550400")
+		docname, doctype = find_contact_lead_or_deal_from_number("4155550400")
 
 		# Should return contact
 		if docname:
 			self.assertEqual(doctype, "Contact")
 			self.assertEqual(docname, contact.name)
 
-	def test_get_contact_lead_or_deal_from_number_returns_lead(self):
-		"""Test get_contact_lead_or_deal_from_number prioritizes lead over contact"""
+	def test_find_contact_lead_or_deal_from_number_returns_lead(self):
+		"""Test find_contact_lead_or_deal_from_number prioritizes lead over contact"""
 		# Create a lead
 		lead = frappe.get_doc(
 			{
@@ -438,15 +442,15 @@ class TestIntegrations(IntegrationTestCase):
 			}
 		).insert()
 
-		docname, doctype = get_contact_lead_or_deal_from_number("+91 98765 43212")
+		docname, doctype = find_contact_lead_or_deal_from_number("+91 98765 43212")
 
 		# Should return lead
 		if docname:
 			self.assertEqual(doctype, "CRM Lead")
 			self.assertEqual(docname, lead.name)
 
-	def test_get_contact_lead_or_deal_from_number_returns_deal(self):
-		"""Test get_contact_lead_or_deal_from_number prioritizes deal over contact"""
+	def test_find_contact_lead_or_deal_from_number_returns_deal(self):
+		"""Test find_contact_lead_or_deal_from_number prioritizes deal over contact"""
 		# Create organization and contact with deal
 		org = frappe.get_doc(
 			{
@@ -474,23 +478,23 @@ class TestIntegrations(IntegrationTestCase):
 		deal.append("contacts", {"contact": contact.name, "is_primary": 1})
 		deal.insert()
 
-		docname, doctype = get_contact_lead_or_deal_from_number("4155550500")
+		docname, doctype = find_contact_lead_or_deal_from_number("4155550500")
 
 		# Should return deal (prioritized over contact)
 		if docname:
 			self.assertEqual(doctype, "CRM Deal")
 			self.assertEqual(docname, deal.name)
 
-	def test_get_contact_lead_or_deal_from_number_returns_none_when_not_found(self):
-		"""Test get_contact_lead_or_deal_from_number returns None when nothing found"""
-		docname, doctype = get_contact_lead_or_deal_from_number("+1 999-999-9999")
+	def test_find_contact_lead_or_deal_from_number_returns_none_when_not_found(self):
+		"""Test find_contact_lead_or_deal_from_number returns None when nothing found"""
+		docname, doctype = find_contact_lead_or_deal_from_number("+1 999-999-9999")
 
 		# Should return None, None
 		self.assertIsNone(docname)
 		self.assertIsNone(doctype)
 
-	def test_get_contact_lead_or_deal_from_number_ignores_converted_leads(self):
-		"""Test get_contact_lead_or_deal_from_number doesn't return converted leads"""
+	def test_find_contact_lead_or_deal_from_number_ignores_converted_leads(self):
+		"""Test find_contact_lead_or_deal_from_number doesn't return converted leads"""
 		# Create a converted lead
 		frappe.get_doc(
 			{
@@ -503,7 +507,7 @@ class TestIntegrations(IntegrationTestCase):
 			}
 		).insert()
 
-		docname, doctype = get_contact_lead_or_deal_from_number("+91 98765 43213")
+		docname, doctype = find_contact_lead_or_deal_from_number("+91 98765 43213")
 
 		# Should return None since lead is converted
 		self.assertIsNone(docname)
@@ -670,29 +674,6 @@ def create_test_call_log(**kwargs):
 	return call_log
 
 
-class TestIntegrationsApiRules(AgentApiRules, IntegrationTestCase):
-	api_module = integrations_api
-	methods = frozenset(
-		{
-			"is_call_integration_enabled",
-			"set_default_calling_medium",
-			"add_note_to_call_log",
-			"add_task_to_call_log",
-			"get_contact_lead_or_deal_from_number",
-			"get_contact_by_phone_number",
-			"get_recording_url",
-		}
-	)
-	reads = frozenset(
-		{
-			"is_call_integration_enabled",
-			"get_contact_lead_or_deal_from_number",
-			"get_contact_by_phone_number",
-			"get_recording_url",
-		}
-	)
-
-
 class TestAddTaskToCallLog(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
@@ -813,39 +794,27 @@ class TestFindByPhone(IntegrationTestCase):
 		return [(match["doctype"], match["docname"]) for match in matches]
 
 	def test_lead_is_found_from_every_spelling(self):
-		from crm.integrations.api import find_by_phone
-
 		lead = self._lead("+91 98765 43210")
 		for spelling in ("919876543210", "+919876543210", "9876543210", "+91-98765-43210"):
 			self.assertEqual(self._names(find_by_phone(spelling)), [("CRM Lead", lead.name)], spelling)
 
 	def test_lead_stored_without_country_code_is_found_from_meta_id(self):
-		from crm.integrations.api import find_by_phone
-
 		lead = self._lead("9876543211")
 		self.assertEqual(self._names(find_by_phone("919876543211")), [("CRM Lead", lead.name)])
 
 	def test_foreign_number_is_found(self):
-		from crm.integrations.api import find_by_phone
-
 		lead = self._lead("+1 415 555 2671")
 		self.assertEqual(self._names(find_by_phone("14155552671")), [("CRM Lead", lead.name)])
 
 	def test_lead_phone_field_counts_too(self):
-		from crm.integrations.api import find_by_phone
-
 		lead = self._lead("", phone="+91 98765 43212")
 		self.assertEqual(self._names(find_by_phone("919876543212")), [("CRM Lead", lead.name)])
 
 	def test_converted_lead_is_skipped(self):
-		from crm.integrations.api import find_by_phone
-
 		self._lead("+91 98765 43213", converted=1)
 		self.assertEqual(find_by_phone("919876543213"), [])
 
 	def test_deal_comes_before_lead_before_contact(self):
-		from crm.integrations.api import find_by_phone
-
 		contact = self._contact("+91 98765 43214")
 		lead = self._lead("+91 98765 43214")
 		org = frappe.get_doc(
@@ -866,16 +835,12 @@ class TestFindByPhone(IntegrationTestCase):
 		self.assertEqual(matches[0]["contact"], contact.name)
 
 	def test_a_different_number_that_shares_digits_does_not_match(self):
-		from crm.integrations.api import find_by_phone
-
 		self._lead("+91 98765 43215")
 		self.assertEqual(find_by_phone("+1 987 654 3215"), [])
 
 	def test_resolver_wrappers_keep_their_shape(self):
-		from crm.integrations.api import get_contact_by_phone_number, get_contact_lead_or_deal_from_number
-
 		lead = self._lead("+91 98765 43216")
-		self.assertEqual(get_contact_lead_or_deal_from_number("919876543216"), (lead.name, "CRM Lead"))
+		self.assertEqual(find_contact_lead_or_deal_from_number("919876543216"), (lead.name, "CRM Lead"))
 		found = get_contact_by_phone_number("919876543216")
 		self.assertEqual(found["lead"], lead.name)
 		self.assertEqual(found["name"], lead.name)
@@ -922,7 +887,6 @@ class TestPhoneLookupPermissions(IntegrationTestCase):
 		self.assertFalse(frappe.has_permission("CRM Lead", "read", self.lead.name))
 
 		self.assertEqual(get_contact_by_phone_number("+91 98765 11111"), {"mobile_no": "+91 98765 11111"})
-		self.assertEqual(get_contact_lead_or_deal_from_number("+91 98765 11111"), (None, None))
 
 	def test_server_side_lookups_still_find_the_lead(self):
 		frappe.set_user(SALES_USER)
@@ -937,9 +901,6 @@ class TestPhoneLookupPermissions(IntegrationTestCase):
 		frappe.set_user(SALES_USER)
 
 		self.assertEqual(get_contact_by_phone_number("+91 98765 11111")["lead"], self.lead.name)
-		self.assertEqual(
-			get_contact_lead_or_deal_from_number("+91 98765 11111"), (self.lead.name, "CRM Lead")
-		)
 
 	def test_lookups_skip_a_newer_hidden_lead_for_an_older_readable_one(self):
 		readable = frappe.get_doc(
@@ -961,7 +922,6 @@ class TestPhoneLookupPermissions(IntegrationTestCase):
 
 		self.assertEqual(find_contact_by_phone_number("+91 98765 11111")["lead"], self.lead.name)
 		self.assertEqual(get_contact_by_phone_number("+91 98765 11111")["lead"], readable.name)
-		self.assertEqual(get_contact_lead_or_deal_from_number("+91 98765 11111"), (readable.name, "CRM Lead"))
 
 
 EXOTEL_CALLER = "exotel-caller@example.com"
@@ -1008,7 +968,7 @@ class TestExotelOutgoingCall(IntegrationTestCase):
 	def call_as(self, user):
 		frappe.set_user(user)
 		return frappe.call(
-			"crm.integrations.exotel.handler.make_a_call",
+			"crm.api.integrations.telephony.make_a_call",
 			to_number="+91 70000 00001",
 			from_number="+91 70000 00002",
 			caller_id=EXOPHONE,
@@ -1040,3 +1000,62 @@ class TestExotelOutgoingCall(IntegrationTestCase):
 		self.assertEqual(data["From"], "+91 90000 00000")
 		self.assertEqual(data["CallerId"], EXOPHONE)
 		self.assertEqual(data["To"], "+91 70000 00001")
+
+	def add_telephony_agent(self):
+		frappe.get_doc(
+			{
+				"doctype": "CRM Telephony Agent",
+				"user": EXOTEL_CALLER,
+				"mobile_no": "+91 90000 00000",
+				"exotel_number": EXOPHONE,
+			}
+		).insert(ignore_permissions=True)
+
+	def test_call_request_has_a_timeout(self):
+		self.add_telephony_agent()
+		self.call_as(EXOTEL_CALLER)
+		self.assertEqual(self.post.call_args.kwargs["timeout"], EXOTEL_TIMEOUT)
+
+	def test_exotel_error_message_is_shown(self):
+		self.add_telephony_agent()
+		self.post.return_value.ok = False
+		self.post.return_value.json.return_value = {"RestException": {"Message": "Number is blocked"}}
+		with self.assertRaisesRegex(frappe.ValidationError, "Number is blocked"):
+			self.call_as(EXOTEL_CALLER)
+
+	def test_http_error_without_exotel_message_throws(self):
+		self.add_telephony_agent()
+		self.post.return_value.ok = False
+		self.post.return_value.status_code = 502
+		self.post.return_value.json.side_effect = ValueError("not JSON")
+		with self.assertRaisesRegex(frappe.ValidationError, "HTTP 502"):
+			self.call_as(EXOTEL_CALLER)
+
+	def test_unreachable_exotel_throws(self):
+		self.add_telephony_agent()
+		self.post.side_effect = requests.exceptions.ConnectTimeout()
+		with self.assertRaisesRegex(frappe.ValidationError, "Could not reach Exotel"):
+			self.call_as(EXOTEL_CALLER)
+
+	def test_call_returns_the_exotel_call(self):
+		self.add_telephony_agent()
+		call = self.call_as(EXOTEL_CALLER)
+		self.assertEqual(
+			call, {"Sid": "test-call", "CallSid": "test-call", "call_log_creation_failed": False}
+		)
+
+	def test_unreachable_exotel_number_list_throws(self):
+		self.add_telephony_agent()
+		with patch(
+			"crm.integrations.exotel.handler.get_all_exophones",
+			side_effect=requests.exceptions.ReadTimeout(),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, "Could not reach Exotel"):
+				self.call_as(EXOTEL_CALLER)
+		self.post.assert_not_called()
+
+	def test_old_path_still_refuses_a_website_user(self):
+		frappe.set_user(WEBSITE_USER)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.call("crm.integrations.exotel.handler.make_a_call", to_number="+91 70000 00001")
+		self.post.assert_not_called()

@@ -2,7 +2,6 @@
 # For license information, please see license.txt
 
 import json
-from urllib.parse import urlencode
 
 import frappe
 from frappe import _
@@ -10,26 +9,28 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 from frappe.frappeclient import FrappeClient
 from frappe.model.document import Document
-from frappe.utils import get_url_to_form, get_url_to_list
+
+from crm.api.deprecation import moved_to
+from crm.api.integrations import erpnext, ui
 
 
 def _is_erpnext_installed():
 	return "erpnext" in frappe.get_installed_apps()
 
 
-def _log_and_throw(message: str, title: str | None = None):
+def log_and_throw(message: str, title: str | None = None):
 	frappe.log_error(frappe.get_traceback(), title or message)
 	frappe.throw(_(message))
 
 
-def _get_enabled_settings():
+def get_enabled_settings():
 	settings = frappe.get_single("ERPNext CRM Settings")
 	if not settings.enabled:
 		frappe.throw(_("ERPNext is not integrated with the CRM"))
 	return settings
 
 
-def _check_deal_permission(crm_deal: str):
+def check_deal_permission(crm_deal: str):
 	frappe.has_permission("CRM Deal", "read", doc=crm_deal, throw=True)
 
 
@@ -183,6 +184,7 @@ class ERPNextCRMSettings(Document):
 
 	@frappe.whitelist()
 	def get_external_companies(self):
+		self.check_permission("write")
 		if not self.erpnext_site_url or not self.api_key or not self.api_secret:
 			return []
 		client = get_erpnext_site_client(self)
@@ -194,6 +196,7 @@ class ERPNextCRMSettings(Document):
 
 	@frappe.whitelist()
 	def run_product_sync(self):
+		self.check_permission("write")
 		if not self.enabled or self.is_erpnext_in_different_site:
 			frappe.throw(_("ERPNext integration must be enabled on the same site"))
 		from crm.fcrm.doctype.crm_product.reconcile_job import enqueue_reconciliation
@@ -202,7 +205,6 @@ class ERPNextCRMSettings(Document):
 		return True
 
 
-@frappe.whitelist()
 def get_open_sync_issues():
 	if not frappe.has_permission("CRM Product", "read"):
 		return []
@@ -221,29 +223,12 @@ def get_open_sync_issues():
 
 
 @frappe.whitelist()
-def dismiss_sync_issue(issue_name: str):
-	settings = frappe.get_single("ERPNext CRM Settings")
-	for issue in settings.sync_issues:
-		if issue.name == issue_name:
-			issue.dismissed = 1
-			settings.save()
-			return True
-	return False
-
-
-@frappe.whitelist()
+@moved_to(ui.get_product_sync_status)
 def get_product_sync_status():
-	if not frappe.has_permission("CRM Product", "read"):
-		return {}
-	return {
-		"products": _get_products(),
-		"items": _get_synced_items(),
-		"failed": get_open_sync_issues(),
-		"unsynced": _get_unsynced_counts(),
-	}
+	return ui.get_product_sync_status()
 
 
-def _get_unsynced_counts():
+def get_unsynced_counts():
 	settings = frappe.get_single("ERPNext CRM Settings")
 	items = _count_linked("Item", "crm_product_code", is_set=False) if _can_read_items() else 0
 	return {
@@ -253,7 +238,7 @@ def _get_unsynced_counts():
 	}
 
 
-def _get_products():
+def get_products():
 	rows = frappe.get_all(
 		"CRM Product",
 		fields=["name", "product_code", "product_name", "erpnext_item_code"],
@@ -267,7 +252,7 @@ def _get_products():
 	}
 
 
-def _get_synced_items():
+def get_synced_items():
 	if not _can_read_items():
 		return {"count": 0, "rows": []}
 	return {
@@ -323,101 +308,27 @@ def get_local_customer(crm_deal: str):
 
 
 @frappe.whitelist()
+@moved_to(erpnext.get_customer_link)
 def get_customer_link(crm_deal: str):
-	_check_deal_permission(crm_deal)
-	erpnext_crm_settings = _get_enabled_settings()
-
-	if not erpnext_crm_settings.is_erpnext_in_different_site:
-		customer = get_local_customer(crm_deal)
-		return get_url_to_form("Customer", customer) if customer else ""
-
-	client = get_erpnext_site_client(erpnext_crm_settings)
-	try:
-		customer = client.get_list("Customer", filters={"crm_deal": crm_deal})
-		customer = customer[0].get("name") if customer else None
-
-		if not customer:
-			customer = frappe.db.get_value("CRM Deal", crm_deal, "erpnext_customer")
-
-		if customer:
-			return f"{erpnext_crm_settings.erpnext_site_url}/app/customer/{customer}"
-		return ""
-	except Exception:
-		_log_and_throw(
-			"Error while fetching customer in ERPNext, check error log for more details",
-			f"Error while fetching customer in remote site: {erpnext_crm_settings.erpnext_site_url}",
-		)
-
-
-def _quotation_permission(ptype: str) -> bool:
-	"""Integration on and, same-site, the user holds `ptype` on ERPNext Quotation (remote is API-key governed)."""
-	settings = frappe.get_single("ERPNext CRM Settings")
-	if not settings.enabled:
-		return False
-	if settings.is_erpnext_in_different_site:
-		return True
-	return bool(frappe.has_permission("Quotation", ptype=ptype))
+	return erpnext.get_customer_link(crm_deal)
 
 
 @frappe.whitelist()
+@moved_to(ui.can_view_quotations)
 def can_view_quotations():
-	"""Tab gate: whoever can READ ERPNext Quotations sees the deal Quotations tab."""
-	return _quotation_permission("read")
+	return ui.can_view_quotations()
 
 
 @frappe.whitelist()
+@moved_to(ui.can_create_quotations)
 def can_create_quotations():
-	"""Create Quotation action gate: whoever can CREATE ERPNext Quotations sees the button."""
-	return _quotation_permission("create")
-
-
-QUOTATION_LIST_FIELDS = ["name", "status", "grand_total", "currency", "transaction_date", "valid_till"]
+	return ui.can_create_quotations()
 
 
 @frappe.whitelist()
+@moved_to(erpnext.get_deal_quotations)
 def get_deal_quotations(crm_deal: str):
-	"""ERPNext Quotations linked to a deal, for the deal's Quotations tab."""
-	if not isinstance(crm_deal, str):
-		frappe.throw(_("Invalid deal"), frappe.ValidationError)
-	settings = frappe.get_single("ERPNext CRM Settings")
-	if not settings.enabled:
-		return []
-	# viewer must be able to read the deal AND read ERPNext Quotations (same gate as the tab)
-	if not frappe.has_permission("CRM Deal", doc=crm_deal):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	if not settings.is_erpnext_in_different_site and not frappe.has_permission("Quotation", ptype="read"):
-		return []
-
-	if not settings.is_erpnext_in_different_site:
-		# get_list (not get_all) so per-document Quotation permissions are enforced.
-		rows = frappe.get_list(
-			"Quotation",
-			filters={"crm_deal": crm_deal},
-			fields=QUOTATION_LIST_FIELDS,
-			order_by="modified desc",
-			limit_page_length=0,
-		)
-		for row in rows:
-			row["url"] = get_url_to_form("Quotation", row["name"])
-		return rows
-
-	client = get_erpnext_site_client(settings)
-	try:
-		rows = client.get_list(
-			"Quotation",
-			filters={"crm_deal": crm_deal},
-			fields=QUOTATION_LIST_FIELDS,
-			order_by="modified desc",
-			limit_page_length=0,
-		)
-	except Exception:
-		_log_and_throw(
-			"Error while fetching quotations in ERPNext, check error log for more details",
-			f"Error while fetching quotations in remote site: {settings.erpnext_site_url}",
-		)
-	for row in rows:
-		row["url"] = f"{settings.erpnext_site_url}/app/quotation/{row['name']}"
-	return rows
+	return erpnext.get_deal_quotations(crm_deal)
 
 
 def notify_deal_quotation_change(doc, method=None):
@@ -434,46 +345,12 @@ def notify_deal_quotation_change(doc, method=None):
 
 
 @frappe.whitelist()
+@moved_to(erpnext.get_quotation_url)
 def get_quotation_url(crm_deal: str, organization: str | None = None):
-	_check_deal_permission(crm_deal)
-	organization = _get_quotation_organization(crm_deal, organization)
-	erpnext_crm_settings = _get_enabled_settings()
-
-	contact = get_primary_contact(crm_deal)
-	address = get_organization_address(organization)
-	address_name = address.get("name") if address else None
-
-	if not erpnext_crm_settings.is_erpnext_in_different_site:
-		customer = get_local_customer(crm_deal)
-		base_url = f"{get_url_to_list('Quotation')}/new"
-		params = {
-			"quotation_to": "Customer" if customer else "CRM Deal",
-			"crm_deal": crm_deal,
-			"party_name": customer or crm_deal,
-			"company": erpnext_crm_settings.erpnext_company,
-			"contact_person": contact,
-			"customer_address": address_name,
-		}
-	else:
-		site_url = erpnext_crm_settings.get("erpnext_site_url")
-		base_url = f"{site_url}/app/quotation/new"
-		prospect = create_prospect_in_remote_site(crm_deal, erpnext_crm_settings)
-		params = {
-			"quotation_to": "Prospect",
-			"crm_deal": crm_deal,
-			"party_name": prospect,
-			"company": erpnext_crm_settings.erpnext_company,
-			"contact_person": contact,
-			"customer_address": address_name,
-		}
-
-	# Filter out None values and build query string
-	query_string = urlencode({key: value for key, value in params.items() if value is not None})
-
-	return f"{base_url}?{query_string}"
+	return erpnext.get_quotation_url(crm_deal, organization)
 
 
-def _get_quotation_organization(crm_deal: str, organization: str | None = None):
+def get_quotation_organization(crm_deal: str, organization: str | None = None):
 	deal_organization = frappe.db.get_value("CRM Deal", crm_deal, "organization")
 	if organization and organization != deal_organization:
 		frappe.throw(_("Organization does not match the CRM Deal"), frappe.PermissionError)
@@ -508,32 +385,16 @@ def create_prospect_in_remote_site(crm_deal, erpnext_crm_settings):
 			},
 		)
 	except Exception:
-		_log_and_throw(
+		log_and_throw(
 			"Error while creating prospect in ERPNext, check error log for more details",
 			f"Error while creating prospect in remote site: {erpnext_crm_settings.erpnext_site_url}",
 		)
 
 
 @frappe.whitelist()
+@moved_to(erpnext.prefill_quotation_items)
 def prefill_quotation_items(crm_deal: str):
-	if not frappe.db.exists("CRM Deal", crm_deal):
-		return []
-	deal = frappe.get_doc("CRM Deal", crm_deal)
-	deal.check_permission("read")
-	items = []
-	for row in deal.products:
-		item_code = frappe.db.get_value("CRM Product", row.product_code, "erpnext_item_code")
-		if not item_code:
-			continue
-		items.append(
-			{
-				"item_code": item_code,
-				"qty": row.qty or 1,
-				"price_list_rate": row.rate or 0,
-				"discount_percentage": row.discount_percentage or 0,
-			}
-		)
-	return items
+	return erpnext.prefill_quotation_items(crm_deal)
 
 
 def get_primary_contact(crm_deal):
@@ -625,16 +486,9 @@ def check_customer_for_deal(crm_deal: str):
 
 
 @frappe.whitelist()
+@moved_to(erpnext.check_customer_for_quotation)
 def check_customer_for_quotation(quotation: str):
-	"""Create/fetch the Customer for the CRM Deal behind a quotation. Called when a
-	Sales Order form is opened from a CRM Deal quotation that has no customer yet.
-	"""
-	frappe.has_permission("Quotation", "read", doc=quotation, throw=True)
-	crm_deal = frappe.db.get_value("Quotation", quotation, "crm_deal")
-	if not crm_deal:
-		return None
-	_check_deal_permission(crm_deal)
-	return check_customer_for_deal(crm_deal)
+	return erpnext.check_customer_for_quotation(quotation)
 
 
 def get_deal_from_sales_order(doc):
@@ -699,14 +553,14 @@ def create_customer_from_deal(doc, erpnext_crm_settings):
 			customer_name = client.post_api("erpnext.crm.frappe_crm_api.create_customer", customer_data)
 
 		if not customer_name:
-			_log_and_throw(
+			log_and_throw(
 				"Error while creating customer in ERPNext, check error log for more details",
 				f"Error while creating customer in ERPNext for CRM Deal: {doc.name}",
 			)
 	except (frappe.ValidationError, frappe.PermissionError):
 		raise
 	except Exception:
-		_log_and_throw("Error while creating customer in ERPNext, check error log for more details")
+		log_and_throw("Error while creating customer in ERPNext, check error log for more details")
 
 	if customer_name:
 		frappe.db.set_value("CRM Deal", doc.name, "erpnext_customer", customer_name)

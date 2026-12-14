@@ -101,7 +101,7 @@ export function addFollowUp(log, reload = () => {}) {
 function linkToCall(log, doctype, doc) {
   const isNote = doctype === 'FCRM Note'
   return call(
-    `crm.integrations.api.${isNote ? 'add_note_to_call_log' : 'add_task_to_call_log'}`,
+    `crm.api.integrations.telephony.${isNote ? 'add_note_to_call_log' : 'add_task_to_call_log'}`,
     { call_sid: log.name, [isNote ? 'note' : 'task']: doc },
   )
 }

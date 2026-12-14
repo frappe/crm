@@ -173,7 +173,7 @@ import { createInDialog } from '@/utils/recordDialog'
 import { Device } from '@twilio/voice-sdk'
 import { useDraggable, useWindowSize } from '@vueuse/core'
 import { useTelemetry } from '@framework/ui/telemetry'
-import { Avatar, call, createResource } from 'frappe-ui'
+import { Avatar, call, createResource, frappeRequest } from 'frappe-ui'
 import { ref, watch } from 'vue'
 
 const { capture } = useTelemetry()
@@ -205,7 +205,7 @@ watch(phoneNumber, (value) => {
 })
 
 const getContact = createResource({
-  url: 'crm.integrations.api.get_contact_by_phone_number',
+  url: 'crm.api.integrations.telephony.get_contact_by_phone_number',
   method: 'GET',
   makeParams() {
     return {
@@ -239,7 +239,7 @@ function openNoteModal() {
 async function updateNote(_note, isInsert = false) {
   note.value = _note
   if (isInsert && _note.name) {
-    await call('crm.integrations.api.add_note_to_call_log', {
+    await call('crm.api.integrations.telephony.add_note_to_call_log', {
       call_sid: _call.parameters.CallSid,
       note: _note,
     })
@@ -256,11 +256,18 @@ let { style } = useDraggable(callPopup, {
   preventDefault: true,
 })
 
+function getAccessToken() {
+  return frappeRequest({
+    url: 'crm.api.integrations.ui.generate_access_token',
+    method: 'GET',
+  })
+}
+
 async function startupClient() {
   log.value = 'Requesting Access Token...'
 
   try {
-    const data = await call('crm.integrations.twilio.api.generate_access_token')
+    const data = await getAccessToken()
     log.value = 'Got a token.'
     intitializeDevice(data.token)
   } catch (err) {
@@ -296,7 +303,7 @@ function addDeviceListeners() {
   device.on('incoming', handleIncomingCall)
 
   device.on('tokenWillExpire', async () => {
-    const data = await call('crm.integrations.twilio.api.generate_access_token')
+    const data = await getAccessToken()
     device.updateToken(data.token)
   })
 }

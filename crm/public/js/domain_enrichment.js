@@ -67,7 +67,7 @@ crm.domain_enrichment.run = function (frm, website) {
 	frappe.realtime.on(event, handler);
 
 	frappe.call({
-		method: "crm.domain_enrichment.api.enrich",
+		method: "crm.api.integrations.enrichment.enrich",
 		args: {
 			reference_doctype: frm.doctype,
 			reference_name: frm.docname,

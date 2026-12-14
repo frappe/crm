@@ -7,12 +7,9 @@ from urllib.parse import parse_qs, urlsplit
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
+from crm.api.integrations import erpnext
+from crm.api.integrations.erpnext import get_customer_link, get_quotation_url, prefill_quotation_items
 from crm.fcrm.doctype.erpnext_crm_settings import erpnext_crm_settings
-from crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings import (
-	get_customer_link,
-	get_quotation_url,
-	prefill_quotation_items,
-)
 
 
 class TestERPNextQuotationPermissions(IntegrationTestCase):
@@ -40,17 +37,19 @@ class TestERPNextQuotationPermissions(IntegrationTestCase):
 class TestERPNextCRMSettings(UnitTestCase):
 	def test_quotation_url_encodes_values(self):
 		settings = frappe._dict(is_erpnext_in_different_site=0, erpnext_company="Acme & Co")
-		with patch.multiple(
-			erpnext_crm_settings,
-			_check_deal_permission=lambda crm_deal: None,
-			_get_quotation_organization=lambda crm_deal, organization: None,
-			_get_enabled_settings=lambda: settings,
-			get_primary_contact=lambda crm_deal: None,
-			get_organization_address=lambda organization: None,
-			get_local_customer=lambda crm_deal: "Acme & Co",
-			get_url_to_list=lambda doctype: "http://test/app/quotation",
+		with (
+			patch.multiple(
+				erpnext_crm_settings,
+				check_deal_permission=lambda crm_deal: None,
+				get_quotation_organization=lambda crm_deal, organization: None,
+				get_enabled_settings=lambda: settings,
+				get_primary_contact=lambda crm_deal: None,
+				get_organization_address=lambda organization: None,
+				get_local_customer=lambda crm_deal: "Acme & Co",
+			),
+			patch.object(erpnext, "get_url_to_list", lambda doctype: "http://test/app/quotation"),
 		):
-			url = erpnext_crm_settings.get_quotation_url("CRM-DEAL-0001")
+			url = get_quotation_url("CRM-DEAL-0001")
 
 		self.assertEqual(
 			parse_qs(urlsplit(url).query),
@@ -79,14 +78,14 @@ class TestERPNextQuotationAddressPermissions(UnitTestCase):
 
 	def _mock_quotation_helpers(self):
 		for name, value in {
-			"_check_deal_permission": None,
-			"_get_enabled_settings": self.settings,
+			"check_deal_permission": None,
+			"get_enabled_settings": self.settings,
 			"get_primary_contact": None,
 			"get_local_customer": None,
-			"get_url_to_list": "http://test/app/quotation",
 			"create_prospect_in_remote_site": "Test Prospect",
 		}.items():
 			self.enterContext(patch.object(erpnext_crm_settings, name, return_value=value))
+		self.enterContext(patch.object(erpnext, "get_url_to_list", return_value="http://test/app/quotation"))
 
 	def test_rejects_another_organization_before_reading_its_address(self):
 		for remote in (0, 1):
@@ -144,3 +143,39 @@ class TestERPNextQuotationAddressPermissions(UnitTestCase):
 		self.assertNotIn("customer_address", parse_qs(urlsplit(url).query))
 		self.permission.assert_called_once_with("CRM Organization", "read", doc="Test Org", throw=True)
 		self.get_address.assert_not_called()
+
+
+class TestERPNextSettingsButtonsNeedWrite(IntegrationTestCase):
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_buttons_check_write_on_the_settings(self):
+		settings = frappe.get_single("ERPNext CRM Settings")
+		with patch.object(settings, "check_permission", side_effect=frappe.PermissionError) as check:
+			for button in (settings.run_product_sync, settings.get_external_companies):
+				with self.subTest(button=button.__name__), self.assertRaises(frappe.PermissionError):
+					button()
+		check.assert_called_with("write")
+
+
+class TestDealQuotationsAreBounded(UnitTestCase):
+	def setUp(self):
+		self.settings = frappe._dict(
+			enabled=1, is_erpnext_in_different_site=0, erpnext_site_url="https://erp"
+		)
+		self.enterContext(patch.object(frappe, "get_single", return_value=self.settings))
+		self.enterContext(patch.object(frappe, "has_permission", return_value=True))
+
+	def test_local_quotations_are_limited(self):
+		with patch.object(frappe, "get_list", return_value=[]) as get_list:
+			erpnext.get_deal_quotations("CRM-DEAL-0001")
+		self.assertEqual(get_list.call_args.kwargs["limit"], erpnext.QUOTATIONS_LIMIT)
+
+	def test_remote_quotations_are_limited(self):
+		self.settings.is_erpnext_in_different_site = 1
+		client = MagicMock()
+		client.get_list.return_value = [{"name": "QTN-1"}]
+		with patch.object(erpnext_crm_settings, "get_erpnext_site_client", return_value=client):
+			rows = erpnext.get_deal_quotations("CRM-DEAL-0001")
+		self.assertEqual(client.get_list.call_args.kwargs["limit_page_length"], erpnext.QUOTATIONS_LIMIT)
+		self.assertEqual(rows[0]["url"], "https://erp/app/quotation/QTN-1")

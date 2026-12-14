@@ -19,7 +19,7 @@ describe('telephony', () => {
     expect(callEnabled.value).toBe(false)
     expect(createResource).toHaveBeenCalledTimes(1)
     expect(createResource.mock.calls[0][0]).toMatchObject({
-      url: 'crm.integrations.api.is_call_integration_enabled',
+      url: 'crm.api.integrations.ui.is_call_integration_enabled',
       auto: true,
     })
   })

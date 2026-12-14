@@ -442,7 +442,7 @@ describe('CRM Deal ERPNext header items', () => {
       itemNamed(record.stores.value.actions, 'create_quotation').onClick()
     await createQuotation()
     expect(call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.get_quotation_url',
+      'crm.api.integrations.erpnext.get_quotation_url',
       { crm_deal: 'DEAL-1', organization: 'Acme' },
     )
     expect(record.host.openUrl).toHaveBeenCalledWith(quoteUrl)

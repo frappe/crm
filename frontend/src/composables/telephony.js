@@ -12,7 +12,7 @@ let integrationsResource = null
  */
 export function loadTelephony() {
   integrationsResource ??= createResource({
-    url: 'crm.integrations.api.is_call_integration_enabled',
+    url: 'crm.api.integrations.ui.is_call_integration_enabled',
     method: 'GET',
     cache: 'Is Call Integration Enabled',
     auto: true,
