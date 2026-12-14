@@ -32,7 +32,7 @@ const LISTS = ['tabs', 'panelSections', 'quickActions']
 // the lists whose items take a label and an icon
 const NAMED_LISTS = ['tabs', 'quickActions']
 
-const API = 'crm.api.scripts'
+const API = 'crm.api.customize'
 
 /**
  * The Arrange page's edit mode on a doctype's record page. It edits one of

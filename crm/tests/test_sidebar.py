@@ -7,8 +7,8 @@ import frappe
 from frappe.desk.doctype.custom_sidebar.address import SidebarAddress
 from frappe.tests import IntegrationTestCase
 
-from crm.api import sidebar as api
-from crm.api.sidebar import get_sidebar, get_sidebar_layer, save_sidebar_layer, search_sidebar_doctypes
+from crm.api.customize import ui as api
+from crm.api.customize.ui import get_sidebar, get_sidebar_layer, save_sidebar_layer, search_sidebar_doctypes
 from crm.fcrm import sidebar
 from crm.fcrm.sidebar import SIDEBAR, get_items_for_boot
 from crm.patches.v1_0 import add_customize_sidebar_menu_item
@@ -411,7 +411,7 @@ class TestSidebarApiContracts(IntegrationTestCase):
 	def assert_whitelisted(self, method, http_method, args):
 		self.assertIn(method, frappe.whitelisted)
 		self.assertIn(http_method, frappe.allowed_http_methods_for_whitelisted_func[method])
-		self.assertEqual(method.__module__, "crm.api.sidebar")
+		self.assertEqual(method.__module__, "crm.api.customize.ui")
 		self.assertEqual(list(inspect.signature(method).parameters), args)
 
 	def assert_layer(self, state, layer):

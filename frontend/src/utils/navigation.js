@@ -118,7 +118,7 @@ export function isNewTabClick(event) {
 
 /**
  * The merged sidebar as the main list and its sections. `items` come from
- * `crm.api.sidebar.get_sidebar`, already filtered for the user: a flat list where
+ * `crm.api.customize.ui.get_sidebar`, already filtered for the user: a flat list where
  * a section's rows follow it with `child: 1`. Main list rows draw above every
  * section. A built-in page also needs its route. `getView` finds a saved view
  * by name for a View row; a view it does not know, or one with no route, draws

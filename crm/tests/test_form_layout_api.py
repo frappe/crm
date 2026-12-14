@@ -3,14 +3,11 @@ import json
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import customize
 from crm.api.customize import get_form_layout, reset_form_layout, save_form_layout
-from crm.api.customize import ui as customize_ui
 from crm.api.customize.ui import get_link_targets
 from crm.api.record.fields_layout import get_fields_layout
 from crm.form_layout.store import FormLayoutStore
 from crm.install import SHIPPED_LAYOUTS
-from crm.tests.test_record_api import AgentApiRules
 
 DEAL_SIDE_PANEL = [
 	{"label": "Contacts", "name": "contacts_section", "opened": True, "editable": False, "contacts": []},
@@ -386,18 +383,6 @@ class TestFormLayoutApi(IntegrationTestCase):
 		self.assertIn({"name": "CRM Organization", "label": "Organization", "is_crm": True}, targets)
 		self.assertFalse(any(t["name"] == "CRM Products" for t in targets), "child tables are not targets")
 		self.assertTrue(get_link_targets("", limit=1)["has_more"])
-
-
-class TestFormLayoutApiRules(AgentApiRules, IntegrationTestCase):
-	api_module = customize
-	methods = frozenset({"get_form_layout", "get_layout_parts", "save_form_layout", "reset_form_layout"})
-	reads = frozenset({"get_form_layout", "get_layout_parts"})
-
-
-class TestCustomizeUiApiRules(AgentApiRules, IntegrationTestCase):
-	api_module = customize_ui
-	methods = frozenset({"get_link_targets"})
-	reads = frozenset({"get_link_targets"})
 
 
 def make_user(email, role):

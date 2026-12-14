@@ -565,7 +565,7 @@ describe('page script saves', () => {
     id: 'C-9',
     name: 'call_api',
     args: {
-      method: 'crm.api.scripts.save_script',
+      method: 'crm.api.customize.save_script',
       args: { doctype: 'CRM Lead', view: 'Form', script: 'export default {}' },
     },
   }
@@ -574,7 +574,7 @@ describe('page script saves', () => {
     expect(summarizeCall(SAVE).pageScript).toEqual(SAVE.args.args)
     const action = {
       name: 'run_action',
-      args: { action: 'crm.api.scripts.save_script', args: SAVE.args.args },
+      args: { action: 'crm.api.customize.save_script', args: SAVE.args.args },
     }
     expect(summarizeCall(action).pageScript).toEqual(SAVE.args.args)
     expect(summarizeCall(NOTE_CALL).pageScript).toBeUndefined()

@@ -88,7 +88,9 @@ class TestFormLayoutParts(IntegrationTestCase):
 
 		section = layout["sections"][0]
 		section["columns"] = [{"name": "only", "label": "", "fields": ["product_code", "qty"]}]
-		save_form_layout("CRM Products", "Grid Row", sections=[section], tabs=layout["tabs"])
+		save_form_layout(
+			"CRM Products", "Grid Row", sections=[section], tabs=layout["tabs"], parent_doctype="CRM Deal"
+		)
 
 		# the Lead's Products table reads the same layout
 		for parent in ("CRM Deal", "CRM Lead"):
@@ -113,6 +115,7 @@ class TestFormLayoutParts(IntegrationTestCase):
 			sections=layout["sections"],
 			tabs=layout["tabs"],
 			new_fields=[{"key": "new:1", "label": "Form Layout Test Row Note", "fieldtype": "Data"}],
+			parent_doctype="CRM Deal",
 		)
 
 		self.assertIn(NEW_ROW_FIELD, saved["sections"][0]["columns"][0]["fields"])
