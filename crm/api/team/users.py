@@ -1,6 +1,6 @@
 import frappe
 
-from crm.api.team.roles import CRM_ALLOWED_ROLES
+from crm.api.me import CRM_ALLOWED_ROLES
 
 USER_FIELDS = [
 	"name",

@@ -2,8 +2,8 @@ import frappe
 
 from crm.api import team
 from crm.api.deprecation import moved_to
+from crm.api.me import CRM_ALLOWED_ROLES, get_session_role_flags  # released import path
 from crm.api.team import ui as team_ui
-from crm.api.team.roles import CRM_ALLOWED_ROLES, get_session_role_flags  # released import path
 from crm.api.team.users import USER_FIELDS  # released import path
 
 

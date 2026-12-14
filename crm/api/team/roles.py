@@ -1,25 +1,10 @@
 import frappe
 from frappe import _
 
+from crm.api.me import CRM_ALLOWED_ROLES
 from crm.fcrm.doctype.crm_dashboard.home_scope import SALES_ROLES
 
-CRM_ALLOWED_ROLES = ["System Manager", "Sales Manager", "Sales User"]
 FLOW_ROLE = "Flow User"
-
-
-def get_session_role_flags():
-	roles = set(frappe.get_roles())
-
-	if not roles.intersection(set(CRM_ALLOWED_ROLES)):
-		frappe.throw(_("You are not permitted to access CRM resources."), frappe.PermissionError)
-
-	return {
-		"is_system_manager": "System Manager" in roles,
-		"is_sales_manager": "Sales Manager" in roles and "System Manager" not in roles,
-		"is_sales_user": "Sales User" in roles
-		and "Sales Manager" not in roles
-		and "System Manager" not in roles,
-	}
 
 
 def set_crm_role(user: str, new_role: str):

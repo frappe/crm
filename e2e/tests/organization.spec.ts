@@ -1,7 +1,7 @@
 import { test, expect, APIRequestContext, Page } from '@playwright/test'
 import { callMethod, createDoc, deleteDoc, getDoc, uniqueSuffix } from '../helpers'
 
-const LANDING = 'crm.api.home'
+const LANDING = 'crm.api.me'
 const PHONE = { width: 390, height: 844 }
 
 /**
