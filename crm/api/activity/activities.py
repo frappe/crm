@@ -8,6 +8,7 @@ from frappe.query_builder import JoinType
 from frappe.translate import get_translated_doctypes
 from frappe.utils import get_datetime
 
+from crm.api.record.additional_activities import get_note_pins
 from crm.api.record.fields_layout import get_permlevel_access
 from crm.fcrm.doctype.crm_call_log.crm_call_log import parse_call_log
 from crm.integrations.sla import STATUS_SOURCE_FIELDS
@@ -534,16 +535,7 @@ def get_note_activities(notes: list, is_lead: bool):
 		for note in notes
 	]
 
-	versions = frappe.get_all(
-		"Version",
-		filters={"ref_doctype": "FCRM Note", "docname": ["in", list(titles)], "data": ["like", '%"pinned"%']},
-		fields=["name", "docname", "owner", "creation", "data"],
-	)
-	for version in versions:
-		changed = json.loads(version.data).get("changed", [])
-		pinned = next((c[2] for c in changed if c[0] == "pinned"), None)
-		if pinned is None:
-			continue
+	for version, pinned in get_note_pins(list(titles)):
 		activities.append(
 			{
 				"name": version.name,
@@ -551,7 +543,7 @@ def get_note_activities(notes: list, is_lead: bool):
 				"creation": version.creation,
 				"owner": version.owner,
 				"data": {
-					"action": "pinned" if int(pinned) else "unpinned",
+					"action": "pinned" if pinned else "unpinned",
 					"note": version.docname,
 					"title": titles.get(version.docname),
 				},

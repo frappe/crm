@@ -13,11 +13,13 @@ import {
   getRecordTitle,
   getTabActivities,
   getStatusBadge,
+  movePinnedToEnd,
   getStatusKind,
   getWritableChanges,
   groupConnections,
 } from '@/utils/recordPage'
 import { mergeFormTabs } from '@/utils/formTabs'
+import { getFromRecordRows } from '@/components/GenericRecord/timeline/fromRecord'
 
 // a doctype with no CRM code: a title, a status, a child table and a long note
 const vendor = {
@@ -385,6 +387,45 @@ describe('getTabActivities', () => {
     expect(getTabActivities(activities, { value: 'custom' })).toEqual(
       activities,
     )
+  })
+})
+
+describe('movePinnedToEnd', () => {
+  const note = (key, pinned = 0, extra = {}) => ({
+    key,
+    type: 'note',
+    data: { pinned },
+    ...extra,
+  })
+
+  it('moves pinned rows to the newest end, each part in feed order', () => {
+    const feed = [note('a'), note('b', 1), note('c'), note('d', 1)]
+    expect(movePinnedToEnd(feed).map((row) => row.key)).toEqual([
+      'a',
+      'c',
+      'b',
+      'd',
+    ])
+  })
+
+  it("on a deal, takes a pinned lead note out of the lead's block and leaves the rest in it", () => {
+    const lead = { doctype: 'CRM Lead', name: 'CRM-LEAD-1' }
+    const fromLead = (key, pinned) => note(key, pinned, { from_record: lead })
+    const feed = [
+      fromLead('l1', 1),
+      note('d1'),
+      fromLead('l2', 0),
+      note('d2', 1),
+    ]
+    const rows = movePinnedToEnd(getFromRecordRows(feed, feed, {}))
+    expect(rows.map((row) => row.key)).toEqual(['l2', 'd1', 'l1', 'd2'])
+  })
+})
+
+describe('getRecordTabs Notes tab', () => {
+  it('keeps pinned notes at the end it opens on', () => {
+    const tabs = getRecordTabs({ meta: vendor, activities: [{ type: 'note' }] })
+    expect(tabs.find((tab) => tab.value === 'notes').pinnedLast).toBe(true)
   })
 })
 

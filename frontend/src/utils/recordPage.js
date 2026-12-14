@@ -299,6 +299,7 @@ export function getRecordTabs({
           label: 'Notes',
           iconLeft: 'lucide-notebook-pen',
           type: 'note',
+          pinnedLast: true,
         },
         can.note,
       ),
@@ -376,6 +377,16 @@ export function getTabActivities(activities, tab) {
   if (tab.type) return activities.filter((row) => row.type === tab.type)
   const hidden = tab.hiddenTypes || []
   return activities.filter((row) => !hidden.includes(row.type))
+}
+
+/**
+ * The feed's rows with the pinned ones (`data.pinned`, such as a pinned note)
+ * moved to its newest end, where the feed opens: read from there, pinned rows
+ * come first, then the newest. Each part keeps its order.
+ */
+export function movePinnedToEnd(rows) {
+  const isPinned = (row) => Boolean(row.data?.pinned)
+  return [...rows.filter((row) => !isPinned(row)), ...rows.filter(isPinned)]
 }
 
 /**
