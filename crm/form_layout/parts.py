@@ -27,7 +27,9 @@ def get_tables(doctype: str) -> list[dict]:
 
 def get_placed_fieldnames(doctype: str, part: str) -> set[str]:
 	sections = FormLayoutStore(doctype, part).get_layout()["sections"]
-	return {fieldname for section in sections for column in section["columns"] for fieldname in column["fields"]}
+	return {
+		fieldname for section in sections for column in section["columns"] for fieldname in column["fields"]
+	}
 
 
 def get_other_parents(child_doctype: str, doctype: str) -> list[str]:

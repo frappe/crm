@@ -52,7 +52,9 @@ class TestFormLayoutParts(IntegrationTestCase):
 
 	def test_quick_entry_default_is_what_the_create_form_draws(self):
 		layout = get_form_layout("CRM Task", "Quick Entry", default=True)
-		fieldnames = [name for section in layout["sections"] for c in section["columns"] for name in c["fields"]]
+		fieldnames = [
+			name for section in layout["sections"] for c in section["columns"] for name in c["fields"]
+		]
 
 		self.assertTrue(layout["is_default"])
 		self.assertIn("title", fieldnames)
@@ -60,13 +62,17 @@ class TestFormLayoutParts(IntegrationTestCase):
 	def test_required_fields_default_asks_each_required_field_with_no_default(self):
 		layout = get_form_layout("CRM Lead", "Required Fields", default=True)
 		required = [
-			field.fieldname for field in frappe.get_meta("CRM Lead").fields if field.reqd and not field.default
+			field.fieldname
+			for field in frappe.get_meta("CRM Lead").fields
+			if field.reqd and not field.default
 		]
 
 		self.assertEqual([column["fields"] for column in layout["sections"][0]["columns"]], [required])
 
 	def test_required_fields_keeps_the_layout_a_site_saved(self):
-		saved = [{"name": "t", "sections": [{"name": "s", "columns": [{"name": "c", "fields": ["website"]}]}]}]
+		saved = [
+			{"name": "t", "sections": [{"name": "s", "columns": [{"name": "c", "fields": ["website"]}]}]}
+		]
 		FormLayoutStore("CRM Deal", "Required Fields").write(json.dumps(saved))
 
 		layout = get_form_layout("CRM Deal", "Required Fields")

@@ -57,7 +57,9 @@ class FormLayoutStore:
 	def shipped(self) -> list | None:
 		"""The create form CRM ships for this doctype (install.py), which Reset puts back: without a saved
 		Quick Entry layout get_fields_layout would draw Desk's quick entry fields instead."""
-		layout = QUICK_ENTRY_LAYOUTS.get(f"{self.doctype}-Quick Entry") if self.part == "Quick Entry" else None
+		layout = (
+			QUICK_ENTRY_LAYOUTS.get(f"{self.doctype}-Quick Entry") if self.part == "Quick Entry" else None
+		)
 		return json.loads(layout["layout"]) if layout else None
 
 	@property
@@ -72,7 +74,11 @@ class FormLayoutStore:
 		stored = saved or self.shown_default
 		tabs = self.get_tabs(stored)
 		sections = [to_section(section, tab["name"]) for tab in tabs for section in tab.pop("sections")]
-		return {"tabs": tabs if self.part != "Side Panel" else [], "sections": sections, "is_default": not saved}
+		return {
+			"tabs": tabs if self.part != "Side Panel" else [],
+			"sections": sections,
+			"is_default": not saved,
+		}
 
 	def save(self, sections: list[dict], tabs: list[dict] | None = None):
 		stored = self.saved or self.default
@@ -112,7 +118,9 @@ class FormLayoutStore:
 
 def get_required_fields_layout(doctype: str) -> list[dict]:
 	"""What get_fields_layout asks with no saved Required Fields layout: each required field with no default."""
-	fieldnames = [field.fieldname for field in frappe.get_meta(doctype).fields if field.reqd and not field.default]
+	fieldnames = [
+		field.fieldname for field in frappe.get_meta(doctype).fields if field.reqd and not field.default
+	]
 	if not fieldnames:
 		return []
 	return [
