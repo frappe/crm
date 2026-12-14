@@ -1,9 +1,13 @@
 // A record dialog's right-click (D-1) and a timeline task, note or call row's
 // (R-9): both come from the dialog's own actions (useRecordActions), so a row
 // and its dialog never differ.
-import { createApp, h, nextTick, reactive } from 'vue'
+import { createApp, h, nextTick, reactive, ref } from 'vue'
 
-const host = vi.hoisted(() => ({ isManager: false, canDelete: true }))
+const host = vi.hoisted(() => ({
+  isManager: false,
+  canDelete: true,
+  loadError: null,
+}))
 
 vi.mock('frappe-ui', () => ({ toast: { success: vi.fn() } }))
 vi.mock('vue-router', () => ({
@@ -30,8 +34,9 @@ const remind = vi.fn()
 
 function getRecord(name) {
   return {
+    error: ref(host.loadError),
     document: reactive({
-      doc: { name },
+      doc: host.loadError ? null : { name },
       scriptsLoaded: true,
       actions: [
         { name: 'Redirect Action', label: 'Open Deal', onClick: vi.fn() },
@@ -65,7 +70,7 @@ function dialogMenu(name = '7') {
 
 let app, root
 
-async function rowMenu(name = '7') {
+async function rowMenu(name = '7', onFailed = () => {}) {
   let options = null
   root = document.createElement('div')
   document.body.append(root)
@@ -76,12 +81,13 @@ async function rowMenu(name = '7') {
         name,
         first: [{ label: 'Open', onClick: vi.fn() }],
         onUpdate: (menu) => (options = menu),
+        onFailed,
       }),
   })
   app.config.globalProperties.__ = (text) => text
   app.mount(root)
   await nextTick()
-  return fromMenuOptions(options)
+  return options && fromMenuOptions(options)
 }
 
 afterEach(() => {
@@ -89,6 +95,7 @@ afterEach(() => {
   root?.remove()
   host.isManager = false
   host.canDelete = true
+  host.loadError = null
 })
 
 describe('a record dialog (D-1)', () => {
@@ -140,5 +147,12 @@ describe('a timeline task, note or call row (R-9)', () => {
       expect(rowLabels).toContain(item.label)
     expect(rowLabels).not.toContain('Delete')
     expect(rowLabels).toContain('Edit fields')
+  })
+
+  it('says so when its record does not load, so the row keeps Open', async () => {
+    host.loadError = 'PermissionError'
+    const failed = vi.fn()
+    expect(await rowMenu('7', failed)).toBeNull()
+    expect(failed).toHaveBeenCalled()
   })
 })

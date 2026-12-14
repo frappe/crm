@@ -16,6 +16,7 @@
       :name="String(row.name)"
       :first="first"
       @update="(options) => (loaded = options)"
+      @failed="isFailed = true"
     />
   </ActionContextMenu>
   <slot v-else />
@@ -53,11 +54,13 @@ const first = computed(() => [
   },
 ])
 
-const groups = computed(() =>
-  loaded.value
-    ? fromMenuOptions(loaded.value)
-    : groupsOf(first.value, [{ label: __('Loading…'), disabled: true }]),
-)
+// a record that does not load (its toast says why) keeps Open
+const isFailed = ref(false)
+const groups = computed(() => {
+  if (loaded.value) return fromMenuOptions(loaded.value)
+  if (isFailed.value) return groupsOf(first.value)
+  return groupsOf(first.value, [{ label: __('Loading…'), disabled: true }])
+})
 
 function request() {
   isRequested.value = true
