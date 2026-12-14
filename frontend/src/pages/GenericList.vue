@@ -110,7 +110,7 @@
       <SplitFieldPicker
         v-if="isLoaded && needsSplitField"
         :doctype="doctype"
-        :fields="fields"
+        :fields="splitFields"
         :viewLabel="viewType === 'kanban' ? __('Kanban') : __('Group By')"
         @pick="view.setSplitField"
       />
@@ -338,7 +338,8 @@ import {
   getAllowedViews,
   getEmptyState,
   getGroupedRows,
-  getSplitFields,
+  getViewSplitFields,
+  withStandardUserFields,
 } from '@/utils/genericList'
 import {
   getGroupByField,
@@ -374,6 +375,7 @@ provideListView(viewType, viewName)
 const meta = doctype ? getMeta(doctype) : null
 const doctypeMeta = computed(() => meta?.doctypeMeta.value)
 const fields = computed(() => doctypeMeta.value?.fields || [])
+const splitFields = computed(() => getViewSplitFields(fields.value, viewType))
 
 // a link's own filters (Brief, import, linked records) and the list's switches;
 // the list script (set below, read at render) may name a link's filters on the chip
@@ -529,17 +531,19 @@ const cellOptions = computed(() => ({
 // a Group by view splits this page's records by the field's values
 const groups = computed(() => {
   if (viewType !== 'group_by') return null
+  // owner and modified_by are in no meta, and old views group by owner
+  const groupFields = withStandardUserFields(fields.value)
   const fieldname = view.settings.groupByField
-  const field = fields.value.find((f) => f.fieldname === fieldname)
+  const field = groupFields.find((f) => f.fieldname === fieldname)
   const groupByField = getGroupByField(records.value, field)
   if (!groupByField) return []
   return getGroupedRows(records.value, groupByField, {
-    fields: fields.value,
+    fields: groupFields,
     linkTitles: response.value.link_titles,
   })
 })
 
-// with no Select field the server picks none, and the user picks a Select or Link
+// a kanban with no Select field, or a Group by view saved with no field, asks for one
 const needsSplitField = computed(() => {
   if (viewType === 'kanban') return !view.settings.columnField
   return viewType === 'group_by' && !view.settings.groupByField
@@ -771,7 +775,7 @@ function getPaletteSplit() {
   const isKanban = viewType === 'kanban'
   return {
     title: isKanban ? 'Kanban columns by' : 'Group by',
-    options: getSplitFields(fields.value).map((field) => ({
+    options: splitFields.value.map((field) => ({
       fieldname: field.fieldname,
       label: __(field.label),
     })),

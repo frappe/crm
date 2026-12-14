@@ -176,6 +176,12 @@ class TestGenericPages(IntegrationTestCase):
 		self.assertEqual(get_standard_view_defaults("CRM Organization")["column_field"], "no_of_employees")
 		self.assertEqual(get_standard_view_defaults("CRM Lead")["column_field"], "status")
 
+	def test_doctype_with_no_status_or_select_field(self):
+		# Group by falls back to owner; kanban has no field, and the list page asks for one
+		defaults = get_standard_view_defaults("FCRM Note")
+		self.assertEqual(defaults["group_by_field"], "owner")
+		self.assertIsNone(defaults["column_field"])
+
 	def test_moved_organization_kanban_runs_on_its_select_field(self):
 		view = list_api.get_kanban_view("CRM Organization", filters={})
 		self.assertEqual(view["view"]["column_field"], "no_of_employees")

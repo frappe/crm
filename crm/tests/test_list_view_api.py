@@ -557,7 +557,17 @@ class TestMetaListDefaults(IntegrationTestCase):
 		defaults = meta_defaults([field("status", "Select", options="Draft\nPaid")], is_submittable=1)
 		self.assertEqual(keys(defaults), ["name", "status", "modified"])
 
-	def test_group_by_field_prefers_status_then_list_view_select(self):
+	def test_group_by_field_is_status_else_owner(self):
+		# status only when the Group by menu offers it: a Select or Link that shows
+		self.assertEqual(meta_defaults([field("status", "Select", options="Open")]).group_by_field, "status")
+		self.assertEqual(meta_defaults([field("status", "Link", options="User")]).group_by_field, "status")
+		self.assertEqual(meta_defaults([field("status")]).group_by_field, "owner")
+		hidden = field("status", "Select", options="Open", hidden=1)
+		self.assertEqual(meta_defaults([hidden]).group_by_field, "owner")
+		kind = field("kind", "Select", options="A\nB", in_list_view=1)
+		self.assertEqual(meta_defaults([kind]).group_by_field, "owner")
+
+	def test_kanban_field_prefers_status_then_list_view_select(self):
 		region = field("region", "Select", options="N\nS")
 		kind = field("kind", "Select", options="A\nB", in_list_view=1)
 		status = field("status", "Select", options="Open\nClosed")

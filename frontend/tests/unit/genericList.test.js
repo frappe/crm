@@ -13,8 +13,10 @@ import {
   getOrderBy,
   getSort,
   getSplitFields,
+  getViewSplitFields,
   getTags,
   getEmptyState,
+  withStandardUserFields,
 } from '@/utils/genericList'
 
 // a submittable doctype with no CRM code: title and image fields, no status field
@@ -370,6 +372,37 @@ describe('generic views and actions', () => {
   it('picks split fields from Select and Link fields that show', () => {
     const hidden = { ...link, fieldname: 'old_supplier', hidden: 1 }
     expect(getSplitFields([select, link, data, hidden])).toEqual([select, link])
+  })
+
+  it('offers Group by the standard User links, which no meta lists', () => {
+    // a new Group By view groups by owner (#4121)
+    const fieldnames = getViewSplitFields([select, link, data], 'group_by').map(
+      (f) => f.fieldname,
+    )
+    expect(fieldnames).toEqual(['kind', 'supplier', 'owner', 'modified_by'])
+    // Kanban keeps the meta fields: a card cannot move to another owner
+    expect(getViewSplitFields([select, link, data], 'kanban')).toEqual([
+      select,
+      link,
+    ])
+  })
+
+  it('groups a page by owner, with the user names as group titles', () => {
+    const fields = withStandardUserFields([select])
+    const owner = fields.find((f) => f.fieldname === 'owner')
+    expect(owner).toMatchObject({ fieldtype: 'Link', options: 'User' })
+    const records = [
+      { name: 'A', owner: 'ana@example.com' },
+      { name: 'B', owner: 'raj@example.com' },
+    ]
+    const groups = getGroupedRows(
+      records,
+      { label: owner.label, fieldname: 'owner', options: ['ana@example.com'] },
+      { fields, linkTitles: { 'User::ana@example.com': 'Ana Rao' } },
+    )
+    expect(groups.map((g) => [g.group, g.rows.map((r) => r.name)])).toEqual([
+      ['Ana Rao', ['A']],
+    ])
   })
 
   it('gates bulk actions by permission', () => {

@@ -85,9 +85,10 @@ class TestGenericListPage(IntegrationTestCase):
 
 		self.assertEqual(generic_view("list")["view"]["order_by"], "title asc")
 
-	def test_group_by_without_a_field_uses_the_first_select(self):
+	def test_group_by_without_a_field_or_status_groups_by_owner(self):
 		result = generic_view("group_by")
-		self.assertEqual(result["view"]["group_by_field"], "kind")
+		self.assertEqual(result["view"]["group_by_field"], "owner")
+		self.assertTrue(all(group["owner"] for group in result["records"]))
 
 	def test_kanban_without_a_field_uses_the_first_select(self):
 		result = generic_view("kanban")

@@ -84,7 +84,7 @@ import { SYNTHETIC_COLUMNS } from '@/utils/columnMenu'
 import { createDialog } from '@/utils/dialogs'
 import { openDataImport } from '@/composables/dataImportDialog'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'
-import { getSplitFields } from '@/utils/genericList'
+import { getViewSplitFields, withStandardUserFields } from '@/utils/genericList'
 import { usersStore } from '@/stores/users'
 import { getBreakdownOption } from '@/utils/groupSummary'
 import { getBesideRowAnchor, getUnderButtonAnchor } from '@/utils/popoverAnchor'
@@ -162,13 +162,15 @@ const splitFieldname = computed(() =>
 )
 
 const splitLabel = computed(() => {
-  const field = props.fields.find((f) => f.fieldname === splitFieldname.value)
+  const field = withStandardUserFields(props.fields).find(
+    (f) => f.fieldname === splitFieldname.value,
+  )
   const label = isKanban ? __('Columns by') : __('Group by')
   return field ? `${label}: ${__(field.label)}` : label
 })
 
 const splitOptions = computed(() =>
-  getSplitFields(props.fields).map((field) => ({
+  getViewSplitFields(props.fields, props.viewType).map((field) => ({
     label: __(field.label),
     onClick: () => props.view.setSplitField(field.fieldname),
   })),

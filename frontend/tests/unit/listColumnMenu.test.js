@@ -140,7 +140,12 @@ describe('the list header menu', () => {
 
   test('Group by offers the Group by picker fields', () => {
     const { menu } = setup()
-    expect(menu.value.groupByFieldnames).toEqual(['status', 'territory'])
+    expect(menu.value.groupByFieldnames).toEqual([
+      'status',
+      'territory',
+      'owner',
+      'modified_by',
+    ])
   })
 })
 
