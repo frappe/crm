@@ -1,13 +1,14 @@
 <!-- A copy of @framework/ui's ActionContextMenu until CRM's frappe ships it: right-click inside the default slot opens the groups' items at the cursor, on a computer. Shift, an empty menu, an editable field, text selected before the click or a link (unless `ownsLinks`) keep the browser's own menu. Menus nest: the innermost one under the pointer takes the right-click, and no menu around it opens. The slot gets `close`, for an item that keeps the menu open. On a phone (CRM's own), a long-press on a timeline card's header opens the items in a sheet; the body keeps the phone's text selection. -->
 <template>
-  <!-- the trigger grows like the row it wraps, so a card keeps the full width -->
-  <div v-if="isPhone" ref="item" class="flex min-w-0 grow">
+  <!-- the trigger grows like the row it wraps, so a card keeps the full width;
+       min-h-0 keeps a tab body's own scroller in a column -->
+  <div v-if="isPhone" ref="item" class="flex min-h-0 min-w-0 grow">
     <slot :close="() => {}" />
     <DropdownSheet v-model:open="sheetOpen" :options="options" :title="title" />
   </div>
   <ContextMenu v-else v-slot="{ close }" v-model:open="open" :options="options">
     <!-- the trigger keeps a right-click from the menus around it -->
-    <div class="flex min-w-0 grow" @contextmenu="stopAtTrigger">
+    <div class="flex min-h-0 min-w-0 grow" @contextmenu="stopAtTrigger">
       <!-- stops the right-click before the menu's trigger when the browser's menu fits better -->
       <div
         ref="area"
@@ -46,9 +47,10 @@ let hadSelection = false
 
 const item = ref(null)
 const sheetOpen = ref(false)
-// @framework/ui TimelineCard's header slot: the `.timeline-card` root's first child
+// @framework/ui TimelineCard's header slot, on the card this menu wraps: a
+// menu around a whole timeline leaves its cards' long-press to their own
 const header = computed(() =>
-  item.value?.querySelector('.timeline-card > :first-child'),
+  item.value?.querySelector(':scope > .timeline-card > :first-child'),
 )
 useLongPress(header, () => (sheetOpen.value = options.value.length > 0))
 

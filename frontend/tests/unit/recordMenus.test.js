@@ -63,19 +63,24 @@ describe('tab headers', () => {
     expect(labels(groups)).toEqual([['Arrange page']])
   })
 
-  it("Activity: the New menu's items with their keys, then Arrange page", () => {
+  it("Activity: the New menu's items by their tabs' labels, with keys, then Arrange page", () => {
     const activity = {
       value: 'activity',
       action: {
         label: 'New',
         items: [
-          { key: 'email', label: 'Email', shortcut: SHORTCUTS.email },
+          {
+            key: 'email',
+            label: 'Email',
+            fullLabel: 'New email',
+            shortcut: SHORTCUTS.email,
+          },
           { key: 'task', label: 'Task', shortcut: SHORTCUTS.task },
         ],
       },
     }
     const groups = getTabGroups(activity, { runAction, menu: menuFor() })
-    expect(labels(groups)).toEqual([['Email', 'Task'], ['Arrange page']])
+    expect(labels(groups)).toEqual([['New email', 'Task'], ['Arrange page']])
     expect(groups[0].items.map((item) => item.shortcut)).toEqual(['E', 'T'])
     groups[0].items[1].onClick()
     expect(runAction).toHaveBeenCalledWith(activity.action.items[1])

@@ -2,10 +2,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 
+const { phone, pressTargets } = vi.hoisted(() => ({
+  phone: {},
+  pressTargets: [],
+}))
+
 vi.mock('@/composables/phone', async () => {
   const { ref } = await import('vue')
-  return { isPhone: ref(false), useBackClose: vi.fn() }
+  phone.ref = ref(false)
+  return { isPhone: phone.ref, useBackClose: vi.fn() }
 })
+
+vi.mock('@/composables/useLongPress', () => ({
+  useLongPress: (target) => pressTargets.push(target),
+}))
 
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import {
@@ -16,6 +26,8 @@ import {
 let app
 
 afterEach(() => {
+  phone.ref.value = false
+  pressTargets.length = 0
   app?.unmount()
   app = undefined
   document.body.innerHTML = ''
@@ -183,5 +195,33 @@ describe('menu items', () => {
     expect(
       menuOptions([{ items: [] }, { label: 'Customize', items: [] }]),
     ).toEqual([])
+  })
+})
+
+describe('on a phone', () => {
+  it('long-presses only the card a menu wraps, not a card inside a menu around the whole timeline', async () => {
+    phone.ref.value = true
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const card = () =>
+      h('div', { class: 'timeline-card' }, [h('div', { 'data-header': '' })])
+    app = createApp({
+      render: () =>
+        h(ActionContextMenu, { groups: group('Tab item', outerPick) }, () =>
+          h('div', { class: 'timeline' }, [
+            h(
+              ActionContextMenu,
+              { groups: group('Card item', innerPick) },
+              card,
+            ),
+          ]),
+        ),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(host)
+    await settle()
+    const [outer, inner] = pressTargets.map((target) => target.value)
+    expect(outer).toBeNull()
+    expect(inner).toBe(host.querySelector('[data-header]'))
   })
 })

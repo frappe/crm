@@ -155,7 +155,7 @@ export function getImageSource(meta, doc) {
 export function hasEmail(meta) {
   return Boolean(
     meta?.email_append_to ||
-      meta?.fields?.some((field) => field.options === 'Email'),
+    meta?.fields?.some((field) => field.options === 'Email'),
   )
 }
 
@@ -354,10 +354,13 @@ export function addActivityMenu(tabs, { isPhone = false } = {}) {
     actions.splice(email + 1, 0, withAction(COMMENTS_TAB, true).action)
   }
   if (!actions.length) return tabs
-  const items = actions.map((action) => ({
-    ...action,
-    label: action.menuLabel || action.label,
-  }))
+  // a short label keeps the tab's own as `fullLabel`, for a right-click
+  // menu, which has no `New` before it
+  const items = actions.map((action) =>
+    action.menuLabel
+      ? { ...action, label: action.menuLabel, fullLabel: action.label }
+      : action,
+  )
   return tabs.map((tab) =>
     tab.value === 'activity'
       ? { ...tab, action: { label: 'New', items } }

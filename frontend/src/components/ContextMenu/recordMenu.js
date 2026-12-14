@@ -89,7 +89,11 @@ export function getTabActionItems(tab, runAction) {
   if (action.items) {
     return action.items
       .filter(Boolean)
-      .map((item) => actionItem(item, () => runAction(item)))
+      .map((item) =>
+        actionItem({ ...item, label: item.fullLabel || item.label }, () =>
+          runAction(item),
+        ),
+      )
   }
   return action.label ? [actionItem(action, () => runAction(action))] : []
 }
