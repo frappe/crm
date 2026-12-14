@@ -1,11 +1,11 @@
 import { call, createResource } from 'frappe-ui'
 
 /**
- * The Customize dialog's one door to where layouts are kept: the form_layout
+ * The Customize dialog's one door to where layouts are kept: the crm.api.customize
  * API. A part is `Details` or `Side Panel`; its layout comes as plain sections
  * (see layoutMoves.js) with the doctype's fields.
  */
-const API = 'crm.api.form_layout'
+const API = 'crm.api.customize'
 
 /** The saved layout of a part, cached, so a reopened dialog draws at once. */
 export function createLayoutResource(doctype, part) {
@@ -46,7 +46,7 @@ export function resetLayout(doctype, part) {
 }
 
 export function getLinkTargets(query) {
-  return get('get_link_targets', { query, limit: 200 })
+  return get('ui.get_link_targets', { query, limit: 200 })
 }
 
 function get(method, params) {
