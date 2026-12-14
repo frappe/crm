@@ -58,12 +58,14 @@
             @click="editor.select.none()"
             @contextmenu="onAreaContext"
           >
-            <CustomizeSkeleton v-if="isLoading" :isForm="isForm" />
+            <CustomizeSkeleton v-if="isLoading" :part="shownPart" :width>
+              <PartIntro :part="shownPart" />
+            </CustomizeSkeleton>
             <FormEditor
               v-else-if="isForm"
               :editor="editor"
               :menus="menus"
-              :width="part.type === 'Grid Row' ? ROW_DIALOG_WIDTH : null"
+              :width
               @context="onContext"
             >
               <PartIntro :part="shownPart" />
@@ -214,6 +216,9 @@ const shownPart = computed(
 )
 const editor = shallowRef(useLayoutEditor(part.value))
 const isForm = computed(() => isFormPart(part.value))
+const width = computed(() =>
+  part.value.type === 'Grid Row' ? ROW_DIALOG_WIDTH : null,
+)
 // a row part draws with its shared-layout line, so nothing moves in after it
 const isLoading = computed(
   () =>

@@ -25,7 +25,7 @@ def get_form_layout(
 	mandatory_depends_on and read_only_depends_on.
 	doctype: the DocType whose layout to return; for "Grid Row", the table's child DocType.
 	part: "Details" (the record page's Details tab), "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
-	default: whether to return the part's default layout instead of the saved one.
+	default: whether to return the layout Reset puts back (the one CRM ships, else the page's fallback) instead of the saved one.
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype; its read permission is checked.
 	"""
 	frappe.has_permission(doctype, "read", parent_doctype=parent_doctype, throw=True)
@@ -82,9 +82,9 @@ def save_form_layout(
 
 @frappe.whitelist(methods=["POST"])
 def reset_form_layout(doctype: str, part: Part) -> dict:
-	"""Remove a part's saved layout, so the default one shows.
+	"""Put back the layout CRM ships for a part, or else remove the saved one.
 
-	Returns the default layout as get_form_layout does.
+	Returns the layout as get_form_layout does. Without a shipped layout the page's fallback shows.
 	doctype: the DocType whose layout to reset; for "Grid Row", the table's child DocType.
 	part: "Details", "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
 	"""
