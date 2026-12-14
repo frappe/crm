@@ -285,6 +285,8 @@ useEventListener(window, 'keydown', (event) => {
     content?.contains(event.target) || event.target === document.body
   if (!isOurs || event.defaultPrevented) return
   if (event.key === 'Escape') {
+    // an open list (Links to, Type) takes this Esc for itself
+    if (event.target.getAttribute?.('aria-expanded') === 'true') return
     event.preventDefault()
     escape()
   } else if (event.altKey && event.key.startsWith('Arrow')) onAltArrow(event)
