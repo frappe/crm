@@ -20,9 +20,9 @@ const { matchDoctypes, refreshSearchableDoctypes } = await import(
   '@/components/CommandPalette/searchableDoctypes'
 )
 
-const SEARCH = 'crm.api.command_palette.search'
-const SEARCH_RECORDS = 'crm.api.command_palette.search_records'
-const ACTIVITY = 'crm.api.command_palette.search_activity'
+const SEARCH = 'crm.api.search.ui.search'
+const SEARCH_RECORDS = 'crm.api.search.search_records'
+const ACTIVITY = 'crm.api.search.search_activity'
 const flush = () => new Promise((resolve) => setTimeout(resolve))
 
 function record(title, email = null) {
@@ -249,7 +249,7 @@ describe('matchDoctypes', () => {
   })
 
   it('loads the list once, then again only after 5 minutes', async () => {
-    const url = 'crm.api.command_palette.get_searchable_doctypes'
+    const url = 'crm.api.search.ui.get_searchable_doctypes'
     // the palette tests above opened it once already
     answers[`${url}:undefined`](rows('CRM Deal'))
     await flush()

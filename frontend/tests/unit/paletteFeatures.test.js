@@ -173,7 +173,7 @@ describe('scoped record search', () => {
     search.search('Sharma', 'CRM Deal')
     expect(requests).toEqual([
       {
-        url: 'crm.api.command_palette.search_records',
+        url: 'crm.api.search.search_records',
         method: 'POST',
         params: {
           query: 'sharma',

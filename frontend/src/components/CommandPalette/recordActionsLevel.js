@@ -65,7 +65,7 @@ async function loadFacts(state) {
   state.facts.value = factsCache.get(factsKey(row)) || null
   try {
     const facts = await frappeRequest({
-      url: 'crm.api.command_palette.get_record_actions',
+      url: 'crm.api.search.ui.get_record_actions',
       method: 'GET',
       params: { doctype: row.doctype, name: row.name },
     })

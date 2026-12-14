@@ -171,7 +171,7 @@ async function fetchRecords({ scope, query }, user) {
     const rows = await frappeRequest(
       scope
         ? {
-            url: 'crm.api.command_palette.search_records',
+            url: 'crm.api.search.search_records',
             method: 'POST',
             params: {
               query,
@@ -181,7 +181,7 @@ async function fetchRecords({ scope, query }, user) {
             },
           }
         : {
-            url: 'crm.api.command_palette.search_records',
+            url: 'crm.api.search.search_records',
             method: 'GET',
             params: { query, suggest: true },
           },
@@ -195,7 +195,7 @@ async function fetchRecords({ scope, query }, user) {
   }
   const recent = readRecent(user)
   const data = await frappeRequest({
-    url: 'crm.api.command_palette.search',
+    url: 'crm.api.search.ui.search',
     method: 'GET',
     params: {
       query,
@@ -219,7 +219,7 @@ async function fetchRecords({ scope, query }, user) {
 
 async function fetchActivity(query) {
   const hits = await frappeRequest({
-    url: 'crm.api.command_palette.search_activity',
+    url: 'crm.api.search.search_activity',
     method: 'GET',
     params: { query },
   })

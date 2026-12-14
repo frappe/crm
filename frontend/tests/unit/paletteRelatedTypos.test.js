@@ -25,8 +25,8 @@ const { createRelatedRecords } = await import(
   '@/components/CommandPalette/relatedRecords'
 )
 
-const SEARCH_RECORDS = 'crm.api.command_palette.search_records'
-const RELATED = 'crm.api.command_palette.get_related_records'
+const SEARCH_RECORDS = 'crm.api.search.search_records'
+const RELATED = 'crm.api.search.ui.get_related_records'
 const flush = () => new Promise((resolve) => setTimeout(resolve))
 
 function answer(url, key, value) {

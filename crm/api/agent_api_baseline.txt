@@ -13,14 +13,6 @@ crm.api.booking.cancel_booking: docstring
 crm.api.booking.get_booking: docstring
 crm.api.booking.get_slots: docstring
 crm.api.booking.reschedule_booking: docstring
-crm.api.command_palette.get_record_actions: location
-crm.api.command_palette.get_related_records: location
-crm.api.command_palette.get_searchable_doctypes: location
-crm.api.command_palette.save_recent_items: location
-crm.api.command_palette.search: http-methods
-crm.api.command_palette.search: location
-crm.api.command_palette.search_activity: location
-crm.api.command_palette.search_records: location
 crm.api.connector.continue_to_connector: docstring
 crm.api.connector.continue_to_connector: return-type
 crm.api.connector.return_to_connector: docstring

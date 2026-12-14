@@ -252,7 +252,7 @@ describe('what a palette run adds to Recent', () => {
     ])
     expect(requests).toEqual([
       {
-        url: 'crm.api.command_palette.save_recent_items',
+        url: 'crm.api.search.ui.save_recent_items',
         method: 'POST',
         params: {
           items: [{ command: 'create-lead', used_at: expect.any(Number) }],
