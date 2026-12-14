@@ -1,8 +1,8 @@
 import frappe
 
-from crm.api import list_hooks
 from crm.api.linking_doctypes import get_dynamic_links, get_static_links
-from crm.api.list_query import get_count
+from crm.api.list import hooks as list_hooks
+from crm.api.list.query import get_count
 
 # records a group returns at most, newest first
 RECORD_LIMIT = 100

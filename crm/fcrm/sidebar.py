@@ -10,7 +10,7 @@ from frappe.desk.doctype.custom_sidebar.custom_sidebar import (
 from frappe.desk.doctype.sidebar.sidebar import item_key
 from frappe.permissions import get_doctypes_with_read
 
-from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
+from crm.api.list.views import get_visibility_filters
 
 SIDEBAR = "Frappe CRM"
 SECTION = "Section Break"

@@ -7,13 +7,12 @@ import frappe
 from frappe.cache_manager import clear_defaults_cache
 from frappe.tests import IntegrationTestCase
 
-from crm.api import list_view
-from crm.api.views import get_views
+from crm.api import list as list_api
+from crm.api.list import get_views
+from crm.api.list.views import get_default_view_key, get_visibility_filters
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
 	create_or_update_standard_view,
-	get_default_view_key,
-	get_visibility_filters,
 	set_as_default,
 	update,
 )
@@ -84,11 +83,11 @@ class TestViewVisibility(IntegrationTestCase):
 	def test_list_view_opens_public_and_own_views(self):
 		for view in (self.team_view, self.own_view):
 			self.assertEqual(
-				list_view.get_list_view("CRM Lead", view_name=view.name)["view"]["name"], view.name
+				list_api.get_list_view("CRM Lead", view_name=view.name)["view"]["name"], view.name
 			)
 		for view in (self.agent_view, self.orphan):
 			with self.assertRaises(frappe.PermissionError):
-				list_view.get_list_view("CRM Lead", view_name=view.name)
+				list_api.get_list_view("CRM Lead", view_name=view.name)
 
 	def test_no_user_sees_public_views_only(self):
 		for user in ("", None):

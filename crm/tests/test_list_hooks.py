@@ -6,7 +6,7 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api.additional_activities import get_call_note_and_task_rows
 from crm.api.doc import get_data
-from crm.api.list_view import get_kanban_view, get_list_view
+from crm.api.list import get_kanban_view, get_list_view
 from crm.fcrm.doctype.crm_call_log import crm_call_log
 from crm.fcrm.doctype.crm_call_log.test_crm_call_log import create_test_call_log
 
@@ -98,7 +98,7 @@ class TestListHooks(IntegrationTestCase):
 
 	def test_get_list_is_skipped_before_frappe_16(self):
 		with patch_hook("get_list", self.keep_only_kept):
-			with patch("crm.api.list_hooks.is_frappe_version", return_value=False):
+			with patch("crm.api.list.hooks.is_frappe_version", return_value=False):
 				result = get_list_view(DOCTYPE, filters={})
 
 		self.assertEqual(result["total"], frappe.db.count(DOCTYPE))

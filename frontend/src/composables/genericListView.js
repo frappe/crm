@@ -2,10 +2,10 @@ import { syncFiltersWithRoute } from '@/composables/genericListRoute'
 import { takeGroupByRequest } from '@/composables/groupByRequest'
 import { isPhone } from '@/composables/phone'
 import { trackCachedList } from '@/data/listCache'
+import { getListControls, loadListControls } from '@/data/listControls'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { CARDS_PAGE_SIZES } from '@/utils/cards'
-import { getBuiltInPage } from '@/utils/doctypeRoutes'
 import { getOrderBy, getSort } from '@/utils/genericList'
 import { getKanbanExtraFields } from '@/utils/kanbanCard'
 import {
@@ -18,6 +18,7 @@ import {
   getLatestOnlyFetcher,
   getPagedListFetcher,
   getQueryFilters,
+  getListScriptSources,
   getResponseState,
   getSavedViewState,
   getStoredPageSize,
@@ -116,20 +117,18 @@ export function useGenericListView({
     () => !!viewName && !!baseline.value && baseline.value !== getViewKey(),
   )
 
-  const scripts = createResource({
-    url: 'crm.api.list_view.get_list_scripts',
-    method: 'GET',
-    params: { doctype },
-    cache: ['crm-list-scripts', doctype],
-    auto: !!doctype,
-  })
+  // the quick filters, list scripts and fields: one request each time the list opens
+  const controls = doctype ? getListControls(doctype) : null
+  const controlsLoad = doctype
+    ? loadListControls(doctype, { refresh: true })
+    : null
   // one resource per view, kept in IndexedDB: a reload or a new tab draws the
   // last rows at once. frappe-ui returns the first mount's resource for a key,
   // so this mount's callbacks go with each fetch, not in these options.
   const resource = createResource({
     url: isKanban
-      ? 'crm.api.list_view.get_kanban_view'
-      : 'crm.api.list_view.get_list_view',
+      ? 'crm.api.list.get_kanban_view'
+      : 'crm.api.list.get_list_view',
     cache: listKey,
     // only the latest request's answer counts, success or error
     resourceFetcher: getLatestOnlyFetcher(getPagedListFetcher(frappeRequest)),
@@ -166,7 +165,7 @@ export function useGenericListView({
       showCached,
       { immediate: true },
     )
-    await Promise.allSettled([views.promise, scripts.promise, ready])
+    await Promise.allSettled([views.promise, controlsLoad, ready])
     seed()
     // the drawn rows keep their columns until the refresh answers
     if (data.value) onResponse(data.value)
@@ -323,7 +322,10 @@ export function useGenericListView({
       kanban.value = { data: getKanbanData(response, columns) }
       return
     }
-    listModel.data = { ...response, list_script: scripts.data?.list_script }
+    listModel.data = {
+      ...response,
+      list_script: getListScriptSources(controls?.data),
+    }
   }
 
   // where the client sent nothing the server picked a default; keep it
@@ -365,18 +367,11 @@ export function useGenericListView({
     return JSON.stringify([userFilters.value, getSettingsKey()])
   }
 
+  /** The view as crm.api.list.save_view takes it. */
   function getViewPayload() {
-    const columns = settings.columns || []
-    const rows = [
-      'name',
-      ...columns.map((c) => c.key),
-      ...getExtraFields(meta.value),
-    ]
     return {
       doctype,
-      type: viewType,
-      // a moved built-in page's route name, so its old views keep matching
-      route_name: getBuiltInPage(doctype)?.list || '',
+      view_type: viewType,
       filters: userFilters.value,
       order_by: orderBy.value,
       group_by_field: settings.groupByField,
@@ -384,10 +379,8 @@ export function useGenericListView({
       title_field: settings.titleField,
       kanban_fields: settings.cardFields || [],
       kanban_columns: getKanbanSettingsColumns(settings.kanbanColumns || []),
-      group_by_settings: settings.groupBySettings,
-      columns,
-      rows: [...new Set(rows)],
-      load_default_columns: false,
+      group_by_settings: settings.groupBySettings || {},
+      columns: settings.columns || [],
     }
   }
 
@@ -402,10 +395,10 @@ export function useGenericListView({
 
   async function saveStandardView() {
     try {
-      await call(
-        'crm.fcrm.doctype.crm_view_settings.crm_view_settings.create_or_update_standard_view',
-        { view: { ...getViewPayload(), label: savedView.value?.label } },
-      )
+      await call('crm.api.list.save_view', {
+        ...getViewPayload(),
+        is_standard: true,
+      })
       await reloadViews()
     } catch (error) {
       toast.error(error.messages?.[0] || __('Could not save the view'))
@@ -413,9 +406,9 @@ export function useGenericListView({
   }
 
   async function saveView() {
-    const { name, label, icon } = savedView.value
-    await call('crm.fcrm.doctype.crm_view_settings.crm_view_settings.update', {
-      view: { ...getViewPayload(), name, label, icon },
+    await call('crm.api.list.save_view', {
+      ...getViewPayload(),
+      name: savedView.value.name,
     })
     await reloadViews()
     baseline.value = getViewKey()

@@ -4,7 +4,7 @@ from frappe.model import get_permitted_fields
 from frappe.query_builder import DocType, Field, Order, functions
 from frappe.utils import cint
 
-from crm.api import list_hooks
+from crm.api.list import hooks as list_hooks
 
 MAX_GROUP_FIELDS = 5
 MAX_AGGREGATES = 10

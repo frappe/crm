@@ -3,9 +3,9 @@ from frappe import _
 from frappe.model.document import get_controller
 from frappe.utils import make_filter_tuple
 
-from crm.api import list_hooks
 from crm.api.generic_pages import has_hand_built_page
-from crm.api.list_defaults import MODIFIED_COLUMN, NAME_COLUMN, ListDefaults, MetaListDefaults
+from crm.api.list import hooks as list_hooks
+from crm.api.list.defaults import MODIFIED_COLUMN, NAME_COLUMN, ListDefaults, MetaListDefaults
 from crm.utils import is_frappe_version
 
 LINK_COLUMN_LIMIT = 50

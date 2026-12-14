@@ -3,8 +3,8 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import list_view
-from crm.api.list_permissions import LIST_PERMISSION_TYPES, get_list_permissions
+from crm.api import list as list_api
+from crm.api.list.permissions import LIST_PERMISSION_TYPES, get_list_permissions
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import SALES_USER
@@ -102,7 +102,7 @@ class TestGenericListPage(IntegrationTestCase):
 		parent = make_voucher("Parent voucher")
 		make_voucher("Child voucher", parent_voucher=parent)
 
-		for result in (generic_view("list"), list_view.get_list_view(DOCTYPE)):
+		for result in (generic_view("list"), list_api.get_list_view(DOCTYPE)):
 			self.assertEqual(voucher_titles(result), {f"{DOCTYPE}::{parent}": "Parent voucher"})
 
 	def test_owner_and_modified_by_get_the_users_full_name(self):
@@ -111,7 +111,7 @@ class TestGenericListPage(IntegrationTestCase):
 		values = {"owner": SALES_USER, "modified_by": editor}
 		frappe.db.set_value(DOCTYPE, name, values, update_modified=False)
 
-		titles = list_view.get_list_view(DOCTYPE, fields=["owner", "modified_by"])["link_titles"]
+		titles = list_api.get_list_view(DOCTYPE, fields=["owner", "modified_by"])["link_titles"]
 		for user in (SALES_USER, editor):
 			self.assertEqual(titles.get(f"User::{user}"), frappe.db.get_value("User", user, "full_name"))
 
@@ -119,7 +119,7 @@ class TestGenericListPage(IntegrationTestCase):
 		parent = make_voucher("Parent voucher", kind="Large")
 		make_voucher("Child voucher", kind="Small", parent_voucher=parent)
 
-		result = list_view.get_kanban_view(DOCTYPE, card_fields=["parent_voucher"])
+		result = list_api.get_kanban_view(DOCTYPE, card_fields=["parent_voucher"])
 		self.assertEqual(voucher_titles(result), {f"{DOCTYPE}::{parent}": "Parent voucher"})
 
 	def test_kanban_link_columns_get_titles_without_cards(self):
@@ -141,7 +141,7 @@ class TestGenericListPage(IntegrationTestCase):
 		for title in ("One", "Two", "Three"):
 			make_voucher(title)
 
-		with patch("crm.api.list_query.LINK_COLUMN_LIMIT", 2):
+		with patch("crm.api.list.query.LINK_COLUMN_LIMIT", 2):
 			result = generic_view("kanban", column_field="parent_voucher")
 		self.assertEqual(len(result["columns"]), 2)
 
@@ -168,7 +168,7 @@ class TestGenericListPage(IntegrationTestCase):
 		make_voucher("Small handled", kind="Small", handler=SALES_USER)
 		make_voucher("Large handled", kind="Large", handler="Administrator")
 
-		result = list_view.get_kanban_view(DOCTYPE, filters={"kind": "Small"}, column_field="handler")
+		result = list_api.get_kanban_view(DOCTYPE, filters={"kind": "Small"}, column_field="handler")
 		self.assertEqual(column_names(result), users_by_full_name("Administrator", SALES_USER))
 
 	def test_kanban_drops_a_saved_guest_column_and_keeps_the_rest(self):
@@ -217,8 +217,8 @@ class TestGenericListPage(IntegrationTestCase):
 def generic_view(view_type, **kwargs):
 	"""The list or kanban view as the generic page loads it with nothing saved: no sort or split field."""
 	if view_type == "kanban":
-		return list_view.get_kanban_view(DOCTYPE, filters={}, **kwargs)
-	return list_view.get_list_view(DOCTYPE, filters={}, view_type=view_type, **kwargs)
+		return list_api.get_kanban_view(DOCTYPE, filters={}, **kwargs)
+	return list_api.get_list_view(DOCTYPE, filters={}, view_type=view_type, **kwargs)
 
 
 def column_names(result):

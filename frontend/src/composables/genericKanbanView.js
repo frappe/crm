@@ -46,7 +46,7 @@ export function useGenericKanbanActions(view) {
 
   // the server lists every column when sent none; add the ones the view lacks
   async function addNewColumns() {
-    const data = await call('crm.api.list_view.get_kanban_view', {
+    const data = await call('crm.api.list.get_kanban_view', {
       ...view.getParams(),
       kanban_columns: null,
     })
