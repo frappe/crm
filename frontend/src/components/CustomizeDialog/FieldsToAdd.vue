@@ -50,6 +50,12 @@
           <template #item="{ element }">
             <div
               data-drag-handle
+              v-bind="
+                chipAttributes({
+                  label: element.label,
+                  icon: typeIcon(element.type),
+                })
+              "
               :class="[ROW, openMenu === element.name && 'bg-surface-gray-1']"
               @click="editor.addField(element.name)"
               @mouseenter="editor.preview(true)"
@@ -158,6 +164,7 @@
           <template #item="{ element }">
             <div
               data-drag-handle
+              v-bind="newFieldChip(element.type)"
               :class="ROW"
               @click="editor.createField(element.type)"
               @mouseenter="editor.preview(true)"
@@ -190,6 +197,7 @@ import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import { Button, ContextMenu, Dropdown, Skeleton, TextInput } from 'frappe-ui'
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import Draggable from 'vuedraggable'
+import { chipAttributes, newFieldChip } from './dragChip'
 import { searchFieldTypes, searchFieldsToAdd } from './fieldSearch'
 import { typeIcon } from './fieldTypes'
 import './customizeDrag.css'
@@ -234,12 +242,12 @@ const shownTypes = computed(() =>
 )
 
 // a row keeps its place, faded, while its copy is in the hand
-const sortDrag = useSortDrag(() => {})
+const sortDrag = useSortDrag(() => {}, { leavesOrigin: false })
 const panelDrag = {
   options: sortDrag.options,
   onStart(event) {
     props.editor.preview(false)
-    sortDrag.onStart()
+    sortDrag.onStart(event)
     event.item.classList.add('customize-panel-dragged')
   },
   onClone: (event) => event.clone.classList.add('customize-drag-origin'),

@@ -22,6 +22,7 @@
           tabindex="0"
           data-drag-handle
           :data-tab-name="tab.name"
+          v-bind="tabChip(tabLabel(tab))"
           :aria-selected="tab === tabs.openTab.value"
           class="relative flex h-[45px] shrink-0 items-center text-base outline-none"
           :class="[
@@ -89,6 +90,7 @@ import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import { Button, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 import Draggable from 'vuedraggable'
+import { tabChip } from './dragChip'
 import { tabLabel } from './tabMoves'
 
 const props = defineProps({

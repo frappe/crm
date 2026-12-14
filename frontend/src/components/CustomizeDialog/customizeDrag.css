@@ -23,44 +23,31 @@
 .customize-dragging .customize-editor [data-field] {
   border-color: transparent !important;
 }
+.customize-dragging
+  .customize-editor
+  [data-field]:not(.customize-drag-slot):hover {
+  background-color: transparent;
+}
 .customize-dragging .customize-editor [data-column-handle] {
   visibility: hidden !important;
 }
 
-/* a section or field held over a tab's name lands in that tab, not in the
-   list: no landing line; a section shows only its title line in the hand;
-   both sit below the pointer so the tab's ring shows */
-.customize-over-tab .customize-drag-slot:is([data-section], [data-field]) {
-  visibility: hidden;
-}
+/* carried into another tab: its faded copy stays with its own, closed tab,
+   and the line shows, as the drop moves it to the open tab */
 .customize-carried > .customize-drag-origin {
   display: none;
 }
-.customize-over-tab .customize-drag-item[data-field] {
-  translate: 0 3rem;
-}
-.customize-over-tab .customize-drag-item[data-section] {
-  @apply rounded-4 shadow-lg;
-  width: max-content !important;
-  height: auto !important;
-  translate: 0 2rem;
-}
-.customize-over-tab .customize-drag-item[data-section] > :not(:first-child) {
-  display: none;
+.customize-carried > .customize-drag-slot.customize-drag-home {
+  visibility: visible;
 }
 
-/* a tab in the hand: only its name lifts off the row, as a chip on the
-   name's own lane; the row's landing line stands in its middle */
-.customize-drag-item[data-tab-name] {
-  @apply text-ink-gray-9;
-  background: transparent;
+/* a section or field held over a tab's name lands in that tab, not in the
+   list: no landing line */
+.customize-over-tab .customize-drag-slot:is([data-section], [data-field]) {
+  visibility: hidden;
 }
-.customize-drag-item[data-tab-name] > span:first-child {
-  @apply bg-surface-base shadow-lg;
-}
-.customize-drag-item[data-tab-name] > span:not(:first-child) {
-  display: none;
-}
+
+/* the tab row's upright line stands in the middle of the row */
 .customize-drop-row[role='tablist'] > .customize-drag-slot {
   align-self: center;
 }

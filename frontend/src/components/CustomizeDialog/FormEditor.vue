@@ -30,6 +30,7 @@
           v-show="isShown(section)"
           data-section
           :data-section-name="section.name"
+          v-bind="sectionChip(section)"
           class="group/section relative -mx-4 -my-3 flex cursor-pointer flex-col gap-3 rounded-5 px-4 py-3"
           :class="editor.selectedSection.value === section && SELECTED_RING"
           @click.stop="editor.select.section(section)"
@@ -69,6 +70,7 @@
             <template #item="{ element: column, index }">
               <div
                 data-column
+                v-bind="columnChip(column)"
                 :data-column-ring="
                   isColumnSelected(section, index) || undefined
                 "
@@ -129,6 +131,7 @@
                       data-field
                       data-drag-handle
                       :data-fieldname="element.name"
+                      v-bind="fieldChip(editor.state.fields[element.name])"
                       class="relative -mx-2 cursor-grab rounded-5 border px-2 pb-2 pt-1.5 transition-colors duration-700 active:cursor-grabbing"
                       :class="[
                         editor.selection.value?.fieldname === element.name
@@ -212,6 +215,7 @@ import { computed, ref } from 'vue'
 import Draggable from 'vuedraggable'
 import AddFieldPicker from './AddFieldPicker.vue'
 import AddSectionButton from './AddSectionButton.vue'
+import { columnChip, fieldChip, sectionChip } from './dragChip'
 import FieldPreview from './FieldPreview.vue'
 import SectionHead from './SectionHead.vue'
 import TabRow from './TabRow.vue'

@@ -22,7 +22,10 @@
       "
     >
       <template #item="{ element: section }">
-        <div class="border-t border-outline-gray-1 px-4 py-2">
+        <div
+          class="border-t border-outline-gray-1 px-4 py-2"
+          v-bind="sectionChip(section)"
+        >
           <div
             data-section
             :data-section-name="section.name"
@@ -78,6 +81,7 @@
                   data-field
                   data-drag-handle
                   :data-fieldname="element.name"
+                  v-bind="fieldChip(fieldOf(element))"
                   class="relative -mx-2 flex h-9 cursor-grab items-center gap-2 rounded-4 border px-2 transition-colors duration-700 active:cursor-grabbing"
                   :class="[
                     editor.selection.value?.fieldname === element.name
@@ -174,6 +178,7 @@ import Draggable from 'vuedraggable'
 import AddFieldPicker from './AddFieldPicker.vue'
 import AddSectionButton from './AddSectionButton.vue'
 import ConditionMark from './ConditionMark.vue'
+import { fieldChip, sectionChip } from './dragChip'
 import { getFieldText } from './fieldValue'
 import { CUSTOMIZE_RECORD } from './keys'
 import SectionHead from './SectionHead.vue'
