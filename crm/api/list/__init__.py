@@ -337,8 +337,7 @@ def set_default_view(
 	doctype: the standard view's DocType, when no name is given.
 	view_type: the standard view's type, when no name is given; defaults to "list".
 	"""
-	name = views.set_default_view(name, doctype, view_type)
-	return {"name": name, "dt": doctype or views.get_visible_view_doctype(name)}
+	return views.set_default_view(name, doctype, view_type)
 
 
 def get_saved_view(doctype, name):

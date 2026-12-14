@@ -12,6 +12,7 @@ from crm.tests.test_record_api import DeprecatedPathRules
 from crm.tests.test_sidebar import AGENT, MANAGER, OTHER_AGENT, make_user
 from crm.tests.test_sidebar_views import make_view
 
+SECOND_MANAGER = "list.views.manager@example.com"
 SAVED_VIEW_KEYS = {"name", "label", "dt", "type", "public", "pinned", "is_standard"}
 
 
@@ -45,6 +46,7 @@ class TestSaveView(IntegrationTestCase):
 		make_user(AGENT, "Sales User")
 		make_user(OTHER_AGENT, "Sales User")
 		make_user(MANAGER, "Sales Manager")
+		make_user(SECOND_MANAGER, "Sales Manager")
 		self.addCleanup(frappe.set_user, "Administrator")
 		frappe.set_user(AGENT)
 
@@ -109,6 +111,25 @@ class TestSaveView(IntegrationTestCase):
 		self.assertEqual((saved["public"], saved["pinned"]), (1, 0))
 		self.assertEqual(stored(name, "user"), "")
 
+	def test_only_a_manager_makes_a_view_public(self):
+		with self.assertRaises(frappe.PermissionError):
+			list_api.save_view("CRM Lead", "Everyone's", is_public=True)
+
+		frappe.set_user(MANAGER)
+		name = list_api.save_view("CRM Lead", "Team", is_public=True)["name"]
+		frappe.set_user(OTHER_AGENT)
+		with self.assertRaises(frappe.PermissionError):
+			list_api.save_view("CRM Lead", "Renamed", name=name)
+
+		frappe.set_user(SECOND_MANAGER)
+		list_api.save_view("CRM Lead", "Renamed", name=name)
+		self.assertEqual(stored(name, "label"), "Renamed")
+
+	def test_standard_view_stays_private(self):
+		frappe.set_user(MANAGER)
+		with self.assertRaises(frappe.ValidationError):
+			list_api.save_view("CRM Lead", is_standard=True, is_public=True)
+
 	def test_empty_grouping_clears_it(self):
 		grouping = {"fields": ["status"]}
 		name = list_api.save_view("CRM Lead", "Grouped", group_by_settings=grouping)["name"]
@@ -152,12 +173,18 @@ class TestSetDefaultView(IntegrationTestCase):
 		self.assertEqual(stored(default["name"], "type"), "group_by")
 		self.assertEqual(stored(default["name"], "is_standard"), 1)
 
+	def test_answer_names_the_views_own_doctype(self):
+		name = list_api.save_view("CRM Lead", "Mine")["name"]
+
+		self.assertEqual(list_api.set_default_view(name, doctype="CRM Deal")["dt"], "CRM Lead")
+
 
 class TestOldViewSettingsPaths(IntegrationTestCase):
 	"""The old CRM View Settings methods keep their arguments and answers."""
 
 	def setUp(self):
 		make_user(AGENT, "Sales User")
+		make_user(MANAGER, "Sales Manager")
 		self.addCleanup(frappe.set_user, "Administrator")
 		frappe.set_user(AGENT)
 
@@ -182,6 +209,37 @@ class TestOldViewSettingsPaths(IntegrationTestCase):
 		crm_view_settings.delete(doc.name)
 		crm_view_settings.delete(doc.name)
 		self.assertFalse(frappe.db.exists("CRM View Settings", doc.name))
+
+	def test_old_public_lets_a_manager_change_only_a_view_they_may_edit(self):
+		private = crm_view_settings.create({"doctype": "CRM Lead", "label": "Agent's"})
+		frappe.set_user(MANAGER)
+		own = crm_view_settings.create({"doctype": "CRM Lead", "label": "Manager's"})
+
+		crm_view_settings.public(own.name, 1)
+		self.assertEqual((stored(own.name, "public"), stored(own.name, "user")), (1, ""))
+		with self.assertRaises(frappe.PermissionError):
+			crm_view_settings.public(private.name, 1)
+
+	def test_old_set_as_default(self):
+		doc = crm_view_settings.create({"doctype": "CRM Lead", "label": "Old"})
+
+		self.assertIsNone(crm_view_settings.set_as_default(doc.name))
+
+		self.assertEqual(
+			[view.name for view in list_api.get_views("CRM Lead") if view.is_default], [doc.name]
+		)
+
+	def test_old_standard_save_gives_default_columns_when_sent_none(self):
+		standard = {"doctype": "CRM Lead", "type": "list"}
+		first = crm_view_settings.create_or_update_standard_view(
+			{**standard, "columns": '[{"key": "status"}]'}
+		)
+		self.assertEqual(json.loads(first.columns), [{"key": "status"}])
+
+		second = crm_view_settings.create_or_update_standard_view(standard)
+
+		self.assertEqual(second.name, first.name)
+		self.assertTrue(len(json.loads(second.columns)) > 1)
 
 	def test_old_get_views_returns_the_same_rows(self):
 		self.assertEqual(old_views.get_views("CRM Lead"), list_api.get_views("CRM Lead"))
@@ -213,5 +271,10 @@ class TestKanbanColumns(IntegrationTestCase):
 
 	def test_view_the_user_cannot_see_is_refused(self):
 		view = make_view("Hidden", user=OTHER_AGENT)
+		with self.assertRaises(frappe.PermissionError):
+			list_ui.fetch_and_update_kanban_columns(view.name)
+
+	def test_public_view_the_user_cannot_edit_is_refused(self):
+		view = make_view("Team board", public=1)
 		with self.assertRaises(frappe.PermissionError):
 			list_ui.fetch_and_update_kanban_columns(view.name)

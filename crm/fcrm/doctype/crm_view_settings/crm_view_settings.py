@@ -116,6 +116,9 @@ def save_old_view(view: dict, name=None, is_standard=False):
 	values.update({key: view.get(key) for key in OLD_PLAIN_KEYS})
 	values["load_default_columns"] = view.load_default_columns or 0
 	saver = ViewSaver(view.doctype, view.type, None if is_standard else name, is_standard)
+	if is_standard:
+		# the old standard save gave the default columns to a view sent without them
+		saver.set_default_columns(values)
 	return saver.save(values)
 
 

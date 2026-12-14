@@ -125,10 +125,12 @@ class TestListControls(IntegrationTestCase):
 		self.assertEqual([row["name"] for row in rows], ["Controls Early", "Controls Late", "Controls Board"])
 		self.assertEqual(set(rows[0]), {"name", "view", "script", "is_standard", "priority", "creation"})
 
-	def test_controls_need_read_permission(self):
+	def test_controls_and_fields_need_read_permission(self):
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
 			list_ui.get_list_controls("CRM Deal")
+		with self.assertRaises(frappe.PermissionError):
+			list_ui.get_fields("CRM Deal")
 
 	def test_get_fields_returns_lean_settable_rows_and_the_old_path_full_rows(self):
 		lean = list_ui.get_fields("CRM Deal")

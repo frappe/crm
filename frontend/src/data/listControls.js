@@ -21,11 +21,17 @@ export function getListControls(doctype) {
 
 /**
  * Load the controls unless a load runs; `refresh` loads them again, as a list
- * page does when it opens. Resolves with the controls, or null on an error.
+ * page does when it opens. A refresh while a load runs waits for it and then
+ * loads again, so values saved meanwhile are not lost to the older answer.
+ * Resolves with the controls, or null on an error.
  */
 export function loadListControls(doctype, { refresh = false } = {}) {
   const controls = getListControls(doctype)
-  if (!controls.loading && (refresh || !loads[doctype])) {
+  if (controls.loading && refresh) {
+    loads[doctype] = Promise.resolve(loads[doctype]).then(() =>
+      controls.fetch(),
+    )
+  } else if (!controls.loading && (refresh || !loads[doctype])) {
     loads[doctype] = controls.fetch()
   }
   return loads[doctype]

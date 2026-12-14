@@ -91,8 +91,13 @@ class ViewSaver:
 				values.setdefault(key, value)
 		for key, empty in NEW_VIEW_EMPTY_VALUES.items():
 			values.setdefault(key, empty())
+		self.set_default_columns(values)
+
+	def set_default_columns(self, values: dict):
+		"""Give the doctype's default kanban columns, or list columns, where the values have none."""
 		if self.view_type == "kanban" and not values.get("kanban_columns"):
-			values["kanban_columns"] = get_default_kanban_columns(self.doctype, values.get("column_field"))
+			column_field = values.get("column_field") or self.doc.column_field
+			values["kanban_columns"] = get_default_kanban_columns(self.doctype, column_field)
 		elif self.view_type != "kanban" and not values.get("columns"):
 			values["columns"] = get_default_list_columns(self.doctype, self.view_type)[0] or []
 
@@ -115,6 +120,8 @@ def dump_json(key: str, value):
 def set_sharing(doc, is_public: bool | None, is_pinned: bool | None):
 	"""Make a view public or private, and pin or unpin it; only a manager changes public."""
 	if is_public is not None and bool(is_public) != bool(doc.public):
+		if doc.is_standard:
+			frappe.throw(_("A standard view is always private"))
 		if not is_view_manager():
 			frappe.throw(_("Only a Sales Manager can make a view public or private"), frappe.PermissionError)
 		doc.public = bool(is_public)
@@ -130,8 +137,10 @@ def delete_view(name: str | int):
 	frappe.delete_doc("CRM View Settings", name)
 
 
-def set_default_view(name: str | int | None, doctype: str | None, view_type: str | None) -> str | int:
-	"""Make a view the user's default view of its DocType; a standard view is made when missing."""
+def set_default_view(name: str | int | None, doctype: str | None, view_type: str | None) -> dict:
+	"""Make a view the user's default view of its DocType; a standard view is made when missing.
+
+	Returns {name, dt}: the view and its DocType."""
 	if name:
 		doctype = get_visible_view_doctype(name)
 	elif not doctype:
@@ -139,7 +148,7 @@ def set_default_view(name: str | int | None, doctype: str | None, view_type: str
 	else:
 		name = get_standard_view_name(doctype, view_type or "list")
 	frappe.defaults.set_user_default(get_default_view_key(doctype), name)
-	return name
+	return {"name": name, "dt": doctype}
 
 
 def check_permission(doc):
@@ -183,8 +192,8 @@ def get_default_kanban_columns(doctype: str, column_field: str | None) -> list[d
 
 def add_new_kanban_columns(name: str | int) -> list[dict] | None:
 	"""Add the column field's new values to a kanban view as hidden columns; None for other views."""
-	get_visible_view_doctype(name)
 	doc = frappe.get_doc("CRM View Settings", name)
+	check_permission(doc)
 	if doc.type != "kanban":
 		return None
 
@@ -195,8 +204,7 @@ def add_new_kanban_columns(name: str | int) -> list[dict] | None:
 			columns.append({"name": column.get("name"), "delete": True})
 
 	doc.kanban_columns = json.dumps(columns)
-	# any user who can see the view keeps its columns in step with the field
-	doc.save(ignore_permissions=True)
+	doc.save()
 	return columns
 
 

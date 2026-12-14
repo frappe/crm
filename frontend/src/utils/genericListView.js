@@ -388,10 +388,6 @@ export function getQuickFilterFields(json, meta) {
     }))
 }
 
-/**
- * Whether a doctype's records are known by their name: false when a title
- * field names them or the name is a random hash (Frappe's default).
- */
 /** The sources of a list's List scripts, in run order, from get_list_controls. */
 export function getListScriptSources(controls) {
   return (controls?.list_scripts || [])
@@ -426,6 +422,10 @@ export function getSaveViewArgs(view) {
   return dropEmpty(args)
 }
 
+/**
+ * Whether a doctype's records are known by their name: false when a title
+ * field names them or the name is a random hash (Frappe's default).
+ */
 export function isNameReadable(meta) {
   if (meta.title_field && meta.title_field !== 'name') return false
   return !['', 'hash', 'uuid'].includes((meta.autoname || '').toLowerCase())

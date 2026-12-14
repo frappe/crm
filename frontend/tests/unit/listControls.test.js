@@ -42,14 +42,20 @@ describe('loadListControls', () => {
     expect(getListControls('LC One').data).toEqual(CONTROLS)
   })
 
-  it('loads again on refresh, but not while a load runs', async () => {
-    loadListControls('LC Two', { refresh: true })
-    loadListControls('LC Two', { refresh: true })
+  it('loads again on refresh, after a load that runs', async () => {
+    loadListControls('LC Two')
+    const refreshed = loadListControls('LC Two', { refresh: true })
     expect(requests).toHaveLength(1)
+
+    // the running load answers with values older than a save made meanwhile
     requests[0].resolve(CONTROLS)
-    await loadListControls('LC Two')
+    await vi.waitFor(() => expect(requests).toHaveLength(2))
+    const saved = { ...CONTROLS, quick_filters: ['status'] }
+    requests[1].resolve(saved)
+    expect(await refreshed).toEqual(saved)
+    expect(getListControls('LC Two').data).toEqual(saved)
 
     loadListControls('LC Two', { refresh: true })
-    expect(requests).toHaveLength(2)
+    expect(requests).toHaveLength(3)
   })
 })

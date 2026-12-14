@@ -40,6 +40,7 @@ def get_fields(doctype: str) -> list[dict]:
 	a value and are neither hidden nor read only.
 	doctype: the DocType.
 	"""
+	check_doctype_opens(doctype)
 	return fields.get_lean_fields(
 		field for field in fields.get_meta_fields(doctype) if not field.hidden and not field.read_only
 	)
