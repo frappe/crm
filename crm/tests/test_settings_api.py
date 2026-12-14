@@ -104,6 +104,7 @@ class TestReleasedHelperPaths(IntegrationTestCase):
 				"guest_can_select",
 			),
 			old_demo_api: ("create_demo_data", "create_demo_data_in_background", "queue_demo_data"),
+			settings_api: ("email_service_config",),
 		}
 		for module, names in released.items():
 			for name in names:

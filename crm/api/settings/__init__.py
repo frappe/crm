@@ -3,7 +3,10 @@ from frappe.utils import get_system_timezone
 
 from crm.api.booking import WEEKDAYS, valid_timezone
 from crm.api.settings import web_forms
-from crm.api.settings.email_accounts import make_email_account
+from crm.api.settings.email_accounts import (  # released import path
+	email_service_config,
+	make_email_account,
+)
 from crm.demo import data as demo_data
 
 ASSIGNMENT_RULE_DOCTYPES = ("CRM Lead", "CRM Deal")
