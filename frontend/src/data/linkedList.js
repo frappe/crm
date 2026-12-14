@@ -80,8 +80,8 @@ export function useLinkedListCreate(doctype, linkedList) {
   )
 
   async function createLinked() {
-    await create(await linkedList.getNewValues())
-    if (typeof script.create === 'function') reload()
+    const done = await create(await linkedList.getNewValues())
+    if (typeof script.create === 'function' || done?.ownRun) reload()
   }
 
   return { create: createLinked, dialog }

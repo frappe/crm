@@ -38,7 +38,6 @@ export default {
       label: 'Create quotation',
       description: 'Shown only to users who may create ERPNext quotations',
       hidden: (page) => !page.state.canQuote,
-      run: (page) => page.toast.info('A quotation would be created here'),
     },
     reload_from_server: {
       label: 'Reload (method path)',

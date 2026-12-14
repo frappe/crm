@@ -5,6 +5,8 @@ const calls = []
 const dialogs = []
 let manager = true
 vi.mock('frappe-ui', () => ({
+  Tooltip: { render: () => null },
+  KeyboardShortcut: { render: () => null },
   Dropdown: {
     props: ['options'],
     setup: (props) => () => (dropdowns.push(props.options), null),

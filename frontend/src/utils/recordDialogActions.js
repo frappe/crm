@@ -26,6 +26,7 @@ export function getRecordDialogActions({
     label: item.label,
     icon: item.icon,
     disabled: Boolean(item.disabled),
+    shortcut: item.shortcut,
     onClick: () => item.onClick?.(close),
   })
   const menu = [
@@ -48,8 +49,14 @@ function isPlain(item) {
   return !item.component
 }
 
+// a script action keeps the key it names (`shortcut`)
 function toQuick(action) {
-  return { label: action.label, icon: action.icon, onClick: () => action.run() }
+  return {
+    label: action.label,
+    icon: action.icon,
+    shortcut: action.shortcut,
+    onClick: () => action.run(),
+  }
 }
 
 function toGroup(group) {

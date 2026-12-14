@@ -5,7 +5,7 @@ vi.mock('@/stores/users', () => ({
   }),
 }))
 
-import callList, { CALL_COLUMNS } from '@/doctypes/crm_call_log/list'
+import callList, { CALL_COLUMNS } from '@pages/doctypes/crm_call_log/list'
 import { getPhoneRowParts, getPhoneTitle } from '@/utils/genericListPhone'
 import { formatCell, getCellProperty } from '@/utils/pageExtensions'
 import callLogMeta from '../../../crm/fcrm/doctype/crm_call_log/crm_call_log.json'

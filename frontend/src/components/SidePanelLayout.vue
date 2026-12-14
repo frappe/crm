@@ -71,6 +71,8 @@ const props = defineProps({
   preview: { type: Boolean, default: false },
   /** The page's Details tab in its hash: a heavy field (Table, Code…) opens there. */
   detailsTab: { type: String, default: '' },
+  /** Whether the first field section has the Edit Fields Layout pencil; a panel in parts gives it to one part. */
+  editButton: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['beforeFieldChange', 'afterFieldChange', 'reload'])
@@ -201,7 +203,8 @@ function parsedSection(section, fields, editButtonAdded) {
     !isManager() ||
     isContactSection ||
     Boolean(section.component) ||
-    editButtonAdded
+    editButtonAdded ||
+    !props.editButton
   )
 
   // Script hidden override for sections

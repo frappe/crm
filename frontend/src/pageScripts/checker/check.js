@@ -8,13 +8,15 @@ import {
   getValueFunctions,
 } from './values'
 import { PageSchema } from '../core/schema'
-import { validateDefinition } from '../core/validate'
+import { isPlainObject, validateDefinition } from '../core/validate'
 import {
+  getAppTabs,
   getDoctypeViews,
   getViewsProblems,
   isDialogRecord,
-} from '../../doctypes/views'
+} from '../../pageFiles/views'
 import { checkCardKeys } from '../cardRules'
+import { checkShortcutKeys } from '../shortcutRules'
 
 // the runtime's own compile step (compilePageScript in ../core/source.js)
 const EXPORT_DEFAULT = /^[ \t]*export\s+default\b/m
@@ -24,11 +26,23 @@ const RESULT = '__pageScript__'
  * Reads one JSON request on stdin and writes the result on stdout. It parses
  * scripts and never runs them.
  * `{ mode: 'check', source, schema, doctype, view, page, knownNames, docFields, tables }`
- * gives `{ problems, definition, methods }`. A List or Kanban request also
+ * gives `{ problems, definition, methods, appTabs }`, where `appTabs` are the
+ * tabs the doctype's record.js adds, which the script may patch as built-in
+ * tabs. A List or Kanban request also
  * has `rowFields`, the fields every row loads, and `fetchSources`, the other
  * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
- * the classes and functions of old-format scripts. `{ mode: 'views', doctype }` gives
- * the doctype's views.json ({} without one) with `problems`, what it gets wrong.
+ * the classes and functions of old-format scripts. `{ mode: 'views', doctype, views? }` gives
+ * `views`, or else the doctype's views.json in the bundle ({} without one), with
+ * `problems`, what it gets wrong.
+ * `{ mode: 'appItems', source }` gives the names of the tabs, panel sections,
+ * quick actions and header actions a CRM record.js adds, by key, so a site
+ * script may hide or order them. `{ mode: 'appActions', source }` gives the
+ * header actions and List `create` of a CRM record.js or list.js (getAppActions).
+ * `{ mode: 'commands', source }` gives the
+ * declarations of an app's commands.js, `{ <name>: { args, doc, views? } }`.
+ * A check request may have `commands`, the installed apps' declarations by
+ * app, `otherApps`, the bench's apps that are not installed, and `views`,
+ * the doctype's views.json merged from the installed apps' layers.
  * A Cards request also has `fieldTypes`, each row field's type.
  */
 async function main() {
@@ -39,17 +53,105 @@ async function main() {
 function answer(request) {
   if (request.mode === 'outline') return request.sources.map(outlineOldScript)
   if (request.mode === 'views') {
-    const views = getDoctypeViews(request.doctype)
+    const views = request.views || getDoctypeViews(request.doctype)
     return { ...views, problems: getViewsProblems(views) }
   }
+  if (request.mode === 'appItems') return getAppItemNames(request.source)
+  if (request.mode === 'appActions') return getAppActions(request.source)
+  if (request.mode === 'commands') return getCommandDeclarations(request.source)
   return checkScript(request)
+}
+
+/**
+ * What a site script needs to know of each action a CRM record.js or list.js
+ * gives (`header` items, List `create`): its `form` as written, `calls`,
+ * the run path, 'a function' or 'a component', and its `dialogSize` when set.
+ */
+function getAppActions(source) {
+  const value = buildModuleExport(source) || {}
+  const header = isPlainObject(value.header) ? value.header : {}
+  const actions = Object.fromEntries(
+    Object.entries(header).map(([name, item]) => [name, describeAction(item)]),
+  )
+  const rowActions = isPlainObject(value.rowActions)
+    ? Object.fromEntries(
+        Object.entries(value.rowActions).map(([name, item]) => [
+          name,
+          describeAction(item),
+        ]),
+      )
+    : {}
+  const create = value.create && describeAction(value.create)
+  return { header: actions, rowActions, ...(create ? { create } : {}) }
+}
+
+function describeAction(item) {
+  if (typeof item === 'function') return { calls: 'a function' }
+  if (!isPlainObject(item)) return {}
+  if (item.component) return { calls: 'a component' }
+  const calls =
+    typeof item.run === 'string' ? item.run : item.run && 'a function'
+  const form = isPlainObject(item.form) ? toOutline(item.form) : undefined
+  const dialogSize =
+    typeof item.dialogSize === 'string' ? item.dialogSize : undefined
+  return withoutEmpty({ form, calls, dialogSize })
+}
+
+const APP_ITEM_KEYS = [
+  'tabs',
+  'panelSections',
+  'quickActions',
+  'header',
+  'rowActions',
+]
+
+function getAppItemNames(source) {
+  const value = buildModuleExport(source)
+  if (!value) return {}
+  const names = APP_ITEM_KEYS.filter((key) => isPlainObject(value[key])).map(
+    (key) => [key, Object.keys(value[key])],
+  )
+  return Object.fromEntries(names)
+}
+
+// what a commands.js declares of each command: args, doc and views, when written as literals
+function getCommandDeclarations(source) {
+  const value = buildModuleExport(source) || {}
+  const declarations = Object.entries(value)
+    .filter(([, command]) => isPlainObject(command))
+    .map(([name, { args, doc, views }]) => [
+      name,
+      {
+        args: typeof args === 'string' ? args : '(args)',
+        doc: typeof doc === 'string' ? doc : '',
+        ...(Array.isArray(views) ? { views } : {}),
+      },
+    ])
+  return Object.fromEntries(declarations)
+}
+
+// the default export of a module (an app's own file), built without running it
+function buildModuleExport(source) {
+  const program = parse(source, {
+    ecmaVersion: 'latest',
+    sourceType: 'module',
+    locations: true,
+  })
+  const exported = program.body.find(
+    (statement) => statement.type === 'ExportDefaultDeclaration',
+  )?.declaration
+  if (exported?.type !== 'ObjectExpression') return null
+  return new Definition(program).build(exported)
 }
 
 // a record that opens in a dialog draws its tabs and side panel on its full page only
 const FULL_PAGE_KEYS = ['panelSections', 'tabs']
 
 function checkDialogKeys(value, request, report) {
-  if (request.view !== 'Form' || !isDialogRecord(request.doctype)) return
+  const isDialog = request.views
+    ? request.views.record === 'dialog'
+    : isDialogRecord(request.doctype)
+  if (request.view !== 'Form' || !isDialog) return
   for (const key of FULL_PAGE_KEYS.filter((key) => key in value)) {
     const message = `${request.doctype} opens in a dialog: ${key} show only on its full page`
     report({ path: key, code: 'full_page_only', message })
@@ -97,6 +199,14 @@ function checkScript(request) {
     view: request.view,
     page: request.page,
   })
+  const appTabs =
+    request.view === 'Form'
+      ? Object.keys(
+          request.views
+            ? request.views.tabs || {}
+            : getAppTabs(request.doctype),
+        )
+      : []
   const definition = new Definition(program)
   const value = definition.build(exported)
   const reportAtPath = (problem) =>
@@ -104,13 +214,16 @@ function checkScript(request) {
   validateDefinition(value, schema, {
     doctype: request.doctype,
     knownNames: request.knownNames,
+    addedNames: { tabs: appTabs },
     isUnknown: Definition.isUnknown,
     report: reportAtPath,
   })
+  definition.dynamicMethods.forEach(report)
   checkStoredSettings(value, request.knownNames.fields, reportAtPath)
   checkAppOnly(value, schema, reportAtPath)
   checkDialogKeys(value, request, reportAtPath)
   checkOptionMaps(value, request.selectOptions, reportAtPath)
+  checkShortcutKeys(value, reportAtPath)
   if (request.view === 'Cards')
     checkCardKeys(value, request.fieldTypes, reportAtPath)
   const access = new AccessChecker({
@@ -118,22 +231,30 @@ function checkScript(request) {
     doctype: request.doctype,
     docFields: request.docFields,
     tables: request.tables,
-    tabs: getTabs(schema, value),
+    tabs: getTabs(schema, value, appTabs),
     functionParams: getFunctionParams(value, schema, definition.functions),
     valueFunctions: getValueFunctions(value, schema, definition.functions),
     rowFields: getRowFields(request, value),
     listFields: request.knownNames.fields,
+    commands: request.commands,
+    otherApps: request.otherApps,
     report,
   })
   const methods = [
     ...definition.methods.map((method) => withRunSends(method, schema)),
     ...access.check(program),
   ]
-  return { problems: unique(problems), definition: toOutline(value), methods }
+  return {
+    problems: unique(problems),
+    definition: toOutline(value),
+    methods,
+    appTabs,
+  }
 }
 
-// the tabs a script may activate: the page's, less those on a phone only, and the script's own
-function getTabs(schema, value) {
+// the tabs a script may activate: the page's and its app's, less those on a
+// phone only, and the script's own
+function getTabs(schema, value, appTabs) {
   const when = schema.getKeyOnPage('tabs')?.builtinWhen || {}
   const builtin = schema.getBuiltinNames('tabs')
   const phoneOnly = builtin.filter((name) => when[name] === 'phone only')
@@ -142,6 +263,7 @@ function getTabs(schema, value) {
   const desktop = [
     ...new Set([
       ...builtin.filter((name) => !phoneOnly.includes(name)),
+      ...appTabs,
       ...added,
     ]),
   ]

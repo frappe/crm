@@ -14,7 +14,11 @@ const toast = vi.hoisted(() => ({
 }))
 const formDialog = vi.hoisted(() => vi.fn())
 const createDocument = vi.hoisted(() => vi.fn())
-const statusesStore = vi.hoisted(() => vi.fn())
+// New's first status: onOpen waits for the statuses to load
+const statusesStore = vi.hoisted(() => {
+  const statuses = () => ({ data: [], list: { promise: Promise.resolve() } })
+  return vi.fn(() => ({ leadStatuses: statuses(), dealStatuses: statuses() }))
+})
 
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
@@ -47,20 +51,13 @@ vi.mock('@/utils/renderFieldLayoutDialog', () => ({
   renderFieldLayoutDialog: formDialog,
 }))
 vi.mock('@/stores/statuses', () => ({ statusesStore }))
-vi.mock('@/components/Modals/LeadModal.vue', () => ({
-  default: { name: 'LeadModal' },
-}))
-vi.mock('@/components/Modals/DealModal.vue', () => ({
-  default: { name: 'DealModal' },
-}))
-vi.mock('@/components/Modals/ContactModal.vue', () => ({
-  default: { name: 'ContactModal' },
-}))
+// an action's form (ActionFormDialog), closed without a submit
+const openActionForm = vi.hoisted(() => vi.fn(async () => null))
+vi.mock('@/utils/actionForm', () => ({ openActionForm }))
 
 const { useCardsScript, useKanbanScript, useListCreate, useListScript } =
   await import('@/data/listScript')
 const { problemLog } = await import('@/pageScripts/problems')
-const { useDoctypeModal } = await import('@/composables/doctypeModal')
 const { getCellProperty, getColumnOverride, formatCell, getRowActionOptions } =
   await import('@/utils/pageExtensions')
 
@@ -89,6 +86,11 @@ async function runList(doctype, scripts, list = listModel()) {
 
 function listModel() {
   return reactive({ data: { records: [] }, reload: vi.fn() })
+}
+
+// the form of CRM's own create action
+function createForm(context) {
+  return context.create.actionLayers[0].item.form
 }
 
 function problems(script) {
@@ -354,7 +356,7 @@ describe('a Kanban page script', () => {
 describe("CRM's own list.js and kanban.js", () => {
   beforeEach(() => statusesStore.mockClear())
 
-  it('Leads: website column, LeadModal, the converted switch and the empty state', async () => {
+  it('Leads: website column, the create action, the converted switch and the empty state', async () => {
     const context = useListScript('CRM Lead', listModel())
     await context.ready
     expect(statusesStore).toHaveBeenCalled()
@@ -362,7 +364,7 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(
       formatCell(context.columns[0], { website: 'https://www.acme.com' }),
     ).toBe('acme.com')
-    expect(context.create.component.name).toBe('LeadModal')
+    expect(createForm(context)).toMatchObject({ doctype: 'CRM Lead' })
     expect(context.switches).toEqual([
       {
         name: 'hide_converted',
@@ -379,12 +381,12 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(context.emptyState.icon).toBeTruthy()
   })
 
-  it('Deals: website column, DealModal and the empty state, no switches', async () => {
+  it('Deals: website column, the create action and the empty state, no switches', async () => {
     const context = useListScript('CRM Deal', listModel())
     await context.ready
     expect(statusesStore).toHaveBeenCalled()
     expect(context.columns.map((c) => c.fieldname)).toEqual(['website'])
-    expect(context.create.component.name).toBe('DealModal')
+    expect(createForm(context)).toMatchObject({ doctype: 'CRM Deal' })
     expect(context.switches).toEqual([])
     expect(context.emptyState.title).toBe('No deals yet')
   })
@@ -397,7 +399,7 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(organizations.create).toBeNull()
     expect(contacts.columns.map((c) => c.fieldname)).toEqual(['company_name'])
     expect(contacts.columns[0].component).toBeTruthy()
-    expect(contacts.create.component.name).toBe('ContactModal')
+    expect(createForm(contacts)).toMatchObject({ doctype: 'Contact' })
   })
 
   it('Deal kanban: website, four counts and note, task, call', async () => {
@@ -426,11 +428,13 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(due.tooltip).toBeTypeOf('function')
     expect(context.emptyState.title).toBe('No tasks yet')
 
-    const modal = useDoctypeModal()
     await useListCreate('CRM Task', context, vi.fn()).create({ status: 'Todo' })
-    expect(modal.show.value).toBe(true)
-    expect(modal.doctype.value).toBe('CRM Task')
-    expect(modal.defaults.value).toEqual({ status: 'Todo' })
+    expect(openActionForm).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        form: { doctype: 'CRM Task', layout: 'Quick Entry' },
+        values: { status: 'Todo' },
+      }),
+    )
     expect(createDocument).not.toHaveBeenCalled()
   })
 
@@ -477,9 +481,10 @@ describe("CRM's own list.js and kanban.js", () => {
       }),
     ).toBe('Acme Corp')
 
-    const modal = useDoctypeModal()
     await useListCreate('CRM Call Log', context, vi.fn()).create({})
-    expect(modal.doctype.value).toBe('CRM Call Log')
+    expect(openActionForm.mock.calls.at(-1)[0].form.doctype).toBe(
+      'CRM Call Log',
+    )
     expect(createDocument).not.toHaveBeenCalled()
   })
 
@@ -537,5 +542,61 @@ describe("CRM's own list.js and kanban.js", () => {
     ]) {
       expect(problems(name), name).toEqual([])
     }
+  })
+})
+
+// last: it gives the Call Log list a site script for the rest of the file
+describe("a site List script on CRM's row action", () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it("keeps the run of CRM's row action under a site script's patch, and refuses it", async () => {
+    statusesStore.mockReturnValue({ leadStatuses: { data: [] } })
+    const context = await runList('CRM Call Log', [
+      `export default { rowActions: { create_lead: { label: 'Make lead', run: () => { window.__siteRun = true } } } }`,
+    ])
+    const action = context.rowActions.find((a) => a.name === 'create_lead')
+    expect(action.label).toBe('Make lead')
+    // CRM's Create Lead opens its form and calls its method; the site's run never replaces it
+    openActionForm.mockImplementationOnce(async ({ values, submit }) => ({
+      result: await submit({ ...values, first_name: 'S' }, {}),
+    }))
+    await action.onClick({ name: 'c1', type: 'Incoming', status: 'Completed' })
+    expect(call).toHaveBeenCalledWith(
+      'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log',
+      expect.objectContaining({ call_log: 'c1' }),
+    )
+    expect(openActionForm).toHaveBeenCalled()
+    expect(openActionForm.mock.calls.at(-1)[0].form).toEqual({
+      doctype: 'CRM Lead',
+      layout: 'Quick Entry',
+    })
+    expect(window.__siteRun).toBeUndefined()
+    expect(problems('CRM Call Log 0')).toEqual([
+      ['not_patchable', 'rowActions.create_lead.run'],
+    ])
+  })
+
+  it('drops run, args and form only from the actions an app file adds', async () => {
+    const { withoutActionReplaces } = await import('@/pageScripts/index')
+    const run = () => {}
+    const definition = {
+      header: { convert: { label: 'Go', run, form: {} }, own: { run } },
+      rowActions: { create_lead: { beforeRun: run, args: run }, copy: { run } },
+      emptyState: { title: 'x' },
+    }
+    expect(
+      withoutActionReplaces(definition, {
+        header: ['convert'],
+        rowActions: ['create_lead'],
+      }),
+    ).toEqual({
+      header: { convert: { label: 'Go' }, own: { run } },
+      rowActions: { create_lead: { beforeRun: run }, copy: { run } },
+      emptyState: { title: 'x' },
+    })
   })
 })

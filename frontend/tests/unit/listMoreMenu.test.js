@@ -3,6 +3,8 @@ import { createApp, h, nextTick, ref } from 'vue'
 // the options the More menu was last drawn with
 const dropdowns = []
 vi.mock('frappe-ui', () => ({
+  Tooltip: { render: () => null },
+  KeyboardShortcut: { render: () => null },
   Dropdown: {
     props: ['options'],
     setup: (props) => () => (dropdowns.push(props.options), null),

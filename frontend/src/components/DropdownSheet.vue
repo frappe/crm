@@ -83,12 +83,7 @@
       </div>
     </BottomSheet>
   </template>
-  <Dropdown
-    v-else
-    v-bind="$attrs"
-    :options="options"
-    @update:open="(value) => (open = value)"
-  >
+  <Dropdown v-else v-bind="$attrs" v-model:open="open" :options="options">
     <template v-for="(_, name) in $slots" #[name]="slotProps">
       <slot :name="name" v-bind="slotProps || {}" />
     </template>
@@ -109,7 +104,7 @@ const props = defineProps({
   title: { type: String, default: '' },
 })
 
-// on a phone, a parent can open the sheet without its trigger (a long-press)
+// a parent can open it without its trigger: a phone's long-press, the `.` key
 const open = defineModel('open', { type: Boolean, default: false })
 const submenu = ref(null)
 

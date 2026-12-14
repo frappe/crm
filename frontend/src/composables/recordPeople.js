@@ -10,9 +10,22 @@ import { usersStore } from '@/stores/users'
 import { copyToClipboard } from '@/utils'
 import { watchDebounced } from '@vueuse/core'
 import { call, createResource, toast } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { computed, inject, provide, ref } from 'vue'
 
 const sharesCache = {}
+const assignPickerKey = Symbol('assignPicker')
+
+/** A record page's Assign to picker opens from its A key: the ref the picker below takes as `open`. */
+export function provideAssignPicker() {
+  const open = ref(false)
+  provide(assignPickerKey, open)
+  return open
+}
+
+/** The page's Assign to picker `open`, else a picker of its own. */
+export function useAssignPickerOpen() {
+  return inject(assignPickerKey, () => ref(false), true)
+}
 
 /**
  * A record's assignees and shares, and the writes that change them. Writes go through Frappe's

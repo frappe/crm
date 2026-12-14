@@ -37,6 +37,9 @@ import PeopleRow from '@/components/GenericRecord/people/PeopleRow.vue'
 import { openShareDialog } from '@/components/GenericRecord/people/shareDialog'
 import { useRecordPeopleView } from '@/composables/recordPeople'
 
+// as a side panel section it also gets the section and the record, which it does not draw
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps({
   doctype: { type: String, required: true },
   name: { type: String, required: true },

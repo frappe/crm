@@ -108,6 +108,11 @@ function fetchQuietly(resource) {
   Promise.resolve(resource.fetch()).catch(() => {})
 }
 
+/** The record's values when a page of this tab has loaded it, else null. */
+export function getLoadedDocument(doctype, docname) {
+  return documentsCache[doctype]?.[docname]?.doc || null
+}
+
 // a record opened again after its delete, as one made again with its name, starts afresh
 function forgetDocument(doctype, docname) {
   // frappe-ui keeps the resource; useDocument fetches it again as it is made again

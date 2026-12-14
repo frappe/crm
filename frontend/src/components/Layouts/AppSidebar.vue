@@ -71,30 +71,6 @@
               variant="subtle"
             />
           </SidebarItem>
-
-          <SidebarItem
-            v-if="showFlow"
-            class="shrink-0"
-            :label="__('Flow')"
-            @click="onFlowClick"
-          >
-            <template #prefix>
-              <FlowIcon class="size-4 text-ink-gray-7" />
-            </template>
-            <span class="flex-1 truncate text-sm leading-tighter">
-              {{ __('Flow') }}
-            </span>
-            <span
-              v-if="!mobile"
-              class="mr-2 rounded-1 bg-surface-gray-2 px-0.5 py-0 leading-none"
-            >
-              <KeyboardShortcut
-                combo="Mod+I"
-                show-plus
-                class="!text-2xs [&_.size-3]:!size-2.5"
-              />
-            </span>
-          </SidebarItem>
         </div>
 
         <!-- In the rail, a short line splits the rows above from the pages.
@@ -193,14 +169,14 @@ import {
   isNewTabClick,
 } from '@/utils/navigation'
 import { getDoctypeFromSlug } from '@/utils/doctypeRoutes'
+import { chatKey, chatRows, hasChatPage, newChatLink } from '@/utils/chat'
+import { loadRecentChats, recentChats } from '@/components/FlowChat/askFlow'
 import { sidebarItems } from '@/stores/sidebar'
 import CustomizeSidebarDialog from '@/components/CustomizeSidebar/CustomizeSidebarDialog.vue'
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
 import Notifications from '@/components/Notifications.vue'
 import LucideSearch from '~icons/lucide/search'
 import LucideMessageSquare from '~icons/lucide/message-square'
-import FlowIcon from '@/components/Icons/FlowIcon.vue'
-import { hasFlowLauncher } from '@/utils/flowLauncher'
 import { openCommandPalette } from '@/composables/useCommandPalette'
 import Settings from '@/components/Settings/Settings.vue'
 import { viewsStore } from '@/stores/views'
@@ -215,6 +191,8 @@ import SidebarNoticeStack from '@/components/Layouts/SidebarNoticeStack.vue'
 import { useCanSendTrialFeedback } from '@/composables/trialCard'
 import { showTrialFeedbackModal } from '@/composables/modals'
 import SidebarEdge from '@/components/Layouts/SidebarEdge.vue'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS } from '@/utils/shortcuts'
 import { useScroll, useStorage } from '@vueuse/core'
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -229,6 +207,12 @@ const views = viewsStore()
 const { toggle: toggleNotificationPanel } = notificationsStore()
 
 const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
+if (!props.mobile) {
+  useShortcut({
+    shortcut: SHORTCUTS.toggleSidebar,
+    action: () => (isSidebarCollapsed.value = !isSidebarCollapsed.value),
+  })
+}
 
 // The mobile drawer pins the sidebar open, so it is never visually collapsed
 // even when the stored rail state says otherwise.
@@ -236,17 +220,35 @@ const isCollapsed = computed(() => isSidebarCollapsed.value && !props.mobile)
 const canSendFeedback = useCanSendTrialFeedback()
 const openFeedback = () => (showTrialFeedbackModal.value = true)
 
-const showFlow = hasFlowLauncher()
-
 const viewsScrollArea = ref(null)
 const { y: viewsScrollTop } = useScroll(
   computed(() => viewsScrollArea.value?.viewportElement),
 )
 const viewsScrolled = computed(() => viewsScrollTop.value > 0)
 
-const allViews = computed(() =>
-  getSidebarSections(sidebarItems.value, views, { mobile: props.mobile }),
-)
+const showChats = hasChatPage()
+if (showChats) loadRecentChats()
+
+const allViews = computed(() => {
+  const sections = getSidebarSections(sidebarItems.value, views, {
+    mobile: props.mobile,
+  })
+  if (!showChats) return sections
+  // below the main pages, above the sections of views
+  const newChat = newChatLink()
+  const chats = chatRows(recentChats.value)
+  const after = sections.findIndex((section) => section.key === 'main') + 1
+  return sections.toSpliced(after, 0, {
+    key: 'chats',
+    name: __('Chats'),
+    opened: false,
+    // with no chats there is nothing to open
+    collapsible: chats.length > 0,
+    // the open sidebar has New chat in the title of the section; the rail has no title
+    action: newChat,
+    views: isCollapsed.value ? [newChat, ...chats] : chats,
+  })
+})
 const mainLinks = computed(
   () => allViews.value.find((section) => section.key === 'main')?.views || [],
 )
@@ -257,6 +259,7 @@ const sections = computed(() =>
 // A saved view's key is its name; a built-in page's its route name, and a
 // DocType row's the key `getSidebarLayout` gives it.
 function currentRouteKey() {
+  if (route.name === 'Chat') return chatKey(route.params.session)
   if (route.query.view) return route.query.view
   const doctype =
     route.name === 'Generic List' && getDoctypeFromSlug(route.params.slug)
@@ -280,18 +283,13 @@ function selectItem(event, key) {
 }
 
 watch(
-  () => [route.name, route.params.slug, route.query.view],
+  () => [route.name, route.params.slug, route.params.session, route.query.view],
   () => (activeItem.value = currentRouteKey()),
 )
 
 function onSearchClick() {
   if (props.mobile) closeMobileSidebar(openCommandPalette)
   else openCommandPalette()
-}
-
-function onFlowClick() {
-  if (props.mobile) closeMobileSidebar(() => window.flow.toggle())
-  else window.flow.toggle()
 }
 
 function onNotificationsClick(event) {

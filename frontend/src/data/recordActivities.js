@@ -5,7 +5,7 @@ import {
   isPagedRow,
 } from '@framework/ui/components/ActivityTimeline/pagination'
 import { subscribeToDoc } from '@framework/ui/socket'
-import { useDoctypeModal } from '@/composables/doctypeModal'
+import { createInDialog } from '@/utils/recordDialog'
 import { isDocumentDeleted } from '@/data/document'
 import { onRecordDialogWrite } from '@/utils/recordDialog'
 import { createResource, getCachedResource } from 'frappe-ui'
@@ -127,15 +127,10 @@ const ACTIVITY_FORMS = {
 export function openActivityForm(key, doctype, name, onCreated) {
   const form = ACTIVITY_FORMS[key]
   if (!form) return false
-  useDoctypeModal().showModal({
-    ...form,
-    defaults: { reference_doctype: doctype, reference_docname: name },
-    callbacks: {
-      afterInsert: () => {
-        reloadRecordActivities(doctype, name)
-        onCreated?.()
-      },
-    },
+  const defaults = { reference_doctype: doctype, reference_docname: name }
+  createInDialog(form.doctype, defaults, () => {
+    reloadRecordActivities(doctype, name)
+    onCreated?.()
   })
   return true
 }

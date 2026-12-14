@@ -108,8 +108,25 @@ def get_boot():
 			"is_insights_installed": is_insights_installed(),
 			"doctype_slugs": get_doctype_slugs() if frappe.session.user != "Guest" else {},
 			"crm_sidebar": get_items_for_boot(),
+			"page_apps": get_page_apps(),
 		}
 	)
+
+
+def get_page_apps() -> dict:
+	"""The installed apps whose crm_pages folders count, in installed order, and doctype owners.
+
+	Runs inside ``get_boot``, so it must never raise; see ``get_state_options``. Without it the
+	frontend uses CRM's own folder only.
+	"""
+	if frappe.session.user == "Guest":
+		return {}
+	try:
+		from crm.page_scripts.apps import PageApps
+
+		return PageApps().get_boot()
+	except Exception:
+		return {}
 
 
 def get_cloud_settings() -> dict:

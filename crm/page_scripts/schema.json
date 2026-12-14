@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"about": "The page script format: one source for the frontend engine, the checker and crm.api.scripts. Every record page is 'generic' (GenericRecord.vue).",
+	"about": "The page script format: one source for the frontend engine, the checker and crm.api.scripts. Every record page is 'generic' (GenericRecord.vue). An app's commands, page.<app>.*, come from its crm_pages/commands.js, not from this file.",
 	"pageOf": { "*": "generic" },
 	"views": {
 		"Form": {
@@ -9,7 +9,7 @@
 					"shape": "items",
 					"kind": "action",
 					"pages": {
-						"generic": { "builtin": [] }
+						"generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"] }
 					}
 				},
 				"quickActions": {
@@ -19,7 +19,7 @@
 						"generic": {
 							"builtin": ["email", "comment", "attach", "print", "copy_link"],
 							"builtinWhen": {
-								"email": "has email field",
+								"email": "has email field, and hidden: false",
 								"attach": "user may edit",
 								"print": "user may print"
 							},
@@ -36,7 +36,7 @@
 							"builtin": ["details", "activity", "emails", "comments", "calls", "tasks", "notes", "attachments", "connections"],
 							"builtinWhen": {
 								"emails": "has email field",
-								"comments": "phone only",
+								"comments": "phone, or hidden: false",
 								"calls,tasks,notes": "has any, or in activityTabs",
 								"connections": "has any, and phone or Connections section hidden"
 							},
@@ -50,8 +50,9 @@
 					"kind": "section",
 					"pages": {
 						"generic": {
-							"builtin": ["connections"],
-							"patchable": ["hidden"],
+							"builtin": ["people", "sla", "connections"],
+							"builtinWhen": { "sla": "has an SLA" },
+							"patchable": ["hidden", "collapsed", "sticky"],
 							"dynamic": {
 								"source": "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections",
 								"args": { "doctype": "<doctype>" },
@@ -94,7 +95,7 @@
 						"header": ["generic"]
 					},
 					"pages": { "generic": {} },
-					"note": "{list: [names]}: these first, in order. quickActions, header: script items only."
+					"note": "{list: [names]}: these first, in order. header: script items only."
 				},
 				"fields": {
 					"shape": "items",
@@ -139,14 +140,14 @@
 					"shape": "items",
 					"kind": "action",
 					"runSends": ["doctype"],
-					"pages": { "generic": { "builtin": [] } },
+					"pages": { "generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"] } },
 					"note": "Buttons over the list. A run path is called with {doctype} plus the input values."
 				},
 				"rowActions": {
 					"shape": "items",
 					"kind": "rowAction",
 					"runSends": ["doctype", "name"],
-					"pages": { "generic": { "builtin": [] } },
+					"pages": { "generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"] } },
 					"note": "A row's ⋯ and right-click menu."
 				},
 				"bulkActions": {
@@ -180,8 +181,8 @@
 					"handler": true,
 					"args": ["page", "values"],
 					"appOnly": "object",
-					"pages": { "generic": {} },
-					"note": "What New does; values are the new record's defaults. {component, props} in CRM's own files only."
+					"pages": { "generic": { "patchable": ["dialogSize", "defaults", "beforeRun", "afterRun"] } },
+					"note": "What New does (action); values: where New was pressed, as a column's {status}. An object sets what takes lists; a function replaces it. {component, props}: CRM files only."
 				},
 				"fetch": {
 					"shape": "list",
@@ -212,7 +213,8 @@
 					"reload",
 					"open",
 					"create",
-					"openUrl"
+					"openUrl",
+					"fields.setError"
 				]
 			}
 		},
@@ -299,8 +301,15 @@
 				"description": { "type": "string", "function": false },
 				"disabled": { "type": "boolean" },
 				"confirm": { "type": "string" },
+				"shortcut": { "type": "string", "function": false, "note": "\"Shift+\" and a letter" },
 				"input": { "type": "array" },
 				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "values"] },
+				"form": { "type": "object", "function": false, "note": "{doctype, layout, title, submitLabel, existing}: a Fields Layout dialog for run's values" },
+				"dialogSize": { "type": "string", "function": false, "values": ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl"], "note": "the width of the form or input dialog; xl by default, a sheet on a phone" },
+				"defaults": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"beforeRun": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"args": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"afterRun": { "type": "function", "handler": true, "args": ["page", "result"] },
 				"items": { "type": "items", "kind": "action", "function": false },
 				"tooltip": { "type": "string", "appOnly": true },
 				"primary": { "type": "boolean", "appOnly": true, "note": "header: a solid button after Save" },
@@ -331,6 +340,8 @@
 				"icon": { "type": ["string", "object"], "appOnly": "object" },
 				"hidden": { "type": "boolean" },
 				"opened": { "type": "boolean" },
+				"collapsed": { "type": "boolean" },
+				"sticky": { "type": "boolean", "note": "stays at the panel top; people, sla by default" },
 				"linkedList": { "type": "object" },
 				"render": { "type": "function", "render": true },
 				"title": { "type": "string", "appOnly": true, "note": "the phone sheet's title" },
@@ -374,7 +385,13 @@
 				"hidden": { "type": "boolean", "perRow": true, "args": ["page", "row"] },
 				"confirm": { "type": "string" },
 				"input": { "type": "array" },
-				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "row", "values"], "note": "a path is called with {doctype, name}" }
+				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "row", "values"], "note": "a path is called with {doctype, name}" },
+				"form": { "type": "object", "function": false },
+				"dialogSize": { "type": "string", "function": false, "values": ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl"], "note": "the width of the form or input dialog; xl by default, a sheet on a phone" },
+				"defaults": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
+				"beforeRun": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
+				"args": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
+				"afterRun": { "type": "function", "handler": true, "args": ["page", "row", "result"] }
 			},
 			"addsWith": [["label", "run"]]
 		},
@@ -441,7 +458,7 @@
 			"openUrl": "(url) new tab",
 			"tabs.activate": "(name)",
 			"fields.focus": "(fieldname)",
-			"fields.setError": "(fieldname, message) marks field, returns error to throw"
+			"fields.setError": "(fieldname, message) marks field (record or action form), returns error to throw"
 		},
 		"groups": {
 			"toast": ["success", "error", "info"],
@@ -464,6 +481,7 @@
 		"unknown_field": "warning",
 		"not_patchable": "warning",
 		"unknown_method": "error",
+		"dynamic_method": "warning",
 		"method_arguments": "error",
 		"unknown_tab": "error",
 		"promise_in_value": "error",
@@ -473,6 +491,8 @@
 		"not_fetched": "error",
 		"app_only": "error",
 		"full_page_only": "info",
-		"unknown_option": "warning"
+		"unknown_option": "warning",
+		"bad_shortcut": "error",
+		"same_shortcut": "error"
 	}
 }

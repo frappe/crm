@@ -1,7 +1,7 @@
 // The Tasks list's and kanban's cells (TASK_COLUMNS in doctypes/crm_task/list.js) and
 // CRM's own icons they name.
 import { APP_ICONS } from '@/components/Icons/appIcons'
-import { TASK_COLUMNS } from '@/doctypes/crm_task/list'
+import { TASK_COLUMNS } from '@pages/doctypes/crm_task/list'
 import { formatCell, getCellProperty } from '@/utils/pageExtensions'
 import taskMeta from '../../../crm/fcrm/doctype/crm_task/crm_task.json'
 

@@ -1,6 +1,6 @@
 // Which page script wins: a later layer, so a site's script over the app's record.js
 import { computed, nextTick, reactive } from 'vue'
-import { addStoreLayer } from '@/pageScripts/merge'
+import { addStoreLayer, replaceStoreLayer } from '@/pageScripts/merge'
 
 const layer = (stores) =>
   computed(() => ({
@@ -53,5 +53,49 @@ describe('page script layers', () => {
     addStoreLayer(context, layer({ statuses: ['Lost', 'Open'] }))
     await nextTick()
     expect(context.statuses).toEqual(['Open', 'Won', 'Lost'])
+  })
+
+  it('swaps a named layer in its place, so its order still wins', async () => {
+    const context = reactive({})
+    addStoreLayer(context, layer({ tabOrder: ['activity', 'emails', 'notes'] }))
+    const site = layer({ tabOrder: ['emails'] })
+    addStoreLayer(context, site, 'Form', 'Site script')
+    await nextTick()
+    expect(context.tabOrder).toEqual(['emails', 'activity', 'notes'])
+    const replaced = replaceStoreLayer(
+      context,
+      'Site script',
+      layer({ tabOrder: ['notes'] }),
+    )
+    await nextTick()
+    expect(replaced).toBe(site)
+    expect(context.tabOrder).toEqual(['notes', 'activity', 'emails'])
+  })
+})
+
+describe("the user's own layout layer", () => {
+  it('stays the last layer when a script layer is added after it', async () => {
+    const context = reactive({})
+    addStoreLayer(context, layer({ tabOrder: ['activity', 'emails', 'notes'] }))
+    addStoreLayer(context, layer({ tabOrder: ['emails'] }), 'Form', 'user', {
+      isLast: true,
+    })
+    addStoreLayer(context, layer({ tabOrder: ['notes'] }), 'Form', 'Site')
+    await nextTick()
+    expect(context.tabOrder).toEqual(['emails', 'notes', 'activity'])
+  })
+
+  it('is swapped in place and stays last', async () => {
+    const context = reactive({})
+    addStoreLayer(context, layer({ tabOrder: ['activity', 'notes'] }))
+    replaceStoreLayer(context, 'user', layer({ tabOrder: ['notes'] }), 'Form', {
+      isLast: true,
+    })
+    addStoreLayer(context, layer({ tabOrder: ['activity'] }), 'Form', 'Site')
+    await nextTick()
+    expect(context.tabOrder).toEqual(['notes', 'activity'])
+    replaceStoreLayer(context, 'user', layer({}), 'Form', { isLast: true })
+    await nextTick()
+    expect(context.tabOrder).toEqual(['activity', 'notes'])
   })
 })

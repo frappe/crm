@@ -1,6 +1,6 @@
 ---
 name: frappe-crm
-description: Work with sales data and the sales team in Frappe CRM on a Frappe site. Use for any question about agents, sales reps, salespeople or the sales team, their performance or workload, revenue, the pipeline, follow-ups or replies waiting, and to find, create or update leads, deals, contacts and organizations, convert a lead to a deal, read a lead's or deal's timeline, add notes, tasks or comments, send email from a lead or deal, or assign owners, when the site runs the CRM app.
+description: Work with Frappe CRM sales data and the sales team (agents, reps). Use for leads, deals, contacts, organizations, pipeline, revenue, follow-ups, notes, tasks, owners and team performance, when the site runs the CRM app.
 ---
 
 # Frappe CRM
@@ -23,6 +23,7 @@ These fields answer most questions. Call `describe` only for a field that is not
 Each tool result stays in the chat and goes to the model again at every later step. Read the least data that answers the question.
 
 - **Fields and limit.** Pass only the `fields` that the answer needs. Keep `limit` to the rows that you show. To get one record, filter by `name`.
+- **Find a record by text.** For a name, email, phone fragment or company, such as "the deal for Acme", call `crm.api.command_palette.search_records` with `query`, and optionally `doctypes` (such as `["CRM Deal"]`) and `limit` (rows per doctype, default 5). It returns `doctype`, `name`, `title` and the matched fields, and needs no approval. When a name may be misspelled, add `suggest: true`: if the text finds nothing, the rows of the closest spelling come back, each with `corrected_query`; tell the user which text was used.
 - **Lists.** Call `read_records` or `run_report`, so the user gets a table. Do not write the records out as text.
 - **Home page figures.** Try these first. They are small, apply the Sales Hierarchy and need no approval. Call `crm.api.home.get_widget` with `widget`, and optionally `doctype` (`Lead`, `Deal` or `Both`) and `period` (`last_week`, `last_month` or `last_3_months`). Widgets: `won_this_month`, `expected_revenue`, `funnel_conversion`, `top_open_deals`, `no_next_step`, `todays_meetings`, and for managers `team_overview` and `team_replies_waiting`. For lists, call `crm.api.home.get_tab` with `widget` and `tab`: `tasks` (`all`, `due`, `upcoming`, `unlinked`), `leads_and_deals` (`replies`, `new`), and for managers `overdue_and_unassigned` (`overdue`, `unassigned`).
 - **Counts.** Call `read_records` with `limit: 1` and use `total`.
@@ -39,6 +40,7 @@ Each tool result stays in the chat and goes to the model again at every later st
 - Draft or send an email: load the `crm/crm-email` skill first. It finds the right template and keeps drafts short.
 - Assign an owner: set `lead_owner` or `deal_owner`. CRM then shares the document with that user and assigns it to them.
 - List notes as the Notes page does: POST `crm.api.list_view.get_list_view` with `doctype: "FCRM Note"`, `view_type: "cards"` and the `fields` you need, such as `["title", "reference_doctype", "reference_docname", "owner", "modified"]`. A cards answer has `records` with only those fields and no `columns`. `link_titles` maps `"<doctype>::<name>"` to the title of each linked lead, deal and user.
+- Write or change a page script (tabs, fields, header buttons on a record page): load the `crm/page-scripts` skill.
 - See how a doctype's pages show: GET `crm.api.scripts.get_script_context` with `doctype` (System Manager). Its `views` is the doctype's `views.json`: `views` (the list page's view types, such as `["list", "cards"]` for notes), `default_view` (the one it opens on until the user sets a default) and `record` (`"dialog"` when a record opens in a dialog). With `view: "Cards"` its `keys` are what a `cards.js` can set: `title`, `subtitle`, `body`, `bodyLines` (1 to 6), `footer` (up to 2 fields) and `columns`. A `cards.js` is CRM's own file: check a draft with `check_script`; `save_script` does not take it.
 - Read a call: GET `crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log` with `name`. It gives the call's fields, `contact` (the other party), `reference` (its lead or deal: `doctype`, `name`, `title`, `status`), and its `notes` and `tasks`.
 - Create a lead from a call: POST `crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log` with `call_log` (the call log's name) and `lead_details` (an object of CRM Lead fields, such as `{"first_name": "Asha"}`).

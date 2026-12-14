@@ -11,18 +11,24 @@
   />
   <!-- the badge after the title shows a status this picker cannot change -->
   <Dropdown
-    v-else-if="kind === 'status' && canSetStatus && part !== 'primary'"
+    v-else-if="hasStatusPicker"
+    v-model:open="pickerOpen"
     :options="statusOptions"
     align="end"
   >
-    <Button
-      :label="currentStatus?.label || doc.status || __('Set status')"
-      iconRight="lucide-chevron-down"
+    <ShortcutTooltip
+      :label="__('Change status')"
+      :combo="getShortcutCombo(SHORTCUTS.status)"
     >
-      <template v-if="currentDot" #prefix>
-        <IndicatorIcon v-bind="currentDot" />
-      </template>
-    </Button>
+      <Button
+        :label="currentStatus?.label || doc.status || __('Set status')"
+        iconRight="lucide-chevron-down"
+      >
+        <template v-if="currentDot" #prefix>
+          <IndicatorIcon v-bind="currentDot" />
+        </template>
+      </Button>
+    </ShortcutTooltip>
   </Dropdown>
 
   <template v-else-if="kind === 'docstatus' && part !== 'picker'">
@@ -54,21 +60,29 @@
 
   <!-- the state is the badge after the title; its transitions stay here -->
   <Dropdown
-    v-else-if="kind === 'workflow' && part !== 'primary'"
+    v-else-if="hasWorkflowPicker"
+    v-model:open="pickerOpen"
     :options="transitionOptions"
     align="end"
   >
-    <Button
-      :label="__('Actions')"
-      iconRight="lucide-chevron-down"
-      :loading="running"
-    />
+    <ShortcutTooltip
+      :label="__('Change status')"
+      :combo="getShortcutCombo(SHORTCUTS.status)"
+    >
+      <Button
+        :label="__('Actions')"
+        iconRight="lucide-chevron-down"
+        :loading="running"
+      />
+    </ShortcutTooltip>
   </Dropdown>
 </template>
 
 <script setup>
 import RecordStatusPhone from '@/components/GenericRecord/phone/RecordStatusPhone.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { isPhone } from '@/composables/phone'
 import { getStatusDotProps, getStatusIcon } from '@/composables/useRecordStatus'
 import { getMeta } from '@/stores/meta'
@@ -244,7 +258,23 @@ const nextActions = computed(() => {
   return kind.value === 'docstatus' ? docstatusActions.value : []
 })
 
-defineExpose({ nextActions })
+// the S key opens the status menu, or a workflow's Actions
+const pickerOpen = ref(false)
+const hasStatusPicker = computed(
+  () =>
+    kind.value === 'status' && canSetStatus.value && props.part !== 'primary',
+)
+const hasWorkflowPicker = computed(
+  () => kind.value === 'workflow' && props.part !== 'primary',
+)
+
+defineExpose({
+  nextActions,
+  hasPicker: computed(
+    () => !isPhone.value && (hasStatusPicker.value || hasWorkflowPicker.value),
+  ),
+  openPicker: () => (pickerOpen.value = true),
+})
 
 const confirming = ref(null)
 

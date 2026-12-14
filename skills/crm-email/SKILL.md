@@ -1,6 +1,6 @@
 ---
 name: crm-email
-description: Draft and send emails to leads and deals in Frappe CRM, from the team's email templates when one fits. Use when someone asks to write, draft, send or reply to an email, follow up by email, or find an email template for a lead, deal, contact or organization, when the site runs the CRM app.
+description: Draft and send emails to Frappe CRM leads and deals, using team email templates when one fits. Use to write, send or reply to an email or follow up, when the site runs the CRM app.
 ---
 
 # CRM email

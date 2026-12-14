@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import organizationList from '@/doctypes/crm_organization/list.js'
-import organizationRecord from '@/doctypes/crm_organization/record.js'
+import organizationList from '@pages/doctypes/crm_organization/list.js'
+import organizationRecord from '@pages/doctypes/crm_organization/record.js'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { itemNamed, runRecordScript } from '../fixtures/recordPageScript'
 

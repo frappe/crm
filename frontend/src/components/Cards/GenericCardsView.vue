@@ -80,13 +80,12 @@ import ListBulkActions from '@/components/ListBulkActions.vue'
 import { CARDS_PAGE_SIZES as PAGE_SIZES } from '@/utils/cards'
 import { layoutBulkActions } from '@/utils/bulkLayout'
 import { getBulkActionOptions } from '@/utils/genericList'
-import { isOverlayOpen } from '@/utils/genericListKeys'
+import { useListSelectionKeys } from '@/composables/listSelectionKeys'
 import {
   getRowContextMenu,
   isSelectionMenu,
   keepsBrowserMenu,
 } from '@/utils/rowContextMenu'
-import { useEventListener } from '@vueuse/core'
 import { ScrollArea } from 'frappe-ui'
 import { computed, ref, shallowRef, watch } from 'vue'
 
@@ -147,11 +146,12 @@ watch(
   },
 )
 
-useEventListener(window, 'keydown', (event) => {
-  if (event.key !== 'Escape' || !selection.value.length || isOverlayOpen())
-    return
-  event.preventDefault()
-  clear()
+useListSelectionKeys({
+  selection,
+  rowNames: () => props.rows.map((row) => row.name),
+  getActions: () => bulkActions.value?.bulkActions(selected.value, clear),
+  hasMenu: () => bulkLayout.value.menu.length > 0,
+  openMenu: () => (bulkMenuOpen.value = true),
 })
 
 function openContextMenu(event) {

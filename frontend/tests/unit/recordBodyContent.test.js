@@ -1,10 +1,10 @@
 // What a record dialog draws (getDialogContent) and the full page's Overview tab
 // (getOverviewTab), for a record script's body.
 import { getDialogContent, getOverviewTab } from '@/utils/recordBody'
-import { getRecordBodySkeleton } from '@/doctypes/recordSkeletons'
+import { getRecordBodySkeleton } from '@/pageFiles/recordSkeletons'
 import CallSkeleton, {
   hasPhoneMain,
-} from '@/doctypes/crm_call_log/RecordBodySkeleton.vue'
+} from '@pages/doctypes/crm_call_log/RecordBodySkeleton.vue'
 import DefaultSkeleton from '@/components/GenericRecord/RecordBodySkeleton.vue'
 
 const body = { component: {} }

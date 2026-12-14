@@ -1,5 +1,5 @@
 <!--
-  The composer band at the foot of Activity and Emails: the pill, or the open
+  The composer band at the foot of Activity, Emails and Comments: the pill, or the open
   email or comment writer docked in its place. The email writer is
   @framework/ui's, docked through RecordEmailDock. A popped-out writer floats
   over the page until the record closes, on any tab.
@@ -11,6 +11,7 @@
     class="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex max-h-[calc(100%-4.5rem)] flex-col"
     :class="{ invisible: !shown }"
     data-record-composer
+    @keydown.esc.capture="onEscape"
   >
     <!-- docked, a tall writer scrolls inside the band rather than cover the tabs;
          a pill reaches 10px out so its avatar sits on the feed's icon line -->
@@ -106,7 +107,7 @@
         v-if="isPillShown"
         class="pointer-events-auto"
         :title="title"
-        :canEmail="canEmail"
+        :canEmail="canEmail && !commentOnly"
         :draft="draft"
         :draftText="draftText"
         @open="open"
@@ -136,6 +137,8 @@ const props = defineProps({
   doctype: { type: String, required: true },
   title: { type: String, required: true },
   canEmail: { type: Boolean, default: false },
+  /** On the Comments tab the pill adds a comment, not an email. */
+  commentOnly: { type: Boolean, default: false },
   /** The band shows on the tabs that hold the feed. */
   shown: { type: Boolean, default: false },
 })
@@ -213,7 +216,23 @@ function open(kind, to) {
   }
 }
 
-defineExpose({ open })
+// Esc puts the docked writer away and gives the page its keys back; the draft
+// stays behind the pill. An editor popup (mentions, emoji) closes first; the
+// editor marks every Esc handled, so the check runs before it.
+function onEscape(event) {
+  if (document.querySelector('[data-editor-floating]')) return
+  if (isCommentOpen.value) area.value.collapse()
+  else if (isEmailOpen.value) closeEmail()
+  else return
+  event.preventDefault()
+  document.activeElement?.blur()
+}
+
+defineExpose({
+  open,
+  // an email or a comment is being written: Esc does not leave the record
+  isWriting: computed(() => isCommentOpen.value || isEmailOpen.value),
+})
 </script>
 
 <style>

@@ -10,15 +10,21 @@ from crm.api.generic_pages import (
 	doctype_opens_in_crm,
 	get_openable_doctypes,
 )
-from crm.page_scripts.checker import CheckerUnavailable, run_checker
+from crm.page_scripts.apps import PageApps, describe_commands
 from crm.page_scripts.fields import DocFields, ListFields
+from crm.page_scripts.methods import get_api_script_names
 from crm.page_scripts.names import SiteNames
 from crm.page_scripts.rows import ScriptRows
 from crm.page_scripts.rules import DIALOG_NOTE, VIEW_RULES
 from crm.page_scripts.schema import PageSchema, load_schema
 
 VIEWS_KEYS = ("record", "views", "default_view")
+# the keys whose items a doctype's record.js adds, as its views.json lists them
+APP_ITEM_KEYS = ("tabs", "panelSections")
 DEFAULT_VIEWS = ["list", "group_by", "kanban"]
+# the views whose scripts call the server, with page.call or a run path
+CALLING_VIEWS = ("Form", "List")
+MAX_SERVER_SCRIPTS = 50
 
 
 def get_script_context(doctype: str, view: str) -> dict:
@@ -26,27 +32,60 @@ def get_script_context(doctype: str, view: str) -> dict:
 	schema = PageSchema(doctype, view)
 	rows = ScriptRows(doctype, view)
 	scripts = {"script": rows.site_script, "other_scripts": rows.get_other_scripts()}
+	note = get_crm_doctype_note(doctype)
 	if not schema.is_supported:
-		return {**unsupported_context(view), **scripts}
-	writer = ContextWriter(schema)
-	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
+		return {**note, **unsupported_context(view), **scripts}
 	pages = get_doctype_views(doctype)
+	app_items = {key: pages.get(key, {}) for key in APP_ITEM_KEYS} if view == "Form" else {}
+	writer = ContextWriter(schema, app_items)
+	fields = {"doc": DocFields(writer.names).get()} if view == "Form" else {"row": ListFields(schema).get()}
 	dialog = {"opensIn": DIALOG_NOTE} if view == "Form" and pages.get("record") == "dialog" else {}
 	views = {"views": {key: pages[key] for key in VIEWS_KEYS if key in pages}}
-	return {"rules": VIEW_RULES[view], **dialog, **views, **writer.get(), **fields, **scripts}
+	server = {"apiServerScripts": get_api_server_scripts()} if view in CALLING_VIEWS else {}
+	return {
+		**note,
+		"rules": VIEW_RULES[view],
+		**dialog,
+		**views,
+		**with_app_commands(writer.get(), view),
+		**fields,
+		**server,
+		**scripts,
+	}
+
+
+def get_api_server_scripts() -> dict:
+	"""{names, total?}: the first MAX_SERVER_SCRIPTS enabled API Server Script names; total when cut."""
+	names = get_api_script_names()
+	if len(names) <= MAX_SERVER_SCRIPTS:
+		return {"names": names}
+	return {"names": names[:MAX_SERVER_SCRIPTS], "total": len(names)}
+
+
+def with_app_commands(described: dict, view: str) -> dict:
+	"""`page` with the installed apps' commands that work on `view`, as `<app>.<name>`, and their total when cut."""
+	if "page" not in described:
+		return described
+	commands, total = describe_commands(PageApps().get_commands(view))
+	described = {**described, "page": {**described["page"], **commands}}
+	return {**described, "commandsTotal": total} if total > len(commands) else described
+
+
+def get_crm_doctype_note(doctype: str) -> dict:
+	"""A note when CRM has its own page for the same name: an agent asked for Lead means CRM Lead."""
+	crm_doctype = f"CRM {doctype}"
+	if not doctype_opens_in_crm(crm_doctype):
+		return {}
+	note = f"This is the {doctype} page, not CRM's: CRM's {doctype} page is {crm_doctype}. Use {crm_doctype} unless the user named {doctype}."
+	return {"doctypeNote": note}
 
 
 def get_doctype_views(doctype: str) -> dict:
-	"""`doctype`'s views.json, which the checker bundle carries: record, views and default_view.
+	"""`doctype`'s views.json, merged from the installed apps' layers (PageApps.get_views).
 
 	A list page with no `views` offers list, group_by and kanban, and opens on list.
 	"""
-	try:
-		views = run_checker({"mode": "views", "doctype": doctype})
-	except CheckerUnavailable:
-		# the context still helps; check_script reports the checker itself
-		views = {}
-	return {"views": DEFAULT_VIEWS, "default_view": "list", **views}
+	return {"views": DEFAULT_VIEWS, "default_view": "list", **PageApps().get_views(doctype)}
 
 
 def check_page_doctype(doctype: str):
@@ -69,11 +108,16 @@ def unsupported_context(view: str) -> dict:
 
 
 class ContextWriter:
-	"""The schema of one page, written compactly for an agent."""
+	"""The schema of one page, written compactly for an agent.
 
-	def __init__(self, schema: PageSchema):
+	app_items: the tabs and panel sections the doctype's record.js adds, by key, each {when},
+	from its views.json; a script patches them as built-in ones.
+	"""
+
+	def __init__(self, schema: PageSchema, app_items: dict | None = None):
 		self.schema = schema
 		self.names = SiteNames(schema)
+		self.app_items = app_items or {}
 
 	@property
 	def kinds(self) -> list[str]:
@@ -107,7 +151,8 @@ class ContextWriter:
 			lists = [list_name for list_name, pages in key["lists"].items() if self.schema.page in pages]
 			return {"lists": lists, "note": note}
 		if key["shape"] == "value":
-			return {"type": describe_type(key), "note": note}
+			takes = {"takes": on_page["patchable"], "action": self.create_action} if name == "create" else {}
+			return {"type": describe_type(key), **takes, "note": note}
 		if key["shape"] == "object":
 			return {"kind": key["kind"], "note": note}
 		if name == "fields":
@@ -116,11 +161,26 @@ class ContextWriter:
 
 	def describe_items(self, name: str, key: dict, on_page: dict) -> dict:
 		builtin = self.names.get_builtin_names(name)
+		when = on_page.get("builtinWhen") or {}
+		if added := self.app_items.get(name):
+			builtin = list(dict.fromkeys(builtin + list(added)))
+			when = {**when, **{item: spec["when"] for item, spec in added.items() if spec.get("when")}}
 		described = {"kind": key["kind"], "builtin": builtin}
-		if on_page.get("builtinWhen"):
-			described["when"] = on_page["builtinWhen"]
+		if labels := self.names.get_labels(name):
+			described["labels"] = labels
+		if when:
+			described["when"] = when
 		if builtin and on_page.get("patchable"):
 			described["builtinTakes"] = on_page["patchable"]
+		if name in ("header", "rowActions") and (actions := self.names.app_actions.get(name)):
+			# a function or component says nothing more than the name: only a form or a path is described
+			described["actions"] = {
+				item: describe_action(action)
+				for item, action in actions.items()
+				if action.get("form") or is_path(action)
+			}
+			if not described["actions"]:
+				del described["actions"]
 		not_here = on_page.get("skipProperties") or []
 		if not_here:
 			described["notHere"] = not_here
@@ -132,6 +192,18 @@ class ContextWriter:
 		]
 		described["addWith"] = " or ".join("+".join(names) for names in add_with)
 		return described
+
+	@property
+	def create_action(self) -> dict:
+		"""What New does on this list: CRM's list.js create, else Quick Entry then insert."""
+		if action := self.names.app_actions.get("create"):
+			return describe_action(action)
+		return describe_action(
+			{
+				"form": {"doctype": self.schema.doctype, "layout": "Quick Entry"},
+				"calls": "frappe.client.insert(doc)",
+			}
+		)
 
 	def get_tables(self) -> dict[str, list[str]]:
 		"""The columns of each child table a user edits on the page."""
@@ -161,6 +233,24 @@ class ContextWriter:
 		signatures = page["signatures"]
 		reads = {name: signatures.get(name, "read") for name in page["reads"]}
 		return {**reads, **{name: signatures.get(name, "()") for name in page["commands"]}}
+
+
+def is_path(action: dict) -> bool:
+	return action.get("calls") not in (None, "a function", "a component")
+
+
+def describe_action(action: dict) -> dict:
+	"""A CRM action's form as one line (doctype · layout · existing), what it calls, and its dialogSize when set."""
+	described = {"calls": action["calls"]} if action.get("calls") else {}
+	if form := action.get("form"):
+		existing = form.get("existing") or []
+		parts = [form.get("doctype"), form.get("layout")]
+		if existing:
+			parts.append("existing: " + ", ".join(existing))
+		described = {"form": " · ".join(str(part) for part in parts if part), **described}
+	if size := action.get("dialogSize"):
+		described["dialogSize"] = size
+	return described
 
 
 def group_by_text(described: dict) -> dict:

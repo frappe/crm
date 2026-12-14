@@ -13,6 +13,7 @@ import {
 import { getStatusIcon } from '@/composables/useRecordStatus'
 import { flattenCommandActions } from '@/utils/commandPalette'
 import { isConditionMet } from '@/utils/pageExtensions'
+import { SHORTCUTS } from '@/utils/shortcuts'
 
 /**
  * The generic record page's palette commands, in the page's order: status
@@ -23,11 +24,13 @@ import { isConditionMet } from '@/utils/pageExtensions'
  * `context`: `group`, `doctype`, `docname`, `scriptContext` (what a script's
  * `commands(ctx)` gets), `status` ({ options, current, canSet, set }),
  * `nextActions` (workflow or Submit, Cancel, Amend), `save` (while unsaved),
+ * `saveShortcut` (Mod+S saves on this page),
  * `headerButtons`, `headerComponents`, `quickActions`, `runQuickAction`,
  * `image` ({ hasImage, change, remove }), `assignees`, `canAssign`, `share`,
  * `sections`, `getLinkedList`, `onLinked`, `tabs` (a ref of `{ name, label,
  * iconLeft, value, action, linkedList }`), `changeTabTo`, `runTabAction`,
- * `logCall`, `insertEmailTemplate` and `menuActions`.
+ * `logCall`, `insertEmailTemplate`, `menuActions` and `keys` (the record keys
+ * as useRecordKeys takes them, while they work; their rows show them).
  */
 export function genericRecordCommands(context) {
   return withoutRepeats([
@@ -44,7 +47,12 @@ export function genericRecordCommands(context) {
     ...quickActionCommands(context),
     ...imageCommands(context),
     ...(context.canAssign
-      ? [assignCommand(context), ...assignToMeCommand(context)]
+      ? [
+          withKey(context, assignCommand(context), 'assign'),
+          ...assignToMeCommand(context).map((command) =>
+            withKey(context, command, 'assignToMe'),
+          ),
+        ]
       : []),
     ...shareCommands(context),
     ...context.sections.flatMap((section) => sectionCommands(context, section)),
@@ -58,6 +66,13 @@ export function genericRecordCommands(context) {
 
 function id(context, suffix) {
   return `${context.group.toLowerCase()}-${suffix}`
+}
+
+// a row shows the record key that runs it, where it works now (`context.keys`)
+function withKey(context, command, name) {
+  return context.keys?.[name]?.isOn()
+    ? { ...command, shortcut: SHORTCUTS[name] }
+    : command
 }
 
 // a tab's + and a quick action may add the same thing; flat rows only show typed
@@ -76,13 +91,17 @@ function statusCommands(context) {
   const { options, canSet } = context.status
   if (!canSet || !options.length) return []
   return [
-    {
-      id: id(context, 'status'),
-      title: 'Change status',
-      group: context.group,
-      icon: 'circle-dot',
-      children: async () => options.map((o) => statusRow(context, o)),
-    },
+    withKey(
+      context,
+      {
+        id: id(context, 'status'),
+        title: 'Change status',
+        group: context.group,
+        icon: 'circle-dot',
+        children: async () => options.map((o) => statusRow(context, o)),
+      },
+      'status',
+    ),
     // typing a status name sets it in one Enter, without drilling in
     ...options.map((option) => ({
       ...statusRow(context, option),
@@ -130,6 +149,7 @@ function saveCommands(context) {
       group: context.group,
       icon: 'save',
       keywords: 'store changes',
+      ...(context.saveShortcut && { shortcut: SHORTCUTS.save }),
       perform: context.save,
     },
   ]
@@ -140,7 +160,8 @@ const primaryButtons = (context) =>
 const otherButtons = (context) =>
   context.headerButtons.filter((action) => !action.primary)
 
-// a script's buttons; one that is off shows greyed, its tooltip the reason
+// a script's buttons; one that is off shows greyed, its tooltip the reason;
+// one with its own key shows it where the page's keys work (`context.keys`)
 export function headerButtonCommands(context, buttons) {
   return flattenCommandActions(buttons)
     .filter(
@@ -153,6 +174,7 @@ export function headerButtonCommands(context, buttons) {
       icon: action.icon || 'zap',
       disabled: Boolean(action.disabled),
       subtitle: action.disabled ? action.tooltip || undefined : undefined,
+      shortcut: context.keys ? action.shortcut : undefined,
       perform: () => action.onClick(() => {}),
     }))
 }
@@ -167,6 +189,7 @@ function quickActionCommands(context) {
       group: context.group,
       icon: action.icon,
       keywords: action.key === 'details' ? 'go to details fields' : undefined,
+      shortcut: context.keys ? action.shortcut : undefined,
       perform: () => context.runQuickAction(action.key),
     }))
 }
@@ -235,14 +258,19 @@ function activityCommands(context) {
     .map((command) => ({ ...command, group: context.group }))
 }
 
-// the ⋯ menu's items, labels already translated; a submenu is a second step
+// the ⋯ menu's items, labels already translated, a section's items among
+// them; a submenu is a second step
 function menuCommands(context) {
-  return context.menuActions.map((action) => ({
+  const actions = context.menuActions.flatMap((action) =>
+    action.group ? action.options : [action],
+  )
+  return actions.map((action) => ({
     id: id(context, `menu-${action.label}`),
     title: action.label,
     translate: false,
     group: context.group,
     icon: action.icon,
+    shortcut: context.keys ? action.shortcut : undefined,
     ...(action.submenu
       ? { children: async () => action.submenu.map(menuRow) }
       : { perform: action.onClick }),

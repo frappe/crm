@@ -24,6 +24,8 @@ import { FrappeUIProvider, setConfig } from 'frappe-ui'
 import { initColorScheme } from '@/utils/colorScheme'
 import { layoutFor } from '@/components/Layouts/layouts'
 import { usePageRoute } from '@/composables/pageRoute'
+import { useDialogSubmitKey } from '@/composables/dialogSubmitKey'
+import { getViewPath } from '@/components/GenericRecord/customize/arrangeModeUrl'
 import { computed, provide } from 'vue'
 
 const session = sessionStore()
@@ -33,6 +35,8 @@ initColorScheme()
 
 const Layout = computed(() => layoutFor(window.innerWidth))
 const pageRoute = usePageRoute()
+// ⌘↵ presses the primary button of the dialog on top
+useDialogSubmitKey()
 
 setConfig('systemTimezone', window.timezone?.system || null)
 setConfig('localTimezone', window.timezone?.user || null)
@@ -42,6 +46,6 @@ setConfig('translatedMessages', window.translated_messages || {})
 function getViewKey(route) {
   const { viewKey } = route.meta
   if (typeof viewKey === 'function') return viewKey(route)
-  return viewKey || route.fullPath.split('#')[0]
+  return viewKey || getViewPath(route.fullPath)
 }
 </script>

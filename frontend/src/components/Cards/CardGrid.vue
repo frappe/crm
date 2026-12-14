@@ -38,7 +38,7 @@ import { confirmRecordDelete } from '@/composables/recordActions'
 import { isPhone } from '@/composables/phone'
 import { useLongPress } from '@/composables/useLongPress'
 import { seedRecordBody } from '@/data/recordBodyData'
-import { isDialogRecord } from '@/doctypes/views'
+import { isDialogRecord } from '@/pageFiles/views'
 import { copyToClipboard } from '@/utils'
 import {
   getCardBody,

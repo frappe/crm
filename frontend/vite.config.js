@@ -4,7 +4,9 @@ import vueJsx from '@vitejs/plugin-vue-jsx'
 import path from 'path'
 import { VitePWA } from 'vite-plugin-pwa'
 import frappeui from 'frappe-ui/vite'
+import frameworkUI from '../../frappe/ui/vite/index.js'
 import { whatsappUISource } from './whatsapp-ui.js'
+import { appPages } from './app-pages.js'
 import {
   absentCodePackAliases,
   frameworkUIExportAliases,
@@ -14,6 +16,10 @@ import {
 export default defineConfig(() => {
   const config = {
     plugins: [
+      // resolves what Flow's chat (@framework/ui/FlowChat) imports against this app
+      ...frameworkUI(),
+      // other bench apps' crm_pages folders: virtual:app-pages
+      appPages(),
       vue(),
       vueJsx(),
       VitePWA({
@@ -63,6 +69,11 @@ export default defineConfig(() => {
     resolve: {
       alias: [
         { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+        // the page files (record.js, list.js, views.json) live in the Python package
+        {
+          find: '@pages',
+          replacement: path.resolve(import.meta.dirname, '../crm/crm_pages'),
+        },
         // ahead of '@framework/ui': the exact subpaths its package.json exports
         ...frameworkUIExportAliases(),
         ...absentCodePackAliases(),

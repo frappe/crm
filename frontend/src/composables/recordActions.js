@@ -9,6 +9,8 @@ import { createDialog } from '@/utils/dialogs'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { announceRecordDialogWrite, openFullPage } from '@/utils/recordDialog'
 import { getRecordDialogActions } from '@/utils/recordDialogActions'
+import { withoutPlacedItems } from '@/utils/recordBody'
+import { SHORTCUTS } from '@/utils/shortcuts'
 import { toast } from 'frappe-ui'
 import { computed, nextTick, toValue } from 'vue'
 import { useRouter } from 'vue-router'
@@ -111,7 +113,11 @@ export function useRecordActions({
   return computed(() => {
     const saved = toValue(isSaved)
     return getRecordDialogActions({
-      headerItems: getHeaderItems(document),
+      // a header item its body places draws only beside the body
+      headerItems: withoutPlacedItems(
+        getHeaderItems(document),
+        document.body?.header,
+      ),
       quickActions: saved ? document.quickActions || [] : [],
       hasFooter: toValue(hasFooter),
       close,
@@ -141,6 +147,7 @@ export function useRecordActions({
               label: __('Delete'),
               icon: 'lucide-trash-2',
               theme: 'red',
+              shortcut: SHORTCUTS.deleteRecord,
               onClick: confirmDelete,
             },
         ],

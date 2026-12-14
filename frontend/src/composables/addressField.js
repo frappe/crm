@@ -1,4 +1,5 @@
 import { useDoctypeModal } from '@/composables/doctypeModal'
+import { createInDialog } from '@/utils/recordDialog'
 import { useDocument } from '@/data/document'
 import { useTelemetry } from '@framework/ui/telemetry'
 
@@ -20,16 +21,12 @@ export function getAddressFieldItem(doctype) {
 }
 
 function openAddressDialog(doctype, name, address = null) {
-  useDoctypeModal().showModal({
-    name: address,
-    doctype: 'Address',
-    callbacks: {
-      afterInsert: (created) => {
-        useTelemetry().capture('address_created')
-        const { document } = useDocument(doctype, name)
-        document.doc.address = created.name
-        document.save.submit()
-      },
-    },
+  if (address)
+    return useDoctypeModal().showModal({ name: address, doctype: 'Address' })
+  createInDialog('Address', {}, (created) => {
+    useTelemetry().capture('address_created')
+    const { document } = useDocument(doctype, name)
+    document.doc.address = created.name
+    document.save.submit()
   })
 }

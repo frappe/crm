@@ -17,6 +17,7 @@ import {
   getWritableChanges,
   groupConnections,
 } from '@/utils/recordPage'
+import { mergeFormTabs } from '@/utils/formTabs'
 
 // a doctype with no CRM code: a title, a status, a child table and a long note
 const vendor = {
@@ -94,7 +95,9 @@ describe('getRecordTitle', () => {
 })
 
 describe('getRecordTabs', () => {
-  const names = (tabs) => tabs.map((tab) => tab.value)
+  // a desktop's Comments tab is there, off until a page script shows it
+  const names = (tabs) =>
+    tabs.filter((tab) => !tab.defaultHidden).map((tab) => tab.value)
 
   it('leads with Details on a desktop, with comments in Activity', () => {
     expect(names(getRecordTabs({ meta: vendor }))).toEqual([
@@ -104,6 +107,23 @@ describe('getRecordTabs', () => {
     ])
   })
 
+  it('has a Comments tab on a desktop that is off by default', () => {
+    const tabs = getRecordTabs({ meta: vendor }).map((tab) => ({
+      ...tab,
+      name: tab.label,
+    }))
+    const comments = tabs.find((tab) => tab.value === 'comments')
+    expect(comments).toMatchObject({
+      defaultHidden: true,
+      action: { key: 'comment' },
+    })
+    expect(mergeFormTabs(tabs).map((tab) => tab.value)).not.toContain(
+      'comments',
+    )
+    const shown = mergeFormTabs(tabs, [{ name: 'comments', show: true }])
+    expect(shown.map((tab) => tab.value)).toContain('comments')
+  })
+
   it('keeps the Comments tab, and Details after it, on a phone', () => {
     expect(names(getRecordTabs({ meta: vendor, isPhone: true }))).toEqual([
       'activity',
@@ -111,6 +131,15 @@ describe('getRecordTabs', () => {
       'details',
       'attachments',
     ])
+  })
+
+  it('keeps the tabs it leaves out with withHidden, not shown', () => {
+    const tabs = getRecordTabs({ meta: vendor, withHidden: true })
+    const emails = tabs.find((tab) => tab.value === 'emails')
+    expect(emails.condition).toBe(false)
+    expect(names(tabs)).toEqual(
+      expect.arrayContaining(['details', 'activity', 'attachments', 'emails']),
+    )
   })
 
   it('adds Emails for a doctype that takes email', () => {
@@ -186,7 +215,7 @@ describe('getRecordTabs', () => {
     const actions = (options) =>
       Object.fromEntries(
         getRecordTabs({ meta, can, activityTabs, ...options })
-          .filter((tab) => tab.action)
+          .filter((tab) => tab.action && !tab.defaultHidden)
           .map((tab) => [tab.value, [tab.action.key, tab.action.label]]),
       )
     expect(actions({ can: { ...can, upload: true } })).toEqual({
@@ -625,6 +654,15 @@ describe('getPanelQuickActions', () => {
       'copyLink',
     ])
     expect(actions.filter((action) => !action.iconOnly)).toHaveLength(1)
+  })
+
+  it('puts Email first, labelled and off by default, where the doctype takes email', () => {
+    const [email, comment] = getPanelQuickActions({ canEmail: true })
+    expect(email).toEqual(
+      expect.objectContaining({ key: 'email', defaultHidden: true }),
+    )
+    expect(email.iconOnly).toBeUndefined()
+    expect(comment.key).toBe('comment')
   })
 
   it('leaves out Attach and Print where they do not apply', () => {

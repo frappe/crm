@@ -1,11 +1,20 @@
 // Every script CRM ships, loaded and run through the record and list runtime:
-// the bundled files in src/doctypes. CRM ships no CRM Form Script rows; their
+// the bundled files in crm/crm_pages/doctypes. CRM ships no CRM Form Script rows; their
 // work (products, forecasting, Create Quotation) is in the Lead and Deal files.
 import { reactive } from 'vue'
 
 const listResources = {}
 const call = vi.fn(async () => null)
 
+vi.mock('@/data/userLayout', () => ({
+  USER_LAYOUT: 'user-layout',
+  getUserLayout: () => ({
+    data: {},
+    fetched: true,
+    promise: Promise.resolve(),
+  }),
+  hasUserLayout: (layout) => Boolean(layout) && Object.keys(layout).length > 0,
+}))
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
     listResources[`${options.filters.dt}:${options.filters.view}`] = options
@@ -50,7 +59,13 @@ const doctypesMeta = vi.hoisted(() => {
       'amount',
     ),
     'CRM Organization': fields('organization_name', 'address', 'website'),
-    Contact: fields('email_id', 'mobile_no', 'company_name', 'address'),
+    Contact: fields(
+      'first_name',
+      'email_id',
+      'mobile_no',
+      'company_name',
+      'address',
+    ),
     'CRM Task': fields('all_day', 'due_date'),
     'FCRM Note': fields('title'),
   }
@@ -76,10 +91,7 @@ vi.mock('@/stores/statuses', () => {
     statusesStore: () => ({ leadStatuses: statuses, dealStatuses: statuses }),
   }
 })
-vi.mock('@/components/Modals/DealModal.vue', () => ({ default: {} }))
-vi.mock('@/components/Modals/ContactModal.vue', () => ({ default: {} }))
 // CRM Lead's record.js draws these; their imports are too slow for a test's 5s
-vi.mock('@/components/Modals/ConvertToDealModal.vue', () => ({ default: {} }))
 vi.mock('@/components/Activities/EventsTab.vue', () => ({ default: {} }))
 vi.mock('@/components/FollowUp/FollowUpQuickAction.vue', () => ({
   default: {},
@@ -96,7 +108,6 @@ vi.mock('@/components/Contacts/DealContactsPhone.vue', () => ({ default: {} }))
 vi.mock('@/components/Contacts/DealContactsSection.vue', () => ({
   default: {},
 }))
-vi.mock('@/components/Modals/ConvertToDealSheet.vue', () => ({ default: {} }))
 vi.mock('@/components/Modals/EventModal.vue', () => ({ default: {} }))
 vi.mock('@/composables/dealContacts', () => ({
   getDealContactCommands: () => [],
@@ -149,6 +160,17 @@ const documents = {
     reference_docname: 'L-1',
   },
 }
+
+// a doctype folder's doctype, as crm_call_log is CRM Call Log
+const doctypeOf = (folder) =>
+  folder
+    .split('_')
+    .map((word) =>
+      ['crm', 'fcrm'].includes(word)
+        ? word.toUpperCase()
+        : word[0].toUpperCase() + word.slice(1),
+    )
+    .join(' ')
 
 const { useDocument } = await import('@/data/document')
 const { useListScript } = await import('@/data/listScript')
@@ -472,6 +494,140 @@ describe('bundled record scripts', () => {
       params: { leadId: 'L-1' },
     })
   })
+
+  it('list each tab and panel section they add in their views.json, which the context reads', async () => {
+    const { getDoctypeViews } = await import('@/pageFiles/views')
+    const { getPageSchema } = await import('@/pageScripts/schema')
+    const files = import.meta.glob(
+      '../../../crm/crm_pages/doctypes/*/record.js',
+    )
+    for (const [path, load] of Object.entries(files)) {
+      const folder = path.split('/').at(-2)
+      const doctype = doctypeOf(folder)
+      const { default: record } = await load()
+      for (const key of ['tabs', 'panelSections']) {
+        const builtin = getPageSchema(doctype).getBuiltinNames(key)
+        const added = Object.keys(record[key] || {}).filter(
+          (name) => !builtin.includes(name),
+        )
+        const listed = Object.keys(getDoctypeViews(doctype)[key] || {})
+        expect(listed, `${folder} ${key}`).toEqual(added)
+      }
+    }
+  })
+
+  it('let a site script hide, relabel and move the tabs they add', async () => {
+    const { problemLog } = await import('@/pageScripts/problems')
+    const script = `export default {
+      tabs: { whatsapp: { hidden: true }, events: { label: 'Meetings' } },
+      order: { tabs: ['events'] },
+    }`
+    for (const doctype of ['CRM Lead', 'CRM Deal']) {
+      const record = await openRecord(
+        doctype,
+        `${doctype}-app-tabs`,
+        [script],
+        0,
+      )
+      const { tabs, tabOrder } = record.document
+      const tab = (name) => tabs.find((t) => t.name === name)
+      expect(tab('events').label).toBe('Meetings')
+      expect(tab('events').component).toBeDefined()
+      expect(tab('whatsapp').condition()).toBe(false)
+      expect(tabOrder[0]).toBe('events')
+      expect(problemLog.list(`${doctype}-Form-0`)).toEqual([])
+    }
+  })
+
+  it('let a site script hide and move the panel sections they add', async () => {
+    const { problemLog } = await import('@/pageScripts/problems')
+    // the Side Panel layout's sections, which a script naming a section the
+    // schema does not list makes the page read
+    call.mockImplementation(async (method) =>
+      String(method).endsWith('get_sidepanel_sections')
+        ? [{ name: 'contacts_section' }, { name: 'organization_section' }]
+        : null,
+    )
+    const pages = {
+      'CRM Lead': `export default {
+        panelSections: { next_step: { hidden: true } },
+        order: { panelSections: ['next_step'] },
+      }`,
+      'CRM Deal': `export default {
+        panelSections: {
+          next_step: { hidden: true },
+          contacts_section: { opened: false },
+        },
+        order: { panelSections: ['contacts_section'] },
+      }`,
+    }
+    for (const [doctype, script] of Object.entries(pages)) {
+      const record = await openRecord(
+        doctype,
+        `${doctype}-app-sections`,
+        [script],
+        0,
+      )
+      const { panelSections, panelSectionOrder } = record.document
+      const section = (name) => panelSections.find((s) => s.name === name)
+      expect(section('next_step').condition).toBe(false)
+      expect(section('next_step').component).toBeDefined()
+      expect(panelSectionOrder[0]).toBe(
+        doctype === 'CRM Lead' ? 'next_step' : 'contacts_section',
+      )
+      expect(problemLog.list(`${doctype}-Form-0`)).toEqual([])
+    }
+    const deal = await openRecord('CRM Deal', 'CRM Deal-app-sections')
+    const contacts = deal.document.panelSections.find(
+      (s) => s.name === 'contacts_section',
+    )
+    expect(contacts.opened).toBe(false)
+    expect(contacts.component).toBeDefined()
+    const bundled = problemLog
+      .list()
+      .filter((problem) => problem.script.startsWith('doctypes/'))
+    expect(bundled).toEqual([])
+  })
+
+  it('let a site script hide, relabel and move the header and quick actions they add', async () => {
+    const { problemLog } = await import('@/pageScripts/problems')
+    const { getHeaderItems } = await import('@/data/scriptSettings')
+    const lead = await openRecord(
+      'CRM Lead',
+      'CRM Lead-app-actions',
+      [
+        `export default {
+          header: { convert: { label: 'Make deal' }, enrich: { hidden: true } },
+          quickActions: { website: { hidden: true } },
+          order: { quickActions: ['followUp'], header: ['convert'] },
+        }`,
+      ],
+      0,
+    )
+    const leadHeader = getHeaderItems(lead.document)
+    const convert = leadHeader.find((item) => item.name === 'convert')
+    // the label merges over record.js's Convert, which keeps its run
+    expect(convert).toMatchObject({ label: 'Make deal', primary: true })
+    expect(convert.onClick).toBeTypeOf('function')
+    expect(leadHeader.map((item) => item.name)).toEqual(['convert'])
+    const website = lead.document.quickActions.find((a) => a.key === 'website')
+    expect(website.condition).toBe(false)
+    expect(lead.document.quickActions[0].key).toBe('followUp')
+    expect(problemLog.list('CRM Lead-Form-0')).toEqual([])
+    const plain = await openRecord('CRM Deal', 'CRM Deal-no-script')
+    expect(getHeaderItems(plain.document).map((item) => item.name)).toEqual([
+      'enrich',
+    ])
+    const deal = await openRecord(
+      'CRM Deal',
+      'CRM Deal-app-actions',
+      [`export default { header: { enrich: { hidden: true } } }`],
+      0,
+    )
+    expect(getHeaderItems(deal.document).map((item) => item.name)).toEqual([])
+    expect(problemLog.list('CRM Deal-Form-0')).toEqual([])
+  })
+
   it('report no page script problem for any bundled record file', async () => {
     const { problemLog } = await import('@/pageScripts/problems')
     const doctypes = ['CRM Lead', 'CRM Deal', 'Contact', 'CRM Organization']
@@ -493,8 +649,9 @@ describe('bundled list scripts', () => {
     return context
   }
 
-  it('CRM Deal sets its create dialog', async () => {
-    expect((await runList('CRM Deal')).create.component).toBeTruthy()
+  it('CRM Deal sets its create action', async () => {
+    const [layer] = (await runList('CRM Deal')).create.actionLayers
+    expect(layer.item.form).toMatchObject({ doctype: 'CRM Deal' })
   })
 
   it('CRM Organization formats its website column', async () => {
@@ -502,9 +659,9 @@ describe('bundled list scripts', () => {
     expect(context.columns[0].fieldname).toBe('website')
   })
 
-  it('Contact sets its column and create dialog', async () => {
+  it('Contact sets its column and create action', async () => {
     const context = await runList('Contact')
     expect(context.columns[0].fieldname).toBe('company_name')
-    expect(context.create.component).toBeTruthy()
+    expect(context.create.actionLayers[0].item.form.doctype).toBe('Contact')
   })
 })

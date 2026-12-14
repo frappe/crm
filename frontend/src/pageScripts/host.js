@@ -34,7 +34,7 @@ export function createRecordHost(
 ) {
   const isRecord = () =>
     Boolean(context.doc?.name && !context.doc.__newDocument)
-  const errors = new FieldErrors(context)
+  const fields = getFieldCommands(context)
   return {
     ...getSharedHost(doctype, report),
     doc: () => context.doc,
@@ -47,10 +47,20 @@ export function createRecordHost(
     save: context.save ? () => context.save.submit() : null,
     reload: context.reload ? () => context.reload() : null,
     tabs: { activate: context.save ? activateTab : null },
-    fields: {
-      focus: (fieldname) => focusField(context, fieldname),
-      setError: (fieldname, message) => errors.set(fieldname, message),
-    },
+    fields: { focus: fields.focus, setError: fields.setError },
+    clearErrors: fields.clearErrors,
+  }
+}
+
+/**
+ * `page.fields` on a form drawn from `context` (a record's document, or an
+ * action form's): `focus`, `setError`, and `clearErrors` for its caller.
+ */
+export function getFieldCommands(context) {
+  const errors = new FieldErrors(context)
+  return {
+    focus: (fieldname) => focusField(context, fieldname),
+    setError: (fieldname, message) => errors.set(fieldname, message),
     clearErrors: () => errors.clear(),
   }
 }

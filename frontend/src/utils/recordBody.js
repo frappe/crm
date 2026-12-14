@@ -7,7 +7,7 @@ export const OVERVIEW_TAB = 'overview'
  * show the fields and `setHeader(header)` to set the header (getBodyButtons).
  * The dialog draws the body in place of its form; the full page in its
  * Overview tab. While the body is on its way (getDialogContent) the dialog
- * draws the doctype folder's RecordBodySkeleton.vue (doctypes/recordSkeletons),
+ * draws the doctype folder's RecordBodySkeleton.vue (pageFiles/recordSkeletons),
  * shaped by the record or the list row it was opened from.
  */
 export function getRecordBodyProps(
@@ -52,6 +52,52 @@ export function getBodyButtons(header = {}, isPhone = false) {
     header: [],
     phoneMain,
     menu: [...menu, ...buttons.filter((button) => button !== phoneMain)],
+  }
+}
+
+/**
+ * A body's header with the record's header items its record.js places:
+ * `places` is `body.header`, `{ primary, buttons, menu }`, each a list of
+ * header item names. `items` are the record's merged header items
+ * (getHeaderItems), so a site script's label, icon, hidden and order apply.
+ * The first shown `primary` item is the main button, solid when the item has
+ * `primary: true`. The ⋯ items wait for the body's data (`hasData`), as a
+ * note made from the call links to the call's lead.
+ */
+export function placeHeaderItems(
+  header,
+  items,
+  places,
+  { hasData = true } = {},
+) {
+  if (!places) return header
+  const take = (names = []) =>
+    items
+      .filter((item) => names.includes(item?.name) && !item.component)
+      .map(toBodyButton)
+  const { primary = null, buttons = [], menu = [] } = header
+  return {
+    ...header,
+    primary: primary || take(places.primary)[0] || null,
+    buttons: [...buttons, ...take(places.buttons)],
+    menu: [...menu, ...(hasData ? take(places.menu) : [])],
+  }
+}
+
+/** Header items less those a body places (placeHeaderItems): they draw only beside the body. */
+export function withoutPlacedItems(items, places) {
+  if (!places) return items
+  const names = new Set(Object.values(places).flat())
+  return items.filter((item) => !names.has(item?.name))
+}
+
+function toBodyButton(item) {
+  return {
+    name: item.name,
+    label: item.label,
+    icon: item.icon,
+    solid: Boolean(item.primary),
+    onClick: item.onClick,
   }
 }
 

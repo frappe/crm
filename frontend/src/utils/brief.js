@@ -184,7 +184,7 @@ export function briefBadge(item) {
   if (item.kind !== 'workload' && item.past_response)
     return { label: __('Past SLA'), theme: 'red' }
   if (item.kind === 'follow_up' && item.priority === 'High')
-    return { label: __('High'), theme: 'orange' }
+    return { label: __('High'), theme: 'amber' }
   return null
 }
 

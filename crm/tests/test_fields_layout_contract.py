@@ -3,6 +3,8 @@ import inspect
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from crm.page_scripts.schema import PageSchema
+
 SIDE_PANEL = "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections"
 FIELDS_LAYOUT = "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout"
 
@@ -18,6 +20,13 @@ class TestFieldsLayoutContract(IntegrationTestCase):
 			method = frappe.get_attr(path)
 			self.assertIn(method, frappe.whitelisted, path)
 			self.assertEqual(list(inspect.signature(method).parameters), arguments, path)
+
+	def test_page_script_section_source_takes_a_get(self):
+		# the page script engine reads a script's section names from the schema's source with a GET
+		source = PageSchema("CRM Deal", "Form").get_dynamic("panelSections")["source"]
+		self.assertEqual(source, SIDE_PANEL)
+		method = frappe.get_attr(source)
+		self.assertIn("GET", frappe.allowed_http_methods_for_whitelisted_func[method])
 
 	def test_side_panel_sections_shape(self):
 		# CRM Lead has a saved Side Panel layout; ToDo has none and gets one from meta

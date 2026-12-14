@@ -89,6 +89,11 @@ export function runRecordScript(definition, options) {
 }
 
 /** A store's item of this name (`key` for a quick action). */
+/** A quick action a page script keeps but turns off has `condition: false`. */
+export function isShownAction(action) {
+  return action.condition !== false
+}
+
 export function itemNamed(items, name) {
   return items.find((item) => (item.key ?? item.name) === name)
 }

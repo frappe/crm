@@ -1,10 +1,4 @@
-import { ref } from 'vue'
 import { call, toast } from 'frappe-ui'
-
-export const showCreateDocumentModal = ref(false)
-export const createDocumentDoctype = ref('')
-export const createDocumentData = ref({})
-export const createDocumentCallback = ref(null)
 
 async function shouldCreateProductInERPNext() {
   try {
@@ -25,7 +19,11 @@ function getERPNextSetting(field) {
   })
 }
 
-export async function createDocument(doctype, obj, close, callback) {
+/**
+ * Create a `doctype` record in its create form with `values` filled, after
+ * closing the caller's dialog (`close`); `callback(doc)` runs once it is saved.
+ */
+export async function createDocument(doctype, values, close, callback) {
   if (!doctype) return
   if (doctype === 'CRM Product' && (await shouldCreateProductInERPNext())) {
     close?.()
@@ -34,8 +32,7 @@ export async function createDocument(doctype, obj, close, callback) {
     return
   }
   close?.()
-  createDocumentDoctype.value = doctype
-  createDocumentData.value = obj || {}
-  createDocumentCallback.value = callback || null
-  showCreateDocumentModal.value = true
+  // loaded on use: the page script engine's host imports this file
+  const { createRecord } = await import('@/utils/createRecord')
+  return createRecord(doctype, values || {}, callback)
 }

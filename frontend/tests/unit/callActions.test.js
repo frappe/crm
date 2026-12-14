@@ -3,7 +3,7 @@ import {
   getCallActions,
   getCallMedium,
   getCallRowActions,
-} from '@/doctypes/crm_call_log/callActions'
+} from '@pages/doctypes/crm_call_log/callActions'
 
 const names = (items) => items.map((item) => item.name)
 

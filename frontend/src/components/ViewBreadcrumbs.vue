@@ -39,30 +39,40 @@
       </span>
       <slot />
     </template>
-    <Dropdown v-if="hasMenu" :options="viewControls.viewsDropdownOptions">
+    <Dropdown
+      v-if="hasMenu"
+      v-model:open="menuOpen"
+      :options="viewControls.viewsDropdownOptions"
+    >
       <template #default="{ open }">
-        <Button
-          variant="ghost"
-          class="!px-1 text-lg-medium text-nowrap"
-          :label="__(viewControls.currentView?.label)"
-          :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+        <ShortcutTooltip
+          :label="__('Switch view')"
+          :combo="shortcut ? getShortcutCombo(shortcut) : ''"
+          :disabled="!shortcut"
         >
-          <template #prefix>
-            <Icon :icon="viewControls.currentView?.icon" class="h-4" />
-          </template>
-          <!-- a saved view with unsaved changes -->
-          <template v-if="viewControls.modified" #suffix>
-            <span
-              class="size-1.5 rounded-full bg-surface-gray-7"
-              :aria-label="__('Unsaved changes')"
-            />
-            <span
-              :class="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
-              class="size-4"
-              aria-hidden="true"
-            />
-          </template>
-        </Button>
+          <Button
+            variant="ghost"
+            class="!px-1 text-lg-medium text-nowrap"
+            :label="__(viewControls.currentView?.label)"
+            :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+          >
+            <template #prefix>
+              <Icon :icon="viewControls.currentView?.icon" class="h-4" />
+            </template>
+            <!-- a saved view with unsaved changes -->
+            <template v-if="viewControls.modified" #suffix>
+              <span
+                class="size-1.5 rounded-full bg-surface-gray-7"
+                :aria-label="__('Unsaved changes')"
+              />
+              <span
+                :class="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+                class="size-4"
+                aria-hidden="true"
+              />
+            </template>
+          </Button>
+        </ShortcutTooltip>
       </template>
       <template #item-suffix="{ item, close, selected }">
         <div v-if="item.name" class="flex flex-row-reverse gap-2 items-center">
@@ -95,10 +105,14 @@
 </template>
 <script setup>
 import Icon from '@/components/Icon.vue'
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
+import { getShortcutCombo } from '@/utils/shortcuts'
 import { Button, Dropdown } from 'frappe-ui'
 import { computed } from 'vue'
 
 defineProps({
+  // the key that opens the view menu on this page, shown in its tooltip
+  shortcut: { type: Object, default: null },
   routeName: { type: String, default: '' },
   // a generic page names its doctype and links to its list instead
   label: { type: String, default: '' },
@@ -108,6 +122,7 @@ defineProps({
 })
 
 const viewControls = defineModel({ type: Object, default: () => ({}) })
+const menuOpen = defineModel('menuOpen', { type: Boolean, default: false })
 const hasMenu = computed(() =>
   Boolean(viewControls.value?.viewsDropdownOptions),
 )

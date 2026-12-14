@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { SHORTCUTS } from '@/utils/shortcuts'
 
 const linkedListActions = vi.hoisted(() => ({
   createLinkedRecord: vi.fn(),
@@ -60,8 +61,14 @@ function context(overrides = {}) {
     menuActions: [
       { label: 'Copy record URL', icon: 'lucide-link', onClick: vi.fn() },
       {
-        label: 'Edit layout',
-        submenu: [{ label: 'Details', onClick: vi.fn() }],
+        group: 'Customize',
+        options: [
+          { label: 'Arrange page', onClick: vi.fn() },
+          {
+            label: 'Edit fields',
+            submenu: [{ label: 'Details', onClick: vi.fn() }],
+          },
+        ],
       },
       { label: 'Delete', icon: 'lucide-trash-2', onClick: vi.fn() },
     ],
@@ -115,11 +122,13 @@ describe('genericRecordCommands', () => {
     expect(ctx.runQuickAction).toHaveBeenCalledWith('details')
   })
 
-  it("adds the … menu's items, a submenu as a second step", async () => {
+  it("adds the … menu's items, a section's among them, a submenu as a second step", async () => {
     const commands = genericRecordCommands(context())
     expect(titles(commands)).toContain('Copy record URL')
+    expect(titles(commands)).toContain('Arrange page')
+    expect(titles(commands)).not.toContain('Customize')
     expect(titles(commands)).toContain('Delete')
-    const layout = find(commands, 'Edit layout')
+    const layout = find(commands, 'Edit fields')
     expect(titles(await layout.children())).toEqual(['Details'])
   })
 
@@ -491,5 +500,46 @@ describe("a script command's row", () => {
     row.perform()
     expect(create).toHaveBeenCalledWith('Lata')
     commandPaletteQuery.value = ''
+  })
+
+  it('shows Save with its keys only where Mod+S saves', () => {
+    const save = vi.fn()
+    const row = (overrides) =>
+      find(genericRecordCommands(context({ save, ...overrides })), 'Save')
+    expect(row({ saveShortcut: true }).shortcut).toEqual(SHORTCUTS.save)
+    expect(row({ saveShortcut: false }).shortcut).toBeUndefined()
+  })
+})
+
+describe('record rows with their keys', () => {
+  const on = (isOn) => ({ isOn: () => isOn, run: vi.fn() })
+  const keys = {
+    status: on(true),
+    assign: on(false),
+    assignToMe: on(false),
+    remove: on(true),
+    back: on(true),
+  }
+  const quickActions = [
+    { key: 'comment', label: 'Comment', shortcut: SHORTCUTS.comment },
+  ]
+  const menuActions = [
+    { label: 'Delete', shortcut: SHORTCUTS.deleteRecord, onClick: vi.fn() },
+  ]
+
+  it('shows the keys that work now', () => {
+    const commands = genericRecordCommands(
+      context({ keys, quickActions, menuActions }),
+    )
+    expect(find(commands, 'Change status').shortcut).toBe(SHORTCUTS.status)
+    expect(find(commands, 'Add comment').shortcut).toBe(SHORTCUTS.comment)
+    expect(find(commands, 'Delete').shortcut).toBe(SHORTCUTS.deleteRecord)
+  })
+
+  it('shows none where the keys are off (a phone, the Arrange page)', () => {
+    const commands = genericRecordCommands(
+      context({ keys: null, quickActions, menuActions }),
+    )
+    expect(commands.filter((command) => command.shortcut)).toEqual([])
   })
 })

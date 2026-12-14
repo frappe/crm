@@ -4,14 +4,21 @@ from collections.abc import Callable, Hashable
 
 import frappe
 from frappe import _
+from frappe.core.doctype.server_script.server_script_utils import get_server_script_map
+from frappe.utils.safe_exec import is_safe_exec_enabled
 
 METHOD_PATH = re.compile(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$")
 MAX_SIGNATURE_LENGTH = 300
 VARIABLE_KINDS = (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
 
 
+def get_api_script_names() -> list[str]:
+	"""The names a page script may call as enabled API Server Scripts; none while server scripts are off."""
+	return sorted(get_server_script_map().get("_api", {})) if is_safe_exec_enabled() else []
+
+
 class MethodCall:
-	"""A server method a page script calls by path, with the argument names it sends when the checker read them.
+	"""A server method a page script calls by path or by an API Server Script's name, with the argument names it sends when the checker read them.
 
 	`arguments` is {names, complete, engine?}: `engine` holds the names a `run` path gets from the page.
 	"""
@@ -22,6 +29,8 @@ class MethodCall:
 
 	def get_problem(self) -> dict | None:
 		"""{code, message, known?} when the call cannot work, else None."""
+		if self.is_server_script:
+			return self.get_server_script_problem()
 		if message := self.get_path_problem():
 			return {"code": "unknown_method", "message": message}
 		return self.get_arguments_problem()
@@ -31,13 +40,31 @@ class MethodCall:
 		"""The path that runs, after override_whitelisted_methods."""
 		return frappe.override_whitelisted_method(self.path)
 
+	@property
+	def is_server_script(self) -> bool:
+		"""frappe.handler.execute_cmd runs an API Server Script of this name before a Python method."""
+		return self.target in get_server_script_map().get("_api", {})
+
+	def get_server_script_problem(self) -> dict | None:
+		"""A Server Script has no signature to check; it runs only while server scripts are on."""
+		if is_safe_exec_enabled():
+			return None
+		message = _(
+			"'{0}' is an API Server Script, but server scripts are off on this site (server_script_enabled)"
+		).format(self.target)
+		return {"code": "unknown_method", "message": message}
+
 	def get_path_problem(self) -> str | None:
 		if not METHOD_PATH.match(self.path):
-			return _("'{0}' is not a method path such as app.module.method").format(self.path)
+			return _(
+				"'{0}' is neither a method path such as app.module.method nor an enabled API Server Script"
+			).format(self.path)
 		try:
 			method = frappe.get_attr(self.target)
 		except Exception:
-			return _("No method '{0}' on this site").format(self.target)
+			return _("No method '{0}' and no enabled API Server Script of that name on this site").format(
+				self.target
+			)
 		# a path can name a module, a list or any other attribute; only a whitelisted function runs
 		if not (callable(method) and isinstance(method, Hashable) and method in frappe.whitelisted):
 			return _("'{0}' is not a whitelisted method").format(self.target)

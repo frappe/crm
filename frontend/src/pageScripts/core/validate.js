@@ -1,3 +1,9 @@
+// keys whose built-in items are CRM's actions, which a site script patches
+// only as the key's `patchable` says
+export const ACTION_KEYS = ['header', 'rowActions']
+// what makes CRM's action do something else; a site script may not set it
+export const ACTION_REPLACES = ['run', 'args', 'form']
+
 const KIND_LABELS = {
   action: 'action',
   tab: 'tab',
@@ -14,6 +20,11 @@ const KIND_LABELS = {
  * or properties this page does not have. `knownNames` holds the names the site
  * knows for a key, such as `fields` from the doctype's meta; a key without an
  * entry is not checked for unknown items when its names are dynamic.
+ * `knownNames.added` holds, by key, the items an earlier script adds, which a
+ * later one may change as it likes.
+ * `addedNames` holds the items an earlier layer adds, such as the tabs of the
+ * doctype's record.js: a script patches one by name, and every property it
+ * sets merges over the item's.
  * `isUnknown` marks a value the caller could not work out, as the server's
  * checker does for an expression it does not run: it passes every check.
  */
@@ -21,6 +32,7 @@ export function validateDefinition(definition, schema, options) {
   const context = {
     schema,
     knownNames: {},
+    addedNames: {},
     doctype: '',
     isUnknown: () => false,
     ...options,
@@ -123,12 +135,20 @@ function validateItems(context, path, kindName, items) {
 }
 
 function validateItemName(context, path, kindName, name, item) {
-  const { schema, knownNames, doctype } = context
+  const { schema, knownNames, addedNames, doctype } = context
   const key = path.split('.')[0]
   const isTopLevel = !path.includes('.')
   if (!isTopLevel) return
+  // an item an earlier script adds (CRM's record.js) takes what a new one
+  // does; a header or row action CRM's file adds is CRM's action (validatePatch)
+  if (knownNames.added?.[key]?.includes(name)) {
+    if (ACTION_KEYS.includes(key)) validatePatch(context, key, name, item)
+    return
+  }
   const builtin = [...schema.getBuiltinNames(key), ...(knownNames[key] || [])]
   if (builtin.includes(name)) return validatePatch(context, key, name, item)
+  const added = addedNames[key] || []
+  if (added.includes(name)) return
   if (kindName === 'column')
     return validateFieldnames(context, `${path}.${name}`, [name])
   if (kindName === 'field') {
@@ -145,21 +165,31 @@ function validateItemName(context, path, kindName, name, item) {
     .map((set) => set.join(' and '))
     .join(', or ')
   const message = `No ${KIND_LABELS[kindName]} named '${name}' on ${doctype}, and the item has no ${needs} to add one`
-  problem(context, `${path}.${name}`, 'unknown_item', message, builtin)
+  problem(context, `${path}.${name}`, 'unknown_item', message, [
+    ...builtin,
+    ...added,
+  ])
 }
 
+// run, args or form on CRM's action is an error: it would change what the
+// action does; a property on another built-in item only has no effect
 function validatePatch(context, key, name, item) {
   const patchable = context.schema.getPatchable(key)
   if (!patchable) return
+  const isAction = ACTION_KEYS.includes(key)
   for (const property of Object.keys(item)) {
     if (patchable.includes(property)) continue
-    const message = `'${property}' has no effect on the built-in '${name}'`
+    if (isAction && !ACTION_REPLACES.includes(property)) continue
+    const message = isAction
+      ? `'${name}' is CRM's action: a site script sets ${patchable.join(', ')}, not '${property}'`
+      : `'${property}' has no effect on the built-in '${name}'`
     problem(
       context,
       `${key}.${name}.${property}`,
       'not_patchable',
       message,
       patchable,
+      isAction ? 'error' : undefined,
     )
   }
 }
@@ -202,6 +232,9 @@ function validateProperties(context, key, kindName, itemPath, item) {
       )
     } else if (spec.fieldnames && isPlainObject(value)) {
       validateFieldnames(context, path, Object.keys(value))
+    } else if (spec.values && !spec.values.includes(value)) {
+      const message = `"${value}" is not a ${property}: ${spec.values.join(', ')}`
+      problem(context, path, 'unknown_option', message, spec.values)
     }
   }
 }

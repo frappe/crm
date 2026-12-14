@@ -7,7 +7,7 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api import scripts
 from crm.page_scripts.names import SiteNames
-from crm.page_scripts.test_checker import require_node
+from crm.page_scripts.test_checker import insert_api_script, require_node
 from crm.patches.v1_0 import delete_standard_form_scripts
 from crm.tests.test_record_api import AgentApiRules
 
@@ -18,9 +18,16 @@ SETUP_FORM = "function setupForm({ doc }) {\n  return { actions: [] }\n}"
 NON_ADMIN = "page-scripts-test-user@example.com"
 PAGES = ("CRM Deal", "CRM Lead", "CRM Organization")
 JSON_BODY = ("keys", "properties", "handlers", "page")
-# measured on the test site: Deal 3,186 (the generic page, with its products table), Lead 3,062,
-# Organization 3,045
-JSON_LIMIT = 3300
+# measured on the test site: Deal 3,574 (the generic page, with its products table, the tabs its
+# record.js adds, the quick actions Lead and Deal add and the labels of the Side Panel sections
+# whose names do not say them); Lead and Organization are smaller. The `when` of the side panel
+# sections (SLA and the record.js ones) adds 120 on Deal (3,538 to 3,658 on a bench site), 86 on Lead;
+# the header actions the record.js adds 43 more on Deal (3,701), 18 on Lead; the people section and
+# the sections' sticky add 59 more on Deal (3,822 on a bench site); the installed apps' commands
+# (page.<app>.*, at most MAX_COMMANDS) add 111 with CRM and Telephony; an action's form, its hooks
+# and what a site sets on CRM's actions add 249 more on Deal; with dialogSize (Deal 4,331, Lead 4,286
+# with its Convert form); an action's shortcut adds 22 (Deal 4,353)
+JSON_LIMIT = 4400
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
@@ -33,8 +40,26 @@ LIST_SCRIPT = """export default {
   fetch: ['website'],
 }"""
 KANBAN_SCRIPT = "export default { counts: ['notes', 'tasks'], cardActions: ['note'] }"
-# measured on the test site: Deal List 5,132, Lead Kanban 3,287
-LIST_LIMIT = 6000
+APP_TABS_SCRIPT = """export default {
+  tabs: { whatsapp: { hidden: true }, events: { label: 'Meetings', icon: 'lucide-calendar-days' } },
+  order: { tabs: ['events'] },
+  onOpen(page) { page.tabs.activate('events') },
+}"""
+APP_ACTIONS_SCRIPT = """export default {
+  header: { convert: { label: 'Make deal' }, enrich: { hidden: true } },
+  quickActions: { website: { hidden: true } },
+  order: { header: ['convert'], quickActions: ['followUp'] },
+}"""
+APP_SECTIONS_SCRIPT = """export default {
+  panelSections: { next_step: { hidden: true }, sla: { hidden: true } },
+  order: { panelSections: ['connections', 'next_step'] },
+}"""
+# measured on the test site: Deal List 5,132, Lead Kanban 3,287; the API Server Script rule adds 114;
+# with CRM's and Telephony's commands and their rule, the action form, its hooks on header and row
+# actions, what New does and the browser-only rule; dialogSize and New's form on Deal and Lead
+# (Deal List 7,203, Lead List 7,106); an action's shortcut adds 68 (Deal List 7,271 on the CI site,
+# 7,236 on a bench site)
+LIST_LIMIT = 7300
 
 
 def setUpModule():
@@ -56,14 +81,24 @@ def compact_length(value) -> int:
 
 class TestScriptsApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = scripts
-	methods = frozenset({"get_script_context", "check_script", "save_script"})
-	reads = frozenset({"get_script_context"})
+	methods = frozenset(
+		{
+			"get_script_context",
+			"check_script",
+			"save_script",
+			"get_scripts",
+			"reorder_scripts",
+			"delete_script",
+		}
+	)
+	reads = frozenset({"get_script_context", "get_scripts"})
 	reads_with_post = frozenset({"check_script"})
 
 	def test_reads_do_not_write(self):
 		insert_row("Old class for reads", CLASS_SCRIPT)
 		writes = frappe.db.transaction_writes
 		scripts.get_script_context("CRM Deal", "Form")
+		scripts.get_scripts("CRM Deal", "Form", with_script=True)
 		scripts.check_script("CRM Deal", "Form", GOOD)
 		for view, script in (("List", LIST_SCRIPT), ("Kanban", KANBAN_SCRIPT)):
 			scripts.get_script_context("CRM Deal", view)
@@ -81,6 +116,9 @@ class TestPermission(IntegrationTestCase):
 				lambda: scripts.get_script_context("CRM Deal", "Form"),
 				lambda: scripts.check_script("CRM Deal", "Form", GOOD),
 				lambda: scripts.save_script("CRM Deal", "Form", GOOD),
+				lambda: scripts.get_scripts("CRM Deal", "Form"),
+				lambda: scripts.reorder_scripts("CRM Deal", "Form", []),
+				lambda: scripts.delete_script("Any script"),
 			):
 				self.assertRaises(frappe.PermissionError, call)
 
@@ -93,22 +131,181 @@ class TestGetScriptContext(IntegrationTestCase):
 		context = scripts.get_script_context("CRM Deal", "Form")
 		self.assertEqual(
 			set(context),
-			{"rules", "views", "keys", "properties", "handlers", "page", "doc", "script", "other_scripts"},
+			{
+				"rules",
+				"views",
+				"keys",
+				"properties",
+				"handlers",
+				"page",
+				"doc",
+				"apiServerScripts",
+				"script",
+				"other_scripts",
+			},
 		)
 		self.assertEqual(context["script"], {"name": "Site page script", "script": GOOD})
 		[other] = context["other_scripts"]
-		self.assertEqual(set(other), {"name", "format", "is_standard", "enabled", "summary"})
+		self.assertEqual(set(other), {"name", "format", "is_standard", "enabled", "priority", "summary"})
 		self.assertEqual(
 			(other["format"], other["summary"]), ("old", "Old-format script: Class CRMDeal (onRender).")
 		)
 
 	def test_the_deal_has_the_generic_page(self):
 		deal = scripts.get_script_context("CRM Deal", "Form")
-		self.assertEqual(deal["keys"]["header"]["builtin"], [])
+		# the page has no header action of its own: these are the Deal's record.js
+		self.assertEqual(deal["keys"]["header"]["builtin"], ["enrich", "create_quotation", "view_customer"])
 		self.assertEqual(deal["keys"]["tabs"]["builtinTakes"], ["hidden", "label", "icon"])
 		self.assertIn("details", deal["keys"]["tabs"]["builtin"])
 		self.assertIn("connections", deal["keys"]["panelSections"]["builtin"])
 		self.assertIn("products", deal["keys"]["fields"]["tables"])
+
+	def test_every_tab_action_and_section_is_named_with_the_app_s_own(self):
+		keys = scripts.get_script_context("CRM Deal", "Form")["keys"]
+		# CRM's record.js adds these: a site script may hide or order them
+		for tab in ("events", "whatsapp", "quotations"):
+			self.assertIn(tab, keys["tabs"]["builtin"])
+		for action in ("call", "followUp", "scheduleEvent"):
+			self.assertIn(action, keys["quickActions"]["builtin"])
+		for section in ("sla", "next_step", "contacts_section"):
+			self.assertIn(section, keys["panelSections"]["builtin"])
+
+	def test_a_side_panel_section_whose_name_does_not_say_it_gets_its_label(self):
+		labels = {"section_jHhQ": "Budget", "next_step": "Next step", "organization_section": "Organization"}
+		with patch.object(SiteNames, "panel_section_labels", labels):
+			sections = scripts.get_script_context("CRM Deal", "Form")["keys"]["panelSections"]
+		self.assertIn("section_jHhQ", sections["builtin"])
+		self.assertEqual(
+			sections["labels"], {"section_jHhQ": "Budget", "organization_section": "Organization"}
+		)
+
+	def test_lists_the_tabs_crm_files_add_with_when_they_show(self):
+		lead = scripts.get_script_context("CRM Lead", "Form")["keys"]["tabs"]
+		self.assertEqual(lead["builtin"][-2:], ["events", "whatsapp"])
+		self.assertEqual(lead["when"]["events"], "saved record")
+		self.assertIn("WhatsApp enabled", lead["when"]["whatsapp"])
+		self.assertEqual(lead["when"]["emails"], "has email field")
+		deal = scripts.get_script_context("CRM Deal", "Form")["keys"]["tabs"]
+		self.assertEqual(deal["builtin"][-3:], ["events", "whatsapp", "quotations"])
+		organization = scripts.get_script_context("CRM Organization", "Form")["keys"]["tabs"]
+		self.assertEqual(organization["builtin"][-1], "deals")
+		self.assertNotIn("deals", organization["when"])
+		self.assertNotIn("whatsapp", organization["builtin"])
+
+	def test_lists_the_panel_sections_crm_files_add_with_when_they_show(self):
+		lead = scripts.get_script_context("CRM Lead", "Form")["keys"]["panelSections"]
+		self.assertEqual(lead["builtin"][:3], ["people", "sla", "connections"])
+		self.assertIn("sticky", lead["builtinTakes"])
+		self.assertEqual(lead["builtin"][-1], "next_step")
+		self.assertEqual(lead["when"]["sla"], "has an SLA")
+		self.assertIn("next step", lead["when"]["next_step"])
+		deal = scripts.get_script_context("CRM Deal", "Form")["keys"]["panelSections"]
+		# the record.js section takes the place of the layout's, so it is listed once
+		self.assertEqual(deal["builtin"].count("contacts_section"), 1)
+		self.assertEqual(deal["when"]["contacts_section"], "saved record")
+		organization = scripts.get_script_context("CRM Organization", "Form")["keys"]["panelSections"]
+		self.assertEqual(organization["builtin"][-1], "contacts")
+		self.assertNotIn("next_step", organization["builtin"])
+
+	def test_lists_the_header_actions_crm_files_add(self):
+		header = lambda doctype: scripts.get_script_context(doctype, "Form")["keys"]["header"]["builtin"]  # noqa: E731
+		self.assertEqual(header("CRM Lead"), ["enrich", "convert", "view_deal"])
+		self.assertEqual(header("CRM Deal"), ["enrich", "create_quotation", "view_customer"])
+		self.assertEqual(header("CRM Organization"), ["enrich"])
+		self.assertEqual(header("Contact"), [])
+
+	def test_lists_the_installed_apps_commands_with_their_rules(self):
+		context = scripts.get_script_context("CRM Lead", "Form")
+		self.assertEqual(context["page"]["crm.openSettings"], "({page?}) Open CRM settings, at a page.")
+		installed = frappe.get_installed_apps()
+		groups = {name.split(".")[0] for name in context["page"] if "." in name}
+		apps = groups - {"toast", "dialog", "tabs", "fields"}
+		self.assertTrue(apps <= set(installed), apps)
+		self.assertTrue(any(rule.startswith("page.<app>.<name>") for rule in context["rules"]))
+		self.assertNotIn("commandsTotal", context)
+		list_page = scripts.get_script_context("CRM Lead", "List")["page"]
+		self.assertIn("crm.openSettings", list_page)
+
+	def test_describes_the_header_actions_crm_files_add_and_what_a_site_sets(self):
+		header = scripts.get_script_context("CRM Deal", "Form")["keys"]["header"]
+		self.assertEqual(
+			header["builtinTakes"],
+			["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"],
+		)
+		# its actions run functions: nothing more to say than their names
+		self.assertNotIn("actions", header)
+
+	def test_describes_the_call_log_actions(self):
+		context = scripts.get_script_context("CRM Call Log", "Form")
+		header = context["keys"]["header"]
+		self.assertEqual(
+			header["builtin"],
+			[
+				"call_back",
+				"call_again",
+				"create_lead",
+				"add_note",
+				"add_task",
+				"add_follow_up",
+				"download_recording",
+			],
+		)
+		# only Create Lead has a form and a method; the others run functions
+		self.assertEqual(
+			header["actions"],
+			{
+				"create_lead": {
+					"form": "CRM Lead · Quick Entry",
+					"calls": "crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log",
+					"dialogSize": "3xl",
+				}
+			},
+		)
+		self.assertLessEqual(len(json.dumps({key: context[key] for key in JSON_BODY})), JSON_LIMIT)
+
+	def test_describes_the_call_log_row_actions(self):
+		context = scripts.get_script_context("CRM Call Log", "List")
+		row_actions = context["keys"]["rowActions"]
+		self.assertEqual(row_actions["builtin"], ["call_back", "call_again", "create_lead"])
+		self.assertEqual(
+			row_actions["builtinTakes"],
+			["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"],
+		)
+		body = {key: context.get(key) for key in ("rules", *JSON_BODY, "row")}
+		self.assertLessEqual(compact_length(body), LIST_LIMIT)
+
+	def test_describes_crm_lead_s_convert(self):
+		header = scripts.get_script_context("CRM Lead", "Form")["keys"]["header"]
+		self.assertIn("dialogSize", header["builtinTakes"])
+		self.assertEqual(
+			header["actions"]["convert"],
+			{
+				"form": "CRM Deal · Required Fields · existing: organization, contact",
+				"calls": "crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal",
+				"dialogSize": "xl",
+			},
+		)
+
+	def test_describes_what_new_does_on_a_list(self):
+		create = scripts.get_script_context("CRM Organization", "List")["keys"]["create"]
+		self.assertEqual(create["takes"], ["dialogSize", "defaults", "beforeRun", "afterRun"])
+		self.assertEqual(
+			create["action"], {"form": "CRM Organization · Quick Entry", "calls": "frappe.client.insert(doc)"}
+		)
+		deal = scripts.get_script_context("CRM Deal", "List")["keys"]["create"]
+		self.assertEqual(
+			deal["action"],
+			{
+				"form": "CRM Deal · Quick Entry · existing: organization, contact",
+				"calls": "crm.fcrm.doctype.crm_deal.crm_deal.create_deal",
+				"dialogSize": "3xl",
+			},
+		)
+
+	def test_rules_say_action_hooks_run_only_in_the_browser(self):
+		for view in ("Form", "List"):
+			rules = " ".join(scripts.get_script_context("CRM Deal", view)["rules"])
+			self.assertIn("run in the browser only", rules)
 
 	def test_only_tables_the_page_draws(self):
 		tables = scripts.get_script_context("CRM Deal", "Form")["keys"]["fields"]["tables"]
@@ -169,7 +366,18 @@ class TestGetScriptContext(IntegrationTestCase):
 		context = scripts.get_script_context("CRM Deal", "List")
 		self.assertEqual(
 			set(context),
-			{"rules", "views", "keys", "properties", "handlers", "page", "row", "script", "other_scripts"},
+			{
+				"rules",
+				"views",
+				"keys",
+				"properties",
+				"handlers",
+				"page",
+				"row",
+				"apiServerScripts",
+				"script",
+				"other_scripts",
+			},
 		)
 		row = context["row"]
 		self.assertEqual(list(row)[:3], ["note", "loaded", "fetch"])
@@ -242,12 +450,42 @@ class TestGetScriptContext(IntegrationTestCase):
 			self.assertLessEqual(compact_length(body), LIST_LIMIT, (doctype, view))
 
 
+class TestContextServerScripts(IntegrationTestCase):
+	def setUp(self):
+		self.enterContext(self.enable_safe_exec())
+		self.addCleanup(frappe.client_cache.delete_value, "server_script_map")
+
+	def test_lists_the_enabled_api_server_scripts(self):
+		insert_api_script("zz_page_score")
+		insert_api_script("aa_page_score")
+		insert_api_script("mm_page_old", disabled=1)
+		for view in ("Form", "List"):
+			names = scripts.get_script_context("CRM Deal", view)["apiServerScripts"]["names"]
+			self.assertEqual([n for n in names if "_page_" in n], ["aa_page_score", "zz_page_score"], view)
+		self.assertNotIn("apiServerScripts", scripts.get_script_context("CRM Deal", "Kanban"))
+		rules = scripts.get_script_context("CRM Deal", "Form")["rules"]
+		self.assertTrue(any("API Server Script" in rule for rule in rules))
+
+	def test_a_long_list_is_cut_with_the_total(self):
+		frappe.db.set_value("Server Script", {"script_type": "API"}, "disabled", 1)
+		for name in ("page_a", "page_b", "page_c"):
+			insert_api_script(name)
+		with patch("crm.page_scripts.context.MAX_SERVER_SCRIPTS", 2):
+			listed = scripts.get_script_context("CRM Deal", "Form")["apiServerScripts"]
+		self.assertEqual(listed, {"names": ["page_a", "page_b"], "total": 3})
+		with patch("crm.page_scripts.context.MAX_SERVER_SCRIPTS", 3):
+			listed = scripts.get_script_context("CRM Deal", "Form")["apiServerScripts"]
+		self.assertEqual(listed, {"names": ["page_a", "page_b", "page_c"]})
+
+
 class TestContextForms(IntegrationTestCase):
 	def test_rules_come_first_and_are_short(self):
 		context = scripts.get_script_context("CRM Deal", "Form")
 		self.assertEqual(next(iter(context)), "rules")
 		self.assertTrue(all(isinstance(rule, str) for rule in context["rules"]))
-		self.assertLessEqual(len(json.dumps(context["rules"])), 1000)
+		# 999 before the API Server Script rule (114), the app commands rule (90), the browser-only
+		# rule and run's args (156)
+		self.assertLessEqual(len(json.dumps(context["rules"])), 1400)
 		self.assertTrue(any("save_script" in rule for rule in context["rules"]))
 
 	def test_a_rule_keeps_values_from_table_rows_on_row_add_and_remove(self):
@@ -311,6 +549,12 @@ class TestDoctypeWithoutPage(IntegrationTestCase):
 			self.assertIn("'Organization' has no record page in CRM. Did you mean CRM Organization", message)
 			self.assertIn("Record pages: CRM Organization, Contact, CRM Lead, CRM Deal,", message)
 
+	def test_a_name_crm_also_has_points_to_crm_page(self):
+		note = scripts.get_script_context("Dashboard", "Form")["doctypeNote"]
+		self.assertIn("CRM's Dashboard page is CRM Dashboard", note)
+		self.assertNotIn("doctypeNote", scripts.get_script_context("CRM Lead", "Form"))
+		self.assertNotIn("doctypeNote", scripts.get_script_context("Contact", "Form"))
+
 	def test_the_doctype_is_escaped_in_the_message(self):
 		with self.assertRaises(frappe.DoesNotExistError) as raised:
 			scripts.check_script("<img src=x onerror=alert(1)>", "Form", GOOD)
@@ -330,6 +574,67 @@ class TestCheckAndSave(IntegrationTestCase):
 		self.assertLessEqual({"level", "path", "code", "message", "known"}, set(problem))
 		self.assertIsInstance(result["summary"], str)
 
+	def test_a_script_patches_and_orders_the_tabs_crm_files_add(self):
+		for doctype in ("CRM Lead", "CRM Deal"):
+			result = scripts.check_script(doctype, "Form", APP_TABS_SCRIPT)
+			self.assertEqual(result["problems"], [], doctype)
+			self.assertEqual(
+				result["summary"],
+				"Hides tab 'whatsapp'. Changes tab 'events'. Moves tabs 'events' first. Runs on open.",
+			)
+		# the patch merges over the record.js tab, so any property takes effect
+		render = "export default { tabs: { whatsapp: { render: () => null } } }"
+		self.assertEqual(scripts.check_script("CRM Deal", "Form", render)["problems"], [])
+
+	def test_another_doctype_has_no_such_tabs(self):
+		problems = scripts.check_script("CRM Organization", "Form", APP_TABS_SCRIPT)["problems"]
+		self.assertEqual(
+			[(p["code"], p["path"]) for p in problems],
+			[("unknown_item", "tabs.whatsapp"), ("unknown_item", "tabs.events")],
+		)
+		self.assertIn("deals", problems[0]["known"])
+
+	def test_a_script_hides_and_orders_the_panel_sections_crm_files_add(self):
+		for doctype in ("CRM Lead", "CRM Deal"):
+			result = scripts.check_script(doctype, "Form", APP_SECTIONS_SCRIPT)
+			self.assertEqual(result["problems"], [], doctype)
+			self.assertEqual(
+				result["summary"],
+				"Hides side panel sections 'next_step', 'sla'. Moves panelSections 'connections', 'next_step' first.",
+			)
+		# the patch merges over the record.js section, so any property takes effect
+		opened = "export default { panelSections: { contacts_section: { opened: false, label: 'People' } } }"
+		self.assertEqual(scripts.check_script("CRM Deal", "Form", opened)["problems"], [])
+		# a layout section on a page whose record.js does not replace it takes hidden only
+		problems = scripts.check_script("CRM Lead", "Form", opened.replace("contacts", "person"))["problems"]
+		self.assertEqual([p["code"] for p in problems], ["not_patchable", "not_patchable"])
+
+	def test_a_script_patches_and_orders_the_header_actions_crm_files_add(self):
+		result = scripts.check_script("CRM Lead", "Form", APP_ACTIONS_SCRIPT)
+		self.assertEqual(result["problems"], [])
+		self.assertEqual(
+			result["summary"],
+			"Hides header action 'enrich'. Changes header action 'convert'. Hides quick action 'website'. "
+			"Moves header 'convert' first. Moves quickActions 'followUp' first.",
+		)
+		deal = "export default { header: { create_quotation: { hidden: true }, view_customer: { label: 'Customer' } } }"
+		self.assertEqual(scripts.check_script("CRM Deal", "Form", deal)["problems"], [])
+		task = "export default { header: { 'Redirect Action': { hidden: true } } }"
+		self.assertEqual(scripts.check_script("CRM Task", "Form", task)["problems"], [])
+
+	def test_another_doctype_has_no_such_header_actions(self):
+		problems = scripts.check_script("CRM Organization", "Form", APP_ACTIONS_SCRIPT)["problems"]
+		self.assertEqual(
+			[(p["code"], p["path"]) for p in problems],
+			[("unknown_item", "header.convert"), ("unknown_item", "quickActions.website")],
+		)
+
+	def test_another_doctype_has_no_such_panel_sections(self):
+		problems = scripts.check_script("CRM Organization", "Form", APP_SECTIONS_SCRIPT)["problems"]
+		self.assertEqual(
+			[(p["code"], p["path"]) for p in problems], [("unknown_item", "panelSections.next_step")]
+		)
+
 	def test_save_refuses_errors(self):
 		clear_rows()
 		result = scripts.save_script("CRM Deal", "Form", WRONG)
@@ -343,7 +648,7 @@ class TestCheckAndSave(IntegrationTestCase):
 		self.assertEqual((result["saved"], result["name"]), (False, None))
 		[problem] = result["problems"]
 		self.assertEqual((problem["code"], problem["level"]), ("method_arguments", "error"))
-		self.assertEqual(problem["known"], ["doctype", "view", "script"])
+		self.assertEqual(problem["known"], ["doctype", "view", "script", "name", "new_name"])
 		self.assertIn("'crm.api.scripts.check_script' takes (doctype: str, view: ", problem["message"])
 		self.assertIn("Missing: doctype, view, script. Not taken: deal.", problem["message"])
 		self.assertFalse(frappe.db.exists("CRM Form Script", {"dt": "CRM Deal"}))
@@ -368,15 +673,155 @@ class TestCheckAndSave(IntegrationTestCase):
 				str(unchanged.modified),
 			)
 
-	def test_several_custom_rows_pick_enabled_then_oldest(self):
+	def test_several_custom_rows_pick_the_row_that_wins_on_the_page(self):
 		clear_rows()
-		insert_row("A disabled", GOOD, enabled=0)
+		insert_row("A disabled", GOOD, enabled=0, priority=9)
 		insert_row("B enabled", GOOD)
 		insert_row("C enabled", GOOD)
 		context = scripts.get_script_context("CRM Deal", "Form")
-		self.assertEqual(context["script"]["name"], "B enabled")
-		self.assertEqual({o["name"] for o in context["other_scripts"]}, {"A disabled", "C enabled"})
-		self.assertEqual(scripts.save_script("CRM Deal", "Form", GOOD)["name"], "B enabled")
+		self.assertEqual(context["script"]["name"], "C enabled")
+		self.assertEqual({o["name"] for o in context["other_scripts"]}, {"A disabled", "B enabled"})
+		self.assertEqual(scripts.save_script("CRM Deal", "Form", GOOD)["name"], "C enabled")
+
+	def test_a_higher_priority_beats_a_newer_row(self):
+		clear_rows()
+		insert_row("A high", GOOD, priority=1)
+		insert_row("B newer", GOOD)
+		self.assertEqual(scripts.get_script_context("CRM Deal", "Form")["script"]["name"], "A high")
+
+
+class TestScriptsDialog(IntegrationTestCase):
+	"""get_scripts, reorder_scripts, delete_script and save_script by name: the record page's Page scripts dialog."""
+
+	def setUp(self):
+		clear_rows()
+
+	def get_names(self) -> list[str]:
+		return [row["name"] for row in scripts.get_scripts("CRM Deal", "Form")]
+
+	def test_check_script_checks_the_name_a_draft_saves_under(self):
+		insert_row("Taken", GOOD)
+		codes = lambda **names: [  # noqa: E731
+			p["code"] for p in scripts.check_script("CRM Deal", "Form", GOOD, **names)["problems"]
+		]
+		self.assertEqual(codes(), [])
+		self.assertEqual(codes(new_name="Fresh name"), [])
+		self.assertEqual(codes(new_name="Taken"), ["name_taken"])
+		# its own name is not taken from itself
+		self.assertEqual(codes(name="Taken", new_name="Taken"), [])
+		self.assertEqual(codes(new_name="  "), ["name_missing"])
+
+	def test_get_scripts_contract_and_winning_order(self):
+		insert_row("Low", GOOD, priority=10)
+		insert_row("Old", CLASS_SCRIPT, priority=20, enabled=0)
+		insert_row("High", GOOD, priority=30)
+		insert_row("Newer low", GOOD, priority=10)
+		rows = scripts.get_scripts("CRM Deal", "Form")
+		self.assertEqual([row["name"] for row in rows], ["High", "Old", "Newer low", "Low"])
+		keys = {"name", "enabled", "priority", "format", "is_standard", "summary"}
+		self.assertEqual({frozenset(row) for row in rows}, {frozenset(keys)})
+		old = rows[1]
+		self.assertEqual((old["format"], old["enabled"], old["priority"]), ("old", False, 20))
+		self.assertTrue(old["summary"].startswith("Old-format script"))
+		self.assertEqual(rows[0]["summary"], "Hides tab 'emails' by condition.")
+		with_script = scripts.get_scripts("CRM Deal", "Form", with_script=True)
+		self.assertEqual(with_script[1]["script"], CLASS_SCRIPT)
+
+	def test_reorder_sets_priorities_in_steps_of_ten(self):
+		for name in ("A", "B", "C"):
+			insert_row(name, GOOD)
+		insert_row("Standard", CLASS_SCRIPT, is_standard=1)
+		rows = scripts.reorder_scripts("CRM Deal", "Form", ["B", "Standard", "C", "A"])
+		self.assertEqual(
+			[(row["name"], row["priority"]) for row in rows],
+			[("B", 40), ("Standard", 30), ("C", 20), ("A", 10)],
+		)
+		self.assertEqual(self.get_names(), ["B", "Standard", "C", "A"])
+
+	def test_reorder_needs_every_script_once(self):
+		insert_row("A", GOOD)
+		insert_row("B", GOOD)
+		for names in (["A"], ["A", "B", "B"], ["A", "B", "Unknown"]):
+			self.assertRaises(frappe.ValidationError, scripts.reorder_scripts, "CRM Deal", "Form", names)
+
+	def test_save_by_name_changes_that_row_only(self):
+		insert_row("Site", GOOD)
+		insert_row("Other", GOOD, enabled=0)
+		result = scripts.save_script("CRM Deal", "Form", GOOD.replace("Lost", "Won"), name="Other")
+		self.assertEqual((result["saved"], result["name"]), (True, "Other"))
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "Other", "enabled"), 0)
+		self.assertIn("Won", frappe.db.get_value("CRM Form Script", "Other", "script"))
+		self.assertNotIn("Won", frappe.db.get_value("CRM Form Script", "Site", "script"))
+
+	def test_save_switches_a_row_without_its_script(self):
+		insert_row("Site", GOOD)
+		result = scripts.save_script("CRM Deal", "Form", name="Site", enabled=False)
+		self.assertEqual((result["saved"], result["summary"]), (True, "Hides tab 'emails' by condition."))
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "Site", ["enabled", "script"]), (0, GOOD))
+
+	def test_new_name_creates_a_row_and_refuses_a_taken_name(self):
+		insert_row("Site", GOOD)
+		result = scripts.save_script("CRM Deal", "Form", GOOD, new_name="Second", enabled=False)
+		self.assertEqual(result["name"], "Second")
+		self.assertEqual(
+			frappe.db.get_value("CRM Form Script", "Second", ["dt", "view", "enabled"]),
+			("CRM Deal", "Form", 0),
+		)
+		self.assertRaises(
+			frappe.DuplicateEntryError, scripts.save_script, "CRM Deal", "Form", GOOD, new_name="Site"
+		)
+		self.assertRaises(frappe.ValidationError, scripts.save_script, "CRM Deal", "Form", new_name="Third")
+
+	def test_a_new_row_goes_on_top(self):
+		insert_row("A", GOOD)
+		insert_row("B", GOOD)
+		scripts.reorder_scripts("CRM Deal", "Form", ["A", "B"])
+		scripts.save_script("CRM Deal", "Form", GOOD, new_name="New")
+		self.assertEqual(self.get_names(), ["New", "A", "B"])
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "New", "priority"), 30)
+
+	def test_new_name_renames_a_named_row(self):
+		insert_row("Site", GOOD)
+		result = scripts.save_script("CRM Deal", "Form", GOOD, name="Site", new_name="Renamed")
+		self.assertEqual(result["name"], "Renamed")
+		self.assertEqual(self.get_names(), ["Renamed"])
+
+	def test_a_named_row_of_another_page_is_not_found(self):
+		insert_row("Site", GOOD)
+		self.assertRaises(
+			frappe.DoesNotExistError, scripts.save_script, "CRM Lead", "Form", GOOD, name="Site"
+		)
+
+	def test_errors_save_nothing(self):
+		insert_row("Site", GOOD)
+		result = scripts.save_script("CRM Deal", "Form", WRONG, name="Site")
+		self.assertEqual((result["saved"], result["name"]), (False, None))
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "Site", "script"), GOOD)
+
+	def test_an_old_format_row_saves_unchecked(self):
+		insert_row("Old", CLASS_SCRIPT)
+		changed = CLASS_SCRIPT.replace("onRender() {}", "onLoad() {}")
+		with patch("crm.page_scripts.save.ScriptCheck", side_effect=AssertionError("checked")):
+			result = scripts.save_script("CRM Deal", "Form", changed, name="Old")
+		self.assertEqual((result["saved"], result["problems"]), (True, []))
+		self.assertEqual(result["summary"], "Old-format script: Class CRMDeal (onLoad).")
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "Old", "script"), changed)
+
+	def test_a_standard_row_takes_enabled_and_order_only(self):
+		insert_row("Standard", CLASS_SCRIPT, is_standard=1)
+		scripts.save_script("CRM Deal", "Form", name="Standard", enabled=False)
+		self.assertEqual(frappe.db.get_value("CRM Form Script", "Standard", "enabled"), 0)
+		changed = CLASS_SCRIPT.replace("onRender", "onLoad")
+		self.assertRaises(
+			frappe.ValidationError, scripts.save_script, "CRM Deal", "Form", changed, name="Standard"
+		)
+		self.assertRaises(frappe.ValidationError, scripts.delete_script, "Standard")
+
+	def test_delete(self):
+		insert_row("Site", GOOD)
+		self.assertEqual(scripts.delete_script("Site"), {"name": "Site", "deleted": True})
+		self.assertEqual(self.get_names(), [])
+		self.assertRaises(frappe.DoesNotExistError, scripts.delete_script, "Site")
 
 
 class TestListAndKanban(IntegrationTestCase):

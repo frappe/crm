@@ -358,9 +358,11 @@ describe('row parts', () => {
     )
     expect(briefBadge({ kind: 'waiting', past_response: 0 })).toBeNull()
     expect(briefBadge({ kind: 'workload', past_response: true })).toBeNull()
-    expect(briefBadge({ kind: 'follow_up', priority: 'High' }).label).toBe(
-      'High',
-    )
+    expect(briefBadge({ kind: 'follow_up', priority: 'High' })).toEqual({
+      label: 'High',
+      // a theme frappe-ui's Badge has: it has amber, not orange
+      theme: 'amber',
+    })
   })
 
   it('shows a short age, in red when late', () => {

@@ -69,7 +69,8 @@ export function toCardsStores(description, { report }) {
 
 function toRowAction(item, context) {
   const path = `rowActions.${item.name}`
-  return {
+  // a patch of an earlier script's action (CRM's list.js) keeps what it leaves out
+  return withoutEmpty({
     name: item.name,
     label: item.label,
     icon: item.icon,
@@ -78,7 +79,7 @@ function toRowAction(item, context) {
       args: [row],
       callArgs: { name: row?.name },
     })),
-  }
+  })
 }
 
 // a row's `hidden(page, row)` as the list's `condition(row)`; a throw hides the action
@@ -161,7 +162,6 @@ function toSwitch(item) {
   })
 }
 
-// a function gets `page` first; a `{ component }` dialog stays as it is
 // a row title that throws is reported, and the row keeps its own title
 function toRowTitle(rowTitle, report) {
   if (typeof rowTitle !== 'function') return undefined
@@ -169,9 +169,14 @@ function toRowTitle(rowTitle, report) {
     runReported(() => rowTitle(row), { report, path: 'rowTitle' }) ?? undefined
 }
 
+// a function gets `page` first; a `{ component }` dialog stays as it is; an
+// action (`form`, `run`, hooks) keeps its layer, which merge.js joins with
+// the other scripts' (mergeCreate)
 function toCreate(create, page, report) {
-  if (typeof create !== 'function') return create
-  return (values = {}) => runHandler(create, 'create', [page, values], report)
+  if (typeof create === 'function')
+    return (values = {}) => runHandler(create, 'create', [page, values], report)
+  if (!create || create.component) return create
+  return { actionLayers: [{ item: create, page, report, path: 'create' }] }
 }
 
 // a script function's result; a throw is reported and gives `fallback`
