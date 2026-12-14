@@ -77,6 +77,8 @@ const props = defineProps({
   selected: { type: Boolean, default: false },
   /** Whether its name is edited in place now; one chip at a time. */
   editing: { type: Boolean, default: false },
+  /** Opens the Customize dialog on the Details tab's fields; none for a user who cannot edit them. */
+  editFields: { type: Function, default: null },
 })
 
 const emit = defineEmits(['select', 'update:editing'])
@@ -95,6 +97,7 @@ const options = computed(() =>
     scope: props.scope,
     onRename: () => afterMenuCloses(() => emit('update:editing', true)),
     onChangeIcon: () => afterMenuCloses(() => (pickerOpen.value = true)),
+    onEditFields: props.editFields,
   }),
 )
 

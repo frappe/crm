@@ -218,6 +218,9 @@
               v-model:selected="previewTab"
               :list="customize.state.tabs"
               :scope="customize.state.scope"
+              :editFields="
+                canEditFields() ? () => openCustomizeDialog('Details') : null
+              "
             />
             <CustomizeNotices :notices="customize.notices.value" />
             <p
@@ -372,7 +375,9 @@
           <CustomizePanelList
             :list="customize.state.panelSections"
             :scope="customize.state.scope"
-            @editFields="openCustomizeDialog('Side Panel')"
+            :editFields="
+              canEditFields() ? () => openCustomizeDialog('Side Panel') : null
+            "
           />
         </template>
       </RecordPanel>
