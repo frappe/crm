@@ -89,8 +89,8 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
         }
 
         function formatTime(date) {
-          // 12-hour clock everywhere (11:00 AM), the same as the booking emails
-          return new Intl.DateTimeFormat("en-US", { timeZone: state.tz, hour: "numeric", minute: "2-digit", hour12: true }).format(date);
+          // the guest's locale decides 12- or 24-hour, like the other labels here
+          return new Intl.DateTimeFormat(undefined, { timeZone: state.tz, hour: "numeric", minute: "2-digit" }).format(date);
         }
 
         function formatDay(date, opts) {

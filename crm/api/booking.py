@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import frappe
+from babel.dates import format_date, format_time
 from frappe import _
 from frappe.query_builder import CustomFunction, Order
 from frappe.query_builder.functions import Max
@@ -1318,9 +1319,14 @@ def record_owner(booking) -> str | None:
 	return frappe.db.get_value(booking.reference_doctype, booking.reference_docname, field)
 
 
+def booking_locale() -> str:
+	return (frappe.db.get_single_value("System Settings", "language") or "en").replace("-", "_")
+
+
 def format_short_when(booking, tz_name) -> str:
 	start = to_utc(booking.starts_on).astimezone(ZoneInfo(valid_timezone(tz_name) or get_system_timezone()))
-	return f"{start:%a %-d %b, %-I:%M %p}"
+	locale = booking_locale()
+	return f"{format_date(start, 'EEE d MMM', locale=locale)}, {format_time(start, 'short', locale=locale)}"
 
 
 def location_text(page, link) -> str:
@@ -1340,7 +1346,9 @@ def format_when(booking, tz_name) -> str:
 	tz = ZoneInfo(valid_timezone(tz_name) or get_system_timezone())
 	start = to_utc(booking.starts_on).astimezone(tz)
 	end = to_utc(booking.ends_on).astimezone(tz)
-	return f"{start:%A, %-d %B %Y}, {start:%-I:%M %p} – {end:%-I:%M %p} ({tz.key})"
+	locale = booking_locale()
+	day = format_date(start, format="full", locale=locale)
+	return f"{day}, {format_time(start, 'short', locale=locale)} - {format_time(end, 'short', locale=locale)} ({tz.key})"
 
 
 def ics(page, booking, host_name, host_email, link, action="confirmed") -> str:
