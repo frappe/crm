@@ -133,6 +133,7 @@
                     >
                       <FieldPreview
                         :field="editor.state.fields[element.name]"
+                        :fields="editor.state.fields"
                       />
                     </div>
                     <span v-else hidden />

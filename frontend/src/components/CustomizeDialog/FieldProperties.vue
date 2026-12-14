@@ -33,11 +33,19 @@
     >
       <LinkTargetInput v-bind="bind('linksTo')" />
     </PropertyRow>
-    <PropertyRow :label="__('Required')">
-      <Switch v-bind="bindSwitch('reqd')" :disabled="!canChange" />
-    </PropertyRow>
-    <PropertyRow :label="__('Read-only')">
-      <Switch v-bind="bindSwitch('read_only')" :disabled="!canChange" />
+    <PropertyRow
+      v-for="kind in conditionKinds"
+      :key="kind.key"
+      :label="kind.title"
+    >
+      <ConditionControl
+        :field="field"
+        :kind="kind"
+        :fields="fields"
+        :statusValues="statusValues"
+        :disabled="!canChange"
+        @change="(key, value) => emit('change', key, value, field)"
+      />
     </PropertyRow>
     <PropertyRow :label="__('Default')">
       <TextInput
@@ -57,28 +65,15 @@
         :disabled="!canChange"
       />
     </PropertyRow>
-    <div class="mt-2 flex h-10 items-center text-base-semibold text-ink-gray-9">
-      {{ __('Conditions') }}
-    </div>
-    <PropertyRow
-      v-for="condition in conditions"
-      :key="condition.key"
-      :label="condition.label"
-    >
-      <TextInput
-        v-bind="bind(condition.key)"
-        size="md"
-        class="w-full font-mono"
-        :placeholder="condition.placeholder"
-        :disabled="!canChange"
-      />
-    </PropertyRow>
   </div>
 </template>
 
 <script setup>
 import { Switch, TextInput } from 'frappe-ui'
 import { nextTick, onMounted, useTemplateRef } from 'vue'
+import ConditionControl from './ConditionControl.vue'
+import { getConditionKinds, getStatusField } from './conditionPresets'
+import { useStatusValues } from './conditionValues'
 import { typeName } from './fieldTypes'
 import LinkTargetInput from './LinkTargetInput.vue'
 import OptionRows from './OptionRows.vue'
@@ -90,6 +85,8 @@ const props = defineProps({
   field: { type: Object, required: true },
   /** The field's menu, as its right-click shows it. */
   menu: { type: Array, required: true },
+  /** The doctype's fields by fieldname: what a condition can name. */
+  fields: { type: Object, required: true },
   canChange: { type: Boolean, default: false },
   /** A field just made from a type: its Label takes the focus, text selected. */
   focusLabel: { type: Boolean, default: false },
@@ -99,11 +96,6 @@ const emit = defineEmits(['back', 'change'])
 const bind = (key) => ({
   modelValue: props.field[key],
   'onUpdate:modelValue': (value) => emit('change', key, value, props.field),
-})
-const bindSwitch = (key) => ({
-  modelValue: Boolean(props.field[key]),
-  'onUpdate:modelValue': (value) =>
-    emit('change', key, value ? 1 : 0, props.field),
 })
 
 const labelRow = useTemplateRef('labelRow')
@@ -115,18 +107,7 @@ onMounted(async () => {
   input?.select()
 })
 
-// Frappe's own condition text, such as eval:doc.status == "Won"
-const conditions = [
-  { key: 'depends_on', label: __('Visible if'), placeholder: __('Always') },
-  {
-    key: 'mandatory_depends_on',
-    label: __('Required if'),
-    placeholder: __('Never'),
-  },
-  {
-    key: 'read_only_depends_on',
-    label: __('Read-only if'),
-    placeholder: __('Never'),
-  },
-]
+// Visible, Required and Read-only: Frappe's own condition text and switches
+const conditionKinds = getConditionKinds()
+const statusValues = useStatusValues(() => getStatusField(props.fields))
 </script>

@@ -91,6 +91,10 @@
                   )
                 }}
               </span>
+              <ConditionMark
+                :field="fieldOf(element)"
+                :fields="editor.state.fields"
+              />
             </div>
             <span v-else hidden />
           </template>
@@ -131,6 +135,7 @@ import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import { inject } from 'vue'
 import Draggable from 'vuedraggable'
 import AddSectionButton from './AddSectionButton.vue'
+import ConditionMark from './ConditionMark.vue'
 import { getFieldText } from './fieldValue'
 import { CUSTOMIZE_RECORD } from './keys'
 import SectionHead from './SectionHead.vue'
