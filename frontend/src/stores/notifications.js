@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { createResource } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import { formatCompactNumber } from '@/utils/numberFormat.js'
+import { useTelemetry } from '@framework/ui/telemetry'
 
 export const visible = ref(false)
 
@@ -27,6 +28,7 @@ export const unreadNotificationsCount = computed(() => {
 })
 
 export const notificationsStore = defineStore('crm-notifications', () => {
+  const { capture } = useTelemetry()
   const mark_as_read = createResource({
     url: 'crm.api.notifications.mark_as_read',
     onSuccess: () => {
@@ -49,9 +51,16 @@ export const notificationsStore = defineStore('crm-notifications', () => {
     toggle()
   }
 
+  /** Mark every notification as read, as the panel's button does. */
+  function markAllAsRead() {
+    capture('notification_mark_all_as_read')
+    mark_as_read.reload()
+  }
+
   return {
     unreadNotificationsCount,
     mark_as_read,
+    markAllAsRead,
     mark_doc_as_read,
     toggle,
   }

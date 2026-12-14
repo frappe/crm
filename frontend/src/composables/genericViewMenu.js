@@ -14,7 +14,7 @@ import { viewsStore } from '@/stores/views'
 import { isEmoji } from '@/utils'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { call } from 'frappe-ui'
-import { computed, h, markRaw, reactive } from 'vue'
+import { computed, h, markRaw, reactive, toValue } from 'vue'
 import { useRouter } from 'vue-router'
 
 const VIEW_TYPES = {
@@ -30,6 +30,7 @@ const VIEW_TYPES = {
 /**
  * The view crumb's dropdown for a generic doctype: the view types, the saved
  * views, and each view's acts, which call the crm.api.lists view methods.
+ * `viewName`, the open view, may be a getter (the sidebar's menus follow the route).
  */
 export function useGenericViewMenu({
   doctype,
@@ -49,7 +50,7 @@ export function useGenericViewMenu({
   )
 
   const currentView = computed(() => {
-    const saved = viewName ? view.savedView.value : null
+    const saved = toValue(viewName) ? view.savedView.value : null
     const type = VIEW_TYPES[viewType]
     return {
       name: saved?.name || viewType,
@@ -79,7 +80,7 @@ export function useGenericViewMenu({
       name: type,
       label: __(VIEW_TYPES[type].label),
       icon: VIEW_TYPES[type].icon,
-      selected: !viewName && type === viewType,
+      selected: !toValue(viewName) && type === viewType,
       isDefault: isDefault(store.getView(null, type, doctype), type),
       onClick: () => open(type),
     }))
@@ -90,7 +91,7 @@ export function useGenericViewMenu({
       name: v.name,
       label: __(v.label),
       icon: getIcon(v),
-      selected: v.name == viewName,
+      selected: v.name == toValue(viewName),
       isDefault: isDefault(v),
       onClick: () => open(v.type || 'list', v.name),
     })
@@ -222,6 +223,14 @@ export function useGenericViewMenu({
     ]
   }
 
+  /** A saved view's acts, as its row in the dropdown offers them. */
+  function savedViewActions(name, close) {
+    return viewActions(
+      { name, isDefault: isDefault(store.getView(name)) },
+      close,
+    )
+  }
+
   async function run(method, args) {
     await call(`crm.api.lists.${method}`, args)
     await store.reload()
@@ -240,7 +249,7 @@ export function useGenericViewMenu({
           onClick: async ({ close }) => {
             close()
             await run('delete_view', { name: saved.name })
-            if (saved.name == viewName) open('list')
+            if (saved.name == toValue(viewName)) open('list')
           },
         },
       ],
@@ -271,6 +280,7 @@ export function useGenericViewMenu({
     viewsDropdownOptions,
     currentView,
     viewActions,
+    savedViewActions,
     modified: view.isModified,
   })
 
