@@ -1,7 +1,12 @@
 <!-- The right-click menus of a record's fields and sections, drawn inside the field kit (Details, the side panel). A field's label or row space opens Open {value} (a Link), Copy {label} (with a value) and Edit field…; its value keeps the browser's menu. A section's title or space opens `getSectionGroups`, a table's header row its gear's items, other space `emptyGroups`. Off a record page there is no Edit item. -->
 <template>
   <ActionContextMenu :groups="groups">
-    <div ref="root" class="min-w-0 grow" @contextmenu.capture="aimAt">
+    <div
+      ref="root"
+      class="min-w-0 grow"
+      @pointerdown.capture="aim.onPointerdown"
+      @contextmenu.capture="aim.onContextmenu"
+    >
       <slot />
     </div>
   </ActionContextMenu>
@@ -13,6 +18,7 @@ import {
   GRID_MENUS,
   editFieldItem,
   getFieldGroups,
+  useMenuAim,
   useRecordMenu,
 } from '@/components/ContextMenu/recordMenu'
 import { getMeta } from '@/stores/meta'
@@ -23,7 +29,7 @@ import {
 } from '@framework/ui/FormLayout'
 import { DocKey } from '@framework/ui/fields'
 import { toast } from 'frappe-ui'
-import { computed, inject, provide, ref, shallowRef } from 'vue'
+import { computed, inject, provide, ref } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -52,12 +58,7 @@ const gridMenus = new Map()
 provide(GRID_MENUS, gridMenus)
 
 const root = ref(null)
-// what the last right-click landed on
-const aimed = shallowRef(null)
-
-function aimAt(event) {
-  aimed.value = getAim(event.target)
-}
+const aim = useMenuAim(getAim)
 
 function getAim(target) {
   if (target.closest('.grid-scroller')) {
@@ -75,12 +76,12 @@ function getAim(target) {
 }
 
 const groups = computed(() => {
-  const aim = aimed.value
-  if (!aim || !menu.isOn()) return []
-  if (aim.table) return gridMenus.get(aim.table)?.() || []
-  if (aim.fieldname) return getFieldMenu(aim.fieldname)
-  if (aim.section) return props.getSectionGroups(aim.section)
-  return aim.isEmpty ? props.emptyGroups : []
+  const aimed = aim.aimed.value
+  if (!aimed || !menu.isOn()) return []
+  if (aimed.table) return gridMenus.get(aimed.table)?.() || []
+  if (aimed.fieldname) return getFieldMenu(aimed.fieldname)
+  if (aimed.section) return props.getSectionGroups(aimed.section)
+  return aimed.isEmpty ? props.emptyGroups : []
 })
 
 // fields whose shown value is no text to copy

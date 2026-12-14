@@ -2,7 +2,11 @@
 <template>
   <div class="flex shrink-0 items-center gap-1 border-b pr-5">
     <ActionContextMenu :groups="menuGroups">
-      <div class="relative min-w-0 flex-1" @contextmenu.capture="aimAt">
+      <div
+        class="relative min-w-0 flex-1"
+        @pointerdown.capture="aim.onPointerdown"
+        @contextmenu.capture="aim.onContextmenu"
+      >
         <TabList
           ref="list"
           class="min-h-[45px] scroll-px-10 gap-7.5 overflow-x-auto !border-b-0 px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:h-0 [&_[data-slot=tab-indicator]]:translate-y-0"
@@ -46,11 +50,12 @@
 
 <script setup>
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import { useMenuAim } from '@/components/ContextMenu/recordMenu'
 import ScrollFades from '@/components/GenericRecord/ScrollFades.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { useScrollEnds } from '@/composables/scrollEnds'
 import { TabList, TabTrigger } from 'frappe-ui'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
 const props = defineProps({
   /** The page's tabs: `{ value, label, iconLeft, count }`. */
@@ -61,14 +66,12 @@ const props = defineProps({
   getMenuGroups: { type: Function, default: () => [] },
 })
 
-// the tab under the last right-click, or none on the bar's empty space
-const aimed = ref(null)
-const menuGroups = computed(() => props.getMenuGroups(aimed.value))
-
-function aimAt(event) {
-  const value = event.target.closest?.('[data-tab]')?.dataset.tab
-  aimed.value = props.tabs.find((tab) => tab.value === value) || null
-}
+// the tab under the right-click, or none on the bar's empty space
+const aim = useMenuAim((target) => {
+  const value = target.closest?.('[data-tab]')?.dataset.tab
+  return props.tabs.find((tab) => tab.value === value) || null
+})
+const menuGroups = computed(() => props.getMenuGroups(aim.aimed.value))
 
 const list = useTemplateRef('list')
 const listElement = computed(() => list.value?.$el)

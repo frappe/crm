@@ -24,6 +24,7 @@ import {
   getTabGroups,
   inSentence,
   menuShortcut,
+  useMenuAim,
 } from '@/components/ContextMenu/recordMenu'
 import { getLinkedListItems } from '@/components/GenericRecord/linkedListActions'
 import { getInitialSelection } from '@/components/CustomizeDialog/initialSelection'
@@ -356,5 +357,30 @@ describe('the Customize dialog opened from a menu', () => {
     expect(getInitialSelection(state, { fieldname: 'gone' })).toBeNull()
     expect(getInitialSelection(state, { section: 'gone' })).toBeNull()
     expect(getInitialSelection(state, {})).toBeNull()
+  })
+})
+
+describe('useMenuAim', () => {
+  const event = (props) => ({ target: { id: 'row' }, button: 0, ...props })
+  const getAim = (target) => target.id
+
+  it('aims on the right button before the contextmenu event, so the menu draws its items first', () => {
+    const aim = useMenuAim(getAim)
+    aim.onPointerdown(event({ button: 2 }))
+    expect(aim.aimed.value).toBe('row')
+  })
+
+  it("aims on a Mac's Control-click, not on a left click", () => {
+    const aim = useMenuAim(getAim)
+    aim.onPointerdown(event())
+    expect(aim.aimed.value).toBe(null)
+    aim.onPointerdown(event({ ctrlKey: true }))
+    expect(aim.aimed.value).toBe('row')
+  })
+
+  it("aims on contextmenu for a keyboard's menu key", () => {
+    const aim = useMenuAim(getAim)
+    aim.onContextmenu(event())
+    expect(aim.aimed.value).toBe('row')
   })
 })

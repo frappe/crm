@@ -2,7 +2,7 @@
 // the thing under the pointer, as its ⋯, gear or hover buttons offer it), built
 // from the same items those buttons draw, so a menu and its button never drift.
 import { singleKeysOn } from '@/composables/singleKeys'
-import { inject } from 'vue'
+import { inject, shallowRef } from 'vue'
 import { getShortcutCombo, isSingleKeyCombo } from '@/utils/shortcuts'
 
 /**
@@ -12,6 +12,25 @@ import { getShortcutCombo, isSingleKeyCombo } from '@/utils/shortcuts'
  * and `isOn()` (off while the page is arranged).
  */
 export const RECORD_MENU = Symbol('recordMenu')
+
+/**
+ * What the right-click lands on, for a menu whose items follow it:
+ * `getAim(target)`'s result in `aimed`. The right button's pointerdown (or a
+ * Mac's Control-click) takes the aim, so the menu has drawn its items before
+ * its contextmenu event reads them; a keyboard's menu key, with no
+ * pointerdown, aims on contextmenu. Bind both as capture listeners.
+ */
+export function useMenuAim(getAim) {
+  const aimed = shallowRef(null)
+  const aimAt = (event) => (aimed.value = getAim(event.target))
+  return {
+    aimed,
+    onPointerdown: (event) => {
+      if (event.button === 2 || event.ctrlKey) aimAt(event)
+    },
+    onContextmenu: aimAt,
+  }
+}
 
 /** A shortcut (SHORTCUTS's or a combo) as a menu row's key hint; none while single keys are off. */
 export function menuShortcut(shortcut) {
