@@ -3,6 +3,7 @@ from urllib.parse import urlencode
 import frappe
 from bs4 import BeautifulSoup
 from frappe import _
+from frappe.core.api.file import get_max_file_size
 from frappe.rate_limiter import rate_limit
 from frappe.translate import get_all_translations
 from frappe.utils import cstr, split_emails, validate_email_address
@@ -199,4 +200,11 @@ def delete_attachment(doctype: str, docname: str, file_url: str):
 @frappe.whitelist()
 @moved_to(record_ui.get_file_uploader_defaults)
 def get_file_uploader_defaults(doctype: str):
-	return record_ui.get_file_uploader_defaults(doctype)
+	if doctype:
+		return record_ui.get_file_uploader_defaults(doctype)
+	return {
+		"allowed_file_types": frappe.get_system_settings("allowed_file_extensions"),
+		"max_file_size": get_max_file_size(),
+		"max_number_of_files": None,
+		"make_attachments_public": False,
+	}

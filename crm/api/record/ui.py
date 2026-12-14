@@ -6,7 +6,7 @@ from crm.api.record import connections, fields_layout
 from crm.api.record.fields_layout import LayoutType
 from crm.api.record.link_titles import get_record_link_titles
 from crm.api.record.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
-from crm.page_scripts import context, user_layout
+from crm.page_scripts import user_layout
 
 
 @frappe.whitelist(methods=["POST"])
@@ -173,6 +173,9 @@ def get_file_uploader_defaults(doctype: str) -> dict:
 
 
 def check_page_doctype(doctype: str):
+	# crm.api imports this module, and page_scripts.context imports crm.api
+	from crm.page_scripts import context
+
 	context.check_page_doctype(doctype)
 	if not frappe.has_permission(doctype, "read"):
 		frappe.throw(_("You cannot read {0}").format(_(doctype)), frappe.PermissionError)

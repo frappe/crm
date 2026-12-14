@@ -173,6 +173,11 @@ class TestRecordUiRules(AgentApiRules, IntegrationTestCase):
 		self.assertIsInstance(defaults["make_attachments_public"], bool)
 		self.assertEqual(crm.api.get_file_uploader_defaults("CRM Deal"), defaults)
 
+	def test_old_uploader_defaults_path_takes_an_empty_doctype(self):
+		defaults = crm.api.get_file_uploader_defaults("")
+		self.assertIsNone(defaults["max_number_of_files"])
+		self.assertFalse(defaults["make_attachments_public"])
+
 
 class TestRootDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
 	deprecated_module = crm.api

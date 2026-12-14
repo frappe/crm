@@ -33,6 +33,15 @@ class TestFieldsLayoutContract(IntegrationTestCase):
 			frappe.call(next(iter(OLD_PATHS)), doctype="CRM Lead"),
 			frappe.call(SIDE_PANEL, doctype="CRM Lead"),
 		)
+		old_layout = frappe.call(list(OLD_PATHS)[1], doctype="ToDo", type="Data Fields")
+		new_layout = frappe.call(FIELDS_LAYOUT, doctype="ToDo", type="Data Fields")
+		self.assertEqual(get_fieldnames(old_layout), get_fieldnames(new_layout))
+
+	def test_old_paths_take_every_http_method_as_released(self):
+		for old in OLD_PATHS:
+			methods = frappe.allowed_http_methods_for_whitelisted_func[frappe.get_attr(old)]
+			self.assertIn("POST", methods, old)
+			self.assertIn("GET", methods, old)
 
 	def test_page_script_section_source_takes_a_get(self):
 		# the page script engine reads a script's section names from the schema's source with a GET
@@ -79,3 +88,13 @@ class TestFieldsLayoutContract(IntegrationTestCase):
 				self.assertIsInstance(field, dict, label)
 				self.assertIsInstance(field["fieldname"], str, label)
 				self.assertIsInstance(field["fieldtype"], str, label)
+
+
+def get_fieldnames(tabs: list[dict]) -> list[str]:
+	return [
+		field["fieldname"]
+		for tab in tabs
+		for section in tab["sections"]
+		for column in section.get("columns") or []
+		for field in column["fields"]
+	]
