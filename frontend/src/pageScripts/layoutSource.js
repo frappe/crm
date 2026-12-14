@@ -3,23 +3,30 @@ import { parse } from 'acorn'
 /**
  * Reads and edits the page layout keys of a site's Form page script as
  * source: `order.<list>` and `<list>.<name>.hidden` for the tabs, side panel
- * sections and quick actions, and `panelSections.<name>.collapsed` and
- * `.sticky`. Every other byte of the script stays as it is. A key is "in
- * code" when the script
- * sets it with anything but a literal (a function, a variable, a spread), so
- * it cannot be changed here.
+ * sections and quick actions, `panelSections.<name>.collapsed` and
+ * `.sticky`, and the `label` and `icon` of tabs and quick actions. Every
+ * other byte of the script stays as it is. A key is "in code" when the
+ * script sets it with anything but a literal (a function, a variable, a
+ * spread), so it cannot be changed here. An item with more than these keys
+ * defines what it is (`definedItems`): its label and icon are its own, not
+ * a rename, so they are not read.
  */
 export const LAYOUT_LISTS = ['tabs', 'panelSections', 'quickActions']
-export const ITEM_KEYS = ['hidden', 'collapsed', 'sticky']
+export const LIST_KEYS = {
+  tabs: ['hidden', 'label', 'icon'],
+  panelSections: ['hidden', 'collapsed', 'sticky'],
+  quickActions: ['hidden', 'label', 'icon'],
+}
+const NAME_KEYS = ['label', 'icon']
 
 const LINE_WIDTH = 80
 
 /**
  * What the script says of each layout list: `{ isCode, tabs, panelSections,
  * quickActions }`, each list `{ order, isOrderCode, items, isItemsCode,
- * codeItems }`: `order` the literal order or null; `items` each named item's
- * literal `hidden`, `collapsed` and `sticky`, as `{ hidden: true, collapsed:
- * false }`; `codeItems` the names whose item or one of those keys is code.
+ * codeItems, definedItems }`: `order` the literal order or null; `items`
+ * each named item's literal LIST_KEYS, as `{ hidden: true, label: 'Calls' }`;
+ * `codeItems` the names whose item or one of those keys is code.
  * `isCode` is true when the default export is not an object literal, or the
  * script does not parse.
  */
@@ -34,8 +41,8 @@ export function readLayout(source) {
 /**
  * The script with each list's changes: `changes` is `{ <list>: { order, set
  * } }`, any part left out; `order` is written in full, `set` is `[{ name,
- * key, value }]`, `key` one of ITEM_KEYS and a null `value` removing the key.
- * No source makes a new script.
+ * key, value }]`, `key` one of the list's LIST_KEYS and a null `value`
+ * removing the key. No source makes a new script.
  */
 export function patchLayout(source, changes) {
   let text = source || 'export default {}\n'
@@ -45,7 +52,24 @@ export function patchLayout(source, changes) {
     for (const { name, key, value } of set) {
       const path = [list, name, key]
       text =
-        value == null ? removePath(text, path) : setPath(text, path, `${value}`)
+        value == null
+          ? removePath(text, path)
+          : setPath(text, path, renderValue(value))
+    }
+  }
+  return text
+}
+
+/** The script without the tabs' and quick actions' label and icon this page reads. */
+export function resetNames(source) {
+  if (!source) return source
+  let text = source
+  for (const list of ['tabs', 'quickActions']) {
+    for (const [name, values] of Object.entries(
+      readList(getRoot(text), list).items,
+    )) {
+      for (const key of NAME_KEYS)
+        if (key in values) text = removePath(text, [list, name, key])
     }
   }
   return text
@@ -74,6 +98,7 @@ function readList(root, list) {
     items: {},
     isItemsCode: false,
     codeItems: [],
+    definedItems: [],
   }
   if (!root) return read
   if (hasSpread(root)) return { ...read, isOrderCode: true, isItemsCode: true }
@@ -85,24 +110,34 @@ function readList(root, list) {
   const items = getValue(root, list)
   if (items && (!isObject(items) || hasSpread(items))) read.isItemsCode = true
   for (const property of isObject(items) ? getProperties(items) : []) {
-    readItem(read, getKeyName(property), property.value)
+    readItem(read, list, getKeyName(property), property.value)
   }
   return read
 }
 
-// an item's literal ITEM_KEYS; any of them in code marks the item
-function readItem(read, name, node) {
+// an item's literal LIST_KEYS; any of them in code marks the item
+function readItem(read, list, name, node) {
   if (!isObject(node) || hasSpread(node)) {
     read.codeItems.push(name)
     return
   }
-  for (const key of ITEM_KEYS) {
+  const keys = LIST_KEYS[list]
+  const isDefined = getProperties(node).some(
+    (property) => !keys.includes(getKeyName(property)),
+  )
+  if (isDefined) read.definedItems.push(name)
+  for (const key of keys) {
+    if (isDefined && NAME_KEYS.includes(key)) continue
     const value = getValue(node, key)
     if (!value) continue
-    if (value.type === 'Literal' && typeof value.value === 'boolean')
-      (read.items[name] ||= {})[key] = value.value
+    if (isLiteralOf(value, key)) (read.items[name] ||= {})[key] = value.value
     else if (!read.codeItems.includes(name)) read.codeItems.push(name)
   }
+}
+
+function isLiteralOf(node, key) {
+  const type = NAME_KEYS.includes(key) ? 'string' : 'boolean'
+  return node.type === 'Literal' && typeof node.value === type
 }
 
 function emptyLists(isCode) {
@@ -112,6 +147,7 @@ function emptyLists(isCode) {
     items: {},
     isItemsCode: isCode,
     codeItems: [],
+    definedItems: [],
   }
   return Object.fromEntries(LAYOUT_LISTS.map((name) => [name, { ...list }]))
 }
@@ -255,6 +291,10 @@ function renderList(names) {
 
 function indentLines(text, indent) {
   return text.replaceAll('\n', `\n${indent}`)
+}
+
+function renderValue(value) {
+  return typeof value === 'string' ? renderString(value) : `${value}`
 }
 
 function renderKey(name) {

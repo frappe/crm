@@ -50,7 +50,7 @@
 					"kind": "section",
 					"pages": {
 						"generic": {
-							"builtin": ["people", "sla", "connections"],
+							"builtin": ["people", "sla", "connections", "fields"],
 							"builtinWhen": { "sla": "has an SLA" },
 							"patchable": ["hidden", "collapsed", "sticky"],
 							"dynamic": {

@@ -242,7 +242,10 @@ export function addScriptQuickActions(
   const builtIn = actions.map((action) => patchQuickAction(action, patches))
   const added = all
     .filter((action) => !action.patch)
-    .map((action) => ({ ...action, isShown: isConditionMet(action) }))
+    .map((action) => ({
+      ...withSpriteIcon(action),
+      isShown: isConditionMet(action),
+    }))
   const comment = builtIn.findIndex((action) => action.key === 'comment')
   const at = comment === -1 ? builtIn.length : comment
   const merged = [...builtIn.slice(0, at), ...added, ...builtIn.slice(at)]
@@ -264,8 +267,18 @@ function patchQuickAction(action, patches) {
   const isShown =
     patch?.condition == null ? !action.defaultHidden : isConditionMet(patch)
   if (!patch) return { ...action, isShown }
-  const { label = action.label, icon = action.icon } = patch
-  return { ...action, label, icon, isShown }
+  const { label = action.label } = patch
+  if (typeof patch.icon !== 'string')
+    return { ...action, label, icon: patch.icon ?? action.icon, isShown }
+  const { icon, iconName } = withSpriteIcon(patch)
+  return { ...action, label, icon, iconName, isShown }
+}
+
+// an icon name known only at runtime, a script's or one picked on the
+// Arrange page, draws from the sprite: Tailwind has no class for it
+function withSpriteIcon(action) {
+  if (typeof action.icon !== 'string') return action
+  return { ...action, icon: spriteIcon(action.icon), iconName: action.icon }
 }
 
 /** Run the script quick action of `key`; false when no script action has it. */

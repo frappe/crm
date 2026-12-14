@@ -63,13 +63,39 @@ class TestMyPageLayout(IntegrationTestCase):
 			{"fields": {"status": {"hidden": True}}},
 			{"order": {"header": ["convert"]}},
 			{"order": {"tabs": "notes"}},
-			{"tabs": {"notes": {"label": "Mine"}}},
+			{"panelSections": {"people": {"label": "Mine"}}},
+			{"tabs": {"notes": {"label": True}}},
+			{"tabs": {"notes": {"label": "x" * 61}}},
+			{"quickActions": {"call": {"icon": "phone"}}},
+			{"quickActions": {"call": {"icon": "lucide-Phone"}}},
 			{"quickActions": {"email": {"collapsed": True}}},
 			{"panelSections": {"people": {"sticky": "yes"}}},
 			{"tabs": {"x" * 200: {"hidden": True}}},
 			{"order": {"tabs": [f"tab_{i}" for i in range(201)]}},
 		):
 			self.assertRaises(frappe.ValidationError, page_layout.save_my_page_layout, "CRM Deal", layout)
+
+	def test_keeps_a_users_names_and_icons_and_reset_clears_them(self):
+		layout = {
+			"tabs": {"notes": {"label": "  Meeting notes ", "icon": "lucide-notebook"}},
+			"quickActions": {"call": {"label": "Ring", "icon": "lucide-rocket", "hidden": False}},
+		}
+		kept = {
+			"tabs": {"notes": {"label": "Meeting notes", "icon": "lucide-notebook"}},
+			"quickActions": {"call": {"label": "Ring", "icon": "lucide-rocket", "hidden": False}},
+		}
+		with self.set_user(READER):
+			self.assertEqual(page_layout.save_my_page_layout("CRM Deal", layout), kept)
+			self.assertEqual(page_layout.get_my_page_layout("CRM Deal"), kept)
+			page_layout.reset_my_page_layout("CRM Deal")
+			self.assertEqual(page_layout.get_my_page_layout("CRM Deal"), {})
+
+	def test_an_empty_name_or_icon_falls_back_to_the_teams(self):
+		layout = {"tabs": {"notes": {"label": " ", "icon": ""}, "emails": {"label": None, "hidden": True}}}
+		with self.set_user(READER):
+			self.assertEqual(
+				page_layout.save_my_page_layout("CRM Deal", layout), {"tabs": {"emails": {"hidden": True}}}
+			)
 
 	def test_needs_read_on_the_doctype_and_a_record_page(self):
 		if not frappe.db.exists("User", NO_ACCESS):

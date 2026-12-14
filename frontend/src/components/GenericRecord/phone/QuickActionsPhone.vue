@@ -26,7 +26,18 @@
           :disabled="action.key === 'attach' && uploading"
           @click="run(action.key, openFileSelector)"
         >
-          <span :class="action.icon" class="size-5" aria-hidden="true" />
+          <span
+            v-if="typeof action.icon === 'string'"
+            :class="action.icon"
+            class="size-5"
+            aria-hidden="true"
+          />
+          <component
+            :is="action.icon"
+            v-else-if="action.icon"
+            class="size-5"
+            aria-hidden="true"
+          />
           <span class="text-xs-medium">
             {{
               action.key === 'attach' && uploading

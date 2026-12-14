@@ -4,6 +4,7 @@ import {
   patchLayout,
   readLayout,
   resetLayout,
+  resetNames,
 } from '@/pageScripts/layoutSource'
 
 // the `set` entries that hide or show items again
@@ -19,7 +20,7 @@ export default {
     call_back: { label: 'Call back', run: (page) => page.call('x') },
   },
   tabs: {
-    emails: { label: 'Mail' },
+    emails: { label: 'Mail', props: {} },
   },
   order: { header: ['call_back'] },
 }
@@ -57,7 +58,7 @@ export default {
     call_back: { label: 'Call back', run: (page) => page.call('x') },
   },
   tabs: {
-    emails: { label: 'Mail', hidden: true },
+    emails: { label: 'Mail', props: {}, hidden: true },
     notes: { hidden: true },
   },
   order: { header: ['call_back'], tabs: ['details', 'activity'] },
@@ -141,7 +142,7 @@ export default {
     call_back: { label: 'Call back', run: (page) => page.call('x') },
   },
   tabs: {
-    emails: { label: 'Mail' },
+    emails: { label: 'Mail', props: {} },
     comments: { hidden: false },
   },
   order: { header: ['call_back'], quickActions: ['call', 'comment', 'attach'] },
@@ -310,5 +311,37 @@ describe('resetLayout', () => {
       contacts: { sticky: true },
     })
     expect(resetLayout(source)).toBe('export default {}\n')
+  })
+
+  it('reads, writes and removes a tab or quick action name, not one a script defines', () => {
+    const source = patchLayout(SCRIPT, {
+      tabs: {
+        set: [
+          { name: 'activity', key: 'label', value: "Ravi's timeline" },
+          { name: 'activity', key: 'icon', value: 'lucide-history' },
+        ],
+      },
+      quickActions: { set: [{ name: 'email', key: 'label', value: 'Write' }] },
+    })
+    const layout = readLayout(source)
+    expect(layout.tabs.items).toEqual({
+      activity: { label: "Ravi's timeline", icon: 'lucide-history' },
+    })
+    expect(layout.tabs.definedItems).toEqual(['emails'])
+    expect(layout.quickActions.items).toEqual({ email: { label: 'Write' } })
+    expect(source).toContain(
+      `activity: { label: 'Ravi\\'s timeline', icon: 'lucide-history' }`,
+    )
+    expect(resetNames(source)).toBe(SCRIPT)
+    expect(resetLayout(source)).toBe(SCRIPT)
+  })
+
+  it('marks a name set in code', () => {
+    const layout = readLayout(`export default {
+  tabs: { activity: { label: getLabel() } },
+}
+`)
+    expect(layout.tabs.codeItems).toEqual(['activity'])
+    expect(layout.tabs.items).toEqual({})
   })
 })
