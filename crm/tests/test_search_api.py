@@ -108,9 +108,11 @@ class TestCommandPalette(TestCase):
 
 		self.assertEqual([result["name"] for result in results], ["LEAD-2", "LEAD-1"])
 
+	# the user's saved recent items depend on the site
+	@patch("crm.api.search.palette.RecentItems.get", return_value=[])
 	@patch("crm.api.search.palette._get_recent")
 	@patch("crm.api.search.palette.frappe.parse_json", side_effect=ValueError)
-	def test_invalid_recent_payload_is_ignored(self, _parse_json, get_recent):
+	def test_invalid_recent_payload_is_ignored(self, _parse_json, get_recent, _saved_items):
 		get_recent.return_value = []
 
 		result = search(recent_names="not-json")
