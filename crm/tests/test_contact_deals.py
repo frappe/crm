@@ -1,11 +1,11 @@
 import frappe
-from frappe.tests import IntegrationTestCase
 
 from crm.api.contact import get_linked_deals
 from crm.permissions.test_org_hierarchy import make_user
+from crm.tests import CRMTestCase
 
 
-class TestContactLinkedDeals(IntegrationTestCase):
+class TestContactLinkedDeals(CRMTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
