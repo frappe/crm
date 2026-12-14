@@ -79,12 +79,8 @@ def get_context_for_dev():
 def get_boot():
 	from frappe.core.doctype.user.user import needs_password_setup
 
-<<<<<<< HEAD
-=======
 	from crm.api.connector import has_pending_return
-	from crm.fcrm.sidebar import get_items_for_boot
 
->>>>>>> 04f7b4c (feat: tell the setup a connector return is pending)
 	return frappe._dict(
 		{
 			"frappe_version": frappe.__version__,
