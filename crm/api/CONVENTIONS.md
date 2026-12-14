@@ -25,3 +25,19 @@ These rules apply to the whitelisted methods in `crm/api` and to the controller 
 8. Keep whitelisted modules thin, and put the logic in plain modules. Name a module after what it holds. When an area grows past about 500 lines, make it a package, such as `crm/api/lists/`.
 
 9. Read the data that a user sees through `frappe.get_list` or a permission-checked `qb` query, never through `get_all`. Errors name the doctype and the hook. Do not hide errors behind silent fallbacks.
+
+## Checked automatically
+
+A pre-commit hook, `crm/api/checks/agent_api.py`, checks every whitelisted method under `crm/` (not tests, patches or `crm/demo`). CI runs it in the Linters workflow. It reads the source and needs no site: `python crm/api/checks/agent_api.py`. Each error gives the rule id, the dotted path, `file:line` and the fix.
+
+| Rule id | The method or module must |
+|---|---|
+| `http-methods` | Set `methods=` to `["GET"]` or `["POST"]`. `["GET", "POST"]` needs `@frappe.read_only()`: a read whose arguments do not fit a query string. |
+| `get-writes` | Not write in a GET method: no `insert`, `save`, `delete`, `delete_doc`, `set_value` or `db_set` call. A cache write is allowed. |
+| `typed-args` | Give every argument a type hint, and take no JSON text such as `str \| dict`. |
+| `return-type` | Have a return type hint. |
+| `docstring` | Have a docstring with a first line under 80 characters and one `<argument>: ` line per argument. |
+| `location` | Live in a `crm.api.<package>` package. Paths that outside callers use (webhooks, guest pages, email links) are listed in `OUTSIDE_CALLED` in the checker. Methods on a DocType class are not checked. |
+| `module-name` | Not have a module under `crm/api` with the name of a builtin, such as `list`. |
+
+A `moved_to` wrapper (rule 3) is checked only for an explicit `methods=`. The old violations on develop are in `crm/api/agent_api_baseline.txt`. Never add a line to it: fix the method. When you fix a method or move it into a package, delete its lines. The check fails on a line that no longer applies. Response contracts (rule 4) are not checked here: the `AgentApiRules` and `DeprecatedPathRules` tests and review cover them.

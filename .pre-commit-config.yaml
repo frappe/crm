@@ -57,6 +57,13 @@ repos:
                 - "globals@^17.3.0"
                 - "vue-eslint-parser@^10.4.0"
 
+          - id: agent-api
+            name: agent-first API rules
+            entry: python crm/api/checks/agent_api.py
+            language: python
+            files: ^crm/.*\.py$|^crm/api/agent_api_baseline\.txt$
+            pass_filenames: false
+
     - repo: https://github.com/astral-sh/ruff-pre-commit
       rev: v0.8.1
       hooks:
