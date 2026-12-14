@@ -45,7 +45,7 @@
           v-if="importDoctype"
           :label="__('Import')"
           iconLeft="lucide-upload"
-          :route="{ name: 'NewDataImport', params: { doctype: importDoctype } }"
+          @click="openDataImport(importDoctype)"
         />
         <Button
           v-if="docsLink"
@@ -61,6 +61,7 @@
 </template>
 <script setup>
 import Icon from '@/components/Icon.vue'
+import { openDataImport } from '@/composables/dataImportDialog'
 import { computed } from 'vue'
 
 const props = defineProps({

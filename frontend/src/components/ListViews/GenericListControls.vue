@@ -81,6 +81,7 @@ import KanbanSettings from '@/components/Kanban/KanbanSettings.vue'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
 import { SYNTHETIC_COLUMNS } from '@/utils/columnMenu'
 import { createDialog } from '@/utils/dialogs'
+import { openDataImport } from '@/composables/dataImportDialog'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'
 import { getSplitFields } from '@/utils/genericList'
 import { usersStore } from '@/stores/users'
@@ -104,7 +105,6 @@ import { Dropdown, call, createResource, toast } from 'frappe-ui'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { computed, h, nextTick, reactive, ref, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
 
 // One row under the header, as desk v2 draws it: the quick filter, then the
 // split field, Filter and More (with Sort and Columns). They edit the view's state.
@@ -126,7 +126,6 @@ const emit = defineEmits(['export', 'breakdown'])
 // the `.` key opens it too
 const moreOpen = ref(false)
 
-const router = useRouter()
 const { isManager } = usersStore()
 const { doctype, conditions, sort, settings } = props.view
 const isKanban = props.viewType === 'kanban'
@@ -331,8 +330,7 @@ const dataOptions = computed(() => {
     options.push({
       label: __('Import'),
       icon: 'lucide-upload',
-      onClick: () =>
-        router.push({ name: 'NewDataImport', params: { doctype } }),
+      onClick: () => openDataImport(doctype),
     })
   }
   return options

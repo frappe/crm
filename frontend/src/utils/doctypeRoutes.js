@@ -151,6 +151,17 @@ export function getRouteRecord(route) {
   return name ? { doctype, name } : null
 }
 
+/** The doctype a list route shows, built-in or generic; null for any other route. */
+export function getListDoctype(route) {
+  if (route.name === 'Generic List') {
+    return getDoctypeFromSlug(route.params.slug)
+  }
+  const doctype = Object.keys(BUILT_IN_PAGES).find(
+    (doctype) => BUILT_IN_PAGES[doctype].list === route.name,
+  )
+  return doctype || null
+}
+
 /**
  * The route to the record a Link or Dynamic Link field's value points to.
  * Null when the field is empty or its doctype does not open in CRM.

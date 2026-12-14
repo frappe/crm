@@ -16,6 +16,9 @@ vi.mock('frappe-ui', () => ({
   toast: { error: () => {}, success: () => {} },
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: () => {} }) }))
+// Import opens the import dialog over the list
+const openDataImport = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/dataImportDialog', () => ({ openDataImport }))
 vi.mock('@/stores/users', () => ({
   usersStore: () => ({ isManager: () => manager }),
 }))
