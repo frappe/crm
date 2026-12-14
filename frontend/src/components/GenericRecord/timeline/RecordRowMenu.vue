@@ -1,11 +1,9 @@
-<!-- A timeline row of a dialog record (a task, a note, a call): its right-click menu is Open, then the record dialog's ⋯ items (RecordActionsLoader), so the two never differ. The record loads once the pointer rests on the row, or on a right-click; a computer only. -->
+<!-- A timeline row of a dialog record (a task, a note, a call): its right-click menu is Open, then the record dialog's ⋯ items (RecordActionsLoader), so the two never differ. The record loads on the first right-click (or menu key), while the menu shows Open; a computer only. -->
 <template>
   <ActionContextMenu v-if="!isPhone" :groups="groups">
     <div
       class="flex w-full min-w-0"
-      @pointerenter="requestSoon"
-      @pointerleave="cancelRequest"
-      @pointerdown.capture="(event) => event.button === 2 && request()"
+      @pointerdown.capture="onPointerdown"
       @contextmenu.capture="request"
     >
       <slot />
@@ -15,6 +13,8 @@
       :doctype="doctype"
       :name="String(row.name)"
       :first="first"
+      :keepHeaderItem="keepHeaderItem"
+      quiet
       @update="(options) => (loaded = options)"
       @failed="isFailed = true"
     />
@@ -27,8 +27,9 @@ import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { fromMenuOptions, groupsOf } from '@/components/ContextMenu/recordMenu'
 import RecordActionsLoader from '@/components/Modals/RecordActionsLoader'
 import { isPhone } from '@/composables/phone'
+import { opensRecord } from '@/utils/recordDialogActions'
 import { openRecordDialog } from '@/utils/recordDialogOpen'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -37,14 +38,13 @@ const props = defineProps({
   row: { type: Object, required: true },
 })
 
-// a pointer passing over the feed loads nothing
-const REST_MS = 300
-
 const router = useRouter()
+// the record whose timeline this is: its own Open Deal is left out
+const pageRecord = inject('timelineRecord', null)
 const isRequested = ref(false)
 const loaded = ref(null)
-let requestTimer = null
-onBeforeUnmount(() => clearTimeout(requestTimer))
+// a record that does not load keeps Open; its dialog says why
+const isFailed = ref(false)
 
 const first = computed(() => [
   {
@@ -54,23 +54,22 @@ const first = computed(() => [
   },
 ])
 
-// a record that does not load (its toast says why) keeps Open
-const isFailed = ref(false)
 const groups = computed(() => {
   if (loaded.value) return fromMenuOptions(loaded.value)
   if (isFailed.value) return groupsOf(first.value)
   return groupsOf(first.value, [{ label: __('Loading…'), disabled: true }])
 })
 
+function keepHeaderItem(item, doc) {
+  return !opensRecord(item, doc, pageRecord?.value)
+}
+
+// the right button (or a Mac's Control-click) loads before the menu opens
+function onPointerdown(event) {
+  if (event.button === 2 || event.ctrlKey) request()
+}
+
 function request() {
   isRequested.value = true
-}
-
-function requestSoon() {
-  requestTimer = setTimeout(request, REST_MS)
-}
-
-function cancelRequest() {
-  clearTimeout(requestTimer)
 }
 </script>

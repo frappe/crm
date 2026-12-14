@@ -61,7 +61,8 @@ export function confirmRecordDelete({
  * `hasFullPage` adds Open full page. `close` closes the host; `onLeave` runs
  * before the host leaves on its own (Open full page, Delete). `closesByBack`:
  * the host closes by Back, so the delete confirm takes no history entry, which
- * would take that Back.
+ * would take that Back. `keepHeaderItem(item, doc)`: false leaves a header
+ * item out, as a timeline row's Open Deal on that deal's own page.
  */
 export function useRecordActions({
   doctype,
@@ -76,6 +77,7 @@ export function useRecordActions({
   hasFooter = () => !isPhone.value,
   close = () => {},
   onLeave = () => {},
+  keepHeaderItem = () => true,
 }) {
   const router = useRouter()
   const { isManager } = usersStore()
@@ -122,7 +124,7 @@ export function useRecordActions({
       headerItems: withoutPlacedItems(
         getHeaderItems(document),
         document.body?.header,
-      ),
+      ).filter((item) => keepHeaderItem(item, document.doc)),
       quickActions: saved ? document.quickActions || [] : [],
       hasFooter: toValue(hasFooter),
       close,
