@@ -101,8 +101,7 @@ class TestFormLayoutParts(IntegrationTestCase):
 		frappe.set_user(make_user("form-layout-row-user@example.com", "Sales User"))
 
 		self.assertTrue(get_form_layout("CRM Products", "Grid Row", parent_doctype="CRM Deal")["sections"])
-		# a child doctype has no page of its own: only its parent's tables read it
-		with self.assertRaises(frappe.DoesNotExistError):
+		with self.assertRaises(frappe.PermissionError):
 			get_form_layout("CRM Products", "Grid Row")
 
 	def test_a_new_row_field_is_a_custom_field_of_the_child_doctype(self):

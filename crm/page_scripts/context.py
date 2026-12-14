@@ -111,7 +111,9 @@ def check_page_doctype(doctype: str, parent_doctype: str | None = None):
 
 def check_table_doctype(doctype: str, parent_doctype: str):
 	"""Raise DoesNotExistError unless a Table field of `parent_doctype` holds `doctype` rows."""
-	tables = {field.options for field in frappe.get_meta(parent_doctype).get_table_fields()}
+	tables = {
+		field.options for field in frappe.get_meta(parent_doctype).get_table_fields(include_computed=True)
+	}
 	if doctype in tables:
 		return
 	message = _("'{0}' is not a table of {1}.").format(escape_html(doctype), escape_html(parent_doctype))

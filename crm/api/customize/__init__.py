@@ -33,8 +33,8 @@ def get_form_layout(
 	default: whether to return the layout Reset puts back (the one CRM ships, else the page's fallback) instead of the saved one.
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype; its read permission is checked.
 	"""
-	context.check_page_doctype(doctype, parent_doctype)
 	frappe.has_permission(doctype, "read", parent_doctype=parent_doctype, throw=True)
+	check_layout_doctype(doctype, part, parent_doctype)
 	return get_layout_response(doctype, part, bool(default))
 
 
@@ -48,8 +48,8 @@ def get_layout_parts(doctype: str) -> dict:
 	tables use the same child doctype, so share its "Grid Row" layout.
 	doctype: the DocType whose tables to return.
 	"""
-	context.check_page_doctype(doctype)
 	frappe.has_permission(doctype, "read", throw=True)
+	context.check_page_doctype(doctype)
 	return {"doctype": doctype, "tables": get_tables(doctype)}
 
 
@@ -75,7 +75,7 @@ def save_form_layout(
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype.
 	"""
 	check_can_save_layout()
-	context.check_page_doctype(doctype, parent_doctype)
+	check_layout_doctype(doctype, part, parent_doctype)
 	if fields or new_fields:
 		form_fields.check_can_change_fields()
 	fieldnames = {field["key"]: form_fields.create_field(doctype, field) for field in new_fields or []}
@@ -100,7 +100,7 @@ def reset_form_layout(doctype: str, part: Part, parent_doctype: str | None = Non
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype.
 	"""
 	check_can_save_layout()
-	context.check_page_doctype(doctype, parent_doctype)
+	check_layout_doctype(doctype, part, parent_doctype)
 	FormLayoutStore(doctype, part).reset()
 	return get_layout_response(doctype, part)
 
@@ -218,6 +218,13 @@ def delete_script(name: str) -> dict:
 		frappe.throw(_("'{0}' comes with CRM: switch it off instead.").format(escape_html(name)))
 	doc.delete()
 	return {"name": name, "deleted": True}
+
+
+def check_layout_doctype(doctype: str, part: str, parent_doctype: str | None):
+	"""A "Grid Row" part names the page doctype whose table holds `doctype`; no other part does."""
+	if (part == "Grid Row") != bool(parent_doctype):
+		frappe.throw(_('Give parent_doctype for a "Grid Row" part, and only for it.'), frappe.ValidationError)
+	context.check_page_doctype(doctype, parent_doctype)
 
 
 def check_can_save_layout():

@@ -1,8 +1,10 @@
 import frappe
+from frappe.permissions import get_doctypes_with_read
 from frappe.tests import IntegrationTestCase
 
 from crm.api import customize
 from crm.api.customize import ui as customize_ui
+from crm.tests.test_form_layout_api import make_user
 from crm.tests.test_record_api import AgentApiRules
 
 CUSTOMIZE_READS = frozenset({"get_form_layout", "get_layout_parts", "get_script_context", "get_scripts"})
@@ -42,9 +44,17 @@ class TestLayoutDoctypeGuard(IntegrationTestCase):
 		self.assertEqual(layout["part"], "Grid Row")
 
 	def test_a_child_doctype_alone_is_refused(self):
-		self.assertRaises(frappe.DoesNotExistError, customize.get_form_layout, "CRM Products", "Grid Row")
-		self.assertRaises(frappe.DoesNotExistError, customize.reset_form_layout, "CRM Products", "Grid Row")
+		self.assertRaises(frappe.ValidationError, customize.get_form_layout, "CRM Products", "Grid Row")
+		self.assertRaises(frappe.ValidationError, customize.reset_form_layout, "CRM Products", "Grid Row")
+		self.assertRaises(frappe.DoesNotExistError, customize.get_form_layout, "CRM Products", "Details")
 		self.assertRaises(frappe.DoesNotExistError, customize.get_layout_parts, "CRM Products")
+
+	def test_parent_doctype_only_for_a_grid_row(self):
+		with self.assertRaises(frappe.ValidationError):
+			customize.save_form_layout("CRM Deal", "Details", parent_doctype="CRM Deal")
+		with self.assertRaises(frappe.ValidationError):
+			customize.save_form_layout("CRM Deal", "Grid Row", sections=[])
+		self.assertFalse(frappe.db.exists("CRM Fields Layout", {"dt": "CRM Deal", "type": "Grid Row"}))
 
 	def test_a_child_doctype_under_a_parent_without_that_table_is_refused(self):
 		with self.assertRaises(frappe.DoesNotExistError) as error:
@@ -74,8 +84,12 @@ class TestLayoutDoctypeGuard(IntegrationTestCase):
 
 
 class TestSearchSidebarDoctypes(IntegrationTestCase):
-	def test_limit_is_in_the_query(self):
-		names = customize_ui.search_sidebar_doctypes("")
-		self.assertEqual(len(names), 20)
-		self.assertNotIn("CRM Products", names)
-		self.assertNotIn("FCRM Settings", names)
+	def test_returns_at_most_20_readable_doctypes_with_a_list(self):
+		self.assertEqual(len(customize_ui.search_sidebar_doctypes("")), 20)
+		with self.set_user(make_user("sidebar-search-user@example.com", "Sales User")):
+			readable = set(get_doctypes_with_read())
+			names = customize_ui.search_sidebar_doctypes("")
+			self.assertTrue(names)
+			self.assertLessEqual(set(names), readable)
+			self.assertNotIn("CRM Products", names)
+			self.assertNotIn("FCRM Settings", names)
