@@ -23,7 +23,8 @@ const STATUS_THEMES = {
 /**
  * How a phone row reads a view's columns: the title, two columns on one line,
  * then status and time on the right. The title is getTitleKey's field, so a
- * Name column never repeats it.
+ * Name column never repeats it. `spare` is the next column, for a row whose
+ * `rowTitle` reads as one of the line's (getPhoneLine).
  */
 export function getPhoneRowParts(columns = [], meta = null) {
   const titleKey = getTitleKey(meta)
@@ -33,12 +34,11 @@ export function getPhoneRowParts(columns = [], meta = null) {
     ) || (meta?.is_submittable ? { key: 'docstatus', type: 'Docstatus' } : null)
   const time = columns.find((c) => TIMESTAMP_KEYS.includes(c.key)) || null
   const shown = [titleKey, 'name', status?.key, time?.key, '_liked_by']
-  const line = columns
-    .filter(
-      (c) => !shown.includes(c.key) && !NOT_IN_LINE_TYPES.includes(c.type),
-    )
-    .slice(0, 2)
-  return { titleKey, status, time, line }
+  const [first, second, spare = null] = columns.filter(
+    (c) => !shown.includes(c.key) && !NOT_IN_LINE_TYPES.includes(c.type),
+  )
+  const line = [first, second].filter(Boolean)
+  return { titleKey, status, time, line, spare }
 }
 
 /**
@@ -62,21 +62,27 @@ export function getPhoneTitle(record, parts, scriptColumns = [], rowTitle) {
   return text ?? (record[parts.titleKey] || record.name)
 }
 
-/** The line under the title: the two columns' shown values, joined. */
+/**
+ * The line under the title: the columns' shown values, joined. A value that
+ * reads as the row's `title` gives its place to the `spare` column, so the
+ * line never repeats the title.
+ */
 export function getPhoneLine(
   record,
   columns,
   options = {},
   scriptColumns = [],
+  { title = null, spare = null } = {},
 ) {
-  return columns
-    .map(
-      (column) =>
-        getFormattedText(scriptColumns, column.key, record) ??
-        getLineLabel(column, record, options),
-    )
-    .filter((label) => label !== '' && label != null)
-    .join(' · ')
+  const getLabel = (column) =>
+    getFormattedText(scriptColumns, column.key, record) ??
+    getLineLabel(column, record, options)
+  let labels = columns.map(getLabel)
+  if (title != null && labels.includes(title)) {
+    labels = labels.filter((label) => label !== title)
+    if (spare) labels.push(getLabel(spare))
+  }
+  return labels.filter((label) => label !== '' && label != null).join(' · ')
 }
 
 /**

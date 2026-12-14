@@ -82,12 +82,17 @@ const lineColumns = computed(() =>
   props.parts.line.filter((c) => c.key !== props.groupByField),
 )
 const isSla = (column) => column.key === 'sla_status'
+// a grouped list's header already says the group's value
+const spare = computed(() =>
+  props.parts.spare?.key === props.groupByField ? null : props.parts.spare,
+)
 const line = computed(() =>
   getPhoneLine(
     props.row,
     lineColumns.value.filter((column) => !isSla(column)),
     props.cellOptions,
     props.scriptColumns,
+    { title: title.value, spare: spare.value },
   ),
 )
 const slaText = computed(() =>
