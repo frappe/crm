@@ -12,10 +12,10 @@
 </template>
 
 <script setup>
+import { getFieldsLayout } from '@/data/quickEntryLayout'
 import { getMeta } from '@/stores/meta'
 import { RecordLinkKey, getFieldComponent } from '@framework/ui/FormLayout'
 import { DocKey, TableSettingsKey } from '@framework/ui/fields'
-import { createResource } from 'frappe-ui'
 import { computed, h, inject, provide } from 'vue'
 import GridSettings from './GridSettings.vue'
 import { toTableNode } from './gridTable'
@@ -40,17 +40,8 @@ const childDoctype = props.field.options
 const { doctypesMeta, getGridViewSettings } = getMeta(childDoctype)
 const record = inject(DocKey, null)
 
-const rowTabs = createResource({
-  url: 'crm.api.record.ui.get_fields_layout',
-  method: 'GET',
-  cache: ['Grid Row', childDoctype, props.parentDoctype],
-  params: {
-    doctype: childDoctype,
-    type: 'Grid Row',
-    parent_doctype: props.parentDoctype,
-  },
-  auto: true,
-})
+// the Customize dialog's row part loads it again on save
+const rowTabs = getFieldsLayout(childDoctype, 'Grid Row', props.parentDoctype)
 
 const table = computed(() =>
   toTableNode(props.field, {
@@ -71,7 +62,6 @@ provide(TableSettingsKey, (settings) =>
   h(GridSettings, {
     field: settings.field,
     parentDoctype: props.parentDoctype,
-    onRowLayoutSaved: () => rowTabs.reload(),
   }),
 )
 // a Link in a cell or the row dialog does not leave the record and its unsaved rows

@@ -1,4 +1,4 @@
-<!-- The right panel of a selected section: Label, Columns (Details) or Starts collapsed (Side panel), and Remove. -->
+<!-- The right panel of a selected section: Label, Columns (a form part) or Starts collapsed (Side panel), and Remove. -->
 <template>
   <div class="flex flex-col">
     <PanelHeader
@@ -16,7 +16,7 @@
         @update:modelValue="(value) => emit('change', 'label', value, section)"
       />
     </PropertyRow>
-    <PropertyRow v-if="isDetails" :label="__('Columns')">
+    <PropertyRow v-if="isForm" :label="__('Columns')">
       <TabButtons
         :modelValue="section.columns.length"
         :options="counts"
@@ -52,7 +52,7 @@ import PropertyRow from './PropertyRow.vue'
 defineProps({
   section: { type: Object, required: true },
   menu: { type: Array, required: true },
-  isDetails: { type: Boolean, default: true },
+  isForm: { type: Boolean, default: true },
 })
 const emit = defineEmits(['back', 'change', 'columns', 'remove'])
 

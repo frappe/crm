@@ -95,7 +95,7 @@
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import FormSheet from '@/components/FormSheet.vue'
 import RecordBodySkeleton from '@/components/GenericRecord/RecordBodySkeleton.vue'
-import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
+import { openCustomizeDialog } from '@/components/CustomizeDialog/customizeDialog'
 import { isPhone } from '@/composables/phone'
 import { isMobileView } from '@/composables/settings'
 import { useDocument } from '@/data/document'
@@ -381,12 +381,13 @@ function getErrorMessage(failure) {
   )
 }
 
+// the Customize dialog on this form's part: Quick entry or Required fields
 function editLayout() {
-  quickEntryProps.value = {
+  openCustomizeDialog({
     doctype: props.form.doctype,
-    onlyRequired: layoutType === 'Required Fields',
-  }
-  showQuickEntryModal.value = true
+    doc: document.doc,
+    initialPart: layoutType,
+  })
   nextTick(() => close(null))
 }
 </script>
