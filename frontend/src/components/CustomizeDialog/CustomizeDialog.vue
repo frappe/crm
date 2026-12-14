@@ -221,6 +221,11 @@ const newFieldTypes = computed(() => {
 
 const root = ref(null)
 watch(editor, () => (isCreating.value = false))
+// a selection takes the panel from the New field form; Esc then returns to the list
+watch(
+  () => editor.value.selection.value,
+  (selection) => selection && (isCreating.value = false),
+)
 
 function openPart(value) {
   if (value === part.value) return
