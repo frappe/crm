@@ -702,7 +702,7 @@ class UndoTest(IntegrationTestCase):
 				"Always refresh" if mapping.target_fieldname == fieldname else "Fill if empty"
 			)
 
-		with mock.patch.object(integrations_ui, "get_config", return_value=cfg):
+		with mock.patch.object(config, "get_config", return_value=cfg):
 			fields = integrations_ui.get_enriched_fields("CRM Organization", org.name)
 
 		self.assertEqual([f["fieldname"] for f in fields if f["refreshes"]], [fieldname])

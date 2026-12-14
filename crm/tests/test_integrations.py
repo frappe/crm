@@ -1043,3 +1043,19 @@ class TestExotelOutgoingCall(IntegrationTestCase):
 		self.assertEqual(
 			call, {"Sid": "test-call", "CallSid": "test-call", "call_log_creation_failed": False}
 		)
+
+	def test_unreachable_exotel_number_list_throws(self):
+		self.add_telephony_agent()
+		with patch(
+			"crm.integrations.exotel.handler.get_all_exophones",
+			side_effect=requests.exceptions.ReadTimeout(),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, "Could not reach Exotel"):
+				self.call_as(EXOTEL_CALLER)
+		self.post.assert_not_called()
+
+	def test_old_path_still_refuses_a_website_user(self):
+		frappe.set_user(WEBSITE_USER)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.call("crm.integrations.exotel.handler.make_a_call", to_number="+91 70000 00001")
+		self.post.assert_not_called()

@@ -109,13 +109,22 @@ def get_exotel_caller(user: str) -> tuple[str, str]:
 		frappe.throw(
 			_("You do not have Exotel Number set in your Telephony Agent"), title=_("Exotel Number Missing")
 		)
-	if caller_id not in exotel.get_all_exophones():
+	if caller_id not in get_exophones():
 		frappe.throw(_("Exotel Number {0} is not valid").format(caller_id), title=_("Invalid Exotel Number"))
 	if not from_number:
 		frappe.throw(
 			_("You do not have mobile number set in your Telephony Agent"), title=_("Mobile Number Missing")
 		)
 	return from_number, caller_id
+
+
+def get_exophones() -> list[str]:
+	"""The account's Exotel numbers; throws when Exotel cannot be reached."""
+	try:
+		return exotel.get_all_exophones()
+	except (requests.exceptions.RequestException, ValueError):
+		frappe.log_error(title="Error while reading Exotel numbers")
+		frappe.throw(_("Could not reach Exotel. Try again."), title=_("Exotel Exception"))
 
 
 def post_exotel_call(from_number: str, to_number: str, caller_id: str) -> requests.Response:

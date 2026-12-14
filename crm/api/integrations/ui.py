@@ -5,12 +5,7 @@ from frappe import _
 from frappe.utils import cstr
 from werkzeug.wrappers import Response
 
-from crm.api.integrations.enrichment import get_completed_runs, get_run_changes
-from crm.domain_enrichment.config import get_config
-from crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run import restore_value
-from crm.domain_enrichment.mapper import POLICY_ALWAYS_REFRESH
 from crm.integrations.recording import stream_recording
-from crm.integrations.twilio.twilio_handler import Twilio
 
 
 @frappe.whitelist(methods=["GET"])
@@ -61,14 +56,17 @@ def get_recording_url(call_log_name: str) -> Response:
 	return stream_recording(call_log_name)
 
 
+# not read_only: it mints a live Twilio credential, so an agent must ask first
 @frappe.whitelist(methods=["GET"])
-@frappe.read_only()
 def generate_access_token() -> dict:
 	"""Return a Twilio access token for the browser's softphone.
 
 	Returns {token}; {} when Twilio is off; {ok: False, error, detail} when the user
 	has no Twilio number in their Telephony Agent.
 	"""
+	# imported here: the ERPNext and WhatsApp hooks load this module, and need no Twilio
+	from crm.integrations.twilio.twilio_handler import Twilio
+
 	twilio = Twilio.connect()
 	if not twilio:
 		return {}
@@ -151,6 +149,12 @@ def get_enriched_fields(reference_doctype: str, reference_name: str) -> list[dic
 	reference_doctype: CRM Lead, CRM Deal or CRM Organization.
 	reference_name: the record's name.
 	"""
+	# imported here: the ERPNext and WhatsApp hooks load this module, and need no crawler
+	from crm.api.integrations.enrichment import get_completed_runs, get_run_changes
+	from crm.domain_enrichment.config import get_config
+	from crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run import restore_value
+	from crm.domain_enrichment.mapper import POLICY_ALWAYS_REFRESH
+
 	doc = frappe.get_doc(reference_doctype, reference_name)
 	doc.check_permission("read")
 
