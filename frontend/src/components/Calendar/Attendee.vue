@@ -171,8 +171,8 @@ watchDebounced(
 )
 
 const filterOptions = createResource({
-  url: 'crm.api.contact.search_emails',
-  method: 'POST',
+  url: 'crm.api.contact.ui.search_emails',
+  method: 'GET',
   cache: [text.value, 'Contact'],
   params: { txt: text.value },
   transform: (data) => {

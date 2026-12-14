@@ -8,6 +8,7 @@ from frappe.tests import IntegrationTestCase
 
 import crm.api
 from crm.api import activities, doc, record
+from crm.api.deprecation import is_route
 from crm.api.record import connections
 from crm.api.record import ui as record_ui
 from crm.api.record.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
@@ -27,7 +28,8 @@ class AgentApiRules:
 	"""Every whitelisted method in `api_module` follows the agent-first API rules.
 
 	Reads are GET only, writes POST only; `reads_with_post` are reads whose
-	arguments do not fit a query string, so they take POST too.
+	arguments do not fit a query string, so they take POST too. `moved_to` wrappers of old
+	names in the same module are left to `DeprecatedPathRules`.
 	"""
 
 	api_module = None
@@ -36,10 +38,10 @@ class AgentApiRules:
 	reads_with_post = frozenset()
 
 	def test_module_has_exactly_its_methods(self):
-		self.assertEqual({fn.__name__ for fn in whitelisted_functions(self.api_module)}, set(self.methods))
+		self.assertEqual({fn.__name__ for fn in api_functions(self.api_module)}, set(self.methods))
 
 	def test_first_docstring_line_is_short_and_every_argument_has_a_line(self):
-		for fn in whitelisted_functions(self.api_module):
+		for fn in api_functions(self.api_module):
 			docstring = inspect.getdoc(fn)
 			self.assertTrue(docstring, fn.__name__)
 			self.assertLess(len(docstring.splitlines()[0]), 80, fn.__name__)
@@ -48,13 +50,13 @@ class AgentApiRules:
 				self.assertTrue(any(line.startswith(f"{name}: ") for line in lines), f"{fn.__name__}({name})")
 
 	def test_arguments_have_real_types_not_json_text(self):
-		for fn in whitelisted_functions(self.api_module):
+		for fn in api_functions(self.api_module):
 			for name, parameter in inspect.signature(fn).parameters.items():
 				self.assertIsNot(parameter.annotation, inspect.Parameter.empty, f"{fn.__name__}({name})")
 				self.assertFalse(is_json_text(parameter.annotation), f"{fn.__name__}({name})")
 
 	def test_reads_are_get_only_and_writes_are_post_only(self):
-		for fn in whitelisted_functions(self.api_module):
+		for fn in api_functions(self.api_module):
 			methods = frappe.allowed_http_methods_for_whitelisted_func[fn]
 			if fn.__name__ in self.reads_with_post:
 				expected = ("GET", "POST", "QUERY")
@@ -69,7 +71,8 @@ class DeprecatedPathRules:
 	"""Every moved method in `deprecated_module` is a `moved_to` wrapper that keeps its old path working.
 
 	It names a whitelisted replacement, accepts every HTTP method the replacement accepts,
-	and has the same `read_only`. `AgentApiRules` stays on the new module.
+	and has the same `read_only`. A method moved to a REST route only has to be in `moved`.
+	`AgentApiRules` stays on the new module.
 	"""
 
 	deprecated_module = None
@@ -99,7 +102,8 @@ class DeprecatedPathRules:
 	def get_moved_pairs(self):
 		for name in sorted(self.moved):
 			fn = getattr(self.deprecated_module, name)
-			yield fn, frappe.get_attr(fn.replaced_by)
+			if not is_route(fn.replaced_by):
+				yield fn, frappe.get_attr(fn.replaced_by)
 
 
 class TestRecordApiRules(AgentApiRules, IntegrationTestCase):
@@ -187,6 +191,7 @@ class TestRootDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
 	moved = frozenset(
 		{
 			"delete_attachment",
+			"invite_by_email",
 			"get_file_uploader_defaults",
 			"get_user_signature",
 			"get_unsubscribed_emails",
@@ -554,6 +559,10 @@ class TestUnlinkRecords(IntegrationTestCase):
 		)
 
 		self.assertEqual(unlinked, [{"doctype": "CRM Task", "docname": task.name}])
+
+
+def api_functions(module):
+	return [fn for fn in whitelisted_functions(module) if not hasattr(fn, "replaced_by")]
 
 
 def whitelisted_functions(module):

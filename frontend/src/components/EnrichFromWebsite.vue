@@ -86,7 +86,7 @@ const confirmation = ref(null)
 const isConfirmOpen = ref(false)
 
 const { $socket } = globalStore()
-const { organizations } = organizationsStore()
+const organizations = organizationsStore()
 const { capture } = useTelemetry()
 const { doctypeMeta } = getMeta(props.doctype)
 // Shared per-record document resource. `enriching` on it lets the Data tab
@@ -218,9 +218,7 @@ function finish(payload) {
 // Refresh everything a finished run or an undo changes.
 function afterChange() {
   reloadEnrichedFields(props.doctype, props.docname)
-  // Re-validate the cached organizations store so list views (whose logos/names
-  // are read from it) reflect this update even if no list page was open to catch
-  // it — otherwise navigating back to a list serves stale cached data.
+  // the Contacts list reads organization logos from this store
   organizations.reload()
   emit('done') // parent reloads the document + side panel — no manual refresh
 }

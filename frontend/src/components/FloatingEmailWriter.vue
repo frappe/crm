@@ -47,7 +47,7 @@ import {
   EmailComposerHost,
   emailWriterState,
 } from '@framework/ui/components/Composer'
-import { call, frappeRequest } from 'frappe-ui'
+import { frappeRequest } from 'frappe-ui'
 import { watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -95,7 +95,11 @@ function getWriter() {
 }
 
 async function searchRecipients(txt) {
-  const contacts = await call('crm.api.contact.search_emails', { txt })
+  const contacts = await frappeRequest({
+    url: '/api/method/crm.api.contact.ui.search_emails',
+    method: 'GET',
+    params: { txt },
+  })
   return (contacts || []).map(([fullName, email, name]) => ({
     email,
     label: fullName || name || email,

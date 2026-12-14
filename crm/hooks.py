@@ -270,7 +270,7 @@ doc_events = {
 		"on_trash": ["crm.api.booking.sync_booking_from_event"],
 	},
 	"Contact": {
-		"validate": ["crm.api.contact.validate"],
+		"validate": ["crm.api.contact.deal_sync.validate"],
 		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"Notification Log": {
