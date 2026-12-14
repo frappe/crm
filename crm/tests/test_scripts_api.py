@@ -466,7 +466,7 @@ class TestContextServerScripts(IntegrationTestCase):
 			event_frequency="Daily",
 			script="pass",
 		).insert()
-		names = scripts.get_script_context("CRM Deal", "Form")["apiServerScripts"]["names"]
+		names = customize.get_script_context("CRM Deal", "Form")["apiServerScripts"]["names"]
 		self.assertIn("page_score", names)
 		self.assertNotIn(None, names)
 
