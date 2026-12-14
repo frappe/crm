@@ -33,7 +33,11 @@ const search = createResource({
   method: 'POST',
   params: { txt: '', doctype: props.doctype },
   transform: (data) =>
-    data.map((o) => ({ label: o.label || o.value, value: o.value })),
+    data.map((o) => ({
+      label: o.label || o.value,
+      value: o.value,
+      description: o.description,
+    })),
 })
 
 watch(
