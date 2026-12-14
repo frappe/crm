@@ -200,6 +200,7 @@
               :name="name"
               :timelineRows="document.timelineRows"
               :activities="getTabActivities(tab)"
+              :pinnedLast="tab.pinnedLast"
               :allActivities="sortedActivities"
               :loading="timeline.loading"
               :paginate="tab.value === 'activity' ? paginate : null"
