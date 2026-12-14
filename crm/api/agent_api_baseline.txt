@@ -153,12 +153,6 @@ crm.integrations.twilio.api.update_recording_info: typed-args
 crm.integrations.twilio.api.voice: docstring
 crm.integrations.twilio.api.voice: return-type
 crm.integrations.twilio.api.voice: typed-args
-crm.lead_syncing.doctype.lead_sync_source.facebook.fetch_and_store_pages_from_facebook: docstring
-crm.lead_syncing.doctype.lead_sync_source.facebook.fetch_and_store_pages_from_facebook: http-methods
-crm.lead_syncing.doctype.lead_sync_source.facebook.fetch_and_store_pages_from_facebook: location
-crm.lead_syncing.doctype.lead_sync_source.facebook.get_pages_with_forms: docstring
-crm.lead_syncing.doctype.lead_sync_source.facebook.get_pages_with_forms: http-methods
-crm.lead_syncing.doctype.lead_sync_source.facebook.get_pages_with_forms: location
 crm.www.crm.get_context_for_dev: docstring
 crm.www.crm.get_context_for_dev: location
 crm.www.crm.get_context_for_dev: return-type
