@@ -106,6 +106,10 @@ class TestAgentApiRules(TestCase):
 		source = "class CRMDeal(Document):\n\t@frappe.whitelist()\n\tdef assign(self, users):\n\t\tpass\n"
 		self.assertEqual(get_rules(source, "crm/fcrm/doctype/crm_deal/crm_deal.py"), [])
 
+	def test_location_hint_by_method_then_by_module(self):
+		self.assertEqual(agent_api.get_move_hint("crm.api.user.change_password"), "move it to crm/api/me/")
+		self.assertEqual(agent_api.get_move_hint("crm.api.user.update_user_role"), "move it to crm/api/team/")
+
 	def test_moved_to_wrappers_are_checked_for_http_methods_only(self):
 		wrapper = "@frappe.whitelist(methods=['GET', 'POST'])\n@moved_to(get_deal)\ndef old(name):\n\treturn get_deal(name)\n"
 		self.assertEqual(get_rules(wrapper, "crm/api/doc.py"), [])
@@ -120,7 +124,7 @@ class TestAgentApiRules(TestCase):
 	def test_error_names_the_rule_path_line_and_fix(self):
 		(violation,) = agent_api.get_file_violations(textwrap.dedent(GOOD), "crm/api/deal.py")
 		self.assertTrue(str(violation).startswith("crm/api/deal.py:3: [location] crm.api.deal.get_deal: "))
-		self.assertIn("move it to the package of its feature", str(violation))
+		self.assertIn("move it to crm/api/deal/", str(violation))
 		self.assertIn("See crm/api/CONVENTIONS.md.", str(violation))
 
 

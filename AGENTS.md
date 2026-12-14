@@ -8,7 +8,7 @@ Frappe CRM is a Frappe app: a Python backend in `crm/` and a Vue 3 + frappe-ui f
 |---|---|
 | Whitelisted methods (the API for the UI, agents and other apps) | `crm/api/<package>/`. Rules: [crm/api/CONVENTIONS.md](crm/api/CONVENTIONS.md) |
 | DocTypes and their controllers | `crm/fcrm/doctype/<doctype>/` |
-| Telephony, WhatsApp, ERPNext, lead syncing, enrichment | `crm/integrations/`, `crm/lead_syncing/`, `crm/domain_enrichment/` |
+| Telephony, ERPNext, lead syncing, enrichment | `crm/integrations/`, `crm/lead_syncing/`, `crm/domain_enrichment/` |
 | Data fixes for existing sites | `crm/patches/` and `crm/patches.txt` |
 | Server tests | `crm/tests/` and `test_<doctype>.py` next to each DocType |
 | Vue app: pages, components, stores, utils | `frontend/src/` |
@@ -17,11 +17,11 @@ Frappe CRM is a Frappe app: a Python backend in `crm/` and a Vue 3 + frappe-ui f
 | Browser tests | `e2e/` (Playwright) |
 | Skills for agents that use CRM | `skills/` |
 
-The frontend imports `@framework/ui` from the `frappe` app (`../../frappe/ui`). Look there and in frappe-ui for a component before you write one.
+The frontend imports `@framework/ui` from the `frappe` app (`apps/frappe/ui` on the bench). Look there and in frappe-ui for a component before you write one.
 
 ## The API: where new methods go
 
-- Every new whitelisted method goes in a package under `crm/api/<package>/`, wherever its feature lives. Never add one to a DocType file, `crm/integrations`, `crm/utils` or a flat module in `crm/api`. The packages are `activity`, `contact`, `customize`, `dashboard`, `deal`, `home`, `integrations`, `lead`, `lists`, `me`, `record`, `search`, `settings` and `team`. A rendering-only method goes in the package's `ui.py`.
+- Every new whitelisted method goes in a package under `crm/api/<package>/`, wherever its feature lives. Never add one to a DocType file, `crm/integrations`, `crm/utils` or a flat module in `crm/api`. The packages are `activity`, `contact`, `customize`, `dashboard`, `deal`, `home`, `integrations`, `lead`, `lists`, `me`, `record`, `search`, `settings` and `team`. When a package does not exist yet, create it with the first method that goes in. A rendering-only method goes in the package's `ui.py`.
 - Follow [crm/api/CONVENTIONS.md](crm/api/CONVENTIONS.md): GET for reads and POST for writes, typed arguments, a return type, a docstring with one line per argument, real field names as response keys, bounded output.
 - Before you add a method, look for a generic one that does the job: `crm.api.record` or `frappe.client`.
 - A method that users already have keeps its path. To move or rename it, keep a `moved_to` wrapper at the old path (CONVENTIONS rule 3).

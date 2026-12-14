@@ -64,8 +64,11 @@ PACKAGES = (
 	"team",
 )
 
-# The package a module's methods move to, by a module, folder or DocType name in its path.
+# The package a method moves to: by its dotted path, else by a module, folder or DocType name in it.
 PACKAGE_HINTS = {
+	"crm.api.home.set_landing_page": "me",
+	"crm.api.home.set_morning_digest": "me",
+	"crm.api.user.change_password": "me",
 	"activities": "activity",
 	"comment": "activity",
 	"crm_call_log": "activity",
@@ -258,7 +261,8 @@ class WhitelistedMethod:
 
 def get_move_hint(path: str) -> str:
 	parts = path.split(".")[1:-1]
-	package = next((PACKAGE_HINTS[p] for p in reversed(parts) if p in PACKAGE_HINTS), None)
+	hints = {**{p: p for p in PACKAGES}, **PACKAGE_HINTS}
+	package = hints.get(path) or next((hints[p] for p in reversed(parts) if p in hints), None)
 	if package:
 		return f"move it to crm/api/{package}/"
 	return f"move it to the package of its feature: {', '.join(PACKAGES)}"
