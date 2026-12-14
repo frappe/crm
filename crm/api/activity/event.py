@@ -21,9 +21,7 @@ from datetime import datetime, timedelta
 import frappe
 from frappe import _
 from frappe.query_builder.functions import Max
-from frappe.utils import add_to_date, cint, now_datetime
-
-from crm.fcrm.doctype.crm_dashboard.home_scope import Team
+from frappe.utils import add_to_date, now_datetime
 
 
 def trigger_offset_event_notifications():
@@ -471,48 +469,12 @@ def _send_system_notification(notification, interval):
 
 # Seeing events. Frappe shows a private Event only to its owner and participants, so a
 # meeting a host has on a lead (a booking, say) would be invisible on that lead to the
-# rest of the team. These endpoints stand in for frappe.client.get_list on the CRM's
-# event lists: anything the user may see as usual, plus events linked to a lead or deal
-# the user can read. Writes still go through Frappe's own Event permissions.
+# rest of the team. crm.api.activity.get_events and get_event stand in for
+# frappe.client.get_list on the CRM's event lists: anything the user may see as usual,
+# plus events linked to a lead or deal the user can read. Writes still go through Frappe's own Event permissions.
 
 EVENT_DOCTYPES = ("Event", "Event Participants", "Event Notifications")
 MAX_EVENT_ROWS = 2000
-
-
-@frappe.whitelist()
-def get_event_list(
-	doctype: str,
-	fields: list | str | None = None,
-	filters: dict | list | str | None = None,
-	or_filters: dict | list | str | None = None,
-	order_by: str | None = None,
-	limit: int | None = None,
-	limit_start: int = 0,
-	parent: str | None = None,
-	**kwargs,
-) -> list[dict]:
-	if doctype not in EVENT_DOCTYPES:
-		frappe.throw(_("Not an event list"), frappe.PermissionError)
-	frappe.has_permission("Event", "read", throw=True)
-	limit = min(cint(limit) or MAX_EVENT_ROWS, MAX_EVENT_ROWS)
-	fields = plain_fields(doctype, frappe.parse_json(fields) or ["*"])
-	table = frappe.qb.DocType(doctype)
-	event_of = table.name if doctype == "Event" else table.parent
-
-	# Visibility is part of the query, so the caller's filters, order and limit only
-	# ever see rows the user may read: no answer depends on a hidden row.
-	query = frappe.get_all(
-		doctype,
-		fields=fields,
-		filters=plain_filters(frappe.parse_json(filters)),
-		or_filters=plain_filters(frappe.parse_json(or_filters)),
-		order_by=plain_order_by(order_by) or "creation desc",
-		limit_start=cint(limit_start),
-		limit_page_length=limit,
-		run=False,
-	)
-	rows = query.where(event_of.isin(visible_events())).run(as_dict=True)
-	return add_booking_guests(rows) if doctype == "Event" else rows
 
 
 def visible_events():
@@ -569,34 +531,6 @@ def plain_order_by(order_by: str | None) -> str | None:
 def plain_filter_field(field):
 	if not re.fullmatch(r"\w+", str(field)):
 		frappe.throw(_("Filter not allowed: {0}").format(field), frappe.PermissionError)
-
-
-@frappe.whitelist()
-def get_calendar_people() -> list[str]:
-	"""Whose calendars the user can open: their sales team, or all of sales if not limited."""
-	user = frappe.session.user
-	return sorted(set(Team(user).members) | {user})
-
-
-@frappe.whitelist(methods=["POST"])
-def delete_event(name: str):
-	"""Frappe lets only System Managers delete an Event; in the CRM its owner may too."""
-	event = frappe.get_doc("Event", name)
-	if frappe.has_permission("Event", "delete", doc=event):
-		event.delete()
-		return
-	if event.owner != frappe.session.user:
-		frappe.throw(_("Only the event's owner can delete it"), frappe.PermissionError)
-	event.delete(ignore_permissions=True)  # its owner, checked above  # nosemgrep: frappe-ignore-permissions
-
-
-@frappe.whitelist()
-def get_event(name: str) -> dict:
-	"""An event to look at, under the same rule as get_event_list."""
-	Event = frappe.qb.DocType("Event")
-	if not visible_events().where(Event.name == name).run():
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	return add_booking_guests([frappe.get_doc("Event", name).as_dict()])[0]
 
 
 def add_booking_guests(rows: list[dict]) -> list[dict]:

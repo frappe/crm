@@ -1,7 +1,7 @@
 import frappe
 from frappe.utils import get_datetime, now_datetime
 
-from crm.api.reply_alerts import Reply, alert_assignees
+from crm.api.activity.reply_alerts import Reply, alert_assignees
 from crm.integrations.sla import set_communication_status
 
 DIRECTION_FIELDS = {"Inbound": "last_inbound_at", "Outbound": "last_outbound_at"}

@@ -1,15 +1,30 @@
 import { usersStore } from '@/stores/users'
-import { dayjs, dayjsLocal, createListResource, getConfig } from 'frappe-ui'
+import {
+  dayjs,
+  dayjsLocal,
+  createListResource,
+  frappeRequest,
+  getConfig,
+} from 'frappe-ui'
 import { sameArrayContents } from '@/utils'
 import { computed, ref } from 'vue'
 import { allTimeSlots } from '@/components/Calendar/utils'
 import { createDialog } from '@/utils/dialogs'
 
 // Lists events the usual way, plus ones linked to a lead or deal you can read,
-// so a teammate's meeting on a lead shows on that lead (see crm/api/event.py)
-export const EVENT_LIST_URL = 'crm.api.event.get_event_list'
-// the server's cap (MAX_EVENT_ROWS in crm/api/event.py)
+// so a teammate's meeting on a lead shows on that lead (see crm/api/activity/event.py)
+export const EVENT_LIST_URL = 'crm.api.activity.get_events'
+// the server's cap (MAX_EVENT_ROWS in crm/api/activity/event.py)
 const MAX_EVENT_ROWS = 2000
+
+// one event with its participants and reminders, under the same rule as the list
+export function getCrmEvent(name) {
+  return frappeRequest({
+    url: '/api/method/crm.api.activity.get_event',
+    method: 'GET',
+    params: { name },
+  })
+}
 
 // Event times are saved in the system timezone and shown in the user's, as tasks
 // are. An all-day event holds only its day, so it isn't shifted.

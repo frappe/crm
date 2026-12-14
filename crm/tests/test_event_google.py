@@ -49,7 +49,7 @@ class TestEventGoogleSync(IntegrationTestCase):
 
 	def test_no_connected_calendar_saves_without_sync(self):
 		with (
-			patch("crm.api.event.connected_google_calendar", return_value=None),
+			patch("crm.api.activity.event.connected_google_calendar", return_value=None),
 			patch(PUSH, self.record_push),
 		):
 			event = new_event(sync_with_google_calendar=1)
@@ -60,7 +60,7 @@ class TestEventGoogleSync(IntegrationTestCase):
 
 	def test_connected_calendar_pushes_and_keeps_sync(self):
 		with (
-			patch("crm.api.event.connected_google_calendar", return_value="_Test Calendar"),
+			patch("crm.api.activity.event.connected_google_calendar", return_value="_Test Calendar"),
 			patch(PUSH, self.record_push),
 		):
 			event = new_event(sync_with_google_calendar=1)
@@ -74,7 +74,7 @@ class TestEventGoogleSync(IntegrationTestCase):
 				frappe.throw("Google said no")
 
 		with (
-			patch("crm.api.event.connected_google_calendar", return_value="_Test Calendar"),
+			patch("crm.api.activity.event.connected_google_calendar", return_value="_Test Calendar"),
 			patch(PUSH, fail),
 		):
 			event = new_event(sync_with_google_calendar=1)
@@ -83,7 +83,10 @@ class TestEventGoogleSync(IntegrationTestCase):
 		self.assertFalse(frappe.db.get_value("Event", event.name, "google_calendar"))
 
 	def test_events_not_asking_for_sync_are_left_alone(self):
-		with patch("crm.api.event.connected_google_calendar") as connected, patch(PUSH, self.record_push):
+		with (
+			patch("crm.api.activity.event.connected_google_calendar") as connected,
+			patch(PUSH, self.record_push),
+		):
 			new_event()
 		connected.assert_not_called()
 		self.assertEqual(self.pushed, [])
@@ -91,7 +94,7 @@ class TestEventGoogleSync(IntegrationTestCase):
 	def test_event_with_a_calendar_already_picked_is_not_held(self):
 		event = frappe.new_doc("Event")
 		event.update({"sync_with_google_calendar": 1, "google_calendar": "_Test Calendar"})
-		from crm.api.event import hold_google_sync
+		from crm.api.activity.event import hold_google_sync
 
 		hold_google_sync(event)
 		self.assertEqual(event.sync_with_google_calendar, 1)
@@ -99,7 +102,7 @@ class TestEventGoogleSync(IntegrationTestCase):
 
 	def test_editing_an_event_that_asks_for_sync_still_saves(self):
 		with (
-			patch("crm.api.event.connected_google_calendar", return_value="_Test Calendar"),
+			patch("crm.api.activity.event.connected_google_calendar", return_value="_Test Calendar"),
 			patch(PUSH, self.record_push),
 		):
 			event = new_event()
@@ -112,7 +115,7 @@ class TestEventGoogleSync(IntegrationTestCase):
 		frappe.db.set_value("Google Calendar", "_Test Calendar", "google_calendar_id", "")
 		try:
 			with (
-				patch("crm.api.event.connected_google_calendar", return_value="_Test Calendar"),
+				patch("crm.api.activity.event.connected_google_calendar", return_value="_Test Calendar"),
 				patch(PUSH, self.record_push),
 			):
 				event = new_event(sync_with_google_calendar=1)

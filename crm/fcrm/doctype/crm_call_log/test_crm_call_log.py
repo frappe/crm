@@ -6,14 +6,11 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from crm.api.activity import get_call_log
 from crm.fcrm.doctype.crm_call_log import crm_call_log
-from crm.fcrm.doctype.crm_call_log.crm_call_log import (
-	create_lead_from_call_log,
-	get_call_log,
-	parse_call_log,
-)
+from crm.fcrm.doctype.crm_call_log.crm_call_log import create_lead_from_call_log, parse_call_log
 from crm.integrations.api import _get_recording_credentials
-from crm.tests.test_record_api import AgentApiRules
+from crm.tests.test_record_api import DeprecatedPathRules
 
 
 class TestCRMCallLog(IntegrationTestCase):
@@ -673,10 +670,13 @@ class TestCallLogApi(IntegrationTestCase):
 		self.assertIn("get_recording_url?call_log_name=", get_call_log(remote.name)["recording_url_path"])
 
 
-class TestCallLogApiRules(AgentApiRules, IntegrationTestCase):
-	api_module = crm_call_log
-	methods = frozenset({"get_call_log", "create_lead_from_call_log"})
-	reads = frozenset({"get_call_log"})
+class TestCallLogDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
+	deprecated_module = crm_call_log
+	moved = frozenset({"get_call_log"})
+
+	def test_old_path_returns_the_call_log(self):
+		call = create_test_call_log()
+		self.assertEqual(crm_call_log.get_call_log(call.name), get_call_log(call.name))
 
 
 def _proxy_recording_auth(call_log_name):

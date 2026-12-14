@@ -5,7 +5,7 @@ import frappe
 from frappe.permissions import add_permission, update_permission_property
 from frappe.tests import IntegrationTestCase
 
-from crm.api.activities import get_activities
+from crm.api.activity.activities import get_activities
 
 RESTRICTED_FIELD = "permlevel_secret"
 RESTRICTED_VALUE = "salary is 100000"
