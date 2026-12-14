@@ -63,7 +63,7 @@ test.describe.serial('Contact on the generic pages', () => {
 		// a built-in page's view, which the server gives its route name
 		view = String(
 			(
-				await callMethod<{ name: string }>(request, 'crm.api.list.save_view', {
+				await callMethod<{ name: string }>(request, 'crm.api.lists.save_view', {
 					label: `E2E Contacts ${id}`,
 					doctype: 'Contact',
 					view_type: 'list',
@@ -117,7 +117,7 @@ test.describe.serial('Contact on the generic pages', () => {
 		// the organization cell shows the organization by name, with its avatar
 		await expect(row.getByText(organization, { exact: true })).toBeVisible()
 
-		await callMethod(request, 'crm.api.list.set_default_view', {
+		await callMethod(request, 'crm.api.lists.set_default_view', {
 			name: view,
 			doctype: 'Contact',
 		})

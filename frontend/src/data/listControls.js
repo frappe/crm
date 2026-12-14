@@ -1,12 +1,12 @@
 import { createResource } from 'frappe-ui'
 
-export const LIST_CONTROLS_URL = 'crm.api.list.ui.get_list_controls'
+export const LIST_CONTROLS_URL = 'crm.api.lists.ui.get_list_controls'
 
 // each doctype's latest load, so callers on one page share one request
 const loads = {}
 
 /**
- * A list page's controls from crm.api.list.ui.get_list_controls: its quick
+ * A list page's controls from crm.api.lists.ui.get_list_controls: its quick
  * filters, its List script rows and its sort, filter and group by fields.
  * One resource per doctype, kept in IndexedDB; this makes no request.
  */

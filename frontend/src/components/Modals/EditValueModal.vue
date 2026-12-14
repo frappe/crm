@@ -101,7 +101,7 @@ const emit = defineEmits(['reload'])
 const { capture } = useTelemetry()
 
 const fields = createResource({
-  url: 'crm.api.list.ui.get_fields',
+  url: 'crm.api.lists.ui.get_fields',
   method: 'GET',
   // the fields a user can set: neither hidden nor read only
   cache: ['crm-settable-fields', props.doctype],

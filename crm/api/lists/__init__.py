@@ -6,12 +6,12 @@ from frappe import _
 
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.link_titles import get_link_titles
-from crm.api.list import views
-from crm.api.list.breakdown import Breakdown
-from crm.api.list.defaults import MetaListDefaults
-from crm.api.list.fields import save_quick_filters
-from crm.api.list.permissions import get_list_permissions
-from crm.api.list.query import KanbanQuery, ListQuery, add_child_filter, prepare_filters
+from crm.api.lists import views
+from crm.api.lists.breakdown import Breakdown
+from crm.api.lists.defaults import MetaListDefaults
+from crm.api.lists.fields import save_quick_filters
+from crm.api.lists.permissions import get_list_permissions
+from crm.api.lists.query import KanbanQuery, ListQuery, add_child_filter, prepare_filters
 from crm.fcrm.doctype.crm_view_settings.site_defaults import save_site_default_columns
 
 LEAN_COLUMN_KEYS = ("key", "label", "type", "width")

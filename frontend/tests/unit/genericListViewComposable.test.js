@@ -1,6 +1,6 @@
 import { nextTick, reactive, ref } from 'vue'
 
-const LIST_URL = 'crm.api.list.get_list_view'
+const LIST_URL = 'crm.api.lists.get_list_view'
 // each list request waits until the test answers it
 const requests = []
 const calls = []
@@ -123,7 +123,7 @@ describe('useGenericListView', () => {
     const before = urls().length
     await openStandardList({ doctype: 'Controls Visit' })
     expect(urls().slice(before)).toEqual([
-      'crm.api.list.ui.get_list_controls',
+      'crm.api.lists.ui.get_list_controls',
       LIST_URL,
     ])
   })
@@ -361,7 +361,7 @@ describe('useGenericListView', () => {
     calls[0].resolve({})
     await flush()
     expect(calls).toHaveLength(2)
-    expect(calls[1].method).toBe('crm.api.list.save_view')
+    expect(calls[1].method).toBe('crm.api.lists.save_view')
     expect(calls[1].args).toMatchObject({
       order_by: 'creation asc',
       is_standard: true,

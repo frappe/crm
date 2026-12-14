@@ -118,7 +118,7 @@ const _view = ref({
 
 // a new view takes the list's settings, or a duplicated view's
 async function create() {
-  const created = await call('crm.api.list.save_view', {
+  const created = await call('crm.api.lists.save_view', {
     ...getSaveViewArgs(view.value),
     doctype: props.doctype,
   })
@@ -129,7 +129,7 @@ async function create() {
 // the dialog edits only the label and the icon
 async function update() {
   const { name, label, icon } = view.value
-  await call('crm.api.list.save_view', {
+  await call('crm.api.lists.save_view', {
     doctype: props.doctype,
     name,
     label,

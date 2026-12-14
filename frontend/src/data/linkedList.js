@@ -6,7 +6,7 @@ import { computed, reactive, ref, watch } from 'vue'
 /**
  * The linked lists of one record page visit, by tab: each lists the records of
  * `doctype` that link to `value` (see getLinkFilters) through
- * crm.api.list.get_list_view, and its total is the tab's count badge.
+ * crm.api.lists.get_list_view, and its total is the tab's count badge.
  * `fields` adds fields the view's columns may lack. A new visit loads them again.
  */
 export function useLinkedLists() {
@@ -145,7 +145,7 @@ function createLinkedList(linkedList, value) {
   const { doctype, fields } = linkedList
   const list = reactive({ pageLength: 20 })
   list.resource = createResource({
-    url: 'crm.api.list.get_list_view',
+    url: 'crm.api.lists.get_list_view',
     resourceFetcher: getPagedListFetcher(frappeRequest),
     makeParams: () => ({
       doctype,

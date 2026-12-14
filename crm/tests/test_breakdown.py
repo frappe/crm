@@ -5,8 +5,8 @@ from frappe.desk.form.assign_to import add as assign_add
 from frappe.model.document import get_controller
 from frappe.tests import IntegrationTestCase
 
-from crm.api import list as list_api
-from crm.api.list import breakdown
+from crm.api import lists as list_api
+from crm.api.lists import breakdown
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import OTHER_SALES_USER, SALES_USER

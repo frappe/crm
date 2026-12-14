@@ -3,9 +3,9 @@ import json
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import list as list_api
-from crm.api.list.defaults import MetaListDefaults
-from crm.api.list.permissions import LIST_PERMISSION_TYPES
+from crm.api import lists as list_api
+from crm.api.lists.defaults import MetaListDefaults
+from crm.api.lists.permissions import LIST_PERMISSION_TYPES
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
 from crm.fcrm.doctype.crm_view_settings import crm_view_settings
 from crm.tests.test_generic_list_page import DOCTYPE, drop_test_doctype, make_test_doctype, make_voucher

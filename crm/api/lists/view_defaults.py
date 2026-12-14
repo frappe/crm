@@ -1,8 +1,8 @@
 import frappe
 
 from crm.api.generic_pages import has_hand_built_page
-from crm.api.list.defaults import MetaListDefaults
-from crm.api.list.query import KanbanQuery
+from crm.api.lists.defaults import MetaListDefaults
+from crm.api.lists.query import KanbanQuery
 
 BUILT_IN_VIEW_DEFAULTS = {"order_by": "modified desc", "group_by_field": "owner", "column_field": "status"}
 

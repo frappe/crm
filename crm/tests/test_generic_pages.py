@@ -2,7 +2,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import get_url
 
-from crm.api import list as list_api
+from crm.api import lists as list_api
 from crm.api import record
 from crm.api.generic_pages import (
 	check_doctype_opens,
@@ -12,7 +12,7 @@ from crm.api.generic_pages import (
 	get_url_to_page,
 	has_hand_built_page,
 )
-from crm.api.list.view_defaults import get_standard_view_defaults
+from crm.api.lists.view_defaults import get_standard_view_defaults
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
 	create_or_update_standard_view,

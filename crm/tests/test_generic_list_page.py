@@ -3,8 +3,8 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import list as list_api
-from crm.api.list.permissions import LIST_PERMISSION_TYPES, get_list_permissions
+from crm.api import lists as list_api
+from crm.api.lists.permissions import LIST_PERMISSION_TYPES, get_list_permissions
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import SALES_USER
@@ -141,7 +141,7 @@ class TestGenericListPage(IntegrationTestCase):
 		for title in ("One", "Two", "Three"):
 			make_voucher(title)
 
-		with patch("crm.api.list.query.LINK_COLUMN_LIMIT", 2):
+		with patch("crm.api.lists.query.LINK_COLUMN_LIMIT", 2):
 			result = generic_view("kanban", column_field="parent_voucher")
 		self.assertEqual(len(result["columns"]), 2)
 

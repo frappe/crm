@@ -195,7 +195,7 @@ const quickFilterFields = computed({
 async function saveQuickFilters(fields) {
   const fieldnames = fields.map((field) => field.fieldname)
   try {
-    await call('crm.api.list.set_quick_filters', { doctype, fieldnames })
+    await call('crm.api.lists.set_quick_filters', { doctype, fieldnames })
     controls.setData({ ...controls.data, quick_filters: fieldnames })
     // keeps the saved set for the next visit, offline cache included
     loadListControls(doctype, { refresh: true })
@@ -293,7 +293,7 @@ function viewNoun() {
 
 async function saveAsDefault() {
   try {
-    await call('crm.api.list.set_default_columns', {
+    await call('crm.api.lists.set_default_columns', {
       doctype,
       view_type: props.viewType,
       columns: settings.columns || [],

@@ -19,7 +19,7 @@ export const viewsStore = defineStore('crm-views', (doctype) => {
 
   // Views
   const views = createResource({
-    url: 'crm.api.list.get_views',
+    url: 'crm.api.lists.get_views',
     method: 'GET',
     params: { doctype: doctype || '' },
     cache: 'crm-views',

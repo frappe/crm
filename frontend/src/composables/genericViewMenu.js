@@ -29,7 +29,7 @@ const VIEW_TYPES = {
 
 /**
  * The view crumb's dropdown for a generic doctype: the view types, the saved
- * views, and each view's acts, which call the crm.api.list view methods.
+ * views, and each view's acts, which call the crm.api.lists view methods.
  */
 export function useGenericViewMenu({
   doctype,
@@ -223,7 +223,7 @@ export function useGenericViewMenu({
   }
 
   async function run(method, args) {
-    await call(`crm.api.list.${method}`, args)
+    await call(`crm.api.lists.${method}`, args)
     await store.reload()
   }
 

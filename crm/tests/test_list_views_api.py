@@ -4,9 +4,9 @@ import frappe
 from frappe.cache_manager import clear_defaults_cache
 from frappe.tests import IntegrationTestCase
 
-from crm.api import list as list_api
+from crm.api import lists as list_api
 from crm.api import views as old_views
-from crm.api.list import ui as list_ui
+from crm.api.lists import ui as list_ui
 from crm.fcrm.doctype.crm_view_settings import crm_view_settings
 from crm.tests.test_record_api import DeprecatedPathRules
 from crm.tests.test_sidebar import AGENT, MANAGER, OTHER_AGENT, make_user

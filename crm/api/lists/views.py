@@ -5,9 +5,9 @@ from frappe import _
 from frappe.utils import add_days, now_datetime, parse_json
 
 from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
-from crm.api.list.defaults import get_default_list_columns
-from crm.api.list.query import get_link_column_names
-from crm.api.list.view_defaults import get_standard_view_defaults
+from crm.api.lists.defaults import get_default_list_columns
+from crm.api.lists.query import get_link_column_names
+from crm.api.lists.view_defaults import get_standard_view_defaults
 
 VIEW_TYPE_LABELS = {"list": "List", "group_by": "Group By", "kanban": "Kanban", "cards": "Cards"}
 JSON_FIELDS = ("filters", "columns", "rows", "kanban_columns", "kanban_fields", "group_by_settings")

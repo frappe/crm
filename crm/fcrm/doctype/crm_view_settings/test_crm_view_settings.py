@@ -7,9 +7,9 @@ import frappe
 from frappe.cache_manager import clear_defaults_cache
 from frappe.tests import IntegrationTestCase
 
-from crm.api import list as list_api
-from crm.api.list import get_views
-from crm.api.list.views import get_default_view_key, get_visibility_filters
+from crm.api import lists as list_api
+from crm.api.lists import get_views
+from crm.api.lists.views import get_default_view_key, get_visibility_filters
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
 	create_or_update_standard_view,

@@ -404,7 +404,7 @@ const VIEW_JSON_KEYS = [
 ]
 
 /**
- * crm.api.list.save_view's arguments from a view: the list's own payload, or
+ * crm.api.lists.save_view's arguments from a view: the list's own payload, or
  * a saved view's row, whose settings are JSON text.
  */
 export function getSaveViewArgs(view) {

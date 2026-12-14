@@ -45,7 +45,7 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		// a built-in page's view, which the server gives its route name
 		view = String(
 			(
-				await callMethod<{ name: string }>(request, 'crm.api.list.save_view', {
+				await callMethod<{ name: string }>(request, 'crm.api.lists.save_view', {
 					label: `E2E Orgs ${id}`,
 					doctype: 'CRM Organization',
 					view_type: 'list',
@@ -105,7 +105,7 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		// the website cell shows the host only
 		await expect(row.getByText(`e2e-${id}.example.com`, { exact: true })).toBeVisible()
 
-		await callMethod(request, 'crm.api.list.set_default_view', { name: view, doctype: 'CRM Organization' })
+		await callMethod(request, 'crm.api.lists.set_default_view', { name: view, doctype: 'CRM Organization' })
 		await page.goto('/crm/organizations')
 		await expect(page).toHaveURL(new RegExp(`/crm/organizations/view/list\\?view=${view}$`))
 

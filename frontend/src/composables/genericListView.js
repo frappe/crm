@@ -127,8 +127,8 @@ export function useGenericListView({
   // so this mount's callbacks go with each fetch, not in these options.
   const resource = createResource({
     url: isKanban
-      ? 'crm.api.list.get_kanban_view'
-      : 'crm.api.list.get_list_view',
+      ? 'crm.api.lists.get_kanban_view'
+      : 'crm.api.lists.get_list_view',
     cache: listKey,
     // only the latest request's answer counts, success or error
     resourceFetcher: getLatestOnlyFetcher(getPagedListFetcher(frappeRequest)),
@@ -367,7 +367,7 @@ export function useGenericListView({
     return JSON.stringify([userFilters.value, getSettingsKey()])
   }
 
-  /** The view as crm.api.list.save_view takes it. */
+  /** The view as crm.api.lists.save_view takes it. */
   function getViewPayload() {
     return {
       doctype,
@@ -395,7 +395,7 @@ export function useGenericListView({
 
   async function saveStandardView() {
     try {
-      await call('crm.api.list.save_view', {
+      await call('crm.api.lists.save_view', {
         ...getViewPayload(),
         is_standard: true,
       })
@@ -406,7 +406,7 @@ export function useGenericListView({
   }
 
   async function saveView() {
-    await call('crm.api.list.save_view', {
+    await call('crm.api.lists.save_view', {
       ...getViewPayload(),
       name: savedView.value.name,
     })

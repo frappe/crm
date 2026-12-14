@@ -3,8 +3,8 @@ import json
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api.list import get_kanban_view, get_list_view, set_default_columns
-from crm.api.list.defaults import MetaListDefaults, get_default_list_columns
+from crm.api.lists import get_kanban_view, get_list_view, set_default_columns
+from crm.api.lists.defaults import MetaListDefaults, get_default_list_columns
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
 from crm.fcrm.doctype.crm_view_settings import crm_view_settings
 from crm.fcrm.doctype.crm_view_settings.site_defaults import (

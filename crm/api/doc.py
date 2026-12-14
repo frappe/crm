@@ -1,12 +1,12 @@
 import frappe
 
-from crm.api import list as list_api
+from crm.api import lists as list_api
 from crm.api import record as record_api
 from crm.api.deprecation import moved_to
-from crm.api.list import fields as list_fields
-from crm.api.list import ui as list_ui
-from crm.api.list.query import KanbanQuery, ListQuery, get_count, prepare_filters
-from crm.api.list.views import get_views
+from crm.api.lists import fields as list_fields
+from crm.api.lists import ui as list_ui
+from crm.api.lists.query import KanbanQuery, ListQuery, get_count, prepare_filters
+from crm.api.lists.views import get_views
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 
 

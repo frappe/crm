@@ -1,7 +1,7 @@
 import frappe
 
 from crm.api.generic_pages import check_doctype_opens
-from crm.api.list import fields, views
+from crm.api.lists import fields, views
 
 FILTER_FIELD_KEYS = (*fields.LEAN_FIELD_KEYS, "is_tree")
 SCRIPT_ROW_FIELDS = ("name", "view", "script", "is_standard", "priority", "creation")

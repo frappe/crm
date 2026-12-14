@@ -173,8 +173,7 @@ def invite_by_email(emails: str, role: str):
 		pluck="email",
 	)
 
-	# the crm.api.list package shadows the list builtin in this module
-	to_invite = set(email_list) - set(existing_members) - set(existing_invites)
+	to_invite = list(set(email_list) - set(existing_members) - set(existing_invites))
 
 	for email in to_invite:
 		frappe.get_doc(doctype="CRM Invitation", email=email, role=role).insert(ignore_permissions=True)

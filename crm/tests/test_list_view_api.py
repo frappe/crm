@@ -6,11 +6,11 @@ from frappe.model.meta import Meta
 from frappe.tests import IntegrationTestCase
 
 from crm.api import doc
-from crm.api import list as list_api
-from crm.api.list import fields as list_fields
-from crm.api.list import get_views
-from crm.api.list import ui as list_ui
-from crm.api.list.defaults import MetaListDefaults
+from crm.api import lists as list_api
+from crm.api.lists import fields as list_fields
+from crm.api.lists import get_views
+from crm.api.lists import ui as list_ui
+from crm.api.lists.defaults import MetaListDefaults
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 from crm.fcrm.doctype.crm_view_settings.site_defaults import SITE_DEFAULT_COLUMNS, create_site_default_views
@@ -19,13 +19,13 @@ from crm.tests.test_record_api import AgentApiRules
 from crm.tests.test_search_sqlite import SALES_USER
 
 REPLACED = {
-	"get_data": "crm.api.list.get_list_view",
-	"sort_options": "crm.api.list.ui.get_list_controls",
-	"get_filterable_fields": "crm.api.list.ui.get_list_controls",
-	"get_group_by_fields": "crm.api.list.ui.get_list_controls",
-	"get_quick_filters": "crm.api.list.ui.get_list_controls",
-	"update_quick_filters": "crm.api.list.set_quick_filters",
-	"get_fields": "crm.api.list.ui.get_fields",
+	"get_data": "crm.api.lists.get_list_view",
+	"sort_options": "crm.api.lists.ui.get_list_controls",
+	"get_filterable_fields": "crm.api.lists.ui.get_list_controls",
+	"get_group_by_fields": "crm.api.lists.ui.get_list_controls",
+	"get_quick_filters": "crm.api.lists.ui.get_list_controls",
+	"update_quick_filters": "crm.api.lists.set_quick_filters",
+	"get_fields": "crm.api.lists.ui.get_fields",
 }
 BUILT_IN = ("CRM Lead", "CRM Deal", "CRM Organization", "Contact", "CRM Task", "FCRM Note", "CRM Call Log")
 KANBAN = ("CRM Lead", "CRM Deal", "CRM Task")

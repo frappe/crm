@@ -1,7 +1,7 @@
 import { reactive, ref } from 'vue'
 import router, { getGenericRouteRedirect, getListViewRedirect } from '@/router'
 
-// the views the user can see, as crm.api.list.get_views returns them
+// the views the user can see, as crm.api.lists.get_views returns them
 let views = []
 // views the server has that the cached list does not
 let viewsAfterReload = []

@@ -1,7 +1,7 @@
 import frappe
 
 from crm.api.deprecation import moved_to
-from crm.api.list import get_views as list_get_views
+from crm.api.lists import get_views as list_get_views
 
 
 @frappe.whitelist()

@@ -1,7 +1,7 @@
 import { createResource } from 'frappe-ui'
 
 export const filterableFields = createResource({
-  url: 'crm.api.list.ui.get_list_controls',
+  url: 'crm.api.lists.ui.get_list_controls',
   method: 'GET',
   transform: (controls) =>
     controls.filter_fields

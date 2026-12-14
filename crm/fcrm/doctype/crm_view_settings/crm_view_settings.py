@@ -7,8 +7,8 @@ from frappe.model.document import Document
 from frappe.utils import parse_json
 
 from crm.api.deprecation import moved_to
-from crm.api.list import delete_view, save_view, set_default_view, ui
-from crm.api.list.views import ViewSaver, get_default_view_key
+from crm.api.lists import delete_view, save_view, set_default_view, ui
+from crm.api.lists.views import ViewSaver, get_default_view_key
 
 
 class CRMViewSettings(Document):
