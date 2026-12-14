@@ -125,6 +125,8 @@ HOW_TO_FIX = {
 	"return-type": "Add a return type hint.",
 	"docstring": "Add a docstring: a first line under 80 characters, then one `<argument>: ` line per argument.",
 	"location": "A rendering-only method goes in the package's ui.py. See crm/api/CONVENTIONS.md.",
+	"ui-only": "Put @ui_only from crm/api/discovery.py on every whitelisted method in a ui.py module, "
+	"and on no other method. A method that only CRM's UI calls goes in its package's ui.py.",
 	"module-name": "Rename the module: an imported submodule becomes a global of its package and hides the builtin.",
 }
 
@@ -163,6 +165,10 @@ class WhitelistedMethod:
 		return any(get_name(getattr(d, "func", d)) == "read_only" for d in self.node.decorator_list)
 
 	@property
+	def is_ui_only(self) -> bool:
+		return any(get_name(d) == "ui_only" for d in self.node.decorator_list)
+
+	@property
 	def methods_argument(self) -> ast.expr | None:
 		keywords = getattr(self.whitelist, "keywords", [])
 		return next((k.value for k in keywords if k.arg == "methods"), None)
@@ -197,6 +203,7 @@ class WhitelistedMethod:
 				self.check_return_type,
 				self.check_docstring,
 				self.check_location,
+				self.check_ui_only,
 			)
 		return [v for v in (check() for check in checks) if v]
 
@@ -253,6 +260,14 @@ class WhitelistedMethod:
 		if in_package or self.path in OUTSIDE_CALLED:
 			return None
 		return self.violation("location", f"outside crm/api/<package>/; {get_move_hint(self.path)}")
+
+	def check_ui_only(self) -> Violation | None:
+		in_ui_module = self.file.endswith("/ui.py")
+		if in_ui_module and not self.is_ui_only:
+			return self.violation("ui-only", "no @ui_only in a ui.py module")
+		if self.is_ui_only and not in_ui_module:
+			return self.violation("ui-only", "@ui_only outside a ui.py module")
+		return None
 
 
 def get_move_hint(path: str) -> str:

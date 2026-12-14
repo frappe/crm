@@ -4,6 +4,7 @@ import frappe
 
 from crm.api.dashboard import digest, insights
 from crm.api.dashboard.chart_options import get_all_chart_options, get_chart_resolver
+from crm.api.discovery import ui_only
 from crm.fcrm.doctype.crm_dashboard.crm_dashboard import (
 	MANAGER_DASHBOARD,
 	create_default_manager_dashboard,
@@ -13,6 +14,7 @@ from crm.utils import sales_user_only
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 @sales_user_only
 def get_dashboard(from_date: str | None = None, to_date: str | None = None, user: str | None = None) -> list:
@@ -35,6 +37,7 @@ def get_dashboard(from_date: str | None = None, to_date: str | None = None, user
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 @sales_user_only
 def get_chart_options() -> dict:
@@ -48,6 +51,7 @@ def get_chart_options() -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def reset_to_default() -> None:
 	"""Put the manager dashboard back to CRM's default layout. Only System Managers."""
 	frappe.only_for("System Manager", True)
@@ -55,6 +59,7 @@ def reset_to_default() -> None:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def customize_insights_dashboard(dashboard: str) -> dict:
 	"""Copy a shipped Insights dashboard and show the copy in CRM.
 
@@ -66,6 +71,7 @@ def customize_insights_dashboard(dashboard: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def reset_insights_dashboard(dashboard: str) -> str:
 	"""Show the shipped dashboard again in place of its copy; return the shipped name.
 
@@ -77,6 +83,7 @@ def reset_insights_dashboard(dashboard: str) -> str:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_insights_dashboards() -> dict:
 	"""Return the CRM dashboards this user may open, and the one they last picked."""
@@ -84,6 +91,7 @@ def get_insights_dashboards() -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def pick_insights_dashboard(dashboard: str) -> None:
 	"""Remember the Insights dashboard this user last opened, across devices.
 
@@ -93,6 +101,7 @@ def pick_insights_dashboard(dashboard: str) -> None:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def has_outgoing_email_account() -> bool:
 	"""Return whether the morning digest can be sent.

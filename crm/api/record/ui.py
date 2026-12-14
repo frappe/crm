@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.core.api.file import get_max_file_size
 
+from crm.api.discovery import ui_only
 from crm.api.record import connections, fields_layout
 from crm.api.record.fields_layout import LayoutType
 from crm.api.record.link_titles import get_record_link_titles
@@ -10,6 +11,7 @@ from crm.page_scripts import user_layout
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def mark_as_seen(doctype: str, name: str | int) -> None:
 	"""Mark a record as seen and viewed by the current user.
 
@@ -23,6 +25,7 @@ def mark_as_seen(doctype: str, name: str | int) -> None:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_link_titles(doctype: str, name: str | int) -> dict[str, str]:
 	"""Return the titles of the records that a record's Link fields point to.
@@ -41,6 +44,7 @@ def get_link_titles(doctype: str, name: str | int) -> dict[str, str]:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_connection_count(doctype: str, name: str | int, linking_doctype: str) -> int:
 	"""Return how many records of one doctype link to a record, uncapped.
@@ -54,6 +58,7 @@ def get_connection_count(doctype: str, name: str | int, linking_doctype: str) ->
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_linking_doctypes(doctype: str, name: str | int) -> list[dict]:
 	"""Return the doctypes whose new records the user can link to a record.
@@ -69,6 +74,7 @@ def get_linking_doctypes(doctype: str, name: str | int) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_my_page_layout(doctype: str) -> dict:
 	"""Return your own layout of a doctype's record page, or {} when you have none.
@@ -85,6 +91,7 @@ def get_my_page_layout(doctype: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def save_my_page_layout(doctype: str, layout: dict) -> dict:
 	"""Save your own layout of a doctype's record page; return it as kept.
 
@@ -102,6 +109,7 @@ def save_my_page_layout(doctype: str, layout: dict) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def reset_my_page_layout(doctype: str) -> dict:
 	"""Remove your own layout of a doctype's record page; return the removed one.
 
@@ -114,6 +122,7 @@ def reset_my_page_layout(doctype: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_fields_layout(doctype: str, type: LayoutType, parent_doctype: str | None = None) -> list[dict]:
 	"""Return a doctype's fields layout as tabs of sections, columns and fields.
@@ -129,6 +138,7 @@ def get_fields_layout(doctype: str, type: LayoutType, parent_doctype: str | None
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_sidepanel_sections(doctype: str) -> list[dict]:
 	"""Return the sections of a doctype's Side Panel layout, with their fields.
@@ -141,6 +151,7 @@ def get_sidepanel_sections(doctype: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def save_fields_layout(doctype: str, type: LayoutType, layout: list[dict]) -> list[dict]:
 	"""Save a doctype's fields layout of one type, for every user; return it as saved.
 
@@ -154,6 +165,7 @@ def save_fields_layout(doctype: str, type: LayoutType, layout: list[dict]) -> li
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_file_uploader_defaults(doctype: str) -> dict:
 	"""Return the upload limits for files attached to a doctype's records.

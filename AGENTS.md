@@ -21,7 +21,7 @@ The frontend imports `@framework/ui` from the `frappe` app (`apps/frappe/ui` on 
 
 ## The API: where new methods go
 
-- Every new whitelisted method goes in a package under `crm/api/<package>/`, wherever its feature lives. Never add one to a DocType file, `crm/integrations`, `crm/utils` or a flat module in `crm/api`. The packages are `activity`, `contact`, `customize`, `dashboard`, `deal`, `home`, `integrations`, `lead`, `lists`, `me`, `record`, `search`, `settings` and `team`. When a package does not exist yet, create it with the first method that goes in. A rendering-only method goes in the package's `ui.py`.
+- Every new whitelisted method goes in a package under `crm/api/<package>/`, wherever its feature lives. Never add one to a DocType file, `crm/integrations`, `crm/utils` or a flat module in `crm/api`. The packages are `activity`, `contact`, `customize`, `dashboard`, `deal`, `home`, `integrations`, `lead`, `lists`, `me`, `record`, `search`, `settings` and `team`. When a package does not exist yet, create it with the first method that goes in. A rendering-only method goes in the package's `ui.py` and has `@ui_only` (from `crm/api/discovery.py`) right under `@frappe.whitelist(...)`, so Frappe's API search leaves it out.
 - Follow [crm/api/CONVENTIONS.md](crm/api/CONVENTIONS.md): GET for reads and POST for writes, typed arguments, a return type, a docstring with one line per argument, real field names as response keys, bounded output.
 - Before you add a method, look for a generic one that does the job: `crm.api.record` or `frappe.client`.
 - A method that users already have keeps its path. To move or rename it, keep a `moved_to` wrapper at the old path (CONVENTIONS rule 3).

@@ -1,5 +1,6 @@
 import frappe
 
+from crm.api.discovery import ui_only
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.lists import fields, views
 
@@ -8,6 +9,7 @@ SCRIPT_ROW_FIELDS = ("name", "view", "script", "is_standard", "priority", "creat
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_list_controls(doctype: str) -> dict:
 	"""Return what a list page needs besides its records, in one request.
@@ -32,6 +34,7 @@ def get_list_controls(doctype: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_fields(doctype: str) -> list[dict]:
 	"""Return the fields of a doctype a user can set, for the bulk edit dialog.
@@ -47,6 +50,7 @@ def get_fields(doctype: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def fetch_and_update_kanban_columns(name: str | int) -> list[dict] | None:
 	"""Add the column field's new values to a kanban view, as hidden columns.
 

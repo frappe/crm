@@ -3,6 +3,7 @@ from frappe import _
 from frappe.integrations.frappe_providers.cloud_settings import is_v2_site
 from frappe.permissions import get_valid_perms
 
+from crm.api.discovery import ui_only
 from crm.api.settings import web_forms
 from crm.demo import data as demo_data
 from crm.integrations.trial_feedback import queue_feedback
@@ -11,6 +12,7 @@ MAX_HOSTS_TO_CHECK = 50
 
 
 @frappe.whitelist(methods=["GET", "POST"])
+@ui_only
 @frappe.read_only()
 @frappe.validate_and_sanitize_search_inputs
 def permitted_doctype_query(
@@ -33,6 +35,7 @@ def permitted_doctype_query(
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def clear_demo_data() -> None:
 	"""Delete the demo data. It can be restored from FCRM Settings. Needs a manager."""
 	frappe.only_for(["Sales Manager", "System Manager"], True)
@@ -40,6 +43,7 @@ def clear_demo_data() -> None:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_form_fields(document_type: str) -> list[dict]:
 	"""Return the fields a CRM web form may collect, for the builder's field picker.
@@ -51,6 +55,7 @@ def get_form_fields(document_type: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_hidden_seed(document_type: str) -> list[dict]:
 	"""Return the required fields a visitor does not fill, with their default value.
@@ -62,6 +67,7 @@ def get_hidden_seed(document_type: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def link_field_guest_access(doctype: str) -> dict:
 	"""Return whether guests can select records of `doctype` in a public Link field.
@@ -73,6 +79,7 @@ def link_field_guest_access(doctype: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def grant_guest_link_access(doctype: str) -> dict:
 	"""Let guests select records of `doctype`, so a public Link field lists them.
 
@@ -84,6 +91,7 @@ def grant_guest_link_access(doctype: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET", "POST"])
+@ui_only
 @frappe.read_only()
 def hosts_without_google(users: list[str]) -> list[str]:
 	"""Return the hosts whose Google Calendar is not connected to the CRM.
@@ -95,6 +103,7 @@ def hosts_without_google(users: list[str]) -> list[str]:
 
 
 @frappe.whitelist(methods=["GET", "POST"])
+@ui_only
 @frappe.read_only()
 def google_status(users: list[str]) -> dict:
 	"""Return the Google Calendar setup for a booking page's settings.
@@ -113,6 +122,7 @@ def google_status(users: list[str]) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def submit_trial_feedback(
 	reasons: list[str] | None = None, note: str | None = None, contact_requested: bool = False
 ) -> None:

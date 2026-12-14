@@ -1,5 +1,6 @@
 import frappe
 
+from crm.api.discovery import ui_only
 from crm.fcrm.doctype.crm_dashboard import brief
 from crm.fcrm.doctype.crm_dashboard.ask_flow import flow_available, start_flow_chat
 from crm.fcrm.doctype.crm_dashboard.home_layout import HomeLayout, RoleDefault
@@ -10,6 +11,7 @@ from crm.utils import sales_user_only
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 @sales_user_only
 def get_layout() -> dict:
@@ -21,6 +23,7 @@ def get_layout() -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 @sales_user_only
 def save_layout(layout: list[dict]) -> dict:
 	"""Save the user's Home layout; return it as get_layout does.
@@ -31,6 +34,7 @@ def save_layout(layout: list[dict]) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 @sales_user_only
 def reset_layout() -> dict:
 	"""Drop the user's saved Home layout; return their role's default."""
@@ -38,6 +42,7 @@ def reset_layout() -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_default_layout(role: str) -> dict:
 	"""Return a role's default Home layout: layout, is_default and role.
@@ -50,6 +55,7 @@ def get_default_layout(role: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def save_default_layout(role: str, layout: list[dict]) -> dict:
 	"""Save a role's default Home layout; return it as get_default_layout does.
 
@@ -62,6 +68,7 @@ def save_default_layout(role: str, layout: list[dict]) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def reset_default_layout(role: str) -> dict:
 	"""Drop a role's saved default Home layout; return the built-in one.
 
@@ -73,6 +80,7 @@ def reset_default_layout(role: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 @sales_user_only
 def set_brief_tab(tab: str) -> None:
 	"""Remember the brief tab the user last opened.
@@ -83,6 +91,7 @@ def set_brief_tab(tab: str) -> None:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 @sales_user_only
 def set_brief_doctype(doctype: str) -> None:
 	"""Remember which records the user's brief covers.
@@ -93,6 +102,7 @@ def set_brief_doctype(doctype: str) -> None:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 @sales_user_only
 def get_brief_count(tab: str) -> int:
@@ -104,6 +114,7 @@ def get_brief_count(tab: str) -> int:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 @sales_user_only
 def get_brief_records(tab: str, kind: str, doctype: str | None = None, member: str | None = None) -> list:
@@ -118,6 +129,7 @@ def get_brief_records(tab: str, kind: str, doctype: str | None = None, member: s
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 @sales_user_only
 def get_ask_flow() -> dict:
@@ -130,6 +142,7 @@ def get_ask_flow() -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 @sales_user_only
 def ask_flow(message: str) -> dict:
 	"""Start a Flow chat with a message; return its session.

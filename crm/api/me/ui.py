@@ -4,8 +4,11 @@ from frappe.auth import LoginAttemptTracker
 from frappe.rate_limiter import rate_limit
 from frappe.utils.password import check_password, update_password
 
+from crm.api.discovery import ui_only
+
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 @rate_limit(limit=5, seconds=300)  # 5 attempts per 5 minutes per IP
 def change_password(old_password: str, new_password: str) -> str:
 	"""Change the current user's password; returns a success message.

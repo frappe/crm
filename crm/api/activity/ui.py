@@ -2,10 +2,12 @@ import frappe
 from bs4 import BeautifulSoup
 from frappe.utils import cstr
 
+from crm.api.discovery import ui_only
 from crm.fcrm.doctype.crm_dashboard.home_scope import Team
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_user_signature() -> str | None:
 	"""Return the email signature the composer adds under a new email, as HTML.
@@ -34,6 +36,7 @@ def get_user_signature() -> str | None:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_calendar_people() -> list[str]:
 	"""Return the users whose calendars the user can open, the user too.

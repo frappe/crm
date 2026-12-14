@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 
 from crm.api import check_app_permission
+from crm.api.discovery import ui_only
 from crm.fcrm import sidebar
 from crm.form_layout import fields as form_fields
 from crm.page_scripts import context
@@ -11,6 +12,7 @@ from crm.page_scripts.rows import ScriptRows
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_link_targets(query: str = "", limit: int = 50) -> dict:
 	"""Return the record types a new Link field can point to, CRM's own first.
@@ -24,6 +26,7 @@ def get_link_targets(query: str = "", limit: int = 50) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def reorder_scripts(doctype: str, view: Literal["Form", "List", "Kanban"], names: list[str]) -> list[dict]:
 	"""Set the order a page's scripts win in: the first name wins.
 
@@ -40,6 +43,7 @@ def reorder_scripts(doctype: str, view: Literal["Form", "List", "Kanban"], names
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_sidebar() -> list[dict]:
 	"""Return the CRM sidebar rows the current user sees, in the order they draw.
@@ -57,6 +61,7 @@ def get_sidebar() -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_sidebar_layer(layer: Literal["user", "site"] = "user") -> dict:
 	"""Return one layer of the CRM sidebar for editing.
@@ -74,6 +79,7 @@ def get_sidebar_layer(layer: Literal["user", "site"] = "user") -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@ui_only
 def save_sidebar_layer(
 	layer: Literal["user", "site"],
 	items: list[dict],
@@ -95,6 +101,7 @@ def save_sidebar_layer(
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def search_sidebar_doctypes(txt: str = "") -> list[str]:
 	"""Return up to 20 DocTypes the current user can read that have a list to open.

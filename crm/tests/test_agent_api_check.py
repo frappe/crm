@@ -90,13 +90,24 @@ class TestAgentApiRules(TestCase):
 			self.assertEqual(get_rules(source), ["docstring"])
 
 	def test_location(self):
-		self.assertEqual(get_rules(GOOD, "crm/api/deal/ui.py"), [])
+		self.assertEqual(get_rules(GOOD, "crm/api/deal/ui.py"), ["ui-only"])
 		self.assertEqual(get_rules(GOOD, "crm/api/deal.py"), ["location"])
 		self.assertEqual(get_rules(GOOD, "crm/fcrm/doctype/crm_deal/crm_deal.py"), ["location"])
 		outside = GOOD.replace("get_deal", "get_slots").replace(
 			'methods=["GET"]', 'allow_guest=True, methods=["GET"]'
 		)
 		self.assertEqual(get_rules(outside, "crm/api/booking.py"), [])
+
+	def test_ui_only_on_every_ui_py_method_and_no_other(self):
+		ui_only = GOOD.replace('methods=["GET"])\n', 'methods=["GET"])\n@ui_only\n')
+		read_only_first = GOOD.replace(
+			'methods=["GET"])\n', 'methods=["GET"])\n@frappe.read_only()\n@ui_only\n'
+		)
+		self.assertEqual(get_rules(ui_only, "crm/api/deal/ui.py"), [])
+		self.assertEqual(get_rules(read_only_first, "crm/api/deal/ui.py"), [])
+		self.assertEqual(get_rules(GOOD, "crm/api/deal/ui.py"), ["ui-only"])
+		self.assertEqual(get_rules(ui_only, "crm/api/deal/__init__.py"), ["ui-only"])
+		self.assertEqual(get_rules(ui_only, "crm/api/deal/guide.py"), ["ui-only"])
 
 	def test_methods_defined_under_if_or_try_are_checked(self):
 		source = "try:\n\timport x\nexcept ImportError:\n\t@frappe.whitelist()\n\tdef f():\n\t\tpass\n"

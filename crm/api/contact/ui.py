@@ -1,9 +1,12 @@
 import frappe
 
+from crm.api.discovery import ui_only
+
 SEARCH_LIMIT = 20
 
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def search_emails(txt: str = "") -> list[list]:
 	"""Return up to 20 contacts with an email that match `txt`.

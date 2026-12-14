@@ -1,8 +1,11 @@
 import frappe
 from frappe import _
 
+from crm.api.discovery import ui_only
+
 
 @frappe.whitelist(methods=["GET"])
+@ui_only
 @frappe.read_only()
 def get_deal_contacts(name: str) -> list[dict]:
 	"""Return a deal's contacts for its side panel, primary first.

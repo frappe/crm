@@ -4,7 +4,7 @@ These rules apply to the whitelisted methods in `crm/api` and to the controller 
 
 ## Methods
 
-1. Give each user task one whitelisted method. That method returns everything the task needs. Keep responses lean: do not send data that only the UI uses.
+1. Give each user task one whitelisted method. That method returns everything the task needs. Keep responses lean: do not send data that only the UI uses. A method that only CRM's own UI calls goes in its package's `ui.py`, with `@ui_only` from `crm/api/discovery.py` right under `@frappe.whitelist(...)`. Frappe's API search (`find_apis`) leaves it out, so agents find only real tasks (Frappe with frappe/frappe#49457; on an older Frappe the mark does nothing). `describe_api` still describes it, and calls work as before.
 
 2. Use plain Frappe names and real type hints. Use `Literal` for enums. Write a docstring that names the return shape. Use `GET` for reads and `POST` for writes.
 
@@ -38,6 +38,7 @@ A pre-commit hook, `crm/api/checks/agent_api.py`, checks every whitelisted metho
 | `return-type` | Have a return type hint. |
 | `docstring` | Have a docstring with a first line under 80 characters and one `<argument>: ` line per argument. |
 | `location` | Live in a `crm/api/<package>/` package, wherever its feature lives: not in a DocType file, `crm/integrations`, `crm/utils` or a flat module in `crm/api`. The error names the package when the path tells it. Paths that outside callers use (webhooks, guest pages, email links) are listed in `OUTSIDE_CALLED` in the checker. Methods on a DocType class are not checked. |
+| `ui-only` | Have `@ui_only` when it is in a `ui.py` module, and not have it anywhere else. |
 | `module-name` | Not have a module under `crm/api` with the name of a builtin, such as `list`. |
 
 A `moved_to` wrapper (rule 3) is checked only for an explicit `methods=`. The old violations on develop are in `crm/api/agent_api_baseline.txt`. Never add a line to it: fix the method. When you fix a method or move it into a package, delete its lines. The check fails on a line that no longer applies. A baseline line covers its whole rule for that method, so review still checks changes to a listed method. Response contracts (rule 4) are not checked here: the `AgentApiRules` and `DeprecatedPathRules` tests and review cover them.
