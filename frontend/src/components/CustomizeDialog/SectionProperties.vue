@@ -1,4 +1,4 @@
-<!-- The right panel of a selected section: Label, Columns (a form part) or Starts collapsed (Side panel), and Remove. -->
+<!-- The right panel of a selected section: Label, Columns (a form part) or Starts collapsed (Side panel), Visible (Always, Never or a condition), and Remove. -->
 <template>
   <div class="flex flex-col">
     <PanelHeader
@@ -31,6 +31,16 @@
         "
       />
     </PropertyRow>
+    <PropertyRow :label="visibleKind.title">
+      <ConditionControl
+        :field="section"
+        :kind="visibleKind"
+        :subject="sectionLabel(section)"
+        :fields="fields"
+        :statusValues="statusValues"
+        @change="(key, value) => emit('change', key, value, section)"
+      />
+    </PropertyRow>
     <div class="-ml-2 mt-3">
       <Button
         variant="ghost"
@@ -45,16 +55,24 @@
 
 <script setup>
 import { Button, Switch, TabButtons, TextInput } from 'frappe-ui'
+import ConditionControl from './ConditionControl.vue'
+import { getSectionVisibleKind, getStatusField } from './conditionPresets'
+import { useStatusValues } from './conditionValues'
 import { sectionLabel } from './editorMenus'
 import PanelHeader from './PanelHeader.vue'
 import PropertyRow from './PropertyRow.vue'
 
-defineProps({
+const props = defineProps({
   section: { type: Object, required: true },
   menu: { type: Array, required: true },
+  /** The doctype's fields by fieldname: what the Visible condition can name. */
+  fields: { type: Object, required: true },
   isForm: { type: Boolean, default: true },
 })
 const emit = defineEmits(['back', 'change', 'columns', 'remove'])
+
+const visibleKind = getSectionVisibleKind()
+const statusValues = useStatusValues(() => getStatusField(props.fields))
 
 const counts = [1, 2, 3].map((count) => ({
   label: String(count),

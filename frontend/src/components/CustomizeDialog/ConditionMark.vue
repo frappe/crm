@@ -1,4 +1,4 @@
-<!-- The quiet mark of a field that has a condition: one gray icon for all three kinds, its Tooltip saying each as a sentence. A switch that is on (Always) hides its kind's saved text. -->
+<!-- The quiet mark of a field (or section) that has a condition: one gray icon for all its kinds, its Tooltip saying each as a sentence. A switch that is on (Always, a section's Never) hides its kind's saved text. -->
 <template>
   <Tooltip v-if="lines.length">
     <template #content>
@@ -25,11 +25,12 @@ const props = defineProps({
   field: { type: Object, required: true },
   /** The doctype's fields by fieldname, to say each condition in words. */
   fields: { type: Object, required: true },
+  /** The kinds to say; a field's three by default. */
+  kinds: { type: Array, default: () => getConditionKinds() },
 })
 
-const kinds = getConditionKinds()
 const lines = computed(() =>
-  kinds.flatMap((kind) => {
+  props.kinds.flatMap((kind) => {
     if (kind.switchKey && props.field[kind.switchKey]) return []
     const said = sayCondition(
       props.field[kind.textKey],

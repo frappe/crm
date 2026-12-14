@@ -95,6 +95,7 @@
             v-else-if="editor.selectedSection.value"
             :section="editor.selectedSection.value"
             :menu="menus.sectionMenu(editor.selectedSection.value)"
+            :fields="editor.state.fields"
             :isForm="isForm"
             @back="editor.select.none()"
             @change="(key, value, section) => (section[key] = value)"

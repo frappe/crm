@@ -18,7 +18,8 @@ def get_form_layout(
 	"""Return a doctype's layout of one part and the fields it can place.
 
 	Returns doctype, part, is_default, can_change_fields, tabs ([{name, label}], none for Side Panel),
-	sections ([{name, label, tab, collapsed, columns: [{name, label, fields: [fieldname]}]}])
+	sections ([{name, label, tab, collapsed, hidden, depends_on, columns: [{name, label, fields: [fieldname]}]}];
+	hidden: never shown, depends_on: shown only while its condition holds, such as eval:doc.status == "Won")
 	and fields: every field but layout breaks, with fieldname, fieldtype, options, hidden,
 	is_custom_field, label, reqd, read_only, default, description, depends_on,
 	mandatory_depends_on and read_only_depends_on.

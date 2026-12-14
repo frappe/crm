@@ -1,4 +1,4 @@
-<!-- One of a field's three conditions as one control: a Combobox you type in, listing Always / Never, ready sentences ("Status is Won") and "Custom condition…", which opens the row editor in a Popover. A set condition reads "If Status is Won" and shows an edit button beside it; text the rows cannot read shows as written, in mono. Required and Read-only fold in their switch: Always turns it on and keeps the saved text, Never clears both, a sentence turns it off. -->
+<!-- One of a field's three conditions, or a section's Visible, as one control: a Combobox you type in, listing Always / Never, ready sentences ("Status is Won") and "Custom condition…", which opens the row editor in a Popover. A set condition reads "If Status is Won" and shows an edit button beside it; text the rows cannot read shows as written, in mono. Required and Read-only fold in their switch: Always turns it on and keeps the saved text, Never clears both, a sentence turns it off. A section's Visible folds in `hidden` the same way, with Never as the switch's pick. -->
 <template>
   <Popover
     v-model:open="isEditing"
@@ -55,7 +55,7 @@
       <ConditionEditor
         :modelValue="text"
         :title="kind.title"
-        :subject="field.label || field.fieldname"
+        :subject="subject || field.label || field.fieldname"
         :fields="fields"
         :ownFieldname="field.fieldname"
         @update:modelValue="(next) => emit('change', kind.textKey, next)"
@@ -68,15 +68,22 @@
 import { Button, Combobox, Popover, Tooltip } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import ConditionEditor from './ConditionEditor.vue'
-import { ALWAYS, EMPTY, getPickChanges, getSentences } from './conditionPresets'
+import {
+  EMPTY,
+  getPickChanges,
+  getSentences,
+  getSwitch,
+} from './conditionPresets'
 import { sayCondition } from './conditionText'
 import { getValueTitle } from './conditionValues'
 
 const props = defineProps({
-  /** The field whose condition this is, as the dialog's state holds it. */
+  /** The field (or section) whose condition this is, as the dialog's state holds it. */
   field: { type: Object, required: true },
-  /** One of getConditionKinds(): Visible, Required or Read-only. */
+  /** One of getConditionKinds() (Visible, Required or Read-only), or getSectionVisibleKind(). */
   kind: { type: Object, required: true },
+  /** What the condition is of, in the editor's title; the field's label when empty. */
+  subject: { type: String, default: '' },
   /** The doctype's fields by fieldname. */
   fields: { type: Object, required: true },
   /** The status field's values, listed before any typing. */
@@ -89,6 +96,7 @@ const isListOpen = ref(false)
 const isEditing = ref(false)
 
 const text = computed(() => props.field[props.kind.textKey] || '')
+const switchOf = computed(() => getSwitch(props.kind))
 const isOn = computed(
   () =>
     Boolean(props.kind.switchKey) && Boolean(props.field[props.kind.switchKey]),
@@ -97,12 +105,14 @@ const saved = computed(() =>
   sayCondition(text.value, props.fields, getValueTitle),
 )
 const said = computed(() =>
-  isOn.value ? { kind: 'always', text: __('Always') } : saved.value,
+  isOn.value ? { kind: 'switch', text: switchOf.value.label } : saved.value,
 )
 const isSet = computed(
   () => said.value.kind === 'rules' || said.value.kind === 'code',
 )
-const value = computed(() => (isOn.value ? ALWAYS : text.value || EMPTY))
+const value = computed(() =>
+  isOn.value ? switchOf.value.pick : text.value || EMPTY,
+)
 
 function pick(next) {
   if (next === null || next === undefined) return
@@ -111,7 +121,7 @@ function pick(next) {
 }
 
 function startEditing() {
-  if (isOn.value) emit('change', props.kind.switchKey, 0)
+  if (isOn.value) emit('change', props.kind.switchKey, switchOf.value.off)
   isListOpen.value = false
   isEditing.value = true
 }
@@ -140,9 +150,10 @@ const sentences = computed(() =>
 
 const options = computed(() => {
   const plain = [{ label: props.kind.empty, value: EMPTY }]
-  if (props.kind.switchKey) plain.push({ label: __('Always'), value: ALWAYS })
+  if (props.kind.switchKey)
+    plain.push({ label: switchOf.value.label, value: switchOf.value.pick })
   const listed = [...sentences.value.listed]
-  // the saved condition is always a row, so Always never hides it
+  // the saved condition is always a row, so the switch never hides it
   if (text.value && !listed.some((one) => one.value === text.value))
     listed.unshift({ label: saved.value.text, value: text.value })
   const typed = sentences.value.typed

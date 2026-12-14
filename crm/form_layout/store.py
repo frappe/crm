@@ -1,8 +1,10 @@
 """The one place that knows where a form part's layout is kept: CRM Fields Layout, for now.
 
 A part's layout goes in and out as plain sections, the same for every store:
-`{name, label, tab, collapsed, collapsible, columns: [{name, label, fields: [fieldname]}]}`.
+`{name, label, tab, collapsed, collapsible, hidden, depends_on, columns: [{name, label, fields: [fieldname]}]}`.
 `tab` names the Details tab a section is on; `collapsed` is the Side Panel's "Starts collapsed";
+`hidden` hides the section on every record; `depends_on` shows it only while the condition holds
+(`eval:doc.status == "Won"`, as a field's);
 `collapsible` is read only, for drawing; a section without the key is collapsible, as FormLayoutSection draws it.
 """
 
@@ -138,6 +140,8 @@ def to_section(section: dict, tab: str) -> dict:
 		"tab": tab,
 		"collapsed": section.get("opened") is False,
 		"collapsible": section.get("collapsible") is not False,
+		"hidden": bool(section.get("hidden")),
+		"depends_on": section.get("depends_on") or "",
 		"columns": [to_column(column) for column in section.get("columns") or []] or [new_column()],
 	}
 
@@ -169,11 +173,26 @@ def from_section(section: dict, kept: dict | None, part: str) -> dict:
 			from_column(column, kept_columns.get(column.get("name"))) for column in section["columns"]
 		],
 	}
+	set_visibility(stored, section)
 	if part == "Side Panel":
 		stored["opened"] = not section.get("collapsed")
 	elif stored["label"] != kept.get("label", ""):
 		stored["hideLabel"] = not stored["label"]
 	return stored
+
+
+def set_visibility(stored: dict, section: dict):
+	"""`hidden` and `depends_on` as given; a key left out stays as it was, an empty one is dropped."""
+	if "hidden" in section:
+		if section["hidden"]:
+			stored["hidden"] = True
+		else:
+			stored.pop("hidden", None)
+	if "depends_on" in section:
+		if section["depends_on"]:
+			stored["depends_on"] = section["depends_on"]
+		else:
+			stored.pop("depends_on", None)
 
 
 def from_column(column: dict, kept: dict | None) -> dict:

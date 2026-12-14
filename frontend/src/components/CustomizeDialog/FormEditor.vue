@@ -1,4 +1,4 @@
-<!-- A form part (Details, Quick entry, Required fields, a table row) as the page draws it, after what the part says above it (the default slot); `width` keeps a row part at its dialog's width on the same left lane: sections, each a title line over a row of columns of fields. A click selects a field, a section, or a column (on the empty space around its fields). A selected section has a 1px ring around the whole of it; a column has one on hover (lighter) and when selected; both rings sit in negative margin plus padding, so nothing moves, and hovering a field shows no ring. Sections drag by their title line, fields from anywhere on them, across columns and sections; in a section with two or more columns the ringed column has a grip on its top edge to drag it with its fields. While a panel row is hovered, a 2px line shows where a click would land it. A right-click opens the target's menu. -->
+<!-- A form part (Details, Quick entry, Required fields, a table row) as the page draws it, after what the part says above it (the default slot); `width` keeps a row part at its dialog's width on the same left lane: sections, each a title line over a row of columns of fields. A click selects a field, a section, or a column (on the empty space around its fields). A selected section has a 1px ring around the whole of it; a column has one on hover (lighter) and when selected; both rings sit in negative margin plus padding, so nothing moves, and hovering a field shows no ring. Sections drag by their title line, fields from anywhere on them, across columns and sections; in a section with two or more columns the ringed column has a grip on its top edge to drag it with its fields. While a panel row is hovered, a 2px line shows where a click would land it. A right-click opens the target's menu. A hidden section (Visible: Never) draws its fields muted. -->
 <template>
   <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-5 pb-10 pt-5">
     <slot />
@@ -31,6 +31,7 @@
           <SectionHead
             :section="section"
             :menu="menus.sectionMenu(section)"
+            :fields="editor.state.fields"
             :isSelected="editor.selectedSection.value === section"
             :isRenaming="editor.renaming.value === section.name"
             @rename="editor.rename.start(section)"
@@ -41,6 +42,7 @@
             :modelValue="section.columns"
             itemKey="name"
             class="flex gap-6"
+            :class="section.hidden && 'opacity-60'"
             v-bind="{ ...drag.options, handle: '[data-column-handle]' }"
             @start="drag.onStart"
             @unchoose="drag.onUnchoose"

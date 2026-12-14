@@ -78,6 +78,7 @@ import { usersStore } from '@/stores/users'
 import { isMobileView } from '@/composables/settings'
 import { SidePanelSection } from '@framework/ui'
 import { useDocument } from '@/data/document'
+import { isSectionShown } from '@/utils/fieldTransforms'
 import { reactive, computed, watch, getCurrentInstance, inject } from 'vue'
 
 const props = defineProps({
@@ -228,6 +229,8 @@ function parsedSection(section, fields, editButtonAdded) {
   // Script hidden override for sections
   if (overrides?.hidden !== undefined) {
     section.visible = !overrides.hidden
+  } else if (!props.preview && !isSectionShown(section, doc.value)) {
+    section.visible = false
   } else {
     section.visible =
       isContactSection ||
