@@ -4,11 +4,12 @@ import { KeyboardShortcut } from 'frappe-ui'
 import { h } from 'vue'
 
 /**
- * The groups ({ label?, items: [{ label, icon?, theme?, shortcut?, checked?, keepOpen?, items?, onClick }] })
+ * The groups ({ label?, items: [{ label, icon?, theme?, shortcut?, checked?, keepOpen?, items?, switch?, switchValue?, onClick }] })
  * as frappe-ui menu options. `checked` draws a check at the row's end, else
  * `shortcut` (a KeyboardShortcut combo, such as `E` or `Mod+Backspace`) its
  * key, else `suffix` its text; `keepOpen` keeps the menu open after the pick
- * (frappe#49238); `items` makes the row a submenu.
+ * (frappe#49238); `items` makes the row a submenu; `switch` draws a switch
+ * set to `switchValue`, and `onClick` gets the new value.
  */
 export function menuOptions(groups) {
   return groups
@@ -28,6 +29,10 @@ function menuOption(item) {
     theme: item.theme,
   }
   if (item.items) return { ...option, submenu: item.items.map(menuOption) }
+  if (item.switch) {
+    const { switchValue, onClick } = item
+    return { ...option, switch: true, switchValue, onClick }
+  }
   return {
     ...option,
     onClick: (event) => {

@@ -38,19 +38,32 @@
       />
     </template>
   </KanbanView>
+  <!-- a card's right-click menu has a list row's bulk actions, for its record -->
+  <ListBulkActions
+    ref="bulkActions"
+    :modelValue="view.listModel"
+    :doctype="doctype"
+    :options="bulkActionOptions"
+    :scriptActions="scriptBulkActions"
+  />
 </template>
 
 <script setup>
 import KanbanCardFoot from '@/components/Kanban/KanbanCardFoot.vue'
 import KanbanCardMenu from '@/components/Kanban/KanbanCardMenu.vue'
 import KanbanView from '@/components/Kanban/KanbanView.vue'
+import ListBulkActions from '@/components/ListBulkActions.vue'
 import GenericCell from '@/components/ListViews/GenericCell.vue'
 import ScriptCell from '@/components/ListViews/ScriptCell.vue'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
 import { useRecordRoute } from '@/composables/listRecordRoute'
 import { useKanbanScript } from '@/data/listScript'
-import { getLinkTitle } from '@/utils/genericList'
-import { getColumnOverride } from '@/utils/pageExtensions'
+import { copyToClipboard } from '@/utils'
+import { layoutBulkActions } from '@/utils/bulkLayout'
+import { getDoctypeNoun } from '@/utils/doctypeRoutes'
+import { getBulkActionOptions, getLinkTitle } from '@/utils/genericList'
+import { getRowContextMenu } from '@/utils/rowContextMenu'
+import { getColumnOverride, getRowActionOptions } from '@/utils/pageExtensions'
 import {
   getCardColumn,
   getCardStatusColumn,
@@ -58,7 +71,8 @@ import {
   getColumnStatusColors,
   hasCardFoot,
 } from '@/utils/kanbanCard'
-import { computed, h } from 'vue'
+import { computed, h, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 // A generic doctype's Kanban: CRM's KanbanView with the view's columns and
 // cards. A card draws its cells as the list does, or as its kanban.js says.
@@ -69,6 +83,11 @@ const props = defineProps({
   cellOptions: { type: Object, default: () => ({}) },
   // each card gets a ⋯ with its record's actions, as the record dialog's ⋯
   cardMenu: { type: Boolean, default: false },
+  // the list script's rowActions and bulkActions, for a card's right-click menu
+  rowActions: { type: Array, default: () => [] },
+  scriptBulkActions: { type: Array, default: () => [] },
+  // false: no bulk Edit or Assign To (a list script's bulkEdit)
+  bulkEdit: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['create'])
@@ -86,6 +105,8 @@ const options = {
   },
   onNewClick: (column) =>
     emit('create', { [settings.columnField]: column.column.name }),
+  newLabel: __('New {0}', [getDoctypeNoun(doctype)]),
+  getCardMenu: (record) => getCardMenu(record),
   getColumnLabel: (name) => getColumnLabel(name),
   // shown only: a colour is saved only when the user picks one
   getColumnColor: (column, index) =>
@@ -109,6 +130,29 @@ const statusColumn = computed(() =>
     settings.columnField,
   ),
 )
+
+const router = useRouter()
+const bulkActions = ref(null)
+// a board's answer holds the permissions (the list model is a list's); it has no columns to export
+const bulkActionOptions = computed(() => ({
+  ...getBulkActionOptions(props.view.data.value?.permissions, props.bulkEdit),
+  showExport: false,
+}))
+
+// a list row's menu for the card's record (utils/rowContextMenu)
+function getCardMenu(record) {
+  const route = getRecordRoute(doctype, record.name)
+  const href = router.resolve(route).href
+  return getRowContextMenu({
+    rowOptions: getRowActionOptions(props.rowActions, record),
+    bulk: layoutBulkActions(
+      bulkActions.value?.bulkActions(new Set([record.name]), () => {}),
+    ),
+    open: () => router.push(route),
+    openInNewTab: () => window.open(href, '_blank', 'noopener'),
+    copyLink: () => copyToClipboard(new URL(href, window.location.origin).href),
+  })
+}
 
 // a card field as the list's cell, or as kanban.js's columns draw it
 function CardCell({ fieldname, record }) {
