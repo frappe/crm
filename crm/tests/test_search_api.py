@@ -24,7 +24,7 @@ from crm.api.search.ui import (
 from crm.create_text_fields import get_cached_create_text_fields, get_create_text_fields
 from crm.global_search import get_readable_global_search_doctypes
 from crm.palette_recent import RECENT_KEY, RecentItems, merge
-from crm.record_search import SEARCH_TYPES
+from crm.record_search import get_row_fields
 from crm.search_sqlite import clear_parent_doctypes_cache
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_record_api import AgentApiRules, DeprecatedPathRules
@@ -684,6 +684,11 @@ class TestSearchRecords(IntegrationTestCase):
 		[organization] = search_records("zarvelquint mills")
 		self.assertEqual(set(organization), {"doctype", "name", "title", "organization_name", "website"})
 
+	def test_a_contact_row_holds_its_organization(self):
+		contact = make_contact("Quorvanthe", "Pell", self.organization)
+		[row] = search_records("quorvanthe", doctypes=["Contact"])
+		self.assertEqual((row["name"], row["company_name"]), (contact, self.organization))
+
 	def test_a_phone_fragment_finds_the_lead(self):
 		self.assertEqual(self.names(search_records("77341 00001")), [self.own_leads[1]])
 
@@ -939,7 +944,7 @@ class TestRelatedRecords(IntegrationTestCase):
 		rows = {row["doctype"]: row for row in get_related_records("CRM Deal", self.deal)}
 		for doctype, row in rows.items():
 			with self.subTest(doctype=doctype):
-				self.assertEqual(set(row), {"doctype", "name", "title", *SEARCH_TYPES[doctype][2]})
+				self.assertEqual(set(row), {"doctype", "name", "title", *get_row_fields(doctype)})
 		self.assertEqual(rows["Contact"]["title"], "Rahul Pellucid")
 
 	def test_only_readable_records_are_listed(self):

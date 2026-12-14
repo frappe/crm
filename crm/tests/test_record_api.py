@@ -128,9 +128,12 @@ class TestRecordApiRules(AgentApiRules, IntegrationTestCase):
 			"update_record",
 			"get_connections",
 			"delete_attachment",
+			"get_last_activity",
 		}
 	)
 	reads = frozenset({"get_assignees", "get_linked_records", "get_activities", "get_connections"})
+	# a list of names does not fit a query string
+	reads_with_post = frozenset({"get_last_activity"})
 
 	def test_timeline_is_read_only(self):
 		self.assertTrue(getattr(record.get_activities, "read_only", False))

@@ -97,8 +97,9 @@ def get_widget(
 
 	Sales figures count the deals the user owns; a manager's count their team's. Amounts are in
 	the base currency. A widget with no window returns null period, from_date and to_date.
-	- won_this_month: value of deals won in the period (default last_month, the last 30 days; this_month
-	  is the calendar month so far), with delta (% against the period before), currency, sparkline.
+	- won_this_month: value and count of deals won (closed) in the period (default last_month, the last
+	  30 days; this_month is the calendar month so far), with delta (value's % against the period
+	  before), currency, sparkline.
 	- expected_revenue: open deals' expected value times stage probability now (value), delta and
 	  sparkline across the period, currency; forecasting false when forecasting is off.
 	- funnel_conversion: rows of deal stages with count, for deals in the period.

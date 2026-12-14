@@ -42,11 +42,14 @@ class TestWon(SalesWidgetTestCase):
 		self.won_days_ago(100, 40)
 		self.won_days_ago(900, 70)
 
+		self.closed(200, self.won)
+
 		data = self.widget("won_this_month")
-		self.assertEqual(data["value"], 300)
-		self.assertEqual(data["delta"], 200)
+		self.assertEqual(data["value"], 500)
+		self.assertEqual(data["count"], 2)
+		self.assertEqual(data["delta"], 400)
 		self.assertEqual(len(data["sparkline"]), 30)
-		self.assertEqual(data["sparkline"][-1], 300)
+		self.assertEqual(data["sparkline"][-1], 500)
 
 	def test_period_sets_the_window(self):
 		self.closed(300, self.won)
@@ -68,7 +71,7 @@ class TestWon(SalesWidgetTestCase):
 
 			data = get_widget_data("won_this_month", user=AGENT, period="this_month")
 
-		self.assertEqual(data["value"], 300)
+		self.assertEqual((data["value"], data["count"]), (300, 1))
 		self.assertEqual(len(data["sparkline"]), 15)
 		# against the 15 days before the month: Oct 17 to Oct 31
 		self.assertEqual(data["delta"], 200)

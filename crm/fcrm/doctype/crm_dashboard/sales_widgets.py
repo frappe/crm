@@ -9,7 +9,7 @@ from itertools import accumulate
 
 import frappe
 from frappe.query_builder import Case, DocType, Order
-from frappe.query_builder.functions import Coalesce, IfNull, Sum
+from frappe.query_builder.functions import Coalesce, Count, IfNull, Sum
 from frappe.utils import getdate, now_datetime
 
 from crm.api.dashboard.charts import get_base_currency_symbol, get_funnel_conversion, owned_by
@@ -55,32 +55,34 @@ class FunnelConversion(SalesWidget):
 
 
 class Won(SalesWidget):
-	"""Value won over the period, against the period before it."""
+	"""Value and number of deals won over the period, the value against the period before it."""
 
 	def summary(self) -> dict:
 		start = self.period.from_date
 		won = self.won_by_day(start - timedelta(days=self.days), self.today)
 		days = [start + timedelta(days=day) for day in range(self.days)]
-		running = list(accumulate(won.get(day, 0) for day in days))
+		running = list(accumulate(won.get(day, (0, 0))[0] for day in days))
 		value = running[-1]
-		before = sum(amount for day, amount in won.items() if day < start)
+		before = sum(amount for day, (amount, _count) in won.items() if day < start)
 		return {
 			"value": value,
+			"count": sum(count for day, (_amount, count) in won.items() if day >= start),
 			"delta": percent_change(value, before),
 			"currency": get_base_currency_symbol(),
 			"sparkline": running,
 		}
 
 	def won_by_day(self, since, until) -> dict:
+		"""(value, number of deals) won each day."""
 		closed = self.deal.closed_date
 		rows = (
 			self.deals("Won")
 			.where(closed.between(since, until))
-			.select(closed, Sum(self.value()))
+			.select(closed, Sum(self.value()), Count(self.deal.name))
 			.groupby(closed)
 			.run()
 		)
-		return {getdate(day): amount or 0 for day, amount in rows}
+		return {getdate(day): (amount or 0, count) for day, amount, count in rows}
 
 
 class ExpectedRevenue(SalesWidget):
