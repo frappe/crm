@@ -377,3 +377,8 @@ def create_lead_from_call_log(call_log: str, lead_details: dict | None = None) -
 	call_doc.save()
 
 	return lead.name
+
+
+def on_doctype_update():
+	# the timeline and inactive-record lookups find a record's calls by reference_docname
+	frappe.db.add_index("CRM Call Log", ["reference_docname"])
