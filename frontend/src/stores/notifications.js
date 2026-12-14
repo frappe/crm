@@ -9,13 +9,13 @@ export const visible = ref(false)
 // The list holds only the latest notifications, so the unread badge comes from
 // its own count, refreshed whenever the list is.
 const unreadCount = createResource({
-  url: 'crm.api.notifications.get_unread_count',
+  url: 'crm.api.me.get_unread_count',
   method: 'GET',
   initialData: 0,
 })
 
 export const notifications = createResource({
-  url: 'crm.api.notifications.get_notifications',
+  url: 'crm.api.me.get_notifications',
   method: 'GET',
   initialData: [],
   auto: true,
@@ -30,7 +30,7 @@ export const unreadNotificationsCount = computed(() => {
 export const notificationsStore = defineStore('crm-notifications', () => {
   const { capture } = useTelemetry()
   const mark_as_read = createResource({
-    url: 'crm.api.notifications.mark_as_read',
+    url: 'crm.api.me.mark_as_read',
     onSuccess: () => {
       mark_as_read.params = {}
       notifications.reload()

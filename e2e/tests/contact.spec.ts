@@ -1,7 +1,7 @@
 import { test, expect, Page } from '@playwright/test'
 import { callMethod, createDoc, deleteDoc, getDoc, getList, uniqueSuffix } from '../helpers'
 
-const LANDING = 'crm.api.home'
+const LANDING = 'crm.api.me'
 const PHONE = { width: 390, height: 844 }
 
 // the integrations the page asks for once; Call shows only while one is on.

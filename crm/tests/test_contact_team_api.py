@@ -61,7 +61,9 @@ class TestSessionDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
 
 class TestUserDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
 	deprecated_module = old_user
-	moved = frozenset({"add_existing_users", "update_user_role", "remove_crm_roles_from_user"})
+	moved = frozenset(
+		{"add_existing_users", "update_user_role", "remove_crm_roles_from_user", "change_password"}
+	)
 
 
 class TestReleasedHelperPaths(IntegrationTestCase):
@@ -76,6 +78,7 @@ class TestReleasedHelperPaths(IntegrationTestCase):
 				"remove_roles",
 				"update_module_in_user",
 				"validate_no_role_profile",
+				"validate_password_strength",
 			),
 			contact_api: ("validate", "update_deals_email_mobile_no", "add_deal_version"),
 		}

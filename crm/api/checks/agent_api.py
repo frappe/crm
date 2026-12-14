@@ -66,8 +66,6 @@ PACKAGES = (
 
 # The package a method moves to: by its dotted path, else by a module, folder or DocType name in it.
 PACKAGE_HINTS = {
-	"crm.api.home.set_landing_page": "me",
-	"crm.api.home.set_morning_digest": "me",
 	"crm.api.user.change_password": "me",
 	"activities": "activity",
 	"comment": "activity",

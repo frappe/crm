@@ -1,6 +1,6 @@
 import frappe
 
-from crm.api.team.roles import get_session_role_flags
+from crm.api.me import get_session_role_flags
 
 USER_INFO_LIMIT = 200
 

@@ -18,7 +18,7 @@ from crm.api.dashboard.digest import (
 	record_url,
 	send_morning_digests,
 )
-from crm.api.home import set_morning_digest
+from crm.api.me import set_morning_digest
 from crm.fcrm.doctype.crm_dashboard.brief import DOCTYPE_KEY as BRIEF_DOCTYPE_KEY
 from crm.fcrm.doctype.crm_task.rules import TaskDue
 from crm.tests import make_default_outgoing_email_account

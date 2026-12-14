@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import split_emails, validate_email_address
 
+from crm.api.me import get_session_role_flags
 from crm.api.team import roles
 from crm.api.team.users import get_team_users
 
@@ -22,7 +23,7 @@ def get_users(include_all: bool = False) -> tuple[list[dict], list[dict]]:
 	By default both lists are the CRM users. Needs a CRM role.
 	include_all: all_users holds every enabled user; only a System Manager gets them.
 	"""
-	session_roles = roles.get_session_role_flags()
+	session_roles = get_session_role_flags()
 	# a query string sends "1" or "true"
 	if isinstance(include_all, str):
 		include_all = include_all.lower() in ("1", "true", "yes")

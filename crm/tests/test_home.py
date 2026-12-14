@@ -5,7 +5,7 @@ from frappe.desk.form.assign_to import add as assign
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now_datetime, nowdate
 
-from crm.api.home import LANDING_PAGE_KEY, get_counts, set_landing_page
+from crm.api.home import get_counts
 from crm.api.home.ui import (
 	get_default_layout,
 	get_layout,
@@ -14,6 +14,7 @@ from crm.api.home.ui import (
 	save_default_layout,
 	save_layout,
 )
+from crm.api.me import LANDING_PAGE_KEY, set_landing_page
 from crm.fcrm.doctype.crm_dashboard.home_layout import (
 	GRID_COLUMNS,
 	WIDGETS,

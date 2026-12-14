@@ -43,7 +43,6 @@ class TestHomeApiRules(AgentApiRules, IntegrationTestCase):
 	methods = frozenset({"get_counts", "get_brief", "get_tab", "get_widget"})
 	# released paths that page scripts call with POST
 	reads_with_post = methods
-	not_checked = frozenset({"set_landing_page", "set_morning_digest"})
 
 
 class TestHomeUiRules(AgentApiRules, IntegrationTestCase):
@@ -66,7 +65,7 @@ class TestDashboardUiRules(AgentApiRules, IntegrationTestCase):
 
 class TestHomeDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
 	deprecated_module = home
-	moved = HOME_UI_READS | HOME_UI_WRITES
+	moved = HOME_UI_READS | HOME_UI_WRITES | {"set_landing_page", "set_morning_digest"}
 
 
 class TestDashboardDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):

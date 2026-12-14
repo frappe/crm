@@ -18,6 +18,7 @@ from frappe.utils import (
 )
 
 from crm.api.generic_pages import get_url_to_page
+from crm.api.me import OPT_OUT_KEY
 from crm.fcrm.doctype.crm_dashboard.brief import RecentFollowUpsDue, WaitingOnMe, brief_doctype
 from crm.fcrm.doctype.crm_dashboard.home_scope import Mine, sales_users
 from crm.fcrm.doctype.crm_dashboard.home_widgets import (
@@ -35,7 +36,6 @@ CUTOFF_HOUR = 11
 BATCH_SIZE = 50
 ASSIGNED_MAX_DAYS = 7
 LAST_RUN_KEY = "crm_digest_last_run"
-OPT_OUT_KEY = "crm_morning_digest"
 CHANNEL_TABS = {"email": "emails", "whatsapp": "whatsapp"}
 
 

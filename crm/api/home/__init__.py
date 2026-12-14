@@ -3,9 +3,10 @@ from typing import Literal
 import frappe
 from frappe import _
 
-from crm.api.dashboard.digest import OPT_OUT_KEY
+from crm.api import me
 from crm.api.deprecation import moved_to
 from crm.api.home import ui
+from crm.api.me import LANDING_PAGE_KEY  # released import path
 from crm.fcrm.doctype.crm_dashboard import brief
 from crm.fcrm.doctype.crm_dashboard.home_layout import DEFAULT_PERIOD, WIDGETS, get_period, role_for
 from crm.fcrm.doctype.crm_dashboard.home_scope import Mine, Team
@@ -23,8 +24,6 @@ from crm.fcrm.doctype.crm_dashboard.team_widgets import TEAM_TABBED_WIDGETS, TEA
 from crm.fcrm.doctype.crm_task.rules import FOLLOW_UP_DOCTYPES
 from crm.utils import sales_user_only
 
-LANDING_PAGE_KEY = "crm_landing_page"
-
 HomeWidget = Literal[
 	"won_this_month",
 	"expected_revenue",
@@ -40,25 +39,6 @@ TabbedHomeWidget = Literal["tasks", "leads_and_deals", "overdue_and_unassigned"]
 RecordChoice = Literal["Lead", "Deal", "Both"]
 PeriodName = Literal["this_month", "last_week", "last_month", "last_3_months"]
 NO_PERIOD = {"period": None, "from_date": None, "to_date": None}
-
-
-@frappe.whitelist(methods=["POST"])
-@sales_user_only
-def set_landing_page(page: str | None = None):
-	"""`page` is a page route name or a CRM View Settings name."""
-	if not page or page == "Home":
-		frappe.defaults.clear_user_default(LANDING_PAGE_KEY)
-	else:
-		frappe.defaults.set_user_default(LANDING_PAGE_KEY, page)
-
-
-@frappe.whitelist(methods=["POST"])
-@sales_user_only
-def set_morning_digest(enabled: bool):
-	if enabled:
-		frappe.defaults.clear_user_default(OPT_OUT_KEY)
-	else:
-		frappe.defaults.set_user_default(OPT_OUT_KEY, "0")
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -259,3 +239,15 @@ def get_ask_flow() -> dict:
 @moved_to(ui.ask_flow)
 def ask_flow(message: str) -> dict:
 	return ui.ask_flow(message)
+
+
+@frappe.whitelist(methods=["POST"])
+@moved_to(me.set_landing_page)
+def set_landing_page(page: str | None = None):
+	return me.set_landing_page(page)
+
+
+@frappe.whitelist(methods=["POST"])
+@moved_to(me.set_morning_digest)
+def set_morning_digest(enabled: bool):
+	return me.set_morning_digest(enabled)
