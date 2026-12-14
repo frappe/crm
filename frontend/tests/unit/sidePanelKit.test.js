@@ -103,9 +103,6 @@ vi.mock('@/composables/useAttachments', () => ({
   useAttachments: () => ({ trackOldFile() {}, processPendingDeletions() {} }),
 }))
 vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
-vi.mock('@/components/Modals/SidePanelModal.vue', () => ({
-  default: { render: () => null },
-}))
 
 const FIELDS = vi.hoisted(() => [
   {

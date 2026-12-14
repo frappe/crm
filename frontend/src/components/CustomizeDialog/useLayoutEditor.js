@@ -1,0 +1,413 @@
+import { editorFieldTypes } from '@/fieldKit/editorFieldTypes'
+import { computed, reactive, ref, watch } from 'vue'
+import { NEW_FIELD_TYPES, typeOf } from './fieldTypes'
+import * as moves from './layoutMoves'
+import {
+  createLayoutResource,
+  getDefaultLayout,
+  resetLayout,
+  saveLayout,
+} from './layoutStore'
+
+// the field-wide properties the dialog edits, as the API names them
+export const FIELD_PROPERTIES = [
+  'label',
+  'reqd',
+  'read_only',
+  'default',
+  'description',
+  'depends_on',
+  'mandatory_depends_on',
+  'read_only_depends_on',
+]
+
+/**
+ * One part of the Customize dialog (`Details` or `Side Panel`) being edited:
+ * its sections, its fields' properties, the fields made here, what is
+ * selected, and Save. Nothing is stored until `save()`.
+ */
+export function useLayoutEditor(doctype, part) {
+  const resource = createLayoutResource(doctype, part)
+  const state = reactive({
+    sections: [],
+    tabs: [],
+    fields: {},
+    newFields: [],
+    isReset: false,
+    canChangeFields: false,
+  })
+  const loaded = ref(null)
+  const selection = ref(null)
+  let newFieldCount = 0
+
+  function load(data) {
+    loaded.value = data
+    state.sections = JSON.parse(JSON.stringify(data.sections))
+    state.tabs = data.tabs
+    state.fields = Object.fromEntries(
+      data.fields.map((field) => [field.fieldname, { ...field }]),
+    )
+    state.newFields = []
+    state.isReset = false
+    state.canChangeFields = data.can_change_fields
+    selection.value = null
+  }
+  const fieldChanges = computed(() => {
+    const changes = {}
+    for (const field of loaded.value?.fields || []) {
+      const edited = state.fields[field.fieldname]
+      const changed = FIELD_PROPERTIES.filter(
+        (key) => (edited[key] ?? '') !== (field[key] ?? ''),
+      )
+      if (changed.length)
+        changes[field.fieldname] = Object.fromEntries(
+          changed.map((key) => [key, edited[key]]),
+        )
+    }
+    return changes
+  })
+  const isLayoutChanged = computed(
+    () =>
+      state.isReset ||
+      JSON.stringify(state.sections) !== JSON.stringify(loaded.value?.sections),
+  )
+  const isDirty = computed(
+    () =>
+      Boolean(loaded.value) &&
+      (isLayoutChanged.value ||
+        state.newFields.length > 0 ||
+        Object.keys(fieldChanges.value).length > 0),
+  )
+
+  // a cached layout draws at once; its refresh replaces it only while nothing changed
+  watch(
+    () => resource.data,
+    (data) => data && (!loaded.value || !isDirty.value) && load(data),
+    { immediate: true },
+  )
+
+  const placed = computed(() => new Set(moves.placedFieldnames(state.sections)))
+  const fieldtypes = editorFieldTypes(
+    part === 'Details' ? 'details' : 'sidePanel',
+  )
+  /** Fields this part does not place yet, by label: the right panel's "Fields to add". */
+  const fieldsToAdd = computed(() =>
+    Object.values(state.fields)
+      .filter(
+        (field) =>
+          !placed.value.has(field.fieldname) &&
+          !field.hidden &&
+          fieldtypes.includes(field.fieldtype),
+      )
+      .sort((a, b) => (a.label || '').localeCompare(b.label || '')),
+  )
+
+  const selectedField = computed(() =>
+    selection.value?.kind === 'field'
+      ? state.fields[selection.value.fieldname]
+      : null,
+  )
+  const selectedSection = computed(() =>
+    selection.value?.kind === 'section'
+      ? state.sections.find((s) => s.name === selection.value.name)
+      : null,
+  )
+  const selectedColumn = computed(() => {
+    if (selection.value?.kind !== 'column') return null
+    const section = state.sections.find(
+      (s) => s.name === selection.value.section,
+    )
+    const index = section?.columns.findIndex(
+      (column) => column.name === selection.value.name,
+    )
+    return section && index >= 0 ? { section, index } : null
+  })
+
+  const select = {
+    none: () => (selection.value = null),
+    field: (fieldname) => {
+      aim(sectionOf(fieldname))
+      selection.value = { kind: 'field', fieldname }
+    },
+    section: (section) => {
+      aim(section)
+      selection.value = { kind: 'section', name: section.name }
+    },
+    column: (section, index) => {
+      aim(section)
+      selection.value = {
+        kind: 'column',
+        section: section.name,
+        name: section.columns[index].name,
+      }
+    },
+  }
+
+  const sectionIndex = (section) => state.sections.indexOf(section)
+  const sectionOf = (fieldname) =>
+    state.sections[moves.findField(state.sections, fieldname)?.sectionIndex]
+
+  // where a click in the panel lands a field: the end of the last column of
+  // the section last selected or changed, else the first section
+  const targetName = ref(null)
+  const targetSection = computed(
+    () =>
+      state.sections.find((section) => section.name === targetName.value) ||
+      state.sections[0],
+  )
+  const aim = (section) => section && (targetName.value = section.name)
+  /** A panel row is hovered: the editing area shows where a click lands it. */
+  const isPreviewing = ref(false)
+  /** The field just added, lit for a moment. */
+  const justAdded = ref(null)
+  let justAddedTimer = null
+  function flash(fieldname) {
+    justAdded.value = fieldname
+    clearTimeout(justAddedTimer)
+    justAddedTimer = setTimeout(() => (justAdded.value = null), 1000)
+  }
+
+  function ensureSection() {
+    if (state.sections.length) return
+    moves.addSection(state.sections, null, { label: '', columns: 1 })
+  }
+
+  function addField(fieldname, section = targetSection.value) {
+    ensureSection()
+    section ||= state.sections[0]
+    moves.appendField(state.sections, fieldname, sectionIndex(section))
+    aim(section)
+    select.field(fieldname)
+    flash(fieldname)
+  }
+
+  function removeField(fieldname) {
+    moves.removeField(state.sections, fieldname)
+    select.none()
+  }
+
+  const newFieldTypes = NEW_FIELD_TYPES.filter((name) =>
+    fieldtypes.includes(typeOf(name).fieldtype),
+  )
+
+  /** Makes a field of type `name` (not placed); it becomes a Custom Field on Save. */
+  function makeField(name) {
+    const key = `new:${++newFieldCount}`
+    const labels = new Set(Object.values(state.fields).map((f) => f.label))
+    let label = __('New field')
+    for (let n = 2; labels.has(label); n++) label = __('New field {0}', [n])
+    state.fields[key] = {
+      fieldname: key,
+      ...typeOf(name),
+      hidden: 0,
+      is_custom_field: true,
+      is_new: true,
+      ...Object.fromEntries(FIELD_PROPERTIES.map((k) => [k, ''])),
+      label,
+      reqd: 0,
+      read_only: 0,
+      optionRows: [],
+      startsEmpty: true,
+      linksTo: '',
+    }
+    state.newFields.push(key)
+    return key
+  }
+
+  /** New field of type `name` at the landing spot, selected with its Label to type over. */
+  function createField(name) {
+    const key = makeField(name)
+    addField(key)
+    selection.value = { kind: 'field', fieldname: key, focusLabel: true }
+  }
+
+  /**
+   * A column's fields as a drag left them: a type dragged in from the panel
+   * (`type:<name>`) becomes a new field there, selected.
+   */
+  function placeDropped(names, section) {
+    aim(section)
+    return names.map((name) => {
+      if (!name.startsWith('type:')) return name
+      const key = makeField(name.slice(5))
+      selection.value = { kind: 'field', fieldname: key, focusLabel: true }
+      flash(key)
+      return key
+    })
+  }
+
+  /** The section whose name is edited in place. */
+  const renaming = ref(null)
+  const rename = {
+    start: (section) => (renaming.value = section.name),
+    save: (section, label) => {
+      section.label = label
+      renaming.value = null
+    },
+    cancel: () => (renaming.value = null),
+  }
+
+  function addSection(afterSection) {
+    const index = moves.addSection(
+      state.sections,
+      afterSection ? sectionIndex(afterSection) : null,
+      { label: __('New section'), columns: part === 'Details' ? 2 : 1 },
+    )
+    select.section(state.sections[index])
+    rename.start(state.sections[index])
+  }
+
+  /** Puts the sections in the order of `names`, as a drag leaves them. */
+  function orderSections(names) {
+    state.sections = names.map((name) =>
+      state.sections.find((section) => section.name === name),
+    )
+  }
+
+  function removeSection(section) {
+    moves.removeSection(state.sections, sectionIndex(section))
+    select.none()
+  }
+
+  function moveSection(section, by) {
+    moves.moveSection(state.sections, sectionIndex(section), by)
+  }
+
+  function setColumnCount(section, count) {
+    moves.setColumnCount(section, count)
+    if (selectedColumn.value?.section === section) select.section(section)
+  }
+
+  function addColumn(section) {
+    if (moves.addColumn(section))
+      select.column(section, section.columns.length - 1)
+  }
+
+  function moveColumn(section, index, by) {
+    select.column(section, moves.moveColumn(section, index, by))
+  }
+
+  function removeColumn(section, index) {
+    if (moves.removeColumn(section, index)) select.section(section)
+  }
+
+  /** Alt+Arrow: moves what is selected one step, by the rules of its menu. */
+  function stepSelection(direction) {
+    const by = direction === 'up' || direction === 'left' ? -1 : 1
+    const vertical = direction === 'up' || direction === 'down'
+    if (selectedField.value)
+      moves.stepField(state.sections, selectedField.value.fieldname, direction)
+    else if (selectedColumn.value && !vertical)
+      moveColumn(selectedColumn.value.section, selectedColumn.value.index, by)
+    else if (selectedSection.value && vertical)
+      moveSection(selectedSection.value, by)
+  }
+
+  // the default layout Reset put in the editor; Save then removes the saved one
+  let defaultSections = null
+
+  /** Puts the part's default layout in the editor; nothing is stored until Save. */
+  async function reset() {
+    const data = await getDefaultLayout(doctype, part)
+    state.sections = data.sections
+    state.tabs = data.tabs
+    state.isReset = true
+    defaultSections = JSON.stringify(data.sections)
+    select.none()
+  }
+
+  /** A new field Save cannot make yet: a Select with no options, a Link with no record type. */
+  const unfinishedField = computed(() =>
+    state.newFields
+      .map((key) => state.fields[key])
+      .find(
+        (field) =>
+          (field.fieldtype === 'Select' && !getOptions(field).trim()) ||
+          (field.fieldtype === 'Link' && !field.linksTo),
+      ),
+  )
+
+  async function save() {
+    const isResetOnly =
+      state.isReset && JSON.stringify(state.sections) === defaultSections
+    const fields = fieldChanges.value
+    const newFields = state.newFields.map((key) => ({
+      key,
+      ...pick(state.fields[key], ['fieldtype', ...FIELD_PROPERTIES]),
+      options: getOptions(state.fields[key]),
+    }))
+    let saved = isResetOnly ? await resetLayout(doctype, part) : null
+    if (!isResetOnly || Object.keys(fields).length)
+      saved = await saveLayout({
+        doctype,
+        part,
+        sections: isResetOnly ? null : state.sections,
+        tabs: state.tabs,
+        fields,
+        newFields,
+      })
+    resource.setData(saved)
+    load(saved)
+    return saved
+  }
+
+  return {
+    part,
+    resource,
+    state,
+    loaded,
+    isDirty,
+    selection,
+    selectedField,
+    selectedSection,
+    selectedColumn,
+    fieldsToAdd,
+    newFieldTypes,
+    targetSection,
+    isPreviewing,
+    preview: (isOn) => (isPreviewing.value = isOn),
+    justAdded,
+    renaming,
+    rename,
+    unfinishedField,
+    placeDropped,
+    select,
+    sectionIndex,
+    addField,
+    removeField,
+    createField,
+    addSection,
+    removeSection,
+    orderSections,
+    moveSection,
+    setColumnCount,
+    addColumn,
+    moveColumn,
+    removeColumn,
+    stepField: (fieldname, direction) =>
+      moves.stepField(state.sections, fieldname, direction),
+    canStepField: (fieldname, direction) =>
+      moves.canStepField(state.sections, fieldname, direction),
+    moveFieldToSection: (fieldname, section) =>
+      moves.moveFieldToSection(
+        state.sections,
+        fieldname,
+        sectionIndex(section),
+      ),
+    stepSelection,
+    reset,
+    save,
+  }
+}
+
+// Frappe gives a new record a Select's first option unless the options start with a blank line
+function getOptions(field) {
+  if (field.fieldtype === 'Link') return field.linksTo
+  if (field.fieldtype !== 'Select') return field.options || ''
+  const options = field.optionRows.map((o) => o.trim()).filter(Boolean)
+  return (field.startsEmpty ? ['', ...options] : options).join('\n')
+}
+
+function pick(object, keys) {
+  return Object.fromEntries(keys.map((key) => [key, object[key]]))
+}

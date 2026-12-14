@@ -1,0 +1,169 @@
+"""The one place that knows where a form part's layout is kept: CRM Fields Layout, for now.
+
+A part's layout goes in and out as plain sections, the same for every store:
+`{name, label, tab, collapsed, collapsible, columns: [{name, label, fields: [fieldname]}]}`.
+`tab` names the Details tab a section is on; `collapsed` is the Side Panel's "Starts collapsed";
+`collapsible` is read only, for drawing; a section without the key is collapsible, as FormLayoutSection draws it.
+"""
+
+import json
+
+import frappe
+from frappe.utils import random_string
+
+from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_default_layout
+from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel
+
+STORED_TYPES = {"Details": "Data Fields", "Side Panel": "Side Panel"}
+
+
+class FormLayoutStore:
+	"""A doctype's layout of one part (Details or Side Panel)."""
+
+	def __init__(self, doctype: str, part: str):
+		self.doctype = doctype
+		self.part = part
+		self.type = STORED_TYPES[part]
+
+	@property
+	def saved(self) -> list | None:
+		"""The stored layout as kept, or None when there is none."""
+		layouts = frappe.get_all(
+			"CRM Fields Layout", filters={"dt": self.doctype, "type": self.type}, pluck="layout", limit=1
+		)
+		return json.loads(layouts[0]) if layouts and layouts[0] else None
+
+	@property
+	def default(self) -> list:
+		if self.part == "Side Panel":
+			return get_default_side_panel(self.doctype)
+		return get_default_layout(self.doctype)
+
+	@property
+	def shown_default(self) -> list:
+		"""The default as the desktop record page shows it: no Side Panel field sections until a layout
+		is saved (see get_side_panel_layout)."""
+		return [] if self.part == "Side Panel" else self.default
+
+	def get_layout(self, default: bool = False) -> dict:
+		"""`{tabs, sections, is_default}`: the saved layout, else the default one."""
+		saved = None if default else self.saved
+		stored = saved or self.shown_default
+		tabs = self.get_tabs(stored)
+		sections = [to_section(section, tab["name"]) for tab in tabs for section in tab.pop("sections")]
+		return {"tabs": tabs if self.part == "Details" else [], "sections": sections, "is_default": not saved}
+
+	def save(self, sections: list[dict], tabs: list[dict] | None = None):
+		stored = self.saved or self.default
+		kept = {section.get("name"): section for tab in self.get_tabs(stored) for section in tab["sections"]}
+		merged = [from_section(section, kept.get(section.get("name")), self.part) for section in sections]
+		if self.part == "Side Panel":
+			layout = with_other_sections(merged, stored)
+		else:
+			layout = to_tabs([section.get("tab") for section in sections], merged, tabs or [])
+		self.write(json.dumps(layout))
+
+	def reset(self):
+		if name := frappe.db.exists("CRM Fields Layout", {"dt": self.doctype, "type": self.type}):
+			frappe.delete_doc("CRM Fields Layout", name)
+
+	def write(self, layout: str):
+		filters = {"dt": self.doctype, "type": self.type}
+		if name := frappe.db.exists("CRM Fields Layout", filters):
+			doc = frappe.get_doc("CRM Fields Layout", name)
+		else:
+			doc = frappe.new_doc("CRM Fields Layout")
+			doc.update(filters)
+		doc.layout = layout
+		doc.save()
+
+	def get_tabs(self, stored: list) -> list[dict]:
+		"""The stored layout as tabs of sections; the Side Panel's are its field sections, in one tab."""
+		if self.part == "Side Panel":
+			return [{"name": "", "sections": [s for s in stored if "columns" in s]}]
+		if stored and "sections" in stored[0]:
+			return [{**tab, "sections": list(tab["sections"])} for tab in stored]
+		return [{"name": "tab_" + random_string(4), "sections": list(stored)}]
+
+
+def to_section(section: dict, tab: str) -> dict:
+	return {
+		"name": section.get("name") or "section_" + random_string(4),
+		"label": section.get("label") or "",
+		"tab": tab,
+		"collapsed": section.get("opened") is False,
+		"collapsible": section.get("collapsible") is not False,
+		"columns": [to_column(column) for column in section.get("columns") or []] or [new_column()],
+	}
+
+
+def to_column(column: dict) -> dict:
+	fields = [
+		field.get("fieldname") if isinstance(field, dict) else field for field in column.get("fields") or []
+	]
+	return {
+		"name": column.get("name") or "column_" + random_string(4),
+		"label": column.get("label") or "",
+		"fields": [fieldname for fieldname in fields if fieldname],
+	}
+
+
+def new_column() -> dict:
+	return {"name": "column_" + random_string(4), "label": "", "fields": []}
+
+
+def from_section(section: dict, kept: dict | None, part: str) -> dict:
+	"""A section as CRM Fields Layout keeps it; keys this store does not edit stay as they were."""
+	kept = kept or {}
+	kept_columns = {column.get("name"): column for column in kept.get("columns") or []}
+	stored = {
+		**kept,
+		"name": section.get("name") or "section_" + random_string(4),
+		"label": section.get("label") or "",
+		"columns": [
+			from_column(column, kept_columns.get(column.get("name"))) for column in section["columns"]
+		],
+	}
+	if part == "Side Panel":
+		stored["opened"] = not section.get("collapsed")
+	elif stored["label"] != kept.get("label", ""):
+		stored["hideLabel"] = not stored["label"]
+	return stored
+
+
+def from_column(column: dict, kept: dict | None) -> dict:
+	stored = {**(kept or {}), "name": column.get("name") or "column_" + random_string(4)}
+	stored["fields"] = list(column.get("fields") or [])
+	if column.get("label"):
+		stored["label"] = column["label"]
+	else:
+		stored.pop("label", None)
+	return stored
+
+
+def to_tabs(tab_names: list, sections: list[dict], tabs: list[dict]) -> list[dict]:
+	"""Sections back into their tabs, in the order given.
+
+	A section on an unknown tab, or on a tab already passed, joins the tab before it.
+	"""
+	labels = {tab.get("name"): tab.get("label") for tab in tabs}
+	result = []
+	for tab_name, section in zip(tab_names, sections, strict=True):
+		is_next_tab = tab_name in labels and tab_name not in [tab["name"] for tab in result]
+		if not result or is_next_tab:
+			name = tab_name if tab_name in labels else "tab_" + random_string(4)
+			result.append({"name": name, "label": labels.get(name), "sections": []})
+		result[-1]["sections"].append(section)
+	for tab in result:
+		if not tab["label"]:
+			tab.pop("label")
+	return result
+
+
+def with_other_sections(field_sections: list[dict], stored: list[dict]) -> list[dict]:
+	"""The Side Panel's field sections, with its other sections (such as Contacts) kept in their places."""
+	layout = list(field_sections)
+	for index, section in enumerate(stored):
+		if "columns" not in section:
+			layout.insert(min(index, len(layout)), section)
+	return layout

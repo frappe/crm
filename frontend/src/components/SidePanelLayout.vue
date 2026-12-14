@@ -17,7 +17,7 @@
               :tooltip="__('Edit Fields Layout')"
               variant="ghost"
               :icon="EditIcon"
-              @click="showSidePanelModal = true"
+              @click="openCustomizeDialog('Side Panel')"
             />
           </slot>
         </template>
@@ -40,17 +40,11 @@
       </SidePanelSection>
     </template>
   </div>
-  <SidePanelModal
-    v-if="showSidePanelModal"
-    v-model="showSidePanelModal"
-    :doctype="doctype"
-    @reload="() => emit('reload')"
-  />
 </template>
 
 <script setup>
 import PanelFieldRow from '@/components/SidePanel/PanelFieldRow.vue'
-import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
+import { OPEN_CUSTOMIZE_DIALOG } from '@/components/CustomizeDialog/keys'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import { shownField } from '@/fieldKit/shownField'
 import { useDetailsTab } from '@/components/SidePanel/useDetailsTab'
@@ -62,7 +56,7 @@ import { usersStore } from '@/stores/users'
 import { isMobileView } from '@/composables/settings'
 import { SidePanelSection } from '@framework/ui'
 import { useDocument } from '@/data/document'
-import { ref, reactive, computed, watch, getCurrentInstance } from 'vue'
+import { reactive, computed, watch, getCurrentInstance, inject } from 'vue'
 
 const props = defineProps({
   sections: { type: Object, default: () => ({}) },
@@ -80,7 +74,8 @@ const emit = defineEmits(['beforeFieldChange', 'afterFieldChange', 'reload'])
 const { doctypesMeta } = getMeta(props.doctype)
 const { users, isManager } = usersStore()
 
-const showSidePanelModal = ref(false)
+// the record page's Customize dialog; elsewhere the panel has no pencil
+const openCustomizeDialog = inject(OPEN_CUSTOMIZE_DIALOG, null)
 const openSections = reactive({})
 
 let document = reactive({ doc: {}, fieldPropertyOverrides: {} })
@@ -200,6 +195,7 @@ function parsedSection(section, fields, editButtonAdded) {
   // a section with a component draws its own header, so it has no place for the pencil
   section.showEditButton = !(
     isMobileView.value ||
+    !openCustomizeDialog ||
     !isManager() ||
     isContactSection ||
     Boolean(section.component) ||
