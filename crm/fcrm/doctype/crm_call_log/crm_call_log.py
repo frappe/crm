@@ -11,7 +11,7 @@ from crm.api import lead as lead_api
 from crm.api.activity.interactions import record
 from crm.api.deprecation import moved_to
 from crm.fcrm.doctype.crm_notification.crm_notification import get_record_title
-from crm.integrations.api import get_contact_by_phone_number
+from crm.integrations.phone_lookup import find_contact_by_phone_number
 from crm.utils import seconds_to_duration
 
 CRM_REFERENCES = ("CRM Lead", "CRM Deal")
@@ -135,7 +135,7 @@ def get_recording_url_path(name, recording_url):
 	"""Where the browser plays a recording: a file on this site as is, any other through the proxy."""
 	if recording_url.startswith(("/files/", "/private/files/")):
 		return recording_url
-	return f"/api/method/crm.integrations.api.get_recording_url?call_log_name={name}"
+	return f"/api/method/crm.api.integrations.ui.get_recording_url?call_log_name={name}"
 
 
 def parse_call_log(call):
@@ -185,7 +185,7 @@ def get_call_contact(call, phone_number):
 	record the number is never used to guess who it was."""
 	doctype, name = call.get("reference_doctype"), call.get("reference_docname")
 	if doctype not in ("CRM Lead", "CRM Deal") or not name:
-		return get_contact_by_phone_number(phone_number)
+		return find_contact_by_phone_number(phone_number, readable_only=True)
 
 	if not frappe.has_permission(doctype, "read", name):
 		return {}

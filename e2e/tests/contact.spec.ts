@@ -7,7 +7,7 @@ const PHONE = { width: 390, height: 844 }
 // the integrations the page asks for once; Call shows only while one is on.
 // Exotel, as Twilio would fetch a token from Twilio for its phone in the browser
 async function setCalling(page: Page, enabled: boolean) {
-	await page.route('**/crm.integrations.api.is_call_integration_enabled*', (route) =>
+	await page.route('**/crm.api.integrations.ui.is_call_integration_enabled*', (route) =>
 		route.fulfill({
 			json: {
 				message: {
@@ -171,7 +171,7 @@ test.describe.serial('Contact on the generic pages', () => {
 		await expect(page.getByLabel('Email', { exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Call', exact: true })).toHaveCount(0)
 
-		await page.unroute('**/crm.integrations.api.is_call_integration_enabled*')
+		await page.unroute('**/crm.api.integrations.ui.is_call_integration_enabled*')
 		await setCalling(page, true)
 		await page.goto(`/crm/contacts/${encodeURIComponent(looseContact)}`)
 		await expect(page.getByLabel('Email', { exact: true })).toBeVisible()

@@ -65,6 +65,16 @@ FIRST_IMPORTS = (
 	"crm.fcrm.doctype.crm_invitation.crm_invitation",
 	"crm.fcrm.doctype.crm_form_script.crm_form_script",
 	"crm.fcrm.doctype.fcrm_note.fcrm_note",
+	"crm.api.integrations.enrichment",
+	"crm.api.integrations.erpnext",
+	"crm.api.integrations.telephony",
+	"crm.api.integrations.ui",
+	"crm.api.whatsapp",
+	"crm.domain_enrichment.api",
+	"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings",
+	"crm.integrations.api",
+	"crm.integrations.exotel.handler",
+	"crm.integrations.twilio.api",
 )
 
 

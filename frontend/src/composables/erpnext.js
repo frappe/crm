@@ -1,7 +1,7 @@
 import { createResource } from 'frappe-ui'
 import { computed, ref } from 'vue'
 
-const API = 'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings'
+const API = 'crm.api.integrations.ui'
 
 /**
  * Whoever can read ERPNext Quotations sees the deal Quotations tab. Asked once,
@@ -20,6 +20,7 @@ function askOnce(method) {
   return computed(() => {
     resource ??= createResource({
       url: `${API}.${method}`,
+      method: 'GET',
       cache: method,
       auto: true,
       onSuccess: (data) => (allowed.value = Boolean(data)),

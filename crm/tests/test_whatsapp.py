@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, call, patch
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
+from crm.api.integrations.ui import is_whatsapp_enabled, is_whatsapp_installed
 from crm.api.whatsapp import (
 	ALLOWED_WHATSAPP_ROLES,
 	CONFIRM_PARAM,
@@ -20,8 +21,6 @@ from crm.api.whatsapp import (
 	guard_doc_recipient_change,
 	guard_recipient_change,
 	installed,
-	is_whatsapp_enabled,
-	is_whatsapp_installed,
 	update_reference_modified,
 	validate,
 	validate_access,
@@ -423,7 +422,7 @@ class TestGuardRecipientChange(UnitTestCase):
 
 	def test_site_without_whatsapp_is_allowed(self):
 		with (
-			patch("crm.api.whatsapp.is_whatsapp_installed", return_value=False),
+			patch("crm.api.integrations.ui.is_whatsapp_installed", return_value=False),
 			patch(COUNT) as count,
 		):
 			guard_recipient_change("CRM Lead", "LEAD-1", OLD, NEW)
