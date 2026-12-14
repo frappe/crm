@@ -645,8 +645,23 @@ describe('script quick actions', () => {
     ])
     expect(actions).toEqual([
       { key: 'comment', label: 'Comment' },
-      { key: 'attach', label: 'Upload', icon: 'upload' },
+      {
+        key: 'attach',
+        label: 'Upload',
+        icon: expect.any(Function),
+        iconName: 'upload',
+      },
     ])
+  })
+
+  it("draw a script action's icon name from the sprite", () => {
+    const [, call] = addScriptQuickActions(builtIn, [
+      { key: 'call', label: 'Call', icon: 'lucide-rocket' },
+    ])
+    expect(call).toMatchObject({
+      icon: expect.any(Function),
+      iconName: 'lucide-rocket',
+    })
   })
 
   it('keep the actions that do not show with withHidden, each with isShown', () => {

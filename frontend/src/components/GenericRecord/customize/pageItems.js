@@ -1,3 +1,6 @@
+import { FIELDS_BLOCK } from '@/utils/fieldsBlock'
+import { isFieldSection } from '@/utils/pageExtensions'
+import { spriteIcon } from '@/utils/spriteIcon'
 import { reorderSubset } from './layoutList'
 
 /**
@@ -27,7 +30,7 @@ export function getTabItems(tabs, { builtinNames = [], scriptNames = [] }) {
   return tabs.map((tab) => ({
     name: tab.value,
     label: __(tab.label || tab.name),
-    icon: tab.iconLeft,
+    icon: tab.iconName || tab.iconLeft,
     isShown: tab.isShown !== false,
     defaultHidden: Boolean(tab.defaultHidden),
     reason: TAB_REASONS[tab.value]?.() || __('Not shown on this record'),
@@ -36,21 +39,63 @@ export function getTabItems(tabs, { builtinNames = [], scriptNames = [] }) {
 }
 
 /**
- * The side panel sections in page order. A field section, or a linked list's,
- * has a chevron, so it can start collapsed; `opened: false` says it does now.
- * Any section can be kept at the top; `isSticky` says whether it is now.
+ * The side panel sections in page order. The field sections are one item,
+ * the Fields block (FIELDS_BLOCK), in the place of the first: its `lines`
+ * are its sections, `{ name, label, count }`, in the Side Panel layout's
+ * order. A linked list's section has a chevron, so it can start collapsed;
+ * `opened: false` says it does now. Any section can be kept at the top;
+ * `isSticky` says whether it is now.
  */
 export function getSectionItems(sections) {
-  return sections.map((section) => ({
+  const items = []
+  for (const section of sections) {
+    if (!isFieldSection(section)) {
+      items.push(getSectionItem(section))
+      continue
+    }
+    let block = items.find((item) => item.name === FIELDS_BLOCK)
+    if (!block) items.push((block = getFieldsBlockItem(section)))
+    block.lines.push({
+      name: section.name,
+      label: getSectionLabel(section),
+      count: getFieldCount(section),
+    })
+    block.isShown ||= section.isShown !== false
+  }
+  return items
+}
+
+function getSectionItem(section) {
+  return {
     name: section.name,
     label: getSectionLabel(section),
     isShown: section.isShown !== false,
     reason: getSectionReason(section),
     canHide: true,
-    canCollapse: Boolean(section.columns || section.linkedList),
+    canCollapse: Boolean(section.linkedList),
     startsCollapsed: section.opened === false,
     isSticky: Boolean(section.sticky),
-  }))
+  }
+}
+
+function getFieldsBlockItem(section) {
+  return {
+    name: FIELDS_BLOCK,
+    label: __('Fields'),
+    lines: [],
+    isShown: false,
+    reason: __('Shows when one of its sections shows'),
+    canHide: true,
+    canCollapse: false,
+    isSticky: Boolean(section.sticky),
+  }
+}
+
+function getFieldCount(section) {
+  return (section.columns || []).reduce(
+    (count, column) => count + (column.fields?.length || 0),
+    0,
+  )
 }
 
 /**
@@ -73,7 +118,7 @@ export function getQuickActionItems(
       name: names[action.key] || action.key,
       key: action.key,
       label: __(action.label),
-      icon: action.icon,
+      icon: action.iconName || action.icon,
       isShown: action.isShown !== false,
       defaultHidden: Boolean(action.defaultHidden),
       reason: __('Not shown on this record'),
@@ -126,22 +171,15 @@ export function getShownActions(actions, list) {
   const listed = list.order
     .map((name) => list.items[name].key)
     .filter((key) => keys.includes(key))
-  return reorderSubset(keys, listed).map((key) =>
-    shown.find((action) => action.key === key),
-  )
-}
-
-/** A field section's field count by its name, from the side panel's sections. */
-export function getFieldCounts(sections) {
-  return Object.fromEntries(
-    sections
-      .filter((section) => section.columns)
-      .map((section) => [
-        section.name,
-        section.columns.reduce(
-          (count, column) => count + (column.fields?.length || 0),
-          0,
-        ),
-      ]),
-  )
+  return reorderSubset(keys, listed).map((key) => {
+    const action = shown.find((action) => action.key === key)
+    const name = names[key]
+    if (!name) return action
+    const icon = list.getIcon(name)
+    return {
+      ...action,
+      label: list.getLabel(name),
+      icon: icon === list.items[name].icon ? action.icon : spriteIcon(icon),
+    }
+  })
 }

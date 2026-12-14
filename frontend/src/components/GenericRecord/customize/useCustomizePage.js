@@ -21,12 +21,16 @@ import { LayoutList } from './layoutList'
 import { getFootnote, getNotices } from './notices'
 import {
   hasOldRow,
+  hasOwnNames,
   patchOwnLayout,
   readOwnList,
   readTeamLayout,
+  withoutOwnNames,
 } from './ownLayout'
 
 const LISTS = ['tabs', 'panelSections', 'quickActions']
+// the lists whose items take a label and an icon
+const NAMED_LISTS = ['tabs', 'quickActions']
 
 const API = 'crm.api.scripts'
 
@@ -87,7 +91,7 @@ export function useCustomizePage({
     state.isLoading = true
     try {
       const isTeam = scope === 'everyone'
-      const [{ readLayout }, context] = await Promise.all([
+      const [editor, context] = await Promise.all([
         loadSourceEditor(),
         isTeam ? getContext() : null,
       ])
@@ -96,11 +100,18 @@ export function useCustomizePage({
         showOwnLayout(!isTeam)
         await nextTick()
       }
+      const bases = isTeam
+        ? await getTeamBases(editor, context.script)
+        : await getOwnBases()
       Object.assign(
         state,
         isTeam
-          ? getTeamState(readLayout(context.script?.script), context)
-          : getOwnState(readLayout),
+          ? getTeamState(
+              editor.readLayout(context.script?.script),
+              context,
+              bases,
+            )
+          : getOwnState(editor.readLayout, bases),
         { scope, problems: [] },
       )
       return true
@@ -113,7 +124,37 @@ export function useCustomizePage({
     }
   }
 
-  function getTeamState(read, context) {
+  // the names and icons the page gives the tabs and quick actions without
+  // the user's own: drawn once without them, then with them again, in the
+  // same task, so nothing paints in between
+  async function getOwnBases() {
+    const own = userLayout.data
+    if (!hasOwnNames(own)) return {}
+    showOwnLayout(true, withoutOwnNames(own))
+    await nextTick()
+    const bases = getNames(getItems())
+    showOwnLayout(true)
+    await nextTick()
+    return bases
+  }
+
+  // the same without the names and icons the team's script gives them
+  async function getTeamBases(editor, script) {
+    const source = script?.script
+    const plain = source && editor.resetNames(source)
+    if (!source || plain === source) return {}
+    await replacePageScript(doctype, document, {
+      name: script.name,
+      source: plain,
+    })
+    await nextTick()
+    const bases = getNames(getItems())
+    await replacePageScript(doctype, document, { name: script.name, source })
+    await nextTick()
+    return bases
+  }
+
+  function getTeamState(read, context, bases) {
     const items = getItems()
     return {
       isCode: read.isCode,
@@ -125,12 +166,20 @@ export function useCustomizePage({
       ),
       script: context.script,
       ...Object.fromEntries(
-        LISTS.map((list) => [list, new LayoutList(items[list], read[list])]),
+        LISTS.map((list) => [
+          list,
+          new LayoutList(
+            items[list],
+            read[list],
+            null,
+            getOptions(list, bases),
+          ),
+        ]),
       ),
     }
   }
 
-  function getOwnState(readLayout) {
+  function getOwnState(readLayout, bases) {
     const rows = getScript(doctype, 'Form').scripts.data || []
     const team = readTeamLayout(rows, readLayout)
     const items = getItems()
@@ -147,6 +196,7 @@ export function useCustomizePage({
             items[list],
             readOwnList(own, list, team[list]),
             team[list],
+            getOptions(list, bases),
           ),
         ]),
       ),
@@ -370,6 +420,25 @@ export function useCustomizePage({
     reset,
     resetOwn,
   }
+}
+
+function getOptions(list, bases) {
+  return { bases: bases[list] || {}, hasNames: NAMED_LISTS.includes(list) }
+}
+
+// `{ tabs, quickActions }`, each `{ name: { label, icon } }`, from the page's items
+function getNames(items) {
+  return Object.fromEntries(
+    NAMED_LISTS.map((list) => [
+      list,
+      Object.fromEntries(
+        items[list].map((item) => [
+          item.name,
+          { label: item.label, icon: item.icon },
+        ]),
+      ),
+    ]),
+  )
 }
 
 function loadSourceEditor() {

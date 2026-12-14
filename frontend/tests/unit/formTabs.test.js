@@ -127,11 +127,14 @@ describe('mergeFormTabs', () => {
       { name: 'Summary', icon: 'lucide-sparkles', component },
       { name: 'Activity', icon: 'lucide-zap' },
     ])
+    // a name known only at runtime draws from the sprite; iconName keeps it
     const summary = tabs.find((tab) => tab.name === 'Summary')
-    expect(summary.iconLeft).toBe('lucide-sparkles')
+    expect(typeof summary.iconLeft).toBe('function')
+    expect(summary.iconName).toBe('lucide-sparkles')
     expect(summary).not.toHaveProperty('icon')
     const activity = tabs.find((tab) => tab.name === 'Activity')
-    expect(activity.iconLeft).toBe('lucide-zap')
+    expect(typeof activity.iconLeft).toBe('function')
+    expect(activity.iconName).toBe('lucide-zap')
     expect(activity).not.toHaveProperty('icon')
   })
 

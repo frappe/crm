@@ -90,6 +90,7 @@ describe('readOwnList', () => {
       isOrderCode: true,
       isItemsCode: false,
       codeItems: ['sms'],
+      definedItems: [],
     })
     expect(readOwnList(null, 'tabs', team).order).toBe(null)
   })

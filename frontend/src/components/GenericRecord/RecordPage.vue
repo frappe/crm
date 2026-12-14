@@ -205,30 +205,35 @@
         <Tabs
           v-else
           ref="tabsRef"
-          v-model="activeTab"
+          :modelValue="isCustomizing ? previewTab : activeTab"
           as="div"
           class="flex flex-1 flex-col overflow-hidden [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
-          @scroll.capture="(event) => onScroll(event, activeTab)"
+          @update:modelValue="(tab) => isCustomizing || (activeTab = tab)"
+          @scroll.capture="
+            (event) => isCustomizing || onScroll(event, activeTab)
+          "
         >
           <template v-if="isCustomizing">
-            <CustomizeTabBar :list="customize.state.tabs" />
+            <CustomizeTabBar
+              v-model:selected="previewTab"
+              :list="customize.state.tabs"
+              :scope="customize.state.scope"
+            />
             <CustomizeNotices :notices="customize.notices.value" />
-            <!-- no tab's content while the page is arranged: the hint, and the
-                 footnote under it as a quieter line -->
-            <div
-              class="flex flex-1 flex-col items-center justify-center gap-1 px-5 text-center text-ink-gray-5"
+            <p
+              v-if="customize.footnote.value"
+              class="px-5 pt-3 text-p-sm text-ink-gray-5"
             >
-              <p class="text-base">
-                {{
-                  __(
-                    'Drag tabs, quick actions and side panel sections to arrange the page',
-                  )
-                }}
-              </p>
-              <p v-if="customize.footnote.value" class="text-p-sm">
-                {{ customize.footnote.value }}
-              </p>
-            </div>
+              {{ customize.footnote.value }}
+            </p>
+            <!-- the selected tab's content shows under the bar, inert; one this
+                 record does not show has none -->
+            <p
+              v-if="!tabs.some((tab) => tab.value === previewTab)"
+              class="px-5 pt-4 text-base text-ink-gray-5"
+            >
+              {{ __('Not on this record') }}
+            </p>
           </template>
           <RecordTabBar v-else :tabs="tabs" :activeTab="activeTab">
             <RecordTabAction
@@ -245,9 +250,11 @@
             />
           </RecordTabBar>
           <TabPanel
-            v-for="tab in isCustomizing ? [] : tabs"
+            v-for="tab in tabs"
             :key="tab.value"
             :value="tab.value"
+            :inert="isCustomizing || undefined"
+            :class="isCustomizing && 'select-none opacity-60'"
           >
             <!-- a linked list spans the page as the list page does, with its own
                  gutter; every other tab sits in the centred column Details and the
@@ -335,13 +342,14 @@
           <CustomizeQuickActions
             :list="customize.state.quickActions"
             :actions="allQuickActions"
+            :scope="customize.state.scope"
           />
         </template>
         <template #customize>
           <CustomizePanelList
             :list="customize.state.panelSections"
-            :fieldCounts="fieldCounts"
-            @editFields="editSectionFields"
+            :scope="customize.state.scope"
+            @editFields="editSectionFields(null)"
           />
         </template>
       </RecordPanel>
@@ -407,7 +415,6 @@ import CustomizePanelList from '@/components/GenericRecord/customize/CustomizePa
 import CustomizeQuickActions from '@/components/GenericRecord/customize/CustomizeQuickActions.vue'
 import CustomizeTabBar from '@/components/GenericRecord/customize/CustomizeTabBar.vue'
 import {
-  getFieldCounts,
   getQuickActionItems,
   getSectionItems,
   getTabItems,
@@ -500,11 +507,13 @@ import {
 } from '@/utils/doctypeRoutes'
 import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
 import { isConnectionsSectionShown } from '@/utils/connections'
+import { applyFieldsBlock } from '@/utils/fieldsBlock'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
   addScriptQuickActions,
   getLinkedListDoctypes,
   getPanelLinkedListTabs,
+  isFieldSection,
   isPanelSectionOn,
   mergePanelSections,
   orderByName,
@@ -761,13 +770,24 @@ const slaSections = computed(() =>
 // A phone's side panel sections: field sections go in its Details sheet, the
 // others under the card or in tabs (splitPhoneSections); a script's
 // linkedList sections are tabs (getPanelLinkedListTabs).
-const panelSections = computed(() =>
-  orderByName(
+const panelSections = computed(() => {
+  const { items, order } = scriptPanelSections.value
+  return orderByName(
     mergePanelSections(
       [...slaSections.value, ...(sections.data || [])],
-      (document.panelSections || []).filter((s) => !s?.linkedList),
+      items.filter((s) => !s?.linkedList),
     ),
+    order,
+  )
+})
+// the scripts' panel sections and order with the field sections as one block
+const scriptPanelSections = computed(() =>
+  applyFieldsBlock(
+    document.panelSections,
     document.panelSectionOrder,
+    (sections.data || [])
+      .filter((section) => isFieldSection(section))
+      .map((section) => section.name),
   ),
 )
 const phoneSections = computed(() => splitPhoneSections(panelSections.value))
@@ -918,10 +938,10 @@ const allPanelSections = computed(() =>
         { ...connectionsSection.value, isShown: hasConnectionsSection.value },
         ...(sections.data || []).filter((section) => !section.is_default),
       ],
-      document.panelSections,
+      scriptPanelSections.value.items,
       { linkedListComponent: LinkedListPanel, docname: name, withHidden: true },
     ),
-    withNameFirst(document.panelSectionOrder, 'people'),
+    withNameFirst(scriptPanelSections.value.order, 'people'),
   ),
 )
 const savedPanelSections = computed(() =>
@@ -1156,7 +1176,9 @@ const customize = useCustomizePage({
   },
 })
 const isCustomizing = computed(() => customize.state.isOpen)
-const fieldCounts = computed(() => getFieldCounts(allPanelSections.value))
+// the tab Arrange page shows under its tab bar; it opens on the user's own
+const previewTab = ref(null)
+watch(isCustomizing, (isOpen) => isOpen && (previewTab.value = activeTab.value))
 const customizeStatus = computed(() => {
   const count = customize.changeCount.value
   if (!count) return ''
