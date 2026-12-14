@@ -1,12 +1,13 @@
 import frappe
+from frappe import _
 
 
-@frappe.whitelist()
-def create_email_account(data: dict):
+def make_email_account(data: dict) -> str:
+	"""Create an Email Account from a provider preset; IMAP credentials are checked first."""
 	service = data.get("service")
 	service_config = email_service_config.get(service)
 	if not service_config:
-		return "Service not supported"
+		frappe.throw(_("Email service {0} is not supported").format(service))
 
 	try:
 		email_doc = frappe.get_doc(
@@ -44,6 +45,7 @@ def create_email_account(data: dict):
 		email_doc.save()
 	except Exception as e:
 		frappe.throw(str(e))
+	return email_doc.name
 
 
 email_service_config = {

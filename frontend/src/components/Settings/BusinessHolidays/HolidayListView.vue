@@ -401,7 +401,7 @@ async function saveHolidayList() {
       holidayScreen.value = { ...holidayScreen.value, name: doc.name }
     } else {
       const name = await call<string>(
-        'crm.fcrm.doctype.crm_holiday_list.crm_holiday_list.save_holiday_list',
+        'crm.api.settings.save_holiday_list',
         { name: oldName, values },
       )
       if (name !== oldName) {

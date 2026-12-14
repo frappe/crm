@@ -755,7 +755,7 @@ class TestBooking(IntegrationTestCase):
 		self.assertNotIn(">Select…<", form)
 
 	def test_deleting_a_page_without_bookings_removes_its_form(self):
-		from crm.api.booking import list_pages
+		from crm.api.settings import list_booking_pages as list_pages
 
 		form = self.page.web_form
 		self.assertEqual(next(p for p in list_pages() if p.name == self.page.name).bookings, 0)
@@ -763,7 +763,7 @@ class TestBooking(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists("Web Form", form))
 
 	def test_a_page_with_bookings_is_kept(self):
-		from crm.api.booking import list_pages
+		from crm.api.settings import list_booking_pages as list_pages
 
 		self.book_as_guest(self.at(9))
 		self.assertEqual(next(p for p in list_pages() if p.name == self.page.name).bookings, 1)
@@ -791,7 +791,7 @@ class TestBooking(IntegrationTestCase):
 		self.assertNotIn("for update", sql.call_args.args[0].lower())
 
 	def test_a_host_edits_only_the_questions_on_their_page_form(self):
-		from crm.api.form import get_form_config, save_form
+		from crm.api.settings import get_form_config, save_form
 
 		saved = frappe.get_doc("Web Form", self.page.web_form)
 		frappe.set_user(HOSTS[0])
@@ -1057,7 +1057,7 @@ class TestBooking(IntegrationTestCase):
 		self.assertIn(to_iso(self.at(11)), slots)
 
 	def test_a_booking_survives_google_being_unreachable(self):
-		from crm.api.booking import hosts_without_google
+		from crm.api.settings.ui import hosts_without_google
 
 		self.page.location_type = "Google Meet"
 		self.page.save()
@@ -1086,7 +1086,7 @@ class TestBooking(IntegrationTestCase):
 		self.assertIn("Send Vera Visitor a link to join", host_mail["args"]["note"])
 
 	def test_google_status_for_page_settings(self):
-		from crm.api.booking import google_status
+		from crm.api.settings.ui import google_status
 
 		frappe.db.set_single_value("Google Settings", "enable", 0)
 		self.assertEqual(google_status([HOSTS[0]])["configured"], False)
@@ -1211,7 +1211,7 @@ class TestBooking(IntegrationTestCase):
 			self.assertNotIn(to_iso(self.at(10)), self.slots_on_monday())
 
 	def test_google_status_needs_a_page_editor_and_checks_only_crm_users(self):
-		from crm.api.booking import google_status, hosts_without_google
+		from crm.api.settings.ui import google_status, hosts_without_google
 
 		self.assertEqual(hosts_without_google(["Guest", HOSTS[0]]), [HOSTS[0]])
 		frappe.set_user("Guest")
@@ -1485,7 +1485,7 @@ class TestBooking(IntegrationTestCase):
 		self.assertIsNone(frappe.cache.get_value(key))
 
 	def test_a_manager_cannot_hide_the_booking_email_either(self):
-		from crm.api.form import get_form_config, save_form
+		from crm.api.settings import get_form_config, save_form
 
 		config = get_form_config(self.page.web_form)
 		fields = [

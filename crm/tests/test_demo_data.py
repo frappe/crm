@@ -9,7 +9,7 @@ class TestDemoData(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		from crm.demo.api import clear_demo_data
+		from crm.demo.data import clear_demo_data
 
 		clear_demo_data()
 
@@ -24,7 +24,7 @@ class TestDemoData(IntegrationTestCase):
 
 	def test_demo_users_opted_out_of_morning_digest(self):
 		from crm.api.dashboard.digest import is_opted_out
-		from crm.demo.api import clear_demo_data, create_demo_data
+		from crm.demo.data import clear_demo_data, create_demo_data
 		from crm.demo.users import DEMO_USER_EMAILS
 
 		clear_demo_data()
@@ -36,7 +36,7 @@ class TestDemoData(IntegrationTestCase):
 		clear_demo_data()
 
 	def test_demo_data_lifecycle(self):
-		from crm.demo.api import clear_demo_data, create_demo_data
+		from crm.demo.data import clear_demo_data, create_demo_data
 		from crm.demo.users import DEMO_USERS
 
 		DEMO_STATE_KEY = "crm_demo_data_created"
@@ -142,7 +142,7 @@ class TestDemoData(IntegrationTestCase):
 		self.assertIsNone(frappe.db.get_default(DEMO_DEALS_KEY))
 
 	def test_demo_users_get_no_emails(self):
-		from crm.demo.api import clear_demo_data, create_demo_data
+		from crm.demo.data import clear_demo_data, create_demo_data
 		from crm.demo.users import DEMO_USER_EMAILS
 
 		clear_demo_data()

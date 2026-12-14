@@ -683,8 +683,10 @@ import {
   Dropdown,
   ErrorMessage,
   call,
+  frappeRequest,
   toast,
   createResource,
+  useCall,
 } from 'frappe-ui'
 import FieldCard from '@/components/Settings/Forms/FieldCard.vue'
 import { fieldTypeIcon } from '@/components/Settings/Forms/fieldTypeIcon'
@@ -838,18 +840,19 @@ function hiddenSelectOptions(h) {
 }
 
 // cache of Link option lists (e.g. CRM Lead Status names) for hidden Link fields
+const LINK_OPTIONS_LIMIT = 500
 const linkOptions = reactive({})
 async function ensureLinkOptions(doctype) {
   if (!doctype || linkOptions[doctype]) return
   linkOptions[doctype] = []
   try {
-    const rows = await call('frappe.client.get_list', {
-      doctype,
-      fields: ['name'],
-      limit_page_length: 0,
-      order_by: 'name asc',
+    const read = useCall({
+      url: `/api/v2/document/${doctype}`,
+      method: 'GET',
+      params: { fields: ['name'], order_by: 'name asc', limit: LINK_OPTIONS_LIMIT },
+      immediate: false,
     })
-    linkOptions[doctype] = (rows || []).map((r) => r.name)
+    linkOptions[doctype] = ((await read.submit()) || []).map((r) => r.name)
   } catch {
     linkOptions[doctype] = []
   }
@@ -863,7 +866,11 @@ async function ensureGuestSelect(doctype) {
   if (!doctype || doctype in guestSelect) return
   guestSelect[doctype] = true
   try {
-    const res = await call('crm.api.form.link_field_guest_access', { doctype })
+    const res = await frappeRequest({
+      url: 'crm.api.settings.ui.link_field_guest_access',
+      method: 'GET',
+      params: { doctype },
+    })
     guestSelect[doctype] = !!res?.guest_can_select
   } catch {
     guestSelect[doctype] = true
@@ -874,7 +881,7 @@ async function grantGuestSelect(doctype) {
   if (!doctype || grantingSelect[doctype]) return
   grantingSelect[doctype] = true
   try {
-    const res = await call('crm.api.form.grant_guest_link_access', { doctype })
+    const res = await call('crm.api.settings.ui.grant_guest_link_access', { doctype })
     guestSelect[doctype] = !!res?.guest_can_select
     if (guestSelect[doctype]) {
       // records are now guest-visible — refresh the preview dropdown
@@ -1274,7 +1281,8 @@ function addBreak(fieldtype) {
 
 // load
 createResource({
-  url: 'crm.api.form.get_form_config',
+  url: 'crm.api.settings.get_form_config',
+  method: 'GET',
   params: { name: props.name },
   auto: true,
   onSuccess: (doc) => {
@@ -1324,7 +1332,8 @@ createResource({
 })
 
 const availableFields = createResource({
-  url: 'crm.api.form.get_form_fields',
+  url: 'crm.api.settings.ui.get_form_fields',
+  method: 'GET',
   makeParams: () => ({ document_type: form.document_type }),
 })
 
@@ -1392,8 +1401,10 @@ const doctypeModel = computed({
 
 async function requestDoctypeChange(newDt) {
   if (!newDt || newDt === form.document_type) return
-  const fields = await call('crm.api.form.get_form_fields', {
-    document_type: newDt,
+  const fields = await frappeRequest({
+    url: 'crm.api.settings.ui.get_form_fields',
+    method: 'GET',
+    params: { document_type: newDt },
   })
   const valid = new Set((fields || []).map((f) => f.fieldname))
   const wouldDrop = form.fields.filter(
@@ -1449,8 +1460,10 @@ async function commitDoctype(newDt, valid) {
   // rebuild hidden fields for the new doctype: its system-hidden fields (Status,
   // with the right options + default), plus any hidden fillable-mandatory field
   // that's still mandatory here (keeping the author's default)
-  const newHidden = await call('crm.api.form.get_hidden_seed', {
-    document_type: newDt,
+  const newHidden = await frappeRequest({
+    url: 'crm.api.settings.ui.get_hidden_seed',
+    method: 'GET',
+    params: { document_type: newDt },
   })
   const stillMandatory = hiddenFields.value.filter(
     (h) => catalog.has(h.fieldname) && mandatorySet.value.has(h.fieldname),
@@ -1502,7 +1515,7 @@ async function save({ silent = false } = {}) {
   // normalise from the model so every section break (incl. the first) persists
   form.fields = flattenModel()
   try {
-    const doc = await call('crm.api.form.save_form', {
+    const doc = await call('crm.api.settings.save_form', {
       name: form.name,
       form: {
         title: form.title,

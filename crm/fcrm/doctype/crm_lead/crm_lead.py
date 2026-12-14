@@ -114,7 +114,7 @@ class CRMLead(Document):
 
 	def before_insert(self):
 		# apply CRM enrichment (source/contact) when created via a web form
-		from crm.api.form import enrich_form_submission
+		from crm.api.settings.web_forms import enrich_form_submission
 
 		enrich_form_submission(self)
 

@@ -6,7 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api.automation import permitted_doctype_query
+from crm.api.settings.ui import permitted_doctype_query
 from crm.automation.actions import SendCRMNotification, SendEmailToRecord
 from crm.install import add_automation_flow_permissions
 
@@ -153,7 +153,7 @@ class TestAutomationFlowPermissions(IntegrationTestCase):
 		from frappe.desk.search import search_link
 
 		frappe.set_user(self.manager)
-		found = search_link("DocType", "CRM Lea", query="crm.api.automation.permitted_doctype_query")
+		found = search_link("DocType", "CRM Lea", query="crm.api.settings.ui.permitted_doctype_query")
 		self.assertIn("CRM Lead", [row["value"] for row in found])
 
 	def test_sales_manager_can_add_step_within_own_permissions(self):

@@ -114,10 +114,10 @@
 import {
   Button,
   Checkbox,
-  createResource,
   Dropdown,
   ErrorMessage,
   toast,
+  useList,
 } from 'frappe-ui'
 import { slaData, slaDataErrors, validateSlaData } from './utils'
 import { ConfirmDelete, getGridTemplateColumnsForTable } from '../../../utils'
@@ -138,21 +138,16 @@ const priorityData = ref({
 const priorityOptions = reactive([])
 provide('priorityOptions', priorityOptions)
 
-createResource({
-  url: 'frappe.client.get_list',
-  params: {
-    doctype: 'CRM Communication Status',
-    fields: ['name'],
-  },
-  auto: true,
+useList({
+  doctype: 'CRM Communication Status',
+  fields: ['name'],
+  limit: 100,
   onSuccess(data) {
-    priorityOptions.push(
-      ...data.map((p) => {
-        return {
-          label: p.name,
-          value: p.name,
-        }
-      }),
+    // a list refetch replaces the options instead of adding them twice
+    priorityOptions.splice(
+      0,
+      priorityOptions.length,
+      ...data.map((p) => ({ label: p.name, value: p.name })),
     )
     if (!step.value.data) {
       slaData.value.priorities = priorityOptions.map((p, index) => {
