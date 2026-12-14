@@ -8,12 +8,15 @@ from frappe.query_builder import JoinType
 from frappe.translate import get_translated_doctypes
 from frappe.utils import get_datetime
 
+from crm.api import record
+from crm.api.deprecation import moved_to
+from crm.api.record.fields_layout import get_permlevel_access
 from crm.fcrm.doctype.crm_call_log.crm_call_log import parse_call_log
-from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_permlevel_access
 from crm.integrations.sla import STATUS_SOURCE_FIELDS
 
 
 @frappe.whitelist()
+@moved_to(record.get_activities)
 def get_activities(name: str):
 	"""Return the timeline of a Lead or Deal: field changes, emails, comments, calls, notes, tasks and attachments."""
 	if frappe.db.exists("CRM Deal", name):

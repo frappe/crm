@@ -19,7 +19,7 @@ export function getFieldsLayout(doctype, type) {
     layouts.set(
       key,
       createResource({
-        url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+        url: 'crm.api.record.ui.get_fields_layout',
         method: 'GET',
         cache: [type, doctype],
         params: { doctype, type },

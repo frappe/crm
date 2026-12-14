@@ -5,8 +5,12 @@ from frappe.tests import IntegrationTestCase
 
 from crm.page_scripts.schema import PageSchema
 
-SIDE_PANEL = "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections"
-FIELDS_LAYOUT = "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout"
+SIDE_PANEL = "crm.api.record.ui.get_sidepanel_sections"
+FIELDS_LAYOUT = "crm.api.record.ui.get_fields_layout"
+OLD_PATHS = {
+	"crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections": SIDE_PANEL,
+	"crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout": FIELDS_LAYOUT,
+}
 
 
 class TestFieldsLayoutContract(IntegrationTestCase):
@@ -20,6 +24,15 @@ class TestFieldsLayoutContract(IntegrationTestCase):
 			method = frappe.get_attr(path)
 			self.assertIn(method, frappe.whitelisted, path)
 			self.assertEqual(list(inspect.signature(method).parameters), arguments, path)
+
+	def test_old_paths_still_answer(self):
+		# released apps and scripts call the DocType module paths
+		for old, new in OLD_PATHS.items():
+			self.assertEqual(frappe.get_attr(old).replaced_by, new)
+		self.assertEqual(
+			frappe.call(next(iter(OLD_PATHS)), doctype="CRM Lead"),
+			frappe.call(SIDE_PANEL, doctype="CRM Lead"),
+		)
 
 	def test_page_script_section_source_takes_a_get(self):
 		# the page script engine reads a script's section names from the schema's source with a GET

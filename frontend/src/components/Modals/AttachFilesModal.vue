@@ -29,7 +29,7 @@ const show = defineModel({ type: Boolean })
 
 // the dialog reads its options once, so it mounts only after these load
 const defaults = useCall({
-  url: '/api/v2/method/crm.api.get_file_uploader_defaults',
+  url: '/api/v2/method/crm.api.record.ui.get_file_uploader_defaults',
   params: () => ({ doctype: props.doctype }),
   cacheKey: ['file_uploader_defaults', props.doctype],
   immediate: false,

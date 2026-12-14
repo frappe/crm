@@ -1,9 +1,8 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import page_layout
+from crm.api.record import ui as page_layout
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_user_with_role
-from crm.tests.test_record_api import AgentApiRules
 
 READER = "page-layout-reader@example.com"
 NO_ACCESS = "page-layout-no-access@example.com"
@@ -21,11 +20,7 @@ KEPT = {
 }
 
 
-class TestPageLayoutApiRules(AgentApiRules, IntegrationTestCase):
-	api_module = page_layout
-	methods = frozenset({"get_my_page_layout", "save_my_page_layout", "reset_my_page_layout"})
-	reads = frozenset({"get_my_page_layout"})
-
+class TestPageLayoutReads(IntegrationTestCase):
 	def test_the_read_does_not_write(self):
 		writes = frappe.db.transaction_writes
 		page_layout.get_my_page_layout("CRM Deal")

@@ -8,13 +8,13 @@ from frappe import _
 from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 
-from crm.api.additional_activities import (
+from crm.api.exchange_rate import get_exchange_rate
+from crm.api.record.additional_activities import (
 	SLA_TRACKING_FIELDS,
 	get_call_note_and_task_rows,
 	get_other_record_rows,
 	get_sla_rows,
 )
-from crm.api.exchange_rate import get_exchange_rate
 from crm.api.whatsapp import guard_doc_recipient_change
 from crm.fcrm.doctype.crm_products.crm_products import set_product_totals
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla

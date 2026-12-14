@@ -1,5 +1,12 @@
 import frappe
 
+try:
+	from frappe.desk.link_title import get_doc_link_titles
+except ImportError:  # Frappe 15 and 16
+	from frappe.desk.form.load import get_title_values_for_link_and_dynamic_link_fields
+
+	get_doc_link_titles = None
+
 STANDARD_USER_FIELDS = ("owner", "modified_by")
 
 
@@ -61,3 +68,12 @@ def get_link_title_field(doctype) -> str | None:
 	if not (frappe.has_permission(doctype, "select") or frappe.has_permission(doctype, "read")):
 		return None
 	return title_field
+
+
+def get_record_link_titles(doc) -> dict[str, str]:
+	"""Titles of the records `doc`'s own Link and Dynamic Link fields point to, child rows left out."""
+	if get_doc_link_titles:
+		titles = get_doc_link_titles(doc, with_children=False)
+	else:
+		titles = get_title_values_for_link_and_dynamic_link_fields(doc)
+	return {key: title for key, title in titles.items() if title}

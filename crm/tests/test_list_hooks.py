@@ -4,9 +4,9 @@ import frappe
 from frappe.model.document import get_controller
 from frappe.tests import IntegrationTestCase
 
-from crm.api.additional_activities import get_call_note_and_task_rows
 from crm.api.doc import get_data
 from crm.api.lists import get_kanban_view, get_list_view
+from crm.api.record.additional_activities import get_call_note_and_task_rows
 from crm.fcrm.doctype.crm_call_log import crm_call_log
 from crm.fcrm.doctype.crm_call_log.test_crm_call_log import create_test_call_log
 

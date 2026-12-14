@@ -7,6 +7,7 @@ from crm.api.lists import fields as list_fields
 from crm.api.lists import ui as list_ui
 from crm.api.lists.query import KanbanQuery, ListQuery, get_count, prepare_filters
 from crm.api.lists.views import get_views
+from crm.api.record import ui as record_ui
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 
 
@@ -169,9 +170,9 @@ def remove_assignments(doctype: str, name: str, assignees: str | list):
 
 
 @frappe.whitelist()
-@moved_to(record_api.mark_as_seen)
+@moved_to(record_ui.mark_as_seen)
 def add_seen(doctype: str, name: str):
-	record_api.mark_as_seen(doctype, name)
+	record_ui.mark_as_seen(doctype, name)
 
 
 @frappe.whitelist()

@@ -37,7 +37,7 @@ const API = 'crm.api.scripts'
 /**
  * The Arrange page's edit mode on a doctype's record page. It edits one of
  * two layers of the tab, side panel and quick action layout: the user's own
- * (`scope` 'me', crm.api.page_layout, data/userLayout.js), which every user
+ * (`scope` 'me', crm.api.record.ui, data/userLayout.js), which every user
  * has, or, for a System Manager who `canChooseScope()`, the team's
  * ('everyone'): the layout keys of the site's Form page script, saved with
  * save_script, the API an agent uses. The page shows the user's own layout

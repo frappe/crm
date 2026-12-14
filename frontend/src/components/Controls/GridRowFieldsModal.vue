@@ -74,7 +74,7 @@ function getParams() {
 }
 
 const tabs = createResource({
-  url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+  url: 'crm.api.record.ui.get_fields_layout',
   method: 'GET',
   cache: ['GridRowFieldsModal', _doctype.value, props.parentDoctype],
   params: getParams(),
@@ -114,11 +114,11 @@ function saveChanges() {
   })
   loading.value = true
   call(
-    'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.save_fields_layout',
+    'crm.api.record.ui.save_fields_layout',
     {
       doctype: _doctype.value,
       type: 'Grid Row',
-      layout: JSON.stringify(_tabs),
+      layout: _tabs,
     },
   ).then(() => {
     loading.value = false

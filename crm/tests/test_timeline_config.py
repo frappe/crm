@@ -5,7 +5,7 @@ from frappe.desk.doctype.todo.todo import ToDo
 from frappe.tests import IntegrationTestCase
 
 from crm.api import record
-from crm.api.timeline import get_timeline_config
+from crm.api.record.timeline import get_timeline_config
 
 HIDE_COMMENTS = {"hide": ["comment"]}
 HIDE_FIELDS = {"hide_fields": ["description"]}
