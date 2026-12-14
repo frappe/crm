@@ -83,6 +83,7 @@ import { getListControls, loadListControls } from '@/data/listControls'
 import { SYNTHETIC_COLUMNS } from '@/utils/columnMenu'
 import { createDialog } from '@/utils/dialogs'
 import { openDataImport } from '@/composables/dataImportDialog'
+import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'
 import { getViewSplitFields, withStandardUserFields } from '@/utils/genericList'
 import { usersStore } from '@/stores/users'
@@ -206,46 +207,77 @@ async function saveQuickFilters(fields) {
   editedQuickFilters.value = null
 }
 
-const moreOptions = computed(() => {
+const moreOptions = computed(() => getMoreOptions(besideRow, controlRow))
+
+// the page's right-click menu: Filter and More's items; what they open waits
+// for the menu to close, and Sort and Columns open under More, as from the palette
+const menuOptions = computed(() => {
+  const groups = getMoreOptions(afterMenuRow, afterMenuRow)
+  const view = groups.find((group) => group.group === 'view')
+  view?.options.unshift({
+    label: __('Filter'),
+    icon: 'lucide-list-filter',
+    shortcut: SHORTCUTS.filter,
+    onClick: () => afterMenuCloses(() => openFilter()),
+  })
+  return groups
+})
+
+function getMoreOptions(panelRow, openRow) {
   const groups = [
     { group: 'switches', hideLabel: true, options: props.switchOptions },
-    { group: 'view', hideLabel: true, options: viewOptions.value },
+    {
+      group: 'view',
+      hideLabel: true,
+      options: getViewOptions(panelRow, openRow),
+    },
     { group: 'customize', hideLabel: true, options: customizeOptions.value },
     { group: 'data', hideLabel: true, options: dataOptions.value },
   ]
   return groups.filter((group) => group.options.length)
-})
+}
 
 // a row that opens its panel beside the menu, as a submenu would
-const besideRow = (name, label, icon) => ({
-  label,
-  icon,
-  slots: {
-    suffix: () =>
-      h('span', {
-        class: 'lucide-chevron-right ms-auto size-4 text-ink-gray-5',
-        'aria-hidden': 'true',
-      }),
-  },
-  onClick: (event) => {
-    // the menu stays open while the panel is in use
-    event.preventDefault()
-    // the picked row is the menu's focused item
-    openBeside(name, document.activeElement)
-  },
-})
-
-const viewOptions = computed(() =>
-  [
-    besideRow('sort', __('Sort'), 'lucide-arrow-up-down'),
-    isKanban && {
-      label: __('Kanban settings'),
-      icon: 'lucide-settings-2',
-      onClick: () => openControl('kanban'),
+function besideRow(name, label, icon) {
+  return {
+    label,
+    icon,
+    slots: {
+      suffix: () =>
+        h('span', {
+          class: 'lucide-chevron-right ms-auto size-4 text-ink-gray-5',
+          'aria-hidden': 'true',
+        }),
     },
-    hasColumns && besideRow('columns', __('Columns'), 'lucide-columns-3'),
-  ].filter(Boolean),
-)
+    onClick: (event) => {
+      // the menu stays open while the panel is in use
+      event.preventDefault()
+      // the picked row is the menu's focused item
+      openBeside(name, document.activeElement)
+    },
+  }
+}
+
+function controlRow(name, label, icon) {
+  return { label, icon, onClick: () => openControl(name) }
+}
+
+// the menu gives the focus back as it closes, which would close a panel opened at once
+function afterMenuRow(name, label, icon) {
+  return {
+    label,
+    icon,
+    onClick: () => afterMenuCloses(() => openControl(name)),
+  }
+}
+
+function getViewOptions(panelRow, openRow) {
+  return [
+    panelRow('sort', __('Sort'), 'lucide-arrow-up-down'),
+    isKanban && openRow('kanban', __('Kanban settings'), 'lucide-settings-2'),
+    hasColumns && panelRow('columns', __('Columns'), 'lucide-columns-3'),
+  ].filter(Boolean)
+}
 
 const customizeOptions = computed(() => {
   if (!isManager()) return []
@@ -425,6 +457,7 @@ defineExpose({
   openControl,
   openFilter,
   quickFilterFields,
+  menuOptions,
   moreOptions: computed(() =>
     moreOptions.value
       .filter((group) => group.group !== 'view')
