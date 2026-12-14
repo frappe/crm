@@ -23,6 +23,7 @@
             :scope="scope"
             :selected="selected === tab.name"
             :editing="editing === tab.name"
+            :editFields="editFields"
             @select="emit('update:selected', tab.name)"
             @update:editing="
               (isEditing) => (editing = isEditing ? tab.name : null)
@@ -69,6 +70,8 @@ const props = defineProps({
   scope: { type: String, required: true },
   /** The tab whose content shows under the bar. */
   selected: { type: String, default: null },
+  /** Opens the Customize dialog on the Details tab's fields; none for a user who cannot edit them. */
+  editFields: { type: Function, default: null },
 })
 
 const emit = defineEmits(['update:selected'])

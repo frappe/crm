@@ -42,7 +42,7 @@
             :list="list"
             :name="item.name"
             :scope="scope"
-            :editFields="item.name === FIELDS_BLOCK ? onEditFields : null"
+            :editFields="item.name === FIELDS_BLOCK ? editFields : null"
           />
         </template>
       </Draggable>
@@ -62,9 +62,9 @@ const props = defineProps({
   list: { type: Object, required: true },
   /** 'me' or 'everyone'. */
   scope: { type: String, required: true },
+  /** Opens the Customize dialog on the side panel's fields; none for a user who cannot edit them. */
+  editFields: { type: Function, default: null },
 })
-
-const emit = defineEmits(['editFields'])
 
 const groups = computed(() => {
   const top = props.list.getPlacedBySticky(true)
@@ -103,8 +103,4 @@ const drag = useSortDrag((names, key) => {
       next[other] = current[other].filter((name) => !names.includes(name))
   props.list.arrange(next.top, next.rest, next.hidden)
 })
-
-function onEditFields() {
-  emit('editFields')
-}
 </script>

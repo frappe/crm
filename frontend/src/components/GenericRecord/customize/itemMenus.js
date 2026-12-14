@@ -3,6 +3,8 @@ import { spriteIcon } from '@/utils/spriteIcon'
 import { h } from 'vue'
 import { getLockNote } from './notices'
 
+const DETAILS_TAB = 'details'
+
 /**
  * The Arrange page's menus, the same from an item's ⋯ and from a
  * right-click, as frappe-ui Dropdown and ContextMenu options. Moves come
@@ -11,15 +13,25 @@ import { getLockNote } from './notices'
  * `scope` 'me' or 'everyone'.
  */
 
-/** A tab: Move left, Move right · Rename, Change icon…, reset · Hide. */
-export function getTabMenu(list, name, { scope, onRename, onChangeIcon }) {
+/**
+ * A tab: Move left, Move right · Rename, Change icon…, reset · Edit fields…
+ * on the Details tab · Hide.
+ */
+export function getTabMenu(
+  list,
+  name,
+  { scope, onRename, onChangeIcon, onEditFields },
+) {
   return withoutEmpty([
     getMoveGroup(list, name, scope, [
       [-1, __('Move left'), 'lucide-arrow-left'],
       [1, __('Move right'), 'lucide-arrow-right'],
     ]),
     getNameGroup(list, name, { scope, onRename, onChangeIcon }),
-    group('show', [getHideOption(list, name, scope)]),
+    group('show', [
+      name === DETAILS_TAB && getEditFieldsOption(onEditFields),
+      getHideOption(list, name, scope),
+    ]),
   ])
 }
 
@@ -36,11 +48,7 @@ export function getCardMenu(list, name, { scope, onEditFields }) {
   moves.options.push(getLineOption(list, name, scope))
   const own =
     name === FIELDS_BLOCK
-      ? onEditFields && {
-          label: __('Edit fields…'),
-          icon: 'lucide-list',
-          onClick: onEditFields,
-        }
+      ? getEditFieldsOption(onEditFields)
       : item.canCollapse && getCollapsedOption(list, name, scope)
   return withoutEmpty([
     moves,
@@ -175,6 +183,16 @@ function getNameGroup(list, name, { scope, onRename, onChangeIcon }) {
       onClick: () => list.resetName(name),
     })
   return group('name', options)
+}
+
+// opens the Customize dialog; none without onEditFields
+function getEditFieldsOption(onEditFields) {
+  if (!onEditFields) return null
+  return {
+    label: __('Edit fields…'),
+    icon: 'lucide-list',
+    onClick: onEditFields,
+  }
 }
 
 function getHideOption(list, name, scope) {
