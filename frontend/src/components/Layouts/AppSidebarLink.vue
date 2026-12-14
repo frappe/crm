@@ -1,9 +1,12 @@
 <template>
   <SidebarItem
     :route="link.to"
+    :href="link.href"
+    :target="link.newTab ? '_blank' : undefined"
+    :rel="link.newTab ? 'noopener noreferrer' : undefined"
     :label="label"
     :active="active"
-    @click="emit('select', $event, link.key)"
+    @click="!link.href && emit('select', $event, link.key)"
     @pointerenter="link.warm?.()"
     @focus="link.warm?.()"
   >

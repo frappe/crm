@@ -18,6 +18,8 @@ def get_sidebar() -> list[dict]:
 	icon, link_type, link_to, child (1 for a row in the section above it), collapsible and
 	keep_closed. A section is a "Section Break" row followed by its rows with child 1.
 	A "View" row opens a saved view: link_type is "CRM View Settings" and link_to the view's name.
+	A "Link" row with link_type "URL" opens its url, a web address or a path on this site, and
+	also has open_in_new_tab.
 	"""
 	check_crm_user()
 	return sidebar.get_items()

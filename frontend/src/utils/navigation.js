@@ -66,6 +66,16 @@ export const DOCTYPE_ICON = 'table'
 export const VIEW_ICON = 'list-filter'
 export const SECTION_ICON = 'folder'
 const VIEW_SECTION_ICONS = { public_views: 'globe', pinned_views: 'pin' }
+export const URL_ICON = 'link'
+
+// What a link row may open, as the server checks it: a web address, or a path on
+// this site. `//` and `/\` would leave for another host; no other scheme is taken.
+const SAFE_URL = /^(https?:\/\/[^\s/?#]+|\/(?![/\\]))\S*$/i
+
+/** Whether a link row may open `url`. */
+export function isSafeUrl(url) {
+  return typeof url === 'string' && SAFE_URL.test(url)
+}
 
 /** DocTypes a built-in page already opens, with that page's label. A sidebar row cannot open them. */
 export const BUILT_IN_DOCTYPES = Object.fromEntries(
@@ -159,6 +169,7 @@ function sidebarSection(item) {
 
 function sidebarLink(item) {
   if (item.type === 'CRM Page') return pageLink(item)
+  if (item.link_type === 'URL') return urlLink(item)
   const to = item.link_type === 'DocType' && getDoctypeRoute(item.link_to)
   if (!to) return null
   return {
@@ -182,6 +193,18 @@ function viewLink(item, getView) {
     icon: item.icon || viewIcon(view),
     to,
     ...goToOf(item),
+  }
+}
+
+/** A link row opens its address as a plain link, not through the router. */
+function urlLink(item) {
+  if (!isSafeUrl(item.url)) return null
+  return {
+    key: item.key,
+    label: item.label || item.url,
+    icon: item.icon || URL_ICON,
+    href: item.url,
+    newTab: Boolean(item.open_in_new_tab),
   }
 }
 

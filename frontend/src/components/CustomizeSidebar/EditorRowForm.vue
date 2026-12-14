@@ -1,4 +1,4 @@
-<!-- Adds a DocType, a saved view or a section to the layer being edited. -->
+<!-- Adds a DocType, a saved view, a link or a section to the layer being edited. -->
 <template>
   <form
     class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5"
@@ -49,6 +49,31 @@
           }}
         </p>
       </template>
+      <template v-else-if="type === 'URL'">
+        <FormControl
+          v-model="label"
+          type="text"
+          :label="__('Label')"
+          :placeholder="__('Team report')"
+          :error="gap || undefined"
+          @update:model-value="clearErrors"
+        />
+        <FormControl
+          v-model="url"
+          type="text"
+          :label="__('Opens')"
+          placeholder="/team-report"
+          @update:model-value="clearErrors"
+        />
+        <Checkbox v-model="openInNewTab" :label="__('Open in a new tab')" />
+        <p class="text-p-sm text-ink-gray-5">
+          {{
+            __(
+              'A web address (https://…) or a path on this site (/…), such as a page another app serves. It opens as a plain link.',
+            )
+          }}
+        </p>
+      </template>
       <template v-else>
         <FormControl
           v-model="label"
@@ -81,7 +106,7 @@
 import DoctypePicker from './DoctypePicker.vue'
 import EditorPaneHeading from './EditorPaneHeading.vue'
 import ViewPicker from './ViewPicker.vue'
-import { addDoctype, addSection, addView, editor } from './editor'
+import { addDoctype, addSection, addUrl, addView, editor } from './editor'
 import { viewsStore } from '@/stores/views'
 import { Checkbox, FormControl } from 'frappe-ui'
 import { ref } from 'vue'
@@ -93,6 +118,7 @@ const props = defineProps({
 const TITLES = {
   DocType: __('Add a DocType'),
   View: __('Add a saved view'),
+  URL: __('Add a link'),
   Section: __('Add a section'),
 }
 
@@ -101,6 +127,8 @@ const { getView } = viewsStore()
 const doctype = ref(null)
 const view = ref(null)
 const label = ref('')
+const url = ref('')
+const openInNewTab = ref(false)
 const collapsible = ref(true)
 const keepClosed = ref(false)
 const gap = ref(null)
@@ -119,6 +147,10 @@ function submit() {
   if (props.type === 'View') {
     if (!view.value) return (gap.value = __('Pick a saved view.'))
     return addView(getView(view.value))
+  }
+  if (props.type === 'URL') {
+    if (!label.value.trim()) return (gap.value = __('Give the link a label.'))
+    return addUrl(label.value, url.value.trim(), openInNewTab.value)
   }
   if (!label.value.trim()) {
     return (gap.value = __('Give the section a label.'))
