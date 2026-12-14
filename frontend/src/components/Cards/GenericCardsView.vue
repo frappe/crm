@@ -105,6 +105,8 @@ const props = defineProps({
   scriptColumns: { type: Array, default: () => [] },
   rowActions: { type: Array, default: () => [] },
   scriptBulkActions: { type: Array, default: () => [] },
+  // false: no bulk Edit or Assign To (a list script's bulkEdit)
+  bulkEdit: { type: Boolean, default: true },
 })
 
 const emit = defineEmits([
@@ -124,7 +126,7 @@ const bulkMenuOpen = ref(false)
 const contextMenu = shallowRef(null)
 
 const bulkActionOptions = computed(() =>
-  getBulkActionOptions(props.list.data?.permissions),
+  getBulkActionOptions(props.list.data?.permissions, props.bulkEdit),
 )
 const selected = computed(() => new Set(selection.value))
 const bulkLayout = computed(() =>

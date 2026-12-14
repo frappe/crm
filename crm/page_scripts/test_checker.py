@@ -1288,6 +1288,27 @@ class TestRowReads(IntegrationTestCase):
 		result = check(script, "CRM Call Log", "List")
 		self.assertEqual(codes(result), [])
 
+	def test_a_list_turns_off_bulk_edit_and_import_and_reloads(self):
+		script = """export default {
+  fetch: ['status'],
+  bulkEdit: false,
+  import: false,
+  pageFilterLabel: (filters) => filters.status,
+  autoReload: { seconds: 5, when: (row) => row.status === 'Completed' },
+}"""
+		self.assertEqual(codes(check(script, "CRM Call Log", "List")), [])
+		# when(row) reads only the row's loaded fields; a switch is a boolean
+		unread = check(
+			"export default { autoReload: { seconds: 5, when: (row) => row.end_time } }",
+			"CRM Call Log",
+			"List",
+		)
+		self.assertEqual(codes(unread), [("not_fetched", "row.end_time")])
+		wrong = check(
+			"export default { bulkEdit: () => false, autoReload: { every: 5 } }", "CRM Call Log", "List"
+		)
+		self.assertEqual(codes(wrong), [("wrong_type", "bulkEdit"), ("unknown_property", "autoReload.every")])
+
 	def test_a_list_titles_its_rows(self):
 		script = """export default {
   fetch: ['from'],

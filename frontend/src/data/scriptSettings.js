@@ -67,6 +67,21 @@ const SETTINGS = {
       initial: () => null,
       check: (value) => value == null || isObject(value),
     },
+    // false turns off the selection bar's Edit and Assign To, and Import
+    bulkEdit: listSwitch('bulkEdit'),
+    import: listSwitch('import'),
+    // (filters) => the chip's text for the filters a link brought
+    pageFilterLabel: {
+      store: 'pageFilterLabel',
+      initial: () => null,
+      check: (value) => value == null || typeof value === 'function',
+    },
+    // { seconds, when(row) }: reload while a shown row passes `when`
+    autoReload: {
+      store: 'autoReload',
+      initial: () => null,
+      check: (value) => value == null || isObject(value),
+    },
   },
   Kanban: {
     columns: { store: 'columns', initial: emptyList, check: isList },
@@ -89,6 +104,14 @@ const SETTINGS = {
     bodyLines: cardValue('bodyLines'),
     footer: { store: 'footer', initial: () => null, check: isList },
   },
+}
+
+function listSwitch(store) {
+  return {
+    store,
+    initial: () => null,
+    check: (value) => value == null || typeof value === 'boolean',
+  }
 }
 
 function cardValue(store) {

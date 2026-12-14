@@ -382,6 +382,13 @@ describe('generic views and actions', () => {
       showCancel: false,
     })
     const all = { write: 1, delete: 1, export: 1, submit: 1, cancel: 1 }
+    // a list script's bulkEdit: false drops Edit and Assign To, not the rest
+    expect(getBulkActionOptions(all, false)).toMatchObject({
+      hideEdit: true,
+      hideAssign: true,
+      hideDelete: false,
+      showExport: true,
+    })
     expect(getBulkActionOptions(all)).toEqual({
       hideEdit: false,
       hideAssign: false,

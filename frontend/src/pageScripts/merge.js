@@ -18,7 +18,15 @@ const VIEW_STORES = {
   List: {
     lists: ['actions', 'rowActions', 'bulkActions', 'columns', 'switches'],
     names: ['fetch'],
-    values: ['create', 'emptyState', 'rowTitle'],
+    values: [
+      'create',
+      'emptyState',
+      'rowTitle',
+      'bulkEdit',
+      'import',
+      'pageFilterLabel',
+      'autoReload',
+    ],
   },
   Kanban: {
     lists: ['columns'],

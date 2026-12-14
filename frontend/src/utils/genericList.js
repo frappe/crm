@@ -289,11 +289,14 @@ export function getAllowedViews(fields, doctype = null) {
     : views.filter((type) => type !== 'kanban')
 }
 
-/** Bulk actions the user may run, from get_data's permissions. */
-export function getBulkActionOptions(permissions = {}) {
+/**
+ * Bulk actions the user may run, from get_data's permissions. `bulkEdit`
+ * false (a list script's) drops Edit and Assign To.
+ */
+export function getBulkActionOptions(permissions = {}, bulkEdit = true) {
   return {
-    hideEdit: !permissions.write,
-    hideAssign: !permissions.write,
+    hideEdit: !permissions.write || !bulkEdit,
+    hideAssign: !permissions.write || !bulkEdit,
     hideDelete: !permissions.delete,
     showExport: !!permissions.export,
     showSubmit: !!permissions.submit,
