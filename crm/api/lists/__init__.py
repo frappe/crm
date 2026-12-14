@@ -54,7 +54,7 @@ def get_list_view(
 	view_name: a saved CRM View Settings to use.
 	view_type: "list", "group_by" to group the records by group_by_field, or "cards" for
 		records with only name and fields.
-	group_by_field: the field to group by; defaults to a Select field.
+	group_by_field: the field to group by; defaults to status, else owner.
 	columns: the columns to show, each a dict with key, label, type and width.
 	fields: extra fields to fetch for each record.
 	count_limit: stop counting the total at this number; 0 counts every record.
@@ -71,7 +71,7 @@ def get_list_view(
 	filters = filters if filters is not None else view.filters or {}
 	order_by = order_by or view.order_by or defaults.order_by
 	if view_type == "group_by":
-		group_by_field = group_by_field or view.group_by_field or defaults.select_field
+		group_by_field = group_by_field or view.group_by_field or defaults.group_by_field
 
 	query_filters = prepare_filters(doctype, copy.deepcopy(filters))
 	if child_filter:

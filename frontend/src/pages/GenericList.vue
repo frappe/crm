@@ -543,7 +543,7 @@ const groups = computed(() => {
   })
 })
 
-// with no Select field the server picks none, and the user picks a Select or Link
+// a kanban with no Select field, or a Group by view saved with no field, asks for one
 const needsSplitField = computed(() => {
   if (viewType === 'kanban') return !view.settings.columnField
   return viewType === 'group_by' && !view.settings.groupByField

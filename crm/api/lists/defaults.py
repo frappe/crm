@@ -7,6 +7,8 @@ MAX_COLUMNS = 7
 MIN_LIST_FIELDS = 3
 TOP_UP_FIELDS = 4
 MAX_CARD_FIELDS = 3
+# the field types the Group by menu offers
+GROUP_BY_DEFAULT_FIELDTYPES = ("Select", "Link")
 TOP_UP_SKIPPED_FIELDTYPES = ("Text Editor", "Small Text", "Long Text", "Text", "Attach Image", "Code")
 
 # meta columns have no fixed width: they share the list's width until a user sets one
@@ -81,8 +83,14 @@ class MetaListDefaults:
 		return self.title_field_meta.fieldname if self.title_field_meta else "name"
 
 	@property
+	def group_by_field(self):
+		"""The Group by field: status when the Group by menu offers it (a Select or Link that shows), else owner."""
+		status = next((field for field in self.value_fields if field.fieldname == "status"), None)
+		return "status" if status and status.fieldtype in GROUP_BY_DEFAULT_FIELDTYPES else "owner"
+
+	@property
 	def select_field(self):
-		"""The Group by and Kanban field: a Select named status, else the first Select in the list view, else the first Select."""
+		"""The Kanban field: a Select named status, else the first Select in the list view, else the first Select."""
 		selects = [field for field in self.value_fields if field.fieldtype == "Select"]
 		status = next((field for field in selects if field.fieldname == "status"), None)
 		in_list_view = next((field for field in selects if field.in_list_view), None)

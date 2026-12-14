@@ -174,14 +174,18 @@ class TestSetDefaultView(IntegrationTestCase):
 		self.assertEqual(stored(default["name"], "is_standard"), 1)
 
 	def test_made_group_by_view_groups_as_the_list_does(self):
-		# the field the unsaved Group By view groups by, not one its field menu lacks
+		# status when the doctype has one, else owner; Set As Default keeps the grouping
 		frappe.db.delete("CRM View Settings", {"user": AGENT})
-		unsaved = list_api.get_list_view("CRM Lead", view_type="group_by")["view"]["group_by_field"]
+		for doctype, fieldname in (
+			("CRM Lead", "status"),
+			("CRM Deal", "status"),
+			("CRM Organization", "owner"),
+		):
+			unsaved = list_api.get_list_view(doctype, view_type="group_by")["view"]["group_by_field"]
+			default = list_api.set_default_view(doctype=doctype, view_type="group_by")
 
-		default = list_api.set_default_view(doctype="CRM Lead", view_type="group_by")
-
-		self.assertEqual(stored(default["name"], "group_by_field"), unsaved)
-		self.assertNotIn(unsaved, (None, "owner"))
+			self.assertEqual(unsaved, fieldname, doctype)
+			self.assertEqual(stored(default["name"], "group_by_field"), fieldname, doctype)
 
 	def test_answer_names_the_views_own_doctype(self):
 		name = list_api.save_view("CRM Lead", "Mine")["name"]
