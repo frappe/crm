@@ -62,7 +62,7 @@
       ]"
       @click.stop
     >
-      <Dropdown v-model:open="isMenuOpen" :options="menu">
+      <Dropdown v-model:open="isMenuOpen" align="end" :options="menu">
         <Button
           variant="ghost"
           size="sm"

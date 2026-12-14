@@ -50,7 +50,7 @@
           <template #item="{ element }">
             <div
               data-drag-handle
-              :class="ROW"
+              :class="[ROW, openMenu === element.name && 'bg-surface-gray-1']"
               @click="editor.addField(element.name)"
               @mouseenter="editor.preview(true)"
               @mouseleave="editor.preview(false)"
@@ -65,16 +65,32 @@
                 {{ element.label }}
               </span>
               <span
+                v-if="openMenu !== element.name"
                 class="shrink-0 text-base text-ink-gray-5 group-hover/row:hidden"
               >
                 {{ element.type }}
               </span>
+              <!-- the menu keeps its button in place while it is open: a
+                   hidden button leaves the menu nothing to sit under -->
               <span
                 data-no-drag
-                class="-mr-1 hidden group-hover/row:block"
+                class="-mr-1 group-hover/row:block"
+                :class="openMenu === element.name ? 'block' : 'hidden'"
                 @click.stop
               >
-                <Dropdown :options="rowMenu(element.name)">
+                <Dropdown
+                  align="end"
+                  :open="openMenu === element.name"
+                  :options="rowMenu(element.name)"
+                  @update:open="
+                    (open) =>
+                      (openMenu = open
+                        ? element.name
+                        : openMenu === element.name
+                          ? null
+                          : openMenu)
+                  "
+                >
                   <Button
                     variant="ghost"
                     size="sm"
@@ -203,6 +219,8 @@ const chevron = (isOpen) => [
 const isOpen = reactive({ fields: true, types: true })
 const query = ref('')
 const menuField = ref(null)
+// the row whose ⋯ menu is open
+const openMenu = ref(null)
 const shownFields = computed(() =>
   searchFieldsToAdd(props.editor.fieldsToAdd.value, query.value),
 )

@@ -21,6 +21,8 @@ export function useEditorMenus(editor, partLabel, picker) {
 
   function fieldMenu(fieldname) {
     const field = editor.state.fields[fieldname]
+    // a deleted new field's menu may still draw once while it closes
+    if (!field) return []
     return [
       group('move', fieldMoves(fieldname)),
       group('add', [addField(__('Add field below'), { fieldname })]),
@@ -42,9 +44,12 @@ export function useEditorMenus(editor, partLabel, picker) {
           },
         ]),
       group('remove', [
+        // a new field is not made until Save, so taking it off deletes it
         {
-          label: __('Remove from {0}', [partLabel]),
-          icon: 'lucide-circle-minus',
+          label: field.is_new
+            ? __('Delete field')
+            : __('Remove from {0}', [partLabel]),
+          icon: field.is_new ? 'lucide-trash-2' : 'lucide-circle-minus',
           onClick: () => editor.removeField(fieldname),
         },
       ]),

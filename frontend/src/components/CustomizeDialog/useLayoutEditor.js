@@ -115,6 +115,15 @@ export function useLayoutEditor(part) {
       .sort((a, b) => (a.label || '').localeCompare(b.label || '')),
   )
 
+  // an unsaved new field that leaves the layout is gone: Save never made it
+  watch(placed, (names) => {
+    state.newFields = state.newFields.filter((key) => {
+      if (names.has(key)) return true
+      delete state.fields[key]
+      return false
+    })
+  })
+
   const selectedField = computed(() =>
     selection.value?.kind === 'field'
       ? state.fields[selection.value.fieldname]

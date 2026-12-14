@@ -15,6 +15,18 @@
   visibility: hidden;
 }
 
+/* while something is in the hand, only the landing line marks a place: no
+   ring, hover border or column grip lights up under the pointer */
+.customize-dragging .customize-editor :is([data-section], [data-column]) {
+  box-shadow: none !important;
+}
+.customize-dragging .customize-editor [data-field] {
+  border-color: transparent !important;
+}
+.customize-dragging .customize-editor [data-column-handle] {
+  visibility: hidden !important;
+}
+
 /* a section or field held over a tab's name lands in that tab, not in the
    list: no landing line; a section shows only its title line in the hand;
    both sit below the pointer so the tab's ring shows */
@@ -37,7 +49,18 @@
   display: none;
 }
 
-/* a tab in the hand lifts off the row */
+/* a tab in the hand: only its name lifts off the row, as a chip on the
+   name's own lane; the row's landing line stands in its middle */
 .customize-drag-item[data-tab-name] {
-  @apply rounded-4 px-2 shadow-lg;
+  @apply text-ink-gray-9;
+  background: transparent;
+}
+.customize-drag-item[data-tab-name] > span:first-child {
+  @apply bg-surface-base shadow-lg;
+}
+.customize-drag-item[data-tab-name] > span:not(:first-child) {
+  display: none;
+}
+.customize-drop-row[role='tablist'] > .customize-drag-slot {
+  align-self: center;
 }

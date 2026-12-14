@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { nextTick, reactive } from 'vue'
 
 const resource = reactive({ data: null, setData: vi.fn() })
 vi.mock('@/components/CustomizeDialog/layoutStore', () => ({
@@ -156,6 +156,23 @@ describe('Customize dialog: Add field', () => {
       focusLabel: true,
     })
     expect(picker.spot.value).toBe(null)
+  })
+
+  it('a new field taken off the layout is deleted, not listed to add', async () => {
+    const { editor, menus, picker } = details
+    item(menus.fieldMenu('owner'), 'Add field below').onClick()
+    picker.pickType('Date')
+    const [key] = editor.state.newFields
+    // a saved field only leaves this layout; a new one is deleted
+    expect(item(menus.fieldMenu('owner'), 'Delete field')).toBeUndefined()
+    item(menus.fieldMenu(key), 'Delete field').onClick()
+    await nextTick()
+    expect(editor.state.newFields).toEqual([])
+    expect(editor.state.fields[key]).toBeUndefined()
+    expect(editor.fieldsToAdd.value.map((one) => one.fieldname)).not.toContain(
+      key,
+    )
+    expect(menus.fieldMenu(key)).toEqual([])
   })
 
   it('shows the 2px line at the spot while it is open', () => {

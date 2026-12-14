@@ -14,7 +14,7 @@
     </span>
     <span class="shrink-0 truncate text-base text-ink-gray-5">{{ kind }}</span>
     <span class="flex-1" />
-    <Dropdown v-if="menu?.length" :options="menu">
+    <Dropdown v-if="menu?.length" align="end" :options="menu">
       <Button
         variant="ghost"
         icon="lucide-ellipsis"

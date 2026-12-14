@@ -30,7 +30,7 @@
           variant="subtle"
           theme="amber"
         />
-        <Dropdown :options="headerMenu">
+        <Dropdown align="end" :options="headerMenu">
           <Button
             variant="ghost"
             icon="lucide-ellipsis"

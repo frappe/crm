@@ -9,9 +9,11 @@ vi.mock('vue', async (importOriginal) => ({
 describe('useTabDrop', () => {
   let tab, other, hooks, tabDrop
   const item = { dataset: { fieldname: 'status' } }
-  const moveTo = (element) => {
+  const moveTo = (element, clientX = 0) => {
     document.elementFromPoint = () => element
-    document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }))
+    document.dispatchEvent(
+      new MouseEvent('pointermove', { bubbles: true, clientX }),
+    )
   }
 
   beforeEach(() => {
@@ -34,8 +36,15 @@ describe('useTabDrop', () => {
     moveTo(other)
     vi.advanceTimersByTime(1000)
     expect(hooks.open).not.toHaveBeenCalled()
-    moveTo(tab)
-    vi.advanceTimersByTime(500)
+    // still moving along the name: no rest yet
+    moveTo(tab, 0)
+    vi.advanceTimersByTime(400)
+    moveTo(tab, 20)
+    vi.advanceTimersByTime(400)
+    expect(hooks.open).not.toHaveBeenCalled()
+    // a drift of a few pixels is still a rest
+    moveTo(tab, 23)
+    vi.advanceTimersByTime(200)
     expect(hooks.open).toHaveBeenCalledWith('more')
   })
 

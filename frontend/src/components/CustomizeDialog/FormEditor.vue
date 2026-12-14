@@ -1,6 +1,8 @@
 <!-- A form part (Details, Quick entry, Required fields, a table row) as the page draws it, after what the part says above it (the default slot) and its tab row (TabRow), which shows the open tab's sections; `width` keeps a row part at its dialog's width on the same left lane: sections, each a title line over a row of columns of fields. A click selects a field, a section, or a column (on the empty space around its fields). A selected section has a 1px ring around the whole of it; a column has one on hover (lighter) and when selected; both rings sit in negative margin plus padding, so nothing moves, and hovering a field shows no ring. Sections drag by their title line, fields from anywhere on them, across columns and sections; in a section with two or more columns the ringed column has a grip on its top edge to drag it with its fields. A field or section held on a tab's name opens that tab, to drop it in there; released on the name, it goes to the end of that tab (useTabDrop). Every tab's sections are drawn, the closed tabs' hidden, so a drag goes on across a tab change. Each column ends with a quiet Add field button (AddFieldPicker). While a panel row is hovered, or the Add field picker is open, a 2px line shows where a field would land. A right-click opens the target's menu. A hidden section (Visible: Never) draws its fields muted. -->
 <template>
-  <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-5 pb-10 pt-5">
+  <div
+    class="customize-editor mx-auto flex w-full max-w-3xl flex-col gap-3 px-5 pb-10 pt-5"
+  >
     <slot />
     <TabRow
       :editor="editor"
