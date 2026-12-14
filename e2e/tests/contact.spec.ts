@@ -1,7 +1,6 @@
 import { test, expect, Page } from '@playwright/test'
 import { callMethod, createDoc, deleteDoc, getDoc, getList, uniqueSuffix } from '../helpers'
 
-const VIEWS = 'crm.fcrm.doctype.crm_view_settings.crm_view_settings'
 const LANDING = 'crm.api.home'
 const PHONE = { width: 390, height: 844 }
 
@@ -61,17 +60,14 @@ test.describe.serial('Contact on the generic pages', () => {
 				contacts: [{ contact }, { contact }],
 			})
 		).name
-		// as the old Contacts page saved it, with its route name
+		// a built-in page's view, which the server gives its route name
 		view = String(
 			(
-				await callMethod<{ name: string }>(request, `${VIEWS}.create`, {
-					view: {
-						label: `E2E Contacts ${id}`,
-						doctype: 'Contact',
-						type: 'list',
-						route_name: 'Contacts',
-						filters: { company_name: organization },
-					},
+				await callMethod<{ name: string }>(request, 'crm.api.lists.save_view', {
+					label: `E2E Contacts ${id}`,
+					doctype: 'Contact',
+					view_type: 'list',
+					filters: { company_name: organization },
 				})
 			).name,
 		)
@@ -121,7 +117,7 @@ test.describe.serial('Contact on the generic pages', () => {
 		// the organization cell shows the organization by name, with its avatar
 		await expect(row.getByText(organization, { exact: true })).toBeVisible()
 
-		await callMethod(request, `${VIEWS}.set_as_default`, {
+		await callMethod(request, 'crm.api.lists.set_default_view', {
 			name: view,
 			doctype: 'Contact',
 		})

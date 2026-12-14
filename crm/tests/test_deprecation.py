@@ -25,7 +25,7 @@ class TestMovedTo(IntegrationTestCase):
 		self.assertEqual(warning.filename, __file__)
 		self.assertEqual(len(logs.records), 1)
 		self.assertIn("crm.api.doc.sort_options", logs.output[0])
-		self.assertIn("crm.api.list_view.get_sort_fields", logs.output[0])
+		self.assertIn("crm.api.lists.ui.get_list_controls", logs.output[0])
 
 	def test_old_path_is_quiet_in_tests(self):
 		with warnings.catch_warnings(record=True) as caught:

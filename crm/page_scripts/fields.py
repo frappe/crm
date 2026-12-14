@@ -1,7 +1,7 @@
 import frappe
 from frappe.model import default_fields, no_value_fields, optional_fields, table_fields
 
-from crm.api.list_defaults import MetaListDefaults
+from crm.api.lists.defaults import MetaListDefaults
 from crm.page_scripts.names import SiteNames
 
 LAYOUT_BREAKS = ("Section Break", "Column Break", "Tab Break", "Fold", "Heading")

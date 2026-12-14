@@ -17,7 +17,6 @@ import { call } from 'frappe-ui'
 import { computed, h, markRaw, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 
-const SETTINGS = 'crm.fcrm.doctype.crm_view_settings.crm_view_settings'
 const VIEW_TYPES = {
   list: { label: 'List', icon: markRaw(ListIcon) },
   group_by: { label: 'Group By', icon: markRaw(GroupByIcon) },
@@ -30,7 +29,7 @@ const VIEW_TYPES = {
 
 /**
  * The view crumb's dropdown for a generic doctype: the view types, the saved
- * views, and each view's acts, which call the CRM View Settings methods.
+ * views, and each view's acts, which call the crm.api.lists view methods.
  */
 export function useGenericViewMenu({
   doctype,
@@ -160,9 +159,9 @@ export function useGenericViewMenu({
           () => h(CheckIcon, { class: 'h-4 w-4' }),
           () => {
             close()
-            run('set_as_default', {
+            run('set_default_view', {
               name: isStandard ? null : saved.name,
-              type: saved.type,
+              view_type: saved.type,
               doctype,
             })
           },
@@ -188,7 +187,12 @@ export function useGenericViewMenu({
         act(
           saved.pinned ? 'Unpin View' : 'Pin View',
           () => h(PinOrUnpin, { class: 'h-4 w-4' }),
-          () => run('pin', { name: saved.name, value: !saved.pinned }),
+          () =>
+            run('save_view', {
+              doctype,
+              name: saved.name,
+              is_pinned: !saved.pinned,
+            }),
         ),
       )
     }
@@ -197,7 +201,14 @@ export function useGenericViewMenu({
         act(
           saved.public ? 'Make Private' : 'Make Public',
           saved.public ? 'lucide-lock' : 'lucide-unlock',
-          () => run('public', { name: saved.name, value: !saved.public }),
+          // a view made public or private is unpinned
+          () =>
+            run('save_view', {
+              doctype,
+              name: saved.name,
+              is_public: !saved.public,
+              is_pinned: false,
+            }),
         ),
       )
     }
@@ -212,7 +223,7 @@ export function useGenericViewMenu({
   }
 
   async function run(method, args) {
-    await call(`${SETTINGS}.${method}`, args)
+    await call(`crm.api.lists.${method}`, args)
     await store.reload()
   }
 
@@ -228,7 +239,7 @@ export function useGenericViewMenu({
           theme: 'red',
           onClick: async ({ close }) => {
             close()
-            await run('delete', { name: saved.name })
+            await run('delete_view', { name: saved.name })
             if (saved.name == viewName) open('list')
           },
         },

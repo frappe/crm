@@ -22,6 +22,7 @@ import {
   warnOldFormat,
 } from '@/pageScripts/problems'
 import { call, createListResource, toast } from 'frappe-ui'
+import { getListControls, loadListControls } from '@/data/listControls'
 import { computed, h, reactive, readonly, shallowReactive } from 'vue'
 import router from '@/router'
 
@@ -50,6 +51,8 @@ const FILE_NAMES = {
 }
 // the views a CRM Form Script row can name; a Cards script is CRM's own cards.js only
 const ROW_VIEWS = ['Form', 'List', 'Kanban']
+// the views whose rows come with get_list_controls
+const LIST_CONTROL_VIEWS = ['List', 'Kanban']
 
 const fileScriptLoads = {}
 
@@ -149,18 +152,81 @@ export function getFileScriptLoader(modules, doctype, view) {
 }
 
 /**
- * Warn once for each setupList script in `sources` (a list API's
- * `list_script`: one source or a list), unless its row is loaded and is not
- * the site's own. The API gives the sources only, so the rows are found in
- * the doctype's List rows, when they are loaded; this makes no request.
+ * Warn once for each setupList script in `sources` (a list's `list_script`:
+ * one source or a list), unless its row is loaded and is not the site's own.
+ * The rows are the doctype's List rows from its loaded controls; this makes no
+ * request.
  */
 export function warnOldListScripts(doctype, sources) {
-  const rows = Object.values(doctypeScripts[`${doctype}:List`] || {})
+  const rows = getControlRows(doctype, 'List') || []
   for (const source of [].concat(sources || []).filter(isSetupListScript)) {
     const row = rows.find((item) => item.script === source)
     if (!row) warnOldFormat(source.slice(0, 40), 'setupList')
     else if (isSiteScriptRow(row)) warnOldFormat(row.name, 'setupList')
   }
+}
+
+// a Form view's rows, read once a session
+function getRowsResource(doctype, view, scriptsKey) {
+  const scripts = createListResource({
+    doctype: 'CRM Form Script',
+    cache: ['Form Scripts', doctype, view],
+    fields: [
+      'name',
+      'dt',
+      'view',
+      'script',
+      'is_standard',
+      'priority',
+      'creation',
+    ],
+    filters: { view, dt: doctype, enabled: 1 },
+    onSuccess: (_scripts) => {
+      // an empty answer is kept too, so it is not asked again on each visit
+      doctypeScripts[scriptsKey] ||= {}
+      for (let script of _scripts) {
+        doctypeScripts[scriptsKey][script.name] = script || {}
+      }
+    },
+    onError: (err) => {
+      console.error(
+        `Error loading CRM Form Scripts for ${doctype} (view: ${view}):`,
+        err,
+      )
+    },
+  })
+  // a list resource's request is its `list`: a second caller while it runs waits for it
+  if (
+    ROW_VIEWS.includes(view) &&
+    !doctypeScripts[scriptsKey] &&
+    !scripts.list.loading
+  ) {
+    scripts.fetch()
+  }
+  return {
+    scripts,
+    loadRows: () => scripts.list.promise,
+    getRowDefs: () => doctypeScripts[scriptsKey],
+  }
+}
+
+// a List or Kanban view's rows come with the list's controls, in the request
+// the list page makes as it opens
+function getListRows(doctype, view) {
+  const rows = computed(() => getControlRows(doctype, view))
+  const load = loadListControls(doctype)
+  return {
+    scripts: reactive({ data: rows }),
+    loadRows: () => load,
+    getRowDefs: () =>
+      Object.fromEntries((rows.value || []).map((row) => [row.name, row])),
+  }
+}
+
+// a view's script rows from the doctype's loaded controls; makes no request
+function getControlRows(doctype, view) {
+  const rows = getListControls(doctype).data?.list_scripts
+  return rows?.filter((row) => row.view === view)
 }
 
 /** The helpers a class script gets as names (see V16_HELPERS). */
@@ -189,39 +255,10 @@ async function loadUserLayout(resource) {
 export function getScript(doctype, view = 'Form') {
   // Form and List rows of one doctype are separate scripts
   const scriptsKey = `${doctype}:${view}`
-  const scripts = createListResource({
-    doctype: 'CRM Form Script',
-    cache: ['Form Scripts', doctype, view],
-    fields: [
-      'name',
-      'dt',
-      'view',
-      'script',
-      'is_standard',
-      'priority',
-      'creation',
-    ],
-    filters: { view, dt: doctype, enabled: 1 },
-    onSuccess: (_scripts) => {
-      // an empty answer is kept too, so it is not asked again on each visit
-      doctypeScripts[scriptsKey] ||= {}
-      for (let script of _scripts) {
-        doctypeScripts[scriptsKey][script.name] = script || {}
-      }
-    },
-    onError: (err) => {
-      console.error(
-        `Error loading CRM Form Scripts for ${doctype} (view: ${view}):`,
-        err,
-      )
-    },
-  })
-
   const hasRows = ROW_VIEWS.includes(view)
-  // a list resource's request is its `list`: a second caller while it runs waits for it
-  if (hasRows && !doctypeScripts[scriptsKey] && !scripts.list.loading) {
-    scripts.fetch()
-  }
+  const { scripts, loadRows, getRowDefs } = LIST_CONTROL_VIEWS.includes(view)
+    ? getListRows(doctype, view)
+    : getRowsResource(doctype, view, scriptsKey)
   // the user's own layout of a record page is its last layer
   const userLayout = view === 'Form' ? getUserLayout(doctype) : null
 
@@ -240,7 +277,7 @@ export function getScript(doctype, view = 'Form') {
         loadLayerFiles(doctype, view, module),
       ),
       userLayout && loadUserLayout(userLayout),
-      hasRows && scripts.list.promise,
+      hasRows && loadRows(),
     ])
 
     const { $dialog, $socket, makeCall } = globalStore()
@@ -263,7 +300,7 @@ export function getScript(doctype, view = 'Form') {
     }
 
     const fileModule = layerFiles.find(({ app }) => app === 'crm')?.module
-    let scriptDefs = doctypeScripts[scriptsKey]
+    let scriptDefs = getRowDefs()
     const hasFileScript = layerFiles.some(({ module }) => module != null)
     const hasDbScripts = scriptDefs && Object.keys(scriptDefs).length > 0
 

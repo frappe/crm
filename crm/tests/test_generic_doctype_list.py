@@ -3,7 +3,7 @@ from frappe.model.document import get_controller
 from frappe.tests import IntegrationTestCase
 
 from crm.api.doc import get_data
-from crm.api.list_defaults import MetaListDefaults
+from crm.api.lists.defaults import MetaListDefaults
 
 # ToDo's controller has none of the optional list hooks that CRM doctypes define
 DOCTYPE = "ToDo"

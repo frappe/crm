@@ -87,7 +87,7 @@ describe('Save as default for everyone', () => {
     dialogs[0].actions[0].onClick({ close: () => {} })
     expect(calls).toEqual([
       {
-        method: 'crm.api.list_view.set_default_columns',
+        method: 'crm.api.lists.set_default_columns',
         args: { doctype: 'CRM Lead', view_type: 'list', columns },
       },
     ])

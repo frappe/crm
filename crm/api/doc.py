@@ -1,14 +1,17 @@
 import frappe
 
-from crm.api import list_view
+from crm.api import lists as list_api
 from crm.api import record as record_api
 from crm.api.deprecation import moved_to
-from crm.api.list_query import KanbanQuery, ListQuery, get_count, prepare_filters
-from crm.api.views import get_views
+from crm.api.lists import fields as list_fields
+from crm.api.lists import ui as list_ui
+from crm.api.lists.query import KanbanQuery, ListQuery, get_count, prepare_filters
+from crm.api.lists.views import get_views
+from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 
 
 @frappe.whitelist()
-@moved_to(list_view.get_list_view)
+@moved_to(list_api.get_list_view)
 def get_data(
 	doctype: str,
 	filters: dict,
@@ -48,8 +51,8 @@ def get_data(
 		query.run(columns, rows)
 		data, columns, rows, is_default = query.records, query.columns, query.rows, query.is_default
 
-	fields = list_view.get_column_fields(doctype)
-	for field in list_view.STANDARD_COLUMN_FIELDS:
+	fields = list_fields.get_column_fields(doctype)
+	for field in list_fields.STANDARD_COLUMN_FIELDS:
 		if field["fieldname"] not in rows:
 			rows.append(field["fieldname"])
 
@@ -61,7 +64,6 @@ def get_data(
 	if group_by_field and view_type == "group_by":
 		group_by_field = get_group_by_field(fields, group_by_field, data, order_by)
 
-	scripts = list_view.get_list_scripts(doctype)
 	return {
 		"data": data,
 		"columns": columns,
@@ -78,8 +80,8 @@ def get_data(
 		"views": get_views(doctype),
 		"total_count": get_count(doctype, filters),
 		"row_count": len(data),
-		"form_script": scripts["form_script"],
-		"list_script": scripts["list_script"],
+		"form_script": get_form_script(doctype),
+		"list_script": get_form_script(doctype, "List"),
 		"view_type": view_type,
 	}
 
@@ -119,49 +121,39 @@ def get_group_values(data, fieldname, order_by):
 
 
 @frappe.whitelist()
-@moved_to(list_view.get_sort_fields)
+@moved_to(list_ui.get_list_controls)
 def sort_options(doctype: str):
-	return list_view.get_sort_fields(doctype)
+	return list_fields.get_sort_fields(doctype)
 
 
 @frappe.whitelist()
-@moved_to(list_view.get_filter_fields)
+@moved_to(list_ui.get_list_controls)
 def get_filterable_fields(doctype: str):
-	return list_view.get_filter_fields(doctype)
+	return list_fields.get_filter_fields(doctype)
 
 
 @frappe.whitelist()
-@moved_to(list_view.get_group_by_fields)
+@moved_to(list_ui.get_list_controls)
 def get_group_by_fields(doctype: str):
-	return list_view.get_group_by_fields(doctype)
+	return list_fields.get_group_by_fields(doctype)
 
 
 @frappe.whitelist()
-@moved_to(list_view.get_quick_filters)
+@moved_to(list_ui.get_list_controls)
 def get_quick_filters(doctype: str, cached: bool = True):
-	return list_view.get_quick_filters(doctype, cached)
+	return list_fields.get_quick_filters(doctype, cached)
 
 
 @frappe.whitelist(methods=["POST"])
-@moved_to(list_view.set_quick_filters)
+@moved_to(list_api.set_quick_filters)
 def update_quick_filters(quick_filters: str | list, old_filters: str | list, doctype: str):
-	list_view.set_quick_filters(doctype, frappe.parse_json(quick_filters) or [])
+	list_api.set_quick_filters(doctype, frappe.parse_json(quick_filters) or [])
 
 
 @frappe.whitelist()
+@moved_to(list_ui.get_fields)
 def get_fields(doctype: str, allow_all_fieldtypes: bool = False):
-	not_allowed_fieldtypes = [*list(frappe.model.no_value_fields), "Read Only"]
-	if allow_all_fieldtypes:
-		not_allowed_fieldtypes = []
-	fields = frappe.get_meta(doctype).fields
-
-	_fields = []
-
-	for field in fields:
-		if field.fieldtype not in not_allowed_fieldtypes and field.fieldname:
-			_fields.append(field)
-
-	return _fields
+	return list_fields.get_meta_fields(doctype, allow_all_fieldtypes)
 
 
 @frappe.whitelist()

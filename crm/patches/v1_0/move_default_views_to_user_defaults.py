@@ -1,6 +1,6 @@
 import frappe
 
-from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_default_view_key
+from crm.api.lists.views import get_default_view_key
 
 GLOBAL = "__default"
 

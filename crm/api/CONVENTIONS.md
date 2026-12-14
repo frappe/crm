@@ -18,10 +18,10 @@ These rules apply to the whitelisted methods in `crm/api` and to the controller 
 
 6. Make a new hook an optional controller method with a Frappe-style name, such as `get_additional_list_data`. A list hook is a static method. A hook for one record is an instance method. Never whitelist a hook. Other apps add hooks with `extend_doctype_class`.
 
-7. Call the hooks of an area from one module. For example, `crm/api/list_hooks.py` calls the list hooks. List all hooks in one docs table: [backend list hooks](../../frontend/src/data/SCRIPTING.md#backend-list-hooks).
+7. Call the hooks of an area from one module. For example, `crm/api/lists/hooks.py` calls the list hooks. List all hooks in one docs table: [backend list hooks](../../frontend/src/data/SCRIPTING.md#backend-list-hooks).
 
 ## Code
 
-8. Keep whitelisted modules thin, and put the logic in plain modules. Name a module after what it holds. When an area grows past about 500 lines, make it a package, such as `crm/api/list/`.
+8. Keep whitelisted modules thin, and put the logic in plain modules. Name a module after what it holds. When an area grows past about 500 lines, make it a package, such as `crm/api/lists/`.
 
 9. Read the data that a user sees through `frappe.get_list` or a permission-checked `qb` query, never through `get_all`. Errors name the doctype and the hook. Do not hide errors behind silent fallbacks.

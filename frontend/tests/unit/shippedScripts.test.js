@@ -3,7 +3,11 @@
 // work (products, forecasting, Create Quotation) is in the Lead and Deal files.
 import { reactive } from 'vue'
 
+// Form rows load alone; List and Kanban rows come with the list's controls
 const listResources = {}
+const controls = await vi.hoisted(async () =>
+  (await import('../fixtures/listControls.js')).mockListControls(),
+)
 const call = vi.fn(async () => null)
 
 vi.mock('@/data/userLayout', () => ({
@@ -15,6 +19,7 @@ vi.mock('@/data/userLayout', () => ({
   }),
   hasUserLayout: (layout) => Boolean(layout) && Object.keys(layout).length > 0,
 }))
+vi.mock('@/data/listControls', () => controls.module)
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
     listResources[`${options.filters.dt}:${options.filters.view}`] = options
@@ -178,15 +183,15 @@ const { getHeaderItems } = await import('@/data/scriptSettings')
 
 // `isStandard` null: a row cached before the list read `is_standard`
 function loadRows(doctype, view, scripts = [], isStandard = 1) {
-  listResources[`${doctype}:${view}`]?.onSuccess(
-    scripts.map((script, i) => ({
-      name: `${doctype}-${view}-${i}`,
-      dt: doctype,
-      view,
-      script,
-      ...(isStandard === null ? {} : { is_standard: isStandard }),
-    })),
-  )
+  const rows = scripts.map((script, i) => ({
+    name: `${doctype}-${view}-${i}`,
+    dt: doctype,
+    view,
+    script,
+    ...(isStandard === null ? {} : { is_standard: isStandard }),
+  }))
+  if (view === 'Form') listResources[`${doctype}:${view}`]?.onSuccess(rows)
+  else controls.answer(doctype, rows)
 }
 
 // a class script row as an app or a site may still have one
@@ -309,10 +314,10 @@ describe('deprecation warning for old-format scripts', () => {
     const standard = 'function setupList() { return { actions: [] } }'
     const cached = 'function setupList() { return { statuses: [] } }'
     getScript('CRM Lead', 'List')
-    listResources['CRM Lead:List'].onSuccess([
-      { name: 'Site List', script: site, is_standard: 0 },
-      { name: 'CRM List', script: standard, is_standard: 1 },
-      { name: 'Cached List', script: cached },
+    controls.answer('CRM Lead', [
+      { name: 'Site List', view: 'List', script: site, is_standard: 0 },
+      { name: 'CRM List', view: 'List', script: standard, is_standard: 1 },
+      { name: 'Cached List', view: 'List', script: cached },
     ])
     warnOldListScripts('CRM Lead', [site, standard, cached, 'class CRMLead {}'])
     warnOldListScripts('CRM Lead', site)
@@ -326,7 +331,7 @@ describe('deprecation warning for old-format scripts', () => {
     const source = 'function setupList() { return { unloaded: 1 } }'
     expect(warnOldListScripts('CRM Product', source)).toBeUndefined()
     warnOldListScripts('CRM Product', [source])
-    expect(listResources['CRM Product:List']).toBeUndefined()
+    expect(controls.loads).not.toContain('CRM Product')
     expect(deprecations()).toEqual([
       expect.stringContaining(`"${source.slice(0, 40)}" is a setupList script`),
     ])

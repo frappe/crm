@@ -8,10 +8,12 @@ import {
   getKanbanData,
   getKanbanSettingsColumns,
   getLatestOnlyFetcher,
+  getListScriptSources,
   getPagedListFetcher,
   getQueryFilters,
   getQuickFilterFields,
   getResponseState,
+  getSaveViewArgs,
   getSavedViewState,
   getSettingsColumns,
   getStoredPageSize,
@@ -484,5 +486,57 @@ describe('getPagedListFetcher', () => {
     const fetcher = vi.fn(() => Promise.resolve({ columns: [] }))
     await getPagedListFetcher(fetcher)({ params: { doctype: 'CRM Lead' } })
     expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('getListScriptSources', () => {
+  it('takes the List rows only, in their order', () => {
+    const controls = {
+      list_scripts: [
+        { name: 'A', view: 'List', script: 'a' },
+        { name: 'K', view: 'Kanban', script: 'k' },
+        { name: 'B', view: 'List', script: 'b' },
+      ],
+    }
+    expect(getListScriptSources(controls)).toEqual(['a', 'b'])
+    expect(getListScriptSources(null)).toEqual([])
+  })
+})
+
+describe('getSaveViewArgs', () => {
+  it("parses a saved view's JSON text and names its doctype and type", () => {
+    const row = {
+      name: 7,
+      dt: 'CRM Lead',
+      type: 'kanban',
+      label: 'Board (New)',
+      icon: '',
+      filters: '{"status": "Open"}',
+      columns: '[]',
+      kanban_columns: '[{"name": "New"}]',
+      group_by_settings: null,
+      order_by: 'modified desc',
+    }
+    expect(getSaveViewArgs(row)).toEqual({
+      doctype: 'CRM Lead',
+      view_type: 'kanban',
+      label: 'Board (New)',
+      icon: '',
+      filters: { status: 'Open' },
+      columns: [],
+      kanban_columns: [{ name: 'New' }],
+      order_by: 'modified desc',
+    })
+  })
+
+  it("keeps the list's own payload as it is", () => {
+    const payload = {
+      doctype: 'ToDo',
+      view_type: 'group_by',
+      filters: {},
+      group_by_settings: { fields: ['status'] },
+      label: 'Mine',
+    }
+    expect(getSaveViewArgs(payload)).toEqual(payload)
   })
 })

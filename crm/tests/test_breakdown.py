@@ -5,7 +5,8 @@ from frappe.desk.form.assign_to import add as assign_add
 from frappe.model.document import get_controller
 from frappe.tests import IntegrationTestCase
 
-from crm.api import breakdown, list_view
+from crm.api import lists as list_api
+from crm.api.lists import breakdown
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import OTHER_SALES_USER, SALES_USER
@@ -32,7 +33,7 @@ class BreakdownTestCase(IntegrationTestCase):
 
 	def get_breakdown(self, group_by=("status",), aggregates=(COUNT, SUM), **kwargs):
 		kwargs.setdefault("filters", self.filters)
-		return list_view.get_breakdown("CRM Deal", list(group_by), list(aggregates), **kwargs)
+		return list_api.get_breakdown("CRM Deal", list(group_by), list(aggregates), **kwargs)
 
 
 class TestBreakdownRows(BreakdownTestCase):
@@ -181,7 +182,7 @@ class TestBreakdownPermissions(BreakdownTestCase):
 		frappe.get_doc(doctype="ToDo", description="Breakdown test admin").insert()
 		frappe.set_user(SALES_USER)
 		frappe.get_doc(doctype="ToDo", description="Breakdown test own").insert()
-		result = list_view.get_breakdown("ToDo", ["status"], [COUNT], filters, with_totals=True)
+		result = list_api.get_breakdown("ToDo", ["status"], [COUNT], filters, with_totals=True)
 		self.assertEqual(result["totals"], {"count": 1})
 
 	def test_throws_on_a_field_the_user_cannot_read(self):

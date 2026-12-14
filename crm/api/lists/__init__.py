@@ -1,22 +1,17 @@
 import copy
-import json
 from typing import Literal
 
 import frappe
 from frappe import _
-from frappe.custom.doctype.property_setter.property_setter import make_property_setter
-from frappe.model import no_value_fields
-from frappe.model.document import get_controller
 
-from crm.api import views
-from crm.api.breakdown import Breakdown
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.link_titles import get_link_titles
-from crm.api.list_defaults import MetaListDefaults
-from crm.api.list_permissions import get_list_permissions
-from crm.api.list_query import KanbanQuery, ListQuery, add_child_filter, prepare_filters
-from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
-from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
+from crm.api.lists import views
+from crm.api.lists.breakdown import Breakdown
+from crm.api.lists.defaults import MetaListDefaults
+from crm.api.lists.fields import save_quick_filters
+from crm.api.lists.permissions import get_list_permissions
+from crm.api.lists.query import KanbanQuery, ListQuery, add_child_filter, prepare_filters
 from crm.fcrm.doctype.crm_view_settings.site_defaults import save_site_default_columns
 
 LEAN_COLUMN_KEYS = ("key", "label", "type", "width")
@@ -219,110 +214,6 @@ def get_breakdown(
 	return breakdown.get_page(start, page_length, with_totals)
 
 
-@frappe.whitelist(methods=["GET"])
-def get_sort_fields(doctype: str) -> list[dict]:
-	"""Return the fields a doctype's list can be sorted by.
-
-	doctype: the DocType.
-	"""
-	fields = [
-		{"label": _(field.label), "value": field.fieldname, "fieldname": field.fieldname}
-		for field in frappe.get_meta(doctype).fields
-		if field.fieldtype not in no_value_fields and field.label and field.fieldname and not field.is_virtual
-	]
-	standard_fields = [
-		{"label": "Name", "fieldname": "name"},
-		{"label": "Created On", "fieldname": "creation"},
-		{"label": "Last Modified", "fieldname": "modified"},
-		{"label": "Modified By", "fieldname": "modified_by"},
-		{"label": "Owner", "fieldname": "owner"},
-	]
-	for field in standard_fields:
-		fields.append(
-			{"label": _(field["label"]), "fieldname": field["fieldname"], "value": field["fieldname"]}
-		)
-	return fields
-
-
-@frappe.whitelist(methods=["GET"])
-def get_filter_fields(doctype: str) -> list[dict]:
-	"""Return the fields a doctype's list can be filtered by.
-
-	doctype: the DocType.
-	"""
-	controller = get_controller(doctype)
-	restricted_fields = []
-	if hasattr(controller, "get_non_filterable_fields"):
-		restricted_fields = controller.get_non_filterable_fields()
-
-	# Link fields to nested set doctypes can use the "descendants of" operators;
-	# found the same way frappe's boot builds `nested_set_doctypes`
-	tree_doctypes = set(frappe.get_all("DocField", {"fieldname": "lft"}, pluck="parent"))
-
-	fields = []
-	for field in get_standard_filter_fields(doctype) + frappe.get_meta(doctype).as_dict().get("fields", []):
-		if (
-			field.get("fieldname") in restricted_fields
-			or field.get("fieldtype") not in FILTER_FIELDTYPES
-			or field.get("is_virtual")
-		):
-			continue
-		field["name"] = field.get("fieldname")
-		field["label"] = _(field.get("label"))
-		field["value"] = field.get("fieldname")
-		field["is_tree"] = field.get("fieldtype") == "Link" and field.get("options") in tree_doctypes
-		fields.append(field)
-	return fields
-
-
-@frappe.whitelist(methods=["GET"])
-def get_group_by_fields(doctype: str) -> list[dict]:
-	"""Return the fields a doctype's list can be grouped by.
-
-	doctype: the DocType.
-	"""
-	fields = [
-		{"label": _(field.label), "fieldname": field.fieldname}
-		for field in frappe.get_meta(doctype).fields
-		if field.fieldtype in GROUP_BY_FIELDTYPES and field.label and field.fieldname and not field.is_virtual
-	]
-	standard_fields = [
-		{"label": "Name", "fieldname": "name"},
-		{"label": "Created On", "fieldname": "creation"},
-		{"label": "Last Modified", "fieldname": "modified"},
-		{"label": "Modified By", "fieldname": "modified_by"},
-		{"label": "Owner", "fieldname": "owner"},
-		{"label": "Like", "fieldname": "_liked_by"},
-		{"label": "Assigned To", "fieldname": "_assign"},
-		{"label": "Comments", "fieldname": "_comments"},
-		{"label": "Created On", "fieldname": "creation"},
-		{"label": "Modified On", "fieldname": "modified"},
-	]
-	for field in standard_fields:
-		fields.append({"label": _(field["label"]), "fieldname": field["fieldname"]})
-	return fields
-
-
-@frappe.whitelist(methods=["GET"])
-def get_quick_filters(doctype: str, cached: bool = True) -> list[dict]:
-	"""Return the quick filters shown above a doctype's list.
-
-	doctype: the DocType.
-	cached: read the doctype's cached meta.
-	"""
-	meta = frappe.get_meta(doctype, cached)
-	fieldnames = get_quick_filter_fieldnames(doctype)
-	if fieldnames is None:
-		fields = [field for field in meta.fields if field.in_standard_filter]
-	else:
-		fields = [NAME_QUICK_FILTER if name == "name" else meta.get_field(name) for name in fieldnames]
-
-	quick_filters = [get_quick_filter(field) for field in fields if field]
-	if doctype == "CRM Lead":
-		quick_filters = [f for f in quick_filters if f.get("fieldname") != "converted"]
-	return quick_filters
-
-
 @frappe.whitelist(methods=["POST"])
 def set_quick_filters(doctype: str, fieldnames: list[str]) -> None:
 	"""Set the quick filters shown above a doctype's list, for every user.
@@ -331,23 +222,7 @@ def set_quick_filters(doctype: str, fieldnames: list[str]) -> None:
 	fieldnames: the fields to show as quick filters, in order.
 	"""
 	frappe.only_for(("System Manager", "Sales Manager"))
-	meta = frappe.get_meta(doctype)
-	for fieldname in fieldnames:
-		if fieldname != "name" and not meta.get_field(fieldname):
-			frappe.throw(_("{0} is not a field of {1}").format(fieldname, doctype))
-
-	old_fieldnames = get_quick_filter_fieldnames(doctype)
-	if old_fieldnames is None:
-		old_fieldnames = [f.fieldname for f in meta.fields if f.in_standard_filter]
-
-	save_quick_filter_fieldnames(doctype, fieldnames)
-	for fieldname in old_fieldnames:
-		if fieldname not in fieldnames:
-			set_in_standard_filter(doctype, fieldname, 0)
-	for fieldname in fieldnames:
-		if fieldname not in old_fieldnames:
-			set_in_standard_filter(doctype, fieldname, 1)
-	frappe.clear_cache(doctype=doctype)
+	save_quick_filters(doctype, fieldnames)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -367,43 +242,102 @@ def set_default_columns(
 
 
 @frappe.whitelist(methods=["GET"])
-def get_column_fields(doctype: str) -> list[dict]:
-	"""Return the fields a doctype's list can show as columns.
+@frappe.read_only()
+def get_views(doctype: str | None = None) -> list[dict]:
+	"""Return the saved list views the user can see, with the user's defaults.
 
-	doctype: the DocType.
-	"""
-	fields = [
-		{
-			"label": _(field.label),
-			"fieldtype": field.fieldtype,
-			"fieldname": field.fieldname,
-			"options": field.options,
-		}
-		for field in frappe.get_meta(doctype).fields
-		if field.fieldtype not in no_value_fields and field.label and field.fieldname
-	]
-	for field in STANDARD_COLUMN_FIELDS:
-		if field not in fields:
-			fields.append({**field, "label": _(field["label"])})
-	return fields
-
-
-@frappe.whitelist(methods=["GET"])
-def get_views(doctype: str) -> list[dict]:
-	"""Return the saved list views of a doctype that the user can see.
-
-	doctype: the DocType.
+	Returns CRM View Settings rows: every public view and the user's own, the standard ones too.
+	filters, columns, rows, kanban_columns, kanban_fields and group_by_settings are JSON text.
+	is_default is 1 on the user's default view of its DocType.
+	doctype: the DocType whose views to return; empty for every DocType.
 	"""
 	return views.get_views(doctype)
 
 
-@frappe.whitelist(methods=["GET"])
-def get_list_scripts(doctype: str) -> dict:
-	"""Return a doctype's enabled CRM Form Scripts for its form and its list.
+@frappe.whitelist(methods=["POST"])
+def save_view(
+	doctype: str,
+	label: str | None = None,
+	filters: dict | None = None,
+	columns: list[dict] | None = None,
+	view_type: Literal["list", "group_by", "kanban", "cards"] | None = None,
+	order_by: str | None = None,
+	group_by_field: str | None = None,
+	group_by_settings: dict | None = None,
+	column_field: str | None = None,
+	title_field: str | None = None,
+	kanban_columns: list[dict] | None = None,
+	kanban_fields: list[str] | None = None,
+	icon: str | None = None,
+	is_public: bool | None = None,
+	is_pinned: bool | None = None,
+	is_standard: bool = False,
+	name: str | int | None = None,
+) -> dict:
+	"""Create or update a saved list view of a doctype.
 
-	doctype: the DocType.
+	Returns {name, label, dt, type, public, pinned, is_standard}. Without name it creates a view
+	for the user; with name it updates that view, and arguments left out keep their saved value.
+	A new view gets the doctype's default columns, or kanban columns, when none are given.
+	doctype: the DocType the view lists.
+	label: the view's name in the views menu; needed for a new view that is not standard.
+	filters: field filters, such as {"status": "Open"}; "@me" is the current user.
+	columns: the columns in order, each {"key", "label", "type", "width"?}.
+	view_type: "list", "group_by", "kanban" or "cards"; defaults to "list" for a new view.
+	order_by: the sort, such as "modified desc".
+	group_by_field: the field a group_by view groups by.
+	group_by_settings: how the list groups its rows, as the list sets it; {} clears it.
+	column_field: the Select or Link field whose values are a kanban view's columns.
+	title_field: the field shown as each kanban card's title.
+	kanban_columns: a kanban view's columns, each {"name", "delete"?: hidden, "page_length"?}.
+	kanban_fields: the fields shown on each kanban card.
+	icon: an emoji or a lucide icon name shown beside the label.
+	is_public: make the view public for everyone, or private; only a Sales Manager may.
+	is_pinned: pin the view in the sidebar, or unpin it.
+	is_standard: save the user's standard view of view_type, which has no name of its own.
+	name: the view to update; leave empty to create one.
 	"""
-	return {"form_script": get_form_script(doctype), "list_script": get_form_script(doctype, "List")}
+	values = {
+		"label": label,
+		"filters": filters,
+		"columns": columns,
+		"order_by": order_by,
+		"group_by_field": group_by_field,
+		"group_by_settings": group_by_settings,
+		"column_field": column_field,
+		"title_field": title_field,
+		"kanban_columns": kanban_columns,
+		"kanban_fields": kanban_fields,
+		"icon": icon,
+	}
+	saver = views.ViewSaver(doctype, view_type, None if is_standard else name, is_standard)
+	return views.get_saved_view_row(saver.save(values, is_public, is_pinned))
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_view(name: str | int) -> None:
+	"""Delete a saved list view.
+
+	The view's user may delete it, a Sales Manager a public view, a System Manager any view.
+	name: the view to delete.
+	"""
+	views.delete_view(name)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_default_view(
+	name: str | int | None = None,
+	doctype: str | None = None,
+	view_type: Literal["list", "group_by", "kanban", "cards"] | None = None,
+) -> dict:
+	"""Make a view the user's default view of its DocType.
+
+	Returns {name, dt}. No one else's default changes.
+	name: a saved view the user can see; leave empty for the user's standard view.
+	doctype: the standard view's DocType, when no name is given.
+	view_type: the standard view's type, when no name is given; defaults to "list".
+	"""
+	return views.set_default_view(name, doctype, view_type)
 
 
 def get_saved_view(doctype, name):
@@ -414,7 +348,7 @@ def get_saved_view(doctype, name):
 	if not frappe.get_all(
 		"CRM View Settings",
 		filters={"name": name, "dt": doctype},
-		or_filters=get_visibility_filters(frappe.session.user),
+		or_filters=views.get_visibility_filters(frappe.session.user),
 		limit=1,
 	):
 		raise frappe.PermissionError(_("View {0} is not a view of {1}").format(name, doctype))
@@ -444,100 +378,3 @@ def get_lean_kanban_column(column):
 		"total": kanban_column.get("all_count"),
 		"records": column["data"],
 	}
-
-
-def get_standard_filter_fields(doctype):
-	return [
-		{"fieldname": "name", "fieldtype": "Link", "label": "Name", "options": doctype},
-		{"fieldname": "owner", "fieldtype": "Link", "label": "Created By", "options": "User"},
-		{"fieldname": "modified_by", "fieldtype": "Link", "label": "Last Updated By", "options": "User"},
-		{"fieldname": "_user_tags", "fieldtype": "Data", "label": "Tags"},
-		{"fieldname": "_liked_by", "fieldtype": "Data", "label": "Like"},
-		{"fieldname": "_comments", "fieldtype": "Text", "label": "Comments"},
-		{"fieldname": "_assign", "fieldtype": "Text", "label": "Assigned To"},
-		{"fieldname": "creation", "fieldtype": "Datetime", "label": "Created On"},
-		{"fieldname": "modified", "fieldtype": "Datetime", "label": "Last Updated On"},
-	]
-
-
-def get_quick_filter(field):
-	options = field.get("options")
-	if field.get("fieldtype") == "Select" and options and isinstance(options, str):
-		options = [{"label": option, "value": option} for option in options.split("\n")]
-		if all(option.get("value") for option in options):
-			options.insert(0, {"label": "", "value": ""})
-	return {
-		"label": _(field.get("label")),
-		"fieldname": field.get("fieldname"),
-		"fieldtype": field.get("fieldtype"),
-		"options": options,
-	}
-
-
-def get_quick_filter_fieldnames(doctype):
-	"""The fieldnames saved in CRM Global Settings, or None when the doctype uses its standard filters."""
-	settings = frappe.db.exists("CRM Global Settings", {"dt": doctype, "type": "Quick Filters"})
-	if settings:
-		return frappe.parse_json(frappe.db.get_value("CRM Global Settings", settings, "json")) or []
-
-
-def save_quick_filter_fieldnames(doctype, fieldnames):
-	if settings := frappe.db.exists("CRM Global Settings", {"dt": doctype, "type": "Quick Filters"}):
-		frappe.db.set_value("CRM Global Settings", settings, "json", json.dumps(fieldnames))
-		return
-	frappe.get_doc(
-		doctype="CRM Global Settings", dt=doctype, type="Quick Filters", json=json.dumps(fieldnames)
-	).insert()
-
-
-def set_in_standard_filter(doctype, fieldname, value):
-	filters = {"doc_type": doctype, "field_name": fieldname, "property": "in_standard_filter"}
-	if property_setter := frappe.db.exists("Property Setter", filters):
-		frappe.db.set_value("Property Setter", property_setter, "value", value)
-		return
-	make_property_setter(
-		doctype, fieldname, "in_standard_filter", value, "Check", validate_fields_for_doctype=False
-	)
-
-
-NAME_QUICK_FILTER = {"label": "Name", "fieldname": "name", "fieldtype": "Data"}
-FILTER_FIELDTYPES = (
-	"Check",
-	"Data",
-	"Float",
-	"Int",
-	"Currency",
-	"Dynamic Link",
-	"Link",
-	"Long Text",
-	"Select",
-	"Small Text",
-	"Text Editor",
-	"Text",
-	"Duration",
-	"Rating",
-	"Date",
-	"Datetime",
-)
-GROUP_BY_FIELDTYPES = (
-	"Check",
-	"Data",
-	"Float",
-	"Int",
-	"Currency",
-	"Dynamic Link",
-	"Link",
-	"Select",
-	"Duration",
-	"Date",
-	"Datetime",
-)
-STANDARD_COLUMN_FIELDS = (
-	{"label": "Name", "fieldtype": "Data", "fieldname": "name"},
-	{"label": "Created On", "fieldtype": "Datetime", "fieldname": "creation"},
-	{"label": "Last Modified", "fieldtype": "Datetime", "fieldname": "modified"},
-	{"label": "Modified By", "fieldtype": "Link", "fieldname": "modified_by", "options": "User"},
-	{"label": "Assigned To", "fieldtype": "Text", "fieldname": "_assign"},
-	{"label": "Owner", "fieldtype": "Link", "fieldname": "owner", "options": "User"},
-	{"label": "Like", "fieldname": "_liked_by", "fieldtype": "Data"},
-)

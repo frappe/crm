@@ -3,8 +3,11 @@
 // kanban.js files.
 import { createApp, h, nextTick, reactive } from 'vue'
 
-const listResources = {}
-// the doctype:view of each script rows request
+// the List and Kanban rows come with the list's controls; Form rows load alone
+const controls = await vi.hoisted(async () =>
+  (await import('../fixtures/listControls.js')).mockListControls(),
+)
+// the doctype:view of each Form rows request
 const fetched = []
 const call = vi.hoisted(() => vi.fn(async () => null))
 const toast = vi.hoisted(() => ({
@@ -22,7 +25,6 @@ const statusesStore = vi.hoisted(() => {
 
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
-    listResources[`${options.filters.dt}:${options.filters.view}`] = options
     const key = `${options.filters.dt}:${options.filters.view}`
     return {
       loading: false,
@@ -34,6 +36,7 @@ vi.mock('frappe-ui', () => ({
   call: (...args) => call(...args),
   toast,
 }))
+vi.mock('@/data/listControls', () => controls.module)
 vi.mock('@/router', () => ({
   default: { push: vi.fn(), beforeEach() {}, afterEach() {}, onError() {} },
 }))
@@ -71,7 +74,8 @@ function newDoctype() {
 
 async function runList(doctype, scripts, list = listModel()) {
   const context = useListScript(doctype, list)
-  listResources[`${doctype}:List`].onSuccess(
+  controls.answer(
+    doctype,
     scripts.map((script, i) => ({
       name: `${doctype} ${i}`,
       dt: doctype,
@@ -175,11 +179,12 @@ describe('a List page script', () => {
     delete globalThis.__seen
   })
 
-  it("asks for a doctype's rows once, even when it has none", async () => {
+  it("reads a doctype's rows from its list controls, even when it has none", async () => {
     const doctype = newDoctype()
     await runList(doctype, [])
     await useListScript(doctype, listModel()).ready
-    expect(fetched.filter((key) => key === `${doctype}:List`)).toHaveLength(1)
+    expect(controls.loads.filter((name) => name === doctype)).toHaveLength(2)
+    expect(fetched.filter((key) => key.startsWith(doctype))).toEqual([])
   })
 
   it('stores columns, switches, fetch, create and emptyState', async () => {
@@ -345,7 +350,8 @@ describe('a Kanban page script', () => {
 
   async function runKanban(doctype, scripts) {
     const context = useKanbanScript(doctype, listModel())
-    listResources[`${doctype}:Kanban`].onSuccess(
+    controls.answer(
+      doctype,
       scripts.map((script, i) => ({
         name: `${doctype} board ${i}`,
         dt: doctype,

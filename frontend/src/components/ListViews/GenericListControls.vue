@@ -79,6 +79,7 @@
 <script setup>
 import KanbanSettings from '@/components/Kanban/KanbanSettings.vue'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
+import { getListControls, loadListControls } from '@/data/listControls'
 import { SYNTHETIC_COLUMNS } from '@/utils/columnMenu'
 import { createDialog } from '@/utils/dialogs'
 import { openDataImport } from '@/composables/dataImportDialog'
@@ -101,7 +102,7 @@ import {
 } from '@framework/ui/components/Filter'
 import { QuickFilter } from '@framework/ui/components/QuickFilter'
 import { SortBy } from '@framework/ui/components/SortBy'
-import { Dropdown, call, createResource, toast } from 'frappe-ui'
+import { Dropdown, call, toast } from 'frappe-ui'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { computed, h, nextTick, reactive, ref, useTemplateRef } from 'vue'
@@ -173,20 +174,9 @@ const splitOptions = computed(() =>
   })),
 )
 
-// the quick filters a manager saved for every user; none saved shows the default set
-const savedQuickFilters = createResource({
-  url: 'frappe.client.get_value',
-  method: 'GET',
-  params: {
-    doctype: 'CRM Global Settings',
-    fieldname: 'json',
-    filters: JSON.stringify({ dt: doctype, type: 'Quick Filters' }),
-  },
-  cache: ['crm-generic-quick-filters', doctype],
-  auto: true,
-  // without it the default set shows, which is all a failure would leave
-  onError: () => {},
-})
+// the quick filters a manager saved for every user, from the list's controls
+// (the list page loads them); none saved shows the default set
+const controls = getListControls(doctype)
 // the page hides its header actions while the quick filter is customized
 const customizing = defineModel('customizing', {
   type: Boolean,
@@ -197,17 +187,17 @@ const editedQuickFilters = ref(null)
 const quickFilterFields = computed({
   get: () =>
     editedQuickFilters.value ??
-    getQuickFilterFields(savedQuickFilters.data?.json, props.meta),
+    getQuickFilterFields(controls.data?.quick_filters, props.meta),
   set: (value) => (editedQuickFilters.value = value),
 })
 
 async function saveQuickFilters(fields) {
   const fieldnames = fields.map((field) => field.fieldname)
   try {
-    await call('crm.api.list_view.set_quick_filters', { doctype, fieldnames })
-    savedQuickFilters.setData({ json: JSON.stringify(fieldnames) })
+    await call('crm.api.lists.set_quick_filters', { doctype, fieldnames })
+    controls.setData({ ...controls.data, quick_filters: fieldnames })
     // keeps the saved set for the next visit, offline cache included
-    savedQuickFilters.reload()
+    loadListControls(doctype, { refresh: true })
   } catch (error) {
     toast.error(error.messages?.[0] || __('Could not save the quick filters'))
   }
@@ -302,7 +292,7 @@ function viewNoun() {
 
 async function saveAsDefault() {
   try {
-    await call('crm.api.list_view.set_default_columns', {
+    await call('crm.api.lists.set_default_columns', {
       doctype,
       view_type: props.viewType,
       columns: settings.columns || [],

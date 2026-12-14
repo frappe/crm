@@ -389,6 +389,7 @@ class TestDocDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
 			"get_group_by_fields",
 			"get_quick_filters",
 			"update_quick_filters",
+			"get_fields",
 		}
 	)
 
