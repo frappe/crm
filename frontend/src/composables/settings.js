@@ -21,11 +21,6 @@ export function closeMobileSidebar(then) {
   mobileSidebarOpened.value = false
 }
 
-export function onMobileSidebarClosed() {
-  afterMobileSidebarClosed?.()
-  afterMobileSidebarClosed = null
-}
-
 export const isMobileView = computed(() => window.innerWidth < 768)
 
 export const disableSettingModalOutsideClick = ref(false)
