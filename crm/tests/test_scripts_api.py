@@ -471,6 +471,19 @@ class TestContextServerScripts(IntegrationTestCase):
 		rules = scripts.get_script_context("CRM Deal", "Form")["rules"]
 		self.assertTrue(any("API Server Script" in rule for rule in rules))
 
+	def test_a_scheduler_event_script_is_not_listed(self):
+		insert_api_script("page_score")
+		frappe.get_doc(
+			doctype="Server Script",
+			name="Page script test scheduler",
+			script_type="Scheduler Event",
+			event_frequency="Daily",
+			script="pass",
+		).insert()
+		names = scripts.get_script_context("CRM Deal", "Form")["apiServerScripts"]["names"]
+		self.assertIn("page_score", names)
+		self.assertNotIn(None, names)
+
 	def test_a_long_list_is_cut_with_the_total(self):
 		frappe.db.set_value("Server Script", {"script_type": "API"}, "disabled", 1)
 		for name in ("page_a", "page_b", "page_c"):
