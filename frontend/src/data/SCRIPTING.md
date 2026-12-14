@@ -1,6 +1,6 @@
 # Page extensions
 
-A doctype changes its generic list page (`/crm/<slug>`) and generic record page (`/crm/<slug>/<name>`) through one API: CRM's class controller. The runtime is `script.js` (it loads and runs the classes), `scriptSettings.js` (the settings below), `document.js` (record hooks) and `listScript.js` (list hooks). The full guide to form scripts, with field hooks, dialogs and field overrides, is [.pi/feats/form-scripting/guide.md](../../../.pi/feats/form-scripting/guide.md). This file lists the page extension settings and the backend list hooks.
+A doctype changes its generic list page (`/crm/<slug>`) and generic record page (`/crm/<slug>/<name>`) through one API: CRM's class controller. The runtime is `script.js` (it loads and runs the classes), `scriptSettings.js` (the settings below), `document.js` (record hooks) and `listScript.js` (list hooks). This file lists the page extension settings and the backend list hooks.
 
 ## Where a script lives
 
