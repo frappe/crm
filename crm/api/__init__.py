@@ -1,12 +1,11 @@
 from urllib.parse import urlencode
 
 import frappe
-from bs4 import BeautifulSoup
 from frappe import _
 from frappe.core.api.file import get_max_file_size
 from frappe.rate_limiter import rate_limit
 from frappe.translate import get_all_translations
-from frappe.utils import cstr, split_emails, validate_email_address
+from frappe.utils import split_emails, validate_email_address
 
 from crm.api.deprecation import moved_to
 from crm.utils import is_frappe_version
@@ -20,79 +19,6 @@ def get_translations():
 		language = frappe.db.get_single_value("System Settings", "language")
 
 	return get_all_translations(language)
-
-
-@frappe.whitelist()
-@frappe.read_only()
-def get_user_signature():
-	user = frappe.session.user
-	user_email_signature = (
-		frappe.db.get_value(
-			"User",
-			user,
-			"email_signature",
-		)
-		if user
-		else None
-	)
-
-	signature = user_email_signature or frappe.db.get_value(
-		"Email Account",
-		{"default_outgoing": 1, "add_signature": 1},
-		"signature",
-	)
-
-	if not signature:
-		return
-
-	soup = BeautifulSoup(signature, "html.parser")
-	html_signature = soup.find("div", {"class": "ql-editor read-mode"})
-	_signature = None
-	if html_signature:
-		_signature = html_signature.renderContents()
-	content = ""
-	if cstr(_signature) or signature:
-		content = f'<br><p class="signature">{signature}</p>'
-	return content
-
-
-MAX_UNSUBSCRIBED_CHECK = 200
-
-
-@frappe.whitelist(methods=["GET", "POST"])
-@frappe.read_only()
-def get_unsubscribed_emails(emails: list[str], doctype: str, name: str) -> list[str]:
-	"""The given addresses that opted out of the record's emails.
-
-	Mirrors the filter in frappe's QueueBuilder, which drops these recipients without an error.
-	The answer holds only addresses from `emails`, so it is never longer than the input.
-	A read, it also takes POST, because a list of addresses does not fit a query string.
-
-	emails: the email's To, Cc and Bcc addresses, at most 200.
-	doctype: the record's DocType.
-	name: the record's name.
-	"""
-	frappe.has_permission(doctype, "read", name, throw=True)
-	if not emails:
-		return []
-	if len(emails) > MAX_UNSUBSCRIBED_CHECK:
-		frappe.throw(
-			_("Check at most {0} addresses at a time").format(MAX_UNSUBSCRIBED_CHECK),
-			frappe.ValidationError,
-		)
-
-	EmailUnsubscribe = frappe.qb.DocType("Email Unsubscribe")
-	return (
-		frappe.qb.from_(EmailUnsubscribe)
-		.select(EmailUnsubscribe.email)
-		.distinct()
-		.where(EmailUnsubscribe.email.isin(emails))
-		.where(
-			(EmailUnsubscribe.global_unsubscribe == 1)
-			| ((EmailUnsubscribe.reference_doctype == doctype) & (EmailUnsubscribe.reference_name == name))
-		)
-		.run(pluck=True)
-	)
 
 
 def check_app_permission():
@@ -186,8 +112,9 @@ def invite_by_email(emails: str, role: str):
 	}
 
 
-# imported last: the record package imports modules that import this one
-from crm.api import record
+# imported last: the record and activity packages import modules that import this one
+from crm.api import activity, record
+from crm.api.activity import ui as activity_ui
 from crm.api.record import ui as record_ui
 
 
@@ -208,3 +135,15 @@ def get_file_uploader_defaults(doctype: str):
 		"max_number_of_files": None,
 		"make_attachments_public": False,
 	}
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+@moved_to(activity_ui.get_user_signature)
+def get_user_signature():
+	return activity_ui.get_user_signature()
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+@moved_to(activity.get_unsubscribed_emails)
+def get_unsubscribed_emails(emails: list[str], doctype: str, name: str) -> list[str]:
+	return activity.get_unsubscribed_emails(emails, doctype, name)

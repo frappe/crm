@@ -111,21 +111,18 @@ def get_notification_text(owner, doc, is_cancelled=False):
 	if is_cancelled:
 		return f"""
                 <div class="mb-2 leading-5 text-ink-gray-5">
-                    <span>{ _('Your assignment on {0} {1} has been removed by {2}').format(
-                        doctype,
-                        highlight(name),
-                        highlight(owner)
-                    ) }</span>
+                    <span>{
+			_("Your assignment on {0} {1} has been removed by {2}").format(
+				doctype, highlight(name), highlight(owner)
+			)
+		}</span>
                 </div>
             """
 
 	return f"""
             <div class="mb-2 leading-5 text-ink-gray-5">
                 {highlight(owner)}
-                <span>{ _('assigned a {0} {1} to you').format(
-                    doctype,
-                    highlight(name)
-                ) }</span>
+                <span>{_("assigned a {0} {1} to you").format(doctype, highlight(name))}</span>
             </div>
         """
 
@@ -135,18 +132,17 @@ def get_task_notification_text(owner, doc, is_cancelled=False):
 	if is_cancelled:
 		return f"""
                 <div class="mb-2 leading-5 text-ink-gray-5">
-                    <span>{ _('Your assignment on task {0} has been removed by {1}').format(
-                        highlight(title),
-                        highlight(owner)
-                    ) }</span>
+                    <span>{
+			_("Your assignment on task {0} has been removed by {1}").format(
+				highlight(title), highlight(owner)
+			)
+		}</span>
                 </div>
             """
 	return f"""
             <div class="mb-2 leading-5 text-ink-gray-5">
                 {highlight(owner)}
-                <span>{ _('assigned a new task {0} to you').format(
-                    highlight(title)
-                ) }</span>
+                <span>{_("assigned a new task {0} to you").format(highlight(title))}</span>
             </div>
         """
 

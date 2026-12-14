@@ -6,7 +6,9 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import escape_html, get_fullname
 
-from crm.api.comment import extract_mentions
+from crm.api import activity
+from crm.api.activity.comment import extract_mentions
+from crm.api.deprecation import moved_to
 from crm.fcrm.doctype.crm_notification.crm_notification import notify_user
 
 
@@ -90,34 +92,6 @@ class FCRMNote(Document):
 
 
 @frappe.whitelist(methods=["POST"])
-def set_pinned(name: str, pinned: bool) -> None:
-	"""Pin or unpin a note without changing when it was last edited.
-
-	Sets pinned, pinned_by and pinned_on, and adds a Version for the lead or deal timeline.
-	name: the FCRM Note to pin or unpin.
-	pinned: True to pin, False to unpin.
-	"""
-	note = frappe.get_doc("FCRM Note", name)
-	note.check_permission("write")
-	if bool(note.pinned) == bool(pinned):
-		return
-
-	frappe.db.set_value(
-		"FCRM Note",
-		name,
-		{
-			"pinned": int(pinned),
-			"pinned_by": frappe.session.user if pinned else None,
-			"pinned_on": frappe.utils.now() if pinned else None,
-		},
-		update_modified=False,
-	)
-	# keep a history entry (shown on the lead or deal timeline) without changing "last edited"
-	frappe.get_doc(
-		{
-			"doctype": "Version",
-			"ref_doctype": "FCRM Note",
-			"docname": name,
-			"data": frappe.as_json({"changed": [["pinned", int(note.pinned), int(pinned)]]}),
-		}
-	).insert(ignore_permissions=True)
+@moved_to(activity.pin_note)
+def set_pinned(name: str, pinned: bool):
+	activity.pin_note(name, pinned)

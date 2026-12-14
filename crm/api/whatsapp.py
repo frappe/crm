@@ -5,8 +5,8 @@ from frappe.query_builder.functions import Count
 from frappe.utils import now
 from pypika import Criterion
 
-from crm.api.interactions import record
-from crm.api.reply_alerts import Reply
+from crm.api.activity.interactions import record
+from crm.api.activity.reply_alerts import Reply
 from crm.integrations.api import find_by_phone, find_contact_lead_or_deal_from_number
 from crm.utils import is_unattended, normalize_phone
 

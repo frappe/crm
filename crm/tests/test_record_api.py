@@ -184,7 +184,14 @@ class TestRecordUiRules(AgentApiRules, IntegrationTestCase):
 
 class TestRootDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
 	deprecated_module = crm.api
-	moved = frozenset({"delete_attachment", "get_file_uploader_defaults"})
+	moved = frozenset(
+		{
+			"delete_attachment",
+			"get_file_uploader_defaults",
+			"get_user_signature",
+			"get_unsubscribed_emails",
+		}
+	)
 
 
 class TestActivitiesDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):

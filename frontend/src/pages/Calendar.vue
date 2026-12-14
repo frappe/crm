@@ -246,7 +246,8 @@ const currentUser = ref(user)
 const TEAM = '__team__'
 
 const people = createResource({
-  url: 'crm.api.event.get_calendar_people',
+  url: 'crm.api.activity.ui.get_calendar_people',
+  method: 'GET',
   auto: true,
 })
 
@@ -502,7 +503,7 @@ function deleteEvent(eventID) {
         theme: 'red',
         onClick: (close) => {
           // Frappe lets only System Managers delete events; the CRM lets owners too
-          call('crm.api.event.delete_event', { name: eventID })
+          call('crm.api.activity.delete_event', { name: eventID })
             .then(() => {
               toast.success(__('Event deleted successfully'))
               events.reload()

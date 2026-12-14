@@ -124,7 +124,7 @@ async function discard() {
 async function submit() {
   if (isEmpty.value) return
   isOpen.value = false
-  const sending = call('crm.api.comment.add_comment', {
+  const sending = call('crm.api.activity.add_comment', {
     reference_doctype: props.doctype,
     reference_name: doc.value.name,
     content: content.value,

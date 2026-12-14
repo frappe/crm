@@ -8,14 +8,22 @@ FIRST_IMPORTS = (
 	"crm.api.record",
 	"crm.api.record.ui",
 	"crm.api.activities",
+	"crm.api.activity",
+	"crm.api.activity.activities",
+	"crm.api.activity.interactions",
+	"crm.api.activity.ui",
+	"crm.api.comment",
+	"crm.api.email",
 	"crm.api.customize",
 	"crm.api.customize.ui",
 	"crm.form_layout.store",
 	"crm.page_scripts.apps",
 	"crm.page_scripts.context",
 	"crm.page_scripts.names",
+	"crm.fcrm.doctype.crm_call_log.crm_call_log",
 	"crm.fcrm.doctype.crm_fields_layout.crm_fields_layout",
 	"crm.fcrm.doctype.crm_form_script.crm_form_script",
+	"crm.fcrm.doctype.fcrm_note.fcrm_note",
 )
 
 

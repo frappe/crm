@@ -622,6 +622,7 @@ import {
   validateTimeRange,
   parseEventDoc,
   spanFrom,
+  getCrmEvent,
 } from '@/composables/event'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
 import { SHORTCUTS, matchesShortcut } from '@/utils/shortcuts'
@@ -799,9 +800,7 @@ function showEvent(doc) {
 // lead or deal that Frappe hides
 async function showFromCrm(fallback) {
   const id = event.value.id
-  const data = await call('crm.api.event.get_event', { name: id }).catch(
-    () => null,
-  )
+  const data = await getCrmEvent(id).catch(() => null)
   if (event.value.id !== id) return
   if (data || fallback) showEvent(data || fallback)
 }

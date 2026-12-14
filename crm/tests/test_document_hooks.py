@@ -3,7 +3,7 @@ from frappe.desk.form.assign_to import add as assign_add
 from frappe.desk.form.assign_to import remove as assign_remove
 from frappe.tests import IntegrationTestCase
 
-from crm.api.comment import add_comment
+from crm.api.activity import add_comment
 from crm.api.generic_pages import doctype_opens_in_crm
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
 from crm.fcrm.doctype.crm_notification.crm_notification import get_record_title

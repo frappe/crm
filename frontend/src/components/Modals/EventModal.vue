@@ -296,6 +296,7 @@ import {
   movesBooking,
   eventTime,
   toSystemTime,
+  getCrmEvent,
 } from '@/composables/event'
 import { CalendarColorMap as colorMap } from 'frappe-ui/experimental'
 import { onMounted, ref, computed, h } from 'vue'
@@ -426,7 +427,7 @@ onMounted(() => {
 async function loadEventRows(name) {
   loadingEvent.value = true
   try {
-    const doc = await call('crm.api.event.get_event', { name })
+    const doc = await getCrmEvent(name)
     for (const e of [_event.value, oldEvent.value]) {
       e.event_participants = doc.event_participants || []
       e.notifications = doc.notifications || []
@@ -578,7 +579,9 @@ function deleteEvent() {
         theme: 'red',
         onClick: async (close) => {
           try {
-            await call('crm.api.event.delete_event', { name: _event.value.id })
+            await call('crm.api.activity.delete_event', {
+              name: _event.value.id,
+            })
           } catch (err) {
             toast.error(err.messages?.[0] || __('Could not delete the event'))
             return

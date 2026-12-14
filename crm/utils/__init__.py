@@ -290,7 +290,7 @@ def on_communication_update(doc: Communication, method: str | None = None):
 
 def _record_email_interaction(doc: Communication):
 	# Circular import: crm.api imports crm.utils.
-	from crm.api.interactions import record
+	from crm.api.activity.interactions import record
 
 	direction = {"Received": "Inbound", "Sent": "Outbound"}.get(doc.sent_or_received)
 	if doc.communication_type != "Communication" or not direction or frappe.flags.crm_automated_email:
@@ -307,7 +307,7 @@ def _record_email_interaction(doc: Communication):
 
 
 def _email_reply(doc: Communication):
-	from crm.api.reply_alerts import Reply
+	from crm.api.activity.reply_alerts import Reply
 
 	sender_name, sender_email = parseaddr(doc.sender or "")
 	return Reply(

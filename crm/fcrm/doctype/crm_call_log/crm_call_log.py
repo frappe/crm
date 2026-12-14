@@ -6,7 +6,9 @@ from frappe import _, generate_hash
 from frappe.model.document import Document
 from frappe.utils import strip_html_tags
 
-from crm.api.interactions import record
+from crm.api import activity
+from crm.api.activity.interactions import record
+from crm.api.deprecation import moved_to
 from crm.fcrm.doctype.crm_notification.crm_notification import get_record_title
 from crm.integrations.api import get_contact_by_phone_number
 from crm.utils import seconds_to_duration
@@ -266,34 +268,11 @@ def get_list_reference(call, links: list) -> dict | None:
 	return None
 
 
-@frappe.whitelist(methods=["GET"])
-@frappe.read_only()
-def get_call_log(name: str) -> dict:
-	"""A call log with its other party, lead or deal, notes and tasks.
-
-	name: the CRM Call Log's name.
-
-	Returns the call's fields (`type`, `status`, `duration` in seconds, `from`, `to`, `caller`,
-	`receiver`, `telephony_medium`, `start_time`, `end_time`, `creation`, `recording_url`, and
-	`recording_url_path`, where the browser plays the recording), and:
-	- `contact`: the other party's `full_name` and `image`, or null for an unknown number.
-	- `reference`: the lead or deal the call belongs to, as `doctype`, `name`, `title` and
-	  `status`, or null. Null too when the user cannot read it.
-	- `notes` and `tasks`: the call's first 50 notes (`name`, `title`, `content` as text cut to
-	  300 characters) and tasks (`name`, `title`, `status`, `priority`, `due_date`), with
-	  `note_count` and `task_count`, the totals.
-	"""
-	if not frappe.has_permission("CRM Call Log", "read", name):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-
-	doc = frappe.get_doc("CRM Call Log", name)
-	call = {field: doc.get(field) for field in CALL_LOG_FIELDS}
-	if doc.recording_url:
-		call["recording_url_path"] = get_recording_url_path(doc.name, doc.recording_url)
-	call["contact"] = get_contact_summary(doc)
-	call["reference"] = get_reference_summary(doc.get_crm_references())
-	call.update(get_linked_records(doc))
-	return call
+# released frontends read it with POST
+@frappe.whitelist(methods=["GET", "POST"])
+@moved_to(activity.get_call_log)
+def get_call_log(name: str):
+	return activity.get_call_log(name)
 
 
 def get_reference_summary(references: dict[str, str]) -> dict | None:
