@@ -35,18 +35,26 @@
             </div>
           </div>
         </div>
+        <!-- the section's Add field button -->
+        <div class="h-7" />
       </div>
     </div>
   </div>
   <div
     v-else
-    class="mx-auto flex w-[380px] flex-col gap-4 px-4 pb-10 pt-5"
+    class="mx-auto mb-10 mt-6 flex w-[380px] flex-col rounded-7 border border-outline-gray-2"
     aria-busy="true"
   >
+    <p class="flex h-10 items-center gap-2 px-4 text-base text-ink-gray-5">
+      <span class="lucide-lock size-4 shrink-0" aria-hidden="true" />
+      <span class="truncate">{{
+        __('Other blocks are set in Arrange page')
+      }}</span>
+    </p>
     <div
       v-for="([rows], section) in shape"
       :key="section"
-      class="-mx-3 -my-1 flex flex-col px-3 py-1"
+      class="flex flex-col border-t border-outline-gray-1 px-4 py-2"
     >
       <div class="flex h-[42px] items-center">
         <Skeleton class="h-4 w-28" />
@@ -63,7 +71,11 @@
           <Skeleton class="h-3 w-32" />
         </div>
       </div>
+      <!-- the section's Add field button -->
+      <div class="mt-2 h-7" />
     </div>
+    <!-- Add section -->
+    <div class="h-11 border-t border-outline-gray-1" />
   </div>
 </template>
 

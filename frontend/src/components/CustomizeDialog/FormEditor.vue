@@ -1,4 +1,4 @@
-<!-- A form part (Details, Quick entry, Required fields, a table row) as the page draws it, after what the part says above it (the default slot); `width` keeps a row part at its dialog's width on the same left lane: sections, each a title line over a row of columns of fields. A click selects a field, a section, or a column (on the empty space around its fields). A selected section has a 1px ring around the whole of it; a column has one on hover (lighter) and when selected; both rings sit in negative margin plus padding, so nothing moves, and hovering a field shows no ring. Sections drag by their title line, fields from anywhere on them, across columns and sections; in a section with two or more columns the ringed column has a grip on its top edge to drag it with its fields. While a panel row is hovered, a 2px line shows where a click would land it. A right-click opens the target's menu. A hidden section (Visible: Never) draws its fields muted. -->
+<!-- A form part (Details, Quick entry, Required fields, a table row) as the page draws it, after what the part says above it (the default slot); `width` keeps a row part at its dialog's width on the same left lane: sections, each a title line over a row of columns of fields. A click selects a field, a section, or a column (on the empty space around its fields). A selected section has a 1px ring around the whole of it; a column has one on hover (lighter) and when selected; both rings sit in negative margin plus padding, so nothing moves, and hovering a field shows no ring. Sections drag by their title line, fields from anywhere on them, across columns and sections; in a section with two or more columns the ringed column has a grip on its top edge to drag it with its fields. Each section ends with a quiet Add field button (AddFieldPicker). While a panel row is hovered, or the Add field picker is open, a 2px line shows where a field would land. A right-click opens the target's menu. A hidden section (Visible: Never) draws its fields muted. -->
 <template>
   <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-5 pb-10 pt-5">
     <slot />
@@ -112,7 +112,7 @@
                       )
                   "
                 >
-                  <template #item="{ element }">
+                  <template #item="{ element, index: row }">
                     <div
                       v-if="editor.state.fields[element.name]"
                       data-field
@@ -134,6 +134,11 @@
                         }
                       "
                     >
+                      <span
+                        v-if="picker.isLandingAt(section, index, row)"
+                        class="absolute inset-x-2 -top-[5px] h-0.5 rounded-full bg-surface-gray-7"
+                        aria-hidden="true"
+                      />
                       <FieldPreview
                         :field="editor.state.fields[element.name]"
                         :fields="editor.state.fields"
@@ -143,7 +148,9 @@
                   </template>
                   <template #footer>
                     <div
-                      v-if="isLanding(section, index)"
+                      v-if="
+                        picker.isLandingAt(section, index, column.fields.length)
+                      "
                       class="relative -mt-2 h-0"
                       aria-hidden="true"
                     >
@@ -162,6 +169,12 @@
               </div>
             </template>
           </Draggable>
+          <AddFieldPicker
+            :editor="editor"
+            :picker="picker"
+            :section="section"
+            :doctypeLabel="doctypeLabel"
+          />
         </div>
       </template>
       <template #footer>
@@ -180,6 +193,7 @@
 <script setup>
 import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import Draggable from 'vuedraggable'
+import AddFieldPicker from './AddFieldPicker.vue'
 import AddSectionButton from './AddSectionButton.vue'
 import FieldPreview from './FieldPreview.vue'
 import SectionHead from './SectionHead.vue'
@@ -191,6 +205,10 @@ const props = defineProps({
   editor: { type: Object, required: true },
   /** Its useEditorMenus. */
   menus: { type: Object, required: true },
+  /** Its useAddField: the 2px line and each section's Add field. */
+  picker: { type: Object, required: true },
+  /** Whose fields Add field finds. */
+  doctypeLabel: { type: String, required: true },
   /** The sections' width, as a CSS length; the editing area's when null. */
   width: { type: String, default: null },
 })
@@ -206,15 +224,6 @@ const byName = (items, names) =>
 function isColumnSelected(section, index) {
   const column = props.editor.selectedColumn.value
   return column?.section === section && column.index === index
-}
-
-// a click in the panel lands at the end of the target section's last column
-function isLanding(section, index) {
-  return (
-    props.editor.isPreviewing.value &&
-    props.editor.targetSection.value === section &&
-    index === section.columns.length - 1
-  )
 }
 
 useJustAddedInView(props.editor)
