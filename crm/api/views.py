@@ -1,16 +1,10 @@
 import frappe
-from pypika import Criterion
+
+from crm.api.deprecation import moved_to
+from crm.api.lists import get_views as list_get_views
 
 
 @frappe.whitelist()
+@moved_to(list_get_views)
 def get_views(doctype: str):
-	View = frappe.qb.DocType("CRM View Settings")
-	query = (
-		frappe.qb.from_(View)
-		.select("*")
-		.where(Criterion.any([View.user == "", View.user == frappe.session.user]))
-	)
-	if doctype:
-		query = query.where(View.dt == doctype)
-	views = query.run(as_dict=True)
-	return views
+	return list_get_views(doctype)

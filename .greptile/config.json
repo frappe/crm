@@ -1,0 +1,9 @@
+{
+  "strictness": 2,
+  "commentTypes": ["logic", "syntax"],
+  "triggerOnDrafts": false,
+  "disabledLabels": ["conflicts", "skip-greptile"],
+  "excludeAuthors": ["mergify[bot]", "dependabot[bot]", "github-actions[bot]"],
+  "ignoreKeywords": "WIP\n[skip review]",
+  "ignorePatterns": "yarn.lock\n**/yarn.lock\ncrm/locale/*.po\ncrm/locale/*.pot\n**/*.min.js\n**/*.min.css"
+}

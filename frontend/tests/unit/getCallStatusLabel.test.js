@@ -1,18 +1,4 @@
-// callLog.js pulls in unrelated heavy dependencies (icon-resolving imports,
-// a live createResource network call) that aren't wired up for vitest —
-// stub them so this test exercises only getCallStatusLabel's pure logic.
-vi.mock('@/utils', () => ({ formatDate: vi.fn() }))
-vi.mock('@/stores/meta', () => ({
-  getMeta: () => ({
-    getFormattedPercent: vi.fn(),
-    getFormattedFloat: vi.fn(),
-    getFormattedCurrency: vi.fn(),
-  }),
-}))
-vi.mock('@/composables/useTimelinePreferences', () => ({
-  timestampCell: vi.fn(),
-}))
-
+// utils/callLog.js loads without translating anything, so a list script may import it.
 import { getCallStatusLabel } from '@/utils/callLog'
 
 describe('getCallStatusLabel', () => {
@@ -22,6 +8,10 @@ describe('getCallStatusLabel', () => {
 
   it('labels an unanswered outgoing call as No Answer', () => {
     expect(getCallStatusLabel('No Answer', 'Outgoing')).toBe('No Answer')
+  })
+
+  it('labels a busy call as Declined', () => {
+    expect(getCallStatusLabel('Busy', 'Outgoing')).toBe('Declined')
   })
 
   it('falls back to No Answer when call type is missing', () => {

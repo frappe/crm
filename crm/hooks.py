@@ -1,5 +1,3 @@
-import frappe
-
 app_name = "crm"
 app_title = "Frappe CRM"
 app_publisher = "Frappe Technologies Pvt. Ltd."
@@ -148,6 +146,7 @@ permission_query_conditions = {
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
 	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.get_permission_query_conditions",
+	"Automation Run": "crm.permissions.automation_flow.get_run_permission_query_conditions",
 }
 
 has_permission = {
@@ -159,6 +158,8 @@ has_permission = {
 	"Data Import": "crm.permissions.data_import.has_permission",
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.has_permission",
 	"CRM Booking Page": "crm.fcrm.doctype.crm_booking_page.crm_booking_page.has_permission",
+	"Automation Run": "crm.permissions.automation_flow.has_run_permission",
+	"CRM View Settings": "crm.permissions.view_settings.has_permission",
 }
 
 # Automation Engine
@@ -240,44 +241,45 @@ automation_events = [
 
 # DocType Class
 # ---------------
-# Override standard doctype classes
-
-override_doctype_class = {
-	"Contact": "crm.overrides.contact.CustomContact",
-	"Email Template": "crm.overrides.email_template.CustomEmailTemplate",
-}
-
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
+
 extend_doctype_class = {
-	"Data Import": ["crm.overrides.data_import.DataImportListView"],
 	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
 }
-
-# Frappe v15, still supported on main-hotfix, has no extend_doctype_class
-if int(frappe.__version__.split(".")[0]) < 16:
-	override_doctype_class["Data Import"] = "crm.overrides.data_import.DataImportV15"
 
 # Document Events
 # ---------------
 # Hook on document methods and events
 
 doc_events = {
+	"Automation Flow": {
+		"validate": ["crm.permissions.automation_flow.require_author_limits"],
+	},
+	"DocType": {
+		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],
+		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs", "crm.search_sqlite.on_doctype_change"],
+		"on_trash": ["crm.search_sqlite.on_doctype_change"],
+	},
 	"Event": {
-		"before_validate": ["crm.api.event.hold_google_sync"],
-		"after_insert": ["crm.api.event.push_to_google"],
+		"before_validate": [
+			"crm.api.activity.event.hold_google_sync",
+			"crm.api.activity.event.link_participants",
+		],
+		"after_insert": ["crm.api.activity.event.push_to_google"],
 		"on_update": ["crm.api.booking.sync_booking_from_event"],
 		"on_trash": ["crm.api.booking.sync_booking_from_event"],
 	},
 	"Contact": {
 		"validate": ["crm.api.contact.validate"],
+		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"Notification Log": {
 		"before_insert": ["crm.extends.notification_log.before_insert"],
 	},
 	"ToDo": {
-		"validate": ["crm.api.todo.validate"],
-		"after_insert": ["crm.api.todo.after_insert"],
-		"on_update": ["crm.api.todo.on_update"],
+		"validate": ["crm.api.activity.todo.validate"],
+		"after_insert": ["crm.api.activity.todo.after_insert"],
+		"on_update": ["crm.api.activity.todo.on_update"],
 	},
 	"Communication": {
 		"after_insert": [
@@ -285,14 +287,11 @@ doc_events = {
 			"crm.automation.events.on_communication",
 		],
 		"on_update": ["crm.utils.on_communication_update"],
-		"on_change": ["crm.api.email.stamp_send_time"],
+		"on_change": ["crm.api.activity.email.stamp_send_time"],
 	},
 	"Comment": {
 		"after_insert": ["crm.utils.on_comment_insert"],
-		"on_update": ["crm.api.comment.on_update"],
-	},
-	"WA Account": {
-		"validate": ["crm.api.whatsapp.validate_account"],
+		"on_update": ["crm.api.activity.comment.on_update"],
 	},
 	"WA Message": {
 		"validate": ["crm.api.whatsapp.validate"],
@@ -307,9 +306,14 @@ doc_events = {
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.create_customer_in_erpnext",
 			"crm.automation.events.on_deal_update",
 		],
+		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"CRM Lead": {
 		"on_update": ["crm.automation.events.on_lead_update"],
+		"after_rename": ["crm.record_search.on_rename"],
+	},
+	"CRM Organization": {
+		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"Sales Order": {
 		"before_validate": [
@@ -346,6 +350,11 @@ doc_events = {
 		"on_update": ["crm.integrations.erpnext.doc_share.on_update"],
 		"on_trash": ["crm.integrations.erpnext.doc_share.on_trash"],
 	},
+	"Custom Sidebar": {
+		"validate": ["crm.fcrm.sidebar.validate_layer"],
+		"on_update": ["crm.search_sqlite.on_sidebar_layer_change"],
+		"on_trash": ["crm.search_sqlite.on_sidebar_layer_change"],
+	},
 	"User": {
 		"before_validate": ["crm.api.live_demo.validate_user"],
 		"validate": ["crm.api.availability.validate_user"],
@@ -367,23 +376,24 @@ whatsapp_managed_doctypes = ["CRM Lead", "CRM Deal"]
 
 scheduler_events = {
 	"all": [
-		"crm.api.event.trigger_offset_event_notifications",
+		"crm.api.activity.event.trigger_offset_event_notifications",
 		"crm.api.booking.send_guest_reminders",
 		"crm.api.booking.cancel_bookings_closed_elsewhere",
 	],
 	"hourly": [
-		"crm.api.event.trigger_hourly_event_notifications",
+		"crm.api.activity.event.trigger_hourly_event_notifications",
 		"crm.automation.events.emit_overdue_tasks",
 		"crm.api.digest.send_morning_digests",
+		"crm.integrations.trial_feedback.retry_pending_feedback",
 	],
 	"daily": [
-		"crm.api.event.trigger_daily_event_notifications",
-		"crm.api.event.purge_event_reminder_logs",
+		"crm.api.activity.event.trigger_daily_event_notifications",
+		"crm.api.activity.event.purge_event_reminder_logs",
 		"crm.fcrm.doctype.crm_invitation.crm_invitation.expire_invitations",
-		"crm.fcrm.doctype.crm_view_settings.crm_view_settings.clear_old_versions",
+		"crm.api.lists.views.clear_old_versions",
 		"crm.telemetry.capture_feature_state",
 	],
-	"weekly": ["crm.api.event.trigger_weekly_event_notifications"],
+	"weekly": ["crm.api.activity.event.trigger_weekly_event_notifications"],
 	"daily_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_daily"],
 	"hourly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_hourly"],
 	"monthly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_monthly"],
@@ -401,6 +411,8 @@ scheduler_events = {
 # -------
 
 before_tests = "crm.tests.before_tests"
+# CRM tests still find users by email; Frappe 17 gives new users random IDs
+email_as_user_id_in_tests = True
 
 # Overriding Methods
 # ------------------------------
@@ -423,7 +435,8 @@ before_tests = "crm.tests.before_tests"
 # Ignore links to specified DocTypes when deleting documents
 # -----------------------------------------------------------
 
-ignore_links_on_delete = ["Failed Lead Sync Log"]
+# A CRM Notification can point at any record, so it must not block deleting one.
+ignore_links_on_delete = ["Failed Lead Sync Log", "CRM Notification"]
 
 # Request Events
 # ----------------
@@ -469,16 +482,23 @@ ignore_links_on_delete = ["Failed Lead Sync Log"]
 setup_wizard_auto_complete = True
 
 after_migrate = [
+	"crm.api.generic_pages.clear_doctype_slugs",
 	"crm.fcrm.doctype.fcrm_settings.fcrm_settings.after_migrate",
 	"crm.api.connector.ensure_gateway_client",
 	"crm.api.whatsapp.add_roles",
 	"crm.domain_enrichment.install.seed_default_rules_and_mappings",
-	"crm.install.add_default_scripts",
 	"crm.install.add_web_form_custom_fields",
 	"crm.install.add_assignment_index",
+	"crm.search_sqlite.refresh_parent_doctypes",
 ]
 
-sqlite_search = ["crm.search_sqlite.CRMSearch"]
+sqlite_search = [
+	"crm.search_sqlite.CRMSearch",
+	"crm.record_search.CRMLeadSearch",
+	"crm.record_search.CRMDealSearch",
+	"crm.record_search.CRMContactSearch",
+	"crm.record_search.CRMOrganizationSearch",
+]
 
 standard_dropdown_items = [
 	{
@@ -493,6 +513,14 @@ standard_dropdown_items = [
 		"label": "Settings",
 		"type": "Route",
 		"icon": "settings",
+		"route": "#",
+		"is_standard": 1,
+	},
+	{
+		"name1": "customize_sidebar",
+		"label": "Customize sidebar",
+		"type": "Route",
+		"icon": "panel-left",
 		"route": "#",
 		"is_standard": 1,
 	},

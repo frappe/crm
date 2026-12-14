@@ -1,12 +1,14 @@
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import frappe
 from frappe.desk.doctype.todo.todo import ToDo
+from frappe.desk.form import activity
 from frappe.desk.form.activity import get_activity_timeline
 from frappe.tests import IntegrationTestCase
 
 from crm.api import record
-from crm.api.additional_activities import get_note_rows, get_task_rows
+from crm.api.record.additional_activities import get_note_rows, get_task_rows
 
 OTHER_USER = "crm.user1@example.com"
 
@@ -40,6 +42,8 @@ class TestRecordActivities(IntegrationTestCase):
 		self.assertEqual(by_key[f"note:{note.name}"]["data"]["title"], note.title)
 		self.assertEqual(by_key[f"task:{task.name}"]["type"], "task")
 		self.assertEqual(by_key[f"task:{task.name}"]["author"], by_key["creation"]["author"])
+		# the next step reads a task's due day by all_day
+		self.assertIn("all_day", by_key[f"task:{task.name}"]["data"])
 		self.assertEqual(rows, sorted(rows, key=lambda row: (row["timestamp"], row["key"])))
 
 	@patch.object(ToDo, "get_additional_activities", notes_and_tasks, create=True)
@@ -74,11 +78,41 @@ class TestRecordActivities(IntegrationTestCase):
 		self.assertEqual({row["type"] for row in comments}, {"comment"})
 		self.assertEqual({row["type"] for row in notes}, {"note"})
 
+	def test_runs_the_controller_once_per_timeline_load(self):
+		todo = create_todo()
+		add_reference("FCRM Note", todo)
+		calls = []
+
+		def count_calls(doc):
+			calls.append(doc.name)
+			return notes_and_tasks(doc)
+
+		with patch.object(ToDo, "get_additional_activities", count_calls, create=True):
+			rows = record.get_activities("ToDo", todo.name)["activities"]
+
+		self.assertEqual(calls, [todo.name])
+		self.assertIn("note", [row["type"] for row in rows])
+
+	@patch.object(ToDo, "get_additional_activities", notes_and_tasks, create=True)
+	def test_adds_the_controllers_rows_when_frappes_timeline_does_not(self):
+		todo = create_todo()
+		note = add_reference("FCRM Note", todo)
+
+		with frappe_without_controller_activities():
+			rows = record.get_activities("ToDo", todo.name)["activities"]
+			notes = record.get_activities("ToDo", todo.name, visible_types=["comment"])["activities"]
+
+		self.assertIn(f"note:{note.name}", [row["key"] for row in rows])
+		self.assertNotIn("note", [row["type"] for row in notes])
+
 	def test_a_row_frappe_already_returned_is_not_repeated(self):
 		todo = create_todo()
 		creation = get_activity_timeline("ToDo", todo.name)["activities"][0]
 
-		with patch.object(ToDo, "get_additional_activities", lambda doc: [creation], create=True):
+		with (
+			frappe_without_controller_activities(),
+			patch.object(ToDo, "get_additional_activities", lambda doc: [creation], create=True),
+		):
 			rows = record.get_activities("ToDo", todo.name)["activities"]
 
 		self.assertEqual([row["key"] for row in rows].count(creation["key"]), 1)
@@ -88,6 +122,16 @@ class TestRecordActivities(IntegrationTestCase):
 
 		with self.set_user(OTHER_USER), self.assertRaises(frappe.PermissionError):
 			record.get_activities("ToDo", todo.name)
+
+
+@contextmanager
+def frappe_without_controller_activities():
+	"""A Frappe whose timeline does not call get_additional_activities (before frappe/frappe#48519)."""
+	with (
+		patch.object(record, "FRAPPE_ADDS_CONTROLLER_ACTIVITIES", False),
+		patch.object(activity, "get_controller_activities", lambda doc, known_keys: [], create=True),
+	):
+		yield
 
 
 def create_todo():

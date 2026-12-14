@@ -3,13 +3,17 @@
     <LayoutHeader>
       <template #left-header>
         <ViewBreadcrumbs routeName="Dashboard" />
-        <Dropdown v-if="current && rows.length > 1" :options="switchOptions">
+        <DropdownSheet
+          v-if="current && rows.length > 1"
+          :options="switchOptions"
+          :title="__('Dashboards')"
+        >
           <Button
             variant="ghost"
             :label="current.label || current.dashboard"
             iconRight="lucide-chevron-down"
           />
-        </Dropdown>
+        </DropdownSheet>
       </template>
       <template #right-header>
         <Button
@@ -19,9 +23,14 @@
           :href="actions[0].href"
           @click="actions[0].onClick?.()"
         />
-        <Dropdown v-if="moreActions.length" :options="moreActions" align="end">
-          <Button icon="lucide-more-horizontal" />
-        </Dropdown>
+        <DropdownSheet
+          v-if="moreActions.length"
+          :options="moreActions"
+          align="end"
+          :title="__('Dashboard')"
+        >
+          <Button icon="lucide-more-horizontal" :aria-label="__('More')" />
+        </DropdownSheet>
       </template>
     </LayoutHeader>
 
@@ -47,18 +56,12 @@
 
 <script setup lang="ts">
 import Island from '@framework/ui/island/Island.vue'
+import DropdownSheet from '@/components/DropdownSheet.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
-import {
-  Button,
-  call,
-  createResource,
-  Dropdown,
-  ErrorMessage,
-  toast,
-} from 'frappe-ui'
+import { Button, call, createResource, ErrorMessage, toast } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 
 type Action = { label: string; icon?: string } & (

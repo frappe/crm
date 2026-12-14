@@ -14,6 +14,7 @@ from crm.api.booking import (
 	to_iso,
 	to_system,
 )
+from crm.tests import make_default_outgoing_email_account
 
 HOSTS = ["booking-host-a@example.com", "booking-host-b@example.com"]
 
@@ -28,18 +29,7 @@ def next_monday() -> datetime:
 class TestBooking(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
-		if not frappe.db.exists("Email Account", {"default_outgoing": 1}):
-			frappe.get_doc(
-				{
-					"doctype": "Email Account",
-					"email_account_name": "_Test Booking",
-					"email_id": "booking@example.com",
-					"enable_outgoing": 1,
-					"default_outgoing": 1,
-					"no_smtp_authentication": 1,
-					"smtp_server": "localhost",
-				}
-			).insert(ignore_permissions=True)
+		make_default_outgoing_email_account("_Test Booking", "booking@example.com")
 		for email in HOSTS:
 			if not frappe.db.exists("User", email):
 				frappe.get_doc(
@@ -134,6 +124,19 @@ class TestBooking(IntegrationTestCase):
 		slots = self.slots_on_monday()
 		self.assertEqual(slots, [to_iso(self.at(9, m)) for m in (0, 30, 60, 90, 120, 150)])
 
+	def test_slots_sorted_when_hours_rows_are_not(self):
+		page = self.make_page(
+			[HOSTS[0]],
+			availability=[
+				{"workday": "Monday", "start_time": "14:00:00", "end_time": "15:00:00"},
+				{"workday": "Monday", "start_time": "09:00:00", "end_time": "10:00:00"},
+			],
+		)
+		# a meeting in the afternoon still blocks its slot when the morning row comes last
+		self.add_event(HOSTS[0], self.at(14, 30), self.at(15))
+		slots = self.slots_on_monday(page)
+		self.assertEqual(slots, [to_iso(self.at(9)), to_iso(self.at(9, 30)), to_iso(self.at(14))])
+
 	def test_events_and_buffer_block_slots(self):
 		self.add_event(HOSTS[0], self.at(10), self.at(10, 30))
 		self.assertNotIn(to_iso(self.at(10)), self.slots_on_monday())
@@ -144,6 +147,30 @@ class TestBooking(IntegrationTestCase):
 		for blocked in (self.at(9, 30), self.at(10), self.at(10, 30)):
 			self.assertNotIn(to_iso(blocked), slots)
 		self.assertIn(to_iso(self.at(9)), slots)
+
+	def test_slots_can_step_by_meeting_plus_buffer(self):
+		# 10:00-13:00 with 60-minute meetings and buffer fits two meetings, not one at 11:00
+		page = self.make_page(
+			[HOSTS[0]],
+			duration=60,
+			buffer=60,
+			slot_includes_buffer=1,
+			availability=[{"workday": "Monday", "start_time": "10:00:00", "end_time": "13:00:00"}],
+		)
+		self.assertEqual(self.slots_on_monday(page), [to_iso(self.at(h)) for h in (10, 12)])
+		self.book_as_guest(self.at(10), page=page)
+		self.assertEqual(self.slots_on_monday(page), [to_iso(self.at(12))])
+
+	def test_a_set_interval_wins_over_meeting_plus_buffer(self):
+		page = self.make_page(
+			[HOSTS[0]],
+			duration=60,
+			buffer=60,
+			slot_interval=60,
+			slot_includes_buffer=1,
+			availability=[{"workday": "Monday", "start_time": "10:00:00", "end_time": "13:00:00"}],
+		)
+		self.assertEqual(self.slots_on_monday(page), [to_iso(self.at(h)) for h in (10, 11, 12)])
 
 	def test_weekly_repeating_event_blocks_slots(self):
 		week_before = self.at(11, days=-7)
@@ -267,6 +294,46 @@ class TestBooking(IntegrationTestCase):
 		booking = frappe.get_doc("CRM Booking", {"token": result["token"]})
 		self.assertEqual(booking.reference_doctype, "CRM Deal")
 		self.assertEqual(frappe.db.get_value("CRM Deal", booking.reference_docname, "deal_owner"), HOSTS[0])
+
+	def book_with_phone(self, page, email, mobile_no):
+		form = frappe.get_doc("Web Form", page.web_form)
+		form.append("web_form_fields", {"fieldname": "mobile_no", "fieldtype": "Data", "label": "Phone"})
+		form.save(ignore_permissions=True)
+		result = self.book_as_guest(self.at(9), email=email, page=page, values={"mobile_no": mobile_no})
+		return frappe.db.get_value("CRM Booking", {"token": result["token"]}, "reference_docname")
+
+	def deal_with_phone(self, phone):
+		contact = frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": "Asha",
+				"phone_nos": [{"phone": phone, "is_primary_mobile_no": 1}],
+			}
+		).insert(ignore_permissions=True)
+		return frappe.get_doc({"doctype": "CRM Deal", "contacts": [{"contact": contact.name}]}).insert(
+			ignore_permissions=True
+		)
+
+	def test_a_deal_is_found_by_phone_when_the_email_is_new(self):
+		deal = self.deal_with_phone("+91-98765 43210")
+		page = self.make_page([HOSTS[0]], document_type="CRM Deal")
+		self.assertEqual(self.book_with_phone(page, "other@example.com", "098765-43210"), deal.name)
+
+	def test_a_different_phone_still_creates_a_deal(self):
+		deal = self.deal_with_phone("+91-9876543210")
+		page = self.make_page([HOSTS[0]], document_type="CRM Deal")
+		self.assertNotEqual(self.book_with_phone(page, "other@example.com", "9876543211"), deal.name)
+
+	def test_a_lead_is_found_by_phone_when_the_email_is_new(self):
+		lead = frappe.get_doc(
+			{
+				"doctype": "CRM Lead",
+				"first_name": "Ravi",
+				"email": "old@example.com",
+				"mobile_no": "9123456780",
+			}
+		).insert(ignore_permissions=True)
+		self.assertEqual(self.book_with_phone(self.page, "new@example.com", "+91 91234 56780"), lead.name)
 
 	def test_form_answers_go_to_a_new_lead(self):
 		self.add_fields()
@@ -661,6 +728,32 @@ class TestBooking(IntegrationTestCase):
 		invite = ics(self.page, booking, "Host", "host@example.com", "")
 		self.assertNotIn("\r\nATTENDEE:mailto:x@evil", invite)
 
+	def test_booking_titles_and_form_placeholders_are_translated(self):
+		field = {"fieldname": "size", "label": "Size", "fieldtype": "Select", "options": "S"}
+		german = {"Confirmed: {0}": "Bestätigt: {0}", "{0} with {1}": "{0} mit {1}", "Select…": "Auswählen…"}
+		with (
+			patch("frappe.translate.get_all_translations", return_value=german),
+			patch("frappe.sendmail") as sendmail,
+		):
+			self.book_as_guest(self.at(9))
+			form = frappe.render_template(
+				"crm/templates/includes/crm_form_fields.html",
+				{
+					"layout": [{"columns": [[field]]}],
+					"link_options": {},
+				},
+			)
+		subjects = [c.kwargs.get("subject", "") for c in sendmail.call_args_list]
+		invite = next(
+			c.kwargs["attachments"][0]["fcontent"]
+			for c in sendmail.call_args_list
+			if c.kwargs.get("attachments")
+		)
+		self.assertTrue(any(s.startswith("Bestätigt: Intro call mit Vera Visitor") for s in subjects))
+		self.assertIn("SUMMARY:Intro call mit Booking-Host-A", invite)
+		self.assertIn("Auswählen…", form)
+		self.assertNotIn(">Select…<", form)
+
 	def test_deleting_a_page_without_bookings_removes_its_form(self):
 		from crm.api.booking import list_pages
 
@@ -792,7 +885,7 @@ class TestBooking(IntegrationTestCase):
 	def test_filters_tell_nothing_about_hidden_events(self):
 		"""The caller's filters must not use a hidden event to fill the page: what came
 		back would tell whether that event matched, a letter at a time."""
-		from crm.api.event import get_event_list
+		from crm.api.activity import get_events
 
 		hidden = self.add_event(HOSTS[0], self.at(11), self.at(11, 30), subject="Secret plan")
 		mine = self.add_event(HOSTS[1], self.at(13), self.at(13, 30))
@@ -800,7 +893,7 @@ class TestBooking(IntegrationTestCase):
 		try:
 
 			def probe(prefix):
-				return get_event_list(
+				return get_events(
 					"Event",
 					["name"],
 					{"name": ["in", [mine.name, hidden.name]]},
@@ -811,7 +904,7 @@ class TestBooking(IntegrationTestCase):
 
 			self.assertEqual([r.name for r in probe("Secret")], [mine.name])
 			self.assertEqual([r.name for r in probe("Nothing")], [mine.name])
-			participants = get_event_list(
+			participants = get_events(
 				"Event Participants", ["name", "parent"], {"parent": ["in", [hidden.name]]}
 			)
 			self.assertEqual(participants, [])
@@ -819,7 +912,7 @@ class TestBooking(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 	def test_teammates_see_a_booked_meeting_on_the_lead_but_not_private_ones(self):
-		from crm.api.event import get_event, get_event_list
+		from crm.api.activity import get_event, get_events
 
 		manager = "booking-manager@example.com"
 		if not frappe.db.exists("User", manager):
@@ -837,16 +930,16 @@ class TestBooking(IntegrationTestCase):
 		try:
 			# a manager can read the lead, so sees its meeting, but not the host's own
 			frappe.set_user(manager)
-			self.assertEqual([e.name for e in get_event_list("Event", ["name"], on_lead)], [booking.event])
+			self.assertEqual([e.name for e in get_events("Event", ["name"], on_lead)], [booking.event])
 			self.assertEqual(get_event(booking.event)["name"], booking.event)
 			self.assertNotIn(
-				private.name, [e.name for e in get_event_list("Event", ["name"], {"owner": HOSTS[0]})]
+				private.name, [e.name for e in get_events("Event", ["name"], {"owner": HOSTS[0]})]
 			)
 			with self.assertRaises(frappe.PermissionError):
 				get_event(private.name)
 			# a sales user outside the host's team can't read the lead, so sees neither
 			frappe.set_user(HOSTS[1])
-			self.assertEqual(get_event_list("Event", ["name"], on_lead), [])
+			self.assertEqual(get_events("Event", ["name"], on_lead), [])
 		finally:
 			frappe.set_user("Administrator")
 
@@ -863,13 +956,13 @@ class TestBooking(IntegrationTestCase):
 		)
 
 	def test_booked_meetings_carry_the_guest_so_the_crm_can_warn_before_emailing(self):
-		from crm.api.event import get_event, get_event_list
+		from crm.api.activity import get_event, get_events
 
 		booking = self.booking_for(self.book_as_guest(self.at(9)))
 		other = self.add_event(HOSTS[0], self.at(11), self.at(11, 30))
 		frappe.set_user(HOSTS[0])
 		try:
-			guests = {e.name: e.booking_guest for e in get_event_list("Event", ["name"], {"owner": HOSTS[0]})}
+			guests = {e.name: e.booking_guest for e in get_events("Event", ["name"], {"owner": HOSTS[0]})}
 			self.assertEqual(guests, {booking.event: "visitor@example.com", other.name: None})
 			self.assertEqual(get_event(booking.event)["booking_guest"], "visitor@example.com")
 		finally:
@@ -1144,13 +1237,13 @@ class TestBooking(IntegrationTestCase):
 		self.assertFalse(sees_all_bookings(manager))
 
 	def test_event_lists_take_only_plain_fields(self):
-		from crm.api.event import get_event_list
+		from crm.api.activity import get_events
 
 		self.add_event(HOSTS[0], self.at(9), self.at(10))
 		frappe.set_user(HOSTS[1])
-		self.assertTrue(get_event_list("Event", fields=["name", "subject"]) is not None)
+		self.assertTrue(get_events("Event", fields=["name", "subject"]) is not None)
 		with self.assertRaises(frappe.PermissionError):
-			get_event_list("Event", fields=["name", "subject", "google_calendar as name"])
+			get_events("Event", fields=["name", "subject", "google_calendar as name"])
 		linked = [["google_calendar.calendar_name", "like", "a%"]]
 		for filters, or_filters in (
 			(linked, None),
@@ -1158,22 +1251,22 @@ class TestBooking(IntegrationTestCase):
 			({"google_calendar.user": HOSTS[0]}, None),
 		):
 			with self.assertRaises(frappe.PermissionError):
-				get_event_list("Event", ["name"], filters, or_filters)
+				get_events("Event", ["name"], filters, or_filters)
 		for shape in (
 			[["Google Calendar", "calendar_name", "like", "a%"]],
 			[["google_calendar.calendar_name", "a%"]],
 			[["Event", "google_calendar.calendar_name", "like", "a%", None]],
 		):
 			with self.assertRaises(frappe.PermissionError):
-				get_event_list("Event", ["name"], shape)
-		get_event_list("Event", ["name"], [["Event Participants", "email", "like", "a%"]])
-		get_event_list("Event", ["name"], order_by="starts_on asc, creation DESC")
+				get_events("Event", ["name"], shape)
+		get_events("Event", ["name"], [["Event Participants", "email", "like", "a%"]])
+		get_events("Event", ["name"], order_by="starts_on asc, creation DESC")
 		for order_by in ("google_calendar.calendar_name asc", "`tabGoogle Calendar`.calendar_name"):
 			with self.assertRaises(frappe.PermissionError):
-				get_event_list("Event", ["name"], order_by=order_by)
+				get_events("Event", ["name"], order_by=order_by)
 
 	def test_an_events_owner_can_delete_it(self):
-		from crm.api.event import delete_event
+		from crm.api.activity import delete_event
 
 		own = self.add_event(HOSTS[0], self.at(9), self.at(10))
 		other = self.add_event(HOSTS[1], self.at(11), self.at(12))
@@ -1249,7 +1342,7 @@ class TestBooking(IntegrationTestCase):
 
 	def test_answers_stay_off_the_meeting_description(self):
 		"""Google mails the description to every attendee; the answers are shown from the booking."""
-		from crm.api.event import get_event
+		from crm.api.activity import get_event
 
 		self.add_fields()
 		booking = self.booking_for(self.book_as_guest(self.at(9), values={"organization": "Acme"}))
@@ -1260,7 +1353,7 @@ class TestBooking(IntegrationTestCase):
 
 	def test_crm_reminders_leave_the_guest_to_the_booking_page(self):
 		"""A booking page sends its guest reminders of its own."""
-		from crm.api.event import _send_email_notification
+		from crm.api.activity.event import _send_email_notification
 
 		booking = self.booking_for(self.book_as_guest(self.at(9)))
 		notification = frappe._dict(
@@ -1270,7 +1363,7 @@ class TestBooking(IntegrationTestCase):
 			event_participants=["visitor@example.com"],
 		)
 		with (
-			patch("crm.api.event._claim_new_recipients", side_effect=lambda n, i, r: r),
+			patch("crm.api.activity.event._claim_new_recipients", side_effect=lambda n, i, r: r),
 			patch("frappe.sendmail") as sendmail,
 		):
 			_send_email_notification(

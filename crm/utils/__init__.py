@@ -61,66 +61,6 @@ def phone_search_digits(phone_number: str, region: str | None = None) -> str:
 	return re.sub(r"\D", "", phone_number or "")
 
 
-def parse_phone_number(phone_number: str, default_country: str | None = None):
-	try:
-		# Parse the number
-		number = phonenumbers.parse(phone_number, default_country or get_default_region())
-
-		# Get various information about the number
-		result = {
-			"is_valid": phonenumbers.is_valid_number(number),
-			"country_code": number.country_code,
-			"national_number": str(number.national_number),
-			"formats": {
-				"international": phonenumbers.format_number(number, PNF.INTERNATIONAL),
-				"national": phonenumbers.format_number(number, PNF.NATIONAL),
-				"E164": phonenumbers.format_number(number, PNF.E164),
-				"RFC3966": phonenumbers.format_number(number, PNF.RFC3966),
-			},
-			"type": phonenumbers.number_type(number),
-			"country": phonenumbers.region_code_for_number(number),
-			"is_possible": phonenumbers.is_possible_number(number),
-		}
-
-		return {"success": True, **result}
-	except NumberParseException as e:
-		return {"success": False, "error": str(e)}
-
-
-def are_same_phone_number(
-	number1: str, number2: str, default_region: str | None = None, validate: bool = True
-):
-	"""
-	Check if two phone numbers are the same, regardless of their format.
-
-	Args:
-	    number1 (str): First phone number
-	    number2 (str): Second phone number
-	    default_region (str): Default region code for parsing ambiguous numbers
-
-	Returns:
-	    bool: True if numbers are same, False otherwise
-	"""
-	default_region = default_region or get_default_region()
-	try:
-		# Parse both numbers
-		parsed1 = phonenumbers.parse(number1, default_region)
-		parsed2 = phonenumbers.parse(number2, default_region)
-
-		# Check if both numbers are valid
-		if validate and not (phonenumbers.is_valid_number(parsed1) and phonenumbers.is_valid_number(parsed2)):
-			return False
-
-		# Convert both to E164 format and compare
-		formatted1 = phonenumbers.format_number(parsed1, phonenumbers.PhoneNumberFormat.E164)
-		formatted2 = phonenumbers.format_number(parsed2, phonenumbers.PhoneNumberFormat.E164)
-
-		return formatted1 == formatted2
-
-	except phonenumbers.NumberParseException:
-		return False
-
-
 def seconds_to_duration(seconds: float | int) -> str:
 	if not seconds:
 		return "0s"
@@ -227,27 +167,6 @@ def _should_update_modified(doc: Communication | Comment) -> bool:
 		return False
 
 	return True
-
-
-def _get_communication_status(doc: Communication) -> str | None:
-	if doc.doctype != "Communication":
-		return None
-
-	if not (doc.reference_doctype and doc.reference_name):
-		return None
-
-	if doc.sent_or_received not in ("Sent", "Received"):
-		return None
-
-	auto_reopen = frappe.db.get_single_value("FCRM Settings", "auto_reopen_on_new_communication")
-	auto_replied = frappe.db.get_single_value("FCRM Settings", "auto_mark_replied_on_response")
-
-	if doc.sent_or_received == "Received" and auto_reopen:
-		return "Open"
-	elif doc.sent_or_received == "Sent" and auto_replied:
-		return "Replied"
-
-	return None
 
 
 def create_lead_from_incoming_email(doc: Communication, method: str | None = None):
@@ -363,36 +282,15 @@ def on_communication_update(doc: Communication, method: str | None = None):
 
 	_record_email_interaction(doc)
 
-	should_update_modified = _should_update_modified(doc)
-	status = _get_communication_status(doc)
-
-	values = {}
-
-	if should_update_modified:
-		values["modified"] = now()
-
-	if status:
-		last_communication = frappe.get_last_doc(
-			"Communication",
-			{"reference_doctype": doc.reference_doctype, "reference_name": doc.reference_name},
+	if _should_update_modified(doc):
+		frappe.db.set_value(
+			doc.reference_doctype, doc.reference_name, "modified", now(), update_modified=False
 		)
-		if last_communication and last_communication.name == doc.name:
-			values["communication_status"] = status
-
-	if not values:
-		return
-
-	frappe.db.set_value(
-		doc.reference_doctype,
-		doc.reference_name,
-		values,
-		update_modified=False,
-	)
 
 
 def _record_email_interaction(doc: Communication):
 	# Circular import: crm.api imports crm.utils.
-	from crm.api.interactions import record
+	from crm.api.activity.interactions import record
 
 	direction = {"Received": "Inbound", "Sent": "Outbound"}.get(doc.sent_or_received)
 	if doc.communication_type != "Communication" or not direction or frappe.flags.crm_automated_email:
@@ -403,11 +301,13 @@ def _record_email_interaction(doc: Communication):
 		direction,
 		doc.communication_date or doc.creation,
 		_email_reply(doc) if direction == "Inbound" else None,
+		status_source="Email",
+		user=doc.owner,
 	)
 
 
 def _email_reply(doc: Communication):
-	from crm.api.reply_alerts import Reply
+	from crm.api.activity.reply_alerts import Reply
 
 	sender_name, sender_email = parseaddr(doc.sender or "")
 	return Reply(

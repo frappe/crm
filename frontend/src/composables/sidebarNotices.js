@@ -43,7 +43,7 @@ export function useSidebarNotices() {
 
 /** The trial on a Frappe Cloud site that has Cloud Settings. */
 function useCloudTrialNotice(capture) {
-  const { trial, dismiss } = useTrialCard()
+  const { trial } = useTrialCard()
   const { opening, open } = useCloudSettings()
 
   return computed(() => {
@@ -54,8 +54,7 @@ function useCloudTrialNotice(capture) {
       theme: content.theme,
       title: content.title,
       description: content.description,
-      dismissible: content.dismissible,
-      onDismiss: dismiss,
+      dismissible: false,
       action: {
         label: content.action,
         loading: opening.value,

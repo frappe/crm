@@ -30,8 +30,9 @@
         </Transition>
       </div>
     </template>
-    <template #footer>
+    <template #footer="{ step }">
       <TelemetryConsent
+        v-if="step.name !== 'connect_email'"
         app-name="crm"
         class="mx-auto w-full max-w-md"
         :label="__('Help improve Frappe CRM by sharing anonymous usage data')"
@@ -124,6 +125,12 @@ let shellReady = Promise.resolve()
 
 async function finishSetup() {
   await markSetupDone()
+  // Signed in from ChatGPT or Claude: go back there instead of Home
+  if (window.connector_return_pending) {
+    return window.location.replace(
+      '/api/method/crm.api.connector.continue_to_connector',
+    )
+  }
   if (!window.matchMedia?.('(min-width: 1024px)').matches) return openHome()
   // Home and the app shell load while the preview grows, so the switch shows no blank frame.
   shellReady = Promise.all([

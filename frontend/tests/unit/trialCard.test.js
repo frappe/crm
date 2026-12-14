@@ -15,7 +15,7 @@ const trial = (fields) => ({
 describe('trialCardContent', () => {
   it('shows days left in gray while the trial is far from ending', () => {
     const content = trialCardContent(trial())
-    expect(content).toMatchObject({ theme: 'gray', dismissible: true })
+    expect(content).toMatchObject({ theme: 'gray' })
     expect(content.title).toBe('Your trial ends in 10 days')
   })
 
@@ -34,11 +34,11 @@ describe('trialCardContent', () => {
     expect(content).toMatchObject({ theme: 'amber', action: 'Manage billing' })
   })
 
-  it('shows the deletion date once the trial has ended and cannot be dismissed', () => {
+  it('shows the deletion date once the trial has ended', () => {
     const content = trialCardContent(
       trial({ state: 'Ended', days_left: 0, deletes_on: '2026-11-12' }),
     )
-    expect(content).toMatchObject({ theme: 'red', dismissible: false })
+    expect(content).toMatchObject({ theme: 'red' })
     expect(content.description).toContain('12 Nov')
   })
 })

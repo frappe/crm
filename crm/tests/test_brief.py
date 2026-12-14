@@ -424,6 +424,20 @@ class TestBriefDoctype(TeamWidgetTestCase):
 		self.set_doctype(AGENT, "Deal")
 		self.assertEqual(of_kind(get_brief(AGENT), "new"), [])
 
+	def test_new_deals_get_their_own_item(self):
+		lead = make_lead(status=self.open_lead, lead_owner=MANAGER)
+		deal = self.deal(deal_owner=MANAGER)
+		frappe.set_user(MANAGER)
+		assign({"assign_to": [AGENT], "doctype": "CRM Lead", "name": lead})
+		assign({"assign_to": [AGENT], "doctype": "CRM Deal", "name": deal})
+		frappe.set_user("Administrator")
+		brief = get_brief(AGENT)
+		self.assertEqual(sorted(kind_names(brief, "new")), sorted([lead, deal]))
+		self.assertEqual(brief["total"], 2)
+		self.set_doctype(AGENT, "Deal")
+		self.assertEqual(kind_names(get_brief(AGENT), "new"), [deal])
+		self.assertEqual(get_brief_count(AGENT, "mine"), 1)
+
 	def test_a_widget_with_no_doctype_shows_leads_and_deals(self):
 		self.set_doctype(AGENT, "Deal")
 		self.lead(awaiting_reply_since=now_datetime())

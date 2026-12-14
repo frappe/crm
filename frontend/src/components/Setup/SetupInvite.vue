@@ -15,7 +15,7 @@
     </p>
 
     <InviteStep
-      class="mt-8"
+      class="invite-step mt-8"
       :roles="roleOptions"
       default-role="Sales User"
       :send="send"
@@ -106,3 +106,13 @@ function finish(result) {
   emit('done', result)
 }
 </script>
+
+<style scoped>
+/* Temporary: moves into frappe's InviteStep in the next release. */
+.invite-step :deep(.mt-6) {
+  justify-content: flex-end;
+}
+.invite-step :deep(.mt-6 > button:nth-child(2)) {
+  order: -1;
+}
+</style>

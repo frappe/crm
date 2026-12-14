@@ -6,7 +6,7 @@ from types import ModuleType
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import UnitTestCase
 
 from crm.www.crm import get_boot, get_state_options
 
@@ -28,7 +28,7 @@ def _fake_india_compliance(states: dict) -> dict:
 	}
 
 
-class TestGetStateOptions(FrappeTestCase):
+class TestGetStateOptions(UnitTestCase):
 	def test_returns_a_dict(self):
 		# Never raises; always a dict regardless of what's installed.
 		self.assertIsInstance(get_state_options(), dict)
@@ -68,7 +68,7 @@ class TestGetStateOptions(FrappeTestCase):
 		self.assertEqual(result["India"], ["Goa", "Kerala", "Punjab"])
 
 
-class TestGetBoot(FrappeTestCase):
+class TestGetBoot(UnitTestCase):
 	def test_boot_includes_state_options_and_does_not_raise(self):
 		boot = get_boot()
 		self.assertIn("state_options", boot)

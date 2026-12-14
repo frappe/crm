@@ -1,6 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
     <div
+      v-if="!flat"
       class="flex shrink-0 items-center justify-between py-3 text-lg-medium sm:pb-4 sm:pt-8"
     >
       <div class="flex h-8 items-center text-2xl-semibold text-ink-gray-8">
@@ -14,12 +15,6 @@
       </div>
       <div class="flex gap-1">
         <Button
-          v-if="isManager() && !isMobileView"
-          :tooltip="__('Edit Fields Layout')"
-          :icon="EditIcon"
-          @click="showDataFieldsModal = true"
-        />
-        <Button
           label="Save"
           :disabled="!document.isDirty || document.enriching"
           variant="solid"
@@ -28,9 +23,14 @@
         />
       </div>
     </div>
-    <FadedScrollableDiv class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+    <component
+      :is="flat ? ScrollArea : FadedScrollableDiv"
+      v-bind="scrollBox"
+      :data-record-scroll="flat || undefined"
+    >
+      <!-- a flat page keeps a cached record on screen while it reloads -->
       <div
-        v-if="document.get.loading"
+        v-if="document.get.loading && !(flat && document.doc)"
         class="flex flex-1 flex-col items-center justify-center gap-3 text-2xl-medium text-ink-gray-6"
       >
         <LoadingIndicator class="h-6 w-6" />
@@ -39,68 +39,55 @@
       <!-- The record reloads when enrichment finishes, so edits made mid-run would be lost. -->
       <div
         v-else
-        class="pb-8"
-        :class="{ 'opacity-60': document.enriching }"
+        :class="{ 'pb-8': !flat, 'opacity-60': document.enriching }"
         :inert="document.enriching"
       >
         <FieldLayout
           v-if="tabs.data"
-          v-model:tabIndex="fieldLayoutTabIndex"
           v-model:tabName="fieldLayoutTabName"
           :tabs="tabs.data"
           :data="document.doc"
           :doctype="doctype"
+          :flat="flat"
         />
       </div>
-    </FadedScrollableDiv>
+    </component>
   </div>
-  <DataFieldsModal
-    v-if="showDataFieldsModal"
-    v-model="showDataFieldsModal"
-    :doctype="doctype"
-    @reload="
-      () => {
-        tabs.reload()
-        document.reload()
-      }
-    "
-  />
 </template>
 
 <script setup>
-import EditIcon from '@/components/Icons/EditIcon.vue'
-import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
-import { Badge, createResource } from 'frappe-ui'
+import { Badge, ScrollArea, createResource } from 'frappe-ui'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
-import { usersStore } from '@/stores/users'
 import { useDocument } from '@/data/document'
 import { provideEnrichedFieldnames } from '@/data/enrichedFields'
-import { isMobileView } from '@/composables/settings'
-import { ref, watch, getCurrentInstance, computed } from 'vue'
+import { watch, getCurrentInstance, computed } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
   docname: { type: String, required: true },
+  /** The generic record page's Details: no heading, Save or card; its header saves. */
+  flat: { type: Boolean, default: false },
 })
 
+const scrollBox = computed(() =>
+  props.flat
+    ? {
+        class: 'min-h-0 flex-1',
+        viewportClass: '[&>div]:flex [&>div]:min-h-full [&>div]:flex-col',
+      }
+    : { class: 'flex min-h-0 flex-1 flex-col overflow-y-auto' },
+)
+
 const emit = defineEmits(['beforeSave', 'afterSave'])
-const fieldLayoutTabIndex = defineModel('fieldLayoutTabIndex', {
-  type: Number,
-  default: 0,
-})
 const fieldLayoutTabName = defineModel('fieldLayoutTabName', {
   type: String,
   default: '',
 })
 
-const { isManager } = usersStore()
-
 const instance = getCurrentInstance()
 const attrs = instance?.vnode?.props ?? {}
-
-const showDataFieldsModal = ref(false)
 
 const { document } = useDocument(props.doctype, props.docname)
 
@@ -131,7 +118,8 @@ watch(fieldLayoutTabName, (tabName) => {
 })
 
 const tabs = createResource({
-  url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+  url: 'crm.api.record.ui.get_fields_layout',
+  method: 'GET',
   cache: ['DataFields', props.doctype],
   params: { doctype: props.doctype, type: 'Data Fields' },
   auto: true,

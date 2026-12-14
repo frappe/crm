@@ -9,7 +9,11 @@
         icon-left="lucide-calendar-plus"
         @click="openBookingPages"
       />
-      <ShortcutTooltip :label="__('Create Event')" combo="Mod+E">
+      <ShortcutTooltip
+        :label="__('Create Event')"
+        :combo="getShortcutCombo(SHORTCUTS.create)"
+        :altCombos="[getShortcutCombo(SHORTCUTS.newEvent)]"
+      >
         <Button
           variant="solid"
           :label="__('Create')"
@@ -182,7 +186,8 @@ import { sessionStore } from '@/stores/session'
 import { usersStore } from '@/stores/users'
 import { globalStore } from '@/stores/global'
 import { getSettings } from '@/stores/settings'
-import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import {
   createListResource,
   dayjs,
@@ -191,6 +196,7 @@ import {
   call,
   createResource,
   toast,
+  usePageMeta,
 } from 'frappe-ui'
 import {
   Calendar,
@@ -198,7 +204,7 @@ import {
 } from 'frappe-ui/experimental'
 import { onMounted, ref, computed, provide, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import { activeSettingsPage, showSettings } from '@/composables/settings'
+import { openSettings } from '@/composables/settings'
 import {
   EVENT_LIST_URL,
   endDateFor,
@@ -213,13 +219,14 @@ import {
 const { user } = sessionStore()
 
 function openBookingPages() {
-  activeSettingsPage.value = __('Booking Pages')
-  showSettings.value = true
+  openSettings('booking-pages')
 }
 const { $dialog } = globalStore()
-const { settings } = getSettings()
+const { settings, brand } = getSettings()
 const { getUser } = usersStore()
 const route = useRoute()
+
+usePageMeta(() => ({ title: __('Calendar'), icon: brand.favicon }))
 
 const modeMap = {
   Daily: 'Day',
@@ -239,7 +246,8 @@ const currentUser = ref(user)
 const TEAM = '__team__'
 
 const people = createResource({
-  url: 'crm.api.event.get_calendar_people',
+  url: 'crm.api.activity.ui.get_calendar_people',
+  method: 'GET',
   auto: true,
 })
 
@@ -455,16 +463,6 @@ async function updateEvent(_event, afterDrag = false) {
   }
 
   if (!mode.value || mode.value == 'edit' || mode.value === 'details') {
-    // Ensure Contacts exist for participants referencing a new/unknown Contact, if not create them
-    if (
-      Array.isArray(_event.event_participants) &&
-      _event.event_participants.length
-    ) {
-      _event.event_participants = await ensureParticipantContacts(
-        _event.event_participants,
-      )
-    }
-
     const submit = () =>
       events.setValue.submit(
         { name: _event.id, ...buildEventPayload(_event) },
@@ -505,7 +503,7 @@ function deleteEvent(eventID) {
         theme: 'red',
         onClick: (close) => {
           // Frappe lets only System Managers delete events; the CRM lets owners too
-          call('crm.api.event.delete_event', { name: eventID })
+          call('crm.api.activity.delete_event', { name: eventID })
             .then(() => {
               toast.success(__('Event deleted successfully'))
               events.reload()
@@ -569,25 +567,20 @@ onMounted(async () => {
   }
 })
 
-// Global shortcut: Cmd/Ctrl + E -> new event (when not already creating/editing)
-useKeyboardShortcuts({
-  shortcuts: [
-    {
-      match: (e) =>
-        (e.metaKey || e.ctrlKey) &&
-        !e.shiftKey &&
-        !e.altKey &&
-        e.key.toLowerCase() === 'e',
-      guard: () => !isCreateDisabled.value,
-      action: () =>
-        newEvent({
-          date: dayjsLocal().format('YYYY-MM-DD'),
-          time: dayjsLocal().format('HH:mm'),
-          isFullDay: false,
-        }),
-    },
-  ],
-})
+// Cmd/Ctrl + E or C: a new event now (when not already creating/editing)
+const newEventNow = () =>
+  newEvent({
+    date: dayjsLocal().format('YYYY-MM-DD'),
+    time: dayjsLocal().format('HH:mm'),
+    isFullDay: false,
+  })
+for (const shortcut of [SHORTCUTS.newEvent, SHORTCUTS.create]) {
+  useShortcut({
+    shortcut,
+    enabled: () => !isCreateDisabled.value,
+    action: newEventNow,
+  })
+}
 
 function showDetails(e, reloadEvent = false) {
   openEvent(e, 'details', reloadEvent)
@@ -691,34 +684,5 @@ function getFromToTime(time) {
     `${pad(fromHour)}:${pad(fromMinute)}`,
     `${pad(toHour)}:${pad(fromMinute)}`,
   ]
-}
-
-async function ensureParticipantContacts(participants) {
-  if (!Array.isArray(participants) || !participants.length) return participants
-  const updated = []
-  for (const part of participants) {
-    const p = { ...part }
-    try {
-      if (
-        p.reference_doctype === 'Contact' &&
-        (!p.reference_docname || p.reference_docname === 'new') &&
-        p.email
-      ) {
-        const firstName = p.email.split('@')[0] || p.email
-        const contactDoc = await call('frappe.client.insert', {
-          doc: {
-            doctype: 'Contact',
-            first_name: firstName,
-            email_ids: [{ email_id: p.email, is_primary: 1 }],
-          },
-        })
-        if (contactDoc?.name) p.reference_docname = contactDoc.name
-      }
-    } catch (e) {
-      console.error('Failed creating contact for participant', p.email, e)
-    }
-    updated.push(p)
-  }
-  return updated
 }
 </script>

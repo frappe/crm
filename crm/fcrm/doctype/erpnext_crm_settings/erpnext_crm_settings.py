@@ -29,6 +29,10 @@ def _get_enabled_settings():
 	return settings
 
 
+def _check_deal_permission(crm_deal: str):
+	frappe.has_permission("CRM Deal", "read", doc=crm_deal, throw=True)
+
+
 class ERPNextCRMSettings(Document):
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
@@ -59,7 +63,6 @@ class ERPNextCRMSettings(Document):
 			self.validate_if_erpnext_installed()
 			self.add_quotation_to_option()
 			self.create_custom_fields()
-			self.create_crm_form_script()
 			self.grant_item_access_to_sales_roles()
 			if not was_active and not self.is_erpnext_in_different_site:
 				from crm.fcrm.doctype.crm_product.reconcile_job import enqueue_reconciliation
@@ -177,33 +180,6 @@ class ERPNextCRMSettings(Document):
 			add_permission("Item", role, 0, "write")
 			for prop in ("create", "delete", "share", "print", "report", "export"):
 				update_permission_property("Item", role, 0, prop, 1)
-
-	def create_crm_form_script(self):
-		if not frappe.db.exists("CRM Form Script", "Create Quotation from CRM Deal"):
-			script = get_crm_form_script()
-			frappe.get_doc(
-				{
-					"doctype": "CRM Form Script",
-					"name": "Create Quotation from CRM Deal",
-					"dt": "CRM Deal",
-					"view": "Form",
-					"script": script,
-					"enabled": 1,
-					"is_standard": 1,
-				}
-			).insert()
-
-	@frappe.whitelist()
-	def reset_erpnext_form_script(self):
-		try:
-			if frappe.db.exists("CRM Form Script", "Create Quotation from CRM Deal"):
-				script = get_crm_form_script()
-				frappe.db.set_value("CRM Form Script", "Create Quotation from CRM Deal", "script", script)
-				return True
-			return False
-		except Exception:
-			frappe.log_error(frappe.get_traceback(), "Error while resetting form script")
-			return False
 
 	@frappe.whitelist()
 	def get_external_companies(self):
@@ -348,6 +324,7 @@ def get_local_customer(crm_deal: str):
 
 @frappe.whitelist()
 def get_customer_link(crm_deal: str):
+	_check_deal_permission(crm_deal)
 	erpnext_crm_settings = _get_enabled_settings()
 
 	if not erpnext_crm_settings.is_erpnext_in_different_site:
@@ -458,6 +435,8 @@ def notify_deal_quotation_change(doc, method=None):
 
 @frappe.whitelist()
 def get_quotation_url(crm_deal: str, organization: str | None = None):
+	_check_deal_permission(crm_deal)
+	organization = _get_quotation_organization(crm_deal, organization)
 	erpnext_crm_settings = _get_enabled_settings()
 
 	contact = get_primary_contact(crm_deal)
@@ -492,6 +471,13 @@ def get_quotation_url(crm_deal: str, organization: str | None = None):
 	query_string = urlencode({key: value for key, value in params.items() if value is not None})
 
 	return f"{base_url}?{query_string}"
+
+
+def _get_quotation_organization(crm_deal: str, organization: str | None = None):
+	deal_organization = frappe.db.get_value("CRM Deal", crm_deal, "organization")
+	if organization and organization != deal_organization:
+		frappe.throw(_("Organization does not match the CRM Deal"), frappe.PermissionError)
+	return deal_organization
 
 
 def create_prospect_in_remote_site(crm_deal, erpnext_crm_settings):
@@ -533,6 +519,7 @@ def prefill_quotation_items(crm_deal: str):
 	if not frappe.db.exists("CRM Deal", crm_deal):
 		return []
 	deal = frappe.get_doc("CRM Deal", crm_deal)
+	deal.check_permission("read")
 	items = []
 	for row in deal.products:
 		item_code = frappe.db.get_value("CRM Product", row.product_code, "erpnext_item_code")
@@ -572,12 +559,19 @@ def get_contacts(doc):
 
 
 def get_organization_address(organization: str | None = None):
+	"""Return an organization's address only when both records are readable."""
 	if not organization:
 		return None
+	frappe.has_permission("CRM Organization", "read", doc=organization, throw=True)
 	address = frappe.db.get_value("CRM Organization", organization, "address")
 	address = frappe.get_cached_doc("Address", address) if address else None
 	if not address:
 		return None
+	address.check_permission("read")
+	return _get_address_details(address)
+
+
+def _get_address_details(address):
 	return {
 		"name": address.name,
 		"address_title": address.address_title,
@@ -635,9 +629,11 @@ def check_customer_for_quotation(quotation: str):
 	"""Create/fetch the Customer for the CRM Deal behind a quotation. Called when a
 	Sales Order form is opened from a CRM Deal quotation that has no customer yet.
 	"""
+	frappe.has_permission("Quotation", "read", doc=quotation, throw=True)
 	crm_deal = frappe.db.get_value("Quotation", quotation, "crm_deal")
 	if not crm_deal:
 		return None
+	_check_deal_permission(crm_deal)
 	return check_customer_for_deal(crm_deal)
 
 
@@ -717,62 +713,3 @@ def create_customer_from_deal(doc, erpnext_crm_settings):
 		frappe.publish_realtime("crm_customer_created", user=frappe.session.user)
 
 	return customer_name
-
-
-@frappe.whitelist()
-def get_crm_form_script():
-	return """class CRMDeal {
-	onLoad() {
-		if (this.doc.__newDocument) return
-		call(
-			"frappe.client.get_single_value",
-			{
-				doctype: "ERPNext CRM Settings",
-				field: "enabled"
-			}
-		).then((enabled) => {
-			if (enabled) this.doc.trigger('setActions')
-		})
-	}
-	setActions() {
-		// Create Quotation button, only for users who can create ERPNext Quotations
-		call("crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.can_create_quotations").then((canCreate) => {
-			if (!canCreate) return
-			this.actions.push({
-				label: __("Create Quotation"),
-				onClick: () => {
-					call(
-						"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.get_quotation_url",
-						{
-							crm_deal: this.doc.name,
-							organization: this.doc.organization
-						}
-					).then((quotation_url) => {
-						if (quotation_url) {
-							window.open(quotation_url, '_blank');
-						} else {
-							toast.error("Error while creating quotation in ERPNext");
-						}
-					}).catch((e) => {
-						toast.error(e.messages[0] || "Error while creating quotation in ERPNext. Check error log in ERPNext for more details");
-					});
-				}
-			})
-		})
-
-		// Add View Customer Button
-		call("crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.get_customer_link", {
-			crm_deal: this.doc.name
-		}).then((customer_url) => {
-			if (customer_url) {
-				this.actions.push({
-					label: __("View Customer"),
-					onClick: () => window.open(customer_url, '_blank')
-				});
-			}
-		}).catch((e) => {
-			toast.error(e.messages[0] || "Error while fetching customer link from ERPNext. Check error log in ERPNext for more details");
-		});
-	}
-}
-"""

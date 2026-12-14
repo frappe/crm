@@ -18,6 +18,9 @@ const {
   openChat,
   answerApproval,
   approveAll,
+  recentChats,
+  loadRecentChats,
+  noteChatTitle,
 } = await import('@/components/FlowChat/askFlow')
 const { summarizeCall, plainValue } = await import(
   '@/components/FlowChat/approvalSummary'
@@ -187,7 +190,7 @@ describe('questionText', () => {
   it('leaves out the record context the palette adds', () => {
     expect(
       questionText(
-        'Context: I am looking at CRM Deal CRM-DEAL-2026-00003 (Acme).\n\nWho is the contact?',
+        'Context: I am looking at CRM Deal CRM-DEAL-2026-00003 (Acme), doctype "CRM Deal".\n\nWho is the contact?',
       ),
     ).toBe('Who is the contact?')
   })
@@ -227,7 +230,7 @@ describe('messageWithContext', () => {
       title: 'Asha Rao',
     }
     expect(messageWithContext('Who is this?', context)).toBe(
-      'Context: I am looking at CRM Lead CRM-LEAD-2026-00001 (Asha Rao).\n\nWho is this?',
+      'Context: I am looking at CRM Lead CRM-LEAD-2026-00001 (Asha Rao), doctype "CRM Lead".\n\nWho is this?',
     )
     expect(messageWithContext('Hi', null)).toBe('Hi')
   })
@@ -309,7 +312,7 @@ describe('ask', () => {
     await ask('How many open deals?', { context })
     expect(call).toHaveBeenCalledWith('crm.api.home.ask_flow', {
       message:
-        'Context: I am looking at CRM Deal CRM-DEAL-2026-00008.\n\nHow many open deals?',
+        'Context: I am looking at CRM Deal CRM-DEAL-2026-00008, doctype "CRM Deal".\n\nHow many open deals?',
     })
     expect(call).toHaveBeenCalledWith('frappe.flow.api.entries', {
       session: 'S-2',
@@ -521,5 +524,96 @@ describe('approvals', () => {
     expect(state).toMatchObject({ status: 'needs_you', approval: { seq: 36 } })
     foldFlowEvent(state, { partial: '', echo: null }, { type: 'run_started' })
     expect(state.approval).toBeNull()
+  })
+})
+
+describe('recent chats', () => {
+  const listed = [
+    { name: 'a', title: 'Pipeline' },
+    { name: 'b', title: null },
+  ]
+
+  beforeEach(async () => {
+    call.mockReset()
+    call.mockResolvedValue(listed)
+    await loadRecentChats()
+    call.mockClear()
+  })
+
+  it("lists Flow's chats, and keeps the list when Flow cannot be reached", async () => {
+    expect(recentChats.value).toEqual(listed)
+    call.mockRejectedValue(new Error('offline'))
+    await loadRecentChats()
+    expect(recentChats.value).toEqual(listed)
+  })
+
+  it('names a listed chat as its page reports it, without asking Flow', () => {
+    noteChatTitle('b', 'Follow-ups')
+    expect(recentChats.value[1]).toEqual({ name: 'b', title: 'Follow-ups' })
+    expect(call).not.toHaveBeenCalled()
+  })
+
+  it('lists again for a chat it does not know', async () => {
+    call.mockResolvedValue([{ name: 'c', title: 'New' }, ...listed])
+    await noteChatTitle('c', 'New')
+    expect(recentChats.value[0].name).toBe('c')
+  })
+})
+
+describe('page script saves', () => {
+  const SAVE = {
+    id: 'C-9',
+    name: 'call_api',
+    args: {
+      method: 'crm.api.scripts.save_script',
+      args: { doctype: 'CRM Lead', view: 'Form', script: 'export default {}' },
+    },
+  }
+
+  it('sums up a page script save with its args, through call_api or run_action', () => {
+    expect(summarizeCall(SAVE).pageScript).toEqual(SAVE.args.args)
+    const action = {
+      name: 'run_action',
+      args: { action: 'crm.api.scripts.save_script', args: SAVE.args.args },
+    }
+    expect(summarizeCall(action).pageScript).toEqual(SAVE.args.args)
+    expect(summarizeCall(NOTE_CALL).pageScript).toBeUndefined()
+  })
+
+  function saveResult(result, isError = false) {
+    return {
+      type: 'tool_result',
+      tool_call_id: 'C-9',
+      is_error: isError,
+      content: JSON.stringify({ result }),
+    }
+  }
+
+  it('remembers the page a saved script is for, once approved and saved', () => {
+    const state = fold([
+      { type: 'approval_required', seq: 4, calls: [SAVE] },
+      { type: 'run_ended', reason: 'paused' },
+      { type: 'run_started' },
+      saveResult({ saved: true, name: 'Hide notes' }),
+      { type: 'run_ended', reason: 'done' },
+    ])
+    expect(state.savedPageScript).toEqual({
+      doctype: 'CRM Lead',
+      callId: 'C-9',
+      rowName: 'Hide notes',
+    })
+  })
+
+  it('a save that failed or saved nothing is not remembered', () => {
+    const refused = fold([
+      { type: 'approval_required', seq: 4, calls: [SAVE] },
+      saveResult({ saved: false, problems: [{ level: 'error' }] }),
+    ])
+    expect(refused.savedPageScript).toBeUndefined()
+    const failed = fold([
+      { type: 'approval_required', seq: 4, calls: [SAVE] },
+      saveResult(null, true),
+    ])
+    expect(failed.savedPageScript).toBeUndefined()
   })
 })

@@ -2,6 +2,9 @@ import { call, toast } from 'frappe-ui'
 import { nextTick } from 'vue'
 import { copyToClipboard } from '@/utils'
 import { usersStore } from '@/stores/users'
+import { showActivitiesTab } from '@/utils/activitiesTab'
+import { composerTab } from '@/utils/formTabs'
+import { getFullName, personIcon } from './peopleCommands'
 
 export function recordCommands(context) {
   return [
@@ -21,30 +24,44 @@ function id(context, suffix) {
   return `${context.group.toLowerCase()}-${suffix}`
 }
 
-function assignCommand(context) {
+/**
+ * Assign to: the CRM's people, the assigned ones checked; a pick adds or
+ * removes one. `assignee` lets another row (a person's "Assign this deal")
+ * do the same for one person on this record.
+ */
+export function assignCommand(context) {
   return {
     id: id(context, 'assign'),
     title: 'Assign to',
     group: context.group,
     icon: 'user-plus',
     keywords: 'assignee owner delegate',
+    placeholder: 'Search people',
     children: async () => assigneeChildren(context),
+    assignee: {
+      doctype: context.doctype,
+      isAssigned: (user) => isAssigned(context, user),
+      toggle: (user) => toggleAssignee(context, user),
+    },
   }
 }
 
 function assigneeChildren(context) {
   const { users } = usersStore()
+  // the name, the role in gray and the avatar; the email still finds them
   return (users.data?.crmUsers || []).map((user) => ({
     id: `assign-${user.name}`,
-    title: user.full_name || user.name,
+    title: getFullName(user) || user.email,
     translate: false,
-    subtitle: user.name,
+    icon: personIcon(user),
+    value: user.role && __(user.role),
+    aliases: [user.email],
     checked: isAssigned(context, user.name),
     perform: () => toggleAssignee(context, user.name),
   }))
 }
 
-function assignToMeCommand(context) {
+export function assignToMeCommand(context) {
   const { getUser } = usersStore()
   const me = getUser('')
   if (!me?.name || isAssigned(context, me.name)) return []
@@ -64,11 +81,13 @@ function isAssigned(context, user) {
   return Boolean(context.assignees.data?.some((a) => a.name === user))
 }
 
+// `onAssigneesChanged(user, assigned)` tells a caller that shows no assignees, as the palette
 async function toggleAssignee(context, user) {
   const assigned = isAssigned(context, user)
   try {
     await (assigned ? removeAssignee : addAssignee)(context, user)
     context.assignees.reload()
+    context.onAssigneesChanged?.(user, !assigned)
   } catch (error) {
     toast.error(error?.messages?.[0] || __('Unable to update assignment'))
   }
@@ -101,17 +120,20 @@ function commentCommand(context) {
   }
 }
 
-function openCommentBox(context) {
-  const activities = context.activities()
-  if (!activities) return
-  activities.changeTabTo('comments')
-  // The box may still be mounting after the tab switch; retry until it's there.
-  const open = (attempt = 0) => {
-    const box = activities.emailBox
-    if (box?.openCommentBox) return box.openCommentBox()
-    if (attempt < 5) nextTick(() => open(attempt + 1))
-  }
-  nextTick(() => open())
+// on Comments, else on a tab whose composer takes comments too
+async function openCommentBox(context) {
+  const tabs = context.tabs.value || []
+  const tab =
+    composerTab(tabs, 'comments') === 'comments'
+      ? 'comments'
+      : composerTab(tabs, context.activeTab.value)
+  if (!tab) return
+  const shown = await showActivitiesTab(
+    context.activities,
+    context.activeTab,
+    tab,
+  )
+  shown?.emailBox?.openCommentBox()
 }
 
 function templateCommand(context) {
@@ -129,7 +151,7 @@ function templateCommand(context) {
 }
 
 async function openEmailTemplates(context) {
-  context.openEmailBox()
+  await context.openEmailBox()
   await nextTick()
   context.activities()?.emailBox?.editor?.openTemplateSelector?.()
 }
@@ -165,7 +187,7 @@ function attachCommand(context) {
   }
 }
 
-function tabCommand(context) {
+export function tabCommand(context) {
   return {
     id: id(context, 'tabs'),
     title: 'Go to tab',
@@ -177,7 +199,7 @@ function tabCommand(context) {
 }
 
 // Flat rows so "emails" jumps straight to the tab without drilling in.
-function tabFlatCommands(context) {
+export function tabFlatCommands(context) {
   return tabChildren(context, true)
 }
 

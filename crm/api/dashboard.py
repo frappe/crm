@@ -265,6 +265,7 @@ def get_contributed_charts():
 
 
 @frappe.whitelist()
+@frappe.read_only()
 @sales_user_only
 def get_chart(
 	name: str, type: str, from_date: str | None = None, to_date: str | None = None, user: str | None = None
@@ -303,6 +304,7 @@ def get_chart(
 
 
 @frappe.whitelist()
+@frappe.read_only()
 @sales_user_only
 def get_chart_options():
 	"""

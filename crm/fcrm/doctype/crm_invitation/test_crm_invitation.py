@@ -4,13 +4,13 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now
 
 from crm.permissions.test_org_hierarchy import make_user
 
 
-class TestCRMInvitation(FrappeTestCase):
+class TestCRMInvitation(IntegrationTestCase):
 	def make_invitation(self, email="invitee@example.com", role="Sales User"):
 		"""Create a Pending invitation without actually sending an email."""
 		with patch.object(frappe, "sendmail"):

@@ -1,8 +1,10 @@
 import { useDoctypeModal } from '@/composables/doctypeModal'
+import { createInDialog } from '@/utils/recordDialog'
 import { sessionStore } from '@/stores/session'
 import { useCrmOnboarding } from '@/composables/onboarding'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { call, toast } from 'frappe-ui'
+import { ref } from 'vue'
 
 export function createFollowUp({ doctype, docname, title, dueDate }) {
   return call('frappe.client.insert', {
@@ -34,6 +36,15 @@ export function useAddFollowUp(source) {
   return { addFollowUp, recordCreated }
 }
 
+export function completeFollowUp(task) {
+  return call('frappe.client.set_value', {
+    doctype: 'CRM Task',
+    name: task.name,
+    fieldname: 'status',
+    value: 'Done',
+  })
+}
+
 export function rescheduleFollowUp(task, dueDate) {
   return call('frappe.client.set_value', {
     doctype: 'CRM Task',
@@ -42,14 +53,43 @@ export function rescheduleFollowUp(task, dueDate) {
   })
 }
 
-export function openFollowUpForm({ doctype, docname, title, afterInsert }) {
+/** Mark a follow-up done or move its date: `saving` while it runs, a toast when it fails, then `onChange`. */
+export function useFollowUpChange(onChange) {
+  const saving = ref(false)
+
+  async function save(request) {
+    saving.value = true
+    try {
+      await request
+      onChange()
+    } catch (error) {
+      toast.error(error.messages?.[0] || __('Could not update the follow-up'))
+    } finally {
+      saving.value = false
+    }
+  }
+
+  return {
+    saving,
+    markDone: (task) => save(completeFollowUp(task)),
+    reschedule: (task, dueDate) => save(rescheduleFollowUp(task, dueDate)),
+  }
+}
+
+/** Open a CRM Task in its form; `afterUpdate` runs once it saves. */
+export function openTaskForm(task, afterUpdate) {
   const { showModal } = useDoctypeModal()
   showModal({
+    name: task.name,
     doctype: 'CRM Task',
     title: 'Task',
-    defaults: followUpDefaults({ doctype, docname, title }),
-    callbacks: { afterInsert },
+    callbacks: { afterUpdate },
   })
+}
+
+export function openFollowUpForm({ doctype, docname, title, afterInsert }) {
+  const defaults = followUpDefaults({ doctype, docname, title })
+  createInDialog('CRM Task', defaults, afterInsert)
 }
 
 function followUpDefaults({ doctype, docname, title }) {

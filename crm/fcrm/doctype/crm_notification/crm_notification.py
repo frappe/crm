@@ -92,13 +92,17 @@ def get_record_title(doctype: str, name: str) -> str:
 	elif doctype == "CRM Deal":
 		deal = frappe.db.get_value(doctype, name, ["organization", "lead_name"], as_dict=True)
 		title = deal and (deal.organization or deal.lead_name)
+	elif frappe.db.exists("DocType", doctype, cache=True):
+		title_field = frappe.get_meta(doctype).title_field
+		title = title_field and frappe.db.get_value(doctype, name, title_field)
 	else:
 		title = None
 	return title or name
 
 
 def record_label(doctype: str) -> str:
-	return _("deal") if doctype == "CRM Deal" else _("lead")
+	"""How notifications name a record's doctype: "lead" and "deal", any other doctype by its name."""
+	return {"CRM Lead": _("lead"), "CRM Deal": _("deal")}.get(doctype) or _(doctype)
 
 
 def highlight(text: str) -> str:

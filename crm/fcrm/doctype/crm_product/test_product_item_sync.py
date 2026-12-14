@@ -1,5 +1,5 @@
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 
 ITEM_GROUP = "All Item Groups"
 
@@ -26,7 +26,7 @@ def set_bidirectional_product_sync(value):
 	frappe.clear_document_cache("ERPNext CRM Settings", "ERPNext CRM Settings")
 
 
-class TestReverseLinkField(FrappeTestCase):
+class TestReverseLinkField(IntegrationTestCase):
 	def test_item_has_crm_product_code_field(self):
 		if not frappe.db.exists("DocType", "Item"):
 			self.skipTest("ERPNext not installed")
@@ -34,7 +34,7 @@ class TestReverseLinkField(FrappeTestCase):
 		self.assertTrue(frappe.db.has_column("Item", "crm_product_code"))
 
 
-class TestEchoLoopBreaker(FrappeTestCase):
+class TestEchoLoopBreaker(UnitTestCase):
 	def test_payload_identical_to_target_is_noop(self):
 		from crm.fcrm.doctype.crm_product.sync_utils import payload_differs
 
@@ -61,7 +61,7 @@ class TestEchoLoopBreaker(FrappeTestCase):
 		self.assertFalse(payload_differs({"description": ""}, {"description": None}))
 
 
-class TestReconciliationRules(FrappeTestCase):
+class TestReconciliationRules(UnitTestCase):
 	def test_already_linked_pair_is_skipped(self):
 		from crm.fcrm.doctype.crm_product.reconciliation import classify_pair
 
@@ -100,7 +100,7 @@ class TestReconciliationRules(FrappeTestCase):
 		self.assertFalse(detect_orphan({"erpnext_item_code": None}, set()))
 
 
-class TestItemHooks(FrappeTestCase):
+class TestItemHooks(IntegrationTestCase):
 	def setUp(self):
 		if not frappe.db.exists("DocType", "Item"):
 			self.skipTest("ERPNext not installed")
@@ -148,7 +148,7 @@ class TestItemHooks(FrappeTestCase):
 		self.assertFalse(frappe.db.exists("CRM Product", "HOOK-3"))
 
 
-class TestReconcileJob(FrappeTestCase):
+class TestReconcileJob(IntegrationTestCase):
 	def setUp(self):
 		if not frappe.db.exists("DocType", "Item"):
 			self.skipTest("ERPNext not installed")
@@ -227,7 +227,7 @@ class TestReconcileJob(FrappeTestCase):
 		frappe.clear_document_cache("ERPNext CRM Settings", "ERPNext CRM Settings")
 
 
-class TestCRMToERPNextCreate(FrappeTestCase):
+class TestCRMToERPNextCreate(IntegrationTestCase):
 	def setUp(self):
 		if not frappe.db.exists("DocType", "Item"):
 			self.skipTest("ERPNext not installed")
@@ -282,7 +282,7 @@ class TestCRMToERPNextCreate(FrappeTestCase):
 		self.assertEqual(frappe.db.get_value("Item", "PUSH-3", "standard_rate"), 99)
 
 
-class TestUserPermissionMirror(FrappeTestCase):
+class TestUserPermissionMirror(IntegrationTestCase):
 	def setUp(self):
 		if not frappe.db.exists("DocType", "Item"):
 			self.skipTest("ERPNext not installed")
@@ -347,7 +347,7 @@ class TestUserPermissionMirror(FrappeTestCase):
 		)
 
 
-class TestDocShareMirror(FrappeTestCase):
+class TestDocShareMirror(IntegrationTestCase):
 	def setUp(self):
 		if not frappe.db.exists("DocType", "Item"):
 			self.skipTest("ERPNext not installed")
@@ -395,7 +395,7 @@ class TestDocShareMirror(FrappeTestCase):
 		)
 
 
-class TestDeleteGuard(FrappeTestCase):
+class TestDeleteGuard(IntegrationTestCase):
 	def test_cannot_delete_crm_product_with_referenced_item(self):
 		if not frappe.db.exists("DocType", "Quotation"):
 			self.skipTest("ERPNext not installed")

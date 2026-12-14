@@ -4,12 +4,22 @@ import vueJsx from '@vitejs/plugin-vue-jsx'
 import path from 'path'
 import { VitePWA } from 'vite-plugin-pwa'
 import frappeui from 'frappe-ui/vite'
+import frameworkUI from '../../frappe/ui/vite/index.js'
 import { whatsappUISource } from './whatsapp-ui.js'
+import { appPages } from './app-pages.js'
+import {
+  absentCodePackAliases,
+  frameworkUIExportAliases,
+} from './framework-ui.js'
 
 // https://vitejs.dev/config/
 export default defineConfig(() => {
   const config = {
     plugins: [
+      // resolves what Flow's chat (@framework/ui/FlowChat) imports against this app
+      ...frameworkUI(),
+      // other bench apps' crm_pages folders: virtual:app-pages
+      appPages(),
       vue(),
       vueJsx(),
       VitePWA({
@@ -57,23 +67,34 @@ export default defineConfig(() => {
       }),
     ],
     resolve: {
-      alias: {
-        '@': path.resolve(import.meta.dirname, 'src'),
+      alias: [
+        { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+        // the page files (record.js, list.js, views.json) live in the Python package
+        {
+          find: '@pages',
+          replacement: path.resolve(import.meta.dirname, '../crm/crm_pages'),
+        },
+        // ahead of '@framework/ui': the exact subpaths its package.json exports
+        ...frameworkUIExportAliases(),
+        ...absentCodePackAliases(),
         // ahead of '@framework/ui': the island lives outside ui/src
-        '@framework/ui/island': path.resolve(
-          import.meta.dirname,
-          '../../frappe/ui/island',
-        ),
+        {
+          find: '@framework/ui/island',
+          replacement: path.resolve(
+            import.meta.dirname,
+            '../../frappe/ui/island',
+          ),
+        },
         // point at the package src dir (not index.ts) so subpath imports like
         // `@whatsapp/ui/components/Messages` resolve to a real file
-        '@whatsapp/ui': whatsappUISource(),
+        { find: '@whatsapp/ui', replacement: whatsappUISource() },
         // same shape for @framework/ui: its account form pieces (Grid, Link) are
         // what @whatsapp/ui's AccountForm is built on
-        '@framework/ui': path.resolve(
-          import.meta.dirname,
-          '../../frappe/ui/src',
-        ),
-      },
+        {
+          find: '@framework/ui',
+          replacement: path.resolve(import.meta.dirname, '../../frappe/ui/src'),
+        },
+      ],
       // ensure the linked @whatsapp/ui package reuses the host app's single copy of each peer:
       // the symlinked source has no node_modules of its own, so dedupe resolves its imports
       // (`dompurify`, and the peers below) to the host's copy.
@@ -102,6 +123,9 @@ export default defineConfig(() => {
         'leaflet.locatecontrol',
         // ConditionBuilder's drag handles; resolved from the host for the same reason
         'vuedraggable',
+        // AutomationCanvas's flow editor; resolved from the host for the same reason
+        '@vue-flow/core',
+        '@vue-flow/background',
         '@tiptap/core',
         '@tiptap/pm',
         '@tiptap/vue-3',
@@ -115,7 +139,17 @@ export default defineConfig(() => {
         '@codemirror/commands',
         '@codemirror/language',
         '@codemirror/search',
+        // the kit's Code field: JSON lint and the JSON and Markdown grammars
+        '@codemirror/lang-json',
+        '@codemirror/lang-markdown',
+        '@codemirror/lint',
+        // the grammars' parser and tags: a nested copy breaks highlighting ("tags is not iterable")
+        '@lezer/common',
+        '@lezer/highlight',
+        '@lezer/lr',
         'marked',
+        // the kit's Text Editor read view highlights code blocks with it (lazy)
+        'lowlight',
       ],
     },
     optimizeDeps: {

@@ -94,3 +94,7 @@ uv pip install --python env/bin/python "${pip_apps[@]}"
 if [ -n "$schema_drift" ]; then
   pilot frappe --site test_site migrate
 fi
+
+# Frappe's CI drops the schedule process; Pilot has no switch for it, so pause it per site.
+# Scheduled jobs then cannot write to the database while tests run.
+pilot frappe --site test_site scheduler pause

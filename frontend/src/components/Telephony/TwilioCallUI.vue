@@ -47,11 +47,6 @@
             class="rounded-full"
             @click="toggleMute"
           />
-          <!-- <Button class="rounded-full">
-          <template #icon>
-            <DialpadIcon class="cursor-pointer rounded-full" />
-          </template>
-        </Button> -->
           <Button
             class="cursor-pointer rounded-full"
             :tooltip="__('Add a Note')"
@@ -174,6 +169,7 @@ import MinimizeIcon from '@/components/Icons/MinimizeIcon.vue'
 import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import CountUpTimer from '@/components/CountUpTimer.vue'
 import { useDoctypeModal } from '@/composables/doctypeModal'
+import { createInDialog } from '@/utils/recordDialog'
 import { Device } from '@twilio/voice-sdk'
 import { useDraggable, useWindowSize } from '@vueuse/core'
 import { useTelemetry } from '@framework/ui/telemetry'
@@ -210,6 +206,7 @@ watch(phoneNumber, (value) => {
 
 const getContact = createResource({
   url: 'crm.integrations.api.get_contact_by_phone_number',
+  method: 'GET',
   makeParams() {
     return {
       phone_number: phoneNumber.value,
@@ -229,14 +226,13 @@ const note = ref({
 })
 
 function openNoteModal() {
+  if (!note.value.name)
+    return createInDialog('CRM Call Log', {}, (n) => updateNote(n, true))
   showModal({
-    name: note.value.name || null,
+    name: note.value.name,
     doctype: 'CRM Call Log',
     title: 'Call Log',
-    callbacks: {
-      afterInsert: (n) => updateNote(n, true),
-      afterUpdate: updateNote,
-    },
+    callbacks: { afterUpdate: updateNote },
   })
 }
 

@@ -1,34 +1,4 @@
-import { timestampCell } from '@/composables/useTimelinePreferences'
 import type { DataImportDoc } from '@framework/ui/components/DataImport'
-
-export interface ListColumn {
-  key: string
-  label?: string
-  type?: string
-  align?: string
-  width?: string
-}
-
-export interface DataImportList {
-  data?: {
-    data: DataImportRow[]
-    rows: string[]
-    columns: ListColumn[]
-    view_type: string
-    page_length_count: number
-    row_count: number
-    total_count: number
-  }
-  params?: { filters?: Record<string, unknown> }
-}
-
-export interface DataImportRow {
-  status?: string
-  reference_doctype?: string
-  import_file?: string | null
-  google_sheets_url?: string | null
-  [field: string]: unknown
-}
 
 export type ImportListQuery = {
   import?: string
@@ -38,46 +8,8 @@ export type ImportListQuery = {
   import_to?: string
 }
 
-const statusColorMap: Record<string, string> = {
-  Pending: 'gray',
-  'In Progress': 'blue',
-  Success: 'green',
-  'Partial Success': 'amber',
-  Error: 'red',
-  'Timed Out': 'amber',
-}
-
-export function getDataImportRow(row: string, dataImport: DataImportRow) {
-  if (row === 'status') {
-    return {
-      label: dataImport.status,
-      color: statusColorMap[dataImport.status ?? ''] || 'gray',
-    }
-  }
-  if (row === 'reference_doctype') {
-    return {
-      label: __(dataImport.reference_doctype),
-      name: dataImport.reference_doctype,
-    }
-  }
-  if (row === 'import_file') {
-    // shows the short file name but filters on the stored path; a Google
-    // Sheet has no file, so clicking it clears the file filter instead
-    return {
-      label:
-        dataImport.import_file?.split('/').pop() ||
-        dataImport.google_sheets_url ||
-        '',
-      name: dataImport.import_file || '',
-    }
-  }
-  if (row === 'modified' || row === 'creation') {
-    return timestampCell(dataImport[row])
-  }
-  return dataImport[row]
-}
-
-const importQueryKeys: (keyof ImportListQuery)[] = [
+// the URL keys of a list filtered to one import's records
+export const importQueryKeys: (keyof ImportListQuery)[] = [
   'import',
   'import_field',
   'import_user',

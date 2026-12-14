@@ -10,22 +10,30 @@
     @click="emit('toggle')"
   />
 
-  <button
-    type="button"
-    class="absolute bottom-1/3 left-full z-20 flex size-6 -translate-x-1/2 translate-y-1/2 items-center justify-center rounded-full border border-outline-gray-2 bg-surface-base text-ink-gray-5 opacity-0 shadow-sm transition-opacity hover:bg-surface-gray-2 focus-visible:opacity-100 focus-visible:focus-ring hover:opacity-100 peer-hover/edge:opacity-100 peer-hover/sidebar:opacity-100"
-    :aria-label="collapsed ? __('Expand sidebar') : __('Collapse sidebar')"
-    :aria-expanded="!collapsed"
-    @click="emit('toggle')"
+  <ShortcutTooltip
+    :label="collapsed ? __('Expand sidebar') : __('Collapse sidebar')"
+    :combo="getShortcutCombo(SHORTCUTS.toggleSidebar)"
   >
-    <span
-      class="lucide-chevron-left size-4 transition-transform"
-      :class="{ 'rotate-180': collapsed }"
-      aria-hidden="true"
-    />
-  </button>
+    <button
+      type="button"
+      class="absolute bottom-1/3 left-full z-20 flex size-6 -translate-x-1/2 translate-y-1/2 items-center justify-center rounded-full border border-outline-gray-2 bg-surface-base text-ink-gray-5 opacity-0 shadow-sm transition-opacity hover:bg-surface-gray-2 focus-visible:opacity-100 focus-visible:focus-ring hover:opacity-100 peer-hover/edge:opacity-100 peer-hover/sidebar:opacity-100"
+      :aria-label="collapsed ? __('Expand sidebar') : __('Collapse sidebar')"
+      :aria-expanded="!collapsed"
+      @click="emit('toggle')"
+    >
+      <span
+        class="lucide-chevron-left size-4 transition-transform"
+        :class="{ 'rotate-180': collapsed }"
+        aria-hidden="true"
+      />
+    </button>
+  </ShortcutTooltip>
 </template>
 
 <script setup>
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
+
 defineProps({
   collapsed: { type: Boolean, default: false },
 })

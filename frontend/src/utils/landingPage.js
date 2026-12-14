@@ -1,3 +1,5 @@
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+
 export const LANDING_PAGE_KEY = 'crm_landing_page'
 
 export function getLandingPage() {
@@ -12,10 +14,17 @@ export function landingRoute(page, views, hasRoute) {
   if (!page || page === 'Home') return null
   const view = views?.find((v) => v.name === page)
   if (view) return viewRoute(view)
+  // a generic doctype's landing page is stored as its path, `app/<slug>`
+  if (page.startsWith('app/')) return { path: '/' + page }
   return hasRoute(page) ? { name: page } : null
 }
 
-export function viewRoute({ route_name, type, name, is_standard }) {
+export function viewRoute({ route_name, dt, type, name, is_standard }) {
+  // a generic doctype's views have no route_name; null when the doctype has no URL
+  if (!route_name && dt) {
+    const view = name && !is_standard ? name : undefined
+    return getDoctypeRoute(dt, null, { viewType: type, view })
+  }
   route_name = route_name || 'Leads'
   if (name && !is_standard) {
     return {

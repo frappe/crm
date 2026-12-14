@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import json
+from typing import ClassVar
 
 import frappe
 from frappe import _
@@ -9,13 +10,29 @@ from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 from frappe.utils import validate_email_address
 
+from crm.api import lead as lead_api
+from crm.api.deprecation import moved_to
+from crm.api.lead import conversion
+from crm.api.lead.conversion import (  # released import path
+	existing_deal,
+	lock_lead,
+	mark_converted,
+	settle_converted,
+	validate_conversion_access,
+)
+from crm.api.record.additional_activities import (
+	SLA_TRACKING_FIELDS,
+	get_call_note_and_task_rows,
+	get_sla_rows,
+)
 from crm.api.whatsapp import guard_doc_recipient_change
-from crm.automation.events import emit_lead_converted
+from crm.fcrm.doctype.crm_products.crm_products import set_product_totals
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
 from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import (
 	add_status_change_log,
 )
 from crm.fcrm.doctype.utils import add_or_remove_lost_reason_section_in_sidepanel
+from crm.integrations.sla import STATUS_SOURCE_FIELDS, set_status_source_by_hand
 
 LEAD_DEAL_FIELD_MAP = {"lead_owner": "deal_owner"}
 
@@ -38,6 +55,9 @@ class CRMLead(Document):
 		annual_revenue: DF.Currency
 		awaiting_reply_since: DF.Datetime | None
 		communication_status: DF.Link | None
+		communication_status_set_by: DF.Link | None
+		communication_status_set_on: DF.Datetime | None
+		communication_status_source: DF.Literal["", "Email", "WhatsApp", "Call", "Manual"]
 		converted: DF.Check
 		email: DF.Data | None
 		facebook_form_id: DF.Data | None
@@ -82,6 +102,16 @@ class CRMLead(Document):
 		website: DF.Data | None
 	# end: auto-generated types
 
+	# SLA rows replace the SLA field changes; `converted` shows as the deal's conversion
+	timeline_config: ClassVar[dict] = {
+		"hide": ["view"],
+		"hide_fields": [*SLA_TRACKING_FIELDS, *STATUS_SOURCE_FIELDS, "converted"],
+	}
+
+	def get_additional_activities(self) -> list[dict]:
+		"""The lead's calls, notes, tasks and SLA events."""
+		return get_call_note_and_task_rows(self) + get_sla_rows(self)
+
 	def before_insert(self):
 		# apply CRM enrichment (source/contact) when created via a web form
 		from crm.api.form import enrich_form_submission
@@ -99,7 +129,9 @@ class CRMLead(Document):
 		self.validate_email()
 		self.validate_unique_fields()
 		self.validate_lost_reason()
+		set_product_totals(self)
 		guard_doc_recipient_change(self)
+		set_status_source_by_hand(self)
 		if not self.is_new() and self.has_value_changed("lead_owner") and self.lead_owner:
 			self.share_with_agent(self.lead_owner)
 			self.assign_agent(self.lead_owner)
@@ -377,6 +409,7 @@ class CRMLead(Document):
 			"first_response_time",
 			"first_responded_on",
 			"communication_status",
+			*STATUS_SOURCE_FIELDS,
 			"sla_creation",
 			"status_change_log",
 		]
@@ -409,6 +442,7 @@ class CRMLead(Document):
 					"response_by": self.response_by,
 					"sla_status": self.sla_status,
 					"communication_status": self.communication_status,
+					**{field: self.get(field) for field in STATUS_SOURCE_FIELDS},
 					"first_response_time": self.first_response_time,
 					"first_responded_on": self.first_responded_on,
 				}
@@ -422,12 +456,6 @@ class CRMLead(Document):
 		for user in self.get_assigned_users():
 			if user and user != new_deal.deal_owner:
 				new_deal.assign_agent(user)
-
-		# Each co-assignee ToDo makes its user the owner (newest owns), so restore the lead's owner.
-		if new_deal.deal_owner:
-			frappe.db.set_value(
-				"CRM Deal", new_deal.name, "deal_owner", new_deal.deal_owner, update_modified=False
-			)
 
 		return new_deal.name
 
@@ -456,78 +484,11 @@ class CRMLead(Document):
 			sla.apply(self)
 
 	def convert_to_deal(self, deal=None):
-		return convert_to_deal(lead=self.name, doc=self, deal=deal)
+		return conversion.convert(self.name, deal=deal, doc=self)
 
 	@staticmethod
 	def get_non_filterable_fields():
 		return ["converted"]
-
-	@staticmethod
-	def default_list_data():
-		columns = [
-			{
-				"label": "Full Name",
-				"type": "Data",
-				"key": "lead_name",
-				"width": "12rem",
-			},
-			{
-				"label": "Organization",
-				"type": "Link",
-				"key": "organization",
-				"options": "CRM Organization",
-				"width": "10rem",
-			},
-			{
-				"label": "Status",
-				"type": "Link",
-				"options": "CRM Lead Status",
-				"key": "status",
-				"width": "8rem",
-			},
-			{
-				"label": "Email",
-				"type": "Data",
-				"key": "email",
-				"width": "12rem",
-			},
-			{
-				"label": "Mobile No.",
-				"type": "Data",
-				"key": "mobile_no",
-				"width": "11rem",
-			},
-			{
-				"label": "Assigned To",
-				"type": "Text",
-				"key": "_assign",
-				"width": "10rem",
-			},
-			{
-				"label": "Last Modified",
-				"type": "Datetime",
-				"key": "modified",
-				"width": "8rem",
-			},
-		]
-		rows = [
-			"name",
-			"lead_name",
-			"organization",
-			"status",
-			"email",
-			"mobile_no",
-			"lead_owner",
-			"first_name",
-			"sla_status",
-			"response_by",
-			"first_response_time",
-			"first_responded_on",
-			"modified",
-			"_assign",
-			"image",
-		]
-		return {"columns": columns, "rows": rows}
 
 	@staticmethod
 	def default_kanban_settings():
@@ -538,71 +499,28 @@ class CRMLead(Document):
 		}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
+@moved_to(lead_api.convert_to_deal)
 def convert_to_deal(
 	lead: str,
 	doc: Document | None = None,
 	deal: str | dict | None = None,
 	existing_contact: str | None = None,
 	existing_organization: str | None = None,
-	if_converted: str = "Create",
+	if_converted: str = "Fail",
 ):
-	"""Convert a Lead into a Deal.
-
-	`if_converted` decides what an already-converted Lead does: "Create" (the interactive
-	default) makes another Deal, "Return Existing" replays the first one - which is what makes
-	an automation retry idempotent - and "Fail" refuses.
-	"""
-	validate_conversion_access(lead, doc)
-	lead = lock_lead(lead)
-	existing = existing_deal(lead.name)
-	if existing and if_converted != "Create":
-		return settle_converted(lead, existing, if_converted)
-	if frappe.get_cached_value("CRM Lead Status", lead.status, "type") == "Lost":
-		frappe.throw(_("Cannot convert a lead with status {0}").format(lead.status))
-
-	contact = lead.create_contact(existing_contact, False)
-	organization = lead.create_organization(existing_organization)
-	new_deal = lead.create_deal(contact, organization, deal)
-	mark_converted(lead)
-	emit_lead_converted(lead, new_deal, contact, organization)
-	return new_deal
-
-
-def validate_conversion_access(lead: str, doc: Document | None = None):
-	if doc and doc.flags.get("ignore_permissions"):
-		return
-	if not frappe.has_permission("CRM Lead", "write", lead):
-		frappe.throw(_("Not allowed to convert Lead to Deal"), frappe.PermissionError)
-
-
-def lock_lead(lead: str):
-	"""Serialize concurrent conversions of the same Lead before reading its state."""
-	table = frappe.qb.DocType("CRM Lead")
-	frappe.qb.from_(table).select(table.name).where(table.name == lead).for_update().run()
-	return frappe.get_doc("CRM Lead", lead)
-
-
-def existing_deal(lead: str) -> str | None:
-	return frappe.db.get_value("CRM Deal", {"lead": lead}, "name")
-
-
-def settle_converted(lead, deal: str, if_converted: str) -> str:
-	if if_converted == "Fail":
-		frappe.throw(_("Lead {0} is already converted to Deal {1}").format(lead.name, deal))
-	return deal
+	return conversion.convert(
+		lead,
+		deal=frappe.parse_json(deal) if deal else None,
+		existing_contact=existing_contact,
+		existing_organization=existing_organization,
+		if_converted=if_converted,
+		doc=doc,
+	)
 
 
 def get_full_name(*parts: str | None) -> str:
 	return " ".join(part for part in parts if part)
-
-
-def mark_converted(lead):
-	if frappe.db.exists("CRM Lead Status", "Qualified"):
-		lead.db_set("status", "Qualified")
-	lead.db_set("converted", 1)
-	if lead.sla and frappe.db.exists("CRM Communication Status", "Replied"):
-		lead.db_set("communication_status", "Replied")
 
 
 def get_deal_fieldname(field, deal_meta):

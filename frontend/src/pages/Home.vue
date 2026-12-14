@@ -6,19 +6,20 @@
         <Badge
           v-if="target !== 'mine'"
           :label="defaultLabels[target]"
-          theme="orange"
+          theme="amber"
           variant="subtle"
         />
       </template>
       <template #right-header>
         <template v-if="editing">
-          <Dropdown
+          <DropdownSheet
             v-if="widgetOptions.length"
             align="end"
             :options="widgetOptions"
+            :title="__('Add widget')"
           >
             <Button :label="__('Widget')" iconLeft="lucide-plus" />
-          </Dropdown>
+          </DropdownSheet>
           <Button
             :label="resetLabel"
             iconLeft="lucide-undo-2"
@@ -38,17 +39,24 @@
             iconLeft="lucide-pen-line"
             @click="edit()"
           />
-          <Dropdown v-if="isAdmin()" :options="defaultOptions">
+          <DropdownSheet
+            v-if="isAdmin()"
+            :options="defaultOptions"
+            :title="__('Role defaults')"
+          >
             <Button
               icon="lucide-more-horizontal"
               :tooltip="__('Role defaults')"
             />
-          </Dropdown>
+          </DropdownSheet>
         </template>
       </template>
     </LayoutHeader>
 
-    <div class="flex flex-1 flex-col overflow-y-auto">
+    <ScrollArea
+      class="min-h-0 flex-1"
+      viewportClass="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col"
+    >
       <div
         class="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-10 px-6 pb-12 pt-9"
       >
@@ -85,36 +93,40 @@
             </div>
           </template>
         </DashboardGrid>
-        <HomeEmptyState
+        <EmptyState
           v-else-if="!loading"
-          class="flex-1 p-5"
+          inline
+          centered
+          width="sm"
+          class="!px-1 py-5"
           icon="lucide-layout-dashboard"
           :title="__('Nothing on Home yet')"
-          :text="
+          :description="
             availableWidgets.length
               ? __('Add widgets to see what needs you next.')
               : __('Widgets will appear here once they are available.')
           "
         />
       </div>
-    </div>
+    </ScrollArea>
   </div>
 </template>
 
 <script setup>
 import DashboardGrid from '@/components/Dashboard/DashboardGrid.vue'
+import DropdownSheet from '@/components/DropdownSheet.vue'
 import AskFlow from '@/components/Home/AskFlow.vue'
 import Brief from '@/components/Home/Brief.vue'
-import HomeEmptyState from '@/components/Home/HomeEmptyState.vue'
 import HomeHeader from '@/components/Home/HomeHeader.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { getWidget } from '@/components/Home/widgets'
 import { useAskFlow, useBrief } from '@/composables/homeWidget'
 import { useHomeLayout } from '@/composables/homeLayout'
 import { getSettings } from '@/stores/settings'
 import { usersStore } from '@/stores/users'
-import { Badge, Dropdown, usePageMeta } from 'frappe-ui'
+import { Badge, usePageMeta, ScrollArea } from 'frappe-ui'
 import { computed, nextTick, ref } from 'vue'
 
 const { brand } = getSettings()

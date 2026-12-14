@@ -286,7 +286,8 @@ const addValue = (option) => {
     existing.add(p)
     const entry = { email: p }
 
-    if (option.name && !hasMultiple) {
+    // 'new' marks a typed email with no Contact, so there is nothing to link
+    if (option.name && option.name !== 'new' && !hasMultiple) {
       entry.reference_docname = option.name
     }
     current.push(entry)

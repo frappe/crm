@@ -57,6 +57,7 @@ import LucideSparkles from '~icons/lucide/sparkles'
 import SetupImport from '@/components/Setup/SetupImport.vue'
 import { useCrmOnboarding } from '@/composables/onboarding'
 import { useDemoData } from '@/composables/demoData'
+import { refreshHome } from '@/composables/homeWidget'
 import { Button, call, toast } from 'frappe-ui'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { ref } from 'vue'
@@ -102,29 +103,26 @@ const options = [
   },
 ]
 
+// Sample data is already being created in the background since setup opened.
 function continueWithSample() {
   capture('setup_leads_option', { option: 'sample' })
-  loadSampleData()
   emit('done', { source: 'sample_data' })
-}
-
-// Runs in the background so the user isn't held on this step.
-async function loadSampleData() {
-  try {
-    await call('run_doc_method', {
-      dt: 'FCRM Settings',
-      dn: 'FCRM Settings',
-      method: 'restore_demo_data',
-    })
-    isDemoDataCreated.value = true
-  } catch (error) {
-    capture('setup_sample_data_failed')
-    toast.error(error.messages?.[0] || __('Could not load sample data'))
-  }
 }
 
 function onImported(result) {
   completeStep('create_first_lead')
+  discardSampleData()
   emit('done', { source: 'csv', imported: result.imported })
+}
+
+async function discardSampleData() {
+  try {
+    await call('crm.demo.api.discard_demo_data')
+    isDemoDataCreated.value = false
+    refreshHome()
+  } catch (error) {
+    capture('setup_discard_sample_data_failed')
+    toast.error(error.messages?.[0] || __('Could not clear sample data'))
+  }
 }
 </script>

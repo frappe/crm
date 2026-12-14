@@ -28,7 +28,7 @@ import { markRaw, type MaybeRefOrGetter } from 'vue'
 import EditorMoreMenu from '@/components/editor/EditorMoreMenu.vue'
 
 /** A mentionable user as the editor expects it. `value` is the email; the editor
- *  stores it as `data-id`, which `extract_mentions` (crm/api/comment.py) reads. */
+ *  stores it as `data-id`, which `extract_mentions` (crm/api/activity/comment.py) reads. */
 export interface MentionItem {
   value: string
   label: string
@@ -136,4 +136,13 @@ export function uploadFile(
     doctype,
     docname,
   })
+}
+
+/** Inline images in an email go out as public files so the recipient's mail client can load them without a Frappe session. */
+export function uploadEmailImage(
+  file: File,
+  doctype?: string,
+  docname?: string,
+) {
+  return uploadFile(file, doctype, docname, false)
 }

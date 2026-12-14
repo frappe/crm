@@ -13,15 +13,14 @@ vi.mock('@/composables/useAttachments', () => ({
   }),
 }))
 vi.mock('@/composables/settings', () => ({
-  showSettings: { value: false },
-  activeSettingsPage: { value: '' },
+  openSettings: vi.fn(),
 }))
 vi.mock('@/utils', () => ({
   runSequentially: vi.fn(),
   parseAssignees: (d) => d,
   sanitizeText: (t) => t,
 }))
-vi.mock('@/utils/fieldTransforms', () => ({ findMissingMandatory: () => [] }))
+vi.mock('@/utils/fieldTransforms', () => ({ findMissingRequired: () => [] }))
 vi.mock('@/utils/fetchFrom', () => ({
   getFetchSource: vi.fn(),
   getFieldsToFetch: vi.fn(),

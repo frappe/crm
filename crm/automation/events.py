@@ -106,7 +106,10 @@ def emit_overdue_tasks():
 	)
 	for task in tasks:
 		_emit_overdue_task(task)
-	frappe.db.set_default(OVERDUE_SWEEP_KEY, until)
+	# Not a global default: frappe.db.set_default on "__default" clears the whole site
+	# cache, so every hourly run would wipe DocType meta and bootinfo. A lost marker
+	# (Redis flushed) falls back to a one-hour window in _sweep_start.
+	frappe.cache.set_value(OVERDUE_SWEEP_KEY, str(until))
 
 
 def _sweep_start(until):
@@ -116,7 +119,7 @@ def _sweep_start(until):
 	where automations still make sense, not emit a month of overdue tasks at once.
 	"""
 	floor = add_to_date(until, hours=-OVERDUE_SWEEP_MAX_LOOKBACK_HOURS)
-	last = frappe.db.get_default(OVERDUE_SWEEP_KEY)
+	last = frappe.cache.get_value(OVERDUE_SWEEP_KEY)
 	if not last:
 		return add_to_date(until, hours=-1)
 	return max(get_datetime(last), get_datetime(floor))

@@ -1,43 +1,44 @@
 <template>
-  <Tooltip v-if="!disabled">
-    <template #body>
-      <div
-        class="rounded-4 bg-surface-gray-10 py-1.5 px-2 text-xs text-ink-base shadow-xl"
-      >
-        <span class="flex items-center gap-1">
-          <span>{{ label }}</span>
-          <!-- Primary combos (one or many) -->
-          <template
-            v-for="(_combo, idx) in primaryCombosDisplay"
-            :key="'prim-' + idx + _combo"
-          >
-            <KeyboardShortcut
-              bg
-              class="!bg-surface-gray-8 !text-ink-gray-2 px-1"
-              :combo="_combo"
-            />
-          </template>
-          <!-- Alternate combos / equivalents -->
-          <template
-            v-for="(alt, idx) in altCombosDisplay"
-            :key="'alt-' + idx + alt"
-          >
-            <KeyboardShortcut
-              bg
-              class="!bg-surface-gray-8 !text-ink-gray-2 px-1"
-              :combo="alt"
-            />
-          </template>
-        </span>
-      </div>
+  <!-- frappe-ui's Tooltip drops the attributes a Dropdown or Popover trigger
+       hands down (its click, aria-haspopup), so Slot puts them on the button -->
+  <Tooltip v-if="!disabled" :side="side">
+    <!-- frappe-ui's bubble draws the surface -->
+    <template #content>
+      <span class="flex items-center gap-1">
+        <span>{{ label }}</span>
+        <!-- Primary combos (one or many) -->
+        <template
+          v-for="(_combo, idx) in primaryCombosDisplay"
+          :key="'prim-' + idx + _combo"
+        >
+          <KeyboardShortcut
+            class="ms-1 !text-xs !text-ink-gray-4"
+            :combo="_combo"
+          />
+        </template>
+        <!-- Alternate combos / equivalents -->
+        <template
+          v-for="(alt, idx) in altCombosDisplay"
+          :key="'alt-' + idx + alt"
+        >
+          <KeyboardShortcut
+            class="ms-1 !text-xs !text-ink-gray-4"
+            :combo="alt"
+          />
+        </template>
+      </span>
     </template>
-    <slot />
+    <Slot v-bind="$attrs"><slot /></Slot>
   </Tooltip>
-  <slot v-else />
+  <Slot v-else v-bind="$attrs"><slot /></Slot>
 </template>
 
 <script setup lang="ts">
+import { isPhone } from '@/composables/phoneLayout'
+import { singleKeysOn } from '@/composables/singleKeys'
+import { isSingleKeyCombo } from '@/utils/shortcuts'
 import { Tooltip, KeyboardShortcut } from 'frappe-ui'
+import { Slot } from 'reka-ui'
 import { computed } from 'vue'
 
 interface Props {
@@ -45,12 +46,14 @@ interface Props {
   combo?: string | string[]
   altCombos?: string[]
   disabled?: boolean
+  side?: 'top' | 'right' | 'bottom' | 'left'
 }
 
 const props = withDefaults(defineProps<Props>(), {
   combo: '',
   altCombos: () => [],
   disabled: false,
+  side: 'top',
 })
 
 const isMac = computed(() => {
@@ -71,9 +74,14 @@ function normalizeCombo(raw: string): string {
   return raw
 }
 
+// with single-key shortcuts off (Preferences), only ⌘ / Ctrl combos show
+function isShown(combo: string): boolean {
+  return singleKeysOn.value || !isSingleKeyCombo(combo)
+}
+
 function normalizeList(list: string | string[]): string[] {
   const arr = Array.isArray(list) ? list : list ? [list] : []
-  return arr.map(normalizeCombo)
+  return arr.filter(isShown).map(normalizeCombo)
 }
 
 // Dedupe Backspace/Delete (prefer Backspace) on macOS
@@ -89,9 +97,13 @@ function dedupeMacDeleteVariants(primary: string[], alts: string[]) {
   return { primary, alts }
 }
 
-// Base normalized lists
-const normalizedPrimary = computed(() => normalizeList(props.combo))
-const normalizedAlt = computed(() => props.altCombos.map(normalizeCombo))
+// a phone has no keyboard: the label alone
+const normalizedPrimary = computed(() =>
+  isPhone.value ? [] : normalizeList(props.combo),
+)
+const normalizedAlt = computed(() =>
+  isPhone.value ? [] : props.altCombos.filter(isShown).map(normalizeCombo),
+)
 
 // Apply dedupe once to both arrays to avoid circular dependency
 const deduped = computed(() =>
@@ -101,5 +113,5 @@ const deduped = computed(() =>
 const primaryCombosDisplay = computed(() => deduped.value.primary)
 const altCombosDisplay = computed(() => deduped.value.alts)
 
-defineOptions({ name: 'ShortcutTooltip' })
+defineOptions({ name: 'ShortcutTooltip', inheritAttrs: false })
 </script>
