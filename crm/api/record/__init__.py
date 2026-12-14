@@ -6,18 +6,10 @@ from frappe.model import no_value_fields, table_fields
 from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
 from frappe.utils.data import cast, flt
 
-from crm.api import connections as connections_api
 from crm.api.generic_pages import check_doctype_opens
-from crm.api.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
-from crm.api.timeline import apply_timeline_config
-
-try:
-	from frappe.desk.link_title import get_doc_link_titles
-except ImportError:  # Frappe 15 and 16
-	from frappe.desk.form.load import get_title_values_for_link_and_dynamic_link_fields
-
-	get_doc_link_titles = None
-from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_permlevel_access
+from crm.api.record import connections as connections_api
+from crm.api.record.fields_layout import get_permlevel_access
+from crm.api.record.timeline import apply_timeline_config
 
 TIMELINE_METHOD = "frappe.desk.form.activity.get_activity_timeline"
 # frappe/frappe#48519: Frappe's timeline calls the controller's get_additional_activities itself;
@@ -38,6 +30,7 @@ def get_assignees(doctype: str, name: str | int) -> list[str]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_activities(
 	doctype: str,
 	name: str | int,
@@ -51,7 +44,7 @@ def get_activities(
 	has type, key, timestamp, author and data, like Frappe's. A row shown from another record,
 	such as a converted lead's on its deal, also has from_record {doctype, name}.
 	Without visible_types, the rows the doctype's timeline config hides are left out
-	(crm.api.timeline.get_timeline_config), such as views or SLA field changes on CRM Lead.
+	(crm.api.record.timeline.get_timeline_config), such as views or SLA field changes on CRM Lead.
 	doctype: the record's DocType.
 	name: the record's name.
 	visible_types: activity types to load, such as ["email", {"version": ["status"]}]; default all but the hidden ones.
@@ -149,36 +142,6 @@ def remove_assignees(doctype: str, name: str | int, assignees: list[str]) -> Non
 		set_status(doctype, name, todo=None, assign_to=assignee, status="Cancelled")
 
 
-@frappe.whitelist(methods=["POST"])
-def mark_as_seen(doctype: str, name: str | int) -> None:
-	"""Mark a record as seen and viewed by the current user.
-
-	doctype: the record's DocType.
-	name: the record's name.
-	"""
-	doc = frappe.get_doc(doctype, name)
-	doc.check_permission("read")
-	doc.add_seen()
-	doc.add_viewed()
-
-
-@frappe.whitelist(methods=["GET"])
-def get_link_titles(doctype: str, name: str | int) -> dict[str, str]:
-	"""Return the titles of the records that a record's Link fields point to.
-
-	Dynamic Link fields count too. Keys are "<doctype>::<name>", as in Frappe's _link_titles.
-	Only linked doctypes with "Show Title in Link Fields" on are included, and only when
-	the title is set.
-	doctype: the record's DocType.
-	name: the record's name.
-	"""
-	doc = frappe.get_doc(doctype, name)
-	doc.check_permission("read")
-	# as Frappe's form load does: a field the user cannot read sends no title
-	doc.apply_fieldlevel_read_permissions()
-	return get_record_link_titles(doc)
-
-
 @frappe.whitelist(methods=["GET"])
 def get_linked_records(doctype: str, name: str | int) -> list[dict]:
 	"""Return the records that link to a record and that the user can read.
@@ -207,37 +170,12 @@ def get_connections(doctype: str, name: str | int) -> list[dict]:
 	name: the record's name.
 
 	Each group has `doctype`, `count` (at most 1000; `count_capped` is true when more link, and
-	get_connection_count gives the exact number) and `records`, the newest 100, each with `name`,
-	`title`, `modified` and `status`. Only doctypes with records the user can read are listed.
+	crm.api.record.ui.get_connection_count gives the exact number) and `records`, the newest 100,
+	each with `name`, `title`, `modified` and `status`. Only doctypes with records the user can
+	read are listed.
 	"""
 	frappe.get_doc(doctype, name).check_permission("read")
 	return connections_api.get_connections(doctype, name)
-
-
-@frappe.whitelist(methods=["GET"])
-def get_connection_count(doctype: str, name: str | int, linking_doctype: str) -> int:
-	"""Return how many records of one doctype link to a record, uncapped.
-
-	doctype: the record's DocType.
-	name: the record's name.
-	linking_doctype: the DocType whose linked records to count, as in get_connections.
-	"""
-	frappe.get_doc(doctype, name).check_permission("read")
-	return connections_api.get_connection_count(doctype, name, linking_doctype)
-
-
-@frappe.whitelist(methods=["GET"])
-def get_linking_doctypes(doctype: str, name: str | int) -> list[dict]:
-	"""Return the doctypes whose new records the user can link to a record.
-
-	doctype: the record's DocType.
-	name: the record's name.
-
-	Each entry has `doctype` and `fieldname`, the link; a Dynamic Link adds `doctype_fieldname`,
-	and a link in a child table row adds `table_fieldname`, the table.
-	"""
-	frappe.get_doc(doctype, name).check_permission("read")
-	return get_doctypes_linking_to(doctype)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -305,6 +243,27 @@ def delete_records(doctype: str, names: list[str | int], delete_linked: bool = F
 		delete_bulk(doctype, names)
 
 
+@frappe.whitelist(methods=["POST"])
+def delete_attachment(doctype: str, name: str | int, file_url: str) -> None:
+	"""Delete a file attached to a record.
+
+	Needs write on the record. Does nothing when no such file is attached to it.
+	doctype: the record's DocType.
+	name: the record's name.
+	file_url: the file's file_url, such as /private/files/quote.pdf.
+	"""
+	if not frappe.has_permission(doctype, doc=name, ptype="write"):
+		frappe.throw(_("You don't have permission to delete this attachment"), frappe.PermissionError)
+
+	file_name = frappe.db.get_value(
+		"File",
+		{"file_url": file_url, "attached_to_doctype": doctype, "attached_to_name": name},
+		"name",
+	)
+	if file_name:
+		frappe.delete_doc("File", file_name)
+
+
 def get_controller_activities(doctype, name, activities: list[dict], visible_types) -> list[dict]:
 	"""The controller's extra timeline rows that Frappe did not return and the caller asked for."""
 	if FRAPPE_ADDS_CONTROLLER_ACTIVITIES:
@@ -349,15 +308,6 @@ def unlink_records_linked_to(doctype, name, delete_linked):
 			)
 	except Exception as e:
 		frappe.log_error(f"Error processing linked docs for {doctype} {name}: {e!s}", "Bulk Delete Error")
-
-
-def get_record_link_titles(doc) -> dict[str, str]:
-	"""Titles of the records `doc`'s own Link and Dynamic Link fields point to, child rows left out."""
-	if get_doc_link_titles:
-		titles = get_doc_link_titles(doc, with_children=False)
-	else:
-		titles = get_title_values_for_link_and_dynamic_link_fields(doc)
-	return {key: title for key, title in titles.items() if title}
 
 
 def get_open_assignees(doctype, name, default_assigned_to=None):

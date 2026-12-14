@@ -624,7 +624,7 @@ describe('runtime strictness on a record', () => {
       `export default { panelSections: { details_section: { hidden: true }, nope: { hidden: true } } }`,
     )
     expect(frappeRequest).toHaveBeenCalledWith({
-      url: '/api/method/crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
+      url: '/api/method/crm.api.record.ui.get_sidepanel_sections',
       method: 'GET',
       params: { doctype: expect.any(String) },
     })

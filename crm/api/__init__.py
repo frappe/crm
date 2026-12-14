@@ -8,6 +8,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.translate import get_all_translations
 from frappe.utils import cstr, split_emails, validate_email_address
 
+from crm.api.deprecation import moved_to
 from crm.utils import is_frappe_version
 
 
@@ -185,32 +186,25 @@ def invite_by_email(emails: str, role: str):
 	}
 
 
+# imported last: the record package imports modules that import this one
+from crm.api import record
+from crm.api.record import ui as record_ui
+
+
 @frappe.whitelist(methods=["DELETE", "POST"])
+@moved_to(record.delete_attachment)
 def delete_attachment(doctype: str, docname: str, file_url: str):
-	if not frappe.has_permission(doctype, doc=docname, ptype="write"):
-		frappe.throw(_("You don't have permission to delete this attachment"), frappe.PermissionError)
-
-	file_name = frappe.db.get_value(
-		"File",
-		{"file_url": file_url, "attached_to_doctype": doctype, "attached_to_name": docname},
-		"name",
-	)
-	if file_name:
-		frappe.delete_doc("File", file_name)
+	record.delete_attachment(doctype, docname, file_url)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
+@moved_to(record_ui.get_file_uploader_defaults)
 def get_file_uploader_defaults(doctype: str):
-	max_number_of_files = None
-	make_attachments_public = False
 	if doctype:
-		meta = frappe.get_meta(doctype)
-		max_number_of_files = meta.get("max_attachments")
-		make_attachments_public = meta.get("make_attachments_public")
-
+		return record_ui.get_file_uploader_defaults(doctype)
 	return {
 		"allowed_file_types": frappe.get_system_settings("allowed_file_extensions"),
 		"max_file_size": get_max_file_size(),
-		"max_number_of_files": max_number_of_files,
-		"make_attachments_public": bool(make_attachments_public),
+		"max_number_of_files": None,
+		"make_attachments_public": False,
 	}

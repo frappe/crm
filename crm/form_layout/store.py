@@ -11,7 +11,7 @@ import json
 import frappe
 from frappe.utils import random_string
 
-from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_default_layout
+from crm.api.record.fields_layout import get_default_layout
 from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel
 
 STORED_TYPES = {"Details": "Data Fields", "Side Panel": "Side Panel"}

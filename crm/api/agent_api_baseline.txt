@@ -4,10 +4,6 @@
 # Format: <dotted path>: <rule id>. Rules: crm/api/CONVENTIONS.md (Checked automatically).
 crm.api.accept_invitation: docstring
 crm.api.accept_invitation: return-type
-crm.api.activities.get_activities: docstring
-crm.api.activities.get_activities: http-methods
-crm.api.activities.get_activities: location
-crm.api.activities.get_activities: return-type
 crm.api.assignment_rule.duplicate_assignment_rule: docstring
 crm.api.assignment_rule.duplicate_assignment_rule: http-methods
 crm.api.assignment_rule.duplicate_assignment_rule: location
@@ -100,10 +96,6 @@ crm.api.dashboard.reset_to_default: docstring
 crm.api.dashboard.reset_to_default: http-methods
 crm.api.dashboard.reset_to_default: location
 crm.api.dashboard.reset_to_default: return-type
-crm.api.delete_attachment: docstring
-crm.api.delete_attachment: http-methods
-crm.api.delete_attachment: location
-crm.api.delete_attachment: return-type
 crm.api.digest.has_outgoing_email_account: docstring
 crm.api.digest.has_outgoing_email_account: http-methods
 crm.api.digest.has_outgoing_email_account: location
@@ -180,10 +172,6 @@ crm.api.form.set_published: location
 crm.api.form.test_submit_form: docstring
 crm.api.form.test_submit_form: http-methods
 crm.api.form.test_submit_form: typed-args
-crm.api.get_file_uploader_defaults: docstring
-crm.api.get_file_uploader_defaults: http-methods
-crm.api.get_file_uploader_defaults: location
-crm.api.get_file_uploader_defaults: return-type
 crm.api.get_translations: docstring
 crm.api.get_translations: http-methods
 crm.api.get_translations: location
@@ -264,21 +252,6 @@ crm.api.onboarding.get_first_lead: docstring
 crm.api.onboarding.get_first_lead: http-methods
 crm.api.onboarding.get_first_lead: location
 crm.api.onboarding.get_first_lead: return-type
-crm.api.page_layout.get_my_page_layout: location
-crm.api.page_layout.reset_my_page_layout: location
-crm.api.page_layout.save_my_page_layout: location
-crm.api.record.delete_records: location
-crm.api.record.get_activities: location
-crm.api.record.get_assignees: location
-crm.api.record.get_connection_count: location
-crm.api.record.get_connections: location
-crm.api.record.get_link_titles: location
-crm.api.record.get_linked_records: location
-crm.api.record.get_linking_doctypes: location
-crm.api.record.mark_as_seen: location
-crm.api.record.remove_assignees: location
-crm.api.record.unlink_records: location
-crm.api.record.update_record: location
 crm.api.scripts.check_script: location
 crm.api.scripts.delete_script: location
 crm.api.scripts.get_script_context: location
@@ -383,9 +356,6 @@ crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact: docstring
 crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact: http-methods
 crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact: location
 crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact: return-type
-crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout: location
-crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections: location
-crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.save_fields_layout: location
 crm.fcrm.doctype.crm_holiday_list.crm_holiday_list.save_holiday_list: docstring
 crm.fcrm.doctype.crm_holiday_list.crm_holiday_list.save_holiday_list: http-methods
 crm.fcrm.doctype.crm_holiday_list.crm_holiday_list.save_holiday_list: location

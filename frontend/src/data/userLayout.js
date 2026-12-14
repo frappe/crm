@@ -1,12 +1,12 @@
 import { call, createResource, saveLocal } from 'frappe-ui'
 
-const API = 'crm.api.page_layout'
+const API = 'crm.api.record.ui'
 
 /** The name of the page script layer that draws the user's own layout, the last one. */
 export const USER_LAYOUT = 'user-layout'
 
 /**
- * The user's own layout of a doctype's record page (crm.api.page_layout), a
+ * The user's own layout of a doctype's record page (crm.api.record.ui), a
  * resource kept in memory and in the browser: it loads once per session,
  * alongside the doctype's Form scripts, and a save or reset sets its data.
  * The layout is the layout keys of a page script: `order`, `tabs`,

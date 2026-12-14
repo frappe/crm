@@ -5,7 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api import lists as list_api
 from crm.api.lists.permissions import LIST_PERMISSION_TYPES, get_list_permissions
-from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
+from crm.api.record.fields_layout import get_fields_layout
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import SALES_USER
 

@@ -105,7 +105,7 @@ const emit = defineEmits(['changed'])
 const SKELETON_WIDTHS = [96, 120, 80, 104]
 
 const linkingDoctypes = createResource({
-  url: 'crm.api.record.get_linking_doctypes',
+  url: 'crm.api.record.ui.get_linking_doctypes',
   method: 'GET',
   params: { doctype: props.doctype, name: props.name },
   cache: ['LinkingDoctypes', props.doctype],
@@ -137,7 +137,7 @@ const rows = computed(() =>
 
 async function countAll(row) {
   const count = await frappeRequest({
-    url: '/api/method/crm.api.record.get_connection_count',
+    url: '/api/method/crm.api.record.ui.get_connection_count',
     method: 'GET',
     params: {
       doctype: props.doctype,

@@ -12,7 +12,7 @@ export function useDetailsTab(doctype, tab) {
   const router = useRouter()
   // the same cached resource the Details tab reads its layout from
   const layout = createResource({
-    url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+    url: 'crm.api.record.ui.get_fields_layout',
     method: 'GET',
     cache: ['DataFields', doctype],
     params: { doctype, type: 'Data Fields' },

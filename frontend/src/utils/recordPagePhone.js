@@ -152,7 +152,7 @@ export function getFieldAction(field, value, { canEmail = false } = {}) {
 }
 
 /**
- * How Attach uploads, from crm.api.get_file_uploader_defaults as the desktop
+ * How Attach uploads, from crm.api.record.ui.get_file_uploader_defaults as the desktop
  * uploader reads them: private unless the doctype makes attachments public,
  * and only the allowed file types up to the size limit.
  */
