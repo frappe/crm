@@ -119,7 +119,7 @@ describe('NoteRow pin', () => {
       activity: noteRow({ pinned: 0 }),
       tab: 'notes',
     })
-    expect(menuItem(host).textContent).toBe('Pin to top')
+    expect(menuItem(host).textContent).toBe('Pin')
     expect(host.querySelector('[data-tooltip]')).toBeNull()
 
     menuItem(host).click()

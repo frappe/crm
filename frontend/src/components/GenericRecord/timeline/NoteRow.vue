@@ -5,8 +5,9 @@
     :groups="groups"
     :title="__('Note')"
   >
+    <!-- timeline-card: a phone's long-press on the title row opens the menu as a sheet -->
     <div
-      class="w-full cursor-pointer rounded-5 border bg-surface-base p-3 hover:bg-surface-gray-1"
+      class="timeline-card w-full cursor-pointer rounded-5 border bg-surface-base p-3 hover:bg-surface-gray-1"
       @click="open"
     >
       <div class="flex items-center gap-1.5">
@@ -95,7 +96,7 @@ const groups = computed(() => [
   {
     items: [
       {
-        label: note.value.pinned ? __('Unpin') : __('Pin to top'),
+        label: note.value.pinned ? __('Unpin') : __('Pin'),
         icon: note.value.pinned ? 'lucide-pin-off' : 'lucide-pin',
         onClick: togglePin,
       },
