@@ -88,6 +88,13 @@ NEW_FIELD_TYPES = (
 	"Autocomplete",
 	"Attach",
 	"Attach Image",
+	"Code",
+	"JSON",
+	"HTML Editor",
+	"Markdown Editor",
+	"Password",
+	"Geolocation",
+	"Icon",
 )
 LAYOUT_BREAKS = ("Section Break", "Column Break", "Tab Break")
 # types whose empty value is 0, not null

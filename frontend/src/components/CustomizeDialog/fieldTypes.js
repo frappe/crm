@@ -36,6 +36,7 @@ const ICONS = {
   'Read Only': 'lucide-lock',
   HTML: 'lucide-code-xml',
   Barcode: 'lucide-barcode',
+  Icon: 'lucide-smile',
 }
 
 /** The New field group's types; the other creatable types come through its search. */
@@ -68,6 +69,13 @@ export const NEW_FIELD_TYPES = [
   'Autocomplete',
   'Attach',
   'Attach Image',
+  'Code',
+  'JSON',
+  'HTML Editor',
+  'Markdown Editor',
+  'Password',
+  'Geolocation',
+  'Icon',
 ]
 
 export const typeIcon = (name) => ICONS[name] ?? 'lucide-type'
