@@ -90,7 +90,7 @@ import { useDocument } from '@/data/document'
 import { isFieldSection, splitStickySections } from '@/utils/pageExtensions'
 import { useElementSize } from '@vueuse/core'
 import { ScrollArea } from 'frappe-ui'
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -114,14 +114,20 @@ const emit = defineEmits(['run', 'setImage', 'reloadSections'])
 
 const { document } = useDocument(props.doctype, props.name)
 
-// the sections to customize need the panel open
+// the sections to customize need the panel open, as a field a finder shows does
 const resizer = useTemplateRef('resizer')
 watch(
   () => props.isCustomizing,
-  (isCustomizing) => {
-    if (isCustomizing && resizer.value?.collapsed) resizer.value.toggle()
-  },
+  (isCustomizing) => isCustomizing && expand(),
 )
+
+async function expand() {
+  if (!resizer.value?.collapsed) return
+  resizer.value.toggle()
+  await nextTick()
+}
+
+defineExpose({ expand })
 
 const menu = useRecordMenu()
 const panelMenu = computed(() =>

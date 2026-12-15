@@ -396,11 +396,11 @@ export function movePinnedToEnd(rows) {
  * The side panel's quick actions in row order. Email (where the doctype takes
  * email) and Comment wear their labels while the panel is wide enough; the
  * rest are icons. Email is `defaultHidden`, as the composer writes one too: it
- * shows once a page script sets `quickActions.email.hidden: false`. Attach
- * only on a record the user may change; Print only with print permission. New
- * task and New note, where the user may add one, stay in the ⋯ menu
- * (`menuOnly`): the Tasks and Notes tabs hold them too. Each names the key
- * that runs it (`shortcut`).
+ * shows once a page script sets `quickActions.email.hidden: false`. Find a
+ * field (⌘J) only on a computer. Attach only on a record the user may change;
+ * Print only with print permission. New task and New note, where the user
+ * may add one, stay in the ⋯ menu (`menuOnly`): the Tasks and Notes tabs hold
+ * them too. Each names the key that runs it (`shortcut`).
  */
 export function getPanelQuickActions({
   canEmail,
@@ -408,6 +408,7 @@ export function getPanelQuickActions({
   canPrint,
   canTask,
   canNote,
+  canFindField,
 }) {
   return [
     canEmail && {
@@ -422,6 +423,13 @@ export function getPanelQuickActions({
       label: 'Comment',
       icon: 'lucide-message-square',
       shortcut: SHORTCUTS.comment,
+    },
+    canFindField && {
+      key: 'findField',
+      label: 'Find a field',
+      icon: 'lucide-search',
+      iconOnly: true,
+      shortcut: SHORTCUTS.findField,
     },
     canAttach && {
       key: 'attach',

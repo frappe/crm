@@ -136,10 +136,11 @@ function getSectionMenu(name) {
 const root = ref(null)
 let unregister = () => {}
 onMounted(() => {
-  unregister = registerLanding(document, (fieldname) =>
+  unregister = registerLanding(document, (fieldname, { cursor } = {}) =>
     landOnField(layout.value, fieldname, {
       root: root.value,
       showTab: (identity) => (tab.value = identity),
+      cursor,
     }),
   )
 })

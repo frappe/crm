@@ -1,6 +1,6 @@
 {
 	"about": "The inputs of checker.mjs. Rebuild with: cd frontend && yarn build:checker",
-	"bundle": "8e1d3d43a9a6568afb492b3b3bad7fdf15db8bd08deded122634d4b33a2709b8",
+	"bundle": "3519d73b6e6e1ba4535c81066da8c158779f521a3006b480e89b3812ffe3cdfb",
 	"sources": {
 		"crm/crm_pages/doctypes/contact/views.json": "ee7283686bb4608ac7d45ca23ae62b82846c2f6c0f146becd6835056bac9cb0e",
 		"crm/crm_pages/doctypes/crm_call_log/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
@@ -21,7 +21,7 @@
 		"frontend/src/pageScripts/core/schema.js": "e8f3031e073e2bd7ccd1eef66fda0e5606f8541c03a48e7a32326a82f4145eef",
 		"frontend/src/pageScripts/core/validate.js": "0e9bccc2d535d98c31e7019684bf4a446a7099229fcfe52fa108c2f74614a6a6",
 		"frontend/src/pageScripts/shortcutRules.js": "0d36335671fe52e152197067b7cbc7d3d945c3c76391205e8ad28f2d42aaa1e8",
-		"frontend/src/utils/shortcuts.js": "c10f2216ef7d125a006ef0ea984c893cf502f2b7404298c053f7855b4f920d2e"
+		"frontend/src/utils/shortcuts.js": "4966f885c0de58d4f5af7c4ca5d745257045d926c0c049d057982f131b619ee7"
 	},
 	"packages": {
 		"acorn": "8.16.0"
