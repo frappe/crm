@@ -1,4 +1,4 @@
-import { COMMON_TYPES, typeName } from './fieldTypes'
+import { typeName } from './fieldTypes'
 
 /**
  * A part's fields to add (useLayoutEditor's `fieldsToAdd`) whose label or
@@ -20,12 +20,4 @@ export function searchFieldsToAdd(fields, query) {
       type: typeName(field),
       is_custom_field: Boolean(field.is_custom_field),
     }))
-}
-
-/** The types a new field can have (`newFieldTypes`) for `query`: the common ones before typing, every match after. */
-export function searchFieldTypes(types, query) {
-  const text = query.trim().toLowerCase()
-  return text
-    ? types.filter((type) => __(type).toLowerCase().includes(text))
-    : COMMON_TYPES.filter((type) => types.includes(type))
 }
