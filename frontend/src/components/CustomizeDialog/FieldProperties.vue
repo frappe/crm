@@ -20,10 +20,15 @@
         :disabled="!canChange"
       />
     </PropertyRow>
-    <!-- what a field made here needs before Save; an existing field's type is the DocType page's -->
+    <!-- the type's own setting (typeSettings.js); a new Select's and Link's are here, an existing Select's options in More -->
     <template v-if="field.is_new && field.fieldtype === 'Select'">
       <PropertyRow :label="__('Options')" top>
-        <OptionRows v-bind="bind('optionRows')" />
+        <div class="flex min-w-0 flex-1 flex-col">
+          <OptionRows v-bind="bind('optionRows')" />
+          <span v-if="error" class="pb-2 pt-0.5 text-p-sm text-ink-red-5">
+            {{ error }}
+          </span>
+        </div>
       </PropertyRow>
       <PropertyRow :label="__('Starts empty')">
         <Switch v-bind="bind('startsEmpty')" />
@@ -32,9 +37,24 @@
     <PropertyRow
       v-if="field.is_new && field.fieldtype === 'Link'"
       :label="__('Links to')"
+      :top="Boolean(error)"
+      required
     >
-      <LinkTargetInput v-bind="bind('linksTo')" />
+      <div class="flex min-w-0 flex-1 flex-col" :class="error && 'pt-1'">
+        <LinkTargetInput v-bind="bind('linksTo')" />
+        <span v-if="error" class="pb-2 pt-0.5 text-p-sm text-ink-red-5">
+          {{ error }}
+        </span>
+      </div>
     </PropertyRow>
+    <TypeSettingRows
+      v-else
+      :field="field"
+      :fields="fields"
+      :canChange="canChange"
+      :error="error"
+      @change="(key, value) => emit('change', key, value, field)"
+    />
     <PropertyRow
       v-for="kind in conditionKinds"
       :key="kind.key"
@@ -79,12 +99,14 @@
 
 <script setup>
 import { Switch, TextInput } from 'frappe-ui'
-import { nextTick, onMounted, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, useTemplateRef } from 'vue'
 import ConditionControl from './ConditionControl.vue'
 import { getConditionKinds, getStatusField } from './conditionPresets'
 import { useStatusValues } from './conditionValues'
 import CustomFieldBadge from './CustomFieldBadge.vue'
 import { typeName } from './fieldTypes'
+import { getMissingError, getMissingSetting } from './typeSettings'
+import TypeSettingRows from './TypeSettingRows.vue'
 import LinkTargetInput from './LinkTargetInput.vue'
 import MoreProperties from './MoreProperties.vue'
 import OptionRows from './OptionRows.vue'
@@ -103,6 +125,8 @@ const props = defineProps({
   part: { type: Object, default: () => ({}) },
   /** A field just made from a type: its Label takes the focus, text selected. */
   focusLabel: { type: Boolean, default: false },
+  /** Save stopped at this field: the setting it misses says why. */
+  isSaveStopped: { type: Boolean, default: false },
 })
 const emit = defineEmits(['back', 'change'])
 /** The More group is open; the dialog keeps it from one field to the next. */
@@ -121,6 +145,12 @@ onMounted(async () => {
   input?.focus()
   input?.select()
 })
+
+const error = computed(() =>
+  props.isSaveStopped && getMissingSetting(props.field)
+    ? getMissingError(props.field)
+    : '',
+)
 
 // Visible, Required and Read-only: Frappe's own condition text and switches
 const conditionKinds = getConditionKinds()

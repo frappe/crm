@@ -23,6 +23,20 @@ def get_link_targets(query: str = "", limit: int = 50) -> dict:
 	return form_fields.get_link_targets(query, min(int(limit), 200))
 
 
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_child_tables(query: str = "", limit: int = 50, has_link_field: bool = False) -> dict:
+	"""Return the child tables a new Table field can hold, CRM's own first.
+
+	Returns targets ([{name, label, is_crm}], label without a "CRM " start) and has_more.
+	query: text the DocType name contains.
+	limit: the most tables to return, 200 at most.
+	has_link_field: only tables with a Link field, as a Table MultiSelect needs.
+	"""
+	form_fields.check_can_change_fields()
+	return form_fields.get_child_tables(query, min(int(limit), 200), has_link_field)
+
+
 @frappe.whitelist(methods=["POST"])
 def reorder_scripts(doctype: str, view: Literal["Form", "List", "Kanban"], names: list[str]) -> list[dict]:
 	"""Set the order a page's scripts win in: the first name wins.

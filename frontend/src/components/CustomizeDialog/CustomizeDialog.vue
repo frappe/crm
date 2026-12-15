@@ -104,6 +104,9 @@
             :canChange="editor.state.canChangeFields"
             :part="editor.fieldPart.value"
             :focusLabel="Boolean(editor.selection.value?.focusLabel)"
+            :isSaveStopped="
+              editor.stoppedAt.value === editor.selectedField.value.fieldname
+            "
             @back="editor.select.none()"
             @change="(key, value, field) => (field[key] = value)"
           />
@@ -427,14 +430,11 @@ function escape() {
 }
 
 async function save() {
+  // Save stops at the first field missing its type's setting; its panel says why
   const unfinished = editor.value.unfinishedField.value
+  editor.value.stoppedAt.value = unfinished?.fieldname ?? null
   if (unfinished) {
     editor.value.select.field(unfinished.fieldname)
-    toast.error(
-      unfinished.fieldtype === 'Link'
-        ? __('Pick what {0} links to', [unfinished.label])
-        : __('Add an option to {0}', [unfinished.label]),
-    )
     return
   }
   saving.value = true

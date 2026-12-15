@@ -1,7 +1,21 @@
-<!-- A Details field as the page draws it, inert: its label and its value for the record behind the dialog; at the end of the label line, "Custom" or "Not saved" for a field that is not the doctype's own (CustomFieldBadge) and a quiet mark when it has a condition. -->
+<!-- A Details field as the page draws it, inert: its label and its value for the record behind the dialog, or in amber what it still needs before Save (typeSettings.js); at the end of the label line, "Custom" or "Not saved" for a field that is not the doctype's own (CustomFieldBadge) and a quiet mark when it has a condition. -->
 <template>
   <div class="relative">
+    <div v-if="missing" class="space-y-1.5">
+      <FormLabel
+        :label="field.label || field.fieldname"
+        :required="Boolean(field.reqd)"
+      />
+      <div class="flex h-7 items-center gap-1.5 text-base text-ink-amber-7">
+        <span
+          class="lucide-triangle-alert size-4 shrink-0"
+          aria-hidden="true"
+        />
+        <span class="truncate">{{ missing }}</span>
+      </div>
+    </div>
     <FormControl
+      v-else
       class="pointer-events-none"
       inert
       size="sm"
@@ -24,12 +38,13 @@
 </template>
 
 <script setup>
-import { FormControl } from 'frappe-ui'
+import { FormControl, FormLabel } from 'frappe-ui'
 import { computed, inject } from 'vue'
 import ConditionMark from './ConditionMark.vue'
 import CustomFieldBadge from './CustomFieldBadge.vue'
 import { getFieldText } from './fieldValue'
 import { CUSTOMIZE_RECORD } from './keys'
+import { getMissingSetting } from './typeSettings'
 
 const props = defineProps({
   field: { type: Object, required: true },
@@ -38,6 +53,7 @@ const props = defineProps({
 })
 
 const record = inject(CUSTOMIZE_RECORD)
+const missing = computed(() => getMissingSetting(props.field))
 const text = computed(() =>
   getFieldText(props.field, record.doc, record.titles?.data),
 )

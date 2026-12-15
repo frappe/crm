@@ -104,6 +104,15 @@ export function getLinkTargets(query) {
   return get('ui.get_link_targets', { query, limit: 200 })
 }
 
+/** Child tables a Table field can hold; `hasLinkField` keeps the ones a Table MultiSelect can. */
+export function getChildTables(query, hasLinkField = false) {
+  return get('ui.get_child_tables', {
+    query,
+    limit: 200,
+    has_link_field: hasLinkField ? 1 : 0,
+  })
+}
+
 function get(method, params) {
   return createResource({ url: `${API}.${method}`, method: 'GET' }).fetch(
     params,

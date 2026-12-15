@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api.customize import get_form_layout, reset_form_layout, save_form_layout
-from crm.api.customize.ui import get_link_targets
+from crm.api.customize.ui import get_child_tables, get_link_targets
 from crm.api.record.fields_layout import get_fields_layout
 from crm.form_layout import fields as form_fields
 from crm.form_layout.store import FormLayoutStore
@@ -404,11 +404,96 @@ class TestFormLayoutApi(IntegrationTestCase):
 			frappe.get_meta("CRM Deal").get_field("custom_form_layout_test_kind").fieldtype, "Code"
 		)
 
-	def test_a_new_field_of_another_type_is_refused(self):
-		with self.assertRaises(frappe.ValidationError):
-			save_form_layout(
-				"CRM Deal", "Details", new_fields=[{"key": "k", "label": "Rows", "fieldtype": "Table"}]
-			)
+	def test_a_new_field_can_be_every_type_with_its_setting(self):
+		self.addCleanup(self.undo_test_fields)
+		new_fields = [
+			{"label": "Form Layout Test Kind", "fieldtype": "Select", "options": "\nCRM Lead\nCRM Deal"},
+			{"label": "Form Layout Test Rows", "fieldtype": "Table", "options": "CRM Products"},
+			{"label": "Form Layout Test Tags", "fieldtype": "Table MultiSelect", "options": "CRM Contacts"},
+			{
+				"label": "Form Layout Test Record",
+				"fieldtype": "Dynamic Link",
+				"options": "custom_form_layout_test_kind",
+			},
+			{"label": "Form Layout Test File", "fieldtype": "Attach Image"},
+			{
+				"label": "Form Layout Test Image",
+				"fieldtype": "Image",
+				"options": "custom_form_layout_test_file",
+			},
+			{"label": "Form Layout Test Note", "fieldtype": "HTML", "options": "<p>Ask first</p>"},
+			{
+				"label": "Form Layout Test Fetched",
+				"fieldtype": "Read Only",
+				"fetch_from": "organization.website",
+			},
+			{"label": "Form Layout Test Heading", "fieldtype": "Heading"},
+			{"label": "Form Layout Test Button", "fieldtype": "Button", "button_color": "Primary"},
+			{"label": "Form Layout Test Gallery", "fieldtype": "Attachment Gallery"},
+			{"label": "Form Layout Test Signature", "fieldtype": "Signature"},
+			{"label": "Form Layout Test Barcode", "fieldtype": "Barcode", "options": '{"format": "EAN13"}'},
+		]
+
+		save_form_layout(
+			"CRM Deal", "Details", new_fields=[{"key": f"new:{n}", **f} for n, f in enumerate(new_fields)]
+		)
+
+		meta = frappe.get_meta("CRM Deal")
+		for new_field in new_fields:
+			with self.subTest(fieldtype=new_field["fieldtype"]):
+				field = meta.get_field(frappe.scrub("custom_" + new_field["label"]))
+				self.assertEqual(field.fieldtype, new_field["fieldtype"])
+				self.assertEqual(field.options or "", new_field.get("options", ""))
+		self.assertEqual(meta.get_field("custom_form_layout_test_fetched").fetch_from, "organization.website")
+		self.assertEqual(meta.get_field("custom_form_layout_test_button").button_color, "Primary")
+
+	def test_a_new_field_frappe_would_refuse_is_refused_by_name(self):
+		refused = [
+			("Details", {"fieldtype": "Vue Component"}, "cannot be of type"),
+			("Details", {"fieldtype": "Section Break"}, "cannot be of type"),
+			("Details", {"fieldtype": "Table"}, "Choose the table"),
+			("Details", {"fieldtype": "Table MultiSelect"}, "Choose the table"),
+			("Details", {"fieldtype": "Dynamic Link"}, "Choose the field"),
+			("Details", {"fieldtype": "Link"}, "Choose what"),
+			("Quick Entry", {"fieldtype": "Attachment Gallery"}, "Quick entry"),
+			("Details", {"fieldtype": "Text", "unique": 1}, "cannot be unique"),
+			("Details", {"fieldtype": "Float", "precision": "9"}, "between 1 and 6"),
+		]
+		for part, new_field, message in refused:
+			with (
+				self.subTest(part=part, **new_field),
+				self.assertRaisesRegex(frappe.ValidationError, message),
+			):
+				save_form_layout(
+					"CRM Deal", part, new_fields=[{"key": "k", "label": "Test Refused", **new_field}]
+				)
+
+	def test_a_tables_row_cannot_get_a_table(self):
+		for fieldtype in ("Table", "Table MultiSelect"):
+			with self.subTest(fieldtype=fieldtype), self.assertRaisesRegex(frappe.ValidationError, "row"):
+				save_form_layout(
+					"CRM Products",
+					"Grid Row",
+					parent_doctype="CRM Deal",
+					new_fields=[
+						{"key": "k", "label": "Rows", "fieldtype": fieldtype, "options": "CRM Contacts"}
+					],
+				)
+
+	def test_unique_and_precision_changes_are_checked(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "cannot be unique"):
+			save_form_layout("CRM Deal", "Details", fields={"probability": {"unique": 1}})
+		with self.assertRaisesRegex(frappe.ValidationError, "between 1 and 6"):
+			save_form_layout("CRM Deal", "Details", fields={"probability": {"precision": "0"}})
+
+	def undo_test_fields(self):
+		for name in frappe.get_all(
+			"Custom Field",
+			{"dt": "CRM Deal", "fieldname": ["like", "custom_form_layout_test%"]},
+			pluck="name",
+		):
+			frappe.delete_doc("Custom Field", name)
+		self.undo_committed_changes()
 
 	def test_properties_outside_the_dialog_are_refused(self):
 		with self.assertRaises(frappe.ValidationError):
@@ -483,6 +568,18 @@ class TestFormLayoutApi(IntegrationTestCase):
 		self.assertIn({"name": "CRM Organization", "label": "Organization", "is_crm": True}, targets)
 		self.assertFalse(any(t["name"] == "CRM Products" for t in targets), "child tables are not targets")
 		self.assertTrue(get_link_targets("", limit=1)["has_more"])
+
+	def test_child_tables_list_tables_only_and_link_ones_for_multiselect(self):
+		tables = [t["name"] for t in get_child_tables("", limit=200)["targets"]]
+		self.assertIn("CRM Products", tables)
+		self.assertIn("CRM Holiday", tables)
+		self.assertNotIn("CRM Deal", tables)
+
+		with_link = get_child_tables("CRM", limit=200, has_link_field=True)["targets"]
+		self.assertIn({"name": "CRM Products", "label": "Products", "is_crm": True}, with_link)
+		self.assertNotIn("CRM Holiday", [t["name"] for t in with_link], "it has no Link field")
+		self.assertEqual(len({t["name"] for t in with_link}), len(with_link), "one row per table")
+		self.assertTrue(get_child_tables("", limit=1)["has_more"])
 
 
 def make_user(email, role):

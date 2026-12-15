@@ -69,15 +69,21 @@ const labels = (one) =>
   allLabels(one).filter((label) => !PLACES.includes(label))
 const places = (one, part) =>
   allLabels(one, part).filter((label) => PLACES.includes(label))
+// Unique only where Frappe takes it: Data, Link, Read Only and Int
 const COMMON = [
   'Placeholder',
   'Fetch from',
-  'Unique',
   'Set only once',
   'Copy value',
   'Track changes',
   'Import template',
   'Permission level',
+]
+const UNIQUE_COMMON = [
+  'Placeholder',
+  'Fetch from',
+  'Unique',
+  ...COMMON.slice(2),
 ]
 const MASK = 'Mask value'
 
@@ -130,7 +136,7 @@ describe('Customize dialog: More properties', () => {
     expect(labels(field('Data'))).toEqual([
       'Length',
       'Translatable',
-      ...COMMON,
+      ...UNIQUE_COMMON,
       MASK,
     ])
     expect(labels(field('Duration'))).toEqual([
@@ -156,7 +162,7 @@ describe('Customize dialog: More properties', () => {
     expect(labels(link)).toEqual([
       'Link filters',
       'Restrict by user',
-      ...COMMON,
+      ...UNIQUE_COMMON,
       MASK,
     ])
     // a Link made here has no record type to filter until Save
@@ -400,20 +406,32 @@ describe('Customize dialog: where a field shows', () => {
     ).toContain('Edit after submit')
   })
 
-  it('a Button picks the colors the record page draws', () => {
-    const color = getMoreRows(field('Button'), FORM).find(
-      (row) => row.key === 'button_color',
+  it('a Button’s color and a Read Only’s Fetch from are their type settings, not More rows', () => {
+    expect(allLabels(field('Button'), FORM)).not.toContain('Color')
+    expect(labels(field('Read Only'))).not.toContain('Fetch from')
+    expect(labels(field('Data'))).toContain('Fetch from')
+  })
+
+  it('offers Unique only on the types Frappe takes it for', () => {
+    for (const fieldtype of ['Data', 'Link', 'Read Only', 'Int'])
+      expect(labels(field(fieldtype))).toContain('Unique')
+    for (const fieldtype of ['Float', 'Currency', 'Select', 'Date', 'Text'])
+      expect(labels(field(fieldtype))).not.toContain('Unique')
+  })
+
+  it('Precision offers Site default and 1 to 6, as Frappe checks it', () => {
+    const row = getMoreRows(field('Float')).find(
+      (one) => one.key === 'precision',
     )
-    expect(color).toMatchObject({ label: 'Color', kind: 'select' })
-    expect(color.options.map((option) => option.value)).toEqual([
+    expect(row.options.map((option) => option.value)).toEqual([
       '',
-      'Primary',
-      'Info',
-      'Success',
-      'Warning',
-      'Danger',
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
     ])
-    expect(allLabels(field('Data'), FORM)).not.toContain('Color')
   })
 
   it('every place row says where it acts', () => {

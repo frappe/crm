@@ -2,7 +2,7 @@
 <template>
   <div ref="list" class="flex min-w-0 flex-1 flex-col">
     <div
-      v-for="(option, index) in rows"
+      v-for="(option, index) in shownRows"
       :key="index"
       class="group/option flex h-10 items-center"
       @keydown.enter.prevent="next(index)"
@@ -13,6 +13,7 @@
         :modelValue="option"
         size="md"
         class="w-full"
+        :disabled="disabled"
         :placeholder="index === options.length ? __('Add option') : ''"
         @update:modelValue="(text) => set(index, text)"
       >
@@ -25,7 +26,7 @@
             aria-hidden="true"
           />
         </template>
-        <template v-if="index < options.length" #suffix>
+        <template v-if="index < options.length && !disabled" #suffix>
           <Button
             variant="ghost"
             size="sm"
@@ -44,9 +45,14 @@
 import { Button, TextInput } from 'frappe-ui'
 import { computed, nextTick, ref } from 'vue'
 
+const props = defineProps({
+  /** Shown, not changed: no row to add with. */
+  disabled: { type: Boolean, default: false },
+})
 const options = defineModel({ type: Array, default: () => [] })
 const list = ref(null)
 const rows = computed(() => [...options.value, ''])
+const shownRows = computed(() => (props.disabled ? options.value : rows.value))
 
 function focus(index) {
   nextTick(() => list.value?.querySelectorAll('input')[index]?.focus())

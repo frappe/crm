@@ -29,12 +29,16 @@ const ICONS = {
   Table: 'lucide-table',
   'Table MultiSelect': 'lucide-tags',
   Attach: 'lucide-paperclip',
-  'Attach Image': 'lucide-image',
+  'Attach Image': 'lucide-image-up',
+  Image: 'lucide-image',
+  'Attachment Gallery': 'lucide-images',
   Signature: 'lucide-pen-line',
   Geolocation: 'lucide-map-pin',
   JSON: 'lucide-braces',
   'Read Only': 'lucide-lock',
   HTML: 'lucide-code-xml',
+  Heading: 'lucide-heading',
+  Button: 'lucide-square-mouse-pointer',
   Barcode: 'lucide-barcode',
   Icon: 'lucide-smile',
 }
@@ -55,7 +59,12 @@ export const COMMON_TYPES = [
   'Email',
 ]
 
-/** Every type a new field can have, as the API takes them (crm/form_layout/fields.py), plus Email. */
+/**
+ * Every type a new field can have, as the API takes them
+ * (crm/form_layout/fields.py), plus Email. A part offers the ones the kit
+ * draws (editorFieldTypes), so Signature, Barcode and Attachment Gallery show
+ * once the kit has their controls.
+ */
 export const NEW_FIELD_TYPES = [
   ...COMMON_TYPES,
   'Small Text',
@@ -76,6 +85,17 @@ export const NEW_FIELD_TYPES = [
   'Password',
   'Geolocation',
   'Icon',
+  'Table',
+  'Table MultiSelect',
+  'Dynamic Link',
+  'Image',
+  'HTML',
+  'Read Only',
+  'Heading',
+  'Button',
+  'Attachment Gallery',
+  'Signature',
+  'Barcode',
 ]
 
 export const typeIcon = (name) => ICONS[name] ?? 'lucide-type'

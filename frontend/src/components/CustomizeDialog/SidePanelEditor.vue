@@ -107,6 +107,19 @@
                     >
                   </span>
                   <span
+                    v-if="getMissingSetting(fieldOf(element))"
+                    class="flex min-w-0 flex-1 items-center gap-1.5 text-base text-ink-amber-7"
+                  >
+                    <span
+                      class="lucide-triangle-alert size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span class="truncate">
+                      {{ getMissingSetting(fieldOf(element)) }}
+                    </span>
+                  </span>
+                  <span
+                    v-else
                     class="min-w-0 flex-1 truncate text-base text-ink-gray-9"
                   >
                     {{
@@ -184,6 +197,7 @@ import { fieldChip, sectionChip } from './dragChip'
 import { getFieldText } from './fieldValue'
 import { CUSTOMIZE_RECORD } from './keys'
 import SectionHead from './SectionHead.vue'
+import { getMissingSetting } from './typeSettings'
 import { useJustAddedInView } from './useJustAddedInView'
 import './customizeDrag.css'
 

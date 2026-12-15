@@ -95,7 +95,24 @@ NEW_FIELD_TYPES = (
 	"Password",
 	"Geolocation",
 	"Icon",
+	"Table",
+	"Table MultiSelect",
+	"Dynamic Link",
+	"Image",
+	"HTML",
+	"Read Only",
+	"Heading",
+	"Button",
+	"Attachment Gallery",
+	"Signature",
+	"Barcode",
 )
+TABLE_TYPES = ("Table", "Table MultiSelect")
+# the types Frappe refuses with no options
+NEEDS_OPTIONS = ("Link", *TABLE_TYPES, "Dynamic Link")
+# Frappe's check_unique_and_text and check_precision
+UNIQUE_TYPES = ("Data", "Link", "Read Only", "Int")
+PRECISIONS = ("", "1", "2", "3", "4", "5", "6")
 LAYOUT_BREAKS = ("Section Break", "Column Break", "Tab Break")
 # types whose empty value is 0, not null
 NUMBER_TYPES = ("Check", "Int", "Float", "Currency", "Percent", "Rating", "Duration")
@@ -194,10 +211,9 @@ def get_layout_field(doctype: str, fieldname: str):
 	return field
 
 
-def create_field(doctype: str, field: dict) -> str:
+def create_field(doctype: str, field: dict, part: str = "Details") -> str:
 	"""Make a Custom Field from a new field's `label`, `fieldtype`, `options` and properties; return its fieldname."""
-	if field.get("fieldtype") not in NEW_FIELD_TYPES:
-		frappe.throw(_("A new field cannot be of type {0}").format(field.get("fieldtype")))
+	check_new_field(doctype, field, part)
 	doc = frappe.get_doc(
 		{
 			"doctype": "Custom Field",
@@ -214,6 +230,37 @@ def create_field(doctype: str, field: dict) -> str:
 	return doc.fieldname
 
 
+def check_new_field(doctype: str, field: dict, part: str):
+	"""Refuse a new field Frappe would refuse, or would quietly change, with a message that names it."""
+	fieldtype = field.get("fieldtype")
+	label = field.get("label") or fieldtype
+	if fieldtype not in NEW_FIELD_TYPES:
+		frappe.throw(_("A new field cannot be of type {0}").format(fieldtype))
+	if fieldtype in TABLE_TYPES and frappe.get_meta(doctype).istable:
+		frappe.throw(_("A table's row cannot hold a table: {0}").format(label))
+	if fieldtype == "Attachment Gallery" and part == "Quick Entry":
+		frappe.throw(_("Quick entry cannot hold an attachment gallery: {0}").format(label))
+	if fieldtype in NEEDS_OPTIONS and not field.get("options"):
+		frappe.throw(get_missing_options_message(fieldtype, label))
+	check_column_values(fieldtype, field, label)
+
+
+def get_missing_options_message(fieldtype: str, label: str) -> str:
+	if fieldtype == "Link":
+		return _("Choose what {0} links to").format(label)
+	if fieldtype == "Dynamic Link":
+		return _("Choose the field {0} takes its record type from").format(label)
+	return _("Choose the table whose rows {0} holds").format(label)
+
+
+def check_column_values(fieldtype: str, properties: dict, label: str):
+	"""Unique and precision only as Frappe takes them: its own message would not name the field."""
+	if properties.get("unique") and fieldtype not in UNIQUE_TYPES:
+		frappe.throw(_("{0} cannot be unique: only Data, Link, Read Only and Int fields can").format(label))
+	if str(properties.get("precision") or "") not in PRECISIONS:
+		frappe.throw(_("Precision of {0} must be between 1 and 6").format(label))
+
+
 def set_properties(doctype: str, fieldname: str, properties: dict):
 	"""Set field-wide properties: on the Custom Field itself, else through Property Setters.
 
@@ -226,6 +273,9 @@ def set_properties(doctype: str, fieldname: str, properties: dict):
 	field = get_layout_field(doctype, fieldname)
 	if properties.get("fieldtype") not in (None, *get_allowed_fieldtypes(field, NEW_FIELD_TYPES)):
 		frappe.throw(_("{0} cannot become a {1} field").format(field.label, properties["fieldtype"]))
+	check_column_values(
+		properties.get("fieldtype") or field.fieldtype, get_changed(field, properties), field.label
+	)
 	if field.get("is_custom_field"):
 		# a custom field's options are its own; Custom Field's save updates the table
 		check_column_changes(doctype, field, properties, [k for k in COLUMN_PROPERTIES if k != "options"])
@@ -240,6 +290,15 @@ def set_properties(doctype: str, fieldname: str, properties: dict):
 	if alters_column:
 		apply_column_changes(doctype)
 	rebuild_search_if_changed(doctype, field, properties)
+
+
+def get_changed(field, properties: dict) -> dict:
+	"""Unique and precision as set, so a change that keeps an old value Frappe took is not refused."""
+	return {
+		key: properties[key]
+		for key in ("unique", "precision")
+		if key in properties and str(properties[key] or "") != str(field.get(key) or "")
+	}
 
 
 def rebuild_search_if_changed(doctype: str, field, properties: dict):
@@ -271,11 +330,23 @@ def set_property(doctype: str, fieldname: str, key: str, value):
 
 def get_link_targets(query: str, limit: int) -> dict:
 	"""Record types a Link field can point to, CRM's own first; `label` drops a "CRM " start."""
+	return get_targets({"istable": 0, "issingle": 0, "name": ["like", f"%{query}%"]}, limit)
+
+
+def get_child_tables(query: str, limit: int, has_link_field: bool = False) -> dict:
+	"""Child tables a Table field can hold, as get_link_targets lists them; `has_link_field` keeps
+	the ones a Table MultiSelect can hold."""
+	filters = [["DocType", "istable", "=", 1], ["DocType", "name", "like", f"%{query}%"]]
+	if has_link_field:
+		filters.append(["DocField", "fieldtype", "=", "Link"])
+	return get_targets(filters, limit)
+
+
+def get_targets(filters: dict | list, limit: int) -> dict:
 	crm_modules = frappe.get_module_list("crm")
-	filters = {"istable": 0, "issingle": 0, "name": ["like", f"%{query}%"]}
-	crm = get_doctypes({**filters, "module": ["in", crm_modules]}, limit)
+	crm = get_doctypes(with_filter(filters, "module", ["in", crm_modules]), limit)
 	others = (
-		get_doctypes({**filters, "module": ["not in", crm_modules]}, limit - len(crm))
+		get_doctypes(with_filter(filters, "module", ["not in", crm_modules]), limit - len(crm))
 		if len(crm) <= limit
 		else []
 	)
@@ -284,11 +355,19 @@ def get_link_targets(query: str, limit: int) -> dict:
 	return {"targets": targets[:limit], "has_more": len(targets) > limit}
 
 
-def get_doctypes(filters: dict, limit: int) -> list[str]:
+def with_filter(filters: dict | list, key: str, condition: list) -> dict | list:
+	if isinstance(filters, dict):
+		return {**filters, key: condition}
+	return [*filters, ["DocType", key, *condition]]
+
+
+def get_doctypes(filters: dict | list, limit: int) -> list[str]:
 	"""Up to `limit` + 1 DocType names, so the caller knows when there are more."""
 	if limit < 0:
 		return []
-	return frappe.get_list("DocType", filters=filters, pluck="name", order_by="name asc", limit=limit + 1)
+	return frappe.get_list(
+		"DocType", filters=filters, pluck="name", order_by="name asc", limit=limit + 1, distinct=True
+	)
 
 
 def crm_label(name: str) -> str:
