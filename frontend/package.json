@@ -34,6 +34,11 @@
     "frappe-ui": "1.0.0-rc.2",
     "gemoji": "^8.1.0",
     "grid-layout-plus": "^1.1.0",
+<<<<<<< HEAD
+=======
+    "highlight.js": "^11.11.1",
+    "jsbarcode": "^3.11.0",
+>>>>>>> bfd589f (fix(deps): add jsbarcode for the field kit's Barcode field (#4191))
     "leaflet": "^1.9.4",
     "leaflet-draw": "^1.0.4",
     "leaflet.locatecontrol": "^0.89.0",

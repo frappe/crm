@@ -28,6 +28,50 @@ export default defineConfig({
     },
   },
   resolve: {
+<<<<<<< HEAD
+=======
+    // the field kit's source sits in frappe's ui folder, which has no node_modules in CI:
+    // its imports come from here, as vite.config.js's dedupe does for the build
+    dedupe: [
+      'vue',
+      'vue-router',
+      'frappe-ui',
+      'reka-ui',
+      '@vueuse/core',
+      'dompurify',
+      'cropperjs',
+      'leaflet',
+      'leaflet-draw',
+      'leaflet.locatecontrol',
+      'jsbarcode',
+      'vuedraggable',
+      '@vue-flow/core',
+      '@vue-flow/background',
+      '@tiptap/core',
+      '@tiptap/pm',
+      '@tiptap/vue-3',
+      'prosemirror-model',
+      'prosemirror-state',
+      'prosemirror-view',
+      'prosemirror-transform',
+      '@codemirror/state',
+      '@codemirror/view',
+      '@codemirror/autocomplete',
+      '@codemirror/commands',
+      '@codemirror/language',
+      '@codemirror/search',
+      // the kit's Code field: JSON lint and the JSON and Markdown grammars
+      '@codemirror/lang-json',
+      '@codemirror/lang-markdown',
+      '@codemirror/lint',
+      // the grammars' parser and tags: a nested copy breaks highlighting ("tags is not iterable")
+      '@lezer/common',
+      '@lezer/highlight',
+      '@lezer/lr',
+      'marked',
+      'lowlight',
+    ],
+>>>>>>> bfd589f (fix(deps): add jsbarcode for the field kit's Barcode field (#4191))
     alias: [
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
       {
