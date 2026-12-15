@@ -53,7 +53,7 @@
           <Draggable
             :modelValue="section.columns"
             itemKey="name"
-            class="flex gap-6"
+            class="customize-drop-columns flex gap-6"
             :class="section.hidden && 'opacity-60'"
             v-bind="{ ...drag.options, handle: '[data-column-handle]' }"
             @start="drag.onStart"

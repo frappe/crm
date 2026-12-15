@@ -51,3 +51,18 @@
 .customize-drop-row[role='tablist'] > .customize-drag-slot {
   align-self: center;
 }
+
+/* a column lands between columns: an upright line the columns' height, in
+   the middle of the gap, taking no room of its own */
+.customize-drop-columns > .customize-drag-slot {
+  flex: none !important;
+  width: 2px !important;
+  min-width: 0 !important;
+  height: auto !important;
+  align-self: stretch;
+  margin-block: 0;
+  margin-inline: -13px;
+}
+.customize-drop-columns > .customize-drag-slot > * {
+  display: none;
+}
