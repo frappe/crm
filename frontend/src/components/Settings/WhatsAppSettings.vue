@@ -60,6 +60,7 @@
           <WhatsAppTemplateList
             v-if="tab.name === 'templates'"
             @edit="editTemplate"
+            @create="newTemplate()"
           />
           <WhatsAppAccountList
             v-else-if="tab.name === 'accounts'"
