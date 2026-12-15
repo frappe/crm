@@ -37,6 +37,15 @@ export const MORE_PROPERTIES = [
   'translatable',
   'ignore_xss_filter',
   'mask',
+  'button_color',
+  'in_list_view',
+  'in_standard_filter',
+  'in_global_search',
+  'allow_in_quick_entry',
+  'allow_on_submit',
+  'print_hide',
+  'print_hide_if_no_value',
+  'print_width',
   'unique',
   'set_only_once',
   'no_copy',
@@ -110,6 +119,11 @@ export function useLayoutEditor(part) {
     }
     return changes
   })
+  /** What the More group offers for this part's fields: a table row's, or a submittable record's. */
+  const fieldPart = computed(() => ({
+    isRow: part.type === 'Grid Row',
+    isSubmittable: Boolean(loaded.value?.is_submittable),
+  }))
   const isLayoutChanged = computed(
     () =>
       state.isReset ||
@@ -455,6 +469,7 @@ export function useLayoutEditor(part) {
 
   return {
     part,
+    fieldPart,
     isForm,
     resource,
     state,

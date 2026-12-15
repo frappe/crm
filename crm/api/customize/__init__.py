@@ -22,7 +22,8 @@ def get_form_layout(
 ) -> dict:
 	"""Return a doctype's layout of one part and the fields it can place.
 
-	Returns doctype, part, is_default, can_change_fields, tabs ([{name, label}], none for Side Panel),
+	Returns doctype, part, is_submittable (the record, a row's parent record, can be submitted),
+	is_default, can_change_fields, tabs ([{name, label}], none for Side Panel),
 	sections ([{name, label, tab, collapsed, hidden, depends_on, columns: [{name, label, fields: [fieldname]}]}];
 	hidden: never shown, depends_on: shown only while its condition holds, such as eval:doc.status == "Won")
 	and fields: every field but layout breaks, with fieldname, fieldtype, options, hidden,
@@ -30,9 +31,11 @@ def get_form_layout(
 	(the types it can change to, its own first), label, reqd, read_only, default, description,
 	depends_on, mandatory_depends_on, read_only_depends_on, and placeholder, fetch_from, fetch_if_empty,
 	link_filters (JSON text, [[doctype, fieldname, operator, value]]), permlevel, ignore_user_permissions,
-	ignore_versioning, in_import_template, translatable, ignore_xss_filter, unique, set_only_once,
-	no_copy, sort_options, precision, non_negative, length, hide_days, hide_seconds (min_value,
-	max_value, make_attachment_public and mask too where Frappe has them).
+	ignore_versioning, in_import_template, translatable, ignore_xss_filter, button_color, in_list_view,
+	in_standard_filter, in_global_search, allow_in_quick_entry, allow_on_submit, print_hide,
+	print_hide_if_no_value, print_width, unique, set_only_once, no_copy, sort_options, precision,
+	non_negative, length, hide_days, hide_seconds (min_value, max_value, make_attachment_public and
+	mask too where Frappe has them).
 	doctype: the DocType whose layout to return; for "Grid Row", the table's child DocType.
 	part: "Details" (the record page's Details tab), "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
 	default: whether to return the layout Reset puts back (the one CRM ships, else the page's fallback) instead of the saved one.
@@ -40,7 +43,7 @@ def get_form_layout(
 	"""
 	frappe.has_permission(doctype, "read", parent_doctype=parent_doctype, throw=True)
 	check_layout_doctype(doctype, part, parent_doctype)
-	return get_layout_response(doctype, part, bool(default))
+	return get_layout_response(doctype, part, bool(default), parent_doctype)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -97,7 +100,7 @@ def save_form_layout(
 		for column in (column for section in sections for column in section["columns"]):
 			column["fields"] = [fieldnames.get(fieldname, fieldname) for fieldname in column["fields"]]
 		FormLayoutStore(doctype, part).save(sections, tabs)
-	return get_layout_response(doctype, part)
+	return get_layout_response(doctype, part, parent_doctype=parent_doctype)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -112,7 +115,7 @@ def reset_form_layout(doctype: str, part: Part, parent_doctype: str | None = Non
 	check_can_save_layout()
 	check_layout_doctype(doctype, part, parent_doctype)
 	FormLayoutStore(doctype, part).reset()
-	return get_layout_response(doctype, part)
+	return get_layout_response(doctype, part, parent_doctype=parent_doctype)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -277,10 +280,14 @@ def check_can_save_layout():
 		frappe.throw(_("Not permitted to modify fields layout"), frappe.PermissionError)
 
 
-def get_layout_response(doctype: str, part: str, default: bool = False) -> dict:
+def get_layout_response(
+	doctype: str, part: str, default: bool = False, parent_doctype: str | None = None
+) -> dict:
 	return {
 		"doctype": doctype,
 		"part": part,
+		# a table's row is submitted with its record
+		"is_submittable": bool(frappe.get_meta(parent_doctype or doctype).is_submittable),
 		**FormLayoutStore(doctype, part).get_layout(default=default),
 		"can_change_fields": form_fields.can_change_fields(),
 		"fields": form_fields.get_fields(doctype),

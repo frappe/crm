@@ -39,6 +39,15 @@ MORE_PROPERTIES = tuple(
 		"translatable",
 		"ignore_xss_filter",
 		"mask",
+		"button_color",
+		"in_list_view",
+		"in_standard_filter",
+		"in_global_search",
+		"allow_in_quick_entry",
+		"allow_on_submit",
+		"print_hide",
+		"print_hide_if_no_value",
+		"print_width",
 		"unique",
 		"set_only_once",
 		"no_copy",
@@ -216,12 +225,25 @@ def set_properties(doctype: str, fieldname: str, properties: dict):
 		custom_field = frappe.get_doc("Custom Field", {"dt": doctype, "fieldname": fieldname})
 		custom_field.update(get_custom_field_values(properties))
 		custom_field.save()
+		rebuild_search_if_changed(doctype, field, properties)
 		return
 	alters_column = check_column_changes(doctype, field, properties)
 	for key, value in properties.items():
 		set_property(doctype, fieldname, key, value)
 	if alters_column:
 		apply_column_changes(doctype)
+	rebuild_search_if_changed(doctype, field, properties)
+
+
+def rebuild_search_if_changed(doctype: str, field, properties: dict):
+	"""As Customize Form does: a field in or out of global search re-indexes the doctype's records."""
+	if "in_global_search" not in properties:
+		return
+	if bool(int(properties["in_global_search"] or 0)) == bool(field.in_global_search):
+		return
+	frappe.enqueue(
+		"frappe.utils.global_search.rebuild_for_doctype", doctype=doctype, enqueue_after_commit=True
+	)
 
 
 def get_custom_field_values(properties: dict) -> dict:

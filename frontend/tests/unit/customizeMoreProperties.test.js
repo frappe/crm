@@ -22,6 +22,15 @@ const MORE = [
   'translatable',
   'ignore_xss_filter',
   'mask',
+  'button_color',
+  'in_list_view',
+  'in_standard_filter',
+  'in_global_search',
+  'allow_in_quick_entry',
+  'allow_on_submit',
+  'print_hide',
+  'print_hide_if_no_value',
+  'print_width',
   'unique',
   'set_only_once',
   'no_copy',
@@ -43,7 +52,23 @@ const field = (fieldtype, extra = {}) => ({
   ...Object.fromEntries(MORE.map((key) => [key, ''])),
   ...extra,
 })
-const labels = (one) => getMoreRows(one).map((row) => row.label)
+// where the field shows in CRM: these rows have tests of their own below
+const PLACES = [
+  'List column',
+  'Table column',
+  'Quick filter',
+  'In search',
+  'In quick entry',
+  'Edit after submit',
+  'Hide in print',
+  'Hide if empty',
+  'Print width',
+]
+const allLabels = (one, part) => getMoreRows(one, part).map((row) => row.label)
+const labels = (one) =>
+  allLabels(one).filter((label) => !PLACES.includes(label))
+const places = (one, part) =>
+  allLabels(one, part).filter((label) => PLACES.includes(label))
 const COMMON = [
   'Placeholder',
   'Fetch from',
@@ -320,5 +345,80 @@ describe('Customize dialog: Link filters', () => {
     ])
       expect(readLinkFilters(stored, ORG_FIELDS)).toBeNull()
     expect(sayLinkFilters('not json', ORG_FIELDS).kind).toBe('code')
+  })
+})
+
+describe('Customize dialog: where a field shows', () => {
+  const FORM = { isRow: false, isSubmittable: false }
+  const ROW = { isRow: true, isSubmittable: false }
+
+  it('a form part offers list, search, quick entry and print', () => {
+    expect(places(field('Data'), FORM)).toEqual([
+      'List column',
+      'Quick filter',
+      'In search',
+      'In quick entry',
+      'Hide in print',
+    ])
+    // only the types Frappe searches; empty numbers can be left out of print
+    expect(places(field('Int'), FORM)).toEqual([
+      'List column',
+      'Quick filter',
+      'In quick entry',
+      'Hide in print',
+      'Hide if empty',
+    ])
+    expect(places(field('Int', { print_hide: 1 }), FORM)).not.toContain(
+      'Hide if empty',
+    )
+    // a button shows no value: no list column or quick filter
+    expect(places(field('Button'), FORM)).toEqual([
+      'In quick entry',
+      'Hide in print',
+    ])
+  })
+
+  it('a row part offers its table column and print width', () => {
+    expect(places(field('Data'), ROW)).toEqual([
+      'Table column',
+      'Hide in print',
+      'Print width',
+    ])
+    const column = getMoreRows(field('Data'), ROW).find(
+      (row) => row.key === 'in_list_view',
+    )
+    expect(column.tooltip).toBe('A default column of this table')
+  })
+
+  it('Edit after submit only on a submittable record', () => {
+    expect(places(field('Data'), FORM)).not.toContain('Edit after submit')
+    expect(
+      places(field('Data'), { isRow: false, isSubmittable: true }),
+    ).toContain('Edit after submit')
+    expect(
+      places(field('Data'), { isRow: true, isSubmittable: true }),
+    ).toContain('Edit after submit')
+  })
+
+  it('a Button picks the colors the record page draws', () => {
+    const color = getMoreRows(field('Button'), FORM).find(
+      (row) => row.key === 'button_color',
+    )
+    expect(color).toMatchObject({ label: 'Color', kind: 'select' })
+    expect(color.options.map((option) => option.value)).toEqual([
+      '',
+      'Primary',
+      'Info',
+      'Success',
+      'Warning',
+      'Danger',
+    ])
+    expect(allLabels(field('Data'), FORM)).not.toContain('Color')
+  })
+
+  it('every place row says where it acts', () => {
+    for (const part of [FORM, ROW])
+      for (const row of getMoreRows(field('Int'), part))
+        if (PLACES.includes(row.label)) expect(row.tooltip).toBeTruthy()
   })
 })

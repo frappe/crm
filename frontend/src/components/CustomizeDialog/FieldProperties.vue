@@ -71,6 +71,7 @@
       v-model:open="isMoreOpen"
       :field="field"
       :canChange="canChange"
+      :part="part"
       @change="(key, value) => emit('change', key, value, field)"
     />
   </div>
@@ -98,6 +99,8 @@ const props = defineProps({
   /** The doctype's fields by fieldname: what a condition can name. */
   fields: { type: Object, required: true },
   canChange: { type: Boolean, default: false },
+  /** `{ isRow, isSubmittable }`: what the More group offers for this part. */
+  part: { type: Object, default: () => ({}) },
   /** A field just made from a type: its Label takes the focus, text selected. */
   focusLabel: { type: Boolean, default: false },
 })

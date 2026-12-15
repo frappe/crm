@@ -22,24 +22,54 @@ const MASKABLE = [
   'Date',
   'Datetime',
 ]
+// Frappe's in_global_search types
+const SEARCHABLE = [
+  'Data',
+  'Select',
+  'Table',
+  'Text',
+  'Text Editor',
+  'Link',
+  'Small Text',
+  'Long Text',
+  'Read Only',
+  'Heading',
+  'Dynamic Link',
+]
+// fields that show no value of their own: no list column or quick filter
+const DISPLAY_ONLY = [
+  'Button',
+  'HTML',
+  'Heading',
+  'Image',
+  'Fold',
+  'Table',
+  'Table MultiSelect',
+]
+// the values ButtonControl's getButtonTheme reads; blank is Default
+const BUTTON_COLORS = ['', 'Primary', 'Info', 'Success', 'Warning', 'Danger']
 // "Site default" is no precision of the field's own
 const PRECISIONS = ['', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 const PERMISSION_LEVELS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 
 /**
  * The rows of a field panel's "More" group, chosen by the field's type as
- * edited: `{ key, label, kind, ... }`, where kind is text, number, switch,
- * select (with `options`, and `emptyValue` for the option a blank shows as),
- * options (a Select's choices as rows) or linkFilters. `inverted` shows a
- * Check property the other way round (Copy value is `no_copy` off), so a
- * label fits one line. A row whose property the site's Frappe does not have
- * is left out, as is a row whose `fits(field)` is false, such as Type for a
- * field that can be no other type and for a field made here.
+ * edited and by the part: `{ key, label, kind, tooltip, ... }`, where kind is
+ * text, number, switch, select (with `options`, and `emptyValue` for the
+ * option a blank shows as), options (a Select's choices as rows) or
+ * linkFilters. `inverted` shows a Check property the other way round (Copy
+ * value is `no_copy` off), so a label fits one line; `tooltip` says where in
+ * CRM the property acts. A row whose property the site's Frappe does not have
+ * is left out, as is a row whose `fits(field, part)` is false, such as Type
+ * for a field made here. `part` is `{ isRow, isSubmittable }`: the fields are
+ * a table's row, and the record can be submitted.
  */
-export function getMoreRows(field) {
-  return [...getTypeRows(field), ...getCommonRows()].filter(
-    ({ fits, key }) => key in field && (!fits || fits(field)),
-  )
+export function getMoreRows(field, part = {}) {
+  return [
+    ...getTypeRows(field),
+    ...getCommonRows(),
+    ...getPlaceRows(part),
+  ].filter(({ fits, key }) => key in field && (!fits || fits(field, part)))
 }
 
 const isType = (types) => (field) => types.includes(field.fieldtype)
@@ -133,6 +163,17 @@ function getOtherTypeRows() {
       kind: 'switch',
       fits: isType(ATTACHMENTS),
     },
+    {
+      key: 'button_color',
+      label: __('Color'),
+      kind: 'select',
+      tooltip: __('The button on the record page'),
+      fits: isType(['Button']),
+      options: BUTTON_COLORS.map((value) => ({
+        label: value ? __(value) : __('Default'),
+        value,
+      })),
+    },
     // a field made here has no record type to filter until Save
     {
       key: 'link_filters',
@@ -144,6 +185,7 @@ function getOtherTypeRows() {
       key: 'ignore_user_permissions',
       label: __('Restrict by user'),
       kind: 'switch',
+      tooltip: __('Lists only the records the user’s permissions allow'),
       inverted: true,
       fits: isType(['Link']),
     },
@@ -182,6 +224,7 @@ function getCommonRows() {
       key: 'fetch_if_empty',
       label: __('Fetch if empty'),
       kind: 'switch',
+      tooltip: __('Fetches only while the field is empty'),
       fits: (field) => Boolean(field.fetch_from),
     },
     {
@@ -196,17 +239,20 @@ function getCommonRows() {
       key: 'ignore_versioning',
       label: __('Track changes'),
       kind: 'switch',
+      tooltip: __('Changes show in the record’s activity'),
       inverted: true,
     },
     {
       key: 'in_import_template',
       label: __('Import template'),
       kind: 'switch',
+      tooltip: __('A column of the data import template'),
     },
     {
       key: 'permlevel',
       label: __('Permission level'),
       kind: 'select',
+      tooltip: __('Roles see and change it by their permissions at this level'),
       emptyValue: '0',
       options: PERMISSION_LEVELS.map((value) => ({ label: value, value })),
     },
@@ -214,7 +260,82 @@ function getCommonRows() {
       key: 'mask',
       label: __('Mask value'),
       kind: 'switch',
+      tooltip: __('Shown masked, such as XXXX, to roles that may not see it'),
       fits: isType(MASKABLE),
+    },
+  ]
+}
+
+// where the field shows in CRM: lists, search, quick entry, a submitted record, print
+function getPlaceRows(part) {
+  return [
+    {
+      key: 'in_list_view',
+      label: part.isRow ? __('Table column') : __('List column'),
+      kind: 'switch',
+      tooltip: part.isRow
+        ? __('A default column of this table')
+        : __('A default list column, until a view is saved'),
+      fits: (field, { isRow }) =>
+        isRow || !DISPLAY_ONLY.includes(field.fieldtype),
+    },
+    {
+      key: 'in_standard_filter',
+      label: __('Quick filter'),
+      kind: 'switch',
+      tooltip: __('A default quick filter of the list'),
+      fits: (field, { isRow }) =>
+        !isRow && !DISPLAY_ONLY.includes(field.fieldtype),
+    },
+    {
+      key: 'in_global_search',
+      label: __('In search'),
+      kind: 'switch',
+      tooltip: __('Search finds records by it'),
+      fits: (field, { isRow }) =>
+        !isRow && SEARCHABLE.includes(field.fieldtype),
+    },
+    {
+      key: 'allow_in_quick_entry',
+      label: __('In quick entry'),
+      kind: 'switch',
+      tooltip: __('The quick entry form, until its layout is saved'),
+      fits: (field, { isRow }) =>
+        !isRow && !['Table', 'Table MultiSelect'].includes(field.fieldtype),
+    },
+    {
+      key: 'allow_on_submit',
+      label: __('Edit after submit'),
+      kind: 'switch',
+      tooltip: __('Stays editable on a submitted record'),
+      fits: (field, { isSubmittable }) => Boolean(isSubmittable),
+    },
+    ...getPrintRows(),
+  ]
+}
+
+function getPrintRows() {
+  return [
+    {
+      key: 'print_hide',
+      label: __('Hide in print'),
+      kind: 'switch',
+      tooltip: __('Left out of print'),
+    },
+    {
+      key: 'print_hide_if_no_value',
+      label: __('Hide if empty'),
+      kind: 'switch',
+      tooltip: __('Print: left out when empty'),
+      fits: (field) => !field.print_hide && NUMBERS.includes(field.fieldtype),
+    },
+    {
+      key: 'print_width',
+      label: __('Print width'),
+      kind: 'text',
+      placeholder: __('Such as 100px'),
+      tooltip: __('Print: the column’s width in this table'),
+      fits: (field, { isRow }) => Boolean(isRow),
     },
   ]
 }

@@ -22,6 +22,7 @@
         v-for="row in rows"
         :key="row.key"
         :label="row.label"
+        :tooltip="row.tooltip"
         :top="row.kind === 'options'"
       >
         <Switch
@@ -81,11 +82,13 @@ const props = defineProps({
   /** The field's properties; a change goes out as `change` (key, value). */
   field: { type: Object, required: true },
   canChange: { type: Boolean, default: false },
+  /** `{ isRow, isSubmittable }`: which rows fit the part (getMoreRows). */
+  part: { type: Object, default: () => ({}) },
 })
 const emit = defineEmits(['change'])
 /** Open or folded; the dialog keeps it from one field to the next. */
 const isOpen = defineModel('open', { type: Boolean, default: false })
 
-const rows = computed(() => getMoreRows(props.field))
+const rows = computed(() => getMoreRows(props.field, props.part))
 const change = (key, value) => emit('change', key, value)
 </script>

@@ -147,6 +147,68 @@ class TestFieldMoreProperties(IntegrationTestCase):
 			(1, 1, 1, 1, 1),
 		)
 
+	def test_a_standard_field_takes_where_it_shows(self):
+		save_form_layout(
+			"CRM Deal",
+			"Details",
+			fields={
+				"website": {
+					"in_list_view": 1,
+					"in_standard_filter": 1,
+					"in_global_search": 1,
+					"allow_in_quick_entry": 1,
+					"print_hide": 1,
+				},
+				"annual_revenue": {"print_hide_if_no_value": 1},
+			},
+		)
+
+		meta = frappe.get_meta("CRM Deal")
+		field = meta.get_field("website")
+		self.assertEqual(
+			(
+				field.in_list_view,
+				field.in_standard_filter,
+				field.in_global_search,
+				field.allow_in_quick_entry,
+				field.print_hide,
+			),
+			(1, 1, 1, 1, 1),
+		)
+		self.assertEqual(meta.get_field("annual_revenue").print_hide_if_no_value, 1)
+		layout = get_form_layout("CRM Deal", "Details")
+		self.assertIs(layout["is_submittable"], False)
+		self.assertEqual(
+			{key: layout_field(layout, "website")[key] for key in ("in_standard_filter", "print_hide")},
+			{"in_standard_filter": 1, "print_hide": 1},
+		)
+
+	def test_a_custom_field_takes_where_it_shows_on_itself(self):
+		self.addCleanup(self.put_site_back)
+		form_fields.create_field(
+			"CRM Deal", {"label": "More Test Code", "fieldtype": "Data", "link_filters": ""}
+		)
+
+		save_form_layout(
+			"CRM Deal",
+			"Details",
+			fields={
+				FIELD: {
+					"in_global_search": 1,
+					"in_list_view": 1,
+					"allow_on_submit": 1,
+					"print_width": "120px",
+					"button_color": "",
+				}
+			},
+		)
+
+		custom = frappe.get_doc("Custom Field", {"dt": "CRM Deal", "fieldname": FIELD})
+		self.assertEqual(
+			(custom.in_global_search, custom.in_list_view, custom.allow_on_submit, custom.print_width),
+			(1, 1, 1, "120px"),
+		)
+
 	def test_a_custom_link_field_takes_link_filters_and_drops_them(self):
 		self.addCleanup(self.put_site_back)
 		form_fields.create_field(
@@ -197,3 +259,7 @@ class TestFieldMoreProperties(IntegrationTestCase):
 
 		with self.assertRaises(frappe.ValidationError):
 			save_form_layout("CRM Deal", "Details", fields={FIELD: {"length": 70}})
+
+
+def layout_field(layout: dict, fieldname: str) -> dict:
+	return next(field for field in layout["fields"] if field["fieldname"] == fieldname)
