@@ -1,11 +1,8 @@
 import frappe
-from frappe import _
-from frappe.integrations.frappe_providers.cloud_settings import is_v2_site
 from frappe.permissions import get_valid_perms
 
 from crm.api.settings import web_forms
 from crm.demo import data as demo_data
-from crm.integrations.trial_feedback import queue_feedback
 
 MAX_HOSTS_TO_CHECK = 50
 
@@ -122,10 +119,11 @@ def submit_trial_feedback(
 	note: the free text.
 	contact_requested: the user wants Frappe to get in touch.
 	"""
-	frappe.only_for("System Manager")
-	if not is_v2_site():
-		frappe.throw(_("Only a Frappe Cloud trial can send feedback to Frappe."), frappe.PermissionError)
-	queue_feedback(reasons or [], note or "", contact_requested)
+	from frappe.integrations.frappe_providers import trial_feedback
+
+	trial_feedback.submit_trial_feedback(
+		app="crm", reasons=reasons, note=note, contact_requested=contact_requested
+	)
 
 
 def get_permitted_doctypes(ptype: str) -> list[str]:
