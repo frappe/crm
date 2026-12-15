@@ -13,7 +13,8 @@ from crm.form_layout.site_layout import get_site_layout, set_site_layout
 from crm.tests.test_doctype_page_api import CUSTOM_DOCTYPE, drop_custom_doctype, make_custom_doctype
 from crm.tests.test_form_layout_api import make_user
 
-STANDARD_DOCTYPE = "CRM Design Test Thing"
+# a test_ folder, which coverage leaves out: the cleanup removes the code its saves write
+STANDARD_DOCTYPE = "Test CRM Design Thing"
 SITE_FIELD = "custom_site_only"
 SECTION = {"name": "main_section", "label": "", "columns": [{"name": "main_column", "fields": ["title"]}]}
 
@@ -238,7 +239,7 @@ class TestStandardDoctypeDesign(IntegrationTestCase):
 		result = doctype_page.export_doctype_customizations(STANDARD_DOCTYPE, "FCRM")
 
 		self.assertEqual(
-			result, {"path": "crm/fcrm/custom/crm_design_test_thing.json", "layouts": ["Details"]}
+			result, {"path": "crm/fcrm/custom/test_crm_design_thing.json", "layouts": ["Details"]}
 		)
 		self.assertTrue(os.path.exists(get_customizations_path()))
 		self.assertEqual(get_app_layout(STANDARD_DOCTYPE, "Details")[0]["name"], "site")
@@ -304,7 +305,7 @@ def drop_standard_doctype():
 		frappe.delete_doc("DocType", STANDARD_DOCTYPE, force=True)
 	frappe.db.sql_ddl(f"drop table if exists `tab{STANDARD_DOCTYPE}`")  # nosemgrep
 	frappe.db.commit()  # DocType changes are DDL and commit anyway  # nosemgrep
-	shutil.rmtree(frappe.get_app_path("crm", "fcrm", "doctype", "crm_design_test_thing"), ignore_errors=True)
+	shutil.rmtree(frappe.get_app_path("crm", "fcrm", "doctype", "test_crm_design_thing"), ignore_errors=True)
 	remove_app_files()
 
 
@@ -315,4 +316,4 @@ def remove_app_files():
 
 
 def get_customizations_path() -> str:
-	return frappe.get_app_path("crm", "fcrm", "custom", "crm_design_test_thing.json")
+	return frappe.get_app_path("crm", "fcrm", "custom", "test_crm_design_thing.json")
