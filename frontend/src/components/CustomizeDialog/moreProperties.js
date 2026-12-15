@@ -127,8 +127,3 @@ export function getOptionsText(rows, options) {
   const startsEmpty = (options || '').startsWith('\n') || !options
   return [...(startsEmpty ? [''] : []), ...rows].join('\n')
 }
-
-/** The desk's Customize Form for a doctype: every property of every field. */
-export function getCustomizeFormUrl(doctype) {
-  return `/app/customize-form?doc_type=${encodeURIComponent(doctype)}`
-}

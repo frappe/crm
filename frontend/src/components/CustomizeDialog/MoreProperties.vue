@@ -1,4 +1,4 @@
-<!-- The end of a field's panel: a "More" group that folds, on a hairline, with the properties that fit the field's type (moreProperties.js), and "All properties" for the rest, in the desk's Customize Form in a new tab. -->
+<!-- The end of a field's panel: a "More" group that folds, on a hairline, with the properties that fit the field's type (moreProperties.js). -->
 <template>
   <div class="mt-2 flex flex-col border-t border-outline-gray-1">
     <!-- a fold title as the panel's others (FieldsToAdd): a Button would put a fill on it -->
@@ -59,37 +59,20 @@
           @update:modelValue="(value) => change(row.key, value)"
         />
       </PropertyRow>
-      <div class="-ml-2 flex h-10 items-center">
-        <Button
-          variant="ghost"
-          icon-right="lucide-arrow-up-right"
-          :label="__('All properties')"
-          class="!text-ink-gray-6"
-          :tooltip="__('Open {0} in Customize Form', [doctype])"
-          :href="getCustomizeFormUrl(doctype)"
-        />
-      </div>
     </template>
   </div>
 </template>
 
 <script setup>
-import { Button, Select, Switch, TextInput } from 'frappe-ui'
+import { Select, Switch, TextInput } from 'frappe-ui'
 import { computed } from 'vue'
-import {
-  getCustomizeFormUrl,
-  getMoreRows,
-  getOptionRows,
-  getOptionsText,
-} from './moreProperties'
+import { getMoreRows, getOptionRows, getOptionsText } from './moreProperties'
 import OptionRows from './OptionRows.vue'
 import PropertyRow from './PropertyRow.vue'
 
 const props = defineProps({
   /** The field's properties; a change goes out as `change` (key, value). */
   field: { type: Object, required: true },
-  /** The field's DocType, which "All properties" opens. */
-  doctype: { type: String, required: true },
   canChange: { type: Boolean, default: false },
 })
 const emit = defineEmits(['change'])

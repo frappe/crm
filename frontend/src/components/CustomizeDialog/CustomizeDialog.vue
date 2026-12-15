@@ -102,7 +102,6 @@
             :menu="menus.fieldMenu(editor.selectedField.value.fieldname)"
             :fields="editor.state.fields"
             :canChange="editor.state.canChangeFields"
-            :doctype="part.doctype"
             :focusLabel="Boolean(editor.selection.value?.focusLabel)"
             @back="editor.select.none()"
             @change="(key, value, field) => (field[key] = value)"

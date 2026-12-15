@@ -70,7 +70,6 @@
     <MoreProperties
       v-model:open="isMoreOpen"
       :field="field"
-      :doctype="doctype"
       :canChange="canChange"
       @change="(key, value) => emit('change', key, value, field)"
     />
@@ -99,8 +98,6 @@ const props = defineProps({
   /** The doctype's fields by fieldname: what a condition can name. */
   fields: { type: Object, required: true },
   canChange: { type: Boolean, default: false },
-  /** The field's DocType, for "All properties". */
-  doctype: { type: String, required: true },
   /** A field just made from a type: its Label takes the focus, text selected. */
   focusLabel: { type: Boolean, default: false },
 })

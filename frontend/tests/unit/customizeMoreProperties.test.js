@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  getCustomizeFormUrl,
   getMoreRows,
   getOptionRows,
   getOptionsText,
@@ -118,11 +117,5 @@ describe('Customize dialog: More properties', () => {
       '\nGold\nBronze',
     )
     expect(getOptionsText(['Gold'], 'Gold\nSilver')).toBe('Gold')
-  })
-
-  it('All properties opens the desk’s Customize Form for the doctype', () => {
-    expect(getCustomizeFormUrl('CRM Deal')).toBe(
-      '/app/customize-form?doc_type=CRM%20Deal',
-    )
   })
 })
