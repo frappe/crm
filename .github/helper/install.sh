@@ -9,6 +9,8 @@ export BENCH_USE_UV=1
 # Frappe (and erpnext) branch to test against; set by CI matrix, defaults to develop.
 FRAPPE_BRANCH="${FRAPPE_BRANCH:-develop}"
 FRAPPE_REF=$(bash "${GITHUB_WORKSPACE}/.github/helper/frappe_ref.sh" "${FRAPPE_BRANCH}")
+# Track WhatsApp releases; its default develop branch reports 1.0.0-dev.
+WHATSAPP_BRANCH="main"
 
 # Restored from cache by setup-server-env when the schema is unchanged.
 DB_SNAPSHOT="${DB_SNAPSHOT:-$HOME/db-snapshot}"
@@ -44,9 +46,9 @@ install_site() {
     bench --site test_site reinstall --yes
 
     if [ "${INSTALL_ERPNEXT}" = "true" ]; then
-        bench --verbose --site test_site install-app erpnext crm
+        bench --verbose --site test_site install-app erpnext whatsapp crm
     else
-        bench --verbose --site test_site install-app crm
+        bench --verbose --site test_site install-app whatsapp crm
     fi
 
     mkdir -p "${DB_SNAPSHOT}"
@@ -73,7 +75,7 @@ sed -i 's/schedule:/# schedule:/g' Procfile
 sed -i 's/socketio:/# socketio:/g' Procfile
 sed -i 's/redis_socketio:/# redis_socketio:/g' Procfile
 
-YARN_IGNORE_SCRIPTS=true bench get-app --skip-assets whatsapp
+YARN_IGNORE_SCRIPTS=true bench get-app --skip-assets whatsapp --branch "$WHATSAPP_BRANCH"
 # Server tests never load the built frontend, so skip its yarn install and builds.
 YARN_IGNORE_SCRIPTS=true bench get-app --skip-assets crm "${GITHUB_WORKSPACE}"
 
