@@ -1,7 +1,11 @@
-<!-- One line of the right panel: a label on its lane, then the control. A `tooltip` on the label says more. In the All properties dialog (PROPERTY_ROWS) the label lane is wider and a lane before it holds a blue dot while the property is `changed` and not saved. -->
+<!-- One line of the right panel: a label on its lane, then the control. A `tooltip` on the label says more. In the All properties dialog (PROPERTY_ROWS) the label lane is wider and a lane in the gutter before it holds a blue dot while the property is `changed` and not saved, so labels stay on the headings' edge. -->
 <template>
   <div class="flex gap-2" :class="top ? 'items-start' : 'h-10 items-center'">
-    <span v-if="dialogRows" class="flex h-10 w-1.5 shrink-0 items-center">
+    <!-- -ml-3.5 takes back the lane and the gap: the dot hangs in the dialog's gutter -->
+    <span
+      v-if="dialogRows"
+      class="-ml-3.5 flex h-10 w-1.5 shrink-0 items-center"
+    >
       <Tooltip v-if="changed" :text="__('Changed, not saved')">
         <span
           class="size-1.5 rounded-full bg-surface-blue-7"

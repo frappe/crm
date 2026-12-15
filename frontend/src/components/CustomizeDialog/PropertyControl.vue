@@ -1,4 +1,4 @@
-<!-- The control of one All properties row (propertyGroups.js): a switch, a choice, Link filters, a Select's options, a number, text, or a value shown as text (static). A change goes out as `change` (key, value). -->
+<!-- The control of one All properties row (propertyGroups.js): a switch, a choice, Link filters, a Select's options, a number, text, or a value shown as text (static), padded as an input so its text lines up with theirs. A change goes out as `change` (key, value). -->
 <template>
   <Switch
     v-if="row.kind === 'switch'"
@@ -33,7 +33,7 @@
   />
   <span
     v-else-if="row.kind === 'static'"
-    class="truncate text-base text-ink-gray-7"
+    class="truncate border border-transparent px-2.5 text-base text-ink-gray-7"
   >
     {{ staticText }}
   </span>
