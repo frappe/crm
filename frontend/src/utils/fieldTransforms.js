@@ -383,6 +383,13 @@ export function isSectionShown(section, doc) {
   )
 }
 
+/** Whether any section of CRM Fields Layout tabs shows for `doc`: false when every one is hidden. */
+export function hasShownSection(tabs = [], doc = {}) {
+  return tabs.some((tab) =>
+    (tab.sections || []).some((section) => isSectionShown(section, doc)),
+  )
+}
+
 /**
  * The fields a create sheet checks before its insert: the ones its layout draws that a
  * person can fill. A field with a default is left out (the server fills it), and so is
