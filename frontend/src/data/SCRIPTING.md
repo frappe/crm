@@ -9,7 +9,7 @@ A doctype changes its generic list page (`/crm/<slug>`) and generic record page 
 | A file CRM bundles                                             | `crm/crm_pages/doctypes/<dt_slug>/record.js` or `record.ts` | `list.js` or `list.ts` in the same folder | `kanban.js` or `kanban.ts` | `cards.js` or `cards.ts` | First                                           |
 | A `CRM Form Script` row (`is_standard` for another app's rows) | `view` = `Form`                                            | `view` = `List`                           | `view` = `Kanban`          | None                     | After the bundled file, one row after the other |
 
-`<dt_slug>` is the doctype name in lower case with `_` for spaces, such as `crm_task`. The same folder may hold `views.json`, which says how the doctype's pages show in CRM: `"record": "dialog"` opens its records in a dialog over the page the user is on (CRM Task, CRM Call Log and FCRM Note; see [Records in a dialog](#records-in-a-dialog)); `"views"` lists the view types its list page offers, from `list`, `group_by`, `kanban` and `cards` (without it: `list`, `group_by` and `kanban`, which needs a Select or Link field); and `"default_view"` is the view type the list opens on until the user sets a default view of their own (without it: `list`). FCRM Note has `{ "record": "dialog", "views": ["list", "cards"], "default_view": "cards" }`. The checker refuses a view type CRM does not know and a `default_view` that is not in `views`. The pages' addresses live in `crm/api/page_routes.json`, which the server reads to build links. So `page_routes.json` holds the addresses, `views.json` how a doctype's pages show, and `record.js`, `list.js`, `kanban.js` and `cards.js` what each view draws. CRM's own files are page scripts: one `export default { … }` (see [Record page script](#record-page-script), [List page](#list-page), [Kanban cards](#kanban-cards) and [Cards view](#cards-view)). An old file or row exports one class per doctype, named after the doctype with no spaces (`class CRMTask`), and still runs; a row holds the class as text. Another app ships its scripts as standard `CRM Form Script` rows; it builds components with the `h` the controller gets.
+`<dt_slug>` is the doctype name in lower case with `_` for spaces, such as `crm_task`. The same folder may hold `views.json`, which says how the doctype's pages show in CRM: `"record": "dialog"` opens its records in a dialog over the page the user is on (CRM Task, CRM Call Log and FCRM Note; see [Records in a dialog](#records-in-a-dialog)); `"views"` lists the view types its list page offers, from `list`, `group_by`, `kanban` and `cards` (without it: `list`, `group_by` and `kanban`, which needs a Select or Link field); and `"default_view"` is the view type the list opens on until the user sets a default view of their own (without it: `list`). FCRM Note has `{ "record": "dialog", "views": ["list", "cards"], "default_view": "cards" }`. `"record"`, `"list"` and `"body"` may also name a page of the app's own that replaces a standard page (see [Replace a page](#replace-a-page)). The checker refuses a view type CRM does not know and a `default_view` that is not in `views`. The pages' addresses live in `crm/api/page_routes.json`, which the server reads to build links. So `page_routes.json` holds the addresses, `views.json` how a doctype's pages show, and `record.js`, `list.js`, `kanban.js` and `cards.js` what each view draws. CRM's own files are page scripts: one `export default { … }` (see [Record page script](#record-page-script), [List page](#list-page), [Kanban cards](#kanban-cards) and [Cards view](#cards-view)). An old file or row exports one class per doctype, named after the doctype with no spaces (`class CRMTask`), and still runs; a row holds the class as text. Another app ships its scripts as standard `CRM Form Script` rows; it builds components with the `h` the controller gets.
 
 A controller gets these helpers on `this`: `call`, `toast`, `createDialog`, `formDialog`, `router`, `socket`, `h`, `throwError`, `getMeta`, and `crm.makePhoneCall` and `crm.openSettings`. A record controller also gets `this.doc`. An old class list controller also gets `this.list` (the list's last response as `data`, and `reload()`). Record and class list controllers also get `this.isPhone`, a read-only ref that is true below 640px, so one script can lay out for both widths.
 
@@ -169,6 +169,42 @@ A record of a doctype whose `views.json` has `"record": "dialog"` opens in a dia
 The dialog is the doctype's Quick Entry form with its record script. The header's buttons show in its footer, left of Update, on a computer, and in `⋯` on a phone; the header's menus (`items`), the script's own `quickActions`, Copy link, Edit fields, Open full page and Delete show in `⋯`. It draws no tabs and no side panel: those show only on the full page, and the checker says so (`full_page_only`). Closing with unsaved changes, or a new record with typed values, asks "Discard changes?"; every dialog closes on an outside click or Escape. A save or delete reloads the list or the record timeline under the dialog. Creating a record from a list or a record tab stays where it is and shows a toast with Open. The Create form shows each Select field's default (else its first option) as the server saves it. A kanban card of such a doctype has a `⋯` at its top right, on hover (always on a touch screen), with the dialog's `⋯` items, plus the header's buttons; on a phone it is a sheet that ends with Move to.
 
 CRM's own `record.js` may set `body: { component, data, props }`. The dialog then draws the component in place of its form, with an Edit `<doctype>` item first in `⋯` that shows the form. The dialog never draws the form first: until the record's scripts set the body, it draws the doctype folder's `RecordBodySkeleton.vue` (a component in the body's shape that gets `doc`, null while the record loads), else a plain one. The skeleton ships with the dialog, not with `record.js`, so the first frame already has the body's shape. On a phone the sheet keeps the main button's place while the body or its data loads, if the doctype's last body had one. The list page loads `record.js` of a doctype that opens in a dialog, so a click draws the body at once. `data: { url, params(name), seed(row) }` names a GET method the body draws from. The dialog and the full page load it, once per record for the tab's life: a second open draws at once and refreshes behind, a record dialog's save or delete anywhere reloads it, and a delete forgets it. `params` gives the method's arguments (default `{ name }`). `seed` turns the list row a record was opened from into the part of the answer it can give, so the body draws that part before the method answers. The body gets `data` (the answer, else the seed, else null), `isPartial` (only the seed so far), `failed` and `reload()`, and does not fetch itself. The skeleton draws only while there is no data. The full page draws the body as its first tab, Overview, open by default; Details has only the fields. The body stays mounted on every tab, so its header stays. The component gets its `props` and `doctype`, `name`, `doc`, `edit()` (show the form; on the full page, the Details tab) and `setHeader({ title, subtitle, primary, buttons, menu })`. `title` and `subtitle` replace the dialog's heading, and the full page's title in the breadcrumb and side panel. `primary` (`{ label, icon, onClick, solid }`) is one main button left of `⋯`, with `buttons` before it; `menu` items follow Edit in `⋯` (first in the full page's `⋯`). On a phone the main button (else the first button) is the sheet's full-width footer button, over Cancel (on the full page, the button at the end of the card's row), and the other buttons go to `⋯`. CRM Call Log's body is the call's summary (`doctypes/crm_call_log/CallSummary.vue`): Call back or Call again by the call's type and status (when Twilio or Exotel is set up), Create Lead for a call with no lead or deal, and Add Note, Add Task, Add follow-up task (an unanswered outgoing call) and Download recording in `⋯`.
+
+## Replace a page
+
+An app can draw its own Vue page in place of a doctype's record page, list page, or the form in its record dialog. Name the page in the doctype's `views.json`:
+
+| Key | Value | Replaces |
+| --- | --- | --- |
+| `record` | a page name | The record page, `/crm/<slug>/<name>`. `"dialog"` is not a page name: it opens records in a dialog, as before. |
+| `list` | a page name | The list page, `/crm/<slug>`, for every view type. |
+| `body` | a page name | The form in the record dialog, until Edit. Only with `"record": "dialog"`. The full page, `<address>/page`, stays standard. |
+
+```json
+{ "record": "doctype-editor", "list": "doctype-board" }
+```
+
+Each name is a page file of the same app, beside its `views.json`: `crm_pages/doctypes/<dt_slug>/pages/<name>.js`, CRM's own in `crm/crm_pages/`, another app's in `apps/<app>/<app>/crm_pages/`. The file has one line:
+
+```js
+export default { component: () => import('./DoctypeEditor.vue'), title: 'DocType' }
+```
+
+The `.vue` file can be anywhere in that app's `crm_pages` folder. `title` (optional) is the browser tab's title while the page shows. Leave it out when the page sets its own. CRM builds the page with its own `vue`, `frappe-ui` and `@/…`, as it builds `record.js`. An app's page reaches the site only after CRM is built again.
+
+The page gets these props, and loads its own data:
+
+| Page | Props |
+| --- | --- |
+| `record` | `doctype`, `name`, `query` (the URL's query) |
+| `list` | `doctype`, `viewType` (`list` when the URL has none), `view` (the saved view's name, else null), `query` |
+| `body` | `doctype`, `name` |
+
+The URL, the route name, the breadcrumbs, Recent, Link field jumps and the command palette stay as they are: CRM swaps the page inside its generic record and list pages, the moved built-in ones (Leads, Deals, Contacts, Organizations) too. The dialog keeps its heading (the record's title), `⋯` and Close; `⋯` has Edit `<doctype>`, which shows the form.
+
+`?standard=1` on the URL draws the standard page, such as `/crm/todo/<name>?standard=1`. `getDoctypeRoute(doctype, name, { standard: true })` builds that address. On a replaced page the command palette has Open standard page. Recent keeps the plain address.
+
+When two apps name a page for the same key, the last layer wins: the doctype's owner app first, then the other apps in installed order. The console shows one error that names the app that wins and the apps it ignores. A page file that is missing, or a page that fails to load, also shows the standard page, with an error in the console. The checker refuses a value that is not a page name, `"dialog"` for `list` or `body`, a `body` without `"record": "dialog"`, and a page name with no file beside the `views.json` that names it.
 
 ## Command palette
 
@@ -424,6 +460,7 @@ A later move to desk v2 (`frappe/frontend/SCRIPTING.md` on `desk-v2`) maps one t
 | `statuses`                                                   | No equivalent                                                                                              |
 | `record.js`, `list.js` in `crm/crm_pages/doctypes/<dt_slug>/` | `<app>/<module>/doctype/<dt>/frontend/record.js`, `list.js`                                                |
 | `views.json` `{ "record": "dialog" }`                        | `pages.json` `{ "record": { "page": "dialog" } }`                                                          |
+| `views.json` `{ "record": "<page>", "list": "<page>" }`      | `pages.json` `{ "record": "<page>", "list": "<page>" }`                                                    |
 | `CRM Form Script` row                                        | `Client Script` row with view `Record` or `List Page`                                                      |
 
 ## Backend list hooks

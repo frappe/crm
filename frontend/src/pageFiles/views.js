@@ -10,6 +10,9 @@ import { getDoctypeFolder, getLayerApps } from './layers'
 // `"panelSections"` names the side panel sections it adds, each with `when`
 // it shows, for get_script_context; `"goTo"` is the letter G then that letter
 // opens its list with, from a sidebar row for the doctype (one letter A to Z).
+// `"record"`, `"list"` and `"body"` may name a page file of the same app,
+// `pages/<name>.js`, that replaces the record page, the list page or the form
+// in the record dialog (pageFiles/pages.js, PAGE_KEYS).
 // The page script checker bundles CRM's files too (pageScripts/checker).
 // Other apps' files layer on, in record.js's order (mergeViews).
 const files = import.meta.glob('../../../crm/crm_pages/doctypes/*/views.json', {
@@ -54,12 +57,23 @@ function isNamed(value) {
  * folder for it, in layer order (getLayerApps), merged; {} without one.
  */
 export function getDoctypeViews(doctype, boot = globalThis.page_apps) {
+  return mergeViews(getViewLayers(doctype, boot).map(({ views }) => views))
+}
+
+/**
+ * Each views.json `doctype` has, `{ app, views }`, in layer order: the
+ * owner's first, then the other installed apps'.
+ */
+export function getViewLayers(
+  doctype,
+  boot = globalThis.page_apps,
+  files = appViews,
+) {
   const folder = getDoctypeFolder(doctype)
-  const layers = getLayerApps(doctype, boot)
-    .map((app) => (app === 'crm' ? VIEWS : appViews[app] || {}))
-    .filter((views) => Object.hasOwn(views, folder))
-    .map((views) => views[folder])
-  return mergeViews(layers)
+  return getLayerApps(doctype, boot)
+    .map((app) => ({ app, folders: app === 'crm' ? VIEWS : files[app] || {} }))
+    .filter(({ folders }) => Object.hasOwn(folders, folder))
+    .map(({ app, folders }) => ({ app, views: folders[folder] }))
 }
 
 /** Whether `doctype`'s record opens in a dialog over the page. */
@@ -82,13 +96,19 @@ export function getDefaultViewType(doctype) {
   return getDoctypeViews(doctype).default_view || 'list'
 }
 
+/** The views.json keys that may name a page file, `pages/<name>.js`. */
+export const PAGE_KEYS = ['record', 'list', 'body']
+/** The `record` value that opens records in a dialog; no page file has this name. */
+export const DIALOG_PAGE = 'dialog'
+const PAGE_NAME = /^[a-z0-9][a-z0-9_-]*$/i
+
 /**
  * What a views.json gets wrong, as checker problems: a view type CRM does not
- * know, a `default_view` that is not in its `views`, or a `goTo` that is not
- * one letter.
+ * know, a `default_view` that is not in its `views`, a `goTo` that is not
+ * one letter, or a page key that is wrong (getPageProblems).
  */
-export function getViewsProblems(views = {}) {
-  const problems = []
+export function getViewsProblems(views = {}, pages = null) {
+  const problems = getPageProblems(views, pages)
   const report = (path, message) =>
     problems.push({ path, code: 'unknown_item', message, level: 'error' })
   const listed = views.views || DEFAULT_VIEWS
@@ -108,6 +128,42 @@ export function getViewsProblems(views = {}) {
   }
   if (views.goTo !== undefined && !/^[a-z]$/i.test(views.goTo)) {
     report('goTo', '"goTo" must be one letter, A to Z, such as "P"')
+  }
+  return problems
+}
+
+/**
+ * What the page keys of a views.json get wrong: a page name that is not a
+ * name, `"dialog"` anywhere but `record`, a `body` without `"record":
+ * "dialog"`. `pages`, when given, holds by key the page files of the app
+ * that sets it (`{ record: ['doctype'] }`): a name with no file is wrong too.
+ */
+export function getPageProblems(views = {}, pages = null) {
+  const problems = []
+  const report = (path, message) =>
+    problems.push({ path, code: 'unknown_item', message, level: 'error' })
+  for (const key of PAGE_KEYS.filter((key) => key in views)) {
+    const page = views[key]
+    if (key === 'record' && page === DIALOG_PAGE) continue
+    if (typeof page !== 'string' || !PAGE_NAME.test(page)) {
+      report(
+        key,
+        `"${key}" must name a page file, as "my-page" for pages/my-page.js`,
+      )
+    } else if (page === DIALOG_PAGE) {
+      report(key, `"dialog" is only a value of "record"`)
+    } else if (pages && !(pages[key] || []).includes(page)) {
+      report(
+        key,
+        `No page file pages/${page}.js beside the views.json that sets "${key}"`,
+      )
+    }
+  }
+  if ('body' in views && views.record !== DIALOG_PAGE) {
+    report(
+      'body',
+      '"body" needs "record": "dialog": it replaces the form in the record dialog',
+    )
   }
   return problems
 }

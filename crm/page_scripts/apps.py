@@ -14,6 +14,8 @@ FOLDER = "crm_pages"
 MAX_COMMANDS = 20
 # views.json keys whose items are named: a later layer adds names and replaces a name it repeats
 NAMED_VIEWS_KEYS = ("tabs", "panelSections")
+# views.json keys that may name a page file, doctypes/<folder>/pages/<name>.js (frontend/src/pageFiles/pages.js)
+PAGE_KEYS = ("record", "list", "body")
 # each commands.js's declarations, by path, with the modified time they were read at
 _declarations = {}
 
@@ -87,6 +89,27 @@ class PageApps:
 				for app in self.get_layer_apps(doctype)
 			]
 		)
+
+	def get_page_files(self, doctype: str) -> dict[str, list[str]]:
+		"""For each page key `doctype`'s views.json sets, the page files of the app whose layer sets it last.
+
+		The frontend draws that app's `pages/<name>.js`, so the checker looks for the name there.
+		"""
+		folder = get_doctype_folder(doctype)
+		pages = {}
+		for app in self.get_layer_apps(doctype):
+			views = read_views(get_path(app, "doctypes", folder, "views.json"))
+			for key in PAGE_KEYS:
+				if key in views:
+					pages[key] = list_page_files(get_path(app, "doctypes", folder, "pages"))
+		return pages
+
+
+def list_page_files(folder: str) -> list[str]:
+	"""The page names in a doctype folder's `pages` folder: `doctype` for pages/doctype.js."""
+	if not os.path.isdir(folder):
+		return []
+	return sorted(name.removesuffix(".js") for name in os.listdir(folder) if name.endswith(".js"))
 
 
 def merge_views(layers: list[dict]) -> dict:

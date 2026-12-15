@@ -6236,8 +6236,21 @@ function isNamed(value) {
 * folder for it, in layer order (getLayerApps), merged; {} without one.
 */
 function getDoctypeViews(doctype, boot = globalThis.page_apps) {
+	return mergeViews(getViewLayers(doctype, boot).map(({ views }) => views));
+}
+/**
+* Each views.json `doctype` has, `{ app, views }`, in layer order: the
+* owner's first, then the other installed apps'.
+*/
+function getViewLayers(doctype, boot = globalThis.page_apps, files = views) {
 	const folder = getDoctypeFolder(doctype);
-	return mergeViews(getLayerApps(doctype, boot).map((app) => app === "crm" ? VIEWS : views[app] || {}).filter((views) => Object.hasOwn(views, folder)).map((views) => views[folder]));
+	return getLayerApps(doctype, boot).map((app) => ({
+		app,
+		folders: app === "crm" ? VIEWS : files[app] || {}
+	})).filter(({ folders }) => Object.hasOwn(folders, folder)).map(({ app, folders }) => ({
+		app,
+		views: folders[folder]
+	}));
 }
 /** Whether `doctype`'s record opens in a dialog over the page. */
 function isDialogRecord(doctype) {
@@ -6247,13 +6260,20 @@ function isDialogRecord(doctype) {
 function getAppTabs(doctype) {
 	return getDoctypeViews(doctype).tabs || {};
 }
+/** The views.json keys that may name a page file, `pages/<name>.js`. */
+var PAGE_KEYS = [
+	"record",
+	"list",
+	"body"
+];
+var PAGE_NAME = /^[a-z0-9][a-z0-9_-]*$/i;
 /**
 * What a views.json gets wrong, as checker problems: a view type CRM does not
-* know, a `default_view` that is not in its `views`, or a `goTo` that is not
-* one letter.
+* know, a `default_view` that is not in its `views`, a `goTo` that is not
+* one letter, or a page key that is wrong (getPageProblems).
 */
-function getViewsProblems(views = {}) {
-	const problems = [];
+function getViewsProblems(views = {}, pages = null) {
+	const problems = getPageProblems(views, pages);
 	const report = (path, message) => problems.push({
 		path,
 		code: "unknown_item",
@@ -6269,6 +6289,30 @@ function getViewsProblems(views = {}) {
 	const defaultView = views.default_view;
 	if (defaultView !== void 0 && !listed.includes(defaultView)) report("default_view", `"${defaultView}" is not in views: ${listed.join(", ")}`);
 	if (views.goTo !== void 0 && !/^[a-z]$/i.test(views.goTo)) report("goTo", "\"goTo\" must be one letter, A to Z, such as \"P\"");
+	return problems;
+}
+/**
+* What the page keys of a views.json get wrong: a page name that is not a
+* name, `"dialog"` anywhere but `record`, a `body` without `"record":
+* "dialog"`. `pages`, when given, holds by key the page files of the app
+* that sets it (`{ record: ['doctype'] }`): a name with no file is wrong too.
+*/
+function getPageProblems(views = {}, pages = null) {
+	const problems = [];
+	const report = (path, message) => problems.push({
+		path,
+		code: "unknown_item",
+		message,
+		level: "error"
+	});
+	for (const key of PAGE_KEYS.filter((key) => key in views)) {
+		const page = views[key];
+		if (key === "record" && page === "dialog") continue;
+		if (typeof page !== "string" || !PAGE_NAME.test(page)) report(key, `"${key}" must name a page file, as "my-page" for pages/my-page.js`);
+		else if (page === "dialog") report(key, `"dialog" is only a value of "record"`);
+		else if (pages && !(pages[key] || []).includes(page)) report(key, `No page file pages/${page}.js beside the views.json that sets "${key}"`);
+	}
+	if ("body" in views && views.record !== "dialog") report("body", "\"body\" needs \"record\": \"dialog\": it replaces the form in the record dialog");
 	return problems;
 }
 /** The field types a card's `body` may be. */
@@ -6637,9 +6681,10 @@ var RESULT = "__pageScript__";
 * tabs. A List or Kanban request also
 * has `rowFields`, the fields every row loads, and `fetchSources`, the other
 * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
-* the classes and functions of old-format scripts. `{ mode: 'views', doctype, views? }` gives
+* the classes and functions of old-format scripts. `{ mode: 'views', doctype, views?, pages? }` gives
 * `views`, or else the doctype's views.json in the bundle ({} without one), with
-* `problems`, what it gets wrong.
+* `problems`, what it gets wrong. `pages` holds, by page key, the page files of
+* the app that sets it (PageApps.get_page_files): a page with no file is wrong.
 * `{ mode: 'appItems', source }` gives the names of the tabs, panel sections,
 * quick actions and header actions a CRM record.js adds, by key, so a site
 * script may hide or order them. `{ mode: 'appActions', source }` gives the
@@ -6661,7 +6706,7 @@ function answer(request) {
 		const views = request.views || getDoctypeViews(request.doctype);
 		return {
 			...views,
-			problems: getViewsProblems(views)
+			problems: getViewsProblems(views, request.pages)
 		};
 	}
 	if (request.mode === "appItems") return getAppItemNames(request.source);

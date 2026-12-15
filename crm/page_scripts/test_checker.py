@@ -403,11 +403,14 @@ class TestLayeredViews(IntegrationTestCase):
 			patcher.start()
 			self.addCleanup(patcher.stop)
 
-	def write(self, app: str, folder: str, views: dict):
+	def write(self, app: str, folder: str, views: dict, pages: tuple[str, ...] = ()):
 		path = os.path.join(self.folder, app, "doctypes", folder)
-		os.makedirs(path)
+		os.makedirs(os.path.join(path, "pages"))
 		with open(os.path.join(path, "views.json"), "w") as file:
 			json.dump(views, file)
+		for page in pages:
+			with open(os.path.join(path, "pages", f"{page}.js"), "w") as file:
+				file.write("export default { component: () => import('./Page.vue') }\n")
 
 	def installed(self, *apps: str):
 		return patch.object(PageApps, "apps", list(apps))
@@ -476,6 +479,33 @@ class TestLayeredViews(IntegrationTestCase):
 			views = PageApps().get_views("CRM Lead")
 		[problem] = run_checker({"mode": "views", "doctype": "CRM Lead", "views": views})["problems"]
 		self.assertIn('Unknown view type "grid"', problem["message"])
+
+	def test_a_page_file_comes_from_the_app_that_sets_the_key_last(self):
+		self.write("first_app", "todo", {"record": "tracker", "list": "board"}, pages=("tracker", "board"))
+		self.write("second_app", "todo", {"list": "wall"}, pages=("other",))
+		with self.installed("first_app", "second_app"):
+			apps = PageApps()
+			pages = apps.get_page_files("ToDo")
+			views = apps.get_views("ToDo")
+		self.assertEqual(pages, {"record": ["board", "tracker"], "list": ["other"]})
+		self.assertEqual((views["record"], views["list"]), ("tracker", "wall"))
+		request = {"mode": "views", "doctype": "ToDo", "views": views, "pages": pages}
+		[problem] = run_checker(request)["problems"]
+		self.assertEqual(problem["path"], "list")
+		self.assertIn('No page file pages/wall.js beside the views.json that sets "list"', problem["message"])
+
+	def test_the_views_mode_checks_page_keys(self):
+		request = {"mode": "views", "doctype": "ToDo", "views": {"body": "card", "list": "dialog"}}
+		problems = run_checker(request)["problems"]
+		self.assertEqual(
+			[(problem["path"], problem["message"]) for problem in problems],
+			[
+				("list", '"dialog" is only a value of "record"'),
+				("body", '"body" needs "record": "dialog": it replaces the form in the record dialog'),
+			],
+		)
+		dialog = {"mode": "views", "doctype": "FCRM Note", "views": {"record": "dialog", "body": "card"}}
+		self.assertEqual(run_checker({**dialog, "pages": {"body": ["card"]}})["problems"], [])
 
 
 class TestPromiseInValue(IntegrationTestCase):
@@ -1120,9 +1150,10 @@ class TestListPage(IntegrationTestCase):
 				continue
 			doctype = frappe.unscrub(name).replace("Crm ", "CRM ").replace("Fcrm ", "FCRM ")
 			self.assertEqual(run_checker({"mode": "views", "doctype": doctype})["problems"], [], name)
-			# and merged with the installed apps' layers
+			# and merged with the installed apps' layers, with the page files they name
 			views = PageApps().get_views(doctype)
-			request = {"mode": "views", "doctype": doctype, "views": views}
+			pages = PageApps().get_page_files(doctype)
+			request = {"mode": "views", "doctype": doctype, "views": views, "pages": pages}
 			self.assertEqual(run_checker(request)["problems"], [], name)
 
 	def test_run_paths_send_what_their_key_sends(self):
