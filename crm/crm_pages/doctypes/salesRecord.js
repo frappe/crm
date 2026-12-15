@@ -16,7 +16,7 @@ import { openWebsite } from '@/utils'
 import { showComponentDialog } from '@/utils/componentDialogs'
 import { hasLostReason } from '@/utils/lostReason'
 import { nextFollowUp } from '@/utils/task'
-import { frappeRequest, getCachedResource } from 'frappe-ui'
+import { frappeRequest } from 'frappe-ui'
 import { markRaw } from 'vue'
 
 /**
@@ -33,6 +33,7 @@ export function getSalesRecordScript(record) {
     quickActions: getQuickActions(record),
     eventsTab: getEventsTab(record),
     nextStepSection: getNextStepSection(record),
+    lostReasonSection: getLostReasonSection(record),
     fields: {
       status: { onChange: (page, value) => changeStatus(record, page, value) },
       ...getProductFields(record),
@@ -120,15 +121,18 @@ function setProductTotals(page) {
   page.doc.net_total = sum('net_amount')
 }
 
-// the server assigns the new owner on save, and adds or drops the side
-// panel's Lost Reason section (add_or_remove_lost_reason_section_in_sidepanel)
+// the server assigns the new owner on save
 function reloadAfterSave(record, page, changed) {
   if (changed.includes(record.ownerField)) {
     useDocument(record.doctype, page.doc.name).assignees.reload()
   }
-  if (changed.includes('status')) {
-    getCachedResource(['sidePanelSections', record.doctype])?.reload()
-  }
+}
+
+// The Side Panel layout's Lost Reason section, on a Lost record only. The
+// status type is not on the doc, so a layout condition cannot say it; and
+// `hidden` on a field section is the fields block's, so it is `shown`.
+function getLostReasonSection(record) {
+  return { shown: (page) => isLost(record, page.doc.status) }
 }
 
 // after Email, as Contact's Call; Follow up draws its own popover on a desktop.

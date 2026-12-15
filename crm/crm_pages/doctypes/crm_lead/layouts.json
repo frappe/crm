@@ -142,6 +142,20 @@
    "columns": [
     {
      "fields": [
+      "lost_reason",
+      "lost_notes"
+     ],
+     "name": "lost_reason_column"
+    }
+   ],
+   "label": "Lost Reason",
+   "name": "lost_reason_section",
+   "opened": true
+  },
+  {
+   "columns": [
+    {
+     "fields": [
       "organization",
       "company_description",
       "website",

@@ -155,7 +155,10 @@ describe('installed apps', () => {
       whatsapp: { when: 'saved record, WhatsApp enabled for CRM' },
       chat: { when: 'calls' },
     })
-    expect(Object.keys(views.panelSections)).toEqual(['next_step'])
+    expect(Object.keys(views.panelSections)).toEqual([
+      'next_step',
+      'lost_reason_section',
+    ])
     expect(views.default_view).toBe('kanban')
     // helpdesk is on the bench but not installed
     expect(views.record).toBeUndefined()

@@ -9,7 +9,6 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api.record.fields_layout import get_fields_layout
-from crm.fcrm.doctype.utils import add_or_remove_lost_reason_section_in_sidepanel
 from crm.form_layout import app_layout
 from crm.form_layout.app_layout import get_app_layout, get_path, write_app_layout
 from crm.form_layout.site_layout import (
@@ -21,6 +20,9 @@ from crm.form_layout.site_layout import (
 	set_site_layout,
 )
 from crm.form_layout.store import FormLayoutStore
+from crm.patches.v1_0.add_lost_reason_section_to_site_side_panels import (
+	execute as add_lost_reason_section_to_site_side_panels,
+)
 from crm.patches.v1_0.drop_layouts_equal_to_app_files import execute as drop_layouts_equal_to_app_files
 
 SECTION = [{"name": "app_section", "columns": [{"name": "app_column", "fields": ["status"]}]}]
@@ -173,17 +175,39 @@ class TestSiteLayouts(IntegrationTestCase):
 		self.assertEqual(get_site_layout("CRM Lead", "Quick Entry"), SECTION)
 		self.assertEqual(get_site_layout("CRM Task", "Side Panel"), SECTION)
 
-	def test_lost_reason_section_comes_and_goes_without_keeping_a_row(self):
-		frappe.db.delete("CRM Fields Layout", {"dt": "CRM Deal"})
-		lost = frappe.db.get_value("CRM Deal Status", {"type": "Lost"})
-		won = frappe.db.get_value("CRM Deal Status", {"type": ("!=", "Lost")})
+	def test_patch_gives_saved_side_panels_the_lost_reason_section(self):
+		_deal_lost, (contacts, *deal_rest) = split_lost_reason_section("CRM Deal")
+		lead_lost, _lead_rest = split_lost_reason_section("CRM Lead")
+		# saved while no record was Lost: the section comes back where the save hook put it
+		self.insert_row("CRM Deal", "Side Panel", [contacts, *deal_rest])
+		self.insert_row("CRM Lead", "Side Panel", SECTION)
 
-		add_or_remove_lost_reason_section_in_sidepanel(frappe._dict(doctype="CRM Deal", status=lost))
-		names = [section["name"] for section in get_site_layout("CRM Deal", "Side Panel")]
-		self.assertEqual(names[:2], ["contacts_section", "lost_reason_section"])
+		add_lost_reason_section_to_site_side_panels()
 
-		add_or_remove_lost_reason_section_in_sidepanel(frappe._dict(doctype="CRM Deal", status=won))
+		# the Deal row then equals the app file, so the file draws
 		self.assertIsNone(get_site_layout("CRM Deal", "Side Panel"))
+		self.assertEqual(get_site_layout("CRM Lead", "Side Panel"), [lead_lost, *SECTION])
+
+	def test_patch_keeps_a_site_row_that_has_the_section_where_it_is(self):
+		deal_lost, (contacts, *_rest) = split_lost_reason_section("CRM Deal")
+		layout = [contacts, *SECTION, deal_lost]
+		self.insert_row("CRM Deal", "Side Panel", layout)
+
+		add_lost_reason_section_to_site_side_panels()
+
+		self.assertEqual(get_site_layout("CRM Deal", "Side Panel"), layout)
+
+	def test_a_lost_deal_saves_no_layout_row(self):
+		frappe.db.delete("CRM Fields Layout")
+		deal = frappe.get_doc({"doctype": "CRM Deal"})
+		deal.flags.ignore_mandatory = True
+		deal.insert(ignore_permissions=True)
+
+		deal.status = frappe.db.get_value("CRM Deal Status", {"type": "Lost"})
+		deal.lost_reason = get_lost_reason()
+		deal.save(ignore_permissions=True)
+
+		self.assertFalse(frappe.get_all("CRM Fields Layout"))
 
 	def test_restoring_defaults_drops_rows_of_shipped_parts_only(self):
 		self.insert_row("CRM Deal", "Quick Entry", SECTION)
@@ -207,3 +231,17 @@ def shipped_parts() -> list[tuple[str, str]]:
 			with open(path) as file:
 				parts += [(doctype, part) for part in json.load(file) if part in PARTS.values()]
 	return parts
+
+
+def split_lost_reason_section(doctype: str) -> tuple[dict, list]:
+	"""The app file's Side Panel as (its Lost Reason section, the other sections)."""
+	sections = get_app_layout(doctype, "Side Panel")
+	lost = next(section for section in sections if section["name"] == "lost_reason_section")
+	return lost, [section for section in sections if section is not lost]
+
+
+def get_lost_reason() -> str:
+	"""A CRM Lost Reason that needs no notes."""
+	if name := frappe.db.get_value("CRM Lost Reason", {"name": ("!=", "Other")}):
+		return name
+	return frappe.get_doc({"doctype": "CRM Lost Reason", "lost_reason": "Price"}).insert().name

@@ -135,15 +135,24 @@ describe('CRM Deal record script', () => {
     expect(cancelled.context.doc.status).toBe('Qualification')
   })
 
-  it('reloads the assignees after an owner change, the panel after a status change', async () => {
+  it('reloads the assignees after an owner change, nothing after a status change', async () => {
     const { controller } = open()
     await controller.onSave(['deal_owner'])
     expect(assignees.reload).toHaveBeenCalledTimes(1)
-    expect(sections.reload).not.toHaveBeenCalled()
 
     await controller.onSave(['status', 'probability'])
-    expect(sections.reload).toHaveBeenCalledTimes(1)
     expect(assignees.reload).toHaveBeenCalledTimes(1)
+    expect(sections.reload).not.toHaveBeenCalled()
+  })
+
+  it('shows the Lost Reason section on a Lost deal only', async () => {
+    const record = open()
+    const lostReason = () => section(record, 'lost_reason_section')
+    expect(lostReason().shown).toBe(false)
+
+    askLostReason.mockResolvedValue({ lost_reason: 'Price', lost_notes: '' })
+    await record.change('status', 'Lost')
+    expect(lostReason().shown).toBe(true)
   })
 
   it('has Enrich in the header on a desktop only, and no main action', () => {
