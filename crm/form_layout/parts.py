@@ -4,26 +4,32 @@ import json
 
 import frappe
 
+from crm.form_layout.design import get_layout_store
+from crm.form_layout.fields import get_docfields
 from crm.form_layout.store import STORED_TYPES, FormLayoutStore
 
 # the parts whose placed tables get a row part
 TABLE_PARTS = ("Details", "Quick Entry")
 
 
-def get_parts(doctype: str) -> dict:
-	"""The doctype's tables, and which of its own parts this site changed."""
-	tables = get_tables(doctype)
-	changed = get_changed_layouts(doctype, [table["doctype"] for table in tables])
+def get_parts(doctype: str, mode: str = "Customize") -> dict:
+	"""The doctype's tables, and which of its own parts this site changed (none in Design: the app's
+	file is the layout there)."""
+	tables = get_tables(doctype, mode)
+	changed = set()
+	if mode != "Design":
+		changed = get_changed_layouts(doctype, [table["doctype"] for table in tables])
 	for table in tables:
 		table["changed"] = (table["doctype"], "Grid Row") in changed
 	own = [part for part in STORED_TYPES if part != "Grid Row" and (doctype, part) in changed]
 	return {"doctype": doctype, "tables": tables, "changed": own}
 
 
-def get_tables(doctype: str) -> list[dict]:
+def get_tables(doctype: str, mode: str = "Customize") -> list[dict]:
 	"""Each Table field: its child doctype, the parts that place it, and the other doctypes that use the
-	child doctype (a Grid Row layout is kept per child doctype, so they share it)."""
-	placed = {part: get_placed_fieldnames(doctype, part) for part in TABLE_PARTS}
+	child doctype (a Grid Row layout is kept per child doctype, so they share it). In Design, the
+	DocType's own Table fields and the app's layouts."""
+	placed = {part: get_placed_fieldnames(doctype, part, mode) for part in TABLE_PARTS}
 	return [
 		{
 			"fieldname": field.fieldname,
@@ -32,7 +38,7 @@ def get_tables(doctype: str) -> list[dict]:
 			"placed_in": [part for part in TABLE_PARTS if field.fieldname in placed[part]],
 			"used_by": get_other_parents(field.options, doctype),
 		}
-		for field in frappe.get_meta(doctype).fields
+		for field in get_docfields(doctype, mode == "Design")
 		if field.fieldtype == "Table" and field.options
 	]
 
@@ -55,8 +61,8 @@ def get_changed_layouts(doctype: str, child_doctypes: list[str]) -> set[tuple[st
 	return changed
 
 
-def get_placed_fieldnames(doctype: str, part: str) -> set[str]:
-	sections = FormLayoutStore(doctype, part).get_layout()["sections"]
+def get_placed_fieldnames(doctype: str, part: str, mode: str = "Customize") -> set[str]:
+	sections = get_layout_store(doctype, part, mode).get_layout()["sections"]
 	return {
 		fieldname for section in sections for column in section["columns"] for fieldname in column["fields"]
 	}

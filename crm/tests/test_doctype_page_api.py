@@ -16,6 +16,8 @@ PAYLOAD_KEYS = {
 	"standing",
 	"kind",
 	"developer_mode",
+	"mode",
+	"modes",
 	"can_change_fields",
 	"can_change_settings",
 	"opens_in_dialog",
@@ -23,11 +25,20 @@ PAYLOAD_KEYS = {
 	"locked",
 	"changed",
 }
+# Customize adds the rows only Design changes; Export's counts come with developer mode
+CUSTOMIZE_KEYS = {"design_only"}
 
 
 class TestDoctypePageApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = doctype_page
-	methods = frozenset({"get_doctype_page", "save_doctype_settings", "reset_doctype_setting"})
+	methods = frozenset(
+		{
+			"get_doctype_page",
+			"save_doctype_settings",
+			"reset_doctype_setting",
+			"export_doctype_customizations",
+		}
+	)
 	reads = frozenset({"get_doctype_page"})
 
 
@@ -39,7 +50,9 @@ class TestStandardDoctypePage(IntegrationTestCase):
 
 	def test_payload(self):
 		page = doctype_page.get_doctype_page("CRM Deal")
-		self.assertEqual(set(page), PAYLOAD_KEYS)
+		export = {"export"} if frappe.conf.developer_mode else set()
+		self.assertEqual(set(page), PAYLOAD_KEYS | CUSTOMIZE_KEYS | export)
+		self.assertEqual(page["mode"], "Customize")
 		self.assertEqual(
 			(page["label"], page["module"], page["app"], page["app_title"]),
 			("Deal", "FCRM", "crm", "Frappe CRM"),
@@ -129,6 +142,7 @@ class TestCustomDoctypePage(IntegrationTestCase):
 
 	def test_payload(self):
 		page = doctype_page.get_doctype_page(CUSTOM_DOCTYPE)
+		self.assertEqual(page["mode"], "Design")
 		self.assertEqual((page["standing"], page["kind"], page["module"]), ("custom", "regular", "FCRM"))
 		self.assertTrue(page["can_change_fields"] and page["can_change_settings"])
 		self.assertEqual((page["locked"], page["changed"]), ({}, []))
