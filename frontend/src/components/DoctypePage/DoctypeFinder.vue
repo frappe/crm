@@ -1,4 +1,4 @@
-<!-- The DocType page's finder: a ghost search icon in the header (Ctrl+J) that opens one search for the doctype's fields, its tables' row fields and the Settings rows (frappe-ui Combobox, button mode: the icon holds no value to type into). Each row is its label and, at the right, the field's type, its table or the setting's section. Picking one emits it; the page opens it. -->
+<!-- The DocType page's finder: a ghost search icon in the header (Ctrl+J) that opens one search for the doctype's fields, its tables' row fields and the Settings rows (frappe-ui Combobox, button mode: the icon holds no value to type into). Each row is its label and, at the right, the field's type, its table or the setting's group. A setting matches by its label or by desk's name for it. Picking one emits it; the page opens it. -->
 <template>
   <Combobox
     v-model:query="query"

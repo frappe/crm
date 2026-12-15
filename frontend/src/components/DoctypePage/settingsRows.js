@@ -1,17 +1,23 @@
-// What a Settings view needs to draw each row, apart from its markup: the
-// field picker's fields, a row's lock reason, whether it is read-only, the
-// keys this site changed (and their reset), the refused row, and a row's
-// value as text. The view reads this; the draft (settingsDraft.js) holds edits.
+// What a Settings view needs to draw its rows, apart from their markup: the
+// groups the doctype has, the line of facts, the field pickers' fields, each
+// row's note (Reset, or why it cannot change, in words), whether its control
+// is disabled, the refused row and the next record's name. The view reads
+// this; the draft (settingsDraft.js) holds the edits.
 import { getMeta } from '@/stores/meta'
 import { noValueFieldTypes } from '@/utils/model'
 import { toast } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef, watchEffect } from 'vue'
 import { getMessage } from './settingsDraft'
+import { getNextName, getLatestName, isCounted } from './nextName'
 import {
-  formatSetting,
+  getFacts,
+  getGroups,
   getRefusedRowKey,
   getRowProperties,
 } from './settingsCatalogue'
+
+// the reason get_doctype_page gives a setting only the app's code changes
+const IN_CODE = "Changes only in the app's code"
 
 /**
  * @param {string} doctype
@@ -31,21 +37,18 @@ export function useSettingsRows(doctype, page, draft) {
         fieldtype: field.fieldtype,
       })),
   )
+  const getFieldLabel = (fieldname) =>
+    fields.value.find((field) => field.value === fieldname)?.label || ''
 
-  function getFieldLabel(fieldname) {
-    return fields.value.find((field) => field.value === fieldname)?.label || ''
-  }
+  const groups = computed(() => (page.value ? getGroups(page.value.kind) : []))
+  const facts = computed(() => getFacts(page.value, fields.value.length))
 
-  // a locked row reads its value from the draft too, so undo shows in it
-  const shownPage = computed(() => ({
-    ...page.value,
-    settings: { ...page.value.settings, ...draft.changes.value },
-  }))
-
-  /** The row's value as text, for a read-only row. */
-  function getValueText(row) {
-    return formatSetting(row, shownPage.value, getFieldLabel)
-  }
+  /** Why nothing here can change (a core doctype, a standard Single), or ''. */
+  const frozen = computed(() =>
+    page.value.can_change_settings
+      ? ''
+      : Object.values(page.value.locked || {})[0] || '',
+  )
 
   const isAutoincrement = computed(
     () =>
@@ -53,26 +56,30 @@ export function useSettingsRows(doctype, page, draft) {
       page.value.settings.autoname === 'autoincrement',
   )
 
-  /** Why the row cannot change, or ''. A core doctype's header says it once. */
+  /** Why the row cannot change, or ''. A frozen page says it once, above. */
   function getLock(row) {
-    if (page.value.standing === 'core') return ''
-    if (row.fixed) return __('Set when the DocType is made')
+    if (frozen.value) return ''
     if (row.key === 'naming' && isAutoincrement.value)
       return __('Autoincrement names cannot change')
     const locked = getRowProperties(row).find((key) => page.value.locked?.[key])
     return locked ? page.value.locked[locked] : ''
   }
 
-  function isReadOnly(row) {
-    return (
-      page.value.standing === 'core' ||
-      !page.value.can_change_settings ||
-      Boolean(getLock(row))
-    )
+  /** The words in a locked row's note lane. */
+  function getLockNote(row) {
+    if (getLock(row) !== IN_CODE) return __('Cannot change')
+    return page.value.developer_mode
+      ? __("Set in the app's code")
+      : __('Needs developer mode')
+  }
+
+  function isDisabled(row) {
+    return Boolean(frozen.value || getLock(row))
   }
 
   /** The row's properties a Property Setter of this site sets. */
   function getChanged(row) {
+    if (frozen.value) return []
     return getRowProperties(row).filter((key) =>
       page.value.changed?.includes(key),
     )
@@ -95,14 +102,40 @@ export function useSettingsRows(doctype, page, draft) {
     draft.refusal.value ? getRefusedRowKey(draft.refusal.value) : '',
   )
 
+  const autoname = computed(() => draft.get('autoname'))
+  const latest = shallowRef(null)
+  watchEffect(() => {
+    if (!latest.value && isCounted(autoname.value))
+      latest.value = getLatestName(doctype)
+  })
+  /** What the naming rule gives the next record, best effort. */
+  const nextName = computed(() =>
+    getNextName({
+      autoname: autoname.value,
+      series: getSeries(doctypeMeta.value),
+      latest: latest.value?.data,
+      getFieldLabel,
+    }),
+  )
+
   return {
+    groups,
+    facts,
+    frozen,
     fields,
-    getValueText,
     getLock,
-    isReadOnly,
+    getLockNote,
+    isDisabled,
     getChanged,
     reset,
     resetting,
     refusedRow,
+    nextName,
   }
+}
+
+// the naming_series field's default, else its first option
+function getSeries(meta) {
+  const field = meta?.fields?.find((one) => one.fieldname === 'naming_series')
+  return field?.default || field?.options?.split('\n')[0] || ''
 }

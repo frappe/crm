@@ -1,136 +1,112 @@
-<!-- The DocType page's Settings tab: the sections at the left, the open one alone at the right, as desk v2 draws them. Markup only: the row logic is in settingsRows.js and the edits in settingsDraft.js. Each row is one line: its label (help in the tooltip), a mark lane (a lock with its reason, or a dot for a value this site changed that turns into Reset on hover), and its control. A locked row shows its value as text. A refused save puts Frappe's reason as the one second line under its row. Changes go into the page's draft; the header's Save stores them. -->
+<!-- The DocType page's Settings tab: one centered column. A line of facts (kind, module, app, fields), then groups named by what they do. Each row is one line in three lanes that sit together: a label that states what happens (tooltip: what it does and desk's name for it), its control, and a note in words: Reset for a value this site changed, or why the row cannot change. A refused save puts Frappe's reason as the one second line under its row. Markup only: the row logic is in settingsRows.js and the edits in settingsDraft.js; the header's Save stores them. -->
 <template>
   <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto">
-    <div class="mx-auto flex w-full max-w-[1048px] gap-10 px-10 pb-24 pt-8">
-      <nav
-        :aria-label="__('Settings sections')"
-        class="sticky top-8 flex w-[200px] shrink-0 flex-col gap-0.5 self-start"
-      >
-        <Button
-          v-for="one in SETTINGS_SECTIONS"
-          :key="one.key"
-          :variant="one.key === current.key ? 'subtle' : 'ghost'"
-          :iconLeft="one.icon"
-          :label="__(one.label)"
-          class="!justify-start"
-          @click="emit('update:section', one.key)"
-        />
-      </nav>
-      <div class="min-w-0 max-w-[728px] flex-1">
-        <h2 class="mb-1 flex h-7 items-center text-lg-semibold text-ink-gray-9">
-          {{ __(current.label) }}
-        </h2>
-        <template v-if="!page">
+    <div
+      class="mx-auto flex w-full max-w-[54rem] flex-col gap-8 px-5 pb-24 pt-6"
+    >
+      <template v-if="!page">
+        <div class="flex flex-col">
+          <Skeleton class="mb-4 h-5 w-64 rounded" />
           <div
-            v-for="index in 7"
+            v-for="index in 8"
             :key="index"
-            class="flex h-10 items-center justify-between"
+            class="flex h-10 items-center gap-4"
           >
-            <Skeleton class="h-4 w-40 rounded" />
-            <Skeleton class="h-7 w-24 rounded" />
+            <Skeleton class="h-4 w-64 rounded" />
+            <Skeleton class="h-7 w-72 rounded" />
           </div>
-        </template>
-        <div
-          v-for="(group, index) in groups"
-          v-else
-          :key="group.label"
-          class="flex flex-col pb-1"
-          :class="index && 'border-t border-outline-gray-1 pt-3'"
-        >
-          <h3
-            v-if="groups.length > 1"
-            class="flex h-8 items-center text-base-medium text-ink-gray-9"
-          >
+        </div>
+      </template>
+      <template v-else>
+        <div class="flex flex-col gap-1">
+          <p class="text-base text-ink-gray-6">{{ facts }}</p>
+          <p v-if="frozen" class="text-base text-ink-gray-6">{{ frozen }}</p>
+        </div>
+        <section v-for="group in groups" :key="group.key" class="flex flex-col">
+          <h2 class="flex h-9 items-center text-lg-semibold text-ink-gray-9">
             {{ __(group.label) }}
-          </h3>
-          <template v-for="one in group.rows" :key="one.key">
+          </h2>
+          <template v-for="row in group.rows" :key="row.key">
             <div
-              class="group/row flex h-10 items-center gap-1"
-              :data-setting="one.key"
+              v-if="row.show !== 'next' || nextName"
+              class="flex min-h-10 items-center gap-4"
+              :data-setting="row.key"
             >
-              <Tooltip :text="__(one.help)">
+              <Tooltip :text="getRowHelp(row)">
                 <span
-                  class="truncate text-base"
+                  class="w-72 shrink-0 truncate text-base"
                   :class="
-                    refusedRow === one.key
+                    refusedRow === row.key
                       ? 'text-ink-red-5'
                       : 'text-ink-gray-8'
                   "
                 >
-                  {{ __(one.label) }}
+                  {{ __(row.label) }}
                 </span>
               </Tooltip>
-              <span class="grid size-7 shrink-0 place-items-center">
-                <Tooltip v-if="getLock(one)" :text="getLock(one)">
-                  <span
-                    class="lucide-lock size-3.5 text-ink-gray-4"
-                    :aria-label="__('Locked')"
-                  />
-                </Tooltip>
-                <template v-else-if="getChanged(one).length">
-                  <span
-                    class="size-1.5 rounded-full bg-surface-gray-7 group-focus-within/row:hidden group-hover/row:hidden"
-                    :aria-label="__('Changed on this site')"
-                  />
-                  <Tooltip
-                    :text="__('Reset to the value {0} sets', [page.app_title])"
-                  >
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon="lucide-rotate-ccw"
-                      :aria-label="__('Reset {0}', [__(one.label)])"
-                      :loading="resetting === one.key"
-                      class="!hidden group-focus-within/row:!flex group-hover/row:!flex"
-                      @click="reset(one)"
-                    />
-                  </Tooltip>
-                </template>
-              </span>
-              <span class="flex-1" />
               <div
-                class="flex shrink-0 items-center justify-end"
-                :class="one.show === 'naming' ? 'w-[26rem]' : 'w-80'"
+                class="flex min-w-0 shrink items-center"
+                :class="row.show === 'naming' ? 'w-[28rem]' : 'w-80'"
               >
                 <span
-                  v-if="isReadOnly(one)"
-                  class="truncate text-base text-ink-gray-7"
+                  v-if="row.show === 'next'"
+                  class="truncate text-base tabular-nums text-ink-gray-8"
                 >
-                  {{ getValueText(one) }}
+                  {{ nextName }}
                 </span>
                 <SettingControl
                   v-else
-                  :row="one"
+                  :row="row"
                   :draft="draft"
                   :page="page"
                   :fields="fields"
+                  :disabled="isDisabled(row)"
                 />
+              </div>
+              <div class="flex shrink-0 items-center whitespace-nowrap">
+                <Tooltip
+                  v-if="getChanged(row).length"
+                  :text="
+                    __('This site changed it. Reset to the value {0} sets.', [
+                      page.app_title,
+                    ])
+                  "
+                >
+                  <Button
+                    variant="ghost"
+                    iconLeft="lucide-rotate-ccw"
+                    :label="__('Reset')"
+                    :loading="resetting === row.key"
+                    @click="reset(row)"
+                  />
+                </Tooltip>
+                <Tooltip v-else-if="getLock(row)" :text="getLock(row)">
+                  <span class="truncate text-base text-ink-gray-5">
+                    {{ getLockNote(row) }}
+                  </span>
+                </Tooltip>
               </div>
             </div>
             <p
-              v-if="refusedRow === one.key"
+              v-if="refusedRow === row.key"
               role="alert"
-              class="pb-2 text-p-base text-ink-red-5"
+              class="pb-2 pl-[19rem] text-p-base text-ink-red-5"
             >
               {{ draft.refusal.value.message }}
             </p>
           </template>
-        </div>
-      </div>
+        </section>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup>
 import { Button, Skeleton, Tooltip } from 'frappe-ui'
-import { computed, nextTick, ref, toRef, watch } from 'vue'
+import { nextTick, ref, toRef, watch } from 'vue'
 import SettingControl from './SettingControl.vue'
 import { useSettingsRows } from './settingsRows'
-import {
-  SETTINGS_SECTIONS,
-  findSection,
-  getSectionGroups,
-} from './settingsCatalogue'
+import { getRowHelp } from './settingsCatalogue'
 
 const props = defineProps({
   /** The doctype whose settings these are. */
@@ -139,26 +115,23 @@ const props = defineProps({
   page: { type: Object, default: null },
   /** The page's settings draft (settingsDraft.js). */
   draft: { type: Object, required: true },
-  /** The open section's key. */
-  section: { type: String, default: '' },
   /** A row the finder picked, `{ key }`: it scrolls into view and takes focus. */
   focus: { type: Object, default: null },
 })
-const emit = defineEmits(['update:section'])
 
-const current = computed(() => findSection(props.section))
-const groups = computed(() =>
-  getSectionGroups(current.value.key, props.page?.kind),
-)
 const {
+  groups,
+  facts,
+  frozen,
   fields,
-  getValueText,
   getLock,
-  isReadOnly,
+  getLockNote,
+  isDisabled,
   getChanged,
   reset,
   resetting,
   refusedRow,
+  nextName,
 } = useSettingsRows(props.doctype, toRef(props, 'page'), props.draft)
 
 const scroller = ref(null)
@@ -171,5 +144,6 @@ watch(
     row?.scrollIntoView({ block: 'center' })
     row?.querySelector('input, button[role="switch"], button')?.focus()
   },
+  { immediate: true },
 )
 </script>

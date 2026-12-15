@@ -1,11 +1,7 @@
-import {
-  SETTINGS_SECTIONS,
-  findSection,
-  getSectionGroups,
-} from './settingsCatalogue'
+import { getGroups } from './settingsCatalogue'
 
 // What the DocType page's finder (Ctrl+J) finds: the doctype's fields and its
-// tables' row fields, and the Settings rows. Each group shows its first
+// tables' row fields, and the Settings rows by their label or desk's name. Each group shows its first
 // matches only, so the list stays short while you type.
 
 const SHOWN = 5
@@ -34,16 +30,16 @@ export function findItems(query, { doctypes, kind }) {
         })),
     )
     .filter((field) => matches(field.label))
-  const settings = SETTINGS_SECTIONS.flatMap((section) =>
-    getSectionGroups(section.key, kind).flatMap((group) =>
+  const settings = getGroups(kind)
+    .flatMap((group) =>
       group.rows.map((row) => ({
         key: row.key,
         label: __(row.label),
-        section: section.key,
-        suffix: __(findSection(section.key).label),
+        desk: __(row.desk),
+        suffix: __(group.label),
       })),
-    ),
-  ).filter((setting) => matches(setting.label))
+    )
+    .filter((setting) => matches(setting.label) || matches(setting.desk))
   return { fields: fields.slice(0, SHOWN), settings: settings.slice(0, SHOWN) }
 }
 

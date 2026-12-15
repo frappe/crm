@@ -69,7 +69,7 @@ const { usePageDraft } = await import('@/components/DoctypePage/pageDraft')
 const { useDraftHistory } = await import(
   '@/components/DoctypePage/draftHistory'
 )
-const { getRefusedRowKey, findRowSection } = await import(
+const { getRefusedRowKey } = await import(
   '@/components/DoctypePage/settingsCatalogue'
 )
 const { findItems, findFieldPart } = await import(
@@ -174,8 +174,6 @@ describe('the refused row', () => {
     expect(getRefusedRowKey({ keys, message: 'Something went wrong' })).toBe(
       'title_field',
     )
-    expect(findRowSection('search_fields')).toBe('list')
-    expect(findRowSection('naming')).toBe('naming')
   })
 })
 
@@ -353,8 +351,15 @@ describe('the finder', () => {
     ])
     expect(fields[1].partKey).toBe('Grid Row:CRM Products')
     expect(settings.map((item) => [item.label, item.suffix])).toEqual([
-      ['Title field', 'Form'],
-      ['Show the title in links', 'Form'],
+      ['Title', 'What a record shows'],
+      ['Links show the title, not the ID', 'What a record shows'],
+    ])
+  })
+
+  it('finds a setting by the name desk gives it', () => {
+    const { settings } = findItems('track seen', sources)
+    expect(settings.map((item) => [item.label, item.suffix])).toEqual([
+      ['Show unread records in bold', 'History'],
     ])
   })
 
@@ -374,9 +379,10 @@ describe('the finder', () => {
       ],
     }
     expect(findItems('field', many).fields).toHaveLength(5)
-    expect(findItems('submit', sources).settings).toEqual([])
+    expect(findItems('in the background', sources).settings).toEqual([])
     expect(
-      findItems('submit', { ...sources, kind: 'submittable' }).settings,
+      findItems('in the background', { ...sources, kind: 'submittable' })
+        .settings,
     ).toHaveLength(1)
   })
 

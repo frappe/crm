@@ -26,17 +26,17 @@ const SITE_RULES = [
   'Random',
   'By script',
 ]
-// the rules whose autoname is all there is: no pattern to type
+// the rules whose autoname is all there is: no pattern to type (a naming
+// series' pattern is its field's options)
 const FIXED_RULES = [
   'Set by user',
+  'By "Naming Series" field',
   'Autoincrement',
   'Random',
   'UUID',
   'By script',
 ]
 const PATTERN_PLACEHOLDERS = {
-  'By fieldname': 'field:email',
-  'By "Naming Series" field': 'naming_series:',
   Expression: 'DEAL-.#####',
   'Expression (old style)': 'format:DEAL-{#####}',
 }

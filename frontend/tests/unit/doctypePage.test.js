@@ -134,7 +134,11 @@ const slot = (name) => ({
 const control = (name) => ({
   props: ['modelValue', 'options', 'disabled'],
   setup: (p) => () =>
-    h('u', { 'data-control': name }, String(p.modelValue ?? '')),
+    h(
+      'u',
+      { 'data-control': name, 'data-disabled': String(Boolean(p.disabled)) },
+      String(p.modelValue ?? ''),
+    ),
 })
 vi.mock('frappe-ui', () => ({
   Combobox: control('Combobox'),
@@ -176,7 +180,9 @@ vi.mock('frappe-ui', () => ({
   },
   Tabs: slot('Tabs'),
   TabPanel: slot('TabPanel'),
-  createResource: () => page,
+  // the page's own answer; the pickers' and next-name lists stay empty
+  createResource: (options) =>
+    options?.url?.includes('get_doctype_page') ? page : { data: null },
   dialog: { confirm: (options) => confirms.push(options) },
   toast: {
     success: (text) => toasts.push(['success', text]),
@@ -230,9 +236,10 @@ const { getDoctypePageItem } = await import(
 const { doctypePageCommands } = await import(
   '@/components/CommandPalette/doctypePageCommands'
 )
-const { formatSetting, getSectionGroups } = await import(
+const { getGroups, getFacts, getRowHelp } = await import(
   '@/components/DoctypePage/settingsCatalogue'
 )
+const { getNextName } = await import('@/components/DoctypePage/nextName')
 const { useSettingsDraft } = await import(
   '@/components/DoctypePage/settingsDraft'
 )
@@ -309,7 +316,7 @@ const menuLabels = (options) =>
   options.flatMap((group) => group.options.map((option) => option.label))
 
 describe('the DocType page address', () => {
-  it('reads the tab and the part or section from the hash', () => {
+  it('reads the tab and the part from the hash', () => {
     expect(parseDoctypePageHash('')).toEqual({ tab: 'layout', part: null })
     expect(parseDoctypePageHash('#layout/side-panel')).toEqual({
       tab: 'layout',
@@ -321,11 +328,10 @@ describe('the DocType page address', () => {
     })
     expect(parseDoctypePageHash('#doctype-settings')).toEqual({
       tab: 'settings',
-      section: null,
     })
+    // an older address with a section still opens the tab
     expect(parseDoctypePageHash('#doctype-settings/form')).toEqual({
       tab: 'settings',
-      section: 'form',
     })
     expect(parseDoctypePageHash('#details')).toEqual({
       tab: 'layout',
@@ -333,10 +339,10 @@ describe('the DocType page address', () => {
     })
   })
 
-  it('writes the hash each part and section reads back from', () => {
+  it('writes the hash each part and the Settings tab read back from', () => {
     for (const key of ['Details', 'Quick Entry', 'Grid Row:CRM Products'])
       expect(parseDoctypePageHash(getLayoutHash(key)).part).toBe(key)
-    expect(getSettingsHash('list')).toBe('#doctype-settings/list')
+    expect(getSettingsHash()).toBe('#doctype-settings')
     // CRM's own Settings dialog keeps its address
     expect(parseDoctypePageHash('#settings/general').tab).toBe('layout')
   })
@@ -550,55 +556,123 @@ describe('the page', () => {
 })
 
 describe('the Settings tab', () => {
-  const text = (one, data = PAGE) =>
-    formatSetting(one, data, (name) =>
-      name === 'organization' ? 'Organization' : '',
-    )
+  const labels = (kind) => getGroups(kind).map((group) => group.label)
   const row = (key, kind = 'regular') =>
-    ['naming', 'form', 'list', 'email']
-      .flatMap((section) => getSectionGroups(section, kind))
+    getGroups(kind)
       .flatMap((group) => group.rows)
       .find((one) => one.key === key)
+  const drawSettings = (data = PAGE) =>
+    draw(DoctypeSettings, {
+      doctype: 'CRM Deal',
+      page: data,
+      draft: makeSettingsDraft(data),
+    })
+  const lane = (root, key) =>
+    root.querySelector(`[data-setting="${key}"]`).lastElementChild.textContent
 
-  it('reads values as people know them', () => {
-    expect(text(row('naming'))).toBe('Expression · CRM-DEAL-.YYYY.-.#####')
-    expect(text(row('sort'))).toBe('Last Updated On · Newest first')
-    expect(text(row('search_fields'))).toBe('Organization, email')
-    expect(text(row('title_field'))).toBe('Organization')
-    expect(text(row('allow_rename'))).toBe('Off')
-    expect(text(row('max_attachments'))).toBe('No limit')
-    expect(text(row('image_field'))).toBe('Not set')
-    expect(text(row('kind'))).toBe('Regular')
-  })
-
-  it('shows Submit in the background only for submittable doctypes, table editing only for rows', () => {
+  it('groups the rows by what they do, and drops what a kind lacks', () => {
+    expect(labels('regular')).toEqual([
+      'Record IDs',
+      'What a record shows',
+      'Creating records',
+      'History',
+      'Attachments',
+      'Lists and search',
+      'Email and print',
+    ])
+    expect(labels('child')).toEqual([
+      'What a record shows',
+      'History',
+      'As rows of a table',
+    ])
+    expect(labels('single')).toEqual([
+      'What a record shows',
+      'History',
+      'Attachments',
+    ])
     expect(row('queue_in_background')).toBeUndefined()
     expect(row('queue_in_background', 'submittable')).toBeTruthy()
-    expect(row('editable_grid')).toBeUndefined()
     expect(row('editable_grid', 'child')).toBeTruthy()
   })
 
-  it('marks locked and changed rows on a standard doctype, none on core', async () => {
-    let root = await draw(DoctypeSettings, {
-      doctype: 'CRM Deal',
-      page: PAGE,
-      draft: makeSettingsDraft(),
-      section: 'form',
-    })
-    const mark = (key) =>
-      root
-        .querySelector(`[data-setting="${key}"] [aria-label]`)
-        ?.getAttribute('aria-label')
-    expect(mark('title_field')).toBe('Changed on this site')
-    expect(mark('kind')).toBe('Locked')
+  it('says what a row does, and desk’s name for it in the tooltip', () => {
+    expect(row('track_seen').label).toBe('Show unread records in bold')
+    expect(getRowHelp(row('track_seen'))).toContain('Track Seen')
+  })
+
+  it('puts kind, module, app and fields in one line of facts', () => {
+    expect(getFacts(PAGE, 64)).toBe(
+      'Regular doctype · Module FCRM · Frappe CRM · 64 fields',
+    )
+    expect(getFacts({ ...PAGE, standing: 'custom' }, 3)).toContain(
+      'Made on this site',
+    )
+  })
+
+  it('works out the next record’s name from the autoname', () => {
+    const year = String(new Date().getFullYear())
+    const next = (autoname, extra = {}) =>
+      getNextName({
+        autoname,
+        getFieldLabel: (name) =>
+          name === 'organization' ? 'Organization' : '',
+        ...extra,
+      })
+    expect(
+      next('naming_series:', {
+        series: 'CRM-DEAL-.YYYY.-',
+        latest: `CRM-DEAL-${year}-00041`,
+      }),
+    ).toBe(`CRM-DEAL-${year}-00042`)
+    expect(next('INV-.####', { latest: 'Other-7' })).toBe('INV-0001')
+    expect(next('format:Q-{YYYY}-{###}')).toBe(`Q-${year}-001`)
+    expect(next('autoincrement', { latest: '41' })).toBe('42')
+    expect(next('field:organization')).toBe("The record's Organization")
+    expect(next('prompt')).toBe('The ID the person types')
+    expect(next('')).toBe('')
+  })
+
+  it('notes Reset on a changed row and why a locked row cannot change, in words', async () => {
+    const root = await drawSettings()
+    expect(lane(root, 'title_field')).toBe('Reset')
+    expect(lane(root, 'allow_rename')).toBe('Needs developer mode')
+    expect(
+      root.querySelector('[data-setting="allow_rename"] [data-control]').dataset
+        .disabled,
+    ).toBe('true')
+    expect(root.textContent).toContain(
+      'Regular doctype · Module FCRM · Frappe CRM · 1 fields',
+    )
     app.unmount()
-    root = await draw(DoctypeSettings, {
-      doctype: 'CRM Deal',
-      page: { ...PAGE, standing: 'core' },
-      draft: makeSettingsDraft(),
-      section: 'naming',
+    const dev = await drawSettings({ ...PAGE, developer_mode: true })
+    expect(lane(dev, 'allow_rename')).toBe("Set in the app's code")
+  })
+
+  it('says once why a core doctype cannot change, with no notes', async () => {
+    const reason = 'Core DocTypes cannot be customized.'
+    const root = await drawSettings({
+      ...PAGE,
+      standing: 'core',
+      can_change_settings: false,
+      locked: { allow_rename: reason, title_field: reason },
     })
-    expect(mark('allow_rename')).toBeUndefined()
+    expect(root.textContent).toContain(reason)
+    expect(lane(root, 'title_field')).toBe('')
+    expect(lane(root, 'allow_rename')).toBe('')
+    expect(
+      root.querySelector('[data-setting="title_field"] [data-control]').dataset
+        .disabled,
+    ).toBe('true')
+  })
+
+  it('draws Hide Copy as "Records can be duplicated", on when it is off', async () => {
+    const root = await drawSettings({
+      ...PAGE,
+      settings: { ...PAGE.settings, allow_copy: 0 },
+    })
+    const copy = root.querySelector('[data-setting="allow_copy"]')
+    expect(copy.textContent).toContain('Records can be duplicated')
+    expect(copy.querySelector('[data-control]').textContent).toBe('true')
   })
 })
 
@@ -608,12 +682,11 @@ describe('editing settings on the page', () => {
       (button) => button.textContent === 'Save',
     )
 
-  it('draws a control for each row it can change, the value for a locked one', async () => {
+  it('draws a control for each row, disabled for a locked one', async () => {
     const root = await draw(DoctypeSettings, {
       doctype: 'CRM Deal',
       page: PAGE,
       draft: makeSettingsDraft(),
-      section: 'naming',
     })
     const naming = root.querySelector('[data-setting="naming"]')
     expect(
@@ -626,13 +699,12 @@ describe('editing settings on the page', () => {
       ['TextInput', 'CRM-DEAL-.YYYY.-.#####'],
     ])
     const rename = root.querySelector('[data-setting="allow_rename"]')
-    expect(rename.querySelector('[data-control]')).toBeNull()
-    expect(rename.textContent).toContain('Off')
+    expect(rename.querySelector('[data-control]').dataset.disabled).toBe('true')
   })
 
   it('joins the one draft and Save, and sends only the changed settings', async () => {
     page.data = PAGE
-    route.hash = '#doctype-settings/form'
+    route.hash = '#doctype-settings'
     const root = await drawPage()
     const settings = findDraft()
     settings.set('title_field', 'email')
@@ -649,7 +721,7 @@ describe('editing settings on the page', () => {
     expect(server.metaReloads).toBe(1)
   })
 
-  it('shows a refusal under its row, and opens that row’s section', async () => {
+  it('shows a refusal under its row, and opens the Settings tab', async () => {
     page.data = PAGE
     route.hash = '#layout/details'
     const root = await drawPage()
@@ -659,7 +731,7 @@ describe('editing settings on the page', () => {
     await vi.waitFor(() =>
       expect(toasts.at(-1)).toEqual(['error', 'Not saved']),
     )
-    expect(replaced.at(-1).hash).toBe('#doctype-settings/naming')
+    expect(replaced.at(-1).hash).toBe('#doctype-settings')
     await nextTick()
     const alert = root.querySelector('[role="alert"]')
     expect(alert.textContent.trim()).toBe('Invalid fieldname nope in autoname')
@@ -667,16 +739,15 @@ describe('editing settings on the page', () => {
     expect(root.textContent).toContain('[Not saved]')
   })
 
-  it('resets a setting this site changed from its dot', async () => {
+  it('resets a setting this site changed from its Reset button', async () => {
     const root = await draw(DoctypeSettings, {
       doctype: 'CRM Deal',
       page: PAGE,
       draft: makeSettingsDraft(),
-      section: 'form',
     })
     const reset = [
       ...root.querySelectorAll('[data-setting="title_field"] b'),
-    ].at(-1)
+    ].find((button) => button.textContent === 'Reset')
     reset.click()
     await vi.waitFor(() => expect(server.calls).toHaveLength(1))
     expect(server.calls[0]).toEqual([
@@ -685,12 +756,12 @@ describe('editing settings on the page', () => {
     ])
   })
 
-  it('opens a found setting at its section, and a found field in its part', async () => {
+  it('opens a found setting in the Settings tab, and a found field in its part', async () => {
     page.data = PAGE
     await drawPage()
     finder.attrs.onPickSetting({ key: 'search_fields' })
     await nextTick()
-    expect(replaced.at(-1).hash).toBe('#doctype-settings/list')
+    expect(replaced.at(-1).hash).toBe('#doctype-settings')
     finder.attrs.onPickField({
       fieldname: 'qty',
       partKey: 'Grid Row:CRM Products',

@@ -167,9 +167,7 @@
         :doctype="name"
         :page="page"
         :draft="pageDraft.settings"
-        :section="address.section || ''"
         :focus="focusedSetting"
-        @update:section="openSection"
       />
     </TabPanel>
   </Tabs>
@@ -237,7 +235,7 @@ import DoctypeSettings from './DoctypeSettings.vue'
 import { findFieldPart } from './finderItems'
 import { usePageDraft } from './pageDraft'
 import { getPartOptions } from './partMenu'
-import { findRowSection, getRefusedRowKey } from './settingsCatalogue'
+import { getRefusedRowKey } from './settingsCatalogue'
 
 const props = defineProps({
   /** "DocType": the page replaces its record page. */
@@ -375,9 +373,7 @@ const moreMenu = computed(() =>
 
 function openTab(tab) {
   const hash =
-    tab === 'settings'
-      ? getSettingsHash(address.value.section || 'naming')
-      : getLayoutHash(part.value.key)
+    tab === 'settings' ? getSettingsHash() : getLayoutHash(part.value.key)
   router.replace({ path: route.path, query: route.query, hash })
 }
 
@@ -386,14 +382,6 @@ function openPart(key) {
     path: route.path,
     query: route.query,
     hash: getLayoutHash(key),
-  })
-}
-
-function openSection(section) {
-  router.replace({
-    path: route.path,
-    query: route.query,
-    hash: getSettingsHash(section),
   })
 }
 
@@ -451,10 +439,10 @@ function whenLoaded(each, then) {
   })
 }
 
-// a setting opens its section, scrolled to its row
+// a setting opens the Settings tab, scrolled to its row
 const focusedSetting = ref(null)
 function openSetting({ key }) {
-  openSection(findRowSection(key))
+  openTab('settings')
   focusedSetting.value = { key }
 }
 
@@ -485,7 +473,7 @@ function getSavedParts(parts, failed) {
   return parts.slice(0, parts.indexOf(failed.editor.part))
 }
 
-// the refused setting's section opens; Frappe's reason is under its row
+// the Settings tab opens at the refused row; Frappe's reason is under it
 function showSettingsRefusal() {
   openSetting({ key: getRefusedRowKey(pageDraft.settings.refusal.value) })
   toast.error(__('Not saved'))

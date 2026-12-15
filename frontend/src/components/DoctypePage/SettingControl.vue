@@ -1,10 +1,13 @@
-<!-- One Settings row's control, by the row's `show` (settingsCatalogue.js): a switch, a field picker that takes the typing, the fields of Search by, the naming rule with its pattern, the sort field with its order, a record picker, a number or text. It reads and writes the page's settings draft. -->
+<!-- One Settings row's control, by the row's `show` (settingsCatalogue.js): a switch (on when the property is off for an `inverted` row), a field picker that takes the typing, the fields of a search, the naming rule with its pattern (a field picker for By fieldname, nothing for a rule without one), the sort field with its order, a record picker, a number with its unit, or text. It reads and writes the page's settings draft; `disabled` draws it for reading only. -->
 <template>
   <Switch
     v-if="row.show === 'check'"
-    :modelValue="Boolean(value)"
+    :modelValue="Boolean(value) !== Boolean(row.inverted)"
+    :disabled="disabled"
     :aria-label="__(row.label)"
-    @update:modelValue="(on) => set(row.key, on ? 1 : 0)"
+    @update:modelValue="
+      (on) => set(row.key, on !== Boolean(row.inverted) ? 1 : 0)
+    "
   />
   <div v-else-if="row.show === 'naming'" class="flex w-full gap-2">
     <Select
@@ -12,14 +15,29 @@
       :options="namingRules"
       :placeholder="__('Pick a rule')"
       :aria-label="__('Naming rule')"
+      :disabled="disabled"
       size="md"
-      class="w-56 shrink-0"
+      class="w-52 shrink-0"
       @update:modelValue="setNamingRule"
     />
+    <Combobox
+      v-if="draft.get('naming_rule') === 'By fieldname'"
+      :modelValue="draft.get('autoname')?.replace(/^field:/, '') || null"
+      :options="fields"
+      :placeholder="__('Pick a field')"
+      :aria-label="__('Name field')"
+      :disabled="disabled"
+      size="md"
+      class="min-w-0 flex-1"
+      @update:modelValue="
+        (name) => set('autoname', name ? `field:${name}` : '')
+      "
+    />
     <TextInput
+      v-else-if="hasPattern(draft.get('naming_rule'))"
       :modelValue="draft.get('autoname')"
       :placeholder="getPatternPlaceholder(draft.get('naming_rule'))"
-      :disabled="!hasPattern(draft.get('naming_rule'))"
+      :disabled="disabled"
       :aria-label="__('Name pattern')"
       size="md"
       class="min-w-0 flex-1"
@@ -32,6 +50,7 @@
       :options="sortFields"
       :placeholder="__('Pick a field')"
       :aria-label="__('Sort field')"
+      :disabled="disabled"
       size="md"
       class="min-w-0 flex-1"
       @update:modelValue="(name) => set('sort_field', name || '')"
@@ -40,6 +59,7 @@
       :modelValue="draft.get('sort_order') || null"
       :options="sortOrders"
       :aria-label="__('Sort order')"
+      :disabled="disabled"
       size="md"
       class="w-36 shrink-0"
       @update:modelValue="(order) => set('sort_order', order)"
@@ -51,6 +71,7 @@
     :options="fieldOptions"
     :placeholder="__('Pick a field')"
     :aria-label="__(row.label)"
+    :disabled="disabled"
     size="md"
     class="w-full"
     @update:modelValue="(name) => set(row.key, name || '')"
@@ -62,6 +83,7 @@
       :options="fieldOptions"
       :placeholder="__('Pick fields')"
       :aria-label="__(row.label)"
+      :disabled="disabled"
       size="md"
       class="w-full"
       @update:modelValue="(names) => set(row.key, joinFields(names))"
@@ -72,6 +94,7 @@
     :modelValue="value || null"
     :options="linkModes"
     :aria-label="__(row.label)"
+    :disabled="disabled"
     size="md"
     class="w-full"
     @update:modelValue="(mode) => set(row.key, mode)"
@@ -83,25 +106,33 @@
     :loading="links.loading && !links.data"
     :placeholder="__(row.placeholder)"
     :aria-label="__(row.label)"
+    :disabled="disabled"
     size="md"
     class="w-full"
     @update:modelValue="(name) => set(row.key, name || '')"
   />
-  <TextInput
-    v-else-if="row.show === 'limit'"
-    type="number"
-    min="0"
-    :modelValue="value"
-    :aria-label="__(row.label)"
-    size="md"
-    class="w-24"
-    @update:modelValue="
-      (text) => set(row.key, Math.max(0, parseInt(text) || 0))
-    "
-  />
+  <div v-else-if="row.show === 'limit'" class="flex w-full items-center gap-2">
+    <TextInput
+      type="number"
+      min="0"
+      :modelValue="value"
+      :disabled="disabled"
+      :aria-label="__(row.label)"
+      size="md"
+      class="w-20 shrink-0"
+      @update:modelValue="
+        (text) => set(row.key, Math.max(0, parseInt(text) || 0))
+      "
+    />
+    <span class="min-w-0 truncate text-base text-ink-gray-6">
+      {{ __(row.unit) }}
+    </span>
+  </div>
   <TextInput
     v-else
     :modelValue="value"
+    :placeholder="row.placeholder && __(row.placeholder)"
+    :disabled="disabled"
     :aria-label="__(row.label)"
     size="md"
     class="w-full"
@@ -132,6 +163,8 @@ const props = defineProps({
   page: { type: Object, required: true },
   /** The doctype's fields that hold a value, `[{ label, value: fieldname, fieldtype }]`. */
   fields: { type: Array, default: () => [] },
+  /** Draw the value for reading only. */
+  disabled: { type: Boolean, default: false },
 })
 
 const value = computed(() => props.draft.get(props.row.key))
