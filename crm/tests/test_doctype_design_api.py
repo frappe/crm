@@ -216,6 +216,13 @@ class TestStandardDoctypeDesign(IntegrationTestCase):
 		result = customize.rename_field(STANDARD_DOCTYPE, "title", "headline")
 
 		self.assertEqual(result["layouts"], ["Details", "Side Panel"])
+		self.assertEqual(
+			result["written"],
+			[
+				"crm/fcrm/doctype/test_crm_design_thing/test_crm_design_thing.json",
+				"crm/crm_pages/doctypes/test_crm_design_thing/layouts.json",
+			],
+		)
 		self.assertEqual(frappe.db.get_value(STANDARD_DOCTYPE, record.name, "headline"), "One")
 		self.assertEqual(frappe.db.get_value("DocType", STANDARD_DOCTYPE, "title_field"), "headline")
 		self.assertEqual(
@@ -224,6 +231,48 @@ class TestStandardDoctypeDesign(IntegrationTestCase):
 		self.assertEqual(
 			get_site_layout(STANDARD_DOCTYPE, "Side Panel")[0]["columns"][0]["fields"], ["headline"]
 		)
+
+	def test_design_saves_say_which_files_they_wrote(self):
+		doctype_file = "crm/fcrm/doctype/test_crm_design_thing/test_crm_design_thing.json"
+		layouts_file = "crm/crm_pages/doctypes/test_crm_design_thing/layouts.json"
+		layout = customize.save_form_layout(
+			STANDARD_DOCTYPE,
+			"Details",
+			sections=[SECTION],
+			fields={"title": {"label": "Name of thing"}},
+			mode="Design",
+		)
+		self.assertEqual(layout["written"], [doctype_file, layouts_file])
+		track_seen = 1 - doctype_page.get_doctype_page(STANDARD_DOCTYPE, "Design")["settings"]["track_seen"]
+		page = doctype_page.save_doctype_settings(STANDARD_DOCTYPE, {"track_seen": track_seen}, "Design")
+		self.assertEqual(page["written"], [doctype_file])
+		unchanged = doctype_page.save_doctype_settings(STANDARD_DOCTYPE, {"track_seen": track_seen}, "Design")
+		self.assertEqual(unchanged["written"], [])
+		self.assertNotIn(
+			"written", customize.save_form_layout(STANDARD_DOCTYPE, "Details", sections=[SECTION])
+		)
+
+	def test_design_parts_say_which_app_ships_them(self):
+		self.assertNotIn("shipped", customize.get_layout_parts(STANDARD_DOCTYPE))
+		self.assertEqual(
+			customize.get_layout_parts(STANDARD_DOCTYPE, "Design")["shipped"],
+			{"Details": None, "Side Panel": None, "Quick Entry": None, "Required Fields": None},
+		)
+		customize.save_form_layout(STANDARD_DOCTYPE, "Details", sections=[SECTION], mode="Design")
+		shipped = customize.get_layout_parts(STANDARD_DOCTYPE, "Design")["shipped"]
+		self.assertEqual((shipped["Details"], shipped["Side Panel"]), ("Frappe CRM", None))
+
+	def test_design_offers_every_type(self):
+		title = get_field(customize.get_form_layout(STANDARD_DOCTYPE, "Details", mode="Design"), "title")
+		self.assertIn("Link", title["allowed_fieldtypes"])
+		self.assertNotIn(
+			"Link",
+			get_field(customize.get_form_layout(STANDARD_DOCTYPE, "Details"), "title")["allowed_fieldtypes"],
+		)
+		customize.save_form_layout(
+			STANDARD_DOCTYPE, "Details", fields={"notes": {"fieldtype": "Data"}}, mode="Design"
+		)
+		self.assertEqual(frappe.get_meta(STANDARD_DOCTYPE).get_field("notes").fieldtype, "Data")
 
 	def test_rename_refuses_a_taken_name(self):
 		for taken in ("notes", SITE_FIELD, "title"):
@@ -257,6 +306,10 @@ class TestStandardDoctypeDesign(IntegrationTestCase):
 
 def get_sections(layout: list) -> list:
 	return layout[0]["sections"] if layout and "sections" in layout[0] else layout
+
+
+def get_field(layout: dict, fieldname: str) -> dict:
+	return next(field for field in layout["fields"] if field["fieldname"] == fieldname)
 
 
 def get_placed(layout: dict) -> set[str]:

@@ -140,11 +140,19 @@ def get_fields(doctype: str, design: bool = False) -> list[dict]:
 				"is_custom_field": bool(field.get("is_custom_field")),
 				"can_delete": not reason,
 				"cannot_delete_reason": reason,
-				"allowed_fieldtypes": get_allowed_fieldtypes(field, NEW_FIELD_TYPES),
+				"allowed_fieldtypes": get_fieldtypes(field, design),
 				**{key: field.get(key) or get_empty_value(key) for key in (*PROPERTIES, *MORE_PROPERTIES)},
 			}
 		)
 	return fields
+
+
+def get_fieldtypes(field, design: bool = False) -> list[str]:
+	"""The types `field` can change to, its own first: Customize Form's safe changes, or in Design every
+	type a new field can have (the DocType's save, and the database, refuse a change that cannot be made)."""
+	if not design:
+		return get_allowed_fieldtypes(field, NEW_FIELD_TYPES)
+	return [field.fieldtype, *sorted(set(NEW_FIELD_TYPES) - {field.fieldtype})]
 
 
 def get_docfields(doctype: str, design: bool = False) -> list:
@@ -313,15 +321,17 @@ def set_properties(doctype: str, fieldname: str, properties: dict, design: bool 
 	if unknown:
 		frappe.throw(_("Cannot change {0} here").format(", ".join(sorted(unknown))))
 	field = get_layout_field(doctype, fieldname, design)
-	if properties.get("fieldtype") not in (None, *get_allowed_fieldtypes(field, NEW_FIELD_TYPES)):
+	if properties.get("fieldtype") not in (None, *get_fieldtypes(field, design)):
 		frappe.throw(_("{0} cannot become a {1} field").format(field.label, properties["fieldtype"]))
 	check_column_values(
 		properties.get("fieldtype") or field.fieldtype, get_changed(field, properties), field.label
 	)
 	is_custom_field = field.get("is_custom_field")
 	if is_custom_field or design or frappe.get_meta(doctype).custom:
-		# the field's options are its own; the Custom Field's or DocType's save updates the table
-		check_column_changes(doctype, field, properties, [k for k in COLUMN_PROPERTIES if k != "options"])
+		# the field's options are its own; the Custom Field's or DocType's save updates the table, and in
+		# Design the DocType's save takes any type
+		skipped = ("options", "fieldtype") if design else ("options",)
+		check_column_changes(doctype, field, properties, [k for k in COLUMN_PROPERTIES if k not in skipped])
 		if is_custom_field:
 			custom_field = frappe.get_doc("Custom Field", {"dt": doctype, "fieldname": fieldname})
 			custom_field.update(get_custom_field_values(properties))

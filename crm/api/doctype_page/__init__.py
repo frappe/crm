@@ -52,7 +52,9 @@ def get_doctype_page(doctype: str, mode: Mode | None = None) -> dict:
 def save_doctype_settings(doctype: str, values: dict, mode: Mode | None = None) -> dict:
 	"""Save a DocType's settings in one mode; return the page.
 
-	Returns the page as get_doctype_page does. Only the settings that differ are written. A standard doctype saves through Customize Form, so its
+	Returns the page as get_doctype_page does; in Design also written: the files the save wrote, from
+	their app's repository, such as ["crm/fcrm/doctype/crm_deal/crm_deal.json"] (none on a custom doctype
+	or when nothing changed). Only the settings that differ are written. A standard doctype saves through Customize Form, so its
 	checks run (naming, title field, search fields...) and their message comes back as the error; a
 	custom doctype saves the DocType itself. A core doctype, an unknown setting or a locked one is refused.
 	Design saves the DocType itself; on a standard doctype (developer mode) Frappe writes its app JSON.
@@ -63,8 +65,11 @@ def save_doctype_settings(doctype: str, values: dict, mode: Mode | None = None) 
 	mode: "Customize" or "Design"; leave out for the one get_doctype_page serves. A refused mode throws its reason.
 	"""
 	frappe.only_for("System Manager")
-	DoctypeSettings(doctype, mode).save(values)
-	return DoctypeSettings(doctype, mode).payload
+	written = DoctypeSettings(doctype, mode).save(values)
+	page = DoctypeSettings(doctype, mode).payload
+	if page["mode"] == "Design":
+		page["written"] = written
+	return page
 
 
 @frappe.whitelist(methods=["POST"])

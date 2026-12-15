@@ -5,6 +5,7 @@ from frappe import _
 from frappe.model.utils.rename_field import rename_field as rename_field_values
 
 from crm.form_layout.app_layout import STORED_TYPES, get_app_layout, write_app_layout
+from crm.form_layout.design import get_doctype_file
 from crm.form_layout.doctype_fields import get_row
 from crm.form_layout.site_layout import get_site_layouts, set_site_layout
 from crm.form_layout.store import field_name
@@ -13,9 +14,10 @@ from crm.form_layout.store import field_name
 FIELD_SETTINGS = ("title_field", "image_field", "sort_field", "subject_field", "sender_field")
 
 
-def rename_field(doctype: str, old: str, new: str) -> list[str]:
+def rename_field(doctype: str, old: str, new: str) -> dict:
 	"""Rename `old` to `new` on the DocType and copy its values, as a Frappe patch's rename_field does;
-	return the layout parts that placed it. The old column and its values stay, as when a field is deleted."""
+	return {layouts, written}: the layout parts that placed it and the app files written. The old column
+	and its values stay, as when a field is deleted."""
 	check_new_fieldname(doctype, old, new)
 	doc = frappe.get_doc("DocType", doctype)
 	get_row(doc, old).fieldname = new
@@ -28,7 +30,9 @@ def rename_field(doctype: str, old: str, new: str) -> list[str]:
 		)
 	doc.save()
 	rename_field_values(doctype, old, new)
-	return rename_in_layouts(doctype, old, new, doc.custom)
+	written = [get_doctype_file(doctype)]
+	layouts = rename_in_layouts(doctype, old, new, doc.custom, written)
+	return {"layouts": layouts, "written": [path for path in written if path]}
 
 
 def check_new_fieldname(doctype: str, old: str, new: str):
@@ -47,15 +51,18 @@ def check_new_fieldname(doctype: str, old: str, new: str):
 		)
 
 
-def rename_in_layouts(doctype: str, old: str, new: str, custom: bool) -> list[str]:
-	"""Rename the field in this site's layouts and, for a standard doctype, in the app's layouts.json."""
+def rename_in_layouts(doctype: str, old: str, new: str, custom: bool, written: list) -> list[str]:
+	"""Rename the field in this site's layouts and, for a standard doctype, in the app's layouts.json
+	(each file written is added to `written`)."""
 	parts = set()
 	# the app's first: a site row equal to the renamed app layout is then dropped
 	for part in [] if custom else STORED_TYPES:
 		layout = get_app_layout(doctype, part)
 		if layout and renamed(layout, old, new):
-			write_app_layout(doctype, part, layout)
+			path = write_app_layout(doctype, part, layout)
 			parts.add(part)
+			if path not in written:
+				written.append(path)
 	for _doctype, part, layout in get_site_layouts(doctype):
 		if renamed(layout, old, new):
 			set_site_layout(doctype, part, layout)

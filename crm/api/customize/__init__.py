@@ -6,7 +6,12 @@ from frappe.utils import escape_html
 
 from crm.form_layout import fields as form_fields
 from crm.form_layout import rename
-from crm.form_layout.design import AppLayoutStore, check_no_site_custom_fields, get_layout_store
+from crm.form_layout.design import (
+	AppLayoutStore,
+	check_no_site_custom_fields,
+	get_doctype_file,
+	get_layout_store,
+)
 from crm.form_layout.mode import Mode, check_design, get_mode_refusal, get_served_mode
 from crm.form_layout.parts import get_parts
 from crm.form_layout.store import remove_field_from_layouts
@@ -70,6 +75,8 @@ def get_layout_parts(doctype: str, mode: Mode = "Customize") -> dict:
 	changed: the doctype's own parts ("Details", "Side Panel", "Quick Entry", "Required Fields") whose
 	layout this site changed, so Reset puts back another one; a table's changed says the same of its
 	"Grid Row" layout. In Design changed is always empty: the app's file is the layout.
+	In Design also shipped: {part: app title or null} for the doctype's own parts, the app whose
+	layouts.json ships each (such as "Frappe CRM"), and each table's shipped says the same of its "Grid Row".
 	doctype: the DocType whose tables to return.
 	mode: "Customize" (this site's fields and layouts) or "Design" (the DocType's own fields, the app's layouts).
 	"""
@@ -93,7 +100,9 @@ def save_form_layout(
 ) -> dict:
 	"""Save a part's layout and field changes for every user.
 
-	Returns the layout as get_form_layout does. New fields are made first, as Custom Fields (on a custom
+	Returns the layout as get_form_layout does; in Design also written: the files the save wrote, from
+	their app's repository, such as ["crm/fcrm/doctype/crm_deal/crm_deal.json",
+	"crm/crm_pages/doctypes/crm_deal/layouts.json"] (none on a custom doctype). New fields are made first, as Custom Fields (on a custom
 	doctype and in Design, as rows of the DocType); sections name them by their `key`. A core doctype takes no fields.
 	doctype: the DocType whose layout to save; for "Grid Row", the table's child DocType.
 	part: "Details", "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
@@ -126,13 +135,18 @@ def save_form_layout(
 	}
 	for fieldname, properties in (fields or {}).items():
 		form_fields.set_properties(doctype, fieldname, properties, design)
+	written = []
 	if fields or new_fields:
 		frappe.clear_cache(doctype=doctype)
+		written.append(design and get_doctype_file(doctype))
 	if sections is not None:
 		for column in (column for section in sections for column in section["columns"]):
 			column["fields"] = [fieldnames.get(fieldname, fieldname) for fieldname in column["fields"]]
-		store.save(sections, tabs)
-	return get_layout_response(doctype, part, parent_doctype=parent_doctype, mode=mode)
+		written.append(store.save(sections, tabs))
+	response = get_layout_response(doctype, part, parent_doctype=parent_doctype, mode=mode)
+	if design:
+		response["written"] = [path for path in written if path]
+	return response
 
 
 @frappe.whitelist(methods=["POST"])
@@ -206,8 +220,9 @@ def delete_custom_field(
 def rename_field(doctype: str, fieldname: str, new_fieldname: str, parent_doctype: str | None = None) -> dict:
 	"""Rename a DocType's own field in Design mode, values and CRM layouts with it.
 
-	Returns {fieldname, new_fieldname, layouts}: layouts are the parts whose layout placed it, now renamed
-	in this site's rows and the app's layouts.json. Values move to the new column as a patch's rename_field
+	Returns {fieldname, new_fieldname, layouts, written}: layouts are the parts whose layout placed it, now
+	renamed in this site's rows and the app's layouts.json; written the app files written, from their app's
+	repository (none on a custom doctype). Values move to the new column as a patch's rename_field
 	moves them; the old column stays. Code, reports and scripts that name the old fieldname break.
 	Design mode only: developer mode on a standard doctype (it changes the app's code), any custom doctype.
 	A name another field or column has is refused.
@@ -218,8 +233,11 @@ def rename_field(doctype: str, fieldname: str, new_fieldname: str, parent_doctyp
 	"""
 	check_design(doctype)
 	context.check_page_doctype(doctype, parent_doctype)
-	layouts = rename.rename_field(doctype, fieldname, new_fieldname)
-	return {"fieldname": fieldname, "new_fieldname": new_fieldname, "layouts": layouts}
+	return {
+		"fieldname": fieldname,
+		"new_fieldname": new_fieldname,
+		**rename.rename_field(doctype, fieldname, new_fieldname),
+	}
 
 
 @frappe.whitelist(methods=["GET"])
