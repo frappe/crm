@@ -1,6 +1,6 @@
-import json
-
 import frappe
+
+from crm.form_layout.site_layout import get_layout, set_site_layout
 
 
 def add_or_remove_lost_reason_section_in_sidepanel(doc):
@@ -15,8 +15,7 @@ def add_or_remove_lost_reason_section_in_sidepanel(doc):
 		status = frappe.db.get_value(status_doctype, doc.status, "type")
 	is_lost = status and status == "Lost"
 
-	layout_doc = frappe.get_doc("CRM Fields Layout", f"{doctype}-Side Panel")
-	sections = json.loads(layout_doc.layout)
+	sections = get_layout(doctype, "Side Panel") or []
 
 	lost_reason_section = {
 		"name": "lost_reason_section",
@@ -37,9 +36,7 @@ def add_or_remove_lost_reason_section_in_sidepanel(doc):
 			sections = [*sections[:1], lost_reason_section, *sections[1:]]
 		else:
 			sections = [lost_reason_section, *sections]
-		layout_doc.layout = json.dumps(sections)
-		layout_doc.save(ignore_permissions=True)
+		set_site_layout(doctype, "Side Panel", sections, ignore_permissions=True)
 	elif not is_lost and section_exists:
 		sections = [section for section in sections if section.get("name") != "lost_reason_section"]
-		layout_doc.layout = json.dumps(sections)
-		layout_doc.save(ignore_permissions=True)
+		set_site_layout(doctype, "Side Panel", sections, ignore_permissions=True)

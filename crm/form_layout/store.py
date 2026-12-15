@@ -1,4 +1,5 @@
-"""The one place that knows where a form part's layout is kept: CRM Fields Layout, for now.
+"""A form part's layout as the Customize dialog edits it: the site's row (site_layout.py), else the
+layout the app ships (app_layout.py), else what the page draws with neither.
 
 A part's layout goes in and out as plain sections, the same for every store:
 `{name, label, tab, collapsed, collapsible, hidden, depends_on, columns: [{name, label, fields: [fieldname]}]}`.
@@ -17,15 +18,13 @@ from frappe.utils import random_string
 from crm.api.record.fields_layout import get_default_layout
 from crm.fcrm.doctype.crm_fields_layout.quick_entry_layout import get_quick_entry_layout
 from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel
-from crm.install import SHIPPED_LAYOUTS
-
-STORED_TYPES = {
-	"Details": "Data Fields",
-	"Side Panel": "Side Panel",
-	"Quick Entry": "Quick Entry",
-	"Required Fields": "Required Fields",
-	"Grid Row": "Grid Row",
-}
+from crm.form_layout.app_layout import STORED_TYPES, get_app_layout
+from crm.form_layout.site_layout import (
+	delete_site_layout,
+	get_site_layout,
+	get_site_layouts,
+	set_site_layout,
+)
 
 
 class FormLayoutStore:
@@ -39,11 +38,8 @@ class FormLayoutStore:
 
 	@property
 	def saved(self) -> list | None:
-		"""The stored layout as kept, or None when there is none."""
-		layouts = frappe.get_all(
-			"CRM Fields Layout", filters={"dt": self.doctype, "type": self.type}, pluck="layout", limit=1
-		)
-		return json.loads(layouts[0]) if layouts and layouts[0] else None
+		"""The site's own layout, or None when it has none."""
+		return get_site_layout(self.doctype, self.part)
 
 	@property
 	def default(self) -> list:
@@ -58,9 +54,8 @@ class FormLayoutStore:
 
 	@property
 	def shipped(self) -> list | None:
-		"""The layout CRM ships for this part (install.py), which Reset puts back, or None when it ships none."""
-		layout = SHIPPED_LAYOUTS.get(self.type, {}).get(f"{self.doctype}-{self.type}")
-		return json.loads(layout["layout"]) if layout else None
+		"""The layout an app ships for this part (layouts.json), which Reset puts back, or None."""
+		return get_app_layout(self.doctype, self.part)
 
 	@property
 	def shown_default(self) -> list:
@@ -74,10 +69,10 @@ class FormLayoutStore:
 		return self.shipped or self.shown_default
 
 	def get_layout(self, default: bool = False) -> dict:
-		"""`{tabs, sections, is_default}`: the saved layout, else what the page draws with none saved;
-		with `default`, what Reset puts back."""
+		"""`{tabs, sections, is_default}`: the site's layout, else what Reset puts back; with `default`,
+		what Reset puts back. `is_default` is true when the site has no layout of its own."""
 		saved = None if default else self.saved
-		stored = self.reset_layout if default else saved or self.shown_default
+		stored = saved or self.reset_layout
 		tabs = self.get_tabs(stored)
 		sections = [to_section(section, tab["name"]) for tab in tabs for section in tab.pop("sections")]
 		return {
@@ -107,21 +102,11 @@ class FormLayoutStore:
 		return get_shape(self.get_tabs(stored)) != get_shape(self.get_tabs(self.reset_layout))
 
 	def reset(self):
-		if shipped := self.shipped:
-			self.write(json.dumps(shipped))
-			return
-		if name := frappe.db.exists("CRM Fields Layout", {"dt": self.doctype, "type": self.type}):
-			frappe.delete_doc("CRM Fields Layout", name)
+		"""Drop the site's layout: the app's, else the default, draws."""
+		delete_site_layout(self.doctype, self.part)
 
 	def write(self, layout: str):
-		filters = {"dt": self.doctype, "type": self.type}
-		if name := frappe.db.exists("CRM Fields Layout", filters):
-			doc = frappe.get_doc("CRM Fields Layout", name)
-		else:
-			doc = frappe.new_doc("CRM Fields Layout")
-			doc.update(filters)
-		doc.layout = layout
-		doc.save()
+		set_site_layout(self.doctype, self.part, json.loads(layout))
 
 	def get_tabs(self, stored: list) -> list[dict]:
 		"""The stored layout as tabs of sections; the Side Panel's are its field sections, in one tab."""
@@ -135,15 +120,10 @@ class FormLayoutStore:
 def remove_field_from_layouts(doctype: str, fieldname: str) -> list[str]:
 	"""Take a field off every CRM Fields Layout of a doctype; return the layout types it was on."""
 	types = []
-	for name, type, layout in frappe.get_all(
-		"CRM Fields Layout", filters={"dt": doctype}, fields=["name", "type", "layout"], as_list=True
-	):
-		stored = json.loads(layout or "[]")
+	for _doctype, part, stored in get_site_layouts(doctype):
 		if without_field(stored, fieldname):
-			doc = frappe.get_doc("CRM Fields Layout", name)
-			doc.layout = json.dumps(stored)
-			doc.save()
-			types.append(type)
+			set_site_layout(doctype, part, stored)
+			types.append(STORED_TYPES[part])
 	return types
 
 

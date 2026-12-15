@@ -6,7 +6,6 @@ from functools import cached_property
 import frappe
 from frappe.desk.utils import slug
 
-from crm.api.generic_pages import get_doctype_slugs
 from crm.page_scripts.checker import CheckerUnavailable, run_checker
 
 FOLDER = "crm_pages"
@@ -50,6 +49,9 @@ class PageApps:
 
 	def get_owners(self) -> dict[str, str]:
 		"""The owner of each doctype folder an app other than CRM has, by folder, for the frontend's layer order."""
+		# crm.api's package imports the record readers, which read app layouts through this module
+		from crm.api.generic_pages import get_doctype_slugs
+
 		slugs = get_doctype_slugs()
 		owners = {}
 		for app in self.apps:

@@ -4,6 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api.customize import get_form_layout, get_layout_parts, reset_form_layout, save_form_layout
+from crm.form_layout.site_layout import PARTS, get_layout
 from crm.form_layout.store import FormLayoutStore
 from crm.tests.test_form_layout_api import make_user
 
@@ -34,8 +35,8 @@ class TestFormLayoutParts(IntegrationTestCase):
 		frappe.db.rollback()
 
 	def stored(self, doctype, type):
-		layout = frappe.db.get_value("CRM Fields Layout", {"dt": doctype, "type": type}, "layout")
-		return json.loads(layout) if layout else None
+		"""The layout a doctype draws: the site's, else its app file's."""
+		return get_layout(doctype, PARTS[type])
 
 	def test_quick_entry_keeps_its_tabs(self):
 		FormLayoutStore("CRM Lead", "Quick Entry").write(json.dumps(QUICK_ENTRY))

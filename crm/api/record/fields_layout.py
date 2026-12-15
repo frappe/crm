@@ -1,4 +1,3 @@
-import json
 from typing import Literal
 
 import frappe
@@ -7,20 +6,14 @@ from frappe.utils import random_string
 
 from crm.fcrm.doctype.crm_fields_layout.quick_entry_layout import get_quick_entry_layout
 from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel, get_side_panel_layout
+from crm.form_layout.site_layout import PARTS, get_layout, set_site_layout
 
 LayoutType = Literal["Quick Entry", "Side Panel", "Data Fields", "Grid Row", "Required Fields"]
 
 
 def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None) -> list[dict]:
 	"""A doctype's saved or default fields layout of one type, as tabs with resolved fields."""
-	tabs = []
-	layout = None
-
-	if frappe.db.exists("CRM Fields Layout", {"dt": doctype, "type": type}):
-		layout = frappe.get_doc("CRM Fields Layout", {"dt": doctype, "type": type})
-
-	if layout and layout.layout:
-		tabs = json.loads(layout.layout)
+	tabs = (get_layout(doctype, PARTS[type]) if type in PARTS else None) or []
 
 	if not tabs and type == "Quick Entry":
 		tabs = get_quick_entry_layout(doctype)
@@ -198,14 +191,8 @@ def save_fields_layout(doctype: str, type: str, layout: list[dict]) -> list[dict
 	if not frappe.has_permission("CRM Fields Layout", "write"):
 		frappe.throw(_("Not permitted to modify fields layout"), frappe.PermissionError)
 
-	if frappe.db.exists("CRM Fields Layout", {"dt": doctype, "type": type}):
-		doc = frappe.get_doc("CRM Fields Layout", {"dt": doctype, "type": type})
-	else:
-		doc = frappe.new_doc("CRM Fields Layout")
-
-	doc.update({"dt": doctype, "type": type, "layout": json.dumps(layout)})
-	doc.save()
-	return json.loads(doc.layout)
+	set_site_layout(doctype, PARTS[type], layout)
+	return layout
 
 
 def get_default_layout(doctype: str):

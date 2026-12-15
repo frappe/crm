@@ -37,6 +37,7 @@ repos:
                 (?x)^(
                     crm/public/dist/.*|
                     crm/public/frontend/.*|
+                    crm/crm_pages/doctypes/.*/layouts\.json|
                     .*node_modules.*|
                 )$
 
