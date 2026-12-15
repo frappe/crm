@@ -398,8 +398,8 @@ class TestLayeredViews(IntegrationTestCase):
 		def get_path(app, *parts):
 			return os.path.join(real_path if app == "crm" else os.path.join(self.folder, app), *parts)
 
-		for module in ("apps", "names"):
-			patcher = patch(f"crm.page_scripts.{module}.get_path", get_path)
+		for module in ("crm.page_scripts.apps", "crm.page_scripts.names", "crm.form_layout.app_layout"):
+			patcher = patch(f"{module}.get_path", get_path)
 			patcher.start()
 			self.addCleanup(patcher.stop)
 
