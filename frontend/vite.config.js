@@ -106,7 +106,7 @@ export default defineConfig(() => {
       // versions of prosemirror-model were loaded" on mention insert. Unlike
       // optimizeDeps (dev-only) this also applies to the production build.
       // @framework/ui is aliased to frappe's ui/src, so its own direct deps
-      // (leaflet, cropperjs, vuedraggable, marked, @codemirror/view) must also
+      // (leaflet, cropperjs, vuedraggable, marked, jsbarcode, @codemirror/view) must also
       // come from here: a bench
       // build never installs apps/frappe/ui/node_modules.
       dedupe: [
@@ -121,6 +121,8 @@ export default defineConfig(() => {
         'leaflet',
         'leaflet-draw',
         'leaflet.locatecontrol',
+        // the Barcode field's bars, loaded on its first use
+        'jsbarcode',
         // ConditionBuilder's drag handles; resolved from the host for the same reason
         'vuedraggable',
         // AutomationCanvas's flow editor; resolved from the host for the same reason
