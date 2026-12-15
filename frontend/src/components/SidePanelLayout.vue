@@ -1,7 +1,7 @@
 <template>
   <!-- relative: a field's sr-only description is placed against this box, inside the
        panel's scroll, and not against the page, which it would then stretch -->
-  <div class="sections relative flex flex-col">
+  <div ref="root" class="sections relative flex flex-col">
     <!-- a right-click on a field or a section's title opens its menu -->
     <FieldsContextMenu
       :doctype="doctype"
@@ -79,7 +79,18 @@ import { isMobileView } from '@/composables/settings'
 import { SidePanelSection } from '@framework/ui'
 import { useDocument } from '@/data/document'
 import { isSectionShown } from '@/utils/fieldTransforms'
-import { reactive, computed, watch, getCurrentInstance, inject } from 'vue'
+import { registerLanding } from '@/fieldKit/landing'
+import {
+  reactive,
+  computed,
+  watch,
+  getCurrentInstance,
+  inject,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  useTemplateRef,
+} from 'vue'
 
 const props = defineProps({
   sections: { type: Object, default: () => ({}) },
@@ -259,6 +270,53 @@ function getSectionMenu(name) {
       ? null
       : editSectionItem(menu, 'Side Panel', name),
     arrangeItem: menu.arrangeItem(),
+  })
+}
+
+// the record page's field finder lands on a field here: its section opens first
+const root = useTemplateRef('root')
+let unregisterLanding = () => {}
+onMounted(() => {
+  if (props.docname && !props.preview)
+    unregisterLanding = registerLanding(document, landOnField, 'panel')
+})
+onBeforeUnmount(() => unregisterLanding())
+
+// a row's control: an editor, an input, or the value a click edits
+const FOCUSABLE =
+  '[contenteditable="true"], input, textarea, select, [tabindex="0"], button'
+
+async function landOnField(fieldname, { cursor = true } = {}) {
+  const section = _sections.value.find(
+    (each) =>
+      each.visible &&
+      (each.columns?.[0]?.fields || []).some(
+        (field) => field.visible && field.fieldname === fieldname,
+      ),
+  )
+  if (!section) return false
+  const wasOpen = openSections[section.name] ?? section.opened ?? true
+  openSections[section.name] = true
+  await nextTick()
+  if (!wasOpen) await opened(section.name)
+  const row = root.value?.querySelector(
+    `[data-panel-field="${CSS.escape(fieldname)}"]`,
+  )
+  if (!row) return false
+  row.scrollIntoView({ block: 'center' })
+  if (cursor) row.querySelector(FOCUSABLE)?.focus()
+  return true
+}
+
+// an opening section slides open; a scroll before it ends falls short of the row
+function opened(name) {
+  const content = root.value?.querySelector(
+    `[data-section="${CSS.escape(name)}"] > [data-slot="content"]`,
+  )
+  return new Promise((resolve) => {
+    content?.addEventListener('transitionend', resolve, { once: true })
+    // reduced motion, or a hidden tab, sends no transitionend
+    setTimeout(resolve, 400)
   })
 }
 

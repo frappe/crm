@@ -8,11 +8,13 @@ import { computed } from 'vue'
  * the layer's hashes, for a layer whose hash also names what it shows.
  * `closedHash(current)` is the hash a close leaves when the layer came with the
  * page (a link or a reload) and nothing opened it: none, unless it says.
+ * `replace`: opening replaces the entry instead, so Back never steps through
+ * the layer, and a close always leaves `closedHash`.
  */
 export function createHashLayer(
   hash,
   matches = (current) => current === hash,
-  { closedHash = () => '' } = {},
+  { closedHash = () => '', replace = false } = {},
 ) {
   const openerKey = `${hash.slice(1)}Opener`
   let closing = null
@@ -25,9 +27,10 @@ export function createHashLayer(
   /** Opens the layer at `target`, one of its hashes; resolves once it is in the URL. */
   async function openLayer(target = hash) {
     if (isOpen.value) return
+    const { path, query } = router.currentRoute.value
+    if (replace) return router.replace({ path, query, hash: target })
     // the entry that opened the layer, so closing returns there
     const state = { [openerKey]: window.history.state?.position ?? null }
-    const { path, query } = router.currentRoute.value
     await router.push({ path, query, hash: target, state })
   }
 

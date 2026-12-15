@@ -346,6 +346,7 @@
         />
       </div>
       <RecordPanel
+        ref="recordPanel"
         :doctype="doctype"
         :name="name"
         :meta="meta"
@@ -391,6 +392,13 @@
       <component :is="document.body.component" v-bind="bodyProps" />
     </Teleport>
   </div>
+  <FieldFinder
+    v-if="!isPhone"
+    :label="__('Find a field')"
+    :getGroups="finder.getGroups"
+    :enabled="areRecordKeysOn()"
+    @pick="finder.pick"
+  />
   <AttachFilesModal
     v-model="showFilesUploader"
     :doctype="doctype"
@@ -490,6 +498,9 @@ import RecordPagePhone from '@/components/GenericRecord/phone/RecordPagePhone.vu
 import RecordPageSkeleton from '@/components/GenericRecord/RecordPageSkeleton.vue'
 import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
 import RecordPanel from '@/components/GenericRecord/RecordPanel.vue'
+import FieldFinder from '@/components/FieldFinder.vue'
+import { useRecordFieldFinder } from '@/components/GenericRecord/fieldFinder/useRecordFieldFinder'
+import { openFieldFinder } from '@/composables/fieldFinder'
 import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
 import RecordTabAction from '@/components/GenericRecord/RecordTabAction.vue'
 import RecordTabBar from '@/components/GenericRecord/RecordTabBar.vue'
@@ -1367,6 +1378,7 @@ const allQuickActions = computed(() =>
         canPrint: Boolean(permissions.data?.permissions?.print),
         canTask: hasTabAction('tasks'),
         canNote: hasTabAction('notes'),
+        canFindField: !isPhone.value,
       }),
       document.quickActions,
       { withHidden: true },
@@ -1403,6 +1415,7 @@ function runQuickAction(key, to) {
   if (key === 'attach') showFilesUploader.value = true
   if (key === 'print') window.open(getPrintViewUrl(doctype, name), '_blank')
   if (key === 'copyLink') copyRecordUrl()
+  if (key === 'findField') openFieldFinder()
 }
 
 function copyRecordUrl() {
@@ -1555,6 +1568,18 @@ useRecordKeys({
     ...tabs.value.map((tab) => tab.action).filter(Boolean),
   ],
   runAction: runTabAction,
+})
+
+// ⌘J or "#find-field" finds a field the page shows; FieldFinder's key is
+// added after the record's keys, so it wins
+const recordPanel = useTemplateRef('recordPanel')
+const finder = useRecordFieldFinder({
+  doctype,
+  record: document,
+  getPanelSections: () => savedPanelSections.value,
+  hasDetails: () => tabs.value.some((tab) => tab.value === 'details'),
+  openDetails: () => (activeTab.value = 'details'),
+  expandPanel: () => recordPanel.value?.expand(),
 })
 
 function saveField(fieldname, value) {

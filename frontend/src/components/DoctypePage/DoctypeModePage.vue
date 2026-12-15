@@ -326,6 +326,7 @@ import {
   getSettingsHash,
   parseDoctypePageHash,
 } from './doctypePageHash'
+import { FIND_FIELD_HASH } from '@/utils/layerHash'
 import DoctypeFinder from './DoctypeFinder.vue'
 import DoctypeSettings from './DoctypeSettings.vue'
 import ExportDialog from './ExportDialog.vue'
@@ -390,7 +391,13 @@ const isEditable = computed(
 )
 const hasPartMenu = computed(() => isEditable.value && hasLayout.value)
 
-const address = computed(() => parseDoctypePageHash(route.hash))
+// the field finder holds the hash while open; the page stays on its tab and part
+const pageHash = ref(route.hash === FIND_FIELD_HASH ? '' : route.hash)
+watch(
+  () => route.hash,
+  (hash) => hash !== FIND_FIELD_HASH && (pageHash.value = hash),
+)
+const address = computed(() => parseDoctypePageHash(pageHash.value))
 
 // parts, as the Customize dialog lists them, in one list and Table rows
 const opensInDialog = isDialogRecord(props.name)

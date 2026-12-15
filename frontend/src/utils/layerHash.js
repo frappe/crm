@@ -32,12 +32,16 @@ export function getDataImportHash(name = null) {
   return name ? `${DATA_IMPORT_HASH}/${name}` : DATA_IMPORT_HASH
 }
 
-/** A hash that holds a layer over the page (Settings, Search, Breakdown, an import or the Customize dialog), never a tab or a timeline row. */
+// The field finder over a record page or the DocType page.
+export const FIND_FIELD_HASH = '#find-field'
+
+/** A hash that holds a layer over the page (Settings, Search, Breakdown, an import, the field finder or the Customize dialog), never a tab or a timeline row. */
 export function isLayerHash(hash) {
   return (
     isSettingsHash(hash) ||
     isSearchHash(hash) ||
     hash === BREAKDOWN_HASH ||
+    hash === FIND_FIELD_HASH ||
     Boolean(parseDataImportHash(hash)) ||
     Boolean(parseCustomizeHash(hash))
   )

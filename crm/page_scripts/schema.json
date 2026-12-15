@@ -17,14 +17,15 @@
 					"kind": "action",
 					"pages": {
 						"generic": {
-							"builtin": ["email", "comment", "attach", "print", "copy_link"],
+							"builtin": ["email", "comment", "find_field", "attach", "print", "copy_link"],
 							"builtinWhen": {
 								"email": "has email field, and hidden: false",
+								"find_field": "on a computer",
 								"attach": "user may edit",
 								"print": "user may print"
 							},
 							"patchable": ["hidden", "label", "icon"],
-							"builtinKeys": { "copy_link": "copyLink" }
+							"builtinKeys": { "find_field": "findField", "copy_link": "copyLink" }
 						}
 					}
 				},
