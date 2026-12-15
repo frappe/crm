@@ -1,3 +1,4 @@
+import { parseCustomizeHash } from '@/components/CustomizeDialog/customizeHash'
 import { parseRecordDialogHash } from '@/utils/recordDialog'
 import { isSettingsHash } from '@/utils/settingsHash'
 
@@ -31,13 +32,14 @@ export function getDataImportHash(name = null) {
   return name ? `${DATA_IMPORT_HASH}/${name}` : DATA_IMPORT_HASH
 }
 
-/** A hash that holds a layer over the page (Settings, Search, Breakdown or an import), never a tab or a timeline row. */
+/** A hash that holds a layer over the page (Settings, Search, Breakdown, an import or the Customize dialog), never a tab or a timeline row. */
 export function isLayerHash(hash) {
   return (
     isSettingsHash(hash) ||
     isSearchHash(hash) ||
     hash === BREAKDOWN_HASH ||
-    Boolean(parseDataImportHash(hash))
+    Boolean(parseDataImportHash(hash)) ||
+    Boolean(parseCustomizeHash(hash))
   )
 }
 

@@ -11,9 +11,9 @@ const {
   addTab,
   hasTabRow,
   moveSectionInTab,
+  moveFieldToTab,
   moveSectionToTab,
   moveTab,
-  orderSectionsInTab,
   orderTabs,
   removeTab,
   sectionsOf,
@@ -135,14 +135,29 @@ describe('tab moves', () => {
     expect(sections[1].name).toBe('other')
   })
 
-  it('orders a tab’s sections as a drag leaves them, the others in place', () => {
+  it('moves a field to the end of another tab: its last section', () => {
     const sections = [
-      section('one', 'a'),
-      section('other', 'b'),
-      section('two', 'a'),
+      section('one', 'a', 'status', 'owner'),
+      section('two', 'b', 'website'),
+      section('three', 'b', 'phone'),
     ]
-    orderSectionsInTab(sections, 'a', ['two', 'one'])
-    expect(names(sections)).toEqual(['two', 'other', 'one'])
+    moveFieldToTab(sections, 'owner', 'b', NEW_SECTION)
+    expect(sections.map((one) => one.columns[0].fields)).toEqual([
+      ['status'],
+      ['website'],
+      ['phone', 'owner'],
+    ])
+    // already on that tab: stays where it is
+    moveFieldToTab(sections, 'website', 'b', NEW_SECTION)
+    expect(sections[1].columns[0].fields).toEqual(['website'])
+  })
+
+  it('moves a field to a tab with no sections into a new one there', () => {
+    const sections = [section('one', 'a', 'status')]
+    moveFieldToTab(sections, 'status', 'b', NEW_SECTION)
+    expect(sections).toHaveLength(2)
+    expect(sections[1]).toMatchObject({ tab: 'b', label: 'New section' })
+    expect(sections[1].columns.flatMap((one) => one.fields)).toEqual(['status'])
   })
 })
 
@@ -209,6 +224,15 @@ describe('the open tab', () => {
     const { tabs, state } = editor
     tabs.reveal(state.sections[1])
     expect(tabs.openTab.value.name).toBe('b')
+  })
+
+  it('moves a field to another tab, at its end', () => {
+    const { tabs, state, selection } = editor
+    selection.value = { kind: 'field', fieldname: 'status' }
+    tabs.moveField('status', state.tabs[1])
+    expect(state.sections[1].columns[0].fields).toEqual(['website', 'status'])
+    expect(selection.value).toBe(null)
+    expect(tabs.openTab.value.name).toBe('a')
   })
 
   it('moves a section to another tab, at its end', () => {

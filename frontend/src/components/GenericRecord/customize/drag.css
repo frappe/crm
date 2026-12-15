@@ -36,11 +36,22 @@
   pointer-events: none;
 }
 
-/* the image under the pointer is the item as the page draws it, on the
+/* the line while the item would land where it is: nothing to show */
+.customize-drag-slot.customize-drag-home {
+  visibility: hidden;
+}
+
+/* the image beside the pointer is the item as the page draws it, on the
    page's own ground */
 .customize-drag-item {
   @apply cursor-grabbing bg-surface-base;
   opacity: 1 !important;
+}
+
+/* or one line of it, lifted: icon, name and a quiet note */
+.customize-drag-item.customize-drag-chip {
+  @apply flex h-8 items-center gap-2 rounded-4 bg-surface-elevation-2 px-2.5 text-base text-ink-gray-9 shadow-lg ring-1 ring-outline-gray-2;
+  width: max-content !important;
 }
 
 /* a card lifts off the page */

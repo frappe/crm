@@ -2,9 +2,9 @@ import { computed, ref } from 'vue'
 import { getAddFieldSpot } from './addFieldSpot'
 
 /**
- * A part's Add field picker (AddFieldPicker), one open at a time under its
- * section's "Add field" button. A section's button and menu, a column's menu
- * and a field's menu open it; `from` is what opened it (see getAddFieldSpot).
+ * A part's Add field picker (AddFieldPicker), one open at a time under a
+ * column's "Add field" button (a section's, in the one-column side panel).
+ * That button and a section's, a column's or a field's menu open it; `from` is what opened it (see getAddFieldSpot).
  * A field picked in it lands at the spot and it stays open, the next one
  * landing below that one; a type makes a new field there, selected with its
  * Label to type over, and closes it. `editor` is a useLayoutEditor.
@@ -55,8 +55,10 @@ export function useAddField(editor) {
     close,
     pickField,
     pickType,
-    /** Whether the picker is open under this section's button. */
-    isOpenIn: (section) => spot.value?.section === section,
+    /** Whether the picker is open under the button of this section's column `column` (any column without one). */
+    isOpenIn: (section, column = null) =>
+      spot.value?.section === section &&
+      (column === null || spot.value.column === column),
     /** Whether the 2px line is before row `row` of column `column` of `section` (`row` past the last field: its end). */
     isLandingAt: (section, column, row) =>
       landing.value?.section === section &&

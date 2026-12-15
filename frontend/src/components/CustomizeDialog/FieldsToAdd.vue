@@ -50,7 +50,13 @@
           <template #item="{ element }">
             <div
               data-drag-handle
-              :class="ROW"
+              v-bind="
+                chipAttributes({
+                  label: element.label,
+                  icon: typeIcon(element.type),
+                })
+              "
+              :class="[ROW, openMenu === element.name && 'bg-surface-gray-1']"
               @click="editor.addField(element.name)"
               @mouseenter="editor.preview(true)"
               @mouseleave="editor.preview(false)"
@@ -64,17 +70,34 @@
               <span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">
                 {{ element.label }}
               </span>
+              <CustomFieldBadge :field="element" />
               <span
+                v-if="openMenu !== element.name"
                 class="shrink-0 text-base text-ink-gray-5 group-hover/row:hidden"
               >
                 {{ element.type }}
               </span>
+              <!-- the menu keeps its button in place while it is open: a
+                   hidden button leaves the menu nothing to sit under -->
               <span
                 data-no-drag
-                class="-mr-1 hidden group-hover/row:block"
+                class="-mr-1 group-hover/row:block"
+                :class="openMenu === element.name ? 'block' : 'hidden'"
                 @click.stop
               >
-                <Dropdown :options="rowMenu(element.name)">
+                <Dropdown
+                  align="end"
+                  :open="openMenu === element.name"
+                  :options="rowMenu(element.name)"
+                  @update:open="
+                    (open) =>
+                      (openMenu = open
+                        ? element.name
+                        : openMenu === element.name
+                          ? null
+                          : openMenu)
+                  "
+                >
                   <Button
                     variant="ghost"
                     size="sm"
@@ -142,6 +165,7 @@
           <template #item="{ element }">
             <div
               data-drag-handle
+              v-bind="newFieldChip(element.type)"
               :class="ROW"
               @click="editor.createField(element.type)"
               @mouseenter="editor.preview(true)"
@@ -174,6 +198,8 @@ import { useSortDrag } from '@/components/GenericRecord/customize/useSortDrag'
 import { Button, ContextMenu, Dropdown, Skeleton, TextInput } from 'frappe-ui'
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import Draggable from 'vuedraggable'
+import CustomFieldBadge from './CustomFieldBadge.vue'
+import { chipAttributes, newFieldChip } from './dragChip'
 import { searchFieldTypes, searchFieldsToAdd } from './fieldSearch'
 import { typeIcon } from './fieldTypes'
 import './customizeDrag.css'
@@ -203,6 +229,8 @@ const chevron = (isOpen) => [
 const isOpen = reactive({ fields: true, types: true })
 const query = ref('')
 const menuField = ref(null)
+// the row whose ⋯ menu is open
+const openMenu = ref(null)
 const shownFields = computed(() =>
   searchFieldsToAdd(props.editor.fieldsToAdd.value, query.value),
 )
@@ -216,12 +244,12 @@ const shownTypes = computed(() =>
 )
 
 // a row keeps its place, faded, while its copy is in the hand
-const sortDrag = useSortDrag(() => {})
+const sortDrag = useSortDrag(() => {}, { leavesOrigin: false })
 const panelDrag = {
   options: sortDrag.options,
   onStart(event) {
     props.editor.preview(false)
-    sortDrag.onStart()
+    sortDrag.onStart(event)
     event.item.classList.add('customize-panel-dragged')
   },
   onClone: (event) => event.clone.classList.add('customize-drag-origin'),

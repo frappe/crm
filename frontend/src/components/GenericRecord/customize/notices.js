@@ -3,20 +3,22 @@
  * was refused, and that the site's script is not a plain object it can
  * read. What the team's script fixes in code shows on the items it fixes
  * (getLockNote), not here.
- * `state` is useCustomizePage's.
+ * `state` is useCustomizePage's; `openScript(name)` opens a script in the
+ * Page scripts dialog, for a user who may (none for others).
  */
-export function getNotices(state) {
-  const openScript = state.script && {
-    label: __('Open script'),
-    onClick: () => openFormScript(state.script.name),
-  }
+export function getNotices(state, openScript = null) {
+  const scriptAction = state.script &&
+    openScript && {
+      label: __('Open script'),
+      onClick: () => openScript(state.script.name),
+    }
   const notices = []
   if (state.problems.length) {
     notices.push({
       theme: 'red',
       title: __("The site's page script has errors, so nothing was saved"),
       lines: state.problems.map(getProblemLine),
-      action: openScript,
+      action: scriptAction,
     })
   }
   if (state.isCode) {
@@ -25,7 +27,7 @@ export function getNotices(state) {
       title: __(
         "The site's page script is not a plain object this page can read. Change the layout in the script.",
       ),
-      action: openScript,
+      action: scriptAction,
     })
   }
   return notices
@@ -55,8 +57,4 @@ function getProblemLine(problem) {
   return problem.line
     ? __('Line {0}: {1}', [problem.line, problem.message])
     : problem.message
-}
-
-function openFormScript(name) {
-  window.open(`/app/crm-form-script/${encodeURIComponent(name)}`, '_blank')
 }

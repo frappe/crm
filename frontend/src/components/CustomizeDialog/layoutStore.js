@@ -81,6 +81,25 @@ function afterSave(part) {
     layoutParts.get(part.doctype)?.reload()
 }
 
+/** Whether a custom field can be deleted, and how many records have a value in it. */
+export function getFieldUsage(part, fieldname) {
+  return get('get_custom_field_usage', { ...fieldParams(part), fieldname })
+}
+
+/** Deletes a custom field for everyone; it leaves every layout of its doctype. */
+export async function deleteCustomField(part, fieldname) {
+  const deleted = await call(`${API}.delete_custom_field`, {
+    ...fieldParams(part),
+    fieldname,
+  })
+  reloadFieldsLayouts(part.doctype)
+  return deleted
+}
+
+// a field's doctype as the field methods take it: no part
+const fieldParams = ({ doctype, parentDoctype }) =>
+  parentDoctype ? { doctype, parent_doctype: parentDoctype } : { doctype }
+
 export function getLinkTargets(query) {
   return get('ui.get_link_targets', { query, limit: 200 })
 }

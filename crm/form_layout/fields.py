@@ -5,7 +5,14 @@ from frappe import _
 from frappe.custom.doctype.customize_form.customize_form import docfield_properties
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
-# what the dialog changes on a field; type, fetch and permissions stay on the DocType page
+from crm.form_layout.column_changes import (
+	COLUMN_PROPERTIES,
+	apply_column_changes,
+	check_column_changes,
+	get_allowed_fieldtypes,
+)
+
+# what the dialog changes on a field
 PROPERTIES = (
 	"label",
 	"reqd",
@@ -16,6 +23,48 @@ PROPERTIES = (
 	"mandatory_depends_on",
 	"read_only_depends_on",
 )
+# the panel's "More" group; a property this Frappe does not have (min_value, max_value, mask and
+# make_attachment_public came after version 16) is left out
+MORE_PROPERTIES = tuple(
+	key
+	for key in (
+		"placeholder",
+		"fetch_from",
+		"fetch_if_empty",
+		"link_filters",
+		"permlevel",
+		"ignore_user_permissions",
+		"ignore_versioning",
+		"in_import_template",
+		"translatable",
+		"ignore_xss_filter",
+		"mask",
+		"button_color",
+		"in_list_view",
+		"in_standard_filter",
+		"in_global_search",
+		"allow_in_quick_entry",
+		"allow_on_submit",
+		"print_hide",
+		"print_hide_if_no_value",
+		"print_width",
+		"unique",
+		"set_only_once",
+		"no_copy",
+		"sort_options",
+		"precision",
+		"non_negative",
+		"min_value",
+		"max_value",
+		"length",
+		"hide_days",
+		"hide_seconds",
+		"make_attachment_public",
+	)
+	if key in docfield_properties
+)
+# what a change can set: the properties, and an existing field's type and options
+CHANGEABLE = (*PROPERTIES, *MORE_PROPERTIES, "fieldtype", "options")
 NEW_FIELD_TYPES = (
 	"Data",
 	"Select",
@@ -41,14 +90,18 @@ NEW_FIELD_TYPES = (
 	"Attach Image",
 )
 LAYOUT_BREAKS = ("Section Break", "Column Break", "Tab Break")
+# types whose empty value is 0, not null
+NUMBER_TYPES = ("Check", "Int", "Float", "Currency", "Percent", "Rating", "Duration")
 
 
 def get_fields(doctype: str) -> list[dict]:
 	"""Every field a layout can place, with the properties the dialog shows."""
 	fields = []
+	can_delete = can_delete_fields()
 	for field in frappe.get_meta(doctype).fields:
 		if field.fieldtype in LAYOUT_BREAKS:
 			continue
+		reason = get_delete_block(field, can_delete)
 		fields.append(
 			{
 				"fieldname": field.fieldname,
@@ -56,13 +109,18 @@ def get_fields(doctype: str) -> list[dict]:
 				"options": field.options or "",
 				"hidden": field.hidden,
 				"is_custom_field": bool(field.get("is_custom_field")),
-				**{
-					key: field.get(key) or ("" if docfield_properties[key] != "Check" else 0)
-					for key in PROPERTIES
-				},
+				"can_delete": not reason,
+				"cannot_delete_reason": reason,
+				"allowed_fieldtypes": get_allowed_fieldtypes(field, NEW_FIELD_TYPES),
+				**{key: field.get(key) or get_empty_value(key) for key in (*PROPERTIES, *MORE_PROPERTIES)},
 			}
 		)
 	return fields
+
+
+def get_empty_value(key: str) -> int | str:
+	# a check and a permission level are 0 when not set; other properties are blank
+	return 0 if docfield_properties[key] == "Check" or key == "permlevel" else ""
 
 
 def can_change_fields() -> bool:
@@ -73,6 +131,60 @@ def can_change_fields() -> bool:
 def check_can_change_fields():
 	if not can_change_fields():
 		frappe.throw(_("Not permitted to change fields"), frappe.PermissionError)
+
+
+def can_delete_fields() -> bool:
+	return can_change_fields() and bool(frappe.has_permission("Custom Field", "delete"))
+
+
+def get_delete_block(field, can_delete: bool) -> str:
+	"""Why the dialog cannot delete `field` (a DocField of the meta), or "" when it can, as Frappe rules it."""
+	if not field.get("is_custom_field"):
+		return _("Only a custom field can be deleted")
+	if field.get("is_system_generated"):
+		return _("Added by an app")
+	if field.get("owner") == "Administrator" and frappe.session.user != "Administrator":
+		return _("Only Administrator can delete it")
+	if not can_delete:
+		return _("Only a System Manager can delete fields")
+	return ""
+
+
+def get_field_usage(doctype: str, fieldname: str) -> dict:
+	"""Whether a field can be deleted here, and how many records have a value in it."""
+	field = get_layout_field(doctype, fieldname)
+	reason = get_delete_block(field, can_delete_fields())
+	return {
+		"fieldname": fieldname,
+		"label": field.label or fieldname,
+		"can_delete": not reason,
+		"cannot_delete_reason": reason,
+		"records_with_value": count_values(doctype, field),
+	}
+
+
+def count_values(doctype: str, field) -> int:
+	if field.get("is_virtual") or not frappe.db.has_column(doctype, field.fieldname):
+		return 0
+	is_set = ("!=", 0) if field.fieldtype in NUMBER_TYPES else ("is", "set")
+	return frappe.db.count(doctype, {field.fieldname: is_set})
+
+
+def delete_custom_field(doctype: str, fieldname: str):
+	"""Delete a custom field as Customize Form does: its column and values stay in the database."""
+	field = get_layout_field(doctype, fieldname)
+	if reason := get_delete_block(field, can_delete_fields()):
+		frappe.throw(reason, frappe.PermissionError)
+	frappe.delete_doc(
+		"Custom Field", frappe.db.get_value("Custom Field", {"dt": doctype, "fieldname": fieldname})
+	)
+
+
+def get_layout_field(doctype: str, fieldname: str):
+	field = frappe.get_meta(doctype).get_field(fieldname)
+	if not field or field.fieldtype in LAYOUT_BREAKS:
+		frappe.throw(_("{0} has no field {1}").format(doctype, fieldname), frappe.DoesNotExistError)
+	return field
 
 
 def create_field(doctype: str, field: dict) -> str:
@@ -86,7 +198,9 @@ def create_field(doctype: str, field: dict) -> str:
 			"fieldtype": field["fieldtype"],
 			"options": field.get("options") or "",
 			"insert_after": "append",
-			**{key: field[key] for key in PROPERTIES if key in field},
+			**get_custom_field_values(
+				{key: field[key] for key in (*PROPERTIES, *MORE_PROPERTIES) if key in field}
+			),
 		}
 	)
 	doc.insert()
@@ -94,20 +208,50 @@ def create_field(doctype: str, field: dict) -> str:
 
 
 def set_properties(doctype: str, fieldname: str, properties: dict):
-	"""Set field-wide properties: on the Custom Field itself, else through Property Setters."""
-	unknown = set(properties) - set(PROPERTIES)
+	"""Set field-wide properties: on the Custom Field itself, else through Property Setters.
+
+	A change that alters the column (type, length, precision, unique) is checked as Customize Form
+	checks it, and the table is updated as it updates it.
+	"""
+	unknown = set(properties) - set(CHANGEABLE)
 	if unknown:
 		frappe.throw(_("Cannot change {0} here").format(", ".join(sorted(unknown))))
-	field = frappe.get_meta(doctype).get_field(fieldname)
-	if not field or field.fieldtype in LAYOUT_BREAKS:
-		frappe.throw(_("{0} has no field {1}").format(doctype, fieldname))
+	field = get_layout_field(doctype, fieldname)
+	if properties.get("fieldtype") not in (None, *get_allowed_fieldtypes(field, NEW_FIELD_TYPES)):
+		frappe.throw(_("{0} cannot become a {1} field").format(field.label, properties["fieldtype"]))
 	if field.get("is_custom_field"):
+		# a custom field's options are its own; Custom Field's save updates the table
+		check_column_changes(doctype, field, properties, [k for k in COLUMN_PROPERTIES if k != "options"])
 		custom_field = frappe.get_doc("Custom Field", {"dt": doctype, "fieldname": fieldname})
-		custom_field.update(properties)
+		custom_field.update(get_custom_field_values(properties))
 		custom_field.save()
+		rebuild_search_if_changed(doctype, field, properties)
 		return
+	alters_column = check_column_changes(doctype, field, properties)
 	for key, value in properties.items():
 		set_property(doctype, fieldname, key, value)
+	if alters_column:
+		apply_column_changes(doctype)
+	rebuild_search_if_changed(doctype, field, properties)
+
+
+def rebuild_search_if_changed(doctype: str, field, properties: dict):
+	"""As Customize Form does: a field in or out of global search re-indexes the doctype's records."""
+	if "in_global_search" not in properties:
+		return
+	if bool(int(properties["in_global_search"] or 0)) == bool(field.in_global_search):
+		return
+	frappe.enqueue(
+		"frappe.utils.global_search.rebuild_for_doctype", doctype=doctype, enqueue_after_commit=True
+	)
+
+
+def get_custom_field_values(properties: dict) -> dict:
+	"""A blank JSON property (link_filters) as no value: MariaDB checks a JSON column and refuses ""."""
+	return {
+		key: None if docfield_properties.get(key) == "JSON" and not value else value
+		for key, value in properties.items()
+	}
 
 
 def set_property(doctype: str, fieldname: str, key: str, value):

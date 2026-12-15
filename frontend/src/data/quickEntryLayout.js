@@ -36,10 +36,10 @@ export function getFieldsLayout(doctype, type, parentDoctype = undefined) {
   return layouts.get(key)
 }
 
-/** Loads a saved layout again wherever this tab draws it. */
-export function reloadFieldsLayouts(doctype, type) {
+/** Loads a saved layout again wherever this tab draws it; without `type`, every layout of the doctype. */
+export function reloadFieldsLayouts(doctype, type = null) {
   for (const [key, resource] of layouts) {
     const [keyType, keyDoctype] = key.split('\u0000')
-    if (keyType === type && keyDoctype === doctype) resource.reload()
+    if ((!type || keyType === type) && keyDoctype === doctype) resource.reload()
   }
 }

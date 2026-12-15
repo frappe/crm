@@ -1,4 +1,5 @@
 import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
+import { getDeleteFieldItem } from './deleteField'
 import { MAX_COLUMNS } from './layoutMoves'
 import { group, keyHint } from './menuItems'
 import { moveToTabItem } from './tabMenus'
@@ -21,6 +22,8 @@ export function useEditorMenus(editor, partLabel, picker) {
 
   function fieldMenu(fieldname) {
     const field = editor.state.fields[fieldname]
+    // a deleted new field's menu may still draw once while it closes
+    if (!field) return []
     return [
       group('move', fieldMoves(fieldname)),
       group('add', [addField(__('Add field below'), { fieldname })]),
@@ -42,13 +45,22 @@ export function useEditorMenus(editor, partLabel, picker) {
           },
         ]),
       group('remove', [
+        // a new field is not made until Save, so taking it off deletes it
         {
-          label: __('Remove from {0}', [partLabel]),
-          icon: 'lucide-circle-minus',
+          label: field.is_new
+            ? __('Delete field')
+            : __('Remove from {0}', [partLabel]),
+          icon: field.is_new ? 'lucide-trash-2' : 'lucide-circle-minus',
           onClick: () => editor.removeField(fieldname),
         },
       ]),
+      deleteGroup(fieldname),
     ].filter(Boolean)
+  }
+
+  function deleteGroup(fieldname) {
+    const item = getDeleteFieldItem(editor, fieldname)
+    return item && group('delete', [item])
   }
 
   function fieldMoves(fieldname) {
@@ -203,9 +215,9 @@ export function useEditorMenus(editor, partLabel, picker) {
     ].filter(Boolean)
   }
 
-  /** A "Fields to add" row: one Add item per section. */
+  /** A "Fields to add" row: one Add item per section, and Delete field… for a custom field. */
   function addRowMenu(fieldname) {
-    return sectionItems(
+    const items = sectionItems(
       () => true,
       (section) => ({
         label: __('Add to {0}', [sectionLabel(section)]),
@@ -213,6 +225,10 @@ export function useEditorMenus(editor, partLabel, picker) {
         onClick: () => editor.addField(fieldname, section),
       }),
     )
+    const remove = deleteGroup(fieldname)
+    if (!remove) return items
+    const isGrouped = editor.tabs.hasRow.value
+    return [...(isGrouped ? items : [group('add', items)]), remove]
   }
 
   /** The sections `isIn` keeps, as `item(section)` each; under their tab's name while the part has a tab row. */

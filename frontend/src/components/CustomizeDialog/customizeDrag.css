@@ -15,23 +15,54 @@
   visibility: hidden;
 }
 
-/* a section held over a tab's name lands in that tab, not in the list: no
-   landing line, and only its title line in the hand, below the pointer so
-   the tab's ring shows */
-.customize-over-tab [data-section].customize-drag-slot {
-  visibility: hidden;
+/* while something is in the hand, only the landing line marks a place: no
+   ring, hover border or column grip lights up under the pointer */
+.customize-dragging .customize-editor :is([data-section], [data-column]) {
+  box-shadow: none !important;
 }
-.customize-over-tab .customize-drag-item[data-section] {
-  @apply rounded-4 shadow-lg;
-  width: max-content !important;
-  height: auto !important;
-  translate: 0 2rem;
+.customize-dragging .customize-editor [data-field] {
+  border-color: transparent !important;
 }
-.customize-over-tab .customize-drag-item[data-section] > :not(:first-child) {
-  display: none;
+.customize-dragging
+  .customize-editor
+  [data-field]:not(.customize-drag-slot):hover {
+  background-color: transparent;
+}
+.customize-dragging .customize-editor [data-column-handle] {
+  visibility: hidden !important;
 }
 
-/* a tab in the hand lifts off the row */
-.customize-drag-item[data-tab-name] {
-  @apply rounded-4 px-2 shadow-lg;
+/* carried into another tab: its faded copy stays with its own, closed tab,
+   and the line shows, as the drop moves it to the open tab */
+.customize-carried > .customize-drag-origin {
+  display: none;
+}
+.customize-carried > .customize-drag-slot.customize-drag-home {
+  visibility: visible;
+}
+
+/* a section or field held over a tab's name lands in that tab, not in the
+   list: no landing line */
+.customize-over-tab .customize-drag-slot:is([data-section], [data-field]) {
+  visibility: hidden;
+}
+
+/* the tab row's upright line stands in the middle of the row */
+.customize-drop-row[role='tablist'] > .customize-drag-slot {
+  align-self: center;
+}
+
+/* a column lands between columns: an upright line the columns' height, in
+   the middle of the gap, taking no room of its own */
+.customize-drop-columns > .customize-drag-slot {
+  flex: none !important;
+  width: 2px !important;
+  min-width: 0 !important;
+  height: auto !important;
+  align-self: stretch;
+  margin-block: 0;
+  margin-inline: -13px;
+}
+.customize-drop-columns > .customize-drag-slot > * {
+  display: none;
 }

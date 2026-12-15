@@ -6,7 +6,7 @@ from frappe.utils import escape_html
 
 from crm.form_layout import fields as form_fields
 from crm.form_layout.parts import get_tables
-from crm.form_layout.store import FormLayoutStore
+from crm.form_layout.store import FormLayoutStore, remove_field_from_layouts
 from crm.page_scripts import context
 from crm.page_scripts import save as script_save
 from crm.page_scripts.check import ScriptCheck
@@ -22,12 +22,20 @@ def get_form_layout(
 ) -> dict:
 	"""Return a doctype's layout of one part and the fields it can place.
 
-	Returns doctype, part, is_default, can_change_fields, tabs ([{name, label}], none for Side Panel),
+	Returns doctype, part, is_submittable (the record, a row's parent record, can be submitted),
+	is_default, can_change_fields, tabs ([{name, label}], none for Side Panel),
 	sections ([{name, label, tab, collapsed, hidden, depends_on, columns: [{name, label, fields: [fieldname]}]}];
 	hidden: never shown, depends_on: shown only while its condition holds, such as eval:doc.status == "Won")
 	and fields: every field but layout breaks, with fieldname, fieldtype, options, hidden,
-	is_custom_field, label, reqd, read_only, default, description, depends_on,
-	mandatory_depends_on and read_only_depends_on.
+	is_custom_field, can_delete and cannot_delete_reason (see delete_custom_field), allowed_fieldtypes
+	(the types it can change to, its own first), label, reqd, read_only, default, description,
+	depends_on, mandatory_depends_on, read_only_depends_on, and placeholder, fetch_from, fetch_if_empty,
+	link_filters (JSON text, [[doctype, fieldname, operator, value]]), permlevel, ignore_user_permissions,
+	ignore_versioning, in_import_template, translatable, ignore_xss_filter, button_color, in_list_view,
+	in_standard_filter, in_global_search, allow_in_quick_entry, allow_on_submit, print_hide,
+	print_hide_if_no_value, print_width, unique, set_only_once, no_copy, sort_options, precision,
+	non_negative, length, hide_days, hide_seconds (min_value, max_value, make_attachment_public and
+	mask too where Frappe has them).
 	doctype: the DocType whose layout to return; for "Grid Row", the table's child DocType.
 	part: "Details" (the record page's Details tab), "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
 	default: whether to return the layout Reset puts back (the one CRM ships, else the page's fallback) instead of the saved one.
@@ -35,7 +43,7 @@ def get_form_layout(
 	"""
 	frappe.has_permission(doctype, "read", parent_doctype=parent_doctype, throw=True)
 	check_layout_doctype(doctype, part, parent_doctype)
-	return get_layout_response(doctype, part, bool(default))
+	return get_layout_response(doctype, part, bool(default), parent_doctype)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -72,7 +80,10 @@ def save_form_layout(
 		Each section's tab names the tab it is on.
 	tabs: the part's tabs in order, [{name, label}], as get_form_layout returns them; a tab with no
 		sections is kept, and a renamed tab keeps its name. Leave out to keep the tabs it has.
-	fields: field-wide changes by fieldname, such as {"status": {"reqd": 1, "label": "Stage"}}.
+	fields: field-wide changes by fieldname, such as {"status": {"reqd": 1, "label": "Stage"}}: any
+		property get_form_layout returns, and fieldtype (one of the field's allowed_fieldtypes) and a
+		custom field's options. A change to type, length, precision or unique is checked as Customize
+		Form checks it and updates the table.
 	new_fields: fields to make, each with key, label, fieldtype, options and any property.
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype.
 	"""
@@ -89,7 +100,7 @@ def save_form_layout(
 		for column in (column for section in sections for column in section["columns"]):
 			column["fields"] = [fieldnames.get(fieldname, fieldname) for fieldname in column["fields"]]
 		FormLayoutStore(doctype, part).save(sections, tabs)
-	return get_layout_response(doctype, part)
+	return get_layout_response(doctype, part, parent_doctype=parent_doctype)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -104,7 +115,42 @@ def reset_form_layout(doctype: str, part: Part, parent_doctype: str | None = Non
 	check_can_save_layout()
 	check_layout_doctype(doctype, part, parent_doctype)
 	FormLayoutStore(doctype, part).reset()
-	return get_layout_response(doctype, part)
+	return get_layout_response(doctype, part, parent_doctype=parent_doctype)
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_custom_field_usage(doctype: str, fieldname: str, parent_doctype: str | None = None) -> dict:
+	"""Return whether a custom field can be deleted and how many records have a value.
+
+	Returns {fieldname, label, can_delete, cannot_delete_reason, records_with_value}. cannot_delete_reason
+	says why not ("Added by an app", "Only Administrator can delete it", ...) and is empty when it can go.
+	records_with_value counts the records whose value is set (not 0 for a number or a check).
+	doctype: the DocType the field is on, such as CRM Deal; for a table's row, the child DocType.
+	fieldname: the field's name, such as custom_renewal_date.
+	parent_doctype: for a table's row, a DocType whose table uses doctype.
+	"""
+	frappe.has_permission(doctype, "read", parent_doctype=parent_doctype, throw=True)
+	context.check_page_doctype(doctype, parent_doctype)
+	return form_fields.get_field_usage(doctype, fieldname)
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_custom_field(doctype: str, fieldname: str, parent_doctype: str | None = None) -> dict:
+	"""Delete a custom field and take it off every CRM layout of its DocType.
+
+	Returns {fieldname, deleted, layouts}: layouts are the CRM Fields Layout types it was on, such as
+	["Data Fields", "Side Panel"]. As in Customize Form, the values stay in the database, hidden.
+	A field an app added cannot be deleted, nor one Administrator made, by another user
+	(see get_custom_field_usage).
+	doctype: the DocType the field is on, such as CRM Deal; for a table's row, the child DocType.
+	fieldname: the custom field's name, such as custom_renewal_date.
+	parent_doctype: for a table's row, a DocType whose table uses doctype.
+	"""
+	form_fields.check_can_change_fields()
+	context.check_page_doctype(doctype, parent_doctype)
+	form_fields.delete_custom_field(doctype, fieldname)
+	return {"fieldname": fieldname, "deleted": True, "layouts": remove_field_from_layouts(doctype, fieldname)}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -234,10 +280,14 @@ def check_can_save_layout():
 		frappe.throw(_("Not permitted to modify fields layout"), frappe.PermissionError)
 
 
-def get_layout_response(doctype: str, part: str, default: bool = False) -> dict:
+def get_layout_response(
+	doctype: str, part: str, default: bool = False, parent_doctype: str | None = None
+) -> dict:
 	return {
 		"doctype": doctype,
 		"part": part,
+		# a table's row is submitted with its record
+		"is_submittable": bool(frappe.get_meta(parent_doctype or doctype).is_submittable),
 		**FormLayoutStore(doctype, part).get_layout(default=default),
 		"can_change_fields": form_fields.can_change_fields(),
 		"fields": form_fields.get_fields(doctype),

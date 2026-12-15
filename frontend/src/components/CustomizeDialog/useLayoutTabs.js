@@ -111,6 +111,12 @@ export function useLayoutTabs(state, selection, newSection) {
     return { sections: sections.length, fields: fields.length }
   }
 
+  /** Moves a field to the end of `tab`; the editing area stays on the open tab. */
+  function moveField(fieldname, tab) {
+    tabMoves.moveFieldToTab(state.sections, fieldname, tab.name, newSection())
+    selection.value = null
+  }
+
   return {
     openTab,
     shown,
@@ -127,6 +133,7 @@ export function useLayoutTabs(state, selection, newSection) {
     move,
     canMove,
     moveSection,
+    moveField,
     getContents,
     order: (names) => tabMoves.orderTabs(state.tabs, names),
     siblingsOf: (section) => tabMoves.sectionsOf(state.sections, section.tab),

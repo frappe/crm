@@ -1,7 +1,7 @@
 <!-- The Side panel part as the panel draws it: field sections of one column, each row a label and the record's value. A section is selected, renamed and moved as in Details: a ring around the whole section, its title line the drag handle, ⋯ on hover. Rows drag from anywhere on them, across sections; a right-click opens the target's menu. A hidden section (Visible: Never) draws its rows muted. Each section ends with a quiet Add field button (AddFieldPicker). While a panel row is hovered, or the Add field picker is open, a 2px line shows where a field would land. It draws inside a 380px outlined column, the panel's width, as desk v2's editor does, under one quiet line that says the other side panel blocks (People, SLA, Contacts) are set in Arrange page; a hairline parts the sections, as on the page. -->
 <template>
   <div
-    class="mx-auto mb-10 mt-6 flex w-[380px] flex-col rounded-7 border border-outline-gray-2"
+    class="customize-editor mx-auto mb-10 mt-6 flex w-[380px] flex-col rounded-7 border border-outline-gray-2"
   >
     <p class="flex h-10 items-center gap-2 px-4 text-base text-ink-gray-5">
       <span class="lucide-lock size-4 shrink-0" aria-hidden="true" />
@@ -22,7 +22,10 @@
       "
     >
       <template #item="{ element: section }">
-        <div class="border-t border-outline-gray-1 px-4 py-2">
+        <div
+          class="border-t border-outline-gray-1 px-4 py-2"
+          v-bind="sectionChip(section)"
+        >
           <div
             data-section
             :data-section-name="section.name"
@@ -78,6 +81,7 @@
                   data-field
                   data-drag-handle
                   :data-fieldname="element.name"
+                  v-bind="fieldChip(fieldOf(element))"
                   class="relative -mx-2 flex h-9 cursor-grab items-center gap-2 rounded-4 border px-2 transition-colors duration-700 active:cursor-grabbing"
                   :class="[
                     editor.selection.value?.fieldname === element.name
@@ -113,6 +117,7 @@
                       )
                     }}
                   </span>
+                  <CustomFieldBadge :field="fieldOf(element)" />
                   <ConditionMark
                     :field="fieldOf(element)"
                     :fields="editor.state.fields"
@@ -174,6 +179,8 @@ import Draggable from 'vuedraggable'
 import AddFieldPicker from './AddFieldPicker.vue'
 import AddSectionButton from './AddSectionButton.vue'
 import ConditionMark from './ConditionMark.vue'
+import CustomFieldBadge from './CustomFieldBadge.vue'
+import { fieldChip, sectionChip } from './dragChip'
 import { getFieldText } from './fieldValue'
 import { CUSTOMIZE_RECORD } from './keys'
 import SectionHead from './SectionHead.vue'

@@ -411,6 +411,7 @@
     v-if="showPageScripts"
     v-model="showPageScripts"
     :doctype="doctype"
+    :initialScript="pageScriptToOpen"
   />
   <DeleteLinkedDocModal
     v-if="showDeleteModal"
@@ -437,9 +438,12 @@ import {
 import { useCustomizePage } from '@/components/GenericRecord/customize/useCustomizePage'
 import { getPageSchema } from '@/pageScripts/schema'
 import {
+  customizeRequest,
   openCustomizeDialog as openCustomize,
   useLayoutSaved,
 } from '@/components/CustomizeDialog/customizeDialog'
+import { parseCustomizeHash } from '@/components/CustomizeDialog/customizeHash'
+import { rowPartKey } from '@/components/CustomizeDialog/parts'
 import { OPEN_CUSTOMIZE_DIALOG } from '@/components/CustomizeDialog/keys'
 import CustomActions from '@/components/CustomActions.vue'
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
@@ -653,7 +657,9 @@ const title = computed(
 )
 const subtitle = computed(() => bodyHeader.value.subtitle || '')
 // a record opened from a list view leads back to it
-const listView = getListViewOrigin(useRoute().query)
+const route = useRoute()
+const router = useRouter()
+const listView = getListViewOrigin(route.query)
 const viewCrumb = computed(
   () => listView.viewType && getViewCrumb(doctype, listView),
 )
@@ -1074,19 +1080,25 @@ const canDuplicate = computed(() =>
 )
 const { users, isAdmin, isManager } = usersStore()
 const showPageScripts = ref(false)
+// the script the dialog opens on, from an Arrange page notice
+const pageScriptToOpen = ref(null)
+watch(showPageScripts, (isShown) => isShown || (pageScriptToOpen.value = null))
 // the code editor loads only when the dialog opens
 const PageScriptsDialog = defineAsyncComponent(
   () => import('@/components/PageScripts/PageScriptsDialog.vue'),
 )
 // the Customize dialog on this record, on a part (CustomizeDialog/parts.js),
-// with a field or section of it selected: `{ fieldname }` or `{ section }`
-function openCustomizeDialog(part, selection = null) {
+// with a field or section of it selected: `{ fieldname }` or `{ section }`; a
+// row part's `table` is its Table field. Its part is in the page's URL hash.
+function openCustomizeDialog(part, selection = null, table = null) {
   openCustomize({
     doctype: props.doctype,
     docname: props.name,
     doc: document.doc,
     initialPart: part,
     initialSelection: selection,
+    table,
+    hasAddress: true,
   })
 }
 provide(OPEN_CUSTOMIZE_DIALOG, openCustomizeDialog)
@@ -1108,6 +1120,36 @@ function getArrangeItem() {
 }
 // a manager edits the fields on a computer, in the Customize dialog
 const canEditFields = () => isManager() && !isPhone.value
+
+// a link or a reload with "#customize/<part>" opens the dialog once the record
+// is in; one who cannot edit fields gets the page and a toast
+watch(
+  () => state.value === 'loaded' && parseCustomizeHash(route.hash),
+  (target) => {
+    if (!target || customizeRequest.value) return
+    if (!canEditFields()) {
+      toast.error(
+        isPhone.value
+          ? __('Edit fields on a computer')
+          : __('You cannot edit the fields of {0}', [getDoctypeNoun(doctype)]),
+      )
+      return router.replace({ query: route.query, hash: '' })
+    }
+    openCustomizeDialog(target.part, null, findTable(target.part))
+  },
+  { immediate: true },
+)
+
+// the Table field a row part's link names, for its label and rows
+function findTable(partKey) {
+  const field = meta.value?.fields?.find(
+    (each) =>
+      each.fieldtype === 'Table' && rowPartKey(each.options) === partKey,
+  )
+  return field
+    ? { fieldname: field.fieldname, label: field.label, doctype: field.options }
+    : null
+}
 
 // the right-click menus' share of the page: Arrange page, and an Edit item that
 // opens the Customize dialog on what was right-clicked; none while arranging
@@ -1208,6 +1250,12 @@ const customize = useCustomizePage({
   document,
   canOpen: () => !isPhone.value,
   canChooseScope: () => isAdmin(),
+  // the notices' Open script, in Page scripts: the System Manager's
+  canOpenScript: () => isAdmin(),
+  openScript: (name) => {
+    pageScriptToOpen.value = name
+    showPageScripts.value = true
+  },
   // the Connections card is dashed only once this record's connections are known
   isReady: () =>
     state.value === 'loaded' &&
@@ -1628,8 +1676,6 @@ async function insertEmailTemplate(runAction) {
   runAction('email')
   await openEmailTemplatePicker(doctype, name)
 }
-
-const router = useRouter()
 
 useSetupFormScripts(document, scripts, () => ({
   $dialog,

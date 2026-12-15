@@ -4,7 +4,7 @@ import { insertFieldAt } from './addFieldSpot'
 import { NEW_FIELD_TYPES, typeOf } from './fieldTypes'
 import * as moves from './layoutMoves'
 import { isFormPart } from './parts'
-import { moveSectionInTab, orderSectionsInTab } from './tabMoves'
+import { moveSectionInTab } from './tabMoves'
 import { useLayoutTabs } from './useLayoutTabs'
 import {
   createLayoutResource,
@@ -13,7 +13,8 @@ import {
   saveLayout,
 } from './layoutStore'
 
-// the field-wide properties the dialog edits, as the API names them
+// the field-wide properties the dialog edits, as the API names them; the
+// More group's come only where the site's Frappe has them (get_form_layout)
 export const FIELD_PROPERTIES = [
   'label',
   'reqd',
@@ -23,6 +24,47 @@ export const FIELD_PROPERTIES = [
   'depends_on',
   'mandatory_depends_on',
   'read_only_depends_on',
+]
+export const MORE_PROPERTIES = [
+  'placeholder',
+  'fetch_from',
+  'fetch_if_empty',
+  'link_filters',
+  'permlevel',
+  'ignore_user_permissions',
+  'ignore_versioning',
+  'in_import_template',
+  'translatable',
+  'ignore_xss_filter',
+  'mask',
+  'button_color',
+  'in_list_view',
+  'in_standard_filter',
+  'in_global_search',
+  'allow_in_quick_entry',
+  'allow_on_submit',
+  'print_hide',
+  'print_hide_if_no_value',
+  'print_width',
+  'unique',
+  'set_only_once',
+  'no_copy',
+  'sort_options',
+  'precision',
+  'non_negative',
+  'min_value',
+  'max_value',
+  'length',
+  'hide_days',
+  'hide_seconds',
+  'make_attachment_public',
+]
+// what Save sends of an existing field: its properties, and its type and options from More
+const CHANGEABLE = [
+  ...FIELD_PROPERTIES,
+  ...MORE_PROPERTIES,
+  'fieldtype',
+  'options',
 ]
 
 /**
@@ -67,8 +109,8 @@ export function useLayoutEditor(part) {
     const changes = {}
     for (const field of loaded.value?.fields || []) {
       const edited = state.fields[field.fieldname]
-      const changed = FIELD_PROPERTIES.filter(
-        (key) => (edited[key] ?? '') !== (field[key] ?? ''),
+      const changed = CHANGEABLE.filter(
+        (key) => key in field && (edited[key] ?? '') !== (field[key] ?? ''),
       )
       if (changed.length)
         changes[field.fieldname] = Object.fromEntries(
@@ -77,6 +119,11 @@ export function useLayoutEditor(part) {
     }
     return changes
   })
+  /** What the More group offers for this part's fields: a table row's, or a submittable record's. */
+  const fieldPart = computed(() => ({
+    isRow: part.type === 'Grid Row',
+    isSubmittable: Boolean(loaded.value?.is_submittable),
+  }))
   const isLayoutChanged = computed(
     () =>
       state.isReset ||
@@ -114,6 +161,15 @@ export function useLayoutEditor(part) {
       )
       .sort((a, b) => (a.label || '').localeCompare(b.label || '')),
   )
+
+  // an unsaved new field that leaves the layout is gone: Save never made it
+  watch(placed, (names) => {
+    state.newFields = state.newFields.filter((key) => {
+      if (names.has(key)) return true
+      delete state.fields[key]
+      return false
+    })
+  })
 
   const selectedField = computed(() =>
     selection.value?.kind === 'field'
@@ -213,6 +269,26 @@ export function useLayoutEditor(part) {
     select.none()
   }
 
+  /**
+   * A field deleted for everyone leaves the editor and what it loaded, so the
+   * other unsaved changes stay as they are; with none, the part loads again.
+   */
+  function forgetField(fieldname) {
+    const sections = JSON.parse(JSON.stringify(loaded.value.sections))
+    moves.removeField(sections, fieldname)
+    loaded.value = {
+      ...loaded.value,
+      sections,
+      fields: loaded.value.fields.filter(
+        (field) => field.fieldname !== fieldname,
+      ),
+    }
+    moves.removeField(state.sections, fieldname)
+    delete state.fields[fieldname]
+    if (selection.value?.fieldname === fieldname) select.none()
+    resource.reload()
+  }
+
   const newFieldTypes = NEW_FIELD_TYPES.filter((name) =>
     fieldtypes.includes(typeOf(name).fieldtype),
   )
@@ -223,13 +299,17 @@ export function useLayoutEditor(part) {
     const labels = new Set(Object.values(state.fields).map((f) => f.label))
     let label = __('New field')
     for (let n = 2; labels.has(label); n++) label = __('New field {0}', [n])
+    // the More group's rows are the ones this site's fields have
+    const more = MORE_PROPERTIES.filter(
+      (k) => k in (loaded.value?.fields[0] ?? {}),
+    )
     state.fields[key] = {
       fieldname: key,
       ...typeOf(name),
       hidden: 0,
       is_custom_field: true,
       is_new: true,
-      ...Object.fromEntries(FIELD_PROPERTIES.map((k) => [k, ''])),
+      ...Object.fromEntries([...FIELD_PROPERTIES, ...more].map((k) => [k, ''])),
       label,
       reqd: 0,
       read_only: 0,
@@ -286,14 +366,11 @@ export function useLayoutEditor(part) {
     rename.start(state.sections[index])
   }
 
-  /** Puts the open tab's sections in the order of `names`, as a drag leaves them. */
+  /** Puts the sections, every tab's, in the order of `names`, as a drag leaves them. */
   function orderSections(names) {
-    if (tabs.openTab.value)
-      orderSectionsInTab(state.sections, tabs.openTab.value.name, names)
-    else
-      state.sections = names.map((name) =>
-        state.sections.find((section) => section.name === name),
-      )
+    state.sections = names.map((name) =>
+      state.sections.find((section) => section.name === name),
+    )
   }
 
   function removeSection(section) {
@@ -370,7 +447,11 @@ export function useLayoutEditor(part) {
     const fields = fieldChanges.value
     const newFields = state.newFields.map((key) => ({
       key,
-      ...pick(state.fields[key], ['fieldtype', ...FIELD_PROPERTIES]),
+      ...pick(state.fields[key], [
+        'fieldtype',
+        ...FIELD_PROPERTIES,
+        ...MORE_PROPERTIES.filter((k) => k in state.fields[key]),
+      ]),
       options: getOptions(state.fields[key]),
     }))
     let saved = isResetOnly ? await resetLayout(part) : null
@@ -388,6 +469,7 @@ export function useLayoutEditor(part) {
 
   return {
     part,
+    fieldPart,
     isForm,
     resource,
     state,
@@ -411,6 +493,7 @@ export function useLayoutEditor(part) {
     select,
     addField,
     removeField,
+    forgetField,
     createField,
     addSection,
     removeSection,

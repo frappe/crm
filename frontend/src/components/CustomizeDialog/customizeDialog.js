@@ -3,9 +3,10 @@ import { ref, shallowRef } from 'vue'
 
 /**
  * The open Customize dialog, one for the app: `{ doctype, docname, doc,
- * initialPart, table }` (see CustomizeDialog's props). CustomizeDialogHost
- * draws it, so a record page, a create form, a record dialog and a table's
- * gear open the same dialog.
+ * initialPart, table, initialSelection, hasAddress }` (see CustomizeDialog's
+ * props). CustomizeDialogHost draws it, so a record page, a create form, a
+ * record dialog and a table's gear open the same dialog. `hasAddress` keeps
+ * its part in the URL hash (customizeAddress.js), as a record page's does.
  */
 export const customizeRequest = shallowRef(null)
 /** Each open draws a new dialog. */
