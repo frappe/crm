@@ -445,6 +445,7 @@ const actions = useRecordActions({
       : [],
   close: closeNow,
   onLeave: () => (isLeaving = true),
+  hideUnder: (isHidden) => (isUnderCustomize.value = isHidden),
 })
 
 const menuGroups = computed(() => fromMenuOptions(actions.value.menu))
@@ -478,8 +479,11 @@ useShortcut({
 let isLeaving = false
 const isDirty = () => !isLeaving && Boolean(document.isDirty)
 
+// Edit fields hides it under the Customize dialog, still at its address
+const isUnderCustomize = ref(false)
+
 const open = computed({
-  get: () => show.value && !isHeld.value,
+  get: () => show.value && !isHeld.value && !isUnderCustomize.value,
   set: (value) => (value ? (show.value = true) : requestClose()),
 })
 

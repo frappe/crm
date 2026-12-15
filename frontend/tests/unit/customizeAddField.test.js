@@ -210,6 +210,70 @@ describe('Customize dialog: Add field', () => {
   })
 })
 
+describe('Customize dialog: the end of a section', () => {
+  let parts
+  beforeEach(() => {
+    parts = setUp(DETAILS, [
+      section('empty', [column('c1', []), column('c2', []), column('c3', [])]),
+      section('later', [column('c4', []), column('c5', ['website'])]),
+      section('single', [column('c6', [])]),
+    ])
+  })
+
+  it('lands in the first column while every column is empty', () => {
+    const { editor, menus, picker } = parts
+    const empty = editor.state.sections[0]
+    item(menus.sectionMenu(empty), 'Add field').onClick()
+    expect(picker.spot.value.column).toBe(0)
+    picker.close()
+    picker.open({ section: 'empty' })
+    expect(picker.isOpenIn(empty, 0)).toBe(true)
+    expect(picker.isLandingAt(empty, 0, 0)).toBe(true)
+    picker.pickField('phone')
+    expect(fieldsOf(editor, 0)).toEqual([['phone'], [], []])
+    // the next field lands below it, in the same column
+    picker.pickField('email')
+    expect(fieldsOf(editor, 0)).toEqual([['phone', 'email'], [], []])
+  })
+
+  it('lands at the end of the last column once a later column has fields', () => {
+    const { editor, picker } = parts
+    picker.open({ section: 'later' })
+    picker.pickField('phone')
+    expect(fieldsOf(editor, 1)).toEqual([[], ['website', 'phone']])
+  })
+
+  it('a click in Fields to add, its line and a new type follow the same rule', () => {
+    const { editor, menus, picker } = parts
+    const [empty, later] = editor.state.sections
+    editor.select.section(empty)
+    editor.isPreviewing.value = true
+    expect(picker.isLandingAt(empty, 0, 0)).toBe(true)
+    editor.addField('phone')
+    expect(fieldsOf(editor, 0)).toEqual([['phone'], [], []])
+    menus
+      .addRowMenu('email')
+      .find((one) => one.label === 'Add to later')
+      .onClick()
+    expect(fieldsOf(editor, 1)).toEqual([[], ['website', 'email']])
+    editor.state.sections[0].columns[0].fields = []
+    editor.select.section(empty)
+    editor.createField('Date')
+    const [key] = editor.state.newFields
+    expect(fieldsOf(editor, 0)).toEqual([[key], [], []])
+    expect(later.columns[0].fields).toEqual([])
+  })
+
+  it('a section with one column lands in it', () => {
+    const { editor, picker } = parts
+    const single = editor.state.sections[2]
+    picker.open({ section: 'single' })
+    expect(picker.isLandingAt(single, 0, 0)).toBe(true)
+    picker.pickField('phone')
+    expect(fieldsOf(editor, 2)).toEqual([['phone']])
+  })
+})
+
 describe('Customize dialog: Add field in the side panel', () => {
   let panel
   beforeEach(() => {

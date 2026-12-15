@@ -148,6 +148,16 @@ describe('sections', () => {
     ])
   })
 
+  it('lands a clicked field in the first column while every column is empty', () => {
+    const sections = [section('deal', [], [], []), section('org', [], ['a'])]
+    appendField(sections, 'b')
+    appendField(sections, 'c', 1)
+    expect(fieldsOf(sections)).toEqual([
+      [['b'], [], []],
+      [[], ['a', 'c']],
+    ])
+  })
+
   it('adds a section on the tab of the one before it', () => {
     const sections = [section('deal', ['a'])]
     sections[0].tab = 'overview'

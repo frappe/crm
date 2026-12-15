@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { getAddFieldSpot } from './addFieldSpot'
+import { getAddFieldSpot, getColumnEndSpot } from './addFieldSpot'
 
 /**
  * A part's Add field picker (AddFieldPicker), one open at a time under a
@@ -42,9 +42,7 @@ export function useAddField(editor) {
   const landing = computed(() => {
     if (spot.value) return spot.value
     const section = editor.isPreviewing.value && editor.targetSection.value
-    if (!section) return null
-    const column = section.columns.length - 1
-    return { section, column, row: section.columns[column].fields.length }
+    return section ? getColumnEndSpot(section) : null
   })
 
   return {
