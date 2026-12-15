@@ -374,7 +374,7 @@ def get_linked_docs_data(doc):
 
 		title = data.get(data.meta.get_title_field())
 		if data.doctype == "CRM Call Log":
-			title = f"Call from {data.get('from')} to {data.get('to')}"
+			title = connections_api.get_call_title(data)
 
 		if data.doctype == "CRM Deal":
 			title = data.get("organization")

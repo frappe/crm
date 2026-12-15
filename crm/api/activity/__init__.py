@@ -6,7 +6,7 @@ from frappe.desk.form.utils import add_comment as frappe_add_comment
 from frappe.email.doctype.email_template.email_template import get_email_template
 from frappe.utils import cint, get_fullname, now_datetime, strip_html_tags
 
-from crm.api.activity import comment, email, event
+from crm.api.activity import calls, comment, email, event
 from crm.utils import sales_user_only
 
 MAX_UNSUBSCRIBED_CHECK = 200
@@ -301,6 +301,39 @@ def get_call_log(name: str) -> dict:
 	call["reference"] = call_log.get_reference_summary(doc.get_crm_references())
 	call.update(call_log.get_linked_records(doc))
 	return call
+
+
+@frappe.whitelist(methods=["POST"])
+def log_call(
+	reference_doctype: Literal["CRM Lead", "CRM Deal"],
+	reference_name: str,
+	type: Literal["Incoming", "Outgoing"],
+	duration: int,
+	note: str | None = None,
+	status: Literal["Completed", "No Answer", "Busy", "Failed", "Canceled"] = "Completed",
+	from_number: str | None = None,
+	to_number: str | None = None,
+) -> dict:
+	"""Log a call on a lead or deal by hand, with an optional note.
+
+	For calls made outside CRM's phone integrations. Needs write access to the lead or deal.
+	The call ends now and starts `duration` seconds before. Numbers left out come from the user and the record (`mobile_no`, else `phone`):
+	on an Outgoing call `from` is the user's and `to` the record's, on an Incoming call the
+	reverse. A number neither gives stays empty. Returns the call log's `name`, `type`,
+	`status`, `duration`, `from`, `to`, `start_time`, `end_time`, `caller`, `receiver`,
+	`note` (the FCRM Note's name, or null), `reference_doctype` and `reference_docname`.
+	reference_doctype: CRM Lead or CRM Deal.
+	reference_name: the lead's or deal's name.
+	type: Incoming or Outgoing.
+	duration: the call's length in seconds, at most a day; 0 for a call nobody answered.
+	note: the note's text or HTML; makes an FCRM Note on the record, linked to the call.
+	status: how the call ended.
+	from_number: the caller's number, when the default does not fit.
+	to_number: the number called, when the default does not fit.
+	"""
+	return calls.log_call(
+		reference_doctype, reference_name, type, duration, note, status, from_number, to_number
+	)
 
 
 # imported last: the CRM Call Log module keeps a moved_to wrapper to get_call_log above

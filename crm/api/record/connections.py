@@ -158,6 +158,18 @@ def to_record(linking_doctype: str, row) -> dict:
 
 def get_title(linking_doctype: str, row) -> str | None:
 	if linking_doctype == "CRM Call Log":
-		return frappe._("Call from {0} to {1}").format(row.get("from"), row.get("to"))
+		return get_call_title(row)
 	title_fields = TITLE_FIELDS.get(linking_doctype) or (frappe.get_meta(linking_doctype).get_title_field(),)
 	return row.get(title_fields[0])
+
+
+def get_call_title(call) -> str:
+	"""`Call from <from> to <to>`, leaving out a number the call log does not have."""
+	number_from, number_to = call.get("from"), call.get("to")
+	if number_from and number_to:
+		return frappe._("Call from {0} to {1}").format(number_from, number_to)
+	if number_from:
+		return frappe._("Call from {0}").format(number_from)
+	if number_to:
+		return frappe._("Call to {0}").format(number_to)
+	return frappe._("Call")
