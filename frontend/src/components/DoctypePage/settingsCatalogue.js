@@ -1,8 +1,11 @@
 // The DocType page's Settings tab: get_doctype_page's settings in four
 // sections, each of groups of one-line rows. A row is `{ key, label, help,
 // show }`: `key` is the DocType property (or a made-up key for a row of two),
-// `help` the label's tooltip, `show` how its value reads (see formatSetting).
-// `fixed` rows never change here; `kinds` limits a row to those doctype kinds.
+// `help` the label's tooltip, `show` how its value reads (see formatSetting)
+// and which control edits it (SettingControl.vue). `fixed` rows never change
+// here; `kinds` limits a row to those doctype kinds, `notKinds` hides it for
+// them; `fieldtypes` limits a field picker; `target` is a link row's doctype
+// and `placeholder` what its picker says while empty.
 
 const row = (key, label, help, show = 'check', extra = {}) => ({
   key,
@@ -47,12 +50,14 @@ const GROUPS = {
       'Title field',
       'Lists, links and headings show it instead of the ID.',
       'field',
+      { notKinds: ['child'] },
     ),
     row(
       'image_field',
       'Image field',
       'The picture lists, links and the heading show.',
       'field',
+      { fieldtypes: ['Attach Image'] },
     ),
     row(
       'show_title_field_in_link',
@@ -139,12 +144,14 @@ const GROUPS = {
       'Default sort',
       'The order a list opens in when a view sets none.',
       'sort',
+      { notKinds: ['child'] },
     ),
     row(
       'search_fields',
       'Search by',
       "A Link field's search matches these fields as well as the ID.",
       'fields',
+      { notKinds: ['child'] },
     ),
     row(
       'show_name_in_global_search',
@@ -158,8 +165,8 @@ const GROUPS = {
     ),
     row(
       'link_display_mode',
-      'Links show',
-      'What a Link field shows for a record of this DocType.',
+      'Link fields load',
+      'How a Link field to this DocType loads its records: as you type, or the whole list at once (for short lists). Needs Combobox fields on in System Settings.',
       'linkMode',
     ),
   ],
@@ -192,13 +199,15 @@ const GROUPS = {
       'default_email_template',
       'Email template',
       'The template a new email starts from.',
-      'text',
+      'link',
+      { target: 'Email Template', placeholder: 'Pick a template' },
     ),
     row(
       'default_print_format',
       'Print format',
       'The format Print opens with.',
-      'text',
+      'link',
+      { target: 'Print Format', placeholder: 'Pick a print format' },
     ),
   ],
 }
@@ -242,7 +251,11 @@ export function getSectionGroups(key, kind) {
   return findSection(key)
     .groups.map((group) => ({
       ...group,
-      rows: group.rows.filter((one) => !one.kinds || one.kinds.includes(kind)),
+      rows: group.rows.filter(
+        (one) =>
+          (!one.kinds || one.kinds.includes(kind)) &&
+          !one.notKinds?.includes(kind),
+      ),
     }))
     .filter((group) => group.rows.length)
 }
@@ -266,13 +279,18 @@ const KINDS = {
   tree: 'Tree',
   virtual: 'Virtual',
 }
-const LINK_MODES = {
-  Name: 'ID',
-  Title: 'Title',
-  'Title and Name': 'Title and ID',
+/** link_display_mode's values, as the row names them. */
+export const LINK_MODES = {
+  Search: 'As you type',
+  Select: 'The whole list',
+}
+/** sort_order's values, as the row names them. */
+export const SORT_ORDERS = {
+  DESC: 'Newest first',
+  ASC: 'Oldest first',
 }
 // fields every doctype has, by the label people know them by
-const STANDARD_FIELDS = {
+export const STANDARD_FIELDS = {
   name: 'ID',
   creation: 'Created On',
   modified: 'Last Updated On',
@@ -292,6 +310,7 @@ export function formatSetting(one, page, getFieldLabel) {
   const text = {
     check: () => (value(one.key) ? __('On') : __('Off')),
     text: () => (one.key === 'module' ? page.module : value(one.key)),
+    link: () => value(one.key),
     kind: () => __(KINDS[page.kind] || page.kind),
     limit: () => (Number(value(one.key)) ? value(one.key) : __('No limit')),
     field: () => value(one.key) && fieldLabel(value(one.key)),
@@ -308,8 +327,7 @@ export function formatSetting(one, page, getFieldLabel) {
     sort: () =>
       joinParts([
         value('sort_field') && fieldLabel(value('sort_field')),
-        value('sort_order') &&
-          (value('sort_order') === 'ASC' ? __('Ascending') : __('Descending')),
+        value('sort_order') && __(SORT_ORDERS[value('sort_order')]),
       ]),
   }[one.show]()
   return text || __('Not set')
@@ -317,4 +335,43 @@ export function formatSetting(one, page, getFieldLabel) {
 
 function joinParts(parts) {
   return parts.filter(Boolean).join(' · ')
+}
+
+/** The key of the row that shows `property`. */
+export function findRowKey(property) {
+  const rows = SETTINGS_SECTIONS.flatMap((one) =>
+    one.groups.flatMap((group) => group.rows),
+  )
+  return (
+    rows.find((one) => getRowProperties(one).includes(property))?.key ||
+    property
+  )
+}
+
+/** The key of the section that holds row `rowKey`. */
+export function findRowSection(rowKey) {
+  return (
+    SETTINGS_SECTIONS.find((one) =>
+      one.groups.some((group) => group.rows.some((row) => row.key === rowKey)),
+    )?.key || SETTINGS_SECTIONS[0].key
+  )
+}
+
+/**
+ * The row a refused save is about: the one changed row, else the changed row
+ * whose property the message names ("Title field…", "Search field…"), else the
+ * first changed row in the page's order.
+ */
+export function getRefusedRowKey({ keys, message }) {
+  const rowKeys = [...new Set(keys.map(findRowKey))]
+  if (rowKeys.length === 1) return rowKeys[0]
+  const text = message.toLowerCase()
+  const named = keys.find((key) =>
+    text.includes(key.replace(/_/g, ' ').replace(/s$/, '')),
+  )
+  if (named) return findRowKey(named)
+  const order = SETTINGS_SECTIONS.flatMap((one) =>
+    one.groups.flatMap((group) => group.rows.map((row) => row.key)),
+  )
+  return rowKeys.sort((a, b) => order.indexOf(a) - order.indexOf(b))[0]
 }

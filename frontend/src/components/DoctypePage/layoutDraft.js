@@ -59,5 +59,80 @@ export function useLayoutDraft() {
     return { saved, failed: null }
   }
 
-  return { getEditor, changed, isDirty, discard, save }
+  /** The parts with changes as plain data, `{ [part key]: editor snapshot }`, for undo. */
+  function snapshot() {
+    return Object.fromEntries(
+      changed.value.map((editor) => [
+        editor.part.key,
+        getEditorSnapshot(editor),
+      ]),
+    )
+  }
+
+  /** Puts every open part back as `parts` (a snapshot) has it; a part it leaves out, as saved. */
+  function restore(parts) {
+    for (const [key, editor] of editors)
+      if (editor.loaded.value) restoreEditor(editor, parts[key])
+  }
+
+  /** Every part's editor opened so far, in the order opened. */
+  const opened = computed(() => [...editors.values()])
+
+  return {
+    getEditor,
+    opened,
+    changed,
+    isDirty,
+    discard,
+    save,
+    snapshot,
+    restore,
+  }
+}
+
+// what an editor's draft holds over what it loaded: its layout, and the fields it changed or made
+function getEditorSnapshot(editor) {
+  const { state, loaded } = editor
+  const before = Object.fromEntries(
+    loaded.value.fields.map((field) => [field.fieldname, JSON.stringify(field)]),
+  )
+  const fields = Object.fromEntries(
+    Object.entries(state.fields).filter(
+      ([fieldname, field]) => JSON.stringify(field) !== before[fieldname],
+    ),
+  )
+  return clone({
+    sections: state.sections,
+    tabs: state.tabs,
+    newFields: state.newFields,
+    isReset: state.isReset,
+    fields,
+  })
+}
+
+function restoreEditor(editor, snapshot) {
+  const { state, loaded, selection } = editor
+  const saved = loaded.value
+  const fields = Object.fromEntries(
+    saved.fields.map((field) => [field.fieldname, { ...field }]),
+  )
+  state.sections = clone(snapshot?.sections ?? saved.sections)
+  state.tabs = clone(snapshot?.tabs ?? saved.tabs)
+  state.fields = { ...fields, ...clone(snapshot?.fields ?? {}) }
+  state.newFields = [...(snapshot?.newFields ?? [])]
+  state.isReset = snapshot?.isReset ?? false
+  if (!isSelectionShown(state, selection.value)) selection.value = null
+}
+
+// a field still in the editor, or a tab or section still in the layout
+function isSelectionShown(state, selection) {
+  if (selection?.kind === 'field') return selection.fieldname in state.fields
+  if (selection?.kind === 'tab')
+    return state.tabs.some((tab) => tab.name === selection.name)
+  const name = selection?.kind === 'column' ? selection.section : selection?.name
+  return !selection || state.sections.some((section) => section.name === name)
+}
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value))
 }

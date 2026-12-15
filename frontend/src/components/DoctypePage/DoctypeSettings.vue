@@ -1,6 +1,6 @@
-<!-- The DocType page's Settings tab: the sections at the left, the open one alone at the right, as desk v2 draws them. Each row is one line: its label (help in the tooltip), a mark lane (a lock with its reason, or a dot for a value this site changed), and the value. Values are read-only for now. -->
+<!-- The DocType page's Settings tab: the sections at the left, the open one alone at the right, as desk v2 draws them. Each row is one line: its label (help in the tooltip), a mark lane (a lock with its reason, or a dot for a value this site changed that turns into Reset on hover), and its control. A locked row shows its value as text. A refused save puts Frappe's reason as the one second line under its row. Changes go into the page's draft; the header's Save stores them. -->
 <template>
-  <div class="min-h-0 flex-1 overflow-y-auto">
+  <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto">
     <div class="mx-auto flex w-full max-w-[1048px] gap-10 px-10 pb-24 pt-8">
       <nav
         :aria-label="__('Settings sections')"
@@ -27,7 +27,7 @@
             class="flex h-10 items-center justify-between"
           >
             <Skeleton class="h-4 w-40 rounded" />
-            <Skeleton class="h-4 w-24 rounded" />
+            <Skeleton class="h-7 w-24 rounded" />
           </div>
         </template>
         <div
@@ -43,41 +43,76 @@
           >
             {{ __(group.label) }}
           </h3>
-          <div
-            v-for="one in group.rows"
-            :key="one.key"
-            class="flex h-10 items-center gap-1"
-            :data-setting="one.key"
-          >
-            <Tooltip :text="__(one.help)">
-              <span class="truncate text-base text-ink-gray-8">
-                {{ __(one.label) }}
-              </span>
-            </Tooltip>
-            <span class="grid size-7 shrink-0 place-items-center">
-              <Tooltip v-if="getLock(one)" :text="getLock(one)">
+          <template v-for="one in group.rows" :key="one.key">
+            <div
+              class="group/row flex h-10 items-center gap-1"
+              :data-setting="one.key"
+            >
+              <Tooltip :text="__(one.help)">
                 <span
-                  class="lucide-lock size-3.5 text-ink-gray-4"
-                  :aria-label="__('Locked')"
-                />
+                  class="truncate text-base"
+                  :class="
+                    refusedRow === one.key ? 'text-ink-red-5' : 'text-ink-gray-8'
+                  "
+                >
+                  {{ __(one.label) }}
+                </span>
               </Tooltip>
-              <Tooltip
-                v-else-if="isChanged(one)"
-                :text="__('Changed on this site')"
+              <span class="grid size-7 shrink-0 place-items-center">
+                <Tooltip v-if="getLock(one)" :text="getLock(one)">
+                  <span
+                    class="lucide-lock size-3.5 text-ink-gray-4"
+                    :aria-label="__('Locked')"
+                  />
+                </Tooltip>
+                <template v-else-if="getChanged(one).length">
+                  <span
+                    class="size-1.5 rounded-full bg-surface-gray-7 group-focus-within/row:hidden group-hover/row:hidden"
+                    :aria-label="__('Changed on this site')"
+                  />
+                  <Tooltip
+                    :text="__('Reset to the value {0} sets', [page.app_title])"
+                  >
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon="lucide-rotate-ccw"
+                      :aria-label="__('Reset {0}', [__(one.label)])"
+                      :loading="resetting === one.key"
+                      class="!hidden group-focus-within/row:!flex group-hover/row:!flex"
+                      @click="reset(one)"
+                    />
+                  </Tooltip>
+                </template>
+              </span>
+              <span class="flex-1" />
+              <div
+                class="flex shrink-0 items-center justify-end"
+                :class="one.show === 'naming' ? 'w-[26rem]' : 'w-80'"
               >
                 <span
-                  class="size-1.5 rounded-full bg-surface-gray-7"
-                  :aria-label="__('Changed on this site')"
+                  v-if="isReadOnly(one)"
+                  class="truncate text-base text-ink-gray-7"
+                >
+                  {{ formatSetting(one, shownPage, getFieldLabel) }}
+                </span>
+                <SettingControl
+                  v-else
+                  :row="one"
+                  :draft="draft"
+                  :page="page"
+                  :fields="fields"
                 />
-              </Tooltip>
-            </span>
-            <span class="flex-1" />
-            <span
-              class="w-80 shrink-0 truncate text-right text-base text-ink-gray-7"
+              </div>
+            </div>
+            <p
+              v-if="refusedRow === one.key"
+              role="alert"
+              class="pb-2 text-p-base text-ink-red-5"
             >
-              {{ formatSetting(one, page, getFieldLabel) }}
-            </span>
-          </div>
+              {{ draft.refusal.value.message }}
+            </p>
+          </template>
         </div>
       </div>
     </div>
@@ -86,12 +121,16 @@
 
 <script setup>
 import { getMeta } from '@/stores/meta'
-import { Button, Skeleton, Tooltip } from 'frappe-ui'
-import { computed } from 'vue'
+import { noValueFieldTypes } from '@/utils/model'
+import { Button, Skeleton, Tooltip, toast } from 'frappe-ui'
+import { computed, nextTick, ref, watch } from 'vue'
+import SettingControl from './SettingControl.vue'
+import { getMessage } from './settingsDraft'
 import {
   SETTINGS_SECTIONS,
   findSection,
   formatSetting,
+  getRefusedRowKey,
   getRowProperties,
   getSectionGroups,
 } from './settingsCatalogue'
@@ -101,8 +140,12 @@ const props = defineProps({
   doctype: { type: String, required: true },
   /** get_doctype_page's answer, or null while it loads. */
   page: { type: Object, default: null },
+  /** The page's settings draft (settingsDraft.js). */
+  draft: { type: Object, required: true },
   /** The open section's key. */
   section: { type: String, default: '' },
+  /** A row the finder picked, `{ key }`: it scrolls into view and takes focus. */
+  focus: { type: Object, default: null },
 })
 const emit = defineEmits(['update:section'])
 
@@ -112,22 +155,83 @@ const groups = computed(() =>
 )
 const { doctypeMeta } = getMeta(props.doctype)
 
+/** The doctype's fields that hold a value, for the field pickers. */
+const fields = computed(() =>
+  (doctypeMeta.value?.fields || [])
+    .filter((field) => !noValueFieldTypes.includes(field.fieldtype))
+    .map((field) => ({
+      label: field.label ? __(field.label) : field.fieldname,
+      value: field.fieldname,
+      fieldtype: field.fieldtype,
+    })),
+)
+
 function getFieldLabel(fieldname) {
-  const field = doctypeMeta.value?.fields?.find(
-    (each) => each.fieldname === fieldname,
-  )
-  return field?.label ? __(field.label) : ''
+  return fields.value.find((field) => field.value === fieldname)?.label || ''
 }
+
+// a locked row reads its value from the draft too, so undo shows in it
+const shownPage = computed(() => ({
+  ...props.page,
+  settings: { ...props.page.settings, ...props.draft.changes.value },
+}))
 
 // a core doctype's header says once that nothing here changes
 function getLock(one) {
   if (props.page.standing === 'core') return ''
   if (one.fixed) return __('Set when the DocType is made')
+  if (one.key === 'naming' && isAutoincrement.value)
+    return __('Autoincrement names cannot change')
   const locked = getRowProperties(one).find((key) => props.page.locked?.[key])
   return locked ? props.page.locked[locked] : ''
 }
 
-function isChanged(one) {
-  return getRowProperties(one).some((key) => props.page.changed?.includes(key))
+const isAutoincrement = computed(
+  () =>
+    props.page.standing === 'standard' &&
+    props.page.settings.autoname === 'autoincrement',
+)
+
+function isReadOnly(one) {
+  return (
+    props.page.standing === 'core' ||
+    !props.page.can_change_settings ||
+    Boolean(getLock(one))
+  )
 }
+
+/** The row's properties a Property Setter of this site sets. */
+function getChanged(one) {
+  return getRowProperties(one).filter((key) =>
+    props.page.changed?.includes(key),
+  )
+}
+
+const resetting = ref(null)
+async function reset(one) {
+  resetting.value = one.key
+  try {
+    await props.draft.reset(getChanged(one))
+  } catch (error) {
+    toast.error(getMessage(error))
+  } finally {
+    resetting.value = null
+  }
+}
+
+const refusedRow = computed(() =>
+  props.draft.refusal.value ? getRefusedRowKey(props.draft.refusal.value) : '',
+)
+
+const scroller = ref(null)
+watch(
+  () => props.focus,
+  async (focus) => {
+    if (!focus) return
+    await nextTick()
+    const row = scroller.value?.querySelector(`[data-setting="${focus.key}"]`)
+    row?.scrollIntoView({ block: 'center' })
+    row?.querySelector('input, button[role="switch"], button')?.focus()
+  },
+)
 </script>
