@@ -53,6 +53,15 @@ describe('applyFieldsBlock', () => {
     ])
   })
 
+  it("keeps a field section's own shown, as CRM's files set it per record", () => {
+    const { items } = applyFieldsBlock(
+      [{ name: 'details', shown: false, condition: true }],
+      [],
+      FIELDS,
+    )
+    expect(items).toEqual([{ name: 'details', shown: false }])
+  })
+
   it('keeps a condition in code and a section a script draws', () => {
     const when = () => true
     const Panel = { name: 'Panel' }

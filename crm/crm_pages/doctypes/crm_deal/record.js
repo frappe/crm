@@ -109,6 +109,7 @@ export default {
       }),
       commands: getDealContactCommands,
     },
+    lost_reason_section: sales.lostReasonSection,
   },
   order: {
     tabs: TAB_ORDER,

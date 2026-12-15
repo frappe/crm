@@ -377,6 +377,7 @@
 				"phone": { "type": "string", "appOnly": true, "note": "'glance': a row under a phone's card" },
 				"glance": { "type": "object", "appOnly": true, "note": "the phone row's component" },
 				"count": { "type": "number", "appOnly": true, "note": "a phone tab's count" },
+				"shown": { "type": "boolean", "appOnly": true, "note": "false drops a field section on this record; hidden is the fields block's" },
 				"action": { "type": "object", "appOnly": true, "note": "{label, icon, run}: a phone tab's +" },
 				"commands": { "type": "function", "function": false, "appOnly": true, "note": "(ctx) palette rows" }
 			},

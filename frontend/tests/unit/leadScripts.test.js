@@ -69,7 +69,12 @@ const callEnabled = ref(true)
 vi.mock('@/composables/telephony', () => ({ callEnabled }))
 const makeCall = vi.fn()
 vi.mock('@/stores/global', () => ({ globalStore: () => ({ makeCall }) }))
-const STATUS_TYPES = { New: 'Open', Lost: 'Lost' }
+const STATUS_TYPES = {
+  New: 'Open',
+  Lost: 'Lost',
+  Unqualified: 'Lost',
+  Junk: 'Lost',
+}
 vi.mock('@/stores/statuses', () => ({
   statusesStore: () => ({
     leadStatuses: {
@@ -202,11 +207,23 @@ describe('CRM Lead record script', () => {
     expect(sections.reload).not.toHaveBeenCalled()
   })
 
-  it('reloads the side panel sections after a save that changed the status', async () => {
+  it('reloads nothing after a save that changed the status', async () => {
     const { controller } = open()
     await controller.onSave(['status'])
-    expect(sections.reload).toHaveBeenCalledTimes(1)
+    expect(sections.reload).not.toHaveBeenCalled()
     expect(assignees.reload).not.toHaveBeenCalled()
+  })
+
+  it('shows the Lost Reason section for each Lost-type status only', () => {
+    const shown = (status) =>
+      itemNamed(
+        open({ status }).stores.value.panelSections,
+        'lost_reason_section',
+      ).shown
+    expect(shown('New')).toBe(false)
+    for (const status of ['Lost', 'Unqualified', 'Junk']) {
+      expect(shown(status)).toBe(true)
+    }
   })
 
   it('ends the header with Convert to deal, off for a lost lead', async () => {

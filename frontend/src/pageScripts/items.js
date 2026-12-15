@@ -78,6 +78,7 @@ const APP_PROPERTIES = {
     'count',
     'action',
     'commands',
+    'shown',
   ],
 }
 

@@ -6141,7 +6141,8 @@ var views_default$6 = {
 	},
 	panelSections: {
 		"next_step": { "when": "saved record, has a next step or on a phone" },
-		"contacts_section": { "when": "saved record" }
+		"contacts_section": { "when": "saved record" },
+		"lost_reason_section": { "when": "Lost status" }
 	}
 };
 var views_default$5 = {
@@ -6149,7 +6150,10 @@ var views_default$5 = {
 		"events": { "when": "saved record" },
 		"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" }
 	},
-	panelSections: { "next_step": { "when": "saved record, has a next step or on a phone" } }
+	panelSections: {
+		"next_step": { "when": "saved record, has a next step or on a phone" },
+		"lost_reason_section": { "when": "Lost status" }
+	}
 };
 var views_default$4 = {
 	tabs: { "deals": {} },

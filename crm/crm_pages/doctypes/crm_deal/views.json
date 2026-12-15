@@ -12,6 +12,7 @@
     "next_step": {
       "when": "saved record, has a next step or on a phone"
     },
-    "contacts_section": { "when": "saved record" }
+    "contacts_section": { "when": "saved record" },
+    "lost_reason_section": { "when": "Lost status" }
   }
 }

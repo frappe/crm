@@ -118,7 +118,10 @@ export default {
   },
   tabs: { events: sales.eventsTab, whatsapp: getWhatsAppTab() },
   activityTabs: ACTIVITY_TABS,
-  panelSections: { next_step: sales.nextStepSection },
+  panelSections: {
+    next_step: sales.nextStepSection,
+    lost_reason_section: sales.lostReasonSection,
+  },
   order: {
     tabs: TAB_ORDER,
     // the SLA leads the side panel, and a phone's glance rows
