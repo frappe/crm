@@ -1,4 +1,4 @@
-<!-- The DocType page's Settings tab: the sections at the left, the open one alone at the right, as desk v2 draws them. Each row is one line: its label (help in the tooltip), a mark lane (a lock with its reason, or a dot for a value this site changed that turns into Reset on hover), and its control. A locked row shows its value as text. A refused save puts Frappe's reason as the one second line under its row. Changes go into the page's draft; the header's Save stores them. -->
+<!-- The DocType page's Settings tab: the sections at the left, the open one alone at the right, as desk v2 draws them. Markup only: the row logic is in settingsRows.js and the edits in settingsDraft.js. Each row is one line: its label (help in the tooltip), a mark lane (a lock with its reason, or a dot for a value this site changed that turns into Reset on hover), and its control. A locked row shows its value as text. A refused save puts Frappe's reason as the one second line under its row. Changes go into the page's draft; the header's Save stores them. -->
 <template>
   <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto">
     <div class="mx-auto flex w-full max-w-[1048px] gap-10 px-10 pb-24 pt-8">
@@ -96,7 +96,7 @@
                   v-if="isReadOnly(one)"
                   class="truncate text-base text-ink-gray-7"
                 >
-                  {{ formatSetting(one, shownPage, getFieldLabel) }}
+                  {{ getValueText(one) }}
                 </span>
                 <SettingControl
                   v-else
@@ -122,18 +122,13 @@
 </template>
 
 <script setup>
-import { getMeta } from '@/stores/meta'
-import { noValueFieldTypes } from '@/utils/model'
-import { Button, Skeleton, Tooltip, toast } from 'frappe-ui'
-import { computed, nextTick, ref, watch } from 'vue'
+import { Button, Skeleton, Tooltip } from 'frappe-ui'
+import { computed, nextTick, ref, toRef, watch } from 'vue'
 import SettingControl from './SettingControl.vue'
-import { getMessage } from './settingsDraft'
+import { useSettingsRows } from './settingsRows'
 import {
   SETTINGS_SECTIONS,
   findSection,
-  formatSetting,
-  getRefusedRowKey,
-  getRowProperties,
   getSectionGroups,
 } from './settingsCatalogue'
 
@@ -155,75 +150,16 @@ const current = computed(() => findSection(props.section))
 const groups = computed(() =>
   getSectionGroups(current.value.key, props.page?.kind),
 )
-const { doctypeMeta } = getMeta(props.doctype)
-
-/** The doctype's fields that hold a value, for the field pickers. */
-const fields = computed(() =>
-  (doctypeMeta.value?.fields || [])
-    .filter((field) => !noValueFieldTypes.includes(field.fieldtype))
-    .map((field) => ({
-      label: field.label ? __(field.label) : field.fieldname,
-      value: field.fieldname,
-      fieldtype: field.fieldtype,
-    })),
-)
-
-function getFieldLabel(fieldname) {
-  return fields.value.find((field) => field.value === fieldname)?.label || ''
-}
-
-// a locked row reads its value from the draft too, so undo shows in it
-const shownPage = computed(() => ({
-  ...props.page,
-  settings: { ...props.page.settings, ...props.draft.changes.value },
-}))
-
-// a core doctype's header says once that nothing here changes
-function getLock(one) {
-  if (props.page.standing === 'core') return ''
-  if (one.fixed) return __('Set when the DocType is made')
-  if (one.key === 'naming' && isAutoincrement.value)
-    return __('Autoincrement names cannot change')
-  const locked = getRowProperties(one).find((key) => props.page.locked?.[key])
-  return locked ? props.page.locked[locked] : ''
-}
-
-const isAutoincrement = computed(
-  () =>
-    props.page.standing === 'standard' &&
-    props.page.settings.autoname === 'autoincrement',
-)
-
-function isReadOnly(one) {
-  return (
-    props.page.standing === 'core' ||
-    !props.page.can_change_settings ||
-    Boolean(getLock(one))
-  )
-}
-
-/** The row's properties a Property Setter of this site sets. */
-function getChanged(one) {
-  return getRowProperties(one).filter((key) =>
-    props.page.changed?.includes(key),
-  )
-}
-
-const resetting = ref(null)
-async function reset(one) {
-  resetting.value = one.key
-  try {
-    await props.draft.reset(getChanged(one))
-  } catch (error) {
-    toast.error(getMessage(error))
-  } finally {
-    resetting.value = null
-  }
-}
-
-const refusedRow = computed(() =>
-  props.draft.refusal.value ? getRefusedRowKey(props.draft.refusal.value) : '',
-)
+const {
+  fields,
+  getValueText,
+  getLock,
+  isReadOnly,
+  getChanged,
+  reset,
+  resetting,
+  refusedRow,
+} = useSettingsRows(props.doctype, toRef(props, 'page'), props.draft)
 
 const scroller = ref(null)
 watch(
