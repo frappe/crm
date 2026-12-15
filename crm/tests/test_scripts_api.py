@@ -26,8 +26,9 @@ JSON_BODY = ("keys", "properties", "handlers", "page")
 # the sections' sticky add 59 more on Deal (3,822 on a bench site); the installed apps' commands
 # (page.<app>.*, at most MAX_COMMANDS) add 111 with CRM and Telephony; an action's form, its hooks
 # and what a site sets on CRM's actions add 249 more on Deal; with dialogSize (Deal 4,331, Lead 4,286
-# with its Convert form); an action's shortcut adds 22 (Deal 4,353)
-JSON_LIMIT = 4400
+# with its Convert form); an action's shortcut adds 22 (Deal 4,353); the find_field quick action
+# and its `when` add 42 (Deal 4,441)
+JSON_LIMIT = 4500
 DEAL_LAYOUTS = {
 	"Data Fields": {"closed_date", "organization", "products"},
 	"Side Panel": {"organization", "lost_notes"},
