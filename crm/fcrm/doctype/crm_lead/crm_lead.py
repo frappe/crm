@@ -558,13 +558,13 @@ def convert_to_deal(
 	deal: str | dict | None = None,
 	existing_contact: str | None = None,
 	existing_organization: str | None = None,
-	if_converted: str = "Create",
+	if_converted: str = "Fail",
 ):
 	"""Convert a Lead into a Deal.
 
-	`if_converted` decides what an already-converted Lead does: "Create" (the interactive
-	default) makes another Deal, "Return Existing" replays the first one - which is what makes
-	an automation retry idempotent - and "Fail" refuses.
+	`if_converted` decides what an already-converted Lead does: "Fail" (the default) refuses,
+	"Return Existing" replays the first one - which is what makes an automation retry
+	idempotent - and "Create" makes another Deal.
 	"""
 	validate_conversion_access(lead, doc)
 	lead = lock_lead(lead)
