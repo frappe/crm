@@ -478,8 +478,11 @@ const response = computed(() => view.data.value || {})
 const records = computed(() => response.value.records || [])
 // a list script's `import: false` hides Import wherever the list offers it
 const permissions = computed(() => {
-  const allowed = response.value.permissions || {}
-  return script.import === false ? { ...allowed, import: false } : allowed
+  const allowed = { ...response.value.permissions }
+  if (script.import === false) allowed.import = false
+  // the DocType page edits doctypes; making one is not in CRM yet
+  if (doctype === 'DocType') allowed.create = false
+  return allowed
 })
 const isLoaded = computed(() => !!view.data.value)
 // the view loads only after the meta, so a failed meta load shows here

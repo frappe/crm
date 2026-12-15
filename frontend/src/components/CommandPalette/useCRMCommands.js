@@ -62,6 +62,7 @@ import {
 } from './paletteScope'
 import { recordCommands } from './recordRows'
 import { standardPageCommands } from './standardPageCommands'
+import { doctypePageCommands } from './doctypePageCommands'
 import { recordActionsTab } from './recordActionsLevel'
 import { peopleRows } from './peopleCommands'
 import { personLevel } from './personLevel'
@@ -166,9 +167,10 @@ function allCommands(context, tracked) {
     ...pageViewRows(context, tracked, typed),
     ...pageScopeCommands(context, tracked, typed),
     ...contextualCommands(tracked),
-    ...standardPageCommands(context.route).map((command) =>
-      tracked(linked(command), 'contextual'),
-    ),
+    ...[
+      ...standardPageCommands(context.route),
+      ...doctypePageCommands(context.route),
+    ].map((command) => tracked(linked(command), 'contextual')),
     ...navigate,
     ...scopeRows,
     ...create,

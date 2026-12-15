@@ -20,7 +20,7 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: () => {} }) }))
 const openDataImport = vi.hoisted(() => vi.fn())
 vi.mock('@/composables/dataImportDialog', () => ({ openDataImport }))
 vi.mock('@/stores/users', () => ({
-  usersStore: () => ({ isManager: () => manager }),
+  usersStore: () => ({ isManager: () => manager, isAdmin: () => false }),
 }))
 vi.mock('@/utils/dialogs', () => ({
   createDialog: (options) => dialogs.push(options),

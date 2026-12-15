@@ -1,6 +1,6 @@
 {
 	"about": "The inputs of checker.mjs. Rebuild with: cd frontend && yarn build:checker",
-	"bundle": "5e82820a47461a896882469f8ae31259cb133f497739eda893de54e82b76dc81",
+	"bundle": "d3a534250b3a86f677b1ca8c578295bd4f60c5de5db26e7617cbff60293eeb41",
 	"sources": {
 		"crm/crm_pages/doctypes/contact/views.json": "ee7283686bb4608ac7d45ca23ae62b82846c2f6c0f146becd6835056bac9cb0e",
 		"crm/crm_pages/doctypes/crm_call_log/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
@@ -9,6 +9,7 @@
 		"crm/crm_pages/doctypes/crm_organization/views.json": "8bca2a951e233389f9670179079c362da8bfc28957abbce74b7fb7ae0dd33bbf",
 		"crm/crm_pages/doctypes/crm_task/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
 		"crm/crm_pages/doctypes/data_import/views.json": "8973944ef7c0e9a992bb171224eec3f550b0ef4f632d3c92a8eb907ff766868b",
+		"crm/crm_pages/doctypes/doctype/views.json": "b1f31394943928835d6e5e93655c099e17f4bc09a308f2af1e81ad5cae5a49a0",
 		"crm/crm_pages/doctypes/fcrm_note/views.json": "877f827915242999282ddb30767ff6eb9c2862083b355d07b3c9f28840e7eb14",
 		"frontend/src/pageFiles/layers.js": "dd0dfa13a6980d9f89e9a096cfad33dc2f890c938ba208c9044cb7ea88eed29a",
 		"frontend/src/pageFiles/views.js": "9ba22c7bc1947380bb73a991387784c1c97dc47f507a3562cd8262b958071d96",

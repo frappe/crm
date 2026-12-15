@@ -84,6 +84,7 @@ import { SYNTHETIC_COLUMNS } from '@/utils/columnMenu'
 import { createDialog } from '@/utils/dialogs'
 import { openDataImport } from '@/composables/dataImportDialog'
 import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
+import { getDoctypePageItem } from '@/components/DoctypePage/doctypePageEntry'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'
 import { getViewSplitFields, withStandardUserFields } from '@/utils/genericList'
 import { usersStore } from '@/stores/users'
@@ -107,6 +108,7 @@ import { Dropdown, call, toast } from 'frappe-ui'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { computed, h, nextTick, reactive, ref, useTemplateRef } from 'vue'
+import { useRouter } from 'vue-router'
 
 // One row under the header, as desk v2 draws it: the quick filter, then the
 // split field, Filter and More (with Sort and Columns). They edit the view's state.
@@ -129,6 +131,7 @@ const emit = defineEmits(['export', 'breakdown'])
 const moreOpen = ref(false)
 
 const { isManager } = usersStore()
+const router = useRouter()
 const { doctype, conditions, sort, settings } = props.view
 const isKanban = props.viewType === 'kanban'
 // Kanban and Group by split the records by a field; a card has no columns
@@ -295,6 +298,8 @@ const customizeOptions = computed(() => {
       onClick: confirmSaveAsDefault,
     })
   }
+  const doctypePage = getDoctypePageItem(doctype, router)
+  if (doctypePage) options.push(doctypePage)
   return options
 })
 
