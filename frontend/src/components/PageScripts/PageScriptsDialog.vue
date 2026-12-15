@@ -79,6 +79,8 @@ import { computed, ref, shallowRef, watch } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
+  /** A script's name: the dialog opens on it, as from an Arrange page notice. */
+  initialScript: { type: String, default: null },
 })
 const shown = defineModel({ type: Boolean, default: false })
 
@@ -119,7 +121,9 @@ watch(
   (isShown) => {
     if (!isShown) return
     editing.value = null
-    openPaletteSave(scripts.reload())
+    const loading = scripts.reload()
+    if (props.initialScript) openNamed(props.initialScript, loading)
+    else openPaletteSave(loading)
   },
   { immediate: true },
 )
@@ -157,6 +161,14 @@ async function openPaletteSave(loading = null) {
   const findRow = () => scripts.data?.find((row) => row.name === name)
   if (!findRow()) await (loading || scripts.reload()).catch(() => null)
   if (findRow()) return edit(findRow(), false, { paletteSave: sent })
+  toast.error(__('Could not find the script “{0}”', [name]))
+}
+
+// a script by name, from the cached rows at once, else once `loading` brings them
+async function openNamed(name, loading) {
+  const findRow = () => scripts.data?.find((row) => row.name === name)
+  if (!findRow()) await loading.catch(() => null)
+  if (findRow()) return edit(findRow())
   toast.error(__('Could not find the script “{0}”', [name]))
 }
 

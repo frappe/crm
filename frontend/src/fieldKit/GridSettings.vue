@@ -24,6 +24,7 @@
 import GridFieldsEditorModal from '@/components/Controls/GridFieldsEditorModal.vue'
 import { GRID_MENUS } from '@/components/ContextMenu/recordMenu'
 import { openCustomizeDialog } from '@/components/CustomizeDialog/customizeDialog'
+import { OPEN_CUSTOMIZE_DIALOG } from '@/components/CustomizeDialog/keys'
 import { rowPartKey } from '@/components/CustomizeDialog/parts'
 import { isMobileView } from '@/composables/settings'
 import { usersStore } from '@/stores/users'
@@ -39,22 +40,29 @@ const props = defineProps({
 
 const { isManager } = usersStore()
 const record = inject(DocKey, null)
+const openOnPage = inject(OPEN_CUSTOMIZE_DIALOG, null)
 
 const editColumns = ref(false)
 const canEditRowLayout = computed(() => isManager() && !isMobileView.value)
 
+// on a record page, the page's dialog, which keeps its part in the URL; a
+// create form's table, or a row's own table, opens it with no address
 function editRowLayout() {
   const doc = record?.value || null
+  const part = rowPartKey(props.field.options)
+  const table = {
+    fieldname: props.field.fieldname,
+    label: props.field.label,
+    doctype: props.field.options,
+  }
+  if (openOnPage && doc && !doc.__islocal && !doc.parenttype)
+    return openOnPage(part, null, table)
   openCustomizeDialog({
     doctype: props.parentDoctype,
     docname: doc?.__islocal ? '' : doc?.name || '',
     doc,
-    initialPart: rowPartKey(props.field.options),
-    table: {
-      fieldname: props.field.fieldname,
-      label: props.field.label,
-      doctype: props.field.options,
-    },
+    initialPart: part,
+    table,
   })
 }
 

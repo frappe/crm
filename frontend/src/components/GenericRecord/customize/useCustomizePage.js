@@ -48,7 +48,8 @@ const API = 'crm.api.customize'
  * The mode is in the URL as `?mode=arrange` (arrangeModeUrl.js): `canOpen()`
  * says whether this user may open it here, and `isReady()` whether the page
  * has what `getItems` reads. `requestOpen()`, the menu's, opens it once
- * `isReady()`; `open()` opens it at once.
+ * `isReady()`; `open()` opens it at once. The notices' Open script calls
+ * `openScript(name)` when `canOpenScript()`.
  */
 export function useCustomizePage({
   doctype,
@@ -57,6 +58,8 @@ export function useCustomizePage({
   canOpen = () => true,
   canChooseScope = () => false,
   isReady = () => true,
+  openScript = null,
+  canOpenScript = () => false,
 }) {
   const userLayout = getUserLayout(doctype)
   const state = reactive({
@@ -78,7 +81,9 @@ export function useCustomizePage({
   )
   const isDirty = computed(() => changeCount.value > 0)
   const hasOwnLayout = computed(() => hasUserLayout(userLayout.data))
-  const notices = computed(() => getNotices(state))
+  const notices = computed(() =>
+    getNotices(state, canOpenScript() ? openScript : null),
+  )
   const footnote = computed(() => getFootnote(state))
 
   async function open() {

@@ -142,14 +142,23 @@ describe('getNotices', () => {
   })
 
   it('lists each problem by line when Save was refused', () => {
+    const opened = []
     const notices = getNotices(
       state({
         problems: [{ line: 4, message: 'Bad key' }, { message: 'Oops' }],
       }),
+      (name) => opened.push(name),
     )
     expect(notices[0].theme).toBe('red')
     expect(notices[0].lines).toEqual(['Line 4: Bad key', 'Oops'])
     expect(notices[0].action.label).toBe('Open script')
+    notices[0].action.onClick()
+    expect(opened).toEqual(['Lead script'])
+  })
+
+  it('has no Open script button for one who cannot open Page scripts', () => {
+    const notices = getNotices(state({ isCode: true }))
+    expect(notices[0].action).toBeFalsy()
   })
 
   it('says nothing of what the script sets in code: the items say it', () => {

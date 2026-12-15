@@ -218,6 +218,8 @@ const props = defineProps({
   initialSelection: { type: Object, default: null },
 })
 const open = defineModel({ type: Boolean, default: false })
+/** The part it shows, a parts.js key: the first, then each switch. */
+const emit = defineEmits(['part'])
 
 // the content width of the row dialog @framework/ui's grid opens: a frappe-ui
 // Dialog of size 3xl (48rem) less its 1.5rem body padding on each side
@@ -228,6 +230,7 @@ const opensInDialog = isDialogRecord(props.doctype)
 const layoutParts = getLayoutParts(props.doctype)
 
 const part = shallowRef(getInitialPart())
+watch(part, (shown) => emit('part', shown.key), { immediate: true })
 const groups = computed(() =>
   getPartGroups({
     doctype: props.doctype,
@@ -447,7 +450,16 @@ function close() {
   whenDiscarded(() => (open.value = false))
 }
 
-function whenDiscarded(next) {
+/** Its address went (Back): it closes, or with changes asks first; Keep editing calls `onKeep(partKey)`. */
+function leave(onKeep) {
+  whenDiscarded(
+    () => (open.value = false),
+    () => onKeep(part.value.key),
+  )
+}
+defineExpose({ leave })
+
+function whenDiscarded(next, onKeep = null) {
   if (!editor.value.isDirty.value) return next()
   dialog.confirm({
     title: __('Discard changes?'),
@@ -456,6 +468,7 @@ function whenDiscarded(next) {
     cancelLabel: __('Keep editing'),
     theme: 'red',
     onConfirm: next,
+    onCancel: onKeep,
   })
 }
 </script>
