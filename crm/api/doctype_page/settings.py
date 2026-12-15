@@ -9,9 +9,10 @@ from crm.form_layout.fields import can_change_fields, crm_label, get_doctype_sta
 from crm.page_scripts.context import get_doctype_views
 
 # Customize Form's doctype properties the page offers; one this Frappe does not have is left out.
-# Left out on purpose: istable (the kind, read-only) and the nine desk-only ones (default_view,
+# Left out on purpose: istable (the kind, read-only) and the eight desk-only ones (default_view,
 # force_re_route_to_default_view, is_calendar_and_gantt, show_preview_popup, hide_toolbar,
-# editable_grid, grid_page_length, rows_threshold_for_grid_search, allow_bulk_edit).
+# grid_page_length, rows_threshold_for_grid_search, allow_bulk_edit). editable_grid stays: CRM's
+# table field reads it (cells edit in place, else in the row dialog).
 CUSTOMIZE_KEYS = tuple(
 	key
 	for key in (
@@ -29,6 +30,7 @@ CUSTOMIZE_KEYS = tuple(
 		"translated_doctype",
 		"quick_entry",
 		"allow_copy",
+		"editable_grid",
 		"allow_auto_repeat",
 		"queue_in_background",
 		"track_changes",

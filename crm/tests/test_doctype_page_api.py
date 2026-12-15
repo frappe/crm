@@ -54,7 +54,10 @@ class TestStandardDoctypePage(IntegrationTestCase):
 
 	def test_dialog_doctype_and_kind(self):
 		self.assertTrue(doctype_page.get_doctype_page("CRM Task")["opens_in_dialog"])
-		self.assertEqual(doctype_page.get_doctype_page("CRM Products")["kind"], "child")
+		products = doctype_page.get_doctype_page("CRM Products")
+		self.assertEqual(products["kind"], "child")
+		# CRM's table field reads it, so the page offers it
+		self.assertIn("editable_grid", products["settings"])
 
 	def test_save_and_reset_round_trip(self):
 		value = 1 - doctype_page.get_doctype_page("CRM Deal")["settings"]["allow_copy"]

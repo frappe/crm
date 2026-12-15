@@ -15,7 +15,7 @@ def get_doctype_page(doctype: str) -> dict:
 	kind: "virtual", "single", "child", "tree", "submittable" or "regular".
 	settings: {property: value} for naming_rule, autoname, allow_rename, title_field, image_field,
 	search_fields, sort_field, sort_order, show_title_field_in_link, show_image_in_link,
-	link_display_mode, show_name_in_global_search, translated_doctype, quick_entry, allow_copy,
+	link_display_mode, show_name_in_global_search, translated_doctype, quick_entry, allow_copy, editable_grid,
 	allow_auto_repeat, queue_in_background, track_changes, track_views, track_seen, max_attachments,
 	make_attachments_public, force_private_attachments, protect_attached_files,
 	enable_upload_first_workflow, allow_import, email_append_to, subject_field, sender_field,
