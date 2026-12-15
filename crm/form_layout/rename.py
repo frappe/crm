@@ -34,10 +34,12 @@ def rename_field(doctype: str, old: str, new: str) -> list[str]:
 def check_new_fieldname(doctype: str, old: str, new: str):
 	if not new or new == old:
 		frappe.throw(_("Give the field a new fieldname."), frappe.ValidationError)
+	meta = frappe.get_meta(doctype)
 	taken = (
-		frappe.get_meta(doctype).has_field(new)
+		meta.has_field(new)
 		or frappe.db.exists("Custom Field", {"dt": doctype, "fieldname": new})
-		or frappe.db.has_column(doctype, new)
+		# a deleted field keeps its column and values; a Single has no table
+		or (not meta.issingle and frappe.db.has_column(doctype, new))
 	)
 	if taken:
 		frappe.throw(
