@@ -15,6 +15,9 @@ const { capture } = useTelemetry()
 // Reaches Frappe even with telemetry off; Pulse only gets a copy
 function submit(feedback) {
   capture('trial_feedback', feedback)
-  return call('crm.api.trial_feedback.submit_trial_feedback', feedback)
+  return call(
+    'frappe.integrations.frappe_providers.trial_feedback.submit_trial_feedback',
+    { ...feedback, app: 'crm' },
+  )
 }
 </script>
