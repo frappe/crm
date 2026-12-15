@@ -2,6 +2,7 @@ import LinkExistingDialog from '@/components/GenericRecord/LinkExistingDialog.vu
 import { useLinkedListCreate } from '@/data/linkedList'
 import { showComponentDialog } from '@/utils/componentDialogs'
 import { getDoctypeNoun } from '@/utils/doctypeRoutes'
+import { getLinkedListAction } from '@/utils/pageExtensions'
 import { call, toast } from 'frappe-ui'
 
 /**
@@ -18,6 +19,46 @@ export async function createLinkedRecord(doctype, linkedList) {
     defaults: dialog.defaults,
     'onUpdate:modelValue': (open) => (dialog.show = open),
   })
+}
+
+/**
+ * A linkedList's New {X} and Add existing {X}, those the user may do: the
+ * items of its + menu, or its one button. `label` is what one record is called,
+ * in English; the doctype by default.
+ */
+export function getLinkedListItems({
+  doctype,
+  fieldname,
+  value,
+  label = '',
+  addExisting = false,
+  linkedList,
+  onLinked,
+}) {
+  const action = getLinkedListAction(
+    linkedList.resource.data?.permissions,
+    addExisting,
+  )
+  const shownLabel = __(label || doctype)
+  return [
+    ['menu', 'new'].includes(action) && {
+      label: __('New {0}', [shownLabel]),
+      icon: 'lucide-plus',
+      onClick: () => createLinkedRecord(doctype, linkedList),
+    },
+    ['menu', 'link'].includes(action) && {
+      label: __('Add existing {0}', [shownLabel]),
+      icon: 'lucide-link',
+      onClick: () =>
+        showLinkExisting({
+          doctype,
+          fieldname,
+          value,
+          label: shownLabel,
+          onLinked,
+        }),
+    },
+  ].filter(Boolean)
 }
 
 /** Add existing: pick a record of `doctype` and point its `fieldname` at `value`. */

@@ -27,17 +27,16 @@
       </div>
       <NotificationFilters v-model:read="read" v-model:category="category" />
       <div class="flex min-h-0 flex-1">
-        <div
-          v-if="shownGroups.length"
-          class="w-full divide-y divide-outline-elevation-2 overflow-auto text-base"
-        >
-          <NotificationRow
-            v-for="group in shownGroups"
-            :key="group.key"
-            :group="group"
-            @click="markAsRead(group.docs)"
-          />
-        </div>
+        <ScrollArea v-if="shownGroups.length" class="w-full">
+          <div class="divide-y divide-outline-elevation-2 text-base">
+            <NotificationRow
+              v-for="group in shownGroups"
+              :key="group.key"
+              :group="group"
+              @click="markAsRead(group.docs)"
+            />
+          </div>
+        </ScrollArea>
         <EmptyState
           v-else
           :title="
@@ -58,6 +57,7 @@
   </div>
 </template>
 <script setup>
+import { ScrollArea } from 'frappe-ui'
 import MarkAsDoneIcon from '@/components/Icons/MarkAsDoneIcon.vue'
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
@@ -76,7 +76,7 @@ import { useTelemetry } from '@framework/ui/telemetry'
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 
 const { $socket } = globalStore()
-const { mark_as_read, toggle, mark_doc_as_read } = notificationsStore()
+const { toggle, mark_doc_as_read, markAllAsRead } = notificationsStore()
 const { handleEventNotification } = useEventNotificationAlert()
 const { capture } = useTelemetry()
 
@@ -117,11 +117,6 @@ onClickOutside(
 function markAsRead(docs) {
   capture('notification_mark_as_read')
   mark_doc_as_read(docs)
-}
-
-function markAllAsRead() {
-  capture('notification_mark_all_as_read')
-  mark_as_read.reload()
 }
 
 onBeforeUnmount(() => {

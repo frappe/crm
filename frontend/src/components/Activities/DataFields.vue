@@ -15,12 +15,6 @@
       </div>
       <div class="flex gap-1">
         <Button
-          v-if="isManager() && !isMobileView"
-          :tooltip="__('Edit Fields Layout')"
-          :icon="EditIcon"
-          @click="showDataFieldsModal = true"
-        />
-        <Button
           label="Save"
           :disabled="!document.isDirty || document.enriching"
           variant="solid"
@@ -30,8 +24,8 @@
       </div>
     </div>
     <component
-      :is="flat ? 'div' : FadedScrollableDiv"
-      class="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      :is="flat ? ScrollArea : FadedScrollableDiv"
+      v-bind="scrollBox"
       :data-record-scroll="flat || undefined"
     >
       <!-- a flat page keeps a cached record on screen while it reloads -->
@@ -45,11 +39,18 @@
       <!-- The record reloads when enrichment finishes, so edits made mid-run would be lost. -->
       <div
         v-else
+        class="flex flex-1 flex-col"
         :class="{ 'pb-8': !flat, 'opacity-60': document.enriching }"
         :inert="document.enriching"
       >
+        <EmptyState
+          v-if="tabs.data && !hasShownSection(tabs.data, document.doc)"
+          inline
+          :title="__('No fields to show')"
+          :description="__('Every section here is hidden.')"
+        />
         <FieldLayout
-          v-if="tabs.data"
+          v-else-if="tabs.data"
           v-model:tabName="fieldLayoutTabName"
           :tabs="tabs.data"
           :data="document.doc"
@@ -59,31 +60,18 @@
       </div>
     </component>
   </div>
-  <DataFieldsModal
-    v-if="showDataFieldsModal"
-    v-model="showDataFieldsModal"
-    :doctype="doctype"
-    @reload="
-      () => {
-        tabs.reload()
-        document.reload()
-      }
-    "
-  />
 </template>
 
 <script setup>
-import EditIcon from '@/components/Icons/EditIcon.vue'
-import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
+import { hasShownSection } from '@/utils/fieldTransforms'
 import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
-import { Badge, createResource } from 'frappe-ui'
+import { Badge, ScrollArea, createResource } from 'frappe-ui'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
-import { usersStore } from '@/stores/users'
 import { useDocument } from '@/data/document'
 import { provideEnrichedFieldnames } from '@/data/enrichedFields'
-import { isMobileView } from '@/composables/settings'
-import { ref, watch, getCurrentInstance, computed } from 'vue'
+import { watch, getCurrentInstance, computed } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -92,18 +80,23 @@ const props = defineProps({
   flat: { type: Boolean, default: false },
 })
 
+const scrollBox = computed(() =>
+  props.flat
+    ? {
+        class: 'min-h-0 flex-1',
+        viewportClass: '[&>div]:flex [&>div]:min-h-full [&>div]:flex-col',
+      }
+    : { class: 'flex min-h-0 flex-1 flex-col overflow-y-auto' },
+)
+
 const emit = defineEmits(['beforeSave', 'afterSave'])
 const fieldLayoutTabName = defineModel('fieldLayoutTabName', {
   type: String,
   default: '',
 })
 
-const { isManager } = usersStore()
-
 const instance = getCurrentInstance()
 const attrs = instance?.vnode?.props ?? {}
-
-const showDataFieldsModal = ref(false)
 
 const { document } = useDocument(props.doctype, props.docname)
 
@@ -134,7 +127,8 @@ watch(fieldLayoutTabName, (tabName) => {
 })
 
 const tabs = createResource({
-  url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+  url: 'crm.api.record.ui.get_fields_layout',
+  method: 'GET',
   cache: ['DataFields', props.doctype],
   params: { doctype: props.doctype, type: 'Data Fields' },
   auto: true,

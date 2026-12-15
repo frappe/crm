@@ -51,7 +51,7 @@ async function save(value) {
   const previous = page.value
   page.value = value
   try {
-    await call('crm.api.home.set_landing_page', { page: value })
+    await call('crm.api.me.set_landing_page', { page: value })
     setLandingPageLocally(value)
   } catch (error) {
     page.value = previous

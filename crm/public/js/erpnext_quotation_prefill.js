@@ -16,7 +16,8 @@ frappe.ui.form.on('Quotation', {
 		if ((frm.doc.items || []).some((i) => i.item_code)) return
 
 		frappe.call({
-			method: 'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.prefill_quotation_items',
+			method: 'crm.api.integrations.erpnext.prefill_quotation_items',
+			type: 'GET',
 			args: { crm_deal },
 			callback: async (r) => {
 				if (!r.message || !r.message.length) return

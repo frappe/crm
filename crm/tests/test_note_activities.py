@@ -3,7 +3,7 @@
 
 from frappe.tests import UnitTestCase
 
-from crm.api.activities import group_note_activities, ungroup_note_activities
+from crm.api.activity.activities import group_note_activities, ungroup_note_activities
 
 
 def note(name, owner="a@example.com"):

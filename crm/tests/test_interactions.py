@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, get_datetime
 
-from crm.api.interactions import record
+from crm.api.activity.interactions import record
 from crm.patches.v1_0.backfill_interaction_timestamps import execute as backfill
 from crm.patches.v1_0.backfill_whatsapp_interaction_timestamps import execute as backfill_whatsapp
 from crm.tests import requires_whatsapp
@@ -277,6 +277,7 @@ def make_whatsapp_recipient() -> dict:
 		{
 			"doctype": "WA Account",
 			"account_name": f"_Test Interactions {frappe.generate_hash(length=5)}",
+			"app": "crm",
 			"status": "Active",
 			"phone_id": frappe.generate_hash(length=8),
 		}

@@ -2,7 +2,7 @@
 // field kit, and the kit nodes CRM's fields become.
 import { shownField } from '@/fieldKit/shownField'
 import { isSameValue, scriptErrors } from '@/fieldKit/adapter'
-import { toFieldNode } from '@/fieldKit/fieldNode'
+import { toFieldNode, withMaskedFields } from '@/fieldKit/fieldNode'
 
 vi.mock('@/router', () => ({ default: {} }))
 vi.mock('@/utils/doctypeRoutes', () => ({ getDoctypeRoute: () => null }))
@@ -35,6 +35,21 @@ describe('shownField', () => {
     expect(shown(conditional, { overrides }).read_only).toBe(false)
     const lockedFields = new Set(['territory'])
     expect(shown(conditional, { overrides, lockedFields }).read_only).toBe(true)
+  })
+
+  it('never hides a read-only field with no value of its own, as desk does', () => {
+    for (const fieldtype of [
+      'Attachment Gallery',
+      'HTML',
+      'Heading',
+      'Image',
+      'Table',
+      'Table MultiSelect',
+    ])
+      expect(
+        shown({ fieldname: 'g', fieldtype, read_only: 1 }).visible,
+        fieldtype,
+      ).toBe(true)
   })
 
   it('hides an empty read-only field, but never a Check or a Button', () => {
@@ -173,5 +188,40 @@ describe('adapter helpers', () => {
     expect(scriptErrors({ a: { error: 'Bad' }, b: { label: 'B' } })).toEqual({
       a: 'Bad',
     })
+  })
+})
+
+describe('a masked field', () => {
+  // the server sends masked and read_only, and a placeholder for the value
+  const revenue = {
+    fieldname: 'annual_revenue',
+    fieldtype: 'Currency',
+    label: 'Annual Revenue',
+    masked: 1,
+    read_only: 1,
+  }
+
+  it("stays read-only whatever a script's read_only says", () => {
+    const overrides = { annual_revenue: { read_only: false } }
+    expect(shown(revenue, { overrides }).read_only).toBe(true)
+  })
+
+  it('becomes a read-only kit node marked masked', () => {
+    const node = toFieldNode(revenue, { doc: {} })
+    expect(node).toMatchObject({ readOnly: true, masked: true })
+  })
+
+  it("marks a grid's masked columns from its child meta", () => {
+    const meta = {
+      fields: [
+        { fieldname: 'rate', fieldtype: 'Currency' },
+        { fieldname: 'qty', fieldtype: 'Int' },
+      ],
+      masked_fields: ['rate'],
+    }
+    const [rate, qty] = withMaskedFields(meta)
+    expect(rate).toMatchObject({ masked: 1, read_only: 1 })
+    expect(qty.masked).toBeUndefined()
+    expect(withMaskedFields({ fields: meta.fields })).toBe(meta.fields)
   })
 })

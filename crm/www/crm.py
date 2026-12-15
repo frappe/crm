@@ -20,6 +20,10 @@ def get_context():
 		frappe.throw(_("You do not have permission to access Frappe CRM"), frappe.PermissionError)
 
 	redirect_to_set_password()
+	if will_see_guided_setup():
+		from crm.demo.data import queue_demo_data
+
+		queue_demo_data()
 
 	frappe.db.commit()  # page renders are GET, not auto-committed  # nosemgrep
 	context = frappe._dict()
@@ -75,6 +79,7 @@ def get_context_for_dev():
 def get_boot():
 	from frappe.core.doctype.user.user import needs_password_setup
 
+	from crm.api.connector import has_pending_return
 	from crm.fcrm.sidebar import get_items_for_boot
 
 	return frappe._dict(
@@ -92,6 +97,7 @@ def get_boot():
 			"is_fc_site": is_fc_site(),
 			"needs_password_setup": frappe.session.user != "Guest" and needs_password_setup(),
 			"crm_setup_pending": will_see_guided_setup(),
+			"connector_return_pending": has_pending_return(),
 			"cloud_settings": get_cloud_settings(),
 			"translated_doctypes": get_translated_doctypes(),
 			"translated_messages": get_messages_for_boot(),
@@ -104,8 +110,25 @@ def get_boot():
 			"is_insights_installed": is_insights_installed(),
 			"doctype_slugs": get_doctype_slugs() if frappe.session.user != "Guest" else {},
 			"crm_sidebar": get_items_for_boot(),
+			"page_apps": get_page_apps(),
 		}
 	)
+
+
+def get_page_apps() -> dict:
+	"""The installed apps whose crm_pages folders count, in installed order, and doctype owners.
+
+	Runs inside ``get_boot``, so it must never raise; see ``get_state_options``. Without it the
+	frontend uses CRM's own folder only.
+	"""
+	if frappe.session.user == "Guest":
+		return {}
+	try:
+		from crm.page_scripts.apps import PageApps
+
+		return PageApps().get_boot()
+	except Exception:
+		return {}
 
 
 def get_cloud_settings() -> dict:

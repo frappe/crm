@@ -1,78 +1,57 @@
-import { onMounted, onBeforeUnmount, unref } from 'vue'
-import { isDialogOpen } from '@/utils/dialogs'
+import { getCurrentScope, onScopeDispose, unref } from 'vue'
+import { addShortcut } from '@/utils/shortcutEngine'
 
 /**
- * Generic global keyboard shortcuts composable.
+ * Adds a key binding (see addShortcut) for as long as the calling component
+ * or scope lives. Called in setup, so a page's binding comes before its
+ * children's, which win while they are enabled.
+ */
+export function useShortcut(binding) {
+  const remove = addShortcut(binding)
+  if (getCurrentScope()) onScopeDispose(remove)
+  return remove
+}
+
+/**
+ * Several bindings in the older shape, on the one listener:
  *
- * Usage:
  * useKeyboardShortcuts({
  *   active: () => true,            // boolean | () => boolean (reactive allowed)
  *   shortcuts: [
  *     { keys: 'Escape', action: close },
  *     { keys: ['Delete', 'Backspace'], action: onDelete },
- *     { match: e => (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd', action: duplicate }
+ *     { match: (e) => matchesShortcut(e, SHORTCUTS.save), guard: (e) => true, action: save },
  *   ],
- *   ignoreTyping: true             // skip when focus is in input/textarea/contenteditable (default true)
+ *   ignoreTyping: true,            // false: a ⌘ / Ctrl combo also runs in a field
+ *   skipWhenDialogOpen: true,      // false: a ⌘ / Ctrl combo also runs over a CRM dialog
  * })
+ *
+ * A bare key keeps the bare-key rule either way.
  */
 export function useKeyboardShortcuts(options) {
   const {
     active = true,
     shortcuts = [],
     ignoreTyping = true,
-    target = typeof window !== 'undefined' ? window : null,
     skipWhenDialogOpen = true,
   } = options || {}
+  const isActive = () =>
+    typeof active === 'function' ? active() : unref(active)
+  const removers = shortcuts.filter(Boolean).map((definition) =>
+    useShortcut({
+      match: (event) => matchesDefinition(definition, event),
+      enabled: (event) =>
+        isActive() && (!definition.guard || definition.guard(event)),
+      action: (event) => definition.action?.(event),
+      whileTyping: !ignoreTyping,
+      inDialog: !skipWhenDialogOpen,
+    }),
+  )
+  return { stop: () => removers.forEach((remove) => remove()) }
+}
 
-  function isTypingEvent(e) {
-    if (!ignoreTyping) return false
-    const el = e.target
-    if (!el) return false
-    const tag = el.tagName
-    return (
-      el.isContentEditable ||
-      tag === 'INPUT' ||
-      tag === 'TEXTAREA' ||
-      tag === 'SELECT' ||
-      (el.closest && el.closest('[contenteditable="true"]'))
-    )
-  }
-
-  function matchShortcut(def, e) {
-    if (def.match) return def.match(e)
-    let keys = def.keys
-    if (!keys) return false
-    if (!Array.isArray(keys)) keys = [keys]
-    return keys.some((k) => k === e.key)
-  }
-
-  function handler(e) {
-    if (!target) return
-    const isActive = typeof active === 'function' ? active() : unref(active)
-    if (!isActive) return
-    if (isTypingEvent(e)) return
-    if (skipWhenDialogOpen && isDialogOpen()) return
-
-    for (const def of shortcuts) {
-      if (!def) continue
-      if (def.guard && !def.guard(e)) continue
-      if (matchShortcut(def, e)) {
-        if (def.preventDefault !== false) e.preventDefault()
-        if (def.stopPropagation) e.stopPropagation()
-        def.action?.(e)
-        break
-      }
-    }
-  }
-
-  onMounted(() => {
-    target?.addEventListener('keydown', handler)
-  })
-  onBeforeUnmount(() => {
-    target?.removeEventListener('keydown', handler)
-  })
-
-  return {
-    stop: () => target?.removeEventListener('keydown', handler),
-  }
+function matchesDefinition(definition, event) {
+  if (definition.match) return definition.match(event)
+  const keys = [definition.keys].flat().filter(Boolean)
+  return keys.includes(event.key)
 }

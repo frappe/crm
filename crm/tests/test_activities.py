@@ -6,7 +6,7 @@ import json
 import frappe
 from frappe.tests import UnitTestCase
 
-from crm.api.activities import get_field_change_activities
+from crm.api.activity.activities import get_field_change_activities
 
 FIELDS = {
 	"probability": {"label": "Probability"},

@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api.sidebar import get_sidebar, get_sidebar_layer
+from crm.api.customize.ui import get_sidebar, get_sidebar_layer
 from crm.fcrm.sidebar import SIDEBAR
 from crm.tests.test_sidebar import (
 	AGENT,

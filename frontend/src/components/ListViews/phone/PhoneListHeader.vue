@@ -31,9 +31,10 @@
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
+import { openDataImport } from '@/composables/dataImportDialog'
 import { getHeaderActionGroups } from '@/utils/pageExtensions'
+import { getBreakdownOption } from '@/utils/groupSummary'
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -44,15 +45,15 @@ const props = defineProps({
   viewType: { type: String, required: true },
   // the page's own options (Open in Desk)
   pageOptions: { type: Array, default: () => [] },
+  // the list script's switches as menu items (utils/listSwitches)
+  switchOptions: { type: Array, default: () => [] },
   // a list script's custom list actions, as CustomActions takes them
   customActions: { type: Array, default: () => [] },
   // get_list_view's permissions: export and import
   permissions: { type: Object, default: () => ({}) },
 })
 
-const emit = defineEmits(['create', 'select', 'export'])
-
-const router = useRouter()
+const emit = defineEmits(['create', 'select', 'export', 'breakdown'])
 
 const options = computed(() => {
   const list = []
@@ -63,6 +64,9 @@ const options = computed(() => {
       icon: 'lucide-square-check',
       onClick: () => emit('select'),
     })
+  }
+  if (props.viewType === 'list') {
+    list.push(getBreakdownOption(() => emit('breakdown')))
   }
   if (hasRows && props.permissions.export) {
     list.push({
@@ -75,14 +79,13 @@ const options = computed(() => {
     list.push({
       label: __('Import'),
       icon: 'lucide-upload',
-      onClick: () =>
-        router.push({
-          name: 'NewDataImport',
-          params: { doctype: props.doctype },
-        }),
+      onClick: () => openDataImport(props.doctype),
     })
   }
-  const groups = [{ group: '', hideLabel: true, options: list }]
+  const groups = [
+    { group: '', hideLabel: true, options: props.switchOptions },
+    { group: '', hideLabel: true, options: list },
+  ]
   groups.push(...getHeaderActionGroups(props.customActions))
   groups.push({ group: '', hideLabel: true, options: props.pageOptions })
   return groups.filter((group) => group.options.length)

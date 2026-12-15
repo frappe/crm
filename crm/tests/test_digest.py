@@ -9,7 +9,7 @@ from frappe.desk.form.assign_to import add as assign
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, add_to_date, get_system_timezone, get_url, now_datetime
 
-from crm.api.digest import (
+from crm.api.dashboard.digest import (
 	LAST_RUN_KEY,
 	OPT_OUT_KEY,
 	MorningDigest,
@@ -18,9 +18,10 @@ from crm.api.digest import (
 	record_url,
 	send_morning_digests,
 )
-from crm.api.home import set_morning_digest
+from crm.api.me import set_morning_digest
 from crm.fcrm.doctype.crm_dashboard.brief import DOCTYPE_KEY as BRIEF_DOCTYPE_KEY
 from crm.fcrm.doctype.crm_task.rules import TaskDue
+from crm.tests import make_default_outgoing_email_account
 from crm.tests.test_home import AGENT, MANAGER, make_task
 from crm.tests.test_home_widgets import HomeWidgetTestCase
 
@@ -101,14 +102,14 @@ class TestDigestSending(DigestTestCase):
 	def setUp(self):
 		super().setUp()
 		frappe.db.set_single_value("FCRM Settings", "enable_morning_digest", 1)
-		if not frappe.db.exists("Email Account", {"default_outgoing": 1}):
-			make_outgoing_email_account()
+		make_default_outgoing_email_account("_Test Digest Outgoing", "digest.outgoing@example.com")
 
 	def run_job(self, users=(AGENT,)):
 		with (
-			patch("crm.api.digest.sales_users", return_value=list(users)),
+			patch("crm.api.dashboard.digest.sales_users", return_value=list(users)),
 			patch(
-				"crm.api.digest.now_datetime", return_value=system_time("Asia/Kolkata", 2026, 10, 24, 9, 0)
+				"crm.api.dashboard.digest.now_datetime",
+				return_value=system_time("Asia/Kolkata", 2026, 10, 24, 9, 0),
 			),
 		):
 			send_morning_digests()
@@ -129,7 +130,7 @@ class TestDigestSending(DigestTestCase):
 		self.lead(awaiting_reply_since=now_datetime())
 		with (
 			patch.dict(ZONES, {MANAGER: "Not/AZone"}),
-			patch("crm.api.digest.frappe.log_error") as log_error,
+			patch("crm.api.dashboard.digest.frappe.log_error") as log_error,
 		):
 			self.run_job(users=(MANAGER, AGENT))
 		log_error.assert_called_once()
@@ -138,9 +139,9 @@ class TestDigestSending(DigestTestCase):
 	def test_skips_everyone_without_an_outgoing_email_account(self):
 		self.lead(awaiting_reply_since=now_datetime())
 		with (
-			patch("crm.api.digest.EmailAccount.find_outgoing", return_value=None),
-			patch("crm.api.digest.frappe.logger") as logger,
-			patch("crm.api.digest.frappe.log_error") as log_error,
+			patch("crm.api.dashboard.digest.EmailAccount.find_outgoing", return_value=None),
+			patch("crm.api.dashboard.digest.frappe.logger") as logger,
+			patch("crm.api.dashboard.digest.frappe.log_error") as log_error,
 		):
 			self.run_job()
 		logger.return_value.warning.assert_called_once()
@@ -149,7 +150,7 @@ class TestDigestSending(DigestTestCase):
 		self.assertIsNone(frappe.defaults.get_user_default(LAST_RUN_KEY, AGENT))
 
 	def test_settings_can_tell_when_there_is_no_sender(self):
-		with patch("crm.api.digest.EmailAccount.find_outgoing", return_value=None):
+		with patch("crm.api.dashboard.digest.EmailAccount.find_outgoing", return_value=None):
 			self.assertFalse(has_outgoing_email_account())
 
 	def test_skips_when_every_section_is_empty(self):
@@ -207,6 +208,11 @@ class TestDigestSections(DigestTestCase):
 		make_task(self.today(1), all_day=1, assigned_to=AGENT, title="Tomorrow")
 		self.assertEqual(self.titles(self.sections()["Tasks due today"]), ["Today"])
 
+	def test_task_due_today_links_to_its_dialog_address(self):
+		task = make_task(self.today(), all_day=1, assigned_to=AGENT, title="Today")
+		item = self.sections()["Tasks due today"]["items"][0]
+		self.assertTrue(item["url"].endswith(f"/crm/tasks/{task.name}"), item["url"])
+
 	def test_replies_waiting(self):
 		lead = self.lead(awaiting_reply_since=now_datetime(), first_name="Priya")
 		section = self.sections()["Replies waiting"]
@@ -248,20 +254,6 @@ class TestDigestSections(DigestTestCase):
 		frappe.db.set_value("ToDo", {"reference_name": mine}, "assigned_by", AGENT)
 
 		self.assertEqual(self.titles(self.sections()["Newly assigned to you"]), ["After"])
-
-
-def make_outgoing_email_account():
-	frappe.get_doc(
-		{
-			"doctype": "Email Account",
-			"email_account_name": "_Test Digest Outgoing",
-			"email_id": "digest.outgoing@example.com",
-			"enable_outgoing": 1,
-			"default_outgoing": 1,
-			"smtp_server": "localhost",
-			"no_smtp_authentication": 1,
-		}
-	).insert(ignore_permissions=True)
 
 
 class TestDigestMeetings(DigestTestCase):

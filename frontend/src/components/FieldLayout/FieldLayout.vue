@@ -14,6 +14,8 @@ defineProps({
   preview: { type: Boolean, default: false },
   /** A dialog's own values and script properties, with no record behind them. */
   context: { type: Object, default: null },
+  /** A record's values drawn until the record loads, as the list row it was opened from. */
+  placeholder: { type: Object, default: null },
   /** No card: the doctype's tabs are a full-width row, sections are split by lines only. */
   flat: { type: Boolean, default: false },
 })

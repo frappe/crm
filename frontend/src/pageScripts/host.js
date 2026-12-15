@@ -34,18 +34,56 @@ export function createRecordHost(
 ) {
   const isRecord = () =>
     Boolean(context.doc?.name && !context.doc.__newDocument)
-  const errors = new FieldErrors(context)
+  const fields = getFieldCommands(context)
   return {
+    ...getSharedHost(doctype, report),
     doc: () => context.doc,
-    doctype: () => doctype,
     isNew: () => !isRecord(),
     isDirty: () => Boolean(context.isDirty),
-    isPhone: () => isPhone.value,
-    user: getUser,
     rows: (table) => context.doc?.[table] || [],
     addRow: (table, values) =>
       addRow(context, doctype, table, childDoctypes[table], values),
     removeRow: (table, row) => removeRow(context, table, row),
+    save: context.save ? () => context.save.submit() : null,
+    reload: context.reload ? () => context.reload() : null,
+    tabs: { activate: context.save ? activateTab : null },
+    fields: { focus: fields.focus, setError: fields.setError },
+    clearErrors: fields.clearErrors,
+  }
+}
+
+/**
+ * `page.fields` on a form drawn from `context` (a record's document, or an
+ * action form's): `focus`, `setError`, and `clearErrors` for its caller.
+ */
+export function getFieldCommands(context) {
+  const errors = new FieldErrors(context)
+  return {
+    focus: (fieldname) => focusField(context, fieldname),
+    setError: (fieldname, message) => errors.set(fieldname, message),
+    clearErrors: () => errors.clear(),
+  }
+}
+
+/**
+ * The reads and commands of `page` on a list or kanban board: `context` is
+ * the view's script context, with `list` (its data and reload) and
+ * `selection` (the selected rows' names, which the list page keeps there).
+ */
+export function createListHost(doctype, context, report = () => {}) {
+  return {
+    ...getSharedHost(doctype, report),
+    selection: () => context.selection || [],
+    reload: () => context.list?.reload?.(),
+  }
+}
+
+// what `page` has on every view
+function getSharedHost(doctype, report) {
+  return {
+    doctype: () => doctype,
+    isPhone: () => isPhone.value,
+    user: getUser,
     call: (method, args) => call(method, args),
     toast: {
       success: (text) => toast.success(text),
@@ -53,17 +91,9 @@ export function createRecordHost(
       info: (text) => toast.info(text),
     },
     dialog: { confirm, form: (options) => renderFieldLayoutDialog(options) },
-    save: context.save ? () => context.save.submit() : null,
-    reload: context.reload ? () => context.reload() : null,
     open: (target, name) => router.push(getDoctypeRoute(target, name)),
     create: (target, defaults = {}) => createDocument(target, defaults),
     openUrl: (url) => openUrl(url, report),
-    tabs: { activate: context.save ? activateTab : null },
-    fields: {
-      focus: (fieldname) => focusField(context, fieldname),
-      setError: (fieldname, message) => errors.set(fieldname, message),
-    },
-    clearErrors: () => errors.clear(),
   }
 }
 

@@ -1,8 +1,8 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import get_user_signature
-from crm.api.email import find_templates, render_template
+from crm.api.activity import find_email_templates, render_email_template
+from crm.api.activity.ui import get_user_signature
 
 AGENT = "templates.agent@example.com"
 
@@ -39,7 +39,7 @@ class TestFindTemplates(IntegrationTestCase):
 
 	def test_finds_a_keyword_that_only_the_body_has(self):
 		make_template("Checking in", "Quick question", "Shall we book a demo next week?")
-		found = find_templates("CRM Lead", ["demo"])
+		found = find_email_templates("CRM Lead", ["demo"])
 		self.assertEqual(self.names(found), ["Checking in"])
 		self.assertEqual(set(found[0]), {"name", "subject", "preview"})
 
@@ -47,20 +47,20 @@ class TestFindTemplates(IntegrationTestCase):
 		make_template("Demo off", "Demo", "demo", enabled=0)
 		make_template("Demo deal", "Demo", "demo", doctype="CRM Deal")
 		make_template("Demo any", "Demo", "demo", doctype=None)
-		self.assertEqual(self.names(find_templates("CRM Lead", ["demo"])), ["Demo any"])
+		self.assertEqual(self.names(find_email_templates("CRM Lead", ["demo"])), ["Demo any"])
 
 	def test_no_match_finds_nothing(self):
 		make_template("Pricing", "Our prices", "Here is the price list.")
-		self.assertEqual(find_templates("CRM Lead", ["demo", "meeting"]), [])
+		self.assertEqual(find_email_templates("CRM Lead", ["demo", "meeting"]), [])
 
 	def test_a_name_or_subject_match_ranks_above_a_body_match(self):
 		make_template("Welcome", "Hello", "We can do a demo any time.")
 		make_template("Demo invite", "Book your demo", "Pick a slot.")
-		self.assertEqual(self.names(find_templates("CRM Lead", ["demo"])), ["Demo invite", "Welcome"])
+		self.assertEqual(self.names(find_email_templates("CRM Lead", ["demo"])), ["Demo invite", "Welcome"])
 
 	def test_preview_is_plain_text(self):
 		make_template("Html", "Demo", "<p>Book a <b>demo</b></p>")
-		self.assertEqual(find_templates("CRM Lead", ["demo"])[0]["preview"], "Book a demo")
+		self.assertEqual(find_email_templates("CRM Lead", ["demo"])[0]["preview"], "Book a demo")
 
 	def test_non_sales_users_are_refused(self):
 		frappe.set_user("Administrator")
@@ -71,21 +71,21 @@ class TestFindTemplates(IntegrationTestCase):
 			).insert(ignore_permissions=True)
 		frappe.set_user(outsider)
 		with self.assertRaises(frappe.PermissionError):
-			find_templates("CRM Lead", ["demo"])
+			find_email_templates("CRM Lead", ["demo"])
 
 
 class TestRenderTemplate(IntegrationTestCase):
 	def test_fills_the_template_from_the_record_as_the_composer_does(self):
 		make_template("Hi", "Hi {{ first_name }}", "Hello {{ doc.first_name }}")
 		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Asha"}).insert(ignore_permissions=True)
-		rendered = render_template("Hi", "CRM Lead", lead.name)
+		rendered = render_email_template("Hi", "CRM Lead", lead.name)
 		self.assertEqual(rendered["subject"], "Hi Asha")
 		self.assertIn("Hello Asha", rendered["message"])
 
 
 class TestReadOnlyEmailApis(IntegrationTestCase):
 	def test_flow_runs_them_without_approval(self):
-		for method in (find_templates, render_template, get_user_signature):
+		for method in (find_email_templates, render_email_template, get_user_signature):
 			with self.subTest(method=method.__name__):
 				self.assertIn(method, frappe.whitelisted)
 				self.assertTrue(getattr(method, "read_only", False))

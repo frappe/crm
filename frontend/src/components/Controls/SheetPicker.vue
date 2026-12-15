@@ -155,6 +155,8 @@ const props = defineProps({
   groups: { type: Array, default: null },
   /** Link: a whitelisted link query to search with instead of the doctype's own search. */
   linkQuery: { type: String, default: '' },
+  /** Link: `{ label, value }` options above the records while their label matches, such as `@me`. */
+  extraOptions: { type: Array, default: () => [] },
   required: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
   /** Link: offer Create New, which emits `create(query, close)`. */
@@ -224,11 +226,14 @@ async function runSearch(text) {
   ).catch(() => queries.map(() => []))
   if (searchId !== lastSearch) return
   const seen = new Set()
+  const extra = props.extraOptions.filter((option) =>
+    option.label.toLowerCase().includes(text.toLowerCase()),
+  )
   results.value = queries.map((section, index) => ({
     label: section.label || '',
-    options: answers[index]
+    options: [...(index ? [] : extra), ...answers[index]]
       .filter((option) => !seen.has(option.value) && seen.add(option.value))
-      .slice(0, PAGE),
+      .slice(0, PAGE + (index ? 0 : extra.length)),
   }))
   searching.value = false
 }

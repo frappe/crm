@@ -15,4 +15,15 @@ describe('mergeKanbanColumns', () => {
     const result = mergeKanbanColumns(own, ['Open'])
     expect(result.map((column) => column.name)).toEqual(['Open', 'Won'])
   })
+
+  it('adds the hidden columns the server lists as hidden, after the shown ones', () => {
+    const result = mergeKanbanColumns([], ['ann'], ['bob'])
+    expect(result).toEqual([{ name: 'ann' }, { name: 'bob', delete: true }])
+  })
+
+  it('keeps a saved column the server now lists as hidden, as the user left it', () => {
+    const own = [{ name: 'bob', color: 'red' }]
+    const result = mergeKanbanColumns(own, ['ann'], ['bob'])
+    expect(result).toEqual([{ name: 'bob', color: 'red' }, { name: 'ann' }])
+  })
 })

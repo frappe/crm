@@ -5,7 +5,7 @@ import re
 
 import frappe
 
-from crm.api.form import ALLOWED_DOCTYPES, guest_can_select
+from crm.api.settings.web_forms import ALLOWED_DOCTYPES, guest_can_select
 
 no_cache = 1
 

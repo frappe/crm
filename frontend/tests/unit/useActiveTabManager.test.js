@@ -43,6 +43,23 @@ describe('useActiveTabManager', () => {
     expect(activeTab.value).toBe('activity')
   })
 
+  it("opens Details for the old Lead and Deal pages' #data", () => {
+    route.hash = '#data'
+    const withDetails = computed(() => [
+      { value: 'activity' },
+      { value: 'details' },
+    ])
+    const { activeTab } = useActiveTabManager(withDetails, ref(''))
+    expect(activeTab.value).toBe('details')
+  })
+
+  it('keeps a shown tab named data', () => {
+    route.hash = '#data'
+    const withData = computed(() => [{ value: 'details' }, { value: 'data' }])
+    const { activeTab } = useActiveTabManager(withData, ref(''))
+    expect(activeTab.value).toBe('data')
+  })
+
   it('replaces the hash and remembers the tab on a pick', () => {
     const lastTab = ref('')
     const { activeTab } = useActiveTabManager(tabs, lastTab)

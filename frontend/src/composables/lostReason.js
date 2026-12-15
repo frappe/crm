@@ -7,10 +7,9 @@ import { showComponentDialog } from '@/utils/componentDialogs'
  * Ask why a record was lost: LostReasonModal on a desktop, a bottom sheet on
  * a phone. Resolves with `{ lost_reason, lost_notes }`, or null on Cancel.
  */
-export function askLostReason(doctype) {
+export function askLostReason() {
   return new Promise((resolve) => {
     showComponentDialog(isPhone.value ? LostReasonSheet : LostReasonModal, {
-      doctype,
       onSave: resolve,
       onCancel: () => resolve(null),
     })

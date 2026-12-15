@@ -1,6 +1,7 @@
 import {
   addActivityMenu,
   canChangeImage,
+  createUpdateField,
   getImageSource,
   getAmendedCopy,
   getConflictRows,
@@ -12,10 +13,13 @@ import {
   getRecordTitle,
   getTabActivities,
   getStatusBadge,
+  movePinnedToEnd,
   getStatusKind,
   getWritableChanges,
   groupConnections,
 } from '@/utils/recordPage'
+import { mergeFormTabs } from '@/utils/formTabs'
+import { getFromRecordRows } from '@/components/GenericRecord/timeline/fromRecord'
 
 // a doctype with no CRM code: a title, a status, a child table and a long note
 const vendor = {
@@ -93,7 +97,9 @@ describe('getRecordTitle', () => {
 })
 
 describe('getRecordTabs', () => {
-  const names = (tabs) => tabs.map((tab) => tab.value)
+  // a desktop's Comments tab is there, off until a page script shows it
+  const names = (tabs) =>
+    tabs.filter((tab) => !tab.defaultHidden).map((tab) => tab.value)
 
   it('leads with Details on a desktop, with comments in Activity', () => {
     expect(names(getRecordTabs({ meta: vendor }))).toEqual([
@@ -103,6 +109,23 @@ describe('getRecordTabs', () => {
     ])
   })
 
+  it('has a Comments tab on a desktop that is off by default', () => {
+    const tabs = getRecordTabs({ meta: vendor }).map((tab) => ({
+      ...tab,
+      name: tab.label,
+    }))
+    const comments = tabs.find((tab) => tab.value === 'comments')
+    expect(comments).toMatchObject({
+      defaultHidden: true,
+      action: { key: 'comment' },
+    })
+    expect(mergeFormTabs(tabs).map((tab) => tab.value)).not.toContain(
+      'comments',
+    )
+    const shown = mergeFormTabs(tabs, [{ name: 'comments', show: true }])
+    expect(shown.map((tab) => tab.value)).toContain('comments')
+  })
+
   it('keeps the Comments tab, and Details after it, on a phone', () => {
     expect(names(getRecordTabs({ meta: vendor, isPhone: true }))).toEqual([
       'activity',
@@ -110,6 +133,15 @@ describe('getRecordTabs', () => {
       'details',
       'attachments',
     ])
+  })
+
+  it('keeps the tabs it leaves out with withHidden, not shown', () => {
+    const tabs = getRecordTabs({ meta: vendor, withHidden: true })
+    const emails = tabs.find((tab) => tab.value === 'emails')
+    expect(emails.condition).toBe(false)
+    expect(names(tabs)).toEqual(
+      expect.arrayContaining(['details', 'activity', 'attachments', 'emails']),
+    )
   })
 
   it('adds Emails for a doctype that takes email', () => {
@@ -185,7 +217,7 @@ describe('getRecordTabs', () => {
     const actions = (options) =>
       Object.fromEntries(
         getRecordTabs({ meta, can, activityTabs, ...options })
-          .filter((tab) => tab.action)
+          .filter((tab) => tab.action && !tab.defaultHidden)
           .map((tab) => [tab.value, [tab.action.key, tab.action.label]]),
       )
     expect(actions({ can: { ...can, upload: true } })).toEqual({
@@ -279,6 +311,15 @@ describe('addActivityMenu', () => {
       'Upload file',
       'Schedule event',
     ])
+    expect(action.items.map((item) => item.fullLabel)).toEqual([
+      'New email',
+      'New comment',
+      undefined,
+      'New task',
+      'New note',
+      'Upload',
+      undefined,
+    ])
     expect(action.items.map((item) => item.key)).toEqual([
       'email',
       'comment',
@@ -355,6 +396,45 @@ describe('getTabActivities', () => {
     expect(getTabActivities(activities, { value: 'custom' })).toEqual(
       activities,
     )
+  })
+})
+
+describe('movePinnedToEnd', () => {
+  const note = (key, pinned = 0, extra = {}) => ({
+    key,
+    type: 'note',
+    data: { pinned },
+    ...extra,
+  })
+
+  it('moves pinned rows to the newest end, each part in feed order', () => {
+    const feed = [note('a'), note('b', 1), note('c'), note('d', 1)]
+    expect(movePinnedToEnd(feed).map((row) => row.key)).toEqual([
+      'a',
+      'c',
+      'b',
+      'd',
+    ])
+  })
+
+  it("on a deal, takes a pinned lead note out of the lead's block and leaves the rest in it", () => {
+    const lead = { doctype: 'CRM Lead', name: 'CRM-LEAD-1' }
+    const fromLead = (key, pinned) => note(key, pinned, { from_record: lead })
+    const feed = [
+      fromLead('l1', 1),
+      note('d1'),
+      fromLead('l2', 0),
+      note('d2', 1),
+    ]
+    const rows = movePinnedToEnd(getFromRecordRows(feed, feed, {}))
+    expect(rows.map((row) => row.key)).toEqual(['l2', 'd1', 'l1', 'd2'])
+  })
+})
+
+describe('getRecordTabs Notes tab', () => {
+  it('keeps pinned notes at the end it opens on', () => {
+    const tabs = getRecordTabs({ meta: vendor, activities: [{ type: 'note' }] })
+    expect(tabs.find((tab) => tab.value === 'notes').pinnedLast).toBe(true)
   })
 })
 
@@ -626,6 +706,15 @@ describe('getPanelQuickActions', () => {
     expect(actions.filter((action) => !action.iconOnly)).toHaveLength(1)
   })
 
+  it('puts Email first, labelled and off by default, where the doctype takes email', () => {
+    const [email, comment] = getPanelQuickActions({ canEmail: true })
+    expect(email).toEqual(
+      expect.objectContaining({ key: 'email', defaultHidden: true }),
+    )
+    expect(email.iconOnly).toBeUndefined()
+    expect(comment.key).toBe('comment')
+  })
+
   it('leaves out Attach and Print where they do not apply', () => {
     expect(keys({})).toEqual(['comment', 'copyLink'])
   })
@@ -696,5 +785,49 @@ describe('getImageSource', () => {
   it("is null for the record's own image", () => {
     expect(getImageSource(meta(), { organization: 'Acme' })).toBe(null)
     expect(getImageSource({ fields: [] }, {})).toBe(null)
+  })
+})
+
+describe('createUpdateField', () => {
+  // a record whose save calls back as the record page's save does
+  function record(saved = true) {
+    const document = {
+      doc: { website: 'https://a.com', job_title: 'CEO' },
+      save: {
+        submit: vi.fn((_, { onSuccess, onError }) =>
+          saved ? onSuccess() : onError(new Error('refused')),
+        ),
+      },
+    }
+    return document
+  }
+
+  it('sets a name to a value and saves, then calls onSaved', () => {
+    const document = record()
+    const onSaved = vi.fn()
+    createUpdateField(document, onSaved)('job_title', 'CTO')
+    expect(document.doc.job_title).toBe('CTO')
+    expect(document.save.submit).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalled()
+  })
+
+  it('clears each field of a list, as v16 did', () => {
+    const document = record()
+    createUpdateField(document, vi.fn())(['website', 'job_title'])
+    expect(document.doc).toEqual({ website: '', job_title: '' })
+  })
+
+  it('takes an object of values', () => {
+    const document = record()
+    createUpdateField(document, vi.fn())({ website: 'https://b.com' })
+    expect(document.doc.website).toBe('https://b.com')
+  })
+
+  it('puts the old values back when the save fails', () => {
+    const document = record(false)
+    const onSaved = vi.fn()
+    createUpdateField(document, onSaved)(['website', 'job_title'])
+    expect(document.doc).toEqual({ website: 'https://a.com', job_title: 'CEO' })
+    expect(onSaved).not.toHaveBeenCalled()
   })
 })

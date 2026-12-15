@@ -3,10 +3,10 @@ import json
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import list_view
-from crm.api.list_defaults import MetaListDefaults
-from crm.api.list_permissions import LIST_PERMISSION_TYPES
-from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
+from crm.api import lists as list_api
+from crm.api.lists.defaults import MetaListDefaults
+from crm.api.lists.permissions import LIST_PERMISSION_TYPES
+from crm.api.record.fields_layout import get_fields_layout
 from crm.fcrm.doctype.crm_view_settings import crm_view_settings
 from crm.tests.test_generic_list_page import DOCTYPE, drop_test_doctype, make_test_doctype, make_voucher
 
@@ -19,9 +19,18 @@ LIST_VIEW = {
 	"permissions": dict,
 	"view": dict,
 }
+# a cards view has no columns
+CARDS_VIEW = {key: types for key, types in LIST_VIEW.items() if key != "columns"}
 LIST_VIEW_VIEW = {"name": (str, int, type(None)), "type": str, "filters": dict, "order_by": str}
 LEAN_COLUMN = {"key": str, "label": str, "type": str, "width": (str, type(None))}
-KANBAN_VIEW = {"columns": list, "total": int, "link_titles": dict, "permissions": dict, "view": dict}
+KANBAN_VIEW = {
+	"columns": list,
+	"hidden_columns": list,
+	"total": int,
+	"link_titles": dict,
+	"permissions": dict,
+	"view": dict,
+}
 KANBAN_COLUMN = {"name": str, "count": int, "total": int, "records": list}
 KANBAN_VIEW_VIEW = {
 	"name": (str, int, type(None)),
@@ -83,15 +92,24 @@ class TestListApiContracts(IntegrationTestCase):
 
 	def test_get_list_view(self):
 		for doctype, count_limit in ((DOCTYPE, 0), ("CRM Deal", 0), (DOCTYPE, 1)):
-			result = list_view.get_list_view(doctype, count_limit=count_limit)
+			result = list_api.get_list_view(doctype, count_limit=count_limit)
 			self.assertShape(result, LIST_VIEW, "get_list_view")
 			self.assertShape(result["view"], LIST_VIEW_VIEW | {"group_by_field": type(None)}, "view")
 			for column in result["columns"]:
 				self.assertShape(column, LEAN_COLUMN, "column")
 			self.assertTitlesAndPermissions(result)
 
+	def test_get_list_view_cards(self):
+		result = list_api.get_list_view(DOCTYPE, view_type="cards", fields=["kind"])
+		self.assertShape(result, CARDS_VIEW, "get_list_view cards")
+		self.assertShape(result["view"], LIST_VIEW_VIEW | {"group_by_field": type(None)}, "view")
+		self.assertEqual(result["view"]["type"], "cards")
+		for record in result["records"]:
+			self.assertLessEqual({"name", "kind"}, set(record))
+		self.assertTitlesAndPermissions(result)
+
 	def test_get_kanban_view(self):
-		result = list_view.get_kanban_view(DOCTYPE)
+		result = list_api.get_kanban_view(DOCTYPE)
 		self.assertShape(result, KANBAN_VIEW, "get_kanban_view")
 		self.assertShape(result["view"], KANBAN_VIEW_VIEW, "view")
 		for column in result["columns"]:
@@ -147,11 +165,11 @@ class TestGenericStandardViews(IntegrationTestCase):
 		view = crm_view_settings.create_or_update_standard_view({"doctype": "Note", "type": "list"})
 		self.assertEqual(view.order_by, MetaListDefaults(frappe.get_meta("Note")).order_by)
 
-		self.assertTrue(list_view.get_list_view("Note", order_by=view.order_by)["columns"])
+		self.assertTrue(list_api.get_list_view("Note", order_by=view.order_by)["columns"])
 
-	def test_saved_group_by_keeps_the_select_field(self):
+	def test_saved_group_by_with_no_status_groups_by_owner(self):
 		view = crm_view_settings.create_or_update_standard_view({"doctype": DOCTYPE, "type": "group_by"})
-		self.assertEqual(view.group_by_field, "kind")
+		self.assertEqual(view.group_by_field, "owner")
 
 	def test_saved_kanban_without_a_select_saves_no_column_field(self):
 		view = crm_view_settings.create_or_update_standard_view({"doctype": "Note", "type": "kanban"})
@@ -165,6 +183,6 @@ class TestGenericStandardViews(IntegrationTestCase):
 		)
 		self.assertIn(parent, [column["name"] for column in json.loads(view.kanban_columns)])
 
-	def test_built_in_views_keep_their_fixed_defaults(self):
+	def test_built_in_view_groups_by_its_status(self):
 		view = crm_view_settings.create_or_update_standard_view({"doctype": "CRM Deal", "type": "group_by"})
-		self.assertEqual((view.order_by, view.group_by_field), ("modified desc", "owner"))
+		self.assertEqual((view.order_by, view.group_by_field), ("modified desc", "status"))

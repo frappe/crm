@@ -4,6 +4,7 @@ import { nextTick, reactive } from 'vue'
 
 const listResources = {}
 const call = vi.fn(async () => null)
+const frappeRequest = vi.fn(async () => null)
 const router = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
@@ -23,6 +24,15 @@ const toast = vi.hoisted(() => ({
 // the resource a getScript call made, by `<doctype>:<view>`
 const listData = {}
 
+vi.mock('@/data/userLayout', () => ({
+  USER_LAYOUT: 'user-layout',
+  getUserLayout: () => ({
+    data: {},
+    fetched: true,
+    promise: Promise.resolve(),
+  }),
+  hasUserLayout: (layout) => Boolean(layout) && Object.keys(layout).length > 0,
+}))
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
     const key = `${options.filters.dt}:${options.filters.view}`
@@ -48,6 +58,7 @@ vi.mock('frappe-ui', () => ({
       isDirty: false,
     }),
   call: (...args) => call(...args),
+  frappeRequest: (...args) => frappeRequest(...args),
   toast,
 }))
 vi.mock('@/router', () => ({ default: router }))
@@ -129,16 +140,22 @@ let opened = 0
 // opens a record of a new 'GR Deal <n>' doctype with these CRM Form Script
 // sources; a function source gets the doctype's class name
 async function open(...scripts) {
+  return openRows(scripts.map((script) => ({ script })))
+}
+
+// rows in the order the server lists them, each `{ script, priority?, creation? }`
+async function openRows(rows) {
   const doctype = `GR Deal ${++opened}`
   const className = doctype.replace(/\s+/g, '')
   const record = useDocument(doctype, 'GRD-1')
   listResources[`${doctype}:Form`].onSuccess(
-    scripts.map((script, i) => ({
+    rows.map(({ script, ...row }, i) => ({
       name: `${doctype} script ${i}`,
       dt: doctype,
       view: 'Form',
       script: typeof script === 'function' ? script(className) : script,
       is_standard: 0,
+      ...row,
     })),
   )
   await record.setupFormScript()
@@ -152,6 +169,7 @@ const codes = () => problems().map((p) => p.code)
 beforeEach(() => {
   problemLog.clear()
   call.mockReset().mockResolvedValue(null)
+  frappeRequest.mockReset().mockResolvedValue(null)
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -196,6 +214,7 @@ describe('header and quick actions', () => {
     expect(formDialog).toHaveBeenCalledWith({
       title: 'Mark as lost',
       fields: expect.any(Array),
+      defaults: {},
     })
     expect(call).toHaveBeenCalledWith('crm.api.mark_lost', {
       doctype: document.doc.doctype,
@@ -225,6 +244,17 @@ describe('header and quick actions', () => {
       patch: true,
       condition: false,
     })
+  })
+
+  it('keeps a built-in quick action as it is when the patch says nothing of hidden', async () => {
+    const { document } = await open(
+      `export default { quickActions: { email: { label: 'Mail' } } }`,
+    )
+    expect(document.quickActions[0]).toMatchObject({
+      key: 'email',
+      label: 'Mail',
+    })
+    expect(document.quickActions[0].condition).toBeUndefined()
   })
 })
 
@@ -257,6 +287,37 @@ describe('tabs, panel sections, statuses and order', () => {
     document.doc.status = 'Lost'
     await nextTick()
     expect(document.tabs[0].condition()).toBe(false)
+  })
+
+  it('lets the newer row win, whatever order the rows come in', async () => {
+    const { document } = await openRows([
+      {
+        script: `export default { tabs: { emails: { label: 'New' } }, order: { tabs: ['notes'] } }`,
+        creation: '2026-12-02 10:00:00',
+      },
+      {
+        script: `export default { tabs: { emails: { label: 'Old' } }, order: { tabs: ['deals', 'notes'] } }`,
+        creation: '2026-12-01 10:00:00',
+      },
+    ])
+    expect(document.tabs.map((t) => t.label)).toEqual(['New'])
+    expect(document.tabOrder).toEqual(['notes', 'deals'])
+  })
+
+  it('lets a higher priority win over a newer row', async () => {
+    const { document } = await openRows([
+      {
+        script: `export default { tabs: { emails: { label: 'Old' } }, order: { tabs: ['deals', 'notes'] } }`,
+        creation: '2026-12-01 10:00:00',
+        priority: 1,
+      },
+      {
+        script: `export default { tabs: { emails: { label: 'New' } }, order: { tabs: ['notes'] } }`,
+        creation: '2026-12-02 10:00:00',
+      },
+    ])
+    expect(document.tabs.map((t) => t.label)).toEqual(['Old'])
+    expect(document.tabOrder).toEqual(['deals', 'notes'])
   })
 
   it('orders header and quick actions', async () => {
@@ -556,15 +617,18 @@ describe('runtime strictness on a record', () => {
     expect(problems()[0]).toMatchObject({ level: 'error', path: 'heading' })
   })
 
-  it("checks a section name against the doctype's Side Panel layout", async () => {
-    call.mockResolvedValue([{ name: 'details_section' }])
+  // the API is GET only: a POST was a 403, and every section name unknown
+  it("checks a section name against the doctype's Side Panel layout, with a GET", async () => {
+    frappeRequest.mockResolvedValue([{ name: 'details_section' }])
     await open(
       `export default { panelSections: { details_section: { hidden: true }, nope: { hidden: true } } }`,
     )
-    expect(call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
-      { doctype: expect.any(String) },
-    )
+    expect(frappeRequest).toHaveBeenCalledWith({
+      url: '/api/method/crm.api.record.ui.get_sidepanel_sections',
+      method: 'GET',
+      params: { doctype: expect.any(String) },
+    })
+    expect(call).not.toHaveBeenCalled()
     expect(problems().map((p) => [p.code, p.path])).toEqual([
       ['unknown_item', 'panelSections.nope'],
     ])

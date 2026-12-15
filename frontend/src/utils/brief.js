@@ -75,9 +75,10 @@ export function briefTitle(item, { name = (user) => user } = {}) {
     case 'no_next_step':
       return __('Plan a follow-up for {0}', [recordTitle(item)])
     case 'new':
-      return item.count > 1
-        ? __('Contact {0} new leads', [item.count])
-        : __('Contact {0}', [recordTitle(item)])
+      if (item.count === 1) return __('Contact {0}', [recordTitle(item)])
+      return item.doctype === 'CRM Deal'
+        ? __('Contact {0} new deals', [item.count])
+        : __('Contact {0} new leads', [item.count])
     case 'client':
       return item.owner
         ? __('{0} is waiting on {1}', [recordTitle(item), name(item.owner)])
@@ -183,7 +184,7 @@ export function briefBadge(item) {
   if (item.kind !== 'workload' && item.past_response)
     return { label: __('Past SLA'), theme: 'red' }
   if (item.kind === 'follow_up' && item.priority === 'High')
-    return { label: __('High'), theme: 'orange' }
+    return { label: __('High'), theme: 'amber' }
   return null
 }
 
@@ -234,7 +235,9 @@ export function briefRoute(item) {
     case 'ownerless':
       return { name: 'Leads' }
     case 'new':
-      return item.count > 1 ? { name: 'Leads' } : recordRoute(item)
+      return item.count > 1
+        ? { name: item.doctype === 'CRM Deal' ? 'Deals' : 'Leads' }
+        : recordRoute(item)
     default:
       return recordRoute(item)
   }

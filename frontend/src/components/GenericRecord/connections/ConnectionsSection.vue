@@ -1,77 +1,90 @@
 <!-- The side panel's Connections: one row per doctype that links to this record, or that the
      user can create linked to it. RecordPage shows it only once records link here. -->
 <template>
-  <section class="-mx-4 -my-3 border-b" :class="{ 'pb-2.5': isOpen }">
-    <div
-      class="sticky top-0 z-[1] flex h-[42px] cursor-pointer select-none items-center bg-surface-base px-4"
-      @click="isOpen = !isOpen"
+  <!-- a right-click on the title or space: Collapse / Expand, Arrange page; a row has its own -->
+  <ActionContextMenu :groups="menuGroups">
+    <section
+      class="-mx-4 -my-3 min-w-0 grow border-b"
+      :class="{ 'pb-2.5': isOpen }"
     >
-      <button
-        type="button"
-        class="-mx-1.5 flex min-w-0 items-center gap-1.5 rounded-4 px-1.5 py-1 text-base font-semibold text-ink-gray-8 focus-visible:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-outline-gray-3"
-        :aria-expanded="isOpen"
-        @click.stop="isOpen = !isOpen"
-      >
-        <span class="truncate">{{ __('Connections') }}</span>
-        <span v-if="isLoaded" class="text-sm font-normal text-ink-gray-5">
-          {{ total }}
-        </span>
-        <span
-          class="size-4 shrink-0 text-ink-gray-5"
-          :class="isOpen ? 'lucide-chevron-up' : 'lucide-chevron-down'"
-          aria-hidden="true"
-        />
-      </button>
-    </div>
-    <div v-show="isOpen" class="flex flex-col px-2">
-      <template v-if="isLoaded">
-        <ConnectionRow
-          v-for="row in shown.rows"
-          :key="row.doctype"
-          :row="row"
-          :recordTitle="title"
-          :open="openDoctype === row.doctype"
-          @update:open="(open) => setOpen(row.doctype, open)"
-          @create="create(row)"
-          @viewAll="viewAll(row)"
-          @countAll="countAll(row)"
-        />
-        <button
-          v-if="shown.hiddenCount"
-          type="button"
-          class="flex h-8 items-center self-start rounded-4 px-2 text-sm text-ink-gray-5 hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-outline-gray-3"
-          :aria-expanded="showAll"
-          @click="showAll = !showAll"
-        >
-          {{
-            showAll ? __('Show less') : __('Show {0} more', [shown.hiddenCount])
-          }}
-        </button>
-      </template>
       <div
-        v-for="width in SKELETON_WIDTHS"
-        v-else
-        :key="width"
-        class="flex h-9 items-center gap-2.5 px-2"
+        class="sticky top-0 z-[1] flex h-[42px] cursor-pointer select-none items-center bg-surface-base px-4"
+        @click="isOpen = !isOpen"
       >
-        <Skeleton class="h-2.5 rounded-1" :style="{ width: `${width}px` }" />
-        <span class="flex-1" />
-        <Skeleton class="h-2.5 w-4 rounded-1" />
+        <button
+          type="button"
+          class="-mx-1.5 flex min-w-0 items-center gap-1.5 rounded-4 px-1.5 py-1 text-base font-semibold text-ink-gray-8 focus-visible:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-outline-gray-3"
+          :aria-expanded="isOpen"
+          @click.stop="isOpen = !isOpen"
+        >
+          <span class="truncate">{{ __('Connections') }}</span>
+          <span v-if="isLoaded" class="text-sm font-normal text-ink-gray-5">
+            {{ total }}
+          </span>
+          <span
+            class="size-4 shrink-0 text-ink-gray-5"
+            :class="isOpen ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+            aria-hidden="true"
+          />
+        </button>
       </div>
-    </div>
-    <template v-for="(dialog, index) in dialogs" :key="index">
-      <component
-        :is="dialog.component"
-        v-if="dialog.show && dialog.component"
-        v-model="dialog.show"
-        v-bind="dialog.props"
-        :defaults="dialog.defaults"
-      />
-    </template>
-  </section>
+      <div v-show="isOpen" class="flex flex-col px-2">
+        <template v-if="isLoaded">
+          <ConnectionRow
+            v-for="row in shown.rows"
+            :key="row.doctype"
+            :row="row"
+            :recordTitle="title"
+            :open="openDoctype === row.doctype"
+            @update:open="(open) => setOpen(row.doctype, open)"
+            @create="create(row)"
+            @viewAll="viewAll(row)"
+            @countAll="countAll(row)"
+          />
+          <button
+            v-if="shown.hiddenCount"
+            type="button"
+            class="flex h-8 items-center self-start rounded-4 px-2 text-sm text-ink-gray-5 hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-outline-gray-3"
+            :aria-expanded="showAll"
+            @click="showAll = !showAll"
+          >
+            {{
+              showAll
+                ? __('Show less')
+                : __('Show {0} more', [shown.hiddenCount])
+            }}
+          </button>
+        </template>
+        <div
+          v-for="width in SKELETON_WIDTHS"
+          v-else
+          :key="width"
+          class="flex h-9 items-center gap-2.5 px-2"
+        >
+          <Skeleton class="h-2.5 rounded-1" :style="{ width: `${width}px` }" />
+          <span class="flex-1" />
+          <Skeleton class="h-2.5 w-4 rounded-1" />
+        </div>
+      </div>
+      <template v-for="(dialog, index) in dialogs" :key="index">
+        <component
+          :is="dialog.component"
+          v-if="dialog.show && dialog.component"
+          v-model="dialog.show"
+          v-bind="dialog.props"
+          :defaults="dialog.defaults"
+        />
+      </template>
+    </section>
+  </ActionContextMenu>
 </template>
 
 <script setup>
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import {
+  getSectionGroups,
+  useRecordMenu,
+} from '@/components/ContextMenu/recordMenu'
 import ConnectionRow from '@/components/GenericRecord/connections/ConnectionRow.vue'
 import { useConnectionCreate } from '@/data/connections'
 import {
@@ -105,7 +118,7 @@ const emit = defineEmits(['changed'])
 const SKELETON_WIDTHS = [96, 120, 80, 104]
 
 const linkingDoctypes = createResource({
-  url: 'crm.api.record.get_linking_doctypes',
+  url: 'crm.api.record.ui.get_linking_doctypes',
   method: 'GET',
   params: { doctype: props.doctype, name: props.name },
   cache: ['LinkingDoctypes', props.doctype],
@@ -137,7 +150,7 @@ const rows = computed(() =>
 
 async function countAll(row) {
   const count = await frappeRequest({
-    url: '/api/method/crm.api.record.get_connection_count',
+    url: '/api/method/crm.api.record.ui.get_connection_count',
     method: 'GET',
     params: {
       doctype: props.doctype,
@@ -181,4 +194,15 @@ function viewAll(row) {
   const query = getViewAllQuery(row, record, isBuiltInList)
   router.push({ ...route, query: { ...route.query, ...query } })
 }
+
+const menu = useRecordMenu()
+const menuGroups = computed(() =>
+  menu.isOn()
+    ? getSectionGroups({
+        isOpen: isOpen.value,
+        toggle: () => (isOpen.value = !isOpen.value),
+        arrangeItem: menu.arrangeItem(),
+      })
+    : [],
+)
 </script>

@@ -3,13 +3,12 @@
 import json
 
 import frappe
-from frappe import _
 from frappe.model.document import Document
 from frappe.utils import parse_json
 
-from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
-from crm.api.list_query import get_link_column_names
-from crm.api.view_defaults import get_default_list_columns, get_standard_view_defaults
+from crm.api.deprecation import moved_to
+from crm.api.lists import delete_view, save_view, set_default_view, ui
+from crm.api.lists.views import ViewSaver, get_default_view_key
 
 
 class CRMViewSettings(Document):
@@ -41,309 +40,94 @@ class CRMViewSettings(Document):
 		route_name: DF.Data | None
 		rows: DF.Code | None
 		title_field: DF.Data | None
-		type: DF.Literal["list", "group_by", "kanban"]
+		type: DF.Literal["list", "group_by", "kanban", "cards"]
 		user: DF.Link | None
 	# end: auto-generated types
 
-	pass
+	def on_trash(self):
+		"""A deleted view stops being anyone's default, so the next default in line applies."""
+		if not self.dt:
+			return
+		key = get_default_view_key(self.dt)
+		parents = frappe.get_all(
+			"DefaultValue", filters={"defkey": key, "defvalue": str(self.name)}, pluck="parent"
+		)
+		for parent in parents:
+			frappe.defaults.clear_default(key, parent=parent)
 
 
 @frappe.whitelist()
+@moved_to(save_view)
 def create(view: dict):
-	view = frappe._dict(view)
-
-	view.filters = parse_json(view.filters) or {}
-	view.columns = parse_json(view.columns or "[]")
-	view.rows = parse_json(view.rows or "[]")
-	view.kanban_columns = parse_json(view.kanban_columns or "[]")
-	view.kanban_fields = parse_json(view.kanban_fields or "[]")
-
-	default_rows = sync_default_rows(view.doctype)
-	view.rows = view.rows + default_rows if default_rows else view.rows
-	view.rows = remove_duplicates(view.rows)
-
-	if not view.kanban_columns and view.type == "kanban":
-		view.kanban_columns = sync_default_columns(view)
-	elif not view.columns:
-		view.columns = sync_default_columns(view)
-
-	doc = frappe.new_doc("CRM View Settings")
-	doc.name = view.label
-	doc.label = view.label
-	doc.type = view.type or "list"
-	doc.icon = view.icon
-	doc.dt = view.doctype
-	doc.user = frappe.session.user
-	doc.route_name = get_view_route_name(view)
-	doc.load_default_columns = view.load_default_columns or False
-	doc.filters = json.dumps(view.filters)
-	doc.order_by = view.order_by
-	doc.group_by_field = view.group_by_field
-	doc.group_by_settings = dump_group_by_settings(view.group_by_settings)
-	doc.column_field = view.column_field
-	doc.title_field = view.title_field
-	doc.kanban_columns = json.dumps(view.kanban_columns)
-	doc.kanban_fields = json.dumps(view.kanban_fields)
-	doc.columns = json.dumps(view.columns)
-	doc.rows = json.dumps(view.rows)
-	doc.insert()
-	return doc
+	return save_old_view(view)
 
 
 @frappe.whitelist()
+@moved_to(save_view)
 def update(view: dict):
-	view = frappe._dict(view)
-
-	filters = parse_json(view.filters or {})
-	columns = parse_json(view.columns or [])
-	rows = parse_json(view.rows or [])
-	kanban_columns = parse_json(view.kanban_columns or [])
-	kanban_fields = parse_json(view.kanban_fields or [])
-
-	default_rows = sync_default_rows(view.doctype)
-	rows = rows + default_rows if default_rows else rows
-	rows = remove_duplicates(rows)
-
-	doc = frappe.get_doc("CRM View Settings", view.name)
-	check_permission(doc)
-
-	doc.label = view.label
-	doc.type = view.type or "list"
-	doc.icon = view.icon
-	doc.route_name = get_view_route_name(view)
-	doc.load_default_columns = view.load_default_columns or False
-	doc.filters = json.dumps(filters)
-	doc.order_by = view.order_by
-	doc.group_by_field = view.group_by_field
-	doc.group_by_settings = dump_group_by_settings(view.group_by_settings)
-	doc.column_field = view.column_field
-	doc.title_field = view.title_field
-	doc.kanban_columns = json.dumps(kanban_columns)
-	doc.kanban_fields = json.dumps(kanban_fields)
-	doc.columns = json.dumps(columns)
-	doc.rows = json.dumps(rows)
-	doc.save()
-	return doc
+	return save_old_view(view, frappe._dict(view).name)
 
 
 @frappe.whitelist()
+@moved_to(save_view)
+def create_or_update_standard_view(view: dict):
+	return save_old_view(view, is_standard=True)
+
+
+@frappe.whitelist()
+@moved_to(delete_view)
 def delete(name: str | int):
 	if frappe.db.exists("CRM View Settings", name):
-		doc = frappe.get_doc("CRM View Settings", name)
-		check_permission(doc)
-		frappe.delete_doc("CRM View Settings", name)
+		delete_view(name)
 
 
 @frappe.whitelist()
+@moved_to(save_view)
 def public(name: str | int, value: bool | int):
-	if frappe.session.user != "Administrator" and "Sales Manager" not in frappe.get_roles():
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-
-	doc = frappe.get_doc("CRM View Settings", name)
-	if doc.pinned:
-		doc.pinned = False
-	doc.public = bool(value)
-	doc.user = "" if value else frappe.session.user
-	doc.save()
+	doctype = frappe.db.get_value("CRM View Settings", name, "dt")
+	save_view(doctype, is_public=bool(value), is_pinned=False, name=name)
 
 
 @frappe.whitelist()
+@moved_to(save_view)
 def pin(name: str | int, value: bool | int):
-	doc = frappe.get_doc("CRM View Settings", name)
-	check_permission(doc)
-	doc.pinned = bool(value)
-	doc.save()
+	doctype = frappe.db.get_value("CRM View Settings", name, "dt")
+	save_view(doctype, is_pinned=bool(value), name=name)
 
 
-def check_permission(doc):
-	"""Administrator and System Manager can edit any view.
-	If view is public, Sales Manager can edit.
-	If view is private, only the view owner can edit."""
-	if frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles():
-		pass
-	elif doc.public and "Sales Manager" in frappe.get_roles():
-		pass
-	elif doc.user and doc.user == frappe.session.user:
-		pass
-	else:
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-
-
-def get_visibility_filters(user: str | None) -> dict:
-	"""The `or_filters` that pick the saved views `user` may see: every public view and the user's
-	own. Only `public` makes a view public: a public view's `user` does not narrow it, and a view
-	that is not public and has no user is no one's. With no user, public views only."""
-	if not user:
-		return {"public": 1}
-	return {"public": 1, "user": user}
-
-
-def remove_duplicates(l):
-	return list(dict.fromkeys(l))
-
-
-def sync_default_rows(doctype, type="list"):
-	return get_default_list_columns(doctype)[1] or []
-
-
-def sync_default_columns(view):
-	doctype = view.dt or view.doctype
-	if view.type != "kanban":
-		return get_default_list_columns(doctype)[0] or []
-	field = frappe.get_meta(doctype).get_field(view.column_field) if view.column_field else None
-	if not field:
-		return []
-	if field.fieldtype == "Link":
-		return get_link_column_names(doctype, field.options, field.fieldname)
-	if field.fieldtype == "Select":
-		return [{"name": option} for option in field.options.split("\n")]
-	return []
-
-
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
+@moved_to(set_default_view)
 def set_as_default(name: str | int | None = None, type: str | None = None, doctype: str | None = None):
-	if name:
-		frappe.db.set_value("CRM View Settings", name, "is_default", 1)
-		doctype = doctype or frappe.db.get_value("CRM View Settings", name, "dt")
-	else:
-		doc = create_or_update_standard_view({"type": type, "doctype": doctype, "is_default": 1})
-		name = doc.name
-
-	# remove default from other views of same user and same doctype
-	frappe.db.set_value(
-		"CRM View Settings",
-		{"name": ("!=", name), "user": frappe.session.user, "is_default": 1, "dt": doctype},
-		"is_default",
-		0,
-	)
-
-
-def dump_group_by_settings(value):
-	"""Store the grouping as JSON text, from the list's object or a saved view's stored text."""
-	return json.dumps(parse_json(value)) if value else None
+	set_default_view(name, doctype, type)
 
 
 @frappe.whitelist()
-def create_or_update_standard_view(view: dict):
-	view = frappe._dict(view)
-
-	filters = parse_json(view.filters) or {}
-	columns = parse_json(view.columns or "[]")
-	rows = parse_json(view.rows or "[]")
-	kanban_columns = parse_json(view.kanban_columns or "[]")
-	kanban_fields = parse_json(view.kanban_fields or "[]")
-	defaults = get_standard_view_defaults(view.doctype)
-	view.column_field = view.column_field or defaults["column_field"]
-
-	default_rows = sync_default_rows(view.doctype, view.type)
-	rows = rows + default_rows if default_rows else rows
-	rows = remove_duplicates(rows)
-
-	if not kanban_columns and view.type == "kanban":
-		kanban_columns = sync_default_columns(view)
-	elif not columns:
-		columns = sync_default_columns(view)
-
-	doc = frappe.db.exists(
-		"CRM View Settings",
-		{"dt": view.doctype, "type": view.type or "list", "is_standard": True, "user": frappe.session.user},
-	)
-	if doc:
-		doc = frappe.get_doc("CRM View Settings", doc)
-		doc.label = view.label
-		doc.type = view.type or "list"
-		doc.route_name = get_view_route_name(view)
-		doc.load_default_columns = view.load_default_columns or False
-		doc.filters = json.dumps(filters)
-		doc.order_by = view.order_by or defaults["order_by"]
-		doc.group_by_field = view.group_by_field or defaults["group_by_field"]
-		doc.group_by_settings = dump_group_by_settings(view.group_by_settings)
-		doc.column_field = view.column_field
-		doc.title_field = view.title_field
-		doc.kanban_columns = json.dumps(kanban_columns)
-		doc.kanban_fields = json.dumps(kanban_fields)
-		doc.columns = json.dumps(columns)
-		doc.rows = json.dumps(rows)
-		# Only set_as_default changes the default; routine view saves leave it as is
-		if view.is_default:
-			doc.is_default = 1
-		doc.save()
-	else:
-		doc = frappe.new_doc("CRM View Settings")
-
-		label = "List"
-		if view.type == "group_by":
-			label = "Group By"
-		elif view.type == "kanban":
-			label = "Kanban"
-
-		doc.name = view.label or label
-		doc.label = view.label or label
-		doc.type = view.type or "list"
-		doc.dt = view.doctype
-		doc.user = frappe.session.user
-		doc.route_name = get_view_route_name(view)
-		doc.load_default_columns = view.load_default_columns or False
-		doc.filters = json.dumps(filters)
-		doc.order_by = view.order_by or defaults["order_by"]
-		doc.group_by_field = view.group_by_field or defaults["group_by_field"]
-		doc.group_by_settings = dump_group_by_settings(view.group_by_settings)
-		doc.column_field = view.column_field
-		doc.title_field = view.title_field
-		doc.kanban_columns = json.dumps(kanban_columns)
-		doc.kanban_fields = json.dumps(kanban_fields)
-		doc.columns = json.dumps(columns)
-		doc.rows = json.dumps(rows)
-		doc.is_standard = True
-		doc.is_default = view.is_default or False
-		doc.insert()
-
-	return doc
-
-
-@frappe.whitelist()
+@moved_to(ui.fetch_and_update_kanban_columns)
 def fetch_and_update_kanban_columns(name: str | int):
-	doc = frappe.get_doc("CRM View Settings", name)
-	if doc.type != "kanban":
-		return
-
-	new_columns = sync_default_columns(doc)
-	existing_columns = parse_json(doc.kanban_columns or "[]")
-	existing_column_names = [column.get("name") for column in existing_columns]
-	for column in new_columns:
-		if column.get("name") not in existing_column_names:
-			existing_columns.append({"name": column.get("name"), "delete": True})
-
-	doc.kanban_columns = json.dumps(existing_columns)
-	doc.save(ignore_permissions=True)
-	return doc.kanban_columns
+	columns = ui.fetch_and_update_kanban_columns(name)
+	return None if columns is None else json.dumps(columns)
 
 
-def clear_old_versions(days=14):
-	from frappe.utils import add_days, now_datetime
-
-	frappe.db.delete(
-		"Version",
-		{
-			"ref_doctype": "CRM View Settings",
-			"creation": ("<", add_days(now_datetime(), -days)),
-		},
-	)
-
-
-def get_view_route_name(view):
-	"""A generic doctype's views have no route name; they are found by their dt."""
-	if view.doctype not in BUILT_IN_PAGE_DOCTYPES:
-		return ""
-	return view.route_name or get_route_name(view.doctype)
+def save_old_view(view: dict, name=None, is_standard=False):
+	"""Save a view from the old dict of JSON text, as save_view does; returns the saved document."""
+	view = frappe._dict(view)
+	# the old methods overwrote every JSON field: one left out was cleared
+	values = {key: parse_json(view.get(key)) or empty() for key, empty in OLD_JSON_KEYS.items()}
+	values.update({key: view.get(key) for key in OLD_PLAIN_KEYS})
+	values["load_default_columns"] = view.load_default_columns or 0
+	saver = ViewSaver(view.doctype, view.type, None if is_standard else name, is_standard)
+	if is_standard:
+		# the old standard save gave the default columns to a view sent without them
+		saver.set_default_columns(values)
+	return saver.save(values)
 
 
-def get_route_name(doctype):
-	# Example: "CRM Lead" -> "Leads"
-	if doctype.startswith("CRM "):
-		doctype = doctype[4:]
-
-	if doctype[-1] != "s":
-		doctype += "s"
-
-	return doctype
+OLD_JSON_KEYS = {
+	"filters": dict,
+	"columns": list,
+	"rows": list,
+	"group_by_settings": dict,
+	"kanban_columns": list,
+	"kanban_fields": list,
+}
+OLD_PLAIN_KEYS = ("label", "icon", "order_by", "group_by_field", "column_field", "title_field", "route_name")

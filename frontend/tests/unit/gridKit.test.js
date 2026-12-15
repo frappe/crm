@@ -45,11 +45,14 @@ const RECORD = vi.hoisted(() => ({
 
 vi.mock('frappe-ui', async (original) => {
   const { defineComponent, h, ref } = await import('vue')
-  // the real menus open in a portal on pointer events; these draw their items as buttons
+  // the real menus open in a portal on pointer events; these draw their items as buttons,
+  // grouped options (from the kit's menuOptions) flat
   const items = (options) =>
-    options.map((o) =>
-      h('button', { 'data-menu-item': o.label, onClick: o.onClick }, o.label),
-    )
+    options
+      .flatMap((o) => o.options ?? [o])
+      .map((o) =>
+        h('button', { 'data-menu-item': o.label, onClick: o.onClick }, o.label),
+      )
   return {
     ...(await original()),
     Dropdown: defineComponent({

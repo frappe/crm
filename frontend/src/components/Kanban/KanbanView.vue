@@ -1,5 +1,9 @@
 <template>
-  <div class="flex overflow-x-auto h-full">
+  <ScrollArea
+    orientation="horizontal"
+    class="h-full"
+    viewportClass="[&>div]:flex [&>div]:h-full"
+  >
     <Draggable
       v-if="columns"
       :list="columns"
@@ -8,12 +12,16 @@
       class="flex sm:mx-2.5 mx-2 pb-3.5"
       @end="updateColumn"
     >
-      <template #item="{ element: column }">
+      <template #item="{ element: column, index }">
         <div
           v-if="!column.column.delete"
           class="flex flex-col gap-2.5 min-w-72 w-72 hover:bg-surface-gray-2 rounded-6 p-2.5"
+          @contextmenu="openContextMenu($event, column)"
         >
-          <div class="flex gap-2 items-center group justify-between">
+          <div
+            class="flex gap-2 items-center group justify-between"
+            data-column-header
+          >
             <div class="flex items-center text-base">
               <Popover bare>
                 <template #trigger>
@@ -22,7 +30,7 @@
                     size="sm"
                     class="hover:!bg-surface-gray-2"
                   >
-                    <IndicatorIcon :class="parseColor(column.column.color)" />
+                    <IndicatorIcon v-bind="getDotProps(column, index)" />
                   </Button>
                 </template>
                 <template #default>
@@ -69,11 +77,15 @@
               <Button
                 icon="lucide-plus"
                 variant="ghost"
+                :aria-label="options.newLabel"
                 @click="options.onNewClick(column)"
               />
             </div>
           </div>
-          <div class="overflow-y-auto flex flex-col gap-2 h-full">
+          <ScrollArea
+            class="min-h-0 flex-1"
+            viewportClass="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col [&>div]:gap-2"
+          >
             <Draggable
               :list="column.data"
               group="fields"
@@ -85,9 +97,9 @@
             >
               <template #item="{ element: fields }">
                 <div
-                  class="relative pt-3 px-3.5 pb-2.5 rounded-6 border bg-surface-base text-base flex flex-col text-ink-gray-9"
+                  class="group relative pt-3 px-3.5 pb-2.5 rounded-6 border bg-surface-base text-base flex flex-col text-ink-gray-9"
                   :data-name="fields.name"
-                  @click="options.onClick && options.onClick(fields)"
+                  :data-row-name="fields.name"
                 >
                   <!-- covers the whole card so the actions row can hold its own buttons outside the link -->
                   <router-link
@@ -134,21 +146,38 @@
                       </slot>
                     </template>
                   </div>
-                  <div class="border-b h-px mt-2.5 mb-2" />
+                  <!-- the card's ⋯, over its top right corner: on hover, or always on touch -->
                   <div
-                    class="relative z-10 pointer-events-none [&_button]:pointer-events-auto"
+                    v-if="$slots.menu"
+                    class="absolute right-2 top-2 z-10 rounded bg-surface-base focus-within:opacity-100 group-hover:opacity-100 has-[[data-state=open]]:opacity-100"
+                    :class="{ 'opacity-0': !isTouchScreenDevice() }"
                   >
-                    <slot name="actions" v-bind="{ itemName: fields.name }">
-                      <div class="flex gap-2 items-center justify-between">
-                        <div></div>
-                        <Button
-                          icon="lucide-plus"
-                          variant="ghost"
-                          @click.stop.prevent
-                        />
-                      </div>
-                    </slot>
+                    <slot
+                      name="menu"
+                      v-bind="{ fields, itemName: fields.name }"
+                    />
                   </div>
+                  <!-- a card with nothing to count or add has no foot -->
+                  <template v-if="options.hasFoot !== false">
+                    <div class="border-b h-px mt-2.5 mb-2" />
+                    <div
+                      class="relative z-10 pointer-events-none [&_button]:pointer-events-auto"
+                    >
+                      <slot
+                        name="actions"
+                        v-bind="{ fields, itemName: fields.name }"
+                      >
+                        <div class="flex gap-2 items-center justify-between">
+                          <div></div>
+                          <Button
+                            icon="lucide-plus"
+                            variant="ghost"
+                            @click.stop.prevent
+                          />
+                        </div>
+                      </slot>
+                    </div>
+                  </template>
                 </div>
               </template>
             </Draggable>
@@ -161,7 +190,7 @@
                 @click="emit('loadMore', column.column.name)"
               />
             </div>
-          </div>
+          </ScrollArea>
         </div>
       </template>
     </Draggable>
@@ -189,25 +218,44 @@
         </template>
       </Combobox>
     </div>
-  </div>
+  </ScrollArea>
+  <GenericRowContextMenu
+    v-if="contextMenu"
+    :at="contextMenu.at"
+    :options="contextMenu.options"
+    @close="contextMenu = null"
+  />
 </template>
 <script setup>
+import { getKanbanColumnGroups } from '@/components/ContextMenu/listMenu'
+import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import RefreshIcon from '@/components/Icons/RefreshIcon.vue'
+import GenericRowContextMenu from '@/components/ListViews/GenericRowContextMenu.vue'
+import { keepsBrowserMenu } from '@/utils/rowContextMenu'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+import { getStatusDotProps } from '@/composables/useRecordStatus'
 import { isTouchScreenDevice, colors, parseColor } from '@/utils'
 import Draggable from 'vuedraggable'
-import { Combobox, Dropdown, Popover } from 'frappe-ui'
-import { computed } from 'vue'
+import { Combobox, Dropdown, Popover, ScrollArea } from 'frappe-ui'
+import { computed, shallowRef } from 'vue'
 
-defineProps({
+const props = defineProps({
   options: {
     type: Object,
     default: () => ({
       getRoute: null,
-      onClick: null,
       onNewClick: null,
+      // false: a card has no foot (counts and actions)
+      hasFoot: true,
       // a Link column shows its record's title
       getColumnLabel: null,
+      // (column, index) => a column's dot colour; without it, columns with
+      // no colour get one in turn
+      getColumnColor: null,
+      // the column's + as a menu item, such as "New Deal"
+      newLabel: '',
+      // (record) => a card's right-click menu options, as a list row's
+      getCardMenu: null,
     }),
   },
 })
@@ -226,7 +274,7 @@ const columns = computed(() => {
   let _columns = kanban.value.data.data
 
   let has_color = _columns.some((column) => column.column?.color)
-  if (!has_color) {
+  if (!has_color && !props.options.getColumnColor) {
     _columns.forEach((column, i) => {
       column.column['color'] = colors[i % colors.length]
     })
@@ -239,9 +287,17 @@ const deletedColumns = computed(() => {
   return _columns
     ?.filter((col) => col['delete'])
     .map((col) => {
-      return { label: col.name, value: col.name }
+      const label = props.options.getColumnLabel?.(col.name) ?? col.name
+      return { label, value: col.name }
     })
 })
+
+function getDotProps(column, index) {
+  const color = props.options.getColumnColor
+    ? props.options.getColumnColor(column.column, index)
+    : column.column.color
+  return getStatusDotProps(color) || {}
+}
 
 function actions(column) {
   return [
@@ -260,6 +316,36 @@ function actions(column) {
       ],
     },
   ]
+}
+
+// a card's or a column header's right-click menu at the pointer; anywhere
+// else the page's menu takes it
+const contextMenu = shallowRef(null)
+
+function openContextMenu(event, column) {
+  if (keepsBrowserMenu(event)) return
+  const options = getContextMenuOptions(event.target, column)
+  if (!options?.length) return
+  event.preventDefault()
+  contextMenu.value = { at: { x: event.clientX, y: event.clientY }, options }
+}
+
+function getContextMenuOptions(target, column) {
+  const name = target.closest('[data-row-name]')?.dataset.rowName
+  if (name) {
+    const record = column.data.find((row) => String(row.name) === name)
+    return record && props.options.getCardMenu?.(record)
+  }
+  if (!target.closest('[data-column-header]')) return null
+  return menuOptions(getColumnGroups(column))
+}
+
+function getColumnGroups(column) {
+  return getKanbanColumnGroups({
+    newLabel: props.options.newLabel,
+    onNew: props.options.onNewClick && (() => props.options.onNewClick(column)),
+    actions: actions(column),
+  })
 }
 
 function addColumn(e) {

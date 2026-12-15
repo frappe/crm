@@ -6,7 +6,7 @@ from typing import ClassVar
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import form as F
+from crm.api import settings as F
 from crm.utils.form_conditions import field_required, field_visible, form_value_errors, truthy
 
 

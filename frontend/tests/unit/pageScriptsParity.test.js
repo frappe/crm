@@ -9,8 +9,9 @@ import {
   isPageScriptSource,
 } from '@/pageScripts/core/source'
 import { validateDefinition } from '@/pageScripts/core/validate'
+import { getAppTabs } from '@/pageFiles/views'
 
-function runtimeCodes({ script, page }) {
+function runtimeCodes({ script, page, view = 'Form' }) {
   const problems = []
   const report = (problem) => problems.push([problem.code, problem.path])
   let definition
@@ -20,17 +21,37 @@ function runtimeCodes({ script, page }) {
     if (error instanceof SyntaxError) return [['syntax', '']]
     throw error
   }
-  const schema = new PageSchema(schemaJson, { page })
+  const schema = new PageSchema(schemaJson, { view, page })
   validateDefinition(definition, schema, {
     report,
     doctype: 'CRM Deal',
     knownNames: parity.knownNames,
+    // as on the page, where CRM Deal's record.js adds these tabs first
+    addedNames: {
+      tabs: view === 'Form' ? Object.keys(getAppTabs('CRM Deal')) : [],
+    },
   })
   if (typeof definition.onOpen === 'function') {
     const doc = { status: 'Open', website: 'example.com' }
-    definition.onOpen(createPage({ doc: () => doc }, schema, report))
+    const host = { doc: () => doc, commands: runtimeCommands() }
+    definition.onOpen(createPage(host, schema, report))
   }
   return problems
+}
+
+// the cases' app commands, each with a run that does nothing
+function runtimeCommands() {
+  return Object.fromEntries(
+    Object.entries(parity.commands).map(([app, commands]) => [
+      app,
+      Object.fromEntries(
+        Object.entries(commands).map(([name, command]) => [
+          name,
+          { ...command, run: () => {} },
+        ]),
+      ),
+    ]),
+  )
 }
 
 describe('runtime and checker parity', () => {

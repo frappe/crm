@@ -26,7 +26,7 @@ def run_checker(request: dict) -> dict | list:
 	# the flag makes any `new Function` or `eval` in the checker fail instead of running
 	command = [node, "--disallow-code-generation-from-strings", CHECKER_PATH]
 	try:
-		process = subprocess.run(
+		process = subprocess.run(  # nosemgrep: frappe-subprocess-exec
 			command,
 			input=json.dumps(request),
 			capture_output=True,

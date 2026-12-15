@@ -3,7 +3,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, get_datetime, now_datetime
 
 from crm.api import record
-from crm.api.additional_activities import get_sla_rows
+from crm.api.record.additional_activities import get_sla_rows
 from crm.fcrm.doctype.crm_service_level_agreement.test_crm_service_level_agreement import (
 	create_test_sla_with_priorities,
 )

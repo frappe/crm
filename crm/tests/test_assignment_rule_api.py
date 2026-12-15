@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api.assignment_rule import duplicate_assignment_rule, get_assignment_rules_list
+from crm.api.settings import duplicate_assignment_rule, get_assignment_rules_list
 
 SALES_USER = "assignment.rule.agent@example.com"
 RULE = "Test CRM Assignment Rule"

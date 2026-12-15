@@ -11,9 +11,10 @@
     <template #default>
       <Dialog.Title class="sr-only">{{ __('Settings') }}</Dialog.Title>
       <div class="flex h-[calc(100vh_-_8rem)] bg-surface-gray-1">
-        <div
+        <ScrollArea
           ref="sidebarContainer"
-          class="flex flex-col m-1 rounded-l-6 w-56 shrink-0 bg-surface-gray-1 overflow-y-auto"
+          class="m-1 w-56 shrink-0 rounded-l-6 bg-surface-gray-1"
+          viewportClass="[&>div]:flex [&>div]:flex-col"
         >
           <template v-for="(tab, i) in tabs" :key="tab.label">
             <div v-if="!tab.hideLabel && i != 0" class="mx-1 mb-0.5 mt-[5px]" />
@@ -30,6 +31,7 @@
                 :label="__(item.label)"
                 :data-page="item.key"
                 :active="activeTab?.key == item.key"
+                :autofocus="activeTab?.key == item.key"
                 class="w-full"
                 :class="
                   activeTab?.key != item.key && 'hover:!bg-surface-gray-3'
@@ -42,12 +44,15 @@
               </SidebarItem>
             </nav>
           </template>
-        </div>
-        <div
-          class="flex flex-col flex-1 overflow-y-auto bg-surface-elevation-2"
+        </ScrollArea>
+        <!-- each page fills the box and scrolls its own body -->
+        <ScrollArea
+          ref="pageContainer"
+          class="flex-1 bg-surface-elevation-2"
+          viewportClass="[&>div]:flex [&>div]:h-full [&>div]:flex-col"
         >
           <component :is="activeTab.component" v-if="activeTab" />
-        </div>
+        </ScrollArea>
       </div>
     </template>
   </Dialog>
@@ -56,6 +61,7 @@
 import SettingsPhone from '@/components/Settings/SettingsPhone.vue'
 import Icon from '@/components/Icon.vue'
 import { useSettingsTabs } from '@/components/Settings/settingsTabs'
+import { useSettingReveal } from '@/components/Settings/revealSetting'
 import {
   showSettings,
   activeSettingsPage,
@@ -66,13 +72,15 @@ import {
 } from '@/composables/settings'
 import { isPhone } from '@/composables/phone'
 import { isSettingsHash } from '@/utils/settingsHash'
-import { Dialog, SidebarItem } from 'frappe-ui'
+import { Dialog, ScrollArea, SidebarItem } from 'frappe-ui'
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 
 const { tabs, pages, findPage, getVisiblePage } = useSettingsTabs()
 
 const sidebarContainer = ref(null)
+const pageContainer = ref(null)
+useSettingReveal(() => pageContainer.value?.viewportElement)
 
 // An unknown key opens the first page.
 const activeTab = computed(
@@ -109,7 +117,7 @@ onBeforeUnmount(stopGuard)
 // deep-linked from onboarding, so the user sees where they landed).
 function scrollActiveIntoView() {
   nextTick(() => {
-    const el = sidebarContainer.value?.querySelector(
+    const el = sidebarContainer.value?.viewportElement?.querySelector(
       `[data-page="${activeTab.value?.key}"]`,
     )
     el?.scrollIntoView({ block: 'nearest' })

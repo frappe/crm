@@ -1,5 +1,5 @@
 import { usersStore } from '@/stores/users'
-import { getEmailDraft, openEmail } from '@framework/ui/components/Composer'
+import * as composer from '@framework/ui/components/Composer'
 import { call } from 'frappe-ui'
 import { onScopeDispose } from 'vue'
 
@@ -27,10 +27,10 @@ export async function getSenders() {
  */
 export function openRecordEmail(doctype, doc, to) {
   if (typeof to === 'string' && to) {
-    return openEmail(doctype, doc.name, { to: [to] })
+    return composer.openEmail(doctype, doc.name, { to: [to] })
   }
-  const hasRecipient = getEmailDraft(doctype, doc.name)?.to.length
-  openEmail(
+  const hasRecipient = composer.getEmailDraft(doctype, doc.name)?.to.length
+  composer.openEmail(
     doctype,
     doc.name,
     !hasRecipient && doc.email ? { to: [doc.email] } : {},
@@ -39,7 +39,11 @@ export function openRecordEmail(doctype, doc, to) {
 
 /** The addresses that opted out of the record's emails, for the writer's warning. */
 export function getUnsubscribedEmails(doctype, name, emails) {
-  return call('crm.api.get_unsubscribed_emails', { emails, doctype, name })
+  return call('crm.api.activity.get_unsubscribed_emails', {
+    emails,
+    doctype,
+    name,
+  })
 }
 
 /** Runs `callback` after an email on the record is sent or scheduled, while the caller's scope lives. */
@@ -56,11 +60,14 @@ export function notifyEmailSent(sent) {
 }
 
 /**
- * Click Insert Email Template in the email writer once it shows, as the
- * palette's Insert email template does after it opens the writer: the
- * writer offers no other way in.
+ * Show the email writer's template picker on the record, as the palette's
+ * Insert email template does after it opens the writer.
  */
-export async function openEmailTemplatePicker() {
+export async function openEmailTemplatePicker(doctype, name) {
+  if (composer.openEmailTemplates) {
+    return composer.openEmailTemplates(doctype, name)
+  }
+  // frappe before frappe/frappe#49137: click the writer's button once it shows
   for (let frame = 0; frame < 60; frame++) {
     const button = document.querySelector('[data-email-templates]')
     if (button) return button.click()

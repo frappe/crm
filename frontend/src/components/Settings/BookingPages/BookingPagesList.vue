@@ -196,7 +196,11 @@ function canChange(page: BookingPageRow) {
   return isManager() || page.hosts.includes(getUser().name)
 }
 
-const pages = createResource({ url: 'crm.api.booking.list_pages', auto: true })
+const pages = createResource({
+  url: 'crm.api.settings.list_booking_pages',
+  method: 'GET',
+  auto: true,
+})
 const isConfirmingDelete = ref(false)
 
 function hostAvatar(email: string) {
@@ -240,7 +244,7 @@ async function createPage() {
   creating.value = true
   createError.value = ''
   try {
-    const name = await call('crm.api.booking.create_page', {
+    const name = await call('crm.api.settings.create_booking_page', {
       title: draft.title,
       route,
       document_type: draft.document_type,

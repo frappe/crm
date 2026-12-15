@@ -7,13 +7,15 @@ const MAX_DEPTH = 20
  * and any other expression as an "unknown" stub that passes every check.
  * `functions` holds each stub's syntax node, `lines` the line of each path,
  * `methods` the method paths of `run` properties, with the argument names a
- * click sends when they can be read.
+ * click sends when they can be read, and `dynamicMethods` the `run` values
+ * built from parts, whose method name it cannot read.
  */
 export class Definition {
   constructor(program) {
     this.functions = new Map()
     this.lines = new Map()
     this.methods = []
+    this.dynamicMethods = []
     this.declarations = getTopLevelDeclarations(program)
   }
 
@@ -36,7 +38,7 @@ export class Definition {
       case 'Literal':
         return node.regex ? unknown() : node.value
       case 'TemplateLiteral':
-        return node.quasis.map((quasi) => quasi.value.cooked).join('')
+        return node.expressions.length ? unknown() : node.quasis[0].value.cooked
       case 'FunctionExpression':
       case 'ArrowFunctionExpression':
       case 'FunctionDeclaration':
@@ -66,7 +68,14 @@ export class Definition {
         path: path ? `${path}.run` : 'run',
         line: run.loc.start.line,
       }
-      this.methods.push({ ...method, arguments: getRunArguments(object.input) })
+      // `args` or a form's layout give arguments the checker cannot read
+      const isUnread = object.args !== undefined || object.form !== undefined
+      const args = isUnread ? null : getRunArguments(object.input)
+      this.methods.push({ ...method, arguments: args })
+    }
+    if (run && this.isBuiltString(run.value)) {
+      const runPath = path ? `${path}.run` : 'run'
+      this.dynamicMethods.push(getDynamicMethodProblem(runPath, run))
     }
     return object
   }
@@ -76,6 +85,15 @@ export class Definition {
     if (node.name === 'undefined') return undefined
     const declaration = this.declarations.get(node.name)
     return declaration ? this.build(declaration, path, depth + 1) : unknown()
+  }
+
+  // a template literal with expressions or a `+`, itself or through a top-level const;
+  // any other unknown `run` may be a function
+  isBuiltString(node) {
+    const value =
+      node.type === 'Identifier' ? this.declarations.get(node.name) : node
+    if (value?.type === 'TemplateLiteral') return value.expressions.length > 0
+    return value?.type === 'BinaryExpression' && value.operator === '+'
   }
 
   stub(node) {
@@ -139,7 +157,8 @@ export function getObjectKeys(node) {
   return { names, complete }
 }
 
-// a `run` path gets { doctype, name, ...input values } (toAction in ../items.js)
+// a record's `run` path gets { doctype, name, ...input values } (toAction in
+// ../items.js); a list key's `runSends` replaces engine (check.js)
 function getRunArguments(input) {
   const engine = ['doctype', 'name']
   if (input === undefined) return { names: [], complete: true, engine }
@@ -176,6 +195,17 @@ function translatedText(node) {
     typeof first.value === 'string'
     ? first.value
     : null
+}
+
+/** A warning for a method name built at run time, which the checker cannot look up. */
+export function getDynamicMethodProblem(path, node) {
+  const message = `The method name of ${path} is built at run time, so it cannot be checked: use a string literal`
+  return {
+    path,
+    code: 'dynamic_method',
+    message,
+    line: node.loc.start.line,
+  }
 }
 
 function unknown() {

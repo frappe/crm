@@ -5,8 +5,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.nestedset import rebuild_tree
 
-from crm.api.activities import get_activities
-from crm.api.event import get_calendar_people
+from crm.api.activity.activities import get_activities
+from crm.api.activity.ui import get_calendar_people
 from crm.permissions.org_hierarchy import (
 	get_call_log_permission_query_conditions,
 	get_lead_permission_query_conditions,

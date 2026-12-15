@@ -1,9 +1,9 @@
 import router from '@/router'
-import { useMediaQuery } from '@vueuse/core'
+import { isPhone } from '@/composables/phoneLayout'
 import { computed, inject, onBeforeUnmount, provide, watch } from 'vue'
 
-/** True below Tailwind's `sm` breakpoint, where CRM draws its phone layout. */
-export const isPhone = useMediaQuery('(max-width: 639.98px)')
+// a leaf component reads it from phoneLayout, which loads no router
+export { isPhone }
 
 const phonePickersKey = Symbol('phonePickers')
 

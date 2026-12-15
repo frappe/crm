@@ -1,6 +1,6 @@
 ---
 name: crm-email
-description: Draft and send emails to leads and deals in Frappe CRM, from the team's email templates when one fits. Use when someone asks to write, draft, send or reply to an email, follow up by email, or find an email template for a lead, deal, contact or organization, when the site runs the CRM app.
+description: Draft and send emails to Frappe CRM leads and deals, using team email templates when one fits. Use to write, send or reply to an email or follow up, when the site runs the CRM app.
 ---
 
 # CRM email
@@ -28,7 +28,7 @@ Add the specific words from the user's request, such as a product or event name.
 
 ## 2. Search the templates
 
-Call `crm.api.email.find_templates` with `doctype` (`CRM Lead` or `CRM Deal`) and `keywords`. It searches the name, subject and body of enabled templates, and returns up to 5 with a short `preview`. It needs no approval.
+Call `crm.api.activity.find_email_templates` with `doctype` (`CRM Lead` or `CRM Deal`) and `keywords`. It searches the name, subject and body of enabled templates, and returns up to 5 with a short `preview`. It needs no approval.
 
 - Read each `preview`. Keep a template only when its purpose matches the category. A shared word alone is not a match.
 - One template fits: use it.
@@ -36,7 +36,7 @@ Call `crm.api.email.find_templates` with `doctype` (`CRM Lead` or `CRM Deal`) an
 - None fits: do not show any template. Write a draft as in section 3.
 - Do not list all templates, and do not read `Email Template` with `read_records`.
 
-To use a template, call `crm.api.email.render_template` with `template`, `doctype` and `name`. Use its `subject` and `message` as they are. Change only a blank or a value that is wrong for this record, and tell the user what you changed.
+To use a template, GET `crm.api.activity.render_email_template` with `template`, `doctype` and `name`. Use its `subject` and `message` as they are. Change only a blank or a value that is wrong for this record, and tell the user what you changed.
 
 ## 3. Write a draft
 
@@ -50,7 +50,7 @@ For context, read the last two emails as in "Latest messages". Do not call `get_
 
 ## 4. Signature
 
-Call `crm.api.get_user_signature`. When it returns text, put it under the body and change its line breaks to `<br>`. The CRM composer adds the signature, but the server does not.
+GET `crm.api.activity.ui.get_user_signature`. When it returns text, put it under the body and change its line breaks to `<br>`. The CRM composer adds the signature, but the server does not.
 
 ## 5. Show, then send
 

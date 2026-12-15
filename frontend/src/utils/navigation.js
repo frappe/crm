@@ -12,6 +12,7 @@ import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
 import router from '@/router'
 import { BUILT_IN_PAGES, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { viewRoute } from '@/utils/landingPage'
+import { getDoctypeViews } from '@/pageFiles/views'
 
 export const navigationItems = [
   {
@@ -19,6 +20,7 @@ export const navigationItems = [
     label: 'Home',
     icon: LucideHouse,
     route: 'Home',
+    goTo: 'H',
   },
   {
     key: 'dashboard',
@@ -26,17 +28,24 @@ export const navigationItems = [
     icon: LucideLayoutDashboard,
     route: 'Dashboard',
   },
-  { key: 'leads', label: 'Leads', icon: LeadsIcon, route: 'Leads' },
-  { key: 'deals', label: 'Deals', icon: DealsIcon, route: 'Deals' },
-  { key: 'contacts', label: 'Contacts', icon: ContactsIcon, route: 'Contacts' },
+  { key: 'leads', label: 'Leads', icon: LeadsIcon, route: 'Leads', goTo: 'L' },
+  { key: 'deals', label: 'Deals', icon: DealsIcon, route: 'Deals', goTo: 'D' },
+  {
+    key: 'contacts',
+    label: 'Contacts',
+    icon: ContactsIcon,
+    route: 'Contacts',
+    goTo: 'C',
+  },
   {
     key: 'organizations',
     label: 'Organizations',
     icon: OrganizationsIcon,
     route: 'Organizations',
+    goTo: 'O',
   },
-  { key: 'notes', label: 'Notes', icon: NoteIcon, route: 'Notes' },
-  { key: 'tasks', label: 'Tasks', icon: TaskIcon, route: 'Tasks' },
+  { key: 'notes', label: 'Notes', icon: NoteIcon, route: 'Notes', goTo: 'N' },
+  { key: 'tasks', label: 'Tasks', icon: TaskIcon, route: 'Tasks', goTo: 'T' },
   {
     key: 'calendar',
     label: 'Calendar',
@@ -55,6 +64,12 @@ export function getNavigationItems({ mobile = false } = {}) {
 
 export const DOCTYPE_ICON = 'table'
 export const VIEW_ICON = 'list-filter'
+export const SECTION_ICON = 'folder'
+const VIEW_SECTION_ICONS = {
+  public_views: 'globe',
+  pinned_views: 'pin',
+  chats: 'messages-square',
+}
 
 /** DocTypes a built-in page already opens, with that page's label. A sidebar row cannot open them. */
 export const BUILT_IN_DOCTYPES = Object.fromEntries(
@@ -82,18 +97,38 @@ export function viewIcon(view) {
   return view?.icon || page?.icon || VIEW_ICON
 }
 
+/** The icon a section row draws: its own, else Public and Pinned Views' by key, else a folder. */
+export function sectionIcon(item) {
+  return item.icon || VIEW_SECTION_ICONS[item.key] || SECTION_ICON
+}
+
+/** A closed section keeps only the row of the page you are on. */
+export function shownLinks(section, opened, activeKey) {
+  return opened
+    ? section.views
+    : section.views.filter((link) => link.key === activeKey)
+}
+
+/** A click that opens a new tab or window and leaves this page where it is. */
+export function isNewTabClick(event) {
+  return (
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey ||
+    event.button === 1
+  )
+}
+
 /**
  * The merged sidebar as the main list and its sections. `items` come from
- * `crm.api.sidebar.get_sidebar`, already filtered for the user: a flat list where
+ * `crm.api.customize.ui.get_sidebar`, already filtered for the user: a flat list where
  * a section's rows follow it with `child: 1`. Main list rows draw above every
- * section. A built-in page also needs its route and, on mobile, must not be
- * desktop only. `getView` finds a saved view by name for a View row; a view it
- * does not know, or one with no route, draws nothing.
+ * section. A built-in page also needs its route. `getView` finds a saved view
+ * by name for a View row; a view it does not know, or one with no route, draws
+ * nothing.
  */
-export function getSidebarLayout(
-  items,
-  { mobile = false, getView = () => null } = {},
-) {
+export function getSidebarLayout(items, { getView = () => null } = {}) {
   const main = []
   const sections = []
   for (const item of items) {
@@ -102,7 +137,7 @@ export function getSidebarLayout(
       continue
     }
     const link =
-      item.type === 'View' ? viewLink(item, getView) : sidebarLink(item, mobile)
+      item.type === 'View' ? viewLink(item, getView) : sidebarLink(item)
     if (!link) continue
     const list = item.child && sections.length ? sections.at(-1).links : main
     list.push(link)
@@ -118,6 +153,7 @@ function sidebarSection(item) {
   return {
     key: item.key,
     label: item.label,
+    icon: sectionIcon(item),
     collapsible: Boolean(item.collapsible),
     opened: !(item.collapsible && item.keep_closed),
     fillsFrom: item.type === 'View Section' ? item.key : null,
@@ -125,8 +161,8 @@ function sidebarSection(item) {
   }
 }
 
-function sidebarLink(item, mobile) {
-  if (item.type === 'CRM Page') return pageLink(item, mobile)
+function sidebarLink(item) {
+  if (item.type === 'CRM Page') return pageLink(item)
   const to = item.link_type === 'DocType' && getDoctypeRoute(item.link_to)
   if (!to) return null
   return {
@@ -134,6 +170,7 @@ function sidebarLink(item, mobile) {
     label: item.label || item.link_to,
     icon: item.icon || DOCTYPE_ICON,
     to,
+    ...goToOf(item, getDoctypeViews(item.link_to)),
   }
 }
 
@@ -148,34 +185,42 @@ function viewLink(item, getView) {
     label: item.label || view.label,
     icon: item.icon || viewIcon(view),
     to,
+    ...goToOf(item),
   }
 }
 
-function pageLink(item, mobile) {
+function pageLink(item) {
+  if (!router.hasRoute(item.link_to)) return null
   const page = builtInPage(item)
-  if (!router.hasRoute(item.link_to) || (mobile && page?.desktopOnly)) {
-    return null
-  }
   return {
     key: item.link_to,
     label: item.label || page?.label || item.link_to,
     icon: item.icon || page?.icon,
     to: { name: item.link_to },
+    ...goToOf(item, page),
   }
+}
+
+// the Go to letter a row names, else its page's (G then L opens Leads) or
+// its doctype's views.json `goTo`; a letter another row took falls back to
+// the first free letter of the label (getGoToLetters)
+function goToOf(item, page) {
+  const goTo = item.goTo || page?.goTo
+  return goTo ? { goTo } : {}
 }
 
 /**
  * The sidebar as it draws: the main list, then each section with something in it.
  * Public Views and Pinned Views fill themselves from saved views. `views` is the views store.
+ * `fills` fills the other View Sections by key, such as Chats: each gives `views`, and can give
+ * an `action` for the title and `collapsible: false`. A View Section nothing fills is left out.
  */
-export function getSidebarSections(items, views, { mobile = false } = {}) {
-  const { main, sections } = getSidebarLayout(items, {
-    mobile,
-    getView: views.getView,
-  })
+export function getSidebarSections(items, views, { fills = {} } = {}) {
+  const { main, sections } = getSidebarLayout(items, { getView: views.getView })
   const filledFrom = {
-    public_views: () => savedViewLinks(views.getPublicViews()),
-    pinned_views: () => savedViewLinks(views.getPinnedViews()),
+    public_views: () => ({ views: savedViewLinks(views.getPublicViews()) }),
+    pinned_views: () => ({ views: savedViewLinks(views.getPinnedViews()) }),
+    ...fills,
   }
   return [
     {
@@ -186,16 +231,20 @@ export function getSidebarSections(items, views, { mobile = false } = {}) {
       collapsible: true,
       views: main,
     },
-    ...sections.map((section) => ({
-      key: section.key,
-      name: section.label,
-      opened: section.opened,
-      collapsible: section.collapsible,
-      views: section.fillsFrom
-        ? filledFrom[section.fillsFrom]()
-        : section.links,
-    })),
-  ].filter((section) => section.views.length)
+    ...sections.map((section) => {
+      const filled = section.fillsFrom
+        ? filledFrom[section.fillsFrom]?.() || { views: [] }
+        : { views: section.links }
+      return {
+        key: section.key,
+        name: section.label,
+        icon: section.icon,
+        opened: section.opened,
+        ...filled,
+        collapsible: section.collapsible && filled.collapsible !== false,
+      }
+    }),
+  ].filter((section) => section.views.length || section.action)
 }
 
 function savedViewLinks(views) {
@@ -204,8 +253,10 @@ function savedViewLinks(views) {
     .map((view) => ({
       label: view.label,
       icon: savedViewIcon(view.route_name, view.icon),
-      key: view.name,
+      key: String(view.name),
       to: viewRoute(view),
+      // its right-click menu has the view's own actions
+      isSavedView: true,
     }))
 }
 

@@ -1,14 +1,13 @@
 import { test, expect, Page } from '@playwright/test'
 import { callMethod, createDoc, deleteDoc, getDoc, getList, uniqueSuffix } from '../helpers'
 
-const VIEWS = 'crm.fcrm.doctype.crm_view_settings.crm_view_settings'
-const LANDING = 'crm.api.home'
+const LANDING = 'crm.api.me'
 const PHONE = { width: 390, height: 844 }
 
 // the integrations the page asks for once; Call shows only while one is on.
 // Exotel, as Twilio would fetch a token from Twilio for its phone in the browser
 async function setCalling(page: Page, enabled: boolean) {
-	await page.route('**/crm.integrations.api.is_call_integration_enabled*', (route) =>
+	await page.route('**/crm.api.integrations.ui.is_call_integration_enabled*', (route) =>
 		route.fulfill({
 			json: {
 				message: {
@@ -61,17 +60,14 @@ test.describe.serial('Contact on the generic pages', () => {
 				contacts: [{ contact }, { contact }],
 			})
 		).name
-		// as the old Contacts page saved it, with its route name
+		// a built-in page's view, which the server gives its route name
 		view = String(
 			(
-				await callMethod<{ name: string }>(request, `${VIEWS}.create`, {
-					view: {
-						label: `E2E Contacts ${id}`,
-						doctype: 'Contact',
-						type: 'list',
-						route_name: 'Contacts',
-						filters: { company_name: organization },
-					},
+				await callMethod<{ name: string }>(request, 'crm.api.lists.save_view', {
+					label: `E2E Contacts ${id}`,
+					doctype: 'Contact',
+					view_type: 'list',
+					filters: { company_name: organization },
 				})
 			).name,
 		)
@@ -121,7 +117,7 @@ test.describe.serial('Contact on the generic pages', () => {
 		// the organization cell shows the organization by name, with its avatar
 		await expect(row.getByText(organization, { exact: true })).toBeVisible()
 
-		await callMethod(request, `${VIEWS}.set_as_default`, {
+		await callMethod(request, 'crm.api.lists.set_default_view', {
 			name: view,
 			doctype: 'Contact',
 		})
@@ -175,7 +171,7 @@ test.describe.serial('Contact on the generic pages', () => {
 		await expect(page.getByLabel('Email', { exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Call', exact: true })).toHaveCount(0)
 
-		await page.unroute('**/crm.integrations.api.is_call_integration_enabled*')
+		await page.unroute('**/crm.api.integrations.ui.is_call_integration_enabled*')
 		await setCalling(page, true)
 		await page.goto(`/crm/contacts/${encodeURIComponent(looseContact)}`)
 		await expect(page.getByLabel('Email', { exact: true })).toBeVisible()

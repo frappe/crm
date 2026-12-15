@@ -1,9 +1,30 @@
 <template>
   <div class="flex h-full min-h-0 flex-1 flex-col">
+    <!-- empty, it pads as Attachments does, outside the feed's own padding,
+         so the empty state stays put across tabs -->
+    <div v-if="isEmpty" class="flex flex-1 flex-col pb-5">
+      <EmptyState
+        inline
+        :name="__(label)"
+        :title="emptyState.title"
+        :description="emptyState.description"
+        :icon="icon"
+      >
+        <template v-if="action?.label && !action.items" #actions>
+          <Button
+            variant="outline"
+            :label="__(action.label)"
+            iconLeft="lucide-plus"
+            @click="emit('runAction', action)"
+          />
+        </template>
+      </EmptyState>
+    </div>
     <!-- on a phone the feed keeps the page's 16px margin (the rows' own px-6 dropped);
          wider, it keeps to the Details form's column, and 13px puts the 30px icon
          gutter's centre under the tab icons (20px + 8px) -->
     <TimelineContainer
+      v-else
       class="px-4 sm:px-0 [&_.activity>div]:px-0 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl sm:[&_.activity-timeline>div]:pl-[13px] sm:[&_.activity-timeline>div]:pr-5"
     >
       <ActivityTimeline
@@ -19,8 +40,22 @@
           :key="type"
           #[`item-${type}`]="{ activity }"
         >
+          <!-- a task, note or call row has its dialog's menu -->
+          <RecordRowMenu
+            v-if="renderer.doctype && activity.data?.name"
+            :doctype="renderer.doctype"
+            :row="activity.data"
+          >
+            <component
+              :is="renderer.row"
+              :activity="activity"
+              :tab="tab"
+              @changed="reloadRecordActivities(doctype, name)"
+            />
+          </RecordRowMenu>
           <component
             :is="renderer.row"
+            v-else
             :activity="activity"
             :tab="tab"
             @changed="reloadRecordActivities(doctype, name)"
@@ -49,24 +84,6 @@
         <template v-for="type in plainTypes" :key="type" #[`icon-${type}`]>
           <DotIcon class="text-ink-gray-3" />
         </template>
-        <template #empty>
-          <EmptyState
-            inline
-            :name="__(label)"
-            :title="emptyState.title"
-            :description="emptyState.description"
-            :icon="icon"
-          >
-            <template v-if="action?.label && !action.items" #actions>
-              <Button
-                variant="outline"
-                :label="__(action.label)"
-                iconLeft="lucide-plus"
-                @click="emit('runAction', action)"
-              />
-            </template>
-          </EmptyState>
-        </template>
       </ActivityTimeline>
     </TimelineContainer>
   </div>
@@ -84,10 +101,13 @@ import {
   getPlainRowTypes,
   getTimelineRows,
 } from '@/components/GenericRecord/timeline/rows'
+import RecordRowMenu from '@/components/GenericRecord/timeline/RecordRowMenu.vue'
 import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
 import { reloadRecordActivities } from '@/data/recordActivities'
+import { movePinnedToEnd } from '@/utils/recordPage'
+import { preloadRecordDialog } from '@/utils/recordDialogOpen'
 import { Button } from 'frappe-ui'
-import { computed, provide } from 'vue'
+import { computed, provide, watchEffect } from 'vue'
 
 const props = defineProps({
   /** The record whose feed this is. */
@@ -106,18 +126,23 @@ const props = defineProps({
   action: { type: Object, default: null },
   /** Room kept clear at the feed's foot for the page's composer band. */
   bottomInset: { type: Number, default: 0 },
+  /** Pinned rows sit at the feed's newest end, where it opens (the Notes tab). */
+  pinnedLast: { type: Boolean, default: false },
   /** A doctype script's `timelineRows`: renderers by row type over CRM's. */
   timelineRows: { type: Object, default: null },
 })
 
 const emit = defineEmits(['runAction'])
 
-const feed = computed(() =>
-  getFromRecordRows(props.activities, props.allActivities || props.activities, {
-    doctype: props.doctype,
-    name: props.name,
-  }),
-)
+// pinned rows move after the other record's rows are put in their block
+const feed = computed(() => {
+  const rows = getFromRecordRows(
+    props.activities,
+    props.allActivities || props.activities,
+    { doctype: props.doctype, name: props.name },
+  )
+  return props.pinnedLast ? movePinnedToEnd(rows) : rows
+})
 // the email row's reply and follow-ups act on this record
 provide(
   'timelineRecord',
@@ -127,6 +152,12 @@ const rows = computed(() => getTimelineRows(props.timelineRows))
 const rowIcons = computed(() =>
   Object.fromEntries(Object.entries(rows.value).filter(([, r]) => r.icon)),
 )
+// a row that opens a dialog record finds its form loaded
+watchEffect(() => {
+  for (const type of new Set(feed.value.map((activity) => activity.type)))
+    preloadRecordDialog(rows.value[type]?.doctype)
+})
+const isEmpty = computed(() => !props.loading && !feed.value.length)
 const plainTypes = computed(() => getPlainRowTypes(feed.value, rows.value))
 
 const emptyState = computed(

@@ -3,18 +3,18 @@
   <SheetDialog v-model:open="open" :title="__('Why was it lost?')">
     <div class="flex flex-col gap-1.5">
       <span class="text-sm text-ink-gray-5">
-        {{ __('Lost reason') }}
+        {{ __('Lost Reason') }}
         <span class="text-ink-red-4">*</span>
       </span>
       <Link
         v-model="lostReason"
         doctype="CRM Lost Reason"
-        :sheetTitle="__('Lost reason')"
+        :sheetTitle="__('Lost Reason')"
       />
     </div>
     <div class="flex flex-col gap-1.5">
       <span class="text-sm text-ink-gray-5">
-        {{ __('Lost notes') }}
+        {{ __('Lost Notes') }}
         <span v-if="lostReason === 'Other'" class="text-ink-red-4">*</span>
       </span>
       <Textarea v-model="lostNotes" size="lg" :rows="3" />

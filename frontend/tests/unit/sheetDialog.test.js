@@ -94,6 +94,18 @@ describe('SheetDialog', () => {
     const actions = root.querySelector('[data-sheet] .sticky.bottom-0')
     expect(actions.previousElementSibling.classList).toContain('pb-2')
   })
+
+  it('leaves Back to the URL hash when it holds the sheet open', async () => {
+    const { useBackClose } = await import('@/composables/phone')
+    host.isPhone.value = true
+    useBackClose.mockClear()
+    mount(() =>
+      h(SheetDialog, { open: true, title: 'Breakdown', closeOnBack: false }),
+    )
+    const [isOpen] = useBackClose.mock.calls[0]
+    expect(root.querySelector('[data-sheet="Breakdown"]')).not.toBeNull()
+    expect(isOpen()).toBe(false)
+  })
 })
 
 describe('createDialog on a phone', () => {
@@ -119,6 +131,14 @@ describe('createDialog on a phone', () => {
     buttons[0].click()
     expect(onClick).toHaveBeenCalled()
     expect(dialog.show).toBe(false)
+  })
+
+  it("ends with the dialog's own cancel label, as Discard changes? does", () => {
+    globalThis.__ = (text) => text
+    const actions = [{ label: 'Keep editing' }, { label: 'Discard' }]
+    expect(
+      getSheetActions(actions, 'Keep editing').map((a) => a.label),
+    ).toEqual(['Discard', 'Keep editing'])
   })
 
   it('keeps a Cancel the dialog already has', () => {

@@ -1,10 +1,6 @@
 import { dayjsLocal } from 'frappe-ui'
 import { formatDate } from '@/utils'
-import {
-  getSlaClock,
-  getClockStart,
-  formatShortDuration,
-} from '@/utils/slaClock'
+import { getSlaClock, getClockStart, getSlaTimeText } from '@/utils/slaClock'
 import { describeStatusSource } from '@/utils/statusSource'
 import { statusesStore } from '@/stores/statuses'
 import { usersStore } from '@/stores/users'
@@ -12,11 +8,16 @@ import { useTelemetry } from '@framework/ui/telemetry'
 import { useNow } from '@vueuse/core'
 import { computed, reactive } from 'vue'
 
-const TONES = {
-  waiting: { text: 'text-ink-amber-8', bar: 'bg-surface-amber-6' },
-  overdue: { text: 'text-ink-red-7', bar: 'bg-surface-red-6' },
-  late: { text: 'text-ink-red-7', bar: 'bg-surface-red-6' },
-  met: { text: 'text-ink-green-7', bar: 'bg-surface-green-6' },
+/** A clock state's tone; `color` is its dot's CRM colour, as getStatusDotProps reads it. */
+export const SLA_TONES = {
+  waiting: {
+    text: 'text-ink-amber-8',
+    bar: 'bg-surface-amber-6',
+    color: 'amber',
+  },
+  overdue: { text: 'text-ink-red-7', bar: 'bg-surface-red-6', color: 'red' },
+  late: { text: 'text-ink-red-7', bar: 'bg-surface-red-6', color: 'red' },
+  met: { text: 'text-ink-green-7', bar: 'bg-surface-green-6', color: 'green' },
 }
 
 const START_LABELS = {
@@ -58,6 +59,27 @@ export function getSlaStatusCommands(current, onPick) {
   ]
 }
 
+/** "First response due Dec 8, 4:27 PM", or "Next reply due …" on a rolling clock. */
+export function getSlaDueText(clock) {
+  const label = clock.isRolling
+    ? __('Next reply due {0}')
+    : __('First response due {0}')
+  return label.replace('{0}', formatDate(clock.dueAt, 'MMM D, h:mm A'))
+}
+
+/**
+ * The state SLAIcon draws: the clock's, else one read from a status with no deadline
+ * (Fulfilled is met; Failed is late once answered, else overdue).
+ */
+export function getSlaIconState(record, clock) {
+  if (clock) return clock.state
+  if (record.sla_status === 'Fulfilled') return 'met'
+  if (record.sla_status === 'Failed') {
+    return record.first_responded_on ? 'late' : 'overdue'
+  }
+  return ''
+}
+
 /** The SLA clock and status texts of a lead or deal, shared by the desktop section and the phone row. */
 export function useSlaStatus(data, onPick) {
   const { getUser } = usersStore()
@@ -65,7 +87,9 @@ export function useSlaStatus(data, onPick) {
   const parse = (value) => dayjsLocal(value).toDate()
 
   const clock = computed(() => getSlaClock(data.value, now.value, parse))
-  const tone = computed(() => TONES[clock.value?.state] || TONES.waiting)
+  const tone = computed(
+    () => SLA_TONES[clock.value?.state] || SLA_TONES.waiting,
+  )
   const isReplied = computed(() => ['met', 'late'].includes(clock.value?.state))
 
   /** "9:12 AM" today, "tomorrow, 10:00 AM", else "Dec 5, 9:12 AM", in the user's time zone. */
@@ -110,25 +134,13 @@ export function useSlaStatus(data, onPick) {
     }
   })
 
-  const label = computed(() => {
-    if (isReplied.value) return __('Replied')
-    return clock.value?.isRolling ? __('Reply') : __('First response')
-  })
+  /** The clock's name, kept after the reply: "Met in 42m" and the check say it is done. */
+  const label = computed(() =>
+    clock.value?.isRolling ? __('Next reply') : __('First response'),
+  )
 
-  const timeText = computed(() => {
-    const { state, minutes } = clock.value
-    const duration = formatShortDuration(minutes)
-    if (state === 'waiting') return __('{0} left', [duration])
-    if (state === 'met') return __('Met in {0}', [duration])
-    return __('{0} late', [duration])
-  })
-
-  const dueText = computed(() => {
-    const label = clock.value.isRolling
-      ? __('Reply due {0}')
-      : __('First response due {0}')
-    return label.replace('{0}', formatDate(clock.value.dueAt, 'MMM D, h:mm A'))
-  })
+  const timeText = computed(() => getSlaTimeText(clock.value))
+  const dueText = computed(() => getSlaDueText(clock.value))
 
   /** Where the clock stands: "Due 11:12 AM", "Was due 11:12 AM", "Replied 9:37 AM". */
   const deadlineText = computed(() => {

@@ -18,7 +18,7 @@ vi.mock('frappe-ui', async () => {
       setup:
         (_, { slots }) =>
         () =>
-          slots.default?.(),
+          slots.default?.({ close: () => {} }),
     }),
     Button: defineComponent({
       setup:
