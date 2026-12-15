@@ -79,12 +79,20 @@ const LEFT_OUT = {
     'Table MultiSelect',
     'Image',
   ],
+  gridRow: [
+    ...BREAKS,
+    ...WITHOUT_CONTROL,
+    'Table',
+    'Table MultiSelect',
+    'Attachment Gallery',
+  ],
   gridColumns: [
     ...BREAKS,
     ...WITHOUT_CONTROL,
     'Table',
     'Table MultiSelect',
     'Image',
+    'Attachment Gallery',
   ],
 }
 
@@ -106,7 +114,13 @@ describe('isGridColumn', () => {
   it('keeps a column the kit cannot draw, not breaks or tables', () => {
     for (const fieldtype of ['Data', 'Barcode', 'Signature', 'Icon'])
       expect(isGridColumn({ fieldtype }), fieldtype).toBe(true)
-    for (const fieldtype of [...BREAKS, 'Table', 'Table MultiSelect', 'Image'])
+    for (const fieldtype of [
+      ...BREAKS,
+      'Table',
+      'Table MultiSelect',
+      'Image',
+      'Attachment Gallery',
+    ])
       expect(isGridColumn({ fieldtype }), fieldtype).toBe(false)
   })
 })
