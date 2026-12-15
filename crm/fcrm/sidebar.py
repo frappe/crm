@@ -14,7 +14,6 @@ from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_
 
 SIDEBAR = "Frappe CRM"
 SECTION = "Section Break"
-# Sections that fill themselves: the two of saved views, and the chats of Flow.
 VIEW_SECTIONS = {"public_views": "Public Views", "pinned_views": "Pinned Views", "chats": "Chats"}
 MAX_ROWS = 50
 # Frappe's View item type: `link_doctype` names the view settings DocType and `link_to` one view.

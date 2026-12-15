@@ -156,10 +156,7 @@ export function drop(rows, key, onKey) {
 /** Add a row this layer owns: an item last in its section or the main list, a section before Public Views. */
 export function add(rows, row, parentKey = null) {
   if (isSection(row)) {
-    // Chats stays next to the main list
-    const at = rows.findIndex(
-      (entry) => entry.type === 'View Section' && entry.key !== 'chats',
-    )
+    const at = rows.findIndex(holdsSavedViews)
     const index = at < 0 ? rows.length : at
     return [...rows.slice(0, index), row, ...rows.slice(index)]
   }
@@ -293,6 +290,10 @@ function parentRefusal(rows, parentKey) {
     ])
   }
   return null
+}
+
+function holdsSavedViews(row) {
+  return row.type === 'View Section' && row.key !== 'chats'
 }
 
 function isSibling(entry, row) {

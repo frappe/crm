@@ -243,7 +243,6 @@ function chatsSection() {
     action: newChat,
     // the open sidebar has New chat in the title of the section; the rail has no title
     views: isCollapsed.value ? [newChat, ...chats] : chats,
-    // with no chats there is nothing to open
     collapsible: chats.length > 0,
   }
 }
