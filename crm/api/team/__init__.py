@@ -79,7 +79,7 @@ def invite_by_email(emails: str, role: CRMRole) -> dict | None:
 	"""Invite people to the CRM by email; an invitation expires after 3 days.
 
 	Returns {existing_members, existing_invites, to_invite}: the emails that already have a
-	user, those that already have an invitation, and those invited now. Returns None when
+	user, those that already have a pending invitation, and those invited now. Returns None when
 	`emails` holds no valid email. Needs Sales Manager or System Manager; only a System
 	Manager invites a Sales Manager or System Manager.
 	emails: the email addresses, separated by commas.
