@@ -124,6 +124,8 @@ export default defineConfig(() => {
         '@codemirror/language',
         '@codemirror/search',
         'marked',
+        // the kit's Text Editor read view highlights code blocks with it (lazy)
+        'lowlight',
       ],
     },
     optimizeDeps: {
