@@ -79,13 +79,13 @@ def invite_by_email(emails: str, role: CRMRole) -> dict | None:
 	"""Invite people to the CRM by email; an invitation expires after 3 days.
 
 	Returns {existing_members, existing_invites, to_invite}: the emails that already have a
-	user, those that already have an invitation, and those invited now. Returns None when
+	user, those that already have a pending invitation, and those invited now. Returns None when
 	`emails` holds no valid email. Needs Sales Manager or System Manager; only a System
 	Manager invites a Sales Manager or System Manager.
 	emails: the email addresses, separated by commas.
 	role: the CRM role the invited people get.
 	"""
-	from crm.fcrm.doctype.crm_invitation.crm_invitation import validate_can_invite
+	from crm.fcrm.doctype.crm_invitation.crm_invitation import expire_invitations, validate_can_invite
 
 	frappe.only_for(["Sales Manager", "System Manager"], True)
 	validate_can_invite(role)
@@ -93,10 +93,12 @@ def invite_by_email(emails: str, role: CRMRole) -> dict | None:
 	email_list = split_emails(validate_email_address(emails or "", throw=False))
 	if not email_list:
 		return None
+	# the daily job may not have expired them yet
+	expire_invitations(email_list)
 	existing_members = frappe.db.get_all("User", filters={"email": ["in", email_list]}, pluck="email")
 	existing_invites = frappe.db.get_all(
 		"CRM Invitation",
-		filters={"email": ["in", email_list], "role": ["in", roles.CRM_ALLOWED_ROLES]},
+		filters={"email": ["in", email_list], "role": ["in", roles.CRM_ALLOWED_ROLES], "status": "Pending"},
 		pluck="email",
 	)
 
