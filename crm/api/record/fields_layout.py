@@ -49,6 +49,7 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 
 	fields = frappe.get_meta(doctype).fields
 	fields = {field.fieldname: field for field in fields if field.fieldname in allowed_fields}
+	masked = get_masked_fieldnames(doctype, parent_doctype)
 
 	required_fields = []
 
@@ -70,6 +71,7 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 
 					field = field.as_dict()
 					handle_perm_level_restrictions(field, doctype, parent_doctype)
+					mark_masked(field, masked)
 					resolved_fields.append(field)
 
 					# remove field from required_fields if it is already present
@@ -114,6 +116,7 @@ def get_sidepanel_sections(doctype: str) -> list[dict]:
 
 	fields = frappe.get_meta(doctype).fields
 	fields = {field.fieldname: field for field in fields if field.fieldtype not in not_allowed_fieldtypes}
+	masked = get_masked_fieldnames(doctype)
 
 	for section in layout:
 		section["name"] = section.get("name") or section.get("label")
@@ -126,6 +129,7 @@ def get_sidepanel_sections(doctype: str) -> list[dict]:
 
 				field_obj = field_obj.as_dict()
 				handle_perm_level_restrictions(field_obj, doctype)
+				mark_masked(field_obj, masked)
 				resolved_fields.append(get_field_obj(field_obj))
 			column["fields"] = resolved_fields
 
@@ -142,6 +146,18 @@ def handle_perm_level_restrictions(field, doctype, parent_doctype=None):
 		field.read_only = 1
 	if not field_has_read_access and not field_has_write_access:
 		field.hidden = 1
+
+
+def get_masked_fieldnames(doctype: str, parent_doctype: str | None = None) -> set[str]:
+	"""The fields whose values the server masks for this user, such as `XXXXXXXX`."""
+	return {df.fieldname for df in frappe.get_meta(doctype).get_masked_fields(parent_doctype)}
+
+
+def mark_masked(field, masked: set[str]):
+	"""A masked field holds the server's placeholder: it is read-only, and drawn as plain text."""
+	if field.fieldname in masked:
+		field.masked = 1
+		field.read_only = 1
 
 
 def get_permlevel_access(permission_type="write", doctype=None, parent_doctype=None):

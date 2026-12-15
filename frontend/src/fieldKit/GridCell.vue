@@ -56,6 +56,7 @@ const cell = computed(() => {
   const field = { ...props.field, ui: undefined, ...meta, ...override }
   if (
     props.locked ||
+    props.field.masked ||
     isFetchedFromLink({ fetch_from: props.fetchFrom }, props.row)
   )
     field.readOnly = true

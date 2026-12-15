@@ -12,7 +12,9 @@ export function shownField(layoutField, context) {
   const script = overrides[layoutField.fieldname]
   const field = { ...layoutField, ...script }
 
+  // a masked field holds the server's placeholder: no script makes it editable
   const readOnly =
+    Boolean(layoutField.masked) ||
     Boolean(lockedFields?.has(field.fieldname)) ||
     (script?.read_only !== undefined
       ? Boolean(script.read_only)

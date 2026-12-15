@@ -19,6 +19,7 @@ import { DocKey, TableSettingsKey } from '@framework/ui/fields'
 import { computed, h, inject, provide } from 'vue'
 import GridSettings from './GridSettings.vue'
 import { toTableNode } from './gridTable'
+import { withMaskedFields } from './fieldNode'
 
 defineOptions({ inheritAttrs: false })
 
@@ -50,7 +51,7 @@ const table = computed(() =>
     overrides: props.overrides,
     users: props.users,
     childDoctype,
-    childFields: doctypesMeta[childDoctype]?.fields,
+    childFields: withMaskedFields(doctypesMeta[childDoctype]),
     editable: Boolean(doctypesMeta[childDoctype]?.editable_grid ?? 1),
     gridView: getGridViewSettings(props.parentDoctype),
     rowTabs: rowTabs.data,

@@ -33,6 +33,19 @@ function cell(column, record, options = { meta, linkTitles }) {
 }
 
 describe('generic list cells', () => {
+  it("shows a masked field's placeholder as plain text, with no format", () => {
+    const column = { key: 'contract_value', type: 'Currency' }
+    const masked = { ...meta, masked_fields: ['contract_value'] }
+    const formatters = { Currency: () => '₹ 0.00' }
+    expect(
+      cell(
+        column,
+        { contract_value: 'XXXXXXXX' },
+        { meta: masked, formatters },
+      ),
+    ).toMatchObject({ kind: 'text', label: 'XXXXXXXX', masked: true })
+  })
+
   it('shows a Text Editor value as plain text, running nothing in it', () => {
     const html =
       '<p>Pricing for <b>40</b> seats<img src=x onerror="window.hit=1"></p>'

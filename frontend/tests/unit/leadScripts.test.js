@@ -20,6 +20,7 @@ vi.mock('@/data/quickEntryLayout', () => ({
 }))
 vi.mock('@/stores/meta', () => ({
   getMeta: () => ({
+    doctypesMeta: {},
     doctypeMeta: {
       value: {
         fields: [
