@@ -224,8 +224,8 @@ export function useLayoutEditor(part) {
     return section ? tabs.siblingsOf(section) : []
   }
 
-  // where a click in the panel lands a field: the end of the last column of
-  // the open tab's section last selected or changed, else its first section
+  // where a click in the panel lands a field: the end (getEndColumn) of the
+  // open tab's section last selected or changed, else its first section
   const targetName = ref(null)
   const targetSection = computed(
     () =>
@@ -253,7 +253,7 @@ export function useLayoutEditor(part) {
     })
   }
 
-  /** Adds a field at the end of `section`'s last column, or at `spot` (addFieldSpot.js) in it. */
+  /** Adds a field at the end of `section` (getEndColumn), or at `spot` (addFieldSpot.js) in it. */
   function addField(fieldname, section = targetSection.value, spot = null) {
     ensureSection()
     section ||= tabs.shown.value[0]

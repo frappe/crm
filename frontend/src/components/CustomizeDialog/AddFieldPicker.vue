@@ -48,7 +48,7 @@ const props = defineProps({
   /** Its useAddField. */
   picker: { type: Object, required: true },
   section: { type: Object, required: true },
-  /** The column it adds to: its index in the section; the last column without one. */
+  /** The column it adds to: its index in the section; the section's end (getEndColumn) without one. */
   column: { type: Number, default: null },
   /** Whose fields it finds: the record type's, a table's for a row part. */
   doctypeLabel: { type: String, required: true },

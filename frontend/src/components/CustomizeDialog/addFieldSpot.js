@@ -1,11 +1,11 @@
-import { findField } from './layoutMoves'
+import { findField, getEndColumn } from './layoutMoves'
 
 /**
  * Where "Add field" lands a field, as `{ section, column, row }` (a section of
  * `sections`, a column index, a row in that column). `from` is what opened
  * the picker: `{ fieldname }` lands just below that field, `{ section,
  * column }` at the end of that column, `{ section }` (its button or its menu)
- * at the end of its last column. Null when `from` is no longer there.
+ * at its end (getEndColumn). Null when `from` is no longer there.
  */
 export function getAddFieldSpot(sections, from) {
   if (from.fieldname) {
@@ -20,9 +20,14 @@ export function getAddFieldSpot(sections, from) {
   const section = sections.find((one) => one.name === from.section)
   if (!section) return null
   const column = Math.min(
-    from.column ?? section.columns.length - 1,
+    from.column ?? getEndColumn(section),
     section.columns.length - 1,
   )
+  return getColumnEndSpot(section, column)
+}
+
+/** The spot at the end of `section`'s column `column`, by default the section's end (getEndColumn). */
+export function getColumnEndSpot(section, column = getEndColumn(section)) {
   return { section, column, row: section.columns[column].fields.length }
 }
 

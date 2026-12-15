@@ -11,7 +11,7 @@ import { announceRecordDialogWrite, openFullPage } from '@/utils/recordDialog'
 import { getRecordDialogActions } from '@/utils/recordDialogActions'
 import { withoutPlacedItems } from '@/utils/recordBody'
 import { SHORTCUTS } from '@/utils/shortcuts'
-import { toast } from 'frappe-ui'
+import { call, toast } from 'frappe-ui'
 import { computed, nextTick, toValue } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -63,6 +63,9 @@ export function confirmRecordDelete({
  * the host closes by Back, so the delete confirm takes no history entry, which
  * would take that Back. `keepHeaderItem(item, doc)`: false leaves a header
  * item out, as a timeline row's Open Deal on that deal's own page.
+ * `hideUnder(isHidden)`: Edit fields hides the host under the Customize dialog
+ * and shows it again once that closes (or closes it, the record gone by
+ * then); without it, Edit fields closes the host.
  */
 export function useRecordActions({
   doctype,
@@ -78,6 +81,7 @@ export function useRecordActions({
   close = () => {},
   onLeave = () => {},
   keepHeaderItem = () => true,
+  hideUnder = null,
 }) {
   const router = useRouter()
   const { isManager } = usersStore()
@@ -89,13 +93,26 @@ export function useRecordActions({
 
   // the record dialog's Customize part: its Quick Entry layout
   function openLayout() {
+    const record = toValue(name)
     openCustomizeDialog({
       doctype,
-      docname: toValue(name),
+      docname: record,
       doc: document.doc,
       initialPart: 'Quick Entry',
+      afterClose: hideUnder && (() => showAgain(record)),
     })
-    nextTick(close)
+    if (hideUnder) hideUnder(true)
+    else nextTick(close)
+  }
+
+  // a record deleted while the Customize dialog was open is not shown again
+  async function showAgain(record) {
+    const count = await call('frappe.client.get_count', {
+      doctype,
+      filters: { name: record },
+    })
+    if (count) hideUnder(false)
+    else close()
   }
 
   // the full page takes the record with any unsaved edits, so nothing is asked

@@ -76,9 +76,16 @@ export function addField(sections, fieldname, sectionIndex = 0) {
   shortest.fields.push(fieldname)
 }
 
-/** Puts a field at the end of a section's last column, where a click from the panel lands it. */
+/** The column the end of a section is in: its last, or its first while every column is empty. */
+export function getEndColumn(section) {
+  const isEmpty = section.columns.every((column) => !column.fields.length)
+  return isEmpty ? 0 : section.columns.length - 1
+}
+
+/** Puts a field at the end of a section (getEndColumn), where a click from the panel lands it. */
 export function appendField(sections, fieldname, sectionIndex = 0) {
-  sections[sectionIndex]?.columns.at(-1).fields.push(fieldname)
+  const section = sections[sectionIndex]
+  section?.columns[getEndColumn(section)].fields.push(fieldname)
 }
 
 export function removeField(sections, fieldname) {
