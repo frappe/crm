@@ -3,6 +3,7 @@ import router from '@/router'
 import { closeCustomizeDialog, customizeRequest } from './customizeDialog'
 import {
   CUSTOMIZE_HASH,
+  getClosedHash,
   getCustomizeHash,
   parseCustomizeHash,
 } from './customizeHash'
@@ -11,9 +12,15 @@ import {
 // in the URL hash. Only CustomizeDialogHost reads this, so the openers stay
 // free of the router.
 
-/** An addressed dialog is open while the hash names a part: a link or a reload opens it, Back closes it. */
-const layer = createHashLayer(CUSTOMIZE_HASH, (hash) =>
-  Boolean(parseCustomizeHash(hash)),
+/**
+ * An addressed dialog is open while the hash names a part: a link or a reload
+ * opens it, Back closes it. Closing one that came with the page leaves the
+ * record page on the tab it edits: Details for the Details part.
+ */
+const layer = createHashLayer(
+  CUSTOMIZE_HASH,
+  (hash) => Boolean(parseCustomizeHash(hash)),
+  { closedHash: getClosedHash },
 )
 export const isCustomizeAddressed = layer.isOpen
 

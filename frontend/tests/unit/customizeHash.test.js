@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  getClosedHash,
   getCustomizeHash,
   parseCustomizeHash,
 } from '@/components/CustomizeDialog/customizeHash'
@@ -45,5 +46,13 @@ describe('the Customize dialog hash', () => {
   it('is a layer, not a tab', () => {
     expect(isLayerHash('#customize/details')).toBe(true)
     expect(parseActivityHash('#customize/details').tab).toBe('')
+  })
+})
+
+describe('closing a Customize dialog that came with the page', () => {
+  it('leaves the record page on the tab the part edits', () => {
+    expect(getClosedHash('#customize/details')).toBe('#details')
+    expect(getClosedHash('#customize/side-panel')).toBe('')
+    expect(getClosedHash('#customize/rows/CRM Products')).toBe('')
   })
 })

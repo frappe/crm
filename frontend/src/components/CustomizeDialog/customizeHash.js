@@ -36,3 +36,8 @@ export function parseCustomizeHash(hash) {
   const part = Object.keys(PART_SLUGS).find((key) => PART_SLUGS[key] === slug)
   return part ? { part } : null
 }
+
+/** The record page's tab a part edits, as its hash: the Details tab's for Details, else none. */
+export function getClosedHash(hash) {
+  return parseCustomizeHash(hash)?.part === 'Details' ? '#details' : ''
+}
