@@ -7,9 +7,9 @@ const BREAKS = ['Section Break', 'Column Break', 'Tab Break']
 const LEFT_OUT = {
   details: [],
   sidePanel: ['Table', 'Table MultiSelect', 'Image'],
-  // Frappe has no table in a table row
-  gridRow: ['Table', 'Table MultiSelect'],
-  gridColumns: ['Table', 'Table MultiSelect', 'Image'],
+  // Frappe has no table in a table row; a gallery holds no value of the row's own
+  gridRow: ['Table', 'Table MultiSelect', 'Attachment Gallery'],
+  gridColumns: ['Table', 'Table MultiSelect', 'Image', 'Attachment Gallery'],
 }
 
 /**

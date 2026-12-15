@@ -5,6 +5,7 @@ import { NEW_FIELD_TYPES, typeOf } from './fieldTypes'
 import * as moves from './layoutMoves'
 import { isFormPart } from './parts'
 import { moveSectionInTab } from './tabMoves'
+import { getMissingSetting } from './typeSettings'
 import { useLayoutTabs } from './useLayoutTabs'
 import {
   createLayoutResource,
@@ -123,6 +124,7 @@ export function useLayoutEditor(part) {
   const fieldPart = computed(() => ({
     isRow: part.type === 'Grid Row',
     isSubmittable: Boolean(loaded.value?.is_submittable),
+    fieldtypes,
   }))
   const isLayoutChanged = computed(
     () =>
@@ -289,8 +291,11 @@ export function useLayoutEditor(part) {
     resource.reload()
   }
 
-  const newFieldTypes = NEW_FIELD_TYPES.filter((name) =>
-    fieldtypes.includes(typeOf(name).fieldtype),
+  // Frappe takes no attachment gallery in quick entry
+  const newFieldTypes = NEW_FIELD_TYPES.filter(
+    (name) =>
+      fieldtypes.includes(typeOf(name).fieldtype) &&
+      !(part.type === 'Quick Entry' && name === 'Attachment Gallery'),
   )
 
   /** Makes a field of type `name` (not placed); it becomes a Custom Field on Save. */
@@ -431,16 +436,15 @@ export function useLayoutEditor(part) {
     select.none()
   }
 
-  /** A new field Save cannot make yet: a Select with no options, a Link with no record type. */
+  /** The first field Save cannot store yet: one missing its type's setting (typeSettings.js), new ones first. */
   const unfinishedField = computed(() =>
-    state.newFields
-      .map((key) => state.fields[key])
-      .find(
-        (field) =>
-          (field.fieldtype === 'Select' && !getOptions(field).trim()) ||
-          (field.fieldtype === 'Link' && !field.linksTo),
-      ),
+    [
+      ...state.newFields.map((key) => state.fields[key]),
+      ...Object.values(state.fields),
+    ].find((field) => getMissingSetting(field)),
   )
+  /** The field Save last stopped at; its panel says why. */
+  const stoppedAt = ref(null)
 
   async function save() {
     const isResetOnly = state.isReset && layoutKey(state) === defaultLayout
@@ -489,6 +493,7 @@ export function useLayoutEditor(part) {
     rename,
     tabs,
     unfinishedField,
+    stoppedAt,
     placeDropped,
     select,
     addField,

@@ -43,7 +43,7 @@ class TestFieldMoreProperties(IntegrationTestCase):
 		self.assertEqual(fields["annual_revenue"]["allowed_fieldtypes"], ["Currency", "Float", "Percent"])
 		self.assertEqual(fields["annual_revenue"]["non_negative"], 1)
 		# a standard Data field never becomes a Select: Customize Form sets no options on it
-		self.assertEqual(fields["website"]["allowed_fieldtypes"], ["Data", "Small Text", "Text"])
+		self.assertEqual(fields["website"]["allowed_fieldtypes"], ["Data", "Barcode", "Small Text", "Text"])
 		for key in ("placeholder", "fetch_from", "unique", "set_only_once", "no_copy", "precision", "length"):
 			self.assertIn(key, fields["website"])
 		for key in (

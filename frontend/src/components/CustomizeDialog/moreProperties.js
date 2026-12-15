@@ -46,10 +46,10 @@ const DISPLAY_ONLY = [
   'Table',
   'Table MultiSelect',
 ]
-// the values ButtonControl's getButtonTheme reads; blank is Default
-const BUTTON_COLORS = ['', 'Primary', 'Info', 'Success', 'Warning', 'Danger']
-// "Site default" is no precision of the field's own
-const PRECISIONS = ['', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+// Frappe's check_unique_and_text
+const UNIQUE_TYPES = ['Data', 'Link', 'Read Only', 'Int']
+// Frappe's check_precision takes 1 to 6; "Site default" is no precision of the field's own
+const PRECISIONS = ['', '1', '2', '3', '4', '5', '6']
 const PERMISSION_LEVELS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 
 /**
@@ -61,12 +61,13 @@ const PERMISSION_LEVELS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
  * value is `no_copy` off), so a label fits one line; `tooltip` says where in
  * CRM the property acts. A row whose property the site's Frappe does not have
  * is left out, as is a row whose `fits(field, part)` is false, such as Type
- * for a field made here. `part` is `{ isRow, isSubmittable }`: the fields are
- * a table's row, and the record can be submitted.
+ * for a field made here. `part` is `{ isRow, isSubmittable, fieldtypes }`:
+ * the fields are a table's row, the record can be submitted, and the types
+ * the kit draws in this part (Type offers only those).
  */
 export function getMoreRows(field, part = {}) {
   return [
-    ...getTypeRows(field),
+    ...getTypeRows(field, part),
     ...getCommonRows(),
     ...getPlaceRows(part),
   ].filter(({ fits, key }) => key in field && (!fits || fits(field, part)))
@@ -75,8 +76,12 @@ export function getMoreRows(field, part = {}) {
 const isType = (types) => (field) => types.includes(field.fieldtype)
 const isNotType = (types) => (field) => !types.includes(field.fieldtype)
 
-function getTypeRows(field) {
-  const types = field.allowed_fieldtypes ?? []
+// a type the kit does not draw (part.fieldtypes) is no choice yet
+function getTypeRows(field, { fieldtypes } = {}) {
+  const types = (field.allowed_fieldtypes ?? []).filter(
+    (type) =>
+      !fieldtypes || type === field.fieldtype || fieldtypes.includes(type),
+  )
   return [
     {
       key: 'fieldtype',
@@ -163,17 +168,6 @@ function getOtherTypeRows() {
       kind: 'switch',
       fits: isType(ATTACHMENTS),
     },
-    {
-      key: 'button_color',
-      label: __('Color'),
-      kind: 'select',
-      tooltip: __('The button on the record page'),
-      fits: isType(['Button']),
-      options: BUTTON_COLORS.map((value) => ({
-        label: value ? __(value) : __('Default'),
-        value,
-      })),
-    },
     // a field made here has no record type to filter until Save
     {
       key: 'link_filters',
@@ -204,7 +198,7 @@ function getOtherTypeRows() {
   ]
 }
 
-// every type's, but a check has nothing to hint at and long text cannot be unique
+// every type's, but a check has nothing to hint at and only some types can be unique
 function getCommonRows() {
   return [
     {
@@ -214,11 +208,13 @@ function getCommonRows() {
       placeholder: __('None'),
       fits: isNotType(['Check']),
     },
+    // a Read Only's is its type setting, under Label
     {
       key: 'fetch_from',
       label: __('Fetch from'),
       kind: 'text',
       placeholder: __('Such as organization.website'),
+      fits: isNotType(['Read Only']),
     },
     {
       key: 'fetch_if_empty',
@@ -231,7 +227,7 @@ function getCommonRows() {
       key: 'unique',
       label: __('Unique'),
       kind: 'switch',
-      fits: isNotType(['Check', ...LONG_TEXT]),
+      fits: isType(UNIQUE_TYPES),
     },
     { key: 'set_only_once', label: __('Set only once'), kind: 'switch' },
     { key: 'no_copy', label: __('Copy value'), kind: 'switch', inverted: true },

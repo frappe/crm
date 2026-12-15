@@ -37,6 +37,21 @@ describe('shownField', () => {
     expect(shown(conditional, { overrides, lockedFields }).read_only).toBe(true)
   })
 
+  it('never hides a read-only field with no value of its own, as desk does', () => {
+    for (const fieldtype of [
+      'Attachment Gallery',
+      'HTML',
+      'Heading',
+      'Image',
+      'Table',
+      'Table MultiSelect',
+    ])
+      expect(
+        shown({ fieldname: 'g', fieldtype, read_only: 1 }).visible,
+        fieldtype,
+      ).toBe(true)
+  })
+
   it('hides an empty read-only field, but never a Check or a Button', () => {
     expect(shown({ ...field, read_only: 1 }).visible).toBe(false)
     expect(

@@ -1,4 +1,4 @@
-<!-- The record type a new Link field points to, typed in place. CRM's own record types come first, by the name people know ("Organization"); the DocType name shows only when two labels clash. -->
+<!-- The record type a new Link field points to, or with `tables` the child table a Table field holds, typed in place. CRM's own come first, by the name people know ("Organization"); the DocType name shows only when two labels clash. -->
 <template>
   <Combobox
     v-model="target"
@@ -8,8 +8,9 @@
     openOnFocus
     :options="options"
     :loading="loading && !targets.length"
-    :placeholder="__('Type a record type')"
-    :emptyText="__('No record type matches')"
+    :placeholder="placeholder || __('Type a record type')"
+    :emptyText="tables ? __('No table matches') : __('No record type matches')"
+    :disabled="disabled"
   />
 </template>
 
@@ -17,8 +18,14 @@
 import { useDebounceFn } from '@vueuse/core'
 import { Combobox } from 'frappe-ui'
 import { computed, h, ref, watch } from 'vue'
-import { getLinkTargets } from './layoutStore'
+import { getChildTables, getLinkTargets } from './layoutStore'
 
+const props = defineProps({
+  /** Child tables instead of record types: `all`, or `withLinkField` for a Table MultiSelect. */
+  tables: { type: String, default: '' },
+  placeholder: { type: String, default: '' },
+  disabled: { type: Boolean, default: false },
+})
 const target = defineModel({ type: String, default: '' })
 const query = ref('')
 const targets = ref([])
@@ -27,7 +34,10 @@ const loading = ref(false)
 const load = useDebounceFn(async () => {
   loading.value = true
   try {
-    targets.value = (await getLinkTargets(query.value)).targets
+    const get = props.tables
+      ? (text) => getChildTables(text, props.tables === 'withLinkField')
+      : getLinkTargets
+    targets.value = (await get(query.value)).targets
   } finally {
     loading.value = false
   }

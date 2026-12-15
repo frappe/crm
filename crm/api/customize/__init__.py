@@ -91,7 +91,7 @@ def save_form_layout(
 	check_layout_doctype(doctype, part, parent_doctype)
 	if fields or new_fields:
 		form_fields.check_can_change_fields()
-	fieldnames = {field["key"]: form_fields.create_field(doctype, field) for field in new_fields or []}
+	fieldnames = {field["key"]: form_fields.create_field(doctype, field, part) for field in new_fields or []}
 	for fieldname, properties in (fields or {}).items():
 		form_fields.set_properties(doctype, fieldname, properties)
 	if fields or new_fields:
