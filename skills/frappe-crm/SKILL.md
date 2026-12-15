@@ -13,7 +13,7 @@ CRM tracks sales in two documents. A `CRM Lead` is a prospect that is not yet qu
 - `CRM Deal`: `organization` links to a `CRM Organization`. The `contacts` table links `Contact` records, with one marked `is_primary`. Also `status`, `deal_owner`, `deal_value`, `expected_deal_value`, `expected_closure_date`, `probability`, and `lead` (the source lead).
 - `CRM Lead Status` and `CRM Deal Status`: each site defines its own statuses. Read them once with `fields` `name`, `type` and `position`, and reuse the result. The `type` field gives the meaning: `Open`, `Ongoing`, `On Hold`, `Won` or `Lost`.
 - `CRM Organization` holds companies. `Contact` holds people: emails in `email_ids`, phones in `phone_nos`, organization in `company_name`.
-- `FCRM Note` (`title`, `content`), `CRM Task` (`title`, `status`, `priority`, `assigned_to`, `due_date`) and `CRM Call Log` link to a lead or deal through `reference_doctype` and `reference_docname`.
+- `FCRM Note` (`title`, `content`), `CRM Task` (`title`, `status`: Backlog, Todo, In Progress, Done or Canceled, `priority`, `assigned_to`, `due_date`) and `CRM Call Log` link to a lead or deal through `reference_doctype` and `reference_docname`.
 - A plain reminder "for me" is a Frappe `ToDo` (`description`, `allocated_to` = the user, `date`). Make a `CRM Task` only when the user says task or follow-up, or names a lead or deal.
 
 Call `describe` only for a field not listed here, once per doctype in a chat.
@@ -40,10 +40,10 @@ Call the methods this skill names with `call_api` directly. Use `find_apis` and 
 - Convert a lead: call `crm.api.lead.convert_to_deal` with `lead`. It makes the deal, contact and organization and marks the lead converted. It returns the deal name. It refuses a lead that is already converted; pass `if_converted: "Return Existing"` to get that lead's deal instead.
 - Read a timeline: `crm.api.record.get_activities` with `doctype` and `name`. It returns `activities` oldest first, each with `type`, `timestamp`, `author` and `data`. `visible_types`, such as `["email"]`, loads only those types.
 - Change deal contacts: call `add_contact`, `remove_contact` or `set_primary_contact` in `crm.api.deal`, each with `deal` and `contact`.
-- Add a comment: `crm.api.activity.add_comment` with `reference_doctype`, `reference_name` and `content` (HTML).
+- Add a note: `create` an `FCRM Note` with `title`, `content`, `reference_doctype` and `reference_docname`. Call `crm.api.activity.add_comment` (`reference_doctype`, `reference_name`, `content` as HTML) only when the user says comment.
 - Draft or send an email: load the `crm/crm-email` skill first. It finds the right template and keeps drafts short.
-- Assign an owner: set `lead_owner` or `deal_owner`. CRM then shares the document with that user and assigns it to them.
-- Log a call: create the `FCRM Note` first, then a `CRM Call Log` with `type` (`Incoming` or `Outgoing`), `status: "Completed"`, `duration` (seconds), `from` and `to` (both required; Outgoing: `from` is the user's number, `to` the contact's), `note` (the note's name), `reference_doctype` and `reference_docname`.
+- Assign an owner: set `lead_owner` or `deal_owner`. CRM then shares and assigns the record to that user.
+- Log a call: `crm.api.activity.log_call` with `reference_doctype`, `reference_name`, `type` (`Incoming` or `Outgoing`), `duration` (seconds) and `note` (text). It makes the note and fills in both numbers.
 - Save a list view: `crm.api.lists.save_view` with `doctype`, `label`, and optionally `filters` (`"@me"` is the user), `view_type` (`list`, `group_by`, `kanban` or `cards`), `order_by`, `columns` and `is_pinned`. Pass `name` to change a saved view.
 - List notes as the Notes page does: `crm.api.lists.get_list_view` with `doctype: "FCRM Note"`, `view_type: "cards"` and the `fields` you need. The answer has `records` and `link_titles` (`"<doctype>::<name>"` to the title of each linked lead, deal and user).
 - Write or change a page script (tabs, fields, header buttons on a record page): load the `crm/page-scripts` skill.

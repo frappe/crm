@@ -6,6 +6,7 @@ from crm.api import activity
 from crm.api import comment as old_comment
 from crm.api import email as old_email
 from crm.api.activity import ui as activity_ui
+from crm.api.record import connections
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
 from crm.tests.test_record_api import AgentApiRules, DeprecatedPathRules
 
@@ -25,6 +26,7 @@ class TestActivityApiRules(AgentApiRules, IntegrationTestCase):
 			"delete_event",
 			"pin_note",
 			"get_call_log",
+			"log_call",
 		}
 	)
 	reads = frozenset({"render_email_template", "get_event", "get_call_log"})
@@ -148,6 +150,72 @@ def make_user(email):
 	if not frappe.db.exists("User", email):
 		frappe.get_doc(doctype="User", email=email, first_name="Reader", send_welcome_email=0).insert()
 	return email
+
+
+class TestLogCall(IntegrationTestCase):
+	def setUp(self):
+		self.lead = frappe.get_doc(
+			doctype="CRM Lead", first_name="Caller", last_name="Log Call", mobile_no="+91 98200 11111"
+		).insert()
+		frappe.db.set_value("User", "Administrator", {"mobile_no": None, "phone": None})
+
+	def test_outgoing_call_with_a_note_and_no_user_number(self):
+		call = activity.log_call("CRM Lead", self.lead.name, "Outgoing", 720, "Discussed pricing.")
+		self.assertEqual(
+			set(call), set(activity.calls.LOGGED_CALL_FIELDS), "response keys are the call log's fields"
+		)
+		self.assertEqual((call["type"], call["status"], call["duration"]), ("Outgoing", "Completed", 720))
+		self.assertEqual((call["from"], call["to"]), (None, "+91 98200 11111"))
+		self.assertEqual((call["caller"], call["receiver"]), ("Administrator", None))
+		self.assertEqual((call["end_time"] - call["start_time"]).total_seconds(), 720)
+		note = frappe.get_doc("FCRM Note", call["note"])
+		self.assertEqual((note.reference_doctype, note.reference_docname), ("CRM Lead", self.lead.name))
+		self.assertIn("Discussed pricing.", note.content)
+		self.assertEqual(frappe.db.get_value("CRM Call Log", call["name"], "telephony_medium"), "Manual")
+
+	def test_incoming_call_takes_the_numbers_the_other_way(self):
+		frappe.db.set_value("User", "Administrator", "phone", "+91 80000 00001")
+		call = activity.log_call("CRM Lead", self.lead.name, "Incoming", 60)
+		self.assertEqual((call["from"], call["to"]), ("+91 98200 11111", "+91 80000 00001"))
+		self.assertEqual((call["caller"], call["receiver"], call["note"]), (None, "Administrator", None))
+
+	def test_given_numbers_win(self):
+		call = activity.log_call(
+			"CRM Lead",
+			self.lead.name,
+			"Outgoing",
+			0,
+			status="No Answer",
+			from_number="+1 555 0100",
+			to_number="+1 555 0199",
+		)
+		self.assertEqual(
+			(call["from"], call["to"], call["status"]), ("+1 555 0100", "+1 555 0199", "No Answer")
+		)
+
+	def test_duration_out_of_range_raises(self):
+		for duration in (-5, 10**12):
+			with self.assertRaises(frappe.ValidationError):
+				activity.log_call("CRM Lead", self.lead.name, "Outgoing", duration)
+
+	def test_call_title_leaves_out_a_missing_number(self):
+		call = activity.log_call("CRM Lead", self.lead.name, "Outgoing", 60)
+		self.assertEqual(connections.get_call_title(call), "Call to +91 98200 11111")
+		self.assertEqual(connections.get_call_title({"from": "+1", "to": "+2"}), "Call from +1 to +2")
+
+	def test_needs_write_access_to_the_record(self):
+		frappe.set_user(make_user("log-call-reader@example.com"))
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				activity.log_call("CRM Lead", self.lead.name, "Outgoing", 60)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_a_phone_integration_log_still_needs_both_numbers(self):
+		call = frappe.get_doc(doctype="CRM Call Log", type="Outgoing", status="Completed", to="+1 555 0199")
+		call.telephony_medium = "Twilio"
+		with self.assertRaises(frappe.ValidationError):
+			call.insert()
 
 
 class TestActivityUi(IntegrationTestCase):

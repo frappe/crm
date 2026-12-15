@@ -81,6 +81,11 @@ class CRMCallLog(Document):
 		if not self.telephony_medium:
 			self.telephony_medium = "Manual"
 
+	def validate(self):
+		"""A phone integration always knows both numbers; a call logged by hand may not."""
+		if self.telephony_medium and self.telephony_medium != "Manual" and not (self.get("from") and self.to):
+			frappe.throw(_("A {0} call log needs a From and a To number.").format(self.telephony_medium))
+
 	def on_update(self):
 		if self.type == "Outgoing" and self.status == "Completed":
 			at = self.end_time or self.start_time or self.creation
