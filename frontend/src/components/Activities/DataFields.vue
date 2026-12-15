@@ -15,12 +15,6 @@
       </div>
       <div class="flex gap-1">
         <Button
-          v-if="isManager() && !isMobileView"
-          :tooltip="__('Edit Fields Layout')"
-          :icon="EditIcon"
-          @click="showDataFieldsModal = true"
-        />
-        <Button
           label="Save"
           :disabled="!document.isDirty || document.enriching"
           variant="solid"
@@ -45,11 +39,18 @@
       <!-- The record reloads when enrichment finishes, so edits made mid-run would be lost. -->
       <div
         v-else
+        class="flex flex-1 flex-col"
         :class="{ 'pb-8': !flat, 'opacity-60': document.enriching }"
         :inert="document.enriching"
       >
+        <EmptyState
+          v-if="tabs.data && !hasShownSection(tabs.data, document.doc)"
+          inline
+          :title="__('No fields to show')"
+          :description="__('Every section here is hidden.')"
+        />
         <FieldLayout
-          v-if="tabs.data"
+          v-else-if="tabs.data"
           v-model:tabName="fieldLayoutTabName"
           :tabs="tabs.data"
           :data="document.doc"
@@ -59,31 +60,18 @@
       </div>
     </component>
   </div>
-  <DataFieldsModal
-    v-if="showDataFieldsModal"
-    v-model="showDataFieldsModal"
-    :doctype="doctype"
-    @reload="
-      () => {
-        tabs.reload()
-        document.reload()
-      }
-    "
-  />
 </template>
 
 <script setup>
-import EditIcon from '@/components/Icons/EditIcon.vue'
-import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
+import { hasShownSection } from '@/utils/fieldTransforms'
 import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
 import { Badge, ScrollArea, createResource } from 'frappe-ui'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
-import { usersStore } from '@/stores/users'
 import { useDocument } from '@/data/document'
 import { provideEnrichedFieldnames } from '@/data/enrichedFields'
-import { isMobileView } from '@/composables/settings'
-import { ref, watch, getCurrentInstance, computed } from 'vue'
+import { watch, getCurrentInstance, computed } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -107,12 +95,8 @@ const fieldLayoutTabName = defineModel('fieldLayoutTabName', {
   default: '',
 })
 
-const { isManager } = usersStore()
-
 const instance = getCurrentInstance()
 const attrs = instance?.vnode?.props ?? {}
-
-const showDataFieldsModal = ref(false)
 
 const { document } = useDocument(props.doctype, props.docname)
 
@@ -143,7 +127,7 @@ watch(fieldLayoutTabName, (tabName) => {
 })
 
 const tabs = createResource({
-  url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+  url: 'crm.api.record.ui.get_fields_layout',
   method: 'GET',
   cache: ['DataFields', props.doctype],
   params: { doctype: props.doctype, type: 'Data Fields' },

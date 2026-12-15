@@ -1,14 +1,13 @@
 # Copyright (c) 2024, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
-import json
-
 import frappe
 from frappe import _
 from frappe.custom.doctype.property_setter.property_setter import delete_property_setter, make_property_setter
 from frappe.model.document import Document
 
-from crm.demo.api import DEMO_DISCARDED_KEY, create_demo_data
+from crm.demo.data import DEMO_DISCARDED_KEY, create_demo_data
+from crm.form_layout.site_layout import delete_shipped_site_layouts, get_layout, set_site_layout
 from crm.install import after_install
 
 
@@ -50,10 +49,14 @@ class FCRMSettings(Document):
 
 	@frappe.whitelist()
 	def restore_defaults(self, force: bool = False):
+		frappe.only_for("System Manager")
+		if force:
+			delete_shipped_site_layouts()
 		after_install(force)
 
 	@frappe.whitelist()
 	def restore_demo_data(self):
+		frappe.only_for("System Manager")
 		frappe.db.set_default(DEMO_DISCARDED_KEY, None)
 		create_demo_data()
 
@@ -139,11 +142,9 @@ class FCRMSettings(Document):
 			)
 
 	def add_forecasting_section(self, layout_type):
-		layout_name = f"CRM Deal-{layout_type}"
-		if not frappe.db.exists("CRM Fields Layout", layout_name):
+		layout = get_layout("CRM Deal", layout_type)
+		if not layout:
 			return
-		doc = frappe.get_doc("CRM Fields Layout", layout_name)
-		layout = json.loads(doc.layout) if doc.layout else []
 		# layout is either a plain list of sections or a list of tabs with sections
 		has_tabs = any("sections" in item for item in layout)
 		sections = layout[-1].setdefault("sections", []) if has_tabs else layout
@@ -188,15 +189,12 @@ class FCRMSettings(Document):
 			}
 			sections.append(new_section)
 
-		doc.layout = json.dumps(layout)
-		doc.save(ignore_permissions=True)
+		set_site_layout("CRM Deal", layout_type, layout, ignore_permissions=True)
 
 	def remove_forecasting_section(self, layout_type):
-		layout_name = f"CRM Deal-{layout_type}"
-		if not frappe.db.exists("CRM Fields Layout", layout_name):
+		layout = get_layout("CRM Deal", layout_type)
+		if not layout:
 			return
-		doc = frappe.get_doc("CRM Fields Layout", layout_name)
-		layout = json.loads(doc.layout) if doc.layout else []
 		has_tabs = any("sections" in item for item in layout)
 		if has_tabs:
 			for tab in layout:
@@ -207,8 +205,7 @@ class FCRMSettings(Document):
 				]
 		else:
 			layout = [section for section in layout if section.get("name") != "forecasted_sales_section"]
-		doc.layout = json.dumps(layout)
-		doc.save(ignore_permissions=True)
+		set_site_layout("CRM Deal", layout_type, layout, ignore_permissions=True)
 
 
 def is_in_valid_submenu(item, keys, standard_parents):

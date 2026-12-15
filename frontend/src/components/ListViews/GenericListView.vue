@@ -264,6 +264,8 @@ const props = defineProps({
   scriptColumns: { type: Array, default: () => [] },
   rowActions: { type: Array, default: () => [] },
   scriptBulkActions: { type: Array, default: () => [] },
+  // false: no bulk Edit or Assign To (a list script's bulkEdit)
+  bulkEdit: { type: Boolean, default: true },
   // a Group by group offers New, which opens the page's create with the group's value
   canCreate: { type: Boolean, default: false },
   // the Like header's heart is on: the list shows only what the user liked
@@ -302,7 +304,7 @@ const contextMenu = shallowRef(null)
 // one object per permissions answer: the bulk actions read it, so a new
 // object on every render would re-render this list forever
 const bulkActionOptions = computed(() =>
-  getBulkActionOptions(props.list.data?.permissions),
+  getBulkActionOptions(props.list.data?.permissions, props.bulkEdit),
 )
 
 // the ⋯ column shows only while a shown row has an action

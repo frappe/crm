@@ -70,12 +70,13 @@ SITE_DEFAULT_COLUMNS = {
 		column("company_name", "Organization", "Data"),
 		LAST_MODIFIED,
 	],
+	# the file name is the row's title (data_import/list.js); the ID stays under Columns
 	"Data Import": [
-		column("name", "ID", "Data"),
+		column("import_file", "File", "Attach"),
+		column("reference_doctype", "Records", "Link", options="DocType"),
 		column("status", "Status", "Select"),
-		column("reference_doctype", "Document Type", "Link"),
-		column("import_type", "Import Type", "Select"),
-		column("import_file", "Import File", "Attach"),
+		column("import_type", "Type", "Select"),
+		column("owner", "Created By", "Link", options="User"),
 		LAST_MODIFIED,
 	],
 	"Email Template": [

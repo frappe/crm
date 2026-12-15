@@ -80,8 +80,10 @@ export function toLinkedListTab(tab, component, docname) {
  * The Side Panel layout's sections with a script's `panelSections` applied: a
  * section named like a layout section replaces it in place, any other is added
  * after them. An item needs a `name` and a `component`, or a `linkedList`
- * (as a tab's), drawn by `linkedListComponent` for record `docname`. An item
- * whose `condition` is not met drops the section of its name.
+ * (as a tab's), drawn by `linkedListComponent` for record `docname`, unless
+ * a layout section has its name: then the layout draws it. An item whose
+ * `condition` is not met, or whose `shown` (CRM's own files) is false, drops
+ * the section of its name.
  *
  * On a phone a section with a `component` is a tab, unless it sets
  * `phone: 'glance'`: then it is a row under the record's card, drawn by its
@@ -116,7 +118,7 @@ export function mergePanelSections(
       continue
     }
     const base = merged.find((s) => s.name === item.name)
-    if (!section && base && (item.collapsed != null || item.sticky != null)) {
+    if (!section && base) {
       put(withLayoutKeys(base, item))
       continue
     }
@@ -131,7 +133,7 @@ export function mergePanelSections(
   return merged
 }
 
-// a script item's `collapsed` and `sticky` on a section it does not draw
+// a script item's `collapsed` and `sticky`, if set, on a section it does not draw
 function withLayoutKeys(base, { collapsed, sticky }) {
   const section = { ...base }
   if (collapsed != null) section.opened = !collapsed
@@ -192,9 +194,10 @@ function getListKey(linkedList) {
   return `${doctype}:${childDoctype || ''}:${fieldname}`
 }
 
-/** False when a script's `panelSections` item of this name has a `condition` that is not met. */
+/** False when a script's `panelSections` item of this name has a `condition` that is not met, or `shown: false`. */
 export function isPanelSectionOn(panelSections = [], name) {
   const item = panelSections.find((s) => s?.name === name)
+  if (item?.shown === false) return false
   if (item?.condition == null) return true
   try {
     return isMet(item.condition)
@@ -242,7 +245,10 @@ export function addScriptQuickActions(
   const builtIn = actions.map((action) => patchQuickAction(action, patches))
   const added = all
     .filter((action) => !action.patch)
-    .map((action) => ({ ...action, isShown: isConditionMet(action) }))
+    .map((action) => ({
+      ...withSpriteIcon(action),
+      isShown: isConditionMet(action),
+    }))
   const comment = builtIn.findIndex((action) => action.key === 'comment')
   const at = comment === -1 ? builtIn.length : comment
   const merged = [...builtIn.slice(0, at), ...added, ...builtIn.slice(at)]
@@ -264,8 +270,18 @@ function patchQuickAction(action, patches) {
   const isShown =
     patch?.condition == null ? !action.defaultHidden : isConditionMet(patch)
   if (!patch) return { ...action, isShown }
-  const { label = action.label, icon = action.icon } = patch
-  return { ...action, label, icon, isShown }
+  const { label = action.label } = patch
+  if (typeof patch.icon !== 'string')
+    return { ...action, label, icon: patch.icon ?? action.icon, isShown }
+  const { icon, iconName } = withSpriteIcon(patch)
+  return { ...action, label, icon, iconName, isShown }
+}
+
+// an icon name known only at runtime, a script's or one picked on the
+// Arrange page, draws from the sprite: Tailwind has no class for it
+function withSpriteIcon(action) {
+  if (typeof action.icon !== 'string') return action
+  return { ...action, icon: spriteIcon(action.icon), iconName: action.icon }
 }
 
 /** Run the script quick action of `key`; false when no script action has it. */

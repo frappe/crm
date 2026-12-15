@@ -6,9 +6,12 @@ from frappe import _, generate_hash
 from frappe.model.document import Document
 from frappe.utils import strip_html_tags
 
-from crm.api.interactions import record
+from crm.api import activity
+from crm.api import lead as lead_api
+from crm.api.activity.interactions import record
+from crm.api.deprecation import moved_to
 from crm.fcrm.doctype.crm_notification.crm_notification import get_record_title
-from crm.integrations.api import get_contact_by_phone_number
+from crm.integrations.phone_lookup import find_contact_by_phone_number
 from crm.utils import seconds_to_duration
 
 CRM_REFERENCES = ("CRM Lead", "CRM Deal")
@@ -78,6 +81,11 @@ class CRMCallLog(Document):
 		if not self.telephony_medium:
 			self.telephony_medium = "Manual"
 
+	def validate(self):
+		"""A phone integration always knows both numbers; a call logged by hand may not."""
+		if self.telephony_medium and self.telephony_medium != "Manual" and not (self.get("from") and self.to):
+			frappe.throw(_("A {0} call log needs a From and a To number.").format(self.telephony_medium))
+
 	def on_update(self):
 		if self.type == "Outgoing" and self.status == "Completed":
 			at = self.end_time or self.start_time or self.creation
@@ -132,7 +140,7 @@ def get_recording_url_path(name, recording_url):
 	"""Where the browser plays a recording: a file on this site as is, any other through the proxy."""
 	if recording_url.startswith(("/files/", "/private/files/")):
 		return recording_url
-	return f"/api/method/crm.integrations.api.get_recording_url?call_log_name={name}"
+	return f"/api/method/crm.api.integrations.ui.get_recording_url?call_log_name={name}"
 
 
 def parse_call_log(call):
@@ -182,7 +190,7 @@ def get_call_contact(call, phone_number):
 	record the number is never used to guess who it was."""
 	doctype, name = call.get("reference_doctype"), call.get("reference_docname")
 	if doctype not in ("CRM Lead", "CRM Deal") or not name:
-		return get_contact_by_phone_number(phone_number)
+		return find_contact_by_phone_number(phone_number, readable_only=True)
 
 	if not frappe.has_permission(doctype, "read", name):
 		return {}
@@ -266,34 +274,11 @@ def get_list_reference(call, links: list) -> dict | None:
 	return None
 
 
-@frappe.whitelist(methods=["GET"])
-@frappe.read_only()
-def get_call_log(name: str) -> dict:
-	"""A call log with its other party, lead or deal, notes and tasks.
-
-	name: the CRM Call Log's name.
-
-	Returns the call's fields (`type`, `status`, `duration` in seconds, `from`, `to`, `caller`,
-	`receiver`, `telephony_medium`, `start_time`, `end_time`, `creation`, `recording_url`, and
-	`recording_url_path`, where the browser plays the recording), and:
-	- `contact`: the other party's `full_name` and `image`, or null for an unknown number.
-	- `reference`: the lead or deal the call belongs to, as `doctype`, `name`, `title` and
-	  `status`, or null. Null too when the user cannot read it.
-	- `notes` and `tasks`: the call's first 50 notes (`name`, `title`, `content` as text cut to
-	  300 characters) and tasks (`name`, `title`, `status`, `priority`, `due_date`), with
-	  `note_count` and `task_count`, the totals.
-	"""
-	if not frappe.has_permission("CRM Call Log", "read", name):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-
-	doc = frappe.get_doc("CRM Call Log", name)
-	call = {field: doc.get(field) for field in CALL_LOG_FIELDS}
-	if doc.recording_url:
-		call["recording_url_path"] = get_recording_url_path(doc.name, doc.recording_url)
-	call["contact"] = get_contact_summary(doc)
-	call["reference"] = get_reference_summary(doc.get_crm_references())
-	call.update(get_linked_records(doc))
-	return call
+# released frontends read it with POST
+@frappe.whitelist(methods=["GET", "POST"])
+@moved_to(activity.get_call_log)
+def get_call_log(name: str):
+	return activity.get_call_log(name)
 
 
 def get_reference_summary(references: dict[str, str]) -> dict | None:
@@ -343,37 +328,16 @@ def get_permitted_docs(doctype: str, names: list[str], fields: list[str]) -> lis
 
 
 @frappe.whitelist(methods=["POST"])
-def create_lead_from_call_log(call_log: str, lead_details: dict | None = None) -> str:
-	"""Create a lead from a call log and link the call to it.
-
-	call_log: the CRM Call Log's name.
-	lead_details: CRM Lead fields to set, such as `first_name`; other keys are ignored. The lead
-	  owner defaults to the user, the mobile number to the call's `from` number.
-
-	Returns the new lead's name.
-	"""
+@moved_to(lead_api.create_lead_from_call_log)
+def create_lead_from_call_log(call_log: str | dict, lead_details: str | dict | None = None):
+	# released callers send the name, a call log dict, or either as JSON text
+	if isinstance(call_log, str) and call_log.lstrip().startswith(("{", '"')):
+		call_log = frappe.parse_json(call_log)
+	if isinstance(call_log, dict):
+		call_log = call_log.get("name")
 	if not call_log:
 		frappe.throw(_("A valid call log is required."), frappe.ValidationError)
-	call_doc = frappe.get_doc("CRM Call Log", call_log)
-
-	if not call_doc.has_permission("write"):
-		frappe.throw(_("You are not permitted to update this call log."), frappe.PermissionError)
-
-	if not frappe.has_permission("CRM Lead", "create"):
-		frappe.throw(_("You are not permitted to create leads."), frappe.PermissionError)
-
-	lead = frappe.new_doc("CRM Lead")
-	valid_fieldnames = [df.fieldname for df in frappe.get_meta("CRM Lead").fields]
-	details = {key: value for key, value in (lead_details or {}).items() if key in valid_fieldnames}
-	details["lead_owner"] = details.get("lead_owner") or frappe.session.user
-	details["mobile_no"] = details.get("mobile_no") or call_doc.get("from") or ""
-	if not details.get("first_name"):
-		details["first_name"] = _("Lead from call {0}").format(details["mobile_no"] or call_doc.name)
-
-	lead.update(details)
-	lead.insert()
-
-	call_doc.link_with_reference_doc("CRM Lead", lead.name)
-	call_doc.save()
-
-	return lead.name
+	lead_details = frappe.parse_json(lead_details or {})
+	if lead_details and not isinstance(lead_details, dict):
+		frappe.throw(_("Invalid lead details supplied."), frappe.ValidationError)
+	return lead_api.create_lead_from_call_log(call_log, lead_details)

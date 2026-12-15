@@ -2,7 +2,18 @@ import appFiles from 'virtual:app-pages'
 import { getPageApps } from './layers'
 
 // CRM's own folder, which its build always has; other apps' come from virtual:app-pages
-const CRM_FILES = { 'commands.js': () => import('@pages/commands.js') }
+const CRM_PAGES = import.meta.glob(
+  '../../../crm/crm_pages/doctypes/*/pages/*.js',
+)
+const CRM_FILES = {
+  'commands.js': () => import('@pages/commands.js'),
+  ...Object.fromEntries(
+    Object.entries(CRM_PAGES).map(([path, loader]) => [
+      path.slice(path.indexOf('doctypes/')),
+      loader,
+    ]),
+  ),
+}
 
 /** The loader of an app's file, by its path in the app's `crm_pages` folder, or null. */
 export function getAppFileLoader(app, file, files = appFiles) {

@@ -80,6 +80,18 @@ describe('phone row values', () => {
     expect(getPhoneLine(record, columns, options)).toBe('CEO · India')
   })
 
+  it("gives a value that repeats the row's title to the spare column", () => {
+    const parts = getPhoneRowParts(leadColumns, leadMeta)
+    expect(parts.spare.key).toBe('territory')
+    const line = (title) =>
+      getPhoneLine(record, parts.line, options, [], {
+        title,
+        spare: parts.spare,
+      })
+    expect(line('CEO')).toBe('India')
+    expect(line('Acme')).toBe('CEO')
+  })
+
   it('colors a status by its word', () => {
     expect(getPhoneStatus(record, leadColumns[2])).toEqual({
       label: 'Converted',

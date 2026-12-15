@@ -1,7 +1,11 @@
 import { nextTick, reactive } from 'vue'
 
-// one list resource per getScript call, keyed by view, as CRM Form Script rows load
+// one list resource per getScript call, keyed by view, as Form rows load
 const listResources = {}
+// List and Kanban rows come with the list's controls
+const controls = await vi.hoisted(async () =>
+  (await import('../fixtures/listControls.js')).mockListControls(),
+)
 
 vi.mock('@/data/userLayout', () => ({
   USER_LAYOUT: 'user-layout',
@@ -12,6 +16,7 @@ vi.mock('@/data/userLayout', () => ({
   }),
   hasUserLayout: (layout) => Boolean(layout) && Object.keys(layout).length > 0,
 }))
+vi.mock('@/data/listControls', () => controls.module)
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
     listResources[options.filters.view] = options
@@ -70,15 +75,15 @@ const { setupCustomizations, setupListCustomizations } = await import('@/utils')
 // a doctype CRM has no code for
 const DOCTYPE = 'Project Brief'
 
-function loadRows(view, scripts) {
-  listResources[view].onSuccess(
-    scripts.map((script, i) => ({
-      name: `${view}-${i}-${Math.random()}`,
-      dt: DOCTYPE,
-      view,
-      script,
-    })),
-  )
+function loadRows(view, scripts, doctype = DOCTYPE) {
+  const rows = scripts.map((script, i) => ({
+    name: `${view}-${i}-${Math.random()}`,
+    dt: doctype,
+    view,
+    script,
+  }))
+  if (view === 'Form') listResources.Form.onSuccess(rows)
+  else controls.answer(doctype, rows)
 }
 
 // rows add up per doctype, so a test that needs only its own names another one
@@ -313,10 +318,14 @@ describe('old actions on a list controller', () => {
   it('show after the header, which they cannot replace', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const context = useListScript('Old List', reactive({ data: {} }))
-    loadRows('List', [
-      `class OldList { onRender() { this.header = [{ label: 'Sync' }] } }`,
-      `class OldList { onRender() { this.actions = [{ label: 'Old' }] } }`,
-    ])
+    loadRows(
+      'List',
+      [
+        `class OldList { onRender() { this.header = [{ label: 'Sync' }] } }`,
+        `class OldList { onRender() { this.actions = [{ label: 'Old' }] } }`,
+      ],
+      'Old List',
+    )
     await context.ready
     expect(getHeaderItems(context).map((a) => a.label)).toEqual(['Sync', 'Old'])
     warn.mockRestore()
@@ -404,7 +413,7 @@ describe("a linkedList tab's create", () => {
     const list = linkedList()
     // rows stay loaded per doctype, so one with none of its own
     const { create } = useLinkedListCreate('Plain Brief', list)
-    listResources.List.onSuccess([])
+    controls.answer('Plain Brief', [])
     const { call } = await import('frappe-ui')
     call.mockResolvedValueOnce({ name: 'PB-2' })
     await create()
@@ -568,6 +577,8 @@ describe('bundled files', () => {
       '../../../crm/crm_pages/doctypes/crm_task/kanban.js',
       '../../../crm/crm_pages/doctypes/crm_task/list.js',
       '../../../crm/crm_pages/doctypes/crm_task/record.js',
+      '../../../crm/crm_pages/doctypes/data_import/importColumns.js',
+      '../../../crm/crm_pages/doctypes/data_import/list.js',
       '../../../crm/crm_pages/doctypes/fcrm_note/cards.js',
       '../../../crm/crm_pages/doctypes/fcrm_note/list.js',
       '../../../crm/crm_pages/doctypes/fcrm_note/record.js',

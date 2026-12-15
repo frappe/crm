@@ -3,7 +3,8 @@
      `routed`: the record's own address holds it open (utils/recordDialog). Its record
      script's header buttons sit in the footer, its menus, quick actions and Delete in ⋯
      (utils/recordDialogActions). A script `body` draws in place of the form until Edit,
-     and may set the header (utils/recordBody). -->
+     and may set the header (utils/recordBody). An app's page in views.json `body`
+     (pageFiles/pages.js) draws there in place of both, with `doctype` and `name`. -->
 <template>
   <FormSheet
     v-if="isPhone"
@@ -72,123 +73,137 @@
     bare
   >
     <template #default>
-      <div
-        ref="dialogBody"
-        class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6"
-        @keydown.meta.enter.capture.prevent.stop="submit"
-        @keydown.ctrl.enter.capture.prevent.stop="submit"
-      >
-        <div class="mb-5 flex items-start justify-between gap-2">
-          <div class="flex min-w-0 flex-col gap-1.5">
-            <Dialog.Title as-child>
-              <h3
-                v-if="heading"
-                class="text-3xl-semibold leading-7 text-ink-gray-9"
-              >
-                {{ heading }}
-              </h3>
-              <!-- a body names its heading, and the line under it, once it draws -->
-              <Skeleton v-else class="my-1 h-5 w-40 rounded" />
-            </Dialog.Title>
-            <Skeleton v-if="!heading" class="my-[3.5px] h-3.5 w-52 rounded" />
-            <p v-if="subtitle" class="text-p-base text-ink-gray-5">
-              {{ subtitle }}
-            </p>
-          </div>
-          <div class="flex flex-1 items-center justify-end gap-1">
-            <Button
-              v-for="button in bodyButtons.header"
-              :key="button.name || button.label"
-              :variant="button.solid ? 'solid' : 'subtle'"
-              :label="button.label"
-              :iconLeft="button.icon"
-              @click="button.onClick"
-            />
-            <Dropdown v-if="actions.menu.length" :options="actions.menu">
-              <Button
-                variant="ghost"
-                class="w-7"
-                icon="lucide-ellipsis"
-                :aria-label="__('More actions')"
-              />
-            </Dropdown>
-            <Dialog.Close as-child>
-              <Button
-                :aria-label="__('Close')"
-                variant="ghost"
-                class="w-7"
-                icon="lucide-x"
-              />
-            </Dialog.Close>
-          </div>
-        </div>
-        <component :is="body.component" v-if="showBody" v-bind="bodyProps" />
-        <component
-          :is="skeleton.component"
-          v-else-if="content === 'skeleton'"
-          :record="skeletonRecord"
-        />
-        <div v-else>
-          <FieldLayout
-            v-if="hasForm"
-            :tabs="layout.data"
-            :data="doc"
-            :placeholder="rowValues"
-            :doctype="doctype"
-            :docname="docname"
-            :inert="isPending"
-            :class="{ 'record-pending': isPending }"
-          />
-          <RecordBodySkeleton v-else />
-          <ErrorMessage v-if="error" class="mt-4" :message="__(error)" />
-        </div>
-      </div>
-      <div
-        v-if="content === 'form' || actions.footer.length"
-        class="flex items-center gap-2 px-4 pb-7 pt-4 sm:px-6"
-      >
-        <template v-for="item in actions.footer" :key="item.label">
-          <component
-            :is="item.component"
-            v-if="item.component"
-            v-bind="item.props"
-          />
-          <ShortcutTooltip
-            v-else
-            :label="item.label"
-            :combo="item.shortcut && getShortcutCombo(item.shortcut)"
-            :disabled="!item.shortcut"
+      <!-- a right-click on the dialog, not on a field: its ⋯ items -->
+      <ActionContextMenu :groups="menuGroups">
+        <div class="flex w-full flex-col">
+          <div
+            ref="dialogBody"
+            class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6"
+            @keydown.meta.enter.capture.prevent.stop="submit"
+            @keydown.ctrl.enter.capture.prevent.stop="submit"
           >
-            <Button
-              variant="ghost"
-              :label="item.label"
-              :iconRight="item.icon"
-              :disabled="Boolean(item.disabled) || isPending"
-              @click="item.onClick(closeNow)"
+            <div class="mb-5 flex items-start justify-between gap-2">
+              <div class="flex min-w-0 flex-col gap-1.5">
+                <Dialog.Title as-child>
+                  <h3
+                    v-if="heading"
+                    class="text-3xl-semibold leading-7 text-ink-gray-9"
+                  >
+                    {{ heading }}
+                  </h3>
+                  <!-- a body names its heading, and the line under it, once it draws -->
+                  <Skeleton v-else class="my-1 h-5 w-40 rounded" />
+                </Dialog.Title>
+                <Skeleton
+                  v-if="!heading"
+                  class="my-[3.5px] h-3.5 w-52 rounded"
+                />
+                <p v-if="subtitle" class="text-p-base text-ink-gray-5">
+                  {{ subtitle }}
+                </p>
+              </div>
+              <div class="flex flex-1 items-center justify-end gap-1">
+                <Button
+                  v-for="button in bodyButtons.header"
+                  :key="button.name || button.label"
+                  :variant="button.solid ? 'solid' : 'subtle'"
+                  :label="button.label"
+                  :iconLeft="button.icon"
+                  @click="button.onClick"
+                />
+                <Dropdown v-if="actions.menu.length" :options="actions.menu">
+                  <Button
+                    variant="ghost"
+                    class="w-7"
+                    icon="lucide-ellipsis"
+                    :aria-label="__('More actions')"
+                  />
+                </Dropdown>
+                <Dialog.Close as-child>
+                  <Button
+                    :aria-label="__('Close')"
+                    variant="ghost"
+                    class="w-7"
+                    icon="lucide-x"
+                  />
+                </Dialog.Close>
+              </div>
+            </div>
+            <component
+              :is="body.component"
+              v-if="showBody"
+              v-bind="bodyProps"
             />
-          </ShortcutTooltip>
-        </template>
-        <Button
-          v-if="editing"
-          class="ml-auto"
-          :label="__('Cancel')"
-          @click="cancelEdit"
-        />
-        <Button
-          v-if="content === 'form'"
-          :class="{ 'ml-auto': !editing }"
-          variant="solid"
-          :label="__('Update')"
-          :loading="document.save.loading"
-          :disabled="isPending"
-          @click="submit"
-        />
-      </div>
+            <component
+              :is="skeleton.component"
+              v-else-if="content === 'skeleton'"
+              :record="skeletonRecord"
+            />
+            <div v-else>
+              <FieldLayout
+                v-if="hasForm"
+                :tabs="layout.data"
+                :data="doc"
+                :placeholder="rowValues"
+                :doctype="doctype"
+                :docname="docname"
+                :inert="isPending"
+                :class="{ 'record-pending': isPending }"
+              />
+              <RecordBodySkeleton v-else />
+              <ErrorMessage v-if="error" class="mt-4" :message="__(error)" />
+            </div>
+          </div>
+          <div
+            v-if="content === 'form' || actions.footer.length"
+            class="flex items-center gap-2 px-4 pb-7 pt-4 sm:px-6"
+          >
+            <template v-for="item in actions.footer" :key="item.label">
+              <component
+                :is="item.component"
+                v-if="item.component"
+                v-bind="item.props"
+              />
+              <ShortcutTooltip
+                v-else
+                :label="item.label"
+                :combo="item.shortcut && getShortcutCombo(item.shortcut)"
+                :disabled="!item.shortcut"
+              >
+                <Button
+                  variant="ghost"
+                  :label="item.label"
+                  :iconRight="item.icon"
+                  :disabled="Boolean(item.disabled) || isPending"
+                  @click="item.onClick(closeNow)"
+                />
+              </ShortcutTooltip>
+            </template>
+            <Button
+              v-if="editing"
+              class="ml-auto"
+              :label="__('Cancel')"
+              @click="cancelEdit"
+            />
+            <Button
+              v-if="content === 'form'"
+              :class="{ 'ml-auto': !editing }"
+              variant="solid"
+              :label="__('Update')"
+              :loading="document.save.loading"
+              :disabled="isPending"
+              @click="submit"
+            />
+          </div>
+        </div>
+      </ActionContextMenu>
     </template>
   </Dialog>
 </template>
 
 <script setup>
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import { fromMenuOptions } from '@/components/ContextMenu/recordMenu'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import RecordBodySkeleton from '@/components/GenericRecord/RecordBodySkeleton.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
@@ -201,6 +216,7 @@ import { isPhone } from '@/composables/phone'
 import { setupCustomizations } from '@/utils'
 import { confirmDiscard } from '@/utils/dialogs'
 import { getRecordBodySkeleton } from '@/pageFiles/recordSkeletons'
+import { getReplacement } from '@/pageFiles/pages'
 import {
   announceRecordDialogWrite,
   getOpenedRecord,
@@ -282,6 +298,7 @@ const error = ref(null)
 // (a new record is created in its create form: utils/createRecord)
 const editMode = computed(() => Boolean(props.docname || document.doc?.name))
 const heading = computed(() => {
+  if (showBody.value && pageBody.value) return pageTitle.value
   if (showBody.value && bodyHeader.value.title) return bodyHeader.value.title
   if (content.value !== 'form') return ''
   return __('Edit {0}', [title.value])
@@ -299,7 +316,20 @@ const subtitle = computed(() =>
 // a record script's body draws in place of the form until Edit; it may give the
 // header one primary action through setHeader. Until the scripts set it, a
 // doctype whose record.js has a body shows its skeleton, never the form.
-const body = computed(() => (editMode.value && document.body) || null)
+const pageBody = computed(() =>
+  editMode.value ? getReplacement(props.doctype, 'body') : null,
+)
+const body = computed(
+  () =>
+    (pageBody.value && { component: pageBody.value.component }) ||
+    (editMode.value && document.body) ||
+    null,
+)
+// a page body's heading: the record's title, else its name
+const pageTitle = computed(() => {
+  const field = doctypeMeta.value?.title_field
+  return (field && doc.value[field]) || props.docname
+})
 const fileBody = computed(() => getRecordFileBody(props.doctype))
 const editing = ref(false)
 const content = computed(() =>
@@ -363,6 +393,7 @@ const keepsPhoneMain = computed(() =>
 // most, so a click is never left without a skeleton.
 const HOLD_MS = 300
 const isReady = computed(() => {
+  if (content.value === 'body' && pageBody.value) return true
   if (editMode.value && !isRecordLoaded.value && !bodyData.row) return false
   if (content.value === 'form')
     return Boolean(layout.data && doctypeMeta.value && isFormKitReady.value)
@@ -389,14 +420,16 @@ if (isHeld.value && !props.pageLoad) {
 }
 watch(isReady, (ready) => ready && (isHeld.value = false))
 const bodyProps = computed(() =>
-  getRecordBodyProps(body.value, {
-    doctype: props.doctype,
-    name: props.docname,
-    doc: doc.value,
-    data: bodyData,
-    edit: startEdit,
-    setHeader: (header) => (bodyHeader.value = header || {}),
-  }),
+  pageBody.value
+    ? { doctype: props.doctype, name: props.docname }
+    : getRecordBodyProps(body.value, {
+        doctype: props.doctype,
+        name: props.docname,
+        doc: doc.value,
+        data: bodyData,
+        edit: startEdit,
+        setHeader: (header) => (bodyHeader.value = header || {}),
+      }),
 )
 
 function startEdit() {
@@ -431,7 +464,10 @@ const actions = useRecordActions({
       : [],
   close: closeNow,
   onLeave: () => (isLeaving = true),
+  hideUnder: (isHidden) => (isUnderCustomize.value = isHidden),
 })
+
+const menuGroups = computed(() => fromMenuOptions(actions.value.menu))
 
 // the record's keys, as on its page, from its footer and ⋯ (⌘⌫ Delete, a
 // script action's own key): the dialog is their page while nothing opens over it
@@ -462,8 +498,11 @@ useShortcut({
 let isLeaving = false
 const isDirty = () => !isLeaving && Boolean(document.isDirty)
 
+// Edit fields hides it under the Customize dialog, still at its address
+const isUnderCustomize = ref(false)
+
 const open = computed({
-  get: () => show.value && !isHeld.value,
+  get: () => show.value && !isHeld.value && !isUnderCustomize.value,
   set: (value) => (value ? (show.value = true) : requestClose()),
 })
 

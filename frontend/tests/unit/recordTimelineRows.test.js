@@ -32,13 +32,14 @@ const converted = {
 }
 
 describe('getTimelineRows', () => {
-  it("gives CRM's renderers for emails, comments, calls, notes, tasks, SLA events and the other record's rows", () => {
+  it("gives CRM's renderers for emails, comments, calls, notes, note pins, tasks, SLA events and the other record's rows", () => {
     const rows = getTimelineRows()
     expect(Object.keys(rows)).toEqual([
       'email',
       'comment',
       'call',
       'note',
+      'note_pin',
       'task',
       'sla',
       'converted',

@@ -15,7 +15,7 @@ export const ROW_LIMIT = 5
 /**
  * One row per doctype with linked records (`groups`, groupConnections's),
  * its records newest first, then a muted row for each doctype in `links`
- * (crm.api.record.get_linking_doctypes's) with none. A row's `link` is the
+ * (crm.api.record.ui.get_linking_doctypes's) with none. A row's `link` is the
  * field a new record fills; null when the user cannot create one or the link
  * sits in a child table row. Doctypes that do not open in CRM, and `hidden`
  * ones (a linkedList tab already lists them), are left out.

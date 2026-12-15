@@ -156,7 +156,7 @@ export function createFlowChat({ onRow = null } = {}) {
           message: sent,
         })
       } else {
-        const result = await call('crm.api.home.ask_flow', { message: sent })
+        const result = await call('crm.api.home.ui.ask_flow', { message: sent })
         state.session = result.session
         loadRecentChats()
         await follow(result.session)

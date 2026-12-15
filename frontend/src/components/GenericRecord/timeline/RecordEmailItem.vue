@@ -50,8 +50,8 @@ import { EmailItem } from '@framework/ui/components/ActivityTimeline'
 import { openEmail, replyDraft } from '@framework/ui/components/Composer'
 import { Button } from 'frappe-ui'
 import { computed } from 'vue'
-import ActionContextMenu from './ActionContextMenu.vue'
-import { menuOptions } from './rowMenu'
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import { useScheduledEmailActions } from './scheduledEmail'
 
 const props = defineProps({

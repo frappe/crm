@@ -214,6 +214,24 @@ describe('mergePanelSections', () => {
     })
   })
 
+  it('drops the section of an item that is not shown, keeps it when shown', () => {
+    const merged = mergePanelSections(sections, [
+      { name: 'details', shown: false },
+      { name: 'contact', shown: true },
+    ])
+    expect(merged).toEqual([sections[1]])
+  })
+
+  it('keeps a layout section whose condition is met, with no warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const merged = mergePanelSections(sections, [
+      { name: 'contact', condition: true },
+    ])
+    expect(merged).toEqual(sections)
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('skips an item with neither a component nor a linkedList', () => {
     const merged = mergePanelSections(sections, [{ name: 'score' }])
     expect(merged.map((s) => s.name)).toEqual(['details', 'contact'])
@@ -645,8 +663,23 @@ describe('script quick actions', () => {
     ])
     expect(actions).toEqual([
       { key: 'comment', label: 'Comment' },
-      { key: 'attach', label: 'Upload', icon: 'upload' },
+      {
+        key: 'attach',
+        label: 'Upload',
+        icon: expect.any(Function),
+        iconName: 'upload',
+      },
     ])
+  })
+
+  it("draw a script action's icon name from the sprite", () => {
+    const [, call] = addScriptQuickActions(builtIn, [
+      { key: 'call', label: 'Call', icon: 'lucide-rocket' },
+    ])
+    expect(call).toMatchObject({
+      icon: expect.any(Function),
+      iconName: 'lucide-rocket',
+    })
   })
 
   it('keep the actions that do not show with withHidden, each with isShown', () => {

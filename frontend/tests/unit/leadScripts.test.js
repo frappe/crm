@@ -20,6 +20,7 @@ vi.mock('@/data/quickEntryLayout', () => ({
 }))
 vi.mock('@/stores/meta', () => ({
   getMeta: () => ({
+    doctypesMeta: {},
     doctypeMeta: {
       value: {
         fields: [
@@ -68,7 +69,12 @@ const callEnabled = ref(true)
 vi.mock('@/composables/telephony', () => ({ callEnabled }))
 const makeCall = vi.fn()
 vi.mock('@/stores/global', () => ({ globalStore: () => ({ makeCall }) }))
-const STATUS_TYPES = { New: 'Open', Lost: 'Lost' }
+const STATUS_TYPES = {
+  New: 'Open',
+  Lost: 'Lost',
+  Unqualified: 'Lost',
+  Junk: 'Lost',
+}
 vi.mock('@/stores/statuses', () => ({
   statusesStore: () => ({
     leadStatuses: {
@@ -82,8 +88,10 @@ vi.mock('@/stores/statuses', () => ({
 }))
 vi.mock('@/utils', () => ({ openWebsite: vi.fn() }))
 const sections = { reload: vi.fn() }
+const frappeRequest = vi.hoisted(() => vi.fn())
 vi.mock('frappe-ui', () => ({
   getCachedResource: () => sections,
+  frappeRequest,
   call: vi.fn(),
   toast: { error: vi.fn() },
 }))
@@ -199,11 +207,23 @@ describe('CRM Lead record script', () => {
     expect(sections.reload).not.toHaveBeenCalled()
   })
 
-  it('reloads the side panel sections after a save that changed the status', async () => {
+  it('reloads nothing after a save that changed the status', async () => {
     const { controller } = open()
     await controller.onSave(['status'])
-    expect(sections.reload).toHaveBeenCalledTimes(1)
+    expect(sections.reload).not.toHaveBeenCalled()
     expect(assignees.reload).not.toHaveBeenCalled()
+  })
+
+  it('shows the Lost Reason section for each Lost-type status only', () => {
+    const shown = (status) =>
+      itemNamed(
+        open({ status }).stores.value.panelSections,
+        'lost_reason_section',
+      ).shown
+    expect(shown('New')).toBe(false)
+    for (const status of ['Lost', 'Unqualified', 'Junk']) {
+      expect(shown(status)).toBe(true)
+    }
   })
 
   it('ends the header with Convert to deal, off for a lost lead', async () => {
@@ -271,20 +291,17 @@ describe('CRM Lead record script', () => {
       lead_name: 'Priya',
       custom_budget: 'B',
     })
-    expect(call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal',
-      {
-        lead: 'LEAD-1',
-        deal: {
-          deal_owner: 'sam@a.com',
-          lead_name: 'Priya',
-          custom_budget: 'B',
-          status: 'Won',
-        },
-        existing_organization: 'Acme',
-        existing_contact: undefined,
+    expect(call).toHaveBeenCalledWith('crm.api.lead.convert_to_deal', {
+      lead: 'LEAD-1',
+      deal: {
+        deal_owner: 'sam@a.com',
+        lead_name: 'Priya',
+        custom_budget: 'B',
+        status: 'Won',
       },
-    )
+      existing_organization: 'Acme',
+      existing_contact: undefined,
+    })
     expect(host.open).toHaveBeenCalledWith('CRM Deal', 'DEAL-9')
     expect(capture).toHaveBeenCalledWith('convert_lead_to_deal')
     expect(completeStep).toHaveBeenCalledWith(
@@ -493,14 +510,15 @@ describe('CRM Lead record script', () => {
 
 describe('CRM Lead products', () => {
   it("fills a picked product's name and rate, with no deal to price for", async () => {
-    const call = vi.fn(async () => ({ product_name: 'Widget', rate: 25 }))
-    const record = open({ products: [{ idx: 1, qty: 2 }] }, { call })
+    frappeRequest.mockResolvedValueOnce({ product_name: 'Widget', rate: 25 })
+    const record = open({ products: [{ idx: 1, qty: 2 }] })
     const [row] = record.context.doc.products
     await record.changeRow('products', row, 'product_code', 'W-1')
-    expect(call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.crm_products.crm_products.get_product_rate_details',
-      { product_code: 'W-1', deal: null },
-    )
+    expect(frappeRequest).toHaveBeenCalledWith({
+      url: '/api/method/crm.api.deal.get_product_rate_details',
+      method: 'GET',
+      params: { product_code: 'W-1' },
+    })
     expect(row).toMatchObject({ product_name: 'Widget', rate: 25, amount: 50 })
   })
 
@@ -533,7 +551,7 @@ describe("a site's own convert on CRM Lead", () => {
         dialogSize: '3xl',
         form: { doctype: 'CRM Deal', layout: 'Quick Entry' },
         args: (page, values) => ({ doc: { ...values, lead: page.doc.name } }),
-        run: 'crm.fcrm.doctype.crm_deal.crm_deal.create_deal',
+        run: 'crm.api.deal.create_deal',
       },
     },
   }
@@ -558,9 +576,8 @@ describe("a site's own convert on CRM Lead", () => {
     })
     expect(opened.form).toEqual({ doctype: 'CRM Deal', layout: 'Quick Entry' })
     expect(opened.size).toBe('3xl')
-    expect(call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.crm_deal.crm_deal.create_deal',
-      { doc: { deal_value: 100, lead: 'LEAD-1' } },
-    )
+    expect(call).toHaveBeenCalledWith('crm.api.deal.create_deal', {
+      doc: { deal_value: 100, lead: 'LEAD-1' },
+    })
   })
 })

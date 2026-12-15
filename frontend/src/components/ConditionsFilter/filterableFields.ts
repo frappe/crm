@@ -1,20 +1,10 @@
 import { createResource } from 'frappe-ui'
 
 export const filterableFields = createResource({
-  url: 'crm.api.list_view.get_filter_fields',
+  url: 'crm.api.lists.ui.get_list_controls',
   method: 'GET',
-  transform: (data) => {
-    data = data
+  transform: (controls) =>
+    controls.filter_fields
       .filter((field) => !field.fieldname.startsWith('_'))
-      // `description` renders as a second line in the dropdown, which has no
-      // max width, so a long one stretches the whole list.
-      .map(({ description, ...field }) => {
-        return {
-          label: field.label,
-          value: field.fieldname,
-          ...field,
-        }
-      })
-    return data
-  },
+      .map((field) => ({ value: field.fieldname, ...field })),
 })

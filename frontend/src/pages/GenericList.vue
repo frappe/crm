@@ -17,7 +17,7 @@
       @export="openExport([])"
       @breakdown="openBreakdown"
     />
-    <LayoutHeader v-else>
+    <LayoutHeader v-else :menuGroups="pageMenu">
       <template #left-header>
         <ViewBreadcrumbs
           v-model:menuOpen="viewMenuOpen"
@@ -29,7 +29,10 @@
       </template>
       <!-- while the quick filter is customized, its Done is the one primary action -->
       <template v-if="!customizingQuickFilter" #right-header>
-        <CustomActions v-if="headerActions.length" :actions="headerActions" />
+        <!-- buttons with their own menu keep the browser's on a right-click -->
+        <div class="contents" @contextmenu="keepOwnMenus">
+          <CustomActions v-if="headerActions.length" :actions="headerActions" />
+        </div>
         <Button
           v-if="isAdmin()"
           :label="__('Open in Desk')"
@@ -43,8 +46,8 @@
         >
           <Button
             variant="solid"
-            :label="__('Create')"
-            iconLeft="lucide-plus"
+            :label="createOption.label"
+            :iconLeft="createOption.icon"
             @click="create()"
           />
         </ShortcutTooltip>
@@ -84,151 +87,161 @@
       :rowActions="script.rowActions"
       :rowTitle="script.rowTitle"
       :scriptBulkActions="script.bulkActions"
+      :bulkEdit="script.bulkEdit !== false"
       :cardMenu="hasCardMenu"
       :cardLayout="cardLayout"
       :cardColumns="cards.columns"
       @create="create"
       @export="openExport"
     />
-    <!-- the controls and skeleton rows draw as soon as the meta loads -->
-    <template v-else-if="doctypeMeta">
-      <GenericListControls
-        ref="controls"
-        v-model:customizing="customizingQuickFilter"
-        :view="view"
-        :viewType="viewType"
-        :fields="fields"
-        :meta="doctypeMeta"
-        :permissions="permissions"
-        :pageFilter="pageFilterChip"
-        :switchOptions="switches.options.value"
-        @export="openExport([])"
-        @breakdown="openBreakdown"
-      />
-      <!-- the server fills in the split field, so it is missing only once it answers -->
-      <SplitFieldPicker
-        v-if="isLoaded && needsSplitField"
-        :doctype="doctype"
-        :fields="fields"
-        :viewLabel="viewType === 'kanban' ? __('Kanban') : __('Group By')"
-        @pick="view.setSplitField"
-      />
-      <template v-else-if="viewType === 'kanban'">
-        <GenericKanbanView
-          v-if="isLoaded"
+    <!-- the controls and skeleton rows draw as soon as the meta loads; a
+         right-click on the toolbar or the list's empty space opens the page's menu -->
+    <ActionContextMenu v-else-if="doctypeMeta" :groups="pageMenu">
+      <div
+        class="flex min-h-0 min-w-0 flex-1 flex-col"
+        @contextmenu="keepOwnMenus"
+      >
+        <GenericListControls
+          ref="controls"
+          v-model:customizing="customizingQuickFilter"
           :view="view"
+          :viewType="viewType"
           :fields="fields"
-          :cellOptions="cellOptions"
-          :cardMenu="hasCardMenu"
-          @create="create"
+          :meta="doctypeMeta"
+          :permissions="permissions"
+          :pageFilter="pageFilterChip"
+          :switchOptions="switches.options.value"
+          @export="openExport([])"
+          @breakdown="openBreakdown"
         />
-      </template>
-      <EmptyState
-        v-else-if="isEmpty && !isFiltered"
-        :name="doctype"
-        :icon="emptyState.icon"
-        :title="emptyState.title"
-        :description="emptyState.description"
-        :docsLink="emptyState.docsLink"
-        :importDoctype="permissions.import ? doctype : ''"
-        :onCreate="permissions.create ? () => create() : null"
-      />
-      <GenericCardsView
-        v-else-if="viewType === 'cards'"
-        ref="listView"
-        :doctype="doctype"
-        :rows="records"
-        :layout="cardLayout"
-        :list="view.listModel"
-        :loading="view.loading.value || (!isLoaded && !view.error.value)"
-        :cellOptions="cellOptions"
-        :scriptColumns="cards.columns"
-        :rowActions="script.rowActions"
-        :scriptBulkActions="script.bulkActions"
-        :pageSize="view.pageSize.value"
-        :totalCount="totalCount"
-        :totalCapped="isTotalCapped"
-        @loadMore="view.loadMore"
-        @pageSize="view.setPageSize"
-        @count="countAll"
-        @selectionsChanged="(selections) => (selectionCount = selections.size)"
-        @export="openExport"
-      >
-        <template #empty>
-          <div class="h-64">
-            <EmptyState
-              :name="doctype"
-              icon="funnel-x"
-              top="2.5rem"
-              :title="__('No matching records')"
-              :description="__('Change or clear the filters to see more.')"
-            >
-              <template #actions>
-                <Button
-                  :label="__('Clear filters')"
-                  iconLeft="lucide-x"
-                  @click="clearFilters"
-                />
-              </template>
-            </EmptyState>
-          </div>
+        <!-- the server fills in the split field, so it is missing only once it answers -->
+        <SplitFieldPicker
+          v-if="isLoaded && needsSplitField"
+          :doctype="doctype"
+          :fields="splitFields"
+          :viewLabel="viewType === 'kanban' ? __('Kanban') : __('Group By')"
+          @pick="view.setSplitField"
+        />
+        <template v-else-if="viewType === 'kanban'">
+          <GenericKanbanView
+            v-if="isLoaded"
+            :view="view"
+            :fields="fields"
+            :cellOptions="cellOptions"
+            :cardMenu="hasCardMenu"
+            :rowActions="script.rowActions"
+            :scriptBulkActions="script.bulkActions"
+            :bulkEdit="script.bulkEdit !== false"
+            @create="create"
+          />
         </template>
-      </GenericCardsView>
-      <GenericListView
-        v-else
-        ref="listView"
-        v-model:sort="view.sort.value"
-        :doctype="doctype"
-        :list="view.listModel"
-        :columns="view.settings.columns || []"
-        :rows="viewType === 'group_by' ? [] : records"
-        :groups="groups"
-        :loading="view.loading.value || (!isLoaded && !view.error.value)"
-        :cellOptions="cellOptions"
-        :scriptColumns="script.columns"
-        :rowActions="script.rowActions"
-        :scriptBulkActions="script.bulkActions"
-        :pageSize="view.pageSize.value"
-        :rowCount="records.length"
-        :totalCount="totalCount"
-        :totalCapped="isTotalCapped"
-        :saveBarOpen="isSaveBarOpen"
-        :canCreate="!!permissions.create"
-        :likeFiltered="hasLikedFilter(view.userFilters.value, user)"
-        :columnMenu="columnMenu"
-        @toggleLikeFilter="view.filterBy('_liked_by', getLikedFilter(user))"
-        @loadMore="view.loadMore"
-        @pageSize="view.setPageSize"
-        @count="countAll"
-        @selectionsChanged="(selections) => (selectionCount = selections.size)"
-        @columnResize="resizeColumn"
-        @columnReset="resetColumn"
-        @applyFilter="({ fieldname, value }) => view.filterBy(fieldname, value)"
-        @create="create"
-        @likeDoc="likeDoc"
-        @export="openExport"
-      >
-        <template v-if="isEmpty" #empty>
-          <div class="h-64">
-            <EmptyState
-              :name="doctype"
-              icon="funnel-x"
-              top="2.5rem"
-              :title="__('No matching records')"
-              :description="__('Change or clear the filters to see more.')"
-            >
-              <template #actions>
-                <Button
-                  :label="__('Clear filters')"
-                  iconLeft="lucide-x"
-                  @click="clearFilters"
-                />
-              </template>
-            </EmptyState>
-          </div>
-        </template>
-      </GenericListView>
-    </template>
+        <EmptyState
+          v-else-if="isEmpty && !isFiltered"
+          :name="doctype"
+          :icon="emptyState.icon"
+          :title="emptyState.title"
+          :description="emptyState.description"
+          :docsLink="emptyState.docsLink"
+          :importDoctype="permissions.import ? doctype : ''"
+          :onCreate="permissions.create ? () => create() : null"
+          :createShortcut="SHORTCUTS.create"
+          menu
+        />
+        <GenericCardsView
+          v-else-if="viewType === 'cards'"
+          ref="listView"
+          :doctype="doctype"
+          :rows="records"
+          :layout="cardLayout"
+          :list="view.listModel"
+          :loading="view.loading.value || (!isLoaded && !view.error.value)"
+          :cellOptions="cellOptions"
+          :scriptColumns="cards.columns"
+          :rowActions="script.rowActions"
+          :scriptBulkActions="script.bulkActions"
+          :bulkEdit="script.bulkEdit !== false"
+          :pageSize="view.pageSize.value"
+          :totalCount="totalCount"
+          :totalCapped="isTotalCapped"
+          @loadMore="view.loadMore"
+          @pageSize="view.setPageSize"
+          @count="countAll"
+          @selectionsChanged="
+            (selections) => (selectionCount = selections.size)
+          "
+          @export="openExport"
+        >
+          <template #empty>
+            <!-- flex: its menu's trigger fills the space -->
+            <div class="flex h-64">
+              <EmptyState
+                :name="doctype"
+                icon="funnel-x"
+                top="2.5rem"
+                :title="__('No matching records')"
+                :description="__('Change or clear the filters to see more.')"
+                :actions="[clearFiltersAction]"
+                menu
+              />
+            </div>
+          </template>
+        </GenericCardsView>
+        <GenericListView
+          v-else
+          ref="listView"
+          v-model:sort="view.sort.value"
+          :doctype="doctype"
+          :list="view.listModel"
+          :columns="view.settings.columns || []"
+          :rows="viewType === 'group_by' ? [] : records"
+          :groups="groups"
+          :loading="view.loading.value || (!isLoaded && !view.error.value)"
+          :cellOptions="cellOptions"
+          :scriptColumns="script.columns"
+          :rowActions="script.rowActions"
+          :scriptBulkActions="script.bulkActions"
+          :bulkEdit="script.bulkEdit !== false"
+          :pageSize="view.pageSize.value"
+          :rowCount="records.length"
+          :totalCount="totalCount"
+          :totalCapped="isTotalCapped"
+          :saveBarOpen="isSaveBarOpen"
+          :canCreate="!!permissions.create"
+          :likeFiltered="hasLikedFilter(view.userFilters.value, user)"
+          :columnMenu="columnMenu"
+          @toggleLikeFilter="view.filterBy('_liked_by', getLikedFilter(user))"
+          @loadMore="view.loadMore"
+          @pageSize="view.setPageSize"
+          @count="countAll"
+          @selectionsChanged="
+            (selections) => (selectionCount = selections.size)
+          "
+          @columnResize="resizeColumn"
+          @columnReset="resetColumn"
+          @applyFilter="
+            ({ fieldname, value }) => view.filterBy(fieldname, value)
+          "
+          @create="create"
+          @likeDoc="likeDoc"
+          @export="openExport"
+        >
+          <template v-if="isEmpty" #empty>
+            <!-- flex: its menu's trigger fills the space -->
+            <div class="flex h-64">
+              <EmptyState
+                :name="doctype"
+                icon="funnel-x"
+                top="2.5rem"
+                :title="__('No matching records')"
+                :description="__('Change or clear the filters to see more.')"
+                :actions="[clearFiltersAction]"
+                menu
+              />
+            </div>
+          </template>
+        </GenericListView>
+      </div>
+    </ActionContextMenu>
     <GroupSummaryDialog
       v-if="viewType === 'list' && doctypeMeta"
       :doctype="doctype"
@@ -279,6 +292,11 @@
 </template>
 
 <script setup>
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import {
+  getListPageGroups,
+  hasOwnMenu,
+} from '@/components/ContextMenu/listMenu'
 import CustomActions from '@/components/CustomActions.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
 import GenericCardsView from '@/components/Cards/GenericCardsView.vue'
@@ -300,6 +318,7 @@ import { genericListCommands } from '@/components/CommandPalette/genericListComm
 import { useFlatFilterOptions } from '@/components/CommandPalette/listCommands'
 import { useGenericListView } from '@/composables/genericListView'
 import { useListColumnMenu } from '@/composables/listColumnMenu'
+import { useListAutoReload } from '@/composables/listAutoReload'
 import { useListSwitches } from '@/composables/listSwitches'
 import { usePageFilter } from '@/composables/pageFilter'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
@@ -328,13 +347,15 @@ import {
   getDoctypeNoun,
   getDoctypeRoute,
   getRouteRecord,
+  STANDARD_PAGE_QUERY,
 } from '@/utils/doctypeRoutes'
 import { getCardFields, getCardLayout } from '@/utils/cards'
 import {
   getAllowedViews,
   getEmptyState,
   getGroupedRows,
-  getSplitFields,
+  getViewSplitFields,
+  withStandardUserFields,
 } from '@/utils/genericList'
 import {
   getGroupByField,
@@ -370,9 +391,11 @@ provideListView(viewType, viewName)
 const meta = doctype ? getMeta(doctype) : null
 const doctypeMeta = computed(() => meta?.doctypeMeta.value)
 const fields = computed(() => doctypeMeta.value?.fields || [])
+const splitFields = computed(() => getViewSplitFields(fields.value, viewType))
 
-// a link's own filters (Brief, import, linked records) and the list's switches
-const pageFilter = usePageFilter()
+// a link's own filters (Brief, import, linked records) and the list's switches;
+// the list script (set below, read at render) may name a link's filters on the chip
+const pageFilter = usePageFilter(() => script.pageFilterLabel)
 const switches = useListSwitches(doctype)
 // the list script's fetch; the script needs the view, so it fills this later
 const fetchFields = ref([])
@@ -388,7 +411,8 @@ const view = useGenericListView({
     ...pageFilter.filters.value,
   })),
   fetchFields,
-  pageQueryKeys: pageFilter.queryKeys,
+  // ?standard=1 (pageFiles/pages.js) is not a filter: the URL keeps it
+  pageQueryKeys: [...pageFilter.queryKeys, STANDARD_PAGE_QUERY],
 })
 const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
   doctype,
@@ -452,7 +476,14 @@ usePageMeta(() => ({
 // the last response, of either view type: records or columns, totals, titles, permissions
 const response = computed(() => view.data.value || {})
 const records = computed(() => response.value.records || [])
-const permissions = computed(() => response.value.permissions || {})
+// a list script's `import: false` hides Import wherever the list offers it
+const permissions = computed(() => {
+  const allowed = { ...response.value.permissions }
+  if (script.import === false) allowed.import = false
+  // the DocType page edits doctypes; making one is not in CRM yet
+  if (doctype === 'DocType') allowed.create = false
+  return allowed
+})
 const isLoaded = computed(() => !!view.data.value)
 // the view loads only after the meta, so a failed meta load shows here
 const metaError = computed(() => meta?.meta.error)
@@ -476,6 +507,12 @@ const pageFilterChip = computed(() =>
 function clearFilters() {
   view.clearFilters()
   if (pageFilter.label.value) pageFilter.clear()
+}
+
+const clearFiltersAction = {
+  label: __('Clear filters'),
+  icon: 'lucide-x',
+  onClick: clearFilters,
 }
 // no records in the latest answer; while a load runs the list draws skeleton rows
 const isEmpty = computed(
@@ -520,17 +557,19 @@ const cellOptions = computed(() => ({
 // a Group by view splits this page's records by the field's values
 const groups = computed(() => {
   if (viewType !== 'group_by') return null
+  // owner and modified_by are in no meta, and old views group by owner
+  const groupFields = withStandardUserFields(fields.value)
   const fieldname = view.settings.groupByField
-  const field = fields.value.find((f) => f.fieldname === fieldname)
+  const field = groupFields.find((f) => f.fieldname === fieldname)
   const groupByField = getGroupByField(records.value, field)
   if (!groupByField) return []
   return getGroupedRows(records.value, groupByField, {
-    fields: fields.value,
+    fields: groupFields,
     linkTitles: response.value.link_titles,
   })
 })
 
-// with no Select field the server picks none, and the user picks a Select or Link
+// a kanban with no Select field, or a Group by view saved with no field, asks for one
 const needsSplitField = computed(() => {
   if (viewType === 'kanban') return !view.settings.columnField
   return viewType === 'group_by' && !view.settings.groupByField
@@ -608,6 +647,13 @@ const { create, dialog: createDialog } = useListCreate(
   },
 )
 
+// a list script's autoReload, such as Data Import's while an import runs
+useListAutoReload({
+  autoReload: () => script.autoReload,
+  rows: records,
+  isLoading: () => view.loading.value,
+  reload: () => view.load(),
+})
 // a deal's logo shows as soon as its enrichment fills it
 useEnrichmentReload(doctype, () => view.load())
 // a record saved or deleted in its dialog over this list
@@ -674,6 +720,30 @@ function openInDesk() {
 }
 
 const controls = ref(null)
+
+const createOption = {
+  label: __('Create'),
+  icon: 'lucide-plus',
+  shortcut: SHORTCUTS.create,
+  onClick: () => create(),
+}
+// the right-click menu of the header, the toolbar and the list's empty space:
+// Create, then Filter and the toolbar's More items; none while the quick
+// filter is customized
+const pageMenu = computed(() =>
+  hasToolbar()
+    ? getListPageGroups({
+        create: permissions.value.create ? createOption : null,
+        toolbarOptions: controls.value.menuOptions,
+      })
+    : [],
+)
+
+// a right-click on a control with its own menu, or on the bulk bar, keeps
+// the browser's menu, not the page's
+function keepOwnMenus(event) {
+  if (hasOwnMenu(event.target)) event.stopPropagation()
+}
 // the header's right-click menu edits the view's columns, filters and Group by
 const columnMenu = useListColumnMenu({
   view,
@@ -755,7 +825,7 @@ function getPaletteSplit() {
   const isKanban = viewType === 'kanban'
   return {
     title: isKanban ? 'Kanban columns by' : 'Group by',
-    options: getSplitFields(fields.value).map((field) => ({
+    options: splitFields.value.map((field) => ({
       fieldname: field.fieldname,
       label: __(field.label),
     })),

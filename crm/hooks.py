@@ -261,22 +261,25 @@ doc_events = {
 		"on_trash": ["crm.search_sqlite.on_doctype_change"],
 	},
 	"Event": {
-		"before_validate": ["crm.api.event.hold_google_sync", "crm.api.event.link_participants"],
-		"after_insert": ["crm.api.event.push_to_google"],
+		"before_validate": [
+			"crm.api.activity.event.hold_google_sync",
+			"crm.api.activity.event.link_participants",
+		],
+		"after_insert": ["crm.api.activity.event.push_to_google"],
 		"on_update": ["crm.api.booking.sync_booking_from_event"],
 		"on_trash": ["crm.api.booking.sync_booking_from_event"],
 	},
 	"Contact": {
-		"validate": ["crm.api.contact.validate"],
+		"validate": ["crm.api.contact.deal_sync.validate"],
 		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"Notification Log": {
 		"before_insert": ["crm.extends.notification_log.before_insert"],
 	},
 	"ToDo": {
-		"validate": ["crm.api.todo.validate"],
-		"after_insert": ["crm.api.todo.after_insert"],
-		"on_update": ["crm.api.todo.on_update"],
+		"validate": ["crm.api.activity.todo.validate"],
+		"after_insert": ["crm.api.activity.todo.after_insert"],
+		"on_update": ["crm.api.activity.todo.on_update"],
 	},
 	"Communication": {
 		"after_insert": [
@@ -284,11 +287,11 @@ doc_events = {
 			"crm.automation.events.on_communication",
 		],
 		"on_update": ["crm.utils.on_communication_update"],
-		"on_change": ["crm.api.email.stamp_send_time"],
+		"on_change": ["crm.api.activity.email.stamp_send_time"],
 	},
 	"Comment": {
 		"after_insert": ["crm.utils.on_comment_insert"],
-		"on_update": ["crm.api.comment.on_update"],
+		"on_update": ["crm.api.activity.comment.on_update"],
 	},
 	"WA Message": {
 		"validate": ["crm.api.whatsapp.validate"],
@@ -373,24 +376,23 @@ whatsapp_managed_doctypes = ["CRM Lead", "CRM Deal"]
 
 scheduler_events = {
 	"all": [
-		"crm.api.event.trigger_offset_event_notifications",
+		"crm.api.activity.event.trigger_offset_event_notifications",
 		"crm.api.booking.send_guest_reminders",
 		"crm.api.booking.cancel_bookings_closed_elsewhere",
 	],
 	"hourly": [
-		"crm.api.event.trigger_hourly_event_notifications",
+		"crm.api.activity.event.trigger_hourly_event_notifications",
 		"crm.automation.events.emit_overdue_tasks",
-		"crm.api.digest.send_morning_digests",
-		"crm.integrations.trial_feedback.retry_pending_feedback",
+		"crm.api.dashboard.digest.send_morning_digests",
 	],
 	"daily": [
-		"crm.api.event.trigger_daily_event_notifications",
-		"crm.api.event.purge_event_reminder_logs",
+		"crm.api.activity.event.trigger_daily_event_notifications",
+		"crm.api.activity.event.purge_event_reminder_logs",
 		"crm.fcrm.doctype.crm_invitation.crm_invitation.expire_invitations",
-		"crm.fcrm.doctype.crm_view_settings.crm_view_settings.clear_old_versions",
+		"crm.api.lists.views.clear_old_versions",
 		"crm.telemetry.capture_feature_state",
 	],
-	"weekly": ["crm.api.event.trigger_weekly_event_notifications"],
+	"weekly": ["crm.api.activity.event.trigger_weekly_event_notifications"],
 	"daily_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_daily"],
 	"hourly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_hourly"],
 	"monthly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_monthly"],

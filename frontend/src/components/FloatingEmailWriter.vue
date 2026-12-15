@@ -47,7 +47,7 @@ import {
   EmailComposerHost,
   emailWriterState,
 } from '@framework/ui/components/Composer'
-import { call } from 'frappe-ui'
+import { frappeRequest } from 'frappe-ui'
 import { watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -71,13 +71,20 @@ useBackClose(() => isPhone.value && emailWriterState.open, closeEmail)
 function importDrafts(email) {
   importOldEmailDrafts(email, {
     doctypes: Object.values(window.doctype_slugs || {}),
-    loadSignature: () => call('crm.api.get_user_signature'),
+    loadSignature: loadUserSignature,
   }).catch((error) => console.warn('Old email drafts stay:', error))
+}
+
+function loadUserSignature() {
+  return frappeRequest({
+    url: '/api/method/crm.api.activity.ui.get_user_signature',
+    method: 'GET',
+  })
 }
 
 // the writer docs ask for an empty paragraph first, where the user writes; the server's leading break was that line
 async function getSignature() {
-  const signature = await call('crm.api.get_user_signature')
+  const signature = await loadUserSignature()
   if (!signature) return ''
   return `<p></p>${signature.replace(/^<br>/, '').replace(/\n/g, '<br>')}`
 }
@@ -88,7 +95,11 @@ function getWriter() {
 }
 
 async function searchRecipients(txt) {
-  const contacts = await call('crm.api.contact.search_emails', { txt })
+  const contacts = await frappeRequest({
+    url: '/api/method/crm.api.contact.ui.search_emails',
+    method: 'GET',
+    params: { txt },
+  })
   return (contacts || []).map(([fullName, email, name]) => ({
     email,
     label: fullName || name || email,

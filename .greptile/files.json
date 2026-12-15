@@ -1,0 +1,18 @@
+{
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "description": "Where things live in CRM, where new whitelisted methods go, tests, commits and pull requests."
+    },
+    {
+      "path": "crm/api/CONVENTIONS.md",
+      "description": "Rules for whitelisted methods and controller hooks, and the rule ids of the automatic pre-commit check.",
+      "scope": ["crm/**/*.py"]
+    },
+    {
+      "path": "frontend/src/data/SCRIPTING.md",
+      "description": "Page extension settings for the generic list and record pages, and the backend list hooks.",
+      "scope": ["frontend/src/data/**", "crm/crm_pages/**", "crm/api/lists/**"]
+    }
+  ]
+}

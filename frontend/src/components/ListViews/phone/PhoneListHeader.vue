@@ -31,10 +31,10 @@
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
+import { openDataImport } from '@/composables/dataImportDialog'
 import { getHeaderActionGroups } from '@/utils/pageExtensions'
 import { getBreakdownOption } from '@/utils/groupSummary'
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -54,8 +54,6 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'select', 'export', 'breakdown'])
-
-const router = useRouter()
 
 const options = computed(() => {
   const list = []
@@ -81,11 +79,7 @@ const options = computed(() => {
     list.push({
       label: __('Import'),
       icon: 'lucide-upload',
-      onClick: () =>
-        router.push({
-          name: 'NewDataImport',
-          params: { doctype: props.doctype },
-        }),
+      onClick: () => openDataImport(props.doctype),
     })
   }
   const groups = [

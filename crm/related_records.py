@@ -4,7 +4,7 @@
 import frappe
 from frappe import _
 
-from crm.record_search import SEARCH_TYPES
+from crm.record_search import SEARCH_TYPES, get_row_fields
 
 # rows per relation: a busy organization has hundreds of deals, the palette ranks a few
 RELATED_LIMIT = 20
@@ -55,12 +55,12 @@ def _get_readable_rows(doctype: str, name: str, sources: dict[str, str]):
 
 
 def _get_rows(doctype: str, field: str, values: list[str]) -> list[dict]:
-	_route, title_field, search_fields = SEARCH_TYPES[doctype]
+	title_field = SEARCH_TYPES[doctype][1]
 	child, _dot, column = field.rpartition(".")
 	condition = [child or doctype, column, "in", values]
 	rows = frappe.get_list(
 		doctype,
-		fields=list(dict.fromkeys(["name", title_field, *search_fields])),
+		fields=list(dict.fromkeys(["name", title_field, *get_row_fields(doctype)])),
 		filters=[condition],
 		order_by="modified desc",
 		limit_page_length=RELATED_LIMIT,
@@ -71,7 +71,7 @@ def _get_rows(doctype: str, field: str, values: list[str]) -> list[dict]:
 			"doctype": doctype,
 			"name": row.name,
 			"title": row.get(title_field) or row.name,
-			**{field: row.get(field) for field in search_fields},
+			**{field: row.get(field) for field in get_row_fields(doctype)},
 		}
 		for row in rows
 	]

@@ -3,8 +3,11 @@
 // kanban.js files.
 import { createApp, h, nextTick, reactive } from 'vue'
 
-const listResources = {}
-// the doctype:view of each script rows request
+// the List and Kanban rows come with the list's controls; Form rows load alone
+const controls = await vi.hoisted(async () =>
+  (await import('../fixtures/listControls.js')).mockListControls(),
+)
+// the doctype:view of each Form rows request
 const fetched = []
 const call = vi.hoisted(() => vi.fn(async () => null))
 const toast = vi.hoisted(() => ({
@@ -22,7 +25,6 @@ const statusesStore = vi.hoisted(() => {
 
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
-    listResources[`${options.filters.dt}:${options.filters.view}`] = options
     const key = `${options.filters.dt}:${options.filters.view}`
     return {
       loading: false,
@@ -34,6 +36,7 @@ vi.mock('frappe-ui', () => ({
   call: (...args) => call(...args),
   toast,
 }))
+vi.mock('@/data/listControls', () => controls.module)
 vi.mock('@/router', () => ({
   default: { push: vi.fn(), beforeEach() {}, afterEach() {}, onError() {} },
 }))
@@ -71,7 +74,8 @@ function newDoctype() {
 
 async function runList(doctype, scripts, list = listModel()) {
   const context = useListScript(doctype, list)
-  listResources[`${doctype}:List`].onSuccess(
+  controls.answer(
+    doctype,
     scripts.map((script, i) => ({
       name: `${doctype} ${i}`,
       dt: doctype,
@@ -175,11 +179,12 @@ describe('a List page script', () => {
     delete globalThis.__seen
   })
 
-  it("asks for a doctype's rows once, even when it has none", async () => {
+  it("reads a doctype's rows from its list controls, even when it has none", async () => {
     const doctype = newDoctype()
     await runList(doctype, [])
     await useListScript(doctype, listModel()).ready
-    expect(fetched.filter((key) => key === `${doctype}:List`)).toHaveLength(1)
+    expect(controls.loads.filter((name) => name === doctype)).toHaveLength(2)
+    expect(fetched.filter((key) => key.startsWith(doctype))).toEqual([])
   })
 
   it('stores columns, switches, fetch, create and emptyState', async () => {
@@ -244,6 +249,37 @@ describe('a List page script', () => {
     ])
     expect(context.rowTitle({ other: 'acme' })).toBe('ACME')
     expect(context.rowTitle({})).toBeUndefined()
+  })
+
+  it('stores bulkEdit, import, pageFilterLabel and autoReload', async () => {
+    const script = `export default {
+        bulkEdit: false,
+        import: false,
+        fetch: ['status'],
+        pageFilterLabel: (filters) => filters.status ? 'Only ' + filters.status : filters.missing.name,
+        autoReload: { seconds: 5, when: (row) => row.status === 'Running' || row.missing.name },
+      }`
+    const context = await runList(newDoctype(), [script])
+    expect(context.bulkEdit).toBe(false)
+    expect(context.import).toBe(false)
+    expect(context.pageFilterLabel({ status: 'Open' })).toBe('Only Open')
+    // one that throws leaves the chip its own text
+    expect(context.pageFilterLabel({})).toBeUndefined()
+    expect(context.autoReload.seconds).toBe(5)
+    expect(context.autoReload.when({ status: 'Running' })).toBe(true)
+    expect(context.autoReload.when({ status: 'Done' })).toBe(false)
+  })
+
+  it('refuses a bulkEdit that is not a boolean and an autoReload with no when', async () => {
+    const doctype = newDoctype()
+    await runList(doctype, [
+      `export default { bulkEdit: 'no', autoReload: { seconds: '5', every: 2 } }`,
+    ])
+    expect(problems(`${doctype} 0`)).toEqual([
+      ['wrong_type', 'bulkEdit'],
+      ['wrong_type', 'autoReload.seconds'],
+      ['unknown_property', 'autoReload.every'],
+    ])
   })
 
   it('runs onOpen with page; a record command is not on the list', async () => {
@@ -314,7 +350,8 @@ describe('a Kanban page script', () => {
 
   async function runKanban(doctype, scripts) {
     const context = useKanbanScript(doctype, listModel())
-    listResources[`${doctype}:Kanban`].onSuccess(
+    controls.answer(
+      doctype,
       scripts.map((script, i) => ({
         name: `${doctype} board ${i}`,
         dt: doctype,
@@ -520,7 +557,57 @@ describe("CRM's own list.js and kanban.js", () => {
     expect(context.emptyState.docsLink).toBe('https://docs.frappe.io/crm/note')
   })
 
+  it('Data Import list: file name title, status badge, no bulk Edit or Import, reload while running', async () => {
+    const context = useListScript('Data Import', listModel())
+    await context.ready
+    const file = context.columns.find((c) => c.fieldname === 'import_file')
+    const row = {
+      name: 'CRM Lead Import-00014',
+      import_file: '/private/files/leads-march.csv',
+      status: 'Partial Success',
+      reference_doctype: 'CRM Lead',
+    }
+    expect(formatCell(file, row)).toBe('leads-march.csv')
+    const sheet = {
+      import_file: null,
+      google_sheets_url: 'https://docs.google.com/x',
+    }
+    expect(formatCell(file, sheet)).toBe('Google Sheet')
+    expect(getCellProperty(file, 'icon', sheet)).toBe('lucide-link')
+    expect(context.rowTitle(row)).toBe('leads-march.csv')
+    const status = context.columns.find((c) => c.fieldname === 'status')
+    expect(getCellProperty(status, 'badge', row)).toBe('amber')
+    expect(getCellProperty(status, 'badge', { status: 'Error' })).toBe('red')
+    const records = context.columns.find(
+      (c) => c.fieldname === 'reference_doctype',
+    )
+    expect(formatCell(records, row)).toBe('Leads')
+    const type = context.columns.find((c) => c.fieldname === 'import_type')
+    expect(formatCell(type, { import_type: 'Update Existing Records' })).toBe(
+      'Update',
+    )
+    expect(context.bulkEdit).toBe(false)
+    expect(context.import).toBe(false)
+    expect(context.autoReload.seconds).toBe(5)
+    expect(context.autoReload.when({ status: 'In Progress' })).toBe(true)
+    expect(context.autoReload.when(row)).toBe(false)
+    expect(
+      context.pageFilterLabel({
+        reference_doctype: 'CRM Lead',
+        status: 'Pending',
+      }),
+    ).toBe('Pending · Leads')
+    expect(context.pageFilterLabel({ owner: 'a@b.com' })).toBeUndefined()
+    // "View imported records" shows only where the import brought records in
+    expect(getRowActionOptions(context.rowActions, row).length).toBe(1)
+    expect(
+      getRowActionOptions(context.rowActions, { ...row, status: 'Error' }),
+    ).toEqual([])
+    expect(context.emptyState.title).toBe('No imports yet')
+  })
+
   it('report no problems', async () => {
+    await useListScript('Data Import', listModel()).ready
     await useKanbanScript('CRM Lead', listModel()).ready
     await useKanbanScript('CRM Task', listModel()).ready
     await useListScript('CRM Task', listModel()).ready
@@ -537,6 +624,7 @@ describe("CRM's own list.js and kanban.js", () => {
       'doctypes/crm_task/list',
       'doctypes/crm_task/kanban',
       'doctypes/crm_call_log/list',
+      'doctypes/data_import/list',
       'doctypes/fcrm_note/list',
       'doctypes/fcrm_note/cards',
     ]) {
@@ -566,7 +654,7 @@ describe("a site List script on CRM's row action", () => {
     }))
     await action.onClick({ name: 'c1', type: 'Incoming', status: 'Completed' })
     expect(call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log',
+      'crm.api.lead.create_lead_from_call_log',
       expect.objectContaining({ call_log: 'c1' }),
     )
     expect(openActionForm).toHaveBeenCalled()

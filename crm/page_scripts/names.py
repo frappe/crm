@@ -5,7 +5,7 @@ from functools import cached_property
 import frappe
 from frappe.model import default_fields, optional_fields, table_fields
 
-from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout
+from crm.api.record.fields_layout import get_fields_layout
 from crm.page_scripts.apps import PageApps, get_doctype_folder, get_path
 from crm.page_scripts.checker import CheckerUnavailable, run_checker
 from crm.page_scripts.schema import PageSchema

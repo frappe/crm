@@ -44,6 +44,7 @@ export const SHORTCUT_LIST = [
   ['Records', 'New task', 'square-check', SHORTCUTS.task],
   ['Records', 'Log a call', 'phone', SHORTCUTS.logCall],
   ['Records', 'Attach a file', 'paperclip', SHORTCUTS.attach],
+  ['Records', 'Find a field', 'search', SHORTCUTS.findField],
   ['Records', 'Delete', 'trash-2', SHORTCUTS.deleteRecord],
   ['Records', 'Back to the list', 'arrow-left', SHORTCUTS.backToList],
   [

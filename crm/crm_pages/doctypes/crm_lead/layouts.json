@@ -1,0 +1,197 @@
+{
+ "Details": [
+  {
+   "columns": [
+    {
+     "fields": [
+      "organization",
+      "company_description",
+      "industry",
+      "no_of_employees"
+     ],
+     "name": "column_ZgLG"
+    },
+    {
+     "fields": [
+      "website",
+      "linkedin",
+      "twitter",
+      "facebook",
+      "job_title"
+     ],
+     "name": "column_TbYq"
+    },
+    {
+     "fields": [
+      "territory",
+      "source",
+      "lead_owner"
+     ],
+     "name": "column_OKSX"
+    }
+   ],
+   "label": "Details",
+   "name": "details_section",
+   "opened": true
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "salutation",
+      "email"
+     ],
+     "name": "column_6c5g"
+    },
+    {
+     "fields": [
+      "first_name",
+      "mobile_no"
+     ],
+     "name": "column_1n7Q"
+    },
+    {
+     "fields": [
+      "last_name"
+     ],
+     "name": "column_cT6C"
+    }
+   ],
+   "label": "Person",
+   "name": "person_section",
+   "opened": true
+  }
+ ],
+ "Quick Entry": [
+  {
+   "columns": [
+    {
+     "fields": [
+      "salutation",
+      "email"
+     ],
+     "name": "column_5jrk"
+    },
+    {
+     "fields": [
+      "first_name",
+      "mobile_no"
+     ],
+     "name": "column_5CPV"
+    },
+    {
+     "fields": [
+      "last_name",
+      "gender"
+     ],
+     "name": "column_gXOy"
+    }
+   ],
+   "name": "person_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "organization",
+      "territory"
+     ],
+     "name": "column_GHfX"
+    },
+    {
+     "fields": [
+      "website",
+      "annual_revenue",
+      "company_description"
+     ],
+     "name": "column_hXjS"
+    },
+    {
+     "fields": [
+      "no_of_employees",
+      "industry",
+      "linkedin",
+      "twitter",
+      "facebook"
+     ],
+     "name": "column_RDNA"
+    }
+   ],
+   "name": "organization_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "status"
+     ],
+     "name": "column_EO1H"
+    },
+    {
+     "fields": [
+      "lead_owner"
+     ],
+     "name": "column_RWBe"
+    }
+   ],
+   "name": "lead_section"
+  }
+ ],
+ "Side Panel": [
+  {
+   "columns": [
+    {
+     "fields": [
+      "lost_reason",
+      "lost_notes"
+     ],
+     "name": "lost_reason_column"
+    }
+   ],
+   "label": "Lost Reason",
+   "name": "lost_reason_section",
+   "opened": true
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "organization",
+      "company_description",
+      "website",
+      "territory",
+      "industry",
+      "no_of_employees",
+      "job_title",
+      "source",
+      "lead_owner",
+      "linkedin",
+      "twitter",
+      "facebook"
+     ],
+     "name": "column_kl92"
+    }
+   ],
+   "label": "Details",
+   "name": "details_section",
+   "opened": true
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "salutation",
+      "first_name",
+      "last_name",
+      "email",
+      "mobile_no"
+     ],
+     "name": "column_XmW2"
+    }
+   ],
+   "label": "Person",
+   "name": "person_section",
+   "opened": true
+  }
+ ]
+}

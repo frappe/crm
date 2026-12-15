@@ -25,10 +25,20 @@ export function getPageQueryFilters(query = {}) {
   return { ...getListQueryFilters(query), ...importListFilters(query) }
 }
 
-/** The chip's label for the page filter in the URL, or '' for none. */
-export function getPageFilterLabel(query = {}, briefLabel = '') {
+/**
+ * The chip's label for the page filter in the URL, or '' for none. A link's
+ * filters take `labeler(filters)`'s text (a list script's pageFilterLabel),
+ * else "Linked to …".
+ */
+export function getPageFilterLabel(
+  query = {},
+  briefLabel = '',
+  labeler = null,
+) {
   if (briefLabel) return briefLabel
   if (query[LIST_FILTERS_QUERY]) {
+    const label = labeler?.(getListQueryFilters(query))
+    if (label) return label
     const linkedTo = query[LIST_FILTERS_LABEL_QUERY]
     return linkedTo ? __('Linked to {0}', [linkedTo]) : __('Linked to a record')
   }

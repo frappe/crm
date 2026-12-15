@@ -18,7 +18,8 @@ from crm.page_scripts.rows import ScriptRows
 from crm.page_scripts.rules import DIALOG_NOTE, VIEW_RULES
 from crm.page_scripts.schema import PageSchema, load_schema
 
-VIEWS_KEYS = ("record", "views", "default_view")
+# "record", "list" and "body" may name an app's page that replaces the standard one
+VIEWS_KEYS = ("record", "list", "body", "views", "default_view")
 # the keys whose items a doctype's record.js adds, as its views.json lists them
 APP_ITEM_KEYS = ("tabs", "panelSections")
 DEFAULT_VIEWS = ["list", "group_by", "kanban"]
@@ -88,8 +89,15 @@ def get_doctype_views(doctype: str) -> dict:
 	return {"views": DEFAULT_VIEWS, "default_view": "list", **PageApps().get_views(doctype)}
 
 
-def check_page_doctype(doctype: str):
-	"""Raise DoesNotExistError unless `doctype` has a record page in CRM; the error names the doctypes that do."""
+def check_page_doctype(doctype: str, parent_doctype: str | None = None):
+	"""Raise DoesNotExistError unless `doctype` has a record page in CRM; the error names the doctypes that do.
+
+	With parent_doctype, `doctype` must instead be the child doctype of a table on that page doctype.
+	"""
+	if parent_doctype:
+		check_page_doctype(parent_doctype)
+		check_table_doctype(doctype, parent_doctype)
+		return
 	if doctype_opens_in_crm(doctype):
 		return
 	pages = [name for name in load_schema()["pageOf"] if name != "*"] + list(GENERIC_RECORD_PAGE_DOCTYPES)
@@ -99,6 +107,19 @@ def check_page_doctype(doctype: str):
 	message += " " + _(
 		"Record pages: {0}, and any other doctype that opens in CRM (not a child table or a single)."
 	).format(", ".join(pages))
+	frappe.throw(message, frappe.DoesNotExistError)
+
+
+def check_table_doctype(doctype: str, parent_doctype: str):
+	"""Raise DoesNotExistError unless a Table field of `parent_doctype` holds `doctype` rows."""
+	tables = {
+		field.options for field in frappe.get_meta(parent_doctype).get_table_fields(include_computed=True)
+	}
+	if doctype in tables:
+		return
+	message = _("'{0}' is not a table of {1}.").format(escape_html(doctype), escape_html(parent_doctype))
+	if tables:
+		message += " " + _("Its tables: {0}.").format(", ".join(sorted(tables)))
 	frappe.throw(message, frappe.DoesNotExistError)
 
 

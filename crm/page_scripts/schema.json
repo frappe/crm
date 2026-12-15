@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"about": "The page script format: one source for the frontend engine, the checker and crm.api.scripts. Every record page is 'generic' (GenericRecord.vue). An app's commands, page.<app>.*, come from its crm_pages/commands.js, not from this file.",
+	"about": "The page script format: one source for the frontend engine, the checker and crm.api.customize. Every record page is 'generic' (GenericRecord.vue). An app's commands, page.<app>.*, come from its crm_pages/commands.js, not from this file.",
 	"pageOf": { "*": "generic" },
 	"views": {
 		"Form": {
@@ -17,14 +17,15 @@
 					"kind": "action",
 					"pages": {
 						"generic": {
-							"builtin": ["email", "comment", "attach", "print", "copy_link"],
+							"builtin": ["email", "comment", "find_field", "attach", "print", "copy_link"],
 							"builtinWhen": {
 								"email": "has email field, and hidden: false",
+								"find_field": "on a computer",
 								"attach": "user may edit",
 								"print": "user may print"
 							},
 							"patchable": ["hidden", "label", "icon"],
-							"builtinKeys": { "copy_link": "copyLink" }
+							"builtinKeys": { "find_field": "findField", "copy_link": "copyLink" }
 						}
 					}
 				},
@@ -50,11 +51,11 @@
 					"kind": "section",
 					"pages": {
 						"generic": {
-							"builtin": ["people", "sla", "connections"],
+							"builtin": ["people", "sla", "connections", "fields"],
 							"builtinWhen": { "sla": "has an SLA" },
 							"patchable": ["hidden", "collapsed", "sticky"],
 							"dynamic": {
-								"source": "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections",
+								"source": "crm.api.record.ui.get_sidepanel_sections",
 								"args": { "doctype": "<doctype>" },
 								"take": "name",
 								"note": "The doctype's Side Panel layout sections, by name. Names are not normalized."
@@ -196,6 +197,33 @@
 					"args": ["row"],
 					"pages": { "generic": {} },
 					"note": "(row) => text: a row's title where the list shows one title per row, as a phone row does. Else the title field, else the name."
+				},
+				"bulkEdit": {
+					"shape": "value",
+					"type": "boolean",
+					"function": false,
+					"pages": { "generic": {} },
+					"note": "false: no bulk Edit or Assign To."
+				},
+				"import": {
+					"shape": "value",
+					"type": "boolean",
+					"function": false,
+					"pages": { "generic": {} },
+					"note": "false: no Import."
+				},
+				"pageFilterLabel": {
+					"shape": "value",
+					"type": "function",
+					"args": ["filters"],
+					"pages": { "generic": {} },
+					"note": "(filters) => text: the chip for a link's filters."
+				},
+				"autoReload": {
+					"shape": "object",
+					"kind": "autoReload",
+					"pages": { "generic": {} },
+					"note": "Reload while a shown row passes when(row)."
 				}
 			},
 			"handlers": {
@@ -350,6 +378,7 @@
 				"phone": { "type": "string", "appOnly": true, "note": "'glance': a row under a phone's card" },
 				"glance": { "type": "object", "appOnly": true, "note": "the phone row's component" },
 				"count": { "type": "number", "appOnly": true, "note": "a phone tab's count" },
+				"shown": { "type": "boolean", "appOnly": true, "note": "false drops a field section on this record; hidden is the fields block's" },
 				"action": { "type": "object", "appOnly": true, "note": "{label, icon, run}: a phone tab's +" },
 				"commands": { "type": "function", "function": false, "appOnly": true, "note": "(ctx) palette rows" }
 			},
@@ -426,6 +455,13 @@
 				"default": { "type": "boolean", "function": false, "note": "on until the user turns it off" }
 			},
 			"addsWith": [["label", "filters"]]
+		},
+		"autoReload": {
+			"properties": {
+				"seconds": { "type": "number", "function": false, "note": "2 to 3600" },
+				"when": { "type": "function", "perRow": true, "args": ["row"] }
+			},
+			"addsWith": []
 		},
 		"emptyState": {
 			"properties": {

@@ -16,7 +16,7 @@
       @focus="isRequested = true"
     />
   </DropdownSheet>
-  <RecordMenu
+  <RecordActionsLoader
     v-if="isRequested"
     :doctype="doctype"
     :name="name"
@@ -26,11 +26,9 @@
 
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
+import RecordActionsLoader from '@/components/Modals/RecordActionsLoader'
 import { isPhone } from '@/composables/phone'
-import { useRecordActions } from '@/composables/recordActions'
-import { useDocument } from '@/data/document'
-import { getDoctypeNoun } from '@/utils/doctypeRoutes'
-import { computed, defineComponent, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
 defineProps({
   doctype: { type: String, required: true },
@@ -53,34 +51,4 @@ const menu = computed(
       },
     ],
 )
-
-// the record's actions once it and its script have loaded; it draws nothing
-const RecordMenu = defineComponent({
-  props: {
-    doctype: { type: String, required: true },
-    name: { type: String, required: true },
-  },
-  emits: ['update'],
-  setup(props, { emit }) {
-    const { document, permissions } = useDocument(props.doctype, props.name)
-    const actions = useRecordActions({
-      doctype: props.doctype,
-      name: props.name,
-      title: getDoctypeNoun(props.doctype),
-      document,
-      permissions,
-      hasFullPage: true,
-      hasFooter: false,
-    })
-    const isReady = computed(
-      () => document.doc && document.scriptsLoaded && !permissions.loading,
-    )
-    watch(
-      () => isReady.value && actions.value.menu,
-      (options) => options && emit('update', options),
-      { immediate: true },
-    )
-    return () => null
-  },
-})
 </script>

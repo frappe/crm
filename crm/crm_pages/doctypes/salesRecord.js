@@ -11,11 +11,12 @@ import { callEnabled } from '@/composables/telephony'
 import { useDocument } from '@/data/document'
 import { getRecordTasks, reloadRecordActivities } from '@/data/recordActivities'
 import { globalStore } from '@/stores/global'
+import { getMeta } from '@/stores/meta'
 import { openWebsite } from '@/utils'
 import { showComponentDialog } from '@/utils/componentDialogs'
 import { hasLostReason } from '@/utils/lostReason'
 import { nextFollowUp } from '@/utils/task'
-import { getCachedResource } from 'frappe-ui'
+import { frappeRequest } from 'frappe-ui'
 import { markRaw } from 'vue'
 
 /**
@@ -32,6 +33,7 @@ export function getSalesRecordScript(record) {
     quickActions: getQuickActions(record),
     eventsTab: getEventsTab(record),
     nextStepSection: getNextStepSection(record),
+    lostReasonSection: getLostReasonSection(record),
     fields: {
       status: { onChange: (page, value) => changeStatus(record, page, value) },
       ...getProductFields(record),
@@ -85,13 +87,14 @@ function getProductFields(record) {
 }
 
 async function setProductRate(record, page, row, productCode) {
-  const details = await page.call(
-    'crm.fcrm.doctype.crm_products.crm_products.get_product_rate_details',
-    {
+  const details = await frappeRequest({
+    url: '/api/method/crm.api.deal.get_product_rate_details',
+    method: 'GET',
+    params: {
       product_code: productCode,
-      deal: record.doctype === 'CRM Deal' ? page.doc.name : null,
+      ...(record.doctype === 'CRM Deal' && { deal: page.doc.name }),
     },
-  )
+  })
   // a later pick replaced this product while the call ran
   if (!details || !row || row.product_code !== productCode) return
   row.product_name = details.product_name
@@ -118,32 +121,43 @@ function setProductTotals(page) {
   page.doc.net_total = sum('net_amount')
 }
 
-// the server assigns the new owner on save, and adds or drops the side
-// panel's Lost Reason section (add_or_remove_lost_reason_section_in_sidepanel)
+// the server assigns the new owner on save
 function reloadAfterSave(record, page, changed) {
   if (changed.includes(record.ownerField)) {
     useDocument(record.doctype, page.doc.name).assignees.reload()
   }
-  if (changed.includes('status')) {
-    getCachedResource(['sidePanelSections', record.doctype])?.reload()
-  }
+}
+
+// The Side Panel layout's Lost Reason section, on a Lost record only. The
+// status type is not on the doc, so a layout condition cannot say it; and
+// `hidden` on a field section is the fields block's, so it is `shown`.
+function getLostReasonSection(record) {
+  return { shown: (page) => isLost(record, page.doc.status) }
 }
 
 // after Email, as Contact's Call; Follow up draws its own popover on a desktop.
 // Schedule event opens the form the Events tab's rows open.
 function getQuickActions(record) {
+  // a masked value is a placeholder such as +91XXXXXX, which no call or link can use
+  let metas
+  const isMasked = (fieldname) => {
+    metas ||= getMeta(record.doctype).doctypesMeta
+    return Boolean(metas[record.doctype]?.masked_fields?.includes(fieldname))
+  }
   return {
     call: {
       label: 'Call',
       icon: 'lucide-phone',
       hidden: (page) =>
-        page.isNew || !(callEnabled.value && page.doc.mobile_no),
+        page.isNew ||
+        isMasked('mobile_no') ||
+        !(callEnabled.value && page.doc.mobile_no),
       run: (page) => globalStore().makeCall(page.doc.mobile_no),
     },
     website: {
       label: 'Website',
       icon: 'lucide-globe',
-      hidden: (page) => page.isNew || !page.doc.website,
+      hidden: (page) => page.isNew || isMasked('website') || !page.doc.website,
       run: (page) => openWebsite(page.doc.website),
     },
     followUp: {

@@ -45,7 +45,7 @@ const CREATE_LEAD = {
   beforeRun: (page, ...args) =>
     runOnCreateLead(getLog(page, args), args.at(-1)),
   // a literal, so the checker and the script context read the method
-  run: 'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log',
+  run: 'crm.api.lead.create_lead_from_call_log',
   args: (page, ...args) => ({
     call_log: getCall(page, args).name,
     lead_details: args.at(-1),
@@ -109,7 +109,7 @@ export default {
     component: markRaw(CallSummary),
     // a list row has the other party (`_contact`), so the people draw at once
     data: {
-      url: 'crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log',
+      url: 'crm.api.activity.get_call_log',
       params: (name) => ({ name }),
       seed: (row) => ('_contact' in row ? { contact: row._contact } : null),
     },

@@ -139,7 +139,7 @@
     doctype="CRM Lead"
     :parent-label="__('Workflow Automation')"
     :doctype-query="
-      isAdmin() ? '' : 'crm.api.automation.permitted_doctype_query'
+      isAdmin() ? '' : 'crm.api.settings.ui.permitted_doctype_query'
     "
     :run-as-user="isAdmin() ? '' : getUser().name"
     @close="backToList"

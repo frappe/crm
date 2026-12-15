@@ -16,8 +16,11 @@ vi.mock('frappe-ui', () => ({
   toast: { error: () => {}, success: () => {} },
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: () => {} }) }))
+// Import opens the import dialog over the list
+const openDataImport = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/dataImportDialog', () => ({ openDataImport }))
 vi.mock('@/stores/users', () => ({
-  usersStore: () => ({ isManager: () => manager }),
+  usersStore: () => ({ isManager: () => manager, isAdmin: () => false }),
 }))
 vi.mock('@/utils/dialogs', () => ({
   createDialog: (options) => dialogs.push(options),
@@ -84,7 +87,7 @@ describe('Save as default for everyone', () => {
     dialogs[0].actions[0].onClick({ close: () => {} })
     expect(calls).toEqual([
       {
-        method: 'crm.api.list_view.set_default_columns',
+        method: 'crm.api.lists.set_default_columns',
         args: { doctype: 'CRM Lead', view_type: 'list', columns },
       },
     ])

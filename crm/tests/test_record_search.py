@@ -4,8 +4,8 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import command_palette
-from crm.api.command_palette import _get_candidates, _search_all, _search_doctype, search_records
+from crm.api.search import records, search_records
+from crm.api.search.records import _get_candidates, _search_all, _search_doctype
 from crm.record_correction import MAX_CORRECTABLE_LENGTH, is_correctable
 from crm.record_search import RECORD_SEARCHES, SEARCH_TYPES, can_serve
 from crm.tests import load_crm_user_test_records
@@ -57,19 +57,19 @@ class TestRecordSearch(IntegrationTestCase):
 	def test_unreadable_candidates_are_never_returned(self):
 		frappe.set_user(SALES_USER)
 		# the own lead is the oldest candidate, past the first slices
-		with patch.object(command_palette, "CANDIDATE_SLICES", (2, 4, 8)):
+		with patch.object(records, "CANDIDATE_SLICES", (2, 4, 8)):
 			self.assertEqual(len(_get_candidates("CRM Lead", "quorrin")), 7)
 			self.assertEqual(found("quorrin", "CRM Lead"), [self.own_lead])
 
 	def test_too_many_candidates_fall_back_to_like(self):
 		frappe.set_user(SALES_USER)
-		with patch.object(command_palette, "CANDIDATE_SLICES", (2, 3)):
+		with patch.object(records, "CANDIDATE_SLICES", (2, 3)):
 			self.assertIsNone(_get_candidates("CRM Lead", "quorrin"))
 			self.assertEqual(found("quorrin", "CRM Lead"), [self.own_lead])
 
 	def test_candidate_slices_fill_the_limit(self):
 		# 7 quorrin leads: newest first, across the slices
-		with patch.object(command_palette, "CANDIDATE_SLICES", (2, 4, 8)):
+		with patch.object(records, "CANDIDATE_SLICES", (2, 4, 8)):
 			candidates = _get_candidates("CRM Lead", "quorrin")
 			for limit in [1, 3, 5, 7]:
 				with self.subTest(limit=limit):

@@ -58,9 +58,13 @@ vi.mock('@/stores/statuses', () => ({
   }),
 }))
 vi.mock('@/utils', () => ({ openWebsite: vi.fn() }))
+const doctypesMeta = vi.hoisted(() => ({}))
+vi.mock('@/stores/meta', () => ({ getMeta: () => ({ doctypesMeta }) }))
 const sections = { reload: vi.fn() }
+const frappeRequest = vi.hoisted(() => vi.fn())
 vi.mock('frappe-ui', () => ({
   getCachedResource: () => sections,
+  frappeRequest,
   call: vi.fn(),
   toast: { error: vi.fn() },
 }))
@@ -131,15 +135,24 @@ describe('CRM Deal record script', () => {
     expect(cancelled.context.doc.status).toBe('Qualification')
   })
 
-  it('reloads the assignees after an owner change, the panel after a status change', async () => {
+  it('reloads the assignees after an owner change, nothing after a status change', async () => {
     const { controller } = open()
     await controller.onSave(['deal_owner'])
     expect(assignees.reload).toHaveBeenCalledTimes(1)
-    expect(sections.reload).not.toHaveBeenCalled()
 
     await controller.onSave(['status', 'probability'])
-    expect(sections.reload).toHaveBeenCalledTimes(1)
     expect(assignees.reload).toHaveBeenCalledTimes(1)
+    expect(sections.reload).not.toHaveBeenCalled()
+  })
+
+  it('shows the Lost Reason section on a Lost deal only', async () => {
+    const record = open()
+    const lostReason = () => section(record, 'lost_reason_section')
+    expect(lostReason().shown).toBe(false)
+
+    askLostReason.mockResolvedValue({ lost_reason: 'Price', lost_notes: '' })
+    await record.change('status', 'Lost')
+    expect(lostReason().shown).toBe(true)
   })
 
   it('has Enrich in the header on a desktop only, and no main action', () => {
@@ -160,6 +173,20 @@ describe('CRM Deal record script', () => {
     // a hidden action stays in the store, off, so the Arrange page lists it
     const quickActions = open().stores.value.quickActions
     expect(itemNamed(quickActions, 'call').condition).toBe(false)
+  })
+
+  it('hides Call and Website when the server masks the number and the site', () => {
+    const doc = { mobile_no: '+91XXXXXX', website: 'XXXXXXXX' }
+    doctypesMeta['CRM Deal'] = { masked_fields: ['mobile_no', 'website'] }
+    try {
+      const quickActions = open(doc).stores.value.quickActions
+      expect(itemNamed(quickActions, 'call').condition).toBe(false)
+      expect(itemNamed(quickActions, 'website').condition).toBe(false)
+    } finally {
+      delete doctypesMeta['CRM Deal']
+    }
+    const quickActions = open(doc).stores.value.quickActions
+    expect(itemNamed(quickActions, 'website').condition).toBe(true)
   })
 
   it('follows up with the organization, else the primary contact, else the deal', () => {
@@ -270,25 +297,22 @@ describe('CRM Deal products', () => {
   const product = (values) => ({ idx: 1, qty: 1, rate: 0, ...values })
 
   it("fills a picked product's name and rate, priced for the deal", async () => {
-    const call = serverCall({
-      get_product_rate_details: { product_name: 'Widget', rate: 40 },
-    })
-    const record = open({ products: [product({ qty: 2 })] }, { call })
+    frappeRequest.mockResolvedValueOnce({ product_name: 'Widget', rate: 40 })
+    const record = open({ products: [product({ qty: 2 })] })
     const [row] = record.context.doc.products
     await record.changeRow('products', row, 'product_code', 'W-1')
-    expect(call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.crm_products.crm_products.get_product_rate_details',
-      { product_code: 'W-1', deal: 'DEAL-1' },
-    )
+    expect(frappeRequest).toHaveBeenCalledWith({
+      url: '/api/method/crm.api.deal.get_product_rate_details',
+      method: 'GET',
+      params: { product_code: 'W-1', deal: 'DEAL-1' },
+    })
     expect(row).toMatchObject({ product_name: 'Widget', rate: 40, amount: 80 })
     expect(record.context.doc.total).toBe(80)
   })
 
   it('keeps the later pick when an earlier reply comes last', async () => {
-    const call = serverCall({
-      get_product_rate_details: { product_name: 'Old', rate: 5 },
-    })
-    const record = open({ products: [product()] }, { call })
+    frappeRequest.mockResolvedValueOnce({ product_name: 'Old', rate: 5 })
+    const record = open({ products: [product()] })
     const [row] = record.context.doc.products
     const reply = record.changeRow('products', row, 'product_code', 'OLD')
     row.product_code = 'NEW'
@@ -443,7 +467,7 @@ describe('CRM Deal ERPNext header items', () => {
       itemNamed(record.stores.value.actions, 'create_quotation').onClick()
     await createQuotation()
     expect(call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.get_quotation_url',
+      'crm.api.integrations.erpnext.get_quotation_url',
       { crm_deal: 'DEAL-1', organization: 'Acme' },
     )
     expect(record.host.openUrl).toHaveBeenCalledWith(quoteUrl)

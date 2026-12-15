@@ -79,10 +79,14 @@
 <script setup>
 import KanbanSettings from '@/components/Kanban/KanbanSettings.vue'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
+import { getListControls, loadListControls } from '@/data/listControls'
 import { SYNTHETIC_COLUMNS } from '@/utils/columnMenu'
 import { createDialog } from '@/utils/dialogs'
+import { openDataImport } from '@/composables/dataImportDialog'
+import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
+import { getDoctypePageItem } from '@/components/DoctypePage/doctypePageEntry'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'
-import { getSplitFields } from '@/utils/genericList'
+import { getViewSplitFields, withStandardUserFields } from '@/utils/genericList'
 import { usersStore } from '@/stores/users'
 import { getBreakdownOption } from '@/utils/groupSummary'
 import { getBesideRowAnchor, getUnderButtonAnchor } from '@/utils/popoverAnchor'
@@ -100,7 +104,7 @@ import {
 } from '@framework/ui/components/Filter'
 import { QuickFilter } from '@framework/ui/components/QuickFilter'
 import { SortBy } from '@framework/ui/components/SortBy'
-import { Dropdown, call, createResource, toast } from 'frappe-ui'
+import { Dropdown, call, toast } from 'frappe-ui'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { computed, h, nextTick, reactive, ref, useTemplateRef } from 'vue'
@@ -126,8 +130,8 @@ const emit = defineEmits(['export', 'breakdown'])
 // the `.` key opens it too
 const moreOpen = ref(false)
 
-const router = useRouter()
 const { isManager } = usersStore()
+const router = useRouter()
 const { doctype, conditions, sort, settings } = props.view
 const isKanban = props.viewType === 'kanban'
 // Kanban and Group by split the records by a field; a card has no columns
@@ -162,32 +166,23 @@ const splitFieldname = computed(() =>
 )
 
 const splitLabel = computed(() => {
-  const field = props.fields.find((f) => f.fieldname === splitFieldname.value)
+  const field = withStandardUserFields(props.fields).find(
+    (f) => f.fieldname === splitFieldname.value,
+  )
   const label = isKanban ? __('Columns by') : __('Group by')
   return field ? `${label}: ${__(field.label)}` : label
 })
 
 const splitOptions = computed(() =>
-  getSplitFields(props.fields).map((field) => ({
+  getViewSplitFields(props.fields, props.viewType).map((field) => ({
     label: __(field.label),
     onClick: () => props.view.setSplitField(field.fieldname),
   })),
 )
 
-// the quick filters a manager saved for every user; none saved shows the default set
-const savedQuickFilters = createResource({
-  url: 'frappe.client.get_value',
-  method: 'GET',
-  params: {
-    doctype: 'CRM Global Settings',
-    fieldname: 'json',
-    filters: JSON.stringify({ dt: doctype, type: 'Quick Filters' }),
-  },
-  cache: ['crm-generic-quick-filters', doctype],
-  auto: true,
-  // without it the default set shows, which is all a failure would leave
-  onError: () => {},
-})
+// the quick filters a manager saved for every user, from the list's controls
+// (the list page loads them); none saved shows the default set
+const controls = getListControls(doctype)
 // the page hides its header actions while the quick filter is customized
 const customizing = defineModel('customizing', {
   type: Boolean,
@@ -198,63 +193,94 @@ const editedQuickFilters = ref(null)
 const quickFilterFields = computed({
   get: () =>
     editedQuickFilters.value ??
-    getQuickFilterFields(savedQuickFilters.data?.json, props.meta),
+    getQuickFilterFields(controls.data?.quick_filters, props.meta),
   set: (value) => (editedQuickFilters.value = value),
 })
 
 async function saveQuickFilters(fields) {
   const fieldnames = fields.map((field) => field.fieldname)
   try {
-    await call('crm.api.list_view.set_quick_filters', { doctype, fieldnames })
-    savedQuickFilters.setData({ json: JSON.stringify(fieldnames) })
+    await call('crm.api.lists.set_quick_filters', { doctype, fieldnames })
+    controls.setData({ ...controls.data, quick_filters: fieldnames })
     // keeps the saved set for the next visit, offline cache included
-    savedQuickFilters.reload()
+    loadListControls(doctype, { refresh: true })
   } catch (error) {
     toast.error(error.messages?.[0] || __('Could not save the quick filters'))
   }
   editedQuickFilters.value = null
 }
 
-const moreOptions = computed(() => {
+const moreOptions = computed(() => getMoreOptions(besideRow, controlRow))
+
+// the page's right-click menu: Filter and More's items; what they open waits
+// for the menu to close, and Sort and Columns open under More, as from the palette
+const menuOptions = computed(() => {
+  const groups = getMoreOptions(afterMenuRow, afterMenuRow)
+  const view = groups.find((group) => group.group === 'view')
+  view?.options.unshift({
+    label: __('Filter'),
+    icon: 'lucide-list-filter',
+    shortcut: SHORTCUTS.filter,
+    onClick: () => afterMenuCloses(() => openFilter()),
+  })
+  return groups
+})
+
+function getMoreOptions(panelRow, openRow) {
   const groups = [
     { group: 'switches', hideLabel: true, options: props.switchOptions },
-    { group: 'view', hideLabel: true, options: viewOptions.value },
+    {
+      group: 'view',
+      hideLabel: true,
+      options: getViewOptions(panelRow, openRow),
+    },
     { group: 'customize', hideLabel: true, options: customizeOptions.value },
     { group: 'data', hideLabel: true, options: dataOptions.value },
   ]
   return groups.filter((group) => group.options.length)
-})
+}
 
 // a row that opens its panel beside the menu, as a submenu would
-const besideRow = (name, label, icon) => ({
-  label,
-  icon,
-  slots: {
-    suffix: () =>
-      h('span', {
-        class: 'lucide-chevron-right ms-auto size-4 text-ink-gray-5',
-        'aria-hidden': 'true',
-      }),
-  },
-  onClick: (event) => {
-    // the menu stays open while the panel is in use
-    event.preventDefault()
-    // the picked row is the menu's focused item
-    openBeside(name, document.activeElement)
-  },
-})
-
-const viewOptions = computed(() =>
-  [
-    besideRow('sort', __('Sort'), 'lucide-arrow-up-down'),
-    isKanban && {
-      label: __('Kanban settings'),
-      icon: 'lucide-settings-2',
-      onClick: () => openControl('kanban'),
+function besideRow(name, label, icon) {
+  return {
+    label,
+    icon,
+    slots: {
+      suffix: () =>
+        h('span', {
+          class: 'lucide-chevron-right ms-auto size-4 text-ink-gray-5',
+          'aria-hidden': 'true',
+        }),
     },
-    hasColumns && besideRow('columns', __('Columns'), 'lucide-columns-3'),
-  ].filter(Boolean),
-)
+    onClick: (event) => {
+      // the menu stays open while the panel is in use
+      event.preventDefault()
+      // the picked row is the menu's focused item
+      openBeside(name, document.activeElement)
+    },
+  }
+}
+
+function controlRow(name, label, icon) {
+  return { label, icon, onClick: () => openControl(name) }
+}
+
+// the menu gives the focus back as it closes, which would close a panel opened at once
+function afterMenuRow(name, label, icon) {
+  return {
+    label,
+    icon,
+    onClick: () => afterMenuCloses(() => openControl(name)),
+  }
+}
+
+function getViewOptions(panelRow, openRow) {
+  return [
+    panelRow('sort', __('Sort'), 'lucide-arrow-up-down'),
+    isKanban && openRow('kanban', __('Kanban settings'), 'lucide-settings-2'),
+    hasColumns && panelRow('columns', __('Columns'), 'lucide-columns-3'),
+  ].filter(Boolean)
+}
 
 const customizeOptions = computed(() => {
   if (!isManager()) return []
@@ -272,6 +298,8 @@ const customizeOptions = computed(() => {
       onClick: confirmSaveAsDefault,
     })
   }
+  const doctypePage = getDoctypePageItem(doctype, router)
+  if (doctypePage) options.push(doctypePage)
   return options
 })
 
@@ -303,7 +331,7 @@ function viewNoun() {
 
 async function saveAsDefault() {
   try {
-    await call('crm.api.list_view.set_default_columns', {
+    await call('crm.api.lists.set_default_columns', {
       doctype,
       view_type: props.viewType,
       columns: settings.columns || [],
@@ -331,8 +359,7 @@ const dataOptions = computed(() => {
     options.push({
       label: __('Import'),
       icon: 'lucide-upload',
-      onClick: () =>
-        router.push({ name: 'NewDataImport', params: { doctype } }),
+      onClick: () => openDataImport(doctype),
     })
   }
   return options
@@ -435,6 +462,7 @@ defineExpose({
   openControl,
   openFilter,
   quickFilterFields,
+  menuOptions,
   moreOptions: computed(() =>
     moreOptions.value
       .filter((group) => group.group !== 'view')

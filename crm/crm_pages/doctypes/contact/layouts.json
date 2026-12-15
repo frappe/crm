@@ -1,0 +1,122 @@
+{
+ "Quick Entry": [
+  {
+   "columns": [
+    {
+     "fields": [
+      "salutation"
+     ],
+     "name": "column_eXks"
+    }
+   ],
+   "name": "salutation_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "first_name"
+     ],
+     "name": "column_cSxf"
+    },
+    {
+     "fields": [
+      "last_name"
+     ],
+     "name": "column_yBc7"
+    }
+   ],
+   "hideBorder": true,
+   "name": "full_name_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "email_id"
+     ],
+     "name": "column_tH3L"
+    }
+   ],
+   "hideBorder": true,
+   "name": "email_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "mobile_no"
+     ],
+     "name": "column_lrfI"
+    },
+    {
+     "fields": [
+      "gender"
+     ],
+     "name": "column_Tx3n"
+    }
+   ],
+   "hideBorder": true,
+   "name": "mobile_gender_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "company_name"
+     ],
+     "name": "column_S0J8"
+    }
+   ],
+   "hideBorder": true,
+   "name": "organization_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "designation"
+     ],
+     "name": "column_bsO8"
+    }
+   ],
+   "hideBorder": true,
+   "name": "designation_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "address"
+     ],
+     "name": "column_W3VY"
+    }
+   ],
+   "hideBorder": true,
+   "name": "address_section"
+  }
+ ],
+ "Side Panel": [
+  {
+   "columns": [
+    {
+     "fields": [
+      "salutation",
+      "first_name",
+      "last_name",
+      "email_id",
+      "mobile_no",
+      "gender",
+      "company_name",
+      "designation",
+      "address"
+     ],
+     "name": "column_eIWl"
+    }
+   ],
+   "label": "Details",
+   "name": "details_section",
+   "opened": true
+  }
+ ]
+}

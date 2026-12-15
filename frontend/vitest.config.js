@@ -49,6 +49,7 @@ export default defineConfig({
       'leaflet',
       'leaflet-draw',
       'leaflet.locatecontrol',
+      'jsbarcode',
       'vuedraggable',
       '@vue-flow/core',
       '@vue-flow/background',

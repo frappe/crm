@@ -46,9 +46,17 @@
 <script setup>
 import Icon from '@/components/Icon.vue'
 import AppSidebarSectionMenu from '@/components/Layouts/AppSidebarSectionMenu.vue'
+import { ROW_MENU_OPEN } from '@/components/Layouts/sidebarMenu'
 import { isNewTabClick } from '@/utils/navigation'
 import { Popover, SidebarItem } from 'frappe-ui'
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  provide,
+  ref,
+  useTemplateRef,
+} from 'vue'
 
 const HOVER_DELAY = 150
 
@@ -71,10 +79,22 @@ let hoverTimer = null
 onBeforeUnmount(() => clearTimeout(hoverTimer))
 
 // Leaving the cell for the menu (or back) cancels the close, so the pointer can cross the gap.
+// A row's right-click menu keeps the pages open; as it closes they close, unless the pointer is on them.
+let isRowMenuOpen = false
 function hover(inside) {
   clearTimeout(hoverTimer)
-  hoverTimer = setTimeout(() => (open.value = inside), HOVER_DELAY)
+  hoverTimer = setTimeout(
+    () => (open.value = inside || isRowMenuOpen || isHovered()),
+    HOVER_DELAY,
+  )
 }
+
+const isHovered = () => Boolean(menu.value?.matches(':hover'))
+
+provide(ROW_MENU_OPEN, (isOpen) => {
+  isRowMenuOpen = isOpen
+  if (!isOpen) hover(false)
+})
 
 // A keyboard press (Enter or Space) clicks with `detail` 0; it moves focus to the first page.
 async function onClick(event) {

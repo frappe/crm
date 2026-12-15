@@ -5,9 +5,11 @@ from frappe.query_builder.functions import Count
 from frappe.utils import now
 from pypika import Criterion
 
-from crm.api.interactions import record
-from crm.api.reply_alerts import Reply
-from crm.integrations.api import find_by_phone, find_contact_lead_or_deal_from_number
+from crm.api.activity.interactions import record
+from crm.api.activity.reply_alerts import Reply
+from crm.api.deprecation import moved_to
+from crm.api.integrations import ui as integrations_ui
+from crm.integrations.phone_lookup import find_by_phone, find_contact_lead_or_deal_from_number
 from crm.utils import is_unattended, normalize_phone
 
 ALLOWED_WHATSAPP_ROLES = ["System Manager", "Sales Manager", "Sales User"]
@@ -94,7 +96,7 @@ def _create_lead(doc, account) -> str:
 def _create_deal(doc, account) -> str:
 	"""A deal's mobile number comes from its primary contact, so the sender becomes that
 	contact; an existing contact with the number is reused."""
-	from crm.fcrm.doctype.crm_deal.crm_deal import create_contact
+	from crm.api.deal.creation import create_contact
 
 	profile = frappe.get_cached_doc("WA Profile", doc.to)
 	contact = create_contact({"first_name": profile.profile_name, "mobile_no": profile.phone_number})
@@ -227,7 +229,7 @@ def guard_recipient_change(
 	showing on the record after the change, so the user has to know before it happens."""
 	if not old_number or normalize_phone(old_number) == normalize_phone(new_number):
 		return
-	if frappe.form_dict.get(CONFIRM_PARAM) or is_unattended() or not is_whatsapp_installed():
+	if frappe.form_dict.get(CONFIRM_PARAM) or is_unattended() or not integrations_ui.is_whatsapp_installed():
 		return
 
 	count = count_conversation(doctype, docname, old_number)
@@ -293,17 +295,15 @@ def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
 
 
 @frappe.whitelist()
+@moved_to(integrations_ui.is_whatsapp_enabled)
 def is_whatsapp_enabled():
-	if not frappe.db.exists("DocType", "WA Settings"):
-		return False
-	return bool(frappe.db.exists("WA Account", {"app": "crm", "disabled": 0}))
+	return integrations_ui.is_whatsapp_enabled()
 
 
 @frappe.whitelist()
+@moved_to(integrations_ui.is_whatsapp_installed)
 def is_whatsapp_installed():
-	if not frappe.db.exists("DocType", "WA Settings"):
-		return False
-	return True
+	return integrations_ui.is_whatsapp_installed()
 
 
 def add_roles():

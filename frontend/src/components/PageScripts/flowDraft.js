@@ -2,8 +2,8 @@ import { createFlowChat } from '@/components/FlowChat/askFlow'
 import { computed, shallowRef, triggerRef } from 'vue'
 
 const SKILL = 'crm/page-scripts'
-const CHECK = 'crm.api.scripts.check_script'
-const SAVE = 'crm.api.scripts.save_script'
+const CHECK = 'crm.api.customize.check_script'
+const SAVE = 'crm.api.customize.save_script'
 // a run ends with one of these; "paused" waits on the user's approval
 const ENDED = { done: 'answered', aborted: 'stopped', error: 'error' }
 

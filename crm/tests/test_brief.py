@@ -4,7 +4,8 @@ from frappe.desk.form.assign_to import add as assign
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, add_to_date, now_datetime, nowdate
 
-from crm.api.home import get_tab_data, set_brief_doctype, set_brief_tab
+from crm.api.home import get_tab_data
+from crm.api.home.ui import set_brief_doctype, set_brief_tab
 from crm.fcrm.doctype.crm_dashboard.brief import (
 	DOCTYPE_KEY,
 	TAB_KEY,

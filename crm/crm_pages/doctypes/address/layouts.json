@@ -1,0 +1,38 @@
+{
+ "Quick Entry": [
+  {
+   "columns": [
+    {
+     "fields": [
+      "address_title",
+      "address_type",
+      "address_line1",
+      "address_line2"
+     ],
+     "name": "column_uSSG"
+    }
+   ],
+   "name": "details_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "country",
+      "city"
+     ],
+     "name": "column_TCoZ"
+    },
+    {
+     "fields": [
+      "state",
+      "pincode"
+     ],
+     "name": "column_PqrK"
+    }
+   ],
+   "hideBorder": true,
+   "name": "location_section"
+  }
+ ]
+}

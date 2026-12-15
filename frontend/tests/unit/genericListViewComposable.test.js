@@ -1,6 +1,6 @@
 import { nextTick, reactive, ref } from 'vue'
 
-const LIST_URL = 'crm.api.list_view.get_list_view'
+const LIST_URL = 'crm.api.lists.get_list_view'
 // each list request waits until the test answers it
 const requests = []
 const calls = []
@@ -58,7 +58,7 @@ vi.mock('@/stores/session', () => ({
   sessionStore: () => ({ user: 'ann@example.com' }),
 }))
 
-const { toast } = await import('frappe-ui')
+const { frappeRequest, toast } = await import('frappe-ui')
 const { useGenericListView } = await import('@/composables/genericListView')
 
 const COLUMNS = [{ key: 'title', label: 'Title', type: 'Data', width: '10rem' }]
@@ -118,6 +118,16 @@ beforeEach(() => {
 })
 
 describe('useGenericListView', () => {
+  it('asks for its controls once as it opens, beside the rows', async () => {
+    const urls = () => frappeRequest.mock.calls.map(([options]) => options.url)
+    const before = urls().length
+    await openStandardList({ doctype: 'Controls Visit' })
+    expect(urls().slice(before)).toEqual([
+      'crm.api.lists.ui.get_list_controls',
+      LIST_URL,
+    ])
+  })
+
   it('aborts the load in flight before each new one', async () => {
     const view = await openStandardList()
     view.load()
@@ -351,7 +361,11 @@ describe('useGenericListView', () => {
     calls[0].resolve({})
     await flush()
     expect(calls).toHaveLength(2)
-    expect(calls[1].args.view.order_by).toBe('creation asc')
+    expect(calls[1].method).toBe('crm.api.lists.save_view')
+    expect(calls[1].args).toMatchObject({
+      order_by: 'creation asc',
+      is_standard: true,
+    })
   })
 
   it("creates a view from a standard view with the URL's filters", async () => {
@@ -377,7 +391,7 @@ describe('useGenericListView', () => {
     await typeStatus(view, 'Won')
     await flush()
     expect(calls).toHaveLength(1)
-    expect(calls[0].args.view.filters).toEqual({ status: 'Won' })
+    expect(calls[0].args.filters).toEqual({ status: 'Won' })
   })
 
   it('keeps the filters when a link opens the list with none', async () => {

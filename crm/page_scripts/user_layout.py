@@ -1,4 +1,5 @@
 import json
+import re
 
 import frappe
 from frappe import _
@@ -8,12 +9,16 @@ from frappe.model.utils.user_settings import get_user_settings, update_user_sett
 SETTINGS_KEY = "record_layout"
 LISTS = ("tabs", "panelSections", "quickActions")
 ITEM_KEYS = {
-	"tabs": ("hidden",),
+	"tabs": ("hidden", "label", "icon"),
 	"panelSections": ("hidden", "collapsed", "sticky"),
-	"quickActions": ("hidden",),
+	"quickActions": ("hidden", "label", "icon"),
 }
+# keys whose value is text; every other key is true or false
+TEXT_KEYS = ("label", "icon")
 MAX_NAMES = 200
 MAX_NAME_LENGTH = 140
+MAX_LABEL_LENGTH = 60
+ICON_PATTERN = re.compile(r"^lucide-[a-z0-9]+(-[a-z0-9]+)*$")
 MAX_JSON_LENGTH = 20_000
 
 
@@ -93,12 +98,29 @@ def clean_items(list_name: str, items) -> dict:
 		check_name(name, list_name)
 		if not isinstance(values, dict) or set(values) - set(keys):
 			throw(_("{0}.{1} takes only {2}").format(list_name, name, ", ".join(keys)))
-		for key, value in values.items():
-			if value is not None and not isinstance(value, bool):
-				throw(_("{0}.{1}.{2} must be true or false").format(list_name, name, key))
-		if kept := {key: value for key, value in values.items() if value is not None}:
+		kept = {key: clean_value(f"{list_name}.{name}.{key}", key, value) for key, value in values.items()}
+		kept = {key: value for key, value in kept.items() if value is not None}
+		if kept:
 			cleaned[name] = kept
 	return cleaned
+
+
+def clean_value(path: str, key: str, value):
+	"""A key's value as kept: true or false, or a label or lucide icon name; None drops the key."""
+	if value is None:
+		return None
+	if key not in TEXT_KEYS:
+		if not isinstance(value, bool):
+			throw(_("{0} must be true or false").format(path))
+		return value
+	if not isinstance(value, str):
+		throw(_("{0} must be text").format(path))
+	value = value.strip()
+	if key == "label" and len(value) > MAX_LABEL_LENGTH:
+		throw(_("{0} is longer than {1} characters").format(path, MAX_LABEL_LENGTH))
+	if key == "icon" and value and not ICON_PATTERN.match(value):
+		throw(_("{0} must be a lucide icon name, such as lucide-mail").format(path))
+	return value or None
 
 
 def check_name(name, path: str) -> str:

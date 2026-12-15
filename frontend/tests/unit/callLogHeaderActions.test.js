@@ -229,7 +229,7 @@ describe('Create Lead', () => {
       status: 'New',
     })
     expect(page.call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log',
+      'crm.api.lead.create_lead_from_call_log',
       {
         call_log: 'CALL-1',
         lead_details: { ...values, first_name: 'Sanjay' },
@@ -331,7 +331,7 @@ describe("a list row's Create Lead", () => {
       status: 'New',
     })
     expect(page.call).toHaveBeenCalledWith(
-      'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log',
+      'crm.api.lead.create_lead_from_call_log',
       { call_log: 'CALL-7', lead_details: { ...values, first_name: 'Sanjay' } },
     )
     // the list reloads its rows; no record summary is open to reload

@@ -10,7 +10,7 @@ import {
   restoreColumn,
 } from '@/utils/columnMenu'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
-import { getSplitFields } from '@/utils/genericList'
+import { getViewSplitFields } from '@/utils/genericList'
 import { getFilterableFields } from '@framework/ui/components/Filter'
 import { toast } from 'frappe-ui'
 import { computed } from 'vue'
@@ -80,7 +80,9 @@ export function useListColumnMenu({
       ...column,
       label: __(column.label),
     })),
-    groupByFieldnames: getSplitFields(fields.value).map((f) => f.fieldname),
+    groupByFieldnames: getViewSplitFields(fields.value, 'group_by').map(
+      (f) => f.fieldname,
+    ),
     filterableFieldnames: getFilterableFields(fields.value, doctype).map(
       (f) => f.fieldname,
     ),

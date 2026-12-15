@@ -1,4 +1,3 @@
-import inspect
 from unittest.mock import patch
 
 import frappe
@@ -6,84 +5,178 @@ from frappe.model.document import get_controller
 from frappe.model.meta import Meta
 from frappe.tests import IntegrationTestCase
 
-from crm.api import doc, list_view
-from crm.api.list_defaults import MetaListDefaults
-from crm.api.views import get_views
+from crm.api import doc
+from crm.api import lists as list_api
+from crm.api.lists import fields as list_fields
+from crm.api.lists import get_views
+from crm.api.lists import ui as list_ui
+from crm.api.lists.defaults import MetaListDefaults
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
+from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 from crm.fcrm.doctype.crm_view_settings.site_defaults import SITE_DEFAULT_COLUMNS, create_site_default_views
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_record_api import AgentApiRules
 from crm.tests.test_search_sqlite import SALES_USER
 
 REPLACED = {
-	"get_data": "get_list_view",
-	"sort_options": "get_sort_fields",
-	"get_filterable_fields": "get_filter_fields",
-	"get_group_by_fields": "get_group_by_fields",
-	"get_quick_filters": "get_quick_filters",
-	"update_quick_filters": "set_quick_filters",
+	"get_data": "crm.api.lists.get_list_view",
+	"sort_options": "crm.api.lists.ui.get_list_controls",
+	"get_filterable_fields": "crm.api.lists.ui.get_list_controls",
+	"get_group_by_fields": "crm.api.lists.ui.get_list_controls",
+	"get_quick_filters": "crm.api.lists.ui.get_list_controls",
+	"update_quick_filters": "crm.api.lists.set_quick_filters",
+	"get_fields": "crm.api.lists.ui.get_fields",
 }
 BUILT_IN = ("CRM Lead", "CRM Deal", "CRM Organization", "Contact", "CRM Task", "FCRM Note", "CRM Call Log")
 KANBAN = ("CRM Lead", "CRM Deal", "CRM Task")
 COUNT_LIMIT_FILTERS = {"description": ["like", "Count limit test%"]}
 READS_WITH_POST = frozenset({"get_list_view", "get_kanban_view"})
-READS = frozenset(
-	{
-		"get_sort_fields",
-		"get_filter_fields",
-		"get_group_by_fields",
-		"get_quick_filters",
-		"get_column_fields",
+
+
+class TestListApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = list_api
+	methods = READS_WITH_POST | {
+		"get_breakdown",
 		"get_views",
-		"get_list_scripts",
+		"set_quick_filters",
+		"set_default_columns",
+		"save_view",
+		"delete_view",
+		"set_default_view",
 	}
-)
-
-
-class TestListViewApiRules(AgentApiRules, IntegrationTestCase):
-	api_module = list_view
-	methods = READS | READS_WITH_POST | {"set_quick_filters", "set_default_columns", "get_breakdown"}
 	# get_breakdown needs group_by, so test_reads_do_not_write leaves it to test_breakdown
-	reads = READS | {"get_breakdown"}
+	reads = frozenset({"get_breakdown", "get_views"})
 	reads_with_post = READS_WITH_POST
 
 	def test_reads_do_not_write(self):
 		frappe.set_user("Administrator")
 		writes = frappe.db.transaction_writes
-		for name in sorted(READS | READS_WITH_POST):
-			getattr(list_view, name)("CRM Lead")
+		for name in sorted(READS_WITH_POST | {"get_views"}):
+			getattr(list_api, name)("CRM Lead")
 		self.assertEqual(frappe.db.transaction_writes, writes)
 
 
+class TestListUiRules(AgentApiRules, IntegrationTestCase):
+	api_module = list_ui
+	methods = frozenset({"get_list_controls", "get_fields", "fetch_and_update_kanban_columns"})
+	reads = frozenset({"get_list_controls", "get_fields"})
+
+	def test_reads_do_not_write(self):
+		frappe.set_user("Administrator")
+		writes = frappe.db.transaction_writes
+		list_ui.get_list_controls("CRM Lead")
+		list_ui.get_fields("CRM Lead")
+		self.assertEqual(frappe.db.transaction_writes, writes)
+
+
+class TestListControls(IntegrationTestCase):
+	"""get_list_controls answers a list page's setup in one request, with lean rows."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+
+	def test_controls_have_lean_field_rows(self):
+		controls = list_ui.get_list_controls("CRM Deal")
+
+		self.assertEqual(
+			set(controls),
+			{"sort_fields", "filter_fields", "group_by_fields", "quick_filters", "list_scripts"},
+		)
+		self.assertEqual(set(controls["sort_fields"][0]), {"fieldname", "label"})
+		self.assertEqual(set(controls["group_by_fields"][0]), {"fieldname", "label"})
+		self.assertEqual(
+			set(controls["filter_fields"][0]), {"fieldname", "label", "fieldtype", "options", "is_tree"}
+		)
+		fieldnames = [f["fieldname"] for f in controls["group_by_fields"]]
+		self.assertEqual(len(fieldnames), len(set(fieldnames)))
+
+	def test_quick_filters_are_the_saved_fieldnames_or_none(self):
+		frappe.db.delete("CRM Global Settings", {"dt": "CRM Deal", "type": "Quick Filters"})
+		self.assertIsNone(list_ui.get_list_controls("CRM Deal")["quick_filters"])
+
+		list_api.set_quick_filters("CRM Deal", ["status", "name"])
+
+		self.assertEqual(list_ui.get_list_controls("CRM Deal")["quick_filters"], ["status", "name"])
+
+	def test_list_scripts_are_the_enabled_list_and_kanban_rows_in_run_order(self):
+		frappe.db.delete("CRM Form Script", {"dt": "CRM Deal", "view": ["in", ["List", "Kanban", "Form"]]})
+		rows = (
+			("Late", 2, 1, "List"),
+			("Early", 1, 1, "List"),
+			("Off", 0, 0, "List"),
+			("Board", 3, 1, "Kanban"),
+		)
+		for name, priority, enabled, view in (*rows, ("Form", 0, 1, "Form")):
+			# db_insert: a Kanban row must pass the page script checker
+			frappe.get_doc(
+				doctype="CRM Form Script",
+				name=f"Controls {name}",
+				dt="CRM Deal",
+				view=view,
+				enabled=enabled,
+				priority=priority,
+				script="function setupList() { return {} }",
+				creation=frappe.utils.now(),
+				modified=frappe.utils.now(),
+			).db_insert()
+
+		rows = list_ui.get_list_controls("CRM Deal")["list_scripts"]
+
+		self.assertEqual([row["name"] for row in rows], ["Controls Early", "Controls Late", "Controls Board"])
+		self.assertEqual(set(rows[0]), {"name", "view", "script", "is_standard", "priority", "creation"})
+
+	def test_controls_and_fields_need_read_permission(self):
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			list_ui.get_list_controls("CRM Deal")
+		with self.assertRaises(frappe.PermissionError):
+			list_ui.get_fields("CRM Deal")
+
+	def test_get_fields_returns_lean_settable_rows_and_the_old_path_full_rows(self):
+		lean = list_ui.get_fields("CRM Deal")
+		full = doc.get_fields("CRM Deal")
+
+		self.assertEqual(set(lean[0]), {"fieldname", "label", "fieldtype", "options"})
+		settable = [f.fieldname for f in full if not f.hidden and not f.read_only]
+		self.assertEqual([f["fieldname"] for f in lean], settable)
+		self.assertLess(len(lean), len(full))
+		self.assertIn("reqd", full[0].as_dict())
+
+
 class TestDeprecatedListMethods(IntegrationTestCase):
-	"""The old crm.api.doc list paths stay whitelisted and point to their replacements."""
+	"""The old crm.api.doc list paths point to their replacements and keep their responses.
+
+	TestDocDeprecatedPaths in test_record_api runs DeprecatedPathRules on crm.api.doc.
+	"""
 
 	def setUp(self):
 		frappe.set_user("Administrator")
 
 	def test_old_paths_name_their_replacement(self):
-		for old, new in REPLACED.items():
+		for old, replacement in REPLACED.items():
 			fn = getattr(doc, old)
-			replacement = f"crm.api.list_view.{new}"
-			self.assertIn(fn, frappe.whitelisted, old)
-			self.assertEqual(fn.replaced_by, replacement)
-			self.assertEqual(inspect.getdoc(fn), f"Deprecated: use {replacement}.")
-			self.assertIn(frappe.get_attr(replacement), frappe.whitelisted)
+			self.assertEqual(fn.replaced_by, replacement, old)
+
+	def test_old_field_paths_keep_their_responses(self):
+		self.assertEqual(doc.sort_options("CRM Deal"), list_fields.get_sort_fields("CRM Deal"))
+		self.assertEqual(doc.get_filterable_fields("CRM Deal"), list_fields.get_filter_fields("CRM Deal"))
+		self.assertEqual(doc.get_group_by_fields("CRM Deal"), list_fields.get_group_by_fields("CRM Deal"))
+		self.assertIn("value", doc.sort_options("CRM Deal")[0])
 
 	def test_old_update_quick_filters_still_accepts_json_text(self):
 		frappe.db.delete("CRM Global Settings", {"dt": "CRM Deal", "type": "Quick Filters"})
 
 		doc.update_quick_filters('["name", "status"]', "[]", "CRM Deal")
 
-		filters = list_view.get_quick_filters("CRM Deal", cached=False)
+		filters = doc.get_quick_filters("CRM Deal", cached=False)
 		self.assertEqual([f["fieldname"] for f in filters], ["name", "status"])
 		self.assertTrue(frappe.get_meta("CRM Deal", cached=False).get_field("status").in_standard_filter)
 
 	def test_set_quick_filters_drops_the_old_standard_filters(self):
 		frappe.db.delete("CRM Global Settings", {"dt": "CRM Deal", "type": "Quick Filters"})
-		list_view.set_quick_filters("CRM Deal", ["status"])
+		list_api.set_quick_filters("CRM Deal", ["status"])
 
-		list_view.set_quick_filters("CRM Deal", ["deal_owner"])
+		list_api.set_quick_filters("CRM Deal", ["deal_owner"])
 
 		meta = frappe.get_meta("CRM Deal", cached=False)
 		self.assertFalse(meta.get_field("status").in_standard_filter)
@@ -91,12 +184,12 @@ class TestDeprecatedListMethods(IntegrationTestCase):
 
 	def test_set_quick_filters_rejects_unknown_fields(self):
 		with self.assertRaises(frappe.ValidationError):
-			list_view.set_quick_filters("CRM Deal", ["no_such_field"])
+			list_api.set_quick_filters("CRM Deal", ["no_such_field"])
 
 	def test_set_quick_filters_needs_a_manager(self):
 		frappe.set_user("crm.user1@example.com")
 		with self.assertRaises(frappe.PermissionError):
-			list_view.set_quick_filters("CRM Deal", ["status"])
+			list_api.set_quick_filters("CRM Deal", ["status"])
 
 
 class TestListViewCountLimit(IntegrationTestCase):
@@ -115,7 +208,7 @@ class TestListViewCountLimit(IntegrationTestCase):
 		frappe.db.rollback()
 
 	def get_total(self, count_limit):
-		result = list_view.get_list_view("ToDo", filters=COUNT_LIMIT_FILTERS, count_limit=count_limit)
+		result = list_api.get_list_view("ToDo", filters=COUNT_LIMIT_FILTERS, count_limit=count_limit)
 		return result["total"], result["total_capped"]
 
 	def test_count_stops_at_the_limit(self):
@@ -127,7 +220,7 @@ class TestListViewCountLimit(IntegrationTestCase):
 
 	def test_no_limit_counts_every_record(self):
 		self.assertEqual(self.get_total(0), (3, False))
-		self.assertEqual(list_view.get_list_view("ToDo", filters=COUNT_LIMIT_FILTERS)["total"], 3)
+		self.assertEqual(list_api.get_list_view("ToDo", filters=COUNT_LIMIT_FILTERS)["total"], 3)
 
 	def test_capped_count_skips_records_the_user_cannot_read(self):
 		frappe.set_user(SALES_USER)
@@ -153,7 +246,7 @@ class TestListViewCommentCount(IntegrationTestCase):
 		todo = frappe.get_doc(doctype="ToDo", description="Comment count test").insert()
 		todo.add_comment("Comment", "first")
 		todo.add_comment("Comment", "second")
-		result = list_view.get_list_view(
+		result = list_api.get_list_view(
 			"ToDo",
 			filters={"name": todo.name},
 			columns=[
@@ -176,7 +269,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 	def test_list_view_matches_get_data(self):
 		for doctype in BUILT_IN:
 			old = get_data(doctype, "list")
-			new = list_view.get_list_view(doctype, filters={}, order_by="modified desc")
+			new = list_api.get_list_view(doctype, filters={}, order_by="modified desc")
 
 			default_keys = [c["key"] for c in SITE_DEFAULT_COLUMNS[doctype]]
 			self.assertEqual([c["key"] for c in old["columns"]], default_keys, doctype)
@@ -187,7 +280,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 	def test_group_by_view_matches_get_data(self):
 		for doctype in BUILT_IN:
 			old = get_data(doctype, "group_by", group_by_field="owner")
-			new = list_view.get_list_view(
+			new = list_api.get_list_view(
 				doctype, filters={}, order_by="modified desc", view_type="group_by", group_by_field="owner"
 			)
 			self.assertEqual(new["records"], old["data"], doctype)
@@ -196,7 +289,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 	def test_kanban_view_matches_get_data(self):
 		for doctype in KANBAN:
 			old = get_data(doctype, "kanban", column_field="status")
-			new = list_view.get_kanban_view(doctype, filters={}, order_by="modified desc")
+			new = list_api.get_kanban_view(doctype, filters={}, order_by="modified desc")
 
 			self.assertEqual(new["view"]["column_field"], "status", doctype)
 			self.assertEqual(new["view"]["title_field"], old["title_field"], doctype)
@@ -217,7 +310,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 		).insert()
 
 		old = get_data("CRM Deal", "list")
-		new = list_view.get_list_view("CRM Deal", filters={}, order_by="modified desc")
+		new = list_api.get_list_view("CRM Deal", filters={}, order_by="modified desc")
 
 		self.assertFalse(old["is_default"])
 		self.assertEqual([c["key"] for c in old["columns"]], ["organization"])
@@ -265,7 +358,7 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 		self.assertEqual(old["group_by_field"]["options"], list(reversed(orgs)))
 
 	def test_list_view_adds_extra_fields_to_the_defaults(self):
-		result = list_view.get_list_view("CRM Deal", fields=["probability"])
+		result = list_api.get_list_view("CRM Deal", fields=["probability"])
 
 		default_keys = [c["key"] for c in SITE_DEFAULT_COLUMNS["CRM Deal"]]
 		self.assertEqual([c["key"] for c in result["columns"]], default_keys)
@@ -274,12 +367,11 @@ class TestBuiltInDoctypes(IntegrationTestCase):
 
 	def test_get_data_keeps_the_parts_moved_out(self):
 		old = get_data("CRM Deal", "list")
-		scripts = list_view.get_list_scripts("CRM Deal")
 
-		self.assertEqual(old["fields"], list_view.get_column_fields("CRM Deal"))
+		self.assertEqual(old["fields"], list_fields.get_column_fields("CRM Deal"))
 		self.assertEqual(old["views"], get_views("CRM Deal"))
-		self.assertEqual(old["form_script"], scripts["form_script"])
-		self.assertEqual(old["list_script"], scripts["list_script"])
+		self.assertEqual(old["form_script"], get_form_script("CRM Deal"))
+		self.assertEqual(old["list_script"], get_form_script("CRM Deal", "List"))
 		self.assertEqual(set(old), GET_DATA_KEYS)
 
 
@@ -313,7 +405,7 @@ class TestCardsView(IntegrationTestCase):
 		frappe.db.rollback()
 
 	def get_cards(self, **kwargs):
-		return list_view.get_list_view(
+		return list_api.get_list_view(
 			"FCRM Note",
 			filters={"title": ["like", "Cards view note%"]},
 			view_type="cards",
@@ -337,7 +429,7 @@ class TestCardsView(IntegrationTestCase):
 		self.assertEqual(titles["User::Administrator"], "Administrator")
 
 	def test_a_list_dynamic_link_column_loads_its_doctype(self):
-		result = list_view.get_list_view(
+		result = list_api.get_list_view(
 			"FCRM Note",
 			filters={"title": ["like", "Cards view note%"]},
 			columns=[{"key": "reference_docname", "label": "Reference", "type": "Dynamic Link"}],
@@ -346,7 +438,7 @@ class TestCardsView(IntegrationTestCase):
 		self.assertIn(f"CRM Deal::{self.deal.name}", result["link_titles"])
 
 	def test_note_list_has_default_columns(self):
-		result = list_view.get_list_view("FCRM Note", filters={}, view_type="list")
+		result = list_api.get_list_view("FCRM Note", filters={}, view_type="list")
 		self.assertEqual(
 			[column["key"] for column in result["columns"]],
 			["title", "content", "reference_docname", "owner", "modified"],
@@ -373,7 +465,7 @@ class TestListViewDefaults(IntegrationTestCase):
 			f.fieldname for f in meta.fields if f.in_list_view and f.fieldname != meta.title_field
 		]
 
-		result = list_view.get_list_view("ToDo")
+		result = list_api.get_list_view("ToDo")
 
 		keys = [c["key"] for c in result["columns"]]
 		self.assertEqual(keys, [meta.title_field, *in_list_view, "modified"][:7])
@@ -381,11 +473,11 @@ class TestListViewDefaults(IntegrationTestCase):
 		self.assertTrue(result["records"])
 
 	def test_group_by_defaults_to_the_status_select(self):
-		result = list_view.get_list_view("ToDo", view_type="group_by")
+		result = list_api.get_list_view("ToDo", view_type="group_by")
 		self.assertEqual(result["view"]["group_by_field"], "status")
 
 	def test_kanban_cards_have_a_name(self):
-		result = list_view.get_kanban_view("ToDo")
+		result = list_api.get_kanban_view("ToDo")
 		records = [r for column in result["columns"] for r in column["records"]]
 
 		self.assertTrue(records)
@@ -394,12 +486,12 @@ class TestListViewDefaults(IntegrationTestCase):
 
 	def test_kanban_column_field_must_be_a_select_or_link(self):
 		with self.assertRaises(frappe.ValidationError):
-			list_view.get_kanban_view("ToDo", column_field="description")
+			list_api.get_kanban_view("ToDo", column_field="description")
 		with self.assertRaises(frappe.ValidationError):
-			list_view.get_kanban_view("ToDo", column_field="no_such_field")
+			list_api.get_kanban_view("ToDo", column_field="no_such_field")
 
 	def test_kanban_without_a_select_field_has_no_columns(self):
-		result = list_view.get_kanban_view("Note")
+		result = list_api.get_kanban_view("Note")
 		self.assertIsNone(result["view"]["column_field"])
 		self.assertEqual(result["columns"], [])
 		self.assertEqual(result["view"]["title_field"], "title")
@@ -417,7 +509,7 @@ class TestListViewDefaults(IntegrationTestCase):
 			rows='["name"]',
 		).insert()
 
-		result = list_view.get_list_view("ToDo", view_name=view.name)
+		result = list_api.get_list_view("ToDo", view_name=view.name)
 
 		self.assertEqual(result["view"]["filters"], {"status": "Open"})
 		self.assertEqual(result["view"]["order_by"], "creation asc")
@@ -426,7 +518,7 @@ class TestListViewDefaults(IntegrationTestCase):
 
 		frappe.set_user("crm.user1@example.com")
 		with self.assertRaises(frappe.PermissionError):
-			list_view.get_list_view("ToDo", view_name=view.name)
+			list_api.get_list_view("ToDo", view_name=view.name)
 
 
 class TestMetaListDefaults(IntegrationTestCase):
@@ -465,7 +557,17 @@ class TestMetaListDefaults(IntegrationTestCase):
 		defaults = meta_defaults([field("status", "Select", options="Draft\nPaid")], is_submittable=1)
 		self.assertEqual(keys(defaults), ["name", "status", "modified"])
 
-	def test_group_by_field_prefers_status_then_list_view_select(self):
+	def test_group_by_field_is_status_else_owner(self):
+		# status only when the Group by menu offers it: a Select or Link that shows
+		self.assertEqual(meta_defaults([field("status", "Select", options="Open")]).group_by_field, "status")
+		self.assertEqual(meta_defaults([field("status", "Link", options="User")]).group_by_field, "status")
+		self.assertEqual(meta_defaults([field("status")]).group_by_field, "owner")
+		hidden = field("status", "Select", options="Open", hidden=1)
+		self.assertEqual(meta_defaults([hidden]).group_by_field, "owner")
+		kind = field("kind", "Select", options="A\nB", in_list_view=1)
+		self.assertEqual(meta_defaults([kind]).group_by_field, "owner")
+
+	def test_kanban_field_prefers_status_then_list_view_select(self):
 		region = field("region", "Select", options="N\nS")
 		kind = field("kind", "Select", options="A\nB", in_list_view=1)
 		status = field("status", "Select", options="Open\nClosed")
@@ -502,13 +604,13 @@ class TestVirtualFieldsAreNotQueryable(IntegrationTestCase):
 		self.addCleanup(patcher.stop)
 
 	def test_sort_fields_skip_virtual_fields(self):
-		self.assert_offers_only_city(list_view.get_sort_fields("ToDo"))
+		self.assert_offers_only_city(list_fields.get_sort_fields("ToDo"))
 
 	def test_filter_fields_skip_virtual_fields(self):
-		self.assert_offers_only_city(list_view.get_filter_fields("ToDo"))
+		self.assert_offers_only_city(list_fields.get_filter_fields("ToDo"))
 
 	def test_group_by_fields_skip_virtual_fields(self):
-		self.assert_offers_only_city(list_view.get_group_by_fields("ToDo"))
+		self.assert_offers_only_city(list_fields.get_group_by_fields("ToDo"))
 
 	def assert_offers_only_city(self, fields):
 		fieldnames = {f["fieldname"] for f in fields}
@@ -578,13 +680,13 @@ class TestListViewPaging(IntegrationTestCase):
 		frappe.db.rollback()
 
 	def get_names(self, **kwargs):
-		result = list_view.get_list_view(
+		result = list_api.get_list_view(
 			"ToDo", filters=COUNT_LIMIT_FILTERS, order_by="description asc", **kwargs
 		)
 		return [record["name"] for record in result["records"]]
 
 	def test_page_length_is_bounded(self):
-		with patch.object(list_view, "MAX_PAGE_LENGTH", 2):
+		with patch.object(list_api, "MAX_PAGE_LENGTH", 2):
 			self.assertEqual(len(self.get_names(page_length=100_000)), 2)
 		self.assertEqual(len(self.get_names(page_length=0)), 1)
 

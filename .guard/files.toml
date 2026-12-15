@@ -1,4 +1,8 @@
 [[files]]
-path = ".pi/SPEC.md"
-description = "Stable form scripting API contracts: script class, lifecycle and field hooks, formDialog and helpers."
-scope = ["frontend/src/data/**", "frontend/src/utils/**", "frontend/src/components/FieldLayout/**", "frontend/src/components/Modals/FieldLayoutDialog*.vue"]
+path = "AGENTS.md"
+description = "Where things live in CRM, where new whitelisted methods go, tests, commits and pull requests."
+
+[[files]]
+path = "crm/api/CONVENTIONS.md"
+description = "Rules for whitelisted methods and controller hooks, and the rule ids of the automatic check."
+scope = ["crm/**/*.py"]

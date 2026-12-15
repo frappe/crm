@@ -69,12 +69,12 @@ async function save() {
 
 async function addToContact(value) {
   const contact = props.contact
-  await call('crm.api.contact.create_new', {
+  await call('crm.api.contact.add_email_or_phone', {
     contact,
     field: 'mobile_no',
     value,
   })
-  await call('crm.api.contact.set_as_primary', {
+  await call('crm.api.contact.set_primary_email_or_phone', {
     contact,
     field: 'mobile_no',
     value,

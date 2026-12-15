@@ -299,6 +299,7 @@ export function getRecordTabs({
           label: 'Notes',
           iconLeft: 'lucide-notebook-pen',
           type: 'note',
+          pinnedLast: true,
         },
         can.note,
       ),
@@ -353,10 +354,13 @@ export function addActivityMenu(tabs, { isPhone = false } = {}) {
     actions.splice(email + 1, 0, withAction(COMMENTS_TAB, true).action)
   }
   if (!actions.length) return tabs
-  const items = actions.map((action) => ({
-    ...action,
-    label: action.menuLabel || action.label,
-  }))
+  // a short label keeps the tab's own as `fullLabel`, for a right-click
+  // menu, which has no `New` before it
+  const items = actions.map((action) =>
+    action.menuLabel
+      ? { ...action, label: action.menuLabel, fullLabel: action.label }
+      : action,
+  )
   return tabs.map((tab) =>
     tab.value === 'activity'
       ? { ...tab, action: { label: 'New', items } }
@@ -379,14 +383,24 @@ export function getTabActivities(activities, tab) {
 }
 
 /**
+ * The feed's rows with the pinned ones (`data.pinned`, such as a pinned note)
+ * moved to its newest end, where the feed opens: read from there, pinned rows
+ * come first, then the newest. Each part keeps its order.
+ */
+export function movePinnedToEnd(rows) {
+  const isPinned = (row) => Boolean(row.data?.pinned)
+  return [...rows.filter((row) => !isPinned(row)), ...rows.filter(isPinned)]
+}
+
+/**
  * The side panel's quick actions in row order. Email (where the doctype takes
  * email) and Comment wear their labels while the panel is wide enough; the
  * rest are icons. Email is `defaultHidden`, as the composer writes one too: it
- * shows once a page script sets `quickActions.email.hidden: false`. Attach
- * only on a record the user may change; Print only with print permission. New
- * task and New note, where the user may add one, stay in the ⋯ menu
- * (`menuOnly`): the Tasks and Notes tabs hold them too. Each names the key
- * that runs it (`shortcut`).
+ * shows once a page script sets `quickActions.email.hidden: false`. Find a
+ * field (⌘J) only on a computer. Attach only on a record the user may change;
+ * Print only with print permission. New task and New note, where the user
+ * may add one, stay in the ⋯ menu (`menuOnly`): the Tasks and Notes tabs hold
+ * them too. Each names the key that runs it (`shortcut`).
  */
 export function getPanelQuickActions({
   canEmail,
@@ -394,6 +408,7 @@ export function getPanelQuickActions({
   canPrint,
   canTask,
   canNote,
+  canFindField,
 }) {
   return [
     canEmail && {
@@ -408,6 +423,13 @@ export function getPanelQuickActions({
       label: 'Comment',
       icon: 'lucide-message-square',
       shortcut: SHORTCUTS.comment,
+    },
+    canFindField && {
+      key: 'findField',
+      label: 'Find a field',
+      icon: 'lucide-search',
+      iconOnly: true,
+      shortcut: SHORTCUTS.findField,
     },
     canAttach && {
       key: 'attach',

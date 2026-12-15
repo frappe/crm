@@ -21,7 +21,7 @@ def get_context():
 
 	redirect_to_set_password()
 	if will_see_guided_setup():
-		from crm.demo.api import queue_demo_data
+		from crm.demo.data import queue_demo_data
 
 		queue_demo_data()
 
@@ -79,6 +79,7 @@ def get_context_for_dev():
 def get_boot():
 	from frappe.core.doctype.user.user import needs_password_setup
 
+	from crm.api.connector import has_pending_return
 	from crm.fcrm.sidebar import get_items_for_boot
 
 	return frappe._dict(
@@ -96,6 +97,7 @@ def get_boot():
 			"is_fc_site": is_fc_site(),
 			"needs_password_setup": frappe.session.user != "Guest" and needs_password_setup(),
 			"crm_setup_pending": will_see_guided_setup(),
+			"connector_return_pending": has_pending_return(),
 			"cloud_settings": get_cloud_settings(),
 			"translated_doctypes": get_translated_doctypes(),
 			"translated_messages": get_messages_for_boot(),

@@ -1,4 +1,4 @@
-import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
+import { openCustomizeDialog } from '@/components/CustomizeDialog/customizeDialog'
 import { isPhone } from '@/composables/phone'
 import { isMobileView } from '@/composables/settings'
 import { deleteDocument } from '@/data/document'
@@ -11,7 +11,7 @@ import { announceRecordDialogWrite, openFullPage } from '@/utils/recordDialog'
 import { getRecordDialogActions } from '@/utils/recordDialogActions'
 import { withoutPlacedItems } from '@/utils/recordBody'
 import { SHORTCUTS } from '@/utils/shortcuts'
-import { toast } from 'frappe-ui'
+import { call, toast } from 'frappe-ui'
 import { computed, nextTick, toValue } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -61,7 +61,11 @@ export function confirmRecordDelete({
  * `hasFullPage` adds Open full page. `close` closes the host; `onLeave` runs
  * before the host leaves on its own (Open full page, Delete). `closesByBack`:
  * the host closes by Back, so the delete confirm takes no history entry, which
- * would take that Back.
+ * would take that Back. `keepHeaderItem(item, doc)`: false leaves a header
+ * item out, as a timeline row's Open Deal on that deal's own page.
+ * `hideUnder(isHidden)`: Edit fields hides the host under the Customize dialog
+ * and shows it again once that closes (or closes it, the record gone by
+ * then); without it, Edit fields closes the host.
  */
 export function useRecordActions({
   doctype,
@@ -76,6 +80,8 @@ export function useRecordActions({
   hasFooter = () => !isPhone.value,
   close = () => {},
   onLeave = () => {},
+  keepHeaderItem = () => true,
+  hideUnder = null,
 }) {
   const router = useRouter()
   const { isManager } = usersStore()
@@ -85,10 +91,28 @@ export function useRecordActions({
     copyToClipboard(new URL(router.resolve(route).href, location.origin).href)
   }
 
+  // the record dialog's Customize part: its Quick Entry layout
   function openLayout() {
-    showQuickEntryModal.value = true
-    quickEntryProps.value = { doctype }
-    nextTick(close)
+    const record = toValue(name)
+    openCustomizeDialog({
+      doctype,
+      docname: record,
+      doc: document.doc,
+      initialPart: 'Quick Entry',
+      afterClose: hideUnder && (() => showAgain(record)),
+    })
+    if (hideUnder) hideUnder(true)
+    else nextTick(close)
+  }
+
+  // a record deleted while the Customize dialog was open is not shown again
+  async function showAgain(record) {
+    const count = await call('frappe.client.get_count', {
+      doctype,
+      filters: { name: record },
+    })
+    if (count) hideUnder(false)
+    else close()
   }
 
   // the full page takes the record with any unsaved edits, so nothing is asked
@@ -117,7 +141,7 @@ export function useRecordActions({
       headerItems: withoutPlacedItems(
         getHeaderItems(document),
         document.body?.header,
-      ),
+      ).filter((item) => keepHeaderItem(item, document.doc)),
       quickActions: saved ? document.quickActions || [] : [],
       hasFooter: toValue(hasFooter),
       close,
@@ -131,8 +155,8 @@ export function useRecordActions({
           },
           isManager() &&
             !isMobileView.value && {
-              label: __('Edit fields layout'),
-              icon: 'lucide-layout-panel-top',
+              label: __('Edit fields'),
+              icon: 'lucide-layout-panel-left',
               onClick: openLayout,
             },
           hasFullPage && {

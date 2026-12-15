@@ -9,7 +9,7 @@ export default {
   },
   async onOpen(page) {
     page.state.canQuote = await page.call(
-      'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.can_create_quotations',
+      'crm.api.integrations.ui.can_create_quotations',
     )
   },
 }

@@ -1,0 +1,16 @@
+{
+ "Quick Entry": [
+  {
+   "columns": [
+    {
+     "fields": [
+      "title",
+      "content"
+     ],
+     "name": "column_o2s9"
+    }
+   ],
+   "name": "details_section"
+  }
+ ]
+}

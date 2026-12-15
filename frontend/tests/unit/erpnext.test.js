@@ -10,8 +10,9 @@ describe('canViewQuotations', () => {
 
     expect(canViewQuotations.value).toBe(false)
     expect(createResource).toHaveBeenCalledTimes(1)
-    const [[{ url, auto, onSuccess }]] = createResource.mock.calls
-    expect(url).toMatch(/erpnext_crm_settings\.can_view_quotations$/)
+    const [[{ url, method, auto, onSuccess }]] = createResource.mock.calls
+    expect(url).toMatch(/crm\.api\.integrations\.ui\.can_view_quotations$/)
+    expect(method).toBe('GET')
     expect(auto).toBe(true)
 
     onSuccess(1)
@@ -28,7 +29,7 @@ describe('canCreateQuotations', () => {
     expect(canCreateQuotations.value).toBe(false)
     expect(createResource).toHaveBeenCalledTimes(1)
     const [[{ url, onSuccess }]] = createResource.mock.calls
-    expect(url).toMatch(/erpnext_crm_settings\.can_create_quotations$/)
+    expect(url).toMatch(/crm\.api\.integrations\.ui\.can_create_quotations$/)
 
     onSuccess(true)
     expect(canCreateQuotations.value).toBe(true)

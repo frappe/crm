@@ -78,12 +78,26 @@ export function isPageWord(slug) {
   return pageWords.has(slug)
 }
 
+/** The query key that draws a doctype's standard page though an app's page replaces it. */
+export const STANDARD_PAGE_QUERY = 'standard'
+
 /**
  * The route to a doctype's list, or to one record when `name` is given.
  * A doctype with a built-in page gets that page; any other its generic page.
- * Returns null when the doctype does not open in CRM.
+ * `standard`: the standard page, though an app's page replaces it
+ * (pageFiles/pages.js). Returns null when the doctype does not open in CRM.
  */
-export function getDoctypeRoute(doctype, name = null, { viewType, view } = {}) {
+export function getDoctypeRoute(
+  doctype,
+  name = null,
+  { viewType, view, standard = false } = {},
+) {
+  const route = getPageRoute(doctype, name, { viewType, view })
+  if (!route || !standard) return route
+  return { ...route, query: { ...route.query, [STANDARD_PAGE_QUERY]: '1' } }
+}
+
+function getPageRoute(doctype, name, { viewType, view }) {
   if (name != null) return getRecordRoute(doctype, name, { viewType, view })
   const query = view ? { view } : {}
   const page = getBuiltInPage(doctype)
@@ -149,6 +163,17 @@ export function getRouteRecord(route) {
   )
   const name = doctype && route.params[BUILT_IN_PAGES[doctype].param]
   return name ? { doctype, name } : null
+}
+
+/** The doctype a list route shows, built-in or generic; null for any other route. */
+export function getListDoctype(route) {
+  if (route.name === 'Generic List') {
+    return getDoctypeFromSlug(route.params.slug)
+  }
+  const doctype = Object.keys(BUILT_IN_PAGES).find(
+    (doctype) => BUILT_IN_PAGES[doctype].list === route.name,
+  )
+  return doctype || null
 }
 
 /**

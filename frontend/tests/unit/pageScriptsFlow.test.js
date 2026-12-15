@@ -11,14 +11,14 @@ const { getDiffNote, getFlowMessage, getLineDiff, readFlowTurn, useFlowDraft } =
   await import('@/components/PageScripts/flowDraft')
 const { askFlow } = await import('@/components/FlowChat/askFlow')
 
-const CHECK = 'crm.api.scripts.check_script'
-const SAVE = 'crm.api.scripts.save_script'
+const CHECK = 'crm.api.customize.check_script'
+const SAVE = 'crm.api.customize.save_script'
 
 // Flow's log as `entries` serves it, one batch per read
 function serve(batches, session) {
   call.mockReset()
   call.mockImplementation(async (method) => {
-    if (method === 'crm.api.home.ask_flow') return { session }
+    if (method === 'crm.api.home.ui.ask_flow') return { session }
     if (method === 'frappe.flow.api.entries')
       return { entries: batches.shift() || [] }
     return {}
@@ -77,7 +77,7 @@ describe('Page scripts Flow: reading a turn', () => {
   it('takes the draft from the last check_script call and its result', () => {
     const turn = readFlowTurn(
       [
-        toolCall('1', 'crm.api.scripts.get_script_context', {}),
+        toolCall('1', 'crm.api.customize.get_script_context', {}),
         toolResult('1', {}),
         toolCall('2', CHECK, { doctype: 'CRM Lead', script: 'first' }),
         toolResult('2', { problems: [{ level: 'error', message: 'x' }] }),

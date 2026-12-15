@@ -49,6 +49,7 @@ export const SHORTCUTS = {
   task: { key: 't', scope: 'record' },
   logCall: { key: 'l', scope: 'record' },
   attach: { key: 'u', scope: 'record' },
+  findField: { key: 'j', mod: true, scope: 'record' },
   deleteRecord: {
     key: 'Backspace',
     also: 'Delete',

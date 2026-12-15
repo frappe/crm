@@ -32,7 +32,7 @@ export function createRelatedRecords() {
     asking = key
     try {
       const rows = await frappeRequest({
-        url: 'crm.api.command_palette.get_related_records',
+        url: 'crm.api.search.ui.get_related_records',
         method: 'GET',
         params: { doctype: record.doctype, name: record.name },
       })

@@ -1,0 +1,26 @@
+{
+ "Quick Entry": [
+  {
+   "columns": [
+    {
+     "fields": [
+      "type",
+      "from",
+      "duration"
+     ],
+     "name": "column_uMSG"
+    },
+    {
+     "fields": [
+      "to",
+      "status",
+      "caller",
+      "receiver"
+     ],
+     "name": "column_wiZT"
+    }
+   ],
+   "name": "details_section"
+  }
+ ]
+}

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LayoutList } from '@/components/GenericRecord/customize/layoutList'
 import {
-  getFieldCounts,
   getShownActions,
   getQuickActionItems,
   getSectionItems,
@@ -50,8 +49,7 @@ describe('getSectionItems', () => {
   it('says when SLA and Connections show, and which sections can start collapsed', () => {
     const items = getSectionItems([
       { name: 'sla' },
-      { name: 'details', label: 'Details', columns: [], opened: false },
-      { name: 'contacts', label: 'Contacts', linkedList: {} },
+      { name: 'contacts', label: 'Contacts', linkedList: {}, opened: false },
       { name: 'connections', isShown: false },
     ])
     expect(
@@ -63,11 +61,35 @@ describe('getSectionItems', () => {
       ]),
     ).toEqual([
       ['SLA', true, false, false],
-      ['Details', true, true, true],
-      ['Contacts', true, true, false],
+      ['Contacts', true, true, true],
       ['Connections', false, false, false],
     ])
     expect(items[0].reason).toBe('Shows when this record has an SLA')
+  })
+
+  it('makes the field sections one Fields card in the place of the first', () => {
+    const items = getSectionItems([
+      { name: 'people', sticky: true },
+      {
+        name: 'details',
+        label: 'Details',
+        columns: [{ fields: ['a', 'b'] }, { fields: ['c'] }],
+        sticky: true,
+      },
+      { name: 'sla' },
+      { name: 'org', label: 'Organization', columns: [{}], isShown: false },
+    ])
+    expect(items.map((item) => item.name)).toEqual(['people', 'fields', 'sla'])
+    expect(items[1]).toMatchObject({
+      label: 'Fields',
+      isShown: true,
+      isSticky: true,
+      canCollapse: false,
+      lines: [
+        { name: 'details', label: 'Details', count: 3 },
+        { name: 'org', label: 'Organization', count: 0 },
+      ],
+    })
   })
 })
 
@@ -120,24 +142,30 @@ describe('getNotices', () => {
   })
 
   it('lists each problem by line when Save was refused', () => {
+    const opened = []
     const notices = getNotices(
       state({
         problems: [{ line: 4, message: 'Bad key' }, { message: 'Oops' }],
       }),
+      (name) => opened.push(name),
     )
     expect(notices[0].theme).toBe('red')
     expect(notices[0].lines).toEqual(['Line 4: Bad key', 'Oops'])
     expect(notices[0].action.label).toBe('Open script')
+    notices[0].action.onClick()
+    expect(opened).toEqual(['Lead script'])
   })
 
-  it('names the list whose order the script works out in code', () => {
+  it('has no Open script button for one who cannot open Page scripts', () => {
+    const notices = getNotices(state({ isCode: true }))
+    expect(notices[0].action).toBeFalsy()
+  })
+
+  it('says nothing of what the script sets in code: the items say it', () => {
     const notices = getNotices(
-      state({ tabs: { isOrderCode: true, isItemsCode: false } }),
+      state({ tabs: { isOrderCode: true, isItemsCode: true } }),
     )
-    expect(notices.map((notice) => notice.title)).toEqual([
-      'Tab order is set in the page script. You can still hide and add tabs.',
-    ])
-    expect(notices[0].action.label).toBe('Open script')
+    expect(notices).toEqual([])
   })
 
   it('says only that the script is code when it is not a plain object', () => {
@@ -188,19 +216,5 @@ describe('getShownActions', () => {
     list.move(['print', 'email', 'copy_link', 'call'])
     list.hide('copy_link')
     expect(keys(list)).toEqual(['print', 'newTask', 'call'])
-  })
-})
-
-describe('getFieldCounts', () => {
-  it('counts the fields of field sections only', () => {
-    const sections = [
-      { name: 'sla' },
-      {
-        name: 'details',
-        columns: [{ fields: ['a', 'b'] }, { fields: ['c'] }],
-      },
-      { name: 'empty', columns: [{}] },
-    ]
-    expect(getFieldCounts(sections)).toEqual({ details: 3, empty: 0 })
   })
 })

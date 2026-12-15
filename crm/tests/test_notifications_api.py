@@ -3,14 +3,8 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import notifications
-from crm.api.notifications import (
-	NOTIFICATIONS_PAGE_LENGTH,
-	get_notifications,
-	get_unread_count,
-	mark_as_read,
-)
-from crm.tests.test_record_api import AgentApiRules
+from crm.api.me import get_notifications, get_unread_count, mark_as_read
+from crm.api.me.notifications import NOTIFICATIONS_PAGE_LENGTH
 
 USER1 = "crm.user1@example.com"
 USER2 = "crm.user2@example.com"
@@ -77,7 +71,7 @@ class TestNotificationsAPI(IntegrationTestCase):
 		make_notification(USER2)
 
 		frappe.set_user(USER1)
-		with patch("crm.api.notifications.frappe.publish_realtime") as publish:
+		with patch("crm.api.me.frappe.publish_realtime") as publish:
 			mark_as_read()
 
 		self.assertEqual(get_unread_count(), 0)
@@ -149,7 +143,7 @@ class TestNotificationsAPI(IntegrationTestCase):
 		self.assertEqual(row["title"], "Call Ada")
 
 	def test_response_contract(self):
-		"""Keys and types of crm.api.notifications.get_notifications."""
+		"""Keys and types of crm.api.me.get_notifications."""
 		make_notification(USER1, reference_doctype="CRM Deal", reference_name="CRM-DEAL-1")
 
 		frappe.set_user(USER1)
@@ -233,9 +227,3 @@ class TestNotificationsAPI(IntegrationTestCase):
 			opened,
 			[("CRM Deal", "CRM-DEAL-1", ""), ("CRM Task", "TASK-1", ""), ("CRM Task", "TASK-1", "")],
 		)
-
-
-class TestNotificationsApiRules(AgentApiRules, IntegrationTestCase):
-	api_module = notifications
-	methods = frozenset({"get_notifications", "get_unread_count", "mark_as_read"})
-	reads = frozenset({"get_notifications", "get_unread_count"})

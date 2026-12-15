@@ -14,7 +14,7 @@ let loading = null
 export function refreshSearchableDoctypes(now = Date.now()) {
   if (loading || now - loadedAt < REFRESH_AFTER) return loading
   loading = frappeRequest({
-    url: 'crm.api.command_palette.get_searchable_doctypes',
+    url: 'crm.api.search.ui.get_searchable_doctypes',
     method: 'GET',
   })
     .then((rows) => {

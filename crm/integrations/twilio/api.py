@@ -7,7 +7,9 @@ from twilio.request_validator import RequestValidator
 from twilio.twiml.voice_response import VoiceResponse
 from werkzeug.wrappers import Response
 
-from crm.integrations.api import find_contact_by_phone_number
+from crm.api.deprecation import moved_to
+from crm.api.integrations import ui
+from crm.integrations.phone_lookup import find_contact_by_phone_number
 
 from .sla import enqueue_call_response
 from .twilio_handler import IncomingCall, Twilio, TwilioCallDetails
@@ -51,27 +53,9 @@ def get_request_url() -> str:
 
 
 @frappe.whitelist()
-def is_enabled():
-	return frappe.db.get_single_value("CRM Twilio Settings", "enabled")
-
-
-@frappe.whitelist()
+@moved_to(ui.generate_access_token)
 def generate_access_token():
-	"""Returns access token that is required to authenticate Twilio Client SDK."""
-	twilio = Twilio.connect()
-	if not twilio:
-		return {}
-
-	from_number = frappe.db.get_value("CRM Telephony Agent", frappe.session.user, "twilio_number")
-	if not from_number:
-		return {
-			"ok": False,
-			"error": "caller_phone_identity_missing",
-			"detail": "Phone number is not mapped to the caller",
-		}
-
-	token = twilio.generate_voice_access_token(identity=frappe.session.user)
-	return {"token": frappe.safe_decode(token)}
+	return ui.generate_access_token()
 
 
 # webhook authenticity is enforced by validate_twilio_request(); guest access itself is unchanged
@@ -179,10 +163,6 @@ def update_call_log(call_sid, status=None):
 	except Exception:
 		frappe.log_error(title="Error while updating call record")
 		frappe.db.commit()
-
-
-def get_twilio_settings():
-	return frappe.get_single("CRM Twilio Settings")
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"], rate_limit=None)  # nosemgrep: guest-whitelisted-method

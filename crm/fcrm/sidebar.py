@@ -10,7 +10,7 @@ from frappe.desk.doctype.custom_sidebar.custom_sidebar import (
 from frappe.desk.doctype.sidebar.sidebar import item_key
 from frappe.permissions import get_doctypes_with_read
 
-from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_visibility_filters
+from crm.api.lists.views import get_visibility_filters
 
 SIDEBAR = "Frappe CRM"
 SECTION = "Section Break"
@@ -138,14 +138,19 @@ def check_sent_rows(items: list[dict]) -> None:
 
 def search_doctypes(txt: str, limit: int = 20) -> list[str]:
 	"""DocTypes the user can read that have a list to open, by part of the name."""
-	readable = set(get_doctypes_with_read())
-	names = frappe.get_all(
+	return frappe.get_all(
 		"DocType",
-		filters={"istable": 0, "issingle": 0, "is_virtual": 0, "name": ["like", f"%{txt}%"]},
+		filters=[
+			["istable", "=", 0],
+			["issingle", "=", 0],
+			["is_virtual", "=", 0],
+			["name", "like", f"%{txt}%"],
+			["name", "in", get_doctypes_with_read()],
+		],
 		pluck="name",
 		order_by="name asc",
+		limit=limit,
 	)
-	return [name for name in names if name in readable][:limit]
 
 
 def validate_layer(doc, method=None):

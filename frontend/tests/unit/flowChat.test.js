@@ -289,7 +289,7 @@ describe('ask', () => {
 
   it('starts a chat with the page record and reads its log', async () => {
     call.mockImplementation((method) =>
-      method === 'crm.api.home.ask_flow'
+      method === 'crm.api.home.ui.ask_flow'
         ? Promise.resolve({ session: 'S-2' })
         : Promise.resolve({
             entries: [
@@ -310,7 +310,7 @@ describe('ask', () => {
       title: '',
     }
     await ask('How many open deals?', { context })
-    expect(call).toHaveBeenCalledWith('crm.api.home.ask_flow', {
+    expect(call).toHaveBeenCalledWith('crm.api.home.ui.ask_flow', {
       message:
         'Context: I am looking at CRM Deal CRM-DEAL-2026-00008, doctype "CRM Deal".\n\nHow many open deals?',
     })
@@ -565,7 +565,7 @@ describe('page script saves', () => {
     id: 'C-9',
     name: 'call_api',
     args: {
-      method: 'crm.api.scripts.save_script',
+      method: 'crm.api.customize.save_script',
       args: { doctype: 'CRM Lead', view: 'Form', script: 'export default {}' },
     },
   }
@@ -574,7 +574,7 @@ describe('page script saves', () => {
     expect(summarizeCall(SAVE).pageScript).toEqual(SAVE.args.args)
     const action = {
       name: 'run_action',
-      args: { action: 'crm.api.scripts.save_script', args: SAVE.args.args },
+      args: { action: 'crm.api.customize.save_script', args: SAVE.args.args },
     }
     expect(summarizeCall(action).pageScript).toEqual(SAVE.args.args)
     expect(summarizeCall(NOTE_CALL).pageScript).toBeUndefined()

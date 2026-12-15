@@ -63,3 +63,7 @@ crm.patches.v1_0.restore_standard_view_filters
 crm.patches.v1_0.delete_standard_form_scripts
 crm.patches.v1_0.create_site_default_list_views
 crm.patches.v1_0.move_default_views_to_user_defaults
+crm.patches.v1_0.set_data_import_list_defaults
+crm.patches.v1_0.create_manager_dashboard
+crm.patches.v1_0.drop_layouts_equal_to_app_files
+crm.patches.v1_0.add_lost_reason_section_to_site_side_panels

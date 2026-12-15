@@ -5,17 +5,16 @@ from frappe.desk.form.assign_to import add as assign
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now_datetime, nowdate
 
-from crm.api.home import (
-	LANDING_PAGE_KEY,
-	get_counts,
+from crm.api.home import get_counts
+from crm.api.home.ui import (
 	get_default_layout,
 	get_layout,
 	reset_default_layout,
 	reset_layout,
 	save_default_layout,
 	save_layout,
-	set_landing_page,
 )
+from crm.api.me import LANDING_PAGE_KEY, set_landing_page
 from crm.fcrm.doctype.crm_dashboard.home_layout import (
 	GRID_COLUMNS,
 	WIDGETS,
@@ -382,13 +381,13 @@ class TestReadOnlyApis(IntegrationTestCase):
 		for method in (
 			home.get_counts,
 			home.get_brief,
-			home.get_brief_count,
-			home.get_brief_records,
+			home.ui.get_brief_count,
+			home.ui.get_brief_records,
 			home.get_widget,
 			home.get_tab,
-			home.get_ask_flow,
+			home.ui.get_ask_flow,
 			dashboard.get_chart,
-			dashboard.get_chart_options,
+			dashboard.ui.get_chart_options,
 		):
 			with self.subTest(method=method.__name__):
 				self.assertIn(method, frappe.whitelisted)

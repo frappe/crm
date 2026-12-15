@@ -40,8 +40,22 @@
           :key="type"
           #[`item-${type}`]="{ activity }"
         >
+          <!-- a task, note or call row has its dialog's menu -->
+          <RecordRowMenu
+            v-if="renderer.doctype && activity.data?.name"
+            :doctype="renderer.doctype"
+            :row="activity.data"
+          >
+            <component
+              :is="renderer.row"
+              :activity="activity"
+              :tab="tab"
+              @changed="reloadRecordActivities(doctype, name)"
+            />
+          </RecordRowMenu>
           <component
             :is="renderer.row"
+            v-else
             :activity="activity"
             :tab="tab"
             @changed="reloadRecordActivities(doctype, name)"
@@ -87,8 +101,10 @@ import {
   getPlainRowTypes,
   getTimelineRows,
 } from '@/components/GenericRecord/timeline/rows'
+import RecordRowMenu from '@/components/GenericRecord/timeline/RecordRowMenu.vue'
 import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
 import { reloadRecordActivities } from '@/data/recordActivities'
+import { movePinnedToEnd } from '@/utils/recordPage'
 import { preloadRecordDialog } from '@/utils/recordDialogOpen'
 import { Button } from 'frappe-ui'
 import { computed, provide, watchEffect } from 'vue'
@@ -110,18 +126,23 @@ const props = defineProps({
   action: { type: Object, default: null },
   /** Room kept clear at the feed's foot for the page's composer band. */
   bottomInset: { type: Number, default: 0 },
+  /** Pinned rows sit at the feed's newest end, where it opens (the Notes tab). */
+  pinnedLast: { type: Boolean, default: false },
   /** A doctype script's `timelineRows`: renderers by row type over CRM's. */
   timelineRows: { type: Object, default: null },
 })
 
 const emit = defineEmits(['runAction'])
 
-const feed = computed(() =>
-  getFromRecordRows(props.activities, props.allActivities || props.activities, {
-    doctype: props.doctype,
-    name: props.name,
-  }),
-)
+// pinned rows move after the other record's rows are put in their block
+const feed = computed(() => {
+  const rows = getFromRecordRows(
+    props.activities,
+    props.allActivities || props.activities,
+    { doctype: props.doctype, name: props.name },
+  )
+  return props.pinnedLast ? movePinnedToEnd(rows) : rows
+})
 // the email row's reply and follow-ups act on this record
 provide(
   'timelineRecord',

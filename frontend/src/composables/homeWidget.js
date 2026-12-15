@@ -1,5 +1,5 @@
 import { usersStore } from '@/stores/users'
-import { call, createResource, toast } from 'frappe-ui'
+import { call, createResource, frappeRequest, toast } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 
 export const homeVersion = ref(0)
@@ -21,9 +21,25 @@ export function recall(key) {
   return lastSeen.get(JSON.stringify(key))
 }
 
+// A GET sends every param as text, so empty ones are left out instead of reading "undefined".
+export function withoutEmpty(params) {
+  return Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value != null && value !== ''),
+  )
+}
+
+export function get(method, params = {}) {
+  return frappeRequest({
+    url: method,
+    method: 'GET',
+    params: withoutEmpty(params),
+  })
+}
+
 export function useAskFlow() {
   const resource = createResource({
-    url: 'crm.api.home.get_ask_flow',
+    url: 'crm.api.home.ui.get_ask_flow',
+    method: 'GET',
     auto: true,
     initialData: recall(['ask-flow']),
     onSuccess: (data) => remember(['ask-flow'], data),
@@ -58,9 +74,11 @@ export function useHomeWidget(widget, config = () => ({})) {
 }
 
 export function useTabbedHomeWidget(widget, tab, config = () => ({})) {
-  const params = () => ({ widget, tab: tab.value, doctype: config().doctype })
+  const params = () =>
+    withoutEmpty({ widget, tab: tab.value, doctype: config().doctype })
   const resource = createResource({
     url: 'crm.api.home.get_tab',
+    method: 'GET',
     makeParams: params,
     auto: true,
     initialData: recall(['tab', params()]),
@@ -94,7 +112,7 @@ export function useBrief() {
 
   function load(which = tab.value) {
     const asked = generation
-    return call('crm.api.home.get_brief', which ? { tab: which } : {})
+    return get('crm.api.home.get_brief', { tab: which })
       .then((reply) => {
         if (asked !== generation) return
         briefs.value[reply.tab] = reply
@@ -110,7 +128,7 @@ export function useBrief() {
     if (!isManager()) return
     const other = tab.value === 'team' ? 'mine' : 'team'
     const asked = generation
-    call('crm.api.home.get_brief_count', { tab: other }).then((count) => {
+    get('crm.api.home.ui.get_brief_count', { tab: other }).then((count) => {
       if (asked === generation) counts.value[other] = count
     })
   }
@@ -125,11 +143,11 @@ export function useBrief() {
   function setTab(next) {
     tab.value = next
     load(next)
-    call('crm.api.home.set_brief_tab', { tab: next })
+    call('crm.api.home.ui.set_brief_tab', { tab: next })
   }
 
   function setDoctype(doctype) {
-    call('crm.api.home.set_brief_doctype', { doctype }).then(reloadAll)
+    call('crm.api.home.ui.set_brief_doctype', { doctype }).then(reloadAll)
   }
 
   load().then(loadOtherCount)

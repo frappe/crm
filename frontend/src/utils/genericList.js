@@ -5,6 +5,7 @@ import {
   SLA_TIMESTAMP_KEYS,
   hasSla,
 } from '@/utils/slaClock'
+import { standardFieldsMeta } from '@/utils/model'
 import { getListStatusTheme, getStatusMeta } from '@/utils/statusTheme'
 import { isEmailField, isPhoneField } from '@framework/ui/components/Fields'
 
@@ -28,6 +29,10 @@ const BLOCKS = [
 ]
 const SKIPPED = ['SCRIPT', 'STYLE']
 const SPLIT_FIELDTYPES = ['Select', 'Link']
+// owner and modified_by: Links to User that every doctype has and no meta lists
+const STANDARD_USER_FIELDS = ['owner', 'modified_by'].map((fieldname) =>
+  standardFieldsMeta.find((field) => field.fieldname === fieldname),
+)
 const COMMENTS_SHOWN = 99
 // a header label's 13px text, and the room around it for the padding and sort arrow
 const REM_PER_CHAR = 0.45
@@ -68,6 +73,10 @@ export function getCell(column, record, options = {}) {
       showAvatar: !!meta?.image_field,
     }
   }
+  // the server sent a placeholder such as XXXXXXXX, which no fieldtype can format; it leaves
+  // an empty value (a 0) as it is
+  if (meta?.masked_fields?.includes(column.key) && typeof value === 'string')
+    return { ...cell, masked: true }
   if (TIMESTAMP_KEYS.includes(column.key)) return { ...cell, kind: 'timestamp' }
   if (column.key === '_liked_by') return { ...cell, kind: 'like' }
   if (column.key === 'docstatus') {
@@ -279,6 +288,24 @@ export function getSplitFields(fields = []) {
 }
 
 /**
+ * The fields a Kanban or Group by view splits records by. Group by also offers
+ * Owner and Modified By; Kanban does not, as a card cannot move to another owner.
+ */
+export function getViewSplitFields(fields = [], viewType) {
+  if (viewType === 'kanban') return getSplitFields(fields)
+  return getSplitFields(withStandardUserFields(fields))
+}
+
+/** The meta fields plus the standard User links, so a view grouped by owner finds its field. */
+export function withStandardUserFields(fields = []) {
+  const names = new Set(fields.map((field) => field.fieldname))
+  return [
+    ...fields,
+    ...STANDARD_USER_FIELDS.filter((field) => !names.has(field.fieldname)),
+  ]
+}
+
+/**
  * The view types a doctype offers: its views.json's `views`, else list, group
  * by and kanban. Kanban needs a Select or Link field.
  */
@@ -289,11 +316,14 @@ export function getAllowedViews(fields, doctype = null) {
     : views.filter((type) => type !== 'kanban')
 }
 
-/** Bulk actions the user may run, from get_data's permissions. */
-export function getBulkActionOptions(permissions = {}) {
+/**
+ * Bulk actions the user may run, from get_data's permissions. `bulkEdit`
+ * false (a list script's) drops Edit and Assign To.
+ */
+export function getBulkActionOptions(permissions = {}, bulkEdit = true) {
   return {
-    hideEdit: !permissions.write,
-    hideAssign: !permissions.write,
+    hideEdit: !permissions.write || !bulkEdit,
+    hideAssign: !permissions.write || !bulkEdit,
     hideDelete: !permissions.delete,
     showExport: !!permissions.export,
     showSubmit: !!permissions.submit,

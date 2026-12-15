@@ -24,7 +24,7 @@ export function shareLinkTitles(doctype, name) {
 
 function createLinkTitles(doctype, name) {
   return createResource({
-    url: 'crm.api.record.get_link_titles',
+    url: 'crm.api.record.ui.get_link_titles',
     method: 'GET',
     cache: ['link_titles', doctype, name],
     params: { doctype, name },

@@ -10,155 +10,166 @@
        after `bg-surface-gray-1` in the utilities layer and would win. -->
   <div class="relative flex h-full bg-surface-gray-1">
     <Sidebar
-      v-model:collapsed="isSidebarCollapsed"
-      :collapsible="!mobile"
-      :width="mobile ? '260px' : undefined"
+      v-model:collapsed="isCollapsed"
       class="peer/sidebar border-r border-outline-gray-1"
     >
-      <div class="flex h-full flex-col p-2">
-        <UserDropdown :isCollapsed="isCollapsed" />
+      <!-- a right-click on the sidebar's empty space or its brand; its rows have their own -->
+      <ActionContextMenu :groups="sidebarGroups">
+        <div class="flex h-full w-full flex-col p-2">
+          <UserDropdown :isCollapsed="isCollapsed" />
 
-        <div class="mt-2 flex shrink-0 flex-col gap-1">
-          <SidebarItem
-            class="shrink-0"
-            :label="__('Search')"
-            @click="onSearchClick"
-          >
-            <template #prefix>
-              <LucideSearch class="size-4 text-ink-gray-7" />
-            </template>
-            <span class="flex-1 truncate text-sm leading-tighter">
-              {{ __('Search') }}
-            </span>
-            <span
-              v-if="!mobile"
-              class="mr-2 rounded-1 bg-surface-gray-2 px-0.5 py-0 leading-none"
+          <div class="mt-2 flex shrink-0 flex-col gap-1">
+            <!-- Search keeps the browser's menu -->
+            <SidebarItem
+              class="shrink-0"
+              :label="__('Search')"
+              @click="openCommandPalette"
+              @contextmenu.stop
             >
-              <KeyboardShortcut
-                combo="Mod+K"
-                show-plus
-                class="!text-2xs [&_.size-3]:!size-2.5"
-              />
-            </span>
-          </SidebarItem>
-
-          <SidebarItem
-            id="notifications-btn"
-            class="shrink-0"
-            :label="__('Notifications')"
-            :route="mobile ? { name: 'Notifications' } : undefined"
-            :active="mobile && activeItem === 'Notifications'"
-            @click="onNotificationsClick"
-          >
-            <template #prefix>
-              <span class="relative grid size-4 place-items-center">
-                <NotificationsIcon class="size-4 text-ink-gray-7" />
-                <span
-                  v-if="isCollapsed && unreadNotificationsCount"
-                  class="absolute -right-1 -top-1 size-1.5 rounded-full bg-surface-gray-9 ring-1 ring-[var(--surface-gray-1)]"
+              <template #prefix>
+                <LucideSearch class="size-4 text-ink-gray-7" />
+              </template>
+              <span class="flex-1 truncate text-sm leading-tighter">
+                {{ __('Search') }}
+              </span>
+              <span
+                class="mr-2 rounded-1 bg-surface-gray-2 px-0.5 py-0 leading-none"
+              >
+                <KeyboardShortcut
+                  combo="Mod+K"
+                  show-plus
+                  class="!text-2xs [&_.size-3]:!size-2.5"
                 />
               </span>
-            </template>
-            <!-- Not in #suffix: that slot sits outside the button, so a click on
+            </SidebarItem>
+
+            <ActionContextMenu :groups="notificationsGroups">
+              <SidebarItem
+                id="notifications-btn"
+                class="w-full shrink-0"
+                :label="__('Notifications')"
+                @click="toggleNotificationPanel"
+              >
+                <template #prefix>
+                  <span class="relative grid size-4 place-items-center">
+                    <NotificationsIcon class="size-4 text-ink-gray-7" />
+                    <span
+                      v-if="isCollapsed && unreadNotificationsCount"
+                      class="absolute -right-1 -top-1 size-1.5 rounded-full bg-surface-gray-9 ring-1 ring-[var(--surface-gray-1)]"
+                    />
+                  </span>
+                </template>
+                <!-- Not in #suffix: that slot sits outside the button, so a click on
                    the count would not toggle the panel. -->
-            <span class="flex-1 truncate text-sm leading-tighter">
-              {{ __('Notifications') }}
-            </span>
-            <Badge
-              v-if="unreadNotificationsCount"
-              class="mr-2"
-              :label="unreadNotificationsCount"
-              variant="subtle"
-            />
-          </SidebarItem>
-        </div>
+                <span class="flex-1 truncate text-sm leading-tighter">
+                  {{ __('Notifications') }}
+                </span>
+                <Badge
+                  v-if="unreadNotificationsCount"
+                  class="mr-2"
+                  :label="unreadNotificationsCount"
+                  variant="subtle"
+                />
+              </SidebarItem>
+            </ActionContextMenu>
+          </div>
 
-        <!-- In the rail, a short line splits the rows above from the pages.
+          <!-- In the rail, a short line splits the rows above from the pages.
              It keeps its height while open, so no row moves on collapse. -->
-        <div aria-hidden="true" class="mt-2 flex h-px shrink-0 ps-2">
-          <span
-            class="w-4 border-t border-outline-gray-2 transition-opacity duration-300"
-            :class="isCollapsed ? 'opacity-100' : 'opacity-0'"
-          />
-        </div>
+          <div aria-hidden="true" class="mt-2 flex h-px shrink-0 ps-2">
+            <span
+              class="w-4 border-t border-outline-gray-2 transition-opacity duration-300"
+              :class="isCollapsed ? 'opacity-100' : 'opacity-0'"
+            />
+          </div>
 
-        <!-- ScrollArea clips its content, which would slice the active row's
+          <!-- ScrollArea clips its content, which would slice the active row's
              shadow. Widen it to the sidebar edges and pad the viewport back in
              so the shadow has room. While views scroll under the rows above,
              a soft shadow (as on a pinned side panel header) marks the edge. -->
-        <ScrollArea
-          ref="viewsScrollArea"
-          class="-mx-2 min-h-0 flex-1 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-[1] before:h-2 before:bg-gradient-to-b before:from-black/[0.06] before:to-transparent dark:before:from-black/40 before:opacity-0 before:transition-opacity before:duration-150 data-[scrolled]:before:opacity-100"
-          viewportClass="px-2 pt-2"
-          :data-scrolled="viewsScrolled || undefined"
-        >
-          <div class="flex flex-col gap-1">
-            <AppSidebarLink
-              v-for="link in mainLinks"
-              :key="link.key"
-              :link="link"
-              :active="activeItem === link.key"
-              @select="selectItem"
-            />
-            <template v-if="isCollapsed">
-              <div
-                v-if="mainLinks.length && sections.length"
-                aria-hidden="true"
-                class="my-1 flex h-px ps-2"
-              >
-                <span class="w-4 border-t border-outline-gray-2" />
-              </div>
-              <AppSidebarSectionCell
-                v-for="section in sections"
-                :key="section.key"
-                :section="section"
-                :activeItem="activeItem"
-                @select="selectItem"
-              />
-            </template>
-            <template v-else>
-              <!-- Keyed on `opened` too, so a saved Starts closed applies at once. -->
-              <AppSidebarSection
-                v-for="section in sections"
-                :key="`${section.key}:${section.opened}`"
-                :section="section"
-                :activeItem="activeItem"
-                @select="selectItem"
-              />
-            </template>
-          </div>
-        </ScrollArea>
-
-        <div class="mt-auto flex flex-col gap-2 pt-2">
-          <SidebarNoticeStack v-if="!mobile" :isCollapsed="isCollapsed" />
-          <SidebarItem
-            v-if="canSendFeedback"
-            :label="__('Feedback')"
-            @click="openFeedback"
+          <ScrollArea
+            ref="viewsScrollArea"
+            class="-mx-2 min-h-0 flex-1 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-[1] before:h-1.5 before:bg-gradient-to-b before:from-black/[0.04] before:to-transparent dark:before:from-black/30 before:opacity-0 before:transition-opacity before:duration-150 data-[scrolled]:before:opacity-100"
+            viewportClass="px-2 pt-2"
+            :data-scrolled="viewsScrolled || undefined"
           >
-            <template #prefix>
-              <LucideMessageSquare class="size-4 text-ink-gray-7" />
-            </template>
-          </SidebarItem>
-          <UserMenu :isCollapsed="isCollapsed" />
+            <div class="flex flex-col gap-1">
+              <AppSidebarLink
+                v-for="link in mainLinks"
+                :key="link.key"
+                :link="link"
+                :active="activeItem === link.key"
+                @select="selectItem"
+              />
+              <template v-if="isCollapsed">
+                <div
+                  v-if="mainLinks.length && sections.length"
+                  aria-hidden="true"
+                  class="my-1 flex h-px ps-2"
+                >
+                  <span class="w-4 border-t border-outline-gray-2" />
+                </div>
+                <AppSidebarSectionCell
+                  v-for="section in sections"
+                  :key="section.key"
+                  :section="section"
+                  :activeItem="activeItem"
+                  @select="selectItem"
+                />
+              </template>
+              <template v-else>
+                <!-- Keyed on `opened` too, so a saved Starts closed applies at once. -->
+                <AppSidebarSection
+                  v-for="section in sections"
+                  :key="`${section.key}:${section.opened}`"
+                  :section="section"
+                  :activeItem="activeItem"
+                  @select="selectItem"
+                />
+              </template>
+            </div>
+          </ScrollArea>
+
+          <div class="mt-auto flex flex-col gap-2 pt-2">
+            <SidebarNoticeStack :isCollapsed="isCollapsed" />
+            <SidebarItem
+              v-if="canSendFeedback"
+              :label="__('Feedback')"
+              @click="openFeedback"
+            >
+              <template #prefix>
+                <LucideMessageSquare class="size-4 text-ink-gray-7" />
+              </template>
+            </SidebarItem>
+            <!-- the avatar keeps the browser's menu -->
+            <div @contextmenu.stop>
+              <UserMenu :isCollapsed="isCollapsed" />
+            </div>
+          </div>
         </div>
-      </div>
+      </ActionContextMenu>
     </Sidebar>
     <SidebarEdge
-      v-if="!mobile"
       :collapsed="isCollapsed"
-      @toggle="isSidebarCollapsed = !isSidebarCollapsed"
+      @toggle="isCollapsed = !isCollapsed"
     />
-    <Notifications v-if="!mobile" />
+    <Notifications />
   </div>
 
-  <template v-if="!mobile">
-    <Settings />
-    <CustomizeSidebarDialog />
-  </template>
+  <Settings />
+  <CustomizeSidebarDialog />
+  <!-- a sidebar view's Edit or Duplicate, from its right-click menu -->
+  <ViewModal
+    v-if="hostedViewMenu"
+    v-model="hostedViewMenu.viewModal.show"
+    v-model:view="hostedViewMenu.viewModal.view"
+    :doctype="hostedViewMenu.doctype"
+    :options="hostedViewMenu.modalOptions"
+  />
 </template>
 
 <script setup>
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import AppSidebarLink from '@/components/Layouts/AppSidebarLink.vue'
 import AppSidebarSection from '@/components/Layouts/AppSidebarSection.vue'
 import AppSidebarSectionCell from '@/components/Layouts/AppSidebarSectionCell.vue'
@@ -173,6 +184,15 @@ import { chatKey, chatRows, hasChatPage, newChatLink } from '@/utils/chat'
 import { loadRecentChats, recentChats } from '@/components/FlowChat/askFlow'
 import { sidebarItems } from '@/stores/sidebar'
 import CustomizeSidebarDialog from '@/components/CustomizeSidebar/CustomizeSidebarDialog.vue'
+import { openEditor } from '@/components/CustomizeSidebar/editor'
+import {
+  SIDEBAR_MENU,
+  customizeSidebarItem,
+  getNotificationsGroups,
+  getSidebarGroups,
+} from '@/components/Layouts/sidebarMenu'
+import ViewModal from '@/components/Modals/ViewModal.vue'
+import { isMobileView } from '@/composables/settings'
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
 import Notifications from '@/components/Notifications.vue'
 import LucideSearch from '~icons/lucide/search'
@@ -181,10 +201,10 @@ import { openCommandPalette } from '@/composables/useCommandPalette'
 import Settings from '@/components/Settings/Settings.vue'
 import { viewsStore } from '@/stores/views'
 import {
+  notifications,
   unreadNotificationsCount,
   notificationsStore,
 } from '@/stores/notifications'
-import { mobileSidebarOpened, closeMobileSidebar } from '@/composables/settings'
 import { KeyboardShortcut, ScrollArea, Sidebar, SidebarItem } from 'frappe-ui'
 import UserMenu from '@/components/Layouts/UserMenu.vue'
 import SidebarNoticeStack from '@/components/Layouts/SidebarNoticeStack.vue'
@@ -194,29 +214,39 @@ import SidebarEdge from '@/components/Layouts/SidebarEdge.vue'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { SHORTCUTS } from '@/utils/shortcuts'
 import { useScroll, useStorage } from '@vueuse/core'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, provide, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
-
-const props = defineProps({
-  mobile: { type: Boolean, default: false },
-})
 
 const route = useRoute()
 
 const views = viewsStore()
-const { toggle: toggleNotificationPanel } = notificationsStore()
+const { toggle: toggleNotificationPanel, markAllAsRead } = notificationsStore()
 
-const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
-if (!props.mobile) {
-  useShortcut({
-    shortcut: SHORTCUTS.toggleSidebar,
-    action: () => (isSidebarCollapsed.value = !isSidebarCollapsed.value),
-  })
-}
+const isCollapsed = useStorage('isSidebarCollapsed', false)
+const toggleSidebar = () => (isCollapsed.value = !isCollapsed.value)
+useShortcut({ shortcut: SHORTCUTS.toggleSidebar, action: toggleSidebar })
 
-// The mobile drawer pins the sidebar open, so it is never visually collapsed
-// even when the stored rail state says otherwise.
-const isCollapsed = computed(() => isSidebarCollapsed.value && !props.mobile)
+// right-click menus: Customize sidebar as the brand menu has it (not on a phone)
+const customizeItem = () =>
+  isMobileView.value ? null : customizeSidebarItem(openEditor)
+const hostedViewMenu = shallowRef(null)
+provide(SIDEBAR_MENU, {
+  customizeItem,
+  hostViewMenu: (viewMenu) => (hostedViewMenu.value = viewMenu),
+})
+const sidebarGroups = computed(() =>
+  getSidebarGroups(
+    { isCollapsed: isCollapsed.value, toggle: toggleSidebar },
+    customizeItem(),
+  ),
+)
+const notificationsGroups = computed(() =>
+  getNotificationsGroups(
+    { hasNotifications: Boolean(notifications.data?.length), markAllAsRead },
+    customizeItem(),
+  ),
+)
+
 const canSendFeedback = useCanSendTrialFeedback()
 const openFeedback = () => (showTrialFeedbackModal.value = true)
 
@@ -231,7 +261,6 @@ if (showChats) loadRecentChats()
 
 const allViews = computed(() =>
   getSidebarSections(sidebarItems.value, views, {
-    mobile: props.mobile,
     fills: showChats ? { chats: chatsSection } : {},
   }),
 )
@@ -273,28 +302,10 @@ const activeItem = ref(currentRouteKey())
 function selectItem(event, key) {
   if (isNewTabClick(event)) return
   activeItem.value = key
-  // Selecting the row for the route already open leaves the URL unchanged, so
-  // the drawer's navigation watcher never fires. Close it here too.
-  if (props.mobile) {
-    mobileSidebarOpened.value = false
-  }
 }
 
 watch(
   () => [route.name, route.params.slug, route.params.session, route.query.view],
   () => (activeItem.value = currentRouteKey()),
 )
-
-function onSearchClick() {
-  if (props.mobile) closeMobileSidebar(openCommandPalette)
-  else openCommandPalette()
-}
-
-function onNotificationsClick(event) {
-  if (props.mobile) {
-    selectItem(event, 'Notifications')
-  } else {
-    toggleNotificationPanel()
-  }
-}
 </script>

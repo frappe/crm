@@ -26,7 +26,18 @@
           :disabled="action.key === 'attach' && uploading"
           @click="run(action.key, openFileSelector)"
         >
-          <span :class="action.icon" class="size-5" aria-hidden="true" />
+          <span
+            v-if="typeof action.icon === 'string'"
+            :class="action.icon"
+            class="size-5"
+            aria-hidden="true"
+          />
+          <component
+            :is="action.icon"
+            v-else-if="action.icon"
+            class="size-5"
+            aria-hidden="true"
+          />
           <span class="text-xs-medium">
             {{
               action.key === 'attach' && uploading
@@ -111,7 +122,7 @@ defineExpose({ attach: () => selectFile?.() })
 
 // the desktop uploader's defaults, and cache
 const uploaderDefaults = useCall({
-  url: '/api/v2/method/crm.api.get_file_uploader_defaults',
+  url: '/api/v2/method/crm.api.record.ui.get_file_uploader_defaults',
   params: { doctype: props.doctype },
   cacheKey: ['file_uploader_defaults', props.doctype],
 })

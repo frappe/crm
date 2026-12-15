@@ -141,10 +141,7 @@
             v-if="permissions.import"
             iconLeft="lucide-upload"
             :label="__('Import')"
-            :route="{
-              name: 'NewDataImport',
-              params: { doctype: view.doctype },
-            }"
+            @click="openDataImport(view.doctype)"
           />
           <Button
             v-if="emptyState.docsLink"
@@ -187,6 +184,7 @@ import PhoneListRows from '@/components/ListViews/phone/PhoneListRows.vue'
 import PhoneSelectionBar from '@/components/ListViews/phone/PhoneSelectionBar.vue'
 import PullToRefresh from '@/components/PullToRefresh.vue'
 import { useBackClose } from '@/composables/phone'
+import { openDataImport } from '@/composables/dataImportDialog'
 import { copyToClipboard } from '@/utils'
 import { getCardTitle } from '@/utils/cards'
 import { getDoctypeLabel } from '@/utils/doctypeRoutes'
@@ -238,6 +236,8 @@ const props = defineProps({
   // a list script's (row) => title for each row
   rowTitle: { type: Function, default: null },
   scriptBulkActions: { type: Array, default: () => [] },
+  // false: no bulk Edit or Assign To (a list script's bulkEdit)
+  bulkEdit: { type: Boolean, default: true },
   // each kanban card gets a ⋯ with its record's actions
   cardMenu: { type: Boolean, default: false },
   // a Cards view's card (utils/cards getCardLayout) and cards.js's columns
@@ -277,7 +277,7 @@ watch(
 )
 
 const bulkActionOptions = computed(() =>
-  getBulkActionOptions(props.permissions),
+  getBulkActionOptions(props.permissions, props.bulkEdit),
 )
 
 const selectionActions = computed(() => {

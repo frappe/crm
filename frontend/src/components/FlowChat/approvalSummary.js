@@ -1,7 +1,7 @@
 import { toolLabel } from './flowEvents'
 
 const CODE_TOOLS = new Set(['execute'])
-export const PAGE_SCRIPT_SAVE = 'crm.api.scripts.save_script'
+export const PAGE_SCRIPT_SAVE = 'crm.api.customize.save_script'
 
 /**
  * What one call waiting for approval will do, as rows of label and value: the fields

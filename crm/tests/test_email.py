@@ -4,8 +4,13 @@ from frappe.exceptions import FrappeTypeError
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, get_datetime, now_datetime
 
-from crm.api import MAX_UNSUBSCRIBED_CHECK, get_unsubscribed_emails
-from crm.api.email import cancel_scheduled_email, send_scheduled_email_now, stamp_send_time
+from crm.api.activity import (
+	MAX_UNSUBSCRIBED_CHECK,
+	cancel_scheduled_email,
+	get_unsubscribed_emails,
+	send_scheduled_email_now,
+)
+from crm.api.activity.email import stamp_send_time
 from crm.tests import make_default_outgoing_email_account
 
 

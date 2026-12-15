@@ -159,7 +159,9 @@ const isLiked = computed(() =>
   JSON.parse(cell.value.value || '[]').includes(user),
 )
 
+// a masked cell holds a placeholder, which matches no record
 function filter(event) {
+  if (cell.value.masked) return
   emit('filter', { event, value: cell.value.value })
 }
 

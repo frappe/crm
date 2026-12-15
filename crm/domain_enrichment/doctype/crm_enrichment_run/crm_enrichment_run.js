@@ -54,7 +54,7 @@ function crm_enrichment_run_retry(frm) {
 	frappe.realtime.on(event, handler);
 
 	frappe.call({
-		method: "crm.domain_enrichment.api.retry",
+		method: "crm.api.integrations.enrichment.retry",
 		args: { run: frm.doc.name },
 		error: () => {
 			frappe.realtime.off(event, handler);

@@ -1,5 +1,5 @@
 <template>
-  <LayoutHeader v-if="!isPhone">
+  <LayoutHeader v-if="!isPhone" :menuGroups="headerMenuGroups">
     <template #left-header>
       <div v-if="isCustomizing" class="flex min-w-0 items-center gap-3">
         <ViewBreadcrumbs
@@ -205,32 +205,45 @@
         <Tabs
           v-else
           ref="tabsRef"
-          v-model="activeTab"
+          :modelValue="isCustomizing ? previewTab : activeTab"
           as="div"
           class="flex flex-1 flex-col overflow-hidden [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
-          @scroll.capture="(event) => onScroll(event, activeTab)"
+          @update:modelValue="(tab) => isCustomizing || (activeTab = tab)"
+          @scroll.capture="
+            (event) => isCustomizing || onScroll(event, activeTab)
+          "
         >
           <template v-if="isCustomizing">
-            <CustomizeTabBar :list="customize.state.tabs" />
+            <CustomizeTabBar
+              v-model:selected="previewTab"
+              :list="customize.state.tabs"
+              :scope="customize.state.scope"
+              :editFields="
+                canEditFields() ? () => openCustomizeDialog('Details') : null
+              "
+            />
             <CustomizeNotices :notices="customize.notices.value" />
-            <!-- no tab's content while the page is arranged: the hint, and the
-                 footnote under it as a quieter line -->
-            <div
-              class="flex flex-1 flex-col items-center justify-center gap-1 px-5 text-center text-ink-gray-5"
+            <p
+              v-if="customize.footnote.value"
+              class="px-5 pt-3 text-p-sm text-ink-gray-5"
             >
-              <p class="text-base">
-                {{
-                  __(
-                    'Drag tabs, quick actions and side panel sections to arrange the page',
-                  )
-                }}
-              </p>
-              <p v-if="customize.footnote.value" class="text-p-sm">
-                {{ customize.footnote.value }}
-              </p>
-            </div>
+              {{ customize.footnote.value }}
+            </p>
+            <!-- the selected tab's content shows under the bar, inert; one this
+                 record does not show has none -->
+            <p
+              v-if="!tabs.some((tab) => tab.value === previewTab)"
+              class="px-5 pt-4 text-base text-ink-gray-5"
+            >
+              {{ __('Not on this record') }}
+            </p>
           </template>
-          <RecordTabBar v-else :tabs="tabs" :activeTab="activeTab">
+          <RecordTabBar
+            v-else
+            :tabs="tabs"
+            :activeTab="activeTab"
+            :getMenuGroups="getTabMenuGroups"
+          >
             <RecordTabAction
               v-if="openTab"
               :tab="openTab"
@@ -245,9 +258,11 @@
             />
           </RecordTabBar>
           <TabPanel
-            v-for="tab in isCustomizing ? [] : tabs"
+            v-for="tab in tabs"
             :key="tab.value"
             :value="tab.value"
+            :inert="isCustomizing || undefined"
+            :class="isCustomizing && 'select-none opacity-60'"
           >
             <!-- a linked list spans the page as the list page does, with its own
                  gutter; every other tab sits in the centred column Details and the
@@ -267,37 +282,55 @@
                 v-if="tab.component"
                 v-bind="getScriptProps(tab, 'tab')"
               />
-              <AttachmentsTab
+              <!-- empty space in the tab runs its action, Upload -->
+              <ActionContextMenu
                 v-else-if="tab.value === 'attachments'"
-                :key="attachmentsVersion"
-                :doctype="doctype"
-                :docname="name"
-                :action="tab.action"
-                @runAction="runTabAction"
-              />
+                :groups="getTabBodyMenuGroups(tab)"
+              >
+                <AttachmentsTab
+                  :key="attachmentsVersion"
+                  :doctype="doctype"
+                  :docname="name"
+                  :action="tab.action"
+                  @runAction="runTabAction"
+                />
+              </ActionContextMenu>
               <ConnectionsTab v-else :groups="connections" />
             </div>
-            <template v-else-if="tab.value === 'details'">
-              <DataFields flat :doctype="doctype" :docname="name" />
-            </template>
-            <RecordTimeline
-              v-else
-              :doctype="doctype"
-              :name="name"
-              :timelineRows="document.timelineRows"
-              :activities="getTabActivities(tab)"
-              :allActivities="sortedActivities"
-              :loading="timeline.loading"
-              :paginate="tab.value === 'activity' ? paginate : null"
-              :tab="tab.value"
-              :label="tab.label"
-              :icon="tab.iconLeft"
-              :action="tab.action"
-              :bottomInset="
-                COMPOSER_TABS.includes(tab.value) ? composerInset : 0
-              "
-              @runAction="runTabAction"
-            />
+            <!-- space under the form: the Details tab's menu; its fields and
+                 sections have their own (CrmFormLayout) -->
+            <ActionContextMenu
+              v-else-if="tab.value === 'details'"
+              :groups="getTabMenuGroups(tab)"
+            >
+              <DataFields
+                flat
+                class="min-w-0 grow"
+                :doctype="doctype"
+                :docname="name"
+              />
+            </ActionContextMenu>
+            <!-- empty space between and below the rows: the tab's own actions -->
+            <ActionContextMenu v-else :groups="getTabBodyMenuGroups(tab)">
+              <RecordTimeline
+                :doctype="doctype"
+                :name="name"
+                :timelineRows="document.timelineRows"
+                :activities="getTabActivities(tab)"
+                :pinnedLast="tab.pinnedLast"
+                :allActivities="sortedActivities"
+                :loading="timeline.loading"
+                :paginate="tab.value === 'activity' ? paginate : null"
+                :tab="tab.value"
+                :label="tab.label"
+                :icon="tab.iconLeft"
+                :action="tab.action"
+                :bottomInset="
+                  COMPOSER_TABS.includes(tab.value) ? composerInset : 0
+                "
+                @runAction="runTabAction"
+              />
+            </ActionContextMenu>
           </TabPanel>
         </Tabs>
         <RecordComposer
@@ -313,6 +346,7 @@
         />
       </div>
       <RecordPanel
+        ref="recordPanel"
         :doctype="doctype"
         :name="name"
         :meta="meta"
@@ -335,13 +369,16 @@
           <CustomizeQuickActions
             :list="customize.state.quickActions"
             :actions="allQuickActions"
+            :scope="customize.state.scope"
           />
         </template>
         <template #customize>
           <CustomizePanelList
             :list="customize.state.panelSections"
-            :fieldCounts="fieldCounts"
-            @editFields="editSectionFields"
+            :scope="customize.state.scope"
+            :editFields="
+              canEditFields() ? () => openCustomizeDialog('Side Panel') : null
+            "
           />
         </template>
       </RecordPanel>
@@ -355,6 +392,13 @@
       <component :is="document.body.component" v-bind="bodyProps" />
     </Teleport>
   </div>
+  <FieldFinder
+    v-if="!isPhone"
+    :label="__('Find a field')"
+    :getGroups="finder.getGroups"
+    :enabled="areRecordKeysOn()"
+    @pick="finder.pick"
+  />
   <AttachFilesModal
     v-model="showFilesUploader"
     :doctype="doctype"
@@ -371,23 +415,11 @@
     :loading="deleting"
     @confirm="deleteRecord"
   />
-  <DataFieldsModal
-    v-if="showDataFieldsModal"
-    v-model="showDataFieldsModal"
-    :doctype="doctype"
-    @reload="onDetailsLayoutSaved"
-  />
-  <SidePanelModal
-    v-if="showSidePanelModal"
-    v-model="showSidePanelModal"
-    :doctype="doctype"
-    :openSection="editedSection"
-    @reload="sections.reload()"
-  />
   <PageScriptsDialog
     v-if="showPageScripts"
     v-model="showPageScripts"
     :doctype="doctype"
+    :initialScript="pageScriptToOpen"
   />
   <DeleteLinkedDocModal
     v-if="showDeleteModal"
@@ -407,19 +439,35 @@ import CustomizePanelList from '@/components/GenericRecord/customize/CustomizePa
 import CustomizeQuickActions from '@/components/GenericRecord/customize/CustomizeQuickActions.vue'
 import CustomizeTabBar from '@/components/GenericRecord/customize/CustomizeTabBar.vue'
 import {
-  getFieldCounts,
   getQuickActionItems,
   getSectionItems,
   getTabItems,
 } from '@/components/GenericRecord/customize/pageItems'
 import { useCustomizePage } from '@/components/GenericRecord/customize/useCustomizePage'
 import { getPageSchema } from '@/pageScripts/schema'
+import {
+  customizeRequest,
+  openCustomizeDialog as openCustomize,
+  useLayoutSaved,
+} from '@/components/CustomizeDialog/customizeDialog'
+import { parseCustomizeHash } from '@/components/CustomizeDialog/customizeHash'
+import { rowPartKey } from '@/components/CustomizeDialog/parts'
+import { OPEN_CUSTOMIZE_DIALOG } from '@/components/CustomizeDialog/keys'
 import CustomActions from '@/components/CustomActions.vue'
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import {
+  RECORD_MENU,
+  fromMenuOptions,
+  getTabActionItems,
+  groupsOf,
+  getTabGroups,
+} from '@/components/ContextMenu/recordMenu'
+import { getLinkedListItems } from '@/components/GenericRecord/linkedListActions'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+import { getDoctypePageItem } from '@/components/DoctypePage/doctypePageEntry'
 import { getViewCrumb } from '@/composables/genericViewMenu'
 import { getListViewOrigin } from '@/composables/listRecordRoute'
 import DataFields from '@/components/Activities/DataFields.vue'
-import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
 import {
   getBodyButtons,
   getOverviewTab,
@@ -432,7 +480,6 @@ import RecordBodyOutlet, {
 } from '@/components/GenericRecord/RecordBodyOutlet.vue'
 import { getRecordFileBody } from '@/data/script'
 import { useRecordBodyData } from '@/data/recordBodyData'
-import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
 import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
 import { paletteSaveToOpen } from '@/components/PageScripts/paletteSave'
@@ -451,6 +498,9 @@ import RecordPagePhone from '@/components/GenericRecord/phone/RecordPagePhone.vu
 import RecordPageSkeleton from '@/components/GenericRecord/RecordPageSkeleton.vue'
 import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
 import RecordPanel from '@/components/GenericRecord/RecordPanel.vue'
+import FieldFinder from '@/components/FieldFinder.vue'
+import { useRecordFieldFinder } from '@/components/GenericRecord/fieldFinder/useRecordFieldFinder'
+import { openFieldFinder } from '@/composables/fieldFinder'
 import RecordStatus from '@/components/GenericRecord/RecordStatus.vue'
 import RecordTabAction from '@/components/GenericRecord/RecordTabAction.vue'
 import RecordTabBar from '@/components/GenericRecord/RecordTabBar.vue'
@@ -500,11 +550,14 @@ import {
 } from '@/utils/doctypeRoutes'
 import { CONTACT_ROW_FIELDS } from '@/utils/contactList'
 import { isConnectionsSectionShown } from '@/utils/connections'
+import { applyFieldsBlock } from '@/utils/fieldsBlock'
 import { mergeFormTabs } from '@/utils/formTabs'
 import {
   addScriptQuickActions,
+  canAddExisting,
   getLinkedListDoctypes,
   getPanelLinkedListTabs,
+  isFieldSection,
   isPanelSectionOn,
   mergePanelSections,
   orderByName,
@@ -616,7 +669,9 @@ const title = computed(
 )
 const subtitle = computed(() => bodyHeader.value.subtitle || '')
 // a record opened from a list view leads back to it
-const listView = getListViewOrigin(useRoute().query)
+const route = useRoute()
+const router = useRouter()
+const listView = getListViewOrigin(route.query)
 const viewCrumb = computed(
   () => listView.viewType && getViewCrumb(doctype, listView),
 )
@@ -655,7 +710,7 @@ const { brand } = getSettings()
 usePageMeta(() => ({ title: title.value, icon: brand.favicon }))
 
 const sections = createResource({
-  url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
+  url: 'crm.api.record.ui.get_sidepanel_sections',
   method: 'GET',
   cache: ['sidePanelSections', doctype],
   params: { doctype },
@@ -761,13 +816,24 @@ const slaSections = computed(() =>
 // A phone's side panel sections: field sections go in its Details sheet, the
 // others under the card or in tabs (splitPhoneSections); a script's
 // linkedList sections are tabs (getPanelLinkedListTabs).
-const panelSections = computed(() =>
-  orderByName(
+const panelSections = computed(() => {
+  const { items, order } = scriptPanelSections.value
+  return orderByName(
     mergePanelSections(
       [...slaSections.value, ...(sections.data || [])],
-      (document.panelSections || []).filter((s) => !s?.linkedList),
+      items.filter((s) => !s?.linkedList),
     ),
+    order,
+  )
+})
+// the scripts' panel sections and order with the field sections as one block
+const scriptPanelSections = computed(() =>
+  applyFieldsBlock(
+    document.panelSections,
     document.panelSectionOrder,
+    (sections.data || [])
+      .filter((section) => isFieldSection(section))
+      .map((section) => section.name),
   ),
 )
 const phoneSections = computed(() => splitPhoneSections(panelSections.value))
@@ -918,10 +984,10 @@ const allPanelSections = computed(() =>
         { ...connectionsSection.value, isShown: hasConnectionsSection.value },
         ...(sections.data || []).filter((section) => !section.is_default),
       ],
-      document.panelSections,
+      scriptPanelSections.value.items,
       { linkedListComponent: LinkedListPanel, docname: name, withHidden: true },
     ),
-    withNameFirst(document.panelSectionOrder, 'people'),
+    withNameFirst(scriptPanelSections.value.order, 'people'),
   ),
 )
 const savedPanelSections = computed(() =>
@@ -1025,51 +1091,117 @@ const canDuplicate = computed(() =>
   Boolean(permissions.data?.permissions?.create),
 )
 const { users, isAdmin, isManager } = usersStore()
-const showDataFieldsModal = ref(false)
-const showSidePanelModal = ref(false)
 const showPageScripts = ref(false)
+// the script the dialog opens on, from an Arrange page notice
+const pageScriptToOpen = ref(null)
+watch(showPageScripts, (isShown) => isShown || (pageScriptToOpen.value = null))
 // the code editor loads only when the dialog opens
 const PageScriptsDialog = defineAsyncComponent(
   () => import('@/components/PageScripts/PageScriptsDialog.vue'),
 )
-// the section the side panel's fields editor opens on, from Arrange page
-const editedSection = ref(null)
-watch(showSidePanelModal, (isShown) => isShown || (editedSection.value = null))
-
-function editSectionFields(name) {
-  editedSection.value = name
-  showSidePanelModal.value = true
+// the Customize dialog on this record, on a part (CustomizeDialog/parts.js),
+// with a field or section of it selected: `{ fieldname }` or `{ section }`; a
+// row part's `table` is its Table field. Its part is in the page's URL hash.
+function openCustomizeDialog(part, selection = null, table = null) {
+  openCustomize({
+    doctype: props.doctype,
+    docname: props.name,
+    doc: document.doc,
+    initialPart: part,
+    initialSelection: selection,
+    table,
+    hasAddress: true,
+  })
 }
+provide(OPEN_CUSTOMIZE_DIALOG, openCustomizeDialog)
+// a part of this doctype saved anywhere (a create form, a table's gear) shows here
+useLayoutSaved().on(
+  ({ doctype: saved, part }) =>
+    saved === props.doctype && part.type !== 'Grid Row' && onFieldsSaved(),
+)
+
+// every user arranges the page for themselves, on a computer; a System
+// Manager for the whole site too
+function getArrangeItem() {
+  if (isPhone.value) return null
+  return {
+    label: __('Arrange page'),
+    icon: 'lucide-panels-top-left',
+    onClick: customize.requestOpen,
+  }
+}
+// a manager edits the fields on a computer, in the Customize dialog
+const canEditFields = () => isManager() && !isPhone.value
+
+// a link or a reload with "#customize/<part>" opens the dialog once the record
+// is in; one who cannot edit fields gets the page and a toast
+watch(
+  () => state.value === 'loaded' && parseCustomizeHash(route.hash),
+  (target) => {
+    if (!target || customizeRequest.value) return
+    if (!canEditFields()) {
+      toast.error(
+        isPhone.value
+          ? __('Edit fields on a computer')
+          : __('You cannot edit the fields of {0}', [getDoctypeNoun(doctype)]),
+      )
+      return router.replace({ query: route.query, hash: '' })
+    }
+    openCustomizeDialog(target.part, null, findTable(target.part))
+  },
+  { immediate: true },
+)
+
+// the Table field a row part's link names, for its label and rows
+function findTable(partKey) {
+  const field = meta.value?.fields?.find(
+    (each) =>
+      each.fieldtype === 'Table' && rowPartKey(each.options) === partKey,
+  )
+  return field
+    ? { fieldname: field.fieldname, label: field.label, doctype: field.options }
+    : null
+}
+
+// the right-click menus' share of the page: Arrange page, and an Edit item that
+// opens the Customize dialog on what was right-clicked; none while arranging
+const recordMenu = {
+  arrangeItem: getArrangeItem,
+  editItem: (label, part, selection) =>
+    canEditFields()
+      ? {
+          label,
+          icon: 'lucide-square-pen',
+          onClick: () => openCustomizeDialog(part, selection),
+        }
+      : null,
+  isOn: () => !isCustomizing.value,
+}
+provide(RECORD_MENU, recordMenu)
 
 // Arrange page, Edit fields and Page scripts share the ⋯ menu's Customize section; each
 // keeps its own permission, and the section goes when none is allowed
 const customizeMenu = computed(() => {
   const options = [
-    // every user arranges the page for themselves, on a computer; a System
-    // Manager for the whole site too
-    !isPhone.value && {
-      label: __('Arrange page'),
-      icon: 'lucide-panels-top-left',
-      onClick: customize.requestOpen,
-    },
+    getArrangeItem(),
     customize.hasOwnLayout.value && {
       label: __('Reset to team layout'),
       icon: 'lucide-rotate-ccw',
       onClick: confirmResetOwnLayout,
     },
-    isManager() && {
+    canEditFields() && {
       label: __('Edit fields'),
       icon: 'lucide-layout-panel-left',
       submenu: [
         {
           label: __('Details'),
           icon: 'lucide-file-text',
-          onClick: () => (showDataFieldsModal.value = true),
+          onClick: () => openCustomizeDialog('Details'),
         },
         {
           label: __('Side panel'),
           icon: 'lucide-panel-right',
-          onClick: () => (showSidePanelModal.value = true),
+          onClick: () => openCustomizeDialog('Side Panel'),
         },
       ],
     },
@@ -1079,6 +1211,7 @@ const customizeMenu = computed(() => {
         icon: 'lucide-code',
         onClick: () => (showPageScripts.value = true),
       },
+    getDoctypePageItem(props.doctype, router),
   ].filter(Boolean)
   return options.length > 0 && { group: __('Customize'), options }
 })
@@ -1130,6 +1263,12 @@ const customize = useCustomizePage({
   document,
   canOpen: () => !isPhone.value,
   canChooseScope: () => isAdmin(),
+  // the notices' Open script, in Page scripts: the System Manager's
+  canOpenScript: () => isAdmin(),
+  openScript: (name) => {
+    pageScriptToOpen.value = name
+    showPageScripts.value = true
+  },
   // the Connections card is dashed only once this record's connections are known
   isReady: () =>
     state.value === 'loaded' &&
@@ -1156,7 +1295,43 @@ const customize = useCustomizePage({
   },
 })
 const isCustomizing = computed(() => customize.state.isOpen)
-const fieldCounts = computed(() => getFieldCounts(allPanelSections.value))
+
+// a right-click on the header (breadcrumb, title, empty space) opens ⋯'s items
+const headerMenuGroups = computed(() =>
+  isCustomizing.value
+    ? []
+    : fromMenuOptions(headerActions.value?.menuOptions || []),
+)
+
+// a tab header's menu: its action (Details: Edit details), then Arrange page;
+// the tab bar's empty space, Arrange page
+function getTabMenuGroups(tab) {
+  if (isCustomizing.value) return []
+  if (!tab) return groupsOf([getArrangeItem()])
+  const linkedListItems = tab.linkedList
+    ? getLinkedListItems({
+        ...tab.linkedList,
+        value: name,
+        addExisting: canAddExisting(tab.linkedList),
+        linkedList: getLinkedList(tab.linkedList, name),
+        onLinked: refreshRelated,
+      })
+    : []
+  return getTabGroups(tab, {
+    runAction: runTabAction,
+    linkedListItems,
+    menu: recordMenu,
+  })
+}
+
+// empty space in a timeline tab or Attachments: the tab's own actions
+function getTabBodyMenuGroups(tab) {
+  const items = getTabActionItems(tab, runTabAction)
+  return items.length ? [{ items }] : []
+}
+// the tab Arrange page shows under its tab bar; it opens on the user's own
+const previewTab = ref(null)
+watch(isCustomizing, (isOpen) => isOpen && (previewTab.value = activeTab.value))
 const customizeStatus = computed(() => {
   const count = customize.changeCount.value
   if (!count) return ''
@@ -1182,10 +1357,15 @@ function confirmResetOwnLayout() {
   })
 }
 
-// the Details tab reads its layout from this shared, cached resource
-function onDetailsLayoutSaved() {
+// the page draws the saved fields at once: the Details tab's shared layout, the side
+// panel's sections and the doctype's meta (labels, required) load again
+async function onFieldsSaved() {
   getCachedResource(['DataFields', doctype])?.reload()
+  getCachedResource(['Meta', doctype])?.reload()
   document.reload()
+  // the Arrange page, open under the dialog, counts the side panel's fields
+  await sections.reload()
+  customize.refreshItems()
 }
 
 // every quick action, those this record does not show too, in the scripts' order
@@ -1198,6 +1378,7 @@ const allQuickActions = computed(() =>
         canPrint: Boolean(permissions.data?.permissions?.print),
         canTask: hasTabAction('tasks'),
         canNote: hasTabAction('notes'),
+        canFindField: !isPhone.value,
       }),
       document.quickActions,
       { withHidden: true },
@@ -1234,6 +1415,7 @@ function runQuickAction(key, to) {
   if (key === 'attach') showFilesUploader.value = true
   if (key === 'print') window.open(getPrintViewUrl(doctype, name), '_blank')
   if (key === 'copyLink') copyRecordUrl()
+  if (key === 'findField') openFieldFinder()
 }
 
 function copyRecordUrl() {
@@ -1388,6 +1570,18 @@ useRecordKeys({
   runAction: runTabAction,
 })
 
+// ⌘J or "#find-field" finds a field the page shows; FieldFinder's key is
+// added after the record's keys, so it wins
+const recordPanel = useTemplateRef('recordPanel')
+const finder = useRecordFieldFinder({
+  doctype,
+  record: document,
+  getPanelSections: () => savedPanelSections.value,
+  hasDetails: () => tabs.value.some((tab) => tab.value === 'details'),
+  openDetails: () => (activeTab.value = 'details'),
+  expandPanel: () => recordPanel.value?.expand(),
+})
+
 function saveField(fieldname, value) {
   document.doc[fieldname] = value
   document.save.submit()
@@ -1511,8 +1705,6 @@ async function insertEmailTemplate(runAction) {
   runAction('email')
   await openEmailTemplatePicker(doctype, name)
 }
-
-const router = useRouter()
 
 useSetupFormScripts(document, scripts, () => ({
   $dialog,

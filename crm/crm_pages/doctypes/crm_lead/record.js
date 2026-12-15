@@ -92,7 +92,7 @@ export default {
       },
       defaults: (page) => getDealValuesFromLead(page.doc),
       beforeRun: (page, values) => runOldConvertHook(page.doc, values),
-      run: 'crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal',
+      run: 'crm.api.lead.convert_to_deal',
       args: (page, { organization, contact, ...deal }) => ({
         lead: page.doc.name,
         deal,
@@ -118,7 +118,10 @@ export default {
   },
   tabs: { events: sales.eventsTab, whatsapp: getWhatsAppTab() },
   activityTabs: ACTIVITY_TABS,
-  panelSections: { next_step: sales.nextStepSection },
+  panelSections: {
+    next_step: sales.nextStepSection,
+    lost_reason_section: sales.lostReasonSection,
+  },
   order: {
     tabs: TAB_ORDER,
     // the SLA leads the side panel, and a phone's glance rows

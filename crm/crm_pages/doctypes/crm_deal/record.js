@@ -33,7 +33,7 @@ const TAB_ORDER = [
   'quotations',
 ]
 
-const ERPNEXT_API = 'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings'
+const ERPNEXT_API = 'crm.api.integrations.erpnext'
 
 const DEAL = {
   doctype: 'CRM Deal',
@@ -109,6 +109,7 @@ export default {
       }),
       commands: getDealContactCommands,
     },
+    lost_reason_section: sales.lostReasonSection,
   },
   order: {
     tabs: TAB_ORDER,

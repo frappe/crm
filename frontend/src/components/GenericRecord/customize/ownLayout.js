@@ -41,7 +41,30 @@ export function readOwnList(layout, list, team) {
     isOrderCode: team.isOrderCode,
     isItemsCode: team.isItemsCode,
     codeItems: team.codeItems,
+    definedItems: [],
   }
+}
+
+/** The user's own layout without the tabs' and quick actions' names and icons: the page as the team names it. */
+export function withoutOwnNames(layout) {
+  const kept = JSON.parse(JSON.stringify(layout || {}))
+  for (const list of ['tabs', 'quickActions']) {
+    for (const [name, item] of Object.entries(kept[list] || {})) {
+      delete item.label
+      delete item.icon
+      if (!Object.keys(item).length) delete kept[list][name]
+    }
+  }
+  return kept
+}
+
+/** Whether the user's own layout renames a tab or quick action, or changes its icon. */
+export function hasOwnNames(layout) {
+  return ['tabs', 'quickActions'].some((list) =>
+    Object.values(layout?.[list] || {}).some(
+      (item) => item?.label != null || item?.icon != null,
+    ),
+  )
 }
 
 /**

@@ -79,6 +79,8 @@ import { computed, ref, shallowRef, watch } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
+  /** A script's name: the dialog opens on it, as from an Arrange page notice. */
+  initialScript: { type: String, default: null },
 })
 const shown = defineModel({ type: Boolean, default: false })
 
@@ -94,7 +96,7 @@ let editorKey = 0
 
 // cached, so a second open draws at once and refreshes behind
 const scripts = createResource({
-  url: 'crm.api.scripts.get_scripts',
+  url: 'crm.api.customize.get_scripts',
   method: 'GET',
   cache: ['Page scripts', props.doctype],
   params: { doctype: props.doctype, view: 'Form', with_script: true },
@@ -119,7 +121,9 @@ watch(
   (isShown) => {
     if (!isShown) return
     editing.value = null
-    openPaletteSave(scripts.reload())
+    const loading = scripts.reload()
+    if (props.initialScript) openNamed(props.initialScript, loading)
+    else openPaletteSave(loading)
   },
   { immediate: true },
 )
@@ -157,6 +161,14 @@ async function openPaletteSave(loading = null) {
   const findRow = () => scripts.data?.find((row) => row.name === name)
   if (!findRow()) await (loading || scripts.reload()).catch(() => null)
   if (findRow()) return edit(findRow(), false, { paletteSave: sent })
+  toast.error(__('Could not find the script “{0}”', [name]))
+}
+
+// a script by name, from the cached rows at once, else once `loading` brings them
+async function openNamed(name, loading) {
+  const findRow = () => scripts.data?.find((row) => row.name === name)
+  if (!findRow()) await loading.catch(() => null)
+  if (findRow()) return edit(findRow())
   toast.error(__('Could not find the script “{0}”', [name]))
 }
 
@@ -223,7 +235,7 @@ function onSaved(name) {
 async function toggle(row, enabled) {
   row.enabled = enabled
   try {
-    await call('crm.api.scripts.save_script', {
+    await call('crm.api.customize.save_script', {
       doctype: props.doctype,
       view: 'Form',
       name: row.name,
@@ -264,7 +276,7 @@ async function saveOrder(order, previous) {
   const byName = Object.fromEntries(rows.value.map((row) => [row.name, row]))
   rows.value = withPriorities(order.map((name) => byName[name]))
   try {
-    const saved = await call('crm.api.scripts.reorder_scripts', {
+    const saved = await call('crm.api.customize.ui.reorder_scripts', {
       doctype: props.doctype,
       view: 'Form',
       names: order,
@@ -286,7 +298,7 @@ function confirmDelete(row) {
       'The script is removed for everyone and cannot be restored. To keep it for later, turn it off instead.',
     ),
     onConfirm: async () => {
-      await call('crm.api.scripts.delete_script', { name: row.name })
+      await call('crm.api.customize.delete_script', { name: row.name })
       changed.value = true
       await scripts.reload()
     },

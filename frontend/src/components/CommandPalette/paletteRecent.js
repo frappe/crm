@@ -8,7 +8,7 @@ import {
 } from '@/utils/recentRecords'
 import { recordCommand } from './recordRows'
 
-const SAVE_URL = 'crm.api.command_palette.save_recent_items'
+const SAVE_URL = 'crm.api.search.ui.save_recent_items'
 
 // rows that run the same thing again from anywhere; page actions, scoped search,
 // typed text, Ask Flow and the rows of other levels are tied to where they ran
