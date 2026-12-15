@@ -59,6 +59,7 @@ const PLACES = [
   'Quick filter',
   'In search',
   'In quick entry',
+  'Import template',
   'Edit after submit',
   'Hide in print',
   'Hide if empty',
@@ -76,7 +77,6 @@ const COMMON = [
   'Set only once',
   'Copy value',
   'Track changes',
-  'Import template',
   'Permission level',
 ]
 const UNIQUE_COMMON = [
@@ -157,7 +157,6 @@ describe('Customize dialog: More properties', () => {
       'Set only once',
       'Copy value',
       'Track changes',
-      'Import template',
       'Permission level',
     ])
     expect(labels(field('Text Editor'))).not.toContain('Unique')
@@ -187,7 +186,6 @@ describe('Customize dialog: More properties', () => {
       'Set only once',
       'Copy value',
       'Track changes',
-      'Import template',
       'Permission level',
     ])
     expect(labels(field('Long Text'))).toContain('Allow HTML')
@@ -208,7 +206,6 @@ describe('Customize dialog: More properties', () => {
       'Set only once',
       'Copy value',
       'Track changes',
-      'Import template',
       'Permission level',
     ])
   })
@@ -370,6 +367,7 @@ describe('Customize dialog: where a field shows', () => {
       'Quick filter',
       'In search',
       'In quick entry',
+      'Import template',
       'Hide in print',
     ])
     // only the types Frappe searches; empty numbers can be left out of print
@@ -377,6 +375,7 @@ describe('Customize dialog: where a field shows', () => {
       'List column',
       'Quick filter',
       'In quick entry',
+      'Import template',
       'Hide in print',
       'Hide if empty',
     ])
@@ -386,6 +385,7 @@ describe('Customize dialog: where a field shows', () => {
     // a button shows no value: no list column or quick filter
     expect(places(field('Button'), FORM)).toEqual([
       'In quick entry',
+      'Import template',
       'Hide in print',
     ])
   })
@@ -393,6 +393,7 @@ describe('Customize dialog: where a field shows', () => {
   it('a row part offers its table column and print width', () => {
     expect(places(field('Data'), ROW)).toEqual([
       'Table column',
+      'Import template',
       'Hide in print',
       'Print width',
     ])

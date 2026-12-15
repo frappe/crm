@@ -53,8 +53,10 @@ const PRECISIONS = ['', '1', '2', '3', '4', '5', '6']
 const PERMISSION_LEVELS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 
 /**
- * The rows of a field panel's "More" group, chosen by the field's type as
- * edited and by the part: `{ key, label, kind, tooltip, ... }`, where kind is
+ * The rows the "All properties" dialog adds to the panel's own, chosen by
+ * the field's type as edited and by the part: `{ key, group, label, kind,
+ * tooltip, ... }`, where `group` is the dialog's heading (propertyGroups.js)
+ * and kind is
  * text, number, switch, select (with `options`, and `emptyValue` for the
  * option a blank shows as), options (a Select's choices as rows) or
  * linkFilters. `inverted` shows a Check property the other way round (Copy
@@ -85,6 +87,7 @@ function getTypeRows(field, { fieldtypes } = {}) {
   return [
     {
       key: 'fieldtype',
+      group: 'general',
       label: __('Type'),
       kind: 'select',
       fits: () => !field.is_new && types.length > 1,
@@ -92,6 +95,7 @@ function getTypeRows(field, { fieldtypes } = {}) {
     },
     {
       key: 'options',
+      group: 'general',
       label: __('Options'),
       kind: 'options',
       fits: (field) =>
@@ -106,12 +110,14 @@ function getNumberRows() {
   return [
     {
       key: 'sort_options',
+      group: 'value',
       label: __('Sort options'),
       kind: 'switch',
       fits: isType(['Select']),
     },
     {
       key: 'precision',
+      group: 'value',
       label: __('Precision'),
       kind: 'select',
       fits: isType(DECIMALS),
@@ -122,18 +128,21 @@ function getNumberRows() {
     },
     {
       key: 'non_negative',
+      group: 'value',
       label: __('Never negative'),
       kind: 'switch',
       fits: isType(NUMBERS),
     },
     {
       key: 'min_value',
+      group: 'value',
       label: __('Lowest value'),
       kind: 'number',
       fits: isType(NUMBERS),
     },
     {
       key: 'max_value',
+      group: 'value',
       label: __('Highest value'),
       kind: 'number',
       fits: isType(NUMBERS),
@@ -145,6 +154,7 @@ function getOtherTypeRows() {
   return [
     {
       key: 'length',
+      group: 'value',
       label: __('Length'),
       kind: 'number',
       placeholder: '140',
@@ -152,18 +162,21 @@ function getOtherTypeRows() {
     },
     {
       key: 'hide_days',
+      group: 'value',
       label: __('Hide days'),
       kind: 'switch',
       fits: isType(['Duration']),
     },
     {
       key: 'hide_seconds',
+      group: 'value',
       label: __('Hide seconds'),
       kind: 'switch',
       fits: isType(['Duration']),
     },
     {
       key: 'make_attachment_public',
+      group: 'value',
       label: __('Public by default'),
       kind: 'switch',
       fits: isType(ATTACHMENTS),
@@ -171,12 +184,14 @@ function getOtherTypeRows() {
     // a field made here has no record type to filter until Save
     {
       key: 'link_filters',
+      group: 'value',
       label: __('Link filters'),
       kind: 'linkFilters',
       fits: (field) => field.fieldtype === 'Link' && !field.is_new,
     },
     {
       key: 'ignore_user_permissions',
+      group: 'permissions',
       label: __('Restrict by user'),
       kind: 'switch',
       tooltip: __('Lists only the records the user’s permissions allow'),
@@ -185,12 +200,14 @@ function getOtherTypeRows() {
     },
     {
       key: 'translatable',
+      group: 'value',
       label: __('Translatable'),
       kind: 'switch',
       fits: isType(TRANSLATABLE),
     },
     {
       key: 'ignore_xss_filter',
+      group: 'value',
       label: __('Allow HTML'),
       kind: 'switch',
       fits: isType(LONG_TEXT),
@@ -203,6 +220,7 @@ function getCommonRows() {
   return [
     {
       key: 'placeholder',
+      group: 'general',
       label: __('Placeholder'),
       kind: 'text',
       placeholder: __('None'),
@@ -211,6 +229,7 @@ function getCommonRows() {
     // a Read Only's is its type setting, under Label
     {
       key: 'fetch_from',
+      group: 'value',
       label: __('Fetch from'),
       kind: 'text',
       placeholder: __('Such as organization.website'),
@@ -218,6 +237,7 @@ function getCommonRows() {
     },
     {
       key: 'fetch_if_empty',
+      group: 'value',
       label: __('Fetch if empty'),
       kind: 'switch',
       tooltip: __('Fetches only while the field is empty'),
@@ -225,27 +245,35 @@ function getCommonRows() {
     },
     {
       key: 'unique',
+      group: 'value',
       label: __('Unique'),
       kind: 'switch',
       fits: isType(UNIQUE_TYPES),
     },
-    { key: 'set_only_once', label: __('Set only once'), kind: 'switch' },
-    { key: 'no_copy', label: __('Copy value'), kind: 'switch', inverted: true },
+    {
+      key: 'set_only_once',
+      group: 'value',
+      label: __('Set only once'),
+      kind: 'switch',
+    },
+    {
+      key: 'no_copy',
+      group: 'value',
+      label: __('Copy value'),
+      kind: 'switch',
+      inverted: true,
+    },
     {
       key: 'ignore_versioning',
+      group: 'value',
       label: __('Track changes'),
       kind: 'switch',
       tooltip: __('Changes show in the record’s activity'),
       inverted: true,
     },
     {
-      key: 'in_import_template',
-      label: __('Import template'),
-      kind: 'switch',
-      tooltip: __('A column of the data import template'),
-    },
-    {
       key: 'permlevel',
+      group: 'permissions',
       label: __('Permission level'),
       kind: 'select',
       tooltip: __('Roles see and change it by their permissions at this level'),
@@ -254,6 +282,7 @@ function getCommonRows() {
     },
     {
       key: 'mask',
+      group: 'permissions',
       label: __('Mask value'),
       kind: 'switch',
       tooltip: __('Shown masked, such as XXXX, to roles that may not see it'),
@@ -267,6 +296,7 @@ function getPlaceRows(part) {
   return [
     {
       key: 'in_list_view',
+      group: 'lists',
       label: part.isRow ? __('Table column') : __('List column'),
       kind: 'switch',
       tooltip: part.isRow
@@ -277,6 +307,7 @@ function getPlaceRows(part) {
     },
     {
       key: 'in_standard_filter',
+      group: 'lists',
       label: __('Quick filter'),
       kind: 'switch',
       tooltip: __('A default quick filter of the list'),
@@ -285,6 +316,7 @@ function getPlaceRows(part) {
     },
     {
       key: 'in_global_search',
+      group: 'lists',
       label: __('In search'),
       kind: 'switch',
       tooltip: __('Search finds records by it'),
@@ -293,6 +325,7 @@ function getPlaceRows(part) {
     },
     {
       key: 'allow_in_quick_entry',
+      group: 'lists',
       label: __('In quick entry'),
       kind: 'switch',
       tooltip: __('The quick entry form, until its layout is saved'),
@@ -300,7 +333,15 @@ function getPlaceRows(part) {
         !isRow && !['Table', 'Table MultiSelect'].includes(field.fieldtype),
     },
     {
+      key: 'in_import_template',
+      group: 'lists',
+      label: __('Import template'),
+      kind: 'switch',
+      tooltip: __('A column of the data import template'),
+    },
+    {
       key: 'allow_on_submit',
+      group: 'value',
       label: __('Edit after submit'),
       kind: 'switch',
       tooltip: __('Stays editable on a submitted record'),
@@ -314,12 +355,14 @@ function getPrintRows() {
   return [
     {
       key: 'print_hide',
+      group: 'print',
       label: __('Hide in print'),
       kind: 'switch',
       tooltip: __('Left out of print'),
     },
     {
       key: 'print_hide_if_no_value',
+      group: 'print',
       label: __('Hide if empty'),
       kind: 'switch',
       tooltip: __('Print: left out when empty'),
@@ -327,6 +370,7 @@ function getPrintRows() {
     },
     {
       key: 'print_width',
+      group: 'print',
       label: __('Print width'),
       kind: 'text',
       placeholder: __('Such as 100px'),

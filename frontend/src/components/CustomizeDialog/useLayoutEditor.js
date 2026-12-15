@@ -479,6 +479,7 @@ export function useLayoutEditor(part) {
     state,
     loaded,
     isDirty,
+    fieldChanges,
     selection,
     selectedField,
     selectedSection,

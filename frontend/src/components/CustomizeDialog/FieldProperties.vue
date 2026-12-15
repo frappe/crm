@@ -1,4 +1,4 @@
-<!-- The right panel of a selected field: its field-wide properties, kept as Customize Form keeps them (for every layout), and a folded "More" group with the ones that fit its type (MoreProperties). -->
+<!-- The right panel of a selected field: its everyday field-wide properties, kept as Customize Form keeps them (for every layout): Label, the type's setting, Visible, Required, Read-only, Default and Help text. "All properties" at its end opens the rest (PropertiesDialog). -->
 <template>
   <div class="flex flex-col">
     <PanelHeader
@@ -20,35 +20,7 @@
         :disabled="!canChange"
       />
     </PropertyRow>
-    <!-- the type's own setting (typeSettings.js); a new Select's and Link's are here, an existing Select's options in More -->
-    <template v-if="field.is_new && field.fieldtype === 'Select'">
-      <PropertyRow :label="__('Options')" top>
-        <div class="flex min-w-0 flex-1 flex-col">
-          <OptionRows v-bind="bind('optionRows')" />
-          <span v-if="error" class="pb-2 pt-0.5 text-p-sm text-ink-red-5">
-            {{ error }}
-          </span>
-        </div>
-      </PropertyRow>
-      <PropertyRow :label="__('Starts empty')">
-        <Switch v-bind="bind('startsEmpty')" />
-      </PropertyRow>
-    </template>
-    <PropertyRow
-      v-if="field.is_new && field.fieldtype === 'Link'"
-      :label="__('Links to')"
-      :top="Boolean(error)"
-      required
-    >
-      <div class="flex min-w-0 flex-1 flex-col" :class="error && 'pt-1'">
-        <LinkTargetInput v-bind="bind('linksTo')" />
-        <span v-if="error" class="pb-2 pt-0.5 text-p-sm text-ink-red-5">
-          {{ error }}
-        </span>
-      </div>
-    </PropertyRow>
-    <TypeSettingRows
-      v-else
+    <FieldSettingRows
       :field="field"
       :fields="fields"
       :canChange="canChange"
@@ -87,18 +59,19 @@
         :disabled="!canChange"
       />
     </PropertyRow>
-    <MoreProperties
-      v-model:open="isMoreOpen"
-      :field="field"
-      :canChange="canChange"
-      :part="part"
-      @change="(key, value) => emit('change', key, value, field)"
-    />
+    <div class="-ml-2 mt-2 flex h-10 items-center">
+      <Button
+        variant="ghost"
+        icon-left="lucide-sliders-horizontal"
+        :label="__('All properties')"
+        @click="emit('allProperties')"
+      />
+    </div>
   </div>
 </template>
 
 <script setup>
-import { Switch, TextInput } from 'frappe-ui'
+import { Button, TextInput } from 'frappe-ui'
 import { computed, nextTick, onMounted, useTemplateRef } from 'vue'
 import ConditionControl from './ConditionControl.vue'
 import { getConditionKinds, getStatusField } from './conditionPresets'
@@ -106,10 +79,7 @@ import { useStatusValues } from './conditionValues'
 import CustomFieldBadge from './CustomFieldBadge.vue'
 import { typeName } from './fieldTypes'
 import { getMissingError, getMissingSetting } from './typeSettings'
-import TypeSettingRows from './TypeSettingRows.vue'
-import LinkTargetInput from './LinkTargetInput.vue'
-import MoreProperties from './MoreProperties.vue'
-import OptionRows from './OptionRows.vue'
+import FieldSettingRows from './FieldSettingRows.vue'
 import PanelHeader from './PanelHeader.vue'
 import PropertyRow from './PropertyRow.vue'
 
@@ -121,16 +91,12 @@ const props = defineProps({
   /** The doctype's fields by fieldname: what a condition can name. */
   fields: { type: Object, required: true },
   canChange: { type: Boolean, default: false },
-  /** `{ isRow, isSubmittable }`: what the More group offers for this part. */
-  part: { type: Object, default: () => ({}) },
   /** A field just made from a type: its Label takes the focus, text selected. */
   focusLabel: { type: Boolean, default: false },
   /** Save stopped at this field: the setting it misses says why. */
   isSaveStopped: { type: Boolean, default: false },
 })
-const emit = defineEmits(['back', 'change'])
-/** The More group is open; the dialog keeps it from one field to the next. */
-const isMoreOpen = defineModel('moreOpen', { type: Boolean, default: false })
+const emit = defineEmits(['back', 'change', 'allProperties'])
 
 const bind = (key) => ({
   modelValue: props.field[key],
