@@ -95,7 +95,9 @@
     :aria-label="__(row.label)"
     size="md"
     class="w-24"
-    @update:modelValue="(text) => set(row.key, Math.max(0, parseInt(text) || 0))"
+    @update:modelValue="
+      (text) => set(row.key, Math.max(0, parseInt(text) || 0))
+    "
   />
   <TextInput
     v-else
@@ -136,7 +138,10 @@ const value = computed(() => props.draft.get(props.row.key))
 const set = (key, next) => props.draft.set(key, next)
 
 const options = (labels) =>
-  Object.entries(labels).map(([key, label]) => ({ label: __(label), value: key }))
+  Object.entries(labels).map(([key, label]) => ({
+    label: __(label),
+    value: key,
+  }))
 const linkModes = options(LINK_MODES)
 const sortOrders = options(SORT_ORDERS)
 

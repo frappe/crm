@@ -145,12 +145,12 @@ describe('the settings draft', () => {
     const draft = inScope(() => useSettingsDraft('CRM Deal', pageResource))
     draft.set('sort_field', 'creation')
     await draft.reset(['sort_field', 'sort_order'])
-    expect(server.calls.map(([method, args]) => [method, args.property])).toEqual(
-      [
-        ['reset_doctype_setting', 'sort_field'],
-        ['reset_doctype_setting', 'sort_order'],
-      ],
-    )
+    expect(
+      server.calls.map(([method, args]) => [method, args.property]),
+    ).toEqual([
+      ['reset_doctype_setting', 'sort_field'],
+      ['reset_doctype_setting', 'sort_order'],
+    ])
     expect(draft.changes.value).toEqual({})
     expect(pageResource.data.settings.sort_order).toBe('app value')
   })

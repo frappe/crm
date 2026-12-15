@@ -27,7 +27,13 @@ const SITE_RULES = [
   'By script',
 ]
 // the rules whose autoname is all there is: no pattern to type
-const FIXED_RULES = ['Set by user', 'Autoincrement', 'Random', 'UUID', 'By script']
+const FIXED_RULES = [
+  'Set by user',
+  'Autoincrement',
+  'Random',
+  'UUID',
+  'By script',
+]
 const PATTERN_PLACEHOLDERS = {
   'By fieldname': 'field:email',
   'By "Naming Series" field': 'naming_series:',

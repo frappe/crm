@@ -5,7 +5,12 @@ import { computed, nextTick, ref, watch } from 'vue'
  * plain data, `write(data)` puts it back. Every change to what `read()` gives
  * is a step; changes within `mergeWithin` ms (typing a label) are one step.
  */
-export function useDraftHistory({ read, write, limit = 100, mergeWithin = 800 }) {
+export function useDraftHistory({
+  read,
+  write,
+  limit = 100,
+  mergeWithin = 800,
+}) {
   const key = computed(() => JSON.stringify(read()))
   const undoStack = ref([])
   const redoStack = ref([])

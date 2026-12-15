@@ -94,7 +94,10 @@ export function useLayoutDraft() {
 function getEditorSnapshot(editor) {
   const { state, loaded } = editor
   const before = Object.fromEntries(
-    loaded.value.fields.map((field) => [field.fieldname, JSON.stringify(field)]),
+    loaded.value.fields.map((field) => [
+      field.fieldname,
+      JSON.stringify(field),
+    ]),
   )
   const fields = Object.fromEntries(
     Object.entries(state.fields).filter(
@@ -129,7 +132,8 @@ function isSelectionShown(state, selection) {
   if (selection?.kind === 'field') return selection.fieldname in state.fields
   if (selection?.kind === 'tab')
     return state.tabs.some((tab) => tab.name === selection.name)
-  const name = selection?.kind === 'column' ? selection.section : selection?.name
+  const name =
+    selection?.kind === 'column' ? selection.section : selection?.name
   return !selection || state.sections.some((section) => section.name === name)
 }
 

@@ -182,7 +182,9 @@ def get_required_fields_layout(doctype: str) -> list[dict]:
 
 def get_shape(tabs: list[dict]) -> list:
 	"""What tabs of sections draw: labels, visibility and each column's fields, without names."""
-	return [[tab.get("label") or "", [get_section_shape(section) for section in tab["sections"]]] for tab in tabs]
+	return [
+		[tab.get("label") or "", [get_section_shape(section) for section in tab["sections"]]] for tab in tabs
+	]
 
 
 def get_section_shape(section: dict) -> list:

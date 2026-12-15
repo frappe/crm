@@ -52,7 +52,9 @@
                 <span
                   class="truncate text-base"
                   :class="
-                    refusedRow === one.key ? 'text-ink-red-5' : 'text-ink-gray-8'
+                    refusedRow === one.key
+                      ? 'text-ink-red-5'
+                      : 'text-ink-gray-8'
                   "
                 >
                   {{ __(one.label) }}

@@ -28,7 +28,9 @@ export function useSettingsDraft(doctype, pageResource) {
   /** `{ key: value }` of the settings that differ from what is saved. */
   const changes = computed(() =>
     Object.fromEntries(
-      Object.entries(edits).filter(([key, value]) => value !== saved.value[key]),
+      Object.entries(edits).filter(
+        ([key, value]) => value !== saved.value[key],
+      ),
     ),
   )
   const isDirty = computed(() => Object.keys(changes.value).length > 0)

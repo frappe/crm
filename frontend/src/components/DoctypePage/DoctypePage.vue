@@ -430,8 +430,7 @@ const finderSources = computed(() => {
 function openField({ fieldname, partKey }) {
   const own = part.value.type === 'Grid Row' ? firstPartKey : part.value.key
   const key =
-    partKey ||
-    findFieldPart(fieldname, draft.opened.value, part.value.key, own)
+    partKey || findFieldPart(fieldname, draft.opened.value, part.value.key, own)
   openPart(key)
   const found = draft.getEditor(findPart(groups.value, key) || part.value)
   whenLoaded(found, async () => {

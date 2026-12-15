@@ -656,7 +656,9 @@ describe('editing settings on the page', () => {
     findDraft().set('autoname', 'field:nope')
     server.refuse = 'Invalid fieldname <b>nope</b> in autoname'
     saveButton().click()
-    await vi.waitFor(() => expect(toasts.at(-1)).toEqual(['error', 'Not saved']))
+    await vi.waitFor(() =>
+      expect(toasts.at(-1)).toEqual(['error', 'Not saved']),
+    )
     expect(replaced.at(-1).hash).toBe('#doctype-settings/naming')
     await nextTick()
     const alert = root.querySelector('[role="alert"]')
