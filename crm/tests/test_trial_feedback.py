@@ -10,11 +10,7 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from frappe.tests import IntegrationTestCase
 
-<<<<<<< HEAD
-from crm.api.trial_feedback import receive_trial_feedback, submit_trial_feedback
-=======
 from crm.api.trial_feedback import receive_trial_feedback
->>>>>>> f0ff3c7 (test: trial feedback intake records the app)
 from crm.integrations import trial_feedback
 from crm.integrations.trial_feedback import JWKS_CACHE_KEY, SERVICE
 

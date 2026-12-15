@@ -1,12 +1,10 @@
 import frappe
 from frappe import _
-from frappe.integrations.frappe_providers.cloud_settings import is_v2_site
 from frappe.rate_limiter import rate_limit
 
 from crm.integrations.trial_feedback import (
 	clean_feedback,
 	is_intake_enabled,
-	queue_feedback,
 	record_feedback,
 	verify_team_token,
 )
@@ -16,11 +14,12 @@ from crm.integrations.trial_feedback import (
 def submit_trial_feedback(
 	reasons: list[str] | None = None, note: str | None = None, contact_requested: bool = False
 ) -> None:
-	"""Send trial feedback to Frappe, retried until it lands. Returns nothing."""
-	frappe.only_for("System Manager")
-	if not is_v2_site():
-		frappe.throw(_("Only a Frappe Cloud trial can send feedback to Frappe."), frappe.PermissionError)
-	queue_feedback(reasons or [], note or "", contact_requested)
+	"""Send trial feedback to Frappe through the framework. Returns nothing."""
+	from frappe.integrations.frappe_providers import trial_feedback
+
+	trial_feedback.submit_trial_feedback(
+		app="crm", reasons=reasons, note=note, contact_requested=contact_requested
+	)
 
 
 # Guest, but only a Central-signed team token gets through, rate limited
