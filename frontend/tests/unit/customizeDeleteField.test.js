@@ -99,6 +99,18 @@ describe('Customize dialog: Delete field…', () => {
     expect(deleteItem(menus.fieldMenu(key))).toBeUndefined()
   })
 
+  it('is in the menu of a custom doctype’s own field, which the API lets go', () => {
+    const { editor, menus } = setUp()
+    Object.assign(editor.state.fields.website, {
+      can_delete: true,
+      cannot_delete_reason: '',
+    })
+    expect(deleteItem(menus.fieldMenu('website'))).toMatchObject({
+      theme: 'red',
+      disabled: false,
+    })
+  })
+
   it('a field Frappe would not delete shows it disabled, with the reason', () => {
     const { menus } = setUp()
     const item = deleteItem(menus.addRowMenu('erp_id'))

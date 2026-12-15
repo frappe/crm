@@ -3,16 +3,17 @@ import { getDoctypeNoun } from '@/utils/doctypeRoutes'
 import { dialog, toast } from 'frappe-ui'
 import { deleteCustomField, getFieldUsage } from './layoutStore'
 import { keyHint } from './menuItems'
+import { isSiteField } from './moreProperties'
 
 /**
- * "Delete field…", last in a saved custom field's menus: it asks, then
- * deletes the field for everyone at once (crm.api.customize.delete_custom_field).
- * Disabled, with the reason at its end, when Frappe would refuse; null for the
- * doctype's own fields and for a field made here, which Save has not made yet.
+ * "Delete field…", last in a saved site field's menus (isSiteField): it asks,
+ * then deletes the field for everyone at once (crm.api.customize.delete_custom_field).
+ * Disabled, with the reason at its end, when Frappe would refuse; null for an
+ * app's own fields and for a field made here, which Save has not made yet.
  */
 export function getDeleteFieldItem(editor, fieldname) {
   const field = editor.state.fields[fieldname]
-  if (!field?.is_custom_field || field.is_new) return null
+  if (!field || !isSiteField(field) || field.is_new) return null
   return {
     label: __('Delete field…'),
     icon: 'lucide-trash-2',

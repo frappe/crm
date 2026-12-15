@@ -136,6 +136,8 @@ describe('Customize dialog: More properties', () => {
       ...COMMON,
       MASK,
     ])
+    // a custom doctype's own field is the site's too: the API lets it be deleted
+    expect(labels(field('Select', { can_delete: true }))).toContain('Options')
   })
 
   it('each type gets its own rows', () => {

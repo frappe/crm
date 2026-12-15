@@ -1,3 +1,12 @@
+/**
+ * Whether the site made `field`, so its options and its life are the site's:
+ * a Custom Field, or any field of a doctype made on this site (the API lets
+ * only those of a doctype's own fields be deleted).
+ */
+export function isSiteField(field) {
+  return Boolean(field.is_custom_field || field.can_delete)
+}
+
 // what kind of value a type holds, for the rows that fit it
 const NUMBERS = ['Int', 'Float', 'Currency', 'Percent']
 const DECIMALS = ['Float', 'Currency', 'Percent']
@@ -95,7 +104,7 @@ function getTypeRows(field, { fieldtypes } = {}) {
       label: __('Options'),
       kind: 'options',
       fits: (field) =>
-        field.fieldtype === 'Select' && field.is_custom_field && !field.is_new,
+        field.fieldtype === 'Select' && isSiteField(field) && !field.is_new,
     },
     ...getNumberRows(),
     ...getOtherTypeRows(),
