@@ -4,10 +4,11 @@ from frappe.desk.form.activity import parse_visible_types
 from frappe.desk.form.assign_to import set_status
 from frappe.model import no_value_fields, table_fields
 from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
-from frappe.utils.data import cast, flt
+from frappe.utils.data import cast, cint, flt
 
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.record import connections as connections_api
+from crm.api.record import last_activity
 from crm.api.record.fields_layout import get_permlevel_access
 from crm.api.record.timeline import apply_timeline_config
 
@@ -64,6 +65,32 @@ def get_activities(
 	if parse_visible_types(visible_types)[0] is None:
 		timeline["activities"] = apply_timeline_config(doctype, timeline["activities"])
 	return timeline
+
+
+# POST too: a list of names does not fit a query string
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
+def get_last_activity(
+	doctype: str, names: list[str | int], limit: int = last_activity.MAX_NAMES
+) -> list[dict]:
+	"""Return when each record last had activity, to find stale or idle records.
+
+	A record's last activity is its newest email, comment, attachment, note, task, call, WhatsApp
+	message or saved field change (any field, also ones its timeline hides), else its creation.
+	A deal does not count its source lead's activity. Use it for "no activity since" questions:
+	read the records with read_records, then pass their names.
+	Returns one row per record the user can read, stalest first: `name`, `last_activity`
+	(datetime) and `type`: email, comment, attachment_log, note, task, call, whatsapp, version
+	(a field change) or log (created). Names the user cannot read are left out.
+	doctype: the records' DocType, such as "CRM Deal".
+	names: the records' names, at most 50.
+	limit: rows to return, 1 to 50; default 50.
+	"""
+	check_doctype_opens(doctype)
+	if len(names) > last_activity.MAX_NAMES:
+		frappe.throw(_("Pass at most {0} names; call again for the rest").format(last_activity.MAX_NAMES))
+	limit = max(1, min(cint(limit), last_activity.MAX_NAMES))
+	return last_activity.get_last_activities(doctype, names, limit) if names else []
 
 
 @frappe.whitelist(methods=["POST"])

@@ -7,7 +7,7 @@ from frappe.search.sqlite_search import SQLiteSearchIndexMissingError
 from crm.api.generic_pages import get_doctype_slug, get_doctype_slugs
 from crm.global_search import get_readable_global_search_doctypes, search_global_index
 from crm.record_correction import get_correction
-from crm.record_search import RECORD_SEARCHES, SEARCH_TYPES, can_serve
+from crm.record_search import RECORD_SEARCHES, SEARCH_TYPES, can_serve, get_row_fields
 
 RECORD_MIN_LENGTH = 2
 RECORD_LIMIT = 5
@@ -75,7 +75,7 @@ def _search_doctype(
 	doctype: str, config: tuple, query: str, candidates: list[str] | None = None, limit: int = RECORD_LIMIT
 ):
 	"""The `limit` newest readable rows with the query in a search field; from `candidates` when given."""
-	_route, title_field, search_fields = config
+	title_field = config[1]
 	if candidates is None:
 		rows = _get_rows(doctype, config, query, limit=limit)
 	else:
@@ -85,7 +85,7 @@ def _search_doctype(
 			"doctype": doctype,
 			"name": row.name,
 			"title": row.get(title_field) or row.name,
-			**{field: row.get(field) for field in search_fields},
+			**{field: row.get(field) for field in get_row_fields(doctype)},
 		}
 		for row in rows
 	]
@@ -107,7 +107,7 @@ def _get_rows(
 	_route, title_field, search_fields = config
 	return frappe.get_list(
 		doctype,
-		fields=list(dict.fromkeys(["name", title_field, *search_fields])),
+		fields=list(dict.fromkeys(["name", title_field, *get_row_fields(doctype)])),
 		filters={"name": ("in", names)} if names is not None else None,
 		or_filters=[[field, "like", f"%{query}%"] for field in ["name", *search_fields]],
 		order_by="modified desc",

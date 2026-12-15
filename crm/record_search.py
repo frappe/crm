@@ -18,6 +18,8 @@ SEARCH_TYPES = {
 	"Contact": ("Contact", "full_name", ["full_name", "email_id", "mobile_no"]),
 	"CRM Organization": ("Organization", "organization_name", ["organization_name", "website"]),
 }
+# Fields a row shows but the search does not look in.
+ROW_FIELDS = {"Contact": ["company_name"]}
 
 # A trigram index finds only text of 3 or more characters.
 MIN_QUERY_LENGTH = 3
@@ -35,6 +37,11 @@ TRIGRAMS_CACHE_SECONDS = 3600
 def get_indexable_doctypes(doctype: str) -> dict:
 	"""The base class needs a `content` field; prepare_document joins name and the search fields."""
 	return {doctype: {"fields": [{"content": "name"}, *SEARCH_TYPES[doctype][2], "modified"]}}
+
+
+def get_row_fields(doctype: str) -> list[str]:
+	"""A row's fields after doctype, name and title: the searched fields, then ROW_FIELDS."""
+	return [*SEARCH_TYPES[doctype][2], *ROW_FIELDS.get(doctype, [])]
 
 
 class CRMRecordSearch(SQLiteSearch):

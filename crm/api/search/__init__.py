@@ -31,7 +31,8 @@ def search_records(
 	Returns one row per record: `doctype`, `name` (opens it) and `title`. CRM Lead, CRM Deal,
 	Contact and CRM Organization rows add the fields searched, by field name: lead_name,
 	organization, email, mobile_no (CRM Lead); organization, email, mobile_no (CRM Deal);
-	full_name, email_id, mobile_no (Contact); organization_name, website (CRM Organization).
+	full_name, email_id, mobile_no and company_name, the contact's organization (Contact);
+	organization_name, website (CRM Organization).
 	Rows of other doctypes come from Frappe's global search, from 3 characters and only for the
 	doctypes in Global Search Settings, and add `content`: the indexed text around the match, at
 	most 200 characters.
