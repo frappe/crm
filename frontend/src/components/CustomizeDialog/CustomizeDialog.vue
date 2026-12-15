@@ -164,6 +164,7 @@
 </template>
 
 <script setup>
+import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
 import { useEventListener } from '@vueuse/core'
 import { useLinkTitles } from '@/data/linkTitles'
 import { isDialogRecord } from '@/pageFiles/views'
@@ -354,7 +355,10 @@ const contextOptions = computed(() => {
   if (target?.kind === 'tab') return tabMenus.value.tabMenu(target.item)
   if (target?.kind === 'column')
     return m.columnMenu(target.item.section, target.item.index)
-  return createActions.value
+  return createActions.value.map((action) => ({
+    ...action,
+    onClick: () => afterMenuCloses(action.onClick),
+  }))
 })
 // New field from a menu: the panel at rest, its field types in view
 async function startNewField() {

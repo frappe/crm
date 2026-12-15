@@ -66,6 +66,16 @@ export class LayoutList {
     }
   }
 
+  /**
+   * The page drew its items again, as after a Customize dialog saved the side
+   * panel: an item already listed takes its new details (a Fields block's
+   * sections and counts), and its place, name and flags stay as arranged.
+   */
+  refreshItems(items) {
+    for (const item of items)
+      if (this.items[item.name]) this.items[item.name] = item
+  }
+
   /** An item's `key` as the edited layer, else the one beneath, sets it; undefined when neither does. */
   getValue(name, key) {
     return this.layerItems[name]?.[key] ?? this.beneathItems[name]?.[key]

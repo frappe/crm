@@ -39,11 +39,18 @@
       <!-- The record reloads when enrichment finishes, so edits made mid-run would be lost. -->
       <div
         v-else
+        class="flex flex-1 flex-col"
         :class="{ 'pb-8': !flat, 'opacity-60': document.enriching }"
         :inert="document.enriching"
       >
+        <EmptyState
+          v-if="tabs.data && !hasShownSection(tabs.data, document.doc)"
+          inline
+          :title="__('No fields to show')"
+          :description="__('Every section here is hidden.')"
+        />
         <FieldLayout
-          v-if="tabs.data"
+          v-else-if="tabs.data"
           v-model:tabName="fieldLayoutTabName"
           :tabs="tabs.data"
           :data="document.doc"
@@ -57,6 +64,8 @@
 
 <script setup>
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
+import { hasShownSection } from '@/utils/fieldTransforms'
 import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
 import { Badge, ScrollArea, createResource } from 'frappe-ui'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'

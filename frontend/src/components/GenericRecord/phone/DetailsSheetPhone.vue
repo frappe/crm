@@ -1,18 +1,24 @@
-<!-- A phone record's Details: the side panel's field sections, then the other fields, labels above controls, in a tall sheet. -->
+<!-- A phone record's Details: the side panel's field sections, then the other fields, labels above controls, in a tall sheet; an empty state when every section is hidden. -->
 <template>
   <BottomSheet v-model:open="open" :title="__('Details')">
     <div class="flex flex-col">
       <div class="px-4 pb-6">
+        <div v-if="!layout?.data" class="grid place-items-center py-10">
+          <LoadingIndicator class="size-5 text-ink-gray-5" />
+        </div>
+        <EmptyState
+          v-else-if="!hasShownSection(tabs, document.doc)"
+          inline
+          :title="__('No fields to show')"
+          :description="__('Every section here is hidden.')"
+        />
         <FieldLayout
-          v-if="sections.length"
-          :tabs="[{ name: 'details', sections }]"
+          v-else
+          :tabs="tabs"
           :data="document.doc"
           :doctype="doctype"
           :docname="name"
         />
-        <div v-else class="grid place-items-center py-10">
-          <LoadingIndicator class="size-5 text-ink-gray-5" />
-        </div>
       </div>
       <DiscardSaveBar
         v-if="isUnsaved"
@@ -29,8 +35,10 @@
 <script setup>
 import DiscardSaveBar from '@/components/DiscardSaveBar.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { useBackClose } from '@/composables/phone'
 import { useDocument } from '@/data/document'
+import { hasShownSection } from '@/utils/fieldTransforms'
 import { getDetailsSections } from '@/utils/recordPagePhone'
 import { BottomSheet, LoadingIndicator, createResource } from 'frappe-ui'
 import { computed, shallowRef, watch } from 'vue'
@@ -70,9 +78,12 @@ watch(open, (isOpen) => {
   })
 })
 
-const sections = computed(() =>
-  layout.value?.data
-    ? getDetailsSections(props.panelSections, layout.value.data)
-    : [],
-)
+const tabs = computed(() => [
+  {
+    name: 'details',
+    sections: layout.value?.data
+      ? getDetailsSections(props.panelSections, layout.value.data)
+      : [],
+  },
+])
 </script>

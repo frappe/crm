@@ -10,7 +10,12 @@ import {
 } from '@/components/CustomizeDialog/conditionPresets'
 import { useEditorMenus } from '@/components/CustomizeDialog/editorMenus'
 import { toFormLayout } from '@/fieldKit/formLayout'
-import { fieldsToFill, isSectionShown } from '@/utils/fieldTransforms'
+import {
+  fieldsToFill,
+  hasShownSection,
+  isSectionShown,
+} from '@/utils/fieldTransforms'
+import { getDetailsSections } from '@/utils/recordPagePhone'
 
 const { default: SectionHead } = await import(
   '@/components/CustomizeDialog/SectionHead.vue'
@@ -196,5 +201,34 @@ describe('Record page: a section’s condition', () => {
       fieldsToFill(createTabs, doc).map((one) => one.fieldname)
     expect(names({ status: 'Open' })).toEqual(['title'])
     expect(names({ status: 'Won' })).toEqual(['title', 'lost'])
+  })
+})
+
+describe('Record page: every section hidden', () => {
+  const field = (fieldname) => ({ fieldname, fieldtype: 'Data' })
+  const tabs = (hidden) => [
+    {
+      name: 'details',
+      sections: [
+        { name: 'a', hidden, columns: [{ fields: [field('city')] }] },
+        {
+          name: 'b',
+          depends_on: 'eval:doc.status == "Won"',
+          columns: [{ fields: [field('reason')] }],
+        },
+      ],
+    },
+  ]
+
+  it('has no section to show, so the Details tab and sheet show an empty state', () => {
+    expect(hasShownSection(tabs(true), { status: 'Open' })).toBe(false)
+    expect(hasShownSection(tabs(false), { status: 'Open' })).toBe(true)
+    expect(hasShownSection(tabs(true), { status: 'Won' })).toBe(true)
+    expect(hasShownSection([], {})).toBe(false)
+  })
+
+  it('keeps a hidden section in the phone sheet’s list, so the check sees it', () => {
+    const sections = getDetailsSections([], tabs(true))
+    expect(hasShownSection([{ sections }], { status: 'Open' })).toBe(false)
   })
 })

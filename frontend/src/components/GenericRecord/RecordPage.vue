@@ -1346,11 +1346,13 @@ function confirmResetOwnLayout() {
 
 // the page draws the saved fields at once: the Details tab's shared layout, the side
 // panel's sections and the doctype's meta (labels, required) load again
-function onFieldsSaved() {
+async function onFieldsSaved() {
   getCachedResource(['DataFields', doctype])?.reload()
   getCachedResource(['Meta', doctype])?.reload()
-  sections.reload()
   document.reload()
+  // the Arrange page, open under the dialog, counts the side panel's fields
+  await sections.reload()
+  customize.refreshItems()
 }
 
 // every quick action, those this record does not show too, in the scripts' order

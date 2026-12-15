@@ -6,8 +6,14 @@ import { computed } from 'vue'
  * Breakdown do: opening pushes the hash, so the link opens it and Back closes it.
  * `isOpen` reads the hash; setting it opens or closes the layer. `matches` tells
  * the layer's hashes, for a layer whose hash also names what it shows.
+ * `closedHash(current)` is the hash a close leaves when the layer came with the
+ * page (a link or a reload) and nothing opened it: none, unless it says.
  */
-export function createHashLayer(hash, matches = (current) => current === hash) {
+export function createHashLayer(
+  hash,
+  matches = (current) => current === hash,
+  { closedHash = () => '' } = {},
+) {
   const openerKey = `${hash.slice(1)}Opener`
   let closing = null
 
@@ -45,9 +51,9 @@ export function createHashLayer(hash, matches = (current) => current === hash) {
       router.go(opener - position - (backClose?.length || 0))
       return left
     }
-    const { path, query } = router.currentRoute.value
+    const { path, query, hash: current } = router.currentRoute.value
     const state = { [openerKey]: null, backClose: null }
-    return router.replace({ path, query, hash: '', state })
+    return router.replace({ path, query, hash: closedHash(current), state })
   }
 
   return {
