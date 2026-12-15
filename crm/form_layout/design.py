@@ -4,11 +4,13 @@ A custom doctype has no app, so its layouts stay this site's own rows in Design 
 """
 
 import json
+import os
 
 import frappe
 from frappe import _
+from frappe.modules.utils import get_doc_path
 
-from crm.form_layout.app_layout import write_app_layout
+from crm.form_layout.app_layout import get_layout_app, write_app_layout
 from crm.form_layout.site_layout import get_site_layout
 from crm.form_layout.store import FormLayoutStore, without_field
 
@@ -33,8 +35,8 @@ class AppLayoutStore(FormLayoutStore):
 		"""This site keeps its own row of the part, so its records do not show the app's layout."""
 		return get_site_layout(self.doctype, self.part) is not None
 
-	def write(self, layout: str):
-		write_app_layout(self.doctype, self.part, json.loads(layout))
+	def write(self, layout: str) -> str:
+		return write_app_layout(self.doctype, self.part, json.loads(layout))
 
 	def reset(self):
 		frappe.throw(_("Design mode has no reset: the app's file is the layout."), frappe.ValidationError)
@@ -60,3 +62,24 @@ def check_no_site_custom_fields(doctype: str, sections: list[dict]):
 
 def get_site_custom_fieldnames(doctype: str) -> list[str]:
 	return frappe.get_all("Custom Field", filters={"dt": doctype}, pluck="fieldname")
+
+
+def get_shipped(doctype: str, part: str) -> str | None:
+	"""The title of the app whose layouts.json ships a doctype's part, None when no app ships it."""
+	app = get_layout_app(doctype, part)
+	if not app:
+		return None
+	titles = frappe.get_hooks("app_title", app_name=app)
+	return titles[0] if titles else app
+
+
+def get_doctype_file(doctype: str) -> str | None:
+	"""The JSON file a standard DocType's save writes in developer mode, from its app's repository (such
+	as crm/fcrm/doctype/crm_deal/crm_deal.json); None for a custom doctype, which has no file."""
+	meta = frappe.get_meta(doctype)
+	if meta.custom or not frappe.conf.developer_mode:
+		return None
+	folder = get_doc_path(meta.module, "DocType", doctype)
+	app = frappe.db.get_value("Module Def", meta.module, "app_name")
+	path = os.path.join(folder, f"{frappe.scrub(doctype)}.json")
+	return os.path.relpath(path, os.path.dirname(frappe.get_app_path(app)))

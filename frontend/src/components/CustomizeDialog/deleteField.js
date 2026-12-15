@@ -32,6 +32,8 @@ async function confirmDelete(editor, fieldname) {
     title: __('Delete {0}?', [usage.label]),
     message: [
       __('It leaves every layout of {0}, for everyone.', [noun]),
+      editor.isDesign &&
+        __("Design takes it out of the DocType, and out of the app's code."),
       getValuesSentence(usage.records_with_value, noun),
       editor.isDirty.value && __('Your other changes stay as they are.'),
     ]

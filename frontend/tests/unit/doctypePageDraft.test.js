@@ -306,7 +306,11 @@ describe('one Save', () => {
     details.state.fields.status.label = 'Stage'
     draft.settings.set('title_field', 'email')
     const result = await draft.save()
-    expect(result).toEqual({ saved: ['Settings', 'Details'], failed: null })
+    expect(result).toEqual({
+      saved: ['Settings', 'Details'],
+      failed: null,
+      written: [],
+    })
     expect(details.save).toHaveBeenCalled()
   })
 

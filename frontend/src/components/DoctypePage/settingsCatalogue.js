@@ -8,7 +8,9 @@
 // a Single or a child table; `kinds` limits a row or group to those doctype
 // kinds and `notKinds` hides it for them. `fieldtypes` limits a field picker;
 // `target` is a link row's doctype and `placeholder` what its picker says
-// while empty; `unit` follows a number.
+// while empty; `unit` follows a number. `design` rows and groups show in
+// Design mode only (they change desk, or live on the DocType alone); a `list`
+// group draws its DocType table (links, actions, states) as one-line rows.
 
 const row = (key, label, desk, help, show = 'check', extra = {}) => ({
   key,
@@ -19,6 +21,17 @@ const row = (key, label, desk, help, show = 'check', extra = {}) => ({
   ...extra,
 })
 const NOT_CHILD = { notKinds: ['child'] }
+
+/** default_view's choices, as desk offers them. */
+export const DESK_VIEWS = [
+  'List',
+  'Report',
+  'Kanban',
+  'Calendar',
+  'Gantt',
+  'Image',
+  'Tree',
+]
 
 /** The groups, `{ key, label, rows }`, in page order. */
 export const SETTINGS_GROUPS = [
@@ -263,8 +276,89 @@ export const SETTINGS_GROUPS = [
       'Editable Grid',
       'Rows are edited in place, not in a dialog.',
     ),
+    row(
+      'grid_page_length',
+      'Rows on a page',
+      'Grid Page Length',
+      'On desk, how many rows a table shows before it pages.',
+      'limit',
+      { unit: 'rows', design: true },
+    ),
+    row(
+      'rows_threshold_for_grid_search',
+      'Show a search box from',
+      'Rows Threshold for Grid Search',
+      'On desk, a table gets a search box once it has this many rows.',
+      'limit',
+      { unit: 'rows', design: true },
+    ),
+    row(
+      'allow_bulk_edit',
+      'Rows can be edited in a spreadsheet',
+      'Allow Bulk Edit',
+      'On desk, rows can be downloaded, edited and uploaded.',
+      'check',
+      { design: true },
+    ),
   ]),
+  group('desk', 'On desk only', { design: true }, [
+    row(
+      'default_view',
+      'Desk opens it in',
+      'Default View',
+      'The view desk opens this doctype in. CRM has its own views.',
+      'select',
+      { many: true, options: DESK_VIEWS, placeholder: 'List' },
+    ),
+    row(
+      'force_re_route_to_default_view',
+      'Always open in that view',
+      'Force Re-route to Default View',
+      'Desk opens that view even when the person last used another.',
+      'check',
+      { many: true },
+    ),
+    row(
+      'is_calendar_and_gantt',
+      'Offer Calendar and Gantt',
+      'Is Calendar and Gantt',
+      'Desk offers the calendar and Gantt views.',
+      'check',
+      { many: true },
+    ),
+    row(
+      'show_preview_popup',
+      'Preview a record on link hover',
+      'Show Preview Popup',
+      'On desk, hovering a link to a record shows a preview.',
+    ),
+    row(
+      'hide_toolbar',
+      'Hide sidebar, menu and comments',
+      'Hide Sidebar, Menu, and Comments',
+      'The desk form opens without its sidebar, menu and comments.',
+    ),
+  ]),
+  listGroup('links', 'Connections', 'Links', {
+    many: true,
+    help: 'The doctypes a record lists as connected, with the field that links them.',
+    add: 'Add connection',
+  }),
+  listGroup('actions', 'Buttons on a record', 'Actions', {
+    help: 'Buttons the desk form adds to a record: a server method or a route.',
+    add: 'Add button',
+  }),
+  listGroup('states', 'Status colors', 'States', {
+    many: true,
+    help: 'The color each status shows in.',
+    add: 'Add status color',
+  }),
 ]
+
+// a DocType table shown as rows; `desk` is its name in desk, which the finder matches
+function listGroup(key, label, desk, extra) {
+  return { key, label, desk, list: key, design: true, ...extra, rows: [] }
+}
 
 function group(key, label, extra, rows) {
   return { key, label, ...extra, rows }
@@ -276,14 +370,18 @@ const fitsKind = (one, kind) =>
   (!one.kinds || one.kinds.includes(kind)) &&
   !one.notKinds?.includes(kind)
 
-/** The groups with the rows `kind` has (get_doctype_page's kind). */
-export function getGroups(kind) {
-  return SETTINGS_GROUPS.filter((one) => fitsKind(one, kind))
-    .map((one) => ({
-      ...one,
-      rows: one.rows.filter((each) => fitsKind(each, kind)),
-    }))
-    .filter((one) => one.rows.length)
+/**
+ * The groups with the rows `kind` has (get_doctype_page's kind). In Design
+ * (`design`) the Design-only rows and groups join them; `keys`, the settings
+ * the page holds, leaves out a Design row this Frappe does not have.
+ */
+export function getGroups(kind, { design = false, keys = null } = {}) {
+  const fits = (one) =>
+    fitsKind(one, kind) &&
+    (!one.design || (design && (!keys || one.rows || keys.includes(one.key))))
+  return SETTINGS_GROUPS.filter(fits)
+    .map((one) => ({ ...one, rows: one.rows.filter(fits) }))
+    .filter((one) => one.rows.length || one.list)
 }
 
 /** A row's tooltip: what it does, and the name desk gives it. */

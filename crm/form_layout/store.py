@@ -81,9 +81,9 @@ class FormLayoutStore:
 			"is_default": not saved,
 		}
 
-	def save(self, sections: list[dict], tabs: list[dict] | None = None):
+	def save(self, sections: list[dict], tabs: list[dict] | None = None) -> str | None:
 		"""Store `sections`; a form part's go into `tabs` ([{name, label}], in that order), else into
-		the tabs it has. Keys this store does not edit stay as they were."""
+		the tabs it has. Keys this store does not edit stay as they were. Returns the file written, if any."""
 		stored = self.saved or self.shipped or self.default
 		stored_tabs = self.get_tabs(stored)
 		kept = {section.get("name"): section for tab in stored_tabs for section in tab["sections"]}
@@ -95,7 +95,7 @@ class FormLayoutStore:
 			given = stored_tabs if tabs is None else tabs
 			tabs = [from_tab(tab, kept_tabs.get(tab.get("name"))) for tab in given]
 			layout = to_tabs([section.get("tab") for section in sections], merged, tabs)
-		self.write(json.dumps(layout))
+		return self.write(json.dumps(layout))
 
 	def is_changed(self, stored: list) -> bool:
 		"""Whether `stored` draws other than the layout Reset puts back; generated names do not count."""
@@ -105,7 +105,7 @@ class FormLayoutStore:
 		"""Drop the site's layout: the app's, else the default, draws."""
 		delete_site_layout(self.doctype, self.part)
 
-	def write(self, layout: str):
+	def write(self, layout: str) -> str | None:
 		set_site_layout(self.doctype, self.part, json.loads(layout))
 
 	def get_tabs(self, stored: list) -> list[dict]:

@@ -1,4 +1,4 @@
-<!-- The Customize editor of one part (parts.js), as the Customize dialog and the DocType page draw it: the part edited as it is drawn, Quick entry inside its Create dialog's frame, and a right panel that is always there: Fields to add at rest, the selected field's, section's, column's or tab's properties otherwise. A right-click opens what it is on's menu. Its owner holds the editor (useLayoutEditor), the part switcher and Save. -->
+<!-- The Customize editor of one part (parts.js), as the Customize dialog and the DocType page draw it: the part edited as it is drawn, Quick entry inside its Create dialog's frame, and a right panel that is always there: Fields to add at rest, the selected field's, section's, column's or tab's properties otherwise. A right-click opens what it is on's menu. Its owner holds the editor (useLayoutEditor), the part switcher and Save; its `canvas-top` slot draws over the part (a notice) and `panel-top` over Fields to add. -->
 <template>
   <div class="flex min-h-0 flex-1">
     <ContextMenu :options="contextOptions">
@@ -7,6 +7,7 @@
         @click="editor.select.none()"
         @contextmenu="onAreaContext"
       >
+        <slot name="canvas-top" />
         <CreateDialogFrame :doctype="doctype" :isShown="isCreateForm">
           <CustomizeSkeleton
             v-if="isLoading"
@@ -50,6 +51,12 @@
         :menu="menus.fieldMenu(editor.selectedField.value.fieldname)"
         :fields="editor.state.fields"
         :canChange="editor.state.canChangeFields"
+        :isDesign="editor.isDesign"
+        :deleteItem="
+          editor.isDesign
+            ? getDeleteFieldItem(editor, editor.selectedField.value.fieldname)
+            : null
+        "
         :focusLabel="Boolean(editor.selection.value?.focusLabel)"
         :isSaveStopped="
           editor.stoppedAt.value === editor.selectedField.value.fieldname
@@ -98,15 +105,17 @@
           )
         "
       />
-      <FieldsToAdd
-        v-else
-        ref="fieldsToAdd"
-        :editor="editor"
-        :doctypeLabel="fieldsOwner"
-        :partLabel="part.title"
-        :rowMenu="menus.addRowMenu"
-        :loading="isLoading"
-      />
+      <template v-else>
+        <slot name="panel-top" />
+        <FieldsToAdd
+          ref="fieldsToAdd"
+          :editor="editor"
+          :doctypeLabel="fieldsOwner"
+          :partLabel="part.title"
+          :rowMenu="menus.addRowMenu"
+          :loading="isLoading"
+        />
+      </template>
     </aside>
     <PropertiesDialog
       v-if="propertiesField"
@@ -132,6 +141,7 @@ import { computed, nextTick, provide, ref, useTemplateRef, watch } from 'vue'
 import ColumnProperties from './ColumnProperties.vue'
 import CreateDialogFrame from './CreateDialogFrame.vue'
 import CustomizeSkeleton from './CustomizeSkeleton.vue'
+import { getDeleteFieldItem } from './deleteField'
 import { useEditorMenus } from './editorMenus'
 import FieldProperties from './FieldProperties.vue'
 import FieldsToAdd from './FieldsToAdd.vue'

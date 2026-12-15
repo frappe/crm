@@ -10,6 +10,7 @@ import { useLayoutTabs } from './useLayoutTabs'
 import {
   createLayoutResource,
   getDefaultLayout,
+  renameField,
   resetLayout,
   saveLayout,
 } from './layoutStore'
@@ -76,6 +77,8 @@ const CHANGEABLE = [
  */
 export function useLayoutEditor(part) {
   const isForm = isFormPart(part)
+  /** The DocType page's Design mode: the DocType itself, its fields renamed on Save. */
+  const isDesign = part.mode === 'Design'
   const resource = createLayoutResource(part)
   const state = reactive({
     sections: [],
@@ -120,6 +123,15 @@ export function useLayoutEditor(part) {
     }
     return changes
   })
+  /** `[[fieldname, new fieldname]]`: the fields given a new name (Design), renamed on Save. */
+  const renames = computed(() =>
+    (loaded.value?.fields || [])
+      .map((field) => [
+        field.fieldname,
+        state.fields[field.fieldname]?.new_fieldname?.trim(),
+      ])
+      .filter(([fieldname, next]) => next && next !== fieldname),
+  )
   /** What the More group offers for this part's fields: a table row's, or a submittable record's. */
   const fieldPart = computed(() => ({
     isRow: part.type === 'Grid Row',
@@ -137,6 +149,7 @@ export function useLayoutEditor(part) {
       Boolean(loaded.value) &&
       (isLayoutChanged.value ||
         state.newFields.length > 0 ||
+        renames.value.length > 0 ||
         Object.keys(fieldChanges.value).length > 0),
   )
 
@@ -447,6 +460,8 @@ export function useLayoutEditor(part) {
   const stoppedAt = ref(null)
 
   async function save() {
+    const renamed = await saveRenames()
+    if (renamed.length) renameFields(renamed)
     const isResetOnly = state.isReset && layoutKey(state) === defaultLayout
     const fields = fieldChanges.value
     const newFields = state.newFields.map((key) => ({
@@ -458,21 +473,52 @@ export function useLayoutEditor(part) {
       ]),
       options: getOptions(state.fields[key]),
     }))
+    // Design writes the app's layouts.json only when the layout itself changed
+    const keepsLayout =
+      isResetOnly || (isDesign && !isLayoutChanged.value && !newFields.length)
+    const hasChanges =
+      !keepsLayout || Object.keys(fields).length || newFields.length
     let saved = isResetOnly ? await resetLayout(part) : null
-    if (!isResetOnly || Object.keys(fields).length)
+    if (hasChanges)
       saved = await saveLayout(part, {
-        sections: isResetOnly ? null : state.sections,
+        sections: keepsLayout ? null : state.sections,
         tabs: state.tabs,
         fields,
         newFields,
       })
+    saved ||= (await resource.reload()) || resource.data
     resource.setData(saved)
     load(saved)
-    return saved
+    return { ...saved, renamed, written: mergeWritten(renamed, saved.written) }
+  }
+
+  // each rename is stored at once, in order; one the server refuses stops Save
+  async function saveRenames() {
+    const done = []
+    for (const [fieldname, next] of renames.value)
+      done.push(await renameField(part, fieldname, next))
+    return done
+  }
+
+  /** Puts renamed fields under their new name, in what the editor loaded and in its draft. */
+  function renameFields(renamed) {
+    for (const { fieldname, new_fieldname: next } of renamed) {
+      const field = state.fields[fieldname]
+      if (!field || !loaded.value) continue
+      loaded.value = renameInLayout(loaded.value, fieldname, next)
+      delete state.fields[fieldname]
+      state.fields[next] = { ...field, fieldname: next, new_fieldname: '' }
+      moves.renameField(state.sections, fieldname, next)
+      if (selection.value?.fieldname === fieldname)
+        selection.value = { ...selection.value, fieldname: next }
+    }
   }
 
   return {
     part,
+    isDesign,
+    renames,
+    renameFields,
     fieldPart,
     isForm,
     resource,
@@ -531,6 +577,26 @@ function getOptions(field) {
   if (field.fieldtype !== 'Select') return field.options || ''
   const options = field.optionRows.map((o) => o.trim()).filter(Boolean)
   return (field.startsEmpty ? ['', ...options] : options).join('\n')
+}
+
+// a loaded layout with one field under its new name
+function renameInLayout(data, fieldname, next) {
+  const sections = JSON.parse(JSON.stringify(data.sections))
+  moves.renameField(sections, fieldname, next)
+  return {
+    ...data,
+    sections,
+    fields: data.fields.map((field) =>
+      field.fieldname === fieldname ? { ...field, fieldname: next } : field,
+    ),
+  }
+}
+
+// the files a save wrote: the renames' first, each once
+function mergeWritten(renamed, written = []) {
+  return [
+    ...new Set([...renamed.flatMap((each) => each.written || []), ...written]),
+  ]
 }
 
 // what Save stores of the layout, to compare

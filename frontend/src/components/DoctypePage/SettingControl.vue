@@ -1,4 +1,4 @@
-<!-- One Settings row's control, by the row's `show` (settingsCatalogue.js): a switch (on when the property is off for an `inverted` row), a field picker that takes the typing, the fields of a search, the naming rule with its pattern (a field picker for By fieldname, nothing for a rule without one), the sort field with its order, a record picker, a number with its unit, or text. It reads and writes the page's settings draft; `disabled` draws it for reading only. -->
+<!-- One Settings row's control, by the row's `show` (settingsCatalogue.js): a switch (on when the property is off for an `inverted` row), a choice of the row's `options`, a field picker that takes the typing, the fields of a search, the naming rule with its pattern (a field picker for By fieldname, nothing for a rule without one), the sort field with its order, a record picker, a number with its unit, or text. It reads and writes the page's settings draft; `disabled` draws it for reading only. -->
 <template>
   <Switch
     v-if="row.show === 'check'"
@@ -98,6 +98,19 @@
     size="md"
     class="w-full"
     @update:modelValue="(mode) => set(row.key, mode)"
+  />
+  <Select
+    v-else-if="row.show === 'select'"
+    :modelValue="value || null"
+    :options="
+      row.options.map((option) => ({ label: __(option), value: option }))
+    "
+    :placeholder="row.placeholder && __(row.placeholder)"
+    :aria-label="__(row.label)"
+    :disabled="disabled"
+    size="md"
+    class="w-full"
+    @update:modelValue="(option) => set(row.key, option || '')"
   />
   <Combobox
     v-else-if="row.show === 'link'"

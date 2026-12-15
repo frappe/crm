@@ -40,7 +40,14 @@ export function useSettingsRows(doctype, page, draft) {
   const getFieldLabel = (fieldname) =>
     fields.value.find((field) => field.value === fieldname)?.label || ''
 
-  const groups = computed(() => (page.value ? getGroups(page.value.kind) : []))
+  const groups = computed(() =>
+    page.value
+      ? getGroups(page.value.kind, {
+          design: page.value.mode === 'Design',
+          keys: Object.keys(page.value.settings),
+        })
+      : [],
+  )
   const facts = computed(() => getFacts(page.value, fields.value.length))
 
   /** Why nothing here can change (a core doctype, a standard Single), or ''. */
@@ -68,9 +75,14 @@ export function useSettingsRows(doctype, page, draft) {
   /** The words in a locked row's note lane. */
   function getLockNote(row) {
     if (getLock(row) !== IN_CODE) return __('Cannot change')
-    return page.value.developer_mode
-      ? __("Set in the app's code")
-      : __('Needs developer mode')
+    return __('Needs developer mode')
+  }
+
+  /** Whether a locked row's note is "Edit in Design →": a row only Design changes, open to this user. */
+  function hasDesignLink(row) {
+    return getRowProperties(row).some(
+      (key) => page.value.design_only?.[key] === 'Edit in Design',
+    )
   }
 
   function isDisabled(row) {
@@ -125,6 +137,7 @@ export function useSettingsRows(doctype, page, draft) {
     fields,
     getLock,
     getLockNote,
+    hasDesignLink,
     isDisabled,
     getChanged,
     reset,

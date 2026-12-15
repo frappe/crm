@@ -13,6 +13,7 @@ from crm.api.doctype_page.design import (
 	set_lists,
 )
 from crm.api.doctype_page.export import get_export_counts
+from crm.form_layout.design import get_doctype_file
 from crm.form_layout.fields import can_change_fields, crm_label, get_doctype_standing
 from crm.form_layout.mode import get_mode_refusal, get_modes, get_served_mode
 from crm.page_scripts.context import get_doctype_views
@@ -167,9 +168,10 @@ class DoctypeSettings:
 		filters = {**self.get_setter_filters(), "property": ["in", CUSTOMIZE_KEYS]}
 		return sorted(set(frappe.get_list("Property Setter", filters=filters, pluck="property")))
 
-	def save(self, values: dict):
+	def save(self, values: dict) -> list[str]:
 		"""Write the settings in `values` that differ: on the DocType in Design or for a custom
-		doctype, else through Customize Form. In Design `values` may also hold the DocType's lists."""
+		doctype, else through Customize Form. In Design `values` may also hold the DocType's lists.
+		Returns the files written: a standard DocType's JSON in Design."""
 		lists = {key: value for key, value in values.items() if self.design and key in LISTS}
 		values = {key: value for key, value in values.items() if key not in lists}
 		self.check_can_change(values)
@@ -177,19 +179,21 @@ class DoctypeSettings:
 		changes = {key: get_value(key, value) for key, value in values.items()}
 		changes = {key: value for key, value in changes.items() if value != current[key]}
 		if not changes and not lists:
-			return
+			return []
 		if self.design or self.standing == "custom":
 			doc = frappe.get_doc("DocType", self.doctype)
 			doc.update(changes)
 			set_lists(doc, lists)
 			doc.save()
-			return
+			file = get_doctype_file(self.doctype)
+			return [file] if file else []
 		form = frappe.get_doc("Customize Form")
 		form.doc_type = self.doctype
 		form.fetch_to_customize()
 		form.update(changes)
 		form.hide_success = True
 		form.save_customization()
+		return []
 
 	def reset(self, setting: str):
 		"""Delete this site's Property Setter of a standard doctype's setting, so the app's value shows."""
