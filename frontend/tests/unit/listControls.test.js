@@ -58,4 +58,36 @@ describe('loadListControls', () => {
     loadListControls('LC Two', { refresh: true })
     expect(requests).toHaveLength(3)
   })
+
+  it("gives the session's controls at once while a refresh runs", async () => {
+    loadListControls('LC Three')
+    requests[0].resolve(CONTROLS)
+    await vi.waitFor(() =>
+      expect(getListControls('LC Three').data).toBeTruthy(),
+    )
+
+    // the list page refreshes on open; its script must not wait for that answer
+    const refreshed = loadListControls('LC Three', { refresh: true })
+    expect(requests).toHaveLength(2)
+    expect(await loadListControls('LC Three')).toEqual(CONTROLS)
+
+    const saved = { ...CONTROLS, quick_filters: ['status'] }
+    requests[1].resolve(saved)
+    expect(await refreshed).toEqual(saved)
+    expect(await loadListControls('LC Three')).toEqual(saved)
+    expect(requests).toHaveLength(2)
+  })
+
+  it('waits for the first load of the session', async () => {
+    const first = loadListControls('LC Four', { refresh: true })
+    let settled = false
+    loadListControls('LC Four').then(() => (settled = true))
+    await Promise.resolve()
+    expect(settled).toBe(false)
+
+    requests[0].resolve(CONTROLS)
+    expect(await first).toEqual(CONTROLS)
+    await vi.waitFor(() => expect(settled).toBe(true))
+    expect(requests).toHaveLength(1)
+  })
 })
