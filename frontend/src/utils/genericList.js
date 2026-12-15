@@ -73,6 +73,10 @@ export function getCell(column, record, options = {}) {
       showAvatar: !!meta?.image_field,
     }
   }
+  // the server sent a placeholder such as XXXXXXXX, which no fieldtype can format; it leaves
+  // an empty value (a 0) as it is
+  if (meta?.masked_fields?.includes(column.key) && typeof value === 'string')
+    return { ...cell, masked: true }
   if (TIMESTAMP_KEYS.includes(column.key)) return { ...cell, kind: 'timestamp' }
   if (column.key === '_liked_by') return { ...cell, kind: 'like' }
   if (column.key === 'docstatus') {

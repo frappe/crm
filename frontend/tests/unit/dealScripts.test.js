@@ -58,6 +58,8 @@ vi.mock('@/stores/statuses', () => ({
   }),
 }))
 vi.mock('@/utils', () => ({ openWebsite: vi.fn() }))
+const doctypesMeta = vi.hoisted(() => ({}))
+vi.mock('@/stores/meta', () => ({ getMeta: () => ({ doctypesMeta }) }))
 const sections = { reload: vi.fn() }
 const frappeRequest = vi.hoisted(() => vi.fn())
 vi.mock('frappe-ui', () => ({
@@ -162,6 +164,20 @@ describe('CRM Deal record script', () => {
     // a hidden action stays in the store, off, so the Arrange page lists it
     const quickActions = open().stores.value.quickActions
     expect(itemNamed(quickActions, 'call').condition).toBe(false)
+  })
+
+  it('hides Call and Website when the server masks the number and the site', () => {
+    const doc = { mobile_no: '+91XXXXXX', website: 'XXXXXXXX' }
+    doctypesMeta['CRM Deal'] = { masked_fields: ['mobile_no', 'website'] }
+    try {
+      const quickActions = open(doc).stores.value.quickActions
+      expect(itemNamed(quickActions, 'call').condition).toBe(false)
+      expect(itemNamed(quickActions, 'website').condition).toBe(false)
+    } finally {
+      delete doctypesMeta['CRM Deal']
+    }
+    const quickActions = open(doc).stores.value.quickActions
+    expect(itemNamed(quickActions, 'website').condition).toBe(true)
   })
 
   it('follows up with the organization, else the primary contact, else the deal', () => {

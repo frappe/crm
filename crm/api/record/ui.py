@@ -120,7 +120,9 @@ def get_fields_layout(doctype: str, type: LayoutType, parent_doctype: str | None
 
 	Each tab has name and sections; each section has columns, and each column has fields with
 	the DocField's own keys. A field the user may only read comes with read_only, and one the
-	user may not read with hidden. With no saved layout the doctype's default one is used.
+	user may not read with hidden. A field whose value the server masks for the user (DocField
+	mask) comes with masked and read_only, and its value arrives as a placeholder such as
+	XXXXXXXX. With no saved layout the doctype's default one is used.
 	doctype: the DocType whose layout to return.
 	type: "Quick Entry", "Side Panel", "Data Fields", "Grid Row" or "Required Fields".
 	parent_doctype: the parent DocType when doctype is a child table, for its permissions.
@@ -134,7 +136,8 @@ def get_sidepanel_sections(doctype: str) -> list[dict]:
 	"""Return the sections of a doctype's Side Panel layout, with their fields.
 
 	Each section has name, label and columns; each column has fields with the DocField's own
-	keys, read_only or hidden set by the user's permission levels.
+	keys, read_only or hidden set by the user's permission levels, and masked with read_only on
+	a field whose value the server masks for the user.
 	doctype: the DocType whose side panel to return.
 	"""
 	return fields_layout.get_sidepanel_sections(doctype)

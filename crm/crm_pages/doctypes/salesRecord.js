@@ -11,6 +11,7 @@ import { callEnabled } from '@/composables/telephony'
 import { useDocument } from '@/data/document'
 import { getRecordTasks, reloadRecordActivities } from '@/data/recordActivities'
 import { globalStore } from '@/stores/global'
+import { getMeta } from '@/stores/meta'
 import { openWebsite } from '@/utils'
 import { showComponentDialog } from '@/utils/componentDialogs'
 import { hasLostReason } from '@/utils/lostReason'
@@ -133,18 +134,26 @@ function reloadAfterSave(record, page, changed) {
 // after Email, as Contact's Call; Follow up draws its own popover on a desktop.
 // Schedule event opens the form the Events tab's rows open.
 function getQuickActions(record) {
+  // a masked value is a placeholder such as +91XXXXXX, which no call or link can use
+  let metas
+  const isMasked = (fieldname) => {
+    metas ||= getMeta(record.doctype).doctypesMeta
+    return Boolean(metas[record.doctype]?.masked_fields?.includes(fieldname))
+  }
   return {
     call: {
       label: 'Call',
       icon: 'lucide-phone',
       hidden: (page) =>
-        page.isNew || !(callEnabled.value && page.doc.mobile_no),
+        page.isNew ||
+        isMasked('mobile_no') ||
+        !(callEnabled.value && page.doc.mobile_no),
       run: (page) => globalStore().makeCall(page.doc.mobile_no),
     },
     website: {
       label: 'Website',
       icon: 'lucide-globe',
-      hidden: (page) => page.isNew || !page.doc.website,
+      hidden: (page) => page.isNew || isMasked('website') || !page.doc.website,
       run: (page) => openWebsite(page.doc.website),
     },
     followUp: {
