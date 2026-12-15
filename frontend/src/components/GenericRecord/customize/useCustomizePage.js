@@ -409,6 +409,13 @@ export function useCustomizePage({
     )
   })
 
+  /** The page drew its items again (a Customize dialog saved): an open mode shows their new details. */
+  function refreshItems() {
+    if (!state.isOpen) return
+    const items = getItems()
+    for (const list of LISTS) state[list]?.refreshItems(items[list])
+  }
+
   return {
     state,
     isDirty,
@@ -424,6 +431,7 @@ export function useCustomizePage({
     save,
     reset,
     resetOwn,
+    refreshItems,
   }
 }
 

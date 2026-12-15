@@ -256,3 +256,26 @@ describe('LayoutList: a layer over the team layout', () => {
     expect(list.getHiddenBy('details')).toBe('team')
   })
 })
+
+describe('LayoutList.refreshItems', () => {
+  it('takes the new details of listed items and keeps what was arranged', () => {
+    const fields = (count) => ({
+      name: 'fields',
+      label: 'Fields',
+      lines: [{ name: 'org', label: 'Organization', count }],
+    })
+    const list = new LayoutList(
+      [{ name: 'people', label: 'People' }, fields(15)],
+      { ...READ, items: {} },
+    )
+    list.moveBy('fields', -1)
+    list.refreshItems([
+      { name: 'people', label: 'People' },
+      fields(16),
+      { name: 'unknown', label: 'Unknown' },
+    ])
+    expect(list.items.fields.lines[0].count).toBe(16)
+    expect(list.order).toEqual(['fields', 'people'])
+    expect(list.items.unknown).toBeUndefined()
+  })
+})
