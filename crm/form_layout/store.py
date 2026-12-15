@@ -102,6 +102,10 @@ class FormLayoutStore:
 			layout = to_tabs([section.get("tab") for section in sections], merged, tabs)
 		self.write(json.dumps(layout))
 
+	def is_changed(self, stored: list) -> bool:
+		"""Whether `stored` draws other than the layout Reset puts back; generated names do not count."""
+		return get_shape(self.get_tabs(stored)) != get_shape(self.get_tabs(self.reset_layout))
+
 	def reset(self):
 		if shipped := self.shipped:
 			self.write(json.dumps(shipped))
@@ -174,6 +178,17 @@ def get_required_fields_layout(doctype: str) -> list[dict]:
 			"columns": [{"name": "required_fields_column", "fields": fieldnames}],
 		}
 	]
+
+
+def get_shape(tabs: list[dict]) -> list:
+	"""What tabs of sections draw: labels, visibility and each column's fields, without names."""
+	return [[tab.get("label") or "", [get_section_shape(section) for section in tab["sections"]]] for tab in tabs]
+
+
+def get_section_shape(section: dict) -> list:
+	drawn = to_section(section, "")
+	columns = [column["fields"] for column in drawn["columns"]]
+	return [drawn["label"], drawn["collapsed"], drawn["hidden"], drawn["depends_on"], columns]
 
 
 def to_section(section: dict, tab: str) -> dict:

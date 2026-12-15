@@ -5,7 +5,7 @@ from frappe import _
 from frappe.utils import escape_html
 
 from crm.form_layout import fields as form_fields
-from crm.form_layout.parts import get_tables
+from crm.form_layout.parts import get_parts
 from crm.form_layout.store import FormLayoutStore, remove_field_from_layouts
 from crm.page_scripts import context
 from crm.page_scripts import save as script_save
@@ -51,14 +51,17 @@ def get_form_layout(
 def get_layout_parts(doctype: str) -> dict:
 	"""Return the tables of a doctype whose rows have a layout to customize.
 
-	Returns doctype and tables ([{fieldname, label, doctype, placed_in, used_by}]): each Table field, with
-	its child doctype, the parts that place it ("Details", "Quick Entry") and the other DocTypes whose
-	tables use the same child doctype, so share its "Grid Row" layout.
+	Returns doctype, changed and tables ([{fieldname, label, doctype, placed_in, used_by, changed}]): each
+	Table field, with its child doctype, the parts that place it ("Details", "Quick Entry") and the other
+	DocTypes whose tables use the same child doctype, so share its "Grid Row" layout.
+	changed: the doctype's own parts ("Details", "Side Panel", "Quick Entry", "Required Fields") whose
+	layout this site changed, so Reset puts back another one; a table's changed says the same of its
+	"Grid Row" layout.
 	doctype: the DocType whose tables to return.
 	"""
 	frappe.has_permission(doctype, "read", throw=True)
 	context.check_page_doctype(doctype)
-	return {"doctype": doctype, "tables": get_tables(doctype)}
+	return get_parts(doctype)
 
 
 @frappe.whitelist(methods=["POST"])
