@@ -124,6 +124,7 @@ export function useLayoutEditor(part) {
   const fieldPart = computed(() => ({
     isRow: part.type === 'Grid Row',
     isSubmittable: Boolean(loaded.value?.is_submittable),
+    fieldtypes,
   }))
   const isLayoutChanged = computed(
     () =>

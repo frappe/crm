@@ -107,6 +107,12 @@ describe('Customize dialog: More properties', () => {
       'Float',
       'Percent',
     ])
+    // Type offers only what the kit draws in the part
+    const kit = { fieldtypes: ['Currency', 'Float'] }
+    expect(getMoreRows(currency, kit)[0].options.map((o) => o.value)).toEqual([
+      'Currency',
+      'Float',
+    ])
     // an Int has no precision
     expect(labels(field('Int'))).not.toContain('Precision')
   })

@@ -61,12 +61,13 @@ const PERMISSION_LEVELS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
  * value is `no_copy` off), so a label fits one line; `tooltip` says where in
  * CRM the property acts. A row whose property the site's Frappe does not have
  * is left out, as is a row whose `fits(field, part)` is false, such as Type
- * for a field made here. `part` is `{ isRow, isSubmittable }`: the fields are
- * a table's row, and the record can be submitted.
+ * for a field made here. `part` is `{ isRow, isSubmittable, fieldtypes }`:
+ * the fields are a table's row, the record can be submitted, and the types
+ * the kit draws in this part (Type offers only those).
  */
 export function getMoreRows(field, part = {}) {
   return [
-    ...getTypeRows(field),
+    ...getTypeRows(field, part),
     ...getCommonRows(),
     ...getPlaceRows(part),
   ].filter(({ fits, key }) => key in field && (!fits || fits(field, part)))
@@ -75,8 +76,12 @@ export function getMoreRows(field, part = {}) {
 const isType = (types) => (field) => types.includes(field.fieldtype)
 const isNotType = (types) => (field) => !types.includes(field.fieldtype)
 
-function getTypeRows(field) {
-  const types = field.allowed_fieldtypes ?? []
+// a type the kit does not draw (part.fieldtypes) is no choice yet
+function getTypeRows(field, { fieldtypes } = {}) {
+  const types = (field.allowed_fieldtypes ?? []).filter(
+    (type) =>
+      !fieldtypes || type === field.fieldtype || fieldtypes.includes(type),
+  )
   return [
     {
       key: 'fieldtype',
