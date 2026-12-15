@@ -168,7 +168,8 @@ export function useEditorMenus(editor, partLabel, picker) {
           {
             label: __('Add section below'),
             icon: 'lucide-plus',
-            onClick: () => editor.addSection(section),
+            // its name input takes the focus once the menu gave it back
+            onClick: () => afterMenuCloses(() => editor.addSection(section)),
           },
           {
             label: __('Remove section'),
@@ -246,7 +247,9 @@ export function useEditorMenus(editor, partLabel, picker) {
   /**
    * New section and New field as plain actions: the empty-space menu and the
    * panel's buttons both draw these, so a trigger moves without touching what
-   * the actions do. `onNewField` opens the New field form.
+   * the actions do. `onNewField` opens the New field form. A menu draws them
+   * through `afterMenuCloses`, so the new section's name or the type search
+   * keeps the focus the closing menu takes back.
    */
   function createActions(onNewField) {
     return [
