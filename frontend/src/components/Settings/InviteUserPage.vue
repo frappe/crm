@@ -183,11 +183,20 @@ const inviteByEmail = createResource({
       role: role.value,
     }
   },
-  onSuccess() {
+  onSuccess(data) {
     role.value = 'Sales User'
     error.value = null
     invitees.value = []
     pendingInvitations.reload()
+    if (data?.existing_members?.length) {
+      toast.warning(
+        __('Already a user: {0}', [data.existing_members.join(', ')]),
+      )
+    }
+    if (data?.existing_invites?.length) {
+      toast.info(__('Already invited: {0}', [data.existing_invites.join(', ')]))
+    }
+    if (!data?.to_invite?.length) return
     toast.success(__('Invitations sent successfully'))
     completeStep('invite_your_team')
     capture('user_invited')
