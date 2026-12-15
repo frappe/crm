@@ -50,6 +50,7 @@ function maskedNode(node) {
   if (KIT_DRAWS_MASKED) return node
   return {
     ...node,
+    masked: true,
     fieldtype: 'Data',
     options: undefined,
     linkMark: undefined,
