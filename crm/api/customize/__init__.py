@@ -23,7 +23,7 @@ def get_form_layout(
 	"""Return a doctype's layout of one part and the fields it can place.
 
 	Returns doctype, part, is_submittable (the record, a row's parent record, can be submitted),
-	is_default, can_change_fields, tabs ([{name, label}], none for Side Panel),
+	is_default, can_change_fields (false on a core doctype such as User: only the layout saves), tabs ([{name, label}], none for Side Panel),
 	sections ([{name, label, tab, collapsed, hidden, depends_on, columns: [{name, label, fields: [fieldname]}]}];
 	hidden: never shown, depends_on: shown only while its condition holds, such as eval:doc.status == "Won")
 	and fields: every field but layout breaks, with fieldname, fieldtype, options, hidden,
@@ -73,7 +73,8 @@ def save_form_layout(
 ) -> dict:
 	"""Save a part's layout and field changes for every user.
 
-	Returns the layout as get_form_layout does. New fields are made first as Custom Fields; sections name them by their `key`.
+	Returns the layout as get_form_layout does. New fields are made first, as Custom Fields (on a custom
+	doctype, as rows of the DocType); sections name them by their `key`. A core doctype takes no fields.
 	doctype: the DocType whose layout to save; for "Grid Row", the table's child DocType.
 	part: "Details", "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
 	sections: the part's sections, as get_form_layout returns them; leave out to keep the layout.
@@ -90,7 +91,7 @@ def save_form_layout(
 	check_can_save_layout()
 	check_layout_doctype(doctype, part, parent_doctype)
 	if fields or new_fields:
-		form_fields.check_can_change_fields()
+		form_fields.check_can_change_fields(doctype)
 	fieldnames = {field["key"]: form_fields.create_field(doctype, field, part) for field in new_fields or []}
 	for fieldname, properties in (fields or {}).items():
 		form_fields.set_properties(doctype, fieldname, properties)
@@ -139,6 +140,7 @@ def get_custom_field_usage(doctype: str, fieldname: str, parent_doctype: str | N
 def delete_custom_field(doctype: str, fieldname: str, parent_doctype: str | None = None) -> dict:
 	"""Delete a custom field and take it off every CRM layout of its DocType.
 
+	On a custom doctype any field can go: its DocField row is removed from the DocType.
 	Returns {fieldname, deleted, layouts}: layouts are the CRM Fields Layout types it was on, such as
 	["Data Fields", "Side Panel"]. As in Customize Form, the values stay in the database, hidden.
 	A field an app added cannot be deleted, nor one Administrator made, by another user
@@ -147,7 +149,7 @@ def delete_custom_field(doctype: str, fieldname: str, parent_doctype: str | None
 	fieldname: the custom field's name, such as custom_renewal_date.
 	parent_doctype: for a table's row, a DocType whose table uses doctype.
 	"""
-	form_fields.check_can_change_fields()
+	form_fields.check_can_change_fields(doctype)
 	context.check_page_doctype(doctype, parent_doctype)
 	form_fields.delete_custom_field(doctype, fieldname)
 	return {"fieldname": fieldname, "deleted": True, "layouts": remove_field_from_layouts(doctype, fieldname)}
@@ -289,6 +291,6 @@ def get_layout_response(
 		# a table's row is submitted with its record
 		"is_submittable": bool(frappe.get_meta(parent_doctype or doctype).is_submittable),
 		**FormLayoutStore(doctype, part).get_layout(default=default),
-		"can_change_fields": form_fields.can_change_fields(),
+		"can_change_fields": form_fields.can_change_fields(doctype),
 		"fields": form_fields.get_fields(doctype),
 	}
