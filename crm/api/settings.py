@@ -23,6 +23,7 @@ def create_email_account(data: dict):
 				"initial_sync_count": 100,
 				"create_contact": 1,
 				"track_email_status": 1,
+				"create_lead_from_incoming_email": data.get("create_lead_from_incoming_email"),
 				"use_tls": 1,
 				"use_imap": 1,
 				"smtp_port": 587,
@@ -33,9 +34,8 @@ def create_email_account(data: dict):
 			email_doc.api_key = data.get("api_key")
 			email_doc.api_secret = data.get("api_secret")
 			email_doc.frappe_mail_site = data.get("frappe_mail_site")
-			email_doc.append_to = "CRM Lead"
 		else:
-			email_doc.append("imap_folder", {"append_to": "CRM Lead", "folder_name": "INBOX"})
+			email_doc.append("imap_folder", {"folder_name": "INBOX"})
 			email_doc.password = data.get("password")
 			# validate whether the credentials are correct
 			email_doc.get_incoming_server()

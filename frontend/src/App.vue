@@ -3,7 +3,9 @@
     <NotPermitted v-if="$route.name === 'Not Permitted'" />
     <router-view v-else-if="$route.name === 'Setup'" />
     <Layout v-else-if="session.isLoggedIn" class="isolate">
-      <router-view :key="$route.meta.viewKey || $route.fullPath" />
+      <router-view
+        :key="$route.meta.viewKey || $route.fullPath.split('#')[0]"
+      />
     </Layout>
     <Dialogs />
     <DoctypeModals />
@@ -21,10 +23,7 @@ import { computed, defineAsyncComponent, provide } from 'vue'
 const session = sessionStore()
 provide('session', session)
 
-const { setColorScheme } = useColorScheme()
-if (!localStorage.getItem('theme')) {
-  setColorScheme('light')
-}
+useColorScheme()
 
 const MobileLayout = defineAsyncComponent(
   () => import('./components/Layouts/MobileLayout.vue'),

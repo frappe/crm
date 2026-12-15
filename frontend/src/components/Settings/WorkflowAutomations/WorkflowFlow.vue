@@ -151,7 +151,7 @@
                     />
                     <ErrorIcon
                       v-else-if="data.error"
-                      class="size-4 shrink-0 text-ink-red-3"
+                      class="size-4 shrink-0 text-ink-red-5"
                     />
                     <Tooltip
                       v-else-if="data.incomplete"
@@ -338,9 +338,9 @@ const RUN_ICONS = {
 }
 
 const RUN_COLORS = {
-  Success: 'text-ink-green-4',
+  Success: 'text-ink-green-6',
   Skipped: 'text-ink-gray-4',
-  Failed: 'text-ink-red-4',
+  Failed: 'text-ink-red-5',
   Waiting: 'text-ink-amber-5',
 }
 const flowId = useId()

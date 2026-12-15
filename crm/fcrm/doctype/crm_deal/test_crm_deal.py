@@ -491,6 +491,24 @@ class TestCRMDeal(FrappeTestCase):
 		deal.reload()
 		self.assertTrue(deal.closed_date)
 
+	def test_status_change_log_records_deal_status_types(self):
+		"""Status change log rows store the CRM Deal Status type of each status"""
+		deal = create_test_deal(organization="Status Log Org", status="Qualification")
+		deal.status = "Negotiation"
+		deal.save()
+		deal.reload()
+
+		qualification_type = frappe.db.get_value("CRM Deal Status", "Qualification", "type")
+		negotiation_type = frappe.db.get_value("CRM Deal Status", "Negotiation", "type")
+		log = deal.status_change_log
+		self.assertEqual(len(log), 2)
+		self.assertEqual(log[0].get("from"), "Qualification")
+		self.assertEqual(log[0].from_type, qualification_type)
+		self.assertEqual(log[0].to, "Negotiation")
+		self.assertEqual(log[0].to_type, negotiation_type)
+		self.assertEqual(log[1].get("from"), "Negotiation")
+		self.assertEqual(log[1].from_type, negotiation_type)
+
 	def test_forecasting_fields_validation(self):
 		"""Test forecasting fields validation when enabled"""
 		# Enable forecasting
@@ -636,6 +654,70 @@ class TestGetDealContacts(FrappeTestCase):
 
 		remove_assignments("CRM Deal", deal.name, ["crm.user1@example.com"])
 		self.assertNotIn("crm.user1@example.com", get_assigned_users("CRM Deal", deal.name))
+
+
+class TestCRMDealProductTotals(FrappeTestCase):
+	def tearDown(self) -> None:
+		frappe.db.rollback()
+
+	def test_totals_from_product_rows(self):
+		deal = create_test_deal(
+			products=[
+				{"product_name": "Widget", "qty": 2, "rate": 100},
+				{"product_name": "Gadget", "qty": 1, "rate": 50, "discount_percentage": 10},
+			]
+		)
+
+		widget, gadget = deal.products
+		self.assertEqual((widget.amount, widget.discount_amount, widget.net_amount), (200, 0, 200))
+		self.assertEqual((gadget.amount, gadget.discount_amount, gadget.net_amount), (50, 5, 45))
+		self.assertEqual((deal.total, deal.net_total), (250, 245))
+
+	def test_save_with_only_product_rows_stores_totals(self):
+		"""An API save that sends only product rows; the server sets total and net_total from them."""
+		deal = create_test_deal()
+
+		deal.update({"products": [{"product_name": "Widget", "qty": 1, "rate": 100}]})
+		deal.save()
+
+		stored = frappe.db.get_value("CRM Deal", deal.name, ["total", "net_total"], as_dict=True)
+		self.assertEqual((stored.total, stored.net_total), (100, 100))
+
+	def test_full_discount_leaves_net_total_zero(self):
+		deal = create_test_deal(
+			products=[{"product_name": "Widget", "qty": 1, "rate": 100, "discount_percentage": 100}]
+		)
+
+		self.assertEqual((deal.total, deal.net_total), (100, 0))
+
+	def test_removing_products_clears_totals(self):
+		deal = create_test_deal(products=[{"product_name": "Widget", "qty": 1, "rate": 100}])
+
+		deal.products = []
+		deal.save()
+
+		self.assertEqual((deal.total, deal.net_total), (0, 0))
+
+	def test_expected_deal_value_follows_net_total(self):
+		frappe.db.set_single_value("FCRM Settings", "auto_update_expected_deal_value", 1)
+		deal = create_test_deal(
+			expected_deal_value=1,
+			products=[{"product_name": "Widget", "qty": 3, "rate": 100, "discount_percentage": 10}],
+		)
+
+		self.assertEqual(deal.expected_deal_value, 270)
+
+	def test_expected_deal_value_filled_from_products(self):
+		frappe.db.set_single_value("FCRM Settings", "auto_update_expected_deal_value", 1)
+		deal = create_test_deal(products=[{"product_name": "Widget", "qty": 1, "rate": 100}])
+
+		self.assertEqual(deal.expected_deal_value, 100)
+
+	def test_expected_deal_value_kept_without_products(self):
+		frappe.db.set_single_value("FCRM Settings", "auto_update_expected_deal_value", 1)
+		deal = create_test_deal(expected_deal_value=500)
+
+		self.assertEqual(deal.expected_deal_value, 500)
 
 
 def create_test_user_with_role(email, doctype, create=0):
