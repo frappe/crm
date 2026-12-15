@@ -65,7 +65,11 @@ export function getNavigationItems({ mobile = false } = {}) {
 export const DOCTYPE_ICON = 'table'
 export const VIEW_ICON = 'list-filter'
 export const SECTION_ICON = 'folder'
-const VIEW_SECTION_ICONS = { public_views: 'globe', pinned_views: 'pin' }
+const VIEW_SECTION_ICONS = {
+  public_views: 'globe',
+  pinned_views: 'pin',
+  chats: 'messages-square',
+}
 
 /** DocTypes a built-in page already opens, with that page's label. A sidebar row cannot open them. */
 export const BUILT_IN_DOCTYPES = Object.fromEntries(
@@ -208,12 +212,15 @@ function goToOf(item, page) {
 /**
  * The sidebar as it draws: the main list, then each section with something in it.
  * Public Views and Pinned Views fill themselves from saved views. `views` is the views store.
+ * `fills` fills the other View Sections by key, such as Chats: each gives `views`, and can give
+ * an `action` for the title and `collapsible: false`. A View Section nothing fills is left out.
  */
-export function getSidebarSections(items, views) {
+export function getSidebarSections(items, views, { fills = {} } = {}) {
   const { main, sections } = getSidebarLayout(items, { getView: views.getView })
   const filledFrom = {
-    public_views: () => savedViewLinks(views.getPublicViews()),
-    pinned_views: () => savedViewLinks(views.getPinnedViews()),
+    public_views: () => ({ views: savedViewLinks(views.getPublicViews()) }),
+    pinned_views: () => ({ views: savedViewLinks(views.getPinnedViews()) }),
+    ...fills,
   }
   return [
     {
@@ -224,17 +231,20 @@ export function getSidebarSections(items, views) {
       collapsible: true,
       views: main,
     },
-    ...sections.map((section) => ({
-      key: section.key,
-      name: section.label,
-      icon: section.icon,
-      opened: section.opened,
-      collapsible: section.collapsible,
-      views: section.fillsFrom
-        ? filledFrom[section.fillsFrom]()
-        : section.links,
-    })),
-  ].filter((section) => section.views.length)
+    ...sections.map((section) => {
+      const filled = section.fillsFrom
+        ? filledFrom[section.fillsFrom]?.() || { views: [] }
+        : { views: section.links }
+      return {
+        key: section.key,
+        name: section.label,
+        icon: section.icon,
+        opened: section.opened,
+        ...filled,
+        collapsible: section.collapsible && filled.collapsible !== false,
+      }
+    }),
+  ].filter((section) => section.views.length || section.action)
 }
 
 function savedViewLinks(views) {

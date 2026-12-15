@@ -181,6 +181,12 @@ describe('Customize sidebar rows', () => {
     expect(drop(ROWS, SECTION, PRODUCT)).toBe(ROWS)
   })
 
+  it('adds a section below Chats, which stays next to the main list', () => {
+    const rows = [ROWS[0], viewSection('chats'), viewSection('public_views')]
+    const added = add(rows, { key: 'new:a', type: 'Section Break' })
+    expect(keys(added)).toEqual([ROWS[0].key, 'chats', 'new:a', 'public_views'])
+  })
+
   it('adds a section before Public Views and a DocType into the chosen section', () => {
     const withSection = add(ROWS, { key: 'new:a', type: 'Section Break' })
     expect(keys(withSection).slice(-3)).toEqual([

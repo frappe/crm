@@ -9,7 +9,7 @@
           v-if="section.collapsible"
           type="button"
           class="group/title flex h-7 w-full select-none items-center gap-1 rounded-4 ps-2 text-start transition hover:bg-surface-gray-2 focus-visible:bg-surface-gray-2 focus-visible:ring-0 focus-visible:focus-ring"
-          :class="section.action ? 'pe-8' : 'pe-2'"
+          :class="section.action ? 'pe-7' : 'pe-2'"
           :aria-expanded="opened"
           :aria-controls="bodyId"
           @click="opened = !opened"

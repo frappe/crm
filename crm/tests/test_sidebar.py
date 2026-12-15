@@ -28,6 +28,7 @@ TODAY = [
 	"tasks",
 	"calendar",
 	"call_logs",
+	"chats",
 	"public_views",
 	"pinned_views",
 ]
@@ -336,6 +337,37 @@ class TestCRMSidebar(IntegrationTestCase):
 
 		with self.assertRaisesRegex(frappe.ValidationError, "cannot go in Public Views"):
 			self.edit_site(place_after_public_views)
+
+	def test_a_moved_section_keeps_its_place(self):
+		def chats_last(items):
+			items.append(items.pop(next(i for i, item in enumerate(items) if item["key"] == "chats")))
+
+		saved = self.edit_site(chats_last)
+		self.assertEqual(keys(saved["items"])[-3:], ["public_views", "pinned_views", "chats"])
+		frappe.set_user(AGENT)
+		self.assertEqual(keys(get_sidebar())[-3:], ["public_views", "pinned_views", "chats"])
+
+	def test_a_section_a_user_moved_keeps_its_place(self):
+		def chats_below_public(items):
+			chats = items.pop(next(i for i, item in enumerate(items) if item["key"] == "chats"))
+			at = next(i for i, item in enumerate(items) if item["key"] == "pinned_views")
+			items.insert(at, chats)
+
+		saved = self.edit_user(AGENT, chats_below_public)
+		self.assertEqual(keys(saved["items"])[-3:], ["public_views", "chats", "pinned_views"])
+		frappe.set_user(AGENT)
+		self.assertEqual(keys(get_sidebar())[-3:], ["public_views", "chats", "pinned_views"])
+
+	def test_a_moved_view_section_keeps_its_place(self):
+		def pinned_first(items):
+			at = next(i for i, item in enumerate(items) if item["key"] == "public_views")
+			items.insert(
+				at, items.pop(next(i for i, item in enumerate(items) if item["key"] == "pinned_views"))
+			)
+
+		self.edit_site(pinned_first)
+		frappe.set_user(AGENT)
+		self.assertEqual(keys(get_sidebar())[-3:], ["chats", "pinned_views", "public_views"])
 
 	def test_two_sections_with_one_label_are_refused(self):
 		with self.assertRaisesRegex(frappe.ValidationError, duplicate_refusal_pattern("Ops")):

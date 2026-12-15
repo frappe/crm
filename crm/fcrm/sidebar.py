@@ -14,7 +14,7 @@ from crm.api.lists.views import get_visibility_filters
 
 SIDEBAR = "Frappe CRM"
 SECTION = "Section Break"
-VIEW_SECTIONS = {"public_views": "Public Views", "pinned_views": "Pinned Views"}
+VIEW_SECTIONS = {"public_views": "Public Views", "pinned_views": "Pinned Views", "chats": "Chats"}
 MAX_ROWS = 50
 # Frappe's View item type: `link_doctype` names the view settings DocType and `link_to` one view.
 VIEW = "View"
@@ -129,7 +129,7 @@ def check_sent_rows(items: list[dict]) -> None:
 			header = item
 		elif item.get("child") and header and header.get("type") == "View Section":
 			frappe.throw(
-				_("{0} cannot go in {1}, which fills itself from saved views.").format(
+				_("{0} cannot go in {1}, which fills itself.").format(
 					item.get("label") or item.get("link_to"), _(header.get("label"))
 				),
 				title=_("View Section"),
@@ -254,7 +254,7 @@ def check_once(link_to: str, added: set[str], label: str) -> None:
 
 
 def check_view_sections(rows: list) -> None:
-	"""A View Section fills itself from saved views, so no row may be anchored into one."""
+	"""A View Section fills itself, so no row may be anchored into one."""
 	for row in rows:
 		anchors = frappe.parse_json(row.anchors or "[]") or []
 		section = next(
@@ -262,7 +262,7 @@ def check_view_sections(rows: list) -> None:
 		)
 		if section:
 			frappe.throw(
-				_("{0} cannot go in {1}, which fills itself from saved views.").format(
+				_("{0} cannot go in {1}, which fills itself.").format(
 					row.label or row.link_to or row.key, _(VIEW_SECTIONS[section])
 				),
 				title=_("View Section"),

@@ -259,24 +259,23 @@ const viewsScrolled = computed(() => viewsScrollTop.value > 0)
 const showChats = hasChatPage()
 if (showChats) loadRecentChats()
 
-const allViews = computed(() => {
-  const sections = getSidebarSections(sidebarItems.value, views)
-  if (!showChats) return sections
-  // below the main pages, above the sections of views
+const allViews = computed(() =>
+  getSidebarSections(sidebarItems.value, views, {
+    fills: showChats ? { chats: chatsSection } : {},
+  }),
+)
+
+function chatsSection() {
   const newChat = newChatLink()
   const chats = chatRows(recentChats.value)
-  const after = sections.findIndex((section) => section.key === 'main') + 1
-  return sections.toSpliced(after, 0, {
-    key: 'chats',
-    name: __('Chats'),
-    opened: false,
-    // with no chats there is nothing to open
-    collapsible: chats.length > 0,
-    // the open sidebar has New chat in the title of the section; the rail has no title
+  return {
     action: newChat,
+    // the open sidebar has New chat in the title of the section; the rail has no title
     views: isCollapsed.value ? [newChat, ...chats] : chats,
-  })
-})
+    collapsible: chats.length > 0,
+  }
+}
+
 const mainLinks = computed(
   () => allViews.value.find((section) => section.key === 'main')?.views || [],
 )
