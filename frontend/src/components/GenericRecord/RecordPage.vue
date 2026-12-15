@@ -456,6 +456,7 @@ import {
 } from '@/components/ContextMenu/recordMenu'
 import { getLinkedListItems } from '@/components/GenericRecord/linkedListActions'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+import { getDoctypePageItem } from '@/components/DoctypePage/doctypePageEntry'
 import { getViewCrumb } from '@/composables/genericViewMenu'
 import { getListViewOrigin } from '@/composables/listRecordRoute'
 import DataFields from '@/components/Activities/DataFields.vue'
@@ -1199,6 +1200,7 @@ const customizeMenu = computed(() => {
         icon: 'lucide-code',
         onClick: () => (showPageScripts.value = true),
       },
+    getDoctypePageItem(props.doctype, router),
   ].filter(Boolean)
   return options.length > 0 && { group: __('Customize'), options }
 })

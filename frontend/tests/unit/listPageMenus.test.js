@@ -23,7 +23,7 @@ vi.mock('frappe-ui', () => ({
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: () => {} }) }))
 vi.mock('@/composables/dataImportDialog', () => ({ openDataImport: vi.fn() }))
 vi.mock('@/stores/users', () => ({
-  usersStore: () => ({ isManager: () => host.manager }),
+  usersStore: () => ({ isManager: () => host.manager, isAdmin: () => false }),
 }))
 vi.mock('@/components/Kanban/KanbanSettings.vue', () => ({
   default: { render: () => null },

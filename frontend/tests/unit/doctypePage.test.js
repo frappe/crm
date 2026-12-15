@@ -1,0 +1,541 @@
+// The DocType page (components/DoctypePage): its address, its one draft of every part, its entry points and its states
+import { createApp, effectScope, h, nextTick, reactive } from 'vue'
+
+const access = reactive({ isAdmin: true, isPhone: false })
+const pushed = []
+const replaced = []
+const route = reactive({ path: '/doctype/CRM%20Deal', query: {}, hash: '' })
+const guards = { leave: null, update: null }
+
+vi.mock('@/stores/users', () => ({
+  usersStore: () => ({
+    isAdmin: () => access.isAdmin,
+    isManager: () => access.isAdmin,
+  }),
+}))
+vi.mock('@/composables/phoneLayout', async () => {
+  const { computed } = await import('vue')
+  return { isPhone: computed(() => access.isPhone) }
+})
+vi.mock('@/router', () => ({
+  default: { beforeEach: () => {}, afterEach: () => {}, onError: () => {} },
+}))
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({
+    push: (to) => pushed.push(to),
+    replace: (to) => {
+      replaced.push(to)
+      route.hash = to.hash
+    },
+  }),
+  onBeforeRouteLeave: (guard) => (guards.leave = guard),
+  onBeforeRouteUpdate: (guard) => (guards.update = guard),
+}))
+
+// a fake Customize editor per part: dirty on demand, a save the server may refuse
+const editors = []
+vi.mock('@/components/CustomizeDialog/useLayoutEditor', async () => {
+  const { ref } = await import('vue')
+  return {
+    useLayoutEditor: (part) => {
+      const editor = {
+        part,
+        isDirty: ref(false),
+        loaded: ref({}),
+        unfinishedField: ref(null),
+        stoppedAt: ref(null),
+        selection: ref(null),
+        refuse: null,
+        resource: { reload: vi.fn() },
+        select: { none: vi.fn(), field: vi.fn() },
+        reset: vi.fn(),
+        save: vi.fn(async () => {
+          if (editor.refuse) throw { messages: [editor.refuse] }
+          editor.isDirty.value = false
+        }),
+      }
+      editors.push(editor)
+      return editor
+    },
+  }
+})
+
+const page = reactive({ data: null, error: null })
+const layoutParts = reactive({
+  data: {
+    tables: [
+      {
+        fieldname: 'products',
+        label: 'Products',
+        doctype: 'CRM Products',
+        placed_in: ['Details'],
+        used_by: [],
+      },
+    ],
+  },
+})
+vi.mock('@/components/CustomizeDialog/layoutStore', () => ({
+  getLayoutParts: () => layoutParts,
+}))
+vi.mock('@/stores/meta', async () => {
+  const { ref } = await import('vue')
+  return {
+    getMeta: () => ({
+      doctypeMeta: ref({
+        fields: [{ fieldname: 'organization', label: 'Organization' }],
+      }),
+    }),
+  }
+})
+
+// frappe-ui: what the page draws, as text and captured props
+const dropdowns = []
+const confirms = []
+const toasts = []
+const slot = (name) => ({
+  name,
+  setup:
+    (_, { slots }) =>
+    () =>
+      slots.default?.({ open: false }),
+})
+vi.mock('frappe-ui', () => ({
+  Badge: { props: ['label'], setup: (p) => () => h('i', `[${p.label}]`) },
+  Button: {
+    props: ['label', 'disabled', 'variant'],
+    setup: (p) => () =>
+      h('b', { 'data-disabled': String(Boolean(p.disabled)) }, p.label || ''),
+  },
+  Dropdown: {
+    props: ['options'],
+    setup:
+      (p, { slots }) =>
+      () => {
+        dropdowns.push(p.options)
+        return slots.default?.({ open: false })
+      },
+  },
+  Skeleton: { render: () => h('s') },
+  Tooltip: {
+    props: ['text'],
+    setup:
+      (p, { slots }) =>
+      () =>
+        h('span', { title: p.text }, slots.default?.()),
+  },
+  Tabs: slot('Tabs'),
+  TabPanel: slot('TabPanel'),
+  createResource: () => page,
+  dialog: { confirm: (options) => confirms.push(options) },
+  toast: {
+    success: (text) => toasts.push(['success', text]),
+    error: (text) => toasts.push(['error', text]),
+  },
+}))
+vi.mock('@/components/LayoutHeader.vue', () => ({
+  default: {
+    setup:
+      (_, { slots }) =>
+      () =>
+        h('header', [slots['left-header']?.(), slots['right-header']?.()]),
+  },
+}))
+vi.mock('@/components/ViewBreadcrumbs.vue', () => ({
+  default: {
+    props: ['label'],
+    setup:
+      (p, { slots }) =>
+      () =>
+        h('nav', [p.label, ' / ', slots.default?.()]),
+  },
+}))
+const stub = (name, text = () => '') => ({
+  default: {
+    name,
+    props: ['part', 'title'],
+    setup: (p) => () => h('em', text(p)),
+  },
+})
+vi.mock('@/components/GenericRecord/RecordTabBar.vue', () =>
+  stub('RecordTabBar'),
+)
+vi.mock('@/components/CustomizeDialog/CustomizeEditor.vue', () =>
+  stub('CustomizeEditor', (p) => `editor:${p.part.key}`),
+)
+vi.mock('@/components/ListViews/EmptyState.vue', () =>
+  stub('EmptyState', (p) => `empty:${p.title}`),
+)
+vi.mock('@/components/ErrorPage.vue', () => ({
+  default: { props: ['errorTitle'], setup: (p) => () => h('p', p.errorTitle) },
+}))
+
+const { parseDoctypePageHash, getLayoutHash, getSettingsHash } = await import(
+  '@/components/DoctypePage/doctypePageHash'
+)
+const { useLayoutDraft } = await import('@/components/DoctypePage/layoutDraft')
+const { getDoctypePageItem } = await import(
+  '@/components/DoctypePage/doctypePageEntry'
+)
+const { doctypePageCommands } = await import(
+  '@/components/CommandPalette/doctypePageCommands'
+)
+const { formatSetting, getSectionGroups } = await import(
+  '@/components/DoctypePage/settingsCatalogue'
+)
+const { default: DoctypePage } = await import(
+  '@/components/DoctypePage/DoctypePage.vue'
+)
+const { default: DoctypeSettings } = await import(
+  '@/components/DoctypePage/DoctypeSettings.vue'
+)
+
+const PAGE = {
+  doctype: 'CRM Deal',
+  label: 'Deal',
+  app: 'crm',
+  app_title: 'Frappe CRM',
+  module: 'FCRM',
+  standing: 'standard',
+  kind: 'regular',
+  settings: {
+    naming_rule: 'Expression',
+    autoname: 'CRM-DEAL-.YYYY.-.#####',
+    allow_rename: 0,
+    title_field: 'organization',
+    sort_field: 'modified',
+    sort_order: 'DESC',
+    search_fields: 'organization, email',
+    max_attachments: 0,
+    queue_in_background: 0,
+  },
+  locked: { allow_rename: "Changes only in the app's code" },
+  changed: ['title_field'],
+}
+
+beforeEach(() => {
+  window.doctype_slugs = { doctype: 'DocType', 'crm-deal': 'CRM Deal' }
+  window.page_apps = { apps: ['crm'], owners: {} }
+  Object.assign(access, { isAdmin: true, isPhone: false })
+  Object.assign(route, { hash: '', query: {} })
+  Object.assign(page, { data: null, error: null })
+  for (const list of [pushed, replaced, editors, dropdowns, confirms, toasts])
+    list.length = 0
+})
+
+let app = null
+afterEach(() => {
+  app?.unmount()
+  app = null
+  document.body.innerHTML = ''
+})
+
+async function draw(component, props) {
+  const root = document.createElement('div')
+  document.body.appendChild(root)
+  app = createApp({ render: () => h(component, props) })
+  app.config.globalProperties.__ = __
+  app.config.warnHandler = () => {}
+  app.mount(root)
+  await nextTick()
+  return root
+}
+
+const drawPage = () =>
+  draw(DoctypePage, { doctype: 'DocType', name: 'CRM Deal' })
+const partMenu = () =>
+  dropdowns.findLast((options) => options[0]?.group === 'parts')
+const menuLabels = (options) =>
+  options.flatMap((group) => group.options.map((option) => option.label))
+
+describe('the DocType page address', () => {
+  it('reads the tab and the part or section from the hash', () => {
+    expect(parseDoctypePageHash('')).toEqual({ tab: 'layout', part: null })
+    expect(parseDoctypePageHash('#layout/side-panel')).toEqual({
+      tab: 'layout',
+      part: 'Side Panel',
+    })
+    expect(parseDoctypePageHash('#layout/rows/CRM Products')).toEqual({
+      tab: 'layout',
+      part: 'Grid Row:CRM Products',
+    })
+    expect(parseDoctypePageHash('#doctype-settings')).toEqual({
+      tab: 'settings',
+      section: null,
+    })
+    expect(parseDoctypePageHash('#doctype-settings/form')).toEqual({
+      tab: 'settings',
+      section: 'form',
+    })
+    expect(parseDoctypePageHash('#details')).toEqual({
+      tab: 'layout',
+      part: null,
+    })
+  })
+
+  it('writes the hash each part and section reads back from', () => {
+    for (const key of ['Details', 'Quick Entry', 'Grid Row:CRM Products'])
+      expect(parseDoctypePageHash(getLayoutHash(key)).part).toBe(key)
+    expect(getSettingsHash('list')).toBe('#doctype-settings/list')
+    // CRM's own Settings dialog keeps its address
+    expect(parseDoctypePageHash('#settings/general').tab).toBe('layout')
+  })
+})
+
+describe('the layout draft', () => {
+  function makeDraft() {
+    const scope = effectScope()
+    return { draft: scope.run(() => useLayoutDraft()), scope }
+  }
+  const DETAILS = { key: 'Details', type: 'Details', title: 'Details' }
+  const PANEL = { key: 'Side Panel', type: 'Side Panel', title: 'Side panel' }
+
+  it('keeps each part’s editor, and its changes, across part switches', () => {
+    const { draft } = makeDraft()
+    const details = draft.getEditor(DETAILS)
+    details.isDirty.value = true
+    draft.getEditor(PANEL)
+    expect(draft.getEditor(DETAILS)).toBe(details)
+    expect(draft.isDirty.value).toBe(true)
+    expect(draft.changed.value).toEqual([details])
+  })
+
+  it('saves every part with changes, then loads the others again', async () => {
+    const { draft } = makeDraft()
+    const details = draft.getEditor(DETAILS)
+    const panel = draft.getEditor(PANEL)
+    const rows = draft.getEditor({ key: 'Grid Row:X', type: 'Grid Row' })
+    details.isDirty.value = true
+    panel.isDirty.value = true
+    const result = await draft.save()
+    expect(result).toEqual({ saved: [DETAILS, PANEL], failed: null })
+    expect(draft.isDirty.value).toBe(false)
+    expect(rows.resource.reload).toHaveBeenCalled()
+    expect(details.resource.reload).not.toHaveBeenCalled()
+  })
+
+  it('stops at the first part the server refuses', async () => {
+    const { draft } = makeDraft()
+    const details = draft.getEditor(DETAILS)
+    const panel = draft.getEditor(PANEL)
+    details.isDirty.value = true
+    details.refuse = 'Label is too long'
+    panel.isDirty.value = true
+    const { saved, failed } = await draft.save()
+    expect(saved).toEqual([])
+    expect(failed.editor).toBe(details)
+    expect(panel.save).not.toHaveBeenCalled()
+    expect(draft.isDirty.value).toBe(true)
+  })
+
+  it('drops every change on discard', () => {
+    const { draft } = makeDraft()
+    const details = draft.getEditor(DETAILS)
+    details.isDirty.value = true
+    draft.discard()
+    expect(draft.isDirty.value).toBe(false)
+    expect(draft.getEditor(DETAILS)).not.toBe(details)
+  })
+})
+
+describe('entry points', () => {
+  it('gives a System Manager on a computer the ⋯ DocType item', () => {
+    const router = { push: (to) => pushed.push(to) }
+    const item = getDoctypePageItem('CRM Deal', router)
+    expect(item).toMatchObject({ label: 'DocType', icon: 'lucide-file-cog' })
+    item.onClick()
+    expect(pushed.at(-1)).toMatchObject({ path: '/doctype/CRM%20Deal' })
+  })
+
+  it('draws no item for anyone else, nor on a phone', () => {
+    access.isAdmin = false
+    expect(getDoctypePageItem('CRM Deal')).toBeNull()
+    Object.assign(access, { isAdmin: true, isPhone: true })
+    expect(getDoctypePageItem('CRM Deal')).toBeNull()
+  })
+
+  it('offers "Edit DocType" in the palette on a doctype’s pages', () => {
+    const list = { name: 'Generic List', params: { slug: 'crm-deal' } }
+    expect(doctypePageCommands(list)).toEqual([
+      expect.objectContaining({
+        title: 'Edit DocType: CRM Deal',
+        to: expect.objectContaining({ path: '/doctype/CRM%20Deal' }),
+      }),
+    ])
+    const record = {
+      name: 'Generic Record',
+      params: { slug: 'doctype', name: 'CRM Deal' },
+    }
+    expect(doctypePageCommands(record)).toEqual([])
+    access.isAdmin = false
+    expect(doctypePageCommands(list)).toEqual([])
+  })
+})
+
+describe('the page', () => {
+  it('names the part in the last crumb, with every part and Reset in its menu', async () => {
+    page.data = PAGE
+    const root = await drawPage()
+    expect(root.textContent).toContain('DocType / CRM Deal')
+    expect(root.textContent).toContain('editor:Details')
+    expect(menuLabels(partMenu())).toEqual([
+      'Details',
+      'Side panel',
+      'Quick entry',
+      'Required fields',
+      'Products',
+      'Reset Details to default',
+    ])
+    expect(partMenu()[1].group).toBe('Table rows')
+  })
+
+  it('opens a part from the menu and keeps the other part’s changes', async () => {
+    page.data = PAGE
+    const root = await drawPage()
+    editors[0].isDirty.value = true
+    partMenu()[0].options[1].onClick()
+    await nextTick()
+    expect(replaced.at(-1).hash).toBe('#layout/side-panel')
+    expect(root.textContent).toContain('editor:Side Panel')
+    expect(root.textContent).toContain('[Not saved]')
+    partMenu()[0].options[0].onClick()
+    await nextTick()
+    expect(editors.filter((e) => e.part.key === 'Details')).toHaveLength(1)
+    expect(confirms).toHaveLength(0)
+  })
+
+  it('saves every part with changes on one Save', async () => {
+    page.data = PAGE
+    route.hash = '#layout/side-panel'
+    await drawPage()
+    route.hash = '#layout/details'
+    await nextTick()
+    for (const editor of editors) editor.isDirty.value = true
+    await nextTick()
+    const save = [...document.querySelectorAll('b')].find(
+      (button) => button.textContent === 'Save',
+    )
+    expect(save.dataset.disabled).toBe('false')
+    save.click()
+    await vi.waitFor(() =>
+      expect(editors.every((editor) => editor.save.mock.calls.length)).toBe(
+        true,
+      ),
+    )
+    expect(toasts.at(-1)).toEqual(['success', 'Saved'])
+  })
+
+  it('stops Save at an unfinished field and opens its part', async () => {
+    page.data = PAGE
+    route.hash = '#layout/details'
+    await drawPage()
+    route.hash = '#layout/side-panel'
+    await nextTick()
+    const details = editors.find((e) => e.part.key === 'Details')
+    details.isDirty.value = true
+    details.unfinishedField.value = { fieldname: 'stage', fieldtype: 'Link' }
+    await nextTick()
+    const save = [...document.querySelectorAll('b')].find(
+      (button) => button.textContent === 'Save',
+    )
+    save.click()
+    await nextTick()
+    expect(details.stoppedAt.value).toBe('stage')
+    expect(details.select.field).toHaveBeenCalledWith('stage')
+    expect(replaced.at(-1).hash).toBe('#layout/details')
+    expect(details.save).not.toHaveBeenCalled()
+  })
+
+  it('asks before leaving with changes, and not for a tab or part', async () => {
+    page.data = PAGE
+    await drawPage()
+    expect(guards.leave()).toBe(true)
+    editors[0].isDirty.value = true
+    expect(guards.update({ path: '/a' }, { path: '/a' })).toBe(true)
+    const leaving = guards.leave()
+    expect(confirms[0]).toMatchObject({
+      title: 'Discard changes?',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+    })
+    confirms[0].onCancel()
+    expect(await leaving).toBe(false)
+    const again = guards.update({ path: '/b' }, { path: '/a' })
+    confirms[1].onConfirm()
+    expect(await again).toBe(true)
+  })
+
+  it('shows the standing badge, and the core line on a core doctype', async () => {
+    page.data = { ...PAGE, standing: 'core' }
+    const root = await drawPage()
+    expect(root.textContent).toContain('[Core]')
+    expect(root.textContent).toContain(
+      'Layouts can change here. Fields and settings cannot.',
+    )
+  })
+
+  it('shows the usual no-permission state', async () => {
+    page.error = { exc_type: 'PermissionError' }
+    const root = await drawPage()
+    expect(root.textContent).toContain('Not permitted')
+    expect(root.textContent).not.toContain('Save')
+  })
+
+  it('has no layouts for a table row', async () => {
+    page.data = { ...PAGE, kind: 'child' }
+    const root = await drawPage()
+    expect(root.textContent).toContain('empty:No layouts')
+    expect(partMenu()).toBeUndefined()
+  })
+})
+
+describe('the Settings tab', () => {
+  const text = (one, data = PAGE) =>
+    formatSetting(one, data, (name) =>
+      name === 'organization' ? 'Organization' : '',
+    )
+  const row = (key, kind = 'regular') =>
+    ['naming', 'form', 'list', 'email']
+      .flatMap((section) => getSectionGroups(section, kind))
+      .flatMap((group) => group.rows)
+      .find((one) => one.key === key)
+
+  it('reads values as people know them', () => {
+    expect(text(row('naming'))).toBe('Expression · CRM-DEAL-.YYYY.-.#####')
+    expect(text(row('sort'))).toBe('Last Updated On · Descending')
+    expect(text(row('search_fields'))).toBe('Organization, email')
+    expect(text(row('title_field'))).toBe('Organization')
+    expect(text(row('allow_rename'))).toBe('Off')
+    expect(text(row('max_attachments'))).toBe('No limit')
+    expect(text(row('image_field'))).toBe('Not set')
+    expect(text(row('kind'))).toBe('Regular')
+  })
+
+  it('shows Submit in the background only for submittable doctypes, table editing only for rows', () => {
+    expect(row('queue_in_background')).toBeUndefined()
+    expect(row('queue_in_background', 'submittable')).toBeTruthy()
+    expect(row('editable_grid')).toBeUndefined()
+    expect(row('editable_grid', 'child')).toBeTruthy()
+  })
+
+  it('marks locked and changed rows on a standard doctype, none on core', async () => {
+    let root = await draw(DoctypeSettings, {
+      doctype: 'CRM Deal',
+      page: PAGE,
+      section: 'form',
+    })
+    const mark = (key) =>
+      root
+        .querySelector(`[data-setting="${key}"] [aria-label]`)
+        ?.getAttribute('aria-label')
+    expect(mark('title_field')).toBe('Changed on this site')
+    expect(mark('kind')).toBe('Locked')
+    app.unmount()
+    root = await draw(DoctypeSettings, {
+      doctype: 'CRM Deal',
+      page: { ...PAGE, standing: 'core' },
+      section: 'naming',
+    })
+    expect(mark('allow_rename')).toBeUndefined()
+  })
+})
