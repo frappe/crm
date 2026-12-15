@@ -4,10 +4,24 @@ import {
   getOptionRows,
   getOptionsText,
 } from '@/components/CustomizeDialog/moreProperties'
+import {
+  readLinkFilters,
+  sayLinkFilters,
+  writeLinkFilters,
+} from '@/components/CustomizeDialog/linkFilters'
 
 const MORE = [
   'placeholder',
   'fetch_from',
+  'fetch_if_empty',
+  'link_filters',
+  'permlevel',
+  'ignore_user_permissions',
+  'ignore_versioning',
+  'in_import_template',
+  'translatable',
+  'ignore_xss_filter',
+  'mask',
   'unique',
   'set_only_once',
   'no_copy',
@@ -36,7 +50,11 @@ const COMMON = [
   'Unique',
   'Set only once',
   'Copy value',
+  'Track changes',
+  'Import template',
+  'Permission level',
 ]
+const MASK = 'Mask value'
 
 describe('Customize dialog: More properties', () => {
   it('a number gets its type, precision and limits, then the common rows', () => {
@@ -50,6 +68,7 @@ describe('Customize dialog: More properties', () => {
       'Lowest value',
       'Highest value',
       ...COMMON,
+      MASK,
     ])
     const type = getMoreRows(currency)[0]
     expect(type.options.map((option) => option.value)).toEqual([
@@ -70,32 +89,119 @@ describe('Customize dialog: More properties', () => {
       'Type',
       'Options',
       'Sort options',
+      'Translatable',
       ...COMMON,
+      MASK,
     ])
-    expect(labels(field('Select'))).toEqual(['Sort options', ...COMMON])
+    expect(labels(field('Select'))).toEqual([
+      'Sort options',
+      'Translatable',
+      ...COMMON,
+      MASK,
+    ])
   })
 
   it('each type gets its own rows', () => {
-    expect(labels(field('Data'))).toEqual(['Length', ...COMMON])
+    expect(labels(field('Data'))).toEqual([
+      'Length',
+      'Translatable',
+      ...COMMON,
+      MASK,
+    ])
     expect(labels(field('Duration'))).toEqual([
       'Hide days',
       'Hide seconds',
       ...COMMON,
+      MASK,
     ])
     expect(labels(field('Attach'))).toEqual(['Public by default', ...COMMON])
     expect(labels(field('Check'))).toEqual([
       'Fetch from',
       'Set only once',
       'Copy value',
+      'Track changes',
+      'Import template',
+      'Permission level',
     ])
     expect(labels(field('Text Editor'))).not.toContain('Unique')
+  })
+
+  it('a Link filters its records and is restricted by user permissions', () => {
+    const link = field('Link', { options: 'CRM Organization' })
+    expect(labels(link)).toEqual([
+      'Link filters',
+      'Restrict by user',
+      ...COMMON,
+      MASK,
+    ])
+    // a Link made here has no record type to filter until Save
+    expect(labels(field('Link', { is_new: true }))).not.toContain(
+      'Link filters',
+    )
+    expect(labels(field('Data'))).not.toContain('Restrict by user')
+  })
+
+  it('text types translate; long text keeps HTML, a Long Text never translates', () => {
+    expect(labels(field('Text'))).toEqual([
+      'Translatable',
+      'Allow HTML',
+      'Placeholder',
+      'Fetch from',
+      'Set only once',
+      'Copy value',
+      'Track changes',
+      'Import template',
+      'Permission level',
+    ])
+    expect(labels(field('Long Text'))).toContain('Allow HTML')
+    expect(labels(field('Long Text'))).not.toContain('Translatable')
+    expect(labels(field('Data'))).not.toContain('Allow HTML')
+    expect(labels(field('Int'))).not.toContain('Translatable')
+  })
+
+  it('Fetch if empty shows only with a Fetch from, right after it', () => {
+    expect(labels(field('Data'))).not.toContain('Fetch if empty')
+    const fetched = labels(
+      field('Data', { fetch_from: 'organization.website' }),
+    )
+    expect(fetched.slice(fetched.indexOf('Fetch from'), -1)).toEqual([
+      'Fetch from',
+      'Fetch if empty',
+      'Unique',
+      'Set only once',
+      'Copy value',
+      'Track changes',
+      'Import template',
+      'Permission level',
+    ])
+  })
+
+  it('Permission level picks 0 to 9, a blank showing as 0', () => {
+    const row = getMoreRows(field('Data')).find(
+      (one) => one.key === 'permlevel',
+    )
+    expect(row).toMatchObject({ kind: 'select', emptyValue: '0' })
+    expect(row.options.map((option) => option.value)).toEqual([
+      '0',
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+    ])
   })
 
   it('leaves out what this Frappe does not have, and Type for a new field', () => {
     const older = field('Int')
     delete older.min_value
     delete older.max_value
+    delete older.mask
     expect(labels(older)).not.toContain('Lowest value')
+    expect(labels(older)).not.toContain(MASK)
     expect(
       labels(
         field('Float', {
@@ -106,9 +212,21 @@ describe('Customize dialog: More properties', () => {
     ).not.toContain('Type')
   })
 
-  it('Copy value is no_copy off', () => {
-    const row = getMoreRows(field('Data')).find((one) => one.key === 'no_copy')
-    expect(row).toMatchObject({ label: 'Copy value', inverted: true })
+  it('Copy value, Track changes and Restrict by user are their ignore / no_ switch off', () => {
+    const rows = getMoreRows(field('Data'))
+    expect(rows.find((one) => one.key === 'no_copy')).toMatchObject({
+      label: 'Copy value',
+      inverted: true,
+    })
+    expect(rows.find((one) => one.key === 'ignore_versioning')).toMatchObject({
+      label: 'Track changes',
+      kind: 'switch',
+      inverted: true,
+    })
+    const link = getMoreRows(field('Link', { options: 'CRM Organization' }))
+    expect(
+      link.find((one) => one.key === 'ignore_user_permissions'),
+    ).toMatchObject({ label: 'Restrict by user', inverted: true })
   })
 
   it('keeps a blank first option apart from the rows', () => {
@@ -117,5 +235,90 @@ describe('Customize dialog: More properties', () => {
       '\nGold\nBronze',
     )
     expect(getOptionsText(['Gold'], 'Gold\nSilver')).toBe('Gold')
+  })
+})
+
+const ORG_FIELDS = {
+  status: {
+    fieldname: 'status',
+    fieldtype: 'Select',
+    label: 'Status',
+    options: '\nActive\nClosed',
+  },
+  industry: {
+    fieldname: 'industry',
+    fieldtype: 'Link',
+    label: 'Industry',
+    options: 'CRM Industry',
+  },
+  is_partner: { fieldname: 'is_partner', fieldtype: 'Check', label: 'Partner' },
+  employees: { fieldname: 'employees', fieldtype: 'Int', label: 'Employees' },
+  website: { fieldname: 'website', fieldtype: 'Data', label: 'Website' },
+}
+
+describe('Customize dialog: Link filters', () => {
+  it('rows go out as Frappe JSON on the linked doctype and read back the same', () => {
+    const rows = [
+      { fieldname: 'status', operator: 'eq', value: 'Active' },
+      { fieldname: 'industry', operator: 'in', value: ['Banking', 'Retail'] },
+      { fieldname: 'is_partner', operator: 'on', value: '' },
+      { fieldname: 'employees', operator: 'gte', value: 10 },
+      { fieldname: 'website', operator: 'set', value: '' },
+    ]
+    const stored = writeLinkFilters(rows, 'CRM Organization')
+    expect(JSON.parse(stored)).toEqual([
+      ['CRM Organization', 'status', '=', 'Active'],
+      ['CRM Organization', 'industry', 'in', ['Banking', 'Retail']],
+      ['CRM Organization', 'is_partner', '=', 1],
+      ['CRM Organization', 'employees', '>=', 10],
+      ['CRM Organization', 'website', 'is', 'set'],
+    ])
+    expect(readLinkFilters(stored, ORG_FIELDS)).toEqual({ join: 'and', rows })
+  })
+
+  it('no rows is no filters, and no filters is no rows', () => {
+    expect(writeLinkFilters([], 'CRM Organization')).toBe('')
+    expect(readLinkFilters('', ORG_FIELDS)).toEqual({ join: 'and', rows: [] })
+    expect(sayLinkFilters('', ORG_FIELDS)).toEqual({ kind: 'empty', text: '' })
+  })
+
+  it('reads what desk writes: a list, "not set", 0 / 1 as text, "in" as text', () => {
+    const stored = [
+      ['CRM Organization', 'website', 'is', 'not set'],
+      ['CRM Organization', 'is_partner', '=', '0'],
+      ['CRM Organization', 'industry', 'not in', 'Banking, Retail'],
+    ]
+    expect(readLinkFilters(stored, ORG_FIELDS).rows).toEqual([
+      { fieldname: 'website', operator: 'empty', value: '' },
+      { fieldname: 'is_partner', operator: 'off', value: '' },
+      { fieldname: 'industry', operator: 'nin', value: ['Banking', 'Retail'] },
+    ])
+  })
+
+  it('says the filters in words, joined by and', () => {
+    const stored = writeLinkFilters(
+      [
+        { fieldname: 'status', operator: 'eq', value: 'Active' },
+        { fieldname: 'is_partner', operator: 'on', value: '' },
+      ],
+      'CRM Organization',
+    )
+    expect(sayLinkFilters(stored, ORG_FIELDS)).toEqual({
+      kind: 'rules',
+      text: 'Status is Active and Partner is on',
+    })
+  })
+
+  it('filters the rows cannot show are kept, never rewritten', () => {
+    for (const stored of [
+      '[["CRM Organization", "owner", "=", "eval:frappe.session.user"]]',
+      '[["CRM Organization", "website", "like", "%acme%"]]',
+      '[["CRM Organization", "missing", "=", "x"]]',
+      '[["CRM Organization", "status", "=", "eval:doc.status"]]',
+      '{"status": "Active"}',
+      'not json',
+    ])
+      expect(readLinkFilters(stored, ORG_FIELDS)).toBeNull()
+    expect(sayLinkFilters('not json', ORG_FIELDS).kind).toBe('code')
   })
 })

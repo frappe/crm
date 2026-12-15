@@ -1,4 +1,4 @@
-<!-- The right panel of a selected field: its field-wide properties, kept as Customize Form keeps them (for every layout), and a folded "More" group with the ones that fit its type (MoreProperties). Permissions and the rest are Customize Form's. -->
+<!-- The right panel of a selected field: its field-wide properties, kept as Customize Form keeps them (for every layout), and a folded "More" group with the ones that fit its type (MoreProperties). -->
 <template>
   <div class="flex flex-col">
     <PanelHeader

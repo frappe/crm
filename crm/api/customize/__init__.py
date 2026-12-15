@@ -28,9 +28,11 @@ def get_form_layout(
 	and fields: every field but layout breaks, with fieldname, fieldtype, options, hidden,
 	is_custom_field, can_delete and cannot_delete_reason (see delete_custom_field), allowed_fieldtypes
 	(the types it can change to, its own first), label, reqd, read_only, default, description,
-	depends_on, mandatory_depends_on, read_only_depends_on, and placeholder, fetch_from, unique,
-	set_only_once, no_copy, sort_options, precision, non_negative, length, hide_days, hide_seconds
-	(min_value, max_value and make_attachment_public too where Frappe has them).
+	depends_on, mandatory_depends_on, read_only_depends_on, and placeholder, fetch_from, fetch_if_empty,
+	link_filters (JSON text, [[doctype, fieldname, operator, value]]), permlevel, ignore_user_permissions,
+	ignore_versioning, in_import_template, translatable, ignore_xss_filter, unique, set_only_once,
+	no_copy, sort_options, precision, non_negative, length, hide_days, hide_seconds (min_value,
+	max_value, make_attachment_public and mask too where Frappe has them).
 	doctype: the DocType whose layout to return; for "Grid Row", the table's child DocType.
 	part: "Details" (the record page's Details tab), "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
 	default: whether to return the layout Reset puts back (the one CRM ships, else the page's fallback) instead of the saved one.

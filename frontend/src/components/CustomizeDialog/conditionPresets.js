@@ -1,7 +1,10 @@
 import { sayRow, writeCondition } from './conditionText'
 
-// fields that hold no value a condition can read
+// fields that hold no value a condition can read; a meta's fields have the layout breaks too
 const NO_VALUE_TYPES = [
+  'Section Break',
+  'Column Break',
+  'Tab Break',
   'Table',
   'Table MultiSelect',
   'HTML',

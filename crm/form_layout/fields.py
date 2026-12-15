@@ -12,7 +12,7 @@ from crm.form_layout.column_changes import (
 	get_allowed_fieldtypes,
 )
 
-# what the dialog changes on a field; fetch rules beyond fetch_from and permissions stay on the DocType page
+# what the dialog changes on a field
 PROPERTIES = (
 	"label",
 	"reqd",
@@ -23,13 +23,22 @@ PROPERTIES = (
 	"mandatory_depends_on",
 	"read_only_depends_on",
 )
-# the panel's "More" group; a property this Frappe does not have (min_value, max_value and
+# the panel's "More" group; a property this Frappe does not have (min_value, max_value, mask and
 # make_attachment_public came after version 16) is left out
 MORE_PROPERTIES = tuple(
 	key
 	for key in (
 		"placeholder",
 		"fetch_from",
+		"fetch_if_empty",
+		"link_filters",
+		"permlevel",
+		"ignore_user_permissions",
+		"ignore_versioning",
+		"in_import_template",
+		"translatable",
+		"ignore_xss_filter",
+		"mask",
 		"unique",
 		"set_only_once",
 		"no_copy",
@@ -94,13 +103,15 @@ def get_fields(doctype: str) -> list[dict]:
 				"can_delete": not reason,
 				"cannot_delete_reason": reason,
 				"allowed_fieldtypes": get_allowed_fieldtypes(field, NEW_FIELD_TYPES),
-				**{
-					key: field.get(key) or ("" if docfield_properties[key] != "Check" else 0)
-					for key in (*PROPERTIES, *MORE_PROPERTIES)
-				},
+				**{key: field.get(key) or get_empty_value(key) for key in (*PROPERTIES, *MORE_PROPERTIES)},
 			}
 		)
 	return fields
+
+
+def get_empty_value(key: str) -> int | str:
+	# a check and a permission level are 0 when not set; other properties are blank
+	return 0 if docfield_properties[key] == "Check" or key == "permlevel" else ""
 
 
 def can_change_fields() -> bool:
@@ -178,7 +189,9 @@ def create_field(doctype: str, field: dict) -> str:
 			"fieldtype": field["fieldtype"],
 			"options": field.get("options") or "",
 			"insert_after": "append",
-			**{key: field[key] for key in (*PROPERTIES, *MORE_PROPERTIES) if key in field},
+			**get_custom_field_values(
+				{key: field[key] for key in (*PROPERTIES, *MORE_PROPERTIES) if key in field}
+			),
 		}
 	)
 	doc.insert()
@@ -201,7 +214,7 @@ def set_properties(doctype: str, fieldname: str, properties: dict):
 		# a custom field's options are its own; Custom Field's save updates the table
 		check_column_changes(doctype, field, properties, [k for k in COLUMN_PROPERTIES if k != "options"])
 		custom_field = frappe.get_doc("Custom Field", {"dt": doctype, "fieldname": fieldname})
-		custom_field.update(properties)
+		custom_field.update(get_custom_field_values(properties))
 		custom_field.save()
 		return
 	alters_column = check_column_changes(doctype, field, properties)
@@ -209,6 +222,14 @@ def set_properties(doctype: str, fieldname: str, properties: dict):
 		set_property(doctype, fieldname, key, value)
 	if alters_column:
 		apply_column_changes(doctype)
+
+
+def get_custom_field_values(properties: dict) -> dict:
+	"""A blank JSON property (link_filters) as no value: MariaDB checks a JSON column and refuses ""."""
+	return {
+		key: None if docfield_properties.get(key) == "JSON" and not value else value
+		for key, value in properties.items()
+	}
 
 
 def set_property(doctype: str, fieldname: str, key: str, value):

@@ -34,12 +34,18 @@
         />
         <Select
           v-else-if="row.kind === 'select'"
-          :modelValue="String(field[row.key] ?? '')"
+          :modelValue="String(field[row.key] || row.emptyValue || '')"
           :options="row.options"
           size="md"
           class="w-full"
           :disabled="!canChange"
           @update:modelValue="(value) => change(row.key, value)"
+        />
+        <LinkFiltersControl
+          v-else-if="row.kind === 'linkFilters'"
+          :field="field"
+          :disabled="!canChange"
+          @change="change"
         />
         <OptionRows
           v-else-if="row.kind === 'options'"
@@ -66,6 +72,7 @@
 <script setup>
 import { Select, Switch, TextInput } from 'frappe-ui'
 import { computed } from 'vue'
+import LinkFiltersControl from './LinkFiltersControl.vue'
 import { getMoreRows, getOptionRows, getOptionsText } from './moreProperties'
 import OptionRows from './OptionRows.vue'
 import PropertyRow from './PropertyRow.vue'
