@@ -38,8 +38,7 @@ def execute():
 	if "whatsapp" not in frappe.get_installed_apps() or not frappe.db.exists("DocType", OLD_MESSAGE):
 		return
 
-	# Read before the account copy: the first WA Account inserted makes itself the default.
-	already_configured = frappe.db.get_single_value("WA Settings", "default_account")
+	already_configured = frappe.db.exists("WA Account")
 	for account in frappe.get_all(OLD_ACCOUNT, fields=["*"]):
 		_copy_account(account)
 	if not already_configured:
@@ -64,6 +63,7 @@ def _copy_account(old) -> None:
 	frappe.get_doc(
 		doctype="WA Account",
 		account_name=old.account_name,
+		app="crm",
 		status=old.status,
 		app_id=old.app_id,
 		business_id=old.business_id,
@@ -81,7 +81,6 @@ def _copy_settings() -> None:
 		OLD_ACCOUNT, default_account, ["url", "version", "webhook_verify_token"], as_dict=True
 	)
 	settings = frappe.get_single("WA Settings")
-	settings.default_account = default_account
 	settings.whatsapp_api_url = account.url or settings.whatsapp_api_url
 	settings.whatsapp_api_version = account.version or settings.whatsapp_api_version
 	settings.webhook_verify_token = account.webhook_verify_token
