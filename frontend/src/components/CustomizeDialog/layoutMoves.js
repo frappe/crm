@@ -95,6 +95,14 @@ export function removeField(sections, fieldname) {
   sections[sectionIndex].columns[columnIndex].fields.splice(row, 1)
 }
 
+/** Puts `next` where `fieldname` sits, in every column that places it. */
+export function renameField(sections, fieldname, next) {
+  for (const column of sections.flatMap((section) => section.columns))
+    column.fields = column.fields.map((name) =>
+      name === fieldname ? next : name,
+    )
+}
+
 export function moveFieldToSection(sections, fieldname, sectionIndex) {
   removeField(sections, fieldname)
   addField(sections, fieldname, sectionIndex)

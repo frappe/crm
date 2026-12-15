@@ -1,4 +1,4 @@
-<!-- The right panel of a selected field: its everyday field-wide properties, kept as Customize Form keeps them (for every layout): Label, the type's setting, Visible, Required, Read-only, Default and Help text. "All properties" at its end opens the rest (PropertiesDialog). -->
+<!-- The right panel of a selected field: its everyday field-wide properties, kept as Customize Form keeps them (for every layout): Label, the type's setting, Visible, Required, Read-only, Default and Help text. In Design (the DocType page) it adds Fieldname (renamed on Save), Type with every type, and Delete in its title line. "All properties" at its end opens the rest (PropertiesDialog). -->
 <template>
   <div class="flex flex-col">
     <PanelHeader
@@ -8,6 +8,15 @@
       @back="emit('back')"
     >
       <CustomFieldBadge :field="field" />
+      <template v-if="deleteItem && !deleteItem.disabled" #actions>
+        <Button
+          variant="ghost"
+          icon="lucide-trash-2"
+          :tooltip="__('Delete field')"
+          :aria-label="__('Delete field')"
+          @click="deleteItem.onClick"
+        />
+      </template>
     </PanelHeader>
     <p v-if="!canChange" class="pb-2 text-p-base text-ink-gray-5">
       {{ __('Only a System Manager can change fields.') }}
@@ -20,6 +29,43 @@
         :disabled="!canChange"
       />
     </PropertyRow>
+    <template v-if="isDesign && !field.is_new">
+      <PropertyRow
+        :label="__('Fieldname')"
+        :tooltip="
+          __(
+            'Renames the column on Save. Reports, scripts and filters that name it must change, and other sites need a patch in the app.',
+          )
+        "
+      >
+        <TextInput
+          :modelValue="field.new_fieldname || field.fieldname"
+          size="md"
+          class="w-full font-mono"
+          :aria-label="__('Fieldname')"
+          :disabled="!canChange"
+          @update:modelValue="setFieldname"
+        />
+      </PropertyRow>
+      <PropertyRow
+        v-if="types.length > 1"
+        :label="__('Type')"
+        :tooltip="
+          __(
+            'Any type. A change that cannot keep the stored values is refused on Save.',
+          )
+        "
+      >
+        <Select
+          v-bind="bind('fieldtype')"
+          :options="types"
+          size="md"
+          class="w-full"
+          :aria-label="__('Type')"
+          :disabled="!canChange"
+        />
+      </PropertyRow>
+    </template>
     <FieldSettingRows
       :field="field"
       :fields="fields"
@@ -71,7 +117,7 @@
 </template>
 
 <script setup>
-import { Button, TextInput } from 'frappe-ui'
+import { Button, Select, TextInput } from 'frappe-ui'
 import { computed, nextTick, onMounted, useTemplateRef } from 'vue'
 import ConditionControl from './ConditionControl.vue'
 import { getConditionKinds, getStatusField } from './conditionPresets'
@@ -95,6 +141,10 @@ const props = defineProps({
   focusLabel: { type: Boolean, default: false },
   /** Save stopped at this field: the setting it misses says why. */
   isSaveStopped: { type: Boolean, default: false },
+  /** The DocType page's Design mode: Fieldname renames, Type offers every type. */
+  isDesign: { type: Boolean, default: false },
+  /** Delete field, as the field's menu has it, for the title line's button; null for none. */
+  deleteItem: { type: Object, default: null },
 })
 const emit = defineEmits(['back', 'change', 'allProperties'])
 
@@ -102,6 +152,23 @@ const bind = (key) => ({
   modelValue: props.field[key],
   'onUpdate:modelValue': (value) => emit('change', key, value, props.field),
 })
+
+// a new fieldname waits in the draft until Save; typing the old one back drops it
+function setFieldname(text) {
+  const next = text.trim()
+  emit(
+    'change',
+    'new_fieldname',
+    next === props.field.fieldname ? '' : next,
+    props.field,
+  )
+}
+const types = computed(() =>
+  (props.field.allowed_fieldtypes || []).map((value) => ({
+    label: __(value),
+    value,
+  })),
+)
 
 const labelRow = useTemplateRef('labelRow')
 onMounted(async () => {

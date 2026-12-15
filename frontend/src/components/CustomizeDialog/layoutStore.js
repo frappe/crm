@@ -9,15 +9,12 @@ import { call, createResource } from 'frappe-ui'
 const API = 'crm.api.customize'
 
 // the part's identity as the API takes it; a row part names its record's
-// doctype, whose read permission and table the API checks
-const partParams = (part) =>
-  part.parentDoctype
-    ? {
-        doctype: part.doctype,
-        part: part.type,
-        parent_doctype: part.parentDoctype,
-      }
-    : { doctype: part.doctype, part: part.type }
+// doctype, whose read permission and table the API checks. A Design part
+// (the DocType page's Design mode) reads and writes the DocType itself.
+const partParams = (part) => ({
+  ...fieldParams(part),
+  part: part.type,
+})
 
 /** The saved layout of a part, cached, so a reopened dialog draws at once. */
 export function createLayoutResource(part) {
@@ -25,7 +22,9 @@ export function createLayoutResource(part) {
     url: `${API}.get_form_layout`,
     method: 'GET',
     params: partParams(part),
-    cache: ['customizeFormLayout', part.doctype, part.type],
+    cache: ['customizeFormLayout', part.doctype, part.type, part.mode].filter(
+      Boolean,
+    ),
     auto: true,
   })
 }
@@ -36,20 +35,24 @@ export function getDefaultLayout(part) {
 
 const layoutParts = new Map()
 
-/** A doctype's tables, for the switcher's Table rows: once per tab, kept in IndexedDB. */
-export function getLayoutParts(doctype) {
-  if (!layoutParts.has(doctype))
+/**
+ * A doctype's tables, for the switcher's Table rows: once per tab, kept in
+ * IndexedDB. In Design (`mode`) it also says which app ships each part.
+ */
+export function getLayoutParts(doctype, mode = null) {
+  const key = mode ? `${doctype}:${mode}` : doctype
+  if (!layoutParts.has(key))
     layoutParts.set(
-      doctype,
+      key,
       createResource({
         url: `${API}.get_layout_parts`,
         method: 'GET',
-        params: { doctype },
-        cache: ['customizeLayoutParts', doctype],
+        params: mode ? { doctype, mode } : { doctype },
+        cache: ['customizeLayoutParts', doctype, mode].filter(Boolean),
         auto: true,
       }),
     )
-  return layoutParts.get(doctype)
+  return layoutParts.get(key)
 }
 
 /**
@@ -78,7 +81,9 @@ export async function resetLayout(part) {
 function afterSave(part) {
   reloadFieldsLayouts(part.doctype, part.type)
   if (['Details', 'Quick Entry'].includes(part.type))
-    layoutParts.get(part.doctype)?.reload()
+    for (const [key, parts] of layoutParts)
+      if (key === part.doctype || key.startsWith(`${part.doctype}:`))
+        parts.reload()
 }
 
 /** Whether a custom field can be deleted, and how many records have a value in it. */
@@ -96,9 +101,29 @@ export async function deleteCustomField(part, fieldname) {
   return deleted
 }
 
+/**
+ * Renames a DocType's own field (Design only): its values and every CRM
+ * layout that places it move with it.
+ */
+export async function renameField(part, fieldname, newFieldname) {
+  // rename_field is Design only: it takes no mode
+  const renamed = await call(`${API}.rename_field`, {
+    ...fieldParams({ ...part, mode: null }),
+    fieldname,
+    new_fieldname: newFieldname,
+  })
+  reloadFieldsLayouts(part.doctype)
+  return renamed
+}
+
 // a field's doctype as the field methods take it: no part
-const fieldParams = ({ doctype, parentDoctype }) =>
-  parentDoctype ? { doctype, parent_doctype: parentDoctype } : { doctype }
+function fieldParams({ doctype, parentDoctype, mode }) {
+  return {
+    doctype,
+    ...(parentDoctype && { parent_doctype: parentDoctype }),
+    ...(mode && { mode }),
+  }
+}
 
 export function getLinkTargets(query) {
   return get('ui.get_link_targets', { query, limit: 200 })

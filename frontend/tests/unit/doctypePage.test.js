@@ -152,7 +152,9 @@ vi.mock('frappe-ui', () => ({
     if (server.refuse) throw { messages: [server.refuse] }
     const settings = { ...PAGE.settings, ...args.values }
     if (args.property) settings[args.property] = 'from app'
-    return { ...PAGE, settings, changed: [] }
+    const written =
+      args.mode === 'Design' ? ['crm/fcrm/doctype/crm_deal/crm_deal.json'] : []
+    return { ...PAGE, settings, changed: [], written }
   }),
   getCachedResource: () => ({ reload: () => server.metaReloads++ }),
   Badge: { props: ['label'], setup: (p) => () => h('i', `[${p.label}]`) },
@@ -179,10 +181,19 @@ vi.mock('frappe-ui', () => ({
         h('span', { title: p.text }, slots.default?.()),
   },
   Tabs: slot('Tabs'),
+  TabButtons: {
+    props: ['options', 'modelValue'],
+    setup: (p) => () =>
+      h('nav', { 'data-modes': p.options.map((one) => one.value).join(',') }),
+  },
+  Alert: { props: ['title'], setup: (p) => () => h('aside', p.title) },
   TabPanel: slot('TabPanel'),
   // the page's own answer; the pickers' and next-name lists stay empty
-  createResource: (options) =>
-    options?.url?.includes('get_doctype_page') ? page : { data: null },
+  createResource: (options) => {
+    if (!options?.url?.includes('get_doctype_page')) return { data: null }
+    page.options = options
+    return page
+  },
   dialog: { confirm: (options) => confirms.push(options) },
   toast: {
     success: (text) => toasts.push(['success', text]),
@@ -243,6 +254,12 @@ const { getNextName } = await import('@/components/DoctypePage/nextName')
 const { useSettingsDraft } = await import(
   '@/components/DoctypePage/settingsDraft'
 )
+const { getModeOptions, getModeQuery, getSavedMessage, parseModeQuery } =
+  await import('@/components/DoctypePage/doctypeModes')
+const { findItems } = await import('@/components/DoctypePage/finderItems')
+const { getPartOptions } = await import('@/components/DoctypePage/partMenu')
+const { getMissingColumn, getNewRow, withHidden, withRow, withoutRow } =
+  await import('@/components/DoctypePage/rowLists')
 const { default: DoctypePage } = await import(
   '@/components/DoctypePage/DoctypePage.vue'
 )
@@ -258,6 +275,14 @@ const PAGE = {
   module: 'FCRM',
   standing: 'standard',
   kind: 'regular',
+  mode: 'Customize',
+  modes: [
+    { mode: 'Customize', refusal: null },
+    {
+      mode: 'Design',
+      refusal: 'Design mode on a standard DocType needs developer mode.',
+    },
+  ],
   can_change_settings: true,
   settings: {
     naming_rule: 'Expression',
@@ -310,6 +335,15 @@ async function draw(component, props) {
 
 const drawPage = () =>
   draw(DoctypePage, { doctype: 'DocType', name: 'CRM Deal' })
+const saveButton = () =>
+  [...document.querySelectorAll('b')].find(
+    (button) => button.textContent === 'Save',
+  )
+// the settings draft of the page drawn (DoctypePage draws one DoctypeModePage)
+function findDraft() {
+  const modePage = app._instance.subTree.component.subTree.component
+  return modePage.setupState.pageDraft.settings
+}
 const partMenu = () =>
   dropdowns.findLast((options) => options[0]?.group === 'parts')
 const menuLabels = (options) =>
@@ -374,7 +408,11 @@ describe('the layout draft', () => {
     details.isDirty.value = true
     panel.isDirty.value = true
     const result = await draft.save()
-    expect(result).toEqual({ saved: [DETAILS, PANEL], failed: null })
+    expect(result).toEqual({
+      saved: [DETAILS, PANEL],
+      failed: null,
+      written: [],
+    })
     expect(draft.isDirty.value).toBe(false)
     expect(rows.resource.reload).toHaveBeenCalled()
     expect(details.resource.reload).not.toHaveBeenCalled()
@@ -644,8 +682,12 @@ describe('the Settings tab', () => {
       'Regular doctype · Module FCRM · Frappe CRM · 1 fields',
     )
     app.unmount()
-    const dev = await drawSettings({ ...PAGE, developer_mode: true })
-    expect(lane(dev, 'allow_rename')).toBe("Set in the app's code")
+    const dev = await drawSettings({
+      ...PAGE,
+      developer_mode: true,
+      design_only: { allow_rename: 'Edit in Design' },
+    })
+    expect(lane(dev, 'allow_rename')).toBe('Edit in Design')
   })
 
   it('says once why a core doctype cannot change, with no notes', async () => {
@@ -677,11 +719,6 @@ describe('the Settings tab', () => {
 })
 
 describe('editing settings on the page', () => {
-  const saveButton = () =>
-    [...document.querySelectorAll('b')].find(
-      (button) => button.textContent === 'Save',
-    )
-
   it('draws a control for each row, disabled for a locked one', async () => {
     const root = await draw(DoctypeSettings, {
       doctype: 'CRM Deal',
@@ -715,7 +752,11 @@ describe('editing settings on the page', () => {
     expect(server.calls).toEqual([
       [
         'save_doctype_settings',
-        { doctype: 'CRM Deal', values: { title_field: 'email' } },
+        {
+          doctype: 'CRM Deal',
+          values: { title_field: 'email' },
+          mode: 'Customize',
+        },
       ],
     ])
     expect(server.metaReloads).toBe(1)
@@ -772,10 +813,263 @@ describe('editing settings on the page', () => {
     expect(rows.select.field).toHaveBeenCalledWith('qty')
     expect(finder.props.sources.doctypes).toHaveLength(2)
   })
+})
 
-  // the page's settings draft, as the Settings tab got it
-  function findDraft() {
-    const settings = app._instance.subTree.component
-    return settings.setupState.pageDraft.settings
-  }
+const BOTH = {
+  ...PAGE,
+  modes: [
+    { mode: 'Customize', refusal: null },
+    { mode: 'Design', refusal: null },
+  ],
+}
+
+describe('the two modes', () => {
+  it('keeps the mode in the URL query only when it is not the page’s own', () => {
+    expect(parseModeQuery({ mode: 'design' })).toBe('Design')
+    expect(parseModeQuery({ mode: 'DESIGN' })).toBe('Design')
+    expect(parseModeQuery({ mode: 'nope' })).toBe(null)
+    expect(parseModeQuery({})).toBe(null)
+    expect(getModeQuery(BOTH, { a: '1' }, 'Design')).toEqual({
+      a: '1',
+      mode: 'design',
+    })
+    expect(getModeQuery(BOTH, { a: '1', mode: 'design' }, 'Customize')).toEqual(
+      { a: '1' },
+    )
+  })
+
+  it('offers the switch only when both modes apply', () => {
+    expect(getModeOptions(PAGE)).toBe(null)
+    expect(getModeOptions(BOTH).map((one) => one.value)).toEqual([
+      'Design',
+      'Customize',
+    ])
+  })
+
+  it('names the first file a Design save wrote, and how many more', () => {
+    expect(getSavedMessage()).toBe('Saved')
+    expect(getSavedMessage(['a/layouts.json'])).toBe(
+      'Saved. a/layouts.json written',
+    )
+    expect(getSavedMessage(['a.json', 'b.json', 'c.json'])).toBe(
+      'Saved. a.json and 2 more written',
+    )
+  })
+
+  it('switches modes freely with no changes, and asks Cancel, Discard or Save first with changes', async () => {
+    page.data = BOTH
+    await drawPage()
+    const toDesign = [
+      { path: '/a', query: { mode: 'design' } },
+      { path: '/a', query: {} },
+    ]
+    expect(guards.update(...toDesign)).toBe(true)
+    editors[0].isDirty.value = true
+    // a tab or part in the same mode does not ask
+    expect(guards.update({ path: '/a', query: {} }, toDesign[1])).toBe(true)
+
+    const cancelled = guards.update(...toDesign)
+    const labels = confirms[0].actions.map((action) => action.label)
+    expect(labels).toEqual(['Cancel', 'Discard', 'Save first'])
+    confirms[0].actions[0].onClick()
+    expect(await cancelled).toBe(false)
+
+    const closed = guards.update(...toDesign)
+    confirms[1].onCancel()
+    expect(await closed).toBe(false)
+
+    const saved = guards.update(...toDesign)
+    await confirms[2].actions[2].onClick()
+    expect(await saved).toBe(true)
+    expect(editors[0].save).toHaveBeenCalled()
+
+    editors.at(-1).isDirty.value = true
+    const before = editors.length
+    const discarded = guards.update(...toDesign)
+    confirms[3].actions[1].onClick()
+    expect(await discarded).toBe(true)
+    // the changes are dropped: the open part gets a fresh editor
+    expect(editors.length).toBe(before + 1)
+    expect(editors.at(-1).isDirty.value).toBe(false)
+  })
+
+  it('opens Design from the URL, with its own editors and settings save', async () => {
+    route.query = { mode: 'design' }
+    page.data = { ...BOTH, mode: 'Design' }
+    route.hash = '#doctype-settings'
+    const root = await drawPage()
+    expect(page.options.params).toMatchObject({ mode: 'Design' })
+    expect(editors.every((editor) => editor.part.mode === 'Design')).toBe(true)
+    findDraft().set('title_field', 'email')
+    await nextTick()
+    expect(root.textContent).toContain('[Not saved]')
+    saveButton().click()
+    await vi.waitFor(() =>
+      expect(toasts.at(-1)).toEqual([
+        'success',
+        'Saved. crm/fcrm/doctype/crm_deal/crm_deal.json written',
+      ]),
+    )
+    expect(server.calls.at(-1)[1]).toMatchObject({ mode: 'Design' })
+  })
+
+  it('gives Customize its own editors, with no mode', async () => {
+    page.data = BOTH
+    await drawPage()
+    expect(page.options.params.mode).toBeUndefined()
+    expect(editors.every((editor) => !editor.part.mode)).toBe(true)
+  })
+})
+
+describe('Design rows', () => {
+  const keys = (groups) =>
+    groups.flatMap((group) => [group.key, ...group.rows.map((one) => one.key)])
+
+  it('adds the Design rows, the desk group and the row lists only in Design', () => {
+    const customize = keys(getGroups('regular'))
+    const design = keys(getGroups('regular', { design: true, keys: [] }))
+    for (const key of ['desk', 'default_view', 'links', 'actions', 'states'])
+      expect(customize).not.toContain(key)
+    expect(design).toEqual(
+      expect.arrayContaining([
+        'desk',
+        'default_view',
+        'links',
+        'actions',
+        'states',
+      ]),
+    )
+  })
+
+  it('leaves out a Design row the page’s settings do not hold', () => {
+    const table = keys(
+      getGroups('child', {
+        design: true,
+        keys: ['grid_page_length', 'allow_bulk_edit'],
+      }),
+    )
+    expect(keys(getGroups('child'))).not.toContain('grid_page_length')
+    expect(table).toEqual(
+      expect.arrayContaining(['grid_page_length', 'allow_bulk_edit']),
+    )
+    expect(table).not.toContain('rows_threshold_for_grid_search')
+  })
+
+  it('leaves the list-only rows and lists out of a Single', () => {
+    const single = keys(getGroups('single', { design: true }))
+    expect(single).toContain('actions')
+    expect(single).not.toContain('links')
+    expect(single).not.toContain('states')
+    expect(single).not.toContain('default_view')
+  })
+
+  it('edits a list as whole rows: add, change, hide, remove', () => {
+    const row = getNewRow('actions')
+    expect(row).toEqual({
+      label: '',
+      action_type: 'Server Action',
+      action: '',
+      group: '',
+      hidden: 0,
+    })
+    expect(getMissingColumn('actions', row).key).toBe('label')
+    const filled = { ...row, label: 'Sync', action: 'crm.api.sync' }
+    expect(getMissingColumn('actions', filled)).toBe(null)
+    const rows = withRow([], filled)
+    expect(withRow(rows, { ...filled, label: 'Pull' }, 0)[0].label).toBe('Pull')
+    expect(withHidden(rows, 0, true)[0].hidden).toBe(1)
+    expect(withoutRow(rows, 0)).toEqual([])
+    expect(rows).toHaveLength(1)
+  })
+})
+
+describe('the finder in Design', () => {
+  const doctypes = [
+    {
+      meta: {
+        fields: [
+          { fieldname: 'status', label: 'Status', fieldtype: 'Select' },
+          {
+            fieldname: 'custom_status_note',
+            label: 'Status note',
+            fieldtype: 'Data',
+            is_custom_field: 1,
+          },
+        ],
+      },
+    },
+  ]
+
+  it('leaves out this site’s custom fields and finds the Design rows', () => {
+    const customize = findItems('status', { doctypes, kind: 'regular' })
+    expect(customize.fields.map((one) => one.fieldname)).toEqual([
+      'status',
+      'custom_status_note',
+    ])
+    expect(customize.settings.map((one) => one.key)).not.toContain('states')
+
+    const design = findItems('status', {
+      doctypes,
+      kind: 'regular',
+      design: true,
+      keys: [],
+    })
+    expect(design.fields.map((one) => one.fieldname)).toEqual(['status'])
+    expect(design.settings).toContainEqual(
+      expect.objectContaining({ key: 'states', suffix: 'Rows' }),
+    )
+  })
+
+  it('finds a row list by desk’s name, and a desk-only row', () => {
+    const found = (query) =>
+      findItems(query, {
+        doctypes: [],
+        kind: 'regular',
+        design: true,
+        keys: [],
+      }).settings.map((one) => one.key)
+    expect(found('links')).toContain('links')
+    expect(found('default view')).toContain('default_view')
+  })
+})
+
+describe('the part menu in Design', () => {
+  const groups = [
+    { group: 'Record', parts: [{ key: 'details', type: 'Details' }] },
+    {
+      group: 'Table rows',
+      parts: [{ key: 'rows', type: 'Grid Row', doctype: 'CRM Products' }],
+    },
+  ]
+  const lanes = (options) =>
+    options.flatMap((group) =>
+      group.options.map((option) => option.slots?.suffix().children),
+    )
+  const menu = (extra) =>
+    getPartOptions({
+      groups,
+      currentKey: 'details',
+      partTitle: 'Details',
+      standing: 'standard',
+      layoutParts: {
+        shipped: { Details: 'Frappe CRM' },
+        tables: [{ doctype: 'CRM Products', shipped: null }],
+        changed: ['Details'],
+      },
+      openPart: () => {},
+      resetPart: () => {},
+      ...extra,
+    })
+
+  it('says which app ships each part, and has no Reset', () => {
+    const design = menu({ isDesign: true })
+    expect(lanes(design)).toEqual(['Frappe CRM', 'Not shipped'])
+    expect(design.map((group) => group.group)).not.toContain('reset')
+  })
+
+  it('keeps Changed / Default and Reset in Customize', () => {
+    const customize = menu()
+    expect(lanes(customize).slice(0, 2)).toEqual(['Changed', 'Default'])
+    expect(customize.map((group) => group.group)).toContain('reset')
+  })
 })

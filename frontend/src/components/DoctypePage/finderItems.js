@@ -12,15 +12,23 @@ const BREAKS = ['Section Break', 'Column Break', 'Tab Break']
  * The finder's matches for `query`, `{ fields, settings }`. `doctypes` is
  * `[{ meta, partKey, place }]`: the doctype's meta (no part: the field's part
  * is found when picked) and each table row part's, with what the row reads
- * at the right ("Products rows"). `kind` is get_doctype_page's.
+ * at the right ("Products rows"). `kind` is get_doctype_page's; in Design
+ * (`design`, with the page's settings `keys`) the Design rows and the row
+ * lists (Connections…) are found too.
  */
-export function findItems(query, { doctypes, kind }) {
+export function findItems(query, { doctypes, kind, design = false, keys }) {
   const text = query.trim().toLowerCase()
   const matches = (label) => label.toLowerCase().includes(text)
   const fields = doctypes
     .flatMap(({ meta, partKey, place }) =>
       (meta?.fields || [])
-        .filter((field) => !BREAKS.includes(field.fieldtype) && field.label)
+        // Design leaves out the fields this site added
+        .filter(
+          (field) =>
+            !BREAKS.includes(field.fieldtype) &&
+            field.label &&
+            !(design && field.is_custom_field),
+        )
         .map((field) => ({
           key: `${partKey || ''}:${field.fieldname}`,
           label: __(field.label),
@@ -30,13 +38,13 @@ export function findItems(query, { doctypes, kind }) {
         })),
     )
     .filter((field) => matches(field.label))
-  const settings = getGroups(kind)
+  const settings = getGroups(kind, { design, keys })
     .flatMap((group) =>
-      group.rows.map((row) => ({
+      (group.list ? [group] : group.rows).map((row) => ({
         key: row.key,
         label: __(row.label),
         desk: __(row.desk),
-        suffix: __(group.label),
+        suffix: __(group.list ? 'Rows' : group.label),
       })),
     )
     .filter((setting) => matches(setting.label) || matches(setting.desk))

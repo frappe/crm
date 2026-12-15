@@ -1,23 +1,32 @@
 import { useLayoutEditor } from '@/components/CustomizeDialog/useLayoutEditor'
-import { computed, effectScope, onScopeDispose, shallowReactive } from 'vue'
+import {
+  computed,
+  effectScope,
+  onScopeDispose,
+  shallowReactive,
+  toValue,
+} from 'vue'
 
 /**
  * The DocType page's draft of its layouts: one Customize editor
  * (useLayoutEditor) per part opened, kept while the page lives, so a part
  * switch loses nothing. One Save stores every part with changes.
  */
-export function useLayoutDraft() {
+export function useLayoutDraft(mode = null) {
   const editors = shallowReactive(new Map())
   const scopes = new Map()
 
-  /** The part's editor: the one in the draft, else a new one. */
+  /** The part's editor: the one in the draft, else a new one; in Design (`mode`, a value or a getter) it edits the DocType itself. */
   function getEditor(part) {
     if (!editors.has(part.key)) {
       // an editor's watchers go with it when the draft drops it
       const scope = effectScope(true)
+      const design = toValue(mode) === 'Design'
       editors.set(
         part.key,
-        scope.run(() => useLayoutEditor(part)),
+        scope.run(() =>
+          useLayoutEditor(design ? { ...part, mode: 'Design' } : part),
+        ),
       )
       scopes.set(part.key, scope)
     }
@@ -40,23 +49,35 @@ export function useLayoutDraft() {
 
   /**
    * Saves each part with changes, one after another, and stops at the first
-   * the server refuses: `{ saved: [part], failed: { editor, error } | null }`.
-   * The parts it did not save load again, since a field change of one part
-   * shows in all of them.
+   * the server refuses: `{ saved: [part], failed: { editor, error } | null,
+   * written: [path] }` (the app files a Design save wrote). The parts it did
+   * not save load again, since a field change of one part shows in all of
+   * them; a field renamed in one part takes its new name in the others first.
    */
   async function save() {
     const saved = []
-    for (const editor of changed.value) {
+    const written = new Set()
+    for (const editor of [...changed.value]) {
+      let result
       try {
-        await editor.save()
+        result = await editor.save()
       } catch (error) {
-        return { saved, failed: { editor, error } }
+        return { saved, failed: { editor, error }, written: [...written] }
       }
       saved.push(editor.part)
+      for (const path of result?.written || []) written.add(path)
+      if (result?.renamed?.length) renameInOthers(editor, result.renamed)
     }
     for (const editor of editors.values())
       if (!saved.includes(editor.part)) editor.resource.reload()
-    return { saved, failed: null }
+    return { saved, failed: null, written: [...written] }
+  }
+
+  // the doctype's other parts place the renamed fields under their old name
+  function renameInOthers(renamer, renamed) {
+    for (const editor of editors.values())
+      if (editor !== renamer && editor.part.doctype === renamer.part.doctype)
+        editor.renameFields?.(renamed)
   }
 
   /** The parts with changes as plain data, `{ [part key]: editor snapshot }`, for undo. */

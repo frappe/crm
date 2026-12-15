@@ -1,4 +1,4 @@
-<!-- The DocType page: what CRM draws for a record of doctype "DocType" (crm_pages/doctypes/doctype/views.json), for every doctype. Two bars: the header (DocType / <doctype> / <part> ▾, the standing badge, Not saved, the finder, undo and redo, ⋯, Save) and the tab strip, Layout | Settings. Layout is the Customize editor inline, on the part the last crumb picks; Settings edits the doctype's settings. Every part's and setting's changes wait in one draft with one undo stack, and one Save stores them. Switching part or tab asks nothing; leaving the page with changes asks to discard them. System Manager only, on a computer. -->
+<!-- The DocType page in one mode (DoctypePage.vue picks it). Two bars: the header (DocType / <doctype> / <part> ▾, the Design | Customize switch when both modes apply, the standing badge, Not saved, the finder, undo and redo, ⋯, Save) and the tab strip, Layout | Settings. Design changes the DocType itself (the app's files, in developer mode) and leaves out what this site added; Customize saves this site's changes. Layout is the Customize editor inline, on the part the last crumb picks; Settings edits the doctype's settings. Every part's and setting's changes wait in one draft with one undo stack, and one Save stores them. Switching part or tab asks nothing; switching mode with changes asks Cancel, Discard or Save first; leaving the page with changes asks to discard them. System Manager only, on a computer. -->
 <template>
   <LayoutHeader>
     <template #left-header>
@@ -40,14 +40,26 @@
         </template>
       </ViewBreadcrumbs>
       <template v-if="state === 'loaded'">
+        <TabButtons
+          v-if="modeOptions && !isNarrow"
+          :options="modeOptions"
+          :modelValue="mode"
+          class="shrink-0"
+          @update:modelValue="switchMode"
+        />
         <Tooltip :text="standing.help">
-          <Badge :label="standing.label" theme="gray" variant="subtle" />
+          <Badge
+            :label="standing.label"
+            theme="gray"
+            variant="subtle"
+            class="shrink-0"
+          />
         </Tooltip>
         <span
-          v-if="page.standing === 'core'"
+          v-if="standingLine"
           class="min-w-0 truncate text-base text-ink-gray-5"
         >
-          {{ __('Layouts can change here. Fields and settings cannot.') }}
+          {{ standingLine }}
         </span>
         <Badge
           v-if="pageDraft.isDirty.value"
@@ -147,7 +159,62 @@
           :part="part"
           :editor="editor"
           :isLoading="isLayoutLoading"
-        />
+        >
+          <template #canvas-top>
+            <div
+              v-if="isSiteLayoutShown"
+              class="mx-auto max-w-[58rem] px-10 pt-5"
+              @click.stop
+            >
+              <Alert
+                :title="__('This site draws its own {0} layout', [part.title])"
+                :description="
+                  __(
+                    'Its records show that layout, not the one {0} ships and you change here.',
+                    [page.app_title],
+                  )
+                "
+                :primaryAction="customizeAction"
+                dismissible
+                @dismiss="dismissedNotices.add(part.key)"
+              />
+            </div>
+          </template>
+          <template #panel-top>
+            <div
+              v-if="isDesign && page?.site_custom_fields"
+              class="flex h-[42px] shrink-0 items-center gap-1"
+            >
+              <Tooltip
+                :text="
+                  __(
+                    'Design shows {0} as {1} ships it. Fields and changes this site added are in Customize.',
+                    [doctypeLabel, page.app_title],
+                  )
+                "
+              >
+                <span class="truncate text-base text-ink-gray-6">
+                  {{ siteFieldsLabel }}
+                </span>
+              </Tooltip>
+              <span class="flex-1" />
+              <Button
+                v-if="customizeAction"
+                variant="ghost"
+                iconRight="lucide-arrow-right"
+                class="-mr-2"
+                :label="__('Edit in Customize')"
+                @click="switchMode('Customize')"
+              />
+            </div>
+          </template>
+        </CustomizeEditor>
+        <div v-else-if="hasLayout" class="flex min-h-0 flex-1">
+          <div class="min-w-0 flex-1 overflow-hidden">
+            <CustomizeSkeleton :part="part" />
+          </div>
+          <div class="w-[23rem] shrink-0 border-l border-outline-gray-1" />
+        </div>
         <EmptyState
           v-else
           inline
@@ -168,13 +235,21 @@
         :page="page"
         :draft="pageDraft.settings"
         :focus="focusedSetting"
+        @design="switchMode('Design')"
       />
     </TabPanel>
   </Tabs>
+  <ExportDialog
+    v-if="canExport"
+    v-model:open="isExporting"
+    :page="page"
+    @exported="afterExport"
+  />
 </template>
 
 <script setup>
 import CustomizeEditor from '@/components/CustomizeDialog/CustomizeEditor.vue'
+import CustomizeSkeleton from '@/components/CustomizeDialog/CustomizeSkeleton.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { useLayoutSaved } from '@/components/CustomizeDialog/customizeDialog'
@@ -192,6 +267,7 @@ import LayoutHeader from '@/components/LayoutHeader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { useTabTitle } from '@/composables/tabTitle'
+import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { isDialogRecord } from '@/pageFiles/views'
 import {
@@ -203,17 +279,27 @@ import { getMeta } from '@/stores/meta'
 import { SHORTCUTS, getTabIndex } from '@/utils/shortcuts'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
 import {
+  Alert,
   Badge,
   Button,
   Dropdown,
   Skeleton,
+  TabButtons,
   TabPanel,
   Tabs,
   Tooltip,
   dialog,
   toast,
 } from 'frappe-ui'
-import { computed, nextTick, provide, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  provide,
+  reactive,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import {
   onBeforeRouteLeave,
   onBeforeRouteUpdate,
@@ -223,8 +309,18 @@ import {
 import {
   createDoctypePageResource,
   getStanding,
+  getStandingLine,
   hasLayouts,
 } from './doctypePageData'
+import {
+  askModeSwitch,
+  getDefaultMode,
+  getModeOptions,
+  getModeQuery,
+  getSavedMessage,
+  parseModeQuery,
+  withoutMode,
+} from './doctypeModes'
 import {
   getLayoutHash,
   getSettingsHash,
@@ -232,6 +328,7 @@ import {
 } from './doctypePageHash'
 import DoctypeFinder from './DoctypeFinder.vue'
 import DoctypeSettings from './DoctypeSettings.vue'
+import ExportDialog from './ExportDialog.vue'
 import { findFieldPart } from './finderItems'
 import { usePageDraft } from './pageDraft'
 import { getPartOptions } from './partMenu'
@@ -243,6 +340,8 @@ const props = defineProps({
   /** The doctype this page edits. */
   name: { type: String, required: true },
   query: { type: Object, default: () => ({}) },
+  /** The mode the URL asks for, 'Design' or 'Customize'; null for the page's own. */
+  mode: { type: String, default: null },
 })
 
 const TABS = [
@@ -256,8 +355,13 @@ const isNarrow = useMediaQuery('(max-width: 1023.98px)')
 const doctypeLabel = __(props.name)
 useTabTitle(() => __('{0} · DocType', [doctypeLabel]))
 
-const pageResource = createDoctypePageResource(props.name)
+const pageResource = createDoctypePageResource(props.name, props.mode)
 const page = computed(() => pageResource.data || null)
+/** The mode in view: the one asked for, else the one the page opens in, once it is in. */
+const mode = computed(() => props.mode || page.value?.mode || null)
+const isDesign = computed(() => mode.value === 'Design')
+const modeOptions = computed(() => page.value && getModeOptions(page.value))
+const standingLine = computed(() => getStandingLine(page.value))
 const state = computed(() => {
   const errorType = pageResource.error?.exc_type
   if (errorType === 'PermissionError') return 'not-permitted'
@@ -266,6 +370,16 @@ const state = computed(() => {
   return page.value ? 'loaded' : 'loading'
 })
 const standing = computed(() => getStanding(page.value))
+// a mode this user cannot open (developer mode is off): the page's own mode
+watch(
+  () => pageResource.error?.exc_type,
+  (type) => {
+    if (type !== 'PermissionError' || !props.mode) return
+    const query = withoutMode(route.query)
+    router.replace({ path: route.path, query, hash: route.hash })
+  },
+  { immediate: true },
+)
 // a table row or a single has no record page in CRM, so no layouts; until the
 // page is in, the doctypes with a CRM address (the boot's slugs) load their editor beside it
 const hasLayout = computed(() =>
@@ -283,7 +397,9 @@ const opensInDialog = isDialogRecord(props.name)
 const firstPartKey = opensInDialog ? 'Quick Entry' : 'Details'
 // the tables, for Table rows; none asked for a doctype with no layouts
 const layoutParts = computed(() =>
-  hasLayout.value ? getLayoutParts(props.name) : null,
+  hasLayout.value && mode.value
+    ? getLayoutParts(props.name, isDesign.value ? 'Design' : null)
+    : null,
 )
 // the Settings tab's crumb names the part Layout shows
 const lastPartKey = ref(address.value.part || firstPartKey)
@@ -321,13 +437,14 @@ function getUnlistedPart(key) {
   return findPart(groups.value, firstPartKey)
 }
 
-const pageDraft = usePageDraft(props.name, pageResource)
+const pageDraft = usePageDraft(props.name, pageResource, mode)
 const { layouts: draft, history } = pageDraft
 // the editor draws fields empty: the page has no record
 provide(CUSTOMIZE_RECORD, { doc: null, titles: null })
 const editor = shallowRef(null)
+// the editor waits for the mode: Design reads the DocType itself
 watch(
-  () => hasLayout.value && part.value.key,
+  () => hasLayout.value && mode.value && part.value.key,
   (key) => (editor.value = key ? draft.getEditor(part.value) : null),
   { immediate: true },
 )
@@ -344,6 +461,7 @@ const partOptions = computed(() =>
     currentKey: part.value.key,
     partTitle: partTitle.value,
     standing: page.value?.standing,
+    isDesign: isDesign.value,
     layoutParts: layoutParts.value?.data,
     openPart,
     resetPart,
@@ -359,17 +477,84 @@ const listAction = computed(() =>
       }
     : null,
 )
+// Export customizations: Customize on a standard doctype, in developer mode (get_doctype_page's `export`)
+const canExport = computed(
+  () =>
+    mode.value === 'Customize' &&
+    page.value?.standing === 'standard' &&
+    Boolean(page.value?.export),
+)
+const isExporting = ref(false)
 const moreMenu = computed(() =>
   [
-    listAction.value,
     {
-      label: __('Discard changes'),
-      icon: 'lucide-undo-2',
-      disabled: !pageDraft.isDirty.value,
-      onClick: discard,
+      group: 'page',
+      hideLabel: true,
+      options: [
+        listAction.value,
+        {
+          label: __('Discard changes'),
+          icon: 'lucide-undo-2',
+          disabled: !pageDraft.isDirty.value,
+          onClick: discard,
+        },
+      ].filter(Boolean),
+    },
+    canExport.value && {
+      group: 'export',
+      hideLabel: true,
+      options: [
+        {
+          label: __('Export customizations to {0}…', [page.value.app_title]),
+          icon: 'lucide-package',
+          onClick: () => afterMenuCloses(() => (isExporting.value = true)),
+        },
+      ],
     },
   ].filter(Boolean),
 )
+
+// the export wrote the site's layouts into the app: what this page shows of them changed
+function afterExport() {
+  pageResource.reload()
+  layoutParts.value?.reload()
+  for (const each of draft.opened.value)
+    if (!each.isDirty.value) each.resource.reload()
+}
+
+// "N site custom fields · Edit in Customize": what Design leaves out
+const siteFieldsLabel = computed(() =>
+  page.value?.site_custom_fields === 1
+    ? __('1 site custom field')
+    : __('{0} site custom fields', [page.value?.site_custom_fields]),
+)
+const customizeAction = computed(() =>
+  page.value?.modes?.some((each) => each.mode === 'Customize' && !each.refusal)
+    ? {
+        label: __('Open in Customize'),
+        onClick: () => switchMode('Customize'),
+      }
+    : null,
+)
+// Design, a part this site keeps its own layout of: a notice over the canvas, until dismissed
+const dismissedNotices = reactive(new Set())
+const isSiteLayoutShown = computed(
+  () =>
+    isDesign.value &&
+    Boolean(page.value) &&
+    Boolean(editor.value?.loaded.value?.site_layout) &&
+    !dismissedNotices.has(part.value.key),
+)
+
+/** Opens the page in `next` mode; the address change asks first when this mode has changes. */
+function switchMode(next) {
+  if (next === mode.value || !page.value) return
+  router.push({
+    path: route.path,
+    query: getModeQuery(page.value, route.query, next),
+    hash: route.hash,
+  })
+}
 
 function openTab(tab) {
   const hash =
@@ -403,6 +588,8 @@ const finderSources = computed(() => {
   )
   return {
     kind: page.value?.kind,
+    design: isDesign.value,
+    keys: page.value ? Object.keys(page.value.settings) : null,
     doctypes: [
       hasLayout.value && { meta: doctypeMeta.value },
       ...rows.map((row) => ({
@@ -454,13 +641,14 @@ async function save() {
   saving.value = true
   const changedParts = draft.changed.value.map((each) => each.part)
   try {
-    const { saved, failed } = await pageDraft.save()
+    const { saved, failed, written } = await pageDraft.save()
     for (const each of getSavedParts(changedParts, failed))
       layoutSaved.emit({ doctype: props.name, part: each })
     layoutParts.value?.reload()
     if (failed?.settings) return showSettingsRefusal()
     if (failed) return showRefusal(failed, saved)
-    toast.success(__('Saved'))
+    toast.success(getSavedMessage(written))
+    return true
   } finally {
     saving.value = false
   }
@@ -518,8 +706,21 @@ function confirmLeave() {
   )
 }
 onBeforeRouteLeave(confirmLeave)
-// a tab, a part or a section is the same page: only another doctype leaves it
-onBeforeRouteUpdate((to, from) => to.path === from.path || confirmLeave())
+// a tab, a part or a section is the same page: only another doctype leaves
+// it; another mode asks to save or discard this mode's changes first
+onBeforeRouteUpdate((to, from) => {
+  if (to.path !== from.path) return confirmLeave()
+  const next = parseModeQuery(to.query) || getDefaultMode(page.value)
+  if (parseModeQuery(to.query) === props.mode || !pageDraft.isDirty.value)
+    return true
+  return askModeSwitch({
+    label: doctypeLabel,
+    from: mode.value,
+    to: next,
+    save: async () => Boolean(await save()),
+    discard,
+  })
+})
 useEventListener(window, 'beforeunload', (event) => {
   if (!pageDraft.isDirty.value) return
   event.preventDefault()
