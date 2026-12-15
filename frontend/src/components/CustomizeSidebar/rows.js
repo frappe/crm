@@ -156,7 +156,10 @@ export function drop(rows, key, onKey) {
 /** Add a row this layer owns: an item last in its section or the main list, a section before Public Views. */
 export function add(rows, row, parentKey = null) {
   if (isSection(row)) {
-    const at = rows.findIndex((entry) => entry.type === 'View Section')
+    // Chats stays next to the main list
+    const at = rows.findIndex(
+      (entry) => entry.type === 'View Section' && entry.key !== 'chats',
+    )
     const index = at < 0 ? rows.length : at
     return [...rows.slice(0, index), row, ...rows.slice(index)]
   }
@@ -285,10 +288,9 @@ function parentRefusal(rows, parentKey) {
   const parent = find(rows, parentKey)
   if (!parent) return __('That section no longer exists.')
   if (!isCustomSection(parent)) {
-    return __(
-      '{0} fills itself from saved views. Nothing can be added to it.',
-      [__(parent.label)],
-    )
+    return __('{0} fills itself. Nothing can be added to it.', [
+      __(parent.label),
+    ])
   }
   return null
 }

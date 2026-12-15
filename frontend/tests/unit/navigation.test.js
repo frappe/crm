@@ -89,4 +89,43 @@ describe('getSidebarSections', () => {
     const [section] = getSidebarSections(items, views)
     expect(section.views[0].key).toBe('12')
   })
+
+  const chats = {
+    type: 'View Section',
+    key: 'chats',
+    label: 'Chats',
+    collapsible: 1,
+    keep_closed: 1,
+  }
+  const store = {
+    getView: () => null,
+    getPublicViews: () => [],
+    getPinnedViews: () => [],
+  }
+
+  it('leaves out a View Section that nothing fills', () => {
+    expect(getSidebarSections([chats], store)).toEqual([])
+  })
+
+  it('keeps a filled section that has only an action, and does not let it open', () => {
+    const action = { key: 'Chat', label: 'New chat' }
+    const fills = { chats: () => ({ views: [], action, collapsible: false }) }
+    const [section] = getSidebarSections([chats], store, { fills })
+    expect(section).toMatchObject({
+      key: 'chats',
+      name: 'Chats',
+      action,
+      collapsible: false,
+    })
+  })
+
+  it('draws a filled section as its row says: closed, and open to the user', () => {
+    const fills = { chats: () => ({ views: [{ key: 'chat:a1' }] }) }
+    const [section] = getSidebarSections([chats], store, { fills })
+    expect(section).toMatchObject({ collapsible: true, opened: false })
+    const [fixed] = getSidebarSections([{ ...chats, collapsible: 0 }], store, {
+      fills,
+    })
+    expect(fixed).toMatchObject({ collapsible: false, opened: true })
+  })
 })

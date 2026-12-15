@@ -174,7 +174,7 @@ const belowRow = computed(() => find(editor.below, row.value.key))
 const inheritedNote = computed(() => {
   if (fillsItself(row.value)) {
     return __(
-      'It fills itself from saved views. You can rename it, change its icon, hide it, move it or keep it closed. Nothing can be added to it.',
+      'It fills itself. You can rename it, change its icon, hide it, move it or keep it closed. Nothing can be added to it.',
     )
   }
   return __('You can rename it, change its icon, hide it or move it.')

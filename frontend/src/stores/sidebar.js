@@ -12,13 +12,15 @@ const STANDARD_ITEMS = [
     child: 0,
   })),
   ...[
-    ['public_views', 'Public Views'],
-    ['pinned_views', 'Pinned Views'],
-  ].map(([key, label]) => ({
+    ['chats', 'Chats', 1],
+    ['public_views', 'Public Views', 0],
+    ['pinned_views', 'Pinned Views', 0],
+  ].map(([key, label, keep_closed]) => ({
     key,
     type: 'View Section',
     label,
     collapsible: 1,
+    keep_closed,
     child: 0,
   })),
 ]

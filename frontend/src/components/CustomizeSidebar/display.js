@@ -36,7 +36,7 @@ export function originOf(row) {
   return __('Added for everyone')
 }
 
-/** Public Views and Pinned Views: standard sections that fill themselves from saved views. */
+/** Public Views, Pinned Views and Chats: standard sections that fill themselves. */
 export function fillsItself(row) {
   return row.type === 'View Section'
 }
