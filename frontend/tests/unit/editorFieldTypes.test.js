@@ -61,13 +61,7 @@ const DOCFIELD_TYPES = [
 const BREAKS = ['Section Break', 'Column Break', 'Tab Break']
 
 // the kit has no control for these, so no editor offers them (owner, frappe/crm#3803)
-const WITHOUT_CONTROL = [
-  'Attachment Gallery',
-  'Barcode',
-  'Fold',
-  'Signature',
-  'Vue Component',
-]
+const WITHOUT_CONTROL = ['Fold', 'Vue Component']
 
 // what each editor leaves out
 const LEFT_OUT = {
