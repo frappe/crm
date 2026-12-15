@@ -89,7 +89,7 @@
              a soft shadow (as on a pinned side panel header) marks the edge. -->
           <ScrollArea
             ref="viewsScrollArea"
-            class="-mx-2 min-h-0 flex-1 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-[1] before:h-2 before:bg-gradient-to-b before:from-black/[0.06] before:to-transparent dark:before:from-black/40 before:opacity-0 before:transition-opacity before:duration-150 data-[scrolled]:before:opacity-100"
+            class="-mx-2 min-h-0 flex-1 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-[1] before:h-1.5 before:bg-gradient-to-b before:from-black/[0.04] before:to-transparent dark:before:from-black/30 before:opacity-0 before:transition-opacity before:duration-150 data-[scrolled]:before:opacity-100"
             viewportClass="px-2 pt-2"
             :data-scrolled="viewsScrolled || undefined"
           >
