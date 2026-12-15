@@ -7,8 +7,9 @@ from crm.api.customize import get_form_layout, reset_form_layout, save_form_layo
 from crm.api.customize.ui import get_child_tables, get_link_targets
 from crm.api.record.fields_layout import get_fields_layout
 from crm.form_layout import fields as form_fields
+from crm.form_layout.app_layout import get_app_layout
+from crm.form_layout.site_layout import PARTS, get_layout
 from crm.form_layout.store import FormLayoutStore
-from crm.install import SHIPPED_LAYOUTS
 
 DEAL_SIDE_PANEL = [
 	{"label": "Contacts", "name": "contacts_section", "opened": True, "editable": False, "contacts": []},
@@ -84,9 +85,8 @@ class TestFormLayoutApi(IntegrationTestCase):
 		)
 
 	def stored(self, type):
-		return json.loads(
-			frappe.db.get_value("CRM Fields Layout", {"dt": "CRM Deal", "type": type}, "layout")
-		)
+		"""The layout CRM Deal draws: the site's, else the app file's."""
+		return get_layout("CRM Deal", PARTS[type])
 
 	def test_details_come_as_plain_sections_with_their_tab(self):
 		layout = get_form_layout("CRM Deal", "Details")
@@ -504,12 +504,14 @@ class TestFormLayoutApi(IntegrationTestCase):
 			for part, type in (("Details", "Data Fields"), ("Side Panel", "Side Panel")):
 				with self.subTest(doctype=doctype, part=part):
 					FormLayoutStore(doctype, part).write(json.dumps(DEAL_SIDE_PANEL))
-					shipped = json.loads(SHIPPED_LAYOUTS[type][f"{doctype}-{type}"]["layout"])
+					shipped = get_app_layout(doctype, part)
 
 					layout = reset_form_layout(doctype, part)
 
-					stored = frappe.db.get_value("CRM Fields Layout", {"dt": doctype, "type": type}, "layout")
-					self.assertEqual(json.loads(stored), shipped)
+					# the site keeps no copy: the app file draws
+					self.assertFalse(frappe.db.exists("CRM Fields Layout", {"dt": doctype, "type": type}))
+					self.assertTrue(layout["is_default"])
+					self.assertEqual(get_layout(doctype, part), shipped)
 					self.assertEqual(get_section_names(layout), get_section_names_of(shipped))
 					# Reset in the editor shows what Save then stores; a layout with no tabs gets a new tab name each time
 					default = get_form_layout(doctype, part, default=True)
