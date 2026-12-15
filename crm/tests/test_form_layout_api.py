@@ -522,7 +522,8 @@ class TestFormLayoutApi(IntegrationTestCase):
 
 		self.assertEqual(self.stored("Side Panel")[0]["name"], "contacts_section")
 		self.assertEqual(
-			get_section_names(get_form_layout("CRM Deal", "Side Panel")), ["organization_section"]
+			get_section_names(get_form_layout("CRM Deal", "Side Panel")),
+			["lost_reason_section", "organization_section"],
 		)
 
 	def test_reset_without_a_shipped_layout_removes_the_saved_one(self):
