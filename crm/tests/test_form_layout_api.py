@@ -394,6 +394,16 @@ class TestFormLayoutApi(IntegrationTestCase):
 		save_form_layout("CRM Deal", "Details", fields={"custom_form_layout_test_kind": {"reqd": 1}})
 		self.assertEqual(frappe.db.get_value("Custom Field", custom.name, "reqd"), 1)
 
+	def test_a_new_field_can_be_a_code_field(self):
+		self.addCleanup(self.undo_committed_changes)
+		new_field = {"key": "new:1", "label": "Form Layout Test Kind", "fieldtype": "Code"}
+
+		save_form_layout("CRM Deal", "Details", new_fields=[new_field])
+
+		self.assertEqual(
+			frappe.get_meta("CRM Deal").get_field("custom_form_layout_test_kind").fieldtype, "Code"
+		)
+
 	def test_a_new_field_of_another_type_is_refused(self):
 		with self.assertRaises(frappe.ValidationError):
 			save_form_layout(
