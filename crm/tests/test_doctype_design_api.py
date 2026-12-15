@@ -173,6 +173,8 @@ class TestStandardDoctypeDesign(IntegrationTestCase):
 		)
 		# the site's own row still draws on its records
 		self.assertEqual(get_site_layout(STANDARD_DOCTYPE, "Details")[0]["name"], "site")
+		self.assertEqual(customize.get_layout_parts(STANDARD_DOCTYPE)["changed"], ["Details"])
+		self.assertEqual(customize.get_layout_parts(STANDARD_DOCTYPE, "Design")["changed"], [])
 
 	def test_design_save_refuses_a_site_custom_field(self):
 		sections = [{**SECTION, "columns": [{"name": "main_column", "fields": ["title", SITE_FIELD]}]}]
