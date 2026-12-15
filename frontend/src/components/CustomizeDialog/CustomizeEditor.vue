@@ -46,18 +46,17 @@
       <FieldProperties
         v-if="editor.selectedField.value"
         :key="editor.selectedField.value.fieldname"
-        v-model:moreOpen="isMoreOpen"
         :field="editor.selectedField.value"
         :menu="menus.fieldMenu(editor.selectedField.value.fieldname)"
         :fields="editor.state.fields"
         :canChange="editor.state.canChangeFields"
-        :part="editor.fieldPart.value"
         :focusLabel="Boolean(editor.selection.value?.focusLabel)"
         :isSaveStopped="
           editor.stoppedAt.value === editor.selectedField.value.fieldname
         "
         @back="editor.select.none()"
         @change="(key, value, field) => (field[key] = value)"
+        @allProperties="openProperties(editor.selectedField.value.fieldname)"
       />
       <SectionProperties
         v-else-if="editor.selectedSection.value"
@@ -109,6 +108,19 @@
         :loading="isLoading"
       />
     </aside>
+    <PropertiesDialog
+      v-if="propertiesField"
+      :key="propertiesField.fieldname"
+      v-model="isPropertiesOpen"
+      :field="propertiesField"
+      :fields="editor.state.fields"
+      :canChange="editor.state.canChangeFields"
+      :part="editor.fieldPart.value"
+      :changes="editor.fieldChanges.value[propertiesField.fieldname]"
+      :isDirty="editor.isDirty.value"
+      :isSaveStopped="editor.stoppedAt.value === propertiesField.fieldname"
+      @change="(key, value, field) => (field[key] = value)"
+    />
   </div>
 </template>
 
@@ -126,6 +138,7 @@ import FieldsToAdd from './FieldsToAdd.vue'
 import FormEditor from './FormEditor.vue'
 import { CREATE_ACTIONS } from './keys'
 import PartIntro from './PartIntro.vue'
+import PropertiesDialog from './PropertiesDialog.vue'
 import { isFormPart } from './parts'
 import SectionProperties from './SectionProperties.vue'
 import SidePanelEditor from './SidePanelEditor.vue'
@@ -162,7 +175,7 @@ const fieldsOwner = computed(() =>
 )
 const picker = computed(() => useAddField(props.editor))
 const menus = computed(() =>
-  useEditorMenus(props.editor, props.part.title, picker.value),
+  useEditorMenus(props.editor, props.part.title, picker.value, openProperties),
 )
 const tabMenus = computed(() =>
   useTabMenus(props.editor, {
@@ -172,7 +185,16 @@ const tabMenus = computed(() =>
 )
 const createActions = computed(() => menus.value.createActions(startNewField))
 provide(CREATE_ACTIONS, createActions)
-const isMoreOpen = ref(false)
+// All properties of one field, over the page; it stays mounted while it closes
+const propertiesFor = ref(null)
+const isPropertiesOpen = ref(false)
+const propertiesField = computed(
+  () => propertiesFor.value && props.editor.state.fields[propertiesFor.value],
+)
+function openProperties(fieldname) {
+  propertiesFor.value = fieldname
+  isPropertiesOpen.value = true
+}
 const fieldsToAdd = useTemplateRef('fieldsToAdd')
 
 // a right-click opens the target's menu and selects it; on empty space: New section, New field

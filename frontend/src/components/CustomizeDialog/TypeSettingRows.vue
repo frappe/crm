@@ -7,6 +7,7 @@
     :tooltip="row.tooltip"
     :required="row.need === 'must'"
     :top="isTall(row)"
+    :changed="row.key in changes"
   >
     <!-- a one-line control over an error keeps its line's place -->
     <div
@@ -107,6 +108,8 @@ const props = defineProps({
   canChange: { type: Boolean, default: false },
   /** Why Save stopped at this field, said under its needed row. */
   error: { type: String, default: '' },
+  /** The field's changed, not saved properties: their rows get a dot. */
+  changes: { type: Object, default: () => ({}) },
 })
 const emit = defineEmits(['change'])
 
