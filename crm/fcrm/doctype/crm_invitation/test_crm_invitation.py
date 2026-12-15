@@ -248,3 +248,34 @@ class TestCRMInvitation(FrappeTestCase):
 	def insert_as_session_user(self, email, role):
 		with patch.object(frappe, "sendmail"):
 			return frappe.get_doc(doctype="CRM Invitation", email=email, role=role).insert()
+
+	def test_invite_by_email_reinvites_after_expiry(self):
+		from crm.api import invite_by_email
+
+		expired = self.make_invitation(email="expired.invitee@example.com")
+		frappe.db.set_value("CRM Invitation", expired.name, "status", "Expired")
+		self.make_invitation(email="pending.invitee@example.com")
+
+		with patch.object(frappe, "sendmail"):
+			result = invite_by_email("expired.invitee@example.com, pending.invitee@example.com", "Sales User")
+
+		self.assertEqual(result["to_invite"], ["expired.invitee@example.com"])
+		self.assertEqual(result["existing_invites"], ["pending.invitee@example.com"])
+		self.assertTrue(
+			frappe.db.exists("CRM Invitation", {"email": "expired.invitee@example.com", "status": "Pending"})
+		)
+
+	def test_invite_by_email_reinvites_when_pending_invitation_is_past_expiry(self):
+		"""The daily expiry job may not have run yet, so a stale Pending invite must not block a new one."""
+		from crm.api.team import invite_by_email
+
+		stale = self.make_invitation(email="stale.invitee@example.com")
+		frappe.db.set_value(
+			"CRM Invitation", stale.name, "creation", add_days(now(), -4), update_modified=False
+		)
+
+		with patch.object(frappe, "sendmail"):
+			result = invite_by_email("stale.invitee@example.com", "Sales User")
+
+		self.assertEqual(result["to_invite"], ["stale.invitee@example.com"])
+		self.assertEqual(frappe.db.get_value("CRM Invitation", stale.name, "status"), "Expired")
