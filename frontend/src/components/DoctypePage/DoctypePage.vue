@@ -1,4 +1,4 @@
-<!-- The DocType page: what CRM draws for a record of doctype "DocType" (crm_pages/doctypes/doctype/views.json), for every doctype. Two bars: the header (DocType / <doctype> / <part> ▾, the standing badge, Not saved, ⋯, Save) and the tab strip, Layout | Settings. Layout is the Customize editor inline, on the part the last crumb picks; every part's changes wait in one draft and one Save stores them. Switching part or tab asks nothing; leaving the page with changes asks to discard them. System Manager only, on a computer. -->
+<!-- The DocType page: what CRM draws for a record of doctype "DocType" (crm_pages/doctypes/doctype/views.json), for every doctype. Two bars: the header (DocType / <doctype> / <part> ▾, the standing badge, Not saved, the finder, undo and redo, ⋯, Save) and the tab strip, Layout | Settings. Layout is the Customize editor inline, on the part the last crumb picks; Settings edits the doctype's settings. Every part's and setting's changes wait in one draft with one undo stack, and one Save stores them. Switching part or tab asks nothing; leaving the page with changes asks to discard them. System Manager only, on a computer. -->
 <template>
   <LayoutHeader>
     <template #left-header>
@@ -50,7 +50,7 @@
           {{ __('Layouts can change here. Fields and settings cannot.') }}
         </span>
         <Badge
-          v-if="draft.isDirty.value"
+          v-if="pageDraft.isDirty.value"
           :label="__('Not saved')"
           theme="amber"
           variant="subtle"
@@ -62,6 +62,32 @@
       />
     </template>
     <template v-if="isEditable" #right-header>
+      <DoctypeFinder
+        :sources="finderSources"
+        :enabled="isEditable && state === 'loaded'"
+        @pickField="openField"
+        @pickSetting="openSetting"
+      />
+      <div class="flex items-center">
+        <ShortcutTooltip :label="__('Undo')" combo="Mod+Z">
+          <Button
+            variant="ghost"
+            icon="lucide-undo"
+            :aria-label="__('Undo')"
+            :disabled="!history.canUndo.value"
+            @click="history.undo"
+          />
+        </ShortcutTooltip>
+        <ShortcutTooltip :label="__('Redo')" combo="Mod+Shift+Z">
+          <Button
+            variant="ghost"
+            icon="lucide-redo"
+            :aria-label="__('Redo')"
+            :disabled="!history.canRedo.value"
+            @click="history.redo"
+          />
+        </ShortcutTooltip>
+      </div>
       <Dropdown align="end" :options="moreMenu">
         <Button
           variant="ghost"
@@ -72,7 +98,7 @@
       <Button
         variant="solid"
         :label="__('Save')"
-        :disabled="!draft.isDirty.value"
+        :disabled="!pageDraft.isDirty.value"
         :loading="saving"
         @click="save"
       />
@@ -140,8 +166,8 @@
       <DoctypeSettings
         :doctype="name"
         :page="page"
-        :section="address.section || ''"
-        @update:section="openSection"
+        :draft="pageDraft.settings"
+        :focus="focusedSetting"
       />
     </TabPanel>
   </Tabs>
@@ -150,6 +176,7 @@
 <script setup>
 import CustomizeEditor from '@/components/CustomizeDialog/CustomizeEditor.vue'
 import ErrorPage from '@/components/ErrorPage.vue'
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { useLayoutSaved } from '@/components/CustomizeDialog/customizeDialog'
 import { useEditorKeys } from '@/components/CustomizeDialog/editorKeys'
 import { CUSTOMIZE_RECORD } from '@/components/CustomizeDialog/keys'
@@ -172,6 +199,7 @@ import {
   getDoctypeRoute,
   getDoctypeSlug,
 } from '@/utils/doctypeRoutes'
+import { getMeta } from '@/stores/meta'
 import { SHORTCUTS, getTabIndex } from '@/utils/shortcuts'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
 import {
@@ -185,7 +213,7 @@ import {
   dialog,
   toast,
 } from 'frappe-ui'
-import { computed, provide, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, provide, ref, shallowRef, watch } from 'vue'
 import {
   onBeforeRouteLeave,
   onBeforeRouteUpdate,
@@ -202,7 +230,12 @@ import {
   getSettingsHash,
   parseDoctypePageHash,
 } from './doctypePageHash'
-import { useLayoutDraft } from './layoutDraft'
+import DoctypeFinder from './DoctypeFinder.vue'
+import DoctypeSettings from './DoctypeSettings.vue'
+import { findFieldPart } from './finderItems'
+import { usePageDraft } from './pageDraft'
+import { getPartOptions } from './partMenu'
+import { getRefusedRowKey } from './settingsCatalogue'
 
 const props = defineProps({
   /** "DocType": the page replaces its record page. */
@@ -288,7 +321,8 @@ function getUnlistedPart(key) {
   return findPart(groups.value, firstPartKey)
 }
 
-const draft = useLayoutDraft()
+const pageDraft = usePageDraft(props.name, pageResource)
+const { layouts: draft, history } = pageDraft
 // the editor draws fields empty: the page has no record
 provide(CUSTOMIZE_RECORD, { doc: null, titles: null })
 const editor = shallowRef(null)
@@ -304,35 +338,17 @@ const isLayoutLoading = computed(
     (part.value.type === 'Grid Row' && !layoutParts.value?.data),
 )
 
-const partOptions = computed(() => {
-  const option = (item) => ({
-    label: item.label,
-    icon: item.icon,
-    selected: item.key === part.value.key,
-    onClick: () => openPart(item.key),
-  })
-  const tables = groups.value.find((group) => group.group === __('Table rows'))
-  const own = groups.value.filter((group) => group !== tables)
-  return [
-    {
-      group: 'parts',
-      hideLabel: true,
-      options: own.flatMap((group) => group.parts).map(option),
-    },
-    tables && { group: tables.group, options: tables.parts.map(option) },
-    {
-      group: 'reset',
-      hideLabel: true,
-      options: [
-        {
-          label: __('Reset {0} to default', [partTitle.value]),
-          icon: 'lucide-rotate-ccw',
-          onClick: resetPart,
-        },
-      ],
-    },
-  ].filter(Boolean)
-})
+const partOptions = computed(() =>
+  getPartOptions({
+    groups: groups.value,
+    currentKey: part.value.key,
+    partTitle: partTitle.value,
+    standing: page.value?.standing,
+    layoutParts: layoutParts.value?.data,
+    openPart,
+    resetPart,
+  }),
+)
 
 const listAction = computed(() =>
   hasLayout.value
@@ -349,7 +365,7 @@ const moreMenu = computed(() =>
     {
       label: __('Discard changes'),
       icon: 'lucide-undo-2',
-      disabled: !draft.isDirty.value,
+      disabled: !pageDraft.isDirty.value,
       onClick: discard,
     },
   ].filter(Boolean),
@@ -357,9 +373,7 @@ const moreMenu = computed(() =>
 
 function openTab(tab) {
   const hash =
-    tab === 'settings'
-      ? getSettingsHash(address.value.section || 'naming')
-      : getLayoutHash(part.value.key)
+    tab === 'settings' ? getSettingsHash() : getLayoutHash(part.value.key)
   router.replace({ path: route.path, query: route.query, hash })
 }
 
@@ -371,22 +385,65 @@ function openPart(key) {
   })
 }
 
-function openSection(section) {
-  router.replace({
-    path: route.path,
-    query: route.query,
-    hash: getSettingsHash(section),
-  })
-}
-
 function resetPart() {
   openPart(part.value.key)
   editor.value?.reset()
 }
 
 function discard() {
-  draft.discard()
+  pageDraft.discard()
   editor.value = hasLayout.value ? draft.getEditor(part.value) : null
+}
+
+// the finder searches the doctype's fields, each table row part's, and the settings
+const { doctypeMeta } = getMeta(props.name)
+const finderSources = computed(() => {
+  const rows = groups.value.flatMap((group) =>
+    group.parts.filter((each) => each.type === 'Grid Row'),
+  )
+  return {
+    kind: page.value?.kind,
+    doctypes: [
+      hasLayout.value && { meta: doctypeMeta.value },
+      ...rows.map((row) => ({
+        meta: getMeta(row.doctype).doctypeMeta.value,
+        partKey: row.key,
+        place: __('{0} rows', [row.label]),
+      })),
+    ].filter(Boolean),
+  }
+})
+
+/** Opens the part that places a found field, and selects it once the part is in. */
+function openField({ fieldname, partKey }) {
+  const own = part.value.type === 'Grid Row' ? firstPartKey : part.value.key
+  const key =
+    partKey || findFieldPart(fieldname, draft.opened.value, part.value.key, own)
+  openPart(key)
+  const found = draft.getEditor(findPart(groups.value, key) || part.value)
+  whenLoaded(found, async () => {
+    found.select.field(fieldname)
+    await nextTick()
+    layoutRoot.value
+      ?.querySelector(`[data-field][data-fieldname="${CSS.escape(fieldname)}"]`)
+      ?.scrollIntoView({ block: 'center' })
+  })
+}
+
+function whenLoaded(each, then) {
+  if (each.loaded.value) return then()
+  const stop = watch(each.loaded, (loaded) => {
+    if (!loaded) return
+    stop()
+    then()
+  })
+}
+
+// a setting opens the Settings tab, scrolled to its row
+const focusedSetting = ref(null)
+function openSetting({ key }) {
+  openTab('settings')
+  focusedSetting.value = { key }
 }
 
 const saving = ref(false)
@@ -395,15 +452,31 @@ const layoutSaved = useLayoutSaved()
 async function save() {
   if (showUnfinished()) return
   saving.value = true
+  const changedParts = draft.changed.value.map((each) => each.part)
   try {
-    const { saved, failed } = await draft.save()
-    for (const each of saved)
+    const { saved, failed } = await pageDraft.save()
+    for (const each of getSavedParts(changedParts, failed))
       layoutSaved.emit({ doctype: props.name, part: each })
+    layoutParts.value?.reload()
+    if (failed?.settings) return showSettingsRefusal()
     if (failed) return showRefusal(failed, saved)
     toast.success(__('Saved'))
   } finally {
     saving.value = false
   }
+}
+
+// the parts a save stored: none after a settings refusal, those before a refused part
+function getSavedParts(parts, failed) {
+  if (failed?.settings) return []
+  if (!failed) return parts
+  return parts.slice(0, parts.indexOf(failed.editor.part))
+}
+
+// the Settings tab opens at the refused row; Frappe's reason is under it
+function showSettingsRefusal() {
+  openSetting({ key: getRefusedRowKey(pageDraft.settings.refusal.value) })
+  toast.error(__('Not saved'))
 }
 
 // Save stops at the first field missing its type's setting; its part opens and its panel says why
@@ -426,17 +499,12 @@ function showRefusal({ editor: refused, error }, saved) {
   const reason =
     error?.messages?.[0] || __('Could not save {0}', [refused.part.title])
   toast.error(
-    saved.length
-      ? __('Saved {0}. {1}', [
-          saved.map((each) => each.title).join(', '),
-          reason,
-        ])
-      : reason,
+    saved.length ? __('Saved {0}. {1}', [saved.join(', '), reason]) : reason,
   )
 }
 
 function confirmLeave() {
-  if (!draft.isDirty.value) return true
+  if (!pageDraft.isDirty.value) return true
   return new Promise((resolve) =>
     dialog.confirm({
       title: __('Discard changes?'),
@@ -453,7 +521,7 @@ onBeforeRouteLeave(confirmLeave)
 // a tab, a part or a section is the same page: only another doctype leaves it
 onBeforeRouteUpdate((to, from) => to.path === from.path || confirmLeave())
 useEventListener(window, 'beforeunload', (event) => {
-  if (!draft.isDirty.value) return
+  if (!pageDraft.isDirty.value) return
   event.preventDefault()
   event.returnValue = ''
 })
@@ -467,8 +535,26 @@ useEditorKeys(
 )
 useShortcut({
   shortcut: SHORTCUTS.save,
-  enabled: () => isEditable.value && draft.isDirty.value && !saving.value,
+  enabled: () => isEditable.value && pageDraft.isDirty.value && !saving.value,
   action: save,
+})
+// Ctrl+Z and Ctrl+Shift+Z; in a field they stay the field's own
+const isUndoKey = (event, shift) =>
+  (event.metaKey || event.ctrlKey) &&
+  !event.altKey &&
+  Boolean(event.shiftKey) === shift &&
+  event.key.toLowerCase() === 'z'
+useShortcut({
+  match: (event) => isUndoKey(event, false),
+  scope: 'record',
+  enabled: () => isEditable.value && history.canUndo.value,
+  action: history.undo,
+})
+useShortcut({
+  match: (event) => isUndoKey(event, true),
+  scope: 'record',
+  enabled: () => isEditable.value && history.canRedo.value,
+  action: history.redo,
 })
 useShortcut({
   match: (event) => getTabIndex(event) >= 0,

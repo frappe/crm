@@ -1,11 +1,23 @@
 """Which parts a doctype's Customize dialog has beyond its own: one row layout per Table field."""
 
+import json
+
 import frappe
 
-from crm.form_layout.store import FormLayoutStore
+from crm.form_layout.store import STORED_TYPES, FormLayoutStore
 
 # the parts whose placed tables get a row part
 TABLE_PARTS = ("Details", "Quick Entry")
+
+
+def get_parts(doctype: str) -> dict:
+	"""The doctype's tables, and which of its own parts this site changed."""
+	tables = get_tables(doctype)
+	changed = get_changed_layouts(doctype, [table["doctype"] for table in tables])
+	for table in tables:
+		table["changed"] = (table["doctype"], "Grid Row") in changed
+	own = [part for part in STORED_TYPES if part != "Grid Row" and (doctype, part) in changed]
+	return {"doctype": doctype, "tables": tables, "changed": own}
 
 
 def get_tables(doctype: str) -> list[dict]:
@@ -23,6 +35,24 @@ def get_tables(doctype: str) -> list[dict]:
 		for field in frappe.get_meta(doctype).fields
 		if field.fieldtype == "Table" and field.options
 	]
+
+
+def get_changed_layouts(doctype: str, child_doctypes: list[str]) -> set[tuple[str, str]]:
+	"""`(doctype, part)` of each layout this site changed: a saved one that is not the one CRM ships, so
+	Reset would change it. One query for the doctype's parts and its tables' rows."""
+	parts = {stored: part for part, stored in STORED_TYPES.items()}
+	rows = frappe.get_all(
+		"CRM Fields Layout",
+		filters={"dt": ["in", [doctype, *child_doctypes]], "type": ["in", list(parts)]},
+		fields=["dt", "type", "layout"],
+	)
+	changed = set()
+	for row in rows:
+		part = parts[row.type]
+		is_own = (row.dt == doctype) != (part == "Grid Row")
+		if is_own and row.layout and FormLayoutStore(row.dt, part).is_changed(json.loads(row.layout)):
+			changed.add((row.dt, part))
+	return changed
 
 
 def get_placed_fieldnames(doctype: str, part: str) -> set[str]:

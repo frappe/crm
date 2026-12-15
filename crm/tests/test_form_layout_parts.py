@@ -147,6 +147,28 @@ class TestFormLayoutParts(IntegrationTestCase):
 		self.assertNotIn("CRM Deal", tables["products"]["used_by"])
 		self.assertEqual(tables["contacts"]["placed_in"], [])
 
+	def test_parts_say_which_layouts_this_site_changed(self):
+		for part in ("Details", "Side Panel", "Quick Entry", "Required Fields"):
+			FormLayoutStore("CRM Deal", part).reset()
+		FormLayoutStore("CRM Products", "Grid Row").reset()
+		self.assertEqual(get_layout_parts("CRM Deal")["changed"], [])
+
+		FormLayoutStore("CRM Deal", "Required Fields").write(json.dumps(QUICK_ENTRY))
+		FormLayoutStore("CRM Products", "Grid Row").write(json.dumps(QUICK_ENTRY))
+		parts = get_layout_parts("CRM Deal")
+
+		self.assertEqual(parts["changed"], ["Required Fields"])
+		tables = {table["fieldname"]: table for table in parts["tables"]}
+		self.assertTrue(tables["products"]["changed"])
+		self.assertFalse(tables["contacts"]["changed"])
+
+	def test_a_shipped_layout_saved_again_is_not_changed(self):
+		FormLayoutStore("CRM Deal", "Quick Entry").reset()
+		layout = get_form_layout("CRM Deal", "Quick Entry")
+		save_form_layout("CRM Deal", "Quick Entry", sections=layout["sections"], tabs=layout["tabs"])
+
+		self.assertNotIn("Quick Entry", get_layout_parts("CRM Deal")["changed"])
+
 	def test_a_shared_child_lists_only_crm_doctypes(self):
 		links = next(t for t in get_layout_parts("CRM Call Log")["tables"] if t["fieldname"] == "links")
 
