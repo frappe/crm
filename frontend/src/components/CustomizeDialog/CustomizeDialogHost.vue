@@ -6,7 +6,7 @@
     :key="customizeOpenCount"
     :modelValue="true"
     v-bind="dialogProps"
-    @update:modelValue="(isOpen) => isOpen || closeCustomizeDialog()"
+    @update:modelValue="(isOpen) => isOpen || closeAddressedDialog()"
     @part="showCustomizePart"
   />
 </template>
@@ -15,12 +15,11 @@
 import { computed, defineAsyncComponent, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  closeCustomizeDialog,
-  customizeOpenCount,
-  customizeRequest,
+  closeAddressedDialog,
   isCustomizeAddressed,
   showCustomizePart,
-} from './customizeDialog'
+} from './customizeAddress'
+import { customizeOpenCount, customizeRequest } from './customizeDialog'
 
 const CustomizeDialog = defineAsyncComponent(
   () => import('./CustomizeDialog.vue'),
