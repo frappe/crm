@@ -31,9 +31,10 @@ const RESULT = '__pageScript__'
  * tabs. A List or Kanban request also
  * has `rowFields`, the fields every row loads, and `fetchSources`, the other
  * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
- * the classes and functions of old-format scripts. `{ mode: 'views', doctype, views? }` gives
+ * the classes and functions of old-format scripts. `{ mode: 'views', doctype, views?, pages? }` gives
  * `views`, or else the doctype's views.json in the bundle ({} without one), with
- * `problems`, what it gets wrong.
+ * `problems`, what it gets wrong. `pages` holds, by page key, the page files of
+ * the app that sets it (PageApps.get_page_files): a page with no file is wrong.
  * `{ mode: 'appItems', source }` gives the names of the tabs, panel sections,
  * quick actions and header actions a CRM record.js adds, by key, so a site
  * script may hide or order them. `{ mode: 'appActions', source }` gives the
@@ -54,7 +55,7 @@ function answer(request) {
   if (request.mode === 'outline') return request.sources.map(outlineOldScript)
   if (request.mode === 'views') {
     const views = request.views || getDoctypeViews(request.doctype)
-    return { ...views, problems: getViewsProblems(views) }
+    return { ...views, problems: getViewsProblems(views, request.pages) }
   }
   if (request.mode === 'appItems') return getAppItemNames(request.source)
   if (request.mode === 'appActions') return getAppActions(request.source)

@@ -31,7 +31,7 @@ export function getAppPageFolders(appsFolder = APPS_FOLDER) {
 /**
  * The files of one app's `crm_pages` folder that CRM loads, by their path in
  * the folder: `commands.js`, and each doctype's `record`, `list` (`.js` or
- * `.ts`) and `views.json`.
+ * `.ts`), `views.json` and page files (`pages/<name>.js`, pageFiles/pages.js).
  */
 export function getAppPageFiles(folder) {
   const files = ['commands.js', 'commands.ts'].filter((name) =>
@@ -49,8 +49,20 @@ export function getAppPageFiles(folder) {
       if (fs.existsSync(path.join(doctypes, doctype, name)))
         files.push(`doctypes/${doctype}/${name}`)
     }
+    files.push(...getPageFiles(path.join(doctypes, doctype), doctype))
   }
   return files
+}
+
+// a doctype folder's page files, `doctypes/<folder>/pages/<name>.js`
+function getPageFiles(folder, doctype) {
+  const pages = path.join(folder, 'pages')
+  if (!isFolder(pages)) return []
+  return fs
+    .readdirSync(pages)
+    .filter((name) => name.endsWith('.js'))
+    .sort()
+    .map((name) => `doctypes/${doctype}/pages/${name}`)
 }
 
 /**

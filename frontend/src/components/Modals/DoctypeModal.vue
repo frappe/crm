@@ -3,7 +3,8 @@
      `routed`: the record's own address holds it open (utils/recordDialog). Its record
      script's header buttons sit in the footer, its menus, quick actions and Delete in ⋯
      (utils/recordDialogActions). A script `body` draws in place of the form until Edit,
-     and may set the header (utils/recordBody). -->
+     and may set the header (utils/recordBody). An app's page in views.json `body`
+     (pageFiles/pages.js) draws there in place of both, with `doctype` and `name`. -->
 <template>
   <FormSheet
     v-if="isPhone"
@@ -215,6 +216,7 @@ import { isPhone } from '@/composables/phone'
 import { setupCustomizations } from '@/utils'
 import { confirmDiscard } from '@/utils/dialogs'
 import { getRecordBodySkeleton } from '@/pageFiles/recordSkeletons'
+import { getReplacement } from '@/pageFiles/pages'
 import {
   announceRecordDialogWrite,
   getOpenedRecord,
@@ -296,6 +298,7 @@ const error = ref(null)
 // (a new record is created in its create form: utils/createRecord)
 const editMode = computed(() => Boolean(props.docname || document.doc?.name))
 const heading = computed(() => {
+  if (showBody.value && pageBody.value) return pageTitle.value
   if (showBody.value && bodyHeader.value.title) return bodyHeader.value.title
   if (content.value !== 'form') return ''
   return __('Edit {0}', [title.value])
@@ -313,7 +316,20 @@ const subtitle = computed(() =>
 // a record script's body draws in place of the form until Edit; it may give the
 // header one primary action through setHeader. Until the scripts set it, a
 // doctype whose record.js has a body shows its skeleton, never the form.
-const body = computed(() => (editMode.value && document.body) || null)
+const pageBody = computed(() =>
+  editMode.value ? getReplacement(props.doctype, 'body') : null,
+)
+const body = computed(
+  () =>
+    (pageBody.value && { component: pageBody.value.component }) ||
+    (editMode.value && document.body) ||
+    null,
+)
+// a page body's heading: the record's title, else its name
+const pageTitle = computed(() => {
+  const field = doctypeMeta.value?.title_field
+  return (field && doc.value[field]) || props.docname
+})
 const fileBody = computed(() => getRecordFileBody(props.doctype))
 const editing = ref(false)
 const content = computed(() =>
@@ -377,6 +393,7 @@ const keepsPhoneMain = computed(() =>
 // most, so a click is never left without a skeleton.
 const HOLD_MS = 300
 const isReady = computed(() => {
+  if (content.value === 'body' && pageBody.value) return true
   if (editMode.value && !isRecordLoaded.value && !bodyData.row) return false
   if (content.value === 'form')
     return Boolean(layout.data && doctypeMeta.value && isFormKitReady.value)
@@ -403,14 +420,16 @@ if (isHeld.value && !props.pageLoad) {
 }
 watch(isReady, (ready) => ready && (isHeld.value = false))
 const bodyProps = computed(() =>
-  getRecordBodyProps(body.value, {
-    doctype: props.doctype,
-    name: props.docname,
-    doc: doc.value,
-    data: bodyData,
-    edit: startEdit,
-    setHeader: (header) => (bodyHeader.value = header || {}),
-  }),
+  pageBody.value
+    ? { doctype: props.doctype, name: props.docname }
+    : getRecordBodyProps(body.value, {
+        doctype: props.doctype,
+        name: props.docname,
+        doc: doc.value,
+        data: bodyData,
+        edit: startEdit,
+        setHeader: (header) => (bodyHeader.value = header || {}),
+      }),
 )
 
 function startEdit() {

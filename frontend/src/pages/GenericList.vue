@@ -347,6 +347,7 @@ import {
   getDoctypeNoun,
   getDoctypeRoute,
   getRouteRecord,
+  STANDARD_PAGE_QUERY,
 } from '@/utils/doctypeRoutes'
 import { getCardFields, getCardLayout } from '@/utils/cards'
 import {
@@ -410,7 +411,8 @@ const view = useGenericListView({
     ...pageFilter.filters.value,
   })),
   fetchFields,
-  pageQueryKeys: pageFilter.queryKeys,
+  // ?standard=1 (pageFiles/pages.js) is not a filter: the URL keeps it
+  pageQueryKeys: [...pageFilter.queryKeys, STANDARD_PAGE_QUERY],
 })
 const { menu, viewModal, modalOptions, createView } = useGenericViewMenu({
   doctype,

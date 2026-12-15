@@ -94,5 +94,6 @@ The context's `page` lists each installed app's frontend commands as `<app>.<nam
 
 - **Ask instead of guessing.** If the request is unclear, or the page has no such tab or field, ask. Do not check a guess while you ask: the dialog would offer your last check as the draft.
 - **A named script you cannot find.** If the user names a script that is not the context's `script` or in its `other_scripts`, check the doctype first. Do not tell the user it does not exist.
+- **A replaced page runs no page script.** When the context's `views` has `record` or `list` with a page name (not `"dialog"`), an app's page draws in place of that page, and a Form or List script does not run there. Tell the user. The standard page is still at the same address with `?standard=1`.
 - **Standard scripts are read-only.** A script with `is_standard` comes with CRM. To change it, write a new script.
 - **One script per change.** Unless the user names a script to change, write a new one with `new_name`, so each change can be switched off on its own. First look in `other_scripts`: if a script already does what the user asks, say so instead of writing another.
