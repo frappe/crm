@@ -9,9 +9,10 @@ import { sectionsOf, tabLabel } from './tabMoves'
  * The Customize dialog's menus, one list per kind of target; the ⋯ button and
  * the right-click menu of a target show the same items. `editor` is a
  * useLayoutEditor; `partLabel` names the part in "Remove from …"; `picker`
- * is the part's useAddField, which the Add field items open.
+ * is the part's useAddField, which the Add field items open;
+ * `openProperties(fieldname)` opens a field's All properties dialog.
  */
-export function useEditorMenus(editor, partLabel, picker) {
+export function useEditorMenus(editor, partLabel, picker, openProperties) {
   const isForm = editor.isForm
   // the menu hands focus back to its button as it closes; the picker opens after that
   const addField = (label, from) => ({
@@ -42,6 +43,15 @@ export function useEditorMenus(editor, partLabel, picker) {
             switch: true,
             switchValue: Boolean(field.read_only),
             onClick: (value) => (field.read_only = value ? 1 : 0),
+          },
+        ]),
+      openProperties &&
+        group('properties', [
+          {
+            label: __('All properties'),
+            icon: 'lucide-sliders-horizontal',
+            // the dialog hands focus back to the menu's button as it closes
+            onClick: () => afterMenuCloses(() => openProperties(fieldname)),
           },
         ]),
       group('remove', [

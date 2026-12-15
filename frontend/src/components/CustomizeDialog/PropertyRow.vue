@@ -1,11 +1,20 @@
-<!-- One line of the right panel: a label on its lane, then the control. A `tooltip` on the label says more. -->
+<!-- One line of the right panel: a label on its lane, then the control. A `tooltip` on the label says more. In the All properties dialog (PROPERTY_ROWS) the label lane is wider and a lane before it holds a blue dot while the property is `changed` and not saved. -->
 <template>
   <div class="flex gap-2" :class="top ? 'items-start' : 'h-10 items-center'">
+    <span v-if="dialogRows" class="flex h-10 w-1.5 shrink-0 items-center">
+      <Tooltip v-if="changed" :text="__('Changed, not saved')">
+        <span
+          class="size-1.5 rounded-full bg-surface-blue-7"
+          :aria-label="__('Changed, not saved')"
+          role="img"
+        />
+      </Tooltip>
+    </span>
     <!-- the text, not `disabled`: a disabled Tooltip draws another tree -->
     <Tooltip :text="tooltip">
       <span
-        class="flex w-28 shrink-0 items-center gap-1 text-base text-ink-gray-6"
-        :class="top && 'h-10'"
+        class="flex shrink-0 items-center gap-1 text-base text-ink-gray-6"
+        :class="[dialogRows?.lane ?? 'w-28', top && 'h-10']"
       >
         {{ label }}
         <span v-if="required" class="text-ink-red-4">*</span>
@@ -19,6 +28,8 @@
 
 <script setup>
 import { Tooltip } from 'frappe-ui'
+import { inject } from 'vue'
+import { PROPERTY_ROWS } from './keys'
 
 defineProps({
   label: { type: String, required: true },
@@ -28,5 +39,8 @@ defineProps({
   required: { type: Boolean, default: false },
   /** The control is taller than a line, such as a list: the label sits on its first line. */
   top: { type: Boolean, default: false },
+  /** Changed since the last Save: a blue dot in the dialog's mark lane. */
+  changed: { type: Boolean, default: false },
 })
+const dialogRows = inject(PROPERTY_ROWS, null)
 </script>

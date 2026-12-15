@@ -97,18 +97,19 @@
           <FieldProperties
             v-if="editor.selectedField.value"
             :key="editor.selectedField.value.fieldname"
-            v-model:moreOpen="isMoreOpen"
             :field="editor.selectedField.value"
             :menu="menus.fieldMenu(editor.selectedField.value.fieldname)"
             :fields="editor.state.fields"
             :canChange="editor.state.canChangeFields"
-            :part="editor.fieldPart.value"
             :focusLabel="Boolean(editor.selection.value?.focusLabel)"
             :isSaveStopped="
               editor.stoppedAt.value === editor.selectedField.value.fieldname
             "
             @back="editor.select.none()"
             @change="(key, value, field) => (field[key] = value)"
+            @allProperties="
+              openProperties(editor.selectedField.value.fieldname)
+            "
           />
           <SectionProperties
             v-else-if="editor.selectedSection.value"
@@ -164,6 +165,19 @@
       </div>
     </div>
   </Dialog>
+  <PropertiesDialog
+    v-if="propertiesField"
+    :key="propertiesField.fieldname"
+    v-model="isPropertiesOpen"
+    :field="propertiesField"
+    :fields="editor.state.fields"
+    :canChange="editor.state.canChangeFields"
+    :part="editor.fieldPart.value"
+    :changes="editor.fieldChanges.value[propertiesField.fieldname]"
+    :isDirty="editor.isDirty.value"
+    :isSaveStopped="editor.stoppedAt.value === propertiesField.fieldname"
+    @change="(key, value, field) => (field[key] = value)"
+  />
 </template>
 
 <script setup>
@@ -202,6 +216,7 @@ import { getInitialSelection } from './initialSelection'
 import { CREATE_ACTIONS, CUSTOMIZE_RECORD } from './keys'
 import { getLayoutParts } from './layoutStore'
 import PartIntro from './PartIntro.vue'
+import PropertiesDialog from './PropertiesDialog.vue'
 import { findPart, getPartGroups, isFormPart, rowPart } from './parts'
 import SectionProperties from './SectionProperties.vue'
 import SidePanelEditor from './SidePanelEditor.vue'
@@ -266,7 +281,7 @@ const fieldsOwner = computed(() =>
 )
 const picker = computed(() => useAddField(editor.value))
 const menus = computed(() =>
-  useEditorMenus(editor.value, partLabel.value, picker.value),
+  useEditorMenus(editor.value, partLabel.value, picker.value, openProperties),
 )
 // Quick entry and a Record dialog draw in a picture of the Create dialog they become
 const isCreateForm = computed(() => part.value.type === 'Quick Entry')
@@ -280,7 +295,6 @@ const tabMenus = computed(() =>
 const createActions = computed(() => menus.value.createActions(startNewField))
 provide(CREATE_ACTIONS, createActions)
 const saving = ref(false)
-const isMoreOpen = ref(false)
 const layoutSaved = useLayoutSaved()
 
 // fields show the record's values; a row part's, its table's first row
@@ -335,6 +349,17 @@ const headerMenu = computed(() => [
     onClick: () => editor.value.reset(),
   },
 ])
+
+// All properties of one field, over this dialog; it stays mounted while it closes
+const propertiesFor = ref(null)
+const isPropertiesOpen = ref(false)
+const propertiesField = computed(
+  () => propertiesFor.value && editor.value.state.fields[propertiesFor.value],
+)
+function openProperties(fieldname) {
+  propertiesFor.value = fieldname
+  isPropertiesOpen.value = true
+}
 
 // a right-click opens the target's menu and selects it; on empty space: New section, New field
 const menuTarget = ref(null)
