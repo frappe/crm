@@ -11,7 +11,14 @@ CUSTOMIZE_READS = frozenset(
 	{"get_form_layout", "get_layout_parts", "get_custom_field_usage", "get_script_context", "get_scripts"}
 )
 CUSTOMIZE_WRITES = frozenset(
-	{"save_form_layout", "reset_form_layout", "delete_custom_field", "save_script", "delete_script"}
+	{
+		"save_form_layout",
+		"reset_form_layout",
+		"delete_custom_field",
+		"rename_field",
+		"save_script",
+		"delete_script",
+	}
 )
 UI_READS = frozenset(
 	{"get_link_targets", "get_child_tables", "get_sidebar", "get_sidebar_layer", "search_sidebar_doctypes"}

@@ -5,8 +5,11 @@ from frappe import _
 from frappe.utils import escape_html
 
 from crm.form_layout import fields as form_fields
+from crm.form_layout import rename
+from crm.form_layout.design import AppLayoutStore, check_no_site_custom_fields, get_layout_store
+from crm.form_layout.mode import Mode, check_design, get_mode_refusal, get_served_mode
 from crm.form_layout.parts import get_parts
-from crm.form_layout.store import FormLayoutStore, remove_field_from_layouts
+from crm.form_layout.store import remove_field_from_layouts
 from crm.page_scripts import context
 from crm.page_scripts import save as script_save
 from crm.page_scripts.check import ScriptCheck
@@ -18,7 +21,11 @@ Part = Literal["Details", "Side Panel", "Quick Entry", "Required Fields", "Grid 
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_form_layout(
-	doctype: str, part: Part, default: bool = False, parent_doctype: str | None = None
+	doctype: str,
+	part: Part,
+	default: bool = False,
+	parent_doctype: str | None = None,
+	mode: Mode = "Customize",
 ) -> dict:
 	"""Return a doctype's layout of one part and the fields it can place.
 
@@ -36,19 +43,25 @@ def get_form_layout(
 	print_hide_if_no_value, print_width, unique, set_only_once, no_copy, sort_options, precision,
 	non_negative, length, hide_days, hide_seconds (min_value, max_value, make_attachment_public and
 	mask too where Frappe has them).
+	In Design mode: the layout the app ships (else the page's fallback) and the DocType's own fields (no
+	site Custom Field or Property Setter), plus site_layout: true when this site keeps its own layout of
+	the part, so its records do not show the app's. A custom doctype's layout is this site's in both modes.
 	doctype: the DocType whose layout to return; for "Grid Row", the table's child DocType.
 	part: "Details" (the record page's Details tab), "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
 	default: whether to return the layout Reset puts back (the one CRM ships, else the page's fallback) instead of the saved one.
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype; its read permission is checked.
+	mode: "Customize" (this site's layout and fields) or "Design" (the DocType's own, as its app ships them).
 	"""
 	frappe.has_permission(doctype, "read", parent_doctype=parent_doctype, throw=True)
 	check_layout_doctype(doctype, part, parent_doctype)
-	return get_layout_response(doctype, part, bool(default), parent_doctype)
+	if mode == "Design":
+		get_served_mode(doctype, mode)
+	return get_layout_response(doctype, part, bool(default), parent_doctype, mode)
 
 
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
-def get_layout_parts(doctype: str) -> dict:
+def get_layout_parts(doctype: str, mode: Mode = "Customize") -> dict:
 	"""Return the tables of a doctype whose rows have a layout to customize.
 
 	Returns doctype, changed and tables ([{fieldname, label, doctype, placed_in, used_by, changed}]): each
@@ -56,12 +69,15 @@ def get_layout_parts(doctype: str) -> dict:
 	DocTypes whose tables use the same child doctype, so share its "Grid Row" layout.
 	changed: the doctype's own parts ("Details", "Side Panel", "Quick Entry", "Required Fields") whose
 	layout this site changed, so Reset puts back another one; a table's changed says the same of its
-	"Grid Row" layout.
+	"Grid Row" layout. In Design changed is always empty: the app's file is the layout.
 	doctype: the DocType whose tables to return.
+	mode: "Customize" (this site's fields and layouts) or "Design" (the DocType's own fields, the app's layouts).
 	"""
 	frappe.has_permission(doctype, "read", throw=True)
 	context.check_page_doctype(doctype)
-	return get_parts(doctype)
+	if mode == "Design":
+		get_served_mode(doctype, mode)
+	return get_parts(doctype, mode)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -73,11 +89,12 @@ def save_form_layout(
 	fields: dict[str, dict] | None = None,
 	new_fields: list[dict] | None = None,
 	parent_doctype: str | None = None,
+	mode: Mode = "Customize",
 ) -> dict:
 	"""Save a part's layout and field changes for every user.
 
 	Returns the layout as get_form_layout does. New fields are made first, as Custom Fields (on a custom
-	doctype, as rows of the DocType); sections name them by their `key`. A core doctype takes no fields.
+	doctype and in Design, as rows of the DocType); sections name them by their `key`. A core doctype takes no fields.
 	doctype: the DocType whose layout to save; for "Grid Row", the table's child DocType.
 	part: "Details", "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
 	sections: the part's sections, as get_form_layout returns them; leave out to keep the layout.
@@ -90,41 +107,61 @@ def save_form_layout(
 		Form checks it and updates the table.
 	new_fields: fields to make, each with key, label, fieldtype, options and any property.
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype.
+	mode: "Customize" (saves for this site) or "Design" (developer mode on a standard doctype: the fields
+		are the DocType's own rows and the layout is written into the app's layouts.json; a layout that
+		places a site custom field is refused).
 	"""
 	check_can_save_layout()
 	check_layout_doctype(doctype, part, parent_doctype)
+	design = mode == "Design"
+	store = get_layout_store(doctype, part, mode)
+	if design:
+		check_design(doctype)
+	if isinstance(store, AppLayoutStore) and sections is not None:
+		check_no_site_custom_fields(doctype, sections)
 	if fields or new_fields:
 		form_fields.check_can_change_fields(doctype)
-	fieldnames = {field["key"]: form_fields.create_field(doctype, field, part) for field in new_fields or []}
+	fieldnames = {
+		field["key"]: form_fields.create_field(doctype, field, part, design) for field in new_fields or []
+	}
 	for fieldname, properties in (fields or {}).items():
-		form_fields.set_properties(doctype, fieldname, properties)
+		form_fields.set_properties(doctype, fieldname, properties, design)
 	if fields or new_fields:
 		frappe.clear_cache(doctype=doctype)
 	if sections is not None:
 		for column in (column for section in sections for column in section["columns"]):
 			column["fields"] = [fieldnames.get(fieldname, fieldname) for fieldname in column["fields"]]
-		FormLayoutStore(doctype, part).save(sections, tabs)
-	return get_layout_response(doctype, part, parent_doctype=parent_doctype)
+		store.save(sections, tabs)
+	return get_layout_response(doctype, part, parent_doctype=parent_doctype, mode=mode)
 
 
 @frappe.whitelist(methods=["POST"])
-def reset_form_layout(doctype: str, part: Part, parent_doctype: str | None = None) -> dict:
+def reset_form_layout(
+	doctype: str, part: Part, parent_doctype: str | None = None, mode: Mode = "Customize"
+) -> dict:
 	"""Put back the layout CRM ships for a part, or else remove the saved one.
 
 	Returns the layout as get_form_layout does. Without a shipped layout the page's fallback shows.
+	Design mode has no reset on a standard doctype (the app's file is the layout); a custom doctype's
+	layout is this site's, so it resets in both modes.
 	doctype: the DocType whose layout to reset; for "Grid Row", the table's child DocType.
 	part: "Details", "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype.
+	mode: "Customize" or "Design".
 	"""
 	check_can_save_layout()
 	check_layout_doctype(doctype, part, parent_doctype)
-	FormLayoutStore(doctype, part).reset()
-	return get_layout_response(doctype, part, parent_doctype=parent_doctype)
+	if mode == "Design":
+		check_design(doctype)
+	get_layout_store(doctype, part, mode).reset()
+	return get_layout_response(doctype, part, parent_doctype=parent_doctype, mode=mode)
 
 
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
-def get_custom_field_usage(doctype: str, fieldname: str, parent_doctype: str | None = None) -> dict:
+def get_custom_field_usage(
+	doctype: str, fieldname: str, parent_doctype: str | None = None, mode: Mode = "Customize"
+) -> dict:
 	"""Return whether a custom field can be deleted and how many records have a value.
 
 	Returns {fieldname, label, can_delete, cannot_delete_reason, records_with_value}. cannot_delete_reason
@@ -133,14 +170,17 @@ def get_custom_field_usage(doctype: str, fieldname: str, parent_doctype: str | N
 	doctype: the DocType the field is on, such as CRM Deal; for a table's row, the child DocType.
 	fieldname: the field's name, such as custom_renewal_date.
 	parent_doctype: for a table's row, a DocType whose table uses doctype.
+	mode: "Customize" or "Design" (any field of the DocType's own can go).
 	"""
 	frappe.has_permission(doctype, "read", parent_doctype=parent_doctype, throw=True)
 	context.check_page_doctype(doctype, parent_doctype)
-	return form_fields.get_field_usage(doctype, fieldname)
+	return form_fields.get_field_usage(doctype, fieldname, mode == "Design")
 
 
 @frappe.whitelist(methods=["POST"])
-def delete_custom_field(doctype: str, fieldname: str, parent_doctype: str | None = None) -> dict:
+def delete_custom_field(
+	doctype: str, fieldname: str, parent_doctype: str | None = None, mode: Mode = "Customize"
+) -> dict:
 	"""Delete a custom field and take it off every CRM layout of its DocType.
 
 	On a custom doctype any field can go: its DocField row is removed from the DocType.
@@ -151,11 +191,35 @@ def delete_custom_field(doctype: str, fieldname: str, parent_doctype: str | None
 	doctype: the DocType the field is on, such as CRM Deal; for a table's row, the child DocType.
 	fieldname: the custom field's name, such as custom_renewal_date.
 	parent_doctype: for a table's row, a DocType whose table uses doctype.
+	mode: "Customize" or "Design" (developer mode on a standard doctype: deletes the DocType's own field
+		from the app's code).
 	"""
+	if mode == "Design":
+		check_design(doctype)
 	form_fields.check_can_change_fields(doctype)
 	context.check_page_doctype(doctype, parent_doctype)
-	form_fields.delete_custom_field(doctype, fieldname)
+	form_fields.delete_custom_field(doctype, fieldname, mode == "Design")
 	return {"fieldname": fieldname, "deleted": True, "layouts": remove_field_from_layouts(doctype, fieldname)}
+
+
+@frappe.whitelist(methods=["POST"])
+def rename_field(doctype: str, fieldname: str, new_fieldname: str, parent_doctype: str | None = None) -> dict:
+	"""Rename a DocType's own field in Design mode, values and CRM layouts with it.
+
+	Returns {fieldname, new_fieldname, layouts}: layouts are the parts whose layout placed it, now renamed
+	in this site's rows and the app's layouts.json. Values move to the new column as a patch's rename_field
+	moves them; the old column stays. Code, reports and scripts that name the old fieldname break.
+	Design mode only: developer mode on a standard doctype (it changes the app's code), any custom doctype.
+	A name another field or column has is refused.
+	doctype: the DocType the field is on, such as CRM Deal; for a table's row, the child DocType.
+	fieldname: the field's current name, such as next_step.
+	new_fieldname: the name to give it, such as follow_up.
+	parent_doctype: for a table's row, a DocType whose table uses doctype.
+	"""
+	check_design(doctype)
+	context.check_page_doctype(doctype, parent_doctype)
+	layouts = rename.rename_field(doctype, fieldname, new_fieldname)
+	return {"fieldname": fieldname, "new_fieldname": new_fieldname, "layouts": layouts}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -286,14 +350,25 @@ def check_can_save_layout():
 
 
 def get_layout_response(
-	doctype: str, part: str, default: bool = False, parent_doctype: str | None = None
+	doctype: str,
+	part: str,
+	default: bool = False,
+	parent_doctype: str | None = None,
+	mode: str = "Customize",
 ) -> dict:
-	return {
+	store = get_layout_store(doctype, part, mode)
+	design = mode == "Design"
+	response = {
 		"doctype": doctype,
 		"part": part,
 		# a table's row is submitted with its record
 		"is_submittable": bool(frappe.get_meta(parent_doctype or doctype).is_submittable),
-		**FormLayoutStore(doctype, part).get_layout(default=default),
-		"can_change_fields": form_fields.can_change_fields(doctype),
-		"fields": form_fields.get_fields(doctype),
+		**store.get_layout(default=default),
+		"can_change_fields": (
+			not get_mode_refusal(doctype, mode) if design else form_fields.can_change_fields(doctype)
+		),
+		"fields": form_fields.get_fields(doctype, design),
 	}
+	if design:
+		response["site_layout"] = isinstance(store, AppLayoutStore) and store.has_site_layout
+	return response

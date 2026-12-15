@@ -120,11 +120,14 @@ LAYOUT_BREAKS = ("Section Break", "Column Break", "Tab Break")
 NUMBER_TYPES = ("Check", "Int", "Float", "Currency", "Percent", "Rating", "Duration")
 
 
-def get_fields(doctype: str) -> list[dict]:
-	"""Every field a layout can place, with the properties the dialog shows."""
+def get_fields(doctype: str, design: bool = False) -> list[dict]:
+	"""Every field a layout can place, with the properties the dialog shows.
+
+	With `design`, the DocType's own fields as its definition holds them: no Custom Field, no Property Setter.
+	"""
 	fields = []
-	standing, can_delete = get_doctype_standing(doctype), can_delete_fields(doctype)
-	for field in frappe.get_meta(doctype).fields:
+	standing, can_delete = get_standing(doctype, design), can_delete_fields(doctype)
+	for field in get_docfields(doctype, design):
 		if field.fieldtype in LAYOUT_BREAKS:
 			continue
 		reason = get_delete_block(field, standing, can_delete)
@@ -142,6 +145,15 @@ def get_fields(doctype: str) -> list[dict]:
 			}
 		)
 	return fields
+
+
+def get_docfields(doctype: str, design: bool = False) -> list:
+	return frappe.get_doc("DocType", doctype).fields if design else frappe.get_meta(doctype).fields
+
+
+def get_standing(doctype: str, design: bool) -> str:
+	"""In Design every field is the DocType's own row, as on a custom doctype."""
+	return "custom" if design else get_doctype_standing(doctype)
 
 
 def get_empty_value(key: str) -> int | str:
@@ -194,10 +206,10 @@ def get_delete_block(field, standing: str, can_delete: bool) -> str:
 	return ""
 
 
-def get_field_usage(doctype: str, fieldname: str) -> dict:
+def get_field_usage(doctype: str, fieldname: str, design: bool = False) -> dict:
 	"""Whether a field can be deleted here, and how many records have a value in it."""
-	field = get_layout_field(doctype, fieldname)
-	reason = get_delete_block(field, get_doctype_standing(doctype), can_delete_fields(doctype))
+	field = get_layout_field(doctype, fieldname, design)
+	reason = get_delete_block(field, get_standing(doctype, design), can_delete_fields(doctype))
 	return {
 		"fieldname": fieldname,
 		"label": field.label or fieldname,
@@ -214,12 +226,12 @@ def count_values(doctype: str, field) -> int:
 	return frappe.db.count(doctype, {field.fieldname: is_set})
 
 
-def delete_custom_field(doctype: str, fieldname: str):
-	"""Delete a custom field as Customize Form does, or a custom doctype's own field: its column and
-	values stay in the database."""
+def delete_custom_field(doctype: str, fieldname: str, design: bool = False):
+	"""Delete a custom field as Customize Form does, or a DocType's own field (custom doctype, Design):
+	its column and values stay in the database."""
 	check_can_change_fields(doctype)
-	field = get_layout_field(doctype, fieldname)
-	if reason := get_delete_block(field, get_doctype_standing(doctype), can_delete_fields(doctype)):
+	field = get_layout_field(doctype, fieldname, design)
+	if reason := get_delete_block(field, get_standing(doctype, design), can_delete_fields(doctype)):
 		frappe.throw(reason, frappe.PermissionError)
 	if not field.get("is_custom_field"):
 		doctype_fields.delete_field(doctype, fieldname)
@@ -229,17 +241,18 @@ def delete_custom_field(doctype: str, fieldname: str):
 	)
 
 
-def get_layout_field(doctype: str, fieldname: str):
-	field = frappe.get_meta(doctype).get_field(fieldname)
+def get_layout_field(doctype: str, fieldname: str, design: bool = False):
+	"""The field from the meta, or in Design the DocType's own row (a site custom field is not one)."""
+	field = next((each for each in get_docfields(doctype, design) if each.fieldname == fieldname), None)
 	if not field or field.fieldtype in LAYOUT_BREAKS:
 		frappe.throw(_("{0} has no field {1}").format(doctype, fieldname), frappe.DoesNotExistError)
 	return field
 
 
-def create_field(doctype: str, field: dict, part: str = "Details") -> str:
+def create_field(doctype: str, field: dict, part: str = "Details", design: bool = False) -> str:
 	"""Make a field from a new field's `label`, `fieldtype`, `options` and properties; return its fieldname.
 
-	A Custom Field, or on a custom doctype a row of the DocType itself.
+	A Custom Field, or in Design and on a custom doctype a row of the DocType itself.
 	"""
 	check_can_change_fields(doctype)
 	check_new_field(doctype, field, part)
@@ -250,7 +263,7 @@ def create_field(doctype: str, field: dict, part: str = "Details") -> str:
 			{key: field[key] for key in (*PROPERTIES, *MORE_PROPERTIES) if key in field}
 		),
 	}
-	if frappe.get_meta(doctype).custom:
+	if design or frappe.get_meta(doctype).custom:
 		return doctype_fields.add_field(doctype, values)
 	doc = frappe.get_doc({"doctype": "Custom Field", "dt": doctype, "insert_after": "append", **values})
 	doc.insert()
@@ -288,8 +301,9 @@ def check_column_values(fieldtype: str, properties: dict, label: str):
 		frappe.throw(_("Precision of {0} must be between 1 and 6").format(label))
 
 
-def set_properties(doctype: str, fieldname: str, properties: dict):
-	"""Set field-wide properties: on the Custom Field or a custom doctype's DocField, else through Property Setters.
+def set_properties(doctype: str, fieldname: str, properties: dict, design: bool = False):
+	"""Set field-wide properties: on the Custom Field or the DocField (custom doctype, Design), else through
+	Property Setters.
 
 	A change that alters the column (type, length, precision, unique) is checked as Customize Form
 	checks it, and the table is updated as it updates it.
@@ -298,14 +312,14 @@ def set_properties(doctype: str, fieldname: str, properties: dict):
 	unknown = set(properties) - set(CHANGEABLE)
 	if unknown:
 		frappe.throw(_("Cannot change {0} here").format(", ".join(sorted(unknown))))
-	field = get_layout_field(doctype, fieldname)
+	field = get_layout_field(doctype, fieldname, design)
 	if properties.get("fieldtype") not in (None, *get_allowed_fieldtypes(field, NEW_FIELD_TYPES)):
 		frappe.throw(_("{0} cannot become a {1} field").format(field.label, properties["fieldtype"]))
 	check_column_values(
 		properties.get("fieldtype") or field.fieldtype, get_changed(field, properties), field.label
 	)
 	is_custom_field = field.get("is_custom_field")
-	if is_custom_field or frappe.get_meta(doctype).custom:
+	if is_custom_field or design or frappe.get_meta(doctype).custom:
 		# the field's options are its own; the Custom Field's or DocType's save updates the table
 		check_column_changes(doctype, field, properties, [k for k in COLUMN_PROPERTIES if k != "options"])
 		if is_custom_field:

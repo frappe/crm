@@ -38,8 +38,8 @@ def get_app_layout(doctype: str, part: str) -> list | None:
 	return copy.deepcopy(read_layouts(get_layouts_path(app, doctype))[part])
 
 
-def write_app_layout(doctype: str, part: str, layout: list) -> str:
-	"""Write a part's layout into the app file that ships it, else into the doctype's own app.
+def write_app_layout(doctype: str, part: str, layout: list, app: str | None = None) -> str:
+	"""Write a part's layout into `app`'s file, else the app file that ships it, else the doctype's own app's.
 
 	Developer mode and System Manager only. Other parts of the file stay. Returns the path written,
 	from the app's repository, such as crm/crm_pages/doctypes/crm_deal/layouts.json.
@@ -54,7 +54,7 @@ def write_app_layout(doctype: str, part: str, layout: list) -> str:
 	if not get_doctype_folder(doctype):
 		frappe.throw(_("{0} cannot have a layouts file.").format(doctype), frappe.ValidationError)
 
-	app = get_layout_app(doctype, part) or frappe.get_doctype_app(doctype)
+	app = app or get_layout_app(doctype, part) or frappe.get_doctype_app(doctype)
 	path = get_layouts_path(app, doctype)
 	parts = {**read_layouts(path), part: layout}
 	os.makedirs(os.path.dirname(path), exist_ok=True)
