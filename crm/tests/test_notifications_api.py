@@ -137,6 +137,31 @@ class TestNotificationsAPI(IntegrationTestCase):
 		)
 		self.assertIsNone(row["sender"])
 
+	def test_whatsapp_sender_only_on_a_record_the_user_can_read(self):
+		if not frappe.db.table_exists("WA Message"):
+			self.skipTest("WhatsApp app not installed")
+		mine = make_deal(USER1, "Mine Ltd")
+		hidden = make_deal(USER2, "Hidden Corp")
+		on_mine = make_whatsapp_message(mine, "Wa Customer")
+		on_hidden = make_whatsapp_message(hidden, "Hidden Wa Customer")
+		for message, deal in ((on_mine, mine), (on_hidden, hidden), (on_hidden, mine)):
+			make_notification(
+				USER1,
+				type="Reply",
+				from_user=None,
+				notification_type_doctype="WA Message",
+				notification_type_doc=message,
+				reference_doctype="CRM Deal",
+				reference_name=deal.name,
+			)
+
+		frappe.set_user(USER1)
+		senders = {(n["notification_type_doc"], n["document_name"]): n["sender"] for n in get_notifications()}
+
+		self.assertEqual(senders[(on_mine, mine.name)], "Wa Customer")
+		self.assertIsNone(senders[(on_hidden, hidden.name)])
+		self.assertIsNone(senders[(on_hidden, mine.name)])
+
 	def test_user_cannot_point_own_notification_at_another_record(self):
 		mine = make_deal(USER1, "Mine Ltd")
 		hidden = make_deal(USER2, "Hidden Corp")
@@ -324,3 +349,27 @@ def make_reply_notification(to_user, email, deal, message="Re: Pricing"):
 		reference_doctype="CRM Deal",
 		reference_name=deal.name,
 	)
+
+
+def make_whatsapp_message(deal, profile_name):
+	profile = frappe.get_doc(
+		{
+			"doctype": "WA Profile",
+			"profile_name": profile_name,
+			"phone_number": frappe.generate_hash(length=10),
+		}
+	)
+	profile.flags.ignore_mandatory = True
+	profile.db_insert()
+	message = frappe.get_doc(
+		{
+			"doctype": "WA Message",
+			"to": profile.name,
+			"message": "Any update?",
+			"reference_doctype": "CRM Deal",
+			"reference_docname": deal.name,
+		}
+	)
+	message.flags.ignore_mandatory = True
+	message.db_insert()
+	return message.name

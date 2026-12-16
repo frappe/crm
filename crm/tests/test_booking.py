@@ -954,6 +954,34 @@ class TestBooking(IntegrationTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
+	def test_a_manager_inside_the_hierarchy_sees_a_public_meeting_but_not_its_guest(self):
+		from crm.api.activity import get_event
+
+		manager = "booking-manager@example.com"
+		if not frappe.db.exists("User", manager):
+			frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": manager,
+					"first_name": "Mona",
+					"roles": [{"role": "Sales Manager"}],
+				}
+			).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "CRM Sales Hierarchy", "user": manager}).insert(ignore_permissions=True)
+		frappe.db.set_single_value("FCRM Settings", "enable_sales_hierarchy", 1)
+		booking = self.booking_for(self.book_as_guest(self.at(9)))
+		frappe.db.set_value("Event", booking.event, "event_type", "Public")
+		try:
+			# the host is outside the manager's team
+			frappe.set_user(manager)
+			self.assertFalse(frappe.has_permission("CRM Booking", "read", booking.name))
+			row = get_event(booking.event)
+			self.assertTrue(row["is_booking"])
+			self.assertIsNone(row["booking_guest"])
+			self.assertIsNone(row["booking_details"])
+		finally:
+			frappe.set_user("Administrator")
+
 	def test_meeting_title_can_be_configured(self):
 		booking = self.booking_for(self.book_as_guest(self.at(9)))
 		self.assertEqual(frappe.db.get_value("Event", booking.event, "subject"), "Intro call (Vera Visitor)")
