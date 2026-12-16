@@ -115,21 +115,19 @@
                       name="item-label"
                       v-bind="{ active, selected, option }"
                     >
-                      <div
-                        v-if="option.description"
-                        class="flex flex-col gap-1"
-                      >
-                        <div
-                          class="flex-1 font-semibold truncate text-ink-gray-7"
-                        >
+                      <div class="flex min-w-0 flex-1 items-center gap-2">
+                        <span class="max-w-full shrink-0 truncate text-ink-gray-7">
                           {{ option.label }}
-                        </div>
-                        <div class="flex-1 text-sm truncate text-ink-gray-5">
+                        </span>
+                        <span
+                          v-if="
+                            option.description &&
+                            option.description !== option.label
+                          "
+                          class="min-w-0 truncate text-ink-gray-5"
+                        >
                           {{ option.description }}
-                        </div>
-                      </div>
-                      <div v-else class="flex-1 truncate text-ink-gray-7">
-                        {{ option.label }}
+                        </span>
                       </div>
                     </slot>
                   </li>
