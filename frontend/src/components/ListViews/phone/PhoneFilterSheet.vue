@@ -82,6 +82,7 @@
 <script setup>
 import SheetPicker from '@/components/Controls/SheetPicker.vue'
 import SheetDialog from '@/components/SheetDialog.vue'
+import { prefetchLinkTitles } from '@/data/linkTitles'
 import { getFilterableFields } from '@framework/ui/components/Filter'
 import {
   carryOver,
@@ -101,6 +102,8 @@ const props = defineProps({
 const open = defineModel('open', { type: Boolean, default: false })
 // the view's conditions, as the desktop Filter edits them
 const conditions = defineModel('conditions', { type: Array, default: () => [] })
+// saved Link values show their titles as soon as the sheet opens
+watch(conditions, prefetchLinkTitles, { immediate: true })
 
 const draft = ref([])
 watch(open, (isOpen) => {

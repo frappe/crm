@@ -87,7 +87,7 @@
         v-if="isAdmin() || isManager()"
         class="form-control w-48"
         variant="outline"
-        :value="filters.user && getUser(filters.user).full_name"
+        :value="filters.user"
         doctype="User"
         :filters="{
           name: ['in', users.data.crmUsers?.map((u) => u.name)],
@@ -109,7 +109,7 @@
           <UserAvatar class="mr-2" :user="option.value" size="sm" />
         </template>
         <template #item-label="{ option }">
-          <Tooltip :text="option.value">
+          <Tooltip :text="getUser(option.value).email || option.value">
             <div class="cursor-pointer text-ink-gray-9">
               {{ getUser(option.value).full_name }}
             </div>
