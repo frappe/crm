@@ -163,9 +163,8 @@ class TestDemoData(IntegrationTestCase):
 		# not test_user: delete_demo_users deletes it
 		email = f"{frappe.generate_hash()}@example.com"
 		user = frappe.new_doc("User", email=email, first_name="Demo", send_welcome_email=0)
-		# a random ID, like frappe's test_user(generated_id=True)
-		user.flags.skip_email_from_name = True
-		user.insert(set_name=frappe.generate_hash(length=10))
+		user.flags.random_id = True
+		user.insert()
 
 		with (
 			patch.object(demo_users, "DEMO_USERS", [{**demo_users.DEMO_USERS[0], "email": email}]),
@@ -175,6 +174,18 @@ class TestDemoData(IntegrationTestCase):
 			demo_users.delete_demo_users([email])
 
 		self.assertFalse(frappe.db.exists("User", user.name))
+
+	def test_demo_meeting_participant_is_listed_by_email(self):
+		from frappe.core.doctype.user.test_user import test_user
+
+		from crm.demo.home import _participant
+
+		with test_user(roles=["Sales User"], generated_id=True) as user:
+			for person in (user.name, user.email):
+				self.assertEqual(
+					_participant(person),
+					{"email": user.email, "reference_doctype": "User", "reference_docname": user.name},
+				)
 
 	def test_demo_comment_is_by_the_owners_email(self):
 		from frappe.core.doctype.user.test_user import test_user
@@ -195,21 +206,26 @@ class TestDemoData(IntegrationTestCase):
 
 		self.assertEqual(frappe.db.get_value("Comment", comment, "comment_email"), "Administrator")
 
-	def test_demo_email_from_administrator_keeps_the_name(self):
+	def test_demo_email_is_from_the_senders_email(self):
+		from frappe.core.doctype.user.test_user import test_user
+
 		from crm.demo.utils import insert_communication
 
 		todo = frappe.get_doc({"doctype": "ToDo", "description": "demo email"}).insert()
-		data = {
-			"sent_or_received": "Sent",
-			"subject": "Hello",
-			"content": "Hello",
-			"sender": "Administrator",
-			"recipients": "lead@example.com",
-			"owner": "Administrator",
-		}
-		comm = insert_communication("ToDo", todo.name, data, {}, frappe.utils.now_datetime())
+		with test_user(roles=["Sales User"], generated_id=True) as user:
+			# frappe stores Administrator's mail with their email too
+			for sender in (user.name, "Administrator"):
+				data = {
+					"sent_or_received": "Sent",
+					"subject": "Hello",
+					"content": "Hello",
+					"sender": sender,
+					"recipients": "lead@example.com",
+					"owner": sender,
+				}
+				comm = insert_communication("ToDo", todo.name, data, {}, frappe.utils.now_datetime())
 
-		self.assertEqual(
-			frappe.db.get_value("Communication", comm, ["sender", "recipients"]),
-			("Administrator", "lead@example.com"),
-		)
+				self.assertEqual(
+					frappe.db.get_value("Communication", comm, ["sender", "recipients"]),
+					(frappe.db.get_value("User", sender, "email"), "lead@example.com"),
+				)
