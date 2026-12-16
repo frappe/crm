@@ -146,6 +146,41 @@ class TestCommunicationStatus(IntegrationTestCase):
 
 		self.assertEqual(get_status_source(lead).communication_status_source, "Email")
 
+	def test_save_keeps_sla_and_source_fields(self):
+		lead = create_lead(create_sla())
+		deal = frappe.get_doc(
+			{
+				"doctype": "CRM Deal",
+				"sla": create_sla(apply_on="CRM Deal").name,
+				"communication_status": "Open",
+			}
+		).insert()
+
+		for doc in (lead, deal):
+			doc = frappe.get_doc(doc.doctype, doc.name)
+			doc.update(
+				{
+					"first_responded_on": add_to_date(now_datetime(), minutes=-5),
+					"first_response_time": 10,
+					"sla_status": "Fulfilled",
+					"communication_status_set_by": "Administrator",
+				}
+			)
+			doc.save()
+
+			saved = get_sla_fields(doc)
+			self.assertIsNone(saved.first_responded_on)
+			self.assertEqual(saved.sla_status, "First Response Due")
+			self.assertIsNone(get_status_source(doc).communication_status_set_by)
+
+	def test_save_without_an_sla_keeps_sla_status(self):
+		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "No SLA Lead"}).insert()
+
+		lead.sla_status = "Fulfilled"
+		lead.save()
+
+		self.assertFalse(frappe.db.get_value("CRM Lead", lead.name, "sla_status"))
+
 
 def create_sla(apply_on="CRM Lead", rolling_responses=0):
 	return frappe.get_doc(
