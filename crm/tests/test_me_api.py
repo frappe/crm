@@ -121,11 +121,17 @@ class TestChangePassword(IntegrationTestCase):
 			me_ui.change_password(OLD_PASSWORD, NEW_PASSWORD)
 		self.assertEqual(check_password(ME_USER, OLD_PASSWORD), ME_USER)
 
+	def set_logout_on_password_reset(self, value: int):
+		# only this field: saving the whole System Settings needs language and time zone set
+		previous = frappe.db.get_single_value("System Settings", "logout_on_password_reset")
+		self.addCleanup(set_system_setting, "logout_on_password_reset", previous)
+		set_system_setting("logout_on_password_reset", value)
+
 	def test_ends_other_sessions_when_system_settings_ask(self):
 		current, other = add_session(frappe.session.sid), add_session("other-device-sid")
 
-		with self.change_settings("System Settings", {"logout_on_password_reset": 1}):
-			me_ui.change_password(OLD_PASSWORD, NEW_PASSWORD)
+		self.set_logout_on_password_reset(1)
+		me_ui.change_password(OLD_PASSWORD, NEW_PASSWORD)
 
 		self.assertEqual(get_session_ids(), {current})
 		self.assertNotIn(other, get_session_ids())
@@ -133,10 +139,16 @@ class TestChangePassword(IntegrationTestCase):
 	def test_keeps_other_sessions_when_system_settings_do_not_ask(self):
 		sessions = {add_session(frappe.session.sid), add_session("other-device-sid")}
 
-		with self.change_settings("System Settings", {"logout_on_password_reset": 0}):
-			me_ui.change_password(OLD_PASSWORD, NEW_PASSWORD)
+		self.set_logout_on_password_reset(0)
+		me_ui.change_password(OLD_PASSWORD, NEW_PASSWORD)
 
 		self.assertEqual(get_session_ids(), sessions)
+
+
+def set_system_setting(fieldname: str, value):
+	frappe.db.set_single_value("System Settings", fieldname, value)
+	# get_system_settings reads the in-process client cache, which redis clears a moment later
+	frappe.client_cache.delete_value(frappe.get_document_cache_key("System Settings", "System Settings"))
 
 
 def add_session(sid: str) -> str:
