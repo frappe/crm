@@ -1,0 +1,41 @@
+name: Explore CRM content
+
+on:
+  pull_request:
+    paths: [crm/explore_content/**, .github/helpers/build_explore_feed.py, .github/workflows/explore-content.yml]
+  push:
+    branches: [develop]
+    paths: [crm/explore_content/**, .github/helpers/build_explore_feed.py, .github/workflows/explore-content.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: explore-content-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Validate and build the content feed
+        run: PYTHONPATH=. python .github/helpers/build_explore_feed.py explore-feed
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/develop' && vars.PUBLISH_EXPLORE_FEED == 'true'
+        with:
+          path: explore-feed
+
+  publish:
+    if: github.ref == 'refs/heads/develop' && vars.PUBLISH_EXPLORE_FEED == 'true'
+    needs: feed
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
