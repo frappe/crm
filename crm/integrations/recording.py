@@ -50,16 +50,25 @@ def stream_recording(call_log_name: str) -> Response:
 			if session is not None:
 				session.close()
 
-	response = Response(
-		_stream(),
-		status=upstream.status_code,
-		mimetype=upstream.headers.get("Content-Type") or "audio/mpeg",
-	)
+	response = Response(_stream(), status=upstream.status_code)
+	set_recording_type(response, upstream.headers.get("Content-Type") or "audio/mpeg")
 	response.headers["Accept-Ranges"] = "bytes"
 	for header in ("Content-Length", "Content-Range"):
 		if upstream.headers.get(header):
 			response.headers[header] = upstream.headers[header]
 	return response
+
+
+def set_recording_type(response: Response, content_type: str):
+	"""Serve audio and video as they are. Anything else is a download, so the site never
+	renders a page that the recording URL's host chose."""
+	if content_type.strip().lower().startswith(("audio/", "video/")):
+		response.content_type = content_type
+	else:
+		response.content_type = "application/octet-stream"
+		response.headers["Content-Disposition"] = "attachment"
+	response.headers["X-Content-Type-Options"] = "nosniff"
+	response.headers["Content-Security-Policy"] = "sandbox"
 
 
 def _get_recording_credentials(telephony_medium: str) -> tuple | None:
