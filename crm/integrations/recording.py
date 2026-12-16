@@ -5,6 +5,7 @@ from urllib.parse import urlparse, urlunparse
 import frappe
 import requests
 from frappe import _
+from werkzeug.http import parse_options_header
 from werkzeug.wrappers import Response
 
 
@@ -50,16 +51,48 @@ def stream_recording(call_log_name: str) -> Response:
 			if session is not None:
 				session.close()
 
-	response = Response(
-		_stream(),
-		status=upstream.status_code,
-		mimetype=upstream.headers.get("Content-Type") or "audio/mpeg",
-	)
+	response = Response(_stream(), status=upstream.status_code)
+	set_recording_type(response, upstream.headers.get("Content-Type") or "audio/mpeg")
 	response.headers["Accept-Ranges"] = "bytes"
 	for header in ("Content-Length", "Content-Range"):
 		if upstream.headers.get(header):
 			response.headers[header] = upstream.headers[header]
 	return response
+
+
+PLAYABLE_TYPES = frozenset(
+	{
+		"audio/mpeg",
+		"audio/wav",
+		"audio/x-wav",
+		"audio/mp4",
+		"audio/ogg",
+		"audio/webm",
+		"video/mp4",
+		"video/webm",
+	}
+)
+
+
+def set_recording_type(response: Response, content_type: str):
+	"""Serve a playable type inline. Anything else is a download, so the site never
+	renders a page that the recording URL's host chose."""
+	if mimetype := get_playable_type(content_type):
+		response.content_type = mimetype
+	else:
+		response.content_type = "application/octet-stream"
+		response.headers["Content-Disposition"] = "attachment"
+	response.headers["X-Content-Type-Options"] = "nosniff"
+	response.headers["Content-Security-Policy"] = "sandbox"
+
+
+def get_playable_type(content_type: str) -> str | None:
+	"""The bare media type when the audio player can play it, else None."""
+	# repeated upstream headers arrive joined with commas
+	if "," in content_type:
+		return None
+	mimetype = parse_options_header(content_type)[0].lower()
+	return mimetype if mimetype in PLAYABLE_TYPES else None
 
 
 def _get_recording_credentials(telephony_medium: str) -> tuple | None:
