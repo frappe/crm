@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.nestedset import rebuild_tree
@@ -18,6 +20,7 @@ from crm.permissions.org_hierarchy import (
 	has_lead_permission,
 	hierarchy_enabled,
 )
+from crm.tests.test_dashboard import _hook_side_effect
 
 
 class TestOrgHierarchy(IntegrationTestCase):
@@ -291,6 +294,19 @@ class TestOrgHierarchy(IntegrationTestCase):
 		self.assertNotIn("outsider", salespeople)
 		self.assertEqual(dashboard["total_leads"]["value"], team_leads)
 
+	@patch("frappe.get_hooks")
+	def test_dashboard_chart_without_owners_shows_nothing_to_the_team(self, get_hooks):
+		chart = {"label": "Old chart", "value": "old_chart", "resolver": f"{__name__}.get_old_chart"}
+		get_hooks.side_effect = _hook_side_effect({"number_chart": [chart]})
+
+		self.assertEqual(get_chart("old_chart")["value"], 1)
+		frappe.set_user("manager@hier.test")
+		try:
+			result = get_chart("old_chart")
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(result, {"error": "This chart can't show your team's figures"})
+
 	def test_dashboard_sales_user_still_sees_only_themselves(self):
 		make_lead("rep1@hier.test")
 		make_lead("outsider@hier.test")
@@ -379,6 +395,10 @@ def make_hierarchy_node(user, reports_to=None, is_group=0):
 			"is_group": is_group,
 		}
 	).insert(ignore_permissions=True)
+
+
+def get_old_chart(from_date, to_date, user=None):
+	return {"title": "Old chart", "value": 1}
 
 
 def lead_count(**kwargs):
