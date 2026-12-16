@@ -19,6 +19,10 @@ export function useInboxItems(filters) {
   const loadingMore = ref(false)
   // the last page came back short, or failed: no more to load
   const ended = ref(false)
+  // rows dropped here since the last fetch: a full page with some dropped still has more behind it
+  const dropped = ref(0)
+  // items this page changed itself, whose update need not reload the list
+  const ownWrites = new Set()
   // bumped on a filter change or a refresh, so a page that comes back later is dropped
   let version = 0
 
@@ -37,6 +41,7 @@ export function useInboxItems(filters) {
     () => {
       version++
       ended.value = false
+      dropped.value = 0
       items.value = createResource({
         url: 'crm.api.inbox.get_items',
         method: 'GET',
@@ -51,7 +56,9 @@ export function useInboxItems(filters) {
 
   const rows = computed(() => oneRowPerRecord(items.value.data || [], user))
   const hasMore = computed(
-    () => !ended.value && (items.value.data?.length || 0) >= PAGE_LENGTH,
+    () =>
+      !ended.value &&
+      (items.value.data?.length || 0) + dropped.value >= PAGE_LENGTH,
   )
 
   function fetchPage(start, pageLength) {
@@ -68,6 +75,7 @@ export function useInboxItems(filters) {
     const started = version
     loadingMore.value = true
     try {
+      // the dropped rows left the server's list too, so the next page starts at the shown length
       const more = await fetchPage(resource.data.length, PAGE_LENGTH)
       if (started !== version) return
       ended.value = more.length < PAGE_LENGTH
@@ -101,26 +109,41 @@ export function useInboxItems(filters) {
     if (started !== version) return
     // a short page is the end; a full one may have more behind it
     ended.value = !full
+    dropped.value = 0
     resource.setData(fresh)
   }
-  watch(() => inbox.lastUpdate, refresh)
+  // an update of only the items this page just changed is already on screen
+  watch(
+    () => inbox.lastUpdate,
+    (update) => {
+      const names = update?.items || []
+      const isOwnWrite = names.length && names.every((n) => ownWrites.has(n))
+      names.forEach((name) => ownWrites.delete(name))
+      if (!isOwnWrite) refresh()
+    },
+  )
 
   /** Mark the session user's own item read or unread: on the row at once, back if the call fails. */
   function setRead(row, read) {
     if (row.user !== user || Boolean(row.is_read) === read) return
     row.is_read = read ? 1 : 0
+    ownWrites.add(row.name)
     const method = read ? 'mark_read' : 'mark_unread'
     call(`crm.api.inbox.${method}`, { items: [row.name] }).catch(() => {
+      ownWrites.delete(row.name)
       row.is_read = read ? 0 : 1
     })
   }
 
-  /** Drop rows that left this list, such as one marked done, before the refresh says so. */
+  /** Drop rows that left this list by this page's own action, such as one marked done. */
   function removeRows(names) {
     const resource = items.value
-    resource.setData(
-      (resource.data || []).filter((row) => !names.includes(row.name)),
+    const kept = (resource.data || []).filter(
+      (row) => !names.includes(row.name),
     )
+    dropped.value += (resource.data?.length || 0) - kept.length
+    names.forEach((name) => ownWrites.add(name))
+    resource.setData(kept)
   }
 
   return {

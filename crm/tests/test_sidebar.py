@@ -554,6 +554,8 @@ class TestInboxSidebarPatch(IntegrationTestCase):
 	def test_inbox_is_first_when_dashboard_is_hidden(self):
 		self.save_before_inbox("user", AGENT, lambda items: by_key(items, "dashboard").update(hidden=1))
 		add_inbox_to_sidebar_layers.execute()
+		# the user's layer was rewritten as its owner, then the patch's user came back
+		self.assertEqual(frappe.session.user, "Administrator")
 		frappe.set_user(AGENT)
 		self.assertEqual(keys(get_sidebar())[:2], ["inbox", "home"])
 

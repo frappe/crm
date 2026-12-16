@@ -1,6 +1,7 @@
 import frappe
 from frappe.desk.doctype.custom_sidebar.address import SidebarAddress
 from frappe.desk.doctype.custom_sidebar.custom_sidebar import arrangement_of, write_layer
+from frappe.desk.doctype.sidebar.sidebar import item_key
 
 from crm.fcrm.sidebar import SIDEBAR
 
@@ -18,11 +19,23 @@ def execute():
 	# the site layer first: a user's layer is stored against the site's
 	users = frappe.get_all("Custom Sidebar", {"sidebar": SIDEBAR}, pluck="user")
 	for user in sorted((user or None for user in users), key=bool):
-		if any(row.key == INBOX for row in address.layer(user).sidebar_items):
+		if any(item_key(row) == INBOX for row in address.layer(user).sidebar_items):
 			continue
+		place_inbox_in_layer(address, user)
+
+
+def place_inbox_in_layer(address: SidebarAddress, user: str | None) -> None:
+	"""Rewrite one layer as its owner, since a user's layer is filtered by what they may read."""
+	session_user = frappe.session.user
+	if user:
+		frappe.set_user(user)
+	try:
 		items = arrangement_of(address, user)
 		if place_inbox(items):
 			write_layer(address, user, items)
+	finally:
+		if user:
+			frappe.set_user(session_user)
 
 
 def place_inbox(items: list[dict]) -> bool:

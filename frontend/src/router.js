@@ -66,11 +66,14 @@ const routes = [
     name: 'Notifications',
     component: () => import('@/pages/MobileNotification.vue'),
   },
-  // scope, user and channel are in the query: ?scope=user&user=<id>&channel=WhatsApp
+  // scope, user, channel and the open item are in the query:
+  // ?scope=user&user=<id>&channel=WhatsApp&item=<name>; one key keeps the page
+  // mounted while they change
   {
     path: '/inbox/:folder(snoozed|done)?',
     name: 'Inbox',
     component: () => import('@/pages/Inbox.vue'),
+    meta: { viewKey: 'inbox' },
   },
   {
     path: '/dashboard',

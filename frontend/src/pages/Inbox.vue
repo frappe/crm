@@ -148,16 +148,18 @@ import LayoutHeader from '@/components/LayoutHeader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { useInboxItems } from '@/composables/inboxItems'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { inboxStore } from '@/stores/inbox'
 import { getSettings } from '@/stores/settings'
 import { sessionStore } from '@/stores/session'
 import { usersStore } from '@/stores/users'
 import { copyToClipboard } from '@/utils'
 import { CHANNELS, channelIcon, getInboxFilters } from '@/utils/inbox'
+import { SHORTCUTS } from '@/utils/shortcuts'
 import { useInfiniteScroll } from '@vueuse/core'
 import { ScrollArea, TabList, TabTrigger, Tabs, usePageMeta } from 'frappe-ui'
 import { List, ListRows } from 'frappe-ui/list'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
@@ -182,21 +184,56 @@ const openName = computed({
   get: () => route.query.item || null,
   set: () => {},
 })
-const openRow = computed(
-  () => rows.value.find((row) => row.name === openName.value) || null,
-)
-const hasPane = computed(() => rows.value.length > 0)
+// a reply closes the item for everyone and the refresh drops its row: the
+// pane keeps it until the user moves on
+const lastOpen = shallowRef(null)
+const openRow = computed(() => {
+  const row = rows.value.find((row) => row.name === openName.value)
+  if (row) return row
+  return lastOpen.value?.name === openName.value ? lastOpen.value : null
+})
+watch(openRow, (row) => (lastOpen.value = row))
+const hasPane = computed(() => rows.value.length > 0 || Boolean(openRow.value))
 
 // opening the user's own unread item reads it
 watch(openRow, (row) => row && setRead(row, true), { immediate: true })
 
-// a done or snoozed item leaves the list, and the next one opens
+// a done or snoozed item leaves the list, and the next record's row opens
+// (in Everyone I can see, a teammate's row of the same record takes its place)
 function onRemoved(name) {
-  const index = rows.value.findIndex((row) => row.name === name)
+  const removed = rows.value.find((row) => row.name === name)
+  const index = rows.value.indexOf(removed)
   removeRows([name])
-  const next = rows.value[index] || rows.value[index - 1]
+  lastOpen.value = null
+  const isOther = (row) =>
+    row.reference_doctype !== removed?.reference_doctype ||
+    row.reference_name !== removed?.reference_name
+  const next =
+    rows.value.slice(Math.max(index, 0)).find(isOther) ||
+    rows.value.slice(0, Math.max(index, 0)).findLast(isOther)
   router.replace(inboxRoute({ item: next?.name || null }))
 }
+
+// J / K open the next or previous row (with none open, the first) and keep it in view
+async function openSibling(step) {
+  const index = rows.value.findIndex((row) => row.name === openName.value)
+  const next = index < 0 ? rows.value[0] : rows.value[index + step]
+  if (!next) return
+  await router.replace(inboxRoute({ item: next.name }))
+  scrollArea.value?.viewportElement
+    ?.querySelector(`[data-item="${CSS.escape(next.name)}"]`)
+    ?.scrollIntoView({ block: 'nearest' })
+}
+useShortcut({
+  shortcut: SHORTCUTS.inboxNext,
+  enabled: () => rows.value.length > 0,
+  action: () => openSibling(1),
+})
+useShortcut({
+  shortcut: SHORTCUTS.inboxPrevious,
+  enabled: () => rows.value.length > 0,
+  action: () => openSibling(-1),
+})
 
 const channelLabels = {
   Email: __('Email'),
