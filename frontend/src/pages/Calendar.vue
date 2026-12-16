@@ -213,6 +213,7 @@ import {
   deleteEventMessage,
   movesBooking,
   eventTime,
+  eventOrFiltersFor,
   toSystemTime,
 } from '@/composables/event'
 
@@ -291,23 +292,10 @@ function buildEventFilters(range) {
   return filters
 }
 
-// owner is a user ID, participants are listed by email
 function buildEventOrFilters() {
-  if (currentUser.value === TEAM) {
-    return [
-      ['owner', 'in', people.data],
-      [
-        'Event Participants',
-        'email',
-        'in',
-        people.data.map((u) => getUser(u).email),
-      ],
-    ]
-  }
-  return [
-    ['owner', '=', currentUser.value],
-    ['Event Participants', 'email', '=', getUser(currentUser.value).email],
-  ]
+  return eventOrFiltersFor(
+    currentUser.value === TEAM ? people.data || [] : [currentUser.value],
+  )
 }
 
 // emails come from the users store, which may load after the first fetch: fetch again
@@ -315,7 +303,7 @@ function buildEventOrFilters() {
 watch(
   () => JSON.stringify(buildEventOrFilters()),
   (orFilters) => {
-    // switching people refetches by itself
+    // updateUser sets events.orFilters before this runs, so a switch skips here
     if (!activeRangeKey.value || orFilters === JSON.stringify(events.orFilters))
       return
     events.update({ orFilters: buildEventOrFilters() })

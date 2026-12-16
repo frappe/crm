@@ -735,8 +735,10 @@ const title = computed(() => {
 })
 
 const currentAttendee = computed(() => {
+  // your email is empty until the users store loads it; never match a blank one
+  const email = getUser(user).email
   return _event.value?.event_participants?.find(
-    (p) => p.email === getUser(user).email,
+    (p) => email && p.email === email,
   )
 })
 
