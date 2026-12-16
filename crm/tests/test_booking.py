@@ -986,6 +986,28 @@ class TestBooking(IntegrationTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
+	def test_a_public_meeting_shows_its_guest_only_to_who_can_read_the_booking(self):
+		from crm.api.activity import get_event, get_events
+
+		booking = self.booking_for(self.book_as_guest(self.at(9)))
+		frappe.db.set_value("Event", booking.event, "event_type", "Public")
+		frappe.db.set_value("CRM Booking", booking.name, "guest_phone", "+15550000102")
+		only_it = {"name": booking.event}
+		try:
+			# a sales user outside the host's team sees the public meeting, not its booking
+			frappe.set_user(HOSTS[1])
+			self.assertFalse(frappe.has_permission("CRM Booking", "read", booking.name))
+			for row in (get_events("Event", ["name"], only_it)[0], get_event(booking.event)):
+				self.assertIsNone(row["booking_guest"])
+				self.assertIsNone(row["booking_details"])
+			# the host still gets who booked and their phone
+			frappe.set_user(HOSTS[0])
+			for row in (get_events("Event", ["name"], only_it)[0], get_event(booking.event)):
+				self.assertEqual(row["booking_guest"], "visitor@example.com")
+				self.assertEqual(row["booking_details"]["phone"], "+15550000102")
+		finally:
+			frappe.set_user("Administrator")
+
 	def connect_google(self, user):
 		# skips Google Settings validation; nothing here talks to Google
 		frappe.get_doc(

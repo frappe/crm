@@ -1,3 +1,4 @@
+from collections import defaultdict
 from html import unescape
 
 import frappe
@@ -41,7 +42,8 @@ def get_latest_notifications(user: str) -> list[dict]:
 		)
 	)
 
-	senders = get_reply_senders(notifications)
+	readable = get_readable_records(notifications)
+	senders = get_reply_senders(notifications, readable)
 	titles = {}
 
 	_notifications = []
@@ -49,7 +51,7 @@ def get_latest_notifications(user: str) -> list[dict]:
 		record = (notification.reference_doctype, notification.reference_name)
 		task = get_task(notification)
 		if notification.reference_name and record not in titles:
-			titles[record] = get_record_title(*record)
+			titles[record] = get_record_title(*record) if record in readable else notification.reference_name
 		_notifications.append(
 			{
 				"creation": notification.creation,
@@ -80,8 +82,31 @@ def get_latest_notifications(user: str) -> list[dict]:
 	return _notifications
 
 
-def get_reply_senders(notifications) -> dict:
+def get_readable_records(notifications) -> set[tuple[str, str]]:
+	"""The (doctype, name) records the notifications point at that the user can read."""
+	names = defaultdict(set)
+	for n in notifications:
+		if n.reference_doctype and n.reference_name:
+			names[n.reference_doctype].add(n.reference_name)
+
+	readable = set()
+	for doctype, doctype_names in names.items():
+		if not frappe.db.exists("DocType", doctype, cache=True) or not frappe.has_permission(doctype, "read"):
+			continue
+		readable.update(
+			(doctype, name)
+			for name in frappe.get_list(
+				doctype, filters={"name": ["in", list(doctype_names)]}, pluck="name", limit_page_length=0
+			)
+		)
+	return readable
+
+
+def get_reply_senders(notifications, readable: set[tuple[str, str]] | None = None) -> dict:
+	"""Who sent each replied email or WhatsApp message, only for messages on a record the user can read."""
 	# Customers are rarely users, so the name comes from the email or WhatsApp message.
+	if readable is None:
+		readable = get_readable_records(notifications)
 	docs = {"Communication": [], "WA Message": []}
 	for n in notifications:
 		if n.type == "Reply" and n.notification_type_doctype in docs:
@@ -92,9 +117,10 @@ def get_reply_senders(notifications) -> dict:
 		for c in frappe.get_all(
 			"Communication",
 			filters={"name": ["in", docs["Communication"]]},
-			fields=["name", "sender_full_name", "sender"],
+			fields=["name", "sender_full_name", "sender", "reference_doctype", "reference_name"],
 		):
-			senders[c.name] = c.sender_full_name or c.sender
+			if (c.reference_doctype, c.reference_name) in readable:
+				senders[c.name] = c.sender_full_name or c.sender
 	if docs["WA Message"]:
 		profiles = frappe.qb.DocType("WA Profile")
 		messages = frappe.qb.DocType("WA Message")
@@ -102,10 +128,17 @@ def get_reply_senders(notifications) -> dict:
 			frappe.qb.from_(messages)
 			.left_join(profiles)
 			.on(profiles.name == messages.to)
-			.select(messages.name, profiles.profile_name, profiles.phone_number)
+			.select(
+				messages.name,
+				messages.reference_doctype,
+				messages.reference_docname,
+				profiles.profile_name,
+				profiles.phone_number,
+			)
 			.where(messages.name.isin(docs["WA Message"]))
 		).run(as_dict=True):
-			senders[m.name] = m.profile_name or m.phone_number
+			if (m.reference_doctype, m.reference_docname) in readable:
+				senders[m.name] = m.profile_name or m.phone_number
 	return senders
 
 
