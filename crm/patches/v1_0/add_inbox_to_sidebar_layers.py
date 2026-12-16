@@ -21,7 +21,11 @@ def execute():
 	for user in sorted((user or None for user in users), key=bool):
 		if any(item_key(row) == INBOX for row in address.layer(user).sidebar_items):
 			continue
-		place_inbox_in_layer(address, user)
+		# a layer an older rule now refuses keeps its rows; the migrate goes on
+		try:
+			place_inbox_in_layer(address, user)
+		except Exception:
+			frappe.log_error(f"Inbox not placed in the CRM sidebar layer of {user or 'the site'}")
 
 
 def place_inbox_in_layer(address: SidebarAddress, user: str | None) -> None:
@@ -39,13 +43,14 @@ def place_inbox_in_layer(address: SidebarAddress, user: str | None) -> None:
 
 
 def place_inbox(items: list[dict]) -> bool:
-	"""Move Inbox right after the shown Dashboard row, else to the top; False if there is no Inbox."""
+	"""Move Inbox right after the shown Dashboard row, else to the top; False if nothing moved."""
 	inbox = next((item for item in items if item["key"] == INBOX), None)
 	if not inbox:
 		return False
+	was_at = items.index(inbox)
 	items.remove(inbox)
 	dashboard = next(
 		(at for at, item in enumerate(items) if item["key"] == "dashboard" and not item.get("hidden")), -1
 	)
 	items.insert(dashboard + 1, inbox)
-	return True
+	return dashboard + 1 != was_at

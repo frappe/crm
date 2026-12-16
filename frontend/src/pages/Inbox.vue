@@ -226,10 +226,25 @@ function onRemoved(name) {
   router.replace(inboxRoute({ item: next?.name }))
 }
 
+// where the open row sits; it stays when a refresh drops that row (a reply),
+// so J / K step on from its place instead of the top
+let openIndex = -1
+watch(
+  [openName, rows],
+  ([name], [oldName]) => {
+    const index = rows.value.findIndex((row) => row.name === name)
+    if (index >= 0 || name !== oldName) openIndex = index
+  },
+  { immediate: true },
+)
+
 // J / K open the next or previous row (with none open, the first) and keep it in view
 async function openSibling(step) {
   const index = rows.value.findIndex((row) => row.name === openName.value)
-  const next = index < 0 ? rows.value[0] : rows.value[index + step]
+  const next =
+    index >= 0
+      ? rows.value[index + step]
+      : rows.value[openIndex < 0 ? 0 : openIndex - (step < 0 ? 1 : 0)]
   if (!next) return
   await router.replace(inboxRoute({ item: next.name }))
   scrollArea.value?.viewportElement
@@ -427,15 +442,16 @@ const rowMenuGroups = computed(() => {
   ].filter(Boolean)
 })
 
-// Done on the user's own or an unassigned item, Snooze on their own, Assign to me on any other
+// Done on the user's own or an unassigned item not done yet, Snooze on their own, Assign to me on any other
 function itemActions(row, own) {
   const unassigned = !row.user
   return [
-    (own || unassigned) && {
-      label: __('Done'),
-      icon: 'lucide-check',
-      onClick: () => rowActions.markDone(row),
-    },
+    (own || unassigned) &&
+      row.status !== 'Done' && {
+        label: __('Done'),
+        icon: 'lucide-check',
+        onClick: () => rowActions.markDone(row),
+      },
     own && {
       label: __('Snooze'),
       icon: 'lucide-alarm-clock',

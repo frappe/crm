@@ -573,3 +573,14 @@ class TestInboxSidebarPatch(IntegrationTestCase):
 		add_inbox_to_sidebar_layers.execute()
 		frappe.set_user(AGENT)
 		self.assertEqual(keys(get_sidebar())[9:11], ["call_logs", "inbox"])
+
+	def test_inbox_already_after_dashboard_is_not_rewritten(self):
+		items = [{"key": "dashboard"}, {"key": "inbox"}, {"key": "home"}]
+		self.assertFalse(add_inbox_to_sidebar_layers.place_inbox(items))
+		self.assertEqual(keys(items), ["dashboard", "inbox", "home"])
+
+	def test_a_layer_that_fails_to_save_does_not_stop_the_patch(self):
+		self.save_before_inbox("user", AGENT, lambda items: move_to_top(items, "dashboard"))
+		with patch.object(add_inbox_to_sidebar_layers, "write_layer", side_effect=frappe.ValidationError):
+			add_inbox_to_sidebar_layers.execute()
+		self.assertEqual(frappe.session.user, "Administrator")

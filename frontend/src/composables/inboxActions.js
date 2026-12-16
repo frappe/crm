@@ -5,18 +5,19 @@ import { ref } from 'vue'
 /**
  * Done, Snooze and Assign to me on Inbox items, the pane's buttons and a list
  * row's menu. Each takes the item out of the list: `removed(name)` runs once
- * the server has it. `acting` is true while one runs.
+ * the server has it (Assign to me only on an Unassigned item: a teammate keeps
+ * theirs). `acting` is true while one runs.
  */
 export function useInboxActions(removed) {
   const { user } = sessionStore()
   const acting = ref(false)
 
-  async function act(method, params, item) {
+  async function act(method, params, item, { remove = true } = {}) {
     if (acting.value) return false
     acting.value = true
     try {
       await call(method, params)
-      removed(item.name)
+      if (remove) removed(item.name)
       return true
     } catch (error) {
       toast.error(error.messages?.[0] || error.message || __('Error'))
@@ -44,7 +45,9 @@ export function useInboxActions(removed) {
       name: item.reference_name,
       assign_to: [user],
     }
-    const assigned = await act('frappe.desk.form.assign_to.add', params, item)
+    const assigned = await act('frappe.desk.form.assign_to.add', params, item, {
+      remove: !item.user,
+    })
     if (assigned) toast.success(__('Assigned to you'))
   }
 

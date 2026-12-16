@@ -6,6 +6,8 @@ import { computed, ref, shallowRef, watch } from 'vue'
 
 const PAGE_LENGTH = 50
 const MAX_PAGE_LENGTH = 100
+// how long an own write's realtime update is taken as already on screen
+const OWN_WRITE_MS = 10_000
 
 /**
  * The Inbox rows for `filters` (`get_items`' folder, scope, user and channel).
@@ -21,8 +23,12 @@ export function useInboxItems(filters) {
   const ended = ref(false)
   // rows dropped here since the last fetch: a full page with some dropped still has more behind it
   const dropped = ref(0)
-  // items this page changed itself, whose update need not reload the list
-  const ownWrites = new Set()
+  // items this page changed itself (name → when), whose update need not reload
+  // the list; an entry expires, so one whose update came first cannot hide a later message
+  const ownWrites = new Map()
+  const addOwnWrite = (name) => ownWrites.set(name, Date.now())
+  const isOwnWrite = (name) =>
+    Date.now() - (ownWrites.get(name) ?? 0) < OWN_WRITE_MS
   // bumped on a filter change or a refresh, so a page that comes back later is dropped
   let version = 0
 
@@ -117,9 +123,9 @@ export function useInboxItems(filters) {
     () => inbox.lastUpdate,
     (update) => {
       const names = update?.items || []
-      const isOwnWrite = names.length && names.every((n) => ownWrites.has(n))
+      const isOwn = names.length && names.every(isOwnWrite)
       names.forEach((name) => ownWrites.delete(name))
-      if (!isOwnWrite) refresh()
+      if (!isOwn) refresh()
     },
   )
 
@@ -127,7 +133,7 @@ export function useInboxItems(filters) {
   function setRead(row, read) {
     if (row.user !== user || Boolean(row.is_read) === read) return
     row.is_read = read ? 1 : 0
-    ownWrites.add(row.name)
+    addOwnWrite(row.name)
     const method = read ? 'mark_read' : 'mark_unread'
     call(`crm.api.inbox.${method}`, { items: [row.name] }).catch(() => {
       ownWrites.delete(row.name)
@@ -142,7 +148,7 @@ export function useInboxItems(filters) {
       (row) => !names.includes(row.name),
     )
     dropped.value += (resource.data?.length || 0) - kept.length
-    names.forEach((name) => ownWrites.add(name))
+    names.forEach(addOwnWrite)
     resource.setData(kept)
   }
 

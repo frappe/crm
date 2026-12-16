@@ -241,8 +241,10 @@ const isDeal = record.doctype === 'CRM Deal'
 const recordLabel = isDeal ? __('deal') : __('lead')
 const isOwn = computed(() => props.item.user === user)
 const isUnassigned = computed(() => !props.item.user)
-// a teammate's item is theirs to close
-const canDone = computed(() => isOwn.value || isUnassigned.value)
+// a teammate's item is theirs to close; a done one has nothing to close
+const canDone = computed(
+  () => (isOwn.value || isUnassigned.value) && props.item.status !== 'Done',
+)
 
 const { document } = useDocument(record.doctype, record.name)
 const doc = computed(() => document.doc || {})
