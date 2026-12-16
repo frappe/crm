@@ -15,11 +15,13 @@
   <ComponentDialogs />
   <CommandPalette />
   <FloatingEmailWriter />
+  <ExploreDialog />
 </template>
 <script setup>
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
 import CustomizeDialogHost from '@/components/CustomizeDialog/CustomizeDialogHost.vue'
 import FloatingEmailWriter from '@/components/FloatingEmailWriter.vue'
+import ExploreDialog from '@/components/Explore/ExploreDialog.vue'
 import FieldLayoutDialogContainer from '@/components/Modals/FieldLayoutDialogContainer.vue'
 import ActionFormDialogs from '@/components/Modals/ActionFormDialogs.vue'
 import ComponentDialogs from '@/components/Modals/ComponentDialogs.vue'
