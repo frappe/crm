@@ -54,6 +54,23 @@ class IntegrationTestFacebookPage(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Facebook Page", PAGE_ID, "access_token"), "*" * len(TOKEN))
 		self.assertEqual(get_decrypted_password("Facebook Page", PAGE_ID, "access_token"), TOKEN)
 
+	def test_patch_masks_tokens_of_deleted_pages(self):
+		deleted = frappe.get_doc(
+			{
+				"doctype": "Deleted Document",
+				"deleted_doctype": "Facebook Page",
+				"deleted_name": "test-page-deleted",
+				"data": frappe.as_json({"name": "test-page-deleted", "access_token": TOKEN}),
+			}
+		).insert(ignore_permissions=True)
+
+		encrypt_facebook_page_tokens.execute()
+		encrypt_facebook_page_tokens.execute()
+
+		data = frappe.parse_json(frappe.db.get_value("Deleted Document", deleted.name, "data"))
+		self.assertEqual(data["access_token"], "*" * len(TOKEN))
+		self.assertEqual(data["name"], "test-page-deleted")
+
 	def test_patch_masks_tokens_in_page_history(self):
 		version = frappe.get_doc(
 			{

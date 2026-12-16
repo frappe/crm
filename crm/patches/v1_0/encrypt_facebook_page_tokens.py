@@ -10,6 +10,7 @@ FIELD = "access_token"
 def execute():
 	encrypt_page_tokens()
 	mask_tokens_in_versions()
+	mask_tokens_in_deleted_pages()
 
 
 def encrypt_page_tokens():
@@ -39,6 +40,22 @@ def mask_tokens_in_versions():
 		for row in changed:
 			row[1:] = [mask(value) for value in row[1:]]
 		frappe.db.set_value("Version", version.name, "data", json.dumps(data), update_modified=False)
+
+
+def mask_tokens_in_deleted_pages():
+	"""Pages deleted before the change kept their plain token in the Deleted Document copy."""
+	deleted = frappe.get_all(
+		"Deleted Document",
+		filters={"deleted_doctype": DOCTYPE, "data": ["like", f"%{FIELD}%"]},
+		fields=["name", "data"],
+	)
+	for row in deleted:
+		data = json.loads(row.data)
+		if is_masked(data.get(FIELD)):
+			continue
+
+		data[FIELD] = mask(data[FIELD])
+		frappe.db.set_value("Deleted Document", row.name, "data", json.dumps(data), update_modified=False)
 
 
 def is_masked(value) -> bool:
