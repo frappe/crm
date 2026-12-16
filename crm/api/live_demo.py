@@ -38,7 +38,7 @@ def validate_reset_password(doc, event):
 
 
 def validate_user(doc, event):
-	if frappe.conf.demo_username and frappe.session.user == get_demo_user() and doc.new_password:
+	if frappe.conf.demo_username and doc.new_password and frappe.session.user == get_demo_user():
 		frappe.throw(
 			_("Password cannot be reset by Demo User {}").format(frappe.bold(frappe.conf.demo_username)),
 			frappe.PermissionError,
