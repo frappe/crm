@@ -17,7 +17,7 @@
         @click="emit('open', draft || primary)"
       >
         <Avatar
-          :label="user.full_name || user.name"
+          :label="user.full_name || user.email"
           :image="user.user_image"
           size="sm"
         />

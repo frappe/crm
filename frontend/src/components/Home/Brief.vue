@@ -170,7 +170,7 @@ const emit = defineEmits(['update:doctype'])
 
 const tab = defineModel('tab', { type: String, default: null })
 
-const { getUser, isManager } = usersStore()
+const { getUser, getUserLabel, isManager } = usersStore()
 
 const doctype = computed(() => props.brief?.doctype || 'Both')
 
@@ -210,7 +210,7 @@ const footerLinks = computed(() => [
 ])
 
 function fullName(user) {
-  return getUser(user)?.full_name || user
+  return getUserLabel(user)
 }
 
 function detail(item) {

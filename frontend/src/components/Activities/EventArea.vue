@@ -22,7 +22,7 @@
           <div class="inline-flex items-center flex-wrap gap-1 text-ink-gray-5">
             <UserAvatar :user="ownerOf(event)" size="md" />
             <span class="font-medium text-ink-gray-8 ml-1">
-              {{ getUser(ownerOf(event))?.full_name || ownerOf(event) }}
+              {{ getUserLabel(ownerOf(event)) }}
             </span>
             <span>{{ 'has created an event' }}</span>
           </div>
@@ -94,7 +94,7 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import { usersStore } from '@/stores/users'
 import { Button } from 'frappe-ui'
 
-const { getUser } = usersStore()
+const { getUserLabel } = usersStore()
 
 // the owner arrives as an email, and becomes an object once participants load
 const ownerOf = (event) =>

@@ -108,7 +108,7 @@ function save(settings: GroupBySettings) {
   emit('update:settings', next)
 }
 
-const { getUser } = usersStore()
+const { getUserLabel } = usersStore()
 const { getDealStatus, getLeadStatus } = statusesStore()
 
 // lead and deal statuses carry a colour; show it the way the list does
@@ -164,7 +164,7 @@ function cellText(
 ): string {
   const raw = row[column.key]
   if (column.options === 'User' && raw) {
-    return getUser(String(raw)).full_name || value
+    return getUserLabel(String(raw)) || value
   }
   if (column.fieldtype === 'Currency' && typeof raw === 'number') {
     const currency = currencyOf(row, column, total)

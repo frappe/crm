@@ -281,7 +281,13 @@ const ROLE_LABEL = {
   'Sales User': __('Sales User'),
 }
 
-const { users: usersResource, getUserRole, isAdmin } = usersStore()
+const {
+  users: usersResource,
+  getUser,
+  getUserLabel,
+  getUserRole,
+  isAdmin,
+} = usersStore()
 const canEdit = computed(() => isAdmin())
 const { $dialog } = globalStore()
 
@@ -365,8 +371,8 @@ function enrich(node) {
 
   return {
     ...node,
-    full_name: user.full_name || node.full_name || node.user,
-    email: user.email || node.user,
+    full_name: user.full_name || node.full_name || getUserLabel(node.user),
+    email: user.email || getUser(node.user).email,
     user_image: user.user_image,
     enabled: user.enabled !== 0,
     role,
@@ -451,8 +457,8 @@ function getCandidates(parent) {
       const role = getUserRole(u.name)
       return {
         value: u.name,
-        full_name: u.full_name || u.name,
-        email: u.email || u.name,
+        full_name: u.full_name || u.email,
+        email: u.email,
         user_image: u.user_image,
         role_label: ROLE_LABEL[role] || role,
       }

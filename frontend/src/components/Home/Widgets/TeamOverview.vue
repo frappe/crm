@@ -83,7 +83,7 @@ const props = defineProps({ config: { type: Object, default: null } })
 
 const emit = defineEmits(['update:config'])
 
-const { getUser } = usersStore()
+const { getUserLabel } = usersStore()
 
 const doctype = computed(() => props.config?.doctype || 'Both')
 
@@ -219,6 +219,6 @@ function visible(rows) {
 }
 
 function fullName(row) {
-  return getUser(row.user).full_name || row.user
+  return getUserLabel(row.user)
 }
 </script>
