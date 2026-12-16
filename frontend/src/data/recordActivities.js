@@ -18,6 +18,9 @@ import { createResource, getCachedResource } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
 import { onBeforeUnmount, onMounted, shallowReactive } from 'vue'
 
+/** The record tabs whose feed pages in older emails and milestones. */
+export const PAGED_TABS = ['activity', 'emails']
+
 // one save sends several doc_updates: wait a moment, then fetch once
 const REFRESH_DEBOUNCE_MS = 300
 // the records whose timeline is made: frappe-ui's resource cache is not

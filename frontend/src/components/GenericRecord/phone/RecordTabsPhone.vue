@@ -118,7 +118,7 @@
             :pinnedLast="current.pinnedLast"
             :allActivities="timeline.data"
             :loading="timeline.loading"
-            :paginate="current.value === 'activity' ? paginate : null"
+            :paginate="PAGED_TABS.includes(current.value) ? paginate : null"
             :tab="current.value"
             :label="current.label"
             :icon="current.iconLeft"
@@ -137,6 +137,7 @@ import ConnectionsPhone from '@/components/GenericRecord/phone/ConnectionsPhone.
 import LinkedListPhone from '@/components/GenericRecord/phone/LinkedListPhone.vue'
 import RecordTabAction from '@/components/GenericRecord/RecordTabAction.vue'
 import RecordTimeline from '@/components/GenericRecord/RecordTimeline.vue'
+import { PAGED_TABS } from '@/data/recordActivities'
 import { getSwipeStep } from '@/utils/recordPagePhone'
 import { computed, nextTick, ref, watch } from 'vue'
 
