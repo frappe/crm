@@ -16,7 +16,13 @@ from crm.api.booking import (
 	to_iso,
 	to_system,
 )
-from crm.tests import make_default_outgoing_email_account, request_from_other_host
+from crm.tests import (
+	OTHER_HOST,
+	get_linked_urls,
+	get_queued_email_html,
+	make_default_outgoing_email_account,
+	request_from_other_host,
+)
 
 HOSTS = ["booking-host-a@example.com", "booking-host-b@example.com"]
 
@@ -1102,13 +1108,18 @@ class TestBooking(IntegrationTestCase):
 		with patch("crm.api.booking.frappe.sendmail"):
 			booking = self.booking_for(self.book_as_guest(self.at(9)))
 		event = frappe.get_doc("Event", booking.event)
-		with request_from_other_host(), patch("crm.api.booking.frappe.sendmail") as sendmail:
+		with request_from_other_host():
 			send_booking_emails(self.page, booking, event, "confirmed")
-		mails = {c.kwargs["recipients"][0]: c.kwargs["args"] for c in sendmail.call_args_list}
-		manage_url = mails["visitor@example.com"]["manage_url"]
-		record_url = mails[HOSTS[0]]["record_url"]
-		self.assertEqual(urlparse(manage_url).hostname, frappe.local.site)
-		self.assertEqual(urlparse(record_url).hostname, frappe.local.site)
+		for recipient, own_link in (("visitor@example.com", "/crm-book/"), (HOSTS[0], "/crm/leads/")):
+			html = get_queued_email_html(recipient)
+			self.assertNotIn(OTHER_HOST, html)
+			urls = get_linked_urls(html)
+			self.assertTrue(any(own_link in url for url in urls), urls)
+			# the record or manage link, the brand link and the logo are all on the site
+			site_urls = [url for url in urls if urlparse(url).hostname == frappe.local.site]
+			self.assertTrue(any(url.endswith("/assets/crm/images/logo.png") for url in site_urls), urls)
+			self.assertTrue(any(own_link in url for url in site_urls), urls)
+			self.assertFalse([url for url in urls if url.startswith("/")], urls)
 
 	def test_google_status_for_page_settings(self):
 		from crm.api.settings.ui import google_status

@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import get_user_by_email
 
 from crm.api.team.roles import add_flow_role_on_joining, validate_no_role_profile
+from crm.utils.site_url import get_site_url
 
 
 class CRMInvitation(Document):
@@ -44,9 +45,7 @@ class CRMInvitation(Document):
 		self.invite_via_email()
 
 	def invite_via_email(self):
-		invite_link = frappe.utils.get_url(
-			f"/api/method/crm.api.accept_invitation?key={self.key}", allow_header_override=False
-		)
+		invite_link = get_site_url(f"/api/method/crm.api.accept_invitation?key={self.key}")
 		if frappe.local.dev_server:
 			print(f"Invite link for {self.email}: {invite_link}")  # nosemgrep
 
