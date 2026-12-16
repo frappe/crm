@@ -252,21 +252,22 @@ class KanbanQuery:
 
 
 def get_link_column_names(doctype, linked_doctype, fieldname):
-	"""One kanban column per record of `linked_doctype`, oldest first.
+	"""One kanban column per record of `linked_doctype` the user can read, oldest first.
 
-	A User field gets get_user_column_names. Built-in pages list every record, as they
-	always have. A generic doctype lists at most LINK_COLUMN_LIMIT records the user can
-	read, or, with no access to `linked_doctype`, the values its own records hold.
+	A User field gets get_user_column_names. Built-in pages list every such record, as they
+	always have; a generic doctype at most LINK_COLUMN_LIMIT. With no access to
+	`linked_doctype`, the columns are the values the doctype's own records hold.
 	"""
 	if linked_doctype == "User":
 		return get_user_column_names(doctype, fieldname)
-	if has_hand_built_page(doctype):
-		return frappe.get_all(linked_doctype, fields=["name"], order_by="modified asc")
-	if frappe.has_permission(linked_doctype, "select"):
-		return frappe.get_list(
-			linked_doctype, fields=["name"], order_by="modified asc", limit_page_length=LINK_COLUMN_LIMIT
-		)
-	return [{"name": name} for name in get_held_values(doctype, fieldname)]
+	if not frappe.has_permission(linked_doctype, "select"):
+		return [{"name": name} for name in get_held_values(doctype, fieldname)]
+	return frappe.get_list(
+		linked_doctype,
+		fields=["name"],
+		order_by="modified asc",
+		limit_page_length=0 if has_hand_built_page(doctype) else LINK_COLUMN_LIMIT,
+	)
 
 
 def get_user_column_names(doctype, fieldname):
