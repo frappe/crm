@@ -306,35 +306,48 @@ def is_whatsapp_installed():
 	return integrations_ui.is_whatsapp_installed()
 
 
+# What each sales role gets on the whatsapp app's DocTypes. Sales Users get no WA Settings:
+# its API URL and webhook values are for managers.
+SALES_ROLE_ACCESS = {
+	"WA Message": {"Sales Manager": "full", "Sales User": "full"},
+	"WA Template": {"Sales Manager": "full", "Sales User": "full"},
+	# delete_flow deletes only Draft Flows; a plain delete would skip that rule.
+	"WA Flow": {"Sales Manager": "full", "Sales User": "write"},
+	"WA Settings": {"Sales Manager": "full"},
+	# The app creates and links profiles itself.
+	"WA Profile": {"Sales Manager": "full", "Sales User": "read"},
+	# The template form links to accounts, and accounts hold Meta credentials.
+	"WA Account": {"Sales Manager": "full", "Sales User": "read"},
+}
+# Rights each access level adds to read.
+ACCESS_RIGHTS = {
+	"read": (),
+	"write": ("write", "create", "share", "email", "print", "report", "export"),
+	"full": ("write", "create", "delete", "share", "email", "print", "report", "export"),
+}
+
+
 def add_roles():
 	if "whatsapp" not in frappe.get_installed_apps():
 		return
 
-	role_list = ["Sales Manager", "Sales User"]
-	doctypes = [
-		"WA Message",
-		"WA Template",
-		"WA Settings",
-		"WA Profile",
-	]
-	for doctype in installed(doctypes):
-		for role in role_list:
+	remove_sales_user_settings_access()
+	for doctype in installed(list(SALES_ROLE_ACCESS)):
+		for role, access in SALES_ROLE_ACCESS[doctype].items():
 			if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role}):
 				continue
-			add_permission(doctype, role, 0, "write")
-			update_permission_property(doctype, role, 0, "create", 1)
-			update_permission_property(doctype, role, 0, "delete", 1)
-			update_permission_property(doctype, role, 0, "share", 1)
-			update_permission_property(doctype, role, 0, "email", 1)
-			update_permission_property(doctype, role, 0, "print", 1)
-			update_permission_property(doctype, role, 0, "report", 1)
-			update_permission_property(doctype, role, 0, "export", 1)
+			add_permission(doctype, role, 0, "read")
+			for right in ACCESS_RIGHTS[access]:
+				update_permission_property(doctype, role, 0, right, 1)
 
-	# Read only: the template form links to accounts and Flows, and accounts hold Meta credentials.
-	for doctype in installed(["WA Account", "WA Flow"]):
-		for role in role_list:
-			if not frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role}):
-				add_permission(doctype, role, 0, "read")
+
+def remove_sales_user_settings_access():
+	"""A Sales User row can come back with WA Settings itself, such as when it is renamed from
+	frappe_whatsapp's WhatsApp Settings, so every migrate removes it."""
+	filters = {"parent": "WA Settings", "role": "Sales User"}
+	if frappe.db.exists("Custom DocPerm", filters):
+		frappe.db.delete("Custom DocPerm", filters)
+		frappe.clear_cache(doctype="WA Settings")
 
 
 def installed(doctypes: list[str]) -> list[str]:

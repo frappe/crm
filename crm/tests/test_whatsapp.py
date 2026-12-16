@@ -328,6 +328,7 @@ class TestAddRoles(UnitTestCase):
 				"frappe.db.exists",
 				side_effect=lambda doctype, filters: doctype == "DocType" or filters["role"] == "Sales User",
 			),
+			patch("crm.api.whatsapp.remove_sales_user_settings_access"),
 			patch("crm.api.whatsapp.add_permission") as mock_add,
 			patch("crm.api.whatsapp.update_permission_property"),
 		):
@@ -337,31 +338,22 @@ class TestAddRoles(UnitTestCase):
 			mock_add.call_args_list,
 			[
 				*(
-					call(doctype, "Sales Manager", 0, "write")
-					for doctype in ("WA Message", "WA Template", "WA Settings", "WA Profile")
+					call(doctype, "Sales Manager", 0, "read")
+					for doctype in (
+						"WA Message",
+						"WA Template",
+						"WA Flow",
+						"WA Settings",
+						"WA Profile",
+						"WA Account",
+					)
 				),
-				call("WA Account", "Sales Manager", 0, "read"),
-				call("WA Flow", "Sales Manager", 0, "read"),
 			],
 		)
 
 	@requires_whatsapp
 	def test_doctypes_the_installed_whatsapp_lacks_are_skipped(self):
 		self.assertEqual(installed(["WA Account", "WA Not In This Release"]), ["WA Account"])
-
-	@requires_whatsapp
-	def test_sales_roles_can_read_but_not_write_accounts_and_flows(self):
-		add_roles()
-
-		for doctype in installed(["WA Account", "WA Flow"]):
-			for role in ("Sales Manager", "Sales User"):
-				perm = frappe.db.get_value(
-					"Custom DocPerm",
-					{"parent": doctype, "role": role, "permlevel": 0},
-					["read", "write", "create", "delete"],
-					as_dict=True,
-				)
-				self.assertEqual(perm, {"read": 1, "write": 0, "create": 0, "delete": 0}, (doctype, role))
 
 
 class TestValidateAccess(UnitTestCase):
