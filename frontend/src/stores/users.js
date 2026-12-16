@@ -3,6 +3,8 @@ import { createResource } from 'frappe-ui'
 import { sessionStore } from './session'
 import { computed, reactive } from 'vue'
 
+const USER_INFO_LIMIT = 200
+
 export const usersStore = defineStore('crm-users', () => {
   const session = sessionStore()
 
@@ -21,10 +23,7 @@ export const usersStore = defineStore('crm-users', () => {
     transform([allUsers, crmUsers]) {
       allUsers = normalizeUsers(allUsers)
       crmUsers = normalizeUsers(crmUsers)
-      for (let user of allUsers) {
-        usersByName[user.name] = user
-        indexByEmail(user)
-      }
+      allUsers.forEach(storeUser)
       return { allUsers, crmUsers }
     },
     onError(error) {
@@ -50,16 +49,7 @@ export const usersStore = defineStore('crm-users', () => {
     auto: false,
     transform([allUsers]) {
       allUsers = normalizeUsers(allUsers)
-      for (let user of allUsers) {
-        // upgrade partial get_user_info so always full record is used
-        const existing = usersByName[user.name]
-        if (existing) {
-          Object.assign(existing, user)
-        } else {
-          usersByName[user.name] = user
-        }
-        indexByEmail(usersByName[user.name])
-      }
+      allUsers.forEach(storeUser)
       return { allUsers }
     },
   })
@@ -88,33 +78,49 @@ export const usersStore = defineStore('crm-users', () => {
     queueMicrotask(flush)
   }
 
-  async function flush() {
+  function flush() {
     flushScheduled = false
-    if (!pendingResolves.size) return
-    const batch = [...pendingResolves]
+    const keys = [...pendingResolves]
     pendingResolves.clear()
-    try {
-      const r = createResource({
-        url: 'crm.api.team.ui.get_user_info',
-        params: { users: batch },
-        auto: false,
-      })
-      const records = await r.fetch()
-      for (const u of normalizeUsers(records || [])) {
-        usersByName[u.name] = { ...usersByName[u.name], ...u }
-        indexByEmail(usersByName[u.name])
-      }
-    } catch (e) {
-      // best-effort — the synthesized stub remains on failure
+    // the server reads at most USER_INFO_LIMIT keys a call
+    for (let i = 0; i < keys.length; i += USER_INFO_LIMIT) {
+      resolveUsers(keys.slice(i, i + USER_INFO_LIMIT))
     }
   }
 
-  // A user ID is not always the email, but many places only have the email
-  // (participants, mail senders), so a user is found by either.
-  function indexByEmail(user) {
-    if (user.email && user.email !== user.name) {
-      usersByName[user.email] = user
+  async function resolveUsers(keys) {
+    try {
+      const r = createResource({
+        url: 'crm.api.team.ui.get_user_info',
+        params: { users: keys },
+        auto: false,
+      })
+      normalizeUsers(await r.fetch()).forEach(storeUser)
+    } catch (e) {
+      // best-effort — the placeholder stays on failure
     }
+  }
+
+  // upgrade the record in place, so a placeholder or partial get_user_info
+  // record becomes the full one
+  function storeUser(user) {
+    const existing = usersByName[user.name]
+    if (existing?.name === user.name) {
+      Object.assign(existing, user, { placeholder: false })
+    } else {
+      usersByName[user.name] = user
+    }
+    indexByEmail(usersByName[user.name])
+  }
+
+  // A user ID is not always the email, but many places only have the email
+  // (participants, mail senders), so a user is found by either. An ID wins
+  // over another user's email.
+  function indexByEmail(user) {
+    if (!user.email || user.email === user.name) return
+    const held = usersByName[user.email]
+    if (held && !held.placeholder && held.name === user.email) return
+    usersByName[user.email] = user
   }
 
   function getUser(email) {
@@ -133,12 +139,19 @@ export const usersStore = defineStore('crm-users', () => {
         last_name: '',
         user_image: null,
         role: null,
+        placeholder: true,
       }
       // the full list may not have it either (a disabled or non-CRM user, or one
       // made after the page loaded), so always ask
       queueResolve(email)
     }
     return usersByName[email]
+  }
+
+  /** The name to show for a user: full name, else email, never the User ID. */
+  function getUserLabel(id) {
+    const user = getUser(id)
+    return user.full_name || user.email
   }
 
   function isAdmin(email) {
@@ -180,6 +193,7 @@ export const usersStore = defineStore('crm-users', () => {
     allUsers: computed(() => usersFull.data?.allUsers || users.data?.allUsers),
     crmUsers: computed(() => users.data?.crmUsers),
     getUser,
+    getUserLabel,
     isAdmin,
     isManager,
     isSalesUser,
@@ -196,13 +210,13 @@ function normalizeUsers(users) {
 
 function normalizeUser(user) {
   const name = user.name || user.email || ''
-  const email = user.email || name
-  const fallbackName = name || email
+  // a legacy User ID is the email; a random one is not, and is never shown
+  const email = user.email || (name.includes('@') ? name : '')
 
   return {
     ...user,
     name,
     email,
-    full_name: user.full_name?.trim() || fallbackName,
+    full_name: user.full_name?.trim() || email,
   }
 }
