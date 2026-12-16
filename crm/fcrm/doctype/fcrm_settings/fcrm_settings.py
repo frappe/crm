@@ -47,15 +47,20 @@ class FCRMSettings(Document):
 		update_timestamp_on_new_communication: DF.Check
 	# end: auto-generated types
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def restore_defaults(self, force: bool = False):
+		"""Recreate CRM's default settings, layouts and dashboard.
+
+		force: also drop the site's own copy of each layout an app file ships.
+		"""
 		frappe.only_for("System Manager")
 		if force:
 			delete_shipped_site_layouts()
 		after_install(force)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def restore_demo_data(self):
+		"""Create the demo records again, even after they were discarded."""
 		frappe.only_for("System Manager")
 		frappe.db.set_default(DEMO_DISCARDED_KEY, None)
 		create_demo_data()

@@ -186,6 +186,12 @@ class TestManagerChecks(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			settings.restore_demo_data()
 
+	def test_restore_buttons_take_post_only(self):
+		from crm.fcrm.doctype.fcrm_settings.fcrm_settings import FCRMSettings
+
+		for fn in (FCRMSettings.restore_defaults, FCRMSettings.restore_demo_data):
+			self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[fn], ("POST",), fn.__name__)
+
 	def test_demo_data_needs_a_manager(self):
 		with self.assertRaises(frappe.PermissionError):
 			settings_ui.clear_demo_data()
