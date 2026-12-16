@@ -129,11 +129,15 @@ class TestEmailInteractions(IntegrationTestCase):
 			test_user(roles=["Sales User"], generated_id=True) as sender,
 			patch("frappe.core.doctype.communication.email.make") as make,
 		):
-			SendEmailToRecord().execute(
+			# a flow sends only as the user it runs for
+			frappe.set_user(sender.name)
+			self.addCleanup(frappe.set_user, "Administrator")
+			result = SendEmailToRecord().execute(
 				frappe.get_doc("CRM Lead", self.lead), {"subject": "Thanks", "sender": sender.name}, {}
 			)
 
 		self.assertEqual(extract_email_id(make.call_args.kwargs["sender"]), sender.email)
+		self.assertEqual(result["sender"], sender.email)
 
 	def test_email_sent_by_a_flow_as_administrator_goes_out_from_the_outgoing_account(self):
 		from crm.automation.actions import SendEmailToRecord
@@ -146,8 +150,32 @@ class TestEmailInteractions(IntegrationTestCase):
 
 		self.assertEqual(make.call_args.kwargs["sender"], "Administrator")
 
+	def test_flow_notification_names_users_by_email(self):
+		from frappe.core.doctype.user.test_user import test_user
 
-@requires_whatsapp
+		from crm.automation.actions import SendCRMNotification
+
+		lead = frappe.get_doc("CRM Lead", self.lead)
+		with test_user(roles=["Sales User"], generated_id=True) as user:
+			detail = SendCRMNotification().execute(
+				lead, {"recipients": [user.name, "Administrator"], "notification_text": "Hi"}, {}
+			)
+
+		self.assertEqual(detail, f"Notified {user.email}, Administrator")
+
+	def test_reply_alert_finds_the_sender_by_email(self):
+		from frappe.core.doctype.user.test_user import test_user
+
+		from crm.utils import _email_reply
+
+		with test_user(roles=["Sales User"], generated_id=True) as user:
+			email = frappe.get_doc(
+				doctype="Communication", subject="Hi", sender=f"Someone <{user.email.upper()}>"
+			)
+
+			self.assertEqual(_email_reply(email).sender_user, user.name)
+
+
 class TestWhatsAppInteractions(IntegrationTestCase):
 	def setUp(self):
 		self.lead = make_lead()
