@@ -70,6 +70,12 @@ describe('openRecordEmail', () => {
     })
   })
 
+  it('reopens a forward with no recipient as it is', () => {
+    getEmailDraft.mockReturnValue({ quoted: '<p>Forwarded</p>', to: [] })
+    openRecordEmail('CRM Lead', lead)
+    expect(openEmail).toHaveBeenCalledWith('CRM Lead', 'CRM-LEAD-0001', {})
+  })
+
   it("puts a contact's address in To, over a draft's", () => {
     getEmailDraft.mockReturnValue({ to: ['someone@example.com'] })
     openRecordEmail('CRM Deal', { name: 'D-1' }, 'ada@example.com')
