@@ -5,6 +5,12 @@ import {
   isPagedRow,
 } from '@framework/ui/components/ActivityTimeline/pagination'
 import { subscribeToDoc } from '@framework/ui/socket'
+import {
+  createLentEmailPaging,
+  isLentEmail,
+  isOlderLentEmail,
+  withLentEmailPaging,
+} from '@/data/lentEmails'
 import { createInDialog } from '@/utils/recordDialog'
 import { isDocumentDeleted } from '@/data/document'
 import { onRecordDialogWrite } from '@/utils/recordDialog'
@@ -21,8 +27,9 @@ const madeTimelines = shallowReactive(new Set())
 /**
  * A record's timeline from crm.api.record.get_activities, in the row shape
  * @framework/ui's ActivityTimeline takes. Older emails and milestones page in
- * through Frappe's get_more_* methods; the feed refetches when the record or
- * its comments, emails and attachments change.
+ * through Frappe's get_more_* methods, older emails another record lends too;
+ * the feed refetches when the record or its comments, emails and attachments
+ * change.
  */
 export function useRecordActivities(doctype, name, socket) {
   const pagedSources = createPagedSources()
@@ -37,8 +44,12 @@ export function useRecordActivities(doctype, name, socket) {
       ...response.activities,
       ...getOlderPagedRows(timeline.data, response),
     ],
-    onSuccess: (response) => applyFirstPage(pagedSources, response),
+    onSuccess: (response) => {
+      applyFirstPage(pagedSources, response)
+      lentEmails.applyFirstPage(response)
+    },
   })
+  const lentEmails = createLentEmailPaging(timeline)
   madeTimelines.add(`${doctype}:${name}`)
 
   let isMounted = false
@@ -82,13 +93,17 @@ export function useRecordActivities(doctype, name, socket) {
 
   return {
     timeline,
-    paginate: createHistoryPagination(doctype, name, timeline, pagedSources),
+    paginate: withLentEmailPaging(
+      createHistoryPagination(doctype, name, timeline, pagedSources),
+      lentEmails,
+    ),
   }
 }
 
 /**
  * The rows of older pages a reload keeps: paged rows the new first page does not cover. An email
  * as new as the first page's oldest one would be on it, so one missing from it was deleted.
+ * Emails another record lent follow the same rule per record.
  */
 export function getOlderPagedRows(rows, response) {
   const keys = new Set(response.activities.map((row) => row.key))
@@ -97,7 +112,9 @@ export function getOlderPagedRows(rows, response) {
     .map((row) => row.timestamp)
     .sort()[0]
   return (rows || []).filter((row) => {
-    if (!isPagedRow(row) || keys.has(row.key)) return false
+    if (keys.has(row.key)) return false
+    if (isLentEmail(row)) return isOlderLentEmail(row, response)
+    if (!isPagedRow(row)) return false
     if (row.type !== 'email') return true
     return Boolean(response.has_more_emails && row.timestamp < oldestEmail)
   })

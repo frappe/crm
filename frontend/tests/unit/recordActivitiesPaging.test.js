@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('frappe-ui', () => ({
+  call: vi.fn(),
   createResource: vi.fn(),
   getCachedResource: vi.fn(),
 }))
