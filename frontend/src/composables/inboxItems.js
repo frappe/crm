@@ -9,8 +9,9 @@ const MAX_PAGE_LENGTH = 100
 
 /**
  * The Inbox rows for `filters` (`get_items`' folder, scope, user and channel).
- * Each list is cached, so reopening it draws at once and then refreshes; a
- * realtime update reloads the open list.
+ * Each list is cached, so reopening it draws at once and then refreshes. The
+ * realtime event reaches only the user whose item changed, so it reloads the
+ * lists that hold the user's own items: Assigned to me and Everyone I can see.
  */
 export function useInboxItems(filters) {
   const { user } = sessionStore()
@@ -18,6 +19,8 @@ export function useInboxItems(filters) {
   const loadingMore = ref(false)
   // the last page came back short, or failed: no more to load
   const ended = ref(false)
+  // bumped on a filter change or a refresh, so a page that comes back later is dropped
+  let version = 0
 
   // a GET sends null as the text "null", which the API refuses
   const params = computed(() =>
@@ -32,11 +35,13 @@ export function useInboxItems(filters) {
   watch(
     () => JSON.stringify(params.value),
     () => {
+      version++
       ended.value = false
       items.value = createResource({
         url: 'crm.api.inbox.get_items',
         method: 'GET',
-        cache: ['InboxItems', ...Object.values(filters.value)],
+        // per user: the cache outlives a logout in the browser's storage
+        cache: ['InboxItems', user, ...Object.values(filters.value)],
         params: { ...params.value, page_length: PAGE_LENGTH },
         auto: true,
       })
@@ -49,36 +54,54 @@ export function useInboxItems(filters) {
     () => !ended.value && (items.value.data?.length || 0) >= PAGE_LENGTH,
   )
 
+  function fetchPage(start, pageLength) {
+    return frappeRequest({
+      url: 'crm.api.inbox.get_items',
+      method: 'GET',
+      params: { ...params.value, start, page_length: pageLength },
+    })
+  }
+
   async function loadMore() {
     const resource = items.value
     if (loadingMore.value || resource.loading || !hasMore.value) return
+    const started = version
     loadingMore.value = true
     try {
-      const more = await frappeRequest({
-        url: 'crm.api.inbox.get_items',
-        method: 'GET',
-        params: {
-          ...params.value,
-          start: resource.data.length,
-          page_length: PAGE_LENGTH,
-        },
-      })
+      const more = await fetchPage(resource.data.length, PAGE_LENGTH)
+      if (started !== version) return
       ended.value = more.length < PAGE_LENGTH
       resource.setData([...resource.data, ...more])
-    } catch (error) {
-      ended.value = true
-      throw error
+    } catch {
+      // the rows shown stay; scrolling stops asking for more
+      if (started === version) ended.value = true
     } finally {
       loadingMore.value = false
     }
   }
 
-  // keeps the rows already shown, up to the API's page limit
-  function refresh() {
-    const shown = items.value.data?.length || 0
-    const pageLength = Math.min(Math.max(shown, PAGE_LENGTH), MAX_PAGE_LENGTH)
-    ended.value = false
-    items.value.submit({ ...params.value, page_length: pageLength })
+  // reloads as many rows as are shown, a page at a time, so a long list keeps its length
+  async function refresh() {
+    if (!['me', 'all'].includes(filters.value.scope)) return
+    const resource = items.value
+    const shown = Math.max(resource.data?.length || 0, PAGE_LENGTH)
+    const started = ++version
+    const fresh = []
+    let full = true
+    try {
+      while (full && fresh.length < shown) {
+        const page = await fetchPage(fresh.length, MAX_PAGE_LENGTH)
+        fresh.push(...page)
+        full = page.length === MAX_PAGE_LENGTH
+      }
+    } catch {
+      // the rows shown stay until the next update or reopen
+      return
+    }
+    if (started !== version) return
+    // a short page is the end; a full one may have more behind it
+    ended.value = !full
+    resource.setData(fresh)
   }
   watch(() => inbox.lastUpdate, refresh)
 
@@ -96,7 +119,6 @@ export function useInboxItems(filters) {
     items,
     rows,
     hasMore,
-    loadingMore,
     loadMore,
     setRead,
     isOwn: (row) => row.user === user,

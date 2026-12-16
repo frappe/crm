@@ -1,6 +1,7 @@
 import { createResource } from 'frappe-ui'
 import { defineStore } from 'pinia'
 import { computed, getCurrentInstance, ref } from 'vue'
+import { sessionStore } from '@/stores/session'
 import { formatCompactNumber } from '@/utils/numberFormat.js'
 
 /** The session user's Inbox counts, kept live by the server's `crm_inbox_update`. */
@@ -10,7 +11,8 @@ export const inboxStore = defineStore('crm-inbox', () => {
   const counts = createResource({
     url: 'crm.api.inbox.get_counts',
     method: 'GET',
-    cache: 'crm-inbox-counts',
+    // per user: the cache outlives a logout in the browser's storage
+    cache: ['crm-inbox-counts', sessionStore().user],
     initialData: { inbox: 0, snoozed: 0 },
     auto: true,
   })

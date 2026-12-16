@@ -75,6 +75,14 @@
         </div>
       </ActionContextMenu>
       <EmptyState
+        v-else-if="items.error"
+        inline
+        centered
+        icon="lucide-circle-alert"
+        :title="__('Could not load the Inbox')"
+        :description="items.error.messages?.[0] || items.error.message"
+      />
+      <EmptyState
         v-else-if="items.fetched"
         inline
         centered
@@ -138,8 +146,9 @@ function inboxRoute({ folder = route.params.folder, ...query }) {
 }
 
 const folders = computed(() => {
-  // counts are the session user's own; another scope's list has its own
-  const counts = filters.value.scope === 'me' ? inbox.counts.data || {} : {}
+  // counts are the session user's own, on every channel; another list has its own
+  const { scope, channel } = filters.value
+  const counts = scope === 'me' && !channel ? inbox.counts.data || {} : {}
   return [
     { value: 'inbox', label: __('Inbox'), count: counts.inbox },
     { value: 'snoozed', label: __('Snoozed'), count: counts.snoozed },
@@ -153,15 +162,12 @@ const folders = computed(() => {
 const teammates = computed(() =>
   (users.crmUsers || [])
     .filter((user) => user.name !== sessionUser && user.enabled !== 0)
-    .sort((a, b) => a.full_name.localeCompare(b.full_name)),
+    .sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '')),
 )
 
 const scopeLabel = computed(() => {
   const { scope, user } = filters.value
-  if (scope === 'user')
-    return (
-      teammates.value.find((t) => t.name === user)?.full_name || __('Teammate')
-    )
+  if (scope === 'user') return users.getUser(user).full_name || __('Teammate')
   return {
     me: __('Assigned to me'),
     unassigned: __('Unassigned'),
