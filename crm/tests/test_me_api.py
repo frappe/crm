@@ -1,5 +1,6 @@
 import frappe
 from frappe.auth import LoginAttemptTracker
+from frappe.sessions import hash_sid
 from frappe.tests import IntegrationTestCase
 from frappe.utils.password import check_password, update_password
 
@@ -119,3 +120,34 @@ class TestChangePassword(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Too many failed attempts"):
 			me_ui.change_password(OLD_PASSWORD, NEW_PASSWORD)
 		self.assertEqual(check_password(ME_USER, OLD_PASSWORD), ME_USER)
+
+	def test_ends_other_sessions_when_system_settings_ask(self):
+		current, other = add_session(frappe.session.sid), add_session("other-device-sid")
+
+		with self.change_settings("System Settings", {"logout_on_password_reset": 1}):
+			me_ui.change_password(OLD_PASSWORD, NEW_PASSWORD)
+
+		self.assertEqual(get_session_ids(), {current})
+		self.assertNotIn(other, get_session_ids())
+
+	def test_keeps_other_sessions_when_system_settings_do_not_ask(self):
+		sessions = {add_session(frappe.session.sid), add_session("other-device-sid")}
+
+		with self.change_settings("System Settings", {"logout_on_password_reset": 0}):
+			me_ui.change_password(OLD_PASSWORD, NEW_PASSWORD)
+
+		self.assertEqual(get_session_ids(), sessions)
+
+
+def add_session(sid: str) -> str:
+	sid_hash = hash_sid(sid)
+	sessions = frappe.qb.DocType("Sessions")
+	frappe.qb.into(sessions).columns(
+		sessions.sessiondata, sessions.user, sessions.lastupdate, sessions.sid, sessions.status
+	).insert("{}", ME_USER, frappe.utils.now(), sid_hash, "Active").run()
+	return sid_hash
+
+
+def get_session_ids() -> set[str]:
+	sessions = frappe.qb.DocType("Sessions")
+	return set(frappe.qb.from_(sessions).select(sessions.sid).where(sessions.user == ME_USER).run(pluck=True))
