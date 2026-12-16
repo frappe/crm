@@ -32,10 +32,10 @@ class CRMFieldsLayout(Document):
 		self.check_script_conditions()
 
 	def check_script_conditions(self):
-		"""Sales Managers save layouts too, so a new condition must be one the record page
-		parses (an `eval:` expression is never run there), unless a System Manager saves it.
-		Conditions the layout already has stay."""
-		if "System Manager" in frappe.get_roles():
+		"""A Sales Manager or System Manager saves any condition. Another role a site lets
+		write layouts saves only conditions the record page parses. Conditions the layout
+		already has stay."""
+		if set(frappe.get_roles()) & {"System Manager", "Sales Manager"}:
 			return
 		before = self.get_doc_before_save()
 		kept = set(get_conditions(before and before.layout))
@@ -43,7 +43,7 @@ class CRMFieldsLayout(Document):
 			if condition not in kept and not is_readable(condition):
 				frappe.throw(
 					_(
-						"Only a System Manager can save this condition: {0}. Compare fields with ==, !=, <, >, && and ||, or pick values in the condition editor."
+						"Only a Sales Manager or System Manager can save this condition: {0}. Compare fields with ==, !=, <, >, && and ||, or pick values in the condition editor."
 					).format(condition),
 					frappe.PermissionError,
 				)

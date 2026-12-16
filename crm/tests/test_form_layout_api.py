@@ -247,43 +247,45 @@ class TestFormLayoutApi(IntegrationTestCase):
 			frappe.set_user("Administrator")
 		return self.stored("Data Fields")[0]["sections"][0].get("depends_on")
 
-	def test_a_sales_manager_saves_conditions_the_record_page_reads(self):
+	def test_a_sales_manager_saves_any_condition(self):
 		manager = make_user("layout-sales-manager@example.com", "Sales Manager")
 		for condition in (
 			"status",
 			'eval:doc.status == "Won" && doc.probability > 50',
 			'eval:!["Lost", "Junk"].includes(doc.status) || doc.lost_reason',
 			"eval:doc.contacts?.length",
+			'eval:in_list(["Won"], doc.status)',
 		):
 			self.assertEqual(self.save_condition_as(manager, condition), condition)
 
-	def test_a_sales_manager_cannot_save_a_condition_that_would_run_as_script(self):
-		manager = make_user("layout-sales-manager@example.com", "Sales Manager")
+	def save_row_as(self, user, condition):
+		"""Save the layout row as `user`, as a role a site lets write layouts would."""
+		frappe.set_user(user)
+		try:
+			row = frappe.get_doc("CRM Fields Layout", {"dt": "CRM Deal", "type": "Data Fields"})
+			details = json.loads(row.layout)
+			details[0]["sections"][0]["depends_on"] = condition
+			row.layout = json.dumps(details)
+			row.save(ignore_permissions=True)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_another_role_saves_only_conditions_the_record_page_reads(self):
+		user = make_user("layout-sales-user@example.com", "Sales User")
+		self.save_row_as(user, 'eval:["Won", "Lost"].includes(doc.status)')
 		for condition in ('eval:fetch("/x")', "eval:doc.status = 'Won'", "eval:window.name"):
 			with self.assertRaises(frappe.PermissionError, msg=condition):
-				self.save_condition_as(manager, condition)
+				self.save_row_as(user, condition)
 
-		# nor by writing the layout row itself
-		frappe.set_user(manager)
-		row = frappe.get_doc("CRM Fields Layout", {"dt": "CRM Deal", "type": "Data Fields"})
-		details = json.loads(row.layout)
-		details[0]["sections"][0]["depends_on"] = "eval:alert(1)"
-		row.layout = json.dumps(details)
-		with self.assertRaises(frappe.PermissionError):
-			row.save()
-
-	def test_a_section_keeps_a_saved_condition_and_a_system_manager_sets_any(self):
-		manager = make_user("layout-sales-manager@example.com", "Sales Manager")
+	def test_another_role_keeps_a_condition_a_manager_saved(self):
+		user = make_user("layout-sales-user@example.com", "Sales User")
 		script = 'eval:in_list(["Won"], doc.status)'
 		self.assertEqual(self.save_condition_as("Administrator", script), script)
 
-		layout = get_form_layout("CRM Deal", "Details")
-		layout["sections"][1]["hidden"] = True
-		frappe.set_user(manager)
-		save_form_layout("CRM Deal", "Details", sections=layout["sections"], tabs=layout["tabs"])
-		frappe.set_user("Administrator")
-
+		self.save_row_as(user, script)
 		self.assertEqual(self.stored("Data Fields")[0]["sections"][0]["depends_on"], script)
+		with self.assertRaises(frappe.PermissionError):
+			self.save_row_as(user, 'eval:in_list(["Lost"], doc.status)')
 
 	def test_the_record_page_gets_the_section_condition(self):
 		won = 'eval:doc.status == "Won"'
