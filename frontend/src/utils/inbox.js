@@ -103,3 +103,184 @@ export function getSnoozeTimes(now = dayjsLocal()) {
   times.push({ key: 'nextWeek', until: `${monday} ${MORNING}` })
   return times
 }
+
+// the reading pane's tabs, in their fixed order, and the tab of each item channel
+export const PANE_TABS = ['email', 'whatsapp', 'calls']
+const CHANNEL_TABS = { Email: 'email', WhatsApp: 'whatsapp', Call: 'calls' }
+
+/** The pane tab an item opens on: its latest message's channel. */
+export function channelTab(channel) {
+  return CHANNEL_TABS[channel] || 'email'
+}
+
+/** The pane's tabs as `{ value, count }`: the channels with a message, in fixed order. */
+export function getPaneTabs(counts) {
+  return PANE_TABS.filter((value) => counts[value] > 0).map((value) => ({
+    value,
+    count: counts[value],
+  }))
+}
+
+/**
+ * The tab the pane shows: the query's while the record has it, else the
+ * item's channel's, else the first. Until the record's messages are loaded
+ * the query's (or the item's) is kept, so the pane does not jump.
+ */
+export function getShownTab({ query, fallback, tabs, loaded }) {
+  const values = tabs.map((tab) => tab.value)
+  if (!loaded) return PANE_TABS.includes(query) ? query : fallback
+  if (values.includes(query)) return query
+  if (values.includes(fallback) || !values.length) return fallback
+  return values[0]
+}
+
+const REPLY_PREFIX = /^\s*((re|fwd?|aw|sv)\s*(\[\d+\])?\s*:\s*)+/i
+// more folded emails in a row than this fold behind an "N more" line
+const MAX_FOLDED = 3
+
+/** An email's subject without its Re: and Fwd: prefixes: the thread it belongs to. */
+export function threadSubject(subject) {
+  return (subject || '').replace(REPLY_PREFIX, '').trim()
+}
+
+/**
+ * Emails as threads by subject, `[{ key, subject, emails }]`: each thread's
+ * emails in time order, the threads by their latest email, so the newest
+ * email is last, next to the reply.
+ */
+export function groupEmailsBySubject(emails) {
+  const threads = new Map()
+  for (const email of [...emails].sort(byTimestamp)) {
+    const subject = threadSubject(email.data?.subject)
+    const key = subject.toLowerCase()
+    if (!threads.has(key)) threads.set(key, { key, subject, emails: [] })
+    threads.get(key).emails.push(email)
+  }
+  return [...threads.values()].sort((a, b) =>
+    byTimestamp(a.emails.at(-1), b.emails.at(-1)),
+  )
+}
+
+/**
+ * A thread's emails as the cards it shows: `open` for the latest email and
+ * those in `opened`, `folded` (one line) for the rest. More than three folded
+ * in a row keep the first and the last two, with a `more` row for the ones
+ * between, unless one of the run is in `expanded`. `opened` and `expanded`
+ * are Sets of email keys.
+ */
+export function foldEmails(emails, { latest, opened, expanded }) {
+  const rows = []
+  let run = []
+  const folded = (email) => ({ kind: 'folded', key: email.key, email })
+  const endRun = () => {
+    const isCollapsed =
+      run.length > MAX_FOLDED && !run.some((email) => expanded.has(email.key))
+    if (isCollapsed) {
+      const hidden = run.slice(1, -2)
+      rows.push(
+        folded(run[0]),
+        { kind: 'more', key: `more-${hidden[0].key}`, emails: hidden },
+        ...run.slice(-2).map(folded),
+      )
+    } else rows.push(...run.map(folded))
+    run = []
+  }
+  for (const email of emails) {
+    if (email.key !== latest && !opened.has(email.key)) {
+      run.push(email)
+      continue
+    }
+    endRun()
+    rows.push({ kind: 'open', key: email.key, email })
+  }
+  endRun()
+  return rows
+}
+
+/** An email body's first words, for its folded line: text only, quoted replies left out. */
+export function emailSnippet(html) {
+  const doc = new DOMParser().parseFromString(html || '', 'text/html')
+  doc
+    .querySelectorAll(
+      'blockquote, .gmail_quote, .replied-content, style, script',
+    )
+    .forEach((element) => element.remove())
+  // a space after each block, so paragraphs do not run together
+  doc.body
+    .querySelectorAll('p, div, br, li, tr, h1, h2, h3, h4')
+    .forEach((element) => element.after(' '))
+  return (doc.body.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200)
+}
+
+/**
+ * The names in an address list ("Ana <ana@x.com>, bo@y.com"), the user's own
+ * as "me": `[{ name, address }]`.
+ */
+export function getAddressNames(list, user) {
+  return splitAddresses(list).map((entry) => {
+    const match = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/)
+    const address = (match ? match[2] : entry).trim()
+    const isMine = address.toLowerCase() === (user || '').toLowerCase()
+    return { name: isMine ? __('me') : match?.[1] || address, address }
+  })
+}
+
+/** An email's recipients in a line, "to me, Mark Dsouza": the To names, then Cc's. */
+export function getRecipientSummary(email, user) {
+  const names = [email.to, email.cc]
+    .flatMap((list) => getAddressNames(list, user))
+    .map((recipient) => recipient.name)
+  return names.length ? __('to {0}', [names.join(', ')]) : ''
+}
+
+/** The Snooze menu's fixed choices, `{ key, label, until }`, from getSnoozeTimes. */
+export function getSnoozeChoices(now = dayjsLocal()) {
+  const labels = {
+    later: __('Later today'),
+    tomorrow: __('Tomorrow'),
+    nextWeek: __('Next week'),
+  }
+  return getSnoozeTimes(now).map((time) => ({
+    ...time,
+    label: labels[time.key],
+  }))
+}
+
+/** WhatsApp messages by day, `[{ day, label, messages }]`; the label is Today, Yesterday or the date. */
+export function groupMessagesByDay(messages, now = dayjsLocal()) {
+  const days = []
+  for (const message of messages) {
+    const date = dayjsLocal(message.creation)
+    const day = date.format('YYYY-MM-DD')
+    if (days.at(-1)?.day !== day)
+      days.push({ day, label: dayLabel(date, now), messages: [] })
+    days.at(-1).messages.push(message)
+  }
+  return days
+}
+
+function dayLabel(date, now) {
+  if (date.isSame(now, 'day')) return __('Today')
+  if (date.isSame(now.subtract(1, 'day'), 'day')) return __('Yesterday')
+  return date.format(date.year() === now.year() ? 'ddd, MMM D' : 'MMM D, YYYY')
+}
+
+// commas inside a quoted display name do not split it
+function splitAddresses(list) {
+  const parts = []
+  let current = ''
+  let isQuoted = false
+  for (const char of list || '') {
+    if (char === '"') isQuoted = !isQuoted
+    if (char === ',' && !isQuoted) {
+      parts.push(current)
+      current = ''
+    } else current += char
+  }
+  parts.push(current)
+  return parts.map((part) => part.trim()).filter(Boolean)
+}
+
+function byTimestamp(a, b) {
+  return (a.timestamp || '').localeCompare(b.timestamp || '')
+}

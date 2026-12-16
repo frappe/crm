@@ -40,7 +40,7 @@
 <script setup>
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { toSystemTime } from '@/composables/event'
-import { getSnoozeTimes } from '@/utils/inbox'
+import { getSnoozeChoices } from '@/utils/inbox'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { DateTimePicker, Dialog, Dropdown, dayjs, dayjsLocal } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
@@ -48,11 +48,6 @@ import { computed, ref, watch } from 'vue'
 /** `snooze`: `{ until, untilReply }`, `until` in the system's time zone. */
 const emit = defineEmits(['snooze'])
 
-const LABELS = {
-  later: __('Later today'),
-  tomorrow: __('Tomorrow'),
-  nextWeek: __('Next week'),
-}
 const TIME_FORMAT = {
   later: 'HH:mm',
   tomorrow: 'ddd HH:mm',
@@ -77,8 +72,8 @@ const options = computed(() => [
   {
     group: '',
     hideLabel: true,
-    options: getSnoozeTimes(openedAt.value).map(({ key, until }) => ({
-      label: LABELS[key],
+    options: getSnoozeChoices(openedAt.value).map(({ key, label, until }) => ({
+      label,
       icon: 'lucide-clock',
       // already the user's time: dayjsLocal would shift it again
       time: dayjs(until).format(TIME_FORMAT[key]),

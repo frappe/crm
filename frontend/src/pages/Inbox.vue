@@ -150,6 +150,8 @@ import InboxRow from '@/components/Inbox/InboxRow.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+import { toSystemTime } from '@/composables/event'
+import { useInboxActions } from '@/composables/inboxActions'
 import { useInboxItems } from '@/composables/inboxItems'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { inboxStore } from '@/stores/inbox'
@@ -157,7 +159,13 @@ import { getSettings } from '@/stores/settings'
 import { sessionStore } from '@/stores/session'
 import { usersStore } from '@/stores/users'
 import { copyToClipboard } from '@/utils'
-import { CHANNELS, channelIcon, getInboxFilters } from '@/utils/inbox'
+import {
+  CHANNELS,
+  channelIcon,
+  getInboxFilters,
+  getSnoozeChoices,
+  itemRoute,
+} from '@/utils/inbox'
 import { SHORTCUTS } from '@/utils/shortcuts'
 import { useInfiniteScroll } from '@vueuse/core'
 import { ScrollArea, TabList, TabTrigger, Tabs, usePageMeta } from 'frappe-ui'
@@ -245,9 +253,10 @@ const channelLabels = {
   Call: __('Missed call'),
 }
 
-// a folder or filter change keeps the others; with no item, none is open
+// a folder or filter change keeps the others; with no item, none is open;
+// another item opens on its own channel's tab, so the pane's tab is dropped
 function inboxRoute({ folder = route.params.folder, item, ...query }) {
-  const merged = { ...route.query, ...query }
+  const merged = { ...route.query, tab: null, ...query }
   for (const key of Object.keys(merged)) if (!merged[key]) delete merged[key]
   return {
     name: 'Inbox',
@@ -362,11 +371,16 @@ const emptyState = computed(() => {
   }
 })
 
-// right-click on a row: open it in a new tab, copy its link, mark it read or unread
+// right-click on a row: Done, Snooze and Assign to me where the user may,
+// mark it read or unread, open its lead or deal, copy its link
 const aim = useMenuAim((target) => {
   const name = target.closest?.('[data-item]')?.dataset.item
   return rows.value.find((row) => row.name === name) || null
 })
+// an action on the open row moves to the next one; on another row only drops it
+const rowActions = useInboxActions((name) =>
+  name === openName.value ? onRemoved(name) : removeRows([name]),
+)
 const rowMenuGroups = computed(() => {
   const row = aim.aimed.value
   if (!row) return []
@@ -375,22 +389,10 @@ const rowMenuGroups = computed(() => {
       router.resolve(inboxRoute({ item: row.name })).href,
       window.location.origin,
     ).href
+  const own = isOwn(row)
   return [
-    {
-      items: [
-        {
-          label: __('Open in new tab'),
-          icon: 'lucide-external-link',
-          onClick: () => window.open(href(), '_blank', 'noopener'),
-        },
-        {
-          label: __('Copy link'),
-          icon: 'lucide-link',
-          onClick: () => copyToClipboard(href()),
-        },
-      ],
-    },
-    isOwn(row) && {
+    { items: itemActions(row, own) },
+    own && {
       items: [
         row.is_read
           ? {
@@ -405,8 +407,58 @@ const rowMenuGroups = computed(() => {
             },
       ],
     },
+    {
+      items: [
+        {
+          label:
+            row.reference_doctype === 'CRM Deal'
+              ? __('Open the deal')
+              : __('Open the lead'),
+          icon: 'lucide-external-link',
+          onClick: () => router.push(itemRoute(row)),
+        },
+        {
+          label: __('Copy link'),
+          icon: 'lucide-link',
+          onClick: () => copyToClipboard(href()),
+        },
+      ],
+    },
   ].filter(Boolean)
 })
+
+// Done on the user's own or an unassigned item, Snooze on their own, Assign to me on any other
+function itemActions(row, own) {
+  const unassigned = !row.user
+  return [
+    (own || unassigned) && {
+      label: __('Done'),
+      icon: 'lucide-check',
+      onClick: () => rowActions.markDone(row),
+    },
+    own && {
+      label: __('Snooze'),
+      icon: 'lucide-alarm-clock',
+      items: [
+        ...getSnoozeChoices().map(({ label, until }) => ({
+          label,
+          icon: 'lucide-clock',
+          onClick: () => rowActions.snooze(row, { until: toSystemTime(until) }),
+        })),
+        {
+          label: __('Until they reply'),
+          icon: 'lucide-reply',
+          onClick: () => rowActions.snooze(row, { untilReply: true }),
+        },
+      ],
+    },
+    !own && {
+      label: __('Assign to me'),
+      icon: 'lucide-user-plus',
+      onClick: () => rowActions.assignToMe(row),
+    },
+  ].filter(Boolean)
+}
 
 // the next page loads as the list nears its end
 const scrollArea = ref(null)

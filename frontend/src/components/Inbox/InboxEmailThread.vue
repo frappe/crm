@@ -1,0 +1,126 @@
+<!-- The Inbox pane's Email tab: the record's emails as threads by subject, each subject once as the title. The latest email is open, older ones fold to one-line cards, and more than three folded in a row keep the first and last two with "N more" between. What the user opens stays open until the item closes. -->
+<template>
+  <ScrollArea ref="scrollArea" class="min-h-0 flex-1">
+    <div
+      class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pt-5"
+      :style="{ paddingBottom: `${bottomInset || 24}px` }"
+    >
+      <section v-for="thread in threads" :key="thread.key" class="space-y-2">
+        <h3 class="pb-2 text-xl font-semibold leading-7 text-ink-gray-8">
+          {{ thread.subject || __('(No subject)') }}
+        </h3>
+        <template v-for="row in thread.rows" :key="row.key">
+          <!-- Suite Mail's fold: a hairline, the count, a hairline -->
+          <Button
+            v-if="row.kind === 'more'"
+            variant="ghost"
+            class="w-full !text-ink-gray-5 [&>span]:flex-1"
+            :aria-label="__('Show {0} more emails', [row.emails.length])"
+            @click="expand(row.emails)"
+          >
+            <span class="flex w-full items-center gap-2 text-xs">
+              <span class="flex-1 border-t border-outline-gray-2" />
+              <span
+                class="lucide-chevrons-up-down size-3.5"
+                aria-hidden="true"
+              />
+              {{ __('{0} more', [row.emails.length]) }}
+              <span class="flex-1 border-t border-outline-gray-2" />
+            </span>
+          </Button>
+          <InboxEmail
+            v-else
+            :email="row.email"
+            :record="record"
+            :user="user"
+            :folded="row.kind === 'folded'"
+            @open="opened.add(row.email.key)"
+            @changed="emit('changed')"
+          />
+        </template>
+      </section>
+    </div>
+  </ScrollArea>
+</template>
+
+<script setup>
+import InboxEmail from '@/components/Inbox/InboxEmail.vue'
+import { foldEmails, groupEmailsBySubject } from '@/utils/inbox'
+import { Button, ScrollArea } from 'frappe-ui'
+import {
+  computed,
+  nextTick,
+  onActivated,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+} from 'vue'
+
+const props = defineProps({
+  /** The record's email rows. */
+  emails: { type: Array, required: true },
+  /** The record, `{ doctype, name }`. */
+  record: { type: Object, required: true },
+  /** The session user's email address. */
+  user: { type: String, required: true },
+  /** Room kept clear at the foot for the composer. */
+  bottomInset: { type: Number, default: 0 },
+})
+
+const emit = defineEmits(['changed'])
+
+// email keys the user opened, and those of "N earlier" lines the user expanded
+const opened = reactive(new Set())
+const expanded = reactive(new Set())
+
+const latest = computed(
+  () =>
+    props.emails.reduce(
+      (last, email) =>
+        !last || (email.timestamp || '') >= (last.timestamp || '')
+          ? email
+          : last,
+      null,
+    )?.key,
+)
+
+const threads = computed(() =>
+  groupEmailsBySubject(props.emails).map((thread) => ({
+    ...thread,
+    rows: foldEmails(thread.emails, {
+      latest: latest.value,
+      opened,
+      expanded,
+    }),
+  })),
+)
+
+function expand(emails) {
+  emails.forEach((email) => expanded.add(email.key))
+}
+
+// the thread opens at the latest email's top, again once its body has drawn
+const scrollArea = ref(null)
+let settle
+async function showLatest() {
+  await nextTick()
+  // scrolls only the thread: scrollIntoView would move the page's hidden overflow too
+  const scroll = () => {
+    const viewport = scrollArea.value?.viewportElement
+    const card = viewport?.querySelector(
+      `[data-email="${CSS.escape(latest.value || '')}"]`,
+    )
+    if (!card) return
+    const offset =
+      card.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+    viewport.scrollTop += offset - 16
+  }
+  scroll()
+  clearTimeout(settle)
+  settle = setTimeout(scroll, 400)
+}
+onMounted(showLatest)
+onActivated(showLatest)
+onBeforeUnmount(() => clearTimeout(settle))
+</script>

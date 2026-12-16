@@ -1,10 +1,21 @@
 import router from '@/router'
 import {
+  channelTab,
+  emailSnippet,
+  foldEmails,
+  getAddressNames,
   getInboxFilters,
+  getPaneTabs,
+  getRecipientSummary,
+  getSnoozeChoices,
+  getShownTab,
   getSnoozeTimes,
+  groupEmailsBySubject,
+  groupMessagesByDay,
   inboxTime,
   itemRoute,
   oneRowPerRecord,
+  threadSubject,
 } from '@/utils/inbox'
 import { dayjs, dayjsLocal, setConfig } from 'frappe-ui'
 
@@ -154,11 +165,182 @@ describe('getSnoozeTimes', () => {
       nextWeek: '2026-12-21 09:00:00',
     })
   })
+  it('labels the choices', () => {
+    expect(
+      getSnoozeChoices(dayjs('2026-12-16 10:15:00')).map((c) => c.label),
+    ).toEqual(['Later today', 'Tomorrow', 'Next week'])
+  })
   it('leaves out later today once three hours on is tomorrow', () => {
     expect(at('2026-12-16 21:30:00').later).toBeUndefined()
   })
   it('counts next week from a Sunday and a Monday', () => {
     expect(at('2026-12-20 10:00:00').nextWeek).toBe('2026-12-21 09:00:00')
     expect(at('2026-12-21 10:00:00').nextWeek).toBe('2026-12-28 09:00:00')
+  })
+})
+
+describe('pane tabs', () => {
+  it('opens on the channel of the latest message', () => {
+    expect(channelTab('Email')).toBe('email')
+    expect(channelTab('WhatsApp')).toBe('whatsapp')
+    expect(channelTab('Call')).toBe('calls')
+  })
+
+  it('has a tab per channel with a message, in fixed order', () => {
+    expect(getPaneTabs({ calls: 2, email: 3, whatsapp: 0 })).toEqual([
+      { value: 'email', count: 3 },
+      { value: 'calls', count: 2 },
+    ])
+  })
+
+  it("shows the query's tab while the record has it, else the item's, else the first", () => {
+    const tabs = getPaneTabs({ email: 1, calls: 1 })
+    const shown = (query, fallback, loaded = true) =>
+      getShownTab({ query, fallback, tabs, loaded })
+    expect(shown('calls', 'email')).toBe('calls')
+    expect(shown('whatsapp', 'email')).toBe('email')
+    expect(shown(undefined, 'whatsapp')).toBe('email')
+    expect(shown('whatsapp', 'email', false)).toBe('whatsapp')
+    expect(shown('other', 'calls', false)).toBe('calls')
+    expect(getShownTab({ fallback: 'calls', tabs: [], loaded: true })).toBe(
+      'calls',
+    )
+  })
+})
+
+describe('email threads', () => {
+  const email = (key, timestamp, subject = 'Pricing') => ({
+    key,
+    timestamp,
+    data: { subject },
+  })
+
+  it('reads Re: and Fwd: as the same thread', () => {
+    expect(threadSubject('Re: RE: Fwd: Pricing ')).toBe('Pricing')
+    expect(threadSubject('AW: Pricing')).toBe('Pricing')
+    expect(threadSubject('Reply needed')).toBe('Reply needed')
+    expect(threadSubject(null)).toBe('')
+  })
+
+  it('groups by subject, in time order, threads by their latest email', () => {
+    const threads = groupEmailsBySubject([
+      email('c', '2026-12-03', 'Re: pricing'),
+      email('a', '2026-12-01'),
+      email('b', '2026-12-02', 'Demo'),
+    ])
+    expect(threads.map((t) => [t.subject, t.emails.map((e) => e.key)])).toEqual(
+      [
+        ['Demo', ['b']],
+        ['Pricing', ['a', 'c']],
+      ],
+    )
+  })
+
+  const emails = ['a', 'b', 'c', 'd', 'e', 'f'].map((key, i) =>
+    email(key, `2026-12-0${i + 1}`),
+  )
+  const fold = (opened = [], expanded = []) =>
+    foldEmails(emails, {
+      latest: 'f',
+      opened: new Set(opened),
+      expanded: new Set(expanded),
+    }).map((row) =>
+      row.kind === 'more'
+        ? `${row.emails.length} more`
+        : `${row.kind} ${row.email.key}`,
+    )
+
+  it('opens the latest email and keeps the first and last two of more than three folded', () => {
+    expect(fold()).toEqual([
+      'folded a',
+      '2 more',
+      'folded d',
+      'folded e',
+      'open f',
+    ])
+  })
+
+  it('keeps a clicked email open and folds the rest around it', () => {
+    expect(fold(['b'])).toEqual([
+      'folded a',
+      'open b',
+      'folded c',
+      'folded d',
+      'folded e',
+      'open f',
+    ])
+    expect(fold(['a'])).toEqual([
+      'open a',
+      'folded b',
+      '1 more',
+      'folded d',
+      'folded e',
+      'open f',
+    ])
+  })
+
+  it('shows an expanded run one line per email', () => {
+    expect(fold([], ['c'])).toEqual([
+      'folded a',
+      'folded b',
+      'folded c',
+      'folded d',
+      'folded e',
+      'open f',
+    ])
+  })
+
+  it("folds an email's first words without the quoted reply", () => {
+    expect(
+      emailSnippet(
+        '<p>Hi,</p><p>Thanks,  see\n you</p><div class="gmail_quote">old</div><blockquote>older</blockquote>',
+      ),
+    ).toBe('Hi, Thanks, see you')
+    expect(emailSnippet(null)).toBe('')
+  })
+
+  it('names the recipients, the user as me', () => {
+    expect(
+      getAddressNames(
+        '"Silva, Ana" <ana@x.com>, bo@y.com, Me <ME@z.com>',
+        'me@z.com',
+      ),
+    ).toEqual([
+      { name: 'Silva, Ana', address: 'ana@x.com' },
+      { name: 'bo@y.com', address: 'bo@y.com' },
+      { name: 'me', address: 'ME@z.com' },
+    ])
+    expect(getAddressNames('', 'me@z.com')).toEqual([])
+  })
+
+  it('sums up the recipients in a line, Cc after To', () => {
+    const email = { to: 'Me <me@z.com>, Mark <mark@x.com>', cc: 'bo@y.com' }
+    expect(getRecipientSummary(email, 'me@z.com')).toBe('to me, Mark, bo@y.com')
+    expect(getRecipientSummary({}, 'me@z.com')).toBe('')
+  })
+})
+
+describe('groupMessagesByDay', () => {
+  it('labels each day once: Today, Yesterday, then the date', () => {
+    const now = dayjsLocal('2026-12-16 15:00:00')
+    const message = (name, creation) => ({ name, creation })
+    const days = groupMessagesByDay(
+      [
+        message('a', '2025-12-31 10:00:00'),
+        message('b', '2026-12-14 10:00:00'),
+        message('c', '2026-12-15 10:00:00'),
+        message('d', '2026-12-16 09:00:00'),
+        message('e', '2026-12-16 10:00:00'),
+      ],
+      now,
+    )
+    expect(
+      days.map((d) => [d.label, d.messages.map((m) => m.name).join('')]),
+    ).toEqual([
+      ['Dec 31, 2025', 'a'],
+      ['Mon, Dec 14', 'b'],
+      ['Yesterday', 'c'],
+      ['Today', 'de'],
+    ])
   })
 })

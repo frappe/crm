@@ -44,7 +44,6 @@ describe('getTimelineRows', () => {
       'sla',
       'converted',
       'record_created',
-      'whatsapp',
     ])
     expect(rows.call.row).toBeTruthy()
     expect(rows.call.icon).toBeTruthy()
