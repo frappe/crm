@@ -5,9 +5,12 @@ import requests
 from frappe import _
 from frappe.integrations.utils import create_request_log
 
-from crm.integrations.api import find_contact_by_phone_number
+from crm.api.deprecation import moved_to
+from crm.api.integrations import telephony
 from crm.integrations.exotel.sla import enqueue_call_response
-from crm.utils import sales_user_only
+from crm.integrations.phone_lookup import find_contact_by_phone_number
+
+EXOTEL_TIMEOUT = 30
 
 # Endpoints for webhook
 
@@ -85,73 +88,9 @@ def handle_request(**kwargs):
 
 # Outgoing Call
 @frappe.whitelist(methods=["POST"])
-@sales_user_only
+@moved_to(telephony.make_a_call)
 def make_a_call(to_number: str):
-	if not is_integration_enabled():
-		frappe.throw(_("Please setup Exotel integration"), title=_("Integration Not Enabled"))
-
-	endpoint = get_exotel_endpoint("Calls/connect.json?details=true")
-
-	from_number, caller_id = frappe.get_value(
-		"CRM Telephony Agent", {"user": frappe.session.user}, ["mobile_no", "exotel_number"]
-	) or (None, None)
-
-	if not caller_id:
-		frappe.throw(
-			_("You do not have Exotel Number set in your Telephony Agent"), title=_("Exotel Number Missing")
-		)
-
-	if caller_id and caller_id not in get_all_exophones():
-		frappe.throw(_("Exotel Number {0} is not valid").format(caller_id), title=_("Invalid Exotel Number"))
-
-	if not from_number:
-		frappe.throw(
-			_("You do not have mobile number set in your Telephony Agent"), title=_("Mobile Number Missing")
-		)
-
-	record_call = frappe.db.get_single_value("CRM Exotel Settings", "record_call")
-
-	call_log_creation_failed = False
-	try:
-		response = requests.post(
-			endpoint,
-			data={
-				"From": from_number,
-				"To": to_number,
-				"CallerId": caller_id,
-				"Record": "true" if record_call else "false",
-				"StatusCallback": get_status_updater_url(),
-				"StatusCallbackEvents[0]": "terminal",
-				"StatusCallbackEvents[1]": "answered",
-			},
-		)
-		response.raise_for_status()
-	except requests.exceptions.HTTPError:
-		if exc := response.json().get("RestException"):
-			frappe.throw(exc.get("Message"), title=_("Exotel Exception"))
-	else:
-		res = response.json()
-		call_payload = res.get("Call", {})
-
-		try:
-			create_call_log(
-				call_id=call_payload.get("Sid"),
-				from_number=call_payload.get("From"),
-				to_number=call_payload.get("To"),
-				medium=call_payload.get("PhoneNumberSid"),
-				call_type="Outgoing",
-				agent=frappe.session.user,
-			)
-		except Exception:
-			frappe.db.rollback()
-			frappe.log_error(title="Error while creating Exotel call log")
-			frappe.db.commit()
-			call_log_creation_failed = True
-
-	call_details = response.json().get("Call", {})
-	call_details["CallSid"] = call_details.get("Sid", "")
-	call_details["call_log_creation_failed"] = call_log_creation_failed
-	return call_details
+	return telephony.make_a_call(to_number)
 
 
 def get_exotel_endpoint(action=None, version="v1"):
@@ -168,7 +107,7 @@ def get_exotel_endpoint(action=None, version="v1"):
 
 def get_all_exophones():
 	endpoint = get_exotel_endpoint("IncomingPhoneNumbers", "v2_beta")
-	response = requests.get(endpoint)
+	response = requests.get(endpoint, timeout=EXOTEL_TIMEOUT)
 	return [phone.get("friendly_name") for phone in response.json().get("incoming_phone_numbers", [])]
 
 
@@ -199,7 +138,6 @@ def validate_request():
 		frappe.throw(_("Unauthorized request"), exc=frappe.PermissionError)
 
 
-@frappe.whitelist()
 def is_integration_enabled():
 	return frappe.db.get_single_value("CRM Exotel Settings", "enabled", True)
 

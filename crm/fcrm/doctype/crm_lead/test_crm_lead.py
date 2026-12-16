@@ -461,6 +461,16 @@ class TestCRMLead(IntegrationTestCase):
 				lead.reload()
 				self.assertFalse(lead.converted)
 
+	def test_cannot_convert_lead_twice(self):
+		"""A converted lead refuses another conversion unless asked to create one."""
+		lead = create_lead(first_name="Twice")
+		deal = convert_to_deal(lead=lead.name)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "already converted"):
+			convert_to_deal(lead=lead.name)
+		self.assertEqual(convert_to_deal(lead=lead.name, if_converted="Return Existing"), deal)
+		self.assertEqual(frappe.db.count("CRM Deal", {"lead": lead.name}), 1)
+
 	def test_convert_to_deal_api_with_existing_records(self):
 		"""Test convert_to_deal API with existing contact and organization parameters"""
 		# Create existing contact

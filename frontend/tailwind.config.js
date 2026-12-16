@@ -5,6 +5,9 @@ export default {
   content: [
     './index.html',
     './src/**/*.{vue,js,ts,jsx,tsx}',
+    '../crm/crm_pages/**/*.{vue,js,ts,jsx,tsx}',
+    // other bench apps' crm_pages folders, which CRM's build collects (app-pages.js)
+    '../../*/*/crm_pages/**/*.{vue,js,ts,jsx,tsx}',
     ...frappeUIContent,
     // @whatsapp/ui source, beside CRM or the pinned release whatsapp-ui.js clones — its icons
     // are `lucide-*` utility classes, and unscanned source fails silently as blank icons
@@ -12,6 +15,9 @@ export default {
     './.cache/whatsapp/*/ui/src/**/*.{vue,js,ts,jsx,tsx}',
     // linked @framework/ui source, for the Grid and Link the account form uses
     '../../frappe/ui/src/**/*.{vue,js,ts,jsx,tsx}',
+    // Flow's chat source, which the Chat page imports
+    '../../frappe/flow/frontend/src/**/*.{vue,js}',
+    '../../frappe/flow/harness/ui/core/src/**/*.{vue,js}',
   ],
   safelist: [
     '!text-gray-700',

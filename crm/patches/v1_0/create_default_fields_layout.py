@@ -1,5 +1,2 @@
-from crm.install import add_default_fields_layout
-
-
 def execute():
-	add_default_fields_layout()
+	"""CRM's layouts ship as app files now (crm_pages/doctypes/<folder>/layouts.json); a site keeps no copy."""

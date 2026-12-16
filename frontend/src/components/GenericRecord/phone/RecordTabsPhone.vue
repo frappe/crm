@@ -115,6 +115,7 @@
             :name="name"
             :timelineRows="timelineRows"
             :activities="getTabActivities(current)"
+            :pinnedLast="current.pinnedLast"
             :allActivities="timeline.data"
             :loading="timeline.loading"
             :paginate="current.value === 'activity' ? paginate : null"

@@ -103,9 +103,6 @@ vi.mock('@/composables/useAttachments', () => ({
   useAttachments: () => ({ trackOldFile() {}, processPendingDeletions() {} }),
 }))
 vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
-vi.mock('@/components/Modals/SidePanelModal.vue', () => ({
-  default: { render: () => null },
-}))
 
 const FIELDS = vi.hoisted(() => [
   {
@@ -335,6 +332,49 @@ describe('page script field properties on the side panel', () => {
     expect(router.replace).toHaveBeenCalledWith(
       expect.objectContaining({ hash: '#details' }),
     )
+  })
+})
+
+describe('side panel sections that hide', () => {
+  const field = (fieldname) => FIELDS.filter((f) => f.fieldname === fieldname)
+  const sections = [
+    { name: 'deal', label: 'Deal', columns: [{ fields: field('status') }] },
+    {
+      name: 'won',
+      label: 'Won details',
+      depends_on: 'eval:doc.status == "Won"',
+      columns: [{ fields: field('next_step') }],
+    },
+    {
+      name: 'never',
+      label: 'Never shown',
+      hidden: true,
+      columns: [{ fields: field('website') }],
+    },
+  ]
+
+  it("hides a hidden section, and one whose condition is false until its field's value makes it true", async () => {
+    const record = await openPanel(null, FIELDS, { sections })
+    expect(rest('status')).toBeTruthy()
+    expect(rest('next_step')).toBeNull()
+    expect(rest('website')).toBeNull()
+
+    record.document.doc.status = 'Won'
+    await settle()
+    expect(rest('next_step')).toBeTruthy()
+    expect(host.textContent).toContain('Won details')
+    expect(rest('website')).toBeNull()
+  })
+
+  it("lets a script's hidden win over the condition", async () => {
+    await openPanel(
+      'export default { fields: { won: { hidden: false } } }',
+      FIELDS,
+      {
+        sections,
+      },
+    )
+    expect(rest('next_step')).toBeTruthy()
   })
 })
 

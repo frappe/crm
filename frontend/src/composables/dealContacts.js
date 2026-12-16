@@ -1,13 +1,12 @@
-import ContactModal from '@/components/Modals/ContactModal.vue'
 import { callEnabled } from '@/composables/telephony'
 import { useDocument } from '@/data/document'
 import { globalStore } from '@/stores/global'
-import { showComponentDialog } from '@/utils/componentDialogs'
+import { createFromList } from '@/utils/createRecord'
 import { getContactName } from '@/utils/contactList'
 import { withRecipientConfirmation } from '@/utils/whatsappRecipient'
 import { call, createResource, toast } from 'frappe-ui'
 
-const DEAL_API = 'crm.fcrm.doctype.crm_deal.crm_deal'
+const DEAL_API = 'crm.api.deal'
 
 /**
  * A deal's contacts, primary first (get_deal_contacts), and the changes to
@@ -16,7 +15,8 @@ const DEAL_API = 'crm.fcrm.doctype.crm_deal.crm_deal'
  */
 export function useDealContacts(dealId) {
   const contacts = createResource({
-    url: 'crm.fcrm.doctype.crm_deal.api.get_deal_contacts',
+    url: 'crm.api.deal.ui.get_deal_contacts',
+    method: 'GET',
     params: { name: dealId },
     cache: ['deal_contacts', dealId],
   })
@@ -69,16 +69,14 @@ export function useDealContacts(dealId) {
 
   // the contact form, with the typed name and the deal's organization filled
   // in; the new contact joins the deal
-  function create(fullName, organization) {
+  async function create(fullName, organization) {
     const [firstName, ...lastName] = (fullName || '').trim().split(/\s+/)
-    showComponentDialog(ContactModal, {
-      contact: {
-        first_name: firstName,
-        last_name: lastName.join(' '),
-        company_name: organization,
-      },
-      options: { redirect: false, afterInsert: (doc) => add(doc.name) },
+    const doc = await createFromList('Contact', {
+      first_name: firstName,
+      last_name: lastName.join(' '),
+      company_name: organization,
     })
+    if (doc?.name) add(doc.name)
   }
 
   // the picker's filters: contacts already on the deal are left out

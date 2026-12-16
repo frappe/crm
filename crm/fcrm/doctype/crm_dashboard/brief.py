@@ -93,6 +93,9 @@ class NewForYou(AssignedToMe):
 	def fields(self, doctype: str, table) -> list:
 		return [*super().fields(doctype, table), table.source]
 
+	def counts_by_doctype(self) -> dict:
+		return {doctype: self._count(doctype) for doctype in self.doctypes}
+
 
 class WaitingOnMe(RepliesWaiting):
 	def filtered(self, doctype: str, table):
@@ -104,7 +107,7 @@ class WaitingOnMe(RepliesWaiting):
 
 
 class NoNextStepNotListed(NoNextStep):
-	"""Waiting records and new leads already have their own item in the Brief."""
+	"""Waiting and new records already have their own item in the Brief."""
 
 	def filtered(self, doctype: str, table):
 		query = (
@@ -113,11 +116,9 @@ class NoNextStepNotListed(NoNextStep):
 			.where(idle_since(table) >= window_start())
 			.where(table.awaiting_reply_since.isnull())
 		)
-		if doctype != "CRM Lead":
-			return query
-		new_lead = frappe.qb.DocType("CRM Lead").as_("new_lead")
-		new_leads = NewForYou(("CRM Lead",), self.scope).query("CRM Lead", new_lead).select(new_lead.name)
-		return query.where(table.name.notin(new_leads))
+		new = frappe.qb.DocType(doctype).as_("new_record")
+		new_records = NewForYou((doctype,), self.scope).query(doctype, new).select(new.name)
+		return query.where(table.name.notin(new_records))
 
 
 class ClientsWaiting(TeamRepliesWaiting):
@@ -310,22 +311,21 @@ class MineBrief(Brief):
 			"waiting": WaitingOnMe(self.doctypes, self.scope),
 			"tasks": RecentFollowUpsDue(self.doctypes, self.scope),
 			"idle": NoNextStepNotListed(self.doctypes, self.scope),
+			"new": NewForYou(self.doctypes, self.scope),
 		}
-		if "CRM Lead" in self.doctypes:
-			widgets["new"] = NewForYou(("CRM Lead",), self.scope)
 		return widgets
 
 	def summary(self) -> dict:
 		widgets = self.widgets()
-		widgets["waiting"].row_limit = widgets["tasks"].row_limit = MORE_LIMIT
-		counts = {key: widget.count() for key, widget in widgets.items()}
+		widgets["waiting"].row_limit = widgets["tasks"].row_limit = widgets["new"].row_limit = MORE_LIMIT
+		counts = self.counts(widgets)
 		rows = {
 			"waiting": [{**row, "kind": "waiting"} for row in widgets["waiting"].rows()],
 			"follow_ups": [
 				*({**row, "kind": "follow_up"} for row in widgets["tasks"].rows()),
 				*({**row, "kind": "no_next_step"} for row in widgets["idle"].rows()),
 			],
-			"new": new_items(widgets["new"].rows(), counts["new"]) if "new" in widgets else [],
+			"new": new_items(widgets["new"].rows(), counts["new_by_doctype"]),
 		}
 		shown = allocate(rows, MINE_SLOTS)
 		set_last_emails(shown["waiting"])
@@ -338,7 +338,17 @@ class MineBrief(Brief):
 		}
 
 	def count(self) -> int:
-		return headline({key: widget.count() for key, widget in self.widgets().items()})
+		return headline(self.counts(self.widgets()))
+
+	def counts(self, widgets: dict) -> dict:
+		counts = {key: widget.count() for key, widget in widgets.items() if key != "new"}
+		new = widgets["new"].counts_by_doctype()
+		return {
+			**counts,
+			"new": sum(new.values()),
+			"new_items": sum(1 for n in new.values() if n),
+			"new_by_doctype": new,
+		}
 
 	def older_widgets(self) -> dict:
 		return {
@@ -353,12 +363,12 @@ class MineBrief(Brief):
 
 def headline(counts: dict) -> int:
 	"""Idle records count only when the Brief has room to show them, or they swamp the number."""
-	counts = {"new": 0, **counts}
+	counts = {"new": 0, "new_items": 0, **counts}
 	taken = allocate(
 		{
 			"waiting": range(counts["waiting"]),
 			"follow_ups": range(counts["tasks"] + counts["idle"]),
-			"new": range(min(counts["new"], 1)),
+			"new": range(counts["new_items"]),
 		},
 		MINE_SLOTS,
 	)
@@ -377,12 +387,14 @@ def more_records(rows: dict, shown: dict) -> dict:
 	return more
 
 
-def new_items(rows: list, count: int) -> list:
-	if not rows:
-		return []
-	newest = rows[0]
-	names = [row["title"] or row["name"] for row in rows[:3]]
-	return [{**newest, "kind": "new", "count": count, "names": names}]
+def new_items(rows: list, counts: dict) -> list:
+	"""One item per record type, as each opens its own list; rows come newest first."""
+	items = []
+	for doctype in dict.fromkeys(row["doctype"] for row in rows):
+		of_type = [row for row in rows if row["doctype"] == doctype]
+		names = [row["title"] or row["name"] for row in of_type[:3]]
+		items.append({**of_type[0], "kind": "new", "count": counts[doctype], "names": names})
+	return items
 
 
 def without_zeros(counts: dict) -> dict:

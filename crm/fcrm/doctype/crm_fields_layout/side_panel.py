@@ -1,8 +1,8 @@
-import json
-
 import frappe
 from frappe import _
 from frappe.model import no_value_fields, table_fields
+
+from crm.form_layout.site_layout import get_layout
 
 # too tall or too wide for a side panel row
 NOT_IN_SIDE_PANEL = (
@@ -47,16 +47,12 @@ def get_default_side_panel(doctype: str) -> list[dict]:
 
 
 def get_side_panel_layout(doctype: str) -> list[dict]:
-	"""The doctype's saved Side Panel sections, or get_default_side_panel's when none are saved.
+	"""The doctype's Side Panel sections (the site's, else its app's), or get_default_side_panel's.
 
 	An empty saved layout falls back too, as in get_fields_layout: the layout editor starts from
 	the default sections. Fallback sections carry `is_default`, so the generic desktop record page
 	hides them until a layout is saved; built-in pages and the phone page still show them.
 	"""
-	layouts = frappe.get_list(
-		"CRM Fields Layout", filters={"dt": doctype, "type": "Side Panel"}, pluck="layout", limit=1
-	)
-	layout = json.loads(layouts[0]) if layouts and layouts[0] else None
-	if layout:
+	if layout := get_layout(doctype, "Side Panel"):
 		return layout
 	return [{**section, "is_default": True} for section in get_default_side_panel(doctype)]

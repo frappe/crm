@@ -2,7 +2,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import get_url
 
-from crm.api import list_view, record
+from crm.api import lists as list_api
+from crm.api import record
 from crm.api.generic_pages import (
 	check_doctype_opens,
 	clear_doctype_slugs,
@@ -11,7 +12,7 @@ from crm.api.generic_pages import (
 	get_url_to_page,
 	has_hand_built_page,
 )
-from crm.api.view_defaults import get_standard_view_defaults
+from crm.api.lists.view_defaults import get_standard_view_defaults
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
 	create_or_update_standard_view,
@@ -133,8 +134,8 @@ class TestGenericPages(IntegrationTestCase):
 	def test_generic_apis_give_the_same_answer(self):
 		frappe.set_user(SALES_USER)
 		calls = (
-			lambda doctype: list_view.get_list_view(doctype, page_length=1),
-			lambda doctype: list_view.get_kanban_view(doctype),
+			lambda doctype: list_api.get_list_view(doctype, page_length=1),
+			lambda doctype: list_api.get_kanban_view(doctype),
 			lambda doctype: record.get_activities(doctype, doctype),
 			lambda doctype: record.update_record(doctype, doctype, {}, {}),
 		)
@@ -175,8 +176,14 @@ class TestGenericPages(IntegrationTestCase):
 		self.assertEqual(get_standard_view_defaults("CRM Organization")["column_field"], "no_of_employees")
 		self.assertEqual(get_standard_view_defaults("CRM Lead")["column_field"], "status")
 
+	def test_doctype_with_no_status_or_select_field(self):
+		# Group by falls back to owner; kanban has no field, and the list page asks for one
+		defaults = get_standard_view_defaults("FCRM Note")
+		self.assertEqual(defaults["group_by_field"], "owner")
+		self.assertIsNone(defaults["column_field"])
+
 	def test_moved_organization_kanban_runs_on_its_select_field(self):
-		view = list_view.get_kanban_view("CRM Organization", filters={})
+		view = list_api.get_kanban_view("CRM Organization", filters={})
 		self.assertEqual(view["view"]["column_field"], "no_of_employees")
 		self.assertEqual([column["name"] for column in view["columns"][:2]], ["1-10", "11-50"])
 
@@ -211,9 +218,10 @@ class TestUrlToPage(IntegrationTestCase):
 		self.assertEqual(get_url_to_page("CRM Lead", ""), get_url("/crm/leads"))
 		self.assertEqual(get_url_to_page(READABLE, ""), get_url("/crm/todo"))
 
-	def test_built_in_page_without_a_record_page_opens_its_list(self):
-		self.assertEqual(get_url_to_page("CRM Task", "TASK-1"), get_url("/crm/tasks"))
-		self.assertEqual(get_url_to_page("FCRM Note", "NOTE-1"), get_url("/crm/notes"))
+	def test_dialog_record_has_an_address_under_its_list(self):
+		self.assertEqual(get_url_to_page("CRM Task", "TASK-1"), get_url("/crm/tasks/TASK-1"))
+		self.assertEqual(get_url_to_page("FCRM Note", "NOTE-1"), get_url("/crm/notes/NOTE-1"))
+		self.assertEqual(get_url_to_page("CRM Call Log", "CALL-1"), get_url("/crm/call-logs/CALL-1"))
 
 	def test_generic_page(self):
 		self.assertEqual(get_url_to_page(READABLE), get_url("/crm/todo"))

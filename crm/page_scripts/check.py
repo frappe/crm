@@ -1,3 +1,4 @@
+from crm.page_scripts.apps import PageApps
 from crm.page_scripts.checker import CheckerUnavailable, run_checker
 from crm.page_scripts.fields import ListFields
 from crm.page_scripts.methods import MethodCall
@@ -44,6 +45,8 @@ class ScriptCheck:
 			self.check_method(method)
 		if result["definition"] is not None:
 			builtin = {key: names.get_builtin_names(key) for key in ITEM_LABELS if key in self.schema.keys}
+			if "tabs" in builtin:
+				builtin["tabs"] = list(dict.fromkeys(builtin["tabs"] + result.get("appTabs", [])))
 			self.summary = get_summary(result["definition"], builtin)
 		return self
 
@@ -70,15 +73,27 @@ class ScriptCheck:
 			"knownNames": names.get_known_names(),
 			"docFields": names.doc_fields,
 			"tables": list(names.tables),
+			**self.get_app_request(),
 		}
 		if self.schema.view == "Form":
 			return request
 		fields = ListFields(self.schema)
 		return {
 			**request,
-			"knownNames": {"fields": fields.names},
+			"knownNames": {"fields": fields.names, "added": names.app_items},
 			"rowFields": fields.default_names,
+			"selectOptions": fields.select_options,
 			"fetchSources": self.get_fetch_sources(),
+			**({"fieldTypes": fields.field_types} if self.schema.view == "Cards" else {}),
+		}
+
+	def get_app_request(self) -> dict:
+		"""The installed apps' commands, the bench's other apps, and the doctype's views.json merged from its layers."""
+		apps = PageApps()
+		return {
+			"commands": apps.get_commands(),
+			"otherApps": apps.other_apps,
+			"views": apps.get_views(self.schema.doctype),
 		}
 
 	def get_fetch_sources(self) -> list[str]:

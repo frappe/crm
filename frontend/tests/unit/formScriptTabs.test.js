@@ -3,6 +3,15 @@ import { mergeFormTabs } from '@/utils/formTabs'
 
 let listResourceOptions = null
 
+vi.mock('@/data/userLayout', () => ({
+  USER_LAYOUT: 'user-layout',
+  getUserLayout: () => ({
+    data: {},
+    fetched: true,
+    promise: Promise.resolve(),
+  }),
+  hasUserLayout: (layout) => Boolean(layout) && Object.keys(layout).length > 0,
+}))
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
     listResourceOptions = options

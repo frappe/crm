@@ -70,7 +70,7 @@ import {
   renderEmailSubject,
 } from '@/composables/emailSubject'
 import { getMeta } from '@/stores/meta'
-import { Button, Combobox, FormControl, createResource } from 'frappe-ui'
+import { Button, Combobox, FormControl, useList } from 'frappe-ui'
 import { nextTick, reactive } from 'vue'
 
 const props = defineProps({
@@ -134,15 +134,11 @@ function fieldOptions(doctype) {
 // Preview against the most recently updated lead or deal
 const latest = {}
 for (const { doctype } of doctypes) {
-  latest[doctype] = createResource({
-    url: 'frappe.client.get_list',
-    params: {
-      doctype,
-      fields: ['*'],
-      order_by: 'modified desc',
-      limit_page_length: 1,
-    },
-    auto: true,
+  latest[doctype] = useList({
+    doctype,
+    fields: ['*'],
+    orderBy: 'modified desc',
+    limit: 1,
   })
 }
 

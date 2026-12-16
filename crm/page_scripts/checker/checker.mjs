@@ -5105,13 +5105,15 @@ var MAX_DEPTH = 20;
 * and any other expression as an "unknown" stub that passes every check.
 * `functions` holds each stub's syntax node, `lines` the line of each path,
 * `methods` the method paths of `run` properties, with the argument names a
-* click sends when they can be read.
+* click sends when they can be read, and `dynamicMethods` the `run` values
+* built from parts, whose method name it cannot read.
 */
 var Definition = class {
 	constructor(program) {
 		this.functions = /* @__PURE__ */ new Map();
 		this.lines = /* @__PURE__ */ new Map();
 		this.methods = [];
+		this.dynamicMethods = [];
 		this.declarations = getTopLevelDeclarations(program);
 	}
 	static isUnknown(value) {
@@ -5124,7 +5126,7 @@ var Definition = class {
 			case "ObjectExpression": return this.buildObject(node, path, depth);
 			case "ArrayExpression": return node.elements.map((element, index) => element && element.type !== "SpreadElement" ? this.build(element, `${path}.${index}`, depth + 1) : unknown());
 			case "Literal": return node.regex ? unknown() : node.value;
-			case "TemplateLiteral": return node.quasis.map((quasi) => quasi.value.cooked).join("");
+			case "TemplateLiteral": return node.expressions.length ? unknown() : node.quasis[0].value.cooked;
 			case "FunctionExpression":
 			case "ArrowFunctionExpression":
 			case "FunctionDeclaration": return this.stub(node);
@@ -5149,10 +5151,15 @@ var Definition = class {
 				path: path ? `${path}.run` : "run",
 				line: run.loc.start.line
 			};
+			const args = object.args !== void 0 || object.form !== void 0 ? null : getRunArguments(object.input);
 			this.methods.push({
 				...method,
-				arguments: getRunArguments(object.input)
+				arguments: args
 			});
+		}
+		if (run && this.isBuiltString(run.value)) {
+			const runPath = path ? `${path}.run` : "run";
+			this.dynamicMethods.push(getDynamicMethodProblem(runPath, run));
 		}
 		return object;
 	}
@@ -5160,6 +5167,11 @@ var Definition = class {
 		if (node.name === "undefined") return void 0;
 		const declaration = this.declarations.get(node.name);
 		return declaration ? this.build(declaration, path, depth + 1) : unknown();
+	}
+	isBuiltString(node) {
+		const value = node.type === "Identifier" ? this.declarations.get(node.name) : node;
+		if (value?.type === "TemplateLiteral") return value.expressions.length > 0;
+		return value?.type === "BinaryExpression" && value.operator === "+";
 	}
 	stub(node) {
 		const stub = () => {};
@@ -5227,6 +5239,15 @@ function translatedText(node) {
 	const [first] = node.arguments;
 	return node.callee.type === "Identifier" && node.callee.name === "__" && first?.type === "Literal" && typeof first.value === "string" ? first.value : null;
 }
+/** A warning for a method name built at run time, which the checker cannot look up. */
+function getDynamicMethodProblem(path, node) {
+	return {
+		path,
+		code: "dynamic_method",
+		message: `The method name of ${path} is built at run time, so it cannot be checked: use a string literal`,
+		line: node.loc.start.line
+	};
+}
 function unknown() {
 	const stub = () => {};
 	stub[UNKNOWN] = true;
@@ -5251,17 +5272,20 @@ var COLUMN = Symbol("column");
 * Checks what handlers and properties do with `page`: unknown commands,
 * assignments to `page`, fieldnames read or written on `page.doc` that the
 * doctype lacks, the method paths of literal `page.call('a.b')` with the keys
-* of a literal argument object, literal tab names of `page.tabs.activate`,
+* of a literal argument object (a warning when the path is not a literal), literal tab names of `page.tabs.activate`,
 * and promises in a function that gives a property its value. A function's
 * parameters are as `functionParams` names them (`page` first unless the
 * schema says otherwise, such as `(value, row)` for a column's format), and
 * any parameter named `page` is `page`; `const doc = page.doc` and
 * `({ doc }) =>` follow. On a list, `page` names of another view are refused,
 * and with `rowFields` (what every row loads, plus `fetch`), a `row.<field>`
-* read of another field is refused: the row does not have it.
+* read of another field is refused: the row does not have it. `commands` are
+* the installed apps' declarations by app: `page.<app>.<command>` must be one,
+* on a view it works on, with one object of the named arguments its `args`
+* lists. An app in `otherApps` is on the bench but not installed.
 */
 var AccessChecker = class {
-	constructor({ schema, doctype, docFields, tables, tabs, functionParams, valueFunctions, rowFields, listFields, report }) {
+	constructor({ schema, doctype, docFields, tables, tabs, functionParams, valueFunctions, rowFields, listFields, commands = {}, otherApps = [], report }) {
 		this.schema = schema;
 		this.page = schema.pageSpec;
 		this.doctype = doctype;
@@ -5272,13 +5296,16 @@ var AccessChecker = class {
 		this.valueFunctions = valueFunctions;
 		this.rowFields = rowFields && new Set(rowFields);
 		this.listFields = new Set(listFields);
+		this.commands = commands;
+		this.otherApps = otherApps;
 		this.report = report;
 		this.promiseCommands = new Set(Object.entries(this.page.signatures).filter(([, signature]) => signature.includes("promise")).map(([name]) => name));
 		this.methods = [];
 		this.topNames = /* @__PURE__ */ new Set([
 			...this.page.reads,
 			...Object.keys(this.page.groups),
-			...this.page.commands
+			...this.page.commands,
+			...Object.keys(commands)
 		]);
 	}
 	check(program) {
@@ -5391,6 +5418,7 @@ var AccessChecker = class {
 		if (!this.checkPageName(name, node, next)) return;
 		if (name === "doc" && next) return this.checkField(getMemberName(next), next, accessLevel(next));
 		if (this.page.groups[name] && next) return this.checkGroupCommand(name, next);
+		if (Object.hasOwn(this.commands, name) && next) return this.checkAppCommand(name, next);
 		if (parent.type === "CallExpression" && parent.callee === node) this.checkCall(name, parent);
 	}
 	checkPageName(name, node, next = null) {
@@ -5403,8 +5431,44 @@ var AccessChecker = class {
 			this.problem(path, "not_on_page", message, node, known, "error");
 			return false;
 		}
-		this.problem(`page.${name}`, "unknown_command", `Unknown page command '${name}'`, node, known);
+		const message = this.otherApps.includes(name) ? `page.${name}: the ${name} app is not installed on this site` : `Unknown page command '${name}'`;
+		this.problem(`page.${name}`, "unknown_command", message, node, [...known, ...Object.keys(this.commands)]);
 		return false;
+	}
+	checkAppCommand(app, node) {
+		const name = getMemberName(node);
+		if (name == null) return;
+		const commands = this.commands[app];
+		const path = `page.${app}.${name}`;
+		if (!Object.hasOwn(commands, name)) {
+			const names = Object.keys(commands);
+			const message = `${path} does not exist; page.${app} has ${names.join(", ") || "no commands"}`;
+			const known = names.map((command) => `${app}.${command}`);
+			return this.problem(path, "unknown_command", message, node, known);
+		}
+		const command = commands[name];
+		if (command.views && !command.views.includes(this.schema.view)) {
+			const message = `${path} works on ${command.views.join(", ")} pages only`;
+			return this.problem(path, "not_on_page", message, node, void 0, "error");
+		}
+		const call = node.parent;
+		if (call.type === "CallExpression" && call.callee === node) this.checkCommandArguments(path, command.args, call);
+	}
+	checkCommandArguments(path, args, call) {
+		const allowed = getArgumentNames(args);
+		const [first, ...rest] = call.arguments;
+		const isObject = first?.type === "ObjectExpression";
+		if (rest.length || first && !isObject && isCertainValue(first)) {
+			const message = `${path} takes one object of named arguments: ${args}`;
+			return this.problem(path, "method_arguments", message, call);
+		}
+		if (!isObject || !allowed) return;
+		for (const property of first.properties) {
+			const key = getKeyName(property);
+			if (key == null || allowed.includes(key)) continue;
+			const message = `${path}() has no argument '${key}'; it takes ${args}`;
+			this.problem(path, "method_arguments", message, property, allowed);
+		}
 	}
 	checkGroupCommand(group, node) {
 		const name = getMemberName(node);
@@ -5417,7 +5481,7 @@ var AccessChecker = class {
 		}
 		const call = node.parent;
 		if (call.type !== "CallExpression" || call.callee !== node) return;
-		if (group === "fields" && FIELD_COMMANDS.has(name)) this.checkField(getLiteral(call.arguments[0]), call, "error");
+		if (group === "fields" && FIELD_COMMANDS.has(name) && !isInFormHook(call)) this.checkField(getLiteral(call.arguments[0]), call, "error");
 		if (group === "tabs" && name === "activate") this.checkTab(getLiteral(call.arguments[0]), call);
 	}
 	checkTab(name, call) {
@@ -5431,6 +5495,7 @@ var AccessChecker = class {
 	}
 	checkCall(name, call) {
 		const first = getLiteral(call.arguments[0]);
+		if (name === "call" && first == null && call.arguments[0]) this.report(getDynamicMethodProblem("page.call", call));
 		if (name === "call" && first) {
 			const method = {
 				method: first,
@@ -5477,6 +5542,18 @@ var AccessChecker = class {
 		});
 	}
 };
+function getArgumentNames(args) {
+	const match = typeof args === "string" && args.match(/^\(\s*(?:\{([^}]*)\})?\s*\)$/);
+	if (!match) return null;
+	return (match[1] || "").split(",").map((name) => name.trim().split(/[?=:\s]/)[0]).filter(Boolean);
+}
+function isCertainValue(node) {
+	return [
+		"Literal",
+		"TemplateLiteral",
+		"ArrayExpression"
+	].includes(node.type);
+}
 function getCallArguments(node) {
 	if (!node) return {
 		names: [],
@@ -5488,6 +5565,15 @@ function getPromiseMessage({ path, hasPage }, what) {
 	const property = path.split(".").pop();
 	const instead = hasPage ? "Load the data in onOpen (and in onChange of a field it depends on), keep it in page.state, and read page.state here, such as hidden: (page) => !page.state.allowed." : `Read the row instead, and add the fields it needs to fetch.`;
 	return `'${property}' must return its value at once, but ${what} a promise, and a promise is always truthy. ` + instead;
+}
+function isInFormHook(node) {
+	for (let child = node; child.parent; child = child.parent) {
+		const item = child.parent;
+		if (child.type !== "Property" || item.type !== "ObjectExpression") continue;
+		const has = (name) => item.properties.some((p) => p.key?.name === name);
+		if ((has("form") || !has("run")) && ["beforeRun", "defaults"].includes(child.key?.name)) return true;
+	}
+	return false;
 }
 function isUnderPhoneTest(node) {
 	for (let child = node; child.parent && !isFunction(child); child = child.parent) {
@@ -5525,6 +5611,7 @@ function getMemberName(node) {
 	return getLiteral(node.property);
 }
 function getLiteral(node) {
+	if (node?.type === "TemplateLiteral" && !node.expressions.length) return node.quasis[0].value.cooked;
 	return node?.type === "Literal" && typeof node.value === "string" ? node.value : null;
 }
 function accessLevel(node) {
@@ -5537,6 +5624,12 @@ function isFunction(node) {
 		"ArrowFunctionExpression"
 	].includes(node.type);
 }
+var ACTION_KEYS$1 = ["header", "rowActions"];
+var ACTION_REPLACES = [
+	"run",
+	"args",
+	"form"
+];
 var KIND_LABELS = {
 	action: "action",
 	tab: "tab",
@@ -5552,6 +5645,11 @@ var KIND_LABELS = {
 * or properties this page does not have. `knownNames` holds the names the site
 * knows for a key, such as `fields` from the doctype's meta; a key without an
 * entry is not checked for unknown items when its names are dynamic.
+* `knownNames.added` holds, by key, the items an earlier script adds, which a
+* later one may change as it likes.
+* `addedNames` holds the items an earlier layer adds, such as the tabs of the
+* doctype's record.js: a script patches one by name, and every property it
+* sets merges over the item's.
 * `isUnknown` marks a value the caller could not work out, as the server's
 * checker does for an expression it does not run: it passes every check.
 */
@@ -5559,6 +5657,7 @@ function validateDefinition(definition, schema, options) {
 	const context = {
 		schema,
 		knownNames: {},
+		addedNames: {},
 		doctype: "",
 		isUnknown: () => false,
 		...options
@@ -5600,8 +5699,9 @@ function validateObject(context, key, value) {
 }
 function validateValue(context, key, value) {
 	const spec = context.schema.getKey(key);
-	if (context.isUnknown(value) || hasType(spec, value)) return;
-	problem(context, key, "wrong_type", `'${key}' must be ${describeType(spec)}`);
+	if (context.isUnknown(value)) return;
+	if (!hasType(spec, value)) problem(context, key, "wrong_type", `'${key}' must be ${describeType(spec)}`);
+	else if (spec.fieldname && typeof value === "string") validateFieldnames(context, key, [value]);
 }
 function validateItems(context, path, kindName, items) {
 	if (context.isUnknown(items)) return;
@@ -5621,11 +5721,17 @@ function validateItems(context, path, kindName, items) {
 	}
 }
 function validateItemName(context, path, kindName, name, item) {
-	const { schema, knownNames, doctype } = context;
+	const { schema, knownNames, addedNames, doctype } = context;
 	const key = path.split(".")[0];
 	if (!!path.includes(".")) return;
+	if (knownNames.added?.[key]?.includes(name)) {
+		if (ACTION_KEYS$1.includes(key)) validatePatch(context, key, name, item);
+		return;
+	}
 	const builtin = [...schema.getBuiltinNames(key), ...knownNames[key] || []];
 	if (builtin.includes(name)) return validatePatch(context, key, name, item);
+	const added = addedNames[key] || [];
+	if (added.includes(name)) return;
 	if (kindName === "column") return validateFieldnames(context, `${path}.${name}`, [name]);
 	if (kindName === "field") {
 		if (knownNames.fields && !isLayoutPatch(item)) {
@@ -5638,15 +5744,17 @@ function validateItemName(context, path, kindName, name, item) {
 	if (schema.canAdd(kindName, item)) return;
 	const needs = (schema.getKind(kindName).addsWith || []).map((set) => set.join(" and ")).join(", or ");
 	const message = `No ${KIND_LABELS[kindName]} named '${name}' on ${doctype}, and the item has no ${needs} to add one`;
-	problem(context, `${path}.${name}`, "unknown_item", message, builtin);
+	problem(context, `${path}.${name}`, "unknown_item", message, [...builtin, ...added]);
 }
 function validatePatch(context, key, name, item) {
 	const patchable = context.schema.getPatchable(key);
 	if (!patchable) return;
+	const isAction = ACTION_KEYS$1.includes(key);
 	for (const property of Object.keys(item)) {
 		if (patchable.includes(property)) continue;
-		const message = `'${property}' has no effect on the built-in '${name}'`;
-		problem(context, `${key}.${name}.${property}`, "not_patchable", message, patchable);
+		if (isAction && !ACTION_REPLACES.includes(property)) continue;
+		const message = isAction ? `'${name}' is CRM's action: a site script sets ${patchable.join(", ")}, not '${property}'` : `'${property}' has no effect on the built-in '${name}'`;
+		problem(context, `${key}.${name}.${property}`, "not_patchable", message, patchable, isAction ? "error" : void 0);
 	}
 }
 function validateProperties(context, key, kindName, itemPath, item) {
@@ -5669,6 +5777,7 @@ function validateProperties(context, key, kindName, itemPath, item) {
 		}
 		if (!context.isUnknown(value) && !hasType(spec, value)) problem(context, path, "wrong_type", `'${property}' must be ${describeType(spec)}`);
 		else if (spec.fieldnames && isPlainObject(value)) validateFieldnames(context, path, Object.keys(value));
+		else if (spec.values && !spec.values.includes(value)) problem(context, path, "unknown_option", `"${value}" is not a ${property}: ${spec.values.join(", ")}`, spec.values);
 	}
 }
 function validateList(context, key, value) {
@@ -5785,6 +5894,12 @@ function getFunctionParams(value, schema, functions) {
 	if (!isPlainObject(value)) return found;
 	for (const [key, items] of Object.entries(value)) {
 		const spec = schema.getKey(key);
+		if (spec?.shape === "value" && spec.args && functions.has(items)) found.set(functions.get(items), { args: spec.args });
+		if (spec?.shape === "object") collectParams(items, spec.kind, {
+			schema,
+			functions,
+			found
+		});
 		if (spec?.shape !== "items" || !isPlainObject(items)) continue;
 		for (const [name, item] of Object.entries(items)) {
 			const column = key === "columns" ? name : void 0;
@@ -5815,19 +5930,36 @@ function collectParams(item, kindName, context) {
 	}
 }
 var APP_ONLY_HINTS = {
-	component: "draw the cell with render: (h, { row, value }) => h('span', value)",
+	"column.component": "draw the cell with render: (h, { row, value }) => h('span', value)",
+	"tab.component": "draw it with render: (h, { doc }) => h('div', doc.name)",
+	"section.component": "draw it with render: (h, { doc }) => h('div', doc.name)",
+	"action.component": "give it a label and run",
+	"field.create": "leave it out; the field keeps its own Create New",
 	create: "make create a function of (page, values)",
-	icon: "name an icon, such as 'lucide-users'"
+	icon: "name an icon, such as 'lucide-users'",
+	props: "leave it out; render gets doctype, docname and doc",
+	tooltip: "leave it out; say it in description",
+	primary: "leave it out; script actions are plain buttons",
+	shortLabel: "leave it out; keep label short",
+	action: "add a header action with label and run",
+	menuItem: "add a header action with label and run"
 };
 /**
-* A component (`component`, or a `{ component }` object) works only in CRM's
-* own files, which import it; refuse it in a site script.
+* What only CRM's own files may set, which import components and app code
+* (`component`, a `{ component }` object, `commands`, `primary`, ...):
+* refuse it in a site script, with what to do instead.
 */
 function checkAppOnly(value, schema, report) {
 	if (!isPlainObject(value)) return;
 	for (const [key, item] of Object.entries(value)) {
 		const spec = schema.getKey(key);
-		if (isAppOnly(spec, item)) reportAppOnly(key, key, report);
+		const patchable = spec?.shape === "value" && schema.getPatchable(key);
+		if (patchable && isPlainObject(item) && !item.component) checkActionPatch(key, item, {
+			patchable,
+			schema,
+			report
+		});
+		else if (isAppOnly(spec, item)) reportAppOnly(key, key, report);
 		if (spec?.shape === "object") checkAppOnlyProperties(item, spec.kind, key, {
 			schema,
 			report
@@ -5844,17 +5976,45 @@ function checkAppOnly(value, schema, report) {
 }
 function checkAppOnlyProperties(item, kindName, path, { schema, report }) {
 	if (!isPlainObject(item)) return;
-	for (const [property, value] of Object.entries(item)) if (isAppOnly(schema.getProperty(kindName, property), value)) reportAppOnly(`${path}.${property}`, property, report);
+	for (const [property, value] of Object.entries(item)) {
+		if (!isAppOnly(schema.getProperty(kindName, property), value)) continue;
+		const hint = `${kindName}.${property}`;
+		reportAppOnly(`${path}.${property}`, hint in APP_ONLY_HINTS ? hint : property, report);
+	}
 }
 function isAppOnly(spec, value) {
 	if (!spec?.appOnly || value == null) return false;
 	return spec.appOnly === true || isPlainObject(value);
 }
-function reportAppOnly(path, name, report) {
+function checkActionPatch(key, item, { patchable, schema, report }) {
+	for (const [property, value] of Object.entries(item)) {
+		if (patchable.includes(property)) {
+			checkOption(`${key}.${property}`, value, schema.getProperty("action", property), report);
+			continue;
+		}
+		report({
+			path: `${key}.${property}`,
+			code: "not_patchable",
+			message: `'${key}' is CRM's action: a site script sets ${patchable.join(", ")}, not '${property}'. A function replaces the whole action.`,
+			known: patchable,
+			level: "error"
+		});
+	}
+}
+function checkOption(path, value, spec, report) {
+	if (!spec?.values || typeof value !== "string" || spec.values.includes(value)) return;
+	report({
+		path,
+		code: "unknown_option",
+		message: `"${value}" is not a ${path.split(".").pop()}: ${spec.values.join(", ")}`,
+		known: spec.values
+	});
+}
+function reportAppOnly(path, hint, report) {
 	report({
 		path,
 		code: "app_only",
-		message: `'${path}' takes a component, which only CRM's own files can import. In a site script, ${APP_ONLY_HINTS[name] || "leave it out"}.`
+		message: `'${path}' works only in CRM's own files, which can import components and app code. In a site script, ${APP_ONLY_HINTS[hint] || "leave it out"}.`
 	});
 }
 /**
@@ -5971,21 +6131,694 @@ var PageSchema = class {
 		return Object.keys(lists).filter((list) => lists[list].includes(this.page));
 	}
 };
+var views_default$8 = { tabs: { "deals": { "when": "saved record" } } };
+var views_default$7 = { record: "dialog" };
+var views_default$6 = {
+	tabs: {
+		"events": { "when": "saved record" },
+		"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" },
+		"quotations": { "when": "saved record, user may read Quotations" }
+	},
+	panelSections: {
+		"next_step": { "when": "saved record, has a next step or on a phone" },
+		"contacts_section": { "when": "saved record" },
+		"lost_reason_section": { "when": "Lost status" }
+	}
+};
+var views_default$5 = {
+	tabs: {
+		"events": { "when": "saved record" },
+		"whatsapp": { "when": "saved record, WhatsApp enabled for CRM" }
+	},
+	panelSections: {
+		"next_step": { "when": "saved record, has a next step or on a phone" },
+		"lost_reason_section": { "when": "Lost status" }
+	}
+};
+var views_default$4 = {
+	tabs: { "deals": {} },
+	panelSections: { "contacts": {} }
+};
+var views_default$3 = { record: "dialog" };
+var views_default$2 = { views: ["list", "group_by"] };
+var views_default$1 = { record: "doctype" };
+var views_default = {
+	record: "dialog",
+	views: ["list", "cards"],
+	default_view: "cards"
+};
+var views = {};
+/**
+* The apps whose `crm_pages` folder counts on this site, in installed order:
+* the boot's `page_apps.apps` (crm/www/crm.py), CRM alone without it. An app
+* on the bench that is not installed is left out.
+*/
+function getPageApps(boot = globalThis.page_apps) {
+	return boot?.apps?.length ? boot.apps : ["crm"];
+}
+/** The folder name of `doctype`'s page files, as `crm_lead` for CRM Lead. */
+function getDoctypeFolder(doctype) {
+	return (doctype || "").toLowerCase().replaceAll(" ", "_");
+}
+/**
+* The apps whose page files layer `doctype`'s pages, in order: the app that
+* owns the doctype, then the others in installed order. The boot names the
+* owner (`page_apps.owners`) where more than one app has the doctype's folder.
+*/
+function getLayerApps(doctype, boot = globalThis.page_apps) {
+	const apps = getPageApps(boot);
+	const owner = boot?.owners?.[getDoctypeFolder(doctype)];
+	if (!owner || !apps.includes(owner)) return apps;
+	return [owner, ...apps.filter((app) => app !== owner)];
+}
+var files = /* #__PURE__ */ Object.assign({
+	"../../../crm/crm_pages/doctypes/contact/views.json": views_default$8,
+	"../../../crm/crm_pages/doctypes/crm_call_log/views.json": views_default$7,
+	"../../../crm/crm_pages/doctypes/crm_deal/views.json": views_default$6,
+	"../../../crm/crm_pages/doctypes/crm_lead/views.json": views_default$5,
+	"../../../crm/crm_pages/doctypes/crm_organization/views.json": views_default$4,
+	"../../../crm/crm_pages/doctypes/crm_task/views.json": views_default$3,
+	"../../../crm/crm_pages/doctypes/data_import/views.json": views_default$2,
+	"../../../crm/crm_pages/doctypes/doctype/views.json": views_default$1,
+	"../../../crm/crm_pages/doctypes/fcrm_note/views.json": views_default
+});
+/** The list page's view types. Cards shows only where a views.json lists it. */
+var VIEW_TYPES = [
+	"list",
+	"kanban",
+	"group_by",
+	"cards"
+];
+var DEFAULT_VIEWS = [
+	"list",
+	"group_by",
+	"kanban"
+];
+var VIEWS = Object.fromEntries(Object.entries(files).map(([path, views]) => [path.split("/").at(-2), views]));
+var NAMED_KEYS = ["tabs", "panelSections"];
+/**
+* One views.json from layers, earliest first: a later layer's key replaces
+* the earlier one, but `tabs` and `panelSections` merge by name.
+* crm/page_scripts/apps.py merge_views does the same.
+*/
+function mergeViews(layers) {
+	return layers.reduce((merged, layer) => {
+		const next = {
+			...merged,
+			...layer
+		};
+		for (const key of NAMED_KEYS) if (isNamed(merged[key]) && isNamed(layer[key])) next[key] = {
+			...merged[key],
+			...layer[key]
+		};
+		return next;
+	}, {});
+}
+function isNamed(value) {
+	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+/**
+* How `doctype`'s pages show: the views.json of each installed app with a
+* folder for it, in layer order (getLayerApps), merged; {} without one.
+*/
+function getDoctypeViews(doctype, boot = globalThis.page_apps) {
+	return mergeViews(getViewLayers(doctype, boot).map(({ views }) => views));
+}
+/**
+* Each views.json `doctype` has, `{ app, views }`, in layer order: the
+* owner's first, then the other installed apps'.
+*/
+function getViewLayers(doctype, boot = globalThis.page_apps, files = views) {
+	const folder = getDoctypeFolder(doctype);
+	return getLayerApps(doctype, boot).map((app) => ({
+		app,
+		folders: app === "crm" ? VIEWS : files[app] || {}
+	})).filter(({ folders }) => Object.hasOwn(folders, folder)).map(({ app, folders }) => ({
+		app,
+		views: folders[folder]
+	}));
+}
+/** Whether `doctype`'s record opens in a dialog over the page. */
+function isDialogRecord(doctype) {
+	return getDoctypeViews(doctype).record === "dialog";
+}
+/** The tabs `doctype`'s record.js adds, each `{ when }`; {} without any. */
+function getAppTabs(doctype) {
+	return getDoctypeViews(doctype).tabs || {};
+}
+/** The views.json keys that may name a page file, `pages/<name>.js`. */
+var PAGE_KEYS = [
+	"record",
+	"list",
+	"body"
+];
+var PAGE_NAME = /^[a-z0-9][a-z0-9_-]*$/i;
+/**
+* What a views.json gets wrong, as checker problems: a view type CRM does not
+* know, a `default_view` that is not in its `views`, a `goTo` that is not
+* one letter, or a page key that is wrong (getPageProblems).
+*/
+function getViewsProblems(views = {}, pages = null) {
+	const problems = getPageProblems(views, pages);
+	const report = (path, message) => problems.push({
+		path,
+		code: "unknown_item",
+		message,
+		level: "error"
+	});
+	const listed = views.views || DEFAULT_VIEWS;
+	if (views.views !== void 0 && !Array.isArray(views.views)) {
+		report("views", "\"views\" must be a list of view types");
+		return problems;
+	}
+	for (const type of listed.filter((type) => !VIEW_TYPES.includes(type))) report("views", `Unknown view type "${type}": ${VIEW_TYPES.join(", ")}`);
+	const defaultView = views.default_view;
+	if (defaultView !== void 0 && !listed.includes(defaultView)) report("default_view", `"${defaultView}" is not in views: ${listed.join(", ")}`);
+	if (views.goTo !== void 0 && !/^[a-z]$/i.test(views.goTo)) report("goTo", "\"goTo\" must be one letter, A to Z, such as \"P\"");
+	return problems;
+}
+/**
+* What the page keys of a views.json get wrong: a page name that is not a
+* name, `"dialog"` anywhere but `record`, a `body` without `"record":
+* "dialog"`. `pages`, when given, holds by key the page files of the app
+* that sets it (`{ record: ['doctype'] }`): a name with no file is wrong too.
+*/
+function getPageProblems(views = {}, pages = null) {
+	const problems = [];
+	const report = (path, message) => problems.push({
+		path,
+		code: "unknown_item",
+		message,
+		level: "error"
+	});
+	for (const key of PAGE_KEYS.filter((key) => key in views)) {
+		const page = views[key];
+		if (key === "record" && page === "dialog") continue;
+		if (typeof page !== "string" || !PAGE_NAME.test(page)) report(key, `"${key}" must name a page file, as "my-page" for pages/my-page.js`);
+		else if (page === "dialog") report(key, `"dialog" is only a value of "record"`);
+		else if (pages && !(pages[key] || []).includes(page)) report(key, `No page file pages/${page}.js beside the views.json that sets "${key}"`);
+	}
+	if ("body" in views && views.record !== "dialog") report("body", "\"body\" needs \"record\": \"dialog\": it replaces the form in the record dialog");
+	return problems;
+}
+/** The field types a card's `body` may be. */
+var CARD_BODY_TYPES = [
+	"Text Editor",
+	"Text",
+	"Small Text",
+	"Long Text"
+];
+var BODY_LINES = {
+	min: 1,
+	max: 6,
+	default: 3
+};
+/**
+* Report a cards.js `body` that is not a text field, `bodyLines` outside 1 to
+* 6, and a `footer` of more than 2 fields. `fieldTypes` maps each field the
+* rows may load to its type.
+*/
+function checkCardKeys(value, fieldTypes = {}, report) {
+	const type = fieldTypes[value?.body];
+	if (type && !CARD_BODY_TYPES.includes(type)) report({
+		path: "body",
+		code: "wrong_type",
+		message: `body must be a ${CARD_BODY_TYPES.join(", ")} field; ${value.body} is ${type}`
+	});
+	if (typeof value?.bodyLines === "number" && !isBodyLines(value.bodyLines)) report({
+		path: "bodyLines",
+		code: "wrong_type",
+		message: `bodyLines must be a whole number from ${BODY_LINES.min} to ${BODY_LINES.max}`
+	});
+	if (Array.isArray(value?.footer) && value.footer.length > 2) report({
+		path: "footer",
+		code: "wrong_shape",
+		message: `footer has at most 2 fields`
+	});
+}
+function isBodyLines(lines) {
+	return Number.isInteger(lines) && lines >= BODY_LINES.min && lines <= BODY_LINES.max;
+}
+/** The shortcuts a handler and a palette row share. */
+var SHORTCUTS = {
+	openSearch: {
+		key: "k",
+		mod: true,
+		scope: "anywhere"
+	},
+	create: {
+		key: "c",
+		scope: "anywhere"
+	},
+	searchList: {
+		key: "/",
+		shift: "any",
+		scope: "anywhere"
+	},
+	goTo: {
+		key: "g",
+		sequence: true,
+		scope: "anywhere"
+	},
+	moreMenu: {
+		key: ".",
+		shift: "any",
+		scope: "anywhere"
+	},
+	toggleSidebar: {
+		key: "[",
+		shift: "any",
+		scope: "anywhere"
+	},
+	stepBack: {
+		key: "Escape",
+		scope: "anywhere"
+	},
+	save: {
+		key: "s",
+		mod: true,
+		scope: "record"
+	},
+	findInList: {
+		key: "Enter",
+		shift: true
+	},
+	newEvent: {
+		key: "e",
+		mod: true
+	},
+	duplicateEvent: {
+		key: "d",
+		mod: true
+	},
+	selectRow: {
+		key: "x",
+		scope: "list"
+	},
+	selectRange: {
+		key: "x",
+		shift: true,
+		scope: "list"
+	},
+	moveDown: {
+		key: "j",
+		also: "ArrowDown",
+		scope: "list"
+	},
+	moveUp: {
+		key: "k",
+		also: "ArrowUp",
+		scope: "list"
+	},
+	openRow: {
+		key: "Enter",
+		scope: "list"
+	},
+	openRowInNewTab: {
+		key: "Enter",
+		mod: true,
+		scope: "list"
+	},
+	showShortcuts: {
+		key: "?",
+		shift: "any",
+		scope: "anywhere"
+	},
+	filter: {
+		key: "f",
+		scope: "list"
+	},
+	switchView: {
+		key: "v",
+		scope: "list"
+	},
+	refresh: {
+		key: "r",
+		scope: "list"
+	},
+	selectAll: {
+		key: "a",
+		mod: true,
+		scope: "list"
+	},
+	assignSelection: {
+		key: "a",
+		scope: "list"
+	},
+	deleteSelection: {
+		key: "Backspace",
+		also: "Delete",
+		mod: true,
+		scope: "list"
+	},
+	openTab: {
+		key: "1…9",
+		scope: "record"
+	},
+	assign: {
+		key: "a",
+		scope: "record"
+	},
+	assignToMe: {
+		key: "i",
+		scope: "record"
+	},
+	status: {
+		key: "s",
+		scope: "record"
+	},
+	email: {
+		key: "e",
+		scope: "record"
+	},
+	comment: {
+		key: "m",
+		scope: "record"
+	},
+	note: {
+		key: "n",
+		scope: "record"
+	},
+	task: {
+		key: "t",
+		scope: "record"
+	},
+	logCall: {
+		key: "l",
+		scope: "record"
+	},
+	attach: {
+		key: "u",
+		scope: "record"
+	},
+	findField: {
+		key: "j",
+		mod: true,
+		scope: "record"
+	},
+	deleteRecord: {
+		key: "Backspace",
+		also: "Delete",
+		mod: true,
+		scope: "record"
+	},
+	backToList: {
+		key: "Escape",
+		scope: "record"
+	},
+	submitDialog: {
+		key: "Enter",
+		mod: true
+	}
+};
+var LETTER = /^[a-z]$/i;
+var MODIFIER_NAMES = {
+	shift: "shift",
+	mod: "mod",
+	cmd: "mod",
+	ctrl: "mod"
+};
+var KEY_LABELS = {
+	Enter: "↵",
+	Escape: "esc",
+	Backspace: "⌫",
+	Delete: "Del",
+	ArrowUp: "↑",
+	ArrowDown: "↓",
+	ArrowLeft: "←",
+	ArrowRight: "→"
+};
+var COMBO_KEY_NAMES = {
+	"/": "Slash",
+	".": "Period",
+	"[": "BracketLeft",
+	Escape: "Esc"
+};
+/** Whether the browser runs on a Mac, an iPhone or an iPad: ⌘ in place of Ctrl. */
+function isMacPlatform(browser = globalThis.navigator) {
+	const platform = browser?.userAgentData?.platform || browser?.platform || "";
+	return /Mac|iPhone|iPad|iPod/i.test(platform);
+}
+/** A shortcut as frappe-ui's KeyboardShortcut and CRM's ShortcutTooltip write it: `Mod+K`, `C`, `Period`. */
+function getShortcutCombo(shortcut) {
+	const modifiers = [
+		shortcut.mod === true && "Mod",
+		shortcut.alt === true && "Alt",
+		shortcut.shift === true && "Shift"
+	].filter(Boolean);
+	const key = COMBO_KEY_NAMES[shortcut.key] || keyLabel(shortcut.key);
+	return [...modifiers, key].join("+");
+}
+/** Whether `event` is `shortcut`: its key, and exactly its modifiers (⌘ or Ctrl for `mod`). */
+function matchesShortcut(event, shortcut) {
+	if (!event?.key || !shortcut?.key) return false;
+	if (shortcut.shift === "any" && isAltGraph(event)) return isTypedSymbol(event, shortcut);
+	return [shortcut.key, shortcut.also].filter(Boolean).some((key) => event.key.toLowerCase() === key.toLowerCase()) && Boolean(event.metaKey || event.ctrlKey) === Boolean(shortcut.mod) && (shortcut.shift === "any" || Boolean(event.shiftKey) === Boolean(shortcut.shift)) && Boolean(event.altKey) === Boolean(shortcut.alt);
+}
+/**
+* Whether the layout needed AltGr for the typed character: German and French
+* keyboards type `[` with it. Windows reports AltGr as Ctrl+Alt, a Mac's
+* Option types the same characters.
+*/
+function isAltGraph(event, mac = isMacPlatform()) {
+	if (event.getModifierState?.("AltGraph")) return true;
+	return mac && Boolean(event.altKey) && !event.metaKey && !event.ctrlKey;
+}
+/** Whether two shortcuts are the same keys. */
+function isSameShortcut(one, other) {
+	return matchesShortcut({
+		key: one.key,
+		metaKey: one.mod,
+		shiftKey: one.shift,
+		altKey: one.alt
+	}, other);
+}
+/**
+* A key as a page script writes it, `'Shift+P'` or `'Mod+Shift+P'` (Mod is ⌘
+* on a Mac, Ctrl elsewhere; Cmd and Ctrl also name it), as a shortcut; null
+* when the text is no key. getShortcutProblem says whether CRM takes it.
+*/
+function parseShortcut(text) {
+	if (typeof text !== "string" || !text.trim()) return null;
+	const parts = text.split("+").map((part) => part.trim());
+	const key = parts.pop();
+	if (!key) return null;
+	const shortcut = { key: key.length === 1 ? key.toLowerCase() : key };
+	for (const part of parts) {
+		const name = MODIFIER_NAMES[part.toLowerCase()];
+		if (!name || shortcut[name]) return null;
+		shortcut[name] = true;
+	}
+	return shortcut;
+}
+/**
+* Why a page script's or another app's key cannot run, or null. A script
+* takes Shift + a letter; with `allowMod` (an app's command) also Mod + Shift
+* + a letter. A bare letter is CRM's own, ⌘ / Ctrl with a letter alone is the
+* browser's or the editor's, and a key in SHORTCUTS or in `taken` is in use.
+*/
+function getShortcutProblem(shortcut, { allowMod = false, taken = [] } = {}) {
+	const form = allowMod ? "Shift+P or Mod+Shift+P" : "Shift+P";
+	if (!shortcut || !LETTER.test(shortcut.key) || shortcut.alt) return `must be Shift and one letter, such as ${form}`;
+	const name = getShortcutCombo(shortcut);
+	if (!shortcut.shift && !shortcut.mod) return `${name} is a bare letter, which CRM keeps for its own keys: use Shift+${keyLabel(shortcut.key)}`;
+	if (shortcut.mod && !allowMod) return `${name} takes ⌘ or Ctrl, which the browser and the editors keep: use Shift+${keyLabel(shortcut.key)}`;
+	if (shortcut.mod && !shortcut.shift) return `${name} needs Shift too, so it never takes a key the user types or edits with`;
+	if (Object.values(SHORTCUTS).some((other) => isSameShortcut(shortcut, other))) return `${name} is a key CRM already uses`;
+	if (taken.some((other) => isSameShortcut(shortcut, other))) return `${name} is already in use`;
+	return null;
+}
+function isTypedSymbol(event, shortcut) {
+	return event.key === shortcut.key && !event.metaKey && !shortcut.mod;
+}
+function keyLabel(key) {
+	if (KEY_LABELS[key]) return KEY_LABELS[key];
+	return key.length === 1 ? key.toUpperCase() : key;
+}
+var ACTION_KEYS = ["header", "quickActions"];
+/**
+* Report a `shortcut` that is not Shift and one letter, that CRM already
+* uses (Shift+X selects a range), and a key two actions of the script share.
+*/
+function checkShortcutKeys(value, report) {
+	const taken = [];
+	for (const [path, text] of getDeclaredKeys(value)) {
+		const shortcut = parseShortcut(text);
+		const problem = getShortcutProblem(shortcut);
+		if (problem) {
+			report({
+				path,
+				code: "bad_shortcut",
+				message: `shortcut ${problem}`
+			});
+			continue;
+		}
+		const same = taken.find(([, key]) => isSameShortcut(key, shortcut));
+		if (same) {
+			report({
+				path,
+				code: "same_shortcut",
+				message: `${text} is also the key of ${same[0].replace(/\.shortcut$/, "")}: give each action its own key`
+			});
+			continue;
+		}
+		taken.push([path, shortcut]);
+	}
+}
+function getDeclaredKeys(value) {
+	const keys = [];
+	const walk = (items, path) => {
+		if (!isObject(items)) return;
+		for (const [name, item] of Object.entries(items)) {
+			if (!isObject(item)) continue;
+			if (typeof item.shortcut === "string") keys.push([`${path}.${name}.shortcut`, item.shortcut]);
+			walk(item.items, `${path}.${name}.items`);
+		}
+	};
+	ACTION_KEYS.forEach((key) => walk(value?.[key], key));
+	return keys;
+}
+function isObject(value) {
+	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
 var EXPORT_DEFAULT = /^[ \t]*export\s+default\b/m;
 var RESULT = "__pageScript__";
 /**
 * Reads one JSON request on stdin and writes the result on stdout. It parses
 * scripts and never runs them.
 * `{ mode: 'check', source, schema, doctype, view, page, knownNames, docFields, tables }`
-* gives `{ problems, definition, methods }`. A List or Kanban request also
+* gives `{ problems, definition, methods, appTabs }`, where `appTabs` are the
+* tabs the doctype's record.js adds, which the script may patch as built-in
+* tabs. A List or Kanban request also
 * has `rowFields`, the fields every row loads, and `fetchSources`, the other
 * List page scripts, whose `fetch` the rows load too. `{ mode: 'outline', sources }` gives
-* the classes and functions of old-format scripts.
+* the classes and functions of old-format scripts. `{ mode: 'views', doctype, views?, pages? }` gives
+* `views`, or else the doctype's views.json in the bundle ({} without one), with
+* `problems`, what it gets wrong. `pages` holds, by page key, the page files of
+* the app that sets it (PageApps.get_page_files): a page with no file is wrong.
+* `{ mode: 'appItems', source }` gives the names of the tabs, panel sections,
+* quick actions and header actions a CRM record.js adds, by key, so a site
+* script may hide or order them. `{ mode: 'appActions', source }` gives the
+* header actions and List `create` of a CRM record.js or list.js (getAppActions).
+* `{ mode: 'commands', source }` gives the
+* declarations of an app's commands.js, `{ <name>: { args, doc, views? } }`.
+* A check request may have `commands`, the installed apps' declarations by
+* app, `otherApps`, the bench's apps that are not installed, and `views`,
+* the doctype's views.json merged from the installed apps' layers.
+* A Cards request also has `fieldTypes`, each row field's type.
 */
 async function main() {
 	const request = JSON.parse(await readStdin());
-	const result = request.mode === "outline" ? request.sources.map(outlineOldScript) : checkScript(request);
-	process.stdout.write(JSON.stringify(result));
+	process.stdout.write(JSON.stringify(answer(request)));
+}
+function answer(request) {
+	if (request.mode === "outline") return request.sources.map(outlineOldScript);
+	if (request.mode === "views") {
+		const views = request.views || getDoctypeViews(request.doctype);
+		return {
+			...views,
+			problems: getViewsProblems(views, request.pages)
+		};
+	}
+	if (request.mode === "appItems") return getAppItemNames(request.source);
+	if (request.mode === "appActions") return getAppActions(request.source);
+	if (request.mode === "commands") return getCommandDeclarations(request.source);
+	return checkScript(request);
+}
+/**
+* What a site script needs to know of each action a CRM record.js or list.js
+* gives (`header` items, List `create`): its `form` as written, `calls`,
+* the run path, 'a function' or 'a component', and its `dialogSize` when set.
+*/
+function getAppActions(source) {
+	const value = buildModuleExport(source) || {};
+	const header = isPlainObject(value.header) ? value.header : {};
+	const actions = Object.fromEntries(Object.entries(header).map(([name, item]) => [name, describeAction(item)]));
+	const rowActions = isPlainObject(value.rowActions) ? Object.fromEntries(Object.entries(value.rowActions).map(([name, item]) => [name, describeAction(item)])) : {};
+	const create = value.create && describeAction(value.create);
+	return {
+		header: actions,
+		rowActions,
+		...create ? { create } : {}
+	};
+}
+function describeAction(item) {
+	if (typeof item === "function") return { calls: "a function" };
+	if (!isPlainObject(item)) return {};
+	if (item.component) return { calls: "a component" };
+	const calls = typeof item.run === "string" ? item.run : item.run && "a function";
+	return withoutEmpty({
+		form: isPlainObject(item.form) ? toOutline(item.form) : void 0,
+		calls,
+		dialogSize: typeof item.dialogSize === "string" ? item.dialogSize : void 0
+	});
+}
+var APP_ITEM_KEYS = [
+	"tabs",
+	"panelSections",
+	"quickActions",
+	"header",
+	"rowActions"
+];
+function getAppItemNames(source) {
+	const value = buildModuleExport(source);
+	if (!value) return {};
+	const names = APP_ITEM_KEYS.filter((key) => isPlainObject(value[key])).map((key) => [key, Object.keys(value[key])]);
+	return Object.fromEntries(names);
+}
+function getCommandDeclarations(source) {
+	const value = buildModuleExport(source) || {};
+	const declarations = Object.entries(value).filter(([, command]) => isPlainObject(command)).map(([name, { args, doc, views }]) => [name, {
+		args: typeof args === "string" ? args : "(args)",
+		doc: typeof doc === "string" ? doc : "",
+		...Array.isArray(views) ? { views } : {}
+	}]);
+	return Object.fromEntries(declarations);
+}
+function buildModuleExport(source) {
+	const program = parse(source, {
+		ecmaVersion: "latest",
+		sourceType: "module",
+		locations: true
+	});
+	const exported = program.body.find((statement) => statement.type === "ExportDefaultDeclaration")?.declaration;
+	if (exported?.type !== "ObjectExpression") return null;
+	return new Definition(program).build(exported);
+}
+var FULL_PAGE_KEYS = ["panelSections", "tabs"];
+function checkDialogKeys(value, request, report) {
+	const isDialog = request.views ? request.views.record === "dialog" : isDialogRecord(request.doctype);
+	if (request.view !== "Form" || !isDialog) return;
+	for (const key of FULL_PAGE_KEYS.filter((key) => key in value)) report({
+		path: key,
+		code: "full_page_only",
+		message: `${request.doctype} opens in a dialog: ${key} show only on its full page`
+	});
+}
+var MAP_PROPERTIES = [
+	"badge",
+	"icon",
+	"tooltip"
+];
+/** Warn about a column map's key that is not an option of its Select field. */
+function checkOptionMaps(value, selectOptions = {}, report) {
+	const columns = value?.columns;
+	if (!columns || typeof columns !== "object") return;
+	for (const [fieldname, options] of Object.entries(selectOptions)) {
+		const column = columns[fieldname];
+		for (const property of MAP_PROPERTIES) {
+			const map = column?.[property];
+			if (!map || typeof map !== "object" || Array.isArray(map)) continue;
+			for (const key of Object.keys(map).filter((k) => !options.includes(k))) {
+				const message = `"${key}" is not an option of ${fieldname}: ${options.join(", ")}`;
+				report({
+					path: `columns.${fieldname}.${property}.${key}`,
+					code: "unknown_option",
+					message
+				});
+			}
+		}
+	}
 }
 function checkScript(request) {
 	const problems = [];
@@ -6013,6 +6846,7 @@ function checkScript(request) {
 		view: request.view,
 		page: request.page
 	});
+	const appTabs = request.view === "Form" ? Object.keys(request.views ? request.views.tabs || {} : getAppTabs(request.doctype)) : [];
 	const definition = new Definition(program);
 	const value = definition.build(exported);
 	const reportAtPath = (problem) => report({
@@ -6022,37 +6856,50 @@ function checkScript(request) {
 	validateDefinition(value, schema, {
 		doctype: request.doctype,
 		knownNames: request.knownNames,
+		addedNames: { tabs: appTabs },
 		isUnknown: Definition.isUnknown,
 		report: reportAtPath
 	});
+	definition.dynamicMethods.forEach(report);
 	checkStoredSettings(value, request.knownNames.fields, reportAtPath);
 	checkAppOnly(value, schema, reportAtPath);
+	checkDialogKeys(value, request, reportAtPath);
+	checkOptionMaps(value, request.selectOptions, reportAtPath);
+	checkShortcutKeys(value, reportAtPath);
+	if (request.view === "Cards") checkCardKeys(value, request.fieldTypes, reportAtPath);
 	const access = new AccessChecker({
 		schema,
 		doctype: request.doctype,
 		docFields: request.docFields,
 		tables: request.tables,
-		tabs: getTabs(schema, value),
+		tabs: getTabs(schema, value, appTabs),
 		functionParams: getFunctionParams(value, schema, definition.functions),
 		valueFunctions: getValueFunctions(value, schema, definition.functions),
 		rowFields: getRowFields(request, value),
 		listFields: request.knownNames.fields,
+		commands: request.commands,
+		otherApps: request.otherApps,
 		report
 	});
 	const methods = [...definition.methods.map((method) => withRunSends(method, schema)), ...access.check(program)];
 	return {
 		problems: unique(problems),
 		definition: toOutline(value),
-		methods
+		methods,
+		appTabs
 	};
 }
-function getTabs(schema, value) {
+function getTabs(schema, value, appTabs) {
 	const when = schema.getKeyOnPage("tabs")?.builtinWhen || {};
 	const builtin = schema.getBuiltinNames("tabs");
 	const phoneOnly = builtin.filter((name) => when[name] === "phone only");
 	const added = value?.tabs && typeof value.tabs === "object" ? Object.keys(value.tabs) : [];
 	return {
-		desktop: [.../* @__PURE__ */ new Set([...builtin.filter((name) => !phoneOnly.includes(name)), ...added])],
+		desktop: [.../* @__PURE__ */ new Set([
+			...builtin.filter((name) => !phoneOnly.includes(name)),
+			...appTabs,
+			...added
+		])],
 		phoneOnly
 	};
 }
@@ -6076,7 +6923,21 @@ function getRowFields(request, value) {
 	});
 	const fetches = [getFetch(value), ...others];
 	if (fetches.includes(null)) return null;
-	return [...request.rowFields, ...fetches.flat()];
+	const cardFields = request.view === "Cards" ? getCardFieldnames(value) : [];
+	return [
+		...request.rowFields,
+		...cardFields,
+		...fetches.flat()
+	];
+}
+function getCardFieldnames(definition) {
+	const { title, subtitle, body, footer } = definition || {};
+	return [
+		title,
+		subtitle,
+		body,
+		...Array.isArray(footer) ? footer : []
+	].filter((name) => typeof name === "string");
 }
 function getFetch(definition) {
 	const fetch = definition?.fetch;

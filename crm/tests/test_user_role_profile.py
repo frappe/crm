@@ -4,7 +4,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api.user import add_existing_users, remove_crm_roles_from_user, update_user_role
+from crm.api.team import add_existing_users, remove_crm_roles_from_user, update_user_role
 
 ROLE_PROFILE = "_Test CRM Sales User Only"
 

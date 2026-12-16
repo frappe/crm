@@ -1,0 +1,242 @@
+{
+ "Details": [
+  {
+   "name": "first_tab",
+   "sections": [
+    {
+     "columns": [
+      {
+       "fields": [
+        "organization",
+        "company_description",
+        "industry",
+        "no_of_employees",
+        "annual_revenue"
+       ],
+       "name": "column_z9XL"
+      },
+      {
+       "fields": [
+        "website",
+        "linkedin",
+        "twitter",
+        "facebook",
+        "closed_date",
+        "next_step"
+       ],
+       "name": "column_gM4w"
+      },
+      {
+       "fields": [
+        "territory",
+        "probability",
+        "deal_owner"
+       ],
+       "name": "column_gWmE"
+      }
+     ],
+     "label": "Details",
+     "name": "details_section",
+     "opened": true
+    },
+    {
+     "columns": [
+      {
+       "fields": [
+        "products"
+       ],
+       "name": "column_xiNF"
+      }
+     ],
+     "editingLabel": false,
+     "hideLabel": true,
+     "label": "Products",
+     "name": "section_jHhQ",
+     "opened": true
+    },
+    {
+     "columns": [
+      {
+       "fields": [
+        "total"
+       ],
+       "name": "column_ziBW"
+      },
+      {
+       "fields": [
+        "net_total"
+       ],
+       "label": "",
+       "name": "column_wuwA"
+      }
+     ],
+     "hideBorder": true,
+     "hideLabel": true,
+     "label": "New Section",
+     "name": "section_WNOQ",
+     "opened": true
+    }
+   ]
+  }
+ ],
+ "Quick Entry": [
+  {
+   "columns": [
+    {
+     "fields": [
+      "organization"
+     ],
+     "name": "column_GpMP"
+    },
+    {
+     "fields": [],
+     "name": "column_FPTn"
+    }
+   ],
+   "editable": false,
+   "hidden": true,
+   "name": "organization_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "organization_name",
+      "territory"
+     ],
+     "name": "column_S3tQ"
+    },
+    {
+     "fields": [
+      "website",
+      "annual_revenue",
+      "company_description"
+     ],
+     "name": "column_KqV1"
+    },
+    {
+     "fields": [
+      "no_of_employees",
+      "industry",
+      "linkedin",
+      "twitter",
+      "facebook"
+     ],
+     "name": "column_1r67"
+    }
+   ],
+   "editable": false,
+   "name": "organization_details_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "contact"
+     ],
+     "name": "column_CeXr"
+    },
+    {
+     "fields": [],
+     "name": "column_yHbk"
+    }
+   ],
+   "editable": false,
+   "hidden": true,
+   "name": "contact_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "salutation",
+      "email"
+     ],
+     "name": "column_ZTWr"
+    },
+    {
+     "fields": [
+      "first_name",
+      "mobile_no"
+     ],
+     "name": "column_tabr"
+    },
+    {
+     "fields": [
+      "last_name",
+      "gender"
+     ],
+     "name": "column_Qjdx"
+    }
+   ],
+   "editable": false,
+   "name": "contact_details_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "status"
+     ],
+     "name": "column_mdps"
+    },
+    {
+     "fields": [
+      "deal_owner"
+     ],
+     "name": "column_H40H"
+    }
+   ],
+   "name": "deal_section"
+  }
+ ],
+ "Side Panel": [
+  {
+   "contacts": [],
+   "editable": false,
+   "label": "Contacts",
+   "name": "contacts_section",
+   "opened": true
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "lost_reason",
+      "lost_notes"
+     ],
+     "name": "lost_reason_column"
+    }
+   ],
+   "label": "Lost Reason",
+   "name": "lost_reason_section",
+   "opened": true
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "organization",
+      "company_description",
+      "industry",
+      "no_of_employees",
+      "website",
+      "territory",
+      "annual_revenue",
+      "closed_date",
+      "probability",
+      "next_step",
+      "deal_owner",
+      "linkedin",
+      "twitter",
+      "facebook"
+     ],
+     "name": "column_na2Q"
+    }
+   ],
+   "label": "Organization Details",
+   "name": "organization_section",
+   "opened": true
+  }
+ ]
+}

@@ -25,8 +25,8 @@ except ImportError:  # automation engine ships with frappe v16+
 	AutomationAction = object
 	AutomationParamError = Exception
 
+from crm.api.lead.conversion import convert, existing_deal
 from crm.automation.scoring import adjust_lead_score, set_lead_temperature, temperature_options
-from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal, existing_deal
 
 
 def require_doctype(doctype, allowed, label):
@@ -187,7 +187,7 @@ class ConvertLeadToDeal(AutomationAction):
 	def execute(self, doc, params, context):
 		require_doctype(doc and doc.doctype, ["CRM Lead"], self.label)
 		reused = existing_deal(doc.name)
-		deal = convert_to_deal(
+		deal = convert(
 			doc.name,
 			deal=self._overrides(doc, params, context),
 			existing_contact=render_value(params.get("existing_contact"), doc, context),

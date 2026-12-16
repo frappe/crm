@@ -202,59 +202,6 @@ def reschedule_booking(token: str, start: str) -> dict:
 	return public_booking(booking, page, event)
 
 
-# Managing pages
-
-
-@frappe.whitelist()
-def list_pages() -> list[dict]:
-	pages = frappe.get_list(
-		"CRM Booking Page",
-		fields=["name", "title", "route", "enabled", "duration", "location_type", "document_type"],
-		order_by="creation desc",
-	)
-	hosts = frappe.get_all(
-		"CRM Booking Page Host",
-		filters={"parenttype": "CRM Booking Page", "parent": ["in", [p.name for p in pages] or [""]]},
-		fields=["parent", "user"],
-		order_by="idx",
-	)
-	counts = dict(
-		frappe.get_all(
-			"CRM Booking",
-			filters={"booking_page": ["in", [p.name for p in pages] or [""]]},
-			fields=["booking_page", {"COUNT": "*", "as": "count"}],
-			group_by="booking_page",
-			as_list=True,
-		)
-	)
-	for page in pages:
-		page.hosts = [h.user for h in hosts if h.parent == page.name]
-		page.bookings = counts.get(page.name, 0)
-	return pages
-
-
-@frappe.whitelist()
-def create_page(title: str, route: str, document_type: str = "CRM Lead") -> str:
-	"""A new page hosted by the current user, open 9 to 5 on weekdays, whose bookings
-	create a lead or a deal."""
-	user_tz = frappe.db.get_value("User", frappe.session.user, "time_zone")
-	page = frappe.get_doc(
-		{
-			"doctype": "CRM Booking Page",
-			"title": title,
-			"route": route,
-			"enabled": 0,
-			"document_type": document_type,
-			"timezone": valid_timezone(user_tz) or get_system_timezone(),
-			"hosts": [{"user": frappe.session.user}],
-			"availability": [
-				{"workday": day, "start_time": "09:00:00", "end_time": "17:00:00"} for day in WEEKDAYS[:5]
-			],
-		}
-	).insert()
-	return page.name
-
-
 # Pages and bookings
 
 
@@ -583,7 +530,7 @@ def link_record(page, email, host, values) -> tuple[str | None, str | None]:
 
 	owner_field = "lead_owner" if doctype == "CRM Lead" else "deal_owner"
 	doc = frappe.get_doc({**values, "doctype": doctype, owner_field: host, "source": page.lead_source})
-	# crm.api.form.enrich_form_submission applies the form's hidden defaults, source,
+	# crm.api.settings.web_forms.enrich_form_submission applies the form's hidden defaults, source,
 	# and for deals the contact and organization, on these flags, as for a form submission
 	flags = frappe.flags.in_web_form, frappe.form_dict.get("web_form")
 	frappe.flags.in_web_form = True
@@ -1158,7 +1105,8 @@ def send_booking_emails(page, booking, event, action: str, to_host: bool = True)
 	frappe.sendmail(
 		recipients=[host_email],
 		reply_to=booking.guest_email,
-		subject=subjects[action].format(f"{page.title} with {booking.guest_name}") + f" · {host_when}",
+		subject=subjects[action].format(_("{0} with {1}").format(page.title, booking.guest_name))
+		+ f" · {host_when}",
 		template="crm_booking",
 		# Frappe's card layout, with the business's own brand
 		with_container=True,
@@ -1220,52 +1168,6 @@ def send_guest_reminders():
 				else None
 			)
 			send_booking_emails(page, booking, event, "reminder", to_host=False)
-
-
-@frappe.whitelist()
-def hosts_without_google(users: list | str) -> list[str]:
-	"""Hosts whose Google Calendar isn't connected to the CRM (enabled, pushing, and
-	authorized), so Google can't block their slots or give their meetings a Meet link."""
-	users = booking_hosts_to_check(users)
-	calendars = frappe.get_all(
-		"Google Calendar",
-		filters={"user": ["in", users or [""]], "enable": 1, "push_to_google_calendar": 1},
-		fields=["name", "user"],
-	)
-	# Google's callback saves the token on the record itself, so ask the document
-	connected = {
-		c.user
-		for c in calendars
-		if frappe.get_doc("Google Calendar", c.name).get_password("refresh_token", raise_exception=False)
-	}
-	return [u for u in users if u not in connected]
-
-
-@frappe.whitelist()
-def google_status(users: list | str) -> dict:
-	"""For a page's settings: whether Google is set up on the site, which hosts haven't
-	connected their calendar, and the current user's own Google Calendar record."""
-	users = booking_hosts_to_check(users)
-	configured = bool(frappe.db.get_single_value("Google Settings", "enable"))
-	return {
-		"configured": configured,
-		"can_set_up": "System Manager" in frappe.get_roles(),
-		"unconnected": hosts_without_google(users) if configured else users,
-		"my_calendar": frappe.db.get_value("Google Calendar", {"user": frappe.session.user}, "name"),
-	}
-
-
-MAX_HOSTS_TO_CHECK = 50
-
-
-def booking_hosts_to_check(users) -> list[str]:
-	"""For people setting up a booking page: the CRM users among `users`."""
-	frappe.has_permission("CRM Booking Page", "write", throw=True)
-	from crm.fcrm.doctype.crm_booking_page.crm_booking_page import crm_users
-
-	users = (frappe.parse_json(users) or [])[:MAX_HOSTS_TO_CHECK]
-	allowed = crm_users(users)
-	return [u for u in users if u in allowed]
 
 
 def notify_host(page, booking, action: str):
@@ -1374,7 +1276,7 @@ def ics(page, booking, host_name, host_email, link, action="confirmed") -> str:
 			f"DTSTAMP:{stamp(datetime.now(UTC))}",
 			f"DTSTART:{stamp(to_utc(booking.starts_on))}",
 			f"DTEND:{stamp(to_utc(booking.ends_on))}",
-			f"SUMMARY:{text(page.title + ' with ' + host_name)}",
+			f"SUMMARY:{text(_('{0} with {1}').format(page.title, host_name))}",
 			f"LOCATION:{text(location_text(page, link))}",
 			f"ORGANIZER;CN={name(host_name)}:mailto:{host_email}",
 			f"ATTENDEE;CN={name(booking.guest_name)};RSVP=FALSE:mailto:{booking.guest_email}",

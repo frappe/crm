@@ -8,7 +8,9 @@ import { computed, h, markRaw } from 'vue'
 
 /**
  * The avatar menu's rows: `account` (My settings, Theme, Availability) and `logout`.
- * The sidebar's Dropdown and the phone's You sheet draw the same rows.
+ * The sidebar's Dropdown, the phone's You sheet and the command palette draw
+ * the same rows. `name` is a row's own name when its label shows its value;
+ * `keywords` are other words the palette finds a row by.
  */
 export function useUserMenu() {
   const { logout } = sessionStore()
@@ -22,6 +24,7 @@ export function useUserMenu() {
     {
       label: __('My settings'),
       icon: 'lucide-circle-user',
+      keywords: 'account preferences',
       onClick: () => openSettings('profile'),
     },
     themeRow(),
@@ -32,6 +35,7 @@ export function useUserMenu() {
     label: __('Log out'),
     icon: 'lucide-log-out',
     theme: 'red',
+    keywords: 'sign out logout exit',
     onClick: () => logout.submit(),
   }
 
@@ -39,7 +43,9 @@ export function useUserMenu() {
     const current = availability.myStatus
     return {
       label: current ? __(current) : __('Availability'),
+      name: __('Availability'),
       icon: statusDot(current),
+      keywords: 'status away busy online offline',
       condition: () => availability.enabledStatuses.length > 0,
       submenu: availability.enabledStatuses.map((status) => ({
         label: __(status.name),
@@ -52,16 +58,33 @@ export function useUserMenu() {
 
   function themeRow() {
     const schemes = [
-      { value: 'light', label: __('Light'), icon: 'lucide-sun' },
-      { value: 'dark', label: __('Dark'), icon: 'lucide-moon' },
-      { value: 'system', label: __('System'), icon: 'lucide-monitor' },
+      {
+        value: 'light',
+        label: __('Light'),
+        icon: 'lucide-sun',
+        keywords: 'light mode day',
+      },
+      {
+        value: 'dark',
+        label: __('Dark'),
+        icon: 'lucide-moon',
+        keywords: 'dark mode night',
+      },
+      {
+        value: 'system',
+        label: __('System'),
+        icon: 'lucide-monitor',
+        keywords: 'system mode auto',
+      },
     ]
     return {
       label: __('Theme'),
       icon: 'lucide-sun-moon',
+      keywords: 'appearance dark mode light mode',
       submenu: schemes.map((scheme) => ({
         label: scheme.label,
         icon: scheme.icon,
+        keywords: scheme.keywords,
         selected: colorScheme.value === scheme.value,
         onClick: () => setColorScheme(scheme.value),
       })),
@@ -71,11 +94,12 @@ export function useUserMenu() {
   return { user, account, logout: logoutRow }
 }
 
-// The dot sits in a 16px box so the row's label lines up with the icon rows.
+// The dot sits in a box the size its menu gives icons (the class falls through),
+// so the row's label lines up with the icon rows.
 function statusDot(status) {
   return markRaw({
     render: () =>
-      h('span', { class: 'grid size-4 place-items-center' }, [
+      h('span', { class: 'grid shrink-0 place-items-center' }, [
         h(AvailabilityDot, { status }),
       ]),
   })

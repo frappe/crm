@@ -2,7 +2,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api.contact import get_linked_deals
-from crm.api.list_view import get_list_view
+from crm.api.lists import get_list_view
 from crm.permissions.test_org_hierarchy import make_user
 
 

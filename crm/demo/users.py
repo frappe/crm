@@ -4,7 +4,7 @@ import frappe
 from frappe.query_builder import DocType
 from frappe.utils import get_user_by_email
 
-from crm.api.digest import OPT_OUT_KEY as DIGEST_OPT_OUT_KEY
+from crm.api.dashboard.digest import OPT_OUT_KEY as DIGEST_OPT_OUT_KEY
 
 DEMO_USERS = [
 	{

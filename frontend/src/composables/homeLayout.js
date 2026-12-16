@@ -7,24 +7,24 @@ import {
 } from '@/components/Home/widgets'
 import { usersStore } from '@/stores/users'
 import { copy } from '@/utils'
-import { recall, remember } from '@/composables/homeWidget'
+import { get, recall, remember } from '@/composables/homeWidget'
 import { call, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
 
 function homeApi(target) {
   if (target === 'mine') {
     return {
-      get: () => call('crm.api.home.get_layout'),
-      save: (layout) => call('crm.api.home.save_layout', { layout }),
-      reset: () => call('crm.api.home.reset_layout'),
+      get: () => get('crm.api.home.ui.get_layout'),
+      save: (layout) => call('crm.api.home.ui.save_layout', { layout }),
+      reset: () => call('crm.api.home.ui.reset_layout'),
     }
   }
   const role = target
   return {
-    get: () => call('crm.api.home.get_default_layout', { role }),
+    get: () => get('crm.api.home.ui.get_default_layout', { role }),
     save: (layout) =>
-      call('crm.api.home.save_default_layout', { role, layout }),
-    reset: () => call('crm.api.home.reset_default_layout', { role }),
+      call('crm.api.home.ui.save_default_layout', { role, layout }),
+    reset: () => call('crm.api.home.ui.reset_default_layout', { role }),
   }
 }
 

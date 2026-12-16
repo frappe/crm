@@ -8,7 +8,8 @@ export const isWhatsAppInstalled = ref(false)
 export const focusWhatsAppMessage = ref(false)
 
 createResource({
-  url: 'crm.api.whatsapp.is_whatsapp_enabled',
+  url: 'crm.api.integrations.ui.is_whatsapp_enabled',
+  method: 'GET',
   cache: 'Is WhatsApp Enabled',
   auto: true,
   onSuccess: (data) => {
@@ -17,7 +18,8 @@ createResource({
 })
 
 createResource({
-  url: 'crm.api.whatsapp.is_whatsapp_installed',
+  url: 'crm.api.integrations.ui.is_whatsapp_installed',
+  method: 'GET',
   cache: 'Is WhatsApp Installed',
   auto: true,
   onSuccess: (data) => {

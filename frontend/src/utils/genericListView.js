@@ -325,17 +325,57 @@ export function getLatestOnlyFetcher(fetcher) {
   }
 }
 
-/** A saved quick filter set as QuickFilter's fields; undefined leaves QuickFilter's own default. */
-export function getQuickFilterFields(json, fields = [], doctype) {
-  const fieldnames = parseJson(json)
-  if (!Array.isArray(fieldnames)) return undefined
-  const byName = new Map(fields.map((field) => [field.fieldname, field]))
+/**
+ * Wraps a get_list_view fetcher so a page_length over the server's cap (the
+ * largest page size) loads as pages of at most that many rows, joined into one
+ * answer: Load more past 500 rows keeps working.
+ */
+export function getPagedListFetcher(fetcher) {
+  const maxLength = Math.max(...PAGE_SIZES)
+  return (options) => {
+    const { page_length: length, start = 0, ...params } = options.params || {}
+    if (!(length > maxLength)) return fetcher(options)
+    const pages = []
+    for (let offset = 0; offset < length; offset += maxLength) {
+      const page_length = Math.min(maxLength, length - offset)
+      const pageParams = { ...params, start: start + offset, page_length }
+      pages.push(fetcher({ ...options, params: pageParams }))
+    }
+    return Promise.all(pages).then(([first, ...rest]) => ({
+      ...first,
+      records: [first, ...rest].flatMap((page) => page.records),
+      link_titles: Object.assign(
+        {},
+        ...[first, ...rest].map((page) => page.link_titles),
+      ),
+    }))
+  }
+}
+
+/**
+ * The quick filters a list shows: the saved fieldnames (or their JSON text),
+ * else the doctype's `in_standard_filter` fields, led by Name only where the
+ * name means something (see `isNameReadable`). Undefined until the meta loads.
+ */
+export function getQuickFilterFields(json, meta) {
+  if (!meta) return undefined
+  const doctype = meta.name
+  const byName = new Map(meta.fields.map((field) => [field.fieldname, field]))
   byName.set('name', {
     label: 'Name',
     fieldname: 'name',
     fieldtype: 'Link',
     options: doctype,
   })
+  const saved = parseJson(json)
+  const fieldnames = Array.isArray(saved)
+    ? saved
+    : [
+        ...(isNameReadable(meta) ? ['name'] : []),
+        ...meta.fields
+          .filter((field) => field.in_standard_filter)
+          .map((field) => field.fieldname),
+      ]
   return fieldnames
     .map((fieldname) => byName.get(fieldname))
     .filter(Boolean)
@@ -346,6 +386,49 @@ export function getQuickFilterFields(json, fields = [], doctype) {
       fieldtype,
       options,
     }))
+}
+
+/** The sources of a list's List scripts, in run order, from get_list_controls. */
+export function getListScriptSources(controls) {
+  return (controls?.list_scripts || [])
+    .filter((row) => row.view === 'List')
+    .map((row) => row.script)
+}
+
+const VIEW_JSON_KEYS = [
+  'filters',
+  'columns',
+  'kanban_columns',
+  'kanban_fields',
+  'group_by_settings',
+]
+
+/**
+ * crm.api.lists.save_view's arguments from a view: the list's own payload, or
+ * a saved view's row, whose settings are JSON text.
+ */
+export function getSaveViewArgs(view) {
+  const args = {
+    doctype: view.doctype || view.dt,
+    label: view.label,
+    icon: view.icon,
+    view_type: view.view_type || view.type || 'list',
+    order_by: view.order_by,
+    group_by_field: view.group_by_field,
+    column_field: view.column_field,
+    title_field: view.title_field,
+  }
+  for (const key of VIEW_JSON_KEYS) args[key] = parseJson(view[key])
+  return dropEmpty(args)
+}
+
+/**
+ * Whether a doctype's records are known by their name: false when a title
+ * field names them or the name is a random hash (Frappe's default).
+ */
+export function isNameReadable(meta) {
+  if (meta.title_field && meta.title_field !== 'name') return false
+  return !['', 'hash', 'uuid'].includes((meta.autoname || '').toLowerCase())
 }
 
 function getWireOperator(operator = '') {

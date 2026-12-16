@@ -6,8 +6,12 @@ import frappe
 from frappe.desk.form.assign_to import add as assign_add
 from frappe.tests import IntegrationTestCase
 
-from crm.api import connections, doc, record
-from crm.api.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
+import crm.api
+from crm.api import activities, doc, record
+from crm.api.deprecation import is_route
+from crm.api.record import connections
+from crm.api.record import ui as record_ui
+from crm.api.record.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal, create_test_user_with_role
 
 REPLACED = {
@@ -24,19 +28,22 @@ class AgentApiRules:
 	"""Every whitelisted method in `api_module` follows the agent-first API rules.
 
 	Reads are GET only, writes POST only; `reads_with_post` are reads whose
-	arguments do not fit a query string, so they take POST too.
+	arguments do not fit a query string, so they take POST too. `moved_to` wrappers
+	(of old names in the same module too) are left to `DeprecatedPathRules`, and `not_checked`
+	to the build that moves them.
 	"""
 
 	api_module = None
 	methods = frozenset()
 	reads = frozenset()
 	reads_with_post = frozenset()
+	not_checked = frozenset()
 
 	def test_module_has_exactly_its_methods(self):
-		self.assertEqual({fn.__name__ for fn in whitelisted_functions(self.api_module)}, set(self.methods))
+		self.assertEqual({fn.__name__ for fn in self.get_checked_functions()}, set(self.methods))
 
 	def test_first_docstring_line_is_short_and_every_argument_has_a_line(self):
-		for fn in whitelisted_functions(self.api_module):
+		for fn in self.get_checked_functions():
 			docstring = inspect.getdoc(fn)
 			self.assertTrue(docstring, fn.__name__)
 			self.assertLess(len(docstring.splitlines()[0]), 80, fn.__name__)
@@ -45,13 +52,13 @@ class AgentApiRules:
 				self.assertTrue(any(line.startswith(f"{name}: ") for line in lines), f"{fn.__name__}({name})")
 
 	def test_arguments_have_real_types_not_json_text(self):
-		for fn in whitelisted_functions(self.api_module):
+		for fn in self.get_checked_functions():
 			for name, parameter in inspect.signature(fn).parameters.items():
 				self.assertIsNot(parameter.annotation, inspect.Parameter.empty, f"{fn.__name__}({name})")
 				self.assertFalse(is_json_text(parameter.annotation), f"{fn.__name__}({name})")
 
 	def test_reads_are_get_only_and_writes_are_post_only(self):
-		for fn in whitelisted_functions(self.api_module):
+		for fn in self.get_checked_functions():
 			methods = frappe.allowed_http_methods_for_whitelisted_func[fn]
 			if fn.__name__ in self.reads_with_post:
 				expected = ("GET", "POST", "QUERY")
@@ -61,31 +68,75 @@ class AgentApiRules:
 				expected = ("POST",)
 			self.assertEqual(methods, expected, fn.__name__)
 
+	def get_checked_functions(self):
+		return [
+			fn
+			for fn in whitelisted_functions(self.api_module)
+			if not hasattr(fn, "replaced_by") and fn.__name__ not in self.not_checked
+		]
+
+
+class DeprecatedPathRules:
+	"""Every moved method in `deprecated_module` is a `moved_to` wrapper that keeps its old path working.
+
+	It names a whitelisted replacement, accepts every HTTP method the replacement accepts,
+	and has the same `read_only`. A method moved to a REST route only has to be in `moved`.
+	`AgentApiRules` stays on the new module.
+	"""
+
+	deprecated_module = None
+	moved = frozenset()
+
+	def test_module_has_exactly_its_moved_methods(self):
+		names = {
+			fn.__name__ for fn in whitelisted_functions(self.deprecated_module) if hasattr(fn, "replaced_by")
+		}
+		self.assertEqual(names, set(self.moved))
+
+	def test_moved_methods_keep_the_old_path_and_name_a_whitelisted_replacement(self):
+		for fn, new_fn in self.get_moved_pairs():
+			self.assertEqual(fn.__module__, self.deprecated_module.__name__, fn.__name__)
+			self.assertIn(new_fn, frappe.whitelisted, fn.__name__)
+			self.assertEqual(inspect.getdoc(fn), f"Deprecated: use {fn.replaced_by}.", fn.__name__)
+
+	def test_moved_methods_keep_the_http_methods_and_read_only_of_the_replacement(self):
+		for fn, new_fn in self.get_moved_pairs():
+			old_methods = set(frappe.allowed_http_methods_for_whitelisted_func[fn])
+			new_methods = set(frappe.allowed_http_methods_for_whitelisted_func[new_fn])
+			self.assertLessEqual(new_methods, old_methods, fn.__name__)
+			self.assertEqual(
+				getattr(fn, "read_only", False), getattr(new_fn, "read_only", False), fn.__name__
+			)
+
+	def get_moved_pairs(self):
+		for name in sorted(self.moved):
+			fn = getattr(self.deprecated_module, name)
+			if not is_route(fn.replaced_by):
+				yield fn, frappe.get_attr(fn.replaced_by)
+
 
 class TestRecordApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = record
 	methods = frozenset(
 		{
-			*REPLACED.values(),
+			"get_assignees",
+			"remove_assignees",
+			"get_linked_records",
+			"unlink_records",
+			"delete_records",
 			"get_activities",
 			"update_record",
-			"get_link_titles",
-			"get_linking_doctypes",
 			"get_connections",
-			"get_connection_count",
+			"delete_attachment",
+			"get_last_activity",
 		}
 	)
-	reads = frozenset(
-		{
-			"get_assignees",
-			"get_linked_records",
-			"get_activities",
-			"get_link_titles",
-			"get_linking_doctypes",
-			"get_connections",
-			"get_connection_count",
-		}
-	)
+	reads = frozenset({"get_assignees", "get_linked_records", "get_activities", "get_connections"})
+	# a list of names does not fit a query string
+	reads_with_post = frozenset({"get_last_activity"})
+
+	def test_timeline_is_read_only(self):
+		self.assertTrue(getattr(record.get_activities, "read_only", False))
 
 	def test_reads_do_not_write(self):
 		deal = create_test_deal(organization="Record API Read Org")
@@ -96,6 +147,110 @@ class TestRecordApiRules(AgentApiRules, IntegrationTestCase):
 		linked = record.get_linked_records("CRM Organization", deal.organization)
 		self.assertIn(deal.name, [d["reference_docname"] for d in linked])
 		self.assertEqual(frappe.db.transaction_writes, writes)
+
+
+class TestRecordUiRules(AgentApiRules, IntegrationTestCase):
+	api_module = record_ui
+	methods = frozenset(
+		{
+			"mark_as_seen",
+			"get_link_titles",
+			"get_linking_doctypes",
+			"get_connection_count",
+			"get_my_page_layout",
+			"save_my_page_layout",
+			"reset_my_page_layout",
+			"get_fields_layout",
+			"get_sidepanel_sections",
+			"save_fields_layout",
+			"get_file_uploader_defaults",
+		}
+	)
+	reads = frozenset(
+		{
+			"get_link_titles",
+			"get_linking_doctypes",
+			"get_connection_count",
+			"get_my_page_layout",
+			"get_fields_layout",
+			"get_sidepanel_sections",
+			"get_file_uploader_defaults",
+		}
+	)
+
+	def test_reads_are_read_only(self):
+		for name in self.reads:
+			self.assertTrue(getattr(getattr(record_ui, name), "read_only", False), name)
+
+	def test_file_uploader_defaults_keys_and_types(self):
+		defaults = record_ui.get_file_uploader_defaults("CRM Deal")
+		self.assertEqual(
+			set(defaults),
+			{"allowed_file_types", "max_file_size", "max_number_of_files", "make_attachments_public"},
+		)
+		self.assertIsInstance(defaults["max_file_size"], int)
+		self.assertIsInstance(defaults["make_attachments_public"], bool)
+		self.assertEqual(crm.api.get_file_uploader_defaults("CRM Deal"), defaults)
+
+	def test_old_uploader_defaults_path_takes_an_empty_doctype(self):
+		defaults = crm.api.get_file_uploader_defaults("")
+		self.assertIsNone(defaults["max_number_of_files"])
+		self.assertFalse(defaults["make_attachments_public"])
+
+
+class TestRootDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
+	deprecated_module = crm.api
+	moved = frozenset(
+		{
+			"delete_attachment",
+			"invite_by_email",
+			"get_file_uploader_defaults",
+			"get_user_signature",
+			"get_unsubscribed_emails",
+		}
+	)
+
+
+class TestActivitiesDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
+	deprecated_module = activities
+	moved = frozenset({"get_activities"})
+
+
+class TestDeleteAttachment(IntegrationTestCase):
+	def setUp(self):
+		self.deal = create_test_deal(organization="Delete Attachment Org")
+
+	def attach(self, file_name):
+		return frappe.get_doc(
+			doctype="File",
+			file_name=file_name,
+			content=b"quote",
+			attached_to_doctype="CRM Deal",
+			attached_to_name=self.deal.name,
+			is_private=1,
+		).insert()
+
+	def test_deletes_the_file_attached_to_the_record(self):
+		file = self.attach("delete-attachment-new.txt")
+		record.delete_attachment("CRM Deal", self.deal.name, file.file_url)
+		self.assertFalse(frappe.db.exists("File", file.name))
+
+	def test_old_path_maps_docname_to_name(self):
+		file = self.attach("delete-attachment-old.txt")
+		crm.api.delete_attachment("CRM Deal", self.deal.name, file.file_url)
+		self.assertFalse(frappe.db.exists("File", file.name))
+
+	def test_needs_write_on_the_record(self):
+		file = self.attach("delete-attachment-reader.txt")
+		create_test_user_with_role("delete-attachment-reader@example.com", "CRM Deal")
+		frappe.set_user("delete-attachment-reader@example.com")
+		try:
+			self.assertRaises(
+				frappe.PermissionError, record.delete_attachment, "CRM Deal", self.deal.name, file.file_url
+			)
+		finally:
+			frappe.set_user("Administrator")
+		self.assertTrue(frappe.db.exists("File", file.name))
 
 
 class TestGetLinkedRecords(IntegrationTestCase):
@@ -145,14 +300,14 @@ class TestGetConnections(IntegrationTestCase):
 	def test_exact_count_is_uncapped(self):
 		deal = self.make_deals("Connections Exact Org", 3)
 		self.set_limits(records=1, count=2)
-		self.assertEqual(record.get_connection_count("CRM Organization", deal.organization, "CRM Deal"), 3)
+		self.assertEqual(record_ui.get_connection_count("CRM Organization", deal.organization, "CRM Deal"), 3)
 
 	def test_exact_count_needs_read_permission_on_the_record(self):
 		deal = create_test_deal(organization="Connections Exact Guest Org")
 		frappe.set_user("Guest")
 		self.addCleanup(frappe.set_user, "Administrator")
 		with self.assertRaises(frappe.PermissionError):
-			record.get_connection_count("CRM Organization", deal.organization, "CRM Deal")
+			record_ui.get_connection_count("CRM Organization", deal.organization, "CRM Deal")
 
 	def test_exact_count_joins_every_link_field_once(self):
 		contact = frappe.get_doc({"doctype": "Contact", "first_name": "Connections Two Links"}).insert()
@@ -160,7 +315,7 @@ class TestGetConnections(IntegrationTestCase):
 			deal = create_test_deal(organization="Connections Two Links Org", contact=contact.name)
 			deal.append("contacts", {"contact": contact.name})
 			deal.save()
-		self.assertEqual(record.get_connection_count("Contact", contact.name, "CRM Deal"), 2)
+		self.assertEqual(record_ui.get_connection_count("Contact", contact.name, "CRM Deal"), 2)
 
 	def test_titles_a_call_log_by_its_numbers(self):
 		deal = create_test_deal(organization="Connections Call Org")
@@ -233,7 +388,7 @@ class TestGetConnections(IntegrationTestCase):
 class TestGetLinkingDoctypes(IntegrationTestCase):
 	def test_contract_keys_and_types(self):
 		deal = create_test_deal(organization="Linking Doctypes Org")
-		links = record.get_linking_doctypes("CRM Organization", deal.organization)
+		links = record_ui.get_linking_doctypes("CRM Organization", deal.organization)
 		self.assertTrue(links)
 		for link in links:
 			self.assertIsInstance(link["doctype"], str)
@@ -242,12 +397,12 @@ class TestGetLinkingDoctypes(IntegrationTestCase):
 
 	def test_lists_link_fields_on_creatable_doctypes(self):
 		deal = create_test_deal(organization="Linking Doctypes Org")
-		links = record.get_linking_doctypes("CRM Organization", deal.organization)
+		links = record_ui.get_linking_doctypes("CRM Organization", deal.organization)
 		self.assertIn({"doctype": "CRM Deal", "fieldname": "organization"}, links)
 
 	def test_link_in_a_child_table_names_the_table(self):
 		contact = frappe.get_doc({"doctype": "Contact", "first_name": "Linking Table"}).insert()
-		links = record.get_linking_doctypes("Contact", contact.name)
+		links = record_ui.get_linking_doctypes("Contact", contact.name)
 		self.assertIn(
 			{"doctype": "CRM Deal", "fieldname": "contact", "table_fieldname": "contacts"},
 			links,
@@ -263,7 +418,7 @@ class TestGetLinkingDoctypes(IntegrationTestCase):
 				"reference_docname": deal.name,
 			}
 		).insert()
-		links = record.get_linking_doctypes("CRM Deal", deal.name)
+		links = record_ui.get_linking_doctypes("CRM Deal", deal.name)
 		self.assertIn(
 			{
 				"doctype": "FCRM Note",
@@ -284,7 +439,7 @@ class TestGetLinkingDoctypes(IntegrationTestCase):
 		frappe.set_user("Guest")
 		self.addCleanup(frappe.set_user, "Administrator")
 		with self.assertRaises(frappe.PermissionError):
-			record.get_linking_doctypes("CRM Deal", deal.name)
+			record_ui.get_linking_doctypes("CRM Deal", deal.name)
 
 
 class TestGetLinkTitles(IntegrationTestCase):
@@ -292,13 +447,29 @@ class TestGetLinkTitles(IntegrationTestCase):
 		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Barry", "last_name": "Miles"}).insert()
 		deal = create_test_deal(organization="Link Titles Org", lead=lead.name)
 
-		titles = record.get_link_titles("CRM Deal", deal.name)
+		titles = record_ui.get_link_titles("CRM Deal", deal.name)
 
 		self.assertEqual(titles, {f"CRM Lead::{lead.name}": "Barry Miles"})
 
+	def test_a_dynamic_link_to_a_deal_gets_its_organization(self):
+		# CRM Deal shows its title field, organization, in Link fields
+		deal = create_test_deal(organization="Link Titles Note Org")
+		note = frappe.get_doc(
+			{
+				"doctype": "FCRM Note",
+				"title": "Link titles note",
+				"reference_doctype": "CRM Deal",
+				"reference_docname": deal.name,
+			}
+		).insert()
+
+		titles = record_ui.get_link_titles("FCRM Note", note.name)
+
+		self.assertEqual(titles[f"CRM Deal::{deal.name}"], "Link Titles Note Org")
+
 	def test_returns_nothing_for_a_record_without_titled_links(self):
 		deal = create_test_deal(organization="Link Titles Plain Org")
-		self.assertEqual(record.get_link_titles("CRM Deal", deal.name), {})
+		self.assertEqual(record_ui.get_link_titles("CRM Deal", deal.name), {})
 
 	def test_leaves_out_fields_the_user_cannot_read(self):
 		from frappe.custom.doctype.property_setter.property_setter import make_property_setter
@@ -314,15 +485,31 @@ class TestGetLinkTitles(IntegrationTestCase):
 		)
 
 		with self.set_user(user):
-			self.assertEqual(record.get_link_titles("CRM Deal", deal.name), {})
+			self.assertEqual(record_ui.get_link_titles("CRM Deal", deal.name), {})
 		self.assertEqual(
-			record.get_link_titles("CRM Deal", deal.name), {f"CRM Lead::{lead.name}": "Hidden Lead"}
+			record_ui.get_link_titles("CRM Deal", deal.name), {f"CRM Lead::{lead.name}": "Hidden Lead"}
 		)
 
 	def test_needs_read_permission_on_the_record(self):
 		deal = create_test_deal(organization="Link Titles Private Org")
 		with self.set_user("Guest"), self.assertRaises(frappe.PermissionError):
-			record.get_link_titles("CRM Deal", deal.name)
+			record_ui.get_link_titles("CRM Deal", deal.name)
+
+
+class TestDocDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
+	deprecated_module = doc
+	moved = frozenset(
+		{
+			*REPLACED,
+			"get_data",
+			"sort_options",
+			"get_filterable_fields",
+			"get_group_by_fields",
+			"get_quick_filters",
+			"update_quick_filters",
+			"get_fields",
+		}
+	)
 
 
 class TestDeprecatedDocMethods(IntegrationTestCase):
@@ -331,7 +518,8 @@ class TestDeprecatedDocMethods(IntegrationTestCase):
 	def test_old_paths_name_their_replacement(self):
 		for old, new in REPLACED.items():
 			fn = getattr(doc, old)
-			replacement = f"crm.api.record.{new}"
+			module = "crm.api.record.ui" if new == "mark_as_seen" else "crm.api.record"
+			replacement = f"{module}.{new}"
 			self.assertIn(fn, frappe.whitelisted, old)
 			self.assertEqual(fn.replaced_by, replacement)
 			self.assertEqual(inspect.getdoc(fn), f"Deprecated: use {replacement}.")

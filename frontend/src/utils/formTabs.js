@@ -1,12 +1,18 @@
+import { spriteIcon } from '@/utils/spriteIcon'
 import { markRaw, toRaw } from 'vue'
 
 /**
  * Merge a form script's `this.tabs` into a page's built-in tabs, without
  * mutating either, and return the visible ones. A script tab named like a
  * built-in one (ignoring case) patches it in place; any other tab with a
- * `component` is appended.
+ * `component` is appended. A `defaultHidden` tab shows only when a script
+ * tab sets `show`. `withHidden` returns every tab, each with `isShown`.
  */
-export function mergeFormTabs(baseTabs, scriptTabs = []) {
+export function mergeFormTabs(
+  baseTabs,
+  scriptTabs = [],
+  { withHidden = false } = {},
+) {
   const merged = baseTabs.map((tab) => ({ ...tab }))
   const byName = new Map(
     merged.map((tab, index) => [tab.name.toLowerCase(), index]),
@@ -20,8 +26,13 @@ export function mergeFormTabs(baseTabs, scriptTabs = []) {
     }
 
     const patch = { ...tab }
-    // a script names its icon `icon`, which frappe-ui draws with no label
-    if (patch.icon && !patch.iconLeft) patch.iconLeft = patch.icon
+    // a script names its icon `icon`, which frappe-ui draws with no label;
+    // a name known only at runtime draws from the sprite, and `iconName`
+    // keeps it for the Arrange page
+    if (patch.icon && !patch.iconLeft) {
+      patch.iconLeft = spriteIcon(patch.icon)
+      if (typeof patch.icon === 'string') patch.iconName = patch.icon
+    }
     delete patch.icon
     // keep a reactive document.tabs from proxying components
     for (const prop of ['component', 'iconLeft']) {
@@ -43,7 +54,7 @@ export function mergeFormTabs(baseTabs, scriptTabs = []) {
     }
 
     // hiding a tab this record does not show, such as an empty Connections, does nothing
-    if (!patch.component && patch.condition === false) continue
+    if (!patch.component && isHidden(patch.condition)) continue
 
     const value = patch.value ?? slugifyTabName(tab.name)
     if (!patch.component || !value || values.has(value)) {
@@ -58,20 +69,34 @@ export function mergeFormTabs(baseTabs, scriptTabs = []) {
     merged.push({ label: tab.name, ...patch, value })
   }
 
-  return merged.filter((tab) => {
-    // a broken script guard hides its own tab, not the whole tab bar
-    try {
-      return tab.condition == null || isMet(tab.condition)
-    } catch (error) {
-      console.error(`CRM: tab "${tab.name}" visibility check failed`, error)
-      return false
-    }
-  })
+  if (withHidden)
+    return merged.map((tab) => ({ ...tab, isShown: isTabShown(tab) }))
+  return merged.filter(isTabShown)
+}
+
+function isTabShown(tab) {
+  if (tab.defaultHidden && !tab.show) return false
+  // a broken script guard hides its own tab, not the whole tab bar
+  try {
+    return tab.condition == null || isMet(tab.condition)
+  } catch (error) {
+    console.error(`CRM: tab "${tab.name}" visibility check failed`, error)
+    return false
+  }
 }
 
 // a condition is a boolean or a function returning one
 export function isMet(condition) {
   return Boolean(typeof condition === 'function' ? condition() : condition)
+}
+
+// a page script's hidden tab comes as a condition function returning false
+function isHidden(condition) {
+  try {
+    return condition != null && !isMet(condition)
+  } catch {
+    return false
+  }
 }
 
 function both(a, b) {

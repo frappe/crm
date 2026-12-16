@@ -23,8 +23,6 @@ package-lock.json
 .github/skills
 .github/copilot-instructions.md
 
-CLAUDE.md
-AGENTS.md
 .claude
 .pi
 .patch

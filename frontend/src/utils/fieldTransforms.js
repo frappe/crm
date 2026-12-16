@@ -376,16 +376,55 @@ export function layoutFieldsOf(tabs = []) {
   )
 }
 
+/** Whether a layout section shows for `doc`: not `hidden`, and its `depends_on` holds. */
+export function isSectionShown(section, doc) {
+  return (
+    !section.hidden && Boolean(evaluateDependsOnValue(section.depends_on, doc))
+  )
+}
+
+/** Whether any section of CRM Fields Layout tabs shows for `doc`: false when every one is hidden. */
+export function hasShownSection(tabs = [], doc = {}) {
+  return tabs.some((tab) =>
+    (tab.sections || []).some((section) => isSectionShown(section, doc)),
+  )
+}
+
 /**
  * The fields a create sheet checks before its insert: the ones its layout draws that a
  * person can fill. A field with a default is left out (the server fills it), and so is
- * a read-only one and one its `depends_on` hides.
+ * a read-only one, one its `depends_on` hides and one in a section that does not show.
  */
 export function fieldsToFill(tabs, doc) {
-  return layoutFieldsOf(tabs).filter(
+  const shownTabs = (tabs || []).map((tab) => ({
+    ...tab,
+    sections: (tab.sections || []).filter((section) =>
+      isSectionShown(section, doc),
+    ),
+  }))
+  return layoutFieldsOf(shownTabs).filter(
     (field) =>
       !field.default &&
       !field.read_only &&
       evaluateDependsOnValue(field.depends_on, doc),
   )
+}
+
+/**
+ * The Select values a new record's form shows before anyone picks one: each
+ * empty Select the layout draws gets its default, else its first option, as the
+ * server saves it (frappe.model.create_new). Filled fields keep their value.
+ */
+export function getSelectDefaults(tabs, doc = {}) {
+  const defaults = {}
+  for (const field of layoutFieldsOf(tabs)) {
+    if (field.fieldtype !== 'Select' || !isEmptyValue(doc[field.fieldname]))
+      continue
+    const options = Array.isArray(field.options)
+      ? field.options.map((option) => option?.value ?? option)
+      : String(field.options || '').split('\n')
+    const value = field.default || options[0]
+    if (value) defaults[field.fieldname] = value
+  }
+  return defaults
 }

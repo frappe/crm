@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, now
+from frappe.utils import add_days, get_user_by_email, now
 
 from crm.permissions.test_org_hierarchy import make_user
 
@@ -249,19 +249,48 @@ class TestCRMInvitation(IntegrationTestCase):
 		with patch.object(frappe, "sendmail"):
 			return frappe.get_doc(doctype="CRM Invitation", email=email, role=role).insert()
 
+	def test_invite_by_email_reinvites_after_expiry(self):
+		from crm.api import invite_by_email
+
+		expired = self.make_invitation(email="expired.invitee@example.com")
+		frappe.db.set_value("CRM Invitation", expired.name, "status", "Expired")
+		self.make_invitation(email="pending.invitee@example.com")
+
+		with patch.object(frappe, "sendmail"):
+			result = invite_by_email("expired.invitee@example.com, pending.invitee@example.com", "Sales User")
+
+		self.assertEqual(result["to_invite"], ["expired.invitee@example.com"])
+		self.assertEqual(result["existing_invites"], ["pending.invitee@example.com"])
+		self.assertTrue(
+			frappe.db.exists("CRM Invitation", {"email": "expired.invitee@example.com", "status": "Pending"})
+		)
+
+	def test_invite_by_email_reinvites_when_pending_invitation_is_past_expiry(self):
+		"""The daily expiry job may not have run yet, so a stale Pending invite must not block a new one."""
+		from crm.api.team import invite_by_email
+
+		stale = self.make_invitation(email="stale.invitee@example.com")
+		frappe.db.set_value(
+			"CRM Invitation", stale.name, "creation", add_days(now(), -4), update_modified=False
+		)
+
+		with patch.object(frappe, "sendmail"):
+			result = invite_by_email("stale.invitee@example.com", "Sales User")
+
+		self.assertEqual(result["to_invite"], ["stale.invitee@example.com"])
+		self.assertEqual(frappe.db.get_value("CRM Invitation", stale.name, "status"), "Expired")
+
 	def test_accept_finds_an_existing_user_by_email(self):
 		from frappe.core.doctype.user.test_user import test_user
 
 		with test_user(roles=[], generated_id=True) as user:
 			invitation = self.make_invitation(email=user.email)
 
-			with keep_user_emails():
-				self.assertFalse(invitation.accept())
+			self.assertFalse(invitation.accept())
 			self.assertIn("Sales User", frappe.get_roles(user.name))
 
 	def test_accept_invitation_finds_the_user_by_email(self):
 		from frappe.core.doctype.user.test_user import test_user
-		from frappe.core.doctype.user.user import User
 
 		from crm.api import accept_invitation
 
@@ -270,8 +299,7 @@ class TestCRMInvitation(IntegrationTestCase):
 			# the invitee is signed in as themselves, so they aren't sent to log in again
 			frappe.set_user(user.name)
 			self.addCleanup(frappe.set_user, "Administrator")
-			with keep_user_emails():
-				accept_invitation(key=invitation.key)
+			accept_invitation(key=invitation.key)
 			frappe.set_user("Administrator")
 
 			self.assertEqual(frappe.local.response["location"], "/crm")
@@ -279,12 +307,10 @@ class TestCRMInvitation(IntegrationTestCase):
 
 		# a new user gets a random ID too, outside tests
 		invitation = self.make_invitation(email="hashed-invitee@example.com")
-		with (
-			keep_user_emails(),
-			patch.object(User, "autoname", lambda doc: setattr(doc, "name", frappe.generate_hash())),
-		):
+		with new_users_get_random_ids():
 			accept_invitation(key=invitation.key)
 
+		self.assertNotEqual(get_user_by_email("hashed-invitee@example.com"), "hashed-invitee@example.com")
 		self.assertIn("/update-password?key=", frappe.local.response["location"])
 
 	def test_standard_users_cannot_be_invited(self):
@@ -294,15 +320,14 @@ class TestCRMInvitation(IntegrationTestCase):
 			self.make_invitation(email=email)
 
 
-def keep_user_emails():
-	"""Frappe still copies a user's ID into their email when the user is saved, which breaks a user
-	with a random ID. frappe/frappe#47933 removes that; until then, keep the email as it is."""
+def new_users_get_random_ids():
+	"""CRM's tests keep a new user's email as their ID; give users created in the code a random ID."""
 	from frappe.core.doctype.user.user import User
 
-	validate = User.validate
+	autoname = User.autoname
 
-	def validate_keeping_email(doc):
-		doc.flags.skip_email_from_name = True
-		return validate(doc)
+	def autoname_with_random_id(doc):
+		doc.flags.random_id = True
+		autoname(doc)
 
-	return patch.object(User, "validate", validate_keeping_email)
+	return patch.object(User, "autoname", autoname_with_random_id)

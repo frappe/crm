@@ -8,7 +8,7 @@ from frappe.desk.form.activity import get_activity_timeline
 from frappe.tests import IntegrationTestCase
 
 from crm.api import record
-from crm.api.additional_activities import get_note_rows, get_task_rows
+from crm.api.record.additional_activities import get_note_rows, get_task_rows
 
 OTHER_USER = "crm.user1@example.com"
 

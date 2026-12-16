@@ -6,10 +6,8 @@ from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from crm.utils import (
 	_should_update_modified,
-	are_same_phone_number,
 	create_lead_from_incoming_email,
 	on_communication_update,
-	parse_phone_number,
 	seconds_to_duration,
 )
 
@@ -47,82 +45,6 @@ class TestUtils(UnitTestCase):
 	def test_seconds_to_duration_large_values(self):
 		"""Values larger than one hour should still compute correctly."""
 		self.assertEqual(seconds_to_duration(7322), "2h 2m 2s")  # 2*3600 + 2*60 + 2
-
-	def test_are_same_phone_number_normalized_input(self):
-		# Indian number with country code and different formats
-		self.assertTrue(are_same_phone_number("+91 9845552671", "9845552671"))
-		self.assertTrue(are_same_phone_number("+91-984-555-2671", "9845552671"))
-		self.assertTrue(are_same_phone_number("+91 (984) 555-2671", "9845552671"))
-		self.assertTrue(are_same_phone_number("+91 984-555-2671", "9845552671"))
-
-		# US number with country code and different formats
-		self.assertTrue(are_same_phone_number("+1 415 555 2671", "4155552671", default_region="US"))
-		self.assertTrue(are_same_phone_number("+1-415-555-2671", "4155552671", default_region="US"))
-		self.assertTrue(are_same_phone_number("+1 (415) 555-2671", "4155552671", default_region="US"))
-		self.assertTrue(are_same_phone_number("+1 415-555-2671", "4155552671", default_region="US"))
-
-	def test_are_same_phone_number_invalid_input(self):
-		# Invalid numbers should return False
-		self.assertFalse(
-			are_same_phone_number("+1 415 555 2671", "4155552671")
-		)  # Missing default region as US
-		self.assertFalse(
-			are_same_phone_number("+91 984-555-2671", "9845552671", default_region="US")
-		)  # Wrong default region
-		self.assertFalse(are_same_phone_number("12345", "67890"))
-		self.assertFalse(are_same_phone_number("abc", "14155552671"))
-
-	def test_are_same_phone_number_different_numbers(self):
-		"""Two distinct valid numbers should not be considered same."""
-		self.assertFalse(are_same_phone_number("+91 9845552671", "+91 9845552672"))
-		self.assertFalse(are_same_phone_number("+1 415 555 2671", "+1 415 555 2672", default_region="US"))
-
-	def test_are_same_phone_number_validate_false(self):
-		"""With validate=False, structurally parseable but invalid numbers can still match."""
-		# These parse but fail is_valid_number; with validate=False they should still compare equal
-		self.assertTrue(
-			are_same_phone_number("+1 415 555 2671", "+1 415 555 2671", default_region="US", validate=False)
-		)
-
-	def test_parse_phone_number_valid_indian_number(self):
-		"""A valid Indian number should return success=True with correct metadata."""
-		result = parse_phone_number("+919845552671")
-
-		self.assertTrue(result["success"])
-		self.assertTrue(result["is_valid"])
-		self.assertEqual(result["country_code"], 91)
-		self.assertEqual(result["country"], "IN")
-		self.assertEqual(result["national_number"], "9845552671")
-		# All four formats must be present
-		self.assertIn("international", result["formats"])
-		self.assertIn("national", result["formats"])
-		self.assertIn("E164", result["formats"])
-		self.assertIn("RFC3966", result["formats"])
-		# E164 should start with +91
-		self.assertTrue(result["formats"]["E164"].startswith("+91"))
-
-	def test_parse_phone_number_valid_us_number(self):
-		"""A valid US number should return success=True with country_code 1."""
-		result = parse_phone_number("+14155552671")
-
-		self.assertTrue(result["success"])
-		self.assertTrue(result["is_valid"])
-		self.assertEqual(result["country_code"], 1)
-		self.assertEqual(result["country"], "US")
-
-	def test_parse_phone_number_invalid_string(self):
-		"""An unparseable string should return success=False with an error key."""
-		result = parse_phone_number("not-a-number")
-
-		self.assertFalse(result["success"])
-		self.assertIn("error", result)
-
-	def test_parse_phone_number_default_country_fallback(self):
-		"""A local number without a country prefix should be parsed using the default_country."""
-		result = parse_phone_number("9845552671", default_country="IN")
-
-		self.assertTrue(result["success"])
-		self.assertEqual(result["country"], "IN")
 
 
 class TestUpdateModifiedTimestamp(IntegrationTestCase):

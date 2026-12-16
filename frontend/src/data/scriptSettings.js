@@ -55,9 +55,30 @@ const SETTINGS = {
     create: { store: 'create', initial: () => null, check: isCreateFlow },
     // filters the user turns on or off from the list's ⋯ menu (utils/listSwitches)
     switches: { store: 'switches', initial: emptyList, check: isList },
+    // (row) => a phone row's title, in place of the title field's value
+    rowTitle: {
+      store: 'rowTitle',
+      initial: () => null,
+      check: (value) => value == null || typeof value === 'function',
+    },
     // the empty list's title, description and docs link
     emptyState: {
       store: 'emptyState',
+      initial: () => null,
+      check: (value) => value == null || isObject(value),
+    },
+    // false turns off the selection bar's Edit and Assign To, and Import
+    bulkEdit: listSwitch('bulkEdit'),
+    import: listSwitch('import'),
+    // (filters) => the chip's text for the filters a link brought
+    pageFilterLabel: {
+      store: 'pageFilterLabel',
+      initial: () => null,
+      check: (value) => value == null || typeof value === 'function',
+    },
+    // { seconds, when(row) }: reload while a shown row passes `when`
+    autoReload: {
+      store: 'autoReload',
       initial: () => null,
       check: (value) => value == null || isObject(value),
     },
@@ -74,6 +95,27 @@ const SETTINGS = {
     // the record page's tabs the timeline holds; a card counts and adds to them
     activityTabs: { store: 'activityTabs', initial: emptyList, check: isList },
   },
+  // cards.js: what a card of the Cards view shows (utils/cards.js)
+  Cards: {
+    columns: { store: 'columns', initial: emptyList, check: isList },
+    title: cardValue('title'),
+    subtitle: cardValue('subtitle'),
+    body: cardValue('body'),
+    bodyLines: cardValue('bodyLines'),
+    footer: { store: 'footer', initial: () => null, check: isList },
+  },
+}
+
+function listSwitch(store) {
+  return {
+    store,
+    initial: () => null,
+    check: (value) => value == null || typeof value === 'boolean',
+  }
+}
+
+function cardValue(store) {
+  return { store, initial: () => null, check: () => true }
 }
 
 // scripts already warned about an old name, per controller class

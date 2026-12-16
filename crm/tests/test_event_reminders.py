@@ -7,7 +7,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 
-from crm.api.event import (
+from crm.api.activity.event import (
 	purge_event_reminder_logs,
 	trigger_daily_event_notifications,
 	trigger_offset_event_notifications,
@@ -168,7 +168,7 @@ class TestEventReminders(IntegrationTestCase):
 		near = self.make_event()
 		far = self.make_event(starts_on=add_to_date(now_datetime(), days=10))
 
-		with patch("crm.api.event._process_unified_event_data", return_value=[]) as process:
+		with patch("crm.api.activity.event._process_unified_event_data", return_value=[]) as process:
 			self.run_scheduler_job(near)
 
 		scanned = {row.event_name for row in process.call_args.args[0]}

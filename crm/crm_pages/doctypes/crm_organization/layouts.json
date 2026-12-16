@@ -1,0 +1,103 @@
+{
+ "Quick Entry": [
+  {
+   "columns": [
+    {
+     "fields": [
+      "organization_name"
+     ],
+     "name": "column_zOuv"
+    }
+   ],
+   "name": "organization_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "website",
+      "company_description"
+     ],
+     "name": "column_I5Dy"
+    },
+    {
+     "fields": [
+      "annual_revenue"
+     ],
+     "name": "column_Rgss"
+    }
+   ],
+   "hideBorder": true,
+   "name": "website_revenue_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "territory"
+     ],
+     "name": "column_w6ap"
+    }
+   ],
+   "hideBorder": true,
+   "name": "territory_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "no_of_employees",
+      "linkedin",
+      "twitter"
+     ],
+     "name": "column_u5tZ"
+    },
+    {
+     "fields": [
+      "industry",
+      "facebook"
+     ],
+     "name": "column_FFrT"
+    }
+   ],
+   "hideBorder": true,
+   "name": "employee_industry_section"
+  },
+  {
+   "columns": [
+    {
+     "fields": [
+      "address"
+     ],
+     "name": "column_O2dk"
+    }
+   ],
+   "hideBorder": true,
+   "name": "address_section"
+  }
+ ],
+ "Side Panel": [
+  {
+   "columns": [
+    {
+     "fields": [
+      "organization_name",
+      "company_description",
+      "website",
+      "territory",
+      "industry",
+      "no_of_employees",
+      "address",
+      "linkedin",
+      "twitter",
+      "facebook"
+     ],
+     "name": "column_IJOV"
+    }
+   ],
+   "label": "Details",
+   "name": "details_section",
+   "opened": true
+  }
+ ]
+}

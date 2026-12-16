@@ -1,4 +1,4 @@
-// The Breakdown dialog's rows, from crm.api.list_view.get_breakdown: the same API an agent calls.
+// The Breakdown dialog's rows, from crm.api.lists.get_breakdown: the same API an agent calls.
 // It answers as frappe's useGroupByData does, so GroupByTable and ListFooter take it as they are.
 import {
   aggregateKey,
@@ -8,7 +8,7 @@ import {
 import { frappeRequest, toast } from 'frappe-ui'
 import { computed, ref, shallowRef, toValue, watch } from 'vue'
 
-export const BREAKDOWN_URL = 'crm.api.list_view.get_breakdown'
+export const BREAKDOWN_URL = 'crm.api.lists.get_breakdown'
 
 /** An aggregate's key in get_breakdown's rows: "count", or "sum_deal_value". */
 export function getAggregateRowKey(aggregate) {

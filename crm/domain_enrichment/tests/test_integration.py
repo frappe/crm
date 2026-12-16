@@ -18,7 +18,9 @@ from unittest import mock
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.domain_enrichment import api, config, install, tasks
+from crm.api.integrations import enrichment
+from crm.api.integrations import ui as integrations_ui
+from crm.domain_enrichment import config, install, tasks
 from crm.domain_enrichment.config import get_config
 from crm.domain_enrichment.cross_record import copy_enrichment_from_organization
 from crm.domain_enrichment.mapper import FieldChange, apply_to_document
@@ -241,13 +243,13 @@ class ApiPermissionTest(IntegrationTestCase):
 		frappe.set_user("Administrator")
 
 	def test_enrich_throws_on_disallowed_doctype(self):
-		from crm.domain_enrichment.api import enrich
+		from crm.api.integrations.enrichment import enrich
 
 		with self.assertRaises(frappe.ValidationError):
 			enrich("ToDo", "anything")
 
 	def test_enrich_requires_write_permission(self):
-		from crm.domain_enrichment.api import enrich
+		from crm.api.integrations.enrichment import enrich
 
 		org = frappe.new_doc("CRM Organization")
 		org.organization_name = "Perm Org " + frappe.generate_hash(length=4)
@@ -262,9 +264,8 @@ class ApiPermissionTest(IntegrationTestCase):
 
 	def test_enrich_routes_are_rate_limited(self):
 		# enrich / retry / undo each carry rate_limit(limit=ENRICH_RATE_LIMIT).
-		from crm.domain_enrichment import api
 
-		for fn in (api.enrich, api.retry, api.undo):
+		for fn in (enrichment.enrich, enrichment.retry, enrichment.undo):
 			self.assertTrue(hasattr(fn, "__wrapped__"), fn.__name__)
 
 
@@ -394,14 +395,16 @@ class AutoEnrichOnCreateTest(IntegrationTestCase):
 
 
 class UndoTest(IntegrationTestCase):
-	"""api.undo reverts the newest run that changed fields on the record;
-	api.get_status and api.get_enriched_fields report the state around it."""
+	"""enrichment.undo reverts the newest run that changed fields on the record;
+	enrichment.get_status and ui.get_enriched_fields report the state around it."""
 
 	def setUp(self):
 		# Run as if enrichment were enabled and no job were in flight, whatever the
 		# test site's Settings / queue hold.
-		enabled = mock.patch.object(api, "_enabled_doctypes", return_value=list(config.ENRICHABLE_DOCTYPES))
-		enqueued = mock.patch.object(api, "is_job_enqueued", return_value=False)
+		enabled = mock.patch.object(
+			enrichment, "_enabled_doctypes", return_value=list(config.ENRICHABLE_DOCTYPES)
+		)
+		enqueued = mock.patch.object(enrichment, "is_job_enqueued", return_value=False)
 		enabled.start()
 		self.job_enqueued = enqueued.start()
 		self.addCleanup(mock.patch.stopall)
@@ -460,7 +463,7 @@ class UndoTest(IntegrationTestCase):
 		org = self._enriched_org(company_description="", twitter="https://twitter.com/old")
 		self.assertEqual(org.linkedin, "https://www.linkedin.com/company/acme")
 
-		out = api.undo("CRM Organization", org.name)
+		out = enrichment.undo("CRM Organization", org.name)
 
 		org.reload()
 		self.assertIn("company_description", out["reverted"])
@@ -475,7 +478,7 @@ class UndoTest(IntegrationTestCase):
 		org.linkedin = "https://www.linkedin.com/company/edited-by-user"
 		org.save()
 
-		out = api.undo("CRM Organization", org.name)
+		out = enrichment.undo("CRM Organization", org.name)
 
 		org.reload()
 		self.assertIn("linkedin", out["skipped"])
@@ -496,7 +499,7 @@ class UndoTest(IntegrationTestCase):
 			changes=[FieldChange("annual_revenue", 5000, 9000, "Annual Revenue")],
 		)
 
-		out = api.undo("CRM Organization", org.name)
+		out = enrichment.undo("CRM Organization", org.name)
 
 		org.reload()
 		self.assertEqual(out["reverted"], ["annual_revenue"])
@@ -510,7 +513,7 @@ class UndoTest(IntegrationTestCase):
 		run_name = tasks.write_run("CRM Organization", org.name, "https://acme.example", status="Completed")
 
 		with self.assertRaises(frappe.ValidationError):
-			api.undo("CRM Organization", org.name)
+			enrichment.undo("CRM Organization", org.name)
 		with self.assertRaises(frappe.ValidationError):
 			frappe.get_doc("CRM Enrichment Run", run_name).undo()
 
@@ -519,7 +522,7 @@ class UndoTest(IntegrationTestCase):
 		self.job_enqueued.return_value = True
 
 		with self.assertRaises(frappe.ValidationError):
-			api.undo("CRM Organization", org.name)
+			enrichment.undo("CRM Organization", org.name)
 		self.job_enqueued.assert_called_with(tasks.enrichment_job_id("CRM Organization", org.name))
 		org.reload()
 		self.assertEqual(org.linkedin, "https://www.linkedin.com/company/acme")
@@ -529,11 +532,11 @@ class UndoTest(IntegrationTestCase):
 		frappe.set_user(_make_minimal_user())
 
 		with self.assertRaises(frappe.PermissionError):
-			api.undo("CRM Organization", org.name)
+			enrichment.undo("CRM Organization", org.name)
 
 	def test_undo_marks_run_reverted(self):
 		org = self._enriched_org()
-		api.undo("CRM Organization", org.name)
+		enrichment.undo("CRM Organization", org.name)
 
 		run = self._latest_run(org)
 		self.assertEqual(run.status, "Reverted")
@@ -541,7 +544,7 @@ class UndoTest(IntegrationTestCase):
 		self.assertTrue(run.undone_on)
 		# Nothing left to undo.
 		with self.assertRaises(frappe.ValidationError):
-			api.undo("CRM Organization", org.name)
+			enrichment.undo("CRM Organization", org.name)
 
 	def test_undo_with_every_field_edited_reverts_nothing(self):
 		org = self._enriched_org()
@@ -555,7 +558,7 @@ class UndoTest(IntegrationTestCase):
 		org.update(edited)
 		org.save()
 
-		out = api.undo("CRM Organization", org.name)
+		out = enrichment.undo("CRM Organization", org.name)
 
 		org.reload()
 		self.assertEqual(out["reverted"], [])
@@ -566,17 +569,17 @@ class UndoTest(IntegrationTestCase):
 
 	def test_status_reports_running_job(self):
 		org = self._enriched_org()
-		self.assertFalse(api.get_status("CRM Organization", org.name)["running"])
+		self.assertFalse(enrichment.get_status("CRM Organization", org.name)["running"])
 
 		self.job_enqueued.return_value = True
-		self.assertTrue(api.get_status("CRM Organization", org.name)["running"])
+		self.assertTrue(enrichment.get_status("CRM Organization", org.name)["running"])
 		self.job_enqueued.assert_called_with(tasks.enrichment_job_id("CRM Organization", org.name))
 
 	def test_status_has_no_undo_state(self):
 		# Undo is session-only on the client, so the server never offers it.
 		org = self._enriched_org()
 
-		status = api.get_status("CRM Organization", org.name)
+		status = enrichment.get_status("CRM Organization", org.name)
 
 		self.assertCountEqual(status.keys(), ["running", "last_run_status", "filled_fields", "notes"])
 
@@ -590,7 +593,7 @@ class UndoTest(IntegrationTestCase):
 			if label not in labels:
 				labels.append(label)
 
-		status = api.get_status("CRM Organization", org.name)
+		status = enrichment.get_status("CRM Organization", org.name)
 
 		self.assertTrue(labels)
 		self.assertEqual(status["filled_fields"], labels)
@@ -600,7 +603,7 @@ class UndoTest(IntegrationTestCase):
 		org = self._enriched_org()
 		tasks.write_run("CRM Organization", org.name, org.website, status="Failed", notes="boom")
 
-		status = api.get_status("CRM Organization", org.name)
+		status = enrichment.get_status("CRM Organization", org.name)
 
 		self.assertEqual(status["filled_fields"], [])
 		self.assertEqual(status["notes"], [])
@@ -610,20 +613,20 @@ class UndoTest(IntegrationTestCase):
 		org.organization_name = "Last Run Org " + frappe.generate_hash(length=4)
 		org.website = "https://acme.example"
 		org.insert()
-		self.assertIsNone(api.get_status("CRM Organization", org.name)["last_run_status"])
+		self.assertIsNone(enrichment.get_status("CRM Organization", org.name)["last_run_status"])
 
 		with (
 			mock.patch.object(tasks, "run_pipeline", return_value=canned_result()),
 			mock.patch.object(tasks, "capture"),
 		):
 			tasks.run_enrichment("CRM Organization", org.name, org.website)
-		self.assertEqual(api.get_status("CRM Organization", org.name)["last_run_status"], "Completed")
+		self.assertEqual(enrichment.get_status("CRM Organization", org.name)["last_run_status"], "Completed")
 
 		# The first run's values still stand, but the newest run is the failed one.
 		# Written directly: the real failure path rolls back the transaction, which
 		# would drop this test's data.
 		tasks.write_run("CRM Organization", org.name, org.website, status="Failed")
-		self.assertEqual(api.get_status("CRM Organization", org.name)["last_run_status"], "Failed")
+		self.assertEqual(enrichment.get_status("CRM Organization", org.name)["last_run_status"], "Failed")
 
 	def test_status_completed_for_run_without_changes(self):
 		# A run that changed nothing still succeeded, so a poll must not report it as failed.
@@ -633,20 +636,20 @@ class UndoTest(IntegrationTestCase):
 		org.insert()
 		tasks.write_run("CRM Organization", org.name, org.website, status="Completed")
 
-		self.assertEqual(api.get_status("CRM Organization", org.name)["last_run_status"], "Completed")
+		self.assertEqual(enrichment.get_status("CRM Organization", org.name)["last_run_status"], "Completed")
 
 	def test_status_requires_read_permission(self):
 		org = self._enriched_org()
 		frappe.set_user(_make_minimal_user())
 
 		with self.assertRaises(frappe.PermissionError):
-			api.get_status("CRM Organization", org.name)
+			enrichment.get_status("CRM Organization", org.name)
 
 	def test_enriched_fields_lists_latest_run_changes(self):
 		org = self._enriched_org()
 		changed = [c.fieldname for c in self._latest_run(org).changes]
 
-		fields = api.get_enriched_fields("CRM Organization", org.name)
+		fields = integrations_ui.get_enriched_fields("CRM Organization", org.name)
 
 		self.assertCountEqual([f["fieldname"] for f in fields], changed)
 		linkedin = next(f for f in fields if f["fieldname"] == "linkedin")
@@ -659,7 +662,7 @@ class UndoTest(IntegrationTestCase):
 		org.linkedin = "https://www.linkedin.com/company/edited-by-user"
 		org.save()
 
-		fields = api.get_enriched_fields("CRM Organization", org.name)
+		fields = integrations_ui.get_enriched_fields("CRM Organization", org.name)
 
 		self.assertEqual([f["fieldname"] for f in fields if f["edited"]], ["linkedin"])
 
@@ -667,7 +670,7 @@ class UndoTest(IntegrationTestCase):
 		# The run found the value already there, so it wrote nothing and gets no icon.
 		org = self._enriched_org(linkedin="https://www.linkedin.com/company/acme")
 
-		fields = api.get_enriched_fields("CRM Organization", org.name)
+		fields = integrations_ui.get_enriched_fields("CRM Organization", org.name)
 
 		self.assertNotIn("linkedin", [f["fieldname"] for f in fields])
 
@@ -683,7 +686,7 @@ class UndoTest(IntegrationTestCase):
 			changes=[FieldChange("annual_revenue", None, 9000, "Annual Revenue")],
 		)
 
-		(field,) = api.get_enriched_fields("CRM Organization", org.name)
+		(field,) = integrations_ui.get_enriched_fields("CRM Organization", org.name)
 
 		self.assertEqual(field["value"], 9000.0)
 		self.assertIsInstance(field["value"], float)
@@ -699,16 +702,16 @@ class UndoTest(IntegrationTestCase):
 				"Always refresh" if mapping.target_fieldname == fieldname else "Fill if empty"
 			)
 
-		with mock.patch.object(api, "get_config", return_value=cfg):
-			fields = api.get_enriched_fields("CRM Organization", org.name)
+		with mock.patch.object(config, "get_config", return_value=cfg):
+			fields = integrations_ui.get_enriched_fields("CRM Organization", org.name)
 
 		self.assertEqual([f["fieldname"] for f in fields if f["refreshes"]], [fieldname])
 
 	def test_enriched_fields_empty_after_undo(self):
 		org = self._enriched_org()
-		api.undo("CRM Organization", org.name)
+		enrichment.undo("CRM Organization", org.name)
 
-		self.assertEqual(api.get_enriched_fields("CRM Organization", org.name), [])
+		self.assertEqual(integrations_ui.get_enriched_fields("CRM Organization", org.name), [])
 
 	def test_reenrich_with_same_values_keeps_fields_and_undo(self):
 		org = self._enriched_org()
@@ -719,16 +722,16 @@ class UndoTest(IntegrationTestCase):
 		self.assertEqual(second.status, "Completed")
 		self.assertFalse(second.changes)
 
-		fields = api.get_enriched_fields("CRM Organization", org.name)
+		fields = integrations_ui.get_enriched_fields("CRM Organization", org.name)
 		self.assertCountEqual([f["fieldname"] for f in fields], changed)
 
 		# Undo skips the no-change re-enrich and reverts the first run.
-		out = api.undo("CRM Organization", org.name)
+		out = enrichment.undo("CRM Organization", org.name)
 		self.assertCountEqual(out["reverted"], changed)
 		self.assertEqual(frappe.db.get_value("CRM Enrichment Run", first.name, "status"), "Reverted")
 		# The no-change re-enrich only confirmed the reverted values, so it is Reverted too.
 		self.assertEqual(frappe.db.get_value("CRM Enrichment Run", second.name, "status"), "Reverted")
-		self.assertEqual(api.get_enriched_fields("CRM Organization", org.name), [])
+		self.assertEqual(integrations_ui.get_enriched_fields("CRM Organization", org.name), [])
 
 	def test_undo_reenrich_reverts_only_its_field(self):
 		org = self._enriched_org()
@@ -737,13 +740,13 @@ class UndoTest(IntegrationTestCase):
 		self.assertIn("company_description", [c.fieldname for c in first.changes])
 
 		second = self._reenrich_description(org, "Re-enriched description")
-		fields = api.get_enriched_fields("CRM Organization", org.name)
+		fields = integrations_ui.get_enriched_fields("CRM Organization", org.name)
 		description = next(f for f in fields if f["fieldname"] == "company_description")
 		# The newest run's value wins for a field both runs wrote.
 		self.assertEqual(description["value"], "Re-enriched description")
 		self.assertFalse(description["edited"])
 
-		out = api.undo("CRM Organization", org.name)
+		out = enrichment.undo("CRM Organization", org.name)
 
 		org.reload()
 		self.assertEqual(out["reverted"], ["company_description"])
@@ -751,7 +754,7 @@ class UndoTest(IntegrationTestCase):
 		self.assertEqual(org.linkedin, "https://www.linkedin.com/company/acme")
 		self.assertEqual(frappe.db.get_value("CRM Enrichment Run", second.name, "status"), "Reverted")
 
-		fields = api.get_enriched_fields("CRM Organization", org.name)
+		fields = integrations_ui.get_enriched_fields("CRM Organization", org.name)
 		self.assertCountEqual([f["fieldname"] for f in fields], [c.fieldname for c in first.changes])
 		description = next(f for f in fields if f["fieldname"] == "company_description")
 		self.assertEqual(description["value"], first_description)
@@ -761,15 +764,15 @@ class UndoTest(IntegrationTestCase):
 		org = self._enriched_org()
 		self._reenrich_description(org, "Re-enriched description")
 
-		api.undo("CRM Organization", org.name)
-		api.undo("CRM Organization", org.name)
+		enrichment.undo("CRM Organization", org.name)
+		enrichment.undo("CRM Organization", org.name)
 
 		org.reload()
 		self.assertFalse(org.company_description)
 		self.assertFalse(org.linkedin)
-		self.assertEqual(api.get_enriched_fields("CRM Organization", org.name), [])
+		self.assertEqual(integrations_ui.get_enriched_fields("CRM Organization", org.name), [])
 		with self.assertRaises(frappe.ValidationError):
-			api.undo("CRM Organization", org.name)
+			enrichment.undo("CRM Organization", org.name)
 
 	def test_enriched_fields_detects_enriched_record(self):
 		# The client asks before re-enriching only when this list is non-empty.
@@ -777,19 +780,19 @@ class UndoTest(IntegrationTestCase):
 		org.organization_name = "Detect Org " + frappe.generate_hash(length=4)
 		org.website = "https://acme.example"
 		org.insert()
-		self.assertEqual(api.get_enriched_fields("CRM Organization", org.name), [])
+		self.assertEqual(integrations_ui.get_enriched_fields("CRM Organization", org.name), [])
 
 		# Failed runs and runs that changed nothing don't make it enriched.
 		tasks.write_run("CRM Organization", org.name, org.website, status="Failed")
 		tasks.write_run("CRM Organization", org.name, org.website, status="Completed")
-		self.assertEqual(api.get_enriched_fields("CRM Organization", org.name), [])
+		self.assertEqual(integrations_ui.get_enriched_fields("CRM Organization", org.name), [])
 
 		with (
 			mock.patch.object(tasks, "run_pipeline", return_value=canned_result()),
 			mock.patch.object(tasks, "capture"),
 		):
 			tasks.run_enrichment("CRM Organization", org.name, org.website)
-		self.assertTrue(api.get_enriched_fields("CRM Organization", org.name))
+		self.assertTrue(integrations_ui.get_enriched_fields("CRM Organization", org.name))
 
 	def test_enriched_fields_covers_every_completed_run(self):
 		org = self._enriched_org()
@@ -805,7 +808,7 @@ class UndoTest(IntegrationTestCase):
 			changes=[FieldChange("annual_revenue", None, 9000, "Annual Revenue")],
 		)
 
-		fields = api.get_enriched_fields("CRM Organization", org.name)
+		fields = integrations_ui.get_enriched_fields("CRM Organization", org.name)
 
 		self.assertCountEqual([f["fieldname"] for f in fields], [*first, "annual_revenue"])
 
@@ -814,7 +817,7 @@ class UndoTest(IntegrationTestCase):
 		first = self._latest_run(org)
 		failed = tasks.write_run("CRM Organization", org.name, org.website, status="Failed")
 
-		out = api.undo("CRM Organization", org.name)
+		out = enrichment.undo("CRM Organization", org.name)
 
 		self.assertCountEqual(out["reverted"], [c.fieldname for c in first.changes])
 		self.assertEqual(frappe.db.get_value("CRM Enrichment Run", first.name, "status"), "Reverted")
@@ -825,7 +828,7 @@ class UndoTest(IntegrationTestCase):
 		frappe.set_user(_make_minimal_user())
 
 		with self.assertRaises(frappe.PermissionError):
-			api.get_enriched_fields("CRM Organization", org.name)
+			integrations_ui.get_enriched_fields("CRM Organization", org.name)
 
 
 def _make_minimal_user():

@@ -3,18 +3,36 @@
      where its events go. -->
 <template>
   <div ref="root" class="min-w-0">
-    <FormLayout
-      v-model:doc="formDoc"
-      v-model:tab="tab"
-      v-model:sections="sections"
-      :layout="layout"
+    <!-- a record page's Details: a right-click on a field, a section or a table's header opens its menu -->
+    <component
+      :is="flat ? FieldsContextMenu : Bare"
       :doctype="doctype"
-      :class="flat ? FLAT : ''"
-    />
+      part="Details"
+      :isOnValue="(target) => !target.closest('[data-slot=label]')"
+      :getSection="getSection"
+      :getSectionGroups="getSectionMenu"
+      :emptyGroups="detailsMenu"
+    >
+      <FormLayout
+        v-model:doc="formDoc"
+        v-model:tab="tab"
+        v-model:sections="sections"
+        :layout="layout"
+        :doctype="doctype"
+        :class="flat ? FLAT : ''"
+      />
+    </component>
   </div>
 </template>
 
 <script setup>
+import FieldsContextMenu from '@/components/ContextMenu/FieldsContextMenu.vue'
+import {
+  editSectionItem,
+  getDetailsGroups,
+  getSectionGroups,
+  useRecordMenu,
+} from '@/components/ContextMenu/recordMenu'
 import { provideFieldKit } from '@/fieldKit/adapter'
 import { childMetasOf } from '@/fieldKit/fieldNode'
 import { registerLanding } from '@/fieldKit/landing'
@@ -38,6 +56,7 @@ const props = defineProps({
   docname: { type: String, default: '' },
   preview: { type: Boolean, default: false },
   context: { type: Object, default: null },
+  placeholder: { type: Object, default: null },
   flat: { type: Boolean, default: false },
 })
 
@@ -85,14 +104,43 @@ const layout = computed(() => {
   })
 })
 
+// a form off a record page's Details draws with no menu
+const Bare = (_, { slots }) => slots.default?.()
+
+const menu = useRecordMenu()
+// space in no section: the Details tab's own menu
+const detailsMenu = computed(() => getDetailsGroups(menu))
+
+// the layout section a right-click landed in, by the first field it draws
+function getSection(target) {
+  const fieldname = target
+    .closest('.section')
+    ?.querySelector('[data-fieldname]')?.dataset.fieldname
+  if (!fieldname) return null
+  const sections = props.tabs.flatMap((tab) => tab.sections || [])
+  return sections.find((section) =>
+    (section.columns || []).some((column) =>
+      (column.fields || []).some((field) => field?.fieldname === fieldname),
+    ),
+  )?.name
+}
+
+function getSectionMenu(name) {
+  return getSectionGroups({
+    editItem: editSectionItem(menu, 'Details', name),
+    arrangeItem: menu.arrangeItem(),
+  })
+}
+
 // a page script's `fields.focus` lands on the field here: its tab first, then its cell
 const root = ref(null)
 let unregister = () => {}
 onMounted(() => {
-  unregister = registerLanding(document, (fieldname) =>
+  unregister = registerLanding(document, (fieldname, { cursor } = {}) =>
     landOnField(layout.value, fieldname, {
       root: root.value,
       showTab: (identity) => (tab.value = identity),
+      cursor,
     }),
   )
 })

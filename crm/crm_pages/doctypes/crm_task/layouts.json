@@ -1,0 +1,42 @@
+{
+ "Quick Entry": [
+  {
+   "name": "first_tab",
+   "sections": [
+    {
+     "columns": [
+      {
+       "fields": [
+        "title",
+        "description"
+       ],
+       "name": "column_X9sG"
+      }
+     ],
+     "name": "details_section"
+    },
+    {
+     "columns": [
+      {
+       "fields": [
+        "priority",
+        "due_date",
+        "all_day"
+       ],
+       "name": "column_9XjK"
+      },
+      {
+       "fields": [
+        "assigned_to",
+        "status"
+       ],
+       "name": "column_7s8n"
+      }
+     ],
+     "hideBorder": true,
+     "name": "assignment_section"
+    }
+   ]
+  }
+ ]
+}

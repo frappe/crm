@@ -1,11 +1,12 @@
 import { useListCreate, useListScript } from '@/data/listScript'
-import { call, createResource, toast } from 'frappe-ui'
+import { getPagedListFetcher } from '@/utils/genericListView'
+import { call, createResource, frappeRequest, toast } from 'frappe-ui'
 import { computed, reactive, ref, watch } from 'vue'
 
 /**
  * The linked lists of one record page visit, by tab: each lists the records of
  * `doctype` that link to `value` (see getLinkFilters) through
- * crm.api.list_view.get_list_view, and its total is the tab's count badge.
+ * crm.api.lists.get_list_view, and its total is the tab's count badge.
  * `fields` adds fields the view's columns may lack. A new visit loads them again.
  */
 export function useLinkedLists() {
@@ -79,8 +80,8 @@ export function useLinkedListCreate(doctype, linkedList) {
   )
 
   async function createLinked() {
-    await create(await linkedList.getNewValues())
-    if (typeof script.create === 'function') reload()
+    const done = await create(await linkedList.getNewValues())
+    if (typeof script.create === 'function' || done?.ownRun) reload()
   }
 
   return { create: createLinked, dialog }
@@ -144,7 +145,8 @@ function createLinkedList(linkedList, value) {
   const { doctype, fields } = linkedList
   const list = reactive({ pageLength: 20 })
   list.resource = createResource({
-    url: 'crm.api.list_view.get_list_view',
+    url: 'crm.api.lists.get_list_view',
+    resourceFetcher: getPagedListFetcher(frappeRequest),
     makeParams: () => ({
       doctype,
       ...getLinkFilters(linkedList, value),

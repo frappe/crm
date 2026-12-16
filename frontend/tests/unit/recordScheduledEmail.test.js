@@ -58,9 +58,12 @@ describe('scheduled email actions (CRM copy)', () => {
     expect(call).not.toHaveBeenCalled()
     confirmDialog()
     await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce())
-    expect(call).toHaveBeenCalledWith('crm.api.email.cancel_scheduled_email', {
-      name: 'e1',
-    })
+    expect(call).toHaveBeenCalledWith(
+      'crm.api.activity.cancel_scheduled_email',
+      {
+        name: 'e1',
+      },
+    )
   })
 
   it('Send now asks first, then sends it', async () => {
@@ -71,7 +74,7 @@ describe('scheduled email actions (CRM copy)', () => {
     confirmDialog()
     await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce())
     expect(call).toHaveBeenLastCalledWith(
-      'crm.api.email.send_scheduled_email_now',
+      'crm.api.activity.send_scheduled_email_now',
       { name: 'e1' },
     )
   })

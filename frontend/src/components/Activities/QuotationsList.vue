@@ -75,7 +75,8 @@ const props = defineProps({
 })
 
 const quotations = createResource({
-  url: 'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.get_deal_quotations',
+  url: 'crm.api.integrations.erpnext.get_deal_quotations',
+  method: 'GET',
   params: { crm_deal: props.deal },
   auto: true,
 })

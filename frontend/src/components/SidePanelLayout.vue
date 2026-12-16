@@ -1,56 +1,72 @@
 <template>
   <!-- relative: a field's sr-only description is placed against this box, inside the
        panel's scroll, and not against the page, which it would then stretch -->
-  <div class="sections relative flex flex-col overflow-y-auto">
-    <template v-for="section in _sections" :key="section.name">
-      <SidePanelSection
-        v-if="section.visible"
-        class="section"
-        :label="section.label ? __(section.label) : ''"
-        :open="openSections[section.name] ?? section.opened ?? true"
-        @update:open="(open) => (openSections[section.name] = open)"
-      >
-        <template v-if="!preview" #actions>
-          <slot name="actions" v-bind="{ section }">
-            <Button
-              v-if="section.showEditButton"
-              :tooltip="__('Edit Fields Layout')"
-              variant="ghost"
-              :icon="EditIcon"
-              @click="showSidePanelModal = true"
-            />
-          </slot>
-        </template>
-        <slot v-bind="{ section }">
-          <template
-            v-for="field in section.columns?.[0].fields || []"
-            :key="field.fieldname"
-          >
-            <PanelFieldRow
-              v-if="field.visible"
-              :field="field"
-              :node="field.node"
-              :record="record"
-              :summaryOpensDetails="details.opens"
-              @expand="details.open"
-              @button="handleButtonClick"
-            />
+  <div ref="root" class="sections relative flex flex-col">
+    <!-- a right-click on a field or a section's title opens its menu -->
+    <FieldsContextMenu
+      :doctype="doctype"
+      part="Side Panel"
+      fieldAttribute="panel-field"
+      :isOnValue="(target) => Boolean(target.closest('.field-box'))"
+      :getSection="
+        (target) => target.closest('[data-section]')?.dataset.section
+      "
+      :getSectionGroups="getSectionMenu"
+      :emptyGroups="emptyMenu"
+    >
+      <template v-for="section in _sections" :key="section.name">
+        <SidePanelSection
+          v-if="section.visible"
+          class="section"
+          :data-section="section.name"
+          :label="section.label ? __(section.label) : ''"
+          :open="openSections[section.name] ?? section.opened ?? true"
+          @update:open="(open) => (openSections[section.name] = open)"
+        >
+          <template v-if="!preview" #actions>
+            <slot name="actions" v-bind="{ section }">
+              <Button
+                v-if="section.showEditButton"
+                :tooltip="__('Edit Fields Layout')"
+                variant="ghost"
+                :icon="EditIcon"
+                @click="openCustomizeDialog('Side Panel')"
+              />
+            </slot>
           </template>
-        </slot>
-      </SidePanelSection>
-    </template>
+          <slot v-bind="{ section }">
+            <template
+              v-for="field in section.columns?.[0].fields || []"
+              :key="field.fieldname"
+            >
+              <PanelFieldRow
+                v-if="field.visible"
+                :data-panel-field="field.fieldname"
+                :field="field"
+                :node="field.node"
+                :record="record"
+                :summaryOpensDetails="details.opens"
+                @expand="details.open"
+                @button="handleButtonClick"
+              />
+            </template>
+          </slot>
+        </SidePanelSection>
+      </template>
+    </FieldsContextMenu>
   </div>
-  <SidePanelModal
-    v-if="showSidePanelModal"
-    v-model="showSidePanelModal"
-    :doctype="doctype"
-    @reload="() => emit('reload')"
-  />
 </template>
 
 <script setup>
+import FieldsContextMenu from '@/components/ContextMenu/FieldsContextMenu.vue'
+import {
+  editSectionItem,
+  getSectionGroups,
+  groupsOf,
+  useRecordMenu,
+} from '@/components/ContextMenu/recordMenu'
 import PanelFieldRow from '@/components/SidePanel/PanelFieldRow.vue'
-import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
+import { OPEN_CUSTOMIZE_DIALOG } from '@/components/CustomizeDialog/keys'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import { shownField } from '@/fieldKit/shownField'
 import { useDetailsTab } from '@/components/SidePanel/useDetailsTab'
@@ -62,7 +78,19 @@ import { usersStore } from '@/stores/users'
 import { isMobileView } from '@/composables/settings'
 import { SidePanelSection } from '@framework/ui'
 import { useDocument } from '@/data/document'
-import { ref, reactive, computed, watch, getCurrentInstance } from 'vue'
+import { isSectionShown } from '@/utils/fieldTransforms'
+import { registerLanding } from '@/fieldKit/landing'
+import {
+  reactive,
+  computed,
+  watch,
+  getCurrentInstance,
+  inject,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  useTemplateRef,
+} from 'vue'
 
 const props = defineProps({
   sections: { type: Object, default: () => ({}) },
@@ -71,6 +99,8 @@ const props = defineProps({
   preview: { type: Boolean, default: false },
   /** The page's Details tab in its hash: a heavy field (Table, Code…) opens there. */
   detailsTab: { type: String, default: '' },
+  /** Whether the first field section has the Edit Fields Layout pencil; a panel in parts gives it to one part. */
+  editButton: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['beforeFieldChange', 'afterFieldChange', 'reload'])
@@ -78,7 +108,8 @@ const emit = defineEmits(['beforeFieldChange', 'afterFieldChange', 'reload'])
 const { doctypesMeta } = getMeta(props.doctype)
 const { users, isManager } = usersStore()
 
-const showSidePanelModal = ref(false)
+// the record page's Customize dialog; elsewhere the panel has no pencil
+const openCustomizeDialog = inject(OPEN_CUSTOMIZE_DIALOG, null)
 const openSections = reactive({})
 
 let document = reactive({ doc: {}, fieldPropertyOverrides: {} })
@@ -198,15 +229,19 @@ function parsedSection(section, fields, editButtonAdded) {
   // a section with a component draws its own header, so it has no place for the pencil
   section.showEditButton = !(
     isMobileView.value ||
+    !openCustomizeDialog ||
     !isManager() ||
     isContactSection ||
     Boolean(section.component) ||
-    editButtonAdded
+    editButtonAdded ||
+    !props.editButton
   )
 
   // Script hidden override for sections
   if (overrides?.hidden !== undefined) {
     section.visible = !overrides.hidden
+  } else if (!props.preview && !isSectionShown(section, doc.value)) {
+    section.visible = false
   } else {
     section.visible =
       isContactSection ||
@@ -216,6 +251,73 @@ function parsedSection(section, fields, editButtonAdded) {
   }
 
   return section
+}
+
+const menu = useRecordMenu()
+const emptyMenu = computed(() =>
+  props.preview ? [] : groupsOf([menu.arrangeItem()]),
+)
+
+// a section's title: fold it, edit its fields (a field section), Arrange page
+function getSectionMenu(name) {
+  const section = _sections.value.find((s) => s.name === name)
+  if (!section || props.preview) return []
+  const isOpen = openSections[name] ?? section.opened ?? true
+  return getSectionGroups({
+    isOpen,
+    toggle: section.label ? () => (openSections[name] = !isOpen) : null,
+    editItem: section.component
+      ? null
+      : editSectionItem(menu, 'Side Panel', name),
+    arrangeItem: menu.arrangeItem(),
+  })
+}
+
+// the record page's field finder lands on a field here: its section opens first
+const root = useTemplateRef('root')
+let unregisterLanding = () => {}
+onMounted(() => {
+  if (props.docname && !props.preview)
+    unregisterLanding = registerLanding(document, landOnField, 'panel')
+})
+onBeforeUnmount(() => unregisterLanding())
+
+// a row's control: an editor, an input, or the value a click edits
+const FOCUSABLE =
+  '[contenteditable="true"], input, textarea, select, [tabindex="0"], button'
+
+async function landOnField(fieldname, { cursor = true } = {}) {
+  const section = _sections.value.find(
+    (each) =>
+      each.visible &&
+      (each.columns?.[0]?.fields || []).some(
+        (field) => field.visible && field.fieldname === fieldname,
+      ),
+  )
+  if (!section) return false
+  const wasOpen = openSections[section.name] ?? section.opened ?? true
+  openSections[section.name] = true
+  await nextTick()
+  if (!wasOpen) await opened(section.name)
+  const row = root.value?.querySelector(
+    `[data-panel-field="${CSS.escape(fieldname)}"]`,
+  )
+  if (!row) return false
+  row.scrollIntoView({ block: 'center' })
+  if (cursor) row.querySelector(FOCUSABLE)?.focus()
+  return true
+}
+
+// an opening section slides open; a scroll before it ends falls short of the row
+function opened(name) {
+  const content = root.value?.querySelector(
+    `[data-section="${CSS.escape(name)}"] > [data-slot="content"]`,
+  )
+  return new Promise((resolve) => {
+    content?.addEventListener('transitionend', resolve, { once: true })
+    // reduced motion, or a hidden tab, sends no transitionend
+    setTimeout(resolve, 400)
+  })
 }
 
 async function handleButtonClick(field) {
