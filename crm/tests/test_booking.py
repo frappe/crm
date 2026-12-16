@@ -335,6 +335,17 @@ class TestBooking(IntegrationTestCase):
 		).insert(ignore_permissions=True)
 		self.assertEqual(self.book_with_phone(self.page, "new@example.com", "+91 91234 56780"), lead.name)
 
+	def test_a_number_from_another_country_does_not_match(self):
+		lead = frappe.get_doc(
+			{
+				"doctype": "CRM Lead",
+				"first_name": "Ravi",
+				"email": "old@example.com",
+				"mobile_no": "+91 98765 43215",
+			}
+		).insert(ignore_permissions=True)
+		self.assertNotEqual(self.book_with_phone(self.page, "new@example.com", "+1 987 654 3215"), lead.name)
+
 	def test_form_answers_go_to_a_new_lead(self):
 		self.add_fields()
 		result = self.book_as_guest(self.at(9), values={"organization": "Acme", "no_of_employees": "11-50"})

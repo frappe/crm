@@ -21,7 +21,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import frappe
 from frappe import _
-from frappe.query_builder import CustomFunction, Order
 from frappe.query_builder.functions import Max
 from frappe.rate_limiter import rate_limit
 from frappe.utils import (
@@ -35,6 +34,7 @@ from frappe.utils import (
 )
 
 from crm.api.generic_pages import get_url_to_page
+from crm.integrations.api import find_by_phone
 
 
 class SlotUnavailableError(frappe.ValidationError):
@@ -462,46 +462,14 @@ def pick_host(page, free_hosts: list[str]) -> str:
 	return min(free_hosts, key=lambda h: (last_booked.get(h) or datetime.min, order.get(h, 0)))
 
 
-Replace = CustomFunction("REPLACE", ["text", "old", "new"])
-Right = CustomFunction("RIGHT", ["text", "length"])
+def phone_match(phone) -> tuple[str | None, str | None]:
+	"""Latest open lead and deal with the same number, in any format."""
+	matches = find_by_phone(phone) if phone else []
 
+	def first(doctype):
+		return next((m["docname"] for m in matches if m["doctype"] == doctype), None)
 
-def find_by_phone(phone) -> tuple[str | None, str | None]:
-	"""Latest open lead and deal with a number ending in the same 10 digits, ignoring separators."""
-	digits = re.sub(r"\D", "", phone or "")[-10:]
-	if len(digits) < 8:
-		return None, None
-
-	def same_number(column):
-		for char in " -+().":
-			column = Replace(column, char, "")
-		return Right(column, len(digits)) == digits
-
-	lead = frappe.qb.DocType("CRM Lead")
-	contact_phone = frappe.qb.DocType("Contact Phone")
-	deal_contact = frappe.qb.DocType("CRM Contacts")
-	# sorting in SQL would walk every lead by modified, so pick the latest match here
-	leads = (
-		frappe.qb.from_(lead)
-		.select(lead.name, lead.modified)
-		.where((lead.converted == 0) & (same_number(lead.mobile_no) | same_number(lead.phone)))
-		.run()
-	)
-	contacts = (
-		frappe.qb.from_(contact_phone)
-		.select(contact_phone.parent)
-		.where((contact_phone.parenttype == "Contact") & same_number(contact_phone.phone))
-	)
-	deal_name = (
-		frappe.qb.from_(deal_contact)
-		.select(deal_contact.parent)
-		.where((deal_contact.parenttype == "CRM Deal") & deal_contact.contact.isin(contacts))
-		.orderby(deal_contact.modified, order=Order.desc)
-		.limit(1)
-		.run(pluck=True)
-	)
-	lead_name = max(leads, key=lambda r: r[1])[0] if leads else None
-	return lead_name, (deal_name or [None])[0]
+	return first("CRM Lead"), first("CRM Deal")
 
 
 def link_record(page, email, host, values) -> tuple[str | None, str | None]:
@@ -517,7 +485,7 @@ def link_record(page, email, host, values) -> tuple[str | None, str | None]:
 		"CRM Contacts", {"contact": contact, "parenttype": "CRM Deal"}, "parent", order_by="modified desc"
 	)
 	if not (lead or deal):
-		lead, deal = find_by_phone(values.get("mobile_no") or values.get("phone"))
+		lead, deal = phone_match(values.get("mobile_no") or values.get("phone"))
 	# prefer a record of the page's own type, so answers land on the right fields
 	for found_doctype, found in sorted(
 		(("CRM Lead", lead), ("CRM Deal", deal)), key=lambda r: r[0] != doctype
