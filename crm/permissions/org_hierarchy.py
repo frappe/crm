@@ -119,33 +119,42 @@ def team_members_query(user: str):
 	)
 
 
+def sees_all_records(user: str) -> bool:
+	"""True when the hierarchy rules hide no lead or deal from the user."""
+	if user == "Administrator":
+		return True
+
+	roles = frappe.get_roles(user)
+	if "System Manager" in roles:
+		return True
+
+	return "Sales Manager" in roles and not (hierarchy_enabled() and _in_hierarchy(user))
+
+
+def readable_records_query(user: str, doctype: str):
+	"""The names of the leads or deals the user can read, as a subquery."""
+	DT = frappe.qb.DocType(doctype)
+	return frappe.qb.from_(DT).select(DT.name).where(permission_query_conditions(user, doctype))
+
+
 def call_log_query_conditions(user: str | None = None):
 	"""Caller, receiver, their managers, and anyone who can read the linked lead or deal."""
 	if not user:
 		user = frappe.session.user
 
-	if user == "Administrator":
-		return ""
-
-	roles = frappe.get_roles(user)
-	if "System Manager" in roles:
-		return ""
-
-	in_tree = hierarchy_enabled() and _in_hierarchy(user)
-	if "Sales Manager" in roles and not in_tree:
+	if sees_all_records(user):
 		return ""
 
 	Call = frappe.qb.DocType("CRM Call Log")
 	Link = frappe.qb.DocType("Dynamic Link").as_("_link")
 
 	people = (Call.caller == user) | (Call.receiver == user)
-	if in_tree:
+	if hierarchy_enabled() and _in_hierarchy(user):
 		people |= Call.caller.isin(team_members_query(user)) | Call.receiver.isin(team_members_query(user))
 
 	conditions = people
 	for doctype in _OWNER_FIELD:
-		DT = frappe.qb.DocType(doctype)
-		readable = frappe.qb.from_(DT).select(DT.name).where(permission_query_conditions(user, doctype))
+		readable = readable_records_query(user, doctype)
 		# manual logs set the reference, telephony integrations add links
 		conditions |= (Call.reference_doctype == doctype) & Call.reference_docname.isin(readable)
 		conditions |= Call.name.isin(
