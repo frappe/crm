@@ -31,12 +31,13 @@ def get_users(include_all: bool = False) -> tuple[list[dict], list[dict]]:
 
 
 @frappe.whitelist(methods=["POST"])
-def add_existing_users(users: list[str], role: CRMRole = "Sales User") -> None:
+def add_existing_users(users: list[str], role: CRMRole = "Sales User") -> dict:
 	"""Give existing users a CRM role, so they join the CRM.
 
-	Needs Sales Manager or System Manager; only a System Manager gives Sales Manager or
-	System Manager. Fails for Administrator, Guest, when no user matches, or for a user whose
-	roles come from a Role Profile; values that match no user are skipped.
+	Returns {added, not_found}: the IDs of the users given the role, and the values that match
+	no user. Fails when none match, or for Administrator, Guest or a user whose roles come from a
+	Role Profile. Needs Sales Manager or System Manager; only a System Manager gives Sales
+	Manager or System Manager.
 	users: user IDs or emails.
 	role: the role to give; default "Sales User".
 	"""
@@ -50,18 +51,18 @@ def add_existing_users(users: list[str], role: CRMRole = "Sales User") -> None:
 	if not isinstance(users, list) or not all(isinstance(user, str) for user in users):
 		frappe.throw(_("Users must be a list of emails or user IDs"))
 
-	users = frappe.get_all(
-		"User",
-		or_filters={"name": ("in", users), "email": ("in", [user.strip().lower() for user in users])},
-		pluck="name",
-	)
-	if not users:
+	found = find_users(users)
+	if not found:
 		frappe.throw(_("No users found to add"))
-	if set(users) & set(frappe.STANDARD_USERS):
+	if set(found) & set(frappe.STANDARD_USERS):
 		frappe.throw(_("Standard users can't be added"))
 
-	for user in users:
+	for user in found:
 		roles.set_crm_role(user, role)
+
+	matched = {*found, *found.values()}
+	not_found = [user for user in users if user not in matched and user.strip().lower() not in matched]
+	return {"added": list(found), "not_found": not_found}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -126,3 +127,15 @@ def invite_by_email(emails: str, role: CRMRole) -> dict | None:
 		"to_invite": to_invite,
 	}
 
+
+def find_users(users: list[str]) -> dict[str, str]:
+	"""Return {user ID: email} of the users whose ID or email is in `users`."""
+	emails = [user.strip().lower() for user in users]
+	return dict(
+		frappe.get_all(
+			"User",
+			or_filters={"name": ("in", users), "email": ("in", emails)},
+			fields=["name", "email"],
+			as_list=True,
+		)
+	)

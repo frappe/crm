@@ -22,7 +22,7 @@ def change_password(old_password: str, new_password: str):
 @frappe.whitelist(methods=["POST"])
 @moved_to(team.add_existing_users)
 def add_existing_users(users: str | list, role: str = "Sales User"):
-	team.add_existing_users(frappe.parse_json(users), role)
+	return team.add_existing_users(frappe.parse_json(users), role)
 
 
 @frappe.whitelist(methods=["POST"])

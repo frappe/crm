@@ -1,7 +1,10 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and Contributors
 # See license.txt
 
+import re
+
 import frappe
+from frappe.core.doctype.user.test_user import test_user
 from frappe.tests import IntegrationTestCase
 
 from crm.api.team import add_existing_users, remove_crm_roles_from_user, update_user_role
@@ -80,6 +83,33 @@ class TestUserRoleProfile(IntegrationTestCase):
 			)
 
 	def test_add_existing_users_rejects_values_that_are_not_a_list_of_strings(self):
-		for users in ('"role-profile@example.com"', [1]):
-			with self.assertRaises(frappe.ValidationError):
-				add_existing_users(users, "Sales User")
+		# frappe checks the types only in a request or a test, so the function checks them too
+		unchecked = add_existing_users.__wrapped__
+		for users in ("role-profile@example.com", [1]):
+			with self.assertRaisesRegex(frappe.ValidationError, "must be a list of emails or user IDs"):
+				unchecked(users, "Sales User")
+
+	def test_add_existing_users_finds_users_by_email_and_reports_the_rest(self):
+		with test_user(roles=[], generated_id=True) as user:
+			result = add_existing_users([user.email.upper(), "nobody@example.com"], "Sales User")
+
+			self.assertEqual(result, {"added": [user.name], "not_found": ["nobody@example.com"]})
+			self.assertIn("Sales User", user_roles(user.name))
+
+	def test_add_existing_users_refuses_standard_users_and_no_match(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "Standard users"):
+			add_existing_users(["Administrator"], "Sales User")
+		with self.assertRaisesRegex(frappe.ValidationError, "No users found"):
+			add_existing_users(["nobody@example.com"], "Sales User")
+
+	def test_messages_name_the_user_by_email(self):
+		with test_user(roles=["Sales User"], generated_id=True) as user:
+			frappe.local.message_log = []
+			remove_crm_roles_from_user(user.name)
+			self.assertIn(user.email, frappe.local.message_log[-1]["message"])
+
+			user.reload()
+			user.append("role_profiles", {"role_profile": ROLE_PROFILE})
+			user.save(ignore_permissions=True)
+			with self.assertRaisesRegex(frappe.ValidationError, re.escape(user.email)):
+				update_user_role(user.name, "Sales Manager")

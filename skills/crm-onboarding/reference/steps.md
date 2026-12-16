@@ -58,7 +58,7 @@ Always in the plan: `company`, `deal-stages`, `lost-reasons`, `sources`, `team`,
 ### `team`: Everyone who sells can sign in
 
 - **Agree:** names, work emails, and who is a manager.
-- **Do:** show the list, then call `crm.api.team.invite_by_email` with `emails` (comma-separated) and `role` (`Sales User`, `Sales Manager` or `System Manager`), once per role. People who already have a user: `crm.api.team.add_existing_users` with `users` (a list of user names) and `role`. Set `User` `language` when they work in another language. An invitation expires after 3 days.
+- **Do:** show the list, then call `crm.api.team.invite_by_email` with `emails` (comma-separated) and `role` (`Sales User`, `Sales Manager` or `System Manager`), once per role. People who already have a user: `crm.api.team.add_existing_users` with `users` (a list of user IDs or emails) and `role`; it returns the users it `added` and the values it did `not_found`. Set `User` `language` when they work in another language. An invitation expires after 3 days.
 - **They do:** each person accepts the email and signs in.
 - **Done when:** each agreed person is in `crm.api.team.get_users` with the agreed `role`, and their `User` has a `last_login`. A `CRM Invitation` still `Pending` or `Expired` means they have not accepted.
 
