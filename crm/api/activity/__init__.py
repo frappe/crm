@@ -180,7 +180,8 @@ def get_events(
 
 	The user sees what Frappe's Event rules allow, plus events linked to a lead or deal the
 	user can read. Filters, fields and order take plain fields only. An Event row also has
-	booking_guest and booking_details when a booking the user can read made it. At most 2000 rows.
+	is_booking, true when a booking made it, and booking_guest and booking_details when the
+	user can read that booking. At most 2000 rows.
 	A read, it also takes POST, as filters do not fit a query string.
 	doctype: "Event", or "Event Participants" or "Event Notifications" for its child rows.
 	fields: fields to return; default all.
@@ -218,8 +219,8 @@ def get_events(
 def get_event(name: str) -> dict:
 	"""Return an event with its participants, under the same rule as get_events.
 
-	Has the Event's fields, plus booking_guest and booking_details when a booking the user can
-	read made it.
+	Has the Event's fields, plus is_booking, and booking_guest and booking_details when the user
+	can read the booking that made it.
 	name: the Event's name.
 	"""
 	Event = frappe.qb.DocType("Event")

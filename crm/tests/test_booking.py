@@ -973,8 +973,10 @@ class TestBooking(IntegrationTestCase):
 		other = self.add_event(HOSTS[0], self.at(11), self.at(11, 30))
 		frappe.set_user(HOSTS[0])
 		try:
-			guests = {e.name: e.booking_guest for e in get_events("Event", ["name"], {"owner": HOSTS[0]})}
+			events = get_events("Event", ["name"], {"owner": HOSTS[0]})
+			guests = {e.name: e.booking_guest for e in events}
 			self.assertEqual(guests, {booking.event: "visitor@example.com", other.name: None})
+			self.assertEqual({e.name: e.is_booking for e in events}, {booking.event: True, other.name: False})
 			self.assertEqual(get_event(booking.event)["booking_guest"], "visitor@example.com")
 		finally:
 			frappe.set_user("Administrator")
@@ -983,6 +985,7 @@ class TestBooking(IntegrationTestCase):
 		frappe.set_user(HOSTS[0])
 		try:
 			self.assertIsNone(get_event(booking.event)["booking_guest"])
+			self.assertFalse(get_event(booking.event)["is_booking"])
 		finally:
 			frappe.set_user("Administrator")
 
@@ -998,11 +1001,14 @@ class TestBooking(IntegrationTestCase):
 			frappe.set_user(HOSTS[1])
 			self.assertFalse(frappe.has_permission("CRM Booking", "read", booking.name))
 			for row in (get_events("Event", ["name"], only_it)[0], get_event(booking.event)):
+				# still marked booked, so moving it warns that the guest gets an email
+				self.assertTrue(row["is_booking"])
 				self.assertIsNone(row["booking_guest"])
 				self.assertIsNone(row["booking_details"])
 			# the host still gets who booked and their phone
 			frappe.set_user(HOSTS[0])
 			for row in (get_events("Event", ["name"], only_it)[0], get_event(booking.event)):
+				self.assertTrue(row["is_booking"])
 				self.assertEqual(row["booking_guest"], "visitor@example.com")
 				self.assertEqual(row["booking_details"]["phone"], "+15550000102")
 		finally:

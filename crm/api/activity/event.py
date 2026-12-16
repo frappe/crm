@@ -552,25 +552,29 @@ def plain_filter_field(field):
 
 
 def add_booking_guests(rows: list[dict]) -> list[dict]:
-	"""Mark booked meetings with the guest (moves and deletes email them) and their answers.
+	"""Mark booked meetings (moves and deletes email the guest) with the guest and their answers.
 
-	Only bookings the user can read, so a meeting they see but whose booking they cannot
-	read comes without its guest.
+	Every booked meeting has is_booking, so the CRM can warn before emailing. The guest and
+	their answers come only with a booking the user can read.
 	"""
 	names = [row.get("name") for row in rows if row.get("name")]
-	bookings = {}
-	if names and frappe.has_permission("CRM Booking", "read"):
+	booked, bookings = set(), {}
+	if names:
+		filters = {"event": ["in", names], "status": "Confirmed"}
+		booked = set(frappe.get_all("CRM Booking", filters=filters, pluck="event"))
+	if booked and frappe.has_permission("CRM Booking", "read"):
 		bookings = {
 			b.event: b
 			for b in frappe.get_list(
 				"CRM Booking",
-				filters={"event": ["in", names], "status": "Confirmed"},
+				filters=filters,
 				fields=["event", "guest_email", "guest_name", "guest_phone", "answers"],
 				limit_page_length=0,
 			)
 		}
 	for row in rows:
 		booking = bookings.get(row.get("name"))
+		row["is_booking"] = row.get("name") in booked
 		row["booking_guest"] = booking and booking.guest_email
 		# who booked and what they answered, shown on the meeting; it used to be its description
 		row["booking_details"] = booking and {

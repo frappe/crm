@@ -389,11 +389,16 @@ export function parseEventDoc(doc) {
 
 // A meeting booked from a booking page emails its guest when it's moved or
 // deleted (crm.api.booking.sync_booking_from_event), so the CRM says so first.
-// `booking` is { guest, startsOn, endsOn } as the meeting was loaded.
+// `booking` is { guest, startsOn, endsOn } as the meeting was loaded; guest is
+// null when the user can't read the booking itself.
 
 export function bookingOf(doc) {
-  return doc?.booking_guest
-    ? { guest: doc.booking_guest, startsOn: doc.starts_on, endsOn: doc.ends_on }
+  return doc?.is_booking || doc?.booking_guest
+    ? {
+        guest: doc.booking_guest || null,
+        startsOn: doc.starts_on,
+        endsOn: doc.ends_on,
+      }
     : null
 }
 
@@ -412,10 +417,14 @@ export function confirmBookingMove(booking, onConfirm, onCancel = () => {}) {
   let confirmed = false
   createDialog({
     title: __('Move this meeting?'),
-    message: __(
-      '{0} booked this time from a booking page and will get an email with the new time.',
-      [booking.guest],
-    ),
+    message: booking.guest
+      ? __(
+          '{0} booked this time from a booking page and will get an email with the new time.',
+          [booking.guest],
+        )
+      : __(
+          'A guest booked this time from a booking page and will get an email with the new time.',
+        ),
     actions: [
       {
         label: __('Move and email'),
@@ -432,10 +441,13 @@ export function confirmBookingMove(booking, onConfirm, onCancel = () => {}) {
 }
 
 export function deleteEventMessage(booking) {
-  return booking
+  if (!booking) return __('Are you sure you want to delete this event?')
+  return booking.guest
     ? __(
         'This cancels the booking, and {0} will get an email saying the meeting is cancelled.',
         [booking.guest],
       )
-    : __('Are you sure you want to delete this event?')
+    : __(
+        'This cancels the booking, and its guest will get an email saying the meeting is cancelled.',
+      )
 }
