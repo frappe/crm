@@ -44,8 +44,9 @@ def handle_request(**kwargs):
 			return
 
 		call_payload = kwargs
+		agent_user = get_agent_user(call_payload)
 
-		if call_agent := get_call_agent(call_payload):
+		if call_agent := get_call_agent(call_payload, agent_user):
 			frappe.publish_realtime("exotel_call", call_payload, user=call_agent)
 
 		status = call_payload.get("Status")
@@ -53,7 +54,7 @@ def handle_request(**kwargs):
 			return
 
 		if call_log := get_call_log(call_payload):
-			updated = update_call_log(call_payload, call_log=call_log)
+			updated = update_call_log(call_payload, call_log=call_log, agent=agent_user)
 			if updated and updated.status == "Completed":
 				enqueue_call_response(updated.name)
 		elif call_payload.get("Direction") == "incoming":
@@ -63,7 +64,7 @@ def handle_request(**kwargs):
 				to_number=call_payload.get("DialWhomNumber"),
 				medium=call_payload.get("To"),
 				status=get_call_log_status(call_payload),
-				agent=get_agent_user(call_payload),
+				agent=agent_user,
 			)
 		elif agent := frappe.request.args.get("agent"):
 			create_call_log(
@@ -202,8 +203,8 @@ def get_agent_user(call_payload):
 		return user if user != "Guest" else None
 
 
-def get_call_agent(call_payload):
-	if agent := get_agent_user(call_payload) or frappe.request.args.get("agent"):
+def get_call_agent(call_payload, agent_user=None):
+	if agent := agent_user or frappe.request.args.get("agent"):
 		return agent
 
 	if call_log := get_call_log(call_payload):
@@ -272,7 +273,7 @@ def get_call_log_status(call_payload, direction="inbound"):
 	return status
 
 
-def update_call_log(call_payload, status="Ringing", call_log=None):
+def update_call_log(call_payload, status="Ringing", call_log=None, agent=None):
 	direction = call_payload.get("Direction")
 	call_log = call_log or get_call_log(call_payload)
 	status = get_call_log_status(call_payload, direction)
@@ -293,7 +294,7 @@ def update_call_log(call_payload, status="Ringing", call_log=None):
 			call_log.start_time = call_payload.get("StartTime")
 			call_log.end_time = call_payload.get("EndTime")
 
-			if direction == "incoming" and (agent := get_agent_user(call_payload)):
+			if direction == "incoming" and agent:
 				call_log.receiver = agent
 
 			call_log.save(ignore_permissions=True)

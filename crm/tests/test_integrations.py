@@ -786,6 +786,18 @@ class TestExotelRealtimeRouting(IntegrationTestCase):
 			self.assertEqual(recipients, [agent.name])
 			self.assertEqual(frappe.db.get_value("CRM Call Log", {"id": call_sid}, "receiver"), agent.name)
 
+		# the call moves to another agent: the update takes their user ID too
+		with test_user(roles=["Sales User"], generated_id=True) as other:
+			self._exotel_call_recipients(
+				CallSid=call_sid,
+				Direction="incoming",
+				To="+1234567890",
+				DialWhomNumber="+1234567891",
+				AgentEmail=other.email,
+			)
+
+			self.assertEqual(frappe.db.get_value("CRM Call Log", {"id": call_sid}, "receiver"), other.name)
+
 
 class TestFindByPhone(IntegrationTestCase):
 	"""find_by_phone matches a number however it was stored or received."""
