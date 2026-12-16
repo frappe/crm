@@ -35,8 +35,9 @@ TEMPLATES = {
 def install(enable: int = 0):
 	"""Create (or replace) the reference flows and everything they depend on."""
 	ensure_email_templates()
-	for build in builders():
-		flow = build()
+	# built first, so a missing user stops the install before any flow is replaced
+	flows = [build() for build in builders()]
+	for flow in flows:
 		flow["enabled"] = frappe.utils.cint(enable)
 		print("installed:", replace_flow(flow))
 
@@ -558,8 +559,12 @@ def email_step(idx, key, template, sender=None, **extra) -> dict:
 
 
 def _user(email):
-	"""The flows name people by email; assignees and senders are user IDs."""
-	return frappe.utils.get_user_by_email(email) or email
+	"""The flows name people by email; assignees, senders and recipients are user IDs."""
+	if user := frappe.utils.get_user_by_email(email):
+		return user
+	frappe.throw(
+		frappe._("The reference flows need a user with the email {0}. Create it first.").format(email)
+	)
 
 
 def assign_step(idx, key, user, description, target="trigger", **extra) -> dict:
