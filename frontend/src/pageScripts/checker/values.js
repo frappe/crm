@@ -53,6 +53,12 @@ export function getFunctionParams(value, schema, functions) {
   if (!isPlainObject(value)) return found
   for (const [key, items] of Object.entries(value)) {
     const spec = schema.getKey(key)
+    // a value that is a function of its own args, such as rowTitle's (row)
+    if (spec?.shape === 'value' && spec.args && functions.has(items))
+      found.set(functions.get(items), { args: spec.args })
+    // one object's function properties, such as autoReload's when(row)
+    if (spec?.shape === 'object')
+      collectParams(items, spec.kind, { schema, functions, found })
     if (spec?.shape !== 'items' || !isPlainObject(items)) continue
     for (const [name, item] of Object.entries(items)) {
       const column = key === 'columns' ? name : undefined
@@ -77,22 +83,38 @@ function collectParams(item, kindName, context) {
   }
 }
 
+// what a site script does instead, by `kind.property`, else by property or key
 const APP_ONLY_HINTS = {
-  component:
+  'column.component':
     "draw the cell with render: (h, { row, value }) => h('span', value)",
+  'tab.component': "draw it with render: (h, { doc }) => h('div', doc.name)",
+  'section.component':
+    "draw it with render: (h, { doc }) => h('div', doc.name)",
+  'action.component': 'give it a label and run',
+  'field.create': 'leave it out; the field keeps its own Create New',
   create: 'make create a function of (page, values)',
   icon: "name an icon, such as 'lucide-users'",
+  props: 'leave it out; render gets doctype, docname and doc',
+  tooltip: 'leave it out; say it in description',
+  primary: 'leave it out; script actions are plain buttons',
+  shortLabel: 'leave it out; keep label short',
+  action: 'add a header action with label and run',
+  menuItem: 'add a header action with label and run',
 }
 
 /**
- * A component (`component`, or a `{ component }` object) works only in CRM's
- * own files, which import it; refuse it in a site script.
+ * What only CRM's own files may set, which import components and app code
+ * (`component`, a `{ component }` object, `commands`, `primary`, ...):
+ * refuse it in a site script, with what to do instead.
  */
 export function checkAppOnly(value, schema, report) {
   if (!isPlainObject(value)) return
   for (const [key, item] of Object.entries(value)) {
     const spec = schema.getKey(key)
-    if (isAppOnly(spec, item)) reportAppOnly(key, key, report)
+    const patchable = spec?.shape === 'value' && schema.getPatchable(key)
+    if (patchable && isPlainObject(item) && !item.component)
+      checkActionPatch(key, item, { patchable, schema, report })
+    else if (isAppOnly(spec, item)) reportAppOnly(key, key, report)
     if (spec?.shape === 'object')
       checkAppOnlyProperties(item, spec.kind, key, { schema, report })
     if (spec?.shape !== 'items' || !isPlainObject(item)) continue
@@ -106,8 +128,13 @@ export function checkAppOnly(value, schema, report) {
 function checkAppOnlyProperties(item, kindName, path, { schema, report }) {
   if (!isPlainObject(item)) return
   for (const [property, value] of Object.entries(item)) {
-    if (isAppOnly(schema.getProperty(kindName, property), value))
-      reportAppOnly(`${path}.${property}`, property, report)
+    if (!isAppOnly(schema.getProperty(kindName, property), value)) continue
+    const hint = `${kindName}.${property}`
+    reportAppOnly(
+      `${path}.${property}`,
+      hint in APP_ONLY_HINTS ? hint : property,
+      report,
+    )
   }
 }
 
@@ -116,10 +143,44 @@ function isAppOnly(spec, value) {
   return spec.appOnly === true || isPlainObject(value)
 }
 
-function reportAppOnly(path, name, report) {
+// a site script's object on CRM's action (List create) sets only its hooks and dialogSize
+function checkActionPatch(key, item, { patchable, schema, report }) {
+  for (const [property, value] of Object.entries(item)) {
+    if (patchable.includes(property)) {
+      checkOption(
+        `${key}.${property}`,
+        value,
+        schema.getProperty('action', property),
+        report,
+      )
+      continue
+    }
+    report({
+      path: `${key}.${property}`,
+      code: 'not_patchable',
+      message: `'${key}' is CRM's action: a site script sets ${patchable.join(', ')}, not '${property}'. A function replaces the whole action.`,
+      known: patchable,
+      level: 'error',
+    })
+  }
+}
+
+function checkOption(path, value, spec, report) {
+  if (!spec?.values || typeof value !== 'string' || spec.values.includes(value))
+    return
+  const property = path.split('.').pop()
+  report({
+    path,
+    code: 'unknown_option',
+    message: `"${value}" is not a ${property}: ${spec.values.join(', ')}`,
+    known: spec.values,
+  })
+}
+
+function reportAppOnly(path, hint, report) {
   const message =
-    `'${path}' takes a component, which only CRM's own files can import. ` +
-    `In a site script, ${APP_ONLY_HINTS[name] || 'leave it out'}.`
+    `'${path}' works only in CRM's own files, which can import components and app code. ` +
+    `In a site script, ${APP_ONLY_HINTS[hint] || 'leave it out'}.`
   report({ path, code: 'app_only', message })
 }
 

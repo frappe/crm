@@ -1,8 +1,7 @@
 import { test, expect, APIRequestContext, Page } from '@playwright/test'
 import { callMethod, createDoc, deleteDoc, getDoc, uniqueSuffix } from '../helpers'
 
-const VIEWS = 'crm.fcrm.doctype.crm_view_settings.crm_view_settings'
-const LANDING = 'crm.api.home'
+const LANDING = 'crm.api.me'
 const PHONE = { width: 390, height: 844 }
 
 /**
@@ -43,17 +42,14 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 				company_name: otherOrganization,
 			})
 		).name
-		// as the old Organizations page saved it, with its route name
+		// a built-in page's view, which the server gives its route name
 		view = String(
 			(
-				await callMethod<{ name: string }>(request, `${VIEWS}.create`, {
-					view: {
-						label: `E2E Orgs ${id}`,
-						doctype: 'CRM Organization',
-						type: 'list',
-						route_name: 'Organizations',
-						filters: { organization_name: organization },
-					},
+				await callMethod<{ name: string }>(request, 'crm.api.lists.save_view', {
+					label: `E2E Orgs ${id}`,
+					doctype: 'CRM Organization',
+					view_type: 'list',
+					filters: { organization_name: organization },
 				})
 			).name,
 		)
@@ -109,7 +105,7 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		// the website cell shows the host only
 		await expect(row.getByText(`e2e-${id}.example.com`, { exact: true })).toBeVisible()
 
-		await callMethod(request, `${VIEWS}.set_as_default`, { name: view, doctype: 'CRM Organization' })
+		await callMethod(request, 'crm.api.lists.set_default_view', { name: view, doctype: 'CRM Organization' })
 		await page.goto('/crm/organizations')
 		await expect(page).toHaveURL(new RegExp(`/crm/organizations/view/list\\?view=${view}$`))
 

@@ -38,7 +38,7 @@
           v-if="askFlow.session"
           variant="ghost"
           icon-right="lucide-arrow-up-right"
-          :label="__('Open in Flow')"
+          :label="chatPage ? __('Open in Chat') : __('Open in Flow')"
           @click="handOff"
         />
       </div>
@@ -112,13 +112,19 @@
       <FlowAnswer v-if="askFlow.answer" :text="askFlow.answer" class="pt-4" />
       <AnswerActions
         v-if="askFlow.status === 'answered' && askFlow.answer"
+        :reload="showsSavedPageScript"
         @send="(reply) => ask(reply, { followUp: true })"
       />
 
       <ApprovalCards
         v-if="askFlow.status === 'needs_you' && askFlow.approval"
+        :approval="askFlow.approval"
+        :answer="answerApproval"
+        :approveAll="approveAll"
+        :recordDoctype="pageScriptsDoctype"
         @ask-changes="askForChanges"
         @review="handOff"
+        @open-page-script="openInPageScripts"
       />
 
       <div
@@ -171,6 +177,7 @@
 <script setup>
 import { Button, toast } from 'frappe-ui'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import LucideChevronDown from '~icons/lucide/chevron-down'
 import LucideChevronUp from '~icons/lucide/chevron-up'
 import LucideCornerDownRight from '~icons/lucide/corner-down-right'
@@ -178,21 +185,27 @@ import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import LucideSparkles from '~icons/lucide/sparkles'
 import LucideX from '~icons/lucide/x'
 import { isPhone } from '@/composables/phone'
+import { hasChatPage } from '@/utils/chat'
+import { useRouter } from 'vue-router'
 import {
   closeCommandPalette,
   commandPaletteQuery,
 } from '@/composables/useCommandPalette'
+import { openInDialog } from '@/components/PageScripts/paletteSave'
+import { usersStore } from '@/stores/users'
 import AnswerActions from './AnswerActions.vue'
 import ApprovalCards from './ApprovalCards.vue'
 import ChatHistory from './ChatHistory.vue'
 import FlowAnswer from './FlowAnswer.vue'
 import {
   answerApproval,
+  approveAll,
   ask,
   askFlow,
   hideAskFlow,
   newChat,
   openInFlow,
+  recordContext,
   retry,
   stop,
 } from './askFlow'
@@ -206,6 +219,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['new-chat'])
+const router = useRouter()
 
 const inPalette = props.surface === 'palette'
 // on a phone the palette is a full-screen layer, and the answer fills it
@@ -228,8 +242,34 @@ watch(
   },
 )
 
+// a page script Flow saved shows after a reload, so the record page it is for offers one
+const route = useRoute()
+const { isAdmin } = usersStore()
+const showsSavedPageScript = computed(
+  () =>
+    Boolean(askFlow.savedPageScript) &&
+    recordContext(route)?.doctype === askFlow.savedPageScript.doctype,
+)
+
+// the record page's Page scripts dialog: System Managers, on a computer, as its menu item
+const pageScriptsDoctype = computed(() =>
+  inPalette && isAdmin() && !isPhone.value
+    ? recordContext(route)?.doctype || ''
+    : '',
+)
+
+// the dialog takes the save once the palette is gone, and answers the approval there
+async function openInPageScripts(callId, save) {
+  await closeCommandPalette()
+  openInDialog(callId, save)
+}
+
 const earlierLabel = computed(() => {
   const count = askFlow.earlier.length
+  if (showEarlier.value)
+    return count === 1
+      ? __('Hide earlier message')
+      : __('Hide earlier messages')
   return count === 1
     ? __('1 earlier message')
     : __('{0} earlier messages', [count])
@@ -264,8 +304,15 @@ function capitalize(text) {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
 }
 
+// To the Chat page, which draws approvals and tool screens.
+const chatPage = hasChatPage()
+
 function handOff() {
-  if (openInFlow()) closeCommandPalette()
+  if (!askFlow.session) return
+  if (chatPage) {
+    router.push({ name: 'Chat', params: { session: askFlow.session } })
+  } else openInFlow()
+  closeCommandPalette()
 }
 
 // In the palette a new question is typed in its search; on Home, in the empty box.

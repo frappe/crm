@@ -53,7 +53,9 @@ import { computed, h, markRaw } from 'vue'
 /**
  * The groups and pages of CRM Settings. `tabs` holds what this user may see.
  * Each page has a stable `key` for its address, `#settings/<key>`.
- * `phone: false` marks pages that are desktop-only for now.
+ * `phone: false` marks pages that are desktop-only for now. `keywords` are
+ * other words the command palette finds a page by; `plainIcon` stands in
+ * where it draws small line icons and the page's own icon is a picture.
  */
 export function useSettingsTabs() {
   const { isManager, getUser } = usersStore()
@@ -73,6 +75,7 @@ export function useSettingsTabs() {
                 label: user.value.full_name,
                 image: user.value.user_image,
               }),
+            plainIcon: 'circle-user',
             component: markRaw(ProfilePage),
           },
           {
@@ -231,6 +234,7 @@ export function useSettingsTabs() {
           {
             key: 'app-menu',
             label: __('App menu'),
+            keywords: 'customize dropdown logo links',
             phone: false,
             component: markRaw(AppMenuSettings),
             icon: 'menu',

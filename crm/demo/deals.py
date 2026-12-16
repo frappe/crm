@@ -16,7 +16,7 @@ from crm.demo.utils import (
 
 def create_demo_deals(lead_names, demo_users):
 	"""Convert seven leads into deals and add deal-specific activity."""
-	from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
+	from crm.api.lead.conversion import convert as convert_to_deal
 
 	session_user, owner_1, owner_2, _ = resolve_owners(demo_users)
 	_full_names = build_full_names(session_user)

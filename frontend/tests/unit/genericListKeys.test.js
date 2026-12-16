@@ -1,74 +1,12 @@
 import {
   createRowCursor,
   extendSelection,
-  getListKeyAction,
   getNextAnchor,
-  isOverlayOpen,
   rowNameAt,
   toggleName,
 } from '@/utils/genericListKeys'
 
-const ready = { hasCursor: true, hasSelection: true, overlayOpen: false }
-
-function keydown(key, init = {}, target = document.body) {
-  return { key, target, ...init }
-}
-
 describe('generic list keys', () => {
-  it('maps x, Shift+X, . and Esc to their actions', () => {
-    expect(getListKeyAction(keydown('x'), ready)).toBe('toggle')
-    expect(getListKeyAction(keydown('X', { shiftKey: true }), ready)).toBe(
-      'extend',
-    )
-    expect(getListKeyAction(keydown('.'), ready)).toBe('menu')
-    expect(getListKeyAction(keydown('Escape'), ready)).toBe('clear')
-    expect(getListKeyAction(keydown('y'), ready)).toBeNull()
-  })
-
-  it('does nothing with Ctrl, Alt or Meta held', () => {
-    for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
-      expect(getListKeyAction(keydown('x', { [modifier]: true }), ready)).toBe(
-        null,
-      )
-    }
-  })
-
-  it('does nothing while typing in a field or under an overlay', () => {
-    document.body.innerHTML = `
-      <input id="input" /><textarea id="area"></textarea>
-      <div contenteditable="true"><span id="rich">a</span></div>`
-    for (const id of ['input', 'area', 'rich']) {
-      const event = keydown('x', {}, document.getElementById(id))
-      expect(getListKeyAction(event, ready)).toBeNull()
-    }
-    document.body.innerHTML = '<input id="box" type="checkbox" />'
-    const box = document.getElementById('box')
-    expect(getListKeyAction(keydown('Escape', {}, box), ready)).toBe('clear')
-    const overlay = { ...ready, overlayOpen: true }
-    expect(getListKeyAction(keydown('Escape'), overlay)).toBeNull()
-  })
-
-  it('needs a row under the cursor for x and a selection for . and Esc', () => {
-    const noCursor = { ...ready, hasCursor: false }
-    expect(getListKeyAction(keydown('x'), noCursor)).toBeNull()
-    expect(getListKeyAction(keydown('X', { shiftKey: true }), noCursor)).toBe(
-      null,
-    )
-    const noSelection = { ...ready, hasSelection: false }
-    expect(getListKeyAction(keydown('.'), noSelection)).toBeNull()
-    expect(getListKeyAction(keydown('Escape'), noSelection)).toBeNull()
-    expect(getListKeyAction(keydown('x'), noSelection)).toBe('toggle')
-  })
-
-  it('sees an open dialog or menu', () => {
-    document.body.innerHTML = '<div></div>'
-    expect(isOverlayOpen()).toBe(false)
-    document.body.innerHTML = '<div role="menu"></div>'
-    expect(isOverlayOpen()).toBe(true)
-    document.body.innerHTML = '<div role="dialog"></div>'
-    expect(isOverlayOpen()).toBe(true)
-  })
-
   it('reads the row name its first cell marks', () => {
     document.body.innerHTML = `
       <a data-slot="list-row">

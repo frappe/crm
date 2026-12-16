@@ -159,7 +159,6 @@ def site_time_to_unix(value) -> int:
 	return int(get_datetime(value).replace(tzinfo=ZoneInfo(get_system_timezone())).timestamp())
 
 
-@frappe.whitelist()
 def fetch_and_store_pages_from_facebook(access_token: str) -> list[dict]:
 	if not access_token:
 		frappe.throw(frappe._("Access token is required"))
@@ -237,7 +236,6 @@ def create_facebook_lead_form_in_db(form: dict, page_id: str) -> None:
 	form_doc.insert(ignore_permissions=True)
 
 
-@frappe.whitelist()
 def get_pages_with_forms() -> list[dict]:
 	pages = frappe.db.get_all("Facebook Page", fields=["id", "name"])
 	for page in pages:

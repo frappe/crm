@@ -540,7 +540,8 @@ const settingsTabs = [
 ]
 
 const productSyncStatus = createResource({
-  url: 'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.get_product_sync_status',
+  url: 'crm.api.integrations.ui.get_product_sync_status',
+  method: 'GET',
 })
 
 const productSyncSections = computed(() => {

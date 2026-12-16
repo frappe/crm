@@ -1,6 +1,6 @@
 ---
 name: crm-onboarding
-description: Set up Frappe CRM for a business and see it through to daily use. Ask how they sell, agree a setup plan in their words, set up stages, lost reasons, sources, products, currency, forecasting, the team, assignment and email, then check every step on the site's data. Use when someone wants to set up, implement or start using CRM, asks what to do next in their CRM setup, or asks whether their team is really using it, when the site runs the CRM app.
+description: Set up Frappe CRM for a business through to daily use. Use to set up or implement CRM, ask what is next in setup, or check if the team uses it, when the site runs the CRM app.
 ---
 
 # Setting up Frappe CRM
@@ -13,7 +13,7 @@ The work has four parts, in this order: **agree the plan**, **set up**, **start 
 
 ## Before you start
 
-1. Call `frappe.auth.get_logged_user`, then `crm.api.session.get_users`: it returns every CRM user with their `role`. Find yourself in it. Without Sales Manager or System Manager, stop and say who can do the setup.
+1. Call `frappe.auth.get_logged_user`, then `crm.api.team.get_users`: it returns every CRM user with their `role`. Find yourself in it. Without Sales Manager or System Manager, stop and say who can do the setup.
 2. Look for a plan. List `Note` with `{"title": ["like", "CRM setup plan%"]}`. If one exists, read it and go to "Check where it stands". Do not start a second plan.
 3. Read what is already there: `CRM Lead Status`, `CRM Deal Status` (fields `name`, `type`, `position`), `CRM Lost Reason`, `CRM Lead Source`, `FCRM Settings`, and counts of `CRM Lead` and `CRM Deal`. A site with real leads and deals is not a fresh site. Every change to a status or setting then touches records people use.
 

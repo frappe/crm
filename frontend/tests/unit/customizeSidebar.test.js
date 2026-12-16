@@ -181,6 +181,12 @@ describe('Customize sidebar rows', () => {
     expect(drop(ROWS, SECTION, PRODUCT)).toBe(ROWS)
   })
 
+  it('adds a section below Chats, which stays next to the main list', () => {
+    const rows = [ROWS[0], viewSection('chats'), viewSection('public_views')]
+    const added = add(rows, { key: 'new:a', type: 'Section Break' })
+    expect(keys(added)).toEqual([ROWS[0].key, 'chats', 'new:a', 'public_views'])
+  })
+
   it('adds a section before Public Views and a DocType into the chosen section', () => {
     const withSection = add(ROWS, { key: 'new:a', type: 'Section Break' })
     expect(keys(withSection).slice(-3)).toEqual([
@@ -268,7 +274,7 @@ describe('Sidebar layout', () => {
     viewSection('pinned_views'),
   ]
 
-  it('draws the built-in pages that have a route, and desktop-only ones only on desktop', () => {
+  it('draws the built-in pages that have a route', () => {
     const { main, sections } = getSidebarLayout(today)
     expect(main.map((entry) => entry.key)).toEqual([
       'Home',
@@ -286,8 +292,19 @@ describe('Sidebar layout', () => {
       ['public_views', 'public_views'],
       ['pinned_views', 'pinned_views'],
     ])
-    const mobile = getSidebarLayout(today, { mobile: true }).main
-    expect(mobile.map((entry) => entry.key)).not.toContain('Calendar')
+  })
+
+  it('gives each section its own icon, else one by type', () => {
+    const { sections } = getSidebarLayout([
+      viewSection('public_views'),
+      { ...viewSection('pinned_views'), icon: 'star' },
+      { key: SECTION, type: 'Section Break', label: 'Setup' },
+    ])
+    expect(sections.map((entry) => entry.icon)).toEqual([
+      'globe',
+      'star',
+      'folder',
+    ])
   })
 
   it('gives a built-in page the icon its row sets', () => {

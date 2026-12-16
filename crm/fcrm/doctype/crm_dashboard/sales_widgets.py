@@ -9,11 +9,11 @@ from itertools import accumulate
 
 import frappe
 from frappe.query_builder import Case, DocType, Order
-from frappe.query_builder.functions import Coalesce, IfNull, Sum
+from frappe.query_builder.functions import Coalesce, Count, IfNull, Sum
 from frappe.utils import getdate, now_datetime
 
-from crm.api.dashboard import get_base_currency_symbol, get_funnel_conversion, owned_by
-from crm.fcrm.doctype.crm_dashboard.home_layout import DEFAULT_PERIOD, period_days, role_for
+from crm.api.dashboard.charts import get_base_currency_symbol, get_funnel_conversion, owned_by
+from crm.fcrm.doctype.crm_dashboard.home_layout import DEFAULT_PERIOD, get_period, role_for
 from crm.fcrm.doctype.crm_dashboard.home_scope import Team
 from crm.fcrm.doctype.crm_dashboard.home_widgets import ROW_LIMIT, Widget
 
@@ -24,7 +24,8 @@ OPEN_TYPES = ("Open", "Ongoing")
 class SalesWidget(Widget):
 	def __init__(self, doctypes: tuple, scope, period: str = DEFAULT_PERIOD):
 		super().__init__(doctypes, scope)
-		self.days = period_days(period)
+		self.period = get_period(period)
+		self.days = self.period.days
 		self.owners = deal_owners(scope.user)
 		self.deal = DocType("CRM Deal")
 		self.status = DocType("CRM Deal Status")
@@ -49,38 +50,39 @@ class FunnelConversion(SalesWidget):
 	"""The /dashboard funnel over the period; Home's one deliberate copy of a /dashboard chart."""
 
 	def summary(self) -> dict:
-		since = self.today - timedelta(days=self.days - 1)
-		stages = get_funnel_conversion(since, self.today, owners=self.owners)["data"]
+		stages = get_funnel_conversion(self.period.from_date, self.today, owners=self.owners)["data"]
 		return {"rows": stages if any(stage["count"] for stage in stages) else []}
 
 
 class Won(SalesWidget):
-	"""Value won over the period, against the period before it."""
+	"""Value and number of deals won over the period, the value against the period before it."""
 
 	def summary(self) -> dict:
-		start = self.today - timedelta(days=self.days - 1)
+		start = self.period.from_date
 		won = self.won_by_day(start - timedelta(days=self.days), self.today)
 		days = [start + timedelta(days=day) for day in range(self.days)]
-		running = list(accumulate(won.get(day, 0) for day in days))
+		running = list(accumulate(won.get(day, (0, 0))[0] for day in days))
 		value = running[-1]
-		before = sum(amount for day, amount in won.items() if day < start)
+		before = sum(amount for day, (amount, _count) in won.items() if day < start)
 		return {
 			"value": value,
+			"count": sum(count for day, (_amount, count) in won.items() if day >= start),
 			"delta": percent_change(value, before),
 			"currency": get_base_currency_symbol(),
 			"sparkline": running,
 		}
 
 	def won_by_day(self, since, until) -> dict:
+		"""(value, number of deals) won each day."""
 		closed = self.deal.closed_date
 		rows = (
 			self.deals("Won")
 			.where(closed.between(since, until))
-			.select(closed, Sum(self.value()))
+			.select(closed, Sum(self.value()), Count(self.deal.name))
 			.groupby(closed)
 			.run()
 		)
-		return {getdate(day): amount or 0 for day, amount in rows}
+		return {getdate(day): (amount or 0, count) for day, amount, count in rows}
 
 
 class ExpectedRevenue(SalesWidget):
@@ -103,9 +105,9 @@ class ExpectedRevenue(SalesWidget):
 	def weighted_over_period(self) -> list:
 		deal, status = self.deal, self.status
 		log = DocType("CRM Status Change Log")
-		now = now_datetime()
-		step = timedelta(days=self.days) / (TREND_POINTS - 1)
-		points = [now - step * (TREND_POINTS - 1 - point) for point in range(TREND_POINTS)]
+		start = self.period.since
+		step = (now_datetime() - start) / (TREND_POINTS - 1)
+		points = [start + step * point for point in range(TREND_POINTS)]
 		expected = IfNull(deal.expected_deal_value, 0) * IfNull(deal.exchange_rate, 1)
 		weighted = expected * IfNull(status.probability, 0) / 100
 

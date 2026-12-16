@@ -96,6 +96,8 @@ function toggle() {
   )
 }
 
+defineExpose({ collapsed, toggle })
+
 function onEdgeClick() {
   if (props.collapsible && !dragged) toggle()
 }

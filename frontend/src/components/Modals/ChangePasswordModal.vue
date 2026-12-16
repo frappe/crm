@@ -87,7 +87,7 @@ const confirmPassword = ref('')
 const confirmPasswordMessage = ref('')
 
 const updatePassword = createResource({
-  url: 'crm.api.user.change_password',
+  url: 'crm.api.me.ui.change_password',
   makeParams() {
     return {
       old_password: currentPassword.value,

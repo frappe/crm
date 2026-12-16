@@ -6,7 +6,7 @@ import json
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.fcrm.doctype.crm_holiday_list.crm_holiday_list import save_holiday_list
+from crm.api.settings import save_holiday_list
 
 RECURRING = [{"day": "Sunday", "repetition": {"all": True}}]
 

@@ -44,6 +44,8 @@ export function filterListCommand(doctype, group, filters) {
     title: 'Filter list',
     group,
     icon: 'list-filter',
+    primary: true,
+    placeholder: 'Filter by field',
     children: async () => filterCommands(doctype, filters),
   }
 }

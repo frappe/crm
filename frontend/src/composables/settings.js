@@ -1,30 +1,7 @@
 import router from '@/router'
 import { isPhone } from '@/composables/phone'
 import { getSettingsHash, parseSettingsHash } from '@/utils/settingsHash'
-import { computed, ref, watch } from 'vue'
-
-export const mobileSidebarOpened = ref(false)
-
-let afterMobileSidebarClosed = null
-
-// A callback whose close never finished (drawer unmounted mid-transition)
-// must not fire on a later, unrelated close.
-watch(mobileSidebarOpened, (opened) => {
-  if (opened) afterMobileSidebarClosed = null
-})
-
-// The drawer traps focus until its leave transition ends, so anything that
-// needs focus (like a dialog) must wait for it to be gone.
-export function closeMobileSidebar(then) {
-  if (!mobileSidebarOpened.value) return then?.()
-  afterMobileSidebarClosed = then
-  mobileSidebarOpened.value = false
-}
-
-export function onMobileSidebarClosed() {
-  afterMobileSidebarClosed?.()
-  afterMobileSidebarClosed = null
-}
+import { computed, ref } from 'vue'
 
 export const isMobileView = computed(() => window.innerWidth < 768)
 
@@ -40,11 +17,16 @@ export const showSettings = computed(() => settingsPageInUrl.value !== null)
 /** The page key in the settings address, '' for a bare "#settings". */
 export const activeSettingsPage = computed(() => settingsPageInUrl.value || '')
 
+/** The setting the shown page brings into view: `{ label, description }`, translated. */
+export const settingToReveal = ref(null)
+
 /**
  * Opens CRM Settings over the current route at a page key ('' for the first
  * page; on a phone, the list of pages). Older callers may pass a page label.
+ * `setting` names one setting on that page to scroll to and mark.
  */
-export async function openSettings(page = '') {
+export async function openSettings(page = '', { setting } = {}) {
+  settingToReveal.value = setting || null
   if (!showSettings.value) {
     // each settings entry remembers the entry that opened Settings, so closing returns there
     const opener = window.history.state?.position ?? null

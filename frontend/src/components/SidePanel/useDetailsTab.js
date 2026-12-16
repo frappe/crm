@@ -1,4 +1,4 @@
-import { createResource } from 'frappe-ui'
+import { createResource, getCachedResource } from 'frappe-ui'
 import { computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -10,13 +10,7 @@ import { useRoute, useRouter } from 'vue-router'
 export function useDetailsTab(doctype, tab) {
   const route = useRoute()
   const router = useRouter()
-  // the same cached resource the Details tab reads its layout from
-  const layout = createResource({
-    url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
-    cache: ['DataFields', doctype],
-    params: { doctype, type: 'Data Fields' },
-    auto: Boolean(tab),
-  })
+  const layout = getDetailsLayout(doctype, { auto: Boolean(tab) })
   const fieldnames = computed(() => new Set(layoutFieldnames(layout.data)))
 
   return {
@@ -31,6 +25,24 @@ export function useDetailsTab(doctype, tab) {
       focusInTab(field.fieldname)
     },
   }
+}
+
+/**
+ * The Details tab's layout: the cached resource the tab reads it from, which
+ * fetches again with `auto`. `reuse`: the one the page already has, as it is.
+ */
+export function getDetailsLayout(doctype, { auto = true, reuse = false } = {}) {
+  const cached = reuse && getCachedResource(['DataFields', doctype])
+  return (
+    cached ||
+    createResource({
+      url: 'crm.api.record.ui.get_fields_layout',
+      method: 'GET',
+      cache: ['DataFields', doctype],
+      params: { doctype, type: 'Data Fields' },
+      auto,
+    })
+  )
 }
 
 function layoutFieldnames(tabs = []) {

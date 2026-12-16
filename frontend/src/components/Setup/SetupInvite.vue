@@ -89,7 +89,7 @@ function showInPreview(invitees) {
 async function send(role, emails) {
   noMailbox.value = false
   try {
-    const result = await call('crm.api.invite_by_email', {
+    const result = await call('crm.api.team.invite_by_email', {
       emails: emails.join(','),
       role,
     })

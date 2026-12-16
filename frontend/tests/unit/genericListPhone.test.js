@@ -80,6 +80,18 @@ describe('phone row values', () => {
     expect(getPhoneLine(record, columns, options)).toBe('CEO · India')
   })
 
+  it("gives a value that repeats the row's title to the spare column", () => {
+    const parts = getPhoneRowParts(leadColumns, leadMeta)
+    expect(parts.spare.key).toBe('territory')
+    const line = (title) =>
+      getPhoneLine(record, parts.line, options, [], {
+        title,
+        spare: parts.spare,
+      })
+    expect(line('CEO')).toBe('India')
+    expect(line('Acme')).toBe('CEO')
+  })
+
   it('colors a status by its word', () => {
     expect(getPhoneStatus(record, leadColumns[2])).toEqual({
       label: 'Converted',
@@ -143,6 +155,11 @@ describe('list script columns on a phone row', () => {
 
   it('formats the title, the line and the status label', () => {
     expect(getPhoneTitle(record, parts, scriptColumns)).toBe('ACME')
+    // a list script's rowTitle wins; an empty one leaves the title field's
+    expect(
+      getPhoneTitle(record, parts, scriptColumns, (row) => `#${row.name}`),
+    ).toBe(`#${record.name}`)
+    expect(getPhoneTitle(record, parts, scriptColumns, () => '')).toBe('ACME')
     expect(getPhoneLine(record, columns, {}, scriptColumns)).toBe(
       'O-1: a@acme.in',
     )
@@ -154,6 +171,25 @@ describe('list script columns on a phone row', () => {
         scriptColumns,
       ),
     ).toEqual({ label: '● Open', theme: 'blue' })
+  })
+
+  it("puts the status column's icon in the badge", () => {
+    const icons = [{ fieldname: 'status', icon: { Open: 'crm-task-todo' } }]
+    expect(
+      getPhoneStatus(record, { key: 'status', type: 'Select' }, {}, icons),
+    ).toEqual({ label: 'Open', theme: 'blue', icon: 'crm-task-todo' })
+  })
+
+  it("colours the badge as the status column's badge does", () => {
+    const badges = [{ fieldname: 'status', badge: { 'No Answer': 'red' } }]
+    expect(
+      getPhoneStatus(
+        { status: 'No Answer' },
+        { key: 'status', type: 'Select' },
+        {},
+        badges,
+      ),
+    ).toEqual({ label: 'No Answer', theme: 'red' })
   })
 
   it('shows the plain value for a component column or a failing format', () => {

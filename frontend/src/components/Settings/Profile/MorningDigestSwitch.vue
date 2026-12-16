@@ -13,7 +13,7 @@ const enabled = ref(window.sysdefaults?.[OPT_OUT_KEY] !== '0')
 async function save(value) {
   enabled.value = value
   try {
-    await call('crm.api.home.set_morning_digest', { enabled: value })
+    await call('crm.api.me.set_morning_digest', { enabled: value })
     window.sysdefaults = {
       ...window.sysdefaults,
       [OPT_OUT_KEY]: value ? null : '0',

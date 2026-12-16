@@ -117,7 +117,7 @@ function onImported(result) {
 
 async function discardSampleData() {
   try {
-    await call('crm.demo.api.discard_demo_data')
+    await call('crm.api.settings.discard_demo_data')
     isDemoDataCreated.value = false
     refreshHome()
   } catch (error) {

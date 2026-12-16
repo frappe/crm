@@ -4,10 +4,12 @@
     <router-view v-else-if="$route.name === 'Setup'" />
     <!-- no shell until the first route resolves, which may be the setup -->
     <Layout v-else-if="session.isLoggedIn && $route.name" class="isolate">
-      <router-view :key="getViewKey($route)" />
+      <router-view :key="getViewKey(pageRoute)" :route="pageRoute" />
     </Layout>
     <Dialogs />
     <DoctypeModals />
+    <RecordDialog />
+    <DataImportDialog v-if="isDataImportUsed" />
     <EventNotificationPopup />
   </FrappeUIProvider>
 </template>
@@ -16,13 +18,24 @@
 import NotPermitted from '@/pages/NotPermitted.vue'
 import EventNotificationPopup from '@/components/EventNotificationPopup.vue'
 import DoctypeModals from '@/components/Modals/DoctypeModals.vue'
+import RecordDialog from '@/components/Modals/RecordDialog.vue'
 import { Dialogs } from '@/utils/dialogs'
 import { sessionStore } from '@/stores/session'
 import { usersStore } from '@/stores/users'
 import { setRecordTitles } from '@/data/linkTitles'
-import { FrappeUIProvider, setConfig, useColorScheme } from 'frappe-ui'
+import { FrappeUIProvider, setConfig } from 'frappe-ui'
+import { initColorScheme } from '@/utils/colorScheme'
 import { layoutFor } from '@/components/Layouts/layouts'
-import { computed, provide, watch } from 'vue'
+import { usePageRoute } from '@/composables/pageRoute'
+import { useDialogSubmitKey } from '@/composables/dialogSubmitKey'
+import { getViewPath } from '@/components/GenericRecord/customize/arrangeModeUrl'
+import { isDataImportUsed } from '@/composables/dataImportDialog'
+import { computed, defineAsyncComponent, provide, watch } from 'vue'
+
+// the import wizard loads with the first import dialog, not with the app
+const DataImportDialog = defineAsyncComponent(
+  () => import('@/components/DataImport/DataImportDialog.vue'),
+)
 
 const session = sessionStore()
 provide('session', session)
@@ -41,12 +54,12 @@ watch(
   { immediate: true },
 )
 
-const { setColorScheme } = useColorScheme()
-if (!localStorage.getItem('theme')) {
-  setColorScheme('light')
-}
+initColorScheme()
 
 const Layout = computed(() => layoutFor(window.innerWidth))
+const pageRoute = usePageRoute()
+// ⌘↵ presses the primary button of the dialog on top
+useDialogSubmitKey()
 
 setConfig('systemTimezone', window.timezone?.system || null)
 setConfig('localTimezone', window.timezone?.user || null)
@@ -56,6 +69,6 @@ setConfig('translatedMessages', window.translated_messages || {})
 function getViewKey(route) {
   const { viewKey } = route.meta
   if (typeof viewKey === 'function') return viewKey(route)
-  return viewKey || route.fullPath.split('#')[0]
+  return viewKey || getViewPath(route.fullPath)
 }
 </script>

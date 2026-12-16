@@ -1,8 +1,22 @@
 import { nextTick, reactive } from 'vue'
 
-// one list resource per getScript call, keyed by view, as CRM Form Script rows load
+// one list resource per getScript call, keyed by view, as Form rows load
 const listResources = {}
+// List and Kanban rows come with the list's controls
+const controls = await vi.hoisted(async () =>
+  (await import('../fixtures/listControls.js')).mockListControls(),
+)
 
+vi.mock('@/data/userLayout', () => ({
+  USER_LAYOUT: 'user-layout',
+  getUserLayout: () => ({
+    data: {},
+    fetched: true,
+    promise: Promise.resolve(),
+  }),
+  hasUserLayout: (layout) => Boolean(layout) && Object.keys(layout).length > 0,
+}))
+vi.mock('@/data/listControls', () => controls.module)
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
     listResources[options.filters.view] = options
@@ -37,6 +51,11 @@ vi.mock('@/router', () => ({
 vi.mock('@/utils/renderFieldLayoutDialog', () => ({
   renderFieldLayoutDialog: vi.fn(),
 }))
+// the default create's form: submit as the dialog does, with the values shown
+const openActionForm = vi.fn(async ({ values, submit }) => ({
+  result: await submit(values, {}),
+}))
+vi.mock('@/utils/actionForm', () => ({ openActionForm }))
 
 const { getScript, getFileScriptLoader, getHelperNames } = await import(
   '@/data/script'
@@ -56,15 +75,15 @@ const { setupCustomizations, setupListCustomizations } = await import('@/utils')
 // a doctype CRM has no code for
 const DOCTYPE = 'Project Brief'
 
-function loadRows(view, scripts) {
-  listResources[view].onSuccess(
-    scripts.map((script, i) => ({
-      name: `${view}-${i}-${Math.random()}`,
-      dt: DOCTYPE,
-      view,
-      script,
-    })),
-  )
+function loadRows(view, scripts, doctype = DOCTYPE) {
+  const rows = scripts.map((script, i) => ({
+    name: `${view}-${i}-${Math.random()}`,
+    dt: doctype,
+    view,
+    script,
+  }))
+  if (view === 'Form') listResources.Form.onSuccess(rows)
+  else controls.answer(doctype, rows)
 }
 
 // rows add up per doctype, so a test that needs only its own names another one
@@ -299,10 +318,14 @@ describe('old actions on a list controller', () => {
   it('show after the header, which they cannot replace', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const context = useListScript('Old List', reactive({ data: {} }))
-    loadRows('List', [
-      `class OldList { onRender() { this.header = [{ label: 'Sync' }] } }`,
-      `class OldList { onRender() { this.actions = [{ label: 'Old' }] } }`,
-    ])
+    loadRows(
+      'List',
+      [
+        `class OldList { onRender() { this.header = [{ label: 'Sync' }] } }`,
+        `class OldList { onRender() { this.actions = [{ label: 'Old' }] } }`,
+      ],
+      'Old List',
+    )
     await context.ready
     expect(getHeaderItems(context).map((a) => a.label)).toEqual(['Sync', 'Old'])
     warn.mockRestore()
@@ -343,18 +366,24 @@ describe('a list create', () => {
 
   it('opens Quick Entry when the scripts set no create', async () => {
     const onCreated = vi.fn()
+    const { call } = await import('frappe-ui')
+    call.mockResolvedValueOnce({ name: 'PB-1' })
     const { create } = useListCreate(
       DOCTYPE,
       reactive({ create: null }),
       onCreated,
     )
     await create({ status: 'Lost' })
-    expect(createDocument).toHaveBeenCalledWith(
-      DOCTYPE,
-      { status: 'Lost' },
-      null,
-      onCreated,
+    expect(openActionForm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        form: { doctype: DOCTYPE, layout: 'Quick Entry' },
+        values: { status: 'Lost' },
+      }),
     )
+    expect(call).toHaveBeenCalledWith('frappe.client.insert', {
+      doc: { doctype: DOCTYPE, status: 'Lost' },
+    })
+    expect(onCreated).toHaveBeenCalledWith({ name: 'PB-1' })
   })
 })
 
@@ -384,11 +413,15 @@ describe("a linkedList tab's create", () => {
     const list = linkedList()
     // rows stay loaded per doctype, so one with none of its own
     const { create } = useLinkedListCreate('Plain Brief', list)
-    listResources.List.onSuccess([])
+    controls.answer('Plain Brief', [])
+    const { call } = await import('frappe-ui')
+    call.mockResolvedValueOnce({ name: 'PB-2' })
     await create()
-    const [doctype, values, , onCreated] = createDocument.mock.calls[0]
-    expect([doctype, values]).toEqual(['Plain Brief', { organization: 'Acme' }])
-    onCreated({ name: 'PB-2' })
+    const [{ form, values }] = openActionForm.mock.calls.at(-1)
+    expect([form.doctype, values]).toEqual([
+      'Plain Brief',
+      { organization: 'Acme' },
+    ])
     expect(list.resource.reload).toHaveBeenCalledOnce()
   })
 
@@ -501,14 +534,16 @@ describe('old function-style scripts', () => {
 describe('bundled files', () => {
   it('finds record, list and kanban files in .js or .ts', () => {
     const modules = {
-      '../doctypes/project_brief/record.ts': 'record-ts',
-      '../doctypes/project_brief/list.js': 'list-js',
-      '../doctypes/crm_task/record.js': 'task',
+      '../../../crm/crm_pages/doctypes/project_brief/record.ts': 'record-ts',
+      '../../../crm/crm_pages/doctypes/project_brief/list.js': 'list-js',
+      '../../../crm/crm_pages/doctypes/crm_task/record.js': 'task',
     }
     expect(getFileScriptLoader(modules, DOCTYPE, 'Form')).toBe('record-ts')
     expect(getFileScriptLoader(modules, DOCTYPE, 'List')).toBe('list-js')
     expect(getFileScriptLoader(modules, 'CRM Task', 'Form')).toBe('task')
-    const kanban = { '../doctypes/project_brief/kanban.js': 'kanban-js' }
+    const kanban = {
+      '../../../crm/crm_pages/doctypes/project_brief/kanban.js': 'kanban-js',
+    }
     expect(getFileScriptLoader(kanban, DOCTYPE, 'Kanban')).toBe('kanban-js')
     expect(getFileScriptLoader(modules, 'CRM Lead', 'Form')).toBeNull()
   })
@@ -519,21 +554,34 @@ describe('bundled files', () => {
     expect(new module.ProjectBrief().greeting('Acme')).toBe('Hello Acme')
   })
 
-  it('ship as record.js, list.js and kanban.js files', async () => {
-    const files = import.meta.glob('../../src/doctypes/*/*.{js,ts}')
+  it('ship as record.js, list.js, kanban.js and cards.js files', async () => {
+    const files = import.meta.glob(
+      '../../../crm/crm_pages/doctypes/*/*.{js,ts}',
+    )
     expect(Object.keys(files).sort()).toEqual([
-      '../../src/doctypes/contact/list.js',
-      '../../src/doctypes/contact/record.js',
-      '../../src/doctypes/crm_deal/kanban.js',
-      '../../src/doctypes/crm_deal/list.js',
-      '../../src/doctypes/crm_deal/record.js',
-      '../../src/doctypes/crm_lead/kanban.js',
-      '../../src/doctypes/crm_lead/list.js',
-      '../../src/doctypes/crm_lead/record.js',
-      '../../src/doctypes/crm_organization/list.js',
-      '../../src/doctypes/crm_organization/record.js',
-      '../../src/doctypes/crm_task/record.js',
-      '../../src/doctypes/fcrm_note/record.js',
+      '../../../crm/crm_pages/doctypes/contact/list.js',
+      '../../../crm/crm_pages/doctypes/contact/record.js',
+      '../../../crm/crm_pages/doctypes/crm_call_log/callActions.js',
+      '../../../crm/crm_pages/doctypes/crm_call_log/callColumns.js',
+      '../../../crm/crm_pages/doctypes/crm_call_log/callCommands.js',
+      '../../../crm/crm_pages/doctypes/crm_call_log/list.js',
+      '../../../crm/crm_pages/doctypes/crm_call_log/record.js',
+      '../../../crm/crm_pages/doctypes/crm_deal/kanban.js',
+      '../../../crm/crm_pages/doctypes/crm_deal/list.js',
+      '../../../crm/crm_pages/doctypes/crm_deal/record.js',
+      '../../../crm/crm_pages/doctypes/crm_lead/kanban.js',
+      '../../../crm/crm_pages/doctypes/crm_lead/list.js',
+      '../../../crm/crm_pages/doctypes/crm_lead/record.js',
+      '../../../crm/crm_pages/doctypes/crm_organization/list.js',
+      '../../../crm/crm_pages/doctypes/crm_organization/record.js',
+      '../../../crm/crm_pages/doctypes/crm_task/kanban.js',
+      '../../../crm/crm_pages/doctypes/crm_task/list.js',
+      '../../../crm/crm_pages/doctypes/crm_task/record.js',
+      '../../../crm/crm_pages/doctypes/data_import/importColumns.js',
+      '../../../crm/crm_pages/doctypes/data_import/list.js',
+      '../../../crm/crm_pages/doctypes/fcrm_note/cards.js',
+      '../../../crm/crm_pages/doctypes/fcrm_note/list.js',
+      '../../../crm/crm_pages/doctypes/fcrm_note/record.js',
     ])
   })
 })

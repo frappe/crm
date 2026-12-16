@@ -181,7 +181,8 @@ import { Switch, createResource, toast } from 'frappe-ui'
 const { _settings: settings } = getSettings()
 
 const sender = createResource({
-  url: 'crm.api.digest.has_outgoing_email_account',
+  url: 'crm.api.dashboard.ui.has_outgoing_email_account',
+  method: 'GET',
   auto: true,
 })
 

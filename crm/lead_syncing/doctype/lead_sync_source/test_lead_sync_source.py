@@ -5,8 +5,9 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 import frappe
-from frappe.tests import IntegrationTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 
+from crm.lead_syncing.doctype.lead_sync_source import facebook
 from crm.lead_syncing.doctype.lead_sync_source.facebook import SYNC_OVERLAP_SECONDS, FacebookSyncSource
 
 # On IntegrationTestCase, the doctype test records and all
@@ -141,3 +142,9 @@ def meta_lead(lead_id):
 		"created_time": "2026-09-16T01:08:36+0500",
 		"field_data": [{"name": "full_name", "values": [f"Meta Lead {lead_id}"]}],
 	}
+
+
+class UnitTestFacebookHelpers(UnitTestCase):
+	def test_page_helpers_are_not_whitelisted(self):
+		for function in (facebook.fetch_and_store_pages_from_facebook, facebook.get_pages_with_forms):
+			self.assertNotIn(function, frappe.whitelisted)

@@ -32,13 +32,14 @@ const converted = {
 }
 
 describe('getTimelineRows', () => {
-  it("gives CRM's renderers for emails, comments, calls, notes, tasks, SLA events and the other record's rows", () => {
+  it("gives CRM's renderers for emails, comments, calls, notes, note pins, tasks, SLA events and the other record's rows", () => {
     const rows = getTimelineRows()
     expect(Object.keys(rows)).toEqual([
       'email',
       'comment',
       'call',
       'note',
+      'note_pin',
       'task',
       'sla',
       'converted',
@@ -61,8 +62,12 @@ describe('getTimelineRows', () => {
     })
     // a bare component is the row alone
     expect(rows.note).toEqual({ row: Row })
-    // an icon alone keeps CRM's row
-    expect(rows.call).toEqual({ row: TIMELINE_ROWS.call.row, icon: Icon })
+    // an icon alone keeps CRM's row and its doctype
+    expect(rows.call).toEqual({
+      row: TIMELINE_ROWS.call.row,
+      icon: Icon,
+      doctype: 'CRM Call Log',
+    })
     expect(rows.meeting).toEqual({ row: Row, icon: Icon })
     expect(rows.task).toBe(TIMELINE_ROWS.task)
   })

@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, call, patch
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
+from crm.api.integrations.ui import is_whatsapp_enabled, is_whatsapp_installed
 from crm.api.whatsapp import (
 	ALLOWED_WHATSAPP_ROLES,
 	CONFIRM_PARAM,
@@ -20,8 +21,6 @@ from crm.api.whatsapp import (
 	guard_doc_recipient_change,
 	guard_recipient_change,
 	installed,
-	is_whatsapp_enabled,
-	is_whatsapp_installed,
 	update_reference_modified,
 	validate,
 	validate_access,
@@ -423,7 +422,7 @@ class TestGuardRecipientChange(UnitTestCase):
 
 	def test_site_without_whatsapp_is_allowed(self):
 		with (
-			patch("crm.api.whatsapp.is_whatsapp_installed", return_value=False),
+			patch("crm.api.integrations.ui.is_whatsapp_installed", return_value=False),
 			patch(COUNT) as count,
 		):
 			guard_recipient_change("CRM Lead", "LEAD-1", OLD, NEW)
@@ -474,7 +473,7 @@ class TestRecipientChangePaths(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "mobile_no"), NEW)
 
 	def test_removing_the_deal_contact(self):
-		from crm.fcrm.doctype.crm_deal.crm_deal import remove_contact
+		from crm.api.deal import remove_contact
 
 		contact = self._contact(OLD)
 		deal = self._deal(contact)
@@ -488,7 +487,7 @@ class TestRecipientChangePaths(IntegrationTestCase):
 		self.assertFalse(frappe.db.get_value("CRM Deal", deal.name, "mobile_no"))
 
 	def test_last_other_contact_taking_over_as_primary(self):
-		from crm.fcrm.doctype.crm_deal.crm_deal import remove_contact
+		from crm.api.deal import remove_contact
 
 		first, second = self._contact(OLD), self._contact(NEW)
 		deal = self._deal(first, second)
@@ -497,6 +496,19 @@ class TestRecipientChangePaths(IntegrationTestCase):
 			remove_contact(deal.name, first.name)
 
 		self.assertIn(NEW, str(refused.exception))
+
+	def test_setting_another_primary_contact(self):
+		from crm.api.deal import set_primary_contact
+
+		first, second = self._contact(OLD), self._contact(NEW)
+		deal = self._deal(first, second)
+
+		with patch(COUNT, return_value=2):
+			self.assertRaises(WhatsAppRecipientChangeError, set_primary_contact, deal.name, second.name)
+			with confirmed():
+				set_primary_contact(deal.name, second.name)
+
+		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "mobile_no"), NEW)
 
 	def test_contact_number_change_carried_to_its_deal(self):
 		contact = self._contact(OLD)

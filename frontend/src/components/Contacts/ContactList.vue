@@ -1,91 +1,95 @@
 <!-- Contact rows that never change height: avatar, name, a Primary badge where the link has one, and role (52px with a role, 40px without). A click opens the contact's card under the row, over the panel; one card at a time. ⋯ (on hover, and while the card is open) opens, sets as primary, emails or removes the contact. -->
 <template>
   <div class="flex flex-col gap-1">
-    <div
+    <!-- a right-click on a row: its ⋯ items -->
+    <ActionContextMenu
       v-for="contact in contacts"
       :key="contact.name"
-      class="group/row relative"
+      :groups="[{ items: getMenu(contact) }]"
     >
-      <Popover
-        :open="openName === contact.name"
-        :offset="6"
-        @update:open="(open) => setOpen(contact.name, open)"
-      >
-        <template #trigger>
-          <button
-            type="button"
-            class="flex w-full items-center gap-3 rounded-5 pl-2 pr-11 text-left"
-            :class="[
-              contact.designation ? 'h-13' : 'h-10',
-              openName === contact.name
-                ? 'bg-surface-gray-2'
-                : 'group-hover/row:bg-surface-gray-1',
-            ]"
-          >
-            <Avatar
-              class="!size-7.5 shrink-0"
-              size="lg"
-              :label="getContactName(contact)"
-              :image="contact.image"
-            />
-            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="flex min-w-0 items-center gap-2">
-                <span class="truncate text-base font-medium text-ink-gray-9">
-                  {{ getContactName(contact) }}
-                </span>
-                <Badge
-                  v-if="hasPrimary && contact.is_primary"
-                  class="shrink-0"
-                  variant="outline"
-                  theme="green"
-                  size="sm"
-                  :label="__('Primary')"
-                />
-              </span>
-              <span
-                v-if="contact.designation"
-                class="truncate text-sm text-ink-gray-5"
-              >
-                {{ contact.designation }}
-              </span>
-            </span>
-          </button>
-        </template>
-        <template #default>
-          <ContactCard
-            :contact="contact"
-            :canWrite="Boolean(contact.can_write ?? canWrite)"
-            :canEmail="canEmail"
-            @email="(email) => emit('email', email)"
-            @changed="emit('changed', contact.name)"
-          />
-        </template>
-      </Popover>
-      <div
-        class="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 focus-within:opacity-100 group-hover/row:opacity-100"
-        :class="
-          (openName === contact.name || menuName === contact.name) &&
-          '!opacity-100'
-        "
-      >
-        <Dropdown
-          :options="getMenu(contact)"
-          align="end"
-          :open="menuName === contact.name"
-          @update:open="(open) => (menuName = open ? contact.name : null)"
+      <div class="group/row relative min-w-0 grow">
+        <Popover
+          :open="openName === contact.name"
+          :offset="6"
+          @update:open="(open) => setOpen(contact.name, open)"
         >
-          <Button
-            variant="ghost"
-            icon="lucide-ellipsis"
-            :label="__('More actions for {0}', [getContactName(contact)])"
-          />
-        </Dropdown>
+          <template #trigger>
+            <button
+              type="button"
+              class="flex w-full items-center gap-3 rounded-5 pl-2 pr-11 text-left"
+              :class="[
+                contact.designation ? 'h-13' : 'h-10',
+                openName === contact.name
+                  ? 'bg-surface-gray-2'
+                  : 'group-hover/row:bg-surface-gray-1',
+              ]"
+            >
+              <Avatar
+                class="!size-7.5 shrink-0"
+                size="lg"
+                :label="getContactName(contact)"
+                :image="contact.image"
+              />
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="flex min-w-0 items-center gap-2">
+                  <span class="truncate text-base font-medium text-ink-gray-9">
+                    {{ getContactName(contact) }}
+                  </span>
+                  <Badge
+                    v-if="hasPrimary && contact.is_primary"
+                    class="shrink-0"
+                    variant="outline"
+                    theme="green"
+                    size="sm"
+                    :label="__('Primary')"
+                  />
+                </span>
+                <span
+                  v-if="contact.designation"
+                  class="truncate text-sm text-ink-gray-5"
+                >
+                  {{ contact.designation }}
+                </span>
+              </span>
+            </button>
+          </template>
+          <template #default>
+            <ContactCard
+              :contact="contact"
+              :canWrite="Boolean(contact.can_write ?? canWrite)"
+              :canEmail="canEmail"
+              @email="(email) => emit('email', email)"
+              @changed="emit('changed', contact.name)"
+            />
+          </template>
+        </Popover>
+        <div
+          class="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 focus-within:opacity-100 group-hover/row:opacity-100"
+          :class="
+            (openName === contact.name || menuName === contact.name) &&
+            '!opacity-100'
+          "
+        >
+          <Dropdown
+            :options="getMenu(contact)"
+            align="end"
+            :open="menuName === contact.name"
+            @update:open="(open) => (menuName = open ? contact.name : null)"
+          >
+            <Button
+              variant="ghost"
+              icon="lucide-ellipsis"
+              :label="__('More actions for {0}', [getContactName(contact)])"
+            />
+          </Dropdown>
+        </div>
       </div>
-    </div>
+    </ActionContextMenu>
   </div>
 </template>
 
 <script setup>
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import ContactCard from '@/components/Contacts/ContactCard.vue'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { getContactName } from '@/utils/contactList'

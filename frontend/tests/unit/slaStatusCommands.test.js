@@ -25,3 +25,23 @@ describe('getSlaStatusCommands', () => {
     expect(capture).toHaveBeenCalledWith('sla_status_change')
   })
 })
+
+const { getSlaIconState } = await import('@/composables/slaStatus')
+
+describe('getSlaIconState', () => {
+  it('follows the clock when there is one', () => {
+    expect(getSlaIconState({}, { state: 'waiting' })).toBe('waiting')
+  })
+
+  it('reads a status that has no deadline', () => {
+    expect(getSlaIconState({ sla_status: 'Fulfilled' }, null)).toBe('met')
+    expect(
+      getSlaIconState(
+        { sla_status: 'Failed', first_responded_on: '2026-12-09 10:00:00' },
+        null,
+      ),
+    ).toBe('late')
+    expect(getSlaIconState({ sla_status: 'Failed' }, null)).toBe('overdue')
+    expect(getSlaIconState({ sla_status: 'First Response Due' }, null)).toBe('')
+  })
+})

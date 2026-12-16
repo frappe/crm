@@ -1,6 +1,6 @@
 <!-- A copy of @framework/ui's RecordCommentItem until CRM's frappe ships it: CommentItem whose author can edit or delete it from a ⋯ menu or a right-click. Emits `changed` after a save or a delete. -->
 <template>
-  <ActionContextMenu :groups="editing ? [] : groups">
+  <ActionContextMenu :groups="editing ? [] : groups" :title="__('Comment')">
     <CommentItem
       :comment="comment"
       :editable="editing"
@@ -32,8 +32,8 @@ import { createDialog } from '@/utils/dialogs'
 import { CommentItem } from '@framework/ui/components/ActivityTimeline'
 import { Button, call, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
-import ActionContextMenu from './ActionContextMenu.vue'
-import { menuOptions } from './rowMenu'
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import { menuOptions } from '@/components/ContextMenu/actionMenu'
 
 const props = defineProps({
   comment: { type: Object, required: true },

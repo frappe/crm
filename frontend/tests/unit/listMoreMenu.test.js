@@ -3,6 +3,8 @@ import { createApp, h, nextTick, ref } from 'vue'
 // the options the More menu was last drawn with
 const dropdowns = []
 vi.mock('frappe-ui', () => ({
+  Tooltip: { render: () => null },
+  KeyboardShortcut: { render: () => null },
   Dropdown: {
     props: ['options'],
     setup: (props) => () => (dropdowns.push(props.options), null),
@@ -13,12 +15,17 @@ vi.mock('frappe-ui', () => ({
   toast: { error: () => {} },
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: () => {} }) }))
+// Import opens the import dialog over the list
+const openDataImport = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/dataImportDialog', () => ({ openDataImport }))
 vi.mock('@/stores/users', () => ({
   usersStore: () => ({ isManager: () => false }),
 }))
 vi.mock('@/components/Kanban/KanbanSettings.vue', () => ({
   default: { render: () => null },
 }))
+// Save as default for everyone asks in a dialog
+vi.mock('@/utils/dialogs', () => ({ createDialog: () => {} }))
 vi.mock('@/composables/genericKanbanView', () => ({
   useGenericKanbanActions: () => ({ setSettings: () => {} }),
 }))

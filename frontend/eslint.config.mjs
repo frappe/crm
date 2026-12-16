@@ -36,13 +36,16 @@ export default [
     settings: {
       'import-x/resolver-next': [
         createNodeResolver({
-          alias: { '@': [path.resolve(import.meta.dirname, 'src')] },
+          alias: {
+            '@': [path.resolve(import.meta.dirname, 'src')],
+            '@pages': [path.resolve(import.meta.dirname, '../crm/crm_pages')],
+          },
           extensions: ['.js', '.ts', '.jsx', '.tsx', '.vue', '.json'],
         }),
       ],
     },
     rules: {
-      'import-x/no-unresolved': ['error', { ignore: ['^~icons/', '^@framework/ui', '^@whatsapp/ui'] }],
+      'import-x/no-unresolved': ['error', { ignore: ['^~icons/', '^@framework/ui', '^@whatsapp/ui', '^virtual:app-pages$'] }],
       'vue/multi-word-component-names': 'off',
       'vue/prop-name-casing': 'off',
       'vue/attribute-hyphenation': 'off',

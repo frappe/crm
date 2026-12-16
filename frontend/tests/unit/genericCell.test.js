@@ -117,6 +117,7 @@ describe('GenericCell status and website', () => {
     )
     const label = root.querySelector('button')
     expect(label.textContent.trim()).toBe('acme.com')
+    expect(label.firstElementChild.classList).toContain('lucide-globe')
     label.click()
     expect(opened).toEqual([])
     expect(open).toHaveBeenCalled()

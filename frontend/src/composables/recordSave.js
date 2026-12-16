@@ -1,6 +1,9 @@
-import { createDialog, isDialogOpen } from '@/utils/dialogs'
+import { createDialog } from '@/utils/dialogs'
 import { useEventListener } from '@vueuse/core'
 import { nextTick } from 'vue'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { SHORTCUTS } from '@/utils/shortcuts'
+import { getDialogRecord } from '@/utils/recordDialog'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 
 /**
@@ -19,15 +22,12 @@ export function useRecordSave(document, { isActive, getTitle }) {
     document.save.submit()
   }
 
-  useEventListener(window, 'keydown', (event) => {
-    const isModS =
-      (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's'
-    // a dialog's own keys come first, as for every other page shortcut
-    if (!isModS || event.defaultPrevented || isDialogOpen() || !isActive()) {
-      return
-    }
-    event.preventDefault()
-    save()
+  // a dialog's own keys come first, as for every other page shortcut
+  useShortcut({
+    shortcut: SHORTCUTS.save,
+    whileTyping: true,
+    enabled: isActive,
+    action: save,
   })
 
   // a save on its way is not a reason to stop the reader
@@ -38,7 +38,11 @@ export function useRecordSave(document, { isActive, getTitle }) {
     if (hasUnsavedEdits()) event.preventDefault()
   })
 
-  onBeforeRouteLeave(() => !hasUnsavedEdits() || confirmDiscard())
+  // a record dialog opens over this page, which stays with its edits
+  onBeforeRouteLeave(
+    (to) =>
+      Boolean(getDialogRecord(to)) || !hasUnsavedEdits() || confirmDiscard(),
+  )
   // another record of the same doctype reuses this route
   onBeforeRouteUpdate(
     (to, from) =>

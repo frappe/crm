@@ -61,66 +61,6 @@ def phone_search_digits(phone_number: str, region: str | None = None) -> str:
 	return re.sub(r"\D", "", phone_number or "")
 
 
-def parse_phone_number(phone_number: str, default_country: str | None = None):
-	try:
-		# Parse the number
-		number = phonenumbers.parse(phone_number, default_country or get_default_region())
-
-		# Get various information about the number
-		result = {
-			"is_valid": phonenumbers.is_valid_number(number),
-			"country_code": number.country_code,
-			"national_number": str(number.national_number),
-			"formats": {
-				"international": phonenumbers.format_number(number, PNF.INTERNATIONAL),
-				"national": phonenumbers.format_number(number, PNF.NATIONAL),
-				"E164": phonenumbers.format_number(number, PNF.E164),
-				"RFC3966": phonenumbers.format_number(number, PNF.RFC3966),
-			},
-			"type": phonenumbers.number_type(number),
-			"country": phonenumbers.region_code_for_number(number),
-			"is_possible": phonenumbers.is_possible_number(number),
-		}
-
-		return {"success": True, **result}
-	except NumberParseException as e:
-		return {"success": False, "error": str(e)}
-
-
-def are_same_phone_number(
-	number1: str, number2: str, default_region: str | None = None, validate: bool = True
-):
-	"""
-	Check if two phone numbers are the same, regardless of their format.
-
-	Args:
-	    number1 (str): First phone number
-	    number2 (str): Second phone number
-	    default_region (str): Default region code for parsing ambiguous numbers
-
-	Returns:
-	    bool: True if numbers are same, False otherwise
-	"""
-	default_region = default_region or get_default_region()
-	try:
-		# Parse both numbers
-		parsed1 = phonenumbers.parse(number1, default_region)
-		parsed2 = phonenumbers.parse(number2, default_region)
-
-		# Check if both numbers are valid
-		if validate and not (phonenumbers.is_valid_number(parsed1) and phonenumbers.is_valid_number(parsed2)):
-			return False
-
-		# Convert both to E164 format and compare
-		formatted1 = phonenumbers.format_number(parsed1, phonenumbers.PhoneNumberFormat.E164)
-		formatted2 = phonenumbers.format_number(parsed2, phonenumbers.PhoneNumberFormat.E164)
-
-		return formatted1 == formatted2
-
-	except phonenumbers.NumberParseException:
-		return False
-
-
 def seconds_to_duration(seconds: float | int) -> str:
 	if not seconds:
 		return "0s"
@@ -350,7 +290,7 @@ def on_communication_update(doc: Communication, method: str | None = None):
 
 def _record_email_interaction(doc: Communication):
 	# Circular import: crm.api imports crm.utils.
-	from crm.api.interactions import record
+	from crm.api.activity.interactions import record
 
 	direction = {"Received": "Inbound", "Sent": "Outbound"}.get(doc.sent_or_received)
 	if doc.communication_type != "Communication" or not direction or frappe.flags.crm_automated_email:
@@ -367,7 +307,7 @@ def _record_email_interaction(doc: Communication):
 
 
 def _email_reply(doc: Communication):
-	from crm.api.reply_alerts import Reply
+	from crm.api.activity.reply_alerts import Reply
 
 	sender_name, sender_email = parseaddr(doc.sender or "")
 	return Reply(

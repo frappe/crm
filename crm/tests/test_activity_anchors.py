@@ -4,7 +4,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api.activities import get_activities
+from crm.api.activity.activities import get_activities
 from crm.tests import load_crm_user_test_records
 from crm.tests.test_search_sqlite import SALES_USER, add_comment, add_email, add_note, make_deal, make_lead
 

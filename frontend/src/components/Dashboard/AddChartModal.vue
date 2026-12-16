@@ -34,6 +34,7 @@
 <script setup lang="ts">
 import { getRandom } from '@/utils'
 import { chartTypes, chartOptionsByType } from '@/composables/dashboard'
+import { withoutEmpty } from '@/composables/homeWidget'
 import { createResource, Dialog, FormControl, toast } from 'frappe-ui'
 import { ref, reactive, inject, computed, watch } from 'vue'
 
@@ -101,13 +102,13 @@ async function getChart(type: string) {
 
   await createResource({
     url: 'crm.api.dashboard.get_chart',
-    params: {
+    method: 'GET',
+    params: withoutEmpty({
       name,
-      type,
       from_date: fromDate.value,
       to_date: toDate.value,
       user: filters.user,
-    },
+    }),
     auto: true,
     onSuccess: (data = {}) => {
       if (data?.error) {

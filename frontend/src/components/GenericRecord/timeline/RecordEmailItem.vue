@@ -1,6 +1,6 @@
 <!-- A copy of @framework/ui's RecordEmailItem until CRM's frappe ships it: EmailItem with Reply and Reply all, which open the record's email writer, then the row's `menu` in a ⋯; a scheduled email has Send now, Edit and Delete there instead of the replies. Right-click opens all of them. Emits `changed` after a scheduled-email action. -->
 <template>
-  <ActionContextMenu :groups="contextGroups">
+  <ActionContextMenu :groups="contextGroups" :title="__('Email')">
     <EmailItem :email="email" :hide-subject="hideSubject">
       <template
         v-if="replyable || menuGroups.length || $slots.actions"
@@ -50,8 +50,8 @@ import { EmailItem } from '@framework/ui/components/ActivityTimeline'
 import { openEmail, replyDraft } from '@framework/ui/components/Composer'
 import { Button } from 'frappe-ui'
 import { computed } from 'vue'
-import ActionContextMenu from './ActionContextMenu.vue'
-import { menuOptions } from './rowMenu'
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import { useScheduledEmailActions } from './scheduledEmail'
 
 const props = defineProps({

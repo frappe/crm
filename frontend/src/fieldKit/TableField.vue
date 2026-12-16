@@ -12,13 +12,14 @@
 </template>
 
 <script setup>
+import { getFieldsLayout } from '@/data/quickEntryLayout'
 import { getMeta } from '@/stores/meta'
 import { RecordLinkKey, getFieldComponent } from '@framework/ui/FormLayout'
 import { DocKey, TableSettingsKey } from '@framework/ui/fields'
-import { createResource } from 'frappe-ui'
 import { computed, h, inject, provide } from 'vue'
 import GridSettings from './GridSettings.vue'
 import { toTableNode } from './gridTable'
+import { withMaskedFields } from './fieldNode'
 
 defineOptions({ inheritAttrs: false })
 
@@ -40,16 +41,8 @@ const childDoctype = props.field.options
 const { doctypesMeta, getGridViewSettings } = getMeta(childDoctype)
 const record = inject(DocKey, null)
 
-const rowTabs = createResource({
-  url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
-  cache: ['Grid Row', childDoctype, props.parentDoctype],
-  params: {
-    doctype: childDoctype,
-    type: 'Grid Row',
-    parent_doctype: props.parentDoctype,
-  },
-  auto: true,
-})
+// the Customize dialog's row part loads it again on save
+const rowTabs = getFieldsLayout(childDoctype, 'Grid Row', props.parentDoctype)
 
 const table = computed(() =>
   toTableNode(props.field, {
@@ -58,7 +51,7 @@ const table = computed(() =>
     overrides: props.overrides,
     users: props.users,
     childDoctype,
-    childFields: doctypesMeta[childDoctype]?.fields,
+    childFields: withMaskedFields(doctypesMeta[childDoctype]),
     editable: Boolean(doctypesMeta[childDoctype]?.editable_grid ?? 1),
     gridView: getGridViewSettings(props.parentDoctype),
     rowTabs: rowTabs.data,
@@ -70,7 +63,6 @@ provide(TableSettingsKey, (settings) =>
   h(GridSettings, {
     field: settings.field,
     parentDoctype: props.parentDoctype,
-    onRowLayoutSaved: () => rowTabs.reload(),
   }),
 )
 // a Link in a cell or the row dialog does not leave the record and its unsaved rows
