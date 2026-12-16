@@ -5,7 +5,7 @@ from datetime import time
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_to_date, get_datetime, now_datetime
+from frappe.utils import add_to_date, get_datetime, now_datetime, set_request
 
 from crm.api.activity.interactions import record
 
@@ -173,18 +173,15 @@ class TestCommunicationStatus(IntegrationTestCase):
 			self.assertEqual(saved.sla_status, "First Response Due")
 			self.assertIsNone(get_status_source(doc).communication_status_set_by)
 
-	def test_insert_drops_sent_sla_and_source_fields(self):
-		forged = {
-			"first_responded_on": add_to_date(now_datetime(), minutes=-5),
-			"first_response_time": 10,
-			"sla_status": "Fulfilled",
-			"communication_status_set_by": "Administrator",
-			"rolling_responses": [{"responded_on": now_datetime(), "status": "Fulfilled"}],
-		}
+	def test_insert_in_a_request_drops_sent_sla_and_source_fields(self):
+		sla = create_sla().name
+		set_request(method="POST", path="/api/resource/CRM Lead")
+		self.addCleanup(delattr, frappe.local, "request")
+
 		lead = frappe.get_doc(
-			{"doctype": "CRM Lead", "first_name": "Forged", "sla": create_sla().name, **forged}
+			{"doctype": "CRM Lead", "first_name": "Forged", "sla": sla, **forged_fields()}
 		).insert()
-		deal = frappe.get_doc({"doctype": "CRM Deal", **forged}).insert()
+		deal = frappe.get_doc({"doctype": "CRM Deal", **forged_fields()}).insert()
 
 		for doc in (lead, deal):
 			self.assertIsNone(get_sla_fields(doc).first_responded_on)
@@ -192,6 +189,12 @@ class TestCommunicationStatus(IntegrationTestCase):
 			self.assertFalse(frappe.get_all("CRM Rolling Response Time", filters={"parent": doc.name}))
 		self.assertEqual(get_sla_fields(lead).sla_status, "First Response Due")
 		self.assertFalse(get_sla_fields(deal).sla_status)
+
+	def test_insert_outside_a_request_keeps_the_sent_fields(self):
+		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Imported", **forged_fields()}).insert()
+
+		self.assertEqual(get_sla_fields(lead).sla_status, "Fulfilled")
+		self.assertEqual(get_status_source(lead).communication_status_set_by, "Administrator")
 
 	def test_converted_deal_keeps_the_leads_sla_fields_only(self):
 		from crm.api import lead as lead_api
@@ -290,3 +293,13 @@ def get_status_source(doc):
 		["communication_status_source", "communication_status_set_by", "communication_status_set_on"],
 		as_dict=True,
 	)
+
+
+def forged_fields() -> dict:
+	return {
+		"first_responded_on": add_to_date(now_datetime(), minutes=-5),
+		"first_response_time": 10,
+		"sla_status": "Fulfilled",
+		"communication_status_set_by": "Administrator",
+		"rolling_responses": [{"responded_on": now_datetime(), "status": "Fulfilled"}],
+	}
