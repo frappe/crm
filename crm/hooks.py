@@ -244,7 +244,7 @@ automation_events = [
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
 
 extend_doctype_class = {
-	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
+	"Assignment Rule": ["crm.extends.assignment_rule.CRMAssignmentRule"],
 	"File": ["crm.extends.file.CRMFile"],
 }
 
