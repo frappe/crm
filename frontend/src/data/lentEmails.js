@@ -45,8 +45,7 @@ export function createLentEmailPaging(timeline) {
     fetchNextPage,
     // a lent email extends the feed while its record has older ones
     isPagedRow: (row) =>
-      isLentEmail(row) &&
-      lenders.value.some((record) => isFrom(row, record)),
+      isLentEmail(row) && lenders.value.some((record) => isFrom(row, record)),
   }
 }
 

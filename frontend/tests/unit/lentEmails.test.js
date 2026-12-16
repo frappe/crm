@@ -34,7 +34,11 @@ describe('createLentEmailPaging', () => {
 
   it('loads the next emails of a lending record from the count it lent so far', async () => {
     const timeline = {
-      data: [own('d1', '2026-12-05'), lent('e3', '2026-12-03'), lent('e2', '2026-12-02')],
+      data: [
+        own('d1', '2026-12-05'),
+        lent('e3', '2026-12-03'),
+        lent('e2', '2026-12-02'),
+      ],
     }
     const paging = createLentEmailPaging(timeline)
     paging.applyFirstPage({ more_emails_from: [lead] })
@@ -105,7 +109,9 @@ describe('isOlderLentEmail', () => {
 
   it('drops one the first page covers but no longer has, as after a delete', () => {
     const response = { activities: firstPage, more_emails_from: [lead] }
-    expect(isOlderLentEmail(lent('gone', '2026-12-03 12:00'), response)).toBe(false)
+    expect(isOlderLentEmail(lent('gone', '2026-12-03 12:00'), response)).toBe(
+      false,
+    )
   })
 
   it('drops every missing one once its record has no more', () => {
