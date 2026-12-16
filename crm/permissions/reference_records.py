@@ -16,14 +16,18 @@ from crm.permissions.org_hierarchy import (
 )
 
 RECORD_DOCTYPES = ("CRM Lead", "CRM Deal")
+RESTRICTED_DOCTYPES = (*RECORD_DOCTYPES, "CRM Call Log")
+OPEN_DOCTYPES = ("Contact", "CRM Organization")
 SALES_ROLES = ("Sales User", "Sales Manager")
 
 
 class ReferenceRecordScope:
-	"""Who reads a record filed under a lead or deal through `reference_doctype` and `reference_docname`.
+	"""Who reads a record filed through `reference_doctype` and `reference_docname`.
 
-	A record filed under a lead or deal follows that lead's or deal's read rules. A record filed under
-	nothing is read by its owner and, with the sales hierarchy on, the owner's managers.
+	Filed under a lead, deal or call log: those who can read it. Filed under a contact or an
+	organization: every sales user. Filed under nothing or under any other doctype: its owner and,
+	with the sales hierarchy on, the owner's managers. Lists and the check on one document use the
+	same rules.
 	"""
 
 	doctype: str
@@ -50,10 +54,11 @@ class ReferenceRecordScope:
 	def get_rules(self, row) -> list:
 		rules = [
 			(row.reference_doctype == doctype)
-			& row.reference_docname.isin(readable_records_query(self.user, doctype))
-			for doctype in RECORD_DOCTYPES
+			& row.reference_docname.isin(readable_names_query(self.user, doctype))
+			for doctype in RESTRICTED_DOCTYPES
 		]
-		rules.append(is_unfiled(row) & self.is_own(row, "owner"))
+		rules.append(row.reference_doctype.isin(OPEN_DOCTYPES) & (IfNull(row.reference_docname, "") != ""))
+		rules.append(is_outside(row, RESTRICTED_DOCTYPES) & self.is_own(row, "owner"))
 		return rules
 
 	def is_own(self, row, field: str):
@@ -75,10 +80,7 @@ class ReferenceRecordScope:
 
 
 class NoteOrTaskScope(ReferenceRecordScope):
-	"""Notes and tasks on other records, such as a contact, stay readable to every sales user.
-
-	One filed under nothing but made during a call is also read by those who can read the call.
-	"""
+	"""One filed under nothing but made during a call is also read by those who can read the call."""
 
 	def get_rules(self, row) -> list:
 		Link = frappe.qb.DocType("Dynamic Link").as_("_call_link")
@@ -88,21 +90,18 @@ class NoteOrTaskScope(ReferenceRecordScope):
 			.where(
 				(Link.parenttype == "CRM Call Log")
 				& (Link.link_doctype == self.doctype)
-				& Link.parent.isin(self.readable_calls_query())
+				& Link.parent.isin(readable_calls_query(self.user))
 			)
 		)
-		return [*super().get_rules(row), is_filed_elsewhere(row), is_unfiled(row) & row.name.isin(linked)]
-
-	def readable_calls_query(self, field: str = "name"):
-		Call = frappe.qb.DocType("CRM Call Log")
-		return frappe.qb.from_(Call).select(Call[field]).where(call_log_query_conditions(self.user))
+		return [*super().get_rules(row), is_unfiled(row) & row.name.isin(linked)]
 
 
 class NoteScope(NoteOrTaskScope):
 	doctype = "FCRM Note"
 
 	def get_rules(self, row) -> list:
-		return [*super().get_rules(row), is_unfiled(row) & row.name.isin(self.readable_calls_query("note"))]
+		calls = readable_calls_query(self.user, "note")
+		return [*super().get_rules(row), is_unfiled(row) & row.name.isin(calls)]
 
 
 class TaskScope(NoteOrTaskScope):
@@ -115,11 +114,10 @@ class TaskScope(NoteOrTaskScope):
 
 
 class WhatsAppMessageScope(ReferenceRecordScope):
-	"""A lead or deal also shows the messages of the conversations linked to it that are filed under no lead or deal.
+	"""A message filed under nothing is also read by those who can read a record its conversation is linked to.
 
 	A message filed under a lead or deal follows only that lead or deal, even in a shared conversation.
-	In lists, a message filed under another record is its owner's. CRM scopes only its sales roles:
-	another app's grant on WA Message stays that app's.
+	CRM scopes only its sales roles: another app's grant on WA Message stays that app's.
 	"""
 
 	doctype = "WA Message"
@@ -130,40 +128,17 @@ class WhatsAppMessageScope(ReferenceRecordScope):
 
 	def get_rules(self, row) -> list:
 		Link = frappe.qb.DocType("Dynamic Link").as_("_profile_link")
-		rules = [*super().get_rules(row), is_filed_elsewhere(row) & self.is_own(row, "owner")]
-		for doctype in RECORD_DOCTYPES:
-			profiles = (
-				frappe.qb.from_(Link)
-				.select(Link.parent)
-				.where(
-					(Link.parenttype == "WA Profile")
-					& (Link.link_doctype == doctype)
-					& Link.link_name.isin(readable_records_query(self.user, doctype))
-				)
-			)
-			rules.append(is_outside_records(row) & row["to"].isin(profiles))
-		return rules
-
-	def has_permission(self, doc, ptype: str) -> bool:
-		if super().has_permission(doc, ptype):
-			return True
-		return ptype in ("read", "select") and self.is_in_a_readable_conversation(doc)
-
-	def is_in_a_readable_conversation(self, doc) -> bool:
-		"""A message the whatsapp app's get_messages shows on some record the user can read, so they can react and reply.
-
-		That is a message filed under a document the user can read, or, filed under nothing, one in a
-		conversation linked to a record the user can read.
-		"""
-		if doc.reference_doctype and doc.reference_docname:
-			if frappe.db.exists(doc.reference_doctype, doc.reference_docname):
-				return can_read_document(doc.reference_doctype, doc.reference_docname, self.user)
-		links = frappe.get_all(
-			"Dynamic Link",
-			filters={"parenttype": "WA Profile", "parent": doc.to},
-			fields=["link_doctype", "link_name"],
+		readable_links = [
+			(Link.link_doctype == doctype) & Link.link_name.isin(readable_records_query(self.user, doctype))
+			for doctype in RECORD_DOCTYPES
+		]
+		readable_links.append(Link.link_doctype.isin(OPEN_DOCTYPES))
+		profiles = (
+			frappe.qb.from_(Link)
+			.select(Link.parent)
+			.where((Link.parenttype == "WA Profile") & Criterion.any(readable_links))
 		)
-		return any(can_read_document(link.link_doctype, link.link_name, self.user) for link in links)
+		return [*super().get_rules(row), is_unfiled(row) & row["to"].isin(profiles)]
 
 
 SCOPES = {scope.doctype: scope for scope in (NoteScope, TaskScope, WhatsAppMessageScope)}
@@ -173,29 +148,29 @@ def is_unfiled(row):
 	return (IfNull(row.reference_doctype, "") == "") | (IfNull(row.reference_docname, "") == "")
 
 
-def is_outside_records(row):
-	"""Filed under no lead or deal."""
-	return IfNull(row.reference_doctype, "").notin(RECORD_DOCTYPES) | (
-		IfNull(row.reference_docname, "") == ""
-	)
+def is_outside(row, doctypes: tuple[str, ...]):
+	"""Filed under none of `doctypes`."""
+	return IfNull(row.reference_doctype, "").notin(doctypes) | (IfNull(row.reference_docname, "") == "")
 
 
-def is_filed_elsewhere(row):
-	return row.reference_doctype.notin(RECORD_DOCTYPES) & (IfNull(row.reference_docname, "") != "")
+def readable_names_query(user: str, doctype: str):
+	"""The names of the leads, deals or call logs the user can read, as a subquery."""
+	if doctype == "CRM Call Log":
+		return readable_calls_query(user)
+	return readable_records_query(user, doctype)
+
+
+def readable_calls_query(user: str, field: str = "name"):
+	Call = frappe.qb.DocType("CRM Call Log")
+	return frappe.qb.from_(Call).select(Call[field]).where(call_log_query_conditions(user))
 
 
 def can_read_record(doctype: str | None, name: str | None, user: str) -> bool:
-	"""False only for a lead or deal the hierarchy rules hide from the user."""
-	if doctype not in RECORD_DOCTYPES or not name or sees_all_records(user):
+	"""False only for a lead, deal or call log the user cannot read."""
+	if doctype not in RESTRICTED_DOCTYPES or not name or sees_all_records(user):
 		return True
 	record = frappe.qb.DocType(doctype)
-	return bool(readable_records_query(user, doctype).where(record.name == name).limit(1).run())
-
-
-def can_read_document(doctype: str, name: str, user: str) -> bool:
-	if doctype in RECORD_DOCTYPES:
-		return can_read_record(doctype, name, user)
-	return frappe.db.exists(doctype, name) and bool(frappe.has_permission(doctype, "read", name, user=user))
+	return bool(readable_names_query(user, doctype).where(record.name == name).limit(1).run())
 
 
 def has_sales_role(user: str) -> bool:
@@ -203,7 +178,7 @@ def has_sales_role(user: str) -> bool:
 
 
 def validate_reference(doc, method=None):
-	"""A new or moved note, task or message goes only under a lead or deal the user can read.
+	"""A new or moved note, task or message goes only under a lead, deal or call log the user can read.
 
 	Runs as `validate`, after Frappe has set the links to the stored names, such as "CRM Deal" for "crm deal".
 	"""

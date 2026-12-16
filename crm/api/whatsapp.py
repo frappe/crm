@@ -10,7 +10,6 @@ from crm.api.activity.reply_alerts import Reply
 from crm.api.deprecation import moved_to
 from crm.api.integrations import ui as integrations_ui
 from crm.integrations.phone_lookup import find_by_phone, find_contact_lead_or_deal_from_number
-from crm.permissions.reference_records import is_outside_records
 from crm.utils import is_unattended, normalize_phone
 
 ALLOWED_WHATSAPP_ROLES = ["System Manager", "Sales Manager", "Sales User"]
@@ -253,9 +252,9 @@ def guard_recipient_change(
 
 
 def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
-	"""Messages the WhatsApp tab of this record shows for the given number: a Deal also
-	shows the messages of the Lead it was converted from. A linked conversation adds only
-	its messages filed under no lead or deal."""
+	"""Messages the WhatsApp tab of this record shows for the given number, the same ones the whatsapp
+	app's get_messages shows: a Deal also shows the messages of the Lead it was converted from, and a
+	linked conversation adds its messages filed under nothing or under a document the user can read."""
 	target = normalize_phone(phone_number)
 	if not target:
 		return 0
@@ -282,18 +281,34 @@ def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
 		frappe.qb.from_(Message)
 		.join(Profile)
 		.on(Message.to == Profile.name)
-		.select(Profile.phone_number, Count("*"))
+		.select(Profile.phone_number, Message.reference_doctype, Message.reference_docname, Count("*"))
 		.where(
 			Criterion.any(
 				(Message.reference_doctype == ref_doctype) & (Message.reference_docname == ref_docname)
 				for ref_doctype, ref_docname in references
 			)
-			| (Message.to.isin(linked_profiles) & is_outside_records(Message))
+			| Message.to.isin(linked_profiles)
 		)
-		.groupby(Profile.phone_number)
+		.groupby(Profile.phone_number, Message.reference_doctype, Message.reference_docname)
 	).run()
 
-	return sum(count for phone, count in rows if normalize_phone(phone) == target)
+	readable = dict.fromkeys(references, True)
+	return sum(
+		count
+		for phone, ref_doctype, ref_docname, count in rows
+		if normalize_phone(phone) == target and can_read_filing((ref_doctype, ref_docname), readable)
+	)
+
+
+def can_read_filing(filing: tuple, readable: dict) -> bool:
+	"""True unless the message is filed under a document the user cannot read, as in get_messages."""
+	if not all(filing):
+		return True
+	if filing not in readable:
+		readable[filing] = not frappe.db.exists(*filing) or bool(
+			frappe.has_permission(filing[0], "read", filing[1])
+		)
+	return readable[filing]
 
 
 @frappe.whitelist()

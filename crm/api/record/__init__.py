@@ -182,11 +182,26 @@ def get_linked_records(doctype: str, name: str | int) -> list[dict]:
 		return []
 
 	doc.check_permission("read")
-	return [
-		d
-		for d in get_linked_docs_data(doc)
-		if frappe.has_permission(d["reference_doctype"], "read", d["reference_docname"])
-	]
+	linked = get_linked_docs_data(doc)
+	readable = get_readable_links(linked)
+	return [d for d in linked if (d["reference_doctype"], str(d["reference_docname"])) in readable]
+
+
+def get_readable_links(linked: list[dict]) -> set[tuple[str, str]]:
+	"""The (doctype, name) of the linked records the user can read, with one query per doctype."""
+	names_by_doctype = {}
+	for d in linked:
+		names_by_doctype.setdefault(d["reference_doctype"], []).append(d["reference_docname"])
+
+	readable = set()
+	for doctype, names in names_by_doctype.items():
+		if not frappe.has_permission(doctype, "read"):
+			continue
+		permitted = frappe.get_list(
+			doctype, filters={"name": ["in", names]}, pluck="name", limit_page_length=0
+		)
+		readable.update((doctype, str(name)) for name in permitted)
+	return readable
 
 
 @frappe.whitelist(methods=["GET"])
