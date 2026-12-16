@@ -2,14 +2,14 @@
 <template>
   <ActionContextMenu :groups="menu" :title="name">
     <div
-      class="flex max-w-72 cursor-pointer items-center gap-3 rounded-lg border border-outline-gray-2 p-2 hover:border-outline-gray-3"
+      class="flex max-w-72 cursor-pointer items-center gap-3 rounded-4 border border-outline-gray-2 p-2 hover:border-outline-gray-3"
       role="link"
       tabindex="0"
       @click="open"
       @keydown.enter="open"
     >
       <span
-        class="flex size-9 shrink-0 items-center justify-center rounded bg-surface-gray-2 text-ink-gray-6"
+        class="flex size-9 shrink-0 items-center justify-center rounded-3 bg-surface-gray-2 text-ink-gray-6"
         aria-hidden="true"
       >
         <span class="size-5" :class="icon" />

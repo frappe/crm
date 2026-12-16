@@ -2,7 +2,7 @@
 <template>
   <ActionContextMenu :groups="menu" :title="__('Email')">
     <div
-      class="group/card w-full min-w-0 rounded-xl border border-outline-gray-2 px-4 py-3"
+      class="group/card w-full min-w-0 rounded-6 border border-outline-gray-2 px-4 py-3"
       :class="{
         'cursor-pointer hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3':
           folded,

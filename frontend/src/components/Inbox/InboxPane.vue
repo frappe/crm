@@ -66,11 +66,11 @@
       class="mx-auto flex w-full max-w-3xl flex-col gap-2 px-5 pt-5"
       aria-busy="true"
     >
-      <Skeleton class="mb-3 h-5 w-64 rounded" />
+      <Skeleton class="mb-3 h-5 w-64 rounded-1" />
       <div
         v-for="width in [220, 160]"
         :key="width"
-        class="flex h-12 items-center gap-3 rounded-xl border border-outline-gray-2 px-4"
+        class="flex h-12 items-center gap-3 rounded-6 border border-outline-gray-2 px-4"
       >
         <Skeleton class="size-6 rounded-full" />
         <Skeleton class="h-2.5 w-24 rounded-1" />
@@ -79,7 +79,7 @@
         <Skeleton class="h-2.5 w-10 rounded-1" />
       </div>
       <div
-        class="flex flex-col gap-4 rounded-xl border border-outline-gray-2 px-4 py-3"
+        class="flex flex-col gap-4 rounded-6 border border-outline-gray-2 px-4 py-3"
       >
         <div class="flex items-center gap-3">
           <Skeleton class="size-10 rounded-full" />
