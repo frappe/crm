@@ -1,5 +1,7 @@
 import { call, createResource } from 'frappe-ui'
 import { inject, provide, reactive } from 'vue'
+// a namespace import: an older frappe without these exports only warns at build
+import * as linkKit from '@framework/ui/components/Link'
 
 const LINK_TITLES = Symbol('linkTitles')
 
@@ -40,6 +42,13 @@ export function getLinkTitle(titles, field, doc) {
   return (value && titles?.[`${target}::${value}`]) || value
 }
 
+// frappe#49522: the kit's Link title cache, shared with its own Link fields, so a title is
+// read once per page and kit Links see the users CRM seeds. Older frappe keeps CRM's cache.
+// TODO: drop CRM's cache once the frappe pin includes frappe#49522.
+function hasKitTitles() {
+  return Boolean(linkKit.getLinkTitle && linkKit.setLinkTitles)
+}
+
 const requestedTitles = new Set()
 const recordTitles = reactive({})
 
@@ -48,6 +57,7 @@ const recordTitles = reactive({})
  * show them without a request. `titles` maps each name to its title.
  */
 export function setRecordTitles(doctype, titles) {
+  if (hasKitTitles()) return linkKit.setLinkTitles(doctype, titles)
   for (const [name, title] of Object.entries(titles)) {
     const key = `${doctype}::${name}`
     requestedTitles.add(key)
@@ -62,6 +72,7 @@ export function setRecordTitles(doctype, titles) {
 export function getRecordTitle(doctype, name) {
   // a filter's stand-in for the session user, not a record
   if (name === '@me') return ''
+  if (hasKitTitles()) return linkKit.getLinkTitle(doctype, name) || ''
   const key = `${doctype}::${name}`
   if (!requestedTitles.has(key)) {
     requestedTitles.add(key)

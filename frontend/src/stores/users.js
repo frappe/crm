@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { createResource } from 'frappe-ui'
 import { sessionStore } from './session'
+import { setRecordTitles } from '@/data/linkTitles'
 import { computed, reactive } from 'vue'
 
 const USER_INFO_LIMIT = 200
@@ -111,6 +112,8 @@ export const usersStore = defineStore('crm-users', () => {
       usersByName[user.name] = user
     }
     indexByEmail(usersByName[user.name])
+    // Link pickers show the user's name without asking the server
+    setRecordTitles('User', { [user.name]: user.full_name })
   }
 
   // A user ID is not always the email, but many places only have the email
