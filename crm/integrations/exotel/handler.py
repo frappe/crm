@@ -211,8 +211,7 @@ def get_call_agent(call_payload, agent_user=None):
 		return call_log.receiver if call_log.type == "Incoming" else call_log.caller
 
 
-# The Exotel webhook fields that ExotelCallUI.vue reads. The request also carries
-# the webhook verify token, so never send the whole payload to the browser.
+# Only the fields the call popup reads.
 CALL_UI_FIELDS = (
 	"CallSid",
 	"AgentEmail",
