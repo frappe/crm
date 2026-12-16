@@ -75,6 +75,7 @@ describe('createLentEmailPaging', () => {
 
 describe('withLentEmailPaging', () => {
   it('pages the feed and the lent emails with one control', () => {
+    call.mockResolvedValue({ activities: [], has_more_emails: false })
     const paginate = {
       hasNextPage: false,
       isFetchingNextPage: false,
