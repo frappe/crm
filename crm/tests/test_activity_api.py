@@ -236,14 +236,15 @@ class TestCopyEmailAttachments(IntegrationTestCase):
 			frappe.set_user("Administrator")
 		self.assertTrue(frappe.db.exists("File", self.sent_file.name))
 
-	def test_leaves_out_a_private_file_the_user_may_not_open(self):
-		# Frappe lets only the email's owner and email users open a received email's files
+	def test_copies_a_received_email_file_for_a_record_reader(self):
+		# whoever reads the deal opens its emails' files, received ones too
 		frappe.set_user(self.make_sales_manager())
 		try:
 			result = activity.copy_email_attachments(self.email.name)
 		finally:
 			frappe.set_user("Administrator")
-		self.assertEqual(result, {"attachments": [], "left_out": ["quote.txt"]})
+		self.assertEqual(result["left_out"], [])
+		self.assertEqual(result["attachments"][0]["file_url"], self.file.file_url)
 
 	def make_sales_manager(self):
 		user = make_user("forward-sales@example.com")
