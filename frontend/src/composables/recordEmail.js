@@ -23,17 +23,19 @@ export async function getSenders() {
 /**
  * Opens the writer on the record whose page is open; the page docks it. `to`
  * replaces the draft's recipients, as a contact's email does; without it, a
- * draft with no recipient goes to the record's own `email`.
+ * draft with no recipient goes to the record's own `email`, unless it quotes
+ * another email: a forward starts with none.
  */
 export function openRecordEmail(doctype, doc, to) {
   if (typeof to === 'string' && to) {
     return composer.openEmail(doctype, doc.name, { to: [to] })
   }
-  const hasRecipient = composer.getEmailDraft(doctype, doc.name)?.to.length
+  const draft = composer.getEmailDraft(doctype, doc.name)
+  const keepsRecipients = draft?.to.length || draft?.quoted
   composer.openEmail(
     doctype,
     doc.name,
-    !hasRecipient && doc.email ? { to: [doc.email] } : {},
+    !keepsRecipients && doc.email ? { to: [doc.email] } : {},
   )
 }
 

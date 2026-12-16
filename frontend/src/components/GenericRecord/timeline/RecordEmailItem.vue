@@ -1,4 +1,4 @@
-<!-- A copy of @framework/ui's RecordEmailItem until CRM's frappe ships it: EmailItem with Reply and Reply all, which open the record's email writer, then the row's `menu` in a ⋯; a scheduled email has Send now, Edit and Delete there instead of the replies. Right-click opens all of them. Emits `changed` after a scheduled-email action. -->
+<!-- A copy of @framework/ui's RecordEmailItem until CRM's frappe ships it: EmailItem with Reply, Reply all and Forward, which open the record's email writer, then the row's `menu` in a ⋯; a scheduled email has Send now, Edit and Delete there instead of the replies. Right-click opens all of them. Emits `changed` after a scheduled-email action. -->
 <template>
   <ActionContextMenu :groups="contextGroups" :title="__('Email')">
     <EmailItem :email="email" :hide-subject="hideSubject">
@@ -22,6 +22,15 @@
             :tooltip="__('Reply all')"
             data-email-reply-all
             @click="reply(true)"
+          />
+          <Button
+            variant="ghost"
+            icon="lucide-forward"
+            :label="__('Forward')"
+            :tooltip="__('Forward')"
+            :loading="forwarding"
+            data-email-forward
+            @click="forward"
           />
         </template>
         <slot name="actions" :email="email" />
@@ -47,11 +56,16 @@
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import { EmailItem } from '@framework/ui/components/ActivityTimeline'
-import { openEmail, replyDraft } from '@framework/ui/components/Composer'
-import { Button } from 'frappe-ui'
-import { computed } from 'vue'
+import {
+  hasEmailDraft,
+  openEmail,
+  replyDraft,
+} from '@framework/ui/components/Composer'
+import { Button, call, toast } from 'frappe-ui'
+import { computed, ref } from 'vue'
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { menuOptions } from '@/components/ContextMenu/actionMenu'
+import { forwardDraft } from './forwardDraft'
 import { useScheduledEmailActions } from './scheduledEmail'
 
 const props = defineProps({
@@ -100,6 +114,11 @@ const contextGroups = computed(() => [
               icon: 'lucide-reply-all',
               onClick: () => reply(true),
             },
+            {
+              label: __('Forward'),
+              icon: 'lucide-forward',
+              onClick: forward,
+            },
           ],
         },
       ]
@@ -109,5 +128,51 @@ const contextGroups = computed(() => [
 
 function reply(all = false) {
   openEmail(props.doctype, props.name, replyDraft(props.email, props.user, all))
+}
+
+const forwarding = ref(false)
+
+// As editing a scheduled email does, a forward never goes over a draft: it would mix their attachments
+async function forward() {
+  if (forwarding.value || isWriting()) return
+  let copies = []
+  if (props.email.data.attachments?.length) {
+    forwarding.value = true
+    try {
+      copies = await copyAttachments()
+    } catch (error) {
+      toast.error(error?.messages?.[0] || __('Could not copy the attachments'))
+      return
+    } finally {
+      forwarding.value = false
+    }
+    // a draft started while the copies were made keeps its place
+    if (isWriting()) return copies.forEach(deleteFile)
+  }
+  openEmail(props.doctype, props.name, forwardDraft(props.email, copies))
+}
+
+function isWriting() {
+  if (!hasEmailDraft(props.doctype, props.name)) return false
+  toast.error(__('Send or discard the email you are writing first'))
+  return true
+}
+
+// The writer deletes a File taken off the draft, so it gets copies, never the email's own
+async function copyAttachments() {
+  const { attachments, left_out } = await call(
+    'crm.api.activity.copy_email_attachments',
+    { name: props.email.data.name },
+  )
+  if (left_out.length) {
+    toast.warning(__('Not attached: {0}', [left_out.join(', ')]))
+  }
+  return attachments
+}
+
+function deleteFile(file) {
+  call('frappe.client.delete', { doctype: 'File', name: file.name }).catch(
+    () => {},
+  )
 }
 </script>

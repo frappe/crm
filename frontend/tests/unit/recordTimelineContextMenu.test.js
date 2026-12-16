@@ -102,11 +102,12 @@ function menuItem(label) {
 }
 
 describe('a right-click on an email row', () => {
-  it('opens Reply, Reply all and the row menu at the cursor', async () => {
+  it('opens Reply, Reply all, Forward and the row menu at the cursor', async () => {
     const host = await render()
     const event = await rightClick(host.querySelector('[data-text]'))
     expect(event.defaultPrevented).toBe(true)
     expect(menuItem('Reply')).toBeTruthy()
+    expect(menuItem('Forward')).toBeTruthy()
     expect(document.body.textContent).toContain('Follow up in')
     menuItem('Reply all').click()
     await settle()
