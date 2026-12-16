@@ -405,3 +405,75 @@ class TestFormAPI(IntegrationTestCase):
 			F.list_forms()
 		with self.assertRaises(frappe.PermissionError):
 			F.save_form(name=None, form={"title": "X", "route": "nope", "document_type": "CRM Lead"})
+
+	# ---- eval: conditions ----
+
+	def save_as(self, user, name, fields):
+		frappe.set_user(user)
+		try:
+			form = {
+				"title": "Test Form",
+				"route": "cond-roles",
+				"document_type": "CRM Lead",
+				"fields": fields,
+			}
+			return F.save_form(name=name, form=form)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_only_a_system_manager_sets_an_eval_condition(self):
+		manager = make_user("form-sales-manager@example.com", "Sales Manager")
+		name = make_form("cond-roles", fields=[{"fieldname": "first_name"}])
+		script = [{"fieldname": "first_name"}, {"fieldname": "website", "depends_on": "eval:doc.first_name"}]
+		for key in ("depends_on", "mandatory_depends_on", "read_only_depends_on"):
+			with self.assertRaises(frappe.PermissionError):
+				self.save_as(manager, name, [{"fieldname": "website", key: " eval:1"}])
+		with self.assertRaises(frappe.PermissionError):
+			self.save_as(manager, None, script)
+
+		self.save_as("Administrator", name, script)
+		by = {f.fieldname: f for f in frappe.get_doc("Web Form", name).web_form_fields}
+		self.assertEqual(by["website"].depends_on, "eval:doc.first_name")
+
+	def test_a_sales_manager_keeps_saved_eval_conditions_and_sets_field_names(self):
+		manager = make_user("form-sales-manager@example.com", "Sales Manager")
+		name = make_form("cond-roles", fields=[{"fieldname": "website", "depends_on": "eval:doc.first_name"}])
+		self.save_as(
+			manager,
+			name,
+			[
+				{"fieldname": "first_name", "label": "Name"},
+				{"fieldname": "website", "depends_on": "eval:doc.first_name"},
+				{"fieldname": "organization", "mandatory_depends_on": "website"},
+			],
+		)
+		by = {f.fieldname: f for f in frappe.get_doc("Web Form", name).web_form_fields}
+		self.assertEqual(by["website"].depends_on, "eval:doc.first_name")
+		self.assertEqual(by["organization"].mandatory_depends_on, "website")
+		with self.assertRaises(frappe.PermissionError):
+			self.save_as(manager, name, [{"fieldname": "website", "depends_on": "eval:doc.last_name"}])
+
+	def test_a_field_name_condition_applies_on_submit(self):
+		name = make_form(
+			"cond-submit",
+			fields=[
+				{"fieldname": "first_name", "reqd": 1},
+				{"fieldname": "website"},
+				{"fieldname": "organization", "mandatory_depends_on": "website"},
+			],
+			hidden_fields=[],
+		)
+		frappe.flags.in_web_form = True
+		frappe.form_dict["web_form"] = name
+		lead = {"doctype": "CRM Lead", "first_name": "Ada", "status": "New"}
+		frappe.get_doc(lead).insert(ignore_permissions=True)
+		with self.assertRaises(frappe.ValidationError):
+			frappe.get_doc({**lead, "website": "https://ada.example"}).insert(ignore_permissions=True)
+
+
+def make_user(email, role):
+	if not frappe.db.exists("User", email):
+		frappe.get_doc(
+			{"doctype": "User", "email": email, "first_name": role, "roles": [{"role": role}]}
+		).insert(ignore_permissions=True)
+	return email

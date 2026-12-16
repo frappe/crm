@@ -1495,6 +1495,23 @@ class TestBooking(IntegrationTestCase):
 		cancel_booking(booking.token)
 		self.assertIsNone(frappe.cache.get_value(key))
 
+	def test_a_host_cannot_set_an_eval_condition_on_their_page_form(self):
+		from crm.api.settings import get_form_config, save_form
+
+		frappe.set_user(HOSTS[0])
+		try:
+			config = get_form_config(self.page.web_form)
+			fields = [*config["fields"], {"fieldname": "organization", "depends_on": "eval:doc.first_name"}]
+			with self.assertRaises(frappe.PermissionError):
+				save_form(self.page.web_form, {**config, "fields": fields})
+			fields[-1]["depends_on"] = "first_name"
+			save_form(self.page.web_form, {**config, "fields": fields})
+		finally:
+			frappe.set_user("Administrator")
+		form = frappe.get_doc("Web Form", self.page.web_form)
+		organization = next(f for f in form.web_form_fields if f.fieldname == "organization")
+		self.assertEqual(organization.depends_on, "first_name")
+
 	def test_a_manager_cannot_hide_the_booking_email_either(self):
 		from crm.api.settings import get_form_config, save_form
 

@@ -72,6 +72,7 @@ DENIED_FIELDNAMES = (
 )
 
 LAYOUT_BREAKS = ("Section Break", "Column Break")
+CONDITION_KEYS = ("depends_on", "mandatory_depends_on", "read_only_depends_on")
 
 # Starting layout of a brand-new form, per target doctype: labelled sections,
 # each a list of columns, each column a list of fieldnames. A sensible
@@ -492,6 +493,7 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 	# `fields` (e.g. a settings-only save) must not wipe the existing layout
 	if fields is not None:
 		fields = _validated_visible_fields(form["document_type"], fields)
+		_check_script_conditions(doc, fields)
 		doc.set("web_form_fields", [])
 		for i, f in enumerate(fields):
 			doc.append(
@@ -528,6 +530,27 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 
 	doc.save(ignore_permissions=True)
 	return {"name": doc.name, "route": doc.route}
+
+
+def _check_script_conditions(doc, fields: list[dict]):
+	"""Frappe's own page for a published form runs an `eval:` condition as script, so only
+	a System Manager sets one. Conditions the form already has stay as they are."""
+	if "System Manager" in frappe.get_roles():
+		return
+	saved = {(row.fieldname, key): row.get(key) for row in doc.web_form_fields for key in CONDITION_KEYS}
+	for f in fields:
+		for key in CONDITION_KEYS:
+			condition = (f.get(key) or "").strip()
+			if (
+				condition.startswith("eval:")
+				and condition != (saved.get((f.get("fieldname"), key)) or "").strip()
+			):
+				frappe.throw(
+					_(
+						"Only a System Manager can set an eval: condition ({0}). Use a field name as the condition instead."
+					).format(f.get("label") or f.get("fieldname")),
+					frappe.PermissionError,
+				)
 
 
 def get_crm_form(name: str):
