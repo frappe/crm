@@ -49,7 +49,18 @@
         </span>
       </div>
       <Tooltip
-        v-if="guestSelectMissing"
+        v-if="linkBlocked"
+        :text="
+          __(
+            'Guests can\'t select {0} records. Grant access or remove this field to save.',
+            [field.options],
+          )
+        "
+      >
+        <LucideTriangleAlert class="h-3.5 w-3.5 shrink-0 text-ink-red-4" />
+      </Tooltip>
+      <Tooltip
+        v-else-if="guestSelectMissing"
         :text="
           __('Guests can\'t see {0} records yet. Open to grant access.', [
             field.options,
@@ -198,6 +209,8 @@ const props = defineProps({
   locked: { type: Boolean, default: false },
   // asked on every submission (a booking's email), so no condition may hide it
   alwaysAsked: { type: Boolean, default: false },
+  // a published form's Link to records guests can't select: saving is refused
+  linkBlocked: { type: Boolean, default: false },
   guestSelectMissing: { type: Boolean, default: false },
   granting: { type: Boolean, default: false },
 })

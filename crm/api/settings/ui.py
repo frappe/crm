@@ -41,6 +41,8 @@ def clear_demo_data() -> None:
 def get_form_fields(document_type: str) -> list[dict]:
 	"""Return the fields a CRM web form may collect, for the builder's field picker.
 
+	Each field has fieldname, label, fieldtype, options, reqd, default and, for a Link,
+	guest_can_select: a published form accepts the Link only when it is true.
 	document_type: CRM Lead or CRM Deal.
 	"""
 	web_forms.check_manager(booking_editors=True)

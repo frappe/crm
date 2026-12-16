@@ -1,12 +1,39 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and Contributors
 # See license.txt
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.website.doctype.web_form.web_form import get_form_data
 
 from crm.api import form
 from crm.api import settings as F
 from crm.api.settings import ui as settings_ui
+from crm.api.settings import web_forms
+from crm.patches.v1_0 import remove_guest_hidden_links_from_published_forms
+from crm.www import crm_form
+
+FIRST_NAME = {"fieldname": "first_name", "fieldtype": "Data", "reqd": 1}
+LINK_FORM = {
+	"title": "L",
+	"document_type": "CRM Lead",
+	"fields": [FIRST_NAME, {"fieldname": "industry", "fieldtype": "Link"}],
+}
+
+
+def guest_form_fields(name):
+	"""The fields Frappe's web form API serves a Guest for a published form."""
+	frappe.set_user("Guest")
+	try:
+		data = get_form_data("CRM Lead", web_form_name=name)
+	finally:
+		frappe.set_user("Administrator")
+	return [
+		f.fieldname
+		for f in data.web_form.web_form_fields
+		if f.fieldtype not in ("Section Break", "Column Break")
+	]
 
 
 def make_form(route, document_type="CRM Lead", **kw):
@@ -143,6 +170,57 @@ class TestFormAPI(IntegrationTestCase):
 		)
 		with self.assertRaises(frappe.ValidationError):
 			F.set_published(name, 1)
+
+	# ---- Link fields on published forms ----
+
+	def test_publish_refused_for_a_link_guests_cannot_select(self):
+		"""Published forms accept Link fields only for records guests may select."""
+		name = make_form("link-pub", fields=[{"fieldname": "industry", "fieldtype": "Link"}])
+
+		with self.assertRaisesRegex(frappe.ValidationError, "guests may select"):
+			F.set_published(name, 1)
+		with self.assertRaisesRegex(frappe.ValidationError, "guests may select"):
+			F.save_form(name=name, form={**LINK_FORM, "route": "link-pub", "published": 1})
+
+		F.save_form(
+			name=name, form={**LINK_FORM, "route": "link-pub", "published": 1, "fields": [FIRST_NAME]}
+		)
+		self.assertNotIn("industry", guest_form_fields(name))
+
+	def test_publish_allows_a_link_guests_can_select(self):
+		name = make_form("link-ok", fields=[FIRST_NAME])
+		with patch.object(
+			web_forms, "guest_can_select", side_effect=lambda doctype: doctype == "CRM Industry"
+		):
+			F.save_form(name=name, form={**LINK_FORM, "route": "link-ok", "published": 1})
+			industry = next(
+				f for f in settings_ui.get_form_fields("CRM Lead") if f["fieldname"] == "industry"
+			)
+
+		self.assertIn("industry", guest_form_fields(name))
+		self.assertTrue(industry["guest_can_select"])
+
+	def test_draft_may_keep_a_link_field(self):
+		name = make_form("link-draft", fields=[{"fieldname": "industry", "fieldtype": "Link"}])
+
+		self.assertEqual([f["fieldname"] for f in F.get_form_config(name)["fields"]], ["industry"])
+
+	def test_patch_removes_links_guests_cannot_select_from_published_forms(self):
+		"""The form stays published with its other fields."""
+		name = make_form("link-old", fields=LINK_FORM["fields"])
+		frappe.db.set_value("Web Form", name, {"published": 1, "crm_published": 1})
+
+		remove_guest_hidden_links_from_published_forms.execute()
+		remove_guest_hidden_links_from_published_forms.execute()
+
+		self.assertEqual(guest_form_fields(name), ["first_name"])
+		frappe.set_user("Guest")
+		frappe.form_dict.route = "link-old"
+		try:
+			context = crm_form.get_context(frappe._dict())
+		finally:
+			frappe.form_dict.pop("route", None)
+		self.assertEqual([f["fieldname"] for f in context.fields], ["first_name"])
 
 	# ---- submission enrichment ----
 
