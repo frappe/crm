@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('frappe-ui', () => ({ call: vi.fn() }))
+vi.mock('frappe-ui', () => ({ call: vi.fn(), toast: { error: vi.fn() } }))
+globalThis.__ = (text) => text
 
-import { call } from 'frappe-ui'
+import { call, toast } from 'frappe-ui'
 import {
   createLentEmailPaging,
   isOlderLentEmail,
@@ -23,10 +24,10 @@ describe('createLentEmailPaging', () => {
 
   it('makes no request when no record lends more emails', async () => {
     const timeline = { data: [lent('e2', '2026-12-02')] }
-    const paging = createLentEmailPaging(timeline)
+    const paging = createLentEmailPaging()
     paging.applyFirstPage({ activities: timeline.data, more_emails_from: [] })
 
-    await paging.fetchNextPage()
+    await paging.fetchNextPage(timeline)
 
     expect(paging.hasNextPage.value).toBe(false)
     expect(call).not.toHaveBeenCalled()
@@ -40,14 +41,14 @@ describe('createLentEmailPaging', () => {
         lent('e2', '2026-12-02'),
       ],
     }
-    const paging = createLentEmailPaging(timeline)
+    const paging = createLentEmailPaging()
     paging.applyFirstPage({ more_emails_from: [lead] })
     call.mockResolvedValue({
       activities: [{ type: 'email', key: 'e1', timestamp: '2026-12-01' }],
       has_more_emails: false,
     })
 
-    await paging.fetchNextPage()
+    await paging.fetchNextPage(timeline)
 
     expect(call).toHaveBeenCalledWith(
       'frappe.desk.form.activity.get_more_email_activities',
@@ -58,18 +59,50 @@ describe('createLentEmailPaging', () => {
   })
 
   it('keeps its own state once paged, as page one no longer counts', async () => {
-    const paging = createLentEmailPaging({ data: [] })
+    const paging = createLentEmailPaging()
     paging.applyFirstPage({ more_emails_from: [lead] })
     call.mockResolvedValue({ activities: [], has_more_emails: false })
-    await paging.fetchNextPage()
+    await paging.fetchNextPage({ data: [] })
 
     paging.applyFirstPage({ more_emails_from: [lead] })
 
     expect(paging.hasNextPage.value).toBe(false)
   })
 
+  it('skips an email already loaded, as when a new one shifts the offset', async () => {
+    const timeline = { data: [lent('e2', '2026-12-02')] }
+    const paging = createLentEmailPaging()
+    paging.applyFirstPage({ more_emails_from: [lead] })
+    call.mockResolvedValue({
+      activities: [
+        { type: 'email', key: 'e2', timestamp: '2026-12-02' },
+        { type: 'email', key: 'e1', timestamp: '2026-12-01' },
+      ],
+      has_more_emails: false,
+    })
+
+    await paging.fetchNextPage(timeline)
+
+    expect(timeline.data.map((row) => row.key)).toEqual([
+      'CRM Lead:CRM-LEAD-1:e2',
+      'CRM Lead:CRM-LEAD-1:e1',
+    ])
+  })
+
+  it('says so when a page fails, and a later first page still applies', async () => {
+    const paging = createLentEmailPaging()
+    paging.applyFirstPage({ more_emails_from: [lead] })
+    call.mockRejectedValue({ messages: ['Not permitted'] })
+
+    await paging.fetchNextPage({ data: [] })
+    paging.applyFirstPage({ more_emails_from: [] })
+
+    expect(toast.error).toHaveBeenCalledWith('Not permitted')
+    expect(paging.hasNextPage.value).toBe(false)
+  })
+
   it('counts a lent email as paged only while its record has more', () => {
-    const paging = createLentEmailPaging({ data: [] })
+    const paging = createLentEmailPaging()
     const row = lent('e1', '2026-12-01')
     expect(paging.isPagedRow(row)).toBe(false)
     paging.applyFirstPage({ more_emails_from: [lead] })
@@ -87,9 +120,9 @@ describe('withLentEmailPaging', () => {
       isPagedRow: () => false,
       loadMore: { position: 'inline' },
     }
-    const lentEmails = createLentEmailPaging({ data: [] })
+    const lentEmails = createLentEmailPaging()
     lentEmails.applyFirstPage({ more_emails_from: [lead] })
-    const combined = withLentEmailPaging(paginate, lentEmails)
+    const combined = withLentEmailPaging(paginate, lentEmails, { data: [] })
 
     combined.fetchNextPage()
 

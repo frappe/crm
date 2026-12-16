@@ -1,4 +1,4 @@
-import { call } from 'frappe-ui'
+import { call, toast } from 'frappe-ui'
 import { computed, reactive, ref } from 'vue'
 
 const MORE_EMAILS_METHOD = 'frappe.desk.form.activity.get_more_email_activities'
@@ -8,9 +8,10 @@ const MORE_EMAILS_METHOD = 'frappe.desk.form.activity.get_more_email_activities'
  * such as a converted lead's on its deal); Frappe's paging covers only the
  * feed's own. The first page names the records with older emails
  * (`more_emails_from`); each next page reads the next 20 of each through
- * Frappe, tagged as crm.api.record's get_other_record_rows tags them.
+ * Frappe into the timeline resource, tagged as crm.api.record's
+ * get_other_record_rows tags them.
  */
-export function createLentEmailPaging(timeline) {
+export function createLentEmailPaging() {
   const lenders = ref([])
   const loading = ref(false)
   let hasPaged = false
@@ -20,19 +21,21 @@ export function createLentEmailPaging(timeline) {
     if (!hasPaged) lenders.value = response.more_emails_from || []
   }
 
-  const fetchNextPage = async () => {
+  const fetchNextPage = async (timeline) => {
     if (loading.value || !lenders.value.length) return
     loading.value = true
-    hasPaged = true
     try {
       const pages = await Promise.all(
         lenders.value.map((record) => fetchOlderEmails(record, timeline.data)),
       )
-      timeline.data = [
-        ...(timeline.data || []),
-        ...pages.flatMap((page) => page.rows),
-      ]
+      timeline.data = appendNew(
+        timeline.data || [],
+        pages.flatMap((page) => page.rows),
+      )
       lenders.value = lenders.value.filter((_, i) => pages[i].hasMore)
+      hasPaged = true
+    } catch (error) {
+      toast.error(error.messages?.[0] || __('Could not load older emails'))
     } finally {
       loading.value = false
     }
@@ -50,7 +53,7 @@ export function createLentEmailPaging(timeline) {
 }
 
 /** Frappe's history paging for the feed's own rows, plus the lent emails'. */
-export function withLentEmailPaging(paginate, lentEmails) {
+export function withLentEmailPaging(paginate, lentEmails, timeline) {
   return reactive({
     hasNextPage: computed(
       () => paginate.hasNextPage || lentEmails.hasNextPage.value,
@@ -60,7 +63,7 @@ export function withLentEmailPaging(paginate, lentEmails) {
     ),
     fetchNextPage: () => {
       paginate.fetchNextPage()
-      lentEmails.fetchNextPage()
+      lentEmails.fetchNextPage(timeline)
     },
     isPagedRow: (row) => paginate.isPagedRow(row) || lentEmails.isPagedRow(row),
     loadMore: paginate.loadMore,
@@ -97,6 +100,12 @@ async function fetchOlderEmails(record, rows) {
     rows: response.activities.map((row) => lendRow(row, record)),
     hasMore: Boolean(response.has_more_emails),
   }
+}
+
+// a lead email that came in since the first page shifts the offset by one
+function appendNew(rows, newRows) {
+  const keys = new Set(rows.map((row) => row.key))
+  return [...rows, ...newRows.filter((row) => !keys.has(row.key))]
 }
 
 function lendRow(row, record) {

@@ -21,6 +21,10 @@ import { onBeforeUnmount, onMounted, shallowReactive } from 'vue'
 /** The record tabs whose feed pages in older emails and milestones. */
 export const PAGED_TABS = ['activity', 'emails']
 
+// frappe-ui hands a cached resource back with its first options, so its
+// onSuccess feeds the first visit's paging state: keep one per record
+const recordPaging = new Map()
+
 // one save sends several doc_updates: wait a moment, then fetch once
 const REFRESH_DEBOUNCE_MS = 300
 // the records whose timeline is made: frappe-ui's resource cache is not
@@ -35,7 +39,7 @@ const madeTimelines = shallowReactive(new Set())
  * change.
  */
 export function useRecordActivities(doctype, name, socket) {
-  const pagedSources = createPagedSources()
+  const { pagedSources, lentEmails } = getRecordPaging(doctype, name)
   const timeline = createResource({
     url: 'crm.api.record.get_activities',
     method: 'GET',
@@ -52,7 +56,6 @@ export function useRecordActivities(doctype, name, socket) {
       lentEmails.applyFirstPage(response)
     },
   })
-  const lentEmails = createLentEmailPaging(timeline)
   madeTimelines.add(`${doctype}:${name}`)
 
   let isMounted = false
@@ -99,6 +102,7 @@ export function useRecordActivities(doctype, name, socket) {
     paginate: withLentEmailPaging(
       createHistoryPagination(doctype, name, timeline, pagedSources),
       lentEmails,
+      timeline,
     ),
   }
 }
@@ -158,6 +162,17 @@ export function openActivityForm(key, doctype, name, onCreated) {
 /** Refetch a record's open timeline, for a change no realtime event reports, such as a note edit. */
 export function reloadRecordActivities(doctype, name) {
   getCachedResource(getCacheKey(doctype, name))?.reload()
+}
+
+function getRecordPaging(doctype, name) {
+  const key = `${doctype}:${name}`
+  if (!recordPaging.has(key)) {
+    recordPaging.set(key, {
+      pagedSources: createPagedSources(),
+      lentEmails: createLentEmailPaging(),
+    })
+  }
+  return recordPaging.get(key)
 }
 
 function getCacheKey(doctype, name) {

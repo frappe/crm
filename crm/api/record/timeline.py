@@ -50,7 +50,9 @@ def get_more_emails_from(rows: list[dict]) -> list[dict]:
 	return [
 		{"doctype": doctype, "name": name}
 		for (doctype, name), count in lent.items()
-		if count >= EMAIL_PAGE_SIZE and has_email_past(doctype, name, count)
+		if count >= EMAIL_PAGE_SIZE
+		and frappe.has_permission(doctype, "read", name)
+		and has_email_past(doctype, name, count)
 	]
 
 
