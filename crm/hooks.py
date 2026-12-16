@@ -245,7 +245,7 @@ automation_events = [
 
 extend_doctype_class = {
 	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
-	"File": ["crm.overrides.file.CRMFile"],
+	"File": ["crm.extends.file.CRMFile"],
 }
 
 # Document Events
