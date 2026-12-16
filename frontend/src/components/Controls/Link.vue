@@ -235,17 +235,16 @@ const groupedOptions = createResource({
 })
 
 // The dropdown loads one page of results. A saved value missing from it would show its
-// name, a random ID for some doctypes, so it is added with its title, fetched alongside
-// the first search. A value with no title, like "@me" or a full name the caller shows,
-// is left as it is.
+// name, a random ID for some doctypes, so it is added with its record's title, fetched
+// only once that page has loaded without it.
 const savedOption = computed(() => {
   const v = value.value
-  if (!v || selectedOption.value) return null
-  const title = getRecordTitle(props.doctype, v)
-  if (!title) return null
-  const loaded = [...(options.data || []), ...(groupedOptions.data || [])]
+  if (!v || selectedOption.value?.value === v) return null
+  if (!options.data || (isGrouped.value && !groupedOptions.data)) return null
+  const loaded = [...options.data, ...(groupedOptions.data || [])]
   if (loaded.some((option) => option.value === v)) return null
-  return { label: title, value: v }
+  const title = getRecordTitle(props.doctype, v)
+  return title ? { label: title, value: v } : null
 })
 
 const autocompleteOptions = computed(() => {

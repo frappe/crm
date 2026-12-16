@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h } from 'vue'
 
 const { call } = vi.hoisted(() => ({ call: vi.fn() }))
@@ -13,10 +13,16 @@ import {
   getLinkTitle,
   getRecordTitle,
   prefetchLinkTitles,
+  resetRecordTitles,
   setRecordTitles,
   shareLinkTitles,
   useLinkTitles,
 } from '@/data/linkTitles'
+
+beforeEach(() => {
+  resetRecordTitles()
+  call.mockReset()
+})
 
 describe('getLinkTitle', () => {
   const titles = { 'CRM Lead::CRM-LEAD-2026-00112': 'Barry Miles' }
@@ -99,6 +105,7 @@ describe('link titles a record page shares', () => {
     expect(createResource).not.toHaveBeenCalled()
   })
 })
+
 describe('getRecordTitle', () => {
   it("fetches a record's title once and returns it when it arrives", async () => {
     call.mockResolvedValue('Jane Doe')
@@ -113,6 +120,11 @@ describe('getRecordTitle', () => {
     })
   })
 
+  it('asks nothing for @me', () => {
+    expect(getRecordTitle('User', '@me')).toBe('')
+    expect(call).not.toHaveBeenCalled()
+  })
+
   it('gives no title for a value that is its own title or not a record', async () => {
     call.mockImplementation((_, { docname }) => Promise.resolve(docname))
 
@@ -124,25 +136,25 @@ describe('getRecordTitle', () => {
 
 describe('prefetchLinkTitles', () => {
   it('fetches only values that name a record', () => {
-    call.mockClear()
     call.mockResolvedValue('')
     const field = { fieldtype: 'Link', options: 'User' }
 
     prefetchLinkTitles([
-      { field, operator: 'equals', value: 'prefetch-equals' },
-      { field, operator: 'in', value: ['prefetch-in'] },
-      { field, operator: 'like', value: '%prefetch-like%' },
+      { field, operator: 'equals', value: 'u-equals' },
+      { field, operator: 'not equals', value: 'u-not-equals' },
+      { field, operator: 'equals', value: '@me' },
+      { field, operator: 'in', value: ['u-in'] },
+      { field, operator: 'like', value: '%u-like%' },
       { field, operator: 'is', value: 'set' },
     ])
 
     const fetched = call.mock.calls.map(([, { docname }]) => docname)
-    expect(fetched).toEqual(['prefetch-equals', 'prefetch-in'])
+    expect(fetched).toEqual(['u-equals', 'u-not-equals'])
   })
 })
 
 describe('setRecordTitles', () => {
   it('gives known titles without a request', () => {
-    call.mockClear()
     setRecordTitles('User', {
       p1q2r3s4t5: 'Mary Major',
       Administrator: 'Administrator',

@@ -66,7 +66,9 @@ class CRMBookingPage(Document):
 			self.validate_host_links()
 		elif self.hosts and not (self.hosts[0].meeting_link or is_web_link(self.location)):
 			host = self.hosts[0]
-			frappe.throw(_("Add a meeting link for {0}").format(host.full_name or host.user))
+			frappe.throw(
+				_("Add a meeting link for {0}").format(host.full_name or get_user_display_id(host.user))
+			)
 
 	def hosts_changed(self) -> bool:
 		"""Pages saved before host links existed keep saving until their hosts or location change."""
@@ -77,7 +79,7 @@ class CRMBookingPage(Document):
 		"""Hosts sharing a link would meet guests booked at the same time in one room."""
 		seen = {}
 		for host in self.hosts:
-			name = host.full_name or host.user
+			name = host.full_name or get_user_display_id(host.user)
 			link = (host.meeting_link or "").strip().rstrip("/")
 			if not link:
 				frappe.throw(_("Add a meeting link for {0}").format(name))

@@ -316,7 +316,7 @@ const canClear = computed(() => {
 
 const display = computed(() => {
   if (!props.modelValue) return ''
-  const option = selectOptions.value.find(
+  const option = [...selectOptions.value, ...props.extraOptions].find(
     (option) => option.value == props.modelValue,
   )
   if (option) return option.label

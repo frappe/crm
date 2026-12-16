@@ -60,6 +60,8 @@ export function setRecordTitles(doctype, titles) {
  * when the record has none or doesn't exist. Fetched once per page load.
  */
 export function getRecordTitle(doctype, name) {
+  // a filter's stand-in for the session user, not a record
+  if (name === '@me') return ''
   const key = `${doctype}::${name}`
   if (!requestedTitles.has(key)) {
     requestedTitles.add(key)
@@ -80,11 +82,14 @@ export function getRecordTitle(doctype, name) {
 export function prefetchLinkTitles(conditions) {
   for (const { field, operator, value } of conditions) {
     if (field?.fieldtype !== 'Link' || !field.options) continue
-    // "like" holds text to search for and "is" holds set / not set, not a record
-    if (['like', 'not like', 'is'].includes(operator)) continue
-    for (const v of [value].flat()) {
-      if (typeof v === 'string' && v && v !== '@me')
-        getRecordTitle(field.options, v)
-    }
+    // only these show a CRM picker; `in` lists go to frappe's MultiLinkInput
+    if (!['equals', 'not equals'].includes(operator)) continue
+    if (typeof value === 'string' && value) getRecordTitle(field.options, value)
   }
+}
+
+/** Forgets every title, as on a fresh page load. For tests. */
+export function resetRecordTitles() {
+  requestedTitles.clear()
+  for (const key of Object.keys(recordTitles)) delete recordTitles[key]
 }
