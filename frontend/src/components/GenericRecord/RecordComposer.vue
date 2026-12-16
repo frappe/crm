@@ -175,11 +175,13 @@ const isCommentDocked = computed(() => isCommentOpen.value && isDocked.value)
 const isPillShown = computed(
   () => !isEmailDocked.value && !isCommentDocked.value,
 )
-// the draft that waits behind the pill: the email's first, as before
+// the draft that waits behind the pill: the email's first, as before; a
+// comment draft from the record page stays stored but out of a Comment-less pill
 const draft = computed(() => {
   if (!isEmailOpen.value && hasEmailDraft(props.doctype, doc.value.name))
     return 'email'
-  return !isCommentOpen.value && area.value?.hasDraft ? 'comment' : null
+  const hasCommentDraft = !isCommentOpen.value && area.value?.hasDraft
+  return props.canComment && hasCommentDraft ? 'comment' : null
 })
 const draftText = computed(() =>
   draft.value === 'email'

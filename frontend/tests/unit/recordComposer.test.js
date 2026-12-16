@@ -209,6 +209,8 @@ describe('RecordComposer', () => {
     )
     expect(pill().textContent).toContain('Reply to Call Ada')
     expect(buttons().map((b) => b.textContent.trim())).toContain('Comment')
+    await emailOpens()
+    expect(emailPill().textContent).toContain('Comment')
   })
 
   it('hides the band off the feed tabs without dropping its layout', async () => {
@@ -232,6 +234,22 @@ describe('RecordComposer', () => {
     expect(buttons().map((b) => b.textContent.trim())).not.toContain('Comment')
     await emailOpens()
     expect(emailPill().textContent).not.toContain('Comment')
+  })
+
+  it("keeps the record page's comment draft off a Comment-less pill", async () => {
+    localStorage.setItem(
+      'commentBoxContent-jane@example.com-ToDo-TODO-0001',
+      '<p>Quote by Friday</p>',
+    )
+    await mountComposer({ canComment: false })
+    expect(pill().textContent).toContain('Reply to Call Ada')
+    expect(pill().textContent).not.toContain('Quote by Friday')
+    expect(buttons().map((b) => b.textContent.trim())).not.toContain(
+      'Open comment draft',
+    )
+    expect(
+      localStorage.getItem('commentBoxContent-jane@example.com-ToDo-TODO-0001'),
+    ).toBe('<p>Quote by Friday</p>')
   })
 
   it('names the E and M keys in the pill tooltips', async () => {

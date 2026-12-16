@@ -1,4 +1,4 @@
-<!-- The collapsed composer: Reply to the record (or Add a comment) and a Comment button; a waiting draft shows its opening words, as Gameplan's minimized comment box does. -->
+<!-- The collapsed composer: Reply to the record (or Add a comment) and, unless the page leaves it out, a Comment button; a waiting draft shows its opening words, as Gameplan's minimized comment box does. -->
 <template>
   <div
     class="flex items-center gap-1 rounded-6 bg-surface-elevation-2 py-1.5 pl-2 pr-1.5 shadow-md"
