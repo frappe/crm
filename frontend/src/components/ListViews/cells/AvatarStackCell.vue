@@ -44,13 +44,14 @@ const props = defineProps({
   users: { type: Array, default: () => [] },
 })
 
-const { getUser } = usersStore()
+const { getUser, getUserLabel } = usersStore()
 
 const people = computed(() =>
-  props.users.map((id) => {
-    const user = getUser(id)
-    return { id, name: user?.full_name || id, image: user?.user_image }
-  }),
+  props.users.map((id) => ({
+    id,
+    name: getUserLabel(id),
+    image: getUser(id).user_image,
+  })),
 )
 const visible = computed(() => people.value.slice(0, MAX_AVATARS))
 const overflow = computed(() => Math.max(0, people.value.length - MAX_AVATARS))

@@ -79,12 +79,12 @@ async function loadFacts(state) {
 function getActionRows(state) {
   const { row, phone } = state
   const facts = state.facts.value
-  const { getUser } = usersStore()
+  const { getUserLabel } = usersStore()
   const assignees = facts?._assign || []
   const actions = getRecordActions(row, facts, {
     phone,
     canLogCall: hasCreatePermission('CRM Call Log'),
-    assigneeNames: assignees.map((user) => getUser(user).full_name || user),
+    assigneeNames: assignees.map(getUserLabel),
   })
   return actions.map((action) =>
     state.track(toCommand(state, action), `record-${action.key}`),
@@ -141,8 +141,7 @@ function assignRow(state) {
       reload: () => loadFacts(state),
     },
     onAssigneesChanged: (user, assigned) => {
-      const { getUser } = usersStore()
-      const name = getUser(user).full_name || user
+      const name = usersStore().getUserLabel(user)
       toast.success(
         assigned ? __('Assigned to {0}', [name]) : __('Unassigned {0}', [name]),
       )

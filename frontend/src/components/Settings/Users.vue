@@ -130,7 +130,7 @@
                 <div
                   class="text-p-sm text-ink-gray-5 max-sm:truncate max-sm:text-sm"
                 >
-                  {{ user.name }}
+                  {{ user.email }}
                 </div>
               </div>
             </div>
@@ -259,6 +259,7 @@ const usersList = computed(() => {
     .filter(
       (user) =>
         user.name?.includes(search.value) ||
+        user.email?.includes(search.value) ||
         user.full_name?.includes(search.value),
     )
     .filter((user) => {

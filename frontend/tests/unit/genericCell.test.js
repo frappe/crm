@@ -20,7 +20,10 @@ vi.mock('@/composables/useTimelinePreferences', () => ({
   timestampCell: () => ({}),
 }))
 vi.mock('@/stores/users', () => ({
-  usersStore: () => ({ getUser: (id) => ({ full_name: id.split('@')[0] }) }),
+  usersStore: () => ({
+    getUser: (id) => ({ full_name: id.split('@')[0] }),
+    getUserLabel: (id) => id.split('@')[0],
+  }),
 }))
 vi.mock('@/stores/availability', () => ({
   availabilityStore: () => ({ crmUserStatus: () => null, dotColor: () => '' }),

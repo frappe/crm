@@ -17,6 +17,20 @@ export const EVENT_LIST_URL = 'crm.api.activity.get_events'
 // the server's cap (MAX_EVENT_ROWS in crm/api/activity/event.py)
 const MAX_EVENT_ROWS = 2000
 
+/** Or-filters for the events these users own or take part in. */
+export function eventOrFiltersFor(userIds) {
+  const { getUser } = usersStore()
+  // owner is a User ID, participants are listed by email. A user the store has
+  // not loaded yet has no email: leave it out, as participant email '' would
+  // match other people's events
+  const emails = userIds.map((id) => getUser(id).email).filter(Boolean)
+  const filters = [['owner', 'in', userIds]]
+  if (emails.length) {
+    filters.push(['Event Participants', 'email', 'in', emails])
+  }
+  return filters
+}
+
 // one event with its participants and reminders, under the same rule as the list
 export function getCrmEvent(name) {
   return frappeRequest({

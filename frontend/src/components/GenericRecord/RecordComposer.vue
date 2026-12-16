@@ -59,7 +59,7 @@
           </div>
           <div class="flex items-center gap-2 px-4 pb-1.5 pt-3">
             <Avatar
-              :label="sender.full_name || sender.name"
+              :label="sender.full_name || sender.email"
               :image="sender.user_image"
               size="md"
             />

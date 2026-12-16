@@ -12,14 +12,16 @@ def get_user_info(users: list[str]) -> list[dict]:
 
 	The UI uses it for people in CRM activity who have no CRM role, such as comment
 	authors. Needs a CRM role.
-	users: the User names; names past the first 200 are left out.
+	users: User IDs or emails; entries past the first 200 are left out.
 	"""
 	get_session_role_flags()
 	if not users:
 		return []
 
+	users = list(users)[:USER_INFO_LIMIT]
+	# participants and mail senders are known by email, not by User ID
 	return frappe.get_all(
 		"User",
-		filters={"name": ["in", list(users)[:USER_INFO_LIMIT]]},
+		or_filters={"name": ["in", users], "email": ["in", users]},
 		fields=["name", "email", "full_name", "user_image", "user_type"],
 	)

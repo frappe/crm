@@ -115,8 +115,21 @@
                       name="item-label"
                       v-bind="{ active, selected, option }"
                     >
-                      <div class="flex-1 truncate text-ink-gray-7">
-                        {{ option.label }}
+                      <div class="flex min-w-0 flex-1 items-center gap-2">
+                        <span
+                          class="max-w-full shrink-0 truncate text-ink-gray-7"
+                        >
+                          {{ option.label }}
+                        </span>
+                        <span
+                          v-if="
+                            option.description &&
+                            option.description !== option.label
+                          "
+                          class="min-w-0 truncate text-ink-gray-5"
+                        >
+                          {{ option.description }}
+                        </span>
                       </div>
                     </slot>
                   </li>
@@ -260,7 +273,7 @@ function filterOptions(options) {
     return options
   }
   return options.filter((option) => {
-    let searchTexts = [option.label, option.value]
+    let searchTexts = [option.label, option.value, option.description]
     return searchTexts.some((text) =>
       (text || '').toString().toLowerCase().includes(query.value.toLowerCase()),
     )
