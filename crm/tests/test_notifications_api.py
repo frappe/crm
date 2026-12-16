@@ -5,6 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api.me import get_notifications, get_unread_count, mark_as_read
 from crm.api.me.notifications import NOTIFICATIONS_PAGE_LENGTH
+from crm.tests import load_crm_user_test_records
 
 USER1 = "crm.user1@example.com"
 USER2 = "crm.user2@example.com"
@@ -169,6 +170,19 @@ class TestNotificationsAPI(IntegrationTestCase):
 		doc.reference_name = mine.name
 		doc.save()
 		self.assertEqual(frappe.db.get_value("CRM Notification", doc.name, "reference_name"), mine.name)
+
+	def test_sales_manager_can_change_references(self):
+		load_crm_user_test_records()
+		manager = "crm.manager@example.com"
+		mine = make_deal(USER1, "Mine Ltd")
+		other = make_deal(USER2, "Other Ltd")
+		notification = make_reply_notification(manager, make_email(mine, "Asha Rao"), mine)
+
+		frappe.set_user(manager)
+		doc = frappe.get_doc("CRM Notification", notification.name)
+		doc.reference_name = other.name
+		doc.save()
+		self.assertEqual(frappe.db.get_value("CRM Notification", doc.name, "reference_name"), other.name)
 
 	def test_row_names_its_record_for_any_doctype(self):
 		todo = frappe.get_doc({"doctype": "ToDo", "description": "Call Ada", "allocated_to": USER1}).insert()

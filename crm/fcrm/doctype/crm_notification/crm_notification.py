@@ -41,8 +41,8 @@ class CRMNotification(Document):
 		self.validate_references_unchanged()
 
 	def validate_references_unchanged(self):
-		"""Only the server and System Managers move a notification to another record."""
-		if self.is_new() or self.flags.ignore_permissions or is_system_manager(frappe.session.user):
+		"""Only the server, System Managers and Sales Managers move a notification to another record."""
+		if self.is_new() or self.flags.ignore_permissions or can_change_references(frappe.session.user):
 			return
 		changed = [field for field in REFERENCE_FIELDS if self.has_value_changed(field)]
 		if changed:
@@ -58,6 +58,11 @@ class CRMNotification(Document):
 
 def is_system_manager(user: str) -> bool:
 	return user == "Administrator" or "System Manager" in frappe.get_roles(user)
+
+
+def can_change_references(user: str) -> bool:
+	# Sales Manager is CRM's top role and keeps full access
+	return is_system_manager(user) or "Sales Manager" in frappe.get_roles(user)
 
 
 def get_permission_query_conditions(user=None):
