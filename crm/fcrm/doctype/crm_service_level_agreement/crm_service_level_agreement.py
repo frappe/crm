@@ -77,8 +77,8 @@ class CRMServiceLevelAgreement(Document):
 		try:
 			temp_doc = frappe.new_doc(self.apply_on)
 			frappe.safe_eval(self.condition, None, get_context(temp_doc))
-		except Exception as e:
-			frappe.throw(_("The Condition '{0}' is invalid: {1}").format(self.condition, str(e)))
+		except Exception:
+			frappe.throw(_("The Condition '{0}' is invalid").format(self.condition))
 
 	def apply(self, doc: Document):
 		self.handle_creation(doc)

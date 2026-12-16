@@ -85,6 +85,15 @@ class TestCRMServiceLevelAgreement(IntegrationTestCase):
 			self.assertNotIn("admin@example.com", str(error.exception))
 			self.assertNotIn("No such file", str(error.exception))
 
+	def test_a_failing_stored_condition_skips_the_sla(self):
+		sla = create_test_sla(sla_name="Broken SLA", apply_on="CRM Lead", condition="doc.lead_owner")
+		frappe.db.set_value(sla.doctype, sla.name, "condition", "frappe.utils.pdf_to_base64('x.pdf')")
+
+		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Broken SLA Lead"}).insert()
+
+		self.assertNotEqual(lead.sla, sla.name)
+		self.assertTrue(frappe.db.exists("Error Log", {"method": f"SLA condition of {sla.name} failed"}))
+
 	def test_get_priorities(self):
 		"""Test get_priorities returns dict with priority as key"""
 		sla = create_test_sla_with_priorities()

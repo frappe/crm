@@ -53,11 +53,21 @@ def get_sla(doc: Document) -> Document:
 		sla_list.append(sla_list.pop(default_index))
 
 	for sla in sla_list:
-		cond = sla.get("condition")
-		if not cond or frappe.safe_eval(cond, None, get_context(doc)):
+		if matches_condition(sla, doc):
 			res = sla
 			break
 	return res
+
+
+def matches_condition(sla: dict, doc: Document) -> bool:
+	"""Whether `doc` meets the SLA's condition; a condition that fails to run is logged and never met."""
+	if not sla.condition:
+		return True
+	try:
+		return bool(frappe.safe_eval(sla.condition, None, get_context(doc)))
+	except Exception:
+		frappe.log_error(title=f"SLA condition of {sla.name} failed")
+		return False
 
 
 def get_context(d: Document) -> dict:
