@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from crm.api.inbox.writers import move_to_deal
 from crm.automation.events import emit_lead_converted
 
 
@@ -32,6 +33,7 @@ def convert(
 	organization = lead.create_organization(existing_organization)
 	new_deal = lead.create_deal(contact, organization, deal)
 	mark_converted(lead)
+	move_to_deal(lead.name, new_deal)
 	emit_lead_converted(lead, new_deal, contact, organization)
 	return new_deal
 

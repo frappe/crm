@@ -279,7 +279,10 @@ doc_events = {
 	"ToDo": {
 		"validate": ["crm.api.activity.todo.validate"],
 		"after_insert": ["crm.api.activity.todo.after_insert"],
-		"on_update": ["crm.api.activity.todo.on_update"],
+		"on_update": [
+			"crm.api.activity.todo.on_update",
+			"crm.api.inbox.writers.on_assignment_change",
+		],
 	},
 	"Communication": {
 		"after_insert": [
@@ -305,11 +308,14 @@ doc_events = {
 		"on_update": [
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.create_customer_in_erpnext",
 			"crm.automation.events.on_deal_update",
+			"crm.api.inbox.writers.on_owner_change",
 		],
+		"on_trash": ["crm.api.inbox.writers.delete_items"],
 		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"CRM Lead": {
-		"on_update": ["crm.automation.events.on_lead_update"],
+		"on_update": ["crm.automation.events.on_lead_update", "crm.api.inbox.writers.on_owner_change"],
+		"on_trash": ["crm.api.inbox.writers.delete_items"],
 		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"CRM Organization": {
@@ -400,6 +406,7 @@ scheduler_events = {
 		"*/5 * * * *": [
 			"crm.lead_syncing.background_sync.sync_leads_from_sources_5_minutes",
 			"crm.fcrm.doctype.crm_task.reminders.send_follow_up_reminders",
+			"crm.api.inbox.writers.return_snoozed",
 		],
 		"*/10 * * * *": ["crm.lead_syncing.background_sync.sync_leads_from_sources_10_minutes"],
 		"*/15 * * * *": ["crm.lead_syncing.background_sync.sync_leads_from_sources_15_minutes"],
@@ -435,7 +442,7 @@ email_as_user_id_in_tests = True
 # -----------------------------------------------------------
 
 # A CRM Notification can point at any record, so it must not block deleting one.
-ignore_links_on_delete = ["Failed Lead Sync Log", "CRM Notification"]
+ignore_links_on_delete = ["Failed Lead Sync Log", "CRM Notification", "CRM Inbox Item"]
 
 # Request Events
 # ----------------

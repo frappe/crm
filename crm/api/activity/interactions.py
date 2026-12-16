@@ -2,6 +2,7 @@ import frappe
 from frappe.utils import get_datetime, now_datetime
 
 from crm.api.activity.reply_alerts import Reply, alert_assignees
+from crm.api.inbox.writers import Message, add_inbound, clear
 from crm.integrations.sla import set_communication_status
 
 DIRECTION_FIELDS = {"Inbound": "last_inbound_at", "Outbound": "last_outbound_at"}
@@ -31,17 +32,24 @@ def record(
 	at = get_datetime(at or now_datetime())
 	newer = _set_if_newer(doctype, docname, field, at)
 
-	if doctype == "CRM Lead" and frappe.db.get_value("CRM Lead", docname, "converted"):
-		deal = get_latest_deal(docname)
-		if deal:
-			doctype, docname = "CRM Deal", deal
-			newer = _set_if_newer(doctype, docname, field, at)
+	routed = get_routed_record(doctype, docname)
+	if routed != (doctype, docname):
+		doctype, docname = routed
+		newer = _set_if_newer(doctype, docname, field, at)
 
 	if newer and status_source:
 		update_communication_status(doctype, docname, direction, at, status_source, user)
 
 	if reply and newer and direction == "Inbound":
 		alert_assignees(doctype, docname, reply)
+		add_inbound(
+			doctype,
+			docname,
+			Message(reply.channel, reply.source_doctype, reply.source_name, at, reply.preview),
+		)
+
+	if newer and direction == "Outbound":
+		clear(doctype, docname, at)
 
 
 def update_communication_status(
@@ -55,6 +63,14 @@ def update_communication_status(
 	if max(get_datetime(value) for value in last if value) > at:
 		return
 	set_communication_status(doctype, docname, status, source, user if direction == "Outbound" else None, at)
+
+
+def get_routed_record(doctype: str, docname: str) -> tuple[str, str]:
+	"""A converted lead's messages belong to its latest deal."""
+	if doctype == "CRM Lead" and frappe.db.get_value("CRM Lead", docname, "converted"):
+		if deal := get_latest_deal(docname):
+			return "CRM Deal", deal
+	return doctype, docname
 
 
 def get_latest_deal(lead: str) -> str | None:
