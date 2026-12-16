@@ -267,7 +267,7 @@ class TestCRMInvitation(FrappeTestCase):
 
 	def test_invite_by_email_reinvites_when_pending_invitation_is_past_expiry(self):
 		"""The daily expiry job may not have run yet, so a stale Pending invite must not block a new one."""
-		from crm.api.team import invite_by_email
+		from crm.api import invite_by_email
 
 		stale = self.make_invitation(email="stale.invitee@example.com")
 		frappe.db.set_value(
