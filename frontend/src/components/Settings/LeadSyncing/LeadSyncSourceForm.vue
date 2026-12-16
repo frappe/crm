@@ -6,7 +6,7 @@
         <Button
           variant="ghost"
           icon-left="lucide-chevron-left"
-          :label="isLocal ? __('New Lead Sync Source') : syncSource.name"
+          :label="isLocal ? __('New Lead Sync Source') : savedName"
           size="md"
           class="cursor-pointer hover:bg-transparent focus:bg-transparent focus:outline-none focus:ring-0 focus:ring-offset-0 focus-visible:none active:bg-transparent active:outline-none active:ring-0 active:ring-offset-0 active:text-ink-gray-5 text-2xl-semibold hover:opacity-70 !pr-0 !max-w-96 !justify-start"
           @click="() => emit('updateStep', 'source-list')"
@@ -36,6 +36,7 @@
             :loading="
               sources.setValue.loading ||
               sources.insert.loading ||
+              renaming ||
               docResource?.loading
             "
             @click="createOrUpdateSource"
@@ -75,7 +76,6 @@
             </FormControl>
 
             <FormControl
-              v-if="isLocal"
               v-model="syncSource.name"
               type="text"
               required="true"
@@ -153,7 +153,7 @@
         </div>
 
         <div v-if="tab.label == 'Failure Logs'" class="mt-4">
-          <FailureLogs :source="syncSource.name" />
+          <FailureLogs :key="savedName" :source="savedName" />
         </div>
       </template>
     </Tabs>
@@ -173,6 +173,7 @@ import {
   toast,
   ErrorMessage,
   Tabs,
+  call,
 } from 'frappe-ui'
 
 import { getMeta } from '@/stores/meta'
@@ -194,8 +195,7 @@ const props = defineProps({
 const emit = defineEmits(['updateStep'])
 
 useSettingsSubpage({
-  title: () =>
-    isLocal.value ? __('New Lead Sync Source') : syncSource.value.name,
+  title: () => (isLocal.value ? __('New Lead Sync Source') : savedName.value),
   back: () => emit('updateStep', 'source-list'),
 })
 
@@ -262,16 +262,53 @@ const syncSource = ref({
 })
 
 const isLocal = ref(true)
+// the name the source has on the server; syncSource.name is what the user typed
+const savedName = ref('')
+const renaming = ref(false)
 
 const selectedSourceType = computed(() =>
   supportedSourceTypes.find((type) => type.value === syncSource.value.type),
 )
 
-function updateSource(data) {
+// returns the new name, or null if the rename failed
+async function renameSource(newName) {
+  renaming.value = true
+  let name
+  try {
+    name = await call('frappe.client.rename_doc', {
+      doctype: 'Lead Sync Source',
+      old_name: savedName.value,
+      new_name: newName,
+    })
+  } catch (e) {
+    toast.error(e?.messages?.[0] || __('Error renaming lead sync source'))
+    return null
+  } finally {
+    renaming.value = false
+  }
+
+  savedName.value = name || newName
+  docResource.value = getSourceDocResource(savedName.value)
+  sources.reload()
+  return savedName.value
+}
+
+async function updateSource(data) {
+  let name = data.name?.trim()
+  if (!name) {
+    toast.error(__('Source Name is required'))
+    return
+  }
+
+  if (name !== savedName.value) {
+    name = await renameSource(name)
+    if (!name) return
+  }
+
   sources.setValue.submit(
     {
-      name: syncSource.value.name,
       ...data,
+      name,
     },
     {
       onSuccess: () => {
@@ -298,6 +335,7 @@ function createSource() {
       onSuccess: (newDoc) => {
         toast.success(__('Lead sync source created successfully'))
         isLocal.value = false
+        savedName.value = newDoc.name
         docResource.value = getSourceDocResource(newDoc.name)
       },
       onError(error) {
@@ -322,6 +360,7 @@ onMounted(() => {
   if (props.sourceData?.name) {
     Object.assign(syncSource.value, props.sourceData)
     isLocal.value = false // edit form
+    savedName.value = props.sourceData.name
     docResource.value = getSourceDocResource(props.sourceData.name)
   }
 
