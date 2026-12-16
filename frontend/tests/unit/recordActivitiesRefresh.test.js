@@ -12,7 +12,7 @@ vi.mock('@/data/document', () => ({
 }))
 vi.mock('@framework/ui/components/ActivityTimeline/pagination', () => ({
   applyFirstPage: vi.fn(),
-  createHistoryPagination: vi.fn(),
+  createHistoryPagination: vi.fn(() => ({})),
   createPagedSources: vi.fn(),
   isPagedRow: () => false,
 }))
