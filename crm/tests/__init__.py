@@ -1,3 +1,4 @@
+import contextlib
 import functools
 import json
 import os
@@ -43,6 +44,24 @@ def make_default_outgoing_email_account(name, email_id):
 		}
 	).insert(ignore_permissions=True)
 	frappe.db.set_value("Email Account", account.name, "default_outgoing", 1)
+
+
+OTHER_HOST = "elsewhere.invalid"
+
+
+@contextlib.contextmanager
+def request_from_other_host():
+	"""Run as a request whose Host header names another domain, on a site without host_name."""
+	from frappe.utils import set_request
+
+	conf = frappe.local.conf
+	saved = conf.get("host_name"), conf.get("hostname"), getattr(frappe.local, "request", None)
+	conf.host_name = conf.hostname = None
+	set_request(method="POST", path="/", base_url=f"http://{OTHER_HOST}")
+	try:
+		yield
+	finally:
+		conf.host_name, conf.hostname, frappe.local.request = saved
 
 
 def requires_whatsapp(test):

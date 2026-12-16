@@ -43,7 +43,7 @@ def get_url_to_page(doctype: str, name: str | None = None) -> str | None:
 		list_path = form_path = f"app/{doctype_slug}" if doctype_slug in PAGE_WORDS else doctype_slug
 
 	path = f"{form_path}/{quote(str(name), safe='')}" if name and form_path else list_path
-	return get_url(f"/crm/{path}")
+	return get_url(f"/crm/{path}", allow_header_override=False)
 
 
 def has_hand_built_page(doctype: str) -> bool:

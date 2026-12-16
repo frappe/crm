@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
+from urllib.parse import urlparse
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -11,10 +12,11 @@ from crm.api.booking import (
 	custom_link,
 	get_slots,
 	reschedule_booking,
+	send_booking_emails,
 	to_iso,
 	to_system,
 )
-from crm.tests import make_default_outgoing_email_account
+from crm.tests import make_default_outgoing_email_account, request_from_other_host
 
 HOSTS = ["booking-host-a@example.com", "booking-host-b@example.com"]
 
@@ -1095,6 +1097,18 @@ class TestBooking(IntegrationTestCase):
 		# no Meet link, so the host is told to send one
 		host_mail = next(c.kwargs for c in sendmail.call_args_list if c.kwargs["recipients"] == [HOSTS[0]])
 		self.assertIn("Send Vera Visitor a link to join", host_mail["args"]["note"])
+
+	def test_email_links_use_the_site_host_not_the_request_host(self):
+		with patch("crm.api.booking.frappe.sendmail"):
+			booking = self.booking_for(self.book_as_guest(self.at(9)))
+		event = frappe.get_doc("Event", booking.event)
+		with request_from_other_host(), patch("crm.api.booking.frappe.sendmail") as sendmail:
+			send_booking_emails(self.page, booking, event, "confirmed")
+		mails = {c.kwargs["recipients"][0]: c.kwargs["args"] for c in sendmail.call_args_list}
+		manage_url = mails["visitor@example.com"]["manage_url"]
+		record_url = mails[HOSTS[0]]["record_url"]
+		self.assertEqual(urlparse(manage_url).hostname, frappe.local.site)
+		self.assertEqual(urlparse(record_url).hostname, frappe.local.site)
 
 	def test_google_status_for_page_settings(self):
 		from crm.api.settings.ui import google_status

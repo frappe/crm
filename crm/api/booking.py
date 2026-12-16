@@ -1022,7 +1022,7 @@ def send_booking_emails(page, booking, event, action: str, to_host: bool = True)
 	"""Tell the guest and the host a booking was confirmed, rescheduled or cancelled.
 
 	`to_host` is off when the host made the change themselves."""
-	manage_url = get_url(f"/crm-book/{page.route}?booking={booking.token}")
+	manage_url = get_url(f"/crm-book/{page.route}?booking={booking.token}", allow_header_override=False)
 	link = meeting_link(booking, event)
 	subjects = {
 		"confirmed": _("Confirmed: {0}"),

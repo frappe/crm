@@ -2,12 +2,14 @@
 # See license.txt
 
 from unittest.mock import patch
+from urllib.parse import urlparse
 
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, get_user_by_email, now
 
 from crm.permissions.test_org_hierarchy import make_user
+from crm.tests import request_from_other_host
 
 
 class TestCRMInvitation(IntegrationTestCase):
@@ -25,6 +27,16 @@ class TestCRMInvitation(IntegrationTestCase):
 		self.assertEqual(invitation.status, "Pending")
 		self.assertTrue(invitation.key)
 		self.assertEqual(invitation.invited_by, frappe.session.user)
+
+	def test_invite_link_uses_the_site_host_not_the_request_host(self):
+		with request_from_other_host(), patch.object(frappe, "sendmail") as sendmail:
+			invitation = frappe.get_doc(
+				doctype="CRM Invitation", email="invitee@example.com", role="Sales User"
+			)
+			invitation.insert(ignore_permissions=True)
+		invite_link = urlparse(sendmail.call_args.kwargs["args"]["invite_link"])
+		self.assertEqual(invite_link.hostname, frappe.local.site)
+		self.assertIn(invitation.key, invite_link.query)
 
 	def test_accept_pending_invitation(self):
 		invitation = self.make_invitation()

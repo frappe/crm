@@ -118,7 +118,8 @@ def get_status_updater_url():
 	webhook_verify_token = get_exotel_settings().get_password("webhook_verify_token", raise_exception=False)
 	return get_url(
 		f"api/method/crm.integrations.exotel.handler.handle_request"
-		f"?key={webhook_verify_token}&agent={frappe.session.user}"
+		f"?key={webhook_verify_token}&agent={frappe.session.user}",
+		allow_header_override=False,
 	)
 
 
