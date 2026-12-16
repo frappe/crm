@@ -184,7 +184,7 @@ class TestFormAPI(IntegrationTestCase):
 		# "Qualification" is a Deal status; the guard must keep it off the Lead
 		self.assertNotEqual(lead.status, "Qualification")
 
-	def submit_deal_form_as_guest(self, data):
+	def submit_deal_form_as_guest(self, data, extra_fields=()):
 		"""Send `data` through the framework's accept() as Guest, then run the job it
 		queued, as Guest too. Return the response and the saved deal."""
 		from unittest.mock import patch
@@ -193,7 +193,7 @@ class TestFormAPI(IntegrationTestCase):
 
 		route = f"guest-deal-{frappe.generate_hash(length=6).lower()}"
 		fieldnames = ("first_name", "email", "mobile_no", "organization_name")
-		fields = [{"fieldname": f, "fieldtype": "Data"} for f in fieldnames]
+		fields = [{"fieldname": f, "fieldtype": "Data"} for f in fieldnames] + list(extra_fields)
 		name = make_form(route, document_type="CRM Deal", title=route, fields=fields)
 		F.set_published(name, 1)
 		frappe.form_dict["web_form"] = name
@@ -270,6 +270,33 @@ class TestFormAPI(IntegrationTestCase):
 		self.assertEqual([c.contact for c in deal.contacts], [new_contact])
 		self.assertEqual(deal.email, "wf-new-person@test.invalid")
 		self.assertEqual(deal.organization, "New Org WF")
+
+	def test_guest_picking_an_organization_gets_none_of_its_fields_back(self):
+		"""A form with a public Organization dropdown: the guest's response carries
+		nothing fetched or copied from the organization; the job links it."""
+		from crm.api.settings.web_forms import grant_guest_select
+
+		grant_guest_select("CRM Organization")
+		org = self.make_organization("Picked Org WF")
+		organization_field = {"fieldname": "organization", "fieldtype": "Link", "options": "CRM Organization"}
+
+		response, deal = self.submit_deal_form_as_guest({"organization": org.name}, [organization_field])
+		self.assert_no_people(response)
+		self.assertFalse(response.get("organization_logo"))
+		for value in ("known-org-wf", "987654", "Known org description"):
+			self.assertNotIn(value, frappe.as_json(response))
+		self.assertEqual(deal.organization, org.name)
+		self.assertEqual(deal.organization_logo, org.organization_logo)
+
+	def test_link_job_logs_a_failure_against_the_deal(self):
+		from unittest.mock import patch
+
+		from crm.api.settings.web_forms import link_submitted_people
+
+		deal = f"CRM-DEAL-MISSING-{frappe.generate_hash(length=6)}"
+		with patch("frappe.log_error") as log_error:
+			link_submitted_people(deal, {"first_name": "Visitor"})
+		self.assertIn(deal, log_error.call_args.kwargs["title"])
 
 	def test_a_sender_who_can_read_people_gets_them_linked_at_once(self):
 		contact = self.make_contact("wf-known@test.invalid", "+15550101")

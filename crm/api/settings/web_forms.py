@@ -590,24 +590,33 @@ def enrich_form_submission(doc):
 
 	from crm.api.deal.creation import create_contact, create_organization
 
-	wants_organization = doc.get("organization_name") and not doc.get("organization")
+	wants_organization = doc.get("organization") or doc.get("organization_name")
 	wants_contact = not doc.get("contacts") and any(doc.get(f) for f in PERSON_FIELDS)
 	if not (wants_organization or wants_contact):
 		return
 
-	# Senders without read access to contacts and organizations get the same answer
-	# either way: their organization and contact are found or made after the request.
+	# Senders without read access to contacts and organizations get the deal back as
+	# they sent it: its organization and contact are found or made after the request.
 	if not can_read_people():
 		doc.flags.submitted_details = {f: doc.get(f) for f in SUBMITTED_DETAIL_FIELDS}
+		unset_organization(doc)
 		return
 
 	# auto-create the linked Organization from the org name (as the CRM does for deals)
-	if wants_organization:
+	if not doc.get("organization"):
 		doc.organization = create_organization(doc)
 
 	# auto-create & link a primary Contact from the person's details
 	if wants_contact:
 		doc.append("contacts", {"contact": create_contact(doc), "is_primary": 1})
+
+
+def unset_organization(doc):
+	"""Clear the deal's organization and the values already fetched from it; linking
+	the organization later fetches them again."""
+	for df in doc.meta.get_fields_to_fetch("organization"):
+		doc.set(df.fieldname, None)
+	doc.organization = None
 
 
 def can_read_people() -> bool:
@@ -633,12 +642,16 @@ def link_submitted_people(deal: str, details: dict):
 	from crm.api.deal.creation import create_contact, create_organization
 
 	details = frappe._dict(details)
-	doc = frappe.get_doc("CRM Deal", deal)
-	if details.organization_name and not doc.organization:
-		doc.organization = create_organization(details)
-	if not doc.contacts and any(details.get(f) for f in PERSON_FIELDS):
-		doc.append("contacts", {"contact": create_contact(details), "is_primary": 1})
-	doc.save(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
+	try:
+		doc = frappe.get_doc("CRM Deal", deal)
+		if not doc.organization:
+			doc.organization = details.organization or create_organization(details)
+		if not doc.contacts and any(details.get(f) for f in PERSON_FIELDS):
+			doc.append("contacts", {"contact": create_contact(details), "is_primary": 1})
+		doc.save(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
+	except Exception:
+		frappe.db.rollback()
+		frappe.log_error(title=f"Web form: could not link the organization and contact of {deal}")
 
 
 def _check_form_answers(doc):

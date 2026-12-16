@@ -266,6 +266,16 @@ class GuestCreatedRecordTest(IntegrationTestCase):
 		self.assertEqual(status, "Completed")
 		self.assertEqual(progress, [])
 
+	def test_website_user_run_completes_and_publishes_nothing(self):
+		email = "de-website-user@example.com"
+		if not frappe.db.exists("User", email):
+			frappe.get_doc(
+				{"doctype": "User", "email": email, "first_name": "Web", "user_type": "Website User"}
+			).insert(ignore_permissions=True)
+		status, progress = self._enrich_as(email)
+		self.assertEqual(status, "Completed")
+		self.assertEqual(progress, [])
+
 	def test_desk_user_run_publishes_to_their_own_room(self):
 		status, progress = self._enrich_as("Administrator")
 		self.assertEqual(status, "Completed")
