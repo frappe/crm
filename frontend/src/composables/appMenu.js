@@ -9,6 +9,7 @@ import { useCloudSettings } from '@/composables/cloudSettings'
 import CreditCardIcon from '~icons/lucide/credit-card'
 import { spriteIcon } from '@/utils/spriteIcon'
 import { sanitizeHTML } from '@/utils'
+import { openExplore, unreadExploreReleases } from '@/data/explore'
 import { createResource } from 'frappe-ui'
 import { computed, h, markRaw } from 'vue'
 
@@ -103,6 +104,13 @@ export function useAppMenu(getItems) {
         }
       case 'help':
         return links.length ? { icon, label, submenu: links } : null
+      case 'explore_crm':
+        return {
+          icon,
+          label,
+          onClick: () => openExplore(),
+          slots: { suffix: unreadExploreDot },
+        }
       case 'documentation':
         return {
           icon,
@@ -125,6 +133,15 @@ export function useAppMenu(getItems) {
   }
 
   return { groups }
+}
+
+function unreadExploreDot() {
+  if (!unreadExploreReleases.value.length) return null
+  return h('span', {
+    class: 'block size-1.5 shrink-0 rounded-full bg-[var(--ink-gray-8)]',
+    role: 'img',
+    'aria-label': __('Unread updates'),
+  })
 }
 
 /** The other apps on the site, Desk first, as `{ name, logo, title, route }`. */
