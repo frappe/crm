@@ -421,37 +421,21 @@ class TestFormAPI(IntegrationTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
-	def test_only_a_system_manager_sets_an_eval_condition(self):
+	def test_a_sales_manager_sets_an_eval_condition(self):
 		manager = make_user("form-sales-manager@example.com", "Sales Manager")
 		name = make_form("cond-roles", fields=[{"fieldname": "first_name"}])
-		script = [{"fieldname": "first_name"}, {"fieldname": "website", "depends_on": "eval:doc.first_name"}]
-		for key in ("depends_on", "mandatory_depends_on", "read_only_depends_on"):
-			with self.assertRaises(frappe.PermissionError):
-				self.save_as(manager, name, [{"fieldname": "website", key: " eval:1"}])
-		with self.assertRaises(frappe.PermissionError):
-			self.save_as(manager, None, script)
+		fields = [
+			{"fieldname": "first_name"},
+			{"fieldname": "website", "depends_on": "eval:doc.first_name"},
+			{"fieldname": "organization", "mandatory_depends_on": "eval:in_list(['A'], doc.website)"},
+			{"fieldname": "last_name", "read_only_depends_on": "website"},
+		]
+		self.save_as(manager, name, fields)
 
-		self.save_as("Administrator", name, script)
 		by = {f.fieldname: f for f in frappe.get_doc("Web Form", name).web_form_fields}
 		self.assertEqual(by["website"].depends_on, "eval:doc.first_name")
-
-	def test_a_sales_manager_keeps_saved_eval_conditions_and_sets_field_names(self):
-		manager = make_user("form-sales-manager@example.com", "Sales Manager")
-		name = make_form("cond-roles", fields=[{"fieldname": "website", "depends_on": "eval:doc.first_name"}])
-		self.save_as(
-			manager,
-			name,
-			[
-				{"fieldname": "first_name", "label": "Name"},
-				{"fieldname": "website", "depends_on": "eval:doc.first_name"},
-				{"fieldname": "organization", "mandatory_depends_on": "website"},
-			],
-		)
-		by = {f.fieldname: f for f in frappe.get_doc("Web Form", name).web_form_fields}
-		self.assertEqual(by["website"].depends_on, "eval:doc.first_name")
-		self.assertEqual(by["organization"].mandatory_depends_on, "website")
-		with self.assertRaises(frappe.PermissionError):
-			self.save_as(manager, name, [{"fieldname": "website", "depends_on": "eval:doc.last_name"}])
+		self.assertEqual(by["organization"].mandatory_depends_on, "eval:in_list(['A'], doc.website)")
+		self.assertEqual(by["last_name"].read_only_depends_on, "website")
 
 	def test_a_field_name_condition_applies_on_submit(self):
 		name = make_form(

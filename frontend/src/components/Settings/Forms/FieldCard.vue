@@ -219,8 +219,8 @@ const descriptionModel = fieldModel('field_description')
 const dependsOnModel = fieldModel('depends_on')
 const mandatoryDependsOnModel = fieldModel('mandatory_depends_on')
 const readOnlyDependsOnModel = fieldModel('read_only_depends_on')
-// only a System Manager can save an eval: condition
-const canWriteEval = usersStore().isAdmin()
+// only a Sales Manager or System Manager can save an eval: condition
+const canWriteEval = usersStore().isManager()
 const rulePlaceholder = canWriteEval
   ? 'eval:doc.fieldname == "value"'
   : 'fieldname'

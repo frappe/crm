@@ -534,8 +534,9 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 
 def _check_script_conditions(doc, fields: list[dict]):
 	"""Frappe's own page for a published form runs an `eval:` condition as script, so only
-	a System Manager sets one. Conditions the form already has stay as they are."""
-	if "System Manager" in frappe.get_roles():
+	a Sales Manager or System Manager sets one; a booking page's host does not. Conditions
+	the form already has stay as they are."""
+	if set(frappe.get_roles()) & {"System Manager", "Sales Manager"}:
 		return
 	saved = {(row.fieldname, key): row.get(key) for row in doc.web_form_fields for key in CONDITION_KEYS}
 	for f in fields:
@@ -547,7 +548,7 @@ def _check_script_conditions(doc, fields: list[dict]):
 			):
 				frappe.throw(
 					_(
-						"Only a System Manager can set an eval: condition ({0}). Use a field name as the condition instead."
+						"Only a Sales Manager or System Manager can set an eval: condition ({0}). Use a field name as the condition instead."
 					).format(f.get("label") or f.get("fieldname")),
 					frappe.PermissionError,
 				)
