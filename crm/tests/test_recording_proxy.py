@@ -10,7 +10,10 @@ from crm.integrations import api as old_integrations
 
 class TestRecordingProxyType(IntegrationTestCase):
 	def get_recording(self, content_type, get_recording=get_recording_url):
-		upstream = MagicMock(status_code=200, headers={"Content-Type": content_type, "Content-Length": "4"})
+		headers = {"Content-Length": "4"}
+		if content_type is not None:
+			headers["Content-Type"] = content_type
+		upstream = MagicMock(status_code=200, headers=headers)
 		upstream.iter_content.return_value = [b"body"]
 		with test_user(roles=["Sales User"], generated_id=True) as user:
 			call_log = frappe.get_doc(
@@ -44,8 +47,28 @@ class TestRecordingProxyType(IntegrationTestCase):
 				self.assertEqual(response.headers["Content-Length"], "4")
 				self.assertEqual(b"".join(response.response), b"body")
 
+	def test_only_the_bare_media_type_is_sent(self):
+		for content_type in ("Audio/MPEG; charset=binary", "audio/mpeg;name=x"):
+			with self.subTest(content_type=content_type):
+				response = self.get_recording(content_type)
+				self.assertEqual(response.headers["Content-Type"], "audio/mpeg")
+				self.assertNotIn("Content-Disposition", response.headers)
+
+	def test_missing_type_plays_as_mpeg(self):
+		response = self.get_recording(None)
+		self.assertEqual(response.headers["Content-Type"], "audio/mpeg")
+		self.assertNotIn("Content-Disposition", response.headers)
+
 	def test_other_types_are_a_download(self):
-		for content_type in ("text/html", "text/html; charset=utf-8", "image/svg+xml", "application/xml"):
+		for content_type in (
+			"text/html",
+			"text/html; charset=utf-8",
+			"image/svg+xml",
+			"application/xml",
+			"audio/x-unknown",
+			"audio/mpeg, text/html",
+			"audio/mpeg; x=1, text/html",
+		):
 			with self.subTest(content_type=content_type):
 				response = self.get_recording(content_type)
 				self.assertEqual(response.headers["Content-Type"], "application/octet-stream")
