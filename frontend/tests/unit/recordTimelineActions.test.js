@@ -174,7 +174,9 @@ describe('RecordEmailItem (CRM copy)', () => {
 
   it('Forward deletes its copies when an email was started meanwhile', async () => {
     hasEmailDraft.mockReturnValueOnce(false).mockReturnValueOnce(true)
-    call.mockResolvedValueOnce({ attachments: [copy], left_out: [] })
+    call
+      .mockResolvedValue({})
+      .mockResolvedValueOnce({ attachments: [copy], left_out: [] })
     const host = await render(RecordEmailItem, { email: withFile, ...record })
     host.querySelector('[data-email-forward]').click()
     await vi.waitFor(() =>
