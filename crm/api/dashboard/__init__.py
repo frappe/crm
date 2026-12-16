@@ -17,16 +17,18 @@ def get_chart(
 	to_date: str | None = None,
 	user: str | None = None,
 ) -> dict:
-	"""Return one dashboard chart's data for the dates; an error for an unknown name.
+	"""Return one dashboard chart's data for the dates, or an error.
 
-	A Sales User always gets their own figures. Dates default to the current month. Chart names
+	A Sales User always gets their own figures, and a manager placed in the sales hierarchy
+	their team's. Dates default to the current month. Chart names
 	come from crm.api.dashboard.ui.get_chart_options, such as won_deals, sales_trend or
 	leads_by_source.
 	name: the chart name.
 	type: not used; kept for older callers.
 	from_date: the first day, as YYYY-MM-DD.
 	to_date: the last day, as YYYY-MM-DD.
-	user: a user ID to show one person's figures; managers only.
+	user: a user ID to show one person's figures; managers only. With the sales hierarchy on,
+	only users from crm.api.dashboard.ui.get_dashboard_users.
 	"""
 	options = get_all_chart_options()
 	valid_chart_names = {option["value"] for values in options.values() for option in values}
@@ -35,7 +37,11 @@ def get_chart(
 		return {"error": _("Invalid chart name")}
 
 	from_date, to_date = ui.month_by_default(from_date, to_date)
-	return resolver(from_date, to_date, ui.own_user_for_sales_users(user))
+	user, owners = ui.get_dashboard_scope(user)
+	data = ui.get_chart_data(resolver, from_date, to_date, user, owners)
+	if data is None:
+		return {"error": _("This chart can't show your team's figures")}
+	return data
 
 
 def __getattr__(name: str):

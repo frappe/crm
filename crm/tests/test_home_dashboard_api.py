@@ -26,7 +26,13 @@ HOME_UI_WRITES = frozenset(
 	}
 )
 DASHBOARD_UI_READS = frozenset(
-	{"get_dashboard", "get_chart_options", "get_insights_dashboards", "has_outgoing_email_account"}
+	{
+		"get_dashboard",
+		"get_dashboard_users",
+		"get_chart_options",
+		"get_insights_dashboards",
+		"has_outgoing_email_account",
+	}
 )
 DASHBOARD_UI_WRITES = frozenset(
 	{
