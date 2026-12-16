@@ -1,5 +1,6 @@
 import { isReactive } from 'vue'
 import {
+  FILLER_FIELD,
   ROW_ACTIONS_FIELD,
   addRowActionsColumn,
   addScriptQuickActions,
@@ -127,6 +128,14 @@ describe('orderByName for panel sections', () => {
   })
 })
 
+describe('orderByName for quick actions', () => {
+  it('moves the named actions to the front by key', () => {
+    const actions = [{ key: 'comment' }, { key: 'attach' }, { key: 'call' }]
+    const order = orderByName(actions, ['call', 'attach'])
+    expect(order.map((a) => a.key)).toEqual(['call', 'attach', 'comment'])
+  })
+})
+
 describe('mergePanelSections', () => {
   const sections = [
     { name: 'details', label: 'Details' },
@@ -139,6 +148,35 @@ describe('mergePanelSections', () => {
       { name: 'score', component: Panel, condition: () => false },
     ])
     expect(merged.map((s) => s.name)).toEqual(['details'])
+  })
+
+  it('keeps a hidden section, not shown, with withHidden', () => {
+    const merged = mergePanelSections(
+      sections,
+      [{ name: 'contact', condition: false }],
+      { withHidden: true },
+    )
+    expect(merged.map((s) => [s.name, s.isShown])).toEqual([
+      ['details', undefined],
+      ['contact', false],
+    ])
+  })
+
+  it("sets whether a section starts open from an item's collapsed", () => {
+    const merged = mergePanelSections(
+      [{ name: 'deal', label: 'Deal', opened: false }, ...sections],
+      [
+        { name: 'deal', collapsed: false },
+        { name: 'contact', collapsed: true },
+        { name: 'score', component: Panel, collapsed: true },
+      ],
+    )
+    expect(merged.map((s) => [s.name, s.opened])).toEqual([
+      ['deal', true],
+      ['details', undefined],
+      ['contact', false],
+      ['score', false],
+    ])
   })
 
   it('draws a linkedList item with the linked list component', () => {
@@ -176,6 +214,24 @@ describe('mergePanelSections', () => {
     })
   })
 
+  it('drops the section of an item that is not shown, keeps it when shown', () => {
+    const merged = mergePanelSections(sections, [
+      { name: 'details', shown: false },
+      { name: 'contact', shown: true },
+    ])
+    expect(merged).toEqual([sections[1]])
+  })
+
+  it('keeps a layout section whose condition is met, with no warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const merged = mergePanelSections(sections, [
+      { name: 'contact', condition: true },
+    ])
+    expect(merged).toEqual(sections)
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('skips an item with neither a component nor a linkedList', () => {
     const merged = mergePanelSections(sections, [{ name: 'score' }])
     expect(merged.map((s) => s.name)).toEqual(['details', 'contact'])
@@ -210,9 +266,42 @@ describe('list cells and row actions', () => {
   it('adds the row actions column only when there are actions', () => {
     const columns = [{ fieldname: 'title' }]
     expect(addRowActionsColumn(columns, [])).toBe(columns)
-    expect(
-      addRowActionsColumn(columns, [{ label: 'Copy' }]).at(-1).fieldname,
-    ).toBe(ROW_ACTIONS_FIELD)
+    const actions = addRowActionsColumn(columns, [{ label: 'Copy' }]).at(-1)
+    expect(actions.fieldname).toBe(ROW_ACTIONS_FIELD)
+    // no sort or resize on ⋯, and a fixed track: it never takes free width
+    expect(actions).toMatchObject({ sortable: false, resizable: false })
+    expect(actions.width).toBe('2.5rem')
+  })
+
+  it('puts a blank filler before ⋯ only when no column takes free width', () => {
+    const copy = [{ label: 'Copy' }]
+    const fixed = [
+      { fieldname: 'a', width: '10rem' },
+      { fieldname: 'b', width: '120px' },
+    ]
+    const fieldnames = (columns) => columns.map((c) => c.fieldname)
+    expect(fieldnames(addRowActionsColumn(fixed, copy))).toEqual([
+      'a',
+      'b',
+      FILLER_FIELD,
+      ROW_ACTIONS_FIELD,
+    ])
+    const filler = addRowActionsColumn(fixed, copy).at(-2)
+    expect(filler).toMatchObject({
+      label: '',
+      sortable: false,
+      resizable: false,
+    })
+    expect(filler.width).toContain('1fr')
+    // a reset column (no width) or an fr width already takes the free width
+    for (const free of [{ fieldname: 'c' }, { fieldname: 'c', width: '2fr' }]) {
+      expect(fieldnames(addRowActionsColumn([...fixed, free], copy))).toEqual([
+        'a',
+        'b',
+        'c',
+        ROW_ACTIONS_FIELD,
+      ])
+    }
   })
 
   it('shows a row action when its condition holds, hides it when it throws', () => {
@@ -574,7 +663,56 @@ describe('script quick actions', () => {
     ])
     expect(actions).toEqual([
       { key: 'comment', label: 'Comment' },
-      { key: 'attach', label: 'Upload', icon: 'upload' },
+      {
+        key: 'attach',
+        label: 'Upload',
+        icon: expect.any(Function),
+        iconName: 'upload',
+      },
+    ])
+  })
+
+  it("draw a script action's icon name from the sprite", () => {
+    const [, call] = addScriptQuickActions(builtIn, [
+      { key: 'call', label: 'Call', icon: 'lucide-rocket' },
+    ])
+    expect(call).toMatchObject({
+      icon: expect.any(Function),
+      iconName: 'lucide-rocket',
+    })
+  })
+
+  it('keep the actions that do not show with withHidden, each with isShown', () => {
+    const actions = addScriptQuickActions(
+      builtIn,
+      [
+        { key: 'email', patch: true, condition: false },
+        { key: 'call', label: 'Call', condition: false },
+      ],
+      { withHidden: true },
+    )
+    expect(actions.map(({ key, isShown }) => [key, isShown])).toEqual([
+      ['email', false],
+      ['call', false],
+      ['comment', true],
+      ['attach', true],
+    ])
+  })
+
+  it('show a defaultHidden action only when a patch shows it', () => {
+    const actions = [
+      { key: 'email', label: 'Email', defaultHidden: true },
+      { key: 'comment', label: 'Comment' },
+    ]
+    const keys = (patches) =>
+      addScriptQuickActions(actions, patches).map((action) => action.key)
+    expect(keys([])).toEqual(['comment'])
+    expect(keys([{ key: 'email', patch: true, label: 'Mail' }])).toEqual([
+      'comment',
+    ])
+    expect(keys([{ key: 'email', patch: true, condition: true }])).toEqual([
+      'email',
+      'comment',
     ])
   })
 

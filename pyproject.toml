@@ -31,6 +31,9 @@ build-backend = "flit_core.buildapi"
 [tool.bench.frappe-dependencies]
 frappe = ">=16.63.0,<=17.0.0-dev"
 
+[tool.bench.optional-frappe-dependencies]
+whatsapp = ">=1.6.0,<=2.0.0-dev"
+
 [tool.bench.assets]
 build_dir = "./frontend"
 out_dir = "../crm/public/frontend"

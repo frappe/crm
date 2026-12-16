@@ -6,9 +6,10 @@ import { h, markRaw } from 'vue'
  * A List page script's description as the stores the list page reads (the
  * class settings' stores, `data/scriptSettings.js`): `actions` (header),
  * `rowActions` (`condition(row)`, `onClick(row)`), `bulkActions`
- * (`onClick({ selections })`), `columns`, `switches`, `fetch`, `create` and
- * `emptyState`. `create` and `emptyState` stay undefined when the script
- * leaves them out, so another script's value stays.
+ * (`onClick({ selections })`), `columns`, `switches`, `fetch`, and the single
+ * values `create`, `emptyState`, `rowTitle`, `bulkEdit`, `import`,
+ * `pageFilterLabel` and `autoReload`. A single value stays undefined when the
+ * script leaves it out, so another script's value stays.
  */
 export function toListStores(description, { page, report, doctype }) {
   const context = { page, report, doctype }
@@ -33,6 +34,11 @@ export function toListStores(description, { page, report, doctype }) {
     fetch: description.fetch || [],
     create: toCreate(description.create, page, report),
     emptyState: toEmptyState(description.emptyState),
+    rowTitle: toRowTitle(description.rowTitle, report),
+    bulkEdit: description.bulkEdit,
+    import: description.import,
+    pageFilterLabel: toPageFilterLabel(description.pageFilterLabel, report),
+    autoReload: toAutoReload(description.autoReload, report),
   }
 }
 
@@ -49,9 +55,27 @@ export function toKanbanStores(description, { schema, report }) {
   }
 }
 
+/**
+ * A Cards page script's description (cards.js) as the Cards view's stores:
+ * `columns`, and `title`, `subtitle`, `body`, `bodyLines` and `footer`, which
+ * stay undefined when the script leaves them out.
+ */
+export function toCardsStores(description, { report }) {
+  const { title, subtitle, body, bodyLines, footer } = description
+  return {
+    columns: toColumns(description.columns, report),
+    title,
+    subtitle,
+    body,
+    bodyLines,
+    footer,
+  }
+}
+
 function toRowAction(item, context) {
   const path = `rowActions.${item.name}`
-  return {
+  // a patch of an earlier script's action (CRM's list.js) keeps what it leaves out
+  return withoutEmpty({
     name: item.name,
     label: item.label,
     icon: item.icon,
@@ -60,7 +84,7 @@ function toRowAction(item, context) {
       args: [row],
       callArgs: { name: row?.name },
     })),
-  }
+  })
 }
 
 // a row's `hidden(page, row)` as the list's `condition(row)`; a throw hides the action
@@ -94,6 +118,8 @@ function toColumns(items = [], report) {
         format: item.format,
         badge: item.badge,
         icon: item.icon,
+        tooltip: item.tooltip,
+        fieldActions: item.fieldActions,
         component:
           item.component ||
           getColumnRenderComponent(item.render, report, item.name),
@@ -141,10 +167,43 @@ function toSwitch(item) {
   })
 }
 
-// a function gets `page` first; a `{ component }` dialog stays as it is
+// a row title that throws is reported, and the row keeps its own title
+function toRowTitle(rowTitle, report) {
+  if (typeof rowTitle !== 'function') return undefined
+  return (row) =>
+    runReported(() => rowTitle(row), { report, path: 'rowTitle' }) ?? undefined
+}
+
+// a label that throws is reported, and the chip keeps its own text
+function toPageFilterLabel(label, report) {
+  if (typeof label !== 'function') return undefined
+  return (filters) =>
+    runReported(() => label(filters), { report, path: 'pageFilterLabel' }) ||
+    undefined
+}
+
+// a `when` that throws is reported and counts as false
+function toAutoReload(autoReload, report) {
+  if (!autoReload) return undefined
+  const { seconds, when } = autoReload
+  if (typeof seconds !== 'number' || typeof when !== 'function')
+    return undefined
+  const path = 'autoReload.when'
+  return {
+    seconds,
+    when: (row) =>
+      Boolean(runReported(() => when(row), { report, path, fallback: false })),
+  }
+}
+
+// a function gets `page` first; a `{ component }` dialog stays as it is; an
+// action (`form`, `run`, hooks) keeps its layer, which merge.js joins with
+// the other scripts' (mergeCreate)
 function toCreate(create, page, report) {
-  if (typeof create !== 'function') return create
-  return (values = {}) => runHandler(create, 'create', [page, values], report)
+  if (typeof create === 'function')
+    return (values = {}) => runHandler(create, 'create', [page, values], report)
+  if (!create || create.component) return create
+  return { actionLayers: [{ item: create, page, report, path: 'create' }] }
 }
 
 // a script function's result; a throw is reported and gives `fallback`

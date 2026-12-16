@@ -3,7 +3,7 @@ import json
 import frappe
 from frappe.query_builder import DocType
 
-from crm.api.session import CRM_ALLOWED_ROLES
+from crm.api.me import CRM_ALLOWED_ROLES
 
 DOCTYPES = ("CRM Deal", "CRM Lead")
 

@@ -5,7 +5,7 @@ import {
   BRIEF_QUERY,
   OLDER_LISTS,
 } from '@/utils/brief'
-import { call } from 'frappe-ui'
+import { get } from '@/composables/homeWidget'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -26,8 +26,8 @@ export function useBriefFilter() {
       const request = ++latestRequest
       listNames.value = null
       if (!list.value) return
-      const result = await call(
-        'crm.api.home.get_brief_records',
+      const result = await get(
+        'crm.api.home.ui.get_brief_records',
         list.value,
       ).catch(() => [])
       if (request === latestRequest) listNames.value = result

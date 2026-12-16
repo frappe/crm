@@ -60,7 +60,7 @@ async function load(layer) {
   editor.loading = true
   try {
     const state = await frappeRequest({
-      url: '/api/method/crm.api.sidebar.get_sidebar_layer',
+      url: '/api/method/crm.api.customize.ui.get_sidebar_layer',
       method: 'GET',
       params: { layer },
     })
@@ -230,7 +230,7 @@ export async function save() {
   if (refusal) return (editor.error = refusal)
   editor.saving = true
   try {
-    const saved = await call('crm.api.sidebar.save_sidebar_layer', {
+    const saved = await call('crm.api.customize.ui.save_sidebar_layer', {
       layer: editor.layer,
       items: Rows.toPayload(editor.rows),
       modified: editor.modified,
@@ -285,7 +285,7 @@ function askToDiscard(message, label, then) {
 
 export async function searchDoctypes(txt) {
   return frappeRequest({
-    url: '/api/method/crm.api.sidebar.search_sidebar_doctypes',
+    url: '/api/method/crm.api.customize.ui.search_sidebar_doctypes',
     method: 'GET',
     params: { txt },
   })

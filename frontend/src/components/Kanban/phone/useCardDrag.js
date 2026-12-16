@@ -1,39 +1,47 @@
+import { useLongPress } from '@/composables/useLongPress'
 import { inject, onBeforeUnmount, ref } from 'vue'
 
-const PRESS_MS = 400
-const SLOP_PX = 8
 const TAB_HOVER_MS = 250
 const EDGE_PX = 28
 const EDGE_MS = 500
 
 /**
- * A long press lifts a kanban card; moving first is a scroll or a swipe.
+ * A long-press (touch or pen) lifts a kanban card; moving first is a scroll or a swipe.
  * While lifted, the card follows the finger, a hovered stage tab opens its
  * stage, the screen edges turn the page, and letting go drops it.
  */
-export function useCardDrag({ root, getPage, goTo, stageIndex, onDrop }) {
+export function useCardDrag({
+  root,
+  pager,
+  getPage,
+  goTo,
+  stageIndex,
+  onDrop,
+}) {
   const cancelPull = inject('cancelPull', () => {})
   const drag = ref(null)
   const overStage = ref('')
-  let start = { x: 0, y: 0 }
-  let pressTimer = 0
+  let pressed = null
   let hoverTimer = 0
   let edgeTimer = 0
-  let justDropped = false
+
+  // a long-press in the cards' pager lifts the card whose pointerdown started it
+  useLongPress(pager, (event) => {
+    if (event === pressed?.event) lift(pressed.record)
+  })
 
   function press(event, record) {
     if (event.button !== 0) return
-    start = { x: event.clientX, y: event.clientY }
-    clearTimeout(pressTimer)
-    pressTimer = setTimeout(() => lift(record), PRESS_MS)
+    pressed = { event, record }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', release, { once: true })
     window.addEventListener('pointercancel', release, { once: true })
   }
 
   function lift(record) {
+    const { clientX, clientY } = pressed.event
     cancelPull()
-    drag.value = { record, ...toRoot(start.x, start.y) }
+    drag.value = { record, ...toRoot(clientX, clientY) }
     window.addEventListener('touchmove', blockScroll, { passive: false })
     navigator.vibrate?.(10)
   }
@@ -48,11 +56,7 @@ export function useCardDrag({ root, getPage, goTo, stageIndex, onDrop }) {
   }
 
   function move(event) {
-    if (!drag.value) {
-      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y)
-      if (moved > SLOP_PX) clearTimeout(pressTimer)
-      return
-    }
+    if (!drag.value) return
     Object.assign(drag.value, toRoot(event.clientX, event.clientY))
     const tab = document
       .elementFromPoint(event.clientX, event.clientY)
@@ -86,8 +90,9 @@ export function useCardDrag({ root, getPage, goTo, stageIndex, onDrop }) {
   }
 
   function release() {
-    for (const timer of [pressTimer, hoverTimer, edgeTimer]) clearTimeout(timer)
+    for (const timer of [hoverTimer, edgeTimer]) clearTimeout(timer)
     edgeTimer = 0
+    pressed = null
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', release)
     window.removeEventListener('pointercancel', release)
@@ -96,18 +101,10 @@ export function useCardDrag({ root, getPage, goTo, stageIndex, onDrop }) {
     onDrop(drag.value.record, overStage.value)
     drag.value = null
     overStage.value = ''
-    justDropped = true
-    setTimeout(() => (justDropped = false), 0)
-  }
-
-  // the click that ends a drop must not also open the card
-  function swallowClick(event) {
-    if (!justDropped) return
-    event.preventDefault()
-    event.stopPropagation()
   }
 
   onBeforeUnmount(release)
 
-  return { drag, overStage, press, swallowClick }
+  // useLongPress swallows the click that ends a drop
+  return { drag, overStage, press }
 }

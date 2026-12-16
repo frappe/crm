@@ -100,7 +100,7 @@ describe('CommentWriter', () => {
     click('Comment')
     await vi.waitFor(() => expect(sent).toHaveBeenCalled())
 
-    expect(call).toHaveBeenCalledWith('crm.api.comment.add_comment', {
+    expect(call).toHaveBeenCalledWith('crm.api.activity.add_comment', {
       reference_doctype: 'ToDo',
       reference_name: 'TODO-0001',
       content: '<p>@Ada, quote by Friday?</p>',

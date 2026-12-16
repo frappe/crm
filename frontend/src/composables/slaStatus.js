@@ -59,12 +59,25 @@ export function getSlaStatusCommands(current, onPick) {
   ]
 }
 
-/** "First response due Dec 8, 4:27 PM", or "Reply due …" on a rolling clock. */
+/** "First response due Dec 8, 4:27 PM", or "Next reply due …" on a rolling clock. */
 export function getSlaDueText(clock) {
   const label = clock.isRolling
-    ? __('Reply due {0}')
+    ? __('Next reply due {0}')
     : __('First response due {0}')
   return label.replace('{0}', formatDate(clock.dueAt, 'MMM D, h:mm A'))
+}
+
+/**
+ * The state SLAIcon draws: the clock's, else one read from a status with no deadline
+ * (Fulfilled is met; Failed is late once answered, else overdue).
+ */
+export function getSlaIconState(record, clock) {
+  if (clock) return clock.state
+  if (record.sla_status === 'Fulfilled') return 'met'
+  if (record.sla_status === 'Failed') {
+    return record.first_responded_on ? 'late' : 'overdue'
+  }
+  return ''
 }
 
 /** The SLA clock and status texts of a lead or deal, shared by the desktop section and the phone row. */
@@ -121,10 +134,10 @@ export function useSlaStatus(data, onPick) {
     }
   })
 
-  const label = computed(() => {
-    if (isReplied.value) return __('Replied')
-    return clock.value?.isRolling ? __('Reply') : __('First response')
-  })
+  /** The clock's name, kept after the reply: "Met in 42m" and the check say it is done. */
+  const label = computed(() =>
+    clock.value?.isRolling ? __('Next reply') : __('First response'),
+  )
 
   const timeText = computed(() => getSlaTimeText(clock.value))
   const dueText = computed(() => getSlaDueText(clock.value))

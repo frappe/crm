@@ -5,6 +5,11 @@ import { linkGroupsOf, parseLinkFilters } from '@/utils/fieldTransforms'
 const CHOICE_FIELDTYPES = ['Select', 'Autocomplete']
 const ATTACH_FIELDTYPES = ['Attach', 'Attach Image']
 
+// TODO: drop with the fallback once CRM's frappe pin has the kit's masked fields (frappe/frappe#49474)
+const KIT_DRAWS_MASKED = Boolean(
+  mapField({ fieldname: 'masked', fieldtype: 'Data', masked: 1 }, {}).masked,
+)
+
 /**
  * A CRM field, its layout entry with a script's overrides applied, as the
  * kit's field node. The caller has already decided `read_only` and `reqd`,
@@ -23,17 +28,45 @@ export function toFieldNode(
   )
   Object.assign(node, {
     label: __(field.label || field.fieldname),
-    readOnly: Boolean(field.read_only) || field.fieldtype === 'Read Only',
+    readOnly:
+      Boolean(field.read_only || field.masked) ||
+      field.fieldtype === 'Read Only',
     reqd: Boolean(field.reqd),
     filters: parseLinkFilters(field.link_filters, { doc, parent }) || undefined,
     groups: linkGroupsOf(field, doc, doctype),
   })
+  // the server sent a placeholder such as XXXXXXXX: the field reads it as plain text
+  if (field.masked) return maskedNode(node)
   if (CHOICE_FIELDTYPES.includes(field.fieldtype)) setChoices(node, field)
   if (isUserLink(field)) setUserPicker(node, users)
   if (field.fieldtype === 'Dropdown') setDropdown(node, field)
   if (ATTACH_FIELDTYPES.includes(field.fieldtype) && record)
     node.ui = { props: { transport: attachTo(record, field.fieldname) } }
   return node
+}
+
+// an older kit formats the placeholder by fieldtype (₹ 0.00, an empty date): draw it as Data, as desk does
+function maskedNode(node) {
+  if (KIT_DRAWS_MASKED) return node
+  return {
+    ...node,
+    masked: true,
+    fieldtype: 'Data',
+    options: undefined,
+    linkMark: undefined,
+    ui: undefined,
+  }
+}
+
+/** A child doctype's fields as a grid draws them, with the ones the server masks for the user marked. */
+export function withMaskedFields(meta) {
+  const masked = meta?.masked_fields || []
+  if (!masked.length) return meta?.fields
+  return meta.fields.map((field) =>
+    masked.includes(field.fieldname)
+      ? { ...field, masked: 1, read_only: 1 }
+      : field,
+  )
 }
 
 // the meta store's getFields turns a Link to User into `User` in its cached meta

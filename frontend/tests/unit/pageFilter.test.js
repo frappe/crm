@@ -1,8 +1,3 @@
-// dataImport.ts formats its rows through the timeline settings, which load FCRM Settings
-vi.mock('@/composables/useTimelinePreferences', () => ({
-  timestampCell: () => ({}),
-}))
-
 const {
   PAGE_FILTER_QUERY_KEYS,
   getPageFilterLabel,
@@ -24,6 +19,19 @@ describe('page filters', () => {
     const query = { filters: '{"organization":"Acme"}', linked_to: 'Acme' }
     expect(getPageQueryFilters(query)).toEqual({ organization: 'Acme' })
     expect(getPageFilterLabel(query)).toBe('Linked to Acme')
+  })
+
+  it("take a list script's label for a link's filters, else Linked to", () => {
+    const query = { filters: '{"status":"Pending"}', linked_to: 'Acme' }
+    const labeler = (filters) =>
+      filters.status ? `Only ${filters.status}` : ''
+    expect(getPageFilterLabel(query, '', labeler)).toBe('Only Pending')
+    const other = { filters: '{"owner":"a@b.com"}', linked_to: 'Acme' }
+    expect(getPageFilterLabel(other, '', labeler)).toBe('Linked to Acme')
+    // it names only a link's filters, not an import's records
+    expect(getPageFilterLabel(importQuery, '', () => 'Mine')).toBe(
+      'From import',
+    )
   })
 
   it("read one import's records", () => {

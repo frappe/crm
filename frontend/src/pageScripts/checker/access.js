@@ -1,4 +1,8 @@
-import { getKeyName, getObjectKeys } from './definition'
+import {
+  getDynamicMethodProblem,
+  getKeyName,
+  getObjectKeys,
+} from './definition'
 
 const SKIPPED_KEYS = new Set(['parent', 'loc', 'start', 'end', 'type'])
 const TABLE_COMMANDS = new Set(['rows', 'addRow', 'removeRow'])
@@ -12,14 +16,17 @@ const COLUMN = Symbol('column')
  * Checks what handlers and properties do with `page`: unknown commands,
  * assignments to `page`, fieldnames read or written on `page.doc` that the
  * doctype lacks, the method paths of literal `page.call('a.b')` with the keys
- * of a literal argument object, literal tab names of `page.tabs.activate`,
+ * of a literal argument object (a warning when the path is not a literal), literal tab names of `page.tabs.activate`,
  * and promises in a function that gives a property its value. A function's
  * parameters are as `functionParams` names them (`page` first unless the
  * schema says otherwise, such as `(value, row)` for a column's format), and
  * any parameter named `page` is `page`; `const doc = page.doc` and
  * `({ doc }) =>` follow. On a list, `page` names of another view are refused,
  * and with `rowFields` (what every row loads, plus `fetch`), a `row.<field>`
- * read of another field is refused: the row does not have it.
+ * read of another field is refused: the row does not have it. `commands` are
+ * the installed apps' declarations by app: `page.<app>.<command>` must be one,
+ * on a view it works on, with one object of the named arguments its `args`
+ * lists. An app in `otherApps` is on the bench but not installed.
  */
 export class AccessChecker {
   constructor({
@@ -32,6 +39,8 @@ export class AccessChecker {
     valueFunctions,
     rowFields,
     listFields,
+    commands = {},
+    otherApps = [],
     report,
   }) {
     this.schema = schema
@@ -44,6 +53,8 @@ export class AccessChecker {
     this.valueFunctions = valueFunctions
     this.rowFields = rowFields && new Set(rowFields)
     this.listFields = new Set(listFields)
+    this.commands = commands
+    this.otherApps = otherApps
     this.report = report
     this.promiseCommands = new Set(
       Object.entries(this.page.signatures)
@@ -55,6 +66,7 @@ export class AccessChecker {
       ...this.page.reads,
       ...Object.keys(this.page.groups),
       ...this.page.commands,
+      ...Object.keys(commands),
     ])
   }
 
@@ -245,6 +257,8 @@ export class AccessChecker {
       return this.checkField(getMemberName(next), next, accessLevel(next))
     if (this.page.groups[name] && next)
       return this.checkGroupCommand(name, next)
+    if (Object.hasOwn(this.commands, name) && next)
+      return this.checkAppCommand(name, next)
     if (parent.type === 'CallExpression' && parent.callee === node)
       this.checkCall(name, parent)
   }
@@ -261,14 +275,60 @@ export class AccessChecker {
       this.problem(path, 'not_on_page', message, node, known, 'error')
       return false
     }
-    this.problem(
-      `page.${name}`,
-      'unknown_command',
-      `Unknown page command '${name}'`,
-      node,
-      known,
-    )
+    const message = this.otherApps.includes(name)
+      ? `page.${name}: the ${name} app is not installed on this site`
+      : `Unknown page command '${name}'`
+    this.problem(`page.${name}`, 'unknown_command', message, node, [
+      ...known,
+      ...Object.keys(this.commands),
+    ])
     return false
+  }
+
+  // `page.<app>.<command>(args)`: a command of the app, on this view, with its named arguments
+  checkAppCommand(app, node) {
+    const name = getMemberName(node)
+    if (name == null) return
+    const commands = this.commands[app]
+    const path = `page.${app}.${name}`
+    if (!Object.hasOwn(commands, name)) {
+      const names = Object.keys(commands)
+      const message = `${path} does not exist; page.${app} has ${names.join(', ') || 'no commands'}`
+      const known = names.map((command) => `${app}.${command}`)
+      return this.problem(path, 'unknown_command', message, node, known)
+    }
+    const command = commands[name]
+    if (command.views && !command.views.includes(this.schema.view)) {
+      const message = `${path} works on ${command.views.join(', ')} pages only`
+      return this.problem(
+        path,
+        'not_on_page',
+        message,
+        node,
+        undefined,
+        'error',
+      )
+    }
+    const call = node.parent
+    if (call.type === 'CallExpression' && call.callee === node)
+      this.checkCommandArguments(path, command.args, call)
+  }
+
+  checkCommandArguments(path, args, call) {
+    const allowed = getArgumentNames(args)
+    const [first, ...rest] = call.arguments
+    const isObject = first?.type === 'ObjectExpression'
+    if (rest.length || (first && !isObject && isCertainValue(first))) {
+      const message = `${path} takes one object of named arguments: ${args}`
+      return this.problem(path, 'method_arguments', message, call)
+    }
+    if (!isObject || !allowed) return
+    for (const property of first.properties) {
+      const key = getKeyName(property)
+      if (key == null || allowed.includes(key)) continue
+      const message = `${path}() has no argument '${key}'; it takes ${args}`
+      this.problem(path, 'method_arguments', message, property, allowed)
+    }
   }
 
   checkGroupCommand(group, node) {
@@ -288,7 +348,7 @@ export class AccessChecker {
     }
     const call = node.parent
     if (call.type !== 'CallExpression' || call.callee !== node) return
-    if (group === 'fields' && FIELD_COMMANDS.has(name))
+    if (group === 'fields' && FIELD_COMMANDS.has(name) && !isInFormHook(call))
       this.checkField(getLiteral(call.arguments[0]), call, 'error')
     if (group === 'tabs' && name === 'activate')
       this.checkTab(getLiteral(call.arguments[0]), call)
@@ -308,6 +368,8 @@ export class AccessChecker {
 
   checkCall(name, call) {
     const first = getLiteral(call.arguments[0])
+    if (name === 'call' && first == null && call.arguments[0])
+      this.report(getDynamicMethodProblem('page.call', call))
     if (name === 'call' && first) {
       const method = {
         method: first,
@@ -398,6 +460,22 @@ export class AccessChecker {
   }
 }
 
+// `({number, medium?})` gives ['number', 'medium'], `()` none; null when it cannot be read
+function getArgumentNames(args) {
+  const match =
+    typeof args === 'string' && args.match(/^\(\s*(?:\{([^}]*)\})?\s*\)$/)
+  if (!match) return null
+  return (match[1] || '')
+    .split(',')
+    .map((name) => name.trim().split(/[?=:\s]/)[0])
+    .filter(Boolean)
+}
+
+// a value that is not an object, whatever the script does: a literal, a template, an array
+function isCertainValue(node) {
+  return ['Literal', 'TemplateLiteral', 'ArrayExpression'].includes(node.type)
+}
+
 // the names `page.call(path, args)` sends, when args is absent or an object literal
 function getCallArguments(node) {
   if (!node) return { names: [], complete: true }
@@ -414,6 +492,22 @@ function getPromiseMessage({ path, hasPage }, what) {
     `'${property}' must return its value at once, but ${what} a promise, and a promise is always truthy. ` +
     instead
   )
+}
+
+// inside an action's hook when the action has a form: page.fields are the
+// form's, of form.doctype, not the page's. A patch of an earlier action (no
+// run of its own, as a site script's on CRM's Create Lead) may have its form
+// there, so its hooks are not checked against the page's fields either.
+function isInFormHook(node) {
+  for (let child = node; child.parent; child = child.parent) {
+    const item = child.parent
+    if (child.type !== 'Property' || item.type !== 'ObjectExpression') continue
+    const has = (name) => item.properties.some((p) => p.key?.name === name)
+    const mayHaveForm = has('form') || !has('run')
+    if (mayHaveForm && ['beforeRun', 'defaults'].includes(child.key?.name))
+      return true
+  }
+  return false
 }
 
 // inside `if (page.isPhone)`, `page.isPhone ? … : …` or `page.isPhone && …`
@@ -480,7 +574,10 @@ function getMemberName(node) {
   return getLiteral(node.property)
 }
 
+// a string literal, or a template literal with no expressions
 function getLiteral(node) {
+  if (node?.type === 'TemplateLiteral' && !node.expressions.length)
+    return node.quasis[0].value.cooked
   return node?.type === 'Literal' && typeof node.value === 'string'
     ? node.value
     : null

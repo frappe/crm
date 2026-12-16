@@ -38,17 +38,15 @@
     <Button
       variant="ghost"
       :label="__('Or create leads manually')"
-      @click="showLeadModal = true"
+      @click="createFromList('CRM Lead')"
     />
   </div>
-  <LeadModal v-if="showLeadModal" v-model="showLeadModal" />
 </template>
 <script setup>
 import AvatarIcon from '@/components/Icons/AvatarIcon.vue'
 import GoogleIcon from '@/components/Icons/GoogleIcon.vue'
-import LeadModal from '@/components/Modals/LeadModal.vue'
+import { createFromList } from '@/utils/createRecord'
 import { ref } from 'vue'
 
 const name = ref('John Doe')
-const showLeadModal = ref(false)
 </script>

@@ -40,7 +40,7 @@
       @click="sheet = 'sort'"
     />
     <DropdownSheet
-      v-if="viewType !== 'list'"
+      v-if="viewType === 'kanban' || viewType === 'group_by'"
       :options="splitOptions"
       :title="isKanban ? __('Kanban columns') : __('Group by')"
     >
@@ -52,7 +52,7 @@
       />
     </DropdownSheet>
     <Button
-      v-else
+      v-else-if="viewType === 'list'"
       size="sm"
       variant="ghost"
       iconLeft="lucide-columns-3"
@@ -88,7 +88,7 @@ import Icon from '@/components/Icon.vue'
 import PhoneColumnsSheet from '@/components/ListViews/phone/PhoneColumnsSheet.vue'
 import PhoneFilterSheet from '@/components/ListViews/phone/PhoneFilterSheet.vue'
 import PhoneSortSheet from '@/components/ListViews/phone/PhoneSortSheet.vue'
-import { getSplitFields } from '@/utils/genericList'
+import { getViewSplitFields, withStandardUserFields } from '@/utils/genericList'
 import { getCrmColumns } from '@/utils/genericListView'
 import { computed, ref } from 'vue'
 
@@ -121,12 +121,14 @@ const splitFieldname = computed(() =>
 )
 
 const splitLabel = computed(() => {
-  const field = props.fields.find((f) => f.fieldname === splitFieldname.value)
+  const field = withStandardUserFields(props.fields).find(
+    (f) => f.fieldname === splitFieldname.value,
+  )
   return field ? __('By {0}', [__(field.label)]) : __('By field')
 })
 
 const splitOptions = computed(() =>
-  getSplitFields(props.fields).map((field) => ({
+  getViewSplitFields(props.fields, props.viewType).map((field) => ({
     label: __(field.label),
     selected: field.fieldname === splitFieldname.value,
     onClick: () => props.view.setSplitField(field.fieldname),

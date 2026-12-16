@@ -3,8 +3,8 @@
      records that exist. A phone draws a + and lists the menu in a sheet. -->
 <template>
   <DropdownSheet
-    v-if="action === 'menu'"
-    :options="menu"
+    v-if="items.length > 1"
+    :options="items"
     :title="__('Add {0}', [label])"
     align="end"
   >
@@ -16,27 +16,17 @@
     />
   </DropdownSheet>
   <Button
-    v-else-if="action === 'new'"
-    :label="__('New {0}', [label])"
-    v-bind="button || { iconLeft: 'lucide-plus' }"
-    @click="create"
-  />
-  <Button
-    v-else-if="action === 'link'"
-    :label="__('Add existing {0}', [label])"
-    v-bind="button || { iconLeft: 'lucide-link' }"
-    @click="pickExisting"
+    v-else-if="items.length"
+    :label="items[0].label"
+    v-bind="button || { iconLeft: items[0].icon }"
+    @click="items[0].onClick"
   />
 </template>
 
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
-import {
-  createLinkedRecord,
-  showLinkExisting,
-} from '@/components/GenericRecord/linkedListActions'
+import { getLinkedListItems } from '@/components/GenericRecord/linkedListActions'
 import { isPhone } from '@/composables/phone'
-import { getLinkedListAction } from '@/utils/pageExtensions'
 import { TAB_ACTION_BUTTON } from '@/utils/recordPagePhone'
 import { Button } from 'frappe-ui'
 import { computed } from 'vue'
@@ -65,38 +55,9 @@ const button = computed(() => {
 const emit = defineEmits(['linked'])
 
 const label = computed(() => __(props.label || props.doctype))
-const action = computed(() =>
-  getLinkedListAction(
-    props.linkedList.resource.data?.permissions,
-    props.addExisting,
-  ),
+
+// New and Add existing, as its right-click menus list them too
+const items = computed(() =>
+  getLinkedListItems({ ...props, onLinked: () => emit('linked') }),
 )
-
-// the linked doctype's list script `create`, else Quick Entry
-function create() {
-  return createLinkedRecord(props.doctype, props.linkedList)
-}
-
-function pickExisting() {
-  showLinkExisting({
-    doctype: props.doctype,
-    fieldname: props.fieldname,
-    value: props.value,
-    label: label.value,
-    onLinked: () => emit('linked'),
-  })
-}
-
-const menu = computed(() => [
-  {
-    label: __('New {0}', [label.value]),
-    icon: 'lucide-plus',
-    onClick: create,
-  },
-  {
-    label: __('Add existing {0}', [label.value]),
-    icon: 'lucide-link',
-    onClick: pickExisting,
-  },
-])
 </script>

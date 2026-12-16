@@ -8,7 +8,7 @@ const call = vi.fn((method, params) => {
     const tab = params.tab || replies.saved
     return Promise.resolve({ tab, total: replies[tab], items: [] })
   }
-  if (method === 'crm.api.home.get_brief_count') {
+  if (method === 'crm.api.home.ui.get_brief_count') {
     return Promise.resolve(replies[params.tab])
   }
   return Promise.resolve()
@@ -16,6 +16,7 @@ const call = vi.fn((method, params) => {
 
 vi.mock('frappe-ui', () => ({
   call: (...args) => call(...args),
+  frappeRequest: ({ url, params }) => call(url, params),
   toast: { error: vi.fn() },
 }))
 vi.mock('@/stores/users', () => ({
@@ -50,7 +51,7 @@ describe('useBrief', () => {
     const { setTab } = useBrief()
     await flushPromises()
     setTab('mine')
-    expect(call).toHaveBeenCalledWith('crm.api.home.set_brief_tab', {
+    expect(call).toHaveBeenCalledWith('crm.api.home.ui.set_brief_tab', {
       tab: 'mine',
     })
   })

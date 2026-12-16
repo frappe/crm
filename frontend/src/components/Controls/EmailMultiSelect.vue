@@ -168,8 +168,8 @@ const lastLoadedQuery = ref('')
 
 if (effectiveMode.value === 'contacts') {
   filterOptions.value = createResource({
-    url: 'crm.api.contact.search_emails',
-    method: 'POST',
+    url: 'crm.api.contact.ui.search_emails',
+    method: 'GET',
     cache: ['ContactEmails'],
     params: { txt: '' },
     transform: (data) => {

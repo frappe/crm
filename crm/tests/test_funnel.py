@@ -1,7 +1,7 @@
 import frappe
 from frappe.utils import add_days, getdate
 
-from crm.api.dashboard import get_funnel_conversion
+from crm.api.dashboard.charts import get_funnel_conversion
 from crm.api.home import get_widget_data
 from crm.tests.test_home import AGENT, MANAGER
 from crm.tests.test_home_widgets import HomeWidgetTestCase, status

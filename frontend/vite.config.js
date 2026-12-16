@@ -4,7 +4,9 @@ import vueJsx from '@vitejs/plugin-vue-jsx'
 import path from 'path'
 import { VitePWA } from 'vite-plugin-pwa'
 import frappeui from 'frappe-ui/vite'
+import frameworkUI from '../../frappe/ui/vite/index.js'
 import { whatsappUISource } from './whatsapp-ui.js'
+import { appPages } from './app-pages.js'
 import {
   absentCodePackAliases,
   frameworkUIExportAliases,
@@ -14,6 +16,10 @@ import {
 export default defineConfig(() => {
   const config = {
     plugins: [
+      // resolves what Flow's chat (@framework/ui/FlowChat) imports against this app
+      ...frameworkUI(),
+      // other bench apps' crm_pages folders: virtual:app-pages
+      appPages(),
       vue(),
       vueJsx(),
       VitePWA({
@@ -63,6 +69,11 @@ export default defineConfig(() => {
     resolve: {
       alias: [
         { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+        // the page files (record.js, list.js, views.json) live in the Python package
+        {
+          find: '@pages',
+          replacement: path.resolve(import.meta.dirname, '../crm/crm_pages'),
+        },
         // ahead of '@framework/ui': the exact subpaths its package.json exports
         ...frameworkUIExportAliases(),
         ...absentCodePackAliases(),
@@ -95,7 +106,7 @@ export default defineConfig(() => {
       // versions of prosemirror-model were loaded" on mention insert. Unlike
       // optimizeDeps (dev-only) this also applies to the production build.
       // @framework/ui is aliased to frappe's ui/src, so its own direct deps
-      // (leaflet, cropperjs, vuedraggable, marked, @codemirror/view) must also
+      // (leaflet, cropperjs, vuedraggable, marked, jsbarcode, @codemirror/view) must also
       // come from here: a bench
       // build never installs apps/frappe/ui/node_modules.
       dedupe: [
@@ -110,6 +121,8 @@ export default defineConfig(() => {
         'leaflet',
         'leaflet-draw',
         'leaflet.locatecontrol',
+        // the Barcode field's bars, loaded on its first use
+        'jsbarcode',
         // ConditionBuilder's drag handles; resolved from the host for the same reason
         'vuedraggable',
         // AutomationCanvas's flow editor; resolved from the host for the same reason

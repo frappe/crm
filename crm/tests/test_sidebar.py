@@ -7,8 +7,8 @@ import frappe
 from frappe.desk.doctype.custom_sidebar.address import SidebarAddress
 from frappe.tests import IntegrationTestCase
 
-from crm.api import sidebar as api
-from crm.api.sidebar import get_sidebar, get_sidebar_layer, save_sidebar_layer, search_sidebar_doctypes
+from crm.api.customize import ui as api
+from crm.api.customize.ui import get_sidebar, get_sidebar_layer, save_sidebar_layer, search_sidebar_doctypes
 from crm.fcrm import sidebar
 from crm.fcrm.sidebar import SIDEBAR, get_items_for_boot
 from crm.patches.v1_0 import add_customize_sidebar_menu_item
@@ -28,6 +28,7 @@ TODAY = [
 	"tasks",
 	"calendar",
 	"call_logs",
+	"chats",
 	"public_views",
 	"pinned_views",
 ]
@@ -210,6 +211,27 @@ class TestCRMSidebar(IntegrationTestCase):
 		frappe.set_user(AGENT)
 		self.assertEqual(keys(get_sidebar()), TODAY)
 
+	def test_a_section_icon_saves_and_follows_the_layers(self):
+		def change(items):
+			by_key(items, "public_views")["icon"] = "megaphone"
+			items.append({**new_section("Sales ops"), "icon": "briefcase"})
+
+		state = self.edit_site(change)
+		section = state["items"][-1]["key"]
+		self.edit_user(AGENT, lambda items: by_key(items, section).update(icon="target"))
+
+		frappe.set_user(AGENT)
+		icons = {item["key"]: item["icon"] for item in get_sidebar()}
+		self.assertEqual(icons["public_views"], "megaphone")
+		self.assertEqual(icons[section], "target")
+
+		frappe.set_user(OTHER_AGENT)
+		self.assertEqual(by_key(get_sidebar(), section)["icon"], "briefcase")
+
+		self.edit_user(AGENT, lambda items: by_key(items, section).update(icon=""))
+		frappe.set_user(AGENT)
+		self.assertEqual(by_key(get_sidebar(), section)["icon"], "briefcase")
+
 	def test_only_editor_roles_reach_the_site_layer(self):
 		frappe.set_user(AGENT)
 		with self.assertRaises(frappe.PermissionError):
@@ -316,6 +338,37 @@ class TestCRMSidebar(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "cannot go in Public Views"):
 			self.edit_site(place_after_public_views)
 
+	def test_a_moved_section_keeps_its_place(self):
+		def chats_last(items):
+			items.append(items.pop(next(i for i, item in enumerate(items) if item["key"] == "chats")))
+
+		saved = self.edit_site(chats_last)
+		self.assertEqual(keys(saved["items"])[-3:], ["public_views", "pinned_views", "chats"])
+		frappe.set_user(AGENT)
+		self.assertEqual(keys(get_sidebar())[-3:], ["public_views", "pinned_views", "chats"])
+
+	def test_a_section_a_user_moved_keeps_its_place(self):
+		def chats_below_public(items):
+			chats = items.pop(next(i for i, item in enumerate(items) if item["key"] == "chats"))
+			at = next(i for i, item in enumerate(items) if item["key"] == "pinned_views")
+			items.insert(at, chats)
+
+		saved = self.edit_user(AGENT, chats_below_public)
+		self.assertEqual(keys(saved["items"])[-3:], ["public_views", "chats", "pinned_views"])
+		frappe.set_user(AGENT)
+		self.assertEqual(keys(get_sidebar())[-3:], ["public_views", "chats", "pinned_views"])
+
+	def test_a_moved_view_section_keeps_its_place(self):
+		def pinned_first(items):
+			at = next(i for i, item in enumerate(items) if item["key"] == "public_views")
+			items.insert(
+				at, items.pop(next(i for i, item in enumerate(items) if item["key"] == "pinned_views"))
+			)
+
+		self.edit_site(pinned_first)
+		frappe.set_user(AGENT)
+		self.assertEqual(keys(get_sidebar())[-3:], ["chats", "pinned_views", "public_views"])
+
 	def test_two_sections_with_one_label_are_refused(self):
 		with self.assertRaisesRegex(frappe.ValidationError, duplicate_refusal_pattern("Ops")):
 			self.edit_site(lambda items: items.extend([new_section("Ops"), new_section("Ops")]))
@@ -390,7 +443,7 @@ class TestSidebarApiContracts(IntegrationTestCase):
 	def assert_whitelisted(self, method, http_method, args):
 		self.assertIn(method, frappe.whitelisted)
 		self.assertIn(http_method, frappe.allowed_http_methods_for_whitelisted_func[method])
-		self.assertEqual(method.__module__, "crm.api.sidebar")
+		self.assertEqual(method.__module__, "crm.api.customize.ui")
 		self.assertEqual(list(inspect.signature(method).parameters), args)
 
 	def assert_layer(self, state, layer):

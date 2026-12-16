@@ -80,7 +80,7 @@ export function useScheduledEmailActions(row, changed) {
       label: __('Send now'),
       onConfirm: () =>
         run(
-          'crm.api.email.send_scheduled_email_now',
+          'crm.api.activity.send_scheduled_email_now',
           __('Email sent'),
           __('Failed to send email'),
         ),
@@ -95,7 +95,7 @@ export function useScheduledEmailActions(row, changed) {
       return
     }
     const draft = await run(
-      'crm.api.email.cancel_scheduled_email',
+      'crm.api.activity.cancel_scheduled_email',
       __('Moved to the writer. Schedule it again when ready.'),
       __('Failed to edit scheduled email'),
     )
@@ -119,7 +119,7 @@ export function useScheduledEmailActions(row, changed) {
       theme: 'red',
       onConfirm: () =>
         run(
-          'crm.api.email.cancel_scheduled_email',
+          'crm.api.activity.cancel_scheduled_email',
           __('Scheduled email deleted'),
           __('Failed to delete scheduled email'),
         ),

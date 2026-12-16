@@ -99,14 +99,21 @@ function convertToDeal(selections, unselectAll) {
         onClick: ({ close }) => {
           capture('bulk_convert_to_deal')
           Array.from(selections).forEach((name) => {
-            call('crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal', {
+            call('crm.api.lead.convert_to_deal', {
               lead: name,
-            }).then(() => {
-              toast.success(__('Converted Successfully'))
-              list.value.reload()
-              unselectAll()
-              close()
             })
+              .then(() => {
+                toast.success(__('Converted Successfully'))
+                list.value.reload()
+                unselectAll()
+                close()
+              })
+              .catch((err) => {
+                toast.error(
+                  err.messages?.[0] || __('Failed to convert {0}', [name]),
+                )
+                close()
+              })
           })
         },
       },

@@ -12,7 +12,7 @@ import {
   FieldErrorsKey,
   UpdateKey,
 } from '@framework/ui/fields'
-import { createDocument, showCreateDocumentModal } from '@/composables/document'
+import { createDocument } from '@/composables/document'
 import { useFieldActions } from '@/composables/fieldActions'
 import { hasCreatePermission } from '@/data/permission'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
@@ -223,17 +223,13 @@ export function scriptErrors(overrides = {}) {
 
 /** Create in a Link opens CRM's quick entry; it resolves with the saved record, or null when closed. */
 const quickEntry = {
-  open: (doctype, { values }) =>
-    new Promise((resolve) => {
-      const close = (saved = null) => {
-        stop()
-        resolve(saved)
-      }
-      const stop = watch(showCreateDocumentModal, (open) => open || close())
-      createDocument(doctype, values, null, (saved) => close(saved || null))
-        // ERPNext's Item page stands in for a CRM Product, so no dialog opens
-        .then(() => showCreateDocumentModal.value || close())
-    }),
+  // the create form's promise settles once it closes; ERPNext's Item page
+  // stands in for a CRM Product, so no form opens
+  open: async (doctype, { values }) => {
+    let saved = null
+    await createDocument(doctype, values, null, (doc) => (saved = doc || null))
+    return saved
+  },
   useRight: (doctype) =>
     computed(() => {
       const target = toValue(doctype)

@@ -312,7 +312,9 @@ export function openWebsite(url) {
 }
 
 export function website(url) {
-  return url && url.replace(/^(?:https?:\/\/)?(?:www\.)?/i, '')
+  return (
+    url && url.replace(/^(?:https?:\/\/)?(?:www\.)?/i, '').replace(/\/$/, '')
+  )
 }
 
 export function htmlToText(html) {
@@ -327,10 +329,6 @@ export function isContentEmpty(html) {
   if (/<(img|video|iframe|table|hr)\b/i.test(html)) return false
   // .trim() also strips U+00A0 (nbsp), so whitespace-only content reads empty.
   return htmlToText(html).trim() === ''
-}
-
-export function startCase(str) {
-  return str.charAt(0).toUpperCase() + str.slice(1)
 }
 
 export function validateEmail(email) {
@@ -359,6 +357,11 @@ export function parseAssignees(assignees) {
     image: getUser(user).user_image,
     label: getUser(user).full_name,
   }))
+}
+
+/** An owner or modified_by cell in the older lists: the user's name, filtering on the ID. */
+export function getUserCell(user) {
+  return { name: user, label: usersStore().getUser(user).full_name }
 }
 
 async function getFormScript(row, obj) {

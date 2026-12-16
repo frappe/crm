@@ -1,6 +1,6 @@
 import frappe
 
-from crm.api.user import FLOW_ROLE
+from crm.api.team.roles import FLOW_ROLE
 from crm.fcrm.doctype.crm_dashboard.home_scope import sales_users
 
 

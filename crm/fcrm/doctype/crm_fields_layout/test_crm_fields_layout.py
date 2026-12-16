@@ -7,12 +7,19 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import (
+from crm.api.record import ui
+from crm.api.record.fields_layout import (
 	get_default_layout,
 	get_fields_layout,
 	get_sidepanel_sections,
 )
+from crm.fcrm.doctype.crm_fields_layout import crm_fields_layout
 from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel
+from crm.tests.test_record_api import DeprecatedPathRules
+
+SAVED_LAYOUT = [
+	{"name": "first_tab", "sections": [{"name": "s", "columns": [{"name": "c", "fields": ["status"]}]}]}
+]
 
 
 class TestCRMFieldsLayout(IntegrationTestCase):
@@ -250,3 +257,35 @@ class TestCRMFieldsLayout(IntegrationTestCase):
 
 		stored = self._get_stored_layout("CRM Deal", "Data Fields")
 		self.assertEqual(stored[0]["sections"][0]["columns"][0]["fields"], ["website", "territory"])
+
+
+class TestFieldsLayoutDeprecatedPaths(DeprecatedPathRules, IntegrationTestCase):
+	deprecated_module = crm_fields_layout
+	moved = frozenset({"get_fields_layout", "get_sidepanel_sections", "save_fields_layout"})
+
+
+class TestSaveFieldsLayout(IntegrationTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_saves_a_list_and_returns_it(self):
+		self.assertEqual(ui.save_fields_layout("ToDo", "Data Fields", SAVED_LAYOUT), SAVED_LAYOUT)
+		stored = frappe.db.get_value("CRM Fields Layout", {"dt": "ToDo", "type": "Data Fields"}, "layout")
+		self.assertEqual(json.loads(stored), SAVED_LAYOUT)
+
+	def test_old_path_takes_and_returns_json_text(self):
+		saved = crm_fields_layout.save_fields_layout("ToDo", "Grid Row", json.dumps(SAVED_LAYOUT))
+		self.assertEqual(json.loads(saved), SAVED_LAYOUT)
+		self.assertEqual(
+			get_fields_layout("ToDo", "Grid Row")[0]["sections"][0]["columns"][0]["fields"][0]["fieldname"],
+			"status",
+		)
+
+	def test_needs_write_on_fields_layout(self):
+		frappe.set_user("Guest")
+		try:
+			self.assertRaises(
+				frappe.PermissionError, ui.save_fields_layout, "ToDo", "Data Fields", SAVED_LAYOUT
+			)
+		finally:
+			frappe.set_user("Administrator")

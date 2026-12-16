@@ -101,21 +101,14 @@ const emit = defineEmits(['reload'])
 const { capture } = useTelemetry()
 
 const fields = createResource({
-  url: 'crm.api.doc.get_fields',
-  cache: ['fields', props.doctype],
+  url: 'crm.api.lists.ui.get_fields',
+  method: 'GET',
+  // the fields a user can set: neither hidden nor read only
+  cache: ['crm-settable-fields', props.doctype],
   params: {
     doctype: props.doctype,
   },
-  transform: (data) => {
-    // `description` renders as a second line in the dropdown, which has no
-    // max width, so a long one stretches the whole list.
-    return (
-      data
-        .filter((f) => f.hidden == 0 && f.read_only == 0)
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        .map(({ description, ...f }) => ({ ...f, value: f.fieldname }))
-    )
-  },
+  transform: (data) => data.map((f) => ({ ...f, value: f.fieldname })),
 })
 
 onMounted(() => {

@@ -20,12 +20,12 @@ context needs `layout` and `link_options` from crm.www.crm_form.form_fields_cont
                   <textarea id="{{ f.fieldname|e }}" name="{{ f.fieldname|e }}" placeholder="{{ f.placeholder|e }}" {% if f.reqd %}required{% endif %}></textarea>
                   {% elif f.fieldtype == "Select" %}
                   <select id="{{ f.fieldname|e }}" name="{{ f.fieldname|e }}" {% if f.reqd %}required{% endif %}>
-                    <option value="">Select…</option>
+                    <option value="">{{ _("Select…")|e }}</option>
                     {% for opt in f.options.split("\n") %}{% if opt %}<option value="{{ opt|e }}">{{ opt|e }}</option>{% endif %}{% endfor %}
                   </select>
                   {% elif f.fieldtype == "Link" %}
                   <select id="{{ f.fieldname|e }}" name="{{ f.fieldname|e }}" {% if f.reqd %}required{% endif %}>
-                    <option value="">{{ (f.placeholder or "Select…")|e }}</option>
+                    <option value="">{{ (f.placeholder or _("Select…"))|e }}</option>
                     {% for opt in link_options.get(f.fieldname, []) %}<option value="{{ opt.value|e }}">{{ opt.label|e }}</option>{% endfor %}
                   </select>
                   {% elif f.fieldtype in ("Int", "Float", "Currency", "Percent") %}

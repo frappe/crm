@@ -34,8 +34,9 @@ const emit = defineEmits(['change'])
 
 const current = computed(() => props.period || 'last_month')
 
-// Keys match PERIOD_DAYS in home_layout.py.
+// Keys match PERIODS in home_layout.py.
 const defaultLabels = {
+  this_month: __('This month'),
   last_week: __('Last week'),
   last_month: __('Last month'),
   last_3_months: __('Last 3 months'),

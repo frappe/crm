@@ -11,7 +11,13 @@ import {
   isPageWord,
   setPageRoutes,
 } from '@/utils/doctypeRoutes'
+import { getDefaultViewType, getViewTypes } from '@/pageFiles/views'
 import { withLayerHash } from '@/utils/layerHash'
+import { hasChatPage } from '@/utils/chat'
+import {
+  afterRecordDialogNavigation,
+  getRecordDialogRedirect,
+} from '@/utils/recordDialog'
 
 let setupChecked = false
 
@@ -32,6 +38,21 @@ function getSetupRedirect(to) {
 // a standard view's filters live in the query; only the open view remounts a list
 function getListViewKey(route) {
   return `${route.path}?view=${route.query.view ?? ''}`
+}
+
+// A note, task or call log opens in a dialog over the page it was opened on
+// (utils/recordDialog): its list renders only when nothing is under it. Its
+// full record page is <address>/page. `list` is the list route's component and props.
+function dialogRecordRoutes(word, name, param, doctype, list) {
+  return [
+    { path: `/${word}/:${param}`, name, ...list },
+    {
+      path: `/${word}/:${param}/page`,
+      name: `${name} Page`, // BUILT_IN_PAGES' fullPage
+      component: () => import('@/pages/GenericRecord.vue'),
+      props: (route) => ({ doctype, name: route.params[param] }),
+    },
+  ]
 }
 
 const routes = [
@@ -56,7 +77,7 @@ const routes = [
     alias: '/leads',
     path: '/leads/view/:viewType?',
     name: 'Leads',
-    component: () => import('@/pages/GenericList.vue'),
+    component: () => import('@/pages/GenericListRoute.vue'),
     props: { doctype: 'CRM Lead' },
     meta: { viewKey: getListViewKey },
   },
@@ -71,7 +92,7 @@ const routes = [
     alias: '/deals',
     path: '/deals/view/:viewType?',
     name: 'Deals',
-    component: () => import('@/pages/GenericList.vue'),
+    component: () => import('@/pages/GenericListRoute.vue'),
     props: { doctype: 'CRM Deal' },
     meta: { viewKey: getListViewKey },
   },
@@ -81,25 +102,39 @@ const routes = [
     component: () => import('@/pages/GenericRecord.vue'),
     props: (route) => ({ doctype: 'CRM Deal', name: route.params.dealId }),
   },
+  // the Notes list is the generic list page; it opens on Cards (views.json)
   {
     alias: '/notes',
     path: '/notes/view/:viewType?',
     name: 'Notes',
-    component: () => import('@/pages/Notes.vue'),
+    component: () => import('@/pages/GenericListRoute.vue'),
+    props: { doctype: 'FCRM Note' },
+    meta: { viewKey: getListViewKey },
   },
+  ...dialogRecordRoutes('notes', 'Note', 'noteId', 'FCRM Note', {
+    component: () => import('@/pages/GenericListRoute.vue'),
+    props: { doctype: 'FCRM Note' },
+  }),
+  // the Tasks list is the generic list page, as Leads and Deals are
   {
     alias: '/tasks',
     path: '/tasks/view/:viewType?',
     name: 'Tasks',
-    component: () => import('@/pages/Tasks.vue'),
+    component: () => import('@/pages/GenericListRoute.vue'),
+    props: { doctype: 'CRM Task' },
+    meta: { viewKey: getListViewKey },
   },
+  ...dialogRecordRoutes('tasks', 'Task', 'taskId', 'CRM Task', {
+    component: () => import('@/pages/GenericListRoute.vue'),
+    props: { doctype: 'CRM Task' },
+  }),
   // Contact and CRM Organization moved onto the generic pages; their routes keep
   // their names and paths, so saved views, landing pages and links still find them
   {
     alias: '/contacts',
     path: '/contacts/view/:viewType?',
     name: 'Contacts',
-    component: () => import('@/pages/GenericList.vue'),
+    component: () => import('@/pages/GenericListRoute.vue'),
     props: { doctype: 'Contact' },
     meta: { viewKey: getListViewKey },
   },
@@ -113,7 +148,7 @@ const routes = [
     alias: '/organizations',
     path: '/organizations/view/:viewType?',
     name: 'Organizations',
-    component: () => import('@/pages/GenericList.vue'),
+    component: () => import('@/pages/GenericListRoute.vue'),
     props: { doctype: 'CRM Organization' },
     meta: { viewKey: getListViewKey },
   },
@@ -126,17 +161,27 @@ const routes = [
       name: route.params.organizationId,
     }),
   },
+  // the Call Logs list is the generic list page
   {
     alias: '/call-logs',
     path: '/call-logs/view/:viewType?',
     name: 'Call Logs',
-    component: () => import('@/pages/CallLogs.vue'),
+    component: () => import('@/pages/GenericListRoute.vue'),
+    props: { doctype: 'CRM Call Log' },
+    meta: { viewKey: getListViewKey },
   },
+  ...dialogRecordRoutes('call-logs', 'Call Log', 'callLogId', 'CRM Call Log', {
+    component: () => import('@/pages/GenericListRoute.vue'),
+    props: { doctype: 'CRM Call Log' },
+  }),
+  // the Data Imports list is the generic list page; a row opens the wizard page
   {
     alias: '/data-import',
     path: '/data-import/view/:viewType?',
     name: 'Data Imports',
-    component: () => import('@/pages/DataImports.vue'),
+    component: () => import('@/pages/GenericListRoute.vue'),
+    props: { doctype: 'Data Import' },
+    meta: { viewKey: getListViewKey },
   },
   {
     path: '/calendar',
@@ -157,13 +202,20 @@ const routes = [
     component: () => import('@/pages/DataImport.vue'),
     meta: { viewKey: 'data-import' },
   },
+  // one page across chats, so Flow's chat stays mounted when the chat changes
+  {
+    path: '/chat/:session?',
+    name: 'Chat',
+    component: () => import('@/pages/Chat.vue'),
+    meta: { viewKey: 'chat' },
+  },
   {
     // Pages win their words; a doctype whose slug is one also opens under
     // /app/. The view type is required, so /<slug>/view is a record named "view".
     alias: ['/:slug', '/app/:slug', '/app/:slug/view/:viewType'],
     path: '/:slug/view/:viewType',
     name: 'Generic List',
-    component: () => import('@/pages/GenericList.vue'),
+    component: () => import('@/pages/GenericListRoute.vue'),
     props: (route) => ({ slug: route.params.slug }),
     meta: { viewKey: getListViewKey },
   },
@@ -296,7 +348,18 @@ export async function getListViewRedirect(to, doctype) {
     const standardDefault = STANDARD_VIEW_TYPES.find(
       (type) => standardViews.value?.[doctype + ' ' + type]?.is_default,
     )
-    return listRoute(standardDefault || defaultView?.type || 'list')
+    // the user's own default wins over the doctype's (its views.json)
+    return listRoute(
+      standardDefault || defaultView?.type || getDefaultViewType(doctype),
+    )
+  }
+
+  // a view type the doctype does not offer, such as cards on Leads
+  if (
+    STANDARD_VIEW_TYPES.includes(viewType) &&
+    !getViewTypes(doctype).includes(viewType)
+  ) {
+    return listRoute(getDefaultViewType(doctype))
   }
 
   if (!STANDARD_VIEW_TYPES.includes(viewType)) {
@@ -319,6 +382,7 @@ router.beforeEach(async (to, from, routerNext) => {
 
   const { isLoggedIn } = sessionStore()
   const { users, isCrmUser } = usersStore()
+  let dialogRedirect
 
   if (isLoggedIn) {
     const redirect = getSetupRedirect(to)
@@ -354,8 +418,12 @@ router.beforeEach(async (to, from, routerNext) => {
     else next()
   } else if (!isLoggedIn) {
     window.location.href = '/login?redirect-to=/crm'
+  } else if (to.name === 'Chat' && !hasChatPage()) {
+    next({ name: 'Home' })
   } else if (to.matched.length === 0) {
     next({ name: 'Invalid Page' })
+  } else if ((dialogRedirect = getRecordDialogRedirect(to, from))) {
+    next(dialogRedirect)
   } else if (['Generic List', 'Generic Record'].includes(to.name)) {
     next(await getGenericRouteRedirect(to))
   } else if (
@@ -367,5 +435,9 @@ router.beforeEach(async (to, from, routerNext) => {
     next()
   }
 })
+
+router.afterEach((to, from, failure) =>
+  afterRecordDialogNavigation(router, to, from, failure),
+)
 
 export default router

@@ -6,10 +6,12 @@ import {
   absentCodePackAliases,
   frameworkUIExportAliases,
 } from './framework-ui.js'
+import { appPages } from './app-pages.js'
 
 export default defineConfig({
   // vueJsx: utils/dialogs.jsx draws createDialog's dialogs
-  plugins: [vue(), vueJsx()],
+  // appPages([]): no other app's folder, so tests do not depend on the bench
+  plugins: [vue(), vueJsx(), appPages([])],
   test: {
     globals: true,
     environment: 'happy-dom',
@@ -47,6 +49,7 @@ export default defineConfig({
       'leaflet',
       'leaflet-draw',
       'leaflet.locatecontrol',
+      'jsbarcode',
       'vuedraggable',
       '@vue-flow/core',
       '@vue-flow/background',
@@ -76,6 +79,10 @@ export default defineConfig({
     ],
     alias: [
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+      {
+        find: '@pages',
+        replacement: path.resolve(import.meta.dirname, '../crm/crm_pages'),
+      },
       ...absentCodePackAliases(),
       {
         find: /^~icons\/.*/,

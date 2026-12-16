@@ -1,12 +1,11 @@
 # Copyright (c) 2024, Frappe Technologies Pvt. Ltd. and Contributors
 # See license.txt
 
-import json
-
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.fcrm.doctype.fcrm_settings.fcrm_settings import after_migrate
+from crm.form_layout.site_layout import get_layout, get_site_layout, set_site_layout
 
 FORECASTING_FIELDS = ["expected_closure_date", "probability", "expected_deal_value"]
 
@@ -16,7 +15,7 @@ class TestFCRMSettings(IntegrationTestCase):
 		frappe.db.rollback()
 
 	def get_quick_entry_sections(self):
-		layout = json.loads(frappe.db.get_value("CRM Fields Layout", "CRM Deal-Quick Entry", "layout"))
+		layout = get_layout("CRM Deal", "Quick Entry")
 		if any("sections" in item for item in layout):
 			return [section for tab in layout for section in tab.get("sections", [])]
 		return layout
@@ -56,8 +55,7 @@ class TestFCRMSettings(IntegrationTestCase):
 		"""Fields already placed in the layout by a manager should not be duplicated"""
 		self.set_forecasting(0)
 
-		doc = frappe.get_doc("CRM Fields Layout", "CRM Deal-Quick Entry")
-		layout = json.loads(doc.layout)
+		layout = get_layout("CRM Deal", "Quick Entry")
 		custom_section = {
 			"name": "custom_section",
 			"columns": [{"name": "custom_column", "fields": ["expected_deal_value"]}],
@@ -66,8 +64,7 @@ class TestFCRMSettings(IntegrationTestCase):
 			layout[-1]["sections"].append(custom_section)
 		else:
 			layout.append(custom_section)
-		doc.layout = json.dumps(layout)
-		doc.save(ignore_permissions=True)
+		set_site_layout("CRM Deal", "Quick Entry", layout)
 
 		self.set_forecasting(1)
 
@@ -81,7 +78,7 @@ class TestFCRMSettings(IntegrationTestCase):
 		self.set_forecasting(0)
 		self.set_forecasting(1)
 
-		sections = json.loads(frappe.db.get_value("CRM Fields Layout", "CRM Deal-Side Panel", "layout"))
+		sections = get_layout("CRM Deal", "Side Panel")
 		section = next((s for s in sections if s.get("name") == "forecasted_sales_section"), None)
 		self.assertIsNotNone(section)
 		self.assertEqual(section.get("label"), "Forecasted Sales")
@@ -91,24 +88,33 @@ class TestFCRMSettings(IntegrationTestCase):
 			self.assertEqual(sections[0].get("name"), "forecasted_sales_section")
 
 		self.set_forecasting(0)
-		sections = json.loads(frappe.db.get_value("CRM Fields Layout", "CRM Deal-Side Panel", "layout"))
+		sections = get_layout("CRM Deal", "Side Panel")
 		self.assertFalse(any(s.get("name") == "forecasted_sales_section" for s in sections))
 
 	def test_forecasting_adds_section_to_quick_entry_with_tabs_layout(self):
 		"""Layouts saved from the layout editor are wrapped in tabs and should also work"""
 		self.set_forecasting(0)
 
-		doc = frappe.get_doc("CRM Fields Layout", "CRM Deal-Quick Entry")
-		layout = json.loads(doc.layout)
+		layout = get_layout("CRM Deal", "Quick Entry")
 		if not any("sections" in item for item in layout):
-			doc.layout = json.dumps([{"name": "first_tab", "sections": layout}])
-			doc.save(ignore_permissions=True)
+			set_site_layout("CRM Deal", "Quick Entry", [{"name": "first_tab", "sections": layout}])
 
 		self.set_forecasting(1)
 
 		fields = self.get_quick_entry_fields()
 		for field in FORECASTING_FIELDS:
 			self.assertIn(field, fields)
+
+	def test_forecasting_off_again_leaves_the_app_layout(self):
+		"""With no site layout, forecasting edits the app's; turned off again, the app file draws."""
+		self.set_forecasting(0)
+		frappe.db.delete("CRM Fields Layout", {"dt": "CRM Deal", "type": "Quick Entry"})
+
+		self.set_forecasting(1)
+		self.assertIn("expected_deal_value", self.get_quick_entry_fields())
+
+		self.set_forecasting(0)
+		self.assertIsNone(get_site_layout("CRM Deal", "Quick Entry"))
 
 	def append_menu_item(self, settings, **values):
 		return settings.append(

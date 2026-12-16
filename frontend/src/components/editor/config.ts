@@ -28,7 +28,7 @@ import { markRaw, type MaybeRefOrGetter } from 'vue'
 import EditorMoreMenu from '@/components/editor/EditorMoreMenu.vue'
 
 /** A mentionable user as the editor expects it. `value` is the email; the editor
- *  stores it as `data-id`, which `extract_mentions` (crm/api/comment.py) reads. */
+ *  stores it as `data-id`, which `extract_mentions` (crm/api/activity/comment.py) reads. */
 export interface MentionItem {
   value: string
   label: string

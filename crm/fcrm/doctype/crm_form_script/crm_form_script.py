@@ -26,6 +26,7 @@ class CRMFormScript(Document):
 		dt: DF.Link
 		enabled: DF.Check
 		is_standard: DF.Check
+		priority: DF.Int
 		script: DF.Code | None
 		summary: DF.SmallText | None
 		view: DF.Literal["Form", "List", "Kanban"]
@@ -79,6 +80,8 @@ def get_form_script(dt, view="Form"):
 		.where(FormScript.dt == dt)
 		.where(FormScript.view == view)
 		.where(FormScript.enabled == 1)
+		.orderby(FormScript.priority)
+		.orderby(FormScript.creation)
 	)
 
 	doc = query.run(as_dict=True)

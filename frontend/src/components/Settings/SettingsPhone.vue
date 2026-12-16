@@ -109,7 +109,10 @@
           </h1>
           <div id="settings-phone-actions" class="flex shrink-0 gap-2" />
         </header>
-        <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div
+          ref="pageContainer"
+          class="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        >
           <component :is="page.component" :key="page.key" />
         </div>
         <DiscardSaveBar
@@ -129,6 +132,7 @@ import DiscardSaveBar from '@/components/DiscardSaveBar.vue'
 import Icon from '@/components/Icon.vue'
 import { useSettingsTabs } from '@/components/Settings/settingsTabs'
 import { provideSettingsPhone } from '@/components/Settings/settingsPhone'
+import { useSettingReveal } from '@/components/Settings/revealSetting'
 import { providePhonePickers, useBackClose } from '@/composables/phone'
 import {
   showSettings,
@@ -138,7 +142,7 @@ import {
   showSettingsList,
 } from '@/composables/settings'
 import { Avatar, Button } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 const ROLE_LABELS = {
   'System Manager': __('Admin'),
@@ -149,6 +153,8 @@ const ROLE_LABELS = {
 const { tabs, pages, user } = useSettingsTabs()
 const { subpage, saveBar } = provideSettingsPhone()
 providePhonePickers()
+const pageContainer = ref(null)
+useSettingReveal(() => pageContainer.value)
 
 const profilePage = computed(() => pages.value[0])
 const phoneGroups = computed(() =>

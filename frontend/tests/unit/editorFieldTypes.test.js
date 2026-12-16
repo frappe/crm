@@ -61,14 +61,7 @@ const DOCFIELD_TYPES = [
 const BREAKS = ['Section Break', 'Column Break', 'Tab Break']
 
 // the kit has no control for these, so no editor offers them (owner, frappe/crm#3803)
-const WITHOUT_CONTROL = [
-  'Attachment Gallery',
-  'Barcode',
-  'Fold',
-  'Icon',
-  'Signature',
-  'Vue Component',
-]
+const WITHOUT_CONTROL = ['Fold', 'Vue Component']
 
 // what each editor leaves out
 const LEFT_OUT = {
@@ -80,12 +73,20 @@ const LEFT_OUT = {
     'Table MultiSelect',
     'Image',
   ],
+  gridRow: [
+    ...BREAKS,
+    ...WITHOUT_CONTROL,
+    'Table',
+    'Table MultiSelect',
+    'Attachment Gallery',
+  ],
   gridColumns: [
     ...BREAKS,
     ...WITHOUT_CONTROL,
     'Table',
     'Table MultiSelect',
     'Image',
+    'Attachment Gallery',
   ],
 }
 
@@ -107,7 +108,13 @@ describe('isGridColumn', () => {
   it('keeps a column the kit cannot draw, not breaks or tables', () => {
     for (const fieldtype of ['Data', 'Barcode', 'Signature', 'Icon'])
       expect(isGridColumn({ fieldtype }), fieldtype).toBe(true)
-    for (const fieldtype of [...BREAKS, 'Table', 'Table MultiSelect', 'Image'])
+    for (const fieldtype of [
+      ...BREAKS,
+      'Table',
+      'Table MultiSelect',
+      'Image',
+      'Attachment Gallery',
+    ])
       expect(isGridColumn({ fieldtype }), fieldtype).toBe(false)
   })
 })

@@ -91,11 +91,14 @@ describe('getUnsubscribedEmails', () => {
     expect(await getUnsubscribedEmails('Contact', 'Ada', emails)).toEqual([
       'ada@example.com',
     ])
-    expect(call).toHaveBeenCalledWith('crm.api.get_unsubscribed_emails', {
-      emails,
-      doctype: 'Contact',
-      name: 'Ada',
-    })
+    expect(call).toHaveBeenCalledWith(
+      'crm.api.activity.get_unsubscribed_emails',
+      {
+        emails,
+        doctype: 'Contact',
+        name: 'Ada',
+      },
+    )
   })
 })
 

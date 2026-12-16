@@ -18,6 +18,8 @@ vi.mock('@/components/LayoutHeader.vue', () => ({
   },
 }))
 vi.mock('frappe-ui', () => ({
+  Tooltip: { render: () => null },
+  KeyboardShortcut: { render: () => null },
   Dropdown: {
     props: ['options'],
     setup: (props) => () => (dropdowns.push(props.options), null),
@@ -28,12 +30,17 @@ vi.mock('frappe-ui', () => ({
   toast: { error: () => {} },
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: () => {} }) }))
+// Import opens the import dialog over the list
+const openDataImport = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/dataImportDialog', () => ({ openDataImport }))
 vi.mock('@/stores/users', () => ({
   usersStore: () => ({ isManager: () => false }),
 }))
 vi.mock('@/components/Kanban/KanbanSettings.vue', () => ({
   default: { render: () => null },
 }))
+// Save as default for everyone asks in a dialog
+vi.mock('@/utils/dialogs', () => ({ createDialog: () => {} }))
 vi.mock('@/composables/genericKanbanView', () => ({
   useGenericKanbanActions: () => ({ setSettings: () => {} }),
 }))
@@ -83,6 +90,16 @@ describe('Breakdown in the phone list ⋯ sheet', () => {
     const permissions = { export: true, import: true }
     await draw(PhoneListHeader, { ...props, permissions, viewType: 'kanban' })
     expect(labels(sheets.at(-1))).toEqual(['Import'])
+  })
+
+  it('Import opens the import dialog for the list', async () => {
+    const permissions = { import: true }
+    await draw(PhoneListHeader, { ...props, permissions, viewType: 'kanban' })
+    sheets
+      .at(-1)[0]
+      .options.find((o) => o.label === 'Import')
+      .onClick()
+    expect(openDataImport).toHaveBeenCalledWith('Contact')
   })
 })
 

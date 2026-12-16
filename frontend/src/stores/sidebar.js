@@ -12,12 +12,12 @@ const STANDARD_ITEMS = [
     child: 0,
   })),
   ...[
-    ['public_views', 'Public Views'],
-    ['pinned_views', 'Pinned Views'],
-  ].map(([key, label]) => ({
-    key,
+    { key: 'chats', label: 'Chats', keep_closed: 1 },
+    { key: 'public_views', label: 'Public Views', keep_closed: 0 },
+    { key: 'pinned_views', label: 'Pinned Views', keep_closed: 0 },
+  ].map((section) => ({
+    ...section,
     type: 'View Section',
-    label,
     collapsible: 1,
     child: 0,
   })),
@@ -28,7 +28,7 @@ export const sidebarItems = ref(window.crm_sidebar || STANDARD_ITEMS)
 
 export async function reloadSidebar() {
   sidebarItems.value = await frappeRequest({
-    url: '/api/method/crm.api.sidebar.get_sidebar',
+    url: '/api/method/crm.api.customize.ui.get_sidebar',
     method: 'GET',
   })
 }

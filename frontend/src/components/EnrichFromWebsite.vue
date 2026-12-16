@@ -60,7 +60,7 @@
 
 <script setup>
 import { ref, computed, h, onMounted, onBeforeUnmount } from 'vue'
-import { Button, Spinner, Tooltip, call, toast } from 'frappe-ui'
+import { Button, Spinner, Tooltip, call, frappeRequest, toast } from 'frappe-ui'
 import Icon from '@/components/Icon.vue'
 import ConfirmSheet from '@/components/GenericRecord/phone/ConfirmSheet.vue'
 import { isPhone } from '@/composables/phone'
@@ -86,7 +86,7 @@ const confirmation = ref(null)
 const isConfirmOpen = ref(false)
 
 const { $socket } = globalStore()
-const { organizations } = organizationsStore()
+const organizations = organizationsStore()
 const { capture } = useTelemetry()
 const { doctypeMeta } = getMeta(props.doctype)
 // Shared per-record document resource. `enriching` on it lets the Data tab
@@ -218,18 +218,20 @@ function finish(payload) {
 // Refresh everything a finished run or an undo changes.
 function afterChange() {
   reloadEnrichedFields(props.doctype, props.docname)
-  // Re-validate the cached organizations store so list views (whose logos/names
-  // are read from it) reflect this update even if no list page was open to catch
-  // it — otherwise navigating back to a list serves stale cached data.
+  // the Contacts list reads organization logos from this store
   organizations.reload()
   emit('done') // parent reloads the document + side panel — no manual refresh
 }
 
 async function loadStatus() {
   try {
-    return await call('crm.domain_enrichment.api.get_status', {
-      reference_doctype: props.doctype,
-      reference_name: props.docname,
+    return await frappeRequest({
+      url: 'crm.api.integrations.enrichment.get_status',
+      method: 'GET',
+      params: {
+        reference_doctype: props.doctype,
+        reference_name: props.docname,
+      },
     })
   } catch {
     // Status only resumes a run in progress; the button works without it.
@@ -292,9 +294,13 @@ async function enrich() {
   let enriched
   checking = true
   try {
-    enriched = await call('crm.domain_enrichment.api.get_enriched_fields', {
-      reference_doctype: props.doctype,
-      reference_name: props.docname,
+    enriched = await frappeRequest({
+      url: 'crm.api.integrations.ui.get_enriched_fields',
+      method: 'GET',
+      params: {
+        reference_doctype: props.doctype,
+        reference_name: props.docname,
+      },
     })
   } catch (error) {
     toast.error(error.messages?.[0] || __('Could not start enrichment.'))
@@ -331,7 +337,7 @@ async function start() {
 
   enqueuing = true
   try {
-    const { queued } = await call('crm.domain_enrichment.api.enrich', {
+    const { queued } = await call('crm.api.integrations.enrichment.enrich', {
       reference_doctype: props.doctype,
       reference_name: props.docname,
     })
@@ -422,7 +428,7 @@ async function undo() {
   document.enriching = true
   try {
     const { reverted = [], skipped = [] } = await call(
-      'crm.domain_enrichment.api.undo',
+      'crm.api.integrations.enrichment.undo',
       { reference_doctype: props.doctype, reference_name: props.docname },
     )
     if (!reverted.length) {
