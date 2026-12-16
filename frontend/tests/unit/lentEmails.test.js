@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('frappe-ui', () => ({ call: vi.fn(), toast: { error: vi.fn() } }))
-globalThis.__ = (text) => text
 
 import { call, toast } from 'frappe-ui'
 import {
@@ -20,7 +19,7 @@ const lent = (key, timestamp, record = lead) => ({
 const own = (key, timestamp) => ({ type: 'email', key, timestamp })
 
 describe('createLentEmailPaging', () => {
-  beforeEach(() => call.mockReset())
+  beforeEach(() => vi.clearAllMocks())
 
   it('makes no request when no record lends more emails', async () => {
     const timeline = { data: [lent('e2', '2026-12-02')] }
@@ -92,7 +91,11 @@ describe('createLentEmailPaging', () => {
   it('says so when a page fails, and a later first page still applies', async () => {
     const paging = createLentEmailPaging()
     paging.applyFirstPage({ more_emails_from: [lead] })
-    call.mockRejectedValue({ messages: ['Not permitted'] })
+    // frappe-ui's call rejects with an Error carrying the server's messages
+    const error = Object.assign(new Error('PermissionError'), {
+      messages: ['Not permitted'],
+    })
+    call.mockRejectedValue(error)
 
     await paging.fetchNextPage({ data: [] })
     paging.applyFirstPage({ more_emails_from: [] })

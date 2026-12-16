@@ -50,7 +50,10 @@ describe('useRecordActivities on a second visit', () => {
     const again = visit('CRM-DEAL-1')
     const lead = { doctype: 'CRM Lead', name: 'CRM-LEAD-1' }
 
-    again.timeline.options.onSuccess({ activities: [], more_emails_from: [lead] })
+    again.timeline.options.onSuccess({
+      activities: [],
+      more_emails_from: [lead],
+    })
 
     expect(again.paginate.hasNextPage).toBe(true)
   })
