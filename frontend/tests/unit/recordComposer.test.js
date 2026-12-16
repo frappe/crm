@@ -140,6 +140,7 @@ let root, app, composer, sent
 async function mountComposer({
   canEmail = true,
   canComment = true,
+  fullWidth = false,
   shown = true,
 } = {}) {
   root = document.createElement('div')
@@ -155,6 +156,7 @@ async function mountComposer({
         title: 'Call Ada',
         canEmail,
         canComment,
+        fullWidth,
         shown,
         onSent: sent,
       }),
@@ -219,6 +221,18 @@ describe('RecordComposer', () => {
     const band = root.querySelector('[data-record-composer]')
     expect(band.classList).toContain('invisible')
     expect(band.style.display).not.toBe('none')
+  })
+
+  it("keeps the feed's column, the pill on its icon line, unless full width", async () => {
+    const column = () => root.querySelector('[data-record-composer] > div')
+    await mountComposer()
+    expect(column().className).toContain('max-w-3xl')
+    expect(column().className).toContain('-ml-2.5')
+    app.unmount()
+    root.remove()
+    await mountComposer({ fullWidth: true })
+    expect(column().className).not.toContain('max-w-3xl')
+    expect(column().className).not.toContain('-ml-2.5')
   })
 
   it('offers only a comment when the doctype takes no email', async () => {

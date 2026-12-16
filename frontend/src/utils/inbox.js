@@ -1,13 +1,16 @@
+import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import { dayjsLocal } from 'frappe-ui'
 import { recordRoute } from '@/utils/home'
+import { markRaw } from 'vue'
 
 export const FOLDERS = ['inbox', 'snoozed', 'done']
 export const SCOPES = ['me', 'unassigned', 'all', 'user']
 export const CHANNELS = ['Email', 'WhatsApp', 'Call']
 
+// WhatsApp's is the record page's WhatsApp tab icon
 const CHANNEL_ICONS = {
   Email: 'lucide-mail',
-  WhatsApp: 'lucide-message-circle',
+  WhatsApp: markRaw(WhatsAppIcon),
   Call: 'lucide-phone-missed',
 }
 

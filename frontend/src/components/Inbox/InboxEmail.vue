@@ -16,7 +16,7 @@
       <div v-if="folded" class="flex h-6 items-center gap-3">
         <Avatar size="md" :label="senderName" :image="email.author?.image" />
         <span
-          class="max-w-[40%] shrink-0 truncate text-[15px] font-semibold leading-5 text-ink-gray-9"
+          class="max-w-[40%] shrink-0 truncate text-md-semibold text-ink-gray-9"
         >
           {{ senderName }}
         </span>
@@ -68,9 +68,7 @@
           <Avatar size="2xl" :label="senderName" :image="email.author?.image" />
           <div class="min-w-0 flex-1">
             <div class="flex h-6 min-w-0 items-center gap-1.5">
-              <span
-                class="shrink-0 truncate text-[15px] font-semibold leading-5 text-ink-gray-9"
-              >
+              <span class="shrink-0 truncate text-md-semibold text-ink-gray-9">
                 {{ senderName }}
               </span>
               <span
@@ -144,7 +142,7 @@
           </div>
         </div>
         <div
-          class="text-base leading-[22px] text-ink-gray-8"
+          class="text-p-base text-ink-gray-8"
           :class="{ 'opacity-60': email.pending }"
         >
           <EmailContent :content="data.content || ''" />

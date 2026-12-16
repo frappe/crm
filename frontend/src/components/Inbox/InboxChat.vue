@@ -1,7 +1,7 @@
 <!-- The Inbox pane's WhatsApp tab: the record's thread as the whatsapp app's bubbles, the customer's on the left and ours on the right, under a label for each day. Opens at the newest message. Right-click a bubble for Reply, Create a task and Copy text. -->
 <template>
   <ScrollArea ref="scrollArea" class="min-h-0 flex-1">
-    <div class="mx-auto flex w-full max-w-3xl flex-col px-5 py-4">
+    <div class="flex w-full flex-col px-5 py-4">
       <template v-for="day in days" :key="day.day">
         <div class="py-3 text-center text-sm font-medium text-ink-gray-5">
           {{ day.label }}

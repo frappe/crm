@@ -1,6 +1,11 @@
-<!-- One Inbox item on one line: channel, record and latest message, time. Unread shows by weight only. -->
+<!-- One Inbox item on one line: channel, record and latest message, time. Unread shows by weight only. The open row's surface is a step lighter than the List's own, a step over hover. -->
 <template>
-  <ListRow :value="row.name" :route="route" :data-item="row.name">
+  <ListRow
+    :value="row.name"
+    :route="route"
+    :data-item="row.name"
+    class="data-[state=active]:bg-surface-gray-2"
+  >
     <ListCell>
       <Icon
         :icon="channelIcon(row.last_channel)"

@@ -2,7 +2,7 @@
 <template>
   <ScrollArea ref="scrollArea" class="min-h-0 flex-1">
     <div
-      class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pt-5"
+      class="flex w-full flex-col gap-6 px-5 pt-5"
       :style="{ paddingBottom: `${bottomInset || 24}px` }"
     >
       <section v-for="thread in threads" :key="thread.key" class="space-y-2">
@@ -10,11 +10,11 @@
           {{ thread.subject || __('(No subject)') }}
         </h3>
         <template v-for="row in thread.rows" :key="row.key">
-          <!-- Suite Mail's fold: a hairline, the count, a hairline -->
+          <!-- Suite Mail's fold: a hairline, the count, a hairline, edge to edge with the cards -->
           <Button
             v-if="row.kind === 'more'"
             variant="ghost"
-            class="w-full !text-ink-gray-5 [&>span]:flex-1"
+            class="w-full !px-0 !text-ink-gray-5 [&>span]:flex-1"
             :aria-label="__('Show {0} more emails', [row.emails.length])"
             @click="expand(row.emails)"
           >

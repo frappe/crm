@@ -14,9 +14,13 @@
     @keydown.esc.capture="onEscape"
   >
     <!-- docked, a tall writer scrolls inside the band rather than cover the tabs;
-         a pill reaches 10px out so its avatar sits on the feed's icon line -->
+         in the feed's column a pill reaches 10px out so its avatar sits on the feed's icon line -->
     <div
-      class="mx-auto flex min-h-0 w-full max-w-3xl flex-col px-5 [&_[data-composer-pill]]:-ml-2.5 [&_[data-email-pill]]:-ml-2.5"
+      class="flex min-h-0 w-full flex-col px-5"
+      :class="
+        !fullWidth &&
+        'mx-auto max-w-3xl [&_[data-composer-pill]]:-ml-2.5 [&_[data-email-pill]]:-ml-2.5'
+      "
     >
       <RecordEmailDock
         v-if="canEmail"
@@ -142,6 +146,8 @@ const props = defineProps({
   commentOnly: { type: Boolean, default: false },
   /** Beside Reply the pills offer Comment; the Inbox replies to customers only. */
   canComment: { type: Boolean, default: true },
+  /** The band spans its pane on the pane's own lane, as the Inbox's; else the feed's centered column. */
+  fullWidth: { type: Boolean, default: false },
   /** The band shows on the tabs that hold the feed. */
   shown: { type: Boolean, default: false },
 })

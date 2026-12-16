@@ -55,10 +55,14 @@
               :key="folder.value"
               :value="folder.value"
               :route="folder.route"
+              :iconLeft="folder.icon"
             >
               {{ folder.label }}
-              <template v-if="folder.count" #suffix>
-                <span class="tabular-nums text-ink-gray-5">
+              <template v-if="folder.count" #suffix="{ active }">
+                <span
+                  class="tabular-nums"
+                  :class="active ? 'text-ink-gray-7' : 'text-ink-gray-5'"
+                >
                   {{ folder.count }}
                 </span>
               </template>
@@ -113,7 +117,7 @@
             v-else-if="items.fetched"
             inline
             centered
-            icon="lucide-inbox"
+            :icon="emptyState.icon"
             :title="emptyState.title"
             :description="emptyState.description"
           />
@@ -285,9 +289,19 @@ const folders = computed(() => {
   const { scope, channel } = filters.value
   const counts = scope === 'me' && !channel ? inbox.counts.data || {} : {}
   return [
-    { value: 'inbox', label: __('Inbox'), count: counts.inbox },
-    { value: 'snoozed', label: __('Snoozed'), count: counts.snoozed },
-    { value: 'done', label: __('Done') },
+    {
+      value: 'inbox',
+      label: __('Inbox'),
+      icon: 'lucide-inbox',
+      count: counts.inbox,
+    },
+    {
+      value: 'snoozed',
+      label: __('Snoozed'),
+      icon: 'lucide-alarm-clock',
+      count: counts.snoozed,
+    },
+    { value: 'done', label: __('Done'), icon: 'lucide-circle-check' },
   ].map((folder) => ({
     ...folder,
     route: inboxRoute({ folder: folder.value === 'inbox' ? '' : folder.value }),
@@ -365,20 +379,24 @@ const emptyState = computed(() => {
   const { folder, scope, channel } = filters.value
   if (folder === 'Snoozed')
     return {
+      icon: 'lucide-alarm-clock',
       title: __('Nothing snoozed'),
       description: __('Snoozed items wait here until they come back.'),
     }
   if (folder === 'Done')
     return {
+      icon: 'lucide-circle-check',
       title: __('Nothing done yet'),
       description: __('Items you mark done show up here.'),
     }
   if (channel || scope !== 'me')
     return {
+      icon: 'lucide-inbox',
       title: __('All caught up'),
       description: __('Nothing needs a reply here.'),
     }
   return {
+    icon: 'lucide-inbox',
     title: __('All caught up'),
     description: __(
       'New replies, WhatsApp messages and missed calls on your leads and deals show up here.',

@@ -2,7 +2,7 @@
 <template>
   <div class="relative flex min-w-0 flex-1 flex-col">
     <div
-      class="flex min-h-[45px] shrink-0 items-center gap-2 border-b border-outline-gray-1 pl-5 pr-3"
+      class="flex min-h-[45px] shrink-0 items-center gap-2 border-b border-outline-gray-1 px-5"
     >
       <h2 class="min-w-0 truncate text-lg font-semibold text-ink-gray-9">
         {{ item.title || item.reference_name }}
@@ -51,10 +51,20 @@
     <Tabs v-if="tabs.length > 1" v-model="tab">
       <!-- the list's folder tabs' height and spacing -->
       <TabList class="min-h-[45px] shrink-0 gap-7.5 px-5">
-        <TabTrigger v-for="one in tabs" :key="one.value" :value="one.value">
+        <TabTrigger
+          v-for="one in tabs"
+          :key="one.value"
+          :value="one.value"
+          :iconLeft="TAB_ICONS[one.value]"
+        >
           {{ tabLabels[one.value] }}
-          <template #suffix>
-            <span class="tabular-nums text-ink-gray-5">{{ one.count }}</span>
+          <template #suffix="{ active }">
+            <span
+              class="tabular-nums"
+              :class="active ? 'text-ink-gray-7' : 'text-ink-gray-5'"
+            >
+              {{ one.count }}
+            </span>
           </template>
         </TabTrigger>
       </TabList>
@@ -63,7 +73,7 @@
     <!-- the thread's shape: a title, two folded cards, an open one -->
     <div
       v-if="isLoading"
-      class="mx-auto flex w-full max-w-3xl flex-col gap-2 px-5 pt-5"
+      class="flex w-full flex-col gap-2 px-5 pt-5"
       aria-busy="true"
     >
       <Skeleton class="mb-3 h-5 w-64 rounded-1" />
@@ -133,7 +143,7 @@
     </KeepAlive>
 
     <!-- the chat's column -->
-    <div v-if="replyByWhatsApp" class="mx-auto w-full max-w-3xl px-5 pb-2.5">
+    <div v-if="replyByWhatsApp" class="w-full px-5 pb-2.5">
       <MessageInput
         ref="messageInput"
         v-bind="messages"
@@ -173,6 +183,7 @@
       :title="item.title || item.reference_name"
       :canEmail="true"
       :canComment="false"
+      fullWidth
       :shown="isComposerShown"
       @sent="timeline.reload()"
     />
@@ -210,7 +221,13 @@ import { globalStore } from '@/stores/global'
 import { sessionStore } from '@/stores/session'
 import { statusesStore } from '@/stores/statuses'
 import { usersStore } from '@/stores/users'
-import { channelTab, getPaneTabs, getShownTab, itemRoute } from '@/utils/inbox'
+import {
+  channelIcon,
+  channelTab,
+  getPaneTabs,
+  getShownTab,
+  itemRoute,
+} from '@/utils/inbox'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { openEmail, replyDraft } from '@framework/ui/components/Composer'
 import { MessageInput, useMessages } from '@whatsapp/ui'
@@ -295,6 +312,12 @@ const tabs = computed(() =>
     calls: channelRows.value.calls.length,
   }),
 )
+// the record page's tab icons
+const TAB_ICONS = {
+  email: 'lucide-mail',
+  whatsapp: channelIcon('WhatsApp'),
+  calls: 'lucide-phone',
+}
 const tabLabels = {
   email: __('Email'),
   whatsapp: __('WhatsApp'),

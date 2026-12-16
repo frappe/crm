@@ -1,7 +1,7 @@
 <!-- The Inbox pane's Calls tab: "N calls" over the record's calls, oldest first, as Suite Mail-style cards. A folded card is one line; a click opens a call with a recording or a note in place (the player and the note). A missed call opens nothing. The ⋯ and right-click offer Call back, Create a task, Copy number and Open the call log. -->
 <template>
   <ScrollArea class="min-h-0 flex-1">
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-2 px-5 py-5">
+    <div class="flex w-full flex-col gap-2 px-5 py-5">
       <h3 class="pb-2 text-xl font-semibold leading-7 text-ink-gray-8">
         {{
           calls.length === 1 ? __('1 call') : __('{0} calls', [calls.length])
@@ -32,9 +32,7 @@
             >
               <span class="size-3.5" :class="row.icon" />
             </span>
-            <span
-              class="shrink-0 text-[15px] font-semibold leading-5 text-ink-gray-9"
-            >
+            <span class="shrink-0 text-md-semibold text-ink-gray-9">
               {{ row.label }}
             </span>
             <span class="min-w-0 flex-1 truncate text-base text-ink-gray-7">
@@ -61,9 +59,7 @@
               </span>
               <div class="min-w-0 flex-1">
                 <div class="flex h-6 items-center gap-1.5">
-                  <span
-                    class="text-[15px] font-semibold leading-5 text-ink-gray-9"
-                  >
+                  <span class="text-md-semibold text-ink-gray-9">
                     {{ row.label }}
                   </span>
                   <span v-if="row.duration" class="text-sm text-ink-gray-5">
@@ -100,7 +96,7 @@
               <!-- eslint-disable vue/no-v-html -->
               <div
                 v-if="row.note"
-                class="prose-f text-base leading-[22px] text-ink-gray-8"
+                class="prose-f text-p-base text-ink-gray-8"
                 v-html="sanitizeHTML(row.note.content)"
               />
               <!-- eslint-enable vue/no-v-html -->
