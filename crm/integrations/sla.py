@@ -24,6 +24,7 @@ SERVER_SET_FIELDS = (
 	"last_responded_on",
 	"last_response_time",
 	"sla_status",
+	"rolling_responses",
 	*STATUS_SOURCE_FIELDS,
 )
 
@@ -138,8 +139,19 @@ def set_status_source_by_hand(doc: Document):
 
 
 def keep_server_set_fields(doc: Document):
-	"""Undo a save's changes to the SLA and status-source fields; the SLA and the status set them later."""
-	if doc.is_new():
-		return
-	stored = doc.get_latest()
-	doc.update({field: stored.get(field) for field in SERVER_SET_FIELDS})
+	"""Undo what a save sent for the SLA and status-source fields; the SLA and the status set them later.
+	A new record starts with them empty, unless it is a deal that copies its lead's (`copies_lead_sla`)."""
+	if not doc.is_new():
+		stored = doc.get_latest()
+		doc.update({field: copy_value(stored.get(field)) for field in SERVER_SET_FIELDS})
+	elif not doc.flags.copies_lead_sla:
+		doc.update({field: [] if field == "rolling_responses" else None for field in SERVER_SET_FIELDS})
+
+
+def without_server_set_fields(values: dict) -> dict:
+	return {field: value for field, value in values.items() if field not in SERVER_SET_FIELDS}
+
+
+def copy_value(value):
+	"""A table's rows as new dicts, so the stored record's rows stay its own."""
+	return [row.as_dict() for row in value] if isinstance(value, list) else value
