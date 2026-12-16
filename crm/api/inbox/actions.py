@@ -46,8 +46,8 @@ def mark_done(names: list[str]):
 
 
 def snooze(names: list[str], until: str | None, until_reply: bool):
-	if not until and not until_reply:
-		frappe.throw(_("Snooze needs a time or until_reply"))
+	if bool(until) == bool(until_reply):
+		frappe.throw(_("Snooze needs either a time or until_reply, not both"))
 	snoozed_until = get_datetime(until) if until else None
 	if snoozed_until and snoozed_until <= now_datetime():
 		frappe.throw(_("Snooze until a time in the future"))

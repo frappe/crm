@@ -140,6 +140,8 @@ class TestItemActions(InboxApiTestCase):
 			snooze([name])
 		with self.assertRaises(frappe.ValidationError):
 			snooze([name], until=str(add_days(now_datetime(), -1)))
+		with self.assertRaises(frappe.ValidationError):
+			snooze([name], until=str(add_days(now_datetime(), 1)), until_reply=True)
 
 	def test_a_teammates_items_are_read_only(self):
 		name = self.item(self.inbound(AGENT), AGENT)

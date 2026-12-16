@@ -99,13 +99,13 @@ class CRMCallLog(Document):
 		"""A missed incoming call asks for a call back; an answered one clears the record's items."""
 		if self.type != "Incoming":
 			return
-		references = self.get_crm_references()
+		references = set(self.get_crm_references().items())
 		before = self.get_doc_before_save()
 		# telephony integrations link the record in a later save than the one that sets the status
-		if before and before.status == self.status and before.get_crm_references() == references:
-			return
+		if before and before.status == self.status:
+			references -= set(before.get_crm_references().items())
 		at = self.start_time or self.creation
-		records = {get_routed_record(doctype, docname) for doctype, docname in references.items()}
+		records = {get_routed_record(doctype, docname) for doctype, docname in references}
 		for doctype, docname in records:
 			if self.status in MISSED_CALL_STATUSES:
 				add_inbound(doctype, docname, Message("Call", self.doctype, self.name, get_datetime(at)))

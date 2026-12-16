@@ -442,7 +442,7 @@ email_as_user_id_in_tests = True
 # -----------------------------------------------------------
 
 # A CRM Notification can point at any record, so it must not block deleting one.
-ignore_links_on_delete = ["Failed Lead Sync Log", "CRM Notification"]
+ignore_links_on_delete = ["Failed Lead Sync Log", "CRM Notification", "CRM Inbox Item"]
 
 # Request Events
 # ----------------

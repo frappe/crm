@@ -46,6 +46,10 @@ def add_inbound(doctype: str, docname: str, message: Message):
 	"""Put the record at the top of each holder's Inbox, unread, ending any snooze or Done."""
 	if doctype not in RECORD_DOCTYPES or is_unattended():
 		return
+	last_outbound_at = lock_record(doctype, docname)
+	# synced after our reply, such as an email pulled late: already answered
+	if last_outbound_at and get_datetime(last_outbound_at) >= message.at:
+		return
 	changed = {}
 	for user in get_holders(doctype, docname):
 		name = get_item_name(doctype, docname, user)
@@ -79,11 +83,16 @@ def clear(doctype: str, docname: str, at=None):
 
 def sync_holders(doctype: str, docname: str):
 	"""Open items follow the record's holders: new ones get it, removed ones lose it."""
-	items = frappe.get_all(
-		ITEM,
-		filters={"reference_doctype": doctype, "reference_name": docname},
-		fields=["name", "user", "status", *MESSAGE_FIELDS],
-		order_by="last_message_at desc",
+	lock_record(doctype, docname)
+	table = frappe.qb.DocType(ITEM)
+	# a locking read: a plain one could miss an item another writer committed while we waited
+	items = (
+		frappe.qb.from_(table)
+		.select(table.name, table.user, table.status, *(table[field] for field in MESSAGE_FIELDS))
+		.where((table.reference_doctype == doctype) & (table.reference_name == docname))
+		.orderby(table.last_message_at, order=frappe.qb.desc)
+		.for_update()
+		.run(as_dict=True)
 	)
 	open_items = [item for item in items if item.status != "Done"]
 	if not open_items:
@@ -97,9 +106,17 @@ def sync_holders(doctype: str, docname: str):
 			changed.setdefault(item.user, []).append(item.name)
 
 	latest = {field: open_items[0][field] for field in MESSAGE_FIELDS}
-	held = {item.user for item in items}
-	for user in holders - held:
-		name = insert_item(doctype, docname, user, {**REOPENED, **latest})
+	held = {item.user: item for item in items}
+	for user in holders:
+		item = held.get(user)
+		if not item:
+			name = insert_item(doctype, docname, user, {**REOPENED, **latest})
+		elif item.status == "Done" and item.last_message_at < latest["last_message_at"]:
+			# their Done was for an older message; the newer one still needs a reply
+			name = item.name
+			frappe.db.set_value(ITEM, name, {**REOPENED, **latest})
+		else:
+			continue
 		changed.setdefault(user, []).append(name)
 	notify(changed)
 
@@ -159,10 +176,19 @@ def get_holders(doctype: str, docname: str) -> list[str | None]:
 	return recipients(doctype, docname) or [None]
 
 
+def lock_record(doctype: str, docname: str):
+	"""Lock the lead or deal row so that concurrent writers do not insert the same item twice.
+
+	Returns its last_outbound_at.
+	"""
+	return frappe.db.get_value(doctype, docname, "last_outbound_at", for_update=True)
+
+
 def get_item_name(doctype: str, docname: str, user: str | None) -> str | None:
 	return frappe.db.get_value(
 		ITEM,
 		{"reference_doctype": doctype, "reference_name": docname, "user": user or ("is", "not set")},
+		for_update=True,
 	)
 
 

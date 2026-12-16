@@ -202,6 +202,40 @@ class TestInboxWriters(InboxTestCase):
 		self.assertEqual(len(message["items"]), 1)
 		self.assertGreaterEqual(message["counts"]["inbox"], 1)
 
+	def test_message_synced_after_the_reply_opens_nothing(self):
+		record("CRM Lead", self.lead, "Outbound", at(10))
+		make_communication("CRM Lead", self.lead, "Received", at(5))
+		self.assertEqual(self.items(), [])
+
+	def test_new_holder_with_an_older_done_item_gets_it_reopened(self):
+		frappe.db.set_value("CRM Lead", self.lead, "lead_owner", MANAGER)
+		make_communication("CRM Lead", self.lead, "Received", at(0))
+		frappe.db.set_value(ITEM, self.items()[0].name, "status", "Done")
+		assign_to("CRM Lead", self.lead, AGENT)
+		make_communication("CRM Lead", self.lead, "Received", at(10))
+
+		unassign("CRM Lead", self.lead, AGENT)
+
+		rows = self.items()
+		self.assertEqual([(row.user, row.status) for row in rows], [(MANAGER, "Open")])
+		self.assertEqual(rows[0].last_message_at, at(10))
+
+	def test_a_new_link_on_a_missed_call_leaves_the_old_records_item_alone(self):
+		call = make_call_log(self.lead, status="No Answer", call_type="Incoming", linked=True)
+		frappe.db.set_value(ITEM, self.items()[0].name, "status", "Done")
+		deal = make_deal(make_lead())
+
+		call.reload().link_with_reference_doc("CRM Deal", deal)
+		call.save(ignore_permissions=True)
+
+		self.assertEqual(self.items()[0].status, "Done")
+		self.assertEqual(self.items("CRM Deal", deal)[0].status, "Open")
+
+	def test_a_source_message_can_be_deleted(self):
+		call = make_call_log(self.lead, status="No Answer", call_type="Incoming")
+		frappe.delete_doc("CRM Call Log", call.name, ignore_permissions=True)
+		self.assertEqual(len(self.items()), 1)
+
 	def test_imports_write_no_items(self):
 		frappe.flags.in_import = True
 		self.addCleanup(setattr, frappe.flags, "in_import", False)
