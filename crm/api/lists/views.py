@@ -19,13 +19,12 @@ SAVED_VIEW_KEYS = ("name", "label", "dt", "type", "public", "pinned", "is_standa
 def get_views(doctype: str | None) -> list[dict]:
 	"""The saved views the user can see, each with is_default for the user's default view of its DocType.
 
-	With a doctype, the user must be able to open it in CRM. With none, the user must read
-	CRM View Settings, and views of doctypes the user cannot read are left out.
+	The user must read CRM View Settings and, with a doctype, be able to open it in CRM. With
+	no doctype, views of doctypes the user cannot read are left out.
 	"""
+	frappe.has_permission("CRM View Settings", "read", throw=True)
 	if doctype:
 		check_doctype_opens(doctype)
-	else:
-		frappe.has_permission("CRM View Settings", "read", throw=True)
 	query = frappe.qb.get_query(
 		"CRM View Settings",
 		fields=["*"],
