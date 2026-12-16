@@ -28,14 +28,14 @@ def place_inbox_in_layer(address: SidebarAddress, user: str | None) -> None:
 	"""Rewrite one layer as its owner, since a user's layer is filtered by what they may read."""
 	session_user = frappe.session.user
 	if user:
-		frappe.set_user(user)
+		frappe.set_user(user)  # nosemgrep: frappe-setuser
 	try:
 		items = arrangement_of(address, user)
 		if place_inbox(items):
 			write_layer(address, user, items)
 	finally:
 		if user:
-			frappe.set_user(session_user)
+			frappe.set_user(session_user)  # nosemgrep: frappe-setuser
 
 
 def place_inbox(items: list[dict]) -> bool:
