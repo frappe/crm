@@ -690,7 +690,7 @@ import {
 } from 'frappe-ui'
 import FieldCard from '@/components/Settings/Forms/FieldCard.vue'
 import { fieldTypeIcon } from '@/components/Settings/Forms/fieldTypeIcon'
-import { evaluateDependsOnValue } from '@/utils/expressions'
+import { truthy } from '@/utils/formConditions'
 import DragVerticalIcon from '@/components/Icons/DragVerticalIcon.vue'
 import LucideCopy from '~icons/lucide/copy'
 import Draggable from 'vuedraggable'
@@ -983,9 +983,8 @@ const sectionKey = (sec) => sec.secField?.fieldname || 'sec'
 const columnKey = (col) => col.colField?.fieldname || 'col0'
 const previewModel = reactive({}) // throwaway values so the preview is interactive
 
-// preview honours the same conditional-logic rules, reusing the app's evaluator
-const evalRule = (expr, fallback) =>
-  expr ? evaluateDependsOnValue(expr, previewModel) : fallback
+// preview reads conditions as the public page does: parsed, never run
+const evalRule = (expr, fallback) => truthy(expr, previewModel, fallback)
 const fieldVisible = (f) => evalRule(f.depends_on, true)
 const fieldRequired = (f) =>
   f.reqd ? true : evalRule(f.mandatory_depends_on, false)

@@ -1495,6 +1495,50 @@ class TestBooking(IntegrationTestCase):
 		cancel_booking(booking.token)
 		self.assertIsNone(frappe.cache.get_value(key))
 
+	def test_a_host_cannot_set_an_eval_condition_on_their_page_form(self):
+		from crm.api.settings import get_form_config, save_form
+
+		frappe.set_user(HOSTS[0])
+		try:
+			config = get_form_config(self.page.web_form)
+			fields = [*config["fields"], {"fieldname": "organization", "depends_on": "eval:doc.first_name"}]
+			for key in ("depends_on", "mandatory_depends_on", "read_only_depends_on"):
+				for condition in (" eval:1", "\ufeffeval:1", "fn:anything", "doc.first_name", 5, ["eval:1"]):
+					fields[-1] = {"fieldname": "organization", key: condition}
+					with self.assertRaises(frappe.PermissionError, msg=f"{key}: {condition!r}"):
+						save_form(self.page.web_form, {**config, "fields": fields})
+			fields[-1] = {"fieldname": "organization", "depends_on": "first_name"}
+			save_form(self.page.web_form, {**config, "fields": fields})
+		finally:
+			frappe.set_user("Administrator")
+		form = frappe.get_doc("Web Form", self.page.web_form)
+		organization = next(f for f in form.web_form_fields if f.fieldname == "organization")
+		self.assertEqual(organization.depends_on, "first_name")
+
+	def test_a_host_keeps_an_eval_condition_a_manager_set(self):
+		from crm.api.settings import get_form_config, save_form
+
+		config = get_form_config(self.page.web_form)
+		script = 'eval:doc.first_name == "Vera"'
+		fields = [*config["fields"], {"fieldname": "organization", "depends_on": script}]
+		save_form(self.page.web_form, {**config, "fields": fields})
+
+		frappe.set_user(HOSTS[0])
+		try:
+			config = get_form_config(self.page.web_form)
+			save_form(self.page.web_form, {**config, "description": "Book a call"})
+			changed = [
+				{**f, "depends_on": "eval:doc.last_name"} if f["fieldname"] == "organization" else f
+				for f in config["fields"]
+			]
+			with self.assertRaises(frappe.PermissionError):
+				save_form(self.page.web_form, {**config, "fields": changed})
+		finally:
+			frappe.set_user("Administrator")
+		form = frappe.get_doc("Web Form", self.page.web_form)
+		organization = next(f for f in form.web_form_fields if f.fieldname == "organization")
+		self.assertEqual(organization.depends_on, script)
+
 	def test_a_manager_cannot_hide_the_booking_email_either(self):
 		from crm.api.settings import get_form_config, save_form
 
