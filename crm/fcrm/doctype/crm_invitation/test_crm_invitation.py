@@ -64,7 +64,8 @@ class TestCRMInvitation(IntegrationTestCase):
 	def test_accept_reports_newly_created_user(self):
 		invitation = self.make_invitation(email="brand-new@example.com")
 
-		self.assertTrue(invitation.accept())
+		_user, is_new_user = invitation.accept()
+		self.assertTrue(is_new_user)
 		self.assertEqual(frappe.db.get_value("User", invitation.email, "default_app"), "crm")
 
 	def test_accept_reports_existing_user(self):
@@ -77,7 +78,8 @@ class TestCRMInvitation(IntegrationTestCase):
 		).insert(ignore_permissions=True)
 		invitation = self.make_invitation(email="already-there@example.com")
 
-		self.assertFalse(invitation.accept())
+		_user, is_new_user = invitation.accept()
+		self.assertFalse(is_new_user)
 
 	def test_accept_invitation_sends_new_user_to_set_password(self):
 		"""A new user must set a password instead of being logged in directly."""
@@ -286,7 +288,9 @@ class TestCRMInvitation(IntegrationTestCase):
 		with test_user(roles=[], generated_id=True) as user:
 			invitation = self.make_invitation(email=user.email)
 
-			self.assertFalse(invitation.accept())
+			accepted_user, is_new_user = invitation.accept()
+			self.assertFalse(is_new_user)
+			self.assertEqual(accepted_user.name, user.name)
 			self.assertIn("Sales User", frappe.get_roles(user.name))
 
 	def test_accept_invitation_finds_the_user_by_email(self):

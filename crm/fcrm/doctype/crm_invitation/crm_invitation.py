@@ -65,11 +65,13 @@ class CRMInvitation(Document):
 		frappe.only_for(["System Manager", "Sales Manager"], True)
 		if get_user_by_email(self.email):
 			frappe.only_for("System Manager")
-		if self.accept():
+		user, is_new_user = self.accept()
+		if is_new_user:
 			# the invitee was not around to set a password, mail them a link to do it
-			frappe.get_doc("User", get_user_by_email(self.email)).send_welcome_mail_to_user()
+			user.send_welcome_mail_to_user()
 
 	def accept(self):
+		"""Give the invitee's user the role, creating the user if needed. Return (user, is_new_user)."""
 		if self.status != "Pending":
 			frappe.throw(_("Invalid or expired key"))
 
@@ -91,7 +93,7 @@ class CRMInvitation(Document):
 		self.key = None
 		self.save(ignore_permissions=True)
 
-		return is_new_user
+		return user, is_new_user
 
 	def update_module_in_user(self, user, module):
 		block_modules = frappe.get_all(
