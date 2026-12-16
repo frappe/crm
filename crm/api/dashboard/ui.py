@@ -1,3 +1,4 @@
+import inspect
 import json
 
 import frappe
@@ -20,20 +21,21 @@ from crm.utils import sales_user_only
 def get_dashboard(from_date: str | None = None, to_date: str | None = None, user: str | None = None) -> list:
 	"""Return the manager dashboard's charts with their layout and data.
 
-	A Sales User always sees their own figures. Dates default to the current month.
+	A Sales User always sees their own figures, and a manager placed in the sales hierarchy
+	their team's. Dates default to the current month.
 	from_date: the first day, as YYYY-MM-DD.
 	to_date: the last day, as YYYY-MM-DD.
-	user: a user ID to show one person's figures; managers only. With the sales hierarchy on,
-	only users from get_dashboard_users.
+	user: a user ID to show one person's figures; managers only, and only users from
+	get_dashboard_users.
 	"""
 	from_date, to_date = month_by_default(from_date, to_date)
-	user = get_dashboard_user(user)
+	user, owners = get_dashboard_scope(user)
 	# install and migrate create it; a read never does
 	saved = frappe.db.get_value("CRM Dashboard", MANAGER_DASHBOARD, "layout")
 	layout = json.loads(saved or default_manager_dashboard_layout())
 	for item in layout:
 		resolver = get_chart_resolver(item["name"])
-		item["data"] = resolver(from_date, to_date, user) if resolver else None
+		item["data"] = get_chart_data(resolver, from_date, to_date, user, owners) if resolver else None
 	return layout
 
 
@@ -127,15 +129,30 @@ def month_by_default(from_date: str | None, to_date: str | None) -> tuple:
 	)
 
 
-def get_dashboard_user(user: str | None) -> str | None:
-	"""The user whose figures to show. A Sales User always gets themselves."""
+def get_dashboard_scope(user: str | None) -> tuple[str | None, list[str] | None]:
+	"""(user, owners) for the charts: one user's figures, or those of the owners this user may see.
+
+	A Sales User always gets themselves. Owners is None when the figures need no narrowing.
+	"""
 	roles = frappe.get_roles()
 	if "Sales Manager" not in roles and "System Manager" not in roles:
-		return frappe.session.user
+		return frappe.session.user, None
 	allowed = allowed_dashboard_users()
-	if user and allowed is not None and user not in allowed:
+	if not user:
+		return None, allowed
+	if allowed is not None and user not in allowed:
 		frappe.throw(_("You can only see the figures of your own team."), frappe.PermissionError)
-	return user
+	return user, None
+
+
+def get_chart_data(resolver, from_date, to_date, user: str | None, owners: list[str] | None):
+	"""Run a chart for one user or a list of owners; None for a chart that can't narrow to owners."""
+	if owners is None:
+		return resolver(from_date, to_date, user)
+	# charts other apps add through crm_dashboard_charts may only take a user
+	if "owners" not in inspect.signature(resolver).parameters:
+		return None
+	return resolver(from_date, to_date, user, owners=owners)
 
 
 def allowed_dashboard_users() -> list[str] | None:

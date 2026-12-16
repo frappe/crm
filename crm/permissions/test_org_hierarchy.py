@@ -8,7 +8,8 @@ from frappe.utils.nestedset import rebuild_tree
 from crm.api.activity.activities import get_activities
 from crm.api.activity.ui import get_calendar_people
 from crm.api.dashboard import get_chart
-from crm.api.dashboard.ui import get_dashboard, get_dashboard_users
+from crm.api.dashboard.charts import get_total_leads
+from crm.api.dashboard.ui import get_dashboard, get_dashboard_users, month_by_default
 from crm.permissions.org_hierarchy import (
 	get_call_log_permission_query_conditions,
 	get_lead_permission_query_conditions,
@@ -259,19 +260,49 @@ class TestOrgHierarchy(IntegrationTestCase):
 
 	def test_dashboard_unplaced_sales_manager_sees_anyone(self):
 		make_user("unplaced.manager@hier.test", roles=["Sales Manager"])
+		make_lead("outsider@hier.test")
+		everyone = lead_count()
 		frappe.set_user("unplaced.manager@hier.test")
 		try:
 			self.assertIsNone(get_dashboard_users())
 			self.assertTrue(get_dashboard(user="rep1@hier.test"))
 			self.assertIn("value", get_chart("total_leads", user="outsider@hier.test"))
+			self.assertEqual(get_chart("total_leads")["value"], everyone)
 		finally:
 			frappe.set_user("Administrator")
 
+	def test_dashboard_without_a_user_shows_the_team_totals(self):
+		make_lead("rep1@hier.test")
+		make_lead("outsider@hier.test")
+		make_deal("rep1@hier.test")
+		make_deal("outsider@hier.test")
+		team = ["manager@hier.test", "rep1@hier.test", "rep2@hier.test"]
+		team_leads = lead_count(owners=team)
+		self.assertLess(team_leads, lead_count())
+
+		frappe.set_user("manager@hier.test")
+		try:
+			self.assertEqual(get_chart("total_leads")["value"], team_leads)
+			salespeople = {row["salesperson"] for row in get_chart("deals_by_salesperson")["data"]}
+			dashboard = {item["name"]: item["data"] for item in get_dashboard()}
+		finally:
+			frappe.set_user("Administrator")
+		self.assertIn("rep1", salespeople)
+		self.assertNotIn("outsider", salespeople)
+		self.assertEqual(dashboard["total_leads"]["value"], team_leads)
+
 	def test_dashboard_sales_user_still_sees_only_themselves(self):
+		make_lead("rep1@hier.test")
+		make_lead("outsider@hier.test")
+		make_lead("outsider@hier.test")
+		own = lead_count(user="rep1@hier.test")
+		self.assertNotEqual(own, lead_count(user="outsider@hier.test"))
+
 		frappe.set_user("rep1@hier.test")
 		try:
 			self.assertEqual(get_dashboard_users(), ["rep1@hier.test"])
-			self.assertTrue(get_dashboard(user="outsider@hier.test"))
+			self.assertEqual(get_chart("total_leads", user="outsider@hier.test")["value"], own)
+			self.assertEqual(get_chart("total_leads")["value"], own)
 		finally:
 			frappe.set_user("Administrator")
 
@@ -348,6 +379,11 @@ def make_hierarchy_node(user, reports_to=None, is_group=0):
 			"is_group": is_group,
 		}
 	).insert(ignore_permissions=True)
+
+
+def lead_count(**kwargs):
+	"""Leads this month, as the dashboard counts them by default."""
+	return get_total_leads(*month_by_default(None, None), **kwargs)["value"]
 
 
 def make_lead(owner_email):
