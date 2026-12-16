@@ -2,6 +2,7 @@
 # See license.txt
 
 from datetime import datetime, time
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -94,8 +95,9 @@ class TestCRMServiceLevelAgreement(IntegrationTestCase):
 			name=sla.name, condition=frappe.db.get_value(sla.doctype, sla.name, "condition")
 		)
 
-		self.assertFalse(matches_condition(stored, frappe.new_doc("CRM Lead")))
-		self.assertTrue(frappe.db.exists("Error Log", {"method": f"SLA condition of {sla.name} failed"}))
+		with patch.object(frappe, "log_error") as log_error:
+			self.assertFalse(matches_condition(stored, frappe.new_doc("CRM Lead")))
+		log_error.assert_called_once_with(title=f"SLA condition of {sla.name} failed")
 		# the SLA's priority matches, so saving runs its condition
 		lead = frappe.get_doc(
 			{"doctype": "CRM Lead", "first_name": "Broken SLA Lead", "communication_status": "Medium"}
