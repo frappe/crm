@@ -38,7 +38,8 @@
     </LayoutHeader>
 
     <Tabs>
-      <TabList class="shrink-0 gap-5 px-5">
+      <!-- the record page tab bar's height and spacing (RecordTabBar) -->
+      <TabList class="min-h-[45px] shrink-0 gap-7.5 px-5">
         <TabTrigger
           v-for="folder in folders"
           :key="folder.value"
