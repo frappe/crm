@@ -7,6 +7,7 @@ from frappe.email.doctype.email_template.email_template import get_email_templat
 from frappe.utils import cint, get_fullname, now_datetime, strip_html_tags
 
 from crm.api.activity import calls, comment, email, event
+from crm.api.generic_pages import check_doctype_opens
 from crm.utils import sales_user_only
 
 MAX_UNSUBSCRIBED_CHECK = 200
@@ -104,16 +105,19 @@ def copy_email_attachments(name: str) -> dict:
 
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
+@sales_user_only
 def get_unsubscribed_emails(emails: list[str], doctype: str, name: str | int) -> list[str]:
 	"""Return the given addresses that opted out of a record's emails.
 
 	Mirrors the filter in frappe's QueueBuilder, which drops these recipients without an error.
 	The answer holds only addresses from `emails`, so it is never longer than the input.
+	Needs a Sales role and read access to the record, whose DocType must open in CRM.
 	A read, it also takes POST, because a list of addresses does not fit a query string.
 	emails: the email's To, Cc and Bcc addresses, at most 200.
 	doctype: the record's DocType.
 	name: the record's name.
 	"""
+	check_doctype_opens(doctype)
 	frappe.has_permission(doctype, "read", name, throw=True)
 	if not emails:
 		return []
@@ -191,7 +195,8 @@ def get_events(
 
 	The user sees what Frappe's Event rules allow, plus events linked to a lead or deal the
 	user can read. Filters, fields and order take plain fields only. An Event row also has
-	booking_guest and booking_details when a booking made it. At most 2000 rows.
+	is_booking, true when a booking made it, and booking_guest and booking_details when the
+	user can read that booking. At most 2000 rows.
 	A read, it also takes POST, as filters do not fit a query string.
 	doctype: "Event", or "Event Participants" or "Event Notifications" for its child rows.
 	fields: fields to return; default all.
@@ -229,7 +234,8 @@ def get_events(
 def get_event(name: str) -> dict:
 	"""Return an event with its participants, under the same rule as get_events.
 
-	Has the Event's fields, plus booking_guest and booking_details when a booking made it.
+	Has the Event's fields, plus is_booking, and booking_guest and booking_details when the user
+	can read the booking that made it.
 	name: the Event's name.
 	"""
 	Event = frappe.qb.DocType("Event")
