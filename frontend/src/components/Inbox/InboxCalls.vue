@@ -1,12 +1,7 @@
-<!-- The Inbox pane's Calls tab: "N calls" over the record's calls, oldest first, as Suite Mail-style cards. A folded card is one line; a click opens a call with a recording or a note in place (the player and the note). A missed call opens nothing. The ⋯ and right-click offer Call back, Create a task, Copy number and Open the call log. -->
+<!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), as Suite Mail-style cards. A folded card is one line; a click opens a call with a recording or a note in place (the player and the note). A missed call opens nothing. The ⋯ and right-click offer Call back, Create a task, Copy number and Open the call log. -->
 <template>
   <ScrollArea class="min-h-0 flex-1">
     <div class="flex w-full flex-col gap-2 px-5 py-5">
-      <h3 class="pb-2 text-xl font-semibold leading-7 text-ink-gray-8">
-        {{
-          calls.length === 1 ? __('1 call') : __('{0} calls', [calls.length])
-        }}
-      </h3>
       <ActionContextMenu
         v-for="row in rows"
         :key="row.name"

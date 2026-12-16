@@ -70,13 +70,13 @@
       </TabList>
     </Tabs>
 
-    <!-- the thread's shape: a title, two folded cards, an open one -->
+    <!-- the thread's shape: a subject label, two folded cards, an open one -->
     <div
       v-if="isLoading"
       class="flex w-full flex-col gap-2 px-5 pt-5"
       aria-busy="true"
     >
-      <Skeleton class="mb-3 h-5 w-64 rounded-1" />
+      <Skeleton class="mb-1 h-3.5 w-48 rounded-1" />
       <div
         v-for="width in [220, 160]"
         :key="width"

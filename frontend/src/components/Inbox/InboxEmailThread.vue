@@ -1,4 +1,4 @@
-<!-- The Inbox pane's Email tab: the record's emails as threads by subject, each subject once as the title. The latest email is open, older ones fold to one-line cards, and more than three folded in a row keep the first and last two with "N more" between. What the user opens stays open until the item closes. -->
+<!-- The Inbox pane's Email tab: the record's emails as threads by subject, each subject once as a label over its cards. The latest email is open, older ones fold to one-line cards, and more than three folded in a row keep the first and last two with "N more" between. What the user opens stays open until the item closes. -->
 <template>
   <ScrollArea ref="scrollArea" class="min-h-0 flex-1">
     <div
@@ -6,7 +6,8 @@
       :style="{ paddingBottom: `${bottomInset || 24}px` }"
     >
       <section v-for="thread in threads" :key="thread.key" class="space-y-2">
-        <h3 class="pb-2 text-xl font-semibold leading-7 text-ink-gray-8">
+        <!-- the record in the pane header is the only title; a subject labels its cards -->
+        <h3 class="pb-0.5 text-base-medium text-ink-gray-6">
           {{ thread.subject || __('(No subject)') }}
         </h3>
         <template v-for="row in thread.rows" :key="row.key">
