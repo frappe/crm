@@ -9,13 +9,13 @@
         <h2 class="flex h-5 whitespace-nowrap text-2xl-semibold leading-none">
           {{ __('Workflow Automations') }}
         </h2>
-        <Tooltip :text="__('View documentation')">
-          <a
-            href="https://docs.frappe.io/crm/automations/introduction"
-            target="_blank"
+        <Tooltip :text="__('Explore Workflow Automations')">
+          <button
+            :aria-label="__('Explore Workflow Automations')"
+            @click="openExplore('workflow-automations')"
           >
             <LucideCircleQuestionMark class="h-4 w-4 text-ink-gray-6" />
-          </a>
+          </button>
         </Tooltip>
       </div>
     </template>
@@ -161,6 +161,7 @@ import WorkflowIcon from '~icons/lucide/workflow'
 import { ConfirmDelete } from '@/utils'
 import { createDialog } from '@/utils/dialogs'
 import { usersStore } from '@/stores/users'
+import { openExplore } from '@/data/explore'
 import { disableSettingModalOutsideClick } from '@/composables/settings'
 import {
   List,
