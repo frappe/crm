@@ -47,7 +47,7 @@ def handle_request(**kwargs):
 		agent_user = get_agent_user(call_payload)
 
 		if call_agent := get_call_agent(call_payload, agent_user):
-			frappe.publish_realtime("exotel_call", call_payload, user=call_agent)
+			frappe.publish_realtime("exotel_call", get_call_ui_payload(call_payload), user=call_agent)
 
 		status = call_payload.get("Status")
 		if status == "free":
@@ -209,6 +209,30 @@ def get_call_agent(call_payload, agent_user=None):
 
 	if call_log := get_call_log(call_payload):
 		return call_log.receiver if call_log.type == "Incoming" else call_log.caller
+
+
+# The Exotel webhook fields that ExotelCallUI.vue reads. The request also carries
+# the webhook verify token, so never send the whole payload to the browser.
+CALL_UI_FIELDS = (
+	"CallSid",
+	"AgentEmail",
+	"EventType",
+	"Direction",
+	"Status",
+	"CallType",
+	"DialCallStatus",
+	"DialCallDuration",
+	"From",
+	"CallFrom",
+	"To",
+	"Legs[0][Status]",
+	"Legs[1][Status]",
+	"Legs[0][OnCallDuration]",
+)
+
+
+def get_call_ui_payload(call_payload):
+	return {field: call_payload[field] for field in CALL_UI_FIELDS if field in call_payload}
 
 
 # Exotel reports call status in lowercase, hyphenated form. Map it onto the
