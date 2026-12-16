@@ -1,8 +1,5 @@
-import {
-  _eval,
-  evaluateDependsOnValue,
-  evaluateExpression,
-} from '@/utils/expressions'
+import { _eval } from '@/utils/expressions'
+import { truthy } from '@/utils/formConditions'
 import { getSessionUser } from '@/utils/session'
 
 /**
@@ -311,7 +308,7 @@ function isHiddenField(df, overrides) {
 function isRequiredField(df, overrides, doc, parent) {
   if (overrides.reqd !== undefined) return overrides.reqd
   if (df.reqd) return true
-  return evaluateExpression(df.mandatory_depends_on, doc, parent)
+  return truthy(df.mandatory_depends_on, doc, false, parent || doc)
 }
 
 export function isEmptyValue(value) {
@@ -376,11 +373,12 @@ export function layoutFieldsOf(tabs = []) {
   )
 }
 
-/** Whether a layout section shows for `doc`: not `hidden`, and its `depends_on` holds. */
-export function isSectionShown(section, doc) {
-  return (
-    !section.hidden && Boolean(evaluateDependsOnValue(section.depends_on, doc))
-  )
+/**
+ * Whether a layout section shows for `doc`: not `hidden`, and its `depends_on` holds.
+ * A Sales Manager can write the condition, so it is parsed, never run.
+ */
+export function isSectionShown(section, doc, parent = doc) {
+  return !section.hidden && truthy(section.depends_on, doc || {}, true, parent)
 }
 
 /** Whether any section of CRM Fields Layout tabs shows for `doc`: false when every one is hidden. */
@@ -404,9 +402,7 @@ export function fieldsToFill(tabs, doc) {
   }))
   return layoutFieldsOf(shownTabs).filter(
     (field) =>
-      !field.default &&
-      !field.read_only &&
-      evaluateDependsOnValue(field.depends_on, doc),
+      !field.default && !field.read_only && truthy(field.depends_on, doc, true),
   )
 }
 

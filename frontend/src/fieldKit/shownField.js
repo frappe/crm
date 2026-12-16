@@ -1,4 +1,5 @@
-import { evaluateDependsOnValue, isNull } from '@/utils'
+import { isNull } from '@/utils'
+import { truthy } from '@/utils/formConditions'
 
 // desk's frappe.model.no_value_type, less the breaks: nothing to be empty, so never hidden as empty
 const NO_VALUE_TYPES = [
@@ -30,16 +31,9 @@ export function shownField(layoutField, context) {
     (script?.read_only !== undefined
       ? Boolean(script.read_only)
       : Boolean(field.read_only) ||
-        Boolean(
-          field.read_only_depends_on &&
-            evaluateDependsOnValue(field.read_only_depends_on, doc),
-        ))
+        truthy(field.read_only_depends_on, doc, false))
   const reqd =
-    Boolean(field.reqd) ||
-    Boolean(
-      field.mandatory_depends_on &&
-        evaluateDependsOnValue(field.mandatory_depends_on, doc),
-    )
+    Boolean(field.reqd) || truthy(field.mandatory_depends_on, doc, false)
 
   const shown = { ...field, read_only: readOnly, reqd }
   shown.visible = preview || isVisible(shown, script?.hidden, doc)
@@ -58,7 +52,5 @@ function isVisible(field, scriptHidden, doc) {
     ['Check', ...NO_VALUE_TYPES].includes(field.fieldtype) ||
     !readOnly ||
     !hideEmpty
-  const conditionMet =
-    !field.depends_on || evaluateDependsOnValue(field.depends_on, doc)
-  return shownValue && Boolean(conditionMet) && !field.hidden
+  return shownValue && truthy(field.depends_on, doc, true) && !field.hidden
 }

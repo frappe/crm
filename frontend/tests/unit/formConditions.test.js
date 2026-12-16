@@ -41,6 +41,13 @@ const CASES = [
   'eval:true',
   'eval:null',
   'fn:something',
+  'eval:["Acme", "Other"].includes(doc.organization)',
+  'eval:![10, 20].includes(doc.n)',
+  'eval:doc.items?.length',
+  'eval:doc.missing?.length',
+  "eval:doc.organization == 'Acme';",
+  'eval:["Acme"]',
+  'eval:["Acme"].map(doc.organization)',
 ]
 
 describe('form builder conditions', () => {

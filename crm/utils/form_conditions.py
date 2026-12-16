@@ -9,8 +9,10 @@ The browser only decides what to show. These decide what a submission must
 contain, so a script or an agent posting straight to the API gets the same rules
 as someone filling in the page.
 
-Expressions are parsed, never executed: doc/parent access, literals, comparisons,
-&& || ! and parentheses. Anything else falls back, as on the page.
+Expressions are parsed, never executed: doc/parent access (`.`, `?.`, `[]`), literals,
+comparisons, && || !, parentheses and a list's `.includes(...)`. Anything else falls
+back, as on the page. Record layouts read their section conditions the same way
+(frontend/src/utils/formConditions.js).
 """
 
 import re
@@ -74,6 +76,19 @@ def truthy(expr, doc: dict, fallback: bool) -> bool:
 		return fallback
 
 
+def is_readable(expr) -> bool:
+	"""Whether a condition is a field name or an `eval:` expression this parser reads, so
+	no browser ever runs it as script."""
+	s = str(expr or "").strip()
+	if not s.startswith("eval:"):
+		return True
+	try:
+		_Parser(s[5:], {}).parse()
+	except _Unsupported:
+		return False
+	return True
+
+
 def _coerce(value) -> bool:
 	"""JavaScript truthiness: "0" is true, "" and 0 are false."""
 	if value is _UNDEFINED or value is None:
@@ -113,6 +128,17 @@ def _loose_equal(a, b) -> bool:
 	return left == right
 
 
+def _same_value(a, b) -> bool:
+	"""JavaScript's strict equality (what includes() uses) for a form's values."""
+	a = None if a is _UNDEFINED else a
+	b = None if b is _UNDEFINED else b
+	if isinstance(a, bool) or isinstance(b, bool):
+		return type(a) is type(b) and a == b
+	if isinstance(a, int | float) and isinstance(b, int | float):
+		return a == b
+	return type(a) is type(b) and a == b
+
+
 def _compare(op, a, b) -> bool:
 	if op in ("==", "==="):
 		return _loose_equal(a, b)
@@ -133,6 +159,8 @@ class _Parser:
 
 	def parse(self):
 		value = self.or_expr()
+		if self.starts(";"):
+			self.i += 1
 		self.ws()
 		if self.i < len(self.src):
 			raise _Unsupported("trailing input")
@@ -183,6 +211,9 @@ class _Parser:
 		if self.starts("!") and not self.src.startswith("!=", self.i):
 			self.i += 1
 			return not _coerce(self.primary())
+		if self.starts("["):
+			self.i += 1
+			return self.includes(self.list())
 		if self.i >= len(self.src):
 			raise _Unsupported("unexpected end")
 		quote = self.src[self.i]
@@ -202,6 +233,31 @@ class _Parser:
 			raise _Unsupported(f"unknown identifier: {word}")
 		return self.members(self.doc)
 
+	def list(self) -> list:
+		items = []
+		while not self.starts("]"):
+			if items and not self.take(","):
+				raise _Unsupported("expected ,")
+			items.append(self.or_expr())
+		self.i += 1
+		return items
+
+	def includes(self, items: list) -> bool:
+		"""`["Won", "Lost"].includes(doc.status)`: a list stands only before `.includes`,
+		and matches as JavaScript does, with no type conversion."""
+		if not (self.take(".") and self.take("includes") and self.take("(")):
+			raise _Unsupported("expected .includes(")
+		value = self.or_expr()
+		if not self.take(")"):
+			raise _Unsupported("expected )")
+		return any(_same_value(item, value) for item in items)
+
+	def take(self, token: str) -> bool:
+		if not self.starts(token):
+			return False
+		self.i += len(token)
+		return True
+
 	def string(self, quote: str) -> str:
 		self.i += 1
 		out = []
@@ -216,9 +272,7 @@ class _Parser:
 
 	def members(self, base):
 		while True:
-			self.ws()
-			if self.src.startswith(".", self.i):
-				self.i += 1
+			if self.take("?.") or self.take("."):
 				name = _NAME.match(self.src, self.i)
 				if not name:
 					raise _Unsupported("bad member")

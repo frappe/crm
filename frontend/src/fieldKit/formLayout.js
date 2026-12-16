@@ -6,7 +6,7 @@ import {
   getButtonVariant,
 } from '@/components/Controls/ButtonControl.vue'
 import { isFetchedFromLink } from '@/utils/fetchFrom'
-import { applyStateFieldOptions } from '@/utils/fieldTransforms'
+import { applyStateFieldOptions, isSectionShown } from '@/utils/fieldTransforms'
 import { toFieldNode } from './fieldNode'
 import { hasScriptLinks } from './scriptLinks'
 import { shownField } from './shownField'
@@ -21,8 +21,9 @@ const LINK_FIELDTYPES = ['Link', 'Dynamic Link', 'Table MultiSelect']
  * CRM Fields Layout tabs as the kit's `FormLayout` schema, for Details, a form in
  * a dialog or a grid row. A script's tab and section properties (`hidden`,
  * `label`, `opened`, keyed by the tab's or section's name) apply, a script's
- * `hidden` winning over the section's `depends_on`, which the kit resolves
- * against the doc; each field becomes a node through `formNode` with `context`.
+ * `hidden` winning over the section's `depends_on`. CRM decides that condition
+ * against the doc (parsed, never run) and the kit gets the result, as for
+ * fields; each field becomes a node through `formNode` with `context`.
  */
 export function toFormLayout(tabs = [], context) {
   const overrides = context.containerOverrides || {}
@@ -55,9 +56,10 @@ function toSection(section, context) {
     hideBorder: Boolean(section.hideBorder),
     collapsible: section.collapsible,
     opened: section.opened,
-    hidden: Boolean(section.hidden),
     // the layout editor's preview draws every section, as it draws every field
-    dependsOn: context.preview ? undefined : section.depends_on || undefined,
+    hidden: context.preview
+      ? Boolean(section.hidden)
+      : !isSectionShown(section, context.doc, context.parent),
     columns: (section.columns || []).map((column) => ({
       name: column.name,
       label: column.label,
@@ -85,7 +87,17 @@ export function formNode(layoutField, context) {
   )
   const readOnly =
     field.read_only || (!preview && isFetchedFromLink(field, doc))
-  const node = toFieldNode({ ...field, read_only: readOnly }, context)
+  // the conditions are decided above, so the kit gets none to run again
+  const node = toFieldNode(
+    {
+      ...field,
+      read_only: readOnly,
+      depends_on: undefined,
+      mandatory_depends_on: undefined,
+      read_only_depends_on: undefined,
+    },
+    context,
+  )
   node.override = {
     hidden: !field.visible,
     readOnly: node.readOnly,

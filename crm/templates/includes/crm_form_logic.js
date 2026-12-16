@@ -19,8 +19,9 @@ www/crm_book.html. Included inside each page's script, which must define FIELDS
           return Array.isArray(v) ? v.length > 0 : !!v;
         }
         // Parse (never execute) an "eval:" expression, so stored metadata can't run JS on
-        // this public page. Supports doc/parent access, literals, comparisons, && || !,
-        // and parentheses; anything else throws → caller's fallback.
+        // this public page. Supports doc/parent access (. ?. []), literals, comparisons,
+        // && || !, parentheses and a list's .includes(...); anything else throws →
+        // caller's fallback.
         function safeEval(src, doc, parent) {
           var i = 0;
           function ws() {
@@ -43,6 +44,23 @@ www/crm_book.html. Included inside each page's script, which must define FIELDS
             if (starts("!")) {
               i++;
               return !coerce(primary());
+            }
+            if (starts("[")) {
+              i++;
+              var items = [];
+              while (!starts("]")) {
+                if (items.length && !starts(",")) throw new Error("expected ,");
+                if (items.length) i++;
+                items.push(orExpr());
+              }
+              i++;
+              // a list stands only before .includes(...)
+              if (!starts(".includes(")) throw new Error("expected .includes(");
+              i += 10;
+              var item = orExpr();
+              if (!starts(")")) throw new Error("expected )");
+              i++;
+              return items.indexOf(item) !== -1;
             }
             var ch = src[i];
             if (ch === '"' || ch === "'") {
@@ -72,8 +90,8 @@ www/crm_book.html. Included inside each page's script, which must define FIELDS
             else throw new Error("unknown identifier: " + id[0]); // no globals reachable
             for (;;) {
               ws();
-              if (src[i] === ".") {
-                i++;
+              if (src[i] === "." || src.substr(i, 2) === "?.") {
+                i += src[i] === "." ? 1 : 2;
                 var m = /^[A-Za-z_$][\w$]*/.exec(src.slice(i));
                 if (!m) throw new Error("bad member");
                 i += m[0].length;
@@ -136,6 +154,7 @@ www/crm_book.html. Included inside each page's script, which must define FIELDS
             return l;
           }
           var out = orExpr();
+          if (starts(";")) i++;
           ws();
           if (i < src.length) throw new Error("trailing input");
           return out;

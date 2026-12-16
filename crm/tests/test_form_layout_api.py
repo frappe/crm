@@ -236,6 +236,55 @@ class TestFormLayoutApi(IntegrationTestCase):
 
 		self.assertEqual(self.stored("Side Panel")[1]["depends_on"], 'eval:doc.status == "Won"')
 
+	def save_condition_as(self, user, condition):
+		layout = get_form_layout("CRM Deal", "Details")
+		first, second = layout["sections"]
+		first["depends_on"] = condition
+		frappe.set_user(user)
+		try:
+			save_form_layout("CRM Deal", "Details", sections=[first, second], tabs=layout["tabs"])
+		finally:
+			frappe.set_user("Administrator")
+		return self.stored("Data Fields")[0]["sections"][0].get("depends_on")
+
+	def test_a_sales_manager_saves_conditions_the_record_page_reads(self):
+		manager = make_user("layout-sales-manager@example.com", "Sales Manager")
+		for condition in (
+			"status",
+			'eval:doc.status == "Won" && doc.probability > 50',
+			'eval:!["Lost", "Junk"].includes(doc.status) || doc.lost_reason',
+			"eval:doc.contacts?.length",
+		):
+			self.assertEqual(self.save_condition_as(manager, condition), condition)
+
+	def test_a_sales_manager_cannot_save_a_condition_that_would_run_as_script(self):
+		manager = make_user("layout-sales-manager@example.com", "Sales Manager")
+		for condition in ('eval:fetch("/x")', "eval:doc.status = 'Won'", "eval:window.name"):
+			with self.assertRaises(frappe.PermissionError, msg=condition):
+				self.save_condition_as(manager, condition)
+
+		# nor by writing the layout row itself
+		frappe.set_user(manager)
+		row = frappe.get_doc("CRM Fields Layout", {"dt": "CRM Deal", "type": "Data Fields"})
+		details = json.loads(row.layout)
+		details[0]["sections"][0]["depends_on"] = "eval:alert(1)"
+		row.layout = json.dumps(details)
+		with self.assertRaises(frappe.PermissionError):
+			row.save()
+
+	def test_a_section_keeps_a_saved_condition_and_a_system_manager_sets_any(self):
+		manager = make_user("layout-sales-manager@example.com", "Sales Manager")
+		script = 'eval:in_list(["Won"], doc.status)'
+		self.assertEqual(self.save_condition_as("Administrator", script), script)
+
+		layout = get_form_layout("CRM Deal", "Details")
+		layout["sections"][1]["hidden"] = True
+		frappe.set_user(manager)
+		save_form_layout("CRM Deal", "Details", sections=layout["sections"], tabs=layout["tabs"])
+		frappe.set_user("Administrator")
+
+		self.assertEqual(self.stored("Data Fields")[0]["sections"][0]["depends_on"], script)
+
 	def test_the_record_page_gets_the_section_condition(self):
 		won = 'eval:doc.status == "Won"'
 		layout = get_form_layout("CRM Deal", "Details")

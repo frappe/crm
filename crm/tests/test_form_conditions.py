@@ -7,7 +7,13 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api import settings as F
-from crm.utils.form_conditions import field_required, field_visible, form_value_errors, truthy
+from crm.utils.form_conditions import (
+	field_required,
+	field_visible,
+	form_value_errors,
+	is_readable,
+	truthy,
+)
 
 
 class TestFormConditions(IntegrationTestCase):
@@ -40,6 +46,25 @@ class TestFormConditions(IntegrationTestCase):
 		# a non-empty string is truthy, even "0"
 		self.assertTrue(truthy("zero", doc, False))
 		self.assertFalse(truthy("empty", doc, False))
+
+	def test_lists_optional_members_and_a_closing_semicolon(self):
+		doc = {"status": "Won", "n": 3, "links": []}
+		self.assertTrue(truthy('eval:["Won", "Lost"].includes(doc.status)', doc, False))
+		self.assertFalse(truthy('eval:!["Won", "Lost"].includes(doc.status)', doc, True))
+		self.assertTrue(truthy("eval:[1, 3].includes(doc.n)", doc, False))
+		# includes() does not convert types
+		self.assertFalse(truthy('eval:["3"].includes(doc.n)', doc, True))
+		self.assertFalse(truthy("eval:doc.links?.length", doc, True))
+		self.assertFalse(truthy("eval:doc.missing?.length", doc, True))
+		self.assertTrue(truthy("eval:doc.status == 'Won';", doc, False))
+		for expr in ('eval:["Won"]', "eval:[1].map(doc.n)", "eval:[1].includes(doc.n", "eval:doc.n;;"):
+			self.assertFalse(truthy(expr, doc, False), expr)
+
+	def test_readable_conditions(self):
+		for expr in ("", "status", 'eval:["A"].includes(doc.status) && doc.n > 1', "eval:doc.a?.b"):
+			self.assertTrue(is_readable(expr), expr)
+		for expr in ('eval:fetch("/x")', "eval:in_list(['A'], doc.status)", "eval:doc.x = 1", "eval:`x`"):
+			self.assertFalse(is_readable(expr), expr)
 
 	def test_anything_else_falls_back_and_never_runs(self):
 		for expr in (

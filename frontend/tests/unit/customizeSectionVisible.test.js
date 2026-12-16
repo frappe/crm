@@ -159,11 +159,12 @@ describe('Record page: a section’s condition', () => {
   ]
   const sectionsOf = (context) => toFormLayout(tabs, context)[0].sections
 
-  it('hands the condition to the kit, which resolves it against the doc', () => {
-    const [deal, shown, never] = sectionsOf({ doc: {} })
-    expect(deal.dependsOn).toBeUndefined()
-    expect(shown.dependsOn).toBe(won)
-    expect(never.hidden).toBe(true)
+  const hiddenOf = (context) => sectionsOf(context).map((one) => one.hidden)
+
+  it('decides the condition against the doc and hands the kit the result', () => {
+    expect(hiddenOf({ doc: { status: 'Open' } })).toEqual([false, true, true])
+    expect(hiddenOf({ doc: { status: 'Won' } })).toEqual([false, false, true])
+    expect(sectionsOf({ doc: {} }).every((one) => !one.dependsOn)).toBe(true)
   })
 
   it("lets a script's hidden win over the condition", () => {
@@ -176,7 +177,7 @@ describe('Record page: a section’s condition', () => {
   })
 
   it('draws every section in the layout preview', () => {
-    expect(sectionsOf({ doc: {}, preview: true })[1].dependsOn).toBeUndefined()
+    expect(hiddenOf({ doc: {}, preview: true })).toEqual([false, false, true])
   })
 
   it('shows a section that is not hidden and whose condition holds', () => {
