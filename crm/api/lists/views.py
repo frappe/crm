@@ -155,6 +155,7 @@ def set_default_view(name: str | int | None, doctype: str | None, view_type: str
 	"""Make a view the user's default view of its DocType; a standard view is made when missing.
 
 	Returns {name, dt}: the view and its DocType."""
+	frappe.has_permission("CRM View Settings", "read", throw=True)
 	if name:
 		doctype = get_visible_view_doctype(name)
 	elif not doctype:

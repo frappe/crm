@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api.lists import get_kanban_view, get_list_view, get_views
+from crm.api.lists import get_kanban_view, get_list_view, get_views, set_default_view
 from crm.api.lists.query import LINK_COLUMN_LIMIT, get_link_column_names
 from crm.api.record.ui import get_fields_layout, get_sidepanel_sections
 from crm.fcrm.doctype.crm_fields_layout import crm_fields_layout
@@ -61,30 +61,56 @@ class TestKanbanLinkColumns(ReadCheckTestCase):
 	def column_names(self):
 		return {column["name"] for column in get_link_column_names("CRM Deal", "CRM Lead", "lead")}
 
-	def test_sales_user_gets_only_leads_they_can_read(self):
+	def make_deal(self, owner, lead):
+		deal = frappe.get_doc({"doctype": "CRM Deal", "lead": lead.name, "deal_owner": owner})
+		deal.flags.ignore_mandatory = True
+		return deal.insert(ignore_permissions=True)
+
+	def test_sales_user_gets_only_leads_they_see(self):
 		frappe.set_user(SALES_USER)
 		names = self.column_names()
 		self.assertNotIn(self.other.name, names)
 		for name in names:
-			self.assertTrue(frappe.has_permission("CRM Lead", "read", name), name)
+			on_own_deal = frappe.get_list("CRM Deal", filters={"lead": name}, limit=1)
+			self.assertTrue(frappe.has_permission("CRM Lead", "read", name) or on_own_deal, name)
 
-	def test_sales_manager_gets_leads_unscoped(self):
+	def test_columns_stop_at_the_limit_with_held_leads_first(self):
+		leads = [self.make_lead(SALES_MANAGER) for _ in range(LINK_COLUMN_LIMIT + 1)]
+		self.make_deal(SALES_MANAGER, leads[-1])
 		frappe.set_user(SALES_MANAGER)
-		oldest = frappe.get_all("CRM Lead", order_by="modified asc", limit=LINK_COLUMN_LIMIT, pluck="name")
-		self.assertEqual(self.column_names(), set(oldest))
+		names = self.column_names()
+		self.assertEqual(len(names), LINK_COLUMN_LIMIT)
+		# the newest lead would fall past the oldest 50, but a deal holds it
+		self.assertIn(leads[-1].name, names)
 
-	def test_built_in_pages_stop_at_the_column_limit(self):
-		for _ in range(LINK_COLUMN_LIMIT + 1):
-			self.make_lead(SALES_MANAGER)
+	def test_saved_columns_stop_at_the_limit(self):
+		leads = [self.make_lead(SALES_MANAGER) for _ in range(LINK_COLUMN_LIMIT + 5)]
+		columns = [{"name": lead.name} for lead in leads]
+		hidden = [{"name": lead.name, "delete": True} for lead in leads]
+		view = make_view(
+			"CRM Deal", type="kanban", column_field="lead", kanban_columns=frappe.as_json(columns)
+		)
 		frappe.set_user(SALES_MANAGER)
-		self.assertEqual(len(self.column_names()), LINK_COLUMN_LIMIT)
+		self.assertEqual(len(get_kanban_view("CRM Deal", view_name=view.name)["columns"]), LINK_COLUMN_LIMIT)
+		board = get_kanban_view("CRM Deal", column_field="lead", kanban_columns=hidden)
+		self.assertEqual(len(board["hidden_columns"]), LINK_COLUMN_LIMIT)
+
+	def test_a_view_keeps_its_columns_to_its_own_field(self):
+		columns = [{"name": lead.name} for lead in (self.mine, self.other)]
+		view = make_view(
+			"CRM Deal", type="kanban", column_field="lead", kanban_columns=frappe.as_json(columns)
+		)
+		frappe.set_user(SALES_USER)
+		board = get_kanban_view("CRM Deal", view_name=view.name, column_field="deal_owner")
+		names = {column["name"] for column in board["columns"]} | set(board["hidden_columns"])
+		self.assertFalse(names & {self.mine.name, self.other.name})
+		with self.assertRaises(frappe.ValidationError):
+			get_kanban_view("CRM Deal", view_name=view.name, column_field="email")
 
 	def test_saved_view_columns_keep_only_leads_the_user_sees(self):
 		# a lead the user cannot read, but on a deal of theirs: its column holds that deal
 		linked = self.make_lead(OTHER_SALES_USER)
-		deal = frappe.get_doc({"doctype": "CRM Deal", "lead": linked.name, "deal_owner": SALES_USER})
-		deal.flags.ignore_mandatory = True
-		deal.insert(ignore_permissions=True)
+		self.make_deal(SALES_USER, linked)
 		columns = [{"name": lead.name} for lead in (self.mine, self.other, linked)]
 		view = make_view(
 			"CRM Deal", type="kanban", column_field="lead", kanban_columns=frappe.as_json(columns)
@@ -127,6 +153,15 @@ class TestViewsNeedRead(ReadCheckTestCase):
 					with self.assertRaises(frappe.PermissionError, msg=f"{doctype} {user.user_type}"):
 						call()
 				frappe.set_user("Administrator")
+
+	def test_only_crm_users_set_a_default_view(self):
+		frappe.set_user(make_website_user().name)
+		with self.assertRaises(frappe.PermissionError):
+			set_default_view(self.lead_view.name)
+		frappe.set_user(SALES_USER)
+		self.assertEqual(
+			set_default_view(self.lead_view.name), {"name": self.lead_view.name, "dt": "CRM Lead"}
+		)
 
 	def test_sales_user_opens_a_public_view(self):
 		view = make_view("ToDo")
