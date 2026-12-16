@@ -15,6 +15,17 @@ STATUS_SOURCE_FIELDS = (
 	"communication_status_set_by",
 	"communication_status_set_on",
 )
+# set only by the SLA and the status change, never by the user's save
+SERVER_SET_FIELDS = (
+	"sla_creation",
+	"response_by",
+	"first_responded_on",
+	"first_response_time",
+	"last_responded_on",
+	"last_response_time",
+	"sla_status",
+	*STATUS_SOURCE_FIELDS,
+)
 
 
 @dataclass(frozen=True)
@@ -124,3 +135,11 @@ def set_status_source_by_hand(doc: Document):
 	if doc.is_new() or not doc.has_value_changed("communication_status"):
 		return
 	doc.update(dict(zip(STATUS_SOURCE_FIELDS, ("Manual", frappe.session.user, now_datetime()), strict=True)))
+
+
+def keep_server_set_fields(doc: Document):
+	"""Undo a save's changes to the SLA and status-source fields; the SLA and the status set them later."""
+	if doc.is_new():
+		return
+	stored = doc.get_latest()
+	doc.update({field: stored.get(field) for field in SERVER_SET_FIELDS})
