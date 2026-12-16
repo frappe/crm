@@ -130,6 +130,7 @@
 </template>
 
 <script setup>
+import { getValueTitle } from '@/components/CustomizeDialog/conditionValues'
 import { useBackClose } from '@/composables/phone'
 import { watchDebounced } from '@vueuse/core'
 import { BottomSheet, TextInput, frappeRequest } from 'frappe-ui'
@@ -315,10 +316,17 @@ const canClear = computed(() => {
 
 const display = computed(() => {
   if (!props.modelValue) return ''
-  const option = selectOptions.value.find(
+  const option = [...selectOptions.value, ...props.extraOptions].find(
     (option) => option.value == props.modelValue,
   )
-  return option?.label ?? props.modelValue
+  if (option) return option.label ?? props.modelValue
+  // a Link shows its record's title, such as a user's full name, not the record's ID
+  return isLink.value
+    ? getValueTitle(
+        { fieldtype: 'Link', options: props.doctype },
+        props.modelValue,
+      )
+    : props.modelValue
 })
 
 /** Emits the value, and `pick` with the option it came from (none for Clear or a typed value). */
