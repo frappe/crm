@@ -222,6 +222,31 @@ class TestFormAPI(IntegrationTestCase):
 			frappe.form_dict.pop("route", None)
 		self.assertEqual([f["fieldname"] for f in context.fields], ["first_name"])
 
+	def test_patch_cleans_a_form_published_only_on_the_native_flag(self):
+		name = make_form("link-native", fields=LINK_FORM["fields"])
+		frappe.db.set_value("Web Form", name, {"published": 1, "crm_published": 0})
+
+		remove_guest_hidden_links_from_published_forms.execute()
+
+		self.assertEqual(guest_form_fields(name), ["first_name"])
+
+	def test_patch_unpublishes_a_form_whose_removed_link_was_required(self):
+		industry = {"fieldname": "industry", "fieldtype": "Link", "reqd": 1}
+		name = make_form("link-reqd", fields=[FIRST_NAME, industry])
+		frappe.db.set_value("Web Form", name, {"published": 1, "crm_published": 1})
+		other = make_form("link-optional", title="Optional Link", fields=LINK_FORM["fields"])
+		frappe.db.set_value("Web Form", other, {"published": 1, "crm_published": 1})
+
+		with patch("frappe.log_error") as log_error:
+			remove_guest_hidden_links_from_published_forms.execute()
+
+		self.assertEqual(frappe.db.get_value("Web Form", name, ["published", "crm_published"]), (0, 0))
+		self.assertEqual(frappe.db.get_value("Web Form", other, ["published", "crm_published"]), (1, 1))
+		self.assertFalse(frappe.db.exists("Web Form Field", {"parent": name, "fieldname": "industry"}))
+		log_error.assert_called_once()
+		self.assertEqual(log_error.call_args.kwargs["title"], f"Web Form {name} unpublished")
+		self.assertIn("industry", log_error.call_args.kwargs["message"])
+
 	# ---- submission enrichment ----
 
 	def test_enrichment_stamps_source_and_hidden_default_on_web_form_insert(self):
