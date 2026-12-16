@@ -91,7 +91,10 @@
                 <ListRows v-slot="{ item }" :items="rows">
                   <InboxRow
                     :row="item"
-                    :route="inboxRoute({ item: item.name })"
+                    :route="{
+                      ...inboxRoute({ item: item.name }),
+                      replace: true,
+                    }"
                     :folder="filters.folder"
                   />
                 </ListRows>
@@ -178,10 +181,11 @@ const { items, rows, hasMore, loadMore, setRead, removeRows, isOwn } =
 // channel icon, record and message, time
 const LIST_COLUMNS = ['1rem', 'minmax(0,1fr)', 'auto']
 
-// the open item, in the query; one not in the loaded rows leaves the pane empty
+// the open item, in the path; opening one replaces the history entry, so Back
+// leaves the Inbox instead of walking items; one not in the loaded rows leaves the pane empty
 // the List tracks an active row only with v-model:active; the row's own link opens it
 const openName = computed({
-  get: () => route.query.item || null,
+  get: () => route.params.item || null,
   set: () => {},
 })
 // a reply closes the item for everyone and the refresh drops its row: the
@@ -211,7 +215,7 @@ function onRemoved(name) {
   const next =
     rows.value.slice(Math.max(index, 0)).find(isOther) ||
     rows.value.slice(0, Math.max(index, 0)).findLast(isOther)
-  router.replace(inboxRoute({ item: next?.name || null }))
+  router.replace(inboxRoute({ item: next?.name }))
 }
 
 // J / K open the next or previous row (with none open, the first) and keep it in view
@@ -241,11 +245,15 @@ const channelLabels = {
   Call: __('Missed call'),
 }
 
-// a folder or filter change keeps the others
-function inboxRoute({ folder = route.params.folder, ...query }) {
+// a folder or filter change keeps the others; with no item, none is open
+function inboxRoute({ folder = route.params.folder, item, ...query }) {
   const merged = { ...route.query, ...query }
   for (const key of Object.keys(merged)) if (!merged[key]) delete merged[key]
-  return { name: 'Inbox', params: { folder: folder || '' }, query: merged }
+  return {
+    name: 'Inbox',
+    params: { folder: folder || '', item: item || '' },
+    query: merged,
+  }
 }
 
 const folders = computed(() => {
@@ -258,10 +266,7 @@ const folders = computed(() => {
     { value: 'done', label: __('Done') },
   ].map((folder) => ({
     ...folder,
-    route: inboxRoute({
-      folder: folder.value === 'inbox' ? '' : folder.value,
-      item: null,
-    }),
+    route: inboxRoute({ folder: folder.value === 'inbox' ? '' : folder.value }),
   }))
 })
 
@@ -287,9 +292,7 @@ function scopeOption(label, scope, user = null) {
     label,
     selected: scope === current && user === currentUser,
     onClick: () =>
-      router.replace(
-        inboxRoute({ scope: scope === 'me' ? '' : scope, user, item: null }),
-      ),
+      router.replace(inboxRoute({ scope: scope === 'me' ? '' : scope, user })),
   }
 }
 
@@ -330,7 +333,7 @@ const channelOptions = computed(() =>
     label: channel ? channelLabels[channel] : __('All channels'),
     icon: channel ? channelIcon(channel) : 'lucide-layers',
     selected: filters.value.channel === channel,
-    onClick: () => router.replace(inboxRoute({ channel, item: null })),
+    onClick: () => router.replace(inboxRoute({ channel })),
   })),
 )
 

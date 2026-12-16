@@ -42,8 +42,32 @@ describe('Inbox route', () => {
     expect(filtersAt('/inbox?channel=SMS').channel).toBe(null)
   })
 
-  it('leaves other folder words to the generic record page', () => {
-    expect(router.resolve('/inbox/unmatched').name).not.toBe('Inbox')
+  it('reads the open item from the path, after the folder or alone', () => {
+    expect(router.resolve('/inbox/jc6uajdkn7').params).toMatchObject({
+      folder: '',
+      item: 'jc6uajdkn7',
+    })
+    expect(router.resolve('/inbox/snoozed/jc6uajdkn7').params).toMatchObject({
+      folder: 'snoozed',
+      item: 'jc6uajdkn7',
+    })
+    expect(filtersAt('/inbox/done/jc6uajdkn7?scope=all')).toMatchObject({
+      folder: 'Done',
+      scope: 'all',
+    })
+  })
+
+  it('builds the item path and leaves it out with no item', () => {
+    const at = (params) =>
+      router.resolve({ name: 'Inbox', params, query: { scope: 'all' } })
+        .fullPath
+    expect(at({ folder: '', item: 'jc6uajdkn7' })).toBe(
+      '/inbox/jc6uajdkn7?scope=all',
+    )
+    expect(at({ folder: 'done', item: 'jc6uajdkn7' })).toBe(
+      '/inbox/done/jc6uajdkn7?scope=all',
+    )
+    expect(at({ folder: 'snoozed', item: '' })).toBe('/inbox/snoozed?scope=all')
   })
 })
 
